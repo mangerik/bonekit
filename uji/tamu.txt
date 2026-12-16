@@ -1,0 +1,43 @@
+extends SceneTree
+# A tiny game: Kirana runs up to Oren and hits him until he falls, then he gets up. Only the script interface is used.
+
+var log := []
+
+
+func _initialize() -> void:
+	var ground := StaticBody2D.new()
+	var shape := CollisionShape2D.new()
+	shape.shape = WorldBoundaryShape2D.new()
+	ground.add_child(shape)
+	root.add_child(ground)
+	var kirana = load("res://karakter/kirana/kirana.scn").instantiate()
+	var oren = load("res://karakter/oren/oren.scn").instantiate()
+	oren.position.x = 900.0
+	root.add_child(kirana)
+	root.add_child(oren)
+	oren.move(0.0)
+	var life := [2]
+	kirana.hit.connect(func(target):
+		if target != oren or oren.down:
+			return
+		life[0] -= 1
+		log.append("hit")
+		if life[0] > 0:
+			oren.hurt(Vector2(150, 0))
+		else:
+			oren.defeat())
+	oren.defeat_finished.connect(func(): log.append("down"))
+	oren.revived.connect(func(): log.append("up"))
+	for i in 700:
+		await physics_frame
+		if life[0] > 0 and kirana.can_act():
+			var gap: float = oren.position.x - kirana.position.x
+			kirana.move(0.0 if gap < 330.0 else 1.0, true)
+			if gap < 340.0:
+				kirana.attack()
+		elif life[0] <= 0:
+			kirana.move(0.0)
+			if "down" in log and not "up" in log and i % 60 == 0:
+				oren.revive()
+	print("GUEST OK" if log == ["hit", "hit", "down", "up"] and oren.state() == &"idle" and kirana.state() == &"idle" else "GUEST BAD %s %s %s" % [log, oren.state(), kirana.state()])
+	quit()

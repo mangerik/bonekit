@@ -1,0 +1,49 @@
+extends SceneTree
+# Plays the two example scripts from the guide with real key presses: run to the enemy, strike until it falls, wait for it to get up.
+
+var log := []
+
+
+func _initialize() -> void:
+	var ground := StaticBody2D.new()
+	var shape := CollisionShape2D.new()
+	shape.shape = WorldBoundaryShape2D.new()
+	ground.add_child(shape)
+	root.add_child(ground)
+	var player := _actor("pemain.gd", "kirana", 0.0)
+	var enemy := _actor("musuh.gd", "oren", 900.0)
+	await process_frame
+	var hero: Node2D = player.get_node("Tokoh")
+	var foe: Node2D = enemy.get_node("Tokoh")
+	foe.hurt_finished.connect(func(): log.append("hurt"))
+	foe.defeat_finished.connect(func(): log.append("down"))
+	foe.revived.connect(func(): log.append("up"))
+	for i in 1100:
+		await physics_frame
+		var gap := foe.global_position.x - hero.global_position.x
+		_key(KEY_RIGHT, gap > 320.0 and not foe.down)
+		_key(KEY_SHIFT, gap > 700.0)
+		_key(KEY_X, gap < 340.0 and not foe.down and not "up" in log)
+	print("EXAMPLE OK" if log == ["hurt", "hurt", "down", "up"] else "EXAMPLE BAD %s" % [log])
+	quit()
+
+
+func _actor(script: String, who: String, x: float) -> Node2D:
+	var n := Node2D.new()
+	n.position.x = x
+	var c: Node = load("res://karakter/%s/%s.scn" % [who, who]).instantiate()
+	c.name = "Tokoh"
+	n.add_child(c)
+	n.set_script(load("res://" + script))
+	root.add_child(n)
+	return n
+
+
+func _key(code: Key, down: bool) -> void:
+	if Input.is_key_pressed(code) == down:
+		return
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.pressed = down
+	Input.parse_input_event(e)

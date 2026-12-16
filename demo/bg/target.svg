@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-110 -360 220 380" width="220" height="380">
+<defs>
+<linearGradient id="straw" gradientUnits="userSpaceOnUse" x1="-60" y1="0" x2="60" y2="0"><stop offset="0" stop-color="#FFE08A"/><stop offset=".55" stop-color="#EDB850"/><stop offset="1" stop-color="#B97A34"/></linearGradient>
+<linearGradient id="pole" gradientUnits="userSpaceOnUse" x1="-14" y1="0" x2="14" y2="0"><stop offset="0" stop-color="#A9C46A"/><stop offset="1" stop-color="#5E7F3C"/></linearGradient>
+</defs>
+<g id="target">
+<path fill="#2B1026" opacity=".3" d="M-64 4 C-64 -6 64 -6 64 4 C64 14 -64 14 -64 4Z"/>
+<path fill="#2B1026" d="M-21 6 L-19 -150 L19 -150 L21 6Z"/>
+<path fill="url(#pole)" d="M-14 0 L-13 -150 L13 -150 L14 0Z"/>
+<path fill="#3F5A2A" d="M-15 -46 L15 -46 L15 -40 L-15 -40Z M-15 -96 L15 -96 L15 -90 L-15 -90Z"/>
+<path fill="#2B1026" d="M-92 -232 C-96 -246 -84 -256 -72 -254 L72 -254 C86 -256 96 -244 92 -232 C92 -220 82 -214 72 -216 L-72 -216 C-84 -214 -92 -220 -92 -232Z"/>
+<path fill="url(#straw)" d="M-84 -234 C-86 -242 -80 -247 -72 -247 L72 -247 C82 -247 86 -241 84 -234 C84 -226 78 -223 72 -223 L-72 -223 C-80 -223 -84 -227 -84 -234Z"/>
+<path fill="#2B1026" d="M-58 -120 C-66 -170 -62 -220 -48 -262 C-62 -286 -54 -330 0 -334 C54 -330 62 -286 48 -262 C62 -220 66 -170 58 -120 C40 -106 -40 -106 -58 -120Z"/>
+<path fill="url(#straw)" d="M-50 -126 C-58 -172 -54 -222 -40 -262 C-54 -286 -46 -324 0 -327 C46 -324 54 -286 40 -262 C54 -222 58 -172 50 -126 C34 -114 -34 -114 -50 -126Z"/>
+<path fill="none" stroke="#A86A2C" stroke-width="4" stroke-linecap="round" d="M-30 -150 C-34 -180 -32 -200 -28 -216 M-6 -140 C-8 -170 -8 -190 -6 -206 M20 -146 C24 -176 24 -196 20 -214 M34 -160 C38 -184 36 -200 34 -210"/>
+<path fill="#D93A4A" d="M-46 -268 C-20 -256 20 -256 46 -268 L46 -252 C20 -240 -20 -240 -46 -252Z"/>
+<path fill="#FFF0D0" d="M-26 -262 L-19 -254 L-26 -247 L-33 -255Z M0 -258 L7 -250 L0 -243 L-7 -250Z M26 -262 L33 -255 L26 -247 L19 -254Z"/>
+<path fill="none" stroke="#2B1026" stroke-width="6" stroke-linecap="round" d="M-26 -300 L-12 -288 M-12 -300 L-26 -288 M12 -300 L26 -288 M26 -300 L12 -288 M-12 -274 C-4 -279 4 -279 12 -274"/>
+<path fill="none" stroke="#FFF3C4" stroke-width="5" stroke-linecap="round" d="M-34 -306 C-28 -316 -16 -320 -4 -320"/>
+</g>
+</svg>

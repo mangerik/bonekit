@@ -1,0 +1,315 @@
+# Cara pakai: pembuat karakter vektor untuk Godot 4 (versi 2)
+
+Satu folder karakter (gambar SVG + data) dibangun dengan satu perintah menjadi satu scene Godot siap pakai di game: tulang, animasi diam, jalan, lari, rem, lompat, serang, kena, kalah, bangun, plus skrip pengendali dan area pukulan. Semua gambar menjadi mesh poligon, jadi tetap tajam di zoom berapa pun.
+
+Contoh lengkap untuk ditiru: `sumber/kirana` (dua kaki), `sumber/gupala` (dua kaki, badan besar, gada yang selalu dipegang), dan `sumber/oren` (empat kaki). Contoh terkecil yang tetap bisa semua gerakan: `sumber/_contoh`.
+
+Semua perintah dijalankan dari folder `karakter-tool`. Godot ada di `/opt/homebrew/bin/godot` (disingkat `godot` di bawah). Sekali saja setelah folder ini disalin ke tempat baru: `godot --headless --path . --import`.
+
+## Langkah membuat karakter baru
+
+1. Salin folder: `cp -R sumber/_contoh sumber/nama` (dua kaki, tanpa wajah). Untuk wajah, senjata, efek, dan rantai lengkap, salin `sumber/kirana`. Untuk empat kaki, salin `sumber/oren`. Nama folder = nama karakter, huruf kecil tanpa spasi.
+2. Gambar ulang `drawing.svg`. Tokoh menghadap **kanan**, pandangan tiga perempat.
+3. Isi `character.cfg`: titik sendi di `[bones]`, telapak di `[legs]`, urutan tumpuk di `[parts]`, wajah bila ada.
+4. Bangun: `./buat.sh nama`. Hasil: `karakter/nama/nama.scn`.
+5. Bila ada `ERROR`, baca nama part, tulang, atau klipnya, betulkan, ulangi. Scene lama tidak disentuh selama masih ada error.
+6. Lihat semua gerakannya sebagai gambar (lihat "Memeriksa"), lalu ubah pose. Semua gerakan sudah jalan dari pose bawaan jenis tubuh; pose sendiri membuatnya punya gaya.
+7. Serangan adalah yang paling perlu dibuat khusus: senjata, pose, dan efek tebasan (lihat "Serangan").
+
+## Isi folder
+
+```
+karakter-tool/
+  buat.sh                 perintah build
+  sumber/<nama>/          yang Anda tulis: drawing.svg + character.cfg
+  karakter/               HASIL, folder ini yang disalin ke game
+    runtime/              skrip dan shader bersama (3 file + .uid)
+    <nama>/<nama>.scn
+  alat/                   kode pembuat; alat/tubuh/*.cfg = gerak bawaan per jenis tubuh
+  demo/                   scene contoh
+  uji/cek.sh              pemeriksaan otomatis
+```
+
+## Aturan drawing.svg
+
+- Setiap `<g id="...">` langsung di bawah `<svg>` adalah satu **part**. Nama id bebas dan harus unik di seluruh file, termasuk id gradient dan clipPath. Urutan di file tidak berarti; urutan tumpuk diatur di `[parts]`.
+- Garis luar: beri `data-line="7"` (tebal) pada `<g>` itu, dan beri **tepat satu** path siluet dengan id berakhiran `_s` (misalnya `lengan_s`). Garis luar dibuat otomatis dari siluet. Part tanpa `data-line` tidak punya garis luar.
+- Lengan dan kaki digambar **lurus ke bawah**. Ekor, kuncir, pita digambar **lurus**. Tulang yang membengkokkannya. Senjata di tangan digambar lurus ke bawah dari telapak tangan, searah lengan.
+- Kaki dan lengan jauh tidak perlu digambar: pakai gambar dekat dengan `shift` dan `tint`.
+- Bayangan dan motif dipotong dengan siluet: `<clipPath id="x_c"><use href="#x_s"/></clipPath>` lalu `<g clip-path="url(#x_c)">`. clipPath boleh di dalam part-nya.
+- Didukung: `path` (semua perintah), `circle`, `ellipse`, `rect` tanpa sudut bulat, `polygon`, `use`, `g`, `translate/rotate/scale`, `fill`, `stroke`, `stroke-linecap/linejoin`, opacity, `linearGradient`, `radialGradient` dengan `gradientUnits="userSpaceOnUse"`. Warna ditulis `#RRGGBB`.
+- Tidak didukung (build menolak): teks, gambar bitmap, filter, mask, `style="..."`, CSS, `matrix()`, `gradientTransform`, path yang garisnya memotong diri sendiri.
+- Part debu (`dust`) perlu `data-box="x y lebar tinggi"`, dan `id` harus atribut pertamanya.
+
+## Isi character.cfg
+
+Format ConfigFile Godot. `;` untuk komentar. Semua titik memakai koordinat drawing.svg (x ke kanan, y ke bawah).
+
+`[character]`
+| Nama | Isi |
+|---|---|
+| `body` wajib | `"two_legs"` atau `"four_legs"` |
+| `origin` wajib | titik di tanah tepat di bawah tokoh |
+| `collision` wajib | lebar dan tinggi kotak tabrakan |
+| `shadow` wajib | setengah lebar dan setengah tinggi bayangan |
+| `size` | ukuran di game, bawaan 1.0 |
+| `jump_speed` | bawaan 1000 |
+| `ink` | warna garis luar, misalnya `"#2B1026"` |
+| `dust` | nama part debu untuk mendarat, lari, dan mengerem |
+
+`[bones]`: `nama=["induk", Vector2(x, y)]`. Titik = sendinya. Induk ditulis lebih dulu. `root` berinduk `""` dan titiknya sama dengan `origin`. Tulang wajib:
+- dua kaki: `root hips chest neck head an_u an_l an_h af_u af_l af_h` (a = lengan; n = dekat, f = jauh; u/l/h = bahu/siku/pergelangan)
+- empat kaki: `root hips spine chest ribs neck head` (`ribs` di titik yang sama dengan `chest`)
+- ditambah tiga tulang untuk tiap kaki (pangkal paha, lutut, mata kaki). Beri lutut sedikit tekukan ke depan; kaki depan empat kaki menekuk ke belakang.
+
+`[legs]`: `ln={"bones": ["ln_u", "ln_l", "ln_f"], "ball": Vector2(x, y)}`. `ball` = titik tumpu telapak di tanah. Nama kaki tetap: dua kaki `ln lf`; empat kaki `hn hf fn ff` (h belakang, f depan, lalu n dekat, f jauh). Opsional, langkah jalan: `phase lift roll toe heel bend`; langkah lari: `run_phase run_lift run_roll run_toe run_heel` (arti tiap nama ada di komentar `alat/tubuh/*.cfg`). Telapak berputar pada `ball`, jadi jari yang jauh di depan `ball` masuk tanah saat tumit naik. Telapak besar: kecilkan `roll` dan `run_roll` (bawaan dua kaki 44 dan 82; Gupala 20 dan 38).
+
+`[chains]` (opsional): benda yang berayun, misalnya rambut, ekor, pita, lampu. `kuncir={"bones": [...], "tip": Vector2(x, y), "stiffness": 120, "damping": 8, "drag": 0.4, "limit": 0.4}`. Stiffness kecil = lemas, drag besar = lebih tertinggal, limit = tekukan terbanyak per tulang (radian). Nama chain tidak boleh sama dengan nama tulang.
+
+`[parts]`: urutan tulis = urutan gambar, **dari belakang ke depan**. Pilih salah satu:
+- kaku: `topi={"bone": "head"}`
+- melengkung sepanjang tulang: `kuncir={"bones": [...], "tip": Vector2(x, y), "blend": 30}`
+- tegak, menekuk di ketinggian tertentu: `kaki={"bones": [a, b, c], "bends": [y_lutut, y_mata_kaki], "blend": [18, 9]}`
+
+Tekukan lebih dari sekitar 130 derajat melipat gambar ke dirinya sendiri. Jauhkan gelang, retakan, dan bayangan dari ketinggian `bends`.
+
+Tambahan: `art` (id gambar bila beda nama part), `shift`, `tint`, dan `line_under="part_lain"` agar garis luarnya masuk ke bawah part lain sehingga keduanya menyatu tanpa garis di sambungan.
+
+`[face]`, `[eyes]`, `[face_parts]` (opsional): salin dari Kirana lalu ganti titiknya.
+- `after` = nama part tempat wajah digambar di atasnya.
+- `at` = pusat part. `iris_at` = posisi iris di mata itu. `iris_pivot` = pusat iris di gambar.
+- Bentuk **pertama** di gambar mata menjadi topeng iris dan kelopak, jadi harus bentuk mata terluar.
+- `lid_at` = tengah tepi bawah gambar kelopak, yang digambar di ketinggian mata terbuka. `drop` = jarak turun sampai tertutup.
+- `lid_at` dan `iris_pivot` adalah titik di gambar kelopak dan gambar iris, bukan di mata yang bersangkutan. Kedua mata biasanya memakai gambar yang sama, jadi mata jauh mengulang titik mata dekat.
+- `depth` = geseran (px) saat menoleh. Hidung besar, pipi kecil.
+- `mouth_open` tampil saat `mouth` di atas 0, `mouth_closed` disembunyikan saat itu.
+- Urutan tulis di `[face_parts]` = urutan gambar, dari belakang ke depan. Semuanya di atas mata dan alis.
+
+`[rest]` (opsional): keadaan diam. Sudut rantai, satu angka per tulang: `kuncir=[18, -16, -24, -22]`. Sudut satu tulang: `senjata=40`, dipakai semua klip berulang yang tidak menulis tulang itu. Part yang biasanya tersembunyi: `tongkat.show=0`.
+
+`[effects]` (opsional): gambar yang muncul bergantian, misalnya tebasan. `tebas={"frames": ["t1", "t2", "t3"], "clips": ["attack"], "at": Vector2(x, y), "start": 0.17, "step": 0.035, "turn": [-8, 14], "grow": [0.96, 1.04], "loop": false}`.
+- `frames` = id part di gambar, digambar langsung di tempatnya muncul. `at` = titik putarnya. `start` = detik dalam klip, `step` = lama tiap gambar, `turn` dan `grow` = putaran dan ukuran dari awal ke akhir.
+- `clips` berisi nama klip sekali jalan, atau `"hit"` untuk ledakan kecil yang muncul di titik kena saat pukulan mengenai sesuatu. Untuk `"hit"`, `at` dipindah ke titik kena itu.
+- Gambarnya mengikuti tempat berdiri dan arah hadap tokoh, tidak mengikuti tulang. Urutan kerja: selesaikan posenya, rekam (lihat "Memeriksa"), ukur letak senjata atau mulut di gambar rekaman, baru gambar efeknya di sana.
+- Id di `frames` boleh diulang, misalnya untuk gelombang yang muncul dua kali.
+
+### Klip gerak
+
+Dua jenis. Semua sudah punya isi bawaan di `alat/tubuh/<jenis>.cfg`; **tulis hanya saluran yang ingin diganti**, di bagian bernama sama.
+
+| Klip berulang | Kapan |
+|---|---|
+| `[idle]` | diam |
+| `[walk]` `[run]` | jalan dan lari; dicampur halus menurut kecepatan |
+| `[brake]` | dicampurkan saat mengerem atau berbalik ketika kencang |
+| `[crouch]` `[rise]` `[top]` `[fall]` `[land]` | ancang-ancang lompat, naik, puncak, turun, mendarat |
+
+Panjang klip berulang: `[idle]` 5 detik, `[crouch]` 0.22 dan `[land]` 0.8 (empat kaki 0.2 dan 0.75), yang lain 1. Bisa diubah dengan `length`, tetapi saluran bawaan yang kuncinya lewat dari panjang baru harus ditulis ulang; build menyebut yang mana. Panjang `[walk]` dan `[run]` selalu `cycle` x `loops` (`loops` bawaan 4), `length` diabaikan di sana.
+
+| Klip sekali jalan | Kapan |
+|---|---|
+| `[attack]` | serang saat berdiri, jalan, dan lari |
+| `[attack_run]` | opsional; bila ditulis, dipakai saat lari |
+| `[attack_air]` | serang di udara |
+| `[hurt]` | kena |
+| `[defeated]` | jatuh; pose terakhirnya bertahan sampai `revive()` |
+| `[get_up]` | bangun; pose pertamanya harus sama dengan pose terakhir `[defeated]` |
+| `[clip.nama]` | klip buatan sendiri, dipanggil dengan `play(&"nama")` |
+
+Klip sekali jalan hanya mengubah saluran yang ditulisnya; sisanya tetap mengikuti gerak di bawahnya. Saat tokoh jalan atau lari, kaki dan pinggul tetap melangkah (daftar `lower` di file jenis tubuh), jadi satu `[attack]` cukup untuk berdiri dan bergerak.
+
+`[defeated]` dan `[get_up]` bawaan pas untuk badan ramping. Badan atau kepala besar tenggelam ke tanah: tulis ulang keduanya sebagai pasangan, dengan `hips.pos` y dan putaran `hips` yang lebih kecil (pose tergeletak bawaan dua kaki 92 dan 64; Gupala 52 dan 54).
+
+Pengaturan klip sekali jalan: `length` (detik), `fade_in`, `fade_out`, dan `fresh=true` untuk membuang semua isi bawaan. Khusus serangan: `active=[mulai, selesai]` dan `hit=Rect2(x, y, lebar, tinggi)`.
+
+Nama saluran:
+- `<tulang>` derajat dari pose gambar, + = searah jarum jam. Lengan: negatif = ke depan, -180 = lurus ke atas. Badan: positif = condong ke depan.
+- `<tulang>.pos` geseran px, `<tulang>.scale` ukuran. Yang sering dipakai: `hips.pos` (badan turun = y positif) dan `root.scale` (gepeng dan memanjang).
+- `<kaki>.foot` geseran telapak dari tempat berdirinya (y negatif = terangkat), `<kaki>.roll` putaran telapak (positif = tumit naik).
+- `<rantai>` satu angka per tulang.
+- `<part>.show` 1 tampil, 0 sembunyi. Hanya di klip sekali jalan dan `[rest]`. Berlaku juga untuk `[face_parts]`.
+- Jarak di `character.cfg` (`.pos`, `.foot`, `stride`, `lift`) dipakai apa adanya, dalam px gambar. Hanya angka bawaan di `alat/tubuh/*.cfg` yang disesuaikan dengan panjang kaki tokoh.
+- wajah: `look` Vector2(-1..1), `lid` 0 buka 1 tutup, `lid_bend` 0 mengantuk 1 senang, `brow` -1 marah 1 heran, `mouth` 0..1, `pupil` sekitar 1.
+
+Nilainya salah satu dari:
+- tetap: `an_u=44.0`; rantai: `kuncir=[30, 6, -10, -14]`
+- kunci waktu: `head=[[0.0, 0.0], [0.15, -9.0, 0.5], [0.22, -12.0]]` yaitu `[detik, nilai, easing menuju kunci ini]`. Easing 0.3 sampai 0.5 = melesat lalu pelan (bagus untuk pukulan), di atas 1 = pelan lalu cepat, -1.8 = pelan di kedua ujung.
+- gelombang: `{"base": 3.5, "sin": [[besar, kali per klip, tunda]], "cos": [...], "breath": [[besar, tunda]], "bump": [[besar, saat, lebar]]}`
+- kedip: `lid={"keys": [[0.0, 0.1], [5.0, 0.1]], "blink": [0.6, 2.1]}`
+
+Untuk rantai, `besar`, `tunda`, `saat`, dan detik kunci boleh `[tulang pertama, tambahan per tulang]`, sehingga ujungnya menyusul belakangan. Di `[walk]` dan `[run]`, gelombang dihitung per siklus langkah (0.0 = kaki `ln` atau `hn` menyentuh tanah).
+
+Kecepatan jalan dan lari dihitung dari klipnya: `stride / (duty x cycle) x size`. `stride` = jarak telapak selama menapak, `cycle` = detik per siklus, `duty` = bagian siklus saat satu kaki menapak. Di `[run]`, `duty` di bawah 0.5 membuat tokoh melayang di antara langkah. Telapak tidak meluncur pada kecepatan berapa pun, jadi angka ini aman diubah.
+
+### Serangan
+
+Urutan yang terbukti kuat, dengan `length` sekitar 0.6 detik:
+1. 0.00 sampai 0.16 ancang-ancang: badan mundur dan berputar ke belakang (`hips.pos` x negatif, `chest` negatif), senjata terangkat tinggi di belakang.
+2. 0.16 sampai 0.22 pukulan: semua saluran melesat dengan easing 0.35, kaki depan melangkah maju (`ln.foot` x sekitar 90), `root.scale` melebar.
+3. 0.22 sampai 0.36 tahan pose akhir hampir diam. Di sinilah siluet terbaca.
+4. Sisanya kembali ke sikap biasa dengan easing -1.8.
+
+Mulai `active` saat senjata terlihat menyentuh (sekitar 0.20), lamanya 0.12. `hit` digambar di koordinat drawing.svg untuk tokoh menghadap kanan; otomatis dibalik saat menghadap kiri.
+
+Senjata yang muncul hanya saat menyerang: buat tulangnya sebagai anak `an_h`, beri part-nya `show=0` di `[rest]`, lalu `tongkat.show=[[0.0, 0.0], [0.09, 0.0], [0.091, 1.0], [0.54, 1.0], [0.541, 0.0], [0.62, 0.0]]` di `[attack]`. Contoh: `staff` dan `staff_back` milik Kirana.
+
+Senjata yang **selalu dipegang**: tulangnya juga anak `an_h`, tetapi klip bawaan menggerakkan lengan tanpa tahu ada senjata, sehingga senjata menembus tanah atau wajah. Beri tulang senjata saluran sendiri di SEMUA klip: `idle walk run brake crouch rise top fall land attack attack_air hurt defeated get_up` dan klip sendiri. Di klip berulang yang tidak menulisnya, senjata memakai sudut `[rest]` (0 bila tidak ada); di klip sekali jalan, sudut dari klip di bawahnya.
+
+Putaran dihitung lurus dari angka ke angka, jadi -95 dan 265 pose yang sama tetapi jalannya berlawanan. Bila senjata melintas di depan wajah saat berpindah klip, tambah atau kurangi 360 di semua klip dengan pose itu supaya lewat belakang. Contoh: `gada` milik Gupala.
+
+Bila tangan atau cakar tertutup kepala saat memukul, buat salinan part itu sesudah `head` di `[parts]`, tampilkan hanya saat menyerang, dan sembunyikan yang asli. Contoh: `leg_strike` dan `front_near` milik Oren.
+
+Mulut dan ekspresi khusus (meringis, lemas) dibuat sebagai `[face_parts]` tambahan dengan `show=0` di `[rest]`. Contoh: `mouth_ouch`.
+
+### Klip buatan sendiri
+
+Tambahkan satu bagian di `character.cfg`, bangun ulang, selesai. Tidak ada kode bersama yang diubah:
+
+```
+[clip.angguk]
+length=0.8
+head=[[0.0, 0.0], [0.2, 14.0, 0.5], [0.4, -4.0, -1.8], [0.6, 10.0, -1.8], [0.8, 0.0, -1.8]]
+```
+
+Dipanggil dengan `tokoh.play(&"angguk")`. Contoh lengkap: `[clip.wave]` milik Kirana. Nama hanya huruf, angka, dan garis bawah.
+
+## Menyalin ke game
+
+1. Salin folder `karakter/` ke akar proyek Godot 4 Anda (`res://karakter/`). Cukup `runtime/` dan folder tokoh yang dipakai.
+2. Buka proyek sekali di editor supaya file terbaca.
+3. Taruh `res://karakter/nama/nama.scn` di atas lantai yang punya collision.
+
+Tidak perlu pengaturan proyek apa pun, termasuk MSAA. Jangan pakai `scale` pada node tokoh, pakai `size`.
+
+Tanpa skrip pun tokoh bisa dicoba: panah, Shift, `ui_accept`, dan X. Begitu skrip game memanggil `move()`, tombol bawaan itu mati sendiri. Bisa juga dimatikan lewat `player_input`.
+
+## Mengendalikan dari skrip game
+
+| Panggilan | Arti |
+|---|---|
+| `move(arah, lari := false)` | terus bergerak sampai dipanggil lagi. `arah` -1 sampai 1; 0 berhenti, 0.5 separuh kecepatan |
+| `jump()` | lompat bila di tanah |
+| `attack() -> bool` | memilih sendiri serangan berdiri, lari, atau udara. `false` bila sedang tidak bisa |
+| `hurt(dorongan := Vector2.ZERO)` | tersentak; `dorongan` dalam px/detik |
+| `defeat()` | jatuh dan tetap di bawah. Di udara, jatuh ke tanah dulu |
+| `revive()` | bangun lagi |
+| `play(&"nama") -> bool` | klip buatan sendiri |
+| `hit_stop(detik := 0.07)` | membekukan pose sekejap supaya pukulan terasa berat |
+| `face_towards(arah)` | menghadap -1 kiri atau 1 kanan |
+| `facing()`, `state()`, `can_act()`, `down` | arah hadap; nama keadaan; boleh bertindak; sedang kalah |
+
+`state()` berisi `idle walk run crouch air land attack hurt defeated get_up` atau nama klip sendiri. Yang bisa diatur di Inspector: `size`, `walk_speed`, `run_speed`, `jump_speed`, `hit_mask`.
+
+| Sinyal | Kapan |
+|---|---|
+| `attack_started` | serangan dimulai |
+| `hit_started`, `hit_ended` | awal dan akhir bagian yang bisa mengenai |
+| `hit(target)` | mengenai body atau area; sekali per sasaran per serangan |
+| `attack_finished` | serangan selesai, juga bila terpotong |
+| `hurt_finished` | selesai tersentak, sekali per panggilan `hurt()` |
+| `defeat_finished` | sudah tergeletak diam |
+| `revived` | sudah berdiri dan bisa dikendalikan |
+| `clip_finished(nama)` | klip sendiri selesai atau terpotong |
+| `landed` | menyentuh tanah |
+| `footstep(kaki)` | satu telapak menapak, untuk suara langkah |
+
+Yang memotong yang lain: `defeat` memotong semuanya; `hurt` memotong serangan dan klip sendiri; `attack` memotong klip sendiri. Lompat dan lari tidak memotong serangan: kaki mengikuti lompatan, badan menyelesaikan pukulan. Semua fungsi aman dipanggil dari dalam sinyal.
+
+Area pukulan adalah node `HitArea`. Hanya menyala di antara `hit_started` dan `hit_ended`, dan hanya mencari sasaran di lapisan fisika `hit_mask` (bawaan lapisan 1). Agar tokoh tidak saling menghalangi tetapi tetap bisa dipukul, taruh tokoh di lapisan 2, biarkan `collision_mask` tokoh di 1 (lantai), dan isi `hit_mask` = 2.
+
+### Contoh siap salin
+
+Susunan scene: satu `Node2D` bernama Pemain dengan skrip `pemain.gd`, satu `Node2D` bernama Musuh dengan skrip `musuh.gd`. Masing-masing punya satu anak bernama `Tokoh`, yaitu scene karakter. Lantai di lapisan 1.
+
+```gdscript
+# pemain.gd
+extends Node2D
+
+@onready var tokoh: VectorCharacter = $Tokoh
+
+
+func _ready() -> void:
+	tokoh.collision_layer = 2
+	tokoh.hit_mask = 2
+	tokoh.hit.connect(_mengenai)
+
+
+func _physics_process(_dt: float) -> void:
+	tokoh.move(Input.get_axis("ui_left", "ui_right"), Input.is_key_pressed(KEY_SHIFT))
+	if Input.is_action_just_pressed("ui_accept"):
+		tokoh.jump()
+	if Input.is_key_pressed(KEY_X):
+		tokoh.attack()
+
+
+func _mengenai(sasaran: Node2D) -> void:
+	tokoh.hit_stop()
+	var pemilik := sasaran.get_parent()
+	if pemilik.has_method("kena"):
+		pemilik.kena(tokoh.facing())
+```
+
+```gdscript
+# musuh.gd
+extends Node2D
+
+var nyawa := 3
+
+@onready var tokoh: VectorCharacter = $Tokoh
+
+
+func _ready() -> void:
+	tokoh.collision_layer = 2
+	tokoh.move(0.0)     # skrip ini yang mengendalikan, bukan tombol
+	tokoh.defeat_finished.connect(_tergeletak)
+
+
+func kena(arah: float) -> void:
+	if tokoh.down:
+		return
+	nyawa -= 1
+	if nyawa > 0:
+		tokoh.hurt(Vector2(220.0 * arah, 0.0))
+	else:
+		tokoh.defeat()
+
+
+func _tergeletak() -> void:
+	await get_tree().create_timer(2.0).timeout
+	nyawa = 3
+	tokoh.revive()
+```
+
+Kedua skrip ini dijalankan oleh `uji/cek.sh` persis seperti tertulis di sini.
+
+## Memeriksa
+
+- Cek otomatis: `uji/cek.sh`, harus berakhir `ALL OK`. Semua folder di `sumber/` ikut dibangun dan dicek sendiri, jadi tokoh baru tidak perlu didaftarkan, berapa pun panjang klipnya. Folder yang namanya diawali `_` dilewati.
+- Main langsung: `godot --path .` lalu panah, Shift lari, spasi, X serang, C kena, V kalah dan bangun, B melambai, Tab ganti tokoh, tahan Z untuk wajah. Tokoh lain: `godot --path . -- --lihat=nama` memainkan semua gerakannya sekali, klip sendiri di akhir.
+- Melihat sebagai gambar (cara terbaik menilai gerak, butuh sekitar 250 MB sementara):
+
+```
+godot --path . --fixed-fps 60 --write-movie /tmp/lihat.avi -- --lihat=nama
+ffmpeg -ss 5.7 -t 0.7 -i /tmp/lihat.avi -vf "fps=30,scale=640:-1,tile=5x5" -frames:v 1 /tmp/serang.png
+```
+
+  Perintah pertama mencetak detik mulai tiap gerakan, misalnya `5.7  Serang`; isi `-ss` dengan angka itu dan `-t` dengan lama gerakannya. Gerakan sesudah klip yang panjang mulai lebih lambat, dan rekaman berhenti setelah klip sendiri terakhir selesai. Jangan tutupi jendela Godot selama merekam, nanti gambarnya membeku. Hapus `/tmp/lihat.avi` sesudahnya.
+- Ukur kelancaran: `godot --path . -- --zoom` (semua tokoh di `karakter/` menyerang bersamaan)
+
+Periksa di gambar: celah di sambungan, part yang tertutup atau salah urutan, senjata yang menembus tanah, siluet pukulan yang tertutup kepala, dan wajah yang tersenyum saat kesakitan.
+
+## Folder dari versi 1
+
+Tetap bisa dibangun tanpa diubah. Lari, rem, serang, kena, kalah, dan bangun diambil dari pose bawaan jenis tubuh. Scene hasil versi 1 yang sudah ada di game harus dibangun ulang dan disalin bersama `runtime/` yang baru; jangan campur versi.
+
+## Batas
+
+- Hanya tubuh dua dan empat kaki.
+- Berbalik arah adalah cermin cepat; detail kiri-kanan ikut tertukar.
+- Gerak kaki, wajah, dan klip sekali jalan baru terlihat benar saat game jalan, bukan di pratinjau editor.
+- `.scn` ditimpa setiap build. Jangan edit tangan; buat scene turunan bila perlu menambah node.
+- Kilat warna lewat `modulate` pada node tokoh aman. Alpha di bawah 1 membuat part yang bertumpuk saling tembus.
+- Debu masih gambar kecil, jadi agak lembut bila di-zoom dekat.
+- Di bawah kira-kira setengah ukuran (zoom kamera x size), tepi gambar mulai kurang halus.
+- Saat tergeletak, kotak tabrakan tetap berdiri tegak.
+- Gambar yang sangat rinci terasa di renderer Compatibility: Gupala (207 ribu titik, Kirana 72 ribu) bersama dua tokoh lain menembus 40 ms per frame di Mac ini. Forward+ dan Mobile aman.

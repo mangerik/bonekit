@@ -1,0 +1,619 @@
+class_name VectorCharacter
+extends CharacterBody2D
+## Runs every character made by the builder.
+## A game drives it with move(), jump(), attack(), hurt(), defeat(), revive() and play(), and listens to the signals.
+## The AnimationTree plays the locomotion clips; this script adds the steps of the feet, lays one-shot clips on top,
+## and solves springs, foot locking, leg IK and the face.
+
+## Every started attack sends attack_started and attack_finished once, also when it is cut short.
+## hit_started and hit_ended frame the active part; they are skipped only if the attack is cut before it.
+signal attack_started
+signal hit_started
+signal hit(target: Node2D)            ## once per target per attack
+signal hit_ended
+signal attack_finished
+signal hurt_finished
+signal defeat_finished                ## lies still now
+signal revived                        ## back on its feet and controllable
+signal clip_finished(clip: StringName)
+signal landed
+signal footstep(leg: StringName)
+
+@export var player_input := true     ## reads arrows, ui_accept, Shift and X itself; the first call to move() turns it off
+@export var size := 1.0              ## size of the drawing in the world; speeds follow it
+@export var walk_speed := 260.0      ## px/s at the built size; the steps always match the real speed
+@export var run_speed := 600.0
+@export var jump_speed := 1000.0
+## Physics layers the attack can hit.
+@export_flags_2d_physics var hit_mask := 1:
+	set(value):
+		hit_mask = value
+		if hit_area:
+			hit_area.collision_mask = value
+
+## Read by the AnimationTree.
+var moving := false
+var jumping := false          ## crouched, about to leave the ground
+var grounded := true
+var landed_for := 1.0         ## seconds since touching down
+var settled := true           ## the landing is over, sooner when running on
+var airborne_for := 0.0       ## seconds off the ground, so walking off a ledge also falls
+
+var direction := 0.0          ## -1 left to 1 right; parts of 1 walk or run slower
+var running := false
+var down := false             ## defeated: ignores everything until revive()
+
+## Written by the animation clips.
+@export_group("Face")
+@export var look := Vector2.ZERO     ## -1..1, turns the face and the eyes
+@export var lid := 0.12              ## 0 open, 1 closed
+@export var lid_bend := 0.0          ## closed-eye arc: 0 sleepy, 1 happy
+@export var brow := 0.0              ## -1 frown, 1 raised
+@export var mouth := 0.0             ## 0 closed, 1 wide open
+@export var pupil := 1.0
+
+## Filled in by the builder.
+@export_group("Rig data")
+@export var built_size := 1.0
+@export var crouch_time := 0.2
+@export var gaits: Dictionary        ## walk and run: stride, duty, cycle, loops
+@export var actions: Dictionary      ## one-shot clip -> settings
+@export var lower: Array             ## channels the steps keep while a one-shot plays on the move
+@export var channels: Dictionary     ## channel -> [node, property]
+@export var shows: Dictionary        ## part -> {nodes, rest}
+@export var effects: Array[Dictionary]
+@export var legs: Array[Dictionary]
+@export var springs: Array[Dictionary]
+@export var face: Dictionary
+
+var _wants_jump := false
+var _crouch := 0.0
+var _facing := 1.0
+var _turn := 1.0
+var _last_pos: Vector2
+var _foot := {}
+var _particles := {}
+var _floor_y := 0.0
+var _phase := 0.0             ## steps taken, in cycles
+var _steps := 0.0             ## how much the feet follow the steps: 0 standing, 1 walking or running
+var _run := 0.0               ## 0 walk, 1 run
+var _brake := 0.0
+var _ground := 1.0            ## 1 on the ground, 0 in the air, eased
+var _layers: Array[Dictionary] = []     ## one-shots, the newest last; older ones are fading out
+var _hit_phase := 0           ## of the running attack: 0 before, 1 during, 2 after the active part
+var _hit_targets := []
+var _freeze := 0.0
+var _off := {}                ## part -> hidden by a clip or [rest]
+var _burst := {}              ## effect shown where an attack connects
+var _events: Array[Callable] = []
+var _held := false
+
+@onready var rig: Node2D = $Rig
+@onready var tree: AnimationTree = $AnimationTree
+@onready var hit_area: Area2D = $HitArea
+
+
+func _ready() -> void:
+	_last_pos = global_position
+	_floor_y = global_position.y
+	for leg in legs:
+		_foot[leg.target] = {offset = 0.0, lock = NAN, step = -1.0, from = 0.0, x = 0.0}
+	var k := size / built_size
+	if k != 1.0:
+		$Shape.shape = $Shape.shape.duplicate()
+		$Shape.shape.size *= k
+		$Shape.position *= k
+		$Dust.scale = Vector2.ONE * k
+		$Trail.scale = Vector2.ONE * k
+	hit_area.collision_mask = hit_mask
+	hit_area.body_entered.connect(_touched)
+	hit_area.area_entered.connect(_touched)
+	tree.mixer_applied.connect(_after_animation)
+
+
+# --- for games ---------------------------------------------------------------
+
+## Keeps moving this way until the next call. direction -1..1, 0 stops.
+func move(to: float, run := false) -> void:
+	player_input = false
+	direction = clampf(to, -1.0, 1.0)
+	running = run
+
+
+func jump() -> void:
+	_wants_jump = true
+
+
+## Strikes with what fits the moment: standing, on the run or in the air. False if it cannot right now.
+func attack() -> bool:
+	if not can_act() or _playing() in [&"attack", &"attack_run", &"attack_air"]:
+		return false
+	var clip := &"attack"
+	if not grounded:
+		clip = &"attack_air"
+	elif _run > 0.5 and actions.has("attack_run"):
+		clip = &"attack_run"
+	_start(clip)
+	_hit_phase = 0
+	_hit_targets.clear()
+	_place_hit_area()
+	attack_started.emit()
+	return true
+
+
+## Recoils. `push` is an optional knockback in px/s, for example Vector2(-300, -200).
+func hurt(push := Vector2.ZERO) -> void:
+	if down:
+		return
+	jumping = false
+	_start(&"hurt")
+	velocity += push
+
+
+## Falls down and stays there. In the air it first drops to the ground.
+func defeat() -> void:
+	if down:
+		return
+	down = true
+	jumping = false
+	if grounded:
+		_start(&"defeated")
+	else:
+		_start(&"hurt", true)
+
+
+func revive() -> void:
+	if down and _playing() != &"get_up":
+		_start(&"get_up")
+
+
+## Plays a clip of the character's own, such as a wave. Attack, hurt and defeat cut it short.
+func play(clip: StringName) -> bool:
+	if not actions.has(clip) or not can_act() or _playing().begins_with("attack"):
+		return false
+	_start(clip)
+	return true
+
+
+## Freezes the pose for a moment, to give a hit its weight. 0.05 to 0.1 feels strong.
+func hit_stop(seconds := 0.07) -> void:
+	_freeze = maxf(_freeze, seconds)
+
+
+func can_act() -> bool:
+	return not down and _playing() != &"hurt"
+
+
+## idle, walk, run, crouch, air, land, attack, hurt, defeated, get_up, or the name of an own clip.
+func state() -> StringName:
+	var now := _playing()
+	if now:
+		return &"attack" if now.begins_with("attack") else now
+	var s: StringName = tree.get("parameters/playback").get_current_node()
+	return &"run" if s == &"walk" and _run > 0.5 else s
+
+
+## 1 right, -1 left.
+func facing() -> float:
+	return _facing
+
+
+func face_towards(x: float) -> void:
+	if x:
+		_facing = signf(x)
+
+
+# --- every tick --------------------------------------------------------------
+
+func _physics_process(dt: float) -> void:
+	if _freeze > 0.0:
+		_freeze -= dt
+		tree.process_mode = Node.PROCESS_MODE_DISABLED
+		return
+	tree.process_mode = Node.PROCESS_MODE_INHERIT
+	if player_input:
+		direction = Input.get_axis("ui_left", "ui_right")
+		running = Input.is_physical_key_pressed(KEY_SHIFT)
+		if Input.is_action_just_pressed("ui_accept"):
+			jump()
+		var strike := Input.is_physical_key_pressed(KEY_X)
+		if strike and not _held:
+			attack()
+		_held = strike
+	_move(dt)
+	_advance_layers(dt)
+	_show_effects(dt)
+	# Sent last, so a game may call anything from a signal.
+	var now := _events
+	_events = []
+	for e in now:
+		e.call()
+
+
+func _move(dt: float) -> void:
+	var k := size / built_size
+	var walk := walk_speed * k
+	var run := run_speed * k
+	var want := direction if can_act() else 0.0
+	var was_grounded := grounded
+	grounded = is_on_floor()
+	if grounded and not was_grounded and airborne_for > 0.08:
+		$Dust.restart()
+		landed_for = 0.0
+		_events.append(landed.emit)
+	landed_for = landed_for + dt if grounded else 0.0
+	airborne_for = 0.0 if grounded else airborne_for + dt
+	settled = landed_for > lerpf(0.28, 0.1, _run)
+	if grounded and down and _playing() == &"hurt":
+		_start(&"defeated")
+	var speed := absf(velocity.x)
+	if grounded and not jumping and _wants_jump and can_act():
+		jumping = true
+		# A running jump pushes off in passing instead of squatting first.
+		_crouch = crouch_time * lerpf(1.0, 0.4, _run)
+	_wants_jump = false
+	# Turns only once the old speed is gone: it brakes facing forward, then leaves the other way.
+	if absf(want) > 0.1 and grounded and not jumping and velocity.x * want >= -0.2 * walk * absf(want):
+		_facing = signf(want)
+	var target := want * (run if running else walk)
+	if grounded:
+		# A standing jump and a landing plant the feet, so the character stops there unless it runs.
+		if (jumping or landed_for < 0.2) and _run < 0.3 and speed < walk * 1.2:
+			target = 0.0
+		var rate := walk * 6.5 if absf(target) <= walk and speed <= walk * 1.05 else run * (4.6 if absf(target) < speed or target * velocity.x < 0.0 else 3.4)
+		if not can_act():
+			rate = walk * 3.5
+		velocity.x = move_toward(velocity.x, target, dt * rate)
+	elif want:
+		velocity.x = move_toward(velocity.x, want * maxf(speed, walk * 1.35), dt * walk * 3.0)
+	if jumping:
+		_crouch -= dt
+		if _crouch <= 0.0:
+			jumping = false
+			grounded = false
+			airborne_for = 0.1
+			velocity = Vector2(want * maxf(speed, walk * 1.35) if want else velocity.x, -jump_speed * sqrt(k))
+	velocity.y += dt * (2150.0 if velocity.y < 0.0 else 2600.0)
+	move_and_slide()
+	if is_on_floor():
+		_floor_y = global_position.y
+	_take_steps(dt, target, walk, run)
+	moving = grounded and not jumping and can_act() and (absf(want) > 0.1 or absf(velocity.x) > 0.1 * walk)
+	# A quick squash through the turn; never thin enough to look like paper.
+	_turn = move_toward(_turn, _facing, dt * 20.0)
+	var thin := lerpf(0.55, 1.0, absf(_turn))
+	rig.scale = Vector2(size * thin * (signf(_turn) if _turn else _facing), size * (2.0 - thin) ** 0.15)
+	tree.set("parameters/air/blend_position", clampf(velocity.y / 700.0, -1.0, 1.0))
+	$Trail.emitting = grounded and (_brake > 0.5 or _run > 0.4) and absf(velocity.x) > walk
+	var height := clampf((_floor_y - global_position.y) / 260.0, 0.0, 1.0)
+	$Shadow.position.y = _floor_y - global_position.y
+	$Shadow.scale = Vector2.ONE * k * lerpf(1.0, 0.6, height)
+	$Shadow.modulate.a = lerpf(1.0, 0.45, height)
+
+
+## Advances the step cycle by the distance really covered, so a planted foot moves back exactly as fast as the ground.
+func _take_steps(dt: float, target: float, walk: float, run: float) -> void:
+	var speed := absf(velocity.x)
+	var stepping := grounded and can_act() and speed > 0.05 * walk
+	_steps = move_toward(_steps, 1.0 if stepping else 0.0, dt * 9.0)
+	_run = move_toward(_run, clampf(inverse_lerp(walk, run, speed), 0.0, 1.0), dt * 6.0)
+	_ground = move_toward(_ground, 1.0 if grounded else 0.0, dt * 10.0)
+	var braking := grounded and speed > 0.5 * walk and (target * velocity.x < 0.0 or absf(target) < speed - 0.5 * walk)
+	_brake = move_toward(_brake, minf(speed / walk, 1.0) if braking else 0.0, dt * 9.0)
+	var before := _phase
+	_phase += speed * dt / (lerpf(gaits.walk.stride / gaits.walk.duty, gaits.run.stride / gaits.run.duty, _run) * size)
+	if grounded and _steps > 0.5:
+		for leg in legs:
+			var at := _leg_phase(leg)
+			if floorf(_phase - at) > floorf(before - at):
+				_events.append(footstep.emit.bind(leg.name))
+	for g in ["walk", "run"]:
+		tree.set("parameters/walk/%s_at/seek_request" % g, fposmod(_phase, gaits[g].loops) * gaits[g].cycle)
+	tree.set("parameters/walk/run_mix/blend_amount", _run)
+	tree.set("parameters/walk/brake_mix/blend_amount", _brake)
+
+
+func _leg_phase(leg: Dictionary) -> float:
+	return lerpf(leg.walk.phase, leg.run.phase, _run)
+
+
+## Where the steps put a foot, as an offset from standing, and how far it is rolled.
+func _step(leg: Dictionary) -> Array:
+	var g := {}
+	for key in leg.walk:
+		g[key] = lerpf(leg.walk[key], leg.run[key], _run)
+	var duty: float = lerpf(gaits.walk.duty, gaits.run.duty, _run)
+	var stride: float = lerpf(gaits.walk.stride / gaits.walk.duty, gaits.run.stride / gaits.run.duty, _run) * duty
+	var p := fposmod(_phase - g.phase, 1.0)
+	var q := (p - duty) / (1.0 - duty)
+	var roll: float
+	if p < duty:
+		roll = g.roll * smoothstep(0.62, 1.0, p / duty) - g.toe * (1.0 - smoothstep(0.0, 0.14, p / duty))
+	else:
+		roll = lerpf(g.roll + 18.0 * sin(PI * minf(q * 2.0, 1.0)), -g.toe, smoothstep(0.15, 1.0, q))
+	# While the toes are up the foot turns on its heel, so the ball rides higher.
+	var heel: float = g.heel * sin(deg_to_rad(maxf(0.0, -roll)))
+	if p < duty:
+		return [Vector2(stride * (0.5 - p / duty), -heel), deg_to_rad(roll)]
+	# The swing starts and ends at ground speed, so there is no slide and no pop at contact.
+	var slope := -stride * (1.0 - duty) / duty
+	var x := (2*q*q*q - 3*q*q + 1) * -stride / 2.0 + (q*q*q - 2*q*q + q) * slope + (3*q*q - 2*q*q*q) * stride / 2.0 + (q*q*q - q*q) * slope
+	return [Vector2(x, -g.lift * sin(PI * pow(q, 0.85)) - heel), deg_to_rad(roll)]
+
+
+# --- one-shot clips ----------------------------------------------------------
+
+func _playing() -> StringName:
+	return &"" if _layers.is_empty() or _layers[-1].leaving else _layers[-1].clip
+
+
+## `waiting` marks a recoil that only bridges the fall to the ground before lying down.
+func _start(clip: StringName, waiting := false) -> void:
+	_end_current()
+	var a: Dictionary = actions[clip]
+	var anim: Animation = $AnimationPlayer.get_animation(clip)
+	_layers.append({clip = clip, anim = anim, set = a, time = 0.0, weight = 0.0, leaving = false, ended = false, waiting = waiting})
+
+
+## Lets go of the running one-shot and reports it, whether it ran out or was cut short.
+func _end_current() -> void:
+	if _layers.is_empty() or _layers[-1].ended:
+		return
+	var l := _layers[-1]
+	l.leaving = true
+	l.ended = true
+	match l.clip:
+		&"attack", &"attack_run", &"attack_air":
+			if _hit_phase == 1:
+				_set_hitting(false)
+			_hit_phase = 2
+			_events.append(attack_finished.emit)
+		&"hurt":
+			if not l.waiting:
+				_events.append(hurt_finished.emit)
+		&"defeated":
+			pass
+		&"get_up":
+			down = false
+			_events.append(revived.emit)
+		_:
+			_events.append(clip_finished.emit.bind(l.clip))
+
+
+func _advance_layers(dt: float) -> void:
+	for l in _layers:
+		var before: float = l.time
+		l.time += dt
+		var fade: float = l.set.fade_out
+		var stays: bool = l.set.hold or l.waiting
+		var going: bool = l.leaving or (not stays and l.time > l.anim.length - fade)
+		l.weight = move_toward(l.weight, 0.0 if going else 1.0, dt / maxf(fade if going else l.set.fade_in, 0.001))
+		if l.leaving:
+			continue
+		if l.clip == &"defeated" and before < l.anim.length and l.time >= l.anim.length:
+			_events.append(defeat_finished.emit)
+		if l.set.has("active") and l == _layers[-1]:
+			if _hit_phase == 0 and l.time >= l.set.active[0]:
+				_hit_phase = 1
+				_set_hitting(true)
+			elif _hit_phase == 1 and l.time >= l.set.active[1]:
+				_hit_phase = 2
+				_set_hitting(false)
+		if not stays and l.time >= l.anim.length:
+			_end_current()
+	_layers = _layers.filter(func(l): return l.weight > 0.0 or not l.leaving)
+	if _hit_phase == 1:
+		_place_hit_area()
+
+
+func _set_hitting(on: bool) -> void:
+	hit_area.set_deferred("monitoring", on)
+	hit_area.get_node("Shape").set_deferred("disabled", not on)
+	_events.append(hit_started.emit if on else hit_ended.emit)
+
+
+func _place_hit_area() -> void:
+	var box: Rect2 = _layers[-1].set.hit
+	var shape: CollisionShape2D = hit_area.get_node("Shape")
+	shape.shape.size = box.size * size
+	shape.position = box.get_center() * Vector2(_facing, 1.0) * size
+
+
+func _touched(target: Node2D) -> void:
+	if target == self or target in _hit_targets or _hit_phase != 1:
+		return
+	_hit_targets.append(target)
+	for e in effects:
+		if "hit" in e.clips:
+			var box: Vector2 = hit_area.get_node("Shape").global_position
+			# Between weapon and target, but never back over the attacker when the target stands close.
+			var reach := maxf(0.0, (target.global_position.x - box.x) * _facing * 0.5)
+			_burst = {effect = e, time = 0.0, at = box + Vector2((reach + 0.2 * hit_area.get_node("Shape").shape.size.x) * _facing, 0.0)}
+	hit.emit(target)
+
+
+## Lays the one-shots over the pose the AnimationTree made. Each clip touches only the channels it has keys for.
+func _apply_layers() -> void:
+	for part in shows:
+		_show(part, shows[part].rest)
+	for l in _layers:
+		# The steps keep the legs while moving, and the jump keeps them in the air, unless the clip is made for the air.
+		var legs_free: float = 1.0 - _ground if l.set.air else _ground * (1.0 - _steps)
+		for i in l.anim.get_track_count():
+			var channel: String = l.set.tracks[i]
+			var value: Variant = l.anim.value_track_interpolate(i, minf(l.time, l.anim.length))
+			if channel.ends_with(".show"):
+				if l.weight > 0.5 or not l.leaving:
+					_show(channel.trim_suffix(".show"), value)
+				continue
+			var weight: float = smoothstep(0.0, 1.0, l.weight) * (legs_free if channel in lower else 1.0)
+			var node: Node = get_node(channels[channel][0])
+			var property: StringName = channels[channel][1]
+			node.set(property, lerp(node.get(property), value, weight))
+
+
+func _show(part: String, amount: float) -> void:
+	_off[part] = amount <= 0.5
+	for path in shows[part].nodes:
+		get_node(path).visible = amount > 0.5
+
+
+## Drawn effects such as a slash: a few pictures shown in turn while they turn and grow.
+func _show_effects(dt: float) -> void:
+	for e in effects:
+		var t := -1.0
+		if _burst and _burst.effect == e:
+			_burst.time += dt
+			t = _burst.time
+		elif _playing() in e.clips:
+			t = _layers[-1].time - e.start
+		var node: Node2D = get_node(e.node)
+		var count := node.get_child_count()
+		var i := floori(t / e.step) if t >= 0.0 else -1
+		if e.loop and i >= 0:
+			i %= count
+		for n in count:
+			node.get_child(n).visible = n == i
+		var done := fposmod(t / (e.step * count), 1.0)
+		node.rotation = deg_to_rad(lerpf(e.turn[0], e.turn[1], done))
+		node.scale = Vector2.ONE * lerpf(e.grow[0], e.grow[1], done)
+		if _burst and _burst.effect == e:
+			node.global_position = _burst.at
+			if i >= count:
+				_burst = {}
+
+
+# --- after the AnimationTree -------------------------------------------------
+
+func _after_animation() -> void:
+	var dt := get_physics_process_delta_time()
+	var moved := (global_position - _last_pos) / Vector2(size * _facing, size)
+	_last_pos = global_position
+	if moved.length() > 150.0:     # placed somewhere else, not walked there: let feet and springs start fresh
+		moved = Vector2.ZERO
+		for f in _foot.values():
+			f.lock = NAN
+			f.offset = 0.0
+			f.step = -1.0
+	for leg in legs:
+		var target: Node2D = get_node(leg.target)
+		var at := _step(leg)
+		target.position += at[0] * _steps
+		target.rotation += at[1] * _steps
+	_apply_layers()
+	for chain in springs:
+		_spring_chain(chain, moved, dt)
+	for leg in legs:
+		_solve_leg(leg, _plant(leg.target, moved.x, dt))
+	_pose_face()
+
+
+## Each bone's tip is dragged by a damped particle, so bones lag, overshoot and settle.
+func _spring_chain(chain: Dictionary, moved: Vector2, dt: float) -> void:
+	for i in chain.bones.size():
+		var bone: Node2D = get_node(chain.bones[i])
+		var xf := _in_rig(bone)
+		var want: Vector2 = xf * (chain.tips[i] as Vector2)
+		var p: Array = _particles.get_or_add(bone, [want, Vector2.ZERO])
+		p[0] -= moved * chain.drag
+		p[1] += (want - p[0]) * chain.stiffness * dt
+		p[1] *= exp(-chain.damping * dt)
+		p[0] += p[1] * dt
+		var bend := (want - xf.origin).angle_to(p[0] - xf.origin)
+		bone.rotation += clampf(bend, -chain.limit, chain.limit)
+
+
+## Keeps a grounded foot at a fixed world spot while clips blend, then steps it back into place.
+func _plant(path: NodePath, moved: float, dt: float) -> Transform2D:
+	var target: Node2D = get_node(path)
+	var f: Dictionary = _foot[path]
+	var xf := target.transform
+	var down: bool = grounded and xf.origin.y > target.get_meta("rest").y - 2.5 and absf(_turn) == 1.0
+	var lift := 0.0
+	if f.step >= 0.0:
+		f.step += dt / 0.17
+		f.offset = f.from * (1.0 - smoothstep(0.0, 1.0, f.step))
+		lift = 20.0 * sin(PI * minf(f.step, 1.0))
+		f.lock = NAN
+		if f.step >= 1.0 or not grounded:
+			f.step = -1.0
+			lift = 0.0
+			if grounded:     # sets down straight from where it hangs, even if its place has moved on meanwhile
+				f.lock = f.x - moved
+				f.offset = f.lock - xf.origin.x
+	elif down:
+		if is_nan(f.lock):
+			f.lock = xf.origin.x + f.offset     # this tick's movement is already in the pose
+		else:
+			f.lock -= moved
+		f.offset = f.lock - xf.origin.x
+		var others := _foot.values().filter(func(o): return o.step >= 0.0).size()
+		if absf(f.offset) > (40.0 if moving or jumping else 7.0) and others * 2 < legs.size():
+			f.step = 0.0
+			f.from = f.offset
+	else:
+		f.lock = NAN
+		f.offset *= exp(-16.0 * dt)
+	xf.origin += Vector2(f.offset, -lift)
+	f.x = xf.origin.x
+	return xf
+
+
+## Two-bone IK up to the ankle, then the foot bone points at the ball of the foot.
+## Solved in the parent bone's space so squash and stretch above it just works.
+func _solve_leg(leg: Dictionary, foot: Transform2D) -> void:
+	var u: Node2D = get_node(leg.upper)
+	var l: Node2D = get_node(leg.lower)
+	var f: Node2D = get_node(leg.foot)
+	var to_parent := _in_rig(u.get_parent()).affine_inverse()
+	var ball := to_parent * foot.origin
+	var ankle := to_parent * (foot * (-leg.foot_vec as Vector2))
+	var a: Vector2 = leg.upper_vec
+	var b: Vector2 = leg.lower_vec
+	var reach := ankle - u.position
+	var stretch := clampf(reach.length() / ((a.length() + b.length()) * 0.985), 1.0, 1.35)
+	var la := a.length() * stretch
+	var lb := b.length() * stretch
+	var d := clampf(reach.length(), absf(la - lb) + 8.0, la + lb - 0.01)
+	var knee := Vector2.from_angle(reach.angle() + leg.bend * acos(clampf((la * la + d * d - lb * lb) / (2.0 * la * d), -1.0, 1.0))) * la
+	u.rotation = a.angle_to(knee)
+	l.position = a * stretch
+	l.rotation = b.angle_to(reach - knee) - u.rotation
+	f.position = b * stretch
+	f.rotation = (leg.foot_vec as Vector2).angle_to(ball - ankle) - l.rotation - u.rotation
+	f.scale = Vector2.ONE * (ball - ankle).length() / (leg.foot_vec as Vector2).length()   # squash changes its length
+
+
+func _pose_face() -> void:
+	if face.is_empty():
+		return
+	get_node(face.node).transform = _in_rig(get_node(face.bone))
+	# Parts shift by depth when the head turns: fake 3D, like a Rive face rig.
+	for path in face.depth:
+		var node: Node2D = get_node(path)
+		node.position = node.get_meta("rest") + look * (face.depth[path] as Vector2)
+	for side in face.eyes:
+		get_node(side.iris).position = side.iris_rest + look * (face.eye_travel as Vector2)
+		get_node(side.pupil).scale = Vector2(pupil, lerpf(1.0, pupil, 0.5))
+		var lid_node: Polygon2D = get_node(side.lid)
+		lid_node.position = side.lid_rest + Vector2(0, lerpf(-4.0, side.drop, lid))
+		var bend := lerpf(14.0, lerpf(-13.0, 18.0, lid_bend), smoothstep(0.1, 0.85, lid))
+		lid_node.material.set_shader_parameter("bend", bend)
+		var low: Polygon2D = get_node(side.lid_low)
+		low.position = lid_node.position + Vector2(0, lerpf(110.0, 2.0, smoothstep(0.5, 0.9, lid)))
+		low.material.set_shader_parameter("bend", bend)
+		get_node(side.eye).scale.x = 1.0 + look.x * side.turn
+		var brow_node: Node2D = get_node(side.brow)
+		brow_node.position += Vector2(0, lerpf(0.0, 10.0, lid) - brow * 11.0)
+		brow_node.rotation = -brow * side.tilt
+	if face.has("mouth_open"):
+		var open: Node2D = get_node(face.mouth_open)
+		open.visible = mouth > 0.04 and not _off.get(String(open.name), false)
+		open.scale = Vector2(lerpf(0.8, 1.0, mouth), mouth)
+	if face.has("mouth_closed"):
+		var closed: Node2D = get_node(face.mouth_closed)
+		closed.visible = mouth <= 0.04 and not _off.get(String(closed.name), false)
+
+
+func _in_rig(node: Node2D) -> Transform2D:
+	return rig.global_transform.affine_inverse() * node.global_transform

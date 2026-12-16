@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 620" width="1920" height="620">
+<defs>
+<linearGradient id="m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5E98AE"/><stop offset="1" stop-color="#A6D0CC"/></linearGradient>
+<linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#83B9BD"/><stop offset="1" stop-color="#B5DACB"/></linearGradient>
+</defs>
+<path fill="url(#m)" d="M170 620 C400 520 520 330 640 118 C660 92 690 100 712 106 C736 98 762 92 780 118 C880 320 1010 500 1260 620Z"/>
+<path fill="#FFFFFF" opacity=".22" d="M712 106 C736 98 762 92 780 118 C880 320 1010 500 1260 620 L1010 620 C900 520 850 400 800 300 C790 340 770 320 760 260 C744 290 728 250 712 106Z"/>
+<path fill="#47809A" opacity=".35" d="M640 118 C660 92 690 100 700 104 C690 190 660 230 668 300 C640 290 630 340 600 420 C560 500 480 570 400 620 L170 620 C400 520 520 330 640 118Z"/>
+<path fill="#FFFFFF" opacity=".55" d="M700 96 C690 70 716 60 730 40 C748 16 790 22 800 44 C830 40 846 60 830 74 C800 92 770 70 744 92 C730 102 710 106 700 96Z"/>
+<path fill="url(#n)" d="M0 470 C160 470 300 420 440 490 C620 570 760 470 960 480 C1140 490 1240 380 1420 370 C1600 362 1740 470 1920 470 L1920 620 L0 620Z"/>
+</svg>
