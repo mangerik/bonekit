@@ -6,14 +6,21 @@ Pembuat karakter dan animasi vektor 2D untuk **Godot 4**. Gambar SVG dan satu fi
 
 ## Fitur
 
-- **Vektor sungguhan.** Gambar karakter diubah menjadi mesh poligon, jadi tetap tajam saat kamera zoom dekat.
-- **Animasi bawaan.** Diam, jalan, lari, rem, lompat, serang, kena, kalah, dan bangun langsung berfungsi untuk tubuh dua kaki dan empat kaki.
-- **Kaki menapak.** Langkah mengikuti jarak yang ditempuh, sehingga telapak tidak meluncur di lantai.
-- **Gerak sekunder.** Rambut, ekor, dan kain berayun sendiri mengikuti gerakan tubuh.
-- **Wajah hidup.** Kedipan, lirikan, alis, dan mulut bisa dianimasikan.
-- **Siap untuk game.** Ada fungsi untuk bergerak dan bertarung, sinyal, serta area pukulan.
-- **Klip sendiri.** Gerakan baru cukup ditambahkan di file data, tanpa mengubah kode.
-- **Pesan kesalahan yang jelas.** Build menyebut bagian yang salah dan tidak menimpa scene lama.
+| Fitur | Keterangan |
+|---|---|
+| **Vektor sungguhan** | Gambar menjadi mesh poligon dengan garis luar otomatis, tetap tajam di ukuran berapa pun |
+| **Gerakan bawaan** | Diam, jalan, lari, rem, lompat, serang, kena, kalah, dan bangun langsung berfungsi untuk tubuh dua kaki dan empat kaki |
+| **Kaki menapak** | Langkah mengikuti jarak yang ditempuh, sehingga telapak tidak meluncur di lantai |
+| **State berbasis kondisi** | Perpindahan gerak diatur keadaan fisik karakter, dengan aturan prioritas antar aksi |
+| **Pertarungan** | Serangan berdiri, berlari, dan di udara, dengan area pukulan yang menyala otomatis |
+| **Gerak sekunder** | Rambut, ekor, dan kain berayun sendiri mengikuti gerakan tubuh |
+| **Wajah hidup** | Kedipan, lirikan, alis, dan mulut bisa dianimasikan |
+| **Efek** | Tebasan, ledakan kecil saat pukulan kena, debu, dan bayangan |
+| **Siap untuk game** | Dua belas fungsi dan sebelas sinyal untuk mengendalikan karakter dari skrip |
+| **Klip sendiri** | Gerakan baru cukup ditambahkan di file data, tanpa mengubah kode |
+| **Pesan kesalahan yang jelas** | Build menyebut bagian yang salah dan tidak menimpa scene lama |
+
+Daftar lengkap beserta cara kerja tiap fitur ada di **[docs/fitur.md](docs/fitur.md)**.
 
 ## Karakter contoh
 
@@ -23,6 +30,8 @@ Pembuat karakter dan animasi vektor 2D untuk **Godot 4**. Gambar SVG dan satu fi
 | Kucing, empat kaki | Petualang, dua kaki | Penjaga candi, dua kaki bertubuh besar |
 
 Video lengkap: [Kirana dan Oren](video/karakter-demo-v2.mp4) · [Gupala dan duelnya](video/uji-gupala.mp4)
+
+Ada juga Raka di `sumber/raka`, tokoh dari sebuah game nyata yang dipakai untuk menguji Bonekit pada ukuran layar dan kecepatan game itu.
 
 ## Mulai cepat
 
@@ -96,6 +105,15 @@ func _physics_process(_dt: float) -> void:
 
 Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [CARA-PAKAI.md](CARA-PAKAI.md#mengendalikan-dari-skrip-game).
 
+## Dokumentasi
+
+| Dokumen | Isi |
+|---|---|
+| [CARA-PAKAI.md](CARA-PAKAI.md) | Panduan lengkap membuat dan memakai karakter |
+| [docs/fitur.md](docs/fitur.md) | Daftar semua fitur dan yang belum ada |
+| [docs/PRD.md](docs/PRD.md) | Tujuan produk dan arah versi Rust |
+| [docs/plan.md](docs/plan.md) | Tahap pengembangan |
+
 ## Struktur folder
 
 | Lokasi | Isi |
@@ -106,7 +124,8 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [CAR
 | `demo/` | Scene demo |
 | `uji/` | Pemeriksaan otomatis |
 | `crates/` | Versi Rust, masih kerangka kosong: `core` (pustaka) dan `cli` (program) |
-| `video/`, `docs/` | Video dan gambar contoh |
+| `docs/` | Dokumentasi: daftar fitur, PRD, dan rencana pengembangan |
+| `video/` | Video dan gambar contoh |
 
 ## Pengujian
 
@@ -137,7 +156,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 - Belum diuji di HP.
 - Hanya mendukung tubuh dua kaki dan empat kaki.
-- Belum ada serangan beruntun (combo) dan tangkisan.
+- Belum ada stun, serangan beruntun (combo), dan tangkisan.
 - Belum ada editor visual; karakter dibuat lewat SVG dan file data.
 
 ---

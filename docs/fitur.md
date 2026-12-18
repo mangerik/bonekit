@@ -1,0 +1,187 @@
+# Fitur Bonekit
+
+Daftar lengkap kemampuan Bonekit saat ini. Semua yang tertulis di sini sudah ada di versi Godot (prototipe versi 2) dan diperiksa oleh `uji/cek.sh`. Yang belum ada ditulis terpisah di [bagian akhir](#yang-belum-ada).
+
+Cara memakai tiap fitur dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md). Arah pengembangan ada di [PRD.md](PRD.md) dan [plan.md](plan.md).
+
+## Ringkasan
+
+| Bidang | Yang didapat |
+|---|---|
+| [Membuat karakter](#membuat-karakter) | Gambar SVG dan satu file data menjadi scene Godot dengan satu perintah |
+| [Gambar](#gambar) | Vektor sungguhan, garis luar otomatis, tetap tajam di ukuran berapa pun |
+| [Gerakan bawaan](#gerakan-bawaan) | Sembilan gerakan siap pakai untuk tubuh dua kaki dan empat kaki |
+| [State dan perpindahannya](#state-dan-perpindahannya) | Perpindahan diatur kondisi fisik karakter, dengan aturan prioritas antar aksi |
+| [Pertarungan](#pertarungan) | Tiga jenis serangan, area pukulan, kena, kalah, dan bangun |
+| [Gerak sekunder dan wajah](#gerak-sekunder-dan-wajah) | Rambut, ekor, dan kain berayun; mata, alis, dan mulut bergerak |
+| [Efek](#efek) | Tebasan, ledakan kecil saat kena, dan debu |
+| [Antarmuka skrip](#antarmuka-skrip) | Dua belas fungsi dan sebelas sinyal untuk mengendalikan karakter dari game |
+| [Alat bantu](#alat-bantu) | Pemeriksaan otomatis, penampil gerakan, perekam, dan pengukur kelancaran |
+
+## Membuat karakter
+
+- **Satu perintah.** `./buat.sh nama` membaca `drawing.svg` dan `character.cfg`, lalu menulis satu scene Godot yang siap ditaruh di game.
+- **Gambar dari alat mana pun.** Karakter digambar sebagai SVG biasa. Setiap grup di gambar menjadi satu bagian tubuh.
+- **Satu file data.** Titik sendi, urutan tumpuk, kaki, wajah, dan gerakan ditulis di satu file teks, sehingga bisa disimpan dan dibandingkan di git.
+- **Templat siap salin.** Tersedia contoh terkecil yang sudah bisa semua gerakan, ditambah empat karakter lengkap untuk ditiru.
+- **Kesalahan yang jelas.** Build menyebut nama bagian, tulang, atau klip yang salah. Scene lama tidak ditimpa selama masih ada kesalahan.
+- **Tanpa pengaturan proyek.** Hasilnya langsung jalan di proyek Godot 4 mana pun, tanpa plugin dan tanpa mengubah pengaturan render.
+
+Bentuk SVG yang didukung: `path` dengan semua perintahnya, lingkaran, elips, persegi, poligon, `use`, grup, `translate`, `rotate`, `scale`, isian, garis, transparansi, pemotongan dengan `clipPath`, serta gradasi lurus dan melingkar.
+
+## Gambar
+
+- **Vektor sungguhan.** Gambar diubah menjadi mesh poligon, bukan gambar bitmap. Karakter tetap tajam saat kamera mendekat.
+- **Garis luar otomatis.** Garis luar tiap bagian dibuat dari siluetnya, dengan tebal dan warna yang bisa diatur.
+- **Garis luar gaya stiker.** Garis tambahan bisa dipasang di siluet seluruh badan saja, tanpa menebalkan garis di antara bagian.
+- **Sambungan tanpa garis.** Garis luar satu bagian bisa diselipkan di bawah bagian lain, sehingga keduanya terlihat menyatu.
+- **Tiga cara menempel ke tulang.** Bagian bisa kaku (kepala, topi), melengkung sepanjang rantai tulang (ekor, kuncir), atau menekuk di ketinggian tertentu (lengan, kaki).
+- **Pakai ulang gambar.** Lengan dan kaki sisi jauh memakai gambar sisi dekat dengan geseran dan warna yang berbeda.
+- **Tepi halus di ukuran kecil.** Karakter yang tampil kecil dibangun dengan tepi yang lebih lebar supaya tidak bergerigi.
+- **Ukuran bisa diubah saat game jalan.** Kecepatan dan langkah ikut menyesuaikan.
+- **Ringan digambar.** Bagian yang berurutan digabung otomatis menjadi satu mesh.
+
+## Gerakan bawaan
+
+Karakter baru langsung punya semua gerakan di bawah, diambil dari pose bawaan jenis tubuhnya. Pemilik karakter hanya menulis bagian yang ingin diubah.
+
+| Gerakan | Keterangan |
+|---|---|
+| Diam | Bernapas dan berkedip |
+| Jalan dan lari | Dicampur halus menurut kecepatan nyata |
+| Rem | Muncul saat berhenti mendadak atau berbalik ketika kencang |
+| Lompat | Lima tahap: ancang-ancang, naik, puncak, turun, dan mendarat |
+| Serang | Versi berdiri, berlari, dan di udara |
+| Kena | Tersentak, dengan dorongan yang bisa diatur |
+| Kalah | Jatuh dan tetap tergeletak |
+| Bangun | Berdiri lagi setelah kalah |
+
+- **Dua jenis tubuh:** dua kaki dan empat kaki.
+- **Kaki menapak.** Langkah dihitung dari jarak yang benar-benar ditempuh. Telapak tidak meluncur di lantai pada kecepatan berapa pun.
+- **Kecepatan dari langkah.** Kecepatan jalan dan lari diturunkan dari panjang langkah di klipnya, jadi gambar dan gerak selalu cocok.
+- **Lompatan bisa diatur.** Kekuatan lompat dan gravitasi diatur per karakter, sehingga tinggi dan lama lompatan bisa disamakan dengan game.
+- **Klip buatan sendiri.** Gerakan baru, misalnya melambai atau mengangguk, cukup ditulis di file data dan dipanggil dengan `play()`.
+- **Tiga cara menulis gerak:** nilai tetap, kunci waktu dengan easing, dan gelombang untuk gerak berulang seperti napas dan ayunan.
+
+## State dan perpindahannya
+
+Perpindahan state diatur oleh kondisi, bukan oleh urutan animasi. Ada dua lapis.
+
+### Lapis gerak dasar
+
+Lima state yang dijalankan state machine. Setiap perpindahan terjadi begitu syarat fisiknya terpenuhi.
+
+| Dari | Ke | Syarat |
+|---|---|---|
+| Diam | Jalan | Karakter bergerak di tanah |
+| Jalan | Diam | Berhenti dan tidak sedang melompat |
+| Diam, jalan, mendarat | Ancang-ancang | Lompat diminta |
+| Ancang-ancang | Udara | Kaki lepas dari tanah |
+| Diam, jalan, mendarat | Udara | Tidak menapak lebih dari 0,08 detik, misalnya jatuh dari tepi |
+| Udara | Mendarat | Menyentuh tanah |
+| Mendarat | Jalan | Bergerak dan pendaratan sudah selesai |
+| Mendarat | Diam | Klip mendarat habis |
+
+Di dalam state jalan, klip jalan, lari, dan rem dicampur menurut kecepatan. Di dalam state udara, pose naik, puncak, dan turun dicampur menurut kecepatan vertikal. Hanya satu perpindahan yang menunggu animasi habis: mendarat ke diam.
+
+### Lapis aksi
+
+Serang, kena, kalah, bangun, dan klip sendiri dipicu dari skrip game dan dimainkan di atas gerak dasar. Aksi hanya mengubah bagian tubuh yang ditulisnya. Kaki dan pinggul tetap melangkah, sehingga satu klip serangan cukup untuk berdiri, berjalan, dan berlari.
+
+Aturan siapa memotong siapa:
+
+| Aksi | Memotong |
+|---|---|
+| Kalah | Semua aksi lain |
+| Kena | Serangan dan klip sendiri |
+| Serang | Klip sendiri |
+| Lompat dan lari | Tidak memotong serangan: kaki mengikuti lompatan, badan menyelesaikan pukulan |
+
+Keadaan saat ini bisa dibaca dengan `state()`. Nilainya salah satu dari `idle`, `walk`, `run`, `crouch`, `air`, `land`, `attack`, `hurt`, `defeated`, `get_up`, atau nama klip sendiri. Akhir setiap aksi diberitahukan lewat sinyal.
+
+## Pertarungan
+
+- **Serangan memilih sendiri.** `attack()` memakai versi berdiri, berlari, atau udara sesuai keadaan karakter.
+- **Area pukulan otomatis.** Kotak pukulan hanya menyala pada rentang waktu yang ditulis di klip serangan, dan dibalik sendiri saat karakter menghadap kiri.
+- **Satu pukulan, satu kena.** Setiap sasaran hanya dilaporkan sekali per serangan.
+- **Serangan cepat.** `attack(true)` memotong serangan yang sedang jalan dan memulainya lagi, untuk game yang menyerang lebih cepat dari klipnya.
+- **Rasa berat.** `hit_stop()` membekukan pose sekejap saat pukulan mengenai sasaran.
+- **Lapisan fisika terpisah.** Sasaran pukulan diatur lewat `hit_mask`, sehingga karakter bisa dipukul tanpa saling menghalangi.
+- **Senjata.** Senjata bisa selalu dipegang atau muncul hanya saat menyerang.
+- **Kena, kalah, dan bangun.** `hurt()`, `defeat()`, dan `revive()` lengkap dengan sinyal selesainya.
+
+## Gerak sekunder dan wajah
+
+- **Rantai berayun.** Rambut, ekor, pita, dan kain mengikuti gerak tubuh dengan kelenturan, redaman, dan batas tekuk yang bisa diatur.
+- **Mata.** Iris melirik, pupil membesar dan mengecil, kelopak menutup, dan kedipan terjadi sendiri.
+- **Alis dan mulut.** Alis dari marah sampai heran, mulut dari tertutup sampai terbuka lebar.
+- **Wajah menoleh.** Bagian wajah bergeser dengan kedalaman berbeda, sehingga kepala terasa berputar.
+- **Ekspresi khusus.** Mulut meringis atau mata tertutup rapat bisa ditampilkan hanya di klip tertentu.
+
+## Efek
+
+- **Efek gambar bergantian.** Tebasan dan gelombang muncul pada detik yang ditentukan di sebuah klip.
+- **Efek kena.** Ledakan kecil muncul tepat di titik pukulan mengenai sasaran.
+- **Debu.** Muncul saat mendarat, berlari, dan mengerem.
+- **Bayangan.** Bayangan di tanah dibuat otomatis.
+
+## Antarmuka skrip
+
+Karakter dikendalikan dari skrip game lewat satu node. Tanpa skrip pun karakter bisa langsung dicoba dengan tombol panah, Shift, spasi, dan X.
+
+| Fungsi | Kegunaan |
+|---|---|
+| `move(arah, lari)` | Bergerak, dengan kecepatan sebagian bila `arah` di antara 0 dan 1 |
+| `jump()` | Lompat |
+| `attack(ulang)` | Serang |
+| `hurt(dorongan)` | Kena |
+| `defeat()` dan `revive()` | Kalah dan bangun |
+| `play(nama)` | Memainkan klip sendiri |
+| `hit_stop(detik)` | Membekukan pose sekejap |
+| `face_towards(arah)` dan `facing()` | Mengatur dan membaca arah hadap |
+| `state()` dan `can_act()` | Membaca keadaan dan apakah karakter bisa bertindak |
+
+| Sinyal | Kapan |
+|---|---|
+| `attack_started`, `attack_finished` | Awal dan akhir serangan |
+| `hit_started`, `hit_ended` | Awal dan akhir rentang yang bisa mengenai |
+| `hit(sasaran)` | Pukulan mengenai sesuatu |
+| `hurt_finished` | Selesai tersentak |
+| `defeat_finished`, `revived` | Sudah tergeletak, sudah berdiri lagi |
+| `clip_finished(nama)` | Klip sendiri selesai |
+| `landed` | Menyentuh tanah |
+| `footstep(kaki)` | Satu telapak menapak, untuk suara langkah |
+
+Yang bisa diatur di Inspector: ukuran, kecepatan jalan dan lari, kekuatan lompat, gravitasi, lapisan sasaran pukulan, dan seluruh nilai wajah.
+
+## Alat bantu
+
+- **Pemeriksaan otomatis.** `uji/cek.sh` membangun semua karakter dan menjalankan lebih dari 140 cek. Karakter baru ikut diperiksa tanpa didaftarkan.
+- **Penampil gerakan.** Semua gerakan satu karakter dimainkan berurutan dengan satu perintah.
+- **Perekam.** Gerakan bisa direkam menjadi lembar gambar untuk dinilai frame demi frame.
+- **Pengukur kelancaran.** Semua karakter menyerang bersamaan sambil waktu per frame dicatat.
+- **Uji kondisi game.** Scene contoh menjalankan karakter pada ukuran layar, kecepatan, dan lompatan sebuah game nyata.
+- **CI.** Setiap perubahan diperiksa otomatis di GitHub.
+
+## Performa terukur
+
+Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Belum ada angka dari HP dan browser.
+
+| Ukuran | Hasil |
+|---|---|
+| Menggambar satu karakter (Raka) | Sekitar 2,2 ms per frame |
+| Empat karakter contoh bersamaan | 0 sampai 1 frame di atas 33 ms selama pengukuran |
+
+## Yang belum ada
+
+| Fitur | Keterangan |
+|---|---|
+| Stun, combo, dan tangkisan | Belum ada state atau aksi khusus untuk ketiganya |
+| Editor visual | Karakter masih dibuat lewat SVG dan file data |
+| Jenis tubuh lain | Baru dua kaki dan empat kaki |
+| Mode gerak minimal | Belum ada |
+| Berbalik tanpa cermin | Berbalik arah masih mencerminkan gambar, jadi detail kiri dan kanan ikut tertukar |
+| Engine selain Godot | Belum ada |
+| Pengujian di HP dan browser | Browser sedang diukur. HP belum |
+
+Urutan pengerjaannya ada di [plan.md](plan.md).
