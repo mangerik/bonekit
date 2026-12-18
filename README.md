@@ -11,7 +11,7 @@ Vector characters that move, for **Godot 4**. You draw a character as SVG and ma
 | Feature | What it does |
 |---|---|
 | **Real vectors** | The drawing becomes polygon meshes with automatic outlines, sharp at any size |
-| **Movements from the start** | Idle, walk, run, brake, jump, attack, hurt, fall and get up work at once, for bodies with two and with four legs |
+| **Movements from the start** | Idle, walk, run, brake, jump, attack, hurt, fall and get up work at once, for bodies with two and with four legs, and in general poses for a skeleton you define yourself |
 | **Feet that stay put** | Steps follow the distance covered, so feet do not slide over the ground |
 | **Fighting** | Attacks standing, running and in the air, chains of attacks, a block and a stun, with a hit area that switches itself on |
 | **Things that swing** | Hair, tails and cloth follow the body by themselves |
@@ -159,6 +159,13 @@ All functions and signals, and an example of a player against an enemy, are in t
 | ![Oren runs](docs/media/v2-oren-lari.png) | ![Kirana attacks](docs/media/v2-kirana-serang.png) | ![Gupala attacks](docs/media/uji-gupala-serang.png) | ![Raka attacks on the run](docs/media/uji-lelembut-keris.png) |
 | A cat, four legs | An adventurer, two legs | A temple guard, two legs and a big body | A fighter from the game Lelembut, two legs |
 
+Two more stand on skeletons of their own:
+
+| Jalak | Naga |
+|:---:|:---:|
+| ![Jalak flies up](docs/media/jalak.webp) | ![Naga bites](docs/media/naga.webp) |
+| A Bali starling, two short legs and wings | A serpent with a crown, no legs at all |
+
 ## Documentation
 
 | Document | Content |
@@ -215,7 +222,7 @@ at your option. This covers the program, the Godot addon and the starting charac
 
 The example characters are drawings, not code, and the licence above does not cover them:
 
-- **Oren, Kirana and Gupala** are free to use under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit them as "Bonekit example characters by mangerik".
+- **Oren, Kirana, Gupala, Jalak and Naga** are free to use under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit them as "Bonekit example characters by mangerik".
 - **Raka** is an example only, all rights reserved, because he is the player character of the game Lelembut. You may build and study him inside this repository, but not use him in your own work or pass him on.
 
 [characters/LICENSE.md](characters/LICENSE.md) says which files each rule covers. Characters you make yourself are yours.

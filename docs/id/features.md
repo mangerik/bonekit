@@ -12,7 +12,7 @@ Cara memakai tiap fitur dijelaskan di [guide.md](guide.md). Arah pengembangan ad
 |---|---|
 | [Membuat karakter](#membuat-karakter) | Gambar SVG dan satu file data menjadi karakter siap pakai di Godot dengan satu perintah |
 | [Gambar](#gambar) | Vektor sungguhan, garis luar otomatis, tetap tajam di ukuran berapa pun |
-| [Gerakan bawaan](#gerakan-bawaan) | Sebelas gerakan siap pakai untuk tubuh dua kaki dan empat kaki |
+| [Gerakan bawaan](#gerakan-bawaan) | Sebelas gerakan siap pakai untuk tubuh dua kaki, empat kaki, dan kerangka sendiri |
 | [State dan perpindahannya](#state-dan-perpindahannya) | Perpindahan diatur kondisi fisik karakter, dengan aturan prioritas antar aksi |
 | [Pertarungan](#pertarungan) | Tiga jenis serangan, serangan beruntun, tangkis, pusing, kena, kalah, dan bangun |
 | [Gerak sekunder dan wajah](#gerak-sekunder-dan-wajah) | Rambut, ekor, dan kain berayun; mata, alis, dan mulut bergerak |
@@ -27,7 +27,7 @@ Cara memakai tiap fitur dijelaskan di [guide.md](guide.md). Arah pengembangan ad
 - **Gambar dari alat mana pun.** Karakter digambar sebagai SVG biasa. Setiap grup bernama di gambar menjadi satu bagian tubuh, di layer mana pun letaknya. Ekspor dari Inkscape dan Figma dibangun tanpa disunting tangan; bentuk ekspor Affinity baru diuji dengan tiruan.
 - **Satu file data.** Titik sendi, urutan tumpuk, kaki, wajah, dan gerakan ditulis di satu file teks, sehingga bisa disimpan dan dibandingkan di git.
 - **Satu program, tanpa memasang apa pun.** Siap unduh untuk macOS (Apple silicon dan Intel), Windows, dan Linux, dengan checksum. Addon Godot berupa zip yang dibuka di dalam proyek.
-- **Mulai dari templat.** `bonekit new nama` membuat folder karakter terkecil yang sudah bisa semua gerakan. Tersedia juga empat karakter lengkap untuk ditiru.
+- **Mulai dari templat.** `bonekit new nama` membuat folder karakter terkecil yang sudah bisa semua gerakan. Tersedia juga enam karakter lengkap untuk ditiru.
 - **Bangun ulang otomatis.** `bonekit watch` membangun ulang setiap kali gambar atau data disimpan. Editor Godot dan pratinjau yang sedang terbuka memuat hasilnya sendiri.
 - **Kesalahan yang jelas.** Build menyebut file, nomor baris, dan nama bagian, tulang, atau klip yang salah. File lama tidak ditimpa selama masih ada kesalahan. `bonekit check` hanya memeriksa tanpa menulis apa pun.
 - **Build cepat.** Satu karakter dibangun dalam 8 sampai 57 ms di Mac M2 Pro ([pengukuran.md](../pengukuran.md#waktu-build-program-rust-dan-pembuat-lama)).
@@ -68,6 +68,7 @@ Karakter baru langsung punya semua gerakan di bawah, diambil dari pose bawaan je
 | Bangun | Berdiri lagi setelah kalah |
 
 - **Dua jenis tubuh:** dua kaki dan empat kaki.
+- **Atau kerangka sendiri.** Tulang apa saja, dengan nama apa saja dan berapa pun kakinya, juga tanpa kaki. Yang wajib hanya `root` dan satu batang tubuh. Seluruh badan bernapas, berjalan, melompat, memukul, jatuh, dan bangun dengan pose umum, dan Anda menulis apa yang hanya dimiliki makhluk itu, misalnya sayap. Contohnya seekor burung dan seekor ular.
 - **Kaki menapak.** Langkah dihitung dari jarak yang benar-benar ditempuh. Telapak tidak meluncur di lantai pada kecepatan berapa pun.
 - **Kecepatan dari langkah.** Kecepatan jalan dan lari diturunkan dari panjang langkah di klipnya, jadi gambar dan gerak selalu cocok.
 - **Lompatan bisa diatur.** Kekuatan lompat dan gravitasi diatur per karakter, sehingga tinggi dan lama lompatan bisa disamakan dengan game.
@@ -186,7 +187,7 @@ Yang bisa diatur di Inspector: ukuran, kecepatan jalan dan lari, kekuatan lompat
 
 ## Alat bantu
 
-- **Pemeriksaan otomatis.** `tests/check.sh` membangun semua karakter dan menjalankan lebih dari 230 cek. Karakter baru ikut diperiksa tanpa didaftarkan.
+- **Pemeriksaan otomatis.** `tests/check.sh` membangun semua karakter dan menjalankan lebih dari 300 cek. Karakter baru ikut diperiksa tanpa didaftarkan.
 - **Pratinjau.** `addons/bonekit/preview.tscn` memainkan karakter di proyek mana pun dan memuatnya ulang saat filenya berubah. Dengan `--show`, semua gerakannya dimainkan sendiri dan siap direkam.
 - **Pengukur kelancaran.** Semua karakter menyerang bersamaan sambil waktu per frame dicatat.
 - **Uji kondisi game.** Scene contoh menjalankan karakter pada ukuran layar, kecepatan, dan lompatan sebuah game nyata.
@@ -207,7 +208,6 @@ Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap
 | Fitur | Keterangan |
 |---|---|
 | Editor visual | Karakter masih dibuat lewat SVG dan file data |
-| Jenis tubuh lain | Baru dua kaki dan empat kaki |
 | Engine selain Godot | Belum ada |
 | Pengujian di HP | Belum. Di browser desktop sudah diukur |
 

@@ -88,4 +88,4 @@ Bonekit is under either of the Apache License, Version 2.0 ([LICENSE-APACHE](LIC
 
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in Bonekit by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
 
-Send only work that is yours to give. The example characters are not under the licence of the code: Oren, Kirana and Gupala are under CC BY 4.0, and a change to them is shared under the same licence. Raka is an example only, all rights reserved. See [characters/LICENSE.md](characters/LICENSE.md).
+Send only work that is yours to give. The example characters are not under the licence of the code: Oren, Kirana, Gupala, Jalak and Naga are under CC BY 4.0, and a change to them is shared under the same licence. Raka is an example only, all rights reserved. See [characters/LICENSE.md](characters/LICENSE.md).

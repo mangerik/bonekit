@@ -1,0 +1,15 @@
+[remap]
+
+importer="bonekit.character"
+importer_version=1
+type="PackedScene"
+uid="uid://bimh3vstyl8l6"
+path="res://.godot/imported/jalak.bonekit-6bbfea38cff8cca7ade0fa6382eff72a.scn"
+
+[deps]
+
+source_file="res://characters/jalak.bonekit"
+dest_files=["res://.godot/imported/jalak.bonekit-6bbfea38cff8cca7ade0fa6382eff72a.scn"]
+
+[params]
+

@@ -78,10 +78,10 @@ async function run(name, size, scale, mbit) {
 		})`);
 		console.log(`${name}: page ${(before / 1e6).toFixed(2)} MB, demo ${((received - before) / 1e6).toFixed(2)} MB, first frame ${(first / 1000).toFixed(2)} s after the click${outside.size ? `, FROM OTHER SITES: ${[...outside]}` : ''}`);
 		if (mbit || !first) return;
-		// Twenty seconds of play: each character runs, jumps and attacks.
+		// Half a minute of play: each character runs, jumps and attacks.
 		await wait(1000);
 		await read('frames_.length = 0');
-		for (let who = 1; who <= 4; who++) {
+		for (let who = 1; who <= 6; who++) {
 			for (const type of ['keyDown', 'keyUp']) await key(type, `Digit${who}`, `${who}`, 48 + who);
 			await wait(800);
 			const [code, number] = who % 2 ? ['ArrowRight', 39] : ['ArrowLeft', 37];

@@ -4,7 +4,7 @@
 
 Satu folder karakter (gambar SVG + data) dibangun dengan satu perintah menjadi satu file karakter, yang dikenali Godot sebagai scene siap pakai di game: tulang, animasi diam, jalan, lari, rem, lompat, serang, kena, kalah, bangun, plus skrip pengendali dan area pukulan. Semua gambar menjadi mesh poligon, jadi tetap tajam di zoom berapa pun.
 
-Contoh lengkap untuk ditiru: `characters/kirana` (dua kaki), `characters/gupala` (dua kaki, badan besar, gada yang selalu dipegang), `characters/raka` (dua kaki, tampil kecil di game potret, kuda-kuda lebar), dan `characters/oren` (empat kaki). Contoh terkecil yang tetap bisa semua gerakan: `characters/_template`.
+Contoh lengkap untuk ditiru: `characters/kirana` (dua kaki), `characters/gupala` (dua kaki, badan besar, gada yang selalu dipegang), `characters/raka` (dua kaki, tampil kecil di game potret, kuda-kuda lebar), `characters/oren` (empat kaki), serta dengan [kerangka sendiri](#kerangka-sendiri) `characters/jalak` (burung) dan `characters/naga` (tanpa kaki). Contoh terkecil yang tetap bisa semua gerakan: `characters/_template`.
 
 Cara memasang program dan addonnya ada di [README](../../README.id.md#mulai-cepat). Seperti di sana, `hero` adalah folder karakter Anda dan `mygame` folder proyek Godot Anda yang sudah berisi addon. Untuk mencoba perintahnya dengan contoh di repo ini, pakai `characters/kirana` sebagai `hero` dan `godot` sebagai `mygame`.
 
@@ -80,7 +80,7 @@ Format [TOML](https://toml.io/en/v1.0.0). `#` untuk komentar. Titik ditulis `[x,
 `[character]`
 | Nama | Isi |
 |---|---|
-| `body` wajib | `"two_legs"` atau `"four_legs"` |
+| `body` wajib | `"two_legs"`, `"four_legs"`, atau `"own"` untuk [kerangka sendiri](#kerangka-sendiri) |
 | `origin` wajib | titik di tanah tepat di bawah tokoh |
 | `collision` wajib | lebar dan tinggi kotak tabrakan |
 | `shadow` wajib | setengah lebar dan setengah tinggi bayangan |
@@ -95,6 +95,7 @@ Format [TOML](https://toml.io/en/v1.0.0). `#` untuk komentar. Titik ditulis `[x,
 - dua kaki: `root hips chest neck head an_u an_l an_h af_u af_l af_h` (a = lengan; n = dekat, f = jauh; u/l/h = bahu/siku/pergelangan)
 - empat kaki: `root hips spine chest ribs neck head` (`ribs` di titik yang sama dengan `chest`)
 - ditambah tiga tulang untuk tiap kaki (pangkal paha, lutut, mata kaki). Beri lutut sedikit tekukan ke depan; kaki depan empat kaki menekuk ke belakang.
+- kerangka sendiri: `root` dan satu tulang di atasnya, lihat [di bawah](#kerangka-sendiri)
 
 `[legs]`: `ln = { bones = ["ln_u", "ln_l", "ln_f"], ball = [x, y] }`. `ball` = titik tumpu telapak di tanah. Nama kaki tetap: dua kaki `ln lf`; empat kaki `hn hf fn ff` (h belakang, f depan, lalu n dekat, f jauh). Opsional, langkah jalan: `phase lift roll toe heel bend`; langkah lari: `run_phase run_lift run_roll run_toe run_heel` (arti tiap nama ada di komentar `crates/core/src/body/*.toml`). Telapak berputar pada `ball`, jadi jari yang jauh di depan `ball` masuk tanah saat tumit naik. Telapak besar: kecilkan `roll` dan `run_roll` (bawaan dua kaki 44 dan 82; Gupala 20 dan 38).
 
@@ -153,6 +154,44 @@ Satu bagian di `[face_parts]` adalah gambar dengan nama yang sama, dengan `at` (
 - `clips` berisi nama klip sekali jalan, atau `"hit"` untuk ledakan kecil yang muncul di titik kena saat pukulan mengenai sesuatu. Untuk `"hit"`, `at` dipindah ke titik kena itu.
 - Gambarnya mengikuti tempat berdiri dan arah hadap tokoh, tidak mengikuti tulang. Urutan kerja: selesaikan posenya, rekam (lihat "Memeriksa"), ukur letak senjata atau mulut di gambar rekaman, baru gambar efeknya di sana.
 - Id di `frames` boleh diulang, misalnya untuk gelombang yang muncul dua kali.
+
+### Kerangka sendiri
+
+Dengan `body = "own"` Anda yang menentukan tulangnya: burung, ular, laba-laba, hantu. Yang wajib hanya dua:
+
+- `root`, tulang pertama, di titik yang sama dengan `origin`.
+- Satu tulang dengan induk `"root"`. Yang pertama adalah **batang tubuh**: ia membawa semua yang lain, dan pose bawaan mencondongkan serta mendorongnya.
+
+Selebihnya bebas, begitu juga semua nama lainnya. `[legs]` boleh berisi berapa pun kaki dengan nama apa pun, atau tidak ada sama sekali:
+
+```toml
+[character]
+body = "own"
+
+[bones]
+root = ["", [300, 700]]
+body = ["root", [290, 590]]        # batang tubuh
+head = ["body", [340, 440]]
+wing = ["body", [262, 456]]
+n_u = ["body", [282, 596]]         # satu kaki adalah tiga tulang, masing-masing menggantung di tulang sebelumnya
+n_l = ["n_u", [274, 634]]
+n_f = ["n_l", [281, 676]]
+
+[legs]
+near = { bones = ["n_u", "n_l", "n_f"], ball = [306, 698], bend = 1.0 }
+```
+
+**Yang bergerak sendiri.** Semua klip sudah ada sejak awal, dalam pose umum yang cocok untuk bentuk apa pun (`crates/core/src/body/own.toml`): badan bernapas, naik turun saat berjalan, memipih sebelum melompat dan saat mendarat, melempar diri ke depan untuk memukul, tersentak, rebah memipih, lalu mengembang lagi. Tulang bernama `head` ikut mengangguk. Kaki melangkah seperti biasa, setiap kaki kedua terlambat setengah siklus menurut urutan di `[legs]`: dua kaki berjalan, empat kaki berderap, enam kaki bergerak tiga-tiga. Isi `phase` dan `run_phase` untuk irama lain. Tanpa kaki, badan meluncur, dan `stride`, `cycle`, serta `duty` hanya menentukan kecepatannya.
+
+**Yang Anda tulis.** Apa pun yang hanya dimiliki makhluk itu, di klip yang sama: sayap yang mengepak di `[rise]`, `[top]`, dan `[fall]`, leher yang mengayun di `[walk]`. Atau biarkan menggantung di `[chains]`. Jarak untuk batang tubuh mengikuti tinggi `collision`, jadi pastikan ukurannya pas.
+
+- `bend = 1.0` membuat lutut menekuk ke belakang, seperti burung. Tanpa itu, lutut menekuk ke depan.
+- Batang tubuh yang tergeletak di tanah tidak boleh condong: tulis `coil = 0.0` di setiap klip, seperti Naga.
+- Untuk klip pendek yang cepat berulang, misalnya kepakan sayap, beri `[rise]`, `[top]`, dan `[fall]` `length` sekitar 0.3.
+
+Karena tidak ada daftar tulang untuk dicocokkan, build memeriksa bagaimana tulang saling menggantung: tulang kaki atau rantai yang tidak berurutan, dua sendi di satu titik, tulang yang tidak menggantung di mana pun, kaki yang bernama sama dengan tulang, dan kerangka tanpa batang tubuh, semuanya disebut beserta barisnya.
+
+Contoh: `jalak`, burung dengan sayap, ekor, dan jambul, dan `naga`, ular tanpa kaki.
 
 ### Menghadap kiri
 
@@ -469,7 +508,7 @@ Perintah yang sama berlaku untuk folder versi 2 yang masih memakai `character.cf
 
 ## Batas
 
-- Hanya tubuh dua dan empat kaki.
+- Kerangka sendiri hanya mendapat pose umum untuk seluruh badan. Sayap, lengan tambahan, dan cara bergerak seperti berenang atau terbang Anda tulis sendiri.
 - Berbalik arah adalah cermin cepat. Yang harus tetap di sisinya perlu gambar kedua, lihat [Menghadap kiri](#menghadap-kiri).
 - Gerak kaki, wajah, dan klip sekali jalan baru terlihat benar saat game jalan, bukan di pratinjau editor.
 - Scene karakter dibuat ulang setiap impor dan tidak bisa disunting. Buat scene turunan (New Inherited Scene) bila perlu menambah node.

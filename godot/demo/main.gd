@@ -1,7 +1,7 @@
 extends Node2D
 ## Plays every character in characters/.
 ## Arrows walk, hold Shift to run, space jumps, X attacks, hold G to block, T stuns, C gets hurt, V falls down or gets up, B plays the own clip,
-## Tab takes the next character, 1 to 4 pick one, hold Z for the face close-up, M switches reduced motion on and off.
+## Tab takes the next character, 1 to 6 pick one, hold Z for the face close-up, M switches reduced motion on and off.
 ##   -- --calm       starts with reduced motion
 ##   -- --page       hides the list of keys, for the web page, which has its own
 ##   -- --demo       plays the sequence of the sample video by itself
@@ -175,7 +175,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	match (event as InputEventKey).physical_keycode:
 		KEY_TAB: _take(cast[(cast.find(lead) + 1) % cast.size()])
-		KEY_1, KEY_2, KEY_3, KEY_4: _take(cast[mini(event.physical_keycode - KEY_1, cast.size() - 1)])
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6: _take(cast[mini(event.physical_keycode - KEY_1, cast.size() - 1)])
 		KEY_M: VectorCharacter.reduced_motion_everywhere = not VectorCharacter.reduced_motion_everywhere
 		KEY_T: lead.stun()
 		KEY_C: lead.hurt(Vector2(-260.0 * lead.facing(), 0.0))

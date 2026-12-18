@@ -10,7 +10,7 @@ How to use each feature is in the [guide](guide.md). Where the project is going 
 
 - **One command.** `bonekit build` reads `drawing.svg` and `character.toml` and writes one character file (`.bonekit`), which Godot imports as a scene.
 - **One program, nothing to install.** Ready to download for macOS (Apple silicon and Intel), Windows and Linux, with checksums. The Godot addon is a zip that unpacks into a project.
-- **Start from a template.** `bonekit new name` makes the smallest character that already has every movement. Four complete characters are there to learn from.
+- **Start from a template.** `bonekit new name` makes the smallest character that already has every movement. Six complete characters are there to learn from.
 - **Your own drawing program.** A character is a plain SVG. Every named group in it becomes a part of the body, in whatever layer it lies. Exports of Inkscape and Figma build without editing them by hand; the form that Affinity exports has only been tested with an imitation.
 - **One data file.** Joints, stacking order, legs, face and movements are text, so git can store and compare them.
 - **Builds by itself.** `bonekit watch` builds again whenever the drawing or the data is saved. An open Godot editor and the preview load the result by themselves.
@@ -52,6 +52,7 @@ A new character has all of these at once, from the built-in poses of its body ty
 | Get up | Stands up again after a defeat |
 
 - **Two body types:** two legs and four legs.
+- **Or your own skeleton.** Any bones, with any names and any number of legs, also none. Only `root` and a trunk are required. The whole body breathes, walks, jumps, strikes, falls and gets up by general poses, and you write what only your creature has, such as wings. Examples: a bird and a serpent.
 - **Feet that stay put.** Steps are computed from the distance really covered. Feet do not slide at any speed.
 - **Speed from the steps.** Walking and running speed come from the length of the step in the clip, so picture and movement always match.
 - **Jumps you can set.** Strength and gravity are set per character, to match the height and length of a jump in your game.
@@ -171,7 +172,7 @@ In the Inspector: size, walking and running speed, strength of the jump, gravity
 ## Tools
 
 - **Preview.** `addons/bonekit/preview.tscn` plays characters in any project and loads them again when their files change. With `--show` it plays every movement by itself, ready to be recorded.
-- **Automatic checks.** `tests/check.sh` builds every character and runs more than 230 checks. New characters are checked without registering them.
+- **Automatic checks.** `tests/check.sh` builds every character and runs more than 300 checks. New characters are checked without registering them.
 - **Smoothness.** Every character attacks at once while the time per frame is measured.
 - **Game conditions.** A scene runs a character at the screen size, speed and jump of a real game.
 - **CI.** Every change is checked on GitHub, on macOS, Linux and Windows.
@@ -191,7 +192,6 @@ On a Mac with M2 Pro and the Compatibility renderer. All numbers and how they we
 | Feature | |
 |---|---|
 | Visual editor | Characters are still made from SVG and a data file |
-| Other bodies | Only two and four legs |
 | Other engines than Godot | Not yet |
 | Tests on a phone | Not yet. Desktop browsers have been measured |
 

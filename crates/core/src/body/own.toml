@@ -1,0 +1,213 @@
+# Default motion for a body of any build. It knows only what every skeleton has: "root", which squashes from the ground up,
+# "trunk", the first bone on root, and "feet", which stands for each leg, if there are any. "head" moves only if a bone has
+# that name. Wings, tails and all the rest get their movement from the character file, or hang in [chains].
+# Distances of feet were measured with leg_length, those of the trunk with height, the height of the collision box.
+
+[body]
+bones = ["root"]
+leg_length = 170.0
+height = 500.0
+# Channels the steps keep when a one-shot clip such as an attack plays while walking or running.
+lower = ["feet.foot", "feet.roll", "feet.scale", "trunk.pos", "trunk", "root.scale"]
+
+# Every second leg steps half a cycle later, in the order of the file: two legs walk, four trot, six go three by three.
+[body.legs]
+feet = { bend = -1.0, phase = 0.0, lift = 34.0, roll = 34.0, toe = 10.0, heel = 0.0, run_phase = 0.0, run_lift = 70.0, run_roll = 56.0, run_toe = 5.0, run_heel = 0.0 }
+
+[idle]
+"trunk.pos" = { base = [0, 2], cos = [[[0, -2], 2]] }
+"root.scale" = { breath = [[[-0.008, 0.016]]] }
+trunk = { sin = [[0.9, 1, -0.06]] }
+head = [[0.0, 0.0], [1.0, 1.0], [1.35, -5.0], [2.1, -4.5], [2.55, 5.0], [3.5, 4.5], [3.95, -1.5], [4.4, 0.5], [5.0, 0.0]]
+look = [[0.0, [0.2, 0]], [1.0, [0.2, 0]], [1.25, [-0.75, 0.05]], [2.1, [-0.75, 0.05]], [2.4, [0.55, -0.65]], [3.5, [0.6, -0.6]], [3.8, [0.2, 0]], [5.0, [0.2, 0]]]
+brow = [[0.0, 0.1], [1.05, 0.1], [1.3, 0.6], [2.1, 0.5], [2.45, 0.9], [3.5, 0.9], [3.9, 0.1], [5.0, 0.1]]
+lid = { keys = [[0.0, 0.1], [5.0, 0.1]], blink = [0.5, 2.14, 3.58] }
+
+[walk]
+stride = 112.0
+cycle = 0.6
+duty = 0.58
+loops = 4
+"trunk.pos" = { base = [0, 3], cos = [[[0, 7], 2, 0.22]] }
+"root.scale" = { cos = [[[0.014, -0.02], 2, 0.22]] }
+trunk = { base = 3.0, cos = [[3.0, 1, 0.02]] }
+head = { base = -2.0, cos = [[2.5, 2, 0.6]] }
+look = [0.45, 0]
+lid = { keys = [[0.0, 0.08], [2.4, 0.08]], blink = [1.2] }
+brow = 0.3
+
+[run]
+stride = 150.0
+cycle = 0.46
+duty = 0.4
+loops = 4
+"trunk.pos" = { base = [8, -6], cos = [[[0, 15], 2, 0.36]] }
+"root.scale" = { cos = [[[0.026, -0.04], 2, 0.36]] }
+trunk = { base = 13.0, cos = [[4.0, 1, 0.03]] }
+head = { base = -9.0, cos = [[4.0, 2, 0.9]] }
+look = [0.55, -0.05]
+lid = 0.1
+brow = -0.35
+mouth = 0.35
+
+# Mixed in while slowing down hard or turning round at speed.
+[brake]
+"root.scale" = [1.05, 0.93]
+"trunk.pos" = [-12, 12]
+trunk = -14.0
+head = 9.0
+look = [0.5, 0.35]
+lid = 0.0
+brow = 0.8
+mouth = 0.5
+
+[crouch]
+length = 0.2
+"root.scale" = [[0.0, [1, 1]], [0.14, [1.14, 0.78], 0.4], [0.2, [1.15, 0.76]]]
+trunk = [[0.0, 0.0], [0.14, 7.0, 0.5], [0.2, 8.0]]
+head = [[0.0, 0.0], [0.15, -6.0, 0.5], [0.2, -8.0]]
+look = [[0.0, [0.3, 0]], [0.14, [0.5, -0.7], 0.4], [0.2, [0.5, -0.85]]]
+lid = [[0.0, 0.1], [0.12, 0.32, 0.5], [0.2, 0.25]]
+brow = [[0.0, 0.0], [0.14, -0.9, 0.5], [0.2, -0.9]]
+
+# The three airborne poses are mixed by vertical speed: going up, at the top, coming down.
+[rise]
+"root.scale" = [0.88, 1.15]
+trunk = -8.0
+head = 5.0
+"feet.foot" = [-10, -14]
+"feet.roll" = 46.0
+look = [0.5, -0.8]
+lid = 0.0
+brow = 0.9
+mouth = 0.9
+pupil = 1.1
+
+[top]
+"root.scale" = [1.02, 0.99]
+trunk = 3.0
+"feet.foot" = [0, -34]
+"feet.roll" = 24.0
+look = [0.45, 0.1]
+lid = 0.0
+brow = 1.0
+mouth = 1.0
+pupil = 1.15
+
+[fall]
+"root.scale" = [0.92, 1.1]
+trunk = 8.0
+head = -6.0
+"feet.foot" = [4, -8]
+"feet.roll" = 4.0
+look = [0.45, 0.8]
+lid = 0.0
+brow = 0.8
+mouth = 0.6
+pupil = 0.95
+
+[land]
+length = 0.7
+"root.scale" = [[0.0, [0.96, 1.05]], [0.08, [1.2, 0.72], 0.35], [0.14, [1.17, 0.75], -2.0], [0.31, [0.94, 1.08], -1.7], [0.47, [1.03, 0.97], -1.8], [0.7, [1, 1], -1.8]]
+trunk = [[0.0, 5.0], [0.1, 9.0, 0.4], [0.34, -3.0, -1.8], [0.52, 1.0, -1.8], [0.7, 0.0, -1.8]]
+head = [[0.0, -6.0], [0.14, 7.0, 0.5], [0.4, -5.0, -1.8], [0.58, 1.2, -1.8], [0.7, 0.0, -1.8]]
+look = [[0.0, [0.4, 0.8]], [0.14, [0.3, 0.5], 0.5], [0.42, [0.2, -0.2], -1.8], [0.7, [0.2, 0], -1.8]]
+lid = [[0.0, 0.05], [0.06, 1.0, 0.5], [0.18, 1.0], [0.28, 0.0, 0.5], [0.7, 0.1, -1.8]]
+lid_bend = [[0.0, 1.0], [0.28, 1.0], [0.46, 0.0]]
+brow = [[0.0, 0.5], [0.08, -0.9, 0.5], [0.18, -0.9], [0.34, 1.0, -1.8], [0.7, 0.1, -1.8]]
+mouth = [[0.0, 0.6], [0.08, 0.0, 0.5], [0.7, 0.0]]
+
+# One-shot clips. Each changes only the channels it lists; everything else keeps moving underneath.
+# active = seconds in which the attack can hit. hit = [x, y, width, height] in the drawing; without it the size follows the collision box.
+# Draws back and throws the whole body forward.
+[attack]
+length = 0.54
+active = [0.17, 0.3]
+"root.scale" = [[0.0, [1, 1]], [0.13, [0.88, 1.1], 0.4], [0.19, [1.2, 0.86], 0.35], [0.31, [1.13, 0.91]], [0.54, [1, 1], -1.8]]
+"trunk.pos" = [[0.0, [0, 0]], [0.13, [-34, 6], 0.4], [0.19, [78, 4], 0.35], [0.31, [74, 8]], [0.54, [0, 0], -1.8]]
+trunk = [[0.0, 0.0], [0.13, -16.0, 0.4], [0.19, 17.0, 0.35], [0.31, 15.0], [0.54, 0.0, -1.8]]
+head = [[0.0, 0.0], [0.13, 10.0, 0.4], [0.2, -12.0, 0.35], [0.31, -9.0], [0.54, 0.0, -1.8]]
+look = [0.5, 0]
+lid = [[0.0, 0.1], [0.1, 0.3], [0.18, 0.0], [0.54, 0.1]]
+brow = [[0.0, 0.0], [0.1, -1.0, 0.5], [0.36, -1.0], [0.54, 0.0]]
+mouth = [[0.0, 0.0], [0.12, 0.1], [0.18, 1.0, 0.5], [0.34, 0.8], [0.48, 0.0]]
+
+[attack_air]
+length = 0.46
+active = [0.12, 0.3]
+"root.scale" = [[0.0, [0.95, 1.05]], [0.1, [0.88, 1.12], 0.4], [0.16, [1.18, 0.88], 0.35], [0.3, [1.12, 0.92]], [0.46, [1, 1], -1.8]]
+trunk = [[0.0, 0.0], [0.1, -18.0, 0.4], [0.16, 28.0, 0.35], [0.3, 25.0], [0.46, 6.0, -1.8]]
+head = [[0.0, 0.0], [0.1, 10.0, 0.4], [0.17, -16.0, 0.35], [0.46, -4.0, -1.8]]
+"feet.foot" = [[0.0, [0, -24]], [0.1, [14, -40], 0.5], [0.17, [-30, -30], 0.5], [0.46, [0, -16]]]
+"feet.roll" = [[0.0, 20.0], [0.17, 60.0], [0.46, 14.0]]
+look = [0.45, 0.4]
+lid = 0.0
+brow = -1.0
+mouth = [[0.0, 0.3], [0.1, 0.2], [0.15, 1.0, 0.5], [0.32, 0.9], [0.46, 0.4]]
+
+# Pulls itself together behind lowered brows. The last pose holds for as long as the block does.
+[block]
+length = 0.16
+fade_in = 0.04
+fade_out = 0.12
+"root.scale" = [[0.0, [1, 1]], [0.1, [1.12, 0.8], 0.5], [0.16, [1.1, 0.83]]]
+trunk = [[0.0, 0.0], [0.1, -9.0, 0.5], [0.16, -7.0]]
+head = [[0.0, 0.0], [0.16, 9.0]]
+look = [0.4, 0.1]
+lid = 0.34
+brow = -1.0
+mouth = 0.0
+
+# Reels. Repeats for as long as the stun lasts.
+[stun]
+length = 1.5
+fade_in = 0.12
+fade_out = 0.25
+"root.scale" = { base = [1.04, 0.94], cos = [[[0.02, -0.025], 2]] }
+trunk = { base = 3.0, sin = [[-8.0, 1]] }
+head = { base = 5.0, sin = [[-10.0, 1, 0.16]], cos = [[3.0, 2]] }
+look = { sin = [[[0.5, 0], 1]], cos = [[[0, 0.4], 1]] }
+lid = { base = 0.5, sin = [[0.12, 2]] }
+lid_bend = 0.2
+brow = 0.7
+mouth = 0.35
+pupil = 0.8
+
+[hurt]
+length = 0.5
+fade_in = 0.03
+"root.scale" = [[0.0, [1, 1]], [0.05, [0.84, 1.1], 0.4], [0.18, [1.14, 0.84], -2.0], [0.34, [0.97, 1.03], -1.8], [0.5, [1, 1], -1.8]]
+"trunk.pos" = [[0.0, [0, 0]], [0.06, [-30, -2], 0.4], [0.2, [-22, 4], -2.0], [0.5, [0, 0], -1.8]]
+trunk = [[0.0, 0.0], [0.06, -22.0, 0.4], [0.22, 10.0, -2.0], [0.5, 0.0, -1.8]]
+head = [[0.0, 0.0], [0.05, 16.0, 0.4], [0.17, -16.0, -2.0], [0.32, 6.0, -1.8], [0.5, 0.0, -1.8]]
+look = [[0.0, [0.2, 0]], [0.05, [-0.2, 0.4]], [0.5, [0.2, 0]]]
+lid = [[0.0, 0.2], [0.04, 1.0], [0.26, 1.0], [0.36, 0.35], [0.5, 0.1]]
+lid_bend = 0.38
+brow = [[0.0, 0.0], [0.04, -1.2], [0.32, -1.0], [0.5, 0.0]]
+mouth = [[0.0, 0.0], [0.04, 0.8], [0.24, 0.55], [0.4, 0.0]]
+
+# Sways and sinks together where it stands. Flat on the ground it fits every build. The last pose holds until get_up.
+[defeated]
+length = 1.0
+fade_in = 0.05
+"root.scale" = [[0.0, [1, 1]], [0.1, [0.9, 1.07], 0.4], [0.34, [1.03, 0.94], -1.8], [0.46, [0.99, 1.0], -1.8], [0.66, [1.24, 0.44], 2.0], [0.76, [1.17, 0.54], 0.5], [0.86, [1.22, 0.47], 2.0], [1.0, [1.22, 0.47]]]
+trunk = [[0.0, 0.0], [0.1, -14.0, 0.4], [0.32, 8.0, -2.0], [0.46, -6.0, -2.0], [0.66, 6.0, 1.6], [1.0, 6.0]]
+head = [[0.0, 0.0], [0.1, 12.0, 0.4], [0.34, -10.0, -2.0], [0.5, 8.0, -2.0], [0.68, 12.0, 2.0], [1.0, 12.0]]
+look = [[0.0, [0.2, 0]], [0.1, [-0.2, 0.3]], [0.34, [0.5, 0.2]], [0.6, [0.2, 0.4]], [1.0, [0.2, 0.4]]]
+lid = [[0.0, 0.2], [0.05, 0.9], [0.28, 0.5], [0.6, 1.0], [1.0, 1.0]]
+lid_bend = 0.1
+brow = [[0.0, 0.0], [0.06, -1.0], [0.46, 0.7], [1.0, 0.4]]
+mouth = [[0.0, 0.0], [0.05, 0.8], [0.4, 0.35], [0.68, 0.5], [0.9, 0.0]]
+
+# Swells up again, a little too far. Starts from the last pose of defeated.
+[get_up]
+length = 0.8
+fade_in = 0.05
+"root.scale" = [[0.0, [1.22, 0.47]], [0.14, [1.26, 0.42], -1.8], [0.42, [0.9, 1.14], -2.2], [0.6, [1.05, 0.95], -1.8], [0.8, [1, 1], -1.8]]
+trunk = [[0.0, 6.0], [0.4, -5.0, -2.0], [0.6, 2.0, -1.8], [0.8, 0.0, -1.8]]
+head = [[0.0, 12.0], [0.4, -8.0, -2.0], [0.52, 8.0], [0.62, -6.0], [0.8, 0.0]]
+look = [[0.0, [0.2, 0.4]], [0.4, [0.3, -0.2]], [0.8, [0.2, 0]]]
+lid = [[0.0, 1.0], [0.16, 0.9], [0.34, 0.3], [0.5, 1.0], [0.58, 0.1], [0.8, 0.1]]
+lid_bend = 0.1
+brow = [[0.0, 0.4], [0.3, -0.6], [0.8, 0.1]]
+mouth = 0.0

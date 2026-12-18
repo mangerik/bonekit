@@ -4,12 +4,12 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Bonekit: vector characters that move, for Godot 4</title>
-	<meta name="description" content="Draw a character as SVG, mark its joints in a text file, and get a Godot scene that walks, jumps and fights. Try four characters in the browser.">
+	<meta name="description" content="Draw a character as SVG, mark its joints in a text file, and get a Godot scene that walks, jumps and fights. Try six characters in the browser.">
 	<!-- The browser itself refuses everything that does not come from this site. -->
 	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' blob: data:; style-src 'self'; connect-src 'self' blob: data:">
 	<meta name="theme-color" content="#62b1c5">
 	<meta property="og:title" content="Bonekit: vector characters that move, for Godot 4">
-	<meta property="og:description" content="Draw a character as SVG, mark its joints in a text file, and get a Godot scene that walks, jumps and fights. Try four characters in the browser.">
+	<meta property="og:description" content="Draw a character as SVG, mark its joints in a text file, and get a Godot scene that walks, jumps and fights. Try six characters in the browser.">
 	<link rel="icon" href="icon.svg">
 	<link rel="alternate" hreflang="id" href="id/">
 	<link rel="stylesheet" href="style.css">
@@ -50,7 +50,9 @@
 					<button type="button" data-code="Digit1" data-key="1" data-own="Wave" aria-pressed="true"><img src="media/face-kirana.webp" width="144" height="144" alt=""><kbd>1</kbd> Kirana</button>
 					<button type="button" data-code="Digit2" data-key="2" aria-pressed="false"><img src="media/face-oren.webp" width="144" height="144" alt=""><kbd>2</kbd> Oren</button>
 					<button type="button" data-code="Digit3" data-key="3" data-own="Roar" aria-pressed="false"><img src="media/face-gupala.webp" width="144" height="144" alt=""><kbd>3</kbd> Gupala</button>
-					<button type="button" data-code="Digit4" data-key="4" data-own="Cheer" aria-pressed="false"><img src="media/face-raka.webp" width="144" height="144" alt=""><kbd>4</kbd> Raka</button>
+					<button type="button" data-code="Digit4" data-key="4" data-own="Sing" aria-pressed="false"><img src="media/face-jalak.webp" width="144" height="144" alt=""><kbd>4</kbd> Jalak</button>
+					<button type="button" data-code="Digit5" data-key="5" data-own="Hiss" aria-pressed="false"><img src="media/face-naga.webp" width="144" height="144" alt=""><kbd>5</kbd> Naga</button>
+					<button type="button" data-code="Digit6" data-key="6" data-own="Cheer" aria-pressed="false"><img src="media/face-raka.webp" width="144" height="144" alt=""><kbd>6</kbd> Raka</button>
 				</div>
 				<div class="keys" role="group" aria-label="Moves">
 					<button type="button" class="main" data-code="ArrowLeft" data-key="ArrowLeft"><kbd class="sign">←</kbd> Left</button>
@@ -97,7 +99,7 @@ head  = ["neck",  [444, 362]]</code></pre>
 			</figure>
 			<figure>
 				<video src="media/oren.mp4" poster="media/oren.webp" width="864" height="486" muted loop playsinline controls preload="none" aria-label="Oren the cat walks, runs, jumps and attacks"></video>
-				<figcaption><h3>Four legs work too</h3><p>Steps follow the distance covered, so paws do not slide over the ground.</p></figcaption>
+				<figcaption><h3>Four legs work too</h3><p>Or a bird, or a serpent without any: you can define a skeleton of your own. Steps follow the distance covered, so paws do not slide over the ground.</p></figcaption>
 			</figure>
 			<figure>
 				<video src="media/raka.mp4" poster="media/raka.webp" width="864" height="486" muted loop playsinline controls preload="none" aria-label="Raka runs, strikes a practice post, jumps and cheers"></video>
@@ -118,7 +120,7 @@ head  = ["neck",  [444, 362]]</code></pre>
 			</div>
 		</section>
 		<div class="small">
-			<p>The code is free to use under the MIT licence or Apache 2.0. Oren, Kirana and Gupala are free to use under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, credited as “Bonekit example characters by mangerik”. Raka is an example only, all rights reserved: he belongs to the game Lelembut. <a href="https://github.com/mangerik/bonekit/blob/main/characters/LICENSE.md">Which files this covers</a></p>
+			<p>The code is free to use under the MIT licence or Apache 2.0. Oren, Kirana, Gupala, Jalak and Naga are free to use under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, credited as “Bonekit example characters by mangerik”. Raka is an example only, all rights reserved: he belongs to the game Lelembut. <a href="https://github.com/mangerik/bonekit/blob/main/characters/LICENSE.md">Which files this covers</a></p>
 			<p>This page counts nobody and loads nothing from other sites. Bonekit is independent and not affiliated with Godot or Rive.</p>
 		</div>
 	</footer>

@@ -6,7 +6,7 @@ One character folder, with an SVG drawing and a data file, is built by one comma
 
 How to install the program and the addon is in the [README](../README.md#quick-start). As there, `hero` is the folder of your character and `mygame` the folder of your Godot project, with the addon in it. To try the commands on the examples in this repository, take `characters/kirana` for `hero` and `godot` for `mygame`.
 
-Examples to learn from, all in `characters/`: `kirana` (two legs, face, weapon, effects), `gupala` (two legs, big body, a club that is always held), `raka` (two legs, shown small in a portrait game, wide stance) and `oren` (four legs). The smallest one that still has every movement is the template of `bonekit new`.
+Examples to learn from, all in `characters/`: `kirana` (two legs, face, weapon, effects), `gupala` (two legs, big body, a club that is always held), `raka` (two legs, shown small in a portrait game, wide stance), `oren` (four legs), and on [skeletons of their own](#a-skeleton-of-your-own) `jalak` (a bird) and `naga` (no legs). The smallest one that still has every movement is the template of `bonekit new`.
 
 ## Making a new character
 
@@ -69,7 +69,7 @@ The format is [TOML](https://toml.io/en/v1.0.0). `#` starts a comment. Points ar
 
 | Name | Content |
 |---|---|
-| `body` required | `"two_legs"` or `"four_legs"` |
+| `body` required | `"two_legs"`, `"four_legs"` or `"own"`, for [a skeleton of your own](#a-skeleton-of-your-own) |
 | `origin` required | the point on the ground right under the character |
 | `collision` required | width and height of the collision box |
 | `shadow` required | half the width and half the height of the shadow |
@@ -85,6 +85,7 @@ The format is [TOML](https://toml.io/en/v1.0.0). `#` starts a comment. Points ar
 - two legs: `root hips chest neck head an_u an_l an_h af_u af_l af_h` (a = arm; n = near, f = far; u, l, h = shoulder, elbow, wrist)
 - four legs: `root hips spine chest ribs neck head` (`ribs` at the same point as `chest`)
 - plus three bones for each leg (hip, knee, ankle). Bend the knee a little to the front; the front legs of a four-legged body bend backwards.
+- your own skeleton: `root` and one bone on it, see [below](#a-skeleton-of-your-own)
 
 `[legs]`: `ln = { bones = ["ln_u", "ln_l", "ln_f"], ball = [x, y] }`. `ball` is the point where the foot rests on the ground. The names are fixed: two legs `ln lf`; four legs `hn hf fn ff` (h hind, f front, then n near, f far). Optional, for walking: `phase lift roll toe heel bend`; for running: `run_phase run_lift run_roll run_toe run_heel` (comments in `crates/core/src/body/*.toml` explain each). The foot turns around `ball`, so toes far in front of it sink into the ground when the heel lifts. For big feet lower `roll` and `run_roll` (44 and 82 for two legs if left out; Gupala has 20 and 38).
 
@@ -145,6 +146,44 @@ A face part in `[face_parts]` is the drawing of the same name, with `at` (requir
 - `clips`: names of one-shot clips, or `"hit"` for a small burst where a strike connects. For `"hit"`, `at` is moved to that point.
 - The pictures follow where the character stands and faces, not its bones. Finish the pose first, record it (see [Checking](#checking)), measure where the weapon or mouth is, and draw the effect there.
 - An id may appear in `frames` more than once.
+
+### A skeleton of your own
+
+With `body = "own"` you decide which bones there are: a bird, a serpent, a spider, a ghost. Two things are required:
+
+- `root`, the first bone, at the same point as `origin`.
+- A bone with the parent `"root"`. The first such bone is the **trunk**: it carries everything else, and the built-in poses lean and push it.
+
+Everything else is free, and so are all other names. `[legs]` may hold any number of legs with any names, or be left out:
+
+```toml
+[character]
+body = "own"
+
+[bones]
+root = ["", [300, 700]]
+body = ["root", [290, 590]]        # the trunk
+head = ["body", [340, 440]]
+wing = ["body", [262, 456]]
+n_u = ["body", [282, 596]]         # a leg is three bones, each on the one before
+n_l = ["n_u", [274, 634]]
+n_f = ["n_l", [281, 676]]
+
+[legs]
+near = { bones = ["n_u", "n_l", "n_f"], ball = [306, 698], bend = 1.0 }
+```
+
+**What moves by itself.** Every clip is there from the start, in general poses that fit any build (`crates/core/src/body/own.toml`): the body breathes, bobs while walking, squashes before a jump and on landing, throws itself forward to strike, recoils, sinks flat and swells up again. A bone called `head` nods along. Legs step as always, every second one half a cycle later in the order of `[legs]`: two walk, four trot, six go three by three. Set `phase` and `run_phase` for another gait. Without legs the body glides along, and `stride`, `cycle` and `duty` only set its speed.
+
+**What you write.** Whatever only your creature has, in the same clips: wings that beat in `[rise]`, `[top]` and `[fall]`, a neck that sways in `[walk]`. Or let it hang in `[chains]`. Distances for the trunk follow the height of `collision`, so take care that it fits.
+
+- `bend = 1.0` makes a knee bend backwards, as a bird's does. Without it, it bends forward.
+- A trunk that lies on the ground must not lean: write `coil = 0.0` in each clip, as Naga does.
+- For a short clip that repeats quickly, such as the beat of a wing, give `[rise]`, `[top]` and `[fall]` a `length` of about 0.3.
+
+Because there is no list of bones to check against, the build looks at how they hang together: bones of a leg or a chain that do not follow each other, two joints on one point, a bone that hangs on nothing, a leg named like a bone, and a skeleton without a trunk are all named with their line.
+
+Examples: `jalak`, a starling with wings, a tail and a crest, and `naga`, a serpent without legs.
 
 ### Facing left
 
@@ -465,7 +504,7 @@ In a game that used the older tool, replace the `.scn` files with the new `.bone
 
 ## Limits
 
-- Only bodies with two and with four legs.
+- A skeleton of your own gets general poses for the whole body only. Wings, extra arms and a swimming or flying way of moving are yours to write.
 - Turning round is a quick mirror. What has to keep its side needs a second drawing, see [Facing left](#facing-left).
 - The movement of feet and face and the one-shot clips look right only while the game runs, not in the preview of the editor's AnimationPlayer.
 - The character scene is made anew at every import and cannot be edited. Make an inherited scene (New Inherited Scene) to add nodes.

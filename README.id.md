@@ -11,7 +11,7 @@ Pembuat karakter dan animasi vektor 2D untuk **Godot 4**. Gambar SVG dan satu fi
 | Fitur | Keterangan |
 |---|---|
 | **Vektor sungguhan** | Gambar menjadi mesh poligon dengan garis luar otomatis, tetap tajam di ukuran berapa pun |
-| **Gerakan bawaan** | Diam, jalan, lari, rem, lompat, serang, kena, kalah, dan bangun langsung berfungsi untuk tubuh dua kaki dan empat kaki |
+| **Gerakan bawaan** | Diam, jalan, lari, rem, lompat, serang, kena, kalah, dan bangun langsung berfungsi untuk tubuh dua kaki dan empat kaki, dan dalam pose umum untuk kerangka buatan sendiri |
 | **Kaki menapak** | Langkah mengikuti jarak yang ditempuh, sehingga telapak tidak meluncur di lantai |
 | **State berbasis kondisi** | Perpindahan gerak diatur keadaan fisik karakter, dengan aturan prioritas antar aksi |
 | **Pertarungan** | Serangan berdiri, berlari, dan di udara, serangan beruntun, tangkis, dan pusing, dengan area pukulan yang menyala otomatis |
@@ -32,6 +32,13 @@ Daftar lengkap beserta cara kerja tiap fitur ada di **[docs/id/features.md](docs
 |:---:|:---:|:---:|:---:|
 | ![Oren berlari](docs/media/v2-oren-lari.png) | ![Kirana menyerang](docs/media/v2-kirana-serang.png) | ![Gupala menyerang](docs/media/uji-gupala-serang.png) | ![Raka menyerang sambil berlari](docs/media/uji-lelembut-keris.png) |
 | Kucing, empat kaki | Petualang, dua kaki | Penjaga candi, dua kaki bertubuh besar | Pendekar dari game Lelembut, dua kaki |
+
+Dua lagi berdiri di atas kerangka buatan sendiri:
+
+| Jalak | Naga |
+|:---:|:---:|
+| ![Jalak terbang naik](docs/media/jalak.webp) | ![Naga menggigit](docs/media/naga.webp) |
+| Jalak bali, dua kaki pendek dan sayap | Ular bermahkota, tanpa kaki sama sekali |
 
 Raka dibuat ulang dari tokoh utama game Lelembut, lalu diuji pada ukuran layar, kecepatan, dan lompatan game itu.
 
@@ -220,7 +227,7 @@ sesuai pilihan Anda. Ini mencakup program, addon Godot, dan karakter awal di `ch
 
 Karakter contoh adalah gambar, bukan kode, dan tidak tercakup lisensi di atas:
 
-- **Oren, Kirana, dan Gupala** bebas dipakai dengan lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.id). Cantumkan "Bonekit example characters by mangerik".
+- **Oren, Kirana, Gupala, Jalak, dan Naga** bebas dipakai dengan lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.id). Cantumkan "Bonekit example characters by mangerik".
 - **Raka** hanya contoh dan semua haknya dilindungi, karena ia karakter pemain di game Lelembut. Anda boleh membangun dan mempelajarinya di dalam repo ini, tetapi tidak boleh memakainya di karya sendiri atau menyebarkannya.
 
 [characters/LICENSE.md](characters/LICENSE.md#lisensi-karakter-contoh) menyebut file mana yang tercakup setiap aturan. Karakter buatan Anda sendiri tetap milik Anda.

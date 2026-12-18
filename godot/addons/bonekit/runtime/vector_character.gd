@@ -436,13 +436,19 @@ func _calm_clips() -> AnimationLibrary:
 		for bone: NodePath in chain.bones:
 			var path := NodePath("%s:rotation" % bone)
 			still[path] = _average(idle, path)
+	var squash: NodePath = still.keys()[0]
+	var falls := _lively.get_animation("defeated")
+	var flat := falls.find_track(squash, Animation.TYPE_VALUE)
+	var sinks: bool = flat >= 0 and falls.value_track_interpolate(flat, falls.length).y < 0.8
 	var trunk := NodePath("%s:position" % get_path_to(body.get_child(0)))
 	var out := AnimationLibrary.new()
 	for clip in _lively.get_animation_list():
 		var a: Animation = _lively.get_animation(clip).duplicate()
 		for i in a.get_track_count():
 			var path := a.track_get_path(i)
-			if still.has(path):
+			if path == squash and sinks and clip in [&"defeated", &"get_up"]:
+				pass     # a body of any build falls by sinking flat, which has to be seen
+			elif still.has(path):
 				_hold(a, i, still[path])
 			elif clip == &"idle" and path != ^".:lid":     # still blinks
 				_hold(a, i, a.value_track_interpolate(i, 0.0))

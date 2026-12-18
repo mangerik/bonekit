@@ -56,7 +56,7 @@ fn builds_the_same_bytes_twice() {
 #[test]
 fn every_system_builds_the_characters_of_the_demo_to_the_same_bytes() {
     let out = scratch("demo");
-    for id in ["oren", "kirana", "gupala", "raka"] {
+    for id in ["oren", "kirana", "gupala", "raka", "jalak", "naga"] {
         let (ok, text) = bonekit(&[
             "build",
             source(id).to_str().unwrap(),
@@ -422,6 +422,71 @@ fn mistakes_in_faces_and_effects_are_explained() {
         ),
     ];
     broken("kirana", &cases);
+}
+
+/// A skeleton of one's own has no list of bones to be held against, so its build is checked instead.
+#[test]
+fn mistakes_in_a_skeleton_of_ones_own_are_explained() {
+    let data = "character.toml";
+    let cases = [
+        (
+            data,
+            "f_l = [\"f_u\"",
+            "f_l = [\"body\"",
+            "[legs] far: bone \"f_l\" has to hang on \"f_u\"",
+        ),
+        (
+            data,
+            "n_l = [\"n_u\", [274, 634]]",
+            "n_l = [\"n_u\", [282, 596]]",
+            "[legs] near: the joints of \"n_u\" and \"n_l\" lie on the same point",
+        ),
+        (
+            data,
+            "tail2 = [\"tail1\"",
+            "tail2 = [\"body\"",
+            "[chains] tail: bone \"tail2\" has to hang on \"tail1\"",
+        ),
+        (
+            data,
+            "body = [\"root\"",
+            "body = [\"\"",
+            "bone \"body\" hangs on nothing, only root does",
+        ),
+        (
+            data,
+            "near = { bones",
+            "head = { bones",
+            "[legs] head has the same name as a bone",
+        ),
+        (
+            data,
+            "body = \"own\"",
+            "body = \"bird\"",
+            "\"bird\" is not a body type, use two_legs, four_legs or own",
+        ),
+        (
+            data,
+            "wing_n2 = -20.0",
+            "wing_n3 = -20.0",
+            "[brake] wing_n3: no such bone",
+        ),
+    ];
+    broken("jalak", &cases);
+
+    let folder = scratch("bare");
+    let start =
+        "[character]\nbody = \"own\"\norigin = [0, 0]\ncollision = [9, 9]\nshadow = [9, 1]\n";
+    let text = format!("{start}[bones]\nroot = [\"\", [0, 0]]\n[parts]\n");
+    fs::write(folder.join("character.toml"), text).unwrap();
+    fs::copy(
+        source("naga").join("drawing.svg"),
+        folder.join("drawing.svg"),
+    )
+    .unwrap();
+    let (ok, text) = bonekit(&["check", folder.to_str().unwrap()]);
+    let wanted = "character.toml:7: an own body needs a trunk: a bone with the parent \"root\"";
+    assert!(!ok && text.contains(wanted), "{text}");
 }
 
 /// The names of clips that came later may be taken in files that are older. There they stay what they were.

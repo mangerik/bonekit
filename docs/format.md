@@ -57,7 +57,7 @@ Angka yang jumlahnya banyak disimpan di blok angka. Keterangan menunjuknya denga
 | `face` | Wajah, hanya bila ada |
 | `effects` | Daftar efek gambar, misalnya tebasan |
 | `dust` | Gambar debu sebagai dokumen SVG utuh, hanya bila ada |
-| `legs` | Daftar kaki |
+| `legs` | Daftar kaki. Boleh kosong: kerangka buatan sendiri tidak harus punya kaki, dan `gaits` lalu hanya menentukan kecepatan |
 | `chains` | Daftar rantai yang berayun |
 | `gaits` | `walk` dan `run`: `stride` (jarak telapak selama menapak), `cycle` (detik per siklus langkah), `duty` (bagian siklus saat satu kaki menapak), `loops` (siklus per putaran klip) |
 | `channels` | Daftar hal yang bisa digerakkan klip |

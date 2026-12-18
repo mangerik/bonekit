@@ -161,6 +161,7 @@ footer > * { max-width: var(--wide); margin-inline: auto; }
 	.soil { padding-inline: .75rem; }
 	.soil fieldset { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; }
 	.cast, .keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
+	.cast { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 	.keys { grid-template-columns: repeat(20, minmax(0, 1fr)); }
 	.soil button { flex-direction: column; justify-content: center; gap: .3rem; padding: .4rem .1rem; font-size: .9375rem; text-align: center; }
 	.keys button { grid-column: span 4; touch-action: none; }

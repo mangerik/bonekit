@@ -1,0 +1,172 @@
+# Jalak, a Bali starling on a skeleton of its own: two short legs, two wings, a tail and a crest. Points are in the
+# coordinates of drawing.svg. The whole body moves by the built-in poses for any build; the wings are written here.
+
+[character]
+body = "own"
+origin = [300, 700]
+size = 0.8
+jump_speed = 900.0
+gravity = 0.62               # light: it sinks more than it falls
+collision = [230, 440]
+shadow = [120, 14]
+ink = "#2A2740"
+dust = "puff"
+
+[bones]
+root = ["", [300, 700]]
+body = ["root", [290, 590]]
+head = ["body", [340, 440]]
+crest1 = ["head", [330, 268]]
+crest2 = ["crest1", [276, 248]]
+tail1 = ["body", [186, 534]]
+tail2 = ["tail1", [110, 533]]
+wing_n1 = ["body", [262, 456]]
+wing_n2 = ["wing_n1", [258, 540]]
+wing_f1 = ["body", [372, 452]]
+wing_f2 = ["wing_f1", [368, 536]]
+n_u = ["body", [282, 596]]
+n_l = ["n_u", [274, 634]]
+n_f = ["n_l", [281, 676]]
+f_u = ["body", [342, 592]]
+f_l = ["f_u", [334, 630]]
+f_f = ["f_l", [341, 672]]
+
+# Any names will do. A bird's knees bend backwards.
+[legs]
+near = { bones = ["n_u", "n_l", "n_f"], ball = [306, 698], bend = 1.0 }
+far = { bones = ["f_u", "f_l", "f_f"], ball = [366, 694], bend = 1.0 }
+
+[chains]
+crest = { bones = ["crest1", "crest2"], tip = [222, 218], stiffness = 210.0, damping = 8.0, drag = 0.3, limit = 0.5 }
+tail = { bones = ["tail1", "tail2"], tip = [18, 532], stiffness = 240.0, damping = 12.0, drag = 0.22, limit = 0.35 }
+
+[parts]
+wing_far = { art = "wing", bones = ["wing_f1", "wing_f2"], tip = [362, 640], blend = 34, shift = [110, -4], tint = [0.78, 0.76, 0.9, 1] }
+leg_far = { art = "leg", bones = ["f_u", "f_l", "f_f"], bends = [632, 676], blend = [10, 8], shift = [60, -4], tint = [0.76, 0.74, 0.88, 1] }
+tail = { bones = ["tail1", "tail2"], tip = [18, 532], blend = 30 }
+leg_near = { art = "leg", bones = ["n_u", "n_l", "n_f"], bends = [632, 676], blend = [10, 8] }
+body = { bone = "body" }
+crest = { bones = ["crest1", "crest2"], tip = [222, 218], blend = 22 }
+head = { bone = "head" }
+wing_near = { art = "wing", bones = ["wing_n1", "wing_n2"], tip = [252, 644], blend = 34 }
+
+[face]
+bone = "head"
+after = "head"
+eye_travel = [8, 7]
+mouth_open = "jaw_open"
+mouth_closed = "jaw"
+
+[eyes]
+near = { eye = "eye_near", at = [352, 347], iris = "iris", iris_at = [355, 349], iris_pivot = [353, 349], pupil = "pupil", glint = "glint", lid = "lid", lid_low = "lid_low", lid_at = [354, 306], drop = 48.0, brow = "brow_near", brow_at = [350, 286], depth = [6, 4], brow_depth = [6, 5], turn = 0.04, tilt = 0.16 }
+far = { eye = "eye_far", at = [428, 346], iris = "iris", iris_at = [430, 348], iris_pivot = [353, 349], pupil = "pupil", glint = "glint", width = 0.76, lid = "lid", lid_low = "lid_low", lid_at = [354, 306], drop = 46.0, brow = "brow_far", brow_at = [428, 285], depth = [6, 4], brow_depth = [6, 5], turn = -0.1, tilt = -0.08 }
+
+[face_parts]
+# Only the jaw opens and closes; the upper beak lies over it.
+jaw = { at = [430, 412], depth = [12, 7] }
+jaw_open = { at = [430, 412], depth = [12, 7] }
+beak = { at = [430, 400], depth = [13, 7] }
+
+[rest]
+wing_n1 = 8
+wing_n2 = -4
+wing_f1 = -4
+wing_f2 = 4
+tail = [-10, 6]
+crest = [8, 10]
+
+[idle]
+wing_n1 = { base = 8.0, breath = [[3.0, 0.04]], bump = [[-16.0, 0.72, 0.02], [-16.0, 0.77, 0.02]] }
+wing_f1 = { base = -4.0, breath = [[-2.0, 0.04]] }
+
+[walk]
+stride = 60.0
+cycle = 0.4
+head = { base = -2.0, cos = [[7.0, 2, 0.2]] }
+wing_n1 = { base = 10.0, cos = [[6.0, 2, 0.3]] }
+wing_f1 = { base = -6.0, cos = [[-6.0, 2, 0.3]] }
+
+# Half running, half flying: the wings beat with every step.
+[run]
+stride = 78.0
+cycle = 0.34
+wing_n1 = { base = 64.0, cos = [[34.0, 2, 0.1]] }
+wing_n2 = { base = 4.0, cos = [[24.0, 2, 0.26]] }
+wing_f1 = { base = 58.0, cos = [[32.0, 2, 0.1]] }
+wing_f2 = { base = 4.0, cos = [[22.0, 2, 0.26]] }
+
+[brake]
+wing_n1 = 96.0
+wing_n2 = -20.0
+wing_f1 = 84.0
+wing_f2 = -20.0
+
+[crouch]
+wing_n1 = [[0.0, 8.0], [0.2, 118.0, -1.6]]
+wing_f1 = [[0.0, -4.0], [0.2, 108.0, -1.6]]
+
+# Flaps while it is in the air: three beats a second.
+[rise]
+length = 0.3
+wing_n1 = { base = 74.0, cos = [[58.0, 1]] }
+wing_n2 = { base = 2.0, cos = [[30.0, 1, 0.2]] }
+wing_f1 = { base = 68.0, cos = [[56.0, 1]] }
+wing_f2 = { base = 2.0, cos = [[28.0, 1, 0.2]] }
+tail = [24, 10]
+
+[top]
+length = 0.3
+wing_n1 = { base = 84.0, cos = [[48.0, 1]] }
+wing_n2 = { base = 0.0, cos = [[28.0, 1, 0.2]] }
+wing_f1 = { base = 78.0, cos = [[46.0, 1]] }
+wing_f2 = { base = 0.0, cos = [[26.0, 1, 0.2]] }
+
+[fall]
+length = 0.3
+wing_n1 = { base = 96.0, cos = [[36.0, 1]] }
+wing_n2 = { base = -8.0, cos = [[24.0, 1, 0.2]] }
+wing_f1 = { base = 90.0, cos = [[34.0, 1]] }
+wing_f2 = { base = -8.0, cos = [[22.0, 1, 0.2]] }
+tail = [-26, -10]
+
+[land]
+wing_n1 = [[0.0, 110.0], [0.12, 40.0, 0.5], [0.34, 22.0, -1.8], [0.7, 8.0, -1.8]]
+wing_f1 = [[0.0, 100.0], [0.12, 30.0, 0.5], [0.34, 10.0, -1.8], [0.7, -4.0, -1.8]]
+
+# Pecks: the wings go up, the head shoots forward.
+[attack]
+hit = [420, 300, 220, 300]
+head = [[0.0, 0.0], [0.13, -22.0, 0.4], [0.2, 34.0, 0.35], [0.31, 30.0], [0.54, 0.0, -1.8]]
+wing_n1 = [[0.0, 8.0], [0.13, 128.0, 0.5], [0.2, 64.0, 0.4], [0.31, 72.0], [0.54, 8.0, -1.8]]
+wing_f1 = [[0.0, -4.0], [0.13, 118.0, 0.5], [0.2, 56.0, 0.4], [0.31, 64.0], [0.54, -4.0, -1.8]]
+
+[block]
+wing_n1 = [[0.0, 8.0], [0.1, -74.0, 0.5], [0.16, -70.0]]
+wing_n2 = [[0.0, -4.0], [0.1, -34.0, 0.5], [0.16, -30.0]]
+wing_f1 = [[0.0, -4.0], [0.1, -62.0, 0.5], [0.16, -58.0]]
+
+[hurt]
+wing_n1 = [[0.0, 8.0], [0.06, 92.0, 0.4], [0.24, 20.0, -2.0], [0.5, 8.0, -1.8]]
+wing_f1 = [[0.0, -4.0], [0.06, 84.0, 0.4], [0.24, 10.0, -2.0], [0.5, -4.0, -1.8]]
+
+[defeated]
+wing_n1 = [[0.0, 8.0], [0.1, 80.0, 0.4], [0.5, 40.0], [0.66, 78.0, 1.6], [1.0, 80.0]]
+wing_f1 = [[0.0, -4.0], [0.1, 70.0, 0.4], [0.5, 30.0], [0.66, -62.0, 1.6], [1.0, -64.0]]
+
+[get_up]
+wing_n1 = [[0.0, 80.0], [0.4, 96.0, -2.0], [0.8, 8.0, -1.8]]
+wing_f1 = [[0.0, -64.0], [0.4, 60.0, -2.0], [0.8, -4.0, -1.8]]
+
+# Its own clip, play(&"sing"): throws its head back, crest up, and sings.
+[clip.sing]
+length = 1.6
+fade_in = 0.1
+fade_out = 0.2
+body = [[0.0, 0.0], [0.3, -14.0, -1.8], [1.3, -12.0], [1.6, 0.0, -1.8]]
+head = [[0.0, 0.0], [0.3, -16.0, -1.8], [0.5, -8.0], [0.64, -18.0], [0.8, -8.0], [0.94, -18.0], [1.1, -8.0], [1.24, -16.0], [1.6, 0.0, -1.8]]
+crest = [[0.0, [8, 10]], [0.3, [58, 26], -1.8], [1.3, [54, 24]], [1.6, [8, 10], -1.8]]
+wing_n1 = [[0.0, 8.0], [0.3, 46.0, -1.8], [1.3, 44.0], [1.6, 8.0, -1.8]]
+mouth = [[0.0, 0.0], [0.3, 0.2], [0.42, 1.0, 0.5], [0.56, 0.35], [0.7, 1.0], [0.86, 0.35], [1.0, 1.0], [1.16, 0.35], [1.28, 0.9], [1.4, 0.0]]
+lid = [[0.0, 0.1], [0.3, 1.0], [1.3, 1.0], [1.45, 0.1]]
+lid_bend = 1.0
+brow = [[0.0, 0.1], [0.3, 1.0], [1.3, 1.0], [1.6, 0.1]]

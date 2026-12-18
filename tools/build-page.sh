@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the demo page: the files of site/ and a Web export of the demo with the four example characters.
+# Builds the demo page: the files of site/ and a Web export of the demo with the example characters.
 # The result lies in target/page/ and nothing is published. Needs Godot and its Web export template. To look at it:
 #   python3 -m http.server --directory target/page
 cd "$(dirname "$0")/.." || exit 1
@@ -15,7 +15,7 @@ rm -rf target/page-export && mkdir -p target/page-export || fail "cannot write t
 grep -E "SCRIPT ERROR|Parse Error" target/page-export/log && fail "the export has errors"
 # The art of the game Lelembut must never be in here, nor the scene that shows it.
 grep -aqi lelembut target/page-export/index.pck && fail "the export holds something of Lelembut"
-for id in kirana oren gupala raka; do grep -aq "characters/$id.bonekit" target/page-export/index.pck || fail "$id is missing"; done
+for id in kirana oren gupala jalak naga raka; do grep -aq "characters/$id.bonekit" target/page-export/index.pck || fail "$id is missing"; done
 grep -aq "demo/frame_times.gd" target/page-export/index.pck || fail "frame_times.gd is missing"
 
 rm -rf "$OUT" && mkdir -p "$OUT" && cp -R site/. "$OUT/" && mkdir "$OUT/play" || fail "cannot write to $OUT"

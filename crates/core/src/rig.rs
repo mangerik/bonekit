@@ -17,7 +17,7 @@ use crate::svg::{Drawing, Layer, Paint, Point, Rgba, color, vec};
 
 /// Size of the squares that bend, in drawing units.
 const CELL: f64 = 10.0;
-const BODIES: [(&str, Source<'static>); 2] = [
+const BODIES: [(&str, Source<'static>); 3] = [
     (
         "two_legs",
         Source {
@@ -32,7 +32,16 @@ const BODIES: [(&str, Source<'static>); 2] = [
             text: include_str!("body/four_legs.toml"),
         },
     ),
+    (
+        OWN,
+        Source {
+            name: "own.toml (built in)",
+            text: include_str!("body/own.toml"),
+        },
+    ),
 ];
+/// The body type whose skeleton the character file defines itself.
+const OWN: &str = "own";
 /// The same for eyelids, which bend less.
 const LID_CELL: f64 = 4.0;
 const SECTIONS: [&str; 11] = [
@@ -258,6 +267,8 @@ fn grow() -> [f64; 2] {
 struct Body {
     bones: Vec<String>,
     leg_length: f64,
+    /// Only for a skeleton of any build, whose trunk has nothing to do with its legs.
+    height: Option<f64>,
     lower: Vec<String>,
 }
 
@@ -455,14 +466,14 @@ pub fn build<'a>(
     let Some((_, preset_source)) = BODIES.iter().copied().find(|b| b.0 == character.body) else {
         let at = find(&data, "character").and_then(|c| find(c, "body"));
         let text = format!(
-            "[character] body: \"{}\" is not a body type, use four_legs or two_legs",
+            "[character] body: \"{}\" is not a body type, use two_legs, four_legs or own",
             character.body
         );
         log.add(at?.at, text);
         return None;
     };
     let preset_table = DeTable::parse(preset_source.text).expect("the presets are tested");
-    let preset = sections(preset_table.get_ref(), preset_source, log);
+    let mut preset = sections(preset_table.get_ref(), preset_source, log);
 
     let grain = (0.6 / character.size.max(0.05)).max(1.0);
     let drawing = Drawing::new(doc, drawing, grain, log);
@@ -472,9 +483,22 @@ pub fn build<'a>(
         log,
         bones: vec![],
     };
-    let checked = checker.run(character, &preset_table, preset_source, &drawing)?;
+    let mut checked = checker.run(character, &preset_table, preset_source, &drawing)?;
     if !log.0.is_empty() {
         return None;
+    }
+    if checked.character.body == OWN {
+        for (_, motions) in &mut preset {
+            *motions = std::mem::take(motions)
+                .into_iter()
+                .flat_map(|(channel, entry)| {
+                    let names = checked.own_names(&channel).into_iter();
+                    names.map(move |name| (name, entry.clone()))
+                })
+                .collect();
+        }
+        let lower = checked.body.lower.iter();
+        checked.body.lower = lower.flat_map(|c| checked.own_names(c)).collect();
     }
     assemble(checked, &data, &preset, source, &drawing, grain, log)
 }
@@ -515,14 +539,86 @@ fn check_section_names(data: &Sections, source: Source, log: &mut Log) {
             );
         }
     }
+    let body = find(data, "character").and_then(|c| find(c, "body"));
+    let own = body.and_then(read::<String>).as_deref() == Some(OWN);
     for name in ["bones", "legs", "parts"] {
-        if find(data, name).is_none() {
+        if find(data, name).is_none() && !(own && name == "legs") {
             log.add(source.whole(), format!("section [{name}] is missing"));
         }
     }
 }
 
+impl Checked {
+    /// What "trunk", "head" and "feet" in the poses for any build are called in this skeleton.
+    fn own_names(&self, channel: &str) -> Vec<String> {
+        let (who, rest) = channel.split_at(channel.find('.').unwrap_or(channel.len()));
+        match who {
+            "trunk" => {
+                let trunk = self.bones.iter().find(|b| b.parent.is_some());
+                trunk.iter().map(|b| b.name.clone() + rest).collect()
+            }
+            "feet" => self.legs.iter().map(|(id, _)| id.clone() + rest).collect(),
+            "head" if !self.bones.iter().any(|b| b.name == "head") => vec![],
+            _ => vec![channel.into()],
+        }
+    }
+}
+
 impl<'a> Checker<'a, '_> {
+    /// In a skeleton of any build nothing else says which bone hangs on which.
+    fn linked(&mut self, at: At, what: &str, list: &[String]) {
+        for pair in list.windows(2) {
+            let joint = |name: &String| self.bones.iter().find(|b| b.name == *name);
+            let (Some(a), Some(b)) = (joint(&pair[0]), joint(&pair[1])) else {
+                continue;
+            };
+            let problem = if b.parent.as_ref() != Some(&a.name) {
+                format!("bone \"{}\" has to hang on \"{}\"", b.name, a.name)
+            } else if a.at == b.at {
+                let (a, b) = (&a.name, &b.name);
+                format!("the joints of \"{a}\" and \"{b}\" lie on the same point")
+            } else {
+                continue;
+            };
+            self.log.add(at, format!("{what}: {problem}"));
+        }
+    }
+
+    /// Only root stands alone, and a trunk on it carries the rest.
+    fn own_skeleton(&mut self) {
+        let written = find(self.data, "bones").and_then(|b| b.first());
+        let Some(at) = written.map(|(_, e)| e.at) else {
+            return;
+        };
+        let place = |name: &str| {
+            let entry = find(self.data, "bones").and_then(|b| find(b, name));
+            entry.map_or(at, |e| e.at)
+        };
+        let mut problems = vec![];
+        for bone in &self.bones {
+            match &bone.parent {
+                Some(_) if bone.name == "root" => {
+                    problems.push((
+                        place("root"),
+                        "bone \"root\" cannot hang on a bone, write \"\" for its parent".into(),
+                    ));
+                }
+                None if bone.name != "root" => {
+                    let text = format!("bone \"{}\" hangs on nothing, only root does", bone.name);
+                    problems.push((place(&bone.name), text));
+                }
+                _ => {}
+            }
+        }
+        if self.bones.len() == 1 {
+            let text = "an own body needs a trunk: a bone with the parent \"root\", which carries the others";
+            problems.push((at, text.into()));
+        }
+        for (at, text) in problems {
+            self.log.add(at, text);
+        }
+    }
+
     fn entries<T: serde::de::DeserializeOwned>(
         &mut self,
         section: &str,
@@ -558,7 +654,7 @@ impl<'a> Checker<'a, '_> {
         let preset = section(preset.get_ref(), preset_source);
         let body_entry = find(&preset, "body")?;
         let body: Body = read(body_entry).expect("the presets are tested");
-        let presets: Section<LegPreset> = find(&body_entry.table()?, "legs")?
+        let mut presets: Section<LegPreset> = find(&body_entry.table()?, "legs")?
             .table()?
             .iter()
             .map(|(id, e)| (id.clone(), read(e).expect("the presets are tested")))
@@ -585,6 +681,23 @@ impl<'a> Checker<'a, '_> {
             }
         }
 
+        let own = *kind == OWN;
+        if own {
+            self.own_skeleton();
+            let feet = presets.remove(0).1;
+            let legs = find(self.data, "legs").into_iter().flatten().enumerate();
+            presets = legs
+                .map(|(i, (id, _))| {
+                    let half = 0.5 * (i % 2) as f64;
+                    let leg = LegPreset {
+                        phase: half,
+                        run_phase: half,
+                        ..feet.clone()
+                    };
+                    (id.clone(), leg)
+                })
+                .collect();
+        }
         let mut legs = vec![];
         let names: Vec<&str> = presets.iter().map(|(n, _)| &n[..]).collect();
         for (id, at, leg) in self.entries::<LegData>("legs") {
@@ -593,7 +706,15 @@ impl<'a> Checker<'a, '_> {
                 self.log.add(at, text);
                 continue;
             }
-            self.bones_exist(at, &format!("[legs] {id}"), &leg.bones);
+            let what = format!("[legs] {id}");
+            self.bones_exist(at, &what, &leg.bones);
+            if own {
+                self.linked(at, &what, &leg.bones);
+                if self.bones.iter().any(|b| b.name == id) {
+                    let text = format!("{what} has the same name as a bone");
+                    self.log.add(at, text);
+                }
+            }
             legs.push((id, leg));
         }
         for id in &names {
@@ -610,7 +731,11 @@ impl<'a> Checker<'a, '_> {
                 self.log
                     .add(at, format!("[chains] \"{id}\" has the same name as a bone"));
             }
-            self.bones_exist(at, &format!("[chains] {id}"), &chain.bones);
+            let what = format!("[chains] {id}");
+            self.bones_exist(at, &what, &chain.bones);
+            if own {
+                self.linked(at, &what, &chain.bones);
+            }
             chains.push((id, chain));
         }
 
@@ -880,8 +1005,16 @@ fn assemble<'a>(
         .iter()
         .map(|(_, leg)| leg.ball[1] - joints[&leg.bones[0][..]][1])
         .sum::<f64>()
-        / c.legs.len() as f64;
+        / c.legs.len().max(1) as f64;
     let leg_scale = length / c.body.leg_length;
+    let height = c.body.height.map(|h| c.character.collision[1] / h);
+    let body_scale = height.unwrap_or(leg_scale);
+    // Without legs the step is only a measure of speed, and follows the size of the body.
+    let leg_scale = if c.legs.is_empty() {
+        body_scale
+    } else {
+        leg_scale
+    };
     let mut channels = channels(&c);
     let chain_bones: Vec<_> = c
         .chains
@@ -915,7 +1048,14 @@ fn assemble<'a>(
         if ACTIONS.contains(&clip) && mine.is_none_or(|m| m.is_empty()) && theirs.is_none() {
             continue;
         }
-        let motions = merge(clip, mine, theirs, data, &chain_bones, leg_scale);
+        let motions = merge(
+            clip,
+            mine,
+            theirs,
+            data,
+            &chain_bones,
+            [leg_scale, body_scale],
+        );
         for (channel, _) in &motions {
             let Some((bone, property)) = channel.rsplit_once('.') else {
                 continue;
@@ -1388,7 +1528,7 @@ fn merge<'a>(
     preset: Option<&Section<Entry<'a>>>,
     data: &Sections<'a>,
     chains: &[(String, Vec<String>)],
-    leg_scale: f64,
+    [leg_scale, body_scale]: [f64; 2],
 ) -> Section<Motion<'a>> {
     let fresh = mine
         .and_then(|m| find(m, "fresh"))
@@ -1397,9 +1537,13 @@ fn merge<'a>(
     let mut out: Section<Motion> = vec![];
     for (channel, entry) in preset.filter(|_| !fresh).into_iter().flatten() {
         // Distances in a preset were measured on one leg length; other characters get them in proportion.
-        let distance = channel.ends_with(".pos") || channel.ends_with(".foot");
         let stride = GAITS.contains(&clip) && channel == "stride";
-        let scale = if distance || stride { leg_scale } else { 1.0 };
+        let scale = match channel.rsplit_once('.') {
+            Some((_, "pos")) => body_scale,
+            Some((_, "foot")) => leg_scale,
+            _ if stride => leg_scale,
+            _ => 1.0,
+        };
         let entry = entry.clone();
         out.push((channel.clone(), Motion::Written { entry, scale }));
     }

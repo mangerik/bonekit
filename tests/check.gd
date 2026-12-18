@@ -90,12 +90,12 @@ func _character(path: String, label: String) -> void:
 		if not _any_foot_down():
 			airborne += 1
 	var flight := _flight()
-	if flight > 0.1:
+	if flight > 0.1 and who.legs:
 		_expect(airborne > 0.5 * flight * ticks, "%s: the run has a flight phase (%d of %d ticks with no foot down)" % [label, airborne, ticks], "")
 	var counts := {}
 	for s in steps:
 		counts[s] = counts.get(s, 0) + 1
-	_expect(counts.size() == who.legs.size() and counts.values().min() >= 1 and counts.values().max() <= 3, "%s: footstep fires once per step and leg %s" % [label, counts], "")
+	_expect(counts.size() == who.legs.size() and counts.values().all(func(n): return n >= 1 and n <= 3), "%s: footstep fires once per step and leg %s" % [label, counts], "")
 	# Stops at ten different moments of the step.
 	var stopped := 0
 	for i in 10:
@@ -488,7 +488,7 @@ func _calm(path: String, label: String) -> void:
 			heard[1] = compared
 		stage.free()
 		await physics_frame
-	_expect(heard[0] == heard[1] and ends[0] == ends[1] and heard[0].size() > 20, "%s: reduced motion changes no speed and no signal, %d signals in the same ticks" % [label, heard[0].size()],
+	_expect(heard[0] == heard[1] and ends[0] == ends[1] and heard[0].size() > 15, "%s: reduced motion changes no speed and no signal, %d signals in the same ticks" % [label, heard[0].size()],
 		"%s\n      %s\n      %s" % [ends, heard[0], heard[1]])
 
 

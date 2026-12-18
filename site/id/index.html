@@ -4,12 +4,12 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Bonekit: karakter vektor yang bergerak, untuk Godot 4</title>
-	<meta name="description" content="Gambar karakter sebagai SVG, tandai sendinya di file teks, dan dapatkan scene Godot yang bisa berjalan, melompat, dan bertarung. Coba empat karakter di browser.">
+	<meta name="description" content="Gambar karakter sebagai SVG, tandai sendinya di file teks, dan dapatkan scene Godot yang bisa berjalan, melompat, dan bertarung. Coba enam karakter di browser.">
 	<!-- The browser itself refuses everything that does not come from this site. -->
 	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' blob: data:; style-src 'self'; connect-src 'self' blob: data:">
 	<meta name="theme-color" content="#62b1c5">
 	<meta property="og:title" content="Bonekit: karakter vektor yang bergerak, untuk Godot 4">
-	<meta property="og:description" content="Gambar karakter sebagai SVG, tandai sendinya di file teks, dan dapatkan scene Godot yang bisa berjalan, melompat, dan bertarung. Coba empat karakter di browser.">
+	<meta property="og:description" content="Gambar karakter sebagai SVG, tandai sendinya di file teks, dan dapatkan scene Godot yang bisa berjalan, melompat, dan bertarung. Coba enam karakter di browser.">
 	<link rel="icon" href="../icon.svg">
 	<link rel="alternate" hreflang="en" href="../">
 	<link rel="stylesheet" href="../style.css">
@@ -50,7 +50,9 @@
 					<button type="button" data-code="Digit1" data-key="1" data-own="Melambai" aria-pressed="true"><img src="../media/face-kirana.webp" width="144" height="144" alt=""><kbd>1</kbd> Kirana</button>
 					<button type="button" data-code="Digit2" data-key="2" aria-pressed="false"><img src="../media/face-oren.webp" width="144" height="144" alt=""><kbd>2</kbd> Oren</button>
 					<button type="button" data-code="Digit3" data-key="3" data-own="Meraung" aria-pressed="false"><img src="../media/face-gupala.webp" width="144" height="144" alt=""><kbd>3</kbd> Gupala</button>
-					<button type="button" data-code="Digit4" data-key="4" data-own="Bersorak" aria-pressed="false"><img src="../media/face-raka.webp" width="144" height="144" alt=""><kbd>4</kbd> Raka</button>
+					<button type="button" data-code="Digit4" data-key="4" data-own="Bernyanyi" aria-pressed="false"><img src="../media/face-jalak.webp" width="144" height="144" alt=""><kbd>4</kbd> Jalak</button>
+					<button type="button" data-code="Digit5" data-key="5" data-own="Mendesis" aria-pressed="false"><img src="../media/face-naga.webp" width="144" height="144" alt=""><kbd>5</kbd> Naga</button>
+					<button type="button" data-code="Digit6" data-key="6" data-own="Bersorak" aria-pressed="false"><img src="../media/face-raka.webp" width="144" height="144" alt=""><kbd>6</kbd> Raka</button>
 				</div>
 				<div class="keys" role="group" aria-label="Gerakan">
 					<button type="button" class="main" data-code="ArrowLeft" data-key="ArrowLeft"><kbd class="sign">←</kbd> Kiri</button>
@@ -97,7 +99,7 @@ head  = ["neck",  [444, 362]]</code></pre>
 			</figure>
 			<figure>
 				<video src="../media/oren.mp4" poster="../media/oren.webp" width="864" height="486" muted loop playsinline controls preload="none" aria-label="Oren si kucing berjalan, berlari, melompat, dan menyerang"></video>
-				<figcaption><h3>Empat kaki juga bisa</h3><p>Langkahnya mengikuti jarak yang ditempuh, jadi telapaknya tidak tergelincir di tanah.</p></figcaption>
+				<figcaption><h3>Empat kaki juga bisa</h3><p>Begitu juga burung, atau ular tanpa kaki: kerangkanya bisa Anda tentukan sendiri. Langkahnya mengikuti jarak yang ditempuh, jadi telapaknya tidak tergelincir di tanah.</p></figcaption>
 			</figure>
 			<figure>
 				<video src="../media/raka.mp4" poster="../media/raka.webp" width="864" height="486" muted loop playsinline controls preload="none" aria-label="Raka berlari, memukul boneka latihan, melompat, dan bersorak"></video>
@@ -118,7 +120,7 @@ head  = ["neck",  [444, 362]]</code></pre>
 			</div>
 		</section>
 		<div class="small">
-			<p>Kodenya bebas dipakai dengan lisensi MIT atau Apache 2.0. Oren, Kirana, dan Gupala bebas dipakai dengan lisensi <a href="https://creativecommons.org/licenses/by/4.0/deed.id">CC BY 4.0</a>, dengan mencantumkan “Bonekit example characters by mangerik”. Raka hanya contoh dan semua haknya dilindungi: ia milik game Lelembut. <a href="https://github.com/mangerik/bonekit/blob/main/characters/LICENSE.md#lisensi-karakter-contoh">File mana saja yang tercakup</a></p>
+			<p>Kodenya bebas dipakai dengan lisensi MIT atau Apache 2.0. Oren, Kirana, Gupala, Jalak, dan Naga bebas dipakai dengan lisensi <a href="https://creativecommons.org/licenses/by/4.0/deed.id">CC BY 4.0</a>, dengan mencantumkan “Bonekit example characters by mangerik”. Raka hanya contoh dan semua haknya dilindungi: ia milik game Lelembut. <a href="https://github.com/mangerik/bonekit/blob/main/characters/LICENSE.md#lisensi-karakter-contoh">File mana saja yang tercakup</a></p>
 			<p>Halaman ini tidak menghitung pengunjung dan tidak memuat apa pun dari situs lain. Bonekit berdiri sendiri dan tidak terafiliasi dengan Godot maupun Rive.</p>
 		</div>
 	</footer>

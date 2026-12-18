@@ -1,0 +1,214 @@
+# Naga, a small serpent with a crown, on a skeleton of its own without legs: a coil on the ground, a neck of three bones and
+# a tail that swings. Points are in the coordinates of drawing.svg. Walking is a slither, written below as waves.
+
+[character]
+body = "own"
+origin = [320, 700]
+size = 0.85
+jump_speed = 950.0
+collision = [230, 520]
+shadow = [170, 15]
+ink = "#12302E"
+dust = "puff"
+
+# No [legs] at all.
+[bones]
+root = ["", [320, 700]]
+coil = ["root", [320, 664]]
+neck1 = ["coil", [320, 618]]
+neck2 = ["neck1", [318, 540]]
+neck3 = ["neck2", [314, 466]]
+head = ["neck3", [314, 404]]
+frill = ["head", [262, 332]]
+tail1 = ["coil", [226, 662]]
+tail2 = ["tail1", [160, 662]]
+tail3 = ["tail2", [96, 662]]
+
+[chains]
+tail = { bones = ["tail1", "tail2", "tail3"], tip = [16, 660], stiffness = 170.0, damping = 10.0, drag = 0.24, limit = 0.3 }
+
+[parts]
+tail = { bones = ["tail1", "tail2", "tail3"], tip = [14, 660], blend = 26 }
+coil_back = { bone = "coil" }
+neck = { bones = ["neck1", "neck2", "neck3"], tip = [314, 388], blend = 34 }
+coil = { bone = "coil" }
+frill = { bone = "frill" }
+head = { bone = "head" }
+crown = { bone = "head" }
+
+[face]
+bone = "head"
+after = "crown"
+eye_travel = [9, 8]
+mouth_open = "mouth_open"
+mouth_closed = "mouth"
+
+[eyes]
+near = { eye = "eye_near", at = [322, 332], iris = "iris", iris_at = [326, 334], iris_pivot = [324, 333], pupil = "pupil", glint = "glint", lid = "lid", lid_low = "lid_low", lid_at = [324, 290], drop = 48.0, brow = "brow_near", brow_at = [318, 278], depth = [6, 4], brow_depth = [6, 5], turn = 0.04, tilt = 0.16 }
+far = { eye = "eye_far", at = [402, 326], iris = "iris", iris_at = [405, 329], iris_pivot = [324, 333], pupil = "pupil", glint = "glint", width = 0.76, lid = "lid", lid_low = "lid_low", lid_at = [324, 290], drop = 44.0, brow = "brow_far", brow_at = [400, 275], depth = [6, 4], brow_depth = [6, 5], turn = -0.1, tilt = -0.08 }
+
+[face_parts]
+tongue = { at = [442, 394], depth = [11, 6] }
+mouth_open = { at = [420, 384], depth = [10, 6] }
+mouth = { at = [420, 390], depth = [10, 6] }
+
+# The neck stands in a curve, the tail lies on the ground.
+[rest]
+neck1 = -16
+neck2 = 14
+neck3 = 16
+head = -12
+tail = [2, 2, -10]
+"tongue.show" = 0
+
+# The curve runs up the neck, every bone a little later than the one below.
+[idle]
+neck1 = { base = -16.0, sin = [[3.0, 1]] }
+neck2 = { base = 14.0, sin = [[-4.0, 1, 0.08]] }
+neck3 = { base = 16.0, sin = [[-3.0, 1, 0.16]] }
+head = { base = -12.0, sin = [[4.0, 1, 0.22]], breath = [[-2.0, 0.1]] }
+tail = { base = [2, 2, -10], sin = [[[2.0, 4.0], 2, [0.0, 0.12]]] }
+frill = { breath = [[6.0, 0.05]] }
+
+# The trunk lies on the ground here, so no clip may tilt it: coil = 0.
+# Slithers: the coil stretches and gathers, the neck sways against it, the tail writes the wave on.
+[walk]
+coil = 0.0
+stride = 96.0
+cycle = 0.8
+"root.scale" = { cos = [[[0.06, -0.05], 2, 0.1]] }
+neck1 = { base = -8.0, sin = [[12.0, 1]] }
+neck2 = { base = 14.0, sin = [[-16.0, 1, 0.1]] }
+neck3 = { base = 14.0, sin = [[-10.0, 1, 0.2]] }
+head = { base = -20.0, sin = [[14.0, 1, 0.14]] }
+tail = { base = [0, 0, 0], sin = [[[6.0, 7.0], 1, [0.1, 0.18]]] }
+frill = { cos = [[8.0, 2, 0.3]] }
+
+[run]
+coil = 0.0
+stride = 130.0
+cycle = 0.56
+"root.scale" = { cos = [[[0.1, -0.07], 2, 0.1]] }
+neck1 = { base = 20.0, sin = [[12.0, 1]] }
+neck2 = { base = 20.0, sin = [[-18.0, 1, 0.1]] }
+neck3 = { base = -6.0, sin = [[-12.0, 1, 0.2]] }
+head = { base = -36.0, sin = [[16.0, 1, 0.14]] }
+tail = { base = [0, 0, 0], sin = [[[8.0, 9.0], 1, [0.1, 0.18]]] }
+frill = { base = -16.0, cos = [[9.0, 2, 0.3]] }
+
+[brake]
+coil = 0.0
+neck1 = -34.0
+neck2 = 18.0
+neck3 = 26.0
+head = 4.0
+frill = 22.0
+
+# Coils like a spring and shoots up straight.
+[crouch]
+neck1 = [[0.0, -16.0], [0.2, -46.0, 0.6]]
+neck2 = [[0.0, 14.0], [0.2, 66.0, 0.6]]
+neck3 = [[0.0, 16.0], [0.2, 20.0, 0.6]]
+head = [[0.0, -12.0], [0.2, -36.0, 0.6]]
+
+[rise]
+neck1 = -2.0
+neck2 = 2.0
+neck3 = 0.0
+head = -12.0
+tail = [-30, -18, -10]
+frill = -20.0
+
+[top]
+neck1 = -18.0
+neck2 = 24.0
+neck3 = 14.0
+head = -14.0
+tail = [-16, 6, 10]
+
+[fall]
+neck1 = -22.0
+neck2 = 30.0
+neck3 = 20.0
+head = -22.0
+tail = [26, 14, 8]
+frill = 26.0
+
+[land]
+coil = 0.0
+neck1 = [[0.0, -22.0], [0.1, -44.0, 0.4], [0.34, -8.0, -1.8], [0.7, -16.0, -1.8]]
+neck2 = [[0.0, 30.0], [0.1, 60.0, 0.4], [0.34, 6.0, -1.8], [0.7, 14.0, -1.8]]
+neck3 = [[0.0, 20.0], [0.1, 26.0, 0.4], [0.34, 10.0, -1.8], [0.7, 16.0, -1.8]]
+head = [[0.0, -22.0], [0.14, -34.0, 0.5], [0.4, -6.0, -1.8], [0.7, -12.0, -1.8]]
+
+# Draws the neck back into an S and bites.
+[attack]
+coil = 0.0
+length = 0.6
+active = [0.2, 0.33]
+hit = [420, 280, 330, 330]
+neck1 = [[0.0, -16.0], [0.15, -44.0, 0.4], [0.21, 42.0, 0.35], [0.36, 38.0], [0.6, -16.0, -1.8]]
+neck2 = [[0.0, 14.0], [0.15, 52.0, 0.4], [0.21, 30.0, 0.35], [0.36, 30.0], [0.6, 14.0, -1.8]]
+neck3 = [[0.0, 16.0], [0.15, 34.0, 0.4], [0.21, 8.0, 0.35], [0.36, 8.0], [0.6, 16.0, -1.8]]
+head = [[0.0, -12.0], [0.15, -30.0, 0.4], [0.21, -70.0, 0.35], [0.36, -66.0], [0.6, -12.0, -1.8]]
+frill = [[0.0, 0.0], [0.15, 30.0, 0.5], [0.22, -24.0, 0.4], [0.6, 0.0, -1.8]]
+
+[attack_air]
+hit = [400, 300, 330, 400]
+neck1 = [[0.0, -22.0], [0.1, -40.0, 0.4], [0.16, 34.0, 0.35], [0.3, 30.0], [0.46, -20.0, -1.8]]
+neck2 = [[0.0, 24.0], [0.1, 50.0, 0.4], [0.16, 34.0, 0.35], [0.3, 32.0], [0.46, 26.0, -1.8]]
+head = [[0.0, -14.0], [0.1, -20.0, 0.4], [0.17, -44.0, 0.35], [0.3, -40.0], [0.46, -18.0, -1.8]]
+
+# Hides behind its own coils.
+[block]
+coil = 0.0
+neck1 = [[0.0, -16.0], [0.1, -56.0, 0.5], [0.16, -52.0]]
+neck2 = [[0.0, 14.0], [0.1, 78.0, 0.5], [0.16, 74.0]]
+neck3 = [[0.0, 16.0], [0.1, 36.0, 0.5], [0.16, 34.0]]
+head = [[0.0, -12.0], [0.1, -48.0, 0.5], [0.16, -46.0]]
+frill = [[0.0, 0.0], [0.1, 26.0, 0.5], [0.16, 24.0]]
+
+[stun]
+coil = 0.0
+neck1 = { base = -10.0, sin = [[14.0, 1]] }
+neck2 = { base = 14.0, sin = [[-12.0, 1, 0.1]] }
+neck3 = { base = 22.0, sin = [[-14.0, 1, 0.2]] }
+head = { base = 6.0, sin = [[-12.0, 1, 0.3]] }
+"tongue.show" = 1
+
+[hurt]
+coil = 0.0
+neck1 = [[0.0, -16.0], [0.06, -44.0, 0.4], [0.22, 6.0, -2.0], [0.5, -16.0, -1.8]]
+neck2 = [[0.0, 14.0], [0.06, 2.0, 0.4], [0.24, 34.0, -2.0], [0.5, 14.0, -1.8]]
+head = [[0.0, -12.0], [0.05, 18.0, 0.4], [0.18, -34.0, -2.0], [0.5, -12.0, -1.8]]
+
+# The neck topples forward over the coil and lies flat.
+[defeated]
+coil = 0.0
+neck1 = [[0.0, -16.0], [0.1, -40.0, 0.4], [0.36, -4.0, -2.0], [0.66, 74.0, 2.0], [0.76, 66.0, 0.5], [0.86, 74.0, 2.0], [1.0, 74.0]]
+neck2 = [[0.0, 14.0], [0.36, 26.0, -2.0], [0.66, 18.0, 2.0], [1.0, 18.0]]
+neck3 = [[0.0, 16.0], [0.66, 4.0], [1.0, 4.0]]
+head = [[0.0, -12.0], [0.1, 14.0, 0.4], [0.36, -26.0, -2.0], [0.66, -84.0, 2.0], [1.0, -84.0]]
+"root.scale" = [[0.0, [1, 1]], [0.1, [0.92, 1.06], 0.4], [0.66, [1.06, 0.82], 2.0], [1.0, [1.05, 0.84]]]
+"tongue.show" = [[0.0, 0.0], [0.66, 0.0], [0.661, 1.0], [1.0, 1.0]]
+
+[get_up]
+coil = 0.0
+neck1 = [[0.0, 74.0], [0.4, -34.0, -2.0], [0.6, -10.0, -1.8], [0.8, -16.0, -1.8]]
+neck2 = [[0.0, 18.0], [0.4, 40.0, -2.0], [0.8, 14.0, -1.8]]
+neck3 = [[0.0, 4.0], [0.8, 16.0, -1.8]]
+head = [[0.0, -84.0], [0.4, -30.0, -2.0], [0.52, 4.0], [0.62, -24.0], [0.8, -12.0]]
+"root.scale" = [[0.0, [1.05, 0.84]], [0.14, [1.1, 0.8], -1.8], [0.42, [0.94, 1.08], -2.2], [0.8, [1, 1], -1.8]]
+
+# Its own clip, play(&"hiss"): spreads the frill and flicks its tongue.
+[clip.hiss]
+length = 1.3
+fade_in = 0.1
+fade_out = 0.2
+neck1 = [[0.0, -16.0], [0.24, -34.0, -1.8], [1.05, -32.0], [1.3, -16.0, -1.8]]
+neck2 = [[0.0, 14.0], [0.24, 46.0, -1.8], [1.05, 44.0], [1.3, 14.0, -1.8]]
+head = [[0.0, -12.0], [0.24, -30.0, -1.8], [0.5, -22.0], [0.76, -32.0], [1.05, -24.0], [1.3, -12.0, -1.8]]
+frill = [[0.0, 0.0], [0.24, 26.0, 0.5], [0.36, 14.0], [0.5, 26.0], [0.64, 14.0], [0.78, 26.0], [0.92, 14.0], [1.3, 0.0, -1.8]]
+"tongue.show" = [[0.0, 0.0], [0.28, 0.0], [0.281, 1.0], [0.46, 1.0], [0.461, 0.0], [0.56, 0.0], [0.561, 1.0], [0.78, 1.0], [0.781, 0.0], [0.86, 0.0], [0.861, 1.0], [1.08, 1.0], [1.081, 0.0], [1.3, 0.0]]
+lid = [[0.0, 0.1], [0.24, 0.3], [1.05, 0.3], [1.3, 0.1]]
+brow = [[0.0, 0.0], [0.24, -1.0], [1.05, -1.0], [1.3, 0.0]]
