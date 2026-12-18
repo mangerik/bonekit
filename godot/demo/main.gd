@@ -1,7 +1,8 @@
 extends Node2D
-## Plays both characters.
+## Plays every character in characters/.
 ## Arrows walk, hold Shift to run, space jumps, X attacks, C gets hurt, V falls down or gets up, B plays the own clip,
-## Tab swaps character, hold Z for the face close-up.
+## Tab takes the next character, 1 to 4 pick one, hold Z for the face close-up.
+##   -- --page       hides the list of keys, for the web page, which has its own
 ##   -- --demo       plays the sequence of the sample video by itself
 ##   -- --view=name  plays every move of one character from characters/, own clips last, then quits;
 ##                    prints the second each move starts, moved back where a clip needs longer than usual
@@ -12,6 +13,7 @@ extends Node2D
 
 const FrameTimes := preload("frame_times.gd")
 const BASE_ZOOM := 1.06
+const SHARED := ["attack", "attack_run", "attack_air", "hurt", "defeated", "get_up"]
 ## [second, who (0 Kirana, 1 Oren), what, argument, label on screen]
 const CUES := [
 	[0.0, 0, "stop", 0, "Idle"],
@@ -84,24 +86,37 @@ func _ready() -> void:
 		elif a.begins_with("--view="):
 			mode = "--demo"
 			_show_only(a.trim_prefix("--view="))
-	if mode == "--zoom":
+	if mode in ["", "--zoom"]:
 		for file in ResourceLoader.list_directory("res://characters"):
 			if not file in ["kirana.bonekit", "oren.bonekit"]:
 				cast.append(load("res://characters/" + file).instantiate())
 				cast[-1].collision_layer = 2
 				cast[-1].position.x = 500.0 + 450.0 * (cast.size() - 2)
 				add_child(cast[-1])
+	if mode == "":
+		lead.z_index = 1
+		for c in cast:
+			c.player_input = c == lead
+			if c.position.x > 900.0:
+				c.position.x += 350.0
+				c.face_towards(-1.0)
+			# Raka is built small for a portrait game.
+			c.size = maxf(c.size, 0.8)
+		# A window wider than 2:1 looks past the right edge of the sky, where its mirror image goes on.
+		var sky: Node2D = $Background/Sky/Picture.duplicate()
+		sky.scale.x = -1.0
+		sky.position.x = 2.0 * 2160.0 + 240.0
+		$Background/Sky.add_child(sky)
 	cast[0].position.x = 500.0
 	if cast[1] != cast[0]:
-		cast[1].position.x = -3000.0 if mode == "--demo" else 60.0
-	$Help/Keys.visible = mode == ""
+		cast[1].position.x = {"--demo": -3000.0, "": -60.0}.get(mode, 60.0)
+	$Help/Keys.visible = mode == "" and not "--page" in OS.get_cmdline_user_args()
 	$Help/Meter.visible = mode == "--zoom"
 	$Help/Move.visible = false
 	for c in (cast if cast[0] != cast[1] else cast.slice(0, 1)):
 		c.hit.connect(_on_hit.bind(c))
 		if mode:
 			c.move(0.0)
-	cast[1].player_input = cast[1] == cast[0] and mode == ""
 	target.visible = mode == ""
 	target.position.x = 900.0
 	camera.position = _follow_point()
@@ -118,7 +133,7 @@ func _show_only(id: String) -> void:
 	lead = c
 	var plan := CUES.filter(func(q): return q[0] < ALONE)
 	for clip in c.actions:
-		if not clip in ["attack", "attack_run", "attack_air", "hurt", "defeated", "get_up"]:
+		if not clip in SHARED:
 			plan.append([ALONE + 0.2, 0, "clip", clip, clip])
 	# A move never cuts the one before it: when a clip is long, everything after it starts later.
 	cues = []
@@ -153,14 +168,25 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if mode or not event.is_pressed() or event.is_echo():
 		return
 	match (event as InputEventKey).physical_keycode:
-		KEY_TAB:
-			lead.player_input = false
-			lead.direction = 0.0
-			lead = cast[1] if lead == cast[0] else cast[0]
-			lead.player_input = true
+		KEY_TAB: _take(cast[(cast.find(lead) + 1) % cast.size()])
+		KEY_1, KEY_2, KEY_3, KEY_4: _take(cast[mini(event.physical_keycode - KEY_1, cast.size() - 1)])
 		KEY_C: lead.hurt(Vector2(-260.0 * lead.facing(), 0.0))
 		KEY_V: lead.revive() if lead.down else lead.defeat()
-		KEY_B: lead.play(&"wave")
+		KEY_B:
+			for clip: StringName in lead.actions:
+				if not clip in SHARED:
+					lead.play(clip)
+
+
+func _take(next: VectorCharacter) -> void:
+	lead.player_input = false
+	lead.direction = 0.0
+	lead.z_index = 0
+	# Whoever was left far behind waits just outside the picture.
+	next.position.x = clampf(next.position.x, lead.position.x - 1100.0, lead.position.x + 1100.0)
+	lead = next
+	lead.z_index = 1
+	lead.player_input = true
 
 
 func _cue_now(c: Array) -> void:
@@ -212,6 +238,9 @@ func _physics_process(dt: float) -> void:
 		for c in cast:
 			if c.state() == &"idle":
 				c.attack()
+	elif mode == "" and absf(target.position.x - lead.position.x) > 1600.0:
+		# Out of the picture, so nobody sees it move ahead of a runner.
+		target.position.x = lead.position.x + 1400.0 * lead.facing()
 	var follow := _follow_point()
 	camera.position.x = lerpf(camera.position.x, follow.x, 1.0 - exp(-(5.0 + absf(lead.velocity.x) / 90.0) * dt))
 	camera.position.y = lerpf(camera.position.y, follow.y, 1.0 - exp(-13.0 * dt))
@@ -221,7 +250,8 @@ func _process(dt: float) -> void:
 	var now := Time.get_ticks_usec()
 	if mode == "":
 		focus = lerpf(focus, 1.0 if Input.is_key_pressed(KEY_Z) else 0.0, 1.0 - exp(-5.0 * dt))
-	var zoom := BASE_ZOOM * pow(3.4, focus)
+	# A window taller than 16:9 shows less of the sides, not smaller characters.
+	var zoom := BASE_ZOOM * get_viewport_rect().size.y / 1080.0 * pow(3.4, focus)
 	if mode == "--zoom":
 		# Two seconds to load in, two to zoom, two held close, two back out. Full speed, no movie writer.
 		zoom = pow(8.0, smoothstep(2.0, 4.0, time) * (1.0 - smoothstep(6.0, 8.0, time)))

@@ -84,7 +84,7 @@ godot --path godot
 cd ..
 ```
 
-Panah untuk jalan, Shift lari, spasi lompat, X serang, Tab ganti karakter. Tombol lainnya tertulis di layar; menutup jendelanya mengakhiri demo. Repo ini sudah berisi contoh yang jadi, sehingga build Anda baru mengubah sesuatu bila gambarnya diubah.
+Panah untuk jalan, Shift lari, spasi lompat, X serang, Tab ke karakter berikutnya. Tombol lainnya tertulis di layar; menutup jendelanya mengakhiri demo. Repo ini sudah berisi contoh yang jadi, sehingga build Anda baru mengubah sesuatu bila gambarnya diubah.
 
 ### 3. Buat karakter sendiri dan lihat di game Anda
 
@@ -182,6 +182,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 | `crates/` | Programnya dalam Rust: `core` (pustaka, dan gerak bawaan tiap jenis tubuh) dan `cli` |
 | `godot/` | Proyek Godot berisi addon, demo, dan karakter hasil build |
 | `tests/` | Pemeriksaan otomatis, data acuan dari prototipe ([docs/acuan.md](docs/acuan.md)), dan gambar uji |
+| `site/` | Halaman demo. `tools/build-page.sh` menambahkan demo yang bisa dimainkan dan menulis seluruh halaman ke `target/page/` |
 | `tools/to_toml.gd` | Pengubah `character.cfg` lama menjadi `character.toml` |
 | `docs/` | Dokumentasi, dengan gambar di `docs/media/` |
 | `experiments/` | Percobaan sekali pakai, bukan bagian dari alat |

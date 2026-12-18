@@ -72,7 +72,7 @@ godot --path godot
 cd ..
 ```
 
-Arrows walk, Shift runs, space jumps, X attacks, Tab switches to the other character. The other keys are on the screen; closing the window ends the demo. The repository already holds the built examples, so your build changes nothing until you change the drawing.
+Arrows walk, Shift runs, space jumps, X attacks, Tab takes the next character. The other keys are on the screen; closing the window ends the demo. The repository already holds the built examples, so your build changes nothing until you change the drawing.
 
 ### 3. Make your own character and see it in your game
 
@@ -177,6 +177,7 @@ All functions and signals, and an example of a player against an enemy, are in t
 | `crates/` | The program in Rust: `core` (library, and the built-in movements of each body type) and `cli` |
 | `godot/` | Godot project with the addon, the demo and the built characters |
 | `tests/` | Automatic checks, reference data of the prototype ([docs/acuan.md](docs/acuan.md), Indonesian) and test drawings |
+| `site/` | The demo page. `tools/build-page.sh` adds the playable demo and writes the whole page to `target/page/` |
 | `tools/to_toml.gd` | Turns the old `character.cfg` into `character.toml` |
 | `docs/` | Documents, with pictures in `docs/media/` |
 | `experiments/` | One-time trials, not part of the tool |
