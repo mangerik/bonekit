@@ -62,6 +62,9 @@ pub struct Character {
     #[serde(default = "ink")]
     ink: String,
     dust: Option<String>,
+    /// Extra width of the line around the whole silhouette.
+    #[serde(default)]
+    contour: f64,
 }
 
 fn one() -> f64 {
@@ -321,6 +324,7 @@ pub struct Piece {
 pub enum Role {
     Fill,
     Line,
+    Contour,
 }
 
 /// Settings of a one-shot clip for the character script.
@@ -995,6 +999,12 @@ fn skins(
         }
         order.push((id, Role::Fill));
     }
+    // The contour is one more, wider outline behind everything, so only the silhouette as a whole gets thicker.
+    if c.character.contour != 0.0 {
+        let lines = order.iter().filter(|o| o.1 == Role::Line);
+        let contours: Vec<_> = lines.map(|o| (o.0, Role::Contour)).collect();
+        order.splice(0..0, contours);
+    }
     let ink = color(&c.character.ink).unwrap_or(WHITE);
     // Neighbours in the stack share one mesh, because a renderer pays for every mesh that bends, however small.
     // Only parts that some clip or [rest] switches on and off stay by themselves.
@@ -1008,10 +1018,14 @@ fn skins(
     for (id, role) in order {
         let part = find(&c.parts, id).expect("ordered from the parts");
         let art = part.art.as_deref().unwrap_or(id);
+        let extra = match role {
+            Role::Contour => c.character.contour,
+            _ => 0.0,
+        };
         let layers = match role {
             Role::Fill => drawing.layers(art, log),
-            Role::Line => vec![Layer {
-                areas: drawing.outline(art, 0.0, log),
+            Role::Line | Role::Contour => vec![Layer {
+                areas: drawing.outline(art, extra, log),
                 paint: Paint::Solid(ink),
                 alpha: 1.0,
             }],

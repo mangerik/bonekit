@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Dipakai sejak Tahap 1. Belum dibekukan: sampai kelima karakter acuan lolos, isi versi 1 masih boleh bertambah |
+| Status | Dibekukan di akhir Tahap 1. Kelima karakter acuan ditulis dalam format ini dan setara dengan prototipe |
 | Ditulis oleh | `bonekit build` (`crates/core/src/file.rs`) |
 | Dibaca oleh | `addons/bonekit/character_file.gd` untuk Godot 4 |
 | Dokumen terkait | [PRD.md](PRD.md) bagian 7, [plan.md](plan.md) Tahap 1, [acuan.md](acuan.md) |
@@ -82,7 +82,7 @@ Angka yang jumlahnya banyak disimpan di blok angka. Keterangan menunjuknya denga
 Mesh di `skins` punya dua nama tambahan:
 
 - `weights`: satu entri per tulang, berisi `bone`, `first`, dan `values` (irisan f32). `values` berlaku untuk titik nomor `first` dan seterusnya; bobot titik lainnya 0. Jumlah bobot setiap titik adalah 1.
-- `parts`: bagian tubuh yang membentuk mesh ini, berurutan. Isinya `name`, `role` (`fill` untuk warna, `line` untuk garis luar), serta `points` dan `triangles` sebagai `[awal, jumlah]` di mesh ini. Penggambar tidak membutuhkannya; gunanya untuk editor dan uji banding.
+- `parts`: bagian tubuh yang membentuk mesh ini, berurutan. Isinya `name`, `role` (`fill` untuk warna, `line` untuk garis luar, `contour` untuk garis tambahan di siluet seluruh badan), serta `points` dan `triangles` sebagai `[awal, jumlah]` di mesh ini. Penggambar tidak membutuhkannya; gunanya untuk editor dan uji banding.
 
 Bagian yang bersebelahan di tumpukan digabung menjadi satu mesh, supaya jumlah pemanggilan gambar kecil. Bagian yang bisa ditampilkan dan disembunyikan selalu punya mesh sendiri.
 

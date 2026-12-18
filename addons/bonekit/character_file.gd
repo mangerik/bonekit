@@ -155,7 +155,7 @@ func _polygon(mesh: Dictionary) -> Polygon2D:
 ## A mesh of several parts is named after the one at the back.
 func node_name(skin: Dictionary) -> String:
 	var first: Dictionary = skin.parts[0]
-	return first.name + {fill = "", line = "_line"}[first.role]
+	return first.name + {fill = "", line = "_line", contour = "_contour"}[first.role]
 
 
 func _build_skins(holder: Node2D) -> void:
@@ -386,7 +386,7 @@ func _build_animation() -> void:
 ## Every node that draws a part which clips show and hide.
 func _switch(part: String, shown: bool) -> Array:
 	var nodes := []
-	for path in ["Rig/Skin/" + part, "Rig/Skin/" + part + "_line", "Rig/Skin/Face/" + part,
+	for path in ["Rig/Skin/" + part, "Rig/Skin/" + part + "_line", "Rig/Skin/" + part + "_contour", "Rig/Skin/Face/" + part,
 			"Rig/Skin/Face/eye_" + part, "Rig/Skin/Face/brow_" + part]:
 		if cast.has_node(path):
 			nodes.append(NodePath(path))
