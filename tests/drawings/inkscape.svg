@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 400 720"
+   width="400"
+   height="720"
+   version="1.1"
+   id="svg4"
+   sodipodi:docname="original.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview4"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1" />
+  <defs
+     id="defs4">
+    <linearGradient
+       id="shirt"
+       gradientUnits="userSpaceOnUse"
+       x1="160"
+       y1="310"
+       x2="246"
+       y2="540"
+       gradientTransform="rotate(2,203,422.5)">
+      <stop
+         offset="0"
+         stop-color="#3FA7D6"
+         id="stop1" />
+      <stop
+         offset="1"
+         stop-color="#1C5D8C"
+         id="stop2" />
+    </linearGradient>
+    <radialGradient
+       id="cheek"
+       gradientUnits="userSpaceOnUse"
+       cx="250"
+       cy="236"
+       r="26"
+       gradientTransform="matrix(1.2,0,0,1.2,34.506351,-203.818)">
+      <stop
+         offset="0"
+         stop-color="#F26B5E"
+         id="stop3" />
+      <stop
+         offset="1"
+         stop-color="#F26B5E"
+         stop-opacity="0"
+         id="stop4" />
+    </radialGradient>
+  </defs>
+  <g
+     id="hero"
+     inkscape:groupmode="layer"
+     inkscape:label="Layer 1">
+    <g
+       id="leg">
+      <path
+         id="leg_s"
+         fill="#c97a48"
+         d="m 170,520 h 60 l -4,140 c 24,4 40,16 40,34 v 10 h -94 z"
+         style="fill:#b9683a" />
+      <rect
+         id="shoe"
+         x="174"
+         y="676"
+         width="88"
+         height="24"
+         rx="10"
+         fill="#4c2a66"
+         style="opacity:0.95;fill-opacity:0.9" />
+    </g>
+    <g
+       id="arm">
+      <path
+         id="arm_s"
+         fill="#c97a48"
+         d="m 176,340 c 10,-14 32,-14 40,0 l -4,140 c -4,20 -26,20 -32,0 z"
+         style="fill:#b9683a" />
+      <rect
+         id="bracelet"
+         x="226.59975"
+         y="407.01395"
+         width="30"
+         height="14"
+         rx="5"
+         fill="#ffffff"
+         transform="rotate(6)" />
+    </g>
+    <g
+       id="body">
+      <path
+         id="body_s"
+         fill="url(#shirt)"
+         d="m 153.60948,318.21277 c 20.68581,-19.28983 90.64317,-16.84686 105.93543,3.69934 l -13.67423,219.65659 -95.94152,-3.35035 z"
+         style="fill:url(#shirt)" />
+      <path
+         id="star"
+         fill="#ffd23f"
+         d="m 212.94464,357.92984 -2.15574,67.32275 -38.34431,-55.45912 63.8991,23.25737 -65.02188,17.8369 z"
+         style="fill:#ffe06a" />
+      <path
+         id="ring"
+         fill="#ffd23f"
+         fill-rule="evenodd"
+         clip-rule="evenodd"
+         d="m 182,460 h 40 v 40 h -40 z m 10,10 h 20 v 20 h -20 z" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#ring"
+         id="use4"
+         transform="matrix(0.6,0,0,0.6,80.8,140)" />
+    </g>
+    <g
+       id="head">
+      <path
+         id="head_s"
+         fill="#e0925c"
+         d="m 120,210 c 0,-80 170,-80 170,0 0,90 -170,90 -170,0 z" />
+      <circle
+         id="blush"
+         cx="334.50635"
+         cy="79.381996"
+         r="31.200001"
+         fill="url(#cheek)"
+         style="fill:url(#cheek);stroke-width:1.2"
+         transform="rotate(30)" />
+      <ellipse
+         id="eye"
+         cx="240"
+         cy="204"
+         rx="9"
+         ry="13"
+         fill="#2b1026" />
+      <path
+         id="smile"
+         d="m 214,250 q 22,16 44,-4"
+         fill="none"
+         stroke="#2b1026"
+         stroke-width="5"
+         stroke-linecap="round"
+         style="stroke:#401020;stroke-width:6" />
+    </g>
+    <g
+       id="g17"
+       inkscape:label="hair">
+      <path
+         id="hair_s"
+         fill="#4c2a66"
+         d="m 130,180 c -40,10 -70,40 -80,90 30,-10 60,-30 86,-50 z" />
+      <path
+         id="shine"
+         opacity="0.5"
+         d="m 118,196 c -22,8 -38,26 -46,50"
+         fill="none"
+         stroke="#b48ad6"
+         stroke-width="6"
+         stroke-linecap="round" />
+    </g>
+  </g>
+</svg>

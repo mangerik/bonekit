@@ -54,14 +54,25 @@ Pratinjau ini bagian dari addon, jadi bisa dipakai di proyek game mana pun. Untu
 
 ## Aturan drawing.svg
 
-- Setiap `<g id="...">` langsung di bawah `<svg>` adalah satu **part**. Nama id bebas dan harus unik di seluruh file, termasuk id gradient dan clipPath. Urutan di file tidak berarti; urutan tumpuk diatur di `[parts]`.
-- Garis luar: beri `data-line="7"` (tebal) pada `<g>` itu, dan beri **tepat satu** path siluet dengan id berakhiran `_s` (misalnya `lengan_s`). Garis luar dibuat otomatis dari siluet. Part tanpa `data-line` tidak punya garis luar.
+- Setiap grup atau bentuk yang id-nya disebut di `[parts]` adalah satu **part**. Letaknya bebas: boleh di dalam layer, artboard, atau frame, dan ukuran serta geseran di sekelilingnya ikut dihitung. Id harus unik di seluruh file, termasuk id gradient dan clipPath. Nama yang tampil di Inkscape dan Affinity juga dikenali sebagai id. Urutan di file tidak berarti; urutan tumpuk diatur di `[parts]`.
+- Garis luar: beri `data-line="7"` (tebal) pada `<g>` itu, dan beri **tepat satu** path siluet dengan id berakhiran `_s` (misalnya `lengan_s`). Garis luar dibuat otomatis dari siluet. Part tanpa `data-line` tidak punya garis luar. Program yang tidak bisa menulis `data-line` memakai `line = 7` di `[parts]`.
 - Lengan dan kaki digambar **lurus ke bawah**. Ekor, kuncir, pita digambar **lurus**. Tulang yang membengkokkannya. Senjata di tangan digambar lurus ke bawah dari telapak tangan, searah lengan.
 - Kaki dan lengan jauh tidak perlu digambar: pakai gambar dekat dengan `shift` dan `tint`.
 - Bayangan dan motif dipotong dengan siluet: `<clipPath id="x_c"><use href="#x_s"/></clipPath>` lalu `<g clip-path="url(#x_c)">`. clipPath boleh di dalam part-nya.
-- Didukung: `path` (semua perintah), `circle`, `ellipse`, `rect` tanpa sudut bulat, `polygon`, `use`, `g`, `translate/rotate/scale`, `fill`, `stroke`, `stroke-linecap/linejoin`, opacity, `linearGradient`, `radialGradient` dengan `gradientUnits="userSpaceOnUse"`. Warna ditulis `#RRGGBB`.
-- Tidak didukung (build menolak): teks, gambar bitmap, filter, mask, `style="..."`, CSS, `matrix()`, `gradientTransform`, path yang garisnya memotong diri sendiri.
+- Didukung: `path` (semua perintah, juga yang memotong dirinya sendiri), `circle`, `ellipse`, `rect` termasuk sudut bulat, `polygon`, `polyline`, `line`, `use`, `g`, semua `transform` termasuk `matrix()`, `fill`, `fill-rule`, `stroke`, `stroke-linecap/linejoin/miterlimit`, opacity, `clipPath`, `linearGradient` dan `radialGradient` termasuk `gradientTransform` dan gradient yang menunjuk gradient lain. Semuanya boleh ditulis sebagai atribut, di `style="..."`, atau di `<style>` (pemilih tag, kelas, dan id). Warna: `#RRGGBB`, `rgb()`, atau nama warna.
+- Tidak didukung (build menolak dan menyebut barisnya): teks, gambar bitmap, filter, mask, garis putus-putus, marker, mode campur, gradient berulang, dan titik fokus gradient. Ubah teks dan efek menjadi path dulu.
+- Yang disembunyikan (`display: none`) tidak digambar. Kecuali part itu sendiri atau layernya: part yang disembunyikan selagi menggambar tetap dibangun.
 - Part debu (`dust`) perlu `data-box="x y lebar tinggi"`, dan `id` harus atribut pertamanya.
+
+### Dari program gambar
+
+| Program | Cara menyimpan |
+|---|---|
+| Inkscape | Simpan sebagai *Inkscape SVG* atau *Plain SVG*. Nama layer atau objek di panel Layers and Objects adalah nama part-nya |
+| Figma | Beri nama layer, pilih frame-nya, Export sebagai SVG, dan nyalakan *Include "id" attribute* di menu titik tiga. Garis (stroke) pakai posisi *Center*; *Inside* dan *Outside* diekspor sebagai mask, yang ditolak |
+| Affinity Designer | Export sebagai SVG. Nama layer menjadi nama part |
+
+Siluetnya tetap perlu nama berakhiran `_s`. Contoh dari ketiganya ada di `tests/drawings/`. File Inkscape dan Figma di sana hasil ekspor sungguhan; file Affinity baru tiruan dari bentuk ekspornya.
 
 ## Isi character.toml
 
@@ -97,7 +108,7 @@ Format [TOML](https://toml.io/en/v1.0.0). `#` untuk komentar. Titik ditulis `[x,
 
 Tekukan lebih dari sekitar 130 derajat melipat gambar ke dirinya sendiri. Jauhkan gelang, retakan, dan bayangan dari ketinggian `bends`.
 
-Tambahan: `art` (id gambar bila beda nama part), `shift = [x, y]`, `tint = [merah, hijau, biru, alpha]` (masing-masing 0 sampai 1, keempatnya wajib), dan `line_under = "part_lain"` agar garis luarnya masuk ke bawah part lain sehingga keduanya menyatu tanpa garis di sambungan.
+Tambahan: `art` (id gambar bila beda nama part), `line` (tebal garis luar, menggantikan `data-line`; 0 = tanpa garis), `shift = [x, y]`, `tint = [merah, hijau, biru, alpha]` (masing-masing 0 sampai 1, keempatnya wajib), dan `line_under = "part_lain"` agar garis luarnya masuk ke bawah part lain sehingga keduanya menyatu tanpa garis di sambungan.
 
 `[face]`, `[eyes]`, `[face_parts]` (opsional): salin dari Kirana lalu ganti titiknya.
 - `after` = nama part tempat wajah digambar di atasnya.

@@ -1,0 +1,47 @@
+# The smallest example for drawings from programs that cannot write data-line: the outlines are asked for here.
+[character]
+body = "two_legs"
+origin = [200, 700]          # on the ground, right under the character
+collision = [130, 520]       # width and height
+shadow = [100, 13]
+
+# name = ["parent", joint]. a = arm, l = leg; n = near, f = far.
+[bones]
+root = ["", [200, 700]]
+hips = ["root", [202, 526]]
+chest = ["hips", [202, 430]]
+neck = ["chest", [204, 310]]
+head = ["neck", [204, 270]]
+hair1 = ["head", [132, 200]]
+hair2 = ["hair1", [90, 226]]
+an_u = ["chest", [196, 350]]
+an_l = ["an_u", [196, 412]]
+an_h = ["an_l", [196, 466]]
+af_u = ["chest", [236, 346]]
+af_l = ["af_u", [236, 408]]
+af_h = ["af_l", [236, 462]]
+ln_u = ["hips", [198, 530]]
+ln_l = ["ln_u", [206, 600]]
+ln_f = ["ln_l", [194, 654]]
+lf_u = ["hips", [228, 524]]
+lf_l = ["lf_u", [236, 594]]
+lf_f = ["lf_l", [224, 648]]
+
+# ball: where the foot rests on the ground.
+[legs]
+ln = { bones = ["ln_u", "ln_l", "ln_f"], ball = [236, 696] }
+lf = { bones = ["lf_u", "lf_l", "lf_f"], ball = [266, 690] }
+
+# What swings by itself.
+[chains]
+hair = { bones = ["hair1", "hair2"], tip = [52, 268] }
+
+# From back to front. Each part is a <g id="..."> of the drawing; the far limbs draw the near ones again, darker.
+[parts]
+arm_far = { art = "arm", bones = ["af_u", "af_l", "af_h"], bends = [412, 466], blend = [16, 10], shift = [40, -4], tint = [0.72, 0.56, 0.7, 1], line = 6 }
+leg_far = { art = "leg", bones = ["lf_u", "lf_l", "lf_f"], bends = [600, 652], blend = [18, 9], shift = [30, -6], tint = [0.72, 0.56, 0.7, 1], line = 6 }
+hair = { bones = ["hair1", "hair2"], tip = [50, 270], blend = 20, line = 6 }
+leg_near = { art = "leg", bones = ["ln_u", "ln_l", "ln_f"], bends = [600, 652], blend = [18, 9], line = 6 }
+body = { bones = ["hips", "chest"], tip = [204, 310], blend = 40, line = 6 }
+head = { bone = "head", line = 7 }
+arm_near = { art = "arm", bones = ["an_u", "an_l", "an_h"], bends = [412, 466], blend = [16, 10], line = 6 }

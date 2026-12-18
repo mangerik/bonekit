@@ -187,7 +187,7 @@ fn mistakes_are_explained_and_write_nothing() {
             drawing,
             "id=\"head_s\"",
             "id=\"head_x\"",
-            "part \"head\": data-line needs exactly one path",
+            "part \"head\": an outline needs exactly one path",
         ),
         (
             data,
@@ -356,6 +356,27 @@ fn mistakes_in_faces_and_effects_are_explained() {
         ),
     ];
     broken("kirana", &cases);
+}
+
+/// See tests/drawings/README.md.
+#[test]
+fn drawings_from_other_programs_build_as_they_are() {
+    let drawings = source("../tests/drawings");
+    for program in ["original", "inkscape", "figma", "affinity"] {
+        let folder = scratch(program);
+        fs::copy(
+            drawings.join("character.toml"),
+            folder.join("character.toml"),
+        )
+        .unwrap();
+        fs::copy(
+            drawings.join(format!("{program}.svg")),
+            folder.join("drawing.svg"),
+        )
+        .unwrap();
+        let (ok, text) = bonekit(&["build", folder.to_str().unwrap()]);
+        assert!(ok, "{program}: {text}");
+    }
 }
 
 #[test]

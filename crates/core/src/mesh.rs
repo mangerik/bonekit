@@ -259,11 +259,13 @@ impl Swatch {
             Paint::Radial {
                 center,
                 radius,
+                round,
                 stops,
             } => {
                 let px = self.bounds.x0 + part(x) * self.bounds.width();
                 let py = self.bounds.y0 + part(y) * self.bounds.height();
-                stop_color(stops, libm::hypot(px - center[0], py - center[1]) / radius)
+                let p = *round * kurbo::Point::new(px, py);
+                stop_color(stops, (p.to_vec2() - vec(*center)).hypot() / radius)
             }
         }
     }

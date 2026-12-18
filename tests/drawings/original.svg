@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 720" width="400" height="720">
+<defs>
+<linearGradient id="shirt" gradientUnits="userSpaceOnUse" x1="160" y1="310" x2="246" y2="540"><stop offset="0" stop-color="#3FA7D6"/><stop offset="1" stop-color="#1C5D8C"/></linearGradient>
+<radialGradient id="cheek" gradientUnits="userSpaceOnUse" cx="250" cy="236" r="26"><stop offset="0" stop-color="#F26B5E"/><stop offset="1" stop-color="#F26B5E" stop-opacity="0"/></radialGradient>
+</defs>
+<g id="hero">
+<g id="leg">
+<path id="leg_s" fill="#C97A48" d="M170 520 L230 520 L226 660 C250 664 266 676 266 694 L266 704 L172 704Z"/>
+<rect id="shoe" x="174" y="676" width="88" height="24" rx="10" fill="#4C2A66"/>
+</g>
+<g id="arm">
+<path id="arm_s" fill="#C97A48" d="M176 340 C186 326 208 326 216 340 L212 480 C208 500 186 500 180 480Z"/>
+<rect id="bracelet" x="182" y="430" width="30" height="14" rx="5" fill="white" transform="rotate(-8 197 437)"/>
+</g>
+<g id="body">
+<path id="body_s" fill="url(#shirt)" d="M150 320 C170 300 240 300 256 320 L250 540 L154 540Z"/>
+<path id="star" fill="#FFD23F" d="M202 356 L223 420 L168 381 L236 381 L181 420Z"/>
+<path id="ring" fill="#FFD23F" fill-rule="evenodd" clip-rule="evenodd" d="M182 460h40v40h-40z M192 470h20v20h-20z"/>
+</g>
+<g id="head">
+<path id="head_s" fill="#E0925C" d="M120 210 C120 130 290 130 290 210 C290 300 120 300 120 210Z"/>
+<circle id="blush" cx="250" cy="236" r="26" fill="url(#cheek)"/>
+<ellipse id="eye" cx="240" cy="204" rx="9" ry="13" fill="#2B1026"/>
+<path id="smile" d="M214 250 Q236 266 258 246" fill="none" stroke="#2B1026" stroke-width="5" stroke-linecap="round"/>
+</g>
+<g id="hair">
+<path id="hair_s" fill="#4C2A66" d="M130 180 C90 190 60 220 50 270 C80 260 110 240 136 220Z"/>
+<path id="shine" opacity="0.5" d="M118 196 C96 204 80 222 72 246" fill="none" stroke="#B48AD6" stroke-width="6" stroke-linecap="round"/>
+</g>
+</g>
+</svg>

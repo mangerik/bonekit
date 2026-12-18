@@ -59,7 +59,12 @@ fn compile(name: &str, data: Source, drawing: Source) -> Result<Character, Vec<P
     let mut log = Log::default();
     let table = DeTable::parse(data.text)
         .map_err(|e| log.add(data.at(e.span().map_or(0, |s| s.start)), e.message()));
-    let doc = roxmltree::Document::parse(drawing.text).map_err(|e| {
+    // Many drawing programs start the file with a DOCTYPE.
+    let options = roxmltree::ParsingOptions {
+        allow_dtd: true,
+        ..Default::default()
+    };
+    let doc = roxmltree::Document::parse_with_options(drawing.text, options).map_err(|e| {
         log.0.push(Problem {
             file: drawing.name.into(),
             line: Some(e.pos().row as usize),

@@ -148,6 +148,8 @@ struct PartData {
     tip: Option<Point>,
     bends: Option<Vec<f64>>,
     blend: Option<Blend>,
+    /// Width of the outline, for drawings from programs that cannot write data-line.
+    line: Option<f64>,
     line_under: Option<String>,
     #[serde(default)]
     shift: Point,
@@ -608,10 +610,7 @@ impl<'a> Checker<'a, '_> {
         }
         if color(&character.ink).is_none() {
             let at = find(self.data, "character").and_then(|c| find(c, "ink"));
-            let text = format!(
-                "[character] ink: \"{}\" is not a #RRGGBB value",
-                character.ink
-            );
+            let text = format!("[character] ink: \"{}\" is not a colour", character.ink);
             self.log.add(at.map_or(whole, |e| e.at), text);
         }
         Some(Checked {
@@ -990,8 +989,11 @@ fn skins(
 ) -> (Vec<Skin>, usize) {
     // Parts are stacked in the order of the file, each outline right behind its part or behind another one.
     let mut order: Vec<(&str, Role)> = vec![];
+    let mut widths: HashMap<&str, f64> = HashMap::new();
     for (id, part) in &c.parts {
-        if drawing.has_outline(part.art.as_ref().unwrap_or(id)) {
+        let drawn = drawing.line(part.art.as_ref().unwrap_or(id), log);
+        if let Some(width) = part.line.or(drawn).filter(|w| *w > 0.0) {
+            widths.insert(id, width);
             let under = order
                 .iter()
                 .position(|o| Some(o.0) == part.line_under.as_deref());
@@ -1025,7 +1027,7 @@ fn skins(
         let layers = match role {
             Role::Fill => drawing.layers(art, log),
             Role::Line | Role::Contour => vec![Layer {
-                areas: drawing.outline(art, extra, log),
+                areas: drawing.outline(art, widths[id] + extra, log),
                 paint: Paint::Solid(ink),
                 alpha: 1.0,
             }],

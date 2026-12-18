@@ -1,0 +1,39 @@
+<svg width="400" height="720" viewBox="0 0 400 720" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Frame">
+<g id="hero">
+<g id="leg">
+<path id="leg_s" d="M170 520H230L226 660C250 664 266 676 266 694V704H172L170 520Z" fill="#C97A48"/>
+<path id="shoe" d="M252 676H184C178.477 676 174 680.477 174 686V690C174 695.523 178.477 700 184 700H252C257.523 700 262 695.523 262 690V686C262 680.477 257.523 676 252 676Z" fill="#4C2A66"/>
+</g>
+<g id="arm">
+<path id="arm_s" d="M176 340C186 326 208 326 216 340L212 480C208 500 186 500 180 480L176 340Z" fill="#C97A48"/>
+<path id="bracelet" d="M205.928 428.676L186.123 431.46C183.389 431.844 181.483 434.373 181.868 437.107L182.424 441.068C182.809 443.803 185.337 445.708 188.072 445.324L207.877 442.54C210.611 442.156 212.517 439.628 212.132 436.893L211.576 432.932C211.191 430.197 208.663 428.292 205.928 428.676Z" fill="white"/>
+</g>
+<g id="body">
+<path id="body_s" d="M150 320C170 300 240 300 256 320L250 540H154L150 320Z" fill="url(#paint0_linear_1_2)"/>
+<path id="star" d="M202 356L223 420L168 381H236L181 420L202 356Z" fill="#FFD23F"/>
+<path id="ring" d="M182 460H222V500H182V460ZM192 470H212V490H192V470Z" fill-rule="evenodd" clip-rule="evenodd" fill="#FFD23F"/>
+</g>
+<g id="head">
+<path id="head_s" d="M120 210C120 130 290 130 290 210C290 300 120 300 120 210Z" fill="#E0925C"/>
+<path id="blush" d="M250 262C264.359 262 276 250.359 276 236C276 221.641 264.359 210 250 210C235.641 210 224 221.641 224 236C224 250.359 235.641 262 250 262Z" fill="url(#paint1_radial_1_2)"/>
+<path id="eye" d="M240 217C244.971 217 249 211.18 249 204C249 196.82 244.971 191 240 191C235.029 191 231 196.82 231 204C231 211.18 235.029 217 240 217Z" fill="#2B1026"/>
+<path id="smile" d="M214 250C228.667 260.667 243.333 259.333 258 246" stroke-width="5" stroke-linecap="round" stroke="#2B1026"/>
+</g>
+<g id="hair">
+<path id="hair_s" d="M130 180C90 190 60 220 50 270C80 260 110 240 136 220L130 180Z" fill="#4C2A66"/>
+<path id="shine" opacity="0.5" d="M118 196C96 204 80 222 72 246" stroke-width="6" stroke-linecap="round" stroke="#B48AD6"/>
+</g>
+</g>
+</g>
+<defs>
+<linearGradient id="paint0_linear_1_2" x1="160" y1="310" x2="246" y2="540" gradientUnits="userSpaceOnUse">
+<stop stop-color="#3FA7D6"/>
+<stop offset="1" stop-color="#1C5D8C"/>
+</linearGradient>
+<radialGradient id="paint1_radial_1_2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(250 236) scale(26)">
+<stop stop-color="#F26B5E"/>
+<stop offset="1" stop-color="#F26B5E" stop-opacity="0"/>
+</radialGradient>
+</defs>
+</svg>

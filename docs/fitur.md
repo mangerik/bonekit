@@ -21,7 +21,7 @@ Cara memakai tiap fitur dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md). Arah pe
 ## Membuat karakter
 
 - **Satu perintah.** `bonekit build` membaca `drawing.svg` dan `character.toml`, lalu menulis satu file karakter (`.bonekit`) yang diimpor Godot sebagai scene.
-- **Gambar dari alat mana pun.** Karakter digambar sebagai SVG biasa. Setiap grup di gambar menjadi satu bagian tubuh.
+- **Gambar dari alat mana pun.** Karakter digambar sebagai SVG biasa. Setiap grup bernama di gambar menjadi satu bagian tubuh, di layer mana pun letaknya. Ekspor dari Inkscape dan Figma dibangun tanpa disunting tangan; bentuk ekspor Affinity baru diuji dengan tiruan.
 - **Satu file data.** Titik sendi, urutan tumpuk, kaki, wajah, dan gerakan ditulis di satu file teks, sehingga bisa disimpan dan dibandingkan di git.
 - **Mulai dari templat.** `bonekit new nama` membuat folder karakter terkecil yang sudah bisa semua gerakan. Tersedia juga empat karakter lengkap untuk ditiru.
 - **Bangun ulang otomatis.** `bonekit watch` membangun ulang setiap kali gambar atau data disimpan. Editor Godot dan pratinjau yang sedang terbuka memuat hasilnya sendiri.
@@ -31,7 +31,7 @@ Cara memakai tiap fitur dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md). Arah pe
 - **Format terbuka.** Isi file karakter dijelaskan di [format.md](format.md) dan tidak memuat apa pun yang khusus Godot.
 - **Pemasangan sederhana.** Salin addon Bonekit dan file karakternya ke proyek Godot 4, lalu nyalakan addon itu sekali. Pengaturan render tidak perlu diubah. Addon hanya bekerja di editor; hasil ekspor game memuat scene biasa.
 
-Bentuk SVG yang didukung: `path` dengan semua perintahnya, lingkaran, elips, persegi, poligon, `use`, grup, `translate`, `rotate`, `scale`, isian, garis, transparansi, pemotongan dengan `clipPath`, serta gradasi lurus dan melingkar.
+Bentuk SVG yang didukung: `path` dengan semua perintahnya termasuk yang memotong dirinya sendiri, lingkaran, elips, persegi dengan atau tanpa sudut bulat, poligon, garis, `use`, grup, semua `transform` termasuk `matrix()`, isian, garis, transparansi, pemotongan dengan `clipPath`, serta gradasi lurus dan melingkar dengan `gradientTransform`. Gaya boleh ditulis sebagai atribut, `style`, atau CSS sederhana.
 
 ## Gambar
 
