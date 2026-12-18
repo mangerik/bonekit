@@ -171,6 +171,7 @@ In the Inspector: size, walking and running speed, strength of the jump, gravity
 
 ## Tools
 
+- **Editor.** A program of its own for macOS, Windows and Linux that plays every clip of a character without Godot: slow motion, single frames, zoom, bones, facing left, and the keys of each clip. It loads again when a file changes and shows mistakes with their line. Checks on every change hold its picture equal to what Godot draws.
 - **Preview.** `addons/bonekit/preview.tscn` plays characters in any project and loads them again when their files change. With `--show` it plays every movement by itself, ready to be recorded.
 - **Automatic checks.** `tests/check.sh` builds every character and runs more than 300 checks. New characters are checked without registering them.
 - **Smoothness.** Every character attacks at once while the time per frame is measured.
@@ -191,7 +192,7 @@ On a Mac with M2 Pro and the Compatibility renderer. All numbers and how they we
 
 | Feature | |
 |---|---|
-| Visual editor | Characters are still made from SVG and a data file |
+| Editing in the editor | It shows a character so far. Joints and movements are still written in the data file |
 | Other engines than Godot | Not yet |
 | Tests on a phone | Not yet. Desktop browsers have been measured |
 

@@ -21,6 +21,7 @@ Pembuat karakter dan animasi vektor 2D untuk **Godot 4**. Gambar SVG dan satu fi
 | **Siap untuk game** | Enam belas fungsi dan tiga belas sinyal untuk mengendalikan karakter dari skrip |
 | **Klip sendiri** | Gerakan baru cukup ditambahkan di file data, tanpa mengubah kode |
 | **Program gambar Anda sendiri** | Membaca SVG dari Inkscape, Figma, dan lainnya, tanpa menyunting filenya dengan tangan |
+| **Editor untuk melihatnya** | Program tersendiri yang memutar semua gerakan tanpa Godot, sama seperti gambar Godot |
 | **Perubahan langsung terlihat** | `bonekit watch` membangun setiap kali disimpan, dan Godot menampilkan karakter barunya sendiri |
 | **Pesan kesalahan yang jelas** | Build menyebut file, baris, dan bagian yang salah, dan tidak menimpa hasil lama |
 
@@ -186,7 +187,8 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 | Folder | Isi |
 |---|---|
 | `characters/` | Sumber karakter contoh: `drawing.svg` dan `character.toml`. `_template` adalah yang disalin `bonekit new` |
-| `crates/` | Programnya dalam Rust: `core` (pustaka, dan gerak bawaan tiap jenis tubuh) dan `cli` |
+| `crates/` | Programnya dalam Rust: `core` (pustaka, dan gerak bawaan tiap jenis tubuh), `cli`, dan `play`, yang menggerakkan karakter tanpa Godot |
+| `editor/` | Editor, juga dalam Rust. Punya workspace Cargo sendiri, lihat [docs/editor-design.md](docs/editor-design.md) |
 | `godot/` | Proyek Godot berisi addon, demo, dan karakter hasil build |
 | `tests/` | Pemeriksaan otomatis, data acuan dari prototipe ([docs/acuan.md](docs/acuan.md)), dan gambar uji |
 | `site/` | Halaman demo. `tools/build-page.sh` menambahkan demo yang bisa dimainkan dan menulis seluruh halaman ke `target/page/`; `tools/page-media.sh` merekam ulang posternya serta film Jalak dan Naga |
@@ -198,11 +200,13 @@ Membangun programnya membutuhkan [Rust](https://rustup.rs) 1.88 atau lebih baru:
 
 ```sh
 cargo install --path crates/cli    # memasang bonekit buatan sendiri
+cargo install --path editor        # memasang bonekit-editor buatan sendiri, butuh Rust 1.95
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test
 tests/check.sh                     # perilaku semua karakter di Godot, berakhir dengan ALL OK
 tests/compare.sh                   # bandingkan karakternya dengan prototipe
+tests/pictures.sh                  # bandingkan gambar editor dengan gambar Godot
 ```
 
 Skrip itu mencari Godot di `/opt/homebrew/bin/godot`; isi `GODOT` bila letaknya lain. Skripnya membutuhkan shell Unix.
@@ -212,7 +216,7 @@ Cara mengirim perubahan ada di [CONTRIBUTING.md](CONTRIBUTING.md) (bahasa Inggri
 ## Batasan saat ini
 
 - Belum diuji di HP.
-- Belum ada editor visual; karakter dibuat lewat SVG dan file data.
+- Editornya baru menampilkan karakter. Karakter dibuat lewat SVG dan file data.
 
 ## Lisensi
 
@@ -229,6 +233,8 @@ Karakter contoh adalah gambar, bukan kode, dan tidak tercakup lisensi di atas:
 - **Raka** hanya contoh dan semua haknya dilindungi, karena ia karakter pemain di game Lelembut. Anda boleh membangun dan mempelajarinya di dalam repo ini, tetapi tidak boleh memakainya di karya sendiri atau menyebarkannya.
 
 [characters/LICENSE.md](characters/LICENSE.md#lisensi-karakter-contoh) menyebut file mana yang tercakup setiap aturan. Karakter buatan Anda sendiri tetap milik Anda.
+
+Huruf di editor adalah [Nunito](https://github.com/googlefonts/nunito) dengan SIL Open Font License, lihat [editor/fonts/OFL.txt](editor/fonts/OFL.txt).
 
 ---
 

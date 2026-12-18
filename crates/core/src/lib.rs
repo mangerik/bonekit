@@ -55,6 +55,16 @@ pub fn compile_folder(folder: &Path) -> Result<Character, Vec<Problem>> {
     )
 }
 
+/// Compiles a character from the text of its two files, which need not be saved yet.
+pub fn compile_text(name: &str, data: &str, drawing: &str) -> Result<Character, Vec<Problem>> {
+    let source = |name, text| Source { name, text };
+    compile(
+        name,
+        source("character.toml", data),
+        source("drawing.svg", drawing),
+    )
+}
+
 fn compile(name: &str, data: Source, drawing: Source) -> Result<Character, Vec<Problem>> {
     let mut log = Log::default();
     let table = DeTable::parse(data.text)

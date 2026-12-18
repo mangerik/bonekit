@@ -1,0 +1,149 @@
+//! How the editor looks: the colours and the letter of the demo page, and the few controls that everything is made of.
+
+use std::sync::Arc;
+
+use eframe::egui::epaint::text::VariationCoords;
+use eframe::egui::{
+    Align2, Color32, Context, FontData, FontDefinitions, FontFamily, FontId, Mesh, Painter, Pos2,
+    Rect, Response, Role, Sense, Shape, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, pos2, vec2,
+};
+
+pub const INK: Color32 = Color32::from_rgb(0x2b, 0x10, 0x26);
+pub const DEEP: Color32 = Color32::from_rgb(0x4a, 0x2c, 0x42);
+pub const BEDROCK: Color32 = Color32::from_rgb(0x38, 0x1c, 0x32);
+pub const SOIL: Color32 = Color32::from_rgb(0x7c, 0x55, 0x58);
+/// A joint, a key, or what is chosen, and nothing else.
+pub const PIN: Color32 = Color32::from_rgb(0xff, 0xc5, 0x3d);
+pub const SHEET: Color32 = Color32::from_rgb(0xf4, 0xfa, 0xf8);
+pub const SKY_TOP: Color32 = Color32::from_rgb(0x7f, 0xc3, 0xd0);
+pub const SKY_LOW: Color32 = Color32::from_rgb(0xc4, 0xe5, 0xe3);
+pub const SKY: Color32 = Color32::from_rgb(0xe3, 0xf3, 0xee);
+pub const GRASS: Color32 = Color32::from_rgb(0x7f, 0xb8, 0x62);
+pub const GRASS_LIGHT: Color32 = Color32::from_rgb(0xb9, 0xdb, 0x7c);
+pub const HIT: Color32 = Color32::from_rgb(0xe8, 0x4c, 0x4c);
+/// Text of less weight on dark ground.
+pub const MIST: Color32 = Color32::from_rgb(0xe2, 0xcf, 0xda);
+
+pub const TEXT: &str = "text";
+pub const BOLD: &str = "bold";
+pub const BLACK: &str = "black";
+
+/// One variable font in three weights.
+pub fn set_fonts(ctx: &Context) {
+    let mut fonts = FontDefinitions::empty();
+    for (name, weight) in [(TEXT, 650.0), (BOLD, 800.0), (BLACK, 900.0)] {
+        let mut font = FontData::from_static(include_bytes!("../fonts/Nunito.ttf"));
+        font.tweak.coords = VariationCoords::new([(*b"wght", weight)]);
+        fonts.font_data.insert(name.into(), Arc::new(font));
+        let family = FontFamily::Name(name.into());
+        fonts.families.insert(family, vec![name.into()]);
+    }
+    for family in [FontFamily::Proportional, FontFamily::Monospace] {
+        fonts.families.insert(family, vec![TEXT.into()]);
+    }
+    ctx.set_fonts(fonts);
+}
+
+pub fn font(weight: &'static str, size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name(weight.into()))
+}
+
+pub fn gradient(p: &Painter, r: Rect, stops: &[(f32, Color32)]) {
+    let mut mesh = Mesh::default();
+    for (i, (t, color)) in stops.iter().enumerate() {
+        let y = r.top() + r.height() * t;
+        band(
+            &mut mesh,
+            i,
+            [pos2(r.left(), y), pos2(r.right(), y)],
+            [*color; 2],
+        );
+    }
+    p.add(Shape::mesh(mesh));
+}
+
+/// Adds the next pair of points to a strip of triangles.
+pub fn band(mesh: &mut Mesh, i: usize, ends: [Pos2; 2], colors: [Color32; 2]) {
+    mesh.colored_vertex(ends[0], colors[0]);
+    mesh.colored_vertex(ends[1], colors[1]);
+    if i > 0 {
+        let n = 2 * i as u32;
+        mesh.add_triangle(n - 2, n - 1, n);
+        mesh.add_triangle(n - 1, n, n + 1);
+    }
+}
+
+/// A joint or a key, as on the demo page: a round pin with an ink edge.
+pub fn pin(p: &Painter, at: Pos2, r: f32, color: Color32) {
+    p.circle_filled(at, r + 2.2, INK);
+    p.circle_filled(at, r, color);
+}
+
+/// Where the keyboard is.
+pub fn focus(p: &Painter, response: &Response, r: Rect, round: f32) {
+    if response.has_focus() {
+        p.rect_stroke(
+            r.expand(4.0),
+            round + 4.0,
+            Stroke::new(3.0, SHEET),
+            StrokeKind::Middle,
+        );
+        p.rect_stroke(
+            r.expand(6.5),
+            round + 6.5,
+            Stroke::new(2.0, INK),
+            StrokeKind::Middle,
+        );
+    }
+}
+
+/// Something to press, for the mouse, the keyboard and screen readers.
+pub fn press(ui: &Ui, r: Rect, name: &str, chosen: Option<bool>) -> Response {
+    let response = ui.interact(r, ui.scope_id().with(name), Sense::click());
+    response.widget_info(|| match chosen {
+        Some(on) => WidgetInfo::selected(Role::Button, true, on, name),
+        None => WidgetInfo::labeled(Role::Button, true, name),
+    });
+    response.on_hover_cursor(eframe::egui::CursorIcon::PointingHand)
+}
+
+/// A word on the sky that can be pressed. What is on has ink around it. Gives the response and its right edge.
+pub fn word(ui: &Ui, at: Pos2, name: &str, size: f32, chosen: Option<bool>) -> (Response, Rect) {
+    let p = ui.painter();
+    let on = chosen == Some(true);
+    let text = p.layout_no_wrap(name.into(), font(BLACK, size), INK);
+    let r = Rect::from_min_size(at, text.size() + vec2(24.0, 12.0));
+    let response = press(ui, r, name, chosen);
+    if on {
+        p.rect_filled(r, 14.0, INK);
+    } else if response.hovered() {
+        p.rect_filled(r, 14.0, INK.gamma_multiply(0.14));
+    }
+    focus(p, &response, r, 14.0);
+    let color = if on { PIN } else { INK };
+    p.galley_with_override_text_color(r.min + vec2(12.0, 6.0), text, color);
+    (response, r)
+}
+
+/// A card over the sky.
+pub fn card(p: &Painter, r: Rect) {
+    p.rect_filled(r.translate(vec2(0.0, 5.0)), 18.0, INK.gamma_multiply(0.27));
+    p.rect(r, 18.0, SHEET, Stroke::new(3.0, INK), StrokeKind::Inside);
+}
+
+pub fn text(
+    p: &Painter,
+    at: Pos2,
+    anchor: Align2,
+    s: &str,
+    weight: &'static str,
+    size: f32,
+    color: Color32,
+) -> Rect {
+    p.text(at, anchor, s, font(weight, size), color)
+}
+
+/// All of a picture.
+pub fn whole() -> Rect {
+    Rect::from_min_size(Pos2::ZERO, Vec2::splat(1.0))
+}

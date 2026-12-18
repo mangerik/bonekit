@@ -4,7 +4,7 @@
 |---|---|
 | Status | Dibekukan di akhir Tahap 1. Kelima karakter acuan ditulis dalam format ini dan setara dengan prototipe |
 | Ditulis oleh | `bonekit build` (`crates/core/src/file.rs`) |
-| Dibaca oleh | `godot/addons/bonekit/character_file.gd` untuk Godot 4 |
+| Dibaca oleh | `godot/addons/bonekit/character_file.gd` untuk Godot 4, dan `crates/play` untuk editor |
 | Dokumen terkait | [PRD.md](PRD.md) bagian 7, [plan.md](plan.md) Tahap 1, [acuan.md](acuan.md) |
 
 Satu file `.bonekit` berisi satu karakter lengkap: tulang, mesh dengan bobot, warna, klip, kaki, dan rantai. Isinya tidak memuat apa pun yang khusus Godot, sehingga engine lain bisa membacanya dengan pengurai JSON dan pembaca angka biner biasa.
@@ -157,7 +157,7 @@ Isi satu track:
 | `values` | f32 | Satu atau dua angka per kunci, sesuai `rest` saluran itu |
 | `easing` | f32 | Hanya untuk `eased`: satu angka per kunci, berlaku dari kunci itu ke kunci berikutnya |
 
-Sebelum kunci pertama berlaku nilai kunci pertama, sesudah kunci terakhir nilai kunci terakhir.
+Di klip sekali jalan, sebelum kunci pertama berlaku nilai kunci pertama, dan sesudah kunci terakhir nilai kunci terakhir. Di klip yang berulang (`loop`), nilainya berjalan terus dari kunci terakhir ke kunci pertama putaran berikutnya. Bila dua kunci berada di detik yang sama, hanya yang belakangan yang berlaku.
 
 **`eased`.** Untuk `t` dari 0 sampai 1 di antara dua kunci, nilainya `a + (b - a) x ease(t, e)`:
 

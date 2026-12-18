@@ -187,6 +187,7 @@ Yang bisa diatur di Inspector: ukuran, kecepatan jalan dan lari, kekuatan lompat
 
 ## Alat bantu
 
+- **Editor.** Program tersendiri untuk macOS, Windows, dan Linux yang memutar semua klip karakter tanpa Godot: gerak lambat, frame demi frame, perbesaran, tulang, menghadap kiri, dan kunci setiap klip. Karakternya dimuat ulang saat filenya berubah, dan kesalahan ditampilkan beserta barisnya. Pemeriksaan di setiap perubahan menjaga gambarnya sama dengan gambar Godot.
 - **Pemeriksaan otomatis.** `tests/check.sh` membangun semua karakter dan menjalankan lebih dari 300 cek. Karakter baru ikut diperiksa tanpa didaftarkan.
 - **Pratinjau.** `addons/bonekit/preview.tscn` memainkan karakter di proyek mana pun dan memuatnya ulang saat filenya berubah. Dengan `--show`, semua gerakannya dimainkan sendiri dan siap direkam.
 - **Pengukur kelancaran.** Semua karakter menyerang bersamaan sambil waktu per frame dicatat.
@@ -207,7 +208,7 @@ Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap
 
 | Fitur | Keterangan |
 |---|---|
-| Editor visual | Karakter masih dibuat lewat SVG dan file data |
+| Menyunting di editor | Sejauh ini editor hanya menampilkan. Sendi dan gerakan masih ditulis di file data |
 | Engine selain Godot | Belum ada |
 | Pengujian di HP | Belum. Di browser desktop sudah diukur |
 

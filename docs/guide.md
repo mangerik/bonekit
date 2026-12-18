@@ -39,6 +39,46 @@ Godot has to import a character file after it changes. An open editor does that 
 
 The preview belongs to the addon, so it works in any project. For one file only, inside the project or not, add `-- /path/to/hero.bonekit`. The editor sees a file that is built for the very first time only when its window comes to the front.
 
+## The editor
+
+A program of its own that shows a character and plays its movements, without Godot.
+
+![The editor with Kirana](media/editor.webp)
+
+It comes with the first release after 0.1.0-alpha.3, on the [releases page](https://github.com/mangerik/bonekit/releases) as `bonekit-editor-` and the name of your system. Until then build it from this repository, with Rust 1.95 or newer: `cargo install --path editor`. Then open a character folder:
+
+```sh
+bonekit-editor hero
+```
+
+You can also start it without a folder and drop one on the window, or a finished `.bonekit` file.
+
+**The first start.** The program is not signed, so the system asks once:
+
+- macOS says that it cannot check the program. Open System Settings > Privacy & Security, scroll down and press *Open Anyway*. Or run `xattr -dr com.apple.quarantine "Bonekit Editor.app"` once.
+- Windows says "Windows protected your PC". Press *More info*, then *Run anyway*.
+- Linux asks nothing. It needs a graphics driver with Vulkan or OpenGL.
+
+| What you see | What it is |
+|---|---|
+| On the left | Every clip, shown by the character itself. Press one to play it |
+| In the middle | The character as Godot draws it, with swinging hair, steps, blinks and slashes |
+| Below the ground | The movement of the clip. Each layer is one channel and shows how its value changes. Yellow pins are keys from your `character.toml`, hollow ones come with the body type. Waves have a line and no pins. Red is the time in which an attack hits |
+
+| Mouse and keys | |
+|---|---|
+| Space | Plays and pauses |
+| Left and right arrow | One frame back or on |
+| Up and down arrow | The clip before or after |
+| Dragging on the seconds | Goes to that moment |
+| Wheel, `+` and `-` | Zooms. Dragging the sky moves the view, `0` or a double click shows the whole character again |
+| B, L, M, S | Bones, facing left, one-shots on the move, slow motion |
+| Dragging the ground up or down | More room for the movement or for the character |
+
+The editor looks at the files all the time. Save the drawing or `character.toml` in another program and the stage shows it a moment later; nothing has to be started again. A mistake is shown with its line, and the last good result stays in view.
+
+The editor only shows so far. Everything is still written in `character.toml`.
+
 ## Rules for drawing.svg
 
 - Every group or shape whose id is named in `[parts]` is one **part**. It may lie anywhere, also inside layers, artboards or frames; their size and position count. Ids must be unique in the whole file, gradients and clipPaths included. The names that Inkscape and Affinity show work as ids too. The order in the file does not matter; `[parts]` sets the stacking order.

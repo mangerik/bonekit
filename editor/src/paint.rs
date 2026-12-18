@@ -1,0 +1,371 @@
+//! Paints a character into a picture, with the soft edges of vector.gdshader and eye_mask.gdshader in the Godot addon.
+
+use bonekit_play::{Character, Frame, Layer, Vertex};
+use eframe::egui::TextureId;
+use eframe::egui_wgpu::RenderState;
+use eframe::wgpu::{self, util::DeviceExt};
+
+/// Colours are mixed as they are stored, as Godot does it in 2D.
+const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
+const SHADER: &str = "
+struct View { scale: vec2f, shift: vec2f }
+@group(0) @binding(0) var<uniform> view: View;
+@group(1) @binding(0) var picture: texture_2d<f32>;
+@group(1) @binding(1) var smoothly: sampler;
+
+struct Point { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) solid: f32 }
+
+@vertex fn place(@location(0) at: vec2f, @location(1) uv: vec2f, @location(2) solid: f32) -> Point {
+    return Point(vec4f(at * view.scale + view.shift, 0.0, 1.0), uv, solid);
+}
+
+// `solid` falls from 1 to 0 over a wide rim. Only its first pixel on the screen is used, so edges are equally soft at
+// every zoom.
+fn edge(solid: f32) -> f32 {
+    let per_pixel = max(length(vec2f(dpdx(solid), dpdy(solid))), 1e-6);
+    return clamp(1.0 - (1.0 - solid) / per_pixel, 0.0, 1.0);
+}
+
+@fragment fn fill(p: Point) -> @location(0) vec4f {
+    let cover = edge(p.solid);
+    let c = textureSampleLevel(picture, smoothly, p.uv, 0.0);
+    return vec4f(c.rgb, 1.0) * c.a * cover;
+}
+
+// The eye was painted by itself, at the same place of the screen.
+@fragment fn mask(p: Point) -> @location(0) vec4f {
+    return textureLoad(picture, vec2i(p.at.xy), 0) * edge(p.solid);
+}
+";
+
+pub struct Painter {
+    state: RenderState,
+    fill: wgpu::RenderPipeline,
+    mask: wgpu::RenderPipeline,
+    view: wgpu::BindGroupLayout,
+    picture: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
+}
+
+/// The colours of one character.
+pub struct Atlas(wgpu::BindGroup);
+
+/// A picture to paint on, which the window can show.
+pub struct Canvas {
+    texture: wgpu::Texture,
+    view: wgpu::TextureView,
+    /// Eyes are painted here before they go through their mask.
+    eyes: Vec<(wgpu::TextureView, wgpu::BindGroup)>,
+    pub id: TextureId,
+    state: RenderState,
+}
+
+impl Drop for Canvas {
+    fn drop(&mut self) {
+        self.state.renderer.write().free_texture(&self.id);
+    }
+}
+
+impl Canvas {
+    pub fn size(&self) -> [u32; 2] {
+        [self.texture.width(), self.texture.height()]
+    }
+}
+
+/// Where a point of the drawing lands: pixel = point x scale + shift.
+#[derive(Clone, Copy, Debug)]
+pub struct View {
+    pub scale: [f32; 2],
+    pub shift: [f32; 2],
+}
+
+impl Painter {
+    pub fn new(state: &RenderState) -> Painter {
+        let device = &state.device;
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("character"),
+            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+        });
+        let entry = |binding, visibility, ty| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility,
+            ty,
+            count: None,
+        };
+        let group = |entries: &[_]| {
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: None,
+                entries,
+            })
+        };
+        let uniform = wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        };
+        let texture = wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        };
+        let filtering = wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering);
+        let view = group(&[entry(0, wgpu::ShaderStages::VERTEX, uniform)]);
+        let picture = group(&[
+            entry(0, wgpu::ShaderStages::FRAGMENT, texture),
+            entry(1, wgpu::ShaderStages::FRAGMENT, filtering),
+        ]);
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[Some(&view), Some(&picture)],
+            immediate_size: 0,
+        });
+        let attributes = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32];
+        let pipeline = |paint| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(paint),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("place"),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(wgpu::VertexBufferLayout {
+                        array_stride: size_of::<[f32; 5]>() as u64,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &attributes,
+                    })],
+                },
+                primitive: Default::default(),
+                depth_stencil: None,
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some(paint),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: FORMAT,
+                        blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        Painter {
+            fill: pipeline("fill"),
+            mask: pipeline("mask"),
+            view,
+            picture,
+            sampler,
+            state: state.clone(),
+        }
+    }
+
+    fn bind(&self, view: &wgpu::TextureView) -> wgpu::BindGroup {
+        let entry = |binding, resource| wgpu::BindGroupEntry { binding, resource };
+        let entries = [
+            entry(0, wgpu::BindingResource::TextureView(view)),
+            entry(1, wgpu::BindingResource::Sampler(&self.sampler)),
+        ];
+        self.state
+            .device
+            .create_bind_group(&wgpu::BindGroupDescriptor {
+                label: None,
+                layout: &self.picture,
+                entries: &entries,
+            })
+    }
+
+    fn texture(&self, [width, height]: [u32; 2], usage: wgpu::TextureUsages) -> wgpu::Texture {
+        self.state.device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: usage | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+    }
+
+    pub fn atlas(&self, c: &Character) -> Atlas {
+        let a = &c.file.head.atlas;
+        let texture = self.texture([a.width, a.height], wgpu::TextureUsages::COPY_DST);
+        self.state.queue.write_texture(
+            texture.as_image_copy(),
+            &c.colors,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(a.width * 4),
+                rows_per_image: None,
+            },
+            texture.size(),
+        );
+        Atlas(self.bind(&texture.create_view(&Default::default())))
+    }
+
+    pub fn canvas(&self, size: [u32; 2]) -> Canvas {
+        let most = self.state.device.limits().max_texture_dimension_2d;
+        let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC;
+        let texture = self.texture(size.map(|n| n.clamp(1, most)), usage);
+        let view = texture.create_view(&Default::default());
+        let mut renderer = self.state.renderer.write();
+        let filter = wgpu::FilterMode::Linear;
+        Canvas {
+            id: renderer.register_native_texture(&self.state.device, &view, filter),
+            texture,
+            view,
+            eyes: vec![],
+            state: self.state.clone(),
+        }
+    }
+
+    /// Paints over what is there, or on `clear`.
+    pub fn draw(
+        &self,
+        frame: &Frame,
+        atlas: &Atlas,
+        onto: &mut Canvas,
+        view: View,
+        clear: Option<wgpu::Color>,
+    ) {
+        let [w, h] = onto.size().map(|n| n as f32);
+        let eyes = frame.batches.iter().filter_map(|b| match b.layer {
+            Layer::Mask(n) => Some(n + 1),
+            _ => None,
+        });
+        while onto.eyes.len() < eyes.clone().max().unwrap_or(0) {
+            let usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
+            let eye = self.texture(onto.size(), usage);
+            let eye = eye.create_view(&Default::default());
+            onto.eyes.push((eye.clone(), self.bind(&eye)));
+        }
+        let device = &self.state.device;
+        let buffer = |contents: &[u8], usage| {
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: None,
+                contents,
+                usage,
+            })
+        };
+        let ([sx, sy], [x, y]) = (view.scale, view.shift);
+        let numbers = [
+            sx * 2.0 / w,
+            -sy * 2.0 / h,
+            x * 2.0 / w - 1.0,
+            1.0 - y * 2.0 / h,
+        ];
+        let numbers = buffer(bytemuck::cast_slice(&numbers), wgpu::BufferUsages::UNIFORM);
+        let place = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &self.view,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: numbers.as_entire_binding(),
+            }],
+        });
+        let flat = |v: &Vertex| [v.at[0], v.at[1], v.uv[0], v.uv[1], v.solid];
+        let points: Vec<[f32; 5]> = frame.vertices.iter().map(flat).collect();
+        let points = buffer(bytemuck::cast_slice(&points), wgpu::BufferUsages::VERTEX);
+        let corners = buffer(
+            bytemuck::cast_slice(&frame.indices),
+            wgpu::BufferUsages::INDEX,
+        );
+        let mut encoder = device.create_command_encoder(&Default::default());
+        let mut pass = |target: &wgpu::TextureView, load, paint: &dyn Fn(&mut wgpu::RenderPass)| {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: target,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            pass.set_bind_group(0, &place, &[]);
+            pass.set_vertex_buffer(0, points.slice(..));
+            pass.set_index_buffer(corners.slice(..), wgpu::IndexFormat::Uint32);
+            paint(&mut pass);
+        };
+        let empty = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
+        for (n, (eye, _)) in onto.eyes.iter().enumerate() {
+            pass(eye, empty, &|pass| {
+                pass.set_pipeline(&self.fill);
+                pass.set_bind_group(1, &atlas.0, &[]);
+                for b in frame.batches.iter().filter(|b| b.layer == Layer::Inside(n)) {
+                    pass.draw_indexed(b.first..b.first + b.count, 0, 0..1);
+                }
+            });
+        }
+        let load = clear.map_or(wgpu::LoadOp::Load, wgpu::LoadOp::Clear);
+        pass(&onto.view, load, &|pass| {
+            for b in &frame.batches {
+                match b.layer {
+                    Layer::Inside(_) => continue,
+                    Layer::Body => {
+                        pass.set_pipeline(&self.fill);
+                        pass.set_bind_group(1, &atlas.0, &[]);
+                    }
+                    Layer::Mask(n) => {
+                        pass.set_pipeline(&self.mask);
+                        pass.set_bind_group(1, &onto.eyes[n].1, &[]);
+                    }
+                }
+                pass.draw_indexed(b.first..b.first + b.count, 0, 0..1);
+            }
+        });
+        self.state.queue.submit([encoder.finish()]);
+    }
+
+    /// The picture as RGBA, colours multiplied by alpha. For the comparison with Godot.
+    pub fn read(&self, from: &Canvas) -> Vec<u8> {
+        let size = from.texture.size();
+        let row = (size.width * 4).next_multiple_of(256);
+        let device = &self.state.device;
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: u64::from(row) * u64::from(size.height),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = device.create_command_encoder(&Default::default());
+        encoder.copy_texture_to_buffer(
+            from.texture.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: None,
+                },
+            },
+            size,
+        );
+        self.state.queue.submit([encoder.finish()]);
+        let whole = buffer.slice(..);
+        whole.map_async(wgpu::MapMode::Read, |done| {
+            done.expect("a buffer made for reading");
+        });
+        let poll = device.poll(wgpu::PollType::wait_indefinitely());
+        poll.expect("the graphics card answers");
+        let data = whole.get_mapped_range().expect("it is mapped now");
+        let rows = data.chunks(row as usize);
+        rows.flat_map(|r| &r[..size.width as usize * 4])
+            .copied()
+            .collect()
+    }
+}

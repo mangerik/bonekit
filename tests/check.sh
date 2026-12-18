@@ -7,12 +7,15 @@ G="${GODOT:-/opt/homebrew/bin/godot}"
 OUT=target/check
 fail() { echo "CHECK FAILED: $1"; exit 1; }
 
-cargo build --release --locked || fail "cargo build"
+cargo build --release --locked -p bonekit-cli || fail "cargo build"
 # The addon is downloaded by itself, so it carries its own copies.
 for licence in LICENSE-MIT LICENSE-APACHE; do cmp "$licence" "godot/addons/bonekit/$licence" || fail "godot/addons/bonekit/$licence differs from $licence"; done
 mkdir -p "$OUT"
 "$G" --headless --path godot --import >"$OUT/log" 2>&1
 grep "ERROR" "$OUT/log" && fail "Godot does not import the project"
+# The Rust player has to move every character as the runtime in the addon does right now, not only as it did in tests/play/.
+tests/play.sh "$PWD/$OUT/play" >"$OUT/log" 2>&1
+BONEKIT_PLAYED="$PWD/$OUT/play" cargo test -q --locked -p bonekit-play >"$OUT/log" 2>&1 || { cat "$OUT/log"; fail "crates/play moves characters in another way than Godot"; }
 set --
 for folder in characters/*/; do
 	id="$(basename "$folder")"

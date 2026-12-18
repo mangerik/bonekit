@@ -51,6 +51,46 @@ Isi `-o` adalah folder, atau nama file yang berakhiran `.bonekit`. Tanpa `-o`, h
 
 Pratinjau ini bagian dari addon, jadi bisa dipakai di proyek game mana pun. Untuk satu file saja, di dalam proyek atau tidak: tambahkan `-- /lokasi/hero.bonekit`. Editor Godot yang sedang terbuka juga mengimpor sendiri file yang berubah, tanpa perlu diklik dulu. File yang baru pertama kali dibuat baru dilihat editor saat jendelanya dibuka.
 
+## Editor
+
+Program tersendiri yang menampilkan karakter dan memutar gerakannya, tanpa Godot.
+
+![Editor dengan Kirana](../media/editor.webp)
+
+Ia ikut di rilis pertama sesudah 0.1.0-alpha.3, di [halaman rilis](https://github.com/mangerik/bonekit/releases) dengan nama `bonekit-editor-` diikuti nama sistem Anda. Sampai saat itu, bangun dari repo ini dengan Rust 1.95 atau lebih baru: `cargo install --path editor`. Lalu buka folder karakter:
+
+```sh
+bonekit-editor hero
+```
+
+Bisa juga dibuka tanpa folder, lalu jatuhkan folder karakter atau file `.bonekit` ke jendelanya.
+
+**Saat pertama dibuka.** Programnya tidak ditandatangani, jadi sistem bertanya satu kali:
+
+- macOS berkata tidak bisa memeriksa programnya. Buka System Settings > Privacy & Security, gulir ke bawah, lalu tekan *Open Anyway*. Atau jalankan sekali `xattr -dr com.apple.quarantine "Bonekit Editor.app"`.
+- Windows menampilkan "Windows protected your PC". Tekan *More info*, lalu *Run anyway*.
+- Linux tidak bertanya. Yang dibutuhkan driver grafis dengan Vulkan atau OpenGL.
+
+| Yang terlihat | Artinya |
+|---|---|
+| Di kiri | Semua klip, diperagakan oleh karakternya sendiri. Tekan satu untuk memutarnya |
+| Di tengah | Karakter seperti digambar Godot, lengkap dengan rambut yang berayun, langkah, kedip, dan tebasan |
+| Di bawah tanah | Gerakan klip itu. Setiap lapisan adalah satu saluran dan memperlihatkan perubahan nilainya. Pin kuning adalah kunci dari `character.toml` Anda, pin kosong bawaan jenis tubuh. Gelombang hanya punya garis, tanpa pin. Merah adalah waktu saat serangan mengenai sasaran |
+
+| Mouse dan tombol | |
+|---|---|
+| Spasi | Memutar dan menjeda |
+| Panah kiri dan kanan | Mundur atau maju satu frame |
+| Panah atas dan bawah | Klip sebelum atau sesudahnya |
+| Menyeret di deretan detik | Pindah ke saat itu |
+| Roda mouse, `+` dan `-` | Memperbesar dan memperkecil. Menyeret langit menggeser pandangan, `0` atau klik dua kali menampilkan seluruh karakter lagi |
+| B, L, M, S | Tulang, menghadap kiri, klip sekali jalan sambil berjalan, gerak lambat |
+| Menyeret tanah ke atas atau ke bawah | Memberi ruang lebih untuk gerakan atau untuk karakter |
+
+Editor terus mengamati filenya. Simpan gambar atau `character.toml` di program lain, dan panggungnya berubah sesaat kemudian; tidak ada yang perlu dibuka ulang. Kesalahan ditampilkan beserta barisnya, dan hasil terakhir yang benar tetap terlihat.
+
+Sejauh ini editor hanya menampilkan. Semuanya masih ditulis di `character.toml`.
+
 ## Aturan drawing.svg
 
 - Setiap grup atau bentuk yang id-nya disebut di `[parts]` adalah satu **part**. Letaknya bebas: boleh di dalam layer, artboard, atau frame, dan ukuran serta geseran di sekelilingnya ikut dihitung. Id harus unik di seluruh file, termasuk id gradient dan clipPath. Nama yang tampil di Inkscape dan Affinity juga dikenali sebagai id. Urutan di file tidak berarti; urutan tumpuk diatur di `[parts]`.

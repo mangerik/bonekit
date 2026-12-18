@@ -10,7 +10,7 @@ Everybody who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 | Tool | Version | For |
 |---|---|---|
-| [Rust](https://rustup.rs) | 1.88 or newer | The program, `crates/` |
+| [Rust](https://rustup.rs) | 1.88 or newer; 1.95 for the editor | The program, `crates/`, and the editor, `editor/` |
 | [Godot](https://godotengine.org/download) | 4.7 or newer; the automatic checks use 4.7.2 | The addon, the demo and the checks in `tests/` |
 | A Unix shell | | The scripts in `tests/`. On Windows, Git Bash or WSL |
 
@@ -45,6 +45,8 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
+The editor has a Cargo workspace of its own, so the same three commands run once more inside `editor/`. Its tests use the real window without a screen and leave pictures of it in `editor/target/pictures/`. On Linux they need a Vulkan driver, for example the package `mesa-vulkan-drivers`.
+
 On Linux with Godot:
 
 ```sh
@@ -52,9 +54,10 @@ tests/check.sh                # builds every character twice and drives it in Go
 git fetch origin tag prototype-v2
 tests/reference.sh            # makes the reference data again from that tag, ends in REFERENCE OK
 tests/compare.sh --pictures   # compares numbers and pictures with the reference, ends in RUST OK
+tests/pictures.sh             # compares what the editor paints with what Godot paints
 ```
 
-`tests/compare.sh --pictures` opens a window and needs a display. On a machine without one, run it as `xvfb-run -a tests/compare.sh --pictures`. Without `--pictures` it compares only the numbers and needs no window. All three scripts also run on a Mac.
+`tests/compare.sh --pictures` and `tests/pictures.sh` open a window and need a display. On a machine without one, put `xvfb-run -a` in front. Without `--pictures` it compares only the numbers and needs no window. All of these scripts also run on a Mac.
 
 The downloads for every system are built only for a version tag, or by hand: `gh workflow run release.yml --ref <branch>`. After a change to the way they are packed, a maintainer starts it once.
 
@@ -62,6 +65,7 @@ The downloads for every system are built only for a version tag, or by hand: `gh
 
 - **The same input gives the same bytes, on every system.** Do not call `sin`, `cos`, `powf` and the like from the standard library; use the crate `libm`. Clippy refuses the others, see `clippy.toml`.
 - **The built examples are in git.** If your change alters what a character builds into, build it again and commit the result: `bonekit build characters/kirana -o godot/characters`. `tests/check.sh` fails while `godot/characters/` is old.
+- **Godot and the editor move alike.** `crates/play` follows `vector_character.gd`. Change both in the same pull request, run `tests/play.sh`, and commit what it writes into `tests/play/`.
 - **The reference stays.** `tests/reference/` and the limits in [docs/acuan.md](docs/acuan.md) (Indonesian) say how close a character has to be to the prototype. A change that needs another reference or a wider limit has to say why, in its own pull request.
 
 ## Rules that people enforce

@@ -11,7 +11,7 @@ fail() { echo "RUST CHECK FAILED: $1"; exit 1; }
 
 [ -d godot/.godot ] || "$G" --headless --path godot --import >/dev/null 2>&1
 mkdir -p "$OUT"
-cargo build --release --locked || fail "cargo build"
+cargo build --release --locked -p bonekit-cli || fail "cargo build"
 for id in $CAST; do
 	target/release/bonekit build "characters/$id" -o "$OUT/$id.bonekit" || fail "$id does not build"
 done

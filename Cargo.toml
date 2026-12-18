@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/cli"]
+members = ["crates/core", "crates/cli", "crates/play"]
+# It has its own Cargo.lock: its window library would change how kurbo computes in the program. See docs/editor-design.md.
+exclude = ["editor"]
 
 [workspace.package]
 version = "0.1.0-alpha.3"

@@ -55,6 +55,43 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  editor:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-arm64, os: macos-latest, target: aarch64-apple-darwin }
+          - { name: macos-intel, os: macos-latest, target: x86_64-apple-darwin }
+          - { name: windows-x64, os: windows-latest, target: x86_64-pc-windows-msvc }
+          # An old Ubuntu, because the program runs on every system that is at least as new as the one that built it.
+          - { name: linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTFLAGS: ${{ matrix.os == 'windows-latest' && '-C target-feature=+crt-static' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup target add ${{ matrix.target }}
+      # The tests run here on the systems that can run what they build, from the same build that is packed.
+      - name: Install a graphics driver that needs no graphics card
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy mesa-vulkan-drivers
+      - if: matrix.name != 'macos-intel'
+        working-directory: editor
+        run: cargo test --release --locked --target ${{ matrix.target }}
+      - run: cargo build --release --locked --manifest-path editor/Cargo.toml --target ${{ matrix.target }}
+      - run: tools/pack-editor.sh ${{ matrix.target }} ${{ matrix.name }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: editor-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
   addon:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -70,7 +107,7 @@ jobs:
 
   publish:
     if: github.ref_type == 'tag'
-    needs: [program, addon]
+    needs: [program, editor, addon]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -80,9 +117,10 @@ jobs:
       TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v7
-      - name: The tag, the program and the addon have to agree on the version
+      - name: The tag, the programs and the addon have to agree on the version
         run: |
           grep -qx "version = \"${TAG#v}\"" Cargo.toml
+          grep -qx "version = \"${TAG#v}\"" editor/Cargo.toml
           grep -qx "version=\"${TAG#v}\"" godot/addons/bonekit/plugin.cfg
       - uses: actions/download-artifact@v8
         with:
@@ -95,4 +133,4 @@ jobs:
           cat SHA256SUMS
           case "$TAG" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag $kind --title "Bonekit ${TAG#v}" \
-            --notes "The program for macOS, Windows and Linux, and the Godot addon. SHA256SUMS holds the checksums. How to start is in the [README](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/README.md)." ./*
+            --notes "The program and the editor for macOS, Windows and Linux, and the Godot addon. SHA256SUMS holds the checksums. How to start is in the [README](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/README.md)." ./*

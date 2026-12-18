@@ -18,6 +18,7 @@ Vector characters that move, for **Godot 4**. You draw a character as SVG and ma
 | **Living faces** | Blinks, glances, eyebrows and a mouth |
 | **Made for games** | Sixteen functions and thirteen signals to control a character from a script |
 | **Your drawing program** | Reads SVG from Inkscape, Figma and others, without editing the file by hand |
+| **An editor to see it in** | A program of its own plays every movement without Godot, as Godot draws it |
 | **See changes at once** | `bonekit watch` builds after every save, and Godot shows the new character by itself |
 | **Clear mistakes** | Every mistake names the file, the line and the part. The last good result stays |
 
@@ -181,7 +182,8 @@ Two more stand on skeletons of their own:
 | Folder | Content |
 |---|---|
 | `characters/` | Sources of the examples: `drawing.svg` and `character.toml`. `_template` is what `bonekit new` copies |
-| `crates/` | The program in Rust: `core` (library, and the built-in movements of each body type) and `cli` |
+| `crates/` | The program in Rust: `core` (library, and the built-in movements of each body type), `cli`, and `play`, which moves a character without Godot |
+| `editor/` | The editor, also in Rust. A Cargo workspace of its own, see [docs/editor-design.md](docs/editor-design.md) |
 | `godot/` | Godot project with the addon, the demo and the built characters |
 | `tests/` | Automatic checks, reference data of the prototype ([docs/acuan.md](docs/acuan.md), Indonesian) and test drawings |
 | `site/` | The demo page. `tools/build-page.sh` adds the playable demo and writes the whole page to `target/page/`; `tools/page-media.sh` records its poster and the films of Jalak and Naga again |
@@ -193,11 +195,13 @@ Building the program needs [Rust](https://rustup.rs) 1.88 or newer:
 
 ```sh
 cargo install --path crates/cli    # installs your own bonekit
+cargo install --path editor        # installs your own bonekit-editor, needs Rust 1.95
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test
 tests/check.sh                     # behaviour of every character in Godot, ends in ALL OK
 tests/compare.sh                   # compares the characters with the prototype
+tests/pictures.sh                  # compares what the editor paints with what Godot paints
 ```
 
 The scripts look for Godot in `/opt/homebrew/bin/godot`; set `GODOT` if it is elsewhere. They need a Unix shell.
@@ -207,7 +211,7 @@ How to send a change is in [CONTRIBUTING.md](CONTRIBUTING.md). Report a security
 ## Limits right now
 
 - Not tested on a phone.
-- No visual editor: characters are made from SVG and a data file.
+- The editor only shows characters. They are made from SVG and a data file.
 
 ## Licence
 
@@ -224,6 +228,8 @@ The example characters are drawings, not code, and the licence above does not co
 - **Raka** is an example only, all rights reserved, because he is the player character of the game Lelembut. You may build and study him inside this repository, but not use him in your own work or pass him on.
 
 [characters/LICENSE.md](characters/LICENSE.md) says which files each rule covers. Characters you make yourself are yours.
+
+The letters of the editor are [Nunito](https://github.com/googlefonts/nunito) under the SIL Open Font License, see [editor/fonts/OFL.txt](editor/fonts/OFL.txt).
 
 ---
 
