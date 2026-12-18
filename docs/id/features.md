@@ -1,8 +1,10 @@
 # Fitur Bonekit
 
+[English](../features.md) · **Bahasa Indonesia**
+
 Daftar lengkap kemampuan Bonekit saat ini. Semua yang tertulis di sini sudah ada. Karakter dibangun oleh program Rust `bonekit` dan dimainkan di Godot; perilakunya diperiksa oleh `tests/check.sh`, dan hasilnya dibandingkan dengan prototipe oleh `tests/compare.sh`. Yang belum ada ditulis terpisah di [bagian akhir](#yang-belum-ada).
 
-Cara memakai tiap fitur dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md). Arah pengembangan ada di [PRD.md](PRD.md) dan [plan.md](plan.md).
+Cara memakai tiap fitur dijelaskan di [guide.md](guide.md). Arah pengembangan ada di [PRD.md](../PRD.md) dan [plan.md](../plan.md).
 
 ## Ringkasan
 
@@ -23,13 +25,14 @@ Cara memakai tiap fitur dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md). Arah pe
 - **Satu perintah.** `bonekit build` membaca `drawing.svg` dan `character.toml`, lalu menulis satu file karakter (`.bonekit`) yang diimpor Godot sebagai scene.
 - **Gambar dari alat mana pun.** Karakter digambar sebagai SVG biasa. Setiap grup bernama di gambar menjadi satu bagian tubuh, di layer mana pun letaknya. Ekspor dari Inkscape dan Figma dibangun tanpa disunting tangan; bentuk ekspor Affinity baru diuji dengan tiruan.
 - **Satu file data.** Titik sendi, urutan tumpuk, kaki, wajah, dan gerakan ditulis di satu file teks, sehingga bisa disimpan dan dibandingkan di git.
+- **Satu program, tanpa memasang apa pun.** Siap unduh untuk macOS (Apple silicon dan Intel), Windows, dan Linux, dengan checksum. Addon Godot berupa zip yang dibuka di dalam proyek.
 - **Mulai dari templat.** `bonekit new nama` membuat folder karakter terkecil yang sudah bisa semua gerakan. Tersedia juga empat karakter lengkap untuk ditiru.
 - **Bangun ulang otomatis.** `bonekit watch` membangun ulang setiap kali gambar atau data disimpan. Editor Godot dan pratinjau yang sedang terbuka memuat hasilnya sendiri.
 - **Kesalahan yang jelas.** Build menyebut file, nomor baris, dan nama bagian, tulang, atau klip yang salah. File lama tidak ditimpa selama masih ada kesalahan. `bonekit check` hanya memeriksa tanpa menulis apa pun.
-- **Build cepat.** Satu karakter dibangun dalam 8 sampai 57 ms di Mac M2 Pro ([pengukuran.md](pengukuran.md#waktu-build-program-rust-dan-pembuat-lama)).
+- **Build cepat.** Satu karakter dibangun dalam 8 sampai 57 ms di Mac M2 Pro ([pengukuran.md](../pengukuran.md#waktu-build-program-rust-dan-pembuat-lama)).
 - **Hasil yang tetap.** Sumber yang sama selalu menghasilkan file yang sama. Mac, Linux, dan Windows menulis byte yang identik, dan CI memeriksanya.
-- **Format terbuka.** Isi file karakter dijelaskan di [format.md](format.md) dan tidak memuat apa pun yang khusus Godot.
-- **Pemasangan sederhana.** Salin addon Bonekit dan file karakternya ke proyek Godot 4, lalu nyalakan addon itu sekali. Pengaturan render tidak perlu diubah. Addon hanya bekerja di editor; hasil ekspor game memuat scene biasa.
+- **Format terbuka.** Isi file karakter dijelaskan di [format.md](../format.md) dan tidak memuat apa pun yang khusus Godot.
+- **Pemasangan sederhana.** Buka isi zip addon Bonekit di proyek Godot 4 dan bangun karakternya ke sana, lalu nyalakan addon itu sekali. Pengaturan render tidak perlu diubah. Addon hanya bekerja di editor; hasil ekspor game memuat scene biasa.
 
 Bentuk SVG yang didukung: `path` dengan semua perintahnya termasuk yang memotong dirinya sendiri, lingkaran, elips, persegi dengan atau tanpa sudut bulat, poligon, garis, `use`, grup, semua `transform` termasuk `matrix()`, isian, garis, transparansi, pemotongan dengan `clipPath`, serta gradasi lurus dan melingkar dengan `gradientTransform`. Gaya boleh ditulis sebagai atribut, `style`, atau CSS sederhana.
 
@@ -166,11 +169,11 @@ Yang bisa diatur di Inspector: ukuran, kecepatan jalan dan lari, kekuatan lompat
 - **Perekam.** Gerakan bisa direkam menjadi lembar gambar untuk dinilai frame demi frame.
 - **Pengukur kelancaran.** Semua karakter menyerang bersamaan sambil waktu per frame dicatat.
 - **Uji kondisi game.** Scene contoh menjalankan karakter pada ukuran layar, kecepatan, dan lompatan sebuah game nyata.
-- **CI.** Setiap perubahan diperiksa otomatis di GitHub.
+- **CI.** Setiap perubahan diperiksa otomatis di GitHub, di macOS, Linux, dan Windows.
 
 ## Performa terukur
 
-Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap dan cara mengukurnya ada di [pengukuran.md](pengukuran.md). Belum ada angka dari HP.
+Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap dan cara mengukurnya ada di [pengukuran.md](../pengukuran.md). Belum ada angka dari HP.
 
 | Ukuran | Hasil |
 |---|---|
@@ -190,4 +193,4 @@ Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap
 | Engine selain Godot | Belum ada |
 | Pengujian di HP | Belum. Di browser desktop sudah diukur |
 
-Urutan pengerjaannya ada di [plan.md](plan.md).
+Urutan pengerjaannya ada di [plan.md](../plan.md).

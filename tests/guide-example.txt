@@ -10,11 +10,11 @@ func _initialize() -> void:
 	shape.shape = WorldBoundaryShape2D.new()
 	ground.add_child(shape)
 	root.add_child(ground)
-	var player := _actor("pemain.gd", "kirana", 0.0)
-	var enemy := _actor("musuh.gd", "oren", 900.0)
+	var player := _actor("player.gd", "kirana", 0.0)
+	var enemy := _actor("enemy.gd", "oren", 900.0)
 	await process_frame
-	var hero: Node2D = player.get_node("Tokoh")
-	var foe: Node2D = enemy.get_node("Tokoh")
+	var hero: Node2D = player.get_node("Hero")
+	var foe: Node2D = enemy.get_node("Hero")
 	foe.hurt_finished.connect(func(): log.append("hurt"))
 	foe.defeat_finished.connect(func(): log.append("down"))
 	foe.revived.connect(func(): log.append("up"))
@@ -32,7 +32,7 @@ func _actor(script: String, who: String, x: float) -> Node2D:
 	var n := Node2D.new()
 	n.position.x = x
 	var c: Node = load("res://characters/%s.bonekit" % who).instantiate()
-	c.name = "Tokoh"
+	c.name = "Hero"
 	n.add_child(c)
 	n.set_script(load("res://" + script))
 	root.add_child(n)

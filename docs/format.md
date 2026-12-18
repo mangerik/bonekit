@@ -174,7 +174,7 @@ Dua build dari sumber yang sama menghasilkan file yang identik byte demi byte. F
 
 ## Data karakter: `character.toml`
 
-Isinya dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md#isi-charactertoml). Versi lama alat ini memakai `character.cfg`; isinya sama, dan bedanya hanya penulisan:
+Isinya dijelaskan di [panduan](id/guide.md#isi-charactertoml). Versi lama alat ini memakai `character.cfg`; isinya sama, dan bedanya hanya penulisan:
 
 | `character.cfg` | `character.toml` |
 |---|---|

@@ -378,12 +378,14 @@ func _games(folder: String) -> void:
 	var r := _godot(["--path", folder, "--fixed-fps", "60", "-s", "guest.gd"])
 	_expect("GUEST OK" in r[1] and not "SCRIPT ERROR" in r[1], "a game script drives both characters in a fresh empty project", r[1])
 	# The two example scripts, taken from the guide as they are printed there.
-	for block in FileAccess.get_file_as_string("res://../CARA-PAKAI.md").split("```gdscript\n").slice(1):
+	for block in FileAccess.get_file_as_string("res://../docs/guide.md").split("```gdscript\n").slice(1):
 		var code := block.get_slice("```", 0)
 		FileAccess.open(folder + "/" + code.get_slice("\n", 0).trim_prefix("# "), FileAccess.WRITE).store_string(code)
+	var printed := func(guide: String): return Array(FileAccess.get_file_as_string("res://../docs/" + guide).split("```gdscript\n").slice(1)).map(func(b): return b.get_slice("```", 0))
+	_expect(printed.call("guide.md") == printed.call("id/guide.md"), "the Indonesian guide prints the same scripts", "docs/guide.md and docs/id/guide.md differ")
 	FileAccess.open(folder + "/example.gd", FileAccess.WRITE).store_string(FileAccess.get_file_as_string("res://../tests/guide-example.txt"))
 	r = _godot(["--path", folder, "--fixed-fps", "60", "-s", "example.gd"])
-	_expect("EXAMPLE OK" in r[1] and not "SCRIPT ERROR" in r[1], "the example scripts printed in CARA-PAKAI.md work there", r[1])
+	_expect("EXAMPLE OK" in r[1] and not "SCRIPT ERROR" in r[1], "the example scripts printed in docs/guide.md work there", r[1])
 
 
 ## Copies the addon into an empty project, as the guide says, with the given files in their places. The

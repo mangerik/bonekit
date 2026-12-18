@@ -1,12 +1,12 @@
-# Cara pakai Bonekit: pembuat karakter vektor untuk Godot 4 (versi 2)
+# Panduan Bonekit
+
+[English](../guide.md) · **Bahasa Indonesia**
 
 Satu folder karakter (gambar SVG + data) dibangun dengan satu perintah menjadi satu file karakter, yang dikenali Godot sebagai scene siap pakai di game: tulang, animasi diam, jalan, lari, rem, lompat, serang, kena, kalah, bangun, plus skrip pengendali dan area pukulan. Semua gambar menjadi mesh poligon, jadi tetap tajam di zoom berapa pun.
 
 Contoh lengkap untuk ditiru: `characters/kirana` (dua kaki), `characters/gupala` (dua kaki, badan besar, gada yang selalu dipegang), `characters/raka` (dua kaki, tampil kecil di game potret, kuda-kuda lebar), dan `characters/oren` (empat kaki). Contoh terkecil yang tetap bisa semua gerakan: `characters/_template`.
 
-Kebutuhan: **Godot 4.7** dan **Rust 1.88** atau lebih baru ([rustup.rs](https://rustup.rs)). Rust hanya dipakai untuk membangun karakter, tidak untuk menjalankan game.
-
-Semua perintah dijalankan dari folder repo ini. Godot dicari di `/opt/homebrew/bin/godot`; bila letaknya lain, isi dulu `export GODOT=/lokasi/godot`. Di bawah, perintahnya disingkat `godot`. Sekali saja setelah folder ini disalin ke tempat baru: `godot --headless --path godot --import`.
+Cara memasang program dan addonnya ada di [README](../../README.id.md#mulai-cepat). Di panduan ini programnya ditulis `bonekit` dan `godot`, dan semua perintah dijalankan dari folder repo ini. Di game Anda sendiri, ganti `godot` sesudah `--path` dengan folder proyek Anda. Sekali saja setelah folder ini disalin ke tempat baru: `godot --headless --path godot --import`.
 
 ## Langkah membuat karakter baru
 
@@ -35,7 +35,6 @@ bonekit/
 ### Program `bonekit`
 
 ```sh
-cargo install --path crates/cli                             # memasang perintah bonekit, sekali saja
 bonekit new characters/nama                                 # folder baru dari contoh terkecil
 bonekit check characters/kirana                             # hanya mencari kesalahan
 bonekit build characters/kirana -o godot/characters         # menulis godot/characters/kirana.bonekit
@@ -43,7 +42,7 @@ bonekit build characters/kirana characters/oren -o godot/characters
 bonekit watch characters/kirana -o godot/characters         # membangun ulang setiap kali gambar atau data disimpan
 ```
 
-Tanpa memasangnya, tulis `cargo run --release --` sebagai ganti `bonekit`. Isi `-o` adalah folder, atau nama file yang berakhiran `.bonekit`. Tanpa `-o`, hasilnya ditulis ke folder sumbernya. Nama karakter diambil dari nama folder sumber. Sesudah membangun, impor lagi dengan `godot --headless --path godot --import` atau buka editornya, karena game yang dijalankan dari terminal memakai hasil impor terakhir.
+Isi `-o` adalah folder, atau nama file yang berakhiran `.bonekit`. Tanpa `-o`, hasilnya ditulis ke folder sumbernya. Nama karakter diambil dari nama folder sumber. Godot harus mengimpor file karakter sesudah berubah. Editor yang terbuka melakukannya sendiri dalam sekitar satu detik. Tanpa editor, jalankan `godot --headless --path godot --import`, karena game yang dijalankan dari terminal memakai hasil impor terakhir.
 
 ### Melihat perubahan langsung
 
@@ -202,16 +201,16 @@ Mulut dan ekspresi khusus (meringis, lemas) dibuat sebagai `[face_parts]` tambah
 Tambahkan satu bagian di `character.toml`, bangun ulang, selesai. Tidak ada kode bersama yang diubah:
 
 ```toml
-[clip.angguk]
+[clip.nod]
 length = 0.8
 head = [[0.0, 0.0], [0.2, 14.0, 0.5], [0.4, -4.0, -1.8], [0.6, 10.0, -1.8], [0.8, 0.0, -1.8]]
 ```
 
-Dipanggil dengan `tokoh.play(&"angguk")`. Contoh lengkap: `[clip.wave]` milik Kirana. Nama hanya huruf, angka, dan garis bawah.
+Dipanggil dengan `hero.play(&"nod")`. Contoh lengkap: `[clip.wave]` milik Kirana. Nama hanya huruf, angka, dan garis bawah.
 
 ## Menyalin ke game
 
-1. Salin folder `godot/addons/bonekit/` ke proyek Godot 4 Anda (`res://addons/bonekit/`), lalu nyalakan addon **Bonekit** di Project > Project Settings > Plugins. Cukup sekali per proyek.
+1. Buka isi `bonekit-godot-addon.zip` di proyek Godot 4 Anda, atau salin `godot/addons/bonekit/` ke `res://addons/bonekit/`, lalu nyalakan addon **Bonekit** di Project > Project Settings > Plugins. Cukup sekali per proyek.
 2. Salin file tokoh yang dipakai, misalnya ke `res://characters/`.
 3. Taruh `res://characters/nama.bonekit` di atas lantai yang punya collision, sama seperti menaruh scene lain. Dari skrip: `load("res://characters/nama.bonekit").instantiate()`.
 
@@ -257,65 +256,65 @@ Area pukulan adalah node `HitArea`. Hanya menyala di antara `hit_started` dan `h
 
 ### Contoh siap salin
 
-Susunan scene: satu `Node2D` bernama Pemain dengan skrip `pemain.gd`, satu `Node2D` bernama Musuh dengan skrip `musuh.gd`. Masing-masing punya satu anak bernama `Tokoh`, yaitu scene karakter. Lantai di lapisan 1.
+Susunan scene: satu `Node2D` bernama Player dengan skrip `player.gd`, satu `Node2D` bernama Enemy dengan skrip `enemy.gd`. Masing-masing punya satu anak bernama `Hero`, yaitu scene karakter. Lantai di lapisan 1.
 
 ```gdscript
-# pemain.gd
+# player.gd
 extends Node2D
 
-@onready var tokoh: VectorCharacter = $Tokoh
+@onready var hero: VectorCharacter = $Hero
 
 
 func _ready() -> void:
-	tokoh.collision_layer = 2
-	tokoh.hit_mask = 2
-	tokoh.hit.connect(_mengenai)
+	hero.collision_layer = 2
+	hero.hit_mask = 2
+	hero.hit.connect(_on_hit)
 
 
 func _physics_process(_dt: float) -> void:
-	tokoh.move(Input.get_axis("ui_left", "ui_right"), Input.is_key_pressed(KEY_SHIFT))
+	hero.move(Input.get_axis("ui_left", "ui_right"), Input.is_key_pressed(KEY_SHIFT))
 	if Input.is_action_just_pressed("ui_accept"):
-		tokoh.jump()
+		hero.jump()
 	if Input.is_key_pressed(KEY_X):
-		tokoh.attack()
+		hero.attack()
 
 
-func _mengenai(sasaran: Node2D) -> void:
-	tokoh.hit_stop()
-	var pemilik := sasaran.get_parent()
-	if pemilik.has_method("kena"):
-		pemilik.kena(tokoh.facing())
+func _on_hit(target: Node2D) -> void:
+	hero.hit_stop()
+	var foe := target.get_parent()
+	if foe.has_method("take_hit"):
+		foe.take_hit(hero.facing())
 ```
 
 ```gdscript
-# musuh.gd
+# enemy.gd
 extends Node2D
 
-var nyawa := 3
+var lives := 3
 
-@onready var tokoh: VectorCharacter = $Tokoh
+@onready var hero: VectorCharacter = $Hero
 
 
 func _ready() -> void:
-	tokoh.collision_layer = 2
-	tokoh.move(0.0)     # skrip ini yang mengendalikan, bukan tombol
-	tokoh.defeat_finished.connect(_tergeletak)
+	hero.collision_layer = 2
+	hero.move(0.0)     # this script is in control, not the keys
+	hero.defeat_finished.connect(_on_defeat_finished)
 
 
-func kena(arah: float) -> void:
-	if tokoh.down:
+func take_hit(direction: float) -> void:
+	if hero.down:
 		return
-	nyawa -= 1
-	if nyawa > 0:
-		tokoh.hurt(Vector2(220.0 * arah, 0.0))
+	lives -= 1
+	if lives > 0:
+		hero.hurt(Vector2(220.0 * direction, 0.0))
 	else:
-		tokoh.defeat()
+		hero.defeat()
 
 
-func _tergeletak() -> void:
+func _on_defeat_finished() -> void:
 	await get_tree().create_timer(2.0).timeout
-	nyawa = 3
-	tokoh.revive()
+	lives = 3
+	hero.revive()
 ```
 
 Kedua skrip ini dijalankan oleh `tests/check.sh` persis seperti tertulis di sini.
@@ -332,7 +331,7 @@ godot --path godot --fixed-fps 60 --write-movie /tmp/lihat.avi -- --view=nama
 ffmpeg -ss 5.7 -t 0.7 -i /tmp/lihat.avi -vf "fps=30,scale=640:-1,tile=5x5" -frames:v 1 /tmp/serang.png
 ```
 
-  Perintah pertama mencetak detik mulai tiap gerakan, misalnya `5.7  Serang`; isi `-ss` dengan angka itu dan `-t` dengan lama gerakannya. Gerakan sesudah klip yang panjang mulai lebih lambat, dan rekaman berhenti setelah klip sendiri terakhir selesai. Jangan tutupi jendela Godot selama merekam, nanti gambarnya membeku. Hapus `/tmp/lihat.avi` sesudahnya.
+  Perintah pertama mencetak detik mulai tiap gerakan, misalnya `5.7  Attack`; isi `-ss` dengan angka itu dan `-t` dengan lama gerakannya. Gerakan sesudah klip yang panjang mulai lebih lambat, dan rekaman berhenti setelah klip sendiri terakhir selesai. Jangan tutupi jendela Godot selama merekam, nanti gambarnya membeku. Hapus `/tmp/lihat.avi` sesudahnya.
 - Ukur kelancaran: `godot --path godot -- --zoom` (semua tokoh di `godot/characters/` menyerang bersamaan)
 
 Periksa di gambar: celah di sambungan, part yang tertutup atau salah urutan, senjata yang menembus tanah, siluet pukulan yang tertutup kepala, dan wajah yang tersenyum saat kesakitan.

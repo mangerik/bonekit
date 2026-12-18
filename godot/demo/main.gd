@@ -14,46 +14,46 @@ const FrameTimes := preload("frame_times.gd")
 const BASE_ZOOM := 1.06
 ## [second, who (0 Kirana, 1 Oren), what, argument, label on screen]
 const CUES := [
-	[0.0, 0, "stop", 0, "Diam"],
-	[1.2, 0, "walk", 1, "Jalan"],
-	[2.6, 0, "run", 1, "Lari"],
-	[4.5, 0, "stop", 0, "Rem"],
+	[0.0, 0, "stop", 0, "Idle"],
+	[1.2, 0, "walk", 1, "Walk"],
+	[2.6, 0, "run", 1, "Run"],
+	[4.5, 0, "stop", 0, "Brake"],
 	[5.4, 0, "target", 285, ""],
-	[5.7, 0, "attack", 0, "Serang"],
+	[5.7, 0, "attack", 0, "Attack"],
 	[6.7, 0, "run", 1, ""],
-	[7.1, 0, "jump", 0, "Lompat lari"],
+	[7.1, 0, "jump", 0, "Running jump"],
 	[8.35, 0, "target", 330, ""],
-	[8.6, 0, "attack", 0, "Serang sambil lari"],
+	[8.6, 0, "attack", 0, "Attack on the run"],
 	[9.6, 0, "jump", 0, ""],
 	[9.7, 0, "target", 480, ""],
-	[10.0, 0, "attack", 0, "Serang di udara"],
+	[10.0, 0, "attack", 0, "Attack in the air"],
 	[10.9, 0, "stop", 0, ""],
-	[11.7, 0, "hurt", 0, "Kena"],
-	[12.7, 0, "defeat", 0, "Kalah"],
-	[14.4, 0, "revive", 0, "Bangun"],
+	[11.7, 0, "hurt", 0, "Hurt"],
+	[12.7, 0, "defeat", 0, "Defeated"],
+	[14.4, 0, "revive", 0, "Get up"],
 	[15.6, 1, "enter", 0, ""],
-	[15.6, 1, "walk", 1, "Jalan"],
-	[16.7, 1, "run", 1, "Lari"],
-	[18.2, 1, "stop", 0, "Rem"],
+	[15.6, 1, "walk", 1, "Walk"],
+	[16.7, 1, "run", 1, "Run"],
+	[18.2, 1, "stop", 0, "Brake"],
 	[18.8, 1, "target", 400, ""],
-	[19.0, 1, "attack", 0, "Serang"],
+	[19.0, 1, "attack", 0, "Attack"],
 	[19.9, 1, "run", 1, ""],
-	[20.25, 1, "jump", 0, "Lompat lari"],
+	[20.25, 1, "jump", 0, "Running jump"],
 	[21.4, 1, "target", 380, ""],
-	[21.6, 1, "attack", 0, "Serang sambil lari"],
+	[21.6, 1, "attack", 0, "Attack on the run"],
 	[22.4, 1, "jump", 0, ""],
 	[22.5, 1, "target", 560, ""],
-	[22.75, 1, "attack", 0, "Serang di udara"],
+	[22.75, 1, "attack", 0, "Attack in the air"],
 	[23.6, 1, "stop", 0, ""],
-	[24.2, 1, "hurt", 0, "Kena"],
-	[24.9, 1, "defeat", 0, "Kalah"],
-	[26.2, 1, "revive", 0, "Bangun"],
-	[27.2, 0, "duo", 0, "Bersama"],
+	[24.2, 1, "hurt", 0, "Hurt"],
+	[24.9, 1, "defeat", 0, "Defeated"],
+	[26.2, 1, "revive", 0, "Get up"],
+	[27.2, 0, "duo", 0, "Together"],
 	[27.2, 0, "run", 1, ""],
 	[27.25, 1, "run", 1, ""],
 	[28.1, 0, "stop", 0, ""],
 	[28.2, 1, "stop", 0, ""],
-	[28.5, 0, "wave", 0, "Klip sendiri: melambai"],
+	[28.5, 0, "wave", 0, "Own clip: wave"],
 ]
 const LENGTH := 30.3
 const ALONE := 15.5        ## the cues before this are the first character's
@@ -131,7 +131,7 @@ func _show_only(id: String) -> void:
 			late = maxf(late, free - cue[0])
 		cue[0] += late
 		cues.append(cue)
-		var clip: String = {"attack": "attack_air" if jumping else ("attack_run" if c.actions.has("attack_run") and cue[4] != "Serang" else "attack"), "defeat": "defeated", "revive": "get_up", "clip": cue[4]}.get(cue[2], cue[2])
+		var clip: String = {"attack": "attack_air" if jumping else ("attack_run" if c.actions.has("attack_run") and cue[4] != "Attack" else "attack"), "defeat": "defeated", "revive": "get_up", "clip": cue[4]}.get(cue[2], cue[2])
 		if c.actions.has(clip):
 			# Lies still for half a second before getting up; elsewhere a little room for the freeze of a hit.
 			free = cue[0] + c.get_node("AnimationPlayer").get_animation(clip).length + (0.5 if clip == "defeated" else 0.1)
@@ -228,7 +228,7 @@ func _process(dt: float) -> void:
 		if _tick:
 			if time > 2.0:
 				frames.append((now - _tick) / 1000.0)
-			$Help/Meter.text = "zoom %.1fx    frame %.1f ms    terlama %.1f ms" % [zoom, (now - _tick) / 1000.0, _longest()]
+			$Help/Meter.text = "zoom %.1fx    frame %.1f ms    longest %.1f ms" % [zoom, (now - _tick) / 1000.0, _longest()]
 		if time > 9.0:
 			print("live zoom 1x-8x-1x, window %s, %s" % [get_window().size, FrameTimes.summary(frames)])
 			mode = "done"

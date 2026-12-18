@@ -1,0 +1,362 @@
+# The Bonekit guide
+
+**English** · [Bahasa Indonesia](id/guide.md)
+
+One character folder, with an SVG drawing and a data file, is built by one command into one character file. Godot treats it as a scene that is ready for a game: bones, the movements idle, walk, run, brake, jump, attack, hurt, fall and get up, a script to control it and a hit area. Everything is polygon mesh, so it stays sharp at any zoom.
+
+How to install the program and the addon is in the [README](../README.md#quick-start). This guide calls the programs `bonekit` and `godot`, and runs its commands in the folder of this repository. In your own game, replace `godot` after `--path` with the folder of your project.
+
+Examples to learn from, all in `characters/`: `kirana` (two legs, face, weapon, effects), `gupala` (two legs, big body, a club that is always held), `raka` (two legs, shown small in a portrait game, wide stance) and `oren` (four legs). The smallest one that still has every movement is the template of `bonekit new`.
+
+## Making a new character
+
+1. Make a folder: `bonekit new characters/name` (two legs, no face). For a face, weapon, effects and things that swing, copy `characters/kirana` instead. For four legs, copy `characters/oren`. The name of the folder is the name of the character: letters, digits, `_` and `-`, no spaces.
+2. Redraw `drawing.svg`. The character faces **right**, in three-quarter view.
+3. Fill in `character.toml`: joints in `[bones]`, feet in `[legs]`, the stacking order in `[parts]`, and a face if it has one.
+4. Build: `bonekit build characters/name -o godot/characters`. The result is `godot/characters/name.bonekit`.
+5. If it prints `error:`, read the file, the line and the name of the part, fix it and build again. Several mistakes can show at once. The old file stays as long as there is a mistake.
+6. Look at every movement (see [Checking](#checking)) and change the poses. Every movement already works from the built-in poses of the body type; your own poses give it style.
+7. The attack needs the most work of its own: weapon, poses and a slash effect (see [Attacks](#attacks)).
+
+## The program
+
+```sh
+bonekit new characters/name                       # a new folder from the smallest example
+bonekit check characters/kirana                   # only looks for mistakes
+bonekit build characters/kirana -o godot/characters
+bonekit build characters/kirana characters/oren -o godot/characters
+bonekit watch characters/kirana -o godot/characters    # builds again whenever the drawing or the data is saved
+```
+
+`-o` takes a folder, or a file name that ends in `.bonekit`. Without it, the result goes into the folder of the character. The character gets its name from that folder.
+
+Godot has to import a character file after it changes. An open editor does that by itself within about a second. Without one, run `godot --headless --path godot --import`, because a game that is started from the command line uses the last import.
+
+### Seeing changes at once
+
+1. In one terminal: `bonekit watch characters/name -o godot/characters`. It reports mistakes and goes on, and the last good result stays in use. Ctrl+C stops it.
+2. In another terminal, open the preview: `godot --path godot res://addons/bonekit/preview.tscn`. Arrows, Shift, space and X control the character, C hurts it, V makes it fall and get up, B plays its own clips, Tab shows the next character. It reads the character again about a second after the file changes.
+
+The preview belongs to the addon, so it works in any project. For one file only, inside the project or not, add `-- /path/to/name.bonekit`. The editor sees a file that is built for the very first time only when its window comes to the front.
+
+## Rules for drawing.svg
+
+- Every group or shape whose id is named in `[parts]` is one **part**. It may lie anywhere, also inside layers, artboards or frames; their size and position count. Ids must be unique in the whole file, gradients and clipPaths included. The names that Inkscape and Affinity show work as ids too. The order in the file does not matter; `[parts]` sets the stacking order.
+- Outline: give the `<g>` a `data-line="7"` (the width), and give **exactly one** path, the silhouette, an id that ends in `_s` (for example `arm_s`). The outline is made from the silhouette. A part without `data-line` has no outline. For programs that cannot write `data-line`, set `line = 7` in `[parts]`.
+- Draw arms and legs **straight down**. Draw tails, pigtails and ribbons **straight**. The bones bend them. Draw a weapon in the hand straight down from the palm, in line with the arm.
+- The far arm and leg do not need a drawing: use the near one again with `shift` and `tint`.
+- Cut shadows and patterns with the silhouette: `<clipPath id="x_c"><use href="#x_s"/></clipPath>`, then `<g clip-path="url(#x_c)">`. The clipPath may stand inside its part.
+- Supported: `path` (all commands, also paths that cross themselves), `circle`, `ellipse`, `rect` with or without round corners, `polygon`, `polyline`, `line`, `use`, `g`, every `transform` including `matrix()`, `fill`, `fill-rule`, `stroke`, `stroke-linecap/linejoin/miterlimit`, opacity, `clipPath`, and `linearGradient` and `radialGradient` with `gradientTransform`. All of it may be written as attributes, in `style="..."` or in a `<style>` sheet (tag, class and id selectors). Colours: `#RRGGBB`, `rgb()` or a colour name.
+- Not supported, and refused with the line number: text, bitmaps, filters, masks, dashes, markers, blend modes, repeating gradients and gradients with a focus. Turn text and effects into paths first.
+- Hidden things (`display: none`) are not drawn. The exception is a part itself, and the layer around it: a part that you hid while drawing is still built.
+- The dust part needs `data-box="x y width height"`, and cannot use gradients, clipPath, `<use>` or classes.
+
+### From drawing programs
+
+| Program | How to save |
+|---|---|
+| Inkscape | Save as *Inkscape SVG*. The name of a layer or object in the Layers and Objects panel is the name of the part. *Plain SVG* keeps only the id, which you set in Object Properties |
+| Figma | Name the layers, select the frame, export it as SVG and switch on *Include "id" attribute* in the three-dot menu. Put strokes at *Center*: *Inside* and *Outside* are exported as masks, which are refused |
+| Affinity Designer | Export as SVG. The names of the layers become the names of the parts |
+
+The silhouette still needs a name that ends in `_s`. Examples of all three are in `tests/drawings/`. The Inkscape and Figma files there are real exports; the Affinity file is only an imitation of the form it exports.
+
+## What is in character.toml
+
+The format is [TOML](https://toml.io/en/v1.0.0). `#` starts a comment. Points are written `[x, y]` in the coordinates of drawing.svg (x to the right, y down). A name with a dot goes in quotes: `"hips.pos" = [0, 4]`. A section such as `[legs]` may appear only once.
+
+`[character]`
+
+| Name | Content |
+|---|---|
+| `body` required | `"two_legs"` or `"four_legs"` |
+| `origin` required | the point on the ground right under the character |
+| `collision` required | width and height of the collision box |
+| `shadow` required | half the width and half the height of the shadow |
+| `size` | size in the game, 1.0 if left out. Write the size you really use: below 0.6 the edges are made wider, so they stay smooth when small |
+| `jump_speed` | 1000 if left out |
+| `gravity` | 1.0 if left out; 2 falls twice as hard. For a jump `h` px high that lasts `t` seconds: `gravity` = 8h / t² / 2380, then `jump_speed` = √(4300 × gravity × h) |
+| `contour` | extra width of the outline around the whole body only, like a sticker. Lines between parts stay as wide as `data-line` |
+| `ink` | colour of the outline, for example `"#2B1026"` |
+| `dust` | name of the dust part for landing, running and braking |
+
+`[bones]`: `name = ["parent", [x, y]]`. The point is the joint. Write parents first. `root` has the parent `""` and the same point as `origin`. Required bones:
+
+- two legs: `root hips chest neck head an_u an_l an_h af_u af_l af_h` (a = arm; n = near, f = far; u, l, h = shoulder, elbow, wrist)
+- four legs: `root hips spine chest ribs neck head` (`ribs` at the same point as `chest`)
+- plus three bones for each leg (hip, knee, ankle). Bend the knee a little to the front; the front legs of a four-legged body bend backwards.
+
+`[legs]`: `ln = { bones = ["ln_u", "ln_l", "ln_f"], ball = [x, y] }`. `ball` is the point where the foot rests on the ground. The names are fixed: two legs `ln lf`; four legs `hn hf fn ff` (h hind, f front, then n near, f far). Optional, for walking: `phase lift roll toe heel bend`; for running: `run_phase run_lift run_roll run_toe run_heel` (comments in `crates/core/src/body/*.toml` explain each). The foot turns around `ball`, so toes far in front of it sink into the ground when the heel lifts. For big feet lower `roll` and `run_roll` (44 and 82 for two legs if left out; Gupala has 20 and 38).
+
+`[chains]` (optional): things that swing, such as hair, tails, ribbons or a lamp. `tail = { bones = [...], tip = [x, y], stiffness = 120, damping = 8, drag = 0.4, limit = 0.4 }`. Low stiffness is limp, high drag lags behind, limit is the largest bend per bone in radians. A chain cannot have the name of a bone.
+
+`[parts]`: the order in the file is the order of drawing, **from back to front**. Each part is one of these:
+
+- stiff: `hat = { bone = "head" }`
+- bent along its bones: `tail = { bones = [...], tip = [x, y], blend = 30 }`
+- upright, bent at set heights: `leg = { bones = [a, b, c], bends = [y_knee, y_ankle], blend = [18, 9] }`
+
+A bend of more than about 130 degrees folds the drawing into itself. Keep bracelets, cracks and shadows away from the heights in `bends`.
+
+More settings: `art` (id of the drawing if it differs from the name of the part), `line` (width of the outline, instead of `data-line`; 0 is none), `shift = [x, y]`, `tint = [red, green, blue, alpha]` (each 0 to 1, all four required), and `line_under = "other_part"`, which puts the outline below another part so that the two look like one piece.
+
+`[face]`, `[eyes]`, `[face_parts]` (optional): copy them from Kirana and change the points.
+
+- `after`: the part the face is drawn on top of.
+- `at`: the centre of a piece. `iris_at`: where the iris sits in that eye. `iris_pivot`: the centre of the iris in its drawing.
+- The **first** shape in the drawing of an eye becomes the mask for iris and lids, so it has to be the outermost one.
+- `lid_at`: the middle of the lower edge of the lid drawing, which is drawn at the height of an open eye. `drop`: how far it comes down until the eye is closed.
+- `lid_at` and `iris_pivot` are points in the drawings of lid and iris, not in the eye at hand. Both eyes usually share one drawing, so the far eye repeats the points of the near one.
+- `depth`: how far a piece moves (px) when the face turns. A nose a lot, cheeks a little.
+- `mouth_open` shows when `mouth` is above 0, and `mouth_closed` hides then.
+- The order in `[face_parts]` is the order of drawing, from back to front, all above eyes and eyebrows.
+
+`[rest]` (optional): how things are when nothing moves them. Angles of a chain, one per bone: `tail = [18, -16, -24, -22]`. Angle of one bone: `weapon = 40`, used by every looping clip that does not write that bone. A part that is usually hidden: `"staff.show" = 0`.
+
+`[effects]` (optional): pictures shown one after the other, such as a slash. `slash = { frames = ["t1", "t2", "t3"], clips = ["attack"], at = [x, y], start = 0.17, step = 0.035, turn = [-8, 14], grow = [0.96, 1.04], loop = false }`.
+
+- `frames`: ids of parts in the drawing, drawn right where they appear. `at`: the point they turn around. `start`: the second in the clip, `step`: how long each picture shows, `turn` and `grow`: turn and size from beginning to end.
+- `clips`: names of one-shot clips, or `"hit"` for a small burst where a strike connects. For `"hit"`, `at` is moved to that point.
+- The pictures follow where the character stands and faces, not its bones. Finish the pose first, record it (see [Checking](#checking)), measure where the weapon or mouth is, and draw the effect there.
+- An id may appear in `frames` more than once.
+
+### Clips
+
+There are two kinds. All of them have built-in content in `crates/core/src/body/<type>.toml`. **Write only the channels you want to change**, in a section of the same name.
+
+| Looping clip | When |
+|---|---|
+| `[idle]` | standing |
+| `[walk]` `[run]` | walking and running, blended by speed |
+| `[brake]` | mixed in when stopping or turning at speed |
+| `[crouch]` `[rise]` `[top]` `[fall]` `[land]` | the stages of a jump |
+
+Lengths: `[idle]` 5 seconds, `[crouch]` 0.22 and `[land]` 0.8 (four legs 0.2 and 0.75), the others 1. Change them with `length`; built-in channels with keys past the new length have to be written again, and the build names them. `[walk]` and `[run]` always last `cycle` × `loops` (4 loops if left out) and ignore `length`.
+
+| One-shot clip | When |
+|---|---|
+| `[attack]` | an attack while standing, walking or running |
+| `[attack_run]` | optional; used while running if it exists |
+| `[attack_air]` | an attack in the air |
+| `[hurt]` | being hit |
+| `[defeated]` | falling; the last pose holds until `revive()` |
+| `[get_up]` | getting up; its first pose has to equal the last pose of `[defeated]` |
+| `[clip.name]` | your own clip, played with `play(&"name")` |
+
+A one-shot clip changes only the channels it writes; the rest keeps following the movement below. While walking or running, legs and hips keep stepping (the list `lower` in the file of the body type), so one `[attack]` is enough for standing and moving.
+
+The built-in `[defeated]` and `[get_up]` fit a slim body. A big body or head sinks into the ground: write both again as a pair, with a smaller `hips.pos` y and a smaller turn of `hips` (lying down, the two-legged body has 92 and 64; Gupala 52 and 54).
+
+Settings of a one-shot clip: `length` (seconds), `fade_in`, `fade_out`, and `fresh = true` to drop everything built in. For attacks: `active = [start, end]` and `hit = [x, y, width, height]`.
+
+Names of channels:
+
+- `<bone>`: degrees from the drawn pose, + is clockwise. Arms: negative is forward, -180 is straight up. Body: positive leans forward.
+- `<bone>.pos`: shift in px, `<bone>.scale`: size. Most used: `hips.pos` (body down is positive y) and `root.scale` (squash and stretch).
+- `<leg>.foot`: shift of the foot from where it stands (negative y is lifted), `<leg>.roll`: turn of the foot (positive lifts the heel). `"<leg>.scale" = [-1, 1]` points foot and knee backwards, for a wide stance. That needs the foot as its own part with a round ankle; see `foot` of Raka.
+- `<chain>`: one number per bone.
+- `<part>.show`: 1 shows, 0 hides. Only in one-shot clips and `[rest]`. Works for `[face_parts]` too, and for an eye with its eyebrow by its name in `[eyes]` (`"near.show" = 0`), for example for `><` eyes.
+- Distances in `character.toml` (`.pos`, `.foot`, `stride`, `lift`) are used as they are, in px of the drawing. Only the built-in numbers are fitted to the length of the legs.
+- Face: `look` two numbers from -1 to 1 (`[x, y]`), `lid` 0 open 1 closed, `lid_bend` 0 sleepy 1 happy, `brow` -1 angry 1 surprised, `mouth` 0 to 1, `pupil` around 1.
+
+The value is one of these:
+
+- fixed: `an_u = 44.0`; a chain: `tail = [30, 6, -10, -14]`
+- keys: `head = [[0.0, 0.0], [0.15, -9.0, 0.5], [0.22, -12.0]]`, each `[second, value, easing towards this key]`. Easing 0.3 to 0.5 shoots off and slows down (good for strikes), above 1 starts slowly, -1.8 is slow at both ends.
+- waves: `{ base = 3.5, sin = [[amount, times per clip, delay]], cos = [...], breath = [[amount, delay]], bump = [[amount, when, width]] }`
+- blinks: `lid = { keys = [[0.0, 0.1], [5.0, 0.1]], blink = [0.6, 2.1] }`
+
+For chains, `amount`, `delay`, `when` and the second of a key may be `[first bone, more per bone]`, so the tip follows later. In `[walk]` and `[run]`, waves count per step cycle (0.0 is when the foot `ln` or `hn` touches the ground).
+
+Walking and running speed come from the clips: `stride / (duty × cycle) × size`. `stride` is how far a foot travels while it is down, `cycle` the seconds per cycle, `duty` the part of the cycle a foot is down. In `[run]`, a `duty` below 0.5 lets the character fly between steps. Feet do not slide at any speed, so these numbers are safe to change.
+
+### Attacks
+
+An order that works, with a `length` of about 0.6 seconds:
+
+1. 0.00 to 0.16, winding up: the body goes back and turns away (`hips.pos` x negative, `chest` negative), the weapon high behind it.
+2. 0.16 to 0.22, the strike: every channel shoots off with easing 0.35, the front foot steps forward (`ln.foot` x about 90), `root.scale` widens.
+3. 0.22 to 0.36, hold the last pose almost still. This is where the silhouette is read.
+4. The rest returns to the usual stance with easing -1.8.
+
+Start `active` when the weapon visibly arrives (about 0.20), for 0.12. `hit` is written in the coordinates of drawing.svg for a character that faces right, and is mirrored when it faces left.
+
+A weapon that shows only during an attack: make its bone a child of `an_h`, write `"staff.show" = 0` in `[rest]`, then `"staff.show" = [[0.0, 0.0], [0.09, 0.0], [0.091, 1.0], [0.54, 1.0], [0.541, 0.0], [0.62, 0.0]]` in `[attack]`. Example: `staff` and `staff_back` of Kirana.
+
+A weapon that is **always held**: its bone is a child of `an_h` as well, but the built-in clips move the arm without knowing about a weapon, so it goes through the ground or the face. Give the weapon a channel of its own in EVERY clip: `idle walk run brake crouch rise top fall land attack attack_air hurt defeated get_up` and your own. Looping clips that do not write it use the angle in `[rest]` (0 if there is none), one-shot clips the angle of the clip below.
+
+Turns go straight from number to number, so -95 and 265 are the same pose but reach it from opposite sides. If a weapon crosses the face between two clips, add or subtract 360 in every clip with that pose. Example: `gada` of Gupala.
+
+If the head covers a hand or claw during a strike, add a copy of that part after `head` in `[parts]`, show it only while attacking, and hide the real one. Example: `leg_strike` and `front_near` of Oren.
+
+Special mouths and looks (gritted teeth, limp) are extra `[face_parts]` that `[rest]` hides (`"name.show" = 0`). Example: `mouth_ouch`.
+
+### Your own clips
+
+Add one section to `character.toml` and build. No shared code changes:
+
+```toml
+[clip.nod]
+length = 0.8
+head = [[0.0, 0.0], [0.2, 14.0, 0.5], [0.4, -4.0, -1.8], [0.6, 10.0, -1.8], [0.8, 0.0, -1.8]]
+```
+
+Play it with `hero.play(&"nod")`. A full example is `[clip.wave]` of Kirana. Names may hold letters, digits and underscores.
+
+## Putting it into a game
+
+1. Unpack `bonekit-godot-addon.zip` in your Godot 4 project, or copy `godot/addons/bonekit/` to `res://addons/bonekit/`. Switch on **Bonekit** in Project > Project Settings > Plugins. Once per project is enough.
+2. Build or copy the character files into the project, for example into `res://characters/`.
+3. Place `res://characters/name.bonekit` above a floor that has a collision shape, like any other scene. From a script: `load("res://characters/name.bonekit").instantiate()`.
+
+The importer works only in the editor: it turns a character file into an ordinary scene. An exported game holds that scene, not the `.bonekit` file. After building again, just replace the `.bonekit` file.
+
+Apart from switching on the addon, no project setting is needed, MSAA included. Do not use `scale` on the character node, use `size`.
+
+Without a script you can already try a character: arrows, Shift, `ui_accept` and X. As soon as a script calls `move()`, those keys switch themselves off. `player_input` does it too.
+
+## Controlling it from a script
+
+| Call | Meaning |
+|---|---|
+| `move(direction, run := false)` | keeps moving until the next call. `direction` -1 to 1; 0 stops, 0.5 is half the speed |
+| `jump()` | jumps if it stands on the ground |
+| `attack(again := false) -> bool` | picks the attack for standing, running or in the air. `false` if it cannot right now. `attack(true)` cuts a running attack short and starts anew, for games that attack faster than the clip |
+| `hurt(push := Vector2.ZERO)` | recoils; `push` in px per second |
+| `defeat()` | falls and stays down. In the air it drops to the ground first |
+| `revive()` | gets up again |
+| `play(&"name") -> bool` | one of your own clips |
+| `hit_stop(seconds := 0.07)` | freezes the pose for a moment, so a strike feels heavy |
+| `face_towards(direction)` | faces -1 left or 1 right |
+| `facing()`, `state()`, `can_act()`, `down` | where it faces; the name of its state; whether it may act; whether it is defeated |
+
+`state()` is `idle walk run crouch air land attack hurt defeated get_up` or the name of your own clip. In the Inspector you can set `size` (also while the game runs), `walk_speed`, `run_speed`, `jump_speed`, `gravity` and `hit_mask`. `Engine.time_scale` speeds up the game.
+
+| Signal | When |
+|---|---|
+| `attack_started` | an attack starts |
+| `hit_started`, `hit_ended` | start and end of the part that can hit |
+| `hit(target)` | it hits a body or an area, once per target and attack |
+| `attack_finished` | the attack is over, also when cut short |
+| `hurt_finished` | the recoil is over, once per call of `hurt()` |
+| `defeat_finished` | it lies still |
+| `revived` | it stands and can be controlled |
+| `clip_finished(name)` | your own clip ended or was cut short |
+| `landed` | it touches the ground |
+| `footstep(leg)` | a foot comes down, for the sound of steps |
+
+What cuts what short: `defeat` everything; `hurt` attacks and your own clips; `attack` your own clips. Jumping and running do not cut an attack: the legs follow the jump, the body finishes the strike. All functions are safe to call from inside a signal.
+
+The hit area is the node `HitArea`. It is on only between `hit_started` and `hit_ended`, and looks for targets only in the physics layers of `hit_mask` (layer 1 if left alone). So that characters do not block each other but can still be hit, put them in layer 2, leave their `collision_mask` at 1 (the floor) and set `hit_mask` = 2.
+
+### An example to copy
+
+The scene: a `Node2D` called Player with the script `player.gd`, a `Node2D` called Enemy with the script `enemy.gd`. Each has one child called `Hero`, which is the character scene. The floor is in layer 1.
+
+```gdscript
+# player.gd
+extends Node2D
+
+@onready var hero: VectorCharacter = $Hero
+
+
+func _ready() -> void:
+	hero.collision_layer = 2
+	hero.hit_mask = 2
+	hero.hit.connect(_on_hit)
+
+
+func _physics_process(_dt: float) -> void:
+	hero.move(Input.get_axis("ui_left", "ui_right"), Input.is_key_pressed(KEY_SHIFT))
+	if Input.is_action_just_pressed("ui_accept"):
+		hero.jump()
+	if Input.is_key_pressed(KEY_X):
+		hero.attack()
+
+
+func _on_hit(target: Node2D) -> void:
+	hero.hit_stop()
+	var foe := target.get_parent()
+	if foe.has_method("take_hit"):
+		foe.take_hit(hero.facing())
+```
+
+```gdscript
+# enemy.gd
+extends Node2D
+
+var lives := 3
+
+@onready var hero: VectorCharacter = $Hero
+
+
+func _ready() -> void:
+	hero.collision_layer = 2
+	hero.move(0.0)     # this script is in control, not the keys
+	hero.defeat_finished.connect(_on_defeat_finished)
+
+
+func take_hit(direction: float) -> void:
+	if hero.down:
+		return
+	lives -= 1
+	if lives > 0:
+		hero.hurt(Vector2(220.0 * direction, 0.0))
+	else:
+		hero.defeat()
+
+
+func _on_defeat_finished() -> void:
+	await get_tree().create_timer(2.0).timeout
+	lives = 3
+	hero.revive()
+```
+
+`tests/check.sh` runs both scripts exactly as printed here.
+
+## Checking
+
+- Look for mistakes without building: `bonekit check characters/name`.
+- Play with any character: the preview, see [Seeing changes at once](#seeing-changes-at-once).
+- Play the demo: `godot --path godot`. Another character: `godot --path godot -- --view=name` plays every movement once, your own clips last.
+- See it as pictures, the best way to judge a movement (needs about 250 MB for a while):
+
+  ```sh
+  godot --path godot --fixed-fps 60 --write-movie /tmp/view.avi -- --view=name
+  ffmpeg -ss 5.7 -t 0.7 -i /tmp/view.avi -vf "fps=30,scale=640:-1,tile=5x5" -frames:v 1 /tmp/attack.png
+  ```
+
+  The first command prints the second at which each movement starts, for example `5.7  Attack`; use that number for `-ss` and the length of the movement for `-t`. Do not cover the Godot window while it records, or the picture freezes. Delete `/tmp/view.avi` afterwards.
+- Automatic checks of this repository: `tests/check.sh`, which has to end in `ALL OK`. It builds and checks every folder in `characters/`, so a new character needs no registration, and it also checks that the files in `godot/characters/` are what their sources build. Folders that start with `_` are only examples.
+- Measure how smoothly it runs: `godot --path godot -- --zoom` (every character in `godot/characters/` attacks at once).
+
+Look for gaps at the joints, parts that are covered or in the wrong order, weapons that go through the ground, strikes hidden behind the head, and a face that smiles while it hurts.
+
+### A test in game conditions: Raka from Lelembut
+
+`godot --path godot --rendering-method gl_compatibility --resolution 408x782 demo/lelembut.tscn` runs Raka in the window, size, speed and jump of the game Lelembut. The keys are on the screen (in Indonesian). Add `-- --duel` to let it play by itself or `-- --measure` to measure how smoothly it runs. The pictures of the game are read from `godot/demo/lelembut_original/`, which is not in git. Without it the scene still runs, without background and comparison.
+
+## Folders from an older version
+
+Turn `character.cfg` into `character.toml` once. The drawing stays as it is. Put the old folder in `characters/name`, then:
+
+```sh
+godot --headless -s tools/to_toml.gd -- characters/name
+bonekit build characters/name -o godot/characters
+```
+
+Comments and order stay, and `character.cfg` may be deleted afterwards. In folders of version 1, run, brake, attack, hurt, fall and get up come from the built-in poses of the body type.
+
+In a game that used the older tool, replace the `.scn` files with the new `.bonekit` files and change their addresses in scenes and scripts. Delete `res://karakter/runtime/`, because the addon holds its content now. Do not mix versions.
+
+## Limits
+
+- Only bodies with two and with four legs.
+- Turning round is a quick mirror, so details on the left and right swap sides.
+- The movement of feet and face and the one-shot clips look right only while the game runs, not in the preview of the editor's AnimationPlayer.
+- The character scene is made anew at every import and cannot be edited. Make an inherited scene (New Inherited Scene) to add nodes.
+- Flashing a colour with `modulate` on the character is safe. With alpha below 1, overlapping parts show through each other.
+- Dust is still a small bitmap, so it looks soft up close.
+- Shown much smaller than `size` in `character.toml` (about half), edges become less smooth. Build again with the size you use.
+- While it lies on the ground, the collision box still stands upright.
+- In the Compatibility renderer the number of meshes with bones is what costs time, not the number of points. Neighbouring parts are merged automatically; every part with a `.show` breaks that merge, so use it sparingly. Oren, Kirana, Gupala and Raka together: almost every frame below 33 ms on a Mac with M2 Pro, see [pengukuran.md](pengukuran.md) (Indonesian). Not measured on a phone.

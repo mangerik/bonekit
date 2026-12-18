@@ -1,0 +1,176 @@
+# Bonekit
+
+[English](README.md) · **Bahasa Indonesia**
+
+Pembuat karakter dan animasi vektor 2D untuk **Godot 4**. Gambar SVG dan satu file data dibangun dengan satu perintah menjadi satu file karakter, yang dikenali Godot sebagai scene yang siap dipakai di game, lengkap dengan tulang, animasi, dan skrip pengendali.
+
+![Duel Kirana melawan Gupala](docs/duel.webp)
+
+## Fitur
+
+| Fitur | Keterangan |
+|---|---|
+| **Vektor sungguhan** | Gambar menjadi mesh poligon dengan garis luar otomatis, tetap tajam di ukuran berapa pun |
+| **Gerakan bawaan** | Diam, jalan, lari, rem, lompat, serang, kena, kalah, dan bangun langsung berfungsi untuk tubuh dua kaki dan empat kaki |
+| **Kaki menapak** | Langkah mengikuti jarak yang ditempuh, sehingga telapak tidak meluncur di lantai |
+| **State berbasis kondisi** | Perpindahan gerak diatur keadaan fisik karakter, dengan aturan prioritas antar aksi |
+| **Pertarungan** | Serangan berdiri, berlari, dan di udara, dengan area pukulan yang menyala otomatis |
+| **Gerak sekunder** | Rambut, ekor, dan kain berayun sendiri mengikuti gerakan tubuh |
+| **Wajah hidup** | Kedipan, lirikan, alis, dan mulut bisa dianimasikan |
+| **Efek** | Tebasan, ledakan kecil saat pukulan kena, debu, dan bayangan |
+| **Siap untuk game** | Dua belas fungsi dan sebelas sinyal untuk mengendalikan karakter dari skrip |
+| **Klip sendiri** | Gerakan baru cukup ditambahkan di file data, tanpa mengubah kode |
+| **Program gambar Anda sendiri** | Membaca SVG dari Inkscape, Figma, dan lainnya, tanpa menyunting filenya dengan tangan |
+| **Perubahan langsung terlihat** | `bonekit watch` membangun setiap kali disimpan, dan Godot menampilkan karakter barunya sendiri |
+| **Pesan kesalahan yang jelas** | Build menyebut file, baris, dan bagian yang salah, dan tidak menimpa hasil lama |
+
+Daftar lengkap beserta cara kerja tiap fitur ada di **[docs/id/features.md](docs/id/features.md)**.
+
+## Karakter contoh
+
+| Oren | Kirana | Gupala | Raka |
+|:---:|:---:|:---:|:---:|
+| ![Oren berlari](docs/media/v2-oren-lari.png) | ![Kirana menyerang](docs/media/v2-kirana-serang.png) | ![Gupala menyerang](docs/media/uji-gupala-serang.png) | ![Raka menyerang sambil berlari](docs/media/uji-lelembut-keris.png) |
+| Kucing, empat kaki | Petualang, dua kaki | Penjaga candi, dua kaki bertubuh besar | Pendekar dari game Lelembut, dua kaki |
+
+Raka dibuat ulang dari tokoh utama game Lelembut, lalu diuji pada ukuran layar, kecepatan, dan lompatan game itu.
+
+Video lengkap: [Kirana dan Oren](docs/media/karakter-demo-v2.mp4) · [Gupala dan duelnya](docs/media/uji-gupala.mp4) · [Raka di kondisi game](docs/media/uji-lelembut.mp4)
+
+## Mulai cepat
+
+Kebutuhan: **[Godot 4.7](https://godotengine.org/download)** atau lebih baru. Di bawah, perintahnya ditulis `godot`. Di Mac yang tidak punya perintah itu, pakai `/Applications/Godot.app/Contents/MacOS/Godot`.
+
+### 1. Ambil programnya
+
+Unduh file untuk komputer Anda dari **[halaman rilis](https://github.com/mangerik/bonekit/releases)**:
+
+| Komputer | File |
+|---|---|
+| Mac dengan Apple silicon | `bonekit-macos-arm64.tar.gz` |
+| Mac dengan Intel | `bonekit-macos-intel.tar.gz` |
+| Windows | `bonekit-windows-x64.zip` |
+| Linux | `bonekit-linux-x64.tar.gz` |
+
+Buka isinya. Di dalamnya hanya ada satu program, `bonekit`, yang tidak membutuhkan apa pun lagi. Taruh di folder yang ada di `PATH`, atau tulis alamat lengkapnya di setiap perintah `bonekit` di bawah.
+
+```sh
+tar -xzf bonekit-macos-arm64.tar.gz
+./bonekit --version
+```
+
+Bila macOS menolak membuka program yang diunduh lewat browser, izinkan sekali: `xattr -d com.apple.quarantine bonekit`.
+
+### 2. Bangun contoh dan mainkan
+
+Contoh dan demonya ada di repo ini:
+
+```sh
+git clone https://github.com/mangerik/bonekit.git
+cd bonekit
+bonekit build characters/kirana -o godot/characters
+godot --headless --path godot --import    # sekali setelah clone, dan setelah membangun tanpa editor terbuka
+godot --path godot                        # jalankan demo
+```
+
+Panah untuk jalan, Shift lari, spasi lompat, X serang, Tab ganti karakter. Tombol lainnya tertulis di layar.
+
+### 3. Buat karakter sendiri dan lihat di game Anda
+
+Cara ini berlaku untuk proyek Godot mana pun. `mygame` adalah folder proyeknya.
+
+1. Unduh `bonekit-godot-addon.zip` dari [halaman rilis](https://github.com/mangerik/bonekit/releases) yang sama, lalu buka isinya di `mygame`, sehingga ada folder `mygame/addons/bonekit/`.
+2. Buat karakter dan bangun ke dalam proyek itu:
+
+   ```sh
+   bonekit new hero
+   bonekit build hero -o mygame/characters
+   ```
+
+   Sekarang `hero/` berisi `drawing.svg` dan `character.toml`, dan hasilnya adalah `mygame/characters/hero.bonekit`.
+3. Lihat hasilnya. Panah, Shift, spasi, dan X menggerakkannya:
+
+   ```sh
+   godot --headless --path mygame --import    # sekali setelah addon ditambahkan
+   godot --path mygame res://addons/bonekit/preview.tscn
+   ```
+4. Biarkan pratinjaunya terbuka, dan biarkan Bonekit membangun setiap kali Anda menyimpan. Ubah satu warna di `hero/drawing.svg`, dan pratinjau menampilkannya sekitar satu detik kemudian:
+
+   ```sh
+   bonekit watch hero -o mygame/characters
+   ```
+5. Untuk memakai karakternya di scene, buka proyeknya di Godot dan nyalakan **Bonekit** di Project > Project Settings > Plugins. Sejak itu `hero.bonekit` adalah scene seperti yang lain: seret ke atas lantai yang punya collision, lalu jalankan. Tombol panah berfungsi sampai skrip Anda mengambil alih.
+
+Cara menggambar karakter, letak sendi, dan cara membuat serangan ada di **[panduan](docs/id/guide.md)**.
+
+## Mengendalikan dari skrip
+
+Contoh skrip pada node induk, dengan karakter sebagai anak bernama `Hero`:
+
+```gdscript
+extends Node2D
+
+@onready var hero: VectorCharacter = $Hero
+
+
+func _ready() -> void:
+	hero.hit.connect(func(_target: Node2D) -> void: hero.hit_stop())
+
+
+func _physics_process(_dt: float) -> void:
+	hero.move(Input.get_axis("ui_left", "ui_right"), Input.is_key_pressed(KEY_SHIFT))
+	if Input.is_action_just_pressed("ui_accept"):
+		hero.jump()
+	if Input.is_key_pressed(KEY_X):
+		hero.attack()
+```
+
+Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [panduan](docs/id/guide.md#mengendalikan-dari-skrip-game).
+
+## Dokumentasi
+
+| Dokumen | Isi |
+|---|---|
+| [docs/id/guide.md](docs/id/guide.md) | Panduan lengkap membuat dan memakai karakter |
+| [docs/id/features.md](docs/id/features.md) | Daftar semua fitur dan yang belum ada |
+| [docs/format.md](docs/format.md) | Format file karakter dan data karakter |
+| [docs/PRD.md](docs/PRD.md) | Tujuan produk dan arah versi Rust |
+| [docs/plan.md](docs/plan.md) | Tahap pengembangan |
+
+## Mengembangkan Bonekit
+
+| Folder | Isi |
+|---|---|
+| `characters/` | Sumber karakter contoh: `drawing.svg` dan `character.toml`. `_template` adalah yang disalin `bonekit new` |
+| `crates/` | Programnya dalam Rust: `core` (pustaka, dan gerak bawaan tiap jenis tubuh) dan `cli` |
+| `godot/` | Proyek Godot berisi addon, demo, dan karakter hasil build |
+| `tests/` | Pemeriksaan otomatis, data acuan dari prototipe ([docs/acuan.md](docs/acuan.md)), dan gambar uji |
+| `tools/to_toml.gd` | Pengubah `character.cfg` lama menjadi `character.toml` |
+| `docs/` | Dokumentasi, dengan gambar dan video di `docs/media/` |
+| `experiments/` | Percobaan sekali pakai, bukan bagian dari alat |
+
+Membangun programnya membutuhkan [Rust](https://rustup.rs) 1.88 atau lebih baru:
+
+```sh
+cargo install --path crates/cli    # memasang bonekit buatan sendiri
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test
+tests/check.sh                     # perilaku semua karakter di Godot, berakhir dengan ALL OK
+tests/compare.sh                   # bandingkan karakternya dengan prototipe
+```
+
+Skrip itu mencari Godot di `/opt/homebrew/bin/godot`; isi `GODOT` bila letaknya lain. Skripnya membutuhkan shell Unix.
+
+## Batasan saat ini
+
+- Belum diuji di HP.
+- Hanya mendukung tubuh dua kaki dan empat kaki.
+- Belum ada stun, serangan beruntun (combo), dan tangkisan.
+- Belum ada editor visual; karakter dibuat lewat SVG dan file data.
+
+---
+
+Proyek ini sebelumnya bernama Rive Alt.
+
+Bonekit adalah proyek mandiri dan tidak berafiliasi dengan Rive.
