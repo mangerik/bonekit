@@ -18,7 +18,7 @@ Vector characters that move, for **Godot 4**. You draw a character as SVG and ma
 | **Living faces** | Blinks, glances, eyebrows and a mouth |
 | **Made for games** | Sixteen functions and thirteen signals to control a character from a script |
 | **Your drawing program** | Reads SVG from Inkscape, Figma and others, without editing the file by hand |
-| **An editor** | A program of its own plays every movement without Godot, and sets joints by dragging them over the drawing |
+| **An editor** | A program of its own plays every movement without Godot, and sets joints and poses by dragging |
 | **See changes at once** | `bonekit watch` builds after every save, and Godot shows the new character by itself |
 | **Clear mistakes** | Every mistake names the file, the line and the part. The last good result stays |
 
@@ -211,7 +211,7 @@ How to send a change is in [CONTRIBUTING.md](CONTRIBUTING.md). Report a security
 ## Limits right now
 
 - Not tested on a phone.
-- The editor sets joints. Poses and movements are still written in a data file.
+- The editor sets joints and poses. Timing and new clips are still written in a data file.
 
 ## Licence
 

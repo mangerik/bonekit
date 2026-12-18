@@ -5,6 +5,21 @@ use std::ops::Range;
 use toml::de::{DeTable, DeValue};
 use toml::{Spanned, de};
 
+/// The sections that are no clips.
+pub const SETUP: [&str; 11] = [
+    "character",
+    "bones",
+    "legs",
+    "chains",
+    "parts",
+    "face",
+    "eyes",
+    "face_parts",
+    "effects",
+    "rest",
+    "facing_left",
+];
+
 /// The file as its parts, each with its place in the text.
 pub struct Outline<'t>(Spanned<DeTable<'t>>);
 
@@ -22,9 +37,57 @@ impl<'t> Outline<'t> {
         let section = self.0.get_ref().get(name);
         section.map(|v| Entry(v).entries()).unwrap_or_default()
     }
+
+    /// The table of a clip: "attack", or "clip.wave" for an own one.
+    fn table(&self, clip: &str) -> Option<Entry<'_>> {
+        let top = self.0.get_ref();
+        match clip.strip_prefix("clip.") {
+            Some(own) => Entry(top.get("clip")?).get(own),
+            None => top.get(clip).map(Entry),
+        }
+    }
+
+    pub fn clip(&self, name: &str) -> Vec<(String, Entry<'_>)> {
+        self.table(name).map(Entry::entries).unwrap_or_default()
+    }
+
+    /// Where the section of a clip begins.
+    pub fn clip_place(&self, name: &str) -> Option<Range<usize>> {
+        self.table(name).map(Entry::span)
+    }
+
+    /// The entries of a clip with the places of their names.
+    pub fn clip_with_names(&self, name: &str) -> Vec<(String, Range<usize>, Entry<'_>)> {
+        let table = self.table(name).and_then(|e| e.0.get_ref().as_table());
+        let pairs = table.into_iter().flat_map(|t| t.iter());
+        let named = pairs.map(|(k, v)| (k.get_ref().to_string(), k.span(), Entry(v)));
+        named.collect()
+    }
+
+    /// Where the last line of the last clip ends, or `otherwise` in a file without clips.
+    pub fn end_of_clips(&self, otherwise: usize) -> usize {
+        let mut ends = vec![];
+        for (name, value) in self.0.get_ref() {
+            let name: &str = name.get_ref();
+            let tables = match name {
+                "clip" => Entry(value).entries().into_iter().map(|e| e.1).collect(),
+                _ if SETUP.contains(&name) => vec![],
+                _ => vec![Entry(value)],
+            };
+            for table in tables {
+                let last = table.entries().last().map(|e| e.1.span().end);
+                ends.push(last.unwrap_or(table.span().end));
+            }
+        }
+        ends.into_iter().max().unwrap_or(otherwise)
+    }
 }
 
 impl<'o> Entry<'o> {
+    pub fn is_table(self) -> bool {
+        self.0.get_ref().as_table().is_some()
+    }
+
     pub fn entries(self) -> Vec<(String, Entry<'o>)> {
         let table = self.0.get_ref().as_table();
         let pairs = table.into_iter().flat_map(|t| t.iter());

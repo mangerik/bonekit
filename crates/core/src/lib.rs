@@ -22,6 +22,8 @@ pub struct Character {
     pub bones: usize,
     pub meshes: usize,
     pub triangles: usize,
+    /// What each clip does without character.toml saying so: clip, channel, and how the file would write it.
+    pub built_in: Vec<[String; 3]>,
 }
 
 /// Writes beside the target and swaps it in, so a failed write never leaves half a file.
@@ -110,6 +112,7 @@ fn compile(name: &str, data: Source, drawing: Source) -> Result<Character, Vec<P
             bones: built.bones.len(),
             meshes: built.skins.len(),
             triangles: built.skins.iter().map(|s| s.mesh.triangles.len()).sum(),
+            built_in: built.built_in,
         }),
         _ => Err(log.0),
     }
@@ -170,6 +173,64 @@ mod tests {
             assert!(times.is_sorted());
             assert_eq!(floats(&track["values"]).len() % times.len(), 0);
         }
+    }
+
+    /// Writing down what is built in must change nothing, or an editor could not start from it.
+    #[test]
+    fn built_in_movements_can_be_written_into_the_file() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../characters");
+        for id in ["_template", "oren", "jalak"] {
+            let read = |file| std::fs::read_to_string(root.join(id).join(file)).unwrap();
+            let (data, drawing) = (read("character.toml"), read("drawing.svg"));
+            let first = compile_text(id, &data, &drawing).ok().unwrap();
+            let clips = ["idle", "walk", "run", "rise", "land", "attack", "defeated"];
+            let mut text = data.clone();
+            for clip in clips {
+                let lines = first.built_in.iter().filter(|b| b[0] == clip);
+                let lines: String = lines
+                    .map(|[_, channel, value]| format!("\"{channel}\" = {value}\n"))
+                    .collect();
+                let head = format!("\n[{clip}]\n");
+                match text.contains(&head) {
+                    true => text = text.replace(&head, &format!("{head}{lines}")),
+                    false => text += &format!("{head}{lines}"),
+                }
+            }
+            let again = compile_text(id, &text, &drawing).map_err(|p| p[0].to_string());
+            let again = again.unwrap_or_else(|p| panic!("{id}: {p}"));
+            assert!(again.built_in.len() < first.built_in.len());
+            let numbers = |c: &Character| tracks(&c.bytes);
+            let (a, b) = (numbers(&first), numbers(&again));
+            assert_eq!(a.len(), b.len());
+            for ((name, old), (_, new)) in a.iter().zip(&b) {
+                let off = old.iter().zip(new).map(|(x, y)| (x - y).abs());
+                // Distances are written with one digit, and a wave adds up several.
+                assert!(
+                    old.len() == new.len() && off.fold(0.0, f32::max) < 0.16,
+                    "{id} {name}"
+                );
+            }
+        }
+    }
+
+    /// Clip and channel of every track, sorted, with its values.
+    fn tracks(bytes: &[u8]) -> Vec<(String, Vec<f32>)> {
+        let length = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+        let head: Value = serde_json::from_slice(&bytes[16..16 + length]).unwrap();
+        let mut out = vec![];
+        for clip in head["clips"].as_array().unwrap() {
+            for track in clip["tracks"].as_array().unwrap() {
+                let [first, count] = [0, 1].map(|i| track["values"][i].as_u64().unwrap() as usize);
+                let part = &bytes[16 + length + first..][..4 * count];
+                let words = part
+                    .chunks(4)
+                    .map(|w| f32::from_le_bytes(w.try_into().unwrap()));
+                let name = format!("{} {}", clip["name"], track["channel"]);
+                out.push((name, words.collect()));
+            }
+        }
+        out.sort_by(|a: &(String, _), b| a.0.cmp(&b.0));
+        out
     }
 
     #[test]

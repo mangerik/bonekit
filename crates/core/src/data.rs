@@ -23,6 +23,51 @@ impl<'a> Entry<'a> {
         }
     }
 
+    /// As it is written, with every distance in it resized.
+    pub fn written(&self, scale: f64) -> String {
+        let whole = self.value.span();
+        let mut out = self.at.source.text[whole.clone()].to_string();
+        if scale == 1.0 {
+            return out;
+        }
+        let mut places = vec![];
+        self.distances(&mut places);
+        for (place, value) in places.into_iter().rev() {
+            let new = format!("{}", (value * scale * 10.0).round() / 10.0);
+            out.replace_range(place.start - whole.start..place.end - whole.start, &new);
+        }
+        out
+    }
+
+    /// Where the values of a fixed pose, of keys or of waves stand, but not their seconds, easing and counts.
+    fn distances(&self, out: &mut Vec<(std::ops::Range<usize>, f64)>) {
+        let mut take = |e: &Entry| {
+            let items = e.list().unwrap_or_else(|| vec![e.clone()]);
+            let numbers = items
+                .iter()
+                .filter_map(|n| Some((n.value.span(), read(n)?)));
+            out.extend(numbers);
+        };
+        if let Some(table) = self.table() {
+            for (kind, value) in table {
+                let items = value.list().unwrap_or_default();
+                match items.iter().filter_map(Entry::list).next() {
+                    Some(_) => items
+                        .iter()
+                        .filter_map(Entry::list)
+                        .for_each(|w| take(&w[0])),
+                    None if kind == "base" => take(&value),
+                    None => {}
+                }
+            }
+        } else if let Some(keys) = self.list().filter(|l| l[0].list().is_some()) {
+            let keys = keys.iter().filter_map(Entry::list);
+            keys.filter(|k| k.len() > 1).for_each(|k| take(&k[1]));
+        } else {
+            take(self);
+        }
+    }
+
     /// What the list holds, if it is a list with something in it.
     pub fn list(&self) -> Option<Vec<Entry<'a>>> {
         let list = self.value.get_ref().as_array()?;

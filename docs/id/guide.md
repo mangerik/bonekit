@@ -53,7 +53,7 @@ Pratinjau ini bagian dari addon, jadi bisa dipakai di proyek game mana pun. Untu
 
 ## Editor
 
-Program tersendiri yang memutar karakter tanpa Godot, dan tempat Anda menata sendinya dengan menyeretnya di atas gambar.
+Program tersendiri yang memutar karakter tanpa Godot, dan tempat Anda menata sendi dan posenya dengan menyeret.
 
 ![Editor dengan Kirana](../media/editor.webp)
 
@@ -103,6 +103,35 @@ Tekan **Joints**, atau tombol 2. Karakternya sekarang berdiri seperti yang Anda 
 
 Untuk memulai, buat karakter dengan `bonekit new hero`, gambar, lalu seret sendi bawaan templatnya ke tempatnya.
 
+### Mengatur pose dengan tangan
+
+Tekan **Pose**, atau tombol 3, pilih klip di kiri dan detik di dalam tanah. Karakternya diam di saat itu.
+
+![Memutar lengan Kirana di serangannya](../media/editor-pose.webp)
+
+| Pegang | lalu |
+|---|---|
+| Anggota badan, di mana saja sepanjang garisnya, atau tombol putih milik yang sedang dipilih | Ia berputar di sendinya |
+| Telapak, atau bagian mana pun dari kaki | Ia pergi ke tempat Anda menaruhnya, dan lututnya ikut |
+| Pin putih di batang tubuh | Seluruh badan bergeser |
+| **Face** | Membuka kartu untuk lirikan, kelopak, alis, mulut, dan pupil |
+
+Yang ditulis bergantung pada isi `character.toml`. Kartunya menyebutkan yang mana:
+
+| Di file Anda | Perubahan menulis |
+|---|---|
+| Kunci | Nilai kunci di detik itu. Di antara dua kunci dibuat kunci baru, dan kunci di sebelahnya tetap |
+| Satu angka untuk seluruh klip | Angka itu. *Key here* mengubahnya menjadi kunci |
+| Gelombang, misalnya `{ base = 8.0, sin = [...] }` | `base`-nya. Seluruh gerakannya bergeser dan tetap berayun |
+| Tidak ada, karena gerakannya bawaan | Gerakan bawaan itu sebagai satu baris di file Anda, dengan perubahan Anda di dalamnya |
+| Tidak ada sama sekali, di klip sekali jalan | Kunci yang berangkat dari pose di bawahnya, sampai ke pose Anda, lalu kembali |
+
+- Pose dari kunci sebelumnya berdiri samar di belakang karakter.
+- Tekan satu lapisan di dalam tanah untuk memilih yang digerakkannya. Menekan pin berpindah ke detiknya, dan Shift dengan tombol panah pindah ke kunci sebelum atau sesudahnya.
+- Di `[walk]` dan `[run]` kakinya melangkah sendiri. Pegang salah satu, dan kartunya menampilkan `stride`, `cycle`, dan `duty`.
+- *Remove key* menghapus kunci di detik itu. Bila yang terakhir hilang, barisnya ikut hilang dan gerakan bawaannya kembali.
+- Spasi memutar klipnya seperti di game: dengan langkah, rambut berayun, dan awal yang halus. Selama Anda mengatur pose, rambut dan kain menggantung seperti kata klipnya, tanpa berayun.
+
 ### Menyimpan
 
 Cmd+S di Mac, Ctrl+S di sistem lain, atau kata **Save**. Cmd+Z membatalkan satu seretan, Shift+Cmd+Z mengembalikannya, juga sesudah disimpan.
@@ -113,7 +142,7 @@ Editor hanya mengubah angka yang Anda geser. Komentar, urutan, dan spasi di `cha
 
 ### Yang tetap di file teks
 
-Menambah tulang dan bagian, titik-titik mata, gerakan, dan semua yang lain masih ditulis di `character.toml`. Tulis di penyunting teks mana pun, lalu simpan: panggungnya langsung menampilkannya.
+Menambah tulang dan bagian, titik-titik mata, angka-angka gelombang, `.show`, efek, dan semua yang lain masih ditulis di `character.toml`. Tulis di penyunting teks mana pun, lalu simpan: panggungnya langsung menampilkannya.
 
 ## Aturan drawing.svg
 

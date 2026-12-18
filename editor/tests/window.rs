@@ -85,6 +85,13 @@ impl Window {
         spot.unwrap_or_else(|| panic!("no point {joint}"))
     }
 
+    /// Where a limb can be taken.
+    fn limb(&self, name: &str) -> Pos2 {
+        let window = Rect::from_min_size(pos2(0.0, 0.0), vec2(1440.0, 900.0));
+        let spot = self.harness.state().limb(name, window);
+        spot.unwrap_or_else(|| panic!("no limb {name}"))
+    }
+
     /// Takes something with the pointer and moves it, in steps as a hand does, without letting go.
     fn pull(&mut self, from: Pos2, by: Vec2) {
         self.harness.hover_at(from);
@@ -293,6 +300,136 @@ fn shows_tips_and_bends_of_the_limb_in_hand() {
     window.release(root + vec2(30.0, 0.0));
     let lines = new_lines(&text, &window.text());
     assert!(lines[0].starts_with("origin = ") && lines[1].starts_with("root = "));
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+/// The lines that only the new text has.
+fn added(old: &str, new: &str) -> Vec<String> {
+    let old: Vec<&str> = old.lines().collect();
+    let lines = new.lines().filter(|l| !old.contains(l));
+    lines.map(String::from).collect()
+}
+
+#[test]
+fn poses_a_strike_by_hand() {
+    let folder = copy_of("kirana", "pose");
+    let text = std::fs::read_to_string(folder.join("character.toml")).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Pose");
+    window.press("attack");
+    // On a key of the near arm: its value changes, and its easing stays.
+    window.press("an_u");
+    window.harness.state_mut().seek(0.21);
+    window.run(2);
+    let arm = window.limb("an_u");
+    window.pull(arm, vec2(30.0, -60.0));
+    window.run(8);
+    window.picture("pose-drag");
+    window.release(arm + vec2(30.0, -60.0));
+    let lines = added(&text, &window.text());
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    let old = text.lines().filter(|l| l.starts_with("an_u = [[0.0"));
+    let old = old.filter(|l| l.contains("[0.21, -98.0")).count();
+    assert_eq!(old, 1, "the example has changed");
+    assert!(lines[0].starts_with("an_u = [[0.0, ") && lines[0].contains("[0.21, "));
+    assert!(!lines[0].contains("[0.21, -98.0") && lines[0].contains(", 1.4], [0.25, -72.0, 0.5]"));
+    window.command(Modifiers::COMMAND, Key::Z);
+    assert_eq!(window.text(), text);
+    // Between keys a new one is made. The foot goes where it is put, the knee follows.
+    window.harness.state_mut().seek(0.1);
+    window.run(2);
+    let foot = window.limb("lf");
+    window.pull(foot, vec2(-40.0, -50.0));
+    window.picture("pose-foot");
+    window.release(foot + vec2(-40.0, -50.0));
+    let lines = added(&text, &window.text());
+    assert!(
+        lines.len() == 1 && lines[0].starts_with("\"lf.foot\" = ["),
+        "{lines:?}"
+    );
+    assert!(lines[0].contains("[0.1, ["), "{lines:?}");
+    assert!(
+        window
+            .harness
+            .state()
+            .document()
+            .unwrap()
+            .problems
+            .is_empty()
+    );
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn turns_what_a_body_type_moves_into_lines_of_the_file() {
+    let folder = copy_of("_template", "builtin");
+    let text = std::fs::read_to_string(folder.join("character.toml")).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    window.key(Key::Num3);
+    window.press("idle");
+    // A wave of the body type: it shifts and goes on swinging.
+    let arm = window.limb("an_l");
+    window.pull(arm, vec2(40.0, 0.0));
+    window.release(arm + vec2(40.0, 0.0));
+    let lines = added(&text, &window.text());
+    assert_eq!(lines[0], "[idle]");
+    assert!(
+        lines.len() == 2 && lines[1].starts_with("an_l = { base = -"),
+        "{lines:?}"
+    );
+    assert!(lines[1].contains("sin = [[3.0, 2, 0.2]]"), "{lines:?}");
+    // Keys of the body type come along with all their neighbours.
+    window.press("hurt");
+    window.press("chest");
+    window.harness.state_mut().seek(0.0);
+    window.run(2);
+    let chest = window.limb("chest");
+    window.pull(chest, vec2(-30.0, 0.0));
+    window.release(chest + vec2(-30.0, 0.0));
+    let lines = added(&text, &window.text());
+    assert!(
+        lines.len() == 4 && lines[3].starts_with("chest = [[0.0, -"),
+        "{lines:?}"
+    );
+    assert!(
+        window
+            .harness
+            .state()
+            .document()
+            .unwrap()
+            .problems
+            .is_empty()
+    );
+    window.picture("pose-builtin");
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn sets_the_face_on_its_card() {
+    let folder = copy_of("jalak", "face");
+    let text = std::fs::read_to_string(folder.join("character.toml")).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Pose");
+    window.press("sing");
+    window.harness.state_mut().seek(0.7);
+    window.run(2);
+    window.press("Face");
+    let brow = window.harness.get_by_label("Eyebrows").rect();
+    window.pull(brow.center(), vec2(-40.0, 0.0));
+    window.picture("pose-face");
+    window.release(brow.center() - vec2(40.0, 0.0));
+    let lines = added(&text, &window.text());
+    assert!(
+        lines.len() == 1 && lines[0].starts_with("brow = ["),
+        "{lines:?}"
+    );
+    assert!(lines[0].contains("[0.7, -0."), "{lines:?}");
+    window.press("Remove key");
+    let left = added(&text, &window.text());
+    assert!(
+        left.len() == 1 && left[0].starts_with("mouth = "),
+        "{left:?}"
+    );
     std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
 }
 

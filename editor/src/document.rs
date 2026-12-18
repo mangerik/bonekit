@@ -26,18 +26,33 @@ pub struct Finished {
     pub bytes: Vec<u8>,
     /// The point of the drawing under the character, if it came from a drawing.
     pub origin: [f64; 2],
+    /// Clip, channel, and what the file would say if it wrote down what the body type does.
+    built_in: Vec<[String; 3]>,
 }
 
 impl Finished {
-    fn read(bytes: Vec<u8>, origin: [f64; 2]) -> Result<Finished, Vec<String>> {
+    fn read(
+        bytes: Vec<u8>,
+        origin: [f64; 2],
+        built_in: Vec<[String; 3]>,
+    ) -> Result<Finished, Vec<String>> {
         match Character::read(&bytes) {
             Ok(character) => Ok(Finished {
                 character,
                 bytes,
                 origin,
+                built_in,
             }),
             Err(e) => Err(vec![format!("The character file {e}")]),
         }
+    }
+}
+
+impl Finished {
+    pub fn built_in(&self, clip: &str, channel: &str) -> Option<&str> {
+        let mut all = self.built_in.iter();
+        all.find(|[a, b, _]| a == clip && b == channel)
+            .map(|[_, _, text]| &text[..])
     }
 }
 
@@ -191,7 +206,7 @@ impl Document {
             }
         }
         if let Origin::File = self.origin {
-            self.take(Finished::read(read.remove(0), [0.0; 2]));
+            self.take(Finished::read(read.remove(0), [0.0; 2], vec![]));
             return;
         }
         let [text, drawing] = [0, 1].map(|i| String::from_utf8(std::mem::take(&mut read[i])));
@@ -231,6 +246,28 @@ impl Document {
 
     pub fn in_gesture(&self) -> bool {
         self.gesture
+    }
+
+    /// The text as it was when the drag began, so that each step of a drag starts from there and none adds up.
+    pub fn before_gesture(&self) -> &str {
+        match self.past.last().filter(|_| self.gesture) {
+            Some(text) => text,
+            None => &self.text,
+        }
+    }
+
+    /// Whether the character on the stage is made from the text as it is now.
+    pub fn current(&self) -> bool {
+        self.worker.waiting == 0
+    }
+
+    /// The section of the file for a clip: own ones have "clip." before their name.
+    pub fn section_of(&self, clip: &str) -> String {
+        let own = format!("clip.{clip}");
+        match self.written.contains_key(&own) {
+            true => own,
+            false => clip.into(),
+        }
     }
 
     /// Takes a new text during a drag.
@@ -444,7 +481,7 @@ impl Worker {
                 let [name, data, drawing] = &job;
                 let result = bonekit_core::compile_text(name, data, drawing)
                     .map_err(|p| p.iter().map(ToString::to_string).collect())
-                    .and_then(|c| Finished::read(c.bytes, joints::origin(data)));
+                    .and_then(|c| Finished::read(c.bytes, joints::origin(data), c.built_in));
                 if outbox.send((done, result)).is_err() {
                     return;
                 }

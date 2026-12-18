@@ -24,6 +24,8 @@ pub struct Playback {
 pub struct Now {
     pub pose: Pose,
     pub playing: Option<(usize, f64)>,
+    /// Another pose behind it, shown faintly.
+    pub shadow: Option<Pose>,
 }
 
 impl Default for Playback {
@@ -80,6 +82,11 @@ impl Playback {
     pub fn seek(&mut self, c: &Character, second: f64) {
         self.seconds = second.clamp(0.0, self.length(c));
         self.playing = false;
+    }
+
+    /// Where a key can be: whole hundredths, as the file writes seconds.
+    pub fn second(&self, c: &Character) -> f64 {
+        (self.at(c) * 100.0).round() / 100.0
     }
 
     /// One tick on or back.
@@ -140,6 +147,7 @@ impl Playback {
         let now = Now {
             pose,
             playing: player.playing(c),
+            shadow: None,
         };
         self.poses = Some(poses);
         now

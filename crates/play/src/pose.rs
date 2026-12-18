@@ -377,6 +377,21 @@ impl Character {
         self.bend_leg(pose, leg, foot);
     }
 
+    /// The value of a channel in a clip by itself. One-shots lie over the first moment of idle.
+    pub fn value(&self, clip: usize, channel: usize, time: f64) -> Two {
+        let at = |clip: &Clip, time| {
+            let track = clip.tracks.iter().find(|t| t.channel == channel);
+            track.map(|t| t.at(time, clip.length, clip.looped))
+        };
+        let this = &self.clips[clip];
+        let idle = || {
+            let idle = self.clip("idle").filter(|_| this.action.is_some());
+            idle.and_then(|i| at(&self.clips[i], 0.0))
+        };
+        let rest = self.channels[channel].rest;
+        at(this, time).or_else(idle).unwrap_or(rest)
+    }
+
     /// Moves one thing towards a value as clips give it, all the way if `weight` is 1.
     pub fn set(&self, pose: &mut Pose, slot: Slot, v: Two, weight: f64) {
         let mix = |old: &mut f64, new: f64| *old += (new - *old) * weight;
@@ -424,6 +439,11 @@ impl Character {
     /// A clip by itself: looping clips alone, one-shots at full strength over the first moment of idle.
     /// Without what depends on the moments before: chains that swing and feet that hold their place.
     pub fn pose(&self, clip: usize, time: f64) -> Pose {
+        self.pose_with(clip, time, &[])
+    }
+
+    /// The same with some channels held at a value, as while a hand moves them.
+    pub fn pose_with(&self, clip: usize, time: f64, held: &[(usize, Two)]) -> Pose {
         let clip = &self.clips[clip];
         let mut pose = self.rest();
         if clip.action.is_some() {
@@ -431,6 +451,9 @@ impl Character {
             self.lay(&mut pose, idle, 0.0, |_| 1.0);
         }
         self.lay(&mut pose, clip, time, |_| 1.0);
+        for (channel, value) in held {
+            self.set(&mut pose, self.channels[*channel].slot, *value, 1.0);
+        }
         if let Some((cycle, _)) = self.gait(&clip.name) {
             self.take_steps(&mut pose, time / cycle, clip.name == "run");
         }

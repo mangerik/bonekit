@@ -1,0 +1,960 @@
+//! The mode in which the character is posed by hand: bones turn, feet and trunk move, the face is set on a card. Every
+//! change goes into the text of the file at the second that is shown.
+
+use std::f32::consts::PI;
+
+use bonekit_play::{Character, Pose, Slot, stays};
+use eframe::egui::{
+    Align2, Color32, CursorIcon, Key, Modifiers, Painter, Pos2, Rect, Response, Sense, Shape,
+    Stroke, Ui, Vec2, pos2, vec2,
+};
+use kurbo::{Affine, Vec2 as Way};
+
+use crate::document::{Document, Finished};
+use crate::look::{self, BLACK, INK, PALE, PIN, SHEET, SOIL, TEXT};
+use crate::motion::{self, Form, Spot, Start};
+use crate::stage::Place;
+
+const REACH: f32 = 15.0;
+const CARD: f32 = 264.0;
+const FACE: [(&str, &str, [f64; 2]); 5] = [
+    ("lid", "Lids", [0.0, 1.0]),
+    ("lid_bend", "Smile in them", [0.0, 1.0]),
+    ("brow", "Eyebrows", [-1.0, 1.0]),
+    ("mouth", "Mouth", [0.0, 1.0]),
+    ("pupil", "Pupils", [0.5, 1.5]),
+];
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Pick {
+    Bone(String),
+    Foot(String),
+    Face,
+}
+
+/// What the hand does with what it holds.
+#[derive(Clone, Copy, PartialEq)]
+enum Grip {
+    Turn,
+    Move,
+}
+
+struct Held {
+    grip: Grip,
+    /// Values of the channel when the hand took it.
+    start: Vec<f64>,
+    press: Pos2,
+    /// For turning: where the pointer was last, and how far it has come around.
+    last: f32,
+    turned: f32,
+}
+
+/// What a channel had when a change of it began.
+struct Before {
+    channel: String,
+    clip: usize,
+    second: f64,
+    values: Vec<f64>,
+    rest: Vec<f64>,
+    built_in: Option<String>,
+}
+
+#[derive(Default)]
+pub struct Hand {
+    pub chosen: Option<Pick>,
+    held: Option<Held>,
+    /// What the hand did and the compiler has not seen yet.
+    over: Vec<(usize, [f64; 2])>,
+    before: Option<Before>,
+    /// From each joint to the end of its bone, for one version of the character.
+    ends: Vec<Way>,
+    version: u64,
+}
+
+/// The clip and the second that is worked on.
+#[derive(Clone, Copy)]
+pub struct Moment<'a> {
+    pub finished: &'a Finished,
+    pub clip: usize,
+    pub second: f64,
+}
+
+impl<'a> Moment<'a> {
+    fn c(&self) -> &'a Character {
+        &self.finished.character
+    }
+
+    pub fn name(&self) -> &'a str {
+        &self.c().clips[self.clip].name
+    }
+
+    /// The channels that the file calls by this name: one, or one per bone of a chain.
+    fn channels(&self, name: &str) -> Vec<usize> {
+        let c = self.c();
+        let find = |name: &str| c.channels.iter().position(|x| x.name == name);
+        match c.file.head.chains.iter().find(|x| x.name == name) {
+            Some(chain) => chain.bones.iter().filter_map(|b| find(b)).collect(),
+            None => find(name).into_iter().collect(),
+        }
+    }
+
+    /// All numbers the file would write for a channel at this second.
+    fn values(&self, name: &str, over: &[(usize, [f64; 2])]) -> Vec<f64> {
+        let channels = self.channels(name);
+        let mut out = vec![];
+        for i in channels {
+            let held = over.iter().find(|o| o.0 == i).map(|o| o.1);
+            let value = held.unwrap_or_else(|| self.c().value(self.clip, i, self.second));
+            let count = if self.c().channels[i].two { 2 } else { 1 };
+            out.extend(&value[..count]);
+        }
+        out
+    }
+}
+
+impl Hand {
+    pub fn refresh(&mut self, finished: &Finished, version: u64, current: bool) {
+        if self.version != version {
+            self.version = version;
+            self.ends = ends(&finished.character);
+        }
+        if current && self.held.is_none() {
+            self.over.clear();
+        }
+    }
+
+    /// The channel whose keys belong to what is chosen.
+    pub fn channel(&self, c: &Character) -> Option<String> {
+        self.channels(c).into_iter().next()
+    }
+
+    /// All channels of what is chosen, the most important first.
+    fn channels(&self, c: &Character) -> Vec<String> {
+        let known = |name: &String| {
+            c.channels.iter().any(|x| x.name == *name)
+                || c.file.head.chains.iter().any(|x| x.name == *name)
+        };
+        let names: Vec<String> = match &self.chosen {
+            None => vec![],
+            Some(Pick::Bone(name)) => {
+                let chains = &c.file.head.chains;
+                let chain = chains.iter().find(|x| x.bones.contains(name));
+                let own = chain.map_or(name, |x| &x.name).clone();
+                match is_trunk(c, name) {
+                    true => vec![own, format!("{name}.pos"), "root.scale".into()],
+                    false => vec![own],
+                }
+            }
+            Some(Pick::Foot(leg)) => vec![format!("{leg}.foot"), format!("{leg}.roll")],
+            Some(Pick::Face) => {
+                let values = FACE.iter().map(|f| f.0.to_string());
+                ["look".to_string()].into_iter().chain(values).collect()
+            }
+        };
+        names.into_iter().filter(known).collect()
+    }
+
+    /// Chooses what a layer of the timeline moves.
+    pub fn choose_layer(&mut self, c: &Character, layer: &str) {
+        let bone = layer.split('.').next().unwrap_or(layer);
+        let chain = c.file.head.chains.iter().find(|x| x.name == layer);
+        self.chosen = if let Some(chain) = chain {
+            chain.bones.first().cloned().map(Pick::Bone)
+        } else if c.legs.iter().any(|l| l.name == bone) {
+            Some(Pick::Foot(bone.into()))
+        } else if layer == "root.scale" {
+            let trunk = (0..c.parents.len()).find(|i| c.parents[*i] == Some(0));
+            trunk.map(|i| Pick::Bone(c.file.head.bones[i].name.clone()))
+        } else if c.bone(bone).is_some() {
+            Some(Pick::Bone(bone.into()))
+        } else {
+            let face = layer == "look" || FACE.iter().any(|f| f.0 == layer);
+            face.then_some(Pick::Face)
+        };
+    }
+
+    pub fn pose(&self, at: Moment) -> Pose {
+        at.c().pose_with(at.clip, at.second, &self.over)
+    }
+
+    /// What lies under the pointer, and what pulling there would do.
+    fn under(&self, at: Pos2, moment: Moment, pose: &Pose, place: Place) -> Option<(Pick, Grip)> {
+        let c = moment.c();
+        let placed = c.placed(pose);
+        if let Some(Pick::Bone(name)) = &self.chosen
+            && let Some(i) = c.bone(name)
+            && self.ring(i, &placed, place).1.distance(at) < REACH
+        {
+            return Some((Pick::Bone(name.clone()), Grip::Turn));
+        }
+        for (leg, foot) in c.legs.iter().zip(&pose.feet) {
+            if place.posed(foot.at).distance(at) < REACH {
+                return Some((Pick::Foot(leg.name.clone()), Grip::Move));
+            }
+        }
+        let names = |i: usize| c.file.head.bones[i].name.clone();
+        let trunk = (0..c.parents.len()).find(|i| c.parents[*i] == Some(0));
+        if let Some(i) = trunk
+            && place.posed(placed[i].translation()).distance(at) < 11.0
+        {
+            return Some((Pick::Bone(names(i)), Grip::Move));
+        }
+        let mut nearest: Option<(f32, usize)> = None;
+        for i in (0..c.parents.len()).filter(|i| self.can_turn(c, pose, *i)) {
+            let [a, b] = self.segment(i, &placed, place);
+            let along = ((at - a).dot(b - a) / (b - a).length_sq().max(1.0)).clamp(0.0, 1.0);
+            let far = (a + (b - a) * along).distance(at);
+            // Close to a joint it is the bone that ends there which is meant: it can be pulled, the other one hardly.
+            let cost = far + 7.0 * (1.0 - along);
+            if far < REACH && nearest.is_none_or(|n| cost < n.0) {
+                nearest = Some((cost, i));
+            }
+        }
+        let i = nearest?.1;
+        let leg = c.legs.iter().find(|l| l.bones.contains(&i));
+        Some(match leg {
+            Some(leg) => (Pick::Foot(leg.name.clone()), Grip::Move),
+            None => (Pick::Bone(names(i)), Grip::Turn),
+        })
+    }
+
+    /// Root only squashes, and what is hidden cannot be taken.
+    fn can_turn(&self, c: &Character, pose: &Pose, i: usize) -> bool {
+        if c.parents[i].is_none() || c.parents.contains(&Some(i)) {
+            return c.parents[i].is_some();
+        }
+        let skins = c.skins.iter();
+        let mut own = skins
+            .filter(|s| s.weights.iter().any(|w| w.0 == i))
+            .peekable();
+        own.peek().is_none() || own.any(|s| s.switch.is_none_or(|part| pose.shown[part]))
+    }
+
+    fn segment(&self, i: usize, placed: &[Affine], place: Place) -> [Pos2; 2] {
+        let end = placed[i] * self.ends[i].to_point();
+        [placed[i].translation(), end.to_vec2()].map(|p| place.posed(p))
+    }
+
+    /// The joint and the knob that turns the bone around it.
+    fn ring(&self, i: usize, placed: &[Affine], place: Place) -> (Pos2, Pos2) {
+        let [a, b] = self.segment(i, placed, place);
+        let way = b - a;
+        let long = way.length().max(1.0);
+        (a, a + way / long * long.clamp(58.0, 170.0))
+    }
+
+    /// Where a limb or a foot can be taken.
+    pub fn grip(&self, name: &str, at: Moment, place: Place) -> Option<Pos2> {
+        let (c, pose) = (at.c(), self.pose(at));
+        if let Some(i) = c.legs.iter().position(|l| l.name == name) {
+            return Some(place.posed(pose.feet[i].at));
+        }
+        let [a, b] = self.segment(c.bone(name)?, &c.placed(&pose), place);
+        Some(a + (b - a) * 0.7)
+    }
+
+    /// Whether the hand is on something, so that the view stays where it is.
+    pub fn holds(&self, ui: &Ui, at: Moment, place: Place) -> bool {
+        let pointer = ui.input(|i| i.pointer.press_origin().or(i.pointer.latest_pos()));
+        let pose = self.pose(at);
+        self.held.is_some() || pointer.is_some_and(|p| self.under(p, at, &pose, place).is_some())
+    }
+
+    pub fn interact(
+        &mut self,
+        ui: &Ui,
+        stage: &Response,
+        place: Place,
+        at: Moment,
+        document: &mut Document,
+    ) {
+        let (press, latest, alt) = ui.input(|i| {
+            (
+                i.pointer.press_origin(),
+                i.pointer.latest_pos(),
+                i.modifiers.alt,
+            )
+        });
+        let c = at.c();
+        let pose = self.pose(at);
+        let down = stage.is_pointer_button_down_on();
+        if let Some(p) = stage.hover_pos().filter(|_| !down)
+            && let Some((_, grip)) = self.under(p, at, &pose, place)
+        {
+            ui.set_cursor_icon(match grip {
+                Grip::Turn => CursorIcon::Grab,
+                Grip::Move => CursorIcon::Move,
+            });
+        }
+        if down && self.held.is_none() {
+            let found = press.and_then(|p| Some((self.under(p, at, &pose, place)?, p)));
+            if let Some(((pick, grip), p)) = found {
+                self.chosen = Some(pick);
+                let steps =
+                    matches!(self.chosen, Some(Pick::Foot(_))) && c.gait(at.name()).is_some();
+                if let Some(channel) = self.held_channel(c, grip).filter(|_| !steps) {
+                    let pivot = self.pivot(c, &pose, place);
+                    self.held = Some(Held {
+                        grip,
+                        start: at.values(&channel, &self.over),
+                        press: p,
+                        last: (p - pivot).angle(),
+                        turned: 0.0,
+                    });
+                }
+            }
+        } else if stage.clicked() && self.held.is_none() {
+            let nothing = stage
+                .interact_pointer_pos()
+                .is_none_or(|p| self.under(p, at, &pose, place).is_none());
+            if nothing {
+                self.chosen = None;
+            }
+        }
+        let pivot = self.pivot(c, &pose, place);
+        let Some(held) = &mut self.held else { return };
+        ui.set_cursor_icon(CursorIcon::Grabbing);
+        let grip = held.grip;
+        if let Some(p) = latest.filter(|_| stage.dragged()) {
+            let grain = if alt { 10.0 } else { 1.0 };
+            let snap = |x: f64| (x * grain).round() / grain;
+            let mut values = held.start.clone();
+            match grip {
+                Grip::Turn => {
+                    let now = (p - pivot).angle();
+                    held.turned += (now - held.last + 3.0 * PI).rem_euclid(2.0 * PI) - PI;
+                    held.last = now;
+                    let by = f64::from(held.turned.to_degrees());
+                    let part = self.part(c);
+                    values[part] = snap(values[part] + by);
+                }
+                Grip::Move => {
+                    let by = (p - held.press) / place.scale;
+                    values[0] = snap(values[0] + f64::from(by.x));
+                    values[1] = snap(values[1] + f64::from(by.y));
+                }
+            }
+            if let Some(channel) = self.held_channel(c, grip) {
+                self.write(at, &channel, values, usize::from(alt), document);
+            }
+        }
+        if !down {
+            self.held = None;
+            document.end_gesture();
+        }
+    }
+
+    fn held_channel(&self, c: &Character, grip: Grip) -> Option<String> {
+        let all = self.channels(c);
+        match (&self.chosen, grip) {
+            (Some(Pick::Bone(name)), Grip::Move) => {
+                let pos = format!("{name}.pos");
+                all.into_iter().find(|n| *n == pos)
+            }
+            _ => all.into_iter().next(),
+        }
+    }
+
+    /// Which number of its channel the chosen bone is: its place in the chain.
+    fn part(&self, c: &Character) -> usize {
+        let Some(Pick::Bone(name)) = &self.chosen else {
+            return 0;
+        };
+        let mut chains = c.file.head.chains.iter();
+        chains
+            .find_map(|x| x.bones.iter().position(|b| b == name))
+            .unwrap_or(0)
+    }
+
+    fn pivot(&self, c: &Character, pose: &Pose, place: Place) -> Pos2 {
+        let Some(Pick::Bone(name)) = &self.chosen else {
+            return Pos2::ZERO;
+        };
+        let bone = c.bone(name).map(|i| c.placed(pose)[i].translation());
+        bone.map_or(Pos2::ZERO, |p| place.posed(p))
+    }
+
+    /// Writes new values into the file, and shows them before the compiler has them.
+    fn write(
+        &mut self,
+        at: Moment,
+        channel: &str,
+        values: Vec<f64>,
+        fine: usize,
+        document: &mut Document,
+    ) {
+        self.put(at, channel, values, fine, false, document);
+    }
+
+    fn put(
+        &mut self,
+        at: Moment,
+        channel: &str,
+        values: Vec<f64>,
+        fine: usize,
+        key: bool,
+        document: &mut Document,
+    ) {
+        let c = at.c();
+        let clip = &c.clips[at.clip];
+        let channels = at.channels(channel);
+        let Some(first) = channels.first() else {
+            return;
+        };
+        let section = document.section_of(at.name());
+        let digits = match c.channels[*first].slot {
+            Slot::Face(_) => 2,
+            _ if channel.ends_with(".scale") => 2,
+            // Files write angles with a point, distances and lists of angles without one.
+            Slot::Bone(..) | Slot::Foot(..) if values.len() == 1 => 1,
+            _ => fine,
+        };
+        let spot = Spot {
+            clip: &section,
+            channel,
+            part: self.part(c),
+            digits,
+        };
+        // Every step of a drag starts from the text and the values before it, because the character is compiled again in
+        // between. Something else is another step to undo.
+        let same = |b: &Before| b.channel == channel && b.clip == at.clip && b.second == at.second;
+        let goes_on = document.in_gesture() && self.before.as_ref().is_some_and(same);
+        if key || !goes_on {
+            if !key {
+                document.end_gesture();
+            }
+            let values = at.values(channel, &self.over);
+            let resting = |i: &usize| {
+                let (rest, two) = (c.channels[*i].rest, c.channels[*i].two);
+                rest[..if two { 2 } else { 1 }].to_vec()
+            };
+            let rest = match motion::form(&document.text, spot) {
+                Form::Absent if !clip.looped => values.clone(),
+                _ => channels.iter().flat_map(resting).collect(),
+            };
+            let built_in = at.finished.built_in(&section, channel);
+            self.before = Some(Before {
+                channel: channel.into(),
+                clip: at.clip,
+                second: at.second,
+                values,
+                rest,
+                built_in: built_in.map(String::from),
+            });
+        }
+        let before = self.before.as_ref().expect("set above");
+        let start = Start {
+            built_in: before.built_in.as_deref(),
+            rest: &before.rest,
+            length: clip.length,
+            looped: clip.looped,
+            holds: stays(clip),
+        };
+        let new = match key {
+            true => motion::add_key(&document.text, spot, at.second, &values, &start),
+            false => {
+                let text = document.before_gesture();
+                motion::set(text, spot, at.second, &before.values, &values, &start)
+            }
+        };
+        let Some(new) = new else { return };
+        let mut numbers = values.into_iter();
+        for i in channels {
+            let mut value = [numbers.next().unwrap_or(0.0), 0.0];
+            if c.channels[i].two {
+                value[1] = numbers.next().unwrap_or(0.0);
+            }
+            self.over.retain(|o| o.0 != i);
+            self.over.push((i, value));
+        }
+        document.drag(new);
+    }
+}
+
+fn is_trunk(c: &Character, bone: &str) -> bool {
+    c.bone(bone).is_some_and(|i| c.parents[i] == Some(0))
+}
+
+/// Where each bone ends: at the joint that goes on in its direction, or where what hangs on it reaches farthest.
+fn ends(c: &Character) -> Vec<Way> {
+    let mut out: Vec<Way> = vec![];
+    for i in 0..c.joints.len() {
+        let here = c.joints[i];
+        let from = c.parents[i].map_or(Way::new(0.0, -1.0), |p| here - c.joints[p]);
+        let straight = |w: &Way| w.dot(from) / (w.hypot() * from.hypot()).max(1e-6);
+        let children = (0..c.joints.len()).filter(|j| c.parents[*j] == Some(i));
+        let ways = children
+            .map(|j| c.joints[j] - here)
+            .filter(|w| w.hypot() > 6.0);
+        let next = ways.max_by(|a, b| straight(a).total_cmp(&straight(b)));
+        let tip = || {
+            let chains = c.chains.iter();
+            let mut last = chains.filter(|x| x.bones.last() == Some(&i));
+            last.find_map(|x| x.tips.last().copied())
+        };
+        let farthest = || {
+            let mut best = Way::ZERO;
+            for skin in &c.skins {
+                for (_, first, values) in skin.weights.iter().filter(|w| w.0 == i) {
+                    for (n, _) in values.iter().enumerate().filter(|(_, w)| **w > 0.5) {
+                        let p = skin.mesh.points[first + n];
+                        let way = Way::new(p[0].into(), p[1].into()) - here;
+                        if way.hypot() > best.hypot() {
+                            best = way;
+                        }
+                    }
+                }
+            }
+            (best.hypot() > 6.0).then_some(best)
+        };
+        let end = next.or_else(tip).or_else(farthest);
+        out.push(end.unwrap_or(Way::new(0.0, 40.0)));
+    }
+    out
+}
+
+// --- drawing -----------------------------------------------------------------
+
+impl Hand {
+    pub fn draw(&self, ui: &Ui, sky: Rect, place: Place, at: Moment, pose: &Pose) {
+        let p = ui.painter().with_clip_rect(sky);
+        let c = at.c();
+        let placed = c.placed(pose);
+        let hover = ui.input(|i| i.pointer.hover_pos());
+        let hover = hover.filter(|p| sky.contains(*p) && self.held.is_none());
+        let hover = hover.and_then(|p| self.under(p, at, pose, place));
+        let legs: Vec<usize> = c.legs.iter().flat_map(|l| l.bones).collect();
+        let turns = (0..c.parents.len()).filter(|i| self.can_turn(c, pose, *i));
+        let turns: Vec<usize> = turns.filter(|i| !legs.contains(i)).collect();
+        let name = |i: usize| &c.file.head.bones[i].name;
+        for (color, width) in [(INK, 5.0), (SHEET, 2.0)] {
+            for i in &turns {
+                p.line_segment(self.segment(*i, &placed, place), Stroke::new(width, color));
+            }
+            for leg in &c.legs {
+                let joints = leg.bones.map(|i| place.posed(placed[i].translation()));
+                p.line(joints.to_vec(), Stroke::new(width, color));
+            }
+        }
+        for i in &turns {
+            let at = place.posed(placed[*i].translation());
+            let trunk = c.parents[*i] == Some(0);
+            look::pin(
+                &p,
+                at,
+                if trunk { 7.0 } else { 4.0 },
+                if trunk { SHEET } else { PIN },
+            );
+        }
+        for (leg, foot) in c.legs.iter().zip(&pose.feet) {
+            let on = self.chosen == Some(Pick::Foot(leg.name.clone()));
+            let way = Vec2::angled(foot.angle as f32) * if on { 17.0 } else { 12.0 };
+            let at = place.posed(foot.at);
+            p.line_segment([at - way, at + way], Stroke::new(10.0, INK));
+            let color = if on { PIN } else { SHEET };
+            p.line_segment([at - way, at + way], Stroke::new(5.0, color));
+        }
+        if let Some((Pick::Bone(bone), grip)) = &hover
+            && let Some(i) = c.bone(bone)
+        {
+            let line = self.segment(i, &placed, place);
+            p.line_segment(line, Stroke::new(9.0, INK));
+            p.line_segment(line, Stroke::new(5.0, PIN));
+            let spot = line[usize::from(*grip == Grip::Turn)] + vec2(14.0, -12.0);
+            look::tag(&p, spot, Align2::LEFT_BOTTOM, name(i));
+        }
+        if let Some((Pick::Foot(leg), _)) = &hover
+            && let Some(i) = c.legs.iter().position(|l| l.name == *leg)
+        {
+            let spot = place.posed(pose.feet[i].at) + vec2(18.0, -10.0);
+            look::tag(&p, spot, Align2::LEFT_BOTTOM, leg);
+        }
+        if let Some(Pick::Bone(bone)) = &self.chosen
+            && let Some(i) = c.bone(bone)
+        {
+            self.draw_ring(&p, at, i, &placed, place);
+        }
+    }
+
+    /// The arc, the knob and the angle of the bone in hand.
+    fn draw_ring(&self, p: &Painter, at: Moment, i: usize, placed: &[Affine], place: Place) {
+        let c = at.c();
+        let (joint, knob) = self.ring(i, placed, place);
+        let way = knob - joint;
+        let line = self.segment(i, placed, place);
+        p.line_segment(line, Stroke::new(8.0, INK));
+        p.line_segment(line, Stroke::new(4.0, PIN));
+        let arc = |k: i32| joint + way.length() * Vec2::angled(way.angle() + 0.7 * k as f32 / 20.0);
+        let arc: Vec<Pos2> = (-20..=20).map(arc).collect();
+        p.add(Shape::line(arc.clone(), Stroke::new(6.0, INK)));
+        p.add(Shape::line(arc, Stroke::new(2.6, SHEET)));
+        p.line_segment([joint, knob], Stroke::new(2.0, INK));
+        look::pin(p, joint, 8.0, PIN);
+        look::pin(p, knob, 9.5, SHEET);
+        if let Some(channel) = self.channel(c) {
+            let values = at.values(&channel, &self.over);
+            if let Some(angle) = values.get(self.part(c)) {
+                let spot = knob + way.normalized() * 34.0;
+                let text = format!("{}°", (angle * 10.0).round() / 10.0);
+                look::tag(p, spot, Align2::CENTER_CENTER, &text);
+            }
+        }
+    }
+
+    pub fn card(&mut self, ui: &mut Ui, sky: Rect, at: Moment, document: &mut Document) {
+        let Some(chosen) = self.chosen.clone() else {
+            return;
+        };
+        let c = at.c();
+        let channels = self.channels(c);
+        let Some(main) = channels.first().cloned() else {
+            return;
+        };
+        let section = document.section_of(at.name());
+        let spot = |channel: &'_ str| -> (Form, Option<f64>) {
+            let spot = Spot {
+                clip: &section,
+                channel,
+                part: self.part(c),
+                digits: 0,
+            };
+            let form = motion::form(&document.text, spot);
+            (form, motion::key_at(&document.text, spot, at.second))
+        };
+        let gait = matches!(chosen, Pick::Foot(_)) && c.gait(at.name()).is_some();
+        let built_in = at.finished.built_in(&section, &main).is_some();
+        let about = match spot(&main) {
+            _ if gait => "It steps by itself. These numbers set how.",
+            _ if chosen == Pick::Face => "Every change is a key at this second.",
+            (Form::Absent, _) if built_in => "Built in. A change writes it into your file.",
+            (Form::Absent, _) => "Not moved in this clip so far.",
+            (Form::Fixed, _) => "One value for the whole clip.",
+            (Form::Waves, _) => "A wave. A change shifts all of it.",
+            (Form::Keys, Some(_)) => "On a key of your file.",
+            (Form::Keys, None) => "Between keys. A change makes a new one.",
+        };
+        let keyed: Vec<String> = channels
+            .iter()
+            .filter(|n| spot(n).1.is_some())
+            .cloned()
+            .collect();
+        let can_key = !gait && !matches!(spot(&main), (Form::Waves, _));
+        let title = match &chosen {
+            Pick::Bone(name) => name.clone(),
+            Pick::Foot(leg) => format!("foot {leg}"),
+            Pick::Face => "Face".into(),
+        };
+        let rows = self.rows(c, &chosen, &channels, gait);
+        let pad = if chosen == Pick::Face { 98.0 } else { 0.0 };
+        let button = if can_key { 50.0 } else { 0.0 };
+        let high = 96.0 + pad + 36.0 * rows.len() as f32 + button;
+        let corner = pos2(sky.right() - 28.0 - CARD, sky.top() + 72.0);
+        let r = Rect::from_min_size(corner, vec2(CARD, high));
+        ui.interact(r, ui.scope_id().with("pose card"), Sense::click_and_drag());
+        look::card(ui.painter(), r);
+        let p = ui.painter();
+        let left = r.left() + 20.0;
+        let top = pos2(left, r.top() + 14.0);
+        look::text(p, top, Align2::LEFT_TOP, &title, BLACK, 23.0, INK);
+        let under = pos2(left, r.top() + 46.0);
+        look::text(p, under, Align2::LEFT_TOP, about, TEXT, 13.5, SOIL);
+        let mut y = r.top() + 76.0;
+        if pad > 0.0 {
+            let pad = Rect::from_min_size(pos2(left, y), vec2(CARD - 40.0, 88.0));
+            self.look_pad(ui, pad, at, document);
+            y += 98.0;
+        }
+        let mut done = false;
+        for row in rows {
+            let place = Rect::from_min_size(pos2(left, y), vec2(CARD - 40.0, 30.0));
+            done |= self.row(ui, place, &row, at, document);
+            y += 36.0;
+        }
+        if done {
+            document.end_gesture();
+        }
+        if can_key {
+            let place = Rect::from_min_size(pos2(left, y + 4.0), vec2(CARD - 40.0, 38.0));
+            let on = !keyed.is_empty();
+            let name = if on { "Remove key" } else { "Key here" };
+            if look::button(ui, place, name, !on) {
+                document.end_gesture();
+                match on {
+                    true => self.remove(at, &keyed, &section, document),
+                    false => {
+                        for channel in channels.iter().take(if pad > 0.0 { 9 } else { 2 }) {
+                            let values = at.values(channel, &self.over);
+                            self.put(at, channel, values, 0, true, document);
+                        }
+                    }
+                }
+                document.end_gesture();
+            }
+        }
+    }
+
+    fn remove(&mut self, at: Moment, channels: &[String], section: &str, document: &mut Document) {
+        let mut text = document.text.clone();
+        for channel in channels {
+            let spot = Spot {
+                clip: section,
+                channel,
+                part: self.part(at.c()),
+                digits: 0,
+            };
+            text = motion::remove_key(&text, spot, at.second).unwrap_or(text);
+        }
+        self.over.clear();
+        document.edit(text);
+    }
+
+    fn rows(&self, c: &Character, chosen: &Pick, channels: &[String], gait: bool) -> Vec<Row> {
+        let has = |name: &str| channels.iter().any(|n| n == name);
+        let number = |label, channel: &str, part, digits| Row {
+            label,
+            channel: channel.into(),
+            part,
+            kind: RowKind::Number(digits),
+        };
+        match chosen {
+            Pick::Face => {
+                let row = |(channel, label, range): (&str, &'static str, [f64; 2])| Row {
+                    label,
+                    channel: channel.into(),
+                    part: 0,
+                    kind: RowKind::Slider(range),
+                };
+                FACE.into_iter().map(row).collect()
+            }
+            Pick::Foot(_) if gait => {
+                let row = |(label, name): (&'static str, &str)| Row {
+                    label,
+                    channel: name.into(),
+                    part: 0,
+                    kind: RowKind::Setting,
+                };
+                let names = [
+                    ("Stride", "stride"),
+                    ("Seconds", "cycle"),
+                    ("On the ground", "duty"),
+                ];
+                names.into_iter().map(row).collect()
+            }
+            Pick::Foot(leg) => vec![
+                number("Across", &format!("{leg}.foot"), 0, 0),
+                number("Down", &format!("{leg}.foot"), 1, 0),
+                number("Roll", &format!("{leg}.roll"), 0, 0),
+            ],
+            Pick::Bone(name) => {
+                let mut out = vec![number("Angle", &channels[0], self.part(c), 0)];
+                let pos = format!("{name}.pos");
+                if has(&pos) {
+                    out.push(number("Across", &pos, 0, 0));
+                    out.push(number("Down", &pos, 1, 0));
+                }
+                if has("root.scale") {
+                    out.push(number("Wide", "root.scale", 0, 2));
+                    out.push(number("High", "root.scale", 1, 2));
+                }
+                out
+            }
+        }
+    }
+
+    /// True when a change has come to its end.
+    fn row(
+        &mut self,
+        ui: &mut Ui,
+        place: Rect,
+        row: &Row,
+        at: Moment,
+        document: &mut Document,
+    ) -> bool {
+        let mut values = match row.kind {
+            RowKind::Setting => vec![at.setting(&row.channel)],
+            _ => at.values(&row.channel, &self.over),
+        };
+        let Some(old) = values.get(row.part).copied() else {
+            return false;
+        };
+        let mut new = old;
+        let response = match row.kind {
+            RowKind::Number(digits) => {
+                // Shown as the file will say it, not with the digits of something in between.
+                let grain = 10f64.powi(digits.max(1) as i32);
+                new = (old * grain).round() / grain;
+                let shown = new;
+                let response = look::number(ui, place, row.label, &mut new, digits.max(1));
+                if new == shown {
+                    new = old;
+                }
+                response
+            }
+            RowKind::Slider(range) => slider(ui, place, row.label, &mut new, range),
+            RowKind::Setting => look::number(ui, place, row.label, &mut new, 2),
+        };
+        if new != old {
+            if let RowKind::Setting = row.kind {
+                let section = document.section_of(at.name());
+                let built_in = at.finished.built_in(&section, &row.channel);
+                let text = motion::setting(&document.text, &section, &row.channel, new, built_in);
+                document.drag(text.unwrap_or_else(|| document.text.clone()));
+            } else {
+                values[row.part] = new;
+                self.write(at, &row.channel, values, 1, document);
+            }
+        }
+        response.drag_stopped() || response.lost_focus() || response.clicked()
+    }
+
+    /// Where the eyes look and the head turns: two numbers at once.
+    fn look_pad(&mut self, ui: &Ui, r: Rect, at: Moment, document: &mut Document) {
+        let values = at.values("look", &self.over);
+        let &[x, y] = &values[..] else { return };
+        let response = ui.interact(r, ui.scope_id().with("look"), Sense::click_and_drag());
+        let inner = r.shrink2(vec2(14.0, 12.0));
+        let p = ui.painter();
+        p.rect_filled(r, 12.0, PALE);
+        let line = Stroke::new(1.5, SHEET);
+        p.hline(inner.x_range(), inner.center().y, line);
+        p.vline(inner.center().x, inner.y_range(), line);
+        let corner = r.left_top() + vec2(10.0, 6.0);
+        look::text(p, corner, Align2::LEFT_TOP, "Looks here", TEXT, 13.5, SOIL);
+        let half = inner.size() / 2.0;
+        let spot = inner.center() + vec2(x as f32, y as f32) * half;
+        look::pin(p, spot, 8.0, PIN);
+        look::focus(p, &response, r, 12.0);
+        let response = response.on_hover_cursor(CursorIcon::Grab);
+        let moved = response.dragged() || response.clicked();
+        if let Some(to) = response.interact_pointer_pos().filter(|_| moved) {
+            let to = (to - inner.center()) / half;
+            let snap = |n: f32| (f64::from(n.clamp(-1.0, 1.0)) * 20.0).round() / 20.0;
+            self.write(at, "look", vec![snap(to.x), snap(to.y)], 2, document);
+        }
+        if response.drag_stopped() || response.clicked() {
+            document.end_gesture();
+        }
+    }
+
+    pub fn keys(&mut self, ui: &Ui, at: Moment) -> Option<f64> {
+        if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+            self.chosen = None;
+        }
+        // To the key before or after, of what is chosen or of anything.
+        let pressed = |key| ui.input_mut(|i| i.consume_key(Modifiers::SHIFT, key));
+        let (back, on) = (pressed(Key::ArrowLeft), pressed(Key::ArrowRight));
+        if !back && !on {
+            return None;
+        }
+        let c = at.c();
+        let chosen = self.channels(c);
+        let own: Vec<usize> = chosen.iter().flat_map(|n| at.channels(n)).collect();
+        let tracks = c.clips[at.clip].tracks.iter();
+        let tracks = tracks.filter(|t| !t.smooth && (own.is_empty() || own.contains(&t.channel)));
+        let times = tracks.flat_map(|t| t.times.iter().copied());
+        match back {
+            true => times
+                .filter(|t| *t < at.second - motion::SAME)
+                .reduce(f64::max),
+            false => times
+                .filter(|t| *t > at.second + motion::SAME)
+                .reduce(f64::min),
+        }
+    }
+
+    /// The second of the key before this moment, whose pose is shown as a shadow.
+    pub fn before(&self, at: Moment) -> Option<f64> {
+        let c = at.c();
+        let own: Vec<usize> = at.channels(&self.channel(c)?);
+        let tracks = c.clips[at.clip].tracks.iter();
+        let tracks = tracks.filter(|t| !t.smooth && own.contains(&t.channel));
+        let times = tracks.flat_map(|t| t.times.iter().copied());
+        times
+            .filter(|t| *t < at.second - motion::SAME)
+            .reduce(f64::max)
+    }
+}
+
+impl Moment<'_> {
+    /// A number of the steps, as the character has it now.
+    fn setting(&self, name: &str) -> f64 {
+        let gaits = &self.c().file.head.gaits;
+        let gait = if self.name() == "run" {
+            &gaits.run
+        } else {
+            &gaits.walk
+        };
+        match name {
+            "stride" => gait.stride,
+            "cycle" => gait.cycle,
+            _ => gait.duty,
+        }
+    }
+}
+
+struct Row {
+    label: &'static str,
+    channel: String,
+    part: usize,
+    kind: RowKind,
+}
+
+#[derive(Clone, Copy)]
+enum RowKind {
+    Number(usize),
+    Slider([f64; 2]),
+    /// A number of the clip itself.
+    Setting,
+}
+
+fn slider(ui: &Ui, row: Rect, name: &str, value: &mut f64, [low, high]: [f64; 2]) -> Response {
+    let p = ui.painter();
+    look::text(
+        p,
+        row.left_center(),
+        Align2::LEFT_CENTER,
+        name,
+        TEXT,
+        15.0,
+        INK,
+    );
+    let r = row.with_min_x(row.right() - 112.0);
+    let response = ui.interact(r, ui.scope_id().with(name), Sense::click_and_drag());
+    let line = r.shrink2(vec2(8.0, 0.0));
+    let x = |v: f64| line.left() + line.width() * ((v - low) / (high - low)) as f32;
+    if let Some(to) = response.interact_pointer_pos() {
+        let part = f64::from((to.x - line.left()) / line.width()).clamp(0.0, 1.0);
+        *value = ((low + (high - low) * part) * 50.0).round() / 50.0;
+    }
+    let mut step = 0.0;
+    if response.has_focus() {
+        step = ui.input_mut(|i| {
+            let mut count = |key| i.count_and_consume_key(Modifiers::NONE, key) as f64;
+            count(Key::ArrowRight) - count(Key::ArrowLeft)
+        });
+        ui.memory_mut(|m| {
+            let filter = eframe::egui::EventFilter {
+                horizontal_arrows: true,
+                ..Default::default()
+            };
+            m.set_focus_lock_filter(response.id, filter);
+        });
+    }
+    if step != 0.0 {
+        *value = (*value + step * (high - low) / 20.0).clamp(low, high);
+    }
+    let shown = *value;
+    response.widget_info(|| eframe::egui::WidgetInfo::slider(true, shown, name));
+    let y = row.center().y;
+    let whole = [pos2(line.left(), y), pos2(line.right(), y)];
+    p.line_segment(whole, Stroke::new(7.0, PALE));
+    let from = x(0f64.clamp(low, high));
+    let filled = [pos2(from, y), pos2(x(shown.clamp(low, high)), y)];
+    p.line_segment(
+        filled,
+        Stroke::new(7.0, SOIL.lerp_to_gamma(Color32::WHITE, 0.45)),
+    );
+    look::pin(p, filled[1], 7.0, PIN);
+    look::focus(p, &response, r, 8.0);
+    response.on_hover_cursor(CursorIcon::Grab)
+}

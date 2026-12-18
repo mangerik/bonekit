@@ -41,7 +41,7 @@ The preview belongs to the addon, so it works in any project. For one file only,
 
 ## The editor
 
-A program of its own that plays a character without Godot, and in which you set its joints by dragging them over the drawing.
+A program of its own that plays a character without Godot, and in which you set its joints and its poses by dragging.
 
 ![The editor with Kirana](media/editor.webp)
 
@@ -91,6 +91,35 @@ Press **Joints**, or the key 2. The character now stands as you drew it, with a 
 
 To start, make a character with `bonekit new hero`, draw it, and drag the joints of the template to their places.
 
+### Posing by hand
+
+Press **Pose**, or the key 3, choose a clip on the left and a second in the earth. The character stands still in that moment.
+
+![Turning the arm of Kirana in her attack](media/editor-pose.webp)
+
+| Take | and it |
+|---|---|
+| A limb, anywhere along its line, or the white knob of the one in hand | Turns around its joint |
+| A foot, or any part of a leg | Goes where you put it, and the knee follows |
+| The white pin of the trunk | Moves the whole body |
+| **Face** | Opens a card for the glance, lids, eyebrows, mouth and pupils |
+
+What a change writes depends on what stands in `character.toml`. The card says which it is:
+
+| In your file | A change writes |
+|---|---|
+| Keys | The value of the key at this second. Between two keys it makes a new one, and the keys beside it stay as they are |
+| One number for the whole clip | That number. *Key here* turns it into keys |
+| A wave, such as `{ base = 8.0, sin = [...] }` | Its `base`. The whole movement shifts and keeps swinging |
+| Nothing, because the movement is built in | The built-in movement as a line of your file, with your change in it |
+| Nothing at all, in a one-shot clip | Keys that come from the pose below, reach yours, and go back |
+
+- The pose of the key before stands behind the character as a faint shadow.
+- Press a layer in the earth to choose what it moves. Pressing a pin goes to its second, and Shift with the arrow keys goes to the key before or after.
+- In `[walk]` and `[run]` the feet step by themselves. Take one, and the card shows `stride`, `cycle` and `duty` instead.
+- *Remove key* takes the key at this second away. When the last one goes, the line goes too, and the built-in movement is back.
+- Space plays the clip as in a game: with steps, swinging hair and soft beginnings. While you pose, hair and cloth hang as the clip says, without swinging.
+
 ### Saving
 
 Cmd+S on a Mac, Ctrl+S elsewhere, or the word **Save**. Cmd+Z takes back one drag, Shift+Cmd+Z brings it back, also after saving.
@@ -101,7 +130,7 @@ The editor changes only the numbers you moved. Comments, order and spaces of `ch
 
 ### What stays in the text file
 
-Adding bones and parts, the points of the eyes, the movements, and everything else is still written in `character.toml`. Write it in any text editor and save: the stage shows it at once.
+Adding bones and parts, the points of the eyes, the numbers of waves, `.show`, effects, and everything else is still written in `character.toml`. Write it in any text editor and save: the stage shows it at once.
 
 ## Rules for drawing.svg
 

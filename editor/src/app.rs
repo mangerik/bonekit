@@ -13,6 +13,7 @@ use crate::bench::Bench;
 use crate::clips::{self, Films};
 use crate::document::{Document, Finished};
 use crate::earth;
+use crate::hand::{Hand, Moment, Pick};
 use crate::look::{self, BLACK, BOLD, DEEP, HIT, INK, MIST, SOIL, TEXT};
 use crate::paint::{Atlas, Painter};
 use crate::playback::{Now, Playback};
@@ -31,6 +32,7 @@ pub struct Shown {
 enum Mode {
     Watch,
     Joints,
+    Pose,
 }
 
 /// Something that would lose changes, and waits for an answer.
@@ -49,6 +51,7 @@ pub struct App {
     stage: Stage,
     mode: Mode,
     bench: Bench,
+    hand: Hand,
     leaving: Option<Leaving>,
     /// The answer was to close without saving.
     gone: bool,
@@ -73,6 +76,7 @@ impl App {
             stage: Stage::default(),
             mode: Mode::Watch,
             bench: Bench::default(),
+            hand: Hand::default(),
             leaving: None,
             gone: false,
             still: None,
@@ -97,6 +101,7 @@ impl App {
         self.films = Films::default();
         self.play = Playback::default();
         self.bench = Bench::default();
+        self.hand = Hand::default();
         self.stage.fit();
     }
 
@@ -123,10 +128,24 @@ impl App {
         Some((&c.clips[self.play.clip].name, self.play.at(c)))
     }
 
+    /// Stops at this second of the clip.
+    pub fn seek(&mut self, second: f64) {
+        if let Some(shown) = &self.shown {
+            self.play.seek(&shown.finished.character, second);
+        }
+    }
+
     /// Where a point of character.toml is in the window.
     pub fn spot(&self, joint: &str, window: Rect) -> Option<Pos2> {
         let place = self.place(self.sky(window))?;
         Some(place.at(self.bench.joint(joint)?.at))
+    }
+
+    /// The middle of a limb in the window, or a foot.
+    pub fn limb(&self, name: &str, window: Rect) -> Option<Pos2> {
+        let finished = &self.shown.as_ref()?.finished;
+        let at = moment(&self.play, finished);
+        self.hand.grip(name, at, self.place(self.sky(window))?)
     }
 
     /// Builds into this folder of a game from now on. The window asks for it with a dialog.
@@ -187,6 +206,10 @@ impl App {
                 finished,
             });
         }
+        if let Some(shown) = &self.shown {
+            let current = document.current();
+            self.hand.refresh(&shown.finished, version, current);
+        }
     }
 
     fn choose_folder(&mut self, ctx: &egui::Context) {
@@ -225,6 +248,19 @@ impl App {
         if pressed(Modifiers::NONE, Key::Num2) {
             self.mode = Mode::Joints;
         }
+        if pressed(Modifiers::NONE, Key::Num3) {
+            self.start_posing();
+        }
+    }
+
+    fn start_posing(&mut self) {
+        if self.mode != Mode::Pose
+            && let Some(shown) = &self.shown
+        {
+            let c = &shown.finished.character;
+            self.play.seek(c, self.play.second(c));
+        }
+        self.mode = Mode::Pose;
     }
 
     fn keys(&mut self, ui: &Ui, sky: Rect) {
@@ -247,6 +283,12 @@ impl App {
         }
         let Some(shown) = &self.shown else { return };
         let c = &shown.finished.character;
+        if self.mode == Mode::Pose {
+            let at = moment(&self.play, &shown.finished);
+            if let Some(second) = self.hand.keys(ui, at) {
+                self.play.seek(c, second);
+            }
+        }
         if free && pressed(Key::Space) {
             self.play.playing = !self.play.playing;
         }
@@ -263,6 +305,9 @@ impl App {
         }
         if free && pressed(Key::ArrowDown) && place + 1 < order.len() {
             self.play.choose(order[place + 1]);
+        }
+        if self.mode == Mode::Pose {
+            return;
         }
         for (key, what) in [
             (Key::B, &mut self.stage.bones),
@@ -294,11 +339,17 @@ impl App {
         let folder = document.is_folder();
         let mut at = sky.min + vec2(18.0, 14.0);
         if folder {
-            for (name, mode) in [("Watch", Mode::Watch), ("Joints", Mode::Joints)] {
+            let modes = [
+                ("Watch", Mode::Watch),
+                ("Joints", Mode::Joints),
+                ("Pose", Mode::Pose),
+            ];
+            let mut wanted = None;
+            for (name, mode) in modes {
                 let on = Some(self.mode == mode);
                 let (response, r) = look::word(ui, at, name, 20.0, on);
                 if response.clicked() {
-                    self.mode = mode;
+                    wanted = Some(mode);
                 }
                 at.x = r.right() + 6.0;
             }
@@ -324,6 +375,20 @@ impl App {
                 document.undo();
             }
             at = sky.min + vec2(18.0, 58.0);
+            match wanted {
+                Some(Mode::Pose) => self.start_posing(),
+                Some(mode) => self.mode = mode,
+                None => {}
+            }
+        }
+        let shown = self.shown.as_ref();
+        if self.mode == Mode::Pose
+            && shown.is_some_and(|s| s.finished.character.file.head.face.is_some())
+        {
+            let on = self.hand.chosen == Some(Pick::Face);
+            if look::word(ui, at, "Face", 15.0, Some(on)).0.clicked() {
+                self.hand.chosen = (!on).then_some(Pick::Face);
+            }
         }
         if self.mode == Mode::Watch {
             self.switches(ui, at);
@@ -412,11 +477,17 @@ impl App {
         if let Some(shown) = &self.shown {
             let r = r.with_min_y(r.top() + 112.0).with_max_x(r.right() - 3.0);
             let c = &shown.finished.character;
-            let chosen = (self.mode == Mode::Watch).then_some(self.play.clip);
+            let chosen = (self.mode != Mode::Joints).then_some(self.play.clip);
             if let Some(clip) = self.films.show(ui, r, c, chosen) {
                 self.play.choose(clip);
-                self.play.playing = true;
-                self.mode = Mode::Watch;
+                if self.mode == Mode::Pose {
+                    // Stands where the clip is easiest to see.
+                    let second = clips::telling(c, &c.clips[clip]);
+                    self.play.seek(c, (second * 100.0).round() / 100.0);
+                } else {
+                    self.play.playing = true;
+                    self.mode = Mode::Watch;
+                }
             }
         }
     }
@@ -565,6 +636,15 @@ impl App {
     }
 }
 
+/// The clip and the second in view. Keys stand on whole hundredths.
+fn moment<'a>(play: &Playback, finished: &'a Finished) -> Moment<'a> {
+    Moment {
+        finished,
+        clip: play.clip,
+        second: play.second(&finished.character),
+    }
+}
+
 /// A card in the middle that everything else waits for. Gives the number of the answer.
 fn ask(ui: &mut Ui, whole: Rect, title: &str, text: &str, answers: &[&str]) -> Option<usize> {
     ui.interact(
@@ -627,7 +707,16 @@ impl eframe::App for App {
         self.stage.sky(ui, sky);
         let place = self.place(sky);
         let bench = self.mode == Mode::Joints;
-        let held = bench && place.is_some_and(|place| self.bench.holds(ui, place));
+        // A character that plays cannot be taken by the hand.
+        let posing = self.mode == Mode::Pose && !self.play.playing;
+        let held = match (place, &self.shown) {
+            (Some(place), _) if bench => self.bench.holds(ui, place),
+            (Some(place), Some(shown)) if posing => {
+                let at = moment(&self.play, &shown.finished);
+                self.hand.holds(ui, at, place)
+            }
+            _ => false,
+        };
         let stage = self.stage.interact(ui, sky, held);
         if let (true, Some(place), Some(document)) = (bench, place, &mut self.document) {
             self.bench.interact(ui, &stage, place, document);
@@ -636,6 +725,12 @@ impl eframe::App for App {
             self.still = document.in_gesture().then_some((corner, place.scale));
         } else {
             self.still = None;
+        }
+        if let (true, Some(place), Some(shown), Some(document)) =
+            (posing, place, &self.shown, &mut self.document)
+        {
+            let at = moment(&self.play, &shown.finished);
+            self.hand.interact(ui, &stage, place, at, document);
         }
         self.surface(ui, whole, sky);
         self.play
@@ -649,12 +744,28 @@ impl eframe::App for App {
             (self.place(sky), &self.shown, &mut self.document)
         {
             let c: &Character = &shown.finished.character;
+            let at = moment(&self.play, &shown.finished);
             let (now, way) = match self.mode {
-                Mode::Watch => (self.play.now(c), self.play.way(c)),
+                Mode::Pose if posing => {
+                    let shadow = self.hand.before(at).map(|t| c.pose(at.clip, t));
+                    let pose = self.hand.pose(at);
+                    let playing = Some((at.clip, at.second));
+                    let now = Now {
+                        pose,
+                        playing,
+                        shadow,
+                    };
+                    (now, self.play.way(c))
+                }
+                Mode::Watch | Mode::Pose => (self.play.now(c), self.play.way(c)),
                 Mode::Joints => {
                     let pose = self.bench.pose(c, time);
-                    let playing = None;
-                    (Now { pose, playing }, 0.0)
+                    let now = Now {
+                        pose,
+                        playing: None,
+                        shadow: None,
+                    };
+                    (now, 0.0)
                 }
             };
             self.stage.ground(ui, sky, way as f32 * place.scale.x);
@@ -665,7 +776,22 @@ impl eframe::App for App {
                     if self.stage.bones {
                         self.stage.skeleton(ui, sky, c, &now.pose, place);
                     }
-                    earth::show(ui, earth, c, document, &mut self.play);
+                    earth::show(ui, earth, c, document, &mut self.play, None);
+                }
+                Mode::Pose => {
+                    let chosen = self.hand.channel(c);
+                    if posing {
+                        self.hand.draw(ui, sky, place, at, &now.pose);
+                        self.hand.card(ui, sky, at, document);
+                    }
+                    let chosen = Some(chosen.as_deref());
+                    let pressed = earth::show(ui, earth, c, document, &mut self.play, chosen);
+                    if let Some((layer, second)) = pressed {
+                        self.hand.choose_layer(c, &layer);
+                        if let Some(second) = second {
+                            self.play.seek(c, second);
+                        }
+                    }
                 }
                 Mode::Joints => {
                     self.bench.draw(ui, sky, place);
@@ -678,7 +804,7 @@ impl eframe::App for App {
             let zoom = ctx.pixels_per_point();
             self.ready = quiet && self.films.refresh(&self.painter, shown, zoom);
             let moves = match self.mode {
-                Mode::Watch => self.play.playing,
+                Mode::Watch | Mode::Pose => self.play.playing,
                 Mode::Joints => self.bench.swings(time),
             };
             if moves || !self.ready {

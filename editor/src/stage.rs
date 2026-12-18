@@ -17,6 +17,8 @@ const MOST: f32 = 24.0;
 
 pub struct Stage {
     canvas: Option<Canvas>,
+    /// For the pose of the key before.
+    shadow: Option<Canvas>,
     /// 1 shows the whole character.
     zoom: f32,
     /// How far the view was dragged.
@@ -30,6 +32,7 @@ impl Default for Stage {
     fn default() -> Self {
         Stage {
             canvas: None,
+            shadow: None,
             zoom: 1.0,
             moved: Vec2::ZERO,
             bones: false,
@@ -168,8 +171,18 @@ impl Stage {
             scale: (place.scale * zoom).into(),
             shift: ((place.foot - r.min) * zoom).into(),
         };
-        let frame = shown.finished.character.frame(&now.pose, now.playing);
+        let c = &shown.finished.character;
         let clear = Some(wgpu::Color::TRANSPARENT);
+        if let Some(pose) = &now.shadow {
+            if self.shadow.as_ref().is_none_or(|c| c.size() != size) {
+                self.shadow = Some(painter.canvas(size));
+            }
+            let canvas = self.shadow.as_mut().expect("made above");
+            painter.draw(&c.frame(pose, None), &shown.atlas, canvas, view, clear);
+            let faint = Color32::WHITE.gamma_multiply(0.24);
+            ui.painter().image(canvas.id, r, look::whole(), faint);
+        }
+        let frame = c.frame(&now.pose, now.playing);
         painter.draw(&frame, &shown.atlas, canvas, view, clear);
         ui.painter()
             .image(canvas.id, r, look::whole(), Color32::WHITE);

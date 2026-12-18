@@ -70,7 +70,16 @@ pub fn ground(ui: &Ui, r: Rect) {
 }
 
 /// `r` starts at the surface.
-pub fn show(ui: &mut Ui, r: Rect, c: &Character, document: &Document, play: &mut Playback) {
+/// With `chosen` the layers can be pressed: gives the one that was, and its second.
+pub fn show(
+    ui: &mut Ui,
+    r: Rect,
+    c: &Character,
+    document: &Document,
+    play: &mut Playback,
+    chosen: Option<Option<&str>>,
+) -> Option<(String, Option<f64>)> {
+    let mut pressed = None;
     let p = ui.painter().clone();
     let clip = &c.clips[play.clip];
     let ruler = Ruler {
@@ -98,11 +107,34 @@ pub fn show(ui: &mut Ui, r: Rect, c: &Character, document: &Document, play: &mut
                 let row = Rect::from_min_max(pos2(r.left(), y), pos2(r.right(), y + LAYER - 3.0));
                 if ui.is_rect_visible(row) {
                     let own = !document.is_folder() || document.writes(&clip.name, &layer.name);
-                    draw_layer(ui.painter(), row, ruler, clip, layer, own);
+                    let on = chosen.flatten() == Some(&layer.name);
+                    if chosen.is_some() {
+                        let response = look::press(ui, row, &layer.name, Some(on));
+                        if response.clicked() {
+                            let x = response.interact_pointer_pos().map(|at| at.x);
+                            let second = x.and_then(|x| key_near(layer, ruler, x));
+                            pressed = Some((layer.name.clone(), second));
+                        }
+                    }
+                    draw_layer(ui.painter(), row, ruler, clip, layer, own, on);
                 }
             }
         });
     now(&p, r, ruler.x(play.at(c)), play.at(c));
+    pressed
+}
+
+/// The second under the pointer, or that of a key close to it. Nothing over the names.
+fn key_near(layer: &Layer, ruler: Ruler, x: f32) -> Option<f64> {
+    if x < ruler.left - 10.0 {
+        return None;
+    }
+    let track = layer.tracks.first().filter(|t| !t.smooth);
+    let times = track.into_iter().flat_map(|t| t.times.iter().copied());
+    let far = |t: &f64| (ruler.x(*t) - x).abs();
+    let key = times.min_by(|a, b| far(a).total_cmp(&far(b)));
+    let key = key.filter(|t| far(t) < 9.0);
+    Some(key.unwrap_or_else(|| ruler.second(x).clamp(0.0, ruler.length)))
 }
 
 /// Pressing or dragging on the ruler goes to that second.
@@ -197,27 +229,42 @@ fn spans(p: &Painter, head: Rect, bottom: f32, ruler: Ruler, clip: &Clip) {
     }
 }
 
-fn draw_layer(p: &Painter, row: Rect, ruler: Ruler, clip: &Clip, layer: &Layer, own: bool) {
-    p.rect_filled(row, 0.0, INK.gamma_multiply(0.25));
-    let at = pos2(row.left() + 24.0, row.center().y);
-    let color = if own {
-        Color32::WHITE
+fn draw_layer(
+    p: &Painter,
+    row: Rect,
+    ruler: Ruler,
+    clip: &Clip,
+    layer: &Layer,
+    own: bool,
+    on: bool,
+) {
+    let ground = if on {
+        PIN.gamma_multiply(0.2)
     } else {
-        MIST.gamma_multiply(0.75)
+        INK.gamma_multiply(0.25)
     };
+    p.rect_filled(row, 0.0, ground);
+    let at = pos2(row.left() + 24.0, row.center().y);
+    let color = match (on, own) {
+        (true, _) => PIN,
+        (false, true) => Color32::WHITE,
+        (false, false) => MIST.gamma_multiply(0.75),
+    };
+    let weight = if on { BLACK } else { TEXT };
     let names = p.with_clip_rect(p.clip_rect().intersect(row.with_max_x(ruler.left - 12.0)));
     look::text(
         &names,
         at,
         Align2::LEFT_CENTER,
         &layer.name,
-        TEXT,
+        weight,
         15.5,
         color,
     );
-    let color = match own {
-        true => Color32::from_rgb(0xe6, 0xb0, 0x9a),
-        false => Color32::from_rgb(0x9b, 0x78, 0x86),
+    let color = match (on, own) {
+        (true, _) => PIN,
+        (_, true) => Color32::from_rgb(0xe6, 0xb0, 0x9a),
+        (_, false) => Color32::from_rgb(0x9b, 0x78, 0x86),
     };
     // Of a pair only the number that moves more is drawn.
     let part = |t: &Track| {

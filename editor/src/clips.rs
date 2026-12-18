@@ -47,7 +47,7 @@ pub fn groups(c: &Character) -> Vec<(&'static str, Vec<usize>)> {
 }
 
 /// The second that shows best what a clip is.
-fn telling(c: &Character, clip: &Clip) -> f64 {
+pub fn telling(c: &Character, clip: &Clip) -> f64 {
     if let Some((cycle, _)) = c.gait(&clip.name) {
         return 0.3 * cycle;
     }

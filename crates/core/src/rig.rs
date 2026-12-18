@@ -391,6 +391,8 @@ pub struct Built {
     pub clips: Vec<(clips::Clip, Option<Action>)>,
     pub lower: Vec<String>,
     pub sides: Sides,
+    /// What each clip does without the character file saying so: clip, channel, and how the file would write it.
+    pub built_in: Vec<[String; 3]>,
 }
 
 type Sections<'a> = Section<Section<Entry<'a>>>;
@@ -1081,6 +1083,21 @@ fn assemble<'a>(
         merged.push((clip.into(), motions));
     }
 
+    let mut built_in = vec![];
+    for (clip, motions) in &merged {
+        let own = |channel| find(data, clip).is_some_and(|c| find(c, channel).is_some());
+        for (channel, motion) in motions.iter().filter(|(channel, _)| !own(channel)) {
+            let text = match motion {
+                Motion::Written { entry, scale } => entry.written(*scale),
+                Motion::Sway { amount, delay } => {
+                    let [first, more] = amount;
+                    format!("{{ sin = [[[{first:.1}, {more:.1}], 2, [0.0, {delay}]]] }}")
+                }
+            };
+            built_in.push([clip.clone(), channel.clone(), text]);
+        }
+    }
+
     let gaits = [
         gait(GAITS[0], &merged, source, log),
         gait(GAITS[1], &merged, source, log),
@@ -1169,6 +1186,7 @@ fn assemble<'a>(
         clips,
         lower: c.body.lower,
         sides: c.sides,
+        built_in,
     })
 }
 
