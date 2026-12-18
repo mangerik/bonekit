@@ -1,6 +1,6 @@
 # Fitur Bonekit
 
-Daftar lengkap kemampuan Bonekit saat ini. Semua yang tertulis di sini sudah ada. Karakter dibangun oleh program Rust `bonekit` dan dimainkan di Godot; perilakunya diperiksa oleh `uji/cek.sh`, dan hasilnya dibandingkan dengan prototipe oleh `uji/rust.sh`. Yang belum ada ditulis terpisah di [bagian akhir](#yang-belum-ada).
+Daftar lengkap kemampuan Bonekit saat ini. Semua yang tertulis di sini sudah ada. Karakter dibangun oleh program Rust `bonekit` dan dimainkan di Godot; perilakunya diperiksa oleh `tests/check.sh`, dan hasilnya dibandingkan dengan prototipe oleh `tests/compare.sh`. Yang belum ada ditulis terpisah di [bagian akhir](#yang-belum-ada).
 
 Cara memakai tiap fitur dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md). Arah pengembangan ada di [PRD.md](PRD.md) dan [plan.md](plan.md).
 
@@ -20,7 +20,7 @@ Cara memakai tiap fitur dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md). Arah pe
 
 ## Membuat karakter
 
-- **Satu perintah.** `./buat.sh nama` membaca `drawing.svg` dan `character.toml`, lalu menulis satu file karakter (`.bonekit`) yang diimpor Godot sebagai scene.
+- **Satu perintah.** `bonekit build` membaca `drawing.svg` dan `character.toml`, lalu menulis satu file karakter (`.bonekit`) yang diimpor Godot sebagai scene.
 - **Gambar dari alat mana pun.** Karakter digambar sebagai SVG biasa. Setiap grup di gambar menjadi satu bagian tubuh.
 - **Satu file data.** Titik sendi, urutan tumpuk, kaki, wajah, dan gerakan ditulis di satu file teks, sehingga bisa disimpan dan dibandingkan di git.
 - **Templat siap salin.** Tersedia contoh terkecil yang sudah bisa semua gerakan, ditambah empat karakter lengkap untuk ditiru.
@@ -28,7 +28,7 @@ Cara memakai tiap fitur dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md). Arah pe
 - **Build cepat.** Satu karakter dibangun dalam 8 sampai 57 ms di Mac M2 Pro ([pengukuran.md](pengukuran.md#waktu-build-program-rust-dan-pembuat-lama)).
 - **Hasil yang tetap.** Sumber yang sama selalu menghasilkan file yang sama. Mac dan Linux terbukti menulis byte yang identik, dan CI memeriksanya.
 - **Format terbuka.** Isi file karakter dijelaskan di [format.md](format.md) dan tidak memuat apa pun yang khusus Godot.
-- **Pemasangan sederhana.** Salin karakternya dan addon Bonekit ke proyek Godot 4, lalu nyalakan addon itu sekali. Pengaturan render tidak perlu diubah. Addon hanya bekerja di editor; hasil ekspor game memuat scene biasa.
+- **Pemasangan sederhana.** Salin addon Bonekit dan file karakternya ke proyek Godot 4, lalu nyalakan addon itu sekali. Pengaturan render tidak perlu diubah. Addon hanya bekerja di editor; hasil ekspor game memuat scene biasa.
 
 Bentuk SVG yang didukung: `path` dengan semua perintahnya, lingkaran, elips, persegi, poligon, `use`, grup, `translate`, `rotate`, `scale`, isian, garis, transparansi, pemotongan dengan `clipPath`, serta gradasi lurus dan melingkar.
 
@@ -159,7 +159,7 @@ Yang bisa diatur di Inspector: ukuran, kecepatan jalan dan lari, kekuatan lompat
 
 ## Alat bantu
 
-- **Pemeriksaan otomatis.** `uji/cek.sh` membangun semua karakter dan menjalankan lebih dari 140 cek. Karakter baru ikut diperiksa tanpa didaftarkan.
+- **Pemeriksaan otomatis.** `tests/check.sh` membangun semua karakter dan menjalankan lebih dari 140 cek. Karakter baru ikut diperiksa tanpa didaftarkan.
 - **Penampil gerakan.** Semua gerakan satu karakter dimainkan berurutan dengan satu perintah.
 - **Perekam.** Gerakan bisa direkam menjadi lembar gambar untuk dinilai frame demi frame.
 - **Pengukur kelancaran.** Semua karakter menyerang bersamaan sambil waktu per frame dicatat.

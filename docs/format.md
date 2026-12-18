@@ -4,7 +4,7 @@
 |---|---|
 | Status | Dibekukan di akhir Tahap 1. Kelima karakter acuan ditulis dalam format ini dan setara dengan prototipe |
 | Ditulis oleh | `bonekit build` (`crates/core/src/file.rs`) |
-| Dibaca oleh | `addons/bonekit/character_file.gd` untuk Godot 4 |
+| Dibaca oleh | `godot/addons/bonekit/character_file.gd` untuk Godot 4 |
 | Dokumen terkait | [PRD.md](PRD.md) bagian 7, [plan.md](plan.md) Tahap 1, [acuan.md](acuan.md) |
 
 Satu file `.bonekit` berisi satu karakter lengkap: tulang, mesh dengan bobot, warna, klip, kaki, dan rantai. Isinya tidak memuat apa pun yang khusus Godot, sehingga engine lain bisa membacanya dengan pengurai JSON dan pembaca angka biner biasa.
@@ -77,7 +77,7 @@ Angka yang jumlahnya banyak disimpan di blok angka. Keterangan menunjuknya denga
 | `solid` | u8 | 1 di dalam bentuk, 0 di sisi luar tepi halus |
 | `triangles` | u32 | Tiga nomor titik per segitiga. Digambar berurutan: yang belakangan menutupi yang lebih dulu. Arah putarnya tidak tentu |
 
-**Tepi halus.** Setiap bentuk dikelilingi tepi selebar sekitar 2 satuan. `solid` turun dari 1 ke 0 melintasi tepi itu. Penggambar mengubahnya menjadi tepi selebar satu piksel layar di ukuran berapa pun: `alpha = clamp(1 - (1 - solid) / perubahan_solid_per_piksel, 0, 1)`. Contohnya `karakter/runtime/vector.gdshader`.
+**Tepi halus.** Setiap bentuk dikelilingi tepi selebar sekitar 2 satuan. `solid` turun dari 1 ke 0 melintasi tepi itu. Penggambar mengubahnya menjadi tepi selebar satu piksel layar di ukuran berapa pun: `alpha = clamp(1 - (1 - solid) / perubahan_solid_per_piksel, 0, 1)`. Contohnya `godot/addons/bonekit/runtime/vector.gdshader`.
 
 Mesh di `skins` punya dua nama tambahan:
 
@@ -170,7 +170,7 @@ Sebelum kunci pertama berlaku nilai kunci pertama, sesudah kunci terakhir nilai 
 
 ### Hasil yang tetap
 
-Dua build dari sumber yang sama menghasilkan file yang identik byte demi byte. File tidak memuat tanggal, nomor versi program, atau lokasi folder. Hasilnya juga terbukti identik di macOS (Apple M2 Pro) dan Linux (x86-64) untuk kelima karakter acuan. Ini tidak dijamin untuk setiap komputer: fungsi sinus, kosinus, dan eksponen berasal dari sistem operasi, yang boleh membulatkan digit terakhir dengan cara lain. `uji/cek.sh` membandingkan hasil build dengan file di `karakter/`, sehingga perbedaan akan ketahuan di CI.
+Dua build dari sumber yang sama menghasilkan file yang identik byte demi byte. File tidak memuat tanggal, nomor versi program, atau lokasi folder. Hasilnya juga terbukti identik di macOS (Apple M2 Pro) dan Linux (x86-64) untuk kelima karakter acuan. Ini tidak dijamin untuk setiap komputer: fungsi sinus, kosinus, dan eksponen berasal dari sistem operasi, yang boleh membulatkan digit terakhir dengan cara lain. `tests/check.sh` membandingkan hasil build dengan file di `godot/characters/`, sehingga perbedaan akan ketahuan di CI.
 
 ## Data karakter: `character.toml`
 
@@ -188,7 +188,7 @@ Isinya dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md#isi-charactertoml). Versi 
 File lama diubah sekali dengan perintah berikut. Komentar dan urutannya tetap.
 
 ```sh
-godot --headless --path . -s alat/format-lama/ke_toml.gd -- sumber/nama
+godot --headless -s tools/to_toml.gd -- characters/nama
 ```
 
 Pose bawaan jenis tubuh ada di `crates/core/src/body/*.toml` dengan penulisan yang sama, dan ikut tertanam di dalam program.

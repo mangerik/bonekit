@@ -1,7 +1,7 @@
 .godot/
 .DS_Store
 ._*
-demo/asli_lelembut/
+godot/demo/lelembut_original/
 target/
 *.bonekit
-!karakter/**/*.bonekit
+!godot/characters/*.bonekit

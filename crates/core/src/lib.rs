@@ -90,7 +90,7 @@ mod tests {
     /// What every reader of the format relies on, checked without Godot. See docs/format.md.
     #[test]
     fn a_finished_file_keeps_the_rules_of_its_format() {
-        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sumber/_contoh");
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../characters/_template");
         let bytes = compile_folder(&folder).map_err(|p| p[0].to_string());
         let bytes = bytes.unwrap_or_else(|p| panic!("{p}")).bytes;
         let number = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());

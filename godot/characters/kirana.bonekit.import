@@ -1,0 +1,15 @@
+[remap]
+
+importer="bonekit.character"
+importer_version=1
+type="PackedScene"
+uid="uid://b1nt1vvn52wae"
+path="res://.godot/imported/kirana.bonekit-f2bf5893175283ca93cca1aba125d628.scn"
+
+[deps]
+
+source_file="res://characters/kirana.bonekit"
+dest_files=["res://.godot/imported/kirana.bonekit-f2bf5893175283ca93cca1aba125d628.scn"]
+
+[params]
+

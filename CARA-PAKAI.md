@@ -2,18 +2,18 @@
 
 Satu folder karakter (gambar SVG + data) dibangun dengan satu perintah menjadi satu file karakter, yang dikenali Godot sebagai scene siap pakai di game: tulang, animasi diam, jalan, lari, rem, lompat, serang, kena, kalah, bangun, plus skrip pengendali dan area pukulan. Semua gambar menjadi mesh poligon, jadi tetap tajam di zoom berapa pun.
 
-Contoh lengkap untuk ditiru: `sumber/kirana` (dua kaki), `sumber/gupala` (dua kaki, badan besar, gada yang selalu dipegang), `sumber/raka` (dua kaki, tampil kecil di game potret, kuda-kuda lebar), dan `sumber/oren` (empat kaki). Contoh terkecil yang tetap bisa semua gerakan: `sumber/_contoh`.
+Contoh lengkap untuk ditiru: `characters/kirana` (dua kaki), `characters/gupala` (dua kaki, badan besar, gada yang selalu dipegang), `characters/raka` (dua kaki, tampil kecil di game potret, kuda-kuda lebar), dan `characters/oren` (empat kaki). Contoh terkecil yang tetap bisa semua gerakan: `characters/_template`.
 
 Kebutuhan: **Godot 4.7** dan **Rust 1.88** atau lebih baru ([rustup.rs](https://rustup.rs)). Rust hanya dipakai untuk membangun karakter, tidak untuk menjalankan game.
 
-Semua perintah dijalankan dari folder repo ini. Godot dicari di `/opt/homebrew/bin/godot`; bila letaknya lain, isi dulu `export GODOT=/lokasi/godot`. Di bawah, perintahnya disingkat `godot`. Sekali saja setelah folder ini disalin ke tempat baru: `godot --headless --path . --import`.
+Semua perintah dijalankan dari folder repo ini. Godot dicari di `/opt/homebrew/bin/godot`; bila letaknya lain, isi dulu `export GODOT=/lokasi/godot`. Di bawah, perintahnya disingkat `godot`. Sekali saja setelah folder ini disalin ke tempat baru: `godot --headless --path godot --import`.
 
 ## Langkah membuat karakter baru
 
-1. Salin folder: `cp -R sumber/_contoh sumber/nama` (dua kaki, tanpa wajah). Untuk wajah, senjata, efek, dan rantai lengkap, salin `sumber/kirana`. Untuk empat kaki, salin `sumber/oren`. Nama folder = nama karakter, huruf kecil tanpa spasi.
+1. Salin folder: `cp -R characters/_template characters/nama` (dua kaki, tanpa wajah). Untuk wajah, senjata, efek, dan rantai lengkap, salin `characters/kirana`. Untuk empat kaki, salin `characters/oren`. Nama folder = nama karakter, huruf kecil tanpa spasi.
 2. Gambar ulang `drawing.svg`. Tokoh menghadap **kanan**, pandangan tiga perempat.
 3. Isi `character.toml`: titik sendi di `[bones]`, telapak di `[legs]`, urutan tumpuk di `[parts]`, wajah bila ada.
-4. Bangun: `./buat.sh nama`. Hasil: `karakter/nama/nama.bonekit`, yang langsung diimpor Godot.
+4. Bangun: `bonekit build characters/nama -o godot/characters` (lihat "Program `bonekit`"), lalu `godot --headless --path godot --import`. Hasil: `godot/characters/nama.bonekit`.
 5. Bila ada `error:`, baca file, nomor baris, dan nama bagiannya, betulkan, ulangi. Beberapa kesalahan bisa tampil sekaligus, dan file lama tidak disentuh selama masih ada kesalahan.
 6. Lihat semua gerakannya sebagai gambar (lihat "Memeriksa"), lalu ubah pose. Semua gerakan sudah jalan dari pose bawaan jenis tubuh; pose sendiri membuatnya punya gaya.
 7. Serangan adalah yang paling perlu dibuat khusus: senjata, pose, dan efek tebasan (lihat "Serangan").
@@ -21,30 +21,27 @@ Semua perintah dijalankan dari folder repo ini. Godot dicari di `/opt/homebrew/b
 ## Isi folder
 
 ```
-karakter-tool/
-  buat.sh                 membangun karakter lalu mengimpornya ke Godot
-  sumber/<nama>/          yang Anda tulis: drawing.svg + character.toml
-  karakter/               HASIL, folder ini yang disalin ke game
-    runtime/              skrip dan shader bersama (3 file + .uid)
-    <nama>/<nama>.bonekit
-  addons/bonekit/         addon Godot yang membaca file .bonekit, ikut disalin ke game
+bonekit/
+  characters/<nama>/      yang Anda tulis: drawing.svg + character.toml
+  godot/                  proyek Godot: demo dan hasil build
+    characters/           HASIL, satu file <nama>.bonekit per tokoh, disalin ke game
+    addons/bonekit/       addon yang membaca file .bonekit, beserta runtime/ (skrip dan shader). Disalin ke game
+    demo/                 scene contoh
   crates/                 kode program bonekit; crates/core/src/body/*.toml = gerak bawaan per jenis tubuh
-  alat/format-lama/       pengubah character.cfg lama menjadi character.toml, hanya untuk folder lama
-  demo/                   scene contoh
-  uji/cek.sh              pemeriksaan otomatis
+  tools/to_toml.gd        pengubah character.cfg lama menjadi character.toml, hanya untuk folder lama
+  tests/check.sh          pemeriksaan otomatis
 ```
 
 ### Program `bonekit`
 
-`buat.sh` memakai program `bonekit`. Program itu juga bisa dijalankan sendiri, untuk folder di mana pun:
-
 ```sh
-cargo run --release -- check sumber/kirana                  # hanya mencari kesalahan
-cargo run --release -- build sumber/kirana -o /tmp/kirana.bonekit
-cargo install --path crates/cli                             # memasang perintah bonekit
+cargo install --path crates/cli                             # memasang perintah bonekit, sekali saja
+bonekit check characters/kirana                             # hanya mencari kesalahan
+bonekit build characters/kirana -o godot/characters         # menulis godot/characters/kirana.bonekit
+bonekit build characters/kirana characters/oren -o godot/characters
 ```
 
-Tanpa `-o`, hasilnya ditulis ke folder sumbernya. Nama karakter diambil dari nama folder sumber. Sesudah menulis langsung ke `karakter/`, impor lagi dengan `godot --headless --path . --import` atau buka editornya, karena game yang dijalankan dari terminal memakai hasil impor terakhir.
+Tanpa memasangnya, tulis `cargo run --release --` sebagai ganti `bonekit`. Isi `-o` adalah folder, atau nama file yang berakhiran `.bonekit`. Tanpa `-o`, hasilnya ditulis ke folder sumbernya. Nama karakter diambil dari nama folder sumber. Sesudah membangun, impor lagi dengan `godot --headless --path godot --import` atau buka editornya, karena game yang dijalankan dari terminal memakai hasil impor terakhir.
 
 ## Aturan drawing.svg
 
@@ -194,9 +191,9 @@ Dipanggil dengan `tokoh.play(&"angguk")`. Contoh lengkap: `[clip.wave]` milik Ki
 
 ## Menyalin ke game
 
-1. Salin folder `karakter/` ke akar proyek Godot 4 Anda (`res://karakter/`). Cukup `runtime/` dan folder tokoh yang dipakai.
-2. Salin juga folder `addons/bonekit/` (`res://addons/bonekit/`), lalu nyalakan addon **Bonekit** di Project > Project Settings > Plugins. Cukup sekali per proyek.
-3. Taruh `res://karakter/nama/nama.bonekit` di atas lantai yang punya collision, sama seperti menaruh scene lain. Dari skrip: `load("res://karakter/nama/nama.bonekit").instantiate()`.
+1. Salin folder `godot/addons/bonekit/` ke proyek Godot 4 Anda (`res://addons/bonekit/`), lalu nyalakan addon **Bonekit** di Project > Project Settings > Plugins. Cukup sekali per proyek.
+2. Salin file tokoh yang dipakai, misalnya ke `res://characters/`.
+3. Taruh `res://characters/nama.bonekit` di atas lantai yang punya collision, sama seperti menaruh scene lain. Dari skrip: `load("res://characters/nama.bonekit").instantiate()`.
 
 Addon hanya bekerja di editor: ia mengubah file karakter menjadi scene biasa saat impor. Hasil ekspor game memuat scene itu, bukan file `.bonekit`. Setelah karakter dibangun ulang, cukup timpa file `.bonekit` di proyek game; editor mengimpornya lagi sendiri.
 
@@ -301,39 +298,39 @@ func _tergeletak() -> void:
 	tokoh.revive()
 ```
 
-Kedua skrip ini dijalankan oleh `uji/cek.sh` persis seperti tertulis di sini.
+Kedua skrip ini dijalankan oleh `tests/check.sh` persis seperti tertulis di sini.
 
 ## Memeriksa
 
-- Cari kesalahan tanpa membangun: `cargo run --release -- check sumber/nama`.
-- Cek otomatis: `uji/cek.sh`, harus berakhir `ALL OK`. Semua folder di `sumber/` ikut dibangun dan dicek sendiri, jadi tokoh baru tidak perlu didaftarkan, berapa pun panjang klipnya. Yang juga diperiksa: file di `karakter/` sama dengan hasil bangun dari `sumber/`. Bila gagal di situ, jalankan `./buat.sh nama`. Folder yang namanya diawali `_` hanya contoh dan tidak perlu ada di `karakter/`.
-- Main langsung: `godot --path .` lalu panah, Shift lari, spasi, X serang, C kena, V kalah dan bangun, B melambai, Tab ganti tokoh, tahan Z untuk wajah. Tokoh lain: `godot --path . -- --lihat=nama` memainkan semua gerakannya sekali, klip sendiri di akhir.
+- Cari kesalahan tanpa membangun: `bonekit check characters/nama`.
+- Cek otomatis: `tests/check.sh`, harus berakhir `ALL OK`. Semua folder di `characters/` ikut dibangun dan dicek sendiri, jadi tokoh baru tidak perlu didaftarkan, berapa pun panjang klipnya. Yang juga diperiksa: file di `godot/characters/` sama dengan hasil bangun dari `characters/`. Bila gagal di situ, bangun lagi dengan `bonekit build`. Folder yang namanya diawali `_` hanya contoh dan tidak perlu ada di sana.
+- Main langsung: `godot --path godot` lalu panah, Shift lari, spasi, X serang, C kena, V kalah dan bangun, B melambai, Tab ganti tokoh, tahan Z untuk wajah. Tokoh lain: `godot --path godot -- --view=nama` memainkan semua gerakannya sekali, klip sendiri di akhir.
 - Melihat sebagai gambar (cara terbaik menilai gerak, butuh sekitar 250 MB sementara):
 
 ```
-godot --path . --fixed-fps 60 --write-movie /tmp/lihat.avi -- --lihat=nama
+godot --path godot --fixed-fps 60 --write-movie /tmp/lihat.avi -- --view=nama
 ffmpeg -ss 5.7 -t 0.7 -i /tmp/lihat.avi -vf "fps=30,scale=640:-1,tile=5x5" -frames:v 1 /tmp/serang.png
 ```
 
   Perintah pertama mencetak detik mulai tiap gerakan, misalnya `5.7  Serang`; isi `-ss` dengan angka itu dan `-t` dengan lama gerakannya. Gerakan sesudah klip yang panjang mulai lebih lambat, dan rekaman berhenti setelah klip sendiri terakhir selesai. Jangan tutupi jendela Godot selama merekam, nanti gambarnya membeku. Hapus `/tmp/lihat.avi` sesudahnya.
-- Ukur kelancaran: `godot --path . -- --zoom` (semua tokoh di `karakter/` menyerang bersamaan)
+- Ukur kelancaran: `godot --path godot -- --zoom` (semua tokoh di `godot/characters/` menyerang bersamaan)
 
 Periksa di gambar: celah di sambungan, part yang tertutup atau salah urutan, senjata yang menembus tanah, siluet pukulan yang tertutup kepala, dan wajah yang tersenyum saat kesakitan.
 
 ### Contoh uji di kondisi game: Raka dari Lelembut
 
-`godot --path . --rendering-method gl_compatibility --resolution 408x782 demo/uji_lelembut.tscn` menjalankan Raka dalam jendela, ukuran, kecepatan, dan lompatan game Lelembut. Tombolnya tertulis di layar; tambahkan `-- --duel` supaya main sendiri atau `-- --ukur` untuk mengukur kelancaran. Gambar asli game dibaca dari `demo/asli_lelembut/`, yang tidak ikut ke git. Tanpa folder itu scene tetap jalan, tetapi tanpa latar dan pembandingnya.
+`godot --path godot --rendering-method gl_compatibility --resolution 408x782 demo/lelembut.tscn` menjalankan Raka dalam jendela, ukuran, kecepatan, dan lompatan game Lelembut. Tombolnya tertulis di layar; tambahkan `-- --duel` supaya main sendiri atau `-- --measure` untuk mengukur kelancaran. Gambar asli game dibaca dari `godot/demo/lelembut_original/`, yang tidak ikut ke git. Tanpa folder itu scene tetap jalan, tetapi tanpa latar dan pembandingnya.
 
 ## Folder dari versi lama
 
-Datanya diubah dulu dari `character.cfg` menjadi `character.toml`, sekali saja. Gambarnya tidak perlu diubah. Taruh folder lama itu di `sumber/nama`, lalu:
+Datanya diubah dulu dari `character.cfg` menjadi `character.toml`, sekali saja. Gambarnya tidak perlu diubah. Taruh folder lama itu di `characters/nama`, lalu:
 
 ```sh
-godot --headless --path . -s alat/format-lama/ke_toml.gd -- sumber/nama
-./buat.sh nama
+godot --headless -s tools/to_toml.gd -- characters/nama
+bonekit build characters/nama -o godot/characters
 ```
 
-Perintah yang sama berlaku untuk folder versi 2 yang masih memakai `character.cfg`. Komentar dan urutannya tetap, dan `character.cfg` boleh dihapus sesudahnya. Di folder versi 1, lari, rem, serang, kena, kalah, dan bangun diambil dari pose bawaan jenis tubuh. File `.scn` dari pembuat lama yang sudah ada di game harus diganti dengan file `.bonekit` yang baru beserta `runtime/`-nya; jangan campur versi. Sesudah itu ganti juga alamat `.scn` di scene dan skrip game menjadi `.bonekit`.
+Perintah yang sama berlaku untuk folder versi 2 yang masih memakai `character.cfg`. Komentar dan urutannya tetap, dan `character.cfg` boleh dihapus sesudahnya. Di folder versi 1, lari, rem, serang, kena, kalah, dan bangun diambil dari pose bawaan jenis tubuh. File `.scn` dari pembuat lama yang sudah ada di game harus diganti dengan file `.bonekit` yang baru, dan folder `res://karakter/runtime/` dihapus karena isinya sekarang ada di addon; jangan campur versi. Sesudah itu ganti juga alamat `.scn` di scene dan skrip game menjadi `.bonekit`.
 
 ## Batas
 

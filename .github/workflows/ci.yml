@@ -31,19 +31,19 @@ jobs:
           echo "$GODOT_SHA256  godot.zip" | sha256sum -c
           unzip -q godot.zip
           echo "GODOT=$RUNNER_TEMP/$name" >> "$GITHUB_ENV"
-      - run: uji/cek.sh
+      - run: tests/check.sh
       - name: Compare the reference data with the tagged prototype
         run: |
           git fetch --depth 1 origin tag prototype-v2
-          uji/acuan.sh
+          tests/reference.sh
       - name: Compare the characters with the prototype
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy xvfb libgl1-mesa-dri
-          xvfb-run -a uji/rust.sh --gambar
+          xvfb-run -a tests/compare.sh --pictures
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: rust-check
-          path: crates/target/uji/*.webp
+          path: target/check/*.webp
           if-no-files-found: ignore

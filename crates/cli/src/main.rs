@@ -7,19 +7,20 @@ use bonekit_core::Character;
 const HELP: &str = "\
 Turns a character folder (drawing.svg and character.toml) into one character file.
 
-  bonekit build <folder> [-o <file>]   writes <folder>/<folder name>.bonekit, or <file>
-  bonekit check <folder>               only looks for mistakes, writes nothing
+  bonekit build <folder>... [-o <place>]   writes <folder name>.bonekit into the folder itself, or into <place>:
+                                           another folder, or a file name that ends in .bonekit
+  bonekit check <folder>...                only looks for mistakes, writes nothing
   bonekit --version";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = args.iter().map(|a| &a[..]).collect();
     match words[..] {
-        ["build", folder] => build(Path::new(folder), None),
-        ["build", folder, "-o" | "--output", file] | ["build", "-o" | "--output", file, folder] => {
-            build(Path::new(folder), Some(file.into()))
-        }
-        ["check", folder] => check(Path::new(folder)),
+        ["build", ref rest @ ..] => match build_arguments(rest) {
+            Some((folders, out)) => each(&folders, |folder| build(folder, out)),
+            None => usage(),
+        },
+        ["check", ref folders @ ..] if are_folders(folders) => each(folders, check),
         ["--version" | "-V"] => {
             println!("bonekit {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
@@ -28,10 +29,42 @@ fn main() -> ExitCode {
             println!("{HELP}");
             ExitCode::SUCCESS
         }
-        _ => {
-            eprintln!("{HELP}");
-            ExitCode::from(2)
-        }
+        _ => usage(),
+    }
+}
+
+fn usage() -> ExitCode {
+    eprintln!("{HELP}");
+    ExitCode::from(2)
+}
+
+fn are_folders(words: &[&str]) -> bool {
+    !words.is_empty() && words.iter().all(|w| !w.starts_with('-'))
+}
+
+/// The folders, and what follows `-o`.
+fn build_arguments<'a>(words: &[&'a str]) -> Option<(Vec<&'a str>, Option<&'a Path>)> {
+    let mut folders = words.to_vec();
+    let mut out = None;
+    if let Some(i) = words.iter().position(|w| ["-o", "--output"].contains(w)) {
+        out = Some(Path::new(*words.get(i + 1)?));
+        folders.drain(i..i + 2);
+    }
+    let one_file = out.is_some_and(is_character_file);
+    (are_folders(&folders) && (folders.len() == 1 || !one_file)).then_some((folders, out))
+}
+
+fn is_character_file(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e == "bonekit")
+}
+
+/// Goes on after a folder that fails, so one run shows every mistake.
+fn each(folders: &[&str], step: impl Fn(&Path) -> bool) -> ExitCode {
+    let failed = folders.iter().filter(|f| !step(Path::new(f))).count();
+    if failed == 0 {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
     }
 }
 
@@ -46,9 +79,9 @@ fn compile(folder: &Path) -> Option<Character> {
         .ok()
 }
 
-fn check(folder: &Path) -> ExitCode {
+fn check(folder: &Path) -> bool {
     let Some(c) = compile(folder) else {
-        return ExitCode::FAILURE;
+        return false;
     };
     println!(
         "{} is fine: {} bones, {} triangles",
@@ -56,24 +89,18 @@ fn check(folder: &Path) -> ExitCode {
         c.bones,
         c.triangles
     );
-    ExitCode::SUCCESS
+    true
 }
 
-fn build(folder: &Path, out: Option<PathBuf>) -> ExitCode {
+fn build(folder: &Path, out: Option<&Path>) -> bool {
     let start = Instant::now();
     let Some(c) = compile(folder) else {
-        return ExitCode::FAILURE;
+        return false;
     };
-    let out = out.unwrap_or_else(|| {
-        let whole = folder.canonicalize().unwrap_or_default();
-        folder.join(format!(
-            "{}.bonekit",
-            whole.file_name().unwrap_or_default().to_string_lossy()
-        ))
-    });
+    let out = target(folder, out);
     if let Err(e) = replace(&out, &c.bytes) {
         eprintln!("error: {}: cannot be written: {e}", out.display());
-        return ExitCode::FAILURE;
+        return false;
     }
     println!(
         "built {}: {} bones, {} meshes, {} triangles, {} KB, {} ms",
@@ -84,7 +111,17 @@ fn build(folder: &Path, out: Option<PathBuf>) -> ExitCode {
         c.bytes.len() / 1024,
         start.elapsed().as_millis()
     );
-    ExitCode::SUCCESS
+    true
+}
+
+/// Where the character file of a folder goes.
+fn target(folder: &Path, out: Option<&Path>) -> PathBuf {
+    if let Some(file) = out.filter(|o| is_character_file(o)) {
+        return file.into();
+    }
+    let whole = folder.canonicalize().unwrap_or_default();
+    let name = whole.file_name().unwrap_or_default().to_string_lossy();
+    out.unwrap_or(folder).join(format!("{name}.bonekit"))
 }
 
 /// Writes beside the target and swaps it in, so a failed write never leaves half a file.

@@ -1,0 +1,24 @@
+extends SceneTree
+# Every imported character file walks and strikes. Only the script interface is used.
+
+
+func _initialize() -> void:
+	var ground := StaticBody2D.new()
+	var shape := CollisionShape2D.new()
+	shape.shape = WorldBoundaryShape2D.new()
+	ground.add_child(shape)
+	root.add_child(ground)
+	for id in DirAccess.get_files_at("res://characters"):
+		if id.get_extension() != "bonekit":
+			continue
+		var who = load("res://characters/" + id).instantiate()
+		root.add_child(who)
+		who.move(1.0)
+		for i in 60:
+			await physics_frame
+		var walked: bool = who.state() == &"walk" and who.position.x > 50.0
+		who.attack()
+		await physics_frame
+		print("GUEST OK" if walked and who.state() == &"attack" else "GUEST BAD %s %s" % [id, who.state()])
+		who.free()
+	quit()

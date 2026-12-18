@@ -6,7 +6,7 @@ use std::process::Command;
 
 fn source(id: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../sumber")
+        .join("../../characters")
         .join(id)
 }
 
@@ -31,11 +31,13 @@ fn bonekit(args: &[&str]) -> (bool, String) {
 #[test]
 fn builds_the_same_bytes_twice() {
     let folder = scratch("same");
-    let [a, b] = ["a", "b"].map(|n| folder.join(n));
+    // Once to a file, once into a folder that does not exist yet.
+    let a = folder.join("a.bonekit");
+    let b = folder.join("new");
     for out in [&a, &b] {
         let (ok, text) = bonekit(&[
             "build",
-            source("_contoh").to_str().unwrap(),
+            source("_template").to_str().unwrap(),
             "-o",
             out.to_str().unwrap(),
         ]);
@@ -43,7 +45,7 @@ fn builds_the_same_bytes_twice() {
     }
     let bytes = fs::read(&a).unwrap();
     assert_eq!(&bytes[..12], b"BONEKIT\0\x01\0\0\0");
-    assert_eq!(bytes, fs::read(&b).unwrap());
+    assert_eq!(bytes, fs::read(b.join("_template.bonekit")).unwrap());
 }
 
 /// Builds copies of a character with one thing broken each. Every mistake must name the file and the line, and leave an
@@ -180,10 +182,10 @@ fn mistakes_are_explained_and_write_nothing() {
         ),
         (data, "[parts]", "[parts", "expected"),
     ];
-    broken("_contoh", &cases);
+    broken("_template", &cases);
 }
 
-/// The same mistakes uji/cek.gd tries on the old builder, and some in what only a full character has.
+/// The same mistakes the old builder was tried on, and some in what only a full character has.
 #[test]
 fn mistakes_in_faces_and_effects_are_explained() {
     let data = "character.toml";
@@ -270,9 +272,22 @@ fn mistakes_in_faces_and_effects_are_explained() {
 
 #[test]
 fn check_writes_nothing() {
-    let (ok, text) = bonekit(&["check", source("_contoh").to_str().unwrap()]);
+    let (ok, text) = bonekit(&["check", source("_template").to_str().unwrap()]);
     assert!(ok, "{text}");
-    assert!(!source("_contoh").join("_contoh.bonekit").exists());
+    assert!(!source("_template").join("_template.bonekit").exists());
     assert!(!bonekit(&["check", "no/such/folder"]).0);
     assert!(!bonekit(&["biuld"]).0);
+}
+
+#[test]
+fn builds_several_folders_in_one_run() {
+    let out = scratch("several");
+    let out = out.to_str().unwrap();
+    let [template, oren] = ["_template", "oren"].map(|id| source(id).display().to_string());
+    // A wrong folder fails the run but not the folders after it.
+    let (ok, text) = bonekit(&["build", &template, "no/such", &oren, "-o", out]);
+    assert!(!ok && text.contains("no/such"), "{text}");
+    assert_eq!(fs::read_dir(out).unwrap().count(), 2);
+    let (ok, _) = bonekit(&["build", &template, &oren, "-o", "one.bonekit"]);
+    assert!(!ok);
 }

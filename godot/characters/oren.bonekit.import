@@ -1,0 +1,15 @@
+[remap]
+
+importer="bonekit.character"
+importer_version=1
+type="PackedScene"
+uid="uid://ca00mviq3fumb"
+path="res://.godot/imported/oren.bonekit-e0556a765bc9b78f133232f5b8ff82fa.scn"
+
+[deps]
+
+source_file="res://characters/oren.bonekit"
+dest_files=["res://.godot/imported/oren.bonekit-e0556a765bc9b78f133232f5b8ff82fa.scn"]
+
+[params]
+
