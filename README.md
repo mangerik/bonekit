@@ -184,7 +184,7 @@ Two more stand on skeletons of their own:
 | `crates/` | The program in Rust: `core` (library, and the built-in movements of each body type) and `cli` |
 | `godot/` | Godot project with the addon, the demo and the built characters |
 | `tests/` | Automatic checks, reference data of the prototype ([docs/acuan.md](docs/acuan.md), Indonesian) and test drawings |
-| `site/` | The demo page. `tools/build-page.sh` adds the playable demo and writes the whole page to `target/page/` |
+| `site/` | The demo page. `tools/build-page.sh` adds the playable demo and writes the whole page to `target/page/`; `tools/page-media.sh` records its poster and the films of Jalak and Naga again |
 | `tools/to_toml.gd` | Turns the old `character.cfg` into `character.toml` |
 | `docs/` | Documents, with pictures in `docs/media/` |
 | `experiments/` | One-time trials, not part of the tool |
@@ -207,8 +207,6 @@ How to send a change is in [CONTRIBUTING.md](CONTRIBUTING.md). Report a security
 ## Limits right now
 
 - Not tested on a phone.
-- Only bodies with two and with four legs.
-- No stun, combos or parries.
 - No visual editor: characters are made from SVG and a data file.
 
 ## Licence

@@ -189,7 +189,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 | `crates/` | Programnya dalam Rust: `core` (pustaka, dan gerak bawaan tiap jenis tubuh) dan `cli` |
 | `godot/` | Proyek Godot berisi addon, demo, dan karakter hasil build |
 | `tests/` | Pemeriksaan otomatis, data acuan dari prototipe ([docs/acuan.md](docs/acuan.md)), dan gambar uji |
-| `site/` | Halaman demo. `tools/build-page.sh` menambahkan demo yang bisa dimainkan dan menulis seluruh halaman ke `target/page/` |
+| `site/` | Halaman demo. `tools/build-page.sh` menambahkan demo yang bisa dimainkan dan menulis seluruh halaman ke `target/page/`; `tools/page-media.sh` merekam ulang posternya serta film Jalak dan Naga |
 | `tools/to_toml.gd` | Pengubah `character.cfg` lama menjadi `character.toml` |
 | `docs/` | Dokumentasi, dengan gambar di `docs/media/` |
 | `experiments/` | Percobaan sekali pakai, bukan bagian dari alat |
@@ -212,8 +212,6 @@ Cara mengirim perubahan ada di [CONTRIBUTING.md](CONTRIBUTING.md) (bahasa Inggri
 ## Batasan saat ini
 
 - Belum diuji di HP.
-- Hanya mendukung tubuh dua kaki dan empat kaki.
-- Belum ada stun, serangan beruntun (combo), dan tangkisan.
 - Belum ada editor visual; karakter dibuat lewat SVG dan file data.
 
 ## Lisensi

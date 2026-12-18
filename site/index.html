@@ -36,7 +36,7 @@
 
 	<section id="stage" data-wasm="@WASM@" data-pck="@PCK@" aria-label="Playable demo">
 		<div class="view">
-			<img src="media/poster.webp" width="1920" height="738" alt="Oren the cat, Kirana the adventurer, a practice post and Gupala the temple guard in front of a volcano">
+			<img src="media/poster.webp" width="1920" height="738" alt="Naga the serpent, Oren the cat, Kirana the adventurer, Jalak the starling, Raka the fighter and Gupala the temple guard in front of a volcano">
 			<canvas id="game" role="application" aria-label="Playable demo. The keys are on the buttons below."></canvas>
 			<div class="start">
 				<button type="button" data-loading="Loading" data-failed="The demo did not load. Check the connection and try again." data-old="This browser cannot run the demo. It needs WebGL 2 and WebAssembly, which current versions of Chrome, Firefox and Safari have."><i></i><span>Play with them here<small>@MB@ MB download</small></span></button>
@@ -94,12 +94,20 @@ head  = ["neck",  [444, 362]]</code></pre>
 				<figcaption><h3>Attacks that land</h3><p>The hit area switches itself on during the swing. Whoever is struck flinches, falls and gets up again.</p></figcaption>
 			</figure>
 			<figure>
+				<video src="media/jalak.mp4" poster="media/jalak.webp" width="864" height="486" muted loop playsinline controls preload="none" aria-label="Jalak the starling walks, runs, flies up, pecks a practice post and sings"></video>
+				<figcaption><h3>A bird flies</h3><p>Jalak stands on a skeleton of its own, with two short legs and wings that beat while it runs and jumps.</p></figcaption>
+			</figure>
+			<figure>
+				<video src="media/naga.mp4" poster="media/naga.webp" width="864" height="486" muted loop playsinline controls preload="none" aria-label="Naga the serpent slithers, jumps, bites a practice post and flicks its tongue"></video>
+				<figcaption><h3>A serpent needs no legs</h3><p>You name the bones, as many as you like. Breathing, jumping, striking and falling come with any build.</p></figcaption>
+			</figure>
+			<figure>
 				<video src="media/zoom.mp4" poster="media/zoom.webp" width="864" height="486" muted loop playsinline controls preload="none" aria-label="The camera moves up to the face of Kirana until her eyes fill the picture"></video>
 				<figcaption><h3>Sharp at any size</h3><p>Characters are polygons, not pictures, so eight times closer is still crisp.</p></figcaption>
 			</figure>
 			<figure>
 				<video src="media/oren.mp4" poster="media/oren.webp" width="864" height="486" muted loop playsinline controls preload="none" aria-label="Oren the cat walks, runs, jumps and attacks"></video>
-				<figcaption><h3>Four legs work too</h3><p>Or a bird, or a serpent without any: you can define a skeleton of your own. Steps follow the distance covered, so paws do not slide over the ground.</p></figcaption>
+				<figcaption><h3>Four legs work too</h3><p>Steps follow the distance covered, so paws do not slide over the ground.</p></figcaption>
 			</figure>
 			<figure>
 				<video src="media/raka.mp4" poster="media/raka.webp" width="864" height="486" muted loop playsinline controls preload="none" aria-label="Raka runs, strikes a practice post, jumps and cheers"></video>

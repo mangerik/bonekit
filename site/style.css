@@ -130,8 +130,9 @@ main > * { max-width: var(--wide); margin-inline: auto; }
 .made div { display: grid; gap: 1.25rem; }
 pre { margin: 0; overflow-x: auto; padding: 1.1rem 1.3rem; border-radius: .5rem; background: var(--ink); color: #fff; font: 500 .95rem/1.7 ui-monospace, Menlo, Consolas, monospace; tab-size: 4; }
 .command { color: var(--pin); white-space: pre-wrap; }
-.films { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(2rem, 4vw, 3.5rem) clamp(1.25rem, 2.5vw, 2.25rem); margin-top: clamp(4rem, 9vw, 8rem); }
-figure { margin: 0; display: grid; align-content: start; gap: 1.1rem; }
+.films { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(2rem, 4vw, 3.5rem) clamp(1.25rem, 2.5vw, 2.25rem); margin-top: clamp(4rem, 9vw, 8rem); }
+figure { grid-column: span 2; margin: 0; display: grid; align-content: start; gap: 1.1rem; }
+figure:nth-child(2), figure:nth-child(3) { grid-column: span 3; }
 figure:first-child { grid-column: 1 / -1; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: end; gap: clamp(1.25rem, 2.5vw, 2.25rem); }
 figure:first-child h3 { font-size: clamp(1.75rem, 3.2vw, 2.5rem); }
 figcaption { display: grid; gap: .5rem; }
@@ -154,6 +155,7 @@ footer > * { max-width: var(--wide); margin-inline: auto; }
 }
 @media (max-width: 48rem) {
 	.made, .films, figure:first-child { grid-template-columns: minmax(0, 1fr); }
+	.films figure { grid-column: auto; }
 	h1 svg { width: min(13.5rem, 52vw); }
 	.made img { max-width: 22rem; margin: 0 auto; width: 100%; }
 	.start button { font-size: 1.2rem; }
