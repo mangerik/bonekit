@@ -19,6 +19,9 @@ signal clip_finished(clip: StringName)
 signal landed
 signal footstep(leg: StringName)
 
+## Calms every character of the game, for players who are sensitive to motion and for weak devices. May change while playing.
+static var reduced_motion_everywhere := false
+
 @export var player_input := true     ## reads arrows, ui_accept, Shift and X itself; the first call to move() turns it off
 @export var size := 1.0:             ## size of the drawing in the world; speeds follow it. May change while playing
 	set(value):
@@ -29,6 +32,9 @@ signal footstep(leg: StringName)
 @export var run_speed := 600.0
 @export var jump_speed := 1000.0
 @export var gravity := 1.0           ## 2 falls twice as hard; with it, jump_speed sets how quick a jump is
+## Keeps only the motion that shows what the character does: hanging parts and the standing body hold still, nothing
+## squashes or bounces, no dust. Speeds, attacks and signals keep their timing. May change while playing.
+@export var reduced_motion := false
 ## Physics layers the attack can hit.
 @export_flags_2d_physics var hit_mask := 1:
 	set(value):
@@ -92,6 +98,8 @@ var _off := {}                ## part -> hidden by a clip or [rest]
 var _burst := {}              ## effect shown where an attack connects
 var _events: Array[Callable] = []
 var _held := false
+var _calm := false            ## plays the calm clips now
+var _lively: AnimationLibrary ## the clips as they were built
 
 @onready var rig: Node2D = $Rig
 @onready var tree: AnimationTree = $AnimationTree
@@ -219,6 +227,9 @@ func face_towards(x: float) -> void:
 # --- every tick --------------------------------------------------------------
 
 func _physics_process(dt: float) -> void:
+	if _calm != (reduced_motion or reduced_motion_everywhere):
+		_calm = not _calm
+		_change_clips()
 	if _freeze > 0.0:
 		_freeze -= dt
 		tree.process_mode = Node.PROCESS_MODE_DISABLED
@@ -251,7 +262,8 @@ func _move(dt: float) -> void:
 	var was_grounded := grounded
 	grounded = is_on_floor()
 	if grounded and not was_grounded and airborne_for > 0.08:
-		$Dust.restart()
+		if not _calm:
+			$Dust.restart()
 		landed_for = 0.0
 		_events.append(landed.emit)
 	landed_for = landed_for + dt if grounded else 0.0
@@ -293,12 +305,12 @@ func _move(dt: float) -> void:
 	_take_steps(dt, target, walk, run)
 	moving = grounded and not jumping and can_act() and (absf(want) > 0.1 or absf(velocity.x) > 0.1 * walk)
 	# A quick squash through the turn; never thin enough to look like paper.
-	_turn = move_toward(_turn, _facing, dt * 20.0)
+	_turn = _facing if _calm else move_toward(_turn, _facing, dt * 20.0)
 	var thin := lerpf(0.55, 1.0, absf(_turn))
 	rig.scale = Vector2(size * thin * (signf(_turn) if _turn else _facing), size * (2.0 - thin) ** 0.15)
 	if not is_on_floor():     # touching down stops the fall, and that must not look like the top of the jump
 		tree.set("parameters/air/blend_position", clampf(velocity.y / 700.0, -1.0, 1.0))
-	$Trail.emitting = grounded and (_brake > 0.5 or _run > 0.4) and absf(velocity.x) > walk
+	$Trail.emitting = not _calm and grounded and (_brake > 0.5 or _run > 0.4) and absf(velocity.x) > walk
 	var height := clampf((_floor_y - global_position.y) / 260.0, 0.0, 1.0)
 	$Shadow.position.y = _floor_y - global_position.y
 	$Shadow.scale = Vector2.ONE * k * lerpf(1.0, 0.6, height)
@@ -353,6 +365,62 @@ func _step(leg: Dictionary) -> Array:
 	var slope := -stride * (1.0 - duty) / duty
 	var x := (2*q*q*q - 3*q*q + 1) * -stride / 2.0 + (q*q*q - 2*q*q + q) * slope + (3*q*q - 2*q*q*q) * stride / 2.0 + (q*q*q - q*q) * slope
 	return [Vector2(x, -g.lift * sin(PI * pow(q, 0.85)) - heel), deg_to_rad(roll)]
+
+
+# --- reduced motion ----------------------------------------------------------
+
+func _change_clips() -> void:
+	var player: AnimationPlayer = $AnimationPlayer
+	if _lively == null:
+		_lively = player.get_animation_library("")
+	if not _lively.has_meta("calm"):     # made once for all copies of this character
+		_lively.set_meta("calm", _calm_clips())
+	player.remove_animation_library("")
+	player.add_animation_library("", _lively.get_meta("calm") if _calm else _lively)
+	_particles.clear()
+
+
+## The same clips with the same lengths, in which fewer things move.
+func _calm_clips() -> AnimationLibrary:
+	var idle := _lively.get_animation("idle")
+	var body := rig.get_node("Skel").get_child(0)     # the root bone, which squashes
+	var still := {NodePath("%s:scale" % get_path_to(body)): Vector2.ONE}
+	for chain in springs:
+		for bone: NodePath in chain.bones:
+			var path := NodePath("%s:rotation" % bone)
+			still[path] = _average(idle, path)
+	var trunk := NodePath("%s:position" % get_path_to(body.get_child(0)))
+	var out := AnimationLibrary.new()
+	for clip in _lively.get_animation_list():
+		var a: Animation = _lively.get_animation(clip).duplicate()
+		for i in a.get_track_count():
+			var path := a.track_get_path(i)
+			if still.has(path):
+				_hold(a, i, still[path])
+			elif clip == &"idle" and path != ^".:lid":     # still blinks
+				_hold(a, i, a.value_track_interpolate(i, 0.0))
+			elif path == trunk and clip in [&"walk", &"run"]:
+				_hold(a, i, _average(a, path))
+			elif path == trunk and clip == &"land":     # dips a little and does not bounce back up
+				var end: Vector2 = a.value_track_interpolate(i, a.length)
+				for k in a.track_get_key_count(i):
+					a.track_set_key_value(i, k, end + 0.4 * ((a.track_get_key_value(i, k) as Vector2) - end).max(Vector2(-INF, 0.0)))
+		out.add_animation(clip, a)
+	return out
+
+
+func _hold(a: Animation, track: int, value: Variant) -> void:
+	while a.track_get_key_count(track):
+		a.track_remove_key(track, 0)
+	a.track_insert_key(track, 0.0, value)
+
+
+func _average(a: Animation, path: NodePath) -> Variant:
+	var track := a.find_track(path, Animation.TYPE_VALUE)
+	var sum: Variant = a.value_track_interpolate(track, 0.0)
+	for n in range(1, 24):
+		sum += a.value_track_interpolate(track, a.length * n / 24.0)
+	return sum / 24.0
 
 
 # --- one-shot clips ----------------------------------------------------------
@@ -485,10 +553,10 @@ func _show_effects(dt: float) -> void:
 		var count := node.get_child_count()
 		var i := floori(t / e.step) if t >= 0.0 else -1
 		if e.loop and i >= 0:
-			i %= count
+			i = 0 if _calm else i % count
 		for n in count:
 			node.get_child(n).visible = n == i
-		var done := fposmod(t / (e.step * count), 1.0)
+		var done := 0.5 if _calm else fposmod(t / (e.step * count), 1.0)
 		node.rotation = deg_to_rad(lerpf(e.turn[0], e.turn[1], done))
 		node.scale = Vector2.ONE * lerpf(e.grow[0], e.grow[1], done)
 		if _burst and _burst.effect == e:
@@ -515,8 +583,9 @@ func _after_animation() -> void:
 		target.position += at[0] * _steps
 		target.rotation += at[1] * _steps
 	_apply_layers()
-	for chain in springs:
-		_spring_chain(chain, moved, dt)
+	if not _calm:
+		for chain in springs:
+			_spring_chain(chain, moved, dt)
 	for leg in legs:
 		_solve_leg(leg, _plant(leg.target, moved.x, dt))
 	_pose_face()

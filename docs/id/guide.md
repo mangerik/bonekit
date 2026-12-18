@@ -47,7 +47,7 @@ Isi `-o` adalah folder, atau nama file yang berakhiran `.bonekit`. Tanpa `-o`, h
 ### Melihat perubahan langsung
 
 1. Jalankan `bonekit watch hero -o mygame/characters` di satu terminal. Kesalahan dilaporkan tanpa menghentikannya, dan hasil terakhir yang benar tetap dipakai. Ctrl+C menghentikannya.
-2. Di terminal lain, buka pratinjau: `godot --path mygame res://addons/bonekit/preview.tscn`. Panah, Shift, spasi, dan X menggerakkan tokoh, C kena, V jatuh dan bangun, B klip sendiri, Tab tokoh berikutnya. Tokohnya dibaca ulang sekitar satu detik sesudah filenya berubah.
+2. Di terminal lain, buka pratinjau: `godot --path mygame res://addons/bonekit/preview.tscn`. Panah, Shift, spasi, dan X menggerakkan tokoh, C kena, V jatuh dan bangun, B klip sendiri, M menyalakan [gerak minimal](#gerak-minimal), Tab tokoh berikutnya. Tokohnya dibaca ulang sekitar satu detik sesudah filenya berubah.
 
 Pratinjau ini bagian dari addon, jadi bisa dipakai di proyek game mana pun. Untuk satu file saja, di dalam proyek atau tidak: tambahkan `-- /lokasi/hero.bonekit`. Editor Godot yang sedang terbuka juga mengimpor sendiri file yang berubah, tanpa perlu diklik dulu. File yang baru pertama kali dibuat baru dilihat editor saat jendelanya dibuka.
 
@@ -262,7 +262,7 @@ Tanpa skrip pun tokoh bisa dicoba: panah, Shift, `ui_accept`, dan X. Begitu skri
 | `face_towards(arah)` | menghadap -1 kiri atau 1 kanan |
 | `facing()`, `state()`, `can_act()`, `down` | arah hadap; nama keadaan; boleh bertindak; sedang kalah |
 
-`state()` berisi `idle walk run crouch air land attack hurt defeated get_up` atau nama klip sendiri. Yang bisa diatur di Inspector: `size` (boleh diubah saat game jalan), `walk_speed`, `run_speed`, `jump_speed`, `gravity`, `hit_mask`. Percepat game 2x dengan `Engine.time_scale`.
+`state()` berisi `idle walk run crouch air land attack hurt defeated get_up` atau nama klip sendiri. Yang bisa diatur di Inspector: `size` (boleh diubah saat game jalan), `walk_speed`, `run_speed`, `jump_speed`, `gravity`, `reduced_motion`, `hit_mask`. Percepat game 2x dengan `Engine.time_scale`.
 
 | Sinyal | Kapan |
 |---|---|
@@ -280,6 +280,28 @@ Tanpa skrip pun tokoh bisa dicoba: panah, Shift, `ui_accept`, dan X. Begitu skri
 Yang memotong yang lain: `defeat` memotong semuanya; `hurt` memotong serangan dan klip sendiri; `attack` memotong klip sendiri. Lompat dan lari tidak memotong serangan: kaki mengikuti lompatan, badan menyelesaikan pukulan. Semua fungsi aman dipanggil dari dalam sinyal.
 
 Area pukulan adalah node `HitArea`. Hanya menyala di antara `hit_started` dan `hit_ended`, dan hanya mencari sasaran di lapisan fisika `hit_mask` (bawaan lapisan 1). Agar tokoh tidak saling menghalangi tetapi tetap bisa dipukul, taruh tokoh di lapisan 2, biarkan `collision_mask` tokoh di 1 (lantai), dan isi `hit_mask` = 2.
+
+### Gerak minimal
+
+Untuk pemain yang sensitif terhadap gerakan, dan untuk perangkat lemah. Ada satu sakelar di tokoh, di Inspector atau dari skrip, dan satu untuk seluruh game. Keduanya boleh diubah saat game jalan:
+
+```
+hero.reduced_motion = true                            # tokoh ini
+VectorCharacter.reduced_motion_everywhere = true      # semua tokoh
+```
+
+| Hilang atau diredam | Tetap |
+|---|---|
+| Rambut, ekor, pita, dan semua isi `[chains]` menggantung diam | Kecepatan jalan dan lari, dan langkah kaki |
+| Badan yang berdiri diam dan hanya berkedip | Serangan, dengan detik kena yang sama |
+| Tidak ada gepeng dan molor (`root.scale`), di klip mana pun | Lompat, kena, kalah, dan bangun |
+| Badan tidak naik turun saat jalan dan lari, dan lebih sedikit merendah saat mendarat | Semua sinyal, di saat yang sama |
+| Berbalik arah langsung, tanpa gerak memipih | Gambar tebasan dan ledakan, tanpa berputar dan membesar |
+| Tidak ada debu. Efek yang berulang hanya menampilkan gambar pertamanya | `hit_stop()`, yang tidak terjadi bila tidak dipanggil |
+
+Tidak ada yang perlu ditulis di `character.toml`. Biarkan pemain memilihnya di setelan game Anda, dan mulai dari setelan sistem: `VectorCharacter.reduced_motion_everywhere = DisplayServer.accessibility_should_reduce_animation() == 1`. Baca sakelar yang sama sebelum menggoyang kamera atau memberi kilat sendiri; Bonekit tidak menggerakkan kamera. Coba dengan M di pratinjau dan di demo.
+
+Yang dihemat sepersepuluh sampai seperempat waktu skrip dan animasi, lihat [pengukuran.md](../pengukuran.md#gerak-minimal). Biaya menggambar tetap sama. Perpindahan pertama memakan sekitar 5 ms per jenis tokoh.
 
 ### Contoh siap salin
 

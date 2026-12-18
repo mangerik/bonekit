@@ -30,6 +30,7 @@ func _run() -> void:
 	_expect(not files.is_empty(), "there are character files to check", "run tests/check.sh")
 	for path in files:
 		await _character(path, path.get_file().get_basename())
+		await _calm(path, path.get_file().get_basename())
 	if files.size() > 1:
 		await _preview(files[0], files[1])
 	_fresh_project(files)
@@ -254,6 +255,76 @@ func _character(path: String, label: String) -> void:
 	_expect(wanted.all(func(s): return seen.has(s)), "%s: reaches every state" % label, str(seen.keys()))
 	stage.free()
 	await physics_frame
+
+
+## With reduced motion the same orders lead to the same signals in the same ticks, while hanging parts hold still.
+func _calm(path: String, label: String) -> void:
+	var heard := [[], []]
+	var ends := []
+	var moved := {}        ## bone -> the most it turned from one tick to the next, with reduced motion
+	for calm in [false, true]:
+		VectorCharacter.reduced_motion_everywhere = calm
+		var stage := Node2D.new()
+		root.add_child(stage)
+		var ground := StaticBody2D.new()
+		ground.add_child(CollisionShape2D.new())
+		ground.get_child(0).shape = WorldBoundaryShape2D.new()
+		stage.add_child(ground)
+		var c: VectorCharacter = load("res://addons/bonekit/character_file.gd").new().read(path)
+		stage.add_child(c)
+		c.move(0.0)
+		var tick := [0]
+		for s in SOUNDS:
+			c.connect(s, func(): heard[int(calm)].append("%d %s" % [tick[0], s]))
+		c.footstep.connect(func(leg): heard[int(calm)].append("%d step %s" % [tick[0], leg]))
+		var orders := {60: c.move.bind(1.0), 150: c.attack, 240: c.move.bind(1.0, true), 320: c.attack, 400: c.jump, 520: c.move.bind(0.0), 600: c.attack,
+			680: c.hurt, 760: c.jump, 900: c.defeat, 1050: c.revive}
+		var hanging := {}
+		for chain in c.springs:
+			for bone in chain.bones:
+				hanging[c.get_node(bone)] = NAN
+		var body := c.get_node("Rig/Skel").find_children("*", "Bone2D", true, false)
+		var before := {}
+		var standing := 0.0
+		var lids := {}
+		for i in range(-120, 1200):     # two seconds to blink in
+			tick[0] = i
+			if orders.has(i):
+				orders[i].call()
+			await physics_frame
+			if not calm:
+				continue
+			for bone in hanging:
+				if i > -118:
+					moved[bone.name] = maxf(moved.get(bone.name, 0.0), absf(bone.rotation - hanging[bone]))
+				hanging[bone] = bone.rotation
+			if i > -110 and i < 60:
+				lids[c.lid] = true
+				for bone in body:
+					var now: Transform2D = bone.transform
+					if before.has(bone):
+						standing = maxf(standing, (now.origin - before[bone].origin).length() + (now.x - before[bone].x).length() + (now.y - before[bone].y).length())
+					before[bone] = now
+		ends.append(c.position.x)
+		if calm:
+			_expect(standing < 0.001 and lids.size() > 1, "%s: with reduced motion it stands still and only blinks" % label, "%f %d" % [standing, lids.size()])
+			_expect(moved.values().all(func(m): return m < 0.0001), "%s: with reduced motion nothing swings in any move" % label, str(moved))
+			# And back, in the middle of a walk.
+			var compared: Array = heard[1].duplicate()
+			c.move(1.0)
+			for i in 30:
+				await physics_frame
+			VectorCharacter.reduced_motion_everywhere = false
+			var swung := false
+			for i in 60:
+				await physics_frame
+				swung = swung or hanging.keys().any(func(b): return absf(b.rotation - hanging[b]) > 0.001)
+			_expect(c.state() == &"walk" and (swung or hanging.is_empty()), "%s: switched off while walking, it walks on and swings again" % label, c.state())
+			heard[1] = compared
+		stage.free()
+		await physics_frame
+	_expect(heard[0] == heard[1] and ends[0] == ends[1] and heard[0].size() > 20, "%s: reduced motion changes no speed and no signal, %d signals in the same ticks" % [label, heard[0].size()],
+		"%s\n      %s\n      %s" % [ends, heard[0], heard[1]])
 
 
 ## The preview shows a file, and the new one once that takes its place, as bonekit watch does it. Standing where it stood.

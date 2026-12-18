@@ -1,7 +1,8 @@
 extends Node2D
 ## Plays every character in characters/.
 ## Arrows walk, hold Shift to run, space jumps, X attacks, C gets hurt, V falls down or gets up, B plays the own clip,
-## Tab takes the next character, 1 to 4 pick one, hold Z for the face close-up.
+## Tab takes the next character, 1 to 4 pick one, hold Z for the face close-up, M switches reduced motion on and off.
+##   -- --calm       starts with reduced motion
 ##   -- --page       hides the list of keys, for the web page, which has its own
 ##   -- --demo       plays the sequence of the sample video by itself
 ##   -- --view=name  plays every move of one character from characters/, own clips last, then quits;
@@ -80,6 +81,7 @@ func _ready() -> void:
 	if "--measure" in OS.get_cmdline_user_args():
 		get_tree().change_scene_to_file.call_deferred("res://demo/lelembut.tscn")
 		return
+	VectorCharacter.reduced_motion_everywhere = "--calm" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
 		if a in ["--demo", "--zoom"]:
 			mode = a
@@ -159,6 +161,8 @@ func _show_only(id: String) -> void:
 ## What a game does when an attack lands: a short freeze, and the target reacts.
 func _on_hit(_what: Node2D, by: VectorCharacter) -> void:
 	by.hit_stop(0.06)
+	if VectorCharacter.reduced_motion_everywhere:
+		return
 	var post: Node2D = target.get_node("Post")
 	post.rotation = 0.5 * by.facing()
 	create_tween().tween_property(post, "rotation", 0.0, 0.9).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
@@ -170,6 +174,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	match (event as InputEventKey).physical_keycode:
 		KEY_TAB: _take(cast[(cast.find(lead) + 1) % cast.size()])
 		KEY_1, KEY_2, KEY_3, KEY_4: _take(cast[mini(event.physical_keycode - KEY_1, cast.size() - 1)])
+		KEY_M: VectorCharacter.reduced_motion_everywhere = not VectorCharacter.reduced_motion_everywhere
 		KEY_C: lead.hurt(Vector2(-260.0 * lead.facing(), 0.0))
 		KEY_V: lead.revive() if lead.down else lead.defeat()
 		KEY_B:
@@ -249,7 +254,8 @@ func _physics_process(dt: float) -> void:
 func _process(dt: float) -> void:
 	var now := Time.get_ticks_usec()
 	if mode == "":
-		focus = lerpf(focus, 1.0 if Input.is_key_pressed(KEY_Z) else 0.0, 1.0 - exp(-5.0 * dt))
+		var near := 1.0 if Input.is_key_pressed(KEY_Z) else 0.0
+		focus = near if VectorCharacter.reduced_motion_everywhere else lerpf(focus, near, 1.0 - exp(-5.0 * dt))
 	# A window taller than 16:9 shows less of the sides, not smaller characters.
 	var zoom := BASE_ZOOM * get_viewport_rect().size.y / 1080.0 * pow(3.4, focus)
 	if mode == "--zoom":

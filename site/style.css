@@ -163,8 +163,8 @@ footer > * { max-width: var(--wide); margin-inline: auto; }
 	.cast, .keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
 	.keys { grid-template-columns: repeat(20, minmax(0, 1fr)); }
 	.soil button { flex-direction: column; justify-content: center; gap: .3rem; padding: .4rem .1rem; font-size: .9375rem; text-align: center; }
-	.keys button { grid-column: span 5; touch-action: none; }
-	.keys .main { grid-column: span 4; min-height: 4.75rem; }
+	.keys button { grid-column: span 4; touch-action: none; }
+	.keys .main { min-height: 4.75rem; }
 	.cast kbd { display: none; }
 	kbd { padding: .25rem .4rem; min-width: 1.9rem; }
 }

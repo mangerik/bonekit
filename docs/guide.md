@@ -35,7 +35,7 @@ Godot has to import a character file after it changes. An open editor does that 
 ### Seeing changes at once
 
 1. In one terminal: `bonekit watch hero -o mygame/characters`. It reports mistakes and goes on, and the last good result stays in use. Ctrl+C stops it.
-2. In another terminal, open the preview: `godot --path mygame res://addons/bonekit/preview.tscn`. Arrows, Shift, space and X control the character, C hurts it, V makes it fall and get up, B plays its own clips, Tab shows the next character. It reads the character again about a second after the file changes.
+2. In another terminal, open the preview: `godot --path mygame res://addons/bonekit/preview.tscn`. Arrows, Shift, space and X control the character, C hurts it, V makes it fall and get up, B plays its own clips, M switches [reduced motion](#reduced-motion), Tab shows the next character. It reads the character again about a second after the file changes.
 
 The preview belongs to the addon, so it works in any project. For one file only, inside the project or not, add `-- /path/to/hero.bonekit`. The editor sees a file that is built for the very first time only when its window comes to the front.
 
@@ -256,7 +256,7 @@ Without a script you can already try a character: arrows, Shift, `ui_accept` and
 | `face_towards(direction)` | faces -1 left or 1 right |
 | `facing()`, `state()`, `can_act()`, `down` | where it faces; the name of its state; whether it may act; whether it is defeated |
 
-`state()` is `idle walk run crouch air land attack hurt defeated get_up` or the name of your own clip. In the Inspector you can set `size` (also while the game runs), `walk_speed`, `run_speed`, `jump_speed`, `gravity` and `hit_mask`. `Engine.time_scale` speeds up the game.
+`state()` is `idle walk run crouch air land attack hurt defeated get_up` or the name of your own clip. In the Inspector you can set `size` (also while the game runs), `walk_speed`, `run_speed`, `jump_speed`, `gravity`, `reduced_motion` and `hit_mask`. `Engine.time_scale` speeds up the game.
 
 | Signal | When |
 |---|---|
@@ -274,6 +274,28 @@ Without a script you can already try a character: arrows, Shift, `ui_accept` and
 What cuts what short: `defeat` everything; `hurt` attacks and your own clips; `attack` your own clips. Jumping and running do not cut an attack: the legs follow the jump, the body finishes the strike. All functions are safe to call from inside a signal.
 
 The hit area is the node `HitArea`. It is on only between `hit_started` and `hit_ended`, and looks for targets only in the physics layers of `hit_mask` (layer 1 if left alone). So that characters do not block each other but can still be hit, put them in layer 2, leave their `collision_mask` at 1 (the floor) and set `hit_mask` = 2.
+
+### Reduced motion
+
+For players who are sensitive to motion, and for weak devices. One switch on the character, in the Inspector or from a script, or one for the whole game. Both may change while the game runs:
+
+```
+hero.reduced_motion = true                            # this character
+VectorCharacter.reduced_motion_everywhere = true      # every character
+```
+
+| Goes or calms down | Stays as it is |
+|---|---|
+| Hair, tails, ribbons and everything else in `[chains]` hang still | Walking and running speed, and the steps of the feet |
+| The standing body holds still and only blinks | Attacks, with the same seconds in which they hit |
+| No squash and stretch (`root.scale`), in no clip | Jumps, hurt, defeat and getting up |
+| The body does not bob while walking and running, and dips less when it lands | Every signal, in the same moment |
+| Turning round is at once, without the quick squeeze | Pictures of slashes and bursts, without turning and growing |
+| No dust. Looped effects show their first picture only | `hit_stop()`, which does nothing unless you call it |
+
+Nothing has to be written in `character.toml`. Let the player choose it in the settings of your game, and start with what the system says: `VectorCharacter.reduced_motion_everywhere = DisplayServer.accessibility_should_reduce_animation() == 1`. Read the same switch before your own camera shakes and flashes; Bonekit moves no camera. Try it with M in the preview and in the demo.
+
+It saves a tenth to a quarter of the time the script and the animation take, see [pengukuran.md](pengukuran.md#gerak-minimal) (Indonesian). Drawing costs the same. The first switch takes about 5 ms per kind of character.
 
 ### An example to copy
 

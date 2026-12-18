@@ -7,7 +7,7 @@ extends Node2D
 
 const CharacterFile := preload("character_file.gd")
 const SHARED := [&"attack", &"attack_run", &"attack_air", &"hurt", &"defeated", &"get_up"]
-const KEYS := "arrows walk   Shift run   space jump   X attack   C hurt   V fall, get up   B own moves   Tab next"
+const KEYS := "arrows walk   Shift run   space jump   X attack   C hurt   V fall, get up   B own moves   M reduced motion   Tab next"
 
 var files: PackedStringArray = []
 var shown := 0
@@ -131,6 +131,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_TAB:
 			shown = (shown + 1) % files.size()
 			_read_at = 0
+		KEY_M: VectorCharacter.reduced_motion_everywhere = not VectorCharacter.reduced_motion_everywhere
 		KEY_C: who.hurt(Vector2(-260.0 * who.facing(), 0.0))
 		KEY_V: who.revive() if who.down else who.defeat()
 		KEY_B:

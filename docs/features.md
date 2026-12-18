@@ -110,6 +110,12 @@ What cuts what short:
 - **Faces that turn.** Pieces of the face move by different depths, so the head seems to turn.
 - **Special looks.** Gritted teeth or squeezed eyes can show only in certain clips.
 
+## Reduced motion
+
+- **One switch.** `reduced_motion` on a character, or `VectorCharacter.reduced_motion_everywhere` for the whole game, also while it runs. For players who are sensitive to motion and for weak devices.
+- **Only what is not needed goes.** Hanging parts and the standing body hold still, nothing squashes or bobs, and there is no dust. Speeds, jumps, attacks and every signal keep their timing.
+- **Lighter too.** It saves a tenth to a quarter of the script and animation time of a character.
+
 ## Effects
 
 - **Pictures in turn.** Slashes and waves show at a set second of a clip.
@@ -144,12 +150,12 @@ A game controls a character through one node. Without a script it can be tried a
 | `landed` | It touches the ground |
 | `footstep(leg)` | A foot comes down, for the sound of steps |
 
-In the Inspector: size, walking and running speed, strength of the jump, gravity, layers that can be hit, and all values of the face.
+In the Inspector: size, walking and running speed, strength of the jump, gravity, reduced motion, layers that can be hit, and all values of the face.
 
 ## Tools
 
 - **Preview.** `addons/bonekit/preview.tscn` plays characters in any project and loads them again when their files change. With `--show` it plays every movement by itself, ready to be recorded.
-- **Automatic checks.** `tests/check.sh` builds every character and runs more than 140 checks. New characters are checked without registering them.
+- **Automatic checks.** `tests/check.sh` builds every character and runs more than 170 checks. New characters are checked without registering them.
 - **Smoothness.** Every character attacks at once while the time per frame is measured.
 - **Game conditions.** A scene runs a character at the screen size, speed and jump of a real game.
 - **CI.** Every change is checked on GitHub, on macOS, Linux and Windows.
@@ -171,7 +177,6 @@ On a Mac with M2 Pro and the Compatibility renderer. All numbers and how they we
 | Stun, combos and parries | No state or action for them yet |
 | Visual editor | Characters are still made from SVG and a data file |
 | Other bodies | Only two and four legs |
-| Reduced motion | Not there yet |
 | Turning without a mirror | Turning round still mirrors the drawing, so left and right details swap |
 | Other engines than Godot | Not yet |
 | Tests on a phone | Not yet. Desktop browsers have been measured |

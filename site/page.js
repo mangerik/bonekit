@@ -45,7 +45,7 @@ start.addEventListener('click', async () => {
 			canvasResizePolicy: 0,
 			focusCanvas: false,
 			persistentPaths: [],
-			args: ['--audio-driver', 'Dummy', '--', '--page'],
+			args: ['--audio-driver', 'Dummy', '--', '--page', ...(calm ? ['--calm'] : [])],
 			onProgress: (now) => show(Math.min(1, now / total)),
 		}).startGame();
 		// Two frames later the first picture of the game is on the canvas.
@@ -84,6 +84,10 @@ function fit() {
 
 // --- keys and buttons --------------------------------------------------------
 
+// Visitors who asked their system for less motion get it here too.
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+panel.querySelector('[data-code=KeyM]').setAttribute('aria-pressed', calm);
+
 // Every button stands for a key and sends that key to the game, so both ways do the same.
 const buttons = [...panel.querySelectorAll('button')];
 const own = panel.querySelector('[data-code=KeyB]');
@@ -96,7 +100,11 @@ function send(button, down) {
 	if (down) chosen(code);
 }
 
+// What a key has switched: the character that is played, or a setting.
+
 function chosen(code) {
+	const setting = panel.querySelector(`[data-toggle][data-code=${code}]`);
+	setting?.setAttribute('aria-pressed', setting.getAttribute('aria-pressed') !== 'true');
 	const who = panel.querySelector(`.cast [data-code=${code}]`);
 	if (!who) return;
 	for (const b of panel.querySelectorAll('.cast button')) b.setAttribute('aria-pressed', b === who);
@@ -136,7 +144,7 @@ for (const type of ['keydown', 'keyup']) {
 		if (!e.isTrusted) return;
 		const button = buttons.find((b) => b.dataset.code === e.code.replace('ShiftRight', 'ShiftLeft'));
 		button?.classList.toggle('down', type === 'keydown');
-		if (button && type === 'keydown') chosen(e.code);
+		if (button && type === 'keydown' && !e.repeat) chosen(e.code);
 	});
 }
 // The game lets go of every key when it loses the keyboard.
@@ -146,7 +154,7 @@ stage.querySelector('.view').addEventListener('click', () => canvas.focus({ prev
 // --- films -------------------------------------------------------------------
 
 // They play while in view, unless the visitor asked for less motion. The controls always work.
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+if (!calm) {
 	const watcher = new IntersectionObserver((seen) => {
 		for (const { target, isIntersecting } of seen) isIntersecting ? target.play().catch(() => {}) : target.pause();
 	}, { threshold: 0.5 });

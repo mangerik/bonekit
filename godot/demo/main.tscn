@@ -58,7 +58,7 @@ process_callback = 0
 offset_left = 40.0
 offset_top = 30.0
 theme_override_font_sizes/font_size = 24
-text = "← →  walk    Shift  run    space  jump    X  attack    C  hurt    V  fall / get up    B  own move    Tab  next character    Z  zoom to the face"
+text = "← →  walk    Shift  run    space  jump    X  attack    C  hurt    V  fall / get up    B  own move    M  reduced motion    Tab  next character    Z  zoom to the face"
 
 [node name="Meter" type="Label" parent="Help"]
 offset_left = 40.0

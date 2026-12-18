@@ -16,6 +16,7 @@ Cara memakai tiap fitur dijelaskan di [guide.md](guide.md). Arah pengembangan ad
 | [State dan perpindahannya](#state-dan-perpindahannya) | Perpindahan diatur kondisi fisik karakter, dengan aturan prioritas antar aksi |
 | [Pertarungan](#pertarungan) | Tiga jenis serangan, area pukulan, kena, kalah, dan bangun |
 | [Gerak sekunder dan wajah](#gerak-sekunder-dan-wajah) | Rambut, ekor, dan kain berayun; mata, alis, dan mulut bergerak |
+| [Gerak minimal](#gerak-minimal) | Satu sakelar yang meredam gerak yang tidak perlu |
 | [Efek](#efek) | Tebasan, ledakan kecil saat kena, dan debu |
 | [Antarmuka skrip](#antarmuka-skrip) | Dua belas fungsi dan sebelas sinyal untuk mengendalikan karakter dari game |
 | [Alat bantu](#alat-bantu) | Pemeriksaan otomatis, penampil gerakan, perekam, dan pengukur kelancaran |
@@ -125,6 +126,12 @@ Keadaan saat ini bisa dibaca dengan `state()`. Nilainya salah satu dari `idle`, 
 - **Wajah menoleh.** Bagian wajah bergeser dengan kedalaman berbeda, sehingga kepala terasa berputar.
 - **Ekspresi khusus.** Mulut meringis atau mata tertutup rapat bisa ditampilkan hanya di klip tertentu.
 
+## Gerak minimal
+
+- **Satu sakelar.** `reduced_motion` di satu karakter, atau `VectorCharacter.reduced_motion_everywhere` untuk seluruh game, juga saat game jalan. Untuk pemain yang sensitif terhadap gerakan dan untuk perangkat lemah.
+- **Hanya yang tidak perlu yang hilang.** Bagian yang menggantung dan badan yang berdiri diam di tempat, tidak ada yang memipih atau naik turun, dan tidak ada debu. Kecepatan, lompatan, serangan, dan semua sinyal tetap di waktu yang sama.
+- **Juga lebih ringan.** Menghemat sepersepuluh sampai seperempat waktu skrip dan animasi satu karakter.
+
 ## Efek
 
 - **Efek gambar bergantian.** Tebasan dan gelombang muncul pada detik yang ditentukan di sebuah klip.
@@ -159,11 +166,11 @@ Karakter dikendalikan dari skrip game lewat satu node. Tanpa skrip pun karakter 
 | `landed` | Menyentuh tanah |
 | `footstep(kaki)` | Satu telapak menapak, untuk suara langkah |
 
-Yang bisa diatur di Inspector: ukuran, kecepatan jalan dan lari, kekuatan lompat, gravitasi, lapisan sasaran pukulan, dan seluruh nilai wajah.
+Yang bisa diatur di Inspector: ukuran, kecepatan jalan dan lari, kekuatan lompat, gravitasi, gerak minimal, lapisan sasaran pukulan, dan seluruh nilai wajah.
 
 ## Alat bantu
 
-- **Pemeriksaan otomatis.** `tests/check.sh` membangun semua karakter dan menjalankan lebih dari 140 cek. Karakter baru ikut diperiksa tanpa didaftarkan.
+- **Pemeriksaan otomatis.** `tests/check.sh` membangun semua karakter dan menjalankan lebih dari 170 cek. Karakter baru ikut diperiksa tanpa didaftarkan.
 - **Pratinjau.** `addons/bonekit/preview.tscn` memainkan karakter di proyek mana pun dan memuatnya ulang saat filenya berubah. Dengan `--show`, semua gerakannya dimainkan sendiri dan siap direkam.
 - **Pengukur kelancaran.** Semua karakter menyerang bersamaan sambil waktu per frame dicatat.
 - **Uji kondisi game.** Scene contoh menjalankan karakter pada ukuran layar, kecepatan, dan lompatan sebuah game nyata.
@@ -186,7 +193,6 @@ Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap
 | Stun, combo, dan tangkisan | Belum ada state atau aksi khusus untuk ketiganya |
 | Editor visual | Karakter masih dibuat lewat SVG dan file data |
 | Jenis tubuh lain | Baru dua kaki dan empat kaki |
-| Mode gerak minimal | Belum ada |
 | Berbalik tanpa cermin | Berbalik arah masih mencerminkan gambar, jadi detail kiri dan kanan ikut tertukar |
 | Engine selain Godot | Belum ada |
 | Pengujian di HP | Belum. Di browser desktop sudah diukur |
