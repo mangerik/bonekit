@@ -471,6 +471,7 @@ dependencies = [
  "egui_kittest",
  "image",
  "kurbo",
+ "libm",
  "rfd",
  "svgtypes",
  "toml",

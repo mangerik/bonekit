@@ -353,6 +353,30 @@ impl Character {
         pose
     }
 
+    /// As it was drawn: every bone straight and every part in view, but not what only shows facing left.
+    pub fn drawn(&self) -> Pose {
+        let mut pose = self.rest();
+        for (i, (bone, at)) in pose.bones.iter_mut().zip(&self.joints).enumerate() {
+            let from = self.parents[i].map_or(Vec2::ZERO, |p| self.joints[p]);
+            *bone = Local {
+                angle: 0.0,
+                at: *at - from,
+                scale: Vec2::new(1.0, 1.0),
+            };
+        }
+        for part in self.skins.iter().filter_map(|s| s.switch) {
+            pose.shown[part] = !self.twins.iter().any(|t| t.1 == Some(part));
+        }
+        pose
+    }
+
+    /// Stands a foot on its ball, with the heel lifted by `angle`.
+    pub fn lift_heel(&self, pose: &mut Pose, leg: usize, angle: f64) {
+        pose.feet[leg].angle += angle;
+        let foot = pose.feet[leg];
+        self.bend_leg(pose, leg, foot);
+    }
+
     /// Moves one thing towards a value as clips give it, all the way if `weight` is 1.
     pub fn set(&self, pose: &mut Pose, slot: Slot, v: Two, weight: f64) {
         let mix = |old: &mut f64, new: f64| *old += (new - *old) * weight;

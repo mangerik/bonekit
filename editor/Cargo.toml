@@ -18,6 +18,7 @@ bytemuck = "1.25.2"
 eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "wayland", "wgpu", "x11"] }
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 kurbo = { version = "0.13.2", default-features = false, features = ["libm"] }
+libm = "0.2.16"
 rfd = { version = "0.18.0", default-features = false, features = ["wayland", "xdg-portal"] }
 # Only so that svgtypes agrees with the kurbo that comes with the window library.
 svgtypes = { version = "0.16.2", default-features = false, features = ["std"] }

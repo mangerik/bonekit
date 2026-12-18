@@ -10,16 +10,48 @@ use bonekit_play::Character;
 use eframe::egui;
 use toml::de::DeTable;
 
+use crate::{joints, settings};
+
 const FILES: [&str; 2] = ["character.toml", "drawing.svg"];
+/// Holds changes that were not saved when the system ended the program.
+const LEFT_OVER: &str = "character.unsaved.toml";
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
+const MOST_STEPS: usize = 500;
 
 type Stamp = Option<(SystemTime, u64)>;
+
+/// A compiled character, ready to draw, and the file it came from.
+pub struct Finished {
+    pub character: Character,
+    pub bytes: Vec<u8>,
+    /// The point of the drawing under the character, if it came from a drawing.
+    pub origin: [f64; 2],
+}
+
+impl Finished {
+    fn read(bytes: Vec<u8>, origin: [f64; 2]) -> Result<Finished, Vec<String>> {
+        match Character::read(&bytes) {
+            Ok(character) => Ok(Finished {
+                character,
+                bytes,
+                origin,
+            }),
+            Err(e) => Err(vec![format!("The character file {e}")]),
+        }
+    }
+}
 
 /// Where the character comes from.
 enum Origin {
     Folder,
     /// A finished file, which can only be watched.
     File,
+}
+
+/// A build that waits for the compiler.
+struct Built {
+    folder: PathBuf,
+    revision: u64,
 }
 
 pub struct Document {
@@ -29,12 +61,27 @@ pub struct Document {
     /// Of character.toml.
     pub text: String,
     drawing: String,
-    pub character: Option<Arc<Character>>,
+    pub character: Option<Arc<Finished>>,
     /// Counts the characters that were shown, so others notice a new one.
     pub version: u64,
     /// What is wrong, one line each.
     pub problems: Vec<String>,
     written: HashMap<String, Vec<String>>,
+    /// Counts the texts, so others notice a new one.
+    pub revision: u64,
+    /// The text as it is on the disk.
+    saved: String,
+    past: Vec<String>,
+    future: Vec<String>,
+    /// A drag is going on, and its first change is already in the past.
+    gesture: bool,
+    /// Another text came to the disk while this one has changes of its own.
+    pub clash: Option<String>,
+    /// A folder of a game, where every save also puts the finished character.
+    pub game: Option<PathBuf>,
+    /// What the last save says.
+    pub notice: Option<String>,
+    built: Option<Built>,
     seen: [Stamp; 2],
     taken: [Stamp; 2],
     looked: Instant,
@@ -70,14 +117,48 @@ impl Document {
             version: 0,
             problems: vec![],
             written: HashMap::new(),
+            revision: 0,
+            saved: String::new(),
+            past: vec![],
+            future: vec![],
+            gesture: false,
+            clash: None,
+            game: None,
+            notice: None,
+            built: None,
             seen: [None; 2],
             taken: [None; 2],
             looked: Instant::now(),
             worker: Worker::new(ctx.clone()),
         };
+        document.game = settings::game_of(&document.path);
         document.seen = document.stamps();
         document.read();
+        document.bring_back();
         document
+    }
+
+    /// Some ways to end a program leave no time for a question, such as Cmd+Q on a Mac or turning the computer off.
+    pub fn keep_changes(&self) {
+        if self.unsaved() {
+            // Nobody is left to tell when this fails.
+            let _ = std::fs::write(self.path.join(LEFT_OVER), &self.text);
+        }
+    }
+
+    /// Takes such changes up again, as a step that can be undone.
+    fn bring_back(&mut self) {
+        let file = self.path.join(LEFT_OVER);
+        if !self.is_folder() || self.revision == 0 {
+            return;
+        }
+        if let Ok(text) = std::fs::read_to_string(&file) {
+            if text != self.text {
+                self.edit(text);
+                self.notice = Some("These changes were not saved last time".into());
+            }
+            let _ = std::fs::remove_file(file);
+        }
     }
 
     fn files(&self) -> Vec<PathBuf> {
@@ -110,7 +191,7 @@ impl Document {
             }
         }
         if let Origin::File = self.origin {
-            self.take(Character::read(&read[0]).map_err(|e| vec![format!("The file {e}")]));
+            self.take(Finished::read(read.remove(0), [0.0; 2]));
             return;
         }
         let [text, drawing] = [0, 1].map(|i| String::from_utf8(std::mem::take(&mut read[i])));
@@ -118,15 +199,165 @@ impl Document {
             self.problems = vec!["The files have to be written in UTF-8".into()];
             return;
         };
-        self.text = text;
         self.drawing = drawing;
+        if text != self.saved && self.unsaved() && text != self.text {
+            self.clash = Some(text);
+        } else if text != self.saved {
+            let first = self.revision == 0;
+            self.saved = text.clone();
+            match first {
+                true => self.text = text,
+                // Undo also takes back what came from outside.
+                false => self.change(text),
+            }
+        }
+        self.compile();
+    }
+
+    fn compile(&mut self) {
+        self.revision += 1;
         self.worker.compile(&self.name, &self.text, &self.drawing);
+    }
+
+    /// Whether there are changes that the disk does not have.
+    pub fn unsaved(&self) -> bool {
+        self.is_folder() && self.revision > 0 && self.text != self.saved
+    }
+
+    /// All changes until the next call are one step to undo.
+    pub fn end_gesture(&mut self) {
+        self.gesture = false;
+    }
+
+    pub fn in_gesture(&self) -> bool {
+        self.gesture
+    }
+
+    /// Takes a new text during a drag.
+    pub fn drag(&mut self, text: String) {
+        if text == self.text {
+            return;
+        }
+        if self.gesture {
+            self.text = text;
+        } else {
+            self.change(text);
+            self.gesture = true;
+        }
+        self.compile();
+    }
+
+    /// Takes a new text as one step.
+    pub fn edit(&mut self, text: String) {
+        self.end_gesture();
+        self.drag(text);
+        self.end_gesture();
+    }
+
+    fn change(&mut self, text: String) {
+        self.past.push(std::mem::replace(&mut self.text, text));
+        if self.past.len() > MOST_STEPS {
+            self.past.remove(0);
+        }
+        self.future.clear();
+        self.notice = None;
+    }
+
+    pub fn can_undo(&self) -> bool {
+        !self.past.is_empty()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        !self.future.is_empty()
+    }
+
+    pub fn undo(&mut self) {
+        self.end_gesture();
+        if let Some(text) = self.past.pop() {
+            self.future.push(std::mem::replace(&mut self.text, text));
+            self.compile();
+        }
+    }
+
+    pub fn redo(&mut self) {
+        self.end_gesture();
+        if let Some(text) = self.future.pop() {
+            self.past.push(std::mem::replace(&mut self.text, text));
+            self.compile();
+        }
+    }
+
+    /// Answers a clash: `mine` keeps the text in the window, otherwise the one on the disk is taken.
+    pub fn settle_clash(&mut self, mine: bool) {
+        if let Some(text) = self.clash.take() {
+            self.saved = text.clone();
+            if !mine {
+                self.edit(text);
+            }
+        }
+    }
+
+    pub fn save(&mut self) {
+        if !self.is_folder() || self.clash.is_some() {
+            return;
+        }
+        self.end_gesture();
+        if self.unsaved() {
+            let file = self.path.join(FILES[0]);
+            if let Err(e) = bonekit_core::replace_file(&file, self.text.as_bytes()) {
+                self.notice = Some(format!("character.toml cannot be saved: {e}"));
+                return;
+            }
+            self.saved = self.text.clone();
+            // This change of the file is not news.
+            let now = self.stamps();
+            self.taken[0] = now[0];
+            self.seen[0] = now[0];
+        }
+        self.built = self.game.clone().map(|folder| Built {
+            folder,
+            revision: self.revision,
+        });
+        self.notice = Some("Saved".into());
+        self.build();
+    }
+
+    /// Sets or forgets the folder in the game, and builds there at once.
+    pub fn set_game(&mut self, folder: Option<PathBuf>) {
+        self.game = folder;
+        if let Err(e) = settings::set_game_of(&self.path, self.game.as_deref()) {
+            self.notice = Some(format!("The folder cannot be remembered: {e}"));
+        }
+        if self.game.is_some() {
+            self.save();
+        }
+    }
+
+    /// Puts the character into the game as soon as the saved text is compiled.
+    fn build(&mut self) {
+        let Some(built) = &self.built else { return };
+        if self.worker.waiting > 0 {
+            return;
+        }
+        let fresh = built.revision == self.revision && self.problems.is_empty();
+        let name = format!("{}.bonekit", self.name);
+        self.notice = Some(match (fresh, &self.character) {
+            (true, Some(c)) => {
+                match bonekit_core::replace_file(&built.folder.join(&name), &c.bytes) {
+                    Ok(()) => format!("Saved, and {name} is in the game"),
+                    Err(e) => format!("Saved, but {name} cannot be written: {e}"),
+                }
+            }
+            _ => "Saved, but not built because of the mistakes".into(),
+        });
+        self.built = None;
     }
 
     /// Takes what the worker has finished, and looks now and then whether the files have changed.
     pub fn refresh(&mut self, ctx: &egui::Context) {
         while let Some(result) = self.worker.finished() {
             self.take(result);
+            self.build();
         }
         if self.looked.elapsed() >= LOOK_AGAIN {
             self.looked = Instant::now();
@@ -140,7 +371,7 @@ impl Document {
         ctx.request_repaint_after(LOOK_AGAIN);
     }
 
-    fn take(&mut self, result: Result<Character, Vec<String>>) {
+    fn take(&mut self, result: Result<Finished, Vec<String>>) {
         match result {
             Ok(character) => {
                 self.character = Some(Arc::new(character));
@@ -166,7 +397,7 @@ impl Document {
 
     /// Whether a change is still on its way to the stage.
     pub fn busy(&self) -> bool {
-        self.worker.waiting > 0 || self.seen != self.taken
+        self.worker.waiting > 0 || self.seen != self.taken || self.built.is_some()
     }
 }
 
@@ -194,7 +425,7 @@ fn written(text: &str) -> HashMap<String, Vec<String>> {
 /// Compiles beside the window. Of texts that come faster than it can work, only the newest counts.
 struct Worker {
     jobs: Sender<[String; 3]>,
-    results: Receiver<(usize, Result<Character, Vec<String>>)>,
+    results: Receiver<(usize, Result<Finished, Vec<String>>)>,
     waiting: usize,
 }
 
@@ -213,7 +444,7 @@ impl Worker {
                 let [name, data, drawing] = &job;
                 let result = bonekit_core::compile_text(name, data, drawing)
                     .map_err(|p| p.iter().map(ToString::to_string).collect())
-                    .and_then(|c| Character::read(&c.bytes).map_err(|e| vec![e]));
+                    .and_then(|c| Finished::read(c.bytes, joints::origin(data)));
                 if outbox.send((done, result)).is_err() {
                     return;
                 }
@@ -235,7 +466,7 @@ impl Worker {
             .expect("the worker lives as long as the document");
     }
 
-    fn finished(&mut self) -> Option<Result<Character, Vec<String>>> {
+    fn finished(&mut self) -> Option<Result<Finished, Vec<String>>> {
         let (done, result) = self.results.try_recv().ok()?;
         self.waiting -= done;
         Some(result)

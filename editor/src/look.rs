@@ -4,8 +4,9 @@ use std::sync::Arc;
 
 use eframe::egui::epaint::text::VariationCoords;
 use eframe::egui::{
-    Align2, Color32, Context, FontData, FontDefinitions, FontFamily, FontId, Mesh, Painter, Pos2,
-    Rect, Response, Role, Sense, Shape, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, pos2, vec2,
+    Align2, Color32, Context, DragValue, FontData, FontDefinitions, FontFamily, FontId, Mesh,
+    Painter, Pos2, Rect, Response, Role, Sense, Shape, Stroke, StrokeKind, Ui, UiBuilder, Vec2,
+    WidgetInfo, pos2, vec2,
 };
 
 pub const INK: Color32 = Color32::from_rgb(0x2b, 0x10, 0x26);
@@ -15,6 +16,8 @@ pub const SOIL: Color32 = Color32::from_rgb(0x7c, 0x55, 0x58);
 /// A joint, a key, or what is chosen, and nothing else.
 pub const PIN: Color32 = Color32::from_rgb(0xff, 0xc5, 0x3d);
 pub const SHEET: Color32 = Color32::from_rgb(0xf4, 0xfa, 0xf8);
+/// Fields on a sheet.
+pub const PALE: Color32 = Color32::from_rgb(0xdd, 0xec, 0xe9);
 pub const SKY_TOP: Color32 = Color32::from_rgb(0x7f, 0xc3, 0xd0);
 pub const SKY_LOW: Color32 = Color32::from_rgb(0xc4, 0xe5, 0xe3);
 pub const SKY: Color32 = Color32::from_rgb(0xe3, 0xf3, 0xee);
@@ -99,7 +102,12 @@ pub fn focus(p: &Painter, response: &Response, r: Rect, round: f32) {
 
 /// Something to press, for the mouse, the keyboard and screen readers.
 pub fn press(ui: &Ui, r: Rect, name: &str, chosen: Option<bool>) -> Response {
-    let response = ui.interact(r, ui.scope_id().with(name), Sense::click());
+    press_in(ui, r, "", name, chosen)
+}
+
+/// The same for a name that may be in the window twice, in two different places.
+fn press_in(ui: &Ui, r: Rect, place: &str, name: &str, chosen: Option<bool>) -> Response {
+    let response = ui.interact(r, ui.scope_id().with((place, name)), Sense::click());
     response.widget_info(|| match chosen {
         Some(on) => WidgetInfo::selected(Role::Button, true, on, name),
         None => WidgetInfo::labeled(Role::Button, true, name),
@@ -123,6 +131,97 @@ pub fn word(ui: &Ui, at: Pos2, name: &str, size: f32, chosen: Option<bool>) -> (
     let color = if on { PIN } else { INK };
     p.galley_with_override_text_color(r.min + vec2(12.0, 6.0), text, color);
     (response, r)
+}
+
+/// A word on the dark side. Gives the response and its right edge.
+pub fn quiet_word(ui: &Ui, at: Pos2, name: &str, chosen: Option<bool>) -> (Response, Rect) {
+    let p = ui.painter();
+    let text = p.layout_no_wrap(name.into(), font(BOLD, 14.0), MIST);
+    let r = Rect::from_min_size(at, text.size() + vec2(16.0, 8.0));
+    let response = press(ui, r, name, chosen);
+    let light = if response.hovered() { 0.3 } else { 0.14 };
+    p.rect_filled(r, 9.0, MIST.gamma_multiply(light));
+    focus(p, &response, r, 9.0);
+    let color = if chosen == Some(true) {
+        PIN
+    } else {
+        Color32::WHITE
+    };
+    p.galley_with_override_text_color(r.min + vec2(8.0, 4.0), text, color);
+    (response, r)
+}
+
+/// A button on a card.
+pub fn button(ui: &Ui, r: Rect, name: &str, strong: bool) -> bool {
+    let response = press_in(ui, r, "card", name, None);
+    let p = ui.painter();
+    let (fill, color) = if strong { (INK, SHEET) } else { (PALE, INK) };
+    let light = if response.hovered() { 0.12 } else { 0.0 };
+    p.rect_filled(r, 12.0, fill.lerp_to_gamma(SKY_TOP, light));
+    text(
+        p,
+        r.center(),
+        Align2::CENTER_CENTER,
+        name,
+        BOLD,
+        16.0,
+        color,
+    );
+    focus(p, &response, r, 12.0);
+    response.clicked()
+}
+
+/// A number that can be typed or dragged. `name` stands before it.
+pub fn number(ui: &mut Ui, row: Rect, name: &str, value: &mut f64, decimals: usize) -> Response {
+    let left = row.left_center();
+    text(
+        ui.painter(),
+        left,
+        Align2::LEFT_CENTER,
+        name,
+        TEXT,
+        15.5,
+        INK,
+    );
+    let r = row.with_min_x(row.right() - 90.0);
+    ui.painter().rect_filled(r, 9.0, PALE);
+    let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt(name));
+    let style = inside.style_mut();
+    style.override_font_id = Some(font(BOLD, 16.0));
+    style.spacing.button_padding = vec2(8.0, 4.0);
+    style.visuals.override_text_color = Some(INK);
+    style.visuals.text_cursor.stroke.color = INK;
+    style.visuals.selection.bg_fill = PIN.gamma_multiply(0.7);
+    style.visuals.extreme_bg_color = PALE;
+    let widgets = &mut style.visuals.widgets;
+    for state in [
+        &mut widgets.inactive,
+        &mut widgets.hovered,
+        &mut widgets.active,
+    ] {
+        state.weak_bg_fill = Color32::TRANSPARENT;
+        state.bg_fill = Color32::TRANSPARENT;
+        state.bg_stroke = Stroke::NONE;
+        state.expansion = 0.0;
+    }
+    let speed = if decimals == 2 { 0.01 } else { 1.0 };
+    let field = DragValue::new(value).speed(speed).max_decimals(decimals);
+    let response = inside.add_sized(r.size(), field);
+    response.widget_info(|| {
+        let mut info = WidgetInfo::drag_value(true, *value);
+        info.label = Some(name.into());
+        info
+    });
+    focus(ui.painter(), &response, r, 9.0);
+    response
+}
+
+/// A small label over the stage.
+pub fn tag(p: &Painter, at: Pos2, anchor: Align2, s: &str) {
+    let text = p.layout_no_wrap(s.into(), font(BLACK, 15.0), PIN);
+    let r = anchor.anchor_size(at, text.size() + vec2(18.0, 8.0));
+    p.rect_filled(r, 10.0, INK);
+    p.galley(r.min + vec2(9.0, 4.0), text, PIN);
 }
 
 /// A card over the sky.

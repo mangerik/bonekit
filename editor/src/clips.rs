@@ -68,7 +68,7 @@ pub struct Films {
 impl Films {
     /// Paints what is missing or old, a few per frame so that the window stays quick. True when all are there.
     pub fn refresh(&mut self, painter: &Painter, shown: &Shown, zoom: f32) -> bool {
-        let c = &shown.character;
+        let c = &shown.finished.character;
         // Painted twice as large as shown, because edges are made for larger sizes.
         let zoom = 2.0 * zoom;
         let size = CARD.map(|n| (n * zoom).round() as u32);
@@ -109,7 +109,13 @@ impl Films {
     }
 
     /// Gives the clip that was pressed.
-    pub fn show(&self, ui: &mut Ui, r: Rect, c: &Character, chosen: usize) -> Option<usize> {
+    pub fn show(
+        &self,
+        ui: &mut Ui,
+        r: Rect,
+        c: &Character,
+        chosen: Option<usize>,
+    ) -> Option<usize> {
         let mut pressed = None;
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("clips"));
         let area = ScrollArea::vertical().auto_shrink(false);
@@ -128,7 +134,7 @@ impl Films {
                     let x = whole.left() + 16.0 + 84.0 * (n % 2) as f32;
                     let at = pos2(x, y + 98.0 * (n / 2) as f32);
                     let r = Rect::from_min_size(at, CARD.into());
-                    if self.card(ui, r, c, *i, *i == chosen) {
+                    if self.card(ui, r, c, *i, Some(*i) == chosen) {
                         pressed = Some(*i);
                     }
                 }

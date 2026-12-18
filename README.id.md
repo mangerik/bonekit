@@ -21,7 +21,7 @@ Pembuat karakter dan animasi vektor 2D untuk **Godot 4**. Gambar SVG dan satu fi
 | **Siap untuk game** | Enam belas fungsi dan tiga belas sinyal untuk mengendalikan karakter dari skrip |
 | **Klip sendiri** | Gerakan baru cukup ditambahkan di file data, tanpa mengubah kode |
 | **Program gambar Anda sendiri** | Membaca SVG dari Inkscape, Figma, dan lainnya, tanpa menyunting filenya dengan tangan |
-| **Editor untuk melihatnya** | Program tersendiri yang memutar semua gerakan tanpa Godot, sama seperti gambar Godot |
+| **Editor** | Program tersendiri yang memutar semua gerakan tanpa Godot, dan menata sendi dengan menyeretnya di atas gambar |
 | **Perubahan langsung terlihat** | `bonekit watch` membangun setiap kali disimpan, dan Godot menampilkan karakter barunya sendiri |
 | **Pesan kesalahan yang jelas** | Build menyebut file, baris, dan bagian yang salah, dan tidak menimpa hasil lama |
 
@@ -216,7 +216,7 @@ Cara mengirim perubahan ada di [CONTRIBUTING.md](CONTRIBUTING.md) (bahasa Inggri
 ## Batasan saat ini
 
 - Belum diuji di HP.
-- Editornya baru menampilkan karakter. Karakter dibuat lewat SVG dan file data.
+- Editornya baru bisa menata sendi. Pose dan gerakan masih ditulis di file data.
 
 ## Lisensi
 

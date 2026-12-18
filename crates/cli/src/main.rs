@@ -105,7 +105,7 @@ fn build(folder: &Path, out: Option<&Path>) -> bool {
         return false;
     };
     let out = target(folder, out);
-    if let Err(e) = replace(&out, &c.bytes) {
+    if let Err(e) = bonekit_core::replace_file(&out, &c.bytes) {
         eprintln!("error: {}: cannot be written: {e}", out.display());
         return false;
     }
@@ -198,18 +198,4 @@ fn target(folder: &Path, out: Option<&Path>) -> PathBuf {
     let whole = folder.canonicalize().unwrap_or_default();
     let name = whole.file_name().unwrap_or_default().to_string_lossy();
     out.unwrap_or(folder).join(format!("{name}.bonekit"))
-}
-
-/// Writes beside the target and swaps it in, so a failed write never leaves half a file.
-fn replace(out: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    if let Some(folder) = out.parent() {
-        std::fs::create_dir_all(folder)?;
-    }
-    let mut draft = out.as_os_str().to_owned();
-    draft.push(".draft");
-    let result = std::fs::write(&draft, bytes).and_then(|()| std::fs::rename(&draft, out));
-    if result.is_err() {
-        let _ = std::fs::remove_file(&draft);
-    }
-    result
 }

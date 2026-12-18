@@ -53,7 +53,7 @@ Pratinjau ini bagian dari addon, jadi bisa dipakai di proyek game mana pun. Untu
 
 ## Editor
 
-Program tersendiri yang menampilkan karakter dan memutar gerakannya, tanpa Godot.
+Program tersendiri yang memutar karakter tanpa Godot, dan tempat Anda menata sendinya dengan menyeretnya di atas gambar.
 
 ![Editor dengan Kirana](../media/editor.webp)
 
@@ -89,7 +89,31 @@ Bisa juga dibuka tanpa folder, lalu jatuhkan folder karakter atau file `.bonekit
 
 Editor terus mengamati filenya. Simpan gambar atau `character.toml` di program lain, dan panggungnya berubah sesaat kemudian; tidak ada yang perlu dibuka ulang. Kesalahan ditampilkan beserta barisnya, dan hasil terakhir yang benar tetap terlihat.
 
-Sejauh ini editor hanya menampilkan. Semuanya masih ditulis di `character.toml`.
+### Menata sendi
+
+Tekan **Joints**, atau tombol 2. Karakternya sekarang berdiri seperti yang Anda gambar, dengan satu pin di setiap sendi. Seret pin ke tempatnya di gambar.
+
+![Menyeret siku Kirana](../media/editor-joints.webp)
+
+- **Anggota badannya berayun selama sendinya dipegang.** Sendi yang salah tempat tidak kelihatan di tokoh yang diam. Bila sikunya berayun dan lengannya robek atau bergeser, pindahkan pinnya sampai putarannya bagus.
+- **Yang bisa diseret:** setiap sendi di `[bones]`, `ball` setiap telapak (balok pendek), dan untuk anggota badan yang sedang dipegang juga `tip` dari bagian yang berayun atau menekuk (cincin putih) dan ketinggian di `bends` (garis putus-putus).
+- **Daftar di dalam tanah** memuat titik yang sama dengan angka di filenya. Tekan salah satu untuk memilih pin yang tertutup pin lain.
+- **Tepat:** tombol panah menggeser titik sejauh 1, dengan Shift 10. Di kartunya angka bisa diketik. Alt sambil menyeret bergerak per sepersepuluh.
+- `root` dan `origin` adalah satu titik dan bergerak bersama. Begitu juga `chest` dan `ribs` di tubuh empat kaki, selama keduanya di tempat yang sama.
+
+Untuk memulai, buat karakter dengan `bonekit new hero`, gambar, lalu seret sendi bawaan templatnya ke tempatnya.
+
+### Menyimpan
+
+Cmd+S di Mac, Ctrl+S di sistem lain, atau kata **Save**. Cmd+Z membatalkan satu seretan, Shift+Cmd+Z mengembalikannya, juga sesudah disimpan.
+
+Editor hanya mengubah angka yang Anda geser. Komentar, urutan, dan spasi di `character.toml` tetap seperti semula, jadi Anda bisa melanjutkan dengan tangan kapan saja, juga saat editornya terbuka. Bila program lain menyimpan file itu sementara ada perubahan Anda yang belum disimpan, editor bertanya versi mana yang dilanjutkan. Bila sistem menutup programnya sebelum Anda sempat menjawab, misalnya dengan Cmd+Q di Mac, perubahannya menunggu di `character.unsaved.toml` dan muncul lagi saat karakternya dibuka berikutnya.
+
+**To the game** meminta sebuah folder di proyek Godot Anda. Sejak itu setiap penyimpanan juga membangun karakternya ke sana, seperti `bonekit build hero -o mygame/characters`, dan editor Godot yang terbuka menampilkannya sendiri. Editor mengingat folder itu untuk setiap karakter.
+
+### Yang tetap di file teks
+
+Menambah tulang dan bagian, titik-titik mata, gerakan, dan semua yang lain masih ditulis di `character.toml`. Tulis di penyunting teks mana pun, lalu simpan: panggungnya langsung menampilkannya.
 
 ## Aturan drawing.svg
 

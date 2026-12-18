@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use bonekit_editor::App;
-use eframe::egui::{Key, vec2};
+use eframe::egui::{Key, Modifiers, Pos2, Rect, Vec2, pos2, vec2};
 use eframe::{egui_wgpu, wgpu};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -71,6 +71,39 @@ impl Window {
     fn key(&mut self, key: Key) {
         self.harness.key_press(key);
         self.run(3);
+    }
+
+    fn command(&mut self, modifiers: Modifiers, key: Key) {
+        self.harness.key_press_modifiers(modifiers, key);
+        self.settle();
+    }
+
+    /// Where a point of character.toml is.
+    fn spot(&self, joint: &str) -> Pos2 {
+        let window = Rect::from_min_size(pos2(0.0, 0.0), vec2(1440.0, 900.0));
+        let spot = self.harness.state().spot(joint, window);
+        spot.unwrap_or_else(|| panic!("no point {joint}"))
+    }
+
+    /// Takes something with the pointer and moves it, in steps as a hand does, without letting go.
+    fn pull(&mut self, from: Pos2, by: Vec2) {
+        self.harness.hover_at(from);
+        self.run(1);
+        self.harness.drag_at(from);
+        self.run(1);
+        for i in 1..=8 {
+            self.harness.hover_at(from + by * i as f32 / 8.0);
+            self.run(1);
+        }
+    }
+
+    fn release(&mut self, at: Pos2) {
+        self.harness.drop_at(at);
+        self.settle();
+    }
+
+    fn text(&self) -> String {
+        self.harness.state().document().unwrap().text.clone()
     }
 
     fn playing(&self) -> (String, f64) {
@@ -180,6 +213,171 @@ fn shows_a_change_in_the_files_without_a_restart() {
     until(&mut window, &|w| version(w) > first);
     assert!(problems(&window).is_empty());
     assert_eq!(window.playing().0, "sing");
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+/// The lines that differ, as they are now.
+fn new_lines(old: &str, new: &str) -> Vec<String> {
+    assert_eq!(old.lines().count(), new.lines().count());
+    let lines = old.lines().zip(new.lines());
+    lines.filter(|(a, b)| a != b).map(|l| l.1.into()).collect()
+}
+
+#[test]
+fn drags_a_joint_and_saves_only_that() {
+    let folder = copy_of("kirana", "joints");
+    let file = folder.join("character.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Joints");
+    let elbow = window.spot("an_l");
+    // The scale of the drawing, from two points that are far apart.
+    let (hips, head) = (window.spot("hips"), window.spot("head"));
+    let scale = (head.y - hips.y) / (362.0 - 526.0);
+    window.pull(elbow, vec2(-12.0, 9.0) * scale);
+    window.run(20);
+    window.picture("joints-drag");
+    window.release(elbow + vec2(-12.0, 9.0) * scale);
+    assert_eq!(
+        new_lines(&text, &window.text()),
+        [r#"an_l = ["an_u", [378, 487]]"#]
+    );
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        text,
+        "not saved yet"
+    );
+    // One drag is one step.
+    window.command(Modifiers::COMMAND, Key::Z);
+    assert_eq!(window.text(), text);
+    window.command(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z);
+    // By the arrows, with one step each.
+    window
+        .harness
+        .key_press_modifiers(Modifiers::SHIFT, Key::ArrowUp);
+    window.run(1);
+    window.key(Key::ArrowRight);
+    assert_eq!(
+        new_lines(&text, &window.text()),
+        [r#"an_l = ["an_u", [379, 477]]"#]
+    );
+    window.settle();
+    window.picture("joints-chosen");
+    window.command(Modifiers::COMMAND, Key::S);
+    let saved = std::fs::read_to_string(&file).unwrap();
+    assert_eq!(saved, window.text());
+    assert!(!window.harness.state().document().unwrap().unsaved());
+    assert!(bonekit_core::compile_folder(&folder).is_ok());
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn shows_tips_and_bends_of_the_limb_in_hand() {
+    let folder = copy_of("naga", "tips");
+    let text = std::fs::read_to_string(folder.join("character.toml")).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    window.key(Key::Num2);
+    window.press("tail3");
+    let tip = window.spot("tail.tip");
+    window.pull(tip, vec2(-20.0, -30.0));
+    window.picture("joints-naga");
+    window.release(tip + vec2(-20.0, -30.0));
+    let lines = new_lines(&text, &window.text());
+    assert!(
+        lines.len() == 1 && lines[0].starts_with("tail = { bones"),
+        "{lines:?}"
+    );
+    // Root and origin are one point.
+    let root = window.spot("root");
+    window.pull(root, vec2(30.0, 0.0));
+    window.release(root + vec2(30.0, 0.0));
+    let lines = new_lines(&text, &window.text());
+    assert!(lines[0].starts_with("origin = ") && lines[1].starts_with("root = "));
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn every_save_puts_the_character_into_the_game() {
+    let folder = copy_of("_template", "game");
+    let game = folder.parent().unwrap().join("game");
+    std::fs::create_dir_all(&game).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    window.harness.state_mut().set_game(Some(game.clone()));
+    window.settle();
+    let built = || std::fs::read(game.join("_template.bonekit")).unwrap();
+    let same = || bonekit_core::compile_folder(&folder).ok().unwrap().bytes;
+    assert!(built() == same());
+    let first = built();
+    window.press("Joints");
+    window.press("head");
+    window.key(Key::ArrowLeft);
+    window.command(Modifiers::COMMAND, Key::S);
+    assert!(built() == same() && built() != first);
+    window.picture("joints-saved");
+    // The next start remembers it.
+    let again = Window::open(Some(folder.clone()));
+    let document = again.harness.state().document().unwrap();
+    assert_eq!(document.game.as_ref(), Some(&game));
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn never_loses_a_change_without_asking() {
+    let folder = copy_of("oren", "clash");
+    let file = folder.join("character.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Joints");
+    window.press("head");
+    window.key(Key::ArrowDown);
+    let mine = window.text();
+    // Closing waits for an answer.
+    let close = eframe::egui::ViewportEvent::Close;
+    let input = window.harness.input_mut();
+    let root = eframe::egui::ViewportId::ROOT;
+    input.viewports.entry(root).or_default().events.push(close);
+    window.run(3);
+    window.picture("question-close");
+    window.press("Go back");
+    assert_eq!(window.text(), mine);
+    // Another program saves in between.
+    let other = text.replace("size = ", "size  = ");
+    std::fs::write(&file, &other).unwrap();
+    let start = Instant::now();
+    while window.harness.state().document().unwrap().clash.is_none() {
+        assert!(start.elapsed() < Duration::from_secs(20));
+        std::thread::sleep(Duration::from_millis(20));
+        window.run(1);
+    }
+    window.run(3);
+    window.press("Take the file");
+    window.settle();
+    assert_eq!(window.text(), other);
+    window.command(Modifiers::COMMAND, Key::Z);
+    assert_eq!(window.text(), mine);
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn brings_back_what_was_not_saved_when_the_system_ended_it() {
+    let folder = copy_of("naga", "exit");
+    let file = folder.join("character.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Joints");
+    window.press("head");
+    window.key(Key::ArrowUp);
+    let mine = window.text();
+    eframe::App::on_exit(window.harness.state_mut());
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+    let mut again = Window::open(Some(folder.clone()));
+    assert_eq!(again.text(), mine);
+    assert!(again.harness.state().document().unwrap().unsaved());
+    again.command(Modifiers::COMMAND, Key::Z);
+    assert_eq!(again.text(), text);
+    // Only once.
+    let third = Window::open(Some(folder.clone()));
+    assert_eq!(third.text(), text);
     std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
 }
 

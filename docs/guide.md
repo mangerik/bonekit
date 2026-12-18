@@ -41,7 +41,7 @@ The preview belongs to the addon, so it works in any project. For one file only,
 
 ## The editor
 
-A program of its own that shows a character and plays its movements, without Godot.
+A program of its own that plays a character without Godot, and in which you set its joints by dragging them over the drawing.
 
 ![The editor with Kirana](media/editor.webp)
 
@@ -77,7 +77,31 @@ You can also start it without a folder and drop one on the window, or a finished
 
 The editor looks at the files all the time. Save the drawing or `character.toml` in another program and the stage shows it a moment later; nothing has to be started again. A mistake is shown with its line, and the last good result stays in view.
 
-The editor only shows so far. Everything is still written in `character.toml`.
+### Setting the joints
+
+Press **Joints**, or the key 2. The character now stands as you drew it, with a pin on every joint. Drag a pin to its place in the drawing.
+
+![Dragging the elbow of Kirana](media/editor-joints.webp)
+
+- **The limb swings while you hold its joint.** A joint that lies wrong does not show in a figure that stands still. When the elbow swings and the sleeve tears or slides, move the pin until it turns well.
+- **What can be dragged:** every joint of `[bones]`, the `ball` of each foot (a short bar), and for the limb in hand the `tip` of what swings or bends (a white ring) and the heights in `bends` (a dashed line).
+- **The list in the earth** shows the same points with the numbers of the file. Press one to pick a pin that lies under others.
+- **Exactly:** the arrow keys move a point by 1, with Shift by 10. The card takes typed numbers. Alt while dragging moves in tenths.
+- `root` and `origin` are one point and move together, and so do `chest` and `ribs` of a four-legged body while they lie on each other.
+
+To start, make a character with `bonekit new hero`, draw it, and drag the joints of the template to their places.
+
+### Saving
+
+Cmd+S on a Mac, Ctrl+S elsewhere, or the word **Save**. Cmd+Z takes back one drag, Shift+Cmd+Z brings it back, also after saving.
+
+The editor changes only the numbers you moved. Comments, order and spaces of `character.toml` stay as they are, so you can go on by hand at any time, even while the editor is open. If another program saved the file while you have changes that are not saved, the editor asks which version should go on. If the system ends the program before you could answer, for example with Cmd+Q on a Mac, the changes wait in `character.unsaved.toml` and are back the next time you open the character.
+
+**To the game** asks for a folder in your Godot project. From then on every save also builds the character into it, as `bonekit build hero -o mygame/characters` does, and an open Godot editor shows it by itself. The editor remembers the folder for each character.
+
+### What stays in the text file
+
+Adding bones and parts, the points of the eyes, the movements, and everything else is still written in `character.toml`. Write it in any text editor and save: the stage shows it at once.
 
 ## Rules for drawing.svg
 

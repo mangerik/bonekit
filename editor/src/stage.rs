@@ -22,6 +22,8 @@ pub struct Stage {
     /// How far the view was dragged.
     moved: Vec2,
     pub bones: bool,
+    /// Kept free on the right, for a card.
+    pub margin: f32,
 }
 
 impl Default for Stage {
@@ -31,6 +33,7 @@ impl Default for Stage {
             zoom: 1.0,
             moved: Vec2::ZERO,
             bones: false,
+            margin: 0.0,
         }
     }
 }
@@ -41,10 +44,19 @@ pub struct Place {
     pub foot: Pos2,
     /// Negative x while it faces left.
     pub scale: Vec2,
+    /// The point of the drawing that stands at `foot`.
+    pub origin: [f64; 2],
 }
 
 impl Place {
-    pub fn at(&self, p: kurbo::Vec2) -> Pos2 {
+    /// A point of the drawing, as character.toml counts.
+    pub fn at(&self, p: [f64; 2]) -> Pos2 {
+        let from = [p[0] - self.origin[0], p[1] - self.origin[1]];
+        self.posed(kurbo::Vec2::new(from[0], from[1]))
+    }
+
+    /// A point counted from the one under the character, as poses count.
+    pub fn posed(&self, p: kurbo::Vec2) -> Pos2 {
         self.foot + vec2(p.x as f32, p.y as f32) * self.scale
     }
 }
@@ -55,18 +67,24 @@ impl Stage {
         self.moved = Vec2::ZERO;
     }
 
+    /// The middle of the ground that nothing covers.
+    fn home(&self, r: Rect) -> Pos2 {
+        pos2(r.center().x - self.margin / 2.0, r.bottom() - TURF)
+    }
+
     /// Where the character stands in `r`.
     pub fn place(&self, r: Rect, c: &Character, left: bool) -> Place {
         let [low, high] = c.bounds;
         let tall = (r.height() - 150.0).max(80.0) / -low[1];
-        let wide = r.width() * 0.5 / (high[0] - low[0]);
+        let wide = (r.width() - self.margin) * 0.5 / (high[0] - low[0]);
         let scale = tall.min(wide) * self.zoom;
         let middle = (low[0] + high[0]) / 2.0 * scale;
         let middle = if left { -middle } else { middle };
-        let foot = pos2(r.center().x - middle, r.bottom() - TURF);
+        let foot = self.home(r) - vec2(middle, 0.0);
         Place {
             foot: foot + self.moved,
             scale: vec2(if left { -scale } else { scale }, scale),
+            origin: [0.0; 2],
         }
     }
 
@@ -76,19 +94,18 @@ impl Stage {
         let by = new / self.zoom;
         self.zoom = new;
         // What lies under the pointer stays there.
-        let home = pos2(r.center().x, r.bottom() - TURF);
-        let from = at - home - self.moved;
+        let from = at - self.home(r) - self.moved;
         self.moved += from * (1.0 - by);
     }
 
-    /// The sky takes the wheel and the hand that moves the view.
-    pub fn interact(&mut self, ui: &Ui, r: Rect) -> Response {
+    /// The sky takes the wheel, and the hand that moves the view unless that holds something else.
+    pub fn interact(&mut self, ui: &Ui, r: Rect, held: bool) -> Response {
         let response = ui.interact(r, ui.scope_id().with("stage"), Sense::click_and_drag());
-        if response.dragged() {
+        if response.dragged() && !held {
             self.moved += response.drag_delta();
             ui.set_cursor_icon(CursorIcon::Grabbing);
         }
-        if response.double_clicked() {
+        if response.double_clicked() && !held {
             self.fit();
         }
         if let Some(at) = response.hover_pos() {
@@ -151,7 +168,7 @@ impl Stage {
             scale: (place.scale * zoom).into(),
             shift: ((place.foot - r.min) * zoom).into(),
         };
-        let frame = shown.character.frame(&now.pose, now.playing);
+        let frame = shown.finished.character.frame(&now.pose, now.playing);
         let clear = Some(wgpu::Color::TRANSPARENT);
         painter.draw(&frame, &shown.atlas, canvas, view, clear);
         ui.painter()
@@ -164,7 +181,7 @@ impl Stage {
         let joints: Vec<Pos2> = c
             .placed(pose)
             .iter()
-            .map(|m| place.at(m.translation()))
+            .map(|m| place.posed(m.translation()))
             .collect();
         let links = || {
             c.parents

@@ -5,25 +5,39 @@ use std::sync::Arc;
 
 use bonekit_play::Character;
 use eframe::egui::{
-    self, Align2, Color32, CursorIcon, Key, KeyboardShortcut, Modifiers, Rect, ScrollArea, Sense,
-    Ui, UiBuilder, pos2, vec2,
+    self, Align2, Color32, CursorIcon, Key, KeyboardShortcut, Modifiers, Pos2, Rect, ScrollArea,
+    Sense, Ui, UiBuilder, Vec2, pos2, vec2,
 };
 
+use crate::bench::Bench;
 use crate::clips::{self, Films};
-use crate::document::Document;
+use crate::document::{Document, Finished};
 use crate::earth;
 use crate::look::{self, BLACK, BOLD, DEEP, HIT, INK, MIST, SOIL, TEXT};
 use crate::paint::{Atlas, Painter};
-use crate::playback::Playback;
-use crate::stage::Stage;
+use crate::playback::{Now, Playback};
+use crate::stage::{Place, Stage};
 
 const SIDE: f32 = 196.0;
 
 /// The character on the stage, with its colours on the graphics card.
 pub struct Shown {
-    pub character: Arc<Character>,
+    pub finished: Arc<Finished>,
     pub atlas: Atlas,
     pub version: u64,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Mode {
+    Watch,
+    Joints,
+}
+
+/// Something that would lose changes, and waits for an answer.
+#[derive(Clone)]
+enum Leaving {
+    Close,
+    Open(PathBuf),
 }
 
 pub struct App {
@@ -33,6 +47,13 @@ pub struct App {
     films: Films,
     play: Playback,
     stage: Stage,
+    mode: Mode,
+    bench: Bench,
+    leaving: Option<Leaving>,
+    /// The answer was to close without saving.
+    gone: bool,
+    /// Where the drawing lies while one of its points is dragged: its corner and its scale.
+    still: Option<(Pos2, Vec2)>,
     /// How much of the window is earth.
     earth: f32,
     ready: bool,
@@ -50,6 +71,11 @@ impl App {
             films: Films::default(),
             play: Playback::default(),
             stage: Stage::default(),
+            mode: Mode::Watch,
+            bench: Bench::default(),
+            leaving: None,
+            gone: false,
+            still: None,
             earth: 0.34,
             ready: false,
         };
@@ -59,15 +85,27 @@ impl App {
         Ok(app)
     }
 
-    pub fn open(&mut self, path: &Path, ctx: &egui::Context) {
+    fn open(&mut self, path: &Path, ctx: &egui::Context) {
         let document = Document::open(path, ctx);
         let title = format!("{} - Bonekit", document.name);
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
+        if !document.is_folder() {
+            self.mode = Mode::Watch;
+        }
         self.document = Some(document);
         self.shown = None;
         self.films = Films::default();
         self.play = Playback::default();
+        self.bench = Bench::default();
         self.stage.fit();
+    }
+
+    /// Opens another character, but not over changes that are not saved.
+    fn ask_to_open(&mut self, path: &Path, ctx: &egui::Context) {
+        match self.document.as_ref().is_some_and(Document::unsaved) {
+            true => self.leaving = Some(Leaving::Open(path.to_path_buf())),
+            false => self.open(path, ctx),
+        }
     }
 
     /// Whether everything that was asked for is in the picture.
@@ -81,8 +119,44 @@ impl App {
 
     /// The name of the chosen clip and the second in it.
     pub fn playing(&self) -> Option<(&str, f64)> {
-        let c = &self.shown.as_ref()?.character;
+        let c = &self.shown.as_ref()?.finished.character;
         Some((&c.clips[self.play.clip].name, self.play.at(c)))
+    }
+
+    /// Where a point of character.toml is in the window.
+    pub fn spot(&self, joint: &str, window: Rect) -> Option<Pos2> {
+        let place = self.place(self.sky(window))?;
+        Some(place.at(self.bench.joint(joint)?.at))
+    }
+
+    /// Builds into this folder of a game from now on. The window asks for it with a dialog.
+    pub fn set_game(&mut self, folder: Option<PathBuf>) {
+        if let Some(document) = &mut self.document {
+            document.set_game(folder);
+        }
+    }
+
+    fn sky(&self, whole: Rect) -> Rect {
+        let y = (whole.bottom() - whole.height() * self.earth).round();
+        // Without a character there are no clips to show beside the stage.
+        let side = if self.document.is_some() { SIDE } else { 0.0 };
+        Rect::from_min_max(
+            pos2(whole.left() + side, whole.top()),
+            pos2(whole.right(), y),
+        )
+    }
+
+    fn place(&self, sky: Rect) -> Option<Place> {
+        let finished = &self.shown.as_ref()?.finished;
+        let left = self.play.left && self.mode == Mode::Watch;
+        let mut place = self.stage.place(sky, &finished.character, left);
+        place.origin = finished.origin;
+        if let Some((corner, scale)) = self.still {
+            let [x, y] = finished.origin.map(|n| n as f32);
+            place.scale = scale;
+            place.foot = corner + vec2(x, y) * scale;
+        }
+        Some(place)
     }
 
     fn refresh(&mut self, ctx: &egui::Context) {
@@ -90,16 +164,15 @@ impl App {
             return;
         };
         document.refresh(ctx);
-        let Some(c) = document.character.clone() else {
+        self.bench.refresh(document);
+        let Some(finished) = document.character.clone() else {
             return;
         };
-        if self
-            .shown
-            .as_ref()
-            .is_none_or(|s| s.version != document.version)
-        {
-            let before = self.shown.take().map(|s| s.character);
-            let old = before.map(|b| b.clips[self.play.clip].name.clone());
+        let version = document.version;
+        if self.shown.as_ref().is_none_or(|s| s.version != version) {
+            let c = &finished.character;
+            let before = self.shown.take().map(|s| s.finished);
+            let old = before.map(|b| b.character.clips[self.play.clip].name.clone());
             // A clip may have come or gone.
             match old.and_then(|name| c.clip(&name)) {
                 Some(clip) => {
@@ -109,29 +182,71 @@ impl App {
                 None => self.play.choose(c.clip("idle").unwrap_or(0)),
             }
             self.shown = Some(Shown {
-                atlas: self.painter.atlas(&c),
-                version: document.version,
-                character: c,
+                atlas: self.painter.atlas(c),
+                version,
+                finished,
             });
         }
     }
 
     fn choose_folder(&mut self, ctx: &egui::Context) {
         if let Some(folder) = rfd::FileDialog::new().pick_folder() {
-            self.open(&folder, ctx);
+            self.ask_to_open(&folder, ctx);
         }
     }
 
-    fn keys(&mut self, ui: &Ui, r: Rect) {
-        let open = KeyboardShortcut::new(Modifiers::COMMAND, Key::O);
-        if ui.input_mut(|i| i.consume_shortcut(&open)) {
+    /// The keys that work in every mode.
+    fn shortcuts(&mut self, ui: &Ui) {
+        let pressed = |modifiers, key| {
+            let shortcut = KeyboardShortcut::new(modifiers, key);
+            ui.input_mut(|i| i.consume_shortcut(&shortcut))
+        };
+        if pressed(Modifiers::COMMAND, Key::O) {
             self.choose_folder(ui.ctx());
         }
-        let Some(shown) = &self.shown else { return };
-        let c = &shown.character;
-        // Space presses what has the keyboard, if something has.
-        let free = ui.memory(|m| m.focused().is_none());
+        let Some(document) = self.document.as_mut().filter(|d| d.is_folder()) else {
+            return;
+        };
+        // The longer one first, or it would count as the shorter one.
+        if pressed(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z)
+            || pressed(Modifiers::COMMAND, Key::Y)
+        {
+            document.redo();
+        }
+        if pressed(Modifiers::COMMAND, Key::Z) {
+            document.undo();
+        }
+        if pressed(Modifiers::COMMAND, Key::S) {
+            document.save();
+        }
+        if pressed(Modifiers::NONE, Key::Num1) {
+            self.mode = Mode::Watch;
+        }
+        if pressed(Modifiers::NONE, Key::Num2) {
+            self.mode = Mode::Joints;
+        }
+    }
+
+    fn keys(&mut self, ui: &Ui, sky: Rect) {
         let pressed = |key| ui.input_mut(|i| i.consume_key(Modifiers::NONE, key));
+        if pressed(Key::Num0) {
+            self.stage.fit();
+        }
+        for (key, by) in [(Key::Plus, 1.25), (Key::Equals, 1.25), (Key::Minus, 0.8)] {
+            if pressed(key) {
+                self.stage.zoom(sky, by, sky.center());
+            }
+        }
+        // Space and arrows belong to what has the keyboard, if something has.
+        let free = ui.memory(|m| m.focused().is_none());
+        if self.mode == Mode::Joints {
+            if let Some(document) = self.document.as_mut().filter(|_| free) {
+                self.bench.keys(ui, document);
+            }
+            return;
+        }
+        let Some(shown) = &self.shown else { return };
+        let c = &shown.finished.character;
         if free && pressed(Key::Space) {
             self.play.playing = !self.play.playing;
         }
@@ -161,14 +276,6 @@ impl App {
         if pressed(Key::S) {
             self.slower();
         }
-        if pressed(Key::Num0) {
-            self.stage.fit();
-        }
-        for (key, by) in [(Key::Plus, 1.25), (Key::Equals, 1.25), (Key::Minus, 0.8)] {
-            if pressed(key) {
-                self.stage.zoom(r, by, r.center());
-            }
-        }
     }
 
     fn slower(&mut self) {
@@ -179,10 +286,53 @@ impl App {
         };
     }
 
-    /// The words on the sky, from the right edge inwards.
-    fn words(&mut self, ui: &Ui, r: Rect) {
+    /// The words on the sky: what one does here, how the clip plays, and what happens to the file.
+    fn words(&mut self, ui: &Ui, sky: Rect) {
+        let Some(document) = &mut self.document else {
+            return;
+        };
+        let folder = document.is_folder();
+        let mut at = sky.min + vec2(18.0, 14.0);
+        if folder {
+            for (name, mode) in [("Watch", Mode::Watch), ("Joints", Mode::Joints)] {
+                let on = Some(self.mode == mode);
+                let (response, r) = look::word(ui, at, name, 20.0, on);
+                if response.clicked() {
+                    self.mode = mode;
+                }
+                at.x = r.right() + 6.0;
+            }
+            let mut right = sky.right() - 18.0;
+            let mut word = |name: &str, on| {
+                let font = look::font(BLACK, 16.0);
+                let wide = ui.painter().layout_no_wrap(name.into(), font, INK).size().x;
+                right -= wide + 24.0;
+                let at = pos2(right, sky.top() + 16.0);
+                look::word(ui, at, name, 16.0, on).0.clicked()
+            };
+            let unsaved = document.unsaved();
+            let save = word(if unsaved { "Save" } else { "Saved" }, Some(unsaved));
+            let redo = document.can_redo() && word("Redo", None);
+            let undo = document.can_undo() && word("Undo", None);
+            if save {
+                document.save();
+            }
+            if redo {
+                document.redo();
+            }
+            if undo {
+                document.undo();
+            }
+            at = sky.min + vec2(18.0, 58.0);
+        }
+        if self.mode == Mode::Watch {
+            self.switches(ui, at);
+        }
+    }
+
+    fn switches(&mut self, ui: &Ui, mut at: Pos2) {
         let once = self.shown.as_ref().is_some_and(|s| {
-            let action = &s.character.clips[self.play.clip].action;
+            let action = &s.finished.character.clips[self.play.clip].action;
             action.as_ref().is_some_and(|a| !a.air)
         });
         let speed = match self.play.speed {
@@ -190,30 +340,22 @@ impl App {
             s if s > 0.4 => "Half speed",
             _ => "Quarter speed",
         };
-        let mut x = r.left() + 18.0;
-        let mut word = |name: &str, on: Option<bool>| {
-            let (response, r) = look::word(ui, pos2(x, r.top() + 14.0), name, 17.0, on);
-            x = r.right() + 6.0;
+        let mut word = |name: &str, on: bool| {
+            let (response, r) = look::word(ui, at, name, 15.0, Some(on));
+            at.x = r.right() + 2.0;
             response.clicked()
         };
-        if word("Bones", Some(self.stage.bones)) {
+        if word("Bones", self.stage.bones) {
             self.stage.bones = !self.stage.bones;
         }
-        if word("Facing left", Some(self.play.left)) {
+        if word("Facing left", self.play.left) {
             self.play.left = !self.play.left;
         }
-        if once && word("On the move", Some(self.play.moving)) {
+        if once && word("On the move", self.play.moving) {
             self.play.moving = !self.play.moving;
         }
-        if word(speed, Some(self.play.speed < 0.9)) {
+        if word(speed, self.play.speed < 0.9) {
             self.slower();
-        }
-        let wide = ui
-            .painter()
-            .layout_no_wrap("Open".into(), look::font(BLACK, 17.0), INK);
-        let at = pos2(r.right() - 42.0 - wide.size().x, r.top() + 14.0);
-        if look::word(ui, at, "Open", 17.0, None).0.clicked() {
-            self.choose_folder(ui.ctx());
         }
     }
 
@@ -230,19 +372,51 @@ impl App {
             first.make_ascii_uppercase();
         }
         let at = r.min + vec2(18.0, 18.0);
-        look::text(&p, at, Align2::LEFT_TOP, &name, BLACK, 27.0, Color32::WHITE);
+        let end = look::text(&p, at, Align2::LEFT_TOP, &name, BLACK, 27.0, Color32::WHITE);
+        if document.unsaved() {
+            p.circle_filled(end.right_center() + vec2(13.0, 1.0), 5.0, look::PIN);
+        }
         let home = document.path.parent().and_then(Path::file_name);
         let home = home.unwrap_or_default().to_string_lossy();
         let file = document.path.file_name().unwrap_or_default();
         let place = format!("{home}/{}", file.to_string_lossy());
         let at = r.min + vec2(18.0, 53.0);
         look::text(&p, at, Align2::LEFT_TOP, &place, TEXT, 13.5, MIST);
+        let game = document.game.clone();
+        let folder = document.is_folder();
+        let at = r.min + vec2(16.0, 80.0);
+        let (open, end) = look::quiet_word(ui, at, "Open", None);
+        if open.clicked() {
+            self.choose_folder(ui.ctx());
+        }
+        if folder {
+            let at = pos2(end.right() + 6.0, at.y);
+            let (into, _) = look::quiet_word(ui, at, "To the game", Some(game.is_some()));
+            let into = into.on_hover_ui(|ui| {
+                ui.label(match &game {
+                    Some(g) => format!("Every save builds into {}. Press to stop.", g.display()),
+                    None => "Choose a folder of your game. Every save builds into it.".into(),
+                });
+            });
+            if into.clicked() {
+                match game {
+                    Some(_) => self.set_game(None),
+                    None => {
+                        if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                            self.set_game(Some(folder));
+                        }
+                    }
+                }
+            }
+        }
         if let Some(shown) = &self.shown {
-            let r = r.with_min_y(r.top() + 84.0).with_max_x(r.right() - 3.0);
-            let c = &shown.character;
-            if let Some(clip) = self.films.show(ui, r, c, self.play.clip) {
+            let r = r.with_min_y(r.top() + 112.0).with_max_x(r.right() - 3.0);
+            let c = &shown.finished.character;
+            let chosen = (self.mode == Mode::Watch).then_some(self.play.clip);
+            if let Some(clip) = self.films.show(ui, r, c, chosen) {
                 self.play.choose(clip);
                 self.play.playing = true;
+                self.mode = Mode::Watch;
             }
         }
     }
@@ -261,7 +435,7 @@ impl App {
         let high: f32 = lines.iter().map(|l| l.size().y + 10.0).sum();
         let room = (sky.height() - 150.0).max(60.0);
         let size = vec2(wide, high.min(room) + 78.0);
-        let r = Rect::from_min_size(pos2(sky.right() - 28.0 - wide, sky.top() + 68.0), size);
+        let r = Rect::from_min_size(pos2(sky.right() - 28.0 - wide, sky.top() + 72.0), size);
         look::card(ui.painter(), r);
         let title = match document.problems.len() {
             1 => "One mistake".to_string(),
@@ -326,6 +500,58 @@ impl App {
         }
     }
 
+    /// What the last save says, under the word for it.
+    fn notice(&self, ui: &Ui, sky: Rect) {
+        let notice = self.document.as_ref().and_then(|d| d.notice.as_ref());
+        if let Some(text) = notice.filter(|n| *n != "Saved") {
+            let at = pos2(sky.right() - 30.0, sky.top() + 49.0);
+            look::text(ui.painter(), at, Align2::RIGHT_TOP, text, TEXT, 14.0, INK);
+        }
+    }
+
+    /// Questions that have to be answered before work is lost.
+    fn questions(&mut self, ui: &mut Ui, whole: Rect) {
+        let Some(document) = &mut self.document else {
+            return;
+        };
+        if document.clash.is_some() {
+            let title = "Two versions of character.toml";
+            let text = "Another program saved the file while you changed it here. Which one should go on? Undo brings the other one back if you take the file.";
+            match ask(ui, whole, title, text, &["Keep mine", "Take the file"]) {
+                Some(0) => document.settle_clash(true),
+                Some(_) => document.settle_clash(false),
+                None => {}
+            }
+            return;
+        }
+        let Some(leaving) = self.leaving.clone() else {
+            return;
+        };
+        let title = format!("Save {} first?", document.name);
+        let text = "Your changes are not in character.toml yet.";
+        let answer = ask(ui, whole, &title, text, &["Save", "Throw away", "Go back"]);
+        if answer == Some(0) {
+            document.save();
+        }
+        // A save that failed must not end in a loss.
+        let free = match answer {
+            Some(0) => !document.unsaved(),
+            Some(1) => true,
+            _ => false,
+        };
+        if answer.is_some() {
+            self.leaving = None;
+        }
+        match leaving {
+            Leaving::Close if free => {
+                self.gone = true;
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            Leaving::Open(path) if free => self.open(&path, ui.ctx()),
+            _ => {}
+        }
+    }
+
     /// The surface can be dragged to give more room to the sky or to the earth.
     fn surface(&mut self, ui: &Ui, whole: Rect, sky: Rect) {
         let y = sky.bottom();
@@ -339,62 +565,136 @@ impl App {
     }
 }
 
+/// A card in the middle that everything else waits for. Gives the number of the answer.
+fn ask(ui: &mut Ui, whole: Rect, title: &str, text: &str, answers: &[&str]) -> Option<usize> {
+    ui.interact(
+        whole,
+        ui.scope_id().with("question"),
+        Sense::click_and_drag(),
+    );
+    ui.painter()
+        .rect_filled(whole, 0.0, INK.gamma_multiply(0.55));
+    let font = look::font(TEXT, 16.0);
+    let text = ui.painter().layout(text.into(), font, INK, 400.0);
+    let size = vec2(448.0, 136.0 + text.size().y);
+    let r = Rect::from_center_size(whole.center(), size);
+    look::card(ui.painter(), r);
+    let at = r.min + vec2(24.0, 18.0);
+    look::text(ui.painter(), at, Align2::LEFT_TOP, title, BLACK, 23.0, INK);
+    ui.painter().galley(r.min + vec2(24.0, 56.0), text, INK);
+    let wide = (r.width() - 48.0 - 10.0 * (answers.len() - 1) as f32) / answers.len() as f32;
+    let mut button =
+        Rect::from_min_size(pos2(r.left() + 24.0, r.bottom() - 60.0), vec2(wide, 40.0));
+    let mut answer = None;
+    for (i, name) in answers.iter().enumerate() {
+        if look::button(ui, button, name, i == 0) {
+            answer = Some(i);
+        }
+        button = button.translate(vec2(wide + 10.0, 0.0));
+    }
+    let escape = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+    answer.or((escape && answers.len() > 2).then(|| answers.len() - 1))
+}
+
 impl eframe::App for App {
+    fn on_exit(&mut self) {
+        if let Some(document) = self.document.as_ref().filter(|_| !self.gone) {
+            document.keep_changes();
+        }
+    }
+
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        let dropped = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()));
+        let dropped = ctx.input(|i| {
+            let first = i.raw.dropped_files.first();
+            first.map(|f| f.path().to_path_buf())
+        });
         if let Some(path) = dropped {
-            self.open(&path, &ctx);
+            self.ask_to_open(&path, &ctx);
+        }
+        let unsaved = self.document.as_ref().is_some_and(Document::unsaved);
+        if ctx.input(|i| i.viewport().close_requested()) && unsaved && !self.gone {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.leaving = Some(Leaving::Close);
         }
         self.refresh(&ctx);
         let whole = ui.max_rect();
-        let y = (whole.bottom() - whole.height() * self.earth).round();
-        // Without a character there are no clips to show beside the stage.
-        let side = if self.document.is_some() { SIDE } else { 0.0 };
-        let left = whole.left() + side;
-        let sky = Rect::from_min_max(pos2(left, whole.top()), pos2(whole.right(), y));
+        let sky = self.sky(whole);
+        self.shortcuts(ui);
+        // The cards of the other modes hang on the right, and must not hide what they are about.
+        self.stage.margin = if self.mode == Mode::Watch { 0.0 } else { 292.0 };
         self.keys(ui, sky);
         self.stage.sky(ui, sky);
-        self.stage.interact(ui, sky);
-        self.surface(ui, whole, sky);
-        let dt = f64::from(ctx.input(|i| i.stable_dt).min(0.1));
-        self.play.pass(dt);
-
-        let earth = Rect::from_min_max(pos2(left, y), whole.max);
-        match (&self.shown, &self.document) {
-            (Some(shown), Some(document)) => {
-                let c = &shown.character;
-                let place = self.stage.place(sky, c, self.play.left);
-                earth::ground(ui, earth);
-                let way = self.play.way(c) as f32 * place.scale.x;
-                self.stage.ground(ui, sky, way);
-                let now = self.play.now(c);
-                self.stage
-                    .character(ui, sky, &self.painter, shown, &now, place);
-                if self.stage.bones {
-                    self.stage.skeleton(ui, sky, c, &now.pose, place);
-                }
-                earth::show(ui, earth, c, document, &mut self.play);
-                self.ready = self
-                    .films
-                    .refresh(&self.painter, shown, ctx.pixels_per_point());
-                if self.play.playing || !self.ready {
-                    ctx.request_repaint();
-                }
-                self.words(ui, sky);
-            }
-            _ => {
-                earth::ground(ui, earth);
-                self.stage.ground(ui, sky, 0.0);
-                if self.document.is_none() {
-                    self.welcome(ui, sky);
-                } else {
-                    self.words(ui, sky);
-                }
-                self.ready = true;
-            }
+        let place = self.place(sky);
+        let bench = self.mode == Mode::Joints;
+        let held = bench && place.is_some_and(|place| self.bench.holds(ui, place));
+        let stage = self.stage.interact(ui, sky, held);
+        if let (true, Some(place), Some(document)) = (bench, place, &mut self.document) {
+            self.bench.interact(ui, &stage, place, document);
+            let [x, y] = place.origin.map(|n| n as f32);
+            let corner = place.foot - vec2(x, y) * place.scale;
+            self.still = document.in_gesture().then_some((corner, place.scale));
+        } else {
+            self.still = None;
         }
+        self.surface(ui, whole, sky);
+        self.play
+            .pass(f64::from(ctx.input(|i| i.stable_dt).min(0.1)));
+
+        let earth = Rect::from_min_max(pos2(sky.left(), sky.bottom()), whole.max);
+        earth::ground(ui, earth);
+        let time = ctx.input(|i| i.time);
+        // Again, because the hand may have moved the view.
+        if let (Some(place), Some(shown), Some(document)) =
+            (self.place(sky), &self.shown, &mut self.document)
+        {
+            let c: &Character = &shown.finished.character;
+            let (now, way) = match self.mode {
+                Mode::Watch => (self.play.now(c), self.play.way(c)),
+                Mode::Joints => {
+                    let pose = self.bench.pose(c, time);
+                    let playing = None;
+                    (Now { pose, playing }, 0.0)
+                }
+            };
+            self.stage.ground(ui, sky, way as f32 * place.scale.x);
+            self.stage
+                .character(ui, sky, &self.painter, shown, &now, place);
+            match self.mode {
+                Mode::Watch => {
+                    if self.stage.bones {
+                        self.stage.skeleton(ui, sky, c, &now.pose, place);
+                    }
+                    earth::show(ui, earth, c, document, &mut self.play);
+                }
+                Mode::Joints => {
+                    self.bench.draw(ui, sky, place);
+                    self.bench.card(ui, sky, document);
+                    self.bench.list(ui, earth);
+                }
+            }
+            // The small pictures wait until a drag is over.
+            let quiet = !document.in_gesture();
+            let zoom = ctx.pixels_per_point();
+            self.ready = quiet && self.films.refresh(&self.painter, shown, zoom);
+            let moves = match self.mode {
+                Mode::Watch => self.play.playing,
+                Mode::Joints => self.bench.swings(time),
+            };
+            if moves || !self.ready {
+                ctx.request_repaint();
+            }
+        } else {
+            self.stage.ground(ui, sky, 0.0);
+            if self.document.is_none() {
+                self.welcome(ui, sky);
+            }
+            self.ready = true;
+        }
+        self.words(ui, sky);
+        self.notice(ui, sky);
         self.problems(ui, sky);
-        self.side(ui, whole.with_max_x(left));
+        self.side(ui, whole.with_max_x(sky.left()));
+        self.questions(ui, whole);
     }
 }

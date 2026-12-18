@@ -24,6 +24,25 @@ pub struct Character {
     pub triangles: usize,
 }
 
+/// Writes beside the target and swaps it in, so a failed write never leaves half a file.
+pub fn replace_file(target: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(folder) = target.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    // A link stays a link, and the file keeps who may read it.
+    let target = &target.canonicalize().unwrap_or_else(|_| target.into());
+    let mut draft = target.as_os_str().to_owned();
+    draft.push(".draft");
+    let rights = std::fs::metadata(target).map(|m| m.permissions());
+    let result = std::fs::write(&draft, bytes)
+        .and_then(|()| rights.map_or(Ok(()), |r| std::fs::set_permissions(&draft, r)))
+        .and_then(|()| std::fs::rename(&draft, target));
+    if result.is_err() {
+        let _ = std::fs::remove_file(&draft);
+    }
+    result
+}
+
 /// Compiles the folder of one character. The folder's name becomes the character's name.
 pub fn compile_folder(folder: &Path) -> Result<Character, Vec<Problem>> {
     let missing = |path: &Path, text: String| Problem {
