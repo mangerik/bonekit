@@ -1,0 +1,71 @@
+name: Bug
+description: Something does not work as the documents say
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. A weakness that could harm users does not belong here: see [SECURITY.md](https://github.com/mangerik/bonekit/blob/main/SECURITY.md).
+        Before you attach files, take out everything you do not want to be public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: And what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to see it
+      description: The commands you ran, one after the other. If it depends on a character, attach the smallest `drawing.svg` and `character.toml` that show it, as a zip.
+      placeholder: |
+        1. bonekit new hero
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: What the program or Godot printed
+      description: The whole message. A picture or a short video helps when it is about how a character looks or moves.
+      render: text
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it happens
+      multiple: true
+      options:
+        - The program (bonekit build, check, new, watch)
+        - The Godot addon (import, preview)
+        - A character in a running game
+        - The documents
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Bonekit version
+      description: What `bonekit --version` prints, or the version in `addons/bonekit/plugin.cfg`.
+      placeholder: 0.1.0-alpha.3
+    validations:
+      required: true
+  - type: input
+    id: godot
+    attributes:
+      label: Godot version and renderer
+      placeholder: 4.7.2, Compatibility
+  - type: input
+    id: system
+    attributes:
+      label: Operating system
+      description: For a game on a phone or in a browser, also the device or the browser.
+      placeholder: Windows 11
+    validations:
+      required: true
+  - type: input
+    id: drawing
+    attributes:
+      label: Drawing program
+      description: If it is about a drawing, the program that saved the SVG and its version.
+      placeholder: Inkscape 1.4

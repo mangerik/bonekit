@@ -196,6 +196,8 @@ tests/compare.sh                   # compares the characters with the prototype
 
 The scripts look for Godot in `/opt/homebrew/bin/godot`; set `GODOT` if it is elsewhere. They need a Unix shell.
 
+How to send a change is in [CONTRIBUTING.md](CONTRIBUTING.md). Report a security weakness in private, see [SECURITY.md](SECURITY.md).
+
 ## Limits right now
 
 - Not tested on a phone.

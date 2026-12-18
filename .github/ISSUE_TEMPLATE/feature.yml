@@ -1,0 +1,44 @@
+name: Feature request
+description: Something Bonekit should be able to do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        What Bonekit can do and what is missing is in [docs/features.md](https://github.com/mangerik/bonekit/blob/main/docs/features.md). Please look there and in the open issues first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to do
+      description: The game or the character you are making, and where Bonekit stops you. This says more than a solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work
+      description: For example a new entry in `character.toml`, a command, a function or a signal. Leave it empty if you have no idea yet.
+  - type: textarea
+    id: now
+    attributes:
+      label: What you do now instead
+      description: A way round it, or another tool that does it.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Which part
+      multiple: true
+      options:
+        - Drawings (SVG)
+        - Data file (character.toml)
+        - Movements and clips
+        - The program
+        - The Godot addon and the script interface
+        - The documents
+        - Something else
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Help
+      options:
+        - label: I would like to work on this myself

@@ -201,6 +201,8 @@ tests/compare.sh                   # bandingkan karakternya dengan prototipe
 
 Skrip itu mencari Godot di `/opt/homebrew/bin/godot`; isi `GODOT` bila letaknya lain. Skripnya membutuhkan shell Unix.
 
+Cara mengirim perubahan ada di [CONTRIBUTING.md](CONTRIBUTING.md) (bahasa Inggris). Kelemahan keamanan dilaporkan secara tertutup, lihat [SECURITY.md](SECURITY.md).
+
 ## Batasan saat ini
 
 - Belum diuji di HP.

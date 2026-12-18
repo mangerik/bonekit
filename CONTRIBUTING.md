@@ -1,0 +1,83 @@
+# Contributing to Bonekit
+
+Thank you for wanting to help. This page says how to build Bonekit, how to check a change and how to send it.
+
+Questions, ideas and bug reports go to the [issues](https://github.com/mangerik/bonekit/issues). For a bigger change, open an issue first, so nobody does work that cannot be merged. A weakness that could harm users goes through the private route in [SECURITY.md](SECURITY.md), not through an issue.
+
+Everybody who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
+
+## What you need
+
+| Tool | Version | For |
+|---|---|---|
+| [Rust](https://rustup.rs) | 1.88 or newer | The program, `crates/` |
+| [Godot](https://godotengine.org/download) | 4.7 or newer; the automatic checks use 4.7.2 | The addon, the demo and the checks in `tests/` |
+| A Unix shell | | The scripts in `tests/`. On Windows, Git Bash or WSL |
+
+The scripts look for Godot in `/opt/homebrew/bin/godot`. Set `GODOT` if yours is elsewhere:
+
+```sh
+export GODOT=/path/to/godot
+```
+
+## Build
+
+```sh
+git clone https://github.com/mangerik/bonekit.git
+cd bonekit
+cargo build --release              # the program is target/release/bonekit
+cargo install --path crates/cli    # or install your own bonekit
+```
+
+Where everything is: see [Working on Bonekit](README.md#working-on-bonekit) in the README.
+
+## Check a change
+
+Every pull request runs the commands below, and all of them have to pass. Run them before you send it.
+
+On macOS, Linux and Windows:
+
+```sh
+cargo fmt --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+```
+
+On Linux with Godot:
+
+```sh
+tests/check.sh                # builds every character twice and drives it in Godot, ends in ALL OK
+git fetch origin tag prototype-v2
+tests/reference.sh            # makes the reference data again from that tag, ends in REFERENCE OK
+tests/compare.sh --pictures   # compares numbers and pictures with the reference, ends in RUST OK
+```
+
+`tests/compare.sh --pictures` opens a window and needs a display. On a machine without one, run it as `xvfb-run -a tests/compare.sh --pictures`. Without `--pictures` it compares only the numbers and needs no window. All three scripts also run on a Mac.
+
+A pull request that changes `.github/workflows/release.yml` also builds the downloads for every system.
+
+## Rules that the checks enforce
+
+- **The same input gives the same bytes, on every system.** Do not call `sin`, `cos`, `powf` and the like from the standard library; use the crate `libm`. Clippy refuses the others, see `clippy.toml`.
+- **The built examples are in git.** If your change alters what a character builds into, build it again and commit the result: `bonekit build characters/kirana -o godot/characters`. `tests/check.sh` fails while `godot/characters/` is old.
+- **The reference stays.** `tests/reference/` and the limits in [docs/acuan.md](docs/acuan.md) (Indonesian) say how close a character has to be to the prototype. A change that needs another reference or a wider limit has to say why, in its own pull request.
+
+## Rules that people enforce
+
+- **One topic for each pull request.** Small ones are reviewed sooner.
+- **A test with every fix.** A fix for reading SVG or for the meshes comes with a small drawing or test that fails without it. Test drawings are in `tests/drawings/`.
+- **A new character needs no registration.** Put its folder in `characters/`, build it into `godot/characters/`, and `tests/check.sh` checks it.
+- **Keep the script interface and the file format stable.** Open an issue before you change a function or signal of the character, or anything in [docs/format.md](docs/format.md) (Indonesian). A change to the file format is written down there, and old files must still load.
+- **Documents follow the code.** If the way to use Bonekit changes, update `README.md`, `docs/guide.md` and `docs/features.md`, and their Indonesian versions `README.id.md` and `docs/id/`. If you do not write Indonesian, say so in the pull request and a maintainer does it.
+- **No numbers without a measurement.** A claim about speed names the device, the renderer and how it was measured, as [docs/pengukuran.md](docs/pengukuran.md) (Indonesian) does.
+- **Plain English.** Messages of the program, comments and documents use short sentences and common words, because many readers use a translator.
+
+## Send it
+
+1. Fork the repository and make a branch from `main`.
+2. Make the change, with its test and its documents.
+3. Run the checks above.
+4. Write commit messages in English that say what the change does, for example `Read the SVG files that drawing programs save`.
+5. Open a pull request against `main` and fill in the template.
+
+The history of `main` is one line without merge commits. Rebase your branch on `main` when it has moved; a maintainer merges it when every check is green and the review is done.
