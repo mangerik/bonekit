@@ -390,4 +390,5 @@ Perintah yang sama berlaku untuk folder versi 2 yang masih memakai `character.cf
 - Debu masih gambar kecil, jadi agak lembut bila di-zoom dekat.
 - Bila tampil jauh lebih kecil dari `size` di `character.toml` (kira-kira separuhnya), tepi gambar mulai kurang halus. Bangun ulang dengan `size` yang dipakai.
 - Saat tergeletak, kotak tabrakan tetap berdiri tegak.
+- Di ekspor Web, konsol Chrome mencatat `WebGL: INVALID_OPERATION: bindBuffer` saat part tersembunyi muncul. Ini [kesalahan di Godot 4.7](https://github.com/godotengine/godot/issues/124726) yang sudah diperbaiki di 4.8. Gambarnya tetap benar.
 - Di renderer Compatibility yang mahal adalah jumlah mesh bertulang, bukan jumlah titik. Part yang berurutan digabung otomatis; setiap part yang punya `.show` memutus gabungan itu, jadi pakai seperlunya. Oren, Kirana, Gupala, dan Raka bersamaan: hampir semua frame di bawah 33 ms di Mac ini. Belum diukur di HP.

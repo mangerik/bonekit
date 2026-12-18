@@ -1,4 +1,5 @@
-// Measures the demo page in a real Chrome window: download, time to the first frame, time between frames while playing.
+// Measures the demo page in a real Chrome window: download, time to the first frame, time between frames while playing,
+// and whether it stands still while it is out of view.
 //   tools/build-page.sh && node tests/measure-page.mjs [runs, 3 by default]
 // Needs Node 22 or newer and Chrome. Leave the Mac alone while it runs, with the window in view: a covered window is
 // not drawn. Chrome starts with an empty profile, and the server compresses like GitHub Pages does.
@@ -97,6 +98,17 @@ async function run(name, size, scale, mbit) {
 			await wait(1200);
 		}
 		const frames = await read('frames_');
+		// Out of view the demo stands still, and goes on when it is back.
+		const during = async (top) => {
+			await read(`scrollTo(0, ${top})`);
+			await wait(500);
+			await read('frames_.length = 0');
+			await wait(1000);
+			return read('frames_.length');
+		};
+		const [away, back] = [await during('document.body.scrollHeight'), await during(0)];
+		if (away > 0 || back < 10) process.exitCode = 1;
+		console.log(`  ${away > 0 || back < 10 ? 'FAIL' : 'ok'}: ${away} frames in a second out of view, ${back} back in view`);
 		const order = (list) => list.sort((a, b) => a - b);
 		const at = (list, part) => list[Math.min(list.length - 1, Math.floor(list.length * part))].toFixed(1);
 		const gaps = order(frames.slice(1).map(([now], i) => now - frames[i][0]));

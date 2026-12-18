@@ -6,6 +6,18 @@ const problem = stage.querySelector('[role=alert]');
 const panel = stage.querySelector('fieldset');
 const game = new URL('play/index', document.currentScript.src).href;
 
+// --- out of view -------------------------------------------------------------
+
+// The game asks for each frame with requestAnimationFrame. Out of view its request waits, and so does the whole game.
+const frame = requestAnimationFrame.bind(window);
+let inView = true;
+let waiting = [];
+window.requestAnimationFrame = (step) => (inView ? frame(step) : waiting.push(step));
+new IntersectionObserver((seen) => {
+	inView = seen.at(-1).isIntersecting;
+	if (inView) waiting.splice(0).forEach((step) => frame(step));
+}).observe(canvas);
+
 // --- starting ----------------------------------------------------------------
 
 start.addEventListener('click', async () => {
@@ -37,7 +49,7 @@ start.addEventListener('click', async () => {
 			onProgress: (now) => show(Math.min(1, now / total)),
 		}).startGame();
 		// Two frames later the first picture of the game is on the canvas.
-		requestAnimationFrame(() => requestAnimationFrame(() => {
+		frame(() => frame(() => {
 			stage.classList.add('playing');
 			panel.disabled = false;
 			canvas.tabIndex = 0;

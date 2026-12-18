@@ -386,4 +386,5 @@ In a game that used the older tool, replace the `.scn` files with the new `.bone
 - Dust is still a small bitmap, so it looks soft up close.
 - Shown much smaller than `size` in `character.toml` (about half), edges become less smooth. Build again with the size you use.
 - While it lies on the ground, the collision box still stands upright.
+- In a Web export Chrome's console shows `WebGL: INVALID_OPERATION: bindBuffer` when a hidden part appears. This is [a mistake in Godot 4.7](https://github.com/godotengine/godot/issues/124726), corrected in 4.8. The picture stays right.
 - In the Compatibility renderer the number of meshes with bones is what costs time, not the number of points. Neighbouring parts are merged automatically; every part with a `.show` breaks that merge, so use it sparingly. Oren, Kirana, Gupala and Raka together: almost every frame below 33 ms on a Mac with M2 Pro, see [pengukuran.md](pengukuran.md) (Indonesian). Not measured on a phone.
