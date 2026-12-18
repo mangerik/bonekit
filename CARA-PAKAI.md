@@ -10,7 +10,7 @@ Semua perintah dijalankan dari folder repo ini. Godot dicari di `/opt/homebrew/b
 
 ## Langkah membuat karakter baru
 
-1. Salin folder: `cp -R characters/_template characters/nama` (dua kaki, tanpa wajah). Untuk wajah, senjata, efek, dan rantai lengkap, salin `characters/kirana`. Untuk empat kaki, salin `characters/oren`. Nama folder = nama karakter, huruf kecil tanpa spasi.
+1. Buat folder: `bonekit new characters/nama` (dua kaki, tanpa wajah). Untuk wajah, senjata, efek, dan rantai lengkap, salin `characters/kirana`. Untuk empat kaki, salin `characters/oren`. Nama folder = nama karakter: huruf, angka, `_`, dan `-`, tanpa spasi.
 2. Gambar ulang `drawing.svg`. Tokoh menghadap **kanan**, pandangan tiga perempat.
 3. Isi `character.toml`: titik sendi di `[bones]`, telapak di `[legs]`, urutan tumpuk di `[parts]`, wajah bila ada.
 4. Bangun: `bonekit build characters/nama -o godot/characters` (lihat "Program `bonekit`"), lalu `godot --headless --path godot --import`. Hasil: `godot/characters/nama.bonekit`.
@@ -36,12 +36,21 @@ bonekit/
 
 ```sh
 cargo install --path crates/cli                             # memasang perintah bonekit, sekali saja
+bonekit new characters/nama                                 # folder baru dari contoh terkecil
 bonekit check characters/kirana                             # hanya mencari kesalahan
 bonekit build characters/kirana -o godot/characters         # menulis godot/characters/kirana.bonekit
 bonekit build characters/kirana characters/oren -o godot/characters
+bonekit watch characters/kirana -o godot/characters         # membangun ulang setiap kali gambar atau data disimpan
 ```
 
 Tanpa memasangnya, tulis `cargo run --release --` sebagai ganti `bonekit`. Isi `-o` adalah folder, atau nama file yang berakhiran `.bonekit`. Tanpa `-o`, hasilnya ditulis ke folder sumbernya. Nama karakter diambil dari nama folder sumber. Sesudah membangun, impor lagi dengan `godot --headless --path godot --import` atau buka editornya, karena game yang dijalankan dari terminal memakai hasil impor terakhir.
+
+### Melihat perubahan langsung
+
+1. Jalankan `bonekit watch characters/nama -o godot/characters` di satu terminal. Kesalahan dilaporkan tanpa menghentikannya, dan hasil terakhir yang benar tetap dipakai. Ctrl+C menghentikannya.
+2. Di terminal lain, buka pratinjau: `godot --path godot res://addons/bonekit/preview.tscn`. Panah, Shift, spasi, dan X menggerakkan tokoh, C kena, V jatuh dan bangun, B klip sendiri, Tab tokoh berikutnya. Tokohnya dibaca ulang sekitar satu detik sesudah filenya berubah.
+
+Pratinjau ini bagian dari addon, jadi bisa dipakai di proyek game mana pun. Untuk satu file saja, di dalam proyek atau tidak: tambahkan `-- /lokasi/nama.bonekit`. Editor Godot yang sedang terbuka juga mengimpor sendiri file yang berubah, tanpa perlu diklik dulu. File yang baru pertama kali dibuat baru dilihat editor saat jendelanya dibuka.
 
 ## Aturan drawing.svg
 

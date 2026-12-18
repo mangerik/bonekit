@@ -30,6 +30,8 @@ func _run() -> void:
 	_expect(not files.is_empty(), "there are character files to check", "run tests/check.sh")
 	for path in files:
 		await _character(path, path.get_file().get_basename())
+	if files.size() > 1:
+		await _preview(files[0], files[1])
 	_fresh_project(files)
 	_finish()
 
@@ -252,6 +254,26 @@ func _character(path: String, label: String) -> void:
 	_expect(wanted.all(func(s): return seen.has(s)), "%s: reaches every state" % label, str(seen.keys()))
 	stage.free()
 	await physics_frame
+
+
+## The preview shows a file, and the new one once that takes its place, as bonekit watch does it. Standing where it stood.
+func _preview(first: String, second: String) -> void:
+	var path := OS.get_cache_dir().path_join("bonekit-check/shown.bonekit")
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	DirAccess.copy_absolute(first, path)
+	var preview: Node = load("res://addons/bonekit/preview.tscn").instantiate()
+	root.add_child(preview)
+	preview.files = PackedStringArray([path])
+	while preview.who == null:
+		await process_frame
+	var before: String = preview.who.name
+	preview.who.position.x = 300.0
+	DirAccess.copy_absolute(second, path)
+	var start := Time.get_ticks_msec()
+	while preview.who.name == before and Time.get_ticks_msec() - start < 5000:
+		await process_frame
+	_expect(preview.who.name != before and preview.who.position.x == 300.0, "the preview shows a changed file by itself", "%s is still %s" % [before, preview.who.name])
+	preview.free()
 
 
 func _dummy(stage: Node, id: String, at: Vector2) -> Area2D:

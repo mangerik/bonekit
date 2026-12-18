@@ -4,8 +4,8 @@ tulang hips root 2.000 -174.000
 tulang chest hips 0.000 -96.000
 tulang neck chest 2.000 -120.000
 tulang head neck 0.000 -40.000
-tulang rambut1 head -72.000 -70.000
-tulang rambut2 rambut1 -42.000 26.000
+tulang hair1 head -72.000 -70.000
+tulang hair2 hair1 -42.000 26.000
 tulang an_u chest -6.000 -80.000
 tulang an_l an_u 0.000 62.000
 tulang an_h an_l 0.000 54.000
@@ -237,8 +237,8 @@ legs[1].walk.lift 30.000
 legs[1].walk.phase 0.500
 legs[1].walk.roll 44.000
 legs[1].walk.toe 20.000
-springs[0].bones[0] Rig/Skel/root/hips/chest/neck/head/rambut1
-springs[0].bones[1] Rig/Skel/root/hips/chest/neck/head/rambut1/rambut2
+springs[0].bones[0] Rig/Skel/root/hips/chest/neck/head/hair1
+springs[0].bones[1] Rig/Skel/root/hips/chest/neck/head/hair1/hair2
 springs[0].damping 9.000
 springs[0].drag 0.300
 springs[0].limit 0.400

@@ -1,20 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 720" width="400" height="720">
 <defs>
-<linearGradient id="badan_g" gradientUnits="userSpaceOnUse" x1="0" y1="300" x2="0" y2="540"><stop offset="0" stop-color="#3FA7D6"/><stop offset="1" stop-color="#1C5D8C"/></linearGradient>
+<linearGradient id="body_g" gradientUnits="userSpaceOnUse" x1="0" y1="300" x2="0" y2="540"><stop offset="0" stop-color="#3FA7D6"/><stop offset="1" stop-color="#1C5D8C"/></linearGradient>
 </defs>
-<g id="kaki" data-line="6">
-<path id="kaki_s" fill="#C97A48" d="M170 520 L230 520 L226 660 C250 664 266 676 266 694 L266 704 L172 704Z"/>
+<g id="leg" data-line="6">
+<path id="leg_s" fill="#C97A48" d="M170 520 L230 520 L226 660 C250 664 266 676 266 694 L266 704 L172 704Z"/>
 </g>
-<g id="lengan" data-line="6">
-<path id="lengan_s" fill="#C97A48" d="M176 340 C186 326 208 326 216 340 L212 480 C208 500 186 500 180 480Z"/>
+<g id="arm" data-line="6">
+<path id="arm_s" fill="#C97A48" d="M176 340 C186 326 208 326 216 340 L212 480 C208 500 186 500 180 480Z"/>
 </g>
-<g id="badan" data-line="6">
-<path id="badan_s" fill="url(#badan_g)" d="M150 320 C170 300 240 300 256 320 L250 540 L154 540Z"/>
+<g id="body" data-line="6">
+<path id="body_s" fill="url(#body_g)" d="M150 320 C170 300 240 300 256 320 L250 540 L154 540Z"/>
 </g>
-<g id="kepala" data-line="7">
-<path id="kepala_s" fill="#E0925C" d="M120 210 C120 130 290 130 290 210 C290 300 120 300 120 210Z"/>
+<g id="head" data-line="7">
+<path id="head_s" fill="#E0925C" d="M120 210 C120 130 290 130 290 210 C290 300 120 300 120 210Z"/>
 </g>
-<g id="rambut" data-line="6">
-<path id="rambut_s" fill="#4C2A66" d="M130 180 C90 190 60 220 50 270 C80 260 110 240 136 220Z"/>
+<g id="hair" data-line="6">
+<path id="hair_s" fill="#4C2A66" d="M130 180 C90 190 60 220 50 270 C80 260 110 240 136 220Z"/>
 </g>
 </svg>

@@ -1,8 +1,12 @@
 //! Runs the program itself on the smallest example and on broken copies of it.
 
 use std::fs;
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::sync::mpsc::channel;
+use std::thread::spawn;
+use std::time::Duration;
 
 fn source(id: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -70,6 +74,68 @@ fn every_system_builds_the_characters_of_the_demo_to_the_same_bytes() {
     }
 }
 
+#[test]
+fn a_new_character_builds_as_it_is_and_never_replaces_one() {
+    let folder = scratch("new").join("characters/hero");
+    let hero = folder.to_str().unwrap();
+    let (ok, text) = bonekit(&["new", hero]);
+    assert!(ok, "{text}");
+    let (ok, text) = bonekit(&["build", hero]);
+    assert!(ok && folder.join("hero.bonekit").exists(), "{text}");
+    fs::write(folder.join("drawing.svg"), "mine").unwrap();
+    assert!(!bonekit(&["new", hero]).0);
+    let kept = fs::read_to_string(folder.join("drawing.svg")).unwrap();
+    assert_eq!(kept, "mine");
+    assert!(!bonekit(&["new", "two words"]).0);
+}
+
+#[test]
+fn watch_builds_again_after_a_change_and_outlives_a_mistake() {
+    let folder = scratch("watch").join("hero");
+    assert!(bonekit(&["new", folder.to_str().unwrap()]).0);
+    let mut program = Command::new(env!("CARGO_BIN_EXE_bonekit"))
+        .args(["watch", folder.to_str().unwrap()])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // Both kinds of output, line by line as they come.
+    let (send, lines) = channel();
+    let pipes: [Box<dyn Read + Send>; 2] = [
+        Box::new(program.stdout.take().unwrap()),
+        Box::new(program.stderr.take().unwrap()),
+    ];
+    for pipe in pipes {
+        let send = send.clone();
+        spawn(move || {
+            for line in BufReader::new(pipe).lines().map_while(Result::ok) {
+                let _ = send.send(line);
+            }
+        });
+    }
+    let says = |wanted: &str| {
+        while let Ok(line) = lines.recv_timeout(Duration::from_secs(20)) {
+            if line.contains(wanted) {
+                return true;
+            }
+        }
+        false
+    };
+    let file = folder.join("character.toml");
+    let good = fs::read_to_string(&file).unwrap();
+    let mut passed = says("built ");
+    let first = fs::read(folder.join("hero.bonekit")).unwrap();
+    fs::write(&file, good.replace("parts", "prats")).unwrap();
+    passed &= says("[prats] is not a known section");
+    passed &= fs::read(folder.join("hero.bonekit")).unwrap() == first;
+    fs::write(&file, good.replace("[130, 520]", "[131, 520]")).unwrap();
+    passed &= says("built ");
+    passed &= fs::read(folder.join("hero.bonekit")).unwrap() != first;
+    program.kill().unwrap();
+    program.wait().unwrap();
+    assert!(passed);
+}
+
 /// Builds copies of a character with one thing broken each. Every mistake must name the file and the line, and leave an
 /// older result alone.
 fn broken(id: &str, cases: &[(&str, &str, &str, &str)]) {
@@ -101,27 +167,27 @@ fn mistakes_are_explained_and_write_nothing() {
     let cases = [
         (
             drawing,
-            "<g id=\"badan\"",
+            "<g id=\"body\"",
             "<g id=\"bodan\"",
-            "[parts] badan: the drawing has no <g id=\"badan\">",
+            "[parts] body: the drawing has no <g id=\"body\">",
         ),
         (
             drawing,
-            "url(#badan_g)",
-            "url(#badan_h)",
-            "part \"badan\": the gradient points at \"badan_h\"",
+            "url(#body_g)",
+            "url(#body_h)",
+            "part \"body\": the gradient points at \"body_h\"",
         ),
         (
             drawing,
-            "</g>\n<g id=\"lengan\"",
-            "\n<g id=\"lengan\"",
+            "</g>\n<g id=\"arm\"",
+            "\n<g id=\"arm\"",
             "expected 'g' tag, not 'svg'",
         ),
         (
             drawing,
-            "id=\"kepala_s\"",
-            "id=\"kepala_x\"",
-            "part \"kepala\": data-line needs exactly one path",
+            "id=\"head_s\"",
+            "id=\"head_x\"",
+            "part \"head\": data-line needs exactly one path",
         ),
         (
             data,
@@ -139,13 +205,13 @@ fn mistakes_are_explained_and_write_nothing() {
             data,
             "tip = [52, 268]",
             "tip = [52, 268], stifness = 3",
-            "[chains] rambut: unknown setting \"stifness\"",
+            "[chains] hair: unknown setting \"stifness\"",
         ),
         (
             data,
             "blend = [16, 10]",
             "blend = [16]",
-            "[parts] lengan_jauh: bends and blend need 2 numbers",
+            "[parts] arm_far: bends and blend need 2 numbers",
         ),
         (
             data,
@@ -163,8 +229,8 @@ fn mistakes_are_explained_and_write_nothing() {
         (
             data,
             "[parts]",
-            "[rise]\nrambut = [3]\n[parts]",
-            "[rise] rambut: needs 2 numbers, one per bone",
+            "[rise]\nhair = [3]\n[parts]",
+            "[rise] hair: needs 2 numbers, one per bone",
         ),
         (
             data,

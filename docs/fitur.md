@@ -23,7 +23,8 @@ Cara memakai tiap fitur dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md). Arah pe
 - **Satu perintah.** `bonekit build` membaca `drawing.svg` dan `character.toml`, lalu menulis satu file karakter (`.bonekit`) yang diimpor Godot sebagai scene.
 - **Gambar dari alat mana pun.** Karakter digambar sebagai SVG biasa. Setiap grup di gambar menjadi satu bagian tubuh.
 - **Satu file data.** Titik sendi, urutan tumpuk, kaki, wajah, dan gerakan ditulis di satu file teks, sehingga bisa disimpan dan dibandingkan di git.
-- **Templat siap salin.** Tersedia contoh terkecil yang sudah bisa semua gerakan, ditambah empat karakter lengkap untuk ditiru.
+- **Mulai dari templat.** `bonekit new nama` membuat folder karakter terkecil yang sudah bisa semua gerakan. Tersedia juga empat karakter lengkap untuk ditiru.
+- **Bangun ulang otomatis.** `bonekit watch` membangun ulang setiap kali gambar atau data disimpan. Editor Godot dan pratinjau yang sedang terbuka memuat hasilnya sendiri.
 - **Kesalahan yang jelas.** Build menyebut file, nomor baris, dan nama bagian, tulang, atau klip yang salah. File lama tidak ditimpa selama masih ada kesalahan. `bonekit check` hanya memeriksa tanpa menulis apa pun.
 - **Build cepat.** Satu karakter dibangun dalam 8 sampai 57 ms di Mac M2 Pro ([pengukuran.md](pengukuran.md#waktu-build-program-rust-dan-pembuat-lama)).
 - **Hasil yang tetap.** Sumber yang sama selalu menghasilkan file yang sama. Mac, Linux, dan Windows menulis byte yang identik, dan CI memeriksanya.
@@ -160,6 +161,7 @@ Yang bisa diatur di Inspector: ukuran, kecepatan jalan dan lari, kekuatan lompat
 ## Alat bantu
 
 - **Pemeriksaan otomatis.** `tests/check.sh` membangun semua karakter dan menjalankan lebih dari 140 cek. Karakter baru ikut diperiksa tanpa didaftarkan.
+- **Pratinjau.** `addons/bonekit/preview.tscn` memainkan karakter di proyek mana pun dan memuatnya ulang saat filenya berubah.
 - **Penampil gerakan.** Semua gerakan satu karakter dimainkan berurutan dengan satu perintah.
 - **Perekam.** Gerakan bisa direkam menjadi lembar gambar untuk dinilai frame demi frame.
 - **Pengukur kelancaran.** Semua karakter menyerang bersamaan sambil waktu per frame dicatat.

@@ -60,10 +60,10 @@ export GODOT=/opt/homebrew/bin/godot   # sesuaikan dengan lokasi Godot
 
 ## Membuat karakter baru
 
-1. Salin contoh terkecil:
+1. Buat folder karakter dari contoh terkecil:
 
    ```sh
-   cp -R characters/_template characters/nama
+   cargo run --release -- new characters/nama
    ```
 
 2. Gambar ulang `characters/nama/drawing.svg`, lalu sesuaikan titik sendi di `characters/nama/character.toml`.
@@ -75,6 +75,8 @@ export GODOT=/opt/homebrew/bin/godot   # sesuaikan dengan lokasi Godot
    ```
 
    Hasilnya ada di `godot/characters/nama.bonekit`.
+
+   Selama menggambar, `cargo run --release -- watch characters/nama -o godot/characters` membangun ulang setiap kali filenya disimpan, dan Godot yang sedang terbuka ikut memuat hasilnya.
 
 4. Lihat semua gerakannya:
 
