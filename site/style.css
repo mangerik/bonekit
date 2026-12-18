@@ -36,7 +36,7 @@ header {
 	grid-template-columns: auto minmax(0, 1fr) auto;
 	gap: 1rem clamp(1.5rem, 4vw, 4rem);
 	align-items: center;
-	padding: clamp(1.25rem, 2.6vw, 2.25rem) var(--pad);
+	padding: clamp(1.25rem, 2.6vw, 2.25rem) max(var(--pad), (100% - var(--wide)) / 2);
 	background: linear-gradient(var(--sky-top), var(--sky));
 }
 h1 { margin: 0; line-height: 0; }
@@ -159,7 +159,7 @@ footer > * { max-width: var(--wide); margin-inline: auto; }
 	.start button { font-size: 1.2rem; }
 	/* Thumbs: walking on the left, jumping and hitting on the right, the rest below. */
 	.soil { padding-inline: .75rem; }
-	.soil fieldset { display: grid; gap: .9rem; }
+	.soil fieldset { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; }
 	.cast, .keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
 	.keys { grid-template-columns: repeat(20, minmax(0, 1fr)); }
 	.soil button { flex-direction: column; justify-content: center; gap: .3rem; padding: .4rem .1rem; font-size: .9375rem; text-align: center; }
