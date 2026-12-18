@@ -170,7 +170,7 @@ Sebelum kunci pertama berlaku nilai kunci pertama, sesudah kunci terakhir nilai 
 
 ### Hasil yang tetap
 
-Dua build dari sumber yang sama menghasilkan file yang identik byte demi byte di mesin yang sama. File tidak memuat tanggal, nomor versi program, atau lokasi folder. Antarjenis prosesor, angka pecahan boleh berbeda di digit terakhir, karena fungsi sinus dan kosinus bawaan sistem tidak dijamin sama.
+Dua build dari sumber yang sama menghasilkan file yang identik byte demi byte. File tidak memuat tanggal, nomor versi program, atau lokasi folder. Hasilnya juga terbukti identik di macOS (Apple M2 Pro) dan Linux (x86-64) untuk kelima karakter acuan. Ini tidak dijamin untuk setiap komputer: fungsi sinus, kosinus, dan eksponen berasal dari sistem operasi, yang boleh membulatkan digit terakhir dengan cara lain.
 
 ## Data karakter: `character.toml`
 
@@ -205,4 +205,5 @@ Pose bawaan jenis tubuh (`crates/core/src/body/*.toml`) diubah dengan alat yang 
 | Klip gerak dasar hanya memuat saluran yang bergerak | Godot membutuhkan semua saluran di setiap klip, tetapi itu urusan importer Godot |
 | State machine tidak ada di file | Perpindahan gerak sama untuk semua karakter dan milik runtime |
 | Nama dengan titik ditulis dalam tanda kutip di TOML | Tanpa tanda kutip, TOML menganggap `hips.pos` sebagai tabel `hips`, yang bertabrakan dengan saluran `hips` |
+| File tidak dikompresi | File ini hanya dibaca saat impor dan tidak ikut ke game. Scene hasil impor justru lebih kecil daripada scene prototipe ([pengukuran.md](pengukuran.md#ukuran)), jadi kompresi hanya menambah pekerjaan setiap pembaca |
 | Hasil build diletakkan di folder sumbernya kecuali ada `-o` | Program ini tidak perlu tahu susunan proyek game |
