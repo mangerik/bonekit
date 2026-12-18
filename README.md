@@ -24,14 +24,14 @@ Daftar lengkap beserta cara kerja tiap fitur ada di **[docs/fitur.md](docs/fitur
 
 ## Karakter contoh
 
-| Oren | Kirana | Gupala |
-|:---:|:---:|:---:|
-| ![Oren berlari](video/v2-oren-lari.png) | ![Kirana menyerang](video/v2-kirana-serang.png) | ![Gupala menyerang](video/uji-gupala-serang.png) |
-| Kucing, empat kaki | Petualang, dua kaki | Penjaga candi, dua kaki bertubuh besar |
+| Oren | Kirana | Gupala | Raka |
+|:---:|:---:|:---:|:---:|
+| ![Oren berlari](video/v2-oren-lari.png) | ![Kirana menyerang](video/v2-kirana-serang.png) | ![Gupala menyerang](video/uji-gupala-serang.png) | ![Raka menyerang sambil berlari](video/uji-lelembut-keris.png) |
+| Kucing, empat kaki | Petualang, dua kaki | Penjaga candi, dua kaki bertubuh besar | Pendekar dari game Lelembut, dua kaki |
 
-Video lengkap: [Kirana dan Oren](video/karakter-demo-v2.mp4) · [Gupala dan duelnya](video/uji-gupala.mp4)
+Raka dibuat ulang dari tokoh utama game Lelembut, lalu diuji pada ukuran layar, kecepatan, dan lompatan game itu.
 
-Ada juga Raka di `sumber/raka`, tokoh dari sebuah game nyata yang dipakai untuk menguji Bonekit pada ukuran layar dan kecepatan game itu.
+Video lengkap: [Kirana dan Oren](video/karakter-demo-v2.mp4) · [Gupala dan duelnya](video/uji-gupala.mp4) · [Raka di kondisi game](video/uji-lelembut.mp4)
 
 ## Mulai cepat
 
