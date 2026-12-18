@@ -105,6 +105,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [CAR
 | `alat/` | Kode pembuat karakter dan gerak bawaan tiap jenis tubuh |
 | `demo/` | Scene demo |
 | `uji/` | Pemeriksaan otomatis |
+| `crates/` | Versi Rust, masih kerangka kosong: `core` (pustaka) dan `cli` (program) |
 | `video/`, `docs/` | Video dan gambar contoh |
 
 ## Pengujian
@@ -114,6 +115,23 @@ uji/cek.sh
 ```
 
 Perintah ini membangun dan memeriksa semua karakter di `sumber/`, termasuk karakter baru. Hasil yang benar berakhir dengan `ALL OK`.
+
+## Pengembangan
+
+Alat ini sedang ditulis ulang dalam Rust; rencananya ada di [docs/plan.md](docs/plan.md). Versi yang dipakai sekarang tetap versi Godot di atas. Bagian Rust membutuhkan **Rust 1.85** atau lebih baru.
+
+```sh
+cargo build    # bangun semuanya
+cargo run      # jalankan programnya; sekarang baru mencetak versi
+cargo test     # jalankan uji
+```
+
+Sebelum push, jalankan juga pemeriksaan yang dipakai CI:
+
+```sh
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+```
 
 ## Batasan saat ini
 

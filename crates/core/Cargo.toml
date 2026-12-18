@@ -1,0 +1,5 @@
+[package]
+name = "tempname-core" # temporary until the project is renamed
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
