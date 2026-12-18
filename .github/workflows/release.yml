@@ -1,0 +1,98 @@
+name: Release
+
+# A tag such as v0.1.0 builds everything and publishes it. A pull request that touches this file only builds.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: [.github/workflows/release.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  program:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-arm64, os: macos-latest, target: aarch64-apple-darwin }
+          - { name: macos-intel, os: macos-latest, target: x86_64-apple-darwin }
+          - { name: windows-x64, os: windows-latest, target: x86_64-pc-windows-msvc }
+          # Linked whole, so it runs on every distribution.
+          - { name: linux-x64, os: ubuntu-latest, target: x86_64-unknown-linux-musl }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      # On Windows: no need for the Visual C++ runtime.
+      RUSTFLAGS: ${{ matrix.os == 'windows-latest' && '-C target-feature=+crt-static' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release --locked -p bonekit-cli --target ${{ matrix.target }}
+      - name: Try it
+        run: |
+          program="target/${{ matrix.target }}/release/bonekit"
+          "$program" --version
+          "$program" new "$RUNNER_TEMP/hero"
+          "$program" build "$RUNNER_TEMP/hero" characters/kirana -o "$RUNNER_TEMP/out"
+          cmp "$RUNNER_TEMP/out/kirana.bonekit" godot/characters/kirana.bonekit
+      - name: Pack it
+        run: |
+          mkdir dist
+          cd "target/${{ matrix.target }}/release"
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z a "$GITHUB_WORKSPACE/dist/bonekit-${{ matrix.name }}.zip" bonekit.exe
+          else
+            tar -czf "$GITHUB_WORKSPACE/dist/bonekit-${{ matrix.name }}.tar.gz" bonekit
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  addon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      # Holds addons/bonekit/, so it can be unpacked in the folder of a project.
+      - run: cd godot && zip -qr ../bonekit-godot-addon.zip addons/bonekit
+      - uses: actions/upload-artifact@v7
+        with:
+          name: addon
+          path: bonekit-godot-addon.zip
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [program, addon]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag, the program and the addon have to agree on the version
+        run: |
+          grep -qx "version = \"${TAG#v}\"" Cargo.toml
+          grep -qx "version=\"${TAG#v}\"" godot/addons/bonekit/plugin.cfg
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        run: |
+          cd dist
+          sha256sum -- * >SHA256SUMS
+          cat SHA256SUMS
+          case "$TAG" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag $kind --title "Bonekit ${TAG#v}" \
+            --notes "The program for macOS, Windows and Linux, and the Godot addon. SHA256SUMS holds the checksums. How to start is in the [README](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/README.md)." ./*
