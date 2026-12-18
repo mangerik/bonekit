@@ -44,6 +44,8 @@ A new character has all of these at once, from the built-in poses of its body ty
 | Brake | Shows when it stops or turns at speed |
 | Jump | Five stages: crouch, rise, top, fall and land |
 | Attack | Versions for standing, running and in the air |
+| Block | A guard that is held |
+| Stun | Reels for as long as you say |
 | Hurt | A recoil, with a push you can set |
 | Defeated | Falls and stays down |
 | Get up | Stands up again after a defeat |
@@ -66,7 +68,7 @@ A state machine with five states. Each change happens as soon as its condition h
 | From | To | Condition |
 |---|---|---|
 | Idle | Walk | It moves on the ground |
-| Walk | Idle | It stopped and is not jumping |
+| Walk | Idle | It stopped and is not jumping, or it cannot act: stunned, hurt or defeated |
 | Idle, walk, land | Crouch | A jump is asked for |
 | Crouch | Air | The feet leave the ground |
 | Idle, walk, land | Air | Off the ground for more than 0.08 seconds, for example over an edge |
@@ -78,22 +80,29 @@ Inside walk, the clips walk, run and brake are blended by speed. Inside air, ris
 
 ### Actions
 
-Attack, hurt, defeat, getting up and your own clips are started by the script of the game and play on top of the basic movement. An action changes only the parts of the body it writes. Legs and hips keep stepping, so one attack clip is enough for standing, walking and running.
+Attack, block, stun, hurt, defeat, getting up and your own clips are started by the script of the game and play on top of the basic movement. An action changes only the parts of the body it writes. Legs and hips keep stepping, so one attack clip is enough for standing, walking and running.
 
-What cuts what short:
+What cuts what short is one ladder. Whatever stands higher cuts short what stands below it, never the other way round:
 
-| Action | Cuts short |
-|---|---|
-| Defeat | Every other action |
-| Hurt | Attacks and your own clips |
-| Attack | Your own clips |
-| Jump and run | Not an attack: the legs follow the jump, the body finishes the strike |
+| Action | Cuts short | Lasts |
+|---|---|---|
+| Defeat | Everything below | Until `revive()`, which gets it up again |
+| Hurt | Stun, attack, block, your own clips | As long as its clip |
+| Stun | Attack, block, your own clips | As many seconds as the game says |
+| Attack | Block, your own clips | As long as its clip, or until the next strike of the chain |
+| Block | Your own clips | As long as it is held |
+| Your own clips | Nothing | As long as the clip |
 
-`state()` gives the current state: `idle`, `walk`, `run`, `crouch`, `air`, `land`, `attack`, `hurt`, `defeated`, `get_up` or the name of your own clip. A signal tells when an action ends.
+Stun and block are conditions, not single moves: when a hit or an attack has passed and they still hold, they show again. Jumping and running stand outside the ladder and cut nothing: the legs follow the jump, the body finishes the strike.
+
+`state()` gives the current state: `idle`, `walk`, `run`, `crouch`, `air`, `land`, `attack`, `block`, `stun`, `hurt`, `defeated`, `get_up` or the name of your own clip. A signal tells when an action ends.
 
 ## Fighting
 
 - **Attacks choose by themselves.** `attack()` uses the version for standing, running or the air.
+- **Chains of attacks.** Strikes that follow each other when `attack()` is called again at the right moment. You add them by writing `[attack2]`, `[attack3]` and so on, and each clip says when the next press counts.
+- **Block.** `block()` raises the guard for as long as it is held, also while walking. A hit from the front then does not hurt: it only pushes a little and sends the signal `blocked`.
+- **Stun.** `stun(seconds)` makes a character reel and unable to act for that long.
 - **Automatic hit area.** The hit box is on only in the span written in the attack clip, and is mirrored when the character faces left.
 - **One strike, one hit.** Each target is reported once per attack.
 - **Fast attacks.** `attack(true)` cuts a running attack short and starts anew, for games that attack faster than the clip.
@@ -131,13 +140,17 @@ A game controls a character through one node. Without a script it can be tried a
 |---|---|
 | `move(direction, run)` | Moves, at part of the speed if `direction` is between 0 and 1 |
 | `jump()` | Jumps |
-| `attack(again)` | Attacks |
-| `hurt(push)` | Is hit |
+| `attack(again)` | Attacks, or goes on with the chain |
+| `strike()` | Reads which strike of the chain is running |
+| `block(on)` | Raises and lowers the guard |
+| `stun(seconds)` | Stuns |
+| `hurt(push)` | Is hit. `false` if it did not hurt, because it was blocked |
 | `defeat()` and `revive()` | Falls and gets up |
 | `play(name)` | Plays your own clip |
 | `hit_stop(seconds)` | Freezes the pose for a moment |
 | `face_towards(direction)` and `facing()` | Sets and reads where it faces |
 | `state()` and `can_act()` | Reads its state and whether it may act |
+| `own_clips()` | Lists your own clips |
 
 | Signal | When |
 |---|---|
@@ -145,6 +158,8 @@ A game controls a character through one node. Without a script it can be tried a
 | `hit_started`, `hit_ended` | Start and end of the span that can hit |
 | `hit(target)` | A strike hits something |
 | `hurt_finished` | The recoil is over |
+| `blocked` | A hit met the block |
+| `stun_finished` | The stun is over |
 | `defeat_finished`, `revived` | It lies still, it stands again |
 | `clip_finished(name)` | Your own clip ended |
 | `landed` | It touches the ground |
@@ -155,7 +170,7 @@ In the Inspector: size, walking and running speed, strength of the jump, gravity
 ## Tools
 
 - **Preview.** `addons/bonekit/preview.tscn` plays characters in any project and loads them again when their files change. With `--show` it plays every movement by itself, ready to be recorded.
-- **Automatic checks.** `tests/check.sh` builds every character and runs more than 170 checks. New characters are checked without registering them.
+- **Automatic checks.** `tests/check.sh` builds every character and runs more than 230 checks. New characters are checked without registering them.
 - **Smoothness.** Every character attacks at once while the time per frame is measured.
 - **Game conditions.** A scene runs a character at the screen size, speed and jump of a real game.
 - **CI.** Every change is checked on GitHub, on macOS, Linux and Windows.
@@ -174,7 +189,6 @@ On a Mac with M2 Pro and the Compatibility renderer. All numbers and how they we
 
 | Feature | |
 |---|---|
-| Stun, combos and parries | No state or action for them yet |
 | Visual editor | Characters are still made from SVG and a data file |
 | Other bodies | Only two and four legs |
 | Turning without a mirror | Turning round still mirrors the drawing, so left and right details swap |

@@ -6,8 +6,7 @@ extends Node2D
 ##   godot --path <project> --write-movie moves.avi --fixed-fps 60 res://addons/bonekit/preview.tscn -- --show
 
 const CharacterFile := preload("character_file.gd")
-const SHARED := [&"attack", &"attack_run", &"attack_air", &"hurt", &"defeated", &"get_up"]
-const KEYS := "arrows walk   Shift run   space jump   X attack   C hurt   V fall, get up   B own moves   M reduced motion   Tab next"
+const KEYS := "arrows walk   Shift run   space jump   X attack   G block   T stun   C hurt   V fall, get up   B own moves   M reduced motion   Tab next"
 
 var files: PackedStringArray = []
 var shown := 0
@@ -91,22 +90,37 @@ func _show_moves() -> void:
 	await _move("brake", who.move.bind(0.0), 1.0)
 	await _move("jump", who.jump, 1.0)
 	await _move("attack", who.attack, 0.5)
+	if who.actions.has("attack2"):
+		await _chain()
+	await _move("block", who.block, 1.0)
+	await _move("a hit on the block", who.hurt, 0.5, [&"block"])
+	who.block(false)
+	await _move("stun", who.stun.bind(1.5), 1.6)
 	await _move("hurt", who.hurt, 0.5)
 	await _move("fall", who.defeat, 1.5)
 	await _move("get up", who.revive, 0.5)
-	for clip: StringName in who.actions:
-		if not clip in SHARED:
-			await _move(clip, who.play.bind(clip), 0.3)
+	for clip: StringName in who.own_clips():
+		await _move(clip, who.play.bind(clip), 0.3)
 	get_tree().quit()
 
 
-## Lasts at least `seconds`, and until the character is done.
-func _move(label: String, start: Callable, seconds: float) -> void:
+## The whole chain, as a player gets it who keeps pressing.
+func _chain() -> void:
+	var press := func(): who.attack()
+	get_tree().physics_frame.connect(press)
+	who.attack_started.connect(func():
+		if not who.actions.has("attack%d" % (who.strike() + 1)):
+			get_tree().physics_frame.disconnect(press))
+	await _move("chain of attacks", who.attack, 0.5)
+
+
+## Lasts at least `seconds`, and until the character is done or in one of the states of `rest`.
+func _move(label: String, start: Callable, seconds: float, rest := [&"idle", &"walk", &"run", &"defeated", &"block"]) -> void:
 	print("%5.1f  %s" % [Engine.get_physics_frames() / float(Engine.physics_ticks_per_second), label])
 	text.text = label
 	start.call()
 	await get_tree().create_timer(seconds).timeout
-	while not (who.state() in [&"idle", &"walk", &"run", &"defeated"]):
+	while not who.state() in rest:
 		await get_tree().process_frame
 
 
@@ -125,7 +139,11 @@ func _draw() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if who == null or not event.is_pressed() or event.is_echo():
+	if who == null or event.is_echo():
+		return
+	if (event as InputEventKey).physical_keycode == KEY_G:
+		who.block(event.is_pressed())
+	if not event.is_pressed():
 		return
 	match (event as InputEventKey).physical_keycode:
 		KEY_TAB:
@@ -133,9 +151,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_read_at = 0
 		KEY_M: VectorCharacter.reduced_motion_everywhere = not VectorCharacter.reduced_motion_everywhere
 		KEY_C: who.hurt(Vector2(-260.0 * who.facing(), 0.0))
+		KEY_T: who.stun()
 		KEY_V: who.revive() if who.down else who.defeat()
 		KEY_B:
-			var own := who.actions.keys().filter(func(c): return not c in SHARED)
+			var own := who.own_clips()
 			if own:
 				who.play(own[_own % own.size()])
 				_own += 1

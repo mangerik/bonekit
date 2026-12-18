@@ -12,13 +12,13 @@ Cara memakai tiap fitur dijelaskan di [guide.md](guide.md). Arah pengembangan ad
 |---|---|
 | [Membuat karakter](#membuat-karakter) | Gambar SVG dan satu file data menjadi karakter siap pakai di Godot dengan satu perintah |
 | [Gambar](#gambar) | Vektor sungguhan, garis luar otomatis, tetap tajam di ukuran berapa pun |
-| [Gerakan bawaan](#gerakan-bawaan) | Sembilan gerakan siap pakai untuk tubuh dua kaki dan empat kaki |
+| [Gerakan bawaan](#gerakan-bawaan) | Sebelas gerakan siap pakai untuk tubuh dua kaki dan empat kaki |
 | [State dan perpindahannya](#state-dan-perpindahannya) | Perpindahan diatur kondisi fisik karakter, dengan aturan prioritas antar aksi |
-| [Pertarungan](#pertarungan) | Tiga jenis serangan, area pukulan, kena, kalah, dan bangun |
+| [Pertarungan](#pertarungan) | Tiga jenis serangan, serangan beruntun, tangkis, pusing, kena, kalah, dan bangun |
 | [Gerak sekunder dan wajah](#gerak-sekunder-dan-wajah) | Rambut, ekor, dan kain berayun; mata, alis, dan mulut bergerak |
 | [Gerak minimal](#gerak-minimal) | Satu sakelar yang meredam gerak yang tidak perlu |
 | [Efek](#efek) | Tebasan, ledakan kecil saat kena, dan debu |
-| [Antarmuka skrip](#antarmuka-skrip) | Dua belas fungsi dan sebelas sinyal untuk mengendalikan karakter dari game |
+| [Antarmuka skrip](#antarmuka-skrip) | Enam belas fungsi dan tiga belas sinyal untuk mengendalikan karakter dari game |
 | [Alat bantu](#alat-bantu) | Pemeriksaan otomatis, penampil gerakan, perekam, dan pengukur kelancaran |
 
 ## Membuat karakter
@@ -60,6 +60,8 @@ Karakter baru langsung punya semua gerakan di bawah, diambil dari pose bawaan je
 | Rem | Muncul saat berhenti mendadak atau berbalik ketika kencang |
 | Lompat | Lima tahap: ancang-ancang, naik, puncak, turun, dan mendarat |
 | Serang | Versi berdiri, berlari, dan di udara |
+| Tangkis | Bertahan selama ditahan |
+| Pusing | Terhuyung selama yang Anda tentukan |
 | Kena | Tersentak, dengan dorongan yang bisa diatur |
 | Kalah | Jatuh dan tetap tergeletak |
 | Bangun | Berdiri lagi setelah kalah |
@@ -82,7 +84,7 @@ Lima state yang dijalankan state machine. Setiap perpindahan terjadi begitu syar
 | Dari | Ke | Syarat |
 |---|---|---|
 | Diam | Jalan | Karakter bergerak di tanah |
-| Jalan | Diam | Berhenti dan tidak sedang melompat |
+| Jalan | Diam | Berhenti dan tidak sedang melompat, atau tidak bisa bertindak: pusing, kena, atau kalah |
 | Diam, jalan, mendarat | Ancang-ancang | Lompat diminta |
 | Ancang-ancang | Udara | Kaki lepas dari tanah |
 | Diam, jalan, mendarat | Udara | Tidak menapak lebih dari 0,08 detik, misalnya jatuh dari tepi |
@@ -94,22 +96,29 @@ Di dalam state jalan, klip jalan, lari, dan rem dicampur menurut kecepatan. Di d
 
 ### Lapis aksi
 
-Serang, kena, kalah, bangun, dan klip sendiri dipicu dari skrip game dan dimainkan di atas gerak dasar. Aksi hanya mengubah bagian tubuh yang ditulisnya. Kaki dan pinggul tetap melangkah, sehingga satu klip serangan cukup untuk berdiri, berjalan, dan berlari.
+Serang, tangkis, pusing, kena, kalah, bangun, dan klip sendiri dipicu dari skrip game dan dimainkan di atas gerak dasar. Aksi hanya mengubah bagian tubuh yang ditulisnya. Kaki dan pinggul tetap melangkah, sehingga satu klip serangan cukup untuk berdiri, berjalan, dan berlari.
 
-Aturan siapa memotong siapa:
+Siapa memotong siapa mengikuti satu tangga. Yang lebih tinggi memotong yang di bawahnya, tidak pernah sebaliknya:
 
-| Aksi | Memotong |
-|---|---|
-| Kalah | Semua aksi lain |
-| Kena | Serangan dan klip sendiri |
-| Serang | Klip sendiri |
-| Lompat dan lari | Tidak memotong serangan: kaki mengikuti lompatan, badan menyelesaikan pukulan |
+| Aksi | Memotong | Lamanya |
+|---|---|---|
+| Kalah | Semua yang di bawah | Sampai `revive()`, yang membangunkannya lagi |
+| Kena | Pusing, serang, tangkis, klip sendiri | Selama klipnya |
+| Pusing | Serang, tangkis, klip sendiri | Sekian detik menurut game |
+| Serang | Tangkis, klip sendiri | Selama klipnya, atau sampai pukulan berikutnya dalam rangkaian |
+| Tangkis | Klip sendiri | Selama ditahan |
+| Klip sendiri | Tidak ada | Selama klipnya |
 
-Keadaan saat ini bisa dibaca dengan `state()`. Nilainya salah satu dari `idle`, `walk`, `run`, `crouch`, `air`, `land`, `attack`, `hurt`, `defeated`, `get_up`, atau nama klip sendiri. Akhir setiap aksi diberitahukan lewat sinyal.
+Pusing dan tangkis adalah keadaan, bukan gerakan sekali jalan: bila sebuah pukulan atau serangan sudah lewat dan keduanya masih berlaku, keduanya tampil lagi. Lompat dan lari berada di luar tangga dan tidak memotong apa pun: kaki mengikuti lompatan, badan menyelesaikan pukulan.
+
+Keadaan saat ini bisa dibaca dengan `state()`. Nilainya salah satu dari `idle`, `walk`, `run`, `crouch`, `air`, `land`, `attack`, `block`, `stun`, `hurt`, `defeated`, `get_up`, atau nama klip sendiri. Akhir setiap aksi diberitahukan lewat sinyal.
 
 ## Pertarungan
 
 - **Serangan memilih sendiri.** `attack()` memakai versi berdiri, berlari, atau udara sesuai keadaan karakter.
+- **Serangan beruntun.** Pukulan yang saling menyambung bila `attack()` dipanggil lagi di saat yang tepat. Cukup tulis `[attack2]`, `[attack3]`, dan seterusnya, dan setiap klip menentukan kapan tekanan berikutnya berlaku.
+- **Tangkis.** `block()` mengangkat tangkisan selama ditahan, juga sambil berjalan. Pukulan dari depan lalu tidak menyakiti: hanya mendorong sedikit dan mengirim sinyal `blocked`.
+- **Pusing.** `stun(detik)` membuat karakter terhuyung dan tidak bisa bertindak selama itu.
 - **Area pukulan otomatis.** Kotak pukulan hanya menyala pada rentang waktu yang ditulis di klip serangan, dan dibalik sendiri saat karakter menghadap kiri.
 - **Satu pukulan, satu kena.** Setiap sasaran hanya dilaporkan sekali per serangan.
 - **Serangan cepat.** `attack(true)` memotong serangan yang sedang jalan dan memulainya lagi, untuk game yang menyerang lebih cepat dari klipnya.
@@ -147,13 +156,17 @@ Karakter dikendalikan dari skrip game lewat satu node. Tanpa skrip pun karakter 
 |---|---|
 | `move(arah, lari)` | Bergerak, dengan kecepatan sebagian bila `arah` di antara 0 dan 1 |
 | `jump()` | Lompat |
-| `attack(ulang)` | Serang |
-| `hurt(dorongan)` | Kena |
+| `attack(ulang)` | Serang, atau melanjutkan rangkaian |
+| `strike()` | Membaca pukulan keberapa yang sedang jalan |
+| `block(nyala)` | Mengangkat dan menurunkan tangkisan |
+| `stun(detik)` | Membuat pusing |
+| `hurt(dorongan)` | Kena. `false` bila tidak menyakiti, karena tertangkis |
 | `defeat()` dan `revive()` | Kalah dan bangun |
 | `play(nama)` | Memainkan klip sendiri |
 | `hit_stop(detik)` | Membekukan pose sekejap |
 | `face_towards(arah)` dan `facing()` | Mengatur dan membaca arah hadap |
 | `state()` dan `can_act()` | Membaca keadaan dan apakah karakter bisa bertindak |
+| `own_clips()` | Daftar klip sendiri |
 
 | Sinyal | Kapan |
 |---|---|
@@ -161,6 +174,8 @@ Karakter dikendalikan dari skrip game lewat satu node. Tanpa skrip pun karakter 
 | `hit_started`, `hit_ended` | Awal dan akhir rentang yang bisa mengenai |
 | `hit(sasaran)` | Pukulan mengenai sesuatu |
 | `hurt_finished` | Selesai tersentak |
+| `blocked` | Pukulan tertangkis |
+| `stun_finished` | Pusingnya selesai |
 | `defeat_finished`, `revived` | Sudah tergeletak, sudah berdiri lagi |
 | `clip_finished(nama)` | Klip sendiri selesai |
 | `landed` | Menyentuh tanah |
@@ -170,7 +185,7 @@ Yang bisa diatur di Inspector: ukuran, kecepatan jalan dan lari, kekuatan lompat
 
 ## Alat bantu
 
-- **Pemeriksaan otomatis.** `tests/check.sh` membangun semua karakter dan menjalankan lebih dari 170 cek. Karakter baru ikut diperiksa tanpa didaftarkan.
+- **Pemeriksaan otomatis.** `tests/check.sh` membangun semua karakter dan menjalankan lebih dari 230 cek. Karakter baru ikut diperiksa tanpa didaftarkan.
 - **Pratinjau.** `addons/bonekit/preview.tscn` memainkan karakter di proyek mana pun dan memuatnya ulang saat filenya berubah. Dengan `--show`, semua gerakannya dimainkan sendiri dan siap direkam.
 - **Pengukur kelancaran.** Semua karakter menyerang bersamaan sambil waktu per frame dicatat.
 - **Uji kondisi game.** Scene contoh menjalankan karakter pada ukuran layar, kecepatan, dan lompatan sebuah game nyata.
@@ -190,7 +205,6 @@ Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap
 
 | Fitur | Keterangan |
 |---|---|
-| Stun, combo, dan tangkisan | Belum ada state atau aksi khusus untuk ketiganya |
 | Editor visual | Karakter masih dibuat lewat SVG dan file data |
 | Jenis tubuh lain | Baru dua kaki dan empat kaki |
 | Berbalik tanpa cermin | Berbalik arah masih mencerminkan gambar, jadi detail kiri dan kanan ikut tertukar |

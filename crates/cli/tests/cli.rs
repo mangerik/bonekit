@@ -259,6 +259,36 @@ fn mistakes_are_explained_and_write_nothing() {
         (
             data,
             "[parts]",
+            "[attack2]\nhips = 3.0\n[parts]",
+            "[attack2] active must be [start, end]",
+        ),
+        (
+            data,
+            "[parts]",
+            "[attack3]\nactive = [0.1, 0.2]\n[parts]",
+            "[attack3] needs [attack2] before it",
+        ),
+        (
+            data,
+            "[parts]",
+            "[attack]\ncombo = [0.3, 0.2]\n[parts]",
+            "[attack] combo must be [start, end] in seconds, within its 0.50 s",
+        ),
+        (
+            data,
+            "[parts]",
+            "[attack_air]\ncombo = [0.1, 0.2]\n[parts]",
+            "[attack_air] combo: no strike follows one in the air",
+        ),
+        (
+            data,
+            "[parts]",
+            "[block]\nhips = 3.0\n[clip.block]\nhips = 3.0\n[parts]",
+            "[clip.block] and [block] are the same clip",
+        ),
+        (
+            data,
+            "[parts]",
             "[run]\nstride = 5.0\n[parts]",
             "[run] comes out slower than [walk]",
         ),
@@ -356,6 +386,39 @@ fn mistakes_in_faces_and_effects_are_explained() {
         ),
     ];
     broken("kirana", &cases);
+}
+
+/// The names of clips that came later may be taken in files that are older. There they stay what they were.
+#[test]
+fn own_clips_with_the_names_of_later_ones_still_build() {
+    let folder = scratch("older");
+    for name in ["character.toml", "drawing.svg"] {
+        fs::copy(source("_template").join(name), folder.join(name)).unwrap();
+    }
+    let build = |added: &str| {
+        let file = folder.join("character.toml");
+        let text = fs::read_to_string(source("_template").join("character.toml")).unwrap();
+        fs::write(file, text + added).unwrap();
+        let (ok, text) = bonekit(&["build", folder.to_str().unwrap()]);
+        assert!(ok, "{text}");
+        let bytes = fs::read(folder.join("older.bonekit")).unwrap();
+        let size = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+        String::from_utf8(bytes[16..16 + size].to_vec()).unwrap()
+    };
+    let wave = build("\n[clip.wave]\nhead = [[0.0, 0.0], [0.9, 5.0]]\n");
+    let clip = wave.split("{\"name\":\"wave\"").nth(1).unwrap();
+    let clip = clip.split("\"tracks\"").next().unwrap();
+    for name in ["block", "stun", "attack2"] {
+        let head = build(&format!(
+            "\n[clip.{name}]\nhead = [[0.0, 0.0], [0.9, 5.0]]\n"
+        ));
+        let same = format!("{{\"name\":\"{name}\"{clip}");
+        assert!(
+            head.contains(&same),
+            "{name} differs from any other own clip"
+        );
+        assert_eq!(head.matches(&format!("\"name\":\"{name}\"")).count(), 1);
+    }
 }
 
 /// See tests/drawings/README.md.

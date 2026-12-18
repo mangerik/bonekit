@@ -294,6 +294,26 @@ mouth = 0.0
 "mulut_sakit.show" = [[0.0, 1.0], [0.4, 1.0], [0.401, 0.0], [0.56, 0.0]]
 pakis = [[0.0, [0, 0, 0]], [[0.08, 0.02], [34, 20, 14], 0.4], [[0.26, 0.03], [-26, -16, -10], -2.0], [0.56, [6, 6, 8], -1.8]]
 
+# Plants his feet and holds the club upright before his face.
+[block]
+length = 0.22
+"hips.pos" = [[0.0, [0, 0]], [0.12, [-14, 24], 0.5], [0.22, [-12, 20]]]
+chest = [[0.0, 5.0], [0.12, 14.0, 0.5], [0.22, 12.0]]
+an_u = [[0.0, 20.0], [0.14, -44.0, 0.6], [0.22, -40.0]]
+an_l = [[0.0, -140.0], [0.14, -84.0, 0.6], [0.22, -80.0]]
+an_h = -6.0
+gada = [[0.0, 265.0], [0.14, 296.0, 0.6], [0.22, 292.0]]
+af_u = [[0.0, -12.0], [0.14, -60.0, 0.5], [0.22, -56.0]]
+af_l = [[0.0, -22.0], [0.14, -84.0, 0.5], [0.22, -80.0]]
+
+# The club stays on his shoulder, or it would swing across his face.
+[stun]
+an_u = { base = 18.0, sin = [[5.0, 1, 0.2]] }
+an_l = { base = -138.0, sin = [[4.0, 1, 0.3]] }
+an_h = -6.0
+gada = { base = 265.0, sin = [[7.0, 1, 0.34]] }
+"jaw.pos" = [0, 6]
+
 # Knees crack, he sways on them, then topples flat like a felled statue and the ground bounces him once.
 [defeated]
 length = 1.6

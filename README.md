@@ -13,10 +13,10 @@ Vector characters that move, for **Godot 4**. You draw a character as SVG and ma
 | **Real vectors** | The drawing becomes polygon meshes with automatic outlines, sharp at any size |
 | **Movements from the start** | Idle, walk, run, brake, jump, attack, hurt, fall and get up work at once, for bodies with two and with four legs |
 | **Feet that stay put** | Steps follow the distance covered, so feet do not slide over the ground |
-| **Fighting** | Attacks standing, running and in the air, with a hit area that switches itself on |
+| **Fighting** | Attacks standing, running and in the air, chains of attacks, a block and a stun, with a hit area that switches itself on |
 | **Things that swing** | Hair, tails and cloth follow the body by themselves |
 | **Living faces** | Blinks, glances, eyebrows and a mouth |
-| **Made for games** | Twelve functions and eleven signals to control a character from a script |
+| **Made for games** | Sixteen functions and thirteen signals to control a character from a script |
 | **Your drawing program** | Reads SVG from Inkscape, Figma and others, without editing the file by hand |
 | **See changes at once** | `bonekit watch` builds after every save, and Godot shows the new character by itself |
 | **Clear mistakes** | Every mistake names the file, the line and the part. The last good result stays |

@@ -454,4 +454,11 @@
 <g id="mouth_weak">
 <path fill="none" stroke="#2B1026" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" d="M460 352 C466 343 473 343 479 350 C485 357 492 356 497 349 C502 342 509 342 515 349"/>
 </g>
+<!-- The same stars over the head of one who still stands. -->
+<g id="daze1"><use href="#dizzy1" transform="translate(-200 -196)"/></g>
+<g id="daze2"><use href="#dizzy2" transform="translate(-200 -196)"/></g>
+<g id="daze3"><use href="#dizzy3" transform="translate(-200 -196)"/></g>
+<g id="daze4"><use href="#dizzy4" transform="translate(-200 -196)"/></g>
+<g id="daze5"><use href="#dizzy5" transform="translate(-200 -196)"/></g>
+<g id="daze6"><use href="#dizzy6" transform="translate(-200 -196)"/></g>
 </svg>

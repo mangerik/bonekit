@@ -4,7 +4,7 @@ extends SceneTree
 ## Drives each character only through its script interface on a flat floor: states, interruptions, signals, hit area, feet.
 ## Last, it lets an empty project import them all and drives them there.
 
-const SOUNDS := ["attack_started", "hit_started", "hit_ended", "attack_finished", "hurt_finished", "defeat_finished", "revived", "landed"]
+const SOUNDS := ["attack_started", "hit_started", "hit_ended", "attack_finished", "hurt_finished", "defeat_finished", "revived", "landed", "blocked", "stun_finished"]
 const SLIDE := 1.0         ## px per tick a foot on the ground may move, for a character of size 1
 const PATIENCE := 20.0     ## seconds after which a character that is still not done counts as stuck
 
@@ -217,9 +217,9 @@ func _character(path: String, label: String) -> void:
 	await _settled()
 	_expect(rising == &"get_up" and said.count("revived") == 1 and who.state() == &"idle" and who.can_act(), "%s: revive gets up and gives control back" % label, str(said))
 
-	for clip: StringName in who.actions:
-		if clip in [&"attack", &"attack_run", &"attack_air", &"hurt", &"defeated", &"get_up"]:
-			continue
+	await _fighting(label, one)
+
+	for clip: StringName in who.own_clips():
 		said.clear()
 		who.play(clip)
 		await _tick()
@@ -236,7 +236,10 @@ func _character(path: String, label: String) -> void:
 	seed(7)
 	said.clear()
 	for i in 120:
-		match randi() % 9:
+		match randi() % 12:
+			9: who.block(randf() < 0.5)
+			10: who.stun(randf_range(0.05, 0.6))
+			11: who.attack(randf() < 0.3)
 			0: who.jump()
 			1, 2: who.attack()
 			3: who.hurt(Vector2(randf_range(-300, 300), -100))
@@ -245,16 +248,139 @@ func _character(path: String, label: String) -> void:
 			_: who.move([-1.0, -0.5, 0.5, 1.0].pick_random(), randf() < 0.6)
 		await _wait(randf_range(0.02, 0.22))
 	who.move(0.0)
+	who.block(false)
 	await _until(func(): return who.grounded)
 	who.revive()
 	await _settled()
 	_expect(who.state() == &"idle" and who.can_act() and said.count("attack_started") == said.count("attack_finished") and said.count("hit_started") == said.count("hit_ended"),
 		"%s: idle again after 120 random orders, %d attacks all closed" % [label, said.count("attack_started")], "%s %s" % [who.state(), said])
 	_expect(area_wrong == 0, "%s: the hit area is on only between hit_started and hit_ended" % label, str(area_wrong))
-	var wanted: Array = [&"idle", &"walk", &"run", &"crouch", &"air", &"land", &"attack", &"hurt", &"defeated", &"get_up"]
+	var wanted: Array = [&"idle", &"walk", &"run", &"crouch", &"air", &"land", &"attack", &"block", &"stun", &"hurt", &"defeated", &"get_up"]
 	_expect(wanted.all(func(s): return seen.has(s)), "%s: reaches every state" % label, str(seen.keys()))
 	stage.free()
 	await physics_frame
+
+
+## The chain of attacks, the block and the stun, and what cuts what short.
+func _fighting(label: String, one: Array) -> void:
+	# Pressed all the time, the strikes follow each other to the end of the chain, then it starts over.
+	var strikes: Array = [1]
+	while who.actions.has("attack%d" % (strikes.size() + 1)):
+		strikes.append(strikes.size() + 1)
+	var counted := []
+	var count := func(): counted.append(who.strike())
+	who.attack_started.connect(count)
+	said.clear()
+	await _until(func():
+		who.attack()
+		return counted.size() > strikes.size())
+	await _settled()
+	var wanted := []
+	for i in strikes.size() + 1:
+		wanted += one
+	_expect(counted == strikes + [1] and said == wanted and who.strike() == 0, "%s: held down, the attacks run as %s, each with its signals in order" % [label, counted], str(said))
+	if strikes.size() > 1:
+		# Too early is refused. At the right moment the press counts, but the strike that runs does its work first.
+		var window: Array = who.actions.attack.get("combo", [who.actions.attack.active[0], _length("attack")])
+		counted.clear()
+		said.clear()
+		who.attack()
+		await _wait(window[0] - 0.04)
+		var early := who.attack()
+		await _wait(0.07)
+		var right := who.attack()
+		var still := who.strike()
+		await _until(func(): return who.strike() != 1)
+		var ended := said.count("hit_ended")
+		await _settled()
+		_expect(not early and right and still == 1 and ended == 1 and counted == [1, 2], "%s: the next strike is taken from %.2f s on and waits for the one before" % [label, window[0]], "%s %s %s %s" % [early, right, counted, said])
+		# One press is one strike, and a chain that was cut short starts over.
+		counted.clear()
+		who.attack()
+		await _settled()
+		who.attack()
+		await _wait(window[0] + 0.03)
+		who.attack()
+		who.hurt()
+		await _settled()
+		who.attack()
+		await _settled()
+		_expect(counted == [1, 1, 1], "%s: a pause or a hit ends the chain" % label, str(counted))
+	who.attack_started.disconnect(count)
+
+	# The guard: up as long as it is held, stops what comes from the front, and comes back after an attack.
+	said.clear()
+	who.block()
+	await _wait(0.5)
+	var up := who.state()
+	var from := who.position.x
+	var hurt_front := who.hurt(Vector2(-400.0 * who.facing(), 0.0))
+	var hurt_anyhow := who.hurt()
+	await _wait(0.3)
+	var pushed := (who.position.x - from) * who.facing()
+	_expect(up == &"block" and not hurt_front and not hurt_anyhow and said == ["blocked", "blocked"] and who.state() == &"block" and pushed < -1.0 and who.can_act(),
+		"%s: the block holds, two hits from the front only push it back a little" % label, "%s %s %f" % [up, said, pushed])
+	who.move(who.facing(), true)
+	await _wait(0.8)
+	_expect(who.state() == &"block" and absf(absf(who.velocity.x) - who.walk_speed) < 2.0, "%s: walks behind its guard, and does not run" % label, str(who.velocity.x))
+	who.move(0.0)
+	await _wait(0.4)
+	said.clear()
+	var struck := who.attack()
+	await _tick()
+	var during := who.state()
+	await _until(func(): return who.state() != &"attack")
+	await _wait(0.1)
+	var after := who.state()
+	var hurt_back := who.hurt(Vector2(200.0 * who.facing(), 0.0))
+	await _tick()
+	var now := who.state()
+	await _until(func(): return who.state() == &"block")
+	who.block(false)
+	await _settled()
+	_expect(struck and during == &"attack" and after == &"block" and hurt_back and now == &"hurt" and said == one + ["hurt_finished"],
+		"%s: attacks out of the block, which comes back, and does not stop a hit from behind" % label, "%s %s %s %s" % [during, after, now, said])
+
+	# A stun lasts as long as it was given, cuts an attack, and only a hit or defeat go before it.
+	said.clear()
+	who.attack()
+	await _wait(0.05)
+	who.stun(0.8)
+	var ticks := 0
+	while not "stun_finished" in said and ticks < 600:
+		if ticks == 10:
+			who.stun(0.1)     # never shortens the first
+			_expect(who.state() == &"stun" and not who.can_act() and not who.attack() and said.slice(-1) == ["attack_finished"], "%s: a stun cuts the attack and refuses another" % label, str(said))
+		ticks += 1
+		await _tick()
+	await _settled()
+	_expect(absi(ticks - 48) <= 1 and said.count("stun_finished") == 1, "%s: a stun of 0.8 s takes 48 ticks" % label, str(ticks))
+	said.clear()
+	who.block()
+	who.stun(1.2)
+	await _wait(0.2)
+	var hurt_stunned := who.hurt()
+	await _tick()
+	var hit := who.state()
+	await _until(func(): return who.state() != &"hurt")
+	await _tick()
+	var again := who.state()
+	await _until(func(): return who.state() != &"stun")
+	await _tick()
+	var then := who.state()
+	who.block(false)
+	await _settled()
+	_expect(hurt_stunned and hit == &"hurt" and again == &"stun" and then == &"block" and said == ["hurt_finished", "stun_finished"],
+		"%s: a hit goes before the stun, the stun before the block" % label, "%s %s %s %s" % [hit, again, then, said])
+	said.clear()
+	who.stun(5.0)
+	await _wait(0.1)
+	who.defeat()
+	who.stun()
+	await _until(func(): return "defeat_finished" in said)
+	who.revive()
+	await _settled()
+	_expect(said == ["stun_finished", "defeat_finished", "revived"] and who.can_act(), "%s: defeat ends the stun" % label, str(said))
 
 
 ## With reduced motion the same orders lead to the same signals in the same ticks, while hanging parts hold still.

@@ -35,7 +35,7 @@ Godot has to import a character file after it changes. An open editor does that 
 ### Seeing changes at once
 
 1. In one terminal: `bonekit watch hero -o mygame/characters`. It reports mistakes and goes on, and the last good result stays in use. Ctrl+C stops it.
-2. In another terminal, open the preview: `godot --path mygame res://addons/bonekit/preview.tscn`. Arrows, Shift, space and X control the character, C hurts it, V makes it fall and get up, B plays its own clips, M switches [reduced motion](#reduced-motion), Tab shows the next character. It reads the character again about a second after the file changes.
+2. In another terminal, open the preview: `godot --path mygame res://addons/bonekit/preview.tscn`. Arrows, Shift, space and X control the character, G blocks, T stuns it, C hurts it, V makes it fall and get up, B plays its own clips, M switches [reduced motion](#reduced-motion), Tab shows the next character. It reads the character again about a second after the file changes.
 
 The preview belongs to the addon, so it works in any project. For one file only, inside the project or not, add `-- /path/to/hero.bonekit`. The editor sees a file that is built for the very first time only when its window comes to the front.
 
@@ -164,6 +164,9 @@ Lengths: `[idle]` 5 seconds, `[crouch]` 0.22 and `[land]` 0.8 (four legs 0.2 and
 | `[attack]` | an attack while standing, walking or running | 0.5 and 0.58 |
 | `[attack_run]` | optional; used while running if it exists | 0.5 |
 | `[attack_air]` | an attack in the air | 0.46 |
+| `[attack2]` `[attack3]` ... | optional; the next strikes of the [chain](#chains-of-attacks) | 0.5 |
+| `[block]` | the guard; its last pose holds while `block()` is on | 0.16 |
+| `[stun]` | being stunned; repeats until the time is over, so its end has to meet its start | 1.5 |
 | `[hurt]` | being hit | 0.5 |
 | `[defeated]` | falling; the last pose holds until `revive()` | 1.15 and 1.2 |
 | `[get_up]` | getting up; its first pose has to equal the last pose of `[defeated]` | 0.95 |
@@ -173,7 +176,7 @@ A one-shot clip changes only the channels it writes; the rest keeps following th
 
 The built-in `[defeated]` and `[get_up]` fit a slim body. A big body or head sinks into the ground: write both again as a pair, with a smaller `hips.pos` y and a smaller turn of `hips` (lying down, the two-legged body has 92 and 64; Gupala 52 and 54).
 
-Settings of a one-shot clip: `length` (seconds), `fade_in`, `fade_out`, and `fresh = true` to drop everything built in. For attacks: `active = [start, end]` and `hit = [x, y, width, height]`. Without `hit`, the hit area is fitted to the collision box.
+Settings of a one-shot clip: `length` (seconds), `fade_in`, `fade_out`, and `fresh = true` to drop everything built in. For attacks: `active = [start, end]`, `hit = [x, y, width, height]` and `combo = [start, end]` (see [Chains of attacks](#chains-of-attacks)). Without `hit`, the hit area is fitted to the collision box.
 
 Names of channels:
 
@@ -209,13 +212,47 @@ Start `active` when the weapon visibly arrives (about 0.20), for 0.12. `hit` is 
 
 A weapon that shows only during an attack: make its bone a child of `an_h`, write `"staff.show" = 0` in `[rest]`, then `"staff.show" = [[0.0, 0.0], [0.09, 0.0], [0.091, 1.0], [0.54, 1.0], [0.541, 0.0], [0.62, 0.0]]` in `[attack]`. These numbers are for a clip of 0.62 seconds, so write `length = 0.62` there too. Example: `staff` and `staff_back` of Kirana.
 
-A weapon that is **always held**: its bone is a child of `an_h` as well, but the built-in clips move the arm without knowing about a weapon, so it goes through the ground or the face. Give the weapon a channel of its own in EVERY clip: `idle walk run brake crouch rise top fall land attack attack_air hurt defeated get_up` and your own. Looping clips that do not write it use the angle in `[rest]` (0 if there is none), one-shot clips the angle of the clip below.
+A weapon that is **always held**: its bone is a child of `an_h` as well, but the built-in clips move the arm without knowing about a weapon, so it goes through the ground or the face. Give the weapon a channel of its own in EVERY clip: `idle walk run brake crouch rise top fall land attack attack_air block stun hurt defeated get_up` and your own. Looping clips that do not write it use the angle in `[rest]` (0 if there is none), one-shot clips the angle of the clip below.
 
 Turns go straight from number to number, so -95 and 265 are the same pose but reach it from opposite sides. If a weapon crosses the face between two clips, add or subtract 360 in every clip with that pose. Example: `gada` of Gupala.
 
 If the head covers a hand or claw during a strike, add a copy of that part after `head` in `[parts]`, show it only while attacking, and hide the real one. Example: `leg_strike` and `front_near` of Oren.
 
 Special mouths and looks (gritted teeth, limp) are extra `[face_parts]` that `[rest]` hides (`"name.show" = 0`). Example: `mouth_ouch`.
+
+### Chains of attacks
+
+Write the strikes after the first one as `[attack2]`, `[attack3]` and so on, as many as you like. Each is written like `[attack]`, with its own `length`, `active` and `hit`. Nothing is built in for them, so write every channel that should move.
+
+```toml
+[attack2]
+length = 0.5
+active = [0.1, 0.22]
+combo = [0.1, 0.45]
+chest = [[0.0, 20.0], [0.15, -15.0, 0.4], [0.3, -13.0], [0.5, 0.0, -1.8]]
+```
+
+- `attack()` during a strike goes on with the next one, if it is called between the two seconds of `combo`. Called earlier or later it gives `false`. Without `combo` that is from the start of `active` to the end of the clip. It stands in the clip that is left, so `[attack]` says when `[attack2]` may be asked for.
+- The running strike always finishes its `active` part first. After that the next one starts at once.
+- After the last strike, after a pause, and after anything that cuts the attack short, the chain starts over with `[attack]`. Attacks in the air have no chain. A run starts with `[attack_run]` if there is one, and goes on with `[attack2]`.
+- Start each strike in the pose in which the one before it holds. Then the two join without a jerk.
+- For a game each strike is an attack of its own, with its own signals. `strike()` says which one runs, for example to make the last one stronger.
+
+Example: Kirana sweeps down, sweeps back up and thrusts.
+
+### Block and stun
+
+Both are built in for every character, and can be changed like any other clip. A character with a weapon should say where it goes: see `[block]` of Kirana and Gupala, and `[stun]` of Gupala.
+
+```
+hero.block()          # guard up, until hero.block(false)
+hero.stun(1.5)        # cannot act for a second and a half
+```
+
+- While the guard is up, `hurt(push)` from the front does not hurt. The character is pushed by 0.3 of `push`, sends `blocked`, and `hurt()` gives `false`, so a game takes no life. A `push` towards where it faces comes from behind and hurts as always. Without a `push` the guard counts.
+- It can walk behind its guard, but not run. `attack()` goes out of the guard, which comes back by itself if it is still held. In the air the guard waits for the ground.
+- `stun()` while it is stunned never shortens the stun, only a longer one counts. Being hit meanwhile shows the recoil, and the clock runs on.
+- Show stars over the head with an effect: `clips = ["stun"]` and `loop = true`. Example: `daze` of Kirana.
 
 ### Your own clips
 
@@ -247,8 +284,11 @@ Without a script you can already try a character: arrows, Shift, `ui_accept` and
 |---|---|
 | `move(direction, run := false)` | keeps moving until the next call. `direction` -1 to 1; 0 stops, 0.5 is half the speed |
 | `jump()` | jumps if it stands on the ground |
-| `attack(again := false) -> bool` | picks the attack for standing, running or in the air. `false` if it cannot right now. `attack(true)` cuts a running attack short and starts anew, for games that attack faster than the clip |
-| `hurt(push := Vector2.ZERO)` | recoils; `push` in px per second |
+| `attack(again := false) -> bool` | picks the attack for standing, running or in the air, or the next strike of the [chain](#chains-of-attacks). `false` if it cannot right now. `attack(true)` cuts a running attack short and starts anew, for games that attack faster than the clip |
+| `strike() -> int` | which strike of the chain runs: 1 for the first, 0 for none |
+| `block(on := true)` | raises the guard until `block(false)` |
+| `stun(seconds := 1.0)` | cannot act for that long |
+| `hurt(push := Vector2.ZERO) -> bool` | recoils; `push` in px per second. `false` if it did not hurt: blocked, or already defeated |
 | `defeat()` | falls and stays down. In the air it drops to the ground first |
 | `revive()` | gets up again |
 | `play(&"name") -> bool` | one of your own clips |
@@ -256,7 +296,7 @@ Without a script you can already try a character: arrows, Shift, `ui_accept` and
 | `face_towards(direction)` | faces -1 left or 1 right |
 | `facing()`, `state()`, `can_act()`, `down` | where it faces; the name of its state; whether it may act; whether it is defeated |
 
-`state()` is `idle walk run crouch air land attack hurt defeated get_up` or the name of your own clip. In the Inspector you can set `size` (also while the game runs), `walk_speed`, `run_speed`, `jump_speed`, `gravity`, `reduced_motion` and `hit_mask`. `Engine.time_scale` speeds up the game.
+`own_clips()` lists your own clips. `state()` is `idle walk run crouch air land attack block stun hurt defeated get_up` or the name of your own clip. In the Inspector you can set `size` (also while the game runs), `walk_speed`, `run_speed`, `jump_speed`, `gravity`, `reduced_motion` and `hit_mask`. `Engine.time_scale` speeds up the game.
 
 | Signal | When |
 |---|---|
@@ -265,13 +305,15 @@ Without a script you can already try a character: arrows, Shift, `ui_accept` and
 | `hit(target)` | it hits a body or an area, once per target and attack |
 | `attack_finished` | the attack is over, also when cut short |
 | `hurt_finished` | the recoil is over, once per call of `hurt()` |
+| `blocked` | a hit met the block |
+| `stun_finished` | the stun is over, also when defeat ends it |
 | `defeat_finished` | it lies still |
 | `revived` | it stands and can be controlled |
 | `clip_finished(name)` | your own clip ended or was cut short |
 | `landed` | it touches the ground |
 | `footstep(leg)` | a foot comes down, for the sound of steps |
 
-What cuts what short: `defeat` everything; `hurt` attacks and your own clips; `attack` your own clips. Jumping and running do not cut an attack: the legs follow the jump, the body finishes the strike. All functions are safe to call from inside a signal.
+What cuts what short: `defeat`, `hurt`, `stun`, `attack`, `block`, your own clips, from strong to weak; each cuts what comes after it. Stun and block show again if they still hold. Jumping and running do not cut an attack: the legs follow the jump, the body finishes the strike. All functions are safe to call from inside a signal.
 
 The hit area is the node `HitArea`. It is on only between `hit_started` and `hit_ended`, and looks for targets only in the physics layers of `hit_mask` (layer 1 if left alone). So that characters do not block each other but can still be hit, put them in layer 2, leave their `collision_mask` at 1 (the floor) and set `hit_mask` = 2.
 
@@ -287,7 +329,7 @@ VectorCharacter.reduced_motion_everywhere = true      # every character
 | Goes or calms down | Stays as it is |
 |---|---|
 | Hair, tails, ribbons and everything else in `[chains]` hang still | Walking and running speed, and the steps of the feet |
-| The standing body holds still and only blinks | Attacks, with the same seconds in which they hit |
+| The standing body, and the stunned one, holds still and only blinks | Attacks, with the same seconds in which they hit |
 | No squash and stretch (`root.scale`), in no clip | Jumps, hurt, defeat and getting up |
 | The body does not bob while walking and running, and dips less when it lands | Every signal, in the same moment |
 | Turning round is at once, without the quick squeeze | Pictures of slashes and bursts, without turning and growing |

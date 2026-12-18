@@ -6,7 +6,10 @@ use kurbo::{Line, ParamCurveNearest, Vec2};
 use serde::Deserialize;
 use toml::de::DeTable;
 
-use crate::clips::{self, ACTIONS, Channel, FACE, GAITS, Gait, Kind, LOCOMOTION, Motion};
+use crate::clips::{
+    self, ACTIONS, Channel, FACE, GAITS, Gait, HELD, Kind, LOCOMOTION, Motion, is_action,
+    strike_number,
+};
 use crate::data::{Entry, Section, check, check_section, read, section};
 use crate::mesh::{Atlas, Mesh};
 use crate::problem::{At, Log, Source};
@@ -340,6 +343,8 @@ pub struct Action {
 
 pub struct Strike {
     pub active: [f64; 2],
+    /// When the next strike of the chain can be asked for, if the character says so itself.
+    pub combo: Option<[f64; 2]>,
     /// x, y, width and height in the drawing.
     pub hit: [f64; 4],
 }
@@ -476,10 +481,21 @@ fn check_section_names(data: &Sections, source: Source, log: &mut Log) {
                     at,
                     format!("[{name}]: \"{own}\" cannot be the name of an own clip"),
                 );
+            } else if find(data, own).is_some() {
+                let text = format!("[{name}] and [{own}] are the same clip, keep one of them");
+                log.add(at, text);
+            }
+        } else if let Some(number) = strike_number(name) {
+            let before = match number {
+                2 => continue,
+                _ => format!("attack{}", number - 1),
+            };
+            if find(data, &before).is_none() {
+                log.add(at, format!("[{name}] needs [{before}] before it"));
             }
         } else if !SECTIONS.contains(&&name[..])
             && !LOCOMOTION.contains(&&name[..])
-            && !ACTIONS.contains(&&name[..])
+            && !is_action(name)
         {
             log.add(
                 at,
@@ -696,8 +712,10 @@ impl<'a> Checker<'a, '_> {
                 );
             }
             for clip in &e.clips {
-                let own = find(self.data, &format!("clip.{clip}")).is_some();
-                if clip != "hit" && !ACTIONS.contains(&&clip[..]) && !own {
+                let own = find(self.data, &format!("clip.{clip}")).is_some()
+                    || strike_number(clip).is_some() && find(self.data, clip).is_some();
+                let built_in = ACTIONS.contains(&&clip[..]) || HELD.contains(&&clip[..]);
+                if clip != "hit" && !built_in && !own {
                     let text = format!("{what}: \"{clip}\" is not a one-shot clip, nor \"hit\"");
                     self.log.add(at, text);
                 }
@@ -796,7 +814,16 @@ fn assemble<'a>(
 
     let mut merged: Section<Section<Motion>> = vec![];
     let own = data.iter().filter(|(n, _)| n.starts_with("clip."));
-    let names = LOCOMOTION.iter().chain(&ACTIONS).copied();
+    let held = HELD
+        .iter()
+        .filter(|h| find(data, &format!("clip.{h}")).is_none());
+    let mut strikes: Vec<(u32, &str)> = data
+        .iter()
+        .filter_map(|(n, _)| Some((strike_number(n)?, &n[..])))
+        .collect();
+    strikes.sort_unstable();
+    let names = LOCOMOTION.iter().chain(&ACTIONS).chain(held).copied();
+    let names = names.chain(strikes.iter().map(|s| s.1));
     for clip in names.chain(own.map(|(n, _)| &n[..])) {
         let mine = find(data, clip);
         let theirs = find(preset, clip);
@@ -826,7 +853,7 @@ fn assemble<'a>(
                 });
             }
         }
-        merged.push((clip.trim_start_matches("clip.").into(), motions));
+        merged.push((clip.into(), motions));
     }
 
     let gaits = [
@@ -1326,10 +1353,7 @@ fn number(clip: &str, motions: &Section<Motion>, name: &str, default: f64, log: 
         _ => {
             log.add(
                 entry.at,
-                format!(
-                    "{} {name} must be a number of at least 0",
-                    clips::section(clip)
-                ),
+                format!("[{clip}] {name} must be a number of at least 0"),
             );
             default
         }
@@ -1385,7 +1409,7 @@ fn action(
         air: clip == "attack_air",
         strike: None,
     };
-    if !clip.starts_with("attack") || !ACTIONS.contains(&clip) {
+    if !clip.starts_with("attack") || !is_action(clip) {
         return out;
     }
     let active = written(motions, "active").map(|a| a.0);
@@ -1415,7 +1439,25 @@ fn action(
             ),
         }
     }
-    out.strike = Some(Strike { active: span, hit });
+    let combo = written(motions, "combo").and_then(|(entry, _)| {
+        let window = read::<[f64; 2]>(entry)
+            .filter(|w| 0.0 <= w[0] && w[0] < w[1] && w[1] <= length && clip != "attack_air");
+        if window.is_none() {
+            let text = match clip {
+                "attack_air" => "[attack_air] combo: no strike follows one in the air".into(),
+                _ => format!(
+                    "[{clip}] combo must be [start, end] in seconds, within its {length:.2} s"
+                ),
+            };
+            log.add(entry.at, text);
+        }
+        window
+    });
+    out.strike = Some(Strike {
+        active: span,
+        combo,
+        hit,
+    });
     out
 }
 

@@ -1,6 +1,6 @@
 extends Node2D
 ## Plays every character in characters/.
-## Arrows walk, hold Shift to run, space jumps, X attacks, C gets hurt, V falls down or gets up, B plays the own clip,
+## Arrows walk, hold Shift to run, space jumps, X attacks, hold G to block, T stuns, C gets hurt, V falls down or gets up, B plays the own clip,
 ## Tab takes the next character, 1 to 4 pick one, hold Z for the face close-up, M switches reduced motion on and off.
 ##   -- --calm       starts with reduced motion
 ##   -- --page       hides the list of keys, for the web page, which has its own
@@ -14,7 +14,6 @@ extends Node2D
 
 const FrameTimes := preload("frame_times.gd")
 const BASE_ZOOM := 1.06
-const SHARED := ["attack", "attack_run", "attack_air", "hurt", "defeated", "get_up"]
 ## [second, who (0 Kirana, 1 Oren), what, argument, label on screen]
 const CUES := [
 	[0.0, 0, "stop", 0, "Idle"],
@@ -134,9 +133,8 @@ func _show_only(id: String) -> void:
 	cast.assign([c, c])
 	lead = c
 	var plan := CUES.filter(func(q): return q[0] < ALONE)
-	for clip in c.actions:
-		if not clip in SHARED:
-			plan.append([ALONE + 0.2, 0, "clip", clip, clip])
+	for clip in c.own_clips():
+		plan.append([ALONE + 0.2, 0, "clip", clip, clip])
 	# A move never cuts the one before it: when a clip is long, everything after it starts later.
 	cues = []
 	var late := 0.0
@@ -169,22 +167,27 @@ func _on_hit(_what: Node2D, by: VectorCharacter) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if mode or not event.is_pressed() or event.is_echo():
+	if mode or event.is_echo():
+		return
+	if (event as InputEventKey).physical_keycode == KEY_G:
+		lead.block(event.is_pressed())
+	if not event.is_pressed():
 		return
 	match (event as InputEventKey).physical_keycode:
 		KEY_TAB: _take(cast[(cast.find(lead) + 1) % cast.size()])
 		KEY_1, KEY_2, KEY_3, KEY_4: _take(cast[mini(event.physical_keycode - KEY_1, cast.size() - 1)])
 		KEY_M: VectorCharacter.reduced_motion_everywhere = not VectorCharacter.reduced_motion_everywhere
+		KEY_T: lead.stun()
 		KEY_C: lead.hurt(Vector2(-260.0 * lead.facing(), 0.0))
 		KEY_V: lead.revive() if lead.down else lead.defeat()
 		KEY_B:
-			for clip: StringName in lead.actions:
-				if not clip in SHARED:
-					lead.play(clip)
+			for clip: StringName in lead.own_clips():
+				lead.play(clip)
 
 
 func _take(next: VectorCharacter) -> void:
 	lead.player_input = false
+	lead.block(false)
 	lead.direction = 0.0
 	lead.z_index = 0
 	# Whoever was left far behind waits just outside the picture.

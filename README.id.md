@@ -14,11 +14,11 @@ Pembuat karakter dan animasi vektor 2D untuk **Godot 4**. Gambar SVG dan satu fi
 | **Gerakan bawaan** | Diam, jalan, lari, rem, lompat, serang, kena, kalah, dan bangun langsung berfungsi untuk tubuh dua kaki dan empat kaki |
 | **Kaki menapak** | Langkah mengikuti jarak yang ditempuh, sehingga telapak tidak meluncur di lantai |
 | **State berbasis kondisi** | Perpindahan gerak diatur keadaan fisik karakter, dengan aturan prioritas antar aksi |
-| **Pertarungan** | Serangan berdiri, berlari, dan di udara, dengan area pukulan yang menyala otomatis |
+| **Pertarungan** | Serangan berdiri, berlari, dan di udara, serangan beruntun, tangkis, dan pusing, dengan area pukulan yang menyala otomatis |
 | **Gerak sekunder** | Rambut, ekor, dan kain berayun sendiri mengikuti gerakan tubuh |
 | **Wajah hidup** | Kedipan, lirikan, alis, dan mulut bisa dianimasikan |
 | **Efek** | Tebasan, ledakan kecil saat pukulan kena, debu, dan bayangan |
-| **Siap untuk game** | Dua belas fungsi dan sebelas sinyal untuk mengendalikan karakter dari skrip |
+| **Siap untuk game** | Enam belas fungsi dan tiga belas sinyal untuk mengendalikan karakter dari skrip |
 | **Klip sendiri** | Gerakan baru cukup ditambahkan di file data, tanpa mengubah kode |
 | **Program gambar Anda sendiri** | Membaca SVG dari Inkscape, Figma, dan lainnya, tanpa menyunting filenya dengan tangan |
 | **Perubahan langsung terlihat** | `bonekit watch` membangun setiap kali disimpan, dan Godot menampilkan karakter barunya sendiri |

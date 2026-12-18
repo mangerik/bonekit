@@ -5,7 +5,7 @@ extends CharacterBody2D
 ## The AnimationTree plays the locomotion clips; this script adds the steps of the feet, lays one-shot clips on top,
 ## and solves springs, foot locking, leg IK and the face.
 
-## Every started attack sends attack_started and attack_finished once, also when it is cut short.
+## Every started attack sends attack_started and attack_finished once, also when it is cut short. So does each strike of a chain.
 ## hit_started and hit_ended frame the active part; they are skipped only if the attack is cut before it.
 signal attack_started
 signal hit_started
@@ -13,6 +13,8 @@ signal hit(target: Node2D)            ## once per target per attack
 signal hit_ended
 signal attack_finished
 signal hurt_finished
+signal blocked                        ## a hit met the block instead of hurting
+signal stun_finished                  ## once per stun, also when defeat ends it
 signal defeat_finished                ## lies still now
 signal revived                        ## back on its feet and controllable
 signal clip_finished(clip: StringName)
@@ -54,6 +56,8 @@ var direction := 0.0          ## -1 left to 1 right; parts of 1 walk or run slow
 var running := false
 var down := false             ## defeated: ignores everything until revive()
 
+const BLOCKED_PUSH := 0.3     ## part of the push that still moves a character who blocks
+
 ## Written by the animation clips.
 @export_group("Face")
 @export var look := Vector2.ZERO     ## -1..1, turns the face and the eyes
@@ -93,6 +97,9 @@ var _ground := 1.0            ## 1 on the ground, 0 in the air, eased
 var _layers: Array[Dictionary] = []     ## one-shots, the newest last; older ones are fading out
 var _hit_phase := 0           ## of the running attack: 0 before, 1 during, 2 after the active part
 var _hit_targets := []
+var _next := &""              ## strike of the chain that was asked for and waits for its moment
+var _guard := false           ## block() is held
+var _stun := 0.0              ## seconds of stun left
 var _freeze := 0.0
 var _off := {}                ## part -> hidden by a clip or [rest]
 var _burst := {}              ## effect shown where an attack connects
@@ -145,30 +152,56 @@ func jump() -> void:
 
 
 ## Strikes with what fits the moment: standing, on the run or in the air. False if it cannot right now.
+## Called again during a strike it goes on with the next one of the chain, if the character has one and the moment is right.
 ## `again` cuts a running attack short and starts anew, for games that fire faster than the clip.
 func attack(again := false) -> bool:
-	if not can_act() or (not again and _playing().begins_with("attack")):
+	if not can_act():
 		return false
+	if not again and _playing().begins_with("attack"):
+		return _ask_next()
 	var clip := &"attack"
 	if not grounded:
 		clip = &"attack_air"
 	elif _run > 0.5 and actions.has("attack_run"):
 		clip = &"attack_run"
-	_start(clip)
-	_hit_phase = 0
-	_hit_targets.clear()
-	_place_hit_area()
-	attack_started.emit()
+	_strike(clip)
 	return true
 
 
-## Recoils. `push` is an optional knockback in px/s, for example Vector2(-300, -200).
-func hurt(push := Vector2.ZERO) -> void:
-	if down:
+## Which strike of the chain is running: 1 for the first, 0 when it does not attack.
+func strike() -> int:
+	var now := String(_playing())
+	return maxi(1, now.trim_prefix("attack").to_int()) if now.begins_with("attack") else 0
+
+
+## Holds its guard up until block(false). Whatever is stronger, such as an attack, goes first, and the guard comes back after it.
+func block(on := true) -> void:
+	_guard = on and _knows(&"block")
+
+
+## Reels for this long and cannot act. A second stun never shortens the first. Nothing happens to a defeated character.
+func stun(seconds := 1.0) -> void:
+	if down or not _knows(&"stun"):
 		return
+	jumping = false
+	_stun = maxf(_stun, seconds)
+	_hold_states()
+
+
+## Recoils. `push` is an optional knockback in px/s, for example Vector2(-300, -200).
+## False if it does not hurt: defeated, or blocked. A block stops what comes from the front, and what has no direction.
+func hurt(push := Vector2.ZERO) -> bool:
+	if down:
+		return false
+	if _blocking() and push.x * _facing <= 0.0:
+		velocity += push * BLOCKED_PUSH
+		_start(&"block", false, true)     # the guard jerks and comes up again
+		blocked.emit()
+		return false
 	jumping = false
 	_start(&"hurt")
 	velocity += push
+	return true
 
 
 ## Falls down and stays there. In the air it first drops to the ground.
@@ -177,6 +210,9 @@ func defeat() -> void:
 		return
 	down = true
 	jumping = false
+	if _stun > 0.0:
+		_stun = 0.0
+		_events.append(stun_finished.emit)
 	if grounded:
 		_start(&"defeated")
 	else:
@@ -188,9 +224,9 @@ func revive() -> void:
 		_start(&"get_up")
 
 
-## Plays a clip of the character's own, such as a wave. Attack, hurt and defeat cut it short.
+## Plays a clip of the character's own, such as a wave. Everything else cuts it short, and while one of those runs it is refused.
 func play(clip: StringName) -> bool:
-	if not actions.has(clip) or not can_act() or _playing().begins_with("attack"):
+	if not actions.has(clip) or not can_act() or _playing().begins_with("attack") or _blocking():
 		return false
 	_start(clip)
 	return true
@@ -201,11 +237,16 @@ func hit_stop(seconds := 0.07) -> void:
 	_freeze = maxf(_freeze, seconds)
 
 
+## The names of the clips that only this character has.
+func own_clips() -> Array:
+	return actions.keys().filter(func(c): return not (c in ["block", "stun", "hurt", "defeated", "get_up"] or actions[c].has("active")))
+
+
 func can_act() -> bool:
-	return not down and _playing() != &"hurt"
+	return not down and _playing() != &"hurt" and _stun <= 0.0
 
 
-## idle, walk, run, crouch, air, land, attack, hurt, defeated, get_up, or the name of an own clip.
+## idle, walk, run, crouch, air, land, attack, block, stun, hurt, defeated, get_up, or the name of an own clip.
 func state() -> StringName:
 	var now := _playing()
 	if now:
@@ -244,8 +285,13 @@ func _physics_process(dt: float) -> void:
 		if strike and not _held:
 			attack()
 		_held = strike
+	if _stun > 0.0:
+		_stun -= dt
+		if _stun <= 0.0:
+			_events.append(stun_finished.emit)
 	_move(dt)
 	_advance_layers(dt)
+	_hold_states()
 	_show_effects(dt)
 	# Sent last, so a game may call anything from a signal.
 	var now := _events
@@ -280,7 +326,7 @@ func _move(dt: float) -> void:
 	# Turns only once the old speed is gone: it brakes facing forward, then leaves the other way.
 	if absf(want) > 0.1 and grounded and not jumping and velocity.x * want >= -0.2 * walk * absf(want):
 		_facing = signf(want)
-	var target := want * (run if running else walk)
+	var target := want * (run if running and not _blocking() else walk)
 	if grounded:
 		# A standing jump and a landing plant the feet, so the character stops there unless it runs.
 		if (jumping or landed_for < 0.2) and _run < 0.3 and speed < walk * 1.2:
@@ -399,7 +445,7 @@ func _calm_clips() -> AnimationLibrary:
 				_hold(a, i, still[path])
 			elif clip == &"idle" and path != ^".:lid":     # still blinks
 				_hold(a, i, a.value_track_interpolate(i, 0.0))
-			elif path == trunk and clip in [&"walk", &"run"]:
+			elif path == trunk and clip in [&"walk", &"run"] or clip == &"stun" and path != ^".:lid" and path != ^".":
 				_hold(a, i, _average(a, path))
 			elif path == trunk and clip == &"land":     # dips a little and does not bounce back up
 				var end: Vector2 = a.value_track_interpolate(i, a.length)
@@ -429,12 +475,60 @@ func _playing() -> StringName:
 	return &"" if _layers.is_empty() or _layers[-1].leaving else _layers[-1].clip
 
 
-## `waiting` marks a recoil that only bridges the fall to the ground before lying down.
-func _start(clip: StringName, waiting := false) -> void:
+func _knows(clip: StringName) -> bool:
+	if not actions.has(clip):
+		push_warning("%s was built before [%s] existed. Build it again." % [name, clip])
+	return actions.has(clip)
+
+
+func _blocking() -> bool:
+	return _playing() == &"block" and _layers[-1].held
+
+
+## Stun and block last as long as they are asked for, and show whenever nothing stronger runs:
+## defeated, hurt, stun, attack, block, own clips.
+func _hold_states() -> void:
+	var now := _playing()
+	if not now.is_empty() and _layers[-1].held and not (_stun > 0.0 if now == &"stun" else _guard):
+		_end_current()
+		now = &""
+	if down or now == &"hurt" or not now.is_empty() and _layers[-1].held and (now == &"stun" or _stun <= 0.0):
+		return
+	if _stun > 0.0:
+		_start(&"stun", false, true)
+	elif _guard and grounded and not jumping and not now.begins_with("attack"):
+		_start(&"block", false, true)
+
+
+func _strike(clip: StringName) -> void:
+	if not can_act():     # something in between, such as a hit answered at the end of the strike before
+		return
+	_start(clip)
+	_hit_phase = 0
+	_hit_targets.clear()
+	_place_hit_area()
+	attack_started.emit()
+
+
+## The next strike of the chain waits until this one has done its work. `combo` in the clip says when it may be asked for.
+func _ask_next() -> bool:
+	var l := _layers[-1]
+	var following := StringName("attack%d" % (strike() + 1))
+	if l.clip == &"attack_air" or not grounded or not l.set.has("active") or not actions.has(following) or not actions[following].has("active"):
+		return false
+	var window: Array = l.set.get("combo", [l.set.active[0], l.anim.length])
+	if l.time < window[0] or l.time > window[1]:
+		return false
+	_next = following
+	return true
+
+
+## `waiting` marks a recoil that only bridges the fall to the ground before lying down, `held` a block or a stun that lasts.
+func _start(clip: StringName, waiting := false, held := false) -> void:
 	_end_current()
 	var a: Dictionary = actions[clip]
 	var anim: Animation = $AnimationPlayer.get_animation(clip)
-	_layers.append({clip = clip, anim = anim, set = a, time = 0.0, weight = 0.0, leaving = false, ended = false, waiting = waiting})
+	_layers.append({clip = clip, anim = anim, set = a, time = 0.0, weight = 0.0, leaving = false, ended = false, waiting = waiting, held = held})
 
 
 ## Lets go of the running one-shot and reports it, whether it ran out or was cut short.
@@ -444,12 +538,16 @@ func _end_current() -> void:
 	var l := _layers[-1]
 	l.leaving = true
 	l.ended = true
+	_next = &""
+	if l.held:
+		return
+	if l.set.has("active"):
+		if _hit_phase == 1:
+			_set_hitting(false)
+		_hit_phase = 2
+		_events.append(attack_finished.emit)
+		return
 	match l.clip:
-		&"attack", &"attack_run", &"attack_air":
-			if _hit_phase == 1:
-				_set_hitting(false)
-			_hit_phase = 2
-			_events.append(attack_finished.emit)
 		&"hurt":
 			if not l.waiting:
 				_events.append(hurt_finished.emit)
@@ -467,7 +565,7 @@ func _advance_layers(dt: float) -> void:
 		var before: float = l.time
 		l.time += dt
 		var fade: float = l.set.fade_out
-		var stays: bool = l.set.hold or l.waiting
+		var stays: bool = l.set.hold or l.waiting or l.held
 		var going: bool = l.leaving or (not stays and l.time > l.anim.length - fade)
 		l.weight = move_toward(l.weight, 0.0 if going else 1.0, dt / maxf(fade if going else l.set.fade_in, 0.001))
 		if l.leaving:
@@ -481,7 +579,12 @@ func _advance_layers(dt: float) -> void:
 			elif _hit_phase == 1 and l.time >= l.set.active[1]:
 				_hit_phase = 2
 				_set_hitting(false)
-		if not stays and l.time >= l.anim.length:
+		if _next and _hit_phase == 2 and l == _layers[-1]:
+			var following := _next
+			_end_current()
+			if grounded:
+				_events.append(_strike.bind(following))
+		elif not stays and l.time >= l.anim.length:
 			_end_current()
 	_layers = _layers.filter(func(l): return l.weight > 0.0 or not l.leaving)
 	if _hit_phase == 1:
@@ -523,7 +626,7 @@ func _apply_layers() -> void:
 		var legs_free: float = 1.0 - _ground if l.set.air else _ground * (1.0 - _steps)
 		for i in l.anim.get_track_count():
 			var channel: String = l.set.tracks[i]
-			var value: Variant = l.anim.value_track_interpolate(i, minf(l.time, l.anim.length))
+			var value: Variant = l.anim.value_track_interpolate(i, fposmod(l.time, l.anim.length) if l.anim.loop_mode else minf(l.time, l.anim.length))
 			if channel.ends_with(".show"):
 				if l.weight > 0.5 or not l.leaving:
 					_show(channel.trim_suffix(".show"), value)

@@ -53,6 +53,7 @@ func _built(file: CharacterFile, path: String) -> Built:
 	if whole.cast == null:
 		whole.free()
 		return null
+	_set_newer_aside(file)
 	root.add_child(whole.cast)
 	whole.cast.process_mode = Node.PROCESS_MODE_DISABLED
 	whole.bones = file.bones
@@ -61,6 +62,34 @@ func _built(file: CharacterFile, path: String) -> Built:
 	whole.skin = whole.cast.get_node("Rig/Skin")
 	whole.nodes = file.skins
 	return whole
+
+
+## Blocks, stuns and chains of attacks are newer than the prototype. Only clips of these names are left out, with what
+## nothing but them uses; all others have to be there and equal.
+func _set_newer_aside(file: CharacterFile) -> void:
+	var cast := file.cast
+	var name := RegEx.create_from_string("^(block|stun|attack[0-9]+)$")
+	var newer := func(clip): return name.search(clip) != null
+	var clips: AnimationLibrary = (cast.get_node("AnimationPlayer") as AnimationPlayer).get_animation_library("")
+	for clip in cast.actions.keys().filter(newer):
+		cast.actions.erase(clip)
+		clips.remove_animation(clip)
+	var used := {}
+	for settings: Dictionary in cast.actions.values():
+		settings.erase("combo")
+		for channel in settings.tracks:
+			used[channel] = true
+	for channel in cast.channels.keys():
+		if not used.has(channel):
+			cast.channels.erase(channel)
+	var effects: Array[Dictionary] = []
+	for effect in cast.effects:
+		effect.clips = effect.clips.filter(func(c): return not newer.call(c))
+		if effect.clips:
+			effects.append(effect)
+		else:
+			file.pieces = file.pieces.filter(func(piece): return piece[1].get_parent() != cast.get_node(effect.node))
+	cast.effects = effects
 
 
 func _character(file: CharacterFile, whole: Built, id: String) -> bool:

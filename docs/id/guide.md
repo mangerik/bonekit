@@ -47,7 +47,7 @@ Isi `-o` adalah folder, atau nama file yang berakhiran `.bonekit`. Tanpa `-o`, h
 ### Melihat perubahan langsung
 
 1. Jalankan `bonekit watch hero -o mygame/characters` di satu terminal. Kesalahan dilaporkan tanpa menghentikannya, dan hasil terakhir yang benar tetap dipakai. Ctrl+C menghentikannya.
-2. Di terminal lain, buka pratinjau: `godot --path mygame res://addons/bonekit/preview.tscn`. Panah, Shift, spasi, dan X menggerakkan tokoh, C kena, V jatuh dan bangun, B klip sendiri, M menyalakan [gerak minimal](#gerak-minimal), Tab tokoh berikutnya. Tokohnya dibaca ulang sekitar satu detik sesudah filenya berubah.
+2. Di terminal lain, buka pratinjau: `godot --path mygame res://addons/bonekit/preview.tscn`. Panah, Shift, spasi, dan X menggerakkan tokoh, G menangkis, T pusing, C kena, V jatuh dan bangun, B klip sendiri, M menyalakan [gerak minimal](#gerak-minimal), Tab tokoh berikutnya. Tokohnya dibaca ulang sekitar satu detik sesudah filenya berubah.
 
 Pratinjau ini bagian dari addon, jadi bisa dipakai di proyek game mana pun. Untuk satu file saja, di dalam proyek atau tidak: tambahkan `-- /lokasi/hero.bonekit`. Editor Godot yang sedang terbuka juga mengimpor sendiri file yang berubah, tanpa perlu diklik dulu. File yang baru pertama kali dibuat baru dilihat editor saat jendelanya dibuka.
 
@@ -172,6 +172,9 @@ Panjang klip berulang: `[idle]` 5 detik, `[crouch]` 0.22 dan `[land]` 0.8 (empat
 | `[attack]` | serang saat berdiri, jalan, dan lari | 0.5 dan 0.58 |
 | `[attack_run]` | opsional; bila ditulis, dipakai saat lari | 0.5 |
 | `[attack_air]` | serang di udara | 0.46 |
+| `[attack2]` `[attack3]` ... | boleh tidak ada; pukulan berikutnya dalam [rangkaian](#serangan-beruntun) | 0.5 |
+| `[block]` | menangkis; pose terakhirnya bertahan selama `block()` menyala | 0.16 |
+| `[stun]` | pusing; berulang sampai waktunya habis, jadi akhirnya harus bertemu awalnya | 1.5 |
 | `[hurt]` | kena | 0.5 |
 | `[defeated]` | jatuh; pose terakhirnya bertahan sampai `revive()` | 1.15 dan 1.2 |
 | `[get_up]` | bangun; pose pertamanya harus sama dengan pose terakhir `[defeated]` | 0.95 |
@@ -181,7 +184,7 @@ Klip sekali jalan hanya mengubah saluran yang ditulisnya; sisanya tetap mengikut
 
 `[defeated]` dan `[get_up]` bawaan pas untuk badan ramping. Badan atau kepala besar tenggelam ke tanah: tulis ulang keduanya sebagai pasangan, dengan `hips.pos` y dan putaran `hips` yang lebih kecil (pose tergeletak bawaan dua kaki 92 dan 64; Gupala 52 dan 54).
 
-Pengaturan klip sekali jalan: `length` (detik), `fade_in`, `fade_out`, dan `fresh = true` untuk membuang semua isi bawaan. Khusus serangan: `active = [mulai, selesai]` dan `hit = [x, y, lebar, tinggi]`. Tanpa `hit`, area pukulan disesuaikan dengan kotak tabrakan.
+Pengaturan klip sekali jalan: `length` (detik), `fade_in`, `fade_out`, dan `fresh = true` untuk membuang semua isi bawaan. Khusus serangan: `active = [mulai, selesai]`, `hit = [x, y, lebar, tinggi]`, dan `combo = [mulai, selesai]` (lihat [Serangan beruntun](#serangan-beruntun)). Tanpa `hit`, area pukulan disesuaikan dengan kotak tabrakan.
 
 Nama saluran:
 - `<tulang>` derajat dari pose gambar, + = searah jarum jam. Lengan: negatif = ke depan, -180 = lurus ke atas. Badan: positif = condong ke depan.
@@ -215,13 +218,47 @@ Mulai `active` saat senjata terlihat menyentuh (sekitar 0.20), lamanya 0.12. `hi
 
 Senjata yang muncul hanya saat menyerang: buat tulangnya sebagai anak `an_h`, beri `"tongkat.show" = 0` di `[rest]`, lalu `"tongkat.show" = [[0.0, 0.0], [0.09, 0.0], [0.091, 1.0], [0.54, 1.0], [0.541, 0.0], [0.62, 0.0]]` di `[attack]`. Angka itu untuk klip 0.62 detik, jadi tulis juga `length = 0.62` di sana. Contoh: `staff` dan `staff_back` milik Kirana.
 
-Senjata yang **selalu dipegang**: tulangnya juga anak `an_h`, tetapi klip bawaan menggerakkan lengan tanpa tahu ada senjata, sehingga senjata menembus tanah atau wajah. Beri tulang senjata saluran sendiri di SEMUA klip: `idle walk run brake crouch rise top fall land attack attack_air hurt defeated get_up` dan klip sendiri. Di klip berulang yang tidak menulisnya, senjata memakai sudut `[rest]` (0 bila tidak ada); di klip sekali jalan, sudut dari klip di bawahnya.
+Senjata yang **selalu dipegang**: tulangnya juga anak `an_h`, tetapi klip bawaan menggerakkan lengan tanpa tahu ada senjata, sehingga senjata menembus tanah atau wajah. Beri tulang senjata saluran sendiri di SEMUA klip: `idle walk run brake crouch rise top fall land attack attack_air block stun hurt defeated get_up` dan klip sendiri. Di klip berulang yang tidak menulisnya, senjata memakai sudut `[rest]` (0 bila tidak ada); di klip sekali jalan, sudut dari klip di bawahnya.
 
 Putaran dihitung lurus dari angka ke angka, jadi -95 dan 265 pose yang sama tetapi jalannya berlawanan. Bila senjata melintas di depan wajah saat berpindah klip, tambah atau kurangi 360 di semua klip dengan pose itu supaya lewat belakang. Contoh: `gada` milik Gupala.
 
 Bila tangan atau cakar tertutup kepala saat memukul, buat salinan part itu sesudah `head` di `[parts]`, tampilkan hanya saat menyerang, dan sembunyikan yang asli. Contoh: `leg_strike` dan `front_near` milik Oren.
 
 Mulut dan ekspresi khusus (meringis, lemas) dibuat sebagai `[face_parts]` tambahan yang disembunyikan di `[rest]` (`"nama.show" = 0`). Contoh: `mouth_ouch`.
+
+### Serangan beruntun
+
+Tulis pukulan sesudah yang pertama sebagai `[attack2]`, `[attack3]`, dan seterusnya, sebanyak yang Anda mau. Masing-masing ditulis seperti `[attack]`, dengan `length`, `active`, dan `hit` sendiri. Tidak ada pose bawaan untuknya, jadi tulis setiap saluran yang harus bergerak.
+
+```toml
+[attack2]
+length = 0.5
+active = [0.1, 0.22]
+combo = [0.1, 0.45]
+chest = [[0.0, 20.0], [0.15, -15.0, 0.4], [0.3, -13.0], [0.5, 0.0, -1.8]]
+```
+
+- `attack()` saat sebuah pukulan berjalan melanjutkan ke pukulan berikutnya, bila dipanggil di antara kedua detik di `combo`. Lebih awal atau lebih lambat dari itu hasilnya `false`. Tanpa `combo`, rentangnya dari awal `active` sampai klip habis. Letaknya di klip yang ditinggalkan, jadi `[attack]` menentukan kapan `[attack2]` boleh diminta.
+- Pukulan yang sedang jalan selalu menyelesaikan bagian `active`-nya dulu. Sesudah itu pukulan berikutnya langsung mulai.
+- Sesudah pukulan terakhir, sesudah jeda, dan sesudah apa pun yang memotong serangan, rangkaian mulai lagi dari `[attack]`. Serangan di udara tidak punya rangkaian. Saat lari, rangkaian mulai dari `[attack_run]` bila ada, lalu `[attack2]`.
+- Mulai setiap pukulan dari pose tempat pukulan sebelumnya bertahan, supaya sambungannya tidak tersentak.
+- Bagi game, setiap pukulan adalah serangan tersendiri dengan sinyalnya sendiri. `strike()` menyebut pukulan keberapa yang jalan, misalnya untuk membuat yang terakhir lebih kuat.
+
+Contoh: Kirana menyapu ke bawah, menyapu balik ke atas, lalu menusuk.
+
+### Tangkis dan pusing
+
+Keduanya bawaan di setiap tokoh, dan bisa diubah seperti klip lain. Tokoh yang membawa senjata sebaiknya menulis ke mana senjatanya: lihat `[block]` milik Kirana dan Gupala, dan `[stun]` milik Gupala.
+
+```
+hero.block()          # tangkisan naik, sampai hero.block(false)
+hero.stun(1.5)        # tidak bisa bertindak selama satu setengah detik
+```
+
+- Selama menangkis, `hurt(dorongan)` dari depan tidak menyakiti. Tokoh terdorong 0,3 dari `dorongan`, mengirim `blocked`, dan `hurt()` memberi `false`, jadi game tidak mengurangi nyawa. `dorongan` ke arah hadapnya datang dari belakang dan tetap menyakiti. Tanpa `dorongan`, tangkisan berlaku.
+- Ia bisa berjalan sambil menangkis, tetapi tidak berlari. `attack()` keluar dari tangkisan, yang kembali sendiri bila masih ditahan. Di udara, tangkisan menunggu sampai di tanah.
+- `stun()` saat sudah pusing tidak pernah memendekkan, hanya yang lebih lama yang berlaku. Bila kena pukul di tengahnya, sentakannya tampil dan waktunya tetap jalan.
+- Tampilkan bintang di atas kepala dengan efek: `clips = ["stun"]` dan `loop = true`. Contoh: `daze` milik Kirana.
 
 ### Klip buatan sendiri
 
@@ -253,8 +290,11 @@ Tanpa skrip pun tokoh bisa dicoba: panah, Shift, `ui_accept`, dan X. Begitu skri
 |---|---|
 | `move(arah, lari := false)` | terus bergerak sampai dipanggil lagi. `arah` -1 sampai 1; 0 berhenti, 0.5 separuh kecepatan |
 | `jump()` | lompat bila di tanah |
-| `attack(ulang := false) -> bool` | memilih sendiri serangan berdiri, lari, atau udara. `false` bila sedang tidak bisa. `attack(true)` memotong serangan yang sedang jalan dan mulai lagi, untuk game yang menyerang lebih cepat dari klipnya |
-| `hurt(dorongan := Vector2.ZERO)` | tersentak; `dorongan` dalam px/detik |
+| `attack(ulang := false) -> bool` | memilih sendiri serangan berdiri, lari, atau udara, atau pukulan berikutnya dalam [rangkaian](#serangan-beruntun). `false` bila sedang tidak bisa. `attack(true)` memotong serangan yang sedang jalan dan mulai lagi, untuk game yang menyerang lebih cepat dari klipnya |
+| `strike() -> int` | pukulan keberapa yang jalan: 1 untuk yang pertama, 0 bila tidak menyerang |
+| `block(nyala := true)` | mengangkat tangkisan sampai `block(false)` |
+| `stun(detik := 1.0)` | tidak bisa bertindak selama itu |
+| `hurt(dorongan := Vector2.ZERO) -> bool` | tersentak; `dorongan` dalam px/detik. `false` bila tidak menyakiti: tertangkis, atau sudah kalah |
 | `defeat()` | jatuh dan tetap di bawah. Di udara, jatuh ke tanah dulu |
 | `revive()` | bangun lagi |
 | `play(&"nama") -> bool` | klip buatan sendiri |
@@ -262,7 +302,7 @@ Tanpa skrip pun tokoh bisa dicoba: panah, Shift, `ui_accept`, dan X. Begitu skri
 | `face_towards(arah)` | menghadap -1 kiri atau 1 kanan |
 | `facing()`, `state()`, `can_act()`, `down` | arah hadap; nama keadaan; boleh bertindak; sedang kalah |
 
-`state()` berisi `idle walk run crouch air land attack hurt defeated get_up` atau nama klip sendiri. Yang bisa diatur di Inspector: `size` (boleh diubah saat game jalan), `walk_speed`, `run_speed`, `jump_speed`, `gravity`, `reduced_motion`, `hit_mask`. Percepat game 2x dengan `Engine.time_scale`.
+`own_clips()` berisi nama klip sendiri. `state()` berisi `idle walk run crouch air land attack block stun hurt defeated get_up` atau nama klip sendiri. Yang bisa diatur di Inspector: `size` (boleh diubah saat game jalan), `walk_speed`, `run_speed`, `jump_speed`, `gravity`, `reduced_motion`, `hit_mask`. Percepat game 2x dengan `Engine.time_scale`.
 
 | Sinyal | Kapan |
 |---|---|
@@ -271,13 +311,15 @@ Tanpa skrip pun tokoh bisa dicoba: panah, Shift, `ui_accept`, dan X. Begitu skri
 | `hit(target)` | mengenai body atau area; sekali per sasaran per serangan |
 | `attack_finished` | serangan selesai, juga bila terpotong |
 | `hurt_finished` | selesai tersentak, sekali per panggilan `hurt()` |
+| `blocked` | pukulan tertangkis |
+| `stun_finished` | pusingnya selesai, juga bila dihentikan oleh kalah |
 | `defeat_finished` | sudah tergeletak diam |
 | `revived` | sudah berdiri dan bisa dikendalikan |
 | `clip_finished(nama)` | klip sendiri selesai atau terpotong |
 | `landed` | menyentuh tanah |
 | `footstep(kaki)` | satu telapak menapak, untuk suara langkah |
 
-Yang memotong yang lain: `defeat` memotong semuanya; `hurt` memotong serangan dan klip sendiri; `attack` memotong klip sendiri. Lompat dan lari tidak memotong serangan: kaki mengikuti lompatan, badan menyelesaikan pukulan. Semua fungsi aman dipanggil dari dalam sinyal.
+Yang memotong yang lain, dari yang terkuat: `defeat`, `hurt`, `stun`, `attack`, `block`, klip sendiri; masing-masing memotong yang di belakangnya. Pusing dan tangkis tampil lagi bila masih berlaku. Lompat dan lari tidak memotong serangan: kaki mengikuti lompatan, badan menyelesaikan pukulan. Semua fungsi aman dipanggil dari dalam sinyal.
 
 Area pukulan adalah node `HitArea`. Hanya menyala di antara `hit_started` dan `hit_ended`, dan hanya mencari sasaran di lapisan fisika `hit_mask` (bawaan lapisan 1). Agar tokoh tidak saling menghalangi tetapi tetap bisa dipukul, taruh tokoh di lapisan 2, biarkan `collision_mask` tokoh di 1 (lantai), dan isi `hit_mask` = 2.
 
@@ -293,7 +335,7 @@ VectorCharacter.reduced_motion_everywhere = true      # semua tokoh
 | Hilang atau diredam | Tetap |
 |---|---|
 | Rambut, ekor, pita, dan semua isi `[chains]` menggantung diam | Kecepatan jalan dan lari, dan langkah kaki |
-| Badan yang berdiri diam dan hanya berkedip | Serangan, dengan detik kena yang sama |
+| Badan yang berdiri, dan yang pusing, diam dan hanya berkedip | Serangan, dengan detik kena yang sama |
 | Tidak ada gepeng dan molor (`root.scale`), di klip mana pun | Lompat, kena, kalah, dan bangun |
 | Badan tidak naik turun saat jalan dan lari, dan lebih sedikit merendah saat mendarat | Semua sinyal, di saat yang sama |
 | Berbalik arah langsung, tanpa gerak memipih | Gambar tebasan dan ledakan, tanpa berputar dan membesar |

@@ -227,6 +227,8 @@ struct Action {
     #[serde(skip_serializing_if = "Option::is_none")]
     active: Option<[f64; 2]>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    combo: Option<[f64; 2]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     hit: Option<[f64; 4]>,
 }
 
@@ -488,6 +490,7 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
                     hold: a.hold,
                     air: a.air,
                     active: a.strike.as_ref().map(|s| s.active),
+                    combo: a.strike.as_ref().and_then(|s| s.combo),
                     hit: a.strike.as_ref().map(|s| {
                         let [x, y] = from([s.hit[0], s.hit[1]], origin);
                         [x, y, s.hit[2], s.hit[3]]

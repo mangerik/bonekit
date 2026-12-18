@@ -22,10 +22,16 @@ pub const ACTIONS: [&str; 6] = [
     "defeated",
     "get_up",
 ];
-const LOOPED: [&str; 7] = ["idle", "walk", "run", "brake", "rise", "top", "fall"];
+/// Shown for as long as a game wants. An own clip of the same name takes their place, as it did before they existed.
+pub const HELD: [&str; 2] = ["block", "stun"];
+const LOOPED: [&str; 8] = [
+    "idle", "walk", "run", "brake", "rise", "top", "fall", "stun",
+];
 pub const GAITS: [&str; 2] = ["walk", "run"];
 const SETTINGS: [&str; 5] = ["length", "stride", "cycle", "duty", "loops"];
-const ACTION_SETTINGS: [&str; 6] = ["length", "fade_in", "fade_out", "active", "hit", "fresh"];
+const ACTION_SETTINGS: [&str; 7] = [
+    "length", "fade_in", "fade_out", "active", "hit", "fresh", "combo",
+];
 pub const FACE: [(&str, usize, Point); 6] = [
     ("look", 2, [0.0, 0.0]),
     ("lid", 1, [0.14, 0.0]),
@@ -44,8 +50,22 @@ pub fn usual_length(clip: &str) -> f64 {
         "attack" | "attack_run" => 0.5,
         "attack_air" | "hurt" => 0.45,
         "get_up" => 0.8,
+        "block" => 0.16,
+        _ if strike_number(clip).is_some() => 0.5,
         _ => 1.0,
     }
+}
+
+/// 2 for attack2, 3 for attack3 and so on: the strikes that follow [attack].
+pub fn strike_number(clip: &str) -> Option<u32> {
+    let digits = clip.strip_prefix("attack")?;
+    let number = digits.parse().ok().filter(|n| *n >= 2)?;
+    (digits == u32::to_string(&number)).then_some(number)
+}
+
+/// One of the clips that are laid over the others and have a section of their own.
+pub fn is_action(clip: &str) -> bool {
+    ACTIONS.contains(&clip) || HELD.contains(&clip) || strike_number(clip).is_some()
 }
 
 /// Something a clip can move. Values are kept as two numbers; those with `size` 1 use only the first.
@@ -120,12 +140,6 @@ pub struct Gait {
     pub loops: f64,
 }
 
-/// The section of the file a clip is written in.
-pub fn section(clip: &str) -> String {
-    let known = LOCOMOTION.contains(&clip) || ACTIONS.contains(&clip);
-    format!("[{}{clip}]", if known { "" } else { "clip." })
-}
-
 pub fn is_setting(clip: &str, name: &str) -> bool {
     if LOCOMOTION.contains(&clip) {
         SETTINGS.contains(&name)
@@ -134,6 +148,7 @@ pub fn is_setting(clip: &str, name: &str) -> bool {
     }
 }
 
+/// `clip` is the name of its section, so an own clip starts with "clip.".
 /// `gait` is given for walk and run, whose waves count per cycle of steps.
 pub fn build(
     clip: &str,
@@ -192,7 +207,7 @@ pub fn build(
         }
     }
     Clip {
-        name: clip.to_string(),
+        name: clip.trim_start_matches("clip.").to_string(),
         length,
         looped: LOOPED.contains(&clip),
         tracks,
@@ -245,7 +260,7 @@ type Keys = (bool, Vec<Key>);
 impl Reader<'_> {
     fn error(&mut self, at: At, text: &str) {
         self.log
-            .add(at, format!("{} {}: {text}", section(self.clip), self.name));
+            .add(at, format!("[{}] {}: {text}", self.clip, self.name));
     }
 
     /// Keys for one channel; `i` is its place in the chain.
