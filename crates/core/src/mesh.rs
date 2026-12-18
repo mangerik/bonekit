@@ -1,7 +1,7 @@
 //! Turns coloured areas into triangles. Colours live in one small picture, the atlas, which the meshes read through
 //! their texture coordinates, so every part can share one material.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use earcut::Earcut;
 use i_overlay::core::fill_rule::FillRule::NonZero;
@@ -17,6 +17,8 @@ const ATLAS_WIDTH: usize = 256;
 const TILE: usize = 128;
 /// Side of the square that holds a plain colour, and the height of a straight gradient.
 const SWATCH: usize = 3;
+/// Points closer than this are the same point.
+const SAME: f64 = 1e-3;
 
 #[derive(Default)]
 pub struct Mesh {
@@ -38,6 +40,7 @@ impl Mesh {
         };
         let swatch = atlas.place(&layer.paint, layer.alpha, tint, bounds);
         let mut seen = HashMap::new();
+        let first = self.triangles.len();
         if cell > 0.0 {
             let pieces = layer.areas.slice_by(&grid(bounds, cell), NonZero);
             self.fill(&pieces, &swatch, &mut seen);
@@ -47,6 +50,56 @@ impl Mesh {
         for ring in layer.areas.iter().flatten() {
             self.rim(&cut_ring(ring, cell), grain, &swatch, &mut seen);
         }
+        if cell > 0.0 {
+            self.close_seams(first);
+        }
+    }
+
+    /// Where a shape only touches a grid line, one cell has a corner in the middle of its neighbour's side. Nothing
+    /// shows while both lie straight, but bones would pull them apart, so the side is split at that corner.
+    fn close_seams(&mut self, first: usize) {
+        let sorted = |a: u32, b: u32| [a.min(b), a.max(b)];
+        // Inside a shape every side belongs to two triangles. The outer points of the rim are no part of it.
+        let mut open = HashSet::new();
+        for t in &self.triangles[first..] {
+            for n in 0..3 {
+                let side = sorted(t[n], t[(n + 1) % 3]);
+                if side.iter().all(|i| self.solid[*i as usize]) && !open.remove(&side) {
+                    open.insert(side);
+                }
+            }
+        }
+        let mut corners: Vec<u32> = open.iter().flatten().copied().collect();
+        corners.sort_unstable();
+        corners.dedup();
+        let mut i = first;
+        while !open.is_empty() && i < self.triangles.len() {
+            let t = self.triangles[i];
+            let split = (0..3).find_map(|n| {
+                let (a, b) = (t[n], t[(n + 1) % 3]);
+                if !open.contains(&sorted(a, b)) {
+                    return None;
+                }
+                let between = |c: &&u32| !t.contains(c) && self.lies_between(**c, a, b);
+                corners.iter().find(between).map(|c| (n, *c))
+            });
+            let Some((n, c)) = split else {
+                i += 1;
+                continue;
+            };
+            let (a, b, far) = (t[n], t[(n + 1) % 3], t[(n + 2) % 3]);
+            self.triangles[i] = [a, c, far];
+            self.triangles.insert(i + 1, [c, b, far]);
+            // Both halves are shorter and may hold another corner.
+            open.extend([sorted(a, c), sorted(c, b)]);
+        }
+    }
+
+    fn lies_between(&self, c: u32, a: u32, b: u32) -> bool {
+        let [a, b, c] = [a, b, c].map(|i| vec(self.points[i as usize]));
+        let length = (b - a).hypot();
+        let along = (c - a).dot(b - a) / length;
+        along > SAME && along < length - SAME && (c - a).cross(b - a).abs() / length < SAME
     }
 
     fn fill(&mut self, areas: &Areas, swatch: &Swatch, seen: &mut Seen) {
@@ -70,9 +123,8 @@ impl Mesh {
         }
     }
 
-    /// Points closer than a thousandth of a unit are the same point.
     fn shared(&mut self, p: Point, swatch: &Swatch, seen: &mut Seen) -> u32 {
-        let key = p.map(|x| (x * 1000.0).round() as i64);
+        let key = p.map(|x| (x / SAME).round() as i64);
         *seen
             .entry(key)
             .or_insert_with(|| self.vertex(p, p, true, swatch))
@@ -149,7 +201,7 @@ fn cut_ring(ring: &Ring, cell: f64) -> Ring {
                 .map(|t| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]),
         );
     }
-    let close = |a: &Point, b: &Point| (vec(*a) - vec(*b)).hypot() < 1e-3;
+    let close = |a: &Point, b: &Point| (vec(*a) - vec(*b)).hypot() < SAME;
     out.dedup_by(|b, a| close(a, b));
     while out.len() > 1 && close(&out[0], &out[out.len() - 1]) {
         out.pop();
@@ -346,6 +398,34 @@ mod tests {
             let rim = (44.0 * 44.0 - 1600.0) + (225.0 - 11.0 * 11.0);
             assert!((triangle_area(&m, false) - triangle_area(&m, true) - rim).abs() < 0.01);
         }
+    }
+
+    #[test]
+    fn a_shape_that_touches_a_grid_line_has_no_seam_there() {
+        // The notch ends on the line x = 10, between two corners of the cell to the right of it.
+        let notch = vec![
+            [5.0, 1.0],
+            [25.0, 1.0],
+            [25.0, 9.0],
+            [5.0, 9.0],
+            [10.0, 4.0],
+        ];
+        let layer = Layer {
+            areas: vec![vec![notch]],
+            paint: Paint::Solid([1.0; 4]),
+            alpha: 1.0,
+        };
+        let mut m = Mesh::default();
+        m.add(&layer, [1.0; 4], 10.0, 1.0, &mut Atlas::default());
+        let mut sides: HashMap<[u32; 2], u32> = HashMap::new();
+        for t in &m.triangles {
+            for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+                *sides.entry([a.min(b), a.max(b)]).or_default() += 1;
+            }
+        }
+        let open = |s: &&[u32; 2]| sides[*s] == 1 && s.iter().all(|i| m.solid[*i as usize]);
+        assert_eq!(sides.keys().filter(open).count(), 0);
+        assert!((triangle_area(&m, true) - (160.0 - 20.0)).abs() < 0.01);
     }
 
     #[test]
