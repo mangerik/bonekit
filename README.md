@@ -125,6 +125,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [CAR
 | `uji/` | Pemeriksaan otomatis |
 | `acuan/` | Hasil prototipe sebagai pembanding untuk versi Rust, lihat [docs/acuan.md](docs/acuan.md) |
 | `crates/` | Versi Rust, masih kerangka kosong: `core` (pustaka) dan `cli` (program) |
+| `eksperimen/` | Percobaan sekali pakai, bukan bagian dari alat |
 | `docs/` | Dokumentasi: daftar fitur, PRD, dan rencana pengembangan |
 | `video/` | Video dan gambar contoh |
 

@@ -1,0 +1,10 @@
+# From the godot-rust book, "Export to Web", for a build without threads, with one change: panic=abort replaces
+# emscripten-wasm-eh=false, which newer nightlies no longer have. Without either, the browser refuses the library,
+# because it wants an exception tag (__cpp_exception) that Godot does not offer.
+[target.wasm32-unknown-emscripten]
+rustflags = [
+	"-C", "link-args=-sSIDE_MODULE=2",
+	"-C", "panic=abort",
+	"-Z", "default-visibility=hidden",
+	"-Z", "link-native-libraries=no",
+]
