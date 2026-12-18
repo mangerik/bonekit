@@ -4,16 +4,16 @@
 
 One character folder, with an SVG drawing and a data file, is built by one command into one character file. Godot treats it as a scene that is ready for a game: bones, the movements idle, walk, run, brake, jump, attack, hurt, fall and get up, a script to control it and a hit area. Everything is polygon mesh, so it stays sharp at any zoom.
 
-How to install the program and the addon is in the [README](../README.md#quick-start). This guide calls the programs `bonekit` and `godot`, and runs its commands in the folder of this repository. In your own game, replace `godot` after `--path` with the folder of your project.
+How to install the program and the addon is in the [README](../README.md#quick-start). As there, `hero` is the folder of your character and `mygame` the folder of your Godot project, with the addon in it. To try the commands on the examples in this repository, take `characters/kirana` for `hero` and `godot` for `mygame`.
 
 Examples to learn from, all in `characters/`: `kirana` (two legs, face, weapon, effects), `gupala` (two legs, big body, a club that is always held), `raka` (two legs, shown small in a portrait game, wide stance) and `oren` (four legs). The smallest one that still has every movement is the template of `bonekit new`.
 
 ## Making a new character
 
-1. Make a folder: `bonekit new characters/name` (two legs, no face). For a face, weapon, effects and things that swing, copy `characters/kirana` instead. For four legs, copy `characters/oren`. The name of the folder is the name of the character: letters, digits, `_` and `-`, no spaces.
+1. Make a folder: `bonekit new hero` (two legs, no face). For a face, weapon, effects and things that swing, copy `characters/kirana` instead. For four legs, copy `characters/oren`. The name of the folder is the name of the character: letters, digits, `_` and `-`, no spaces.
 2. Redraw `drawing.svg`. The character faces **right**, in three-quarter view.
 3. Fill in `character.toml`: joints in `[bones]`, feet in `[legs]`, the stacking order in `[parts]`, and a face if it has one.
-4. Build: `bonekit build characters/name -o godot/characters`. The result is `godot/characters/name.bonekit`.
+4. Build: `bonekit build hero -o mygame/characters`. The result is `mygame/characters/hero.bonekit`.
 5. If it prints `error:`, read the file, the line and the name of the part, fix it and build again. Several mistakes can show at once. The old file stays as long as there is a mistake.
 6. Look at every movement (see [Checking](#checking)) and change the poses. Every movement already works from the built-in poses of the body type; your own poses give it style.
 7. The attack needs the most work of its own: weapon, poses and a slash effect (see [Attacks](#attacks)).
@@ -21,23 +21,23 @@ Examples to learn from, all in `characters/`: `kirana` (two legs, face, weapon, 
 ## The program
 
 ```sh
-bonekit new characters/name                       # a new folder from the smallest example
-bonekit check characters/kirana                   # only looks for mistakes
-bonekit build characters/kirana -o godot/characters
-bonekit build characters/kirana characters/oren -o godot/characters
-bonekit watch characters/kirana -o godot/characters    # builds again whenever the drawing or the data is saved
+bonekit new hero                       # a new folder from the smallest example
+bonekit check hero                                # only looks for mistakes
+bonekit build hero -o mygame/characters
+bonekit build hero villain -o mygame/characters   # several at once
+bonekit watch hero -o mygame/characters           # builds again whenever the drawing or the data is saved
 ```
 
 `-o` takes a folder, or a file name that ends in `.bonekit`. Without it, the result goes into the folder of the character. The character gets its name from that folder.
 
-Godot has to import a character file after it changes. An open editor does that by itself within about a second. Without one, run `godot --headless --path godot --import`, because a game that is started from the command line uses the last import.
+Godot has to import a character file after it changes. An open editor does that by itself within about a second. Without one, run `godot --headless --path mygame --import`, because a game that is started from the command line uses the last import.
 
 ### Seeing changes at once
 
-1. In one terminal: `bonekit watch characters/name -o godot/characters`. It reports mistakes and goes on, and the last good result stays in use. Ctrl+C stops it.
-2. In another terminal, open the preview: `godot --path godot res://addons/bonekit/preview.tscn`. Arrows, Shift, space and X control the character, C hurts it, V makes it fall and get up, B plays its own clips, Tab shows the next character. It reads the character again about a second after the file changes.
+1. In one terminal: `bonekit watch hero -o mygame/characters`. It reports mistakes and goes on, and the last good result stays in use. Ctrl+C stops it.
+2. In another terminal, open the preview: `godot --path mygame res://addons/bonekit/preview.tscn`. Arrows, Shift, space and X control the character, C hurts it, V makes it fall and get up, B plays its own clips, Tab shows the next character. It reads the character again about a second after the file changes.
 
-The preview belongs to the addon, so it works in any project. For one file only, inside the project or not, add `-- /path/to/name.bonekit`. The editor sees a file that is built for the very first time only when its window comes to the front.
+The preview belongs to the addon, so it works in any project. For one file only, inside the project or not, add `-- /path/to/hero.bonekit`. The editor sees a file that is built for the very first time only when its window comes to the front.
 
 ## Rules for drawing.svg
 
@@ -102,13 +102,39 @@ More settings: `art` (id of the drawing if it differs from the name of the part)
 
 `[face]`, `[eyes]`, `[face_parts]` (optional): copy them from Kirana and change the points.
 
-- `after`: the part the face is drawn on top of.
-- `at`: the centre of a piece. `iris_at`: where the iris sits in that eye. `iris_pivot`: the centre of the iris in its drawing.
+The settings of `[face]`:
+
+| Name | Content |
+|---|---|
+| `bone` required | the bone that carries the face |
+| `after` required | the part the face is drawn on top of |
+| `eye_travel` | how far the irises move when glancing, `[13, 11]` if left out |
+| `mouth_open`, `mouth_closed` | the face part that shows while `mouth` is above 0, and the one that shows while it is 0 |
+
+The settings of one eye in `[eyes]`. Every drawing is the id of a group; the order here is from back to front:
+
+| Name | Content |
+|---|---|
+| `eye` required | drawing of the white. Each eye needs **its own**, drawn where it belongs: it is not moved |
+| `at` required | the centre of the eye |
+| `iris`, `pupil`, `glint` required | drawings of iris, pupil and the light in it. Both eyes may share them |
+| `iris_at` required | where the iris sits in this eye |
+| `iris_pivot` required | the centre of the iris in its drawing |
+| `lid_low`, `lid` required | drawings of the lower and the upper lid. Both eyes may share them |
+| `lid_at` required | the middle of the lower edge of the upper lid in its drawing |
+| `drop` | how far the lid comes down until the eye is closed, 70 if left out |
+| `brow` required | drawing of the eyebrow. Each eye needs **its own**, drawn where it belongs |
+| `brow_at` required | the point the eyebrow turns around |
+| `width` | width of iris and lids compared with their drawings, 1 if left out |
+| `depth`, `brow_depth` | how far the eye and the eyebrow move when the face turns, `[0, 0]` if left out |
+| `turn` | how much wider or narrower the eye gets when the face turns, 0 if left out |
+| `tilt` | how much the eyebrow turns when it frowns or rises, 0 if left out |
+
+A face part in `[face_parts]` is the drawing of the same name, with `at` (required) and `depth`.
+
 - The **first** shape in the drawing of an eye becomes the mask for iris and lids, so it has to be the outermost one.
-- `lid_at`: the middle of the lower edge of the lid drawing, which is drawn at the height of an open eye. `drop`: how far it comes down until the eye is closed.
-- `lid_at` and `iris_pivot` are points in the drawings of lid and iris, not in the eye at hand. Both eyes usually share one drawing, so the far eye repeats the points of the near one.
+- `lid_at` and `iris_pivot` are points in the drawings of lid and iris, not in the eye at hand. Where both eyes share those drawings, the far eye repeats the points of the near one.
 - `depth`: how far a piece moves (px) when the face turns. A nose a lot, cheeks a little.
-- `mouth_open` shows when `mouth` is above 0, and `mouth_closed` hides then.
 - The order in `[face_parts]` is the order of drawing, from back to front, all above eyes and eyebrows.
 
 `[rest]` (optional): how things are when nothing moves them. Angles of a chain, one per bone: `tail = [18, -16, -24, -22]`. Angle of one bone: `weapon = 40`, used by every looping clip that does not write that bone. A part that is usually hidden: `"staff.show" = 0`.
@@ -207,7 +233,7 @@ Play it with `hero.play(&"nod")`. A full example is `[clip.wave]` of Kirana. Nam
 
 1. Unpack `bonekit-godot-addon.zip` in your Godot 4 project, or copy `godot/addons/bonekit/` to `res://addons/bonekit/`. Switch on **Bonekit** in Project > Project Settings > Plugins. Once per project is enough.
 2. Build or copy the character files into the project, for example into `res://characters/`.
-3. Place `res://characters/name.bonekit` above a floor that has a collision shape, like any other scene. From a script: `load("res://characters/name.bonekit").instantiate()`.
+3. Place `res://characters/hero.bonekit` above a floor that has a collision shape, like any other scene. From a script: `load("res://characters/hero.bonekit").instantiate()`.
 
 The importer works only in the editor: it turns a character file into an ordinary scene. An exported game holds that scene, not the `.bonekit` file. After building again, just replace the `.bonekit` file.
 
@@ -316,17 +342,18 @@ func _on_defeat_finished() -> void:
 
 ## Checking
 
-- Look for mistakes without building: `bonekit check characters/name`.
+- Look for mistakes without building: `bonekit check hero`.
 - Play with any character: the preview, see [Seeing changes at once](#seeing-changes-at-once).
-- Play the demo: `godot --path godot`. Another character: `godot --path godot -- --view=name` plays every movement once, your own clips last.
+- Play the demo of this repository: `godot --path godot`.
+- See every move in a row, without touching a key: `godot --path mygame res://addons/bonekit/preview.tscn -- --show`.
 - See it as pictures, the best way to judge a movement (needs about 250 MB for a while):
 
   ```sh
-  godot --path godot --fixed-fps 60 --write-movie /tmp/view.avi -- --view=name
-  ffmpeg -ss 5.7 -t 0.7 -i /tmp/view.avi -vf "fps=30,scale=640:-1,tile=5x5" -frames:v 1 /tmp/attack.png
+  godot --path mygame --fixed-fps 60 --write-movie /tmp/view.avi res://addons/bonekit/preview.tscn -- --show
+  ffmpeg -ss 8.2 -t 0.7 -i /tmp/view.avi -vf "fps=30,scale=640:-1,tile=5x5" -frames:v 1 /tmp/attack.png
   ```
 
-  The first command prints the second at which each movement starts, for example `5.7  Attack`; use that number for `-ss` and the length of the movement for `-t`. Do not cover the Godot window while it records, or the picture freezes. Delete `/tmp/view.avi` afterwards.
+  The first command prints the second at which each movement starts, for example `8.2  attack`; use that number for `-ss` and the length of the movement for `-t`. Do not cover the Godot window while it records, or the picture freezes. Delete `/tmp/view.avi` afterwards.
 - Automatic checks of this repository: `tests/check.sh`, which has to end in `ALL OK`. It builds and checks every folder in `characters/`, so a new character needs no registration, and it also checks that the files in `godot/characters/` are what their sources build. Folders that start with `_` are only examples.
 - Measure how smoothly it runs: `godot --path godot -- --zoom` (every character in `godot/characters/` attacks at once).
 
@@ -338,11 +365,11 @@ Look for gaps at the joints, parts that are covered or in the wrong order, weapo
 
 ## Folders from an older version
 
-Turn `character.cfg` into `character.toml` once. The drawing stays as it is. Put the old folder in `characters/name`, then:
+Turn `character.cfg` into `character.toml` once. The drawing stays as it is. From the folder of this repository, for an old character folder `hero`:
 
 ```sh
-godot --headless -s tools/to_toml.gd -- characters/name
-bonekit build characters/name -o godot/characters
+godot --headless -s tools/to_toml.gd -- hero
+bonekit build hero -o mygame/characters
 ```
 
 Comments and order stay, and `character.cfg` may be deleted afterwards. In folders of version 1, run, brake, attack, hurt, fall and get up come from the built-in poses of the body type.

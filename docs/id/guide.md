@@ -6,14 +6,14 @@ Satu folder karakter (gambar SVG + data) dibangun dengan satu perintah menjadi s
 
 Contoh lengkap untuk ditiru: `characters/kirana` (dua kaki), `characters/gupala` (dua kaki, badan besar, gada yang selalu dipegang), `characters/raka` (dua kaki, tampil kecil di game potret, kuda-kuda lebar), dan `characters/oren` (empat kaki). Contoh terkecil yang tetap bisa semua gerakan: `characters/_template`.
 
-Cara memasang program dan addonnya ada di [README](../../README.id.md#mulai-cepat). Di panduan ini programnya ditulis `bonekit` dan `godot`, dan semua perintah dijalankan dari folder repo ini. Di game Anda sendiri, ganti `godot` sesudah `--path` dengan folder proyek Anda. Sekali saja setelah folder ini disalin ke tempat baru: `godot --headless --path godot --import`.
+Cara memasang program dan addonnya ada di [README](../../README.id.md#mulai-cepat). Seperti di sana, `hero` adalah folder karakter Anda dan `mygame` folder proyek Godot Anda yang sudah berisi addon. Untuk mencoba perintahnya dengan contoh di repo ini, pakai `characters/kirana` sebagai `hero` dan `godot` sebagai `mygame`.
 
 ## Langkah membuat karakter baru
 
-1. Buat folder: `bonekit new characters/nama` (dua kaki, tanpa wajah). Untuk wajah, senjata, efek, dan rantai lengkap, salin `characters/kirana`. Untuk empat kaki, salin `characters/oren`. Nama folder = nama karakter: huruf, angka, `_`, dan `-`, tanpa spasi.
+1. Buat folder: `bonekit new hero` (dua kaki, tanpa wajah). Untuk wajah, senjata, efek, dan rantai lengkap, salin `characters/kirana`. Untuk empat kaki, salin `characters/oren`. Nama folder = nama karakter: huruf, angka, `_`, dan `-`, tanpa spasi.
 2. Gambar ulang `drawing.svg`. Tokoh menghadap **kanan**, pandangan tiga perempat.
 3. Isi `character.toml`: titik sendi di `[bones]`, telapak di `[legs]`, urutan tumpuk di `[parts]`, wajah bila ada.
-4. Bangun: `bonekit build characters/nama -o godot/characters` (lihat "Program `bonekit`"), lalu `godot --headless --path godot --import`. Hasil: `godot/characters/nama.bonekit`.
+4. Bangun: `bonekit build hero -o mygame/characters` (lihat "Program `bonekit`"), lalu `godot --headless --path mygame --import`. Hasil: `mygame/characters/hero.bonekit`.
 5. Bila ada `error:`, baca file, nomor baris, dan nama bagiannya, betulkan, ulangi. Beberapa kesalahan bisa tampil sekaligus, dan file lama tidak disentuh selama masih ada kesalahan.
 6. Lihat semua gerakannya sebagai gambar (lihat "Memeriksa"), lalu ubah pose. Semua gerakan sudah jalan dari pose bawaan jenis tubuh; pose sendiri membuatnya punya gaya.
 7. Serangan adalah yang paling perlu dibuat khusus: senjata, pose, dan efek tebasan (lihat "Serangan").
@@ -35,21 +35,21 @@ bonekit/
 ### Program `bonekit`
 
 ```sh
-bonekit new characters/nama                                 # folder baru dari contoh terkecil
-bonekit check characters/kirana                             # hanya mencari kesalahan
-bonekit build characters/kirana -o godot/characters         # menulis godot/characters/kirana.bonekit
-bonekit build characters/kirana characters/oren -o godot/characters
-bonekit watch characters/kirana -o godot/characters         # membangun ulang setiap kali gambar atau data disimpan
+bonekit new hero                                            # folder baru dari contoh terkecil
+bonekit check hero                                          # hanya mencari kesalahan
+bonekit build hero -o mygame/characters                     # menulis mygame/characters/hero.bonekit
+bonekit build hero villain -o mygame/characters             # beberapa sekaligus
+bonekit watch hero -o mygame/characters                     # membangun ulang setiap kali gambar atau data disimpan
 ```
 
-Isi `-o` adalah folder, atau nama file yang berakhiran `.bonekit`. Tanpa `-o`, hasilnya ditulis ke folder sumbernya. Nama karakter diambil dari nama folder sumber. Godot harus mengimpor file karakter sesudah berubah. Editor yang terbuka melakukannya sendiri dalam sekitar satu detik. Tanpa editor, jalankan `godot --headless --path godot --import`, karena game yang dijalankan dari terminal memakai hasil impor terakhir.
+Isi `-o` adalah folder, atau nama file yang berakhiran `.bonekit`. Tanpa `-o`, hasilnya ditulis ke folder sumbernya. Nama karakter diambil dari nama folder sumber. Godot harus mengimpor file karakter sesudah berubah. Editor yang terbuka melakukannya sendiri dalam sekitar satu detik. Tanpa editor, jalankan `godot --headless --path mygame --import`, karena game yang dijalankan dari terminal memakai hasil impor terakhir.
 
 ### Melihat perubahan langsung
 
-1. Jalankan `bonekit watch characters/nama -o godot/characters` di satu terminal. Kesalahan dilaporkan tanpa menghentikannya, dan hasil terakhir yang benar tetap dipakai. Ctrl+C menghentikannya.
-2. Di terminal lain, buka pratinjau: `godot --path godot res://addons/bonekit/preview.tscn`. Panah, Shift, spasi, dan X menggerakkan tokoh, C kena, V jatuh dan bangun, B klip sendiri, Tab tokoh berikutnya. Tokohnya dibaca ulang sekitar satu detik sesudah filenya berubah.
+1. Jalankan `bonekit watch hero -o mygame/characters` di satu terminal. Kesalahan dilaporkan tanpa menghentikannya, dan hasil terakhir yang benar tetap dipakai. Ctrl+C menghentikannya.
+2. Di terminal lain, buka pratinjau: `godot --path mygame res://addons/bonekit/preview.tscn`. Panah, Shift, spasi, dan X menggerakkan tokoh, C kena, V jatuh dan bangun, B klip sendiri, Tab tokoh berikutnya. Tokohnya dibaca ulang sekitar satu detik sesudah filenya berubah.
 
-Pratinjau ini bagian dari addon, jadi bisa dipakai di proyek game mana pun. Untuk satu file saja, di dalam proyek atau tidak: tambahkan `-- /lokasi/nama.bonekit`. Editor Godot yang sedang terbuka juga mengimpor sendiri file yang berubah, tanpa perlu diklik dulu. File yang baru pertama kali dibuat baru dilihat editor saat jendelanya dibuka.
+Pratinjau ini bagian dari addon, jadi bisa dipakai di proyek game mana pun. Untuk satu file saja, di dalam proyek atau tidak: tambahkan `-- /lokasi/hero.bonekit`. Editor Godot yang sedang terbuka juga mengimpor sendiri file yang berubah, tanpa perlu diklik dulu. File yang baru pertama kali dibuat baru dilihat editor saat jendelanya dibuka.
 
 ## Aturan drawing.svg
 
@@ -110,13 +110,40 @@ Tekukan lebih dari sekitar 130 derajat melipat gambar ke dirinya sendiri. Jauhka
 Tambahan: `art` (id gambar bila beda nama part), `line` (tebal garis luar, menggantikan `data-line`; 0 = tanpa garis), `shift = [x, y]`, `tint = [merah, hijau, biru, alpha]` (masing-masing 0 sampai 1, keempatnya wajib), dan `line_under = "part_lain"` agar garis luarnya masuk ke bawah part lain sehingga keduanya menyatu tanpa garis di sambungan.
 
 `[face]`, `[eyes]`, `[face_parts]` (opsional): salin dari Kirana lalu ganti titiknya.
-- `after` = nama part tempat wajah digambar di atasnya.
-- `at` = pusat part. `iris_at` = posisi iris di mata itu. `iris_pivot` = pusat iris di gambar.
+
+Setelan `[face]`:
+
+| Nama | Isi |
+|---|---|
+| `bone` wajib | tulang yang membawa wajah |
+| `after` wajib | nama part tempat wajah digambar di atasnya |
+| `eye_travel` | sejauh apa iris bergeser saat melirik, bawaan `[13, 11]` |
+| `mouth_open`, `mouth_closed` | bagian wajah yang tampil saat `mouth` di atas 0, dan yang tampil saat 0 |
+
+Setelan satu mata di `[eyes]`. Setiap gambar adalah id sebuah grup; urutan di sini dari belakang ke depan:
+
+| Nama | Isi |
+|---|---|
+| `eye` wajib | gambar putih mata. Setiap mata perlu gambar **sendiri**, digambar di tempatnya: gambar ini tidak dipindah |
+| `at` wajib | pusat mata |
+| `iris`, `pupil`, `glint` wajib | gambar iris, pupil, dan kilau di dalamnya. Boleh dipakai bersama kedua mata |
+| `iris_at` wajib | posisi iris di mata ini |
+| `iris_pivot` wajib | pusat iris di gambarnya |
+| `lid_low`, `lid` wajib | gambar kelopak bawah dan atas. Boleh dipakai bersama kedua mata |
+| `lid_at` wajib | tengah tepi bawah kelopak atas di gambarnya |
+| `drop` | jarak turun kelopak sampai mata tertutup, bawaan 70 |
+| `brow` wajib | gambar alis. Setiap mata perlu gambar **sendiri**, digambar di tempatnya |
+| `brow_at` wajib | titik putar alis |
+| `width` | lebar iris dan kelopak dibanding gambarnya, bawaan 1 |
+| `depth`, `brow_depth` | geseran mata dan alis saat wajah menoleh, bawaan `[0, 0]` |
+| `turn` | seberapa mata melebar atau menyempit saat wajah menoleh, bawaan 0 |
+| `tilt` | seberapa alis berputar saat mengernyit atau terangkat, bawaan 0 |
+
+Satu bagian di `[face_parts]` adalah gambar dengan nama yang sama, dengan `at` (wajib) dan `depth`.
+
 - Bentuk **pertama** di gambar mata menjadi topeng iris dan kelopak, jadi harus bentuk mata terluar.
-- `lid_at` = tengah tepi bawah gambar kelopak, yang digambar di ketinggian mata terbuka. `drop` = jarak turun sampai tertutup.
-- `lid_at` dan `iris_pivot` adalah titik di gambar kelopak dan gambar iris, bukan di mata yang bersangkutan. Kedua mata biasanya memakai gambar yang sama, jadi mata jauh mengulang titik mata dekat.
+- `lid_at` dan `iris_pivot` adalah titik di gambar kelopak dan gambar iris, bukan di mata yang bersangkutan. Bila kedua mata memakai gambar itu bersama, mata jauh mengulang titik mata dekat.
 - `depth` = geseran (px) saat menoleh. Hidung besar, pipi kecil.
-- `mouth_open` tampil saat `mouth` di atas 0, `mouth_closed` disembunyikan saat itu.
 - Urutan tulis di `[face_parts]` = urutan gambar, dari belakang ke depan. Semuanya di atas mata dan alis.
 
 `[rest]` (opsional): keadaan diam. Sudut rantai, satu angka per tulang: `kuncir = [18, -16, -24, -22]`. Sudut satu tulang: `senjata = 40`, dipakai semua klip berulang yang tidak menulis tulang itu. Part yang biasanya tersembunyi: `"tongkat.show" = 0`.
@@ -212,7 +239,7 @@ Dipanggil dengan `hero.play(&"nod")`. Contoh lengkap: `[clip.wave]` milik Kirana
 
 1. Buka isi `bonekit-godot-addon.zip` di proyek Godot 4 Anda, atau salin `godot/addons/bonekit/` ke `res://addons/bonekit/`, lalu nyalakan addon **Bonekit** di Project > Project Settings > Plugins. Cukup sekali per proyek.
 2. Salin file tokoh yang dipakai, misalnya ke `res://characters/`.
-3. Taruh `res://characters/nama.bonekit` di atas lantai yang punya collision, sama seperti menaruh scene lain. Dari skrip: `load("res://characters/nama.bonekit").instantiate()`.
+3. Taruh `res://characters/hero.bonekit` di atas lantai yang punya collision, sama seperti menaruh scene lain. Dari skrip: `load("res://characters/hero.bonekit").instantiate()`.
 
 Addon hanya bekerja di editor: ia mengubah file karakter menjadi scene biasa saat impor. Hasil ekspor game memuat scene itu, bukan file `.bonekit`. Setelah karakter dibangun ulang, cukup timpa file `.bonekit` di proyek game; editor mengimpornya lagi sendiri.
 
@@ -321,18 +348,20 @@ Kedua skrip ini dijalankan oleh `tests/check.sh` persis seperti tertulis di sini
 
 ## Memeriksa
 
-- Cari kesalahan tanpa membangun: `bonekit check characters/nama`.
-- Cek otomatis: `tests/check.sh`, harus berakhir `ALL OK`. Semua folder di `characters/` ikut dibangun dan dicek sendiri, jadi tokoh baru tidak perlu didaftarkan, berapa pun panjang klipnya. Yang juga diperiksa: file di `godot/characters/` sama dengan hasil bangun dari `characters/`. Bila gagal di situ, bangun lagi dengan `bonekit build`. Folder yang namanya diawali `_` hanya contoh dan tidak perlu ada di sana.
-- Main langsung: `godot --path godot` lalu panah, Shift lari, spasi, X serang, C kena, V kalah dan bangun, B melambai, Tab ganti tokoh, tahan Z untuk wajah. Tokoh lain: `godot --path godot -- --view=nama` memainkan semua gerakannya sekali, klip sendiri di akhir.
+- Cari kesalahan tanpa membangun: `bonekit check hero`.
+- Main dengan tokoh mana pun: pratinjau, lihat [Melihat perubahan langsung](#melihat-perubahan-langsung).
+- Main demo di repo ini: `godot --path godot`.
+- Melihat semua gerakan berurutan tanpa menekan tombol: `godot --path mygame res://addons/bonekit/preview.tscn -- --show`.
 - Melihat sebagai gambar (cara terbaik menilai gerak, butuh sekitar 250 MB sementara):
 
-```
-godot --path godot --fixed-fps 60 --write-movie /tmp/lihat.avi -- --view=nama
-ffmpeg -ss 5.7 -t 0.7 -i /tmp/lihat.avi -vf "fps=30,scale=640:-1,tile=5x5" -frames:v 1 /tmp/serang.png
-```
+  ```sh
+  godot --path mygame --fixed-fps 60 --write-movie /tmp/view.avi res://addons/bonekit/preview.tscn -- --show
+  ffmpeg -ss 8.2 -t 0.7 -i /tmp/view.avi -vf "fps=30,scale=640:-1,tile=5x5" -frames:v 1 /tmp/attack.png
+  ```
 
-  Perintah pertama mencetak detik mulai tiap gerakan, misalnya `5.7  Attack`; isi `-ss` dengan angka itu dan `-t` dengan lama gerakannya. Gerakan sesudah klip yang panjang mulai lebih lambat, dan rekaman berhenti setelah klip sendiri terakhir selesai. Jangan tutupi jendela Godot selama merekam, nanti gambarnya membeku. Hapus `/tmp/lihat.avi` sesudahnya.
-- Ukur kelancaran: `godot --path godot -- --zoom` (semua tokoh di `godot/characters/` menyerang bersamaan)
+  Perintah pertama mencetak detik mulai tiap gerakan, misalnya `8.2  attack`; isi `-ss` dengan angka itu dan `-t` dengan lama gerakannya. Jangan tutupi jendela Godot selama merekam, nanti gambarnya membeku. Hapus `/tmp/view.avi` sesudahnya.
+- Cek otomatis repo ini: `tests/check.sh`, harus berakhir `ALL OK`. Semua folder di `characters/` dibangun dan dicek, jadi tokoh baru tidak perlu didaftarkan, dan file di `godot/characters/` diperiksa sama dengan hasil bangun dari sumbernya. Folder yang namanya diawali `_` hanya contoh.
+- Ukur kelancaran: `godot --path godot -- --zoom` (semua tokoh di `godot/characters/` menyerang bersamaan).
 
 Periksa di gambar: celah di sambungan, part yang tertutup atau salah urutan, senjata yang menembus tanah, siluet pukulan yang tertutup kepala, dan wajah yang tersenyum saat kesakitan.
 
@@ -342,11 +371,11 @@ Periksa di gambar: celah di sambungan, part yang tertutup atau salah urutan, sen
 
 ## Folder dari versi lama
 
-Datanya diubah dulu dari `character.cfg` menjadi `character.toml`, sekali saja. Gambarnya tidak perlu diubah. Taruh folder lama itu di `characters/nama`, lalu:
+Datanya diubah dulu dari `character.cfg` menjadi `character.toml`, sekali saja. Gambarnya tidak perlu diubah. Dari folder repo ini, untuk folder tokoh lama `hero`:
 
 ```sh
-godot --headless -s tools/to_toml.gd -- characters/nama
-bonekit build characters/nama -o godot/characters
+godot --headless -s tools/to_toml.gd -- hero
+bonekit build hero -o mygame/characters
 ```
 
 Perintah yang sama berlaku untuk folder versi 2 yang masih memakai `character.cfg`. Komentar dan urutannya tetap, dan `character.cfg` boleh dihapus sesudahnya. Di folder versi 1, lari, rem, serang, kena, kalah, dan bangun diambil dari pose bawaan jenis tubuh. File `.scn` dari pembuat lama yang sudah ada di game harus diganti dengan file `.bonekit` yang baru, dan folder `res://karakter/runtime/` dihapus karena isinya sekarang ada di addon; jangan campur versi. Sesudah itu ganti juga alamat `.scn` di scene dan skrip game menjadi `.bonekit`.

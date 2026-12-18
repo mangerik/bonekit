@@ -2,8 +2,11 @@ extends Node2D
 ## Plays with a character and reads its file again whenever that changes, so `bonekit watch` shows at once.
 ##   godot --path <project> res://addons/bonekit/preview.tscn                        every character file of the project
 ##   godot --path <project> res://addons/bonekit/preview.tscn -- <file.bonekit>      one file, inside the project or not
+## With --show after the --, the character plays all its moves by itself and the preview closes, for a recording:
+##   godot --path <project> --write-movie moves.avi --fixed-fps 60 res://addons/bonekit/preview.tscn -- --show
 
 const CharacterFile := preload("character_file.gd")
+const SHARED := [&"attack", &"attack_run", &"attack_air", &"hurt", &"defeated", &"get_up"]
 const KEYS := "arrows walk   Shift run   space jump   X attack   C hurt   V fall, get up   B own moves   Tab next"
 
 var files: PackedStringArray = []
@@ -18,6 +21,8 @@ var _own := 0                  ## which of its own clips B plays next
 
 func _ready() -> void:
 	files = OS.get_cmdline_user_args()
+	var show_moves := files.has("--show")
+	files = PackedStringArray(Array(files).filter(func(a): return a != "--show"))
 	if files.is_empty():
 		files = _all_in("res://")
 	var ground := StaticBody2D.new()
@@ -30,6 +35,8 @@ func _ready() -> void:
 	add_child(layer)
 	text.position = Vector2(16, 12)
 	text.text = "There is no .bonekit file in this project. Build one into it with: bonekit build <folder> -o <project folder>"
+	if show_moves:
+		_show_moves()
 
 
 func _all_in(folder: String) -> PackedStringArray:
@@ -70,6 +77,39 @@ func _show() -> void:
 	text.text = "%s\n%s" % [files[shown].get_file(), KEYS]
 
 
+## Every move once, one after the other.
+func _show_moves() -> void:
+	while who == null:
+		if files.is_empty() or text.text.begins_with(files[shown]):
+			printerr("ERROR: ", text.text)
+			get_tree().quit(1)
+			return
+		await get_tree().process_frame
+	await _move("idle", who.move.bind(0.0), 1.5)
+	await _move("walk", who.move.bind(1.0), 2.0)
+	await _move("run", who.move.bind(1.0, true), 2.0)
+	await _move("brake", who.move.bind(0.0), 1.0)
+	await _move("jump", who.jump, 1.0)
+	await _move("attack", who.attack, 0.5)
+	await _move("hurt", who.hurt, 0.5)
+	await _move("fall", who.defeat, 1.5)
+	await _move("get up", who.revive, 0.5)
+	for clip: StringName in who.actions:
+		if not clip in SHARED:
+			await _move(clip, who.play.bind(clip), 0.3)
+	get_tree().quit()
+
+
+## Lasts at least `seconds`, and until the character is done.
+func _move(label: String, start: Callable, seconds: float) -> void:
+	print("%5.1f  %s" % [Engine.get_physics_frames() / float(Engine.physics_ticks_per_second), label])
+	text.text = label
+	start.call()
+	await get_tree().create_timer(seconds).timeout
+	while not (who.state() in [&"idle", &"walk", &"run", &"defeated"]):
+		await get_tree().process_frame
+
+
 func _height() -> float:
 	return who.get_node("Shape").shape.size.y
 
@@ -94,7 +134,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_C: who.hurt(Vector2(-260.0 * who.facing(), 0.0))
 		KEY_V: who.revive() if who.down else who.defeat()
 		KEY_B:
-			var own := who.actions.keys().filter(func(c): return not c in [&"attack", &"attack_run", &"attack_air", &"hurt", &"defeated", &"get_up"])
+			var own := who.actions.keys().filter(func(c): return not c in SHARED)
 			if own:
 				who.play(own[_own % own.size()])
 				_own += 1

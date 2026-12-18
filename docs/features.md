@@ -148,8 +148,7 @@ In the Inspector: size, walking and running speed, strength of the jump, gravity
 
 ## Tools
 
-- **Preview.** `addons/bonekit/preview.tscn` plays characters in any project and loads them again when their files change.
-- **All movements in a row.** One command plays every movement of a character, and Godot can record it as pictures.
+- **Preview.** `addons/bonekit/preview.tscn` plays characters in any project and loads them again when their files change. With `--show` it plays every movement by itself, ready to be recorded.
 - **Automatic checks.** `tests/check.sh` builds every character and runs more than 140 checks. New characters are checked without registering them.
 - **Smoothness.** Every character attacks at once while the time per frame is measured.
 - **Game conditions.** A scene runs a character at the screen size, speed and jump of a real game.

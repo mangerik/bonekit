@@ -45,6 +45,8 @@ tar -xzf bonekit-macos-arm64.tar.gz
 ./bonekit --version
 ```
 
+With the [GitHub CLI](https://cli.github.com), downloading is one command: `gh release download v0.1.0-alpha.2 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*"`.
+
 If macOS refuses to open a program that you downloaded with a browser, allow it once: `xattr -d com.apple.quarantine bonekit`.
 
 ### 2. Build an example and play with it
@@ -63,9 +65,19 @@ Arrows walk, Shift runs, space jumps, X attacks, Tab switches to the other chara
 
 ### 3. Make your own character and see it in your game
 
-This works in any Godot project. `mygame` stands for its folder.
+This works in any Godot project. `mygame` stands for its folder, the one that holds `project.godot`. If you have no project yet, make an empty one in Godot's Project Manager.
 
-1. Download `bonekit-godot-addon.zip` from the same [releases page](https://github.com/mangerik/bonekit/releases) and unpack it in `mygame`, so that `mygame/addons/bonekit/` exists.
+1. Download `bonekit-godot-addon.zip` from the same [releases page](https://github.com/mangerik/bonekit/releases) and unpack it in `mygame`, so that `mygame/addons/bonekit/` exists. Open the project in Godot and switch on **Bonekit** in Project > Project Settings > Plugins. Without it, Godot passes over `.bonekit` files in silence.
+
+   The same without the editor, which also makes a project out of an empty folder: write this into `mygame/project.godot`, or add the last two lines to the file that is there.
+
+   ```ini
+   config_version=5
+
+   [editor_plugins]
+
+   enabled=PackedStringArray("res://addons/bonekit/plugin.cfg")
+   ```
 2. Make a character and build it into the project:
 
    ```sh
@@ -77,7 +89,7 @@ This works in any Godot project. `mygame` stands for its folder.
 3. Look at it. Arrows, Shift, space and X move it:
 
    ```sh
-   godot --headless --path mygame --import    # once after adding the addon
+   godot --headless --path mygame --import    # once after adding the addon; never ends if project.godot is missing
    godot --path mygame res://addons/bonekit/preview.tscn
    ```
 4. Leave the preview open and let Bonekit build after every save. Change a colour in `hero/drawing.svg`, and the preview shows it about a second later:
@@ -85,7 +97,13 @@ This works in any Godot project. `mygame` stands for its folder.
    ```sh
    bonekit watch hero -o mygame/characters
    ```
-5. To use the character in your scenes, open the project in Godot and switch on **Bonekit** in Project > Project Settings > Plugins. From then on `hero.bonekit` is a scene like any other: drag it above a floor that has a collision shape and press play. The arrow keys work until your own script takes over.
+5. To see every move without touching a key, or to record it:
+
+   ```sh
+   godot --path mygame res://addons/bonekit/preview.tscn -- --show
+   godot --path mygame --write-movie moves.avi --fixed-fps 60 res://addons/bonekit/preview.tscn -- --show
+   ```
+6. Use the character in your scenes. `hero.bonekit` is a scene like any other: drag it above a floor that has a collision shape and press play. The arrow keys work until your own script takes over.
 
 How to draw a character, where the joints go and how to make an attack is in the **[guide](docs/guide.md)**.
 

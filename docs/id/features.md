@@ -164,9 +164,7 @@ Yang bisa diatur di Inspector: ukuran, kecepatan jalan dan lari, kekuatan lompat
 ## Alat bantu
 
 - **Pemeriksaan otomatis.** `tests/check.sh` membangun semua karakter dan menjalankan lebih dari 140 cek. Karakter baru ikut diperiksa tanpa didaftarkan.
-- **Pratinjau.** `addons/bonekit/preview.tscn` memainkan karakter di proyek mana pun dan memuatnya ulang saat filenya berubah.
-- **Penampil gerakan.** Semua gerakan satu karakter dimainkan berurutan dengan satu perintah.
-- **Perekam.** Gerakan bisa direkam menjadi lembar gambar untuk dinilai frame demi frame.
+- **Pratinjau.** `addons/bonekit/preview.tscn` memainkan karakter di proyek mana pun dan memuatnya ulang saat filenya berubah. Dengan `--show`, semua gerakannya dimainkan sendiri dan siap direkam.
 - **Pengukur kelancaran.** Semua karakter menyerang bersamaan sambil waktu per frame dicatat.
 - **Uji kondisi game.** Scene contoh menjalankan karakter pada ukuran layar, kecepatan, dan lompatan sebuah game nyata.
 - **CI.** Setiap perubahan diperiksa otomatis di GitHub, di macOS, Linux, dan Windows.

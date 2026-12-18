@@ -400,6 +400,8 @@ func _fresh_project(paths: PackedStringArray) -> void:
 		"config_version=5\n[editor_plugins]\nenabled=PackedStringArray(\"res://addons/bonekit/plugin.cfg\")\n")
 	FileAccess.open(folder + "/import.gd", FileAccess.WRITE).store_string(FileAccess.get_file_as_string("res://../tests/guest-import.txt"))
 	var i := _godot(["--path", folder, "--import"])
+	var shown := _godot(["--path", folder, "--fixed-fps", "60", "res://addons/bonekit/preview.tscn", "--", "--show"])
+	_expect(shown[0] == 0 and "get up" in shown[1] and not "ERROR" in shown[1], "the preview shows every move there and closes", shown[1])
 	var r := _godot(["--path", folder, "--fixed-fps", "60", "-s", "import.gd"])
 	_expect(r[1].count("GUEST OK") == paths.size() and not "SCRIPT ERROR" in r[1], "a fresh empty project imports the character files, which walk and strike there", i[1] + r[1])
 	_games(folder)

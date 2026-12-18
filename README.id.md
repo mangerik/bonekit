@@ -59,6 +59,8 @@ tar -xzf bonekit-macos-arm64.tar.gz
 ./bonekit --version
 ```
 
+Dengan [GitHub CLI](https://cli.github.com), mengunduhnya cukup satu perintah: `gh release download v0.1.0-alpha.2 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*"`.
+
 Bila macOS menolak membuka program yang diunduh lewat browser, izinkan sekali: `xattr -d com.apple.quarantine bonekit`.
 
 ### 2. Bangun contoh dan mainkan
@@ -77,9 +79,19 @@ Panah untuk jalan, Shift lari, spasi lompat, X serang, Tab ganti karakter. Tombo
 
 ### 3. Buat karakter sendiri dan lihat di game Anda
 
-Cara ini berlaku untuk proyek Godot mana pun. `mygame` adalah folder proyeknya.
+Cara ini berlaku untuk proyek Godot mana pun. `mygame` adalah folder proyeknya, yaitu yang berisi `project.godot`. Bila belum punya proyek, buat yang kosong di Project Manager Godot.
 
-1. Unduh `bonekit-godot-addon.zip` dari [halaman rilis](https://github.com/mangerik/bonekit/releases) yang sama, lalu buka isinya di `mygame`, sehingga ada folder `mygame/addons/bonekit/`.
+1. Unduh `bonekit-godot-addon.zip` dari [halaman rilis](https://github.com/mangerik/bonekit/releases) yang sama, lalu buka isinya di `mygame`, sehingga ada folder `mygame/addons/bonekit/`. Buka proyeknya di Godot dan nyalakan **Bonekit** di Project > Project Settings > Plugins. Tanpa itu, Godot melewati file `.bonekit` tanpa memberi tahu.
+
+   Cara yang sama tanpa editor, yang juga menjadikan folder kosong sebuah proyek: tulis ini di `mygame/project.godot`, atau tambahkan dua baris terakhirnya ke file yang sudah ada.
+
+   ```ini
+   config_version=5
+
+   [editor_plugins]
+
+   enabled=PackedStringArray("res://addons/bonekit/plugin.cfg")
+   ```
 2. Buat karakter dan bangun ke dalam proyek itu:
 
    ```sh
@@ -91,7 +103,7 @@ Cara ini berlaku untuk proyek Godot mana pun. `mygame` adalah folder proyeknya.
 3. Lihat hasilnya. Panah, Shift, spasi, dan X menggerakkannya:
 
    ```sh
-   godot --headless --path mygame --import    # sekali setelah addon ditambahkan
+   godot --headless --path mygame --import    # sekali setelah addon ditambahkan; tidak pernah selesai bila project.godot tidak ada
    godot --path mygame res://addons/bonekit/preview.tscn
    ```
 4. Biarkan pratinjaunya terbuka, dan biarkan Bonekit membangun setiap kali Anda menyimpan. Ubah satu warna di `hero/drawing.svg`, dan pratinjau menampilkannya sekitar satu detik kemudian:
@@ -99,7 +111,13 @@ Cara ini berlaku untuk proyek Godot mana pun. `mygame` adalah folder proyeknya.
    ```sh
    bonekit watch hero -o mygame/characters
    ```
-5. Untuk memakai karakternya di scene, buka proyeknya di Godot dan nyalakan **Bonekit** di Project > Project Settings > Plugins. Sejak itu `hero.bonekit` adalah scene seperti yang lain: seret ke atas lantai yang punya collision, lalu jalankan. Tombol panah berfungsi sampai skrip Anda mengambil alih.
+5. Untuk melihat semua gerakannya tanpa menekan tombol, atau merekamnya:
+
+   ```sh
+   godot --path mygame res://addons/bonekit/preview.tscn -- --show
+   godot --path mygame --write-movie moves.avi --fixed-fps 60 res://addons/bonekit/preview.tscn -- --show
+   ```
+6. Pakai karakternya di scene Anda. `hero.bonekit` adalah scene seperti yang lain: seret ke atas lantai yang punya collision, lalu jalankan. Tombol panah berfungsi sampai skrip Anda mengambil alih.
 
 Cara menggambar karakter, letak sendi, dan cara membuat serangan ada di **[panduan](docs/id/guide.md)**.
 
