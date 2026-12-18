@@ -165,12 +165,13 @@ Yang bisa diatur di Inspector: ukuran, kecepatan jalan dan lari, kekuatan lompat
 
 ## Performa terukur
 
-Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Belum ada angka dari HP dan browser.
+Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap dan cara mengukurnya ada di [pengukuran.md](pengukuran.md). Belum ada angka dari HP.
 
 | Ukuran | Hasil |
 |---|---|
 | Menggambar satu karakter (Raka) | Sekitar 2,2 ms per frame |
-| Empat karakter contoh bersamaan | 0 sampai 1 frame di atas 33 ms selama pengukuran |
+| Empat karakter contoh bersamaan, langsung di Mac | 0 sampai 3 frame di atas 33 ms per pengukuran |
+| Empat karakter contoh bersamaan, di Chrome | 60 frame per detik, tanpa frame di atas 25 ms |
 
 ## Yang belum ada
 
@@ -182,6 +183,6 @@ Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Belum ada ang
 | Mode gerak minimal | Belum ada |
 | Berbalik tanpa cermin | Berbalik arah masih mencerminkan gambar, jadi detail kiri dan kanan ikut tertukar |
 | Engine selain Godot | Belum ada |
-| Pengujian di HP dan browser | Browser sedang diukur. HP belum |
+| Pengujian di HP | Belum. Di browser desktop sudah diukur |
 
 Urutan pengerjaannya ada di [plan.md](plan.md).
