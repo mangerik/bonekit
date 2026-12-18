@@ -24,7 +24,7 @@ Cara memakai tiap fitur dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md). Arah pe
 - **Gambar dari alat mana pun.** Karakter digambar sebagai SVG biasa. Setiap grup di gambar menjadi satu bagian tubuh.
 - **Satu file data.** Titik sendi, urutan tumpuk, kaki, wajah, dan gerakan ditulis di satu file teks, sehingga bisa disimpan dan dibandingkan di git.
 - **Templat siap salin.** Tersedia contoh terkecil yang sudah bisa semua gerakan, ditambah empat karakter lengkap untuk ditiru.
-- **Kesalahan yang jelas.** Build menyebut file, nomor baris, dan nama bagian, tulang, atau klip yang salah, semuanya sekaligus. File lama tidak ditimpa selama masih ada kesalahan. `bonekit check` hanya memeriksa tanpa menulis apa pun.
+- **Kesalahan yang jelas.** Build menyebut file, nomor baris, dan nama bagian, tulang, atau klip yang salah. File lama tidak ditimpa selama masih ada kesalahan. `bonekit check` hanya memeriksa tanpa menulis apa pun.
 - **Build cepat.** Satu karakter dibangun dalam 8 sampai 57 ms di Mac M2 Pro ([pengukuran.md](pengukuran.md#waktu-build-program-rust-dan-pembuat-lama)).
 - **Hasil yang tetap.** Sumber yang sama selalu menghasilkan file yang sama. Mac dan Linux terbukti menulis byte yang identik, dan CI memeriksanya.
 - **Format terbuka.** Isi file karakter dijelaskan di [format.md](format.md) dan tidak memuat apa pun yang khusus Godot.

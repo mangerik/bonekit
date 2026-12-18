@@ -14,7 +14,7 @@ Semua perintah dijalankan dari folder repo ini. Godot dicari di `/opt/homebrew/b
 2. Gambar ulang `drawing.svg`. Tokoh menghadap **kanan**, pandangan tiga perempat.
 3. Isi `character.toml`: titik sendi di `[bones]`, telapak di `[legs]`, urutan tumpuk di `[parts]`, wajah bila ada.
 4. Bangun: `./buat.sh nama`. Hasil: `karakter/nama/nama.bonekit`, yang langsung diimpor Godot.
-5. Bila ada `error:`, baca file, nomor baris, dan nama bagiannya, betulkan, ulangi. Semua kesalahan ditampilkan sekaligus, dan file lama tidak disentuh selama masih ada kesalahan.
+5. Bila ada `error:`, baca file, nomor baris, dan nama bagiannya, betulkan, ulangi. Beberapa kesalahan bisa tampil sekaligus, dan file lama tidak disentuh selama masih ada kesalahan.
 6. Lihat semua gerakannya sebagai gambar (lihat "Memeriksa"), lalu ubah pose. Semua gerakan sudah jalan dari pose bawaan jenis tubuh; pose sendiri membuatnya punya gaya.
 7. Serangan adalah yang paling perlu dibuat khusus: senjata, pose, dan efek tebasan (lihat "Serangan").
 
@@ -40,7 +40,7 @@ karakter-tool/
 
 ```sh
 cargo run --release -- check sumber/kirana                  # hanya mencari kesalahan
-cargo run --release -- build sumber/kirana -o kirana.bonekit
+cargo run --release -- build sumber/kirana -o /tmp/kirana.bonekit
 cargo install --path crates/cli                             # memasang perintah bonekit
 ```
 

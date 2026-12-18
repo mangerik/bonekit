@@ -151,7 +151,7 @@ Rencananya ada di [docs/plan.md](docs/plan.md). Program `bonekit` membaca `drawi
 
 ```sh
 cargo run -- check sumber/_contoh          # periksa satu folder karakter
-cargo run -- build sumber/_contoh -o a.bonekit
+cargo run -- build sumber/_contoh -o /tmp/contoh.bonekit
 cargo test                                 # uji program Rust
 uji/cek.sh                                 # perilaku semua karakter di Godot
 uji/rust.sh                                # bandingkan hasilnya dengan prototipe
