@@ -218,4 +218,4 @@ The example characters Oren, Kirana, Gupala and Raka are drawings, not code, and
 
 ---
 
-This project was called Rive Alt before. Bonekit is independent and not affiliated with Rive.
+Bonekit is independent and not affiliated with Rive.

@@ -223,6 +223,4 @@ Karakter contoh Oren, Kirana, Gupala, dan Raka adalah gambar, bukan kode, dan ti
 
 ---
 
-Proyek ini sebelumnya bernama Rive Alt.
-
 Bonekit adalah proyek mandiri dan tidak berafiliasi dengan Rive.
