@@ -21,7 +21,7 @@ Copyright (c) 2026 mangerik. Raka is the player character of the game Lelembut a
 | Drawing and data | `characters/oren/`, `characters/kirana/`, `characters/gupala/`, `characters/jalak/`, `characters/naga/`, `tests/old-format/` | `characters/raka/` |
 | Built files | `oren.bonekit`, `kirana.bonekit`, `gupala.bonekit`, `jalak.bonekit` and `naga.bonekit` in `godot/characters/` | `godot/characters/raka.bonekit` |
 | Reference data | `tests/reference/oren/`, `tests/reference/kirana/`, `tests/reference/gupala/` | `tests/reference/raka/` |
-| Pictures in the documents | `docs/duel.webp` and everything in `docs/media/` but the picture of Raka | `docs/media/uji-lelembut-keris.png` |
+| Pictures in the documents | `docs/duel.webp` and everything in `docs/media/` but the pictures of Raka | `docs/media/uji-lelembut-keris.png`, and Raka in `docs/media/editor-proof.webp` |
 | Films and pictures of the demo page | Everything in `site/media/` but the files of Raka | `raka.mp4`, `raka.webp` and `face-raka.webp` in `site/media/` |
 
 A file you build from these sources follows the rule of its source. The playable demo and its picture (`site/media/poster.webp`) show all six characters, so Raka's rule applies to him there as well. Your own characters are yours: building them with Bonekit puts no licence on them.
