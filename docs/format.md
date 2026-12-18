@@ -1,0 +1,172 @@
+# Format file karakter Bonekit, versi 1
+
+| | |
+|---|---|
+| Status | Dipakai sejak Tahap 1. Belum dibekukan: sampai kelima karakter acuan lolos, isi versi 1 masih boleh bertambah |
+| Ditulis oleh | `bonekit build` (`crates/core/src/file.rs`) |
+| Dibaca oleh | `addons/bonekit/character_file.gd` untuk Godot 4 |
+| Dokumen terkait | [PRD.md](PRD.md) bagian 7, [plan.md](plan.md) Tahap 1, [acuan.md](acuan.md) |
+
+Satu file `.bonekit` berisi satu karakter lengkap: tulang, mesh dengan bobot, warna, klip, kaki, dan rantai. Isinya tidak memuat apa pun yang khusus Godot, sehingga engine lain bisa membacanya dengan pengurai JSON dan pembaca angka biner biasa.
+
+Dokumen ini punya dua bagian: [file karakter](#file-karakter), yaitu keluaran kompiler, dan [data karakter](#data-karakter-charactertoml), yaitu `character.toml` yang ditulis pengguna.
+
+## File karakter
+
+### Susunan
+
+Semua angka biner memakai urutan little-endian.
+
+| Byte | Isi |
+|---|---|
+| 0 sampai 7 | `BONEKIT` diikuti satu byte nol |
+| 8 sampai 11 | Nomor versi format, u32. Sekarang 1 |
+| 12 sampai 15 | Panjang keterangan dalam byte, u32. Selalu kelipatan 4 |
+| 16 dan seterusnya | Keterangan: satu objek JSON dalam UTF-8, ditambah spasi sampai panjangnya pas |
+| Sesudah keterangan | Blok angka, sampai akhir file |
+
+Angka yang jumlahnya banyak disimpan di blok angka. Keterangan menunjuknya dengan **irisan** `[awal, jumlah]`: `awal` adalah byte pertama dihitung dari awal blok angka dan selalu kelipatan 4, `jumlah` adalah banyaknya nilai (bukan byte). Jenis nilainya selalu sama untuk setiap nama dan tertulis di tabel di bawah.
+
+### Aturan versi
+
+- Pembaca harus menolak file dengan nomor versi yang tidak dikenalnya.
+- Pembaca harus mengabaikan nama di JSON yang tidak dikenalnya. Nama baru yang aman diabaikan boleh ditambahkan tanpa menaikkan versi.
+- Perubahan lain menaikkan nomor versi.
+
+### Satuan dan arah
+
+- Jarak memakai satuan gambar SVG. Sumbu x ke kanan, sumbu y **ke bawah**. Titik nol adalah titik di tanah tepat di bawah karakter (`origin` di data karakter).
+- Karakter menghadap kanan.
+- Sudut memakai derajat, positif searah jarum jam. Waktu memakai detik.
+- `size` adalah ukuran karakter di dunia game. Semua jarak di file ditulis sebelum dikalikan `size`, kecuali `walk_speed`, `run_speed`, dan `jump_speed` yang sudah dalam satuan dunia per detik.
+
+### Isi keterangan
+
+| Nama | Isi |
+|---|---|
+| `name` | Nama karakter, dari nama foldernya |
+| `size` | Ukuran di dunia game |
+| `walk_speed`, `run_speed` | Kecepatan pada ukuran itu: `stride / (duty x cycle) x size` |
+| `jump_speed`, `gravity` | Kekuatan lompat, dan pengali gravitasi |
+| `collision` | Lebar dan tinggi kotak tabrakan yang berdiri di titik nol |
+| `shadow` | `half`: setengah lebar dan setengah tinggi bayangan. `mesh`: bentuknya, dengan titik nol di titik nol karakter |
+| `atlas` | Gambar kecil berisi semua warna, lihat di bawah |
+| `bones` | Daftar tulang, induk selalu lebih dulu: `name`, `parent` (atau `null`), `position` terhadap induknya. Sudut semua tulang saat diam adalah 0 |
+| `skins` | Daftar mesh yang mengikuti tulang, **dari belakang ke depan** |
+| `legs` | Daftar kaki |
+| `chains` | Daftar rantai yang berayun |
+| `gaits` | `walk` dan `run`: `stride` (jarak telapak selama menapak), `cycle` (detik per siklus langkah), `duty` (bagian siklus saat satu kaki menapak), `loops` (siklus per putaran klip) |
+| `channels` | Daftar hal yang bisa digerakkan klip |
+| `lower` | Nama saluran yang tetap mengikuti langkah ketika klip sekali jalan dimainkan sambil bergerak |
+| `clips` | Daftar klip |
+
+### Warna: `atlas`
+
+`width`, `height`, dan `pixels` (irisan u8): RGBA, baris teratas lebih dulu, alpha tidak dikalikan ke warna (bukan premultiplied). Gambarnya dibaca dengan penghalusan linear, tanpa mipmap, dan dengan tepi yang diulang (clamp), karena koordinat gradasi boleh keluar dari 0 sampai 1.
+
+### Mesh
+
+| Nama | Jenis | Isi |
+|---|---|---|
+| `positions` | f32 | x dan y setiap titik. `jumlah` adalah dua kali banyaknya titik |
+| `uvs` | f32 | Koordinat di `atlas`, 0 sampai 1 |
+| `solid` | u8 | 1 di dalam bentuk, 0 di sisi luar tepi halus |
+| `triangles` | u32 | Tiga nomor titik per segitiga. Digambar berurutan: yang belakangan menutupi yang lebih dulu. Arah putarnya tidak tentu |
+
+**Tepi halus.** Setiap bentuk dikelilingi tepi selebar sekitar 2 satuan. `solid` turun dari 1 ke 0 melintasi tepi itu. Penggambar mengubahnya menjadi tepi selebar satu piksel layar di ukuran berapa pun: `alpha = clamp(1 - (1 - solid) / perubahan_solid_per_piksel, 0, 1)`. Contohnya `karakter/runtime/vector.gdshader`.
+
+Mesh di `skins` punya dua nama tambahan:
+
+- `weights`: satu entri per tulang, berisi `bone`, `first`, dan `values` (irisan f32). `values` berlaku untuk titik nomor `first` dan seterusnya; bobot titik lainnya 0. Jumlah bobot setiap titik adalah 1.
+- `parts`: bagian tubuh yang membentuk mesh ini, berurutan. Isinya `name`, `role` (`fill` untuk warna, `line` untuk garis luar), serta `points` dan `triangles` sebagai `[awal, jumlah]` di mesh ini. Penggambar tidak membutuhkannya; gunanya untuk editor dan uji banding.
+
+Bagian yang bersebelahan di tumpukan digabung menjadi satu mesh, supaya jumlah pemanggilan gambar kecil.
+
+### Kaki: `legs`
+
+`name`, `bones` (paha, betis, telapak), `ball` (titik tumpu telapak saat berdiri), `bend` (arah tekuk lutut: -1 atau 1), dan dua kelompok angka langkah, `walk` dan `run`: `phase` (tempat di siklus, 0 sampai 1), `lift` (tinggi ayunan), `roll` (sudut saat tumit naik), `toe` (sudut jari saat mendarat), `heel` (jarak dari titik tumpu ke tumit).
+
+### Rantai: `chains`
+
+`name`, `bones`, `tip` (ujung tulang terakhir), `stiffness`, `damping`, `drag`, dan `limit` (tekukan terbanyak per tulang, dalam radian).
+
+### Saluran: `channels`
+
+| Nama | Isi |
+|---|---|
+| `name` | Nama yang dipakai di klip dan di `lower` |
+| `kind` | `bone`, `leg`, atau `face` |
+| `target` | Nama tulang, kaki, atau nilai wajah |
+| `property` | `rotation`, `position`, `scale`, atau `value` (nilai wajah) |
+| `rest` | Nilai saat tidak ada klip yang menggerakkannya: satu angka, atau `[x, y]` untuk `position`, `scale`, dan `look` |
+
+`position` adalah geseran dari tempat tulang atau telapak saat diam, bukan tempatnya sendiri. Saluran `leg` menggerakkan tujuan telapak; sudut paha dan betis dihitung runtime.
+
+Nilai wajah: `look` (-1 sampai 1, dua arah), `lid` (0 buka, 1 tutup), `lid_bend`, `brow`, `mouth`, dan `pupil`.
+
+### Klip: `clips`
+
+`name`, `length`, `loop`, `tracks`, dan untuk klip sekali jalan juga `action`.
+
+- Klip tanpa `action` adalah gerak dasar: `idle walk run brake crouch rise top fall land`. Saluran yang tidak punya track di sana memakai nilai `rest`.
+- Klip dengan `action` dimainkan di atas gerak dasar dan hanya mengubah saluran yang punya track. Isi `action`: `fade_in`, `fade_out`, `hold` (pose terakhir bertahan), `air` (dibuat untuk di udara), dan khusus serangan `active` (`[mulai, selesai]`) serta `hit` (`[x, y, lebar, tinggi]`).
+
+Isi satu track:
+
+| Nama | Jenis | Isi |
+|---|---|---|
+| `channel` | | Nama saluran |
+| `curve` | | `eased` atau `smooth` |
+| `times` | f32 | Waktu setiap kunci, menaik |
+| `values` | f32 | Satu atau dua angka per kunci, sesuai `rest` saluran itu |
+| `easing` | f32 | Hanya untuk `eased`: satu angka per kunci, berlaku dari kunci itu ke kunci berikutnya |
+
+Sebelum kunci pertama berlaku nilai kunci pertama, sesudah kunci terakhir nilai kunci terakhir.
+
+**`eased`.** Untuk `t` dari 0 sampai 1 di antara dua kunci, nilainya `a + (b - a) x ease(t, e)`:
+
+| `e` | `ease(t, e)` |
+|---|---|
+| `e` > 1 | `t^e`: pelan lalu cepat |
+| 0 < `e` ≤ 1 | `1 - (1 - t)^(1/e)`: cepat lalu pelan. 1 berarti lurus |
+| `e` < 0 | pelan di kedua ujung: `0,5 x (2t)^(-e)` untuk `t` < 0,5, dan `1 - 0,5 x (2 - 2t)^(-e)` selebihnya |
+| 0 | tetap di `a` |
+
+**`smooth`.** Kunci berjarak sama dan cukup rapat. Nilainya mengalir lewat semua kunci dengan kurva Catmull-Rom.
+
+### Hasil yang tetap
+
+Dua build dari sumber yang sama menghasilkan file yang identik byte demi byte di mesin yang sama. File tidak memuat tanggal, nomor versi program, atau lokasi folder. Antarjenis prosesor, angka pecahan boleh berbeda di digit terakhir, karena fungsi sinus dan kosinus bawaan sistem tidak dijamin sama.
+
+## Data karakter: `character.toml`
+
+Isinya sama dengan `character.cfg` yang dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md), ditulis dalam TOML. Bedanya hanya penulisan:
+
+| `character.cfg` | `character.toml` |
+|---|---|
+| `; komentar` | `# komentar` |
+| `Vector2(x, y)` | `[x, y]` |
+| `Rect2(x, y, lebar, tinggi)` | `[x, y, lebar, tinggi]` |
+| `Color(r, g, b, a)` | `[r, g, b, a]`, keempatnya wajib |
+| `{"bones": [...], "ball": Vector2(x, y)}` | `{ bones = [...], ball = [x, y] }` |
+| `hips.pos=...` | `"hips.pos" = ...`. Nama yang memuat titik harus diberi tanda kutip |
+
+File lama diubah sekali dengan perintah berikut. Komentar dan urutannya tetap.
+
+```sh
+godot --headless --path . -s alat/ke_toml.gd -- sumber/nama
+```
+
+Pose bawaan jenis tubuh (`crates/core/src/body/*.toml`) diubah dengan alat yang sama dan ikut tertanam di dalam program.
+
+## Keputusan
+
+| Keputusan | Alasan |
+|---|---|
+| Keterangan JSON ditambah blok angka biner, seperti glTF biner | JSON bisa dibaca di engine mana pun dan mudah diperiksa. Mesh dalam teks akan berkali lipat lebih besar dan lambat dibaca GDScript |
+| Warna disimpan sebagai piksel, bukan sebagai daftar gradasi | Setiap pembaca cukup menempelkan gambar dan tidak perlu menggambar gradasi sendiri |
+| Nilai klip ditulis sebagai geseran dari keadaan diam | Pembaca bebas menyimpan tulang dengan caranya sendiri |
+| Klip gerak dasar hanya memuat saluran yang bergerak | Godot membutuhkan semua saluran di setiap klip, tetapi itu urusan importer Godot |
+| State machine tidak ada di file | Perpindahan gerak sama untuk semua karakter dan milik runtime |
+| Nama dengan titik ditulis dalam tanda kutip di TOML | Tanpa tanda kutip, TOML menganggap `hips.pos` sebagai tabel `hips`, yang bertabrakan dengan saluran `hips` |
+| Hasil build diletakkan di folder sumbernya kecuali ada `-o` | Program ini tidak perlu tahu susunan proyek game |

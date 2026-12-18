@@ -1,0 +1,1095 @@
+//! Checks the data of a character and puts everything together: bones, meshes with weights, legs, chains and clips.
+
+use std::collections::HashMap;
+
+use kurbo::{Line, ParamCurveNearest, Vec2};
+use serde::Deserialize;
+use toml::de::DeTable;
+
+use crate::clips::{self, ACTIONS, Channel, FACE, GAITS, Gait, Kind, LOCOMOTION, Motion};
+use crate::data::{Entry, Section, check, read, section};
+use crate::mesh::{Atlas, Mesh};
+use crate::problem::{At, Log, Source};
+use crate::svg::{Drawing, Layer, Paint, Point, Rgba, color, vec};
+
+/// Size of the squares that bend, in drawing units.
+const CELL: f64 = 10.0;
+const BODIES: [(&str, Source<'static>); 2] = [
+    (
+        "two_legs",
+        Source {
+            name: "two_legs.toml (built in)",
+            text: include_str!("body/two_legs.toml"),
+        },
+    ),
+    (
+        "four_legs",
+        Source {
+            name: "four_legs.toml (built in)",
+            text: include_str!("body/four_legs.toml"),
+        },
+    ),
+];
+const SECTIONS: [&str; 6] = ["character", "bones", "legs", "chains", "parts", "rest"];
+const LATER: [&str; 4] = ["face", "eyes", "face_parts", "effects"];
+const WHITE: Rgba = [1.0; 4];
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Character {
+    body: String,
+    pub origin: Point,
+    #[serde(default = "one")]
+    pub size: f64,
+    #[serde(default = "thousand")]
+    pub jump_speed: f64,
+    #[serde(default = "one")]
+    pub gravity: f64,
+    pub collision: Point,
+    pub shadow: Point,
+    #[serde(default = "ink")]
+    ink: String,
+}
+
+fn one() -> f64 {
+    1.0
+}
+fn thousand() -> f64 {
+    1000.0
+}
+fn ink() -> String {
+    "#3B1426".into()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegData {
+    bones: [String; 3],
+    ball: Point,
+    bend: Option<f64>,
+    phase: Option<f64>,
+    lift: Option<f64>,
+    roll: Option<f64>,
+    toe: Option<f64>,
+    heel: Option<f64>,
+    run_phase: Option<f64>,
+    run_lift: Option<f64>,
+    run_roll: Option<f64>,
+    run_toe: Option<f64>,
+    run_heel: Option<f64>,
+}
+
+#[derive(Deserialize, Clone)]
+struct LegPreset {
+    bend: f64,
+    phase: f64,
+    lift: f64,
+    roll: f64,
+    toe: f64,
+    heel: f64,
+    run_phase: f64,
+    run_lift: f64,
+    run_roll: f64,
+    run_toe: f64,
+    run_heel: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChainData {
+    bones: Vec<String>,
+    tip: Point,
+    #[serde(default = "stiffness")]
+    stiffness: f64,
+    #[serde(default = "damping")]
+    damping: f64,
+    #[serde(default = "drag")]
+    drag: f64,
+    #[serde(default = "limit")]
+    limit: f64,
+}
+
+fn stiffness() -> f64 {
+    150.0
+}
+fn damping() -> f64 {
+    9.0
+}
+fn drag() -> f64 {
+    0.3
+}
+fn limit() -> f64 {
+    0.4
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PartData {
+    art: Option<String>,
+    bone: Option<String>,
+    #[serde(default)]
+    bones: Vec<String>,
+    tip: Option<Point>,
+    bends: Option<Vec<f64>>,
+    blend: Option<Blend>,
+    line_under: Option<String>,
+    #[serde(default)]
+    shift: Point,
+    #[serde(default = "white")]
+    tint: Rgba,
+}
+
+fn white() -> Rgba {
+    WHITE
+}
+
+#[derive(Deserialize)]
+#[serde(untagged, expecting = "a number or a list of numbers")]
+enum Blend {
+    One(f64),
+    Each(Vec<f64>),
+}
+
+#[derive(Deserialize)]
+struct Body {
+    bones: Vec<String>,
+    leg_length: f64,
+    lower: Vec<String>,
+}
+
+pub struct Bone {
+    pub name: String,
+    pub parent: Option<String>,
+    /// In the drawing.
+    pub at: Point,
+}
+
+/// Numbers of one way of stepping.
+#[derive(serde::Serialize)]
+pub struct Step {
+    pub phase: f64,
+    pub lift: f64,
+    pub roll: f64,
+    pub toe: f64,
+    pub heel: f64,
+}
+
+pub struct Leg {
+    pub name: String,
+    pub bones: [String; 3],
+    pub ball: Point,
+    pub bend: f64,
+    pub walk: Step,
+    pub run: Step,
+}
+
+pub struct Chain {
+    pub name: String,
+    pub bones: Vec<String>,
+    pub tip: Point,
+    pub stiffness: f64,
+    pub damping: f64,
+    pub drag: f64,
+    pub limit: f64,
+}
+
+/// A mesh that follows bones. Neighbours in the stack share one.
+#[derive(Default)]
+pub struct Skin {
+    pub mesh: Mesh,
+    /// Bone and one weight per point.
+    pub weights: Vec<(String, Vec<f32>)>,
+    pub parts: Vec<Piece>,
+}
+
+/// Which points and triangles of a skin belong to which part.
+pub struct Piece {
+    pub part: String,
+    pub role: Role,
+    pub points: [usize; 2],
+    pub triangles: [usize; 2],
+}
+
+#[derive(Clone, Copy, PartialEq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    Fill,
+    Line,
+}
+
+/// Settings of a one-shot clip for the character script.
+pub struct Action {
+    pub fade_in: f64,
+    pub fade_out: f64,
+    pub hold: bool,
+    pub air: bool,
+    pub strike: Option<Strike>,
+}
+
+pub struct Strike {
+    pub active: [f64; 2],
+    /// x, y, width and height in the drawing.
+    pub hit: [f64; 4],
+}
+
+pub struct Built {
+    pub character: Character,
+    pub bones: Vec<Bone>,
+    pub atlas: Atlas,
+    pub shadow: Mesh,
+    pub skins: Vec<Skin>,
+    pub legs: Vec<Leg>,
+    pub chains: Vec<Chain>,
+    pub channels: Vec<Channel>,
+    pub gaits: [Gait; 2],
+    pub walk_speed: f64,
+    pub run_speed: f64,
+    pub clips: Vec<(clips::Clip, Option<Action>)>,
+    pub lower: Vec<String>,
+}
+
+type Sections<'a> = Section<Section<Entry<'a>>>;
+
+fn sections<'a>(table: &DeTable<'a>, source: Source<'a>, log: &mut Log) -> Sections<'a> {
+    let mut out = vec![];
+    for (name, entry) in section(table, source) {
+        let Some(inner) = entry.table() else {
+            let text = format!("\"{name}\" stands outside any [section]");
+            log.add(entry.at, text);
+            continue;
+        };
+        // [clip.wave] is a table in a table.
+        if name == "clip" {
+            for (own, entry) in inner {
+                match entry.table() {
+                    Some(t) => out.push((format!("clip.{own}"), t)),
+                    None => log.add(entry.at, "own clips are written as [clip.name]"),
+                }
+            }
+        } else {
+            out.push((name, inner));
+        }
+    }
+    out
+}
+
+fn find<'s, T>(list: &'s [(String, T)], name: &str) -> Option<&'s T> {
+    list.iter().find(|(n, _)| n == name).map(|(_, v)| v)
+}
+
+struct Checked {
+    character: Character,
+    body: Body,
+    presets: Section<LegPreset>,
+    bones: Vec<Bone>,
+    legs: Section<LegData>,
+    chains: Section<ChainData>,
+    parts: Section<PartData>,
+}
+
+struct Checker<'a, 'l> {
+    data: &'l Sections<'a>,
+    source: Source<'a>,
+    log: &'l mut Log,
+    bones: Vec<Bone>,
+}
+
+pub fn build<'a>(
+    table: &DeTable<'a>,
+    source: Source<'a>,
+    doc: &'a roxmltree::Document<'a>,
+    drawing: Source<'a>,
+    log: &mut Log,
+) -> Option<Built> {
+    let data = sections(table, source, log);
+    check_section_names(&data, source, log);
+    let character: Character = {
+        let Some(entry) = section(table, source)
+            .into_iter()
+            .find(|(n, _)| n == "character")
+        else {
+            log.add(source.whole(), "section [character] is missing");
+            return None;
+        };
+        check(&entry.1, "[character]", log)?
+    };
+    let Some((_, preset_source)) = BODIES.iter().copied().find(|b| b.0 == character.body) else {
+        let at = find(&data, "character").and_then(|c| find(c, "body"));
+        let text = format!(
+            "[character] body: \"{}\" is not a body type, use four_legs or two_legs",
+            character.body
+        );
+        log.add(at?.at, text);
+        return None;
+    };
+    let preset_table = DeTable::parse(preset_source.text).expect("the presets are tested");
+    let preset = sections(preset_table.get_ref(), preset_source, log);
+
+    let grain = (0.6 / character.size.max(0.05)).max(1.0);
+    let drawing = Drawing::new(doc, drawing, grain, log);
+    let mut checker = Checker {
+        data: &data,
+        source,
+        log,
+        bones: vec![],
+    };
+    let checked = checker.run(character, &preset_table, preset_source, &drawing)?;
+    if !log.0.is_empty() {
+        return None;
+    }
+    assemble(checked, &data, &preset, source, &drawing, grain, log)
+}
+
+fn check_section_names(data: &Sections, source: Source, log: &mut Log) {
+    for (name, entries) in data {
+        let at = entries.first().map_or(source.whole(), |(_, e)| e.at);
+        if let Some(own) = name.strip_prefix("clip.") {
+            let word = own.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                && !own.starts_with(|c: char| c.is_ascii_digit());
+            let taken = LOCOMOTION.contains(&own)
+                || ACTIONS.contains(&own)
+                || ["air", "hit", ""].contains(&own);
+            if !word || taken {
+                log.add(
+                    at,
+                    format!("[{name}]: \"{own}\" cannot be the name of an own clip"),
+                );
+            }
+        } else if LATER.contains(&&name[..]) {
+            log.add(
+                at,
+                format!("[{name}] is not supported yet, use the Godot builder"),
+            );
+        } else if !SECTIONS.contains(&&name[..])
+            && !LOCOMOTION.contains(&&name[..])
+            && !ACTIONS.contains(&&name[..])
+        {
+            log.add(
+                at,
+                format!("[{name}] is not a known section, own clips are written as [clip.name]"),
+            );
+        }
+    }
+    for name in ["bones", "legs", "parts"] {
+        if find(data, name).is_none() {
+            log.add(source.whole(), format!("section [{name}] is missing"));
+        }
+    }
+}
+
+impl<'a> Checker<'a, '_> {
+    fn entries<T: serde::de::DeserializeOwned>(
+        &mut self,
+        section: &str,
+    ) -> Vec<(String, At<'a>, T)> {
+        let mut out = vec![];
+        for (id, entry) in find(self.data, section).into_iter().flatten() {
+            if let Some(v) = check(entry, &format!("[{section}] {id}"), self.log) {
+                out.push((id.clone(), entry.at, v));
+            }
+        }
+        out
+    }
+
+    fn bones_exist(&mut self, at: At, what: &str, list: &[String]) {
+        if list.is_empty() {
+            self.log.add(at, format!("{what}: bones is empty"));
+        }
+        for id in list {
+            if !self.bones.iter().any(|b| b.name == *id) {
+                self.log
+                    .add(at, format!("{what}: bone \"{id}\" does not exist"));
+            }
+        }
+    }
+
+    fn run(
+        &mut self,
+        character: Character,
+        preset: &toml::Spanned<DeTable<'a>>,
+        preset_source: Source<'a>,
+        drawing: &Drawing,
+    ) -> Option<Checked> {
+        let preset = section(preset.get_ref(), preset_source);
+        let body_entry = find(&preset, "body")?;
+        let body: Body = read(body_entry).expect("the presets are tested");
+        let presets: Section<LegPreset> = find(&body_entry.table()?, "legs")?
+            .table()?
+            .iter()
+            .map(|(id, e)| (id.clone(), read(e).expect("the presets are tested")))
+            .collect();
+        let whole = self.source.whole();
+        let kind = &character.body;
+
+        for (id, at, (parent, joint)) in self.entries::<(String, Point)>("bones") {
+            if !parent.is_empty() && !self.bones.iter().any(|b| b.name == parent) {
+                let text =
+                    format!("bone \"{id}\": parent \"{parent}\" is missing or listed after it");
+                self.log.add(at, text);
+            }
+            self.bones.push(Bone {
+                name: id,
+                parent: (!parent.is_empty()).then_some(parent),
+                at: joint,
+            });
+        }
+        for id in &body.bones {
+            if !self.bones.iter().any(|b| b.name == *id) {
+                let text = format!("bone \"{id}\" is missing, every {kind} character needs it");
+                self.log.add(whole, text);
+            }
+        }
+
+        let mut legs = vec![];
+        let names: Vec<&str> = presets.iter().map(|(n, _)| &n[..]).collect();
+        for (id, at, leg) in self.entries::<LegData>("legs") {
+            if !names.contains(&&id[..]) {
+                let text = format!("[legs] \"{id}\" is not a leg of a {kind} body");
+                self.log.add(at, text);
+                continue;
+            }
+            self.bones_exist(at, &format!("[legs] {id}"), &leg.bones);
+            legs.push((id, leg));
+        }
+        for id in &names {
+            if find(self.data, "legs").is_some_and(|l| find(l, id).is_none()) {
+                let has = names.join(", ");
+                let text = format!("[legs] \"{id}\" is missing, a {kind} body has {has}");
+                self.log.add(whole, text);
+            }
+        }
+
+        let mut chains = vec![];
+        for (id, at, chain) in self.entries::<ChainData>("chains") {
+            if self.bones.iter().any(|b| b.name == id) {
+                self.log
+                    .add(at, format!("[chains] \"{id}\" has the same name as a bone"));
+            }
+            self.bones_exist(at, &format!("[chains] {id}"), &chain.bones);
+            chains.push((id, chain));
+        }
+
+        let mut parts = vec![];
+        for (id, at, part) in self.entries::<PartData>("parts") {
+            self.part(at, &id, &part, drawing);
+            parts.push((id, part));
+        }
+        if color(&character.ink).is_none() {
+            let at = find(self.data, "character").and_then(|c| find(c, "ink"));
+            let text = format!(
+                "[character] ink: \"{}\" is not a #RRGGBB value",
+                character.ink
+            );
+            self.log.add(at.map_or(whole, |e| e.at), text);
+        }
+        Some(Checked {
+            character,
+            body,
+            presets,
+            bones: std::mem::take(&mut self.bones),
+            legs,
+            chains,
+            parts,
+        })
+    }
+
+    fn part(&mut self, at: At, id: &str, part: &PartData, drawing: &Drawing) {
+        let what = format!("[parts] {id}");
+        let art = part.art.as_deref().unwrap_or(id);
+        if !drawing.has(art) {
+            let text = format!("{what}: the drawing has no <g id=\"{art}\">");
+            self.log.add(at, text);
+        }
+        if let Some(other) = &part.line_under
+            && find(self.data, "parts").is_none_or(|p| find(p, other).is_none())
+        {
+            let text = format!("{what}: line_under \"{other}\" is not in [parts]");
+            self.log.add(at, text);
+        }
+        if let Some(bone) = &part.bone {
+            if !part.bones.is_empty() {
+                self.log.add(
+                    at,
+                    format!("{what}: give either bone = \"...\" or bones = [...]"),
+                );
+            }
+            self.bones_exist(at, &what, std::slice::from_ref(bone));
+            return;
+        }
+        if part.bones.is_empty() {
+            self.log.add(
+                at,
+                format!("{what}: give either bone = \"...\" or bones = [...]"),
+            );
+            return;
+        }
+        self.bones_exist(at, &what, &part.bones);
+        let joints = part.bones.len() - 1;
+        match (&part.bends, part.tip, &part.blend) {
+            (Some(_), Some(_), _) | (None, None, _) => self.log.add(
+                at,
+                format!(
+                    "{what}: a part with bones = [...] needs tip = [x, y], or bends = [y, ...] for limbs drawn upright"
+                ),
+            ),
+            (None, Some(_), Some(Blend::One(_))) => {}
+            (None, Some(_), _) => self
+                .log
+                .add(at, format!("{what}: blend must be one number")),
+            (Some(bends), None, Some(Blend::Each(blend)))
+                if bends.len() == joints && blend.len() == joints => {}
+            (Some(_), None, _) => self.log.add(
+                at,
+                format!("{what}: bends and blend need {joints} numbers each, one per joint between its bones"),
+            ),
+        }
+    }
+}
+
+// --- putting it together -----------------------------------------------------
+
+fn assemble<'a>(
+    c: Checked,
+    data: &Sections<'a>,
+    preset: &Sections<'a>,
+    source: Source<'a>,
+    drawing: &Drawing,
+    grain: f64,
+    log: &mut Log,
+) -> Option<Built> {
+    let mut atlas = Atlas::default();
+    let shadow = shadow(c.character.shadow, grain, &mut atlas);
+    let joints: HashMap<&str, Point> = c.bones.iter().map(|b| (&b.name[..], b.at)).collect();
+    let skins = skins(&c, &joints, drawing, grain, &mut atlas, log);
+
+    let length: f64 = c
+        .legs
+        .iter()
+        .map(|(_, leg)| leg.ball[1] - joints[&leg.bones[0][..]][1])
+        .sum::<f64>()
+        / c.legs.len() as f64;
+    let leg_scale = length / c.body.leg_length;
+    let mut channels = channels(&c);
+    let chain_bones: Vec<_> = c
+        .chains
+        .iter()
+        .map(|(id, chain)| (id.clone(), chain.bones.clone()))
+        .collect();
+    rest(data, &chain_bones, &mut channels, log);
+
+    let mut merged: Section<Section<Motion>> = vec![];
+    let own = data.iter().filter(|(n, _)| n.starts_with("clip."));
+    let names = LOCOMOTION.iter().chain(&ACTIONS).copied();
+    for clip in names.chain(own.map(|(n, _)| &n[..])) {
+        let mine = find(data, clip);
+        let theirs = find(preset, clip);
+        if ACTIONS.contains(&clip) && mine.is_none_or(|m| m.is_empty()) && theirs.is_none() {
+            continue;
+        }
+        let motions = merge(clip, mine, theirs, data, &chain_bones, leg_scale);
+        for (channel, _) in &motions {
+            let Some((bone, property)) = channel.rsplit_once('.') else {
+                continue;
+            };
+            if joints.contains_key(bone)
+                && (property == "pos" || property == "scale")
+                && !channels.iter().any(|c| c.name == *channel)
+            {
+                let (property, rest) = match property {
+                    "pos" => ("position", 0.0),
+                    _ => ("scale", 1.0),
+                };
+                channels.push(Channel {
+                    name: channel.clone(),
+                    kind: Kind::Bone,
+                    target: bone.into(),
+                    property,
+                    size: 2,
+                    rest: [rest; 2],
+                });
+            }
+        }
+        merged.push((clip.trim_start_matches("clip.").into(), motions));
+    }
+
+    let gaits = [
+        gait(GAITS[0], &merged, source, log),
+        gait(GAITS[1], &merged, source, log),
+    ];
+    let rig = clips::Rig {
+        channels: &channels,
+        chains: &chain_bones,
+    };
+    let mut clips = vec![];
+    for (clip, motions) in &merged {
+        let steps = GAITS.iter().position(|g| g == clip).map(|i| &gaits[i]);
+        let length = match steps {
+            Some(Some(g)) => g.cycle * g.loops,
+            Some(None) => continue,
+            None => number(clip, motions, "length", clips::usual_length(clip), log),
+        };
+        let action = (!LOCOMOTION.contains(&&clip[..]))
+            .then(|| action(clip, motions, length, &c.character, source, log));
+        let gait = steps.and_then(|g| g.as_ref());
+        clips.push((clips::build(clip, length, gait, motions, &rig, log), action));
+    }
+    let [Some(walk), Some(run)] = gaits else {
+        return None;
+    };
+    let speed = |g: &Gait| g.stride / (g.duty * g.cycle) * c.character.size;
+    let (walk_speed, run_speed) = (speed(&walk), speed(&run));
+    if run_speed <= walk_speed {
+        let at = find(data, "run").and_then(|r| r.first());
+        log.add(
+            at.map_or(source.whole(), |(_, e)| e.at),
+            "[run] comes out slower than [walk], raise its stride or lower its cycle or duty",
+        );
+    }
+
+    Some(Built {
+        legs: legs(c.legs, &c.presets, leg_scale),
+        chains: c
+            .chains
+            .into_iter()
+            .map(|(name, d)| Chain {
+                name,
+                bones: d.bones,
+                tip: d.tip,
+                stiffness: d.stiffness,
+                damping: d.damping,
+                drag: d.drag,
+                limit: d.limit,
+            })
+            .collect(),
+        character: c.character,
+        bones: c.bones,
+        atlas,
+        shadow,
+        skins,
+        channels,
+        gaits: [walk, run],
+        walk_speed,
+        run_speed,
+        clips,
+        lower: c.body.lower,
+    })
+}
+
+fn shadow(half: Point, grain: f64, atlas: &mut Atlas) -> Mesh {
+    let ring = (0..64)
+        .map(|i| {
+            let p = Vec2::from_angle(std::f64::consts::TAU * f64::from(i) / 64.0);
+            // Nudged to lie a little ahead of the feet and deeper than them.
+            [p.x * half[0] + 5.0, p.y * half[1] + 2.0]
+        })
+        .collect();
+    let layer = Layer {
+        areas: vec![vec![ring]],
+        paint: Paint::Solid(color("#21203D").unwrap()),
+        alpha: 0.38,
+    };
+    let mut mesh = Mesh::default();
+    mesh.add(&layer, WHITE, 0.0, grain, atlas);
+    mesh
+}
+
+fn skins(
+    c: &Checked,
+    joints: &HashMap<&str, Point>,
+    drawing: &Drawing,
+    grain: f64,
+    atlas: &mut Atlas,
+    log: &mut Log,
+) -> Vec<Skin> {
+    // Parts are stacked in the order of the file, each outline right behind its part or behind another one.
+    let mut order: Vec<(&str, Role)> = vec![];
+    for (id, part) in &c.parts {
+        if drawing.has_outline(part.art.as_ref().unwrap_or(id)) {
+            let under = order
+                .iter()
+                .position(|o| Some(o.0) == part.line_under.as_deref());
+            order.insert(under.unwrap_or(order.len()), (id, Role::Line));
+        }
+        order.push((id, Role::Fill));
+    }
+    let ink = color(&c.character.ink).unwrap_or(WHITE);
+    let mut group = Skin::default();
+    for (id, role) in order {
+        let part = find(&c.parts, id).expect("ordered from the parts");
+        let art = part.art.as_deref().unwrap_or(id);
+        let layers = match role {
+            Role::Fill => drawing.layers(art, log),
+            Role::Line => vec![Layer {
+                areas: drawing.outline(art, 0.0, log),
+                paint: Paint::Solid(ink),
+                alpha: 1.0,
+            }],
+        };
+        let bones: Vec<&str> = match &part.bone {
+            Some(bone) => vec![bone],
+            None => part.bones.iter().map(|b| &b[..]).collect(),
+        };
+        let cell = if bones.len() > 1 { CELL } else { 0.0 };
+        let (first, first_triangle) = (group.mesh.points.len(), group.mesh.triangles.len());
+        for layer in &layers {
+            group.mesh.add(layer, part.tint, cell, grain, atlas);
+        }
+        let last = group.mesh.points.len();
+        let weigh = weights(part, &bones, joints);
+        for (i, bone) in bones.iter().enumerate() {
+            if !group.weights.iter().any(|w| w.0 == *bone) {
+                group.weights.push((bone.to_string(), vec![]));
+            }
+            let w = group.weights.iter_mut().find(|w| w.0 == *bone).unwrap();
+            // The parts before this one do not follow this bone.
+            w.1.resize(first, 0.0);
+            w.1.extend(
+                group.mesh.anchors[first..]
+                    .iter()
+                    .map(|a| weigh(*a)[i] as f32),
+            );
+        }
+        for p in &mut group.mesh.points[first..] {
+            *p = [p[0] + part.shift[0], p[1] + part.shift[1]];
+        }
+        group.parts.push(Piece {
+            part: id.into(),
+            role,
+            points: [first, last - first],
+            triangles: [first_triangle, group.mesh.triangles.len() - first_triangle],
+        });
+    }
+    for w in &mut group.weights {
+        w.1.resize(group.mesh.points.len(), 0.0);
+    }
+    vec![group]
+}
+
+type Weigh = Box<dyn Fn(Point) -> Vec<f64>>;
+
+fn weights(part: &PartData, bones: &[&str], joints: &HashMap<&str, Point>) -> Weigh {
+    if let (Some(bends), Some(Blend::Each(blend))) = (&part.bends, &part.blend) {
+        // Limbs drawn upright bend at fixed heights, so thigh, shin and foot each stay whole.
+        let joints: Vec<_> = bends.iter().copied().zip(blend.iter().copied()).collect();
+        return Box::new(move |p| {
+            let mut passed = vec![1.0];
+            for (y, blend) in &joints {
+                let before = passed[passed.len() - 1];
+                passed.push(smoothstep(y - blend, y + blend, p[1]).min(before));
+            }
+            shares(&passed)
+        });
+    }
+    let (Some(tip), Some(Blend::One(radius))) = (part.tip, &part.blend) else {
+        return Box::new(|_| vec![1.0]);
+    };
+    let mut line: Vec<Vec2> = bones.iter().map(|b| vec(joints[b])).collect();
+    line.push(vec(tip));
+    for p in &mut line {
+        *p -= vec(part.shift);
+    }
+    let radius = *radius;
+    Box::new(move |p| {
+        // How far along the chain the nearest point of it lies.
+        let p = kurbo::Point::from((p[0], p[1]));
+        let (mut best, mut along, mut start) = (f64::INFINITY, 0.0, 0.0);
+        let mut starts = vec![];
+        for ends in line.windows(2) {
+            starts.push(start);
+            let bone = Line::new(ends[0].to_point(), ends[1].to_point());
+            let near = bone.nearest(p, 1e-6);
+            let length = (ends[1] - ends[0]).hypot();
+            if near.distance_sq < best {
+                best = near.distance_sq;
+                along = start + near.t * length;
+            }
+            start += length;
+        }
+        let passed: Vec<f64> = starts
+            .iter()
+            .enumerate()
+            .map(|(i, s)| match i {
+                0 => 1.0,
+                _ => smoothstep(s - radius, s + radius, along),
+            })
+            .collect();
+        shares(&passed)
+    })
+}
+
+/// From how far a point has passed each joint to one weight per bone: what passes this joint but not the next.
+fn shares(passed: &[f64]) -> Vec<f64> {
+    let next = |i: usize| passed.get(i + 1).copied().unwrap_or(0.0);
+    passed
+        .iter()
+        .enumerate()
+        .map(|(i, p)| p - next(i))
+        .collect()
+}
+
+fn smoothstep(from: f64, to: f64, x: f64) -> f64 {
+    if from == to {
+        return if x < from { 0.0 } else { 1.0 };
+    }
+    let t = ((x - from) / (to - from)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn legs(data: Section<LegData>, presets: &Section<LegPreset>, scale: f64) -> Vec<Leg> {
+    data.into_iter()
+        .map(|(name, d)| {
+            let p = find(presets, &name).expect("checked").clone();
+            Leg {
+                name,
+                bones: d.bones,
+                ball: d.ball,
+                bend: d.bend.unwrap_or(p.bend),
+                walk: Step {
+                    phase: d.phase.unwrap_or(p.phase),
+                    lift: d.lift.unwrap_or(p.lift * scale),
+                    roll: d.roll.unwrap_or(p.roll),
+                    toe: d.toe.unwrap_or(p.toe),
+                    heel: d.heel.unwrap_or(p.heel),
+                },
+                run: Step {
+                    phase: d.run_phase.unwrap_or(p.run_phase),
+                    lift: d.run_lift.unwrap_or(p.run_lift * scale),
+                    roll: d.run_roll.unwrap_or(p.run_roll),
+                    toe: d.run_toe.unwrap_or(p.run_toe),
+                    heel: d.run_heel.unwrap_or(p.run_heel),
+                },
+            }
+        })
+        .collect()
+}
+
+// --- channels and clips ------------------------------------------------------
+
+fn channels(c: &Checked) -> Vec<Channel> {
+    let mut out = vec![];
+    let mut add = |name: String, kind, target: &str, property, size, rest| {
+        out.push(Channel {
+            name,
+            kind,
+            target: target.into(),
+            property,
+            size,
+            rest,
+        });
+    };
+    for (id, _) in &c.legs {
+        add(format!("{id}.foot"), Kind::Leg, id, "position", 2, [0.0; 2]);
+        add(format!("{id}.roll"), Kind::Leg, id, "rotation", 1, [0.0; 2]);
+        add(format!("{id}.scale"), Kind::Leg, id, "scale", 2, [1.0; 2]);
+    }
+    for b in &c.bones {
+        add(b.name.clone(), Kind::Bone, &b.name, "rotation", 1, [0.0; 2]);
+    }
+    for (name, size, rest) in FACE {
+        add(name.into(), Kind::Face, name, "value", size, rest);
+    }
+    out
+}
+
+/// Applies the section [rest] to the resting values.
+fn rest(
+    data: &Sections,
+    chains: &[(String, Vec<String>)],
+    channels: &mut [Channel],
+    log: &mut Log,
+) {
+    for (name, entry) in find(data, "rest").into_iter().flatten() {
+        let mut set = |id: &str, value: Option<Point>| {
+            if let Some(c) = channels.iter_mut().find(|c| c.name == id)
+                && let Some(value) = value
+            {
+                c.rest = value;
+                return true;
+            }
+            false
+        };
+        if let Some(bones) = find(chains, name) {
+            match read::<Vec<f64>>(entry).filter(|l| l.len() == bones.len()) {
+                Some(list) => {
+                    for (bone, x) in bones.iter().zip(list) {
+                        set(bone, Some([x, 0.0]));
+                    }
+                }
+                None => {
+                    let n = bones.len();
+                    log.add(
+                        entry.at,
+                        format!("[rest] {name}: needs {n} numbers, one per bone"),
+                    );
+                }
+            }
+            continue;
+        }
+        let value = read::<f64>(entry)
+            .map(|x| [x, 0.0])
+            .or(read::<Point>(entry));
+        if !set(name, value) {
+            log.add(
+                entry.at,
+                format!("[rest] {name}: no such bone, chain or face value"),
+            );
+        }
+    }
+}
+
+/// What a clip moves: the preset of the body, the sway of chains, and over both what the character itself says.
+fn merge<'a>(
+    clip: &str,
+    mine: Option<&Section<Entry<'a>>>,
+    preset: Option<&Section<Entry<'a>>>,
+    data: &Sections<'a>,
+    chains: &[(String, Vec<String>)],
+    leg_scale: f64,
+) -> Section<Motion<'a>> {
+    let fresh = mine
+        .and_then(|m| find(m, "fresh"))
+        .and_then(read::<bool>)
+        .unwrap_or(false);
+    let mut out: Section<Motion> = vec![];
+    for (channel, entry) in preset.filter(|_| !fresh).into_iter().flatten() {
+        // Distances in a preset were measured on one leg length; other characters get them in proportion.
+        let distance = channel.ends_with(".pos") || channel.ends_with(".foot");
+        let stride = GAITS.contains(&clip) && channel == "stride";
+        let scale = if distance || stride { leg_scale } else { 1.0 };
+        let entry = entry.clone();
+        out.push((channel.clone(), Motion::Written { entry, scale }));
+    }
+    let written = |e: &Entry<'a>| Motion::Written {
+        entry: e.clone(),
+        scale: 1.0,
+    };
+    // Anything that hangs sways a little even when the character file does not say how.
+    for (chain, _) in chains {
+        let sway = |amount, delay| Motion::Sway { amount, delay };
+        let motion = match clip {
+            "idle" => sway([2.0, 2.0], 0.1),
+            "walk" => sway([6.0, 4.0], 0.12),
+            "run" => find(data, "walk")
+                .and_then(|w| find(w, chain))
+                .map_or(sway([9.0, 5.0], 0.12), written),
+            _ => continue,
+        };
+        out.push((chain.clone(), motion));
+    }
+    for (channel, entry) in mine.into_iter().flatten() {
+        match out.iter_mut().find(|(n, _)| n == channel) {
+            Some(old) => old.1 = written(entry),
+            None => out.push((channel.clone(), written(entry))),
+        }
+    }
+    out
+}
+
+fn written<'m, 'a>(motions: &'m Section<Motion<'a>>, name: &str) -> Option<(&'m Entry<'a>, f64)> {
+    match find(motions, name)? {
+        Motion::Written { entry, scale } => Some((entry, *scale)),
+        Motion::Sway { .. } => None,
+    }
+}
+
+fn number(clip: &str, motions: &Section<Motion>, name: &str, default: f64, log: &mut Log) -> f64 {
+    let Some((entry, scale)) = written(motions, name) else {
+        return default;
+    };
+    match read::<f64>(entry) {
+        Some(x) if x >= 0.0 => x * scale,
+        _ => {
+            log.add(
+                entry.at,
+                format!(
+                    "{} {name} must be a number of at least 0",
+                    clips::section(clip)
+                ),
+            );
+            default
+        }
+    }
+}
+
+fn gait(
+    clip: &str,
+    merged: &Section<Section<Motion>>,
+    source: Source,
+    log: &mut Log,
+) -> Option<Gait> {
+    let motions = find(merged, clip)?;
+    let mut get = |name| {
+        let x = number(clip, motions, name, 0.0, log);
+        if x <= 0.0 {
+            let at = written(motions, name).map_or(source.whole(), |(e, _)| e.at);
+            log.add(at, format!("[{clip}] {name} must be a number above 0"));
+            return None;
+        }
+        Some(x)
+    };
+    let g = Gait {
+        stride: get("stride")?,
+        cycle: get("cycle")?,
+        duty: get("duty")?,
+        loops: get("loops")?,
+    };
+    if g.duty >= 1.0 || g.loops < 1.0 {
+        let wrong = if g.duty >= 1.0 { "duty" } else { "loops" };
+        let at = written(motions, wrong).map_or(source.whole(), |(e, _)| e.at);
+        log.add(
+            at,
+            format!("[{clip}] needs duty below 1 and loops of at least 1"),
+        );
+        return None;
+    }
+    Some(g)
+}
+
+fn action(
+    clip: &str,
+    motions: &Section<Motion>,
+    length: f64,
+    character: &Character,
+    source: Source,
+    log: &mut Log,
+) -> Action {
+    let mut out = Action {
+        fade_in: number(clip, motions, "fade_in", 0.06, log),
+        fade_out: number(clip, motions, "fade_out", 0.15, log),
+        hold: clip == "defeated",
+        air: clip == "attack_air",
+        strike: None,
+    };
+    if !clip.starts_with("attack") || !ACTIONS.contains(&clip) {
+        return out;
+    }
+    let active = written(motions, "active").map(|a| a.0);
+    let Some(span) = active
+        .and_then(read::<[f64; 2]>)
+        .filter(|a| a[0] < a[1] && a[1] <= length)
+    else {
+        log.add(
+            active.map_or(source.whole(), |e| e.at),
+            format!("[{clip}] active must be [start, end] in seconds, within its {length:.2} s"),
+        );
+        return out;
+    };
+    let [w, h] = character.collision;
+    let mut hit = [
+        character.origin[0] + w * 0.3,
+        character.origin[1] - h * 0.85,
+        w * 0.4 + h * 0.35,
+        h * 0.75,
+    ];
+    if let Some((entry, _)) = written(motions, "hit") {
+        match read(entry) {
+            Some(own) => hit = own,
+            None => log.add(
+                entry.at,
+                format!("[{clip}] hit must be [x, y, width, height] in the drawing"),
+            ),
+        }
+    }
+    out.strike = Some(Strike { active: span, hit });
+    out
+}

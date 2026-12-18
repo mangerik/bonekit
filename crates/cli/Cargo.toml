@@ -2,8 +2,12 @@
 name = "bonekit-cli"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 
 [[bin]]
 name = "bonekit"
 path = "src/main.rs"
+
+[dependencies]
+bonekit-core = { version = "0.0.0", path = "../core" }

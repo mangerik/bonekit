@@ -2,4 +2,15 @@
 name = "bonekit-core"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 publish.workspace = true
+
+[dependencies]
+earcut = "0.4.12"
+i_overlay = "9.3.0"
+kurbo = "0.13.2"
+roxmltree = "0.21.3"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+svgtypes = "0.16.2"
+toml = { version = "1.2.3", default-features = false, features = ["parse", "preserve_order", "serde", "std"] }

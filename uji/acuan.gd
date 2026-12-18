@@ -276,49 +276,53 @@ func _gap(a: String, b: String) -> float:
 
 const CELL := Vector2i(270, 230)
 
-## One sheet per character: each clip at its start, one third, two thirds and its end.
 func _pictures(to: String) -> void:
 	for id: String in CAST:
-		var b := _builder(id, false)
-		var who: VectorCharacter = b.cast
-		root.remove_child(who)
-		var player: AnimationPlayer = who.get_node("AnimationPlayer")
-		var clips := _sorted(player.get_animation_list())
-		var view := SubViewport.new()
-		view.size = CELL
-		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-		root.add_child(view)
-		var paper := ColorRect.new()
-		paper.color = Color("e9eef2")
-		paper.size = CELL
-		view.add_child(paper)
-		view.add_child(who)
-		var label := Label.new()
-		label.position = Vector2(6, 2)
-		label.add_theme_color_override("font_color", Color("21203d"))
-		label.add_theme_font_size_override("font_size", 14)
-		view.add_child(label)
-		# Sized by the drawing itself, with room for poses that reach outside it.
-		var box := Rect2()
-		for poly: Polygon2D in b.nodes.values().filter(func(n): return n.get_parent() == b.skin):
-			for p in poly.polygon:
-				box = box.expand(p * who.size)
-		var fit := minf(CELL.x * 0.66 / box.size.x, CELL.y * 0.66 / box.size.y)
-		who.scale = Vector2.ONE * fit
-		who.position = Vector2(CELL.x * 0.47 - box.get_center().x * fit, CELL.y * 0.93)
-		var sheet := Image.create(CELL.x * 8, CELL.y * ceili(clips.size() / 2.0), false, Image.FORMAT_RGBA8)
-		sheet.fill(Color.WHITE)
-		for i in clips.size():
-			for j in 4:
-				var t := player.get_animation(clips[i]).length * j / 3.0
-				_pose(who, clips[i], t)
-				label.text = "%s  %.2f" % [clips[i], t]
-				await process_frame
-				await RenderingServer.frame_post_draw
-				var shot := view.get_texture().get_image()
-				shot.convert(Image.FORMAT_RGBA8)
-				sheet.blit_rect(shot, Rect2i(Vector2i.ZERO, CELL), Vector2i(CELL.x * (j + 4 * (i % 2)), CELL.y * (i / 2)))
+		var sheet := await _sheet(_builder(id, false))
 		DirAccess.make_dir_recursive_absolute(to + "/" + id)
 		sheet.save_webp("%s/%s/gambar.webp" % [to, id], true, 0.8)
-		view.free()
-		b.free()
+
+
+## One sheet per character: each clip at its start, one third, two thirds and its end.
+func _sheet(b: Object) -> Image:
+	var who: VectorCharacter = b.cast
+	root.remove_child(who)
+	var player: AnimationPlayer = who.get_node("AnimationPlayer")
+	var clips := _sorted(player.get_animation_list())
+	var view := SubViewport.new()
+	view.size = CELL
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var paper := ColorRect.new()
+	paper.color = Color("e9eef2")
+	paper.size = CELL
+	view.add_child(paper)
+	view.add_child(who)
+	var label := Label.new()
+	label.position = Vector2(6, 2)
+	label.add_theme_color_override("font_color", Color("21203d"))
+	label.add_theme_font_size_override("font_size", 14)
+	view.add_child(label)
+	# Sized by the drawing itself, with room for poses that reach outside it.
+	var box := Rect2()
+	for poly: Polygon2D in b.nodes.values().filter(func(n): return n.get_parent() == b.skin):
+		for p in poly.polygon:
+			box = box.expand(p * who.size)
+	var fit := minf(CELL.x * 0.66 / box.size.x, CELL.y * 0.66 / box.size.y)
+	who.scale = Vector2.ONE * fit
+	who.position = Vector2(CELL.x * 0.47 - box.get_center().x * fit, CELL.y * 0.93)
+	var sheet := Image.create(CELL.x * 8, CELL.y * ceili(clips.size() / 2.0), false, Image.FORMAT_RGBA8)
+	sheet.fill(Color.WHITE)
+	for i in clips.size():
+		for j in 4:
+			var t := player.get_animation(clips[i]).length * j / 3.0
+			_pose(who, clips[i], t)
+			label.text = "%s  %.2f" % [clips[i], t]
+			await process_frame
+			await RenderingServer.frame_post_draw
+			var shot := view.get_texture().get_image()
+			shot.convert(Image.FORMAT_RGBA8)
+			sheet.blit_rect(shot, Rect2i(Vector2i.ZERO, CELL), Vector2i(CELL.x * (j + 4 * (i % 2)), CELL.y * (i / 2)))
+	view.free()
+	b.free()
+	return sheet

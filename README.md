@@ -111,6 +111,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [CAR
 |---|---|
 | [CARA-PAKAI.md](CARA-PAKAI.md) | Panduan lengkap membuat dan memakai karakter |
 | [docs/fitur.md](docs/fitur.md) | Daftar semua fitur dan yang belum ada |
+| [docs/format.md](docs/format.md) | Format file karakter dan data karakter versi Rust |
 | [docs/PRD.md](docs/PRD.md) | Tujuan produk dan arah versi Rust |
 | [docs/plan.md](docs/plan.md) | Tahap pengembangan |
 
@@ -124,7 +125,8 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [CAR
 | `demo/` | Scene demo |
 | `uji/` | Pemeriksaan otomatis |
 | `acuan/` | Hasil prototipe sebagai pembanding untuk versi Rust, lihat [docs/acuan.md](docs/acuan.md) |
-| `crates/` | Versi Rust, masih kerangka kosong: `core` (pustaka) dan `cli` (program) |
+| `crates/` | Kompiler Rust yang akan menggantikan `alat/`: `core` (pustaka) dan `cli` (program `bonekit`) |
+| `addons/bonekit/` | Importer Godot untuk file karakter buatan `bonekit` |
 | `eksperimen/` | Percobaan sekali pakai, bukan bagian dari alat |
 | `docs/` | Dokumentasi: daftar fitur, PRD, dan rencana pengembangan |
 | `video/` | Video dan gambar contoh |
@@ -141,13 +143,17 @@ Angka kecepatan di browser dan di Mac, beserta cara mengukurnya, ada di [docs/pe
 
 ## Pengembangan
 
-Alat ini sedang ditulis ulang dalam Rust; rencananya ada di [docs/plan.md](docs/plan.md). Versi yang dipakai sekarang tetap versi Godot di atas. Bagian Rust membutuhkan **Rust 1.85** atau lebih baru.
+Alat ini sedang ditulis ulang dalam Rust; rencananya ada di [docs/plan.md](docs/plan.md). Versi yang dipakai sekarang tetap versi Godot di atas. Bagian Rust membutuhkan **Rust 1.88** atau lebih baru.
 
 ```sh
-cargo build    # bangun semuanya
-cargo run      # jalankan programnya; sekarang baru mencetak versi
-cargo test     # jalankan uji
+cargo build                                # bangun semuanya
+cargo run -- check sumber/_contoh          # periksa satu folder karakter
+cargo run -- build sumber/_contoh -o a.bonekit
+cargo test                                 # jalankan uji
+uji/rust.sh                                # bandingkan hasilnya dengan prototipe
 ```
+
+Program ini membaca `drawing.svg` dan `character.toml`, lalu menulis satu file karakter ([docs/format.md](docs/format.md)). Addon di `addons/bonekit/` membuat Godot mengenali file itu sebagai scene. Karakter yang sudah setara dengan prototipe: `_contoh`.
 
 Sebelum push, jalankan juga pemeriksaan yang dipakai CI:
 

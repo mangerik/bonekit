@@ -3,6 +3,8 @@ extends SceneTree
 ## character only through its script interface on a flat floor: states, interruptions, signals, hit area, feet.
 ## Every folder in sumber/ takes part, except those whose name starts with "_".
 ## Last, it copies the result into an empty project and drives it there.
+##   ... -s uji/cek.gd -- <file.bonekit> ...    checks characters made by the Rust compiler instead: how they behave, and
+##                                              that a fresh project imports them
 
 const VERSION_1 := ["oren", "kirana"]     ## have a version 1 folder in uji/v1
 const SOUNDS := ["attack_started", "hit_started", "hit_ended", "attack_finished", "hurt_finished", "defeat_finished", "revived", "landed"]
@@ -27,6 +29,13 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_wipe(OS.get_cache_dir().path_join("karakter-cek"))     # left over from a run that was stopped
+	var compiled := OS.get_cmdline_user_args()
+	if compiled:
+		for path in compiled:
+			await _character(path, path.get_file())
+		_fresh_import(compiled)
+		_finish()
+		return
 	var cast: Array = Array(DirAccess.get_directories_at("res://sumber")).filter(func(id): return not id.begins_with("_"))
 	var built := []
 	for id in cast:
@@ -54,6 +63,10 @@ func _run() -> void:
 	for c in built:
 		await _character(c[0], c[1])
 	_fresh_project()
+	_finish()
+
+
+func _finish() -> void:
 	_wipe(OS.get_cache_dir().path_join("karakter-cek"))
 	print("ALL OK" if fails == 0 else "%d CHECK(S) FAILED" % fails)
 	quit(mini(fails, 1))
@@ -70,7 +83,7 @@ func _character(path: String, label: String) -> void:
 	floor_body.add_child(flat)
 	floor_body.collision_layer = 2
 	stage.add_child(floor_body)
-	who = load(path).instantiate()
+	who = load("res://addons/bonekit/character_file.gd").new().read(path) if path.ends_with(".bonekit") else load(path).instantiate()
 	who.collision_mask = 2
 	stage.add_child(who)
 	said.clear()
@@ -415,6 +428,22 @@ func _fresh_project() -> void:
 	FileAccess.open(folder + "/contoh.gd", FileAccess.WRITE).store_string(FileAccess.get_file_as_string("res://uji/contoh.txt"))
 	r = _godot(["--path", folder, "--fixed-fps", "60", "-s", "contoh.gd"])
 	_expect("EXAMPLE OK" in r[1] and not "SCRIPT ERROR" in r[1], "the example scripts printed in CARA-PAKAI.md work there", r[1])
+	_wipe(folder)
+
+
+## Puts character files and the addon into an empty project, lets the editor import them, and walks each one there.
+func _fresh_import(paths: PackedStringArray) -> void:
+	var folder := OS.get_cache_dir().path_join("karakter-cek/impor")
+	_copy("res://karakter/runtime", folder + "/karakter/runtime")
+	_copy("res://addons/bonekit", folder + "/addons/bonekit")
+	for path in paths:
+		DirAccess.copy_absolute(path, folder + "/karakter/" + path.get_file())
+	FileAccess.open(folder + "/project.godot", FileAccess.WRITE).store_string(
+		"config_version=5\n[editor_plugins]\nenabled=PackedStringArray(\"res://addons/bonekit/plugin.cfg\")\n")
+	FileAccess.open(folder + "/tamu.gd", FileAccess.WRITE).store_string(FileAccess.get_file_as_string("res://uji/tamu-impor.txt"))
+	var i := _godot(["--path", folder, "--import"])
+	var r := _godot(["--path", folder, "--fixed-fps", "60", "-s", "tamu.gd"])
+	_expect(r[1].count("GUEST OK") == paths.size() and not "SCRIPT ERROR" in r[1], "a fresh empty project imports the character files and walks them", i[1] + r[1])
 	_wipe(folder)
 
 

@@ -1,0 +1,505 @@
+//! Turns the clip sections of a character into keyed tracks. Knows channels and curves, nothing about any one character.
+
+use std::f64::consts::TAU;
+
+use serde::Deserialize;
+
+use crate::data::{Entry, Section, read};
+use crate::problem::{At, Log};
+use crate::svg::Point;
+
+/// Played by the state machine. The other clips are laid over these.
+pub const LOCOMOTION: [&str; 9] = [
+    "idle", "walk", "run", "brake", "crouch", "rise", "top", "fall", "land",
+];
+pub const ACTIONS: [&str; 6] = [
+    "attack",
+    "attack_run",
+    "attack_air",
+    "hurt",
+    "defeated",
+    "get_up",
+];
+const LOOPED: [&str; 7] = ["idle", "walk", "run", "brake", "rise", "top", "fall"];
+pub const GAITS: [&str; 2] = ["walk", "run"];
+const SETTINGS: [&str; 5] = ["length", "stride", "cycle", "duty", "loops"];
+const ACTION_SETTINGS: [&str; 6] = ["length", "fade_in", "fade_out", "active", "hit", "fresh"];
+pub const FACE: [(&str, usize, Point); 6] = [
+    ("look", 2, [0.0, 0.0]),
+    ("lid", 1, [0.14, 0.0]),
+    ("lid_bend", 1, [0.0, 0.0]),
+    ("brow", 1, [0.0, 0.0]),
+    ("mouth", 1, [0.0, 0.0]),
+    ("pupil", 1, [1.0, 0.0]),
+];
+
+/// Seconds a clip takes when nothing says otherwise.
+pub fn usual_length(clip: &str) -> f64 {
+    match clip {
+        "idle" => 5.0,
+        "crouch" => 0.2,
+        "land" => 0.75,
+        "attack" | "attack_run" => 0.5,
+        "attack_air" | "hurt" => 0.45,
+        "get_up" => 0.8,
+        _ => 1.0,
+    }
+}
+
+/// Something a clip can move. Values are kept as two numbers; those with `size` 1 use only the first.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Channel {
+    pub name: String,
+    /// What kind of thing `target` names.
+    pub kind: Kind,
+    pub target: String,
+    pub property: &'static str,
+    pub size: usize,
+    pub rest: Point,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Bone,
+    Leg,
+    Face,
+}
+
+/// What a clip does with a channel: as written in a file, or the sway every chain gets by itself.
+#[derive(Clone)]
+pub enum Motion<'a> {
+    /// Distances from a body preset are resized by `scale`.
+    Written {
+        entry: Entry<'a>,
+        scale: f64,
+    },
+    Sway {
+        amount: Point,
+        delay: f64,
+    },
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Track {
+    /// Index into the channels.
+    pub channel: usize,
+    /// Flows through its keys instead of easing from key to key.
+    pub smooth: bool,
+    pub keys: Vec<Key>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Key {
+    pub time: f64,
+    pub value: Point,
+    /// Easing towards the next key.
+    pub ease: f64,
+}
+
+pub struct Clip {
+    pub name: String,
+    pub length: f64,
+    pub looped: bool,
+    pub tracks: Vec<Track>,
+}
+
+pub struct Rig<'r> {
+    pub channels: &'r [Channel],
+    /// Chain and its bones.
+    pub chains: &'r [(String, Vec<String>)],
+}
+
+pub struct Gait {
+    pub stride: f64,
+    pub cycle: f64,
+    pub duty: f64,
+    pub loops: f64,
+}
+
+/// The section of the file a clip is written in.
+pub fn section(clip: &str) -> String {
+    let known = LOCOMOTION.contains(&clip) || ACTIONS.contains(&clip);
+    format!("[{}{clip}]", if known { "" } else { "clip." })
+}
+
+pub fn is_setting(clip: &str, name: &str) -> bool {
+    if LOCOMOTION.contains(&clip) {
+        SETTINGS.contains(&name)
+    } else {
+        ACTION_SETTINGS.contains(&name)
+    }
+}
+
+/// `gait` is given for walk and run, whose waves count per cycle of steps.
+pub fn build(
+    clip: &str,
+    length: f64,
+    gait: Option<&Gait>,
+    motions: &Section<Motion>,
+    rig: &Rig,
+    log: &mut Log,
+) -> Clip {
+    let mut tracks: Vec<Track> = vec![];
+    for (name, motion) in motions {
+        if is_setting(clip, name) {
+            continue;
+        }
+        let chain = rig.chains.iter().find(|c| c.0 == *name).map(|c| &c.1);
+        let names = chain.map_or(std::slice::from_ref(name), |bones| &bones[..]);
+        let mut reader = Reader {
+            clip,
+            name,
+            length,
+            times: gait.map_or(1.0, |g| g.loops),
+            looped: LOOPED.contains(&clip),
+            chain: chain.map(Vec::len),
+            log,
+        };
+        for (i, id) in names.iter().enumerate() {
+            let Some(channel) = rig.channels.iter().position(|c| c.name == *id) else {
+                if let Motion::Written { entry, .. } = motion {
+                    reader.error(entry.at, "no such bone, chain, leg, part or face value");
+                }
+                break;
+            };
+            let Some((smooth, keys)) = reader.keys(motion, &rig.channels[channel], i) else {
+                break;
+            };
+            // A bone may be keyed by itself after its chain: the last one wins, in the first one's place.
+            let track = Track {
+                channel,
+                smooth,
+                keys,
+            };
+            match tracks.iter_mut().find(|t| t.channel == channel) {
+                Some(old) => *old = track,
+                None => tracks.push(track),
+            }
+        }
+    }
+    Clip {
+        name: clip.to_string(),
+        length,
+        looped: LOOPED.contains(&clip),
+        tracks,
+    }
+}
+
+struct Reader<'r> {
+    clip: &'r str,
+    name: &'r str,
+    length: f64,
+    times: f64,
+    looped: bool,
+    /// Bones in the chain, if it is one.
+    chain: Option<usize>,
+    log: &'r mut Log,
+}
+
+struct Wave {
+    amount: Point,
+    shape: Shape,
+}
+
+enum Shape {
+    Sin { times: f64, delay: f64 },
+    Cos { times: f64, delay: f64 },
+    Breath { delay: f64 },
+    Bump { at: f64, width: f64 },
+}
+
+impl Wave {
+    /// At `t`, from 0 to 1 over the clip or over one cycle of steps.
+    fn at(&self, t: f64) -> f64 {
+        match self.shape {
+            Shape::Sin { times, delay } => (TAU * (times * t - delay)).sin(),
+            Shape::Cos { times, delay } => (TAU * (times * t - delay)).cos(),
+            Shape::Breath { delay } => {
+                let b = t - delay;
+                0.5 - 0.5 * (TAU * (2.0 * b - 0.08 * (TAU * 2.0 * b).sin())).cos()
+            }
+            Shape::Bump { at, width } => (-((t - at) / width).powi(2) * 2.0).exp(),
+        }
+    }
+}
+
+type Keys = (bool, Vec<Key>);
+
+impl Reader<'_> {
+    fn error(&mut self, at: At, text: &str) {
+        self.log
+            .add(at, format!("{} {}: {text}", section(self.clip), self.name));
+    }
+
+    /// Keys for one channel; `i` is its place in the chain.
+    fn keys(&mut self, motion: &Motion, channel: &Channel, i: usize) -> Option<Keys> {
+        match motion {
+            Motion::Sway { amount, delay } => {
+                let wave = Wave {
+                    amount: [amount[0] + amount[1] * i as f64, 0.0],
+                    shape: Shape::Sin {
+                        times: 2.0,
+                        delay: delay * i as f64,
+                    },
+                };
+                Some(self.sample(channel.rest, &[wave]))
+            }
+            Motion::Written { entry, scale } => {
+                let (smooth, mut keys) = self.written(entry, channel, i)?;
+                for key in &mut keys {
+                    key.value = key.value.map(|x| x * scale);
+                }
+                Some((smooth, keys))
+            }
+        }
+    }
+
+    fn written(&mut self, entry: &Entry, channel: &Channel, i: usize) -> Option<Keys> {
+        if let Some(table) = entry.table() {
+            return if table.iter().any(|(k, _)| k == "keys") {
+                self.blinks(entry, &table, channel)
+            } else {
+                self.waves(entry, &table, channel, i)
+            };
+        }
+        let Some(list) = entry.list().filter(|l| l[0].list().is_some()) else {
+            let value = self.value(entry, channel, i, "")?;
+            return Some((
+                false,
+                vec![Key {
+                    time: 0.0,
+                    value,
+                    ease: self.usual_ease(),
+                }],
+            ));
+        };
+        let mut keys: Vec<Key> = vec![];
+        for (n, item) in list.iter().enumerate() {
+            let parts = item.list().unwrap_or_default();
+            let time = parts.first().and_then(|t| spread(t, i));
+            let (Some(time), 2..=3) = (time, parts.len()) else {
+                self.error(
+                    item.at,
+                    &format!(
+                        "key {} must be [second, value] or [second, value, easing]",
+                        n + 1
+                    ),
+                );
+                return None;
+            };
+            let value = self.value(&parts[1], channel, i, &format!("the key at {time} "))?;
+            if time > self.length + 0.001 || keys.last().is_some_and(|k| time < k.time) {
+                let text = format!(
+                    "key time {time} is out of order or past the clip's {:.2} s",
+                    self.length
+                );
+                self.error(item.at, &text);
+                return None;
+            }
+            if let Some(easing) = parts.get(2) {
+                let Some(ease) = read::<f64>(easing) else {
+                    self.error(item.at, "easing must be a number");
+                    return None;
+                };
+                // The data gives the easing on the key it arrives at, a track on the key it starts from.
+                if let Some(before) = keys.last_mut() {
+                    before.ease = ease;
+                }
+            }
+            keys.push(Key {
+                time,
+                value,
+                ease: self.usual_ease(),
+            });
+        }
+        Some((false, keys))
+    }
+
+    fn usual_ease(&self) -> f64 {
+        if self.looped { -1.8 } else { 1.0 }
+    }
+
+    /// One value for the channel. For a chain the file holds one number per bone.
+    fn value(&mut self, entry: &Entry, channel: &Channel, i: usize, what: &str) -> Option<Point> {
+        let Some(count) = self.chain else {
+            let found = plain(entry, channel.size);
+            if found.is_none() {
+                let kind = ["a number", "two numbers, [x, y]"][channel.size - 1];
+                self.error(entry.at, &format!("{what}needs {kind}"));
+            }
+            return found;
+        };
+        let found = read::<Vec<f64>>(entry).filter(|l| l.len() == count);
+        if found.is_none() {
+            let text = format!("{what}needs {count} numbers, one per bone");
+            self.error(entry.at, &text);
+        }
+        found.map(|l| [l[i], 0.0])
+    }
+
+    fn waves(
+        &mut self,
+        entry: &Entry,
+        table: &Section<Entry>,
+        channel: &Channel,
+        i: usize,
+    ) -> Option<Keys> {
+        let mut base = channel.rest;
+        let mut waves = vec![];
+        for (kind, value) in table {
+            let counts = match &kind[..] {
+                "base" => {
+                    // A chain may also give one number for all its bones.
+                    base = match read::<f64>(value) {
+                        Some(x) if self.chain.is_some() => [x, 0.0],
+                        _ => self.value(value, channel, i, "base ")?,
+                    };
+                    continue;
+                }
+                "sin" | "cos" => 2..=3,
+                "breath" => 1..=2,
+                "bump" => 3..=3,
+                _ => {
+                    self.error(value.at, &format!("unknown wave setting \"{kind}\""));
+                    return None;
+                }
+            };
+            for item in value.list().unwrap_or_default() {
+                let parts = item.list().unwrap_or_default();
+                let amount = parts.first().and_then(|a| match channel.size {
+                    1 => Some([spread(a, i)?, 0.0]),
+                    _ => plain(a, 2),
+                });
+                let rest: Option<Vec<f64>> = parts.iter().skip(1).map(|p| spread(p, i)).collect();
+                let (Some(amount), Some(rest), true) =
+                    (amount, rest, counts.contains(&parts.len()))
+                else {
+                    let form = match &kind[..] {
+                        "breath" => "[amount, delay]",
+                        "bump" => "[amount, at, width]",
+                        _ => "[amount, times per clip, delay]",
+                    };
+                    self.error(value.at, &format!("{kind} needs a list of {form}"));
+                    return None;
+                };
+                let delay = |n: usize| rest.get(n).copied().unwrap_or(0.0);
+                let shape = match &kind[..] {
+                    "sin" => Shape::Sin {
+                        times: rest[0],
+                        delay: delay(1),
+                    },
+                    "cos" => Shape::Cos {
+                        times: rest[0],
+                        delay: delay(1),
+                    },
+                    "breath" => Shape::Breath { delay: delay(0) },
+                    _ => Shape::Bump {
+                        at: rest[0],
+                        width: rest[1],
+                    },
+                };
+                waves.push(Wave { amount, shape });
+            }
+        }
+        if waves.is_empty() && !table.iter().any(|(k, _)| k == "base") {
+            self.error(entry.at, "needs a value, a list of keys, or waves");
+            return None;
+        }
+        Some(self.sample(base, &waves))
+    }
+
+    /// Evenly spaced keys, close enough together that the track can flow through them.
+    fn sample(&self, base: Point, waves: &[Wave]) -> Keys {
+        let per_cycle = if self.chain.is_some() || self.clip == "idle" {
+            24
+        } else {
+            12
+        };
+        let count = per_cycle * self.times.max(1.0) as usize;
+        let keys = (0..=count)
+            .map(|n| {
+                let t = n as f64 / count as f64;
+                let mut value = base;
+                for wave in waves {
+                    let x = wave.at(t * self.times);
+                    value[0] += wave.amount[0] * x;
+                    value[1] += wave.amount[1] * x;
+                }
+                Key {
+                    time: self.length * t,
+                    value,
+                    ease: 1.0,
+                }
+            })
+            .collect();
+        (true, keys)
+    }
+
+    /// Keys of an eyelid with blinks set into them.
+    fn blinks(&mut self, entry: &Entry, table: &Section<Entry>, channel: &Channel) -> Option<Keys> {
+        let get = |name: &str| table.iter().find(|(k, _)| k == name).map(|(_, v)| v);
+        let keys = get("keys").and_then(read::<Vec<[f64; 2]>>);
+        let at = get("blink").map_or(Some(vec![]), read::<Vec<f64>>);
+        let (Some(keys), Some(at), 1, None) = (keys, at, channel.size, self.chain) else {
+            self.error(
+                entry.at,
+                "blinks are written { keys = [[second, value], ...], blink = [second, ...] }",
+            );
+            return None;
+        };
+        let value = |t: f64| match keys.iter().position(|k| t <= k[0]) {
+            Some(0) => keys[0][1],
+            Some(i) => {
+                let (a, b) = (keys[i - 1], keys[i]);
+                a[1] + (t - a[0]) / (b[0] - a[0]) * (b[1] - a[1])
+            }
+            None => keys.last().map_or(channel.rest[0], |k| k[1]),
+        };
+        let mut out: Vec<[f64; 2]> = keys
+            .iter()
+            .copied()
+            .filter(|k| !at.iter().any(|b| k[0] >= *b && k[0] <= b + 0.22))
+            .collect();
+        for b in &at {
+            out.extend([
+                [*b, value(*b)],
+                [b + 0.07, 1.0],
+                [b + 0.11, 1.0],
+                [b + 0.22, value(b + 0.22)],
+            ]);
+        }
+        out.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        let ease = self.usual_ease();
+        let keys = out
+            .iter()
+            .map(|k| Key {
+                time: k[0],
+                value: [k[1], 0.0],
+                ease,
+            })
+            .collect();
+        Some((false, keys))
+    }
+}
+
+/// A number, or `[first bone, extra per bone]` along a chain.
+fn spread(entry: &Entry, i: usize) -> Option<f64> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Spread {
+        One(f64),
+        Along([f64; 2]),
+    }
+    Some(match read(entry)? {
+        Spread::One(x) => x,
+        Spread::Along([first, extra]) => first + extra * i as f64,
+    })
+}
+
+fn plain(entry: &Entry, size: usize) -> Option<Point> {
+    match size {
+        1 => Some([read(entry)?, 0.0]),
+        _ => read(entry),
+    }
+}

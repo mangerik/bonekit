@@ -1,0 +1,42 @@
+[character]
+body = "two_legs"
+origin = [200, 700]
+collision = [130, 520]
+shadow = [100, 13]
+
+[bones]
+root = ["", [200, 700]]
+hips = ["root", [202, 526]]
+chest = ["hips", [202, 430]]
+neck = ["chest", [204, 310]]
+head = ["neck", [204, 270]]
+rambut1 = ["head", [132, 200]]
+rambut2 = ["rambut1", [90, 226]]
+an_u = ["chest", [196, 350]]
+an_l = ["an_u", [196, 412]]
+an_h = ["an_l", [196, 466]]
+af_u = ["chest", [236, 346]]
+af_l = ["af_u", [236, 408]]
+af_h = ["af_l", [236, 462]]
+ln_u = ["hips", [198, 530]]
+ln_l = ["ln_u", [206, 600]]
+ln_f = ["ln_l", [194, 654]]
+lf_u = ["hips", [228, 524]]
+lf_l = ["lf_u", [236, 594]]
+lf_f = ["lf_l", [224, 648]]
+
+[legs]
+ln = { bones = ["ln_u", "ln_l", "ln_f"], ball = [236, 696] }
+lf = { bones = ["lf_u", "lf_l", "lf_f"], ball = [266, 690] }
+
+[chains]
+rambut = { bones = ["rambut1", "rambut2"], tip = [52, 268] }
+
+[parts]
+lengan_jauh = { art = "lengan", bones = ["af_u", "af_l", "af_h"], bends = [412, 466], blend = [16, 10], shift = [40, -4], tint = [0.72, 0.56, 0.7, 1] }
+kaki_jauh = { art = "kaki", bones = ["lf_u", "lf_l", "lf_f"], bends = [600, 652], blend = [18, 9], shift = [30, -6], tint = [0.72, 0.56, 0.7, 1] }
+rambut = { bones = ["rambut1", "rambut2"], tip = [50, 270], blend = 20 }
+kaki_dekat = { art = "kaki", bones = ["ln_u", "ln_l", "ln_f"], bends = [600, 652], blend = [18, 9] }
+badan = { bones = ["hips", "chest"], tip = [204, 310], blend = 40 }
+kepala = { bone = "head" }
+lengan_dekat = { art = "lengan", bones = ["an_u", "an_l", "an_h"], bends = [412, 466], blend = [16, 10] }

@@ -1,0 +1,377 @@
+@tool
+extends RefCounted
+## Reads a character file (docs/format.md) and builds the nodes that karakter/runtime/vector_character.gd drives.
+
+const RUNTIME := "res://karakter/runtime/"
+const MAGIC := "BONEKIT"
+const VERSION := 1
+
+var error := ""            ## why read() gave null
+var head := {}             ## the description at the start of the file
+var cast: CharacterBody2D
+var bones := {}            ## name -> Bone2D
+var skins := {}            ## node name -> Polygon2D, in drawing order
+var _block: PackedByteArray
+var _rig: Node2D
+var _skeleton: Skeleton2D
+var _joints := {}          ## bone -> place in the drawing, from the point under the character
+var _edge: ShaderMaterial
+var _atlas: ImageTexture
+
+
+## The character as a node that belongs to nobody yet, or null.
+func read(path: String) -> CharacterBody2D:
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if bytes.is_empty():
+		error = "cannot be read"
+		return null
+	if bytes.size() < 16 or bytes.slice(0, 7).get_string_from_ascii() != MAGIC:
+		error = "is not a Bonekit character file"
+		return null
+	if bytes.decode_u32(8) != VERSION:
+		error = "has format version %d, this importer reads version %d" % [bytes.decode_u32(8), VERSION]
+		return null
+	var start := 16 + bytes.decode_u32(12)
+	var parsed: Variant = JSON.parse_string(bytes.slice(16, start).get_string_from_utf8())
+	if not parsed is Dictionary:
+		error = "is damaged"
+		return null
+	head = parsed
+	_block = bytes.slice(start)
+	_assemble()
+	return cast
+
+
+func _assemble() -> void:
+	cast = CharacterBody2D.new()
+	cast.name = String(head.name).to_pascal_case()
+	cast.set_script(load(RUNTIME + "vector_character.gd"))
+	cast.size = head.size
+	cast.built_size = head.size
+	cast.jump_speed = head.jump_speed
+	cast.gravity = head.gravity
+	cast.walk_speed = head.walk_speed
+	cast.run_speed = head.run_speed
+	cast.gaits = head.gaits
+	cast.lower = head.lower
+	_edge = ShaderMaterial.new()
+	_edge.shader = load(RUNTIME + "vector.gdshader")
+	var pixels := Image.create_from_data(int(head.atlas.width), int(head.atlas.height), false, Image.FORMAT_RGBA8, _bytes(head.atlas.pixels))
+	_atlas = ImageTexture.create_from_image(pixels)
+	_add(cast, _polygon(head.shadow.mesh), "Shadow")
+	var box := _vector(head.collision)
+	var shape := CollisionShape2D.new()
+	shape.shape = RectangleShape2D.new()
+	shape.shape.size = box
+	shape.position = Vector2(0, -box.y / 2.0)
+	_add(cast, shape, "Shape")
+	_rig = _add(cast, Node2D.new(), "Rig")
+	_rig.scale = Vector2.ONE * cast.size
+	_rig.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_rig.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
+	_skeleton = _add(_rig, Skeleton2D.new(), "Skel")
+	_build_bones()
+	_build_skins(_add(_rig, Node2D.new(), "Skin"))
+	_add(_rig, Node2D.new(), "Effects")
+	_build_legs(_add(_rig, Node2D.new(), "Feet"))
+	_add(cast, _dust(), "Dust")
+	_add(cast, _trail(cast.get_node("Dust")), "Trail")
+	_build_hit_area()
+	_build_springs()
+	_build_animation()
+
+
+func _add(parent: Node, node: Node, node_name: String) -> Node:
+	node.name = node_name
+	parent.add_child(node)
+	node.owner = cast
+	return node
+
+
+# --- numbers -----------------------------------------------------------------
+
+func _vector(pair: Array) -> Vector2:
+	return Vector2(pair[0], pair[1])
+
+
+func _bytes(slice: Array) -> PackedByteArray:
+	return _block.slice(int(slice[0]), int(slice[0] + slice[1]))
+
+
+func _floats(slice: Array) -> PackedFloat32Array:
+	return _block.slice(int(slice[0]), int(slice[0] + slice[1] * 4)).to_float32_array()
+
+
+func _vectors(slice: Array) -> PackedVector2Array:
+	return _block.slice(int(slice[0]), int(slice[0] + slice[1] * 4)).to_vector2_array()
+
+
+# --- rig ---------------------------------------------------------------------
+
+func _build_bones() -> void:
+	var tips := {}
+	for data: Dictionary in head.bones:
+		var at := _vector(data.position)
+		if data.parent:
+			at += _joints[data.parent]
+			tips[data.parent] = at
+		_joints[data.name] = at
+	for data: Dictionary in head.bones:
+		var b := Bone2D.new()
+		_add(bones[data.parent] if data.parent else _skeleton, b, data.name)
+		bones[data.name] = b
+		b.position = _vector(data.position)
+		b.rest = b.transform
+		b.set_autocalculate_length_and_angle(false)
+		var to: Vector2 = tips.get(data.name, _joints[data.name] + Vector2(0, 30)) - _joints[data.name]
+		b.set_length(maxf(to.length(), 10.0))
+		b.set_bone_angle(to.angle())
+
+
+func _polygon(mesh: Dictionary) -> Polygon2D:
+	var poly := Polygon2D.new()
+	poly.polygon = _vectors(mesh.positions)
+	poly.uv = Transform2D().scaled(_atlas.get_size()) * _vectors(mesh.uvs)
+	var colors := PackedColorArray()
+	for solid in _bytes(mesh.solid):
+		colors.append(Color(1, 1, 1, solid))
+	poly.vertex_colors = colors
+	var corners := _block.slice(int(mesh.triangles[0]), int(mesh.triangles[0] + mesh.triangles[1] * 4)).to_int32_array()
+	var triangles := []
+	for i in range(0, corners.size(), 3):
+		triangles.append(corners.slice(i, i + 3))
+	poly.polygons = triangles
+	poly.texture = _atlas
+	poly.material = _edge
+	return poly
+
+
+## A mesh of several parts is named after the one at the back.
+func node_name(skin: Dictionary) -> String:
+	var first: Dictionary = skin.parts[0]
+	return first.name + {fill = "", line = "_line"}[first.role]
+
+
+func _build_skins(holder: Node2D) -> void:
+	for data: Dictionary in head.skins:
+		var poly := _polygon(data)
+		var id := node_name(data)
+		_add(holder, poly, id)
+		skins[id] = poly
+		poly.skeleton = poly.get_path_to(_skeleton)
+		for w: Dictionary in data.weights:
+			var all := PackedFloat32Array()
+			all.resize(int(w.first))
+			all.append_array(_floats(w.values))
+			all.resize(poly.polygon.size())
+			poly.add_bone(_skeleton.get_path_to(bones[w.bone]), all)
+
+
+func _build_legs(holder: Node2D) -> void:
+	var legs: Array[Dictionary] = []
+	for data: Dictionary in head.legs:
+		var b: Array = data.bones
+		var ball := _vector(data.ball)
+		var t: Marker2D = _add(holder, Marker2D.new(), data.name)
+		t.position = ball
+		t.set_meta("rest", ball)
+		legs.append({name = StringName(data.name), walk = data.walk, run = data.run, target = cast.get_path_to(t),
+			upper = cast.get_path_to(bones[b[0]]), lower = cast.get_path_to(bones[b[1]]), foot = cast.get_path_to(bones[b[2]]),
+			upper_vec = _joints[b[1]] - _joints[b[0]], lower_vec = _joints[b[2]] - _joints[b[1]], foot_vec = ball - _joints[b[2]],
+			bend = data.bend})
+	cast.legs = legs
+
+
+func _build_springs() -> void:
+	var out: Array[Dictionary] = []
+	for data: Dictionary in head.chains:
+		var chain := []
+		var tips := []
+		for i in data.bones.size():
+			var id: String = data.bones[i]
+			chain.append(cast.get_path_to(bones[id]))
+			tips.append((_joints[data.bones[i + 1]] if i + 1 < data.bones.size() else _vector(data.tip)) - _joints[id])
+		out.append({bones = chain, tips = tips, stiffness = data.stiffness, damping = data.damping, drag = data.drag, limit = data.limit})
+	cast.springs = out
+
+
+## Switched on only while an attack is in its active part.
+func _build_hit_area() -> void:
+	var area: Area2D = _add(cast, Area2D.new(), "HitArea")
+	area.monitoring = false
+	area.monitorable = false
+	area.collision_layer = 0
+	var shape: CollisionShape2D = _add(area, CollisionShape2D.new(), "Shape")
+	shape.shape = RectangleShape2D.new()
+	shape.shape.resource_local_to_scene = true
+	shape.disabled = true
+
+
+## Landing dust.
+func _dust() -> CPUParticles2D:
+	var half: float = head.shadow.half[0]
+	var d := CPUParticles2D.new()
+	d.emitting = false
+	d.one_shot = true
+	d.explosiveness = 0.95
+	d.lifetime = 0.55
+	d.position = Vector2(0, -4)
+	d.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	d.emission_rect_extents = Vector2(half, 2)
+	d.direction = Vector2.UP
+	d.spread = 80.0
+	d.scale_amount_curve = Curve.new()
+	for p in [Vector2(0, 0.4), Vector2(0.25, 1), Vector2(1, 0)]:
+		d.scale_amount_curve.add_point(p)
+	# Speeds and puffs suit a character about 500 px tall; a much smaller one gets them in proportion.
+	var small := minf(1.0, cast.size / 0.8)
+	d.gravity = Vector2(0, 120) * small
+	d.initial_velocity_min = 60.0 * small
+	d.initial_velocity_max = 170.0 * small
+	d.scale_amount_min = 0.5 / 4.0 * small
+	d.scale_amount_max = 1.1 / 4.0 * small
+	d.amount = 1
+	d.color = Color.TRANSPARENT
+	return d
+
+
+## Small puffs at the feet while running and braking.
+func _trail(dust: CPUParticles2D) -> CPUParticles2D:
+	var d: CPUParticles2D = dust.duplicate()
+	d.one_shot = false
+	d.explosiveness = 0.0
+	d.amount = maxi(4, dust.amount / 2)
+	d.lifetime = 0.35
+	d.emission_rect_extents.x *= 0.5
+	d.initial_velocity_min *= 1.0 / 3.0
+	d.initial_velocity_max *= 0.41
+	d.scale_amount_min *= 0.7
+	d.scale_amount_max *= 0.7
+	return d
+
+
+# --- animation ---------------------------------------------------------------
+
+func _build_animation() -> void:
+	var channels := {}
+	for c: Dictionary in head.channels:
+		var node: Node = {bone = bones.get(c.target), leg = _rig.get_node_or_null("Feet/" + c.target), face = cast}[c.kind]
+		c.node = cast.get_path_to(node)
+		c.property = c.target if c.kind == "face" else c.property
+		c.origin = node.position if c.property == "position" else null
+		channels[c.name] = c
+	var lib := AnimationLibrary.new()
+	for data: Dictionary in head.clips:
+		lib.add_animation(data.name, _animation(data, channels))
+		if not data.has("action"):
+			continue
+		var a: Dictionary = data.action.duplicate()
+		if a.has("hit"):
+			a.hit = Rect2(a.hit[0], a.hit[1], a.hit[2], a.hit[3])
+		a.tracks = data.tracks.map(func(t): return t.channel)
+		cast.actions[data.name] = a
+		for id: String in a.tracks:
+			cast.channels[id] = [channels[id].node, StringName(channels[id].property)]
+	cast.crouch_time = lib.get_animation("crouch").length
+	var player := AnimationPlayer.new()
+	_add(cast, player, "AnimationPlayer")
+	player.add_animation_library("", lib)
+	var tree := AnimationTree.new()
+	_add(cast, tree, "AnimationTree")
+	tree.anim_player = NodePath("../AnimationPlayer")
+	tree.advance_expression_base_node = NodePath("..")
+	tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
+	tree.tree_root = _states()
+
+
+## The AnimationTree clips key every channel, so blends never inherit a stale pose. One-shots key only what they change.
+func _animation(data: Dictionary, channels: Dictionary) -> Animation:
+	var a := Animation.new()
+	a.length = data.length
+	a.loop_mode = Animation.LOOP_LINEAR if data.loop else Animation.LOOP_NONE
+	var tracks := {}
+	for t: Dictionary in data.tracks:
+		tracks[t.channel] = t
+	for id: String in (tracks if data.has("action") else channels):
+		var c: Dictionary = channels[id]
+		var track := a.add_track(Animation.TYPE_VALUE)
+		a.track_set_path(track, NodePath("%s:%s" % [c.node, c.property]))
+		if not tracks.has(id):
+			a.track_insert_key(track, 0.0, _value(c, c.rest))
+			a.track_set_interpolation_type(track, Animation.INTERPOLATION_LINEAR)
+			continue
+		var t: Dictionary = tracks[id]
+		var smooth: bool = t.curve == "smooth"
+		a.track_set_interpolation_type(track, Animation.INTERPOLATION_CUBIC if smooth else Animation.INTERPOLATION_LINEAR)
+		var times := _floats(t.times)
+		var values := _floats(t.values)
+		var easing := PackedFloat32Array() if smooth else _floats(t.easing)
+		for i in times.size():
+			var v: Variant = [values[2 * i], values[2 * i + 1]] if c.rest is Array else values[i]
+			a.track_insert_key(track, times[i], _value(c, v), 1.0 if smooth else easing[i])
+	return a
+
+
+## A value of the file as the property wants it.
+func _value(channel: Dictionary, v: Variant) -> Variant:
+	if v is Array:
+		v = _vector(v)
+	if channel.property == "rotation":
+		return deg_to_rad(v)
+	return v if channel.origin == null else channel.origin + v
+
+
+func _states() -> AnimationNodeStateMachine:
+	var sm := AnimationNodeStateMachine.new()
+	sm.add_node("idle", _clip("idle"), Vector2(300, 100))
+	# Walk and run are placed by the steps really taken, so they stay in time with the feet and each other.
+	var walk := AnimationNodeBlendTree.new()
+	for g in ["walk", "run"]:
+		walk.add_node(g, _clip(g))
+		walk.add_node(g + "_at", AnimationNodeTimeSeek.new())
+		walk.connect_node(g + "_at", 0, g)
+	walk.add_node("brake", _clip("brake"))
+	walk.add_node("run_mix", AnimationNodeBlend2.new())
+	walk.add_node("brake_mix", AnimationNodeBlend2.new())
+	walk.connect_node("run_mix", 0, "walk_at")
+	walk.connect_node("run_mix", 1, "run_at")
+	walk.connect_node("brake_mix", 0, "run_mix")
+	walk.connect_node("brake_mix", 1, "brake")
+	walk.connect_node("output", 0, "brake_mix")
+	sm.add_node("walk", walk, Vector2(300, 300))
+	sm.add_node("crouch", _clip("crouch"), Vector2(550, 200))
+	var air := AnimationNodeBlendSpace1D.new()
+	air.add_blend_point(_clip("rise"), -1.0, -1, "rise")
+	air.add_blend_point(_clip("top"), 0.0, -1, "top")
+	air.add_blend_point(_clip("fall"), 1.0, -1, "fall")
+	sm.add_node("air", air, Vector2(800, 200))
+	sm.add_node("land", _clip("land"), Vector2(550, 400))
+	_go(sm, "Start", "idle", "", 0.0)
+	_go(sm, "idle", "crouch", "jumping", 0.07)
+	_go(sm, "walk", "crouch", "jumping", 0.07)
+	_go(sm, "idle", "walk", "moving", 0.2)
+	_go(sm, "walk", "idle", "not moving and not jumping", 0.25)
+	for from in ["idle", "walk", "land"]:
+		_go(sm, from, "air", "airborne_for > 0.08", 0.12)
+	_go(sm, "crouch", "air", "not grounded", 0.07)
+	_go(sm, "air", "land", "grounded", 0.04)
+	_go(sm, "land", "crouch", "jumping", 0.07)
+	_go(sm, "land", "walk", "moving and settled", 0.2)
+	var settle := _go(sm, "land", "idle", "", 0.3)
+	settle.switch_mode = AnimationNodeStateMachineTransition.SWITCH_MODE_AT_END
+	return sm
+
+
+func _clip(anim: String) -> AnimationNodeAnimation:
+	var n := AnimationNodeAnimation.new()
+	n.animation = anim
+	return n
+
+
+func _go(sm: AnimationNodeStateMachine, from: String, to: String, when: String, fade: float) -> AnimationNodeStateMachineTransition:
+	var t := AnimationNodeStateMachineTransition.new()
+	t.xfade_time = fade
+	t.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO
+	t.advance_expression = when
+	sm.add_transition(from, to, t)
+	return t

@@ -37,3 +37,14 @@ jobs:
         run: |
           git fetch --depth 1 origin tag prototype-v2
           uji/acuan.sh
+      - name: Compare the Rust compiler with the prototype
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy xvfb libgl1-mesa-dri
+          xvfb-run -a uji/rust.sh --gambar
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: rust-check
+          path: target/uji/*.webp
+          if-no-files-found: ignore
