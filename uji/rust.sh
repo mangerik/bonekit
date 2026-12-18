@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/.." || exit 1
 G="${GODOT:-/opt/homebrew/bin/godot}"
 # Characters that passed once. They stay in this list for good.
-CAST="_contoh kirana oren"
+CAST="_contoh kirana oren gupala"
 OUT=target/uji
 fail() { echo "RUST CHECK FAILED: $1"; exit 1; }
 

@@ -153,7 +153,7 @@ cargo test                                 # jalankan uji
 uji/rust.sh                                # bandingkan hasilnya dengan prototipe
 ```
 
-Program ini membaca `drawing.svg` dan `character.toml`, lalu menulis satu file karakter ([docs/format.md](docs/format.md)). Addon di `addons/bonekit/` membuat Godot mengenali file itu sebagai scene. Karakter yang sudah setara dengan prototipe: `_contoh`, `kirana`, dan `oren`.
+Program ini membaca `drawing.svg` dan `character.toml`, lalu menulis satu file karakter ([docs/format.md](docs/format.md)). Addon di `addons/bonekit/` membuat Godot mengenali file itu sebagai scene. Karakter yang sudah setara dengan prototipe: `_contoh`, `kirana`, `oren`, dan `gupala`.
 
 Sebelum push, jalankan juga pemeriksaan yang dipakai CI:
 
