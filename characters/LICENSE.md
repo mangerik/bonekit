@@ -20,7 +20,7 @@ Copyright (c) 2026 mangerik. Raka is the player character of the game Lelembut a
 |---|---|---|
 | Drawing and data | `characters/oren/`, `characters/kirana/`, `characters/gupala/`, `characters/jalak/`, `characters/naga/`, `tests/old-format/` | `characters/raka/` |
 | Built files | `oren.bonekit`, `kirana.bonekit`, `gupala.bonekit`, `jalak.bonekit` and `naga.bonekit` in `godot/characters/` | `godot/characters/raka.bonekit` |
-| Reference data | `tests/reference/oren/`, `tests/reference/kirana/`, `tests/reference/gupala/` | `tests/reference/raka/` |
+| Reference data | `tests/reference/oren/`, `tests/reference/kirana/`, `tests/reference/gupala/`, and everything in `tests/play/` but the file of Raka | `tests/reference/raka/`, `tests/play/raka.txt` |
 | Pictures in the documents | `docs/duel.webp` and everything in `docs/media/` but the pictures of Raka | `docs/media/uji-lelembut-keris.png`, and Raka in `docs/media/editor-proof.webp` |
 | Films and pictures of the demo page | Everything in `site/media/` but the files of Raka | `raka.mp4`, `raka.webp` and `face-raka.webp` in `site/media/` |
 
