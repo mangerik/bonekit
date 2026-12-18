@@ -1,12 +1,13 @@
 //! Reads the drawing: every `<g id="...">` directly under `<svg>` is a part, made of filled areas with a paint.
 
 use std::collections::HashMap;
+use std::f64::consts::{PI, TAU};
 
 use i_overlay::core::fill_rule::FillRule::NonZero;
 use i_overlay::core::overlay_rule::OverlayRule;
 use i_overlay::float::simplify::SimplifyShape;
 use i_overlay::float::single::SingleFloatOverlay;
-use kurbo::{Affine, BezPath, Cap, Circle, Ellipse, Join, PathEl, Rect, Shape as _, Stroke};
+use kurbo::{Affine, BezPath, Cap, Join, PathEl, Rect, Shape as _, Stroke};
 use roxmltree::{Document, Node};
 
 use crate::problem::{At, Log, Source};
@@ -20,6 +21,9 @@ pub type Areas = Vec<Vec<Ring>>;
 const TOLERANCE: f64 = 0.03;
 /// Outlines sit a little lower than the part, as if lit from above.
 const OUTLINE_DROP: f64 = 1.5;
+
+/// SVG itself says 4. The prototype cut sharp corners earlier, and the drawings were made with that.
+const MITER_LIMIT: f64 = 2.0;
 
 const SHAPES: [&str; 5] = ["path", "circle", "ellipse", "rect", "polygon"];
 const IGNORED: [&str; 6] = [
@@ -163,6 +167,29 @@ impl<'a> Drawing<'a> {
         reader.out
     }
 
+    /// A part as an SVG document of its own, cut to its data-box.
+    pub fn standalone(&self, part: &str, log: &mut Log) -> Option<String> {
+        let el = self.parts[part];
+        let at = self.source.at(el.range().start);
+        let text = &self.source.text[el.range()];
+        let sides = svgtypes::NumberListParser::from(el.attribute("data-box").unwrap_or(""));
+        let sides: Vec<f64> = sides.map_while(Result::ok).collect();
+        let [x, y, width, height] = sides[..] else {
+            let text = format!("part \"{part}\": needs data-box=\"x y width height\"");
+            log.add(at, text);
+            return None;
+        };
+        if text.contains("url(#") || text.contains("<use") {
+            let text =
+                format!("part \"{part}\": this picture cannot use gradients, clip-path or <use>");
+            log.add(at, text);
+            return None;
+        }
+        Some(format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{x} {y} {width} {height}\" width=\"{width}\" height=\"{height}\">{text}</svg>"
+        ))
+    }
+
     /// The outline of a part: its silhouette path grown by the part's data-line width and by `extra`.
     pub fn outline(&self, part: &str, extra: f64, log: &mut Log) -> Areas {
         let el = self.parts[part];
@@ -205,13 +232,31 @@ impl<'a> Drawing<'a> {
         let style = Stroke::new(width)
             .with_caps(cap)
             .with_join(join)
-            .with_miter_limit(4.0);
+            .with_miter_limit(MITER_LIMIT);
         kurbo::stroke(
             path.iter(),
             &style,
             &Default::default(),
             self.tolerance / 2.0,
         )
+    }
+
+    /// An ellipse as an even polygon of at least twelve corners, so small ones stay round and symmetrical.
+    fn round(&self, x: f64, y: f64, rx: f64, ry: f64) -> BezPath {
+        let half = (1.0 - self.tolerance / rx.max(ry).max(1.0)).acos();
+        let steps = (PI / half).ceil().clamp(12.0, 256.0);
+        let mut path = BezPath::new();
+        for i in 0..steps as usize {
+            let (sin, cos) = (TAU * i as f64 / steps).sin_cos();
+            let p = (x + cos * rx, y + sin * ry);
+            if i == 0 {
+                path.move_to(p);
+            } else {
+                path.line_to(p);
+            }
+        }
+        path.close_path();
+        path
     }
 
     fn rings(&self, path: &BezPath, to: Affine) -> Vec<Ring> {
@@ -361,7 +406,12 @@ impl<'a> Reader<'_, 'a> {
                 _ => Join::Miter,
             };
             let line = self.drawing.stroke(&path, style.width, cap, join);
-            let rings = self.drawing.rings(&line, xf);
+            let mut rings = self.drawing.rings(&line, xf);
+            if join == Join::Miter {
+                // A corner past the limit is cut flat. The prototype left it full, close to a round one.
+                let full = self.drawing.stroke(&path, style.width, cap, Join::Round);
+                rings.extend(self.drawing.rings(&full, xf));
+            }
             let alpha = style.opacity * style.stroke_opacity;
             self.emit(el, rings, clip, style.stroke, alpha, xf);
         }
@@ -417,10 +467,14 @@ impl<'a> Reader<'_, 'a> {
 
     /// The element as a path, before its own transform.
     fn shape(&mut self, el: Node) -> BezPath {
+        let drawing = self.drawing;
         let mut n = |name| self.number(el, name, 0.0);
         match el.tag_name().name() {
-            "circle" => Circle::new((n("cx"), n("cy")), n("r")).to_path(1e-3),
-            "ellipse" => Ellipse::new((n("cx"), n("cy")), (n("rx"), n("ry")), 0.0).to_path(1e-3),
+            "circle" => {
+                let r = n("r");
+                drawing.round(n("cx"), n("cy"), r, r)
+            }
+            "ellipse" => drawing.round(n("cx"), n("cy"), n("rx"), n("ry")),
             "rect" => {
                 if el.has_attribute("rx") || el.has_attribute("ry") {
                     self.error(
@@ -577,7 +631,6 @@ mod tests {
 
     #[test]
     fn reads_shapes_strokes_holes_clips_and_copies() {
-        let pi = std::f64::consts::PI;
         let (areas, outline, log) = drawn(
             r##"<g id="p" data-line="5">
               <path id="p_s" fill="#FF0000" d="M0 0H100V100H0Z"/>
@@ -592,17 +645,17 @@ mod tests {
         assert!(log.0.is_empty(), "{:?}", log.0);
         let wanted = [
             10000.0,
-            100.0 * pi,
+            100.0 * PI,
             9900.0,
-            320.0 + 4.0 * pi,
-            200.0 * pi,
+            320.0 + 4.0 * PI,
+            200.0 * PI,
             40000.0,
         ];
         for (a, b) in areas.iter().zip(wanted) {
             near(*a, b);
         }
         assert_eq!(areas.len(), wanted.len());
-        near(outline, 10000.0 + 4.0 * 500.0 + 25.0 * pi);
+        near(outline, 10000.0 + 4.0 * 500.0 + 25.0 * PI);
     }
 
     #[test]
@@ -614,7 +667,7 @@ mod tests {
         ] {
             let text = format!("<g id=\"p\" data-line=\"5\"><path id=\"p_s\" d=\"{d}\"/></g>");
             let (_, outline, _) = drawn(&text);
-            near(outline, 10000.0 + 4.0 * 500.0 + 25.0 * std::f64::consts::PI);
+            near(outline, 10000.0 + 4.0 * 500.0 + 25.0 * PI);
         }
     }
 

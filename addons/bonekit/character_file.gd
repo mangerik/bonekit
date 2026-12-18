@@ -11,12 +11,14 @@ var head := {}             ## the description at the start of the file
 var cast: CharacterBody2D
 var bones := {}            ## name -> Bone2D
 var skins := {}            ## node name -> Polygon2D, in drawing order
+var pieces := []           ## [name, Polygon2D] of everything the face and the effects are made of
 var _block: PackedByteArray
 var _rig: Node2D
 var _skeleton: Skeleton2D
 var _joints := {}          ## bone -> place in the drawing, from the point under the character
 var _edge: ShaderMaterial
 var _atlas: ImageTexture
+var _pictures := {}        ## name -> its mesh in the file
 
 
 ## The character as a node that belongs to nobody yet, or null.
@@ -72,7 +74,11 @@ func _assemble() -> void:
 	_skeleton = _add(_rig, Skeleton2D.new(), "Skel")
 	_build_bones()
 	_build_skins(_add(_rig, Node2D.new(), "Skin"))
-	_add(_rig, Node2D.new(), "Effects")
+	for picture: Dictionary in head.pictures:
+		_pictures[picture.name] = picture
+	if head.has("face"):
+		_build_face()
+	_build_effects(_add(_rig, Node2D.new(), "Effects"))
 	_build_legs(_add(_rig, Node2D.new(), "Feet"))
 	_add(cast, _dust(), "Dust")
 	_add(cast, _trail(cast.get_node("Dust")), "Trail")
@@ -153,7 +159,10 @@ func node_name(skin: Dictionary) -> String:
 
 
 func _build_skins(holder: Node2D) -> void:
+	var below: int = head.face.below if head.has("face") else -1
 	for data: Dictionary in head.skins:
+		if skins.size() == below:
+			_add(holder, Node2D.new(), "Face")
 		var poly := _polygon(data)
 		var id := node_name(data)
 		_add(holder, poly, id)
@@ -165,6 +174,8 @@ func _build_skins(holder: Node2D) -> void:
 			all.append_array(_floats(w.values))
 			all.resize(poly.polygon.size())
 			poly.add_bone(_skeleton.get_path_to(bones[w.bone]), all)
+	if skins.size() == below:
+		_add(holder, Node2D.new(), "Face")
 
 
 func _build_legs(holder: Node2D) -> void:
@@ -207,7 +218,7 @@ func _build_hit_area() -> void:
 	shape.disabled = true
 
 
-## Landing dust.
+## Landing dust. The only part used as a small picture, because particles need a texture.
 func _dust() -> CPUParticles2D:
 	var half: float = head.shadow.half[0]
 	var d := CPUParticles2D.new()
@@ -230,8 +241,15 @@ func _dust() -> CPUParticles2D:
 	d.initial_velocity_max = 170.0 * small
 	d.scale_amount_min = 0.5 / 4.0 * small
 	d.scale_amount_max = 1.1 / 4.0 * small
-	d.amount = 1
-	d.color = Color.TRANSPARENT
+	var img := Image.new()
+	if head.has("dust") and img.load_svg_from_string(head.dust, 4.0) == OK:
+		img.generate_mipmaps()
+		d.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		d.texture = ImageTexture.create_from_image(img)
+		d.amount = maxi(6, roundi(half / 12.0))
+	else:
+		d.amount = 1
+		d.color = Color.TRANSPARENT
 	return d
 
 
@@ -250,14 +268,86 @@ func _trail(dust: CPUParticles2D) -> CPUParticles2D:
 	return d
 
 
+# --- face and effects --------------------------------------------------------
+
+## A picture that moves as one piece around `pivot`, a point of the drawing, under a node whose own pivot is `base`.
+func _pinned(parent: Node, picture: String, pivot: Vector2, base: Vector2, node_name: String) -> Polygon2D:
+	var poly := _polygon(_pictures[picture])
+	poly.polygon = Transform2D(0.0, -pivot) * poly.polygon
+	poly.position = pivot - base
+	poly.set_meta("rest", poly.position)
+	pieces.append([node_name, poly])
+	return _add(parent, poly, node_name)
+
+
+func _build_face() -> void:
+	var data: Dictionary = head.face
+	var f: Node2D = _rig.get_node("Skin/Face")
+	var head_at: Vector2 = _joints[data.bone]
+	f.position = head_at
+	var depth := {}
+	var eyes: Array[Dictionary] = []
+	for e: Dictionary in data.eyes:
+		var at := _vector(e.at)
+		var lid_at := _vector(e.lid_at)
+		var pivot := _vector(e.iris_pivot)
+		var eye := _pinned(f, e.mask, at, head_at, "eye_" + e.name)
+		eye.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+		eye.material = ShaderMaterial.new()
+		eye.material.shader = load(RUNTIME + "eye_mask.gdshader")
+		_pinned(eye, e.white, at, at, "white")
+		var iris := _pinned(eye, e.iris, pivot, Vector2.ZERO, "iris")
+		iris.position = _vector(e.iris_at) - at
+		iris.scale.x = e.width
+		var pupil := _pinned(iris, e.pupil, pivot, pivot, "pupil")
+		_pinned(iris, e.glint, pivot, pivot, "glint")
+		var lids := []
+		for id in ["lid_low", "lid"]:
+			var lid := _pinned(eye, e[id], lid_at, Vector2.ZERO, id)
+			lid.position = Vector2(0, lid_at.y - at.y)
+			lid.polygon = Transform2D().scaled(Vector2(e.width, 1)) * lid.polygon
+			lid.material = _edge.duplicate()
+			lid.material.resource_local_to_scene = true    # each copy of the character blinks on its own
+			lid.material.set_shader_parameter("half_width", 48.0 * e.width)
+			lids.append(lid)
+		var brow := _pinned(f, e.brow, _vector(e.brow_at), head_at, "brow_" + e.name)
+		depth[cast.get_path_to(eye)] = _vector(e.depth)
+		depth[cast.get_path_to(brow)] = _vector(e.brow_depth)
+		eyes.append({eye = cast.get_path_to(eye), iris = cast.get_path_to(iris), iris_rest = iris.position, pupil = cast.get_path_to(pupil),
+			lid = cast.get_path_to(lids[1]), lid_low = cast.get_path_to(lids[0]), lid_rest = lids[1].position, drop = e.drop,
+			brow = cast.get_path_to(brow), turn = e.turn, tilt = e.tilt})
+	for p: Dictionary in data.parts:
+		depth[cast.get_path_to(_pinned(f, p.name, _vector(p.at), head_at, p.name))] = _vector(p.depth)
+	cast.face = {node = cast.get_path_to(f), bone = cast.get_path_to(bones[data.bone]), depth = depth, eyes = eyes,
+		eye_travel = _vector(data.eye_travel)}
+	for id in ["mouth_open", "mouth_closed"]:
+		if data.has(id):
+			cast.face[id] = cast.get_path_to(f.get_node(data[id]))
+
+
+func _build_effects(holder: Node2D) -> void:
+	var out: Array[Dictionary] = []
+	for e: Dictionary in head.effects:
+		var at := _vector(e.at)
+		var node: Node2D = _add(holder, Node2D.new(), e.name)
+		node.position = at
+		for frame: String in e.frames:
+			_pinned(node, frame, at, at, frame).visible = false
+		out.append({node = cast.get_path_to(node), clips = e.clips, start = e.start, step = e.step, turn = e.turn, grow = e.grow, loop = e.loop})
+	cast.effects = out
+
+
 # --- animation ---------------------------------------------------------------
 
 func _build_animation() -> void:
 	var channels := {}
 	for c: Dictionary in head.channels:
-		var node: Node = {bone = bones.get(c.target), leg = _rig.get_node_or_null("Feet/" + c.target), face = cast}[c.kind]
+		if c.kind == "part":
+			_build_switch(c.target, c.rest)
+		var node: Node = {part = cast, bone = bones.get(c.target), leg = _rig.get_node_or_null("Feet/" + c.target), face = cast}[c.kind]
 		c.node = cast.get_path_to(node)
-		c.property = c.target if c.kind == "face" else c.property
+		if c.kind == "face":
+			c.property = c.target
 		c.origin = node.position if c.property == "position" else null
 		channels[c.name] = c
 	var lib := AnimationLibrary.new()
@@ -270,7 +360,7 @@ func _build_animation() -> void:
 			a.hit = Rect2(a.hit[0], a.hit[1], a.hit[2], a.hit[3])
 		a.tracks = data.tracks.map(func(t): return t.channel)
 		cast.actions[data.name] = a
-		for id: String in a.tracks:
+		for id: String in a.tracks.filter(func(t): return channels[t].kind != "part"):
 			cast.channels[id] = [channels[id].node, StringName(channels[id].property)]
 	cast.crouch_time = lib.get_animation("crouch").length
 	var player := AnimationPlayer.new()
@@ -284,6 +374,17 @@ func _build_animation() -> void:
 	tree.tree_root = _states()
 
 
+## A part that clips show and hide: every node it is drawn with.
+func _build_switch(part: String, rest: float) -> void:
+	var nodes := []
+	for path in ["Rig/Skin/" + part, "Rig/Skin/" + part + "_line", "Rig/Skin/Face/" + part,
+			"Rig/Skin/Face/eye_" + part, "Rig/Skin/Face/brow_" + part]:
+		if cast.has_node(path):
+			nodes.append(NodePath(path))
+			cast.get_node(path).visible = rest > 0.5
+	cast.shows[part] = {nodes = nodes, rest = rest}
+
+
 ## The AnimationTree clips key every channel, so blends never inherit a stale pose. One-shots key only what they change.
 func _animation(data: Dictionary, channels: Dictionary) -> Animation:
 	var a := Animation.new()
@@ -294,8 +395,10 @@ func _animation(data: Dictionary, channels: Dictionary) -> Animation:
 		tracks[t.channel] = t
 	for id: String in (tracks if data.has("action") else channels):
 		var c: Dictionary = channels[id]
+		if c.kind == "part" and not data.has("action"):
+			continue
 		var track := a.add_track(Animation.TYPE_VALUE)
-		a.track_set_path(track, NodePath("%s:%s" % [c.node, c.property]))
+		a.track_set_path(track, NodePath(".") if c.kind == "part" else NodePath("%s:%s" % [c.node, c.property]))
 		if not tracks.has(id):
 			a.track_insert_key(track, 0.0, _value(c, c.rest))
 			a.track_set_interpolation_type(track, Animation.INTERPOLATION_LINEAR)

@@ -64,6 +64,7 @@ pub enum Kind {
     Bone,
     Leg,
     Face,
+    Part,
 }
 
 /// What a clip does with a channel: as written in a file, or the sway every chain gets by itself.
@@ -163,6 +164,16 @@ pub fn build(
                 }
                 break;
             };
+            let shown = rig.channels[channel].kind == Kind::Part;
+            if let (Motion::Written { entry, .. }, true, true) =
+                (motion, shown, LOCOMOTION.contains(&clip))
+            {
+                reader.error(
+                    entry.at,
+                    "parts can only be shown or hidden in one-shot clips",
+                );
+                break;
+            }
             let Some((smooth, keys)) = reader.keys(motion, &rig.channels[channel], i) else {
                 break;
             };

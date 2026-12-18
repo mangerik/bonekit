@@ -7,7 +7,7 @@ use serde::Deserialize;
 use toml::de::DeTable;
 
 use crate::clips::{self, ACTIONS, Channel, FACE, GAITS, Gait, Kind, LOCOMOTION, Motion};
-use crate::data::{Entry, Section, check, read, section};
+use crate::data::{Entry, Section, check, check_section, read, section};
 use crate::mesh::{Atlas, Mesh};
 use crate::problem::{At, Log, Source};
 use crate::svg::{Drawing, Layer, Paint, Point, Rgba, color, vec};
@@ -30,8 +30,20 @@ const BODIES: [(&str, Source<'static>); 2] = [
         },
     ),
 ];
-const SECTIONS: [&str; 6] = ["character", "bones", "legs", "chains", "parts", "rest"];
-const LATER: [&str; 4] = ["face", "eyes", "face_parts", "effects"];
+/// The same for eyelids, which bend less.
+const LID_CELL: f64 = 4.0;
+const SECTIONS: [&str; 10] = [
+    "character",
+    "bones",
+    "legs",
+    "chains",
+    "parts",
+    "face",
+    "eyes",
+    "face_parts",
+    "effects",
+    "rest",
+];
 const WHITE: Rgba = [1.0; 4];
 
 #[derive(Deserialize)]
@@ -49,6 +61,7 @@ pub struct Character {
     pub shadow: Point,
     #[serde(default = "ink")]
     ink: String,
+    dust: Option<String>,
 }
 
 fn one() -> f64 {
@@ -151,6 +164,88 @@ enum Blend {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FaceData {
+    bone: String,
+    after: String,
+    #[serde(default = "eye_travel")]
+    eye_travel: Point,
+    mouth_open: Option<String>,
+    mouth_closed: Option<String>,
+}
+
+fn eye_travel() -> Point {
+    [13.0, 11.0]
+}
+
+/// The names of the pictures an eye is made of, and where they go.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Eye {
+    pub eye: String,
+    pub at: Point,
+    pub iris: String,
+    pub iris_at: Point,
+    pub iris_pivot: Point,
+    pub pupil: String,
+    pub glint: String,
+    #[serde(default = "one")]
+    pub width: f64,
+    pub lid: String,
+    pub lid_low: String,
+    pub lid_at: Point,
+    #[serde(default = "lid_drop")]
+    pub drop: f64,
+    pub brow: String,
+    pub brow_at: Point,
+    #[serde(default)]
+    pub brow_depth: Point,
+    #[serde(default)]
+    pub depth: Point,
+    #[serde(default)]
+    pub turn: f64,
+    #[serde(default)]
+    pub tilt: f64,
+}
+
+fn lid_drop() -> f64 {
+    70.0
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FacePart {
+    pub at: Point,
+    #[serde(default)]
+    pub depth: Point,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Effect {
+    pub frames: Vec<String>,
+    pub clips: Vec<String>,
+    pub at: Point,
+    #[serde(default)]
+    pub start: f64,
+    #[serde(default = "effect_step")]
+    pub step: f64,
+    #[serde(default)]
+    pub turn: [f64; 2],
+    #[serde(default = "grow")]
+    pub grow: [f64; 2],
+    #[serde(default, rename = "loop")]
+    pub looped: bool,
+}
+
+fn effect_step() -> f64 {
+    0.04
+}
+fn grow() -> [f64; 2] {
+    [1.0; 2]
+}
+
+#[derive(Deserialize)]
 struct Body {
     bones: Vec<String>,
     leg_length: f64,
@@ -202,6 +297,17 @@ pub struct Skin {
     pub parts: Vec<Piece>,
 }
 
+pub struct Face {
+    pub bone: String,
+    /// How many skins lie behind it.
+    pub below: usize,
+    pub eye_travel: Point,
+    pub mouth_open: Option<String>,
+    pub mouth_closed: Option<String>,
+    pub eyes: Section<Eye>,
+    pub parts: Section<FacePart>,
+}
+
 /// Which points and triangles of a skin belong to which part.
 pub struct Piece {
     pub part: String,
@@ -238,6 +344,12 @@ pub struct Built {
     pub atlas: Atlas,
     pub shadow: Mesh,
     pub skins: Vec<Skin>,
+    /// Parts of the drawing that move as one piece, for the face and the effects.
+    pub pictures: Section<Mesh>,
+    pub face: Option<Face>,
+    pub effects: Section<Effect>,
+    /// A small SVG document.
+    pub dust: Option<String>,
     pub legs: Vec<Leg>,
     pub chains: Vec<Chain>,
     pub channels: Vec<Channel>,
@@ -285,6 +397,10 @@ struct Checked {
     legs: Section<LegData>,
     chains: Section<ChainData>,
     parts: Section<PartData>,
+    face: Option<FaceData>,
+    eyes: Section<Eye>,
+    face_parts: Section<FacePart>,
+    effects: Section<Effect>,
 }
 
 struct Checker<'a, 'l> {
@@ -355,11 +471,6 @@ fn check_section_names(data: &Sections, source: Source, log: &mut Log) {
                     format!("[{name}]: \"{own}\" cannot be the name of an own clip"),
                 );
             }
-        } else if LATER.contains(&&name[..]) {
-            log.add(
-                at,
-                format!("[{name}] is not supported yet, use the Godot builder"),
-            );
         } else if !SECTIONS.contains(&&name[..])
             && !LOCOMOTION.contains(&&name[..])
             && !ACTIONS.contains(&&name[..])
@@ -474,6 +585,23 @@ impl<'a> Checker<'a, '_> {
             self.part(at, &id, &part, drawing);
             parts.push((id, part));
         }
+        let eyes = self.eyes(drawing);
+        let mut face_parts = vec![];
+        for (id, at, part) in self.entries::<FacePart>("face_parts") {
+            self.art(at, &format!("[face_parts] {id}"), &id, drawing);
+            face_parts.push((id, part));
+        }
+        let face = self.face();
+        let effects = self.effects(drawing);
+        if let Some(dust) = &character.dust {
+            let at = find(self.data, "character").and_then(|c| find(c, "dust"));
+            self.art(
+                at.map_or(whole, |e| e.at),
+                "[character] dust",
+                dust,
+                drawing,
+            );
+        }
         if color(&character.ink).is_none() {
             let at = find(self.data, "character").and_then(|c| find(c, "ink"));
             let text = format!(
@@ -490,16 +618,99 @@ impl<'a> Checker<'a, '_> {
             legs,
             chains,
             parts,
+            face,
+            eyes,
+            face_parts,
+            effects,
         })
+    }
+
+    fn art(&mut self, at: At, what: &str, art: &str, drawing: &Drawing) {
+        if !drawing.has(art) {
+            let text = format!("{what}: the drawing has no <g id=\"{art}\">");
+            self.log.add(at, text);
+        }
+    }
+
+    fn eyes(&mut self, drawing: &Drawing) -> Section<Eye> {
+        let mut out = vec![];
+        for (id, at, e) in self.entries::<Eye>("eyes") {
+            for art in [
+                &e.eye, &e.iris, &e.pupil, &e.glint, &e.lid, &e.lid_low, &e.brow,
+            ] {
+                self.art(at, &format!("[eyes] {id}"), art, drawing);
+            }
+            out.push((id, e));
+        }
+        out
+    }
+
+    fn face(&mut self) -> Option<FaceData> {
+        let written = find(self.data, "face").and_then(|f| f.first());
+        let Some((_, first)) = written else {
+            for section in ["eyes", "face_parts"] {
+                if let Some((_, e)) = find(self.data, section).and_then(|s| s.first()) {
+                    self.log
+                        .add(e.at, format!("[{section}] needs a section [face]"));
+                }
+            }
+            return None;
+        };
+        let whole = find(self.data, "face").unwrap();
+        let face: FaceData = check_section(whole, first.at, "[face]", self.log)?;
+        let at = |key: &str| find(whole, key).map_or(first.at, |e| e.at);
+        self.bones_exist(at("bone"), "[face]", std::slice::from_ref(&face.bone));
+        let holds = |section: &str, id: &String| {
+            find(self.data, section).is_some_and(|s| find(s, id).is_some())
+        };
+        if !holds("parts", &face.after) {
+            let text = format!("[face] after: \"{}\" is not in [parts]", face.after);
+            self.log.add(at("after"), text);
+        }
+        for (key, mouth) in [
+            ("mouth_open", &face.mouth_open),
+            ("mouth_closed", &face.mouth_closed),
+        ] {
+            if let Some(id) = mouth.as_ref().filter(|id| !holds("face_parts", id)) {
+                let text = format!("[face] {key}: \"{id}\" is not in [face_parts]");
+                self.log.add(at(key), text);
+            }
+        }
+        Some(face)
+    }
+
+    fn effects(&mut self, drawing: &Drawing) -> Section<Effect> {
+        let mut out = vec![];
+        for (id, at, e) in self.entries::<Effect>("effects") {
+            let what = format!("[effects] {id}");
+            for art in &e.frames {
+                self.art(at, &what, art, drawing);
+            }
+            if e.frames.is_empty() {
+                self.log.add(
+                    at,
+                    format!("{what}: frames needs at least one part of the drawing"),
+                );
+            }
+            for clip in &e.clips {
+                let own = find(self.data, &format!("clip.{clip}")).is_some();
+                if clip != "hit" && !ACTIONS.contains(&&clip[..]) && !own {
+                    let text = format!("{what}: \"{clip}\" is not a one-shot clip, nor \"hit\"");
+                    self.log.add(at, text);
+                }
+            }
+            if e.step <= 0.0 {
+                self.log.add(at, format!("{what}: step must be above 0"));
+            }
+            out.push((id, e));
+        }
+        out
     }
 
     fn part(&mut self, at: At, id: &str, part: &PartData, drawing: &Drawing) {
         let what = format!("[parts] {id}");
         let art = part.art.as_deref().unwrap_or(id);
-        if !drawing.has(art) {
-            let text = format!("{what}: the drawing has no <g id=\"{art}\">");
-            self.log.add(at, text);
-        }
+        self.art(at, &what, art, drawing);
         if let Some(other) = &part.line_under
             && find(self.data, "parts").is_none_or(|p| find(p, other).is_none())
         {
@@ -560,7 +771,10 @@ fn assemble<'a>(
     let mut atlas = Atlas::default();
     let shadow = shadow(c.character.shadow, grain, &mut atlas);
     let joints: HashMap<&str, Point> = c.bones.iter().map(|b| (&b.name[..], b.at)).collect();
-    let skins = skins(&c, &joints, drawing, grain, &mut atlas, log);
+    let (skins, below) = skins(&c, data, &joints, drawing, grain, &mut atlas, log);
+    let pictures = pictures(&c, drawing, grain, &mut atlas, log);
+    let dust = c.character.dust.as_ref();
+    let dust = dust.and_then(|part| drawing.standalone(part, log));
 
     let length: f64 = c
         .legs
@@ -633,6 +847,17 @@ fn assemble<'a>(
         let gait = steps.and_then(|g| g.as_ref());
         clips.push((clips::build(clip, length, gait, motions, &rig, log), action));
     }
+    // Only parts that something really switches stay in the file.
+    let switched = |i: usize| {
+        let tracks = |(clip, _): &(clips::Clip, _)| clip.tracks.iter().any(|t| t.channel == i);
+        channels[i].kind != Kind::Part || channels[i].rest[0] < 0.5 || clips.iter().any(tracks)
+    };
+    let kept: Vec<bool> = (0..channels.len()).map(switched).collect();
+    for track in clips.iter_mut().flat_map(|(clip, _)| &mut clip.tracks) {
+        track.channel = kept[..track.channel].iter().filter(|k| **k).count();
+    }
+    let mut keep = kept.iter();
+    channels.retain(|_| *keep.next().unwrap());
     let [Some(walk), Some(run)] = gaits else {
         return None;
     };
@@ -666,6 +891,18 @@ fn assemble<'a>(
         atlas,
         shadow,
         skins,
+        pictures,
+        face: c.face.map(|f| Face {
+            bone: f.bone,
+            below,
+            eye_travel: f.eye_travel,
+            mouth_open: f.mouth_open,
+            mouth_closed: f.mouth_closed,
+            eyes: c.eyes,
+            parts: c.face_parts,
+        }),
+        effects: c.effects,
+        dust,
         channels,
         gaits: [walk, run],
         walk_speed,
@@ -693,14 +930,60 @@ fn shadow(half: Point, grain: f64, atlas: &mut Atlas) -> Mesh {
     mesh
 }
 
+/// The pictures that the face and the effects use, each once.
+fn pictures(
+    c: &Checked,
+    drawing: &Drawing,
+    grain: f64,
+    atlas: &mut Atlas,
+    log: &mut Log,
+) -> Section<Mesh> {
+    let mut out: Section<Mesh> = vec![];
+    let mut add = |name: String, art: &str, cell: f64, layers: usize| {
+        if find(&out, &name).is_some() {
+            return;
+        }
+        let mut mesh = Mesh::default();
+        for layer in drawing.layers(art, log).iter().take(layers) {
+            mesh.add(layer, WHITE, cell, grain, atlas);
+        }
+        out.push((name, mesh));
+    };
+    for (_, e) in &c.eyes {
+        // The first shape of the eye drawing doubles as the mask for everything drawn inside the eye.
+        add(mask_name(&e.eye), &e.eye, 0.0, 1);
+        for art in [&e.eye, &e.iris, &e.pupil, &e.glint, &e.brow] {
+            add(art.clone(), art, 0.0, usize::MAX);
+        }
+        for art in [&e.lid, &e.lid_low] {
+            add(lid_name(art), art, LID_CELL, usize::MAX);
+        }
+    }
+    let frames = c.effects.iter().flat_map(|(_, e)| &e.frames);
+    for art in c.face_parts.iter().map(|(id, _)| id).chain(frames) {
+        add(art.clone(), art, 0.0, usize::MAX);
+    }
+    out
+}
+
+pub fn mask_name(eye: &str) -> String {
+    format!("{eye}/mask")
+}
+
+pub fn lid_name(lid: &str) -> String {
+    format!("{lid}/lid")
+}
+
+/// The meshes, and how many of them lie behind the face.
 fn skins(
     c: &Checked,
+    data: &Sections,
     joints: &HashMap<&str, Point>,
     drawing: &Drawing,
     grain: f64,
     atlas: &mut Atlas,
     log: &mut Log,
-) -> Vec<Skin> {
+) -> (Vec<Skin>, usize) {
     // Parts are stacked in the order of the file, each outline right behind its part or behind another one.
     let mut order: Vec<(&str, Role)> = vec![];
     for (id, part) in &c.parts {
@@ -713,7 +996,15 @@ fn skins(
         order.push((id, Role::Fill));
     }
     let ink = color(&c.character.ink).unwrap_or(WHITE);
-    let mut group = Skin::default();
+    // Neighbours in the stack share one mesh, because a renderer pays for every mesh that bends, however small.
+    // Only parts that some clip or [rest] switches on and off stay by themselves.
+    let channels = data.iter().flat_map(|(_, entries)| entries);
+    let switched: Vec<&str> = channels
+        .filter_map(|(n, _)| n.strip_suffix(".show"))
+        .collect();
+    let mut out: Vec<Skin> = vec![];
+    let mut below = 0;
+    let mut alone = true;
     for (id, role) in order {
         let part = find(&c.parts, id).expect("ordered from the parts");
         let art = part.art.as_deref().unwrap_or(id);
@@ -730,6 +1021,12 @@ fn skins(
             None => part.bones.iter().map(|b| &b[..]).collect(),
         };
         let cell = if bones.len() > 1 { CELL } else { 0.0 };
+        let by_itself = switched.contains(&id);
+        if alone || by_itself {
+            out.push(Skin::default());
+        }
+        alone = by_itself;
+        let group = out.last_mut().unwrap();
         let (first, first_triangle) = (group.mesh.points.len(), group.mesh.triangles.len());
         for layer in &layers {
             group.mesh.add(layer, part.tint, cell, grain, atlas);
@@ -758,11 +1055,17 @@ fn skins(
             points: [first, last - first],
             triangles: [first_triangle, group.mesh.triangles.len() - first_triangle],
         });
+        if role == Role::Fill && c.face.as_ref().is_some_and(|f| f.after == id) {
+            below = out.len();
+            alone = true;
+        }
     }
-    for w in &mut group.weights {
-        w.1.resize(group.mesh.points.len(), 0.0);
+    for skin in &mut out {
+        for w in &mut skin.weights {
+            w.1.resize(skin.mesh.points.len(), 0.0);
+        }
     }
-    vec![group]
+    (out, below)
 }
 
 type Weigh = Box<dyn Fn(Point) -> Vec<f64>>;
@@ -887,6 +1190,12 @@ fn channels(c: &Checked) -> Vec<Channel> {
     }
     for (name, size, rest) in FACE {
         add(name.into(), Kind::Face, name, "value", size, rest);
+    }
+    let eyes = c.eyes.iter().map(|(id, _)| id);
+    let parts = c.parts.iter().map(|(id, _)| id);
+    let face = c.face_parts.iter().map(|(id, _)| id);
+    for id in parts.chain(face).chain(eyes) {
+        add(format!("{id}.show"), Kind::Part, id, "show", 1, [1.0, 0.0]);
     }
     out
 }

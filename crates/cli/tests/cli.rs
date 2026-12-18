@@ -46,7 +46,30 @@ fn builds_the_same_bytes_twice() {
     assert_eq!(bytes, fs::read(&b).unwrap());
 }
 
-/// Every mistake names the file and the line, and leaves an older result alone.
+/// Builds copies of a character with one thing broken each. Every mistake must name the file and the line, and leave an
+/// older result alone.
+fn broken(id: &str, cases: &[(&str, &str, &str, &str)]) {
+    for (i, (file, from, to, message)) in cases.iter().enumerate() {
+        let folder = scratch(&format!("{id}{i}"));
+        for name in ["character.toml", "drawing.svg"] {
+            let mut text = fs::read_to_string(source(id).join(name)).unwrap();
+            if name == *file {
+                assert!(text.contains(from), "cannot break {from}");
+                text = text.replacen(from, to, 1);
+            }
+            fs::write(folder.join(name), text).unwrap();
+        }
+        let old = folder.join(format!("{id}{i}.bonekit"));
+        fs::write(&old, "old").unwrap();
+        let (ok, text) = bonekit(&["build", folder.to_str().unwrap()]);
+        assert!(!ok && text.contains(message), "{message}\n{text}");
+        let line = text.lines().find(|l| l.contains(message)).unwrap();
+        assert!(line.contains(".toml") || line.contains(".svg"), "{line}");
+        assert_eq!(fs::read_to_string(&old).unwrap(), "old");
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 3);
+    }
+}
+
 #[test]
 fn mistakes_are_explained_and_write_nothing() {
     let data = "character.toml";
@@ -157,27 +180,92 @@ fn mistakes_are_explained_and_write_nothing() {
         ),
         (data, "[parts]", "[parts", "expected"),
     ];
-    for (i, (file, from, to, message)) in cases.into_iter().enumerate() {
-        let folder = scratch(&format!("broken{i}"));
-        for name in [data, drawing] {
-            let text = fs::read_to_string(source("_contoh").join(name)).unwrap();
-            assert!(name != file || text.contains(from), "cannot break {from}");
-            let text = if name == file {
-                text.replacen(from, to, 1)
-            } else {
-                text
-            };
-            fs::write(folder.join(name), text).unwrap();
-        }
-        let old = folder.join(format!("broken{i}.bonekit"));
-        fs::write(&old, "old").unwrap();
-        let (ok, text) = bonekit(&["build", folder.to_str().unwrap()]);
-        assert!(!ok && text.contains(message), "{message}\n{text}");
-        let line = text.lines().find(|l| l.contains(message)).unwrap();
-        assert!(line.contains(file) || line.contains(data), "{line}");
-        assert_eq!(fs::read_to_string(&old).unwrap(), "old");
-        assert_eq!(fs::read_dir(&folder).unwrap().count(), 3);
-    }
+    broken("_contoh", &cases);
+}
+
+/// The same mistakes uji/cek.gd tries on the old builder, and some in what only a full character has.
+#[test]
+fn mistakes_in_faces_and_effects_are_explained() {
+    let data = "character.toml";
+    let drawing = "drawing.svg";
+    let cases = [
+        (
+            drawing,
+            "<g id=\"sash\"",
+            "<g id=\"sesh\"",
+            "no <g id=\"sash\">",
+        ),
+        (
+            drawing,
+            "</clipPath>\n<path id=\"hk_s\"",
+            "\n<path id=\"hk_s\"",
+            "expected 'clipPath' tag",
+        ),
+        (
+            drawing,
+            "fill=\"url(#tenun)\"",
+            "fill=\"url(#tenum)\"",
+            "part \"sash\"",
+        ),
+        (
+            drawing,
+            "data-box=",
+            "data-bix=",
+            "part \"puff\": needs data-box",
+        ),
+        (data, "tuft = [-18, -14]", "tuft = [-18]", "[rise] tuft"),
+        (
+            data,
+            "stiffness = 320.0",
+            "stifness = 320.0",
+            "\"stifness\"",
+        ),
+        (data, "\"slash2\"", "\"slash9\"", "\"slash9\""),
+        (
+            data,
+            "active = [0.2, 0.32]",
+            "active = [0.2, 9.0]",
+            "[attack] active",
+        ),
+        (
+            data,
+            "af_h = [[0.0, 0.0], [0.34",
+            "af_z = [[0.0, 0.0], [0.34",
+            "[clip.wave] af_z",
+        ),
+        (data, "[clip.wave]", "[wave]", "[wave]"),
+        (
+            data,
+            "after = \"head\"",
+            "after = \"hed\"",
+            "[face] after: \"hed\" is not in [parts]",
+        ),
+        (
+            data,
+            "mouth_closed = \"mouth\"",
+            "mouth_closed = \"muth\"",
+            "[face] mouth_closed: \"muth\"",
+        ),
+        (
+            data,
+            "lid = \"lid\"",
+            "lid = \"led\"",
+            "[eyes] near: the drawing has no <g id=\"led\">",
+        ),
+        (
+            data,
+            "clips = [\"hit\"]",
+            "clips = [\"idle\"]",
+            "\"idle\" is not a one-shot clip",
+        ),
+        (
+            data,
+            "[idle]",
+            "[idle]\n\"staff.show\" = 1",
+            "only be shown or hidden in one-shot clips",
+        ),
+    ];
+    broken("kirana", &cases);
 }
 
 #[test]

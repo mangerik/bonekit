@@ -53,6 +53,10 @@ Angka yang jumlahnya banyak disimpan di blok angka. Keterangan menunjuknya denga
 | `atlas` | Gambar kecil berisi semua warna, lihat di bawah |
 | `bones` | Daftar tulang, induk selalu lebih dulu: `name`, `parent` (atau `null`), `position` terhadap induknya. Sudut semua tulang saat diam adalah 0 |
 | `skins` | Daftar mesh yang mengikuti tulang, **dari belakang ke depan** |
+| `pictures` | Daftar mesh yang bergerak sebagai satu benda, untuk wajah dan efek. Setiap mesh punya `name` |
+| `face` | Wajah, hanya bila ada |
+| `effects` | Daftar efek gambar, misalnya tebasan |
+| `dust` | Gambar debu sebagai dokumen SVG utuh, hanya bila ada |
 | `legs` | Daftar kaki |
 | `chains` | Daftar rantai yang berayun |
 | `gaits` | `walk` dan `run`: `stride` (jarak telapak selama menapak), `cycle` (detik per siklus langkah), `duty` (bagian siklus saat satu kaki menapak), `loops` (siklus per putaran klip) |
@@ -80,7 +84,35 @@ Mesh di `skins` punya dua nama tambahan:
 - `weights`: satu entri per tulang, berisi `bone`, `first`, dan `values` (irisan f32). `values` berlaku untuk titik nomor `first` dan seterusnya; bobot titik lainnya 0. Jumlah bobot setiap titik adalah 1.
 - `parts`: bagian tubuh yang membentuk mesh ini, berurutan. Isinya `name`, `role` (`fill` untuk warna, `line` untuk garis luar), serta `points` dan `triangles` sebagai `[awal, jumlah]` di mesh ini. Penggambar tidak membutuhkannya; gunanya untuk editor dan uji banding.
 
-Bagian yang bersebelahan di tumpukan digabung menjadi satu mesh, supaya jumlah pemanggilan gambar kecil.
+Bagian yang bersebelahan di tumpukan digabung menjadi satu mesh, supaya jumlah pemanggilan gambar kecil. Bagian yang bisa ditampilkan dan disembunyikan selalu punya mesh sendiri.
+
+### Wajah: `face`
+
+Wajah mengikuti satu tulang dan digambar di antara mesh `skins`. Semua titik ditulis dari titik nol karakter. Mesh di `pictures` sudah berada di tempatnya di gambar; titik `at` atau `pivot` adalah titik yang dipegang saat mesh itu diputar, diubah ukurannya, atau dipindah.
+
+| Nama | Isi |
+|---|---|
+| `bone` | Tulang yang diikuti |
+| `below` | Banyaknya mesh `skins` yang berada di belakang wajah |
+| `eye_travel` | Geseran iris terbesar saat melirik |
+| `mouth_open`, `mouth_closed` | Nama di `parts` yang tampil saat `mouth` di atas 0 dan saat 0. Boleh tidak ada |
+| `eyes` | Daftar mata |
+| `parts` | Bagian wajah lain, dari belakang ke depan: `name` (juga nama mesh-nya di `pictures`), `at`, dan `depth` (geseran saat menoleh). Digambar di atas semua mata dan alis |
+
+Isi satu mata: `name`, `at`, `width` (pengali lebar iris dan kelopak), `depth`, `brow_depth`, `turn` (perubahan lebar saat menoleh), `tilt` (putaran alis), `drop` (jarak turun kelopak sampai tertutup), dan nama mesh berikut, dari belakang ke depan:
+
+| Mesh | Tempat |
+|---|---|
+| `mask` | Bentuk mata. Semua yang lain di mata ini hanya terlihat di dalamnya, kecuali alis |
+| `white` | Di `at` |
+| `iris` | Titik `iris_pivot` di gambar diletakkan di `iris_at` |
+| `pupil`, `glint` | Menempel pada iris, dengan titik yang sama |
+| `lid_low`, `lid` | Titik `lid_at` di gambar diletakkan di `x` milik `at` dan `y` milik `lid_at` |
+| `brow` | Di `brow_at`, di luar `mask` |
+
+### Efek: `effects`
+
+`name`, `at` (titik putar), `frames` (nama mesh di `pictures`, ditampilkan bergantian; boleh berulang), `clips` (nama klip yang memunculkannya, atau `hit` untuk titik kena), `start` (detik dalam klip), `step` (lama tiap gambar), `turn` dan `grow` (putaran dan ukuran, dari awal ke akhir), serta `loop`.
 
 ### Kaki: `legs`
 
@@ -95,12 +127,14 @@ Bagian yang bersebelahan di tumpukan digabung menjadi satu mesh, supaya jumlah p
 | Nama | Isi |
 |---|---|
 | `name` | Nama yang dipakai di klip dan di `lower` |
-| `kind` | `bone`, `leg`, atau `face` |
-| `target` | Nama tulang, kaki, atau nilai wajah |
-| `property` | `rotation`, `position`, `scale`, atau `value` (nilai wajah) |
+| `kind` | `bone`, `leg`, `face`, atau `part` |
+| `target` | Nama tulang, kaki, nilai wajah, atau bagian |
+| `property` | `rotation`, `position`, `scale`, `value` (nilai wajah), atau `show` (1 tampil, 0 sembunyi) |
 | `rest` | Nilai saat tidak ada klip yang menggerakkannya: satu angka, atau `[x, y]` untuk `position`, `scale`, dan `look` |
 
 `position` adalah geseran dari tempat tulang atau telapak saat diam, bukan tempatnya sendiri. Saluran `leg` menggerakkan tujuan telapak; sudut paha dan betis dihitung runtime.
+
+Saluran `part` hanya ada untuk bagian yang benar-benar ditampilkan atau disembunyikan, dan hanya dipakai klip sekali jalan. Namanya bisa berupa bagian di `skins`, bagian di `face.parts`, atau sebuah mata beserta alisnya.
 
 Nilai wajah: `look` (-1 sampai 1, dua arah), `lid` (0 buka, 1 tutup), `lid_bend`, `brow`, `mouth`, dan `pupil`.
 
@@ -165,6 +199,8 @@ Pose bawaan jenis tubuh (`crates/core/src/body/*.toml`) diubah dengan alat yang 
 |---|---|
 | Keterangan JSON ditambah blok angka biner, seperti glTF biner | JSON bisa dibaca di engine mana pun dan mudah diperiksa. Mesh dalam teks akan berkali lipat lebih besar dan lambat dibaca GDScript |
 | Warna disimpan sebagai piksel, bukan sebagai daftar gradasi | Setiap pembaca cukup menempelkan gambar dan tidak perlu menggambar gradasi sendiri |
+| Debu disimpan sebagai SVG, bukan piksel | Partikel membutuhkan gambar yang ukurannya ditentukan pembaca, dan SVG-nya hanya beberapa ratus byte. Gradasi dan `<use>` di dalamnya ditolak, karena definisinya tidak ikut |
+| Lingkaran menjadi segi banyak dengan sedikitnya 12 sudut, dan sudut garis `miter` dibulatkan di atas batas 2 | Sama dengan prototipe. Standar SVG memakai batas 4; gambar yang ada dibuat dengan batas 2 |
 | Nilai klip ditulis sebagai geseran dari keadaan diam | Pembaca bebas menyimpan tulang dengan caranya sendiri |
 | Klip gerak dasar hanya memuat saluran yang bergerak | Godot membutuhkan semua saluran di setiap klip, tetapi itu urusan importer Godot |
 | State machine tidak ada di file | Perpindahan gerak sama untuk semua karakter dan milik runtime |

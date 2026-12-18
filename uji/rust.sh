@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/.." || exit 1
 G="${GODOT:-/opt/homebrew/bin/godot}"
 # Characters that passed once. They stay in this list for good.
-CAST="_contoh"
+CAST="_contoh kirana"
 OUT=target/uji
 fail() { echo "RUST CHECK FAILED: $1"; exit 1; }
 
@@ -33,12 +33,30 @@ godot() {
 	"$G" "$@" 2>&1 | tee "$OUT/log" | grep -v '^$\|^Godot Engine'
 	grep -q '^ok' "$OUT/log" && ! grep -q '^FAIL\|SCRIPT ERROR' "$OUT/log"
 }
+
+# Builds Kirana with one fault, which the comparison has to notice. This keeps its limits from being loosened unseen.
+#   must_fail <data or gambar> <what> <file> <sed arguments>
+must_fail() {
+	how=$1 what=$2 file=$3; shift 3
+	rm -rf "$OUT/salah" && mkdir -p "$OUT/salah" && cp -R sumber/kirana "$OUT/salah/sumber"
+	sed "$@" "sumber/kirana/$file" >"$OUT/salah/sumber/$file"
+	cmp -s "sumber/kirana/$file" "$OUT/salah/sumber/$file" && fail "the fault was not made: $what"
+	target/release/bonekit build "$OUT/salah/sumber" -o "$OUT/salah/kirana.bonekit" >/dev/null || fail "the fault does not build: $what"
+	[ "$how" = data ] && set -- --headless || set -- --rendering-method gl_compatibility
+	"$G" "$@" --path . -s uji/banding.gd -- "$how" "$OUT/salah" kirana >"$OUT/log" 2>&1
+	grep -q '^FAIL  kirana \(equals\|looks\)' "$OUT/log" || { cat "$OUT/log"; fail "the comparison did not notice: $what"; }
+	echo "ok    noticed: $what$(sed -n 's/^FAIL  kirana looks.*: \([0-9.]*% of the sheet\).*/, \1/p' "$OUT/log")"
+}
 # shellcheck disable=SC2086
 {
 	godot --headless --path . -s uji/banding.gd -- data "$OUT" $CAST || fail "numbers differ from acuan/"
 	godot --headless --path . --fixed-fps 60 -s uji/cek.gd -- $files || fail "behaviour"
+	must_fail data "a colour 4 of 255 off" drawing.svg 's/#EDA873/#EDAC73/'
 	if [ "$1" = --gambar ]; then
 		godot --path . --rendering-method gl_compatibility -s uji/banding.gd -- gambar "$OUT" $CAST || fail "pictures differ from acuan/, see $OUT/*.webp"
+		must_fail gambar "the pupils gone" drawing.svg '/<g id="pupil">/,/<\/g>/s/<path.*/<circle r="0.1"\/>/'
+		must_fail gambar "the headband over its knot" character.toml -e '/^band = /{h;d;}' -e '/^tie = /G'
+		must_fail gambar "the headband 6 units lower" character.toml 's/^band = { bone = "head" }/band = { bone = "head", shift = [0, 6] }/'
 	fi
 }
 echo "RUST OK"

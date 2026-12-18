@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use crate::clips::Kind;
 use crate::mesh::Mesh;
-use crate::rig::{Built, Role, Skin, Step};
+use crate::rig::{Built, Role, Skin, Step, lid_name, mask_name};
 use crate::svg::Point;
 
 pub const MAGIC: &[u8; 8] = b"BONEKIT\0";
@@ -23,9 +23,15 @@ struct Header<'b> {
     run_speed: f64,
     collision: Point,
     shadow: Shadow,
-    atlas: Picture,
+    atlas: Atlas,
     bones: Vec<Bone<'b>>,
     skins: Vec<SkinHeader<'b>>,
+    pictures: Vec<PictureHeader<'b>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    face: Option<Face<'b>>,
+    effects: Vec<Effect<'b>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    dust: Option<&'b str>,
     legs: Vec<Leg<'b>>,
     chains: Vec<Chain<'b>>,
     gaits: Gaits,
@@ -41,7 +47,7 @@ struct Shadow {
 }
 
 #[derive(Serialize)]
-struct Picture {
+struct Atlas {
     width: usize,
     height: usize,
     pixels: Slice,
@@ -83,6 +89,71 @@ struct Part<'b> {
     role: Role,
     points: [usize; 2],
     triangles: [usize; 2],
+}
+
+#[derive(Serialize)]
+struct PictureHeader<'b> {
+    name: &'b str,
+    #[serde(flatten)]
+    mesh: MeshHeader,
+}
+
+#[derive(Serialize)]
+struct Face<'b> {
+    bone: &'b str,
+    below: usize,
+    eye_travel: Point,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mouth_open: Option<&'b str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mouth_closed: Option<&'b str>,
+    eyes: Vec<Eye<'b>>,
+    parts: Vec<FacePart<'b>>,
+}
+
+#[derive(Serialize)]
+struct Eye<'b> {
+    name: &'b str,
+    at: Point,
+    width: f64,
+    mask: String,
+    white: &'b str,
+    iris: &'b str,
+    iris_at: Point,
+    iris_pivot: Point,
+    pupil: &'b str,
+    glint: &'b str,
+    lid: String,
+    lid_low: String,
+    lid_at: Point,
+    drop: f64,
+    brow: &'b str,
+    brow_at: Point,
+    depth: Point,
+    brow_depth: Point,
+    turn: f64,
+    tilt: f64,
+}
+
+#[derive(Serialize)]
+struct FacePart<'b> {
+    name: &'b str,
+    at: Point,
+    depth: Point,
+}
+
+#[derive(Serialize)]
+struct Effect<'b> {
+    name: &'b str,
+    frames: &'b [String],
+    clips: &'b [String],
+    at: Point,
+    start: f64,
+    step: f64,
+    turn: [f64; 2],
+    grow: [f64; 2],
+    #[serde(rename = "loop")]
+    looped: bool,
 }
 
 #[derive(Serialize)]
@@ -272,7 +343,7 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
             half: b.character.shadow,
             mesh: block.mesh(&b.shadow, [0.0; 2], atlas),
         },
-        atlas: Picture {
+        atlas: Atlas {
             width,
             height,
             pixels: block.bytes(&pixels),
@@ -294,6 +365,72 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
             .iter()
             .map(|s| block.skin(s, origin, atlas))
             .collect(),
+        pictures: b
+            .pictures
+            .iter()
+            .map(|(name, mesh)| PictureHeader {
+                name,
+                mesh: block.mesh(mesh, origin, atlas),
+            })
+            .collect(),
+        face: b.face.as_ref().map(|f| Face {
+            bone: &f.bone,
+            below: f.below,
+            eye_travel: f.eye_travel,
+            mouth_open: f.mouth_open.as_deref(),
+            mouth_closed: f.mouth_closed.as_deref(),
+            eyes: f
+                .eyes
+                .iter()
+                .map(|(name, e)| Eye {
+                    name,
+                    at: from(e.at, origin),
+                    width: e.width,
+                    mask: mask_name(&e.eye),
+                    white: &e.eye,
+                    iris: &e.iris,
+                    iris_at: from(e.iris_at, origin),
+                    iris_pivot: from(e.iris_pivot, origin),
+                    pupil: &e.pupil,
+                    glint: &e.glint,
+                    lid: lid_name(&e.lid),
+                    lid_low: lid_name(&e.lid_low),
+                    lid_at: from(e.lid_at, origin),
+                    drop: e.drop,
+                    brow: &e.brow,
+                    brow_at: from(e.brow_at, origin),
+                    depth: e.depth,
+                    brow_depth: e.brow_depth,
+                    turn: e.turn,
+                    tilt: e.tilt,
+                })
+                .collect(),
+            parts: f
+                .parts
+                .iter()
+                .map(|(name, p)| FacePart {
+                    name,
+                    at: from(p.at, origin),
+                    depth: p.depth,
+                })
+                .collect(),
+        }),
+        effects: b
+            .effects
+            .iter()
+            .map(|(name, e)| Effect {
+                name,
+                frames: &e.frames,
+                clips: &e.clips,
+                at: from(e.at, origin),
+                start: e.start,
+                step: e.step,
+                turn: e.turn,
+                grow: e.grow,
+                looped: e.looped,
+            })
+            .collect(),
+        dust: b.dust.as_deref(),
         legs: b
             .legs
             .iter()

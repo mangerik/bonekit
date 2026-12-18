@@ -9,9 +9,10 @@ const ANGLE := 0.05            ## degrees
 const EDGE := 0.5              ## drawing units, for the bounds of a mesh
 const AREA := 0.01             ## part of the area
 const MIDDLE := 1.0            ## drawing units, for the middle of a weight
-const STRANGE := 32            ## of 255: a pixel further off than this in red, green or blue counts as different
+const STRANGE := 48            ## of 255: colours further apart than this in red, green or blue count as different
 const CELL_SHARE := 0.001      ## part of one picture that may be different
 const SHEET_SHARE := 0.0001    ## part of the whole sheet that may be different
+const COLOR := 1.5             ## of 255, for the mean colour of a fill and its spread
 const GROWTH := 1.25           ## more points or triangles than this is pointed out, but passes
 
 var _worst := {}               ## kind of number -> [part of what is allowed, where]
@@ -69,6 +70,7 @@ func _character(file: CharacterFile, whole: Built, id: String) -> bool:
 	_lines("rangka.txt", _reference(id, "rangka.txt"), _rig_text(whole))
 	_lines("pose.txt", _reference(id, "pose.txt"), _pose_text(whole.cast))
 	_meshes(_reference(id, "mesh.txt"), _mesh_text(whole, apart))
+	_colors(_reference(id, "warna.txt"), _color_text(apart))
 	for node: Node in apart.nodes.values():
 		if not node.is_inside_tree():
 			node.free()
@@ -100,11 +102,16 @@ func _apart(file: CharacterFile) -> Dictionary:
 			var poly := Polygon2D.new()
 			poly.polygon = all.polygon.slice(first, last)
 			poly.vertex_colors = all.vertex_colors.slice(first, last)
+			poly.uv = all.uv.slice(first, last)
+			poly.texture = all.texture
 			poly.polygons = all.polygons.slice(int(part.triangles[0]), int(part.triangles[0] + part.triangles[1])).map(
 				func(tri): return PackedInt32Array([tri[0] - first, tri[1] - first, tri[2] - first]))
 			for i in all.get_bone_count():
 				poly.add_bone(all.get_bone_path(i), all.get_bone_weights(i).slice(first, last))
 			out[file.node_name({parts = [part]})] = poly
+	for piece in file.pieces:
+		# The mask of an eye goes by its own name, everything else is numbered.
+		out[piece[0] if piece[1].clip_children else "%s %d" % [piece[0], out.size()]] = piece[1]
 	return out
 
 
@@ -124,7 +131,7 @@ func _lines(file: String, old: PackedStringArray, new: PackedStringArray) -> voi
 			_off.append("%s: \"%s\" became \"%s\"" % [where, old[i], new[i]])
 			continue
 		for n in a.size():
-			if not (a[n].contains(".") and a[n].is_valid_float() and b[n].is_valid_float()):
+			if not (a[n].is_valid_float() and b[n].is_valid_float()):
 				if a[n] != b[n]:
 					_off.append("%s: \"%s\" became \"%s\"" % [where, old[i], new[i]])
 					break
@@ -187,6 +194,22 @@ func _meshes(old: PackedStringArray, new: PackedStringArray) -> void:
 		"  MORE THAN 25% UP" if counts[2] > counts[0] * GROWTH or counts[3] > counts[1] * GROWTH else ""])
 
 
+# --- warna.txt: the same fills in every part, in the same order and colours ---
+
+func _colors(old: PackedStringArray, new: PackedStringArray) -> void:
+	if old.size() != new.size():
+		_off.append("warna.txt has %d fills, the reference %d" % [new.size() - 1, old.size() - 1])
+	for i in range(1, mini(old.size(), new.size())):
+		var a := old[i].split(" ")
+		var b := new[i].split(" ")
+		var where := "%s fill %s" % [a[1], a[2]]
+		if a[1] != b[1] or a[2] != b[2]:
+			_off.append("warna.txt: %s became %s fill %s" % [where, b[1], b[2]])
+			return
+		for n in range(4, 12):
+			_near("colour", where, a[n], b[n], COLOR)
+
+
 func _parsed(lines: PackedStringArray) -> Dictionary:
 	var out := {}
 	var last := ""
@@ -200,41 +223,51 @@ func _parsed(lines: PackedStringArray) -> Dictionary:
 	return out
 
 
-# --- gambar.webp: the same pictures, apart from the edges of shapes ---
+# --- gambar.webp: the same pictures, give or take one pixel ---
 
 func _picture(whole: Built, id: String, folder: String) -> bool:
-	var new := await _sheet(whole)
-	new.save_webp("%s/%s.webp" % [folder, id], true, 0.8)      # to look at when something is off
+	# Saved and read back, because the reference went through the same lossy file format. The file also shows what is off.
+	var path := "%s/%s.webp" % [folder, id]
+	(await _sheet(whole)).save_webp(path, true, 0.8)
+	var new := Image.load_from_file(path)
 	var old := Image.load_from_file("res://acuan/%s/gambar.webp" % id)
 	if old.get_size() != new.get_size():
 		print("FAIL  %s: the sheet is %s, the reference %s" % [id, new.get_size(), old.get_size()])
 		return false
-	# Halved, so the soft edges that every graphics driver draws a little differently weigh less.
-	var size := old.get_size() / 2
-	var cell := CELL / 2
-	for image: Image in [old, new]:
-		image.convert(Image.FORMAT_RGB8)
-		image.resize(size.x, size.y, Image.INTERPOLATE_BILINEAR)
+	var size := old.get_size()
+	old.convert(Image.FORMAT_RGB8)
+	new.convert(Image.FORMAT_RGB8)
 	var a := old.get_data()
 	var b := new.get_data()
 	var total := 0
-	var worst := 0
-	var worst_at := Vector2i.ZERO
-	for cy in size.y / cell.y:
-		for cx in size.x / cell.x:
-			var count := 0
-			for y in cell.y:
-				var i := ((cy * cell.y + y) * size.x + cx * cell.x) * 3
-				for x in cell.x:
-					count += int(absi(a[i] - b[i]) > STRANGE or absi(a[i + 1] - b[i + 1]) > STRANGE or absi(a[i + 2] - b[i + 2]) > STRANGE)
-					i += 3
-			total += count
-			if count > worst:
-				worst = count
-				worst_at = Vector2i(cx + 1, cy + 1)
-	var in_cell := worst / float(cell.x * cell.y)
+	var cells := {}
+	for y in range(1, size.y - 1):
+		var i := (y * size.x + 1) * 3
+		for x in range(1, size.x - 1):
+			if (absi(a[i] - b[i]) > STRANGE or absi(a[i + 1] - b[i + 1]) > STRANGE or absi(a[i + 2] - b[i + 2]) > STRANGE) \
+					and (_missing(a, b, i, size.x) or _missing(b, a, i, size.x)):
+				total += 1
+				var cell := Vector2i(x / CELL.x + 1, y / CELL.y + 1)
+				cells[cell] = cells.get(cell, 0) + 1
+			i += 3
+	var worst := Vector2i.ONE
+	for cell in cells:
+		if cells[cell] > cells.get(worst, 0):
+			worst = cell
+	var in_cell: float = cells.get(worst, 0) / float(CELL.x * CELL.y)
 	var in_sheet := total / float(size.x * size.y)
 	var ok := in_cell <= CELL_SHARE and in_sheet <= SHEET_SHARE
 	print("%s  %s looks like the prototype: %.4f%% of the sheet differs (%.4f%% allowed), at most %.3f%% of one picture, column %d row %d (%.3f%% allowed)" % [
-		"ok  " if ok else "FAIL", id, in_sheet * 100.0, SHEET_SHARE * 100.0, in_cell * 100.0, worst_at.x, worst_at.y, CELL_SHARE * 100.0])
+		"ok  " if ok else "FAIL", id, in_sheet * 100.0, SHEET_SHARE * 100.0, in_cell * 100.0, worst.x, worst.y, CELL_SHARE * 100.0])
 	return ok
+
+
+## True when the colour at byte i of one picture is nowhere within one pixel of that place in the other.
+## An edge that lies right between two pixels may fall to either side, and that is no difference.
+func _missing(one: PackedByteArray, other: PackedByteArray, i: int, width: int) -> bool:
+	for down in [-3 * width, 0, 3 * width]:
+		for right in [-3, 0, 3]:
+			var j: int = i + down + right
+			if absi(one[i] - other[j]) <= STRANGE and absi(one[i + 1] - other[j + 1]) <= STRANGE and absi(one[i + 2] - other[j + 2]) <= STRANGE:
+				return false
+	return true

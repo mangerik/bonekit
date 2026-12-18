@@ -7,7 +7,7 @@ extends SceneTree
 
 const CAST := ["_contoh", "kirana", "oren", "gupala", "raka"]
 const STEP := 0.05             ## seconds between two samples of a clip
-const FILES := ["rangka.txt", "mesh.txt", "pose.txt"]
+const FILES := ["rangka.txt", "mesh.txt", "warna.txt", "pose.txt"]
 ## Numbers may differ by this much, or by this part of their value if that is more. See docs/acuan.md.
 const SLACK := 0.002
 const SLACK_PART := 0.00001
@@ -49,6 +49,7 @@ func _write(id: String, to: String) -> void:
 	var apart := _builder(id, true)
 	_store("%s/%s/rangka.txt" % [to, id], _rig_text(whole))
 	_store("%s/%s/mesh.txt" % [to, id], _mesh_text(whole, apart))
+	_store("%s/%s/warna.txt" % [to, id], _color_text(apart))
 	_store("%s/%s/pose.txt" % [to, id], _pose_text(whole.cast))
 	for b in [whole, apart]:
 		b.cast.free()
@@ -151,6 +152,85 @@ func _facts(kind: String, name: String, poly: Polygon2D) -> PackedStringArray:
 			touched += int(w[j] > 0.0)
 		out.append("  bobot %s %d %s %s" % [String(poly.get_bone_path(i)).get_file(), touched, _n(sum), _v(middle / sum if sum else Vector2.ZERO)])
 	return out
+
+
+# What the atlas paints on every fill of a part, back to front, from 0 to 255: the mean colour and how far it spreads.
+func _color_text(apart: Object) -> PackedStringArray:
+	var out: PackedStringArray = ["# isian: bagian nomor luas merah hijau biru alpha, lalu sebaran keempatnya"]
+	for name: String in apart.nodes:
+		var fills := _fills(apart.nodes[name])
+		for i in fills.size():
+			var f: Dictionary = fills[i]
+			var off: Vector4 = f.sum / f.area
+			var mean: Vector4 = f.first + off
+			var spread: Vector4 = f.squares / f.area - off * off
+			out.append("isian %s %d %s %s" % [name.replace(" ", "#"), i, _n(f.area), " ".join(
+				[mean.x, mean.y, mean.z, mean.w].map(_n) + [spread.x, spread.y, spread.z, spread.w].map(func(x): return _n(sqrt(maxf(x, 0.0)))))])
+	return out
+
+
+## Every fill is a run of triangles followed by its soft rim. Runs that follow each other with one paint are one fill,
+## however many pieces it was cut into: a plain colour sits on one point of the atlas, a straight gradient on one row.
+func _fills(poly: Polygon2D) -> Array:
+	var atlas := poly.texture.get_image()
+	var pts := poly.polygon
+	var out := []
+	var in_rim := true
+	for tri: PackedInt32Array in poly.polygons:
+		if not (poly.vertex_colors[tri[0]].a > 0.0 and poly.vertex_colors[tri[1]].a > 0.0 and poly.vertex_colors[tri[2]].a > 0.0):
+			in_rim = true
+			continue
+		if in_rim:
+			# Colours are summed as steps from the first one, which keeps small differences exact.
+			out.append({area = 0.0, first = _texel(atlas, poly.uv[tri[0]]), sum = Vector4.ZERO, squares = Vector4.ZERO, box = Rect2(poly.uv[tri[0]], Vector2.ZERO)})
+			in_rim = false
+		var f: Dictionary = out[-1]
+		var area := absf((pts[tri[1]] - pts[tri[0]]).cross(pts[tri[2]] - pts[tri[0]])) / 2.0
+		var a := poly.uv[tri[0]]
+		var ab := poly.uv[tri[1]] - a
+		var ac := poly.uv[tri[2]] - a
+		f.box = f.box.expand(a).expand(a + ab).expand(a + ac)
+		# Looks at the middle of equal smaller triangles, small enough to see every colour of a gradient.
+		var n := clampi(ceili(maxf(ab.length(), ac.length()) / 4.0), 1, 32)
+		for i in n:
+			for j in n - i:
+				for up in (2 if i + j < n - 1 else 1):
+					var third := (1.0 + up) / 3.0
+					var c: Vector4 = _texel(atlas, a + ab * (i + third) / n + ac * (j + third) / n) - f.first
+					f.sum += c * area / (n * n)
+					f.squares += c * c * area / (n * n)
+		f.area += area
+	var merged := []
+	for f: Dictionary in out:
+		if merged and _one_paint(merged[-1].box, f.box):
+			var last: Dictionary = merged[-1]
+			var step: Vector4 = f.first - last.first
+			last.squares += f.squares + 2.0 * step * f.sum + step * step * f.area
+			last.sum += f.sum + step * f.area
+			last.area += f.area
+			last.box = last.box.merge(f.box)
+		else:
+			merged.append(f)
+	return merged.filter(func(f): return f.area > 0.0)
+
+
+func _one_paint(a: Rect2, b: Rect2) -> bool:
+	var still := [a.size.x < 0.01, b.size.x < 0.01]
+	if a.size.y > 0.01 or b.size.y > 0.01:
+		return a.size.y > 0.01 and b.size.y > 0.01
+	return absf(a.position.y - b.position.y) < 0.01 and still[0] == still[1] and (not still[0] or absf(a.position.x - b.position.x) < 0.01)
+
+
+## The atlas at a place between its pixels, as a graphics card reads it.
+func _texel(atlas: Image, at: Vector2) -> Vector4:
+	var p := (at - Vector2(0.5, 0.5)).clamp(Vector2.ZERO, Vector2(atlas.get_size()) - Vector2.ONE)
+	var x := int(p.x)
+	var y := int(p.y)
+	var right := mini(x + 1, atlas.get_width() - 1)
+	var below := mini(y + 1, atlas.get_height() - 1)
+	var top := atlas.get_pixel(x, y).lerp(atlas.get_pixel(right, y), p.x - x)
+	var c := top.lerp(atlas.get_pixel(x, below).lerp(atlas.get_pixel(right, below), p.x - x), p.y - y)
+	return Vector4(c.r, c.g, c.b, c.a) * 255.0
 
 
 # Every clip, sampled at fixed times and posed by the character script itself: steps, leg IK and face, but no springs,

@@ -60,6 +60,27 @@ pub fn check<T: DeserializeOwned>(entry: &Entry, what: &str, log: &mut Log) -> O
     }
 }
 
+/// Like `check`, for a section whose entries are already split up. `at` is used when something is missing.
+pub fn check_section<T: DeserializeOwned>(
+    entries: &Section<Entry>,
+    at: At,
+    what: &str,
+    log: &mut Log,
+) -> Option<T> {
+    let pairs = entries
+        .iter()
+        .map(|(k, e)| (k.as_str(), e.value.clone().into_deserializer()));
+    let map = serde::de::value::MapDeserializer::<_, toml::de::Error>::new(pairs);
+    match T::deserialize(map) {
+        Ok(value) => Some(value),
+        Err(e) => {
+            let at = e.span().map_or(at, |s| at.source.at(s.start));
+            log.add(at, format!("{what}: {}", plainer(e.message())));
+            None
+        }
+    }
+}
+
 /// serde speaks Rust; a few words make it readable for anyone.
 fn plainer(message: &str) -> String {
     message
