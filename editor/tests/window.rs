@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use bonekit_editor::App;
 use eframe::egui::{Key, vec2};
+use eframe::{egui_wgpu, wgpu};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
@@ -14,46 +15,62 @@ fn root() -> PathBuf {
 
 struct Window {
     harness: Harness<'static, App>,
+    device: wgpu::Device,
 }
 
 impl Window {
     fn open(path: Option<PathBuf>) -> Window {
+        let setup = egui_kittest::wgpu::default_wgpu_setup();
+        let options = egui_wgpu::RendererOptions::PREDICTABLE;
+        let state = egui_kittest::wgpu::create_render_state(setup, options);
+        let device = state.device.clone();
+        let painter = egui_kittest::wgpu::WgpuTestRenderer::from_render_state(state);
         let mut harness = Harness::builder()
             .with_size(vec2(1440.0, 900.0))
             .with_pixels_per_point(1.0)
             .with_step_dt(1.0 / 60.0)
-            .wgpu()
+            .renderer(painter)
             .build_eframe(|cc| App::new(cc, path).unwrap());
         harness.step();
-        let mut window = Window { harness };
+        let mut window = Window { harness, device };
         window.settle();
         window
+    }
+
+    /// A screen sets the pace of a window. Here nothing does, and a computer without a graphics card would fall behind
+    /// by hundreds of pictures.
+    fn run(&mut self, frames: usize) {
+        for _ in 0..frames {
+            self.harness.step();
+            let wait = wgpu::PollType::wait_indefinitely();
+            self.device.poll(wait).expect("the pictures get painted");
+        }
     }
 
     /// Runs until the character is compiled and all pictures are painted.
     fn settle(&mut self) {
         let start = Instant::now();
         loop {
-            self.harness.step();
+            self.run(1);
             if self.harness.state().settled() {
                 break;
             }
             assert!(start.elapsed() < Duration::from_secs(60), "it never ends");
             std::thread::sleep(Duration::from_millis(5));
         }
-        self.harness.step();
+        self.run(1);
     }
 
     fn press(&mut self, name: &str) {
         self.harness.get_by_label(name).scroll_to_me();
-        self.harness.run_steps(20);
+        self.run(20);
         self.harness.get_by_label(name).click();
-        self.harness.run_steps(3);
+        self.run(3);
     }
 
     fn key(&mut self, key: Key) {
         self.harness.key_press(key);
-        self.harness.run_steps(3);
+        self.run(3);
     }
 
     fn playing(&self) -> (String, f64) {
@@ -89,11 +106,11 @@ fn plays_every_clip_of_a_folder() {
         window.press(clip);
         let (name, before) = window.playing();
         assert_eq!(name, clip);
-        window.harness.run_steps(10);
+        window.run(10);
         assert!(window.playing().1 > before, "{clip} does not play");
     }
     window.press("walk");
-    window.harness.run_steps(30);
+    window.run(30);
     window.picture("viewer-walk");
     // Frame by frame, and to a second of the timeline.
     window.press("attack");
@@ -118,7 +135,7 @@ fn opens_a_finished_file_and_faces_left() {
     window.press("hiss");
     window.press("Facing left");
     window.press("On the move");
-    window.harness.run_steps(24);
+    window.run(24);
     window.picture("viewer-naga");
     let document = window.harness.state().document().unwrap();
     assert_eq!((&document.name[..], document.problems.len()), ("naga", 0));
@@ -141,7 +158,7 @@ fn shows_a_change_in_the_files_without_a_restart() {
                 "it was not noticed"
             );
             std::thread::sleep(Duration::from_millis(20));
-            w.harness.step();
+            w.run(1);
         }
         w.settle();
     };
