@@ -1,5 +1,5 @@
 [package]
-name = "tempname-core" # temporary until the project is renamed
+name = "bonekit-core"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

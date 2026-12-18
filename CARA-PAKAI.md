@@ -1,4 +1,4 @@
-# Cara pakai: pembuat karakter vektor untuk Godot 4 (versi 2)
+# Cara pakai Bonekit: pembuat karakter vektor untuk Godot 4 (versi 2)
 
 Satu folder karakter (gambar SVG + data) dibangun dengan satu perintah menjadi satu scene Godot siap pakai di game: tulang, animasi diam, jalan, lari, rem, lompat, serang, kena, kalah, bangun, plus skrip pengendali dan area pukulan. Semua gambar menjadi mesh poligon, jadi tetap tajam di zoom berapa pun.
 

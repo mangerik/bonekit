@@ -1,5 +1,5 @@
 fn version() -> &'static str {
-    concat!(env!("CARGO_PKG_NAME"), " ", env!("CARGO_PKG_VERSION"))
+    concat!(env!("CARGO_BIN_NAME"), " ", env!("CARGO_PKG_VERSION"))
 }
 
 fn main() {

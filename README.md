@@ -1,4 +1,4 @@
-# Rive Alt
+# Bonekit
 
 Pembuat karakter dan animasi vektor 2D untuk **Godot 4**. Gambar SVG dan satu file data dibangun dengan satu perintah menjadi scene Godot yang siap dipakai di game, lengkap dengan tulang, animasi, dan skrip pengendali.
 
@@ -29,8 +29,8 @@ Video lengkap: [Kirana dan Oren](video/karakter-demo-v2.mp4) · [Gupala dan duel
 Kebutuhan: **Godot 4.7**. Dikembangkan dan diuji dengan Godot 4.7.2 di macOS.
 
 ```sh
-git clone https://github.com/mangerik/Rive-Alt.git
-cd Rive-Alt
+git clone https://github.com/mangerik/bonekit.git
+cd bonekit
 
 export GODOT=/opt/homebrew/bin/godot   # sesuaikan dengan lokasi Godot
 "$GODOT" --headless --path . --import  # sekali saja setelah clone
@@ -142,4 +142,6 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 ---
 
-Rive Alt adalah proyek mandiri dan tidak berafiliasi dengan Rive.
+Proyek ini sebelumnya bernama Rive Alt.
+
+Bonekit adalah proyek mandiri dan tidak berafiliasi dengan Rive.

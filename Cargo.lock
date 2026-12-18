@@ -3,9 +3,9 @@
 version = 4
 
 [[package]]
-name = "tempname"
+name = "bonekit-cli"
 version = "0.0.0"
 
 [[package]]
-name = "tempname-core"
+name = "bonekit-core"
 version = "0.0.0"
