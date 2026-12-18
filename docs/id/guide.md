@@ -468,7 +468,7 @@ Tanpa skrip pun tokoh bisa dicoba: panah, Shift, `ui_accept`, dan X. Begitu skri
 |---|---|
 | `move(arah, lari := false)` | terus bergerak sampai dipanggil lagi. `arah` -1 sampai 1; 0 berhenti, 0.5 separuh kecepatan |
 | `jump()` | lompat bila di tanah |
-| `attack(ulang := false) -> bool` | memilih sendiri serangan berdiri, lari, atau udara, atau pukulan berikutnya dalam [rangkaian](#serangan-beruntun). `false` bila sedang tidak bisa. `attack(true)` memotong serangan yang sedang jalan dan mulai lagi, untuk game yang menyerang lebih cepat dari klipnya |
+| `attack(ulang := false) -> bool` | memilih sendiri serangan berdiri, lari, atau udara, atau pukulan berikutnya dalam [rangkaian](#serangan-beruntun). `false` bila sedang tidak bisa. `attack(true)` memotong serangan yang sedang jalan dan mulai lagi, untuk game yang menyerang lebih cepat dari klipnya. Serangan lama mengirim `attack_finished` sebelum yang baru mengirim `attack_started` |
 | `strike() -> int` | pukulan keberapa yang jalan: 1 untuk yang pertama, 0 bila tidak menyerang |
 | `block(nyala := true)` | mengangkat tangkisan sampai `block(false)` |
 | `stun(detik := 1.0)` | tidak bisa bertindak selama itu |

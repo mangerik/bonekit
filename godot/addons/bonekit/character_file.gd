@@ -470,15 +470,19 @@ func _states() -> AnimationNodeStateMachine:
 	_go(sm, "idle", "crouch", "jumping", 0.07)
 	_go(sm, "walk", "crouch", "jumping", 0.07)
 	_go(sm, "idle", "walk", "moving", 0.2)
-	_go(sm, "walk", "idle", "not moving and not jumping", 0.25)
+	_go(sm, "walk", "idle", "not moving and not jumping and grounded", 0.25)
 	for from in ["idle", "walk", "land"]:
 		_go(sm, from, "air", "airborne_for > 0.08", 0.12)
 	_go(sm, "crouch", "air", "not grounded", 0.07)
+	# A hit, a stun or a defeat in the crouch calls the jump off.
+	_go(sm, "crouch", "walk", "moving", 0.2)
+	_go(sm, "crouch", "idle", "grounded and not jumping and not moving", 0.25)
 	_go(sm, "air", "land", "grounded", 0.04)
 	_go(sm, "land", "crouch", "jumping", 0.07)
 	_go(sm, "land", "walk", "moving and settled", 0.2)
 	var settle := _go(sm, "land", "idle", "", 0.3)
 	settle.switch_mode = AnimationNodeStateMachineTransition.SWITCH_MODE_AT_END
+	settle.priority = 2     # it always holds, and of two that hold Godot takes the later one unless its number is higher
 	return sm
 
 

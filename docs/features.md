@@ -65,14 +65,15 @@ States change when a condition is met, not when an animation ends. There are two
 
 ### Basic movement
 
-A state machine with five states. Each change happens as soon as its condition holds.
+A state machine with five states. Each change happens as soon as its condition holds and the blend of the change before is over, which takes at most 0.3 seconds.
 
 | From | To | Condition |
 |---|---|---|
 | Idle | Walk | It moves on the ground |
-| Walk | Idle | It stopped and is not jumping, or it cannot act: stunned, hurt or defeated |
+| Walk | Idle | On the ground it stopped and is not jumping, or it cannot act: stunned, hurt or defeated |
 | Idle, walk, land | Crouch | A jump is asked for |
 | Crouch | Air | The feet leave the ground |
+| Crouch | Walk, idle | A hit, a stun or a defeat called the jump off |
 | Idle, walk, land | Air | Off the ground for more than 0.08 seconds, for example over an edge |
 | Air | Land | It touches the ground |
 | Land | Walk | It moves and the landing is over |

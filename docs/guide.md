@@ -462,7 +462,7 @@ Without a script you can already try a character: arrows, Shift, `ui_accept` and
 |---|---|
 | `move(direction, run := false)` | keeps moving until the next call. `direction` -1 to 1; 0 stops, 0.5 is half the speed |
 | `jump()` | jumps if it stands on the ground |
-| `attack(again := false) -> bool` | picks the attack for standing, running or in the air, or the next strike of the [chain](#chains-of-attacks). `false` if it cannot right now. `attack(true)` cuts a running attack short and starts anew, for games that attack faster than the clip |
+| `attack(again := false) -> bool` | picks the attack for standing, running or in the air, or the next strike of the [chain](#chains-of-attacks). `false` if it cannot right now. `attack(true)` cuts a running attack short and starts anew, for games that attack faster than the clip. The old attack sends `attack_finished` before the new one sends `attack_started` |
 | `strike() -> int` | which strike of the chain runs: 1 for the first, 0 for none |
 | `block(on := true)` | raises the guard until `block(false)` |
 | `stun(seconds := 1.0)` | cannot act for that long |

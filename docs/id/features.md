@@ -81,14 +81,15 @@ Perpindahan state diatur oleh kondisi, bukan oleh urutan animasi. Ada dua lapis.
 
 ### Lapis gerak dasar
 
-Lima state yang dijalankan state machine. Setiap perpindahan terjadi begitu syarat fisiknya terpenuhi.
+Lima state yang dijalankan state machine. Setiap perpindahan terjadi begitu syaratnya terpenuhi dan campuran dari perpindahan sebelumnya selesai, yang lamanya paling banyak 0,3 detik.
 
 | Dari | Ke | Syarat |
 |---|---|---|
 | Diam | Jalan | Karakter bergerak di tanah |
-| Jalan | Diam | Berhenti dan tidak sedang melompat, atau tidak bisa bertindak: pusing, kena, atau kalah |
+| Jalan | Diam | Di tanah berhenti dan tidak sedang melompat, atau tidak bisa bertindak: pusing, kena, atau kalah |
 | Diam, jalan, mendarat | Ancang-ancang | Lompat diminta |
 | Ancang-ancang | Udara | Kaki lepas dari tanah |
+| Ancang-ancang | Jalan, diam | Pukulan, pusing, atau kekalahan membatalkan lompatan |
 | Diam, jalan, mendarat | Udara | Tidak menapak lebih dari 0,08 detik, misalnya jatuh dari tepi |
 | Udara | Mendarat | Menyentuh tanah |
 | Mendarat | Jalan | Bergerak dan pendaratan sudah selesai |

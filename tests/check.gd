@@ -218,6 +218,7 @@ func _character(path: String, label: String) -> void:
 	_expect(rising == &"get_up" and said.count("revived") == 1 and who.state() == &"idle" and who.can_act(), "%s: revive gets up and gives control back" % label, str(said))
 
 	await _fighting(label, one)
+	await _changes(label)
 	if who.sides:
 		await _sides(label)
 
@@ -298,6 +299,66 @@ func _sides(label: String) -> void:
 			who.down = false
 			await _settled()
 	_expect(wrong.is_empty(), "%s: facing left, %d pairs of bones and %d parts change roles in every clip" % [label, who.sides.bones.size(), who.sides.parts.size()], str(wrong.slice(0, 5)))
+
+
+## From one basic movement to the next, where the way there is easily lost.
+func _changes(label: String) -> void:
+	var way: Array[StringName] = []
+	var follow := func(done: Callable) -> void:
+		way.clear()
+		await _until(func():
+			if way.is_empty() or way[-1] != who.state():
+				way.append(who.state())
+			return done.call())
+	who.move(1.0, true)
+	await _wait(0.8)
+	said.clear()
+	who.jump()
+	await follow.call(func(): return "landed" in said and not who.state() in [&"air", &"land"])
+	_expect(way in [[&"run", &"crouch", &"air", &"land", &"run"], [&"run", &"crouch", &"air", &"land", &"walk"]], "%s: runs on after a landing" % label, str(way))
+	who.move(0.0)
+	await _settled()
+	said.clear()
+	who.jump()
+	await _until(func(): return "landed" in said)
+	who.jump()
+	await follow.call(func(): return said.count("landed") == 2)
+	_expect(way.slice(0, 3) == [&"land", &"crouch", &"air"] and not &"idle" in way, "%s: jumps again out of a landing" % label, str(way))
+	who.move(1.0)
+	await _wait(1.2)
+	var ticks := [0]
+	who.position.y -= 400.0     # the ground is gone
+	await follow.call(func():
+		ticks[0] += 1
+		return who.state() == &"air")
+	_expect(way == [&"walk", &"air"] and ticks[0] <= 8, "%s: falls as soon as it walks off an edge" % label, "%s in %d ticks" % [way, ticks[0]])
+	var bad := ""
+	for with: Array in [["hurt", 0.0], ["stun", 0.0], ["defeat", 0.0], ["hurt", 1.0], ["stun", 1.0]]:
+		who.move(with[1])
+		await _until(func(): return who.grounded and who.state() == (&"walk" if with[1] else &"idle"))
+		await _wait(0.5)
+		who.jump()
+		await _tick()
+		await _tick()
+		match with[0]:
+			"hurt": who.hurt()
+			"stun": who.stun(0.3)
+			"defeat": who.defeat()
+		await _wait(0.1)
+		who.revive()
+		await _until(func(): return who.can_act())
+		await _wait(0.5)
+		if who.state() != (&"walk" if with[1] else &"idle"):
+			bad += " %s at %s: %s" % [with[0], with[1], who.state()]
+	_expect(bad == "", "%s: stands up again when a hit, a stun or a defeat calls a jump off" % label, bad)
+	who.move(0.0)
+	await _settled()
+	said.clear()
+	who.attack()
+	await _wait(0.05)
+	who.attack(true)
+	_expect(said == ["attack_started", "attack_finished", "attack_started"], "%s: an attack that starts anew ends the one before first" % label, str(said))
+	await _settled()
 
 
 ## The chain of attacks, the block and the stun, and what cuts what short.

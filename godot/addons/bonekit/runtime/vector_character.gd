@@ -154,7 +154,8 @@ func jump() -> void:
 
 ## Strikes with what fits the moment: standing, on the run or in the air. False if it cannot right now.
 ## Called again during a strike it goes on with the next one of the chain, if the character has one and the moment is right.
-## `again` cuts a running attack short and starts anew, for games that fire faster than the clip.
+## `again` cuts a running attack short and starts anew, for games that fire faster than the clip. The old one sends
+## attack_finished before the new one sends attack_started.
 func attack(again := false) -> bool:
 	if not can_act():
 		return false
@@ -165,8 +166,7 @@ func attack(again := false) -> bool:
 		clip = &"attack_air"
 	elif _run > 0.5 and actions.has("attack_run"):
 		clip = &"attack_run"
-	_strike(clip)
-	return true
+	return _strike(clip)
 
 
 ## Which strike of the chain is running: 1 for the first, 0 when it does not attack.
@@ -294,7 +294,10 @@ func _physics_process(dt: float) -> void:
 	_advance_layers(dt)
 	_hold_states()
 	_show_effects(dt)
-	# Sent last, so a game may call anything from a signal.
+	_send()     # last, so a game may call anything from a signal
+
+
+func _send() -> void:
 	var now := _events
 	_events = []
 	for e in now:
@@ -507,14 +510,20 @@ func _hold_states() -> void:
 		_start(&"block", false, true)
 
 
-func _strike(clip: StringName) -> void:
+func _strike(clip: StringName) -> bool:
 	if not can_act():     # something in between, such as a hit answered at the end of the strike before
-		return
+		return false
+	if _playing().begins_with("attack"):     # cut short: its end is told before the new start
+		_end_current()
+		_send()
+		if not can_act() or _playing().begins_with("attack"):     # a game that listens has already gone on by itself
+			return _playing().begins_with("attack")
 	_start(clip)
 	_hit_phase = 0
 	_hit_targets.clear()
 	_place_hit_area()
 	attack_started.emit()
+	return true
 
 
 ## The next strike of the chain waits until this one has done its work. `combo` in the clip says when it may be asked for.
