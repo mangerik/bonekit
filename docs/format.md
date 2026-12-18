@@ -170,7 +170,7 @@ Sebelum kunci pertama berlaku nilai kunci pertama, sesudah kunci terakhir nilai 
 
 ### Hasil yang tetap
 
-Dua build dari sumber yang sama menghasilkan file yang identik byte demi byte. File tidak memuat tanggal, nomor versi program, atau lokasi folder. Hasilnya juga terbukti identik di macOS (Apple M2 Pro) dan Linux (x86-64) untuk kelima karakter acuan. Ini tidak dijamin untuk setiap komputer: fungsi sinus, kosinus, dan eksponen berasal dari sistem operasi, yang boleh membulatkan digit terakhir dengan cara lain. `tests/check.sh` membandingkan hasil build dengan file di `godot/characters/`, sehingga perbedaan akan ketahuan di CI.
+Dua build dari sumber yang sama menghasilkan file yang identik byte demi byte. File tidak memuat tanggal, nomor versi program, atau lokasi folder. Hasilnya juga identik di macOS, Linux, dan Windows. Sinus, kosinus, eksponen, dan fungsi sejenis tidak diambil dari sistem operasi, yang boleh membulatkan digit terakhir dengan cara lain, tetapi dihitung oleh pustaka `libm` yang ikut di dalam program. `clippy.toml` menolak pemakaian fungsi bawaan untuk itu. Di CI, ketiga sistem membangun keempat karakter demo dan membandingkannya dengan file yang sama di `godot/characters/`.
 
 ## Data karakter: `character.toml`
 

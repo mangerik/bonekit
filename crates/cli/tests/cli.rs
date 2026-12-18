@@ -48,6 +48,28 @@ fn builds_the_same_bytes_twice() {
     assert_eq!(bytes, fs::read(b.join("_template.bonekit")).unwrap());
 }
 
+/// CI runs this on macOS, Linux and Windows, against the one set of files in the repository.
+#[test]
+fn every_system_builds_the_characters_of_the_demo_to_the_same_bytes() {
+    let out = scratch("demo");
+    for id in ["oren", "kirana", "gupala", "raka"] {
+        let (ok, text) = bonekit(&[
+            "build",
+            source(id).to_str().unwrap(),
+            "-o",
+            out.to_str().unwrap(),
+        ]);
+        assert!(ok, "{text}");
+        let file = format!("{id}.bonekit");
+        let kept = source("../godot/characters").join(&file);
+        let same = fs::read(out.join(&file)).unwrap() == fs::read(kept).unwrap();
+        assert!(
+            same,
+            "{file} in godot/characters is not what characters/{id} builds"
+        );
+    }
+}
+
 /// Builds copies of a character with one thing broken each. Every mistake must name the file and the line, and leave an
 /// older result alone.
 fn broken(id: &str, cases: &[(&str, &str, &str, &str)]) {

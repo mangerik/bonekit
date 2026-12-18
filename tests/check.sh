@@ -16,7 +16,6 @@ for folder in characters/*/; do
 	id="$(basename "$folder")"
 	target/release/bonekit build "characters/$id" -o "$OUT/$id.bonekit" || fail "$id does not build"
 	target/release/bonekit build "characters/$id" -o "$OUT/again.bonekit" >/dev/null && cmp "$OUT/$id.bonekit" "$OUT/again.bonekit" || fail "$id differs between two builds"
-	# The files in godot/characters/ were built on a Mac, so in CI this also proves that Linux writes the same bytes.
 	case "$id" in _*) ;; *) cmp "$OUT/$id.bonekit" "godot/characters/$id.bonekit" || fail "godot/characters/$id.bonekit is old, run bonekit build characters/$id -o godot/characters" ;; esac
 	set -- "$@" "$PWD/$OUT/$id.bonekit"
 done

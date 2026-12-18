@@ -1,0 +1,2 @@
+# Windows would otherwise check the drawings out with other line ends, and build other files from them.
+* text=auto eol=lf

@@ -2,6 +2,8 @@
 
 use std::f64::consts::TAU;
 
+use libm::{cos, exp, sin};
+
 use serde::Deserialize;
 
 use crate::data::{Entry, Section, read};
@@ -224,13 +226,16 @@ impl Wave {
     /// At `t`, from 0 to 1 over the clip or over one cycle of steps.
     fn at(&self, t: f64) -> f64 {
         match self.shape {
-            Shape::Sin { times, delay } => (TAU * (times * t - delay)).sin(),
-            Shape::Cos { times, delay } => (TAU * (times * t - delay)).cos(),
+            Shape::Sin { times, delay } => sin(TAU * (times * t - delay)),
+            Shape::Cos { times, delay } => cos(TAU * (times * t - delay)),
             Shape::Breath { delay } => {
                 let b = t - delay;
-                0.5 - 0.5 * (TAU * (2.0 * b - 0.08 * (TAU * 2.0 * b).sin())).cos()
+                0.5 - 0.5 * cos(TAU * (2.0 * b - 0.08 * sin(TAU * 2.0 * b)))
             }
-            Shape::Bump { at, width } => (-((t - at) / width).powi(2) * 2.0).exp(),
+            Shape::Bump { at, width } => {
+                let x = (t - at) / width;
+                exp(-2.0 * x * x)
+            }
         }
     }
 }

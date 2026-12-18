@@ -8,9 +8,11 @@ publish.workspace = true
 [dependencies]
 earcut = "0.4.12"
 i_overlay = "9.3.0"
-kurbo = "0.13.2"
+# Without std, these take sine, cosine and the like from the crate libm. See clippy.toml.
+kurbo = { version = "0.13.2", default-features = false, features = ["libm"] }
+libm = "0.2.16"
 roxmltree = "0.21.3"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
-svgtypes = "0.16.2"
+svgtypes = { version = "0.16.2", default-features = false, features = ["libm"] }
 toml = { version = "1.2.3", default-features = false, features = ["parse", "preserve_order", "serde", "std"] }

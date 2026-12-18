@@ -149,7 +149,7 @@ fn cut_ring(ring: &Ring, cell: f64) -> Ring {
                 .map(|t| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]),
         );
     }
-    let close = |a: &Point, b: &Point| (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-3;
+    let close = |a: &Point, b: &Point| (vec(*a) - vec(*b)).hypot() < 1e-3;
     out.dedup_by(|b, a| close(a, b));
     while out.len() > 1 && close(&out[0], &out[out.len() - 1]) {
         out.pop();
@@ -263,7 +263,7 @@ impl Swatch {
             } => {
                 let px = self.bounds.x0 + part(x) * self.bounds.width();
                 let py = self.bounds.y0 + part(y) * self.bounds.height();
-                stop_color(stops, (px - center[0]).hypot(py - center[1]) / radius)
+                stop_color(stops, libm::hypot(px - center[0], py - center[1]) / radius)
             }
         }
     }

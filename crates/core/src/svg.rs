@@ -243,11 +243,11 @@ impl<'a> Drawing<'a> {
 
     /// An ellipse as an even polygon of at least twelve corners, so small ones stay round and symmetrical.
     fn round(&self, x: f64, y: f64, rx: f64, ry: f64) -> BezPath {
-        let half = (1.0 - self.tolerance / rx.max(ry).max(1.0)).acos();
+        let half = libm::acos(1.0 - self.tolerance / rx.max(ry).max(1.0));
         let steps = (PI / half).ceil().clamp(12.0, 256.0);
         let mut path = BezPath::new();
         for i in 0..steps as usize {
-            let (sin, cos) = (TAU * i as f64 / steps).sin_cos();
+            let (sin, cos) = libm::sincos(TAU * i as f64 / steps);
             let p = (x + cos * rx, y + sin * ry);
             if i == 0 {
                 path.move_to(p);
