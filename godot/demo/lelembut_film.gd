@@ -2,6 +2,7 @@ extends SceneTree
 ## Makes docs/media/uji-lelembut.mp4 and its stills: the original beside ours, every move of ours, then the test scene.
 ##   godot --path godot --rendering-method gl_compatibility --always-on-top --fixed-fps 60 --disable-vsync -s demo/lelembut_film.gd
 ## Needs ffmpeg and the game's pictures in demo/lelembut_original/. Do not cover the window while it runs.
+## The film and two of the stills show the game's own pictures, so git ignores them.
 
 const SIZE := Vector2i(1920, 1080)
 const CAPTION := Color("fff9e9")

@@ -159,8 +159,6 @@ All functions and signals, and an example of a player against an enemy, are in t
 | ![Oren runs](docs/media/v2-oren-lari.png) | ![Kirana attacks](docs/media/v2-kirana-serang.png) | ![Gupala attacks](docs/media/uji-gupala-serang.png) | ![Raka attacks on the run](docs/media/uji-lelembut-keris.png) |
 | A cat, four legs | An adventurer, two legs | A temple guard, two legs and a big body | A fighter from the game Lelembut, two legs |
 
-Videos: [Kirana and Oren](docs/media/karakter-demo-v2.mp4) · [Gupala and the duel](docs/media/uji-gupala.mp4) · [Raka in a game](docs/media/uji-lelembut.mp4)
-
 ## Documentation
 
 | Document | Content |
@@ -180,7 +178,7 @@ Videos: [Kirana and Oren](docs/media/karakter-demo-v2.mp4) · [Gupala and the du
 | `godot/` | Godot project with the addon, the demo and the built characters |
 | `tests/` | Automatic checks, reference data of the prototype ([docs/acuan.md](docs/acuan.md), Indonesian) and test drawings |
 | `tools/to_toml.gd` | Turns the old `character.cfg` into `character.toml` |
-| `docs/` | Documents, with pictures and videos in `docs/media/` |
+| `docs/` | Documents, with pictures in `docs/media/` |
 | `experiments/` | One-time trials, not part of the tool |
 
 Building the program needs [Rust](https://rustup.rs) 1.88 or newer:

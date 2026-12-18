@@ -5,3 +5,7 @@ godot/demo/lelembut_original/
 target/
 *.bonekit
 !godot/characters/*.bonekit
+# Films, and the pictures that show the original art of the game Lelembut, are made here and stay out of git.
+docs/media/*.mp4
+docs/media/uji-lelembut-banding.png
+docs/media/uji-lelembut-game.png

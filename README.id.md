@@ -35,8 +35,6 @@ Daftar lengkap beserta cara kerja tiap fitur ada di **[docs/id/features.md](docs
 
 Raka dibuat ulang dari tokoh utama game Lelembut, lalu diuji pada ukuran layar, kecepatan, dan lompatan game itu.
 
-Video lengkap: [Kirana dan Oren](docs/media/karakter-demo-v2.mp4) · [Gupala dan duelnya](docs/media/uji-gupala.mp4) · [Raka di kondisi game](docs/media/uji-lelembut.mp4)
-
 ## Mulai cepat
 
 Kebutuhan: **[Godot 4.7](https://godotengine.org/download)** atau lebih baru. Di bawah, perintahnya ditulis `godot`. Di Mac yang tidak punya perintah itu, pakai `/Applications/Godot.app/Contents/MacOS/Godot`.
@@ -185,7 +183,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 | `godot/` | Proyek Godot berisi addon, demo, dan karakter hasil build |
 | `tests/` | Pemeriksaan otomatis, data acuan dari prototipe ([docs/acuan.md](docs/acuan.md)), dan gambar uji |
 | `tools/to_toml.gd` | Pengubah `character.cfg` lama menjadi `character.toml` |
-| `docs/` | Dokumentasi, dengan gambar dan video di `docs/media/` |
+| `docs/` | Dokumentasi, dengan gambar di `docs/media/` |
 | `experiments/` | Percobaan sekali pakai, bukan bagian dari alat |
 
 Membangun programnya membutuhkan [Rust](https://rustup.rs) 1.88 atau lebih baru:
