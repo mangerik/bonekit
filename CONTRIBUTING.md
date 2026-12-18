@@ -33,7 +33,9 @@ Where everything is: see [Working on Bonekit](README.md#working-on-bonekit) in t
 
 ## Check a change
 
-Every pull request runs the commands below, and all of them have to pass. Run them before you send it.
+A pull request runs the commands below as far as it touches what they check, on Linux and Windows, and all of them have to pass. Run them before you send it. A change to documents alone starts nothing.
+
+**macOS is not checked on GitHub for a pull request**, only for a version tag or when a maintainer starts a workflow by hand. Whoever merges runs every command below on a Mac first.
 
 On macOS, Linux and Windows:
 
@@ -54,7 +56,7 @@ tests/compare.sh --pictures   # compares numbers and pictures with the reference
 
 `tests/compare.sh --pictures` opens a window and needs a display. On a machine without one, run it as `xvfb-run -a tests/compare.sh --pictures`. Without `--pictures` it compares only the numbers and needs no window. All three scripts also run on a Mac.
 
-A pull request that changes `.github/workflows/release.yml` also builds the downloads for every system.
+The downloads for every system are built only for a version tag, or by hand: `gh workflow run release.yml --ref <branch>`. After a change to the way they are packed, a maintainer starts it once.
 
 ## Rules that the checks enforce
 

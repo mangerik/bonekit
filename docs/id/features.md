@@ -31,7 +31,7 @@ Cara memakai tiap fitur dijelaskan di [guide.md](guide.md). Arah pengembangan ad
 - **Bangun ulang otomatis.** `bonekit watch` membangun ulang setiap kali gambar atau data disimpan. Editor Godot dan pratinjau yang sedang terbuka memuat hasilnya sendiri.
 - **Kesalahan yang jelas.** Build menyebut file, nomor baris, dan nama bagian, tulang, atau klip yang salah. File lama tidak ditimpa selama masih ada kesalahan. `bonekit check` hanya memeriksa tanpa menulis apa pun.
 - **Build cepat.** Satu karakter dibangun dalam 8 sampai 57 ms di Mac M2 Pro ([pengukuran.md](../pengukuran.md#waktu-build-program-rust-dan-pembuat-lama)).
-- **Hasil yang tetap.** Sumber yang sama selalu menghasilkan file yang sama. Mac, Linux, dan Windows menulis byte yang identik, dan CI memeriksanya.
+- **Hasil yang tetap.** Sumber yang sama selalu menghasilkan file yang sama. Mac, Linux, dan Windows menulis byte yang identik, dan setiap sistem diuji terhadap file yang sama.
 - **Format terbuka.** Isi file karakter dijelaskan di [format.md](../format.md) dan tidak memuat apa pun yang khusus Godot.
 - **Pemasangan sederhana.** Buka isi zip addon Bonekit di proyek Godot 4 dan bangun karakternya ke sana, lalu nyalakan addon itu sekali. Pengaturan render tidak perlu diubah. Addon hanya bekerja di editor; hasil ekspor game memuat scene biasa.
 
@@ -191,7 +191,7 @@ Yang bisa diatur di Inspector: ukuran, kecepatan jalan dan lari, kekuatan lompat
 - **Pratinjau.** `addons/bonekit/preview.tscn` memainkan karakter di proyek mana pun dan memuatnya ulang saat filenya berubah. Dengan `--show`, semua gerakannya dimainkan sendiri dan siap direkam.
 - **Pengukur kelancaran.** Semua karakter menyerang bersamaan sambil waktu per frame dicatat.
 - **Uji kondisi game.** Scene contoh menjalankan karakter pada ukuran layar, kecepatan, dan lompatan sebuah game nyata.
-- **CI.** Setiap perubahan diperiksa otomatis di GitHub, di macOS, Linux, dan Windows.
+- **CI.** Setiap perubahan pada program diperiksa otomatis di GitHub, di Linux dan Windows, dan di macOS sebelum rilis.
 
 ## Performa terukur
 

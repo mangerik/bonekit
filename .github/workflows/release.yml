@@ -1,11 +1,11 @@
 name: Release
 
-# A tag such as v0.1.0 builds everything and publishes it. A pull request that touches this file only builds.
+# A tag such as v0.1.0 builds everything and publishes it. Started by hand it only builds. It never runs for a pull
+# request, because it builds for macOS too, where a minute counts ten times while the repository is private.
 on:
   push:
     tags: ["v*"]
-  pull_request:
-    paths: [.github/workflows/release.yml]
+  workflow_dispatch:
 
 permissions:
   contents: read

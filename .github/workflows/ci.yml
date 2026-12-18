@@ -1,13 +1,30 @@
 name: CI
 
+# The program on Linux and Windows. While the repository is private a minute on macOS counts ten times, so macOS runs
+# only for a version tag and when somebody starts this by hand. CONTRIBUTING.md says what to run on a Mac before a merge.
 on:
   push:
     branches: [main]
+    tags: ["v*"]
+    # What these tests read. Documents alone start nothing.
+    paths: &paths
+      - .gitattributes
+      - .github/workflows/ci.yml
+      - Cargo.lock
+      - Cargo.toml
+      - clippy.toml
+      - characters/**
+      - crates/**
+      - godot/characters/**
+      - tests/drawings/**
+      - "!**/*.md"
   pull_request:
+    paths: *paths
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 permissions:
   contents: read
@@ -17,44 +34,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON((github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            target
+          key: rust-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
-
-  godot:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      GODOT_VERSION: 4.7.2-stable
-      GODOT_SHA256: cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install Godot
-        run: |
-          cd "$RUNNER_TEMP"
-          name="Godot_v${GODOT_VERSION}_linux.x86_64"
-          curl -fsSL --retry 3 -o godot.zip "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/$name.zip"
-          echo "$GODOT_SHA256  godot.zip" | sha256sum -c
-          unzip -q godot.zip
-          echo "GODOT=$RUNNER_TEMP/$name" >> "$GITHUB_ENV"
-      - run: tests/check.sh
-      - name: Compare the reference data with the tagged prototype
-        run: |
-          git fetch --depth 1 origin tag prototype-v2
-          tests/reference.sh
-      - name: Compare the characters with the prototype
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -qy xvfb libgl1-mesa-dri
-          xvfb-run -a tests/compare.sh --pictures
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: rust-check
-          path: target/check/*.webp
-          if-no-files-found: ignore

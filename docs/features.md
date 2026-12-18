@@ -16,7 +16,7 @@ How to use each feature is in the [guide](guide.md). Where the project is going 
 - **Builds by itself.** `bonekit watch` builds again whenever the drawing or the data is saved. An open Godot editor and the preview load the result by themselves.
 - **Clear mistakes.** A failed build names the file, the line and the part, bone or clip that is wrong. The old file stays. `bonekit check` only looks and writes nothing.
 - **Quick.** One character takes 8 to 57 ms on a Mac with M2 Pro ([pengukuran.md](pengukuran.md), Indonesian).
-- **The same result everywhere.** The same source always gives the same file, byte for byte, on macOS, Linux and Windows. CI checks it on every change.
+- **The same result everywhere.** The same source always gives the same file, byte for byte, on macOS, Linux and Windows. Tests hold every system to the same files.
 - **An open format.** [format.md](format.md) (Indonesian) describes the character file. Nothing in it is specific to Godot.
 
 Supported SVG: `path` with every command, also when it crosses itself, circles, ellipses, rectangles with or without round corners, polygons, lines, `use`, groups, every `transform` including `matrix()`, fills, strokes, transparency, cutting with `clipPath`, and straight and round gradients with `gradientTransform`. Styles may be attributes, `style` or simple CSS.
@@ -175,7 +175,7 @@ In the Inspector: size, walking and running speed, strength of the jump, gravity
 - **Automatic checks.** `tests/check.sh` builds every character and runs more than 300 checks. New characters are checked without registering them.
 - **Smoothness.** Every character attacks at once while the time per frame is measured.
 - **Game conditions.** A scene runs a character at the screen size, speed and jump of a real game.
-- **CI.** Every change is checked on GitHub, on macOS, Linux and Windows.
+- **CI.** Every change of the program is checked on GitHub on Linux and Windows, and on macOS before a release.
 
 ## Measured speed
 
