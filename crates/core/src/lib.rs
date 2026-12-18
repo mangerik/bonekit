@@ -80,3 +80,74 @@ fn compile(name: &str, data: Source, drawing: Source) -> Result<Character, Vec<P
         _ => Err(log.0),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::Value;
+
+    use super::*;
+
+    /// What every reader of the format relies on, checked without Godot. See docs/format.md.
+    #[test]
+    fn a_finished_file_keeps_the_rules_of_its_format() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sumber/_contoh");
+        let bytes = compile_folder(&folder).map_err(|p| p[0].to_string());
+        let bytes = bytes.unwrap_or_else(|p| panic!("{p}")).bytes;
+        let number = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
+        assert_eq!((&bytes[..8], number(8)), (&b"BONEKIT\0"[..], 1));
+        let length = number(12) as usize;
+        assert_eq!(length % 4, 0);
+        let head: Value = serde_json::from_slice(&bytes[16..16 + length]).unwrap();
+        let start = 16 + length;
+        let slice = |v: &Value, size: usize| -> Vec<[u8; 4]> {
+            let [first, count] = [0, 1].map(|i| v[i].as_u64().unwrap() as usize);
+            assert_eq!(first % 4, 0);
+            let part = &bytes[start + first..start + first + count * size];
+            let word = |c: &[u8]| std::array::from_fn(|i| c.get(i).copied().unwrap_or(0));
+            part.chunks(size).map(word).collect()
+        };
+        let floats = |v: &Value| -> Vec<f32> {
+            let words = slice(v, 4);
+            words.into_iter().map(f32::from_le_bytes).collect()
+        };
+        for skin in head["skins"].as_array().unwrap() {
+            let points = floats(&skin["positions"]).len() / 2;
+            assert_eq!(floats(&skin["uvs"]).len(), 2 * points);
+            assert_eq!(slice(&skin["solid"], 1).len(), points);
+            let corners = slice(&skin["triangles"], 4);
+            let inside = |c: &[u8; 4]| (u32::from_le_bytes(*c) as usize) < points;
+            assert!(corners.len().is_multiple_of(3) && corners.iter().all(inside));
+            let mut sums = vec![0.0; points];
+            for w in skin["weights"].as_array().unwrap() {
+                let first = w["first"].as_u64().unwrap() as usize;
+                for (i, x) in floats(&w["values"]).iter().enumerate() {
+                    sums[first + i] += x;
+                }
+            }
+            assert!(sums.iter().all(|s| (s - 1.0).abs() < 1e-5));
+        }
+        let mut known = vec![];
+        for bone in head["bones"].as_array().unwrap() {
+            assert!(bone["parent"].is_null() || known.contains(&&bone["parent"]));
+            known.push(&bone["name"]);
+        }
+        for track in head["clips"][0]["tracks"].as_array().unwrap() {
+            let times = floats(&track["times"]);
+            assert!(times.is_sorted());
+            assert_eq!(floats(&track["values"]).len() % times.len(), 0);
+        }
+    }
+
+    #[test]
+    fn mistakes_in_both_files_are_reported_together() {
+        let name = |name, text| Source { name, text };
+        let found = compile(
+            "x",
+            name("a.toml", "a = [\n1,,"),
+            name("a.svg", "<svg>\n<g></svg>"),
+        );
+        let found = found.err().unwrap();
+        let places: Vec<_> = found.iter().map(|p| (&p.file[..], p.line)).collect();
+        assert_eq!(places, [("a.toml", Some(2)), ("a.svg", Some(2))]);
+    }
+}

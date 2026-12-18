@@ -1416,3 +1416,39 @@ fn action(
     out.strike = Some(Strike { active: span, hit });
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn part(text: &str) -> PartData {
+        toml::from_str(text).unwrap()
+    }
+
+    fn near(got: &[f64], wanted: &[f64]) {
+        let same = got.iter().zip(wanted).all(|(a, b)| (a - b).abs() < 1e-9);
+        assert!(same && got.len() == wanted.len(), "{got:?}");
+    }
+
+    #[test]
+    fn an_upright_part_bends_at_its_heights_only() {
+        let joints = HashMap::new();
+        let leg = part("bones = ['u', 'l', 'f']\nbends = [100, 200]\nblend = [10, 0]");
+        let weigh = weights(&leg, &["u", "l", "f"], &joints);
+        near(&weigh([5.0, 90.0]), &[1.0, 0.0, 0.0]);
+        near(&weigh([-50.0, 100.0]), &[0.5, 0.5, 0.0]);
+        near(&weigh([5.0, 110.0]), &[0.0, 1.0, 0.0]);
+        near(&weigh([5.0, 200.0]), &[0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn a_curved_part_follows_the_nearest_stretch_of_its_chain() {
+        // The chain turns a corner, and the picture was drawn 5 units to the left of it.
+        let joints = HashMap::from([("a", [0.0, 0.0]), ("b", [100.0, 0.0])]);
+        let tail = part("bones = ['a', 'b']\ntip = [100, 100]\nblend = 20\nshift = [5, 0]");
+        let weigh = weights(&tail, &["a", "b"], &joints);
+        near(&weigh([45.0, 30.0]), &[1.0, 0.0]);
+        near(&weigh([95.0, -8.0]), &[0.5, 0.5]);
+        near(&weigh([120.0, 60.0]), &[0.0, 1.0]);
+    }
+}

@@ -367,4 +367,45 @@ mod tests {
         assert_eq!(at(100.0), [0, 0, 255, 255]);
         assert!(at(50.0)[0].abs_diff(128) < 2);
     }
+
+    #[test]
+    fn a_ring_gets_a_point_at_every_grid_line_and_none_twice() {
+        // Two corners lie on the grid already, and one is written twice.
+        let ring = vec![[0.0, 0.0], [25.0, 0.0], [25.0, 0.0], [25.0, 10.0]];
+        let wanted = [
+            [0.0, 0.0],
+            [10.0, 0.0],
+            [20.0, 0.0],
+            [25.0, 0.0],
+            [25.0, 10.0],
+            [20.0, 8.0],
+            [10.0, 4.0],
+        ];
+        let got = cut_ring(&ring, 10.0);
+        assert_eq!(got.len(), wanted.len(), "{got:?}");
+        for (a, b) in got.iter().zip(wanted) {
+            assert!((vec(*a) - vec(b)).hypot() < 1e-9, "{got:?}");
+        }
+        assert_eq!(cut_ring(&ring, 0.0).len(), 3);
+    }
+
+    #[test]
+    fn the_same_colour_takes_one_place_in_the_atlas() {
+        let mut atlas = Atlas::default();
+        let bounds = Rect::new(0.0, 0.0, 10.0, 10.0);
+        let red = Paint::Solid([1.0, 0.0, 0.0, 1.0]);
+        let first = atlas.place(&red, 1.0, [1.0; 4], bounds);
+        let again = atlas.place(&red, 1.0, [1.0; 4], bounds);
+        let faint = atlas.place(&red, 0.5, [1.0; 4], bounds);
+        assert_eq!((first.x, first.y), (again.x, again.y));
+        assert_ne!((first.x, first.y), (faint.x, faint.y));
+    }
+
+    #[test]
+    fn colours_stay_the_same_past_the_ends_of_a_gradient() {
+        let stops = [(0.2, [0.0; 4]), (0.6, [1.0; 4])];
+        for (t, wanted) in [(-1.0, 0.0), (0.2, 0.0), (0.4, 0.5), (0.6, 1.0), (2.0, 1.0)] {
+            assert!((stop_color(&stops, t)[0] - wanted).abs() < 1e-9, "{t}");
+        }
+    }
 }

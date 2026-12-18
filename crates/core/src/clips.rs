@@ -514,3 +514,119 @@ fn plain(entry: &Entry, size: usize) -> Option<Point> {
         _ => read(entry),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use toml::de::DeTable;
+
+    use super::*;
+    use crate::data;
+    use crate::problem::Source;
+
+    /// The tracks a clip gets from `text`, on a rig with one bone and a chain of two, and the first problem found.
+    fn made(clip: &str, length: f64, text: &str) -> (Vec<Track>, Option<String>) {
+        let channel = |name: &str, kind| Channel {
+            name: name.into(),
+            kind,
+            target: name.into(),
+            property: "rotation",
+            size: 1,
+            rest: [0.0; 2],
+        };
+        let rig = Rig {
+            channels: &[
+                channel("head", Kind::Bone),
+                channel("tail1", Kind::Bone),
+                channel("tail2", Kind::Bone),
+                channel("lid", Kind::Face),
+            ],
+            chains: &[("tail".into(), vec!["tail1".into(), "tail2".into()])],
+        };
+        let table = DeTable::parse(text).unwrap();
+        let source = Source {
+            name: "a.toml",
+            text,
+        };
+        let motions = data::section(table.get_ref(), source)
+            .into_iter()
+            .map(|(name, entry)| (name, Motion::Written { entry, scale: 1.0 }))
+            .collect();
+        let mut log = Log::default();
+        let clip = build(clip, length, None, &motions, &rig, &mut log);
+        (clip.tracks, log.0.first().map(ToString::to_string))
+    }
+
+    fn keys(track: &Track) -> Vec<[f64; 3]> {
+        track
+            .keys
+            .iter()
+            .map(|k| [k.time, k.value[0], k.ease])
+            .collect()
+    }
+
+    #[test]
+    fn easing_moves_from_the_key_it_leads_to_onto_the_key_before() {
+        let (tracks, problem) = made("hurt", 0.4, "head = [[0, 0], [0.1, -9, 0.5], [0.4, 3]]");
+        assert_eq!(problem, None);
+        assert_eq!(
+            keys(&tracks[0]),
+            [[0.0, 0.0, 0.5], [0.1, -9.0, 1.0], [0.4, 3.0, 1.0]]
+        );
+    }
+
+    #[test]
+    fn a_chain_gives_every_bone_its_own_keys() {
+        let (tracks, problem) = made("hurt", 0.4, "tail = [[0, [0, 0]], [[0.1, 0.05], [5, 7]]]");
+        assert_eq!(problem, None);
+        assert_eq!(keys(&tracks[0])[1], [0.1, 5.0, 1.0]);
+        assert_eq!(keys(&tracks[1])[1][1], 7.0);
+        assert!((tracks[1].keys[1].time - 0.15).abs() < 1e-9);
+    }
+
+    #[test]
+    fn waves_close_without_a_jump() {
+        let (tracks, problem) = made("idle", 5.0, "head = { base = 3, sin = [[4, 2, 0.1]] }");
+        assert_eq!(problem, None);
+        let keys = &tracks[0].keys;
+        assert!(tracks[0].smooth);
+        assert_eq!((keys[0].time, keys[keys.len() - 1].time), (0.0, 5.0));
+        assert!((keys[0].value[0] - keys[keys.len() - 1].value[0]).abs() < 1e-9);
+        let most = keys.iter().map(|k| k.value[0]).fold(f64::MIN, f64::max);
+        assert!((6.9..=7.0).contains(&most), "{most}");
+    }
+
+    #[test]
+    fn a_blink_replaces_the_keys_it_covers() {
+        let text = "lid = { keys = [[0, 0.1], [1.1, 0.5], [5, 0.1]], blink = [1] }";
+        let (tracks, problem) = made("idle", 5.0, text);
+        assert_eq!(problem, None);
+        let times: Vec<f64> = tracks[0].keys.iter().map(|k| k.time).collect();
+        assert_eq!(times, [0.0, 1.0, 1.07, 1.11, 1.22, 5.0]);
+        assert_eq!(tracks[0].keys[2].value[0], 1.0);
+    }
+
+    #[test]
+    fn mistakes_name_the_clip_and_the_channel() {
+        let cases = [
+            (
+                "head = [[0, 0],\n[9, 1]]",
+                "a.toml:2: [hurt] head: key time 9 is out of order or past the clip's 0.40 s",
+            ),
+            (
+                "head = [[0, 0],\n[0.1]]",
+                "a.toml:2: [hurt] head: key 2 must be [second, value] or [second, value, easing]",
+            ),
+            (
+                "head = 1\ntail = 3",
+                "a.toml:2: [hurt] tail: needs 2 numbers, one per bone",
+            ),
+            (
+                "hed = 1",
+                "a.toml:1: [hurt] hed: no such bone, chain, leg, part or face value",
+            ),
+        ];
+        for (text, wanted) in cases {
+            assert_eq!(made("hurt", 0.4, text).1.as_deref(), Some(wanted));
+        }
+    }
+}

@@ -96,3 +96,78 @@ fn plainer(message: &str) -> String {
         .replace("floating point", "number")
         .replace("f64", "a number")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Debug, PartialEq, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Leg {
+        bones: [String; 2],
+        ball: [f64; 2],
+        #[serde(default)]
+        lift: f64,
+    }
+
+    /// Reads `[a]` as a section, its entry `leg` as a leg, and gives the problems as they are shown to the user.
+    fn read_leg(text: &str) -> (Option<Leg>, String) {
+        let source = Source {
+            name: "a.toml",
+            text,
+        };
+        let table = DeTable::parse(text).unwrap();
+        let sections = section(table.get_ref(), source);
+        let entries = sections[0].1.table().unwrap();
+        let mut log = Log::default();
+        let leg = check(&entries[0].1, "[a] leg", &mut log);
+        let shown: Vec<String> = log.0.iter().map(ToString::to_string).collect();
+        (leg, shown.join("\n"))
+    }
+
+    #[test]
+    fn reads_whole_numbers_as_numbers() {
+        let (leg, shown) = read_leg("[a]\nleg = { bones = ['x', 'y'], ball = [1, -2.5] }");
+        assert_eq!(shown, "");
+        assert_eq!(leg.unwrap().ball, [1.0, -2.5]);
+    }
+
+    #[test]
+    fn a_mistake_is_shown_at_its_own_line_in_plain_words() {
+        let cases = [
+            (
+                "# é, two bytes\r\n[a]\r\nleg = { bones = ['x', 'y'],\r\n  ball = [1, 'two'] }",
+                "a.toml:4: [a] leg: found string \"two\", expected a number",
+            ),
+            (
+                "[a]\nleg = { bones = ['x', 'y'], ball = [1, 2],\n  lft = 3 }",
+                "a.toml:3: [a] leg: unknown setting \"lft\", expected one of \"bones\", \"ball\", \"lift\"",
+            ),
+            (
+                "[a]\nleg = { bones = ['x', 'y'] }",
+                "a.toml:2: [a] leg: missing \"ball\"",
+            ),
+            (
+                "[a]\nleg = { bones = ['x'], ball = [1, 2] }",
+                "a.toml:2: [a] leg: found a list of length 1, expected a list of length 2",
+            ),
+        ];
+        for (text, wanted) in cases {
+            assert_eq!(read_leg(text), (None, wanted.to_string()));
+        }
+    }
+
+    #[test]
+    fn sections_keep_the_order_of_the_file() {
+        // The order of [parts] is the order in which they are drawn.
+        let text = "[parts]\nzebra = 1\napel = 2\nmangga = 3";
+        let table = DeTable::parse(text).unwrap();
+        let source = Source {
+            name: "a.toml",
+            text,
+        };
+        let parts = section(table.get_ref(), source)[0].1.table().unwrap();
+        let names: Vec<&str> = parts.iter().map(|p| &p.0[..]).collect();
+        assert_eq!(names, ["zebra", "apel", "mangga"]);
+    }
+}
