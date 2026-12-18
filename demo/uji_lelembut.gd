@@ -7,6 +7,7 @@ extends Node2D
 ## The game's own pictures are read from demo/asli_lelembut/ (not in git, see README); without them the scene
 ## still runs, with plain shapes for scenery and enemy and without the comparison.
 
+const Ukuran := preload("ukuran.gd")
 const ORIGINALS := "res://demo/asli_lelembut/"
 const VIEW := Vector2(480, 920)
 const FIGHT_SIZE := 188.0      ## side of the original's square picture in a fight; 207 on the home screen
@@ -250,10 +251,7 @@ func _process(_dt: float) -> void:
 
 func _report() -> void:
 	measuring = false
-	frames.sort()
-	print("%s, window %s, %d frames: median %.1f ms, 99%% under %.1f ms, longest %.1f ms, over 33 ms: %d" % [
-		RenderingServer.get_current_rendering_method(), get_window().size, frames.size(), frames[frames.size() / 2],
-		frames[int(frames.size() * 0.99)], frames[-1], Array(frames).filter(func(f): return f > 33.0).size()])
+	print("%s, window %s, %s" % [RenderingServer.get_current_rendering_method(), get_window().size, Ukuran.summary(frames)])
 	drawing.sort()
 	print("  drawing on the CPU: median %.2f ms, 99%% under %.2f ms" % [drawing[drawing.size() / 2], drawing[int(drawing.size() * 0.99)]])
 	get_tree().quit()

@@ -7,7 +7,10 @@ extends Node2D
 ##                    prints the second each move starts, moved back where a clip needs longer than usual
 ##   -- --zoom       live zoom from 1x to 8x and back while every character in karakter/ attacks,
 ##                    and prints the frame times it measured
+##   -- --ukur       goes on to the same measurement in uji_lelembut.tscn, for an exported game, which cannot be
+##                    started with another scene
 
+const Ukuran := preload("ukuran.gd")
 const BASE_ZOOM := 1.06
 ## [second, who (0 Kirana, 1 Oren), what, argument, label on screen]
 const CUES := [
@@ -72,6 +75,9 @@ var _tick := 0
 
 
 func _ready() -> void:
+	if "--ukur" in OS.get_cmdline_user_args():
+		get_tree().change_scene_to_file.call_deferred("res://demo/uji_lelembut.tscn")
+		return
 	for a in OS.get_cmdline_user_args():
 		if a in ["--demo", "--zoom"]:
 			mode = a
@@ -224,10 +230,7 @@ func _process(dt: float) -> void:
 				frames.append((now - _tick) / 1000.0)
 			$Help/Meter.text = "zoom %.1fx    frame %.1f ms    terlama %.1f ms" % [zoom, (now - _tick) / 1000.0, _longest()]
 		if time > 9.0:
-			var sorted := frames.duplicate()
-			sorted.sort()
-			print("live zoom 1x-8x-1x: %d frames, longest %.1f ms, 99%% under %.1f ms, median %.1f ms, over 33 ms: %d" % [
-				sorted.size(), sorted[-1], sorted[int(sorted.size() * 0.99)], sorted[sorted.size() / 2], Array(sorted).filter(func(f): return f > 33.0).size()])
+			print("live zoom 1x-8x-1x, window %s, %s" % [get_window().size, Ukuran.summary(frames)])
 			mode = "done"
 			get_tree().quit()
 	_tick = now

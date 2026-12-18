@@ -136,6 +136,8 @@ uji/cek.sh
 
 Perintah ini membangun dan memeriksa semua karakter di `sumber/`, termasuk karakter baru. Hasil yang benar berakhir dengan `ALL OK`.
 
+Angka kecepatan di browser dan di Mac, beserta cara mengukurnya, ada di [docs/pengukuran.md](docs/pengukuran.md).
+
 ## Pengembangan
 
 Alat ini sedang ditulis ulang dalam Rust; rencananya ada di [docs/plan.md](docs/plan.md). Versi yang dipakai sekarang tetap versi Godot di atas. Bagian Rust membutuhkan **Rust 1.85** atau lebih baru.
