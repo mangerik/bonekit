@@ -12,6 +12,8 @@ on:
       - .github/workflows/editor.yml
       - crates/**
       - editor/**
+      # The editor paints as these do.
+      - godot/addons/bonekit/runtime/*.gdshader
       - "!**/*.md"
   pull_request:
     paths: *paths
@@ -57,8 +59,8 @@ jobs:
           sudo apt-get install -qy xvfb libgl1-mesa-dri mesa-vulkan-drivers
       - run: cargo test --locked
         working-directory: editor
-      # Here and not in godot.yml, so that the editor is built once. After a change to the shaders or the importer of the
-      # addon alone, run tests/pictures.sh yourself.
+      # Here and not in godot.yml, so that the editor is built once. After a change to the importer of the addon alone, run
+      # tests/pictures.sh yourself.
       - name: Compare what the editor paints with Godot
         if: runner.os == 'Linux'
         run: |
