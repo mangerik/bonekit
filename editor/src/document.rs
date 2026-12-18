@@ -49,6 +49,12 @@ impl Finished {
 }
 
 impl Finished {
+    /// Everything built in that a clip does: channel or setting, and how the file would write it.
+    pub fn built_in_of(&self, clip: &str) -> impl Iterator<Item = (&str, &str)> {
+        let own = self.built_in.iter().filter(move |b| b[0] == clip);
+        own.map(|[_, name, text]| (&name[..], &text[..]))
+    }
+
     pub fn built_in(&self, clip: &str, channel: &str) -> Option<&str> {
         let mut all = self.built_in.iter();
         all.find(|[a, b, _]| a == clip && b == channel)
@@ -259,6 +265,11 @@ impl Document {
     /// Whether the character on the stage is made from the text as it is now.
     pub fn current(&self) -> bool {
         self.worker.waiting == 0
+    }
+
+    /// The names that the section of a clip has in the file.
+    pub fn clip_lines(&self, section: &str) -> Vec<String> {
+        self.written.get(section).cloned().unwrap_or_default()
     }
 
     /// The section of the file for a clip: own ones have "clip." before their name.

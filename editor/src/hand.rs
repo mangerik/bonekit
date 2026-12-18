@@ -11,7 +11,8 @@ use eframe::egui::{
 use kurbo::{Affine, Vec2 as Way};
 
 use crate::document::{Document, Finished};
-use crate::look::{self, BLACK, INK, PALE, PIN, SHEET, SOIL, TEXT};
+use crate::earth::Touch;
+use crate::look::{self, BLACK, BOLD, INK, PALE, PIN, SHEET, SOIL, TEXT};
 use crate::motion::{self, Form, Spot, Start};
 use crate::stage::Place;
 
@@ -66,6 +67,13 @@ pub struct Hand {
     /// What the hand did and the compiler has not seen yet.
     over: Vec<(usize, [f64; 2])>,
     before: Option<Before>,
+    /// The easing that is being bent, as it was.
+    bend: Option<f64>,
+    /// The length of the clip before it was changed, and what was built in then.
+    from: Option<f64>,
+    stretched: Vec<(String, String)>,
+    /// Channel, values and easing.
+    copied: Vec<(String, Vec<f64>, Option<f64>)>,
     /// From each joint to the end of its bone, for one version of the character.
     ends: Vec<Way>,
     version: u64,
@@ -471,6 +479,18 @@ impl Hand {
     }
 }
 
+/// A card hangs in the sky and reaches into the earth when it has to.
+fn card_place(ui: &Ui, sky: Rect, high: f32) -> Rect {
+    let lowest = ui.max_rect().bottom() - high - 14.0;
+    let top = (sky.top() + 72.0).min(lowest);
+    Rect::from_min_size(pos2(sky.right() - 28.0 - CARD, top), vec2(CARD, high))
+}
+
+/// Easing of a key that says nothing.
+fn usual_easing(c: &Character, clip: usize) -> f64 {
+    if c.clips[clip].looped { -1.8 } else { 1.0 }
+}
+
 fn is_trunk(c: &Character, bone: &str) -> bool {
     c.bone(bone).is_some_and(|i| c.parents[i] == Some(0))
 }
@@ -624,32 +644,45 @@ impl Hand {
         let gait = matches!(chosen, Pick::Foot(_)) && c.gait(at.name()).is_some();
         let built_in = at.finished.built_in(&section, &main).is_some();
         let about = match spot(&main) {
-            _ if gait => "It steps by itself. These numbers set how.",
+            _ if gait => "It steps by itself, and these say how.",
             _ if chosen == Pick::Face => "Every change is a key at this second.",
-            (Form::Absent, _) if built_in => "Built in. A change writes it into your file.",
+            (Form::Absent, _) if built_in => "Built in. A change writes it down.",
             (Form::Absent, _) => "Not moved in this clip so far.",
             (Form::Fixed, _) => "One value for the whole clip.",
             (Form::Waves, _) => "A wave. A change shifts all of it.",
             (Form::Keys, Some(_)) => "On a key of your file.",
-            (Form::Keys, None) => "Between keys. A change makes a new one.",
+            (Form::Keys, None) => "Between keys. A change adds one.",
         };
         let keyed: Vec<String> = channels
             .iter()
             .filter(|n| spot(n).1.is_some())
             .cloned()
             .collect();
-        let can_key = !gait && !matches!(spot(&main), (Form::Waves, _));
+        let pad = if chosen == Pick::Face { 98.0 } else { 0.0 };
+        let form = spot(&main).0;
+        let smooth = {
+            let first = at.channels(&main).first().copied();
+            let tracks = &c.clips[at.clip].tracks;
+            tracks.iter().any(|t| Some(t.channel) == first && t.smooth)
+        };
+        let wave = !gait && chosen != Pick::Face && smooth && form != Form::Keys;
+        let can_key = !gait && !wave && (chosen != Pick::Face || !keyed.is_empty());
+        let usual = usual_easing(c, at.clip);
+        let easings = keyed.iter().filter_map(|n| {
+            let spot = self.spot(c, &section, n);
+            motion::easing(&document.text, spot, at.second, usual)
+        });
+        let easing = easings.into_iter().next().filter(|_| pad == 0.0);
         let title = match &chosen {
             Pick::Bone(name) => name.clone(),
             Pick::Foot(leg) => format!("foot {leg}"),
             Pick::Face => "Face".into(),
         };
         let rows = self.rows(c, &chosen, &channels, gait);
-        let pad = if chosen == Pick::Face { 98.0 } else { 0.0 };
-        let button = if can_key { 50.0 } else { 0.0 };
-        let high = 96.0 + pad + 36.0 * rows.len() as f32 + button;
-        let corner = pos2(sky.right() - 28.0 - CARD, sky.top() + 72.0);
-        let r = Rect::from_min_size(corner, vec2(CARD, high));
+        let button = if can_key || wave { 50.0 } else { 0.0 };
+        let ways = if easing.is_some() { 150.0 } else { 0.0 };
+        let high = 88.0 + pad + 36.0 * rows.len() as f32 + button + ways;
+        let r = card_place(ui, sky, high);
         ui.interact(r, ui.scope_id().with("pose card"), Sense::click_and_drag());
         look::card(ui.painter(), r);
         let p = ui.painter();
@@ -673,6 +706,29 @@ impl Hand {
         if done {
             document.end_gesture();
         }
+        if let Some(easing) = easing {
+            let place = Rect::from_min_size(pos2(left, y + 2.0), vec2(CARD - 40.0, 140.0));
+            if let Some(new) = self.ways(ui, place, easing) {
+                match new {
+                    Some(new) => {
+                        let text = document.before_gesture();
+                        let new = keyed.iter().fold(text.to_string(), |text, n| {
+                            let spot = self.spot(c, &section, n);
+                            motion::set_easing(&text, spot, at.second, new).unwrap_or(text)
+                        });
+                        document.drag(new);
+                    }
+                    None => document.end_gesture(),
+                }
+            }
+            y += ways;
+        }
+        if wave {
+            let place = Rect::from_min_size(pos2(left, y + 4.0), vec2(CARD - 40.0, 38.0));
+            if look::button(ui, place, "Turn into keys", false) {
+                self.wave_to_keys(at, &main, &section, document);
+            }
+        }
         if can_key {
             let place = Rect::from_min_size(pos2(left, y + 4.0), vec2(CARD - 40.0, 38.0));
             let on = !keyed.is_empty();
@@ -682,7 +738,7 @@ impl Hand {
                 match on {
                     true => self.remove(at, &keyed, &section, document),
                     false => {
-                        for channel in channels.iter().take(if pad > 0.0 { 9 } else { 2 }) {
+                        for channel in channels.iter().take(2) {
                             let values = at.values(channel, &self.over);
                             self.put(at, channel, values, 0, true, document);
                         }
@@ -706,6 +762,348 @@ impl Hand {
         }
         self.over.clear();
         document.edit(text);
+    }
+
+    fn spot<'a>(&self, c: &Character, clip: &'a str, channel: &'a str) -> Spot<'a> {
+        Spot {
+            clip,
+            channel,
+            part: self.part(c),
+            digits: 1,
+        }
+    }
+
+    /// Four shapes of the way to a key. Pulling one up or down bends it. Gives the new easing, and None at its end.
+    fn ways(&mut self, ui: &Ui, r: Rect, now: f64) -> Option<Option<f64>> {
+        let p = ui.painter();
+        look::text(
+            p,
+            r.left_top(),
+            Align2::LEFT_TOP,
+            "Way to this key",
+            BOLD,
+            14.5,
+            INK,
+        );
+        let shapes = [
+            ("straight", 1.0),
+            ("shoots off", 0.35),
+            ("starts slowly", 2.4),
+            ("slow ends", -1.8),
+        ];
+        let kind = |e: f64| match e {
+            e if (e - 1.0).abs() < 1e-6 => 0,
+            e if e < 0.0 => 3,
+            e if e < 1.0 => 1,
+            _ => 2,
+        };
+        let mut out = None;
+        for (i, (name, usual)) in shapes.into_iter().enumerate() {
+            let at = r.min + vec2(114.0 * (i % 2) as f32, 24.0 + 60.0 * (i / 2) as f32);
+            let cell = Rect::from_min_size(at, vec2(110.0, 56.0));
+            let on = kind(now) == i;
+            let response = look::press_and_drag(ui, cell, name, Some(on));
+            let easing = if on { now } else { usual };
+            let fill = match (on, response.hovered()) {
+                (true, _) => PIN,
+                (_, true) => PALE.lerp_to_gamma(look::SKY_TOP, 0.35),
+                _ => PALE,
+            };
+            p.rect_filled(cell, 10.0, fill);
+            let curve = (0..=24).map(|k| {
+                let t = f64::from(k) / 24.0;
+                let way = bonekit_play::ease(t, easing) as f32;
+                cell.left_bottom() + vec2(24.0 + 62.0 * t as f32, -23.0 - 26.0 * way)
+            });
+            p.add(Shape::line(curve.collect(), Stroke::new(2.8, INK)));
+            let label = if on && i > 0 {
+                format!("{name} {easing}")
+            } else {
+                name.into()
+            };
+            let under = cell.center_bottom() - vec2(0.0, 4.0);
+            look::text(p, under, Align2::CENTER_BOTTOM, &label, TEXT, 12.5, INK);
+            look::focus(p, &response, cell, 10.0);
+            if response.clicked() && !on {
+                out = Some(Some(usual));
+            }
+            if response.drag_started() {
+                self.bend = Some(easing);
+            }
+            if let Some(start) = self.bend.filter(|_| response.dragged() && i > 0) {
+                let press = ui.input(|i| i.pointer.press_origin());
+                let here = response.interact_pointer_pos();
+                let up = press.zip(here).map_or(0.0, |(a, b)| f64::from(a.y - b.y));
+                // Up shoots off more, down starts more slowly.
+                let size = start.abs() * libm::exp(if i == 3 { up } else { -up } / 60.0);
+                let size = match i {
+                    1 => size.clamp(0.1, 0.95),
+                    2 => size.clamp(1.05, 6.0),
+                    _ => size.clamp(1.05, 6.0),
+                };
+                let size = (size * 20.0).round() / 20.0;
+                out = Some(Some(if i == 3 { -size } else { size }));
+            }
+            if response.drag_stopped() || response.clicked() && on {
+                self.bend = None;
+                out = out.or(Some(None));
+            }
+        }
+        out
+    }
+
+    fn wave_to_keys(&mut self, at: Moment, channel: &str, clip: &str, document: &mut Document) {
+        let c = at.c();
+        let length = c.clips[at.clip].length;
+        let sample = |n: i32| {
+            // Just before the end, which is the beginning again.
+            let second = length * f64::from(n) / 480.0;
+            let inside = Moment {
+                second: second.min(length * (1.0 - 1e-9)),
+                ..at
+            };
+            (second, inside.values(channel, &[]))
+        };
+        let samples: Vec<_> = (0..=480).map(sample).collect();
+        let spot = Spot {
+            digits: if channel.ends_with(".scale") { 2 } else { 1 },
+            ..self.spot(c, clip, channel)
+        };
+        let built_in = at.finished.built_in(clip, channel);
+        let text = motion::own(&document.text, spot, built_in);
+        if let Some(text) = text.and_then(|t| motion::wave_to_keys(&t, spot, &samples)) {
+            document.edit(text);
+        }
+    }
+
+    /// What a hand did in the earth. Gives the second to go to.
+    pub fn touch(&mut self, touch: Touch, at: Moment, document: &mut Document) -> Option<f64> {
+        let c = at.c();
+        let section = document.section_of(at.name());
+        match touch {
+            Touch::Done => {
+                document.end_gesture();
+                None
+            }
+            Touch::Choose(layer, second) => {
+                self.choose_layer(c, &layer);
+                second
+            }
+            Touch::Add(layer, second) => {
+                self.choose_layer(c, &layer);
+                let second = (second * 100.0).round() / 100.0;
+                let there = Moment { second, ..at };
+                let values = there.values(&layer, &[]);
+                document.end_gesture();
+                self.put(there, &layer, values, 0, true, document);
+                document.end_gesture();
+                Some(second)
+            }
+            Touch::Key {
+                layer,
+                from,
+                to,
+                all,
+            } => {
+                self.choose_layer(c, &layer);
+                self.over.clear();
+                // What was built in when the hand took the key is in the file by now.
+                if !document.in_gesture() {
+                    self.before = Some(Before {
+                        channel: layer.clone(),
+                        clip: at.clip,
+                        second: from,
+                        values: vec![],
+                        rest: vec![],
+                        built_in: at.finished.built_in(&section, &layer).map(String::from),
+                    });
+                }
+                let built_in = self.before.as_ref().and_then(|b| b.built_in.clone());
+                let length = c.clips[at.clip].length;
+                let spot = self.spot(c, &section, &layer);
+                let text = document.before_gesture();
+                let text = motion::own(text, spot, built_in.as_deref())?;
+                let (mut text, to) = motion::move_key(&text, spot, from, to, length)?;
+                let others = if all {
+                    document.clip_lines(&section)
+                } else {
+                    vec![]
+                };
+                for name in others.iter().filter(|n| **n != layer) {
+                    let spot = Spot {
+                        part: 0,
+                        ..self.spot(c, &section, name)
+                    };
+                    if let Some((new, _)) = motion::move_key(&text, spot, from, to, length) {
+                        text = new;
+                    }
+                }
+                document.drag(text);
+                Some(to)
+            }
+            Touch::Span(name, value) => {
+                let text = motion::span(document.before_gesture(), &section, name, value)?;
+                document.drag(text);
+                None
+            }
+            Touch::Length { from, to, stretch } => {
+                self.set_length(at, &section, from, to, stretch, document);
+                None
+            }
+        }
+    }
+
+    /// Makes the clip end elsewhere. Without `stretch` it cannot end before its last key.
+    fn set_length(
+        &mut self,
+        at: Moment,
+        section: &str,
+        from: f64,
+        to: f64,
+        stretch: bool,
+        document: &mut Document,
+    ) {
+        self.over.clear();
+        if !document.in_gesture() {
+            let all = at.finished.built_in_of(section);
+            self.stretched = all.map(|(a, b)| (a.into(), b.into())).collect();
+        }
+        let clip = &at.c().clips[at.clip];
+        let text = document.before_gesture();
+        let new = if stretch {
+            let built_in = self.stretched.iter().map(|(a, b)| (&a[..], &b[..]));
+            motion::stretch(text, section, from, to, &built_in.collect::<Vec<_>>())
+        } else {
+            let keys = clip.tracks.iter().filter(|t| !t.smooth);
+            let last = keys.filter_map(|t| t.times.last().copied());
+            let spans = clip.action.iter().flat_map(|a| [a.active, a.combo]);
+            let ends = spans.flatten().map(|s| s[1]);
+            let least = last.chain(ends).fold(0.05, f64::max);
+            let to = (to.max(least) * 100.0).ceil() / 100.0;
+            motion::setting(text, section, "length", to, None)
+        };
+        if let Some(new) = new {
+            document.drag(new);
+        }
+    }
+
+    /// The card of the clip itself, when nothing in it is chosen.
+    pub fn clip_card(&mut self, ui: &mut Ui, sky: Rect, at: Moment, document: &mut Document) {
+        let c = at.c();
+        let gait = c.gait(at.name()).is_some();
+        let rows: &[&str] = match gait {
+            true => &["Stride", "Seconds", "On the ground"],
+            false => &["Length", "With all keys"],
+        };
+        let r = card_place(ui, sky, 92.0 + 36.0 * rows.len() as f32 + 42.0);
+        ui.interact(r, ui.scope_id().with("clip card"), Sense::click_and_drag());
+        look::card(ui.painter(), r);
+        let p = ui.painter();
+        let left = r.left() + 20.0;
+        let top = pos2(left, r.top() + 14.0);
+        look::text(p, top, Align2::LEFT_TOP, at.name(), BLACK, 23.0, INK);
+        let about = match gait {
+            true => "Its length follows from the steps.",
+            false => "Nothing in it is chosen.",
+        };
+        let under = pos2(left, r.top() + 46.0);
+        look::text(p, under, Align2::LEFT_TOP, about, TEXT, 13.5, SOIL);
+        let section = document.section_of(at.name());
+        let mut y = r.top() + 76.0;
+        let names = ["stride", "cycle", "duty"];
+        for (i, label) in rows.iter().enumerate() {
+            let place = Rect::from_min_size(pos2(left, y), vec2(CARD - 40.0, 30.0));
+            let old = match gait {
+                true => at.setting(names[i]),
+                false => c.clips[at.clip].length,
+            };
+            let mut new = old;
+            let response = look::number(ui, place, label, &mut new, 2);
+            if (new - old).abs() > 1e-9 {
+                if gait {
+                    let built_in = at.finished.built_in(&section, names[i]);
+                    let text = &document.text;
+                    let text = motion::setting(text, &section, names[i], new, built_in);
+                    document.drag(text.unwrap_or_else(|| document.text.clone()));
+                } else {
+                    let from = match self.from.filter(|_| document.in_gesture()) {
+                        Some(from) => from,
+                        None => *self.from.insert(old),
+                    };
+                    self.set_length(at, &section, from, new.max(0.05), i == 1, document);
+                }
+            }
+            if response.drag_stopped() || response.lost_focus() {
+                document.end_gesture();
+            }
+            y += 36.0;
+        }
+        let hint = match gait {
+            true => "Take a limb to pose it. The feet step by themselves.",
+            false => "Take a limb to pose it, or a key in the earth to move it.",
+        };
+        let font = look::font(TEXT, 13.0);
+        let hint = ui.painter().layout(hint.into(), font, SOIL, CARD - 40.0);
+        ui.painter().galley(pos2(left, y + 2.0), hint, SOIL);
+    }
+
+    /// Copies what is chosen at this second, as a file would write it.
+    pub fn copy(&mut self, at: Moment, document: &Document) -> Option<String> {
+        let c = at.c();
+        let section = document.section_of(at.name());
+        let usual = usual_easing(c, at.clip);
+        self.copied = vec![];
+        for name in self.channels(c) {
+            let spot = self.spot(c, &section, &name);
+            if motion::key_at(&document.text, spot, at.second).is_some() {
+                let easing = motion::easing(&document.text, spot, at.second, usual);
+                let values = at.values(&name, &self.over);
+                self.copied.push((name, values, easing));
+            }
+        }
+        let line = |(name, values, _): &(String, Vec<f64>, Option<f64>)| {
+            format!("{name} = {}", motion::write_values(values, 2))
+        };
+        let lines: Vec<String> = self.copied.iter().map(line).collect();
+        (!lines.is_empty()).then(|| lines.join("\n"))
+    }
+
+    /// Puts what was copied at this second. One thing alone may also go to another limb.
+    pub fn paste(&mut self, at: Moment, document: &mut Document) {
+        let c = at.c();
+        let chosen = self.channel(c);
+        let section = document.section_of(at.name());
+        document.end_gesture();
+        let copied = std::mem::take(&mut self.copied);
+        for (name, values, easing) in &copied {
+            let other = chosen
+                .as_ref()
+                .filter(|n| copied.len() == 1 && at.values(n, &[]).len() == values.len());
+            let name = other.unwrap_or(name);
+            self.put(at, name, values.clone(), 0, true, document);
+            let spot = self.spot(c, &section, name);
+            if let Some(easing) = easing {
+                let text = motion::set_easing(&document.text, spot, at.second, *easing);
+                document.drag(text.unwrap_or_else(|| document.text.clone()));
+            }
+        }
+        self.copied = copied;
+        document.end_gesture();
+    }
+
+    /// Takes the keys of what is chosen at this second away.
+    pub fn delete(&mut self, at: Moment, document: &mut Document) {
+        let c = at.c();
+        let section = document.section_of(at.name());
+        let keyed = self.channels(c).into_iter().filter(|n| {
+            let spot = self.spot(c, &section, n);
+            motion::key_at(&document.text, spot, at.second).is_some()
+        });
+        let keyed: Vec<String> = keyed.collect();
+        if !keyed.is_empty() {
+            document.end_gesture();
+            self.remove(at, &keyed, &section, document);
+        }
     }
 
     fn rows(&self, c: &Character, chosen: &Pick, channels: &[String], gait: bool) -> Vec<Row> {

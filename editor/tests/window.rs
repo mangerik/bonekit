@@ -434,6 +434,157 @@ fn sets_the_face_on_its_card() {
 }
 
 #[test]
+fn moves_keys_in_the_earth() {
+    let folder = copy_of("kirana", "time");
+    let text = std::fs::read_to_string(folder.join("character.toml")).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Pose");
+    window.press("attack");
+    window.run(3);
+    window.picture("timeline-clip");
+    // The ruler goes from 0 to the length of 0.62 seconds, between the names and the margin.
+    let x = |second: f64| 346.0 + (1400.0 - 346.0) * (second / 0.62) as f32;
+    let row = window.harness.get_by_label("chest").rect();
+    let old = text
+        .lines()
+        .find(|l| l.starts_with("chest = [[0.0, 0.0], [0.14"));
+    let old = old.or_else(|| {
+        let mut lines = text.split("[attack]\n").nth(1).unwrap().lines();
+        lines.find(|l| l.starts_with("chest = "))
+    });
+    let old = old.unwrap();
+    assert!(old.contains("[0.22, "), "the example has changed: {old}");
+    let key = pos2(x(0.22), row.center().y);
+    window.pull(key, vec2(x(0.28) - x(0.22), 0.0));
+    window.picture("timeline-key");
+    window.release(pos2(x(0.28), row.center().y));
+    let lines = added(&text, &window.text());
+    assert_eq!(lines, [old.replace("[0.22, ", "[0.28, ")]);
+    assert_eq!(window.playing().1, 0.28);
+    // Its way there: another shape, then bent by hand.
+    window.press("starts slowly");
+    window.settle();
+    assert!(added(&text, &window.text())[0].contains(", 2.4]"));
+    let shape = window.harness.get_by_label("starts slowly").rect().center();
+    window.pull(shape, vec2(0.0, 30.0));
+    window.picture("timeline-easing");
+    window.release(shape + vec2(0.0, 30.0));
+    let line = &added(&text, &window.text())[0];
+    assert!(
+        line.contains("[0.28, ") && line.contains(", 3.95]"),
+        "{line}"
+    );
+    // Gone, and back with undo.
+    window.key(Key::Delete);
+    window.settle();
+    assert!(!window.text().contains("3.95"));
+    window.command(Modifiers::COMMAND, Key::Z);
+    assert!(window.text().contains("3.95"));
+    // A copy of the key later in the clip.
+    window.harness.event(eframe::egui::Event::Copy);
+    window.run(2);
+    window.harness.state_mut().seek(0.5);
+    window.run(2);
+    window
+        .harness
+        .event(eframe::egui::Event::Paste(String::new()));
+    window.settle();
+    let line = added(&text, &window.text())[0].clone();
+    assert!(
+        line.contains("[0.5, ") && line.matches(", 3.95]").count() == 2,
+        "{line}"
+    );
+    assert!(
+        window
+            .harness
+            .state()
+            .document()
+            .unwrap()
+            .problems
+            .is_empty()
+    );
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn moves_the_end_of_a_clip_and_the_time_it_hits() {
+    let folder = copy_of("kirana", "spans");
+    let text = std::fs::read_to_string(folder.join("character.toml")).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Pose");
+    window.press("attack");
+    window.run(3);
+    let hits = window.harness.get_by_label("active").rect();
+    window.pull(hits.center(), vec2(34.0, 0.0));
+    window.release(hits.center() + vec2(34.0, 0.0));
+    assert_eq!(added(&text, &window.text()), ["active = [0.22, 0.34]"]);
+    // Longer, and then shorter with everything in it.
+    let length = window.harness.get_by_label("Length").rect().center();
+    window.pull(length, vec2(18.0, 0.0));
+    window.release(length + vec2(18.0, 0.0));
+    let longer = added(&text, &window.text());
+    assert!(longer[0].starts_with("length = 0."), "{longer:?}");
+    window.command(Modifiers::COMMAND, Key::Z);
+    let end = window
+        .harness
+        .get_by_label("End of the clip")
+        .rect()
+        .center();
+    let alt = |m| eframe::egui::Event::ModifiersChanged(m);
+    window.harness.event(alt(Modifiers::ALT));
+    window.pull(end, vec2(-200.0, 0.0));
+    window.picture("timeline-stretch");
+    window.release(end - vec2(200.0, 0.0));
+    window.harness.event(alt(Modifiers::NONE));
+    let new = window.text();
+    let length = new.split("[attack]\n").nth(1).unwrap();
+    assert!(length.contains("length = 0.5\n"), "{length}");
+    let problems = window.harness.state().document().unwrap().problems.clone();
+    assert!(problems.is_empty(), "{problems:?}");
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn makes_a_clip_of_its_own() {
+    let folder = copy_of("_template", "clip");
+    let text = std::fs::read_to_string(folder.join("character.toml")).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("New clip");
+    window
+        .harness
+        .event(eframe::egui::Event::Text("nod".into()));
+    window.run(3);
+    window.picture("timeline-name");
+    window.press("Make it");
+    window.settle();
+    window.run(3);
+    assert_eq!(window.playing(), ("nod".to_string(), 0.5));
+    let head = window.limb("head");
+    window.pull(head, vec2(40.0, 10.0));
+    window.release(head + vec2(40.0, 10.0));
+    let lines = added(&text, &window.text());
+    assert_eq!(lines[..2], ["[clip.nod]", "length = 1.0"]);
+    assert!(
+        lines[2].starts_with("head = [[0.0, ") && lines[2].contains("[0.5, "),
+        "{lines:?}"
+    );
+    // A wave of the body type as keys.
+    window.press("idle");
+    window.press("an_l");
+    window.press("Turn into keys");
+    window.settle();
+    let line = added(&text, &window.text()).pop().unwrap();
+    assert!(
+        line.starts_with("an_l = [[0.0, ") && line.contains(", -1.8], "),
+        "{line}"
+    );
+    window.command(Modifiers::COMMAND, Key::S);
+    assert!(bonekit_core::compile_folder(&folder).is_ok());
+    window.picture("timeline-own");
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
 fn every_save_puts_the_character_into_the_game() {
     let folder = copy_of("_template", "game");
     let game = folder.parent().unwrap().join("game");

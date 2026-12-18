@@ -10,11 +10,12 @@ use eframe::egui::{
 };
 
 use crate::bench::Bench;
-use crate::clips::{self, Films};
+use crate::clips::{self, Films, Pressed};
 use crate::document::{Document, Finished};
-use crate::earth;
+use crate::earth::{self, Editing, Soil};
 use crate::hand::{Hand, Moment, Pick};
 use crate::look::{self, BLACK, BOLD, DEEP, HIT, INK, MIST, SOIL, TEXT};
+use crate::motion;
 use crate::paint::{Atlas, Painter};
 use crate::playback::{Now, Playback};
 use crate::stage::{Place, Stage};
@@ -52,6 +53,11 @@ pub struct App {
     mode: Mode,
     bench: Bench,
     hand: Hand,
+    soil: Soil,
+    /// The name of a new clip while it is typed.
+    naming: Option<String>,
+    /// A clip to choose as soon as it is there.
+    wanted: Option<String>,
     leaving: Option<Leaving>,
     /// The answer was to close without saving.
     gone: bool,
@@ -77,6 +83,9 @@ impl App {
             mode: Mode::Watch,
             bench: Bench::default(),
             hand: Hand::default(),
+            soil: Soil::default(),
+            naming: None,
+            wanted: None,
             leaving: None,
             gone: false,
             still: None,
@@ -207,6 +216,14 @@ impl App {
             });
         }
         if let Some(shown) = &self.shown {
+            let c = &shown.finished.character;
+            if let Some(clip) = self.wanted.as_ref().and_then(|name| c.clip(name)) {
+                self.wanted = None;
+                self.play.choose(clip);
+                self.play
+                    .seek(c, (c.clips[clip].length * 50.0).round() / 100.0);
+                self.mode = Mode::Pose;
+            }
             let current = document.current();
             self.hand.refresh(&shown.finished, version, current);
         }
@@ -287,6 +304,27 @@ impl App {
             let at = moment(&self.play, &shown.finished);
             if let Some(second) = self.hand.keys(ui, at) {
                 self.play.seek(c, second);
+            }
+            if let Some(document) = self
+                .document
+                .as_mut()
+                .filter(|_| free && !self.play.playing)
+            {
+                let gone = pressed(Key::Delete) || pressed(Key::Backspace);
+                if gone {
+                    self.hand.delete(at, document);
+                }
+                let (copy, paste) = ui.input(|i| {
+                    let mut events = i.events.iter();
+                    let paste = events.any(|e| matches!(e, egui::Event::Paste(_)));
+                    (i.events.contains(&egui::Event::Copy), paste)
+                });
+                if copy && let Some(text) = self.hand.copy(at, document) {
+                    ui.ctx().copy_text(text);
+                }
+                if paste {
+                    self.hand.paste(at, document);
+                }
             }
         }
         if free && pressed(Key::Space) {
@@ -478,7 +516,12 @@ impl App {
             let r = r.with_min_y(r.top() + 112.0).with_max_x(r.right() - 3.0);
             let c = &shown.finished.character;
             let chosen = (self.mode != Mode::Joints).then_some(self.play.clip);
-            if let Some(clip) = self.films.show(ui, r, c, chosen) {
+            let more = folder.then_some("New clip");
+            let pressed = self.films.show(ui, r, c, chosen, more);
+            if let Some(Pressed::More) = pressed {
+                self.naming = Some(String::new());
+            }
+            if let Some(Pressed::Clip(clip)) = pressed {
                 self.play.choose(clip);
                 if self.mode == Mode::Pose {
                     // Stands where the clip is easiest to see.
@@ -580,8 +623,56 @@ impl App {
         }
     }
 
+    /// Asks for the name of a new clip.
+    fn name_clip(&mut self, ui: &mut Ui, whole: Rect) {
+        let (Some(document), Some(name)) = (&mut self.document, &mut self.naming) else {
+            return;
+        };
+        let shown = self.shown.as_ref().map(|s| &s.finished.character);
+        let first = name.chars().next();
+        let word = name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        let taken = shown.is_some_and(|c| c.clip(name).is_some())
+            || ["air", "hit", "attack_run"].contains(&&name[..]);
+        let text = match first {
+            None => "Such as nod, cheer or sit. A game plays it with play(&\"nod\").",
+            Some(c) if c.is_ascii_digit() || !word => {
+                "Letters, digits and _ only, and no digit in front."
+            }
+            _ if taken => "There is a clip of this name already.",
+            _ => "A game plays it with this name.",
+        };
+        let fine = first.is_some_and(|c| !c.is_ascii_digit()) && word && !taken;
+        let field = |ui: &mut Ui, r: Rect| {
+            ui.painter().rect_filled(r, 10.0, look::PALE);
+            let edit = egui::TextEdit::singleline(name)
+                .font(look::font(BOLD, 18.0))
+                .text_color(INK)
+                .frame(egui::Frame::NONE)
+                .align(egui::Align2::LEFT_CENTER);
+            let response = ui.put(r.shrink2(vec2(12.0, 4.0)), edit);
+            response.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Name of the clip")
+            });
+            response.request_focus();
+        };
+        let answers = ["Make it", "Go back"];
+        let answer = ask_with(ui, whole, "A new clip", text, &answers, Some(field));
+        let enter = ui.input(|i| i.key_pressed(Key::Enter));
+        let name = name.clone();
+        if (answer == Some(0) || enter) && fine {
+            if let Some(text) = motion::new_clip(&document.text, &name) {
+                document.edit(text);
+                self.wanted = Some(name);
+            }
+            self.naming = None;
+        } else if answer == Some(1) || ui.input(|i| i.key_pressed(Key::Escape)) {
+            self.naming = None;
+        }
+    }
+
     /// Questions that have to be answered before work is lost.
     fn questions(&mut self, ui: &mut Ui, whole: Rect) {
+        self.name_clip(ui, whole);
         let Some(document) = &mut self.document else {
             return;
         };
@@ -647,6 +738,18 @@ fn moment<'a>(play: &Playback, finished: &'a Finished) -> Moment<'a> {
 
 /// A card in the middle that everything else waits for. Gives the number of the answer.
 fn ask(ui: &mut Ui, whole: Rect, title: &str, text: &str, answers: &[&str]) -> Option<usize> {
+    ask_with(ui, whole, title, text, answers, None::<fn(&mut Ui, Rect)>)
+}
+
+/// The same with a field between the words and the answers.
+fn ask_with(
+    ui: &mut Ui,
+    whole: Rect,
+    title: &str,
+    text: &str,
+    answers: &[&str],
+    field: Option<impl FnOnce(&mut Ui, Rect)>,
+) -> Option<usize> {
     ui.interact(
         whole,
         ui.scope_id().with("question"),
@@ -656,7 +759,8 @@ fn ask(ui: &mut Ui, whole: Rect, title: &str, text: &str, answers: &[&str]) -> O
         .rect_filled(whole, 0.0, INK.gamma_multiply(0.55));
     let font = look::font(TEXT, 16.0);
     let text = ui.painter().layout(text.into(), font, INK, 400.0);
-    let size = vec2(448.0, 136.0 + text.size().y);
+    let more = if field.is_some() { 54.0 } else { 0.0 };
+    let size = vec2(448.0, 136.0 + text.size().y + more);
     let r = Rect::from_center_size(whole.center(), size);
     look::card(ui.painter(), r);
     let at = r.min + vec2(24.0, 18.0);
@@ -665,6 +769,10 @@ fn ask(ui: &mut Ui, whole: Rect, title: &str, text: &str, answers: &[&str]) -> O
     let wide = (r.width() - 48.0 - 10.0 * (answers.len() - 1) as f32) / answers.len() as f32;
     let mut button =
         Rect::from_min_size(pos2(r.left() + 24.0, r.bottom() - 60.0), vec2(wide, 40.0));
+    if let Some(field) = field {
+        let place = pos2(r.left() + 24.0, r.bottom() - 114.0);
+        field(ui, Rect::from_min_size(place, vec2(r.width() - 48.0, 42.0)));
+    }
     let mut answer = None;
     for (i, name) in answers.iter().enumerate() {
         if look::button(ui, button, name, i == 0) {
@@ -782,14 +890,22 @@ impl eframe::App for App {
                     let chosen = self.hand.channel(c);
                     if posing {
                         self.hand.draw(ui, sky, place, at, &now.pose);
-                        self.hand.card(ui, sky, at, document);
                     }
-                    let chosen = Some(chosen.as_deref());
-                    let pressed = earth::show(ui, earth, c, document, &mut self.play, chosen);
-                    if let Some((layer, second)) = pressed {
-                        self.hand.choose_layer(c, &layer);
-                        if let Some(second) = second {
-                            self.play.seek(c, second);
+                    let editing = Editing {
+                        soil: &mut self.soil,
+                        chosen: chosen.as_deref(),
+                    };
+                    let play = &mut self.play;
+                    let touch = earth::show(ui, earth, c, document, play, Some(editing));
+                    let second = touch.and_then(|t| self.hand.touch(t, at, document));
+                    if let Some(second) = second {
+                        self.play.seek(c, second);
+                    }
+                    // Over the earth, for a long card in a low window.
+                    if posing {
+                        match self.hand.chosen {
+                            Some(_) => self.hand.card(ui, sky, at, document),
+                            None => self.hand.clip_card(ui, sky, at, document),
                         }
                     }
                 }
@@ -816,6 +932,11 @@ impl eframe::App for App {
                 self.welcome(ui, sky);
             }
             self.ready = true;
+        }
+        // With no hand on anything a change is complete, and the next one is another step to undo.
+        let idle = ctx.memory(|m| m.focused().is_none()) && !ctx.input(|i| i.pointer.any_down());
+        if let Some(document) = self.document.as_mut().filter(|_| idle) {
+            document.end_gesture();
         }
         self.words(ui, sky);
         self.notice(ui, sky);

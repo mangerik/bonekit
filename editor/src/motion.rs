@@ -288,6 +288,142 @@ pub fn remove_key(text: &str, at: Spot, second: f64) -> Option<String> {
     Some(out)
 }
 
+/// The text with a line for this channel, if it is moved by what is built in so far.
+pub fn own(text: &str, at: Spot, built_in: Option<&str>) -> Option<String> {
+    match (form(text, at), built_in) {
+        (Form::Absent, Some(line)) => add_line(text, at.clip, at.channel, line),
+        (Form::Absent, None) => None,
+        _ => Some(text.to_string()),
+    }
+}
+
+/// Puts a key at another second, at most close to its neighbours. Gives the second it really got.
+pub fn move_key(text: &str, at: Spot, from: f64, to: f64, length: f64) -> Option<(String, f64)> {
+    let outline = Outline::read(text).ok()?;
+    let keys = keys(find(&outline, at.clip, at.channel)?, at.part);
+    let n = keys.iter().position(|k| (k.time - from).abs() < SAME)?;
+    let low = if n == 0 { 0.0 } else { keys[n - 1].time + 0.01 };
+    let high = keys.get(n + 1).map_or(length, |k| k.time - 0.01);
+    let to = ((to * 100.0).round() / 100.0).min(high).max(low);
+    let time = *keys[n].whole.items().first()?;
+    // In a chain only the first bone has a number of its own, the others follow later by a fixed time.
+    let first = *numbers(time).first()?;
+    let new = write_second(first.number()? + to - keys[n].time);
+    let mut out = text.to_string();
+    out.replace_range(first.span(), &new);
+    Some((out, to))
+}
+
+/// How a key is reached: its easing, or nothing for the first key and for what has none.
+pub fn easing(text: &str, at: Spot, second: f64, usual: f64) -> Option<f64> {
+    let outline = Outline::read(text).ok()?;
+    let entry = find(&outline, at.clip, at.channel)?;
+    let keys = keys(entry, at.part);
+    let n = keys.iter().position(|k| (k.time - second).abs() < SAME)?;
+    if n == 0 || entry.get("keys").is_some() {
+        return None;
+    }
+    let written = keys[n].whole.items().get(2).and_then(|e| e.number());
+    Some(written.unwrap_or(usual))
+}
+
+pub fn set_easing(text: &str, at: Spot, second: f64, easing: f64) -> Option<String> {
+    let outline = Outline::read(text).ok()?;
+    let keys = keys(find(&outline, at.clip, at.channel)?, at.part);
+    let key = keys.iter().find(|k| (k.time - second).abs() < SAME)?;
+    if let Some(old) = key.whole.items().get(2) {
+        return Some(replace(text, *old, &[easing], 2));
+    }
+    let new = format!(", {}", fresh(easing, 2));
+    Some(insert(text, key.value.span().end, &new))
+}
+
+/// A pair of seconds such as `active`, which may not be in the file yet.
+pub fn span(text: &str, clip: &str, name: &str, value: [f64; 2]) -> Option<String> {
+    let outline = Outline::read(text).ok()?;
+    match find(&outline, clip, name) {
+        Some(entry) => Some(replace(text, entry, &value, 2)),
+        None => {
+            let value = value.map(write_second);
+            add_line(text, clip, name, &format!("[{}, {}]", value[0], value[1]))
+        }
+    }
+}
+
+/// Makes a clip last longer or shorter with everything in it: keys, and the spans of an attack. `built_in` are the
+/// channels and settings that the file does not have yet; they are written down, or they would not follow.
+pub fn stretch(
+    text: &str,
+    clip: &str,
+    from: f64,
+    to: f64,
+    built_in: &[(&str, &str)],
+) -> Option<String> {
+    let mut out = text.to_string();
+    for (name, line) in built_in.iter().filter(|(n, _)| *n != "length") {
+        out = add_line(&out, clip, name, line)?;
+    }
+    let outline = Outline::read(&out).ok()?;
+    let mut places = vec![];
+    for (name, entry) in outline.clip(clip) {
+        match &name[..] {
+            "active" | "combo" => places.extend(entry.items()),
+            _ => {
+                let firsts = keys(entry, 0).into_iter();
+                let firsts = firsts.filter_map(|k| k.whole.items().first().copied());
+                places.extend(firsts.flat_map(numbers));
+                // Blinks are seconds too.
+                places.extend(entry.get("blink").map(Entry::items).unwrap_or_default());
+            }
+        }
+    }
+    let mut changes: Vec<(Range<usize>, f64)> = places
+        .into_iter()
+        .filter_map(|e| Some((e.span(), e.number()? * to / from)))
+        .collect();
+    changes.sort_by_key(|c| std::cmp::Reverse(c.0.start));
+    let mut new = out.clone();
+    for (place, value) in changes {
+        let digits = (value * 1000.0).round() / 1000.0;
+        new.replace_range(place.clone(), &number(digits, &out[place]));
+    }
+    setting(&new, clip, "length", to, None)
+}
+
+/// Writes a wave as keys: at its turning points, between which the usual easing of a loop swings softly.
+pub fn wave_to_keys(text: &str, at: Spot, samples: &[(f64, Vec<f64>)]) -> Option<String> {
+    let outline = Outline::read(text).ok()?;
+    let entry = find(&outline, at.clip, at.channel).filter(|e| e.is_table())?;
+    // Of a pair the number that moves more decides, and of a chain the first bone.
+    let spread = |i: usize| {
+        let all = samples.iter().map(|s| s.1[i]);
+        let (low, high) = all.fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v), b.max(v)));
+        high - low
+    };
+    let count = samples.first()?.1.len();
+    let main = (0..count).max_by(|a, b| spread(*a).total_cmp(&spread(*b)))?;
+    let turns = |n: usize| {
+        let [a, b, c] = [n - 1, n, n + 1].map(|n| samples[n].1[main]);
+        (b - a) * (c - b) < 0.0 || (b == a) != (c == b)
+    };
+    let last = samples.len() - 1;
+    let kept = (0..=last).filter(|n| *n == 0 || *n == last || turns(*n));
+    let key = |n: usize| {
+        let (second, values) = &samples[n];
+        let values = write_values(values, at.digits);
+        format!("[{}, {values}, -1.8]", write_second(*second))
+    };
+    let keys: Vec<String> = kept.map(key).collect();
+    let mut out = text.to_string();
+    out.replace_range(entry.span(), &format!("[{}]", keys.join(", ")));
+    Some(out)
+}
+
+/// A new clip of the character's own, with nothing in it yet.
+pub fn new_clip(text: &str, name: &str) -> Option<String> {
+    add_line(text, &format!("clip.{name}"), "length", "1.0")
+}
+
 /// A number of the clip itself, such as its stride or its length.
 pub fn setting(
     text: &str,
@@ -355,6 +491,71 @@ mod tests {
     use super::*;
 
     const FILE: &str = "# A file\n[idle]\nhead = { sin = [[2.0, 1]] } # nods\n\n[attack]\nlength = 0.6\nchest = [[0.0, 5.0], [0.2, -20.0, 0.35], [0.6, 5.0, -1.8]]   # the strike\nstaff = 20\ntail = [[0, [1, 2]], [[0.1, 0.05], [3, 4]]]\n\n# Waves.\n[clip.wave]\nlength = 1.0\n";
+    #[test]
+    fn keys_move_in_time_but_not_past_each_other() {
+        let chest = at("attack", "chest");
+        let (new, to) = move_key(FILE, chest, 0.2, 0.333, 0.6).unwrap();
+        assert_eq!(to, 0.33);
+        assert!(line(&new).contains("[0.33, -20.0, 0.35]"));
+        assert_eq!(move_key(FILE, chest, 0.2, 0.9, 0.6).unwrap().1, 0.59);
+        assert_eq!(move_key(FILE, chest, 0.6, 2.0, 0.6).unwrap().1, 0.6);
+        // The second bone of a chain takes the first one along.
+        let tail = Spot {
+            part: 1,
+            ..at("attack", "tail")
+        };
+        let (new, _) = move_key(FILE, tail, 0.15, 0.25, 0.6).unwrap();
+        assert!(line(&new).ends_with("[[0.2, 0.05], [3, 4]]]"), "{new}");
+    }
+
+    #[test]
+    fn easing_is_changed_or_added() {
+        let chest = at("attack", "chest");
+        assert_eq!(easing(FILE, chest, 0.0, 1.0), None);
+        assert_eq!(easing(FILE, chest, 0.2, 1.0), Some(0.35));
+        let new = set_easing(FILE, chest, 0.2, 2.4).unwrap();
+        assert!(line(&new).contains("[0.2, -20.0, 2.4]"));
+        let tail = at("attack", "tail");
+        assert_eq!(easing(FILE, tail, 0.1, 1.0), Some(1.0));
+        let new = set_easing(FILE, tail, 0.1, -1.8).unwrap();
+        assert!(line(&new).ends_with("[[0.1, 0.05], [3, 4], -1.8]]"));
+    }
+
+    #[test]
+    fn a_clip_stretches_with_all_its_keys() {
+        let new = stretch(FILE, "attack", 0.6, 1.2, &[("hips", "[[0.3, 1.0]]")]).unwrap();
+        for wanted in [
+            "length = 1.2\n",
+            "chest = [[0.0, 5.0], [0.4, -20.0, 0.35], [1.2, 5.0, -1.8]]   # the strike\n",
+            "tail = [[0, [1, 2]], [[0.2, 0.1], [3, 4]]]\n",
+            "hips = [[0.6, 1.0]]\n",
+        ] {
+            assert!(new.contains(wanted), "{wanted}{new}");
+        }
+    }
+
+    #[test]
+    fn a_wave_becomes_keys_at_its_turning_points() {
+        let wave = |n: i32| {
+            (
+                f64::from(n) / 40.0,
+                vec![8.0 * (f64::from(n) / 40.0 * std::f64::consts::TAU).sin()],
+            )
+        };
+        let samples: Vec<_> = (0..=40).map(wave).collect();
+        let new = wave_to_keys(FILE, at("idle", "head"), &samples).unwrap();
+        assert_eq!(
+            line(&new),
+            "head = [[0.0, 0.0, -1.8], [0.25, 8.0, -1.8], [0.75, -8.0, -1.8], [1.0, 0.0, -1.8]] # nods"
+        );
+    }
+
+    #[test]
+    fn a_new_clip_stands_behind_the_others() {
+        let new = new_clip(FILE, "nod").unwrap();
+        assert!(new.ends_with("length = 1.0\n\n[clip.nod]\nlength = 1.0\n"));
+    }
+
     const START: Start = Start {
         built_in: None,
         rest: &[0.0],

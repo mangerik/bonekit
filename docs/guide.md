@@ -41,7 +41,7 @@ The preview belongs to the addon, so it works in any project. For one file only,
 
 ## The editor
 
-A program of its own that plays a character without Godot, and in which you set its joints and its poses by dragging.
+A program of its own that plays a character without Godot, and in which you set its joints, its poses and their timing by dragging.
 
 ![The editor with Kirana](media/editor.webp)
 
@@ -119,6 +119,29 @@ What a change writes depends on what stands in `character.toml`. The card says w
 - In `[walk]` and `[run]` the feet step by themselves. Take one, and the card shows `stride`, `cycle` and `duty` instead.
 - *Remove key* takes the key at this second away. When the last one goes, the line goes too, and the built-in movement is back.
 - Space plays the clip as in a game: with steps, swinging hair and soft beginnings. While you pose, hair and cloth hang as the clip says, without swinging.
+
+### Timing
+
+Still in **Pose**, the earth below the character is the timeline of the clip.
+
+![Moving a key and bending the way to it](media/editor-timeline.webp)
+
+| Do this | and |
+|---|---|
+| Drag a pin left or right | The key moves, at most close to its neighbours. With Shift, all keys of that second in your file go along |
+| Double-click a layer, or press *Key here* | A new key, with the value the channel has at that moment |
+| Delete | The keys of what is chosen go at this second |
+| Cmd+C and Cmd+V (Ctrl elsewhere) | Copies them to another second. One angle alone can also go to another limb that is chosen |
+| Choose a shape under *Way to this key* | How the value gets there: straight, shooting off, starting slowly, or slow at both ends. Drag the shape up or down to bend it |
+| Drag the red bar, or one of its ends | When an attack hits (`active`) |
+| Drag the blue bar | When the next strike of a chain may be asked for (`combo`). It is hollow while your file leaves it to the usual |
+| Drag the white mark at the end of the ruler | The length of the clip, at least up to its last key. With Alt everything in it stretches along |
+| *Turn into keys* on the card of a wave | The wave as keys at its turning points. For waves that should do something no wave can |
+| **New clip**, below the clips on the left | Asks for a name and makes `[clip.name]`, for `play(&"name")` |
+
+With nothing chosen, the card shows the clip itself, with its length in numbers, and for `[walk]` and `[run]` `stride`, `cycle` and `duty`.
+
+A new gesture from nothing: press *New clip*, name it, go to the middle of it, and turn an arm. Keys before and after bring it back to the usual pose, so it plays softly at once.
 
 ### Saving
 

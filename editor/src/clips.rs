@@ -59,6 +59,12 @@ pub fn telling(c: &Character, clip: &Clip) -> f64 {
     }
 }
 
+pub enum Pressed {
+    Clip(usize),
+    /// The button under the last one.
+    More,
+}
+
 #[derive(Default)]
 pub struct Films {
     /// With the version of the character that is on it.
@@ -115,7 +121,8 @@ impl Films {
         r: Rect,
         c: &Character,
         chosen: Option<usize>,
-    ) -> Option<usize> {
+        more: Option<&str>,
+    ) -> Option<Pressed> {
         let mut pressed = None;
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("clips"));
         let area = ScrollArea::vertical().auto_shrink(false);
@@ -123,7 +130,8 @@ impl Films {
             let groups = groups(c);
             let rows = |n: usize| n.div_ceil(2) as f32;
             let high = groups.iter().map(|g| 30.0 + 98.0 * rows(g.1.len()));
-            let size = vec2(r.width(), high.sum::<f32>() + 16.0);
+            let last = if more.is_some() { 48.0 } else { 0.0 };
+            let size = vec2(r.width(), high.sum::<f32>() + 16.0 + last);
             let (whole, _) = ui.allocate_exact_size(size, Sense::hover());
             let mut y = whole.top();
             for (title, clips) in groups {
@@ -135,10 +143,24 @@ impl Films {
                     let at = pos2(x, y + 98.0 * (n / 2) as f32);
                     let r = Rect::from_min_size(at, CARD.into());
                     if self.card(ui, r, c, *i, Some(*i) == chosen) {
-                        pressed = Some(*i);
+                        pressed = Some(Pressed::Clip(*i));
                     }
                 }
                 y += 98.0 * rows(clips.len()) - 4.0;
+            }
+            if let Some(name) = more {
+                let at = pos2(whole.left() + 16.0, y + 8.0);
+                let r = Rect::from_min_size(at, vec2(164.0, 34.0));
+                let response = look::press(ui, r, name, None);
+                let p = ui.painter();
+                let light = if response.hovered() { 0.3 } else { 0.14 };
+                p.rect_filled(r, 10.0, MIST.gamma_multiply(light));
+                let center = Align2::CENTER_CENTER;
+                look::text(p, r.center(), center, name, BOLD, 14.5, Color32::WHITE);
+                look::focus(p, &response, r, 10.0);
+                if response.clicked() {
+                    pressed = Some(Pressed::More);
+                }
             }
         });
         pressed

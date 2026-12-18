@@ -7,7 +7,9 @@ use eframe::egui::{
 };
 
 use crate::document::Document;
-use crate::look::{self, BEDROCK, BLACK, BOLD, DEEP, HIT, INK, MIST, PIN, SKY_TOP, SOIL, TEXT};
+use crate::look::{
+    self, BEDROCK, BLACK, BOLD, DEEP, HIT, INK, MIST, PIN, SHEET, SKY_TOP, SOIL, TEXT,
+};
 use crate::playback::Playback;
 
 /// Where the names of the channels end and time begins.
@@ -40,6 +42,58 @@ fn layers<'c>(c: &'c Character, clip: &'c Clip) -> Vec<Layer<'c>> {
     out
 }
 
+/// What a hand does in the earth.
+pub enum Touch {
+    /// A layer, and the second where it was pressed.
+    Choose(String, Option<f64>),
+    /// A key on its way to another second. With `all`, every key of that second goes along.
+    Key {
+        layer: String,
+        from: f64,
+        to: f64,
+        all: bool,
+    },
+    /// A new key.
+    Add(String, f64),
+    /// The end of the clip. `stretch` takes everything in it along.
+    Length { from: f64, to: f64, stretch: bool },
+    /// "active" or "combo".
+    Span(&'static str, [f64; 2]),
+    /// The hand let go.
+    Done,
+}
+
+/// What the hand holds in the earth.
+enum Grab {
+    Key {
+        layer: String,
+        from: f64,
+    },
+    End {
+        from: f64,
+        press: f32,
+    },
+    Span {
+        name: &'static str,
+        start: [f64; 2],
+        ends: [bool; 2],
+        press: f64,
+    },
+}
+
+#[derive(Default)]
+pub struct Soil {
+    grab: Option<Grab>,
+    /// The length the ruler keeps while the end of the clip is moved.
+    still: Option<f64>,
+}
+
+/// What can be changed, and the layer that is chosen.
+pub struct Editing<'e> {
+    pub soil: &'e mut Soil,
+    pub chosen: Option<&'e str>,
+}
+
 /// From seconds to the window.
 #[derive(Clone, Copy)]
 struct Ruler {
@@ -70,71 +124,281 @@ pub fn ground(ui: &Ui, r: Rect) {
 }
 
 /// `r` starts at the surface.
-/// With `chosen` the layers can be pressed: gives the one that was, and its second.
+/// With `editing`, keys, spans and the end of the clip can be moved.
 pub fn show(
     ui: &mut Ui,
     r: Rect,
     c: &Character,
     document: &Document,
     play: &mut Playback,
-    chosen: Option<Option<&str>>,
-) -> Option<(String, Option<f64>)> {
-    let mut pressed = None;
+    mut editing: Option<Editing>,
+) -> Option<Touch> {
+    let mut touch = None;
     let p = ui.painter().clone();
     let clip = &c.clips[play.clip];
+    let still = editing.as_ref().and_then(|e| e.soil.still);
     let ruler = Ruler {
         left: r.left() + NAMES,
         right: r.right() - MARGIN,
-        length: clip.length,
+        length: still.unwrap_or(clip.length),
     };
     let head = r.with_max_y(r.top() + HEAD);
     let bed = r.with_min_y(head.bottom());
     scrub(ui, head, ruler, c, play);
     head_of(ui, head, c, play);
     marks(&p, head, ruler);
-    spans(&p, head, r.bottom(), ruler, clip);
+    let follows = strike_after(c, clip);
+    spans(&p, head, r.bottom(), ruler, clip, follows);
+    if let Some(editing) = &mut editing {
+        touch = grab_spans(ui, head, ruler, clip, follows, editing.soil);
+        if c.gait(&clip.name).is_none() {
+            let end = grab_end(ui, head, ruler, clip, editing.soil);
+            touch = touch.or(end);
+        }
+    }
     let mut inside = ui.new_child(UiBuilder::new().max_rect(bed).id_salt("layers"));
     inside.shrink_clip_rect(bed);
     let layers = layers(c, clip);
-    ScrollArea::vertical()
-        .auto_shrink(false)
-        .show(&mut inside, |ui| {
-            let high = LAYER * layers.len() as f32 + 10.0;
-            let size = vec2(bed.width(), high);
-            let (whole, _) = ui.allocate_exact_size(size, Sense::hover());
-            for (i, layer) in layers.iter().enumerate() {
-                let y = whole.top() + LAYER * i as f32;
-                let row = Rect::from_min_max(pos2(r.left(), y), pos2(r.right(), y + LAYER - 3.0));
-                if ui.is_rect_visible(row) {
-                    let own = !document.is_folder() || document.writes(&clip.name, &layer.name);
-                    let on = chosen.flatten() == Some(&layer.name);
-                    if chosen.is_some() {
-                        let response = look::press(ui, row, &layer.name, Some(on));
-                        if response.clicked() {
-                            let x = response.interact_pointer_pos().map(|at| at.x);
-                            let second = x.and_then(|x| key_near(layer, ruler, x));
-                            pressed = Some((layer.name.clone(), second));
-                        }
-                    }
-                    draw_layer(ui.painter(), row, ruler, clip, layer, own, on);
+    let area = ScrollArea::vertical().auto_shrink(false);
+    area.show(&mut inside, |ui| {
+        let high = LAYER * layers.len() as f32 + 10.0;
+        let size = vec2(bed.width(), high);
+        let (whole, _) = ui.allocate_exact_size(size, Sense::hover());
+        for (i, layer) in layers.iter().enumerate() {
+            let y = whole.top() + LAYER * i as f32;
+            let row = Rect::from_min_max(pos2(r.left(), y), pos2(r.right(), y + LAYER - 3.0));
+            let on = editing.as_ref().and_then(|e| e.chosen) == Some(&layer.name);
+            let mut held = None;
+            if let Some(editing) = &mut editing {
+                let taken = grab_layer(ui, row, ruler, layer, on, editing.soil, play, c);
+                if taken.is_some() {
+                    touch = taken;
+                }
+                held = match &editing.soil.grab {
+                    Some(Grab::Key { layer: name, .. }) if *name == layer.name => Some(()),
+                    _ => None,
+                };
+            }
+            if ui.is_rect_visible(row) {
+                let own = !document.is_folder() || document.writes(&clip.name, &layer.name);
+                draw_layer(ui.painter(), row, ruler, clip, layer, own, on);
+                if held.is_some() {
+                    p.rect_stroke(row, 0.0, Stroke::new(2.0, PIN), StrokeKind::Inside);
                 }
             }
-        });
+        }
+    });
     now(&p, r, ruler.x(play.at(c)), play.at(c));
-    pressed
+    touch
 }
 
-/// The second under the pointer, or that of a key close to it. Nothing over the names.
-fn key_near(layer: &Layer, ruler: Ruler, x: f32) -> Option<f64> {
-    if x < ruler.left - 10.0 {
-        return None;
+/// Whether another strike can follow this one, so that it matters when the next press counts.
+fn strike_after(c: &Character, clip: &Clip) -> bool {
+    let number = match clip.name.strip_prefix("attack") {
+        Some("") => 1,
+        Some(n) => n.parse().unwrap_or(0),
+        None => 0,
+    };
+    number > 0 && c.clip(&format!("attack{}", number + 1)).is_some()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn grab_layer(
+    ui: &Ui,
+    row: Rect,
+    ruler: Ruler,
+    layer: &Layer,
+    on: bool,
+    soil: &mut Soil,
+    play: &mut Playback,
+    c: &Character,
+) -> Option<Touch> {
+    let name = &layer.name;
+    let response = look::press_and_drag(ui, row, name, Some(on));
+    let pointer = response.interact_pointer_pos().map(|at| at.x);
+    let press = ui.input(|i| i.pointer.press_origin()).map(|at| at.x);
+    if let Some(x) = response.hover_pos().map(|at| at.x)
+        && key_at(layer, ruler, x).is_some()
+    {
+        ui.set_cursor_icon(CursorIcon::Grab);
     }
+    if response.drag_started() {
+        let key = press.and_then(|x| key_at(layer, ruler, x));
+        soil.grab = key.map(|from| Grab::Key {
+            layer: name.clone(),
+            from,
+        });
+    }
+    if response.drag_stopped() {
+        return soil.grab.take().map(|_| Touch::Done);
+    }
+    if let (true, Some(x)) = (response.dragged(), pointer) {
+        return match &soil.grab {
+            Some(Grab::Key { layer, from }) if layer == name => {
+                ui.set_cursor_icon(CursorIcon::Grabbing);
+                Some(Touch::Key {
+                    layer: layer.clone(),
+                    from: *from,
+                    to: ruler.second(x),
+                    all: ui.input(|i| i.modifiers.shift),
+                })
+            }
+            _ => {
+                if x > ruler.left - 10.0 {
+                    play.seek(c, ruler.second(x));
+                }
+                None
+            }
+        };
+    }
+    if response.double_clicked()
+        && let Some(x) = pointer.filter(|x| *x > ruler.left - 10.0)
+    {
+        return Some(Touch::Add(name.clone(), ruler.second(x)));
+    }
+    let second = pointer.and_then(|x| key_near(layer, ruler, x));
+    response
+        .clicked()
+        .then(|| Touch::Choose(name.clone(), second))
+}
+
+/// The end of the clip, a small mark on the ruler.
+fn grab_end(ui: &Ui, head: Rect, ruler: Ruler, clip: &Clip, soil: &mut Soil) -> Option<Touch> {
+    let at = pos2(ruler.x(clip.length), head.bottom() - 13.0);
+    let r = Rect::from_center_size(at, vec2(20.0, 26.0));
+    let response = ui.interact(r, ui.scope_id().with("end"), Sense::drag());
+    let name = "End of the clip";
+    response.widget_info(|| WidgetInfo::labeled(Role::Slider, true, name));
+    let response = response.on_hover_cursor(CursorIcon::ResizeHorizontal);
+    let p = ui.painter();
+    let light = response.hovered() || response.dragged();
+    let half = if light { 9.0 } else { 7.0 };
+    let corners = vec![
+        at + vec2(0.0, -half),
+        at + vec2(half, 0.0),
+        at + vec2(0.0, half),
+        at - vec2(half, 0.0),
+    ];
+    p.add(Shape::convex_polygon(corners, SHEET, Stroke::new(2.5, INK)));
+    if response.drag_started() {
+        let press = ui.input(|i| i.pointer.press_origin()).map_or(at.x, |p| p.x);
+        let from = clip.length;
+        soil.grab = Some(Grab::End { from, press });
+        soil.still = Some(from);
+    }
+    let Some(Grab::End { from, press }) = &soil.grab else {
+        return None;
+    };
+    let (from, press) = (*from, *press);
+    if response.drag_stopped() {
+        soil.grab = None;
+        soil.still = None;
+        return Some(Touch::Done);
+    }
+    let x = response
+        .interact_pointer_pos()
+        .filter(|_| response.dragged())?
+        .x;
+    let by = ruler.second(x) - ruler.second(press);
+    let to = ((from + by).max(0.05) * 100.0).round() / 100.0;
+    look::tag(
+        p,
+        at + vec2(0.0, -26.0),
+        Align2::CENTER_BOTTOM,
+        &format!("{to} s"),
+    );
+    let stretch = ui.input(|i| i.modifiers.alt);
+    Some(Touch::Length { from, to, stretch })
+}
+
+fn grab_spans(
+    ui: &Ui,
+    head: Rect,
+    ruler: Ruler,
+    clip: &Clip,
+    follows: bool,
+    soil: &mut Soil,
+) -> Option<Touch> {
+    let mut touch = None;
+    for (name, value, r, _) in bars(head, ruler, clip, follows) {
+        let wide = r.expand2(vec2(7.0, 3.0));
+        let response = ui.interact(wide, ui.scope_id().with(name), Sense::drag());
+        response.widget_info(|| WidgetInfo::labeled(Role::Slider, true, name));
+        // Its ends by themselves, its middle as a whole.
+        let edge = |x: f32| {
+            let near = (wide.width() / 4.0).min(12.0);
+            let ends = [x < wide.left() + near, x > wide.right() - near];
+            if ends == [false, false] {
+                [true, true]
+            } else {
+                ends
+            }
+        };
+        if let Some(at) = response.hover_pos() {
+            ui.set_cursor_icon(match edge(at.x) {
+                [true, true] => CursorIcon::Grab,
+                _ => CursorIcon::ResizeHorizontal,
+            });
+        }
+        if response.drag_started()
+            && let Some(at) = ui.input(|i| i.pointer.press_origin())
+        {
+            soil.grab = Some(Grab::Span {
+                name,
+                start: value,
+                ends: edge(at.x),
+                press: ruler.second(at.x),
+            });
+        }
+        let Some(Grab::Span {
+            name: held,
+            start,
+            ends,
+            press,
+        }) = &soil.grab
+        else {
+            continue;
+        };
+        if *held != name {
+            continue;
+        }
+        if response.drag_stopped() {
+            soil.grab = None;
+            return Some(Touch::Done);
+        }
+        if let Some(at) = response
+            .interact_pointer_pos()
+            .filter(|_| response.dragged())
+        {
+            let by = ruler.second(at.x) - press;
+            let [mut a, mut b] = *start;
+            match ends {
+                [true, true] => {
+                    let by = by.clamp(-a, clip.length - b);
+                    (a, b) = (a + by, b + by);
+                }
+                [true, false] => a = (a + by).clamp(0.0, b - 0.01),
+                _ => b = (b + by).clamp(a + 0.01, clip.length),
+            }
+            let whole = [a, b].map(|s| (s * 100.0).round() / 100.0);
+            touch = Some(Touch::Span(name, whole));
+        }
+    }
+    touch
+}
+
+fn key_at(layer: &Layer, ruler: Ruler, x: f32) -> Option<f64> {
     let track = layer.tracks.first().filter(|t| !t.smooth);
     let times = track.into_iter().flat_map(|t| t.times.iter().copied());
     let far = |t: &f64| (ruler.x(*t) - x).abs();
     let key = times.min_by(|a, b| far(a).total_cmp(&far(b)));
-    let key = key.filter(|t| far(t) < 9.0);
-    Some(key.unwrap_or_else(|| ruler.second(x).clamp(0.0, ruler.length)))
+    key.filter(|t| far(t) < 9.0)
+}
+
+/// The second under the pointer, or that of a key close to it. Nothing over the names.
+fn key_near(layer: &Layer, ruler: Ruler, x: f32) -> Option<f64> {
+    let free = || ruler.second(x).clamp(0.0, ruler.length);
+    (x > ruler.left - 10.0).then(|| key_at(layer, ruler, x).unwrap_or_else(free))
 }
 
 /// Pressing or dragging on the ruler goes to that second.
@@ -208,24 +472,54 @@ fn marks(p: &Painter, head: Rect, ruler: Ruler) {
     }
 }
 
+/// The spans of an attack: name in the file, seconds, place, and whether the file leaves it to the usual.
+type Bar = (&'static str, [f64; 2], Rect, bool);
+
 /// When an attack hits, and when the next strike may be asked for.
-fn spans(p: &Painter, head: Rect, bottom: f32, ruler: Ruler, clip: &Clip) {
-    let Some(action) = &clip.action else { return };
-    let spans = [
-        (action.combo, SKY_TOP, "next strike", 0.0),
-        (action.active, HIT, "hits", 8.0),
-    ];
-    for (span, color, name, up) in spans {
-        let Some([a, b]) = span else { continue };
+fn bars(head: Rect, ruler: Ruler, clip: &Clip, follows: bool) -> Vec<Bar> {
+    let Some((action, active)) = clip.action.as_ref().and_then(|a| Some((a, a.active?))) else {
+        return vec![];
+    };
+    let place = |[a, b]: [f64; 2], up: f32| {
         let y = head.bottom() - up;
-        let r = Rect::from_min_max(pos2(ruler.x(a), y - 7.0), pos2(ruler.x(b), y));
-        if name == "hits" {
+        Rect::from_min_max(pos2(ruler.x(a), y - 7.0), pos2(ruler.x(b), y))
+    };
+    let mut out = vec![("active", active, place(active, 8.0), false)];
+    if follows || action.combo.is_some() {
+        let usual = [active[0], clip.length];
+        let combo = action.combo.unwrap_or(usual);
+        out.push(("combo", combo, place(combo, 0.0), action.combo.is_none()));
+    }
+    out
+}
+
+fn spans(p: &Painter, head: Rect, bottom: f32, ruler: Ruler, clip: &Clip, follows: bool) {
+    for (name, _, r, usual) in bars(head, ruler, clip, follows) {
+        let (color, text) = match name {
+            "active" => (HIT, "hits"),
+            _ => (SKY_TOP, "next strike"),
+        };
+        if name == "active" {
             p.rect_filled(r.with_max_y(bottom), 0.0, color.gamma_multiply(0.14));
         }
-        p.rect_filled(r, 3.5, color);
+        if usual {
+            p.rect_stroke(r, 3.5, Stroke::new(1.5, color), StrokeKind::Inside);
+        } else {
+            p.rect_filled(r, 3.5, color);
+        }
         let light = color.lerp_to_gamma(Color32::WHITE, 0.5);
-        let at = pos2(r.right() + 6.0, r.center().y);
-        look::text(p, at, Align2::LEFT_CENTER, name, BOLD, 12.5, light);
+        // Beside its bar, or in front of it where that ends with the clip.
+        let (x, side) = match r.right() > ruler.right - 80.0 {
+            true => (r.left() - 6.0, Align2::RIGHT_CENTER),
+            false => (r.right() + 6.0, Align2::LEFT_CENTER),
+        };
+        // Higher than the thin bar of the next strike, which may run below it.
+        let y = if name == "active" {
+            r.center().y - 4.0
+        } else {
+            r.center().y
+        };
+        look::text(p, pos2(x, y), side, text, BOLD, 12.5, light);
     }
 }
 

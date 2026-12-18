@@ -53,7 +53,7 @@ Pratinjau ini bagian dari addon, jadi bisa dipakai di proyek game mana pun. Untu
 
 ## Editor
 
-Program tersendiri yang memutar karakter tanpa Godot, dan tempat Anda menata sendi dan posenya dengan menyeret.
+Program tersendiri yang memutar karakter tanpa Godot, dan tempat Anda menata sendi, pose, dan waktunya dengan menyeret.
 
 ![Editor dengan Kirana](../media/editor.webp)
 
@@ -131,6 +131,29 @@ Yang ditulis bergantung pada isi `character.toml`. Kartunya menyebutkan yang man
 - Di `[walk]` dan `[run]` kakinya melangkah sendiri. Pegang salah satu, dan kartunya menampilkan `stride`, `cycle`, dan `duty`.
 - *Remove key* menghapus kunci di detik itu. Bila yang terakhir hilang, barisnya ikut hilang dan gerakan bawaannya kembali.
 - Spasi memutar klipnya seperti di game: dengan langkah, rambut berayun, dan awal yang halus. Selama Anda mengatur pose, rambut dan kain menggantung seperti kata klipnya, tanpa berayun.
+
+### Mengatur waktu
+
+Masih di **Pose**, tanah di bawah karakter adalah garis waktu klipnya.
+
+![Menggeser kunci dan melengkungkan jalan ke sana](../media/editor-timeline.webp)
+
+| Lakukan ini | lalu |
+|---|---|
+| Seret pin ke kiri atau ke kanan | Kuncinya bergeser, paling jauh sampai dekat tetangganya. Dengan Shift, semua kunci di detik itu di file Anda ikut |
+| Klik dua kali di sebuah lapisan, atau tekan *Key here* | Kunci baru, dengan nilai salurannya di saat itu |
+| Delete | Kunci dari yang dipilih di detik itu hilang |
+| Cmd+C dan Cmd+V (Ctrl di sistem lain) | Menyalinnya ke detik lain. Satu sudut saja juga bisa pindah ke anggota badan lain yang dipilih |
+| Pilih bentuk di bawah *Way to this key* | Cara nilainya sampai ke sana: lurus, melesat, mulai pelan, atau pelan di kedua ujung. Seret bentuknya ke atas atau ke bawah untuk melengkungkannya |
+| Seret balok merah, atau salah satu ujungnya | Kapan serangan mengenai sasaran (`active`) |
+| Seret balok biru | Kapan pukulan berikutnya boleh diminta (`combo`). Baloknya kosong selama file Anda memakai yang biasa |
+| Seret tanda putih di ujung deretan detik | Panjang klip, paling pendek sampai kunci terakhirnya. Dengan Alt semua isinya ikut memanjang atau memendek |
+| *Turn into keys* di kartu sebuah gelombang | Gelombangnya menjadi kunci di titik-titik baliknya, untuk gerakan yang tidak bisa dibuat gelombang |
+| **New clip**, di bawah daftar klip di kiri | Menanyakan nama dan membuat `[clip.nama]`, untuk `play(&"nama")` |
+
+Bila tidak ada yang dipilih, kartunya menampilkan klipnya sendiri: panjangnya dalam angka, dan untuk `[walk]` dan `[run]` `stride`, `cycle`, dan `duty`.
+
+Gerakan baru dari nol: tekan *New clip*, beri nama, pergi ke tengahnya, lalu putar satu lengan. Kunci sebelum dan sesudahnya mengembalikannya ke pose biasa, jadi gerakannya langsung halus.
 
 ### Menyimpan
 

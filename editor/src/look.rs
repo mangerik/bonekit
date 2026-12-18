@@ -108,6 +108,16 @@ pub fn press(ui: &Ui, r: Rect, name: &str, chosen: Option<bool>) -> Response {
 /// The same for a name that may be in the window twice, in two different places.
 fn press_in(ui: &Ui, r: Rect, place: &str, name: &str, chosen: Option<bool>) -> Response {
     let response = ui.interact(r, ui.scope_id().with((place, name)), Sense::click());
+    say(response, name, chosen)
+}
+
+/// The same for something that can also be pulled.
+pub fn press_and_drag(ui: &Ui, r: Rect, name: &str, chosen: Option<bool>) -> Response {
+    let id = ui.scope_id().with(("", name));
+    say(ui.interact(r, id, Sense::click_and_drag()), name, chosen)
+}
+
+fn say(response: Response, name: &str, chosen: Option<bool>) -> Response {
     response.widget_info(|| match chosen {
         Some(on) => WidgetInfo::selected(Role::Button, true, on, name),
         None => WidgetInfo::labeled(Role::Button, true, name),
