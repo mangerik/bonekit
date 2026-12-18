@@ -52,8 +52,10 @@ Format ConfigFile Godot. `;` untuk komentar. Semua titik memakai koordinat drawi
 | `origin` wajib | titik di tanah tepat di bawah tokoh |
 | `collision` wajib | lebar dan tinggi kotak tabrakan |
 | `shadow` wajib | setengah lebar dan setengah tinggi bayangan |
-| `size` | ukuran di game, bawaan 1.0 |
+| `size` | ukuran di game, bawaan 1.0. Tulis ukuran yang benar-benar dipakai: di bawah 0.6, tepi dibuat lebih lebar supaya tetap halus saat kecil |
 | `jump_speed` | bawaan 1000 |
+| `gravity` | bawaan 1.0; 2 = jatuh dua kali lebih kuat. Untuk lompatan setinggi `h` px selama `t` detik: `gravity` = 8h / t² / 2380, lalu `jump_speed` = √(4300 x gravity x h) |
+| `contour` | tebal tambahan garis luar di siluet seluruh badan saja, seperti gaya stiker. Garis di antara part tetap setebal `data-line` |
 | `ink` | warna garis luar, misalnya `"#2B1026"` |
 | `dust` | nama part debu untuk mendarat, lari, dan mengerem |
 
@@ -125,9 +127,9 @@ Pengaturan klip sekali jalan: `length` (detik), `fade_in`, `fade_out`, dan `fres
 Nama saluran:
 - `<tulang>` derajat dari pose gambar, + = searah jarum jam. Lengan: negatif = ke depan, -180 = lurus ke atas. Badan: positif = condong ke depan.
 - `<tulang>.pos` geseran px, `<tulang>.scale` ukuran. Yang sering dipakai: `hips.pos` (badan turun = y positif) dan `root.scale` (gepeng dan memanjang).
-- `<kaki>.foot` geseran telapak dari tempat berdirinya (y negatif = terangkat), `<kaki>.roll` putaran telapak (positif = tumit naik).
+- `<kaki>.foot` geseran telapak dari tempat berdirinya (y negatif = terangkat), `<kaki>.roll` putaran telapak (positif = tumit naik). `<kaki>.scale=Vector2(-1, 1)` memutar telapak dan lutut menghadap ke belakang, untuk kuda-kuda lebar. Perlu telapak sebagai part sendiri dengan pergelangan bulat; contoh: `foot` milik Raka.
 - `<rantai>` satu angka per tulang.
-- `<part>.show` 1 tampil, 0 sembunyi. Hanya di klip sekali jalan dan `[rest]`. Berlaku juga untuk `[face_parts]`.
+- `<part>.show` 1 tampil, 0 sembunyi. Hanya di klip sekali jalan dan `[rest]`. Berlaku juga untuk `[face_parts]`, dan untuk mata beserta alisnya lewat nama di `[eyes]` (`near.show=0`), misalnya untuk mata `><`.
 - Jarak di `character.cfg` (`.pos`, `.foot`, `stride`, `lift`) dipakai apa adanya, dalam px gambar. Hanya angka bawaan di `alat/tubuh/*.cfg` yang disesuaikan dengan panjang kaki tokoh.
 - wajah: `look` Vector2(-1..1), `lid` 0 buka 1 tutup, `lid_bend` 0 mengantuk 1 senang, `brow` -1 marah 1 heran, `mouth` 0..1, `pupil` sekitar 1.
 
@@ -189,7 +191,7 @@ Tanpa skrip pun tokoh bisa dicoba: panah, Shift, `ui_accept`, dan X. Begitu skri
 |---|---|
 | `move(arah, lari := false)` | terus bergerak sampai dipanggil lagi. `arah` -1 sampai 1; 0 berhenti, 0.5 separuh kecepatan |
 | `jump()` | lompat bila di tanah |
-| `attack() -> bool` | memilih sendiri serangan berdiri, lari, atau udara. `false` bila sedang tidak bisa |
+| `attack(ulang := false) -> bool` | memilih sendiri serangan berdiri, lari, atau udara. `false` bila sedang tidak bisa. `attack(true)` memotong serangan yang sedang jalan dan mulai lagi, untuk game yang menyerang lebih cepat dari klipnya |
 | `hurt(dorongan := Vector2.ZERO)` | tersentak; `dorongan` dalam px/detik |
 | `defeat()` | jatuh dan tetap di bawah. Di udara, jatuh ke tanah dulu |
 | `revive()` | bangun lagi |
@@ -198,7 +200,7 @@ Tanpa skrip pun tokoh bisa dicoba: panah, Shift, `ui_accept`, dan X. Begitu skri
 | `face_towards(arah)` | menghadap -1 kiri atau 1 kanan |
 | `facing()`, `state()`, `can_act()`, `down` | arah hadap; nama keadaan; boleh bertindak; sedang kalah |
 
-`state()` berisi `idle walk run crouch air land attack hurt defeated get_up` atau nama klip sendiri. Yang bisa diatur di Inspector: `size`, `walk_speed`, `run_speed`, `jump_speed`, `hit_mask`.
+`state()` berisi `idle walk run crouch air land attack hurt defeated get_up` atau nama klip sendiri. Yang bisa diatur di Inspector: `size` (boleh diubah saat game jalan), `walk_speed`, `run_speed`, `jump_speed`, `gravity`, `hit_mask`. Percepat game 2x dengan `Engine.time_scale`.
 
 | Sinyal | Kapan |
 |---|---|
@@ -310,6 +312,6 @@ Tetap bisa dibangun tanpa diubah. Lari, rem, serang, kena, kalah, dan bangun dia
 - `.scn` ditimpa setiap build. Jangan edit tangan; buat scene turunan bila perlu menambah node.
 - Kilat warna lewat `modulate` pada node tokoh aman. Alpha di bawah 1 membuat part yang bertumpuk saling tembus.
 - Debu masih gambar kecil, jadi agak lembut bila di-zoom dekat.
-- Di bawah kira-kira setengah ukuran (zoom kamera x size), tepi gambar mulai kurang halus.
+- Bila tampil jauh lebih kecil dari `size` di `character.cfg` (kira-kira separuhnya), tepi gambar mulai kurang halus. Bangun ulang dengan `size` yang dipakai.
 - Saat tergeletak, kotak tabrakan tetap berdiri tegak.
-- Gambar yang sangat rinci terasa di renderer Compatibility: Gupala (207 ribu titik, Kirana 72 ribu) bersama dua tokoh lain menembus 40 ms per frame di Mac ini. Forward+ dan Mobile aman.
+- Di renderer Compatibility yang mahal adalah jumlah mesh bertulang, bukan jumlah titik. Part yang berurutan digabung otomatis; setiap part yang punya `.show` memutus gabungan itu, jadi pakai seperlunya. Oren, Kirana, Gupala, dan Raka bersamaan: hampir semua frame di bawah 33 ms di Mac ini. Belum diukur di HP.

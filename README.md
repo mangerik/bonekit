@@ -121,7 +121,6 @@ Perintah ini membangun dan memeriksa semua karakter di `sumber/`, termasuk karak
 - Hanya mendukung tubuh dua kaki dan empat kaki.
 - Belum ada serangan beruntun (combo) dan tangkisan.
 - Belum ada editor visual; karakter dibuat lewat SVG dan file data.
-- Gambar yang sangat rinci, seperti Gupala, bisa tersendat di renderer Compatibility bila beberapa karakter tampil bersamaan.
 
 ---
 

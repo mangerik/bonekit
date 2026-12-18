@@ -15,6 +15,7 @@ const SHAPE_ATTRIBUTES := ["id", "d", "cx", "cy", "r", "rx", "ry", "x", "y", "wi
 const INHERITED := ["fill", "fill-opacity", "stroke", "stroke-opacity", "stroke-width", "stroke-linecap", "stroke-linejoin"]
 
 var errors: PackedStringArray = []
+var grain := 1.0           ## above 1 for characters shown small: wider soft rims, and no detail finer than a pixel
 var parts := {}            ## part name -> <g> element
 var root := {}             ## the <svg> element itself
 var _ids := {}
@@ -72,8 +73,8 @@ func layers(part: String) -> Array:
 	return out
 
 
-## The outline of a part: its silhouette path grown by the part's data-line width.
-func outline(part: String, ink: Color) -> Array:
+## The outline of a part: its silhouette path grown by the part's data-line width, and by `extra`.
+func outline(part: String, ink: Color, extra := 0.0) -> Array:
 	_part = part
 	var el: Dictionary = parts[part]
 	if not el.at.has("data-line"):
@@ -84,7 +85,7 @@ func outline(part: String, ink: Color) -> Array:
 		return []
 	var regions := []
 	for sub in _subpaths(found[0]):
-		for grown in _grow(sub.points, float(el.at["data-line"])):
+		for grown in _grow(sub.points, float(el.at["data-line"]) + extra):
 			if not Geometry2D.is_polygon_clockwise(grown):
 				regions = _add_region(regions, Transform2D(0.0, Vector2(0, 1.5)) * grown)
 	return [{regions = regions, paint = "#" + ink.to_html(false), alpha = 1.0, shape = Rect2()}]
@@ -273,7 +274,7 @@ func _subpaths(el: Dictionary) -> Array:
 		"circle", "ellipse":
 			var r := Vector2(float(a.get("r", a.get("rx", "0"))), float(a.get("r", a.get("ry", "0"))))
 			var pts := PackedVector2Array()
-			var steps := clampi(ceili(PI / acos(1.0 - TOLERANCE / maxf(maxf(r.x, r.y), 1.0))), 12, 256)
+			var steps := clampi(ceili(PI / acos(1.0 - TOLERANCE * grain / maxf(maxf(r.x, r.y), 1.0))), 12, 256)
 			for i in steps:
 				pts.append(Vector2(float(a.get("cx", "0")), float(a.get("cy", "0"))) + Vector2.from_angle(TAU * i / steps) * r)
 			return [{points = pts, closed = true}]
@@ -363,7 +364,7 @@ func _arc_numbers(text: String) -> PackedFloat64Array:
 
 func _curve(pts: PackedVector2Array, a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> void:
 	var bow := maxf((a - 2.0 * b + c).length(), (b - 2.0 * c + d).length())
-	var steps := clampi(ceili(sqrt(0.75 * bow / TOLERANCE)), 1, 64)
+	var steps := clampi(ceili(sqrt(0.75 * bow / (TOLERANCE * grain))), 1, 64)
 	for i in range(1, steps + 1):
 		pts.append(a.bezier_interpolate(b, c, d, float(i) / steps))
 
@@ -381,7 +382,7 @@ func _arc(pts: PackedVector2Array, from: Vector2, r: Vector2, tilt: float, large
 	if not sweep:
 		turn -= TAU
 	var mid := c.rotated(tilt) + (from + to) / 2.0
-	var steps := maxi(2, ceili(absf(turn) / (2.0 * acos(1.0 - TOLERANCE / maxf(maxf(r.x, r.y), 1.0)))))
+	var steps := maxi(2, ceili(absf(turn) / (2.0 * acos(1.0 - TOLERANCE * grain / maxf(maxf(r.x, r.y), 1.0)))))
 	for i in range(1, steps):
 		pts.append(mid + (Vector2.from_angle(a0 + turn * i / steps) * r).rotated(tilt))
 	pts.append(to)
@@ -584,7 +585,7 @@ func _fringe(m: Dictionary, ring: PackedVector2Array, paint: Dictionary) -> void
 		var miter := minf(1.0 / maxf(out.dot(Vector2(a.y, -a.x)), 0.01), 2.5)
 		_vertex(m, p, p, 1.0, paint)
 		m.anchor[m.points.size()] = p      # the rim bends with the edge it belongs to
-		_vertex(m, p + out * FRINGE * miter, p, 0.0, paint)
+		_vertex(m, p + out * FRINGE * grain * miter, p, 0.0, paint)
 	for i in n:
 		var j := (i + 1) % n
 		m.polygons.append(PackedInt32Array([first + 2 * i, first + 2 * j, first + 2 * j + 1]))

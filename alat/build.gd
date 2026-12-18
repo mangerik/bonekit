@@ -12,7 +12,7 @@ const CELL := 10.0         ## size of the squares that bend, in drawing units
 const LID_CELL := 4.0
 
 ## What each section may hold. "!" marks a required entry, the value is a sample of the type.
-const CHARACTER := {"body!": "", "origin!": Vector2.ZERO, "size": 1.0, "jump_speed": 1000.0, "collision!": Vector2.ZERO,
+const CHARACTER := {"body!": "", "origin!": Vector2.ZERO, "size": 1.0, "jump_speed": 1000.0, "gravity": 1.0, "contour": 0.0, "collision!": Vector2.ZERO,
 	"shadow!": Vector2.ZERO, "ink": "", "dust": ""}
 const LEG := {"bones!": [], "ball!": Vector2.ZERO, "bend": 1.0, "phase": 0.0, "lift": 1.0, "roll": 1.0, "toe": 1.0, "heel": 1.0,
 	"run_phase": 0.0, "run_lift": 1.0, "run_roll": 1.0, "run_toe": 1.0, "run_heel": 1.0}
@@ -119,6 +119,7 @@ func _read(folder: String) -> void:
 		return
 	body = _load_cfg(body_file)
 	svg = SvgMesh.new()
+	svg.grain = maxf(1.0, 0.6 / maxf(float(data.character.get("size", 1.0)), 0.05))
 	svg.read(folder + "/drawing.svg")
 	errors.append_array(svg.errors)
 	svg.errors.clear()
@@ -260,6 +261,7 @@ func _assemble(id: String) -> void:
 	cast.size = float(c.get("size", 1.0))
 	cast.built_size = cast.size
 	cast.jump_speed = float(c.get("jump_speed", 1000.0))
+	cast.gravity = float(c.get("gravity", 1.0))
 	edge = ShaderMaterial.new()
 	edge.shader = load(RUNTIME + "vector.gdshader")
 	_add(cast, _shadow(c.shadow), "Shadow")
@@ -331,10 +333,19 @@ func _dust() -> CPUParticles2D:
 	d.scale_amount_curve = Curve.new()
 	for p in [Vector2(0, 0.4), Vector2(0.25, 1), Vector2(1, 0)]:
 		d.scale_amount_curve.add_point(p)
+	# Speeds and puffs suit a character about 500 px tall; a much smaller one gets them in proportion.
+	var small := minf(1.0, cast.size / 0.8)
+	d.gravity *= small
+	d.initial_velocity_min *= small
+	d.initial_velocity_max *= small
+	d.scale_amount_min *= small
+	d.scale_amount_max *= small
 	if data.character.has("dust"):
 		var img := Image.new()
 		var source: String = svg.picture(data.character.dust)
 		if source and img.load_svg_from_string(source, 4.0) == OK:
+			img.generate_mipmaps()
+			d.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			d.texture = ImageTexture.create_from_image(img)
 	else:
 		d.amount = 1
@@ -350,8 +361,8 @@ func _trail(dust: CPUParticles2D) -> CPUParticles2D:
 	d.amount = maxi(4, dust.amount / 2)
 	d.lifetime = 0.35
 	d.emission_rect_extents.x *= 0.5
-	d.initial_velocity_min = 20.0
-	d.initial_velocity_max = 70.0
+	d.initial_velocity_min *= 1.0 / 3.0
+	d.initial_velocity_max *= 0.41
 	d.scale_amount_min *= 0.7
 	d.scale_amount_max *= 0.7
 	return d
@@ -403,7 +414,7 @@ func _build_bones() -> void:
 	steps += 1
 
 
-## Parts are stacked by tree order, so two characters can overlap without mixing.
+## Parts are stacked in the order of [parts], so two characters can overlap without mixing.
 func _build_parts() -> void:
 	var order := []        # [part, is outline]
 	for id: String in data.parts:
@@ -418,8 +429,20 @@ func _build_parts() -> void:
 		order.append([id, false])
 		if id == data.face.get("after", ""):
 			order.append(["Face", false])
+	# The contour is one more, wider outline behind everything, so only the silhouette as a whole gets thicker.
+	if data.character.get("contour", 0.0):
+		order = order.filter(func(e): return e[1]).map(func(e): return [e[0], true, "_contour"]) + order
+	# Neighbours in the stack share one mesh: the Compatibility renderer pays for every mesh that bends, however small.
+	# Only parts that some clip or [rest] switches on and off stay by themselves.
+	var switched := {}
+	for section in data:
+		for channel: String in data[section]:
+			if channel.ends_with(".show"):
+				switched[channel.trim_suffix(".show")] = true
+	var group := {}
 	for entry in order:
 		if entry[0] == "Face":
+			_flush(group)
 			_add(skin, Node2D.new(), "Face")
 			continue
 		var p: Dictionary = data.parts[entry[0]]
@@ -432,15 +455,44 @@ func _build_parts() -> void:
 		elif p.has("tip"):
 			var line := chain.map(func(b): return joints[b] - shift) + [p.tip - shift]
 			weigh = func(at): return _chain_weights(at, line, p.blend)
-		var layers: Array = svg.outline(art, _ink()) if entry[1] else svg.layers(art)
+		var ending: String = entry[2] if entry.size() > 2 else ("_line" if entry[1] else "")
+		var extra := float(data.character.contour) if ending == "_contour" else 0.0
+		var layers: Array = svg.outline(art, _ink(), extra) if entry[1] else svg.layers(art)
 		var m: Dictionary = svg.mesh(layers, p.get("tint", Color.WHITE), CELL if chain.size() > 1 else 0.0, weigh)
-		var poly := _polygon(m, origin - shift)
-		_add(skin, poly, entry[0] + ("_line" if entry[1] else ""))
-		nodes[entry[0] + ("_line" if entry[1] else "")] = poly
-		poly.skeleton = poly.get_path_to(skel)
-		for i in chain.size():
-			poly.add_bone(skel.get_path_to(bones[chain[i]]), m.weights[i] if i < m.weights.size() else PackedFloat32Array())
+		if switched.has(entry[0]):
+			_flush(group)
+		if group.is_empty():
+			group.merge({name = entry[0] + ending, points = PackedVector2Array(), uv = PackedVector2Array(),
+				colors = PackedColorArray(), polygons = [], weights = {}})
+		var first: int = group.points.size()
+		group.points.append_array(Transform2D(0.0, shift) * (m.points as PackedVector2Array))
+		group.uv.append_array(m.uv)
+		group.colors.append_array(m.colors)
+		for tri: PackedInt32Array in m.polygons:
+			group.polygons.append(PackedInt32Array([tri[0] + first, tri[1] + first, tri[2] + first]))
+		for i in mini(chain.size(), m.weights.size()):
+			var w: PackedFloat32Array = group.weights.get(chain[i], PackedFloat32Array())
+			w.resize(first)      # new places are zero: the parts before this one do not follow this bone
+			w.append_array(m.weights[i])
+			group.weights[chain[i]] = w
+		if switched.has(entry[0]):
+			_flush(group)
+	_flush(group)
 	steps += 1
+
+
+## Turns the parts gathered so far into one node.
+func _flush(group: Dictionary) -> void:
+	if group.is_empty():
+		return
+	var poly := _polygon(group, origin)
+	_add(skin, poly, group.name)
+	nodes[group.name] = poly
+	poly.skeleton = poly.get_path_to(skel)
+	for bone in group.weights:
+		group.weights[bone].resize(group.points.size())
+		poly.add_bone(skel.get_path_to(bones[bone]), group.weights[bone])
+	group.clear()
 
 
 func _ink() -> Color:
@@ -619,9 +671,11 @@ func _build_animation() -> void:
 	for id in data.legs:
 		clips.rest[id + ".foot"] = Vector2.ZERO
 		clips.rest[id + ".roll"] = 0.0
+		clips.rest[id + ".scale"] = Vector2.ONE
 		var target := rig.get_node("Feet/" + id)
 		clips.paths[id + ".foot"] = NodePath("%s:position" % cast.get_path_to(target))
 		clips.paths[id + ".roll"] = NodePath("%s:rotation" % cast.get_path_to(target))
+		clips.paths[id + ".scale"] = NodePath("%s:scale" % cast.get_path_to(target))
 		clips.origins[id + ".foot"] = target.position
 	for id in data.chains:
 		clips.chains[id] = data.chains[id].bones
@@ -631,7 +685,7 @@ func _build_animation() -> void:
 	for v in Clips.FACE:
 		clips.rest[v] = Clips.FACE[v]
 		clips.paths[v] = NodePath(".:" + v)
-	for part in data.parts.keys() + (data.face_parts.keys() if data.face else []):
+	for part in data.parts.keys() + (data.face_parts.keys() + data.eyes.keys() if data.face else []):
 		clips.rest[part + ".show"] = 1.0
 		clips.paths[part + ".show"] = NodePath(".")
 	for channel in data.rest:
@@ -706,7 +760,8 @@ func _build_animation() -> void:
 		if channel.ends_with(".show"):
 			var part := channel.trim_suffix(".show")
 			var shown := []
-			for path in ["Rig/Skin/" + part, "Rig/Skin/" + part + "_line", "Rig/Skin/Face/" + part]:
+			for path in ["Rig/Skin/" + part, "Rig/Skin/" + part + "_line", "Rig/Skin/" + part + "_contour", "Rig/Skin/Face/" + part,
+					"Rig/Skin/Face/eye_" + part, "Rig/Skin/Face/brow_" + part]:
 				if cast.has_node(path):
 					shown.append(NodePath(path))
 			# Only parts that some clip or [rest] really switches are handled while the game runs.

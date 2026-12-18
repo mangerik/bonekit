@@ -20,10 +20,15 @@ signal landed
 signal footstep(leg: StringName)
 
 @export var player_input := true     ## reads arrows, ui_accept, Shift and X itself; the first call to move() turns it off
-@export var size := 1.0              ## size of the drawing in the world; speeds follow it
+@export var size := 1.0:             ## size of the drawing in the world; speeds follow it. May change while playing
+	set(value):
+		size = value
+		if hit_area:
+			_fit()
 @export var walk_speed := 260.0      ## px/s at the built size; the steps always match the real speed
 @export var run_speed := 600.0
 @export var jump_speed := 1000.0
+@export var gravity := 1.0           ## 2 falls twice as hard; with it, jump_speed sets how quick a jump is
 ## Physics layers the attack can hit.
 @export_flags_2d_physics var hit_mask := 1:
 	set(value):
@@ -98,17 +103,24 @@ func _ready() -> void:
 	_floor_y = global_position.y
 	for leg in legs:
 		_foot[leg.target] = {offset = 0.0, lock = NAN, step = -1.0, from = 0.0, x = 0.0}
-	var k := size / built_size
-	if k != 1.0:
-		$Shape.shape = $Shape.shape.duplicate()
-		$Shape.shape.size *= k
-		$Shape.position *= k
-		$Dust.scale = Vector2.ONE * k
-		$Trail.scale = Vector2.ONE * k
+	if size != built_size:
+		_fit()
 	hit_area.collision_mask = hit_mask
 	hit_area.body_entered.connect(_touched)
 	hit_area.area_entered.connect(_touched)
 	tree.mixer_applied.connect(_after_animation)
+
+
+## Collision box and dust follow `size`.
+func _fit() -> void:
+	var k := size / built_size
+	if not has_meta("box"):
+		set_meta("box", $Shape.shape.size)
+		$Shape.shape = $Shape.shape.duplicate()
+	$Shape.shape.size = get_meta("box") * k
+	$Shape.position = Vector2(0, -$Shape.shape.size.y / 2.0)
+	$Dust.scale = Vector2.ONE * k
+	$Trail.scale = Vector2.ONE * k
 
 
 # --- for games ---------------------------------------------------------------
@@ -125,8 +137,9 @@ func jump() -> void:
 
 
 ## Strikes with what fits the moment: standing, on the run or in the air. False if it cannot right now.
-func attack() -> bool:
-	if not can_act() or _playing() in [&"attack", &"attack_run", &"attack_air"]:
+## `again` cuts a running attack short and starts anew, for games that fire faster than the clip.
+func attack(again := false) -> bool:
+	if not can_act() or (not again and _playing().begins_with("attack")):
 		return false
 	var clip := &"attack"
 	if not grounded:
@@ -273,7 +286,7 @@ func _move(dt: float) -> void:
 			grounded = false
 			airborne_for = 0.1
 			velocity = Vector2(want * maxf(speed, walk * 1.35) if want else velocity.x, -jump_speed * sqrt(k))
-	velocity.y += dt * (2150.0 if velocity.y < 0.0 else 2600.0)
+	velocity.y += dt * gravity * (2150.0 if velocity.y < 0.0 else 2600.0)
 	move_and_slide()
 	if is_on_floor():
 		_floor_y = global_position.y
@@ -283,7 +296,8 @@ func _move(dt: float) -> void:
 	_turn = move_toward(_turn, _facing, dt * 20.0)
 	var thin := lerpf(0.55, 1.0, absf(_turn))
 	rig.scale = Vector2(size * thin * (signf(_turn) if _turn else _facing), size * (2.0 - thin) ** 0.15)
-	tree.set("parameters/air/blend_position", clampf(velocity.y / 700.0, -1.0, 1.0))
+	if not is_on_floor():     # touching down stops the fall, and that must not look like the top of the jump
+		tree.set("parameters/air/blend_position", clampf(velocity.y / 700.0, -1.0, 1.0))
 	$Trail.emitting = grounded and (_brake > 0.5 or _run > 0.4) and absf(velocity.x) > walk
 	var height := clampf((_floor_y - global_position.y) / 260.0, 0.0, 1.0)
 	$Shadow.position.y = _floor_y - global_position.y
@@ -567,7 +581,11 @@ func _solve_leg(leg: Dictionary, foot: Transform2D) -> void:
 	var f: Node2D = get_node(leg.foot)
 	var to_parent := _in_rig(u.get_parent()).affine_inverse()
 	var ball := to_parent * foot.origin
-	var ankle := to_parent * (foot * (-leg.foot_vec as Vector2))
+	# <leg>.scale x from 1 to -1 turns foot and knee from pointing forward to pointing back, never seen edge on.
+	var aim: Node2D = get_node(leg.target)
+	var yaw := Vector2((1.0 if aim.scale.x >= 0.0 else -1.0) * maxf(absf(aim.scale.x), 0.6), 1.0)
+	var foot_vec: Vector2 = leg.foot_vec * yaw
+	var ankle := to_parent * (foot.origin - foot_vec.rotated(aim.rotation))
 	var a: Vector2 = leg.upper_vec
 	var b: Vector2 = leg.lower_vec
 	var reach := ankle - u.position
@@ -575,13 +593,13 @@ func _solve_leg(leg: Dictionary, foot: Transform2D) -> void:
 	var la := a.length() * stretch
 	var lb := b.length() * stretch
 	var d := clampf(reach.length(), absf(la - lb) + 8.0, la + lb - 0.01)
-	var knee := Vector2.from_angle(reach.angle() + leg.bend * acos(clampf((la * la + d * d - lb * lb) / (2.0 * la * d), -1.0, 1.0))) * la
+	var knee := Vector2.from_angle(reach.angle() + leg.bend * yaw.x * acos(clampf((la * la + d * d - lb * lb) / (2.0 * la * d), -1.0, 1.0))) * la
 	u.rotation = a.angle_to(knee)
 	l.position = a * stretch
 	l.rotation = b.angle_to(reach - knee) - u.rotation
-	f.position = b * stretch
-	f.rotation = (leg.foot_vec as Vector2).angle_to(ball - ankle) - l.rotation - u.rotation
-	f.scale = Vector2.ONE * (ball - ankle).length() / (leg.foot_vec as Vector2).length()   # squash changes its length
+	f.position = b.normalized() * (reach - knee).length()
+	f.rotation = foot_vec.angle_to(ball - ankle) - l.rotation - u.rotation
+	f.scale = yaw * (ball - ankle).length() / foot_vec.length()   # squash changes its length
 
 
 func _pose_face() -> void:
