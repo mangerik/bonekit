@@ -1,0 +1,3 @@
+# Inside crates/, which Godot ignores. Next to project.godot it would import, and export, the character files of the tests.
+[build]
+target-dir = "crates/target"

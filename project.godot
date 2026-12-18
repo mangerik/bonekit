@@ -13,6 +13,10 @@ window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/bonekit/plugin.cfg")
+
 [rendering]
 
 environment/defaults/default_clear_color=Color(0.6, 0.78, 0.84, 1)

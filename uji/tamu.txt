@@ -10,8 +10,8 @@ func _initialize() -> void:
 	shape.shape = WorldBoundaryShape2D.new()
 	ground.add_child(shape)
 	root.add_child(ground)
-	var kirana = load("res://karakter/kirana/kirana.scn").instantiate()
-	var oren = load("res://karakter/oren/oren.scn").instantiate()
+	var kirana = load("res://karakter/kirana/kirana.bonekit").instantiate()
+	var oren = load("res://karakter/oren/oren.bonekit").instantiate()
 	oren.position.x = 900.0
 	root.add_child(kirana)
 	root.add_child(oren)

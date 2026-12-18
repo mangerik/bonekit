@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://demo/uji_lelembut.gd" id="1"]
-[ext_resource type="PackedScene" path="res://karakter/raka/raka.scn" id="2"]
+[ext_resource type="PackedScene" path="res://karakter/raka/raka.bonekit" id="2"]
 [ext_resource type="Script" path="res://demo/uji_lelembut_asli.gd" id="3"]
 
 [sub_resource type="WorldBoundaryShape2D" id="floor"]

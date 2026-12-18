@@ -1,14 +1,14 @@
 extends SceneTree
 ## Turns old Godot ConfigFile data into the TOML the Rust compiler reads. Needed once per character.
-##   godot --headless --path . -s alat/ke_toml.gd -- <character folder>          writes character.toml beside character.cfg
-##   godot --headless --path . -s alat/ke_toml.gd -- <old.cfg> <new.toml>
+##   godot --headless --path . -s alat/format-lama/ke_toml.gd -- <character folder>          writes character.toml beside character.cfg
+##   godot --headless --path . -s alat/format-lama/ke_toml.gd -- <old.cfg> <new.toml>
 ## Comments and the order of everything stay. Vector2, Rect2 and Color become plain lists of numbers.
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.is_empty() or (args.size() == 1 and args[0].ends_with(".cfg")):
-		print("usage: godot --headless --path . -s alat/ke_toml.gd -- <character folder> | <old.cfg> <new.toml>")
+		print("usage: godot --headless --path . -s alat/format-lama/ke_toml.gd -- <character folder> | <old.cfg> <new.toml>")
 		quit(2)
 		return
 	var from := args[0] if args.size() > 1 else args[0].path_join("character.cfg")

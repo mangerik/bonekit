@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="60 20 760 900" width="760" height="900">
 <!--
   Gupala, a stone temple gatekeeper (dwarapala) woken in a bad mood. Every top-level <g id> is one rig part;
-  character.cfg stacks them. data-line = outline width, taken from the one path whose id ends in _s.
+  character.toml stacks them. data-line = outline width, taken from the one path whose id ends in _s.
   Ground is y=700. Arm, leg, club, cloth flap, fern and earring hang or stand straight; the bones bend them.
 -->
 <defs>

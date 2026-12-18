@@ -1,6 +1,6 @@
 # Fitur Bonekit
 
-Daftar lengkap kemampuan Bonekit saat ini. Semua yang tertulis di sini sudah ada di versi Godot (prototipe versi 2) dan diperiksa oleh `uji/cek.sh`. Yang belum ada ditulis terpisah di [bagian akhir](#yang-belum-ada).
+Daftar lengkap kemampuan Bonekit saat ini. Semua yang tertulis di sini sudah ada. Karakter dibangun oleh program Rust `bonekit` dan dimainkan di Godot; perilakunya diperiksa oleh `uji/cek.sh`, dan hasilnya dibandingkan dengan prototipe oleh `uji/rust.sh`. Yang belum ada ditulis terpisah di [bagian akhir](#yang-belum-ada).
 
 Cara memakai tiap fitur dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md). Arah pengembangan ada di [PRD.md](PRD.md) dan [plan.md](plan.md).
 
@@ -8,7 +8,7 @@ Cara memakai tiap fitur dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md). Arah pe
 
 | Bidang | Yang didapat |
 |---|---|
-| [Membuat karakter](#membuat-karakter) | Gambar SVG dan satu file data menjadi scene Godot dengan satu perintah |
+| [Membuat karakter](#membuat-karakter) | Gambar SVG dan satu file data menjadi karakter siap pakai di Godot dengan satu perintah |
 | [Gambar](#gambar) | Vektor sungguhan, garis luar otomatis, tetap tajam di ukuran berapa pun |
 | [Gerakan bawaan](#gerakan-bawaan) | Sembilan gerakan siap pakai untuk tubuh dua kaki dan empat kaki |
 | [State dan perpindahannya](#state-dan-perpindahannya) | Perpindahan diatur kondisi fisik karakter, dengan aturan prioritas antar aksi |
@@ -20,12 +20,15 @@ Cara memakai tiap fitur dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md). Arah pe
 
 ## Membuat karakter
 
-- **Satu perintah.** `./buat.sh nama` membaca `drawing.svg` dan `character.cfg`, lalu menulis satu scene Godot yang siap ditaruh di game.
+- **Satu perintah.** `./buat.sh nama` membaca `drawing.svg` dan `character.toml`, lalu menulis satu file karakter (`.bonekit`) yang diimpor Godot sebagai scene.
 - **Gambar dari alat mana pun.** Karakter digambar sebagai SVG biasa. Setiap grup di gambar menjadi satu bagian tubuh.
 - **Satu file data.** Titik sendi, urutan tumpuk, kaki, wajah, dan gerakan ditulis di satu file teks, sehingga bisa disimpan dan dibandingkan di git.
 - **Templat siap salin.** Tersedia contoh terkecil yang sudah bisa semua gerakan, ditambah empat karakter lengkap untuk ditiru.
-- **Kesalahan yang jelas.** Build menyebut nama bagian, tulang, atau klip yang salah. Scene lama tidak ditimpa selama masih ada kesalahan.
-- **Tanpa pengaturan proyek.** Hasilnya langsung jalan di proyek Godot 4 mana pun, tanpa plugin dan tanpa mengubah pengaturan render.
+- **Kesalahan yang jelas.** Build menyebut file, nomor baris, dan nama bagian, tulang, atau klip yang salah, semuanya sekaligus. File lama tidak ditimpa selama masih ada kesalahan. `bonekit check` hanya memeriksa tanpa menulis apa pun.
+- **Build cepat.** Satu karakter dibangun dalam 8 sampai 57 ms di Mac M2 Pro ([pengukuran.md](pengukuran.md#waktu-build-program-rust-dan-pembuat-lama)).
+- **Hasil yang tetap.** Sumber yang sama selalu menghasilkan file yang sama. Mac dan Linux terbukti menulis byte yang identik, dan CI memeriksanya.
+- **Format terbuka.** Isi file karakter dijelaskan di [format.md](format.md) dan tidak memuat apa pun yang khusus Godot.
+- **Pemasangan sederhana.** Salin karakternya dan addon Bonekit ke proyek Godot 4, lalu nyalakan addon itu sekali. Pengaturan render tidak perlu diubah. Addon hanya bekerja di editor; hasil ekspor game memuat scene biasa.
 
 Bentuk SVG yang didukung: `path` dengan semua perintahnya, lingkaran, elips, persegi, poligon, `use`, grup, `translate`, `rotate`, `scale`, isian, garis, transparansi, pemotongan dengan `clipPath`, serta gradasi lurus dan melingkar.
 

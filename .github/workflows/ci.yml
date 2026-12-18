@@ -31,13 +31,12 @@ jobs:
           echo "$GODOT_SHA256  godot.zip" | sha256sum -c
           unzip -q godot.zip
           echo "GODOT=$RUNNER_TEMP/$name" >> "$GITHUB_ENV"
-      # Rebuilds the .scn files in the checkout; they are left there and not compared.
       - run: uji/cek.sh
       - name: Compare the reference data with the tagged prototype
         run: |
           git fetch --depth 1 origin tag prototype-v2
           uji/acuan.sh
-      - name: Compare the Rust compiler with the prototype
+      - name: Compare the characters with the prototype
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy xvfb libgl1-mesa-dri
@@ -46,5 +45,5 @@ jobs:
         if: failure()
         with:
           name: rust-check
-          path: target/uji/*.webp
+          path: crates/target/uji/*.webp
           if-no-files-found: ignore

@@ -1,6 +1,6 @@
 # Bonekit
 
-Pembuat karakter dan animasi vektor 2D untuk **Godot 4**. Gambar SVG dan satu file data dibangun dengan satu perintah menjadi scene Godot yang siap dipakai di game, lengkap dengan tulang, animasi, dan skrip pengendali.
+Pembuat karakter dan animasi vektor 2D untuk **Godot 4**. Gambar SVG dan satu file data dibangun dengan satu perintah menjadi satu file karakter, yang dikenali Godot sebagai scene yang siap dipakai di game, lengkap dengan tulang, animasi, dan skrip pengendali.
 
 ![Duel Kirana melawan Gupala](docs/duel.webp)
 
@@ -18,7 +18,7 @@ Pembuat karakter dan animasi vektor 2D untuk **Godot 4**. Gambar SVG dan satu fi
 | **Efek** | Tebasan, ledakan kecil saat pukulan kena, debu, dan bayangan |
 | **Siap untuk game** | Dua belas fungsi dan sebelas sinyal untuk mengendalikan karakter dari skrip |
 | **Klip sendiri** | Gerakan baru cukup ditambahkan di file data, tanpa mengubah kode |
-| **Pesan kesalahan yang jelas** | Build menyebut bagian yang salah dan tidak menimpa scene lama |
+| **Pesan kesalahan yang jelas** | Build menyebut file, baris, dan bagian yang salah, dan tidak menimpa hasil lama |
 
 Daftar lengkap beserta cara kerja tiap fitur ada di **[docs/fitur.md](docs/fitur.md)**.
 
@@ -35,7 +35,7 @@ Video lengkap: [Kirana dan Oren](video/karakter-demo-v2.mp4) · [Gupala dan duel
 
 ## Mulai cepat
 
-Kebutuhan: **Godot 4.7**. Dikembangkan dan diuji dengan Godot 4.7.2 di macOS.
+Kebutuhan: **Godot 4.7** untuk menjalankan demo dan memakai karakternya, ditambah **Rust 1.88** atau lebih baru ([rustup.rs](https://rustup.rs)) untuk membangun karakter. Dikembangkan dan diuji dengan Godot 4.7.2 di macOS.
 
 ```sh
 git clone https://github.com/mangerik/bonekit.git
@@ -66,8 +66,8 @@ export GODOT=/opt/homebrew/bin/godot   # sesuaikan dengan lokasi Godot
    cp -R sumber/_contoh sumber/nama
    ```
 
-2. Gambar ulang `sumber/nama/drawing.svg`, lalu sesuaikan titik sendi di `sumber/nama/character.cfg`.
-3. Bangun karakternya. Hasilnya ada di `karakter/nama/nama.scn`.
+2. Gambar ulang `sumber/nama/drawing.svg`, lalu sesuaikan titik sendi di `sumber/nama/character.toml`.
+3. Bangun karakternya. Hasilnya ada di `karakter/nama/nama.bonekit`.
 
    ```sh
    ./buat.sh nama
@@ -83,7 +83,11 @@ Aturan gambar, isi file data, dan cara membuat serangan dijelaskan di **[CARA-PA
 
 ## Memakai karakter di game
 
-Salin `karakter/runtime/` dan folder karakter yang dipakai ke `res://karakter/` di proyek Godot, lalu taruh scene karakternya di atas lantai yang punya collision. Contoh skrip pada node induk, dengan karakter sebagai anak bernama `Tokoh`:
+1. Salin `karakter/runtime/` dan folder karakter yang dipakai ke `res://karakter/` di proyek Godot.
+2. Salin `addons/bonekit/` ke `res://addons/bonekit/`, lalu nyalakan addon **Bonekit** di Project > Project Settings > Plugins.
+3. Taruh `res://karakter/nama/nama.bonekit` di atas lantai yang punya collision, seperti scene lain.
+
+ Contoh skrip pada node induk, dengan karakter sebagai anak bernama `Tokoh`:
 
 ```gdscript
 extends Node2D
@@ -111,7 +115,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [CAR
 |---|---|
 | [CARA-PAKAI.md](CARA-PAKAI.md) | Panduan lengkap membuat dan memakai karakter |
 | [docs/fitur.md](docs/fitur.md) | Daftar semua fitur dan yang belum ada |
-| [docs/format.md](docs/format.md) | Format file karakter dan data karakter versi Rust |
+| [docs/format.md](docs/format.md) | Format file karakter dan data karakter |
 | [docs/PRD.md](docs/PRD.md) | Tujuan produk dan arah versi Rust |
 | [docs/plan.md](docs/plan.md) | Tahap pengembangan |
 
@@ -119,14 +123,14 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [CAR
 
 | Lokasi | Isi |
 |---|---|
-| `sumber/` | Sumber setiap karakter: `drawing.svg` dan `character.cfg` |
+| `sumber/` | Sumber setiap karakter: `drawing.svg` dan `character.toml` |
 | `karakter/` | Hasil build dan `runtime/`, yang disalin ke game |
-| `alat/` | Kode pembuat karakter dan gerak bawaan tiap jenis tubuh |
-| `demo/` | Scene demo |
+| `addons/bonekit/` | Addon Godot yang mengimpor file karakter sebagai scene, juga disalin ke game |
+| `crates/` | Program pembuat karakter dalam Rust: `core` (pustaka dan gerak bawaan tiap jenis tubuh) dan `cli` (program `bonekit`) |
+| `alat/format-lama/` | Pengubah data karakter lama (`character.cfg`) menjadi `character.toml` |
+| `demo/` | Scene demo. Latarnya dibuat dari `demo/bg/` dengan `demo/build_bg.gd` di tag `prototype-v2` |
 | `uji/` | Pemeriksaan otomatis |
-| `acuan/` | Hasil prototipe sebagai pembanding untuk versi Rust, lihat [docs/acuan.md](docs/acuan.md) |
-| `crates/` | Kompiler Rust yang akan menggantikan `alat/`: `core` (pustaka) dan `cli` (program `bonekit`) |
-| `addons/bonekit/` | Importer Godot untuk file karakter buatan `bonekit` |
+| `acuan/` | Hasil prototipe sebagai pembanding, lihat [docs/acuan.md](docs/acuan.md) |
 | `eksperimen/` | Percobaan sekali pakai, bukan bagian dari alat |
 | `docs/` | Dokumentasi: daftar fitur, PRD, dan rencana pengembangan |
 | `video/` | Video dan gambar contoh |
@@ -143,19 +147,17 @@ Angka kecepatan di browser dan di Mac, beserta cara mengukurnya, ada di [docs/pe
 
 ## Pengembangan
 
-Alat ini sedang ditulis ulang dalam Rust; rencananya ada di [docs/plan.md](docs/plan.md). Versi yang dipakai sekarang tetap versi Godot di atas. Bagian Rust membutuhkan **Rust 1.88** atau lebih baru.
+Rencananya ada di [docs/plan.md](docs/plan.md). Program `bonekit` membaca `drawing.svg` dan `character.toml`, lalu menulis satu file karakter ([docs/format.md](docs/format.md)).
 
 ```sh
-cargo build                                # bangun semuanya
 cargo run -- check sumber/_contoh          # periksa satu folder karakter
 cargo run -- build sumber/_contoh -o a.bonekit
-cargo test                                 # jalankan uji
+cargo test                                 # uji program Rust
+uji/cek.sh                                 # perilaku semua karakter di Godot
 uji/rust.sh                                # bandingkan hasilnya dengan prototipe
 ```
 
-Program ini membaca `drawing.svg` dan `character.toml`, lalu menulis satu file karakter ([docs/format.md](docs/format.md)). Addon di `addons/bonekit/` membuat Godot mengenali file itu sebagai scene. Kelima karakter di `sumber/` sudah setara dengan prototipe.
-
-Selama pembuat lama masih ada, setiap karakter punya dua file data. Ubah `character.cfg`, lalu buat ulang `character.toml` dengan `"$GODOT" --headless --path . -s alat/ke_toml.gd -- sumber/nama`; `uji/rust.sh` gagal bila keduanya berbeda.
+Pembuat karakter yang lama, dalam GDScript, masih ada di tag `prototype-v2` dan menjadi asal data pembanding di `acuan/`.
 
 Sebelum push, jalankan juga pemeriksaan yang dipakai CI:
 

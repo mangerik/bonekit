@@ -2,8 +2,8 @@
 
 [ext_resource type="Script" path="res://demo/main.gd" id="1"]
 [ext_resource type="PackedScene" path="res://demo/background.scn" id="2"]
-[ext_resource type="PackedScene" path="res://karakter/kirana/kirana.scn" id="3"]
-[ext_resource type="PackedScene" path="res://karakter/oren/oren.scn" id="4"]
+[ext_resource type="PackedScene" path="res://karakter/kirana/kirana.bonekit" id="3"]
+[ext_resource type="PackedScene" path="res://karakter/oren/oren.bonekit" id="4"]
 
 [ext_resource type="PackedScene" path="res://demo/target.scn" id="5"]
 

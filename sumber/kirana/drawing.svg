@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="60 20 640 720" width="640" height="720">
 <!--
-  Kirana, a young explorer. Every top-level <g id> is one rig part; order here does not matter, character.cfg stacks them.
+  Kirana, a young explorer. Every top-level <g id> is one rig part; order here does not matter, character.toml stacks them.
   data-line = outline width, taken from the one path in the part whose id ends in _s. Ground is y=700.
   Hair, ribbon, sash and lantern are drawn straight; the bones curl them.
 -->

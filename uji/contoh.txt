@@ -31,7 +31,7 @@ func _initialize() -> void:
 func _actor(script: String, who: String, x: float) -> Node2D:
 	var n := Node2D.new()
 	n.position.x = x
-	var c: Node = load("res://karakter/%s/%s.scn" % [who, who]).instantiate()
+	var c: Node = load("res://karakter/%s/%s.bonekit" % [who, who]).instantiate()
 	c.name = "Tokoh"
 	n.add_child(c)
 	n.set_script(load("res://" + script))

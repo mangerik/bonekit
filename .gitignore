@@ -4,3 +4,4 @@
 demo/asli_lelembut/
 target/
 *.bonekit
+!karakter/**/*.bonekit

@@ -1,0 +1,15 @@
+[remap]
+
+importer="bonekit.character"
+importer_version=1
+type="PackedScene"
+uid="uid://6w2o6x3oiidm"
+path="res://.godot/imported/gupala.bonekit-0dae70d7d7d3eaad11b89ddb9eadaa60.scn"
+
+[deps]
+
+source_file="res://karakter/gupala/gupala.bonekit"
+dest_files=["res://.godot/imported/gupala.bonekit-0dae70d7d7d3eaad11b89ddb9eadaa60.scn"]
+
+[params]
+

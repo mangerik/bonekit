@@ -170,11 +170,11 @@ Sebelum kunci pertama berlaku nilai kunci pertama, sesudah kunci terakhir nilai 
 
 ### Hasil yang tetap
 
-Dua build dari sumber yang sama menghasilkan file yang identik byte demi byte. File tidak memuat tanggal, nomor versi program, atau lokasi folder. Hasilnya juga terbukti identik di macOS (Apple M2 Pro) dan Linux (x86-64) untuk kelima karakter acuan. Ini tidak dijamin untuk setiap komputer: fungsi sinus, kosinus, dan eksponen berasal dari sistem operasi, yang boleh membulatkan digit terakhir dengan cara lain.
+Dua build dari sumber yang sama menghasilkan file yang identik byte demi byte. File tidak memuat tanggal, nomor versi program, atau lokasi folder. Hasilnya juga terbukti identik di macOS (Apple M2 Pro) dan Linux (x86-64) untuk kelima karakter acuan. Ini tidak dijamin untuk setiap komputer: fungsi sinus, kosinus, dan eksponen berasal dari sistem operasi, yang boleh membulatkan digit terakhir dengan cara lain. `uji/cek.sh` membandingkan hasil build dengan file di `karakter/`, sehingga perbedaan akan ketahuan di CI.
 
 ## Data karakter: `character.toml`
 
-Isinya sama dengan `character.cfg` yang dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md), ditulis dalam TOML. Bedanya hanya penulisan:
+Isinya dijelaskan di [CARA-PAKAI.md](../CARA-PAKAI.md#isi-charactertoml). Versi lama alat ini memakai `character.cfg`; isinya sama, dan bedanya hanya penulisan:
 
 | `character.cfg` | `character.toml` |
 |---|---|
@@ -188,10 +188,10 @@ Isinya sama dengan `character.cfg` yang dijelaskan di [CARA-PAKAI.md](../CARA-PA
 File lama diubah sekali dengan perintah berikut. Komentar dan urutannya tetap.
 
 ```sh
-godot --headless --path . -s alat/ke_toml.gd -- sumber/nama
+godot --headless --path . -s alat/format-lama/ke_toml.gd -- sumber/nama
 ```
 
-Pose bawaan jenis tubuh (`crates/core/src/body/*.toml`) diubah dengan alat yang sama dan ikut tertanam di dalam program.
+Pose bawaan jenis tubuh ada di `crates/core/src/body/*.toml` dengan penulisan yang sama, dan ikut tertanam di dalam program.
 
 ## Keputusan
 

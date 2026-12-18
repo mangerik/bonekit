@@ -91,7 +91,7 @@ func _initialize() -> void:
 	film.add_child(plain)
 	ghost = load("res://demo/uji_lelembut_asli.gd").new()
 	film.add_child(ghost)
-	plain.raka = load("res://karakter/raka/raka.scn").instantiate()
+	plain.raka = load("res://karakter/raka/raka.bonekit").instantiate()
 	film.add_child(plain.raka)
 	plain.raka.move(0.0)
 	plain.raka.position = Vector2.ZERO

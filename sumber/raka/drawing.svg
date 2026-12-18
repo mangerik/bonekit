@@ -2,7 +2,7 @@
 <!--
   Raka, Peracik Malam, the player of the game Lelembut, redrawn by hand as vectors.
   Head, trunk and skirt lie where they are in the game's standing picture, at twice its size. Ground is y=695.
-  Hands, keris and bell are drawn where that pose holds them; `shift` in character.cfg hangs them on the straight arms.
+  Hands, keris and bell are drawn where that pose holds them; `shift` in character.toml hangs them on the straight arms.
   data-line = outline width, taken from the one path in the part whose id ends in _s.
 -->
 <defs>

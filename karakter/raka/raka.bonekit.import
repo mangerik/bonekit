@@ -1,0 +1,15 @@
+[remap]
+
+importer="bonekit.character"
+importer_version=1
+type="PackedScene"
+uid="uid://b52e16vthauad"
+path="res://.godot/imported/raka.bonekit-da52a7d0416af27e8220dd6c206ef582.scn"
+
+[deps]
+
+source_file="res://karakter/raka/raka.bonekit"
+dest_files=["res://.godot/imported/raka.bonekit-da52a7d0416af27e8220dd6c206ef582.scn"]
+
+[params]
+

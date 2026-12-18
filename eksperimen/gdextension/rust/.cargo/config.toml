@@ -8,3 +8,6 @@ rustflags = [
 	"-Z", "default-visibility=hidden",
 	"-Z", "link-native-libraries=no",
 ]
+
+[build]
+target-dir = "target"     # its own, not the one of the repository

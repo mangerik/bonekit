@@ -87,7 +87,7 @@ func _ready() -> void:
 	if mode == "--zoom":
 		for id in DirAccess.get_directories_at("res://karakter"):
 			if not id in ["runtime", "kirana", "oren"]:
-				cast.append(load("res://karakter/%s/%s.scn" % [id, id]).instantiate())
+				cast.append(load("res://karakter/%s/%s.bonekit" % [id, id]).instantiate())
 				cast[-1].collision_layer = 2
 				cast[-1].position.x = 500.0 + 450.0 * (cast.size() - 2)
 				add_child(cast[-1])
@@ -111,7 +111,7 @@ func _ready() -> void:
 func _show_only(id: String) -> void:
 	for c in cast:
 		c.free()
-	var c: VectorCharacter = load("res://karakter/%s/%s.scn" % [id, id]).instantiate()
+	var c: VectorCharacter = load("res://karakter/%s/%s.bonekit" % [id, id]).instantiate()
 	c.collision_layer = 2
 	add_child(c)
 	cast.assign([c, c])

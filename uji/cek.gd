@@ -1,12 +1,9 @@
 extends SceneTree
-## The one automated check. Run uji/cek.sh. It builds everything, feeds the builder broken folders, then drives each
-## character only through its script interface on a flat floor: states, interruptions, signals, hit area, feet.
-## Every folder in sumber/ takes part, except those whose name starts with "_".
-## Last, it copies the result into an empty project and drives it there.
-##   ... -s uji/cek.gd -- <file.bonekit> ...    checks characters made by the Rust compiler instead: how they behave, and
-##                                              that a fresh project imports them
+## How characters behave. Run uji/cek.sh, which builds them and hands over the files.
+##   ... -s uji/cek.gd -- <file.bonekit> ...
+## Drives each character only through its script interface on a flat floor: states, interruptions, signals, hit area, feet.
+## Last, it lets an empty project import them all and drives them there.
 
-const VERSION_1 := ["oren", "kirana"]     ## have a version 1 folder in uji/v1
 const SOUNDS := ["attack_started", "hit_started", "hit_ended", "attack_finished", "hurt_finished", "defeat_finished", "revived", "landed"]
 const SLIDE := 1.0         ## px per tick a foot on the ground may move, for a character of size 1
 const PATIENCE := 20.0     ## seconds after which a character that is still not done counts as stuck
@@ -29,40 +26,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_wipe(OS.get_cache_dir().path_join("karakter-cek"))     # left over from a run that was stopped
-	var compiled := OS.get_cmdline_user_args()
-	if compiled:
-		for path in compiled:
-			await _character(path, path.get_file())
-		_fresh_import(compiled)
-		_finish()
-		return
-	var cast: Array = Array(DirAccess.get_directories_at("res://sumber")).filter(func(id): return not id.begins_with("_"))
-	var built := []
-	for id in cast:
-		var r := _build([id])
-		_expect(r[0] == 0 and "built" in r[1], "%s builds" % id, r[1])
-		if r[0] == 0:
-			built.append(["res://karakter/%s/%s.scn" % [id, id], id])
-	_example()
-	_broken("a part is missing from the drawing", "drawing.svg", "<g id=\"sash\"", "<g id=\"sesh\"", "no <g id=\"sash\">")
-	_broken("a bone is missing", "character.cfg", "an_l=[\"an_u\"", "an_x=[\"an_u\"", "\"an_l\"")
-	_broken("a chain pose has too few numbers", "character.cfg", "tuft=[-18, -14]", "tuft=[-18]", "[rise] tuft")
-	_broken("a tag is not closed", "drawing.svg", "</clipPath>\n<path id=\"hk_s\"", "\n<path id=\"hk_s\"", "closes nothing")
-	_broken("a gradient is missing", "drawing.svg", "fill=\"url(#tenun)\"", "fill=\"url(#tenum)\"", "part \"sash\"")
-	_broken("a setting is misspelled", "character.cfg", "\"stiffness\": 320.0", "\"stifness\": 320.0", "\"stifness\"")
-	_broken("an effect picture is missing", "character.cfg", "\"slash2\"", "\"slash9\"", "\"slash9\"")
-	_broken("the active part lies outside the attack", "character.cfg", "active=[0.2, 0.32]", "active=[0.2, 9.0]", "[attack] active")
-	_broken("an own clip moves a bone that does not exist", "character.cfg", "af_h=[[0.0, 0.0], [0.34", "af_z=[[0.0, 0.0], [0.34", "[wave] af_z")
-	_broken("a section name is wrong", "character.cfg", "[clip.wave]", "[wave]", "[wave]")
-	var tmp := OS.get_cache_dir().path_join("karakter-cek/v1")
-	for id in VERSION_1:
-		var r := _build(["res://uji/v1/%s_v1" % id, "%s/%s.scn" % [tmp, id]])
-		_expect(r[0] == 0, "%s from a version 1 folder still builds" % id, r[1])
-		if r[0] == 0:
-			built.append(["%s/%s.scn" % [tmp, id], id + " (v1 folder)"])
-	for c in built:
-		await _character(c[0], c[1])
-	_fresh_project()
+	var files := OS.get_cmdline_user_args()
+	_expect(not files.is_empty(), "there are character files to check", "run uji/cek.sh")
+	for path in files:
+		await _character(path, path.get_file().get_basename())
+	_fresh_project(files)
 	_finish()
 
 
@@ -83,7 +51,7 @@ func _character(path: String, label: String) -> void:
 	floor_body.add_child(flat)
 	floor_body.collision_layer = 2
 	stage.add_child(floor_body)
-	who = load("res://addons/bonekit/character_file.gd").new().read(path) if path.ends_with(".bonekit") else load(path).instantiate()
+	who = load("res://addons/bonekit/character_file.gd").new().read(path)
 	who.collision_mask = 2
 	stage.add_child(who)
 	said.clear()
@@ -367,7 +335,7 @@ func _any_foot_down() -> bool:
 	return not _feet.is_empty()
 
 
-# --- building ----------------------------------------------------------------
+# --- a fresh project ----------------------------------------------------------------
 
 func _expect(ok: bool, what: String, detail: String) -> void:
 	print("%s  %s" % ["ok  " if ok else "FAIL", what])
@@ -376,70 +344,31 @@ func _expect(ok: bool, what: String, detail: String) -> void:
 		print("      ", detail)
 
 
-func _build(args: Array) -> Array:
-	return _godot(["--path", ProjectSettings.globalize_path("res://"), "-s", "alat/build.gd", "--"] + args)
-
-
 func _godot(args: Array) -> Array:
 	var out := []
 	var code := OS.execute(OS.get_executable_path(), ["--headless"] + args, out, true)
 	return [code, out[0]]
 
 
-func _example() -> void:
-	var example := OS.get_cache_dir().path_join("karakter-cek/contoh")
-	var e := _build(["res://sumber/_contoh", example + "/contoh.scn"])
-	_expect(e[0] == 0 and FileAccess.file_exists(example + "/contoh.scn"), "the example from CARA-PAKAI.md builds", e[1])
-	_wipe(example)
-
-
-## Builds a copy of Kirana with one thing broken, over a file that must survive.
-func _broken(what: String, file: String, from: String, to: String, message: String) -> void:
-	var folder := OS.get_cache_dir().path_join("karakter-cek/rusak")
-	DirAccess.make_dir_recursive_absolute(folder)
-	for f in ["drawing.svg", "character.cfg"]:
-		var text := FileAccess.get_file_as_string("res://sumber/kirana/" + f)
-		if f == file:
-			if not from in text:
-				_expect(false, "the test can break: " + what, "")
-			text = text.replace(from, to)
-		FileAccess.open(folder + "/" + f, FileAccess.WRITE).store_string(text)
-	var target := folder + "/out.scn"
-	FileAccess.open(target, FileAccess.WRITE).store_string("old scene")
-	var r := _build([folder, target])
-	var clean := FileAccess.get_file_as_string(target) == "old scene" and DirAccess.get_files_at(folder).size() == 3
-	_expect(r[0] == 1 and "ERROR" in r[1] and message in r[1] and clean, "clear error and no half-written scene when " + what, r[1])
-	_wipe(folder)
-
-
-## Copies karakter/ into an empty project and plays a short game script there.
-func _fresh_project() -> void:
-	var folder := OS.get_cache_dir().path_join("karakter-cek/kosong")
-	_copy("res://karakter", folder + "/karakter")
-	FileAccess.open(folder + "/project.godot", FileAccess.WRITE).store_string("config_version=5\n")
-	_godot(["--path", folder, "--import"])
-	_games(folder, ".scn")
-	_wipe(folder)
-
-
-## Plays two small games with Kirana and Oren in a project that holds them as files with this ending.
-func _games(folder: String, ending: String) -> void:
-	FileAccess.open(folder + "/tamu.gd", FileAccess.WRITE).store_string(FileAccess.get_file_as_string("res://uji/tamu.txt").replace(".scn", ending))
+## Plays two small games with Kirana and Oren in that project.
+func _games(folder: String) -> void:
+	FileAccess.open(folder + "/tamu.gd", FileAccess.WRITE).store_string(FileAccess.get_file_as_string("res://uji/tamu.txt"))
 	var r := _godot(["--path", folder, "--fixed-fps", "60", "-s", "tamu.gd"])
 	_expect("GUEST OK" in r[1] and not "SCRIPT ERROR" in r[1], "a game script drives both characters in a fresh empty project", r[1])
 	# The two example scripts, taken from the guide as they are printed there.
 	for block in FileAccess.get_file_as_string("res://CARA-PAKAI.md").split("```gdscript\n").slice(1):
 		var code := block.get_slice("```", 0)
 		FileAccess.open(folder + "/" + code.get_slice("\n", 0).trim_prefix("# "), FileAccess.WRITE).store_string(code)
-	FileAccess.open(folder + "/contoh.gd", FileAccess.WRITE).store_string(FileAccess.get_file_as_string("res://uji/contoh.txt").replace(".scn", ending))
+	FileAccess.open(folder + "/contoh.gd", FileAccess.WRITE).store_string(FileAccess.get_file_as_string("res://uji/contoh.txt"))
 	r = _godot(["--path", folder, "--fixed-fps", "60", "-s", "contoh.gd"])
 	_expect("EXAMPLE OK" in r[1] and not "SCRIPT ERROR" in r[1], "the example scripts printed in CARA-PAKAI.md work there", r[1])
 
 
-## Puts character files and the addon into an empty project, lets the editor import them, and walks each one there.
-func _fresh_import(paths: PackedStringArray) -> void:
-	var folder := OS.get_cache_dir().path_join("karakter-cek/impor")
-	_copy("res://karakter/runtime", folder + "/karakter/runtime")
+## Copies karakter/ and the addon into an empty project, as the guide says, with the given files in their places. The
+## editor imports them, and each one walks there.
+func _fresh_project(paths: PackedStringArray) -> void:
+	var folder := OS.get_cache_dir().path_join("karakter-cek/kosong")
+	_copy("res://karakter", folder + "/karakter")
 	_copy("res://addons/bonekit", folder + "/addons/bonekit")
 	for path in paths:
 		var id := path.get_file().get_basename()
@@ -451,7 +380,7 @@ func _fresh_import(paths: PackedStringArray) -> void:
 	var i := _godot(["--path", folder, "--import"])
 	var r := _godot(["--path", folder, "--fixed-fps", "60", "-s", "impor.gd"])
 	_expect(r[1].count("GUEST OK") == paths.size() and not "SCRIPT ERROR" in r[1], "a fresh empty project imports the character files, which walk and strike there", i[1] + r[1])
-	_games(folder, ".bonekit")
+	_games(folder)
 	_wipe(folder)
 
 
