@@ -8,6 +8,8 @@ OUT=target/check
 fail() { echo "CHECK FAILED: $1"; exit 1; }
 
 cargo build --release --locked || fail "cargo build"
+# The addon is downloaded by itself, so it carries its own copies.
+for licence in LICENSE-MIT LICENSE-APACHE; do cmp "$licence" "godot/addons/bonekit/$licence" || fail "godot/addons/bonekit/$licence differs from $licence"; done
 mkdir -p "$OUT"
 "$G" --headless --path godot --import >"$OUT/log" 2>&1
 grep "ERROR" "$OUT/log" && fail "Godot does not import the project"

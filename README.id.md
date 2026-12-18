@@ -210,6 +210,17 @@ Cara mengirim perubahan ada di [CONTRIBUTING.md](CONTRIBUTING.md) (bahasa Inggri
 - Belum ada stun, serangan beruntun (combo), dan tangkisan.
 - Belum ada editor visual; karakter dibuat lewat SVG dan file data.
 
+## Lisensi
+
+Kode Bonekit berlisensi salah satu dari
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)), atau
+- lisensi MIT ([LICENSE-MIT](LICENSE-MIT)),
+
+sesuai pilihan Anda. Ini mencakup program, addon Godot, dan karakter awal di `characters/_template`, yang disalin oleh `bonekit new`.
+
+Karakter contoh Oren, Kirana, Gupala, dan Raka adalah gambar, bukan kode, dan tidak tercakup lisensi di atas. Lisensinya belum diputuskan.
+
 ---
 
 Proyek ini sebelumnya bernama Rive Alt.

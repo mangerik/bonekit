@@ -81,3 +81,11 @@ A pull request that changes `.github/workflows/release.yml` also builds the down
 5. Open a pull request against `main` and fill in the template.
 
 The history of `main` is one line without merge commits. Rebase your branch on `main` when it has moved; a maintainer merges it when every check is green and the review is done.
+
+## Licence
+
+Bonekit is under either of the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)) or the MIT licence ([LICENSE-MIT](LICENSE-MIT)), at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in Bonekit by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
+
+Send only work that is yours to give. The example characters are not under the licence of the code; see the [README](README.md#licence).

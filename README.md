@@ -205,6 +205,17 @@ How to send a change is in [CONTRIBUTING.md](CONTRIBUTING.md). Report a security
 - No stun, combos or parries.
 - No visual editor: characters are made from SVG and a data file.
 
+## Licence
+
+The code of Bonekit is under either of
+
+- the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)), or
+- the MIT licence ([LICENSE-MIT](LICENSE-MIT)),
+
+at your option. This covers the program, the Godot addon and the starting character in `characters/_template`, which `bonekit new` copies.
+
+The example characters Oren, Kirana, Gupala and Raka are drawings, not code, and the licence above does not cover them. Their licence is still to be decided.
+
 ---
 
 This project was called Rive Alt before. Bonekit is independent and not affiliated with Rive.
