@@ -213,7 +213,12 @@ The code of Bonekit is under either of
 
 at your option. This covers the program, the Godot addon and the starting character in `characters/_template`, which `bonekit new` copies.
 
-The example characters Oren, Kirana, Gupala and Raka are drawings, not code, and the licence above does not cover them. Their licence is still to be decided.
+The example characters are drawings, not code, and the licence above does not cover them:
+
+- **Oren, Kirana and Gupala** are free to use under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit them as "Bonekit example characters by mangerik".
+- **Raka** is an example only, all rights reserved, because he is the player character of the game Lelembut. You may build and study him inside this repository, but not use him in your own work or pass him on.
+
+[characters/LICENSE.md](characters/LICENSE.md) says which files each rule covers. Characters you make yourself are yours.
 
 ---
 

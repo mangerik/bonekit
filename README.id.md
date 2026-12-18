@@ -218,7 +218,12 @@ Kode Bonekit berlisensi salah satu dari
 
 sesuai pilihan Anda. Ini mencakup program, addon Godot, dan karakter awal di `characters/_template`, yang disalin oleh `bonekit new`.
 
-Karakter contoh Oren, Kirana, Gupala, dan Raka adalah gambar, bukan kode, dan tidak tercakup lisensi di atas. Lisensinya belum diputuskan.
+Karakter contoh adalah gambar, bukan kode, dan tidak tercakup lisensi di atas:
+
+- **Oren, Kirana, dan Gupala** bebas dipakai dengan lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.id). Cantumkan "Bonekit example characters by mangerik".
+- **Raka** hanya contoh dan semua haknya dilindungi, karena ia karakter pemain di game Lelembut. Anda boleh membangun dan mempelajarinya di dalam repo ini, tetapi tidak boleh memakainya di karya sendiri atau menyebarkannya.
+
+[characters/LICENSE.md](characters/LICENSE.md#lisensi-karakter-contoh) menyebut file mana yang tercakup setiap aturan. Karakter buatan Anda sendiri tetap milik Anda.
 
 ---
 
