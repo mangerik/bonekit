@@ -37,7 +37,15 @@ struct Header<'b> {
     gaits: Gaits,
     channels: Vec<Channel<'b>>,
     lower: &'b [String],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    facing_left: Option<FacingLeft<'b>>,
     clips: Vec<Clip<'b>>,
+}
+
+#[derive(Serialize)]
+struct FacingLeft<'b> {
+    bones: &'b [[String; 2]],
+    parts: &'b [(String, Option<String>)],
 }
 
 #[derive(Serialize)]
@@ -477,6 +485,12 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
             })
             .collect(),
         lower: &b.lower,
+        facing_left: (!b.sides.bones.is_empty() || !b.sides.parts.is_empty()).then_some(
+            FacingLeft {
+                bones: &b.sides.bones,
+                parts: &b.sides.parts,
+            },
+        ),
         clips: b
             .clips
             .iter()

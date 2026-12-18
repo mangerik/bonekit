@@ -39,6 +39,7 @@ staff = ["an_h", [391, 545]]
 af_u = ["chest", [472, 416]]
 af_l = ["af_u", [468, 474]]
 af_h = ["af_l", [469, 520]]
+staff_far = ["af_h", [469, 541]]
 ln_u = ["hips", [406, 528]]
 ln_l = ["ln_u", [412, 598]]
 ln_f = ["ln_l", [398, 650]]
@@ -60,6 +61,7 @@ lamp = { bones = ["lp1"], tip = [262, 504], stiffness = 90.0, damping = 4.5, dra
 sash_tail = { bones = ["st1", "st2", "st3"], tip = [374, 616], stiffness = 130.0, damping = 8.0, drag = 0.45, limit = 0.6 }
 
 [parts]
+staff_far = { art = "staff", bone = "staff_far", shift = [78, -4], tint = [0.86, 0.76, 0.84, 1] }
 arm_far = { art = "arm", bones = ["af_u", "af_l", "af_h"], bends = [478, 524], blend = [16, 9], shift = [78, -4], tint = [0.72, 0.56, 0.7, 1] }
 leg_far = { art = "leg", bones = ["lf_u", "lf_l", "lf_f"], bends = [600, 648], blend = [18, 9], shift = [38, -6], tint = [0.72, 0.56, 0.7, 1] }
 staff_back = { bone = "pack" }
@@ -100,6 +102,7 @@ far = { eye = "eye_far", at = [525, 280], iris = "iris", iris_at = [529, 284], i
 [face_parts]
 nose = { at = [500, 324], depth = [13, 9] }
 plaster = { at = [410, 337], depth = [5, 5] }
+plaster_far = { at = [545, 330], depth = [8, 5] }
 mouth_open = { at = [487, 338], depth = [10, 7] }
 mouth = { at = [487, 342], depth = [10, 7] }
 mouth_ouch = { at = [487, 346], depth = [10, 7] }
@@ -123,6 +126,15 @@ tuft = [0, 6]
 ribbon = [-30, -14, -8]
 lock = [4, 4]
 sash_tail = [4, 2, 0]
+
+# She is right-handed and wears the plaster on her right cheek, whichever way she goes. Facing left, the arms exchange
+# what they do, so the right hand, which is the far one then, carries the staff.
+[facing_left]
+an_u = "af_u"
+an_l = "af_l"
+an_h = "af_h"
+staff = "staff_far"
+plaster = "plaster_far"
 
 [idle]
 ponytail = { sin = [[[2.0, 1.8], 2, [0.0, 0.09]]] }

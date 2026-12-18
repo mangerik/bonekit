@@ -80,6 +80,7 @@ const BLOCKED_PUSH := 0.3     ## part of the push that still moves a character w
 @export var legs: Array[Dictionary]
 @export var springs: Array[Dictionary]
 @export var face: Dictionary
+@export var sides: Dictionary        ## what changes roles when it faces left: bones [[node, node]], parts {part: the one in its place}
 
 var _wants_jump := false
 var _crouch := 0.0
@@ -620,7 +621,8 @@ func _touched(target: Node2D) -> void:
 ## Lays the one-shots over the pose the AnimationTree made. Each clip touches only the channels it has keys for.
 func _apply_layers() -> void:
 	for part in shows:
-		_show(part, shows[part].rest)
+		if not sides or not part in sides.parts.values():
+			_show(part, shows[part].rest)
 	for l in _layers:
 		# The steps keep the legs while moving, and the jump keeps them in the air, unless the clip is made for the air.
 		var legs_free: float = 1.0 - _ground if l.set.air else _ground * (1.0 - _steps)
@@ -638,9 +640,39 @@ func _apply_layers() -> void:
 
 
 func _show(part: String, amount: float) -> void:
-	_off[part] = amount <= 0.5
+	var shown := amount > 0.5
+	if sides and sides.parts.has(part):     # one of the two, by the way it faces
+		var twin: String = sides.parts[part]
+		if twin:
+			_switch(twin, shown and _faces_left())
+		shown = shown and not _faces_left()
+	_switch(part, shown)
+
+
+func _switch(part: String, shown: bool) -> void:
+	_off[part] = not shown
 	for path in shows[part].nodes:
-		get_node(path).visible = amount > 0.5
+		get_node(path).visible = shown
+
+
+func _faces_left() -> bool:
+	return (_turn if _turn else _facing) < 0.0
+
+
+## What one arm does the other one does now, so that each hand keeps what it holds.
+func _change_sides() -> void:
+	for pair in sides.bones:
+		var a: Bone2D = get_node(pair[0])
+		var b: Bone2D = get_node(pair[1])
+		var moved := a.position - a.rest.origin
+		a.position = a.rest.origin + b.position - b.rest.origin
+		b.position = b.rest.origin + moved
+		var turned := a.rotation
+		a.rotation = b.rotation
+		b.rotation = turned
+		var grown := a.scale
+		a.scale = b.scale
+		b.scale = grown
 
 
 ## Drawn effects such as a slash: a few pictures shown in turn while they turn and grow.
@@ -686,6 +718,8 @@ func _after_animation() -> void:
 		target.position += at[0] * _steps
 		target.rotation += at[1] * _steps
 	_apply_layers()
+	if sides and _faces_left():
+		_change_sides()
 	if not _calm:
 		for chain in springs:
 			_spring_chain(chain, moved, dt)

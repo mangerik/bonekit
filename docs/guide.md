@@ -146,6 +146,29 @@ A face part in `[face_parts]` is the drawing of the same name, with `at` (requir
 - The pictures follow where the character stands and faces, not its bones. Finish the pose first, record it (see [Checking](#checking)), measure where the weapon or mouth is, and draw the effect there.
 - An id may appear in `frames` more than once.
 
+### Facing left
+
+Turning round shows the drawing in a mirror. That is fine for most characters, and nothing has to be written for it. But a scar then changes cheeks, a sword changes hands and a letter on a shirt reads backwards. `[facing_left]` (optional) names what is to keep its side. Each line is a pair that changes roles while the character faces left:
+
+```toml
+[facing_left]
+an_u = "af_u"            # bones: each does what the other one did
+an_l = "af_l"
+an_h = "af_h"
+staff = "staff_far"      # parts: staff_far is drawn in place of staff
+letter = "letter_left"
+badge = ""               # a part alone: hidden
+```
+
+- **A detail on one side**, such as a scar or a plaster: draw it a second time where it would be seen from the other side, as a part or face part of its own, and pair the two. Pair it with `""` if it cannot be seen from there.
+- **Letters**: draw a second one in mirror writing. The mirror turns it round again.
+- **A weapon in one hand**: pair the three bones of the arms, so that the far arm strikes. Give the weapon a second bone in the far hand (`staff_far = ["af_h", [x, y]]`) and a second part on it, which may use the same drawing with `art`, and pair both. Where a bone and a part have the same name, one line does for both.
+- The second part shows whenever the first one would. `"staff.show"` in a clip switches both, and the second one has no `.show` of its own.
+- Bones of legs cannot be paired, because legs step by themselves. Hit areas, effects and the rest of the body are mirrored as before.
+- Each part in a pair is a mesh of its own, so pair only what shows.
+
+Example: Kirana holds her staff in the right hand and wears a plaster on the right cheek, whichever way she goes.
+
 ### Clips
 
 There are two kinds. All of them have built-in content in `crates/core/src/body/<type>.toml`. **Write only the channels you want to change**, in a section of the same name.
@@ -443,7 +466,7 @@ In a game that used the older tool, replace the `.scn` files with the new `.bone
 ## Limits
 
 - Only bodies with two and with four legs.
-- Turning round is a quick mirror, so details on the left and right swap sides.
+- Turning round is a quick mirror. What has to keep its side needs a second drawing, see [Facing left](#facing-left).
 - The movement of feet and face and the one-shot clips look right only while the game runs, not in the preview of the editor's AnimationPlayer.
 - The character scene is made anew at every import and cannot be edited. Make an inherited scene (New Inherited Scene) to add nodes.
 - Flashing a colour with `modulate` on the character is safe. With alpha below 1, overlapping parts show through each other.

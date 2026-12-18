@@ -62,6 +62,7 @@ Angka yang jumlahnya banyak disimpan di blok angka. Keterangan menunjuknya denga
 | `gaits` | `walk` dan `run`: `stride` (jarak telapak selama menapak), `cycle` (detik per siklus langkah), `duty` (bagian siklus saat satu kaki menapak), `loops` (siklus per putaran klip) |
 | `channels` | Daftar hal yang bisa digerakkan klip |
 | `lower` | Nama saluran yang tetap mengikuti langkah ketika klip sekali jalan dimainkan sambil bergerak |
+| `facing_left` | Hanya bila ada: apa yang bertukar peran saat karakter menghadap kiri, di atas gambar yang dicerminkan. `bones`: pasangan tulang yang saling bertukar gerak (geseran dari keadaan diam, sudut, dan skala). `parts`: pasangan `[bagian, pengganti]`; pengganti digambar setiap kali bagian itu seharusnya tampil, dan `null` berarti bagian itu disembunyikan. Pembaca yang mengabaikannya hanya mencerminkan gambar, karena saluran `show` milik pengganti bernilai 0 saat diam |
 | `clips` | Daftar klip |
 
 ### Warna: `atlas`

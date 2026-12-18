@@ -384,6 +384,42 @@ fn mistakes_in_faces_and_effects_are_explained() {
             "[idle]\n\"staff.show\" = 1",
             "only be shown or hidden in one-shot clips",
         ),
+        (
+            data,
+            "an_l = \"af_l\"",
+            "an_l = \"af_z\"",
+            "[facing_left] an_l: \"af_z\" is no bone, part, face part or eye",
+        ),
+        (
+            data,
+            "an_l = \"af_l\"",
+            "an_l = \"plaster\"",
+            "[facing_left] an_l: \"an_l\" and \"plaster\" have to be two bones or two parts",
+        ),
+        (
+            data,
+            "an_l = \"af_l\"",
+            "an_l = \"\"",
+            "[facing_left] an_l: only a part can be left out",
+        ),
+        (
+            data,
+            "an_l = \"af_l\"",
+            "an_l = \"af_u\"",
+            "[facing_left] an_l: \"af_u\" is already part of another pair",
+        ),
+        (
+            data,
+            "an_l = \"af_l\"",
+            "ln_l = \"lf_l\"",
+            "[facing_left] ln_l: \"ln_l\" belongs to a leg",
+        ),
+        (
+            data,
+            "\"mouth_ouch.show\" = 0",
+            "\"mouth_ouch.show\" = 0\n\"staff_far.show\" = 0",
+            "[rest] staff_far.show: it follows \"staff.show\", see [facing_left]",
+        ),
     ];
     broken("kirana", &cases);
 }

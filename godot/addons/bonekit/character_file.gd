@@ -369,6 +369,14 @@ func _build_animation() -> void:
 		for id: String in a.tracks.filter(func(t): return channels[t].kind != "part"):
 			moved[id] = [channels[id].node, StringName(channels[id].property)]
 	cast.shows = shows
+	if head.has("facing_left"):
+		var pairs := []
+		for pair: Array in head.facing_left.bones:
+			pairs.append(pair.map(func(id): return cast.get_path_to(bones[id])))
+		var twins := {}
+		for pair: Array in head.facing_left.parts:
+			twins[pair[0]] = pair[1] if pair[1] else ""
+		cast.sides = {bones = pairs, parts = twins}
 	cast.actions = actions
 	cast.channels = moved
 	cast.crouch_time = lib.get_animation("crouch").length

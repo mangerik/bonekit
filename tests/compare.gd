@@ -36,7 +36,7 @@ func _initialize() -> void:
 	for id in args.slice(2):
 		var file := CharacterFile.new()
 		var path := "%s/%s.bonekit" % [args[1], id]
-		var whole := _built(file, path)
+		var whole := _built(file, path, id)
 		if whole == null:
 			print("FAIL  %s %s" % [path, file.error])
 			ok = false
@@ -47,13 +47,14 @@ func _initialize() -> void:
 	code = 0 if ok else 1
 
 
-func _built(file: CharacterFile, path: String) -> Built:
+func _built(file: CharacterFile, path: String, id: String) -> Built:
 	var whole := Built.new()
 	whole.cast = file.read(path)
 	if whole.cast == null:
 		whole.free()
 		return null
 	_set_newer_aside(file)
+	_set_sides_aside(file, id)
 	root.add_child(whole.cast)
 	whole.cast.process_mode = Node.PROCESS_MODE_DISABLED
 	whole.bones = file.bones
@@ -90,6 +91,44 @@ func _set_newer_aside(file: CharacterFile) -> void:
 		else:
 			file.pieces = file.pieces.filter(func(piece): return piece[1].get_parent() != cast.get_node(effect.node))
 	cast.effects = effects
+
+
+## [facing_left] is newer too. Left out are the parts and bones that exist only to stand in for another one.
+func _set_sides_aside(file: CharacterFile, id: String) -> void:
+	if not file.head.has("facing_left"):
+		return
+	var cast := file.cast
+	var known := Array(_reference(id, "rig.txt")).filter(func(line): return line.begins_with("tulang ")).map(func(line): return line.get_slice(" ", 1))
+	var parts: Array = file.head.facing_left.parts.map(func(pair): return pair[1])
+	file.head.skins = file.head.skins.filter(func(skin): return not skin.parts[0].name in parts)
+	for skin: String in file.skins.keys().filter(func(s): return s.trim_suffix("_line").trim_suffix("_contour") in parts):
+		file.skins[skin].free()
+		file.skins.erase(skin)
+	file.pieces = file.pieces.filter(func(piece): return not piece[0] in parts)
+	for path: NodePath in cast.face.get("depth", {}).keys():
+		if String(path).get_file() in parts:
+			cast.face.depth.erase(path)
+	var switched := {}
+	for settings: Dictionary in cast.actions.values():
+		for channel: String in settings.tracks:
+			switched[channel.trim_suffix(".show")] = true
+	for part: String in cast.shows.keys():
+		if part in parts or (cast.shows[part].rest > 0.5 and not switched.has(part)):
+			cast.shows.erase(part)
+	var clips: AnimationLibrary = (cast.get_node("AnimationPlayer") as AnimationPlayer).get_animation_library("")
+	for pair: Array in file.head.facing_left.bones:
+		if pair[1] in known:
+			continue
+		var at := String(cast.get_path_to(file.bones[pair[1]]))
+		for clip in clips.get_animation_list():
+			var a := clips.get_animation(clip)
+			for track in range(a.get_track_count() - 1, -1, -1):
+				if String(a.track_get_path(track)).begins_with(at + ":"):
+					a.remove_track(track)
+		file.head.bones = file.head.bones.filter(func(bone): return bone.name != pair[1])
+		file.bones[pair[1]].free()
+		file.bones.erase(pair[1])
+	cast.sides = {}
 
 
 func _character(file: CharacterFile, whole: Built, id: String) -> bool:

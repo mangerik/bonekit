@@ -30,6 +30,7 @@ Supported SVG: `path` with every command, also when it crosses itself, circles, 
 - **Three ways to follow bones.** A part can be stiff (head, hat), bend along a chain of bones (tail, pigtail) or bend at set heights (arm, leg).
 - **Drawings used twice.** The far arm and leg use the drawing of the near ones, shifted and tinted.
 - **Smooth when small.** Characters that are shown small are built with wider edges, so they do not look jagged.
+- **Left stays left.** Turning round mirrors the drawing, but you can name what keeps its side: a scar, a letter, or the hand that holds the weapon, with the arm that strikes.
 - **Size can change while the game runs.** Speed and steps follow.
 - **Light to draw.** Neighbouring parts are merged into one mesh.
 
@@ -191,7 +192,6 @@ On a Mac with M2 Pro and the Compatibility renderer. All numbers and how they we
 |---|---|
 | Visual editor | Characters are still made from SVG and a data file |
 | Other bodies | Only two and four legs |
-| Turning without a mirror | Turning round still mirrors the drawing, so left and right details swap |
 | Other engines than Godot | Not yet |
 | Tests on a phone | Not yet. Desktop browsers have been measured |
 

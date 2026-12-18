@@ -35,7 +35,7 @@ const BODIES: [(&str, Source<'static>); 2] = [
 ];
 /// The same for eyelids, which bend less.
 const LID_CELL: f64 = 4.0;
-const SECTIONS: [&str; 10] = [
+const SECTIONS: [&str; 11] = [
     "character",
     "bones",
     "legs",
@@ -46,6 +46,7 @@ const SECTIONS: [&str; 10] = [
     "face_parts",
     "effects",
     "rest",
+    "facing_left",
 ];
 const WHITE: Rgba = [1.0; 4];
 
@@ -349,6 +350,15 @@ pub struct Strike {
     pub hit: [f64; 4],
 }
 
+/// What changes roles when the character faces left, instead of being seen in a mirror.
+#[derive(Default)]
+pub struct Sides {
+    /// Bones that exchange their movement.
+    pub bones: Vec<[String; 2]>,
+    /// A part, and the one that is drawn in its place.
+    pub parts: Vec<(String, Option<String>)>,
+}
+
 pub struct Built {
     pub character: Character,
     pub bones: Vec<Bone>,
@@ -369,6 +379,7 @@ pub struct Built {
     pub run_speed: f64,
     pub clips: Vec<(clips::Clip, Option<Action>)>,
     pub lower: Vec<String>,
+    pub sides: Sides,
 }
 
 type Sections<'a> = Section<Section<Entry<'a>>>;
@@ -412,6 +423,7 @@ struct Checked {
     eyes: Section<Eye>,
     face_parts: Section<FacePart>,
     effects: Section<Effect>,
+    sides: Sides,
 }
 
 struct Checker<'a, 'l> {
@@ -615,6 +627,7 @@ impl<'a> Checker<'a, '_> {
         }
         let face = self.face();
         let effects = self.effects(drawing);
+        let sides = self.sides();
         if let Some(dust) = &character.dust {
             let at = find(self.data, "character").and_then(|c| find(c, "dust"));
             self.art(
@@ -641,7 +654,72 @@ impl<'a> Checker<'a, '_> {
             eyes,
             face_parts,
             effects,
+            sides,
         })
+    }
+
+    fn sides(&mut self) -> Sides {
+        let mut out = Sides::default();
+        let mut seen: Vec<String> = vec![];
+        for (id, at, other) in self.entries::<String>("facing_left") {
+            let what = format!("[facing_left] {id}");
+            let bone = |name: &str| self.bones.iter().any(|b| b.name == name);
+            let part = |name: &str| {
+                ["parts", "face_parts", "eyes"]
+                    .iter()
+                    .any(|s| find(self.data, s).is_some_and(|s| find(s, name).is_some()))
+            };
+            let leg = |name: &String| {
+                let legs = find(self.data, "legs").into_iter().flatten();
+                legs.filter_map(|(_, e)| read::<LegData>(e))
+                    .any(|l| l.bones.contains(name))
+            };
+            let names = [&id, &other].map(String::clone);
+            let problem = if let Some(name) = names.iter().find(|n| seen.contains(n)) {
+                format!("\"{name}\" is already part of another pair")
+            } else if id == other {
+                "a name cannot stand for itself".into()
+            } else if let Some(name) = names.iter().find(|n| leg(n)) {
+                format!("\"{name}\" belongs to a leg, and legs step by themselves")
+            } else if !bone(&id) && !part(&id) {
+                "no such bone, part, face part or eye".into()
+            } else if other.is_empty() && !part(&id) {
+                "only a part can be left out, a bone needs another bone".into()
+            } else if !other.is_empty() && !bone(&other) && !part(&other) {
+                format!("\"{other}\" is no bone, part, face part or eye")
+            } else if !other.is_empty()
+                && !(bone(&id) && bone(&other))
+                && !(part(&id) && part(&other))
+            {
+                format!("\"{id}\" and \"{other}\" have to be two bones or two parts")
+            } else {
+                String::new()
+            };
+            if !problem.is_empty() {
+                self.log.add(at, format!("{what}: {problem}"));
+                continue;
+            }
+            if bone(&id) && bone(&other) {
+                out.bones.push(names.clone());
+            }
+            if part(&id) && (other.is_empty() || part(&other)) {
+                let other = (!other.is_empty()).then_some(other);
+                // The other one shows when this one does, so nothing else may switch it.
+                let show = other.as_ref().map(|o| format!("{o}.show"));
+                for (section, entries) in self.data {
+                    let set = entries.iter().find(|e| Some(&e.0) == show.as_ref());
+                    if let Some((name, entry)) = set {
+                        let text = format!(
+                            "[{section}] {name}: it follows \"{id}.show\", see [facing_left]"
+                        );
+                        self.log.add(entry.at, text);
+                    }
+                }
+                out.parts.push((id, other));
+            }
+            seen.extend(names.into_iter().filter(|n| !n.is_empty()));
+        }
+        out
     }
 
     fn art(&mut self, at: At, what: &str, art: &str, drawing: &Drawing) {
@@ -811,6 +889,13 @@ fn assemble<'a>(
         .map(|(id, chain)| (id.clone(), chain.bones.clone()))
         .collect();
     rest(data, &chain_bones, &mut channels, log);
+    let twin = |name: &str| {
+        let mut twins = c.sides.parts.iter().filter_map(|(_, b)| b.as_ref());
+        twins.any(|b| name.strip_suffix(".show") == Some(b))
+    };
+    for channel in channels.iter_mut().filter(|c| twin(&c.name)) {
+        channel.rest = [0.0; 2];
+    }
 
     let mut merged: Section<Section<Motion>> = vec![];
     let own = data.iter().filter(|(n, _)| n.starts_with("clip."));
@@ -880,7 +965,11 @@ fn assemble<'a>(
     // Only parts that something really switches stay in the file.
     let switched = |i: usize| {
         let tracks = |(clip, _): &(clips::Clip, _)| clip.tracks.iter().any(|t| t.channel == i);
-        channels[i].kind != Kind::Part || channels[i].rest[0] < 0.5 || clips.iter().any(tracks)
+        let sided = c.sides.parts.iter().any(|(a, _)| *a == channels[i].target);
+        channels[i].kind != Kind::Part
+            || channels[i].rest[0] < 0.5
+            || sided
+            || clips.iter().any(tracks)
     };
     let kept: Vec<bool> = (0..channels.len()).map(switched).collect();
     for track in clips.iter_mut().flat_map(|(clip, _)| &mut clip.tracks) {
@@ -939,6 +1028,7 @@ fn assemble<'a>(
         run_speed,
         clips,
         lower: c.body.lower,
+        sides: c.sides,
     })
 }
 
@@ -1040,6 +1130,8 @@ fn skins(
     let channels = data.iter().flat_map(|(_, entries)| entries);
     let switched: Vec<&str> = channels
         .filter_map(|(n, _)| n.strip_suffix(".show"))
+        .chain(c.sides.parts.iter().map(|(a, _)| &a[..]))
+        .chain(c.sides.parts.iter().filter_map(|(_, b)| b.as_deref()))
         .collect();
     let mut out: Vec<Skin> = vec![];
     let mut below = 0;

@@ -218,6 +218,8 @@ func _character(path: String, label: String) -> void:
 	_expect(rising == &"get_up" and said.count("revived") == 1 and who.state() == &"idle" and who.can_act(), "%s: revive gets up and gives control back" % label, str(said))
 
 	await _fighting(label, one)
+	if who.sides:
+		await _sides(label)
 
 	for clip: StringName in who.own_clips():
 		said.clear()
@@ -259,6 +261,43 @@ func _character(path: String, label: String) -> void:
 	_expect(wanted.all(func(s): return seen.has(s)), "%s: reaches every state" % label, str(seen.keys()))
 	stage.free()
 	await physics_frame
+
+
+## Facing left, each pair of [facing_left] has changed roles: in every clip the other bone moves and the other part shows.
+func _sides(label: String) -> void:
+	var wrong := []
+	var poses := {}
+	for way: float in [1.0, -1.0]:
+		for clip: StringName in [&""] + who.actions.keys():
+			who.face_towards(way)
+			await _wait(0.3)
+			who._start(clip) if clip else who.move(0.0)
+			await _wait(0.1)
+			for pair in who.sides.bones:
+				for n in 2:
+					var key := "%s %s" % [clip, pair[n]]
+					var bone: Node2D = who.get_node(pair[n])
+					if way > 0.0:
+						poses[key] = bone.rotation
+					elif clip and who.actions[clip].tracks.has(String(bone.name)):
+						var other: Node2D = who.get_node(pair[1 - n])
+						if absf(angle_difference(poses[key], other.rotation)) > 0.02:
+							wrong.append("%s: %s does not do what %s did" % [clip, other.name, bone.name])
+			for part: String in who.sides.parts:
+				var twin: String = who.sides.parts[part]
+				var seen_part: bool = who.get_node(who.shows[part].nodes[0]).visible
+				var seen_twin: bool = twin != "" and who.get_node(who.shows[twin].nodes[0]).visible
+				var key := "%s %s" % [clip, part]
+				if way > 0.0:
+					poses[key] = seen_part
+					if seen_twin:
+						wrong.append("%s: %s shows while it faces right" % [clip, twin])
+				elif seen_part or seen_twin != (poses[key] and twin != ""):
+					wrong.append("%s: %s instead of %s" % [clip, part, twin])
+			who._end_current()
+			who.down = false
+			await _settled()
+	_expect(wrong.is_empty(), "%s: facing left, %d pairs of bones and %d parts change roles in every clip" % [label, who.sides.bones.size(), who.sides.parts.size()], str(wrong.slice(0, 5)))
 
 
 ## The chain of attacks, the block and the stun, and what cuts what short.

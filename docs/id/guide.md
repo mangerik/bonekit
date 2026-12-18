@@ -154,6 +154,29 @@ Satu bagian di `[face_parts]` adalah gambar dengan nama yang sama, dengan `at` (
 - Gambarnya mengikuti tempat berdiri dan arah hadap tokoh, tidak mengikuti tulang. Urutan kerja: selesaikan posenya, rekam (lihat "Memeriksa"), ukur letak senjata atau mulut di gambar rekaman, baru gambar efeknya di sana.
 - Id di `frames` boleh diulang, misalnya untuk gelombang yang muncul dua kali.
 
+### Menghadap kiri
+
+Saat berbalik, gambar ditampilkan seperti di cermin. Untuk kebanyakan tokoh itu cukup, dan tidak ada yang perlu ditulis. Tetapi bekas luka lalu pindah pipi, pedang pindah tangan, dan huruf di baju terbaca terbalik. `[facing_left]` (boleh tidak ada) menyebut apa yang harus tetap di sisinya. Setiap baris adalah pasangan yang bertukar peran selama tokoh menghadap kiri:
+
+```toml
+[facing_left]
+an_u = "af_u"            # tulang: masing-masing melakukan gerak pasangannya
+an_l = "af_l"
+an_h = "af_h"
+staff = "staff_far"      # part: staff_far digambar menggantikan staff
+letter = "letter_left"
+badge = ""               # part tanpa pasangan: disembunyikan
+```
+
+- **Detail di satu sisi**, misalnya bekas luka atau plester: gambar sekali lagi di tempat yang terlihat dari sisi lain, sebagai part atau bagian wajah tersendiri, lalu pasangkan. Pasangkan dengan `""` bila tidak terlihat dari sana.
+- **Huruf**: gambar yang kedua dengan tulisan cermin. Cermin saat berbalik meluruskannya lagi.
+- **Senjata di satu tangan**: pasangkan ketiga tulang lengan, supaya lengan jauh yang memukul. Beri senjata tulang kedua di tangan jauh (`staff_far = ["af_h", [x, y]]`) dan part kedua di tulang itu, yang boleh memakai gambar yang sama lewat `art`, lalu pasangkan keduanya. Bila tulang dan part bernama sama, satu baris berlaku untuk keduanya.
+- Part kedua tampil setiap kali part pertama seharusnya tampil. `"staff.show"` di sebuah klip mengatur keduanya, dan part kedua tidak punya `.show` sendiri.
+- Tulang kaki tidak bisa dipasangkan, karena kaki melangkah sendiri. Area pukulan, efek, dan bagian badan lain tetap dicerminkan seperti biasa.
+- Setiap part yang berpasangan menjadi mesh tersendiri, jadi pasangkan hanya yang terlihat.
+
+Contoh: Kirana memegang tongkat di tangan kanan dan memakai plester di pipi kanan, ke mana pun ia berjalan.
+
 ### Klip gerak
 
 Dua jenis. Semua sudah punya isi bawaan di `crates/core/src/body/<jenis>.toml`; **tulis hanya saluran yang ingin diganti**, di bagian bernama sama.
@@ -447,7 +470,7 @@ Perintah yang sama berlaku untuk folder versi 2 yang masih memakai `character.cf
 ## Batas
 
 - Hanya tubuh dua dan empat kaki.
-- Berbalik arah adalah cermin cepat; detail kiri-kanan ikut tertukar.
+- Berbalik arah adalah cermin cepat. Yang harus tetap di sisinya perlu gambar kedua, lihat [Menghadap kiri](#menghadap-kiri).
 - Gerak kaki, wajah, dan klip sekali jalan baru terlihat benar saat game jalan, bukan di pratinjau editor.
 - Scene karakter dibuat ulang setiap impor dan tidak bisa disunting. Buat scene turunan (New Inherited Scene) bila perlu menambah node.
 - Kilat warna lewat `modulate` pada node tokoh aman. Alpha di bawah 1 membuat part yang bertumpuk saling tembus.

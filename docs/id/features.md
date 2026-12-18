@@ -46,6 +46,7 @@ Bentuk SVG yang didukung: `path` dengan semua perintahnya termasuk yang memotong
 - **Tiga cara menempel ke tulang.** Bagian bisa kaku (kepala, topi), melengkung sepanjang rantai tulang (ekor, kuncir), atau menekuk di ketinggian tertentu (lengan, kaki).
 - **Pakai ulang gambar.** Lengan dan kaki sisi jauh memakai gambar sisi dekat dengan geseran dan warna yang berbeda.
 - **Tepi halus di ukuran kecil.** Karakter yang tampil kecil dibangun dengan tepi yang lebih lebar supaya tidak bergerigi.
+- **Kiri tetap kiri.** Berbalik arah mencerminkan gambar, tetapi Anda bisa menyebut apa yang tetap di sisinya: bekas luka, huruf, atau tangan yang memegang senjata beserta lengan yang memukul.
 - **Ukuran bisa diubah saat game jalan.** Kecepatan dan langkah ikut menyesuaikan.
 - **Ringan digambar.** Bagian yang berurutan digabung otomatis menjadi satu mesh.
 
@@ -207,7 +208,6 @@ Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap
 |---|---|
 | Editor visual | Karakter masih dibuat lewat SVG dan file data |
 | Jenis tubuh lain | Baru dua kaki dan empat kaki |
-| Berbalik tanpa cermin | Berbalik arah masih mencerminkan gambar, jadi detail kiri dan kanan ikut tertukar |
 | Engine selain Godot | Belum ada |
 | Pengujian di HP | Belum. Di browser desktop sudah diukur |
 

@@ -289,6 +289,7 @@
 <path fill="#B25B38" d="M490 326 C492 333 504 335 511 327 C513 324 510 321 507 323 C502 326 498 326 494 323 C491 321 489 323 490 326Z"/>
 <path fill="#FFD0A0" opacity=".8" d="M500 318 a3.4 3 0 1 0 6.8 0 a3.4 3 0 1 0 -6.8 0"/>
 </g>
+<g id="plaster_far"><use href="#plaster" transform="translate(546 331) scale(0.66 0.96) rotate(-14) translate(-410 -337)"/></g>
 <g id="plaster">
 <g transform="translate(410 337) rotate(-8) scale(.74) translate(-500 -299)">
 <path fill="#2B1026" d="M471 305 C469 299 473 294 479 293 L518 289 C524 288 528 292 529 298 C530 304 526 309 520 309 L482 313 C476 314 472 311 471 305Z"/>
