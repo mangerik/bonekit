@@ -1,0 +1,177 @@
+/* The demo has its own sky and soil. The page goes on with both, so the stage is a part of it and not a box on it. */
+:root {
+	--ink: #2b1026;
+	--sky-top: #62b1c5;
+	--sky: #76bcc8;
+	--soil: #7c5558;
+	--deep: #4a2c42;
+	--sheet: #f4faf8;
+	--pin: #ffc53d;
+	--pad: clamp(1.25rem, 5vw, 4.5rem);
+	--wide: 78rem;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+	margin: 0;
+	background: var(--deep);
+	color: var(--ink);
+	font: 500 1.0625rem/1.55 system-ui, sans-serif;
+}
+/* Round like the joints, with what the system has. */
+h2, h3, button, kbd, .button { font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Varela Round", Nunito, Quicksand, system-ui, sans-serif; font-synthesis: none; }
+h2, h3 { margin: 0; line-height: 1.08; font-weight: 800; text-wrap: balance; }
+h2 { font-size: clamp(2rem, 4.6vw, 3.5rem); letter-spacing: -.025em; }
+h3 { font-size: 1.5rem; letter-spacing: -.015em; }
+p { margin: 0; max-width: 60ch; text-wrap: pretty; }
+a { color: inherit; text-underline-offset: .18em; }
+a:hover { text-decoration-thickness: .14em; }
+img, video { display: block; max-width: 100%; height: auto; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+.soil :focus-visible, footer :focus-visible { outline-color: var(--pin); }
+
+/* sky */
+header {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	gap: 1rem clamp(1.5rem, 4vw, 4rem);
+	align-items: center;
+	padding: clamp(1.25rem, 2.6vw, 2.25rem) var(--pad);
+	background: linear-gradient(var(--sky-top), var(--sky));
+}
+h1 { margin: 0; line-height: 0; }
+h1 svg { width: clamp(15rem, 25vw, 23rem); height: auto; overflow: visible; }
+h1 .wave { transform-box: view-box; transform-origin: 305px 60px; animation: wave 1.5s .5s ease-in-out; }
+@keyframes wave {
+	20%, 60% { transform: rotate(-26deg); }
+	40%, 80% { transform: rotate(9deg); }
+}
+header p { font-size: clamp(1.0625rem, 1.5vw, 1.25rem); line-height: 1.45; }
+.language { align-self: start; font-size: 1rem; white-space: nowrap; }
+
+/* stage */
+.view { position: relative; height: max(38.5vw, min(60svh, 108vw)); overflow: hidden; background: var(--sky); cursor: default; }
+.view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* The game has no use for a touch, so a finger on it scrolls the page. */
+.view canvas { position: absolute; inset: 0; width: 100%; height: 100%; outline: 0; pointer-events: none; opacity: 0; }
+.playing .view canvas { opacity: 1; }
+.playing .view img, .playing .start { display: none; }
+/* The light around the sun would end at the edge of the stage, and a jump shifts the sky a little. */
+.view::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 24%; background: linear-gradient(var(--sky), rgb(118 188 200 / 0)); pointer-events: none; }
+.view:has(canvas:focus-visible)::after { content: ""; position: absolute; inset: auto 0 0; border-top: 4px solid var(--pin); pointer-events: none; }
+.start { position: absolute; z-index: 1; inset: auto 0 11%; display: grid; justify-items: center; gap: .75rem; padding: 0 1rem; text-align: center; }
+.start button {
+	position: relative;
+	overflow: hidden;
+	padding: .8em 1.5em .85em;
+	border: 4px solid var(--ink);
+	border-radius: 1.1em;
+	background: var(--pin);
+	color: var(--ink);
+	font-size: 1.3rem;
+	font-weight: 800;
+	line-height: 1.15;
+	cursor: pointer;
+}
+.start button:hover { background: #ffd566; }
+.start button:active { transform: translateY(2px); }
+.start button:disabled { cursor: progress; background: #fff3cf; }
+.start button small { display: block; font-size: 1rem; font-weight: 600; }
+.start button span { position: relative; }
+.start button i { position: absolute; inset: 0; background: var(--pin); transform: scaleX(var(--done, 0)); transform-origin: 0 0; }
+.start [role=alert]:not(:empty) { padding: .7em 1em; border-radius: .8em; background: var(--ink); color: #fff; }
+
+/* soil */
+.soil fieldset { scroll-margin-bottom: 1rem; }
+.soil { padding: 1rem var(--pad) 1.75rem; background: linear-gradient(var(--soil), var(--deep)); color: #fff; }
+.soil fieldset { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem; max-width: var(--wide); margin: 0 auto; padding: 0; border: 0; }
+.soil fieldset:disabled { opacity: .62; }
+.soil button {
+	display: flex;
+	align-items: center;
+	gap: .5rem;
+	min-height: 3rem;
+	padding: .3rem .8rem .3rem .4rem;
+	border: 0;
+	border-radius: .8rem;
+	background: rgb(43 16 38 / .5);
+	color: #fff;
+	font-size: 1rem;
+	font-weight: 700;
+	line-height: 1.1;
+	cursor: pointer;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-tap-highlight-color: transparent;
+	touch-action: manipulation;
+}
+.soil button:disabled { cursor: default; }
+.soil button[aria-disabled=true] { opacity: .45; }
+@media (hover: hover) { .soil button:enabled:hover { background: rgb(43 16 38 / .75); } }
+.soil button.down:enabled, .soil button[aria-pressed=true]:enabled, .soil button[aria-pressed=true]:disabled { background: var(--pin); color: var(--ink); }
+kbd {
+	min-width: 2.2rem;
+	padding: .38rem .5rem;
+	border-radius: .5rem;
+	background: #fff;
+	color: var(--ink);
+	box-shadow: 0 3px 0 rgb(43 16 38 / .55);
+	text-align: center;
+}
+.down kbd { box-shadow: none; transform: translateY(3px); }
+.cast, .keys { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cast img { width: 3rem; height: 3rem; border-radius: .6rem; }
+.cast kbd { min-width: 0; padding: .15rem .5rem; }
+
+/* sheet */
+main { background: var(--sheet); padding: clamp(3.5rem, 8vw, 7rem) var(--pad); }
+main > * { max-width: var(--wide); margin-inline: auto; }
+.made { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 2rem clamp(2rem, 5vw, 5rem); align-items: center; }
+.made div { display: grid; gap: 1.25rem; }
+pre { margin: 0; overflow-x: auto; padding: 1.1rem 1.3rem; border-radius: .5rem; background: var(--ink); color: #fff; font: 500 .95rem/1.7 ui-monospace, Menlo, Consolas, monospace; tab-size: 4; }
+.command { color: var(--pin); white-space: pre-wrap; }
+.films { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(2rem, 4vw, 3.5rem) clamp(1.25rem, 2.5vw, 2.25rem); margin-top: clamp(4rem, 9vw, 8rem); }
+figure { margin: 0; display: grid; align-content: start; gap: 1.1rem; }
+figure:first-child { grid-column: 1 / -1; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: end; gap: clamp(1.25rem, 2.5vw, 2.25rem); }
+figure:first-child h3 { font-size: clamp(1.75rem, 3.2vw, 2.5rem); }
+figcaption { display: grid; gap: .5rem; }
+video { width: 100%; aspect-ratio: 16 / 9; border: 4px solid var(--ink); border-radius: 1rem; background: var(--sky); }
+
+/* below ground */
+footer { padding: clamp(3.5rem, 8vw, 6.5rem) var(--pad) 2.5rem; background: linear-gradient(var(--deep), var(--ink)); color: #fff; }
+footer > * { max-width: var(--wide); margin-inline: auto; }
+.take { display: grid; gap: 1.4rem; }
+.take p { font-size: 1.1875rem; }
+.links { display: flex; flex-wrap: wrap; gap: .8rem 1.75rem; align-items: center; font-weight: 700; }
+.links .button { padding: .75em 1.35em; border-radius: 1em; background: var(--pin); color: var(--ink); font-size: 1.1875rem; font-weight: 800; text-decoration: none; }
+.links .button:hover { background: #ffd566; }
+.small { display: grid; gap: .5rem; margin-top: clamp(3rem, 7vw, 5rem); color: #e2cfda; font-size: 1rem; }
+
+@media (max-width: 64rem) {
+	header { grid-template-columns: 1fr auto; }
+	header p { grid-column: 1 / -1; }
+	.language { grid-area: 1 / 2; align-self: center; }
+}
+@media (max-width: 48rem) {
+	.made, .films, figure:first-child { grid-template-columns: minmax(0, 1fr); }
+	h1 svg { width: min(13.5rem, 52vw); }
+	.made img { max-width: 22rem; margin: 0 auto; width: 100%; }
+	.start button { font-size: 1.2rem; }
+	/* Thumbs: walking on the left, jumping and hitting on the right, the rest below. */
+	.soil { padding-inline: .75rem; }
+	.soil fieldset { display: grid; gap: .9rem; }
+	.cast, .keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
+	.keys { grid-template-columns: repeat(20, minmax(0, 1fr)); }
+	.soil button { flex-direction: column; justify-content: center; gap: .3rem; padding: .4rem .1rem; font-size: .9375rem; text-align: center; }
+	.keys button { grid-column: span 5; touch-action: none; }
+	.keys .main { grid-column: span 4; min-height: 4.75rem; }
+	.cast kbd { display: none; }
+	kbd { padding: .25rem .4rem; min-width: 1.9rem; }
+}
+/* No keyboard in sight: the arrows stay as signs, the names of the other keys go. */
+@media (hover: none) and (pointer: coarse) {
+	kbd:not(.sign) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+	h1 .wave { animation: none; }
+}

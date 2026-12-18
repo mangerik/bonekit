@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Bonekit: karakter vektor yang bergerak, untuk Godot 4</title>
+	<meta name="description" content="Gambar karakter sebagai SVG, tandai sendinya di file teks, dan dapatkan scene Godot yang bisa berjalan, melompat, dan bertarung. Coba empat karakter di browser.">
+	<!-- The browser itself refuses everything that does not come from this site. -->
+	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' blob: data:; style-src 'self'; connect-src 'self' blob: data:">
+	<meta name="theme-color" content="#62b1c5">
+	<meta property="og:title" content="Bonekit: karakter vektor yang bergerak, untuk Godot 4">
+	<meta property="og:description" content="Gambar karakter sebagai SVG, tandai sendinya di file teks, dan dapatkan scene Godot yang bisa berjalan, melompat, dan bertarung. Coba empat karakter di browser.">
+	<link rel="icon" href="../icon.svg">
+	<link rel="alternate" hreflang="en" href="../">
+	<link rel="stylesheet" href="../style.css">
+	<script src="../page.js" defer></script>
+</head>
+<body>
+	<header>
+		<h1>
+			<svg viewBox="-12 -12 424 84" role="img" aria-label="Bonekit" xmlns="http://www.w3.org/2000/svg">
+				<g fill="none" stroke="#2b1026" stroke-width="19" stroke-linecap="round" stroke-linejoin="round">
+					<path d="M5 0v60M5 0h16a14.5 14.5 0 0 1 0 29H5M5 29h21a15.5 15.5 0 0 1 0 31H5"/>
+					<ellipse cx="91" cy="30" rx="25" ry="30"/>
+					<path d="M142 60V0l38 60V0M214 0v60M214 0h34M214 30h28M214 60h34"/>
+					<path d="M281 0v60M284 37l31 23"/>
+					<path d="M347 0v60M372 0h40M392 0v60"/>
+				</g>
+				<g class="wave"><path d="M284 35 316 2" fill="none" stroke="#2b1026" stroke-width="19" stroke-linecap="round"/></g>
+				<g fill="#ffc53d"><circle cx="5" cy="0" r="4.5"/><circle cx="5" cy="29" r="4.5"/><circle cx="5" cy="60" r="4.5"/><circle cx="142" cy="0" r="4.5"/><circle cx="180" cy="60" r="4.5"/><circle cx="214" cy="30" r="4.5"/><circle cx="282" cy="36" r="4.5"/><circle cx="392" cy="0" r="4.5"/></g>
+			</svg>
+		</h1>
+		<p>Bonekit mengubah karakter yang kamu gambar sebagai SVG menjadi karakter yang berjalan, melompat, dan bertarung di Godot&nbsp;4. Kamu menandai sendinya di satu file teks, lalu satu perintah membuat scene yang siap dimainkan.</p>
+		<a class="language" href="../" lang="en" hreflang="en">English</a>
+	</header>
+
+	<section id="stage" data-wasm="@WASM@" data-pck="@PCK@" aria-label="Demo yang bisa dimainkan">
+		<div class="view">
+			<img src="../media/poster.webp" width="1920" height="738" alt="Oren si kucing, Kirana si petualang, boneka latihan, dan Gupala penjaga candi di depan gunung api">
+			<canvas id="game" role="application" aria-label="Demo yang bisa dimainkan. Tombolnya ada di bawah."></canvas>
+			<div class="start">
+				<button type="button" data-loading="Memuat" data-failed="Demo gagal dimuat. Periksa koneksi, lalu coba lagi." data-old="Browser ini tidak bisa menjalankan demo. Demo butuh WebGL 2 dan WebAssembly, yang ada di Chrome, Firefox, dan Safari versi terbaru."><i></i><span>Mainkan di sini<small>Unduhan @MB@ MB</small></span></button>
+				<div role="alert"></div>
+				<noscript>Demo ini butuh JavaScript.</noscript>
+			</div>
+		</div>
+		<div class="soil">
+			<fieldset disabled aria-label="Kendali demo">
+				<div class="cast" role="group" aria-label="Karakter">
+					<button type="button" data-code="Digit1" data-key="1" data-own="Melambai" aria-pressed="true"><img src="../media/face-kirana.webp" width="144" height="144" alt=""><kbd>1</kbd> Kirana</button>
+					<button type="button" data-code="Digit2" data-key="2" aria-pressed="false"><img src="../media/face-oren.webp" width="144" height="144" alt=""><kbd>2</kbd> Oren</button>
+					<button type="button" data-code="Digit3" data-key="3" data-own="Meraung" aria-pressed="false"><img src="../media/face-gupala.webp" width="144" height="144" alt=""><kbd>3</kbd> Gupala</button>
+					<button type="button" data-code="Digit4" data-key="4" data-own="Bersorak" aria-pressed="false"><img src="../media/face-raka.webp" width="144" height="144" alt=""><kbd>4</kbd> Raka</button>
+				</div>
+				<div class="keys" role="group" aria-label="Gerakan">
+					<button type="button" class="main" data-code="ArrowLeft" data-key="ArrowLeft"><kbd class="sign">←</kbd> Kiri</button>
+					<button type="button" class="main" data-code="ArrowRight" data-key="ArrowRight"><kbd class="sign">→</kbd> Kanan</button>
+					<button type="button" class="main" data-code="ShiftLeft" data-key="Shift"><kbd>Shift</kbd> Lari</button>
+					<button type="button" class="main" data-code="Space" data-key=" "><kbd>Spasi</kbd> Lompat</button>
+					<button type="button" class="main" data-code="KeyX" data-key="x"><kbd>X</kbd> Serang</button>
+					<button type="button" data-code="KeyC" data-key="c"><kbd>C</kbd> Kena</button>
+					<button type="button" data-code="KeyV" data-key="v"><kbd>V</kbd> Jatuh, bangun</button>
+					<button type="button" data-code="KeyB" data-key="b" data-none="Tidak ada"><kbd>B</kbd> <span>Melambai</span></button>
+					<button type="button" data-code="KeyZ" data-key="z"><kbd>Z</kbd> Dekati</button>
+				</div>
+			</fieldset>
+		</div>
+	</section>
+
+	<main>
+		<section class="made">
+			<img src="../media/parts.webp" width="1010" height="1010" loading="lazy" alt="Gambar Kirana yang dibongkar: kepala, rambut, ikat kepala, lengan, kaki, keranjang, lentera, dan tongkat, dengan pin kuning di setiap sendi">
+			<div>
+				<h2>Kamu menggambar bagiannya dan menentukan di mana ia menekuk</h2>
+				<p>Ini Kirana yang dibongkar. Ia satu file SVG dengan nama di setiap bagian, dan setiap pin kuning adalah satu baris di file teks.</p>
+				<pre><code>hips  = ["root",  [424, 526]]
+chest = ["hips",  [428, 470]]
+neck  = ["chest", [440, 396]]
+head  = ["neck",  [444, 362]]</code></pre>
+				<p>Lalu satu perintah membuatnya jadi.</p>
+				<pre class="command"><code>bonekit build kirana -o mygame/characters</code></pre>
+				<p>Gerakan jalan, lari, lompat, serang, jatuh, dan garis tepi gelapnya langsung tersedia. Rambut yang berayun, wajah yang hidup, dan pose khasnya tinggal ditambah di file yang sama.</p>
+			</div>
+		</section>
+
+		<section class="films" aria-label="Yang bisa dilakukan karakter Bonekit">
+			<figure>
+				<video src="../media/duel.mp4" poster="../media/duel.webp" width="864" height="486" muted loop playsinline controls preload="none" aria-label="Kirana dan Gupala bertarung, lalu Gupala jatuh"></video>
+				<figcaption><h3>Serangan yang kena</h3><p>Area serang menyala sendiri saat senjata diayunkan. Yang terkena akan tersentak, jatuh, lalu bangun lagi.</p></figcaption>
+			</figure>
+			<figure>
+				<video src="../media/zoom.mp4" poster="../media/zoom.webp" width="864" height="486" muted loop playsinline controls preload="none" aria-label="Kamera mendekati wajah Kirana sampai matanya memenuhi layar"></video>
+				<figcaption><h3>Tajam di ukuran apa pun</h3><p>Karakternya poligon, bukan gambar, jadi diperbesar delapan kali pun tetap tajam.</p></figcaption>
+			</figure>
+			<figure>
+				<video src="../media/oren.mp4" poster="../media/oren.webp" width="864" height="486" muted loop playsinline controls preload="none" aria-label="Oren si kucing berjalan, berlari, melompat, dan menyerang"></video>
+				<figcaption><h3>Empat kaki juga bisa</h3><p>Langkahnya mengikuti jarak yang ditempuh, jadi telapaknya tidak tergelincir di tanah.</p></figcaption>
+			</figure>
+			<figure>
+				<video src="../media/raka.mp4" poster="../media/raka.webp" width="864" height="486" muted loop playsinline controls preload="none" aria-label="Raka berlari, memukul boneka latihan, melompat, dan bersorak"></video>
+				<figcaption><h3>Gerakan khas sendiri</h3><p>Raka bersorak, Kirana melambai, dan Gupala meraung. Kamu menambah klip dengan menuliskan pose-posenya.</p></figcaption>
+			</figure>
+		</section>
+	</main>
+
+	<footer>
+		<section class="take">
+			<h2>Pasang di game kamu</h2>
+			<p>Kamu butuh Godot 4.7 atau lebih baru dan program Bonekit untuk macOS, Windows, atau Linux. Panduan mulai cepat mengantar dari unduhan sampai karaktermu sendiri tampil di layar.</p>
+			<div class="links">
+				<a class="button" href="https://github.com/mangerik/bonekit/blob/main/README.id.md#mulai-cepat">Buka mulai cepat</a>
+				<a href="https://github.com/mangerik/bonekit/releases">Unduh dari halaman rilis</a>
+				<a href="https://github.com/mangerik/bonekit/blob/main/docs/id/guide.md">Baca panduan</a>
+				<a href="https://github.com/mangerik/bonekit">Lihat kode sumber</a>
+			</div>
+		</section>
+		<div class="small">
+			<p>Kodenya bebas dipakai dengan lisensi MIT atau Apache 2.0. Keempat karakternya adalah gambar dan tidak termasuk di dalamnya; lisensinya belum diputuskan.</p>
+			<p>Halaman ini tidak menghitung pengunjung dan tidak memuat apa pun dari situs lain. Bonekit berdiri sendiri dan tidak terafiliasi dengan Godot maupun Rive.</p>
+		</div>
+	</footer>
+</body>
+</html>

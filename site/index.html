@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Bonekit: vector characters that move, for Godot 4</title>
+	<meta name="description" content="Draw a character as SVG, mark its joints in a text file, and get a Godot scene that walks, jumps and fights. Try four characters in the browser.">
+	<!-- The browser itself refuses everything that does not come from this site. -->
+	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' blob: data:; style-src 'self'; connect-src 'self' blob: data:">
+	<meta name="theme-color" content="#62b1c5">
+	<meta property="og:title" content="Bonekit: vector characters that move, for Godot 4">
+	<meta property="og:description" content="Draw a character as SVG, mark its joints in a text file, and get a Godot scene that walks, jumps and fights. Try four characters in the browser.">
+	<link rel="icon" href="icon.svg">
+	<link rel="alternate" hreflang="id" href="id/">
+	<link rel="stylesheet" href="style.css">
+	<script src="page.js" defer></script>
+</head>
+<body>
+	<header>
+		<h1>
+			<svg viewBox="-12 -12 424 84" role="img" aria-label="Bonekit" xmlns="http://www.w3.org/2000/svg">
+				<g fill="none" stroke="#2b1026" stroke-width="19" stroke-linecap="round" stroke-linejoin="round">
+					<path d="M5 0v60M5 0h16a14.5 14.5 0 0 1 0 29H5M5 29h21a15.5 15.5 0 0 1 0 31H5"/>
+					<ellipse cx="91" cy="30" rx="25" ry="30"/>
+					<path d="M142 60V0l38 60V0M214 0v60M214 0h34M214 30h28M214 60h34"/>
+					<path d="M281 0v60M284 37l31 23"/>
+					<path d="M347 0v60M372 0h40M392 0v60"/>
+				</g>
+				<g class="wave"><path d="M284 35 316 2" fill="none" stroke="#2b1026" stroke-width="19" stroke-linecap="round"/></g>
+				<g fill="#ffc53d"><circle cx="5" cy="0" r="4.5"/><circle cx="5" cy="29" r="4.5"/><circle cx="5" cy="60" r="4.5"/><circle cx="142" cy="0" r="4.5"/><circle cx="180" cy="60" r="4.5"/><circle cx="214" cy="30" r="4.5"/><circle cx="282" cy="36" r="4.5"/><circle cx="392" cy="0" r="4.5"/></g>
+			</svg>
+		</h1>
+		<p>Bonekit turns a character you draw as SVG into one that walks, jumps and fights in Godot&nbsp;4. You mark its joints in one text file, and one command builds a scene that is ready to play.</p>
+		<a class="language" href="id/" lang="id" hreflang="id">Bahasa Indonesia</a>
+	</header>
+
+	<section id="stage" data-wasm="@WASM@" data-pck="@PCK@" aria-label="Playable demo">
+		<div class="view">
+			<img src="media/poster.webp" width="1920" height="738" alt="Oren the cat, Kirana the adventurer, a practice post and Gupala the temple guard in front of a volcano">
+			<canvas id="game" role="application" aria-label="Playable demo. The keys are on the buttons below."></canvas>
+			<div class="start">
+				<button type="button" data-loading="Loading" data-failed="The demo did not load. Check the connection and try again." data-old="This browser cannot run the demo. It needs WebGL 2 and WebAssembly, which current versions of Chrome, Firefox and Safari have."><i></i><span>Play with them here<small>@MB@ MB download</small></span></button>
+				<div role="alert"></div>
+				<noscript>The demo needs JavaScript.</noscript>
+			</div>
+		</div>
+		<div class="soil">
+			<fieldset disabled aria-label="Controls of the demo">
+				<div class="cast" role="group" aria-label="Characters">
+					<button type="button" data-code="Digit1" data-key="1" data-own="Wave" aria-pressed="true"><img src="media/face-kirana.webp" width="144" height="144" alt=""><kbd>1</kbd> Kirana</button>
+					<button type="button" data-code="Digit2" data-key="2" aria-pressed="false"><img src="media/face-oren.webp" width="144" height="144" alt=""><kbd>2</kbd> Oren</button>
+					<button type="button" data-code="Digit3" data-key="3" data-own="Roar" aria-pressed="false"><img src="media/face-gupala.webp" width="144" height="144" alt=""><kbd>3</kbd> Gupala</button>
+					<button type="button" data-code="Digit4" data-key="4" data-own="Cheer" aria-pressed="false"><img src="media/face-raka.webp" width="144" height="144" alt=""><kbd>4</kbd> Raka</button>
+				</div>
+				<div class="keys" role="group" aria-label="Moves">
+					<button type="button" class="main" data-code="ArrowLeft" data-key="ArrowLeft"><kbd class="sign">←</kbd> Left</button>
+					<button type="button" class="main" data-code="ArrowRight" data-key="ArrowRight"><kbd class="sign">→</kbd> Right</button>
+					<button type="button" class="main" data-code="ShiftLeft" data-key="Shift"><kbd>Shift</kbd> Run</button>
+					<button type="button" class="main" data-code="Space" data-key=" "><kbd>Space</kbd> Jump</button>
+					<button type="button" class="main" data-code="KeyX" data-key="x"><kbd>X</kbd> Attack</button>
+					<button type="button" data-code="KeyC" data-key="c"><kbd>C</kbd> Get hurt</button>
+					<button type="button" data-code="KeyV" data-key="v"><kbd>V</kbd> Fall, get up</button>
+					<button type="button" data-code="KeyB" data-key="b" data-none="No own move"><kbd>B</kbd> <span>Wave</span></button>
+					<button type="button" data-code="KeyZ" data-key="z"><kbd>Z</kbd> Close-up</button>
+				</div>
+			</fieldset>
+		</div>
+	</section>
+
+	<main>
+		<section class="made">
+			<img src="media/parts.webp" width="1010" height="1010" loading="lazy" alt="The drawing of Kirana taken apart: head, hair, headband, arm, leg, basket, lamp and staff, with a yellow pin on every joint">
+			<div>
+				<h2>You draw the parts and say where they bend</h2>
+				<p>This is Kirana, taken apart. She is one SVG file with a name on every part, and each yellow pin is one line in a text file.</p>
+				<pre><code>hips  = ["root",  [424, 526]]
+chest = ["hips",  [428, 470]]
+neck  = ["chest", [440, 396]]
+head  = ["neck",  [444, 362]]</code></pre>
+				<p>Then one command builds her.</p>
+				<pre class="command"><code>bonekit build kirana -o mygame/characters</code></pre>
+				<p>Walking, running, jumping, attacking, falling and the dark outline come with it. Swinging hair, a living face and poses of her own are more lines in the same file.</p>
+			</div>
+		</section>
+
+		<section class="films" aria-label="What Bonekit characters do">
+			<figure>
+				<video src="media/duel.mp4" poster="media/duel.webp" width="864" height="486" muted loop playsinline controls preload="none" aria-label="Kirana and Gupala fight, and Gupala falls"></video>
+				<figcaption><h3>Attacks that land</h3><p>The hit area switches itself on during the swing. Whoever is struck flinches, falls and gets up again.</p></figcaption>
+			</figure>
+			<figure>
+				<video src="media/zoom.mp4" poster="media/zoom.webp" width="864" height="486" muted loop playsinline controls preload="none" aria-label="The camera moves up to the face of Kirana until her eyes fill the picture"></video>
+				<figcaption><h3>Sharp at any size</h3><p>Characters are polygons, not pictures, so eight times closer is still crisp.</p></figcaption>
+			</figure>
+			<figure>
+				<video src="media/oren.mp4" poster="media/oren.webp" width="864" height="486" muted loop playsinline controls preload="none" aria-label="Oren the cat walks, runs, jumps and attacks"></video>
+				<figcaption><h3>Four legs work too</h3><p>Steps follow the distance covered, so paws do not slide over the ground.</p></figcaption>
+			</figure>
+			<figure>
+				<video src="media/raka.mp4" poster="media/raka.webp" width="864" height="486" muted loop playsinline controls preload="none" aria-label="Raka runs, strikes a practice post, jumps and cheers"></video>
+				<figcaption><h3>Moves of their own</h3><p>Raka cheers, Kirana waves and Gupala roars. You add a clip by writing down its poses.</p></figcaption>
+			</figure>
+		</section>
+	</main>
+
+	<footer>
+		<section class="take">
+			<h2>Put one in your game</h2>
+			<p>You need Godot 4.7 or newer and the Bonekit program for macOS, Windows or Linux. The quick start takes you from the download to your own character on the screen.</p>
+			<div class="links">
+				<a class="button" href="https://github.com/mangerik/bonekit#quick-start">Open the quick start</a>
+				<a href="https://github.com/mangerik/bonekit/releases">Download from the releases page</a>
+				<a href="https://github.com/mangerik/bonekit/blob/main/docs/guide.md">Read the guide</a>
+				<a href="https://github.com/mangerik/bonekit">See the source</a>
+			</div>
+		</section>
+		<div class="small">
+			<p>The code is free to use under the MIT licence or Apache 2.0. The four characters are drawings and not covered by it; their licence is still to be decided.</p>
+			<p>This page counts nobody and loads nothing from other sites. Bonekit is independent and not affiliated with Godot or Rive.</p>
+		</div>
+	</footer>
+</body>
+</html>
