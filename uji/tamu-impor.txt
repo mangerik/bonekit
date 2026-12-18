@@ -1,5 +1,5 @@
 extends SceneTree
-# Walks every imported character file. Only the script interface is used.
+# Every imported character file walks and strikes. Only the script interface is used.
 
 
 func _initialize() -> void:
@@ -8,14 +8,17 @@ func _initialize() -> void:
 	shape.shape = WorldBoundaryShape2D.new()
 	ground.add_child(shape)
 	root.add_child(ground)
-	for file in DirAccess.get_files_at("res://karakter"):
-		if not file.ends_with(".bonekit"):
+	for id in DirAccess.get_directories_at("res://karakter"):
+		if id == "runtime":
 			continue
-		var who = load("res://karakter/" + file).instantiate()
+		var who = load("res://karakter/%s/%s.bonekit" % [id, id]).instantiate()
 		root.add_child(who)
 		who.move(1.0)
 		for i in 60:
 			await physics_frame
-		print("GUEST OK" if who.state() == &"walk" and who.position.x > 50.0 else "GUEST BAD %s %s" % [file, who.state()])
+		var walked: bool = who.state() == &"walk" and who.position.x > 50.0
+		who.attack()
+		await physics_frame
+		print("GUEST OK" if walked and who.state() == &"attack" else "GUEST BAD %s %s" % [id, who.state()])
 		who.free()
 	quit()

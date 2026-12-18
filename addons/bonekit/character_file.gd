@@ -318,11 +318,12 @@ func _build_face() -> void:
 			brow = cast.get_path_to(brow), turn = e.turn, tilt = e.tilt})
 	for p: Dictionary in data.parts:
 		depth[cast.get_path_to(_pinned(f, p.name, _vector(p.at), head_at, p.name))] = _vector(p.depth)
-	cast.face = {node = cast.get_path_to(f), bone = cast.get_path_to(bones[data.bone]), depth = depth, eyes = eyes,
+	var face := {node = cast.get_path_to(f), bone = cast.get_path_to(bones[data.bone]), depth = depth, eyes = eyes,
 		eye_travel = _vector(data.eye_travel)}
 	for id in ["mouth_open", "mouth_closed"]:
 		if data.has(id):
-			cast.face[id] = cast.get_path_to(f.get_node(data[id]))
+			face[id] = cast.get_path_to(f.get_node(data[id]))
+	cast.face = face
 
 
 func _build_effects(holder: Node2D) -> void:
@@ -339,11 +340,14 @@ func _build_effects(holder: Node2D) -> void:
 
 # --- animation ---------------------------------------------------------------
 
+## Whole dictionaries are handed over at the end: in the editor the character script does not run, and forgets what is
+## put into its own empty ones.
 func _build_animation() -> void:
 	var channels := {}
+	var shows := {}
 	for c: Dictionary in head.channels:
 		if c.kind == "part":
-			_build_switch(c.target, c.rest)
+			shows[c.target] = {nodes = _switch(c.target, c.rest > 0.5), rest = c.rest}
 		var node: Node = {part = cast, bone = bones.get(c.target), leg = _rig.get_node_or_null("Feet/" + c.target), face = cast}[c.kind]
 		c.node = cast.get_path_to(node)
 		if c.kind == "face":
@@ -351,6 +355,8 @@ func _build_animation() -> void:
 		c.origin = node.position if c.property == "position" else null
 		channels[c.name] = c
 	var lib := AnimationLibrary.new()
+	var actions := {}
+	var moved := {}        # channel -> [node, property], for the ones that one-shots change
 	for data: Dictionary in head.clips:
 		lib.add_animation(data.name, _animation(data, channels))
 		if not data.has("action"):
@@ -359,9 +365,12 @@ func _build_animation() -> void:
 		if a.has("hit"):
 			a.hit = Rect2(a.hit[0], a.hit[1], a.hit[2], a.hit[3])
 		a.tracks = data.tracks.map(func(t): return t.channel)
-		cast.actions[data.name] = a
+		actions[data.name] = a
 		for id: String in a.tracks.filter(func(t): return channels[t].kind != "part"):
-			cast.channels[id] = [channels[id].node, StringName(channels[id].property)]
+			moved[id] = [channels[id].node, StringName(channels[id].property)]
+	cast.shows = shows
+	cast.actions = actions
+	cast.channels = moved
 	cast.crouch_time = lib.get_animation("crouch").length
 	var player := AnimationPlayer.new()
 	_add(cast, player, "AnimationPlayer")
@@ -374,15 +383,15 @@ func _build_animation() -> void:
 	tree.tree_root = _states()
 
 
-## A part that clips show and hide: every node it is drawn with.
-func _build_switch(part: String, rest: float) -> void:
+## Every node that draws a part which clips show and hide.
+func _switch(part: String, shown: bool) -> Array:
 	var nodes := []
 	for path in ["Rig/Skin/" + part, "Rig/Skin/" + part + "_line", "Rig/Skin/Face/" + part,
 			"Rig/Skin/Face/eye_" + part, "Rig/Skin/Face/brow_" + part]:
 		if cast.has_node(path):
 			nodes.append(NodePath(path))
-			cast.get_node(path).visible = rest > 0.5
-	cast.shows[part] = {nodes = nodes, rest = rest}
+			cast.get_node(path).visible = shown
+	return nodes
 
 
 ## The AnimationTree clips key every channel, so blends never inherit a stale pose. One-shots key only what they change.

@@ -417,18 +417,23 @@ func _fresh_project() -> void:
 	var folder := OS.get_cache_dir().path_join("karakter-cek/kosong")
 	_copy("res://karakter", folder + "/karakter")
 	FileAccess.open(folder + "/project.godot", FileAccess.WRITE).store_string("config_version=5\n")
-	FileAccess.open(folder + "/tamu.gd", FileAccess.WRITE).store_string(FileAccess.get_file_as_string("res://uji/tamu.txt"))
 	_godot(["--path", folder, "--import"])
+	_games(folder, ".scn")
+	_wipe(folder)
+
+
+## Plays two small games with Kirana and Oren in a project that holds them as files with this ending.
+func _games(folder: String, ending: String) -> void:
+	FileAccess.open(folder + "/tamu.gd", FileAccess.WRITE).store_string(FileAccess.get_file_as_string("res://uji/tamu.txt").replace(".scn", ending))
 	var r := _godot(["--path", folder, "--fixed-fps", "60", "-s", "tamu.gd"])
 	_expect("GUEST OK" in r[1] and not "SCRIPT ERROR" in r[1], "a game script drives both characters in a fresh empty project", r[1])
 	# The two example scripts, taken from the guide as they are printed there.
 	for block in FileAccess.get_file_as_string("res://CARA-PAKAI.md").split("```gdscript\n").slice(1):
 		var code := block.get_slice("```", 0)
 		FileAccess.open(folder + "/" + code.get_slice("\n", 0).trim_prefix("# "), FileAccess.WRITE).store_string(code)
-	FileAccess.open(folder + "/contoh.gd", FileAccess.WRITE).store_string(FileAccess.get_file_as_string("res://uji/contoh.txt"))
+	FileAccess.open(folder + "/contoh.gd", FileAccess.WRITE).store_string(FileAccess.get_file_as_string("res://uji/contoh.txt").replace(".scn", ending))
 	r = _godot(["--path", folder, "--fixed-fps", "60", "-s", "contoh.gd"])
 	_expect("EXAMPLE OK" in r[1] and not "SCRIPT ERROR" in r[1], "the example scripts printed in CARA-PAKAI.md work there", r[1])
-	_wipe(folder)
 
 
 ## Puts character files and the addon into an empty project, lets the editor import them, and walks each one there.
@@ -437,13 +442,16 @@ func _fresh_import(paths: PackedStringArray) -> void:
 	_copy("res://karakter/runtime", folder + "/karakter/runtime")
 	_copy("res://addons/bonekit", folder + "/addons/bonekit")
 	for path in paths:
-		DirAccess.copy_absolute(path, folder + "/karakter/" + path.get_file())
+		var id := path.get_file().get_basename()
+		DirAccess.make_dir_recursive_absolute(folder + "/karakter/" + id)
+		DirAccess.copy_absolute(path, "%s/karakter/%s/%s.bonekit" % [folder, id, id])
 	FileAccess.open(folder + "/project.godot", FileAccess.WRITE).store_string(
 		"config_version=5\n[editor_plugins]\nenabled=PackedStringArray(\"res://addons/bonekit/plugin.cfg\")\n")
-	FileAccess.open(folder + "/tamu.gd", FileAccess.WRITE).store_string(FileAccess.get_file_as_string("res://uji/tamu-impor.txt"))
+	FileAccess.open(folder + "/impor.gd", FileAccess.WRITE).store_string(FileAccess.get_file_as_string("res://uji/tamu-impor.txt"))
 	var i := _godot(["--path", folder, "--import"])
-	var r := _godot(["--path", folder, "--fixed-fps", "60", "-s", "tamu.gd"])
-	_expect(r[1].count("GUEST OK") == paths.size() and not "SCRIPT ERROR" in r[1], "a fresh empty project imports the character files and walks them", i[1] + r[1])
+	var r := _godot(["--path", folder, "--fixed-fps", "60", "-s", "impor.gd"])
+	_expect(r[1].count("GUEST OK") == paths.size() and not "SCRIPT ERROR" in r[1], "a fresh empty project imports the character files, which walk and strike there", i[1] + r[1])
+	_games(folder, ".bonekit")
 	_wipe(folder)
 
 

@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/.." || exit 1
 G="${GODOT:-/opt/homebrew/bin/godot}"
 # Characters that passed once. They stay in this list for good.
-CAST="_contoh kirana"
+CAST="_contoh kirana oren"
 OUT=target/uji
 fail() { echo "RUST CHECK FAILED: $1"; exit 1; }
 
@@ -25,6 +25,13 @@ files=
 for id in $CAST; do
 	target/release/bonekit build "sumber/$id" -o "$OUT/$id.bonekit" || fail "$id does not build"
 	target/release/bonekit build "sumber/$id" -o "$OUT/again" >/dev/null && cmp "$OUT/$id.bonekit" "$OUT/again" || fail "$id differs between two builds"
+	files="$files $PWD/$OUT/$id.bonekit"
+done
+# Folders from version 1 of the tool still work: converted, then built as they are.
+for id in kirana_v1 oren_v1; do
+	mkdir -p "$OUT/v1/$id" && cp "uji/v1/$id/drawing.svg" "$OUT/v1/$id/"
+	"$G" --headless --path . -s alat/ke_toml.gd -- "uji/v1/$id/character.cfg" "$OUT/v1/$id/character.toml" >"$OUT/log" 2>&1 || { cat "$OUT/log"; fail "$id cannot be converted"; }
+	target/release/bonekit build "$OUT/v1/$id" -o "$OUT/$id.bonekit" || fail "$id does not build"
 	files="$files $PWD/$OUT/$id.bonekit"
 done
 
