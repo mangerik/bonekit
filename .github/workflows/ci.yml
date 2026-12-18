@@ -33,3 +33,7 @@ jobs:
           echo "GODOT=$RUNNER_TEMP/$name" >> "$GITHUB_ENV"
       # Rebuilds the .scn files in the checkout; they are left there and not compared.
       - run: uji/cek.sh
+      - name: Compare the reference data with the tagged prototype
+        run: |
+          git fetch --depth 1 origin tag prototype-v2
+          uji/acuan.sh

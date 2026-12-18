@@ -1,0 +1,462 @@
+# tulang: nama induk x y
+tulang root - 0.000 0.000
+tulang hips root -2.000 -160.000
+tulang chest hips 0.000 -78.000
+tulang neck chest 54.000 -144.000
+tulang head neck 18.000 4.000
+tulang jaw head -8.000 13.000
+tulang ant1 head -52.000 0.000
+tulang pk1 chest -98.000 -230.000
+tulang pk2 pk1 0.000 -48.000
+tulang pk3 pk2 0.000 -54.000
+tulang fl1 hips 49.000 -20.000
+tulang fl2 fl1 0.000 40.000
+tulang fl3 fl2 0.000 42.000
+tulang an_u chest -112.000 -170.000
+tulang an_l an_u -6.000 120.000
+tulang an_h an_l 0.000 108.000
+tulang gada an_h 0.000 54.000
+tulang af_u chest 103.000 -176.000
+tulang af_l af_u -6.000 120.000
+tulang af_h af_l 0.000 108.000
+tulang ln_u hips -48.000 5.000
+tulang ln_l ln_u 8.000 59.000
+tulang ln_f ln_l -12.000 51.000
+tulang lf_u hips 48.000 -1.000
+tulang lf_l lf_u 8.000 59.000
+tulang lf_f lf_l -12.000 51.000
+# setelan: alamat nilai
+built_size 1.140
+walk_speed 174.764
+run_speed 656.682
+jump_speed 820.000
+gravity 1.000
+crouch_time 0.220
+gaits.run.cycle 0.620
+gaits.run.duty 0.420
+gaits.run.loops 4.000
+gaits.run.stride 150.000
+gaits.walk.cycle 1.060
+gaits.walk.duty 0.640
+gaits.walk.loops 4.000
+gaits.walk.stride 104.000
+actions.attack.active[0] 0.430
+actions.attack.active[1] 0.550
+actions.attack.air false
+actions.attack.fade_in 0.060
+actions.attack.fade_out 0.120
+actions.attack.hit 120.000 -520.000 460.000 520.000
+actions.attack.hold false
+actions.attack.tracks[0] root.scale
+actions.attack.tracks[1] hips.pos
+actions.attack.tracks[2] hips
+actions.attack.tracks[3] chest
+actions.attack.tracks[4] head
+actions.attack.tracks[5] an_u
+actions.attack.tracks[6] an_l
+actions.attack.tracks[7] an_h
+actions.attack.tracks[8] af_u
+actions.attack.tracks[9] af_l
+actions.attack.tracks[10] ln.foot
+actions.attack.tracks[11] lf.foot
+actions.attack.tracks[12] lf.roll
+actions.attack.tracks[13] look
+actions.attack.tracks[14] lid
+actions.attack.tracks[15] brow
+actions.attack.tracks[16] mouth
+actions.attack.tracks[17] neck
+actions.attack.tracks[18] gada
+actions.attack.tracks[19] ln.roll
+actions.attack.tracks[20] bara.show
+actions.attack.tracks[21] jaw.pos
+actions.attack_air.active[0] 0.190
+actions.attack_air.active[1] 0.360
+actions.attack_air.air true
+actions.attack_air.fade_in 0.060
+actions.attack_air.fade_out 0.150
+actions.attack_air.hit 80.000 -530.000 420.000 560.000
+actions.attack_air.hold false
+actions.attack_air.tracks[0] hips
+actions.attack_air.tracks[1] chest
+actions.attack_air.tracks[2] head
+actions.attack_air.tracks[3] an_u
+actions.attack_air.tracks[4] an_l
+actions.attack_air.tracks[5] af_u
+actions.attack_air.tracks[6] af_l
+actions.attack_air.tracks[7] ln.foot
+actions.attack_air.tracks[8] lf.foot
+actions.attack_air.tracks[9] ln.roll
+actions.attack_air.tracks[10] lf.roll
+actions.attack_air.tracks[11] look
+actions.attack_air.tracks[12] lid
+actions.attack_air.tracks[13] brow
+actions.attack_air.tracks[14] mouth
+actions.attack_air.tracks[15] gada
+actions.attack_air.tracks[16] bara.show
+actions.attack_air.tracks[17] jaw.pos
+actions.attack_air.tracks[18] neck
+actions.defeated.air false
+actions.defeated.fade_in 0.050
+actions.defeated.fade_out 0.150
+actions.defeated.hold true
+actions.defeated.tracks[0] root.scale
+actions.defeated.tracks[1] hips.pos
+actions.defeated.tracks[2] hips
+actions.defeated.tracks[3] chest
+actions.defeated.tracks[4] neck
+actions.defeated.tracks[5] head
+actions.defeated.tracks[6] an_u
+actions.defeated.tracks[7] an_l
+actions.defeated.tracks[8] an_h
+actions.defeated.tracks[9] af_u
+actions.defeated.tracks[10] af_l
+actions.defeated.tracks[11] ln.foot
+actions.defeated.tracks[12] lf.foot
+actions.defeated.tracks[13] ln.roll
+actions.defeated.tracks[14] lf.roll
+actions.defeated.tracks[15] look
+actions.defeated.tracks[16] lid
+actions.defeated.tracks[17] lid_bend
+actions.defeated.tracks[18] brow
+actions.defeated.tracks[19] mouth
+actions.defeated.tracks[20] gada
+actions.defeated.tracks[21] bara.show
+actions.defeated.tracks[22] jaw.pos
+actions.defeated.tracks[23] mulut.show
+actions.defeated.tracks[24] mulut_sakit.show
+actions.defeated.tracks[25] mulut_lemas.show
+actions.defeated.tracks[26] pk1
+actions.defeated.tracks[27] pk2
+actions.defeated.tracks[28] pk3
+actions.get_up.air false
+actions.get_up.fade_in 0.050
+actions.get_up.fade_out 0.150
+actions.get_up.hold false
+actions.get_up.tracks[0] root.scale
+actions.get_up.tracks[1] hips.pos
+actions.get_up.tracks[2] hips
+actions.get_up.tracks[3] chest
+actions.get_up.tracks[4] neck
+actions.get_up.tracks[5] head
+actions.get_up.tracks[6] an_u
+actions.get_up.tracks[7] an_l
+actions.get_up.tracks[8] af_u
+actions.get_up.tracks[9] af_l
+actions.get_up.tracks[10] ln.foot
+actions.get_up.tracks[11] lf.foot
+actions.get_up.tracks[12] ln.roll
+actions.get_up.tracks[13] lf.roll
+actions.get_up.tracks[14] look
+actions.get_up.tracks[15] lid
+actions.get_up.tracks[16] lid_bend
+actions.get_up.tracks[17] brow
+actions.get_up.tracks[18] mouth
+actions.get_up.tracks[19] an_h
+actions.get_up.tracks[20] gada
+actions.get_up.tracks[21] mulut.show
+actions.get_up.tracks[22] mulut_lemas.show
+actions.get_up.tracks[23] mulut_sakit.show
+actions.get_up.tracks[24] jaw.pos
+actions.hurt.air false
+actions.hurt.fade_in 0.030
+actions.hurt.fade_out 0.150
+actions.hurt.hold false
+actions.hurt.tracks[0] root.scale
+actions.hurt.tracks[1] hips.pos
+actions.hurt.tracks[2] hips
+actions.hurt.tracks[3] chest
+actions.hurt.tracks[4] neck
+actions.hurt.tracks[5] head
+actions.hurt.tracks[6] an_u
+actions.hurt.tracks[7] an_l
+actions.hurt.tracks[8] af_u
+actions.hurt.tracks[9] af_l
+actions.hurt.tracks[10] lf.foot
+actions.hurt.tracks[11] ln.foot
+actions.hurt.tracks[12] ln.roll
+actions.hurt.tracks[13] look
+actions.hurt.tracks[14] lid
+actions.hurt.tracks[15] lid_bend
+actions.hurt.tracks[16] brow
+actions.hurt.tracks[17] mouth
+actions.hurt.tracks[18] gada
+actions.hurt.tracks[19] bara.show
+actions.hurt.tracks[20] jaw.pos
+actions.hurt.tracks[21] mulut.show
+actions.hurt.tracks[22] mulut_sakit.show
+actions.hurt.tracks[23] pk1
+actions.hurt.tracks[24] pk2
+actions.hurt.tracks[25] pk3
+actions.raung.air false
+actions.raung.fade_in 0.120
+actions.raung.fade_out 0.200
+actions.raung.hold false
+actions.raung.tracks[0] root.scale
+actions.raung.tracks[1] chest.scale
+actions.raung.tracks[2] hips.pos
+actions.raung.tracks[3] hips
+actions.raung.tracks[4] chest
+actions.raung.tracks[5] neck
+actions.raung.tracks[6] head
+actions.raung.tracks[7] an_u
+actions.raung.tracks[8] an_l
+actions.raung.tracks[9] an_h
+actions.raung.tracks[10] gada
+actions.raung.tracks[11] af_u
+actions.raung.tracks[12] af_l
+actions.raung.tracks[13] ln.foot
+actions.raung.tracks[14] lf.foot
+actions.raung.tracks[15] jaw.pos
+actions.raung.tracks[16] mouth
+actions.raung.tracks[17] mulut.show
+actions.raung.tracks[18] mulut_raung.show
+actions.raung.tracks[19] bara.show
+actions.raung.tracks[20] look
+actions.raung.tracks[21] lid
+actions.raung.tracks[22] brow
+actions.raung.tracks[23] pupil
+lower[0] ln.foot
+lower[1] ln.roll
+lower[2] ln.scale
+lower[3] lf.foot
+lower[4] lf.roll
+lower[5] lf.scale
+lower[6] hips.pos
+lower[7] hips
+lower[8] root.scale
+channels.af_l[0] Rig/Skel/root/hips/chest/af_u/af_l
+channels.af_l[1] rotation
+channels.af_u[0] Rig/Skel/root/hips/chest/af_u
+channels.af_u[1] rotation
+channels.an_h[0] Rig/Skel/root/hips/chest/an_u/an_l/an_h
+channels.an_h[1] rotation
+channels.an_l[0] Rig/Skel/root/hips/chest/an_u/an_l
+channels.an_l[1] rotation
+channels.an_u[0] Rig/Skel/root/hips/chest/an_u
+channels.an_u[1] rotation
+channels.brow[0] .
+channels.brow[1] brow
+channels.chest[0] Rig/Skel/root/hips/chest
+channels.chest[1] rotation
+channels.chest.scale[0] Rig/Skel/root/hips/chest
+channels.chest.scale[1] scale
+channels.gada[0] Rig/Skel/root/hips/chest/an_u/an_l/an_h/gada
+channels.gada[1] rotation
+channels.head[0] Rig/Skel/root/hips/chest/neck/head
+channels.head[1] rotation
+channels.hips[0] Rig/Skel/root/hips
+channels.hips[1] rotation
+channels.hips.pos[0] Rig/Skel/root/hips
+channels.hips.pos[1] position
+channels.jaw.pos[0] Rig/Skel/root/hips/chest/neck/head/jaw
+channels.jaw.pos[1] position
+channels.lf.foot[0] Rig/Feet/lf
+channels.lf.foot[1] position
+channels.lf.roll[0] Rig/Feet/lf
+channels.lf.roll[1] rotation
+channels.lid[0] .
+channels.lid[1] lid
+channels.lid_bend[0] .
+channels.lid_bend[1] lid_bend
+channels.ln.foot[0] Rig/Feet/ln
+channels.ln.foot[1] position
+channels.ln.roll[0] Rig/Feet/ln
+channels.ln.roll[1] rotation
+channels.look[0] .
+channels.look[1] look
+channels.mouth[0] .
+channels.mouth[1] mouth
+channels.neck[0] Rig/Skel/root/hips/chest/neck
+channels.neck[1] rotation
+channels.pk1[0] Rig/Skel/root/hips/chest/pk1
+channels.pk1[1] rotation
+channels.pk2[0] Rig/Skel/root/hips/chest/pk1/pk2
+channels.pk2[1] rotation
+channels.pk3[0] Rig/Skel/root/hips/chest/pk1/pk2/pk3
+channels.pk3[1] rotation
+channels.pupil[0] .
+channels.pupil[1] pupil
+channels.root.scale[0] Rig/Skel/root
+channels.root.scale[1] scale
+shows.bara.nodes[0] Rig/Skin/bara
+shows.bara.rest 0.000
+shows.mulut.nodes[0] Rig/Skin/Face/mulut
+shows.mulut.rest 1.000
+shows.mulut_lemas.nodes[0] Rig/Skin/Face/mulut_lemas
+shows.mulut_lemas.rest 0.000
+shows.mulut_raung.nodes[0] Rig/Skin/Face/mulut_raung
+shows.mulut_raung.rest 0.000
+shows.mulut_sakit.nodes[0] Rig/Skin/Face/mulut_sakit
+shows.mulut_sakit.rest 0.000
+effects[0].clips[0] attack
+effects[0].grow[0] 0.970
+effects[0].grow[1] 1.030
+effects[0].loop false
+effects[0].node Rig/Effects/ayun
+effects[0].start 0.385
+effects[0].step 0.027
+effects[0].turn[0] -6
+effects[0].turn[1] 8
+effects[1].clips[0] attack
+effects[1].grow[0] 1.000
+effects[1].grow[1] 1.000
+effects[1].loop false
+effects[1].node Rig/Effects/hantam
+effects[1].start 0.460
+effects[1].step 0.055
+effects[1].turn[0] 0.000
+effects[1].turn[1] 0.000
+effects[2].clips[0] attack_air
+effects[2].grow[0] 0.970
+effects[2].grow[1] 1.030
+effects[2].loop false
+effects[2].node Rig/Effects/ayun_udara
+effects[2].start 0.170
+effects[2].step 0.027
+effects[2].turn[0] 0
+effects[2].turn[1] 14
+effects[3].clips[0] hit
+effects[3].grow[0] 0.950
+effects[3].grow[1] 1.100
+effects[3].loop false
+effects[3].node Rig/Effects/pecah
+effects[3].start 0.000
+effects[3].step 0.045
+effects[3].turn[0] 0
+effects[3].turn[1] 10
+effects[4].clips[0] defeated
+effects[4].grow[0] 1.000
+effects[4].grow[1] 1.000
+effects[4].loop true
+effects[4].node Rig/Effects/pusing
+effects[4].start 1.100
+effects[4].step 0.100
+effects[4].turn[0] 0.000
+effects[4].turn[1] 0.000
+effects[5].clips[0] raung
+effects[5].grow[0] 1.000
+effects[5].grow[1] 1.000
+effects[5].loop false
+effects[5].node Rig/Effects/gema
+effects[5].start 0.600
+effects[5].step 0.070
+effects[5].turn[0] 0.000
+effects[5].turn[1] 0.000
+legs[0].bend -1.000
+legs[0].foot Rig/Skel/root/hips/ln_u/ln_l/ln_f
+legs[0].foot_vec 50.000 41.000
+legs[0].lower Rig/Skel/root/hips/ln_u/ln_l
+legs[0].lower_vec -12.000 51.000
+legs[0].name ln
+legs[0].run.heel 58.000
+legs[0].run.lift 60.000
+legs[0].run.phase 0.000
+legs[0].run.roll 38.000
+legs[0].run.toe 10.000
+legs[0].target Rig/Feet/ln
+legs[0].upper Rig/Skel/root/hips/ln_u
+legs[0].upper_vec 8.000 59.000
+legs[0].walk.heel 58.000
+legs[0].walk.lift 34.000
+legs[0].walk.phase 0.000
+legs[0].walk.roll 20.000
+legs[0].walk.toe 14.000
+legs[1].bend -1.000
+legs[1].foot Rig/Skel/root/hips/lf_u/lf_l/lf_f
+legs[1].foot_vec 50.000 41.000
+legs[1].lower Rig/Skel/root/hips/lf_u/lf_l
+legs[1].lower_vec -12.000 51.000
+legs[1].name lf
+legs[1].run.heel 58.000
+legs[1].run.lift 60.000
+legs[1].run.phase 0.500
+legs[1].run.roll 38.000
+legs[1].run.toe 10.000
+legs[1].target Rig/Feet/lf
+legs[1].upper Rig/Skel/root/hips/lf_u
+legs[1].upper_vec 8.000 59.000
+legs[1].walk.heel 58.000
+legs[1].walk.lift 34.000
+legs[1].walk.phase 0.500
+legs[1].walk.roll 20.000
+legs[1].walk.toe 14.000
+springs[0].bones[0] Rig/Skel/root/hips/chest/neck/head/ant1
+springs[0].damping 5.000
+springs[0].drag 0.350
+springs[0].limit 0.600
+springs[0].stiffness 110.000
+springs[0].tips[0] 0.000 70.000
+springs[1].bones[0] Rig/Skel/root/hips/chest/pk1
+springs[1].bones[1] Rig/Skel/root/hips/chest/pk1/pk2
+springs[1].bones[2] Rig/Skel/root/hips/chest/pk1/pk2/pk3
+springs[1].damping 7.000
+springs[1].drag 0.400
+springs[1].limit 0.450
+springs[1].stiffness 190.000
+springs[1].tips[0] 0.000 -48.000
+springs[1].tips[1] 0.000 -54.000
+springs[1].tips[2] 0.000 -58.000
+springs[2].bones[0] Rig/Skel/root/hips/fl1
+springs[2].bones[1] Rig/Skel/root/hips/fl1/fl2
+springs[2].bones[2] Rig/Skel/root/hips/fl1/fl2/fl3
+springs[2].damping 8.000
+springs[2].drag 0.400
+springs[2].limit 0.500
+springs[2].stiffness 140.000
+springs[2].tips[0] 0.000 40.000
+springs[2].tips[1] 0.000 42.000
+springs[2].tips[2] 0.000 42.000
+face.bone Rig/Skel/root/hips/chest/neck/head
+face.depth.Rig/Skin/Face/brow_far 7.000 6.000
+face.depth.Rig/Skin/Face/brow_near 7.000 6.000
+face.depth.Rig/Skin/Face/eye_far 6.000 5.000
+face.depth.Rig/Skin/Face/eye_near 6.000 5.000
+face.depth.Rig/Skin/Face/hidung 14.000 9.000
+face.depth.Rig/Skin/Face/kumis 11.000 7.000
+face.depth.Rig/Skin/Face/mulut 9.000 5.000
+face.depth.Rig/Skin/Face/mulut_buka 9.000 5.000
+face.depth.Rig/Skin/Face/mulut_lemas 9.000 5.000
+face.depth.Rig/Skin/Face/mulut_raung 9.000 5.000
+face.depth.Rig/Skin/Face/mulut_sakit 9.000 5.000
+face.eye_travel 11.000 9.000
+face.eyes[0].brow Rig/Skin/Face/brow_near
+face.eyes[0].drop 66.000
+face.eyes[0].eye Rig/Skin/Face/eye_near
+face.eyes[0].iris Rig/Skin/Face/eye_near/iris
+face.eyes[0].iris_rest 6.000 2.000
+face.eyes[0].lid Rig/Skin/Face/eye_near/lid
+face.eyes[0].lid_low Rig/Skin/Face/eye_near/lid_low
+face.eyes[0].lid_rest 0.000 -36.000
+face.eyes[0].pupil Rig/Skin/Face/eye_near/iris/pupil
+face.eyes[0].tilt 0.160
+face.eyes[0].turn 0.040
+face.eyes[1].brow Rig/Skin/Face/brow_far
+face.eyes[1].drop 64.000
+face.eyes[1].eye Rig/Skin/Face/eye_far
+face.eyes[1].iris Rig/Skin/Face/eye_far/iris
+face.eyes[1].iris_rest 5.000 2.000
+face.eyes[1].lid Rig/Skin/Face/eye_far/lid
+face.eyes[1].lid_low Rig/Skin/Face/eye_far/lid_low
+face.eyes[1].lid_rest 0.000 -36.000
+face.eyes[1].pupil Rig/Skin/Face/eye_far/iris/pupil
+face.eyes[1].tilt -0.100
+face.eyes[1].turn -0.100
+face.mouth_closed Rig/Skin/Face/mulut
+face.mouth_open Rig/Skin/Face/mulut_buka
+face.node Rig/Skin/Face
+# klip: nama panjang berulang saluran
+klip attack 1.100 tidak 22
+klip attack_air 0.600 tidak 19
+klip brake 1.000 ya 42
+klip crouch 0.220 tidak 42
+klip defeated 1.600 tidak 29
+klip fall 1.000 ya 42
+klip get_up 1.200 tidak 25
+klip hurt 0.560 tidak 26
+klip idle 5.000 ya 42
+klip land 0.800 tidak 42
+klip raung 1.900 tidak 24
+klip rise 1.000 ya 42
+klip run 2.480 ya 42
+klip top 1.000 ya 42
+klip walk 4.240 ya 42
