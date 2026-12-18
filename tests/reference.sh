@@ -18,6 +18,10 @@ mv "$TMP/project/sumber/_contoh" "$TMP/project/sumber/_template"
 for file in drawing.svg character.cfg; do
 	sed -i.old "s/lengan_jauh/arm_far/g;s/lengan_dekat/arm_near/g;s/kaki_jauh/leg_far/g;s/kaki_dekat/leg_near/g;s/lengan/arm/g;s/kaki/leg/g;s/badan/body/g;s/kepala/head/g;s/rambut/hair/g;" "$TMP/project/sumber/_template/$file" || exit 1
 done
+# The neck is newer than the tag.
+drawing="$TMP/project/sumber/_template/drawing.svg"
+neck="$(grep '<path id="neck"' characters/_template/drawing.svg)" || exit 1
+awk -v neck="$neck" '{ print } /^<g id="body"/ { print neck }' "$drawing" >"$TMP/drawing.svg" && mv "$TMP/drawing.svg" "$drawing" || exit 1
 cp tests/reference.gd tests/reference_build.gd "$TMP/project/tests/"
 "$G" --headless --path "$TMP/project" --import >"$TMP/log" 2>&1
 "$G" --headless --path "$TMP/project" -s tests/reference.gd -- write "$TMP/reference" >"$TMP/log" 2>&1

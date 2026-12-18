@@ -27,9 +27,11 @@ The whole list is in **[docs/features.md](docs/features.md)**.
 
 You need **[Godot 4.7](https://godotengine.org/download)** or newer. The commands below call it `godot`. On a Mac without that command, use `/Applications/Godot.app/Contents/MacOS/Godot` instead.
 
+The three steps start in the same folder, an empty one for example.
+
 ### 1. Get the program
 
-Download the file for your computer from the **[releases page](https://github.com/mangerik/bonekit/releases)**:
+Download the file for your computer and the Godot addon, `bonekit-godot-addon.zip`, from the **[releases page](https://github.com/mangerik/bonekit/releases)**:
 
 | Computer | File |
 |---|---|
@@ -38,16 +40,24 @@ Download the file for your computer from the **[releases page](https://github.co
 | Windows | `bonekit-windows-x64.zip` |
 | Linux | `bonekit-linux-x64.tar.gz` |
 
-Unpack it. It holds one program, `bonekit`, and needs nothing else. Put it in a folder of your `PATH`, or write its whole path where the commands below say `bonekit`.
+Or with the [GitHub CLI](https://cli.github.com), here for a Mac with Apple silicon:
 
 ```sh
-tar -xzf bonekit-macos-arm64.tar.gz
-./bonekit --version
+gh release download v0.1.0-alpha.3 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*" --pattern "*addon.zip"
 ```
 
-With the [GitHub CLI](https://cli.github.com), downloading is one command: `gh release download v0.1.0-alpha.2 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*"`.
+The file holds one program, `bonekit`, which needs nothing else. Unpack it into a folder `bin` and let this terminal find it there:
 
-If macOS refuses to open a program that you downloaded with a browser, allow it once: `xattr -d com.apple.quarantine bonekit`.
+```sh
+mkdir bin
+tar -xzf bonekit-macos-arm64.tar.gz -C bin
+export PATH="$PWD/bin:$PATH"
+bonekit --version
+```
+
+On Windows, in PowerShell: `Expand-Archive bonekit-windows-x64.zip bin`, then `$env:Path = "$PWD\bin;$env:Path"`. To have the program in every terminal, move it to a folder that is in your `PATH` for good.
+
+If macOS refuses to open a program that you downloaded with a browser, allow it once: `xattr -d com.apple.quarantine bin/bonekit`.
 
 ### 2. Build an example and play with it
 
@@ -57,28 +67,35 @@ The examples and the demo are in this repository:
 git clone https://github.com/mangerik/bonekit.git
 cd bonekit
 bonekit build characters/kirana -o godot/characters
-godot --headless --path godot --import    # once after cloning, and after building without an open editor
-godot --path godot                        # plays the demo
+godot --headless --path godot --import
+godot --path godot
+cd ..
 ```
 
-Arrows walk, Shift runs, space jumps, X attacks, Tab switches to the other character. The other keys are on the screen.
+Arrows walk, Shift runs, space jumps, X attacks, Tab switches to the other character. The other keys are on the screen; closing the window ends the demo. The repository already holds the built examples, so your build changes nothing until you change the drawing.
 
 ### 3. Make your own character and see it in your game
 
-This works in any Godot project. `mygame` stands for its folder, the one that holds `project.godot`. If you have no project yet, make an empty one in Godot's Project Manager.
+This works in any Godot project. `mygame` stands for its folder, the one that holds `project.godot`.
 
-1. Download `bonekit-godot-addon.zip` from the same [releases page](https://github.com/mangerik/bonekit/releases) and unpack it in `mygame`, so that `mygame/addons/bonekit/` exists. Open the project in Godot and switch on **Bonekit** in Project > Project Settings > Plugins. Without it, Godot passes over `.bonekit` files in silence.
+1. Unpack the addon in the project, so that `mygame/addons/bonekit/` exists:
 
-   The same without the editor, which also makes a project out of an empty folder: write this into `mygame/project.godot`, or add the last two lines to the file that is there.
+   ```sh
+   mkdir -p mygame
+   unzip bonekit-godot-addon.zip -d mygame
+   ```
+2. Switch the addon on, or Godot passes over `.bonekit` files in silence. In an existing project: open it in Godot, then Project > Project Settings > Plugins > **Bonekit**. For a new project, this makes an empty one with the addon switched on:
 
-   ```ini
+   ```sh
+   cat > mygame/project.godot <<'END'
    config_version=5
 
    [editor_plugins]
 
    enabled=PackedStringArray("res://addons/bonekit/plugin.cfg")
+   END
    ```
-2. Make a character and build it into the project:
+3. Make a character and build it into the project:
 
    ```sh
    bonekit new hero
@@ -86,24 +103,28 @@ This works in any Godot project. `mygame` stands for its folder, the one that ho
    ```
 
    `hero/` now holds `drawing.svg` and `character.toml`, and `mygame/characters/hero.bonekit` is the result.
-3. Look at it. Arrows, Shift, space and X move it:
+4. Look at it. Arrows, Shift, space and X move it:
 
    ```sh
-   godot --headless --path mygame --import    # once after adding the addon; never ends if project.godot is missing
+   godot --headless --path mygame --import
    godot --path mygame res://addons/bonekit/preview.tscn
    ```
-4. Leave the preview open and let Bonekit build after every save. Change a colour in `hero/drawing.svg`, and the preview shows it about a second later:
+
+   Run the import after adding the addon, and after a build if you start the game itself without an open editor. The preview reads the newest file without it. The import never ends when `project.godot` is missing.
+5. Let Bonekit build after every save. Start this, open the preview in a second terminal, and change a colour in `hero/drawing.svg`: the preview shows it about a second later. Ctrl+C stops it.
 
    ```sh
    bonekit watch hero -o mygame/characters
    ```
-5. To see every move without touching a key, or to record it:
+6. See every move without touching a key, or record it as a video:
 
    ```sh
    godot --path mygame res://addons/bonekit/preview.tscn -- --show
-   godot --path mygame --write-movie moves.avi --fixed-fps 60 res://addons/bonekit/preview.tscn -- --show
+   godot --path mygame --write-movie "$PWD/moves.avi" --fixed-fps 60 res://addons/bonekit/preview.tscn -- --show
    ```
-6. Use the character in your scenes. `hero.bonekit` is a scene like any other: drag it above a floor that has a collision shape and press play. The arrow keys work until your own script takes over.
+
+   With [ffmpeg](https://ffmpeg.org), one sheet of pictures from it: `ffmpeg -i moves.avi -vf "fps=2,scale=320:-1,tile=6x5" -frames:v 1 moves.png`.
+7. Use the character in your scenes. `hero.bonekit` is a scene like any other: drag it above a floor that has a collision shape and press play. The arrow keys work until your own script takes over.
 
 How to draw a character, where the joints go and how to make an attack is in the **[guide](docs/guide.md)**.
 

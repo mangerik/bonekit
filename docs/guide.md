@@ -159,21 +159,21 @@ There are two kinds. All of them have built-in content in `crates/core/src/body/
 
 Lengths: `[idle]` 5 seconds, `[crouch]` 0.22 and `[land]` 0.8 (four legs 0.2 and 0.75), the others 1. Change them with `length`; built-in channels with keys past the new length have to be written again, and the build names them. `[walk]` and `[run]` always last `cycle` × `loops` (4 loops if left out) and ignore `length`.
 
-| One-shot clip | When |
-|---|---|
-| `[attack]` | an attack while standing, walking or running |
-| `[attack_run]` | optional; used while running if it exists |
-| `[attack_air]` | an attack in the air |
-| `[hurt]` | being hit |
-| `[defeated]` | falling; the last pose holds until `revive()` |
-| `[get_up]` | getting up; its first pose has to equal the last pose of `[defeated]` |
-| `[clip.name]` | your own clip, played with `play(&"name")` |
+| One-shot clip | When | Seconds, two and four legs |
+|---|---|---|
+| `[attack]` | an attack while standing, walking or running | 0.5 and 0.58 |
+| `[attack_run]` | optional; used while running if it exists | 0.5 |
+| `[attack_air]` | an attack in the air | 0.46 |
+| `[hurt]` | being hit | 0.5 |
+| `[defeated]` | falling; the last pose holds until `revive()` | 1.15 and 1.2 |
+| `[get_up]` | getting up; its first pose has to equal the last pose of `[defeated]` | 0.95 |
+| `[clip.name]` | your own clip, played with `play(&"name")` | 1 |
 
 A one-shot clip changes only the channels it writes; the rest keeps following the movement below. While walking or running, legs and hips keep stepping (the list `lower` in the file of the body type), so one `[attack]` is enough for standing and moving.
 
 The built-in `[defeated]` and `[get_up]` fit a slim body. A big body or head sinks into the ground: write both again as a pair, with a smaller `hips.pos` y and a smaller turn of `hips` (lying down, the two-legged body has 92 and 64; Gupala 52 and 54).
 
-Settings of a one-shot clip: `length` (seconds), `fade_in`, `fade_out`, and `fresh = true` to drop everything built in. For attacks: `active = [start, end]` and `hit = [x, y, width, height]`.
+Settings of a one-shot clip: `length` (seconds), `fade_in`, `fade_out`, and `fresh = true` to drop everything built in. For attacks: `active = [start, end]` and `hit = [x, y, width, height]`. Without `hit`, the hit area is fitted to the collision box.
 
 Names of channels:
 
@@ -207,7 +207,7 @@ An order that works, with a `length` of about 0.6 seconds:
 
 Start `active` when the weapon visibly arrives (about 0.20), for 0.12. `hit` is written in the coordinates of drawing.svg for a character that faces right, and is mirrored when it faces left.
 
-A weapon that shows only during an attack: make its bone a child of `an_h`, write `"staff.show" = 0` in `[rest]`, then `"staff.show" = [[0.0, 0.0], [0.09, 0.0], [0.091, 1.0], [0.54, 1.0], [0.541, 0.0], [0.62, 0.0]]` in `[attack]`. Example: `staff` and `staff_back` of Kirana.
+A weapon that shows only during an attack: make its bone a child of `an_h`, write `"staff.show" = 0` in `[rest]`, then `"staff.show" = [[0.0, 0.0], [0.09, 0.0], [0.091, 1.0], [0.54, 1.0], [0.541, 0.0], [0.62, 0.0]]` in `[attack]`. These numbers are for a clip of 0.62 seconds, so write `length = 0.62` there too. Example: `staff` and `staff_back` of Kirana.
 
 A weapon that is **always held**: its bone is a child of `an_h` as well, but the built-in clips move the arm without knowing about a weapon, so it goes through the ground or the face. Give the weapon a channel of its own in EVERY clip: `idle walk run brake crouch rise top fall land attack attack_air hurt defeated get_up` and your own. Looping clips that do not write it use the angle in `[rest]` (0 if there is none), one-shot clips the angle of the clip below.
 

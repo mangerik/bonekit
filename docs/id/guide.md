@@ -167,21 +167,21 @@ Dua jenis. Semua sudah punya isi bawaan di `crates/core/src/body/<jenis>.toml`; 
 
 Panjang klip berulang: `[idle]` 5 detik, `[crouch]` 0.22 dan `[land]` 0.8 (empat kaki 0.2 dan 0.75), yang lain 1. Bisa diubah dengan `length`, tetapi saluran bawaan yang kuncinya lewat dari panjang baru harus ditulis ulang; build menyebut yang mana. Panjang `[walk]` dan `[run]` selalu `cycle` x `loops` (`loops` bawaan 4), `length` diabaikan di sana.
 
-| Klip sekali jalan | Kapan |
-|---|---|
-| `[attack]` | serang saat berdiri, jalan, dan lari |
-| `[attack_run]` | opsional; bila ditulis, dipakai saat lari |
-| `[attack_air]` | serang di udara |
-| `[hurt]` | kena |
-| `[defeated]` | jatuh; pose terakhirnya bertahan sampai `revive()` |
-| `[get_up]` | bangun; pose pertamanya harus sama dengan pose terakhir `[defeated]` |
-| `[clip.nama]` | klip buatan sendiri, dipanggil dengan `play(&"nama")` |
+| Klip sekali jalan | Kapan | Detik, dua dan empat kaki |
+|---|---|---|
+| `[attack]` | serang saat berdiri, jalan, dan lari | 0.5 dan 0.58 |
+| `[attack_run]` | opsional; bila ditulis, dipakai saat lari | 0.5 |
+| `[attack_air]` | serang di udara | 0.46 |
+| `[hurt]` | kena | 0.5 |
+| `[defeated]` | jatuh; pose terakhirnya bertahan sampai `revive()` | 1.15 dan 1.2 |
+| `[get_up]` | bangun; pose pertamanya harus sama dengan pose terakhir `[defeated]` | 0.95 |
+| `[clip.nama]` | klip buatan sendiri, dipanggil dengan `play(&"nama")` | 1 |
 
 Klip sekali jalan hanya mengubah saluran yang ditulisnya; sisanya tetap mengikuti gerak di bawahnya. Saat tokoh jalan atau lari, kaki dan pinggul tetap melangkah (daftar `lower` di file jenis tubuh), jadi satu `[attack]` cukup untuk berdiri dan bergerak.
 
 `[defeated]` dan `[get_up]` bawaan pas untuk badan ramping. Badan atau kepala besar tenggelam ke tanah: tulis ulang keduanya sebagai pasangan, dengan `hips.pos` y dan putaran `hips` yang lebih kecil (pose tergeletak bawaan dua kaki 92 dan 64; Gupala 52 dan 54).
 
-Pengaturan klip sekali jalan: `length` (detik), `fade_in`, `fade_out`, dan `fresh = true` untuk membuang semua isi bawaan. Khusus serangan: `active = [mulai, selesai]` dan `hit = [x, y, lebar, tinggi]`.
+Pengaturan klip sekali jalan: `length` (detik), `fade_in`, `fade_out`, dan `fresh = true` untuk membuang semua isi bawaan. Khusus serangan: `active = [mulai, selesai]` dan `hit = [x, y, lebar, tinggi]`. Tanpa `hit`, area pukulan disesuaikan dengan kotak tabrakan.
 
 Nama saluran:
 - `<tulang>` derajat dari pose gambar, + = searah jarum jam. Lengan: negatif = ke depan, -180 = lurus ke atas. Badan: positif = condong ke depan.
@@ -213,7 +213,7 @@ Urutan yang terbukti kuat, dengan `length` sekitar 0.6 detik:
 
 Mulai `active` saat senjata terlihat menyentuh (sekitar 0.20), lamanya 0.12. `hit` digambar di koordinat drawing.svg untuk tokoh menghadap kanan; otomatis dibalik saat menghadap kiri.
 
-Senjata yang muncul hanya saat menyerang: buat tulangnya sebagai anak `an_h`, beri `"tongkat.show" = 0` di `[rest]`, lalu `"tongkat.show" = [[0.0, 0.0], [0.09, 0.0], [0.091, 1.0], [0.54, 1.0], [0.541, 0.0], [0.62, 0.0]]` di `[attack]`. Contoh: `staff` dan `staff_back` milik Kirana.
+Senjata yang muncul hanya saat menyerang: buat tulangnya sebagai anak `an_h`, beri `"tongkat.show" = 0` di `[rest]`, lalu `"tongkat.show" = [[0.0, 0.0], [0.09, 0.0], [0.091, 1.0], [0.54, 1.0], [0.541, 0.0], [0.62, 0.0]]` di `[attack]`. Angka itu untuk klip 0.62 detik, jadi tulis juga `length = 0.62` di sana. Contoh: `staff` dan `staff_back` milik Kirana.
 
 Senjata yang **selalu dipegang**: tulangnya juga anak `an_h`, tetapi klip bawaan menggerakkan lengan tanpa tahu ada senjata, sehingga senjata menembus tanah atau wajah. Beri tulang senjata saluran sendiri di SEMUA klip: `idle walk run brake crouch rise top fall land attack attack_air hurt defeated get_up` dan klip sendiri. Di klip berulang yang tidak menulisnya, senjata memakai sudut `[rest]` (0 bila tidak ada); di klip sekali jalan, sudut dari klip di bawahnya.
 

@@ -10,4 +10,4 @@ name = "bonekit"
 path = "src/main.rs"
 
 [dependencies]
-bonekit-core = { version = "0.1.0-alpha.2", path = "../core" }
+bonekit-core = { version = "0.1.0-alpha.3", path = "../core" }

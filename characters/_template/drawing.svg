@@ -9,6 +9,7 @@
 <path id="arm_s" fill="#C97A48" d="M176 340 C186 326 208 326 216 340 L212 480 C208 500 186 500 180 480Z"/>
 </g>
 <g id="body" data-line="6">
+<path id="neck" fill="#C97A48" stroke="#3B1426" stroke-width="12" d="M180 250 H228 V330 H180Z"/>
 <path id="body_s" fill="url(#body_g)" d="M150 320 C170 300 240 300 256 320 L250 540 L154 540Z"/>
 </g>
 <g id="head" data-line="7">
