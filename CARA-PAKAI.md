@@ -2,7 +2,7 @@
 
 Satu folder karakter (gambar SVG + data) dibangun dengan satu perintah menjadi satu scene Godot siap pakai di game: tulang, animasi diam, jalan, lari, rem, lompat, serang, kena, kalah, bangun, plus skrip pengendali dan area pukulan. Semua gambar menjadi mesh poligon, jadi tetap tajam di zoom berapa pun.
 
-Contoh lengkap untuk ditiru: `sumber/kirana` (dua kaki), `sumber/gupala` (dua kaki, badan besar, gada yang selalu dipegang), dan `sumber/oren` (empat kaki). Contoh terkecil yang tetap bisa semua gerakan: `sumber/_contoh`.
+Contoh lengkap untuk ditiru: `sumber/kirana` (dua kaki), `sumber/gupala` (dua kaki, badan besar, gada yang selalu dipegang), `sumber/raka` (dua kaki, tampil kecil di game potret, kuda-kuda lebar), dan `sumber/oren` (empat kaki). Contoh terkecil yang tetap bisa semua gerakan: `sumber/_contoh`.
 
 Semua perintah dijalankan dari folder `karakter-tool`. Godot ada di `/opt/homebrew/bin/godot` (disingkat `godot` di bawah). Sekali saja setelah folder ini disalin ke tempat baru: `godot --headless --path . --import`.
 
@@ -299,6 +299,10 @@ ffmpeg -ss 5.7 -t 0.7 -i /tmp/lihat.avi -vf "fps=30,scale=640:-1,tile=5x5" -fram
 - Ukur kelancaran: `godot --path . -- --zoom` (semua tokoh di `karakter/` menyerang bersamaan)
 
 Periksa di gambar: celah di sambungan, part yang tertutup atau salah urutan, senjata yang menembus tanah, siluet pukulan yang tertutup kepala, dan wajah yang tersenyum saat kesakitan.
+
+### Contoh uji di kondisi game: Raka dari Lelembut
+
+`godot --path . --rendering-method gl_compatibility --resolution 408x782 demo/uji_lelembut.tscn` menjalankan Raka dalam jendela, ukuran, kecepatan, dan lompatan game Lelembut. Tombolnya tertulis di layar; tambahkan `-- --duel` supaya main sendiri atau `-- --ukur` untuk mengukur kelancaran. Gambar asli game dibaca dari `demo/asli_lelembut/`, yang tidak ikut ke git. Tanpa folder itu scene tetap jalan, tetapi tanpa latar dan pembandingnya.
 
 ## Folder dari versi 1
 
