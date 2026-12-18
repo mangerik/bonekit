@@ -299,8 +299,8 @@ fn mistakes_in_faces_and_effects_are_explained() {
         ),
         (
             drawing,
-            "data-box=",
-            "data-bix=",
+            "data-box=\"0 60 64 64\"",
+            "data-box=\"0 60 64\"",
             "part \"puff\": needs data-box",
         ),
         (data, "tuft = [-18, -14]", "tuft = [-18]", "[rise] tuft"),

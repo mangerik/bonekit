@@ -24,6 +24,8 @@ pub type Areas = Vec<Vec<Ring>>;
 const TOLERANCE: f64 = 0.03;
 /// Outlines sit a little lower than the part, as if lit from above.
 const OUTLINE_DROP: f64 = 1.5;
+/// Space around a part that is cut out as a picture without a data-box.
+const BOX_AIR: f64 = 2.0;
 
 /// Where a drawing does not say. SVG itself says 4. The prototype cut sharp corners earlier, and the drawings were made
 /// with that.
@@ -299,12 +301,26 @@ impl<'a> Drawing<'a> {
         let el = self.parts[part];
         let at = self.source.at(el.range().start);
         let text = &self.source.text[el.range()];
-        let sides = svgtypes::NumberListParser::from(el.attribute("data-box").unwrap_or(""));
-        let sides: Vec<f64> = sides.map_while(Result::ok).collect();
-        let [x, y, width, height] = sides[..] else {
-            let text = format!("part \"{part}\": needs data-box=\"x y width height\"");
-            log.add(at, text);
-            return None;
+        let [x, y, width, height] = match el.attribute("data-box") {
+            Some(sides) => {
+                let sides = svgtypes::NumberListParser::from(sides);
+                let sides: Vec<f64> = sides.map_while(Result::ok).collect();
+                let [x, y, width, height] = sides[..] else {
+                    let text = format!("part \"{part}\": needs data-box=\"x y width height\"");
+                    log.add(at, text);
+                    return None;
+                };
+                [x, y, width, height]
+            }
+            // Figma and Affinity cannot write data-box. The box is then what the part covers, on whole units and with
+            // some air, so that soft edges are not cut.
+            None => {
+                let layers = self.layers(part, log);
+                let areas: Areas = layers.into_iter().flat_map(|l| l.areas).collect();
+                let b = bounds(&areas)?;
+                let (x, y) = (b.x0.floor() - BOX_AIR, b.y0.floor() - BOX_AIR);
+                [x, y, b.x1.ceil() + BOX_AIR - x, b.y1.ceil() + BOX_AIR - y]
+            }
         };
         if ["url(#", "<use", "class="].iter().any(|t| text.contains(t)) {
             let text = format!(
@@ -1156,6 +1172,38 @@ mod tests {
                 assert!(off < 2.0, "{program}: {:?} is not {:?}", a.2, b.2);
             }
         }
+    }
+
+    #[test]
+    fn a_picture_without_a_box_is_cut_to_what_it_covers() {
+        let picture = |inside: &str| {
+            let text = format!("<svg xmlns=\"http://www.w3.org/2000/svg\">{inside}</svg>");
+            let source = Source {
+                name: "drawing.svg",
+                text: &text,
+            };
+            let doc = Document::parse(&text).unwrap();
+            let mut log = Log::default();
+            let picture = Drawing::new(&doc, source, 1.0, &mut log).standalone("p", &mut log);
+            assert!(log.0.is_empty(), "{:?}", log.0);
+            picture.unwrap()
+        };
+        let shape = "<path d=\"M10.5 20.3h30v14.9h-30z\" style=\"fill:#fff3dc\"/>";
+        // As written by hand: the box is taken as it is.
+        let given = picture(&format!("<g id=\"p\" data-box=\"0 0 64 64\">{shape}</g>"));
+        assert!(given.contains("viewBox=\"0 0 64 64\" width=\"64\" height=\"64\""));
+        // Figma: no data-box. 10.5..40.5 by 20.3..35.2, on whole units, two units of air.
+        let figma = picture(&format!("<g id=\"p\">{shape}</g>"));
+        assert!(
+            figma.contains("viewBox=\"8 18 35 20\" width=\"35\" height=\"20\""),
+            "{figma}"
+        );
+        // Affinity: the part lies in a moved artboard, and a stroke makes it wider.
+        let affinity = picture(&format!(
+            "<g transform=\"matrix(1,0,0,1,100,50)\"><g id=\"p\" style=\"stroke:#000;stroke-width:4\">{shape}</g></g>"
+        ));
+        assert!(affinity.contains("viewBox=\"106 66 39 24\""), "{affinity}");
+        assert!(affinity.contains("<g transform=\"matrix(1 0 0 1 100 50)\"><g id=\"p\""));
     }
 
     #[test]

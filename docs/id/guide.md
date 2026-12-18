@@ -61,7 +61,7 @@ Pratinjau ini bagian dari addon, jadi bisa dipakai di proyek game mana pun. Untu
 - Didukung: `path` (semua perintah, juga yang memotong dirinya sendiri), `circle`, `ellipse`, `rect` termasuk sudut bulat, `polygon`, `polyline`, `line`, `use`, `g`, semua `transform` termasuk `matrix()`, `fill`, `fill-rule`, `stroke`, `stroke-linecap/linejoin/miterlimit`, opacity, `clipPath`, `linearGradient` dan `radialGradient` termasuk `gradientTransform` dan gradient yang menunjuk gradient lain. Semuanya boleh ditulis sebagai atribut, di `style="..."`, atau di `<style>` (pemilih tag, kelas, dan id). Warna: `#RRGGBB`, `rgb()`, atau nama warna.
 - Tidak didukung (build menolak dan menyebut barisnya): teks, gambar bitmap, filter, mask, garis putus-putus, marker, mode campur, gradient berulang, dan titik fokus gradient. Ubah teks dan efek menjadi path dulu.
 - Yang disembunyikan (`display: none`) tidak digambar. Kecuali part itu sendiri atau layernya: part yang disembunyikan selagi menggambar tetap dibangun.
-- Part debu (`dust`) perlu `data-box="x y lebar tinggi"`, dan `id` harus atribut pertamanya.
+- Part debu (`dust`) dipakai sebagai gambar kecil. `data-box="x y lebar tinggi"` padanya menetapkan bingkai gambar itu; tanpa itu, seperti pada gambar dari Figma dan Affinity, bingkainya adalah luas yang ditutupi part tersebut. Part ini tidak boleh memakai gradient, clipPath, `<use>`, atau kelas.
 
 ### Dari program gambar
 

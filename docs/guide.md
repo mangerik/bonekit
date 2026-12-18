@@ -49,7 +49,7 @@ The preview belongs to the addon, so it works in any project. For one file only,
 - Supported: `path` (all commands, also paths that cross themselves), `circle`, `ellipse`, `rect` with or without round corners, `polygon`, `polyline`, `line`, `use`, `g`, every `transform` including `matrix()`, `fill`, `fill-rule`, `stroke`, `stroke-linecap/linejoin/miterlimit`, opacity, `clipPath`, and `linearGradient` and `radialGradient` with `gradientTransform`. All of it may be written as attributes, in `style="..."` or in a `<style>` sheet (tag, class and id selectors). Colours: `#RRGGBB`, `rgb()` or a colour name.
 - Not supported, and refused with the line number: text, bitmaps, filters, masks, dashes, markers, blend modes, repeating gradients and gradients with a focus. Turn text and effects into paths first.
 - Hidden things (`display: none`) are not drawn. The exception is a part itself, and the layer around it: a part that you hid while drawing is still built.
-- The dust part needs `data-box="x y width height"`, and cannot use gradients, clipPath, `<use>` or classes.
+- The dust part is used as a small picture. `data-box="x y width height"` on it sets the frame of that picture; without it, as in drawings from Figma and Affinity, the frame is what the part covers. It cannot use gradients, clipPath, `<use>` or classes.
 
 ### From drawing programs
 
