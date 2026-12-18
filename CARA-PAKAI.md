@@ -68,7 +68,7 @@ Pratinjau ini bagian dari addon, jadi bisa dipakai di proyek game mana pun. Untu
 
 | Program | Cara menyimpan |
 |---|---|
-| Inkscape | Simpan sebagai *Inkscape SVG* atau *Plain SVG*. Nama layer atau objek di panel Layers and Objects adalah nama part-nya |
+| Inkscape | Simpan sebagai *Inkscape SVG*. Nama layer atau objek di panel Layers and Objects adalah nama part-nya. *Plain SVG* hanya menyimpan id, yang diatur di Object Properties |
 | Figma | Beri nama layer, pilih frame-nya, Export sebagai SVG, dan nyalakan *Include "id" attribute* di menu titik tiga. Garis (stroke) pakai posisi *Center*; *Inside* dan *Outside* diekspor sebagai mask, yang ditolak |
 | Affinity Designer | Export sebagai SVG. Nama layer menjadi nama part |
 
