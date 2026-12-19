@@ -25,7 +25,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	_wipe(OS.get_cache_dir().path_join("bonekit-check"))     # left over from a run that was stopped
+	_wipe(_own_folder())     # left over from a run that was stopped
 	var files := OS.get_cmdline_user_args()
 	_expect(not files.is_empty(), "there are character files to check", "run tests/check.sh")
 	for path in files:
@@ -37,8 +37,13 @@ func _run() -> void:
 	_finish()
 
 
+## Files of this run. They lie in this copy of the repository, so that a run in another copy cannot wipe them meanwhile.
+func _own_folder() -> String:
+	return ProjectSettings.globalize_path("res://").path_join("../target/check/godot").simplify_path()
+
+
 func _finish() -> void:
-	_wipe(OS.get_cache_dir().path_join("bonekit-check"))
+	_wipe(_own_folder())
 	print("ALL OK" if fails == 0 else "%d CHECK(S) FAILED" % fails)
 	quit(mini(fails, 1))
 
@@ -555,7 +560,7 @@ func _calm(path: String, label: String) -> void:
 
 ## The preview shows a file, and the new one once that takes its place, as bonekit watch does it. Standing where it stood.
 func _preview(first: String, second: String) -> void:
-	var path := OS.get_cache_dir().path_join("bonekit-check/shown.bonekit")
+	var path := _own_folder().path_join("shown.bonekit")
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	DirAccess.copy_absolute(first, path)
 	var preview: Node = load("res://addons/bonekit/preview.tscn").instantiate()
@@ -566,8 +571,13 @@ func _preview(first: String, second: String) -> void:
 	var before: String = preview.who.name
 	preview.who.position.x = 300.0
 	DirAccess.copy_absolute(second, path)
-	var start := Time.get_ticks_msec()
-	while preview.who.name == before and Time.get_ticks_msec() - start < 5000:
+	# The preview reads the file once the second in which it was written has ended. From then on frames are counted and
+	# not seconds, so that a slow machine gets as many as a fast one.
+	while Time.get_unix_time_from_system() < FileAccess.get_modified_time(path) + 1:
+		await process_frame
+	var left := PATIENCE * 60.0
+	while preview.who.name == before and left > 0.0:
+		left -= 1.0
 		await process_frame
 	_expect(preview.who.name != before and preview.who.position.x == 300.0, "the preview shows a changed file by itself", "%s is still %s" % [before, preview.who.name])
 	preview.free()
@@ -688,7 +698,7 @@ func _games(folder: String) -> void:
 ## Copies the addon into an empty project, as the guide says, with the given files in their places. The
 ## editor imports them, and each one walks there.
 func _fresh_project(paths: PackedStringArray) -> void:
-	var folder := OS.get_cache_dir().path_join("bonekit-check/empty")
+	var folder := _own_folder().path_join("empty")
 	_copy("res://addons/bonekit", folder + "/addons/bonekit")
 	DirAccess.make_dir_recursive_absolute(folder + "/characters")
 	for path in paths:
