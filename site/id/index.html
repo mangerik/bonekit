@@ -7,7 +7,7 @@
 	<meta name="description" content="Gambar karakter sebagai SVG, tandai sendinya di file teks, dan ia berjalan, melompat, dan bertarung di Godot 4 dan di halaman web. Coba enam karakter langsung di sini.">
 	<!-- The browser itself refuses everything that does not come from this site. -->
 	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; style-src 'self'; connect-src 'self'">
-	<meta name="theme-color" content="#62b1c5">
+	<meta name="theme-color" content="#222327">
 	<meta property="og:title" content="Bonekit: karakter vektor yang bergerak, di Godot 4 dan di halaman web">
 	<meta property="og:description" content="Gambar karakter sebagai SVG, tandai sendinya di file teks, dan ia berjalan, melompat, dan bertarung di Godot 4 dan di halaman web. Coba enam karakter langsung di sini.">
 	<link rel="icon" href="../icon.svg">
@@ -18,21 +18,12 @@
 </head>
 <body>
 	<header>
-		<h1>
-			<svg viewBox="-12 -12 424 84" role="img" aria-label="Bonekit" xmlns="http://www.w3.org/2000/svg">
-				<g fill="none" stroke="#2b1026" stroke-width="19" stroke-linecap="round" stroke-linejoin="round">
-					<path d="M5 0v60M5 0h16a14.5 14.5 0 0 1 0 29H5M5 29h21a15.5 15.5 0 0 1 0 31H5"/>
-					<ellipse cx="91" cy="30" rx="25" ry="30"/>
-					<path d="M142 60V0l38 60V0M214 0v60M214 0h34M214 30h28M214 60h34"/>
-					<path d="M281 0v60M284 37l31 23"/>
-					<path d="M347 0v60M372 0h40M392 0v60"/>
-				</g>
-				<g class="wave"><path d="M284 35 316 2" fill="none" stroke="#2b1026" stroke-width="19" stroke-linecap="round"/></g>
-				<g fill="#ffc53d"><circle cx="5" cy="0" r="4.5"/><circle cx="5" cy="29" r="4.5"/><circle cx="5" cy="60" r="4.5"/><circle cx="142" cy="0" r="4.5"/><circle cx="180" cy="60" r="4.5"/><circle cx="214" cy="30" r="4.5"/><circle cx="282" cy="36" r="4.5"/><circle cx="392" cy="0" r="4.5"/></g>
-			</svg>
-		</h1>
+		<div class="bar">
+			<span class="sign"><img src="../icon.svg" width="22" height="22" alt="">Bonekit</span>
+			<a class="language" href="../" lang="en" hreflang="en">English</a>
+		</div>
+		<h1>Karakter vektor yang bergerak, di Godot&nbsp;4 dan di halaman web</h1>
 		<p>Bonekit mengubah karakter yang kamu gambar sebagai SVG menjadi karakter yang berjalan, melompat, dan bertarung, di Godot&nbsp;4 dan di halaman web. Kamu menandai sendinya di satu file teks, lalu satu perintah membangunnya. Keenam karakter ini hidup: pilih satu dan mainkan.</p>
-		<a class="language" href="../" lang="en" hreflang="en">English</a>
 	</header>
 
 	<section id="stage" aria-label="Demo yang bisa dimainkan">
@@ -45,7 +36,7 @@
 				<noscript>Demo ini butuh JavaScript.</noscript>
 			</div>
 		</div>
-		<div class="soil">
+		<div class="panels">
 			<fieldset disabled aria-label="Kendali demo">
 				<div class="cast" role="group" aria-label="Karakter">
 					<button type="button" data-code="Digit1" data-key="1" data-own="Melambai" aria-pressed="true"><img src="../media/face-kirana.webp" width="144" height="144" alt=""><kbd>1</kbd> Kirana</button>
@@ -56,8 +47,8 @@
 					<button type="button" data-code="Digit6" data-key="6" data-own="Bersorak" aria-pressed="false"><img src="../media/face-raka.webp" width="144" height="144" alt=""><kbd>6</kbd> Raka</button>
 				</div>
 				<div class="keys" role="group" aria-label="Gerakan">
-					<button type="button" class="main" data-code="ArrowLeft" data-key="ArrowLeft"><kbd class="sign">←</kbd> Kiri</button>
-					<button type="button" class="main" data-code="ArrowRight" data-key="ArrowRight"><kbd class="sign">→</kbd> Kanan</button>
+					<button type="button" class="main" data-code="ArrowLeft" data-key="ArrowLeft"><kbd class="way"><svg class="icon" aria-hidden="true"><use href="../icons.svg#arrow-left"/></svg></kbd> Kiri</button>
+					<button type="button" class="main" data-code="ArrowRight" data-key="ArrowRight"><kbd class="way"><svg class="icon" aria-hidden="true"><use href="../icons.svg#arrow-right"/></svg></kbd> Kanan</button>
 					<button type="button" class="main" data-code="ShiftLeft" data-key="Shift"><kbd>Shift</kbd> Lari</button>
 					<button type="button" class="main" data-code="Space" data-key=" "><kbd>Spasi</kbd> Lompat</button>
 					<button type="button" class="main" data-code="KeyX" data-key="x"><kbd>X</kbd> Serang</button>
@@ -68,12 +59,13 @@
 					<button type="button" data-code="KeyB" data-key="b" data-none="Tidak ada"><kbd>B</kbd> <span>Melambai</span></button>
 					<button type="button" data-code="KeyZ" data-key="z"><kbd>Z</kbd> Dekati</button>
 					<button type="button" data-code="KeyM" data-key="m" data-toggle aria-pressed="false"><kbd>M</kbd> Gerak minimal</button>
+					<button type="button" data-code="KeyL" data-key="l" data-toggle aria-pressed="false"><kbd>L</kbd> Langit dan rumput</button>
 				</div>
 			</fieldset>
 			<a class="other" href="../godot/id/">
 				<img src="../media/duel.webp" width="864" height="486" alt="">
 				<span><strong>Karakter yang sama, berjalan di Godot&nbsp;4</strong> Halaman ini memainkannya tanpa engine. Kunjungi kembarannya, yang dimainkan addon Godot.</span>
-				<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 24h27M26 12l12 12-12 12"/></svg>
+				<svg class="icon" aria-hidden="true"><use href="../icons.svg#arrow-right"/></svg>
 			</a>
 		</div>
 	</section>
@@ -151,14 +143,15 @@ head  = ["neck",  [444, 362]]</code></pre>
 			<h2>Pasang di game atau halamanmu</h2>
 			<p>Kamu butuh program Bonekit untuk macOS, Windows, atau Linux, dan untuk game juga Godot 4.7 atau lebih baru. Panduan mulai cepat mengantar dari unduhan sampai karaktermu sendiri tampil di layar.</p>
 			<div class="links">
-				<a class="button" href="https://github.com/mangerik/bonekit/blob/main/README.id.md#mulai-cepat">Buka mulai cepat</a>
-				<a href="https://github.com/mangerik/bonekit/releases">Unduh dari halaman rilis</a>
-				<a href="https://github.com/mangerik/bonekit/blob/main/docs/id/guide.md">Baca panduan</a>
-				<a href="https://github.com/mangerik/bonekit">Lihat kode sumber</a>
+				<a class="button" href="https://github.com/mangerik/bonekit/blob/main/README.id.md#mulai-cepat">Buka mulai cepat <svg class="icon" aria-hidden="true"><use href="../icons.svg#arrow-right"/></svg></a>
+				<a href="https://github.com/mangerik/bonekit/releases"><svg class="icon" aria-hidden="true"><use href="../icons.svg#download"/></svg> Unduh dari halaman rilis</a>
+				<a href="https://github.com/mangerik/bonekit/blob/main/docs/id/guide.md"><svg class="icon" aria-hidden="true"><use href="../icons.svg#book-open"/></svg> Baca panduan</a>
+				<a href="https://github.com/mangerik/bonekit"><svg class="icon" aria-hidden="true"><use href="../icons.svg#code-xml"/></svg> Lihat kode sumber</a>
 			</div>
 		</section>
 		<div class="small">
 			<p>Kodenya bebas dipakai dengan lisensi MIT atau Apache 2.0. Oren, Kirana, Gupala, Jalak, dan Naga bebas dipakai dengan lisensi <a href="https://creativecommons.org/licenses/by/4.0/deed.id">CC BY 4.0</a>, dengan mencantumkan “Bonekit example characters by mangerik”. Raka hanya contoh dan semua haknya dilindungi: ia milik game Lelembut. <a href="https://github.com/mangerik/bonekit/blob/main/characters/LICENSE.md#lisensi-karakter-contoh">File mana saja yang tercakup</a></p>
+			<p>Hurufnya <a href="https://github.com/IBM/plex">IBM Plex Sans</a> dengan <a href="../fonts/OFL.txt">SIL Open Font License</a>, ikonnya dari <a href="https://lucide.dev">Lucide</a> dengan <a href="../fonts/LUCIDE.txt">lisensi ISC</a>.</p>
 			<p>Halaman ini tidak menghitung pengunjung dan tidak memuat apa pun dari situs lain. Bonekit berdiri sendiri dan tidak terafiliasi dengan Godot maupun Rive.</p>
 		</div>
 	</footer>

@@ -7,7 +7,7 @@
 	<meta name="description" content="Draw a character as SVG, mark its joints in a text file, and it walks, jumps and fights in Godot 4 and in web pages. Try six characters right here.">
 	<!-- The browser itself refuses everything that does not come from this site. -->
 	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; style-src 'self'; connect-src 'self'">
-	<meta name="theme-color" content="#62b1c5">
+	<meta name="theme-color" content="#222327">
 	<meta property="og:title" content="Bonekit: vector characters that move, in Godot 4 and in web pages">
 	<meta property="og:description" content="Draw a character as SVG, mark its joints in a text file, and it walks, jumps and fights in Godot 4 and in web pages. Try six characters right here.">
 	<link rel="icon" href="icon.svg">
@@ -18,21 +18,12 @@
 </head>
 <body>
 	<header>
-		<h1>
-			<svg viewBox="-12 -12 424 84" role="img" aria-label="Bonekit" xmlns="http://www.w3.org/2000/svg">
-				<g fill="none" stroke="#2b1026" stroke-width="19" stroke-linecap="round" stroke-linejoin="round">
-					<path d="M5 0v60M5 0h16a14.5 14.5 0 0 1 0 29H5M5 29h21a15.5 15.5 0 0 1 0 31H5"/>
-					<ellipse cx="91" cy="30" rx="25" ry="30"/>
-					<path d="M142 60V0l38 60V0M214 0v60M214 0h34M214 30h28M214 60h34"/>
-					<path d="M281 0v60M284 37l31 23"/>
-					<path d="M347 0v60M372 0h40M392 0v60"/>
-				</g>
-				<g class="wave"><path d="M284 35 316 2" fill="none" stroke="#2b1026" stroke-width="19" stroke-linecap="round"/></g>
-				<g fill="#ffc53d"><circle cx="5" cy="0" r="4.5"/><circle cx="5" cy="29" r="4.5"/><circle cx="5" cy="60" r="4.5"/><circle cx="142" cy="0" r="4.5"/><circle cx="180" cy="60" r="4.5"/><circle cx="214" cy="30" r="4.5"/><circle cx="282" cy="36" r="4.5"/><circle cx="392" cy="0" r="4.5"/></g>
-			</svg>
-		</h1>
+		<div class="bar">
+			<span class="sign"><img src="icon.svg" width="22" height="22" alt="">Bonekit</span>
+			<a class="language" href="id/" lang="id" hreflang="id">Bahasa Indonesia</a>
+		</div>
+		<h1>Vector characters that move, in Godot&nbsp;4 and in web pages</h1>
 		<p>Bonekit turns a character you draw as SVG into one that walks, jumps and fights, in Godot&nbsp;4 and in web pages. You mark its joints in one text file, and one command builds it. These six are alive: pick one and play.</p>
-		<a class="language" href="id/" lang="id" hreflang="id">Bahasa Indonesia</a>
 	</header>
 
 	<section id="stage" aria-label="Playable demo">
@@ -45,7 +36,7 @@
 				<noscript>The demo needs JavaScript.</noscript>
 			</div>
 		</div>
-		<div class="soil">
+		<div class="panels">
 			<fieldset disabled aria-label="Controls of the demo">
 				<div class="cast" role="group" aria-label="Characters">
 					<button type="button" data-code="Digit1" data-key="1" data-own="Wave" aria-pressed="true"><img src="media/face-kirana.webp" width="144" height="144" alt=""><kbd>1</kbd> Kirana</button>
@@ -56,8 +47,8 @@
 					<button type="button" data-code="Digit6" data-key="6" data-own="Cheer" aria-pressed="false"><img src="media/face-raka.webp" width="144" height="144" alt=""><kbd>6</kbd> Raka</button>
 				</div>
 				<div class="keys" role="group" aria-label="Moves">
-					<button type="button" class="main" data-code="ArrowLeft" data-key="ArrowLeft"><kbd class="sign">←</kbd> Left</button>
-					<button type="button" class="main" data-code="ArrowRight" data-key="ArrowRight"><kbd class="sign">→</kbd> Right</button>
+					<button type="button" class="main" data-code="ArrowLeft" data-key="ArrowLeft"><kbd class="way"><svg class="icon" aria-hidden="true"><use href="icons.svg#arrow-left"/></svg></kbd> Left</button>
+					<button type="button" class="main" data-code="ArrowRight" data-key="ArrowRight"><kbd class="way"><svg class="icon" aria-hidden="true"><use href="icons.svg#arrow-right"/></svg></kbd> Right</button>
 					<button type="button" class="main" data-code="ShiftLeft" data-key="Shift"><kbd>Shift</kbd> Run</button>
 					<button type="button" class="main" data-code="Space" data-key=" "><kbd>Space</kbd> Jump</button>
 					<button type="button" class="main" data-code="KeyX" data-key="x"><kbd>X</kbd> Attack</button>
@@ -68,12 +59,13 @@
 					<button type="button" data-code="KeyB" data-key="b" data-none="No own move"><kbd>B</kbd> <span>Wave</span></button>
 					<button type="button" data-code="KeyZ" data-key="z"><kbd>Z</kbd> Close-up</button>
 					<button type="button" data-code="KeyM" data-key="m" data-toggle aria-pressed="false"><kbd>M</kbd> Less motion</button>
+					<button type="button" data-code="KeyL" data-key="l" data-toggle aria-pressed="false"><kbd>L</kbd> Sky and grass</button>
 				</div>
 			</fieldset>
 			<a class="other" href="godot/">
 				<img src="media/duel.webp" width="864" height="486" alt="">
 				<span><strong>The same characters running in Godot&nbsp;4</strong> This page plays them without an engine. Visit their twins, which the Godot addon plays.</span>
-				<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 24h27M26 12l12 12-12 12"/></svg>
+				<svg class="icon" aria-hidden="true"><use href="icons.svg#arrow-right"/></svg>
 			</a>
 		</div>
 	</section>
@@ -151,14 +143,15 @@ head  = ["neck",  [444, 362]]</code></pre>
 			<h2>Put one in your game or page</h2>
 			<p>You need the Bonekit program for macOS, Windows or Linux, and for a game Godot 4.7 or newer. The quick start takes you from the download to your own character on the screen.</p>
 			<div class="links">
-				<a class="button" href="https://github.com/mangerik/bonekit#quick-start">Open the quick start</a>
-				<a href="https://github.com/mangerik/bonekit/releases">Download from the releases page</a>
-				<a href="https://github.com/mangerik/bonekit/blob/main/docs/guide.md">Read the guide</a>
-				<a href="https://github.com/mangerik/bonekit">See the source</a>
+				<a class="button" href="https://github.com/mangerik/bonekit#quick-start">Open the quick start <svg class="icon" aria-hidden="true"><use href="icons.svg#arrow-right"/></svg></a>
+				<a href="https://github.com/mangerik/bonekit/releases"><svg class="icon" aria-hidden="true"><use href="icons.svg#download"/></svg> Download from the releases page</a>
+				<a href="https://github.com/mangerik/bonekit/blob/main/docs/guide.md"><svg class="icon" aria-hidden="true"><use href="icons.svg#book-open"/></svg> Read the guide</a>
+				<a href="https://github.com/mangerik/bonekit"><svg class="icon" aria-hidden="true"><use href="icons.svg#code-xml"/></svg> See the source</a>
 			</div>
 		</section>
 		<div class="small">
 			<p>The code is free to use under the MIT licence or Apache 2.0. Oren, Kirana, Gupala, Jalak and Naga are free to use under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, credited as “Bonekit example characters by mangerik”. Raka is an example only, all rights reserved: he belongs to the game Lelembut. <a href="https://github.com/mangerik/bonekit/blob/main/characters/LICENSE.md">Which files this covers</a></p>
+			<p>The letters are <a href="https://github.com/IBM/plex">IBM Plex Sans</a> under the <a href="fonts/OFL.txt">SIL Open Font License</a>, the icons are from <a href="https://lucide.dev">Lucide</a> under the <a href="fonts/LUCIDE.txt">ISC licence</a>.</p>
 			<p>This page counts nobody and loads nothing from other sites. Bonekit is independent and not affiliated with Godot or Rive.</p>
 		</div>
 	</footer>

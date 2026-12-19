@@ -1,6 +1,6 @@
-// Makes the cover pictures again from the built demo page: its landscape, its characters and its wordmark, drawn by the
-// player for web pages. Needs Node 22 or newer and Chrome. The line of text has the font of the headings of the page,
-// which is round only where the system has such a font. A Mac has one.
+// Makes the cover pictures again from the built demo page: its landscape and its characters, drawn by the player
+// for web pages. Needs Node 22 or newer and Chrome. The line of text has a round font only where the system has one. A Mac
+// does.
 //   tools/build-page.sh && node tools/cover.mjs
 //   docs/cover.webp              2000 x 834, at the top of the READMEs
 //   .github/social-preview.png   1280 x 640, for Settings > General > Social preview, where somebody has to upload it
@@ -17,26 +17,39 @@ const PICTURES = [
 	{ file: '.github/social-preview.png', format: 'png', width: 1280, height: 640, pixels: 1, world: 2370, apart: 1, title: 500, edge: 52 },
 ];
 const LINE = 'Vector characters for Godot 4 and the web';
+const WORDMARK = `<svg viewBox="-12 -12 424 84" xmlns="http://www.w3.org/2000/svg">
+	<g fill="none" stroke="#2b1026" stroke-width="19" stroke-linecap="round" stroke-linejoin="round">
+		<path d="M5 0v60M5 0h16a14.5 14.5 0 0 1 0 29H5M5 29h21a15.5 15.5 0 0 1 0 31H5"/>
+		<ellipse cx="91" cy="30" rx="25" ry="30"/>
+		<path d="M142 60V0l38 60V0M214 0v60M214 0h34M214 30h28M214 60h34"/>
+		<path d="M281 0v60M284 37l31 23"/>
+		<path d="M347 0v60M372 0h40M392 0v60"/>
+	</g>
+	<g><path d="M284 35 316 2" fill="none" stroke="#2b1026" stroke-width="19" stroke-linecap="round"/></g>
+	<g fill="#ffc53d"><circle cx="5" cy="0" r="4.5"/><circle cx="5" cy="29" r="4.5"/><circle cx="5" cy="60" r="4.5"/><circle cx="142" cy="0" r="4.5"/><circle cx="180" cy="60" r="4.5"/><circle cx="214" cy="30" r="4.5"/><circle cx="282" cy="36" r="4.5"/><circle cx="392" cy="0" r="4.5"/></g>
+</svg>`;
 
 // Runs in the page. Every character gets its orders anew, tick by tick, so the picture is the same each time.
-async function draw({ width, height, world, apart, title, edge }, line) {
-	const { stage } = await import(new URL('page.js', location));
+async function draw({ width, height, world, apart, title, edge }, line, wordmark) {
+	const { stage, backdrop } = await import(new URL('page.js', location));
+	await backdrop(true);
 	stage.paused = true;
 	[stage.ontick, stage.onframe, stage.reducedMotion] = [null, null, false];
 	for (const who of [...stage.cast]) stage.remove(who);
 
 	const style = new CSSStyleSheet();
 	style.replaceSync(`
-		body > :not(#stage), .soil, .view::before { display: none !important; }
-		.view { position: fixed; inset: 0; height: auto; }
-		.sign { position: absolute; z-index: 1; left: ${edge}px; top: ${edge}px; color: var(--ink); }
-		.sign svg { display: block; width: ${title}px; overflow: visible; }
-		.sign p { max-width: none; margin: ${0.02 * title}px 0 0 ${0.012 * title}px; font: 700 ${0.0535 * title}px/1.2 ${getComputedStyle(document.querySelector('h2')).fontFamily}; white-space: nowrap; }`);
+		body > :not(#stage), .panels, .view::before { display: none !important; }
+		.view { position: fixed; inset: 0; min-height: 0; }
+		.wordmark { position: absolute; z-index: 1; left: ${edge}px; top: ${edge}px; color: #2b1026; }
+		.wordmark svg { display: block; width: ${title}px; overflow: visible; }
+		.wordmark p { max-width: none; margin: ${0.02 * title}px 0 0 ${0.012 * title}px; font: 700 ${0.0535 * title}px/1.2 ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Varela Round", Nunito, Quicksand, system-ui, sans-serif; white-space: nowrap; }`);
 	document.adoptedStyleSheets = [style];
-	document.querySelector('.sign')?.remove();
+	document.querySelector('.wordmark')?.remove();
 	const sign = document.createElement('div');
-	sign.className = 'sign';
-	sign.append(document.querySelector('h1 svg').cloneNode(true), Object.assign(document.createElement('p'), { textContent: line }));
+	sign.className = 'wordmark';
+	sign.innerHTML = wordmark;
+	sign.append(Object.assign(document.createElement('p'), { textContent: line }));
 	document.querySelector('.view').append(sign);
 
 	// From back to front: who, where it is at the end, which way it looks, how many ticks it plays, its orders, and
@@ -100,7 +113,7 @@ const ready = await read(`new Promise((done) => {
 if (!ready) { console.log('COVER FAILED: the page does not play'); failed = true; }
 for (const picture of failed ? [] : PICTURES) {
 	await size(picture);
-	if (await read(`(${draw})(${JSON.stringify(picture)}, ${JSON.stringify(LINE)}).then(() => true)`) !== true) { failed = true; break; }
+	if (await read(`(${draw})(${JSON.stringify(picture)}, ${JSON.stringify(LINE)}, ${JSON.stringify(WORDMARK)}).then(() => true)`) !== true) { failed = true; break; }
 	const { data } = await call('Page.captureScreenshot', { format: picture.format, quality: picture.quality });
 	const bytes = Buffer.from(data, 'base64');
 	writeFileSync(join(root, picture.file), bytes);

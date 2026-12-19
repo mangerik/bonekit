@@ -38,11 +38,12 @@ async function run(query, flags) {
 
 // Plays on the demo page as a visitor does, on a desktop and on a phone.
 async function demo(path, flags, phone) {
-	const away = new Set(), engine = new Set();
+	const away = new Set(), engine = new Set(), land = new Set();
 	const { call, read, close } = await chrome(['--headless=new', '--window-size=1280,900', ...flags], (method, params) => {
 		complain(method, params);
 		if (method === 'Network.requestWillBeSent' && !/^(data|blob):/.test(params.request.url) && !params.request.url.startsWith(server.address)) away.add(params.request.url);
 		if (method === 'Network.requestWillBeSent' && /\/godot\//.test(params.request.url)) engine.add(params.request.url);
+		if (method === 'Network.requestWillBeSent' && /\/scenery\/sky/.test(params.request.url)) land.add(params.request.url);
 	});
 	const name = `the page ${path}${phone ? ' on a phone' : ''}`;
 	await call('Log.enable');
@@ -88,10 +89,19 @@ async function demo(path, flags, phone) {
 		}
 		expect(found[0][1] === 'walk' && found[1][1] === 'attack' && found[2][0] === 'gupala', `${name}: the keys walk, strike and pick another character`, found);
 	}
+	const behind = async (count) => read(`new Promise((done) => { const look = () => ${module}.then(({ stage }) => (stage.back.length === ${count} ? done(true) : setTimeout(look, 50))); look(); setTimeout(done, 20000, false); })`);
+	// Until the button is up again, or the next press would not count.
+	const press = () => read(`new Promise((done) => { const b = document.querySelector('[data-code=KeyL]'); b.click(); const look = () => (b.classList.contains('down') ? setTimeout(look, 20) : done(true)); look(); })`);
+	const plain = land.size === 0 && await behind(2);
+	await press();
+	const grown = await behind(8);
+	await press();
+	expect(plain && grown && await behind(2), `${name} begins plain, and a button brings the landscape and takes it away`, [plain, grown, [...land]]);
+	expect(await read(`document.fonts.load('1em "IBM Plex Sans Var"').then((fonts) => fonts.length === 1 && fonts[0].status === 'loaded')`), `${name} has its letters`);
 	await read(`document.querySelector('.pet').scrollIntoView({ block: 'center' })`);
 	expect(await read(`new Promise((done) => { const look = () => (document.querySelector('.pet.alive') ? done(true) : setTimeout(look, 50)); look(); setTimeout(done, 20000, false); })`), `${name}: the second Kirana comes to life`);
 	expect(away.size === 0, `${name} loads nothing from other sites`, [...away]);
-	const card = await read(`(() => { const c = document.querySelector('.other').getBoundingClientRect(), keys = document.querySelector('.keys').getBoundingClientRect(); return [c.width > 200 && c.height > 90, c.left >= 0 && c.right <= innerWidth, c.left >= keys.right || c.top >= keys.bottom]; })()`);
+	const card = await read(`(() => { const c = document.querySelector('.other').getBoundingClientRect(), keys = document.querySelector('.keys').getBoundingClientRect(); return [c.width > 200 && c.height > 90, c.left >= 0 && c.right <= innerWidth, c.right <= keys.left || c.top >= keys.bottom]; })()`);
 	expect(card.every(Boolean) && engine.size === 0, `${name} shows the way to the version with Godot and loads nothing of it`, [card, [...engine]]);
 	await close();
 }
@@ -169,5 +179,5 @@ if (!safari) {
 }
 if (only) for (const path of ['page/', 'page/id/']) await twin(path, flags);
 server.close();
-if (failed || lines < (only ? 18 : 30)) { console.log(`PLAYER FAILED: ${failed} of ${lines}`); process.exit(1); }
+if (failed || lines < (only ? 22 : 34)) { console.log(`PLAYER FAILED: ${failed} of ${lines}`); process.exit(1); }
 console.log('PLAYER OK');

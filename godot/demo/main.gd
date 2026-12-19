@@ -1,9 +1,10 @@
 extends Node2D
 ## Plays every character in characters/.
 ## Arrows walk, hold Shift to run, space jumps, X attacks, hold G to block, T stuns, C gets hurt, V falls down or gets up, B plays the own clip,
-## Tab takes the next character, 1 to 6 pick one, hold Z for the face close-up, M switches reduced motion on and off.
+## Tab takes the next character, 1 to 6 pick one, hold Z for the face close-up, M switches reduced motion on and off,
+## L takes the landscape away and puts it back.
 ##   -- --calm       starts with reduced motion
-##   -- --page       hides the list of keys, for the web page, which has its own
+##   -- --page       hides the list of keys, for the web page, which has its own, and begins without the landscape
 ##   -- --demo       plays the sequence of the sample video by itself
 ##   -- --view=name  plays every move of one character from characters/, own clips last, then quits;
 ##                    prints the second each move starts, moved back where a clip needs longer than usual
@@ -14,6 +15,9 @@ extends Node2D
 
 const FrameTimes := preload("frame_times.gd")
 const BASE_ZOOM := 1.06
+## The plain stage and its ground, as in the editor.
+const SHEET := Color("e9eef2")
+const GROUND := Color("5c6f86")
 ## [second, who (0 Kirana, 1 Oren), what, argument, label on screen]
 const CUES := [
 	[0.0, 0, "stop", 0, "Idle"],
@@ -121,6 +125,24 @@ func _ready() -> void:
 	target.visible = mode == ""
 	target.position.x = 900.0
 	camera.position = _follow_point()
+	_landscape(not "--page" in OS.get_cmdline_user_args())
+
+
+func _landscape(on: bool) -> void:
+	$Background.visible = on
+	RenderingServer.set_default_clear_color(ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color") if on else SHEET)
+	queue_redraw()
+
+
+## The ground of the plain stage: a line, with small strokes under it, or nobody would see that it moves.
+func _draw() -> void:
+	if $Background.visible:
+		return
+	var half := get_viewport_rect().size.x / camera.zoom.x
+	var from := snappedf(camera.position.x - half, 48.0)
+	draw_line(Vector2(from, 0.0), Vector2(from + 2.0 * half, 0.0), GROUND, 2.0)
+	for x in range(0, int(2.0 * half), 48):
+		draw_line(Vector2(from + x, 0.0), Vector2(from + x - 10.0, 12.0), Color(GROUND, 0.45), 2.0)
 
 
 ## Puts one character through the whole sequence alone, then plays its own clips.
@@ -177,6 +199,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_TAB: _take(cast[(cast.find(lead) + 1) % cast.size()])
 		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6: _take(cast[mini(event.physical_keycode - KEY_1, cast.size() - 1)])
 		KEY_M: VectorCharacter.reduced_motion_everywhere = not VectorCharacter.reduced_motion_everywhere
+		KEY_L: _landscape(not $Background.visible)
 		KEY_T: lead.stun()
 		KEY_C: lead.hurt(Vector2(-260.0 * lead.facing(), 0.0))
 		KEY_V: lead.revive() if lead.down else lead.defeat()
@@ -274,6 +297,8 @@ func _process(dt: float) -> void:
 			get_tree().quit()
 	_tick = now
 	camera.zoom = Vector2.ONE * zoom
+	if not $Background.visible:
+		queue_redraw()
 	if lead.face.is_empty():
 		return
 	# Zoom towards the face: the offset shrinks with the zoom so the move stays centred.

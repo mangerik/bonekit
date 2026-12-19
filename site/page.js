@@ -1,4 +1,4 @@
-// The demo of this page: six characters in a landscape, their keys and buttons, the Kirana further down, and the films.
+// The demo of this page: six characters on a plain stage or in a landscape, their keys and buttons, the Kirana further down, and the films.
 import { Stage } from './player/bonekit.js';
 
 const page = (file) => new URL(file, import.meta.url);
@@ -19,11 +19,14 @@ const KEYS = ['kirana', 'oren', 'gupala', 'jalak', 'naga', 'raka'];
 // [file, x, height of its upper edge, depth, every so many px, mirrored]. The landscape of the demo in Godot. A wide
 // window looks past the sky, where its mirror image goes on.
 const LAND = [['sky', -3840, -1095, 0, 0, true], ['sky', -1440, -1095, 0, 0], ['sky', 960, -1095, 0, 0, true], ['mountain', -1240, -690, 0.12, 1920], ['terrace', -900, -350, 0.28, 1920], ['village', -1080, -580, 0.5, 1920], ['ground', 0, -60, 1, 1920]];
+// The ground of the plain stage: a line, with small strokes under it, or nobody would see that it moves.
+const FLOOR = ['floor', 0, -1, 1, 240];
 const POST = { x: 2150, width: 70, height: 300 };
 
 export const cast = new Map();
 export let stage, lead;
 let post, close = 0;     // how far the close-up is
+let plain, land;         // what stands behind and in front of the cast
 const goals = new Map();
 const down = new Set();
 
@@ -32,18 +35,10 @@ async function open() {
 	try {
 		stage ??= await Stage.on(canvas, { wasm: page('player/bonekit.wasm') });
 		lead = await add('kirana');
-		// Pictures are as sharp as the stage is large on this screen.
-		const sharp = Math.max(1, Math.min(2, canvas.height / 1080));
-		const picture = (file, more) => stage.addPicture(page(`scenery/${file}.svg`), { sharp, ...more });
-		const [land, front, target] = await Promise.all([
-			Promise.all(LAND.map(([file, x, y, depth, every, flip]) => picture(file, { x, y, depth, every, flip }))),
-			picture('front', { y: -14, every: 1920, front: true }),
-			picture('target', { x: POST.x, pivot: [110, 360] }),
-		]);
-		post = target;
-		// In the order in which they lie, not in which they arrived.
-		stage.back = [...land, post];
-		stage.front = [front];
+		let floor;
+		[post, floor] = await Promise.all([picture('target', { x: POST.x, pivot: [110, 360] }), scenery(FLOOR)]);
+		plain = { back: [floor, post], front: [] };
+		show(plain);
 		moveCamera(1);
 		[stage.ontick, stage.onframe] = [rules, camera];
 		box.classList.add('playing');
@@ -55,6 +50,35 @@ async function open() {
 		[problem.textContent, again.hidden] = [old ? problem.dataset.old : problem.dataset.failed, old];
 	}
 	status.hidden = true;
+}
+
+// Off the stage until `show` puts it there.
+async function picture(file, more) {
+	// As sharp as the stage is large on this screen.
+	const sharp = Math.max(1, Math.min(2, canvas.height / 1080));
+	const made = await stage.addPicture(page(`scenery/${file}.svg`), { sharp, ...more });
+	for (const side of ['back', 'front']) stage[side] = stage[side].filter((p) => p !== made);
+	return made;
+}
+const scenery = ([file, x, y, depth, every, flip]) => picture(file, { x, y, depth, every, flip });
+
+function show({ back, front }) { [stage.back, stage.front] = [[...back], [...front]]; }
+
+// Comes from the server when somebody wants to see it, and not before.
+export async function backdrop(on) {
+	sky.setAttribute('aria-pressed', on);
+	try {
+		if (on) {
+			land ??= Promise.all([Promise.all(LAND.map(scenery)), picture('front', { y: -14, every: 1920 })]);
+			const [back, front] = await land;
+			if (sky.getAttribute('aria-pressed') === 'true') show({ back: [...back, post], front: [front] });
+		} else show(plain);
+		box.classList.toggle('sky', sky.getAttribute('aria-pressed') === 'true');
+	} catch (error) {
+		console.error(error);
+		land = undefined;
+		sky.setAttribute('aria-pressed', false);
+	}
 }
 
 async function add(id) {
@@ -144,6 +168,7 @@ const buttons = [...panel.querySelectorAll('button')];
 const own = panel.querySelector('[data-code=KeyB]');
 const calm = panel.querySelector('[data-code=KeyM]');
 const run = panel.querySelector('[data-code=ShiftLeft]');
+const sky = panel.querySelector('[data-code=KeyL]');
 calm.setAttribute('aria-pressed', still.matches);
 still.addEventListener('change', () => calm.setAttribute('aria-pressed', stage?.reducedMotion ?? still.matches));
 
@@ -159,6 +184,7 @@ const doing = {
 		stage.reducedMotion = !stage.reducedMotion;
 		calm.setAttribute('aria-pressed', stage.reducedMotion);
 	},
+	KeyL: () => backdrop(sky.getAttribute('aria-pressed') !== 'true'),
 };
 
 function press(code, on) {

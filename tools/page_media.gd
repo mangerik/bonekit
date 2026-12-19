@@ -1,6 +1,6 @@
 extends SceneTree
-## Makes the pictures of the demo page that show more than one playing session: the poster with the whole cast, and the
-## films of Jalak and Naga. Run by tools/page-media.sh. Opens a window, which may be covered.
+## Makes the pictures of the demo page that show more than one playing session: the poster with the whole cast on the plain
+## stage, and the films of Jalak and Naga. Run by tools/page-media.sh. Opens a window, which may be covered.
 ##   godot --path godot --fixed-fps 60 -s ../tools/page_media.gd -- poster <file.webp>
 ##   godot --path godot --fixed-fps 60 -s ../tools/page_media.gd -- --view=<name> <film.webp> <folder for frames, 30 a second>
 
@@ -53,6 +53,7 @@ func _poster(file: String) -> void:
 	demo.camera.offset = Vector2.ZERO
 	demo.camera.zoom = Vector2.ONE * 0.64
 	demo.camera.position = Vector2(1910, -450)
+	demo._landscape(false)
 	await process_frame
 	await process_frame
 	(await _picture()).save_webp(file, true, 0.88)

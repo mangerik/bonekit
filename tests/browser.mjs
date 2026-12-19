@@ -8,7 +8,7 @@ import { gzipSync } from 'node:zlib';
 
 export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.mp4': 'video/mp4' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2', '.png': 'image/png', '.mp4': 'video/mp4' };
 
 // `folders` maps the beginning of an address to a folder, the longest one first. `post` gets what a page sends back.
 export async function serve(folders, post) {
@@ -24,7 +24,7 @@ export async function serve(folders, post) {
 		if (path.endsWith('/')) path += 'index.html';
 		try {
 			const type = types[extname(path)] ?? 'application/octet-stream';
-			const zip = !/image\/(webp|png)|video/.test(type);
+			const zip = !/image\/(webp|png)|font|video/.test(type);
 			const start = Object.keys(folders).find((f) => path.startsWith(f));
 			const read = () => readFileSync(join(folders[start], path.slice(start.length)));
 			const body = packed[path] ??= zip ? gzipSync(read()) : read();

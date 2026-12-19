@@ -265,7 +265,7 @@ Karakter contoh adalah gambar, bukan kode, dan tidak tercakup lisensi di atas:
 
 [characters/LICENSE.md](characters/LICENSE.md#lisensi-karakter-contoh) menyebut file mana yang tercakup setiap aturan. Karakter buatan Anda sendiri tetap milik Anda.
 
-Huruf di editor adalah [IBM Plex Sans](https://github.com/IBM/plex) dengan SIL Open Font License, lihat [editor/fonts/OFL.txt](editor/fonts/OFL.txt). Ikonnya dari [Lucide](https://lucide.dev) dengan lisensi ISC, lihat [editor/fonts/LUCIDE.txt](editor/fonts/LUCIDE.txt).
+Huruf di editor dan di halaman demo adalah [IBM Plex Sans](https://github.com/IBM/plex) dengan SIL Open Font License, lihat [editor/fonts/OFL.txt](editor/fonts/OFL.txt). Ikon keduanya dari [Lucide](https://lucide.dev) dengan lisensi ISC, lihat [editor/fonts/LUCIDE.txt](editor/fonts/LUCIDE.txt).
 
 Film dibaca oleh [rust_h264](https://github.com/roticv/rust_h264) dan [rust_h265](https://github.com/roticv/rust_h265), yang ada di dalam `bonekit`. Keduanya berlisensi MIT atau Apache License 2.0, sesuai pilihan Anda, sama seperti Bonekit.
 
