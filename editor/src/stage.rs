@@ -6,6 +6,7 @@ use eframe::egui::{
 };
 use eframe::wgpu;
 
+use crate::agent::{Changes, MOST_NAMES};
 use crate::app::Shown;
 use crate::look::{self, GRASS, GRASS_LIGHT, INK, PIN, SHEET, SKY, SKY_LOW, SKY_TOP};
 use crate::paint::{Canvas, Painter, View};
@@ -186,6 +187,46 @@ impl Stage {
         painter.draw(&frame, &shown.atlas, canvas, view, clear);
         ui.painter()
             .image(canvas.id, r, look::whole(), Color32::WHITE);
+    }
+
+    /// Rings around the parts and joints that somebody else has changed.
+    pub fn news(&self, ui: &Ui, r: Rect, c: &Character, pose: &Pose, place: Place, news: &Changes) {
+        let p = ui.painter().with_clip_rect(r);
+        let moves = c.moves(pose);
+        // In the middle of what a bone carries, because a joint may lie at the edge of it.
+        let middle = |bone: usize| {
+            let mut sum = (Vec2::ZERO, 0.0);
+            for skin in &c.skins {
+                for (_, first, values) in skin.weights.iter().filter(|w| w.0 == bone) {
+                    for (i, _) in values.iter().enumerate().filter(|(_, w)| **w > 0.5) {
+                        sum = (sum.0 + Vec2::from(skin.mesh.points[first + i]), sum.1 + 1.0);
+                    }
+                }
+            }
+            let at = if sum.1 > 0.0 {
+                let at = sum.0 / sum.1;
+                moves[bone] * kurbo::Point::new(at.x.into(), at.y.into())
+            } else {
+                moves[bone] * c.joints[bone].to_point()
+            };
+            place.posed(at.to_vec2())
+        };
+        let mut marks: Vec<(Pos2, &str)> = vec![];
+        for (part, bones) in &news.parts {
+            let bones = bones.iter().filter_map(|b| c.bone(b));
+            marks.extend(bones.take(1).map(|b| (middle(b), &part[..])));
+        }
+        let joints = news.joints.iter().filter_map(|j| Some((c.bone(j)?, j)));
+        let placed = c.placed(pose);
+        marks.extend(joints.map(|(b, name)| (place.posed(placed[b].translation()), &name[..])));
+        let face = c.file.head.face.as_ref().filter(|_| news.face);
+        if let Some(bone) = face.and_then(|f| c.bone(&f.bone)) {
+            marks.push((middle(bone), "face"));
+        }
+        let few = marks.len() <= MOST_NAMES;
+        for (at, name) in marks {
+            look::news(&p, at, few.then_some(name));
+        }
     }
 
     /// Every bone as a line from its joint to the next ones.

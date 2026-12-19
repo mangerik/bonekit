@@ -107,7 +107,7 @@ Tell the agent to run `bonekit guide` first and to follow it. It gets the way of
 - They use no network and start no other program. They read `drawing.svg` and `character.toml`, and write only new character folders and `.bonekit` files.
 - The agent writes the two files with its own tools. One that cannot write files needs another program around it.
 
-You can work on the same character meanwhile. The [editor](#the-editor) shows every change of the agent within a moment.
+You can work on the same character meanwhile. The [editor](#the-editor) shows every change of the agent within a moment, marks it, and copies what you point at as a line for the agent, see [Working with an agent](#working-with-an-agent).
 
 ## The editor
 
@@ -220,6 +220,22 @@ Cmd+S on a Mac, Ctrl+S elsewhere, or the word **Save**. Cmd+Z takes back one dra
 The editor changes only the numbers you moved. Comments, order and spaces of `character.toml` stay as they are, so you can go on by hand at any time, even while the editor is open. If another program saved the file while you have changes that are not saved, the editor asks which version should go on. If the system ends the program before you could answer, for example with Cmd+Q on a Mac, the changes wait in `character.unsaved.toml` and are back the next time you open the character.
 
 **To the game** asks for a folder in your Godot project. From then on every save also builds the character into it, as `bonekit build hero -o mygame/characters` does, and an open Godot editor shows it by itself. The editor remembers the folder for each character.
+
+### Working with an agent
+
+![What another program changed, marked in blue](media/editor-agent.webp)
+
+**Point at something.** Press **Copy for the agent**, or Shift+Cmd+C on a Mac and Ctrl+Shift+C elsewhere. One line about what is in view and in hand goes to the clipboard. Paste it into the chat of any agent and say what you want:
+
+```
+hero, [attack] at 0.22 s, bone an_l: -62 degrees, character.toml line 214
+```
+
+In **Pose** it names the clip, the second, and the limb or the face that you have chosen, with its values. In **Joints** it names the chosen point and where it lies in the drawing, in **Watch** the clip and the second. It also says when something is only built in, and when your change is not saved yet, because the agent reads the file and not the window.
+
+**See what it did.** What another program changed is marked in blue: a ring around parts and points, a bar on the layers of a clip, a dot on the clips at the left. A line above the ground names it all. The marks stay while you go from clip to clip and from mode to mode. They go when you press something on the stage or in the earth. Several changes in a row count as one.
+
+A change from outside is one step to undo. The editor never writes by itself, so save before you ask the agent to go on.
 
 ### What stays in the text file
 

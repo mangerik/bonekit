@@ -170,6 +170,48 @@ fn names<'a>(el: Node<'a, 'a>) -> impl Iterator<Item = &'a str> {
         .chain(shown.map(|a| a.value()))
 }
 
+/// Many drawing programs start the file with a DOCTYPE.
+pub fn parse(text: &str) -> Result<Document<'_>, roxmltree::Error> {
+    let options = roxmltree::ParsingOptions {
+        allow_dtd: true,
+        ..Default::default()
+    };
+    Document::parse_with_options(text, options)
+}
+
+/// See `drawings` in lib.rs.
+pub fn sources(text: &str) -> Option<HashMap<String, String>> {
+    let doc = parse(text).ok()?;
+    let drawing = Drawing::new(&doc, Source { name: "", text }, 1.0, &mut Log::default());
+    let sheets = doc.descendants().filter(|e| e.has_tag_name((SVG, "style")));
+    let sheets: String = sheets.filter_map(|e| e.text()).collect();
+    let source = |el: &Node| {
+        let mut out = sheets.clone();
+        let (mut open, mut seen) = (vec![*el], vec![]);
+        while let Some(el) = open.pop() {
+            let part = &text[el.range()];
+            out += part;
+            // "#name" in quotes or in url(...).
+            for piece in part.split('#').skip(1) {
+                let end = piece.find(['"', '\'', ')']).unwrap_or(0);
+                if let Some(other) = drawing.ids.get(&piece[..end])
+                    && !seen.contains(&other.id())
+                {
+                    seen.push(other.id());
+                    open.push(*other);
+                }
+            }
+        }
+        out
+    };
+    let parts = drawing.parts.iter();
+    Some(
+        parts
+            .map(|(name, el)| (name.to_string(), source(el)))
+            .collect(),
+    )
+}
+
 impl<'a> Drawing<'a> {
     /// `grain` above 1 drops detail that a character shown small cannot show.
     pub fn new(doc: &'a Document<'a>, source: Source<'a>, grain: f64, log: &mut Log) -> Self {

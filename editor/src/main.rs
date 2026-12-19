@@ -5,11 +5,22 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 const HELP: &str = "\
-Shows a character and plays its movements.
+Opens a window in which a character plays its movements, and in which its joints, its poses and their timing are set by
+dragging. It shows every change that another program makes in the files, with a mark on what has changed.
 
-  bonekit-editor [<folder>]           a character folder with drawing.svg and character.toml
-  bonekit-editor <file.bonekit>       a finished character file
-  bonekit-editor --version";
+  bonekit-editor [<folder>]           a character folder with drawing.svg and character.toml. Nothing is saved before
+                                      you say so, and only character.toml is changed
+  bonekit-editor <file.bonekit>       a finished character file, only to watch
+  bonekit-editor --version
+
+Without a name it starts empty; drop a folder or a file on the window, or open one there.
+
+  1, 2, 3                             Watch, Joints, Pose
+  Space, arrow keys                   plays and stops, one frame on or back, another clip. In Joints they move the point
+  Ctrl+S, Ctrl+Z, Ctrl+Shift+Z        saves, takes back, does again. On a Mac with Cmd in place of Ctrl, here and below
+  Ctrl+Shift+C                        copies what is in view and in hand as one line of text for an AI agent
+
+The guide describes everything else: https://github.com/mangerik/bonekit/blob/main/docs/guide.md#the-editor";
 
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();

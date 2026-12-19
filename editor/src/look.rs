@@ -23,6 +23,8 @@ pub const SKY_LOW: Color32 = Color32::from_rgb(0xc4, 0xe5, 0xe3);
 pub const SKY: Color32 = Color32::from_rgb(0xe3, 0xf3, 0xee);
 pub const GRASS: Color32 = Color32::from_rgb(0x7f, 0xb8, 0x62);
 pub const GRASS_LIGHT: Color32 = Color32::from_rgb(0xb9, 0xdb, 0x7c);
+/// What somebody else has changed, and nothing else.
+pub const NEWS: Color32 = Color32::from_rgb(0x4d, 0x7d, 0xff);
 pub const HIT: Color32 = Color32::from_rgb(0xe8, 0x4c, 0x4c);
 /// Text of less weight on dark ground.
 pub const MIST: Color32 = Color32::from_rgb(0xe2, 0xcf, 0xda);
@@ -228,10 +230,30 @@ pub fn number(ui: &mut Ui, row: Rect, name: &str, value: &mut f64, decimals: usi
 
 /// A small label over the stage.
 pub fn tag(p: &Painter, at: Pos2, anchor: Align2, s: &str) {
-    let text = p.layout_no_wrap(s.into(), font(BLACK, 15.0), PIN);
+    label(p, at, anchor, s, INK, PIN);
+}
+
+fn label(p: &Painter, at: Pos2, anchor: Align2, s: &str, ground: Color32, color: Color32) {
+    let text = p.layout_no_wrap(s.into(), font(BLACK, 15.0), color);
     let r = anchor.anchor_size(at, text.size() + vec2(18.0, 8.0));
-    p.rect_filled(r, 10.0, INK);
-    p.galley(r.min + vec2(9.0, 4.0), text, PIN);
+    p.rect_filled(r, 10.0, ground);
+    p.galley(r.min + vec2(9.0, 4.0), text, color);
+}
+
+/// A ring around something that somebody else has changed, with its name if there is room for names.
+pub fn news(p: &Painter, at: Pos2, name: Option<&str>) {
+    p.circle_stroke(at, 15.0, Stroke::new(7.5, SHEET));
+    p.circle_stroke(at, 15.0, Stroke::new(4.0, NEWS));
+    if let Some(name) = name {
+        label(
+            p,
+            at + vec2(22.0, 0.0),
+            Align2::LEFT_CENTER,
+            name,
+            NEWS,
+            Color32::WHITE,
+        );
+    }
 }
 
 /// A card over the sky.

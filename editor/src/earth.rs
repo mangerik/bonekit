@@ -180,8 +180,14 @@ pub fn show(
                 };
             }
             if ui.is_rect_visible(row) {
+                let news = document.news.clips.get(&clip.name);
+                let news = news.is_some_and(|n| n.contains(&layer.name));
                 let own = !document.is_folder() || document.writes(&clip.name, &layer.name);
                 draw_layer(ui.painter(), row, ruler, clip, layer, own, on);
+                if news {
+                    let bar = row.with_max_x(row.left() + 9.0);
+                    ui.painter().rect_filled(bar, 0.0, look::NEWS);
+                }
                 if held.is_some() {
                     p.rect_stroke(row, 0.0, Stroke::new(2.0, PIN), StrokeKind::Inside);
                 }

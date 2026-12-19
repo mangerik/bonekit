@@ -4,16 +4,19 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use bonekit_play::Character;
+use eframe::egui::text::{LayoutJob, TextWrapping};
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, Key, KeyboardShortcut, Modifiers, Pos2, Rect, ScrollArea,
     Sense, Ui, UiBuilder, Vec2, pos2, vec2,
 };
 
+use crate::agent;
 use crate::bench::Bench;
 use crate::clips::{self, Films, Pressed};
 use crate::document::{Document, Finished};
 use crate::earth::{self, Editing, Soil};
 use crate::hand::{Hand, Moment, Pick};
+use crate::joints::Kind;
 use crate::look::{self, BLACK, BOLD, DEEP, HIT, INK, MIST, SOIL, TEXT};
 use crate::motion;
 use crate::paint::{Atlas, Painter};
@@ -21,6 +24,8 @@ use crate::playback::{Now, Playback};
 use crate::stage::{Place, Stage};
 
 const SIDE: f32 = 196.0;
+/// The height of the words at the top of the sky.
+const WORDS: f32 = 90.0;
 
 /// The character on the stage, with its colours on the graphics card.
 pub struct Shown {
@@ -65,6 +70,8 @@ pub struct App {
     still: Option<(Pos2, Vec2)>,
     /// How much of the window is earth.
     earth: f32,
+    /// The line that was just copied for an agent.
+    copied: Option<String>,
     ready: bool,
 }
 
@@ -90,6 +97,7 @@ impl App {
             gone: false,
             still: None,
             earth: 0.34,
+            copied: None,
             ready: false,
         };
         if let Some(path) = path {
@@ -259,6 +267,9 @@ impl App {
         if pressed(Modifiers::COMMAND, Key::S) {
             document.save();
         }
+        if pressed(Modifiers::COMMAND | Modifiers::SHIFT, Key::C) {
+            self.copy_for_agent(ui.ctx());
+        }
         if pressed(Modifiers::NONE, Key::Num1) {
             self.mode = Mode::Watch;
         }
@@ -267,6 +278,55 @@ impl App {
         }
         if pressed(Modifiers::NONE, Key::Num3) {
             self.start_posing();
+        }
+    }
+
+    /// What is in view and in hand, as one line that an agent can act on without seeing the window.
+    pub fn for_agent(&self) -> Option<String> {
+        let document = self.document.as_ref().filter(|d| d.is_folder())?;
+        let text = &document.text;
+        let mut words = vec![document.name.clone()];
+        if self.mode == Mode::Joints {
+            words.push(match self.bench.chosen() {
+                Some(j) => {
+                    let at = match j.kind {
+                        Kind::Bend => format!("y = {}", j.at[1]),
+                        _ => format!("[{}, {}]", j.at[0], j.at[1]),
+                    };
+                    let line = agent::line_of(text, j.written());
+                    format!(
+                        "{} at {at} in drawing.svg, {}, character.toml line {line}",
+                        j.name, j.about
+                    )
+                }
+                None => "as drawn".into(),
+            });
+        } else {
+            let finished = &self.shown.as_ref()?.finished;
+            let at = moment(&self.play, finished);
+            let section = document.section_of(at.name());
+            let second = self.play.at(&finished.character);
+            words.push(format!("[{section}] at {second:.2} s"));
+            if self.mode == Mode::Watch && self.play.left {
+                words.push("facing left".into());
+            }
+            let chosen = self.hand.words(at).filter(|_| self.mode == Mode::Pose);
+            let channels = chosen.map_or(vec![], |(what, channels)| {
+                words.push(what);
+                channels
+            });
+            words.push(agent::place_of(text, &section, &channels));
+        }
+        if document.unsaved() {
+            words.push("changed here and not saved yet".into());
+        }
+        Some(words.join(", "))
+    }
+
+    fn copy_for_agent(&mut self, ctx: &egui::Context) {
+        if let Some(line) = self.for_agent() {
+            ctx.copy_text(line.clone());
+            self.copied = Some(line);
         }
     }
 
@@ -403,6 +463,7 @@ impl App {
             let save = word(if unsaved { "Save" } else { "Saved" }, Some(unsaved));
             let redo = document.can_redo() && word("Redo", None);
             let undo = document.can_undo() && word("Undo", None);
+            let copy = word("Copy for the agent", None);
             if save {
                 document.save();
             }
@@ -411,6 +472,9 @@ impl App {
             }
             if undo {
                 document.undo();
+            }
+            if copy {
+                self.copy_for_agent(ui.ctx());
             }
             at = sky.min + vec2(18.0, 58.0);
             match wanted {
@@ -512,12 +576,12 @@ impl App {
                 }
             }
         }
-        if let Some(shown) = &self.shown {
+        if let (Some(shown), Some(document)) = (&self.shown, &self.document) {
             let r = r.with_min_y(r.top() + 112.0).with_max_x(r.right() - 3.0);
             let c = &shown.finished.character;
             let chosen = (self.mode != Mode::Joints).then_some(self.play.clip);
             let more = folder.then_some("New clip");
-            let pressed = self.films.show(ui, r, c, chosen, more);
+            let pressed = self.films.show(ui, r, c, chosen, &document.news, more);
             if let Some(Pressed::More) = pressed {
                 self.naming = Some(String::new());
             }
@@ -614,12 +678,52 @@ impl App {
         }
     }
 
-    /// What the last save says, under the word for it.
+    /// What the last save says, under the word for it, or what was copied.
     fn notice(&self, ui: &Ui, sky: Rect) {
-        let notice = self.document.as_ref().and_then(|d| d.notice.as_ref());
-        if let Some(text) = notice.filter(|n| *n != "Saved") {
-            let at = pos2(sky.right() - 30.0, sky.top() + 49.0);
-            look::text(ui.painter(), at, Align2::RIGHT_TOP, text, TEXT, 14.0, INK);
+        let notice = self.document.as_ref().and_then(|d| d.notice.clone());
+        let copied = self.copied.as_ref().map(|c| format!("Copied: {c}"));
+        if let Some(text) = copied.or(notice.filter(|n| n != "Saved")) {
+            let p = ui.painter();
+            let mut job = LayoutJob::simple_singleline(text, look::font(TEXT, 14.0), INK);
+            job.wrap = TextWrapping::truncate_at_width(sky.width() * 0.62);
+            let text = p.layout_job(job);
+            let at = pos2(sky.right() - 30.0 - text.size().x, sky.top() + 49.0);
+            p.galley(at, text, INK);
+        }
+    }
+
+    /// Says what somebody else has changed. The marks are for the eye, this is for everybody.
+    fn news(&self, ui: &Ui, sky: Rect) {
+        let news = self.document.as_ref().map(Document::news_in_words);
+        let Some(text) = news.filter(|n| !n.is_empty()) else {
+            return;
+        };
+        let text = format!("Changed by another program: {text}");
+        let p = ui.painter();
+        let mut job = LayoutJob::simple_singleline(text.clone(), look::font(BOLD, 14.5), INK);
+        job.wrap = TextWrapping::truncate_at_width(sky.width() - 80.0);
+        let line = p.layout_job(job);
+        let at = sky.left_bottom() + vec2(30.0, -44.0);
+        let r = Rect::from_min_size(at, line.size() + vec2(34.0, 10.0));
+        p.rect_filled(r, 10.0, look::SHEET);
+        p.circle_filled(r.left_center() + vec2(14.0, 0.0), 5.5, look::NEWS);
+        p.galley(r.min + vec2(26.0, 5.0), line, INK);
+        let response = ui.interact(r, ui.scope_id().with("news"), Sense::hover());
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
+    }
+
+    /// The marks stay while the person goes from clip to clip and from mode to mode, until something is taken in hand.
+    fn see_news(&mut self, ctx: &egui::Context, sky: Rect) {
+        let press = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.press_origin()));
+        let Some(Some(at)) = press else { return };
+        self.copied = None;
+        let words = at.y < sky.top() + WORDS;
+        if let Some(document) = self
+            .document
+            .as_mut()
+            .filter(|_| at.x > sky.left() && !words)
+        {
+            document.forget_news();
         }
     }
 
@@ -808,6 +912,7 @@ impl eframe::App for App {
         self.refresh(&ctx);
         let whole = ui.max_rect();
         let sky = self.sky(whole);
+        self.see_news(&ctx, sky);
         self.shortcuts(ui);
         // The cards of the other modes hang on the right, and must not hide what they are about.
         self.stage.margin = if self.mode == Mode::Watch { 0.0 } else { 292.0 };
@@ -915,6 +1020,15 @@ impl eframe::App for App {
                     self.bench.list(ui, earth);
                 }
             }
+            // Over bones and pins, or their lines would hide the names.
+            if !document.news.is_empty() {
+                match self.mode {
+                    Mode::Joints => self.bench.news(ui, sky, place, &document.news),
+                    _ => self
+                        .stage
+                        .news(ui, sky, c, &now.pose, place, &document.news),
+                }
+            }
             // The small pictures wait until a drag is over.
             let quiet = !document.in_gesture();
             let zoom = ctx.pixels_per_point();
@@ -940,6 +1054,7 @@ impl eframe::App for App {
         }
         self.words(ui, sky);
         self.notice(ui, sky);
+        self.news(ui, sky);
         self.problems(ui, sky);
         self.side(ui, whole.with_max_x(sky.left()));
         self.questions(ui, whole);

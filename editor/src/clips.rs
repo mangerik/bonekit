@@ -6,6 +6,7 @@ use eframe::egui::{
 };
 use eframe::wgpu;
 
+use crate::agent::Changes;
 use crate::app::Shown;
 use crate::look::{self, BOLD, GRASS, MIST, PIN, TEXT};
 use crate::paint::{Canvas, Painter, View};
@@ -121,6 +122,7 @@ impl Films {
         r: Rect,
         c: &Character,
         chosen: Option<usize>,
+        news: &Changes,
         more: Option<&str>,
     ) -> Option<Pressed> {
         let mut pressed = None;
@@ -144,6 +146,11 @@ impl Films {
                     let r = Rect::from_min_size(at, CARD.into());
                     if self.card(ui, r, c, *i, Some(*i) == chosen) {
                         pressed = Some(Pressed::Clip(*i));
+                    }
+                    if news.clips.contains_key(&c.clips[*i].name) {
+                        let at = r.right_top() + vec2(-9.0, 9.0);
+                        ui.painter().circle_filled(at, 7.5, Color32::WHITE);
+                        ui.painter().circle_filled(at, 5.5, look::NEWS);
                     }
                 }
                 y += 98.0 * rows(clips.len()) - 4.0;

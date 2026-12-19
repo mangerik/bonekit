@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use bonekit_editor::App;
-use eframe::egui::{Key, Modifiers, Pos2, Rect, Vec2, pos2, vec2};
+use eframe::egui::{Event, Key, Modifiers, OutputCommand, Pos2, Rect, Vec2, pos2, vec2};
 use eframe::{egui_wgpu, wgpu};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -106,6 +106,44 @@ impl Window {
 
     fn release(&mut self, at: Pos2) {
         self.harness.drop_at(at);
+        self.settle();
+    }
+
+    /// What the last frame put on the clipboard.
+    fn copied(&self) -> Option<String> {
+        let commands = &self.harness.output().platform_output.commands;
+        commands.iter().find_map(|c| match c {
+            OutputCommand::CopyText(text) => Some(text.clone()),
+            _ => None,
+        })
+    }
+
+    /// Presses the keys for it and gives the line.
+    fn for_agent(&mut self) -> String {
+        // Only the press, because letting go is a frame of its own, with an empty clipboard.
+        self.harness.event(Event::Key {
+            key: Key::C,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::COMMAND | Modifiers::SHIFT,
+        });
+        self.run(1);
+        self.copied().expect("the line is on the clipboard")
+    }
+
+    /// Runs until something is so, because files are looked at only now and then.
+    #[track_caller]
+    fn until(&mut self, done: impl Fn(&App) -> bool) {
+        let start = Instant::now();
+        while !done(self.harness.state()) {
+            assert!(
+                start.elapsed() < Duration::from_secs(20),
+                "it was not noticed"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+            self.run(1);
+        }
         self.settle();
     }
 
@@ -691,4 +729,150 @@ fn how_long_a_frame_takes() {
         let each = start.elapsed().as_secs_f64() * 1000.0 / 600.0;
         println!("{clip}: {each:.2} ms a frame, without painting the window itself");
     }
+}
+
+/// The line of character.toml in which something stands, counted from 1.
+fn line_of(text: &str, what: &str) -> usize {
+    text[..text.find(what).unwrap()].matches('\n').count() + 1
+}
+
+#[test]
+fn gives_an_agent_one_line_about_what_is_in_hand() {
+    let folder = copy_of("kirana", "agent");
+    let text = std::fs::read_to_string(folder.join("character.toml")).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    // A clip that is only built in, and one of the file.
+    window.press("stun");
+    window.key(Key::Space);
+    let line = window.for_agent();
+    assert!(
+        line.starts_with("kirana, [stun] at ")
+            && line.ends_with(" s, built in, no section [stun] in character.toml yet"),
+        "{line}"
+    );
+    window.press("Pose");
+    window.press("attack");
+    window.harness.state_mut().seek(0.22);
+    window.run(2);
+    let section = line_of(&text, "[attack]");
+    let line = window.for_agent();
+    assert!(
+        line.starts_with("kirana, [attack] at 0.22 s, section in character.toml line "),
+        "{line}"
+    );
+    assert_eq!(
+        line.rsplit(' ').next().unwrap().parse::<usize>().unwrap(),
+        section
+    );
+    // A limb by the hand.
+    let arm = window.limb("an_l");
+    window.harness.hover_at(arm);
+    window.run(1);
+    window.harness.drag_at(arm);
+    window.run(1);
+    window.release(arm);
+    let line = window.for_agent();
+    let written = text[text.find("[attack]").unwrap()..]
+        .find("\nan_l = ")
+        .unwrap();
+    let written = text[..text.find("[attack]").unwrap() + written + 1]
+        .matches('\n')
+        .count()
+        + 1;
+    assert!(
+        line.starts_with("kirana, [attack] at 0.22 s, bone an_l: "),
+        "{line}"
+    );
+    assert!(
+        line.ends_with(&format!(" degrees, character.toml line {written}")),
+        "{line}"
+    );
+    window.picture("agent-copied");
+    // Plain copying still takes the key and not this line.
+    window.press("wave");
+    // A point of the drawing, by the button.
+    window.press("Joints");
+    window.press("an_l");
+    window.harness.get_by_label("Copy for the agent").click();
+    window.run(1);
+    let mut line = window.copied();
+    for _ in 0..3 {
+        window.run(1);
+        line = line.or(window.copied());
+    }
+    let wanted = format!(
+        "kirana, an_l at [390, 478] in drawing.svg, hangs on an_u, moves arm_near, character.toml line {}",
+        line_of(&text, "an_l = [\"an_u\"")
+    );
+    assert_eq!(line.unwrap(), wanted);
+    // What the disk does not have yet is said, because the agent would look in vain.
+    window.key(Key::ArrowLeft);
+    window.settle();
+    assert!(
+        window
+            .for_agent()
+            .ends_with(", changed here and not saved yet")
+    );
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn marks_what_another_program_has_changed() {
+    let folder = copy_of("kirana", "news");
+    let [data, drawing] = ["character.toml", "drawing.svg"].map(|f| folder.join(f));
+    let text = std::fs::read_to_string(&data).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    let news = |app: &App| app.document().unwrap().news_in_words();
+    assert_eq!(news(window.harness.state()), "");
+    // First the drawing, then the data with a mistake, then both are right. All of it counts as one change.
+    let art = std::fs::read_to_string(&drawing).unwrap();
+    std::fs::write(
+        &drawing,
+        art.replacen("<g id=\"sash\"", "<g opacity=\"0.95\" id=\"sash\"", 1),
+    )
+    .unwrap();
+    window.until(|app| !news(app).is_empty());
+    assert_eq!(news(window.harness.state()), "sash");
+    let mistake = text.replacen("[parts]", "[parts", 1);
+    std::fs::write(&data, mistake).unwrap();
+    window.until(|app| !app.document().unwrap().problems.is_empty());
+    let right = text
+        .replacen(
+            "an_l = [\"an_u\", [390, 478]]",
+            "an_l = [\"an_u\", [384, 480]]",
+            1,
+        )
+        .replacen(
+            "chest = [[0.0, 0.0], [0.14, -22.0",
+            "chest = [[0.0, 0.0], [0.14, -26.0",
+            1,
+        );
+    assert!(right.contains("chest = [[0.0, 0.0], [0.14, -26.0") && right.contains("[384, 480]"));
+    std::fs::write(&data, right).unwrap();
+    window.until(|app| news(app).contains("[attack]"));
+    assert_eq!(news(window.harness.state()), "an_l, sash, [attack] chest");
+    window
+        .harness
+        .get_by_label("Changed by another program: an_l, sash, [attack] chest");
+    // Going to the clip that has a mark keeps the marks, or nobody would see the layers.
+    window.press("attack");
+    window.key(Key::Space);
+    window.picture("agent-news");
+    window.press("Joints");
+    window.picture("agent-news-joints");
+    assert_eq!(news(window.harness.state()), "an_l, sash, [attack] chest");
+    // Taking something in hand says that it was seen.
+    let hips = window.spot("hips");
+    window.harness.hover_at(hips);
+    window.run(1);
+    window.harness.drag_at(hips);
+    window.run(1);
+    window.release(hips);
+    assert_eq!(news(window.harness.state()), "");
+    // What is saved here is no news, and neither is a step back.
+    window.key(Key::ArrowLeft);
+    window.command(Modifiers::COMMAND, Key::S);
+    window.run(40);
+    assert_eq!(news(window.harness.state()), "");
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
 }

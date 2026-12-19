@@ -119,7 +119,7 @@ Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat
 - Alat itu tidak memakai jaringan dan tidak menjalankan program lain. Yang dibaca `drawing.svg` dan `character.toml`, dan yang ditulis hanya folder karakter baru dan file `.bonekit`.
 - Kedua file itu ditulis agent dengan alatnya sendiri. Agent yang tidak bisa menulis file membutuhkan program lain di sekelilingnya.
 
-Sementara itu Anda bisa mengerjakan karakter yang sama. [Editor](#editor) menampilkan setiap perubahan dari agent dalam sekejap.
+Sementara itu Anda bisa mengerjakan karakter yang sama. [Editor](#editor) menampilkan setiap perubahan dari agent dalam sekejap, menandainya, dan menyalin yang Anda tunjuk sebagai satu baris untuk agent, lihat [Bekerja dengan agent](#bekerja-dengan-agent).
 
 ## Editor
 
@@ -232,6 +232,22 @@ Cmd+S di Mac, Ctrl+S di sistem lain, atau kata **Save**. Cmd+Z membatalkan satu 
 Editor hanya mengubah angka yang Anda geser. Komentar, urutan, dan spasi di `character.toml` tetap seperti semula, jadi Anda bisa melanjutkan dengan tangan kapan saja, juga saat editornya terbuka. Bila program lain menyimpan file itu sementara ada perubahan Anda yang belum disimpan, editor bertanya versi mana yang dilanjutkan. Bila sistem menutup programnya sebelum Anda sempat menjawab, misalnya dengan Cmd+Q di Mac, perubahannya menunggu di `character.unsaved.toml` dan muncul lagi saat karakternya dibuka berikutnya.
 
 **To the game** meminta sebuah folder di proyek Godot Anda. Sejak itu setiap penyimpanan juga membangun karakternya ke sana, seperti `bonekit build hero -o mygame/characters`, dan editor Godot yang terbuka menampilkannya sendiri. Editor mengingat folder itu untuk setiap karakter.
+
+### Bekerja dengan agent
+
+![Yang diubah program lain, ditandai biru](../media/editor-agent.webp)
+
+**Tunjuk sesuatu.** Tekan **Copy for the agent**, atau Shift+Cmd+C di Mac dan Ctrl+Shift+C di sistem lain. Satu baris tentang yang sedang dilihat dan dipegang masuk ke papan klip. Tempelkan di obrolan agent mana pun, lalu katakan apa yang Anda mau:
+
+```
+hero, [attack] at 0.22 s, bone an_l: -62 degrees, character.toml line 214
+```
+
+Di **Pose**, baris itu menyebut klip, detik, dan anggota badan atau wajah yang Anda pilih, beserta nilainya. Di **Joints** disebut titik yang dipilih dan letaknya di gambar, di **Watch** klip dan detiknya. Disebut juga bila sesuatu hanya bawaan, dan bila perubahan Anda belum disimpan, karena agent membaca filenya dan bukan jendelanya.
+
+**Lihat hasilnya.** Yang diubah program lain ditandai biru: cincin di bagian dan titik, garis di lapisan klip, dan bulatan di klip sebelah kiri. Sebuah baris di atas tanah menyebut semuanya. Tandanya tetap ada selama Anda berpindah klip dan mode, dan hilang begitu Anda menekan sesuatu di panggung atau di tanah. Beberapa perubahan berturut-turut dihitung satu.
+
+Perubahan dari luar adalah satu langkah yang bisa dibatalkan. Editor tidak pernah menulis dengan sendirinya, jadi simpanlah sebelum meminta agent melanjutkan.
 
 ### Yang tetap di file teks
 

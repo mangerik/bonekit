@@ -189,6 +189,11 @@ pub fn read(text: &str) -> Vec<Joint> {
 }
 
 impl Joint {
+    /// Where it is written in the text.
+    pub fn written(&self) -> usize {
+        self.y.first().map_or(0, |r| r.start)
+    }
+
     /// The text with this point somewhere else.
     pub fn moved(&self, text: &str, to: [f64; 2]) -> String {
         let x = self.x.iter().map(|r| (r.clone(), to[0]));

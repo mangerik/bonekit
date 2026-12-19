@@ -83,6 +83,12 @@ pub fn compile_folder(folder: &Path) -> Result<Character, Vec<Problem>> {
     )
 }
 
+/// The source of every group and shape in a drawing that can be a part, with everything it refers to, such as a gradient.
+/// Two drawings can be compared by it. None if the text cannot be read.
+pub fn drawings(drawing: &str) -> Option<std::collections::HashMap<String, String>> {
+    svg::sources(drawing)
+}
+
 /// Compiles a character from the text of its two files, which need not be saved yet.
 pub fn compile_text(name: &str, data: &str, drawing: &str) -> Result<Character, Vec<Problem>> {
     let source = |name, text| Source { name, text };
@@ -99,12 +105,7 @@ fn compile(name: &str, data: Source, drawing: Source) -> Result<Character, Vec<P
         let at = data.at(e.span().map_or(0, |s| s.start));
         log.add(at, format!("{}{}", e.message(), unquoted(at)));
     });
-    // Many drawing programs start the file with a DOCTYPE.
-    let options = roxmltree::ParsingOptions {
-        allow_dtd: true,
-        ..Default::default()
-    };
-    let doc = roxmltree::Document::parse_with_options(drawing.text, options).map_err(|e| {
+    let doc = svg::parse(drawing.text).map_err(|e| {
         log.push(Problem {
             file: drawing.name.into(),
             line: Some(e.pos().row as usize),

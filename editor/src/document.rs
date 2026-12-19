@@ -10,6 +10,7 @@ use bonekit_play::Character;
 use eframe::egui;
 use toml::de::DeTable;
 
+use crate::agent::Changes;
 use crate::{joints, settings};
 
 const FILES: [&str; 2] = ["character.toml", "drawing.svg"];
@@ -102,6 +103,10 @@ pub struct Document {
     pub game: Option<PathBuf>,
     /// What the last save says.
     pub notice: Option<String>,
+    /// Both files as they were before somebody else changed them.
+    before_news: Option<[String; 2]>,
+    /// What somebody else changed since the person here last took something in hand.
+    pub(crate) news: Changes,
     built: Option<Built>,
     seen: [Stamp; 2],
     taken: [Stamp; 2],
@@ -146,6 +151,8 @@ impl Document {
             clash: None,
             game: None,
             notice: None,
+            before_news: None,
+            news: Changes::default(),
             built: None,
             seen: [None; 2],
             taken: [None; 2],
@@ -220,11 +227,14 @@ impl Document {
             self.problems = vec!["The files have to be written in UTF-8".into()];
             return;
         };
-        self.drawing = drawing;
+        let first = self.revision == 0;
+        let before = [
+            self.text.clone(),
+            std::mem::replace(&mut self.drawing, drawing),
+        ];
         if text != self.saved && self.unsaved() && text != self.text {
             self.clash = Some(text);
         } else if text != self.saved {
-            let first = self.revision == 0;
             self.saved = text.clone();
             match first {
                 true => self.text = text,
@@ -232,7 +242,27 @@ impl Document {
                 false => self.change(text),
             }
         }
+        if !first {
+            self.tell(before);
+        }
         self.compile();
+    }
+
+    /// Somebody else changed the files. Several changes in a row count as one, also when the files had a mistake between.
+    fn tell(&mut self, before: [String; 2]) {
+        let [data, drawing] = self.before_news.get_or_insert(before);
+        self.news = Changes::between([data, drawing], [&self.text, &self.drawing]);
+    }
+
+    /// What somebody else changed, in a few words. Empty if there is nothing new.
+    pub fn news_in_words(&self) -> String {
+        self.news.words()
+    }
+
+    /// The person has seen it, or goes on alone.
+    pub fn forget_news(&mut self) {
+        self.before_news = None;
+        self.news = Changes::default();
     }
 
     fn compile(&mut self) {
@@ -286,6 +316,7 @@ impl Document {
         if text == self.text {
             return;
         }
+        self.forget_news();
         if self.gesture {
             self.text = text;
         } else {
@@ -321,6 +352,7 @@ impl Document {
 
     pub fn undo(&mut self) {
         self.end_gesture();
+        self.forget_news();
         if let Some(text) = self.past.pop() {
             self.future.push(std::mem::replace(&mut self.text, text));
             self.compile();
@@ -329,6 +361,7 @@ impl Document {
 
     pub fn redo(&mut self) {
         self.end_gesture();
+        self.forget_news();
         if let Some(text) = self.future.pop() {
             self.past.push(std::mem::replace(&mut self.text, text));
             self.compile();
@@ -340,7 +373,9 @@ impl Document {
         if let Some(text) = self.clash.take() {
             self.saved = text.clone();
             if !mine {
+                let before = [self.text.clone(), self.drawing.clone()];
                 self.edit(text);
+                self.tell(before);
             }
         }
     }

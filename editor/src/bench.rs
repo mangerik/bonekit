@@ -11,6 +11,7 @@ use eframe::egui::{
     Shape, Stroke, Ui, UiBuilder, pos2, vec2,
 };
 
+use crate::agent::{Changes, MOST_NAMES};
 use crate::document::Document;
 use crate::joints::{self, Joint, Kind};
 use crate::look::{self, BLACK, BOLD, INK, MIST, PIN, SHEET, SOIL, TEXT};
@@ -45,7 +46,7 @@ impl Bench {
         }
     }
 
-    fn chosen(&self) -> Option<&Joint> {
+    pub fn chosen(&self) -> Option<&Joint> {
         let name = self.chosen.as_ref()?;
         self.joints.iter().find(|j| j.name == *name)
     }
@@ -195,6 +196,15 @@ impl Bench {
             pose.bones[bone].angle = 0.45 * turn;
         }
         pose
+    }
+
+    /// Points that somebody else has moved.
+    pub fn news(&self, ui: &Ui, sky: Rect, place: Place, news: &Changes) {
+        let p = ui.painter().with_clip_rect(sky);
+        let few = news.joints.len() <= MOST_NAMES;
+        for joint in self.joints.iter().filter(|j| news.joints.contains(&j.name)) {
+            look::news(&p, place.at(joint.at), few.then_some(&joint.name));
+        }
     }
 
     pub fn draw(&self, ui: &Ui, sky: Rect, place: Place) {

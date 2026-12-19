@@ -51,6 +51,23 @@ impl<'t> Outline<'t> {
         self.table(name).map(Entry::entries).unwrap_or_default()
     }
 
+    /// The sections of all clips: "attack", or "clip.wave" for an own one.
+    pub fn clips(&self) -> Vec<String> {
+        let mut out = vec![];
+        for (name, value) in self.0.get_ref() {
+            let name: &str = name.get_ref();
+            match name {
+                "clip" => {
+                    let own = Entry(value).entries().into_iter();
+                    out.extend(own.map(|(own, _)| format!("clip.{own}")));
+                }
+                _ if SETUP.contains(&name) => {}
+                _ => out.push(name.into()),
+            }
+        }
+        out
+    }
+
     /// Where the section of a clip begins.
     pub fn clip_place(&self, name: &str) -> Option<Range<usize>> {
         self.table(name).map(Entry::span)

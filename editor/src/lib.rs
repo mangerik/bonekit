@@ -1,5 +1,6 @@
 //! The editor: a window that plays a character without Godot.
 
+mod agent;
 mod app;
 mod bench;
 mod clips;

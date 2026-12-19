@@ -162,6 +162,55 @@ impl Hand {
         names.into_iter().filter(known).collect()
     }
 
+    /// What is chosen and how it stands, in words for somebody who does not see it, and its channels.
+    pub fn words(&self, at: Moment) -> Option<(String, Vec<String>)> {
+        let c = at.c();
+        let channels = self.channels(c);
+        let values = |name: &String| at.values(name, &self.over);
+        let short = |x: f64| format!("{}", (x * 100.0).round() / 100.0 + 0.0);
+        let list = |v: &[f64]| match v {
+            [one] => short(*one),
+            more => format!(
+                "[{}]",
+                more.iter()
+                    .map(|x| short(*x))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        };
+        let text = match self.chosen.as_ref()? {
+            Pick::Bone(name) => {
+                let main = channels.first()?;
+                let turned = short(*values(main).get(self.part(c))?);
+                let chain = if main == name {
+                    String::new()
+                } else {
+                    format!(" of the chain {main}")
+                };
+                let mut text = format!("bone {name}{chain}: {turned} degrees");
+                for more in &channels[1..] {
+                    text += &format!(", {more} {}", list(&values(more)));
+                }
+                text
+            }
+            Pick::Foot(leg) if c.gait(at.name()).is_some() => {
+                format!("foot {leg}, which steps by itself here")
+            }
+            Pick::Foot(leg) => {
+                let values: Vec<String> = channels.iter().map(|n| list(&values(n))).collect();
+                let roll = values
+                    .get(1)
+                    .map_or(String::new(), |r| format!(", roll {r}"));
+                format!("foot {leg}: {} from where it stands{roll}", values.first()?)
+            }
+            Pick::Face => {
+                let all = channels.iter().map(|n| format!("{n} {}", list(&values(n))));
+                format!("face: {}", all.collect::<Vec<_>>().join(", "))
+            }
+        };
+        Some((text, channels))
+    }
+
     /// Chooses what a layer of the timeline moves.
     pub fn choose_layer(&mut self, c: &Character, layer: &str) {
         let bone = layer.split('.').next().unwrap_or(layer);
