@@ -182,6 +182,7 @@ In the Inspector: size, walking and running speed, strength of the jump, gravity
 ## Tools
 
 - **Editor.** A program of its own for macOS, Windows and Linux that plays every clip of a character without Godot: slow motion, single frames, zoom, bones, facing left, and the keys of each clip. It loads again when a file changes and shows mistakes with their line. Checks on every change hold its picture equal to what Godot draws.
+- **All characters at a glance.** The editor begins with the pictures of the characters in a folder, what they are, and how many bones and moves they have. New ones appear by themselves.
 - **Joints by hand.** In the editor the joints, feet, tips and bending heights are dragged over the drawing, and the limb swings meanwhile, so a wrong joint is seen at once. Saving changes only these numbers in `character.toml`, with undo, and can build into the game.
 - **Poses by hand.** Pick a clip and a second, turn bones, put feet down, move the body and set the face. It becomes keys in `character.toml`; waves keep swinging, and a built-in movement turns into a line of the file.
 - **Timing by hand.** The movement of a clip lies below the character in rows. Keys are moved, copied and removed there, the way to a key is chosen from four shapes or bent, and the length of a clip and the time in which it hits are dragged. New clips start with a name and one pose. The values can also be seen and pulled as curves.

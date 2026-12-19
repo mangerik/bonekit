@@ -141,7 +141,11 @@ It comes with the first release after 0.1.0-alpha.3, on the [releases page](http
 bonekit-editor hero
 ```
 
-You can also start it without a folder and drop one on the window, or a finished `.bonekit` file.
+Without a name, or with a folder that holds several characters, it begins with their pictures. Press one to open it.
+
+![The characters of a folder](media/editor-start.webp)
+
+The one that was opened last comes first, with a yellow edge. On the left are the folders you used before. New characters and changes appear by themselves, also those an agent makes meanwhile. The yellow sign at the upper left of an open character leads back. You can also drop a folder on the window, or a finished `.bonekit` file.
 
 **The first start.** The program is not signed, so the system asks once:
 

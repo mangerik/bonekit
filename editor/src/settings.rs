@@ -1,4 +1,5 @@
-//! What the editor remembers between two starts: into which folder of a game each character is built, and the backdrop.
+//! What the editor remembers between two starts: into which folder of a game each character is built, the
+//! characters that were opened, and the backdrop.
 
 use std::path::{Path, PathBuf};
 
@@ -17,6 +18,22 @@ fn file(name: &str) -> Option<PathBuf> {
         var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|h| h.join(".config")))
     };
     Some(folder?.join("bonekit-editor").join(name))
+}
+
+/// The characters that were opened, the last one first. What is gone is left out.
+pub fn recent() -> Vec<PathBuf> {
+    let text = file("recent.txt").and_then(|f| std::fs::read_to_string(f).ok());
+    let text = text.unwrap_or_default();
+    let all = text.lines().map(PathBuf::from);
+    all.filter(|p| p.exists()).collect()
+}
+
+pub fn set_recent(recent: &[PathBuf]) {
+    let lines = recent.iter().map(|p| format!("{}\n", p.display()));
+    if let Some(file) = file("recent.txt") {
+        // Nothing is lost when it cannot be remembered.
+        let _ = bonekit_core::replace_file(&file, lines.collect::<String>().as_bytes());
+    }
 }
 
 pub fn backdrop() -> Backdrop {

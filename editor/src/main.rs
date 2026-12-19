@@ -11,9 +11,10 @@ dragging. It shows every change that another program makes in the files, with a 
   bonekit-editor [<folder>]           a character folder with drawing.svg and character.toml. Nothing is saved before
                                       you say so, and only character.toml is changed
   bonekit-editor <file.bonekit>       a finished character file, only to watch
+  bonekit-editor <folder of folders>  the characters in it, to choose from
   bonekit-editor --version
 
-Without a name it starts empty; drop a folder or a file on the window, or open one there.
+Without a name it shows the characters of the folder that was used last. A folder or a file can be dropped on the window.
 
   1, 2, 3                             Watch, Joints, Pose
   Space, arrow keys                   plays and stops, one frame on or back, another clip. In Joints they move the point

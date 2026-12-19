@@ -153,7 +153,11 @@ Ia ikut di rilis pertama sesudah 0.1.0-alpha.3, di [halaman rilis](https://githu
 bonekit-editor hero
 ```
 
-Bisa juga dibuka tanpa folder, lalu jatuhkan folder karakter atau file `.bonekit` ke jendelanya.
+Tanpa nama, atau dengan folder yang berisi beberapa karakter, ia mulai dengan gambar-gambarnya. Tekan satu untuk membukanya.
+
+![Karakter di sebuah folder](../media/editor-start.webp)
+
+Yang terakhir dibuka ada di depan, dengan tepi kuning. Di kiri ada folder yang pernah Anda pakai. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Tanda kuning di kiri atas karakter yang terbuka membawa Anda kembali. Folder karakter atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
 
 **Saat pertama dibuka.** Programnya tidak ditandatangani, jadi sistem bertanya satu kali:
 

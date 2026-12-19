@@ -24,6 +24,7 @@ use crate::look::{
 use crate::paint::{Atlas, Painter};
 use crate::playback::{Now, Playback};
 use crate::stage::{Backdrop, Place, RULE, Stage};
+use crate::start::{self, Pressed, Start};
 use crate::tree::{Tree, Wishes};
 use crate::{motion, settings};
 
@@ -57,10 +58,13 @@ enum Mode {
 enum Leaving {
     Close,
     Open(PathBuf),
+    /// To the characters of the folder.
+    Back,
 }
 
 pub struct App {
     painter: Painter,
+    start: Start,
     document: Option<Document>,
     shown: Option<Shown>,
     films: Films,
@@ -96,6 +100,7 @@ impl App {
         look::set_style(&cc.egui_ctx);
         let mut app = App {
             painter: Painter::new(state),
+            start: Start::new(&cc.egui_ctx),
             document: None,
             shown: None,
             films: Films::default(),
@@ -123,7 +128,15 @@ impl App {
     }
 
     fn open(&mut self, path: &Path, ctx: &egui::Context) {
+        if start::has_characters(path) {
+            self.start.show(path);
+            self.close(ctx);
+            return;
+        }
         let document = Document::open(path, ctx);
+        if document.character.is_some() || document.revision > 0 {
+            self.start.remember(&document.path);
+        }
         let title = format!("{} - Bonekit", document.name);
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
         if !document.is_folder() {
@@ -141,6 +154,22 @@ impl App {
         self.stage.fit();
     }
 
+    /// Back to the characters of the folder.
+    fn close(&mut self, ctx: &egui::Context) {
+        let title = "Bonekit".to_string();
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
+        self.document = None;
+        self.shown = None;
+        self.mode = Mode::Watch;
+    }
+
+    fn ask_to_close(&mut self, ctx: &egui::Context) {
+        match self.document.as_ref().is_some_and(Document::unsaved) {
+            true => self.leaving = Some(Leaving::Back),
+            false => self.close(ctx),
+        }
+    }
+
     /// Opens another character, but not over changes that are not saved.
     fn ask_to_open(&mut self, path: &Path, ctx: &egui::Context) {
         match self.document.as_ref().is_some_and(Document::unsaved) {
@@ -151,7 +180,10 @@ impl App {
 
     /// Whether everything that was asked for is in the picture.
     pub fn settled(&self) -> bool {
-        self.ready && self.document.as_ref().is_none_or(|d| !d.busy())
+        match &self.document {
+            Some(document) => self.ready && !document.busy(),
+            None => self.start.settled(),
+        }
     }
 
     pub fn document(&self) -> Option<&Document> {
@@ -479,10 +511,13 @@ impl App {
         let y = r.center().y;
         let square = |x: f32| Rect::from_center_size(pos2(x + 14.0, y), vec2(28.0, 28.0));
         let line = |x: f32| p.vline(x, (y - 10.0)..=(y + 10.0), Stroke::new(1.0, EDGE));
-        look::sign(
-            &p,
-            Rect::from_center_size(pos2(r.left() + 21.0, y), vec2(22.0, 22.0)),
-        );
+        let home = Rect::from_center_size(pos2(r.left() + 21.0, y), vec2(28.0, 28.0));
+        let back = look::press(ui, home, "All characters", None);
+        look::sign(&p, home.shrink(if back.hovered() { 2.0 } else { 3.0 }));
+        look::focus(&p, &back, home, 6.0);
+        if back.on_hover_text("All characters").clicked() {
+            self.ask_to_close(ui.ctx());
+        }
         let mut x = r.left() + 44.0;
         let (name, path, folder) = match &self.document {
             Some(d) => (d.name.clone(), Some(d.path.clone()), d.is_folder()),
@@ -1008,22 +1043,6 @@ impl App {
         }
     }
 
-    fn welcome(&mut self, ui: &Ui, sky: Rect) {
-        let p = ui.painter();
-        p.rect_filled(sky, 0.0, look::WELL);
-        let middle = sky.center() - vec2(0.0, 40.0);
-        let title = "Drop a character here";
-        look::text(p, middle, Align2::CENTER_CENTER, title, BOLD, 22.0, BRIGHT);
-        let what = "a folder with drawing.svg and character.toml, or a .bonekit file";
-        let at = middle + vec2(0.0, 28.0);
-        look::text(p, at, Align2::CENTER_CENTER, what, TEXT, 13.0, SOFT);
-        let wide = look::button_width(p, "Open a folder", true) + 8.0;
-        let r = Rect::from_center_size(middle + vec2(0.0, 72.0), vec2(wide, 32.0));
-        if look::button(ui, r, Some("folder-open"), "Open a folder", true).clicked() {
-            self.choose_folder(ui.ctx());
-        }
-    }
-
     /// The marks stay while the person goes from clip to clip and from mode to mode, until something is taken in hand.
     fn see_news(&mut self, ctx: &egui::Context, areas: &Areas) {
         let press = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.press_origin()));
@@ -1125,6 +1144,7 @@ impl App {
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
             }
             Leaving::Open(path) if free => self.open(&path, ui.ctx()),
+            Leaving::Back if free => self.close(ui.ctx()),
             _ => {}
         }
     }
@@ -1240,6 +1260,15 @@ impl eframe::App for App {
         self.refresh(&ctx);
         let whole = ui.max_rect();
         ui.painter().rect_filled(whole, 0.0, GAP);
+        if self.document.is_none() {
+            self.shortcuts(ui);
+            match self.start.ui(ui, whole, &self.painter) {
+                Some(Pressed::Character(path)) => self.open(&path, &ctx),
+                Some(Pressed::Ask) => self.choose_folder(&ctx),
+                None => {}
+            }
+            return;
+        }
         let areas = self.areas(whole);
         let sky = self.sky(whole);
         let earth = areas
@@ -1386,9 +1415,6 @@ impl eframe::App for App {
                 ctx.request_repaint();
             }
         } else {
-            if self.document.is_none() {
-                self.welcome(ui, sky);
-            }
             self.ready = true;
         }
         // With no hand on anything a change is complete, and the next one is another step to undo.

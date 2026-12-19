@@ -920,6 +920,19 @@ fn shows_the_boxes_of_the_game() {
 fn paints_the_pictures_of_the_documents() {
     let kirana = root().join("characters/kirana");
     let open = |folder: &Path| Window::sized(Some(folder.into()), vec2(1440.0, 900.0), 1.5);
+    // Only characters that everybody may show.
+    let game = std::env::temp_dir().join("bonekit-pictures/my-game/characters");
+    for id in ["kirana", "oren", "gupala", "jalak", "naga"] {
+        std::fs::create_dir_all(game.join(id)).unwrap();
+        for file in ["character.toml", "drawing.svg"] {
+            let from = root().join("characters").join(id).join(file);
+            std::fs::copy(from, game.join(id).join(file)).unwrap();
+        }
+    }
+    let mut window = open(&game.join("kirana"));
+    window.press("All characters");
+    window.settle();
+    window.picture("doc-editor-start");
     let mut window = open(&kirana);
     window.press("walk");
     window.run(30);
@@ -971,6 +984,8 @@ fn paints_the_pictures_of_the_documents() {
     window.picture("doc-editor-agent");
     std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
 
+    let mut window = Window::sized(Some(game.clone()), vec2(1600.0, 1000.0), 2.0);
+    window.picture("large-start");
     let mut window = Window::sized(Some(kirana), vec2(1600.0, 1000.0), 2.0);
     window.press("walk");
     window.run(30);
@@ -988,6 +1003,60 @@ fn paints_the_pictures_of_the_documents() {
     window.press("Curves");
     window.run(3);
     window.picture("large-curves");
+    std::fs::remove_dir_all(game.parent().unwrap().parent().unwrap()).unwrap();
+}
+
+#[test]
+fn begins_with_the_characters_of_a_folder() {
+    let top = copy_of("kirana", "start").parent().unwrap().to_path_buf();
+    for id in ["oren", "jalak"] {
+        let from = root().join("characters").join(id);
+        std::fs::create_dir_all(top.join(id)).unwrap();
+        for file in ["character.toml", "drawing.svg"] {
+            std::fs::copy(from.join(file), top.join(id).join(file)).unwrap();
+        }
+    }
+    std::fs::create_dir_all(top.join("notes")).unwrap();
+    let mut window = Window::open(Some(top.clone()));
+    assert!(window.harness.query_by_label("Open notes").is_none());
+    window.press("Open jalak");
+    window.settle();
+    assert_eq!(window.harness.state().document().unwrap().name, "jalak");
+    // Back, but not over a change that is not saved.
+    window.press("Joints");
+    window.press("head");
+    window.key(Key::ArrowUp);
+    window.press("All characters");
+    window.press("Go back");
+    assert!(window.harness.state().document().is_some());
+    window.press("All characters");
+    window.press("Throw away");
+    window.settle();
+    assert!(window.harness.state().document().is_none());
+    // The one that was opened last comes first.
+    let left = |name: &str| window.harness.get_by_label(name).rect().left();
+    assert!(left("Open jalak") < left("Open kirana") && left("Open kirana") < left("Open oren"));
+    // One that comes while it is open is seen, and so is a mistake.
+    std::fs::create_dir_all(top.join("naga")).unwrap();
+    for file in ["drawing.svg", "character.toml"] {
+        let from = root().join("characters/naga").join(file);
+        std::fs::copy(from, top.join("naga").join(file)).unwrap();
+    }
+    let file = top.join("oren/character.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, text.replacen("[parts]", "[parts", 1)).unwrap();
+    let start = Instant::now();
+    while window.harness.query_by_label("Open naga").is_none() {
+        assert!(start.elapsed() < Duration::from_secs(20), "it was not seen");
+        std::thread::sleep(Duration::from_millis(50));
+        window.run(1);
+    }
+    window.settle();
+    window.picture("start-changed");
+    window.press("Open oren");
+    window.settle();
+    assert_eq!(window.harness.state().document().unwrap().problems.len(), 1);
+    std::fs::remove_dir_all(top).unwrap();
 }
 
 #[test]

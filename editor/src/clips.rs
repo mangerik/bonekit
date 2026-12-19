@@ -9,7 +9,7 @@ use eframe::wgpu;
 use crate::agent::Changes;
 use crate::app::Shown;
 use crate::look::{self, BRIGHT, FAINT, GOLD, GOLDEN, MEDIUM, RAISED, SHEET, TEXT};
-use crate::paint::{Canvas, Painter, View};
+use crate::paint::{Atlas, Canvas, Painter, View};
 
 /// Px of a small picture.
 const FILM: f32 = 24.0;
@@ -49,6 +49,27 @@ pub fn telling(c: &Character, clip: &Clip) -> f64 {
     }
 }
 
+/// The character in the moment that shows a clip best, in a square of so many pixels.
+pub fn portrait(painter: &Painter, atlas: &Atlas, c: &Character, clip: usize, side: u32) -> Canvas {
+    let t = telling(c, &c.clips[clip]);
+    let frame = c.frame(&c.pose(clip, t), Some((clip, t)));
+    // A slash may leave the picture, the character itself may not.
+    let body = c.frame(&c.pose(clip, t), None);
+    let xs = || body.vertices.iter().map(|v| v.at[0]);
+    let (low, high) = (xs().fold(0.0, f32::min), xs().fold(0.0, f32::max));
+    let size = side as f32;
+    let tall = size * 0.84 / -c.bounds[0][1];
+    let scale = tall.min(size * 0.96 / (high - low));
+    let view = View {
+        scale: [scale; 2],
+        shift: [size / 2.0 - (low + high) / 2.0 * scale, size * 0.92],
+    };
+    let mut canvas = painter.canvas([side; 2]);
+    let clear = Some(wgpu::Color::TRANSPARENT);
+    painter.draw(&frame, atlas, &mut canvas, view, clear);
+    canvas
+}
+
 #[derive(Default)]
 pub struct Films {
     /// Groups of the list that are folded.
@@ -65,9 +86,8 @@ impl Films {
         let zoom = 2.0 * zoom;
         let side = (FILM * zoom).round() as u32;
         self.films.truncate(c.clips.len());
-        let tall = FILM * 0.84 / -c.bounds[0][1];
         let mut painted = 0;
-        for (i, clip) in c.clips.iter().enumerate() {
+        for i in 0..c.clips.len() {
             let old = self.films.get(i);
             if old.is_some_and(|f| f.0 == shown.version && f.1.size() == [side; 2]) {
                 continue;
@@ -75,21 +95,7 @@ impl Films {
             if painted == 4 {
                 return false;
             }
-            let t = telling(c, clip);
-            let frame = c.frame(&c.pose(i, t), Some((i, t)));
-            // A slash may leave the picture, the character itself may not.
-            let body = c.frame(&c.pose(i, t), None);
-            let xs = || body.vertices.iter().map(|v| v.at[0]);
-            let (low, high) = (xs().fold(0.0, f32::min), xs().fold(0.0, f32::max));
-            let scale = tall.min(FILM * 0.96 / (high - low)) * zoom;
-            let middle = (low + high) / 2.0 * scale;
-            let view = View {
-                scale: [scale; 2],
-                shift: [side as f32 / 2.0 - middle, (FILM - 2.0) * zoom],
-            };
-            let mut canvas = painter.canvas([side; 2]);
-            let clear = Some(wgpu::Color::TRANSPARENT);
-            painter.draw(&frame, &shown.atlas, &mut canvas, view, clear);
+            let canvas = portrait(painter, &shown.atlas, c, i, side);
             let film = (shown.version, canvas);
             match self.films.get_mut(i) {
                 Some(old) => *old = film,

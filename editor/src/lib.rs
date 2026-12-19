@@ -16,6 +16,7 @@ pub mod paint;
 mod playback;
 mod settings;
 mod stage;
+mod start;
 mod text;
 mod tree;
 
