@@ -1,14 +1,17 @@
 //! The character on its stage: a plain sheet, or a sky with grass for who wants to see it in a world.
 
 use bonekit_play::{Character, Pose};
+use eframe::egui::epaint::TextShape;
 use eframe::egui::{
-    Color32, CursorIcon, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2,
+    Align2, Color32, CursorIcon, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2,
+    vec2,
 };
 use eframe::wgpu;
 
 use crate::agent::{Changes, MOST_NAMES};
 use crate::app::Shown;
-use crate::look::{self, GROUND, SHEET, WELL};
+use crate::icons::icon;
+use crate::look::{self, BRIGHT, EDGE, FAINT, GAP, GOLD, GROUND, HIT, SHEET, SOFT, TEXT, WELL};
 use crate::paint::{Canvas, Painter, View};
 use crate::playback::Now;
 
@@ -20,7 +23,11 @@ const TALL: f32 = 0.74;
 const WIDE: f32 = 0.6;
 const LOW: f32 = 0.92;
 /// Around the sheet, with room for its name at the top.
-const RIM: [f32; 2] = [38.0, 22.0];
+const RIM: [f32; 2] = [32.0, 18.0];
+/// How wide the rulers are.
+pub const RULE: f32 = 20.0;
+const STRIP: Color32 = Color32::from_rgb(0x1d, 0x1e, 0x22);
+const BODY: Color32 = Color32::from_rgb(0x2f, 0x9e, 0x74);
 
 const SKY_TOP: Color32 = Color32::from_rgb(0x7f, 0xc3, 0xd0);
 const SKY_LOW: Color32 = Color32::from_rgb(0xc4, 0xe5, 0xe3);
@@ -46,6 +53,19 @@ pub struct Stage {
     moved: Vec2,
     pub bones: bool,
     pub backdrop: Backdrop,
+    pub shows: Shows,
+    /// The list of what is shown is open. None while nobody has said so, then it goes by the room there is.
+    list: Option<bool>,
+}
+
+/// What is drawn on the stage beside the character.
+#[derive(Clone, Copy)]
+pub struct Shows {
+    pub hit: bool,
+    pub body: bool,
+    pub ground: bool,
+    /// The pose of the key before, behind the one in hand.
+    pub before: bool,
 }
 
 impl Default for Stage {
@@ -57,6 +77,13 @@ impl Default for Stage {
             moved: Vec2::ZERO,
             bones: false,
             backdrop: Backdrop::default(),
+            shows: Shows {
+                hit: true,
+                body: false,
+                ground: true,
+                before: true,
+            },
+            list: None,
         }
     }
 }
@@ -81,6 +108,21 @@ impl Place {
     /// A point counted from the one under the character, as poses count.
     pub fn posed(&self, p: kurbo::Vec2) -> Pos2 {
         self.foot + vec2(p.x as f32, p.y as f32) * self.scale
+    }
+
+    /// The point of the drawing that lies here, as character.toml counts.
+    pub fn back(&self, at: Pos2) -> [f64; 2] {
+        let by = (at - self.foot) / self.scale;
+        [
+            self.origin[0] + f64::from(by.x),
+            self.origin[1] + f64::from(by.y),
+        ]
+    }
+
+    /// A box that is counted from the point under the character.
+    fn frame(&self, [x, y, wide, high]: [f64; 4]) -> Rect {
+        let corner = self.posed(kurbo::Vec2::new(x, y));
+        Rect::from_two_pos(corner, self.posed(kurbo::Vec2::new(x + wide, y + high)))
     }
 }
 
@@ -195,7 +237,8 @@ impl Stage {
     /// What it stands on. It passes under a character that walks, so its feet stand still on it.
     pub fn ground(&self, ui: &Ui, r: Rect, way: f32) {
         match self.backdrop {
-            Backdrop::Plain => self.line(ui, r, way),
+            Backdrop::Plain if self.shows.ground => self.line(ui, r, way),
+            Backdrop::Plain => {}
             Backdrop::Sky => self.turf(ui, r, way),
         }
     }
@@ -269,6 +312,209 @@ impl Stage {
         painter.draw(&frame, &shown.atlas, canvas, view, clear);
         ui.painter()
             .image(canvas.id, r, look::whole(), Color32::WHITE);
+    }
+
+    /// The boxes of the game: what touches walls, and what an attack hits. `clip` with the second in it.
+    pub fn boxes(&self, ui: &Ui, r: Rect, c: &Character, place: Place, clip: Option<(usize, f64)>) {
+        let p = ui.painter().with_clip_rect(r);
+        let draw = |r: Rect, color: Color32, name: &str| {
+            let corners = [
+                r.left_top(),
+                r.right_top(),
+                r.right_bottom(),
+                r.left_bottom(),
+                r.left_top(),
+            ];
+            p.extend(eframe::egui::Shape::dashed_line(
+                &corners,
+                Stroke::new(1.4, color),
+                6.0,
+                4.0,
+            ));
+            let text =
+                p.layout_no_wrap(name.into(), look::font(look::MEDIUM, 11.0), Color32::WHITE);
+            let size = text.size() + vec2(12.0, 5.0);
+            let tag = Rect::from_min_size(r.right_top() - size, size);
+            p.rect_filled(tag, 3.0, color);
+            p.galley(tag.min + vec2(6.0, 2.5), text, Color32::WHITE);
+        };
+        if self.shows.body {
+            let [wide, high] = c.file.head.collision;
+            draw(place.frame([-wide / 2.0, -high, wide, high]), BODY, "Body");
+        }
+        let action = clip.and_then(|(i, second)| Some((c.clips[i].action.as_ref()?, second)));
+        if let Some((action, second)) = action.filter(|_| self.shows.hit)
+            && let Some(hit) = action.hit
+        {
+            let frame = place.frame(hit);
+            let red = Color32::from_rgb(0xe2, 0x4a, 0x3b);
+            if action
+                .active
+                .is_some_and(|[a, b]| (a..=b).contains(&second))
+            {
+                p.rect_filled(frame, 0.0, red.gamma_multiply(0.12));
+            }
+            draw(frame, red, "Hit box");
+        }
+    }
+
+    /// Two rulers in the units of the drawing, with the place of the pointer.
+    pub fn rulers(&self, ui: &Ui, r: Rect, place: Place) {
+        let p = ui.painter();
+        let top = Rect::from_min_max(r.min - vec2(0.0, RULE), r.right_top());
+        let left = Rect::from_min_max(r.min - vec2(RULE, 0.0), r.left_bottom());
+        let corner = Rect::from_min_max(r.min - vec2(RULE, RULE), r.min);
+        for strip in [top, left, corner] {
+            p.rect_filled(strip, 0.0, STRIP);
+        }
+        let line = Stroke::new(1.0, GAP);
+        p.hline(corner.left()..=r.right(), r.top() - 0.5, line);
+        p.vline(r.left() - 0.5, corner.top()..=r.bottom(), line);
+        let steps = [5, 10, 20, 50, 100, 200, 500, 1000];
+        let scale = place.scale.y;
+        let step = steps.into_iter().find(|s| *s as f32 * scale >= 56.0);
+        let step = step.unwrap_or(2000);
+        let small = f64::from(step) / 5.0;
+        let mark = Stroke::new(1.0, Color32::from_rgb(0x4a, 0x4d, 0x55));
+        for (axis, strip) in [(0, top), (1, left)] {
+            let p = p.with_clip_rect(strip);
+            let ends = [place.back(r.min)[axis], place.back(r.max)[axis]];
+            let from = (ends[0].min(ends[1]) / small).floor() as i32;
+            let to = (ends[0].max(ends[1]) / small).ceil() as i32;
+            for n in from..=to {
+                let value = f64::from(n) * small;
+                let mut point = [0.0; 2];
+                point[axis] = value;
+                let at = place.at(point);
+                let whole = n % 5 == 0;
+                let long = if whole { 9.0 } else { 5.0 };
+                match axis {
+                    0 => p.vline(at.x, (strip.bottom() - long)..=strip.bottom(), mark),
+                    _ => p.hline((strip.right() - long)..=strip.right(), at.y, mark),
+                };
+                if !whole {
+                    continue;
+                }
+                let text = look::figure(value, 0);
+                let text = p.layout_no_wrap(text, look::font(TEXT, 9.5), FAINT);
+                match axis {
+                    0 => p.galley(pos2(at.x + 4.0, strip.top() + 1.0), text, FAINT),
+                    _ => {
+                        let corner = pos2(strip.left() + 1.0, at.y - 4.0);
+                        let turned = TextShape::new(corner, text, FAINT);
+                        p.add(turned.with_angle(-std::f32::consts::FRAC_PI_2));
+                    }
+                }
+            }
+        }
+        if let Some(at) = ui
+            .input(|i| i.pointer.hover_pos())
+            .filter(|at| r.contains(*at))
+        {
+            let here = Stroke::new(1.0, GOLD);
+            p.vline(at.x, top.y_range(), here);
+            p.hline(left.x_range(), at.y, here);
+        }
+    }
+
+    /// The list of what is drawn beside the character, with a switch for each. `hits` if this clip has a hit box, and
+    /// `poses` if there may be a moment before.
+    pub fn switches(&mut self, ui: &Ui, r: Rect, hits: bool, poses: bool) {
+        let open = self.list.unwrap_or(r.width() > 760.0);
+        let eye = Rect::from_min_size(r.right_top() + vec2(-38.0, 10.0), vec2(28.0, 28.0));
+        let p = ui.painter();
+        if !open {
+            look::float(p, eye);
+            let response = look::tool(ui, eye, "eye", "Shown on the stage", "", None);
+            if response.clicked() {
+                self.list = Some(true);
+            }
+            return;
+        }
+        let plain = self.backdrop == Backdrop::Plain;
+        let high = 34.0 + 24.0 * 4.0 + 4.0;
+        let card = Rect::from_min_size(r.right_top() + vec2(-160.0, 10.0), vec2(150.0, high));
+        ui.interact(
+            card,
+            ui.scope_id().with("switches"),
+            Sense::click_and_drag(),
+        );
+        look::float(p, card);
+        let at = card.min + vec2(12.0, 16.0);
+        look::text(
+            p,
+            at,
+            Align2::LEFT_CENTER,
+            "Shown on the stage",
+            TEXT,
+            11.0,
+            FAINT,
+        );
+        let close = Rect::from_center_size(card.right_top() + vec2(-14.0, 16.0), vec2(20.0, 20.0));
+        if look::tool(ui, close, "chevron-down", "Fold the list", "", None).clicked() {
+            self.list = Some(false);
+        }
+        let Shows {
+            hit,
+            body,
+            ground,
+            before,
+        } = &mut self.shows;
+        let rows = [
+            ("Hit box", HIT, hit, hits),
+            ("Body", look::GOOD, body, true),
+            ("Ground", SOFT, ground, plain),
+            ("Moment before", FAINT, before, poses),
+        ];
+        for (i, (name, color, on, there)) in rows.into_iter().enumerate() {
+            let at = card.min + vec2(4.0, 30.0 + 24.0 * i as f32);
+            let row = Rect::from_min_size(at, vec2(142.0, 24.0));
+            let y = row.center().y;
+            let lit = *on && there;
+            let square = Rect::from_center_size(pos2(row.left() + 13.0, y), vec2(9.0, 9.0));
+            let edge = Stroke::new(1.4, if lit { color } else { EDGE });
+            p.rect_stroke(square, 2.0, edge, StrokeKind::Inside);
+            let mut words = if lit { BRIGHT } else { FAINT };
+            if there {
+                let response = look::press(ui, row, name, Some(*on));
+                if response.hovered() {
+                    words = BRIGHT;
+                }
+                look::focus(p, &response, row, 4.0);
+                if response.clicked() {
+                    *on = !*on;
+                }
+            }
+            let at = pos2(row.left() + 26.0, y);
+            look::text(p, at, Align2::LEFT_CENTER, name, TEXT, 12.0, words);
+            let eye = if *on { "eye" } else { "eye-off" };
+            let color = if there { SOFT } else { EDGE };
+            icon(p, pos2(row.right() - 12.0, y), eye, 13.0, color);
+        }
+    }
+
+    /// How large the character is, and all of it again.
+    pub fn zooms(&mut self, ui: &Ui, r: Rect, place: Place) {
+        let card = Rect::from_min_size(r.max - vec2(138.0, 40.0), vec2(128.0, 30.0));
+        let p = ui.painter();
+        ui.interact(card, ui.scope_id().with("zooms"), Sense::click_and_drag());
+        look::float(p, card);
+        let place_of = |x: f32| {
+            let middle = pos2(card.left() + x, card.center().y);
+            Rect::from_center_size(middle, vec2(26.0, 24.0))
+        };
+        if look::tool(ui, place_of(16.0), "minus", "Smaller", "−", None).clicked() {
+            self.zoom(r, 0.8, r.center());
+        }
+        let size = format!("{:.0}%", place.scale.y * 100.0);
+        let middle = pos2(card.left() + 50.0, card.center().y);
+        look::text(p, middle, Align2::CENTER_CENTER, &size, TEXT, 12.0, BRIGHT);
+        if look::tool(ui, place_of(84.0), "plus", "Larger", "+", None).clicked() {
+            self.zoom(r, 1.25, r.center());
+        }
+        if look::tool(ui, place_of(111.0), "maximize", "All of it", "0", None).clicked() {
+            self.fit();
+        }
     }
 
     /// Rings around the parts and joints that somebody else has changed.

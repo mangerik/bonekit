@@ -4,10 +4,11 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use bonekit_editor::App;
+use eframe::egui::accesskit::Toggled;
 use eframe::egui::{Event, Key, Modifiers, OutputCommand, Pos2, Rect, Vec2, pos2, vec2};
 use eframe::{egui_wgpu, wgpu};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
@@ -757,6 +758,162 @@ fn stands_on_a_plain_sheet_or_under_a_sky() {
     window.picture("look-small-pose");
 }
 
+#[test]
+fn takes_a_bone_from_the_tree() {
+    let mut window = Window::open(Some(root().join("characters/kirana")));
+    // Hair is closed, and opens with the arrow in front of it.
+    assert!(window.harness.query_by_label("bone pt3").is_none());
+    window.press("Open pt1");
+    window.press("Open pt2");
+    window.press("bone pt3");
+    let line = window.for_agent();
+    assert!(
+        line.contains(", bone pt3 of the chain ponytail: "),
+        "{line}"
+    );
+    // What is taken on the stage or in the timeline comes into view in the tree, and its group in the timeline.
+    window.press("attack");
+    window.press("Near arm, 4");
+    assert!(window.harness.query_by_label("an_h").is_none());
+    window.press("bone an_h");
+    window.harness.get_by_label("an_h");
+    window.press("chest");
+    let on = window.harness.get_by_label("bone chest");
+    assert_eq!(on.accesskit_node().toggled(), Some(Toggled::True));
+    // In Joints it is the joint.
+    window.press("Joints");
+    window.press("bone an_l");
+    assert!(window.for_agent().starts_with("kirana, an_l at [390, 478]"));
+    // Groups of clips fold too, and open for the clip that is chosen by the keys.
+    window.press("Watch");
+    window.press("brake");
+    window.press("Air, 4");
+    assert!(window.harness.query_by_label("rise").is_none());
+    window.key(Key::ArrowDown);
+    window.key(Key::ArrowDown);
+    assert_eq!(window.playing().0, "rise");
+    window.harness.get_by_label("rise");
+}
+
+#[test]
+fn changes_a_key_and_a_joint_by_their_numbers() {
+    let folder = copy_of("kirana", "numbers");
+    let text = std::fs::read_to_string(folder.join("character.toml")).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Pose");
+    window.press("attack");
+    window.press("bone an_u");
+    window.harness.state_mut().seek(0.27);
+    window.settle();
+    window.run(3);
+    assert!(text.contains("[0.21, -98.0, 1.4], [0.25, -72.0, 0.5], [0.36, -68.0"));
+    let number = |window: &Window, name: &str| window.harness.get_by_label(name).rect().center();
+    // It is a drag from the first step on that is farther than 6 pixels from the press.
+    // The key before the moment in view, without going there.
+    let at = number(&window, "Turn at the key");
+    window.pull(at, vec2(-10.0, 0.0));
+    window.release(at - vec2(10.0, 0.0));
+    let line = &added(&text, &window.text())[0];
+    assert!(line.contains("1.4], [0.25, -77.0, 0.5], "), "{line}");
+    assert!((window.playing().1 - 0.27).abs() < 1e-9);
+    window.command(Modifiers::COMMAND, Key::Z);
+    assert_eq!(window.text(), text);
+    let at = number(&window, "Time");
+    window.pull(at, vec2(-9.0, 0.0));
+    window.release(at - vec2(9.0, 0.0));
+    let line = &added(&text, &window.text())[0];
+    assert!(line.contains("[0.22, -72.0, 0.5]"), "{line}");
+    window.command(Modifiers::COMMAND, Key::Z);
+    assert_eq!(window.text(), text);
+    // To the key after it, and back.
+    window.press("Key after");
+    assert!((window.playing().1 - 0.36).abs() < 1e-6);
+    window.press("Key before");
+    assert!((window.playing().1 - 0.25).abs() < 1e-6);
+    // The joint is a line of its own. A pulled number goes to the roundest one within reach, here from 399.
+    let at = number(&window, "Place across");
+    window.pull(at, vec2(10.0, 0.0));
+    window.release(at + vec2(10.0, 0.0));
+    assert_eq!(
+        added(&text, &window.text()),
+        [r#"an_u = ["chest", [400, 420]]"#]
+    );
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn pulls_a_key_on_its_curve() {
+    let folder = copy_of("kirana", "curves");
+    let text = std::fs::read_to_string(folder.join("character.toml")).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Pose");
+    window.press("attack");
+    window.press("an_u");
+    window.press("Curves");
+    window.run(3);
+    let field = window.harness.get_by_label("Values over the clip").rect();
+    let x = |second: f64| 489.0 + (1089.0 - 489.0) * (second / 0.62) as f32;
+    // With another layer in hand, down the line of the key at 0.36 until a press takes the arm.
+    let find = |window: &mut Window| {
+        window.press("an_l");
+        let mut y = field.top();
+        loop {
+            assert!(y < field.bottom(), "no key on the curve");
+            let (at, before) = (pos2(x(0.36), y), window.text());
+            window.harness.hover_at(at);
+            window.run(1);
+            window.harness.drag_at(at);
+            window.run(1);
+            window.harness.drop_at(at);
+            window.settle();
+            assert_eq!(window.text(), before, "a press alone changes nothing");
+            if window.for_agent().contains("bone an_u: -68 degrees") {
+                return at;
+            }
+            y += 6.0;
+        }
+    };
+    let key = find(&mut window);
+    window.pull(key, vec2(0.0, 24.0));
+    window.picture("curves-pull");
+    window.release(key + vec2(0.0, 24.0));
+    let line = &added(&text, &window.text())[0];
+    assert!(line.contains("[0.25, -72.0, 0.5], [0.36, -") && !line.contains("[0.36, -68.0"));
+    let problems = window.harness.state().document().unwrap().problems.clone();
+    assert!(problems.is_empty(), "{problems:?}");
+    window.command(Modifiers::COMMAND, Key::Z);
+    assert_eq!(window.text(), text);
+    // Sideways it is another second.
+    let key = find(&mut window);
+    window.pull(key, vec2(x(0.42) - x(0.36), 0.0));
+    window.release(pos2(x(0.42), key.y));
+    let line = &added(&text, &window.text())[0];
+    assert!(line.contains("[0.42, -68.0"), "{line}");
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn shows_the_boxes_of_the_game() {
+    let mut window = Window::open(Some(root().join("characters/jalak")));
+    window.press("attack");
+    window.harness.state_mut().seek(0.22);
+    window.run(3);
+    window.press("Body");
+    window.press("Bones");
+    window.picture("boxes");
+    // Off again, and a clip without a hit has no switch for it.
+    window.press("Hit box");
+    window.press("Body");
+    window.press("walk");
+    window.run(2);
+    assert!(window.harness.query_by_label("Hit box").is_none());
+    window.press("Fold the list");
+    window.press("Shown on the stage");
+    window.press("Larger");
+    window.press("All of it");
+    window.picture("boxes-off");
+}
+
 /// For docs/media/, which takes them as .webp files, and large ones to hold beside a design.
 #[test]
 #[ignore = "only paints"]
@@ -790,6 +947,14 @@ fn paints_the_pictures_of_the_documents() {
     window.run(3);
     window.press("starts slowly");
     window.picture("doc-editor-timeline");
+    let mut window = open(&kirana);
+    window.press("Pose");
+    window.press("attack");
+    window.press("an_u");
+    window.harness.state_mut().seek(0.25);
+    window.press("Curves");
+    window.run(3);
+    window.picture("doc-editor-curves");
     let folder = copy_of("kirana", "pictures");
     let mut window = open(&folder);
     let data = folder.join("character.toml");
@@ -820,6 +985,9 @@ fn paints_the_pictures_of_the_documents() {
     window.harness.state_mut().seek(0.27);
     window.run(3);
     window.picture("large-pose");
+    window.press("Curves");
+    window.run(3);
+    window.picture("large-curves");
 }
 
 #[test]

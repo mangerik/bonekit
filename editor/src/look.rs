@@ -229,6 +229,29 @@ pub fn title(p: &Painter, r: Rect, picture: Option<&str>, name: &str, about: &st
     text(p, at, Align2::LEFT_CENTER, about, TEXT, 12.0, FAINT).right_center()
 }
 
+/// The heading of a group that can be folded. Closed ones say how much is in them. True when it was pressed.
+pub fn fold(ui: &Ui, r: Rect, title: &str, count: usize, open: bool) -> bool {
+    let response = press(ui, r, &format!("{title}, {count}"), Some(open));
+    let p = ui.painter();
+    let color = if response.hovered() { BRIGHT } else { FAINT };
+    let picture = if open {
+        "chevron-down"
+    } else {
+        "chevron-right"
+    };
+    let y = r.center().y;
+    icon(p, pos2(r.left() + 14.0, y), picture, 12.0, color);
+    let at = pos2(r.left() + 24.0, y);
+    text(p, at, Align2::LEFT_CENTER, title, TEXT, 11.0, color);
+    if !open {
+        let at = pos2(r.right() - 12.0, y);
+        let count = count.to_string();
+        text(p, at, Align2::RIGHT_CENTER, &count, TEXT, 11.0, FAINT);
+    }
+    focus(p, &response, r, 0.0);
+    response.clicked()
+}
+
 /// The ground of something to type in, or of something that only looks like it.
 pub fn well(p: &Painter, r: Rect) {
     p.rect(r, 5.0, FIELD, Stroke::new(1.0, LINE), StrokeKind::Inside);

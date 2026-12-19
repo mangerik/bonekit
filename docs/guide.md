@@ -152,9 +152,10 @@ You can also start it without a folder and drop one on the window, or a finished
 | What you see | What it is |
 |---|---|
 | At the top | The character and its folder, the three modes, and what happens to the file: undo, save, the game. The icon with a picture puts the character under a sky with grass, and back on the plain sheet |
-| On the left | Every clip, with a small picture of the character in it and its length in seconds. Press one to play it |
-| In the middle | The character as Godot draws it, with swinging hair, steps, blinks and slashes |
-| Below it | The timeline of the clip. Each row is one channel. Filled diamonds are keys from your `character.toml`, hollow ones come with the body type. Waves have a line and no keys. Red is the time in which an attack hits |
+| On the left | Every clip, with a small picture of the character in it and its length in seconds. Press one to play it. Groups fold when you press their heading. Below them are the bones, each under the one it hangs on |
+| In the middle | The character as Godot draws it, with swinging hair, steps, blinks and slashes. The rulers count in the units of `drawing.svg`, and the place of the pointer stands at the bottom |
+| *Shown on the stage* | Switches for the box that an attack hits, the box that touches walls, the ground, and the pose of the key before. A box that hits right now is filled |
+| Below it | The timeline of the clip. Each row is one channel with its value, in groups that fold: the body, each arm, the legs, hair and cloth, the face, and what is shown. Pictures of an effect stand below them. Filled diamonds are keys from your `character.toml`, hollow ones come with the body type. Waves have a line and no keys. Red is the time in which an attack hits |
 | On the right | The numbers of what you have in hand, and what helps [your agent](#working-with-an-agent) |
 | At the bottom | What `bonekit check` says: whether the character is fine, how many mistakes it has, and its hints. Press the hints to read them |
 
@@ -207,7 +208,9 @@ What a change writes depends on what stands in `character.toml`. The panel on th
 | Nothing, because the movement is built in | The built-in movement as a line of your file, with your change in it |
 | Nothing at all, in a one-shot clip | Keys that come from the pose below, reach yours, and go back |
 
-- The pose of the key before stands behind the character as a faint shadow.
+- A bone can also be taken from the tree on the left. Hair, cloth and legs are closed there, because they move by themselves; the arrow in front opens them.
+- The panel on the right has the numbers: the pose at this second, the key at it or before it with its time and the way to it, and the joint with its place in the drawing. Each can be typed or dragged. The diamond beside *Pose* makes a key or takes it away.
+- The pose of the key before stands behind the character as a faint shadow, unless you switch it off.
 - Press a row of the timeline to choose what it moves. Pressing a key goes to its second, and Shift with the arrow keys goes to the key before or after.
 - In `[walk]` and `[run]` the feet step by themselves. Take one, and the panel shows `stride`, `cycle` and `duty` instead.
 - *Remove key* takes the key at this second away. When the last one goes, the line goes too, and the built-in movement is back.
@@ -231,6 +234,10 @@ Still in **Pose**, the keys of the timeline can be moved.
 | Drag the white mark at the end of the ruler | The length of the clip, at least up to its last key. With Alt everything in it stretches along |
 | *Turn into keys*, for a wave | The wave as keys at its turning points. For waves that should do something no wave can |
 | **New clip**, the plus above the clips on the left | Asks for a name and makes `[clip.name]`, for `play(&"name")` |
+
+**Curves**, at the right end of the bar, shows the values instead of the keys: how they rise and fall, for the channel in hand and those of its group that count the same. Pull a key up or down for its value, left or right for its time. Pressing anywhere else goes to that second.
+
+![The arm of Kirana as curves](media/editor-curves.webp)
 
 With nothing chosen, the panel shows the clip itself, with its length in numbers, and for `[walk]` and `[run]` `stride`, `cycle` and `duty`.
 

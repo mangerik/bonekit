@@ -104,6 +104,17 @@ pub fn key_at(text: &str, at: Spot, second: f64) -> Option<f64> {
     times.into_iter().find(|t| (t - second).abs() < SAME)
 }
 
+/// Second and values of every key, as the text has them. The compiled character is always a little behind it.
+pub fn written(text: &str, at: Spot) -> Vec<(f64, Vec<f64>)> {
+    let Ok(outline) = Outline::read(text) else {
+        return vec![];
+    };
+    let keys = find(&outline, at.clip, at.channel).map(|e| keys(e, at.part));
+    let values = |k: &Key| numbers(k.value).iter().filter_map(|e| e.number()).collect();
+    let keys = keys.unwrap_or_default();
+    keys.iter().map(|k| (k.time, values(k))).collect()
+}
+
 /// A new number: whole ones with a point where the file likes that, short ones without useless digits.
 fn fresh(value: f64, digits: usize) -> String {
     let grain = 10f64.powi(digits as i32);

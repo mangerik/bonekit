@@ -1,5 +1,7 @@
 //! The clips on the left, one row each, with a small picture of the character in that pose and the length.
 
+use std::collections::HashSet;
+
 use bonekit_play::{Character, Clip};
 use eframe::egui::{Align2, Color32, Id, Rect, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
 use eframe::wgpu;
@@ -49,6 +51,8 @@ pub fn telling(c: &Character, clip: &Clip) -> f64 {
 
 #[derive(Default)]
 pub struct Films {
+    /// Groups of the list that are folded.
+    closed: HashSet<&'static str>,
     /// With the version of the character that is on it.
     films: Vec<(u64, Canvas)>,
 }
@@ -98,28 +102,46 @@ impl Films {
 
     /// Gives the clip that was pressed.
     pub fn show(
-        &self,
+        &mut self,
         ui: &mut Ui,
         r: Rect,
         c: &Character,
         chosen: Option<usize>,
         news: &Changes,
     ) -> Option<usize> {
+        // A clip that was chosen somewhere else must not hide in a closed group.
+        let seen = Id::unique("seen");
+        let groups = groups(c);
+        if let Some(i) = chosen.filter(|i| ui.ctx().memory(|m| m.data.get_temp(seen) != Some(*i)))
+            && let Some(group) = groups.iter().find(|g| g.1.contains(&i))
+        {
+            self.closed.remove(group.0);
+        }
         let mut pressed = None;
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("clips"));
         inside.shrink_clip_rect(r);
         let area = ScrollArea::vertical().auto_shrink(false);
         area.show(&mut inside, |ui| {
-            let groups = groups(c);
-            let high = groups.iter().map(|g| GROUP + ROW * g.1.len() as f32);
+            let open = |s: &Films, g: &str| !s.closed.contains(g);
+            let high = groups.iter().map(|g| match open(self, g.0) {
+                true => GROUP + ROW * g.1.len() as f32,
+                false => GROUP,
+            });
             let size = vec2(r.width(), high.sum::<f32>() + 8.0);
             let (whole, _) = ui.allocate_exact_size(size, Sense::hover());
             let mut y = whole.top();
             for (title, clips) in groups {
-                let at = pos2(whole.left() + 12.0, y + GROUP / 2.0 + 1.0);
-                let p = ui.painter();
-                look::text(p, at, Align2::LEFT_CENTER, title, TEXT, 11.0, FAINT);
+                let row = Rect::from_min_size(pos2(whole.left(), y), vec2(r.width(), GROUP));
+                let count = clips.len();
+                if look::fold(ui, row, title, count, open(self, title))
+                    && !self.closed.remove(title)
+                {
+                    self.closed.insert(title);
+                }
                 y += GROUP;
+                if !open(self, title) {
+                    continue;
+                }
                 for i in clips {
                     let row = Rect::from_min_size(pos2(whole.left(), y), vec2(r.width(), ROW));
                     let name = &c.clips[i].name;

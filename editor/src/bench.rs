@@ -52,6 +52,10 @@ impl Bench {
         self.joints.iter().find(|j| j.name == *name)
     }
 
+    pub fn joints(&self) -> impl Iterator<Item = &Joint> {
+        self.joints.iter()
+    }
+
     pub fn joint(&self, name: &str) -> Option<&Joint> {
         self.joints.iter().find(|j| j.name == name)
     }

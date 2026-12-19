@@ -14,8 +14,8 @@ use crate::agent;
 use crate::bench::Bench;
 use crate::clips::{self, Films};
 use crate::document::{Document, Finished};
-use crate::earth::{self, Editing, Soil};
-use crate::hand::{Hand, Moment};
+use crate::earth::{self, Soil};
+use crate::hand::{Hand, Moment, Pick};
 use crate::icons::icon;
 use crate::joints::Kind;
 use crate::look::{
@@ -23,7 +23,8 @@ use crate::look::{
 };
 use crate::paint::{Atlas, Painter};
 use crate::playback::{Now, Playback};
-use crate::stage::{Backdrop, Place, Stage};
+use crate::stage::{Backdrop, Place, RULE, Stage};
+use crate::tree::{Tree, Wishes};
 use crate::{motion, settings};
 
 const TOP: f32 = 44.0;
@@ -63,6 +64,7 @@ pub struct App {
     document: Option<Document>,
     shown: Option<Shown>,
     films: Films,
+    tree: Tree,
     play: Playback,
     stage: Stage,
     mode: Mode,
@@ -97,6 +99,7 @@ impl App {
             document: None,
             shown: None,
             films: Films::default(),
+            tree: Tree::default(),
             play: Playback::default(),
             stage: Stage::on(settings::backdrop()),
             mode: Mode::Watch,
@@ -129,6 +132,8 @@ impl App {
         self.document = Some(document);
         self.shown = None;
         self.films = Films::default();
+        self.tree = Tree::default();
+        self.soil = Soil::default();
         self.play = Playback::default();
         self.bench = Bench::default();
         self.hand = Hand::default();
@@ -219,8 +224,11 @@ impl App {
         let areas = self.areas(whole);
         let rim = |r: Rect| if r.width() > 0.0 { 1.0 } else { 0.0 };
         let sky = areas.sky;
+        // The rulers belong to the plain sheet.
+        let plain = self.document.is_some() && self.stage.backdrop == Backdrop::Plain;
+        let rule = if plain { RULE } else { 0.0 };
         Rect::from_min_max(
-            sky.min + vec2(rim(areas.left), 0.0),
+            sky.min + vec2(rim(areas.left) + rule, rule),
             sky.max - vec2(rim(areas.right), 0.0),
         )
     }
@@ -696,7 +704,9 @@ impl App {
             }
         }
         let chosen = (self.mode != Mode::Joints).then_some(self.play.clip);
-        let list = r.with_min_y(title.bottom());
+        // The clips above, and the bones below them in what is left.
+        let y = (r.top() + r.height() * 0.6).round();
+        let list = r.with_min_y(title.bottom()).with_max_y(y);
         if let Some(clip) = self.films.show(ui, list, c, chosen, &document.news) {
             self.play.choose(clip);
             if self.mode == Mode::Pose {
@@ -708,13 +718,59 @@ impl App {
                 self.mode = Mode::Watch;
             }
         }
+        self.bones(ui, r.with_min_y(y + 1.0));
+    }
+
+    /// The tree of bones. Pressing one takes it in hand: in Joints its joint, otherwise the bone itself in Pose.
+    fn bones(&mut self, ui: &mut Ui, r: Rect) {
+        let (Some(shown), Some(document)) = (&self.shown, &self.document) else {
+            return;
+        };
+        let c = &shown.finished.character;
+        let title = r.with_max_y(r.top() + TITLE);
+        ui.painter()
+            .hline(r.x_range(), r.top() - 0.5, Stroke::new(1.0, GAP));
+        let count = c.parents.len().to_string();
+        look::title(ui.painter(), title, None, "Bones", &count);
+        let chosen = match (self.mode, &self.hand.chosen) {
+            (Mode::Joints, _) => self.bench.chosen().map(|j| j.bone.clone()),
+            (Mode::Pose, Some(Pick::Bone(name))) => Some(name.clone()),
+            (Mode::Pose, Some(Pick::Foot(leg))) => {
+                let leg = c.legs.iter().find(|l| l.name == *leg);
+                leg.map(|l| c.file.head.bones[l.bones[2]].name.clone())
+            }
+            _ => None,
+        };
+        let wishes = Wishes {
+            chosen: chosen.as_deref(),
+            news: &document.news,
+            clip: &c.clips[self.play.clip].name,
+            takes: document.is_folder(),
+        };
+        let list = r.with_min_y(title.bottom());
+        let Some(bone) = self.tree.ui(ui, list, c, &wishes) else {
+            return;
+        };
+        if self.mode == Mode::Joints {
+            return self.bench.choose(bone, ui.input(|i| i.time));
+        }
+        let i = c.bone(&bone);
+        let leg = c
+            .legs
+            .iter()
+            .find(|l| l.bones.iter().any(|b| Some(*b) == i));
+        self.hand.chosen = Some(match leg {
+            Some(leg) => Pick::Foot(leg.name.clone()),
+            None => Pick::Bone(bone),
+        });
+        self.start_posing();
     }
 
     /// The right column: numbers above, and what the editor has for an agent below. While watching there are no numbers.
     fn halves(&self, r: Rect) -> (Rect, Rect) {
         let y = match self.mode {
             Mode::Watch => r.top(),
-            _ => (r.center().y + 24.0).min(r.bottom() - AGENT),
+            _ => (r.top() + r.height() * 0.62).min(r.bottom() - AGENT),
         };
         (r.with_max_y((y - 1.0).max(r.top())), r.with_min_y(y))
     }
@@ -737,7 +793,10 @@ impl App {
                 _ if self.play.playing => {}
                 _ => {
                     let at = moment(&self.play, &shown.finished);
-                    self.hand.panel(ui, high, at, document);
+                    let second = self.hand.panel(ui, high, at, document, &self.bench);
+                    if let Some(second) = second {
+                        self.play.seek(&shown.finished.character, second);
+                    }
                 }
             }
         }
@@ -805,13 +864,23 @@ impl App {
     }
 
     /// The bar at the bottom: what `bonekit check` says, and what the last save says.
-    fn status(&mut self, ui: &Ui, r: Rect) {
+    fn status(&mut self, ui: &Ui, r: Rect, sky: Rect) {
         let p = ui.painter().with_clip_rect(r);
         p.rect_filled(r, 0.0, HEAD);
         let y = r.center().y;
         let version = format!("bonekit {}", env!("CARGO_PKG_VERSION"));
         let at = pos2(r.right() - 10.0, y);
-        let end = look::text(&p, at, Align2::RIGHT_CENTER, &version, TEXT, 11.0, FAINT);
+        let mut end = look::text(&p, at, Align2::RIGHT_CENTER, &version, TEXT, 11.0, FAINT);
+        // Where the pointer is in the drawing.
+        let pointer = ui
+            .input(|i| i.pointer.hover_pos())
+            .filter(|at| sky.contains(*at));
+        if let Some((at, place)) = pointer.zip(self.place(sky)) {
+            let [x, y] = place.back(at).map(|n| look::figure(n, 0));
+            let at = end.left_center() - vec2(16.0, 0.0);
+            let text = format!("x {x}  y {y}");
+            end = look::text(&p, at, Align2::RIGHT_CENTER, &text, TEXT, 11.0, SOFT);
+        }
         let Some(document) = &self.document else {
             return;
         };
@@ -1173,7 +1242,10 @@ impl eframe::App for App {
         ui.painter().rect_filled(whole, 0.0, GAP);
         let areas = self.areas(whole);
         let sky = self.sky(whole);
-        let earth = areas.earth.with_min_x(sky.left()).with_max_x(sky.right());
+        let earth = areas
+            .earth
+            .with_min_x(areas.left.right() + 1.0)
+            .with_max_x(sky.right());
         self.see_news(&ctx, &areas);
         self.shortcuts(ui);
         self.keys(ui, sky);
@@ -1231,7 +1303,8 @@ impl eframe::App for App {
             let at = moment(&self.play, &shown.finished);
             let (now, way) = match self.mode {
                 Mode::Pose if posing => {
-                    let shadow = self.hand.before(at).map(|t| c.pose(at.clip, t));
+                    let before = self.hand.before(at).filter(|_| self.stage.shows.before);
+                    let shadow = before.map(|t| c.pose(at.clip, t));
                     let pose = self.hand.pose(at);
                     let playing = Some((at.clip, at.second));
                     let now = Now {
@@ -1255,24 +1328,24 @@ impl eframe::App for App {
             self.stage.ground(ui, sky, way as f32 * place.scale.x);
             self.stage
                 .character(ui, sky, &self.painter, shown, &now, place);
+            let clip = (self.mode != Mode::Joints).then(|| (self.play.clip, self.play.at(c)));
+            self.stage.boxes(ui, sky, c, place, clip);
             match self.mode {
                 Mode::Watch => {
                     if self.stage.bones {
                         self.stage.skeleton(ui, sky, c, &now.pose, place);
                     }
-                    earth::show(ui, earth, c, document, &mut self.play, None);
+                    let (play, soil) = (&mut self.play, &mut self.soil);
+                    earth::show(ui, earth, c, document, play, soil, None, false);
                 }
                 Mode::Pose => {
                     let chosen = self.hand.channel(c);
                     if posing {
                         self.hand.draw(ui, sky, place, at, &now.pose);
                     }
-                    let editing = Editing {
-                        soil: &mut self.soil,
-                        chosen: chosen.as_deref(),
-                    };
-                    let play = &mut self.play;
-                    let touch = earth::show(ui, earth, c, document, play, Some(editing));
+                    let (play, soil) = (&mut self.play, &mut self.soil);
+                    let chosen = chosen.as_deref();
+                    let touch = earth::show(ui, earth, c, document, play, soil, chosen, true);
                     let second = touch.and_then(|t| self.hand.touch(t, at, document));
                     if let Some(second) = second {
                         self.play.seek(c, second);
@@ -1292,6 +1365,15 @@ impl eframe::App for App {
                         .news(ui, sky, c, &now.pose, place, &document.news),
                 }
             }
+            if self.stage.backdrop == Backdrop::Plain {
+                self.stage.rulers(ui, sky, place);
+            }
+            let hits = clip.is_some_and(|(i, _)| {
+                let action = c.clips[i].action.as_ref();
+                action.is_some_and(|a| a.hit.is_some())
+            });
+            self.stage.switches(ui, sky, hits, self.mode == Mode::Pose);
+            self.stage.zooms(ui, sky, place);
             // The small pictures wait until a drag is over.
             let quiet = !document.in_gesture();
             let zoom = ctx.pixels_per_point();
@@ -1320,7 +1402,7 @@ impl eframe::App for App {
         }
         self.right(ui, areas.right);
         self.top(ui, areas.top);
-        self.status(ui, areas.status);
+        self.status(ui, areas.status, sky);
         self.questions(ui, whole);
     }
 }

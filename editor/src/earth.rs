@@ -1,11 +1,15 @@
-//! The timeline under the stage. Every channel of a clip is a row of it, a layer.
+//! The timeline under the stage. Every channel of a clip is a row of it, a layer, and layers that belong together stand
+//! in a group. Beside the rows it shows either their keys or their values as curves.
 
-use bonekit_play::{Character, Clip, Track};
+use std::collections::HashSet;
+
+use bonekit_play::{Character, Clip, Property, Slot, Track};
 use eframe::egui::{
     Align2, Color32, CursorIcon, Painter, Pos2, Rect, Role, ScrollArea, Sense, Shape, Stroke,
     StrokeKind, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
+use crate::curves;
 use crate::document::Document;
 use crate::icons::icon;
 use crate::look::{
@@ -23,29 +27,136 @@ const RULER: f32 = 30.0;
 const LAYER: f32 = 23.0;
 /// The ground of the ruler, between panel and stage.
 const STRIP: Color32 = Color32::from_rgb(0x1d, 0x1e, 0x22);
-const KEY: Color32 = Color32::from_rgb(0xb9, 0xbc, 0xc4);
+pub const KEY: Color32 = Color32::from_rgb(0xb9, 0xbc, 0xc4);
+const GROUP: Color32 = Color32::from_rgb(0x1e, 0x1f, 0x23);
 
-/// A channel of the file: one track, or one per bone of a chain.
-struct Layer<'c> {
-    name: String,
-    tracks: Vec<&'c Track>,
+/// What the numbers of a layer count.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Unit {
+    Degrees,
+    /// Units of the drawing.
+    Px,
+    Size,
+    Face,
+    Shown,
 }
 
-fn layers<'c>(c: &'c Character, clip: &'c Clip) -> Vec<Layer<'c>> {
-    let mut out: Vec<Layer> = vec![];
+/// A channel of the file: one track, or one per bone of a chain.
+pub struct Layer<'c> {
+    pub name: String,
+    pub tracks: Vec<&'c Track>,
+    pub unit: Unit,
+    /// Its values are pairs.
+    pub two: bool,
+}
+
+pub struct Group<'c> {
+    pub title: String,
+    pub layers: Vec<Layer<'c>>,
+}
+
+const BODY: &str = "Body";
+
+/// The layers of a clip, with those together that a person would work on together. What belongs to what follows from
+/// the skeleton: the trunk goes from the ground to the bone that carries the face, and what branches off it is a limb.
+pub fn groups<'c>(c: &'c Character, clip: &'c Clip) -> Vec<Group<'c>> {
+    let face = c.file.head.face.as_ref().and_then(|f| c.bone(&f.bone));
+    let trunk: Vec<usize> = std::iter::successors(face, |i| c.parents[*i]).collect();
+    let name = |i: usize| &c.file.head.bones[i].name;
+    let title = |slot: Slot| -> String {
+        let bone = match slot {
+            Slot::Foot(..) => return "Legs".into(),
+            Slot::Face(_) => return "Face".into(),
+            Slot::Part(_) => return "Shown".into(),
+            Slot::Bone(bone, _) => bone,
+        };
+        if c.legs.iter().any(|l| l.bones.contains(&bone)) {
+            return "Legs".into();
+        }
+        if c.file
+            .head
+            .chains
+            .iter()
+            .any(|x| x.bones.contains(name(bone)))
+        {
+            return "Hair and cloth".into();
+        }
+        if trunk.is_empty() || trunk.contains(&bone) {
+            return BODY.into();
+        }
+        // The bone with which its limb leaves the trunk.
+        let way = std::iter::successors(Some(bone), |i| c.parents[*i]);
+        let limb = way.take_while(|i| !trunk.contains(i)).last();
+        match &name(limb.unwrap_or(bone))[..] {
+            "an_u" => "Near arm".into(),
+            "af_u" => "Far arm".into(),
+            other => other.into(),
+        }
+    };
+    let mut out: Vec<Group> = vec![];
     for track in &clip.tracks {
-        let name = &c.channels[track.channel].name;
+        let channel = &c.channels[track.channel];
         let chains = &c.file.head.chains;
-        let chain = chains.iter().find(|chain| chain.bones.contains(name));
-        let name = chain.map_or(name, |chain| &chain.name);
-        match out.iter_mut().find(|l| l.name == *name) {
+        let chain = chains.iter().find(|x| x.bones.contains(&channel.name));
+        let layer = chain.map_or(&channel.name, |x| &x.name);
+        let title = title(channel.slot);
+        let group = match out.iter().position(|g| g.title == title) {
+            Some(i) => &mut out[i],
+            None => {
+                out.push(Group {
+                    title,
+                    layers: vec![],
+                });
+                out.last_mut().expect("just added")
+            }
+        };
+        match group.layers.iter_mut().find(|l| l.name == *layer) {
             Some(layer) => layer.tracks.push(track),
-            None => out.push(Layer {
-                name: name.clone(),
+            None => group.layers.push(Layer {
+                name: layer.clone(),
                 tracks: vec![track],
+                unit: match channel.slot {
+                    Slot::Bone(_, Property::Angle) | Slot::Foot(_, Property::Angle) => {
+                        Unit::Degrees
+                    }
+                    Slot::Bone(_, Property::At) | Slot::Foot(_, Property::At) => Unit::Px,
+                    Slot::Bone(_, Property::Scale) | Slot::Foot(_, Property::Scale) => Unit::Size,
+                    Slot::Face(_) => Unit::Face,
+                    Slot::Part(_) => Unit::Shown,
+                },
+                two: channel.two,
             }),
         }
     }
+    // A limb of one layer needs no heading of its own.
+    let mut body = vec![];
+    let known = [
+        "Near arm",
+        "Far arm",
+        "Legs",
+        "Hair and cloth",
+        "Face",
+        "Shown",
+    ];
+    out.retain_mut(|g| {
+        let stays = g.title != BODY && (g.layers.len() > 1 || known.contains(&&g.title[..]));
+        if !stays {
+            body.append(&mut g.layers);
+        }
+        stays
+    });
+    if !body.is_empty() {
+        let title = BODY.into();
+        out.insert(
+            0,
+            Group {
+                title,
+                layers: body,
+            },
+        );
+    }
+    let last = ["Legs", "Hair and cloth", "Face", "Shown"];
+    out.sort_by_key(|g| last.iter().position(|l| *l == g.title).map_or(0, |i| i + 1));
     out
 }
 
@@ -60,6 +171,13 @@ pub enum Touch {
         to: f64,
         all: bool,
     },
+    /// Another value for a key, or for one number of it.
+    Value {
+        layer: String,
+        part: usize,
+        second: f64,
+        value: f64,
+    },
     /// A new key.
     Add(String, f64),
     /// The end of the clip. `stretch` takes everything in it along.
@@ -71,10 +189,20 @@ pub enum Touch {
 }
 
 /// What the hand holds in the earth.
-enum Grab {
+pub enum Grab {
     Key {
         layer: String,
         from: f64,
+    },
+    /// A key on its curve.
+    Point {
+        layer: String,
+        part: usize,
+        from: f64,
+        value: f64,
+        press: Pos2,
+        /// Once it has moved: up and down for its value, or left and right for its second.
+        up: Option<bool>,
     },
     End {
         from: f64,
@@ -90,59 +218,63 @@ enum Grab {
 
 #[derive(Default)]
 pub struct Soil {
-    grab: Option<Grab>,
+    pub grab: Option<Grab>,
     /// The length the ruler keeps while the end of the clip is moved.
     still: Option<f64>,
-}
-
-/// What can be changed, and the layer that is chosen.
-pub struct Editing<'e> {
-    pub soil: &'e mut Soil,
-    pub chosen: Option<&'e str>,
+    /// The values stand as curves and not as keys.
+    pub curves: bool,
+    /// The lowest and highest value of the curves, which stay while a key is pulled.
+    pub range: Option<[f64; 2]>,
+    /// Groups that are folded.
+    closed: HashSet<String>,
+    /// The layer that came into view last.
+    seen: Option<String>,
 }
 
 /// From seconds to the window.
 #[derive(Clone, Copy)]
-struct Ruler {
+pub struct Ruler {
     left: f32,
     right: f32,
     length: f64,
 }
 
 impl Ruler {
-    fn x(&self, second: f64) -> f32 {
+    pub fn x(&self, second: f64) -> f32 {
         self.left + (self.right - self.left) * (second / self.length) as f32
     }
 
-    fn second(&self, x: f32) -> f64 {
+    pub fn second(&self, x: f32) -> f64 {
         f64::from((x - self.left) / (self.right - self.left)) * self.length
     }
 
     /// A distance between marks that leaves room for their numbers.
-    fn step(&self) -> f64 {
+    pub fn step(&self) -> f64 {
         let room = f64::from(90.0 / (self.right - self.left)) * self.length;
         let steps = [0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0];
         steps.into_iter().find(|s| *s >= room).unwrap_or(30.0)
     }
 }
 
-/// With `editing`, keys, spans and the end of the clip can be moved.
+/// `chosen` is the layer in hand. With `editing`, keys, spans and the end of the clip can be moved.
+#[allow(clippy::too_many_arguments)]
 pub fn show(
     ui: &mut Ui,
     r: Rect,
     c: &Character,
     document: &Document,
     play: &mut Playback,
-    mut editing: Option<Editing>,
+    soil: &mut Soil,
+    chosen: Option<&str>,
+    editing: bool,
 ) -> Option<Touch> {
     let mut touch = None;
     let p = ui.painter().clone();
     let clip = &c.clips[play.clip];
-    let still = editing.as_ref().and_then(|e| e.soil.still);
     let ruler = Ruler {
         left: r.left() + NAMES + BEFORE,
         right: r.right() - MARGIN,
-        length: still.unwrap_or(clip.length),
+        length: soil.still.unwrap_or(clip.length),
     };
     let bar = r.with_max_y(r.top() + BAR);
     let head = r.with_min_y(bar.bottom()).with_max_y(bar.bottom() + RULER);
@@ -152,13 +284,14 @@ pub fn show(
     p.rect_filled(head.with_min_x(r.left() + NAMES), 0.0, STRIP);
     p.hline(r.x_range(), head.bottom() - 0.5, Stroke::new(1.0, GAP));
     scrub(ui, head, ruler, c, play);
-    head_of(ui, bar, c, play, follows, editing.is_none());
+    let right = views(ui, bar, soil);
+    head_of(ui, bar.with_max_x(right), c, play, follows, !editing);
     marks(&p, head, ruler);
     spans(&p, head, r.bottom(), ruler, clip, follows);
-    if let Some(editing) = &mut editing {
-        touch = grab_spans(ui, head, ruler, clip, follows, editing.soil);
+    if editing {
+        touch = grab_spans(ui, head, ruler, clip, follows, soil);
         if c.gait(&clip.name).is_none() {
-            let end = grab_end(ui, head, ruler, clip, editing.soil);
+            let end = grab_end(ui, head, ruler, clip, soil);
             touch = touch.or(end);
         }
     }
@@ -167,46 +300,128 @@ pub fn show(
         .with_min_x(ruler.x(clip.length) + 0.5)
         .with_min_y(head.bottom());
     p.rect_filled(after, 0.0, Color32::BLACK.gamma_multiply(0.22));
-    let mut inside = ui.new_child(UiBuilder::new().max_rect(bed).id_salt("layers"));
-    inside.shrink_clip_rect(bed);
-    let layers = layers(c, clip);
+    let groups = groups(c, clip);
+    // A layer that was chosen somewhere else comes into view, once.
+    let fresh = soil.seen.as_deref() != chosen;
+    if fresh {
+        soil.seen = chosen.map(String::from);
+        let has = |g: &&Group| g.layers.iter().any(|l| Some(&l.name[..]) == chosen);
+        if let Some(group) = groups.iter().find(has) {
+            soil.closed.remove(&group.title);
+        }
+    }
+    let lines = match soil.curves {
+        true => curves::lines(c, clip, &groups, chosen),
+        false => vec![],
+    };
+    let list = match soil.curves {
+        true => bed.with_max_x(r.left() + NAMES),
+        false => bed,
+    };
+    let mut inside = ui.new_child(UiBuilder::new().max_rect(list).id_salt("layers"));
+    inside.shrink_clip_rect(list);
     let area = ScrollArea::vertical().auto_shrink(false);
     area.show(&mut inside, |ui| {
-        let high = LAYER * layers.len() as f32 + 4.0;
-        let size = vec2(bed.width(), high);
-        let (whole, _) = ui.allocate_exact_size(size, Sense::hover());
-        for (i, layer) in layers.iter().enumerate() {
-            let y = whole.top() + LAYER * i as f32;
-            let row = Rect::from_min_max(pos2(r.left(), y), pos2(r.right(), y + LAYER - 1.0));
-            let on = editing.as_ref().and_then(|e| e.chosen) == Some(&layer.name);
-            let mut held = None;
-            if let Some(editing) = &mut editing {
-                let taken = grab_layer(ui, row, ruler, layer, on, editing.soil, play, c);
-                if taken.is_some() {
-                    touch = taken;
-                }
-                held = match &editing.soil.grab {
-                    Some(Grab::Key { layer: name, .. }) if *name == layer.name => Some(()),
-                    _ => None,
-                };
+        let effects: Vec<usize> = (0..c.file.head.effects.len())
+            .filter(|i| c.file.head.effects[*i].clips.contains(&clip.name))
+            .collect();
+        let open = |soil: &Soil, g: &Group| !soil.closed.contains(&g.title);
+        let count: usize = groups
+            .iter()
+            .map(|g| 1 + if open(soil, g) { g.layers.len() } else { 0 })
+            .sum();
+        let high = LAYER * (count + effects.len()) as f32 + 4.0;
+        let (whole, _) = ui.allocate_exact_size(vec2(list.width(), high), Sense::hover());
+        let mut y = whole.top();
+        let mut next = || {
+            let row = Rect::from_min_max(pos2(r.left(), y), pos2(list.right(), y + LAYER - 1.0));
+            y += LAYER;
+            row
+        };
+        for group in &groups {
+            let row = next();
+            let names = row.with_max_x(r.left() + NAMES);
+            // The time in which it hits shines through.
+            ui.painter()
+                .rect_filled(row, 0.0, Color32::BLACK.gamma_multiply(0.16));
+            let line = Stroke::new(1.0, ROW);
+            ui.painter().hline(row.x_range(), row.bottom() + 0.5, line);
+            let unfolded = open(soil, group);
+            if look::fold(ui, names, &group.title, group.layers.len(), unfolded)
+                && !soil.closed.remove(&group.title)
+            {
+                soil.closed.insert(group.title.clone());
             }
-            if ui.is_rect_visible(row) {
+            if !soil.curves {
+                group_keys(ui.painter(), row, ruler, group);
+            }
+            if !unfolded {
+                continue;
+            }
+            for layer in &group.layers {
+                let row = next();
+                let on = chosen == Some(&layer.name);
+                if on && fresh {
+                    ui.scroll_to_rect(row, None);
+                }
+                if editing {
+                    let taken = grab_layer(ui, row, ruler, layer, on, soil, play, c);
+                    touch = taken.or(touch.take());
+                }
+                if !ui.is_rect_visible(row) {
+                    continue;
+                }
                 let news = document.news.clips.get(&clip.name);
                 let news = news.is_some_and(|n| n.contains(&layer.name));
                 let own = !document.is_folder() || document.writes(&clip.name, &layer.name);
-                let now = on.then(|| play.at(c));
-                draw_layer(ui.painter(), row, ruler, clip, layer, own, now);
-                if news {
-                    let at = pos2(r.left() + NAMES - 14.0, row.center().y);
-                    ui.painter().circle_filled(at, 3.0, look::NEWS);
+                let now = play.at(c);
+                let p = ui.painter();
+                let names = row.with_max_x(r.left() + NAMES);
+                let color = lines.iter().find(|l| l.layer == layer.name);
+                let says = value_of(layer, now, clip);
+                draw_name(
+                    p,
+                    names,
+                    layer,
+                    &says,
+                    own,
+                    on,
+                    color.map(|l| l.color),
+                    news,
+                );
+                if soil.curves {
+                    continue;
                 }
-                if held.is_some() {
+                if on {
+                    let rest = row.with_min_x(names.right());
+                    p.rect_filled(rest, 0.0, GOLD.gamma_multiply(0.07));
+                }
+                p.hline(row.x_range(), row.bottom() + 0.5, line);
+                draw_layer(p, row, ruler, clip, layer, own, on.then_some(now));
+                let held =
+                    matches!(&soil.grab, Some(Grab::Key { layer: l, .. }) if *l == layer.name);
+                if held {
                     let edge = Stroke::new(1.0, GOLD);
                     p.rect_stroke(row, 0.0, edge, StrokeKind::Inside);
                 }
             }
         }
+        for i in effects {
+            effect(
+                ui.painter(),
+                next(),
+                r.left() + NAMES,
+                ruler,
+                clip,
+                &c.file.head.effects[i],
+            );
+        }
     });
+    if soil.curves {
+        let field = bed.with_min_x(r.left() + NAMES + 1.0);
+        let taken = curves::show(ui, field, ruler, c, play, soil, &lines, chosen, editing);
+        touch = taken.or(touch);
+    }
     p.vline(
         r.left() + NAMES,
         head.top()..=r.bottom(),
@@ -219,6 +434,48 @@ pub fn show(
         play.at(c),
     );
     touch
+}
+
+/// Keys or curves. Gives how far the other things in the bar may reach.
+fn views(ui: &Ui, bar: Rect, soil: &mut Soil) -> f32 {
+    let p = ui.painter();
+    p.rect_filled(bar, 0.0, HEAD);
+    let field = Rect::from_min_size(
+        pos2(bar.right() - 158.0, bar.center().y - 13.0),
+        vec2(150.0, 26.0),
+    );
+    look::well(p, field);
+    for (i, (name, picture, curves)) in [("Keys", "diamond", false), ("Curves", "spline", true)]
+        .into_iter()
+        .enumerate()
+    {
+        let at = field.min + vec2(2.0 + 73.0 * i as f32, 2.0);
+        let cell = Rect::from_min_size(at, vec2(73.0, 22.0));
+        let on = soil.curves == curves;
+        let response = look::press(ui, cell, name, Some(on));
+        if on {
+            p.rect_filled(cell, 4.0, look::RAISED);
+        }
+        let color = if on || response.hovered() {
+            BRIGHT
+        } else {
+            SOFT
+        };
+        icon(
+            p,
+            cell.left_center() + vec2(13.0, 0.0),
+            picture,
+            13.0,
+            color,
+        );
+        let at = cell.left_center() + vec2(24.0, 0.0);
+        look::text(p, at, Align2::LEFT_CENTER, name, TEXT, 12.0, color);
+        look::focus(p, &response, cell, 4.0);
+        if response.clicked() {
+            soil.curves = curves;
+        }
+    }
+    field.left() - 6.0
 }
 
 /// Whether another strike can follow this one, so that it matters when the next press counts.
@@ -442,7 +699,6 @@ fn scrub(ui: &Ui, head: Rect, ruler: Ruler, c: &Character, play: &mut Playback) 
 /// Playing and stopping, the second, the speed, and when an attack hits.
 fn head_of(ui: &Ui, bar: Rect, c: &Character, play: &mut Playback, follows: bool, watching: bool) {
     let p = ui.painter();
-    p.rect_filled(bar, 0.0, HEAD);
     let y = bar.center().y;
     let mut x = bar.left() + 8.0;
     let mut place = |wide: f32, after: f32| {
@@ -547,6 +803,12 @@ fn head_of(ui: &Ui, bar: Rect, c: &Character, play: &mut Playback, follows: bool
     let mut x = x + 8.0;
     let p = p.with_clip_rect(p.clip_rect().intersect(bar));
     let mut says = |text: String, color: Color32| {
+        // Half a sentence says nothing.
+        let font = look::font(TEXT, 11.0);
+        let wide = p.layout_no_wrap(text.clone(), font, color).size().x;
+        if x + 9.0 + wide > bar.right() {
+            return;
+        }
         p.circle_filled(pos2(x, y), 3.0, color);
         let light = color.lerp_to_gamma(Color32::WHITE, 0.35);
         let end = look::text(
@@ -630,6 +892,150 @@ fn spans(p: &Painter, head: Rect, bottom: f32, ruler: Ruler, clip: &Clip, follow
     }
 }
 
+/// The value of a layer at a second, as a person reads it. Nothing for a chain, which has several.
+fn value_of(layer: &Layer, second: f64, clip: &Clip) -> String {
+    let [track] = &layer.tracks[..] else {
+        return String::new();
+    };
+    let value = track.at(second, clip.length, clip.looped);
+    let decimals = match layer.unit {
+        Unit::Degrees => 1,
+        Unit::Px => 0,
+        Unit::Size | Unit::Face => 2,
+        Unit::Shown => return if value[0] > 0.5 { "shown" } else { "hidden" }.into(),
+    };
+    let one = |n: f64| look::figure(n, decimals);
+    match (layer.two, layer.unit) {
+        (true, _) => format!("{}, {}", one(value[0]), one(value[1])),
+        (false, Unit::Degrees) => format!("{}°", one(value[0])),
+        _ => one(value[0]),
+    }
+}
+
+/// The left end of a row. `color` is that of its curve, if one is shown.
+#[allow(clippy::too_many_arguments)]
+fn draw_name(
+    p: &Painter,
+    r: Rect,
+    layer: &Layer,
+    says: &str,
+    own: bool,
+    on: bool,
+    color: Option<Color32>,
+    news: bool,
+) {
+    let y = r.center().y;
+    if on {
+        p.rect_filled(r, 0.0, GOLDEN);
+    }
+    p.hline(r.x_range(), r.bottom() + 0.5, Stroke::new(1.0, ROW));
+    match color {
+        Some(color) => {
+            let square = Rect::from_center_size(pos2(r.left() + 31.0, y), vec2(8.0, 8.0));
+            p.rect_filled(square, 2.0, color);
+        }
+        None => {
+            let picture = match layer.unit {
+                Unit::Face => "smile",
+                Unit::Shown => "eye",
+                _ if layer.tracks.len() > 1 => "waves",
+                _ => "bone",
+            };
+            let color = if on { GOLD } else { FAINT };
+            icon(p, pos2(r.left() + 31.0, y), picture, 11.0, color);
+        }
+    }
+    let mut right = r.right() - 10.0;
+    if news {
+        p.circle_filled(pos2(right - 3.0, y), 3.0, look::NEWS);
+        right -= 14.0;
+    }
+    let words = if on { GOLD } else { FAINT };
+    let at = pos2(right, y);
+    let end = look::text(p, at, Align2::RIGHT_CENTER, says, TEXT, 11.0, words);
+    let color = match (on, own) {
+        (true, _) => GOLD,
+        (false, true) => BRIGHT,
+        (false, false) => FAINT,
+    };
+    let weight = if on { MEDIUM } else { TEXT };
+    let room = r.with_max_x(end.left() - 6.0);
+    let p = p.with_clip_rect(p.clip_rect().intersect(room));
+    let at = pos2(r.left() + 42.0, y);
+    look::text(
+        &p,
+        at,
+        Align2::LEFT_CENTER,
+        &layer.name,
+        weight,
+        12.0,
+        color,
+    );
+}
+
+/// All keys of a group in one row.
+fn group_keys(p: &Painter, row: Rect, ruler: Ruler, group: &Group) {
+    let tracks = group.layers.iter().filter_map(|l| l.tracks.first());
+    let times = tracks.filter(|t| !t.smooth).flat_map(|t| &t.times);
+    let mut times: Vec<f64> = times.copied().collect();
+    times.sort_by(f64::total_cmp);
+    times.dedup_by(|a, b| (*a - *b).abs() < 0.001);
+    let color = Color32::from_rgb(0x70, 0x74, 0x7d);
+    for t in times {
+        let at = pos2(ruler.x(t), row.center().y);
+        look::key(p, at, 4.6, color, Stroke::new(1.5, GROUP));
+    }
+}
+
+/// The pictures of an effect, each as long as it is in view. They are only shown here; character.toml has them.
+fn effect(
+    p: &Painter,
+    row: Rect,
+    names: f32,
+    ruler: Ruler,
+    clip: &Clip,
+    effect: &bonekit_play::file::Effect,
+) {
+    let y = row.center().y;
+    p.hline(row.x_range(), row.bottom() + 0.5, Stroke::new(1.0, ROW));
+    icon(p, pos2(row.left() + 14.0, y), "sparkle", 12.0, FAINT);
+    let at = pos2(row.left() + 24.0, y);
+    look::text(p, at, Align2::LEFT_CENTER, &effect.name, TEXT, 12.0, BRIGHT);
+    let at = pos2(names - 10.0, y);
+    let count = effect.frames.len();
+    let says = match (effect.looped, count) {
+        (true, _) => "effect, repeats".to_string(),
+        (false, 1) => "effect".into(),
+        (false, n) => format!("effect, {n} pictures"),
+    };
+    look::text(p, at, Align2::RIGHT_CENTER, &says, TEXT, 11.0, FAINT);
+    if row.right() <= names + 1.0 {
+        return;
+    }
+    let add = |from: f64, to: f64, text: &str| {
+        let (from, to) = (from.max(0.0), to.min(clip.length));
+        if to <= from {
+            return;
+        }
+        let x = [from, to].map(|t| ruler.x(t));
+        let r = Rect::from_min_max(pos2(x[0], y - 7.0), pos2(x[1] - 1.0, y + 7.0));
+        let edge = Stroke::new(1.0, Color32::from_rgb(0x57, 0x70, 0x6e));
+        let fill = Color32::from_rgb(0x3a, 0x4a, 0x4a);
+        p.rect(r, 3.0, fill, edge, StrokeKind::Inside);
+        if r.width() > 12.0 {
+            let color = Color32::from_rgb(0xbf, 0xe3, 0xdf);
+            look::text(p, r.center(), Align2::CENTER_CENTER, text, TEXT, 9.5, color);
+        }
+    };
+    if effect.looped {
+        return add(effect.start, clip.length, "");
+    }
+    for n in 0..count {
+        let from = effect.start + effect.step * n as f64;
+        add(from, from + effect.step, &(n + 1).to_string());
+    }
+}
+
 /// `now` is the second in view if this is the chosen layer.
 fn draw_layer(
     p: &Painter,
@@ -641,36 +1047,6 @@ fn draw_layer(
     now: Option<f64>,
 ) {
     let y = row.center().y;
-    let names = row.with_max_x(ruler.left - BEFORE);
-    if now.is_some() {
-        p.rect_filled(names, 0.0, GOLDEN);
-        p.rect_filled(
-            row.with_min_x(names.right()),
-            0.0,
-            GOLD.gamma_multiply(0.07),
-        );
-    }
-    p.hline(row.x_range(), row.bottom() + 0.5, Stroke::new(1.0, ROW));
-    let color = match (now, own) {
-        (Some(_), _) => GOLD,
-        (None, true) => BRIGHT,
-        (None, false) => FAINT,
-    };
-    let weight = if now.is_some() { MEDIUM } else { TEXT };
-    let inside = p.with_clip_rect(
-        p.clip_rect()
-            .intersect(names.with_max_x(names.right() - 24.0)),
-    );
-    let at = pos2(row.left() + 14.0, y);
-    look::text(
-        &inside,
-        at,
-        Align2::LEFT_CENTER,
-        &layer.name,
-        weight,
-        12.0,
-        color,
-    );
     let Some(track) = layer.tracks.first() else {
         return;
     };
@@ -688,8 +1064,18 @@ fn draw_layer(
         return;
     }
     let ends = [track.times.first(), track.times.last()].map(|t| t.copied().unwrap_or(0.0));
-    let line = Stroke::new(2.0, look::EDGE);
-    p.hline(ruler.x(ends[0])..=ruler.x(ends[1]), y, line);
+    if layer.unit == Unit::Shown {
+        // A bar for as long as the part can be seen.
+        for (n, _) in track.values.iter().enumerate().filter(|(_, v)| v[0] > 0.5) {
+            let from = if n == 0 { 0.0 } else { track.times[n] };
+            let to = track.times.get(n + 1).copied().unwrap_or(clip.length);
+            let ends = [pos2(ruler.x(from), y), pos2(ruler.x(to), y)];
+            p.line_segment(ends, Stroke::new(6.0, Color32::from_rgb(0x5b, 0x5f, 0x69)));
+        }
+    } else {
+        let line = Stroke::new(2.0, look::EDGE);
+        p.hline(ruler.x(ends[0])..=ruler.x(ends[1]), y, line);
+    }
     for t in &track.times {
         let at = pos2(ruler.x(*t), y);
         let dark = Stroke::new(1.5, PANEL);
@@ -749,4 +1135,47 @@ fn now(p: &Painter, r: Rect, x: f32, second: f64) {
         11.0,
         color,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn titles(id: &str, clip: &str) -> Vec<(String, Vec<String>)> {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../godot/characters");
+        let bytes = std::fs::read(root.join(format!("{id}.bonekit"))).unwrap();
+        let c = Character::read(&bytes).unwrap();
+        let clip = &c.clips[c.clip(clip).unwrap()];
+        let groups = groups(&c, clip);
+        let count: usize = groups
+            .iter()
+            .flat_map(|g| &g.layers)
+            .map(|l| l.tracks.len())
+            .sum();
+        assert_eq!(count, clip.tracks.len(), "every track has its place");
+        let names = |g: &Group| g.layers.iter().map(|l| l.name.clone()).collect();
+        groups.iter().map(|g| (g.title.clone(), names(g))).collect()
+    }
+
+    #[test]
+    fn groups_follow_the_skeleton() {
+        let found = titles("kirana", "attack");
+        let group = |title: &str| found.iter().find(|g| g.0 == title).map(|g| &g.1);
+        assert!(found[0].0 == "Body" && found[0].1.contains(&"chest".to_string()));
+        assert_eq!(
+            group("Near arm").unwrap(),
+            &["an_u", "an_l", "an_h", "staff"]
+        );
+        assert!(group("Legs").unwrap().contains(&"ln.foot".to_string()));
+        assert!(group("Face").is_some() && group("Shown").is_some());
+        // Wings and necks have no names that we could know, and everything has a place all the same.
+        for (id, clip) in [
+            ("jalak", "attack_air"),
+            ("naga", "hiss"),
+            ("oren", "attack"),
+            ("gupala", "walk"),
+        ] {
+            assert!(!titles(id, clip).is_empty(), "{id}");
+        }
+    }
 }

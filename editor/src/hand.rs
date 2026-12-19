@@ -5,13 +5,15 @@ use std::f32::consts::PI;
 
 use bonekit_play::{Character, Pose, Slot, stays};
 use eframe::egui::{
-    Align2, Color32, CursorIcon, Key, Modifiers, Painter, Pos2, Rect, Response, Sense, Shape,
-    Stroke, StrokeKind, Ui, Vec2, pos2, vec2,
+    Align2, Color32, CursorIcon, Key, Modifiers, Painter, Pos2, Rect, Response, ScrollArea, Sense,
+    Shape, Stroke, StrokeKind, Ui, UiBuilder, Vec2, pos2, vec2,
 };
 use kurbo::{Affine, Vec2 as Way};
 
+use crate::bench::Bench;
 use crate::document::{Document, Finished};
 use crate::earth::Touch;
+use crate::joints::Kind;
 use crate::look::{
     self, BRIGHT, EDGE, FAINT, FIELD, GOLD, GOLDEN, INK, LINE, MEDIUM, RAISED, SOFT, TEXT,
 };
@@ -77,6 +79,8 @@ pub struct Hand {
     /// The length of the clip before it was changed, and what was built in then.
     from: Option<f64>,
     stretched: Vec<(String, String)>,
+    /// The key whose time is being changed: which one it is, and its second as it was.
+    moving: Option<(usize, f64)>,
     /// Channel, values and easing.
     copied: Vec<(String, Vec<f64>, Option<f64>)>,
     /// From each joint to the end of its bone, for one version of the character.
@@ -533,6 +537,17 @@ impl Hand {
     }
 }
 
+/// The small title of a section in the panel.
+fn heading(p: &Painter, at: Pos2, text: &str) {
+    look::text(p, at, Align2::LEFT_TOP, text, MEDIUM, 11.0, SOFT);
+}
+
+/// A line between two sections. Gives where the next one begins.
+fn divider(p: &Painter, r: Rect, y: f32) -> f32 {
+    p.hline(r.x_range(), y + 4.0, Stroke::new(1.0, look::ROW));
+    y + 13.0
+}
+
 /// Easing of a key that says nothing.
 fn usual_easing(c: &Character, clip: usize) -> f64 {
     if c.clips[clip].looped { -1.8 } else { 1.0 }
@@ -667,39 +682,85 @@ impl Hand {
         }
     }
 
-    /// The numbers of what is in hand, or of the clip when nothing is.
-    pub fn panel(&mut self, ui: &mut Ui, r: Rect, at: Moment, document: &mut Document) {
-        match self.chosen {
-            Some(_) => self.card(ui, r, at, document),
-            None => self.clip_card(ui, r, at, document),
-        }
-        if at.c().file.head.face.is_some() {
+    /// The numbers of what is in hand, or of the clip when nothing is. Gives the second to go to.
+    pub fn panel(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        at: Moment,
+        document: &mut Document,
+        bench: &Bench,
+    ) -> Option<f64> {
+        let c = at.c();
+        let (picture, title, about) = match &self.chosen {
+            Some(Pick::Bone(name)) => {
+                let i = c.bone(name).and_then(|i| c.parents[i]);
+                let parent = i.map(|i| format!("turns in {}", c.file.head.bones[i].name));
+                ("bone", name.clone(), parent.unwrap_or_default())
+            }
+            Some(Pick::Foot(leg)) => ("footprints", format!("foot {leg}"), String::new()),
+            Some(Pick::Face) => ("smile", "Face".into(), String::new()),
+            None => ("play", at.name().into(), String::new()),
+        };
+        let head = r.with_max_y(r.top() + TITLE);
+        look::title(
+            &ui.painter().with_clip_rect(r),
+            head,
+            Some(picture),
+            &title,
+            &about,
+        );
+        if c.file.head.face.is_some() {
             let on = self.chosen == Some(Pick::Face);
-            let place = Rect::from_min_size(
-                pos2(r.right() - 30.0, r.top() + 3.0),
-                vec2(24.0, TITLE - 6.0),
-            );
+            let corner = pos2(r.right() - 30.0, r.top() + 3.0);
+            let place = Rect::from_min_size(corner, vec2(24.0, TITLE - 6.0));
             if look::tool(ui, place, "smile", "Face", "", Some(on)).clicked() {
                 self.chosen = (!on).then_some(Pick::Face);
             }
         }
+        // Low windows have less room than there is to say.
+        let field = r.with_min_y(head.bottom());
+        let mut inside = ui.new_child(UiBuilder::new().max_rect(field).id_salt("numbers"));
+        inside.shrink_clip_rect(field);
+        let area = ScrollArea::vertical().auto_shrink(false);
+        let shown = area.show(&mut inside, |ui| {
+            let top = ui.cursor().min;
+            let r = Rect::from_min_size(top, field.size());
+            let (bottom, second) = match self.chosen {
+                Some(_) => self.card(ui, r, at, document, bench),
+                None => (self.clip_card(ui, r, at, document), None),
+            };
+            ui.allocate_rect(r.with_max_y(bottom), Sense::hover());
+            second
+        });
+        shown.inner
     }
 
-    fn card(&mut self, ui: &mut Ui, r: Rect, at: Moment, document: &mut Document) {
+    /// Gives where it ends, and the second to go to.
+    fn card(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        at: Moment,
+        document: &mut Document,
+        bench: &Bench,
+    ) -> (f32, Option<f64>) {
+        let nothing = (r.top(), None);
         let Some(chosen) = self.chosen.clone() else {
-            return;
+            return nothing;
         };
         let c = at.c();
         let channels = self.channels(c);
         let Some(main) = channels.first().cloned() else {
-            return;
+            return nothing;
         };
         let section = document.section_of(at.name());
+        let part = self.part(c);
         let spot = |channel: &'_ str| -> (Form, Option<f64>) {
             let spot = Spot {
                 clip: &section,
                 channel,
-                part: self.part(c),
+                part,
                 digits: 0,
             };
             let form = motion::form(&document.text, spot);
@@ -722,7 +783,6 @@ impl Hand {
             .filter(|n| spot(n).1.is_some())
             .cloned()
             .collect();
-        let pad = if chosen == Pick::Face { 98.0 } else { 0.0 };
         let form = spot(&main).0;
         let smooth = {
             let first = at.channels(&main).first().copied();
@@ -731,25 +791,50 @@ impl Hand {
         };
         let wave = !gait && chosen != Pick::Face && smooth && form != Form::Keys;
         let can_key = !gait && !wave && (chosen != Pick::Face || !keyed.is_empty());
-        let usual = usual_easing(c, at.clip);
-        let easings = keyed.iter().filter_map(|n| {
-            let spot = self.spot(c, &section, n);
-            motion::easing(&document.text, spot, at.second, usual)
-        });
-        let easing = easings.into_iter().next().filter(|_| pad == 0.0);
-        let (picture, title) = match &chosen {
-            Pick::Bone(name) => ("bone", name.clone()),
-            Pick::Foot(leg) => ("footprints", format!("foot {leg}")),
-            Pick::Face => ("smile", "Face".into()),
-        };
         let rows = self.rows(c, &chosen, &channels, gait);
-        let p = ui.painter().with_clip_rect(r);
-        look::title(&p, r.with_max_y(r.top() + TITLE), Some(picture), &title, "");
+        let p = ui.painter().with_clip_rect(ui.clip_rect());
         let (left, wide) = (r.left() + RIM, r.width() - 2.0 * RIM);
-        let under = pos2(left, r.top() + TITLE + 8.0);
-        look::text(&p, under, Align2::LEFT_TOP, about, TEXT, 11.0, FAINT);
-        let mut y = r.top() + TITLE + 28.0;
-        if pad > 0.0 {
+        let mut y = r.top() + 8.0;
+        if !gait {
+            let title = format!("Pose at {:.2} s", at.second);
+            heading(&p, pos2(left, y), &title);
+            if can_key {
+                let on = !keyed.is_empty();
+                let name = if on { "Remove key" } else { "Key here" };
+                let corner = pos2(r.right() - 32.0, y - 4.0);
+                let place = Rect::from_min_size(corner, vec2(24.0, 22.0));
+                let response = look::tool(ui, place, "diamond", name, "", None);
+                if on {
+                    let edge = Stroke::new(1.0, GOLD);
+                    look::key(&p, place.center(), 5.5, GOLD, edge);
+                }
+                if response.clicked() {
+                    document.end_gesture();
+                    match on {
+                        true => self.remove(at, &keyed, &section, document),
+                        false => {
+                            for channel in channels.iter().take(2) {
+                                let values = at.values(channel, &self.over);
+                                self.put(at, channel, values, 0, true, document);
+                            }
+                        }
+                    }
+                    document.end_gesture();
+                }
+            }
+            y += 18.0;
+        }
+        look::text(
+            &p,
+            pos2(left, y),
+            Align2::LEFT_TOP,
+            about,
+            TEXT,
+            11.0,
+            FAINT,
+        );
+        y += 20.0;
+        if chosen == Pick::Face {
             let pad = Rect::from_min_size(pos2(left, y), vec2(wide, 88.0));
             self.look_pad(ui, pad, at, document);
             y += 98.0;
@@ -763,48 +848,200 @@ impl Hand {
         if done {
             document.end_gesture();
         }
-        if let Some(easing) = easing {
-            p.hline(r.x_range(), y + 5.0, Stroke::new(1.0, look::ROW));
-            let place = Rect::from_min_size(pos2(left, y + 13.0), vec2(wide, 122.0));
+        if wave {
+            let place = Rect::from_min_size(pos2(left, y + 4.0), vec2(wide, 28.0));
+            if look::button(ui, place, None, "Turn into keys", false).clicked() {
+                self.wave_to_keys(at, &main, &section, document);
+            }
+            y += 38.0;
+        }
+        let mut second = None;
+        if can_key && chosen != Pick::Face {
+            (y, second) = self.key(ui, r, y, at, &main, &channels, document);
+        }
+        if let Pick::Bone(name) = &chosen {
+            y = self.joint(ui, r, y, at, name, document, bench);
+        }
+        (y + 8.0, second)
+    }
+
+    /// The key at this second, or the one before it: its value, when it is, and the way to it.
+    #[allow(clippy::too_many_arguments)]
+    fn key(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        y: f32,
+        at: Moment,
+        main: &str,
+        channels: &[String],
+        document: &mut Document,
+    ) -> (f32, Option<f64>) {
+        let c = at.c();
+        let section = document.section_of(at.name());
+        // Only keys that the file has. A change of the pose writes the others down.
+        let keys = motion::written(&document.text, self.spot(c, &section, main));
+        let until = keys.iter().rposition(|k| k.0 < at.second + motion::SAME);
+        // One that is moved past the moment in view stays the one in hand.
+        let n = self.moving.map(|m| m.0).or(until);
+        let Some((n, (key, values))) = n.and_then(|n| Some((n, keys.get(n)?.clone()))) else {
+            return (y, None);
+        };
+        let there = Moment { second: key, ..at };
+        let (left, wide) = (r.left() + RIM, r.width() - 2.0 * RIM);
+        let p = ui.painter().with_clip_rect(ui.clip_rect());
+        let mut y = divider(&p, r, y);
+        heading(&p, pos2(left, y), &format!("Key at {key:.2} s"));
+        let mut go = None;
+        for (i, (picture, name, back)) in [
+            ("chevron-left", "Key before", true),
+            ("chevron-right", "Key after", false),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let corner = pos2(r.right() - 56.0 + 24.0 * i as f32, y - 4.0);
+            let place = Rect::from_min_size(corner, vec2(24.0, 22.0));
+            let keys = if back { "Shift+←" } else { "Shift+→" };
+            if look::tool(ui, place, picture, name, keys, None).clicked() {
+                go = self.step(if back { there } else { at }, back);
+            }
+        }
+        y += 20.0;
+        let on = (key - at.second).abs() < motion::SAME;
+        if !on && let Some(value) = values.get(self.part(c)).copied() {
+            // Beside the pose it is another number, which can be changed without going there.
+            let first = at.channels(main).first().copied();
+            let two = first.is_some_and(|i| c.channels[i].two);
+            if !two {
+                let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 4.0));
+                let mut new = value;
+                let response = look::number(ui, place, "Turn at the key", "°", &mut new, 1);
+                if new != value {
+                    let mut values = values.clone();
+                    values[self.part(c)] = new;
+                    self.write(there, main, values, 1, document);
+                    // It belongs to another moment than the one on the stage.
+                    self.over.clear();
+                }
+                if response.drag_stopped() || response.lost_focus() {
+                    document.end_gesture();
+                }
+                y += ROW;
+            }
+        }
+        let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 4.0));
+        let mut new = key;
+        let response = look::number(ui, place, "Time", "s", &mut new, 2);
+        if (new - key).abs() > 1e-9 {
+            let (_, from) = *self.moving.get_or_insert((n, key));
+            let touch = Touch::Key {
+                layer: main.into(),
+                from,
+                to: new,
+                all: false,
+            };
+            let to = self.touch(touch, at, document);
+            go = to.filter(|_| on).or(go);
+        }
+        if response.drag_stopped() || response.lost_focus() {
+            self.moving = None;
+            document.end_gesture();
+        }
+        y += ROW;
+        let keyed: Vec<&String> = channels
+            .iter()
+            .filter(|n| {
+                let spot = self.spot(c, &section, n);
+                motion::key_at(&document.text, spot, key).is_some()
+            })
+            .collect();
+        let usual = usual_easing(c, at.clip);
+        let mut easings = keyed.iter().filter_map(|n| {
+            let spot = self.spot(c, &section, n);
+            motion::easing(&document.text, spot, key, usual)
+        });
+        if let Some(easing) = easings.next() {
+            let place = Rect::from_min_size(pos2(left, y + 6.0), vec2(wide, 70.0));
             if let Some(new) = self.ways(ui, place, easing) {
                 match new {
                     Some(new) => {
                         let text = document.before_gesture();
                         let new = keyed.iter().fold(text.to_string(), |text, n| {
                             let spot = self.spot(c, &section, n);
-                            motion::set_easing(&text, spot, at.second, new).unwrap_or(text)
+                            motion::set_easing(&text, spot, key, new).unwrap_or(text)
                         });
                         document.drag(new);
                     }
                     None => document.end_gesture(),
                 }
             }
-            y += 142.0;
+            y += 80.0;
         }
-        if wave {
-            let place = Rect::from_min_size(pos2(left, y + 4.0), vec2(wide, 28.0));
-            if look::button(ui, place, None, "Turn into keys", false).clicked() {
-                self.wave_to_keys(at, &main, &section, document);
-            }
+        (y, go)
+    }
+
+    /// Where the joint of the bone lies in the drawing, and what hangs on it.
+    #[allow(clippy::too_many_arguments)]
+    fn joint(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        y: f32,
+        at: Moment,
+        name: &str,
+        document: &mut Document,
+        bench: &Bench,
+    ) -> f32 {
+        let Some(joint) = bench.joint(name).cloned() else {
+            return y;
+        };
+        let (left, wide) = (r.left() + RIM, r.width() - 2.0 * RIM);
+        let p = ui.painter().with_clip_rect(ui.clip_rect());
+        let mut y = divider(&p, r, y);
+        heading(&p, pos2(left, y), "Joint, in the units of the drawing");
+        y += 20.0;
+        let mut to = joint.at;
+        let mut done = false;
+        for (i, label) in ["Place across", "Place down"].into_iter().enumerate() {
+            let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 4.0));
+            let response = look::number(ui, place, label, "", &mut to[i], 1);
+            done |= response.drag_stopped() || response.lost_focus();
+            y += ROW;
         }
-        if can_key {
-            let place = Rect::from_min_size(pos2(left, y + 4.0), vec2(wide, 28.0));
-            let on = !keyed.is_empty();
-            let name = if on { "Remove key" } else { "Key here" };
-            if look::button(ui, place, Some("diamond"), name, false).clicked() {
-                document.end_gesture();
-                match on {
-                    true => self.remove(at, &keyed, &section, document),
-                    false => {
-                        for channel in channels.iter().take(2) {
-                            let values = at.values(channel, &self.over);
-                            self.put(at, channel, values, 0, true, document);
-                        }
-                    }
-                }
-                document.end_gesture();
-            }
+        if to != joint.at {
+            document.drag(joint.moved(&document.text, to));
         }
+        if done {
+            document.end_gesture();
+        }
+        let bone = at.c().bone(name);
+        let long = bone.map_or(0.0, |i| self.ends[i].hypot().round());
+        let mut say = |label: &str, what: &str, more: &str| {
+            let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 4.0));
+            let side = Align2::LEFT_CENTER;
+            look::text(&p, place.left_center(), side, label, TEXT, 12.0, SOFT);
+            let at = place.left_center() + vec2(112.0, 0.0);
+            let end = look::text(&p, at, side, what, TEXT, 12.0, BRIGHT);
+            let at = end.right_center() + vec2(8.0, 0.0);
+            let p = p.with_clip_rect(p.clip_rect().intersect(place));
+            look::text(&p, at, side, more, TEXT, 11.0, FAINT);
+            y += ROW - 4.0;
+        };
+        say("Length", &look::figure(long, 0), "");
+        if let Some((_, parts)) = joint.about.split_once("moves ") {
+            // The heights at which its first part bends, which belong to the bones after the first.
+            let part = parts.split(", ").next().unwrap_or(parts);
+            let bends = bench.joints().filter(|j| j.kind == Kind::Bend);
+            let own = bends.filter(|j| j.name.starts_with(&format!("{part} at ")));
+            let heights: Vec<String> = own.map(|j| look::figure(j.at[1], 1)).collect();
+            let more = match &heights[..] {
+                [] => String::new(),
+                all => format!("bends at {}", all.join(", ")),
+            };
+            say("Draws", parts, &more);
+        }
+        y
     }
 
     fn remove(&mut self, at: Moment, channels: &[String], section: &str, document: &mut Document) {
@@ -831,7 +1068,7 @@ impl Hand {
         }
     }
 
-    /// Four shapes of the way to a key. Pulling one up or down bends it. Gives the new easing, and None at its end.
+    /// The four shapes of the way to a key. Pulling one up or down bends it. Gives the new easing, and None at its end.
     fn ways(&mut self, ui: &Ui, r: Rect, now: f64) -> Option<Option<f64>> {
         let p = ui.painter();
         look::text(
@@ -839,9 +1076,9 @@ impl Hand {
             r.left_top(),
             Align2::LEFT_TOP,
             "Way to this key",
-            MEDIUM,
+            TEXT,
             11.0,
-            FAINT,
+            SOFT,
         );
         let shapes = [
             ("straight", 1.0),
@@ -857,9 +1094,9 @@ impl Hand {
         };
         let mut out = None;
         for (i, (name, usual)) in shapes.into_iter().enumerate() {
-            let wide = (r.width() - 6.0) / 2.0;
-            let place = vec2((i % 2) as f32 * (wide + 6.0), (i / 2) as f32 * 50.0);
-            let cell = Rect::from_min_size(r.min + vec2(0.0, 20.0) + place, vec2(wide, 44.0));
+            let wide = (r.width() - 12.0) / 4.0;
+            let corner = r.min + vec2(i as f32 * (wide + 4.0), 18.0);
+            let cell = Rect::from_min_size(corner, vec2(wide, 52.0));
             let on = kind(now) == i;
             let response = look::press_and_drag(ui, cell, name, Some(on));
             let easing = if on { now } else { usual };
@@ -869,26 +1106,25 @@ impl Hand {
                 _ => (FIELD, LINE),
             };
             p.rect(cell, 5.0, fill, Stroke::new(1.0, edge), StrokeKind::Inside);
+            let long = wide - 24.0;
             let curve = (0..=24).map(|k| {
                 let t = f64::from(k) / 24.0;
                 let way = bonekit_play::ease(t, easing) as f32;
-                cell.left_bottom() + vec2(9.0 + 38.0 * t as f32, -10.0 - 24.0 * way)
+                cell.left_top() + vec2(12.0 + long * t as f32, 30.0 - 21.0 * way)
             });
             let color = if on { GOLD } else { SOFT };
             p.add(Shape::line(curve.collect(), Stroke::new(1.6, color)));
-            let at = pos2(cell.left() + 56.0, cell.center().y);
+            let at = cell.center_bottom() - vec2(0.0, 9.0);
             let color = if on { BRIGHT } else { SOFT };
-            let p = p.with_clip_rect(p.clip_rect().intersect(cell));
-            if on && i > 0 {
-                let up = at - vec2(0.0, 7.0);
-                look::text(&p, up, Align2::LEFT_CENTER, name, MEDIUM, 12.0, color);
-                let ease = format!("ease {easing}");
-                let down = at + vec2(0.0, 8.0);
-                look::text(&p, down, Align2::LEFT_CENTER, &ease, TEXT, 11.0, SOFT);
+            // The number says how strongly, and its name is beside the pointer.
+            let label = if on && i > 0 {
+                format!("ease {easing}")
             } else {
-                look::text(&p, at, Align2::LEFT_CENTER, name, TEXT, 12.0, color);
-            }
-            look::focus(&p, &response, cell, 5.0);
+                name.into()
+            };
+            look::text(p, at, Align2::CENTER_CENTER, &label, TEXT, 10.0, color);
+            look::focus(p, &response, cell, 5.0);
+            let response = response.on_hover_text(name);
             if response.clicked() && !on {
                 out = Some(Some(usual));
             }
@@ -1006,6 +1242,26 @@ impl Hand {
                 document.drag(text);
                 Some(to)
             }
+            Touch::Value {
+                layer,
+                part,
+                second,
+                value,
+            } => {
+                let chain = c.file.head.chains.iter().find(|x| x.name == layer);
+                match chain.and_then(|x| x.bones.get(part)) {
+                    Some(bone) => self.chosen = Some(Pick::Bone(bone.clone())),
+                    None => self.choose_layer(c, &layer),
+                }
+                let there = Moment { second, ..at };
+                let mut values = there.values(&layer, &[]);
+                let first = at.channels(&layer).first().map(|i| c.channels[*i].slot);
+                let fine = matches!(first, Some(Slot::Face(_))) || layer.ends_with(".scale");
+                let grain = if fine { 100.0 } else { 1.0 };
+                *values.get_mut(part)? = (value * grain).round() / grain;
+                self.write(there, &layer, values, 0, document);
+                Some(second)
+            }
             Touch::Span(name, value) => {
                 let text = motion::span(document.before_gesture(), &section, name, value)?;
                 document.drag(text);
@@ -1053,7 +1309,7 @@ impl Hand {
     }
 
     /// The card of the clip itself, when nothing in it is chosen.
-    fn clip_card(&mut self, ui: &mut Ui, r: Rect, at: Moment, document: &mut Document) {
+    fn clip_card(&mut self, ui: &mut Ui, r: Rect, at: Moment, document: &mut Document) -> f32 {
         let c = at.c();
         let gait = c.gait(at.name()).is_some();
         let rows: &[&str] = match gait {
@@ -1061,18 +1317,16 @@ impl Hand {
             false => &["Length", "With all keys"],
         };
         let units = if gait { ["", "s", ""] } else { ["s", "s", ""] };
-        let p = ui.painter().with_clip_rect(r);
-        let name = at.name();
-        look::title(&p, r.with_max_y(r.top() + TITLE), Some("play"), name, "");
+        let p = ui.painter().with_clip_rect(ui.clip_rect());
         let (left, wide) = (r.left() + RIM, r.width() - 2.0 * RIM);
         let about = match gait {
             true => "Its length follows from the steps.",
             false => "Nothing in it is chosen.",
         };
-        let under = pos2(left, r.top() + TITLE + 8.0);
+        let under = pos2(left, r.top() + 8.0);
         look::text(&p, under, Align2::LEFT_TOP, about, TEXT, 11.0, FAINT);
         let section = document.section_of(at.name());
-        let mut y = r.top() + TITLE + 28.0;
+        let mut y = r.top() + 28.0;
         let names = ["stride", "cycle", "duty"];
         for (i, label) in rows.iter().enumerate() {
             let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 4.0));
@@ -1107,6 +1361,7 @@ impl Hand {
         };
         let hint = p.layout(hint.into(), look::font(TEXT, 11.0), FAINT, wide);
         p.galley(pos2(left, y + 4.0), hint, FAINT);
+        y + 40.0
     }
 
     /// Copies what is chosen at this second, as a file would write it.
@@ -1206,7 +1461,7 @@ impl Hand {
                 number("Roll", &format!("{leg}.roll"), 0, 0),
             ],
             Pick::Bone(name) => {
-                let mut out = vec![number("Angle", &channels[0], self.part(c), 0)];
+                let mut out = vec![number("Turn", &channels[0], self.part(c), 0)];
                 let pos = format!("{name}.pos");
                 if has(&pos) {
                     out.push(number("Across", &pos, 0, 0));
@@ -1304,9 +1559,11 @@ impl Hand {
         // To the key before or after, of what is chosen or of anything.
         let pressed = |key| ui.input_mut(|i| i.consume_key(Modifiers::SHIFT, key));
         let (back, on) = (pressed(Key::ArrowLeft), pressed(Key::ArrowRight));
-        if !back && !on {
-            return None;
-        }
+        (back || on).then(|| self.step(at, back)).flatten()
+    }
+
+    /// The second of the key before or after.
+    fn step(&self, at: Moment, back: bool) -> Option<f64> {
         let c = at.c();
         let chosen = self.channels(c);
         let own: Vec<usize> = chosen.iter().flat_map(|n| at.channels(n)).collect();
@@ -1363,7 +1620,7 @@ struct Row {
 impl Row {
     fn unit(&self) -> &'static str {
         match self.label {
-            "Angle" | "Roll" => "°",
+            "Turn" | "Roll" => "°",
             "Seconds" => "s",
             _ => "",
         }

@@ -164,9 +164,10 @@ Bisa juga dibuka tanpa folder, lalu jatuhkan folder karakter atau file `.bonekit
 | Yang terlihat | Artinya |
 |---|---|
 | Di atas | Karakter dan foldernya, ketiga mode, dan yang terjadi pada filenya: membatalkan, menyimpan, game. Ikon bergambar menaruh karakter di bawah langit dengan rumput, dan kembali ke lembar polos |
-| Di kiri | Semua klip, dengan gambar kecil karakternya dan panjangnya dalam detik. Tekan satu untuk memutarnya |
-| Di tengah | Karakter seperti digambar Godot, lengkap dengan rambut yang berayun, langkah, kedip, dan tebasan |
-| Di bawahnya | Garis waktu klip itu. Setiap baris adalah satu saluran. Belah ketupat berisi adalah kunci dari `character.toml` Anda, yang kosong bawaan jenis tubuh. Gelombang hanya punya garis, tanpa kunci. Merah adalah waktu saat serangan mengenai sasaran |
+| Di kiri | Semua klip, dengan gambar kecil karakternya dan panjangnya dalam detik. Tekan satu untuk memutarnya. Kelompoknya terlipat bila judulnya ditekan. Di bawahnya ada tulang-tulangnya, masing-masing di bawah tulang tempat ia bergantung |
+| Di tengah | Karakter seperti digambar Godot, lengkap dengan rambut yang berayun, langkah, kedip, dan tebasan. Penggarisnya menghitung dalam satuan `drawing.svg`, dan letak penunjuk ditulis di bawah sekali |
+| *Shown on the stage* | Saklar untuk kotak yang dikenai serangan, kotak yang menyentuh dinding, tanah, dan pose dari kunci sebelumnya. Kotak yang sedang mengenai sasaran terisi warna |
+| Di bawahnya | Garis waktu klip itu. Setiap baris adalah satu saluran dengan nilainya, dalam kelompok yang bisa dilipat: badan, setiap lengan, kaki, rambut dan kain, wajah, dan yang ditampilkan. Gambar-gambar sebuah efek ada di bawahnya. Belah ketupat berisi adalah kunci dari `character.toml` Anda, yang kosong bawaan jenis tubuh. Gelombang hanya punya garis, tanpa kunci. Merah adalah waktu saat serangan mengenai sasaran |
 | Di kanan | Angka dari yang sedang Anda pegang, dan yang membantu [agent Anda](#bekerja-dengan-agent) |
 | Di bawah sekali | Kata `bonekit check`: karakternya baik atau berapa kesalahannya, dan petunjuknya. Tekan petunjuknya untuk membacanya |
 
@@ -219,7 +220,9 @@ Yang ditulis bergantung pada isi `character.toml`. Panel kanan menyebutkan yang 
 | Tidak ada, karena gerakannya bawaan | Gerakan bawaan itu sebagai satu baris di file Anda, dengan perubahan Anda di dalamnya |
 | Tidak ada sama sekali, di klip sekali jalan | Kunci yang berangkat dari pose di bawahnya, sampai ke pose Anda, lalu kembali |
 
-- Pose dari kunci sebelumnya berdiri samar di belakang karakter.
+- Tulang juga bisa dipilih dari pohon di kiri. Rambut, kain, dan kaki tertutup di sana karena bergerak sendiri; panah di depannya membukanya.
+- Panel kanan memuat angkanya: pose di detik ini, kunci di detik itu atau sebelumnya dengan waktunya dan jalan ke sana, serta sendi dengan letaknya di gambar. Semuanya bisa diketik atau diseret. Belah ketupat di samping *Pose* membuat kunci atau menghapusnya.
+- Pose dari kunci sebelumnya berdiri samar di belakang karakter, kecuali Anda mematikannya.
 - Tekan satu baris di garis waktu untuk memilih yang digerakkannya. Menekan kunci berpindah ke detiknya, dan Shift dengan tombol panah pindah ke kunci sebelum atau sesudahnya.
 - Di `[walk]` dan `[run]` kakinya melangkah sendiri. Pegang salah satu, dan panelnya menampilkan `stride`, `cycle`, dan `duty`.
 - *Remove key* menghapus kunci di detik itu. Bila yang terakhir hilang, barisnya ikut hilang dan gerakan bawaannya kembali.
@@ -243,6 +246,10 @@ Masih di **Pose**, kunci di garis waktu bisa digeser.
 | Seret tanda putih di ujung deretan detik | Panjang klip, paling pendek sampai kunci terakhirnya. Dengan Alt semua isinya ikut memanjang atau memendek |
 | *Turn into keys*, untuk gelombang | Gelombangnya menjadi kunci di titik-titik baliknya, untuk gerakan yang tidak bisa dibuat gelombang |
 | **New clip**, tanda tambah di atas daftar klip di kiri | Menanyakan nama dan membuat `[clip.nama]`, untuk `play(&"nama")` |
+
+**Curves**, di ujung kanan bilahnya, menampilkan nilai sebagai ganti kunci: naik turunnya, untuk saluran yang dipegang dan saluran lain di kelompoknya yang hitungannya sama. Tarik sebuah kunci ke atas atau ke bawah untuk nilainya, ke kiri atau ke kanan untuk waktunya. Menekan tempat lain berpindah ke detik itu.
+
+![Lengan Kirana sebagai kurva](../media/editor-curves.webp)
 
 Bila tidak ada yang dipilih, panelnya menampilkan klipnya sendiri: panjangnya dalam angka, dan untuk `[walk]` dan `[run]` `stride`, `cycle`, dan `duty`.
 

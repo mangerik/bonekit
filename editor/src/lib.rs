@@ -4,6 +4,7 @@ mod agent;
 mod app;
 mod bench;
 mod clips;
+mod curves;
 pub mod document;
 mod earth;
 mod hand;
@@ -16,5 +17,6 @@ mod playback;
 mod settings;
 mod stage;
 mod text;
+mod tree;
 
 pub use app::App;
