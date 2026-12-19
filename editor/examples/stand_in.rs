@@ -26,7 +26,7 @@ fn update(update: Value) {
 
 fn words(text: &str) {
     // In pieces, as a model writes.
-    let (a, b) = text.split_at(text.len() / 2);
+    let (a, b) = text.split_at(text.ceil_char_boundary(text.len() / 2));
     for part in [a, b] {
         let content = json!({ "type": "text", "text": part });
         update(
@@ -172,6 +172,11 @@ impl Agent {
             "die" => {
                 eprintln!("no more credit for somebody@example.org");
                 std::process::exit(3);
+            }
+            "greet" => {
+                words(
+                    "Selesai! Rubahnya sekarang melompat lebih tinggi 🦊🎉\n\n狐が高く跳ぶようになりました。\n\n한국어, ไทย, हिन्दी, 👩‍🚀 👍🏽 🇮🇩\n\nالثعلب يقفز عاليا 123\n\nהשועל קופץ גבוה",
+                );
             }
             "pay" => {
                 let cost = json!({ "amount": 0.5, "currency": "USD" });

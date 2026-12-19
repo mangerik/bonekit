@@ -878,7 +878,7 @@ impl Chat {
         let Some(text) = update.pointer("/content/text").and_then(Value::as_str) else {
             return;
         };
-        let text = own_words(&acp::clean(text));
+        let text = own_words(&acp::clean_words(text));
         if !text.is_empty() {
             let (view, pictures, film) = (None, vec![], None);
             self.items.push(Item::Person(Message {
@@ -904,7 +904,7 @@ impl Chat {
                 let Some(new) = update.pointer("/content/text").and_then(Value::as_str) else {
                     return;
                 };
-                let new = acp::clean(new);
+                let new = acp::clean_words(new);
                 let from = update["messageId"].as_str().map(String::from);
                 match self.items.last_mut() {
                     Some(Item::Agent { id, text }) if *id == from => text.push_str(&new),

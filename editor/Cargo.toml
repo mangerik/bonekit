@@ -16,7 +16,7 @@ bonekit-core = { path = "../crates/core" }
 bonekit-hints = { path = "../crates/hints" }
 bonekit-play = { path = "../crates/play" }
 bytemuck = "1.25.2"
-eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "clipboard", "wayland", "wgpu", "x11"] }
+eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "clipboard", "system_fonts", "wayland", "wgpu", "x11"] }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 kurbo = { version = "0.13.2", default-features = false, features = ["libm"] }
 libm = "0.2.16"
@@ -27,6 +27,8 @@ svgtypes = { version = "0.16.2", default-features = false, features = ["std"] }
 toml = { version = "1.2.3", default-features = false, features = ["parse", "preserve_order", "serde", "std"] }
 
 [dev-dependencies]
+# What eframe does in a real window, for the tests without one.
+egui_system_font_provider = "0.38.1"
 egui_kittest = { version = "0.38.1", features = ["eframe", "wgpu"] }
 
 [target.'cfg(windows)'.build-dependencies]

@@ -299,6 +299,8 @@ Only Claude Code has been tried so far. The others are started as the official l
 
 Changes of yours that are not saved are saved when you send, because the agent reads the files and not the window. Undo takes back the text of `character.toml` as always; only *Take back* also puts back the drawing.
 
+**In your language.** Write as you like, and the agent answers in your language. What the letter of the editor does not have, such as emoji, Japanese or Hindi, comes from the fonts of your system; where the system has none either, a box stands there. On Linux this needs fontconfig, which nearly every desktop has; without it the editor works and shows boxes. Arabic and Hebrew can be read word by word only: the letters are right, but the words of a sentence stand in the wrong order, from left to right.
+
 **What the agent may do.** When it asks, the editor answers for you:
 
 | The agent wants to | The editor |

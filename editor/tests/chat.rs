@@ -5,7 +5,7 @@ mod kit;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use eframe::egui::{Event, Key, Modifiers, vec2};
+use eframe::egui::{Color32, Event, FontFamily, FontId, Key, Modifiers, vec2};
 use egui_kittest::kittest::Queryable;
 use kit::{Window, copy_of, drop_files, programs, root, stand_in};
 use serde_json::Value;
@@ -755,6 +755,50 @@ fn own_program(window: &mut Window, button: &str, way: &str) {
     window.run(2);
     window.press("Use it");
     window.run(3);
+}
+
+#[test]
+fn writes_in_every_script_that_the_system_has_a_font_for() {
+    let folder = copy_of("_template", "chat-scripts");
+    let has = |window: &Window, c: char| {
+        let font = FontId::new(12.0, FontFamily::Name("text".into()));
+        window.harness.ctx.fonts_mut(|f| f.has_glyph(&font, c))
+    };
+    let wide = |window: &Window| {
+        let font = FontId::new(12.0, FontFamily::Name("text".into()));
+        let text = "Kirana 0123 ÅŽЖΩ".to_string();
+        let ctx = &window.harness.ctx;
+        ctx.fonts_mut(|f| f.layout_no_wrap(text, font, Color32::WHITE).size())
+    };
+    let greet = |window: &mut Window| {
+        // As a person types it.
+        tell(window, "greet 跳べ 🦊 قفز");
+        wait_for(window, "Selesai!");
+        assert!(said(window, "greet 跳べ 🦊 قفز"));
+        window.run(3);
+    };
+    // Where the system has nothing, a box, and no end of the program.
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    window.without_fonts();
+    greet(&mut window);
+    window.picture("chat-scripts-boxes");
+    assert!(!has(&window, '狐') && !has(&window, '🦊'));
+    let plex = wide(&window);
+    drop(window);
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    window.with_system_fonts();
+    greet(&mut window);
+    window.picture("chat-scripts");
+    if cfg!(target_os = "macos") {
+        assert!(
+            ['狐', '🦊', 'ع', 'ह', 'ไ', '한']
+                .iter()
+                .all(|c| has(&window, *c))
+        );
+    }
+    // Only gaps are filled.
+    assert_eq!(wide(&window), plex);
+    gone(&folder);
 }
 
 /// Started by tests/acp.sh.

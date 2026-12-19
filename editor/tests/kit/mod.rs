@@ -42,6 +42,22 @@ impl Window {
         window
     }
 
+    /// Lets the fonts of this system fill gaps, as a real window does. Where it has none, a box stands there.
+    pub fn with_system_fonts(&mut self) {
+        let fonts = egui_system_font_provider::SystemFontProvider::new();
+        self.harness
+            .ctx
+            .add_font_provider(std::sync::Arc::new(fonts));
+        self.without_fonts();
+    }
+
+    /// Letters that no font has are boxes, as in a real window. Elsewhere the tests fail on them.
+    pub fn without_fonts(&mut self) {
+        let boxes = eframe::egui::MissingGlyphPolicy::Tofu;
+        self.harness.ctx.set_missing_glyph_policy(boxes);
+        self.run(2);
+    }
+
     /// A screen sets the pace of a window. Here nothing does, and a computer without a graphics card would fall behind
     /// by hundreds of pictures.
     pub fn run(&mut self, frames: usize) {

@@ -311,6 +311,8 @@ Sejauh ini hanya Claude Code yang sudah dicoba. Yang lain dijalankan seperti kat
 
 Perubahan Anda yang belum disimpan ikut tersimpan saat Anda mengirim, karena agent membaca filenya dan bukan jendelanya. Undo membatalkan teks `character.toml` seperti biasa; hanya *Take back* yang juga mengembalikan gambarnya.
 
+**Dalam bahasa Anda.** Tulislah dengan bahasa apa pun, dan agent menjawab dalam bahasa Anda. Yang tidak ada di huruf editor, misalnya emoji, huruf Jepang, atau Hindi, diambil dari font sistem Anda; bila sistem juga tidak punya, tampil sebuah kotak. Di Linux ini membutuhkan fontconfig, yang ada di hampir setiap desktop; tanpa itu editor tetap bekerja dan menampilkan kotak. Bahasa Arab dan Ibrani hanya bisa dibaca kata demi kata: hurufnya benar, tetapi kata-kata dalam satu kalimat berurutan dari kiri ke kanan, jadi terbalik.
+
 **Yang boleh dilakukan agent.** Bila ia bertanya, editor menjawab untuk Anda:
 
 | Agent ingin | Editor |

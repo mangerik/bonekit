@@ -217,9 +217,14 @@ fn is_mail(word: &str) -> bool {
 
 /// Without signs that nobody can see: they could make a path or a command look like another one.
 pub fn clean(text: &str) -> String {
+    clean_words(text).replace(['\u{200c}', '\u{200d}'], "")
+}
+
+/// The same for what is only read. It keeps the two signs that join letters and emoji, or 👩‍🚀 would be two pictures.
+pub fn clean_words(text: &str) -> String {
     let hidden = |c: char| {
         c.is_control() && c != '\n' && c != '\t'
-            || matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}'
+            || matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}'
                 | '\u{2060}'..='\u{206f}' | '\u{feff}' | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}')
     };
     text.chars().filter(|c| !hidden(*c)).collect()
@@ -268,7 +273,7 @@ pub fn intro(commands: bool) -> String {
     format!(
         "You are talking with a person inside the Bonekit editor, a program that shows one character and loads its files \
          again whenever they change. The person sees every change at once, so answer in one to three short sentences, in \
-         the language of the person and without emoji, and do not describe files. Work only in this folder, which holds drawing.svg and \
+         the language of the person, and do not describe files. Work only in this folder, which holds drawing.svg and \
          character.toml of the character; call the tools of bonekit with the folder \".\". {shell} A line in [brackets] \
          at the end of a message comes from the editor and says what the person has in view and in hand."
     )
@@ -649,6 +654,10 @@ mod tests {
     #[test]
     fn shows_what_nobody_could_see() {
         assert_eq!(clean("rm \u{202e}gnp.a\u{200b}\u{7}\n"), "rm gnp.a\n");
+        // A path or a command has no use for a sign that joins letters, and a sentence may need it.
+        let joined = "a\u{200d}b 👩\u{200d}🚀 می\u{200c}روم\u{200b}";
+        assert_eq!(clean(joined), "ab 👩🚀 میروم");
+        assert_eq!(clean_words(joined), joined.trim_end_matches('\u{200b}'));
         assert!(is_mail("(somebody@example.org)") && is_mail("a@b.c"));
         assert!(!is_mail("node_modules/@scope/thing.js") && !is_mail("@a.b"));
     }
