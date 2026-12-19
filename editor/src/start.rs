@@ -11,6 +11,7 @@ use eframe::egui::{
     UiBuilder, pos2, vec2,
 };
 
+use crate::attach::CHIP;
 use crate::chat::Chat;
 use crate::clips;
 use crate::icons::icon;
@@ -78,9 +79,9 @@ pub enum Pressed {
     Make(String, String),
 }
 
-/// Whether a folder holds characters and is none itself.
-pub fn has_characters(folder: &Path) -> bool {
-    folder.is_dir() && !is_character(folder) && !characters(folder).is_empty()
+/// Whether a folder is one for characters and none itself. It may still be empty.
+pub fn is_home(folder: &Path) -> bool {
+    folder.is_dir() && !is_character(folder) && !folder.join("drawing.svg").is_file()
 }
 
 fn is_character(folder: &Path) -> bool {
@@ -476,7 +477,8 @@ impl Start {
         let title = "Make a character";
         look::text(&p, at, Align2::LEFT_CENTER, title, BOLD, 26.0, BRIGHT);
         let at = r.min + vec2(0.0, 42.0);
-        let lead = "Say who it is, and your agent draws it and makes it move.";
+        let lead =
+            "Say who it is. Add a sketch for the look. Your agent draws it and makes it move.";
         look::text(&p, at, Align2::LEFT_CENTER, lead, TEXT, 14.0, SOFT);
         let card = r
             .with_min_y(r.top() + 62.0)
@@ -490,11 +492,22 @@ impl Start {
         p.rect_stroke(card, 12.0, Stroke::new(1.0, look::EDGE), StrokeKind::Inside);
         let inner = inner.shrink2(vec2(18.0, 14.0));
         let bar = inner.with_min_y(inner.bottom() - 30.0);
-        let field = inner.with_max_y(bar.top() - 10.0);
+        let chips = if chat.attached.is_empty() {
+            0.0
+        } else {
+            CHIP + 12.0
+        };
+        let field = inner.with_max_y(bar.top() - 10.0 - chips);
         let mut pressed = None;
         if chat.agent().is_some() {
             self.words_for_it(ui, field);
-            pressed = self.make_it(ui, bar);
+            if chips > 0.0 {
+                let row = bar
+                    .with_min_y(bar.top() - chips)
+                    .with_max_y(bar.top() - 12.0);
+                chat.chips(ui, row, true);
+            }
+            pressed = self.make_it(ui, bar, chat);
         } else {
             let mut page = ui.new_child(UiBuilder::new().max_rect(field).id_salt("no agent"));
             page.shrink_clip_rect(field);
@@ -544,9 +557,13 @@ impl Start {
     }
 
     /// The name, which is also that of the folder, and the button.
-    fn make_it(&mut self, ui: &mut Ui, bar: Rect) -> Option<Pressed> {
+    fn make_it(&mut self, ui: &mut Ui, bar: Rect, chat: &mut Chat) -> Option<Pressed> {
         let p = ui.painter().clone();
-        let at = bar.left_center();
+        let add = Rect::from_min_size(bar.min, vec2(look::button_width(&p, "Picture", true), 30.0));
+        if look::button(ui, add, Some("image-plus"), "Picture", false).clicked() {
+            chat.ask_for_pictures(ui.ctx());
+        }
+        let at = add.right_center() + vec2(18.0, 0.0);
         let end = look::text(&p, at, Align2::LEFT_CENTER, "Name", TEXT, 12.0, SOFT);
         let r = Rect::from_min_size(pos2(end.right() + 10.0, bar.top()), vec2(130.0, 30.0));
         look::well(&p, r);
@@ -576,14 +593,15 @@ impl Start {
         let trouble = match (fits, taken) {
             (false, _) => Some("Letters, digits, _ and - only".into()),
             (_, true) => Some("This name is taken".into()),
-            _ => self.trouble.clone(),
+            _ => self.trouble.clone().or(chat.trouble.clone()),
         };
         if let Some(trouble) = &trouble {
             let at = pos2(r.right() + 10.0, bar.center().y);
             look::text(&p, at, Align2::LEFT_CENTER, trouble, TEXT, 11.0, HIT);
         }
         let r = Rect::from_min_size(bar.right_top() - vec2(98.0, 0.0), vec2(98.0, 30.0));
-        let ready = !self.words.trim().is_empty() && fits && !taken;
+        let read = chat.pictures().is_some();
+        let ready = !self.words.trim().is_empty() && fits && !taken && read;
         let response = look::button(ui, r, Some("arrow-right"), "Make it", ready);
         (response.clicked() && ready).then(|| Pressed::Make(name, self.words.trim().into()))
     }
@@ -838,9 +856,8 @@ mod tests {
         };
         assert!(names("characters").contains(&"kirana".to_string()));
         assert!(names("godot/characters").contains(&"naga".to_string()));
-        assert!(has_characters(&root.join("characters")));
-        assert!(!has_characters(&root.join("characters/kirana")));
-        assert!(!has_characters(&root.join("docs")) && !has_characters(&root.join("nowhere")));
+        assert!(is_home(&root.join("characters")) && is_home(&root.join("docs")));
+        assert!(!is_home(&root.join("characters/kirana")) && !is_home(&root.join("nowhere")));
         assert_eq!(short(Path::new("/a/b/c")), "b/c");
     }
 }

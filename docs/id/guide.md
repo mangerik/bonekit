@@ -293,6 +293,13 @@ Sejauh ini hanya Claude Code yang sudah dicoba. Yang lain dijalankan seperti kat
 | Tanda persegi | Menghentikan agent. Yang sudah diubahnya tetap ada, dan juga bisa dibatalkan |
 | Nama di atas | Agent lain, obrolan baru, dan aturan untuk perintah |
 
+**Gambar.** Jatuhkan ke jendelanya, tempelkan, atau tekan gambar bertanda tambah. "Saya mau membuat karakter ini" dengan sebuah sketsa juga bisa di layar awal. Satu pesan bisa membawa sampai empat gambar. Yang dibaca PNG, JPEG, dan WebP; simpan dulu foto HEIC sebagai JPEG.
+
+- Gambarnya dikecilkan sampai paling besar 1.568 px dan ditulis ulang, jadi tidak ada yang ikut dari kamera, misalnya lokasinya. Tekan gambarnya untuk melihat persis apa yang didapat agent. Gambarnya tidak ditaruh di folder karakter.
+- Hasilnya adalah karakter baru menurut gambar itu, dengan gaya Bonekit. Warna, proporsi, dan ciri-cirinya dipertahankan, goresan pena Anda tidak. Yang tidak jelas di gambar ditebak.
+- Ini tidak mengubah gambar jadi menjadi karakter. Untuk itu dibutuhkan SVG dengan bagian bernama, lihat [Aturan drawing.svg](#aturan-drawingsvg).
+- Karakter milik orang lain tetap milik orang itu, juga bila agent menggambarnya ulang.
+
 Perubahan Anda yang belum disimpan ikut tersimpan saat Anda mengirim, karena agent membaca filenya dan bukan jendelanya. Undo membatalkan teks `character.toml` seperti biasa; hanya *Take back* yang juga mengembalikan gambarnya.
 
 **Yang boleh dilakukan agent.** Bila ia bertanya, editor menjawab untuk Anda:
@@ -305,7 +312,7 @@ Perubahan Anda yang belum disimpan ikut tersimpan saat Anda mengirim, karena age
 
 Tidak semua agent bertanya sebelum melakukan sesuatu. Ia berjalan di komputer Anda dengan hak Anda, persis seperti di terminal. Aturan ini bukan pagar. Pengaturan agent yang ada di folder karakter diabaikan untuk Claude Code; untuk agent lain, periksalah dulu folder yang Anda dapat dari orang lain sebelum menjalankan agent di dalamnya.
 
-**Ke mana kata-kata Anda pergi.** Ke pembuat agent Anda: kata-kata Anda dan file karakter ini. Bonekit sendiri tidak mengirim apa pun dan tidak menerima apa pun darinya. Biaya sebuah pesan ditampilkan bila agent menyebutnya. Yang menyimpan obrolannya adalah agent, bukan editor.
+**Ke mana kata-kata Anda pergi.** Ke pembuat agent Anda: kata-kata Anda, gambar Anda, dan file karakter ini. Bonekit sendiri tidak mengirim apa pun dan tidak menerima apa pun darinya. Biaya sebuah pesan ditampilkan bila agent menyebutnya. Yang menyimpan obrolannya adalah agent, bukan editor.
 
 ### Bekerja dengan agent lain
 

@@ -281,6 +281,13 @@ Only Claude Code has been tried so far. The others are started as the official l
 | The square | Stops the agent. What it has changed until then stays, and can be taken back too |
 | The name at the top | Another agent, a new chat, and the rules for commands |
 
+**A picture.** Drop it on the window, paste it, or press the picture with the plus. "I want to make this character" with a sketch works on the start screen too. Up to four go along with one message. PNG, JPEG and WebP are read; save a photo in HEIC as JPEG first.
+
+- It is made smaller, to at most 1,568 px, and written anew, so nothing goes along that a camera adds, such as the place. Press a picture to see exactly what the agent gets. It is not put into the folder of the character.
+- Expect a new character after the picture, in the style of Bonekit. Colours, proportions and marks are kept, the line of your pen is not. What is unclear in the picture is guessed.
+- It does not turn a finished drawing into a character. That needs an SVG with named parts, see [Rules for drawing.svg](#rules-for-drawingsvg).
+- Somebody else's character is somebody else's, also when an agent draws it anew.
+
 Changes of yours that are not saved are saved when you send, because the agent reads the files and not the window. Undo takes back the text of `character.toml` as always; only *Take back* also puts back the drawing.
 
 **What the agent may do.** When it asks, the editor answers for you:
@@ -293,7 +300,7 @@ Changes of yours that are not saved are saved when you send, because the agent r
 
 Not every agent asks before it does something. It runs on your computer with your rights, exactly as in a terminal. These rules are no fence. The settings of an agent that lie in the folder of a character are ignored for Claude Code; for the others, look into a folder that you got from somebody else before you start an agent in it.
 
-**Where your words go.** To the maker of your agent: your words, and the files of this character. Bonekit sends nothing itself and gets nothing of it. What a message costs is shown if the agent says so. The agent keeps the conversation, the editor does not.
+**Where your words go.** To the maker of your agent: your words, your pictures, and the files of this character. Bonekit sends nothing itself and gets nothing of it. What a message costs is shown if the agent says so. The agent keeps the conversation, the editor does not.
 
 ### Working with another agent
 

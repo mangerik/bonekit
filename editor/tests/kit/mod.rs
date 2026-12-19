@@ -203,3 +203,22 @@ pub fn programs(folder: &Path, names: &[&str]) -> Vec<PathBuf> {
     }
     vec![place]
 }
+
+/// Files as a person drops them on the window.
+pub fn drop_files(window: &mut Window, files: &[&Path]) {
+    #[derive(Debug)]
+    struct Dropped(std::path::PathBuf);
+    impl eframe::egui::DroppedFile for Dropped {
+        fn path(&self) -> &Path {
+            &self.0
+        }
+        fn bytes(&self) -> Result<Vec<u8>, String> {
+            std::fs::read(&self.0).map_err(|e| e.to_string())
+        }
+    }
+    for file in files {
+        let file = std::sync::Arc::new(Dropped(file.to_path_buf()));
+        window.harness.input_mut().dropped_files.push(file);
+    }
+    window.run(2);
+}

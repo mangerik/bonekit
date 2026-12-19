@@ -1,5 +1,7 @@
 //! How the chat looks: what was said and done above, and below it the field to write in.
 
+use std::sync::Arc;
+
 use eframe::egui::text::{LayoutJob, TextWrapping};
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, FontSelection, Key, KeyboardShortcut, Label, Modifiers,
@@ -8,6 +10,7 @@ use eframe::egui::{
 };
 
 use crate::agents::MAKERS;
+use crate::attach::{self, Attached, CHIP, Picture, Press, READS};
 use crate::chat::{Changed, Chat, Item, Message, Phase, Question, Sheet, State, Step};
 use crate::document::Document;
 use crate::icons::icon;
@@ -44,6 +47,7 @@ enum Wish {
     BringBack(usize),
     Keep(usize),
     Before(usize),
+    Show(Arc<Picture>),
     Go(Go),
 }
 
@@ -51,8 +55,9 @@ enum Wish {
 pub fn notice(agent: &str) -> [String; 2] {
     [
         format!("This goes to the maker of {agent}"),
-        "Your words and the files of this character. What they do with it is in your agreement with them. Bonekit sends \
-         nothing itself and gets nothing of it.\n\nThe agent works in the folder of this character, and the editor \
+        "Your words, your pictures, and the files of this character. What they do with it is in your agreement with them. \
+         Bonekit sends nothing itself and gets nothing of it. A picture of somebody else's character is somebody \
+         else's.\n\nThe agent works in the folder of this character, and the editor \
          refuses what leads out of it. But it runs with your rights, as in a terminal, and not every agent asks before \
          it does something."
             .into(),
@@ -252,7 +257,17 @@ impl Chat {
             .layout(format!("{} ", self.draft), font.clone(), BRIGHT, inner);
         let high = text.size().y.clamp(ROW, MOST_ROWS * ROW);
         let signs = if view.signs.is_empty() { 0.0 } else { 28.0 };
-        let size = vec2(wide, 9.0 + signs + high + 9.0 + 26.0 + 8.0);
+        let chips = if self.attached.is_empty() {
+            0.0
+        } else {
+            CHIP + 8.0
+        };
+        let trouble = self.trouble.clone().map(|text| {
+            ui.painter()
+                .layout(text, look::font(TEXT, 11.0), HIT, inner)
+        });
+        let told = trouble.as_ref().map_or(0.0, |t| t.size().y + 6.0);
+        let size = vec2(wide, 9.0 + signs + chips + told + high + 9.0 + 26.0 + 8.0);
         let card = Rect::from_min_size(pos2(r.left() + RIM, r.bottom() - RIM - size.y), size);
         let p = ui.painter().with_clip_rect(r);
         p.rect_filled(card, 10.0, FIELD);
@@ -262,8 +277,18 @@ impl Chat {
             self.signs(ui, row, view);
             y += signs;
         }
+        if chips > 0.0 {
+            let row = Rect::from_min_size(pos2(card.left() + RIM, y), vec2(inner, CHIP));
+            self.chips(ui, row, false);
+            y += chips;
+        }
+        if let Some(trouble) = trouble {
+            p.galley(pos2(card.left() + RIM, y), trouble, HIT);
+            y += told;
+        }
         let place = Rect::from_min_size(pos2(card.left() + RIM, y), vec2(inner, high));
         let name = "Say what should change";
+        let hint = "Say what should change, or add a picture";
         let mut inside = ui.new_child(UiBuilder::new().max_rect(place).id_salt("field"));
         inside.shrink_clip_rect(place);
         let style = inside.style_mut();
@@ -283,7 +308,7 @@ impl Chat {
         let edit = edit.inner;
         edit.widget_info(|| WidgetInfo::labeled(Role::TextInput, true, name));
         if self.draft.is_empty() {
-            look::text(&p, place.min, Align2::LEFT_TOP, name, TEXT, 12.0, FAINT);
+            look::text(&p, place.min, Align2::LEFT_TOP, hint, TEXT, 12.0, FAINT);
         }
         let edge = if edit.has_focus() {
             Stroke::new(1.5, GOLD)
@@ -308,7 +333,12 @@ impl Chat {
             }
             return card.top();
         }
-        let ready = !self.draft.trim().is_empty();
+        let add = Rect::from_min_size(bar.min - vec2(4.0, 0.0), vec2(26.0, 26.0));
+        if look::tool(ui, add, "image-plus", "Add a picture", "", None).clicked() {
+            self.ask_for_pictures(ui.ctx());
+        }
+        let pictures = self.pictures();
+        let ready = !self.draft.trim().is_empty() && pictures.is_some();
         let sent = if document.unsaved() && ready {
             let name = "Save and send";
             let wide = look::button_width(&p, name, false) + 4.0;
@@ -333,10 +363,27 @@ impl Chat {
             let message = Message {
                 text: self.draft.trim().into(),
                 view: line,
+                pictures: pictures.unwrap_or_default(),
             };
             self.send(message, document, ui.ctx());
         }
         card.top()
+    }
+
+    /// What is attached. Pressing it shows it as the agent gets it.
+    pub fn chips(&mut self, ui: &mut Ui, row: Rect, names: bool) {
+        match attach::chips(ui, row, &self.attached, names) {
+            Some(Press::Show(i)) => self.large = self.attached[i].picture().cloned(),
+            Some(Press::Remove(i)) => drop(self.attached.remove(i)),
+            None => {}
+        }
+    }
+
+    pub fn ask_for_pictures(&mut self, ctx: &egui::Context) {
+        let dialog = rfd::FileDialog::new().add_filter("Pictures", &READS);
+        for file in dialog.pick_files().unwrap_or_default() {
+            self.attach(Attached::file(&file, ctx));
+        }
     }
 
     /// What is in view and goes along. Pressing it leaves it out.
@@ -505,6 +552,7 @@ impl Chat {
             Wish::BringBack(i) => self.bring_back(i, document),
             Wish::Keep(i) => self.keep(i, document),
             Wish::Before(i) => self.show_before(i, document),
+            Wish::Show(picture) => self.large = Some(picture),
             Wish::Go(go) => return Some(go),
         }
         None
@@ -586,7 +634,7 @@ fn show(ui: &mut Ui, i: usize, item: &Item, view: &View, document: &Document) ->
     match item {
         Item::Person(message) => {
             bubble(ui, &message.text);
-            None
+            sent(ui, &message.pictures)
         }
         Item::Agent { text, .. } => {
             ui.add(Label::new(written(text)).selectable(true));
@@ -624,6 +672,29 @@ fn bubble(ui: &mut Ui, text: &str) {
             .id_salt("bubble"),
     );
     inside.add(Label::new(job(text, BRIGHT)).selectable(true));
+}
+
+/// The pictures that went along with a message.
+fn sent(ui: &mut Ui, pictures: &[Arc<Picture>]) -> Option<Wish> {
+    if pictures.is_empty() {
+        return None;
+    }
+    let size = vec2(ui.available_width(), 62.0);
+    let (row, _) = ui.allocate_exact_size(size, Sense::hover());
+    let mut wish = None;
+    for (i, picture) in pictures.iter().rev().enumerate() {
+        let at = row.right_top() + vec2(-58.0 * (i + 1) as f32 + 2.0, 6.0);
+        let name = format!("Sent {}: {}", pictures.len() - i, picture.name);
+        if attach::thumb(
+            ui,
+            Rect::from_min_size(at, vec2(56.0, 56.0)),
+            picture,
+            &name,
+        ) {
+            wish = Some(Wish::Show(picture.clone()));
+        }
+    }
+    wish
 }
 
 fn step(ui: &mut Ui, step: &Step, view: &View) -> Option<Wish> {
@@ -831,7 +902,7 @@ fn changed(ui: &mut Ui, i: usize, c: &Changed, document: &Document) -> Option<Wi
         p.galley(row.min + vec2(column, 0.0), line, SOFT);
         let says = format!("{name} {about}").trim().to_string();
         // A clip can be gone to. The other rows are only read.
-        match ["", "joints", "parts", "face", "settings"].contains(&&name[..]) {
+        match ["", "joints", "parts", "face", "moves", "settings"].contains(&&name[..]) {
             true => {
                 let response = ui.interact(row, ui.scope_id().with(name), Sense::hover());
                 response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &says));

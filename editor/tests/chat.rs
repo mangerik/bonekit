@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{Event, Key, Modifiers, vec2};
 use egui_kittest::kittest::Queryable;
-use kit::{Window, copy_of, programs, root, stand_in};
+use kit::{Window, copy_of, drop_files, programs, root, stand_in};
 use serde_json::Value;
 
 fn open(folder: &Path, names: &[&str]) -> Window {
@@ -312,30 +312,20 @@ fn says_what_is_wrong_with_an_agent() {
     );
     // A program of one's own, with its arguments.
     for (way, words) in [
-        ("signed-out", "stand is not signed in"),
+        ("signed-out", "stand_in is not signed in"),
         (
             "newer",
-            "stand speaks another version of the Agent Client Protocol",
+            "stand_in speaks another version of the Agent Client Protocol",
         ),
         ("plain", "Yes."),
     ] {
-        let own = folder.parent().unwrap().join("programs/stand");
-        let own = own.with_extension(std::env::consts::EXE_EXTENSION);
-        std::fs::copy(stand_in(), &own).unwrap();
-        let name = window.harness.query_by_label("Agent: stand").is_some();
-        window.press(if name {
-            "Agent: stand"
+        let name = window.harness.query_by_label("Agent: stand_in").is_some();
+        let button = if name {
+            "Agent: stand_in"
         } else {
             "Agent: Claude Code"
-        });
-        window.press("Choose a program");
-        window.command(Modifiers::COMMAND, Key::A);
-        window
-            .harness
-            .event(Event::Text(format!("\"{}\" {way}", own.display())));
-        window.run(2);
-        window.press("Use it");
-        window.run(3);
+        };
+        own_program(&mut window, button, way);
         tell(&mut window, "hello");
         wait_for(&mut window, words);
     }
@@ -416,9 +406,16 @@ fn makes_a_character_from_words() {
         "the name is taken"
     );
     type_in(&mut window, "Name of the character", "2");
+    let sketch = home.parent().unwrap().join("owl-sketch.png");
+    image::RgbImage::from_pixel(300, 200, image::Rgb([240, 230, 210]))
+        .save(&sketch)
+        .unwrap();
+    drop_files(&mut window, &[&sketch]);
+    wait_for(&mut window, "owl-sketch.png, Picture, 300 x 200");
     window.picture("start-make");
     window.press("Make it");
     window.press("Go on");
+    wait_for(&mut window, "I see 1.");
     wait_for(&mut window, "Yes.");
     window.settle();
     let document = window.harness.state().document().unwrap();
@@ -437,6 +434,110 @@ fn makes_a_character_from_words() {
     window.picture("chat-made");
     drop(window);
     let _ = std::fs::remove_dir_all(home.parent().unwrap());
+}
+
+#[test]
+fn sends_pictures_and_shows_what_goes_out() {
+    let folder = copy_of("_template", "chat-picture");
+    let top = folder.parent().unwrap().to_path_buf();
+    let sketch = top.join("owl-sketch.png");
+    let paint = |x: u32, y: u32| image::Rgb([(x / 8) as u8, (y / 8) as u8, 120]);
+    image::RgbImage::from_fn(2000, 1000, paint)
+        .save(&sketch)
+        .unwrap();
+    let photo = top.join("photo.heic");
+    std::fs::write(&photo, "x").unwrap();
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    drop_files(&mut window, &[&photo]);
+    wait_for(&mut window, "Say what");
+    let start = Instant::now();
+    while window.harness.state().chat_trouble().is_none() {
+        assert!(start.elapsed() < Duration::from_secs(20));
+        window.run(1);
+    }
+    let trouble = window.harness.state().chat_trouble().unwrap();
+    assert!(
+        trouble.starts_with("photo.heic: HEIC pictures cannot be read here."),
+        "{trouble}"
+    );
+    // The character stays open: a picture is not something to open.
+    assert_eq!(window.harness.state().document().unwrap().name, "_template");
+    drop_files(&mut window, &[&sketch, &sketch]);
+    wait_for(&mut window, "Remove owl-sketch.png");
+    window
+        .harness
+        .get_all_by_label("Remove owl-sketch.png")
+        .next()
+        .unwrap()
+        .click();
+    window.run(3);
+    wait_for(&mut window, "owl-sketch.png, Picture, 1568 x 784");
+    window.picture("chat-attached");
+    window.press("owl-sketch.png, Picture, 1568 x 784");
+    window.picture("chat-large");
+    window.press("Close the picture");
+    // From the clipboard.
+    let pasted = eframe::egui::ColorImage::filled([30, 20], eframe::egui::Color32::RED);
+    window
+        .harness
+        .event(Event::PasteImage(std::sync::Arc::new(pasted)));
+    window.run(1);
+    wait_for(&mut window, "Pasted picture, Picture, 30 x 20");
+    tell(&mut window, "hello");
+    wait_for(&mut window, "I see 2.");
+    wait_for(&mut window, "Yes.");
+    assert!(said(&window, "Sent 1: owl-sketch.png") && said(&window, "Sent 2: Pasted picture"));
+    assert!(!said(&window, "Remove"), "they went along once");
+    window.picture("chat-sent");
+    let heard = heard(&folder);
+    let prompt = heard
+        .iter()
+        .find(|m| m["method"] == "session/prompt")
+        .unwrap();
+    let block = &prompt["params"]["prompt"][1];
+    assert_eq!(
+        (block["type"].as_str(), block["mimeType"].as_str()),
+        (Some("image"), Some("image/png"))
+    );
+    assert!(block["data"].as_str().unwrap().starts_with("iVBORw0KGgo"));
+    // Nothing is left in the folder of the character.
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2);
+    gone(&folder);
+}
+
+#[test]
+fn keeps_a_picture_from_an_agent_that_takes_none() {
+    let folder = copy_of("_template", "chat-blind");
+    let sketch = folder.parent().unwrap().join("owl.png");
+    image::RgbImage::new(40, 40).save(&sketch).unwrap();
+    let mut window = open(&folder, &["bonekit"]);
+    own_program(&mut window, "Agent: No agent", "blind");
+    drop_files(&mut window, &[&sketch]);
+    wait_for(&mut window, "owl.png, Picture, 40 x 40");
+    tell(&mut window, "make it");
+    wait_for(
+        &mut window,
+        "stand_in takes no pictures, so nothing was sent.",
+    );
+    assert!(
+        said(&window, "make it") && said(&window, "Remove owl.png"),
+        "both are still there"
+    );
+    assert!(heard(&folder).iter().all(|m| m["method"] == "initialize"));
+    gone(&folder);
+}
+
+/// Names the stand-in as a program of one's own, with a word that says what it is like.
+fn own_program(window: &mut Window, button: &str, way: &str) {
+    window.press(button);
+    window.press("Choose a program");
+    window.command(Modifiers::COMMAND, Key::A);
+    window
+        .harness
+        .event(Event::Text(format!("\"{}\" {way}", stand_in().display())));
+    window.run(2);
+    window.press("Use it");
+    window.run(3);
 }
 
 /// Started by tests/acp.sh.

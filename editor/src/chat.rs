@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, ColorImage, TextureHandle, TextureOptions};
@@ -11,6 +12,7 @@ use serde_json::{Value, json};
 use crate::acp::{self, Got, Tool, Verdict, Wire};
 use crate::agent::Changes;
 use crate::agents::{Agent, Found, OWN};
+use crate::attach::{Attached, MOST_PICTURES, Picture};
 use crate::document::Document;
 use crate::settings;
 
@@ -27,6 +29,7 @@ const KEPT: u32 = 640;
 pub struct Message {
     pub text: String,
     pub view: Option<String>,
+    pub pictures: Vec<Arc<Picture>>,
 }
 
 /// Something in the chat.
@@ -122,6 +125,8 @@ struct Talk {
     /// The words before the first message, for an agent that has no other place for them.
     intro: Option<String>,
     stopping: Option<Instant>,
+    /// Whether it takes pictures.
+    sees: bool,
     /// Both files before this message, and after the last change of it.
     before: [String; 2],
     now: [String; 2],
@@ -137,6 +142,12 @@ pub struct Chat {
     pub found: Found,
     looked: Option<Instant>,
     pub draft: String,
+    /// What goes along with the next message.
+    pub attached: Vec<Attached>,
+    /// Why something could not be attached.
+    pub trouble: Option<String>,
+    /// A picture that is looked at closely.
+    pub large: Option<Arc<Picture>>,
     /// Whether the line about what is in view goes along.
     pub with_view: bool,
     pub items: Vec<Item>,
@@ -157,6 +168,9 @@ impl Default for Chat {
             found: Found::default(),
             looked: None,
             draft: String::new(),
+            attached: vec![],
+            trouble: None,
+            large: None,
             with_view: true,
             items: vec![],
             talk: None,
@@ -246,7 +260,33 @@ impl Chat {
     pub fn leave(&mut self) {
         self.start_anew();
         self.draft.clear();
+        self.attached.clear();
+        self.trouble = None;
+        self.large = None;
         self.with_view = true;
+    }
+
+    /// Puts something beside the next message.
+    pub fn attach(&mut self, one: Attached) {
+        self.trouble = None;
+        if self.attached.len() == MOST_PICTURES {
+            self.trouble = Some(format!(
+                "{MOST_PICTURES} pictures go along with one message"
+            ));
+            return;
+        }
+        self.attached.push(one);
+    }
+
+    /// What is attached, if all of it is read.
+    pub fn pictures(&self) -> Option<Vec<Arc<Picture>>> {
+        self.attached.iter().map(|a| a.picture().cloned()).collect()
+    }
+
+    /// Back into the field, because it did not go out.
+    fn give_back(&mut self, message: Message) {
+        self.draft = message.text;
+        self.attached = message.pictures.into_iter().map(Attached::again).collect();
     }
 
     /// Ends it. What it has changed stays.
@@ -311,10 +351,20 @@ impl Chat {
             );
         }
         document.look_back(None);
+        if self
+            .talk
+            .as_ref()
+            .is_some_and(|t| t.phase == Phase::Ready && !t.sees)
+            && !message.pictures.is_empty()
+        {
+            return self.fault(blind(&agent.name), None);
+        }
         let Some(files) = read_files(&document.path) else {
             return self.fault("The files of the character cannot be read.", None);
         };
         self.draft.clear();
+        self.attached.clear();
+        self.trouble = None;
         self.items.push(Item::Person(message.clone()));
         if self.talk.is_none() {
             match self.start(agent, &document.path, ctx) {
@@ -361,6 +411,7 @@ impl Chat {
             waits: None,
             intro: None,
             stopping: None,
+            sees: false,
             before: Default::default(),
             now: Default::default(),
             cost: [0.0; 2],
@@ -403,6 +454,15 @@ impl Chat {
 
     /// Takes everything that has come from the agent.
     pub fn refresh(&mut self, ctx: &egui::Context) {
+        let mut trouble = None;
+        self.attached.retain_mut(|one| match one.refresh(ctx) {
+            Ok(()) => true,
+            Err(text) => {
+                trouble = Some(text);
+                false
+            }
+        });
+        self.trouble = trouble.or(self.trouble.take());
         while let Some(got) = self.talk.as_ref().and_then(|t| t.wire.next()) {
             match got {
                 Got::Message(message) => self.read(&message, ctx),
@@ -490,6 +550,15 @@ impl Chat {
                         format!("{name} speaks another version of the Agent Client Protocol. This editor speaks version 1."),
                         None,
                     );
+                }
+                let sees = result.pointer("/agentCapabilities/promptCapabilities/image");
+                talk.sees = sees == Some(&Value::Bool(true));
+                if let Some(message) = talk.waits.take_if(|m| !m.pictures.is_empty() && !talk.sees)
+                {
+                    self.talk = None;
+                    self.items.pop();
+                    self.give_back(message);
+                    return self.fault(blind(&name), None);
                 }
                 let place = result.pointer("/agentCapabilities/sessionCapabilities/systemPrompt");
                 let intro = acp::intro(commands);
@@ -814,13 +883,24 @@ impl Talk {
             .intro
             .take()
             .map(|text| json!({ "type": "text", "text": text }));
+        let pictures = message
+            .pictures
+            .iter()
+            .map(|p| json!({ "type": "image", "mimeType": p.kind, "data": acp::base64(&p.bytes) }));
         let blocks: Vec<Value> = intro
             .into_iter()
             .chain([json!({ "type": "text", "text": text })])
+            .chain(pictures)
             .collect();
         let params = json!({ "sessionId": self.session, "prompt": blocks });
         self.call(Asked::Prompt, "session/prompt", params);
     }
+}
+
+fn blind(name: &str) -> String {
+    format!(
+        "{name} takes no pictures, so nothing was sent. Say it in words, or choose another agent."
+    )
 }
 
 /// How an agent stands to asking.
@@ -978,7 +1058,8 @@ fn sheet(tool: &Tool, ctx: &egui::Context) -> Option<Sheet> {
         moments.clear();
     }
     let across = wide.min(KEPT.max(columns as u32 * 80));
-    let small = picture.thumbnail(across, high).to_rgba8();
+    let down = (high * across).div_ceil(wide).max(1);
+    let small = image::imageops::thumbnail(&picture.into_rgba8(), across, down);
     let shape = [small.width() as usize, small.height() as usize];
     let colors = ColorImage::from_rgba_unmultiplied(shape, &small);
     let texture = ctx.load_texture("looked at", colors, TextureOptions::LINEAR);
@@ -1055,6 +1136,16 @@ fn rows(changes: &Changes) -> Vec<[String; 2]> {
     if changes.face {
         out.push(["face".into(), "changed".into()]);
     }
+    // A whole new character changes all of them.
+    if changes.clips.len() > 6 {
+        let names: Vec<&str> = changes.clips.keys().take(4).map(|c| &c[..]).collect();
+        let more = changes.clips.len() - names.len();
+        out.push([
+            "moves".into(),
+            format!("{} and {more} more", names.join(", ")),
+        ]);
+        return with_settings(out, changes);
+    }
     for (clip, channels) in &changes.clips {
         let about = if channels.is_empty() {
             "changed".into()
@@ -1063,6 +1154,10 @@ fn rows(changes: &Changes) -> Vec<[String; 2]> {
         };
         out.push([clip.clone(), about]);
     }
+    with_settings(out, changes)
+}
+
+fn with_settings(mut out: Vec<[String; 2]>, changes: &Changes) -> Vec<[String; 2]> {
     if !changes.others().is_empty() {
         out.push(["settings".into(), few(changes.others().iter(), "setting")]);
     }
@@ -1155,6 +1250,18 @@ mod tests {
     }
 
     #[test]
+    fn lists_clips_while_they_are_few() {
+        let clips = |n: usize| {
+            let all = (0..n)
+                .map(|i| format!("[clip.c{i}]\nhead = 1\n"))
+                .collect::<String>();
+            rows(&Changes::between(["", "<svg/>"], [&all, "<svg/>"]))
+        };
+        assert_eq!(clips(2), [["c0", "head"], ["c1", "head"]]);
+        assert_eq!(clips(9), [["moves", "c0, c1, c2, c3 and 5 more"]]);
+    }
+
+    #[test]
     fn reads_base64() {
         let cases = [
             ("", ""),
@@ -1165,6 +1272,10 @@ mod tests {
         ];
         for (text, wanted) in cases {
             assert_eq!(decode(text).unwrap(), wanted.as_bytes());
+            assert_eq!(
+                acp::base64(wanted.as_bytes()).trim_end_matches('='),
+                text.trim_end_matches('=')
+            );
         }
         assert_eq!(decode("Zm 9"), None);
     }

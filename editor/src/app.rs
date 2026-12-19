@@ -11,6 +11,7 @@ use eframe::egui::{
 };
 
 use crate::agent;
+use crate::attach::{self, Attached};
 use crate::bench::Bench;
 use crate::chat::{Chat, Message};
 use crate::chat_panel::{self, Go, View};
@@ -94,7 +95,7 @@ pub struct App {
     copied: Option<String>,
     chat: Chat,
     /// A character that is made as soon as the person has read where the words go: its folder, and the words.
-    making: Option<(PathBuf, String)>,
+    making: Option<(PathBuf, Message)>,
     ready: bool,
 }
 
@@ -135,7 +136,7 @@ impl App {
     }
 
     fn open(&mut self, path: &Path, ctx: &egui::Context) {
-        if start::has_characters(path) {
+        if start::is_home(path) {
             self.start.show(path);
             self.close(ctx);
             return;
@@ -233,6 +234,11 @@ impl App {
     /// Looks for agents in these folders only and remembers nothing about them, for tests.
     pub fn look_for_agents_in(&mut self, places: Vec<PathBuf>) {
         self.chat.look_only_in(places);
+    }
+
+    /// Why something could not be attached.
+    pub fn chat_trouble(&self) -> Option<String> {
+        self.chat.trouble.clone()
     }
 
     /// Whether an agent is at work.
@@ -348,6 +354,47 @@ impl App {
     fn choose_folder(&mut self, ctx: &egui::Context) {
         if let Some(folder) = rfd::FileDialog::new().pick_folder() {
             self.ask_to_open(&folder, ctx);
+        }
+    }
+
+    /// What is dropped on the window or pasted. Pictures go along with the next message, everything else is opened.
+    fn take_in(&mut self, ctx: &egui::Context) {
+        let dropped: Vec<PathBuf> = ctx.input(|i| {
+            let files = i.raw.dropped_files.iter();
+            files.map(|f| f.path().to_path_buf()).collect()
+        });
+        // A finished file has no chat.
+        let chat = self.document.as_ref().is_none_or(Document::is_folder);
+        let (pictures, others): (Vec<_>, Vec<_>) = dropped
+            .into_iter()
+            .partition(|p| chat && attach::is_picture(p));
+        for path in &pictures {
+            self.chat.attach(Attached::file(path, ctx));
+        }
+        if let Some(path) = others.first().filter(|_| pictures.is_empty()) {
+            self.ask_to_open(path, ctx);
+        }
+        if chat && self.chat.agent().is_some() {
+            let pasted = ctx.input(|i| {
+                let pictures = i.events.iter().filter_map(|e| match e {
+                    egui::Event::PasteImage(picture) => Some(picture.clone()),
+                    _ => None,
+                });
+                pictures.collect::<Vec<_>>()
+            });
+            for picture in pasted {
+                self.chat.attach(Attached::pasted(&picture, ctx));
+            }
+        }
+    }
+
+    /// A picture of the chat, over everything else.
+    fn large(&mut self, ui: &mut Ui, whole: Rect) {
+        let Some(picture) = &self.chat.large else {
+            return;
+        };
+        if attach::large(ui, whole, picture) {
+            self.chat.large = None;
         }
     }
 
@@ -1170,7 +1217,15 @@ impl App {
     }
 
     /// Makes a character from words: a folder as `bonekit new` makes it, and the agent draws over what is in it.
-    fn ask_to_make(&mut self, name: &str, words: String, ctx: &egui::Context) {
+    fn ask_to_make(&mut self, name: &str, text: String, ctx: &egui::Context) {
+        let Some(pictures) = self.chat.pictures() else {
+            return;
+        };
+        let words = Message {
+            text,
+            view: None,
+            pictures,
+        };
         let home = self.start.folder.clone();
         let Some(home) = home.or_else(|| rfd::FileDialog::new().pick_folder()) else {
             return;
@@ -1182,7 +1237,7 @@ impl App {
         }
     }
 
-    fn make(&mut self, folder: &Path, text: String, ctx: &egui::Context) {
+    fn make(&mut self, folder: &Path, message: Message, ctx: &egui::Context) {
         if let Err(trouble) = bonekit_core::make_folder(folder) {
             self.start.trouble = Some(trouble);
             return;
@@ -1195,7 +1250,7 @@ impl App {
                 "{name} is new. Its two files are still the small figure of bonekit new, which has every movement. Follow the guide, and draw what was asked for in its place"
             );
             let view = Some(view);
-            self.chat.send(Message { text, view }, document, ctx);
+            self.chat.send(Message { view, ..message }, document, ctx);
         }
     }
 
@@ -1370,13 +1425,7 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        let dropped = ctx.input(|i| {
-            let first = i.raw.dropped_files.first();
-            first.map(|f| f.path().to_path_buf())
-        });
-        if let Some(path) = dropped {
-            self.ask_to_open(&path, &ctx);
-        }
+        self.take_in(&ctx);
         if ctx.input(|i| i.viewport().close_requested()) && self.would_lose() && !self.gone {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.leaving = Some(Leaving::Close);
@@ -1394,6 +1443,7 @@ impl eframe::App for App {
                 None => {}
             }
             self.about_agents(ui, whole);
+            self.large(ui, whole);
             return;
         }
         let areas = self.areas(whole);
@@ -1565,5 +1615,6 @@ impl eframe::App for App {
         self.top(ui, areas.top);
         self.status(ui, areas.status, sky);
         self.questions(ui, whole);
+        self.large(ui, whole);
     }
 }

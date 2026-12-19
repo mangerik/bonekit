@@ -4,6 +4,7 @@ mod acp;
 mod agent;
 mod agents;
 mod app;
+mod attach;
 mod bench;
 mod chat;
 mod chat_panel;

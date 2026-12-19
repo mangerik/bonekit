@@ -217,6 +217,20 @@ pub fn plain(path: &Path) -> PathBuf {
     }
 }
 
+/// How the protocol writes pictures.
+pub fn base64(bytes: &[u8]) -> String {
+    const SIGNS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for part in bytes.chunks(3) {
+        let all = part.iter().fold(0u32, |n, b| n << 8 | u32::from(*b)) << (8 * (3 - part.len()));
+        for i in 0..4 {
+            let sign = SIGNS[(all >> (18 - 6 * i) & 63) as usize] as char;
+            out.push(if i <= part.len() { sign } else { '=' });
+        }
+    }
+    out
+}
+
 pub fn hello() -> Value {
     json!({
         "protocolVersion": 1,
@@ -237,7 +251,7 @@ pub fn intro(commands: bool) -> String {
     format!(
         "You are talking with a person inside the Bonekit editor, a program that shows one character and loads its files \
          again whenever they change. The person sees every change at once, so answer in one to three short sentences, in \
-         the language of the person, and do not describe files. Work only in this folder, which holds drawing.svg and \
+         the language of the person and without emoji, and do not describe files. Work only in this folder, which holds drawing.svg and \
          character.toml of the character; call the tools of bonekit with the folder \".\". {shell} A line in [brackets] \
          at the end of a message comes from the editor and says what the person has in view and in hand."
     )

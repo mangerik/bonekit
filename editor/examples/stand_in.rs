@@ -232,7 +232,8 @@ fn main() {
                     json!({})
                 };
                 let sessions = json!({ "systemPrompt": place });
-                let can = json!({ "loadSession": true, "sessionCapabilities": sessions });
+                let prompts = json!({ "image": way != "blind" });
+                let can = json!({ "loadSession": true, "sessionCapabilities": sessions, "promptCapabilities": prompts });
                 answer(
                     json!({ "protocolVersion": version, "agentCapabilities": can, "authMethods": [] }),
                 );
@@ -258,6 +259,10 @@ fn main() {
                     .rev()
                     .find_map(|b| b["text"].as_str())
                     .unwrap_or_default();
+                let pictures = blocks.iter().filter(|b| b["type"] == "image").count();
+                if pictures > 0 {
+                    words(&format!("I see {pictures}."));
+                }
                 let reason = agent.work(last);
                 answer(json!({ "stopReason": reason }));
             }
