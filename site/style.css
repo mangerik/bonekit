@@ -123,6 +123,34 @@ kbd {
 .cast img { width: 3rem; height: 3rem; border-radius: .6rem; }
 .cast kbd { min-width: 0; padding: .15rem .5rem; }
 
+/* The way to the other version of this page: a plank with two pins, beside the controls. */
+.soil { display: grid; grid-template-columns: minmax(0, 60rem) minmax(0, 17rem); justify-content: center; align-items: start; gap: 1.25rem clamp(1rem, 2vw, 2rem); }
+.soil fieldset { margin: 0; }
+.other {
+	position: relative;
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: .7rem .75rem;
+	align-items: end;
+	padding: 1rem .55rem .55rem;
+	border: 4px solid var(--ink);
+	border-radius: 1rem;
+	background: var(--sheet);
+	color: var(--ink);
+	font-size: .9375rem;
+	line-height: 1.35;
+	text-decoration: none;
+}
+.other::before, .other::after { content: ""; position: absolute; top: -.6rem; left: 1.4rem; width: 1rem; height: 1rem; border: 3px solid var(--ink); border-radius: 50%; background: var(--pin); }
+.other::after { left: auto; right: 1.4rem; }
+/* The words first, so that they are seen without scrolling. */
+.other img { order: 1; grid-column: 1 / -1; width: 100%; height: 7rem; object-fit: cover; object-position: 50% 60%; border-radius: .55rem; }
+.other span { padding-left: .35rem; }
+.other strong { display: block; margin-bottom: .15rem; font: 800 1.1875rem/1.12 ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Varela Round", Nunito, Quicksand, system-ui, sans-serif; letter-spacing: -.01em; }
+.other svg { width: 3rem; height: 3rem; padding: .55rem; border-radius: .8rem; background: var(--pin); fill: none; stroke: currentColor; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.other:hover svg { transform: translateX(.3rem); }
+.other:hover { background: #fff; }
+
 /* sheet */
 main { background: var(--sheet); padding: clamp(3.5rem, 8vw, 7rem) var(--pad); }
 main > * { max-width: var(--wide); margin-inline: auto; }
@@ -149,6 +177,10 @@ footer > * { max-width: var(--wide); margin-inline: auto; }
 .small { display: grid; gap: .5rem; margin-top: clamp(3rem, 7vw, 5rem); color: #e2cfda; font-size: 1rem; }
 
 @media (max-width: 64rem) {
+	.soil { grid-template-columns: minmax(0, 1fr); }
+	/* Lies down when it has the whole width. */
+	.other { grid-template-columns: 11rem 1fr auto; align-items: center; margin-top: .5rem; padding-block: .55rem; }
+	.other img { order: 0; grid-column: auto; }
 	header { grid-template-columns: 1fr auto; }
 	header p { grid-column: 1 / -1; }
 	.language { grid-area: 1 / 2; align-self: center; }
@@ -170,6 +202,11 @@ footer > * { max-width: var(--wide); margin-inline: auto; }
 	.keys .main { min-height: 4.75rem; }
 	.cast kbd { display: none; }
 	kbd { padding: .25rem .4rem; min-width: 1.9rem; }
+	.other { grid-template-columns: 7.5rem 1fr auto; gap: .6rem; }
+	.other img { height: 100%; min-height: 6.5rem; }
+	.other span { padding: 0; }
+	.other strong { font-size: 1.125rem; }
+	.other svg { width: 2.5rem; height: 2.5rem; }
 }
 /* No keyboard in sight: the arrows stay as signs, the names of the other keys go. */
 @media (hover: none) and (pointer: coarse) {
@@ -177,4 +214,5 @@ footer > * { max-width: var(--wide); margin-inline: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
 	h1 .wave { animation: none; }
+	.other svg { transition: none; }
 }

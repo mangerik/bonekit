@@ -1,7 +1,7 @@
 // Checks the player for web pages in a browser: against the pictures of Godot, what a page needs from it, and the demo
-// page it drives, which tools/build-web-page.sh makes.
+// page it drives, which tools/build-page.sh makes.
 //   node tests/player.mjs <folder with the pictures of tests/pictures.gd> [--safari]
-//   node tests/player.mjs --page     only the demo page
+//   node tests/player.mjs --page     only the demo page, and its version with Godot, see tools/build-godot-page.sh
 // Chrome runs without a window. Safari cannot be controlled without changing its settings, so it only opens the page,
 // which checks itself and sends back what it found; the tab stays open.
 import { execFileSync } from 'node:child_process';
@@ -38,10 +38,11 @@ async function run(query, flags) {
 
 // Plays on the demo page as a visitor does, on a desktop and on a phone.
 async function demo(path, flags, phone) {
-	const away = new Set();
+	const away = new Set(), engine = new Set();
 	const { call, read, close } = await chrome(['--headless=new', '--window-size=1280,900', ...flags], (method, params) => {
 		complain(method, params);
 		if (method === 'Network.requestWillBeSent' && !/^(data|blob):/.test(params.request.url) && !params.request.url.startsWith(server.address)) away.add(params.request.url);
+		if (method === 'Network.requestWillBeSent' && /\/godot\//.test(params.request.url)) engine.add(params.request.url);
 	});
 	const name = `the page ${path}${phone ? ' on a phone' : ''}`;
 	await call('Log.enable');
@@ -52,8 +53,14 @@ async function demo(path, flags, phone) {
 	await call('Page.navigate', { url: server.address + path });
 	const there = await read(`new Promise((done) => { const look = () => (document.querySelector('.playing') && document.querySelector('[role=status]').hidden ? done(true) : setTimeout(look, 50)); look(); setTimeout(done, 60000, false); })`);
 	expect(there, `${name} shows all six characters`, await read(`document.querySelector('.start').innerText`));
-	const module = `import('/page/web/page.js')`;
+	const module = `import('/page/page.js')`;
 	const state = async () => read(`${module}.then(({ lead, cast }) => [lead.name, lead.state, cast.size, lead.facing, Math.round(lead.x)])`);
+	// A machine without a graphics card may take seconds for what others do at once.
+	const until = async (wanted) => {
+		let now = await state();
+		for (let i = 0; i < 200 && !wanted(...now); i++) { await wait(50); now = await state(); }
+		return now;
+	};
 	const found = [];
 	if (phone) {
 		const tap = async (code, type) => {
@@ -63,24 +70,20 @@ async function demo(path, flags, phone) {
 		await tap('Digit2', 'touchStart');
 		await tap('Digit2', 'touchEnd');
 		await tap('ArrowLeft', 'touchStart');
-		await wait(700);
-		found.push(await state());
+		found.push(await until((who, what, all, way) => what === 'walk' && way === -1));
 		await tap('ArrowLeft', 'touchEnd');
-		await wait(700);
-		found.push(await state());
+		found.push(await until((who, what) => what === 'idle'));
 		expect(found[0].slice(0, 4).join() === 'oren,walk,6,-1' && found[1][1] === 'idle', `${name}: a finger picks Oren and walks with him`, found);
 		expect(await read('document.documentElement.scrollWidth <= innerWidth'), `${name} is not wider than the screen`);
 	} else {
 		const key = (type, code) => call('Input.dispatchKeyEvent', { type, code, key: code });
 		await key('keyDown', 'ArrowRight');
-		await wait(500);
-		found.push(await state());
+		found.push(await until((who, what) => what === 'walk'));
 		await key('keyUp', 'ArrowRight');
-		await wait(600);
-		for (const [code, ms] of [['KeyX', 150], ['Digit3', 100]]) {
+		await until((who, what) => what === 'idle');
+		for (const [code, wanted] of [['KeyX', (who, what) => what === 'attack'], ['Digit3', (who) => who === 'gupala']]) {
 			await key('keyDown', code);
-			await wait(ms);
-			found.push(await state());
+			found.push(await until(wanted));
 			await key('keyUp', code);
 		}
 		expect(found[0][1] === 'walk' && found[1][1] === 'attack' && found[2][0] === 'gupala', `${name}: the keys walk, strike and pick another character`, found);
@@ -88,6 +91,30 @@ async function demo(path, flags, phone) {
 	await read(`document.querySelector('.pet').scrollIntoView({ block: 'center' })`);
 	expect(await read(`new Promise((done) => { const look = () => (document.querySelector('.pet.alive') ? done(true) : setTimeout(look, 50)); look(); setTimeout(done, 20000, false); })`), `${name}: the second Kirana comes to life`);
 	expect(away.size === 0, `${name} loads nothing from other sites`, [...away]);
+	const card = await read(`(() => { const c = document.querySelector('.other').getBoundingClientRect(), keys = document.querySelector('.keys').getBoundingClientRect(); return [c.width > 200 && c.height > 90, c.left >= 0 && c.right <= innerWidth, c.left >= keys.right || c.top >= keys.bottom]; })()`);
+	expect(card.every(Boolean) && engine.size === 0, `${name} shows the way to the version with Godot and loads nothing of it`, [card, [...engine]]);
+	await close();
+}
+
+// From the main page to its version with Godot, which has to play there, and back.
+async function twin(path, flags) {
+	const { call, read, close } = await chrome(['--headless=new', '--window-size=1280,900', ...flags], (method, params) => {
+		if (method === 'Runtime.exceptionThrown') complain(method, params);
+	});
+	const at = (end, ready) => `new Promise((done) => { const look = () => (location.pathname.endsWith('${end}') && ${ready} ? done(true) : setTimeout(look, 50)); look(); setTimeout(done, 90000, false); })`;
+	const follow = () => read(`document.querySelector('.other').click()`);
+	await call('Page.navigate', { url: server.address + path });
+	await read(at(path, `document.readyState === 'complete'`));
+	const language = await read('document.documentElement.lang');
+	await follow();
+	await wait(300);
+	const there = await read(at(path.replace('page/', 'page/godot/'), `document.readyState === 'complete'`));
+	expect(there && await read('document.documentElement.lang') === language, `${path} leads to its version with Godot, in the same language`, await read('location.href'));
+	await read(`document.querySelector('.start button').click()`);
+	expect(await read(at('', `document.querySelector('.playing')`)), `${path}: Godot plays there`, await read(`document.querySelector('.start').innerText`));
+	await follow();
+	await wait(300);
+	expect(await read(at(path, `document.querySelector('.playing') && !document.querySelector('.start button').dataset.loading`)), `${path}: and back again`, await read('location.href'));
 	await close();
 }
 
@@ -137,9 +164,10 @@ if (!only) await run('', flags);
 if (!only && !safari) await run('?short', [...flags, '--force-prefers-reduced-motion']);
 if (!safari) {
 	await example(flags);
-	await demo('page/web/', flags);
-	await demo('page/web/id/', flags, true);
+	await demo('page/', flags);
+	await demo('page/id/', flags, true);
 }
+if (only) for (const path of ['page/', 'page/id/']) await twin(path, flags);
 server.close();
-if (failed || lines < (only ? 9 : 30)) { console.log(`PLAYER FAILED: ${failed} of ${lines}`); process.exit(1); }
+if (failed || lines < (only ? 18 : 30)) { console.log(`PLAYER FAILED: ${failed} of ${lines}`); process.exit(1); }
 console.log('PLAYER OK');

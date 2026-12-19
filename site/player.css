@@ -1,4 +1,4 @@
-/* What the page with the player has and the one with Godot has not. */
+/* What the main page has and the one with Godot, godot/, has not. */
 .view canvas { pointer-events: auto; transition: opacity .35s; }
 .start p[role=status] { padding: .5em 1.1em; border-radius: 2em; background: rgb(43 16 38 / .55); color: #fff; font-weight: 700; }
 .start button[hidden], .start p[hidden] { display: none; }

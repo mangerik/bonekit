@@ -1,7 +1,7 @@
 // Measures the demo pages in a real Chrome window: download, time to the first frame, time between frames while playing,
 // and whether it stands still while it is out of view.
-//   tools/build-page.sh && tools/build-web-page.sh && node tests/measure-page.mjs [runs, 3 by default] [godot] [player]
-// Measures both demo pages, the one with Godot and the one with the player, or only the one that is named.
+//   tools/build-page.sh && tools/build-godot-page.sh && node tests/measure-page.mjs [runs, 3 by default] [godot] [player]
+// Measures the demo page with the player and its version with Godot, or only the one that is named.
 // Needs Node 22 or newer and Chrome. Leave the Mac alone while it runs, with the window in view: a covered window is
 // not drawn. Chrome starts with an empty profile, and the server compresses like GitHub Pages does.
 import { chrome, serve, wait } from './browser.mjs';
@@ -11,8 +11,8 @@ const server = await serve({ '/': new URL('../target/page/', import.meta.url).pa
 const { address } = server;
 // [name, address, the files that the server packs before it is asked]
 const PAGES = {
-	godot: ['', ['play/index.js', 'play/index.wasm', 'play/index.pck']],
-	player: ['web/', ['player/bonekit.js', 'player/bonekit.wasm', ...['kirana', 'oren', 'gupala', 'jalak', 'naga', 'raka'].map((id) => `characters/${id}.bonekit`)]],
+	godot: ['godot/', ['play/index.js', 'play/index.wasm', 'play/index.pck']],
+	player: ['', ['player/bonekit.js', 'player/bonekit.wasm', ...['kirana', 'oren', 'gupala', 'jalak', 'naga', 'raka'].map((id) => `characters/${id}.bonekit`)]],
 };
 const chosen = Object.keys(PAGES).filter((name) => process.argv.includes(name));
 
@@ -51,7 +51,7 @@ async function run(which, name, size, scale, mbit) {
 				setTimeout(done, 60000, [NaN]);
 			})`);
 			const early = received;
-			await read(`new Promise((done) => { const look = async () => { const { cast } = await import('./page.js').catch(() => import('/web/page.js')); cast.size === 6 ? done() : setTimeout(look, 50); }; look(); setTimeout(done, 60000); })`);
+			await read(`new Promise((done) => { const look = async () => { const { cast } = await import('/page.js'); cast.size === 6 ? done() : setTimeout(look, 50); }; look(); setTimeout(done, 60000); })`);
 			const all = await read('performance.now()');
 			await wait(200);
 			console.log(`${which}, ${name}: ${(early / 1e6).toFixed(2)} MB until the first frame, ${(first[0] / 1000).toFixed(2)} s after the page was asked for; all six ${(received / 1e6).toFixed(2)} MB, ${(all / 1000).toFixed(2)} s${outside.size ? `, FROM OTHER SITES: ${[...outside]}` : ''}`);

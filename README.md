@@ -187,7 +187,7 @@ Two more stand on skeletons of their own:
 | `editor/` | The editor, also in Rust. A Cargo workspace of its own, see [docs/editor-design.md](docs/editor-design.md) |
 | `godot/` | Godot project with the addon, the demo and the built characters |
 | `tests/` | Automatic checks, reference data of the prototype ([docs/acuan.md](docs/acuan.md), Indonesian) and test drawings |
-| `site/` | The demo page. `tools/build-page.sh` adds the playable demo and writes the whole page to `target/page/`; `tools/page-media.sh` records its poster and the films of Jalak and Naga again. `site/web/` is the same page with the player for web pages in place of Godot; `tools/build-web-page.sh` builds it into `target/page/web/` |
+| `site/` | The demo page. `tools/build-page.sh` adds the player for web pages and the characters and writes the page to `target/page/`, without Godot. `site/godot/` is its version in Godot, to which the page links; `tools/build-godot-page.sh` builds it into `target/page/godot/`. `tools/page-media.sh` records the poster of that version and the films of Jalak and Naga again |
 | `tools/to_toml.gd` | Turns the old `character.cfg` into `character.toml` |
 | `docs/` | Documents, with pictures in `docs/media/` |
 | `experiments/` | One-time trials, not part of the tool |

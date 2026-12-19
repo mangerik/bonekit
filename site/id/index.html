@@ -3,17 +3,18 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Bonekit: karakter vektor yang bergerak, untuk Godot 4</title>
-	<meta name="description" content="Gambar karakter sebagai SVG, tandai sendinya di file teks, dan dapatkan scene Godot yang bisa berjalan, melompat, dan bertarung. Coba enam karakter di browser.">
+	<title>Bonekit: karakter vektor yang bergerak, di Godot 4 dan di halaman web</title>
+	<meta name="description" content="Gambar karakter sebagai SVG, tandai sendinya di file teks, dan ia berjalan, melompat, dan bertarung di Godot 4 dan di halaman web. Coba enam karakter langsung di sini.">
 	<!-- The browser itself refuses everything that does not come from this site. -->
-	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' blob: data:; style-src 'self'; connect-src 'self' blob: data:">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; style-src 'self'; connect-src 'self'">
 	<meta name="theme-color" content="#62b1c5">
-	<meta property="og:title" content="Bonekit: karakter vektor yang bergerak, untuk Godot 4">
-	<meta property="og:description" content="Gambar karakter sebagai SVG, tandai sendinya di file teks, dan dapatkan scene Godot yang bisa berjalan, melompat, dan bertarung. Coba enam karakter di browser.">
+	<meta property="og:title" content="Bonekit: karakter vektor yang bergerak, di Godot 4 dan di halaman web">
+	<meta property="og:description" content="Gambar karakter sebagai SVG, tandai sendinya di file teks, dan ia berjalan, melompat, dan bertarung di Godot 4 dan di halaman web. Coba enam karakter langsung di sini.">
 	<link rel="icon" href="../icon.svg">
 	<link rel="alternate" hreflang="en" href="../">
 	<link rel="stylesheet" href="../style.css">
-	<script src="../page.js" defer></script>
+	<link rel="stylesheet" href="../player.css">
+	<script type="module" src="../page.js"></script>
 </head>
 <body>
 	<header>
@@ -30,17 +31,17 @@
 				<g fill="#ffc53d"><circle cx="5" cy="0" r="4.5"/><circle cx="5" cy="29" r="4.5"/><circle cx="5" cy="60" r="4.5"/><circle cx="142" cy="0" r="4.5"/><circle cx="180" cy="60" r="4.5"/><circle cx="214" cy="30" r="4.5"/><circle cx="282" cy="36" r="4.5"/><circle cx="392" cy="0" r="4.5"/></g>
 			</svg>
 		</h1>
-		<p>Bonekit mengubah karakter yang kamu gambar sebagai SVG menjadi karakter yang berjalan, melompat, dan bertarung di Godot&nbsp;4. Kamu menandai sendinya di satu file teks, lalu satu perintah membuat scene yang siap dimainkan.</p>
+		<p>Bonekit mengubah karakter yang kamu gambar sebagai SVG menjadi karakter yang berjalan, melompat, dan bertarung, di Godot&nbsp;4 dan di halaman web. Kamu menandai sendinya di satu file teks, lalu satu perintah membangunnya. Keenam karakter ini hidup: pilih satu dan mainkan.</p>
 		<a class="language" href="../" lang="en" hreflang="en">English</a>
 	</header>
 
-	<section id="stage" data-wasm="@WASM@" data-pck="@PCK@" aria-label="Demo yang bisa dimainkan">
+	<section id="stage" aria-label="Demo yang bisa dimainkan">
 		<div class="view">
-			<img src="../media/poster.webp" width="1920" height="738" alt="Naga si ular, Oren si kucing, Kirana si petualang, Jalak si burung, Raka si petarung, dan Gupala penjaga candi di depan gunung api">
-			<canvas id="game" role="application" aria-label="Demo yang bisa dimainkan. Tombolnya ada di bawah."></canvas>
+			<canvas id="game" role="application" tabindex="0" aria-label="Demo yang bisa dimainkan. Tombolnya ada di bawah."></canvas>
 			<div class="start">
-				<button type="button" data-loading="Memuat" data-failed="Demo gagal dimuat. Periksa koneksi, lalu coba lagi." data-old="Browser ini tidak bisa menjalankan demo. Demo butuh WebGL 2 dan WebAssembly, yang ada di Chrome, Firefox, dan Safari versi terbaru."><i></i><span>Mainkan di sini<small>Unduhan @MB@ MB</small></span></button>
-				<div role="alert"></div>
+				<p role="status" data-loading="Memuat">Memuat</p>
+				<button type="button" hidden>Coba lagi</button>
+				<div role="alert" data-failed="Demo gagal dimuat. Periksa koneksi, lalu coba lagi." data-old="Browser ini tidak bisa menjalankan demo. Demo butuh WebGL 2 dan WebAssembly, yang ada di Chrome, Firefox, dan Safari versi terbaru."></div>
 				<noscript>Demo ini butuh JavaScript.</noscript>
 			</div>
 		</div>
@@ -69,6 +70,11 @@
 					<button type="button" data-code="KeyM" data-key="m" data-toggle aria-pressed="false"><kbd>M</kbd> Gerak minimal</button>
 				</div>
 			</fieldset>
+			<a class="other" href="../godot/id/">
+				<img src="../media/duel.webp" width="864" height="486" alt="">
+				<span><strong>Karakter yang sama, berjalan di Godot&nbsp;4</strong> Halaman ini memainkannya tanpa engine. Kunjungi kembarannya, yang dimainkan addon Godot.</span>
+				<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 24h27M26 12l12 12-12 12"/></svg>
+			</a>
 		</div>
 	</section>
 
@@ -85,6 +91,30 @@ head  = ["neck",  [444, 362]]</code></pre>
 				<p>Lalu satu perintah membuatnya jadi.</p>
 				<pre class="command"><code>bonekit build kirana -o mygame/characters</code></pre>
 				<p>Gerakan jalan, lari, lompat, serang, jatuh, dan garis tepi gelapnya langsung tersedia. Rambut yang berayun, wajah yang hidup, dan pose khasnya tinggal ditambah di file yang sama.</p>
+			</div>
+		</section>
+
+		<section class="made live">
+			<div>
+				<h2>Dia juga hidup di halaman ini</h2>
+				<p>Ini Kirana yang sama, di kanvasnya sendiri. Dia menoleh ke arah penunjuk atau jarimu. Sebuah halaman hanya butuh dua file dari Bonekit, bersama @KB@ KB, karakternya, dan ini:</p>
+				<pre><code>&lt;canvas id="hero"&gt;&lt;/canvas&gt;
+&lt;button id="wave"&gt;Melambai&lt;/button&gt;
+&lt;script type="module"&gt;
+	import { Stage } from './bonekit.js';
+	const stage = await Stage.on(hero);
+	const kirana = await stage.add('kirana.bonekit');
+	wave.onclick = () =&gt; kirana.play('wave');
+&lt;/script&gt;</code></pre>
+				<p>Dia berjalan, memukul, berkedip, dan mengayunkan rambutnya persis seperti di Godot, dan memberi tahu halaman saat kakinya menapak atau pukulannya kena. Saat tidak terlihat, dia beristirahat.</p>
+			</div>
+			<div class="pet">
+				<canvas id="hero" role="img" aria-label="Kirana, yang menoleh ke arah penunjuk"></canvas>
+				<div class="moves" role="group" aria-label="Gerakkan dia">
+					<button type="button" data-do="wave">Melambai</button>
+					<button type="button" data-do="jump">Lompat</button>
+					<button type="button" data-do="attack">Serang</button>
+				</div>
 			</div>
 		</section>
 
@@ -118,8 +148,8 @@ head  = ["neck",  [444, 362]]</code></pre>
 
 	<footer>
 		<section class="take">
-			<h2>Pasang di game kamu</h2>
-			<p>Kamu butuh Godot 4.7 atau lebih baru dan program Bonekit untuk macOS, Windows, atau Linux. Panduan mulai cepat mengantar dari unduhan sampai karaktermu sendiri tampil di layar.</p>
+			<h2>Pasang di game atau halamanmu</h2>
+			<p>Kamu butuh program Bonekit untuk macOS, Windows, atau Linux, dan untuk game juga Godot 4.7 atau lebih baru. Panduan mulai cepat mengantar dari unduhan sampai karaktermu sendiri tampil di layar.</p>
 			<div class="links">
 				<a class="button" href="https://github.com/mangerik/bonekit/blob/main/README.id.md#mulai-cepat">Buka mulai cepat</a>
 				<a href="https://github.com/mangerik/bonekit/releases">Unduh dari halaman rilis</a>

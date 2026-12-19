@@ -3,18 +3,17 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Bonekit: vector characters that move, in Godot 4 and in web pages</title>
-	<meta name="description" content="Draw a character as SVG, mark its joints in a text file, and it walks, jumps and fights in Godot 4 and in web pages. Try six characters right here.">
+	<title>Bonekit in Godot 4: vector characters that move</title>
+	<meta name="description" content="Draw a character as SVG, mark its joints in a text file, and get a Godot scene that walks, jumps and fights. Try six characters in the browser.">
 	<!-- The browser itself refuses everything that does not come from this site. -->
-	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; style-src 'self'; connect-src 'self'">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' blob: data:; style-src 'self'; connect-src 'self' blob: data:">
 	<meta name="theme-color" content="#62b1c5">
-	<meta property="og:title" content="Bonekit: vector characters that move, in Godot 4 and in web pages">
-	<meta property="og:description" content="Draw a character as SVG, mark its joints in a text file, and it walks, jumps and fights in Godot 4 and in web pages. Try six characters right here.">
+	<meta property="og:title" content="Bonekit in Godot 4: vector characters that move">
+	<meta property="og:description" content="Draw a character as SVG, mark its joints in a text file, and get a Godot scene that walks, jumps and fights. Try six characters in the browser.">
 	<link rel="icon" href="../icon.svg">
 	<link rel="alternate" hreflang="id" href="id/">
 	<link rel="stylesheet" href="../style.css">
-	<link rel="stylesheet" href="web.css">
-	<script type="module" src="page.js"></script>
+	<script src="page.js" defer></script>
 </head>
 <body>
 	<header>
@@ -31,17 +30,17 @@
 				<g fill="#ffc53d"><circle cx="5" cy="0" r="4.5"/><circle cx="5" cy="29" r="4.5"/><circle cx="5" cy="60" r="4.5"/><circle cx="142" cy="0" r="4.5"/><circle cx="180" cy="60" r="4.5"/><circle cx="214" cy="30" r="4.5"/><circle cx="282" cy="36" r="4.5"/><circle cx="392" cy="0" r="4.5"/></g>
 			</svg>
 		</h1>
-		<p>Bonekit turns a character you draw as SVG into one that walks, jumps and fights, in Godot&nbsp;4 and in web pages. You mark its joints in one text file, and one command builds it. These six are alive: pick one and play.</p>
+		<p>Bonekit turns a character you draw as SVG into one that walks, jumps and fights in Godot&nbsp;4. You mark its joints in one text file, and one command builds a scene that is ready to play.</p>
 		<a class="language" href="id/" lang="id" hreflang="id">Bahasa Indonesia</a>
 	</header>
 
-	<section id="stage" aria-label="Playable demo">
+	<section id="stage" data-wasm="@WASM@" data-pck="@PCK@" aria-label="Playable demo">
 		<div class="view">
-			<canvas id="game" role="application" tabindex="0" aria-label="Playable demo. The keys are on the buttons below."></canvas>
+			<img src="../media/poster.webp" width="1920" height="738" alt="Naga the serpent, Oren the cat, Kirana the adventurer, Jalak the starling, Raka the fighter and Gupala the temple guard in front of a volcano">
+			<canvas id="game" role="application" aria-label="Playable demo. The keys are on the buttons below."></canvas>
 			<div class="start">
-				<p role="status" data-loading="Loading">Loading</p>
-				<button type="button" hidden>Try again</button>
-				<div role="alert" data-failed="The demo did not load. Check the connection and try again." data-old="This browser cannot run the demo. It needs WebGL 2 and WebAssembly, which current versions of Chrome, Firefox and Safari have."></div>
+				<button type="button" data-loading="Loading" data-failed="The demo did not load. Check the connection and try again." data-old="This browser cannot run the demo. It needs WebGL 2 and WebAssembly, which current versions of Chrome, Firefox and Safari have."><i></i><span>Play with them here<small>@MB@ MB download</small></span></button>
+				<div role="alert"></div>
 				<noscript>The demo needs JavaScript.</noscript>
 			</div>
 		</div>
@@ -70,6 +69,11 @@
 					<button type="button" data-code="KeyM" data-key="m" data-toggle aria-pressed="false"><kbd>M</kbd> Less motion</button>
 				</div>
 			</fieldset>
+			<a class="other" href="../">
+				<img src="../media/oren.webp" width="864" height="486" alt="">
+				<span><strong>The same characters without Godot</strong> The main page plays all six with a small player for web pages. They start by themselves.</span>
+				<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 24h27M26 12l12 12-12 12"/></svg>
+			</a>
 		</div>
 	</section>
 
@@ -86,30 +90,6 @@ head  = ["neck",  [444, 362]]</code></pre>
 				<p>Then one command builds her.</p>
 				<pre class="command"><code>bonekit build kirana -o mygame/characters</code></pre>
 				<p>Walking, running, jumping, attacking, falling and the dark outline come with it. Swinging hair, a living face and poses of her own are more lines in the same file.</p>
-			</div>
-		</section>
-
-		<section class="made live">
-			<div>
-				<h2>She lives in this page too</h2>
-				<p>This is the same Kirana, on a canvas of her own. She turns to your pointer or finger. A page needs two files from Bonekit, @KB@ KB together, the character, and this:</p>
-				<pre><code>&lt;canvas id="hero"&gt;&lt;/canvas&gt;
-&lt;button id="wave"&gt;Wave&lt;/button&gt;
-&lt;script type="module"&gt;
-	import { Stage } from './bonekit.js';
-	const stage = await Stage.on(hero);
-	const kirana = await stage.add('kirana.bonekit');
-	wave.onclick = () =&gt; kirana.play('wave');
-&lt;/script&gt;</code></pre>
-				<p>She walks, strikes, blinks and swings her hair exactly as she does in Godot, and tells the page when a foot comes down or a strike lands. Out of view she rests.</p>
-			</div>
-			<div class="pet">
-				<canvas id="hero" role="img" aria-label="Kirana, who looks at the pointer"></canvas>
-				<div class="moves" role="group" aria-label="Let her move">
-					<button type="button" data-do="wave">Wave</button>
-					<button type="button" data-do="jump">Jump</button>
-					<button type="button" data-do="attack">Attack</button>
-				</div>
 			</div>
 		</section>
 
@@ -143,14 +123,13 @@ head  = ["neck",  [444, 362]]</code></pre>
 
 	<footer>
 		<section class="take">
-			<h2>Put one in your game or page</h2>
-			<p>You need the Bonekit program for macOS, Windows or Linux, and for a game Godot 4.7 or newer. The quick start takes you from the download to your own character on the screen.</p>
+			<h2>Put one in your game</h2>
+			<p>You need Godot 4.7 or newer and the Bonekit program for macOS, Windows or Linux. The quick start takes you from the download to your own character on the screen.</p>
 			<div class="links">
 				<a class="button" href="https://github.com/mangerik/bonekit#quick-start">Open the quick start</a>
 				<a href="https://github.com/mangerik/bonekit/releases">Download from the releases page</a>
 				<a href="https://github.com/mangerik/bonekit/blob/main/docs/guide.md">Read the guide</a>
 				<a href="https://github.com/mangerik/bonekit">See the source</a>
-				<a href="../">The same demo made with Godot</a>
 			</div>
 		</section>
 		<div class="small">

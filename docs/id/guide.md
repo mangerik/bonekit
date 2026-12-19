@@ -651,7 +651,7 @@ File karakter berukuran besar, 0,8 sampai 4,5 MB untuk contoh-contohnya, tetapi 
 
 Ia mengikuti setelan gerak minimal milik sistem, juga saat setelan itu berubah; `stage.reducedMotion = true` atau `false` memutuskannya untuk halaman ini, `null` mengikuti sistem lagi. Saat tidak terlihat ia berhenti dan tidak memakan apa pun. Bila browser mengambil kartu grafis lalu mengembalikannya, ia meneruskan sendiri. Yang dibutuhkan WebGL 2 dan WebAssembly, yang ada di Chrome, Firefox, dan Safari terbaru. Halaman dengan Content-Security-Policy harus mengizinkan `script-src 'wasm-unsafe-eval'` dan `img-src data:`.
 
-Halaman lengkap yang memakai semua ini ada di `site/web/`; `tools/build-web-page.sh` membangunnya.
+Halaman demo Bonekit memakai semua ini. Halaman itu ada di `site/`, dan `tools/build-page.sh` membangunnya.
 
 ## Memeriksa
 

@@ -6,7 +6,7 @@
 cd "$(dirname "$0")/.." || exit 1
 G="${GODOT:-/opt/homebrew/bin/godot}"
 OUT="${BONEKIT_PAINTED:-$PWD/target/player-pictures}"
-tools/build-web-page.sh || exit 1
+tools/build-page.sh || exit 1
 if [ -z "$BONEKIT_PAINTED" ]; then
 	[ -d godot/.godot ] || "$G" --headless --path godot --import >/dev/null 2>&1
 	rm -rf "$OUT" && mkdir -p "$OUT" || exit 1

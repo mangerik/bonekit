@@ -192,7 +192,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 | `editor/` | Editor, juga dalam Rust. Punya workspace Cargo sendiri, lihat [docs/editor-design.md](docs/editor-design.md) |
 | `godot/` | Proyek Godot berisi addon, demo, dan karakter hasil build |
 | `tests/` | Pemeriksaan otomatis, data acuan dari prototipe ([docs/acuan.md](docs/acuan.md)), dan gambar uji |
-| `site/` | Halaman demo. `tools/build-page.sh` menambahkan demo yang bisa dimainkan dan menulis seluruh halaman ke `target/page/`; `tools/page-media.sh` merekam ulang posternya serta film Jalak dan Naga. `site/web/` adalah halaman yang sama dengan pemutar web sebagai pengganti Godot; `tools/build-web-page.sh` membangunnya ke `target/page/web/` |
+| `site/` | Halaman demo. `tools/build-page.sh` menambahkan pemutar web dan karakternya, lalu menulis halaman itu ke `target/page/`, tanpa Godot. `site/godot/` adalah versinya di Godot, yang ditautkan dari halaman itu; `tools/build-godot-page.sh` membangunnya ke `target/page/godot/`. `tools/page-media.sh` merekam ulang poster versi itu serta film Jalak dan Naga |
 | `tools/to_toml.gd` | Pengubah `character.cfg` lama menjadi `character.toml` |
 | `docs/` | Dokumentasi, dengan gambar di `docs/media/` |
 | `experiments/` | Percobaan sekali pakai, bukan bagian dari alat |

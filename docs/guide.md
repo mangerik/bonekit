@@ -645,7 +645,7 @@ A character file is large, 0.8 to 4.5 MB for the examples, but shrinks to a quar
 
 It follows the setting of the system for reduced motion, also when that changes; `stage.reducedMotion = true` or `false` decides for the page, `null` follows again. Out of view it stands still and costs nothing. When the browser takes the graphics card away and gives it back, it goes on by itself. It needs WebGL 2 and WebAssembly, which current Chrome, Firefox and Safari have. A page with a Content-Security-Policy has to allow `script-src 'wasm-unsafe-eval'` and `img-src data:`.
 
-A whole page that uses all of this is in `site/web/`; `tools/build-web-page.sh` builds it.
+The demo page of Bonekit uses all of this. It is in `site/`, and `tools/build-page.sh` builds it.
 
 ## Checking
 
