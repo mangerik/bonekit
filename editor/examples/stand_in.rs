@@ -1,0 +1,267 @@
+//! An agent without an AI, for the tests of the chat: it speaks the Agent Client Protocol and does what the first word
+//! of a message says. Everything it hears goes into `heard.jsonl` beside the folder in which it was started.
+
+use std::io::{Cursor, Write};
+use std::path::Path;
+
+use serde_json::{Value, json};
+
+struct Agent {
+    lines: std::io::Lines<std::io::StdinLock<'static>>,
+    heard: std::fs::File,
+    asked: u64,
+}
+
+fn say(mut message: Value) {
+    message["jsonrpc"] = "2.0".into();
+    let mut out = std::io::stdout().lock();
+    writeln!(out, "{message}")
+        .and_then(|()| out.flush())
+        .expect("the editor listens");
+}
+
+fn update(update: Value) {
+    say(json!({ "method": "session/update", "params": { "sessionId": "s1", "update": update } }));
+}
+
+fn words(text: &str) {
+    // In pieces, as a model writes.
+    let (a, b) = text.split_at(text.len() / 2);
+    for part in [a, b] {
+        let content = json!({ "type": "text", "text": part });
+        update(
+            json!({ "sessionUpdate": "agent_message_chunk", "messageId": text, "content": content }),
+        );
+    }
+}
+
+fn step(id: &str, about: Value, done: Value) {
+    let mut first = about;
+    first["sessionUpdate"] = "tool_call".into();
+    first["toolCallId"] = id.into();
+    first["status"] = "pending".into();
+    update(first);
+    if !done.is_null() {
+        finish(id, done);
+    }
+}
+
+fn finish(id: &str, mut done: Value) {
+    done["sessionUpdate"] = "tool_call_update".into();
+    done["toolCallId"] = id.into();
+    if done["status"].is_null() {
+        done["status"] = "completed".into();
+    }
+    update(done);
+}
+
+impl Agent {
+    fn hear(&mut self) -> Option<Value> {
+        let line = self.lines.next()?.ok()?;
+        writeln!(self.heard, "{line}").expect("the folder of the test is there");
+        Some(serde_json::from_str(&line).expect("the editor writes JSON"))
+    }
+
+    /// Asks whether it may, and gives what was chosen.
+    fn may(&mut self, call: Value) -> String {
+        self.asked += 1;
+        let id = format!("ask {}", self.asked);
+        let option = |id: &str, kind: &str| json!({ "optionId": id, "name": id, "kind": kind });
+        let options = [
+            option("always", "allow_always"),
+            option("once", "allow_once"),
+            option("no", "reject_once"),
+        ];
+        let params = json!({ "sessionId": "s1", "toolCall": call, "options": options });
+        say(json!({ "id": id, "method": "session/request_permission", "params": params }));
+        loop {
+            let answer = self.hear().expect("an answer comes");
+            if answer["id"] == id {
+                let outcome = &answer["result"]["outcome"];
+                return outcome["optionId"].as_str().unwrap_or("cancelled").into();
+            }
+        }
+    }
+
+    /// Changes character.toml as an agent does: it asks, writes, and says so.
+    fn edit(&mut self, from: &str, to: &str) {
+        let place = std::env::current_dir().unwrap().join("character.toml");
+        let text = std::fs::read_to_string(&place).unwrap();
+        assert!(text.contains(from), "no {from}");
+        let about = json!({ "name": "Edit", "title": "Edit", "kind": "edit", "locations": [{ "path": place }] });
+        step("edit", about, Value::Null);
+        assert_eq!(self.may(json!({ "toolCallId": "edit" })), "once");
+        std::fs::write(&place, text.replacen(from, to, 1)).unwrap();
+        finish("edit", json!({}));
+    }
+
+    /// What the message asks for. Gives why it ended.
+    fn work(&mut self, text: &str) -> &'static str {
+        match text.split_whitespace().next().unwrap_or_default() {
+            "strike" => {
+                let size = if std::env::var_os("STAND_IN_SHEET").is_some() {
+                    320
+                } else {
+                    100
+                };
+                let look = json!({ "name": "mcp__bonekit__look", "title": "bonekit: look", "kind": "other",
+                    "rawInput": { "folder": ".", "clip": "attack", "size": size } });
+                step("look", look, json!({ "content": seen() }));
+                let hidden =
+                    json!({ "name": "ToolSearch", "title": "ToolSearch", "kind": "other" });
+                step("search", hidden, json!({}));
+                self.edit(
+                    "chest = [[0.0, 0.0], [0.14, -22.0",
+                    "chest = [[0.0, 0.0], [0.14, -26.0",
+                );
+                let found = r#"{"ok":true,"problems":[],"hints":[]}"#;
+                let check = json!({ "name": "mcp__bonekit__check", "title": "bonekit: check", "kind": "other",
+                    "rawInput": { "folder": "." } });
+                let content =
+                    json!([{ "type": "content", "content": { "type": "text", "text": found } }]);
+                step("check", check, json!({ "content": content }));
+                words(
+                    "The wind-up now reaches **-26 degrees** at 0.14 s, so the strike lands harder.",
+                );
+                let cost = json!({ "amount": 0.25, "currency": "USD" });
+                update(
+                    json!({ "sessionUpdate": "usage_update", "used": 1, "size": 9, "cost": cost }),
+                );
+            }
+            "again" => {
+                self.edit("[0.14, -26.0", "[0.14, -30.0");
+                words("Further still.");
+            }
+            "leave" => {
+                let call = json!({ "toolCallId": "out", "title": "Write", "kind": "edit",
+                    "locations": [{ "path": "../elsewhere.txt" }] });
+                let first = self.may(call);
+                let run = json!({ "name": "Bash", "title": "ls", "kind": "execute", "rawInput": { "command": "ls -la" } });
+                step("run", run, Value::Null);
+                let second = self.may(json!({ "toolCallId": "run" }));
+                finish("run", json!({ "status": "failed" }));
+                words(&format!("Outside: {first}. Command: {second}."));
+            }
+            "wonder" => {
+                let call =
+                    json!({ "toolCallId": "net", "title": "Fetch example.org", "kind": "fetch" });
+                let answer = self.may(call);
+                words(&format!("It was {answer}."));
+            }
+            "wait" => loop {
+                let next = self.hear().expect("it is stopped before the end");
+                if next["method"] == "session/cancel" {
+                    return "cancelled";
+                }
+            },
+            "die" => {
+                eprintln!("no more credit for somebody@example.org");
+                std::process::exit(3);
+            }
+            _ => words("Yes."),
+        }
+        "end_turn"
+    }
+}
+
+/// A sheet of eight moments, as `bonekit look --clip` gives it.
+fn seen() -> Value {
+    let picture = match std::env::var_os("STAND_IN_SHEET") {
+        Some(file) => std::fs::read(file).expect("the sheet is there"),
+        None => {
+            let shade =
+                |x: u32, y: u32| image::Rgb([40 + (x / 100 + y / 100 * 4) as u8 * 25, 120, 160]);
+            let sheet = image::RgbImage::from_fn(400, 200, shade);
+            let mut out = Cursor::new(vec![]);
+            sheet.write_to(&mut out, image::ImageFormat::Png).unwrap();
+            out.into_inner()
+        }
+    };
+    let moments =
+        (0..8).map(|i| format!("attack {:.2}: on the ground\n", 0.62 * f64::from(i) / 7.0));
+    let text = format!(
+        "kirana. Numbers are units of drawing.svg.\n{}",
+        moments.collect::<String>()
+    );
+    json!([
+        { "type": "content", "content": { "type": "text", "text": text } },
+        { "type": "content", "content": { "type": "image", "mimeType": "image/png", "data": base64(&picture) } },
+    ])
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const SIGNS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let part = |c: &[u8]| {
+        let all = c.iter().fold(0u32, |n, b| n << 8 | u32::from(*b)) << (8 * (3 - c.len()));
+        let sign = |i: usize| {
+            if i <= c.len() {
+                SIGNS[(all >> (18 - 6 * i) & 63) as usize] as char
+            } else {
+                '='
+            }
+        };
+        [0, 1, 2, 3].map(sign)
+    };
+    bytes.chunks(3).flat_map(part).collect()
+}
+
+fn main() {
+    let way = std::env::args().nth(1).unwrap_or_default();
+    let heard = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(Path::new("../heard.jsonl"));
+    let mut agent = Agent {
+        lines: std::io::stdin().lines(),
+        heard: heard.unwrap(),
+        asked: 0,
+    };
+    // Some agents greet. It is no message.
+    println!("Stand-in, at your service");
+    while let Some(message) = agent.hear() {
+        let Some(id) = message.get("id") else {
+            continue;
+        };
+        let answer = |result: Value| say(json!({ "id": id, "result": result }));
+        match message["method"].as_str() {
+            Some("initialize") => {
+                let version = if way == "newer" { 2 } else { 1 };
+                let place = if way == "plain" {
+                    Value::Null
+                } else {
+                    json!({})
+                };
+                let sessions = json!({ "systemPrompt": place });
+                let can = json!({ "loadSession": true, "sessionCapabilities": sessions });
+                answer(
+                    json!({ "protocolVersion": version, "agentCapabilities": can, "authMethods": [] }),
+                );
+                let account = json!({ "email": "somebody@example.org" });
+                say(json!({ "method": "auth/status_update", "params": { "accounts": [account] } }));
+            }
+            Some("session/new") if way == "signed-out" => {
+                let error = json!({ "code": -32000, "message": "Authentication required" });
+                say(json!({ "id": id, "error": error }));
+            }
+            Some("session/new") => {
+                let modes = json!([{ "id": "default", "name": "Manual" }, { "id": "auto", "name": "Auto" }]);
+                let modes = json!({ "currentModeId": "auto", "availableModes": modes });
+                answer(json!({ "sessionId": "s1", "modes": modes }));
+            }
+            Some("session/set_mode") => answer(json!({})),
+            Some("session/prompt") => {
+                let blocks = message["params"]["prompt"]
+                    .as_array()
+                    .expect("a prompt has blocks");
+                let last = blocks
+                    .iter()
+                    .rev()
+                    .find_map(|b| b["text"].as_str())
+                    .unwrap_or_default();
+                let reason = agent.work(last);
+                answer(json!({ "stopReason": reason }));
+            }
+            other => panic!("the editor asked for {other:?}"),
+        }
+    }
+}

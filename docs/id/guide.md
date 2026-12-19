@@ -139,7 +139,7 @@ Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat
 - Alat itu tidak memakai jaringan dan tidak menjalankan program lain. Yang dibaca `drawing.svg`, `character.toml`, dan film yang ada di folder itu, dan yang ditulis hanya folder karakter baru dan file `.bonekit`.
 - Kedua file itu ditulis agent dengan alatnya sendiri. Agent yang tidak bisa menulis file membutuhkan program lain di sekelilingnya.
 
-Sementara itu Anda bisa mengerjakan karakter yang sama. [Editor](#editor) menampilkan setiap perubahan dari agent dalam sekejap, menandainya, dan menyalin yang Anda tunjuk sebagai satu baris untuk agent, lihat [Bekerja dengan agent](#bekerja-dengan-agent).
+Sementara itu Anda bisa mengerjakan karakter yang sama. [Editor](#editor) menampilkan setiap perubahan dari agent dalam sekejap, menandainya, dan menyalin yang Anda tunjuk sebagai satu baris untuk agent, lihat [Bekerja dengan agent lain](#bekerja-dengan-agent-lain).
 
 ## Editor
 
@@ -147,7 +147,7 @@ Program tersendiri yang memutar karakter tanpa Godot, dan tempat Anda menata sen
 
 ![Editor dengan Kirana](../media/editor.webp)
 
-Ia ikut di rilis pertama sesudah 0.1.0-alpha.3, di [halaman rilis](https://github.com/mangerik/bonekit/releases) dengan nama `bonekit-editor-` diikuti nama sistem Anda. Sampai saat itu, bangun dari repo ini dengan Rust 1.95 atau lebih baru: `cargo install --path editor`. Lalu buka folder karakter:
+Ia ikut di rilis pertama sesudah 0.1.0-alpha.3, di [halaman rilis](https://github.com/mangerik/bonekit/releases) dengan nama `bonekit-editor-` diikuti nama sistem Anda. Sampai saat itu, bangun dari repo ini dengan Rust 1.95 atau lebih baru: `cargo install --path editor`, dan `cargo install --path crates/cli` untuk alat yang didapat agent di dalamnya. Lalu buka folder karakter:
 
 ```sh
 bonekit-editor hero
@@ -156,6 +156,8 @@ bonekit-editor hero
 Tanpa nama, atau dengan folder yang berisi beberapa karakter, ia mulai dengan gambar-gambarnya. Tekan satu untuk membukanya.
 
 ![Karakter di sebuah folder](../media/editor-start.webp)
+
+**Make a character**, di atasnya, membuat karakter baru dari kata-kata bila ada agent di komputer Anda: katakan siapa dia, beri nama, tekan *Make it*, lalu lihat. [Berbicara dengan agent Anda](#berbicara-dengan-agent-anda) menjelaskan apa itu agent.
 
 Yang terakhir dibuka ada di depan, dengan tepi kuning. Di kiri ada folder yang pernah Anda pakai. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Tanda kuning di kiri atas karakter yang terbuka membawa Anda kembali. Folder karakter atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
 
@@ -172,7 +174,7 @@ Yang terakhir dibuka ada di depan, dengan tepi kuning. Di kiri ada folder yang p
 | Di tengah | Karakter seperti digambar Godot, lengkap dengan rambut yang berayun, langkah, kedip, dan tebasan. Penggarisnya menghitung dalam satuan `drawing.svg`, dan letak penunjuk ditulis di bawah sekali |
 | *Shown on the stage* | Saklar untuk kotak yang dikenai serangan, kotak yang menyentuh dinding, tanah, dan pose dari kunci sebelumnya. Kotak yang sedang mengenai sasaran terisi warna |
 | Di bawahnya | Garis waktu klip itu. Setiap baris adalah satu saluran dengan nilainya, dalam kelompok yang bisa dilipat: badan, setiap lengan, kaki, rambut dan kain, wajah, dan yang ditampilkan. Gambar-gambar sebuah efek ada di bawahnya. Belah ketupat berisi adalah kunci dari `character.toml` Anda, yang kosong bawaan jenis tubuh. Gelombang hanya punya garis, tanpa kunci. Merah adalah waktu saat serangan mengenai sasaran |
-| Di kanan | Angka dari yang sedang Anda pegang, dan yang membantu [agent Anda](#bekerja-dengan-agent) |
+| Di kanan | Angka dari yang sedang Anda pegang, dan di bawahnya obrolan dengan [agent Anda](#berbicara-dengan-agent-anda) |
 | Di bawah sekali | Kata `bonekit check`: karakternya baik atau berapa kesalahannya, dan petunjuknya. Tekan petunjuknya untuk membacanya |
 
 | Mouse dan tombol | |
@@ -267,9 +269,49 @@ Editor hanya mengubah angka yang Anda geser. Komentar, urutan, dan spasi di `cha
 
 **To the game** meminta sebuah folder di proyek Godot Anda. Sejak itu setiap penyimpanan juga membangun karakternya ke sana, seperti `bonekit build hero -o mygame/characters`, dan editor Godot yang terbuka menampilkannya sendiri. Editor mengingat folder itu untuk setiap karakter.
 
-### Bekerja dengan agent
+### Berbicara dengan agent Anda
+
+![Pukulan yang diubah oleh agent](../media/editor-chat.webp)
+
+Agent adalah program berisi AI yang bekerja untuk Anda, dengan akun Anda sendiri pada pembuatnya. Bila ada yang terpasang di komputer Anda, Anda bisa berbicara dengannya di sebelah kanan editor. Katakan apa yang harus berubah, lalu tekan Enter. Ia membaca karakternya, mengubah kedua file, melihat hasilnya, dan Anda langsung melihat setiap langkah dan setiap perubahan. Shift+Enter membuat baris baru.
+
+**Yang dibutuhkan.** Bonekit tidak membawa agent, tidak memasangnya, dan tidak meminta kata sandi. Editor menemukan yang sudah ada:
+
+| Agent | Yang dibutuhkan |
+|---|---|
+| Claude Code, Codex | Masing-masing satu program lagi, karena keduanya tidak berbicara [Agent Client Protocol](https://agentclientprotocol.com) sendiri: `npm install -g @agentclientprotocol/claude-agent-acp` atau `npm install -g @agentclientprotocol/codex-acp`. Panelnya menampilkan baris itu bila programnya belum ada |
+| opencode, Gemini CLI, Antigravity, GitHub Copilot, Cursor, goose | Tidak ada lagi |
+| Agent lain yang berbicara protokol itu, versi 1 | Tekan nama di atas panel, lalu *Choose a program*, dan tulis baris untuk menjalankannya |
+
+Sejauh ini hanya Claude Code yang sudah dicoba. Yang lain dijalankan seperti kata daftar resmi protokolnya. Masuklah dulu ke akun agent Anda di terminal. Bila ada lebih dari satu, tekan nama di atas panel dan pilihlah; editor mengingatnya.
+
+| Di panel | |
+|---|---|
+| Tanda di atas kolom tulisan | Yang sedang dilihat dan dipegang: klip, anggota badan, detik. Ini ikut bersama pesan Anda sebagai satu baris, jadi "lengan ini" sudah cukup. Tekan untuk tidak menyertakannya |
+| *Looked at attack* | Agent melihat saat-saat ini. Tekan salah satu untuk melihatnya di panggung |
+| *Changed by the agent* | Yang berubah karena pesan Anda: lapisan mana di klip mana, sendi, bagian. Editor mengetahui lapisannya, bukan kunci satu per satu. *Before* menampilkan karakter seperti sebelumnya, *Take back* mengembalikan kedua file, *Keep* menutup kartunya |
+| Tanda persegi | Menghentikan agent. Yang sudah diubahnya tetap ada, dan juga bisa dibatalkan |
+| Nama di atas | Agent lain, obrolan baru, dan aturan untuk perintah |
+
+Perubahan Anda yang belum disimpan ikut tersimpan saat Anda mengirim, karena agent membaca filenya dan bukan jendelanya. Undo membatalkan teks `character.toml` seperti biasa; hanya *Take back* yang juga mengembalikan gambarnya.
+
+**Yang boleh dilakukan agent.** Bila ia bertanya, editor menjawab untuk Anda:
+
+| Agent ingin | Editor |
+|---|---|
+| Memakai alat Bonekit, membaca di folder karakter, atau mengubah `drawing.svg` atau `character.toml` | Mengizinkan |
+| Mengubah sesuatu di luar folder, atau menjalankan perintah | Menolak, dan mengatakannya. Lewat nama di atas, Anda bisa memilih untuk ditanya setiap kali ada perintah |
+| Yang lain | Bertanya kepada Anda |
+
+Tidak semua agent bertanya sebelum melakukan sesuatu. Ia berjalan di komputer Anda dengan hak Anda, persis seperti di terminal. Aturan ini bukan pagar. Pengaturan agent yang ada di folder karakter diabaikan untuk Claude Code; untuk agent lain, periksalah dulu folder yang Anda dapat dari orang lain sebelum menjalankan agent di dalamnya.
+
+**Ke mana kata-kata Anda pergi.** Ke pembuat agent Anda: kata-kata Anda dan file karakter ini. Bonekit sendiri tidak mengirim apa pun dan tidak menerima apa pun darinya. Biaya sebuah pesan ditampilkan bila agent menyebutnya. Yang menyimpan obrolannya adalah agent, bukan editor.
+
+### Bekerja dengan agent lain
 
 ![Yang diubah program lain, ditandai biru](../media/editor-agent.webp)
+
+Anda juga bisa bekerja dengan agent yang berjalan di tempat lain, di terminal atau di aplikasi.
 
 **Tunjuk sesuatu.** Tekan **Copy for the agent**, atau Shift+Cmd+C di Mac dan Ctrl+Shift+C di sistem lain. Satu baris tentang yang sedang dilihat dan dipegang masuk ke papan klip. Tempelkan di obrolan agent mana pun, lalu katakan apa yang Anda mau:
 
@@ -279,9 +321,9 @@ hero, [attack] at 0.22 s, bone an_l: -62 degrees, character.toml line 214
 
 Di **Pose**, baris itu menyebut klip, detik, dan anggota badan atau wajah yang Anda pilih, beserta nilainya. Di **Joints** disebut titik yang dipilih dan letaknya di gambar, di **Watch** klip dan detiknya. Disebut juga bila sesuatu hanya bawaan, dan bila perubahan Anda belum disimpan, karena agent membaca filenya dan bukan jendelanya.
 
-**Lihat hasilnya.** Yang diubah program lain ditandai biru: cincin di bagian dan titik, bulatan di baris garis waktu dan di klip sebelah kiri. Panel *For your agent* menyebut semuanya, dan menampilkan baris yang akan disalin. Tandanya tetap ada selama Anda berpindah klip dan mode, dan hilang begitu Anda menekan sesuatu di panggung, di garis waktu, atau di antara angkanya. Beberapa perubahan berturut-turut dihitung satu.
+**Lihat hasilnya.** Yang diubah program lain ditandai biru: cincin di bagian dan titik, bulatan di baris garis waktu dan di klip sebelah kiri. Sebuah kartu di obrolan menyebut semuanya. Tandanya tetap ada selama Anda berpindah klip dan mode, dan hilang begitu Anda menekan sesuatu di panggung, di garis waktu, atau di antara angkanya. Beberapa perubahan berturut-turut dihitung satu.
 
-Perubahan dari luar adalah satu langkah yang bisa dibatalkan. Editor tidak pernah menulis dengan sendirinya, jadi simpanlah sebelum meminta agent melanjutkan.
+Perubahan dari luar adalah satu langkah yang bisa dibatalkan. Editor tidak pernah menulis dengan sendirinya, jadi simpanlah sebelum meminta agent di luar editor melanjutkan.
 
 ### Yang tetap di file teks
 

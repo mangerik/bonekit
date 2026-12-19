@@ -1,0 +1,518 @@
+//! Talks to a stand-in for an agent, `examples/stand_in.rs`, in the real window without a screen. No AI and no account.
+
+mod kit;
+
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use eframe::egui::{Event, Key, Modifiers, vec2};
+use egui_kittest::kittest::Queryable;
+use kit::{Window, copy_of, programs, root, stand_in};
+use serde_json::Value;
+
+fn open(folder: &Path, names: &[&str]) -> Window {
+    let mut window = Window::open(Some(folder.into()));
+    window
+        .harness
+        .state_mut()
+        .look_for_agents_in(programs(folder, names));
+    window.run(3);
+    window
+}
+
+/// What stands in the window and begins with these words.
+fn said(window: &Window, begin: &str) -> bool {
+    window
+        .harness
+        .query_all_by(|n| {
+            n.label()
+                .or(n.value())
+                .is_some_and(|l| l.starts_with(begin))
+        })
+        .next()
+        .is_some()
+}
+
+#[track_caller]
+fn wait_for(window: &mut Window, begin: &str) {
+    let start = Instant::now();
+    while !said(window, begin) {
+        assert!(
+            start.elapsed() < Duration::from_secs(20),
+            "nobody said: {begin}"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+        window.run(1);
+    }
+    window.run(2);
+}
+
+fn write(window: &mut Window, text: &str) {
+    window
+        .harness
+        .get_by_label("Say what should change")
+        .click();
+    window.run(2);
+    window.harness.event(Event::Text(text.into()));
+    window.run(2);
+}
+
+/// Writes and presses Enter, and the first time reads where it goes.
+fn tell(window: &mut Window, text: &str) {
+    write(window, text);
+    window.key(Key::Enter);
+    if window.harness.query_by_label("Go on").is_some() {
+        window.press("Go on");
+    }
+}
+
+fn heard(folder: &Path) -> Vec<Value> {
+    let text =
+        std::fs::read_to_string(folder.parent().unwrap().join("heard.jsonl")).unwrap_or_default();
+    text.lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect()
+}
+
+fn data(folder: &Path) -> String {
+    std::fs::read_to_string(folder.join("character.toml")).unwrap()
+}
+
+/// The window looks at the files now and then, so it is a little later than the agent.
+fn caught_up(window: &mut Window, folder: &Path) {
+    let folder = folder.to_path_buf();
+    window.until(move |app| app.document().unwrap().text == data(&folder));
+}
+
+fn gone(folder: &Path) {
+    // An agent that still ends may hold its folder on Windows.
+    let _ = std::fs::remove_dir_all(folder.parent().unwrap());
+}
+
+#[test]
+fn changes_a_character_by_words_and_takes_it_back() {
+    let folder = copy_of("kirana", "chat");
+    let first = data(&folder);
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    window.press("Pose");
+    window.press("attack");
+    window.harness.state_mut().seek(0.27);
+    window.press("bone an_u");
+    window.harness.get_by_label("Agent: Claude Code");
+    let line = window.for_agent();
+    write(&mut window, "strike harder, and 1 more");
+    // What is typed is no shortcut.
+    assert_eq!(window.for_agent(), line);
+    window.key(Key::Enter);
+    assert!(
+        heard(&folder).is_empty(),
+        "nothing goes out before the person has read where"
+    );
+    window.picture("chat-where");
+    window.press("Go on");
+    wait_for(&mut window, "Changed by the agent");
+    caught_up(&mut window, &folder);
+    let strike = "[0.14, -26.0";
+    assert!(window.text().contains(strike));
+    for words in [
+        "Looked at attack 8 moments",
+        "Changed attack chest",
+        "Checked kirana fine, no hints",
+        "The wind-up now reaches -26 degrees at 0.14 s",
+        "attack chest",
+        "0.25 USD, as Claude Code counts it",
+    ] {
+        assert!(said(&window, words), "{words}");
+    }
+    assert!(
+        !said(&window, "ToolSearch"),
+        "its own housekeeping is of no interest"
+    );
+    window.picture("chat-changed");
+    let (clip, _) = window.playing();
+    window.press("Moment 3: attack 0.18 s");
+    assert_eq!(
+        (clip.as_str(), window.playing()),
+        ("attack", ("attack".into(), 0.18))
+    );
+
+    // What the agent was told, and that it asks before it does something.
+    let heard_so_far = heard(&folder);
+    let find = |method: &str| {
+        heard_so_far.iter().find(|m| m["method"] == method).unwrap()["params"].clone()
+    };
+    assert_eq!(find("initialize")["protocolVersion"], 1);
+    let session = find("session/new");
+    let place = folder
+        .canonicalize()
+        .unwrap()
+        .display()
+        .to_string()
+        .replace(r"\\?\", "");
+    assert_eq!(session["cwd"], place);
+    let server = &session["mcpServers"][0];
+    assert!(
+        server["command"].as_str().unwrap().contains("bonekit")
+            && server["args"] == serde_json::json!(["mcp", place])
+    );
+    assert!(
+        session["systemPrompt"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("no shell")
+    );
+    assert_eq!(find("session/set_mode")["modeId"], "default");
+    assert_eq!(
+        find("session/prompt")["prompt"][0]["text"],
+        format!("strike harder, and 1 more\n\n[{line}]")
+    );
+
+    // As it was before, without a change of the files, and as it is.
+    window.press("Before");
+    window.settle();
+    window.picture("chat-before");
+    assert!(data(&folder).contains(strike) && window.text().contains(strike));
+    window.press("Now");
+    window.press("Take back");
+    window.settle();
+    assert!(data(&folder) == first && window.text() == first);
+    assert!(!said(&window, "Take back"));
+    window.press("Bring it back");
+    window.settle();
+    assert!(data(&folder).contains(strike));
+    window.press("Keep");
+    assert!(
+        window
+            .harness
+            .state()
+            .document()
+            .unwrap()
+            .news_in_words()
+            .is_empty()
+    );
+    gone(&folder);
+}
+
+#[test]
+fn asks_before_it_takes_back_more_than_the_message() {
+    let folder = copy_of("kirana", "chat-more");
+    let first = data(&folder);
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    tell(&mut window, "strike");
+    wait_for(&mut window, "Changed by the agent");
+    caught_up(&mut window, &folder);
+    window.press("Keep");
+    // A change of the person goes along with the next message, and is saved for it.
+    window.press("Joints");
+    window.press("head");
+    window.key(Key::ArrowUp);
+    write(&mut window, "again");
+    window.press("Save and send");
+    wait_for(&mut window, "Further still.");
+    wait_for(&mut window, "Take back");
+    caught_up(&mut window, &folder);
+    let mine = window.text();
+    assert!(mine.contains("[0.14, -30.0") && data(&folder) == mine);
+    window.press("Joints");
+    window.press("head");
+    window.key(Key::ArrowUp);
+    window.press("Take back");
+    assert!(said(&window, "Take all of it back") && window.text() != mine);
+    window.press("Take all of it back");
+    window.settle();
+    assert!(data(&folder).contains("[0.14, -26.0") && data(&folder) != first);
+    // Undo still has what was thrown away.
+    window.command(Modifiers::COMMAND, Key::Z);
+    assert!(window.text().contains("[0.14, -30.0"));
+    gone(&folder);
+}
+
+#[test]
+fn refuses_what_leads_out_and_asks_about_the_rest() {
+    let folder = copy_of("_template", "chat-rules");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    tell(&mut window, "leave");
+    wait_for(&mut window, "Outside: no. Command: no.");
+    assert!(said(
+        &window,
+        "Refused: the agent wanted to change something outside this folder: ../elsewhere.txt"
+    ));
+    assert!(said(&window, "Refused wanted to run a command: ls -la"));
+    tell(&mut window, "wonder");
+    wait_for(&mut window, "May it do this? Fetch example.org");
+    window.picture("chat-question");
+    window.press("Allow once");
+    wait_for(&mut window, "It was once.");
+    // Asked about each time, once the person wants that. The agent starts anew and hears it.
+    window.press("Agent: Claude Code");
+    window.picture("chat-list");
+    window.press("Commands: refused");
+    tell(&mut window, "leave");
+    wait_for(&mut window, "May it run this command?");
+    assert!(said(&window, "ls -la"));
+    window.press("Refuse");
+    wait_for(&mut window, "Outside: no. Command: no.");
+    let intros: Vec<Value> = heard(&folder)
+        .into_iter()
+        .filter(|m| m["method"] == "session/new")
+        .collect();
+    assert_eq!(intros.len(), 2);
+    assert!(intros[0]["params"].to_string().contains("disallowedTools"));
+    assert!(!intros[1]["params"].to_string().contains("disallowedTools"));
+    gone(&folder);
+}
+
+#[test]
+fn can_be_stopped_and_left() {
+    let folder = copy_of("_template", "chat-stop");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    tell(&mut window, "wait");
+    wait_for(&mut window, "Claude Code is at work");
+    let start = Instant::now();
+    while !heard(&folder)
+        .iter()
+        .any(|m| m["method"] == "session/prompt")
+    {
+        assert!(start.elapsed() < Duration::from_secs(20));
+        window.run(1);
+    }
+    window.press("Stop");
+    wait_for(&mut window, "Stopped");
+    assert!(!window.harness.state().agent_works());
+    // The same conversation goes on.
+    tell(&mut window, "hello");
+    wait_for(&mut window, "Yes.");
+    assert_eq!(
+        heard(&folder)
+            .iter()
+            .filter(|m| m["method"] == "session/new")
+            .count(),
+        1
+    );
+    tell(&mut window, "wait");
+    wait_for(&mut window, "Claude Code is at work");
+    window.press("All characters");
+    window.press("Go back");
+    assert!(window.harness.state().agent_works());
+    window.press("All characters");
+    window.press("Stop it");
+    window.run(3);
+    assert!(window.harness.state().document().is_none() && !window.harness.state().agent_works());
+    gone(&folder);
+}
+
+#[test]
+fn says_what_is_wrong_with_an_agent() {
+    let folder = copy_of("_template", "chat-wrong");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    tell(&mut window, "die");
+    wait_for(
+        &mut window,
+        "Claude Code has ended. It said: no more credit for ...",
+    );
+    // A program of one's own, with its arguments.
+    for (way, words) in [
+        ("signed-out", "stand is not signed in"),
+        (
+            "newer",
+            "stand speaks another version of the Agent Client Protocol",
+        ),
+        ("plain", "Yes."),
+    ] {
+        let own = folder.parent().unwrap().join("programs/stand");
+        let own = own.with_extension(std::env::consts::EXE_EXTENSION);
+        std::fs::copy(stand_in(), &own).unwrap();
+        let name = window.harness.query_by_label("Agent: stand").is_some();
+        window.press(if name {
+            "Agent: stand"
+        } else {
+            "Agent: Claude Code"
+        });
+        window.press("Choose a program");
+        window.command(Modifiers::COMMAND, Key::A);
+        window
+            .harness
+            .event(Event::Text(format!("\"{}\" {way}", own.display())));
+        window.run(2);
+        window.press("Use it");
+        window.run(3);
+        tell(&mut window, "hello");
+        wait_for(&mut window, words);
+    }
+    // Without a place for it, the introduction stands before the first message.
+    let last = heard(&folder)
+        .into_iter()
+        .rev()
+        .find(|m| m["method"] == "session/prompt")
+        .unwrap();
+    let blocks = last["params"]["prompt"].as_array().unwrap().clone();
+    assert!(
+        blocks.len() == 2
+            && blocks[0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("Bonekit editor")
+    );
+    gone(&folder);
+}
+
+#[test]
+fn says_what_is_missing_when_there_is_no_agent() {
+    let folder = copy_of("_template", "chat-none");
+    let mut window = open(&folder, &["bonekit"]);
+    window.harness.get_by_label("Agent: No agent");
+    assert!(said(
+        &window,
+        "An agent is a program with an AI that works for you"
+    ));
+    window.picture("chat-none");
+    // It comes by itself as soon as it is there, first without its adapter.
+    programs(&folder, &["claude"]);
+    wait_for(
+        &mut window,
+        "Claude Code is here. To talk to it from Bonekit it needs one more program.",
+    );
+    window
+        .harness
+        .get_by_label("Copy npm install -g @agentclientprotocol/claude-agent-acp");
+    window.picture("chat-adapter");
+    programs(&folder, &["claude-agent-acp"]);
+    wait_for(&mut window, "Agent: Claude Code");
+    // Among several the person chooses, because the words go to its maker.
+    programs(&folder, &["goose"]);
+    wait_for(&mut window, "Agent: Choose an agent");
+    write(&mut window, "hello");
+    window.key(Key::Enter);
+    window.press("goose");
+    window.harness.get_by_label("Agent: goose");
+    assert!(heard(&folder).is_empty());
+    gone(&folder);
+}
+
+#[test]
+fn makes_a_character_from_words() {
+    let top = copy_of("kirana", "chat-new");
+    let home = top.parent().unwrap().join("characters");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::rename(&top, home.join("kirana")).unwrap();
+    let mut window = Window::open(Some(home.clone()));
+    window
+        .harness
+        .state_mut()
+        .look_for_agents_in(programs(&home, &["claude-agent-acp", "bonekit"]));
+    window.run(3);
+    window.settle();
+    let type_in = |window: &mut Window, field: &str, text: &str| {
+        window.harness.get_by_label(field).click();
+        window.run(2);
+        window.harness.event(Event::Text(text.into()));
+        window.run(2);
+    };
+    type_in(&mut window, "Who is it?", "hello, a small owl courier");
+    type_in(&mut window, "Name of the character", "kirana");
+    window.press("Make it");
+    assert!(
+        window.harness.state().document().is_none(),
+        "the name is taken"
+    );
+    type_in(&mut window, "Name of the character", "2");
+    window.picture("start-make");
+    window.press("Make it");
+    window.press("Go on");
+    wait_for(&mut window, "Yes.");
+    window.settle();
+    let document = window.harness.state().document().unwrap();
+    assert_eq!(document.name, "kirana2");
+    assert!(document.path.join("AGENTS.md").is_file() && document.problems.is_empty());
+    let heard = heard(&home.join("kirana2"));
+    let prompt = heard
+        .iter()
+        .find(|m| m["method"] == "session/prompt")
+        .unwrap();
+    let text = prompt["params"]["prompt"][0]["text"].as_str().unwrap();
+    assert!(
+        text.starts_with("hello, a small owl courier\n\n[kirana2 is new."),
+        "{text}"
+    );
+    window.picture("chat-made");
+    drop(window);
+    let _ = std::fs::remove_dir_all(home.parent().unwrap());
+}
+
+/// Started by tests/acp.sh.
+#[test]
+#[ignore = "needs the official library of the protocol"]
+fn talks_to_the_official_library() {
+    let agent = std::env::var("BONEKIT_OFFICIAL_AGENT").expect("tests/acp.sh names it");
+    let folder = copy_of("_template", "chat-official");
+    let mut window = open(&folder, &["bonekit"]);
+    window.press("Agent: No agent");
+    window.press("Choose a program");
+    window.harness.event(Event::Text(agent));
+    window.run(2);
+    window.press("Use it");
+    window.run(3);
+    tell(&mut window, "let it nod");
+    wait_for(&mut window, "Now it nods.");
+    wait_for(&mut window, "nod ");
+    caught_up(&mut window, &folder);
+    assert!(window.text().contains("[clip.nod]"));
+    tell(&mut window, "wait");
+    wait_for(&mut window, "node is at work");
+    window.press("Stop");
+    wait_for(&mut window, "Stopped");
+    gone(&folder);
+}
+
+/// For the report and the documents, with a real sheet of `bonekit look` in STAND_IN_SHEET.
+#[test]
+#[ignore = "only paints"]
+fn paints_the_chat() {
+    // Only characters that everybody may show.
+    let game = std::env::temp_dir().join("bonekit-chat/my-game/characters");
+    for id in ["kirana", "oren", "gupala", "jalak", "naga"] {
+        std::fs::create_dir_all(game.join(id)).unwrap();
+        for file in ["character.toml", "drawing.svg"] {
+            let from = root().join("characters").join(id).join(file);
+            std::fs::copy(from, game.join(id).join(file)).unwrap();
+        }
+    }
+    let folder = game.join("kirana");
+    for (name, size, zoom) in [
+        ("large-chat", vec2(1600.0, 1000.0), 2.0),
+        ("doc-editor-chat", vec2(1440.0, 900.0), 1.5),
+    ] {
+        let mut window = Window::sized(Some(folder.clone()), size, zoom);
+        window
+            .harness
+            .state_mut()
+            .look_for_agents_in(programs(&folder, &["claude-agent-acp", "bonekit"]));
+        window.press("Pose");
+        window.press("attack");
+        window.press("bone an_u");
+        window.harness.state_mut().seek(0.27);
+        tell(
+            &mut window,
+            "strike harder. Wind up further, and let the staff land a little sooner.",
+        );
+        wait_for(&mut window, "Changed by the agent");
+        caught_up(&mut window, &folder);
+        window.picture(name);
+        window.press("Take back");
+    }
+    let mut window = Window::sized(Some(game.clone()), vec2(1600.0, 1000.0), 2.0);
+    window
+        .harness
+        .state_mut()
+        .look_for_agents_in(programs(&folder, &["claude-agent-acp", "bonekit"]));
+    window.run(3);
+    window.settle();
+    window.harness.get_by_label("Who is it?").click();
+    window.run(2);
+    window.picture("doc-editor-start");
+    let words = "A small owl courier with a satchel, round glasses and a scarf that trails behind when it runs. It walks, runs, jumps and pecks.";
+    window.harness.event(Event::Text(words.into()));
+    window.run(3);
+    window.picture("large-make");
+    std::fs::remove_dir_all(game.parent().unwrap().parent().unwrap()).unwrap();
+}

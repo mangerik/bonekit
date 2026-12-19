@@ -150,6 +150,11 @@ impl Changes {
         }
     }
 
+    /// What has no place on the stage, as a person would write it.
+    pub fn others(&self) -> &BTreeSet<String> {
+        &self.others
+    }
+
     pub fn is_empty(&self) -> bool {
         *self == Changes::default()
     }

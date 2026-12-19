@@ -474,6 +474,7 @@ dependencies = [
  "kurbo",
  "libm",
  "rfd",
+ "serde_json",
  "svgtypes",
  "toml",
  "winresource",

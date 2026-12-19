@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "description": "The official library of the Agent Client Protocol for tests/acp.sh, as the agent with which the editor talks",
+  "type": "module",
+  "dependencies": {
+    "@agentclientprotocol/sdk": "2.15.0"
+  }
+}

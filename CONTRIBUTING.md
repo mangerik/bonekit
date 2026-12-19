@@ -60,6 +60,10 @@ On Linux, the official clients of the Model Context Protocol talk to `bonekit mc
 tests/mcp.sh                  # ends in MCP OK
 ```
 
+```sh
+tests/acp.sh                  # the chat of the editor talks to an agent on the official library of the Agent Client Protocol, ends in ACP OK
+```
+
 The editor has a Cargo workspace of its own, so the same three commands run once more inside `editor/`. Its tests use the real window without a screen and leave pictures of it in `editor/target/pictures/`. On Linux they need a Vulkan driver, for example the package `mesa-vulkan-drivers`.
 
 On Linux with Godot:
@@ -87,7 +91,8 @@ The downloads for every system are built only for a version tag, or by hand: `gh
 - **Godot and the editor move alike.** `tests/play/` does the same for single clips. Run `tests/play.sh` after a change to the addon or to an example character, and commit what it writes.
 - **`bonekit look` sees the same on every system.** `tests/look.txt` holds its words and a checksum of its pictures. After a change that is meant, also to an example character, look at the pictures, run `BONEKIT_WRITE=1 cargo test -p bonekit-cli -p bonekit-hints`, and commit what it writes. It holds two films of `tests/films/` as well, which `make.py` there draws. The same command writes `crates/hints/src/examples.txt`, by which `bonekit check` recognises a drawing that was taken from an example. After a change to its painter run `tests/pictures.sh`.
 - **The guide is part of the program.** `bonekit guide` prints `skills/bonekit/SKILL.md` and parts of `docs/guide.md`, cut out by their headings. `cargo test` fails when such a heading is gone, when the skill names a command that does not exist, or when it grows past 1,000 words. After a change to the look of an example, `tools/examples.sh` paints `skills/bonekit/examples.png` again.
-- **No network and no other programs.** `clippy.toml` forbids both in everything that ships, because `bonekit mcp` works for agents. Tests may, and say so at their top.
+- **No network and no other programs.** `clippy.toml` forbids both in everything that ships, because `bonekit mcp` works for agents. Tests may, and say so at their top. One file has an exception: `editor/src/acp.rs` starts the agent that the person has chosen for the chat.
+- **No test talks to a real agent.** The tests of the chat use `editor/examples/stand_in.rs`, which needs no account, and `editor/.cargo/config.toml` hides the agents of your computer from them. What the editor allows an agent to do is in `judge` in `editor/src/acp.rs`; a change to it needs a case in the test beside it.
 - **A film comes from strangers.** Nothing in `crates/cli/src/mp4.rs` and `film.rs` believes a number of the file before it fits, and everything has a limit. A test damages the films of `tests/films/` in some hundred ways; each has to end in a sheet or in a sentence.
 - **The examples get no hints.** They are the standard, so a hint of `bonekit check` about one of them is a false alarm, and `cargo test` fails.
 - **`crates/play` has no engine in it.** It builds for the browser too. `crates/web` is only what a page needs to call it, and `bonekit.js` beside it paints. A change to either runs `tests/player.sh`.

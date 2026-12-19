@@ -9,12 +9,15 @@ Opens a window in which a character plays its movements, and in which its joints
 dragging. It shows every change that another program makes in the files, with a mark on what has changed.
 
   bonekit-editor [<folder>]           a character folder with drawing.svg and character.toml. Nothing is saved before
-                                      you say so, and only character.toml is changed
+                                      you say so, and by hand only character.toml is changed
   bonekit-editor <file.bonekit>       a finished character file, only to watch
   bonekit-editor <folder of folders>  the characters in it, to choose from
   bonekit-editor --version
 
 Without a name it shows the characters of the folder that was used last. A folder or a file can be dropped on the window.
+
+At the right you can talk with an AI agent that is installed on this computer, such as Claude Code. It starts with your
+first message, works in the folder of the character, and what it changes can be taken back.
 
   1, 2, 3                             Watch, Joints, Pose
   Space, arrow keys                   plays and stops, one frame on or back, another clip. In Joints they move the point

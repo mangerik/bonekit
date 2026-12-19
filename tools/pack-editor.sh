@@ -1,23 +1,26 @@
 #!/bin/sh
 # Packs the editor for one system into dist/, after it was built with:
 #   cargo build --release --locked --manifest-path editor/Cargo.toml --target <target>
+#   cargo build --release --locked -p bonekit-cli --target <target>
 #   tools/pack-editor.sh <target> <name of the system>
-# The licences of the letters and the icons go along, as they ask for.
+# The program bonekit lies beside the editor, which gives its tools to an agent in the chat. The licences of the letters
+# and the icons go along, as they ask for.
 cd "$(dirname "$0")/.." || exit 1
 set -e
 built="editor/target/$1/release"
+program="target/$1/release/bonekit"
 mkdir -p dist
 case "$1" in
 *windows*)
-	cp editor/fonts/*.txt "$built/"
-	(cd "$built" && 7z a "$OLDPWD/dist/bonekit-editor-$2.zip" bonekit-editor.exe OFL.txt LUCIDE.txt)
+	cp editor/fonts/*.txt "$program.exe" "$built/"
+	(cd "$built" && 7z a "$OLDPWD/dist/bonekit-editor-$2.zip" bonekit-editor.exe bonekit.exe OFL.txt LUCIDE.txt)
 	;;
 *apple*)
 	version=$(sed -n 's/^version = "\(.*\)"/\1/p' editor/Cargo.toml | head -1)
 	app="$built/Bonekit Editor.app/Contents"
 	rm -rf "$built/Bonekit Editor.app" "$built/icon.iconset"
 	mkdir -p "$app/MacOS" "$app/Resources" "$built/icon.iconset"
-	cp "$built/bonekit-editor" "$app/MacOS/"
+	cp "$built/bonekit-editor" "$program" "$app/MacOS/"
 	cp editor/fonts/*.txt "$app/Resources/"
 	for size in 16 32 128 256; do
 		sips -z $size $size editor/icon/icon.png --out "$built/icon.iconset/icon_${size}x$size.png" >/dev/null
@@ -43,12 +46,13 @@ case "$1" in
 </plist>
 END
 	# Without a certificate. This only seals the folder, or macOS calls it damaged.
+	codesign --force --sign - "$app/MacOS/bonekit"
 	codesign --force --sign - "$built/Bonekit Editor.app"
 	ditto -c -k --keepParent "$built/Bonekit Editor.app" "dist/bonekit-editor-$2.zip"
 	;;
 *)
-	cp editor/fonts/*.txt "$built/"
-	tar -czf "dist/bonekit-editor-$2.tar.gz" -C "$built" bonekit-editor OFL.txt LUCIDE.txt
+	cp editor/fonts/*.txt "$program" "$built/"
+	tar -czf "dist/bonekit-editor-$2.tar.gz" -C "$built" bonekit-editor bonekit OFL.txt LUCIDE.txt
 	;;
 esac
 ls -l dist

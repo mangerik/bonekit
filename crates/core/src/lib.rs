@@ -6,6 +6,7 @@ mod data;
 mod file;
 mod hints;
 mod mesh;
+mod new;
 mod problem;
 mod rig;
 mod svg;
@@ -15,6 +16,7 @@ use std::path::Path;
 use problem::{Log, Source};
 use toml::de::DeTable;
 
+pub use new::{TEMPLATE, make_folder};
 pub use problem::Problem;
 
 /// A finished character file and what went into it.

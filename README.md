@@ -21,6 +21,7 @@ Vector characters that move, for **Godot 4**. You draw a character as SVG and ma
 | **Made for games** | Sixteen functions and thirteen signals to control a character from a script |
 | **Your drawing program** | Reads SVG from Inkscape, Figma and others, without editing the file by hand |
 | **An editor** | A program of its own plays every movement without Godot. Joints, poses, keys and timing are set by dragging, and the data file stays pleasant to write by hand |
+| **A chat with your agent** | In the editor you say what should change, and the AI agent on your own computer does it. Every change is shown, and can be taken back |
 | **See changes at once** | `bonekit watch` builds after every save, and Godot shows the new character by itself |
 | **Pictures without Godot** | `bonekit look` paints every movement on one sheet, or one clip moment by moment, in less than half a second |
 | **A movement from a film** | `bonekit look jump.mp4` cuts a film into moments with their seconds, so that an agent can imitate it |
@@ -155,6 +156,8 @@ Agents that speak the Model Context Protocol (MCP) can also be connected, so tha
 
 Then say what you want: *Make a new character, a fox with a scarf.* The agent gets five tools, `guide`, `new`, `check`, `look` and `build`. They work in this folder only, use no network and start no other program. `bonekit mcp --help` has the form that many other programs use.
 
+[The editor](docs/guide.md#talking-with-your-agent) has a chat that does all of this by itself with the agent on your computer.
+
 Without MCP it works with every agent that can run a command. In a folder made by `bonekit new` the agent finds the way to the guide by itself, because most agents read the `AGENTS.md` in it. The better an agent sees and draws, the better the character; one that cannot see pictures needs you to look at the result. The same text is in [skills/bonekit](skills/bonekit/SKILL.md), in the form that agents know as a skill.
 
 ## Control it from a script
@@ -226,7 +229,7 @@ Building the program needs [Rust](https://rustup.rs) 1.89 or newer:
 
 ```sh
 cargo install --path crates/cli    # installs your own bonekit
-cargo install --path editor        # installs your own bonekit-editor, needs Rust 1.95
+cargo install --path editor        # installs your own bonekit-editor, needs Rust 1.95. Its chat uses the bonekit above
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test

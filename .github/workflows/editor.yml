@@ -12,6 +12,8 @@ on:
       - .github/workflows/editor.yml
       - crates/**
       - editor/**
+      - tests/acp.sh
+      - tests/acp/**
       - tests/browser.mjs
       - tests/moments.json
       - tests/pictures.*
@@ -83,6 +85,9 @@ jobs:
         if: runner.os == 'Linux'
         with:
           node-version: 24
+      - name: Let the chat talk to an agent on the official library
+        if: runner.os == 'Linux'
+        run: tests/acp.sh
       - name: Check the player for web pages
         if: runner.os == 'Linux'
         run: |

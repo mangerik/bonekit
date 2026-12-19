@@ -127,7 +127,7 @@ Tell the agent to run `bonekit guide` first and to follow it. It gets the way of
 - They use no network and start no other program. They read `drawing.svg`, `character.toml` and films that lie in the folder, and write only new character folders and `.bonekit` files.
 - The agent writes the two files with its own tools. One that cannot write files needs another program around it.
 
-You can work on the same character meanwhile. The [editor](#the-editor) shows every change of the agent within a moment, marks it, and copies what you point at as a line for the agent, see [Working with an agent](#working-with-an-agent).
+You can work on the same character meanwhile. The [editor](#the-editor) shows every change of the agent within a moment, marks it, and copies what you point at as a line for the agent, see [Working with another agent](#working-with-another-agent).
 
 ## The editor
 
@@ -135,7 +135,7 @@ A program of its own that plays a character without Godot, and in which you set 
 
 ![The editor with Kirana](media/editor.webp)
 
-It comes with the first release after 0.1.0-alpha.3, on the [releases page](https://github.com/mangerik/bonekit/releases) as `bonekit-editor-` and the name of your system. Until then build it from this repository, with Rust 1.95 or newer: `cargo install --path editor`. Then open a character folder:
+It comes with the first release after 0.1.0-alpha.3, on the [releases page](https://github.com/mangerik/bonekit/releases) as `bonekit-editor-` and the name of your system. Until then build it from this repository, with Rust 1.95 or newer: `cargo install --path editor`, and `cargo install --path crates/cli` for the tools that an agent in it gets. Then open a character folder:
 
 ```sh
 bonekit-editor hero
@@ -144,6 +144,8 @@ bonekit-editor hero
 Without a name, or with a folder that holds several characters, it begins with their pictures. Press one to open it.
 
 ![The characters of a folder](media/editor-start.webp)
+
+**Make a character**, above them, makes a new one from words, if you have an agent on your computer: say who it is, give it a name, press *Make it*, and watch. [Talking with your agent](#talking-with-your-agent) says what an agent is.
 
 The one that was opened last comes first, with a yellow edge. On the left are the folders you used before. New characters and changes appear by themselves, also those an agent makes meanwhile. The yellow sign at the upper left of an open character leads back. You can also drop a folder on the window, or a finished `.bonekit` file.
 
@@ -160,7 +162,7 @@ The one that was opened last comes first, with a yellow edge. On the left are th
 | In the middle | The character as Godot draws it, with swinging hair, steps, blinks and slashes. The rulers count in the units of `drawing.svg`, and the place of the pointer stands at the bottom |
 | *Shown on the stage* | Switches for the box that an attack hits, the box that touches walls, the ground, and the pose of the key before. A box that hits right now is filled |
 | Below it | The timeline of the clip. Each row is one channel with its value, in groups that fold: the body, each arm, the legs, hair and cloth, the face, and what is shown. Pictures of an effect stand below them. Filled diamonds are keys from your `character.toml`, hollow ones come with the body type. Waves have a line and no keys. Red is the time in which an attack hits |
-| On the right | The numbers of what you have in hand, and what helps [your agent](#working-with-an-agent) |
+| On the right | The numbers of what you have in hand, and below them the chat with [your agent](#talking-with-your-agent) |
 | At the bottom | What `bonekit check` says: whether the character is fine, how many mistakes it has, and its hints. Press the hints to read them |
 
 | Mouse and keys | |
@@ -255,9 +257,49 @@ The editor changes only the numbers you moved. Comments, order and spaces of `ch
 
 **To the game** asks for a folder in your Godot project. From then on every save also builds the character into it, as `bonekit build hero -o mygame/characters` does, and an open Godot editor shows it by itself. The editor remembers the folder for each character.
 
-### Working with an agent
+### Talking with your agent
+
+![A strike that the agent has changed](media/editor-chat.webp)
+
+An agent is a program with an AI that works for you, on your own account with its maker. If one is installed on your computer, you can talk with it at the right of the editor. Say what should change and press Enter. It reads the character, changes the two files, looks at the result, and you see every step and every change at once. Shift+Enter begins a new line.
+
+**What you need.** Bonekit brings no agent, installs none, and asks for no password. The editor finds the ones that are there:
+
+| Agent | What it needs |
+|---|---|
+| Claude Code, Codex | One more program each, because they do not speak the [Agent Client Protocol](https://agentclientprotocol.com) themselves: `npm install -g @agentclientprotocol/claude-agent-acp` or `npm install -g @agentclientprotocol/codex-acp`. The panel shows the line if it is missing |
+| opencode, Gemini CLI, Antigravity, GitHub Copilot, Cursor, goose | Nothing else |
+| Any other that speaks the protocol, version 1 | Press the name at the top of the panel, then *Choose a program*, and write the line that starts it |
+
+Only Claude Code has been tried so far. The others are started as the official list of the protocol says. Sign in to your agent in a terminal first. With more than one, press the name at the top of the panel and choose; the editor remembers it.
+
+| In the panel | |
+|---|---|
+| The signs above the field | What is in view and in hand: clip, limb, second. This goes along with your message as one line, so "this arm" is enough. Press them to leave it out |
+| *Looked at attack* | The agent has looked at these moments. Press one to see it on the stage |
+| *Changed by the agent* | What your message has changed: which layers of which clip, joints, parts. The editor knows the layer and not the single key. *Before* shows the character as it was, *Take back* puts both files back, *Keep* closes the card |
+| The square | Stops the agent. What it has changed until then stays, and can be taken back too |
+| The name at the top | Another agent, a new chat, and the rules for commands |
+
+Changes of yours that are not saved are saved when you send, because the agent reads the files and not the window. Undo takes back the text of `character.toml` as always; only *Take back* also puts back the drawing.
+
+**What the agent may do.** When it asks, the editor answers for you:
+
+| The agent wants to | The editor |
+|---|---|
+| Use the tools of Bonekit, read in the folder of the character, or change `drawing.svg` or `character.toml` | Allows it |
+| Change something outside the folder, or run a command | Refuses it, and says so. Under the name at the top you can be asked about each command instead |
+| Anything else | Asks you |
+
+Not every agent asks before it does something. It runs on your computer with your rights, exactly as in a terminal. These rules are no fence. The settings of an agent that lie in the folder of a character are ignored for Claude Code; for the others, look into a folder that you got from somebody else before you start an agent in it.
+
+**Where your words go.** To the maker of your agent: your words, and the files of this character. Bonekit sends nothing itself and gets nothing of it. What a message costs is shown if the agent says so. The agent keeps the conversation, the editor does not.
+
+### Working with another agent
 
 ![What another program changed, marked in blue](media/editor-agent.webp)
+
+You can also work with an agent that runs somewhere else, in a terminal or in an app.
 
 **Point at something.** Press **Copy for the agent**, or Shift+Cmd+C on a Mac and Ctrl+Shift+C elsewhere. One line about what is in view and in hand goes to the clipboard. Paste it into the chat of any agent and say what you want:
 
@@ -267,9 +309,9 @@ hero, [attack] at 0.22 s, bone an_l: -62 degrees, character.toml line 214
 
 In **Pose** it names the clip, the second, and the limb or the face that you have chosen, with its values. In **Joints** it names the chosen point and where it lies in the drawing, in **Watch** the clip and the second. It also says when something is only built in, and when your change is not saved yet, because the agent reads the file and not the window.
 
-**See what it did.** What another program changed is marked in blue: a ring around parts and points, a dot on the rows of the timeline and on the clips at the left. The panel *For your agent* names it all, and shows the line that would be copied. The marks stay while you go from clip to clip and from mode to mode. They go when you press something on the stage, in the timeline or among the numbers. Several changes in a row count as one.
+**See what it did.** What another program changed is marked in blue: a ring around parts and points, a dot on the rows of the timeline and on the clips at the left. A card in the chat names it all. The marks stay while you go from clip to clip and from mode to mode. They go when you press something on the stage, in the timeline or among the numbers. Several changes in a row count as one.
 
-A change from outside is one step to undo. The editor never writes by itself, so save before you ask the agent to go on.
+A change from outside is one step to undo. The editor never writes by itself, so save before you ask an agent outside the editor to go on.
 
 ### What stays in the text file
 

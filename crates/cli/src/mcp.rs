@@ -287,7 +287,7 @@ impl Server {
     fn begin(&self, given: Value) -> Result<Value, String> {
         let ask: Folder = read(given)?;
         let folder = self.inside(&ask.folder)?;
-        crate::make(&folder)?;
+        bonekit_core::make_folder(&folder)?;
         Ok(said(
             &format!(
                 "made {0}: drawing.svg is the character, character.toml its joints and movements. It moves already: look at {0}",

@@ -1,0 +1,205 @@
+//! The window without a screen, used the way a person uses it.
+#![allow(dead_code, reason = "each test program uses its part of it")]
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use bonekit_editor::App;
+use eframe::egui::{Event, Key, Modifiers, OutputCommand, Pos2, Rect, Vec2, pos2, vec2};
+use eframe::{egui_wgpu, wgpu};
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+
+pub fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
+}
+
+pub struct Window {
+    pub harness: Harness<'static, App>,
+    device: wgpu::Device,
+}
+
+impl Window {
+    pub fn open(path: Option<PathBuf>) -> Window {
+        Window::sized(path, vec2(1440.0, 900.0), 1.0)
+    }
+
+    pub fn sized(path: Option<PathBuf>, size: Vec2, zoom: f32) -> Window {
+        let setup = egui_kittest::wgpu::default_wgpu_setup();
+        let options = egui_wgpu::RendererOptions::PREDICTABLE;
+        let state = egui_kittest::wgpu::create_render_state(setup, options);
+        let device = state.device.clone();
+        let painter = egui_kittest::wgpu::WgpuTestRenderer::from_render_state(state);
+        let mut harness = Harness::builder()
+            .with_size(size)
+            .with_pixels_per_point(zoom)
+            .with_step_dt(1.0 / 60.0)
+            .renderer(painter)
+            .build_eframe(|cc| App::new(cc, path).unwrap());
+        harness.step();
+        let mut window = Window { harness, device };
+        window.settle();
+        window
+    }
+
+    /// A screen sets the pace of a window. Here nothing does, and a computer without a graphics card would fall behind
+    /// by hundreds of pictures.
+    pub fn run(&mut self, frames: usize) {
+        for _ in 0..frames {
+            self.harness.step();
+            let wait = wgpu::PollType::wait_indefinitely();
+            self.device.poll(wait).expect("the pictures get painted");
+        }
+    }
+
+    /// Runs until the character is compiled and all pictures are painted.
+    pub fn settle(&mut self) {
+        let start = Instant::now();
+        loop {
+            self.run(1);
+            if self.harness.state().settled() {
+                break;
+            }
+            assert!(start.elapsed() < Duration::from_secs(60), "it never ends");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        self.run(1);
+    }
+
+    pub fn press(&mut self, name: &str) {
+        self.harness.get_by_label(name).scroll_to_me();
+        self.run(20);
+        self.harness.get_by_label(name).click();
+        self.run(3);
+    }
+
+    pub fn key(&mut self, key: Key) {
+        self.harness.key_press(key);
+        self.run(3);
+    }
+
+    pub fn command(&mut self, modifiers: Modifiers, key: Key) {
+        self.harness.key_press_modifiers(modifiers, key);
+        self.settle();
+    }
+
+    /// Where a point of character.toml is.
+    pub fn spot(&self, joint: &str) -> Pos2 {
+        let window = Rect::from_min_size(pos2(0.0, 0.0), vec2(1440.0, 900.0));
+        let spot = self.harness.state().spot(joint, window);
+        spot.unwrap_or_else(|| panic!("no point {joint}"))
+    }
+
+    /// Where a limb can be taken.
+    pub fn limb(&self, name: &str) -> Pos2 {
+        let window = Rect::from_min_size(pos2(0.0, 0.0), vec2(1440.0, 900.0));
+        let spot = self.harness.state().limb(name, window);
+        spot.unwrap_or_else(|| panic!("no limb {name}"))
+    }
+
+    /// Takes something with the pointer and moves it, in steps as a hand does, without letting go.
+    pub fn pull(&mut self, from: Pos2, by: Vec2) {
+        self.harness.hover_at(from);
+        self.run(1);
+        self.harness.drag_at(from);
+        self.run(1);
+        for i in 1..=8 {
+            self.harness.hover_at(from + by * i as f32 / 8.0);
+            self.run(1);
+        }
+    }
+
+    pub fn release(&mut self, at: Pos2) {
+        self.harness.drop_at(at);
+        self.settle();
+    }
+
+    /// What the last frame put on the clipboard.
+    pub fn copied(&self) -> Option<String> {
+        let commands = &self.harness.output().platform_output.commands;
+        commands.iter().find_map(|c| match c {
+            OutputCommand::CopyText(text) => Some(text.clone()),
+            _ => None,
+        })
+    }
+
+    /// Presses the keys for it and gives the line.
+    pub fn for_agent(&mut self) -> String {
+        // Only the press, because letting go is a frame of its own, with an empty clipboard.
+        self.harness.event(Event::Key {
+            key: Key::C,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::COMMAND | Modifiers::SHIFT,
+        });
+        self.run(1);
+        self.copied().expect("the line is on the clipboard")
+    }
+
+    /// Runs until something is so, because files are looked at only now and then.
+    #[track_caller]
+    pub fn until(&mut self, done: impl Fn(&App) -> bool) {
+        let start = Instant::now();
+        while !done(self.harness.state()) {
+            assert!(
+                start.elapsed() < Duration::from_secs(20),
+                "it was not noticed"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+            self.run(1);
+        }
+        self.settle();
+    }
+
+    pub fn text(&self) -> String {
+        self.harness.state().document().unwrap().text.clone()
+    }
+
+    pub fn playing(&self) -> (String, f64) {
+        let (name, second) = self.harness.state().playing().unwrap();
+        (name.to_string(), second)
+    }
+
+    pub fn picture(&mut self, name: &str) {
+        let folder = root().join("editor/target/pictures");
+        std::fs::create_dir_all(&folder).unwrap();
+        let picture = self.harness.render().unwrap();
+        picture.save(folder.join(format!("{name}.png"))).unwrap();
+    }
+}
+
+/// A folder of its own for a test that changes files.
+pub fn copy_of(id: &str, test: &str) -> PathBuf {
+    let folder = format!("bonekit-editor-{}-{test}", std::process::id());
+    let folder = std::env::temp_dir().join(folder).join(id);
+    std::fs::create_dir_all(&folder).unwrap();
+    for file in ["character.toml", "drawing.svg"] {
+        let from = root().join("characters").join(id).join(file);
+        std::fs::copy(from, folder.join(file)).unwrap();
+    }
+    folder
+}
+
+/// The stand-in, which `cargo test` builds beside the tests.
+pub fn stand_in() -> PathBuf {
+    let own = std::env::current_exe().unwrap();
+    let name = format!("stand_in{}", std::env::consts::EXE_SUFFIX);
+    let mut files = own.ancestors().map(|a| a.join("examples").join(&name));
+    let file = files.find(|f| f.is_file());
+    file.expect("cargo build --examples makes the stand-in")
+}
+
+/// A folder with programs of these names, all of them the stand-in.
+pub fn programs(folder: &Path, names: &[&str]) -> Vec<PathBuf> {
+    let place = folder.parent().unwrap().join("programs");
+    std::fs::create_dir_all(&place).unwrap();
+    for name in names {
+        std::fs::copy(
+            stand_in(),
+            place.join(format!("{name}{}", std::env::consts::EXE_SUFFIX)),
+        )
+        .unwrap();
+    }
+    vec![place]
+}

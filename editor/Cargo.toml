@@ -21,6 +21,7 @@ image = { version = "0.25.10", default-features = false, features = ["png"] }
 kurbo = { version = "0.13.2", default-features = false, features = ["libm"] }
 libm = "0.2.16"
 rfd = { version = "0.18.0", default-features = false, features = ["wayland", "xdg-portal"] }
+serde_json = "1.0.157"
 # Only so that svgtypes agrees with the kurbo that comes with the window library.
 svgtypes = { version = "0.16.2", default-features = false, features = ["std"] }
 toml = { version = "1.2.3", default-features = false, features = ["parse", "preserve_order", "serde", "std"] }

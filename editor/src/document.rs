@@ -109,6 +109,8 @@ pub struct Document {
     before_news: Option<[String; 2]>,
     /// What somebody else changed since the person here last took something in hand.
     pub(crate) news: Changes,
+    /// Both files as they were at another time, while somebody looks at that.
+    before: Option<[String; 2]>,
     built: Option<Built>,
     seen: [Stamp; 2],
     taken: [Stamp; 2],
@@ -156,6 +158,7 @@ impl Document {
             notice: None,
             before_news: None,
             news: Changes::default(),
+            before: None,
             built: None,
             seen: [None; 2],
             taken: [None; 2],
@@ -270,8 +273,46 @@ impl Document {
 
     fn compile(&mut self) {
         self.revision += 1;
-        self.worker
-            .compile(&self.path, &self.name, &self.text, &self.drawing);
+        let [text, drawing] = match &self.before {
+            Some(before) => before.each_ref(),
+            None => [&self.text, &self.drawing],
+        };
+        self.worker.compile(&self.path, &self.name, text, drawing);
+    }
+
+    /// Shows the character as it was with these two files, and with None as it is. Nothing changes by it.
+    pub fn look_back(&mut self, files: Option<[String; 2]>) {
+        if self.before != files {
+            self.before = files;
+            self.compile();
+        }
+    }
+
+    pub fn looks_back(&self) -> bool {
+        self.before.is_some()
+    }
+
+    /// Writes both files, for taking back what an agent has done. The text before it is one step to undo.
+    pub fn restore(&mut self, files: &[String; 2]) -> Result<(), String> {
+        for (name, text) in FILES.iter().zip(files).rev() {
+            bonekit_core::replace_file(&self.path.join(name), text.as_bytes())
+                .map_err(|e| format!("{name} cannot be written: {e}"))?;
+        }
+        self.end_gesture();
+        self.forget_news();
+        let [text, drawing] = files.clone();
+        self.clash = None;
+        self.drawing = drawing;
+        self.saved = text.clone();
+        if text != self.text {
+            self.change(text);
+        }
+        // These changes of the files are not news.
+        self.seen = self.stamps();
+        self.taken = self.seen;
+        self.before = None;
+        self.compile();
+        Ok(())
     }
 
     /// Whether there are changes that the disk does not have.
@@ -298,7 +339,7 @@ impl Document {
 
     /// Whether the character on the stage is made from the text as it is now.
     pub fn current(&self) -> bool {
-        self.worker.waiting == 0
+        self.worker.waiting == 0 && !self.looks_back()
     }
 
     /// The names that the section of a clip has in the file.
@@ -321,6 +362,7 @@ impl Document {
             return;
         }
         self.forget_news();
+        self.before = None;
         if self.gesture {
             self.text = text;
         } else {
@@ -357,6 +399,7 @@ impl Document {
     pub fn undo(&mut self) {
         self.end_gesture();
         self.forget_news();
+        self.before = None;
         if let Some(text) = self.past.pop() {
             self.future.push(std::mem::replace(&mut self.text, text));
             self.compile();
@@ -366,6 +409,7 @@ impl Document {
     pub fn redo(&mut self) {
         self.end_gesture();
         self.forget_news();
+        self.before = None;
         if let Some(text) = self.future.pop() {
             self.past.push(std::mem::replace(&mut self.text, text));
             self.compile();

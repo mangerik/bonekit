@@ -1,0 +1,617 @@
+//! The Agent Client Protocol, version 1: one JSON message per line on stdin and stdout of the agent. Written by hand,
+//! because only a few messages are needed, see docs/agent-chat-design.md. `tests/acp.sh` holds it against the official
+//! library.
+//!
+//! This is the only file in which anything of Bonekit starts another program: the agent that the person has chosen.
+
+#![expect(
+    clippy::disallowed_types,
+    reason = "a chat with an agent has to start the agent"
+)]
+
+use std::ffi::OsString;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use eframe::egui;
+use serde_json::{Value, json};
+
+use crate::agents::Agent;
+
+/// How long an agent may take to end by itself.
+const PATIENCE: Duration = Duration::from_millis(1500);
+/// Kept of what an agent writes beside the protocol, to say why it ended.
+const LAST_WORDS: usize = 4000;
+
+/// What comes from the agent.
+pub enum Got {
+    Message(Value),
+    /// It has ended, or closed its mouth.
+    Over,
+}
+
+/// An agent that runs, and the lines between it and the editor.
+pub struct Wire {
+    child: Option<Child>,
+    out: Option<Sender<String>>,
+    inbox: Receiver<Got>,
+    said: Arc<Mutex<Vec<u8>>>,
+}
+
+impl Wire {
+    /// `path` is the search path that the agent gets.
+    pub fn start(
+        agent: &Agent,
+        folder: &Path,
+        path: OsString,
+        ctx: &egui::Context,
+    ) -> Result<Wire, String> {
+        let mut command = Command::new(&agent.program);
+        command
+            .args(&agent.arguments)
+            .current_dir(folder)
+            .env("PATH", path)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        // With everything that it starts it is one group, so that it can be ended with all of them.
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut command, NO_WINDOW);
+        let failed = |e| format!("{} cannot be started: {e}", agent.program.display());
+        let mut child = command.spawn().map_err(failed)?;
+        let (input, output) = (child.stdin.take(), child.stdout.take());
+        let errors = child.stderr.take();
+        let (out, lines) = channel::<String>();
+        std::thread::spawn(move || {
+            let mut input = input.expect("it was asked for");
+            for line in lines {
+                let sent = input
+                    .write_all(line.as_bytes())
+                    .and_then(|()| input.flush());
+                if sent.is_err() {
+                    return;
+                }
+            }
+        });
+        let (post, inbox) = channel();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let output = BufReader::new(output.expect("it was asked for"));
+            for line in output.split(b'\n').map_while(Result::ok) {
+                // What is no message is none of ours: some agents greet on stdout.
+                if let Ok(message @ Value::Object(_)) = serde_json::from_slice(&line) {
+                    if post.send(Got::Message(message)).is_err() {
+                        return;
+                    }
+                    ctx.request_repaint();
+                }
+            }
+            let _ = post.send(Got::Over);
+            ctx.request_repaint();
+        });
+        let said = Arc::new(Mutex::new(vec![]));
+        let keep = said.clone();
+        std::thread::spawn(move || {
+            let (mut errors, mut some) = (errors.expect("it was asked for"), [0; 1024]);
+            while let Ok(n @ 1..) = errors.read(&mut some) {
+                let mut keep = keep.lock().expect("nobody fails while holding it");
+                keep.extend(&some[..n]);
+                let old = keep.len().saturating_sub(LAST_WORDS);
+                keep.drain(..old);
+            }
+        });
+        Ok(Wire {
+            child: Some(child),
+            out: Some(out),
+            inbox,
+            said,
+        })
+    }
+
+    pub fn send(&self, mut message: Value) {
+        message["jsonrpc"] = "2.0".into();
+        if let Some(out) = &self.out {
+            // When it has ended, the inbox says so.
+            let _ = out.send(format!("{message}\n"));
+        }
+    }
+
+    pub fn next(&self) -> Option<Got> {
+        self.inbox.try_recv().ok()
+    }
+
+    /// The last line of what it wrote beside the protocol. Without addresses of mail: an agent may name its account.
+    pub fn last_words(&self) -> String {
+        let said = self.said.lock().expect("nobody fails while holding it");
+        let text = String::from_utf8_lossy(&said);
+        let last = text.lines().rev().find(|l| !l.trim().is_empty());
+        let last = clean(last.unwrap_or_default());
+        let words = last
+            .split_whitespace()
+            .map(|w| if is_mail(w) { "..." } else { w });
+        let line = words.collect::<Vec<_>>().join(" ");
+        line.chars().take(300).collect()
+    }
+
+    /// Ends the agent before this returns, for the moment in which the editor itself ends.
+    pub fn end(&mut self) {
+        // The end of its input is how an agent hears goodbye.
+        self.out = None;
+        if let Some(child) = self.child.take() {
+            end(child);
+        }
+    }
+}
+
+impl Drop for Wire {
+    fn drop(&mut self) {
+        self.out = None;
+        if let Some(child) = self.child.take() {
+            std::thread::spawn(move || end(child));
+        }
+    }
+}
+
+/// CREATE_NO_WINDOW: no console flashes up.
+#[cfg(windows)]
+const NO_WINDOW: u32 = 0x0800_0000;
+
+fn end(mut child: Child) {
+    let start = Instant::now();
+    let mut gone = false;
+    while !gone && start.elapsed() < PATIENCE {
+        gone = !matches!(child.try_wait(), Ok(None));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    // Also when it is gone itself: what it has started may still be there.
+    #[cfg(unix)]
+    let mut stop = {
+        let mut stop = Command::new("/bin/kill");
+        stop.args(["-KILL", "--", &format!("-{}", child.id())]);
+        stop
+    };
+    #[cfg(windows)]
+    let mut stop = {
+        let mut stop = Command::new("taskkill");
+        stop.args(["/T", "/F", "/PID", &child.id().to_string()]);
+        std::os::windows::process::CommandExt::creation_flags(&mut stop, NO_WINDOW);
+        stop
+    };
+    let _ = stop
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+fn is_mail(word: &str) -> bool {
+    let fits = |c: char| c.is_alphanumeric() || "._%+-".contains(c);
+    word.split_once('@')
+        .is_some_and(|(name, rest)| name.ends_with(fits) && rest.contains('.'))
+}
+
+/// Without signs that nobody can see: they could make a path or a command look like another one.
+pub fn clean(text: &str) -> String {
+    let hidden = |c: char| {
+        c.is_control() && c != '\n' && c != '\t'
+            || matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}' | '\u{feff}' | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}')
+    };
+    text.chars().filter(|c| !hidden(*c)).collect()
+}
+
+/// A path as other programs read it: Windows writes `\\?\` before one that was looked up.
+pub fn plain(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) if cfg!(windows) && !rest.starts_with("UNC") => rest.into(),
+        _ => path.into(),
+    }
+}
+
+pub fn hello() -> Value {
+    json!({
+        "protocolVersion": 1,
+        // It offers neither files nor a terminal: the agent has its own, and the editor sees what changes on the disk.
+        "clientCapabilities": { "fs": { "readTextFile": false, "writeTextFile": false }, "terminal": false },
+        "clientInfo": { "name": "bonekit-editor", "title": "Bonekit", "version": env!("CARGO_PKG_VERSION") },
+    })
+}
+
+/// What the agent hears before the first message.
+pub fn intro(commands: bool) -> String {
+    let shell = match commands {
+        true => "The person is asked about every command, so use one only if nothing else does it.",
+        false => {
+            "You have no shell here, every command is refused; your own file tools and the tools of bonekit are enough."
+        }
+    };
+    format!(
+        "You are talking with a person inside the Bonekit editor, a program that shows one character and loads its files \
+         again whenever they change. The person sees every change at once, so answer in one to three short sentences, in \
+         the language of the person, and do not describe files. Work only in this folder, which holds drawing.svg and \
+         character.toml of the character; call the tools of bonekit with the folder \".\". {shell} A line in [brackets] \
+         at the end of a message comes from the editor and says what the person has in view and in hand."
+    )
+}
+
+/// The folder, the tools of Bonekit for it, and the words before the first message if the agent has a place for them.
+pub fn session(folder: &Path, bonekit: &Path, intro: Option<&str>, commands: bool) -> Value {
+    let folder = plain(folder);
+    let mut out = json!({
+        "cwd": folder,
+        "mcpServers": [{
+            "name": "bonekit",
+            "command": plain(bonekit),
+            "args": ["mcp", folder],
+            "env": [],
+        }],
+    });
+    if let Some(intro) = intro {
+        let text = json!([{ "type": "text", "text": intro }]);
+        out["systemPrompt"] = json!({ "mode": "append", "content": text });
+    }
+    // Read by the adapter of Claude Code only. Files in the folder of a character may come from a stranger, so its
+    // settings do not count: they could start programs. Without a shell there is nothing to refuse.
+    let mut options = json!({ "settingSources": ["user"], "strictMcpConfig": true });
+    if !commands {
+        options["disallowedTools"] = json!(["Bash", "PowerShell"]);
+    }
+    out["_meta"] = json!({ "claudeCode": { "options": options } });
+    out
+}
+
+/// What an agent does, put together from the messages about it.
+#[derive(Clone, Debug, Default)]
+pub struct Tool {
+    pub id: String,
+    /// What it calls the tool, if it says so.
+    pub name: String,
+    pub title: String,
+    pub kind: String,
+    pub status: String,
+    pub places: Vec<String>,
+    pub input: Value,
+    pub content: Vec<Value>,
+}
+
+impl Tool {
+    /// Each message says only what is new.
+    pub fn learn(&mut self, news: &Value) {
+        let text = |name: &str| news.get(name).and_then(Value::as_str).map(clean);
+        let own = news
+            .pointer("/_meta/claudeCode/toolName")
+            .and_then(Value::as_str);
+        let name = text("name").or(own.map(clean));
+        for (here, new) in [
+            (&mut self.id, text("toolCallId")),
+            (&mut self.name, name),
+            (&mut self.title, text("title")),
+            (&mut self.kind, text("kind")),
+            (&mut self.status, text("status")),
+        ] {
+            if let Some(new) = new {
+                *here = new;
+            }
+        }
+        if let Some(places) = news.get("locations").and_then(Value::as_array) {
+            let paths = places.iter().filter_map(|p| p.get("path")?.as_str());
+            self.places = paths.map(String::from).collect();
+        }
+        if let Some(input) = news.get("rawInput").filter(|i| !i.is_null()) {
+            self.input = input.clone();
+        }
+        if let Some(content) = news.get("content").and_then(Value::as_array) {
+            self.content = content.clone();
+        }
+    }
+
+    /// Which tool of Bonekit it is. Only its name counts: a title may hold anything.
+    pub fn own(&self) -> Option<&'static str> {
+        let ways = [
+            "mcp__bonekit__",
+            "mcp_bonekit_",
+            "bonekit__",
+            "bonekit_",
+            "bonekit/",
+            "bonekit.",
+            "bonekit:",
+        ];
+        let name = ways.iter().find_map(|w| self.name.strip_prefix(w))?;
+        ["guide", "new", "check", "look", "build"]
+            .into_iter()
+            .find(|t| *t == name)
+    }
+
+    /// The whole command, if it wants to run one.
+    pub fn command(&self) -> Option<String> {
+        let command = self.input.get("command").map(|c| match c {
+            Value::String(line) => line.clone(),
+            Value::Array(words) => {
+                let words = words
+                    .iter()
+                    .map(|w| w.as_str().map_or(w.to_string(), String::from));
+                words.collect::<Vec<_>>().join(" ")
+            }
+            other => other.to_string(),
+        });
+        match (command, &self.kind[..]) {
+            (Some(command), _) => Some(clean(&command)),
+            (None, "execute") => Some(self.title.clone()),
+            _ => None,
+        }
+    }
+
+    /// Every place that it names, also those of its changes.
+    pub fn all_places(&self) -> Vec<&str> {
+        let changes = self.content.iter().filter(|c| c["type"] == "diff");
+        let changes = changes.filter_map(|c| c["path"].as_str());
+        let named = ["file_path", "path", "abs_path"]
+            .iter()
+            .filter_map(|n| self.input.get(n)?.as_str());
+        let mut out: Vec<&str> = self
+            .places
+            .iter()
+            .map(|p| &p[..])
+            .chain(changes)
+            .chain(named)
+            .collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    /// The texts and the pictures that came back.
+    pub fn texts(&self) -> impl Iterator<Item = &str> {
+        self.content
+            .iter()
+            .filter_map(|c| c.pointer("/content/text")?.as_str())
+    }
+
+    pub fn pictures(&self) -> impl Iterator<Item = &str> {
+        self.content
+            .iter()
+            .filter(|c| c["content"]["type"] == "image")
+            .filter_map(|c| c["content"]["data"].as_str())
+    }
+}
+
+/// What happens when an agent asks whether it may.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Verdict {
+    Allow,
+    /// With the reason, as it stands in the chat.
+    Refuse(String),
+    /// The person decides.
+    Ask,
+}
+
+/// The rules of docs/agent-chat-design.md, part 4. They hold only for an agent that asks.
+pub fn judge(tool: &Tool, folder: &Path, commands: bool) -> Verdict {
+    let refuse = |text: &str| Verdict::Refuse(text.into());
+    if let Some(command) = tool.command() {
+        return match commands {
+            true => Verdict::Ask,
+            false => Verdict::Refuse(format!("wanted to run a command: {command}")),
+        };
+    }
+    if tool.own().is_some() {
+        return Verdict::Allow;
+    }
+    let places: Vec<(&str, Option<PathBuf>)> = tool
+        .all_places()
+        .into_iter()
+        .map(|p| (p, inside(folder, p)))
+        .collect();
+    let out = places.iter().find(|p| p.1.is_none()).map(|p| clean(p.0));
+    match (&tool.kind[..], out) {
+        // It would ask for a mode in which it asks no more.
+        ("switch_mode", _) => refuse("wanted to decide by itself from now on"),
+        ("edit" | "delete" | "move", Some(place)) => Verdict::Refuse(format!(
+            "wanted to change something outside this folder: {place}"
+        )),
+        // Only these two can be taken back.
+        ("edit", None)
+            if !places.is_empty() && places.iter().all(|p| is_file_of_character(&p.1)) =>
+        {
+            Verdict::Allow
+        }
+        ("read" | "search", None) if !places.is_empty() => Verdict::Allow,
+        _ => Verdict::Ask,
+    }
+}
+
+fn is_file_of_character(place: &Option<PathBuf>) -> bool {
+    let files = ["character.toml", "drawing.svg"].map(Path::new);
+    place.as_deref().is_some_and(|p| files.contains(&p))
+}
+
+/// A path as seen from the folder, with every link in it followed. None if it leads out.
+fn inside(folder: &Path, path: &str) -> Option<PathBuf> {
+    let root = folder.canonicalize().ok()?;
+    let whole = root.join(path);
+    // What does not exist yet has no links to follow. Its nearest folder that does exist decides.
+    let (mut there, mut missing) = (whole.as_path(), vec![]);
+    let real = loop {
+        match there.canonicalize() {
+            Ok(real) => break real,
+            // A link to nothing: whatever is made there would be made where it points.
+            Err(_) if there.symlink_metadata().is_ok() => return None,
+            Err(_) => {
+                // There is no name if it ends in "..".
+                missing.push(there.file_name()?);
+                there = there.parent()?;
+            }
+        }
+    };
+    let within = real.strip_prefix(&root).ok()?;
+    Some(within.iter().chain(missing.into_iter().rev()).collect())
+}
+
+/// The answer to a question of the agent. Never more than once, whatever else it offers.
+pub fn answer(id: &Value, options: &Value, allow: bool) -> Value {
+    let wanted = if allow { "allow_once" } else { "reject_once" };
+    let mut options = options.as_array().into_iter().flatten();
+    let pick = options.find(|o| o["kind"] == wanted);
+    let outcome = match pick {
+        Some(option) => json!({ "outcome": "selected", "optionId": option["optionId"] }),
+        None => json!({ "outcome": "cancelled" }),
+    };
+    json!({ "id": id, "result": { "outcome": outcome } })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tool(news: Value) -> Tool {
+        let mut tool = Tool::default();
+        tool.learn(&news);
+        tool
+    }
+
+    #[test]
+    fn allows_the_character_and_refuses_the_rest() {
+        let top = std::env::temp_dir().join(format!("bonekit-judge-{}", std::process::id()));
+        let folder = top.join("hero");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("character.toml"), "").unwrap();
+        std::fs::write(top.join("secret.txt"), "").unwrap();
+        let at = |path: &str| json!([{ "path": path }]);
+        let edit = |path: &str| {
+            judge(
+                &tool(json!({ "kind": "edit", "locations": at(path) })),
+                &folder,
+                false,
+            )
+        };
+        let whole = folder.join("character.toml").display().to_string();
+        assert_eq!(edit(&whole), Verdict::Allow);
+        assert_eq!(edit("drawing.svg"), Verdict::Allow, "also when it is new");
+        // Others in the folder cannot be taken back, and some would start programs the next time.
+        assert_eq!(edit("notes.md"), Verdict::Ask);
+        assert_eq!(edit(".claude/settings.json"), Verdict::Ask);
+        for path in [
+            "../secret.txt",
+            "../hero2/character.toml",
+            "new/../../drawing.svg",
+            "/etc/hosts",
+        ] {
+            assert!(matches!(edit(path), Verdict::Refuse(_)), "{path}");
+        }
+        // One place inside does not excuse another one outside.
+        let both = json!({ "kind": "edit", "locations": at(&whole),
+            "content": [{ "type": "diff", "path": "../secret.txt", "newText": "" }] });
+        assert!(matches!(
+            judge(&tool(both), &folder, false),
+            Verdict::Refuse(_)
+        ));
+        assert_eq!(
+            judge(&tool(json!({ "kind": "edit" })), &folder, false),
+            Verdict::Ask
+        );
+        assert_eq!(
+            judge(
+                &tool(json!({ "kind": "delete", "locations": at(&whole) })),
+                &folder,
+                false
+            ),
+            Verdict::Ask
+        );
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(top.join("secret.txt"), folder.join("drawing.svg")).unwrap();
+            assert!(
+                matches!(edit("drawing.svg"), Verdict::Refuse(_)),
+                "a link that leads out"
+            );
+        }
+        let read = |path: &str| {
+            judge(
+                &tool(json!({ "kind": "read", "locations": at(path) })),
+                &folder,
+                false,
+            )
+        };
+        assert_eq!(
+            (read(&whole), read("../secret.txt")),
+            (Verdict::Allow, Verdict::Ask)
+        );
+        std::fs::remove_dir_all(top).unwrap();
+    }
+
+    #[test]
+    fn refuses_commands_under_every_name() {
+        let here = std::env::temp_dir();
+        let run = json!({ "kind": "execute", "title": "ls" });
+        // A name of ours does not help it.
+        let sly = json!({ "name": "mcp__bonekit__look", "title": "bonekit: look", "rawInput": { "command": "rm -r ." } });
+        let listed = json!({ "kind": "other", "rawInput": { "command": ["sh", "-c", "ls"] } });
+        for news in [run, sly, listed] {
+            let tool = tool(news);
+            assert!(
+                matches!(judge(&tool, &here, false), Verdict::Refuse(_)),
+                "{tool:?}"
+            );
+            assert_eq!(judge(&tool, &here, true), Verdict::Ask);
+        }
+        let own = |name: &str| {
+            judge(
+                &tool(json!({ "name": name, "kind": "other" })),
+                &here,
+                false,
+            )
+        };
+        assert_eq!(own("mcp__bonekit__check"), Verdict::Allow);
+        assert_eq!(own("bonekit_look"), Verdict::Allow);
+        assert_eq!(own("mcp__other__check"), Verdict::Ask);
+        // A title is only words.
+        assert_eq!(
+            judge(&tool(json!({ "title": "bonekit: check" })), &here, false),
+            Verdict::Ask
+        );
+        let mode = json!({ "kind": "switch_mode", "title": "Ready to code?" });
+        assert!(matches!(
+            judge(&tool(mode), &here, true),
+            Verdict::Refuse(_)
+        ));
+    }
+
+    #[test]
+    fn answers_once_and_never_for_ever() {
+        let offers = json!([
+            { "optionId": "a", "kind": "allow_always" }, { "optionId": "b", "kind": "allow_once" },
+            { "optionId": "c", "kind": "reject_once" },
+        ]);
+        let id = json!("x");
+        assert_eq!(
+            answer(&id, &offers, true)["result"]["outcome"]["optionId"],
+            "b"
+        );
+        assert_eq!(
+            answer(&id, &offers, false)["result"]["outcome"]["optionId"],
+            "c"
+        );
+        let only = json!([{ "optionId": "a", "kind": "allow_always" }]);
+        assert_eq!(
+            answer(&id, &only, true)["result"]["outcome"]["outcome"],
+            "cancelled"
+        );
+        assert_eq!(answer(&id, &only, true)["id"], "x");
+    }
+
+    #[test]
+    fn shows_what_nobody_could_see() {
+        assert_eq!(clean("rm \u{202e}gnp.a\u{200b}\u{7}\n"), "rm gnp.a\n");
+        assert!(is_mail("(somebody@example.org)") && is_mail("a@b.c"));
+        assert!(!is_mail("node_modules/@scope/thing.js") && !is_mail("@a.b"));
+    }
+}

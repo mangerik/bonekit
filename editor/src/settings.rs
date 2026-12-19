@@ -1,5 +1,5 @@
 //! What the editor remembers between two starts: into which folder of a game each character is built, the
-//! characters that were opened, and the backdrop.
+//! characters that were opened, the backdrop, and the agent.
 
 use std::path::{Path, PathBuf};
 
@@ -51,6 +51,52 @@ pub fn set_backdrop(backdrop: Backdrop) {
         "plain"
     };
     if let Some(file) = file("backdrop.txt") {
+        // Nothing is lost when it cannot be remembered.
+        let _ = bonekit_core::replace_file(&file, text.as_bytes());
+    }
+}
+
+/// About the chat. Nothing of what is said in it, and nothing about an account.
+#[derive(Clone, Default, PartialEq)]
+pub struct Chat {
+    /// The agent that was used last, by its id.
+    pub agent: String,
+    /// The line of a program that the person has named.
+    pub own: String,
+    /// Commands of the agent: asked about each time, or refused.
+    pub commands: bool,
+    /// Agents of which the person has read where their words go.
+    pub told: Vec<String>,
+}
+
+/// One line each: a word, a tab, its value.
+pub fn chat() -> Chat {
+    let text = file("chat.txt").and_then(|f| std::fs::read_to_string(f).ok());
+    let mut out = Chat::default();
+    for (name, value) in text
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| l.split_once('\t'))
+    {
+        match name {
+            "agent" => out.agent = value.into(),
+            "own" => out.own = value.into(),
+            "commands" => out.commands = value == "ask",
+            "told" => out.told.push(value.into()),
+            _ => {}
+        }
+    }
+    out
+}
+
+pub fn set_chat(chat: &Chat) {
+    let commands = if chat.commands { "ask" } else { "refuse" };
+    let mut text = format!(
+        "agent\t{}\nown\t{}\ncommands\t{commands}\n",
+        chat.agent, chat.own
+    );
+    text.extend(chat.told.iter().map(|id| format!("told\t{id}\n")));
+    if let Some(file) = file("chat.txt") {
         // Nothing is lost when it cannot be remembered.
         let _ = bonekit_core::replace_file(&file, text.as_bytes());
     }

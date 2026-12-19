@@ -12,6 +12,8 @@ use eframe::egui::{
 
 use crate::agent;
 use crate::bench::Bench;
+use crate::chat::{Chat, Message};
+use crate::chat_panel::{self, Go, View};
 use crate::clips::{self, Films};
 use crate::document::{Document, Finished};
 use crate::earth::{self, Soil};
@@ -36,8 +38,8 @@ const TITLE: f32 = 30.0;
 const LEFT: [f32; 2] = [252.0, 196.0];
 const RIGHT: [f32; 2] = [316.0, 264.0];
 const NARROW: f32 = 1240.0;
-/// What the agent's half of the right column keeps.
-const AGENT: f32 = 168.0;
+/// What the numbers of the right column need at most, and how much of it they may take. The agent has the rest.
+const NUMBERS: [f32; 2] = [352.0, 0.45];
 
 /// The character on the stage, with its colours on the graphics card.
 pub struct Shown {
@@ -90,6 +92,9 @@ pub struct App {
     hints: bool,
     /// The line that was just copied for an agent.
     copied: Option<String>,
+    chat: Chat,
+    /// A character that is made as soon as the person has read where the words go: its folder, and the words.
+    making: Option<(PathBuf, String)>,
     ready: bool,
 }
 
@@ -119,6 +124,8 @@ impl App {
             earth: 0.35,
             hints: false,
             copied: None,
+            chat: Chat::default(),
+            making: None,
             ready: false,
         };
         if let Some(path) = path {
@@ -151,6 +158,7 @@ impl App {
         self.bench = Bench::default();
         self.hand = Hand::default();
         self.hints = false;
+        self.chat.leave();
         self.stage.fit();
     }
 
@@ -161,10 +169,16 @@ impl App {
         self.document = None;
         self.shown = None;
         self.mode = Mode::Watch;
+        self.chat.leave();
+    }
+
+    /// Whether something would end or be lost by leaving the character.
+    fn would_lose(&self) -> bool {
+        self.chat.busy() || self.document.as_ref().is_some_and(Document::unsaved)
     }
 
     fn ask_to_close(&mut self, ctx: &egui::Context) {
-        match self.document.as_ref().is_some_and(Document::unsaved) {
+        match self.would_lose() {
             true => self.leaving = Some(Leaving::Back),
             false => self.close(ctx),
         }
@@ -172,7 +186,7 @@ impl App {
 
     /// Opens another character, but not over changes that are not saved.
     fn ask_to_open(&mut self, path: &Path, ctx: &egui::Context) {
-        match self.document.as_ref().is_some_and(Document::unsaved) {
+        match self.would_lose() {
             true => self.leaving = Some(Leaving::Open(path.to_path_buf())),
             false => self.open(path, ctx),
         }
@@ -214,6 +228,16 @@ impl App {
         let finished = &self.shown.as_ref()?.finished;
         let at = moment(&self.play, finished);
         self.hand.grip(name, at, self.place(self.sky(window))?)
+    }
+
+    /// Looks for agents in these folders only and remembers nothing about them, for tests.
+    pub fn look_for_agents_in(&mut self, places: Vec<PathBuf>) {
+        self.chat.look_only_in(places);
+    }
+
+    /// Whether an agent is at work.
+    pub fn agent_works(&self) -> bool {
+        self.chat.busy()
     }
 
     /// Builds into this folder of a game from now on. The window asks for it with a dialog.
@@ -279,6 +303,7 @@ impl App {
     }
 
     fn refresh(&mut self, ctx: &egui::Context) {
+        self.chat.refresh(ctx);
         let Some(document) = &mut self.document else {
             return;
         };
@@ -338,20 +363,26 @@ impl App {
         let Some(document) = self.document.as_mut().filter(|d| d.is_folder()) else {
             return;
         };
-        // The longer one first, or it would count as the shorter one.
-        if pressed(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z)
-            || pressed(Modifiers::COMMAND, Key::Y)
-        {
-            document.redo();
-        }
-        if pressed(Modifiers::COMMAND, Key::Z) {
-            document.undo();
+        // What is typed has an undo of its own.
+        if !ui.ctx().text_edit_focused() {
+            // The longer one first, or it would count as the shorter one.
+            if pressed(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z)
+                || pressed(Modifiers::COMMAND, Key::Y)
+            {
+                document.redo();
+            }
+            if pressed(Modifiers::COMMAND, Key::Z) {
+                document.undo();
+            }
         }
         if pressed(Modifiers::COMMAND, Key::S) {
             document.save();
         }
         if pressed(Modifiers::COMMAND | Modifiers::SHIFT, Key::C) {
             self.copy_for_agent(ui.ctx());
+        }
+        if ui.ctx().text_edit_focused() {
+            return;
         }
         if pressed(Modifiers::NONE, Key::Num1) {
             self.mode = Mode::Watch;
@@ -424,6 +455,9 @@ impl App {
     }
 
     fn keys(&mut self, ui: &Ui, sky: Rect) {
+        if ui.ctx().text_edit_focused() {
+            return;
+        }
         let pressed = |key| ui.input_mut(|i| i.consume_key(Modifiers::NONE, key));
         if pressed(Key::Num0) {
             self.stage.fit();
@@ -801,16 +835,16 @@ impl App {
         self.start_posing();
     }
 
-    /// The right column: numbers above, and what the editor has for an agent below. While watching there are no numbers.
+    /// The right column: numbers above, and the agent below. While watching there are no numbers.
     fn halves(&self, r: Rect) -> (Rect, Rect) {
         let y = match self.mode {
             Mode::Watch => r.top(),
-            _ => (r.top() + r.height() * 0.62).min(r.bottom() - AGENT),
+            _ => r.top() + (r.height() * NUMBERS[1]).min(NUMBERS[0]).round(),
         };
         (r.with_max_y((y - 1.0).max(r.top())), r.with_min_y(y))
     }
 
-    /// The numbers of what is in hand, and below them what the editor has for an agent.
+    /// The numbers of what is in hand, and below them the chat with the agent.
     fn right(&mut self, ui: &mut Ui, r: Rect) {
         if r.width() < 1.0 {
             return;
@@ -835,67 +869,69 @@ impl App {
                 }
             }
         }
-        self.for_agents(ui, low);
+        self.agent(ui, low);
     }
 
-    fn for_agents(&self, ui: &mut Ui, r: Rect) {
-        let p = ui.painter().with_clip_rect(r);
-        let title = r.with_max_y(r.top() + TITLE);
-        look::title(&p, title, None, "For your agent", "");
-        let (left, wide) = (r.left() + 10.0, r.width() - 20.0);
-        let mut y = title.bottom() + 9.0;
-        let say = |text: &str, color: Color32, size: f32, at: Pos2, wide: f32| {
-            let text = p.layout(text.into(), look::font(TEXT, size), color, wide);
-            let high = text.size().y;
-            p.galley(at, text, color);
-            high
-        };
-        let text = "Copies one line that says what is in view and in hand:";
-        y += say(text, FAINT, 11.0, pos2(left, y), wide) + 6.0;
-        if let Some(line) = self.for_agent() {
-            let text = p.layout(line.clone(), look::font(TEXT, 12.0), SOFT, wide - 16.0);
-            let field = Rect::from_min_size(pos2(left, y), vec2(wide, text.size().y + 12.0));
-            let fresh = self.copied.as_ref() == Some(&line);
-            look::well(&p, field);
-            if fresh {
-                let edge = Stroke::new(1.0, look::GOOD);
-                p.rect_stroke(field, 5.0, edge, StrokeKind::Inside);
-            }
-            p.galley(field.min + vec2(8.0, 6.0), text, SOFT);
-            y = field.bottom() + 6.0;
-            if fresh {
-                y += say("Copied", look::GOOD, 11.0, pos2(left, y), wide) + 6.0;
-            }
-        }
-        let news = self.document.as_ref().map(Document::news_in_words);
-        let Some(news) = news.filter(|n| !n.is_empty()) else {
+    fn agent(&mut self, ui: &mut Ui, r: Rect) {
+        let line = self.for_agent();
+        let copied = line.is_some() && self.copied == line;
+        let signs = self.signs();
+        let Some(document) = &mut self.document else {
             return;
         };
-        let words = p.layout(news.clone(), look::font(TEXT, 12.0), BRIGHT, wide - 20.0);
-        let card = Rect::from_min_size(pos2(left, y + 4.0), vec2(wide, words.size().y + 40.0));
-        let edge = Stroke::new(1.0, look::NEWS.gamma_multiply(0.45));
-        p.rect(
-            card,
-            8.0,
-            look::NEWS.gamma_multiply(0.1),
-            edge,
-            StrokeKind::Inside,
-        );
-        look::key(
-            &p,
-            card.min + vec2(15.0, 16.0),
-            5.0,
-            look::NEWS,
-            Stroke::NONE,
-        );
-        let at = card.min + vec2(26.0, 16.0);
-        let head = "Changed by another program";
-        look::text(&p, at, Align2::LEFT_CENTER, head, MEDIUM, 12.0, BRIGHT);
-        p.galley(card.min + vec2(10.0, 30.0), words, BRIGHT);
-        // The marks are for the eye, this is for everybody.
-        let text = format!("{head}: {news}");
-        let response = ui.interact(card, ui.scope_id().with("news"), Sense::hover());
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
+        let now = self.shown.as_ref().filter(|_| self.mode != Mode::Joints);
+        let now = now.map(|s| {
+            let c = &s.finished.character;
+            (&c.clips[self.play.clip].name[..], self.play.at(c))
+        });
+        let view = View {
+            signs,
+            line,
+            now,
+            copied,
+        };
+        if let Some(go) = self.chat.ui(ui, r, &view, document) {
+            self.go(go);
+        }
+    }
+
+    /// What is in view and in hand, as small signs.
+    fn signs(&self) -> Vec<(&'static str, String)> {
+        let mut out = vec![];
+        if self.mode == Mode::Joints {
+            let joint = self.bench.chosen().map(|j| j.name.clone());
+            out.push(("bone", joint.unwrap_or("as drawn".into())));
+        } else if let Some((clip, second)) = self.playing() {
+            out.push(("film", clip.to_string()));
+            match self
+                .hand
+                .chosen
+                .as_ref()
+                .filter(|_| self.mode == Mode::Pose)
+            {
+                Some(Pick::Bone(name)) => out.push(("bone", name.clone())),
+                Some(Pick::Foot(leg)) => out.push(("footprints", format!("foot {leg}"))),
+                Some(Pick::Face) => out.push(("smile", "face".into())),
+                None => {}
+            }
+            out.push(("", format!("{second:.2} s")));
+        }
+        out
+    }
+
+    /// To a clip that stands in the chat, and to a second of it.
+    fn go(&mut self, (clip, second): Go) {
+        let Some(shown) = &self.shown else { return };
+        let c = &shown.finished.character;
+        let Some(clip) = c.clip(&clip) else { return };
+        if self.mode == Mode::Joints {
+            self.mode = Mode::Watch;
+        }
+        self.play.choose(clip);
+        match second {
+            Some(second) => self.play.seek(c, second),
+            None => self.play.playing = self.mode == Mode::Watch,
+        }
     }
 
     /// The bar at the bottom: what `bonekit check` says, and what the last save says.
@@ -1054,6 +1090,7 @@ impl App {
             .any(|r| r.contains(at));
         if let Some(document) = self.document.as_mut().filter(|_| taken) {
             document.forget_news();
+            document.look_back(None);
         }
     }
 
@@ -1076,19 +1113,7 @@ impl App {
             _ => "A game plays it with this name.",
         };
         let fine = first.is_some_and(|c| !c.is_ascii_digit()) && word && !taken;
-        let field = |ui: &mut Ui, r: Rect| {
-            look::well(ui.painter(), r);
-            let edit = egui::TextEdit::singleline(name)
-                .font(look::font(MEDIUM, 13.0))
-                .text_color(BRIGHT)
-                .frame(egui::Frame::NONE)
-                .align(egui::Align2::LEFT_CENTER);
-            let response = ui.put(r.shrink2(vec2(10.0, 3.0)), edit);
-            response.widget_info(|| {
-                egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Name of the clip")
-            });
-            response.request_focus();
-        };
+        let field = |ui: &mut Ui, r: Rect| line_to_type(ui, r, name, "Name of the clip");
         let answers = ["Make it", "Go back"];
         let answer = ask_with(ui, whole, "A new clip", text, &answers, Some(field));
         let enter = ui.input(|i| i.key_pressed(Key::Enter));
@@ -1104,9 +1129,80 @@ impl App {
         }
     }
 
+    /// Where the words go, before the first message to an agent, and the line of a program of the person's own.
+    fn about_agents(&mut self, ui: &mut Ui, whole: Rect) {
+        let name = self.chat.agent().map(|a| a.name.clone());
+        if let Some(name) = name.filter(|_| self.chat.unread.is_some() || self.making.is_some()) {
+            let [title, text] = chat_panel::notice(&name);
+            match ask(ui, whole, &title, &text, &["Go on", "Not now"]) {
+                Some(0) => {
+                    self.chat.told();
+                    if let Some((folder, words)) = self.making.take() {
+                        self.make(&folder, words, ui.ctx());
+                    } else if let Some((message, document)) =
+                        self.chat.unread.take().zip(self.document.as_mut())
+                    {
+                        self.chat.send(message, document, ui.ctx());
+                    }
+                }
+                Some(_) => {
+                    self.chat.unread = None;
+                    self.making = None;
+                }
+                None => {}
+            }
+            return;
+        }
+        let Some(line) = &mut self.chat.naming else {
+            return;
+        };
+        let field = |ui: &mut Ui, r: Rect| line_to_type(ui, r, line, "Program and its arguments");
+        let text = "The line that starts it, as in a terminal. It has to speak the Agent Client Protocol, version 1. Put a path with spaces in \"quotes\".";
+        let title = "Another agent";
+        let answer = ask_with(ui, whole, title, text, &["Use it", "Go back"], Some(field));
+        let enter = ui.input(|i| i.key_pressed(Key::Enter));
+        if answer == Some(0) || enter {
+            let line = self.chat.naming.take().unwrap_or_default();
+            self.chat.name_program(&line);
+        } else if answer == Some(1) || ui.input(|i| i.key_pressed(Key::Escape)) {
+            self.chat.naming = None;
+        }
+    }
+
+    /// Makes a character from words: a folder as `bonekit new` makes it, and the agent draws over what is in it.
+    fn ask_to_make(&mut self, name: &str, words: String, ctx: &egui::Context) {
+        let home = self.start.folder.clone();
+        let Some(home) = home.or_else(|| rfd::FileDialog::new().pick_folder()) else {
+            return;
+        };
+        let folder = home.join(name);
+        match self.chat.was_told() {
+            true => self.make(&folder, words, ctx),
+            false => self.making = Some((folder, words)),
+        }
+    }
+
+    fn make(&mut self, folder: &Path, text: String, ctx: &egui::Context) {
+        if let Err(trouble) = bonekit_core::make_folder(folder) {
+            self.start.trouble = Some(trouble);
+            return;
+        }
+        self.start.made();
+        self.open(folder, ctx);
+        if let Some(document) = &mut self.document {
+            let name = &document.name;
+            let view = format!(
+                "{name} is new. Its two files are still the small figure of bonekit new, which has every movement. Follow the guide, and draw what was asked for in its place"
+            );
+            let view = Some(view);
+            self.chat.send(Message { text, view }, document, ctx);
+        }
+    }
+
     /// Questions that have to be answered before work is lost.
     fn questions(&mut self, ui: &mut Ui, whole: Rect) {
         self.name_clip(ui, whole);
+        self.about_agents(ui, whole);
         let Some(document) = &mut self.document else {
             return;
         };
@@ -1123,21 +1219,36 @@ impl App {
         let Some(leaving) = self.leaving.clone() else {
             return;
         };
-        let title = format!("Save {} first?", document.name);
-        let text = "Your changes are not in character.toml yet.";
-        let answer = ask(ui, whole, &title, text, &["Save", "Throw away", "Go back"]);
-        if answer == Some(0) {
-            document.save();
+        if let Some((name, _)) = self.chat.at_work() {
+            let title = format!("{name} is still at work");
+            let text = "It stops when you leave. What it has changed so far stays in the files.";
+            match ask(ui, whole, &title, text, &["Stop it", "Go back"]) {
+                Some(0) => self.chat.stop_agent(),
+                Some(_) => self.leaving = None,
+                None => {}
+            }
+            return;
         }
-        // A save that failed must not end in a loss.
-        let free = match answer {
-            Some(0) => !document.unsaved(),
-            Some(1) => true,
-            _ => false,
-        };
-        if answer.is_some() {
+        let free = if document.unsaved() {
+            let title = format!("Save {} first?", document.name);
+            let text = "Your changes are not in character.toml yet.";
+            let answer = ask(ui, whole, &title, text, &["Save", "Throw away", "Go back"]);
+            if answer == Some(0) {
+                document.save();
+            }
+            if answer.is_some() {
+                self.leaving = None;
+            }
+            // A save that failed must not end in a loss.
+            match answer {
+                Some(0) => !document.unsaved(),
+                Some(1) => true,
+                _ => false,
+            }
+        } else {
             self.leaving = None;
-        }
+            true
+        };
         match leaving {
             Leaving::Close if free => {
                 self.gone = true;
@@ -1179,6 +1290,19 @@ fn moment<'a>(play: &Playback, finished: &'a Finished) -> Moment<'a> {
         clip: play.clip,
         second: play.second(&finished.character),
     }
+}
+
+/// The only field of a question, ready to type in.
+fn line_to_type(ui: &mut Ui, r: Rect, line: &mut String, name: &str) {
+    look::well(ui.painter(), r);
+    let edit = egui::TextEdit::singleline(line)
+        .font(look::font(MEDIUM, 13.0))
+        .text_color(BRIGHT)
+        .frame(egui::Frame::NONE)
+        .align(egui::Align2::LEFT_CENTER);
+    let response = ui.put(r.shrink2(vec2(10.0, 3.0)), edit);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, name));
+    response.request_focus();
 }
 
 /// A card in the middle that everything else waits for. Gives the number of the answer.
@@ -1241,6 +1365,7 @@ impl eframe::App for App {
         if let Some(document) = self.document.as_ref().filter(|_| !self.gone) {
             document.keep_changes();
         }
+        self.chat.end();
     }
 
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
@@ -1252,8 +1377,7 @@ impl eframe::App for App {
         if let Some(path) = dropped {
             self.ask_to_open(&path, &ctx);
         }
-        let unsaved = self.document.as_ref().is_some_and(Document::unsaved);
-        if ctx.input(|i| i.viewport().close_requested()) && unsaved && !self.gone {
+        if ctx.input(|i| i.viewport().close_requested()) && self.would_lose() && !self.gone {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.leaving = Some(Leaving::Close);
         }
@@ -1262,11 +1386,14 @@ impl eframe::App for App {
         ui.painter().rect_filled(whole, 0.0, GAP);
         if self.document.is_none() {
             self.shortcuts(ui);
-            match self.start.ui(ui, whole, &self.painter) {
+            self.chat.look();
+            match self.start.ui(ui, whole, &self.painter, &mut self.chat) {
                 Some(Pressed::Character(path)) => self.open(&path, &ctx),
                 Some(Pressed::Ask) => self.choose_folder(&ctx),
+                Some(Pressed::Make(name, words)) => self.ask_to_make(&name, words, &ctx),
                 None => {}
             }
+            self.about_agents(ui, whole);
             return;
         }
         let areas = self.areas(whole);
@@ -1287,15 +1414,23 @@ impl eframe::App for App {
                     (&clip.name[..], format!("{:.2} s", self.play.at(c)))
                 }
             };
+            let before = self.document.as_ref().is_some_and(Document::looks_back);
+            let about = if before {
+                format!("{about}  before the change")
+            } else {
+                about
+            };
             self.stage.back(ui, sky, name, &about);
         } else {
             ui.painter().rect_filled(sky, 0.0, look::WELL);
             ui.painter().rect_filled(earth, 0.0, PANEL);
         }
         let place = self.place(sky);
-        let bench = self.mode == Mode::Joints;
+        // Neither can the character as it was before.
+        let back = self.document.as_ref().is_some_and(Document::looks_back);
+        let bench = self.mode == Mode::Joints && !back;
         // A character that plays cannot be taken by the hand.
-        let posing = self.mode == Mode::Pose && !self.play.playing;
+        let posing = self.mode == Mode::Pose && !self.play.playing && !back;
         let held = match (place, &self.shown) {
             (Some(place), _) if bench => self.bench.holds(ui, place),
             (Some(place), Some(shown)) if posing => {

@@ -216,7 +216,7 @@ mod tests {
     fn the_drawing_in_the_skill_builds() {
         let example = SKILL.split("```svg\n").nth(1).unwrap();
         let example = example.split("```").next().unwrap();
-        let [(_, drawing), (_, data)] = crate::TEMPLATE;
+        let [(_, drawing), (_, data)] = bonekit_core::TEMPLATE;
         let from = drawing.find("<g id=\"body\"").unwrap();
         let end = from + drawing[from..].find("\n</g>").unwrap() + "\n</g>".len();
         let text = [&drawing[..from], example, &drawing[end..]].concat();

@@ -1,3 +1,5 @@
 [env]
 # Tests and trials keep their own settings and leave those of the installed editor alone.
 BONEKIT_EDITOR_SETTINGS = { value = "target/settings", relative = true }
+# They never find an agent of the person who runs them: this folder does not exist.
+BONEKIT_EDITOR_PROGRAMS = { value = "target/no-programs", relative = true }

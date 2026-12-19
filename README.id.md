@@ -24,6 +24,7 @@ Pembuat karakter dan animasi vektor 2D untuk **Godot 4**. Gambar SVG dan satu fi
 | **Klip sendiri** | Gerakan baru cukup ditambahkan di file data, tanpa mengubah kode |
 | **Program gambar Anda sendiri** | Membaca SVG dari Inkscape, Figma, dan lainnya, tanpa menyunting filenya dengan tangan |
 | **Editor** | Program tersendiri yang memutar semua gerakan tanpa Godot. Sendi, pose, kunci, dan waktunya diatur dengan menyeret, dan file datanya tetap enak ditulis dengan tangan |
+| **Obrolan dengan agent Anda** | Di editor Anda mengatakan apa yang harus berubah, dan agent AI di komputer Anda sendiri mengerjakannya. Setiap perubahan ditampilkan dan bisa dibatalkan |
 | **Perubahan langsung terlihat** | `bonekit watch` membangun setiap kali disimpan, dan Godot menampilkan karakter barunya sendiri |
 | **Gambar tanpa Godot** | `bonekit look` melukis semua gerakan di satu lembar, atau satu klip saat demi saat, dalam kurang dari setengah detik |
 | **Gerakan dari film** | `bonekit look jump.mp4` memotong film menjadi beberapa saat beserta detiknya, supaya agent bisa menirunya |
@@ -174,6 +175,8 @@ Agent yang mengenal Model Context Protocol (MCP) juga bisa disambungkan, sehingg
 
 Lalu katakan apa yang Anda mau: *Buat karakter baru, seekor rubah bersyal.* Agent mendapat lima alat, `guide`, `new`, `check`, `look`, dan `build`. Alat itu hanya bekerja di folder ini, tidak memakai jaringan, dan tidak menjalankan program lain. `bonekit mcp --help` memuat bentuk yang dipakai banyak program lain.
 
+[Editor](docs/id/guide.md#berbicara-dengan-agent-anda) punya obrolan yang mengurus semua ini sendiri dengan agent di komputer Anda.
+
 Tanpa MCP, cara ini berlaku untuk setiap agent yang bisa menjalankan perintah. Di folder buatan `bonekit new`, agent menemukan panduannya sendiri, karena kebanyakan agent membaca `AGENTS.md` di dalamnya. Makin baik sebuah agent melihat dan menggambar, makin baik karakternya; hasil agent yang tidak bisa melihat gambar perlu Anda lihat sendiri. Teks yang sama ada di [skills/bonekit](skills/bonekit/SKILL.md), dalam bentuk yang dikenal agent sebagai skill.
 
 ## Mengendalikan dari skrip
@@ -231,7 +234,7 @@ Membangun programnya membutuhkan [Rust](https://rustup.rs) 1.89 atau lebih baru:
 
 ```sh
 cargo install --path crates/cli    # memasang bonekit buatan sendiri
-cargo install --path editor        # memasang bonekit-editor buatan sendiri, butuh Rust 1.95
+cargo install --path editor        # memasang bonekit-editor buatan sendiri, butuh Rust 1.95. Obrolannya memakai bonekit di atas
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test

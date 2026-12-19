@@ -296,29 +296,8 @@ fn save(out: &Path, png: &[u8]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// The smallest example is also the template.
-const TEMPLATE: [(&str, &str); 2] = [
-    (
-        "drawing.svg",
-        include_str!("../../../characters/_template/drawing.svg"),
-    ),
-    (
-        "character.toml",
-        include_str!("../../../characters/_template/character.toml"),
-    ),
-];
-
-/// Goes into every new folder, because agents read a file of this name by themselves. It holds no knowledge, which would
-/// grow old when the program is updated.
-const POINTER: &str = "\
-# A Bonekit character
-`drawing.svg` holds its parts, `character.toml` its joints, their order and its movements. `bonekit` makes one file for a game of the two.
-Before you change anything here, run `bonekit guide` and follow it: it says how a character is drawn and how it moves.
-After each change run `bonekit check` on this folder, then `bonekit look` with `-o <picture>.png`, and look at the picture.
-";
-
 fn new(folder: &Path) -> ExitCode {
-    if let Err(text) = make(folder) {
+    if let Err(text) = bonekit_core::make_folder(folder) {
         eprintln!("error: {text}");
         return ExitCode::FAILURE;
     }
@@ -327,29 +306,6 @@ fn new(folder: &Path) -> ExitCode {
     println!("next: bonekit build {place} -o <folder of characters in your Godot project>");
     println!("how a good one is made, for agents and for people: bonekit guide");
     ExitCode::SUCCESS
-}
-
-fn make(folder: &Path) -> Result<(), String> {
-    let name = folder.file_name().unwrap_or_default().to_string_lossy();
-    let fits = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
-    if name.is_empty() || !name.chars().all(fits) {
-        return Err(format!(
-            "\"{name}\": use only letters, digits, _ and - in the name of a character"
-        ));
-    }
-    write_template(folder).map_err(|e| format!("{}: cannot be made: {e}", folder.display()))
-}
-
-fn write_template(folder: &Path) -> std::io::Result<()> {
-    if let Some(parent) = folder.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    // Fails when the folder exists, so nobody's drawing is overwritten.
-    std::fs::create_dir(folder)?;
-    let files = TEMPLATE.iter().chain([&("AGENTS.md", POINTER)]);
-    files
-        .into_iter()
-        .try_for_each(|(file, text)| std::fs::write(folder.join(file), text))
 }
 
 /// Never ends by itself. A mistake is reported and the last good file stays.
@@ -373,7 +329,7 @@ fn watch(folders: &[&str], out: Option<&Path>) -> ExitCode {
 
 /// When the two files of a character were last written, and how long they are.
 fn stamps(folder: &Path) -> [Option<(SystemTime, u64)>; 2] {
-    TEMPLATE.map(|(file, _)| {
+    bonekit_core::TEMPLATE.map(|(file, _)| {
         let about = std::fs::metadata(folder.join(file)).ok()?;
         Some((about.modified().ok()?, about.len()))
     })
