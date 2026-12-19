@@ -1,9 +1,11 @@
 mod bytes;
+mod film;
 mod guide;
 mod hints;
 mod letters;
 mod look;
 mod mcp;
+mod mp4;
 mod paint;
 #[cfg(test)]
 mod pictures;
@@ -31,6 +33,9 @@ Turns a character folder (drawing.svg and character.toml) into one character fil
       --size <px>                          of each moment, 320 without it, at most 1000
       --joints                             names every joint, and adds a ruler in the units of the drawing
       --left                               facing left
+  bonekit look <film> [-o <picture.png>]   paints moments of an .mp4 or .mov film with their seconds, so that an agent
+                                           can imitate its movement. --moments and --size as above
+      --from <second>  --to <second>       this part of the film, at most 10 s
   bonekit new <folder>                     makes a folder with a small character to start from
   bonekit guide [<topic>]                  how to make a character that is worth looking at, for agents and for people.
                                            Topics: drawing, data, movement, example, game
@@ -252,6 +257,15 @@ fn look(order: &Order) -> ExitCode {
             None => ExitCode::SUCCESS,
         };
     }
+    if film::is_film(order.folder) {
+        return match film::look(order) {
+            Ok(seen) => show(order, &seen),
+            Err(text) => {
+                eprintln!("error: {text}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let Some(built) = compile_or_tell(order.folder) else {
         return ExitCode::FAILURE;
     };
@@ -259,9 +273,13 @@ fn look(order: &Order) -> ExitCode {
         Ok(seen) => seen,
         Err(text) => return wrong(&text),
     };
+    show(order, &seen)
+}
+
+fn show(order: &Order, seen: &look::Seen) -> ExitCode {
     print!("{}", seen.words);
-    match order.out.zip(seen.png) {
-        Some((out, png)) => save(out, &png),
+    match order.out.zip(seen.png.as_ref()) {
+        Some((out, png)) => save(out, png),
         None => ExitCode::SUCCESS,
     }
 }

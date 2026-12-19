@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::look::{self, Order};
-use crate::{Report, bytes, compile, guide, player};
+use crate::{Report, bytes, compile, film, guide, player};
 
 /// Has no handshake: every request says which revision it speaks.
 const MODERN: &str = "2026-07-28";
@@ -326,6 +326,8 @@ impl Server {
             clip: Option<String>,
             moments: Option<u32>,
             size: Option<u32>,
+            from: Option<f64>,
+            to: Option<f64>,
             #[serde(default)]
             joints: bool,
             #[serde(default)]
@@ -335,14 +337,23 @@ impl Server {
         if guide::are_examples(Path::new(&ask.folder)) {
             return Ok(shown(guide::ABOUT_EXAMPLES, guide::EXAMPLES));
         }
-        let folder = self.character(&ask.folder)?.display().to_string();
+        let place = self.inside(&ask.folder)?;
+        let is_film = film::is_film(&place);
+        let folder = match is_film {
+            true => place,
+            false => self.character(&ask.folder)?,
+        };
+        let folder = folder.display().to_string();
         let [moments, size] = [ask.moments, ask.size].map(|n| n.map(|n| n.to_string()));
+        let [from, to] = [ask.from, ask.to].map(|n| n.map(|n| n.to_string()));
         // The same words as in a terminal, so both are understood in the same way. The picture is painted, not written.
         let mut words = vec![&folder[..], "-o", "picture.png"];
         for (name, value) in [
             ("--clip", &ask.clip),
             ("--moments", &moments),
             ("--size", &size),
+            ("--from", &from),
+            ("--to", &to),
         ] {
             if let Some(value) = value {
                 words.extend([name, value]);
@@ -351,6 +362,10 @@ impl Server {
         words.extend(ask.joints.then_some("--joints"));
         words.extend(ask.left.then_some("--left"));
         let order = Order::read(&words)?;
+        if is_film {
+            let seen = film::look(&order)?;
+            return Ok(shown(&seen.words, &seen.png.unwrap_or_default()));
+        }
         let built = compile(order.folder).map_err(|problems| {
             let lines = problems.iter().map(|p| format!("{p}\nerror: "));
             let all = lines.collect::<String>();
@@ -493,12 +508,14 @@ fn tools() -> Value {
         ),
         tool(
             "look",
-            "Shows the character as a game draws it, as a picture and in words. Without clip: as drawn, and every clip once. With clip: that one moment by moment. The folder \"examples\" shows the finish that is expected.",
+            "Shows the character as a game draws it, as a picture and in words. Without clip: as drawn, and every clip once. With clip: that one moment by moment. The folder \"examples\" shows the finish that is expected. With an .mp4 or .mov film of the project instead of the folder: moments of the film with their seconds, to imitate a movement.",
             json!({
-                "folder": folder,
+                "folder": { "type": "string", "description": "Folder of the character, or the file of a film, as a path inside the project" },
                 "clip": { "type": "string", "description": "Name of a clip, such as walk or attack" },
-                "moments": { "type": "integer", "minimum": 1, "maximum": 50, "description": "How many moments of the clip, 8 without it. 1 shows the most telling one" },
+                "moments": { "type": "integer", "minimum": 1, "maximum": 50, "description": "How many moments of the clip or film, 8 without it. Of a clip, 1 shows the most telling one" },
                 "size": { "type": "integer", "minimum": 100, "maximum": 1000, "description": "Px of each moment, 320 without it. 900 with moments 1 to judge the face" },
+                "from": { "type": "number", "minimum": 0, "description": "Second at which the moments of a film begin" },
+                "to": { "type": "number", "minimum": 0, "description": "Second at which they end, at most 10 later" },
                 "joints": { "type": "boolean", "description": "Names every joint, adds a ruler in the units of the drawing, and gives the places as numbers" },
                 "left": { "type": "boolean", "description": "Facing left" },
             }),

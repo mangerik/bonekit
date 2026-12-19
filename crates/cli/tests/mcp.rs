@@ -378,6 +378,44 @@ fn content(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
     out
 }
 
+fn film() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/films/square-h264.mp4")
+}
+
+#[test]
+fn a_film_of_the_project_comes_back_as_a_sheet() {
+    let project = scratch("film").join("project");
+    fs::copy(film(), project.join("jump.mp4")).unwrap();
+    fs::write(project.join("notes.mp4"), "only words").unwrap();
+    let mut talk = Talk::start(&project, true);
+    let part = json!({ "folder": "jump.mp4", "from": 0.25, "to": 0.5, "moments": 4, "size": 200 });
+    let (ok, text, result) = talk.call("look", part);
+    let words = "look jump.mp4 --from 0.25 --to 0.5 --moments 4 --size 200";
+    let words: Vec<&str> = words.split(' ').collect();
+    assert!(ok && text.contains("moments, in seconds: 0.25 0.33 0.42 0.50"));
+    assert_eq!(text, bonekit(&project, &words));
+    let picture = &result["content"][1];
+    assert_eq!(picture["mimeType"], "image/png");
+    assert!(picture["data"].as_str().unwrap().len() > 1000);
+    for (arguments, message) in [
+        (
+            json!({ "folder": "notes.mp4" }),
+            "no film that bonekit knows",
+        ),
+        (
+            json!({ "folder": "jump.mp4", "from": 3 }),
+            "only 1.00 s long",
+        ),
+        (
+            json!({ "folder": "jump.mp4", "clip": "walk" }),
+            "--clip is for a character",
+        ),
+    ] {
+        let (ok, text, _) = talk.call("look", arguments);
+        assert!(!ok && text.contains(message), "{message}\n{text}");
+    }
+}
+
 #[test]
 fn nothing_outside_the_project_is_read_or_written() {
     let top = scratch("outside");
@@ -385,25 +423,33 @@ fn nothing_outside_the_project_is_read_or_written() {
     for name in ["outside/secret", "project/own"] {
         bonekit(&top, &["new", name]);
     }
+    fs::copy(film(), outside.join("jump.mp4")).unwrap();
     let mut paths: Vec<String> = [
         "..",
         "../outside/secret",
         "own/../../outside/secret",
         "missing/../../outside/secret",
         "../outside/new",
+        "../outside/jump.mp4",
+        "own/../../outside/jump.mp4",
         "/",
     ]
     .map(String::from)
     .into();
     paths.push(outside.join("secret").display().to_string());
     paths.push(outside.join("new").display().to_string());
+    paths.push(outside.join("jump.mp4").display().to_string());
     #[cfg(unix)]
     {
         use std::os::unix::fs::symlink;
         symlink(&outside, project.join("link")).unwrap();
         symlink(outside.join("nothing"), project.join("dangling")).unwrap();
+        // A film of the project that is a link to another.
+        symlink(outside.join("jump.mp4"), project.join("jump.mp4")).unwrap();
         paths.extend(
             [
+                "jump.mp4",
+                "link/jump.mp4",
                 "link/secret",
                 "link/new",
                 "link",

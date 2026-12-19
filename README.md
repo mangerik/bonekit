@@ -23,6 +23,7 @@ Vector characters that move, for **Godot 4**. You draw a character as SVG and ma
 | **An editor** | A program of its own plays every movement without Godot. Joints, poses, keys and timing are set by dragging, and the data file stays pleasant to write by hand |
 | **See changes at once** | `bonekit watch` builds after every save, and Godot shows the new character by itself |
 | **Pictures without Godot** | `bonekit look` paints every movement on one sheet, or one clip moment by moment, in less than half a second |
+| **A movement from a film** | `bonekit look jump.mp4` cuts a film into moments with their seconds, so that an agent can imitate it |
 | **Clear mistakes** | Every mistake names the file, the line and what would be right. Hints point at what looks like an oversight. The last good result stays |
 
 The whole list is in **[docs/features.md](docs/features.md)**.
@@ -143,6 +144,7 @@ An agent can draw a character and give it its movements. Everything it has to kn
 | `bonekit guide` | How a good character is made, step by step. `bonekit guide drawing` and four more topics have the details |
 | `bonekit check hero` | Every mistake with its file, its line and what would be right, and hints about oversights. With `--json` as one object |
 | `bonekit look hero -o hero.png` | Every movement as a picture, and the same in words |
+| `bonekit look jump.mp4 -o film.png` | Moments of your film with their seconds, to imitate a movement |
 
 Agents that speak the Model Context Protocol (MCP) can also be connected, so that they find all of this by themselves and see the pictures at once. In the folder of your project, with [the program](#1-get-the-program) in your `PATH`:
 
@@ -219,7 +221,7 @@ Two more stand on skeletons of their own:
 | `docs/` | Documents, with pictures in `docs/media/` |
 | `experiments/` | One-time trials, not part of the tool |
 
-Building the program needs [Rust](https://rustup.rs) 1.88 or newer:
+Building the program needs [Rust](https://rustup.rs) 1.89 or newer:
 
 ```sh
 cargo install --path crates/cli    # installs your own bonekit
@@ -258,6 +260,10 @@ The example characters are drawings, not code, and the licence above does not co
 [characters/LICENSE.md](characters/LICENSE.md) says which files each rule covers. Characters you make yourself are yours.
 
 The letters of the editor are [Nunito](https://github.com/googlefonts/nunito) under the SIL Open Font License, see [editor/fonts/OFL.txt](editor/fonts/OFL.txt).
+
+Films are read by [rust_h264](https://github.com/roticv/rust_h264) and [rust_h265](https://github.com/roticv/rust_h265), which are inside `bonekit`. Both are under the MIT licence or the Apache License 2.0, at your option, like Bonekit itself.
+
+**H.264 and H.265 are patented in some countries**, whatever the licence of the code says. A free licence for a program gives no right to a patent of somebody else. We do not know whether a small free program like this one owes anything, or whether somebody who builds it into a product of their own does. This is no legal advice. Before a release contains these readers, somebody who knows this field has to be asked.
 
 ---
 

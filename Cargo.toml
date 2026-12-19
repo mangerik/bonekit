@@ -7,12 +7,17 @@ exclude = ["editor"]
 [workspace.package]
 version = "0.1.0-alpha.3"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.89"
 license = "MIT OR Apache-2.0"
 publish = false
 
 # `bonekit look` paints pixel by pixel, which takes ten times as long without this, and the tests paint a lot.
 [profile.dev.package.bonekit-cli]
+opt-level = 2
+# The same for the films that it reads.
+[profile.dev.package.rust_h264]
+opt-level = 2
+[profile.dev.package.rust_h265]
 opt-level = 2
 
 # For crates/web, see tools/build-player.sh.

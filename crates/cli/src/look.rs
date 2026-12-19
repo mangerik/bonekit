@@ -1,4 +1,5 @@
-//! `bonekit look`: poses and clips of a character on one sheet, and the same in words for who cannot see it.
+//! `bonekit look`: poses and clips of a character on one sheet, and the same in words for who cannot see it. Films are in
+//! film.rs.
 
 use std::fmt::Write;
 use std::path::Path;
@@ -6,8 +7,8 @@ use std::path::Path;
 use bonekit_play::{Character, Frame, Layer, Picture, Player, Pose, TICK, Take};
 use kurbo::Vec2;
 
-use crate::letters;
 use crate::paint::{Canvas, View};
+use crate::{film, letters};
 
 pub const PAPER: [u8; 4] = [0xe9, 0xee, 0xf2, 255];
 const GROUND: [u8; 4] = [0xb8, 0xc4, 0xcc, 255];
@@ -19,11 +20,15 @@ const MOST_MOMENTS: usize = 50;
 
 /// What is asked for.
 pub struct Order<'a> {
+    /// Of a character, or the file of a film.
     pub folder: &'a Path,
     pub out: Option<&'a Path>,
     clip: Option<&'a str>,
-    moments: usize,
-    size: usize,
+    pub moments: usize,
+    pub size: usize,
+    /// Seconds of a film.
+    pub from: Option<f64>,
+    pub to: Option<f64>,
     joints: bool,
     left: bool,
 }
@@ -33,6 +38,7 @@ impl<'a> Order<'a> {
         let (mut folder, mut out, mut clip) = (None, None, None);
         let (mut moments, mut size) = (None, USUAL_SIZE);
         let (mut joints, mut left) = (false, false);
+        let (mut from, mut to) = (None, None);
         let mut words = words.iter().copied();
         while let Some(word) = words.next() {
             let mut value = || words.next().ok_or(format!("{word} needs a value after it"));
@@ -40,11 +46,19 @@ impl<'a> Order<'a> {
                 let n = text.parse().ok().filter(|n| (least..=most).contains(n));
                 n.ok_or(format!("{word} has to be a number from {least} to {most}"))
             };
+            let second = |text: &str| {
+                let n = text.parse().ok().filter(|n| (0.0..1e6).contains(n));
+                n.ok_or(format!(
+                    "{word} has to be a second of the film, such as 0.4"
+                ))
+            };
             match word {
                 "-o" | "--output" => out = Some(Path::new(value()?)),
                 "--clip" => clip = Some(value()?),
                 "--moments" => moments = Some(number(value()?, 1, MOST_MOMENTS)?),
                 "--size" => size = number(value()?, 100, 1000)?,
+                "--from" => from = Some(second(value()?)?),
+                "--to" => to = Some(second(value()?)?),
                 "--joints" => joints = true,
                 "--left" => left = true,
                 _ if word.starts_with('-') => return Err(format!("look does not know {word}")),
@@ -55,15 +69,33 @@ impl<'a> Order<'a> {
         if out.is_some_and(|o| o.extension().is_none_or(|e| e != "png")) {
             return Err("the picture after -o has to end in .png".into());
         }
-        if moments.is_some() && clip.is_none() {
+        let folder = folder.ok_or("look needs the folder of a character, or a film")?;
+        if film::is_film(folder) {
+            let others = [
+                ("--clip", clip.is_some()),
+                ("--joints", joints),
+                ("--left", left),
+            ];
+            if let Some((word, _)) = others.iter().find(|o| o.1) {
+                return Err(format!("{word} is for a character, and not for a film"));
+            }
+            if from.zip(to).is_some_and(|(from, to)| from >= to) {
+                return Err("--from has to be less than --to".into());
+            }
+            room(moments.unwrap_or(8), size)?;
+        } else if from.or(to).is_some() {
+            return Err("--from and --to are for a film, and not for a character".into());
+        } else if moments.is_some() && clip.is_none() {
             return Err("--moments needs --clip, because without it every clip shows once".into());
         }
         Ok(Order {
-            folder: folder.ok_or("look needs the folder of a character")?,
+            folder,
             out,
             clip,
             moments: moments.unwrap_or(8),
             size,
+            from,
+            to,
             joints,
             left,
         })
@@ -120,18 +152,22 @@ pub fn look(c: &Character, origin: [f64; 2], order: &Order) -> Result<Seen, Stri
             play(c, clip, &[telling(c, clip)], order.left, &mut shots);
         }
     }
-    let most = MOST_MOMENTS * USUAL_SIZE * USUAL_SIZE / (order.size * order.size);
-    if order.size > USUAL_SIZE && shots.len() > most {
-        let size = order.size;
-        return Err(format!(
-            "{} moments are too many for --size {size}, which has room for {most}",
-            shots.len()
-        ));
-    }
+    room(shots.len(), order.size)?;
     Ok(Seen {
         words: words(c, origin, order, &shots),
         png: order.out.map(|_| encode(&sheet(c, origin, order, &shots))),
     })
+}
+
+/// Whether so many moments fit on one sheet.
+fn room(moments: usize, size: usize) -> Result<(), String> {
+    let most = MOST_MOMENTS * USUAL_SIZE * USUAL_SIZE / (size * size);
+    match size > USUAL_SIZE && moments > most {
+        true => Err(format!(
+            "{moments} moments are too many for --size {size}, which has room for {most}"
+        )),
+        false => Ok(()),
+    }
 }
 
 /// The second that shows best what a clip is about: where a strike hits, where a fall ends.
@@ -287,14 +323,7 @@ fn joints(c: &Character, shot: &Shot) -> Vec<Vec2> {
 
 fn sheet(c: &Character, origin: [f64; 2], order: &Order, shots: &[Shot]) -> Canvas {
     let size = order.size;
-    // Full rows look better than an odd rest, but a sheet that is much higher than wide would be shrunk.
-    let most = (WIDEST / size).clamp(1, 5);
-    let least = if shots.len() < 10 { 3 } else { 4 };
-    let full = (least..=most)
-        .rev()
-        .find(|n| shots.len().is_multiple_of(*n));
-    let columns = full.unwrap_or(most).min(shots.len());
-    let rows = shots.len().div_ceil(columns);
+    let [columns, rows] = grid(shots.len(), size);
     let mut out = Canvas::new([size * columns, size * rows], PAPER);
     let view = fit(shots, size, order.left);
     for (i, shot) in shots.iter().enumerate() {
@@ -312,6 +341,16 @@ fn sheet(c: &Character, origin: [f64; 2], order: &Order, shots: &[Shot]) -> Canv
         out.put(&one, [i % columns * size, i / columns * size]);
     }
     out
+}
+
+/// Columns and rows for so many moments of this width.
+pub fn grid(moments: usize, wide: usize) -> [usize; 2] {
+    // Full rows look better than an odd rest, but a sheet that is much higher than wide would be shrunk.
+    let most = (WIDEST / wide).clamp(1, 5);
+    let least = if moments < 10 { 3 } else { 4 };
+    let full = (least..=most).rev().find(|n| moments.is_multiple_of(*n));
+    let columns = full.unwrap_or(most).min(moments);
+    [columns, moments.div_ceil(columns)]
 }
 
 /// One view for all moments, in which everything that any of them shows has room.

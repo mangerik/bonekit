@@ -181,3 +181,13 @@ attack_air 0.31: in the air
 attack_air 0.46: in the air
   root [300, 700]  body [290, 591]  head [349, 445]  crest1 [348, 275]  crest2 [307, 234]  tail1 [187, 530]  tail2 [110, 523]  wing_n1 [268, 457]  wing_n2 [208, 516]  wing_f1 [381, 459]  wing_f2 [325, 522]  n_u [281, 597]  n_l [255, 625]  n_f [292, 647]  f_u [343, 596]  f_l [314, 623]  f_f [352, 643]
 
+[tests/films/square-h264.mp4 --moments 12] baa820fde5694cf7
+tests/films/square-h264.mp4: a film of 1.00 s with 24 pictures of 96 x 64, in H.264.
+moments, in seconds: 0.00 0.08 0.17 0.25 0.33 0.42 0.54 0.62 0.71 0.79 0.88 0.96
+What moves in it can only be seen in the picture.
+
+[tests/films/square-h265.mov --from 0.3 --to 0.7 --moments 6 --size 200] 8e1412a9d563aec6
+tests/films/square-h265.mov: a film of 1.00 s with 24 pictures of 96 x 64, in H.265.
+moments, in seconds: 0.29 0.38 0.46 0.54 0.62 0.71
+What moves in it can only be seen in the picture.
+

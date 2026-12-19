@@ -10,7 +10,7 @@ Everybody who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 | Tool | Version | For |
 |---|---|---|
-| [Rust](https://rustup.rs) | 1.88 or newer; 1.95 for the editor | The program, `crates/`, and the editor, `editor/` |
+| [Rust](https://rustup.rs) | 1.89 or newer; 1.95 for the editor | The program, `crates/`, and the editor, `editor/` |
 | [Godot](https://godotengine.org/download) | 4.7 or newer; the automatic checks use 4.7.2 | The addon, the demo and the checks in `tests/` |
 | [Node](https://nodejs.org), and Chrome for the player | 22 or newer | The checks of the player for web pages and of `bonekit mcp` |
 | A Unix shell | | The scripts in `tests/`. On Windows, Git Bash or WSL |
@@ -85,9 +85,10 @@ The downloads for every system are built only for a version tag, or by hand: `gh
 - **The built examples are in git.** If your change alters what a character builds into, build it again and commit the result: `bonekit build characters/kirana -o godot/characters`. `tests/check.sh` fails while `godot/characters/` is old.
 - **Every runtime behaves alike.** [docs/runtime-spec.md](docs/runtime-spec.md) says what a character does in a game, and `tests/runtime/` holds what the addon makes of it. `cargo test` holds `crates/play` against the same files. Who changes the behaviour on purpose changes the specification, the addon and `crates/play` in the same pull request, runs `tests/runtime.sh --write`, and commits what it writes.
 - **Godot and the editor move alike.** `tests/play/` does the same for single clips. Run `tests/play.sh` after a change to the addon or to an example character, and commit what it writes.
-- **`bonekit look` sees the same on every system.** `tests/look.txt` holds its words and a checksum of its pictures. After a change that is meant, also to an example character, look at the pictures, run `BONEKIT_WRITE=1 cargo test -p bonekit-cli`, and commit what it writes. The same command writes `crates/cli/src/examples.txt`, by which `bonekit check` recognises a drawing that was taken from an example. After a change to its painter run `tests/pictures.sh`.
+- **`bonekit look` sees the same on every system.** `tests/look.txt` holds its words and a checksum of its pictures. After a change that is meant, also to an example character, look at the pictures, run `BONEKIT_WRITE=1 cargo test -p bonekit-cli`, and commit what it writes. It holds two films of `tests/films/` as well, which `make.py` there draws. The same command writes `crates/cli/src/examples.txt`, by which `bonekit check` recognises a drawing that was taken from an example. After a change to its painter run `tests/pictures.sh`.
 - **The guide is part of the program.** `bonekit guide` prints `skills/bonekit/SKILL.md` and parts of `docs/guide.md`, cut out by their headings. `cargo test` fails when such a heading is gone, when the skill names a command that does not exist, or when it grows past 1,000 words. After a change to the look of an example, `tools/examples.sh` paints `skills/bonekit/examples.png` again.
 - **No network and no other programs.** `clippy.toml` forbids both in everything that ships, because `bonekit mcp` works for agents. Tests may, and say so at their top.
+- **A film comes from strangers.** Nothing in `crates/cli/src/mp4.rs` and `film.rs` believes a number of the file before it fits, and everything has a limit. A test damages the films of `tests/films/` in some hundred ways; each has to end in a sheet or in a sentence.
 - **The examples get no hints.** They are the standard, so a hint of `bonekit check` about one of them is a false alarm, and `cargo test` fails.
 - **`crates/play` has no engine in it.** It builds for the browser too. `crates/web` is only what a page needs to call it, and `bonekit.js` beside it paints. A change to either runs `tests/player.sh`.
 - **The reference stays.** `tests/reference/` and the limits in [docs/acuan.md](docs/acuan.md) (Indonesian) say how close a character has to be to the prototype. A change that needs another reference or a wider limit has to say why, in its own pull request.

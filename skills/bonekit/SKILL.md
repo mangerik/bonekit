@@ -1,6 +1,6 @@
 ---
 name: bonekit
-description: Draws and animates vector game characters with the program bonekit, from an SVG drawing and a TOML file to a character that plays in Godot 4 or a web page. Use it to make a new character, or to change the drawing, joints, face, movements or attacks of one that has a drawing.svg and a character.toml.
+description: Draws and animates vector game characters with the program bonekit, from an SVG drawing and a TOML file to a character that plays in Godot 4 or a web page. Use it to make a new character, or to change the drawing, joints, face, movements or attacks, also after a film, of one that has a drawing.svg and a character.toml.
 license: MIT OR Apache-2.0
 ---
 
@@ -10,10 +10,10 @@ A character is a folder with two text files that you write: `drawing.svg` holds 
 
 ## The order of work
 
-1. **Decide who it is**, before any path: a silhouette that is recognised in black, two or three marks that only this character has, five main colours. Look once at `bonekit look examples -o examples.png`. That is the finish expected.
+1. **Decide who it is**, before any path: a silhouette that is recognised in black, two or three marks that only this character has, five main colours. Look once at `bonekit look examples -o examples.png`, the finish expected.
 2. **Begin**: `bonekit new hero` makes a small one with two legs. For four legs or any other body change `body`, the bones and the legs as `bonekit guide data` says. Read `bonekit guide drawing` now.
 3. **Block it in.** Only the silhouettes (`_s`) of all parts, and the joints. `bonekit check hero`, then `bonekit look hero --joints -o hero.png`. Correct proportions and joints now.
-4. **Finish the drawing**, two or three parts at a time, with the recipe below. Look after each step.
+4. **Finish the drawing**, two or three parts at a time, with the recipe below.
 5. **The face**: eyes that blink and glance, brows, a mouth that opens. `bonekit guide example` is one whole character with a face.
 6. **What swings**: tail, ears, hair, cloth, as `[chains]`. Draw each straight, along its bones.
 7. **The movements.** All exist already. Look at every one and change what does not fit this body, then give `[idle]` and `[walk]` something of this character. Read `bonekit guide movement`.
@@ -55,16 +55,17 @@ Read a file again before you write to it, and change single lines: a person may 
   3. a light shape, warmer;
   4. a thin, broken shine on the upper edge;
   5. the material, here a woven border. Cloth gets a border and a motif, fur gets tufts where colours meet, metal a sharp shine, skin a scar or freckles. The richest detail is near the face.
-- **Colours**: two warm, one cool, one light, one dark, and tones of them. The examples have 75 to 155 colours and 200 to 860 shapes. A drawing with fewer than 150 shapes or 50 colours looks plain beside them.
+- **Colours**: two warm, one cool, one light, one dark, and tones of them. The examples have 75 to 155 colours and 200 to 860 shapes.
 - **The face carries the character**: a dark upper line on the eye, an iris with a gradient, a pupil, two lights, a lid in the colour of the skin, a brow with a shape.
 
 ## How it moves
 
 - Something leads and something follows: body, head, then ears and cloth.
 - Small numbers look dead. A strike moves the hips by 40 to 90 and bends the body by 15 to 30 degrees.
-- Strike in 0.06 s, then hold nearly still for 0.12 s. No even timing.
+- Strike in 0.06 s, then hold nearly still for 0.12 s.
 - Squash before, stretch during, squash after: `"root.scale"`. A name with a dot needs its quotes.
 - The face acts too: brows down in the strike, eyes shut when hurt.
+- After a film: `bonekit look jump.mp4 --moments 16 -o film.png` shows its moments. How to imitate them, and where a jump belongs: `bonekit guide movement`.
 
 ## What to look for in the pictures
 

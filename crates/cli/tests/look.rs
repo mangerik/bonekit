@@ -8,8 +8,8 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// What is asked for, after `bonekit look characters/`.
-const LOOKS: [&str; 10] = [
+/// What is asked for, after `bonekit look characters/`, or after `bonekit look ` for a film.
+const LOOKS: [&str; 12] = [
     "_template",
     "oren",
     "kirana",
@@ -20,7 +20,11 @@ const LOOKS: [&str; 10] = [
     "kirana --clip attack --moments 12",
     "kirana --clip walk --moments 1 --size 900 --joints",
     "jalak --clip attack_air --moments 4 --left --joints",
+    "tests/films/square-h264.mp4 --moments 12",
+    "tests/films/square-h265.mov --from 0.3 --to 0.7 --moments 6 --size 200",
 ];
+
+const FILM: &str = "tests/films/square-h264.mp4";
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -53,7 +57,10 @@ fn every_system_sees_the_same() {
     let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("look.png");
     let mut seen = String::new();
     for ask in LOOKS {
-        let folder = format!("characters/{ask}");
+        let folder = match ask.starts_with("tests/") {
+            true => ask.to_string(),
+            false => format!("characters/{ask}"),
+        };
         let mut words: Vec<&str> = folder.split(' ').collect();
         words.extend(["-o", out.to_str().unwrap()]);
         let (code, text, errors) = look(&words);
@@ -88,8 +95,8 @@ fn without_a_picture_it_says_the_same_and_writes_nothing() {
 
 #[test]
 fn wrong_use_is_explained() {
-    let cases: [(&[&str], &str); 10] = [
-        (&[], "look needs the folder of a character"),
+    let cases: [(&[&str], &str); 15] = [
+        (&[], "look needs the folder of a character, or a film"),
         (
             &["characters/oren", "characters/naga"],
             "look takes one folder at a time",
@@ -123,12 +130,36 @@ fn wrong_use_is_explained() {
             "17 moments are too many for --size 1000",
         ),
         (&["characters/oren", "-o", "oren.jpg"], "has to end in .png"),
+        (
+            &["characters/oren", "--from", "0.2"],
+            "--from and --to are for a film",
+        ),
+        (&[FILM, "--joints"], "--joints is for a character"),
+        (
+            &[FILM, "--from", "half"],
+            "--from has to be a second of the film",
+        ),
+        (
+            &[FILM, "--from", "0.8", "--to", "0.2"],
+            "--from has to be less than --to",
+        ),
+        (
+            &[FILM, "--size", "1000", "--moments", "20"],
+            "20 moments are too many for --size 1000",
+        ),
     ];
     for (words, message) in cases {
         let (code, text, errors) = look(words);
         assert_eq!((code, &text[..]), (Some(2), ""), "{words:?}");
         assert!(errors.contains(message), "{message}\n{errors}");
     }
-    // A mistake in the character is not wrong use.
-    assert_eq!(look(&["no/such/folder"]).0, Some(1));
+    // A mistake in the character or in the film is not wrong use.
+    for (words, message) in [
+        ("no/such/folder", "1 problem(s)"),
+        ("no/such/film.MP4", "film.MP4: cannot be read"),
+        ("README.md", "README.md: this is no film that bonekit knows"),
+    ] {
+        let (code, _, errors) = look(&[words]);
+        assert!(code == Some(1) && errors.contains(message), "{errors}");
+    }
 }

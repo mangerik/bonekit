@@ -95,6 +95,26 @@ Every moment has its clip and its second above it, and all moments of a picture 
 
 It also says in words what the picture shows: whether the character stands on the ground or reaches below it, which feet are lifted and how far, which parts are hidden, and which effects show. With `--joints` it adds the place of every joint in the units of `drawing.svg`, which helps to place a slash or a hit area. Without `-o` it says only the words.
 
+### Looking at a film
+
+Give `bonekit look` an `.mp4` or `.mov` film instead of a folder, and it paints moments of the film with their seconds. An agent can look at that, and at your clip in the same form. How a movement is made from it: [A movement from a film](#a-movement-from-a-film).
+
+```sh
+bonekit look jump.mp4 --moments 16 -o film.png                          # the whole film
+bonekit look jump.mp4 --from 0.3 --to 0.7 --moments 12 -o middle.png    # the part that matters, closer
+```
+
+| | |
+|---|---|
+| `--from`, `--to` | Seconds of the film. Without them it is the whole film, which may then be 10 s long. Of a longer film, name a part of at most 10 s |
+| `--moments` | How many moments, 8 without it and at most 50 |
+| `--size` | Px of the longer side of each moment, 320 without it, from 100 to 1000 |
+
+- It reads H.264 and H.265, which nearly every phone and camera makes, up to 4K. It honours how the phone was held and what was cut off on the phone.
+- It does not read WebM, GIF, AV1, VP9 or ProRes, and no film that a recorder stored in many small pieces. The message says so; export the film once more as an ordinary MP4. The colours of HDR films look pale, and it says that too if the film names it.
+- The film stays on your computer. It is read by `bonekit` itself, and no other program is started. What an agent looks at is the sheet, and that goes to the maker of the agent.
+- Best are films from the side, with one figure, the whole body in view, a still camera and one movement.
+
 ### With an AI agent
 
 Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, the style of the examples, and five topics to look up: `drawing`, `data`, `movement` and `game`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, so that it sees the finish that is expected.
@@ -104,7 +124,7 @@ Tell the agent to run `bonekit guide` first and to follow it. It gets the way of
 **Connecting it.** An agent that speaks the Model Context Protocol can be given five tools instead: `guide`, `new`, `check`, `look` and `build`. They do what the commands of these names do, and `look` hands over the picture itself. The [README](../README.md#with-an-ai-agent) says what to enter for Claude Code and opencode, and `bonekit mcp --help` has the form that many other programs use.
 
 - The tools work in one folder and nowhere else: the one in which the server starts, or the one you name, `bonekit mcp /path/to/project`. Paths and links that lead out are refused. A whole home folder is refused too.
-- They use no network and start no other program. They read `drawing.svg` and `character.toml`, and write only new character folders and `.bonekit` files.
+- They use no network and start no other program. They read `drawing.svg`, `character.toml` and films that lie in the folder, and write only new character folders and `.bonekit` files.
 - The agent writes the two files with its own tools. One that cannot write files needs another program around it.
 
 You can work on the same character meanwhile. The [editor](#the-editor) shows every change of the agent within a moment, marks it, and copies what you point at as a line for the agent, see [Working with an agent](#working-with-an-agent).
@@ -529,6 +549,19 @@ head = [[0.0, 0.0], [0.2, 14.0, 0.5], [0.4, -4.0, -1.8], [0.6, 10.0, -1.8], [0.8
 ```
 
 Play it with `hero.play(&"nod")`. A full example is `[clip.wave]` of Kirana. Names may hold letters, digits and underscores.
+
+### A movement from a film
+
+A movement is imitated by looking, not copied: the order of the poses, the timing and the weight. It comes out right to about a tenth of a second. Angles, fingers and what the body hides do not come out of a film.
+
+1. **See it.** `bonekit look jump.mp4 --moments 16 -o film.png`, then the part where most happens, closer: `--from 0.3 --to 0.7 --moments 12`. For a face or a hand, one moment large: `--from 0.5 --moments 1 --size 900`.
+2. **Write down the seconds**: when it winds up, strikes or leaves the ground, is highest, lands, and is at rest again. They become the times of your keys. Count them from the second at which the movement begins.
+3. **Say what leads and what follows**, where the weight is, and what the face does. Take that, and not the outline: your character has another body, and may have no arms or four legs.
+4. **Decide where it belongs.** What a game does by itself goes into the clip of the game, or it would never be seen there: an attack into `[attack]`, a walk into `[walk]`, a fall into `[defeated]`. **A jump goes into five clips**: up to the second at which the feet leave the ground `[crouch]`, on the way up `[rise]`, at the highest point `[top]`, on the way down `[fall]`, and from the landing on `[land]`. The game moves the character up and down and mixes the three in the air by its speed, so write one pose with a little movement into each of them, and no height. Leave `jump_speed` and `gravity` as they are unless you are asked to change them: levels are built for them. Every other movement becomes a [clip of its own](#your-own-clips), in which `"root.pos"` and the `.foot` of each leg lift it. If a word may mean both, ask: whoever says "jump" usually means the jump of the game.
+5. **Write the keys**, and give a clip of its own the `length` of the film or of its part.
+6. **Compare.** `bonekit look hero --clip nod --moments 16 -o nod.png` shows the same moments as the sheet of the film. Go through them one by one: is the highest point at the same second, the landing, the rest?
+
+Bonekit shows a character from the side. A turn in the film becomes a moment in which the body is narrow, `"root.scale"` with a small first number, and the game turns the character round. Movement towards the camera cannot be shown.
 
 ## Putting it into a game
 

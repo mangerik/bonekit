@@ -107,6 +107,26 @@ Nama klip dan detiknya tertulis di atas setiap saat, dan semua saat dalam satu g
 
 Isi gambarnya juga disebut dengan kata-kata: apakah karakter berdiri di tanah atau menembusnya, kaki mana yang terangkat dan seberapa tinggi, bagian mana yang tersembunyi, dan efek mana yang tampil. Dengan `--joints` ditambah letak setiap sendi dalam satuan `drawing.svg`, yang membantu menempatkan tebasan atau area pukulan. Tanpa `-o`, yang keluar hanya kata-katanya.
 
+### Melihat film
+
+Beri `bonekit look` sebuah film `.mp4` atau `.mov` sebagai ganti folder, dan ia melukis beberapa saat dari film itu beserta detiknya. Agent bisa melihat lembar itu, dan melihat klip Anda dalam bentuk yang sama. Cara membuat gerakan darinya: [Gerakan dari film](#gerakan-dari-film).
+
+```sh
+bonekit look jump.mp4 --moments 16 -o film.png                          # seluruh film
+bonekit look jump.mp4 --from 0.3 --to 0.7 --moments 12 -o middle.png    # bagian yang penting, lebih rapat
+```
+
+| | |
+|---|---|
+| `--from`, `--to` | Detik di film. Tanpa keduanya yang tampil seluruh film, yang panjangnya boleh 10 detik. Dari film yang lebih panjang, sebut bagian paling lama 10 detik |
+| `--moments` | Banyaknya saat, 8 bila tidak ditulis dan paling banyak 50 |
+| `--size` | Piksel sisi terpanjang setiap saat, 320 bila tidak ditulis, dari 100 sampai 1000 |
+
+- Yang terbaca H.264 dan H.265, buatan hampir semua HP dan kamera, sampai 4K. Posisi HP saat merekam dan potongan yang dibuat di HP ikut diperhitungkan.
+- WebM, GIF, AV1, VP9, dan ProRes tidak terbaca, begitu juga film yang disimpan perekam dalam banyak potongan kecil. Pesannya mengatakan itu; ekspor sekali lagi sebagai MP4 biasa. Warna film HDR tampak pucat, dan itu pun disebut bila filmnya mencatatnya.
+- Filmnya tetap di komputer Anda. `bonekit` membacanya sendiri tanpa menjalankan program lain. Yang dilihat agent adalah lembarnya, dan lembar itu dikirim ke pembuat agent.
+- Yang paling cocok adalah film dari samping, dengan satu tokoh, seluruh badan terlihat, kamera diam, dan satu gerakan.
+
 ### Dengan agent AI
 
 Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat cara kerja, gaya gambar karakter contoh, dan lima topik untuk dicari: `drawing`, `data`, `movement`, dan `game`, yaitu bagian dari panduan ini dalam bahasa Inggris, serta `example`, kedua file milik Jalak. `bonekit look examples -o examples.png` menulis gambar lima karakter jadi, supaya ia melihat hasil yang diharapkan.
@@ -116,7 +136,7 @@ Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat
 **Menyambungkannya.** Agent yang mengenal Model Context Protocol bisa diberi lima alat sebagai gantinya: `guide`, `new`, `check`, `look`, dan `build`. Isinya sama dengan perintah bernama itu, dan `look` langsung menyerahkan gambarnya. [README](../../README.id.md#dengan-agent-ai) memuat apa yang ditulis untuk Claude Code dan opencode, dan `bonekit mcp --help` memuat bentuk yang dipakai banyak program lain.
 
 - Alat itu bekerja di satu folder saja: folder tempat server dijalankan, atau yang Anda sebut, `bonekit mcp /lokasi/proyek`. Path dan tautan yang mengarah ke luar ditolak. Seluruh folder home juga ditolak.
-- Alat itu tidak memakai jaringan dan tidak menjalankan program lain. Yang dibaca `drawing.svg` dan `character.toml`, dan yang ditulis hanya folder karakter baru dan file `.bonekit`.
+- Alat itu tidak memakai jaringan dan tidak menjalankan program lain. Yang dibaca `drawing.svg`, `character.toml`, dan film yang ada di folder itu, dan yang ditulis hanya folder karakter baru dan file `.bonekit`.
 - Kedua file itu ditulis agent dengan alatnya sendiri. Agent yang tidak bisa menulis file membutuhkan program lain di sekelilingnya.
 
 Sementara itu Anda bisa mengerjakan karakter yang sama. [Editor](#editor) menampilkan setiap perubahan dari agent dalam sekejap, menandainya, dan menyalin yang Anda tunjuk sebagai satu baris untuk agent, lihat [Bekerja dengan agent](#bekerja-dengan-agent).
@@ -535,6 +555,19 @@ head = [[0.0, 0.0], [0.2, 14.0, 0.5], [0.4, -4.0, -1.8], [0.6, 10.0, -1.8], [0.8
 ```
 
 Dipanggil dengan `hero.play(&"nod")`. Contoh lengkap: `[clip.wave]` milik Kirana. Nama hanya huruf, angka, dan garis bawah.
+
+### Gerakan dari film
+
+Gerakan ditiru dengan melihat, bukan disalin: urutan pose, waktu, dan beratnya. Hasilnya tepat sampai kira-kira sepersepuluh detik. Sudut sendi, jari, dan apa pun yang tertutup badan tidak bisa diambil dari film.
+
+1. **Lihat.** `bonekit look jump.mp4 --moments 16 -o film.png`, lalu bagian yang paling ramai, lebih rapat: `--from 0.3 --to 0.7 --moments 12`. Untuk wajah atau tangan, satu saat dalam ukuran besar: `--from 0.5 --moments 1 --size 900`.
+2. **Catat detiknya**: kapan ancang-ancang, memukul atau meninggalkan tanah, di titik tertinggi, mendarat, dan diam lagi. Itulah waktu untuk kunci Anda. Hitung dari detik saat gerakannya mulai.
+3. **Sebutkan apa yang mendahului dan apa yang menyusul**, di mana beratnya, dan apa yang dilakukan wajahnya. Itu yang diambil, bukan garis luarnya: karakter Anda berbadan lain, dan mungkin tidak berlengan atau berkaki empat.
+4. **Tentukan tempatnya.** Yang dilakukan game sendiri masuk ke klip milik game, karena kalau tidak, ia tidak pernah terlihat di sana: serangan ke `[attack]`, jalan ke `[walk]`, jatuh ke `[defeated]`. **Lompatan masuk ke lima klip**: sampai detik kaki meninggalkan tanah `[crouch]`, saat naik `[rise]`, di titik tertinggi `[top]`, saat turun `[fall]`, dan sejak mendarat `[land]`. Game yang menaikkan dan menurunkan karakter serta mencampur ketiga klip di udara menurut kecepatannya, jadi tulis satu pose dengan sedikit gerak di masing-masing, tanpa ketinggian. Biarkan `jump_speed` dan `gravity` seperti semula kecuali diminta mengubahnya: levelnya dibuat untuk angka itu. Gerakan lain menjadi [klip buatan sendiri](#klip-buatan-sendiri), yang mengangkat karakter dengan `"root.pos"` dan `.foot` setiap kaki. Bila satu kata bisa berarti keduanya, tanyakan: orang yang berkata "jump" biasanya memaksudkan lompatan di game.
+5. **Tulis kuncinya**, dan beri klip buatan sendiri `length` sepanjang film atau bagiannya.
+6. **Bandingkan.** `bonekit look hero --clip nod --moments 16 -o nod.png` menampilkan saat yang sama dengan lembar filmnya. Periksa satu per satu: apakah titik tertinggi, pendaratan, dan diamnya ada di detik yang sama?
+
+Bonekit menampilkan karakter dari samping. Putaran badan di film menjadi satu saat ketika badannya sempit, yaitu `"root.scale"` dengan angka pertama yang kecil, dan game yang membalik karakternya. Gerakan ke arah kamera tidak bisa ditampilkan.
 
 ## Menyalin ke game
 

@@ -26,6 +26,7 @@ Pembuat karakter dan animasi vektor 2D untuk **Godot 4**. Gambar SVG dan satu fi
 | **Editor** | Program tersendiri yang memutar semua gerakan tanpa Godot. Sendi, pose, kunci, dan waktunya diatur dengan menyeret, dan file datanya tetap enak ditulis dengan tangan |
 | **Perubahan langsung terlihat** | `bonekit watch` membangun setiap kali disimpan, dan Godot menampilkan karakter barunya sendiri |
 | **Gambar tanpa Godot** | `bonekit look` melukis semua gerakan di satu lembar, atau satu klip saat demi saat, dalam kurang dari setengah detik |
+| **Gerakan dari film** | `bonekit look jump.mp4` memotong film menjadi beberapa saat beserta detiknya, supaya agent bisa menirunya |
 | **Pesan kesalahan yang jelas** | Build menyebut file, baris, dan apa yang benar, dan tidak menimpa hasil lama. Petunjuk menyebut hal yang tampak seperti kelalaian |
 
 Daftar lengkap beserta cara kerja tiap fitur ada di **[docs/id/features.md](docs/id/features.md)**.
@@ -162,6 +163,7 @@ Agent bisa menggambar karakter dan membuat gerakannya. Semua yang perlu ia ketah
 | `bonekit guide` | Cara membuat karakter yang bagus, langkah demi langkah. Rinciannya ada di `bonekit guide drawing` dan empat topik lain. Isinya berbahasa Inggris |
 | `bonekit check hero` | Setiap kesalahan dengan file, baris, dan apa yang benar, serta petunjuk tentang kelalaian. Dengan `--json` sebagai satu objek |
 | `bonekit look hero -o hero.png` | Setiap gerakan sebagai gambar, dan isinya dengan kata-kata |
+| `bonekit look jump.mp4 -o film.png` | Beberapa saat dari film Anda beserta detiknya, untuk meniru gerakan |
 
 Agent yang mengenal Model Context Protocol (MCP) juga bisa disambungkan, sehingga ia menemukan semua ini sendiri dan langsung melihat gambarnya. Di folder proyek Anda, dengan [programnya](#1-ambil-programnya) di `PATH`:
 
@@ -224,7 +226,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 | `docs/` | Dokumentasi, dengan gambar di `docs/media/` |
 | `experiments/` | Percobaan sekali pakai, bukan bagian dari alat |
 
-Membangun programnya membutuhkan [Rust](https://rustup.rs) 1.88 atau lebih baru:
+Membangun programnya membutuhkan [Rust](https://rustup.rs) 1.89 atau lebih baru:
 
 ```sh
 cargo install --path crates/cli    # memasang bonekit buatan sendiri
@@ -263,6 +265,10 @@ Karakter contoh adalah gambar, bukan kode, dan tidak tercakup lisensi di atas:
 [characters/LICENSE.md](characters/LICENSE.md#lisensi-karakter-contoh) menyebut file mana yang tercakup setiap aturan. Karakter buatan Anda sendiri tetap milik Anda.
 
 Huruf di editor adalah [Nunito](https://github.com/googlefonts/nunito) dengan SIL Open Font License, lihat [editor/fonts/OFL.txt](editor/fonts/OFL.txt).
+
+Film dibaca oleh [rust_h264](https://github.com/roticv/rust_h264) dan [rust_h265](https://github.com/roticv/rust_h265), yang ada di dalam `bonekit`. Keduanya berlisensi MIT atau Apache License 2.0, sesuai pilihan Anda, sama seperti Bonekit.
+
+**H.264 dan H.265 dipatenkan di beberapa negara**, apa pun lisensi kodenya. Lisensi bebas untuk sebuah program tidak memberi hak atas paten orang lain. Kami tidak tahu apakah program gratis kecil seperti ini harus membayar, atau apakah orang yang memasangnya di produk sendiri harus membayar. Ini bukan nasihat hukum. Sebelum ada rilis yang memuat pembaca film ini, orang yang memahami bidangnya harus ditanya.
 
 ---
 

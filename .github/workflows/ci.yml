@@ -17,6 +17,7 @@ on:
       - crates/**
       - godot/characters/**
       - tests/drawings/**
+      - tests/films/**
       - tests/look.txt
       - tests/mcp.sh
       - tests/mcp/**
