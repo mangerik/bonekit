@@ -4,6 +4,7 @@
 #   tests/runtime.sh            lets Godot play it all again and fails when it differs from tests/runtime/
 #   tests/runtime.sh --write    writes tests/runtime/ anew. Do this only after a change of behaviour that is meant.
 cd "$(dirname "$0")/.." || exit 1
+. tests/jobs.sh
 G="${GODOT:-/opt/homebrew/bin/godot}"
 OUT="$PWD/target/runtime"
 fail() { echo "RUNTIME DIFFERS: $1"; exit 1; }
@@ -11,10 +12,16 @@ godot() { "$G" --headless --path godot --fixed-fps 60 -s ../tests/runtime.gd -- 
 
 [ -d godot/.godot ] || "$G" --headless --path godot --import >/dev/null 2>&1
 rm -rf "$OUT" && mkdir -p "$OUT" || exit 1
-for file in godot/characters/*.bonekit; do
-	godot write "$OUT/new" "$PWD/$file" >"$OUT/$(basename "$file").log" 2>&1 &
-done
-godot fault "$OUT/fault" "$PWD/godot/characters/naga.bonekit" >"$OUT/fault.log" 2>&1 &
+started=0
+# Runs Godot beside the others, as many at once as tests/jobs.sh allows.
+beside() {
+	log=$1; shift
+	godot "$@" >"$OUT/$log.log" 2>&1 &
+	started=$((started + 1))
+	[ $((started % GODOT_JOBS)) = 0 ] && wait
+}
+for file in godot/characters/*.bonekit; do beside "$(basename "$file")" write "$OUT/new" "$PWD/$file"; done
+beside fault fault "$OUT/fault" "$PWD/godot/characters/naga.bonekit"
 wait
 grep "ERROR" "$OUT"/*.log && fail "Godot reports errors"
 if [ "$1" = --write ]; then

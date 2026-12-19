@@ -3,6 +3,7 @@
 #   tests/compare.sh               numbers, without a window
 #   tests/compare.sh --pictures    also compares pictures of every clip (opens a window)
 cd "$(dirname "$0")/.." || exit 1
+. tests/jobs.sh
 G="${GODOT:-/opt/homebrew/bin/godot}"
 # Characters that passed once. They stay in this list for good.
 CAST="_template kirana oren gupala raka"

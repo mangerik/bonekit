@@ -3,6 +3,7 @@
 # compares it with godot/characters/, builds old folders, then drives all of them in Godot. Folders that start with "_" are
 # examples and have no place there.
 cd "$(dirname "$0")/.." || exit 1
+. tests/jobs.sh
 G="${GODOT:-/opt/homebrew/bin/godot}"
 OUT=target/check
 fail() { echo "CHECK FAILED: $1"; exit 1; }

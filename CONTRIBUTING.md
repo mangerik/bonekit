@@ -21,6 +21,14 @@ The scripts look for Godot in `/opt/homebrew/bin/godot`. Set `GODOT` if yours is
 export GODOT=/path/to/godot
 ```
 
+The scripts are easy on your computer: Godot runs one at a time, and cargo uses four jobs. On a strong machine, `BONEKIT_JOBS` lets Godot and cargo each do more at once:
+
+```sh
+BONEKIT_JOBS=8 tests/check.sh
+```
+
+It counts for the scripts only. For a `cargo` command that you type yourself, use `-j 4`.
+
 ## Build
 
 ```sh

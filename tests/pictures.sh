@@ -2,6 +2,7 @@
 # Compares what the editor paints with what Godot paints: every clip of every character at four moments. Opens a window.
 # The rule is in docs/acuan.md. The pictures of both stay in editor/target/sheets/ to look at.
 cd "$(dirname "$0")/.." || exit 1
+. tests/jobs.sh
 G="${GODOT:-/opt/homebrew/bin/godot}"
 OUT="$PWD/editor/target/sheets"
 [ -d godot/.godot ] || "$G" --headless --path godot --import >/dev/null 2>&1

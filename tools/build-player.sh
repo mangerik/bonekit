@@ -2,6 +2,7 @@
 # Builds the player for web pages into target/player/: bonekit.js and bonekit.wasm, which belong side by side.
 # Needs nothing but Rust with its target for the browser: rustup target add wasm32-unknown-unknown
 cd "$(dirname "$0")/.." || exit 1
+. tests/jobs.sh
 CARGO="${CARGO:-cargo}"
 OUT=target/player
 $CARGO build --locked --profile web -p bonekit-web --target wasm32-unknown-unknown || { echo "PLAYER FAILED"; exit 1; }

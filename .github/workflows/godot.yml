@@ -36,6 +36,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
+      # Nobody works on this machine, and its minutes count. See CONTRIBUTING.md.
+      BONEKIT_JOBS: 4
       GODOT_VERSION: 4.7.2-stable
       GODOT_SHA256: cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4
     steps:
