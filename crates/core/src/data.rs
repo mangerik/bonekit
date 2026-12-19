@@ -39,6 +39,40 @@ impl<'a> Entry<'a> {
         out
     }
 
+    /// As it would have to be written to fit into `length` seconds: keys whose seconds are drawn together, or a pair such
+    /// as `active`. `usual` is the length it was made for.
+    pub fn written_within(&self, scale: f64, usual: f64, length: f64) -> String {
+        let whole = self.value.span();
+        let mut places: Vec<(std::ops::Range<usize>, f64)> = vec![];
+        self.distances(&mut places);
+        // Of a pair of seconds nothing is a distance.
+        let keys: Vec<Entry> = self.list().unwrap_or_default();
+        let pair = keys.iter().all(|k| k.list().is_none());
+        let mut out: Vec<(std::ops::Range<usize>, String)> = vec![];
+        if !pair {
+            let resized = |(place, value): (_, f64)| {
+                (place, format!("{}", (value * scale * 10.0).round() / 10.0))
+            };
+            out.extend(places.into_iter().filter(|_| scale != 1.0).map(resized));
+        }
+        let seconds = keys.iter().flat_map(|key| match key.list() {
+            Some(parts) => parts[0].list().unwrap_or_else(|| vec![parts[0].clone()]),
+            None => vec![key.clone()],
+        });
+        for second in seconds {
+            if let Some(t) = read::<f64>(&second) {
+                let t = (t * length / usual * 100.0).floor() / 100.0;
+                out.push((second.value.span(), format!("{t}")));
+            }
+        }
+        out.sort_by_key(|(place, _)| std::cmp::Reverse(place.start));
+        let mut text = self.at.source.text[whole.clone()].to_string();
+        for (place, new) in out {
+            text.replace_range(place.start - whole.start..place.end - whole.start, &new);
+        }
+        text
+    }
+
     /// Where the values of a fixed pose, of keys or of waves stand, but not their seconds, easing and counts.
     fn distances(&self, out: &mut Vec<(std::ops::Range<usize>, f64)>) {
         let mut take = |e: &Entry| {

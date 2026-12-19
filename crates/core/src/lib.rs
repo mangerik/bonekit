@@ -4,6 +4,7 @@
 mod clips;
 mod data;
 mod file;
+mod hints;
 mod mesh;
 mod problem;
 mod rig;
@@ -26,6 +27,10 @@ pub struct Character {
     pub origin: [f64; 2],
     /// What each clip does without character.toml saying so: clip, channel, and how the file would write it.
     pub built_in: Vec<[String; 3]>,
+    /// What looks like an oversight in the drawing. It can be built all the same.
+    pub hints: Vec<Problem>,
+    /// The line of character.toml where each clip begins that stands in it. Own clips are called "clip.name".
+    pub clip_lines: Vec<(String, usize)>,
 }
 
 /// Writes beside the target and swaps it in, so a failed write never leaves half a file.
@@ -90,15 +95,17 @@ pub fn compile_text(name: &str, data: &str, drawing: &str) -> Result<Character, 
 
 fn compile(name: &str, data: Source, drawing: Source) -> Result<Character, Vec<Problem>> {
     let mut log = Log::default();
-    let table = DeTable::parse(data.text)
-        .map_err(|e| log.add(data.at(e.span().map_or(0, |s| s.start)), e.message()));
+    let table = DeTable::parse(data.text).map_err(|e| {
+        let at = data.at(e.span().map_or(0, |s| s.start));
+        log.add(at, format!("{}{}", e.message(), unquoted(at)));
+    });
     // Many drawing programs start the file with a DOCTYPE.
     let options = roxmltree::ParsingOptions {
         allow_dtd: true,
         ..Default::default()
     };
     let doc = roxmltree::Document::parse_with_options(drawing.text, options).map_err(|e| {
-        log.0.push(Problem {
+        log.push(Problem {
             file: drawing.name.into(),
             line: Some(e.pos().row as usize),
             text: e.to_string(),
@@ -116,9 +123,26 @@ fn compile(name: &str, data: Source, drawing: Source) -> Result<Character, Vec<P
             triangles: built.skins.iter().map(|s| s.mesh.triangles.len()).sum(),
             origin: built.character.origin,
             built_in: built.built_in,
+            hints: built.hints,
+            clip_lines: built.clip_lines,
         }),
         _ => Err(log.0),
     }
+}
+
+/// `hips.pos = [0, 4]` without quotes opens a table, which TOML then finds twice or in the way of `hips`.
+fn unquoted(at: problem::At) -> String {
+    let line = at.line().and_then(|n| at.source.text.lines().nth(n - 1));
+    let name = line
+        .and_then(|l| l.split_once('='))
+        .map(|(name, _)| name.trim());
+    let dotted = name.filter(|name| {
+        let end = name.rsplit_once('.').map(|(_, end)| end);
+        !name.contains('"') && end.is_some_and(|end| clips::AFTER_DOT.contains(&end))
+    });
+    dotted.map_or(String::new(), |name| {
+        format!(". A name with a dot needs quotes: \"{name}\" = ...")
+    })
 }
 
 #[cfg(test)]

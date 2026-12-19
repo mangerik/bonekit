@@ -301,6 +301,50 @@ fn mistakes_are_explained_and_write_nothing() {
             "[walk] hips: unknown wave setting \"sim\"",
         ),
         (data, "[parts]", "[parts", "expected"),
+        // The clip was made shorter than what is built in for it. The mistake stands where the character can mend it.
+        (
+            data,
+            "[parts]",
+            "[walk]\ncycle = 0.46\n[parts]",
+            "character.toml:43: [walk] lasts 1.84 s here, and the built-in look goes on until 2.64 s",
+        ),
+        (
+            data,
+            "[parts]",
+            "[attack]\nlength = 0.25\n[parts]",
+            "character.toml:43: [attack] active must be [start, end] in seconds, within its 0.25 s",
+        ),
+        (
+            data,
+            "[parts]",
+            "[walk]\nhips.pos = [0, 4]\n[parts]",
+            "[walk] hips: a name with a dot needs quotes: \"hips.pos\" = ...",
+        ),
+        (
+            data,
+            "[parts]",
+            "[walk]\nhips = 3.0\nhips.pos = [0, 4]\n[parts]",
+            "A name with a dot needs quotes: \"hips.pos\" = ...",
+        ),
+        (
+            data,
+            "[parts]",
+            "[rest]\narm_near.show = 0\n[parts]",
+            "[rest] arm_near: a name with a dot needs quotes: \"arm_near.show\" = ...",
+        ),
+        (
+            data,
+            "[parts]",
+            "[walk]\nhesd = 4.0\n[parts]",
+            "[walk] hesd: no such bone, chain, leg, part or face value; there is \"head\"",
+        ),
+        (data, "[parts]", "[prats]", "there is \"parts\""),
+        (
+            drawing,
+            "<g id=\"body\"",
+            "<g id=\"bodi\"",
+            "no <g id=\"body\">; there is \"bodi\"",
+        ),
     ];
     broken("_template", &cases);
 }
@@ -582,4 +626,169 @@ fn the_guide_comes_out_of_the_program() {
     let (ok, text) = bonekit(&["look", "examples", "-o", out.to_str().unwrap()]);
     assert!(ok && text.contains("CC BY 4.0"), "{text}");
     assert_eq!(&fs::read(out).unwrap()[..8], b"\x89PNG\r\n\x1a\n");
+}
+
+/// What a wrong build suggests has to build.
+#[test]
+fn the_lines_that_a_mistake_suggests_can_be_used() {
+    let folder = scratch("suggested");
+    for name in ["character.toml", "drawing.svg"] {
+        fs::copy(source("_template").join(name), folder.join(name)).unwrap();
+    }
+    let file = folder.join("character.toml");
+    let start = fs::read_to_string(&file).unwrap();
+    for clip in [
+        "[walk]\ncycle = 0.31",
+        "[idle]\nlength = 1.7",
+        "[attack]\nlength = 0.2",
+    ] {
+        let head = format!("{start}\n{clip}\n");
+        fs::write(&file, &head).unwrap();
+        let (ok, text) = bonekit(&["check", folder.to_str().unwrap()]);
+        let lines: Vec<&str> = text
+            .lines()
+            .filter_map(|l| l.split("for example: ").nth(1))
+            .collect();
+        assert!(
+            !ok && !lines.is_empty() && !text.contains("built in)"),
+            "{text}"
+        );
+        fs::write(&file, head + &lines.join("\n")).unwrap();
+        let (ok, text) = bonekit(&["check", folder.to_str().unwrap()]);
+        assert!(ok, "{clip}: {text}");
+    }
+}
+
+/// The text of `--json`, read by somebody else's eyes.
+fn json(args: &[&str]) -> (Option<i32>, serde_json::Value) {
+    let program = Command::new(env!("CARGO_BIN_EXE_bonekit"))
+        .args(args)
+        .output()
+        .unwrap();
+    let text = String::from_utf8(program.stdout).unwrap();
+    let value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{e}: {text}"));
+    (program.status.code(), value)
+}
+
+#[test]
+fn programs_get_one_object_with_everything_in_it() {
+    let out = scratch("json");
+    let template = source("_template").display().to_string();
+    let (code, report) = json(&["build", &template, "--json", "-o", out.to_str().unwrap()]);
+    assert_eq!((code, &report["ok"]), (Some(0), &true.into()));
+    let file = out.join("_template.bonekit");
+    assert!(file.exists() && report["built"][0] == file.display().to_string());
+    assert!(report["problems"].as_array().unwrap().is_empty());
+    let hint = &report["hints"][0];
+    assert!(hint["file"].as_str().unwrap().ends_with("character.toml"));
+    assert!(hint["line"].as_u64().unwrap() > 1 && hint["text"].is_string());
+
+    let (code, report) = json(&["check", "--json", "no/such", &template]);
+    assert_eq!((code, &report["ok"]), (Some(1), &false.into()));
+    assert_eq!(report["problems"][0]["file"], "no/such");
+    assert!(report["problems"][0]["line"].is_null() && report.get("built").is_none());
+    assert_eq!(report["hints"].as_array().unwrap().len(), 1);
+}
+
+/// Copies a character, changes it, and gives the hints about it.
+fn hints(name: &str, id: &str, changes: &[(&str, &str, &str)]) -> Vec<String> {
+    let folder = scratch(name);
+    for file in ["character.toml", "drawing.svg"] {
+        let mut text = fs::read_to_string(source(id).join(file)).unwrap();
+        for (_, from, to) in changes.iter().filter(|c| c.0 == file) {
+            assert!(text.contains(from), "cannot change {from}");
+            text = text.replacen(from, to, 1);
+        }
+        fs::write(folder.join(file), text).unwrap();
+    }
+    let (ok, text) = bonekit(&["check", folder.to_str().unwrap()]);
+    assert!(ok, "{text}");
+    let hints = text.lines().filter_map(|l| l.strip_prefix("hint: "));
+    hints.map(String::from).collect()
+}
+
+#[test]
+fn oversights_are_pointed_at_and_stop_nothing() {
+    let data = "character.toml";
+    let cases = [
+        (
+            "sinks",
+            (data, "[parts]", "[hurt]\n\"hips.pos\" = [0, 260]\n[parts]"),
+            "character.toml:43: [hurt]: what hangs on",
+        ),
+        (
+            "still",
+            (data, "[parts]", "[clip.nod]\nhead = 0.0\n[parts]"),
+            "character.toml:43: [clip.nod]: nothing moves in it",
+        ),
+        (
+            "across",
+            (
+                data,
+                "hair1 = [\"head\", [132, 200]]\nhair2 = [\"hair1\", [90, 226]]",
+                "hair1 = [\"head\", [60, 190]]\nhair2 = [\"hair1\", [90, 226]]",
+            ),
+            "[parts] hair: it is drawn across its bones",
+        ),
+        (
+            "outside",
+            (
+                data,
+                "hair1 = [\"head\", [132, 200]]",
+                "hair1 = [\"head\", [380, 60]]",
+            ),
+            "[bones] hair1: the joint lies",
+        ),
+        (
+            "flat",
+            (data, "[parts]", "[parts]"),
+            "character.toml:43: [parts] leg_near, head: one flat shape each",
+        ),
+        (
+            "taken",
+            (data, "[parts]", "[parts]"),
+            "drawing.svg:6: 5 of its paths are those of the template of bonekit new",
+        ),
+    ];
+    for (name, change, wanted) in cases {
+        // The tip that goes with the turned joints of "across".
+        let tip = (data, "tip = [50, 270], blend", "tip = [125, 262], blend");
+        let changes = if name == "across" {
+            vec![change, tip]
+        } else {
+            vec![change]
+        };
+        let found = hints(name, "_template", &changes);
+        assert!(
+            found.iter().any(|h| h.contains(wanted)),
+            "{wanted}\n{found:#?}"
+        );
+    }
+}
+
+#[test]
+fn a_drawing_that_is_an_example_is_recognised() {
+    // Written anew by a drawing program, with other colours.
+    let change = ("drawing.svg", "d=\"M", "d=\" M");
+    let found = hints("recoloured", "naga", &[change]);
+    assert!(
+        found
+            .iter()
+            .any(|h| h.contains("those of the example naga, by mangerik, CC BY 4.0"))
+    );
+    let found = hints("raka2", "raka", &[]);
+    assert!(
+        found
+            .iter()
+            .any(|h| h.contains("All rights in him are reserved"))
+    );
+}
+
+/// They are the standard. A hint about one of them would be a false alarm.
+#[test]
+fn the_examples_get_no_hints() {
+    for id in ["oren", "kirana", "gupala", "raka", "jalak", "naga"] {
+        let (ok, text) = bonekit(&["check", source(id).to_str().unwrap()]);
+        assert!(ok && !text.contains("hint"), "{text}");
+    }
 }

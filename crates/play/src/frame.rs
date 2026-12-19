@@ -154,7 +154,7 @@ pub(crate) fn picture_at(e: &Effect, effect: usize, time: f64, calm: bool) -> Op
 
 impl Skin {
     /// Its points where the bones put them.
-    fn moved(&self, moves: &[Affine]) -> Vec<[f32; 2]> {
+    pub fn moved(&self, moves: &[Affine]) -> Vec<[f32; 2]> {
         let mut out = vec![[0.0f32; 2]; self.mesh.points.len()];
         for (bone, first, values) in &self.weights {
             for (i, w) in values.iter().enumerate().filter(|(_, w)| **w > 0.0) {

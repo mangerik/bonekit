@@ -23,7 +23,7 @@ Vector characters that move, for **Godot 4**. You draw a character as SVG and ma
 | **An editor** | A program of its own plays every movement without Godot. Joints, poses, keys and timing are set by dragging, and the data file stays pleasant to write by hand |
 | **See changes at once** | `bonekit watch` builds after every save, and Godot shows the new character by itself |
 | **Pictures without Godot** | `bonekit look` paints every movement on one sheet, or one clip moment by moment, in less than half a second |
-| **Clear mistakes** | Every mistake names the file, the line and the part. The last good result stays |
+| **Clear mistakes** | Every mistake names the file, the line and what would be right. Hints point at what looks like an oversight. The last good result stays |
 
 The whole list is in **[docs/features.md](docs/features.md)**.
 
@@ -141,7 +141,7 @@ An agent can draw a character and give it its movements. Everything it has to kn
 | The agent runs | and gets |
 |---|---|
 | `bonekit guide` | How a good character is made, step by step. `bonekit guide drawing` and four more topics have the details |
-| `bonekit check hero` | Every mistake, with its file and line |
+| `bonekit check hero` | Every mistake with its file, its line and what would be right, and hints about oversights. With `--json` as one object |
 | `bonekit look hero -o hero.png` | Every movement as a picture, and the same in words |
 
 It works with every agent that can run a command. In a folder made by `bonekit new` the agent finds the way to the guide by itself, because most agents read the `AGENTS.md` in it. The better an agent sees and draws, the better the character; one that cannot see pictures needs you to look at the result. The same text is in [skills/bonekit](skills/bonekit/SKILL.md), in the form that agents know as a skill.

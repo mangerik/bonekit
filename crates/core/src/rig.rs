@@ -7,12 +7,13 @@ use serde::Deserialize;
 use toml::de::DeTable;
 
 use crate::clips::{
-    self, ACTIONS, Channel, FACE, GAITS, Gait, HELD, Kind, LOCOMOTION, Motion, is_action,
-    strike_number,
+    self, ACTIONS, AFTER_DOT, Channel, FACE, GAITS, Gait, HELD, Kind, LOCOMOTION, Motion,
+    is_action, strike_number,
 };
 use crate::data::{Entry, Section, check, check_section, read, section};
+use crate::hints;
 use crate::mesh::{Atlas, Mesh};
-use crate::problem::{At, Log, Source};
+use crate::problem::{At, Log, Problem, Source, nearest};
 use crate::svg::{Drawing, Layer, Paint, Point, Rgba, color, vec};
 
 /// Size of the squares that bend, in drawing units.
@@ -334,6 +335,8 @@ pub struct Piece {
     pub role: Role,
     pub points: [usize; 2],
     pub triangles: [usize; 2],
+    /// Coloured shapes in it.
+    pub shapes: usize,
 }
 
 #[derive(Clone, Copy, PartialEq, serde::Serialize)]
@@ -393,6 +396,10 @@ pub struct Built {
     pub sides: Sides,
     /// What each clip does without the character file saying so: clip, channel, and how the file would write it.
     pub built_in: Vec<[String; 3]>,
+    /// What can be built and still looks like an oversight in the drawing.
+    pub hints: Vec<Problem>,
+    /// Where the character file begins to speak of a clip.
+    pub clip_lines: Vec<(String, usize)>,
 }
 
 type Sections<'a> = Section<Section<Entry<'a>>>;
@@ -537,7 +544,17 @@ fn check_section_names(data: &Sections, source: Source, log: &mut Log) {
         {
             log.add(
                 at,
-                format!("[{name}] is not a known section, own clips are written as [clip.name]"),
+                format!(
+                    "[{name}] is not a known section, own clips are written as [clip.name]{}",
+                    nearest(
+                        name,
+                        SECTIONS
+                            .into_iter()
+                            .chain(LOCOMOTION)
+                            .chain(ACTIONS)
+                            .chain(HELD)
+                    )
+                ),
             );
         }
     }
@@ -640,8 +657,9 @@ impl<'a> Checker<'a, '_> {
         }
         for id in list {
             if !self.bones.iter().any(|b| b.name == *id) {
-                self.log
-                    .add(at, format!("{what}: bone \"{id}\" does not exist"));
+                let near = nearest(id, self.bones.iter().map(|b| &b.name[..]));
+                let text = format!("{what}: bone \"{id}\" does not exist{near}");
+                self.log.add(at, text);
             }
         }
     }
@@ -851,7 +869,8 @@ impl<'a> Checker<'a, '_> {
 
     fn art(&mut self, at: At, what: &str, art: &str, drawing: &Drawing) {
         if !drawing.has(art) {
-            let text = format!("{what}: the drawing has no <g id=\"{art}\">");
+            let near = nearest(art, drawing.names());
+            let text = format!("{what}: the drawing has no <g id=\"{art}\">{near}");
             self.log.add(at, text);
         }
     }
@@ -1114,10 +1133,22 @@ fn assemble<'a>(
             Some(None) => continue,
             None => number(clip, motions, "length", clips::usual_length(clip), log),
         };
-        let action = (!LOCOMOTION.contains(&&clip[..]))
-            .then(|| action(clip, motions, length, &c.character, source, log));
+        let action = (!LOCOMOTION.contains(&&clip[..])).then(|| {
+            action(
+                clip,
+                motions,
+                length,
+                &c.character,
+                said(data, clip, source),
+                log,
+            )
+        });
         let gait = steps.and_then(|g| g.as_ref());
-        clips.push((clips::build(clip, length, gait, motions, &rig, log), action));
+        let mine = said(data, clip, source);
+        clips.push((
+            clips::build(clip, length, gait, motions, mine, &rig, log),
+            action,
+        ));
     }
     // Only parts that something really switches stay in the file.
     let switched = |i: usize| {
@@ -1147,7 +1178,15 @@ fn assemble<'a>(
         );
     }
 
+    let hints = hints(&c, data, &skins, source);
+    let first = |(clip, entries): &(String, Section<Entry>)| {
+        let at = entries.first()?.1.at;
+        Some((clip.clone(), at.line()?))
+    };
+    let clip_lines = data.iter().filter_map(first).collect();
     Some(Built {
+        hints,
+        clip_lines,
         legs: legs(c.legs, &c.presets, leg_scale),
         chains: c
             .chains
@@ -1347,6 +1386,7 @@ fn skins(
             role,
             points: [first, last - first],
             triangles: [first_triangle, group.mesh.triangles.len() - first_triangle],
+            shapes: layers.len(),
         });
         if role == Role::Fill && c.face.as_ref().is_some_and(|f| f.after == id) {
             below = out.len();
@@ -1530,12 +1570,20 @@ fn rest(
         let value = read::<f64>(entry)
             .map(|x| [x, 0.0])
             .or(read::<Point>(entry));
-        if !set(name, value) {
-            log.add(
-                entry.at,
-                format!("[rest] {name}: no such bone, chain or face value"),
-            );
+        if set(name, value) {
+            continue;
         }
+        let table = entry.table().unwrap_or_default();
+        let dot = table.iter().find(|(k, _)| AFTER_DOT.contains(&&k[..]));
+        let text = match dot {
+            Some((k, _)) => format!("a name with a dot needs quotes: \"{name}.{k}\" = ..."),
+            None => {
+                let known = channels.iter().map(|c| &c.name[..]);
+                let near = nearest(name, known.chain(chains.iter().map(|c| &c.0[..])));
+                format!("no such bone, chain or face value{near}")
+            }
+        };
+        log.add(entry.at, format!("[rest] {name}: {text}"));
     }
 }
 
@@ -1589,6 +1637,59 @@ fn merge<'a>(
         }
     }
     out
+}
+
+fn hints(c: &Checked, data: &Sections, skins: &[Skin], source: Source) -> Vec<Problem> {
+    let at = |section, name: &str| {
+        let entry = find(data, section).and_then(|s| find(s, name));
+        entry.map_or(source.whole(), |e| e.at)
+    };
+    let joint = |name: &String| c.bones.iter().find(|b| b.name == *name).map(|b| b.at);
+    let filled = skins
+        .iter()
+        .flat_map(|s| s.parts.iter().map(move |p| (s, p)));
+    let mut parts = vec![];
+    for (skin, piece) in filled.filter(|(_, p)| p.role == Role::Fill) {
+        let Some(part) = find(&c.parts, &piece.part) else {
+            continue;
+        };
+        let line = part.bones.iter().filter_map(joint).chain(part.tip);
+        let [first, count] = piece.points;
+        parts.push(hints::Part {
+            name: &piece.part,
+            at: at("parts", &piece.part),
+            bones: part
+                .bone
+                .iter()
+                .chain(&part.bones)
+                .map(|b| &b[..])
+                .collect(),
+            along: (part.tip.is_some() && part.bends.is_none()).then(|| line.collect()),
+            points: &skin.mesh.points[first..first + count],
+            shapes: piece.shapes,
+        });
+    }
+    let joints: Vec<_> = c
+        .bones
+        .iter()
+        .map(|b| hints::Joint {
+            name: &b.name,
+            at: at("bones", &b.name),
+            place: b.at,
+        })
+        .collect();
+    let section = find(data, "parts").and_then(|p| p.first());
+    let section = section.map_or(source.whole(), |(_, e)| e.at);
+    hints::find(&parts, &joints, section)
+}
+
+/// Where the character says how long a clip is, or else where it speaks of it at all.
+fn said<'a>(data: &Sections<'a>, clip: &str, source: Source<'a>) -> At<'a> {
+    let entries = find(data, clip);
+    let setting = |name| entries.and_then(|e| find(e, name));
+    let found = ["length", "cycle", "loops"].into_iter().find_map(setting);
+    let found = found.or_else(|| entries.and_then(|e| e.first()).map(|(_, e)| e));
+    found.map_or(source.whole(), |e| e.at)
 }
 
 fn written<'m, 'a>(motions: &'m Section<Motion<'a>>, name: &str) -> Option<(&'m Entry<'a>, f64)> {
@@ -1653,7 +1754,7 @@ fn action(
     motions: &Section<Motion>,
     length: f64,
     character: &Character,
-    source: Source,
+    mine: At,
     log: &mut Log,
 ) -> Action {
     let mut out = Action {
@@ -1671,10 +1772,20 @@ fn action(
         .and_then(read::<[f64; 2]>)
         .filter(|a| a[0] < a[1] && a[1] <= length)
     else {
-        log.add(
-            active.map_or(source.whole(), |e| e.at),
-            format!("[{clip}] active must be [start, end] in seconds, within its {length:.2} s"),
-        );
+        let text =
+            format!("[{clip}] active must be [start, end] in seconds, within its {length:.2} s");
+        match active {
+            Some(entry) if entry.at.source.is_built_in() => {
+                let usual = clips::usual_length(clip);
+                let line = entry.written_within(1.0, usual, length);
+                let text = format!(
+                    "{text}, and the built-in one is not. Write it there, for example: active = {line}"
+                );
+                log.add(mine, text);
+            }
+            Some(entry) => log.add(entry.at, text),
+            None => log.add(mine, text),
+        }
         return out;
     };
     let [w, h] = character.collision;

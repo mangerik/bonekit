@@ -14,7 +14,7 @@ Examples to learn from, all in `characters/`: `kirana` (two legs, face, weapon, 
 2. Redraw `drawing.svg`. The character faces **right**, in three-quarter view.
 3. Fill in `character.toml`: joints in `[bones]`, feet in `[legs]`, the stacking order in `[parts]`, and a face if it has one.
 4. Build: `bonekit build hero -o mygame/characters`. The result is `mygame/characters/hero.bonekit`.
-5. If it prints `error:`, read the file, the line and the name of the part, fix it and build again. Several mistakes can show at once. The old file stays as long as there is a mistake.
+5. If it prints `error:`, read the file, the line and the name of the part, fix it and build again. Several mistakes can show at once. The old file stays as long as there is a mistake. `bonekit check hero` also gives [hints](#mistakes-and-hints).
 6. Look at every movement, `bonekit look hero -o hero.png` (see [Looking at it](#looking-at-it)), and change the poses. Every movement already works from the built-in poses of the body type; your own poses give it style.
 7. The attack needs the most work of its own: weapon, poses and a slash effect (see [Attacks](#attacks)).
 
@@ -22,7 +22,7 @@ Examples to learn from, all in `characters/`: `kirana` (two legs, face, weapon, 
 
 ```sh
 bonekit new hero                       # a new folder from the smallest example
-bonekit check hero                                # only looks for mistakes
+bonekit check hero                                # only looks for mistakes and oversights
 bonekit build hero -o mygame/characters
 bonekit build hero villain -o mygame/characters   # several at once
 bonekit watch hero -o mygame/characters           # builds again whenever the drawing or the data is saved
@@ -33,6 +33,35 @@ bonekit guide                                     # how to make a good character
 `-o` takes a folder, or a file name that ends in `.bonekit`. Without it, the result goes into the folder of the character. The character gets its name from that folder.
 
 Godot has to import a character file after it changes. An open editor does that by itself within about a second. Without one, run `godot --headless --path mygame --import`, because a game that is started from the command line uses the last import.
+
+### Mistakes and hints
+
+A **mistake** stops a build. Each is shown with its file, its line and what would be right, and all of them at once:
+
+```
+error: hero/character.toml:44: [walk] hesd: no such bone, chain, leg, part or face value; there is "head"
+```
+
+A **hint** stops nothing. `bonekit check` shows it when something can be built and still looks like an oversight:
+
+- something sinks deep into the ground in a clip, or nothing moves in a clip of your own;
+- a part is drawn across its bones instead of along them, a joint lies far from what it turns, or a chain lies beside its drawing;
+- large parts are one flat shape each;
+- paths of the drawing are those of an example or of the template.
+
+A hint can be wrong. You know better what you meant.
+
+Programs read the same with `--json`, for `check` and `build`. It prints one object, also for several folders. `line` is `null` when a whole file is meant, and `build` adds `built`, the files it wrote:
+
+```json
+{
+  "ok": false,
+  "problems": [{ "file": "hero/character.toml", "line": 44, "text": "[walk] hesd: no such bone, chain, leg, part or face value; there is \"head\"" }],
+  "hints": []
+}
+```
+
+The exit code is 0 when everything is fine, also with hints, 1 for mistakes in a character, and 2 when the command itself is wrong.
 
 ### Seeing changes at once
 
@@ -369,7 +398,7 @@ There are two kinds. All of them have built-in content in `crates/core/src/body/
 | `[brake]` | mixed in when stopping or turning at speed |
 | `[crouch]` `[rise]` `[top]` `[fall]` `[land]` | the stages of a jump |
 
-Lengths: `[idle]` 5 seconds, `[crouch]` 0.22 and `[land]` 0.8 (four legs 0.2 and 0.75), the others 1. Change them with `length`; built-in channels with keys past the new length have to be written again, and the build names them. `[walk]` and `[run]` always last `cycle` × `loops` (4 loops if left out) and ignore `length`.
+Lengths: `[idle]` 5 seconds, `[crouch]` 0.22 and `[land]` 0.8 (four legs 0.2 and 0.75), the others 1. Change them with `length`; built-in channels with keys past the new length have to be written again, and the build gives a line for each that fits. `[walk]` and `[run]` always last `cycle` × `loops` (4 loops if left out) and ignore `length`.
 
 | One-shot clip | When | Seconds, two and four legs |
 |---|---|---|
@@ -683,7 +712,7 @@ The demo page of Bonekit uses all of this. It is in `site/`, and `tools/build-pa
 
 ## Checking
 
-- Look for mistakes without building: `bonekit check hero`.
+- Look for mistakes and oversights without building: `bonekit check hero`, see [Mistakes and hints](#mistakes-and-hints).
 - Play with any character: the preview, see [Seeing changes at once](#seeing-changes-at-once).
 - Play the demo of this repository: `godot --path godot`.
 - See every move in a row, without touching a key: `godot --path mygame res://addons/bonekit/preview.tscn -- --show`.

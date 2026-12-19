@@ -6,19 +6,19 @@ license: MIT OR Apache-2.0
 
 # Make a character with Bonekit
 
-A character is a folder with two text files that you write: `drawing.svg` holds its parts, `character.toml` its joints, their order and the movements. `bonekit check` finds mistakes, `bonekit look` paints what you made. Nothing is done before you have looked at it.
+A character is a folder with two text files that you write: `drawing.svg` holds its parts, `character.toml` its joints, their order and the movements. `bonekit check` finds mistakes and gives hints, `bonekit look` paints what you made. Nothing is done before you have looked at it and `check` is silent.
 
 ## The order of work
 
 1. **Decide who it is**, before any path: a silhouette that is recognised in black, two or three marks that only this character has, five main colours. Look once at `bonekit look examples -o examples.png`. That is the finish expected.
 2. **Begin**: `bonekit new hero` makes a small one with two legs. For four legs or any other body change `body`, the bones and the legs as `bonekit guide data` says. Read `bonekit guide drawing` now.
-3. **Block it in.** Only the silhouettes (`_s`) of all parts, and the joints. `bonekit check hero`, then `bonekit look hero --joints -o hero.png`. Correct proportions and joints now; later it costs ten times as much.
+3. **Block it in.** Only the silhouettes (`_s`) of all parts, and the joints. `bonekit check hero`, then `bonekit look hero --joints -o hero.png`. Correct proportions and joints now.
 4. **Finish the drawing**, two or three parts at a time, with the recipe below. Look after each step.
 5. **The face**: eyes that blink and glance, brows, a mouth that opens. `bonekit guide example` is one whole character with a face.
 6. **What swings**: tail, ears, hair, cloth, as `[chains]`. Draw each straight, along its bones.
 7. **The movements.** All exist already. Look at every one and change what does not fit this body, then give `[idle]` and `[walk]` something of this character. Read `bonekit guide movement`.
 8. **The attack, and a clip of its own**: wind up, strike, hold, return. `bonekit look hero --clip attack --moments 12 -o attack.png`.
-9. **The last look**: count the shapes and colours in the drawing, at least 150 and 50, and add what is missing where the eye goes first. Then the whole sheet, and the face, `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. How a game uses it: `bonekit guide game`.
+9. **The last look**: count shapes and colours, at least 150 and 50, and add what is missing where the eye goes first. Then the whole sheet, and the face, `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. How a game uses it: `bonekit guide game`.
 
 Read a file again before you write to it, and change single lines: a person may have it open.
 

@@ -16,7 +16,9 @@ How to use each feature is in the [guide](guide.md). Where the project is going 
 - **Builds by itself.** `bonekit watch` builds again whenever the drawing or the data is saved. An open Godot editor and the preview load the result by themselves.
 - **Pictures without Godot.** `bonekit look` paints every clip on one sheet, one clip moment by moment, or one moment large with its joints named, and says the same in words. No window and no graphics card are needed. [How to use it](guide.md#looking-at-it).
 - **Made for AI agents too.** `bonekit guide` gives an agent the way of working, the style of the examples and the rules of both files, out of the program itself. `bonekit new` leaves a pointer to it in the new folder. Any agent that can run a command can use it. [How it works](guide.md#with-an-ai-agent).
-- **Clear mistakes.** A failed build names the file, the line and the part, bone or clip that is wrong. The old file stays. `bonekit check` only looks and writes nothing.
+- **Clear mistakes.** A failed build names the file, the line and the part, bone or clip that is wrong. It says what would be right: the name that is near, or a line to copy. The old file stays. `bonekit check` only looks and writes nothing.
+- **Hints.** `bonekit check` also points at what can be built and still looks like an oversight: a limb deep in the ground, a clip in which nothing moves, a part across its bones, large flat shapes, or paths of an example. [The list](guide.md#mistakes-and-hints).
+- **For programs too.** `--json` gives mistakes and hints of `check` and `build` as one object.
 - **Quick.** One character takes 8 to 57 ms on a Mac with M2 Pro ([pengukuran.md](pengukuran.md), Indonesian).
 - **The same result everywhere.** The same source always gives the same file, byte for byte, on macOS, Linux and Windows. Tests hold every system to the same files.
 - **An open format.** [format.md](format.md) (Indonesian) describes the character file. Nothing in it is specific to Godot.

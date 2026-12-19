@@ -1,4 +1,5 @@
 mod guide;
+mod hints;
 mod letters;
 mod look;
 mod paint;
@@ -10,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant, SystemTime};
 
-use bonekit_core::Character;
+use bonekit_core::{Character, Problem};
 use look::Order;
 
 const HELP: &str = "\
@@ -18,7 +19,8 @@ Turns a character folder (drawing.svg and character.toml) into one character fil
 
   bonekit build <folder>... [-o <place>]   writes <folder name>.bonekit into the folder itself, or into <place>:
                                            another folder, or a file name that ends in .bonekit
-  bonekit check <folder>...                only looks for mistakes, writes nothing
+  bonekit check <folder>...                only looks for mistakes, and for what looks like an oversight. Writes nothing
+      --json                               for build and check: one object with ok, problems and hints, for programs
   bonekit look <folder> [-o <picture.png>]
                                            paints the character as drawn and every clip once, and says in words what it
                                            shows. Without -o only the words
@@ -38,6 +40,14 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = args.iter().map(|a| &a[..]).collect();
     match words[..] {
+        ["build" | "check", ref rest @ ..] if rest.contains(&"--json") => {
+            let rest: Vec<&str> = rest.iter().copied().filter(|w| *w != "--json").collect();
+            match (words[0], build_arguments(&rest)) {
+                ("build", Some((folders, out))) => in_json(&folders, |f| Some(target(f, out))),
+                ("check", Some((folders, None))) => in_json(&folders, |_| None),
+                _ => usage(),
+            }
+        }
         ["build", ref rest @ ..] => match build_arguments(rest) {
             Some((folders, out)) => each(&folders, |folder| build(folder, out)),
             None => usage(),
@@ -117,6 +127,57 @@ fn compile(folder: &Path) -> Option<Character> {
         .ok()
 }
 
+/// What `--json` prints, and what the server answers.
+#[derive(serde::Serialize, Default)]
+struct Report {
+    ok: bool,
+    /// The files that were written.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    built: Vec<String>,
+    /// Each of them stops a build.
+    problems: Vec<Problem>,
+    /// Worth a look, and no reason to stop.
+    hints: Vec<Problem>,
+}
+
+impl Report {
+    /// Writes the character file if there is a place for it.
+    fn add(&mut self, folder: &Path, out: Option<&Path>) {
+        let built = match bonekit_core::compile_folder(folder) {
+            Ok(built) => built,
+            Err(problems) => return self.problems.extend(problems),
+        };
+        if let Some(out) = out {
+            match bonekit_core::replace_file(out, &built.bytes) {
+                Ok(()) => self.built.push(out.display().to_string()),
+                Err(e) => self.problems.push(Problem {
+                    file: out.display().to_string(),
+                    line: None,
+                    text: format!("cannot be written: {e}"),
+                }),
+            }
+        }
+        self.hints
+            .extend(hints::find(folder, &built, &player(&built)));
+    }
+}
+
+fn in_json(folders: &[&str], out: impl Fn(&Path) -> Option<PathBuf>) -> ExitCode {
+    let mut report = Report::default();
+    for folder in folders.iter().map(Path::new) {
+        report.add(folder, out(folder).as_deref());
+    }
+    report.ok = report.problems.is_empty();
+    let text = serde_json::to_string_pretty(&report).expect("it holds only text and numbers");
+    println!("{text}");
+    ExitCode::from(u8::from(!report.ok))
+}
+
+fn player(built: &Character) -> bonekit_play::Character {
+    let c = bonekit_play::Character::read(&built.bytes);
+    c.expect("the player reads what the compiler writes")
+}
+
 fn check(folder: &Path) -> bool {
     let Some(c) = compile(folder) else {
         return false;
@@ -127,6 +188,9 @@ fn check(folder: &Path) -> bool {
         c.bones,
         c.triangles
     );
+    for hint in hints::find(folder, &c, &player(&c)) {
+        println!("hint: {hint}");
+    }
     true
 }
 
@@ -172,9 +236,7 @@ fn look(order: &Order) -> ExitCode {
     let Some(built) = compile(order.folder) else {
         return ExitCode::FAILURE;
     };
-    let c = bonekit_play::Character::read(&built.bytes);
-    let c = c.expect("the player reads what the compiler writes");
-    let seen = match look::look(&c, built.origin, order) {
+    let seen = match look::look(&player(&built), built.origin, order) {
         Ok(seen) => seen,
         Err(text) => return wrong(&text),
     };

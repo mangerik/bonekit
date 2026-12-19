@@ -1,0 +1,241 @@
+//! What can be built and is still likely an oversight. The compiler finds those in the drawing; here are the ones that
+//! show only when the character moves, and drawings that were taken from an example.
+
+use std::collections::{BTreeMap, HashMap};
+use std::path::Path;
+
+use bonekit_core::Problem;
+use bonekit_play::{Character, Pose, Skin, Slot};
+
+use crate::look;
+
+/// Checksums of the paths in the example characters, one line for each character: its name, then the sums. Written by the
+/// test at the end of this file.
+const EXAMPLES: &str = include_str!("examples.txt");
+/// Shorter paths may be the same by chance.
+const LONG_ENOUGH: usize = 40;
+/// Seconds between two looks at a clip.
+const STEP: f64 = 0.05;
+/// How far something may sink below where it stands, as a part of the height of the character.
+const SUNK: f32 = 0.16;
+
+pub fn find(folder: &Path, built: &bonekit_core::Character, c: &Character) -> Vec<Problem> {
+    let mut out = built.hints.clone();
+    let data = folder.join("character.toml").display().to_string();
+    let line = |clip: &str| {
+        let own = format!("clip.{clip}");
+        let found = built
+            .clip_lines
+            .iter()
+            .find(|(n, _)| *n == clip || *n == own);
+        found.map(|(_, line)| *line)
+    };
+    let mut add = |clip: &str, text: String| {
+        out.push(Problem {
+            file: data.clone(),
+            line: line(clip),
+            text,
+        });
+    };
+    let idle = c.clip("idle").expect("looked up when the file was read");
+    let standing = c.pose(idle, 0.0);
+    let ground = lowest(c, &standing).map_or(0.0, |l| l.0);
+    let height = c.bounds[1][1] - c.bounds[0][1];
+    for (i, clip) in c.clips.iter().enumerate() {
+        let name = &clip.name;
+        let own = built
+            .clip_lines
+            .iter()
+            .any(|(n, _)| n.strip_prefix("clip.") == Some(name));
+        if own && is_still(c, i, &standing) {
+            add(name, format!("[clip.{name}]: nothing moves in it"));
+            continue;
+        }
+        if look::in_the_air(c, i) {
+            continue;
+        }
+        let looks = (clip.length / STEP) as usize;
+        let seconds: Vec<f64> = (0..=looks).map(|n| n as f64 * STEP).collect();
+        let mut worst = (ground + height * SUNK, None);
+        look::run(c, i, &seconds, false, |t, pose, _| {
+            if let Some((y, bone)) = lowest(c, pose)
+                && y > worst.0
+            {
+                worst = (y, Some((bone, t)));
+            }
+        });
+        if let (y, Some((bone, t))) = worst {
+            let section = if own {
+                format!("clip.{name}")
+            } else {
+                name.clone()
+            };
+            let bone = &c.file.head.bones[bone].name;
+            let deep = (y - ground).round();
+            add(
+                name,
+                format!(
+                    "[{section}]: what hangs on {bone} sinks {deep} into the ground at {t:.2} s. See it with bonekit look --clip {name}"
+                ),
+            );
+        }
+    }
+    let file = folder.join("drawing.svg");
+    let drawing = std::fs::read_to_string(&file).unwrap_or_default();
+    out.extend(
+        taken(&drawing, &c.file.head.name).map(|(line, text)| Problem {
+            file: file.display().to_string(),
+            line: Some(line),
+            text,
+        }),
+    );
+    out
+}
+
+/// The lowest solid point of the body and the bone that carries it.
+fn lowest(c: &Character, pose: &Pose) -> Option<(f32, usize)> {
+    let moves = c.moves(pose);
+    let mut low: Option<(f32, &Skin, usize)> = None;
+    for skin in c
+        .skins
+        .iter()
+        .filter(|s| s.switch.is_none_or(|p| pose.shown[p]))
+    {
+        for (i, p) in skin.moved(&moves).into_iter().enumerate() {
+            if skin.mesh.solid[i] > 0 && low.is_none_or(|(y, ..)| p[1] > y) {
+                low = Some((p[1], skin, i));
+            }
+        }
+    }
+    let (y, skin, i) = low?;
+    let share = |(_, first, values): &(usize, usize, Vec<f32>)| {
+        i.checked_sub(*first)
+            .and_then(|i| values.get(i))
+            .copied()
+            .unwrap_or(0.0)
+    };
+    let most = skin
+        .weights
+        .iter()
+        .max_by(|a, b| share(a).total_cmp(&share(b)));
+    most.map(|(bone, ..)| (y, *bone))
+}
+
+/// Whether a clip never leaves the pose in which the character stands.
+fn is_still(c: &Character, clip: usize, standing: &Pose) -> bool {
+    let first = |slot: Slot| c.channels.iter().position(|x| x.slot == slot);
+    let idle = c.clip("idle").expect("looked up when the file was read");
+    c.clips[clip].tracks.iter().all(|track| {
+        let channel = &c.channels[track.channel];
+        let usual = match channel.slot {
+            Slot::Part(p) => [f64::from(u8::from(standing.shown[p])), 0.0],
+            slot => c.value(idle, first(slot).unwrap_or(track.channel), 0.0),
+        };
+        let near = |v: &[f64; 2]| (0..2).all(|i| (v[i] - usual[i]).abs() < 0.05);
+        track.values.iter().all(near)
+    })
+}
+
+/// Paths that stand in an example character too, with the line of the first one.
+fn taken(drawing: &str, name: &str) -> Option<(usize, String)> {
+    let known: Vec<(&str, HashMap<u64, ()>)> = EXAMPLES
+        .lines()
+        .filter_map(|line| {
+            let mut words = line.split(' ');
+            let sums = words.next().map(|id| (id, words))?;
+            let read = |sum| Some((u64::from_str_radix(sum, 16).ok()?, ()));
+            Some((sums.0, sums.1.filter_map(read).collect()))
+        })
+        .collect();
+    // The examples themselves, and who begins from one under its own name on purpose.
+    if known.iter().any(|(id, _)| *id == name) {
+        return None;
+    }
+    let mut found: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (line, sum) in paths(drawing) {
+        for (i, _) in known
+            .iter()
+            .enumerate()
+            .filter(|(_, k)| k.1.contains_key(&sum))
+        {
+            found.entry(i).or_default().push(line);
+        }
+    }
+    let (i, lines) = found
+        .into_iter()
+        .max_by_key(|(i, lines)| (lines.len(), usize::MAX - i))?;
+    let (id, n) = (known[i].0, lines.len());
+    let rights = match id {
+        "_template" => "the template of bonekit new. Draw your own",
+        "raka" => {
+            "raka, an example. All rights in him are reserved, so you may not use it. Draw your own"
+        }
+        _ => {
+            let text = format!(
+                "{n} of its paths are those of the example {id}, by mangerik, CC BY 4.0. Draw your own, or name where it comes from"
+            );
+            return Some((lines[0], text));
+        }
+    };
+    Some((lines[0], format!("{n} of its paths are those of {rights}")))
+}
+
+/// Line and checksum of every long path. Spaces and commas do not count, because programs write them in their own way.
+fn paths(drawing: &str) -> impl Iterator<Item = (usize, u64)> {
+    let starts = drawing.match_indices("d=\"").filter(|(at, _)| {
+        let before = drawing[..*at].chars().next_back();
+        before.is_some_and(char::is_whitespace)
+    });
+    starts.filter_map(|(at, _)| {
+        let text = drawing[at + 3..].split('"').next()?;
+        let plain = text
+            .bytes()
+            .filter(|b| !b.is_ascii_whitespace() && *b != b',');
+        // FNV-1a, 64 bits.
+        let step = |sum: u64, b| (sum ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+        let sum = plain.fold(0xcbf2_9ce4_8422_2325, step);
+        let line = drawing[..at].matches('\n').count() + 1;
+        (text.len() >= LONG_ENOUGH).then_some((line, sum))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CAST: [&str; 7] = [
+        "_template",
+        "oren",
+        "kirana",
+        "gupala",
+        "raka",
+        "jalak",
+        "naga",
+    ];
+
+    fn characters() -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../characters")
+    }
+
+    /// Writes them anew with BONEKIT_WRITE=1, as tests/look.rs does.
+    #[test]
+    fn the_sums_are_those_of_the_examples() {
+        let line = |id: &str| {
+            let drawing = std::fs::read_to_string(characters().join(id).join("drawing.svg"));
+            let mut sums: Vec<u64> = paths(&drawing.unwrap()).map(|p| p.1).collect();
+            sums.sort_unstable();
+            sums.dedup();
+            let sums = sums.iter().map(|s| format!(" {s:016x}"));
+            format!("{id}{}\n", sums.collect::<String>())
+        };
+        let now: String = CAST.into_iter().map(line).collect();
+        if std::env::var_os("BONEKIT_WRITE").is_some() {
+            let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/examples.txt");
+            return std::fs::write(file, now).unwrap();
+        }
+        assert!(
+            now == EXAMPLES,
+            "run BONEKIT_WRITE=1 cargo test -p bonekit-cli"
+        );
+    }
+}

@@ -35,6 +35,8 @@ dependencies = [
  "kurbo",
  "libm",
  "png",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

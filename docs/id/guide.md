@@ -14,7 +14,7 @@ Cara memasang program dan addonnya ada di [README](../../README.id.md#mulai-cepa
 2. Gambar ulang `drawing.svg`. Tokoh menghadap **kanan**, pandangan tiga perempat.
 3. Isi `character.toml`: titik sendi di `[bones]`, telapak di `[legs]`, urutan tumpuk di `[parts]`, wajah bila ada.
 4. Bangun: `bonekit build hero -o mygame/characters` (lihat "Program `bonekit`"), lalu `godot --headless --path mygame --import`. Hasil: `mygame/characters/hero.bonekit`.
-5. Bila ada `error:`, baca file, nomor baris, dan nama bagiannya, betulkan, ulangi. Beberapa kesalahan bisa tampil sekaligus, dan file lama tidak disentuh selama masih ada kesalahan.
+5. Bila ada `error:`, baca file, nomor baris, dan nama bagiannya, betulkan, ulangi. Beberapa kesalahan bisa tampil sekaligus, dan file lama tidak disentuh selama masih ada kesalahan. `bonekit check hero` juga memberi [petunjuk](#kesalahan-dan-petunjuk).
 6. Lihat semua gerakannya sebagai gambar (lihat "Memeriksa"), lalu ubah pose. Semua gerakan sudah jalan dari pose bawaan jenis tubuh; pose sendiri membuatnya punya gaya.
 7. Serangan adalah yang paling perlu dibuat khusus: senjata, pose, dan efek tebasan (lihat "Serangan").
 
@@ -36,7 +36,7 @@ bonekit/
 
 ```sh
 bonekit new hero                                            # folder baru dari contoh terkecil
-bonekit check hero                                          # hanya mencari kesalahan
+bonekit check hero                                          # hanya mencari kesalahan dan kelalaian
 bonekit build hero -o mygame/characters                     # menulis mygame/characters/hero.bonekit
 bonekit build hero villain -o mygame/characters             # beberapa sekaligus
 bonekit watch hero -o mygame/characters                     # membangun ulang setiap kali gambar atau data disimpan
@@ -45,6 +45,35 @@ bonekit guide                                               # cara membuat karak
 ```
 
 Isi `-o` adalah folder, atau nama file yang berakhiran `.bonekit`. Tanpa `-o`, hasilnya ditulis ke folder sumbernya. Nama karakter diambil dari nama folder sumber. Godot harus mengimpor file karakter sesudah berubah. Editor yang terbuka melakukannya sendiri dalam sekitar satu detik. Tanpa editor, jalankan `godot --headless --path mygame --import`, karena game yang dijalankan dari terminal memakai hasil impor terakhir.
+
+### Kesalahan dan petunjuk
+
+**Kesalahan** menghentikan build. Masing-masing ditampilkan dengan file, baris, dan apa yang benar, semuanya sekaligus:
+
+```
+error: hero/character.toml:44: [walk] hesd: no such bone, chain, leg, part or face value; there is "head"
+```
+
+**Petunjuk** (`hint`) tidak menghentikan apa pun. `bonekit check` menampilkannya bila sesuatu bisa dibangun tetapi tampak seperti kelalaian:
+
+- ada yang masuk jauh ke dalam tanah di sebuah klip, atau tidak ada yang bergerak di klip buatan sendiri;
+- bagian digambar melintang terhadap tulangnya, sendi terletak jauh dari yang diputarnya, atau rantai terletak di samping gambarnya;
+- bagian-bagian besar hanya berupa satu bentuk polos;
+- path di gambar sama dengan milik karakter contoh atau templat.
+
+Petunjuk bisa keliru. Anda lebih tahu apa yang dimaksud.
+
+Program lain membaca isi yang sama dengan `--json`, untuk `check` dan `build`. Yang dicetak satu objek, juga untuk beberapa folder. `line` bernilai `null` bila yang dimaksud seluruh file, dan `build` menambahkan `built`, yaitu file yang ditulisnya:
+
+```json
+{
+  "ok": false,
+  "problems": [{ "file": "hero/character.toml", "line": 44, "text": "[walk] hesd: no such bone, chain, leg, part or face value; there is \"head\"" }],
+  "hints": []
+}
+```
+
+Kode keluarnya 0 bila semuanya baik, juga bila ada petunjuk, 1 untuk kesalahan di karakter, dan 2 bila perintahnya sendiri salah.
 
 ### Melihat perubahan langsung
 
@@ -377,7 +406,7 @@ Dua jenis. Semua sudah punya isi bawaan di `crates/core/src/body/<jenis>.toml`; 
 | `[brake]` | dicampurkan saat mengerem atau berbalik ketika kencang |
 | `[crouch]` `[rise]` `[top]` `[fall]` `[land]` | ancang-ancang lompat, naik, puncak, turun, mendarat |
 
-Panjang klip berulang: `[idle]` 5 detik, `[crouch]` 0.22 dan `[land]` 0.8 (empat kaki 0.2 dan 0.75), yang lain 1. Bisa diubah dengan `length`, tetapi saluran bawaan yang kuncinya lewat dari panjang baru harus ditulis ulang; build menyebut yang mana. Panjang `[walk]` dan `[run]` selalu `cycle` x `loops` (`loops` bawaan 4), `length` diabaikan di sana.
+Panjang klip berulang: `[idle]` 5 detik, `[crouch]` 0.22 dan `[land]` 0.8 (empat kaki 0.2 dan 0.75), yang lain 1. Bisa diubah dengan `length`, tetapi saluran bawaan yang kuncinya lewat dari panjang baru harus ditulis ulang; untuk masing-masing, build memberi baris yang pas. Panjang `[walk]` dan `[run]` selalu `cycle` x `loops` (`loops` bawaan 4), `length` diabaikan di sana.
 
 | Klip sekali jalan | Kapan | Detik, dua dan empat kaki |
 |---|---|---|
@@ -689,7 +718,7 @@ Halaman demo Bonekit memakai semua ini. Halaman itu ada di `site/`, dan `tools/b
 
 ## Memeriksa
 
-- Cari kesalahan tanpa membangun: `bonekit check hero`.
+- Cari kesalahan dan kelalaian tanpa membangun: `bonekit check hero`, lihat [Kesalahan dan petunjuk](#kesalahan-dan-petunjuk).
 - Main dengan tokoh mana pun: pratinjau, lihat [Melihat perubahan langsung](#melihat-perubahan-langsung).
 - Main demo di repo ini: `godot --path godot`.
 - Melihat semua gerakan berurutan tanpa menekan tombol: `godot --path mygame res://addons/bonekit/preview.tscn -- --show`.

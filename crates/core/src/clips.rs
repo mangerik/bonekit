@@ -7,7 +7,7 @@ use libm::{cos, exp, sin};
 use serde::Deserialize;
 
 use crate::data::{Entry, Section, read};
-use crate::problem::{At, Log};
+use crate::problem::{At, Log, nearest};
 use crate::svg::Point;
 
 /// Played by the state machine. The other clips are laid over these.
@@ -127,6 +127,9 @@ pub struct Clip {
     pub tracks: Vec<Track>,
 }
 
+/// Parts of a name after its dot. Without quotes TOML reads such a name as a table.
+pub const AFTER_DOT: [&str; 5] = ["pos", "scale", "foot", "roll", "show"];
+
 pub struct Rig<'r> {
     pub channels: &'r [Channel],
     /// Chain and its bones.
@@ -149,12 +152,14 @@ pub fn is_setting(clip: &str, name: &str) -> bool {
 }
 
 /// `clip` is the name of its section, so an own clip starts with "clip.".
-/// `gait` is given for walk and run, whose waves count per cycle of steps.
+/// `gait` is given for walk and run, whose waves count per cycle of steps. `mine` is where the character itself says how
+/// long this clip is, or else where it speaks of it at all.
 pub fn build(
     clip: &str,
     length: f64,
     gait: Option<&Gait>,
     motions: &Section<Motion>,
+    mine: At,
     rig: &Rig,
     log: &mut Log,
 ) -> Clip {
@@ -169,6 +174,7 @@ pub fn build(
             clip,
             name,
             length,
+            mine,
             times: gait.map_or(1.0, |g| g.loops),
             looped: LOOPED.contains(&clip),
             chain: chain.map(Vec::len),
@@ -177,7 +183,11 @@ pub fn build(
         for (i, id) in names.iter().enumerate() {
             let Some(channel) = rig.channels.iter().position(|c| c.name == *id) else {
                 if let Motion::Written { entry, .. } = motion {
-                    reader.error(entry.at, "no such bone, chain, leg, part or face value");
+                    let chains = rig.chains.iter().map(|c| &c.0[..]);
+                    let known = rig.channels.iter().map(|c| &c.name[..]).chain(chains);
+                    let near = nearest(name, known);
+                    let text = format!("no such bone, chain, leg, part or face value{near}");
+                    reader.error(entry.at, &text);
                 }
                 break;
             };
@@ -218,6 +228,7 @@ struct Reader<'r> {
     clip: &'r str,
     name: &'r str,
     length: f64,
+    mine: At<'r>,
     times: f64,
     looped: bool,
     /// Bones in the chain, if it is one.
@@ -258,9 +269,30 @@ impl Wave {
 type Keys = (bool, Vec<Key>);
 
 impl Reader<'_> {
+    /// Nobody can correct a file that is built in, so a mistake there is shown where the character can.
     fn error(&mut self, at: At, text: &str) {
-        self.log
-            .add(at, format!("[{}] {}: {text}", self.clip, self.name));
+        let (at, whose) = match at.source.is_built_in() {
+            true => (self.mine, " (built in)"),
+            false => (at, ""),
+        };
+        let text = format!("[{}] {}{whose}: {text}", self.clip, self.name);
+        self.log.add(at, text);
+    }
+
+    /// The clip was made shorter than what is built in for it. Says so, and gives the line that fits.
+    fn too_short(&mut self, entry: &Entry, scale: f64, last: f64) {
+        let (clip, name, length) = (self.clip, self.name, self.length);
+        let line = entry.written_within(scale, last, length);
+        let dotted = name.contains('.');
+        let name = if dotted {
+            format!("\"{name}\"")
+        } else {
+            name.into()
+        };
+        let text = format!(
+            "[{clip}] lasts {length:.2} s here, and the built-in {name} goes on until {last} s. Write it in [{clip}] to fit, for example: {name} = {line}"
+        );
+        self.log.add(self.mine, text);
     }
 
     /// Keys for one channel; `i` is its place in the chain.
@@ -277,7 +309,7 @@ impl Reader<'_> {
                 Some(self.sample(channel.rest, &[wave]))
             }
             Motion::Written { entry, scale } => {
-                let (smooth, mut keys) = self.written(entry, channel, i)?;
+                let (smooth, mut keys) = self.written(entry, *scale, channel, i)?;
                 for key in &mut keys {
                     key.value = key.value.map(|x| x * scale);
                 }
@@ -286,7 +318,7 @@ impl Reader<'_> {
         }
     }
 
-    fn written(&mut self, entry: &Entry, channel: &Channel, i: usize) -> Option<Keys> {
+    fn written(&mut self, entry: &Entry, scale: f64, channel: &Channel, i: usize) -> Option<Keys> {
         if let Some(table) = entry.table() {
             return if table.iter().any(|(k, _)| k == "keys") {
                 self.blinks(entry, &table, channel)
@@ -320,6 +352,11 @@ impl Reader<'_> {
                 return None;
             };
             let value = self.value(&parts[1], channel, i, &format!("the key at {time} "))?;
+            if time > self.length + 0.001 && entry.at.source.is_built_in() {
+                let seconds = list.iter().filter_map(|k| spread(&k.list()?[0], i));
+                self.too_short(entry, scale, seconds.fold(0.0, f64::max));
+                return None;
+            }
             if time > self.length + 0.001 || keys.last().is_some_and(|k| time < k.time) {
                 let text = format!(
                     "key time {time} is out of order or past the clip's {:.2} s",
@@ -391,6 +428,12 @@ impl Reader<'_> {
                 "sin" | "cos" => 2..=3,
                 "breath" => 1..=2,
                 "bump" => 3..=3,
+                _ if AFTER_DOT.contains(&&kind[..]) => {
+                    let name = self.name;
+                    let text = format!("a name with a dot needs quotes: \"{name}.{kind}\" = ...");
+                    self.error(value.at, &text);
+                    return None;
+                }
                 _ => {
                     self.error(value.at, &format!("unknown wave setting \"{kind}\""));
                     return None;
@@ -572,7 +615,7 @@ mod tests {
             .map(|(name, entry)| (name, Motion::Written { entry, scale: 1.0 }))
             .collect();
         let mut log = Log::default();
-        let clip = build(clip, length, None, &motions, &rig, &mut log);
+        let clip = build(clip, length, None, &motions, source.whole(), &rig, &mut log);
         (clip.tracks, log.0.first().map(ToString::to_string))
     }
 
@@ -642,7 +685,7 @@ mod tests {
             ),
             (
                 "hed = 1",
-                "a.toml:1: [hurt] hed: no such bone, chain, leg, part or face value",
+                "a.toml:1: [hurt] hed: no such bone, chain, leg, part or face value; there is \"head\"",
             ),
         ];
         for (text, wanted) in cases {

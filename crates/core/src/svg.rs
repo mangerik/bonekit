@@ -214,6 +214,11 @@ impl<'a> Drawing<'a> {
         }
     }
 
+    /// Everything that can be a part.
+    pub fn names(&self) -> impl Iterator<Item = &'a str> {
+        self.parts.keys().copied()
+    }
+
     pub fn has(&self, part: &str) -> bool {
         self.parts.contains_key(part)
     }

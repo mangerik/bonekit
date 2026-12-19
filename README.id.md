@@ -26,7 +26,7 @@ Pembuat karakter dan animasi vektor 2D untuk **Godot 4**. Gambar SVG dan satu fi
 | **Editor** | Program tersendiri yang memutar semua gerakan tanpa Godot. Sendi, pose, kunci, dan waktunya diatur dengan menyeret, dan file datanya tetap enak ditulis dengan tangan |
 | **Perubahan langsung terlihat** | `bonekit watch` membangun setiap kali disimpan, dan Godot menampilkan karakter barunya sendiri |
 | **Gambar tanpa Godot** | `bonekit look` melukis semua gerakan di satu lembar, atau satu klip saat demi saat, dalam kurang dari setengah detik |
-| **Pesan kesalahan yang jelas** | Build menyebut file, baris, dan bagian yang salah, dan tidak menimpa hasil lama |
+| **Pesan kesalahan yang jelas** | Build menyebut file, baris, dan apa yang benar, dan tidak menimpa hasil lama. Petunjuk menyebut hal yang tampak seperti kelalaian |
 
 Daftar lengkap beserta cara kerja tiap fitur ada di **[docs/id/features.md](docs/id/features.md)**.
 
@@ -160,7 +160,7 @@ Agent bisa menggambar karakter dan membuat gerakannya. Semua yang perlu ia ketah
 | Agent menjalankan | dan mendapat |
 |---|---|
 | `bonekit guide` | Cara membuat karakter yang bagus, langkah demi langkah. Rinciannya ada di `bonekit guide drawing` dan empat topik lain. Isinya berbahasa Inggris |
-| `bonekit check hero` | Setiap kesalahan, dengan file dan barisnya |
+| `bonekit check hero` | Setiap kesalahan dengan file, baris, dan apa yang benar, serta petunjuk tentang kelalaian. Dengan `--json` sebagai satu objek |
 | `bonekit look hero -o hero.png` | Setiap gerakan sebagai gambar, dan isinya dengan kata-kata |
 
 Ini berlaku untuk setiap agent yang bisa menjalankan perintah. Di folder buatan `bonekit new`, agent menemukan panduannya sendiri, karena kebanyakan agent membaca `AGENTS.md` di dalamnya. Makin baik sebuah agent melihat dan menggambar, makin baik karakternya; hasil agent yang tidak bisa melihat gambar perlu Anda lihat sendiri. Teks yang sama ada di [skills/bonekit](skills/bonekit/SKILL.md), dalam bentuk yang dikenal agent sebagai skill.

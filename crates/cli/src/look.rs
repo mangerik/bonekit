@@ -145,11 +145,37 @@ fn telling(c: &Character, clip: usize) -> f64 {
     }
 }
 
-/// Runs a clip as a game does, so that hair swings, feet stand and one-shots lie over standing or falling.
 fn play(c: &Character, clip: usize, seconds: &[f64], left: bool, shots: &mut Vec<Shot>) {
+    let name = &c.clips[clip].name;
+    let air = in_the_air(c, clip);
+    run(c, clip, seconds, left, |second, pose, playing| {
+        shots.push(Shot {
+            title: format!("{name} {second:.2}"),
+            frame: c.frame(pose, playing),
+            pose: pose.clone(),
+            effects: playing.map_or(vec![], |(clip, time)| c.effects(clip, time)),
+            air,
+        });
+    });
+}
+
+/// Whether a game shows this clip only off the ground.
+pub fn in_the_air(c: &Character, clip: usize) -> bool {
     let one = &c.clips[clip];
-    let over_air = one.action.as_ref().is_some_and(|a| a.air);
-    let below = c.clip(if over_air { "top" } else { "idle" });
+    one.action.as_ref().is_some_and(|a| a.air) || ["rise", "top", "fall"].contains(&&one.name[..])
+}
+
+/// Runs a clip as a game does, so that hair swings, feet stand and one-shots lie over standing or falling. `show` gets
+/// each of the seconds, the pose, and the one-shot with its second while it runs.
+pub fn run(
+    c: &Character,
+    clip: usize,
+    seconds: &[f64],
+    left: bool,
+    mut show: impl FnMut(f64, &Pose, Option<(usize, f64)>),
+) {
+    let one = &c.clips[clip];
+    let below = c.clip(if in_the_air(c, clip) { "top" } else { "idle" });
     let once = one.action.is_some().then_some(clip);
     let mut player = Player::new(
         c,
@@ -172,14 +198,7 @@ fn play(c: &Character, clip: usize, seconds: &[f64], left: bool, shots: &mut Vec
             pose = player.tick(c);
             ticks += 1.0;
         }
-        let playing = player.playing(c);
-        shots.push(Shot {
-            title: format!("{} {second:.2}", one.name),
-            frame: c.frame(&pose, playing),
-            pose: pose.clone(),
-            effects: playing.map_or(vec![], |(clip, time)| c.effects(clip, time)),
-            air: over_air || ["rise", "top", "fall"].contains(&&one.name[..]),
-        });
+        show(*second, &pose, player.playing(c));
     }
 }
 
