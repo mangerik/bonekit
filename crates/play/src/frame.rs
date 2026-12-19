@@ -175,17 +175,20 @@ fn mix(a: f64, b: f64, t: f64) -> f64 {
 impl Character {
     /// `playing` is the one-shot and its second, which pictures such as a slash belong to.
     pub fn frame(&self, pose: &Pose, playing: Option<(usize, f64)>) -> Frame {
-        let shown = playing.map(|(clip, time)| {
-            let name = &self.clips[clip].name;
-            let effects = self.file.head.effects.iter().enumerate();
-            let own = effects.filter(|(_, e)| e.clips.contains(name));
-            own.filter_map(|(i, e)| picture_at(e, i, time - e.start, false))
-                .collect::<Vec<_>>()
-        });
         // The shadow keeps the size of the world, the drawing around it is scaled by `size`.
         let shadow = Affine::scale(1.0 / self.file.head.size);
-        let pieces = self.pieces(pose, (shadow, 1.0), &shown.unwrap_or_default());
+        let effects = playing.map_or(vec![], |(clip, time)| self.effects(clip, time));
+        let pieces = self.pieces(pose, (shadow, 1.0), &effects);
         self.draw(pose, &pieces)
+    }
+
+    /// The pictures such as a slash that belong to this second of a one-shot.
+    pub fn effects(&self, clip: usize, time: f64) -> Vec<Picture> {
+        let name = &self.clips[clip].name;
+        let effects = self.file.head.effects.iter().enumerate();
+        let own = effects.filter(|(_, e)| e.clips.contains(name));
+        own.filter_map(|(i, e)| picture_at(e, i, time - e.start, false))
+            .collect()
     }
 
     /// Moves every point on the processor. `pieces` belong to the same pose.

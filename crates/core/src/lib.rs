@@ -22,6 +22,8 @@ pub struct Character {
     pub bones: usize,
     pub meshes: usize,
     pub triangles: usize,
+    /// The point of the drawing under the character, from which the file counts every place.
+    pub origin: [f64; 2],
     /// What each clip does without character.toml saying so: clip, channel, and how the file would write it.
     pub built_in: Vec<[String; 3]>,
 }
@@ -112,6 +114,7 @@ fn compile(name: &str, data: Source, drawing: Source) -> Result<Character, Vec<P
             bones: built.bones.len(),
             meshes: built.skins.len(),
             triangles: built.skins.iter().map(|s| s.mesh.triangles.len()).sum(),
+            origin: built.character.origin,
             built_in: built.built_in,
         }),
         _ => Err(log.0),

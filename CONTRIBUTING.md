@@ -63,7 +63,7 @@ tests/check.sh                # builds every character twice and drives it in Go
 git fetch origin tag prototype-v2
 tests/reference.sh            # makes the reference data again from that tag, ends in REFERENCE OK
 tests/compare.sh --pictures   # compares numbers and pictures with the reference, ends in RUST OK
-tests/pictures.sh             # compares what the editor paints with what Godot paints
+tests/pictures.sh             # compares what bonekit look and the editor paint with what Godot paints
 tests/player.sh               # does the same with the player for web pages, and plays on its demo page, ends in PLAYER OK
 ```
 
@@ -77,6 +77,7 @@ The downloads for every system are built only for a version tag, or by hand: `gh
 - **The built examples are in git.** If your change alters what a character builds into, build it again and commit the result: `bonekit build characters/kirana -o godot/characters`. `tests/check.sh` fails while `godot/characters/` is old.
 - **Every runtime behaves alike.** [docs/runtime-spec.md](docs/runtime-spec.md) says what a character does in a game, and `tests/runtime/` holds what the addon makes of it. `cargo test` holds `crates/play` against the same files. Who changes the behaviour on purpose changes the specification, the addon and `crates/play` in the same pull request, runs `tests/runtime.sh --write`, and commits what it writes.
 - **Godot and the editor move alike.** `tests/play/` does the same for single clips. Run `tests/play.sh` after a change to the addon or to an example character, and commit what it writes.
+- **`bonekit look` sees the same on every system.** `tests/look.txt` holds its words and a checksum of its pictures. After a change that is meant, also to an example character, look at the pictures, run `BONEKIT_WRITE=1 cargo test -p bonekit-cli --test look`, and commit what it writes. After a change to its painter run `tests/pictures.sh`.
 - **`crates/play` has no engine in it.** It builds for the browser too. `crates/web` is only what a page needs to call it, and `bonekit.js` beside it paints. A change to either runs `tests/player.sh`.
 - **The reference stays.** `tests/reference/` and the limits in [docs/acuan.md](docs/acuan.md) (Indonesian) say how close a character has to be to the prototype. A change that needs another reference or a wider limit has to say why, in its own pull request.
 

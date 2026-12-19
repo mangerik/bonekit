@@ -1,8 +1,15 @@
+mod letters;
+mod look;
+mod paint;
+#[cfg(test)]
+mod pictures;
+
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant, SystemTime};
 
 use bonekit_core::Character;
+use look::Order;
 
 const HELP: &str = "\
 Turns a character folder (drawing.svg and character.toml) into one character file.
@@ -10,6 +17,14 @@ Turns a character folder (drawing.svg and character.toml) into one character fil
   bonekit build <folder>... [-o <place>]   writes <folder name>.bonekit into the folder itself, or into <place>:
                                            another folder, or a file name that ends in .bonekit
   bonekit check <folder>...                only looks for mistakes, writes nothing
+  bonekit look <folder> [-o <picture.png>]
+                                           paints the character as drawn and every clip once, and says in words what it
+                                           shows. Without -o only the words
+      --clip <name>                        this clip instead, moment by moment from beginning to end
+      --moments <number>                   of the clip, 8 without it; 1 shows the moment that tells most
+      --size <px>                          of each moment, 320 without it, at most 1000
+      --joints                             names every joint, and adds a ruler in the units of the drawing
+      --left                               facing left
   bonekit new <folder>                     makes a folder with a small character to start from
   bonekit watch <folder>... [-o <place>]   builds, and builds again whenever a drawing or its data changes
   bonekit --version";
@@ -28,6 +43,10 @@ fn main() -> ExitCode {
         },
         ["new", folder] if are_folders(&[folder]) => new(Path::new(folder)),
         ["check", ref folders @ ..] if are_folders(folders) => each(folders, check),
+        ["look", ref rest @ ..] => match Order::read(rest) {
+            Ok(order) => look(&order),
+            Err(text) => wrong(&text),
+        },
         ["--version" | "-V"] => {
             println!("bonekit {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
@@ -42,6 +61,11 @@ fn main() -> ExitCode {
 
 fn usage() -> ExitCode {
     eprintln!("{HELP}");
+    ExitCode::from(2)
+}
+
+fn wrong(text: &str) -> ExitCode {
+    eprintln!("error: {text}. See bonekit --help");
     ExitCode::from(2)
 }
 
@@ -119,6 +143,28 @@ fn build(folder: &Path, out: Option<&Path>) -> bool {
         start.elapsed().as_millis()
     );
     true
+}
+
+fn look(order: &Order) -> ExitCode {
+    let Some(built) = compile(order.folder) else {
+        return ExitCode::FAILURE;
+    };
+    let c = bonekit_play::Character::read(&built.bytes);
+    let c = c.expect("the player reads what the compiler writes");
+    let seen = match look::look(&c, built.origin, order) {
+        Ok(seen) => seen,
+        Err(text) => return wrong(&text),
+    };
+    print!("{}", seen.words);
+    let Some((out, png)) = order.out.zip(seen.png) else {
+        return ExitCode::SUCCESS;
+    };
+    if let Err(e) = bonekit_core::replace_file(out, &png) {
+        eprintln!("error: {}: cannot be written: {e}", out.display());
+        return ExitCode::FAILURE;
+    }
+    println!("painted {}, {} KB", out.display(), png.len() / 1024);
+    ExitCode::SUCCESS
 }
 
 /// The smallest example is also the template.

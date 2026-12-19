@@ -14,6 +14,7 @@ How to use each feature is in the [guide](guide.md). Where the project is going 
 - **Your own drawing program.** A character is a plain SVG. Every named group in it becomes a part of the body, in whatever layer it lies. Exports of Inkscape and Figma build without editing them by hand; the form that Affinity exports has only been tested with an imitation.
 - **One data file.** Joints, stacking order, legs, face and movements are text, so git can store and compare them.
 - **Builds by itself.** `bonekit watch` builds again whenever the drawing or the data is saved. An open Godot editor and the preview load the result by themselves.
+- **Pictures without Godot.** `bonekit look` paints every clip on one sheet, one clip moment by moment, or one moment large with its joints named, and says the same in words. No window and no graphics card are needed. [How to use it](guide.md#looking-at-it).
 - **Clear mistakes.** A failed build names the file, the line and the part, bone or clip that is wrong. The old file stays. `bonekit check` only looks and writes nothing.
 - **Quick.** One character takes 8 to 57 ms on a Mac with M2 Pro ([pengukuran.md](pengukuran.md), Indonesian).
 - **The same result everywhere.** The same source always gives the same file, byte for byte, on macOS, Linux and Windows. Tests hold every system to the same files.

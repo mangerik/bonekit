@@ -12,3 +12,9 @@ path = "src/main.rs"
 
 [dependencies]
 bonekit-core = { version = "0.1.0-alpha.3", path = "../core" }
+bonekit-play = { version = "0.1.0-alpha.3", path = "../play" }
+kurbo = { version = "0.13.2", default-features = false, features = ["libm"] }
+png = "0.18"
+
+[dev-dependencies]
+libm = "0.2.16"

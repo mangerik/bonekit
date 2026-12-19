@@ -1,0 +1,386 @@
+//! `bonekit look`: poses and clips of a character on one sheet, and the same in words for who cannot see it.
+
+use std::fmt::Write;
+use std::path::Path;
+
+use bonekit_play::{Character, Frame, Layer, Picture, Player, Pose, TICK, Take};
+use kurbo::Vec2;
+
+use crate::letters;
+use crate::paint::{Canvas, View};
+
+pub const PAPER: [u8; 4] = [0xe9, 0xee, 0xf2, 255];
+const GROUND: [u8; 4] = [0xb8, 0xc4, 0xcc, 255];
+const RULER: [u8; 4] = [0xd8, 0xdf, 0xe5, 255];
+/// Px of one moment, and of a whole sheet across.
+const USUAL_SIZE: usize = 320;
+const WIDEST: usize = 1600;
+const MOST_MOMENTS: usize = 50;
+
+/// What is asked for.
+pub struct Order<'a> {
+    pub folder: &'a Path,
+    pub out: Option<&'a Path>,
+    clip: Option<&'a str>,
+    moments: usize,
+    size: usize,
+    joints: bool,
+    left: bool,
+}
+
+impl<'a> Order<'a> {
+    pub fn read(words: &[&'a str]) -> Result<Order<'a>, String> {
+        let (mut folder, mut out, mut clip) = (None, None, None);
+        let (mut moments, mut size) = (None, USUAL_SIZE);
+        let (mut joints, mut left) = (false, false);
+        let mut words = words.iter().copied();
+        while let Some(word) = words.next() {
+            let mut value = || words.next().ok_or(format!("{word} needs a value after it"));
+            let number = |text: &str, least: usize, most: usize| {
+                let n = text.parse().ok().filter(|n| (least..=most).contains(n));
+                n.ok_or(format!("{word} has to be a number from {least} to {most}"))
+            };
+            match word {
+                "-o" | "--output" => out = Some(Path::new(value()?)),
+                "--clip" => clip = Some(value()?),
+                "--moments" => moments = Some(number(value()?, 1, MOST_MOMENTS)?),
+                "--size" => size = number(value()?, 100, 1000)?,
+                "--joints" => joints = true,
+                "--left" => left = true,
+                _ if word.starts_with('-') => return Err(format!("look does not know {word}")),
+                _ if folder.is_some() => return Err("look takes one folder at a time".into()),
+                _ => folder = Some(Path::new(word)),
+            }
+        }
+        if out.is_some_and(|o| o.extension().is_none_or(|e| e != "png")) {
+            return Err("the picture after -o has to end in .png".into());
+        }
+        if moments.is_some() && clip.is_none() {
+            return Err("--moments needs --clip, because without it every clip shows once".into());
+        }
+        Ok(Order {
+            folder: folder.ok_or("look needs the folder of a character")?,
+            out,
+            clip,
+            moments: moments.unwrap_or(8),
+            size,
+            joints,
+            left,
+        })
+    }
+}
+
+/// One moment of a clip, or the drawing as it is.
+struct Shot {
+    title: String,
+    pose: Pose,
+    frame: Frame,
+    effects: Vec<Picture>,
+    /// The game lifts it off the ground meanwhile.
+    air: bool,
+}
+
+/// What the sheet says in words, and its PNG if one is asked for.
+pub struct Seen {
+    pub words: String,
+    pub png: Option<Vec<u8>>,
+}
+
+/// `origin` is the point of the drawing under the character.
+pub fn look(c: &Character, origin: [f64; 2], order: &Order) -> Result<Seen, String> {
+    let mut shots = vec![];
+    if let Some(name) = order.clip {
+        let clip = c.clip(name).ok_or_else(|| {
+            let names: Vec<_> = c.clips.iter().map(|c| &c.name[..]).collect();
+            format!("there is no clip \"{name}\", only {}", names.join(", "))
+        })?;
+        let (n, one) = (order.moments, &c.clips[clip]);
+        let seconds: Vec<f64> = match n {
+            1 => vec![telling(c, clip)],
+            _ => {
+                let parts = if one.looped { n } else { n - 1 };
+                let at = |i| one.length * i as f64 / parts as f64;
+                (0..n).map(at).collect()
+            }
+        };
+        play(c, clip, &seconds, order.left, &mut shots);
+    } else {
+        // The drawing itself always faces right.
+        if !order.left {
+            let pose = c.drawn();
+            shots.push(Shot {
+                title: "as drawn".into(),
+                frame: c.frame(&pose, None),
+                pose,
+                effects: vec![],
+                air: false,
+            });
+        }
+        for clip in 0..c.clips.len() {
+            play(c, clip, &[telling(c, clip)], order.left, &mut shots);
+        }
+    }
+    let most = MOST_MOMENTS * USUAL_SIZE * USUAL_SIZE / (order.size * order.size);
+    if order.size > USUAL_SIZE && shots.len() > most {
+        let size = order.size;
+        return Err(format!(
+            "{} moments are too many for --size {size}, which has room for {most}",
+            shots.len()
+        ));
+    }
+    Ok(Seen {
+        words: words(c, origin, order, &shots),
+        png: order.out.map(|_| encode(&sheet(c, origin, order, &shots))),
+    })
+}
+
+/// The second that shows best what a clip is about: where a strike hits, where a fall ends.
+fn telling(c: &Character, clip: usize) -> f64 {
+    let one = &c.clips[clip];
+    let action = one.action.as_ref();
+    match action.and_then(|a| a.active) {
+        Some([from, to]) => (from + to) / 2.0,
+        None if action.is_some_and(|a| a.hold) => one.length,
+        None => one.length * 0.4,
+    }
+}
+
+/// Runs a clip as a game does, so that hair swings, feet stand and one-shots lie over standing or falling.
+fn play(c: &Character, clip: usize, seconds: &[f64], left: bool, shots: &mut Vec<Shot>) {
+    let one = &c.clips[clip];
+    let over_air = one.action.as_ref().is_some_and(|a| a.air);
+    let below = c.clip(if over_air { "top" } else { "idle" });
+    let once = one.action.is_some().then_some(clip);
+    let mut player = Player::new(
+        c,
+        Take {
+            base: once.and(below).unwrap_or(clip),
+            once,
+            left,
+            every: 0,
+        },
+    );
+    // What repeats is shown after it has run in, for a second at least.
+    let lead = match one.looped {
+        true => one.length * (1.0 / one.length).ceil(),
+        false => 0.0,
+    };
+    let mut pose = player.tick(c);
+    let mut ticks = 1.0;
+    for second in seconds {
+        while (ticks + 0.5) * TICK < lead + second {
+            pose = player.tick(c);
+            ticks += 1.0;
+        }
+        let playing = player.playing(c);
+        shots.push(Shot {
+            title: format!("{} {second:.2}", one.name),
+            frame: c.frame(&pose, playing),
+            pose: pose.clone(),
+            effects: playing.map_or(vec![], |(clip, time)| c.effects(clip, time)),
+            air: over_air || ["rise", "top", "fall"].contains(&&one.name[..]),
+        });
+    }
+}
+
+/// The points of a frame that can be seen: not the outer side of soft rims, and of an eye only its mask.
+fn points(frame: &Frame) -> impl Iterator<Item = (usize, [f32; 2])> {
+    let seen = frame
+        .batches
+        .iter()
+        .filter(|b| !matches!(b.layer, Layer::Inside(_)));
+    let corners = seen.flat_map(|b| &frame.indices[b.first as usize..(b.first + b.count) as usize]);
+    let corners = corners.map(|i| (*i as usize, &frame.vertices[*i as usize]));
+    corners
+        .filter(|(_, v)| v.solid > 0.0)
+        .map(|(i, v)| (i, v.at))
+}
+
+/// The lowest point of the character itself, without its shadow and effects. None if it shows nothing.
+fn lowest(c: &Character, pose: &Pose) -> Option<i32> {
+    let frame = c.frame(pose, None);
+    let shadow = c.shadow.points.len();
+    let body = points(&frame).filter(|(i, _)| *i >= shadow);
+    let low = body.map(|(_, p)| p[1]).reduce(f32::max);
+    low.map(|y| y.round() as i32)
+}
+
+fn words(c: &Character, origin: [f64; 2], order: &Order, shots: &[Shot]) -> String {
+    let idle = c.clip("idle").expect("looked up when the file was read");
+    let standing = lowest(c, &c.pose(idle, 0.0)).unwrap_or(0);
+    let mut out = format!(
+        "{}{}. Numbers are units of drawing.svg. The ground is at y = {}, and standing it reaches down to y = {}.\n",
+        c.file.head.name,
+        if order.left { ", facing left" } else { "" },
+        origin[1],
+        origin[1].round() as i32 + standing,
+    );
+    let hidden = |shot: &Shot, part: usize| !shot.pose.shown[part];
+    let never: Vec<usize> = (0..c.parts.len())
+        .filter(|p| shots.iter().all(|s| hidden(s, *p)))
+        .collect();
+    let names = |parts: &[usize]| {
+        let names: Vec<_> = parts.iter().map(|p| &c.parts[*p][..]).collect();
+        names.join(" ")
+    };
+    if !never.is_empty() {
+        let _ = writeln!(out, "never in view: {}", names(&never));
+    }
+    for shot in shots {
+        let _ = write!(out, "{}: ", shot.title);
+        let _ = match lowest(c, &shot.pose).map(|low| low - standing) {
+            None => write!(out, "nothing in view"),
+            _ if shot.air => write!(out, "in the air"),
+            Some(low @ 3..) => write!(out, "reaches {low} lower than standing"),
+            Some(-2..=2) => write!(out, "on the ground"),
+            Some(low) => write!(out, "{} above the ground", -low),
+        };
+        let feet = c.legs.iter().zip(&shot.pose.feet);
+        let lifted = feet.map(|(leg, foot)| (&leg.name, (leg.ball.y - foot.at.y).round()));
+        for (name, by) in lifted.filter(|(_, by)| *by >= 5.0 && !shot.air) {
+            let _ = write!(out, ", foot {name} {by} up");
+        }
+        let gone = |p: &usize| hidden(shot, *p) && !never.contains(p);
+        let gone: Vec<usize> = (0..c.parts.len()).filter(gone).collect();
+        if !gone.is_empty() {
+            let _ = write!(out, ", hidden: {}", names(&gone));
+        }
+        for e in &shot.effects {
+            let _ = write!(out, ", effect {}", c.file.head.effects[e.effect].name);
+        }
+        out.push('\n');
+        if order.joints {
+            for (bone, at) in c.file.head.bones.iter().zip(joints(c, shot)) {
+                let [x, y] = [at.x + origin[0], at.y + origin[1]].map(|n| n.round() as i32);
+                let _ = write!(out, "  {} [{x}, {y}]", bone.name);
+            }
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// Where each joint is, counted from the point under the character.
+fn joints(c: &Character, shot: &Shot) -> Vec<Vec2> {
+    let placed = c.placed(&shot.pose);
+    placed.iter().map(|m| m.translation()).collect()
+}
+
+fn sheet(c: &Character, origin: [f64; 2], order: &Order, shots: &[Shot]) -> Canvas {
+    let size = order.size;
+    // Full rows look better than an odd rest.
+    let most = (WIDEST / size).clamp(1, 5);
+    let full = (3..=most).rev().find(|n| shots.len().is_multiple_of(*n));
+    let columns = full.unwrap_or(most).min(shots.len());
+    let rows = shots.len().div_ceil(columns);
+    let mut out = Canvas::new([size * columns, size * rows], PAPER);
+    let view = fit(shots, size, order.left);
+    for (i, shot) in shots.iter().enumerate() {
+        let mut one = Canvas::new([size; 2], PAPER);
+        if order.joints {
+            ruler(&mut one, origin, view);
+        }
+        let ground = view.shift[1] as i32;
+        (0..size as i32).for_each(|x| one.set(x, ground, GROUND));
+        one.draw(c, &shot.frame, view);
+        if order.joints {
+            pins(&mut one, c, shot, view);
+        }
+        letters::write(&mut one, [8, 8], &shot.title, 2);
+        out.put(&one, [i % columns * size, i / columns * size]);
+    }
+    out
+}
+
+/// One view for all moments, in which everything that any of them shows has room.
+fn fit(shots: &[Shot], size: usize, left: bool) -> View {
+    let way = if left { -1.0 } else { 1.0 };
+    let (mut low, mut high) = ([0.0f32; 2], [0.0f32; 2]);
+    for (_, [x, y]) in shots.iter().flat_map(|s| points(&s.frame)) {
+        for (i, n) in [x * way, y].into_iter().enumerate() {
+            low[i] = low[i].min(n);
+            high[i] = high[i].max(n);
+        }
+    }
+    let size = size as f32;
+    // The title needs a line at the top.
+    let (top, rim) = (26.0, size * 0.04);
+    let across = (size - 2.0 * rim) / (high[0] - low[0]).max(1.0);
+    let scale = across.min((size - top - rim) / (high[1] - low[1]).max(1.0));
+    View {
+        scale: [scale * way, scale],
+        shift: [
+            size / 2.0 - (low[0] + high[0]) / 2.0 * scale,
+            size - rim - high[1] * scale,
+        ],
+    }
+}
+
+/// Lines at round numbers of the drawing, which are written at the left and at the lower edge.
+fn ruler(one: &mut Canvas, origin: [f64; 2], view: View) {
+    let (size, k) = (one.size[0] as i32, letter_size(one));
+    let steps = [10, 20, 50, 100, 200, 500, 1000, 2000];
+    let wide = steps
+        .into_iter()
+        .find(|s| *s as f32 * view.scale[1] >= 56.0);
+    let step = wide.unwrap_or(5000);
+    for axis in [0, 1] {
+        let (scale, shift) = (view.scale[axis], view.shift[axis]);
+        let drawing = |pixel: f32| f64::from((pixel - shift) / scale) + origin[axis];
+        let ends = [drawing(0.0), drawing(size as f32)].map(|n| (n / f64::from(step)) as i32);
+        for n in ends[0].min(ends[1])..=ends[0].max(ends[1]) {
+            let value = n * step;
+            let at = ((f64::from(value) - origin[axis]) as f32 * scale + shift) as i32;
+            let place = |along| if axis == 0 { [at, along] } else { [along, at] };
+            for [x, y] in (0..size).map(place) {
+                one.set(x, y, RULER);
+            }
+            let text = value.to_string();
+            match axis {
+                0 => letters::write(one, [at + 2, size - 6 * k], &text, k),
+                _ if at > 26 => letters::write(one, [2, at + 2], &text, k),
+                _ => {}
+            }
+        }
+    }
+}
+
+/// Every joint with its name, which moves down while it would cover another name or a pin.
+fn pins(one: &mut Canvas, c: &Character, shot: &Shot, view: View) {
+    let k = letter_size(one);
+    let at = joints(c, shot).into_iter().map(|p| {
+        let p = view.pixel([p.x as f32, p.y as f32]);
+        p.map(|n| n as i32)
+    });
+    let at: Vec<[i32; 2]> = at.collect();
+    let mut taken: Vec<_> = at.iter().map(|p| (p.map(|n| n - 4), [9, 9])).collect();
+    for (bone, at) in c.file.head.bones.iter().zip(&at) {
+        let room = letters::room(&bone.name, k);
+        let mut to = [at[0] + 5 + 2 * k, at[1] - 2 * k];
+        let meets = |to: [i32; 2], (other, size): &([i32; 2], [i32; 2])| {
+            (0..2).all(|i| to[i] < other[i] + size[i] + 2 * k && other[i] < to[i] + room[i] + 2 * k)
+        };
+        while let Some((other, size)) = taken.iter().find(|t| meets(to, t)) {
+            to[1] = other[1] + size[1] + 2 * k;
+        }
+        taken.push((to, room));
+        letters::label(one, to, &bone.name, k);
+    }
+    at.into_iter().for_each(|at| letters::pin(one, at));
+}
+
+fn letter_size(one: &Canvas) -> i32 {
+    if one.size[0] >= 600 { 2 } else { 1 }
+}
+
+pub fn encode(c: &Canvas) -> Vec<u8> {
+    let mut out = vec![];
+    let mut encoder = png::Encoder::new(&mut out, c.size[0] as u32, c.size[1] as u32);
+    encoder.set_color(png::ColorType::Rgb);
+    let pixels: Vec<u8> = c.pixels.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
+    let written = encoder
+        .write_header()
+        .and_then(|mut w| w.write_image_data(&pixels));
+    written.expect("a picture in memory can always be written");
+    out
+}

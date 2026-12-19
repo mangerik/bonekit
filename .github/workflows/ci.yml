@@ -17,6 +17,7 @@ on:
       - crates/**
       - godot/characters/**
       - tests/drawings/**
+      - tests/look.txt
       - "!**/*.md"
   pull_request:
     paths: *paths

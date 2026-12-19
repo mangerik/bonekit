@@ -29,6 +29,7 @@ Cara memakai tiap fitur dijelaskan di [guide.md](guide.md). Arah pengembangan ad
 - **Satu program, tanpa memasang apa pun.** Siap unduh untuk macOS (Apple silicon dan Intel), Windows, dan Linux, dengan checksum. Addon Godot berupa zip yang dibuka di dalam proyek.
 - **Mulai dari templat.** `bonekit new nama` membuat folder karakter terkecil yang sudah bisa semua gerakan. Tersedia juga enam karakter lengkap untuk ditiru.
 - **Bangun ulang otomatis.** `bonekit watch` membangun ulang setiap kali gambar atau data disimpan. Editor Godot dan pratinjau yang sedang terbuka memuat hasilnya sendiri.
+- **Gambar tanpa Godot.** `bonekit look` melukis setiap klip di satu lembar, satu klip saat demi saat, atau satu saat dalam ukuran besar dengan nama sendinya, dan menyebut isinya dengan kata-kata. Jendela dan kartu grafis tidak diperlukan. [Cara memakainya](guide.md#melihat-hasilnya).
 - **Kesalahan yang jelas.** Build menyebut file, nomor baris, dan nama bagian, tulang, atau klip yang salah. File lama tidak ditimpa selama masih ada kesalahan. `bonekit check` hanya memeriksa tanpa menulis apa pun.
 - **Build cepat.** Satu karakter dibangun dalam 8 sampai 57 ms di Mac M2 Pro ([pengukuran.md](../pengukuran.md#waktu-build-program-rust-dan-pembuat-lama)).
 - **Hasil yang tetap.** Sumber yang sama selalu menghasilkan file yang sama. Mac, Linux, dan Windows menulis byte yang identik, dan setiap sistem diuji terhadap file yang sama.

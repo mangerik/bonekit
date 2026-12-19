@@ -25,6 +25,7 @@ Pembuat karakter dan animasi vektor 2D untuk **Godot 4**. Gambar SVG dan satu fi
 | **Program gambar Anda sendiri** | Membaca SVG dari Inkscape, Figma, dan lainnya, tanpa menyunting filenya dengan tangan |
 | **Editor** | Program tersendiri yang memutar semua gerakan tanpa Godot. Sendi, pose, kunci, dan waktunya diatur dengan menyeret, dan file datanya tetap enak ditulis dengan tangan |
 | **Perubahan langsung terlihat** | `bonekit watch` membangun setiap kali disimpan, dan Godot menampilkan karakter barunya sendiri |
+| **Gambar tanpa Godot** | `bonekit look` melukis semua gerakan di satu lembar, atau satu klip saat demi saat, dalam kurang dari setengah detik |
 | **Pesan kesalahan yang jelas** | Build menyebut file, baris, dan bagian yang salah, dan tidak menimpa hasil lama |
 
 Daftar lengkap beserta cara kerja tiap fitur ada di **[docs/id/features.md](docs/id/features.md)**.
@@ -145,7 +146,7 @@ Cara ini berlaku untuk proyek Godot mana pun. `mygame` adalah folder proyeknya, 
    godot --path mygame --write-movie "$PWD/moves.avi" --fixed-fps 60 res://addons/bonekit/preview.tscn -- --show
    ```
 
-   Dengan [ffmpeg](https://ffmpeg.org), satu lembar gambar dari video itu: `ffmpeg -i moves.avi -vf "fps=2,scale=320:-1,tile=6x5" -frames:v 1 moves.png`.
+   Untuk satu lembar gambar, Godot tidak diperlukan: `bonekit look hero -o hero.png`.
 7. Pakai karakternya di scene Anda. `hero.bonekit` adalah scene seperti yang lain: seret ke atas lantai yang punya collision, lalu jalankan. Tombol panah berfungsi sampai skrip Anda mengambil alih.
 
 Cara menggambar karakter, letak sendi, dan cara membuat serangan ada di **[panduan](docs/id/guide.md)**.
@@ -209,7 +210,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test
 tests/check.sh                     # perilaku semua karakter di Godot, berakhir dengan ALL OK
 tests/compare.sh                   # bandingkan karakternya dengan prototipe
-tests/pictures.sh                  # bandingkan gambar editor dengan gambar Godot
+tests/pictures.sh                  # bandingkan gambar bonekit look dan editor dengan gambar Godot
 ```
 
 Skrip itu mencari Godot di `/opt/homebrew/bin/godot`; isi `GODOT` bila letaknya lain. Skripnya membutuhkan shell Unix.

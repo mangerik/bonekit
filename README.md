@@ -22,6 +22,7 @@ Vector characters that move, for **Godot 4**. You draw a character as SVG and ma
 | **Your drawing program** | Reads SVG from Inkscape, Figma and others, without editing the file by hand |
 | **An editor** | A program of its own plays every movement without Godot. Joints, poses, keys and timing are set by dragging, and the data file stays pleasant to write by hand |
 | **See changes at once** | `bonekit watch` builds after every save, and Godot shows the new character by itself |
+| **Pictures without Godot** | `bonekit look` paints every movement on one sheet, or one clip moment by moment, in less than half a second |
 | **Clear mistakes** | Every mistake names the file, the line and the part. The last good result stays |
 
 The whole list is in **[docs/features.md](docs/features.md)**.
@@ -126,7 +127,7 @@ This works in any Godot project. `mygame` stands for its folder, the one that ho
    godot --path mygame --write-movie "$PWD/moves.avi" --fixed-fps 60 res://addons/bonekit/preview.tscn -- --show
    ```
 
-   With [ffmpeg](https://ffmpeg.org), one sheet of pictures from it: `ffmpeg -i moves.avi -vf "fps=2,scale=320:-1,tile=6x5" -frames:v 1 moves.png`.
+   For one sheet of pictures you need no Godot: `bonekit look hero -o hero.png`.
 7. Use the character in your scenes. `hero.bonekit` is a scene like any other: drag it above a floor that has a collision shape and press play. The arrow keys work until your own script takes over.
 
 How to draw a character, where the joints go and how to make an attack is in the **[guide](docs/guide.md)**.
@@ -204,7 +205,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test
 tests/check.sh                     # behaviour of every character in Godot, ends in ALL OK
 tests/compare.sh                   # compares the characters with the prototype
-tests/pictures.sh                  # compares what the editor paints with what Godot paints
+tests/pictures.sh                  # compares what bonekit look and the editor paint with what Godot paints
 ```
 
 The scripts look for Godot in `/opt/homebrew/bin/godot`; set `GODOT` if it is elsewhere. They need a Unix shell.

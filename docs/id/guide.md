@@ -40,6 +40,7 @@ bonekit check hero                                          # hanya mencari kesa
 bonekit build hero -o mygame/characters                     # menulis mygame/characters/hero.bonekit
 bonekit build hero villain -o mygame/characters             # beberapa sekaligus
 bonekit watch hero -o mygame/characters                     # membangun ulang setiap kali gambar atau data disimpan
+bonekit look hero -o hero.png                               # semua gerakan dalam satu gambar, tanpa Godot
 ```
 
 Isi `-o` adalah folder, atau nama file yang berakhiran `.bonekit`. Tanpa `-o`, hasilnya ditulis ke folder sumbernya. Nama karakter diambil dari nama folder sumber. Godot harus mengimpor file karakter sesudah berubah. Editor yang terbuka melakukannya sendiri dalam sekitar satu detik. Tanpa editor, jalankan `godot --headless --path mygame --import`, karena game yang dijalankan dari terminal memakai hasil impor terakhir.
@@ -50,6 +51,30 @@ Isi `-o` adalah folder, atau nama file yang berakhiran `.bonekit`. Tanpa `-o`, h
 2. Di terminal lain, buka pratinjau: `godot --path mygame res://addons/bonekit/preview.tscn`. Panah, Shift, spasi, dan X menggerakkan tokoh, G menangkis, T pusing, C kena, V jatuh dan bangun, B klip sendiri, M menyalakan [gerak minimal](#gerak-minimal), Tab tokoh berikutnya. Tokohnya dibaca ulang sekitar satu detik sesudah filenya berubah.
 
 Pratinjau ini bagian dari addon, jadi bisa dipakai di proyek game mana pun. Untuk satu file saja, di dalam proyek atau tidak: tambahkan `-- /lokasi/hero.bonekit`. Editor Godot yang sedang terbuka juga mengimpor sendiri file yang berubah, tanpa perlu diklik dulu. File yang baru pertama kali dibuat baru dilihat editor saat jendelanya dibuka.
+
+### Melihat hasilnya
+
+`bonekit look` melukis karakter seperti di dalam game: rambut berayun, kaki berpijak, tebasan muncul. Ia tidak memerlukan Godot, jendela, atau kartu grafis, dan selesai dalam kurang dari setengah detik. Gambarnya dijaga sama dengan gambar Godot oleh pemeriksaan otomatis.
+
+```sh
+bonekit look hero -o hero.png                                              # seperti digambar, dan setiap klip sekali
+bonekit look hero --clip attack --moments 12 -o attack.png                 # satu klip dari awal sampai akhir
+bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # besar, dengan nama setiap sendi
+```
+
+![Kirana, setiap klip sekali, dan serangannya saat demi saat](../media/agent-look.png)
+
+| | |
+|---|---|
+| `--clip` | Klip yang ditampilkan, saat demi saat. Tanpa ini, setiap klip menampilkan saat yang paling jelas, misalnya ketika pukulan mengenai |
+| `--moments` | Banyaknya saat dari klip itu, 8 bila tidak ditulis dan paling banyak 50. Dengan 1, yang tampil adalah saat yang paling jelas |
+| `--size` | Piksel setiap saat, 320 bila tidak ditulis, dari 100 sampai 1000 |
+| `--joints` | Titik bernama di setiap sendi, dan penggaris dalam satuan `drawing.svg` |
+| `--left` | Karakter menghadap kiri |
+
+Nama klip dan detiknya tertulis di atas setiap saat, dan semua saat dalam satu gambar memakai skala yang sama. Garis tipis adalah tanah.
+
+Isi gambarnya juga disebut dengan kata-kata: apakah karakter berdiri di tanah atau menembusnya, kaki mana yang terangkat dan seberapa tinggi, bagian mana yang tersembunyi, dan efek mana yang tampil. Dengan `--joints` ditambah letak setiap sendi dalam satuan `drawing.svg`, yang membantu menempatkan tebasan atau area pukulan. Tanpa `-o`, yang keluar hanya kata-katanya.
 
 ## Editor
 
@@ -659,14 +684,8 @@ Halaman demo Bonekit memakai semua ini. Halaman itu ada di `site/`, dan `tools/b
 - Main dengan tokoh mana pun: pratinjau, lihat [Melihat perubahan langsung](#melihat-perubahan-langsung).
 - Main demo di repo ini: `godot --path godot`.
 - Melihat semua gerakan berurutan tanpa menekan tombol: `godot --path mygame res://addons/bonekit/preview.tscn -- --show`.
-- Melihat sebagai gambar (cara terbaik menilai gerak, butuh sekitar 250 MB sementara):
-
-  ```sh
-  godot --path mygame --fixed-fps 60 --write-movie /tmp/view.avi res://addons/bonekit/preview.tscn -- --show
-  ffmpeg -ss 8.2 -t 0.7 -i /tmp/view.avi -vf "fps=30,scale=640:-1,tile=5x5" -frames:v 1 /tmp/attack.png
-  ```
-
-  Perintah pertama mencetak detik mulai tiap gerakan, misalnya `8.2  attack`; isi `-ss` dengan angka itu dan `-t` dengan lama gerakannya. Jangan tutupi jendela Godot selama merekam, nanti gambarnya membeku. Hapus `/tmp/view.avi` sesudahnya.
+- Melihat sebagai gambar, cara terbaik menilai gerak: `bonekit look hero --clip attack --moments 12 -o attack.png`, lihat [Melihat hasilnya](#melihat-hasilnya).
+- Merekam film semua gerakan: `godot --path mygame --fixed-fps 60 --write-movie moves.avi res://addons/bonekit/preview.tscn -- --show`. Filmnya butuh sekitar 250 MB. Jangan tutupi jendela Godot selama merekam, nanti gambarnya membeku.
 - Cek otomatis repo ini: `tests/check.sh`, harus berakhir `ALL OK`. Semua folder di `characters/` dibangun dan dicek, jadi tokoh baru tidak perlu didaftarkan, dan file di `godot/characters/` diperiksa sama dengan hasil bangun dari sumbernya. Folder yang namanya diawali `_` hanya contoh.
 - Ukur kelancaran: `godot --path godot -- --zoom` (semua tokoh di `godot/characters/` menyerang bersamaan).
 

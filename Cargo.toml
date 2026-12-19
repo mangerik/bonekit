@@ -11,6 +11,10 @@ rust-version = "1.88"
 license = "MIT OR Apache-2.0"
 publish = false
 
+# `bonekit look` paints pixel by pixel, which takes ten times as long without this, and the tests paint a lot.
+[profile.dev.package.bonekit-cli]
+opt-level = 2
+
 # For crates/web, see tools/build-player.sh.
 [profile.web]
 inherits = "release"
