@@ -1,3 +1,5 @@
+![The word Bonekit, and under it "Vector characters for Godot 4 and the web". In a sunny landscape with a volcano and palm trees the serpent Naga flicks its tongue, Oren the cat leaps, Raka swings his bell and Kirana strikes from the air at the stone giant Gupala, who raises his club while the white bird Jalak sits on his crown](docs/cover.webp)
+
 # Bonekit
 
 **English** · [Bahasa Indonesia](README.id.md)
@@ -187,7 +189,7 @@ Two more stand on skeletons of their own:
 | `editor/` | The editor, also in Rust. A Cargo workspace of its own, see [docs/editor-design.md](docs/editor-design.md) |
 | `godot/` | Godot project with the addon, the demo and the built characters |
 | `tests/` | Automatic checks, reference data of the prototype ([docs/acuan.md](docs/acuan.md), Indonesian) and test drawings |
-| `site/` | The demo page. `tools/build-page.sh` adds the player for web pages and the characters and writes the page to `target/page/`, without Godot. `site/godot/` is its version in Godot, to which the page links; `tools/build-godot-page.sh` builds it into `target/page/godot/`. `tools/page-media.sh` records the poster of that version and the films of Jalak and Naga again |
+| `site/` | The demo page. `tools/build-page.sh` adds the player for web pages and the characters and writes the page to `target/page/`, without Godot. `site/godot/` is its version in Godot, to which the page links; `tools/build-godot-page.sh` builds it into `target/page/godot/`. `tools/page-media.sh` records the poster of that version and the films of Jalak and Naga again. `node tools/cover.mjs` makes the picture at the top of this page again from the built page, and the one for GitHub's social preview |
 | `tools/to_toml.gd` | Turns the old `character.cfg` into `character.toml` |
 | `docs/` | Documents, with pictures in `docs/media/` |
 | `experiments/` | One-time trials, not part of the tool |

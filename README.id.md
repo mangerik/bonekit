@@ -1,3 +1,5 @@
+![Tulisan Bonekit, dan di bawahnya "Vector characters for Godot 4 and the web". Di pemandangan cerah dengan gunung berapi dan pohon palem, ular Naga menjulurkan lidah, kucing Oren melompat, Raka mengayunkan loncengnya, dan Kirana menyerang dari udara ke arah raksasa batu Gupala, yang mengangkat gadanya sementara burung putih Jalak hinggap di mahkotanya](docs/cover.webp)
+
 # Bonekit
 
 [English](README.md) · **Bahasa Indonesia**
@@ -192,7 +194,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 | `editor/` | Editor, juga dalam Rust. Punya workspace Cargo sendiri, lihat [docs/editor-design.md](docs/editor-design.md) |
 | `godot/` | Proyek Godot berisi addon, demo, dan karakter hasil build |
 | `tests/` | Pemeriksaan otomatis, data acuan dari prototipe ([docs/acuan.md](docs/acuan.md)), dan gambar uji |
-| `site/` | Halaman demo. `tools/build-page.sh` menambahkan pemutar web dan karakternya, lalu menulis halaman itu ke `target/page/`, tanpa Godot. `site/godot/` adalah versinya di Godot, yang ditautkan dari halaman itu; `tools/build-godot-page.sh` membangunnya ke `target/page/godot/`. `tools/page-media.sh` merekam ulang poster versi itu serta film Jalak dan Naga |
+| `site/` | Halaman demo. `tools/build-page.sh` menambahkan pemutar web dan karakternya, lalu menulis halaman itu ke `target/page/`, tanpa Godot. `site/godot/` adalah versinya di Godot, yang ditautkan dari halaman itu; `tools/build-godot-page.sh` membangunnya ke `target/page/godot/`. `tools/page-media.sh` merekam ulang poster versi itu serta film Jalak dan Naga. `node tools/cover.mjs` membuat ulang gambar di atas halaman ini dari halaman yang sudah dibangun, dan gambar untuk pratinjau sosial GitHub |
 | `tools/to_toml.gd` | Pengubah `character.cfg` lama menjadi `character.toml` |
 | `docs/` | Dokumentasi, dengan gambar di `docs/media/` |
 | `experiments/` | Percobaan sekali pakai, bukan bagian dari alat |
