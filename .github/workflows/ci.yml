@@ -19,6 +19,9 @@ on:
       - tests/drawings/**
       - tests/look.txt
       - "!**/*.md"
+      # `bonekit guide` prints them.
+      - docs/guide.md
+      - skills/**
   pull_request:
     paths: *paths
   workflow_dispatch:

@@ -30,6 +30,7 @@ Cara memakai tiap fitur dijelaskan di [guide.md](guide.md). Arah pengembangan ad
 - **Mulai dari templat.** `bonekit new nama` membuat folder karakter terkecil yang sudah bisa semua gerakan. Tersedia juga enam karakter lengkap untuk ditiru.
 - **Bangun ulang otomatis.** `bonekit watch` membangun ulang setiap kali gambar atau data disimpan. Editor Godot dan pratinjau yang sedang terbuka memuat hasilnya sendiri.
 - **Gambar tanpa Godot.** `bonekit look` melukis setiap klip di satu lembar, satu klip saat demi saat, atau satu saat dalam ukuran besar dengan nama sendinya, dan menyebut isinya dengan kata-kata. Jendela dan kartu grafis tidak diperlukan. [Cara memakainya](guide.md#melihat-hasilnya).
+- **Juga untuk agent AI.** `bonekit guide` memberi agent cara kerja, gaya gambar karakter contoh, dan aturan kedua file, langsung dari programnya. `bonekit new` meninggalkan penunjuk ke sana di folder baru. Setiap agent yang bisa menjalankan perintah bisa memakainya. [Cara kerjanya](guide.md#dengan-agent-ai).
 - **Kesalahan yang jelas.** Build menyebut file, nomor baris, dan nama bagian, tulang, atau klip yang salah. File lama tidak ditimpa selama masih ada kesalahan. `bonekit check` hanya memeriksa tanpa menulis apa pun.
 - **Build cepat.** Satu karakter dibangun dalam 8 sampai 57 ms di Mac M2 Pro ([pengukuran.md](../pengukuran.md#waktu-build-program-rust-dan-pembuat-lama)).
 - **Hasil yang tetap.** Sumber yang sama selalu menghasilkan file yang sama. Mac, Linux, dan Windows menulis byte yang identik, dan setiap sistem diuji terhadap file yang sama.
@@ -196,7 +197,7 @@ Yang bisa diatur di Inspector: ukuran, kecepatan jalan dan lari, kekuatan lompat
 - **Sendi ditata dengan tangan.** Di editor, sendi, telapak, ujung, dan ketinggian tekukan diseret di atas gambar, dan anggota badannya berayun sementara itu, jadi sendi yang salah langsung kelihatan. Penyimpanan hanya mengubah angka-angka itu di `character.toml`, bisa dibatalkan, dan bisa sekaligus membangun ke game.
 - **Pose diatur dengan tangan.** Pilih klip dan detiknya, putar tulang, taruh telapak, geser badan, dan atur wajah. Hasilnya menjadi kunci di `character.toml`; gelombang tetap berayun, dan gerakan bawaan menjadi baris di file itu.
 - **Waktu diatur dengan tangan.** Gerakan klip terbentang di bawah karakter sebagai lapisan. Kunci digeser, disalin, dan dihapus di sana, jalan ke sebuah kunci dipilih dari empat bentuk atau dilengkungkan, dan panjang klip serta waktu mengenainya diseret. Klip baru dimulai dari sebuah nama dan satu pose.
-- **Pemeriksaan otomatis.** `tests/check.sh` membangun semua karakter dan menjalankan lebih dari 300 cek. Karakter baru ikut diperiksa tanpa didaftarkan.
+- **Pemeriksaan otomatis.** `tests/check.sh` membangun semua karakter dan menjalankan lebih dari 300 cek. Karakter baru ikut diperiksa seperti yang lain begitu gerakannya direkam.
 - **Pratinjau.** `addons/bonekit/preview.tscn` memainkan karakter di proyek mana pun dan memuatnya ulang saat filenya berubah. Dengan `--show`, semua gerakannya dimainkan sendiri dan siap direkam.
 - **Pengukur kelancaran.** Semua karakter menyerang bersamaan sambil waktu per frame dicatat.
 - **Uji kondisi game.** Scene contoh menjalankan karakter pada ukuran layar, kecepatan, dan lompatan sebuah game nyata.

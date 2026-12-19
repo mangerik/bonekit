@@ -15,6 +15,7 @@ How to use each feature is in the [guide](guide.md). Where the project is going 
 - **One data file.** Joints, stacking order, legs, face and movements are text, so git can store and compare them.
 - **Builds by itself.** `bonekit watch` builds again whenever the drawing or the data is saved. An open Godot editor and the preview load the result by themselves.
 - **Pictures without Godot.** `bonekit look` paints every clip on one sheet, one clip moment by moment, or one moment large with its joints named, and says the same in words. No window and no graphics card are needed. [How to use it](guide.md#looking-at-it).
+- **Made for AI agents too.** `bonekit guide` gives an agent the way of working, the style of the examples and the rules of both files, out of the program itself. `bonekit new` leaves a pointer to it in the new folder. Any agent that can run a command can use it. [How it works](guide.md#with-an-ai-agent).
 - **Clear mistakes.** A failed build names the file, the line and the part, bone or clip that is wrong. The old file stays. `bonekit check` only looks and writes nothing.
 - **Quick.** One character takes 8 to 57 ms on a Mac with M2 Pro ([pengukuran.md](pengukuran.md), Indonesian).
 - **The same result everywhere.** The same source always gives the same file, byte for byte, on macOS, Linux and Windows. Tests hold every system to the same files.
@@ -181,7 +182,7 @@ In the Inspector: size, walking and running speed, strength of the jump, gravity
 - **Poses by hand.** Pick a clip and a second, turn bones, put feet down, move the body and set the face. It becomes keys in `character.toml`; waves keep swinging, and a built-in movement turns into a line of the file.
 - **Timing by hand.** The movement of a clip lies below the character as layers. Keys are moved, copied and removed there, the way to a key is chosen from four shapes or bent, and the length of a clip and the time in which it hits are dragged. New clips start with a name and one pose.
 - **Preview.** `addons/bonekit/preview.tscn` plays characters in any project and loads them again when their files change. With `--show` it plays every movement by itself, ready to be recorded.
-- **Automatic checks.** `tests/check.sh` builds every character and runs more than 300 checks. New characters are checked without registering them.
+- **Automatic checks.** `tests/check.sh` builds every character and runs more than 300 checks. A new character is checked like the others once its movements are recorded.
 - **Smoothness.** Every character attacks at once while the time per frame is measured.
 - **Game conditions.** A scene runs a character at the screen size, speed and jump of a real game.
 - **CI.** Every change of the program is checked on GitHub on Linux and Windows, and on macOS before a release.

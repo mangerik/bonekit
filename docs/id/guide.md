@@ -41,6 +41,7 @@ bonekit build hero -o mygame/characters                     # menulis mygame/cha
 bonekit build hero villain -o mygame/characters             # beberapa sekaligus
 bonekit watch hero -o mygame/characters                     # membangun ulang setiap kali gambar atau data disimpan
 bonekit look hero -o hero.png                               # semua gerakan dalam satu gambar, tanpa Godot
+bonekit guide                                               # cara membuat karakter yang bagus, untuk agent dan orang
 ```
 
 Isi `-o` adalah folder, atau nama file yang berakhiran `.bonekit`. Tanpa `-o`, hasilnya ditulis ke folder sumbernya. Nama karakter diambil dari nama folder sumber. Godot harus mengimpor file karakter sesudah berubah. Editor yang terbuka melakukannya sendiri dalam sekitar satu detik. Tanpa editor, jalankan `godot --headless --path mygame --import`, karena game yang dijalankan dari terminal memakai hasil impor terakhir.
@@ -75,6 +76,14 @@ bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # bes
 Nama klip dan detiknya tertulis di atas setiap saat, dan semua saat dalam satu gambar memakai skala yang sama. Garis tipis adalah tanah.
 
 Isi gambarnya juga disebut dengan kata-kata: apakah karakter berdiri di tanah atau menembusnya, kaki mana yang terangkat dan seberapa tinggi, bagian mana yang tersembunyi, dan efek mana yang tampil. Dengan `--joints` ditambah letak setiap sendi dalam satuan `drawing.svg`, yang membantu menempatkan tebasan atau area pukulan. Tanpa `-o`, yang keluar hanya kata-katanya.
+
+### Dengan agent AI
+
+Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat cara kerja, gaya gambar karakter contoh, dan lima topik untuk dicari: `drawing`, `data`, `movement`, dan `game`, yaitu bagian dari panduan ini dalam bahasa Inggris, serta `example`, kedua file milik Jalak. `bonekit look examples -o examples.png` menulis gambar lima karakter jadi, supaya ia melihat hasil yang diharapkan.
+
+`bonekit new` menaruh `AGENTS.md` di folder baru. Kebanyakan agent membaca file bernama itu dengan sendirinya, dan keempat barisnya mengarahkan mereka ke panduan. Build tidak membacanya; hapus saja bila tidak perlu.
+
+Sementara itu Anda bisa mengerjakan karakter yang sama. [Editor](#editor) menampilkan setiap perubahan dari agent dalam sekejap.
 
 ## Editor
 
@@ -251,7 +260,7 @@ Tekukan lebih dari sekitar 130 derajat melipat gambar ke dirinya sendiri. Jauhka
 
 Tambahan: `art` (id gambar bila beda nama part), `line` (tebal garis luar, menggantikan `data-line`; 0 = tanpa garis), `shift = [x, y]`, `tint = [merah, hijau, biru, alpha]` (masing-masing 0 sampai 1, keempatnya wajib), dan `line_under = "part_lain"` agar garis luarnya masuk ke bawah part lain sehingga keduanya menyatu tanpa garis di sambungan.
 
-`[face]`, `[eyes]`, `[face_parts]` (opsional): salin dari Kirana lalu ganti titiknya.
+`[face]`, `[eyes]`, `[face_parts]` (opsional): mulai dari milik karakter contoh, misalnya Jalak atau Kirana, lalu ganti titiknya.
 
 Setelan `[face]`:
 
@@ -293,7 +302,7 @@ Satu bagian di `[face_parts]` adalah gambar dengan nama yang sama, dengan `at` (
 `[effects]` (opsional): gambar yang muncul bergantian, misalnya tebasan. `tebas = { frames = ["t1", "t2", "t3"], clips = ["attack"], at = [x, y], start = 0.17, step = 0.035, turn = [-8, 14], grow = [0.96, 1.04], loop = false }`.
 - `frames` = id part di gambar, digambar langsung di tempatnya muncul. `at` = titik putarnya. `start` = detik dalam klip, `step` = lama tiap gambar, `turn` dan `grow` = putaran dan ukuran dari awal ke akhir.
 - `clips` berisi nama klip sekali jalan, atau `"hit"` untuk ledakan kecil yang muncul di titik kena saat pukulan mengenai sesuatu. Untuk `"hit"`, `at` dipindah ke titik kena itu.
-- Gambarnya mengikuti tempat berdiri dan arah hadap tokoh, tidak mengikuti tulang. Urutan kerja: selesaikan posenya, rekam (lihat "Memeriksa"), ukur letak senjata atau mulut di gambar rekaman, baru gambar efeknya di sana.
+- Gambarnya mengikuti tempat berdiri dan arah hadap tokoh, tidak mengikuti tulang. Urutan kerja: selesaikan posenya, lihat dengan `bonekit look hero --clip attack --joints -o attack.png`, baca letak senjata atau mulutnya di sana, baru gambar efeknya.
 - Id di `frames` boleh diulang, misalnya untuk gelombang yang muncul dua kali.
 
 ### Kerangka sendiri
@@ -686,7 +695,7 @@ Halaman demo Bonekit memakai semua ini. Halaman itu ada di `site/`, dan `tools/b
 - Melihat semua gerakan berurutan tanpa menekan tombol: `godot --path mygame res://addons/bonekit/preview.tscn -- --show`.
 - Melihat sebagai gambar, cara terbaik menilai gerak: `bonekit look hero --clip attack --moments 12 -o attack.png`, lihat [Melihat hasilnya](#melihat-hasilnya).
 - Merekam film semua gerakan: `godot --path mygame --fixed-fps 60 --write-movie moves.avi res://addons/bonekit/preview.tscn -- --show`. Filmnya butuh sekitar 250 MB. Jangan tutupi jendela Godot selama merekam, nanti gambarnya membeku.
-- Cek otomatis repo ini: `tests/check.sh`, harus berakhir `ALL OK`. Semua folder di `characters/` dibangun dan dicek, jadi tokoh baru tidak perlu didaftarkan, dan file di `godot/characters/` diperiksa sama dengan hasil bangun dari sumbernya. Folder yang namanya diawali `_` hanya contoh.
+- Cek otomatis repo ini: `tests/check.sh`, harus berakhir `ALL OK`. Semua folder di `characters/` dibangun dan dicek; gerakan tokoh baru di sana perlu direkam sekali, lihat [CONTRIBUTING.md](../../CONTRIBUTING.md#rules-that-people-enforce). File di `godot/characters/` diperiksa sama dengan hasil bangun dari sumbernya. Folder yang namanya diawali `_` hanya contoh.
 - Ukur kelancaran: `godot --path godot -- --zoom` (semua tokoh di `godot/characters/` menyerang bersamaan).
 
 Periksa di gambar: celah di sambungan, part yang tertutup atau salah urutan, senjata yang menembus tanah, siluet pukulan yang tertutup kepala, dan wajah yang tersenyum saat kesakitan.

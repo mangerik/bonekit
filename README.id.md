@@ -125,7 +125,7 @@ Cara ini berlaku untuk proyek Godot mana pun. `mygame` adalah folder proyeknya, 
    bonekit build hero -o mygame/characters
    ```
 
-   Sekarang `hero/` berisi `drawing.svg` dan `character.toml`, dan hasilnya adalah `mygame/characters/hero.bonekit`.
+   Sekarang `hero/` berisi `drawing.svg` dan `character.toml`, dan hasilnya adalah `mygame/characters/hero.bonekit`. `AGENTS.md` yang pendek di sebelahnya ditujukan untuk [agent AI](#dengan-agent-ai).
 4. Lihat hasilnya. Panah, Shift, spasi, dan X menggerakkannya:
 
    ```sh
@@ -150,6 +150,20 @@ Cara ini berlaku untuk proyek Godot mana pun. `mygame` adalah folder proyeknya, 
 7. Pakai karakternya di scene Anda. `hero.bonekit` adalah scene seperti yang lain: seret ke atas lantai yang punya collision, lalu jalankan. Tombol panah berfungsi sampai skrip Anda mengambil alih.
 
 Cara menggambar karakter, letak sendi, dan cara membuat serangan ada di **[panduan](docs/id/guide.md)**.
+
+## Dengan agent AI
+
+Agent bisa menggambar karakter dan membuat gerakannya. Semua yang perlu ia ketahui ada di dalam program, jadi ia tidak memerlukan salinan repo ini: cara kerjanya, aturan kedua file, dan gambar dari hasil buatannya. Cukup katakan sekali:
+
+> Buat karakter game dengan program `bonekit`: seekor rubah bersyal. Jalankan `bonekit guide` lebih dulu dan ikuti isinya.
+
+| Agent menjalankan | dan mendapat |
+|---|---|
+| `bonekit guide` | Cara membuat karakter yang bagus, langkah demi langkah. Rinciannya ada di `bonekit guide drawing` dan empat topik lain. Isinya berbahasa Inggris |
+| `bonekit check hero` | Setiap kesalahan, dengan file dan barisnya |
+| `bonekit look hero -o hero.png` | Setiap gerakan sebagai gambar, dan isinya dengan kata-kata |
+
+Ini berlaku untuk setiap agent yang bisa menjalankan perintah. Di folder buatan `bonekit new`, agent menemukan panduannya sendiri, karena kebanyakan agent membaca `AGENTS.md` di dalamnya. Makin baik sebuah agent melihat dan menggambar, makin baik karakternya; hasil agent yang tidak bisa melihat gambar perlu Anda lihat sendiri. Teks yang sama ada di [skills/bonekit](skills/bonekit/SKILL.md), dalam bentuk yang dikenal agent sebagai skill.
 
 ## Mengendalikan dari skrip
 
@@ -196,6 +210,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 | `godot/` | Proyek Godot berisi addon, demo, dan karakter hasil build |
 | `tests/` | Pemeriksaan otomatis, data acuan dari prototipe ([docs/acuan.md](docs/acuan.md)), dan gambar uji |
 | `site/` | Halaman demo. `tools/build-page.sh` menambahkan pemutar web dan karakternya, lalu menulis halaman itu ke `target/page/`, tanpa Godot. `site/godot/` adalah versinya di Godot, yang ditautkan dari halaman itu; `tools/build-godot-page.sh` membangunnya ke `target/page/godot/`. `tools/page-media.sh` merekam ulang poster versi itu serta film Jalak dan Naga. `node tools/cover.mjs` membuat ulang gambar di atas halaman ini dari halaman yang sudah dibangun, dan gambar untuk pratinjau sosial GitHub |
+| `skills/bonekit/` | Yang dicetak `bonekit guide`, dan gambar dari `bonekit look examples`. Keduanya tertanam di program |
 | `tools/to_toml.gd` | Pengubah `character.cfg` lama menjadi `character.toml` |
 | `docs/` | Dokumentasi, dengan gambar di `docs/media/` |
 | `experiments/` | Percobaan sekali pakai, bukan bagian dari alat |

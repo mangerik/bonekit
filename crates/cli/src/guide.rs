@@ -1,0 +1,213 @@
+//! `bonekit guide`: how to make a character, for agents and for people. skills/bonekit/SKILL.md has the way of working.
+//! What has to be looked up is cut out of docs/guide.md, so that nothing is written down twice.
+
+const SKILL: &str = include_str!("../../../skills/bonekit/SKILL.md");
+const GUIDE: &str = include_str!("../../../docs/guide.md");
+/// Five finished characters, see tools/examples.sh.
+pub const EXAMPLES: &[u8] = include_bytes!("../../../skills/bonekit/examples.png");
+pub const ABOUT_EXAMPLES: &str = "\
+Five finished characters: Kirana, Gupala, Oren, Jalak and Naga, and Kirana again in her attack. They show the finish that
+is expected, not what to draw. By mangerik, CC BY 4.0.
+";
+
+/// Each topic with the heading in docs/guide.md it begins with, and the one it ends before.
+const TOPICS: [(&str, &str, &str); 4] = [
+    (
+        "drawing",
+        "## Rules for drawing.svg",
+        "### From drawing programs",
+    ),
+    ("data", "## What is in character.toml", "### Clips"),
+    ("movement", "### Clips", "## Putting it into a game"),
+    ("game", "## Putting it into a game", "## Checking"),
+];
+
+/// Without a topic the way of working. None if there is no such topic.
+pub fn guide(topic: Option<&str>) -> Option<String> {
+    let Some(topic) = topic else {
+        return Some(way_of_working().into());
+    };
+    if topic == "example" {
+        return Some(format!(
+            "# One whole character: Jalak, a starling\n\n\
+             A body of its own with legs, wings, a face and things that swing. Read how it is written, and draw \
+             something else. By mangerik, CC BY 4.0.\n\n\
+             ## character.toml\n\n```toml\n{}```\n\n## drawing.svg\n\n```svg\n{}```\n",
+            include_str!("../../../characters/jalak/character.toml"),
+            include_str!("../../../characters/jalak/drawing.svg"),
+        ));
+    }
+    let (_, from, to) = TOPICS.iter().find(|t| t.0 == topic)?;
+    Some(without_links(between(from, to)?))
+}
+
+/// The skill without the lines about itself at its top, which are for programs that collect skills.
+fn way_of_working() -> &'static str {
+    let body = SKILL.splitn(3, "---\n").last().unwrap_or(SKILL);
+    body.trim_start()
+}
+
+fn between(from: &str, to: &str) -> Option<&'static str> {
+    let line = |heading: &str| GUIDE.find(&format!("\n{heading}\n")).map(|at| at + 1);
+    GUIDE.get(line(from)?..line(to)?)
+}
+
+/// Links lead into the page that the text was cut from. Only those to the web stay.
+fn without_links(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(middle) = rest.find("](") {
+        let end = rest[middle..].find(')').map(|n| middle + n);
+        let start = rest[..middle].rfind('[');
+        let (Some(start), Some(end)) = (start, end) else {
+            break;
+        };
+        match rest[middle + 2..end].starts_with("http") {
+            true => out += &rest[..=end],
+            false => {
+                out += &rest[..start];
+                out += &rest[start + 1..middle];
+            }
+        }
+        rest = &rest[end + 1..];
+    }
+    out + rest
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The pieces of SKILL.md between backticks.
+    fn code() -> impl Iterator<Item = &'static str> {
+        let lines = way_of_working().lines();
+        lines.flat_map(|line| line.split('`').skip(1).step_by(2))
+    }
+
+    #[test]
+    fn every_topic_is_cut_out_of_the_guide() {
+        let expected = [
+            ("drawing", &["data-line", "clipPath", "Not supported"][..]),
+            (
+                "data",
+                &[
+                    "`[bones]`",
+                    "`[legs]`",
+                    "`[chains]`",
+                    "`[eyes]`",
+                    "### A skeleton of your own",
+                    "### Facing left",
+                ],
+            ),
+            (
+                "movement",
+                &[
+                    "Names of channels",
+                    "### Attacks",
+                    "### Block and stun",
+                    "### Your own clips",
+                ],
+            ),
+            (
+                "game",
+                &[
+                    "bonekit-godot-addon.zip",
+                    "attack_started",
+                    "### An example to copy",
+                    "Stage.on(canvas",
+                ],
+            ),
+            ("example", &["[bones]", "<svg", "CC BY 4.0"]),
+        ];
+        for (topic, pieces) in expected {
+            let text =
+                guide(Some(topic)).unwrap_or_else(|| panic!("{topic} is not in docs/guide.md"));
+            for piece in pieces {
+                assert!(text.contains(piece), "{topic} has no {piece}");
+            }
+            assert!(!text.contains("](#"), "{topic} has links that lead nowhere");
+            assert!(
+                text.len() < 20_000,
+                "{topic} has grown to {} bytes",
+                text.len()
+            );
+        }
+        assert!(guide(Some("drawings")).is_none());
+    }
+
+    #[test]
+    fn links_become_their_text() {
+        let text = "a [b](#c) [d](x.md#e) [f](https://g) `h[0]` (i)";
+        assert_eq!(without_links(text), "a b d [f](https://g) `h[0]` (i)");
+    }
+
+    /// https://agentskills.io/specification
+    #[test]
+    fn the_skill_has_the_standard_form() {
+        let head = SKILL
+            .strip_prefix("---\n")
+            .unwrap()
+            .split("\n---\n")
+            .next()
+            .unwrap();
+        let field = |name: &str| {
+            let line = head.lines().find_map(|l| l.strip_prefix(name));
+            line.unwrap_or_else(|| panic!("no {name}")).trim()
+        };
+        assert_eq!(field("name:"), "bonekit");
+        assert!((1..=1024).contains(&field("description:").len()));
+        // A longer one would not be read to its end.
+        let words = way_of_working().split_whitespace().count();
+        assert!(words <= 1000, "{words} words");
+        assert!(way_of_working().starts_with("# "));
+    }
+
+    /// Whatever the skill tells to type has to exist.
+    #[test]
+    fn the_skill_names_only_what_there_is() {
+        let mut seen = 0;
+        for command in code().filter_map(|c| c.strip_prefix("bonekit ")) {
+            let words: Vec<&str> = command.split(' ').collect();
+            let line = format!("\n  bonekit {} ", words[0]);
+            assert!(crate::HELP.contains(&line), "bonekit {command}");
+            for option in words.iter().filter(|w| w.starts_with('-')) {
+                assert!(
+                    crate::HELP.contains(&format!("{option} ")),
+                    "bonekit {command}"
+                );
+            }
+            match words[..] {
+                ["guide", topic] => assert!(guide(Some(topic)).is_some(), "{topic}"),
+                ["look", ref rest @ ..] if !rest.is_empty() => {
+                    assert!(crate::look::Order::read(rest).is_ok(), "bonekit {command}");
+                }
+                _ => {}
+            }
+            seen += 1;
+        }
+        assert!(seen > 8);
+        // Every topic is named somewhere, or nobody would find it.
+        for topic in TOPICS.iter().map(|t| t.0).chain(["example"]) {
+            let command = format!("bonekit guide {topic}");
+            assert!(code().any(|c| c == command), "{topic} is not named");
+        }
+        // Sections of character.toml stand in the guide too.
+        for section in code().filter(|c| c.starts_with('[')) {
+            assert!(GUIDE.contains(&format!("`{section}`")), "{section}");
+        }
+    }
+
+    /// The part in the skill takes the place of the body in the template.
+    #[test]
+    fn the_drawing_in_the_skill_builds() {
+        let example = SKILL.split("```svg\n").nth(1).unwrap();
+        let example = example.split("```").next().unwrap();
+        let [(_, drawing), (_, data)] = crate::TEMPLATE;
+        let from = drawing.find("<g id=\"body\"").unwrap();
+        let end = from + drawing[from..].find("\n</g>").unwrap() + "\n</g>".len();
+        let text = [&drawing[..from], example, &drawing[end..]].concat();
+        let built = bonekit_core::compile_text("skill", data, &text);
+        let problems = built.err().unwrap_or_default();
+        assert!(problems.is_empty(), "{}", problems[0]);
+    }
+}

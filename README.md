@@ -106,7 +106,7 @@ This works in any Godot project. `mygame` stands for its folder, the one that ho
    bonekit build hero -o mygame/characters
    ```
 
-   `hero/` now holds `drawing.svg` and `character.toml`, and `mygame/characters/hero.bonekit` is the result.
+   `hero/` now holds `drawing.svg` and `character.toml`, and `mygame/characters/hero.bonekit` is the result. The short `AGENTS.md` beside them is for [AI agents](#with-an-ai-agent).
 4. Look at it. Arrows, Shift, space and X move it:
 
    ```sh
@@ -131,6 +131,20 @@ This works in any Godot project. `mygame` stands for its folder, the one that ho
 7. Use the character in your scenes. `hero.bonekit` is a scene like any other: drag it above a floor that has a collision shape and press play. The arrow keys work until your own script takes over.
 
 How to draw a character, where the joints go and how to make an attack is in the **[guide](docs/guide.md)**.
+
+## With an AI agent
+
+An agent can draw a character and give it its movements. Everything it has to know is in the program, so it needs no copy of this repository: the way of working, the rules of both files, and pictures of what it made. Tell it once:
+
+> Make a game character with the program `bonekit`: a fox with a scarf. Run `bonekit guide` first and follow it.
+
+| The agent runs | and gets |
+|---|---|
+| `bonekit guide` | How a good character is made, step by step. `bonekit guide drawing` and four more topics have the details |
+| `bonekit check hero` | Every mistake, with its file and line |
+| `bonekit look hero -o hero.png` | Every movement as a picture, and the same in words |
+
+It works with every agent that can run a command. In a folder made by `bonekit new` the agent finds the way to the guide by itself, because most agents read the `AGENTS.md` in it. The better an agent sees and draws, the better the character; one that cannot see pictures needs you to look at the result. The same text is in [skills/bonekit](skills/bonekit/SKILL.md), in the form that agents know as a skill.
 
 ## Control it from a script
 
@@ -191,6 +205,7 @@ Two more stand on skeletons of their own:
 | `godot/` | Godot project with the addon, the demo and the built characters |
 | `tests/` | Automatic checks, reference data of the prototype ([docs/acuan.md](docs/acuan.md), Indonesian) and test drawings |
 | `site/` | The demo page. `tools/build-page.sh` adds the player for web pages and the characters and writes the page to `target/page/`, without Godot. `site/godot/` is its version in Godot, to which the page links; `tools/build-godot-page.sh` builds it into `target/page/godot/`. `tools/page-media.sh` records the poster of that version and the films of Jalak and Naga again. `node tools/cover.mjs` makes the picture at the top of this page again from the built page, and the one for GitHub's social preview |
+| `skills/bonekit/` | What `bonekit guide` prints, and the picture of `bonekit look examples`. Both are built into the program |
 | `tools/to_toml.gd` | Turns the old `character.cfg` into `character.toml` |
 | `docs/` | Documents, with pictures in `docs/media/` |
 | `experiments/` | One-time trials, not part of the tool |

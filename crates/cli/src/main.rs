@@ -1,9 +1,11 @@
+mod guide;
 mod letters;
 mod look;
 mod paint;
 #[cfg(test)]
 mod pictures;
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant, SystemTime};
@@ -26,6 +28,9 @@ Turns a character folder (drawing.svg and character.toml) into one character fil
       --joints                             names every joint, and adds a ruler in the units of the drawing
       --left                               facing left
   bonekit new <folder>                     makes a folder with a small character to start from
+  bonekit guide [<topic>]                  how to make a character that is worth looking at, for agents and for people.
+                                           Topics: drawing, data, movement, example, game
+  bonekit look examples -o <picture.png>   five finished characters, to see the finish that is expected
   bonekit watch <folder>... [-o <place>]   builds, and builds again whenever a drawing or its data changes
   bonekit --version";
 
@@ -47,6 +52,8 @@ fn main() -> ExitCode {
             Ok(order) => look(&order),
             Err(text) => wrong(&text),
         },
+        ["guide"] => guide(None),
+        ["guide", topic] => guide(Some(topic)),
         ["--version" | "-V"] => {
             println!("bonekit {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
@@ -145,7 +152,23 @@ fn build(folder: &Path, out: Option<&Path>) -> bool {
     true
 }
 
+fn guide(topic: Option<&str>) -> ExitCode {
+    let Some(text) = guide::guide(topic) else {
+        return wrong("guide knows the topics drawing, data, movement, example and game");
+    };
+    // Whoever reads only the first lines, as `head` does, closes the door early. That is no mistake.
+    let _ = std::io::stdout().write_all(text.as_bytes());
+    ExitCode::SUCCESS
+}
+
 fn look(order: &Order) -> ExitCode {
+    if order.folder == Path::new("examples") && !order.folder.exists() {
+        print!("{}", guide::ABOUT_EXAMPLES);
+        return match order.out {
+            Some(out) => save(out, guide::EXAMPLES),
+            None => ExitCode::SUCCESS,
+        };
+    }
     let Some(built) = compile(order.folder) else {
         return ExitCode::FAILURE;
     };
@@ -156,10 +179,14 @@ fn look(order: &Order) -> ExitCode {
         Err(text) => return wrong(&text),
     };
     print!("{}", seen.words);
-    let Some((out, png)) = order.out.zip(seen.png) else {
-        return ExitCode::SUCCESS;
-    };
-    if let Err(e) = bonekit_core::replace_file(out, &png) {
+    match order.out.zip(seen.png) {
+        Some((out, png)) => save(out, &png),
+        None => ExitCode::SUCCESS,
+    }
+}
+
+fn save(out: &Path, png: &[u8]) -> ExitCode {
+    if let Err(e) = bonekit_core::replace_file(out, png) {
         eprintln!("error: {}: cannot be written: {e}", out.display());
         return ExitCode::FAILURE;
     }
@@ -179,6 +206,15 @@ const TEMPLATE: [(&str, &str); 2] = [
     ),
 ];
 
+/// Goes into every new folder, because agents read a file of this name by themselves. It holds no knowledge, which would
+/// grow old when the program is updated.
+const POINTER: &str = "\
+# A Bonekit character
+`drawing.svg` holds its parts, `character.toml` its joints, their order and its movements. `bonekit` makes one file for a game of the two.
+Before you change anything here, run `bonekit guide` and follow it: it says how a character is drawn and how it moves.
+After each change run `bonekit check` on this folder, then `bonekit look` with `-o <picture>.png`, and look at the picture.
+";
+
 fn new(folder: &Path) -> ExitCode {
     let name = folder.file_name().unwrap_or_default().to_string_lossy();
     let fits = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
@@ -195,6 +231,7 @@ fn new(folder: &Path) -> ExitCode {
     let place = folder.display();
     println!("made {place}: drawing.svg is the character, character.toml its joints and movements");
     println!("next: bonekit build {place} -o <folder of characters in your Godot project>");
+    println!("how a good one is made, for agents and for people: bonekit guide");
     ExitCode::SUCCESS
 }
 
@@ -204,8 +241,9 @@ fn write_template(folder: &Path) -> std::io::Result<()> {
     }
     // Fails when the folder exists, so nobody's drawing is overwritten.
     std::fs::create_dir(folder)?;
-    TEMPLATE
-        .iter()
+    let files = TEMPLATE.iter().chain([&("AGENTS.md", POINTER)]);
+    files
+        .into_iter()
         .try_for_each(|(file, text)| std::fs::write(folder.join(file), text))
 }
 

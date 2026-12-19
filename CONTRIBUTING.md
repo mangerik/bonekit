@@ -42,7 +42,7 @@ Where everything is: see [Working on Bonekit](README.md#working-on-bonekit) in t
 
 ## Check a change
 
-A pull request runs the commands below as far as it touches what they check, on Linux and Windows, and all of them have to pass. Run them before you send it. A change to documents alone starts nothing, except to the guide, whose example scripts are run in Godot.
+A pull request runs the commands below as far as it touches what they check, on Linux and Windows, and all of them have to pass. Run them before you send it. A change to documents alone starts nothing, except to the guide and the skill, because the program contains them and the example scripts of the guide are run in Godot.
 
 **macOS is not checked on GitHub for a pull request**, only for a version tag or when a maintainer starts a workflow by hand. Whoever merges runs every command below on a Mac first.
 
@@ -78,6 +78,7 @@ The downloads for every system are built only for a version tag, or by hand: `gh
 - **Every runtime behaves alike.** [docs/runtime-spec.md](docs/runtime-spec.md) says what a character does in a game, and `tests/runtime/` holds what the addon makes of it. `cargo test` holds `crates/play` against the same files. Who changes the behaviour on purpose changes the specification, the addon and `crates/play` in the same pull request, runs `tests/runtime.sh --write`, and commits what it writes.
 - **Godot and the editor move alike.** `tests/play/` does the same for single clips. Run `tests/play.sh` after a change to the addon or to an example character, and commit what it writes.
 - **`bonekit look` sees the same on every system.** `tests/look.txt` holds its words and a checksum of its pictures. After a change that is meant, also to an example character, look at the pictures, run `BONEKIT_WRITE=1 cargo test -p bonekit-cli --test look`, and commit what it writes. After a change to its painter run `tests/pictures.sh`.
+- **The guide is part of the program.** `bonekit guide` prints `skills/bonekit/SKILL.md` and parts of `docs/guide.md`, cut out by their headings. `cargo test` fails when such a heading is gone, when the skill names a command that does not exist, or when it grows past 1,000 words. After a change to the look of an example, `tools/examples.sh` paints `skills/bonekit/examples.png` again.
 - **`crates/play` has no engine in it.** It builds for the browser too. `crates/web` is only what a page needs to call it, and `bonekit.js` beside it paints. A change to either runs `tests/player.sh`.
 - **The reference stays.** `tests/reference/` and the limits in [docs/acuan.md](docs/acuan.md) (Indonesian) say how close a character has to be to the prototype. A change that needs another reference or a wider limit has to say why, in its own pull request.
 
@@ -85,7 +86,7 @@ The downloads for every system are built only for a version tag, or by hand: `gh
 
 - **One topic for each pull request.** Small ones are reviewed sooner.
 - **A test with every fix.** A fix for reading SVG or for the meshes comes with a small drawing or test that fails without it. Test drawings are in `tests/drawings/`.
-- **A new character needs no registration.** Put its folder in `characters/`, build it into `godot/characters/`, and `tests/check.sh` checks it.
+- **A new example character needs its movements recorded.** Put its folder in `characters/` and build it into `godot/characters/`. Then run `tests/runtime.sh --write` and `tests/play.sh`, and commit what they write to `tests/runtime/` and `tests/play/`. Without these files `tests/check.sh` fails; with them it checks the character like the others. A character that you make for your own game needs none of this.
 - **Keep the script interface and the file format stable.** Open an issue before you change a function or signal of the character, or anything in [docs/format.md](docs/format.md) (Indonesian). A change to the file format is written down there, and old files must still load.
 - **Documents follow the code.** If the way to use Bonekit changes, update `README.md`, `docs/guide.md` and `docs/features.md`, and their Indonesian versions `README.id.md` and `docs/id/`. If you do not write Indonesian, say so in the pull request and a maintainer does it.
 - **No numbers without a measurement.** A claim about speed names the device, the renderer and how it was measured, as [docs/pengukuran.md](docs/pengukuran.md) (Indonesian) does.

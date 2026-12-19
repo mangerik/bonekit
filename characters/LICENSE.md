@@ -21,7 +21,7 @@ Copyright (c) 2026 mangerik. Raka is the player character of the game Lelembut a
 | Drawing and data | `characters/oren/`, `characters/kirana/`, `characters/gupala/`, `characters/jalak/`, `characters/naga/`, `tests/old-format/` | `characters/raka/` |
 | Built files | `oren.bonekit`, `kirana.bonekit`, `gupala.bonekit`, `jalak.bonekit` and `naga.bonekit` in `godot/characters/` | `godot/characters/raka.bonekit` |
 | Reference data | `tests/reference/oren/`, `tests/reference/kirana/`, `tests/reference/gupala/`, and everything in `tests/play/` but the file of Raka | `tests/reference/raka/`, `tests/play/raka.txt` |
-| Pictures in the documents | `docs/duel.webp` and everything in `docs/media/` but the pictures of Raka | `docs/media/uji-lelembut-keris.png`, and Raka in `docs/media/editor-proof.webp` |
+| Pictures in the documents and in the program | `docs/duel.webp`, `skills/bonekit/examples.png` and everything in `docs/media/` but the pictures of Raka | `docs/media/uji-lelembut-keris.png`, and Raka in `docs/media/editor-proof.webp` |
 | Films and pictures of the demo page | Everything in `site/media/` but the files of Raka | `raka.mp4`, `raka.webp` and `face-raka.webp` in `site/media/` |
 
 A file you build from these sources follows the rule of its source. The playable demo, its picture (`site/media/poster.webp`) and the cover (`docs/cover.webp`, `.github/social-preview.png`) show all six characters, so Raka's rule applies to him there as well. Your own characters are yours: building them with Bonekit puts no licence on them.

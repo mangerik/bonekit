@@ -79,7 +79,9 @@ fn a_new_character_builds_as_it_is_and_never_replaces_one() {
     let folder = scratch("new").join("characters/hero");
     let hero = folder.to_str().unwrap();
     let (ok, text) = bonekit(&["new", hero]);
-    assert!(ok, "{text}");
+    assert!(ok && text.contains("bonekit guide"), "{text}");
+    let pointer = fs::read_to_string(folder.join("AGENTS.md")).unwrap();
+    assert!(pointer.lines().count() == 4 && pointer.contains("`bonekit guide`"));
     let (ok, text) = bonekit(&["build", hero]);
     assert!(ok && folder.join("hero.bonekit").exists(), "{text}");
     fs::write(folder.join("drawing.svg"), "mine").unwrap();
@@ -563,4 +565,21 @@ fn builds_several_folders_in_one_run() {
     assert_eq!(fs::read_dir(out).unwrap().count(), 2);
     let (ok, _) = bonekit(&["build", &template, &oren, "-o", "one.bonekit"]);
     assert!(!ok);
+}
+
+#[test]
+fn the_guide_comes_out_of_the_program() {
+    let (ok, way) = bonekit(&["guide"]);
+    assert!(ok && way.starts_with("# Make a character"), "{way}");
+    let (ok, drawing) = bonekit(&["guide", "drawing"]);
+    assert!(ok && drawing.starts_with("## Rules for drawing.svg"));
+    let (ok, text) = bonekit(&["guide", "drawings"]);
+    assert!(
+        !ok && text.contains("guide knows the topics drawing, data,"),
+        "{text}"
+    );
+    let out = scratch("guide").join("examples.png");
+    let (ok, text) = bonekit(&["look", "examples", "-o", out.to_str().unwrap()]);
+    assert!(ok && text.contains("CC BY 4.0"), "{text}");
+    assert_eq!(&fs::read(out).unwrap()[..8], b"\x89PNG\r\n\x1a\n");
 }

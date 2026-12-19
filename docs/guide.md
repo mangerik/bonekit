@@ -27,6 +27,7 @@ bonekit build hero -o mygame/characters
 bonekit build hero villain -o mygame/characters   # several at once
 bonekit watch hero -o mygame/characters           # builds again whenever the drawing or the data is saved
 bonekit look hero -o hero.png                     # every movement as one picture, without Godot
+bonekit guide                                     # how to make a good character, for agents and for people
 ```
 
 `-o` takes a folder, or a file name that ends in `.bonekit`. Without it, the result goes into the folder of the character. The character gets its name from that folder.
@@ -63,6 +64,14 @@ bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # lar
 Every moment has its clip and its second above it, and all moments of a picture have the same scale. The thin line is the ground.
 
 It also says in words what the picture shows: whether the character stands on the ground or reaches below it, which feet are lifted and how far, which parts are hidden, and which effects show. With `--joints` it adds the place of every joint in the units of `drawing.svg`, which helps to place a slash or a hit area. Without `-o` it says only the words.
+
+### With an AI agent
+
+Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, the style of the examples, and five topics to look up: `drawing`, `data`, `movement` and `game`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, so that it sees the finish that is expected.
+
+`bonekit new` puts an `AGENTS.md` into the new folder. Most agents read a file of that name by themselves, and these four lines send them to the guide. The build does not look at it; delete it if you like.
+
+You can work on the same character meanwhile. The [editor](#the-editor) shows every change of the agent within a moment.
 
 ## The editor
 
@@ -242,7 +251,7 @@ A bend of more than about 130 degrees folds the drawing into itself. Keep bracel
 
 More settings: `art` (id of the drawing if it differs from the name of the part), `line` (width of the outline, instead of `data-line`; 0 is none), `shift = [x, y]`, `tint = [red, green, blue, alpha]` (each 0 to 1, all four required), and `line_under = "other_part"`, which puts the outline below another part so that the two look like one piece.
 
-`[face]`, `[eyes]`, `[face_parts]` (optional): copy them from Kirana and change the points.
+`[face]`, `[eyes]`, `[face_parts]` (optional): begin with those of an example, such as Jalak or Kirana, and change the points.
 
 The settings of `[face]`:
 
@@ -285,7 +294,7 @@ A face part in `[face_parts]` is the drawing of the same name, with `at` (requir
 
 - `frames`: ids of parts in the drawing, drawn right where they appear. `at`: the point they turn around. `start`: the second in the clip, `step`: how long each picture shows, `turn` and `grow`: turn and size from beginning to end.
 - `clips`: names of one-shot clips, or `"hit"` for a small burst where a strike connects. For `"hit"`, `at` is moved to that point.
-- The pictures follow where the character stands and faces, not its bones. Finish the pose first, record it (see [Checking](#checking)), measure where the weapon or mouth is, and draw the effect there.
+- The pictures follow where the character stands and faces, not its bones. Finish the pose first, look at it with `bonekit look hero --clip attack --joints -o attack.png`, read off where the weapon or mouth is, and draw the effect there.
 - An id may appear in `frames` more than once.
 
 ### A skeleton of your own
@@ -680,7 +689,7 @@ The demo page of Bonekit uses all of this. It is in `site/`, and `tools/build-pa
 - See every move in a row, without touching a key: `godot --path mygame res://addons/bonekit/preview.tscn -- --show`.
 - See it as pictures, the best way to judge a movement: `bonekit look hero --clip attack --moments 12 -o attack.png`, see [Looking at it](#looking-at-it).
 - Record a film of every move: `godot --path mygame --fixed-fps 60 --write-movie moves.avi res://addons/bonekit/preview.tscn -- --show`. It needs about 250 MB. Do not cover the Godot window meanwhile, or the picture freezes.
-- Automatic checks of this repository: `tests/check.sh`, which has to end in `ALL OK`. It builds and checks every folder in `characters/`, so a new character needs no registration, and it also checks that the files in `godot/characters/` are what their sources build. Folders that start with `_` are only examples.
+- Automatic checks of this repository: `tests/check.sh`, which has to end in `ALL OK`. It builds and checks every folder in `characters/`; a new one there needs its movements recorded once, see [CONTRIBUTING.md](../CONTRIBUTING.md#rules-that-people-enforce). It also checks that the files in `godot/characters/` are what their sources build. Folders that start with `_` are only examples.
 - Measure how smoothly it runs: `godot --path godot -- --zoom` (every character in `godot/characters/` attacks at once).
 
 Look for gaps at the joints, parts that are covered or in the wrong order, weapons that go through the ground, strikes hidden behind the head, and a face that smiles while it hurts.
