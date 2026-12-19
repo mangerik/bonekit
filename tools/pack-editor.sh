@@ -2,13 +2,15 @@
 # Packs the editor for one system into dist/, after it was built with:
 #   cargo build --release --locked --manifest-path editor/Cargo.toml --target <target>
 #   tools/pack-editor.sh <target> <name of the system>
+# The licences of the letters and the icons go along, as they ask for.
 cd "$(dirname "$0")/.." || exit 1
 set -e
 built="editor/target/$1/release"
 mkdir -p dist
 case "$1" in
 *windows*)
-	(cd "$built" && 7z a "$OLDPWD/dist/bonekit-editor-$2.zip" bonekit-editor.exe)
+	cp editor/fonts/*.txt "$built/"
+	(cd "$built" && 7z a "$OLDPWD/dist/bonekit-editor-$2.zip" bonekit-editor.exe OFL.txt LUCIDE.txt)
 	;;
 *apple*)
 	version=$(sed -n 's/^version = "\(.*\)"/\1/p' editor/Cargo.toml | head -1)
@@ -16,6 +18,7 @@ case "$1" in
 	rm -rf "$built/Bonekit Editor.app" "$built/icon.iconset"
 	mkdir -p "$app/MacOS" "$app/Resources" "$built/icon.iconset"
 	cp "$built/bonekit-editor" "$app/MacOS/"
+	cp editor/fonts/*.txt "$app/Resources/"
 	for size in 16 32 128 256; do
 		sips -z $size $size editor/icon/icon.png --out "$built/icon.iconset/icon_${size}x$size.png" >/dev/null
 		double=$((size * 2))
@@ -44,7 +47,8 @@ END
 	ditto -c -k --keepParent "$built/Bonekit Editor.app" "dist/bonekit-editor-$2.zip"
 	;;
 *)
-	tar -czf "dist/bonekit-editor-$2.tar.gz" -C "$built" bonekit-editor
+	cp editor/fonts/*.txt "$built/"
+	tar -czf "dist/bonekit-editor-$2.tar.gz" -C "$built" bonekit-editor OFL.txt LUCIDE.txt
 	;;
 esac
 ls -l dist

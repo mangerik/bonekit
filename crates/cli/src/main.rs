@@ -1,7 +1,6 @@
 mod bytes;
 mod film;
 mod guide;
-mod hints;
 mod letters;
 mod look;
 mod mcp;
@@ -178,8 +177,7 @@ impl Report {
                 }),
             }
         }
-        self.hints
-            .extend(hints::find(folder, &built, &player(&built)));
+        self.hints.extend(hints(folder, &built));
         self.ok = self.problems.is_empty();
     }
 
@@ -202,6 +200,11 @@ fn player(built: &Character) -> bonekit_play::Character {
     c.expect("the player reads what the compiler writes")
 }
 
+fn hints(folder: &Path, built: &Character) -> Vec<Problem> {
+    let drawing = std::fs::read_to_string(folder.join("drawing.svg")).unwrap_or_default();
+    bonekit_hints::find(folder, &drawing, built, &player(built))
+}
+
 fn check(folder: &Path) -> bool {
     let Some(c) = compile_or_tell(folder) else {
         return false;
@@ -212,7 +215,7 @@ fn check(folder: &Path) -> bool {
         c.bones,
         c.triangles
     );
-    for hint in hints::find(folder, &c, &player(&c)) {
+    for hint in hints(folder, &c) {
         println!("hint: {hint}");
     }
     true

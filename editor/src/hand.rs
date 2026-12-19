@@ -6,18 +6,23 @@ use std::f32::consts::PI;
 use bonekit_play::{Character, Pose, Slot, stays};
 use eframe::egui::{
     Align2, Color32, CursorIcon, Key, Modifiers, Painter, Pos2, Rect, Response, Sense, Shape,
-    Stroke, Ui, Vec2, pos2, vec2,
+    Stroke, StrokeKind, Ui, Vec2, pos2, vec2,
 };
 use kurbo::{Affine, Vec2 as Way};
 
 use crate::document::{Document, Finished};
 use crate::earth::Touch;
-use crate::look::{self, BLACK, BOLD, INK, PALE, PIN, SHEET, SOIL, TEXT};
+use crate::look::{
+    self, BRIGHT, EDGE, FAINT, FIELD, GOLD, GOLDEN, INK, LINE, MEDIUM, RAISED, SOFT, TEXT,
+};
 use crate::motion::{self, Form, Spot, Start};
 use crate::stage::Place;
 
 const REACH: f32 = 15.0;
-const CARD: f32 = 264.0;
+/// Of the panel on the right: its title, its rim, and one row with a number.
+const TITLE: f32 = 30.0;
+const RIM: f32 = 10.0;
+const ROW: f32 = 28.0;
 const FACE: [(&str, &str, [f64; 2]); 5] = [
     ("lid", "Lids", [0.0, 1.0]),
     ("lid_bend", "Smile in them", [0.0, 1.0]),
@@ -528,13 +533,6 @@ impl Hand {
     }
 }
 
-/// A card hangs in the sky and reaches into the earth when it has to.
-fn card_place(ui: &Ui, sky: Rect, high: f32) -> Rect {
-    let lowest = ui.max_rect().bottom() - high - 14.0;
-    let top = (sky.top() + 72.0).min(lowest);
-    Rect::from_min_size(pos2(sky.right() - 28.0 - CARD, top), vec2(CARD, high))
-}
-
 /// Easing of a key that says nothing.
 fn usual_easing(c: &Character, clip: usize) -> f64 {
     if c.clips[clip].looped { -1.8 } else { 1.0 }
@@ -596,39 +594,32 @@ impl Hand {
         let turns = (0..c.parents.len()).filter(|i| self.can_turn(c, pose, *i));
         let turns: Vec<usize> = turns.filter(|i| !legs.contains(i)).collect();
         let name = |i: usize| &c.file.head.bones[i].name;
-        for (color, width) in [(INK, 5.0), (SHEET, 2.0)] {
-            for i in &turns {
-                p.line_segment(self.segment(*i, &placed, place), Stroke::new(width, color));
-            }
-            for leg in &c.legs {
-                let joints = leg.bones.map(|i| place.posed(placed[i].translation()));
-                p.line(joints.to_vec(), Stroke::new(width, color));
+        for i in &turns {
+            look::bone(&p, self.segment(*i, &placed, place), 1.6, Color32::WHITE);
+        }
+        for leg in &c.legs {
+            let joints = leg.bones.map(|i| place.posed(placed[i].translation()));
+            for ends in joints.windows(2) {
+                look::bone(&p, [ends[0], ends[1]], 1.6, Color32::WHITE);
             }
         }
         for i in &turns {
             let at = place.posed(placed[*i].translation());
             let trunk = c.parents[*i] == Some(0);
-            look::pin(
-                &p,
-                at,
-                if trunk { 7.0 } else { 4.0 },
-                if trunk { SHEET } else { PIN },
-            );
+            look::pin(&p, at, if trunk { 5.0 } else { 2.8 }, Color32::WHITE);
         }
         for (leg, foot) in c.legs.iter().zip(&pose.feet) {
             let on = self.chosen == Some(Pick::Foot(leg.name.clone()));
-            let way = Vec2::angled(foot.angle as f32) * if on { 17.0 } else { 12.0 };
+            let way = Vec2::angled(foot.angle as f32) * if on { 15.0 } else { 11.0 };
             let at = place.posed(foot.at);
-            p.line_segment([at - way, at + way], Stroke::new(10.0, INK));
-            let color = if on { PIN } else { SHEET };
-            p.line_segment([at - way, at + way], Stroke::new(5.0, color));
+            let color = if on { GOLD } else { Color32::WHITE };
+            look::bone(&p, [at - way, at + way], 3.6, color);
         }
         if let Some((Pick::Bone(bone), grip)) = &hover
             && let Some(i) = c.bone(bone)
         {
             let line = self.segment(i, &placed, place);
-            p.line_segment(line, Stroke::new(9.0, INK));
-            p.line_segment(line, Stroke::new(5.0, PIN));
+            look::bone(&p, line, 3.6, GOLD);
             let spot = line[usize::from(*grip == Grip::Turn)] + vec2(14.0, -12.0);
             look::tag(&p, spot, Align2::LEFT_BOTTOM, name(i));
         }
@@ -650,27 +641,51 @@ impl Hand {
         let c = at.c();
         let (joint, knob) = self.ring(i, placed, place);
         let way = knob - joint;
-        let line = self.segment(i, placed, place);
-        p.line_segment(line, Stroke::new(8.0, INK));
-        p.line_segment(line, Stroke::new(4.0, PIN));
-        let arc = |k: i32| joint + way.length() * Vec2::angled(way.angle() + 0.7 * k as f32 / 20.0);
-        let arc: Vec<Pos2> = (-20..=20).map(arc).collect();
-        p.add(Shape::line(arc.clone(), Stroke::new(6.0, INK)));
-        p.add(Shape::line(arc, Stroke::new(2.6, SHEET)));
-        p.line_segment([joint, knob], Stroke::new(2.0, INK));
-        look::pin(p, joint, 8.0, PIN);
-        look::pin(p, knob, 9.5, SHEET);
+        // A dial around the joint. The knob on it turns the bone.
+        let far = way.length();
+        let edge = Stroke::new(3.6, INK.gamma_multiply(0.5));
+        p.circle_stroke(joint, far, edge);
+        let dial = Color32::WHITE.gamma_multiply(0.9);
+        p.circle_stroke(joint, far, Stroke::new(1.2, dial));
+        for k in 0..24 {
+            let ray = Vec2::angled(PI * k as f32 / 12.0);
+            let long = if k % 6 == 0 { 8.0 } else { 4.0 };
+            let ends = [joint + ray * (far - long), joint + ray * far];
+            p.line_segment(ends, Stroke::new(1.0, dial));
+        }
+        look::bone(p, self.segment(i, placed, place), 3.4, GOLD);
+        look::bone(p, [joint, knob], 1.4, GOLD);
+        look::pin(p, joint, 5.0, GOLD);
+        look::pin(p, knob, 6.5, GOLD);
         if let Some(channel) = self.channel(c) {
             let values = at.values(&channel, &self.over);
             if let Some(angle) = values.get(self.part(c)) {
-                let spot = knob + way.normalized() * 34.0;
-                let text = format!("{}°", (angle * 10.0).round() / 10.0);
+                let spot = knob + way.normalized() * 36.0;
+                let text = format!("{}°", look::figure(*angle, 1));
                 look::tag(p, spot, Align2::CENTER_CENTER, &text);
             }
         }
     }
 
-    pub fn card(&mut self, ui: &mut Ui, sky: Rect, at: Moment, document: &mut Document) {
+    /// The numbers of what is in hand, or of the clip when nothing is.
+    pub fn panel(&mut self, ui: &mut Ui, r: Rect, at: Moment, document: &mut Document) {
+        match self.chosen {
+            Some(_) => self.card(ui, r, at, document),
+            None => self.clip_card(ui, r, at, document),
+        }
+        if at.c().file.head.face.is_some() {
+            let on = self.chosen == Some(Pick::Face);
+            let place = Rect::from_min_size(
+                pos2(r.right() - 30.0, r.top() + 3.0),
+                vec2(24.0, TITLE - 6.0),
+            );
+            if look::tool(ui, place, "smile", "Face", "", Some(on)).clicked() {
+                self.chosen = (!on).then_some(Pick::Face);
+            }
+        }
+    }
+
+    fn card(&mut self, ui: &mut Ui, r: Rect, at: Moment, document: &mut Document) {
         let Some(chosen) = self.chosen.clone() else {
             return;
         };
@@ -722,41 +737,35 @@ impl Hand {
             motion::easing(&document.text, spot, at.second, usual)
         });
         let easing = easings.into_iter().next().filter(|_| pad == 0.0);
-        let title = match &chosen {
-            Pick::Bone(name) => name.clone(),
-            Pick::Foot(leg) => format!("foot {leg}"),
-            Pick::Face => "Face".into(),
+        let (picture, title) = match &chosen {
+            Pick::Bone(name) => ("bone", name.clone()),
+            Pick::Foot(leg) => ("footprints", format!("foot {leg}")),
+            Pick::Face => ("smile", "Face".into()),
         };
         let rows = self.rows(c, &chosen, &channels, gait);
-        let button = if can_key || wave { 50.0 } else { 0.0 };
-        let ways = if easing.is_some() { 150.0 } else { 0.0 };
-        let high = 88.0 + pad + 36.0 * rows.len() as f32 + button + ways;
-        let r = card_place(ui, sky, high);
-        ui.interact(r, ui.scope_id().with("pose card"), Sense::click_and_drag());
-        look::card(ui.painter(), r);
-        let p = ui.painter();
-        let left = r.left() + 20.0;
-        let top = pos2(left, r.top() + 14.0);
-        look::text(p, top, Align2::LEFT_TOP, &title, BLACK, 23.0, INK);
-        let under = pos2(left, r.top() + 46.0);
-        look::text(p, under, Align2::LEFT_TOP, about, TEXT, 13.5, SOIL);
-        let mut y = r.top() + 76.0;
+        let p = ui.painter().with_clip_rect(r);
+        look::title(&p, r.with_max_y(r.top() + TITLE), Some(picture), &title, "");
+        let (left, wide) = (r.left() + RIM, r.width() - 2.0 * RIM);
+        let under = pos2(left, r.top() + TITLE + 8.0);
+        look::text(&p, under, Align2::LEFT_TOP, about, TEXT, 11.0, FAINT);
+        let mut y = r.top() + TITLE + 28.0;
         if pad > 0.0 {
-            let pad = Rect::from_min_size(pos2(left, y), vec2(CARD - 40.0, 88.0));
+            let pad = Rect::from_min_size(pos2(left, y), vec2(wide, 88.0));
             self.look_pad(ui, pad, at, document);
             y += 98.0;
         }
         let mut done = false;
         for row in rows {
-            let place = Rect::from_min_size(pos2(left, y), vec2(CARD - 40.0, 30.0));
+            let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 4.0));
             done |= self.row(ui, place, &row, at, document);
-            y += 36.0;
+            y += ROW;
         }
         if done {
             document.end_gesture();
         }
         if let Some(easing) = easing {
-            let place = Rect::from_min_size(pos2(left, y + 2.0), vec2(CARD - 40.0, 140.0));
+            p.hline(r.x_range(), y + 5.0, Stroke::new(1.0, look::ROW));
+            let place = Rect::from_min_size(pos2(left, y + 13.0), vec2(wide, 122.0));
             if let Some(new) = self.ways(ui, place, easing) {
                 match new {
                     Some(new) => {
@@ -770,19 +779,19 @@ impl Hand {
                     None => document.end_gesture(),
                 }
             }
-            y += ways;
+            y += 142.0;
         }
         if wave {
-            let place = Rect::from_min_size(pos2(left, y + 4.0), vec2(CARD - 40.0, 38.0));
-            if look::button(ui, place, "Turn into keys", false) {
+            let place = Rect::from_min_size(pos2(left, y + 4.0), vec2(wide, 28.0));
+            if look::button(ui, place, None, "Turn into keys", false).clicked() {
                 self.wave_to_keys(at, &main, &section, document);
             }
         }
         if can_key {
-            let place = Rect::from_min_size(pos2(left, y + 4.0), vec2(CARD - 40.0, 38.0));
+            let place = Rect::from_min_size(pos2(left, y + 4.0), vec2(wide, 28.0));
             let on = !keyed.is_empty();
             let name = if on { "Remove key" } else { "Key here" };
-            if look::button(ui, place, name, !on) {
+            if look::button(ui, place, Some("diamond"), name, false).clicked() {
                 document.end_gesture();
                 match on {
                     true => self.remove(at, &keyed, &section, document),
@@ -830,9 +839,9 @@ impl Hand {
             r.left_top(),
             Align2::LEFT_TOP,
             "Way to this key",
-            BOLD,
-            14.5,
-            INK,
+            MEDIUM,
+            11.0,
+            FAINT,
         );
         let shapes = [
             ("straight", 1.0),
@@ -848,31 +857,38 @@ impl Hand {
         };
         let mut out = None;
         for (i, (name, usual)) in shapes.into_iter().enumerate() {
-            let at = r.min + vec2(114.0 * (i % 2) as f32, 24.0 + 60.0 * (i / 2) as f32);
-            let cell = Rect::from_min_size(at, vec2(110.0, 56.0));
+            let wide = (r.width() - 6.0) / 2.0;
+            let place = vec2((i % 2) as f32 * (wide + 6.0), (i / 2) as f32 * 50.0);
+            let cell = Rect::from_min_size(r.min + vec2(0.0, 20.0) + place, vec2(wide, 44.0));
             let on = kind(now) == i;
             let response = look::press_and_drag(ui, cell, name, Some(on));
             let easing = if on { now } else { usual };
-            let fill = match (on, response.hovered()) {
-                (true, _) => PIN,
-                (_, true) => PALE.lerp_to_gamma(look::SKY_TOP, 0.35),
-                _ => PALE,
+            let (fill, edge) = match (on, response.hovered()) {
+                (true, _) => (GOLDEN, GOLD),
+                (_, true) => (RAISED, EDGE),
+                _ => (FIELD, LINE),
             };
-            p.rect_filled(cell, 10.0, fill);
+            p.rect(cell, 5.0, fill, Stroke::new(1.0, edge), StrokeKind::Inside);
             let curve = (0..=24).map(|k| {
                 let t = f64::from(k) / 24.0;
                 let way = bonekit_play::ease(t, easing) as f32;
-                cell.left_bottom() + vec2(24.0 + 62.0 * t as f32, -23.0 - 26.0 * way)
+                cell.left_bottom() + vec2(9.0 + 38.0 * t as f32, -10.0 - 24.0 * way)
             });
-            p.add(Shape::line(curve.collect(), Stroke::new(2.8, INK)));
-            let label = if on && i > 0 {
-                format!("{name} {easing}")
+            let color = if on { GOLD } else { SOFT };
+            p.add(Shape::line(curve.collect(), Stroke::new(1.6, color)));
+            let at = pos2(cell.left() + 56.0, cell.center().y);
+            let color = if on { BRIGHT } else { SOFT };
+            let p = p.with_clip_rect(p.clip_rect().intersect(cell));
+            if on && i > 0 {
+                let up = at - vec2(0.0, 7.0);
+                look::text(&p, up, Align2::LEFT_CENTER, name, MEDIUM, 12.0, color);
+                let ease = format!("ease {easing}");
+                let down = at + vec2(0.0, 8.0);
+                look::text(&p, down, Align2::LEFT_CENTER, &ease, TEXT, 11.0, SOFT);
             } else {
-                name.into()
-            };
-            let under = cell.center_bottom() - vec2(0.0, 4.0);
-            look::text(p, under, Align2::CENTER_BOTTOM, &label, TEXT, 12.5, INK);
-            look::focus(p, &response, cell, 10.0);
+                look::text(&p, at, Align2::LEFT_CENTER, name, TEXT, 12.0, color);
+            }
+            look::focus(&p, &response, cell, 5.0);
             if response.clicked() && !on {
                 out = Some(Some(usual));
             }
@@ -1037,37 +1053,35 @@ impl Hand {
     }
 
     /// The card of the clip itself, when nothing in it is chosen.
-    pub fn clip_card(&mut self, ui: &mut Ui, sky: Rect, at: Moment, document: &mut Document) {
+    fn clip_card(&mut self, ui: &mut Ui, r: Rect, at: Moment, document: &mut Document) {
         let c = at.c();
         let gait = c.gait(at.name()).is_some();
         let rows: &[&str] = match gait {
             true => &["Stride", "Seconds", "On the ground"],
             false => &["Length", "With all keys"],
         };
-        let r = card_place(ui, sky, 92.0 + 36.0 * rows.len() as f32 + 42.0);
-        ui.interact(r, ui.scope_id().with("clip card"), Sense::click_and_drag());
-        look::card(ui.painter(), r);
-        let p = ui.painter();
-        let left = r.left() + 20.0;
-        let top = pos2(left, r.top() + 14.0);
-        look::text(p, top, Align2::LEFT_TOP, at.name(), BLACK, 23.0, INK);
+        let units = if gait { ["", "s", ""] } else { ["s", "s", ""] };
+        let p = ui.painter().with_clip_rect(r);
+        let name = at.name();
+        look::title(&p, r.with_max_y(r.top() + TITLE), Some("play"), name, "");
+        let (left, wide) = (r.left() + RIM, r.width() - 2.0 * RIM);
         let about = match gait {
             true => "Its length follows from the steps.",
             false => "Nothing in it is chosen.",
         };
-        let under = pos2(left, r.top() + 46.0);
-        look::text(p, under, Align2::LEFT_TOP, about, TEXT, 13.5, SOIL);
+        let under = pos2(left, r.top() + TITLE + 8.0);
+        look::text(&p, under, Align2::LEFT_TOP, about, TEXT, 11.0, FAINT);
         let section = document.section_of(at.name());
-        let mut y = r.top() + 76.0;
+        let mut y = r.top() + TITLE + 28.0;
         let names = ["stride", "cycle", "duty"];
         for (i, label) in rows.iter().enumerate() {
-            let place = Rect::from_min_size(pos2(left, y), vec2(CARD - 40.0, 30.0));
+            let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 4.0));
             let old = match gait {
                 true => at.setting(names[i]),
                 false => c.clips[at.clip].length,
             };
             let mut new = old;
-            let response = look::number(ui, place, label, &mut new, 2);
+            let response = look::number(ui, place, label, units[i], &mut new, 2);
             if (new - old).abs() > 1e-9 {
                 if gait {
                     let built_in = at.finished.built_in(&section, names[i]);
@@ -1085,15 +1099,14 @@ impl Hand {
             if response.drag_stopped() || response.lost_focus() {
                 document.end_gesture();
             }
-            y += 36.0;
+            y += ROW;
         }
         let hint = match gait {
             true => "Take a limb to pose it. The feet step by themselves.",
-            false => "Take a limb to pose it, or a key in the earth to move it.",
+            false => "Take a limb to pose it, or a key in the timeline to move it.",
         };
-        let font = look::font(TEXT, 13.0);
-        let hint = ui.painter().layout(hint.into(), font, SOIL, CARD - 40.0);
-        ui.painter().galley(pos2(left, y + 2.0), hint, SOIL);
+        let hint = p.layout(hint.into(), look::font(TEXT, 11.0), FAINT, wide);
+        p.galley(pos2(left, y + 4.0), hint, FAINT);
     }
 
     /// Copies what is chosen at this second, as a file would write it.
@@ -1231,14 +1244,15 @@ impl Hand {
                 let grain = 10f64.powi(digits.max(1) as i32);
                 new = (old * grain).round() / grain;
                 let shown = new;
-                let response = look::number(ui, place, row.label, &mut new, digits.max(1));
+                let response =
+                    look::number(ui, place, row.label, row.unit(), &mut new, digits.max(1));
                 if new == shown {
                     new = old;
                 }
                 response
             }
             RowKind::Slider(range) => slider(ui, place, row.label, &mut new, range),
-            RowKind::Setting => look::number(ui, place, row.label, &mut new, 2),
+            RowKind::Setting => look::number(ui, place, row.label, row.unit(), &mut new, 2),
         };
         if new != old {
             if let RowKind::Setting = row.kind {
@@ -1261,16 +1275,16 @@ impl Hand {
         let response = ui.interact(r, ui.scope_id().with("look"), Sense::click_and_drag());
         let inner = r.shrink2(vec2(14.0, 12.0));
         let p = ui.painter();
-        p.rect_filled(r, 12.0, PALE);
-        let line = Stroke::new(1.5, SHEET);
+        look::well(p, r);
+        let line = Stroke::new(1.0, LINE);
         p.hline(inner.x_range(), inner.center().y, line);
         p.vline(inner.center().x, inner.y_range(), line);
-        let corner = r.left_top() + vec2(10.0, 6.0);
-        look::text(p, corner, Align2::LEFT_TOP, "Looks here", TEXT, 13.5, SOIL);
+        let corner = r.left_top() + vec2(8.0, 5.0);
+        look::text(p, corner, Align2::LEFT_TOP, "Looks here", TEXT, 11.0, FAINT);
         let half = inner.size() / 2.0;
         let spot = inner.center() + vec2(x as f32, y as f32) * half;
-        look::pin(p, spot, 8.0, PIN);
-        look::focus(p, &response, r, 12.0);
+        look::pin(p, spot, 5.0, GOLD);
+        look::focus(p, &response, r, 5.0);
         let response = response.on_hover_cursor(CursorIcon::Grab);
         let moved = response.dragged() || response.clicked();
         if let Some(to) = response.interact_pointer_pos().filter(|_| moved) {
@@ -1346,6 +1360,16 @@ struct Row {
     kind: RowKind,
 }
 
+impl Row {
+    fn unit(&self) -> &'static str {
+        match self.label {
+            "Angle" | "Roll" => "°",
+            "Seconds" => "s",
+            _ => "",
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 enum RowKind {
     Number(usize),
@@ -1362,10 +1386,10 @@ fn slider(ui: &Ui, row: Rect, name: &str, value: &mut f64, [low, high]: [f64; 2]
         Align2::LEFT_CENTER,
         name,
         TEXT,
-        15.0,
-        INK,
+        12.0,
+        SOFT,
     );
-    let r = row.with_min_x(row.right() - 112.0);
+    let r = row.with_min_x(row.left() + 104.0);
     let response = ui.interact(r, ui.scope_id().with(name), Sense::click_and_drag());
     let line = r.shrink2(vec2(8.0, 0.0));
     let x = |v: f64| line.left() + line.width() * ((v - low) / (high - low)) as f32;
@@ -1394,14 +1418,11 @@ fn slider(ui: &Ui, row: Rect, name: &str, value: &mut f64, [low, high]: [f64; 2]
     response.widget_info(|| eframe::egui::WidgetInfo::slider(true, shown, name));
     let y = row.center().y;
     let whole = [pos2(line.left(), y), pos2(line.right(), y)];
-    p.line_segment(whole, Stroke::new(7.0, PALE));
+    p.line_segment(whole, Stroke::new(4.0, LINE));
     let from = x(0f64.clamp(low, high));
     let filled = [pos2(from, y), pos2(x(shown.clamp(low, high)), y)];
-    p.line_segment(
-        filled,
-        Stroke::new(7.0, SOIL.lerp_to_gamma(Color32::WHITE, 0.45)),
-    );
-    look::pin(p, filled[1], 7.0, PIN);
-    look::focus(p, &response, r, 8.0);
+    p.line_segment(filled, Stroke::new(4.0, GOLD.gamma_multiply(0.6)));
+    look::pin(p, filled[1], 5.0, GOLD);
+    look::focus(p, &response, r, 5.0);
     response.on_hover_cursor(CursorIcon::Grab)
 }

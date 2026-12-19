@@ -4,7 +4,7 @@
 use std::fmt::Write;
 use std::path::Path;
 
-use bonekit_play::{Character, Frame, Layer, Picture, Player, Pose, TICK, Take};
+use bonekit_play::{Character, Frame, Layer, Picture, Pose, in_the_air, run};
 use kurbo::Vec2;
 
 use crate::paint::{Canvas, View};
@@ -193,49 +193,6 @@ fn play(c: &Character, clip: usize, seconds: &[f64], left: bool, shots: &mut Vec
             air,
         });
     });
-}
-
-/// Whether a game shows this clip only off the ground.
-pub fn in_the_air(c: &Character, clip: usize) -> bool {
-    let one = &c.clips[clip];
-    one.action.as_ref().is_some_and(|a| a.air) || ["rise", "top", "fall"].contains(&&one.name[..])
-}
-
-/// Runs a clip as a game does, so that hair swings, feet stand and one-shots lie over standing or falling. `show` gets
-/// each of the seconds, the pose, and the one-shot with its second while it runs.
-pub fn run(
-    c: &Character,
-    clip: usize,
-    seconds: &[f64],
-    left: bool,
-    mut show: impl FnMut(f64, &Pose, Option<(usize, f64)>),
-) {
-    let one = &c.clips[clip];
-    let below = c.clip(if in_the_air(c, clip) { "top" } else { "idle" });
-    let once = one.action.is_some().then_some(clip);
-    let mut player = Player::new(
-        c,
-        Take {
-            base: once.and(below).unwrap_or(clip),
-            once,
-            left,
-            every: 0,
-        },
-    );
-    // What repeats is shown after it has run in, for a second at least.
-    let lead = match one.looped {
-        true => one.length * (1.0 / one.length).ceil(),
-        false => 0.0,
-    };
-    let mut pose = player.tick(c);
-    let mut ticks = 1.0;
-    for second in seconds {
-        while (ticks + 0.5) * TICK < lead + second {
-            pose = player.tick(c);
-            ticks += 1.0;
-        }
-        show(*second, &pose, player.playing(c));
-    }
 }
 
 /// The points of a frame that can be seen: not the outer side of soft rims, and of an eye only its mask.

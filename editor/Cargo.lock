@@ -465,6 +465,7 @@ name = "bonekit-editor"
 version = "0.1.0-alpha.3"
 dependencies = [
  "bonekit-core",
+ "bonekit-hints",
  "bonekit-play",
  "bytemuck",
  "eframe",
@@ -476,6 +477,14 @@ dependencies = [
  "svgtypes",
  "toml",
  "winresource",
+]
+
+[[package]]
+name = "bonekit-hints"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "bonekit-core",
+ "bonekit-play",
 ]
 
 [[package]]

@@ -13,6 +13,7 @@ default-run = "bonekit-editor"
 
 [dependencies]
 bonekit-core = { path = "../crates/core" }
+bonekit-hints = { path = "../crates/hints" }
 bonekit-play = { path = "../crates/play" }
 bytemuck = "1.25.2"
 eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "clipboard", "wayland", "wgpu", "x11"] }

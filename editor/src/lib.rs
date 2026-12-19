@@ -7,6 +7,7 @@ mod clips;
 pub mod document;
 mod earth;
 mod hand;
+mod icons;
 mod joints;
 mod look;
 mod motion;

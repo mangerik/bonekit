@@ -1,0 +1,156 @@
+//! The icons, all from Lucide 0.460.0 (ISC, see fonts/LUCIDE.txt), each as one path in a square of 24. Circles and
+//! rectangles of the originals are written as paths too, so that there is one way to draw them.
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+use eframe::egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, pos2};
+use kurbo::{BezPath, PathEl};
+
+const ICONS: &[(&str, &str)] = &[
+    (
+        "bone",
+        "M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z",
+    ),
+    ("chevron-left", "M0 0m15 18-6-6 6-6"),
+    ("chevron-right", "M0 0m9 18 6-6-6-6"),
+    (
+        "circle-check",
+        "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z M0 0m9 12 2 2 4-4",
+    ),
+    (
+        "circle-x",
+        "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z M0 0m15 9-6 6 M0 0m9 9 6 6",
+    ),
+    (
+        "clipboard-copy",
+        "M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1Z M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2 M16 4h2a2 2 0 0 1 2 2v4 M21 14H11 M0 0m15 10-4 4 4 4",
+    ),
+    (
+        "diamond",
+        "M2.7 10.3a2.41 2.41 0 0 0 0 3.41l7.59 7.59a2.41 2.41 0 0 0 3.41 0l7.59-7.59a2.41 2.41 0 0 0 0-3.41l-7.59-7.59a2.41 2.41 0 0 0-3.41 0Z",
+    ),
+    (
+        "flip-horizontal-2",
+        "M0 0m3 7 5 5-5 5V7 M0 0m21 7-5 5 5 5V7 M12 20v2 M12 14v2 M12 8v2 M12 2v2",
+    ),
+    (
+        "folder-open",
+        "M0 0m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2",
+    ),
+    (
+        "footprints",
+        "M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z M16 17h4 M4 13h4",
+    ),
+    (
+        "gamepad-2",
+        "M6 11L10 11 M8 9L8 13 M15 12L15.01 12 M18 10L18.01 10 M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z",
+    ),
+    (
+        "image",
+        "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2Z M7 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z M0 0m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21",
+    ),
+    (
+        "lightbulb",
+        "M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5 M9 18h6 M10 22h4",
+    ),
+    (
+        "pause",
+        "M15 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-14a1 1 0 0 1 1 -1Z M7 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-14a1 1 0 0 1 1 -1Z",
+    ),
+    (
+        "person-standing",
+        "M11 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z M0 0m9 20 3-6 3 6 M0 0m6 8 6 2 6-2 M12 10v4",
+    ),
+    ("play", "M6 3L20 12L6 21L6 3Z"),
+    ("plus", "M5 12h14 M12 5v14"),
+    (
+        "redo-2",
+        "M0 0m15 14 5-5-5-5 M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13",
+    ),
+    (
+        "save",
+        "M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7 M7 3v4a1 1 0 0 0 1 1h7",
+    ),
+    ("skip-back", "M19 20L9 12L19 4L19 20Z M5 19L5 5"),
+    (
+        "smile",
+        "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z M8 14s1.5 2 4 2 4-2 4-2 M9 9L9.01 9 M15 9L15.01 9",
+    ),
+    (
+        "sparkles",
+        "M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z M20 3v4 M22 5h-4 M4 17v2 M5 18H3",
+    ),
+    (
+        "triangle-alert",
+        "M0 0m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3 M12 9v4 M12 17h.01",
+    ),
+    (
+        "undo-2",
+        "M9 14 4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11",
+    ),
+    ("check", "M20 6 9 17l-5-5"),
+];
+
+type Lines = Vec<(Vec<Pos2>, bool)>;
+
+/// Every icon as lines, in its square of 24.
+fn lines(name: &str) -> &'static Lines {
+    static ALL: OnceLock<HashMap<&str, Lines>> = OnceLock::new();
+    let all = ALL.get_or_init(|| {
+        ICONS
+            .iter()
+            .map(|(name, path)| (*name, read(path)))
+            .collect()
+    });
+    all.get(name)
+        .unwrap_or_else(|| panic!("there is no icon {name}"))
+}
+
+fn read(path: &str) -> Lines {
+    let path = BezPath::from_svg(path).expect("the icons are part of the program");
+    let mut out: Lines = vec![];
+    kurbo::flatten(path, 0.03, |part| match part {
+        PathEl::MoveTo(p) => out.push((vec![pos2(p.x as f32, p.y as f32)], false)),
+        PathEl::LineTo(p) => {
+            let line = &mut out.last_mut().expect("a path begins with a move").0;
+            line.push(pos2(p.x as f32, p.y as f32));
+        }
+        PathEl::ClosePath => out.last_mut().expect("a path begins with a move").1 = true,
+        _ => {}
+    });
+    // A path that begins with a step from 0, 0 leaves a point there.
+    out.retain(|line| line.0.len() > 1);
+    out
+}
+
+/// `size` px high and wide.
+pub fn icon(p: &Painter, middle: Pos2, name: &str, size: f32, color: Color32) {
+    let k = size / 24.0;
+    let corner = Rect::from_center_size(middle, [size; 2].into()).min;
+    let stroke = Stroke::new(1.75 * k, color);
+    for (line, closed) in lines(name) {
+        let points = line.iter().map(|q| corner + q.to_vec2() * k).collect();
+        p.add(match closed {
+            true => Shape::closed_line(points, stroke),
+            false => Shape::line(points, stroke),
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_icon_can_be_drawn() {
+        for (name, _) in ICONS {
+            let points = lines(name).iter().flat_map(|l| &l.0);
+            let inside = |q: &Pos2| (0.0..=24.0).contains(&q.x) && (0.0..=24.0).contains(&q.y);
+            assert!(
+                points.clone().count() > 1 && points.clone().all(inside),
+                "{name}"
+            );
+        }
+    }
+}

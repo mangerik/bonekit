@@ -151,9 +151,12 @@ You can also start it without a folder and drop one on the window, or a finished
 
 | What you see | What it is |
 |---|---|
-| On the left | Every clip, shown by the character itself. Press one to play it |
+| At the top | The character and its folder, the three modes, and what happens to the file: undo, save, the game. The icon with a picture puts the character under a sky with grass, and back on the plain sheet |
+| On the left | Every clip, with a small picture of the character in it and its length in seconds. Press one to play it |
 | In the middle | The character as Godot draws it, with swinging hair, steps, blinks and slashes |
-| Below the ground | The movement of the clip. Each layer is one channel and shows how its value changes. Yellow pins are keys from your `character.toml`, hollow ones come with the body type. Waves have a line and no pins. Red is the time in which an attack hits |
+| Below it | The timeline of the clip. Each row is one channel. Filled diamonds are keys from your `character.toml`, hollow ones come with the body type. Waves have a line and no keys. Red is the time in which an attack hits |
+| On the right | The numbers of what you have in hand, and what helps [your agent](#working-with-an-agent) |
+| At the bottom | What `bonekit check` says: whether the character is fine, how many mistakes it has, and its hints. Press the hints to read them |
 
 | Mouse and keys | |
 |---|---|
@@ -161,40 +164,40 @@ You can also start it without a folder and drop one on the window, or a finished
 | Left and right arrow | One frame back or on |
 | Up and down arrow | The clip before or after |
 | Dragging on the seconds | Goes to that moment |
-| Wheel, `+` and `-` | Zooms. Dragging the sky moves the view, `0` or a double click shows the whole character again |
+| Wheel, `+` and `-` | Zooms. Dragging beside the character moves the view, `0` or a double click shows the whole character again |
 | B, L, M, S | Bones, facing left, one-shots on the move, slow motion |
-| Dragging the ground up or down | More room for the movement or for the character |
+| Dragging the line above the timeline | More room for the movement or for the character |
 
 The editor looks at the files all the time. Save the drawing or `character.toml` in another program and the stage shows it a moment later; nothing has to be started again. A mistake is shown with its line, and the last good result stays in view.
 
 ### Setting the joints
 
-Press **Joints**, or the key 2. The character now stands as you drew it, with a pin on every joint. Drag a pin to its place in the drawing.
+Press **Joints**, or the key 2. The character now stands as you drew it, with a dot on every joint. Drag a dot to its place in the drawing.
 
 ![Dragging the elbow of Kirana](media/editor-joints.webp)
 
-- **The limb swings while you hold its joint.** A joint that lies wrong does not show in a figure that stands still. When the elbow swings and the sleeve tears or slides, move the pin until it turns well.
+- **The limb swings while you hold its joint.** A joint that lies wrong does not show in a figure that stands still. When the elbow swings and the sleeve tears or slides, move the dot until it turns well.
 - **What can be dragged:** every joint of `[bones]`, the `ball` of each foot (a short bar), and for the limb in hand the `tip` of what swings or bends (a white ring) and the heights in `bends` (a dashed line).
-- **The list in the earth** shows the same points with the numbers of the file. Press one to pick a pin that lies under others.
-- **Exactly:** the arrow keys move a point by 1, with Shift by 10. The card takes typed numbers. Alt while dragging moves in tenths.
+- **The list below** shows the same points with the numbers of the file. Press one to pick a dot that lies under others.
+- **Exactly:** the arrow keys move a point by 1, with Shift by 10. The panel on the right takes typed numbers. Alt while dragging moves in tenths.
 - `root` and `origin` are one point and move together, and so do `chest` and `ribs` of a four-legged body while they lie on each other.
 
 To start, make a character with `bonekit new hero`, draw it, and drag the joints of the template to their places.
 
 ### Posing by hand
 
-Press **Pose**, or the key 3, choose a clip on the left and a second in the earth. The character stands still in that moment.
+Press **Pose**, or the key 3, choose a clip on the left and a second in the timeline. The character stands still in that moment.
 
 ![Turning the arm of Kirana in her attack](media/editor-pose.webp)
 
 | Take | and it |
 |---|---|
-| A limb, anywhere along its line, or the white knob of the one in hand | Turns around its joint |
+| A limb, anywhere along its line, or the yellow knob of the one in hand | Turns around its joint |
 | A foot, or any part of a leg | Goes where you put it, and the knee follows |
-| The white pin of the trunk | Moves the whole body |
-| **Face** | Opens a card for the glance, lids, eyebrows, mouth and pupils |
+| The large white dot of the trunk | Moves the whole body |
+| **Face**, the icon at the top of the panel on the right | Shows the glance, lids, eyebrows, mouth and pupils |
 
-What a change writes depends on what stands in `character.toml`. The card says which it is:
+What a change writes depends on what stands in `character.toml`. The panel on the right says which it is:
 
 | In your file | A change writes |
 |---|---|
@@ -205,37 +208,37 @@ What a change writes depends on what stands in `character.toml`. The card says w
 | Nothing at all, in a one-shot clip | Keys that come from the pose below, reach yours, and go back |
 
 - The pose of the key before stands behind the character as a faint shadow.
-- Press a layer in the earth to choose what it moves. Pressing a pin goes to its second, and Shift with the arrow keys goes to the key before or after.
-- In `[walk]` and `[run]` the feet step by themselves. Take one, and the card shows `stride`, `cycle` and `duty` instead.
+- Press a row of the timeline to choose what it moves. Pressing a key goes to its second, and Shift with the arrow keys goes to the key before or after.
+- In `[walk]` and `[run]` the feet step by themselves. Take one, and the panel shows `stride`, `cycle` and `duty` instead.
 - *Remove key* takes the key at this second away. When the last one goes, the line goes too, and the built-in movement is back.
 - Space plays the clip as in a game: with steps, swinging hair and soft beginnings. While you pose, hair and cloth hang as the clip says, without swinging.
 
 ### Timing
 
-Still in **Pose**, the earth below the character is the timeline of the clip.
+Still in **Pose**, the keys of the timeline can be moved.
 
 ![Moving a key and bending the way to it](media/editor-timeline.webp)
 
 | Do this | and |
 |---|---|
-| Drag a pin left or right | The key moves, at most close to its neighbours. With Shift, all keys of that second in your file go along |
-| Double-click a layer, or press *Key here* | A new key, with the value the channel has at that moment |
+| Drag a key left or right | The key moves, at most close to its neighbours. With Shift, all keys of that second in your file go along |
+| Double-click a row, or press *Key here* | A new key, with the value the channel has at that moment |
 | Delete | The keys of what is chosen go at this second |
 | Cmd+C and Cmd+V (Ctrl elsewhere) | Copies them to another second. One angle alone can also go to another limb that is chosen |
 | Choose a shape under *Way to this key* | How the value gets there: straight, shooting off, starting slowly, or slow at both ends. Drag the shape up or down to bend it |
 | Drag the red bar, or one of its ends | When an attack hits (`active`) |
-| Drag the blue bar | When the next strike of a chain may be asked for (`combo`). It is hollow while your file leaves it to the usual |
+| Drag the green bar below it | When the next strike of a chain may be asked for (`combo`). It is hollow while your file leaves it to the usual |
 | Drag the white mark at the end of the ruler | The length of the clip, at least up to its last key. With Alt everything in it stretches along |
-| *Turn into keys* on the card of a wave | The wave as keys at its turning points. For waves that should do something no wave can |
-| **New clip**, below the clips on the left | Asks for a name and makes `[clip.name]`, for `play(&"name")` |
+| *Turn into keys*, for a wave | The wave as keys at its turning points. For waves that should do something no wave can |
+| **New clip**, the plus above the clips on the left | Asks for a name and makes `[clip.name]`, for `play(&"name")` |
 
-With nothing chosen, the card shows the clip itself, with its length in numbers, and for `[walk]` and `[run]` `stride`, `cycle` and `duty`.
+With nothing chosen, the panel shows the clip itself, with its length in numbers, and for `[walk]` and `[run]` `stride`, `cycle` and `duty`.
 
 A new gesture from nothing: press *New clip*, name it, go to the middle of it, and turn an arm. Keys before and after bring it back to the usual pose, so it plays softly at once.
 
 ### Saving
 
-Cmd+S on a Mac, Ctrl+S elsewhere, or the word **Save**. Cmd+Z takes back one drag, Shift+Cmd+Z brings it back, also after saving.
+Cmd+S on a Mac, Ctrl+S elsewhere, or the button **Save**. Cmd+Z takes back one drag, Shift+Cmd+Z brings it back, also after saving.
 
 The editor changes only the numbers you moved. Comments, order and spaces of `character.toml` stay as they are, so you can go on by hand at any time, even while the editor is open. If another program saved the file while you have changes that are not saved, the editor asks which version should go on. If the system ends the program before you could answer, for example with Cmd+Q on a Mac, the changes wait in `character.unsaved.toml` and are back the next time you open the character.
 
@@ -253,7 +256,7 @@ hero, [attack] at 0.22 s, bone an_l: -62 degrees, character.toml line 214
 
 In **Pose** it names the clip, the second, and the limb or the face that you have chosen, with its values. In **Joints** it names the chosen point and where it lies in the drawing, in **Watch** the clip and the second. It also says when something is only built in, and when your change is not saved yet, because the agent reads the file and not the window.
 
-**See what it did.** What another program changed is marked in blue: a ring around parts and points, a bar on the layers of a clip, a dot on the clips at the left. A line above the ground names it all. The marks stay while you go from clip to clip and from mode to mode. They go when you press something on the stage or in the earth. Several changes in a row count as one.
+**See what it did.** What another program changed is marked in blue: a ring around parts and points, a dot on the rows of the timeline and on the clips at the left. The panel *For your agent* names it all, and shows the line that would be copied. The marks stay while you go from clip to clip and from mode to mode. They go when you press something on the stage, in the timeline or among the numbers. Several changes in a row count as one.
 
 A change from outside is one step to undo. The editor never writes by itself, so save before you ask the agent to go on.
 

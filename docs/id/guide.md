@@ -163,9 +163,12 @@ Bisa juga dibuka tanpa folder, lalu jatuhkan folder karakter atau file `.bonekit
 
 | Yang terlihat | Artinya |
 |---|---|
-| Di kiri | Semua klip, diperagakan oleh karakternya sendiri. Tekan satu untuk memutarnya |
+| Di atas | Karakter dan foldernya, ketiga mode, dan yang terjadi pada filenya: membatalkan, menyimpan, game. Ikon bergambar menaruh karakter di bawah langit dengan rumput, dan kembali ke lembar polos |
+| Di kiri | Semua klip, dengan gambar kecil karakternya dan panjangnya dalam detik. Tekan satu untuk memutarnya |
 | Di tengah | Karakter seperti digambar Godot, lengkap dengan rambut yang berayun, langkah, kedip, dan tebasan |
-| Di bawah tanah | Gerakan klip itu. Setiap lapisan adalah satu saluran dan memperlihatkan perubahan nilainya. Pin kuning adalah kunci dari `character.toml` Anda, pin kosong bawaan jenis tubuh. Gelombang hanya punya garis, tanpa pin. Merah adalah waktu saat serangan mengenai sasaran |
+| Di bawahnya | Garis waktu klip itu. Setiap baris adalah satu saluran. Belah ketupat berisi adalah kunci dari `character.toml` Anda, yang kosong bawaan jenis tubuh. Gelombang hanya punya garis, tanpa kunci. Merah adalah waktu saat serangan mengenai sasaran |
+| Di kanan | Angka dari yang sedang Anda pegang, dan yang membantu [agent Anda](#bekerja-dengan-agent) |
+| Di bawah sekali | Kata `bonekit check`: karakternya baik atau berapa kesalahannya, dan petunjuknya. Tekan petunjuknya untuk membacanya |
 
 | Mouse dan tombol | |
 |---|---|
@@ -173,40 +176,40 @@ Bisa juga dibuka tanpa folder, lalu jatuhkan folder karakter atau file `.bonekit
 | Panah kiri dan kanan | Mundur atau maju satu frame |
 | Panah atas dan bawah | Klip sebelum atau sesudahnya |
 | Menyeret di deretan detik | Pindah ke saat itu |
-| Roda mouse, `+` dan `-` | Memperbesar dan memperkecil. Menyeret langit menggeser pandangan, `0` atau klik dua kali menampilkan seluruh karakter lagi |
+| Roda mouse, `+` dan `-` | Memperbesar dan memperkecil. Menyeret di samping karakter menggeser pandangan, `0` atau klik dua kali menampilkan seluruh karakter lagi |
 | B, L, M, S | Tulang, menghadap kiri, klip sekali jalan sambil berjalan, gerak lambat |
-| Menyeret tanah ke atas atau ke bawah | Memberi ruang lebih untuk gerakan atau untuk karakter |
+| Menyeret garis di atas garis waktu | Memberi ruang lebih untuk gerakan atau untuk karakter |
 
 Editor terus mengamati filenya. Simpan gambar atau `character.toml` di program lain, dan panggungnya berubah sesaat kemudian; tidak ada yang perlu dibuka ulang. Kesalahan ditampilkan beserta barisnya, dan hasil terakhir yang benar tetap terlihat.
 
 ### Menata sendi
 
-Tekan **Joints**, atau tombol 2. Karakternya sekarang berdiri seperti yang Anda gambar, dengan satu pin di setiap sendi. Seret pin ke tempatnya di gambar.
+Tekan **Joints**, atau tombol 2. Karakternya sekarang berdiri seperti yang Anda gambar, dengan satu titik di setiap sendi. Seret titik itu ke tempatnya di gambar.
 
 ![Menyeret siku Kirana](../media/editor-joints.webp)
 
-- **Anggota badannya berayun selama sendinya dipegang.** Sendi yang salah tempat tidak kelihatan di tokoh yang diam. Bila sikunya berayun dan lengannya robek atau bergeser, pindahkan pinnya sampai putarannya bagus.
+- **Anggota badannya berayun selama sendinya dipegang.** Sendi yang salah tempat tidak kelihatan di tokoh yang diam. Bila sikunya berayun dan lengannya robek atau bergeser, pindahkan titiknya sampai putarannya bagus.
 - **Yang bisa diseret:** setiap sendi di `[bones]`, `ball` setiap telapak (balok pendek), dan untuk anggota badan yang sedang dipegang juga `tip` dari bagian yang berayun atau menekuk (cincin putih) dan ketinggian di `bends` (garis putus-putus).
-- **Daftar di dalam tanah** memuat titik yang sama dengan angka di filenya. Tekan salah satu untuk memilih pin yang tertutup pin lain.
-- **Tepat:** tombol panah menggeser titik sejauh 1, dengan Shift 10. Di kartunya angka bisa diketik. Alt sambil menyeret bergerak per sepersepuluh.
+- **Daftar di bawah** memuat titik yang sama dengan angka di filenya. Tekan salah satu untuk memilih titik yang tertutup titik lain.
+- **Tepat:** tombol panah menggeser titik sejauh 1, dengan Shift 10. Di panel kanan angkanya bisa diketik. Alt sambil menyeret bergerak per sepersepuluh.
 - `root` dan `origin` adalah satu titik dan bergerak bersama. Begitu juga `chest` dan `ribs` di tubuh empat kaki, selama keduanya di tempat yang sama.
 
 Untuk memulai, buat karakter dengan `bonekit new hero`, gambar, lalu seret sendi bawaan templatnya ke tempatnya.
 
 ### Mengatur pose dengan tangan
 
-Tekan **Pose**, atau tombol 3, pilih klip di kiri dan detik di dalam tanah. Karakternya diam di saat itu.
+Tekan **Pose**, atau tombol 3, pilih klip di kiri dan detik di garis waktu. Karakternya diam di saat itu.
 
 ![Memutar lengan Kirana di serangannya](../media/editor-pose.webp)
 
 | Pegang | lalu |
 |---|---|
-| Anggota badan, di mana saja sepanjang garisnya, atau tombol putih milik yang sedang dipilih | Ia berputar di sendinya |
+| Anggota badan, di mana saja sepanjang garisnya, atau tombol kuning milik yang sedang dipilih | Ia berputar di sendinya |
 | Telapak, atau bagian mana pun dari kaki | Ia pergi ke tempat Anda menaruhnya, dan lututnya ikut |
-| Pin putih di batang tubuh | Seluruh badan bergeser |
-| **Face** | Membuka kartu untuk lirikan, kelopak, alis, mulut, dan pupil |
+| Titik putih besar di batang tubuh | Seluruh badan bergeser |
+| **Face**, ikon di atas panel kanan | Menampilkan lirikan, kelopak, alis, mulut, dan pupil |
 
-Yang ditulis bergantung pada isi `character.toml`. Kartunya menyebutkan yang mana:
+Yang ditulis bergantung pada isi `character.toml`. Panel kanan menyebutkan yang mana:
 
 | Di file Anda | Perubahan menulis |
 |---|---|
@@ -217,37 +220,37 @@ Yang ditulis bergantung pada isi `character.toml`. Kartunya menyebutkan yang man
 | Tidak ada sama sekali, di klip sekali jalan | Kunci yang berangkat dari pose di bawahnya, sampai ke pose Anda, lalu kembali |
 
 - Pose dari kunci sebelumnya berdiri samar di belakang karakter.
-- Tekan satu lapisan di dalam tanah untuk memilih yang digerakkannya. Menekan pin berpindah ke detiknya, dan Shift dengan tombol panah pindah ke kunci sebelum atau sesudahnya.
-- Di `[walk]` dan `[run]` kakinya melangkah sendiri. Pegang salah satu, dan kartunya menampilkan `stride`, `cycle`, dan `duty`.
+- Tekan satu baris di garis waktu untuk memilih yang digerakkannya. Menekan kunci berpindah ke detiknya, dan Shift dengan tombol panah pindah ke kunci sebelum atau sesudahnya.
+- Di `[walk]` dan `[run]` kakinya melangkah sendiri. Pegang salah satu, dan panelnya menampilkan `stride`, `cycle`, dan `duty`.
 - *Remove key* menghapus kunci di detik itu. Bila yang terakhir hilang, barisnya ikut hilang dan gerakan bawaannya kembali.
 - Spasi memutar klipnya seperti di game: dengan langkah, rambut berayun, dan awal yang halus. Selama Anda mengatur pose, rambut dan kain menggantung seperti kata klipnya, tanpa berayun.
 
 ### Mengatur waktu
 
-Masih di **Pose**, tanah di bawah karakter adalah garis waktu klipnya.
+Masih di **Pose**, kunci di garis waktu bisa digeser.
 
 ![Menggeser kunci dan melengkungkan jalan ke sana](../media/editor-timeline.webp)
 
 | Lakukan ini | lalu |
 |---|---|
-| Seret pin ke kiri atau ke kanan | Kuncinya bergeser, paling jauh sampai dekat tetangganya. Dengan Shift, semua kunci di detik itu di file Anda ikut |
-| Klik dua kali di sebuah lapisan, atau tekan *Key here* | Kunci baru, dengan nilai salurannya di saat itu |
+| Seret kunci ke kiri atau ke kanan | Kuncinya bergeser, paling jauh sampai dekat tetangganya. Dengan Shift, semua kunci di detik itu di file Anda ikut |
+| Klik dua kali di sebuah baris, atau tekan *Key here* | Kunci baru, dengan nilai salurannya di saat itu |
 | Delete | Kunci dari yang dipilih di detik itu hilang |
 | Cmd+C dan Cmd+V (Ctrl di sistem lain) | Menyalinnya ke detik lain. Satu sudut saja juga bisa pindah ke anggota badan lain yang dipilih |
 | Pilih bentuk di bawah *Way to this key* | Cara nilainya sampai ke sana: lurus, melesat, mulai pelan, atau pelan di kedua ujung. Seret bentuknya ke atas atau ke bawah untuk melengkungkannya |
 | Seret balok merah, atau salah satu ujungnya | Kapan serangan mengenai sasaran (`active`) |
-| Seret balok biru | Kapan pukulan berikutnya boleh diminta (`combo`). Baloknya kosong selama file Anda memakai yang biasa |
+| Seret balok hijau di bawahnya | Kapan pukulan berikutnya boleh diminta (`combo`). Baloknya kosong selama file Anda memakai yang biasa |
 | Seret tanda putih di ujung deretan detik | Panjang klip, paling pendek sampai kunci terakhirnya. Dengan Alt semua isinya ikut memanjang atau memendek |
-| *Turn into keys* di kartu sebuah gelombang | Gelombangnya menjadi kunci di titik-titik baliknya, untuk gerakan yang tidak bisa dibuat gelombang |
-| **New clip**, di bawah daftar klip di kiri | Menanyakan nama dan membuat `[clip.nama]`, untuk `play(&"nama")` |
+| *Turn into keys*, untuk gelombang | Gelombangnya menjadi kunci di titik-titik baliknya, untuk gerakan yang tidak bisa dibuat gelombang |
+| **New clip**, tanda tambah di atas daftar klip di kiri | Menanyakan nama dan membuat `[clip.nama]`, untuk `play(&"nama")` |
 
-Bila tidak ada yang dipilih, kartunya menampilkan klipnya sendiri: panjangnya dalam angka, dan untuk `[walk]` dan `[run]` `stride`, `cycle`, dan `duty`.
+Bila tidak ada yang dipilih, panelnya menampilkan klipnya sendiri: panjangnya dalam angka, dan untuk `[walk]` dan `[run]` `stride`, `cycle`, dan `duty`.
 
 Gerakan baru dari nol: tekan *New clip*, beri nama, pergi ke tengahnya, lalu putar satu lengan. Kunci sebelum dan sesudahnya mengembalikannya ke pose biasa, jadi gerakannya langsung halus.
 
 ### Menyimpan
 
-Cmd+S di Mac, Ctrl+S di sistem lain, atau kata **Save**. Cmd+Z membatalkan satu seretan, Shift+Cmd+Z mengembalikannya, juga sesudah disimpan.
+Cmd+S di Mac, Ctrl+S di sistem lain, atau tombol **Save**. Cmd+Z membatalkan satu seretan, Shift+Cmd+Z mengembalikannya, juga sesudah disimpan.
 
 Editor hanya mengubah angka yang Anda geser. Komentar, urutan, dan spasi di `character.toml` tetap seperti semula, jadi Anda bisa melanjutkan dengan tangan kapan saja, juga saat editornya terbuka. Bila program lain menyimpan file itu sementara ada perubahan Anda yang belum disimpan, editor bertanya versi mana yang dilanjutkan. Bila sistem menutup programnya sebelum Anda sempat menjawab, misalnya dengan Cmd+Q di Mac, perubahannya menunggu di `character.unsaved.toml` dan muncul lagi saat karakternya dibuka berikutnya.
 
@@ -265,7 +268,7 @@ hero, [attack] at 0.22 s, bone an_l: -62 degrees, character.toml line 214
 
 Di **Pose**, baris itu menyebut klip, detik, dan anggota badan atau wajah yang Anda pilih, beserta nilainya. Di **Joints** disebut titik yang dipilih dan letaknya di gambar, di **Watch** klip dan detiknya. Disebut juga bila sesuatu hanya bawaan, dan bila perubahan Anda belum disimpan, karena agent membaca filenya dan bukan jendelanya.
 
-**Lihat hasilnya.** Yang diubah program lain ditandai biru: cincin di bagian dan titik, garis di lapisan klip, dan bulatan di klip sebelah kiri. Sebuah baris di atas tanah menyebut semuanya. Tandanya tetap ada selama Anda berpindah klip dan mode, dan hilang begitu Anda menekan sesuatu di panggung atau di tanah. Beberapa perubahan berturut-turut dihitung satu.
+**Lihat hasilnya.** Yang diubah program lain ditandai biru: cincin di bagian dan titik, bulatan di baris garis waktu dan di klip sebelah kiri. Panel *For your agent* menyebut semuanya, dan menampilkan baris yang akan disalin. Tandanya tetap ada selama Anda berpindah klip dan mode, dan hilang begitu Anda menekan sesuatu di panggung, di garis waktu, atau di antara angkanya. Beberapa perubahan berturut-turut dihitung satu.
 
 Perubahan dari luar adalah satu langkah yang bisa dibatalkan. Editor tidak pernah menulis dengan sendirinya, jadi simpanlah sebelum meminta agent melanjutkan.
 

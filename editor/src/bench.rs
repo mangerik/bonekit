@@ -14,14 +14,15 @@ use eframe::egui::{
 use crate::agent::{Changes, MOST_NAMES};
 use crate::document::Document;
 use crate::joints::{self, Joint, Kind};
-use crate::look::{self, BLACK, BOLD, INK, MIST, PIN, SHEET, SOIL, TEXT};
+use crate::look::{self, BRIGHT, FAINT, GOLD, GOLDEN, INK, MEDIUM, PANEL, RAISED, TEXT};
 use crate::stage::Place;
 
 /// How near the pointer has to be to a point, in pixels.
 const REACH: f32 = 18.0;
 /// Seconds the limb goes on swinging after it was let go.
 const SWING: f64 = 1.6;
-const ROW: f32 = 25.0;
+const ROW: f32 = 22.0;
+const TITLE: f32 = 30.0;
 
 #[derive(Default)]
 pub struct Bench {
@@ -214,25 +215,19 @@ impl Bench {
         let hovered = hovered.filter(|at| sky.contains(*at) && self.held.is_none());
         let hovered = hovered.and_then(|at| self.under(at, place));
         let part = |j: &Joint| chosen.is_some_and(|c| c.near.contains(&j.bone));
-        for (color, width) in [(INK, 5.5), (SHEET, 2.2)] {
-            for joint in &self.joints {
-                let parent = joint.parent.as_ref().and_then(|p| self.joint(p));
-                // Root only says where the character stands.
-                let Some(parent) = parent.filter(|p| p.parent.is_some()) else {
-                    continue;
-                };
-                let color = match (color == SHEET, part(joint)) {
-                    (true, true) => PIN,
-                    _ => color,
-                };
-                let ends = [place.at(parent.at), place.at(joint.at)];
-                p.line_segment(ends, Stroke::new(width, color));
-            }
+        for joint in &self.joints {
+            let parent = joint.parent.as_ref().and_then(|p| self.joint(p));
+            // Root only says where the character stands.
+            let Some(parent) = parent.filter(|p| p.parent.is_some()) else {
+                continue;
+            };
+            let color = if part(joint) { GOLD } else { Color32::WHITE };
+            look::bone(&p, [place.at(parent.at), place.at(joint.at)], 1.6, color);
         }
         for joint in self.joints.iter().filter(|j| self.shows(j)) {
-            let big = [chosen, hovered].into_iter().flatten();
-            let big = big.into_iter().any(|j| j.name == joint.name);
-            mark(&p, joint, place.at(joint.at), big);
+            let mut hot = [chosen, hovered].into_iter().flatten();
+            let hot = hot.any(|j| j.name == joint.name);
+            mark(&p, joint, place.at(joint.at), hot);
         }
         if let Some(joint) = hovered {
             let at = place.at(joint.at) + vec2(16.0, -14.0);
@@ -247,52 +242,49 @@ impl Bench {
         }
     }
 
-    pub fn card(&mut self, ui: &mut Ui, sky: Rect, document: &mut Document) {
+    /// The numbers of the point in hand.
+    pub fn panel(&mut self, ui: &mut Ui, r: Rect, document: &mut Document) {
+        let p = ui.painter().with_clip_rect(r);
+        let (left, wide) = (r.left() + 10.0, r.width() - 20.0);
+        let mut y = r.top() + TITLE + 8.0;
+        let say = |text: &str, y: f32| {
+            let text = p.layout(text.into(), look::font(TEXT, 11.0), FAINT, wide);
+            let high = text.size().y;
+            p.galley(pos2(left, y), text, FAINT);
+            high
+        };
+        let head = r.with_max_y(r.top() + TITLE);
         let Some(joint) = self.chosen().cloned() else {
+            look::title(&p, head, Some("bone"), "Joints", "");
+            say("Take a point on the stage, or one of the list.", y);
             return;
         };
-        let wide = 264.0;
-        let about = ui.painter().layout(
-            joint.about.clone(),
-            look::font(TEXT, 14.0),
-            SOIL,
-            wide - 40.0,
-        );
-        let rows = if joint.kind == Kind::Bend { 1 } else { 2 };
-        let high = 132.0 + about.size().y + 38.0 * rows as f32;
-        let corner = pos2(sky.right() - 28.0 - wide, sky.top() + 72.0);
-        let r = Rect::from_min_size(corner, vec2(wide, high));
-        ui.interact(r, ui.scope_id().with("card"), Sense::click_and_drag());
-        look::card(ui.painter(), r);
-        let p = ui.painter().with_clip_rect(r.shrink(8.0));
-        let at = r.min + vec2(20.0, 16.0);
-        look::text(&p, at, Align2::LEFT_TOP, &joint.name, BLACK, 23.0, INK);
-        let y = r.top() + 52.0 + about.size().y + 12.0;
-        p.galley(r.min + vec2(20.0, 50.0), about, SOIL);
+        look::title(&p, head, Some("bone"), &joint.name, "");
+        y += say(&joint.about, y) + 10.0;
         let mut to = joint.at;
-        let mut row = Rect::from_min_size(pos2(r.left() + 20.0, y), vec2(wide - 40.0, 30.0));
         let mut done = false;
         for (i, name) in ["Across", "Down"].into_iter().enumerate() {
             if i == 0 && joint.kind == Kind::Bend {
                 continue;
             }
-            let response = look::number(ui, row, name, &mut to[i], 1);
+            let row = Rect::from_min_size(pos2(left, y), vec2(wide, 24.0));
+            let response = look::number(ui, row, name, "", &mut to[i], 1);
             done |= response.drag_stopped() || response.lost_focus();
             if response.dragged() || response.has_focus() {
                 self.swing[1] = ui.input(|i| i.time) + SWING;
             }
-            row = row.translate(vec2(0.0, 38.0));
+            y += 28.0;
         }
+        say(
+            "Arrow keys move it by 1, with Shift by 10. Alt drags in tenths.",
+            y + 4.0,
+        );
         if to != joint.at {
             document.drag(joint.moved(&document.text, to));
         }
         if done {
             document.end_gesture();
         }
-        let hint = "Arrow keys move it by 1, with Shift by 10. Alt drags in tenths.";
-        let font = look::font(TEXT, 13.0);
-        let hint = ui.painter().layout(hint.into(), font, SOIL, wide - 40.0);
-        ui.painter().galley(row.min + vec2(0.0, 2.0), hint, SOIL);
         self.refresh(document);
     }
 
@@ -313,11 +305,16 @@ impl Bench {
                 lines.extend(some.map(Ok));
             }
         }
-        let bed = r.with_min_y(r.top() + 24.0);
+        let p = ui.painter();
+        p.rect_filled(r, 0.0, PANEL);
+        let count = self.joints.len().to_string();
+        look::title(p, r.with_max_y(r.top() + TITLE), None, "Points", &count);
+        let bed = r.with_min_y(r.top() + TITLE);
         let columns = ((bed.width() - 24.0) / 206.0).floor().max(1.0) as usize;
         let rows = lines.len().div_ceil(columns);
         let wide = (bed.width() - 24.0) / columns as f32;
         let mut inside = ui.new_child(UiBuilder::new().max_rect(bed).id_salt("points"));
+        inside.shrink_clip_rect(bed);
         ScrollArea::vertical()
             .auto_shrink(false)
             .show(&mut inside, |ui| {
@@ -334,7 +331,7 @@ impl Bench {
                         Err(title) => {
                             let at = cell.left_center() + vec2(8.0, 0.0);
                             let p = ui.painter();
-                            look::text(p, at, Align2::LEFT_CENTER, title, BOLD, 13.5, MIST);
+                            look::text(p, at, Align2::LEFT_CENTER, title, TEXT, 11.0, FAINT);
                         }
                         Ok(joint) if self.line(ui, cell, joint) => {
                             pressed = Some(joint.name.clone())
@@ -353,30 +350,25 @@ impl Bench {
         let response = look::press(ui, cell, &joint.name, Some(on));
         let p = ui.painter();
         if on || response.hovered() {
-            let strong = if on { 0.22 } else { 0.1 };
-            p.rect_filled(cell, 8.0, PIN.gamma_multiply(strong));
+            p.rect_filled(cell, 4.0, if on { GOLDEN } else { RAISED });
         }
-        look::focus(p, &response, cell, 8.0);
+        look::focus(p, &response, cell, 4.0);
         let value = match joint.kind {
             Kind::Bend => format!("{}", joint.at[1]),
             _ => format!("{}, {}", joint.at[0], joint.at[1]),
         };
         let right = cell.right_center() - vec2(8.0, 0.0);
-        let value = look::text(p, right, Align2::RIGHT_CENTER, &value, TEXT, 14.0, MIST);
+        let value = look::text(p, right, Align2::RIGHT_CENTER, &value, TEXT, 11.0, FAINT);
         let names = p.with_clip_rect(cell.with_max_x(value.left() - 6.0).intersect(p.clip_rect()));
         let left = cell.left_center() + vec2(8.0, 0.0);
-        let (weight, color) = if on {
-            (BLACK, PIN)
-        } else {
-            (TEXT, Color32::WHITE)
-        };
+        let (weight, color) = if on { (MEDIUM, GOLD) } else { (TEXT, BRIGHT) };
         look::text(
             &names,
             left,
             Align2::LEFT_CENTER,
             &joint.name,
             weight,
-            14.5,
+            12.0,
             color,
         );
         response.clicked()
@@ -386,26 +378,25 @@ impl Bench {
 /// Half the length of the line that stands for a bend.
 const BEND: f32 = 46.0;
 
-fn mark(p: &Painter, joint: &Joint, at: Pos2, big: bool) {
-    let grow = if big { 3.0 } else { 0.0 };
+fn mark(p: &Painter, joint: &Joint, at: Pos2, hot: bool) {
+    let grow = if hot { 2.0 } else { 0.0 };
+    let color = if hot { GOLD } else { Color32::WHITE };
     match joint.kind {
-        Kind::Bone => look::pin(p, at, 5.5 + grow, PIN),
+        Kind::Bone => look::pin(p, at, 3.4 + grow, color),
         // A foot rests on it.
         Kind::Ball => {
-            let half = 11.0 + grow;
-            let ends = [at - vec2(half, 0.0), at + vec2(half, 0.0)];
-            p.line_segment(ends, Stroke::new(9.0, INK));
-            p.line_segment(ends, Stroke::new(4.5, SHEET));
+            let half = vec2(10.0 + grow, 0.0);
+            look::bone(p, [at - half, at + half], 3.4, color);
         }
         Kind::Tip => {
-            look::pin(p, at, 5.5 + grow, SHEET);
-            p.circle_filled(at, 2.2, INK);
+            look::pin(p, at, 3.8 + grow, color);
+            p.circle_filled(at, 1.5, INK);
         }
         Kind::Bend => {
             let ends = [at - vec2(BEND, 0.0), at + vec2(BEND, 0.0)];
-            p.line_segment(ends, Stroke::new(5.0, INK));
-            p.extend(Shape::dashed_line(&ends, Stroke::new(2.2, SHEET), 7.0, 5.0));
-            look::pin(p, ends[1], 4.5 + grow, SHEET);
+            p.line_segment(ends, Stroke::new(3.6, INK.gamma_multiply(0.75)));
+            p.extend(Shape::dashed_line(&ends, Stroke::new(1.4, color), 6.0, 4.0));
+            look::pin(p, ends[1], 3.0 + grow, color);
         }
     }
 }

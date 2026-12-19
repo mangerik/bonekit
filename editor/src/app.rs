@@ -7,25 +7,35 @@ use bonekit_play::Character;
 use eframe::egui::text::{LayoutJob, TextWrapping};
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, Key, KeyboardShortcut, Modifiers, Pos2, Rect, ScrollArea,
-    Sense, Ui, UiBuilder, Vec2, pos2, vec2,
+    Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2, pos2, vec2,
 };
 
 use crate::agent;
 use crate::bench::Bench;
-use crate::clips::{self, Films, Pressed};
+use crate::clips::{self, Films};
 use crate::document::{Document, Finished};
 use crate::earth::{self, Editing, Soil};
-use crate::hand::{Hand, Moment, Pick};
+use crate::hand::{Hand, Moment};
+use crate::icons::icon;
 use crate::joints::Kind;
-use crate::look::{self, BLACK, BOLD, DEEP, HIT, INK, MIST, SOIL, TEXT};
-use crate::motion;
+use crate::look::{
+    self, BOLD, BRIGHT, EDGE, FAINT, GAP, GOLD, HEAD, HIT, MEDIUM, PANEL, RAISED, SOFT, TEXT,
+};
 use crate::paint::{Atlas, Painter};
 use crate::playback::{Now, Playback};
-use crate::stage::{Place, Stage};
+use crate::stage::{Backdrop, Place, Stage};
+use crate::{motion, settings};
 
-const SIDE: f32 = 196.0;
-/// The height of the words at the top of the sky.
-const WORDS: f32 = 90.0;
+const TOP: f32 = 44.0;
+const STATUS: f32 = 24.0;
+/// The title of a panel.
+const TITLE: f32 = 30.0;
+/// How wide the columns are, in a wide window and in a narrow one.
+const LEFT: [f32; 2] = [252.0, 196.0];
+const RIGHT: [f32; 2] = [316.0, 264.0];
+const NARROW: f32 = 1240.0;
+/// What the agent's half of the right column keeps.
+const AGENT: f32 = 168.0;
 
 /// The character on the stage, with its colours on the graphics card.
 pub struct Shown {
@@ -68,8 +78,10 @@ pub struct App {
     gone: bool,
     /// Where the drawing lies while one of its points is dragged: its corner and its scale.
     still: Option<(Pos2, Vec2)>,
-    /// How much of the window is earth.
+    /// How much of the middle is the timeline.
     earth: f32,
+    /// The list of hints is open.
+    hints: bool,
     /// The line that was just copied for an agent.
     copied: Option<String>,
     ready: bool,
@@ -79,14 +91,14 @@ impl App {
     pub fn new(cc: &eframe::CreationContext, path: Option<PathBuf>) -> Result<App, String> {
         let state = cc.wgpu_render_state.as_ref();
         let state = state.ok_or("no graphics driver was found")?;
-        look::set_fonts(&cc.egui_ctx);
+        look::set_style(&cc.egui_ctx);
         let mut app = App {
             painter: Painter::new(state),
             document: None,
             shown: None,
             films: Films::default(),
             play: Playback::default(),
-            stage: Stage::default(),
+            stage: Stage::on(settings::backdrop()),
             mode: Mode::Watch,
             bench: Bench::default(),
             hand: Hand::default(),
@@ -96,7 +108,8 @@ impl App {
             leaving: None,
             gone: false,
             still: None,
-            earth: 0.34,
+            earth: 0.35,
+            hints: false,
             copied: None,
             ready: false,
         };
@@ -119,6 +132,7 @@ impl App {
         self.play = Playback::default();
         self.bench = Bench::default();
         self.hand = Hand::default();
+        self.hints = false;
         self.stage.fit();
     }
 
@@ -172,13 +186,42 @@ impl App {
         }
     }
 
+    /// Where everything stands. One dark pixel lies between two areas.
+    fn areas(&self, whole: Rect) -> Areas {
+        let narrow = usize::from(whole.width() < NARROW);
+        // Without a character there are no clips, and a finished file has nothing that could be changed.
+        let left = self.document.as_ref().map_or(0.0, |_| LEFT[narrow]);
+        let folder = self.document.as_ref().is_some_and(Document::is_folder);
+        let right = if folder { RIGHT[narrow] } else { 0.0 };
+        let top = whole.with_max_y(whole.top() + TOP);
+        let status = whole.with_min_y(whole.bottom() - STATUS);
+        let middle = Rect::from_min_max(
+            pos2(whole.left() + left, top.bottom() + 1.0),
+            pos2(whole.right() - right, status.top() - 1.0),
+        );
+        let low = match self.document {
+            Some(_) => (middle.height() * self.earth).round(),
+            None => 0.0,
+        };
+        let y = middle.bottom() - low;
+        let column = middle.y_range();
+        Areas {
+            top,
+            status,
+            left: Rect::from_x_y_ranges(whole.left()..=middle.left(), column),
+            right: Rect::from_x_y_ranges(middle.right()..=whole.right(), column),
+            sky: middle.with_max_y(y),
+            earth: middle.with_min_y((y + 1.0).min(middle.bottom())),
+        }
+    }
+
     fn sky(&self, whole: Rect) -> Rect {
-        let y = (whole.bottom() - whole.height() * self.earth).round();
-        // Without a character there are no clips to show beside the stage.
-        let side = if self.document.is_some() { SIDE } else { 0.0 };
+        let areas = self.areas(whole);
+        let rim = |r: Rect| if r.width() > 0.0 { 1.0 } else { 0.0 };
+        let sky = areas.sky;
         Rect::from_min_max(
-            pos2(whole.left() + side, whole.top()),
-            pos2(whole.right(), y),
+            sky.min + vec2(rim(areas.left), 0.0),
+            sky.max - vec2(rim(areas.right), 0.0),
         )
     }
 
@@ -417,312 +460,511 @@ impl App {
             }
         }
         if pressed(Key::S) {
-            self.slower();
+            self.play.slower();
         }
     }
 
-    fn slower(&mut self) {
-        self.play.speed = match self.play.speed {
-            s if s > 0.9 => 0.5,
-            s if s > 0.4 => 0.25,
-            _ => 1.0,
+    /// The bar at the top: which character, the three modes, and what happens to its file.
+    fn top(&mut self, ui: &mut Ui, r: Rect) {
+        let p = ui.painter().with_clip_rect(r);
+        p.rect_filled(r, 0.0, HEAD);
+        let y = r.center().y;
+        let square = |x: f32| Rect::from_center_size(pos2(x + 14.0, y), vec2(28.0, 28.0));
+        let line = |x: f32| p.vline(x, (y - 10.0)..=(y + 10.0), Stroke::new(1.0, EDGE));
+        look::sign(
+            &p,
+            Rect::from_center_size(pos2(r.left() + 21.0, y), vec2(22.0, 22.0)),
+        );
+        let mut x = r.left() + 44.0;
+        let (name, path, folder) = match &self.document {
+            Some(d) => (d.name.clone(), Some(d.path.clone()), d.is_folder()),
+            None => ("Bonekit".into(), None, false),
         };
+        let end = look::text(
+            &p,
+            pos2(x, y),
+            Align2::LEFT_CENTER,
+            &name,
+            MEDIUM,
+            13.0,
+            BRIGHT,
+        );
+        x = end.right() + 8.0;
+        let middle = r.center().x;
+        if let Some(path) = &path {
+            let home = path.parent().and_then(Path::file_name).unwrap_or_default();
+            let file = path.file_name().unwrap_or_default();
+            let place = format!("{}/{}", home.to_string_lossy(), file.to_string_lossy());
+            // Long names must not reach the three modes.
+            let room = (middle - 130.0 - x - 110.0).max(0.0);
+            let mut job = LayoutJob::simple_singleline(place, look::font(TEXT, 12.0), FAINT);
+            job.wrap = TextWrapping::truncate_at_width(room.min(240.0));
+            let text = p.layout_job(job);
+            let wide = text.size().x;
+            p.galley(pos2(x, y - text.size().y / 2.0), text, FAINT);
+            x += wide + 10.0;
+        }
+        line(x);
+        x += 6.0;
+        let keys = look::keys("Ctrl+O");
+        if look::tool(ui, square(x), "folder-open", "Open", &keys, None).clicked() {
+            self.choose_folder(ui.ctx());
+        }
+        x += 30.0;
+        if folder {
+            self.steps(ui, &p, [square(x), square(x + 30.0)]);
+            self.modes(
+                ui,
+                Rect::from_center_size(pos2(middle, y), vec2(264.0, 30.0)),
+            );
+        }
+        let mut right = r.right() - 10.0;
+        if folder {
+            right = self.ways_out(ui, &p, r, right);
+            line(right - 6.0);
+            right -= 12.0;
+        }
+        // Only for watching: a character that is posed faces as it was drawn.
+        let watch = self.mode == Mode::Watch && self.document.is_some();
+        let sky = self.stage.backdrop == Backdrop::Sky;
+        let r = square(right - 28.0);
+        if look::tool(ui, r, "image", "Sky and grass", "", Some(sky)).clicked() {
+            self.stage.backdrop = if sky { Backdrop::Plain } else { Backdrop::Sky };
+            settings::set_backdrop(self.stage.backdrop);
+        }
+        for (i, (picture, name, key, what)) in [
+            ("flip-horizontal-2", "Facing left", "L", &mut self.play.left),
+            ("bone", "Bones", "B", &mut self.stage.bones),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let r = square(right - 58.0 - 30.0 * i as f32);
+            if !watch {
+                look::idle_tool(&p, r, picture);
+            } else if look::tool(ui, r, picture, name, key, Some(*what)).clicked() {
+                *what = !*what;
+            }
+        }
     }
 
-    /// The words on the sky: what one does here, how the clip plays, and what happens to the file.
-    fn words(&mut self, ui: &Ui, sky: Rect) {
+    /// Back and on again.
+    fn steps(&mut self, ui: &Ui, p: &egui::Painter, places: [Rect; 2]) {
         let Some(document) = &mut self.document else {
             return;
         };
-        let folder = document.is_folder();
-        let mut at = sky.min + vec2(18.0, 14.0);
-        if folder {
-            let modes = [
-                ("Watch", Mode::Watch),
-                ("Joints", Mode::Joints),
-                ("Pose", Mode::Pose),
-            ];
-            let mut wanted = None;
-            for (name, mode) in modes {
-                let on = Some(self.mode == mode);
-                let (response, r) = look::word(ui, at, name, 20.0, on);
-                if response.clicked() {
-                    wanted = Some(mode);
-                }
-                at.x = r.right() + 6.0;
-            }
-            let mut right = sky.right() - 18.0;
-            let mut word = |name: &str, on| {
-                let font = look::font(BLACK, 16.0);
-                let wide = ui.painter().layout_no_wrap(name.into(), font, INK).size().x;
-                right -= wide + 24.0;
-                let at = pos2(right, sky.top() + 16.0);
-                look::word(ui, at, name, 16.0, on).0.clicked()
-            };
-            let unsaved = document.unsaved();
-            let save = word(if unsaved { "Save" } else { "Saved" }, Some(unsaved));
-            let redo = document.can_redo() && word("Redo", None);
-            let undo = document.can_undo() && word("Undo", None);
-            let copy = word("Copy for the agent", None);
-            if save {
-                document.save();
-            }
-            if redo {
-                document.redo();
-            }
-            if undo {
-                document.undo();
-            }
-            if copy {
-                self.copy_for_agent(ui.ctx());
-            }
-            at = sky.min + vec2(18.0, 58.0);
-            match wanted {
-                Some(Mode::Pose) => self.start_posing(),
-                Some(mode) => self.mode = mode,
-                None => {}
-            }
+        let [undo, redo] = [look::keys("Ctrl+Z"), look::keys("Ctrl+Shift+Z")];
+        if !document.can_undo() {
+            look::idle_tool(p, places[0], "undo-2");
+        } else if look::tool(ui, places[0], "undo-2", "Undo", &undo, None).clicked() {
+            document.undo();
         }
-        let shown = self.shown.as_ref();
-        if self.mode == Mode::Pose
-            && shown.is_some_and(|s| s.finished.character.file.head.face.is_some())
-        {
-            let on = self.hand.chosen == Some(Pick::Face);
-            if look::word(ui, at, "Face", 15.0, Some(on)).0.clicked() {
-                self.hand.chosen = (!on).then_some(Pick::Face);
-            }
-        }
-        if self.mode == Mode::Watch {
-            self.switches(ui, at);
+        if !document.can_redo() {
+            look::idle_tool(p, places[1], "redo-2");
+        } else if look::tool(ui, places[1], "redo-2", "Redo", &redo, None).clicked() {
+            document.redo();
         }
     }
 
-    fn switches(&mut self, ui: &Ui, mut at: Pos2) {
-        let once = self.shown.as_ref().is_some_and(|s| {
-            let action = &s.finished.character.clips[self.play.clip].action;
-            action.as_ref().is_some_and(|a| !a.air)
-        });
-        let speed = match self.play.speed {
-            s if s > 0.9 => "Full speed",
-            s if s > 0.4 => "Half speed",
-            _ => "Quarter speed",
-        };
-        let mut word = |name: &str, on: bool| {
-            let (response, r) = look::word(ui, at, name, 15.0, Some(on));
-            at.x = r.right() + 2.0;
-            response.clicked()
-        };
-        if word("Bones", self.stage.bones) {
-            self.stage.bones = !self.stage.bones;
-        }
-        if word("Facing left", self.play.left) {
-            self.play.left = !self.play.left;
-        }
-        if once && word("On the move", self.play.moving) {
-            self.play.moving = !self.play.moving;
-        }
-        if word(speed, self.play.speed < 0.9) {
-            self.slower();
-        }
-    }
-
-    fn side(&mut self, ui: &mut Ui, r: Rect) {
-        let Some(document) = &self.document else {
-            return;
-        };
+    fn modes(&mut self, ui: &Ui, r: Rect) {
         let p = ui.painter();
-        look::gradient(p, r, &[(0.0, DEEP), (1.0, INK)]);
-        p.rect_filled(r.with_min_x(r.right() - 3.0), 0.0, INK);
-        let p = p.with_clip_rect(r.shrink2(vec2(14.0, 0.0)));
-        let mut name = document.name.clone();
-        if let Some(first) = name.get_mut(..1) {
-            first.make_ascii_uppercase();
+        p.rect(
+            r,
+            8.0,
+            look::FIELD,
+            Stroke::new(1.0, look::LINE),
+            StrokeKind::Inside,
+        );
+        let modes = [
+            ("Watch", Mode::Watch),
+            ("Joints", Mode::Joints),
+            ("Pose", Mode::Pose),
+        ];
+        let inner = r.shrink(2.0);
+        let wide = inner.width() / 3.0;
+        for (i, (name, mode)) in modes.into_iter().enumerate() {
+            let at = inner.min + vec2(wide * i as f32, 0.0);
+            let cell = Rect::from_min_size(at, vec2(wide, inner.height()));
+            let on = self.mode == mode;
+            let response = look::press(ui, cell, name, Some(on));
+            if on {
+                p.rect(
+                    cell,
+                    6.0,
+                    RAISED,
+                    Stroke::new(1.0, EDGE),
+                    StrokeKind::Inside,
+                );
+            }
+            let color = if on || response.hovered() {
+                BRIGHT
+            } else {
+                SOFT
+            };
+            let weight = if on { MEDIUM } else { TEXT };
+            let at = cell.center() - vec2(6.0, 0.0);
+            let end = look::text(p, at, Align2::CENTER_CENTER, name, weight, 12.0, color);
+            let at = pos2(end.right() + 7.0, cell.center().y);
+            let number = format!("{}", i + 1);
+            look::text(p, at, Align2::LEFT_CENTER, &number, TEXT, 11.0, FAINT);
+            look::focus(p, &response, cell, 6.0);
+            if response.clicked() {
+                match mode {
+                    Mode::Pose => self.start_posing(),
+                    mode => self.mode = mode,
+                }
+            }
         }
-        let at = r.min + vec2(18.0, 18.0);
-        let end = look::text(&p, at, Align2::LEFT_TOP, &name, BLACK, 27.0, Color32::WHITE);
-        if document.unsaved() {
-            p.circle_filled(end.right_center() + vec2(13.0, 1.0), 5.0, look::PIN);
-        }
-        let home = document.path.parent().and_then(Path::file_name);
-        let home = home.unwrap_or_default().to_string_lossy();
-        let file = document.path.file_name().unwrap_or_default();
-        let place = format!("{home}/{}", file.to_string_lossy());
-        let at = r.min + vec2(18.0, 53.0);
-        look::text(&p, at, Align2::LEFT_TOP, &place, TEXT, 13.5, MIST);
-        let game = document.game.clone();
-        let folder = document.is_folder();
-        let at = r.min + vec2(16.0, 80.0);
-        let (open, end) = look::quiet_word(ui, at, "Open", None);
-        if open.clicked() {
-            self.choose_folder(ui.ctx());
-        }
-        if folder {
-            let at = pos2(end.right() + 6.0, at.y);
-            let (into, _) = look::quiet_word(ui, at, "To the game", Some(game.is_some()));
-            let into = into.on_hover_ui(|ui| {
-                ui.label(match &game {
-                    Some(g) => format!("Every save builds into {}. Press to stop.", g.display()),
-                    None => "Choose a folder of your game. Every save builds into it.".into(),
-                });
-            });
-            if into.clicked() {
-                match game {
-                    Some(_) => self.set_game(None),
-                    None => {
-                        if let Some(folder) = rfd::FileDialog::new().pick_folder() {
-                            self.set_game(Some(folder));
-                        }
+    }
+
+    /// Save, the line for an agent, and the folder of the game. Gives where they begin.
+    fn ways_out(&mut self, ui: &Ui, p: &egui::Painter, bar: Rect, right: f32) -> f32 {
+        let y = bar.center().y;
+        let narrow = bar.width() < NARROW;
+        let place = |right: f32, wide: f32| {
+            Rect::from_min_size(pos2(right - wide, y - 14.0), vec2(wide, 28.0))
+        };
+        let game = self.document.as_ref().and_then(|d| d.game.clone());
+        let r = place(right, look::button_width(p, "To the game", true));
+        let picture = if game.is_some() { "check" } else { "gamepad-2" };
+        let into = look::button(ui, r, Some(picture), "To the game", true);
+        let into = into.on_hover_text(match &game {
+            Some(g) => format!("Every save builds into {}. Press to stop.", g.display()),
+            None => "Choose a folder of your game. Every save builds into it.".into(),
+        });
+        if into.clicked() {
+            match game {
+                Some(_) => self.set_game(None),
+                None => {
+                    if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                        self.set_game(Some(folder));
                     }
                 }
             }
         }
-        if let (Some(shown), Some(document)) = (&self.shown, &self.document) {
-            let r = r.with_min_y(r.top() + 112.0).with_max_x(r.right() - 3.0);
-            let c = &shown.finished.character;
-            let chosen = (self.mode != Mode::Joints).then_some(self.play.clip);
-            let more = folder.then_some("New clip");
-            let pressed = self.films.show(ui, r, c, chosen, &document.news, more);
-            if let Some(Pressed::More) = pressed {
+        let mut right = r.left() - 8.0;
+        let name = "Copy for the agent";
+        let keys = look::keys("Ctrl+Shift+C");
+        let copy = if narrow {
+            let r = place(right, 28.0);
+            right = r.left() - 8.0;
+            look::tool(ui, r, "clipboard-copy", name, &keys, None)
+        } else {
+            let r = place(right, look::button_width(p, name, true));
+            right = r.left() - 8.0;
+            let response = look::button(ui, r, Some("clipboard-copy"), name, false);
+            response.on_hover_text(keys)
+        };
+        if copy.clicked() {
+            self.copy_for_agent(ui.ctx());
+        }
+        let Some(document) = &mut self.document else {
+            return right;
+        };
+        if document.unsaved() {
+            let r = place(right, look::button_width(p, "Save", true));
+            let save = look::button(ui, r, Some("save"), "Save", false);
+            if save.on_hover_text(look::keys("Ctrl+S")).clicked() {
+                document.save();
+            }
+            r.left() - 6.0
+        } else {
+            let at = pos2(right - 2.0, y);
+            let end = look::text(p, at, Align2::RIGHT_CENTER, "Saved", TEXT, 12.0, FAINT);
+            icon(p, pos2(end.left() - 12.0, y), "check", 14.0, FAINT);
+            end.left() - 22.0
+        }
+    }
+
+    /// The clips.
+    fn side(&mut self, ui: &mut Ui, r: Rect) {
+        ui.painter().rect_filled(r, 0.0, PANEL);
+        let (Some(shown), Some(document)) = (&self.shown, &self.document) else {
+            return;
+        };
+        let c = &shown.finished.character;
+        let title = r.with_max_y(r.top() + TITLE);
+        let count = c.clips.len().to_string();
+        look::title(ui.painter(), title, None, "Moves", &count);
+        if document.is_folder() {
+            let place = Rect::from_center_size(
+                pos2(title.right() - 17.0, title.center().y),
+                vec2(24.0, 24.0),
+            );
+            if look::tool(ui, place, "plus", "New clip", "", None).clicked() {
                 self.naming = Some(String::new());
             }
-            if let Some(Pressed::Clip(clip)) = pressed {
-                self.play.choose(clip);
-                if self.mode == Mode::Pose {
-                    // Stands where the clip is easiest to see.
-                    let second = clips::telling(c, &c.clips[clip]);
-                    self.play.seek(c, (second * 100.0).round() / 100.0);
-                } else {
-                    self.play.playing = true;
-                    self.mode = Mode::Watch;
-                }
+        }
+        let chosen = (self.mode != Mode::Joints).then_some(self.play.clip);
+        let list = r.with_min_y(title.bottom());
+        if let Some(clip) = self.films.show(ui, list, c, chosen, &document.news) {
+            self.play.choose(clip);
+            if self.mode == Mode::Pose {
+                // Stands where the clip is easiest to see.
+                let second = clips::telling(c, &c.clips[clip]);
+                self.play.seek(c, (second * 100.0).round() / 100.0);
+            } else {
+                self.play.playing = true;
+                self.mode = Mode::Watch;
             }
         }
     }
 
-    /// What is wrong with the files, over the last good picture.
-    fn problems(&self, ui: &mut Ui, sky: Rect) {
-        let Some(document) = self.document.as_ref().filter(|d| !d.problems.is_empty()) else {
+    /// The right column: numbers above, and what the editor has for an agent below. While watching there are no numbers.
+    fn halves(&self, r: Rect) -> (Rect, Rect) {
+        let y = match self.mode {
+            Mode::Watch => r.top(),
+            _ => (r.center().y + 24.0).min(r.bottom() - AGENT),
+        };
+        (r.with_max_y((y - 1.0).max(r.top())), r.with_min_y(y))
+    }
+
+    /// The numbers of what is in hand, and below them what the editor has for an agent.
+    fn right(&mut self, ui: &mut Ui, r: Rect) {
+        if r.width() < 1.0 {
+            return;
+        }
+        ui.painter().rect_filled(r, 0.0, PANEL);
+        let (high, low) = self.halves(r);
+        if let (true, Some(shown), Some(document)) =
+            (self.mode != Mode::Watch, &self.shown, &mut self.document)
+        {
+            let y = low.top() - 0.5;
+            ui.painter().hline(r.x_range(), y, Stroke::new(1.0, GAP));
+            match self.mode {
+                Mode::Joints => self.bench.panel(ui, high, document),
+                // While it plays there is nothing that a hand could hold.
+                _ if self.play.playing => {}
+                _ => {
+                    let at = moment(&self.play, &shown.finished);
+                    self.hand.panel(ui, high, at, document);
+                }
+            }
+        }
+        self.for_agents(ui, low);
+    }
+
+    fn for_agents(&self, ui: &mut Ui, r: Rect) {
+        let p = ui.painter().with_clip_rect(r);
+        let title = r.with_max_y(r.top() + TITLE);
+        look::title(&p, title, None, "For your agent", "");
+        let (left, wide) = (r.left() + 10.0, r.width() - 20.0);
+        let mut y = title.bottom() + 9.0;
+        let say = |text: &str, color: Color32, size: f32, at: Pos2, wide: f32| {
+            let text = p.layout(text.into(), look::font(TEXT, size), color, wide);
+            let high = text.size().y;
+            p.galley(at, text, color);
+            high
+        };
+        let text = "Copies one line that says what is in view and in hand:";
+        y += say(text, FAINT, 11.0, pos2(left, y), wide) + 6.0;
+        if let Some(line) = self.for_agent() {
+            let text = p.layout(line.clone(), look::font(TEXT, 12.0), SOFT, wide - 16.0);
+            let field = Rect::from_min_size(pos2(left, y), vec2(wide, text.size().y + 12.0));
+            let fresh = self.copied.as_ref() == Some(&line);
+            look::well(&p, field);
+            if fresh {
+                let edge = Stroke::new(1.0, look::GOOD);
+                p.rect_stroke(field, 5.0, edge, StrokeKind::Inside);
+            }
+            p.galley(field.min + vec2(8.0, 6.0), text, SOFT);
+            y = field.bottom() + 6.0;
+            if fresh {
+                y += say("Copied", look::GOOD, 11.0, pos2(left, y), wide) + 6.0;
+            }
+        }
+        let news = self.document.as_ref().map(Document::news_in_words);
+        let Some(news) = news.filter(|n| !n.is_empty()) else {
             return;
         };
-        let wide = (sky.width() - 56.0).min(430.0);
-        let lines = document.problems.iter().map(|text| {
-            let font = look::font(TEXT, 15.0);
-            ui.painter().layout(text.clone(), font, INK, wide - 44.0)
+        let words = p.layout(news.clone(), look::font(TEXT, 12.0), BRIGHT, wide - 20.0);
+        let card = Rect::from_min_size(pos2(left, y + 4.0), vec2(wide, words.size().y + 40.0));
+        let edge = Stroke::new(1.0, look::NEWS.gamma_multiply(0.45));
+        p.rect(
+            card,
+            8.0,
+            look::NEWS.gamma_multiply(0.1),
+            edge,
+            StrokeKind::Inside,
+        );
+        look::key(
+            &p,
+            card.min + vec2(15.0, 16.0),
+            5.0,
+            look::NEWS,
+            Stroke::NONE,
+        );
+        let at = card.min + vec2(26.0, 16.0);
+        let head = "Changed by another program";
+        look::text(&p, at, Align2::LEFT_CENTER, head, MEDIUM, 12.0, BRIGHT);
+        p.galley(card.min + vec2(10.0, 30.0), words, BRIGHT);
+        // The marks are for the eye, this is for everybody.
+        let text = format!("{head}: {news}");
+        let response = ui.interact(card, ui.scope_id().with("news"), Sense::hover());
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
+    }
+
+    /// The bar at the bottom: what `bonekit check` says, and what the last save says.
+    fn status(&mut self, ui: &Ui, r: Rect) {
+        let p = ui.painter().with_clip_rect(r);
+        p.rect_filled(r, 0.0, HEAD);
+        let y = r.center().y;
+        let version = format!("bonekit {}", env!("CARGO_PKG_VERSION"));
+        let at = pos2(r.right() - 10.0, y);
+        let end = look::text(&p, at, Align2::RIGHT_CENTER, &version, TEXT, 11.0, FAINT);
+        let Some(document) = &self.document else {
+            return;
+        };
+        let (picture, color) = match document.problems.is_empty() {
+            true => ("circle-check", look::GOOD),
+            false => ("circle-x", HIT),
+        };
+        icon(&p, pos2(r.left() + 16.0, y), picture, 12.0, color);
+        let mut x = r.left() + 27.0;
+        let mut say = |text: &str, color: Color32| {
+            let end = look::text(&p, pos2(x, y), Align2::LEFT_CENTER, text, TEXT, 11.0, color);
+            x = end.right() + 16.0;
+            end
+        };
+        match document.problems.len() {
+            0 => say(&format!("{} is fine", document.name), SOFT),
+            1 => say("1 mistake", BRIGHT),
+            n => say(&format!("{n} mistakes"), BRIGHT),
+        };
+        if let Some(shown) = &self.shown {
+            let c = &shown.finished.character;
+            say(&format!("{} bones", c.parents.len()), SOFT);
+            say(&format!("{} moves", c.clips.len()), SOFT);
+        }
+        let hints = document.hints.as_ref().map(Vec::len);
+        match hints.filter(|_| document.problems.is_empty()) {
+            None => {}
+            Some(0) => {
+                say("No hints", SOFT);
+            }
+            Some(n) => {
+                let words = if n == 1 {
+                    "1 hint".into()
+                } else {
+                    format!("{n} hints")
+                };
+                let end = say(&words, GOLD);
+                let place = end.expand2(vec2(6.0, 3.0));
+                let response = look::press(ui, place, &words, Some(self.hints));
+                look::focus(&p, &response, place, 4.0);
+                if response.clicked() {
+                    self.hints = !self.hints;
+                }
+            }
+        }
+        if let Some(notice) = document.notice.as_ref().filter(|n| *n != "Saved") {
+            let room = (end.left() - 16.0 - x).max(0.0);
+            let mut job =
+                LayoutJob::simple_singleline(notice.clone(), look::font(TEXT, 11.0), BRIGHT);
+            job.wrap = TextWrapping::truncate_at_width(room);
+            let text = p.layout_job(job);
+            p.galley(pos2(x, y - text.size().y / 2.0), text, BRIGHT);
+        }
+    }
+
+    /// What is wrong with the files, over the last good picture, or the hints when they are asked for.
+    fn problems(&mut self, ui: &mut Ui, sky: Rect) {
+        let Some(document) = &self.document else {
+            return;
+        };
+        let hints = document
+            .hints
+            .as_ref()
+            .filter(|h| self.hints && !h.is_empty());
+        let (list, title, about, color) = match (document.problems.len(), hints) {
+            (0, None) => return,
+            (0, Some(hints)) => {
+                let about = "none of them stops a build";
+                (hints, "Hints".to_string(), about, GOLD)
+            }
+            (n, _) => {
+                let title = if n == 1 {
+                    "One mistake".into()
+                } else {
+                    format!("{n} mistakes")
+                };
+                let about = match self.shown {
+                    Some(_) => "the last good result is shown",
+                    None => "",
+                };
+                (&document.problems, title, about, HIT)
+            }
+        };
+        let wide = (sky.width() - 40.0).min(420.0);
+        let lines = list.iter().map(|text| {
+            let font = look::font(TEXT, 12.0);
+            ui.painter().layout(text.clone(), font, BRIGHT, wide - 32.0)
         });
         let lines: Vec<_> = lines.collect();
-        let high: f32 = lines.iter().map(|l| l.size().y + 10.0).sum();
-        let room = (sky.height() - 150.0).max(60.0);
-        let size = vec2(wide, high.min(room) + 78.0);
-        let r = Rect::from_min_size(pos2(sky.right() - 28.0 - wide, sky.top() + 72.0), size);
-        look::card(ui.painter(), r);
-        let title = match document.problems.len() {
-            1 => "One mistake".to_string(),
-            n => format!("{n} mistakes"),
-        };
-        let at = r.min + vec2(22.0, 16.0);
-        let end = look::text(ui.painter(), at, Align2::LEFT_TOP, &title, BLACK, 22.0, HIT);
-        if self.shown.is_some() {
-            let at = end.right_bottom() + vec2(10.0, -4.0);
-            let what = "the last good result is shown";
-            look::text(
-                ui.painter(),
-                at,
-                Align2::LEFT_BOTTOM,
-                what,
-                TEXT,
-                13.5,
-                SOIL,
-            );
-        }
-        let list = Rect::from_min_max(r.min + vec2(22.0, 56.0), r.max - vec2(10.0, 16.0));
-        let mut inside = ui.new_child(UiBuilder::new().max_rect(list).id_salt("problems"));
+        let high: f32 = lines.iter().map(|l| l.size().y + 8.0).sum();
+        let room = (sky.height() - 80.0).max(50.0);
+        let size = vec2(wide, high.min(room) + 46.0);
+        let r = Rect::from_min_size(pos2(sky.right() - 14.0 - wide, sky.top() + 14.0), size);
+        ui.interact(
+            r,
+            ui.scope_id().with("problem card"),
+            Sense::click_and_drag(),
+        );
+        look::float(ui.painter(), r);
+        let p = ui.painter().clone();
+        icon(&p, r.min + vec2(20.0, 19.0), "triangle-alert", 14.0, color);
+        let at = r.min + vec2(34.0, 19.0);
+        let end = look::text(&p, at, Align2::LEFT_CENTER, &title, BOLD, 12.0, BRIGHT);
+        let at = pos2(end.right() + 8.0, at.y);
+        look::text(&p, at, Align2::LEFT_CENTER, about, TEXT, 11.0, FAINT);
+        let inner = Rect::from_min_max(r.min + vec2(14.0, 36.0), r.max - vec2(8.0, 8.0));
+        let mut inside = ui.new_child(UiBuilder::new().max_rect(inner).id_salt("problems"));
         ScrollArea::vertical()
             .auto_shrink(false)
             .show(&mut inside, |ui| {
-                for (line, text) in lines.into_iter().zip(&document.problems) {
-                    let size = line.size() + vec2(0.0, 10.0);
+                for (line, text) in lines.into_iter().zip(list) {
+                    let size = line.size() + vec2(0.0, 8.0);
                     let (r, response) = ui.allocate_exact_size(size, Sense::hover());
                     let kind = egui::Role::Label;
                     response.widget_info(|| egui::WidgetInfo::labeled(kind, true, text));
-                    ui.painter().galley(r.min, line, INK);
+                    ui.painter().galley(r.min, line, BRIGHT);
                 }
             });
+        let close =
+            Rect::from_center_size(pos2(r.right() - 18.0, r.top() + 19.0), vec2(22.0, 22.0));
+        if document.problems.is_empty()
+            && look::tool(ui, close, "circle-x", "Close", "", None).clicked()
+        {
+            self.hints = false;
+        }
     }
 
     fn welcome(&mut self, ui: &Ui, sky: Rect) {
         let p = ui.painter();
+        p.rect_filled(sky, 0.0, look::WELL);
         let middle = sky.center() - vec2(0.0, 40.0);
         let title = "Drop a character here";
-        look::text(p, middle, Align2::CENTER_CENTER, title, BLACK, 40.0, INK);
+        look::text(p, middle, Align2::CENTER_CENTER, title, BOLD, 22.0, BRIGHT);
         let what = "a folder with drawing.svg and character.toml, or a .bonekit file";
-        let at = middle + vec2(0.0, 40.0);
-        look::text(p, at, Align2::CENTER_CENTER, what, TEXT, 17.0, INK);
-        let r = Rect::from_center_size(middle + vec2(0.0, 98.0), vec2(196.0, 50.0));
-        let response = look::press(ui, r, "Open a folder", None);
-        let light = if response.hovered() { 0.25 } else { 0.0 };
-        let color = look::PIN.lerp_to_gamma(Color32::WHITE, light);
-        let edge = egui::Stroke::new(3.5, INK);
-        p.rect(r, 16.0, color, edge, egui::StrokeKind::Inside);
-        look::text(
-            p,
-            r.center(),
-            Align2::CENTER_CENTER,
-            "Open a folder",
-            BOLD,
-            19.0,
-            INK,
-        );
-        look::focus(p, &response, r, 16.0);
-        if response.clicked() {
+        let at = middle + vec2(0.0, 28.0);
+        look::text(p, at, Align2::CENTER_CENTER, what, TEXT, 13.0, SOFT);
+        let wide = look::button_width(p, "Open a folder", true) + 8.0;
+        let r = Rect::from_center_size(middle + vec2(0.0, 72.0), vec2(wide, 32.0));
+        if look::button(ui, r, Some("folder-open"), "Open a folder", true).clicked() {
             self.choose_folder(ui.ctx());
         }
     }
 
-    /// What the last save says, under the word for it, or what was copied.
-    fn notice(&self, ui: &Ui, sky: Rect) {
-        let notice = self.document.as_ref().and_then(|d| d.notice.clone());
-        let copied = self.copied.as_ref().map(|c| format!("Copied: {c}"));
-        if let Some(text) = copied.or(notice.filter(|n| n != "Saved")) {
-            let p = ui.painter();
-            let mut job = LayoutJob::simple_singleline(text, look::font(TEXT, 14.0), INK);
-            job.wrap = TextWrapping::truncate_at_width(sky.width() * 0.62);
-            let text = p.layout_job(job);
-            let at = pos2(sky.right() - 30.0 - text.size().x, sky.top() + 49.0);
-            p.galley(at, text, INK);
-        }
-    }
-
-    /// Says what somebody else has changed. The marks are for the eye, this is for everybody.
-    fn news(&self, ui: &Ui, sky: Rect) {
-        let news = self.document.as_ref().map(Document::news_in_words);
-        let Some(text) = news.filter(|n| !n.is_empty()) else {
-            return;
-        };
-        let text = format!("Changed by another program: {text}");
-        let p = ui.painter();
-        let mut job = LayoutJob::simple_singleline(text.clone(), look::font(BOLD, 14.5), INK);
-        job.wrap = TextWrapping::truncate_at_width(sky.width() - 80.0);
-        let line = p.layout_job(job);
-        let at = sky.left_bottom() + vec2(30.0, -44.0);
-        let r = Rect::from_min_size(at, line.size() + vec2(34.0, 10.0));
-        p.rect_filled(r, 10.0, look::SHEET);
-        p.circle_filled(r.left_center() + vec2(14.0, 0.0), 5.5, look::NEWS);
-        p.galley(r.min + vec2(26.0, 5.0), line, INK);
-        let response = ui.interact(r, ui.scope_id().with("news"), Sense::hover());
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
-    }
-
     /// The marks stay while the person goes from clip to clip and from mode to mode, until something is taken in hand.
-    fn see_news(&mut self, ctx: &egui::Context, sky: Rect) {
+    fn see_news(&mut self, ctx: &egui::Context, areas: &Areas) {
         let press = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.press_origin()));
         let Some(Some(at)) = press else { return };
         self.copied = None;
-        let words = at.y < sky.top() + WORDS;
-        if let Some(document) = self
-            .document
-            .as_mut()
-            .filter(|_| at.x > sky.left() && !words)
-        {
+        let (numbers, _) = self.halves(areas.right);
+        let taken = [areas.sky, areas.earth, numbers]
+            .iter()
+            .any(|r| r.contains(at));
+        if let Some(document) = self.document.as_mut().filter(|_| taken) {
             document.forget_news();
         }
     }
@@ -747,13 +989,13 @@ impl App {
         };
         let fine = first.is_some_and(|c| !c.is_ascii_digit()) && word && !taken;
         let field = |ui: &mut Ui, r: Rect| {
-            ui.painter().rect_filled(r, 10.0, look::PALE);
+            look::well(ui.painter(), r);
             let edit = egui::TextEdit::singleline(name)
-                .font(look::font(BOLD, 18.0))
-                .text_color(INK)
+                .font(look::font(MEDIUM, 13.0))
+                .text_color(BRIGHT)
                 .frame(egui::Frame::NONE)
                 .align(egui::Align2::LEFT_CENTER);
-            let response = ui.put(r.shrink2(vec2(12.0, 4.0)), edit);
+            let response = ui.put(r.shrink2(vec2(10.0, 3.0)), edit);
             response.widget_info(|| {
                 egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Name of the clip")
             });
@@ -818,17 +1060,27 @@ impl App {
         }
     }
 
-    /// The surface can be dragged to give more room to the sky or to the earth.
+    /// The line between them can be dragged to give more room to the stage or to the timeline.
     fn surface(&mut self, ui: &Ui, whole: Rect, sky: Rect) {
         let y = sky.bottom();
-        let r = sky.with_min_y(y - 10.0).with_max_y(y + 8.0);
+        let r = sky.with_min_y(y - 4.0).with_max_y(y + 5.0);
         let response = ui.interact(r, ui.scope_id().with("surface"), Sense::drag());
         let response = response.on_hover_cursor(CursorIcon::ResizeVertical);
         if response.dragged() {
-            let drag = response.drag_delta().y / whole.height();
+            let drag = response.drag_delta().y / (whole.height() - TOP - STATUS);
             self.earth = (self.earth - drag).clamp(0.12, 0.7);
         }
     }
+}
+
+/// The parts of the window.
+struct Areas {
+    top: Rect,
+    status: Rect,
+    left: Rect,
+    right: Rect,
+    sky: Rect,
+    earth: Rect,
 }
 
 /// The clip and the second in view. Keys stand on whole hundredths.
@@ -854,35 +1106,42 @@ fn ask_with(
     answers: &[&str],
     field: Option<impl FnOnce(&mut Ui, Rect)>,
 ) -> Option<usize> {
-    ui.interact(
-        whole,
-        ui.scope_id().with("question"),
-        Sense::click_and_drag(),
-    );
+    // Its buttons may have the name of one behind it.
+    let mut inside = ui.new_child(UiBuilder::new().max_rect(whole).id_salt("question"));
+    let ui = &mut inside;
+    ui.interact(whole, ui.scope_id().with("all"), Sense::click_and_drag());
     ui.painter()
-        .rect_filled(whole, 0.0, INK.gamma_multiply(0.55));
-    let font = look::font(TEXT, 16.0);
-    let text = ui.painter().layout(text.into(), font, INK, 400.0);
-    let more = if field.is_some() { 54.0 } else { 0.0 };
-    let size = vec2(448.0, 136.0 + text.size().y + more);
+        .rect_filled(whole, 0.0, Color32::BLACK.gamma_multiply(0.55));
+    let font = look::font(TEXT, 12.0);
+    let text = ui.painter().layout(text.into(), font, SOFT, 360.0);
+    let more = if field.is_some() { 42.0 } else { 0.0 };
+    let size = vec2(400.0, 106.0 + text.size().y + more);
     let r = Rect::from_center_size(whole.center(), size);
-    look::card(ui.painter(), r);
-    let at = r.min + vec2(24.0, 18.0);
-    look::text(ui.painter(), at, Align2::LEFT_TOP, title, BLACK, 23.0, INK);
-    ui.painter().galley(r.min + vec2(24.0, 56.0), text, INK);
-    let wide = (r.width() - 48.0 - 10.0 * (answers.len() - 1) as f32) / answers.len() as f32;
+    look::float(ui.painter(), r);
+    let at = r.min + vec2(20.0, 18.0);
+    look::text(
+        ui.painter(),
+        at,
+        Align2::LEFT_TOP,
+        title,
+        BOLD,
+        14.0,
+        BRIGHT,
+    );
+    ui.painter().galley(r.min + vec2(20.0, 44.0), text, SOFT);
+    let wide = (r.width() - 40.0 - 8.0 * (answers.len() - 1) as f32) / answers.len() as f32;
     let mut button =
-        Rect::from_min_size(pos2(r.left() + 24.0, r.bottom() - 60.0), vec2(wide, 40.0));
+        Rect::from_min_size(pos2(r.left() + 20.0, r.bottom() - 46.0), vec2(wide, 30.0));
     if let Some(field) = field {
-        let place = pos2(r.left() + 24.0, r.bottom() - 114.0);
-        field(ui, Rect::from_min_size(place, vec2(r.width() - 48.0, 42.0)));
+        let place = pos2(r.left() + 20.0, r.bottom() - 88.0);
+        field(ui, Rect::from_min_size(place, vec2(r.width() - 40.0, 30.0)));
     }
     let mut answer = None;
     for (i, name) in answers.iter().enumerate() {
-        if look::button(ui, button, name, i == 0) {
+        if look::button(ui, button, None, name, i == 0).clicked() {
             answer = Some(i);
         }
-        button = button.translate(vec2(wide + 10.0, 0.0));
+        button = button.translate(vec2(wide + 8.0, 0.0));
     }
     let escape = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
     answer.or((escape && answers.len() > 2).then(|| answers.len() - 1))
@@ -911,13 +1170,27 @@ impl eframe::App for App {
         }
         self.refresh(&ctx);
         let whole = ui.max_rect();
+        ui.painter().rect_filled(whole, 0.0, GAP);
+        let areas = self.areas(whole);
         let sky = self.sky(whole);
-        self.see_news(&ctx, sky);
+        let earth = areas.earth.with_min_x(sky.left()).with_max_x(sky.right());
+        self.see_news(&ctx, &areas);
         self.shortcuts(ui);
-        // The cards of the other modes hang on the right, and must not hide what they are about.
-        self.stage.margin = if self.mode == Mode::Watch { 0.0 } else { 292.0 };
         self.keys(ui, sky);
-        self.stage.sky(ui, sky);
+        if let Some(shown) = &self.shown {
+            let c = &shown.finished.character;
+            let (name, about) = match self.mode {
+                Mode::Joints => ("as drawn", String::new()),
+                _ => {
+                    let clip = &c.clips[self.play.clip];
+                    (&clip.name[..], format!("{:.2} s", self.play.at(c)))
+                }
+            };
+            self.stage.back(ui, sky, name, &about);
+        } else {
+            ui.painter().rect_filled(sky, 0.0, look::WELL);
+            ui.painter().rect_filled(earth, 0.0, PANEL);
+        }
         let place = self.place(sky);
         let bench = self.mode == Mode::Joints;
         // A character that plays cannot be taken by the hand.
@@ -949,8 +1222,6 @@ impl eframe::App for App {
         self.play
             .pass(f64::from(ctx.input(|i| i.stable_dt).min(0.1)));
 
-        let earth = Rect::from_min_max(pos2(sky.left(), sky.bottom()), whole.max);
-        earth::ground(ui, earth);
         let time = ctx.input(|i| i.time);
         // Again, because the hand may have moved the view.
         if let (Some(place), Some(shown), Some(document)) =
@@ -1006,17 +1277,9 @@ impl eframe::App for App {
                     if let Some(second) = second {
                         self.play.seek(c, second);
                     }
-                    // Over the earth, for a long card in a low window.
-                    if posing {
-                        match self.hand.chosen {
-                            Some(_) => self.hand.card(ui, sky, at, document),
-                            None => self.hand.clip_card(ui, sky, at, document),
-                        }
-                    }
                 }
                 Mode::Joints => {
                     self.bench.draw(ui, sky, place);
-                    self.bench.card(ui, sky, document);
                     self.bench.list(ui, earth);
                 }
             }
@@ -1041,7 +1304,6 @@ impl eframe::App for App {
                 ctx.request_repaint();
             }
         } else {
-            self.stage.ground(ui, sky, 0.0);
             if self.document.is_none() {
                 self.welcome(ui, sky);
             }
@@ -1052,11 +1314,13 @@ impl eframe::App for App {
         if let Some(document) = self.document.as_mut().filter(|_| idle) {
             document.end_gesture();
         }
-        self.words(ui, sky);
-        self.notice(ui, sky);
-        self.news(ui, sky);
         self.problems(ui, sky);
-        self.side(ui, whole.with_max_x(sky.left()));
+        if self.document.is_some() {
+            self.side(ui, areas.left);
+        }
+        self.right(ui, areas.right);
+        self.top(ui, areas.top);
+        self.status(ui, areas.status);
         self.questions(ui, whole);
     }
 }

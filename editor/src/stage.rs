@@ -1,20 +1,40 @@
-//! The sky with the character in it, and the ground under its feet.
+//! The character on its stage: a plain sheet, or a sky with grass for who wants to see it in a world.
 
 use bonekit_play::{Character, Pose};
 use eframe::egui::{
-    Color32, CursorIcon, Pos2, Rect, Response, Sense, Stroke, Ui, Vec2, pos2, vec2,
+    Color32, CursorIcon, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2,
 };
 use eframe::wgpu;
 
 use crate::agent::{Changes, MOST_NAMES};
 use crate::app::Shown;
-use crate::look::{self, GRASS, GRASS_LIGHT, INK, PIN, SHEET, SKY, SKY_LOW, SKY_TOP};
+use crate::look::{self, GROUND, SHEET, WELL};
 use crate::paint::{Canvas, Painter, View};
 use crate::playback::Now;
 
 /// Pixels of the ground that stay in view under the feet.
 const TURF: f32 = 14.0;
 const MOST: f32 = 24.0;
+/// The character takes this much of the plain sheet in height, its box in width, and the ground lies here in it.
+const TALL: f32 = 0.74;
+const WIDE: f32 = 0.6;
+const LOW: f32 = 0.92;
+/// Around the sheet, with room for its name at the top.
+const RIM: [f32; 2] = [38.0, 22.0];
+
+const SKY_TOP: Color32 = Color32::from_rgb(0x7f, 0xc3, 0xd0);
+const SKY_LOW: Color32 = Color32::from_rgb(0xc4, 0xe5, 0xe3);
+const SKY: Color32 = Color32::from_rgb(0xe3, 0xf3, 0xee);
+const GRASS: Color32 = Color32::from_rgb(0x7f, 0xb8, 0x62);
+const GRASS_LIGHT: Color32 = Color32::from_rgb(0xb9, 0xdb, 0x7c);
+
+/// What the character stands on.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum Backdrop {
+    #[default]
+    Plain,
+    Sky,
+}
 
 pub struct Stage {
     canvas: Option<Canvas>,
@@ -25,8 +45,7 @@ pub struct Stage {
     /// How far the view was dragged.
     moved: Vec2,
     pub bones: bool,
-    /// Kept free on the right, for a card.
-    pub margin: f32,
+    pub backdrop: Backdrop,
 }
 
 impl Default for Stage {
@@ -37,7 +56,7 @@ impl Default for Stage {
             zoom: 1.0,
             moved: Vec2::ZERO,
             bones: false,
-            margin: 0.0,
+            backdrop: Backdrop::default(),
         }
     }
 }
@@ -66,22 +85,38 @@ impl Place {
 }
 
 impl Stage {
+    pub fn on(backdrop: Backdrop) -> Stage {
+        Stage {
+            backdrop,
+            ..Stage::default()
+        }
+    }
+
     pub fn fit(&mut self) {
         self.zoom = 1.0;
         self.moved = Vec2::ZERO;
     }
 
-    /// The middle of the ground that nothing covers.
+    /// The middle of the ground.
     fn home(&self, r: Rect) -> Pos2 {
-        pos2(r.center().x - self.margin / 2.0, r.bottom() - TURF)
+        match self.backdrop {
+            Backdrop::Plain => {
+                let side = side(r);
+                let top = r.top() + RIM[0] + (r.height() - RIM[0] - RIM[1] - side) / 2.0;
+                pos2(r.center().x, top + side * LOW)
+            }
+            Backdrop::Sky => pos2(r.center().x, r.bottom() - TURF),
+        }
     }
 
     /// Where the character stands in `r`.
     pub fn place(&self, r: Rect, c: &Character, left: bool) -> Place {
         let [low, high] = c.bounds;
-        let tall = (r.height() - 150.0).max(80.0) / -low[1];
-        let wide = (r.width() - self.margin) * 0.5 / (high[0] - low[0]);
-        let scale = tall.min(wide) * self.zoom;
+        let (tall, wide) = match self.backdrop {
+            Backdrop::Plain => (side(r) * TALL, side(r) * WIDE),
+            Backdrop::Sky => ((r.height() - 110.0).max(80.0), r.width() * 0.5),
+        };
+        let scale = (tall / -low[1]).min(wide / (high[0] - low[0])) * self.zoom;
         let middle = (low[0] + high[0]) / 2.0 * scale;
         let middle = if left { -middle } else { middle };
         let foot = self.home(r) - vec2(middle, 0.0);
@@ -90,6 +125,13 @@ impl Stage {
             scale: vec2(if left { -scale } else { scale }, scale),
             origin: [0.0; 2],
         }
+    }
+
+    /// The plain sheet, which is moved and made larger with the character.
+    fn sheet(&self, r: Rect) -> Rect {
+        let side = side(r) * self.zoom;
+        let foot = self.home(r) + self.moved;
+        Rect::from_min_size(foot - vec2(side / 2.0, side * LOW), Vec2::splat(side))
     }
 
     /// Zooms towards a point of the window.
@@ -122,25 +164,67 @@ impl Stage {
         response
     }
 
-    pub fn sky(&self, ui: &Ui, r: Rect) {
-        look::gradient(
-            ui.painter(),
-            r,
-            &[(0.0, SKY_TOP), (0.62, SKY_LOW), (1.0, SKY)],
-        );
+    /// What is behind the character. `name` and `about` stand above it.
+    pub fn back(&self, ui: &Ui, r: Rect, name: &str, about: &str) {
+        let p = ui.painter().with_clip_rect(r);
+        let corner = match self.backdrop {
+            Backdrop::Plain => {
+                p.rect_filled(r, 0.0, WELL);
+                let sheet = self.sheet(r);
+                for (grow, strength) in [(2.0, 0.3), (8.0, 0.14), (18.0, 0.08)] {
+                    let shade = sheet.translate(vec2(0.0, grow)).expand(grow);
+                    p.rect_filled(shade, grow, Color32::BLACK.gamma_multiply(strength));
+                }
+                p.rect_filled(sheet, 0.0, SHEET);
+                let edge = Stroke::new(1.0, Color32::BLACK);
+                p.rect_stroke(sheet, 0.0, edge, StrokeKind::Outside);
+                sheet.left_top() - vec2(0.0, 8.0)
+            }
+            Backdrop::Sky => {
+                let stops = [(0.0, SKY_TOP), (0.62, SKY_LOW), (1.0, SKY)];
+                look::gradient(&p, r, &stops);
+                return;
+            }
+        };
+        let bottom = eframe::egui::Align2::LEFT_BOTTOM;
+        let end = look::text(&p, corner, bottom, name, look::MEDIUM, 11.0, look::BRIGHT);
+        let at = pos2(end.right() + 8.0, corner.y);
+        look::text(&p, at, bottom, about, look::TEXT, 11.0, look::SOFT);
     }
 
-    /// The turf between sky and earth. It passes under a character that walks, so its feet stand still on it.
+    /// What it stands on. It passes under a character that walks, so its feet stand still on it.
     pub fn ground(&self, ui: &Ui, r: Rect, way: f32) {
-        let p = ui.painter().with_clip_rect(r.with_max_y(r.bottom() + 30.0));
-        let y = r.bottom();
+        match self.backdrop {
+            Backdrop::Plain => self.line(ui, r, way),
+            Backdrop::Sky => self.turf(ui, r, way),
+        }
+    }
+
+    fn line(&self, ui: &Ui, r: Rect, way: f32) {
+        let sheet = self.sheet(r);
+        let p = ui.painter().with_clip_rect(r.intersect(sheet));
+        let y = sheet.top() + sheet.height() * LOW;
+        p.hline(sheet.x_range(), y, Stroke::new(1.0, GROUND));
+        // Small strokes under it, or nobody would see that it moves.
+        let step = 24.0 * self.zoom;
+        let mut x = sheet.left() - way.rem_euclid(step);
+        while x < sheet.right() {
+            let ends = [pos2(x, y), pos2(x - 5.0, y + 6.0)];
+            p.line_segment(ends, Stroke::new(1.0, GROUND.gamma_multiply(0.45)));
+            x += step;
+        }
+    }
+
+    fn turf(&self, ui: &Ui, r: Rect, way: f32) {
+        let p = ui.painter().with_clip_rect(r);
+        let y = r.bottom() - TURF + 8.0;
         let shift = way.rem_euclid(22.0);
         let mut x = r.left() - 22.0 - shift;
         while x < r.right() + 24.0 {
             p.circle_filled(pos2(x, y + 3.0), 11.0, GRASS);
             x += 22.0;
         }
-        p.rect_filled(r.with_min_y(y - 8.0).with_max_y(y + 4.0), 0.0, GRASS);
+        p.rect_filled(r.with_min_y(y - 8.0), 0.0, GRASS);
         p.rect_filled(r.with_min_y(y - 10.0).with_max_y(y - 6.0), 0.0, GRASS_LIGHT);
         let mut x = r.left() - 240.0 - way.rem_euclid(1200.0);
         let mut n = 0;
@@ -161,8 +245,6 @@ impl Stage {
         place: Place,
     ) {
         let zoom = ui.pixels_per_point();
-        // Over the turf, but not into the earth.
-        let r = r.with_max_y(r.bottom() + 8.0);
         let size = [r.width(), r.height()].map(|n| (n * zoom).round().max(1.0) as u32);
         if self.canvas.as_ref().is_none_or(|c| c.size() != size) {
             self.canvas = Some(painter.canvas(size));
@@ -245,15 +327,20 @@ impl Stage {
         };
         // Root only says where the character stands.
         let links = || links().filter(|(_, parent)| c.parents[*parent].is_some());
-        for (color, width) in [(INK, 5.0), (SHEET, 2.0)] {
-            for (i, parent) in links() {
-                p.line_segment([joints[parent], joints[i]], Stroke::new(width, color));
-            }
+        for (i, parent) in links() {
+            look::bone(&p, [joints[parent], joints[i]], 1.6, Color32::WHITE);
         }
         for at in &joints {
-            look::pin(&p, *at, 4.0, PIN);
+            look::pin(&p, *at, 2.6, Color32::WHITE);
         }
     }
+}
+
+/// How high and wide the plain sheet is when all of it is in view.
+fn side(r: Rect) -> f32 {
+    (r.height() - RIM[0] - RIM[1])
+        .min(r.width() - 2.0 * RIM[1])
+        .max(80.0)
 }
 
 fn flower(p: &eframe::egui::Painter, at: Pos2, pink: bool) {
@@ -269,5 +356,5 @@ fn flower(p: &eframe::egui::Painter, at: Pos2, pink: bool) {
         let way = Vec2::angled(std::f32::consts::TAU * i as f32 / 5.0 - 1.57);
         p.circle_filled(head + 4.6 * way, 3.8, petal);
     }
-    p.circle_filled(head, 3.0, PIN);
+    p.circle_filled(head, 3.0, look::GOLD);
 }

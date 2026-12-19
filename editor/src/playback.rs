@@ -95,6 +95,15 @@ impl Playback {
         self.seek(c, tick * TICK);
     }
 
+    /// Full, half, quarter and full again.
+    pub fn slower(&mut self) {
+        self.speed = match self.speed {
+            s if s > 0.9 => 0.5,
+            s if s > 0.4 => 0.25,
+            _ => 1.0,
+        };
+    }
+
     pub fn pass(&mut self, dt: f64) {
         if self.playing {
             self.seconds += dt * self.speed;

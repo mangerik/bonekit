@@ -31,6 +31,7 @@ name = "bonekit-cli"
 version = "0.1.0-alpha.3"
 dependencies = [
  "bonekit-core",
+ "bonekit-hints",
  "bonekit-play",
  "kurbo",
  "libm",
@@ -55,6 +56,14 @@ dependencies = [
  "simplecss",
  "svgtypes",
  "toml",
+]
+
+[[package]]
+name = "bonekit-hints"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "bonekit-core",
+ "bonekit-play",
 ]
 
 [[package]]

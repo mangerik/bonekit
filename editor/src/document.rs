@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant, SystemTime};
 
 use bonekit_play::Character;
@@ -88,6 +88,8 @@ pub struct Document {
     pub version: u64,
     /// What is wrong, one line each.
     pub problems: Vec<String>,
+    /// What can be built and looks like an oversight, as `bonekit check` says it. None while nobody has looked yet.
+    pub hints: Option<Vec<String>>,
     written: HashMap<String, Vec<String>>,
     /// Counts the texts, so others notice a new one.
     pub revision: u64,
@@ -142,6 +144,7 @@ impl Document {
             character: None,
             version: 0,
             problems: vec![],
+            hints: None,
             written: HashMap::new(),
             revision: 0,
             saved: String::new(),
@@ -267,7 +270,8 @@ impl Document {
 
     fn compile(&mut self) {
         self.revision += 1;
-        self.worker.compile(&self.name, &self.text, &self.drawing);
+        self.worker
+            .compile(&self.path, &self.name, &self.text, &self.drawing);
     }
 
     /// Whether there are changes that the disk does not have.
@@ -438,9 +442,16 @@ impl Document {
 
     /// Takes what the worker has finished, and looks now and then whether the files have changed.
     pub fn refresh(&mut self, ctx: &egui::Context) {
-        while let Some(result) = self.worker.finished() {
-            self.take(result);
-            self.build();
+        while let Some(found) = self.worker.finished() {
+            match found {
+                Found::Character(result) => {
+                    self.take(*result);
+                    self.build();
+                }
+                // About an older text if another one waits.
+                Found::Hints(hints) if self.worker.waiting == 0 => self.hints = Some(hints),
+                Found::Hints(_) => {}
+            }
         }
         if self.looked.elapsed() >= LOOK_AGAIN {
             self.looked = Instant::now();
@@ -459,6 +470,7 @@ impl Document {
             Ok(character) => {
                 self.character = Some(Arc::new(character));
                 self.version += 1;
+                self.hints = None;
                 self.problems.clear();
                 self.written = written(&self.text);
             }
@@ -480,7 +492,8 @@ impl Document {
 
     /// Whether a change is still on its way to the stage.
     pub fn busy(&self) -> bool {
-        self.worker.waiting > 0 || self.seen != self.taken || self.built.is_some()
+        let looking = self.is_folder() && self.hints.is_none() && self.problems.is_empty();
+        self.worker.waiting > 0 || looking || self.seen != self.taken || self.built.is_some()
     }
 }
 
@@ -505,33 +518,72 @@ fn written(text: &str) -> HashMap<String, Vec<String>> {
     out
 }
 
+/// What the worker sends back.
+enum Found {
+    Character(Box<Result<Finished, Vec<String>>>),
+    Hints(Vec<String>),
+}
+
+struct Job {
+    folder: PathBuf,
+    name: String,
+    data: String,
+    drawing: String,
+}
+
 /// Compiles beside the window. Of texts that come faster than it can work, only the newest counts.
 struct Worker {
-    jobs: Sender<[String; 3]>,
-    results: Receiver<(usize, Result<Finished, Vec<String>>)>,
+    jobs: Sender<Job>,
+    /// With the number of jobs that are done by it.
+    results: Receiver<(usize, Found)>,
     waiting: usize,
 }
 
+/// Looking for hints takes ten times as long as compiling, so it waits until the hand rests.
+const REST: Duration = Duration::from_millis(400);
+
 impl Worker {
     fn new(ctx: egui::Context) -> Worker {
-        let (jobs, inbox) = channel::<[String; 3]>();
+        let (jobs, inbox) = channel::<Job>();
         let (outbox, results) = channel();
         std::thread::spawn(move || {
-            while let Ok(first) = inbox.recv() {
+            let mut next = inbox.recv().ok();
+            while let Some(first) = next.take() {
                 let mut done = 1;
                 let mut job = first;
                 while let Ok(newer) = inbox.try_recv() {
                     job = newer;
                     done += 1;
                 }
-                let [name, data, drawing] = &job;
-                let result = bonekit_core::compile_text(name, data, drawing)
-                    .map_err(|p| p.iter().map(ToString::to_string).collect())
-                    .and_then(|c| Finished::read(c.bytes, joints::origin(data), c.built_in));
-                if outbox.send((done, result)).is_err() {
+                let built = bonekit_core::compile_text(&job.name, &job.data, &job.drawing);
+                let result = match &built {
+                    Ok(c) => {
+                        let origin = joints::origin(&job.data);
+                        Finished::read(c.bytes.clone(), origin, c.built_in.clone())
+                    }
+                    Err(problems) => Err(problems.iter().map(ToString::to_string).collect()),
+                };
+                if outbox
+                    .send((done, Found::Character(Box::new(result))))
+                    .is_err()
+                {
                     return;
                 }
                 ctx.request_repaint();
+                next = match inbox.recv_timeout(REST) {
+                    Ok(newer) => Some(newer),
+                    Err(RecvTimeoutError::Disconnected) => return,
+                    Err(RecvTimeoutError::Timeout) => {
+                        if let Ok(built) = built {
+                            let hints = hints(&job, &built);
+                            if outbox.send((0, Found::Hints(hints))).is_err() {
+                                return;
+                            }
+                            ctx.request_repaint();
+                        }
+                        inbox.recv().ok()
+                    }
+                };
             }
         });
         Worker {
@@ -541,19 +593,41 @@ impl Worker {
         }
     }
 
-    fn compile(&mut self, name: &str, data: &str, drawing: &str) {
-        let job = [name, data, drawing].map(String::from);
+    fn compile(&mut self, folder: &Path, name: &str, data: &str, drawing: &str) {
+        let [name, data, drawing] = [name, data, drawing].map(String::from);
+        let folder = folder.to_path_buf();
         self.waiting += 1;
         self.jobs
-            .send(job)
+            .send(Job {
+                folder,
+                name,
+                data,
+                drawing,
+            })
             .expect("the worker lives as long as the document");
     }
 
-    fn finished(&mut self) -> Option<Result<Finished, Vec<String>>> {
-        let (done, result) = self.results.try_recv().ok()?;
+    fn finished(&mut self) -> Option<Found> {
+        let (done, found) = self.results.try_recv().ok()?;
         self.waiting -= done;
-        Some(result)
+        Some(found)
     }
+}
+
+/// Without the folder in front of the file, because only one is open.
+fn hints(job: &Job, built: &bonekit_core::Character) -> Vec<String> {
+    let Ok(c) = Character::read(&built.bytes) else {
+        return vec![];
+    };
+    let found = bonekit_hints::find(&job.folder, &job.drawing, built, &c);
+    let short = |mut hint: bonekit_core::Problem| {
+        let file = Path::new(&hint.file).file_name();
+        if let Some(file) = file.map(|f| f.to_string_lossy().into_owned()) {
+            hint.file = file;
+        }
+        hint.to_string()
+    };
+    found.into_iter().map(short).collect()
 }
 
 #[cfg(test)]

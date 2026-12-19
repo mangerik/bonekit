@@ -5,9 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 use bonekit_core::Problem;
-use bonekit_play::{Character, Pose, Skin, Slot};
-
-use crate::look;
+use bonekit_play::{Character, Pose, Skin, Slot, in_the_air, run};
 
 /// Checksums of the paths in the example characters, one line for each character: its name, then the sums. Written by the
 /// test at the end of this file.
@@ -19,7 +17,13 @@ const STEP: f64 = 0.05;
 /// How far something may sink below where it stands, as a part of the height of the character.
 const SUNK: f32 = 0.16;
 
-pub fn find(folder: &Path, built: &bonekit_core::Character, c: &Character) -> Vec<Problem> {
+/// `drawing` is the text of drawing.svg. `c` is what the player reads of `built`.
+pub fn find(
+    folder: &Path,
+    drawing: &str,
+    built: &bonekit_core::Character,
+    c: &Character,
+) -> Vec<Problem> {
     let mut out = built.hints.clone();
     let data = folder.join("character.toml").display().to_string();
     let line = |clip: &str| {
@@ -51,13 +55,13 @@ pub fn find(folder: &Path, built: &bonekit_core::Character, c: &Character) -> Ve
             add(name, format!("[clip.{name}]: nothing moves in it"));
             continue;
         }
-        if look::in_the_air(c, i) {
+        if in_the_air(c, i) {
             continue;
         }
         let looks = (clip.length / STEP) as usize;
         let seconds: Vec<f64> = (0..=looks).map(|n| n as f64 * STEP).collect();
         let mut worst = (ground + height * SUNK, None);
-        look::run(c, i, &seconds, false, |t, pose, _| {
+        run(c, i, &seconds, false, |t, pose, _| {
             if let Some((y, bone)) = lowest(c, pose)
                 && y > worst.0
             {
@@ -81,9 +85,8 @@ pub fn find(folder: &Path, built: &bonekit_core::Character, c: &Character) -> Ve
         }
     }
     let file = folder.join("drawing.svg");
-    let drawing = std::fs::read_to_string(&file).unwrap_or_default();
     out.extend(
-        taken(&drawing, &c.file.head.name).map(|(line, text)| Problem {
+        taken(drawing, &c.file.head.name).map(|(line, text)| Problem {
             file: file.display().to_string(),
             line: Some(line),
             text,
@@ -236,7 +239,7 @@ mod tests {
         }
         assert!(
             now == EXAMPLES,
-            "run BONEKIT_WRITE=1 cargo test -p bonekit-cli"
+            "run BONEKIT_WRITE=1 cargo test -p bonekit-hints"
         );
     }
 }

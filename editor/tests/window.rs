@@ -20,14 +20,18 @@ struct Window {
 
 impl Window {
     fn open(path: Option<PathBuf>) -> Window {
+        Window::sized(path, vec2(1440.0, 900.0), 1.0)
+    }
+
+    fn sized(path: Option<PathBuf>, size: Vec2, zoom: f32) -> Window {
         let setup = egui_kittest::wgpu::default_wgpu_setup();
         let options = egui_wgpu::RendererOptions::PREDICTABLE;
         let state = egui_kittest::wgpu::create_render_state(setup, options);
         let device = state.device.clone();
         let painter = egui_kittest::wgpu::WgpuTestRenderer::from_render_state(state);
         let mut harness = Harness::builder()
-            .with_size(vec2(1440.0, 900.0))
-            .with_pixels_per_point(1.0)
+            .with_size(size)
+            .with_pixels_per_point(zoom)
             .with_step_dt(1.0 / 60.0)
             .renderer(painter)
             .build_eframe(|cc| App::new(cc, path).unwrap());
@@ -481,7 +485,7 @@ fn moves_keys_in_the_earth() {
     window.run(3);
     window.picture("timeline-clip");
     // The ruler goes from 0 to the length of 0.62 seconds, between the names and the margin.
-    let x = |second: f64| 346.0 + (1400.0 - 346.0) * (second / 0.62) as f32;
+    let x = |second: f64| 489.0 + (1089.0 - 489.0) * (second / 0.62) as f32;
     let row = window.harness.get_by_label("chest").rect();
     let old = text
         .lines()
@@ -553,8 +557,8 @@ fn moves_the_end_of_a_clip_and_the_time_it_hits() {
     window.press("attack");
     window.run(3);
     let hits = window.harness.get_by_label("active").rect();
-    window.pull(hits.center(), vec2(34.0, 0.0));
-    window.release(hits.center() + vec2(34.0, 0.0));
+    window.pull(hits.center(), vec2(19.0, 0.0));
+    window.release(hits.center() + vec2(19.0, 0.0));
     assert_eq!(added(&text, &window.text()), ["active = [0.22, 0.34]"]);
     // Longer, and then shorter with everything in it.
     let length = window.harness.get_by_label("Length").rect().center();
@@ -570,9 +574,9 @@ fn moves_the_end_of_a_clip_and_the_time_it_hits() {
         .center();
     let alt = |m| eframe::egui::Event::ModifiersChanged(m);
     window.harness.event(alt(Modifiers::ALT));
-    window.pull(end, vec2(-200.0, 0.0));
+    window.pull(end, vec2(-116.0, 0.0));
     window.picture("timeline-stretch");
-    window.release(end - vec2(200.0, 0.0));
+    window.release(end - vec2(116.0, 0.0));
     window.harness.event(alt(Modifiers::NONE));
     let new = window.text();
     let length = new.split("[attack]\n").nth(1).unwrap();
@@ -705,6 +709,117 @@ fn brings_back_what_was_not_saved_when_the_system_ended_it() {
     let third = Window::open(Some(folder.clone()));
     assert_eq!(third.text(), text);
     std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn says_what_bonekit_check_says() {
+    for id in ["kirana", "oren", "gupala", "jalak", "naga"] {
+        let window = Window::open(Some(root().join("characters").join(id)));
+        let document = window.harness.state().document().unwrap();
+        assert_eq!(document.hints, Some(vec![]), "{id}");
+        window.harness.get_by_label("idle");
+    }
+    // Under another name it is a copy, and that is worth a hint.
+    let folder = copy_of("kirana", "hints");
+    let copy = folder.with_file_name("ayu");
+    std::fs::rename(&folder, &copy).unwrap();
+    let mut window = Window::open(Some(copy.clone()));
+    window.press("1 hint");
+    let hints = window.harness.state().document().unwrap().hints.clone();
+    let hint = hints.unwrap().remove(0);
+    assert!(
+        hint.starts_with("drawing.svg:") && hint.contains("the example kirana"),
+        "{hint}"
+    );
+    window.harness.get_by_label(&hint);
+    window.picture("look-hints");
+    window.press("Close");
+    assert!(window.harness.query_by_label(&hint).is_none());
+    std::fs::remove_dir_all(copy.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn stands_on_a_plain_sheet_or_under_a_sky() {
+    let mut window = Window::sized(
+        Some(root().join("characters/oren")),
+        vec2(960.0, 600.0),
+        1.0,
+    );
+    window.press("walk");
+    window.run(20);
+    window.picture("look-small");
+    window.press("Sky and grass");
+    window.run(3);
+    window.picture("look-sky");
+    window.press("Sky and grass");
+    window.press("Pose");
+    window.run(3);
+    window.picture("look-small-pose");
+}
+
+/// For docs/media/, which takes them as .webp files, and large ones to hold beside a design.
+#[test]
+#[ignore = "only paints"]
+fn paints_the_pictures_of_the_documents() {
+    let kirana = root().join("characters/kirana");
+    let open = |folder: &Path| Window::sized(Some(folder.into()), vec2(1440.0, 900.0), 1.5);
+    let mut window = open(&kirana);
+    window.press("walk");
+    window.run(30);
+    window.picture("doc-editor");
+    window.press("Joints");
+    let elbow = window.spot("an_l");
+    window.pull(elbow, vec2(-12.0, 9.0));
+    window.run(20);
+    window.picture("doc-editor-joints");
+    let mut window = open(&kirana);
+    window.press("Pose");
+    window.press("attack");
+    window.press("an_u");
+    window.harness.state_mut().seek(0.25);
+    window.run(2);
+    let arm = window.limb("an_u");
+    window.pull(arm, vec2(6.0, -14.0));
+    window.run(8);
+    window.picture("doc-editor-pose");
+    let mut window = open(&kirana);
+    window.press("Pose");
+    window.press("attack");
+    window.press("chest");
+    window.harness.state_mut().seek(0.22);
+    window.run(3);
+    window.press("starts slowly");
+    window.picture("doc-editor-timeline");
+    let folder = copy_of("kirana", "pictures");
+    let mut window = open(&folder);
+    let data = folder.join("character.toml");
+    let text = std::fs::read_to_string(&data).unwrap();
+    let text = text.replacen("[390, 478]]", "[384, 480]]", 1).replacen(
+        "chest = [[0.0, 0.0], [0.14, -22.0",
+        "chest = [[0.0, 0.0], [0.14, -26.0",
+        1,
+    );
+    std::fs::write(&data, text).unwrap();
+    window.until(|app| !app.document().unwrap().news_in_words().is_empty());
+    window.press("attack");
+    window.key(Key::Space);
+    window.picture("doc-editor-agent");
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+
+    let mut window = Window::sized(Some(kirana), vec2(1600.0, 1000.0), 2.0);
+    window.press("walk");
+    window.run(30);
+    window.picture("large-watch");
+    window.press("Joints");
+    window.press("an_l");
+    window.run(120);
+    window.picture("large-joints");
+    window.press("Pose");
+    window.press("attack");
+    window.press("an_u");
+    window.harness.state_mut().seek(0.27);
+    window.run(3);
+    window.picture("large-pose");
 }
 
 #[test]
@@ -854,6 +969,9 @@ fn marks_what_another_program_has_changed() {
     window
         .harness
         .get_by_label("Changed by another program: an_l, sash, [attack] chest");
+    // Reading about it does not say that it was seen on the stage.
+    window.press("Changed by another program: an_l, sash, [attack] chest");
+    assert_eq!(news(window.harness.state()), "an_l, sash, [attack] chest");
     // Going to the clip that has a mark keeps the marks, or nobody would see the layers.
     window.press("attack");
     window.key(Key::Space);

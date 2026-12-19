@@ -212,6 +212,7 @@ Two more stand on skeletons of their own:
 |---|---|
 | `characters/` | Sources of the examples: `drawing.svg` and `character.toml`. `_template` is what `bonekit new` copies |
 | `crates/` | The program in Rust: `core` (library, and the built-in movements of each body type), `cli`, and `play`, the runtime without an engine: it does in a game what the addon does in Godot. `web` is the player for web pages, `tools/build-player.sh` builds it |
+| `crates/hints/` | What `bonekit check` points at beside mistakes. The editor says the same |
 | `editor/` | The editor, also in Rust. A Cargo workspace of its own, see [docs/editor-design.md](docs/editor-design.md) |
 | `godot/` | Godot project with the addon, the demo and the built characters |
 | `tests/` | Automatic checks, reference data of the prototype ([docs/acuan.md](docs/acuan.md), Indonesian) and test drawings |
@@ -259,7 +260,7 @@ The example characters are drawings, not code, and the licence above does not co
 
 [characters/LICENSE.md](characters/LICENSE.md) says which files each rule covers. Characters you make yourself are yours.
 
-The letters of the editor are [Nunito](https://github.com/googlefonts/nunito) under the SIL Open Font License, see [editor/fonts/OFL.txt](editor/fonts/OFL.txt).
+The letters of the editor are [IBM Plex Sans](https://github.com/IBM/plex) under the SIL Open Font License, see [editor/fonts/OFL.txt](editor/fonts/OFL.txt). Its icons are from [Lucide](https://lucide.dev) under the ISC licence, see [editor/fonts/LUCIDE.txt](editor/fonts/LUCIDE.txt).
 
 Films are read by [rust_h264](https://github.com/roticv/rust_h264) and [rust_h265](https://github.com/roticv/rust_h265), which are inside `bonekit`. Both are under the MIT licence or the Apache License 2.0, at your option, like Bonekit itself.
 
