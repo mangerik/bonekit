@@ -161,9 +161,10 @@ fn taken(drawing: &str, name: &str) -> Option<(usize, String)> {
             found.entry(i).or_default().push(line);
         }
     }
+    // The examples share their dust. Who has it, has it from Jalak, whose drawing `bonekit guide example` shows.
     let (i, lines) = found
         .into_iter()
-        .max_by_key(|(i, lines)| (lines.len(), usize::MAX - i))?;
+        .max_by_key(|(i, lines)| (lines.len(), known[*i].0 == "jalak", usize::MAX - i))?;
     let (id, n) = (known[i].0, lines.len());
     let rights = match id {
         "_template" => "the template of bonekit new. Draw your own",

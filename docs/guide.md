@@ -438,14 +438,14 @@ Lengths: `[idle]` 5 seconds, `[crouch]` 0.22 and `[land]` 0.8 (four legs 0.2 and
 
 A one-shot clip changes only the channels it writes; the rest keeps following the movement below. While walking or running, legs and hips keep stepping (the list `lower` in the file of the body type), so one `[attack]` is enough for standing and moving.
 
-The built-in `[defeated]` and `[get_up]` fit a slim body. A big body or head sinks into the ground: write both again as a pair, with a smaller `hips.pos` y and a smaller turn of `hips` (lying down, the two-legged body has 92 and 64; Gupala 52 and 54).
+The built-in `[defeated]` and `[get_up]` fit a slim body. A big body or head sinks into the ground: write both again as a pair, with a smaller `hips.pos` y and a smaller turn of `hips` (lying down, the two-legged body has 92 and 64; Gupala 52 and 54). With `body = "own"` the fall presses the whole body flat where it stands. That suits something low and round; with long legs or a neck, write the pair again with `fresh = true`, so that it folds up or falls over.
 
 Settings of a one-shot clip: `length` (seconds), `fade_in`, `fade_out`, and `fresh = true` to drop everything built in. For attacks: `active = [start, end]`, `hit = [x, y, width, height]` and `combo = [start, end]` (see [Chains of attacks](#chains-of-attacks)). Without `hit`, the hit area is fitted to the collision box.
 
 Names of channels:
 
 - `<bone>`: degrees from the drawn pose, + is clockwise. Arms: negative is forward, -180 is straight up. Body: positive leans forward.
-- `<bone>.pos`: shift in px, `<bone>.scale`: size. Most used: `hips.pos` (body down is positive y) and `root.scale` (squash and stretch).
+- `<bone>.pos`: shift in px, `<bone>.scale`: size, always as two numbers, `[1, 1]` as drawn. Most used: `hips.pos` (body down is positive y) and `root.scale` (squash and stretch).
 - `<leg>.foot`: shift of the foot from where it stands (negative y is lifted), `<leg>.roll`: turn of the foot (positive lifts the heel). `"<leg>.scale" = [-1, 1]` points foot and knee backwards, for a wide stance. That needs the foot as its own part with a round ankle; see `foot` of Raka.
 - `<chain>`: one number per bone.
 - `<part>.show`: 1 shows, 0 hides. Only in one-shot clips and `[rest]`. Works for `[face_parts]` too, and for an eye with its eyebrow by its name in `[eyes]` (`"near.show" = 0`), for example for `><` eyes.

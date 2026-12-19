@@ -75,6 +75,8 @@ tests/player.sh               # does the same with the player for web pages, and
 
 `tests/compare.sh --pictures`, `tests/pictures.sh` and `tests/player.sh` open a window and need a display. On a machine without one, put `xvfb-run -a` in front. Without `--pictures` it compares only the numbers and needs no window. All of these scripts also run on a Mac. The player is built for the browser, which needs `rustup target add wasm32-unknown-unknown` once. `tests/player.sh --safari` opens the same check in Safari.
 
+After a change to the skill, the server or `look`, a maintainer lets a fresh agent make a character from one sentence, in an empty folder on a Mac. `tests/agent.sh` runs the agent whose command it is given, counts, and plays the result in Godot and on the demo page. It costs money and a person has to look at the pictures, so no other script starts it. See [docs/agent-design.md](docs/agent-design.md#8-how-it-is-tested).
+
 The downloads for every system are built only for a version tag, or by hand: `gh workflow run release.yml --ref <branch>`. After a change to the way they are packed, a maintainer starts it once.
 
 ## Rules that the checks enforce

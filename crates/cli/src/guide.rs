@@ -50,7 +50,7 @@ pub fn guide(topic: Option<&str>) -> Option<String> {
         return Some(format!(
             "# One whole character: Jalak, a starling\n\n\
              A body of its own with legs, wings, a face and things that swing. Read how it is written, and draw \
-             something else. By mangerik, CC BY 4.0.\n\n\
+             something else, the dust (`puff`) too. By mangerik, CC BY 4.0.\n\n\
              ## character.toml\n\n```toml\n{}```\n\n## drawing.svg\n\n```svg\n{}```\n",
             include_str!("../../../characters/jalak/character.toml"),
             include_str!("../../../characters/jalak/drawing.svg"),

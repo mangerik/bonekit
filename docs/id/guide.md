@@ -446,14 +446,14 @@ Panjang klip berulang: `[idle]` 5 detik, `[crouch]` 0.22 dan `[land]` 0.8 (empat
 
 Klip sekali jalan hanya mengubah saluran yang ditulisnya; sisanya tetap mengikuti gerak di bawahnya. Saat tokoh jalan atau lari, kaki dan pinggul tetap melangkah (daftar `lower` di file jenis tubuh), jadi satu `[attack]` cukup untuk berdiri dan bergerak.
 
-`[defeated]` dan `[get_up]` bawaan pas untuk badan ramping. Badan atau kepala besar tenggelam ke tanah: tulis ulang keduanya sebagai pasangan, dengan `hips.pos` y dan putaran `hips` yang lebih kecil (pose tergeletak bawaan dua kaki 92 dan 64; Gupala 52 dan 54).
+`[defeated]` dan `[get_up]` bawaan pas untuk badan ramping. Badan atau kepala besar tenggelam ke tanah: tulis ulang keduanya sebagai pasangan, dengan `hips.pos` y dan putaran `hips` yang lebih kecil (pose tergeletak bawaan dua kaki 92 dan 64; Gupala 52 dan 54). Dengan `body = "own"`, tokoh yang kalah memipih di tempatnya berdiri. Itu cocok untuk badan yang rendah dan bulat; bila kakinya atau lehernya panjang, tulis ulang pasangan ini dengan `fresh = true`, supaya ia terlipat atau roboh.
 
 Pengaturan klip sekali jalan: `length` (detik), `fade_in`, `fade_out`, dan `fresh = true` untuk membuang semua isi bawaan. Khusus serangan: `active = [mulai, selesai]`, `hit = [x, y, lebar, tinggi]`, dan `combo = [mulai, selesai]` (lihat [Serangan beruntun](#serangan-beruntun)). Tanpa `hit`, area pukulan disesuaikan dengan kotak tabrakan.
 
 Nama saluran:
 - `<tulang>` derajat dari pose gambar, + = searah jarum jam. Lengan: negatif = ke depan, -180 = lurus ke atas. Badan: positif = condong ke depan.
 Saluran yang namanya memuat titik ditulis dalam tanda kutip, misalnya `"hips.pos" = [0, 12]`.
-- `<tulang>.pos` geseran px, `<tulang>.scale` ukuran. Yang sering dipakai: `hips.pos` (badan turun = y positif) dan `root.scale` (gepeng dan memanjang).
+- `<tulang>.pos` geseran px, `<tulang>.scale` ukuran, selalu dua angka, `[1, 1]` seperti digambar. Yang sering dipakai: `hips.pos` (badan turun = y positif) dan `root.scale` (gepeng dan memanjang).
 - `<kaki>.foot` geseran telapak dari tempat berdirinya (y negatif = terangkat), `<kaki>.roll` putaran telapak (positif = tumit naik). `"<kaki>.scale" = [-1, 1]` memutar telapak dan lutut menghadap ke belakang, untuk kuda-kuda lebar. Perlu telapak sebagai part sendiri dengan pergelangan bulat; contoh: `foot` milik Raka.
 - `<rantai>` satu angka per tulang.
 - `<part>.show` 1 tampil, 0 sembunyi. Hanya di klip sekali jalan dan `[rest]`. Berlaku juga untuk `[face_parts]`, dan untuk mata beserta alisnya lewat nama di `[eyes]` (`"near.show" = 0`), misalnya untuk mata `><`.

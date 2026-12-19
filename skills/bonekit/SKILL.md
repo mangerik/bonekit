@@ -68,6 +68,6 @@ Read a file again before you write to it, and change single lines: a person may 
 
 ## What to look for in the pictures
 
-Gaps or torn edges at the joints. Parts in the wrong order. Feet in the ground or above it. An arm or weapon that the head hides during the strike. Cloth through the body. A face that smiles while it hurts. Two parts of one colour that melt together. Beside the examples: does it belong with them?
+Gaps or torn edges at the joints. Parts in the wrong order. Feet in the ground or above it. An arm or weapon behind the head or over the eyes. Cloth through the body. A face that smiles while it hurts. Two parts of one colour that melt together. Beside the examples: does it belong with them?
 
 **If you cannot see pictures**, read the words that `bonekit look` prints, and tell the person that nobody has looked at it yet.

@@ -393,7 +393,13 @@ impl Reader<'_> {
         let Some(count) = self.chain else {
             let found = plain(entry, channel.size);
             if found.is_none() {
-                let kind = ["a number", "two numbers, [x, y]"][channel.size - 1];
+                let kind = match read::<f64>(entry).filter(|_| channel.property == "scale") {
+                    _ if channel.size == 1 => "a number".to_string(),
+                    Some(n) => {
+                        format!("two numbers, [x, y]. [{n}, {n}] is the same size both ways")
+                    }
+                    None => "two numbers, [x, y]".to_string(),
+                };
                 self.error(entry.at, &format!("{what}needs {kind}"));
             }
             return found;

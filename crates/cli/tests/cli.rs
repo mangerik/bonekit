@@ -312,6 +312,12 @@ fn mistakes_are_explained_and_write_nothing() {
         (
             data,
             "[parts]",
+            "[attack]\n\"root.scale\" = [[0, 1.3]]\n[parts]",
+            "root.scale: the key at 0 needs two numbers, [x, y]. [1.3, 1.3] is the same size both ways",
+        ),
+        (
+            data,
+            "[parts]",
             "[attack]\nlength = 0.25\n[parts]",
             "character.toml:43: [attack] active must be [start, end] in seconds, within its 0.25 s",
         ),
@@ -776,6 +782,17 @@ fn a_drawing_that_is_an_example_is_recognised() {
         found
             .iter()
             .any(|h| h.contains("those of the example naga, by mangerik, CC BY 4.0"))
+    );
+    // The dust that all examples share is named after the one that `bonekit guide example` shows. Here it stands more
+    // often than the template has paths.
+    let dust = "<!-- d=\"M8 96 C18 104 40 104 58 92 C58 100 54 105 48 106 C40 116 24 114 20 106 C14 108 8 104 8 96Z\" -->";
+    let dusty = dust.repeat(6) + "</svg>";
+    let found = hints("dusty", "_template", &[("drawing.svg", "</svg>", &dusty)]);
+    assert!(
+        found
+            .iter()
+            .any(|h| h.contains("6 of its paths are those of the example jalak")),
+        "{found:#?}"
     );
     let found = hints("raka2", "raka", &[]);
     assert!(
