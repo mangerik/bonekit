@@ -309,29 +309,33 @@ func _same(old: String, new: String) -> bool:
 	var ok := true
 	for id: String in CAST:
 		for file: String in FILES:
-			var a := FileAccess.get_file_as_string("%s/%s/%s" % [old, id, file]).split("\n")
-			var b := FileAccess.get_file_as_string("%s/%s/%s" % [new, id, file]).split("\n")
-			var off: PackedStringArray = []
-			var biggest := 0.0
-			var section := ""
-			if a.size() != b.size() or a.size() < 2:
-				off.append("  %d lines became %d" % [a.size(), b.size()])
-			for i in mini(a.size(), b.size()):
-				if a[i].begins_with("["):
-					section = a[i] + " "
-				if a[i] == b[i]:
-					continue
-				var gap := _gap(a[i], b[i])
-				biggest = maxf(biggest, gap)
-				if gap > 1.0:
-					off.append("  line %d %s\n    - %s\n    + %s" % [i + 1, section, a[i], b[i]])
-			print("%s  %s/%s%s" % ["FAIL" if off else "ok  ", id, file, "" if biggest == 0.0 else "  largest difference %.0f%% of what is allowed" % (biggest * 100.0)])
-			for line in off.slice(0, SHOWN):
-				print(line)
-			if off.size() > SHOWN:
-				print("  and %d more" % (off.size() - SHOWN))
-			ok = ok and off.is_empty()
+			ok = _same_file("%s/%s/%s" % [old, id, file], "%s/%s/%s" % [new, id, file], id + "/" + file) and ok
 	return ok
+
+
+func _same_file(old: String, new: String, label: String) -> bool:
+	var a := FileAccess.get_file_as_string(old).split("\n")
+	var b := FileAccess.get_file_as_string(new).split("\n")
+	var off: PackedStringArray = []
+	var biggest := 0.0
+	var section := ""
+	if a.size() != b.size() or a.size() < 2:
+		off.append("  %d lines became %d" % [a.size(), b.size()])
+	for i in mini(a.size(), b.size()):
+		if a[i].begins_with("["):
+			section = a[i] + " "
+		if a[i] == b[i]:
+			continue
+		var gap := _gap(a[i], b[i])
+		biggest = maxf(biggest, gap)
+		if gap > 1.0:
+			off.append("  line %d %s\n    - %s\n    + %s" % [i + 1, section, a[i], b[i]])
+	print("%s  %s%s" % ["FAIL" if off else "ok  ", label, "" if biggest == 0.0 else "  largest difference %.0f%% of what is allowed" % (biggest * 100.0)])
+	for line in off.slice(0, SHOWN):
+		print(line)
+	if off.size() > SHOWN:
+		print("  and %d more" % (off.size() - SHOWN))
+	return off.is_empty()
 
 
 ## How far two lines are apart, as a part of what is allowed. Words and whole numbers must be the same.

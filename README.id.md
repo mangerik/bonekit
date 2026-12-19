@@ -179,6 +179,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 | [docs/id/guide.md](docs/id/guide.md) | Panduan lengkap membuat dan memakai karakter |
 | [docs/id/features.md](docs/id/features.md) | Daftar semua fitur dan yang belum ada |
 | [docs/format.md](docs/format.md) | Format file karakter dan data karakter |
+| [docs/id/runtime-spec.md](docs/id/runtime-spec.md) | Perilaku karakter di dalam game, untuk runtime engine lain, beserta data ujinya |
 | [docs/PRD.md](docs/PRD.md) | Tujuan produk dan arah versi Rust |
 | [docs/plan.md](docs/plan.md) | Tahap pengembangan |
 

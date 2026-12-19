@@ -50,7 +50,7 @@ The editor has a Cargo workspace of its own, so the same three commands run once
 On Linux with Godot:
 
 ```sh
-tests/check.sh                # builds every character twice and drives it in Godot, ends in ALL OK
+tests/check.sh                # builds every character twice and drives it in Godot, ends in ALL OK; runs tests/runtime.sh
 git fetch origin tag prototype-v2
 tests/reference.sh            # makes the reference data again from that tag, ends in REFERENCE OK
 tests/compare.sh --pictures   # compares numbers and pictures with the reference, ends in RUST OK
@@ -65,6 +65,7 @@ The downloads for every system are built only for a version tag, or by hand: `gh
 
 - **The same input gives the same bytes, on every system.** Do not call `sin`, `cos`, `powf` and the like from the standard library; use the crate `libm`. Clippy refuses the others, see `clippy.toml`.
 - **The built examples are in git.** If your change alters what a character builds into, build it again and commit the result: `bonekit build characters/kirana -o godot/characters`. `tests/check.sh` fails while `godot/characters/` is old.
+- **Every runtime behaves alike.** [docs/runtime-spec.md](docs/runtime-spec.md) says what a character does in a game, and `tests/runtime/` holds what the addon makes of it. Who changes it on purpose changes the specification too, runs `tests/runtime.sh --write`, and commits what it writes.
 - **Godot and the editor move alike.** `crates/play` follows `vector_character.gd`. Change both in the same pull request, run `tests/play.sh`, and commit what it writes into `tests/play/`.
 - **The reference stays.** `tests/reference/` and the limits in [docs/acuan.md](docs/acuan.md) (Indonesian) say how close a character has to be to the prototype. A change that needs another reference or a wider limit has to say why, in its own pull request.
 

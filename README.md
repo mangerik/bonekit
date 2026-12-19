@@ -174,6 +174,7 @@ Two more stand on skeletons of their own:
 | [docs/guide.md](docs/guide.md) | The guide: making characters and using them |
 | [docs/features.md](docs/features.md) | Everything it can do, and what is missing |
 | [docs/format.md](docs/format.md) | The character file, for programs that read it (Indonesian) |
+| [docs/runtime-spec.md](docs/runtime-spec.md) | What a character does in a game, for runtimes of other engines, with test data |
 | [docs/PRD.md](docs/PRD.md), [docs/plan.md](docs/plan.md) | Goals and stages of the project (Indonesian) |
 | [docs/pengukuran.md](docs/pengukuran.md) | Measured speed and how to repeat it (Indonesian) |
 
