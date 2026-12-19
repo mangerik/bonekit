@@ -163,7 +163,16 @@ Agent bisa menggambar karakter dan membuat gerakannya. Semua yang perlu ia ketah
 | `bonekit check hero` | Setiap kesalahan dengan file, baris, dan apa yang benar, serta petunjuk tentang kelalaian. Dengan `--json` sebagai satu objek |
 | `bonekit look hero -o hero.png` | Setiap gerakan sebagai gambar, dan isinya dengan kata-kata |
 
-Ini berlaku untuk setiap agent yang bisa menjalankan perintah. Di folder buatan `bonekit new`, agent menemukan panduannya sendiri, karena kebanyakan agent membaca `AGENTS.md` di dalamnya. Makin baik sebuah agent melihat dan menggambar, makin baik karakternya; hasil agent yang tidak bisa melihat gambar perlu Anda lihat sendiri. Teks yang sama ada di [skills/bonekit](skills/bonekit/SKILL.md), dalam bentuk yang dikenal agent sebagai skill.
+Agent yang mengenal Model Context Protocol (MCP) juga bisa disambungkan, sehingga ia menemukan semua ini sendiri dan langsung melihat gambarnya. Di folder proyek Anda, dengan [programnya](#1-ambil-programnya) di `PATH`:
+
+| Program | Yang dilakukan |
+|---|---|
+| Claude Code | `claude mcp add bonekit -- bonekit mcp` |
+| opencode | `opencode mcp add bonekit -- bonekit mcp` |
+
+Lalu katakan apa yang Anda mau: *Buat karakter baru, seekor rubah bersyal.* Agent mendapat lima alat, `guide`, `new`, `check`, `look`, dan `build`. Alat itu hanya bekerja di folder ini, tidak memakai jaringan, dan tidak menjalankan program lain. `bonekit mcp --help` memuat bentuk yang dipakai banyak program lain.
+
+Tanpa MCP, cara ini berlaku untuk setiap agent yang bisa menjalankan perintah. Di folder buatan `bonekit new`, agent menemukan panduannya sendiri, karena kebanyakan agent membaca `AGENTS.md` di dalamnya. Makin baik sebuah agent melihat dan menggambar, makin baik karakternya; hasil agent yang tidak bisa melihat gambar perlu Anda lihat sendiri. Teks yang sama ada di [skills/bonekit](skills/bonekit/SKILL.md), dalam bentuk yang dikenal agent sebagai skill.
 
 ## Mengendalikan dari skrip
 

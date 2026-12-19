@@ -1,7 +1,9 @@
+mod bytes;
 mod guide;
 mod hints;
 mod letters;
 mod look;
+mod mcp;
 mod paint;
 #[cfg(test)]
 mod pictures;
@@ -33,6 +35,7 @@ Turns a character folder (drawing.svg and character.toml) into one character fil
   bonekit guide [<topic>]                  how to make a character that is worth looking at, for agents and for people.
                                            Topics: drawing, data, movement, example, game
   bonekit look examples -o <picture.png>   five finished characters, to see the finish that is expected
+  bonekit mcp [<project folder>]           connects an agent by the Model Context Protocol. bonekit mcp --help says how
   bonekit watch <folder>... [-o <place>]   builds, and builds again whenever a drawing or its data changes
   bonekit --version";
 
@@ -64,6 +67,14 @@ fn main() -> ExitCode {
         },
         ["guide"] => guide(None),
         ["guide", topic] => guide(Some(topic)),
+        ["mcp", "--help" | "-h"] => {
+            println!("{}", mcp::HELP);
+            ExitCode::SUCCESS
+        }
+        ["mcp"] => mcp::serve(None).unwrap_or_else(|text| wrong(&text)),
+        ["mcp", folder] if are_folders(&[folder]) => {
+            mcp::serve(Some(folder)).unwrap_or_else(|text| wrong(&text))
+        }
         ["--version" | "-V"] => {
             println!("bonekit {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
@@ -116,8 +127,13 @@ fn each(folders: &[&str], step: impl Fn(&Path) -> bool) -> ExitCode {
     }
 }
 
-fn compile(folder: &Path) -> Option<Character> {
+fn compile(folder: &Path) -> Result<Character, Vec<Problem>> {
     bonekit_core::compile_folder(folder)
+}
+
+/// Prints every mistake.
+fn compile_or_tell(folder: &Path) -> Option<Character> {
+    compile(folder)
         .map_err(|problems| {
             for p in &problems {
                 eprintln!("error: {p}");
@@ -143,7 +159,7 @@ struct Report {
 impl Report {
     /// Writes the character file if there is a place for it.
     fn add(&mut self, folder: &Path, out: Option<&Path>) {
-        let built = match bonekit_core::compile_folder(folder) {
+        let built = match compile(folder) {
             Ok(built) => built,
             Err(problems) => return self.problems.extend(problems),
         };
@@ -159,6 +175,11 @@ impl Report {
         }
         self.hints
             .extend(hints::find(folder, &built, &player(&built)));
+        self.ok = self.problems.is_empty();
+    }
+
+    fn json(&self) -> String {
+        serde_json::to_string_pretty(self).expect("it holds only text and numbers")
     }
 }
 
@@ -167,9 +188,7 @@ fn in_json(folders: &[&str], out: impl Fn(&Path) -> Option<PathBuf>) -> ExitCode
     for folder in folders.iter().map(Path::new) {
         report.add(folder, out(folder).as_deref());
     }
-    report.ok = report.problems.is_empty();
-    let text = serde_json::to_string_pretty(&report).expect("it holds only text and numbers");
-    println!("{text}");
+    println!("{}", report.json());
     ExitCode::from(u8::from(!report.ok))
 }
 
@@ -179,7 +198,7 @@ fn player(built: &Character) -> bonekit_play::Character {
 }
 
 fn check(folder: &Path) -> bool {
-    let Some(c) = compile(folder) else {
+    let Some(c) = compile_or_tell(folder) else {
         return false;
     };
     println!(
@@ -196,7 +215,7 @@ fn check(folder: &Path) -> bool {
 
 fn build(folder: &Path, out: Option<&Path>) -> bool {
     let start = Instant::now();
-    let Some(c) = compile(folder) else {
+    let Some(c) = compile_or_tell(folder) else {
         return false;
     };
     let out = target(folder, out);
@@ -218,7 +237,7 @@ fn build(folder: &Path, out: Option<&Path>) -> bool {
 
 fn guide(topic: Option<&str>) -> ExitCode {
     let Some(text) = guide::guide(topic) else {
-        return wrong("guide knows the topics drawing, data, movement, example and game");
+        return wrong(guide::NO_SUCH_TOPIC);
     };
     // Whoever reads only the first lines, as `head` does, closes the door early. That is no mistake.
     let _ = std::io::stdout().write_all(text.as_bytes());
@@ -226,14 +245,14 @@ fn guide(topic: Option<&str>) -> ExitCode {
 }
 
 fn look(order: &Order) -> ExitCode {
-    if order.folder == Path::new("examples") && !order.folder.exists() {
+    if guide::are_examples(order.folder) {
         print!("{}", guide::ABOUT_EXAMPLES);
         return match order.out {
             Some(out) => save(out, guide::EXAMPLES),
             None => ExitCode::SUCCESS,
         };
     }
-    let Some(built) = compile(order.folder) else {
+    let Some(built) = compile_or_tell(order.folder) else {
         return ExitCode::FAILURE;
     };
     let seen = match look::look(&player(&built), built.origin, order) {
@@ -278,16 +297,8 @@ After each change run `bonekit check` on this folder, then `bonekit look` with `
 ";
 
 fn new(folder: &Path) -> ExitCode {
-    let name = folder.file_name().unwrap_or_default().to_string_lossy();
-    let fits = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
-    if name.is_empty() || !name.chars().all(fits) {
-        eprintln!(
-            "error: \"{name}\": use only letters, digits, _ and - in the name of a character"
-        );
-        return ExitCode::FAILURE;
-    }
-    if let Err(e) = write_template(folder) {
-        eprintln!("error: {}: cannot be made: {e}", folder.display());
+    if let Err(text) = make(folder) {
+        eprintln!("error: {text}");
         return ExitCode::FAILURE;
     }
     let place = folder.display();
@@ -295,6 +306,17 @@ fn new(folder: &Path) -> ExitCode {
     println!("next: bonekit build {place} -o <folder of characters in your Godot project>");
     println!("how a good one is made, for agents and for people: bonekit guide");
     ExitCode::SUCCESS
+}
+
+fn make(folder: &Path) -> Result<(), String> {
+    let name = folder.file_name().unwrap_or_default().to_string_lossy();
+    let fits = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+    if name.is_empty() || !name.chars().all(fits) {
+        return Err(format!(
+            "\"{name}\": use only letters, digits, _ and - in the name of a character"
+        ));
+    }
+    write_template(folder).map_err(|e| format!("{}: cannot be made: {e}", folder.display()))
 }
 
 fn write_template(folder: &Path) -> std::io::Result<()> {

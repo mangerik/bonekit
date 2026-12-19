@@ -18,6 +18,8 @@ on:
       - godot/characters/**
       - tests/drawings/**
       - tests/look.txt
+      - tests/mcp.sh
+      - tests/mcp/**
       - "!**/*.md"
       # `bonekit guide` prints them.
       - docs/guide.md
@@ -53,3 +55,11 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      # What it tests is the same on every system, and cargo test speaks to the server on each of them.
+      - uses: actions/setup-node@v6
+        if: runner.os == 'Linux'
+        with:
+          node-version: 24
+      - name: Let the official clients talk to the server
+        if: runner.os == 'Linux'
+        run: tests/mcp.sh

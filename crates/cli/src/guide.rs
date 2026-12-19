@@ -1,7 +1,9 @@
 //! `bonekit guide`: how to make a character, for agents and for people. skills/bonekit/SKILL.md has the way of working.
 //! What has to be looked up is cut out of docs/guide.md, so that nothing is written down twice.
 
-const SKILL: &str = include_str!("../../../skills/bonekit/SKILL.md");
+use std::path::Path;
+
+pub const SKILL: &str = include_str!("../../../skills/bonekit/SKILL.md");
 const GUIDE: &str = include_str!("../../../docs/guide.md");
 /// Five finished characters, see tools/examples.sh.
 pub const EXAMPLES: &[u8] = include_bytes!("../../../skills/bonekit/examples.png");
@@ -21,6 +23,23 @@ const TOPICS: [(&str, &str, &str); 4] = [
     ("movement", "### Clips", "## Putting it into a game"),
     ("game", "## Putting it into a game", "## Checking"),
 ];
+
+pub const NO_SUCH_TOPIC: &str = "guide knows the topics drawing, data, movement, example and game";
+
+pub fn topics() -> impl Iterator<Item = &'static str> {
+    TOPICS.iter().map(|t| t.0).chain(["example"])
+}
+
+/// Whether `bonekit look` is asked for the five characters, and not for a folder that happens to have this name.
+pub fn are_examples(folder: &Path) -> bool {
+    folder == Path::new("examples") && !folder.exists()
+}
+
+/// Name and value of every line at the top of the skill.
+pub fn head() -> impl Iterator<Item = (&'static str, &'static str)> {
+    let head = SKILL.split("---\n").nth(1).unwrap_or_default();
+    head.lines().filter_map(|line| line.split_once(": "))
+}
 
 /// Without a topic the way of working. None if there is no such topic.
 pub fn guide(topic: Option<&str>) -> Option<String> {
@@ -144,18 +163,13 @@ mod tests {
     /// https://agentskills.io/specification
     #[test]
     fn the_skill_has_the_standard_form() {
-        let head = SKILL
-            .strip_prefix("---\n")
-            .unwrap()
-            .split("\n---\n")
-            .next()
-            .unwrap();
+        assert!(SKILL.starts_with("---\n"));
         let field = |name: &str| {
-            let line = head.lines().find_map(|l| l.strip_prefix(name));
-            line.unwrap_or_else(|| panic!("no {name}")).trim()
+            let line = head().find(|(n, _)| *n == name);
+            line.unwrap_or_else(|| panic!("no {name}")).1
         };
-        assert_eq!(field("name:"), "bonekit");
-        assert!((1..=1024).contains(&field("description:").len()));
+        assert_eq!(field("name"), "bonekit");
+        assert!((1..=1024).contains(&field("description").len()));
         // A longer one would not be read to its end.
         let words = way_of_working().split_whitespace().count();
         assert!(words <= 1000, "{words} words");
@@ -187,7 +201,7 @@ mod tests {
         }
         assert!(seen > 8);
         // Every topic is named somewhere, or nobody would find it.
-        for topic in TOPICS.iter().map(|t| t.0).chain(["example"]) {
+        for topic in topics() {
             let command = format!("bonekit guide {topic}");
             assert!(code().any(|c| c == command), "{topic} is not named");
         }

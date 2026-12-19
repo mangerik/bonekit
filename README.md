@@ -144,7 +144,16 @@ An agent can draw a character and give it its movements. Everything it has to kn
 | `bonekit check hero` | Every mistake with its file, its line and what would be right, and hints about oversights. With `--json` as one object |
 | `bonekit look hero -o hero.png` | Every movement as a picture, and the same in words |
 
-It works with every agent that can run a command. In a folder made by `bonekit new` the agent finds the way to the guide by itself, because most agents read the `AGENTS.md` in it. The better an agent sees and draws, the better the character; one that cannot see pictures needs you to look at the result. The same text is in [skills/bonekit](skills/bonekit/SKILL.md), in the form that agents know as a skill.
+Agents that speak the Model Context Protocol (MCP) can also be connected, so that they find all of this by themselves and see the pictures at once. In the folder of your project, with [the program](#1-get-the-program) in your `PATH`:
+
+| Program | What to do |
+|---|---|
+| Claude Code | `claude mcp add bonekit -- bonekit mcp` |
+| opencode | `opencode mcp add bonekit -- bonekit mcp` |
+
+Then say what you want: *Make a new character, a fox with a scarf.* The agent gets five tools, `guide`, `new`, `check`, `look` and `build`. They work in this folder only, use no network and start no other program. `bonekit mcp --help` has the form that many other programs use.
+
+Without MCP it works with every agent that can run a command. In a folder made by `bonekit new` the agent finds the way to the guide by itself, because most agents read the `AGENTS.md` in it. The better an agent sees and draws, the better the character; one that cannot see pictures needs you to look at the result. The same text is in [skills/bonekit](skills/bonekit/SKILL.md), in the form that agents know as a skill.
 
 ## Control it from a script
 

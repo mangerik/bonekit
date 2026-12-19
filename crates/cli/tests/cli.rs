@@ -1,4 +1,5 @@
 //! Runs the program itself on the smallest example and on broken copies of it.
+#![allow(clippy::disallowed_types)]
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read};

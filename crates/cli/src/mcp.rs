@@ -1,0 +1,551 @@
+//! `bonekit mcp`: the commands of this program for agents that speak the Model Context Protocol, one message per line on
+//! stdin and stdout. Written by hand, because only a few methods are needed, see docs/agent-design.md.
+//!
+//! It reads and writes in one project folder, asks nobody anything and starts nothing. clippy.toml holds the last two.
+
+use std::io::{BufRead, Write};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use serde::Deserialize;
+use serde_json::{Map, Value, json};
+
+use crate::look::{self, Order};
+use crate::{Report, bytes, compile, guide, player};
+
+/// Has no handshake: every request says which revision it speaks.
+const MODERN: &str = "2026-07-28";
+/// Begin with `initialize`. The newest first, which is the answer to a revision that nobody knows.
+const OLDER: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
+const CLIENT_KEY: &str = "io.modelcontextprotocol/clientCapabilities";
+const SERVER_KEY: &str = "io.modelcontextprotocol/serverInfo";
+
+const INVALID: i64 = -32602;
+
+/// What an agent reads unasked. Some programs cut it off, so the first sentences count.
+const INSTRUCTIONS: &str = "\
+Bonekit makes vector game characters that move, from two text files in a folder: drawing.svg and character.toml. You \
+write both with your own file tools; these tools check them and show you the result.
+
+Call `guide` first, without a topic, and follow it. It says how a good character is drawn and animated, step by step. \
+Then `new` to begin, `check` after each change until it finds no mistakes and no hints, and `look` after each change \
+that can be seen. Look at every movement before you say that you are done. `build` writes the file for the game.
+
+Every folder is a path inside the project. Where the guide names a command such as `bonekit look hero --clip attack`, \
+call the tool of that name with the same words: folder hero, clip attack. The picture comes back with the answer, so \
+there is no -o.";
+
+pub const HELP: &str = "\
+bonekit mcp [<project folder>]
+
+Connects an agent by the Model Context Protocol (MCP) over stdin and stdout. The agent gets five tools: guide, new,
+check, look and build. They work in one folder, the one named here or else the one it is started in, and in nothing
+else. You do not start it yourself; the program in which the agent runs does.
+
+Claude Code, in the folder of your project:
+
+  claude mcp add bonekit -- bonekit mcp
+
+opencode, in the same place:
+
+  opencode mcp add bonekit -- bonekit mcp
+
+Many other programs have a file with this form. If yours starts servers somewhere else, name the project as here:
+
+  { \"mcpServers\": { \"bonekit\": { \"command\": \"bonekit\", \"args\": [\"mcp\", \"/path/to/project\"] } } }
+
+An agent that can run commands needs none of this: let it begin with `bonekit guide`.";
+
+pub fn serve(folder: Option<&str>) -> Result<ExitCode, String> {
+    let root = project(Path::new(folder.unwrap_or(".")))?;
+    // Everything from here on is named as seen from the project.
+    std::env::set_current_dir(&root).map_err(|e| format!("{}: {e}", root.display()))?;
+    let mut server = Server { root, older: false };
+    let (mut input, mut line) = (std::io::stdin().lock(), vec![]);
+    loop {
+        line.clear();
+        // The end of the input is how a client says goodbye.
+        if input.read_until(b'\n', &mut line).map_or(true, |n| n == 0) {
+            return Ok(ExitCode::SUCCESS);
+        }
+        if line.trim_ascii().is_empty() {
+            continue;
+        }
+        if let Some(answer) = server.read(&line) {
+            let mut out = std::io::stdout().lock();
+            if writeln!(out, "{answer}")
+                .and_then(|()| out.flush())
+                .is_err()
+            {
+                return Ok(ExitCode::SUCCESS);
+            }
+        }
+    }
+}
+
+/// The folder to work in. Some programs start their servers in the home folder or at the top of the disk, and an agent
+/// has no business with all of that.
+fn project(folder: &Path) -> Result<PathBuf, String> {
+    let root = folder
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", folder.display()))?;
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
+    let home = home.and_then(|h| Path::new(&h).canonicalize().ok());
+    if !root.is_dir() {
+        return Err(format!("{} is no folder", root.display()));
+    }
+    if root.parent().is_none() || home.is_some_and(|home| home.starts_with(&root)) {
+        return Err(format!(
+            "bonekit mcp works in the folder of one project, and {} is more than that. Name the project: bonekit mcp <folder>",
+            root.display()
+        ));
+    }
+    Ok(root)
+}
+
+struct Server {
+    root: PathBuf,
+    /// The client began with `initialize`.
+    older: bool,
+}
+
+struct Fault {
+    code: i64,
+    text: String,
+    data: Value,
+}
+
+fn fault(code: i64, text: impl Into<String>) -> Fault {
+    let (text, data) = (text.into(), Value::Null);
+    Fault { code, text, data }
+}
+
+impl Server {
+    /// The answer to one line. None if there is nothing to answer.
+    fn read(&mut self, line: &[u8]) -> Option<Value> {
+        let Ok(message) = serde_json::from_slice::<Value>(line) else {
+            return Some(failed(None, fault(-32700, "this line is no JSON")));
+        };
+        match message {
+            // Only the revision 2025-03-26 sends several at once.
+            Value::Array(all) if !all.is_empty() => {
+                let answers: Vec<Value> = all.iter().filter_map(|one| self.message(one)).collect();
+                (!answers.is_empty()).then(|| answers.into())
+            }
+            one => self.message(&one),
+        }
+    }
+
+    fn message(&mut self, message: &Value) -> Option<Value> {
+        let id = message
+            .get("id")
+            .filter(|id| id.is_string() || id.is_number());
+        let Some(method) = message.get("method").and_then(Value::as_str) else {
+            // An answer to a question that was never asked needs none itself.
+            let answer = message.get("result").or(message.get("error")).is_some();
+            let wrong = || failed(id, fault(-32600, "this is no request"));
+            return (!answer).then(wrong);
+        };
+        // Without an id it is a notification, and these are never answered.
+        message.get("id")?;
+        let Some(id) = id else {
+            return Some(failed(
+                None,
+                fault(-32600, "an id has to be a text or a number"),
+            ));
+        };
+        let none = Map::new();
+        let params = message
+            .get("params")
+            .and_then(Value::as_object)
+            .unwrap_or(&none);
+        let meta = params
+            .get("_meta")
+            .and_then(Value::as_object)
+            .unwrap_or(&none);
+        let result = self.era(method, meta).and_then(|modern| {
+            let mut result = self.answer(method, params)?;
+            if modern {
+                let fields = result.as_object_mut().expect("every result is an object");
+                fields.insert("resultType".into(), "complete".into());
+                fields.insert("_meta".into(), json!({ SERVER_KEY: about() }));
+                // What a client may keep: it changes only with the program, which then starts anew.
+                if method != "tools/call" && method != "ping" {
+                    fields.insert("ttlMs".into(), 3_600_000.into());
+                    fields.insert("cacheScope".into(), "public".into());
+                }
+            }
+            Ok(result)
+        });
+        Some(match result {
+            Ok(result) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
+            Err(fault) => failed(Some(id), fault),
+        })
+    }
+
+    /// Whether the request is of the revision without a handshake.
+    fn era(&mut self, method: &str, meta: &Map<String, Value>) -> Result<bool, Fault> {
+        if method == "initialize" {
+            self.older = true;
+            return Ok(false);
+        }
+        match meta.get(VERSION_KEY).map(Value::as_str) {
+            Some(Some(MODERN)) if meta.get(CLIENT_KEY).is_some_and(Value::is_object) => Ok(true),
+            Some(Some(MODERN)) => Err(fault(INVALID, format!("_meta needs {CLIENT_KEY}"))),
+            Some(version) => Err(Fault {
+                data: json!({ "supported": [MODERN], "requested": version }),
+                ..fault(-32022, "Unsupported protocol version")
+            }),
+            None if self.older || method == "ping" => Ok(false),
+            None => Err(fault(
+                INVALID,
+                format!("_meta needs {VERSION_KEY}, or begin with initialize"),
+            )),
+        }
+    }
+
+    fn answer(&self, method: &str, params: &Map<String, Value>) -> Result<Value, Fault> {
+        let text = |name: &str| params.get(name).and_then(Value::as_str);
+        match method {
+            "initialize" => {
+                let asked = text("protocolVersion");
+                let version = OLDER.into_iter().find(|v| asked == Some(v));
+                Ok(json!({
+                    "protocolVersion": version.unwrap_or(OLDER[0]),
+                    "capabilities": abilities(),
+                    "serverInfo": about(),
+                    "instructions": INSTRUCTIONS,
+                }))
+            }
+            "server/discover" => Ok(json!({
+                "supportedVersions": [MODERN],
+                "capabilities": abilities(),
+                "instructions": INSTRUCTIONS,
+            })),
+            "ping" => Ok(json!({})),
+            "tools/list" => Ok(json!({ "tools": tools() })),
+            "tools/call" => {
+                let name = text("name").ok_or_else(|| fault(INVALID, "tools/call needs a name"))?;
+                let given = params.get("arguments").filter(|a| !a.is_null());
+                self.call(name, given.cloned().unwrap_or(json!({})))
+            }
+            "resources/list" => {
+                let one = |f: &File| json!({ "uri": f.uri, "name": f.name, "mimeType": f.kind, "size": f.bytes.len() });
+                Ok(json!({ "resources": SKILL.iter().map(one).collect::<Vec<_>>() }))
+            }
+            "resources/templates/list" => Ok(json!({ "resourceTemplates": [] })),
+            "resources/read" => {
+                let uri = text("uri").unwrap_or_default();
+                let file = SKILL
+                    .iter()
+                    .find(|f| f.uri == uri)
+                    .ok_or_else(|| lost(uri))?;
+                let (key, value) = match std::str::from_utf8(file.bytes) {
+                    Ok(text) => ("text", text.to_string()),
+                    Err(_) => ("blob", bytes::base64(file.bytes)),
+                };
+                let content = json!({ "uri": uri, "mimeType": file.kind, key: value });
+                Ok(json!({ "contents": [content] }))
+            }
+            "skills/list" => Ok(json!({ "skills": [skill()] })),
+            "skills/get" if text("uri") == Some(SKILL[0].uri) => Ok(json!({ "skill": skill() })),
+            "skills/get" => Err(lost(text("uri").unwrap_or_default())),
+            _ => Err(fault(-32601, format!("there is no method \"{method}\""))),
+        }
+    }
+
+    /// Mistakes go back as a result, so that the model reads them and not only the program around it.
+    fn call(&self, name: &str, given: Value) -> Result<Value, Fault> {
+        let run: fn(&Server, Value) -> Result<Value, String> = match name {
+            "guide" => Server::guide,
+            "new" => Server::begin,
+            "check" => Server::check,
+            "look" => Server::look,
+            "build" => Server::build,
+            _ => return Err(fault(INVALID, format!("Unknown tool: {name}"))),
+        };
+        let done = catch_unwind(AssertUnwindSafe(|| run(self, given)));
+        let done = done.unwrap_or_else(|_| {
+            Err("this is a fault of bonekit itself, not of your files. Try something else".into())
+        });
+        Ok(done.unwrap_or_else(|text| said(&format!("error: {text}"), true)))
+    }
+
+    fn guide(&self, given: Value) -> Result<Value, String> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Ask {
+            topic: Option<String>,
+        }
+        let ask: Ask = read(given)?;
+        let text = guide::guide(ask.topic.as_deref()).ok_or(guide::NO_SUCH_TOPIC)?;
+        Ok(said(&text, false))
+    }
+
+    fn begin(&self, given: Value) -> Result<Value, String> {
+        let ask: Folder = read(given)?;
+        let folder = self.inside(&ask.folder)?;
+        crate::make(&folder)?;
+        Ok(said(
+            &format!(
+                "made {0}: drawing.svg is the character, character.toml its joints and movements. It moves already: look at {0}",
+                folder.display()
+            ),
+            false,
+        ))
+    }
+
+    fn check(&self, given: Value) -> Result<Value, String> {
+        let ask: Folder = read(given)?;
+        Ok(reported(&self.character(&ask.folder)?, None))
+    }
+
+    fn build(&self, given: Value) -> Result<Value, String> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Ask {
+            folder: String,
+            into: Option<String>,
+        }
+        let ask: Ask = read(given)?;
+        let folder = self.character(&ask.folder)?;
+        let out = crate::target(&folder, ask.into.as_deref().map(Path::new));
+        let out = self.inside(&out.to_string_lossy())?;
+        // It is written beside its place first.
+        self.inside(&format!("{}.draft", out.display()))?;
+        Ok(reported(&folder, Some(&out)))
+    }
+
+    fn look(&self, given: Value) -> Result<Value, String> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Ask {
+            folder: String,
+            clip: Option<String>,
+            moments: Option<u32>,
+            size: Option<u32>,
+            #[serde(default)]
+            joints: bool,
+            #[serde(default)]
+            left: bool,
+        }
+        let ask: Ask = read(given)?;
+        if guide::are_examples(Path::new(&ask.folder)) {
+            return Ok(shown(guide::ABOUT_EXAMPLES, guide::EXAMPLES));
+        }
+        let folder = self.character(&ask.folder)?.display().to_string();
+        let [moments, size] = [ask.moments, ask.size].map(|n| n.map(|n| n.to_string()));
+        // The same words as in a terminal, so both are understood in the same way. The picture is painted, not written.
+        let mut words = vec![&folder[..], "-o", "picture.png"];
+        for (name, value) in [
+            ("--clip", &ask.clip),
+            ("--moments", &moments),
+            ("--size", &size),
+        ] {
+            if let Some(value) = value {
+                words.extend([name, value]);
+            }
+        }
+        words.extend(ask.joints.then_some("--joints"));
+        words.extend(ask.left.then_some("--left"));
+        let order = Order::read(&words)?;
+        let built = compile(order.folder).map_err(|problems| {
+            let lines = problems.iter().map(|p| format!("{p}\nerror: "));
+            let all = lines.collect::<String>();
+            all.trim_end_matches("\nerror: ").to_string()
+        })?;
+        let seen = look::look(&player(&built), built.origin, &order)?;
+        Ok(shown(&seen.words, &seen.png.unwrap_or_default()))
+    }
+
+    /// The folder of a character whose two files lie in the project too, and not behind a link that leads out.
+    fn character(&self, folder: &str) -> Result<PathBuf, String> {
+        let folder = self.inside(folder)?;
+        for file in ["drawing.svg", "character.toml"] {
+            self.inside(&folder.join(file).to_string_lossy())?;
+        }
+        Ok(folder)
+    }
+
+    /// A path as seen from the project, with every link in it followed. Refused if it leads out.
+    fn inside(&self, path: &str) -> Result<PathBuf, String> {
+        let outside = || {
+            format!(
+                "\"{path}\" lies outside the project, which is {}",
+                self.root.display()
+            )
+        };
+        let whole = self.root.join(path);
+        // What does not exist yet has no links to follow. Its nearest folder that does exist decides.
+        let (mut there, mut missing) = (whole.as_path(), vec![]);
+        let real = loop {
+            match there.canonicalize() {
+                Ok(real) => break real,
+                // A link to nothing: whatever is made there would be made where it points.
+                Err(_) if there.symlink_metadata().is_ok() => return Err(outside()),
+                Err(_) => {
+                    // There is no name if it ends in "..".
+                    missing.push(there.file_name().ok_or_else(outside)?);
+                    there = there.parent().ok_or_else(outside)?;
+                }
+            }
+        };
+        let within = real.strip_prefix(&self.root).map_err(|_| outside())?;
+        let within: PathBuf = within.iter().chain(missing.into_iter().rev()).collect();
+        match within.as_os_str().is_empty() {
+            true => Ok(".".into()),
+            false => Ok(within),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Folder {
+    folder: String,
+}
+
+fn read<T: serde::de::DeserializeOwned>(given: Value) -> Result<T, String> {
+    serde_json::from_value(given).map_err(|e| e.to_string().replace('`', "\""))
+}
+
+fn failed(id: Option<&Value>, fault: Fault) -> Value {
+    let mut error = json!({ "code": fault.code, "message": fault.text });
+    if !fault.data.is_null() {
+        error["data"] = fault.data;
+    }
+    let mut out = json!({ "jsonrpc": "2.0", "error": error });
+    if let Some(id) = id {
+        out["id"] = id.clone();
+    }
+    out
+}
+
+fn lost(uri: &str) -> Fault {
+    Fault {
+        data: json!({ "uri": uri }),
+        ..fault(INVALID, "Resource not found")
+    }
+}
+
+fn said(text: &str, wrong: bool) -> Value {
+    json!({ "content": [{ "type": "text", "text": text }], "isError": wrong })
+}
+
+fn shown(text: &str, png: &[u8]) -> Value {
+    let picture = json!({ "type": "image", "data": bytes::base64(png), "mimeType": "image/png" });
+    json!({ "content": [{ "type": "text", "text": text }, picture], "isError": false })
+}
+
+/// The same object as `--json`, as text and as data.
+fn reported(folder: &Path, out: Option<&Path>) -> Value {
+    let mut report = Report::default();
+    report.add(folder, out);
+    let mut result = said(&report.json(), !report.problems.is_empty());
+    result["structuredContent"] =
+        serde_json::to_value(&report).expect("it holds only text and numbers");
+    result
+}
+
+fn about() -> Value {
+    json!({ "name": "bonekit", "version": env!("CARGO_PKG_VERSION") })
+}
+
+fn abilities() -> Value {
+    json!({ "tools": {}, "resources": {}, "extensions": { "io.modelcontextprotocol/skills": {} } })
+}
+
+fn tools() -> Value {
+    let folder = json!({ "type": "string", "description": "Folder of the character, as a path inside the project" });
+    let tool = |name, text, properties: Value, required: &[&str], hints: Value| {
+        json!({
+            "name": name,
+            "description": text,
+            "inputSchema": { "type": "object", "properties": properties, "required": required, "additionalProperties": false },
+            "annotations": hints,
+        })
+    };
+    let topics: Vec<_> = guide::topics().collect();
+    let reads = json!({ "readOnlyHint": true, "openWorldHint": false });
+    json!([
+        tool(
+            "guide",
+            "How to make a character. Without a topic: the way of working and the style. Call this first, before you draw or change anything.",
+            json!({ "topic": { "type": "string", "enum": topics, "description": "Rules to look up" } }),
+            &[],
+            reads.clone(),
+        ),
+        tool(
+            "new",
+            "Makes a folder with a small character on two legs that already has every movement. Never changes a folder that exists.",
+            json!({ "folder": folder }),
+            &["folder"],
+            json!({ "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }),
+        ),
+        tool(
+            "check",
+            "Finds every mistake in both files, with its line and what would be right, and hints about oversights. Writes nothing.",
+            json!({ "folder": folder }),
+            &["folder"],
+            reads.clone(),
+        ),
+        tool(
+            "look",
+            "Shows the character as a game draws it, as a picture and in words. Without clip: as drawn, and every clip once. With clip: that one moment by moment. The folder \"examples\" shows the finish that is expected.",
+            json!({
+                "folder": folder,
+                "clip": { "type": "string", "description": "Name of a clip, such as walk or attack" },
+                "moments": { "type": "integer", "minimum": 1, "maximum": 50, "description": "How many moments of the clip, 8 without it. 1 shows the most telling one" },
+                "size": { "type": "integer", "minimum": 100, "maximum": 1000, "description": "Px of each moment, 320 without it. 900 with moments 1 to judge the face" },
+                "joints": { "type": "boolean", "description": "Names every joint, adds a ruler in the units of the drawing, and gives the places as numbers" },
+                "left": { "type": "boolean", "description": "Facing left" },
+            }),
+            &["folder"],
+            reads,
+        ),
+        tool(
+            "build",
+            "Writes <name>.bonekit, the file that a game loads. Replaces an older one.",
+            json!({ "folder": folder, "into": { "type": "string", "description": "Folder of the project for the file. Without it, the folder of the character" } }),
+            &["folder"],
+            json!({ "readOnlyHint": false, "idempotentHint": true, "openWorldHint": false }),
+        ),
+    ])
+}
+
+struct File {
+    uri: &'static str,
+    name: &'static str,
+    kind: &'static str,
+    bytes: &'static [u8],
+}
+
+/// The skill for programs that know the skills extension (SEP-2640). The same text as the tool `guide` gives.
+const SKILL: [File; 2] = [
+    File {
+        uri: "skill://bonekit/SKILL.md",
+        name: "SKILL.md",
+        kind: "text/markdown",
+        bytes: guide::SKILL.as_bytes(),
+    },
+    File {
+        uri: "skill://bonekit/examples.png",
+        name: "examples.png",
+        kind: "image/png",
+        bytes: guide::EXAMPLES,
+    },
+];
+
+fn skill() -> Value {
+    let one = |f: &File| {
+        let digest = format!("sha256:{}", bytes::sha256(f.bytes));
+        json!({ "uri": f.uri, "digest": digest, "size": f.bytes.len() })
+    };
+    json!({
+        "uri": SKILL[0].uri,
+        "frontmatter": guide::head().collect::<std::collections::BTreeMap<_, _>>(),
+        "resources": SKILL.iter().map(one).collect::<Vec<_>>(),
+    })
+}

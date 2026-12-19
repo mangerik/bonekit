@@ -28,6 +28,7 @@ bonekit build hero villain -o mygame/characters   # several at once
 bonekit watch hero -o mygame/characters           # builds again whenever the drawing or the data is saved
 bonekit look hero -o hero.png                     # every movement as one picture, without Godot
 bonekit guide                                     # how to make a good character, for agents and for people
+bonekit mcp                                       # connects an agent, see With an AI agent
 ```
 
 `-o` takes a folder, or a file name that ends in `.bonekit`. Without it, the result goes into the folder of the character. The character gets its name from that folder.
@@ -99,6 +100,12 @@ It also says in words what the picture shows: whether the character stands on th
 Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, the style of the examples, and five topics to look up: `drawing`, `data`, `movement` and `game`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, so that it sees the finish that is expected.
 
 `bonekit new` puts an `AGENTS.md` into the new folder. Most agents read a file of that name by themselves, and these four lines send them to the guide. The build does not look at it; delete it if you like.
+
+**Connecting it.** An agent that speaks the Model Context Protocol can be given five tools instead: `guide`, `new`, `check`, `look` and `build`. They do what the commands of these names do, and `look` hands over the picture itself. The [README](../README.md#with-an-ai-agent) says what to enter for Claude Code and opencode, and `bonekit mcp --help` has the form that many other programs use.
+
+- The tools work in one folder and nowhere else: the one in which the server starts, or the one you name, `bonekit mcp /path/to/project`. Paths and links that lead out are refused. A whole home folder is refused too.
+- They use no network and start no other program. They read `drawing.svg` and `character.toml`, and write only new character folders and `.bonekit` files.
+- The agent writes the two files with its own tools. One that cannot write files needs another program around it.
 
 You can work on the same character meanwhile. The [editor](#the-editor) shows every change of the agent within a moment.
 

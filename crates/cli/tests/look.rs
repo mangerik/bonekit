@@ -2,6 +2,7 @@
 //! every picture. That the pictures are right is for tests/pictures.sh, which holds them against Godot.
 //!
 //! After a change that is meant, also of an example character: BONEKIT_WRITE=1 cargo test -p bonekit-cli --test look
+#![allow(clippy::disallowed_types)]
 
 use std::fmt::Write;
 use std::path::{Path, PathBuf};

@@ -1,0 +1,541 @@
+//! Starts `bonekit mcp` and speaks to it as clients do: those of today, which say with every request what they are, and
+//! older ones, which begin with a handshake. tests/mcp.sh lets the official clients do the same.
+#![allow(clippy::disallowed_types)]
+
+use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+
+use serde_json::{Value, json};
+
+/// An empty folder of its own for each test, with a project in it and something beside the project.
+fn scratch(name: &str) -> PathBuf {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("mcp-{name}"));
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(folder.join("project")).unwrap();
+    folder.canonicalize().unwrap()
+}
+
+struct Talk {
+    program: Child,
+    to: Option<ChildStdin>,
+    from: BufReader<ChildStdout>,
+    modern: bool,
+    asked: u64,
+}
+
+impl Talk {
+    fn start(project: &Path, modern: bool) -> Talk {
+        let mut program = Command::new(env!("CARGO_BIN_EXE_bonekit"))
+            .arg("mcp")
+            .current_dir(project)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let to = program.stdin.take();
+        let from = BufReader::new(program.stdout.take().unwrap());
+        let mut talk = Talk {
+            program,
+            to,
+            from,
+            modern,
+            asked: 0,
+        };
+        if !modern {
+            let hello = json!({ "protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": { "name": "test", "version": "1" } });
+            talk.ask("initialize", hello);
+            talk.write(
+                &json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }).to_string(),
+            );
+        }
+        talk
+    }
+
+    fn write(&mut self, line: &str) {
+        writeln!(self.to.as_mut().unwrap(), "{line}").unwrap();
+    }
+
+    fn read(&mut self) -> Value {
+        let mut line = String::new();
+        self.from.read_line(&mut line).unwrap();
+        serde_json::from_str(&line).unwrap_or_else(|e| panic!("{e}: {line:?}"))
+    }
+
+    /// The whole answer, checked to be one to this question.
+    fn ask(&mut self, method: &str, mut params: Value) -> Value {
+        self.asked += 1;
+        if self.modern {
+            params["_meta"] = json!({
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {},
+            });
+        }
+        let question =
+            json!({ "jsonrpc": "2.0", "id": self.asked, "method": method, "params": params });
+        self.write(&question.to_string());
+        let answer = self.read();
+        assert_eq!(
+            (&answer["jsonrpc"], &answer["id"]),
+            (&json!("2.0"), &json!(self.asked))
+        );
+        answer
+    }
+
+    /// Whether a tool worked, the text it gave, and the whole result.
+    fn call(&mut self, tool: &str, arguments: Value) -> (bool, String, Value) {
+        let answer = self.ask(
+            "tools/call",
+            json!({ "name": tool, "arguments": arguments }),
+        );
+        let result = answer["result"].clone();
+        let text = result["content"][0]["text"].as_str();
+        let text = text.unwrap_or_else(|| panic!("{answer}")).to_string();
+        (result["isError"] == false, text, result)
+    }
+}
+
+impl Drop for Talk {
+    /// The end of the input ends the program, by itself and in peace.
+    fn drop(&mut self) {
+        drop(self.to.take());
+        let code = self.program.wait().unwrap().code();
+        if !std::thread::panicking() {
+            assert_eq!(code, Some(0));
+        }
+    }
+}
+
+/// What the same words give in a terminal.
+fn bonekit(project: &Path, words: &[&str]) -> String {
+    let program = Command::new(env!("CARGO_BIN_EXE_bonekit"))
+        .args(words)
+        .current_dir(project)
+        .output()
+        .unwrap();
+    String::from_utf8(program.stdout).unwrap()
+}
+
+#[test]
+fn a_client_of_today_is_answered_without_a_handshake() {
+    let mut talk = Talk::start(&scratch("modern").join("project"), true);
+    let found = talk.ask("server/discover", json!({}))["result"].clone();
+    assert_eq!(found["supportedVersions"], json!(["2026-07-28"]));
+    let abilities = &found["capabilities"];
+    assert!(abilities["tools"].is_object() && abilities["resources"].is_object());
+    assert!(abilities["extensions"]["io.modelcontextprotocol/skills"].is_object());
+    let first = found["instructions"].as_str().unwrap();
+    assert!(
+        first.len() <= 1500 && first.contains("Call `guide` first"),
+        "{}",
+        first.len()
+    );
+    for method in [
+        "server/discover",
+        "tools/list",
+        "resources/list",
+        "skills/list",
+    ] {
+        let result = talk.ask(method, json!({}))["result"].clone();
+        assert_eq!(result["resultType"], "complete", "{method}");
+        assert!(
+            result["ttlMs"].is_u64() && result["cacheScope"] == "public",
+            "{method}"
+        );
+        assert_eq!(
+            result["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
+            "bonekit"
+        );
+    }
+    let tools = talk.ask("tools/list", json!({}))["result"]["tools"].clone();
+    let tools = tools.as_array().unwrap();
+    let names: Vec<_> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["guide", "new", "check", "look", "build"]);
+    for tool in tools {
+        let only_reads = !["new", "build"].contains(&tool["name"].as_str().unwrap());
+        assert_eq!(tool["annotations"]["readOnlyHint"], only_reads);
+        assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+    }
+}
+
+#[test]
+fn an_older_client_is_answered_after_its_handshake() {
+    let project = scratch("older").join("project");
+    let mut talk = Talk::start(&project, false);
+    let hello = |version| json!({ "protocolVersion": version, "capabilities": {} });
+    for version in ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] {
+        let result = talk.ask("initialize", hello(version))["result"].clone();
+        assert_eq!(result["protocolVersion"], version);
+        assert_eq!(result["serverInfo"]["name"], "bonekit");
+        assert!(
+            result["instructions"]
+                .as_str()
+                .unwrap()
+                .contains("Call `guide` first")
+        );
+    }
+    // Who asks for another one gets the newest of these, and decides.
+    let result = talk.ask("initialize", hello("2031-01-01"))["result"].clone();
+    assert_eq!(result["protocolVersion"], "2025-11-25");
+    assert_eq!(talk.ask("ping", json!({}))["result"], json!({}));
+    let result = talk.ask("tools/list", json!({}))["result"].clone();
+    assert_eq!(result["tools"].as_array().unwrap().len(), 5);
+    assert!(result.get("resultType").is_none() && result.get("ttlMs").is_none());
+    // 2025-03-26 may send several at once.
+    talk.write(r#"[{"jsonrpc":"2.0","id":"a","method":"ping"},{"jsonrpc":"2.0","method":"x"},{"jsonrpc":"2.0","id":"b","method":"ping"}]"#);
+    let both = talk.read();
+    assert_eq!(
+        (both.as_array().unwrap().len(), &both[1]["id"]),
+        (2, &json!("b"))
+    );
+}
+
+#[test]
+fn what_is_wrong_is_named_and_the_server_goes_on() {
+    let mut talk = Talk::start(&scratch("wrong").join("project"), true);
+    let code = |answer: &Value| {
+        answer["error"]["code"]
+            .as_i64()
+            .unwrap_or_else(|| panic!("{answer}"))
+    };
+    assert_eq!(code(&talk.ask("tools/lists", json!({}))), -32601);
+    assert_eq!(code(&talk.ask("tools/call", json!({}))), -32602);
+    assert_eq!(
+        code(&talk.ask("tools/call", json!({ "name": "shell" }))),
+        -32602
+    );
+    let answer = talk.ask("resources/read", json!({ "uri": "file:///etc/passwd" }));
+    assert_eq!(
+        (code(&answer), &answer["error"]["data"]["uri"]),
+        (-32602, &json!("file:///etc/passwd"))
+    );
+    assert_eq!(
+        code(&talk.ask("skills/get", json!({ "uri": "skill://other/SKILL.md" }))),
+        -32602
+    );
+    for (line, wanted) in [
+        ("{ this is not", -32700),
+        ("[]", -32600),
+        (r#"{"jsonrpc":"2.0","id":7}"#, -32600),
+        (r#"{"jsonrpc":"2.0","id":{},"method":"ping"}"#, -32600),
+        (r#"{"jsonrpc":"2.0","id":7,"method":"tools/list"}"#, -32602),
+        (
+            r#"{"jsonrpc":"2.0","id":7,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}"#,
+            -32602,
+        ),
+        (
+            r#"{"jsonrpc":"2.0","id":7,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"1900-01-01"}}}"#,
+            -32022,
+        ),
+    ] {
+        talk.write(line);
+        let answer = talk.read();
+        assert_eq!(code(&answer), wanted, "{line}");
+        if wanted == -32022 {
+            assert_eq!(answer["error"]["data"]["supported"], json!(["2026-07-28"]));
+        }
+    }
+    // Notifications, answers nobody asked for and empty lines get no answer. Two questions at once get two.
+    talk.write("\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\"}\n{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}");
+    talk.write("{\"jsonrpc\":\"2.0\",\"id\":21,\"method\":\"ping\"}\n{\"jsonrpc\":\"2.0\",\"id\":22,\"method\":\"ping\"}");
+    assert_eq!(
+        [talk.read()["id"].clone(), talk.read()["id"].clone()],
+        [21, 22]
+    );
+    // Wrong arguments are for the model to read.
+    for (tool, arguments, message) in [
+        ("look", json!({}), "missing field \"folder\""),
+        (
+            "look",
+            json!({ "folder": "hero", "clips": "run" }),
+            "unknown field \"clips\"",
+        ),
+        (
+            "guide",
+            json!({ "topic": "drawings" }),
+            "guide knows the topics drawing, data,",
+        ),
+        ("check", json!({ "folder": "hero" }), "hero"),
+        ("new", json!({ "folder": "two words" }), "use only letters"),
+    ] {
+        let (ok, text, _) = talk.call(tool, arguments);
+        assert!(!ok && text.contains(message), "{message}\n{text}");
+    }
+}
+
+#[test]
+fn a_character_is_made_with_the_five_tools_alone() {
+    let project = scratch("tools").join("project");
+    for modern in [true, false] {
+        let folder = if modern { "a/hero" } else { "b/hero" };
+        let mut talk = Talk::start(&project, modern);
+        for topic in [
+            None,
+            Some("drawing"),
+            Some("data"),
+            Some("movement"),
+            Some("game"),
+            Some("example"),
+        ] {
+            let arguments = topic.map_or(json!({}), |t| json!({ "topic": t }));
+            let words: Vec<&str> = ["guide"].into_iter().chain(topic).collect();
+            assert_eq!(talk.call("guide", arguments).1, bonekit(&project, &words));
+        }
+        let (ok, text, _) = talk.call("new", json!({ "folder": folder }));
+        assert!(
+            ok && project.join(folder).join("AGENTS.md").exists(),
+            "{text}"
+        );
+        assert!(!talk.call("new", json!({ "folder": folder })).0);
+
+        let (ok, text, result) = talk.call("check", json!({ "folder": folder }));
+        assert!(ok);
+        assert_eq!(
+            text.trim(),
+            bonekit(&project, &["check", "--json", folder]).trim()
+        );
+        assert_eq!(
+            result["structuredContent"],
+            serde_json::from_str::<Value>(&text).unwrap()
+        );
+
+        let arguments = json!({ "folder": folder, "clip": "walk", "moments": 4, "size": 200, "joints": true, "left": true });
+        let (ok, text, result) = talk.call("look", arguments);
+        let words = [
+            "look",
+            folder,
+            "--clip",
+            "walk",
+            "--moments",
+            "4",
+            "--size",
+            "200",
+            "--joints",
+            "--left",
+        ];
+        assert!(ok);
+        assert_eq!(text, bonekit(&project, &words));
+        let picture = &result["content"][1];
+        assert_eq!(
+            (&picture["type"], &picture["mimeType"]),
+            (&json!("image"), &json!("image/png"))
+        );
+        assert!(picture["data"].as_str().unwrap().starts_with("iVBORw0KGgo"));
+        let (ok, text, _) = talk.call("look", json!({ "folder": folder, "clip": "jog" }));
+        assert!(
+            !ok && text.contains("there is no clip \"jog\", only idle"),
+            "{text}"
+        );
+        let (ok, text, _) = talk.call("look", json!({ "folder": folder, "size": 5000 }));
+        assert!(
+            !ok && text.contains("--size has to be a number from 100 to 1000"),
+            "{text}"
+        );
+        let (ok, text, _) = talk.call("look", json!({ "folder": "examples" }));
+        assert!(ok && text.contains("CC BY 4.0"));
+
+        let (ok, _, result) = talk.call(
+            "build",
+            json!({ "folder": folder, "into": "game/characters" }),
+        );
+        let file = Path::new("game/characters").join("hero.bonekit");
+        assert!(ok && project.join(&file).exists());
+        assert_eq!(
+            result["structuredContent"]["built"][0],
+            file.display().to_string()
+        );
+
+        let data = project.join(folder).join("character.toml");
+        let good = fs::read_to_string(&data).unwrap();
+        fs::write(&data, good + "\n[walk]\nhesd = 3.0\n").unwrap();
+        for tool in ["check", "build", "look"] {
+            let (ok, text, _) = talk.call(tool, json!({ "folder": folder }));
+            assert!(
+                !ok && text.contains("[walk] hesd") && text.contains("character.toml"),
+                "{tool}: {text}"
+            );
+        }
+        // Nobody else is left behind in the project.
+        assert!(!project.join("picture.png").exists());
+    }
+}
+
+/// Everything in a folder with its content, also behind links.
+fn content(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut out = vec![];
+    for entry in fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        match path.is_dir() {
+            true => {
+                out.push((path.clone(), vec![]));
+                out.extend(content(&path));
+            }
+            false => out.push((path.clone(), fs::read(&path).unwrap_or_default())),
+        }
+    }
+    out.sort();
+    out
+}
+
+#[test]
+fn nothing_outside_the_project_is_read_or_written() {
+    let top = scratch("outside");
+    let (project, outside) = (top.join("project"), top.join("outside"));
+    for name in ["outside/secret", "project/own"] {
+        bonekit(&top, &["new", name]);
+    }
+    let mut paths: Vec<String> = [
+        "..",
+        "../outside/secret",
+        "own/../../outside/secret",
+        "missing/../../outside/secret",
+        "../outside/new",
+        "/",
+    ]
+    .map(String::from)
+    .into();
+    paths.push(outside.join("secret").display().to_string());
+    paths.push(outside.join("new").display().to_string());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        symlink(&outside, project.join("link")).unwrap();
+        symlink(outside.join("nothing"), project.join("dangling")).unwrap();
+        paths.extend(
+            [
+                "link/secret",
+                "link/new",
+                "link",
+                "dangling",
+                "dangling/new",
+                "own/../link/secret",
+            ]
+            .map(String::from),
+        );
+        // A folder of the project whose files are links to others.
+        for (folder, file, other) in [
+            ("a", "drawing.svg", "character.toml"),
+            ("b", "character.toml", "drawing.svg"),
+        ] {
+            fs::create_dir(project.join(folder)).unwrap();
+            symlink(
+                outside.join("secret").join(file),
+                project.join(folder).join(file),
+            )
+            .unwrap();
+            fs::copy(
+                project.join("own").join(other),
+                project.join(folder).join(other),
+            )
+            .unwrap();
+            paths.push(folder.into());
+        }
+    }
+    let before = content(&outside);
+    let mut talk = Talk::start(&project, true);
+    for path in &paths {
+        for tool in ["new", "check", "look", "build"] {
+            // Folder "a" and "b" exist, which is another reason not to make them.
+            let (ok, text, _) = talk.call(tool, json!({ "folder": path }));
+            let refused =
+                text.contains("lies outside the project") || (tool == "new" && path.len() == 1);
+            assert!(!ok && refused, "{tool} {path}: {text}");
+        }
+        if path.len() > 1 {
+            let (ok, text, _) = talk.call("build", json!({ "folder": "own", "into": path }));
+            assert!(
+                !ok && text.contains("lies outside the project"),
+                "into {path}: {text}"
+            );
+        }
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        // The file to write, and the draft beside it, may be links as well.
+        for name in ["own.bonekit", "own.bonekit.draft"] {
+            let link = project.join("own").join(name);
+            symlink(outside.join("secret/drawing.svg"), &link).unwrap();
+            let (ok, text, _) = talk.call("build", json!({ "folder": "own" }));
+            assert!(
+                !ok && text.contains("lies outside the project"),
+                "{name}: {text}"
+            );
+            fs::remove_file(link).unwrap();
+        }
+    }
+    assert_eq!(content(&outside), before);
+    // What is inside works, whichever way it is named.
+    for path in [
+        "own",
+        "./own",
+        "own/../own",
+        &project.join("own").display().to_string(),
+    ] {
+        let (ok, text, _) = talk.call("check", json!({ "folder": path }));
+        assert!(ok, "{path}: {text}");
+    }
+}
+
+#[test]
+fn a_whole_home_is_no_project() {
+    let top = scratch("home");
+    let project = top.join("project");
+    let start = |folder: &Path, home: &Path| {
+        let program = Command::new(env!("CARGO_BIN_EXE_bonekit"))
+            .arg("mcp")
+            .arg(folder)
+            .env("HOME", home)
+            .env("USERPROFILE", home)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        (
+            program.status.code(),
+            String::from_utf8(program.stderr).unwrap(),
+        )
+    };
+    let disk = project.ancestors().last().unwrap();
+    for (folder, home) in [(&top, &top), (&top, &project), (&disk.to_path_buf(), &top)] {
+        let (code, text) = start(folder, home);
+        assert!(
+            code == Some(2) && text.contains("Name the project: bonekit mcp <folder>"),
+            "{text}"
+        );
+    }
+    assert_eq!(start(&project, &top), (Some(0), String::new()));
+    assert_eq!(start(&project.join("missing"), &top).0, Some(2));
+}
+
+#[test]
+fn the_skill_comes_as_the_extension_asks() {
+    let mut talk = Talk::start(&scratch("skill").join("project"), true);
+    let skill = talk.ask("skills/list", json!({}))["result"]["skills"][0].clone();
+    let uri = "skill://bonekit/SKILL.md";
+    assert_eq!(
+        (&skill["uri"], &skill["frontmatter"]["name"]),
+        (&json!(uri), &json!("bonekit"))
+    );
+    assert!(skill["frontmatter"]["description"].as_str().unwrap().len() > 100);
+    assert_eq!(
+        talk.ask("skills/get", json!({ "uri": uri }))["result"]["skill"],
+        skill
+    );
+    let files = skill["resources"].as_array().unwrap();
+    assert_eq!((files.len(), &files[0]["uri"]), (2, &json!(uri)));
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills/bonekit");
+    for file in files {
+        let name = file["uri"].as_str().unwrap().rsplit('/').next().unwrap();
+        let bytes = fs::read(source.join(name)).unwrap();
+        assert_eq!(file["size"], bytes.len());
+        assert_eq!(file["digest"].as_str().unwrap().len(), "sha256:".len() + 64);
+        let read = talk.ask("resources/read", json!({ "uri": file["uri"] }))["result"]["contents"]
+            [0]
+        .clone();
+        match name {
+            "SKILL.md" => assert_eq!(read["text"].as_str().unwrap().as_bytes(), bytes),
+            _ => assert!(read["blob"].as_str().unwrap().starts_with("iVBORw0KGgo")),
+        }
+    }
+}

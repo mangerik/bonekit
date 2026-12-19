@@ -42,6 +42,7 @@ bonekit build hero villain -o mygame/characters             # beberapa sekaligus
 bonekit watch hero -o mygame/characters                     # membangun ulang setiap kali gambar atau data disimpan
 bonekit look hero -o hero.png                               # semua gerakan dalam satu gambar, tanpa Godot
 bonekit guide                                               # cara membuat karakter yang bagus, untuk agent dan orang
+bonekit mcp                                                 # menyambungkan agent, lihat Dengan agent AI
 ```
 
 Isi `-o` adalah folder, atau nama file yang berakhiran `.bonekit`. Tanpa `-o`, hasilnya ditulis ke folder sumbernya. Nama karakter diambil dari nama folder sumber. Godot harus mengimpor file karakter sesudah berubah. Editor yang terbuka melakukannya sendiri dalam sekitar satu detik. Tanpa editor, jalankan `godot --headless --path mygame --import`, karena game yang dijalankan dari terminal memakai hasil impor terakhir.
@@ -111,6 +112,12 @@ Isi gambarnya juga disebut dengan kata-kata: apakah karakter berdiri di tanah at
 Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat cara kerja, gaya gambar karakter contoh, dan lima topik untuk dicari: `drawing`, `data`, `movement`, dan `game`, yaitu bagian dari panduan ini dalam bahasa Inggris, serta `example`, kedua file milik Jalak. `bonekit look examples -o examples.png` menulis gambar lima karakter jadi, supaya ia melihat hasil yang diharapkan.
 
 `bonekit new` menaruh `AGENTS.md` di folder baru. Kebanyakan agent membaca file bernama itu dengan sendirinya, dan keempat barisnya mengarahkan mereka ke panduan. Build tidak membacanya; hapus saja bila tidak perlu.
+
+**Menyambungkannya.** Agent yang mengenal Model Context Protocol bisa diberi lima alat sebagai gantinya: `guide`, `new`, `check`, `look`, dan `build`. Isinya sama dengan perintah bernama itu, dan `look` langsung menyerahkan gambarnya. [README](../../README.id.md#dengan-agent-ai) memuat apa yang ditulis untuk Claude Code dan opencode, dan `bonekit mcp --help` memuat bentuk yang dipakai banyak program lain.
+
+- Alat itu bekerja di satu folder saja: folder tempat server dijalankan, atau yang Anda sebut, `bonekit mcp /lokasi/proyek`. Path dan tautan yang mengarah ke luar ditolak. Seluruh folder home juga ditolak.
+- Alat itu tidak memakai jaringan dan tidak menjalankan program lain. Yang dibaca `drawing.svg` dan `character.toml`, dan yang ditulis hanya folder karakter baru dan file `.bonekit`.
+- Kedua file itu ditulis agent dengan alatnya sendiri. Agent yang tidak bisa menulis file membutuhkan program lain di sekelilingnya.
 
 Sementara itu Anda bisa mengerjakan karakter yang sama. [Editor](#editor) menampilkan setiap perubahan dari agent dalam sekejap.
 

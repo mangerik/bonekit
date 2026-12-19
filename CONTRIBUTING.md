@@ -12,7 +12,7 @@ Everybody who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
 |---|---|---|
 | [Rust](https://rustup.rs) | 1.88 or newer; 1.95 for the editor | The program, `crates/`, and the editor, `editor/` |
 | [Godot](https://godotengine.org/download) | 4.7 or newer; the automatic checks use 4.7.2 | The addon, the demo and the checks in `tests/` |
-| [Node](https://nodejs.org) and Chrome | 22 or newer | The check of the player for web pages |
+| [Node](https://nodejs.org), and Chrome for the player | 22 or newer | The checks of the player for web pages and of `bonekit mcp` |
 | A Unix shell | | The scripts in `tests/`. On Windows, Git Bash or WSL |
 
 The scripts look for Godot in `/opt/homebrew/bin/godot`. Set `GODOT` if yours is elsewhere:
@@ -54,6 +54,12 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
+On Linux, the official clients of the Model Context Protocol talk to `bonekit mcp`, which needs Node and downloads them once:
+
+```sh
+tests/mcp.sh                  # ends in MCP OK
+```
+
 The editor has a Cargo workspace of its own, so the same three commands run once more inside `editor/`. Its tests use the real window without a screen and leave pictures of it in `editor/target/pictures/`. On Linux they need a Vulkan driver, for example the package `mesa-vulkan-drivers`.
 
 On Linux with Godot:
@@ -79,6 +85,7 @@ The downloads for every system are built only for a version tag, or by hand: `gh
 - **Godot and the editor move alike.** `tests/play/` does the same for single clips. Run `tests/play.sh` after a change to the addon or to an example character, and commit what it writes.
 - **`bonekit look` sees the same on every system.** `tests/look.txt` holds its words and a checksum of its pictures. After a change that is meant, also to an example character, look at the pictures, run `BONEKIT_WRITE=1 cargo test -p bonekit-cli`, and commit what it writes. The same command writes `crates/cli/src/examples.txt`, by which `bonekit check` recognises a drawing that was taken from an example. After a change to its painter run `tests/pictures.sh`.
 - **The guide is part of the program.** `bonekit guide` prints `skills/bonekit/SKILL.md` and parts of `docs/guide.md`, cut out by their headings. `cargo test` fails when such a heading is gone, when the skill names a command that does not exist, or when it grows past 1,000 words. After a change to the look of an example, `tools/examples.sh` paints `skills/bonekit/examples.png` again.
+- **No network and no other programs.** `clippy.toml` forbids both in everything that ships, because `bonekit mcp` works for agents. Tests may, and say so at their top.
 - **The examples get no hints.** They are the standard, so a hint of `bonekit check` about one of them is a false alarm, and `cargo test` fails.
 - **`crates/play` has no engine in it.** It builds for the browser too. `crates/web` is only what a page needs to call it, and `bonekit.js` beside it paints. A change to either runs `tests/player.sh`.
 - **The reference stays.** `tests/reference/` and the limits in [docs/acuan.md](docs/acuan.md) (Indonesian) say how close a character has to be to the prototype. A change that needs another reference or a wider limit has to say why, in its own pull request.
