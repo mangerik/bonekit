@@ -1,14 +1,25 @@
-//! Plays a character file without any engine: from a clip and a moment to the points and triangles to draw.
-//! It moves a character as godot/addons/bonekit/runtime/vector_character.gd does, and tests/play/ holds both to the same
-//! numbers. What a game does with a character, such as walking through a world or being hit, is not in here.
+//! Plays a character file without any engine.
+//!
+//! - [`Actor`] is a character in a game: orders in, pose and signals out, as docs/runtime-spec.md describes it.
+//! - [`Player`] plays one clip over a basic movement, for an editor.
+//! - [`Character::pose`] is a clip at one moment, and [`Character::frame`] turns a pose into points and triangles.
+//!
+//! The runtime of the Godot addon does the same, and tests/runtime/ and tests/play/ hold both to the same numbers.
 
+mod actor;
+mod calm;
 mod clip;
+mod dust;
 pub mod file;
+mod follow;
 mod frame;
+mod movement;
 mod player;
 mod pose;
 
+pub use actor::{Actor, Place, Signal};
 pub use clip::{Clip, Track, ease};
-pub use frame::{Batch, Frame, Layer, Vertex};
+pub use dust::{Chance, Puff};
+pub use frame::{Batch, Frame, Layer, Picture, Vertex};
 pub use player::{Player, TICK, Take, stays};
 pub use pose::{Channel, Character, Leg, Local, Pose, Property, Skin, Slot};

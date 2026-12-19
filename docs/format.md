@@ -4,7 +4,7 @@
 |---|---|
 | Status | Dibekukan di akhir Tahap 1. Kelima karakter acuan ditulis dalam format ini dan setara dengan prototipe |
 | Ditulis oleh | `bonekit build` (`crates/core/src/file.rs`) |
-| Dibaca oleh | `godot/addons/bonekit/character_file.gd` untuk Godot 4, dan `crates/play` untuk editor |
+| Dibaca oleh | `godot/addons/bonekit/character_file.gd` untuk Godot 4, dan `crates/play`, runtime Rust tanpa engine, yang juga dipakai editor. Perilakunya ada di [runtime-spec.md](id/runtime-spec.md) |
 | Dokumen terkait | [PRD.md](PRD.md) bagian 7, [plan.md](plan.md) Tahap 1, [acuan.md](acuan.md) |
 
 Satu file `.bonekit` berisi satu karakter lengkap: tulang, mesh dengan bobot, warna, klip, kaki, dan rantai. Isinya tidak memuat apa pun yang khusus Godot, sehingga engine lain bisa membacanya dengan pengurai JSON dan pembaca angka biner biasa.

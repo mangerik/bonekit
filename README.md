@@ -183,7 +183,7 @@ Two more stand on skeletons of their own:
 | Folder | Content |
 |---|---|
 | `characters/` | Sources of the examples: `drawing.svg` and `character.toml`. `_template` is what `bonekit new` copies |
-| `crates/` | The program in Rust: `core` (library, and the built-in movements of each body type), `cli`, and `play`, which moves a character without Godot |
+| `crates/` | The program in Rust: `core` (library, and the built-in movements of each body type), `cli`, and `play`, the runtime without an engine: it does in a game what the addon does in Godot |
 | `editor/` | The editor, also in Rust. A Cargo workspace of its own, see [docs/editor-design.md](docs/editor-design.md) |
 | `godot/` | Godot project with the addon, the demo and the built characters |
 | `tests/` | Automatic checks, reference data of the prototype ([docs/acuan.md](docs/acuan.md), Indonesian) and test drawings |

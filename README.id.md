@@ -188,7 +188,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 | Folder | Isi |
 |---|---|
 | `characters/` | Sumber karakter contoh: `drawing.svg` dan `character.toml`. `_template` adalah yang disalin `bonekit new` |
-| `crates/` | Programnya dalam Rust: `core` (pustaka, dan gerak bawaan tiap jenis tubuh), `cli`, dan `play`, yang menggerakkan karakter tanpa Godot |
+| `crates/` | Programnya dalam Rust: `core` (pustaka, dan gerak bawaan tiap jenis tubuh), `cli`, dan `play`, runtime tanpa engine: di dalam game ia melakukan apa yang dilakukan addon di Godot |
 | `editor/` | Editor, juga dalam Rust. Punya workspace Cargo sendiri, lihat [docs/editor-design.md](docs/editor-design.md) |
 | `godot/` | Proyek Godot berisi addon, demo, dan karakter hasil build |
 | `tests/` | Pemeriksaan otomatis, data acuan dari prototipe ([docs/acuan.md](docs/acuan.md)), dan gambar uji |

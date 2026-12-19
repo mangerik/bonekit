@@ -65,8 +65,9 @@ The downloads for every system are built only for a version tag, or by hand: `gh
 
 - **The same input gives the same bytes, on every system.** Do not call `sin`, `cos`, `powf` and the like from the standard library; use the crate `libm`. Clippy refuses the others, see `clippy.toml`.
 - **The built examples are in git.** If your change alters what a character builds into, build it again and commit the result: `bonekit build characters/kirana -o godot/characters`. `tests/check.sh` fails while `godot/characters/` is old.
-- **Every runtime behaves alike.** [docs/runtime-spec.md](docs/runtime-spec.md) says what a character does in a game, and `tests/runtime/` holds what the addon makes of it. Who changes it on purpose changes the specification too, runs `tests/runtime.sh --write`, and commits what it writes.
-- **Godot and the editor move alike.** `crates/play` follows `vector_character.gd`. Change both in the same pull request, run `tests/play.sh`, and commit what it writes into `tests/play/`.
+- **Every runtime behaves alike.** [docs/runtime-spec.md](docs/runtime-spec.md) says what a character does in a game, and `tests/runtime/` holds what the addon makes of it. `cargo test` holds `crates/play` against the same files. Who changes the behaviour on purpose changes the specification, the addon and `crates/play` in the same pull request, runs `tests/runtime.sh --write`, and commits what it writes.
+- **Godot and the editor move alike.** `tests/play/` does the same for single clips. Run `tests/play.sh` after a change to the addon or to an example character, and commit what it writes.
+- **`crates/play` has no engine in it.** It builds for the browser too: `cargo build -p bonekit-play --target wasm32-unknown-unknown`. Run this after a change there; the checks on GitHub do not.
 - **The reference stays.** `tests/reference/` and the limits in [docs/acuan.md](docs/acuan.md) (Indonesian) say how close a character has to be to the prototype. A change that needs another reference or a wider limit has to say why, in its own pull request.
 
 ## Rules that people enforce

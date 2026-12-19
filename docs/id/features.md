@@ -33,6 +33,8 @@ Cara memakai tiap fitur dijelaskan di [guide.md](guide.md). Arah pengembangan ad
 - **Build cepat.** Satu karakter dibangun dalam 8 sampai 57 ms di Mac M2 Pro ([pengukuran.md](../pengukuran.md#waktu-build-program-rust-dan-pembuat-lama)).
 - **Hasil yang tetap.** Sumber yang sama selalu menghasilkan file yang sama. Mac, Linux, dan Windows menulis byte yang identik, dan setiap sistem diuji terhadap file yang sama.
 - **Format terbuka.** Isi file karakter dijelaskan di [format.md](../format.md) dan tidak memuat apa pun yang khusus Godot.
+- **Perilaku terbuka.** [runtime-spec.md](runtime-spec.md) menjelaskan apa yang dilakukan karakter di dalam game: bagaimana klip bercampur, apa memotong apa, bagaimana kaki melangkah, dan setiap sinyal. Data uji untuk keenam contoh menyertainya dalam teks biasa, untuk runtime dalam bahasa apa pun.
+- **Runtime tanpa engine.** `crates/play`, dalam Rust, menerima perintah dan jawaban dunia, lalu memberikan apa yang digambar dan apa yang terjadi. Ia lolos seluruh data uji dan juga bisa dibangun untuk browser. Bentuknya pustaka untuk penulis runtime; pemutar siap pakai belum ada.
 - **Pemasangan sederhana.** Buka isi zip addon Bonekit di proyek Godot 4 dan bangun karakternya ke sana, lalu nyalakan addon itu sekali. Pengaturan render tidak perlu diubah. Addon hanya bekerja di editor; hasil ekspor game memuat scene biasa.
 
 Bentuk SVG yang didukung: `path` dengan semua perintahnya termasuk yang memotong dirinya sendiri, lingkaran, elips, persegi dengan atau tanpa sudut bulat, poligon, garis, `use`, grup, semua `transform` termasuk `matrix()`, isian, garis, transparansi, pemotongan dengan `clipPath`, serta gradasi lurus dan melingkar dengan `gradientTransform`. Gaya boleh ditulis sebagai atribut, `style`, atau CSS sederhana.
@@ -206,6 +208,7 @@ Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap
 |---|---|
 | Menggambar satu karakter (Raka) | Sekitar 2,2 ms per frame |
 | Empat karakter contoh bersamaan, langsung di Mac | 0 sampai 3 frame di atas 33 ms per pengukuran |
+| Satu karakter di runtime Rust, tanpa menggambar | 0,001 sampai 0,005 ms per tick. Addon memerlukan 0,06 sampai 0,21 ms, termasuk fisika Godot |
 | Empat karakter contoh bersamaan, di Chrome | 60 frame per detik, tanpa frame di atas 25 ms |
 
 ## Yang belum ada
@@ -213,7 +216,7 @@ Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap
 | Fitur | Keterangan |
 |---|---|
 | Tulang dan bagian baru di editor | Ditambahkan di file data, seperti titik-titik mata, gelombang, dan efek. Editor langsung menampilkannya |
-| Engine selain Godot | Belum ada |
+| Pemutar untuk halaman web, dan engine selain Godot | Belum ada. Runtime Rust yang menjadi dasarnya sudah ada |
 | Pengujian di HP | Belum. Di browser desktop sudah diukur |
 
 Urutan pengerjaannya ada di [plan.md](../plan.md).

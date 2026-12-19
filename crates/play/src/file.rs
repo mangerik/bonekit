@@ -10,6 +10,13 @@ pub struct Head {
     pub name: String,
     /// Of the drawing in the world.
     pub size: f64,
+    /// Px per second at that size.
+    pub walk_speed: f64,
+    pub run_speed: f64,
+    pub jump_speed: f64,
+    pub gravity: f64,
+    /// A whole SVG document.
+    pub dust: Option<String>,
     pub collision: Pair,
     pub shadow: ShadowHead,
     pub atlas: AtlasHead,
@@ -180,6 +187,8 @@ pub struct Gait {
     pub stride: f64,
     pub cycle: f64,
     pub duty: f64,
+    /// Cycles in one round of the clip.
+    pub loops: f64,
 }
 
 #[derive(Deserialize)]

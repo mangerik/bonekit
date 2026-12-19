@@ -13,6 +13,7 @@ pub struct Clip {
     pub tracks: Vec<Track>,
 }
 
+#[derive(Clone)]
 pub struct Track {
     pub channel: usize,
     /// Flows through its keys instead of easing from key to key.
@@ -44,7 +45,7 @@ pub fn ease(t: f64, e: f64) -> f64 {
     }
 }
 
-fn lerp(a: f64, b: f64, t: f64) -> f64 {
+pub(crate) fn lerp(a: f64, b: f64, t: f64) -> f64 {
     a + (b - a) * t
 }
 
@@ -61,6 +62,17 @@ fn flow([pre, from, to, post]: [f64; 4], w: f64, [pre_t, to_t, post_t]: [f64; 3]
 }
 
 impl Track {
+    /// One value all the time.
+    pub(crate) fn still(channel: usize, value: Two) -> Track {
+        Track {
+            channel,
+            smooth: false,
+            times: vec![0.0],
+            values: vec![value],
+            easing: vec![1.0],
+        }
+    }
+
     /// None when the lists do not fit together.
     pub(crate) fn new(
         channel: usize,

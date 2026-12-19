@@ -1,13 +1,12 @@
 //! Plays a clip from its beginning, tick by tick, with everything that depends on the moments before: hair that swings,
 //! feet that hold their place on the ground, and one-shots that fade in and out over standing or walking.
 
-use std::f64::consts::PI;
-
 use kurbo::Vec2;
-use libm::{exp, fabs, sin};
+use libm::fabs;
 
 use crate::clip::Clip;
-use crate::pose::{Character, Local, Pose, between, smoothstep};
+use crate::follow::{Follow, Moved};
+use crate::pose::{Character, Pose, smoothstep};
 
 /// Seconds per tick, as in a game.
 pub const TICK: f64 = 1.0 / 60.0;
@@ -24,23 +23,10 @@ pub struct Take {
     pub every: u32,
 }
 
-#[derive(Clone, Copy, Default)]
-struct Foot {
-    offset: f64,
-    /// Where it stands, while it stands.
-    lock: Option<f64>,
-    /// How far it is in stepping back into place.
-    step: Option<f64>,
-    from: f64,
-    x: f64,
-}
-
 pub struct Player {
     pub take: Take,
     pub ticks: u32,
-    /// Place and speed of what each bone of a chain drags along.
-    particles: Vec<Option<[Vec2; 2]>>,
-    feet: Vec<Foot>,
+    follow: Follow,
     weight: f64,
     /// Summed up tick by tick as the game does, because the last digit may decide in which tick a one-shot fades out.
     elapsed: f64,
@@ -51,8 +37,7 @@ impl Player {
         let mut player = Player {
             take,
             ticks: 0,
-            particles: vec![None; c.parents.len()],
-            feet: vec![Foot::default(); c.legs.len()],
+            follow: Follow::new(c),
             weight: 0.0,
             elapsed: 0.0,
         };
@@ -92,7 +77,12 @@ impl Player {
         let mut pose = c.rest();
         c.lay(&mut pose, base, time(now, base.length), |_| 1.0);
         if let Some((cycle, _)) = gait {
-            c.take_steps(&mut pose, now / cycle, base.name == "run");
+            c.take_steps(
+                &mut pose,
+                now / cycle,
+                f64::from(u8::from(base.name == "run")),
+                1.0,
+            );
         }
         let grounded = !["rise", "top", "fall"].contains(&&base.name[..]);
         if let Some(clip) = self.take.once.map(|i| &c.clips[i])
@@ -128,71 +118,20 @@ impl Player {
         }
         c.sides(&mut pose, self.take.left);
         if self.take.left {
-            change_sides(c, &mut pose);
+            c.change_sides(&mut pose);
         }
         let moved = gait.map_or(0.0, |(_, speed)| speed * TICK);
-        self.swing(c, &mut pose, moved);
-        for i in 0..c.legs.len() {
-            let foot = self.plant(c, &pose, i, moved, grounded);
-            c.bend_leg(&mut pose, i, foot);
-        }
+        let by = Vec2::new(moved, 0.0);
+        self.follow.swing(c, &mut pose, by, TICK);
+        let moved = Moved {
+            by,
+            dt: TICK,
+            grounded,
+            turned: true,
+            going: moved > 0.0,
+        };
+        self.follow.stand(c, &mut pose, moved);
         pose
-    }
-
-    /// The tip of each bone is dragged by a damped particle, so bones lag, overshoot and settle.
-    fn swing(&mut self, c: &Character, pose: &mut Pose, moved: f64) {
-        for chain in &c.chains {
-            for (bone, tip) in chain.bones.iter().zip(&chain.tips) {
-                let place = c.place(pose, *bone);
-                let want = (place * tip.to_point()).to_vec2();
-                let [at, speed] = self.particles[*bone].get_or_insert([want, Vec2::ZERO]);
-                at.x -= moved * chain.drag;
-                *speed += (want - *at) * chain.stiffness * TICK;
-                *speed *= exp(-chain.damping * TICK);
-                *at += *speed * TICK;
-                let bend = between(want - place.translation(), *at - place.translation());
-                pose.bones[*bone].angle += bend.clamp(-chain.limit, chain.limit);
-            }
-        }
-    }
-
-    /// Keeps a foot on the ground at a fixed spot of the world, then steps it back into place.
-    fn plant(&mut self, c: &Character, pose: &Pose, i: usize, moved: f64, grounded: bool) -> Local {
-        let mut foot = pose.feet[i];
-        let stepping = self.feet.iter().filter(|f| f.step.is_some()).count();
-        let legs = self.feet.len();
-        let f = &mut self.feet[i];
-        let down = grounded && foot.at.y > c.legs[i].ball.y - 2.5;
-        let mut lift = 0.0;
-        if let Some(step) = f.step {
-            let step = step + TICK / 0.17;
-            f.step = (step < 1.0).then_some(step);
-            f.offset = f.from * (1.0 - smoothstep(0.0, 1.0, step));
-            lift = 20.0 * sin(PI * step.min(1.0));
-            f.lock = None;
-            if f.step.is_none() {
-                lift = 0.0;
-                // Sets down straight from where it hangs, even if its place has moved on meanwhile.
-                let lock = f.x - moved;
-                f.lock = Some(lock);
-                f.offset = lock - foot.at.x;
-            }
-        } else if down {
-            let lock = f.lock.map_or(foot.at.x + f.offset, |lock| lock - moved);
-            f.lock = Some(lock);
-            f.offset = lock - foot.at.x;
-            let far = if moved > 0.0 { 40.0 } else { 7.0 };
-            if fabs(f.offset) > far && stepping * 2 < legs {
-                f.step = Some(0.0);
-                f.from = f.offset;
-            }
-        } else {
-            f.lock = None;
-            f.offset *= exp(-16.0 * TICK);
-        }
-        foot.at += Vec2::new(f.offset, -lift);
-        f.x = foot.at.x;
-        foot
     }
 }
 
@@ -201,21 +140,7 @@ pub fn stays(clip: &Clip) -> bool {
     clip.looped || clip.name == "block" || clip.action.as_ref().is_some_and(|a| a.hold)
 }
 
-/// What one arm does the other one does now, so that each hand keeps what it holds.
-fn change_sides(c: &Character, pose: &mut Pose) {
-    let home = |i: usize| c.joints[i] - c.parents[i].map_or(Vec2::ZERO, |p| c.joints[p]);
-    for [a, b] in &c.pairs {
-        let (one, other) = (pose.bones[*a], pose.bones[*b]);
-        let moved = |from: Local, i: usize, to: usize| Local {
-            at: home(to) + from.at - home(i),
-            ..from
-        };
-        pose.bones[*a] = moved(other, *b, *a);
-        pose.bones[*b] = moved(one, *a, *b);
-    }
-}
-
-fn towards(from: f64, to: f64, by: f64) -> f64 {
+pub(crate) fn towards(from: f64, to: f64, by: f64) -> f64 {
     if fabs(to - from) <= by {
         to
     } else {

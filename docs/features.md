@@ -18,6 +18,8 @@ How to use each feature is in the [guide](guide.md). Where the project is going 
 - **Quick.** One character takes 8 to 57 ms on a Mac with M2 Pro ([pengukuran.md](pengukuran.md), Indonesian).
 - **The same result everywhere.** The same source always gives the same file, byte for byte, on macOS, Linux and Windows. Tests hold every system to the same files.
 - **An open format.** [format.md](format.md) (Indonesian) describes the character file. Nothing in it is specific to Godot.
+- **Open behaviour.** [runtime-spec.md](runtime-spec.md) describes what a character does in a game: how clips blend, what cuts what, how feet step, every signal. Test data for all six examples comes with it, in plain text, for a runtime in any language.
+- **A runtime without an engine.** `crates/play`, in Rust, takes orders and the answers of a world, and gives back what to draw and what happened. It passes all the test data and also builds for the browser. It is a library for those who write a runtime; there is no ready player yet.
 
 Supported SVG: `path` with every command, also when it crosses itself, circles, ellipses, rectangles with or without round corners, polygons, lines, `use`, groups, every `transform` including `matrix()`, fills, strokes, transparency, cutting with `clipPath`, and straight and round gradients with `gradientTransform`. Styles may be attributes, `style` or simple CSS.
 
@@ -190,6 +192,7 @@ On a Mac with M2 Pro and the Compatibility renderer. All numbers and how they we
 |---|---|
 | Drawing one character (Raka) | About 2.2 ms per frame |
 | The four example characters at once, on the Mac itself | 0 to 3 frames above 33 ms per run |
+| A character in the Rust runtime, without drawing | 0.001 to 0.005 ms per tick. The addon takes 0.06 to 0.21 ms, physics of Godot included |
 | The four example characters at once, in Chrome | 60 frames per second, no frame above 25 ms |
 
 ## What is missing
@@ -197,7 +200,7 @@ On a Mac with M2 Pro and the Compatibility renderer. All numbers and how they we
 | Feature | |
 |---|---|
 | New bones and parts in the editor | They are added in the data file, like the points of the eyes, waves and effects. The editor shows them at once |
-| Other engines than Godot | Not yet |
+| A player for web pages, and other engines than Godot | Not yet. The runtime in Rust that they will stand on is there |
 | Tests on a phone | Not yet. Desktop browsers have been measured |
 
 The order of work is in [plan.md](plan.md) (Indonesian).

@@ -2,7 +2,7 @@
 
 use kurbo::{Affine, Point, Vec2};
 
-use crate::file::{Mesh, Pair};
+use crate::file::{Effect, Mesh, Pair};
 use crate::pose::{Character, DEGREE, Pose, smoothstep, vec};
 
 #[derive(Clone, Copy, Debug)]
@@ -24,6 +24,8 @@ pub enum Layer {
 
 pub struct Batch {
     pub layer: Layer,
+    /// Less than 1 only for the shadow of a character in the air.
+    pub alpha: f32,
     pub first: u32,
     pub count: u32,
 }
@@ -48,9 +50,10 @@ impl Frame {
         self.indices.extend(mesh.triangles.iter().map(|i| base + i));
         let count = mesh.triangles.len() as u32;
         match self.batches.last_mut() {
-            Some(b) if b.layer == layer => b.count += count,
+            Some(b) if b.layer == layer && b.alpha == 1.0 => b.count += count,
             _ => self.batches.push(Batch {
                 layer,
+                alpha: 1.0,
                 first,
                 count,
             }),
@@ -60,6 +63,42 @@ impl Frame {
     fn moved(&mut self, layer: Layer, mesh: &Mesh, by: Affine) {
         self.add(layer, mesh, |_, p| through(by, p));
     }
+}
+
+/// An effect such as a slash, at one moment.
+#[derive(Clone, Copy, Debug)]
+pub struct Picture {
+    /// In `effects` of the file, and which of its frames.
+    pub effect: usize,
+    pub frame: usize,
+    /// In radians.
+    pub angle: f64,
+    pub scale: f64,
+    /// Where its turning point is, in the drawing.
+    pub at: Vec2,
+}
+
+/// What an effect shows so many seconds after its start, if anything.
+pub(crate) fn picture_at(e: &Effect, effect: usize, time: f64, calm: bool) -> Option<Picture> {
+    let count = e.frames.len();
+    let turn = time / e.step;
+    let frame = match (e.looped, calm) {
+        _ if time < 0.0 => return None,
+        (true, true) => 0,
+        (true, false) => turn as usize % count.max(1),
+        (false, _) => turn as usize,
+    };
+    let done = match calm {
+        true => 0.5,
+        false => (turn / count as f64).fract(),
+    };
+    (frame < count).then(|| Picture {
+        effect,
+        frame,
+        angle: mix(e.turn[0], e.turn[1], done) * DEGREE,
+        scale: mix(e.grow[0], e.grow[1], done),
+        at: vec(e.at),
+    })
 }
 
 fn through(by: Affine, p: [f32; 2]) -> [f32; 2] {
@@ -74,6 +113,19 @@ fn mix(a: f64, b: f64, t: f64) -> f64 {
 impl Character {
     /// `playing` is the one-shot and its second, which pictures such as a slash belong to.
     pub fn frame(&self, pose: &Pose, playing: Option<(usize, f64)>) -> Frame {
+        let shown = playing.map(|(clip, time)| {
+            let name = &self.clips[clip].name;
+            let effects = self.file.head.effects.iter().enumerate();
+            let own = effects.filter(|(_, e)| e.clips.contains(name));
+            own.filter_map(|(i, e)| picture_at(e, i, time - e.start, false))
+                .collect::<Vec<_>>()
+        });
+        // The shadow keeps the size of the world, the drawing around it is scaled by `size`.
+        let shadow = Affine::scale(1.0 / self.file.head.size);
+        self.draw(pose, (shadow, 1.0), &shown.unwrap_or_default())
+    }
+
+    pub(crate) fn draw(&self, pose: &Pose, shadow: (Affine, f32), effects: &[Picture]) -> Frame {
         let mut out = Frame::default();
         let placed = self.placed(pose);
         let moves: Vec<Affine> = placed
@@ -81,12 +133,10 @@ impl Character {
             .zip(&self.joints)
             .map(|(m, j)| *m * Affine::translate(-*j))
             .collect();
-        // The shadow keeps the size of the world, the drawing around it is scaled by `size`.
-        out.moved(
-            Layer::Body,
-            &self.shadow,
-            Affine::scale(1.0 / self.file.head.size),
-        );
+        out.moved(Layer::Body, &self.shadow, shadow.0);
+        if shadow.1 < 1.0 {
+            out.batches[0].alpha = shadow.1;
+        }
         let below = self.file.head.face.as_ref().map_or(usize::MAX, |f| f.below);
         for (n, skin) in self.skins.iter().enumerate() {
             if n == below {
@@ -108,8 +158,11 @@ impl Character {
         if self.skins.len() == below {
             self.face(&mut out, pose, &placed);
         }
-        if let Some((clip, time)) = playing {
-            self.effects(&mut out, &self.clips[clip].name, time);
+        for p in effects {
+            let e = &self.file.head.effects[p.effect];
+            let own = Affine::translate(p.at) * Affine::rotate(p.angle) * Affine::scale(p.scale);
+            let by = own * Affine::translate(-vec(e.at));
+            out.moved(Layer::Body, self.picture(&e.frames[p.frame]), by);
         }
         out
     }
@@ -197,40 +250,6 @@ impl Character {
                     base * own * pinned(p.at),
                 );
             }
-        }
-    }
-
-    fn effects(&self, out: &mut Frame, clip: &str, time: f64) {
-        for e in self
-            .file
-            .head
-            .effects
-            .iter()
-            .filter(|e| e.clips.iter().any(|c| c == clip))
-        {
-            let count = e.frames.len();
-            let t = time - e.start;
-            if t < 0.0 {
-                continue;
-            }
-            let mut n = (t / e.step) as usize;
-            if e.looped {
-                n %= count;
-            }
-            let Some(frame) = e.frames.get(n) else {
-                continue;
-            };
-            let done = t / (e.step * count as f64);
-            let done = done - libm::floor(done);
-            let turn = mix(e.turn[0], e.turn[1], done) * DEGREE;
-            let own = Affine::translate(vec(e.at))
-                * Affine::rotate(turn)
-                * Affine::scale(mix(e.grow[0], e.grow[1], done));
-            out.moved(
-                Layer::Body,
-                self.picture(frame),
-                own * Affine::translate(-vec(e.at)),
-            );
         }
     }
 }

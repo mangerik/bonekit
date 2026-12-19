@@ -1,9 +1,12 @@
 //! The pose of a character at one moment of a clip.
 
+use std::sync::OnceLock;
+
 use kurbo::{Affine, Vec2};
 use libm::{acos, atan2, cos, fabs, floor, pow, sin};
 
-use crate::clip::{Clip, Track, Two};
+use crate::calm::calm_clips;
+use crate::clip::{Clip, Track, Two, lerp};
 use crate::file::{File, Mesh, Pair, Step, Value};
 
 pub const DEGREE: f64 = std::f64::consts::PI / 180.0;
@@ -63,6 +66,20 @@ pub struct Leg {
     run: Step,
 }
 
+impl Leg {
+    /// The numbers of its step on the way from a walk, 0, to a run, 1.
+    pub(crate) fn between(&self, run: f64) -> Step {
+        let mix = |of: fn(&Step) -> f64| lerp(of(&self.walk), of(&self.run), run);
+        Step {
+            phase: mix(|s| s.phase),
+            lift: mix(|s| s.lift),
+            roll: mix(|s| s.roll),
+            toe: mix(|s| s.toe),
+            heel: mix(|s| s.heel),
+        }
+    }
+}
+
 pub struct Skin {
     pub mesh: Mesh,
     /// Bone, first point, weights.
@@ -103,6 +120,8 @@ pub struct Character {
     pub(crate) pairs: Vec<[usize; 2]>,
     /// A part, and the one drawn in its place while it faces left.
     pub(crate) twins: Vec<(usize, Option<usize>)>,
+    /// The clips of reduced motion, made when they are first needed.
+    calm: OnceLock<Vec<Clip>>,
 }
 
 #[derive(Clone)]
@@ -319,8 +338,13 @@ impl Character {
             parts,
             pairs,
             twins,
+            calm: OnceLock::new(),
             file,
         })
+    }
+
+    pub(crate) fn calm(&self) -> &[Clip] {
+        self.calm.get_or_init(|| calm_clips(self))
     }
 
     pub fn clip(&self, name: &str) -> Option<usize> {
@@ -455,7 +479,8 @@ impl Character {
             self.set(&mut pose, self.channels[*channel].slot, *value, 1.0);
         }
         if let Some((cycle, _)) = self.gait(&clip.name) {
-            self.take_steps(&mut pose, time / cycle, clip.name == "run");
+            let run = f64::from(u8::from(clip.name == "run"));
+            self.take_steps(&mut pose, time / cycle, run, 1.0);
         }
         for i in 0..self.legs.len() {
             let foot = pose.feet[i];
@@ -475,22 +500,28 @@ impl Character {
         Some((g.cycle, g.stride / (g.duty * g.cycle)))
     }
 
-    pub(crate) fn take_steps(&self, pose: &mut Pose, phase: f64, run: bool) {
+    /// `run` goes from 0 for a walk to 1 for a run, `amount` from 0 for standing to 1.
+    pub(crate) fn take_steps(&self, pose: &mut Pose, phase: f64, run: f64, amount: f64) {
         for (leg, foot) in self.legs.iter().zip(&mut pose.feet) {
             let (at, turn) = self.step(leg, phase, run);
-            foot.at += at;
-            foot.angle += turn;
+            foot.at += at * amount;
+            foot.angle += turn * amount;
         }
     }
 
-    /// Where the steps put a foot, as an offset from standing, and how far it is rolled.
-    fn step(&self, leg: &Leg, phase: f64, run: bool) -> (Vec2, f64) {
+    /// The units of the drawing that a whole cycle of steps covers.
+    pub(crate) fn cycle_length(&self, run: f64) -> f64 {
         let gaits = &self.file.head.gaits;
-        let (g, gait) = match run {
-            true => (&leg.run, &gaits.run),
-            false => (&leg.walk, &gaits.walk),
-        };
-        let (duty, stride) = (gait.duty, gait.stride);
+        let whole = |g: &crate::file::Gait| g.stride / g.duty;
+        lerp(whole(&gaits.walk), whole(&gaits.run), run)
+    }
+
+    /// Where the steps put a foot, as an offset from standing, and how far it is rolled.
+    fn step(&self, leg: &Leg, phase: f64, run: f64) -> (Vec2, f64) {
+        let gaits = &self.file.head.gaits;
+        let g = leg.between(run);
+        let duty = lerp(gaits.walk.duty, gaits.run.duty, run);
+        let stride = self.cycle_length(run) * duty;
         let p = phase - g.phase;
         let p = p - floor(p);
         let q = (p - duty) / (1.0 - duty);
@@ -582,6 +613,21 @@ impl Character {
             if let Some(twin) = twin {
                 pose.shown[*twin] = shown && left;
             }
+        }
+    }
+
+    /// What one arm does the other one does now, so that each hand keeps what it holds.
+    pub(crate) fn change_sides(&self, pose: &mut Pose) {
+        let home =
+            |i: usize| self.joints[i] - self.parents[i].map_or(Vec2::ZERO, |p| self.joints[p]);
+        for [a, b] in &self.pairs {
+            let (one, other) = (pose.bones[*a], pose.bones[*b]);
+            let moved = |from: Local, i: usize, to: usize| Local {
+                at: home(to) + from.at - home(i),
+                ..from
+            };
+            pose.bones[*a] = moved(other, *b, *a);
+            pose.bones[*b] = moved(one, *a, *b);
         }
     }
 }
