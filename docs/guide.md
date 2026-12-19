@@ -288,6 +288,15 @@ Only Claude Code has been tried so far. The others are started as the official l
 - It does not turn a finished drawing into a character. That needs an SVG with named parts, see [Rules for drawing.svg](#rules-for-drawingsvg).
 - Somebody else's character is somebody else's, also when an agent draws it anew.
 
+**A film.** Drop an `.mp4` or `.mov` film, or press the clapperboard, and write for example "I want my fox to move like this, call it twirl". The film appears as a strip.
+
+![A film with the part that goes along](media/editor-film.webp)
+
+- Pull the two yellow handles to the beginning and the end of the movement, at most ten seconds apart. Between them the whole part can be moved.
+- *See what goes out* shows what the agent gets: 16 moments on one sheet, each with its second, cut by [`bonekit look`](#looking-at-a-film). The film itself stays on your computer. While the chat lasts, the agent can let `bonekit` show it other moments of the same film.
+- It is imitated by eye: the order of the poses, the timing, the weight. It is no exact copy, and fingers, faces and what is hidden behind the body are lost. [What works best](#looking-at-a-film) is a film from the side with one figure and a still camera.
+- It comes as a movement of its own unless you name one of the game, such as the jump. See [A movement from a film](#a-movement-from-a-film).
+
 Changes of yours that are not saved are saved when you send, because the agent reads the files and not the window. Undo takes back the text of `character.toml` as always; only *Take back* also puts back the drawing.
 
 **What the agent may do.** When it asks, the editor answers for you:
@@ -300,7 +309,7 @@ Changes of yours that are not saved are saved when you send, because the agent r
 
 Not every agent asks before it does something. It runs on your computer with your rights, exactly as in a terminal. These rules are no fence. The settings of an agent that lie in the folder of a character are ignored for Claude Code; for the others, look into a folder that you got from somebody else before you start an agent in it.
 
-**Where your words go.** To the maker of your agent: your words, your pictures, and the files of this character. Bonekit sends nothing itself and gets nothing of it. What a message costs is shown if the agent says so. The agent keeps the conversation, the editor does not.
+**Where your words go.** To the maker of your agent: your words, your pictures, the moments cut from your films, and the files of this character. Bonekit sends nothing itself and gets nothing of it. What a message costs is shown if the agent says so. The agent keeps the conversation, the editor does not.
 
 ### Working with another agent
 

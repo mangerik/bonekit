@@ -300,6 +300,15 @@ Sejauh ini hanya Claude Code yang sudah dicoba. Yang lain dijalankan seperti kat
 - Ini tidak mengubah gambar jadi menjadi karakter. Untuk itu dibutuhkan SVG dengan bagian bernama, lihat [Aturan drawing.svg](#aturan-drawingsvg).
 - Karakter milik orang lain tetap milik orang itu, juga bila agent menggambarnya ulang.
 
+**Film.** Jatuhkan film `.mp4` atau `.mov`, atau tekan gambar papan klaket, lalu tulis misalnya "Saya mau rubah saya bergerak seperti ini, beri nama twirl". Filmnya tampil sebagai pita.
+
+![Film dengan bagian yang ikut dikirim](../media/editor-film.webp)
+
+- Tarik kedua pegangan kuning ke awal dan akhir gerakannya, paling jauh sepuluh detik. Di antaranya, seluruh bagian itu bisa digeser.
+- *See what goes out* menampilkan apa yang didapat agent: 16 saat di satu lembar, masing-masing dengan detiknya, dipotong oleh [`bonekit look`](#melihat-film). Filmnya sendiri tetap di komputer Anda. Selama obrolan berlangsung, agent bisa meminta `bonekit` menampilkan saat lain dari film yang sama.
+- Ini ditiru dengan melihat: urutan pose, waktunya, bobotnya. Bukan salinan persis, dan jari, wajah, serta yang tertutup badan hilang. [Yang paling cocok](#melihat-film) adalah film dari samping dengan satu tokoh dan kamera diam.
+- Hasilnya menjadi gerakan sendiri, kecuali Anda menyebut gerakan milik game, misalnya lompatan. Lihat [Gerakan dari film](#gerakan-dari-film).
+
 Perubahan Anda yang belum disimpan ikut tersimpan saat Anda mengirim, karena agent membaca filenya dan bukan jendelanya. Undo membatalkan teks `character.toml` seperti biasa; hanya *Take back* yang juga mengembalikan gambarnya.
 
 **Yang boleh dilakukan agent.** Bila ia bertanya, editor menjawab untuk Anda:
@@ -312,7 +321,7 @@ Perubahan Anda yang belum disimpan ikut tersimpan saat Anda mengirim, karena age
 
 Tidak semua agent bertanya sebelum melakukan sesuatu. Ia berjalan di komputer Anda dengan hak Anda, persis seperti di terminal. Aturan ini bukan pagar. Pengaturan agent yang ada di folder karakter diabaikan untuk Claude Code; untuk agent lain, periksalah dulu folder yang Anda dapat dari orang lain sebelum menjalankan agent di dalamnya.
 
-**Ke mana kata-kata Anda pergi.** Ke pembuat agent Anda: kata-kata Anda, gambar Anda, dan file karakter ini. Bonekit sendiri tidak mengirim apa pun dan tidak menerima apa pun darinya. Biaya sebuah pesan ditampilkan bila agent menyebutnya. Yang menyimpan obrolannya adalah agent, bukan editor.
+**Ke mana kata-kata Anda pergi.** Ke pembuat agent Anda: kata-kata Anda, gambar Anda, saat-saat yang dipotong dari film Anda, dan file karakter ini. Bonekit sendiri tidak mengirim apa pun dan tidak menerima apa pun darinya. Biaya sebuah pesan ditampilkan bila agent menyebutnya. Yang menyimpan obrolannya adalah agent, bukan editor.
 
 ### Bekerja dengan agent lain
 

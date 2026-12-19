@@ -2,7 +2,8 @@
 //! because only a few messages are needed, see docs/agent-chat-design.md. `tests/acp.sh` holds it against the official
 //! library.
 //!
-//! This is the only file in which anything of Bonekit starts another program: the agent that the person has chosen.
+//! This is the only file in which anything of Bonekit starts another program: the agent that the person has chosen, and
+//! `bonekit` itself, which cuts films.
 
 #![expect(
     clippy::disallowed_types,
@@ -192,6 +193,22 @@ fn end(mut child: Child) {
     let _ = child.wait();
 }
 
+/// What `bonekit` says to these words, or why it cannot.
+pub fn ask_bonekit(bonekit: &Path, words: &[String]) -> Result<String, String> {
+    let mut command = Command::new(bonekit);
+    command.args(words).stdin(Stdio::null());
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, NO_WINDOW);
+    let said = command
+        .output()
+        .map_err(|e| format!("{} cannot be started: {e}", bonekit.display()))?;
+    let text = |bytes: &[u8]| clean(&String::from_utf8_lossy(bytes));
+    match said.status.success() {
+        true => Ok(text(&said.stdout)),
+        false => Err(text(&said.stderr)),
+    }
+}
+
 fn is_mail(word: &str) -> bool {
     let fits = |c: char| c.is_alphanumeric() || "._%+-".contains(c);
     word.split_once('@')
@@ -258,14 +275,21 @@ pub fn intro(commands: bool) -> String {
 }
 
 /// The folder, the tools of Bonekit for it, and the words before the first message if the agent has a place for them.
-pub fn session(folder: &Path, bonekit: &Path, intro: Option<&str>, commands: bool) -> Value {
+/// `films` is where the films of this conversation are put, of which its tools may show more.
+pub fn session(
+    folder: &Path,
+    bonekit: &Path,
+    films: &Path,
+    intro: Option<&str>,
+    commands: bool,
+) -> Value {
     let folder = plain(folder);
     let mut out = json!({
         "cwd": folder,
         "mcpServers": [{
             "name": "bonekit",
             "command": plain(bonekit),
-            "args": ["mcp", folder],
+            "args": ["mcp", folder, "--films", plain(films)],
             "env": [],
         }],
     });

@@ -38,11 +38,12 @@ call the tool of that name with the same words: folder hero, clip attack. The pi
 there is no -o.";
 
 pub const HELP: &str = "\
-bonekit mcp [<project folder>]
+bonekit mcp [<project folder> [--films <folder>]]
 
 Connects an agent by the Model Context Protocol (MCP) over stdin and stdout. The agent gets five tools: guide, new,
 check, look and build. They work in one folder, the one named here or else the one it is started in, and in nothing
-else. You do not start it yourself; the program in which the agent runs does.
+else. You do not start it yourself; the program in which the agent runs does. With --films, look also takes the films of
+that other folder by their whole path. The editor uses it for the films that are dropped on its chat.
 
 Claude Code, in the folder of your project:
 
@@ -58,11 +59,17 @@ Many other programs have a file with this form. If yours starts servers somewher
 
 An agent that can run commands needs none of this: let it begin with `bonekit guide`.";
 
-pub fn serve(folder: Option<&str>) -> Result<ExitCode, String> {
+pub fn serve(folder: Option<&str>, films: Option<&str>) -> Result<ExitCode, String> {
+    let films = films.map(|f| Path::new(f).canonicalize().map_err(|e| format!("{f}: {e}")));
+    let films = films.transpose()?;
     let root = project(Path::new(folder.unwrap_or(".")))?;
     // Everything from here on is named as seen from the project.
     std::env::set_current_dir(&root).map_err(|e| format!("{}: {e}", root.display()))?;
-    let mut server = Server { root, older: false };
+    let mut server = Server {
+        root,
+        films,
+        older: false,
+    };
     let (mut input, mut line) = (std::io::stdin().lock(), vec![]);
     loop {
         line.clear();
@@ -107,6 +114,8 @@ fn project(folder: &Path) -> Result<PathBuf, String> {
 
 struct Server {
     root: PathBuf,
+    /// Another folder, of which only films are read.
+    films: Option<PathBuf>,
     /// The client began with `initialize`.
     older: bool,
 }
@@ -337,7 +346,10 @@ impl Server {
         if guide::are_examples(Path::new(&ask.folder)) {
             return Ok(shown(guide::ABOUT_EXAMPLES, guide::EXAMPLES));
         }
-        let place = self.inside(&ask.folder)?;
+        let place = match self.film_beside(&ask.folder) {
+            Some(film) => film,
+            None => self.inside(&ask.folder)?,
+        };
         let is_film = film::is_film(&place);
         let folder = match is_film {
             true => place,
@@ -373,6 +385,13 @@ impl Server {
         })?;
         let seen = look::look(&player(&built), built.origin, &order)?;
         Ok(shown(&seen.words, &seen.png.unwrap_or_default()))
+    }
+
+    /// A film of the other folder, with every link in its path followed.
+    fn film_beside(&self, path: &str) -> Option<PathBuf> {
+        let films = self.films.as_ref()?;
+        let file = Path::new(path).canonicalize().ok()?;
+        (file.starts_with(films) && file.is_file() && film::is_film(&file)).then_some(file)
     }
 
     /// The folder of a character whose two files lie in the project too, and not behind a link that leads out.

@@ -14,6 +14,7 @@ use eframe::egui::{
 use crate::attach::CHIP;
 use crate::chat::Chat;
 use crate::clips;
+use crate::film::STRIP;
 use crate::icons::icon;
 use crate::look::{
     self, BOLD, BRIGHT, FAINT, GAP, GOLD, HIT, MEDIUM, PANEL, RAISED, SHEET, SOFT, TEXT, WELL,
@@ -477,8 +478,7 @@ impl Start {
         let title = "Make a character";
         look::text(&p, at, Align2::LEFT_CENTER, title, BOLD, 26.0, BRIGHT);
         let at = r.min + vec2(0.0, 42.0);
-        let lead =
-            "Say who it is. Add a sketch for the look. Your agent draws it and makes it move.";
+        let lead = "Say who it is. Add a sketch for the look, or a film for a move. Your agent draws it and makes it move.";
         look::text(&p, at, Align2::LEFT_CENTER, lead, TEXT, 14.0, SOFT);
         let card = r
             .with_min_y(r.top() + 62.0)
@@ -492,10 +492,11 @@ impl Start {
         p.rect_stroke(card, 12.0, Stroke::new(1.0, look::EDGE), StrokeKind::Inside);
         let inner = inner.shrink2(vec2(18.0, 14.0));
         let bar = inner.with_min_y(inner.bottom() - 30.0);
-        let chips = if chat.attached.is_empty() {
-            0.0
-        } else {
-            CHIP + 12.0
+        // Pictures stand at the left, and a film beside them.
+        let chips = match (chat.attached.is_empty(), chat.film.is_none()) {
+            (true, true) => 0.0,
+            (_, true) => CHIP + 12.0,
+            _ => STRIP + 8.0,
         };
         let field = inner.with_max_y(bar.top() - 10.0 - chips);
         let mut pressed = None;
@@ -505,7 +506,18 @@ impl Start {
                 let row = bar
                     .with_min_y(bar.top() - chips)
                     .with_max_y(bar.top() - 12.0);
-                chat.chips(ui, row, true);
+                let film = chat.film.is_some();
+                let right = if film {
+                    row.right() - 360.0
+                } else {
+                    row.right()
+                };
+                chat.chips(
+                    ui,
+                    row.with_max_x(right - 12.0),
+                    !film || chat.attached.len() < 3,
+                );
+                chat.strip(ui, row.with_min_x(right.max(row.left())));
             }
             pressed = self.make_it(ui, bar, chat);
         } else {
@@ -562,6 +574,11 @@ impl Start {
         let add = Rect::from_min_size(bar.min, vec2(look::button_width(&p, "Picture", true), 30.0));
         if look::button(ui, add, Some("image-plus"), "Picture", false).clicked() {
             chat.ask_for_pictures(ui.ctx());
+        }
+        let size = vec2(look::button_width(&p, "Film", true), 30.0);
+        let add = Rect::from_min_size(add.right_top() + vec2(6.0, 0.0), size);
+        if look::button(ui, add, Some("clapperboard"), "Film", false).clicked() {
+            chat.ask_for_a_film(ui.ctx());
         }
         let at = add.right_center() + vec2(18.0, 0.0);
         let end = look::text(&p, at, Align2::LEFT_CENTER, "Name", TEXT, 12.0, SOFT);

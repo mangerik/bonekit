@@ -13,6 +13,7 @@ use crate::agents::MAKERS;
 use crate::attach::{self, Attached, CHIP, Picture, Press, READS};
 use crate::chat::{Changed, Chat, Item, Message, Phase, Question, Sheet, State, Step};
 use crate::document::Document;
+use crate::film::{self, STRIP};
 use crate::icons::icon;
 use crate::look::{
     self, BOLD, BRIGHT, EDGE, FAINT, FIELD, GOLD, GOOD, HEAD, HIT, LINE, MEDIUM, NEWS, RAISED,
@@ -55,7 +56,7 @@ enum Wish {
 pub fn notice(agent: &str) -> [String; 2] {
     [
         format!("This goes to the maker of {agent}"),
-        "Your words, your pictures, and the files of this character. What they do with it is in your agreement with them. \
+        "Your words, your pictures, the moments cut from your films, and the files of this character. What they do with it is in your agreement with them. \
          Bonekit sends nothing itself and gets nothing of it. A picture of somebody else's character is somebody \
          else's.\n\nThe agent works in the folder of this character, and the editor \
          refuses what leads out of it. But it runs with your rights, as in a terminal, and not every agent asks before \
@@ -262,12 +263,20 @@ impl Chat {
         } else {
             CHIP + 8.0
         };
+        let strip = if self.film.is_none() {
+            0.0
+        } else {
+            STRIP + 6.0
+        };
         let trouble = self.trouble.clone().map(|text| {
             ui.painter()
                 .layout(text, look::font(TEXT, 11.0), HIT, inner)
         });
         let told = trouble.as_ref().map_or(0.0, |t| t.size().y + 6.0);
-        let size = vec2(wide, 9.0 + signs + chips + told + high + 9.0 + 26.0 + 8.0);
+        let size = vec2(
+            wide,
+            9.0 + signs + chips + strip + told + high + 9.0 + 26.0 + 8.0,
+        );
         let card = Rect::from_min_size(pos2(r.left() + RIM, r.bottom() - RIM - size.y), size);
         let p = ui.painter().with_clip_rect(r);
         p.rect_filled(card, 10.0, FIELD);
@@ -282,13 +291,18 @@ impl Chat {
             self.chips(ui, row, false);
             y += chips;
         }
+        if strip > 0.0 {
+            let row = Rect::from_min_size(pos2(card.left() + RIM, y), vec2(inner, STRIP));
+            self.strip(ui, row);
+            y += strip;
+        }
         if let Some(trouble) = trouble {
             p.galley(pos2(card.left() + RIM, y), trouble, HIT);
             y += told;
         }
         let place = Rect::from_min_size(pos2(card.left() + RIM, y), vec2(inner, high));
         let name = "Say what should change";
-        let hint = "Say what should change, or add a picture";
+        let hint = "Say what should change, or add a picture or a film";
         let mut inside = ui.new_child(UiBuilder::new().max_rect(place).id_salt("field"));
         inside.shrink_clip_rect(place);
         let style = inside.style_mut();
@@ -337,6 +351,10 @@ impl Chat {
         if look::tool(ui, add, "image-plus", "Add a picture", "", None).clicked() {
             self.ask_for_pictures(ui.ctx());
         }
+        let add = add.translate(vec2(28.0, 0.0));
+        if look::tool(ui, add, "clapperboard", "Add a film", "", None).clicked() {
+            self.ask_for_a_film(ui.ctx());
+        }
         let pictures = self.pictures();
         let ready = !self.draft.trim().is_empty() && pictures.is_some();
         let sent = if document.unsaved() && ready {
@@ -364,6 +382,7 @@ impl Chat {
                 text: self.draft.trim().into(),
                 view: line,
                 pictures: pictures.unwrap_or_default(),
+                film: self.about_film(),
             };
             self.send(message, document, ui.ctx());
         }
@@ -376,6 +395,24 @@ impl Chat {
             Some(Press::Show(i)) => self.large = self.attached[i].picture().cloned(),
             Some(Press::Remove(i)) => drop(self.attached.remove(i)),
             None => {}
+        }
+    }
+
+    /// The film, with the part of it that goes along.
+    pub fn strip(&mut self, ui: &mut Ui, row: Rect) {
+        match self.film.as_mut().and_then(|f| f.ui(ui, row)) {
+            Some(film::Press::Show) => {
+                self.large = self.film.as_ref().and_then(|f| f.sheet().cloned());
+            }
+            Some(film::Press::Remove) => self.film = None,
+            None => {}
+        }
+    }
+
+    pub fn ask_for_a_film(&mut self, ctx: &egui::Context) {
+        let dialog = rfd::FileDialog::new().add_filter("Films", &["mp4", "mov", "m4v"]);
+        if let Some(file) = dialog.pick_file() {
+            self.attach_film(&file, ctx);
         }
     }
 

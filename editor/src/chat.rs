@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, ColorImage, TextureHandle, TextureOptions};
@@ -14,6 +15,7 @@ use crate::agent::Changes;
 use crate::agents::{Agent, Found, OWN};
 use crate::attach::{Attached, MOST_PICTURES, Picture};
 use crate::document::Document;
+use crate::film::Film;
 use crate::settings;
 
 /// Somebody may install an agent while the panel says that there is none.
@@ -30,6 +32,8 @@ pub struct Message {
     pub text: String,
     pub view: Option<String>,
     pub pictures: Vec<Arc<Picture>>,
+    /// What the agent has to know about a film, whose sheet is the last of the pictures.
+    pub film: Option<String>,
 }
 
 /// Something in the chat.
@@ -144,6 +148,10 @@ pub struct Chat {
     pub draft: String,
     /// What goes along with the next message.
     pub attached: Vec<Attached>,
+    pub film: Option<Film>,
+    /// The folder for films, outside of every character. It goes with this chat.
+    films: PathBuf,
+    sent_films: usize,
     /// Why something could not be attached.
     pub trouble: Option<String>,
     /// A picture that is looked at closely.
@@ -169,6 +177,9 @@ impl Default for Chat {
             looked: None,
             draft: String::new(),
             attached: vec![],
+            film: None,
+            films: folder_for_films(),
+            sent_films: 0,
             trouble: None,
             large: None,
             with_view: true,
@@ -261,6 +272,7 @@ impl Chat {
         self.start_anew();
         self.draft.clear();
         self.attached.clear();
+        self.film = None;
         self.trouble = None;
         self.large = None;
         self.with_view = true;
@@ -278,9 +290,30 @@ impl Chat {
         self.attached.push(one);
     }
 
-    /// What is attached, if all of it is read.
+    pub fn attach_film(&mut self, path: &Path, ctx: &egui::Context) {
+        self.trouble = match (&self.film, &self.found.bonekit) {
+            (Some(_), _) => Some("One film goes along with one message".into()),
+            (_, None) => Some("The program bonekit is missing, which reads films".into()),
+            (None, Some(bonekit)) => {
+                self.sent_films += 1;
+                let folder = self.films.join(self.sent_films.to_string());
+                self.film = Some(Film::open(path, &folder, bonekit, ctx));
+                None
+            }
+        };
+    }
+
+    /// What is attached as pictures, the sheet of the film last. None while something is still being read.
     pub fn pictures(&self) -> Option<Vec<Arc<Picture>>> {
-        self.attached.iter().map(|a| a.picture().cloned()).collect()
+        let pictures = self.attached.iter().map(|a| a.picture().cloned());
+        pictures
+            .chain(self.film.iter().map(|f| f.sheet().cloned()))
+            .collect()
+    }
+
+    /// The words about the film, for the agent.
+    pub fn about_film(&self) -> Option<String> {
+        self.film.as_ref().map(Film::words)
     }
 
     /// Back into the field, because it did not go out.
@@ -364,6 +397,7 @@ impl Chat {
         };
         self.draft.clear();
         self.attached.clear();
+        self.film = None;
         self.trouble = None;
         self.items.push(Item::Person(message.clone()));
         if self.talk.is_none() {
@@ -397,6 +431,8 @@ impl Chat {
         if self.found.bonekit.is_none() {
             return Err("The program bonekit is missing. It belongs beside this editor, and gives the agent its tools.".into());
         }
+        std::fs::create_dir_all(&self.films)
+            .map_err(|e| format!("{}: {e}", self.films.display()))?;
         let folder = acp::plain(folder);
         let wire = Wire::start(&agent, &folder, self.found.path(), ctx)?;
         let mut talk = Talk {
@@ -462,6 +498,10 @@ impl Chat {
                 false
             }
         });
+        if let Some(Err(text)) = self.film.as_mut().map(|f| f.refresh(ctx)) {
+            self.film = None;
+            trouble = Some(text);
+        }
         self.trouble = trouble.or(self.trouble.take());
         while let Some(got) = self.talk.as_ref().and_then(|t| t.wire.next()) {
             match got {
@@ -566,6 +606,7 @@ impl Chat {
                 let session = acp::session(
                     &talk.folder,
                     &bonekit,
+                    &self.films,
                     has_place.then_some(&intro[..]),
                     commands,
                 );
@@ -877,8 +918,9 @@ impl Talk {
     fn prompt(&mut self, message: Message) {
         self.phase = Phase::Works;
         self.since = Instant::now();
-        let view = message.view.map(|v| format!("\n\n[{v}]"));
-        let text = format!("{}{}", message.text.trim(), view.unwrap_or_default());
+        let about = message.view.iter().chain(&message.film);
+        let about: String = about.map(|v| format!("\n\n[{v}]")).collect();
+        let text = format!("{}{about}", message.text.trim());
         let intro = self
             .intro
             .take()
@@ -894,6 +936,19 @@ impl Talk {
             .collect();
         let params = json!({ "sessionId": self.session, "prompt": blocks });
         self.call(Asked::Prompt, "session/prompt", params);
+    }
+}
+
+/// A folder of its own for each window.
+fn folder_for_films() -> PathBuf {
+    static COUNT: AtomicUsize = AtomicUsize::new(0);
+    let n = COUNT.fetch_add(1, Ordering::Relaxed);
+    std::env::temp_dir().join(format!("bonekit-films-{}-{n}", std::process::id()))
+}
+
+impl Drop for Chat {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.films);
     }
 }
 

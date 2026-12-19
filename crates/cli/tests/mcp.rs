@@ -27,8 +27,12 @@ struct Talk {
 
 impl Talk {
     fn start(project: &Path, modern: bool) -> Talk {
+        Talk::start_with(project, &["mcp"], modern)
+    }
+
+    fn start_with(project: &Path, words: &[&str], modern: bool) -> Talk {
         let mut program = Command::new(env!("CARGO_BIN_EXE_bonekit"))
-            .arg("mcp")
+            .args(words)
             .current_dir(project)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -414,6 +418,41 @@ fn a_film_of_the_project_comes_back_as_a_sheet() {
         let (ok, text, _) = talk.call("look", arguments);
         assert!(!ok && text.contains(message), "{message}\n{text}");
     }
+}
+
+#[test]
+fn a_second_folder_gives_films_and_nothing_else() {
+    let top = scratch("films");
+    let films = top.join("films");
+    fs::create_dir_all(&films).unwrap();
+    fs::copy(film(), films.join("jump.mp4")).unwrap();
+    fs::copy(film(), top.join("other.mp4")).unwrap();
+    // It is read for what it is, not for its name.
+    fs::create_dir_all(films.join("hero")).unwrap();
+    fs::write(films.join("hero/character.toml"), "").unwrap();
+    let words = ["mcp", ".", "--films", films.to_str().unwrap()];
+    let mut talk = Talk::start_with(&top.join("project"), &words, true);
+    let whole = |path: &str| films.join(path).display().to_string();
+    let (ok, text, _) = talk.call(
+        "look",
+        json!({ "folder": whole("jump.mp4"), "from": 0.1, "moments": 2 }),
+    );
+    assert!(ok && text.contains("a film of"), "{text}");
+    for path in [whole("../other.mp4"), whole("hero"), whole("gone.mp4")] {
+        let (ok, text, _) = talk.call("look", json!({ "folder": path }));
+        assert!(
+            !ok && text.contains("lies outside the project"),
+            "{path}: {text}"
+        );
+    }
+    let (ok, text, _) = talk.call("look", json!({ "folder": whole("hero/character.toml") }));
+    assert!(!ok && text.contains("this is no film"), "{text}");
+    let (ok, text, _) = talk.call("check", json!({ "folder": whole("hero") }));
+    assert!(!ok && text.contains("lies outside the project"), "{text}");
+    // Without it the same film is refused.
+    let mut talk = Talk::start(&top.join("project"), true);
+    let (ok, _, _) = talk.call("look", json!({ "folder": whole("jump.mp4") }));
+    assert!(!ok);
 }
 
 #[test]

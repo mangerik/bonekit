@@ -40,10 +40,22 @@ pub struct Picture {
 }
 
 /// What the thread gives back: the bytes, their kind, and the same to show.
-struct Small {
+pub struct Small {
     bytes: Vec<u8>,
     kind: &'static str,
     colors: ColorImage,
+}
+
+impl Small {
+    pub fn picture(self, name: &str, ctx: &egui::Context) -> Picture {
+        Picture {
+            name: name.into(),
+            bytes: self.bytes,
+            kind: self.kind,
+            size: self.colors.resolution(),
+            texture: ctx.load_texture("attached", self.colors, TextureOptions::LINEAR),
+        }
+    }
 }
 
 enum State {
@@ -123,14 +135,7 @@ impl Attached {
             return Ok(());
         };
         let small = found.map_err(|e| format!("{}: {e}", self.name))?;
-        let size = small.colors.resolution();
-        self.state = State::Ready(Arc::new(Picture {
-            name: self.name.clone(),
-            bytes: small.bytes,
-            kind: small.kind,
-            size,
-            texture: ctx.load_texture("attached", small.colors, TextureOptions::LINEAR),
-        }));
+        self.state = State::Ready(Arc::new(small.picture(&self.name, ctx)));
         Ok(())
     }
 
@@ -192,7 +197,7 @@ fn turn(p: RgbaImage, way: Orientation) -> RgbaImage {
 }
 
 /// As it goes out. Written anew, it has nothing in it that the camera added, such as the place.
-fn smaller(picture: RgbaImage) -> Result<Small, String> {
+pub fn smaller(picture: RgbaImage) -> Result<Small, String> {
     let [wide, high] = [picture.width(), picture.height()];
     let picture = match wide.max(high) > LARGEST {
         true => {

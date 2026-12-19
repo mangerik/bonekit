@@ -18,6 +18,7 @@ use crate::chat_panel::{self, Go, View};
 use crate::clips::{self, Films};
 use crate::document::{Document, Finished};
 use crate::earth::{self, Soil};
+use crate::film;
 use crate::hand::{Hand, Moment, Pick};
 use crate::icons::icon;
 use crate::joints::Kind;
@@ -241,6 +242,11 @@ impl App {
         self.chat.trouble.clone()
     }
 
+    /// The seconds between which a film goes along.
+    pub fn film_part(&self) -> Option<[f64; 2]> {
+        self.chat.film.as_ref().map(|f| f.part)
+    }
+
     /// Whether an agent is at work.
     pub fn agent_works(&self) -> bool {
         self.chat.busy()
@@ -357,7 +363,8 @@ impl App {
         }
     }
 
-    /// What is dropped on the window or pasted. Pictures go along with the next message, everything else is opened.
+    /// What is dropped on the window or pasted. Pictures and films go along with the next message, everything else is
+    /// opened.
     fn take_in(&mut self, ctx: &egui::Context) {
         let dropped: Vec<PathBuf> = ctx.input(|i| {
             let files = i.raw.dropped_files.iter();
@@ -371,7 +378,13 @@ impl App {
         for path in &pictures {
             self.chat.attach(Attached::file(path, ctx));
         }
-        if let Some(path) = others.first().filter(|_| pictures.is_empty()) {
+        let (films, others): (Vec<_>, Vec<_>) =
+            others.into_iter().partition(|p| chat && film::is_film(p));
+        for path in &films {
+            self.chat.attach_film(path, ctx);
+        }
+        let taken = !pictures.is_empty() || !films.is_empty();
+        if let Some(path) = others.first().filter(|_| !taken) {
             self.ask_to_open(path, ctx);
         }
         if chat && self.chat.agent().is_some() {
@@ -1225,6 +1238,7 @@ impl App {
             text,
             view: None,
             pictures,
+            film: self.chat.about_film(),
         };
         let home = self.start.folder.clone();
         let Some(home) = home.or_else(|| rfd::FileDialog::new().pick_folder()) else {

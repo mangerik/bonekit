@@ -6,7 +6,7 @@ disallowed-methods = [
 ]
 # `bonekit mcp` works for agents, inside one folder. It must not reach the network and must not start other programs, and
 # neither must anything else here. Tests may, and say so. The editor has one exception, editor/src/acp.rs: the chat
-# starts the agent that the person has chosen.
+# starts the agent that the person has chosen, and bonekit to cut films.
 disallowed-types = [
   "std::net::TcpListener",
   "std::net::TcpStream",

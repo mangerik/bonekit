@@ -205,8 +205,34 @@ fn base64(bytes: &[u8]) -> String {
     bytes.chunks(3).flat_map(part).collect()
 }
 
+/// Stands in for `bonekit look <film>` too, for a film of 24 seconds that is made up.
+fn look(words: &[String]) {
+    let file = &words[0];
+    if file.ends_with(".webm") {
+        eprintln!("error: {file}: this is a WebM film");
+        std::process::exit(1);
+    }
+    let after = |name: &str| words.iter().skip_while(|w| *w != name).nth(1);
+    let number = |name: &str| after(name).and_then(|n| n.parse::<f64>().ok());
+    let [from, to] = ["--from", "--to"].map(|n| number(n).expect("the editor names the part"));
+    assert!(to - from <= 10.01 && Path::new(file).is_file());
+    println!(
+        "{file}: a film of 24.00 s with 720 pictures of 640 x 360, in H.264.\nmoments, in seconds: {from:.2}"
+    );
+    if let Some(out) = after("-o") {
+        let moments = number("--moments").unwrap() as u32;
+        let shade = |x: u32, _: u32| image::Rgb([(from * 10.0) as u8, (x / 2) as u8, 90]);
+        image::RgbImage::from_fn(32 * moments, 90, shade)
+            .save(out)
+            .unwrap();
+    }
+}
+
 fn main() {
     let way = std::env::args().nth(1).unwrap_or_default();
+    if way == "look" {
+        return look(&std::env::args().skip(2).collect::<Vec<_>>());
+    }
     let heard = std::fs::OpenOptions::new()
         .create(true)
         .append(true)

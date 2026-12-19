@@ -153,7 +153,8 @@ fn changes_a_character_by_words_and_takes_it_back() {
     let server = &session["mcpServers"][0];
     assert!(
         server["command"].as_str().unwrap().contains("bonekit")
-            && server["args"] == serde_json::json!(["mcp", place])
+            && server["args"][0] == "mcp"
+            && server["args"][1] == place
     );
     assert!(
         session["systemPrompt"]["content"][0]["text"]
@@ -527,6 +528,118 @@ fn keeps_a_picture_from_an_agent_that_takes_none() {
     gone(&folder);
 }
 
+#[test]
+fn cuts_a_film_between_two_handles() {
+    let folder = copy_of("_template", "chat-film");
+    let top = folder.parent().unwrap().to_path_buf();
+    let [hop, other] = ["hop.MP4", "hop.webm"].map(|name| top.join(name));
+    std::fs::write(&hop, "a film").unwrap();
+    std::fs::write(&other, "a film").unwrap();
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    drop_files(&mut window, &[&other]);
+    let start = Instant::now();
+    while window.harness.state().chat_trouble().is_none() {
+        assert!(start.elapsed() < Duration::from_secs(20));
+        window.run(1);
+    }
+    let trouble = window.harness.state().chat_trouble().unwrap();
+    assert_eq!(trouble.trim(), "hop.webm: this is a WebM film");
+    drop_files(&mut window, &[&hop]);
+    wait_for(&mut window, "See what goes out");
+    assert_eq!(
+        window.harness.state().film_part(),
+        Some([0.0, 10.0]),
+        "ten seconds at most"
+    );
+    // The end is pulled back, then the whole part further on.
+    let at = |w: &Window, name: &str| w.harness.get_by_label(name).rect().center();
+    let end = at(&window, "End of the film");
+    let second = (end.x - at(&window, "Beginning of the film").x) / 10.0;
+    window.pull(end, vec2(-6.0 * second, 0.0));
+    window.picture("chat-film-pull");
+    window.release(end - vec2(6.0 * second, 0.0));
+    let [a, b] = window.harness.state().film_part().unwrap();
+    assert!(a == 0.0 && (b - 4.0).abs() < 0.4, "{a} {b}");
+    let middle = at(&window, "Beginning of the film") + vec2(2.0 * second, 0.0);
+    window.pull(middle, vec2(5.0 * second, 0.0));
+    window.release(middle + vec2(5.0 * second, 0.0));
+    let part = window.harness.state().film_part().unwrap();
+    assert!(
+        (part[0] - 5.0).abs() < 0.6 && (part[1] - part[0] - b).abs() < 0.02,
+        "{part:?}"
+    );
+    wait_for(&mut window, "See what goes out");
+    window.picture("chat-film");
+    window.press("See what goes out");
+    window.picture("chat-film-sheet");
+    window.press("Close the picture");
+    tell(&mut window, "hello, I want my fox to move like this");
+    wait_for(&mut window, "Yes.");
+    assert!(said(&window, "Sent 1: hop.MP4") && window.harness.state().film_part().is_none());
+    let heard = heard(&folder);
+    let find =
+        |method: &str| heard.iter().find(|m| m["method"] == method).unwrap()["params"].clone();
+    let prompt = find("session/prompt")["prompt"].clone();
+    let text = prompt[0]["text"].as_str().unwrap();
+    let words = format!("from {:.2} to {:.2} s", part[0], part[1]);
+    assert!(
+        text.contains(&words) && text.contains("16 moments"),
+        "{text}"
+    );
+    // The agent may look closer at the copy, and only there.
+    let copy = text.split('"').nth(1).unwrap();
+    assert!(Path::new(copy).is_file() && copy.ends_with("film.mp4") && !copy.contains("hop"));
+    let films = find("session/new")["mcpServers"][0]["args"][3]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(copy.starts_with(&films), "{copy} {films}");
+    assert_eq!(
+        prompt.as_array().unwrap().len(),
+        2,
+        "a sheet, and not the film"
+    );
+    drop(window);
+    assert!(!Path::new(&films).exists(), "it goes with the window");
+    gone(&folder);
+}
+
+/// Started by tests/acp.sh, with the real program.
+#[test]
+#[ignore = "needs the program bonekit"]
+fn cuts_a_real_film() {
+    let bonekit = std::env::var("BONEKIT_PROGRAM").expect("tests/acp.sh names it");
+    let folder = copy_of("_template", "chat-real-film");
+    let mut window = open(&folder, &["claude-agent-acp"]);
+    let name = format!("bonekit{}", std::env::consts::EXE_SUFFIX);
+    std::fs::copy(
+        bonekit,
+        folder.parent().unwrap().join("programs").join(name),
+    )
+    .unwrap();
+    wait_for(
+        &mut window,
+        "Say what should change, and Claude Code does it",
+    );
+    for film in ["square-h264.mp4", "square-h265.mov"] {
+        drop_files(&mut window, &[&root().join("tests/films").join(film)]);
+        wait_for(&mut window, "See what goes out");
+        window.press("See what goes out");
+        window.picture("chat-film-real");
+        window.press("Close the picture");
+        window.press(&format!("Remove {film}"));
+    }
+    drop_files(&mut window, &[&root().join("tests/films/too-large.mp4")]);
+    let start = Instant::now();
+    while window.harness.state().chat_trouble().is_none() {
+        assert!(start.elapsed() < Duration::from_secs(20));
+        window.run(1);
+    }
+    let trouble = window.harness.state().chat_trouble().unwrap();
+    assert!(trouble.contains("larger than 4K"), "{trouble}");
+    gone(&folder);
+}
+
 /// Names the stand-in as a program of one's own, with a word that says what it is like.
 fn own_program(window: &mut Window, button: &str, way: &str) {
     window.press(button);
@@ -579,10 +692,11 @@ fn paints_the_chat() {
         }
     }
     let folder = game.join("kirana");
-    for (name, size, zoom) in [
+    let sizes = [
         ("large-chat", vec2(1600.0, 1000.0), 2.0),
         ("doc-editor-chat", vec2(1440.0, 900.0), 1.5),
-    ] {
+    ];
+    for (name, size, zoom) in sizes {
         let mut window = Window::sized(Some(folder.clone()), size, zoom);
         window
             .harness
@@ -600,6 +714,36 @@ fn paints_the_chat() {
         caught_up(&mut window, &folder);
         window.picture(name);
         window.press("Take back");
+    }
+    if let (Some(film), Some(bonekit)) = (
+        std::env::var_os("FILM"),
+        std::env::var_os("BONEKIT_PROGRAM"),
+    ) {
+        for (name, size, zoom) in sizes {
+            let mut window = Window::sized(Some(folder.clone()), size, zoom);
+            let places = programs(&folder, &["claude-agent-acp"]);
+            std::fs::copy(
+                &bonekit,
+                places[0].join(format!("bonekit{}", std::env::consts::EXE_SUFFIX)),
+            )
+            .unwrap();
+            window.harness.state_mut().look_for_agents_in(places);
+            window.run(3);
+            drop_files(&mut window, &[Path::new(&film)]);
+            wait_for(&mut window, "See what goes out");
+            let end = window
+                .harness
+                .get_by_label("End of the film")
+                .rect()
+                .center();
+            window.pull(end, vec2(-70.0, 0.0));
+            window.release(end - vec2(70.0, 0.0));
+            wait_for(&mut window, "See what goes out");
+            write(&mut window, "I want her to move like this. Call it twirl.");
+            window.picture(&name.replace("chat", "film"));
+            window.press("See what goes out");
+            window.picture(&format!("{}-sheet", name.replace("chat", "film")));
+        }
     }
     let mut window = Window::sized(Some(game.clone()), vec2(1600.0, 1000.0), 2.0);
     window

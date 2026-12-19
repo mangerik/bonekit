@@ -15,6 +15,7 @@ on:
       - tests/acp.sh
       - tests/acp/**
       - tests/browser.mjs
+      - tests/films/**
       - tests/moments.json
       - tests/pictures.*
       - tests/player.mjs

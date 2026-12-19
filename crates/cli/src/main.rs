@@ -75,9 +75,12 @@ fn main() -> ExitCode {
             println!("{}", mcp::HELP);
             ExitCode::SUCCESS
         }
-        ["mcp"] => mcp::serve(None).unwrap_or_else(|text| wrong(&text)),
+        ["mcp"] => mcp::serve(None, None).unwrap_or_else(|text| wrong(&text)),
         ["mcp", folder] if are_folders(&[folder]) => {
-            mcp::serve(Some(folder)).unwrap_or_else(|text| wrong(&text))
+            mcp::serve(Some(folder), None).unwrap_or_else(|text| wrong(&text))
+        }
+        ["mcp", folder, "--films", films] if are_folders(&[folder, films]) => {
+            mcp::serve(Some(folder), Some(films)).unwrap_or_else(|text| wrong(&text))
         }
         ["--version" | "-V"] => {
             println!("bonekit {}", env!("CARGO_PKG_VERSION"));

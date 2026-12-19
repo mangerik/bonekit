@@ -12,6 +12,7 @@ mod clips;
 mod curves;
 pub mod document;
 mod earth;
+mod film;
 mod hand;
 mod icons;
 mod joints;
