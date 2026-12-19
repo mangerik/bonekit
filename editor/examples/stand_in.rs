@@ -95,6 +95,21 @@ impl Agent {
         finish("edit", json!({}));
     }
 
+    /// Says once more what was said, also before this program was started.
+    fn repeat(&self) {
+        let heard = std::fs::read_to_string("../heard.jsonl").expect("it is written here");
+        let heard = heard
+            .lines()
+            .filter_map(|l| serde_json::from_str::<Value>(l).ok());
+        for message in heard.filter(|m| m["method"] == "session/prompt") {
+            let content = &message["params"]["prompt"][0];
+            update(json!({ "sessionUpdate": "user_message_chunk", "content": content }));
+            let edit = json!({ "name": "Edit", "title": "Edit", "kind": "edit", "locations": [{ "path": "drawing.svg" }] });
+            step("then", edit, json!({}));
+            words("I said this then.");
+        }
+    }
+
     /// What the message asks for. Gives why it ended.
     fn work(&mut self, text: &str) -> &'static str {
         match text.split_whitespace().next().unwrap_or_default() {
@@ -157,6 +172,12 @@ impl Agent {
             "die" => {
                 eprintln!("no more credit for somebody@example.org");
                 std::process::exit(3);
+            }
+            "pay" => {
+                let cost = json!({ "amount": 0.5, "currency": "USD" });
+                update(
+                    json!({ "sessionUpdate": "usage_update", "used": 1, "size": 9, "cost": cost }),
+                );
             }
             _ => words("Yes."),
         }
@@ -228,6 +249,19 @@ fn look(words: &[String]) {
     }
 }
 
+/// What a session offers: its modes, and two models.
+fn session(model: &str) -> Value {
+    let modes = json!([{ "id": "default", "name": "Manual" }, { "id": "auto", "name": "Auto" }]);
+    let models =
+        json!([{ "value": "large", "name": "Large 5" }, { "value": "small", "name": "Small 5" }]);
+    let choice = json!({ "id": "which", "name": "Model", "category": "model", "type": "select",
+        "currentValue": model, "options": models });
+    json!({
+        "modes": { "currentModeId": "auto", "availableModes": modes },
+        "configOptions": [choice],
+    })
+}
+
 fn main() {
     let way = std::env::args().nth(1).unwrap_or_default();
     if way == "look" {
@@ -242,6 +276,7 @@ fn main() {
         heard: heard.unwrap(),
         asked: 0,
     };
+    let mut model = "large".to_string();
     // Some agents greet. It is no message.
     println!("Stand-in, at your service");
     while let Some(message) = agent.hear() {
@@ -257,7 +292,7 @@ fn main() {
                 } else {
                     json!({})
                 };
-                let sessions = json!({ "systemPrompt": place });
+                let sessions = json!({ "systemPrompt": place, "resume": {} });
                 let prompts = json!({ "image": way != "blind" });
                 let can = json!({ "loadSession": true, "sessionCapabilities": sessions, "promptCapabilities": prompts });
                 answer(
@@ -271,9 +306,22 @@ fn main() {
                 say(json!({ "id": id, "error": error }));
             }
             Some("session/new") => {
-                let modes = json!([{ "id": "default", "name": "Manual" }, { "id": "auto", "name": "Auto" }]);
-                let modes = json!({ "currentModeId": "auto", "availableModes": modes });
-                answer(json!({ "sessionId": "s1", "modes": modes }));
+                let mut session = session(&model);
+                session["sessionId"] = "s1".into();
+                answer(session);
+            }
+            Some("session/load" | "session/resume") if way == "forgetful" => {
+                let error = json!({ "code": -32002, "message": "Resource not found" });
+                say(json!({ "id": id, "error": error }));
+            }
+            Some("session/resume") => answer(session(&model)),
+            Some("session/load") => {
+                agent.repeat();
+                answer(session(&model));
+            }
+            Some("session/set_config_option") => {
+                model = message["params"]["value"].as_str().expect("a value").into();
+                answer(session(&model));
             }
             Some("session/set_mode") => answer(json!({})),
             Some("session/prompt") => {

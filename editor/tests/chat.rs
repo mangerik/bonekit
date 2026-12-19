@@ -255,9 +255,9 @@ fn refuses_what_leads_out_and_asks_about_the_rest() {
     wait_for(&mut window, "Outside: no. Command: no.");
     let intros: Vec<Value> = heard(&folder)
         .into_iter()
-        .filter(|m| m["method"] == "session/new")
+        .filter(|m| m["method"] == "session/new" || m["method"] == "session/resume")
         .collect();
-    assert_eq!(intros.len(), 2);
+    assert_eq!(intros.len(), 2, "it knows what was said before");
     assert!(intros[0]["params"].to_string().contains("disallowedTools"));
     assert!(!intros[1]["params"].to_string().contains("disallowedTools"));
     gone(&folder);
@@ -637,6 +637,110 @@ fn cuts_a_real_film() {
     }
     let trouble = window.harness.state().chat_trouble().unwrap();
     assert!(trouble.contains("larger than 4K"), "{trouble}");
+    gone(&folder);
+}
+
+#[test]
+fn goes_on_with_an_earlier_conversation() {
+    let folder = copy_of("_template", "chat-earlier");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    let go_on = "Go on with the earlier conversation";
+    assert!(!said(&window, go_on));
+    tell(&mut window, "hello, nod twice");
+    wait_for(&mut window, "Yes.");
+    window.press("All characters");
+    window.settle();
+    window.press("Open _template");
+    window.settle();
+    assert!(!said(&window, "hello, nod twice"));
+    window.picture("chat-earlier");
+    window.press(go_on);
+    wait_for(&mut window, "I said this then.");
+    // Without the line that the editor had added, and without taking old changes for new ones.
+    assert!(window.harness.query_by_label("hello, nod twice").is_some());
+    assert!(said(&window, "Changed the drawing") && !said(&window, "Changed by the agent"));
+    tell(&mut window, "hello again");
+    wait_for(&mut window, "Yes.");
+    window.picture("chat-gone-on");
+    let count = |method: &str| {
+        heard(&folder)
+            .iter()
+            .filter(|m| m["method"] == method)
+            .count()
+    };
+    assert_eq!(
+        (
+            count("session/new"),
+            count("session/load"),
+            count("session/prompt")
+        ),
+        (1, 1, 2)
+    );
+    // What the agent counts is all of it, also what was paid before.
+    tell(&mut window, "pay");
+    wait_for(
+        &mut window,
+        "0.50 USD for the whole conversation so far, as Claude Code counts it",
+    );
+    // A new chat is a new one.
+    window.press("Agent: Claude Code");
+    window.press("New chat");
+    tell(&mut window, "hello, stranger");
+    wait_for(&mut window, "Yes.");
+    assert_eq!(count("session/new"), 2);
+    // An agent that has thrown it away.
+    own_program(&mut window, "Agent: Claude Code", "forgetful");
+    tell(&mut window, "hello");
+    wait_for(&mut window, "Yes.");
+    window.press("All characters");
+    window.settle();
+    window.press("Open _template");
+    window.settle();
+    window.press(go_on);
+    wait_for(
+        &mut window,
+        "stand_in does not have this conversation any more.",
+    );
+    tell(&mut window, "hello once more");
+    wait_for(&mut window, "Yes.");
+    gone(&folder);
+}
+
+#[test]
+fn chooses_a_model_and_remembers_it() {
+    let folder = copy_of("_template", "chat-model");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    tell(&mut window, "hello");
+    wait_for(&mut window, "Yes.");
+    window.press("Agent: Claude Code");
+    window.press("Model: Large 5");
+    window.picture("chat-models");
+    window.press("Small 5");
+    let chosen = |folder: &Path| -> Vec<Value> {
+        let heard = heard(folder).into_iter();
+        let set = heard.filter(|m| m["method"] == "session/set_config_option");
+        set.map(|m| m["params"]["value"].clone()).collect()
+    };
+    window.press("Agent: Claude Code");
+    wait_for(&mut window, "Model: Small 5");
+    window.press("New chat");
+    assert_eq!(chosen(&folder), ["small"]);
+    // The next start sets it again, before the first message.
+    tell(&mut window, "hello");
+    wait_for(&mut window, "Yes.");
+    assert_eq!(chosen(&folder), ["small", "small"]);
+    let methods: Vec<Value> = heard(&folder).iter().map(|m| m["method"].clone()).collect();
+    assert_eq!(methods.last().unwrap(), "session/prompt");
+    // Also without a message, because the first one may cost the most.
+    window.press("Agent: Claude Code");
+    window.press("New chat");
+    window.press("Agent: Claude Code");
+    window.press("Choose a model");
+    wait_for(&mut window, "Large 5");
+    window.press("Large 5");
+    tell(&mut window, "hello");
+    wait_for(&mut window, "Yes.");
+    assert_eq!(chosen(&folder), ["small", "small", "small", "large"]);
     gone(&folder);
 }
 

@@ -110,8 +110,27 @@ pub enum Phase {
 enum Asked {
     Hello,
     Session,
+    /// An earlier conversation, taken up again.
+    Again,
     Mode,
+    Model,
     Prompt,
+}
+
+/// The models that an agent offers.
+pub struct Models {
+    /// How the protocol calls this choice.
+    id: String,
+    pub now: String,
+    /// The value and the name of each.
+    pub all: Vec<[String; 2]>,
+}
+
+impl Models {
+    pub fn name(&self) -> &str {
+        let now = self.all.iter().find(|m| m[0] == self.now);
+        now.map_or(&self.now, |m| &m[1])
+    }
 }
 
 /// An agent that runs, and where the talk with it stands.
@@ -122,6 +141,9 @@ struct Talk {
     last: u64,
     open: HashMap<u64, Asked>,
     session: Option<String>,
+    /// The conversation to take up again, and whether what was said comes back into the window.
+    again: Option<(String, bool)>,
+    models: Option<Models>,
     phase: Phase,
     since: Instant,
     /// Goes out as soon as the agent is ready.
@@ -136,6 +158,8 @@ struct Talk {
     now: [String; 2],
     /// What the agent says it has cost, before this message and by now.
     cost: [f64; 2],
+    /// What it says next is about an earlier conversation too, so nobody knows what one message has cost.
+    sums_up: bool,
     currency: String,
 }
 
@@ -166,6 +190,10 @@ pub struct Chat {
     pub menu: bool,
     /// The line of a program while it is typed.
     pub naming: Option<String>,
+    /// The list shows the models.
+    pub choosing_model: bool,
+    /// The conversation in view, whose agent was ended in between. The next one takes it up without a word.
+    broken_off: Option<String>,
 }
 
 impl Default for Chat {
@@ -188,6 +216,8 @@ impl Default for Chat {
             unread: None,
             menu: false,
             naming: None,
+            choosing_model: false,
+            broken_off: None,
         }
     }
 }
@@ -263,8 +293,63 @@ impl Chat {
     pub fn start_anew(&mut self) {
         self.stop_agent();
         self.items.clear();
+        self.broken_off = None;
         self.unread = None;
         self.menu = false;
+        self.choosing_model = false;
+    }
+
+    /// Whether there was a conversation about this character that the agent may still know.
+    pub fn has_earlier(&self, document: &Document) -> bool {
+        self.items.is_empty() && self.talk.is_none() && self.earlier(document).is_some()
+    }
+
+    fn earlier(&self, document: &Document) -> Option<String> {
+        let folder = acp::plain(&document.path).display().to_string();
+        self.settings
+            .talk(&self.agent()?.id, &folder)
+            .map(String::from)
+    }
+
+    /// Goes on with it. The agent repeats what was said.
+    pub fn go_on(&mut self, document: &Document, ctx: &egui::Context) {
+        let Some((agent, talk)) = self.agent().cloned().zip(self.earlier(document)) else {
+            return;
+        };
+        self.wake(agent, document, Some((talk, true)), ctx);
+    }
+
+    /// Starts the agent without a message, to see which models it offers.
+    pub fn ask_for_models(&mut self, document: &Document, ctx: &egui::Context) {
+        if let Some(agent) = self.agent().cloned().filter(|_| self.talk.is_none()) {
+            let again = self.broken_off.take().map(|t| (t, false));
+            self.wake(agent, document, again, ctx);
+        }
+    }
+
+    fn wake(
+        &mut self,
+        agent: Agent,
+        document: &Document,
+        again: Option<(String, bool)>,
+        ctx: &egui::Context,
+    ) {
+        match self.start(agent, &document.path, ctx) {
+            Ok(talk) => self.talk = Some(Talk { again, ..talk }),
+            Err(text) => self.fault(text, None),
+        }
+    }
+
+    pub fn models(&self) -> Option<&Models> {
+        self.talk.as_ref()?.models.as_ref()
+    }
+
+    pub fn choose_model(&mut self, value: &str) {
+        self.choosing_model = false;
+        let Some(talk) = &mut self.talk else { return };
+        talk.set_model(value);
+        let agent = talk.agent.id.clone();
+        self.remember(|s| drop(s.models.insert(agent, value.into())));
     }
 
     /// For another character.
@@ -327,7 +412,8 @@ impl Chat {
         if self.busy() {
             self.finish(None);
         }
-        self.talk = None;
+        let talk = self.talk.take();
+        self.broken_off = talk.and_then(|t| t.session).or(self.broken_off.take());
     }
 
     /// Before the editor itself ends.
@@ -402,7 +488,10 @@ impl Chat {
         self.items.push(Item::Person(message.clone()));
         if self.talk.is_none() {
             match self.start(agent, &document.path, ctx) {
-                Ok(talk) => self.talk = Some(talk),
+                Ok(talk) => {
+                    let again = self.broken_off.take().map(|t| (t, false));
+                    self.talk = Some(Talk { again, ..talk });
+                }
                 Err(text) => return self.fault(text, None),
             }
         }
@@ -442,6 +531,8 @@ impl Chat {
             last: 0,
             open: HashMap::new(),
             session: None,
+            again: None,
+            models: None,
             phase: Phase::Starts,
             since: Instant::now(),
             waits: None,
@@ -451,6 +542,7 @@ impl Chat {
             before: Default::default(),
             now: Default::default(),
             cost: [0.0; 2],
+            sums_up: false,
             currency: String::new(),
         };
         talk.call(Asked::Hello, "initialize", acp::hello());
@@ -611,14 +703,51 @@ impl Chat {
                     commands,
                 );
                 talk.intro = (!has_place).then_some(intro);
-                talk.call(Asked::Session, "session/new", session);
+                let can = &result["agentCapabilities"];
+                let resumes = can
+                    .pointer("/sessionCapabilities/resume")
+                    .is_some_and(|r| !r.is_null());
+                let loads = can["loadSession"] == true;
+                let method = match &talk.again {
+                    Some((_, false)) if resumes => Some("session/resume"),
+                    Some(_) if loads => Some("session/load"),
+                    _ => None,
+                };
+                match (method, &talk.again) {
+                    (Some(method), Some((id, _))) => {
+                        let mut session = session;
+                        session["sessionId"] = id.clone().into();
+                        talk.call(Asked::Again, method, session);
+                    }
+                    (_, again) => {
+                        let forgets = again.is_some();
+                        talk.again = None;
+                        talk.call(Asked::Session, "session/new", session);
+                        if forgets {
+                            self.note(format!(
+                                "{name} starts anew and does not know what was said before."
+                            ));
+                        }
+                    }
+                }
             }
-            Asked::Session => {
-                let Some(id) = result["sessionId"].as_str() else {
+            Asked::Session | Asked::Again => {
+                let again = talk.again.take().map(|a| a.0);
+                talk.sums_up = again.is_some();
+                let Some(id) = again.or(result["sessionId"].as_str().map(String::from)) else {
                     self.talk = None;
                     return self.fault(format!("{name} did not begin a conversation."), None);
                 };
-                talk.session = Some(id.into());
+                talk.session = Some(id.clone());
+                talk.models = models(&result["configOptions"]);
+                let wanted = self.settings.models.get(&talk.agent.id);
+                if let (Some(wanted), Some(models)) = (wanted, &talk.models)
+                    && models.now != *wanted
+                    && models.all.iter().any(|m| m[0] == *wanted)
+                {
+                    let wanted = wanted.clone();
+                    talk.set_model(&wanted);
+                }
                 match asking_mode(result) {
                     Mode::Asks => talk.ready(),
                     Mode::Set(mode) => {
@@ -632,6 +761,10 @@ impl Chat {
                 }
             }
             Asked::Mode => talk.ready(),
+            Asked::Model => {
+                talk.models = models(&result["configOptions"]).or(talk.models.take());
+                talk.ready();
+            }
             Asked::Prompt => {
                 let end = match result["stopReason"].as_str() {
                     Some("cancelled") => Some("Stopped"),
@@ -650,6 +783,13 @@ impl Chat {
         let Some(talk) = &self.talk else { return };
         let (name, sign_in) = (talk.agent.name.clone(), talk.agent.sign_in.clone());
         let text = acp::clean(error["message"].as_str().unwrap_or("it did not say why"));
+        if matches!(asked, Asked::Model) {
+            self.note(format!("{name} keeps its model: {text}"));
+            return self.talk.iter_mut().for_each(Talk::ready);
+        }
+        if matches!(asked, Asked::Again) {
+            return self.lost(&name);
+        }
         self.finish(None);
         // Only after a message that failed the agent itself is still fine.
         if !matches!(asked, Asked::Prompt) {
@@ -716,7 +856,49 @@ impl Chat {
         }
     }
 
+    /// The agent does not have the conversation any more. The message that waited begins a new one.
+    fn lost(&mut self, name: &str) {
+        let Some(talk) = &mut self.talk else { return };
+        let (agent, folder) = (talk.agent.id.clone(), talk.folder.display().to_string());
+        let waits = talk.waits.take();
+        self.talk = None;
+        self.remember(|s| s.set_talk(&agent, &folder, None));
+        self.note(format!(
+            "{name} does not have this conversation any more. Your next message begins a new one."
+        ));
+        if let Some(message) = waits {
+            self.items
+                .retain(|i| !matches!(i, Item::Person(m) if m.text == message.text));
+            self.give_back(message);
+        }
+    }
+
+    /// A message of the person from an earlier conversation, without what the editor had added to it.
+    fn said_before(&mut self, update: &Value) {
+        let Some(text) = update.pointer("/content/text").and_then(Value::as_str) else {
+            return;
+        };
+        let text = own_words(&acp::clean(text));
+        if !text.is_empty() {
+            let (view, pictures, film) = (None, vec![], None);
+            self.items.push(Item::Person(Message {
+                text,
+                view,
+                pictures,
+                film,
+            }));
+        }
+    }
+
     fn update(&mut self, update: &Value, ctx: &egui::Context) {
+        // What is in the window already does not come twice.
+        if self
+            .talk
+            .as_ref()
+            .is_some_and(|t| matches!(t.again, Some((_, false))))
+        {
+            return;
+        }
         match update["sessionUpdate"].as_str() {
             Some("agent_message_chunk") => {
                 let Some(new) = update.pointer("/content/text").and_then(Value::as_str) else {
@@ -733,6 +915,12 @@ impl Chat {
                 }
             }
             Some("tool_call" | "tool_call_update") => self.step(update, ctx),
+            Some("user_message_chunk") => self.said_before(update),
+            Some("config_option_update") => {
+                if let Some(talk) = &mut self.talk {
+                    talk.models = models(&update["configOptions"]).or(talk.models.take());
+                }
+            }
             Some("usage_update") => {
                 if let (Some(talk), Some(amount)) = (
                     &mut self.talk,
@@ -779,7 +967,7 @@ impl Chat {
             .unwrap_or_default()
             .to_string_lossy();
         step.words = in_words(&step.tool, &name);
-        if done && step.tool.kind == "edit" {
+        if done && step.tool.kind == "edit" && talk.phase == Phase::Works {
             let files = read_files(&talk.folder);
             if let Some(files) = files.filter(|f| *f != talk.now) {
                 step.words = Some(changed_in_words(&talk.now, &files));
@@ -819,16 +1007,26 @@ impl Chat {
         }
         talk.phase = Phase::Ready;
         talk.stopping = None;
+        let ids = [talk.agent.id.clone(), talk.folder.display().to_string()];
+        let id = talk.session.clone();
         let after = read_files(&talk.folder).filter(|f| *f != talk.before);
         let cost = talk.cost[1] - talk.cost[0];
         talk.cost[0] = talk.cost[1];
+        // Not every message names a cost.
+        let whole = cost > 0.0 && std::mem::take(&mut talk.sums_up);
+        let about = if whole {
+            " for the whole conversation so far"
+        } else {
+            ""
+        };
         let cost = (cost > 0.0).then(|| {
             format!(
-                "{cost:.2} {}, as {} counts it",
+                "{cost:.2} {}{about}, as {} counts it",
                 talk.currency, talk.agent.name
             )
         });
         let before = talk.before.clone();
+        self.remember(|s| s.set_talk(&ids[0], &ids[1], id.as_deref()));
         if let Some(text) = end {
             self.note(text);
         }
@@ -908,7 +1106,23 @@ impl Talk {
             .send(json!({ "id": self.last, "method": method, "params": params }));
     }
 
+    fn set_model(&mut self, value: &str) {
+        if let Some(models) = &mut self.models {
+            models.now = value.into();
+            let wish = json!({ "sessionId": self.session, "configId": models.id, "value": value });
+            self.call(Asked::Model, "session/set_config_option", wish);
+        }
+    }
+
+    /// Once nothing has to be set any more. While it works, a choice of the person changes nothing about that.
     fn ready(&mut self) {
+        let sets = self
+            .open
+            .values()
+            .any(|a| matches!(a, Asked::Mode | Asked::Model));
+        if sets || self.phase != Phase::Starts {
+            return;
+        }
         self.phase = Phase::Ready;
         if let Some(message) = self.waits.take() {
             self.prompt(message);
@@ -956,6 +1170,40 @@ fn blind(name: &str) -> String {
     format!(
         "{name} takes no pictures, so nothing was sent. Say it in words, or choose another agent."
     )
+}
+
+/// The choice of models among the settings that an agent offers.
+fn models(options: &Value) -> Option<Models> {
+    let one = options
+        .as_array()?
+        .iter()
+        .find(|o| o["category"] == "model")?;
+    let text = |v: &Value| v.as_str().map(acp::clean);
+    // Some agents put them in groups.
+    let flat = |o: &Value| o["options"].as_array().cloned().unwrap_or(vec![o.clone()]);
+    let all = one["options"].as_array()?.iter().flat_map(flat);
+    let all =
+        all.filter_map(|o| Some([text(&o["value"])?, text(&o["name"]).or(text(&o["value"]))?]));
+    Some(Models {
+        id: text(&one["id"])?,
+        now: text(&one["currentValue"])?,
+        all: all.collect(),
+    })
+}
+
+/// A message without the lines in brackets at its end, and without the introduction.
+fn own_words(text: &str) -> String {
+    if text.starts_with("You are talking with a person inside the Bonekit editor") {
+        return String::new();
+    }
+    let mut text = text.trim();
+    while let Some((before, last)) = text.rsplit_once("\n\n") {
+        if !(last.starts_with('[') && last.ends_with(']')) {
+            break;
+        }
+        text = before.trim_end();
+    }
+    text.into()
 }
 
 /// How an agent stands to asking.
@@ -1284,6 +1532,31 @@ mod tests {
             words(json!({ "name": "ToolSearch", "title": "ToolSearch", "kind": "other" })),
             None
         );
+    }
+
+    #[test]
+    fn shows_only_the_words_of_the_person_again() {
+        assert_eq!(
+            own_words(
+                "Higher [a bit]\n\nand faster\n\n[hero, [attack] at 0.2 s]\n\n[The last picture is]"
+            ),
+            "Higher [a bit]\n\nand faster"
+        );
+        assert_eq!(own_words(&acp::intro(false)), "");
+        assert_eq!(own_words("[what]"), "[what]");
+    }
+
+    #[test]
+    fn finds_the_models_also_in_groups() {
+        let plain = json!([{ "id": "mode", "category": "mode" }, { "id": "m", "category": "model", "currentValue": "b",
+            "options": [{ "value": "a", "name": "A" }, { "value": "b", "name": "B 5" }] }]);
+        let found = models(&plain).unwrap();
+        assert_eq!((found.name(), found.all.len()), ("B 5", 2));
+        let groups = json!([{ "id": "m", "category": "model", "currentValue": "x", "options": [
+            { "group": "g", "name": "G", "options": [{ "value": "a", "name": "A" }] }] }]);
+        let found = models(&groups).unwrap();
+        assert_eq!((found.name(), &found.all[0][1][..]), ("x", "A"));
+        assert!(models(&json!([])).is_none() && models(&Value::Null).is_none());
     }
 
     #[test]

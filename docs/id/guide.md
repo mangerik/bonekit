@@ -291,7 +291,7 @@ Sejauh ini hanya Claude Code yang sudah dicoba. Yang lain dijalankan seperti kat
 | *Looked at attack* | Agent melihat saat-saat ini. Tekan salah satu untuk melihatnya di panggung |
 | *Changed by the agent* | Yang berubah karena pesan Anda: lapisan mana di klip mana, sendi, bagian. Editor mengetahui lapisannya, bukan kunci satu per satu. *Before* menampilkan karakter seperti sebelumnya, *Take back* mengembalikan kedua file, *Keep* menutup kartunya |
 | Tanda persegi | Menghentikan agent. Yang sudah diubahnya tetap ada, dan juga bisa dibatalkan |
-| Nama di atas | Agent lain, obrolan baru, dan aturan untuk perintah |
+| Nama di atas | Agent lain, modelnya, obrolan baru, dan aturan untuk perintah |
 
 **Gambar.** Jatuhkan ke jendelanya, tempelkan, atau tekan gambar bertanda tambah. "Saya mau membuat karakter ini" dengan sebuah sketsa juga bisa di layar awal. Satu pesan bisa membawa sampai empat gambar. Yang dibaca PNG, JPEG, dan WebP; simpan dulu foto HEIC sebagai JPEG.
 
@@ -321,7 +321,11 @@ Perubahan Anda yang belum disimpan ikut tersimpan saat Anda mengirim, karena age
 
 Tidak semua agent bertanya sebelum melakukan sesuatu. Ia berjalan di komputer Anda dengan hak Anda, persis seperti di terminal. Aturan ini bukan pagar. Pengaturan agent yang ada di folder karakter diabaikan untuk Claude Code; untuk agent lain, periksalah dulu folder yang Anda dapat dari orang lain sebelum menjalankan agent di dalamnya.
 
-**Ke mana kata-kata Anda pergi.** Ke pembuat agent Anda: kata-kata Anda, gambar Anda, saat-saat yang dipotong dari film Anda, dan file karakter ini. Bonekit sendiri tidak mengirim apa pun dan tidak menerima apa pun darinya. Biaya sebuah pesan ditampilkan bila agent menyebutnya. Yang menyimpan obrolannya adalah agent, bukan editor.
+**Ke mana kata-kata Anda pergi.** Ke pembuat agent Anda: kata-kata Anda, gambar Anda, saat-saat yang dipotong dari film Anda, dan file karakter ini. Bonekit sendiri tidak mengirim apa pun dan tidak menerima apa pun darinya. Biaya sebuah pesan ditampilkan bila agent menyebutnya; sesudah melanjutkan obrolan lama, yang pertama kali tampil adalah jumlah seluruhnya. 
+
+**Di hari lain.** Saat karakter dibuka lagi, *Go on with the earlier conversation* membawa kembali yang pernah dikatakan, dan agent masih mengetahuinya. Yang menyimpan obrolannya adalah agent, beserta gambar Anda; editor hanya mengingat obrolan mana milik karakter mana. Film tidak disimpan. Pesan baru tanpa menekannya memulai obrolan baru.
+
+**Model.** Sebagian agent menawarkan beberapa. Tekan nama di atas, lalu *Model*. Editor mengingat pilihan Anda untuk setiap agent. Untuk mengubah gerakan, model yang lebih kecil sering kali cukup.
 
 ### Bekerja dengan agent lain
 

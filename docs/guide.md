@@ -279,7 +279,7 @@ Only Claude Code has been tried so far. The others are started as the official l
 | *Looked at attack* | The agent has looked at these moments. Press one to see it on the stage |
 | *Changed by the agent* | What your message has changed: which layers of which clip, joints, parts. The editor knows the layer and not the single key. *Before* shows the character as it was, *Take back* puts both files back, *Keep* closes the card |
 | The square | Stops the agent. What it has changed until then stays, and can be taken back too |
-| The name at the top | Another agent, a new chat, and the rules for commands |
+| The name at the top | Another agent, its model, a new chat, and the rules for commands |
 
 **A picture.** Drop it on the window, paste it, or press the picture with the plus. "I want to make this character" with a sketch works on the start screen too. Up to four go along with one message. PNG, JPEG and WebP are read; save a photo in HEIC as JPEG first.
 
@@ -309,7 +309,11 @@ Changes of yours that are not saved are saved when you send, because the agent r
 
 Not every agent asks before it does something. It runs on your computer with your rights, exactly as in a terminal. These rules are no fence. The settings of an agent that lie in the folder of a character are ignored for Claude Code; for the others, look into a folder that you got from somebody else before you start an agent in it.
 
-**Where your words go.** To the maker of your agent: your words, your pictures, the moments cut from your films, and the files of this character. Bonekit sends nothing itself and gets nothing of it. What a message costs is shown if the agent says so. The agent keeps the conversation, the editor does not.
+**Where your words go.** To the maker of your agent: your words, your pictures, the moments cut from your films, and the files of this character. Bonekit sends nothing itself and gets nothing of it. What a message costs is shown if the agent says so; after going on with an earlier conversation, the first time it is the sum of all of it. 
+
+**Another day.** When you open a character again, *Go on with the earlier conversation* brings back what was said, and the agent still knows it. The agent keeps the conversation, with your pictures; the editor remembers only which one belongs to which character. Films are not kept. A new message without pressing it begins a new conversation.
+
+**The model.** Some agents offer several. Press the name at the top, then *Model*. The editor remembers your choice for each agent. A smaller model is often enough for changing a movement.
 
 ### Working with another agent
 

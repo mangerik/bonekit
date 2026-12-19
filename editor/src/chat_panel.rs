@@ -49,6 +49,7 @@ enum Wish {
     Keep(usize),
     Before(usize),
     Show(Arc<Picture>),
+    GoOn,
     Go(Go),
 }
 
@@ -85,7 +86,12 @@ impl Chat {
         let thread = r.with_min_y(head.bottom()).with_max_y(low - 4.0);
         let go = self.thread(ui, thread, view, document);
         if self.menu {
-            self.list(ui, r.with_min_y(head.bottom()), head.bottom());
+            self.list(
+                ui,
+                r.with_min_y(head.bottom()),
+                head.bottom(),
+                Some(document),
+            );
         }
         go
     }
@@ -135,14 +141,18 @@ impl Chat {
     }
 
     /// The agents, and what else can be chosen, inside `r`: below `y`, or above it if there is no room.
-    pub fn list(&mut self, ui: &mut Ui, r: Rect, y: f32) {
+    pub fn list(&mut self, ui: &mut Ui, r: Rect, y: f32, document: Option<&Document>) {
         enum Row {
             Agent(String),
             Lacking(usize),
             New,
+            Model,
             Commands,
             Where,
             Own,
+        }
+        if self.choosing_model {
+            return self.list_models(ui, r, y);
         }
         let mut rows = vec![];
         let chosen = self.agent().map(|a| a.id.clone());
@@ -165,6 +175,11 @@ impl Chat {
         if !self.items.is_empty() {
             rows.push((Row::New, "New chat".into(), "plus"));
         }
+        // Which models there are is known once the agent runs.
+        if self.was_told() && document.is_some() {
+            let name = self.models().map(|m| format!("Model: {}", m.name()));
+            rows.push((Row::Model, name.unwrap_or("Choose a model".into()), ""));
+        }
         let commands = if self.settings.commands {
             "Commands: asked about each time"
         } else {
@@ -175,55 +190,13 @@ impl Chat {
             rows.push((Row::Where, "Where my words go".into(), ""));
         }
         rows.push((Row::Own, "Choose a program".into(), ""));
-        let size = vec2(
-            (r.width() - 12.0).min(280.0),
-            rows.len() as f32 * 28.0 + 15.0,
-        );
-        let top = if y + 2.0 + size.y <= r.bottom() {
-            y + 2.0
-        } else {
-            (y - 2.0 - size.y).max(r.top())
+        let names = rows.iter().map(|(_, name, picture)| (&name[..], *picture));
+        let pressed = match choose(ui, r, y, &names.collect::<Vec<_>>(), agents) {
+            Some(Chosen::Row(i)) => Some(rows.swap_remove(i).0),
+            Some(Chosen::Nothing) => None,
+            None => return,
         };
-        let whole = Rect::from_min_size(pos2(r.right() - 6.0 - size.x, top), size);
-        // Nothing behind it is pressed, and a press beside it closes it.
-        let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("agents"));
-        let ui = &mut inside;
-        let behind = ui.interact(r, ui.scope_id().with("behind"), Sense::click_and_drag());
-        ui.interact(whole, ui.scope_id().with("list"), Sense::click_and_drag());
-        look::float(ui.painter(), whole);
-        let p = ui.painter().with_clip_rect(whole);
-        let mut pressed = None;
-        let mut y = whole.top() + 4.0;
-        for (i, (row, name, picture)) in rows.into_iter().enumerate() {
-            if i == agents {
-                p.hline(whole.x_range(), y + 3.0, Stroke::new(1.0, EDGE));
-                y += 7.0;
-            }
-            let place = Rect::from_min_size(pos2(whole.left() + 4.0, y), vec2(size.x - 8.0, 28.0));
-            let response = look::press(ui, place, &name, None);
-            if response.hovered() {
-                p.rect_filled(place, 5.0, RAISED);
-            }
-            if !picture.is_empty() {
-                icon(
-                    &p,
-                    place.left_center() + vec2(14.0, 0.0),
-                    picture,
-                    13.0,
-                    GOLD,
-                );
-            }
-            let at = place.left_center() + vec2(28.0, 0.0);
-            look::text(&p, at, Align2::LEFT_CENTER, &name, TEXT, 12.0, BRIGHT);
-            look::focus(&p, &response, place, 5.0);
-            if response.clicked() {
-                pressed = Some(row);
-            }
-            y += 28.0;
-        }
-        if pressed.is_some() || behind.clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
-            self.menu = false;
-        }
+        self.menu = false;
         match pressed {
             Some(Row::Agent(id)) => self.choose(&id),
             Some(Row::Lacking(i)) => {
@@ -231,6 +204,12 @@ impl Chat {
                 self.items.push(lacking(maker));
             }
             Some(Row::New) => self.start_anew(),
+            Some(Row::Model) => {
+                (self.menu, self.choosing_model) = (true, true);
+                if let Some(document) = document {
+                    self.ask_for_models(document, ui.ctx());
+                }
+            }
             Some(Row::Commands) => {
                 let ask = !self.settings.commands;
                 self.allow_commands(ask);
@@ -245,6 +224,32 @@ impl Chat {
             }
             Some(Row::Own) => self.naming = Some(self.settings.own.clone()),
             None => {}
+        }
+    }
+
+    /// The models that the agent offers, with the one in use.
+    fn list_models(&mut self, ui: &mut Ui, r: Rect, y: f32) {
+        let mut rows = vec![("Back to the agents", "chevron-left")];
+        match self.models() {
+            Some(models) => {
+                rows.extend(models.all.iter().map(|[value, name]| {
+                    (&name[..], if *value == models.now { "check" } else { "" })
+                }))
+            }
+            None if self.phase() == Phase::Starts => rows.push(("The agent starts", "")),
+            None => rows.push(("This agent offers no choice", "")),
+        }
+        let pressed = choose(ui, r, y, &rows, 1);
+        let value = match (&pressed, self.models()) {
+            (Some(Chosen::Row(i @ 1..)), Some(models)) => Some(models.all[i - 1][0].clone()),
+            _ => None,
+        };
+        if let Some(value) = value {
+            self.choose_model(&value);
+            self.menu = false;
+        } else if let Some(pressed) = pressed {
+            self.choosing_model = false;
+            self.menu = matches!(pressed, Chosen::Row(0));
         }
     }
 
@@ -550,6 +555,15 @@ impl Chat {
             ui_.spacing_mut().item_spacing = vec2(0.0, 0.0);
             if self.items.is_empty() {
                 self.nothing_said(ui_);
+                if self.has_earlier(document) {
+                    ui_.add_space(10.0);
+                    let name = "Go on with the earlier conversation";
+                    let wide = look::button_width(ui_.painter(), name, false) + 6.0;
+                    let (r, _) = ui_.allocate_exact_size(vec2(wide, 26.0), Sense::hover());
+                    if look::button(ui_, r, None, name, false).clicked() {
+                        wish = Some(Wish::GoOn);
+                    }
+                }
             }
             let mut before_step = false;
             for (i, item) in self.items.iter().enumerate() {
@@ -589,11 +603,76 @@ impl Chat {
             Wish::BringBack(i) => self.bring_back(i, document),
             Wish::Keep(i) => self.keep(i, document),
             Wish::Before(i) => self.show_before(i, document),
+            Wish::GoOn => self.go_on(document, ui.ctx()),
             Wish::Show(picture) => self.large = Some(picture),
             Wish::Go(go) => return Some(go),
         }
         None
     }
+}
+
+enum Chosen {
+    Row(usize),
+    /// Somewhere else was pressed, which closes the list.
+    Nothing,
+}
+
+/// A list that floats inside `r`, below `y` or above it if there is no room. A line stands above row `line`.
+fn choose(ui: &mut Ui, r: Rect, y: f32, rows: &[(&str, &str)], line: usize) -> Option<Chosen> {
+    const HIGH: f32 = 28.0;
+    let all = rows.len() as f32 * HIGH + 7.0;
+    let [below, above] = [r.bottom() - y, y - r.top()];
+    let down = all + 12.0 <= below || below >= above;
+    let size = vec2(
+        (r.width() - 12.0).min(280.0),
+        (all + 8.0).min(below.max(above) - 4.0),
+    );
+    let top = if down { y + 2.0 } else { y - 2.0 - size.y };
+    let whole = Rect::from_min_size(pos2(r.right() - 6.0 - size.x, top), size);
+    // Nothing behind it is pressed, and a press beside it closes it.
+    let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("agents"));
+    let ui = &mut inside;
+    let behind = ui.interact(r, ui.scope_id().with("behind"), Sense::click_and_drag());
+    ui.interact(whole, ui.scope_id().with("list"), Sense::click_and_drag());
+    look::float(ui.painter(), whole);
+    let inner = whole.shrink(4.0);
+    let mut page = ui.new_child(UiBuilder::new().max_rect(inner).id_salt("rows"));
+    page.shrink_clip_rect(inner);
+    let mut pressed = None;
+    ScrollArea::vertical()
+        .auto_shrink(false)
+        .show(&mut page, |ui| {
+            let (page, _) = ui.allocate_exact_size(vec2(inner.width(), all), Sense::hover());
+            let p = ui.painter().clone();
+            for (i, (name, picture)) in rows.iter().enumerate() {
+                let y = page.top() + i as f32 * HIGH + if i >= line { 7.0 } else { 0.0 };
+                if i == line {
+                    p.hline(page.x_range(), y - 4.0, Stroke::new(1.0, EDGE));
+                }
+                let place = Rect::from_min_size(pos2(page.left(), y), vec2(page.width(), HIGH));
+                let response = look::press(ui, place, name, None);
+                if response.hovered() {
+                    p.rect_filled(place, 5.0, RAISED);
+                }
+                if !picture.is_empty() {
+                    icon(
+                        &p,
+                        place.left_center() + vec2(14.0, 0.0),
+                        picture,
+                        13.0,
+                        GOLD,
+                    );
+                }
+                let at = place.left_center() + vec2(28.0, 0.0);
+                look::text(&p, at, Align2::LEFT_CENTER, name, TEXT, 12.0, BRIGHT);
+                look::focus(&p, &response, place, 5.0);
+                if response.clicked() {
+                    pressed = Some(Chosen::Row(i));
+                }
+            }
+        });
+    let closed = behind.clicked() || ui.input(|i| i.key_pressed(Key::Escape));
+    pressed.or(closed.then_some(Chosen::Nothing))
 }
 
 fn lacking(maker: &crate::agents::Maker) -> Item {

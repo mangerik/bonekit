@@ -532,7 +532,7 @@ impl Start {
         chat.who(ui, who);
         if chat.menu {
             // Upwards there is more room than below.
-            chat.list(ui, r.with_max_x(who.right()), bar.top());
+            chat.list(ui, r.with_max_x(who.right()), bar.top(), None);
         }
         pressed
     }
