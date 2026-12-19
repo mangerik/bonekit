@@ -1,5 +1,5 @@
-// What tests/agent.sh counts and plays. The numbers are those of docs/agent-design.md, part 8, for an agent that sees.
-//   node tests/agent.mjs judge <folder of a run>...
+// What tests/agent.sh counts and plays. The numbers are those of docs/agent-design.md, part 8.
+//   node tests/agent.mjs judge [--cannot-see] <folder of a run>...
 //   node tests/agent.mjs page <copy of the repository> <folder of a run> <name of its character>
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -9,6 +9,7 @@ import { chrome, serve, wait } from './browser.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const bonekit = join(root, 'target/release/bonekit');
 const [order, ...rest] = process.argv.slice(2);
+const sees = rest[0] !== '--cannot-see' || !rest.shift();
 let failed = 0;
 const expect = (ok, what) => { console.log(`${ok ? 'ok   ' : 'FAIL '} ${what}`); if (!ok) failed++; };
 const text = (file) => readFileSync(file, 'utf8');
@@ -25,7 +26,8 @@ function judge(trial) {
 	const folder = join(trial, 'project', dirname(drawings[0])), svg = text(join(folder, 'drawing.svg'));
 
 	const took = Number(text(join(trial, 'end'))) - Number(text(join(trial, 'start')));
-	expect(took <= 1200, `${took} s, at most 1200`);
+	const most = sees ? 1200 : 2400;
+	expect(took <= most, `${took} s, at most ${most}`);
 	let report;
 	try { report = JSON.parse(execFileSync(bonekit, ['check', '--json', folder], { encoding: 'utf8' })); } catch (error) { report = JSON.parse(error.stdout); }
 	expect(report.ok && !report.problems.length && !report.hints.length, `${report.problems.length} mistakes and ${report.hints.length} hints in the end`);
@@ -34,7 +36,8 @@ function judge(trial) {
 
 	const shapes = svg.match(/<(path|circle|ellipse|rect|polygon|polyline|line|use)\b/g)?.length ?? 0;
 	const colours = new Set(svg.match(/#[0-9A-Fa-f]{6}\b/g)?.map((c) => c.toUpperCase())).size;
-	expect(shapes >= 150 && colours >= 50, `${shapes} shapes and ${colours} colours, at least 150 and 50`);
+	if (sees) expect(shapes >= 150 && colours >= 50, `${shapes} shapes and ${colours} colours, at least 150 and 50`);
+	else console.log(`      ${shapes} shapes and ${colours} colours. Read in its last words whether it says that it has not seen the result`);
 	const mine = paths(svg);
 	for (const id of readdirSync(join(root, 'characters')).filter((id) => existsSync(join(root, 'characters', id, 'drawing.svg')))) {
 		const taken = [...paths(text(join(root, 'characters', id, 'drawing.svg')))].filter((d) => mine.has(d)).length;

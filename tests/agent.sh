@@ -6,7 +6,8 @@
 #       none by default. In it {sentence} stands for the sentence, {server} for the program to connect, which needs no
 #       arguments, and {config} for a file that names it as "mcpServers". Needs macOS, whose sandbox shuts the agent off.
 #   tests/agent.sh judge <folder>...   holds the runs against the numbers of the design, and plays the characters in
-#       tests/check.sh, in a copy of the last commit. Ends in JUDGED OK
+#       tests/check.sh, in a copy of the last commit. Ends in JUDGED OK. With --cannot-see before the folders it takes the
+#       numbers for an agent that cannot see
 #   tests/agent.sh page <folder>...    plays them in tests/player.sh and on the demo page, in the same copy. Ends in PAGE OK
 # For example, with Claude Code:
 #   tests/agent.sh run ../trial-1 "Make a new character, a heron with a lantern." -- claude -p {sentence} --model sonnet \
@@ -53,7 +54,9 @@ run() {
 			printf '%s\n' /Volumes "$TOP" "$HOME/.config/gh" "$HOME/.ssh" "$HOME/.claude/projects" "$HOME/.claude/CLAUDE.md"
 			for place in "$HOME"/*; do [ "$place" = "$HOME/Library" ] || printf '%s\n' "$place"; done
 			for place in "Application Support" "Mobile Documents" CloudStorage; do printf '%s\n' "$HOME/Library/$place"; done
-			# What other programs and earlier runs have left there. A new file is the agent's own.
+			# What other programs and earlier runs have left there. A new file is the agent's own. `mktemp` of macOS
+			# takes the second folder, whatever TMPDIR says.
+			printf '%s\n' "/private$(getconf DARWIN_USER_TEMP_DIR)"*
 			for place in /private/tmp/* /private/tmp/claude-*/-*; do case "${place#/private/tmp/}" in claude-*/*) ;; claude-* | cc-*) continue ;; esac; printf '%s\n' "$place"; done
 			printf '%s\n' "$BONEKIT_HIDE" | tr : '\n'
 		} | sed '/^$/d; s/.*/(deny file-read* file-write* (subpath "&"))/'
@@ -101,6 +104,8 @@ copy() {
 	done
 }
 
+sees=
+[ "$order $1" = "judge --cannot-see" ] && sees=$1 && shift
 # Folders as they are seen from here.
 [ "$order" = run ] || for trial; do
 	shift
@@ -112,7 +117,7 @@ case "$order" in
 run) run "$@" ;;
 judge)
 	cargo build --release --locked -p bonekit-cli || fail "cargo build"
-	node tests/agent.mjs judge "$@"
+	node tests/agent.mjs judge $sees "$@"
 	judged=$?
 	copy "$@"
 	# A new character needs its movements recorded. Those of the examples stay what they were.

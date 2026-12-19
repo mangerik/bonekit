@@ -130,7 +130,8 @@ impl Track {
                 self.times[b] - self.times[b - 1],
             ),
         };
-        let w = if span > 0.0 {
+        // Godot too takes less than this for no gap at all: the last key of a looped clip lies at its end.
+        let w = if span > 1e-5 {
             (time - start) / span
         } else {
             0.0
@@ -193,6 +194,14 @@ mod tests {
         assert!(near(values(None, true), smooth));
         let once = values(Some(vec![2.0, 0.5, -1.8]), false);
         assert_eq!((once[0], once[9]), (10.0, 40.0));
+    }
+
+    #[test]
+    fn a_looped_track_with_a_key_at_its_end_shows_that_key_there() {
+        // As it stands in a file: the key is a number of 32 bits, the length is not.
+        let keys = vec![0.0, f64::from(0.32_f32)];
+        let track = Track::new(0, keys, &[-4.0, 2.0], Some(vec![1.0; 2])).unwrap();
+        assert_eq!(track.at(0.32, 0.32, true)[0], 2.0);
     }
 
     #[test]
