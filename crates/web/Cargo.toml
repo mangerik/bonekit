@@ -1,0 +1,16 @@
+[package]
+name = "bonekit-web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+bonekit-play = { path = "../play" }
+# As in crates/play.
+kurbo = { version = "0.13.2", default-features = false, features = ["libm"] }
+serde_json = "1.0.157"

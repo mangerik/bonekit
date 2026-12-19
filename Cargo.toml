@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/cli", "crates/play"]
+members = ["crates/core", "crates/cli", "crates/play", "crates/web"]
 # It has its own Cargo.lock: its window library would change how kurbo computes in the program. See docs/editor-design.md.
 exclude = ["editor"]
 
@@ -10,3 +10,11 @@ edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
 publish = false
+
+# For crates/web, see tools/build-player.sh.
+[profile.web]
+inherits = "release"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -6,5 +6,5 @@ G="${GODOT:-/opt/homebrew/bin/godot}"
 OUT="$PWD/editor/target/sheets"
 [ -d godot/.godot ] || "$G" --headless --path godot --import >/dev/null 2>&1
 rm -rf "$OUT" && mkdir -p "$OUT" || exit 1
-"$G" --path godot --rendering-method gl_compatibility -s ../tests/pictures.gd -- "$OUT" "$PWD"/godot/characters/*.bonekit || exit 1
+"$G" --path godot --rendering-method gl_compatibility --fixed-fps 60 -s ../tests/pictures.gd -- "$OUT" "$PWD"/godot/characters/*.bonekit || exit 1
 cd editor && BONEKIT_PAINTED="$OUT" cargo test --locked --test pictures -- --ignored --nocapture

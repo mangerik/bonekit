@@ -12,6 +12,7 @@ Everybody who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
 |---|---|---|
 | [Rust](https://rustup.rs) | 1.88 or newer; 1.95 for the editor | The program, `crates/`, and the editor, `editor/` |
 | [Godot](https://godotengine.org/download) | 4.7 or newer; the automatic checks use 4.7.2 | The addon, the demo and the checks in `tests/` |
+| [Node](https://nodejs.org) and Chrome | 22 or newer | The check of the player for web pages |
 | A Unix shell | | The scripts in `tests/`. On Windows, Git Bash or WSL |
 
 The scripts look for Godot in `/opt/homebrew/bin/godot`. Set `GODOT` if yours is elsewhere:
@@ -55,9 +56,10 @@ git fetch origin tag prototype-v2
 tests/reference.sh            # makes the reference data again from that tag, ends in REFERENCE OK
 tests/compare.sh --pictures   # compares numbers and pictures with the reference, ends in RUST OK
 tests/pictures.sh             # compares what the editor paints with what Godot paints
+tests/player.sh               # does the same with the player for web pages, and plays on its demo page, ends in PLAYER OK
 ```
 
-`tests/compare.sh --pictures` and `tests/pictures.sh` open a window and need a display. On a machine without one, put `xvfb-run -a` in front. Without `--pictures` it compares only the numbers and needs no window. All of these scripts also run on a Mac.
+`tests/compare.sh --pictures`, `tests/pictures.sh` and `tests/player.sh` open a window and need a display. On a machine without one, put `xvfb-run -a` in front. Without `--pictures` it compares only the numbers and needs no window. All of these scripts also run on a Mac. The player is built for the browser, which needs `rustup target add wasm32-unknown-unknown` once. `tests/player.sh --safari` opens the same check in Safari.
 
 The downloads for every system are built only for a version tag, or by hand: `gh workflow run release.yml --ref <branch>`. After a change to the way they are packed, a maintainer starts it once.
 
@@ -67,7 +69,7 @@ The downloads for every system are built only for a version tag, or by hand: `gh
 - **The built examples are in git.** If your change alters what a character builds into, build it again and commit the result: `bonekit build characters/kirana -o godot/characters`. `tests/check.sh` fails while `godot/characters/` is old.
 - **Every runtime behaves alike.** [docs/runtime-spec.md](docs/runtime-spec.md) says what a character does in a game, and `tests/runtime/` holds what the addon makes of it. `cargo test` holds `crates/play` against the same files. Who changes the behaviour on purpose changes the specification, the addon and `crates/play` in the same pull request, runs `tests/runtime.sh --write`, and commits what it writes.
 - **Godot and the editor move alike.** `tests/play/` does the same for single clips. Run `tests/play.sh` after a change to the addon or to an example character, and commit what it writes.
-- **`crates/play` has no engine in it.** It builds for the browser too: `cargo build -p bonekit-play --target wasm32-unknown-unknown`. Run this after a change there; the checks on GitHub do not.
+- **`crates/play` has no engine in it.** It builds for the browser too. `crates/web` is only what a page needs to call it, and `bonekit.js` beside it paints. A change to either runs `tests/player.sh`.
 - **The reference stays.** `tests/reference/` and the limits in [docs/acuan.md](docs/acuan.md) (Indonesian) say how close a character has to be to the prototype. A change that needs another reference or a wider limit has to say why, in its own pull request.
 
 ## Rules that people enforce

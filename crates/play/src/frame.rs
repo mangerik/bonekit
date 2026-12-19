@@ -3,7 +3,7 @@
 use kurbo::{Affine, Point, Vec2};
 
 use crate::file::{Effect, Mesh, Pair};
-use crate::pose::{Character, DEGREE, Pose, smoothstep, vec};
+use crate::pose::{Character, DEGREE, Pose, Skin, smoothstep, vec};
 
 #[derive(Clone, Copy, Debug)]
 #[repr(C)]
@@ -22,6 +22,59 @@ pub enum Layer {
     Mask(usize),
 }
 
+/// One mesh of a character.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Shape {
+    Shadow,
+    /// In `Character::skins`. Its points follow their bones first.
+    Skin(usize),
+    /// In `Character::pictures`.
+    Picture(usize),
+}
+
+/// A mesh and how it lies, for a graphics card that moves the points itself.
+#[derive(Clone, Copy, Debug)]
+pub struct Piece {
+    pub shape: Shape,
+    pub layer: Layer,
+    /// Less than 1 only for the shadow of a character in the air.
+    pub alpha: f32,
+    /// Brings the points to their places in the drawing.
+    pub by: Affine,
+    /// Only eyelids have one.
+    pub arc: Arc,
+}
+
+/// Before anything else the points of a mesh hang lower by `drop`, 48 units to each side of `middle`, in a parabola.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Arc {
+    pub drop: f64,
+    pub middle: f64,
+}
+
+impl Piece {
+    fn body(shape: Shape, by: Affine) -> Piece {
+        Piece {
+            shape,
+            layer: Layer::Body,
+            alpha: 1.0,
+            by,
+            arc: Arc::default(),
+        }
+    }
+
+    fn within(self, layer: Layer) -> Piece {
+        Piece { layer, ..self }
+    }
+
+    fn place(&self, p: [f32; 2]) -> [f32; 2] {
+        let [x, y] = p.map(f64::from);
+        let bow = (x - self.arc.middle) / 48.0;
+        let q = self.by * Point::new(x, y + self.arc.drop * bow * bow);
+        [q.x as f32, q.y as f32]
+    }
+}
+
 pub struct Batch {
     pub layer: Layer,
     /// Less than 1 only for the shadow of a character in the air.
@@ -38,30 +91,28 @@ pub struct Frame {
 }
 
 impl Frame {
-    fn add(&mut self, layer: Layer, mesh: &Mesh, place: impl Fn(usize, [f32; 2]) -> [f32; 2]) {
+    /// `moved` holds the points of a skin after its bones have moved them.
+    fn add(&mut self, piece: &Piece, mesh: &Mesh, moved: &[[f32; 2]]) {
         let base = self.vertices.len() as u32;
         let first = self.indices.len() as u32;
-        self.vertices
-            .extend(mesh.points.iter().enumerate().map(|(i, p)| Vertex {
-                at: place(i, *p),
-                uv: mesh.uvs[i],
-                solid: f32::from(mesh.solid[i]),
-            }));
+        let points = moved.iter().enumerate().map(|(i, p)| Vertex {
+            at: piece.place(*p),
+            uv: mesh.uvs[i],
+            solid: f32::from(mesh.solid[i]),
+        });
+        self.vertices.extend(points);
         self.indices.extend(mesh.triangles.iter().map(|i| base + i));
         let count = mesh.triangles.len() as u32;
+        let (layer, alpha) = (piece.layer, piece.alpha);
         match self.batches.last_mut() {
-            Some(b) if b.layer == layer && b.alpha == 1.0 => b.count += count,
+            Some(b) if b.layer == layer && b.alpha == alpha => b.count += count,
             _ => self.batches.push(Batch {
                 layer,
-                alpha: 1.0,
+                alpha,
                 first,
                 count,
             }),
         }
-    }
-
-    fn moved(&mut self, layer: Layer, mesh: &Mesh, by: Affine) {
-        self.add(layer, mesh, |_, p| through(by, p));
     }
 }
 
@@ -101,9 +152,20 @@ pub(crate) fn picture_at(e: &Effect, effect: usize, time: f64, calm: bool) -> Op
     })
 }
 
-fn through(by: Affine, p: [f32; 2]) -> [f32; 2] {
-    let q = by * Point::new(f64::from(p[0]), f64::from(p[1]));
-    [q.x as f32, q.y as f32]
+impl Skin {
+    /// Its points where the bones put them.
+    fn moved(&self, moves: &[Affine]) -> Vec<[f32; 2]> {
+        let mut out = vec![[0.0f32; 2]; self.mesh.points.len()];
+        for (bone, first, values) in &self.weights {
+            for (i, w) in values.iter().enumerate().filter(|(_, w)| **w > 0.0) {
+                let [x, y] = self.mesh.points[first + i].map(f64::from);
+                let p = moves[*bone] * Point::new(x, y);
+                out[first + i][0] += w * p.x as f32;
+                out[first + i][1] += w * p.y as f32;
+            }
+        }
+        out
+    }
 }
 
 fn mix(a: f64, b: f64, t: f64) -> f64 {
@@ -122,54 +184,69 @@ impl Character {
         });
         // The shadow keeps the size of the world, the drawing around it is scaled by `size`.
         let shadow = Affine::scale(1.0 / self.file.head.size);
-        self.draw(pose, (shadow, 1.0), &shown.unwrap_or_default())
+        let pieces = self.pieces(pose, (shadow, 1.0), &shown.unwrap_or_default());
+        self.draw(pose, &pieces)
     }
 
-    pub(crate) fn draw(&self, pose: &Pose, shadow: (Affine, f32), effects: &[Picture]) -> Frame {
+    /// Moves every point on the processor. `pieces` belong to the same pose.
+    pub(crate) fn draw(&self, pose: &Pose, pieces: &[Piece]) -> Frame {
         let mut out = Frame::default();
-        let placed = self.placed(pose);
-        let moves: Vec<Affine> = placed
-            .iter()
-            .zip(&self.joints)
-            .map(|(m, j)| *m * Affine::translate(-*j))
-            .collect();
-        out.moved(Layer::Body, &self.shadow, shadow.0);
-        if shadow.1 < 1.0 {
-            out.batches[0].alpha = shadow.1;
+        let moves = self.moves(pose);
+        for piece in pieces {
+            let mesh = self.mesh(piece.shape);
+            match piece.shape {
+                Shape::Skin(n) => out.add(piece, mesh, &self.skins[n].moved(&moves)),
+                _ => out.add(piece, mesh, &mesh.points),
+            }
         }
+        out
+    }
+
+    pub fn mesh(&self, shape: Shape) -> &Mesh {
+        match shape {
+            Shape::Shadow => &self.shadow,
+            Shape::Skin(n) => &self.skins[n].mesh,
+            Shape::Picture(n) => &self.pictures[n].1,
+        }
+    }
+
+    /// How each bone moves the points that follow it.
+    pub fn moves(&self, pose: &Pose) -> Vec<Affine> {
+        let placed = self.placed(pose).into_iter().zip(&self.joints);
+        placed.map(|(m, j)| m * Affine::translate(-*j)).collect()
+    }
+
+    /// Everything to draw, from back to front. `shadow` says where that lies and how much of it is seen.
+    pub fn pieces(&self, pose: &Pose, shadow: (Affine, f32), effects: &[Picture]) -> Vec<Piece> {
+        let mut out = vec![Piece {
+            alpha: shadow.1,
+            ..Piece::body(Shape::Shadow, shadow.0)
+        }];
         let below = self.file.head.face.as_ref().map_or(usize::MAX, |f| f.below);
         for (n, skin) in self.skins.iter().enumerate() {
             if n == below {
-                self.face(&mut out, pose, &placed);
+                self.face(&mut out, pose);
             }
-            if skin.switch.is_some_and(|p| !pose.shown[p]) {
-                continue;
+            if skin.switch.is_none_or(|p| pose.shown[p]) {
+                out.push(Piece::body(Shape::Skin(n), Affine::IDENTITY));
             }
-            let mut at = vec![[0.0f32; 2]; skin.mesh.points.len()];
-            for (bone, first, values) in &skin.weights {
-                for (i, w) in values.iter().enumerate().filter(|(_, w)| **w > 0.0) {
-                    let p = through(moves[*bone], skin.mesh.points[first + i]);
-                    at[first + i][0] += w * p[0];
-                    at[first + i][1] += w * p[1];
-                }
-            }
-            out.add(Layer::Body, &skin.mesh, |i, _| at[i]);
         }
         if self.skins.len() == below {
-            self.face(&mut out, pose, &placed);
+            self.face(&mut out, pose);
         }
         for p in effects {
             let e = &self.file.head.effects[p.effect];
             let own = Affine::translate(p.at) * Affine::rotate(p.angle) * Affine::scale(p.scale);
             let by = own * Affine::translate(-vec(e.at));
-            out.moved(Layer::Body, self.picture(&e.frames[p.frame]), by);
+            out.push(self.picture(&e.frames[p.frame], by));
         }
         out
     }
 
-    fn picture(&self, name: &str) -> &Mesh {
-        let found = self.pictures.iter().find(|p| p.0 == name);
-        &found.expect("looked up when the file was read").1
+    fn picture(&self, name: &str, by: Affine) -> Piece {
+        let found = self.pictures.iter().position(|p| p.0 == name);
+        let found = found.expect("looked up when the file was read");
+        Piece::body(Shape::Picture(found), by)
     }
 
     fn hidden(&self, pose: &Pose, part: &str) -> bool {
@@ -179,7 +256,7 @@ impl Character {
             .is_some_and(|i| !pose.shown[i])
     }
 
-    fn face(&self, out: &mut Frame, pose: &Pose, placed: &[Affine]) {
+    fn face(&self, out: &mut Vec<Piece>, pose: &Pose) {
         let Some(face) = &self.file.head.face else {
             return;
         };
@@ -188,7 +265,7 @@ impl Character {
             .expect("looked up when the file was read");
         let [lid, lid_bend, brow, mouth, pupil] = pose.face;
         // Places are written from the point under the character, the face hangs on its bone.
-        let base = placed[bone] * Affine::translate(-self.joints[bone]);
+        let base = self.place(pose, bone) * Affine::translate(-self.joints[bone]);
         let look = |depth: Pair| Vec2::new(pose.look.x * depth[0], pose.look.y * depth[1]);
         let pinned = |at: Pair| Affine::translate(-vec(at));
         for (n, e) in face.eyes.iter().enumerate() {
@@ -198,41 +275,43 @@ impl Character {
             let eye = base
                 * Affine::translate(vec(e.at) + look(e.depth))
                 * Affine::scale_non_uniform(1.0 + pose.look.x * e.turn, 1.0);
-            let inside = Layer::Inside(n);
-            out.moved(inside, self.picture(&e.white), eye * pinned(e.at));
             let iris = eye
                 * Affine::translate(vec(e.iris_at) - vec(e.at) + look(face.eye_travel))
                 * Affine::scale_non_uniform(e.width, 1.0);
-            out.moved(inside, self.picture(&e.iris), iris * pinned(e.iris_pivot));
-            let grown = Affine::scale_non_uniform(pupil, mix(1.0, pupil, 0.5));
-            out.moved(
-                inside,
-                self.picture(&e.pupil),
-                iris * grown * pinned(e.iris_pivot),
-            );
-            out.moved(inside, self.picture(&e.glint), iris * pinned(e.iris_pivot));
+            let grown = iris * Affine::scale_non_uniform(pupil, mix(1.0, pupil, 0.5));
+            let at_iris = pinned(e.iris_pivot);
             let down = e.lid_at[1] - e.at[1] + mix(-4.0, e.drop, lid);
-            let arc = mix(14.0, mix(-13.0, 18.0, lid_bend), smoothstep(0.1, 0.85, lid));
             let low = mix(110.0, 2.0, smoothstep(0.5, 0.9, lid));
-            for (name, y) in [(&e.lid_low, down + low), (&e.lid, down)] {
-                out.add(inside, self.picture(name), |_, p| {
-                    let x = (f64::from(p[0]) - e.lid_at[0]) * e.width;
-                    let bow = x / (48.0 * e.width);
-                    let y = f64::from(p[1]) - e.lid_at[1] + arc * bow * bow + y;
-                    let q = eye * Point::new(x, y);
-                    [q.x as f32, q.y as f32]
-                });
-            }
-            out.moved(Layer::Mask(n), self.picture(&e.mask), eye * pinned(e.at));
+            let arc = Arc {
+                drop: mix(14.0, mix(-13.0, 18.0, lid_bend), smoothstep(0.1, 0.85, lid)),
+                middle: e.lid_at[0],
+            };
+            let hang = |name: &str, y: f64| {
+                let hung = eye
+                    * Affine::translate((0.0, y))
+                    * Affine::scale_non_uniform(e.width, 1.0)
+                    * pinned(e.lid_at);
+                Piece {
+                    arc,
+                    ..self.picture(name, hung)
+                }
+            };
+            let inside = [
+                self.picture(&e.white, eye * pinned(e.at)),
+                self.picture(&e.iris, iris * at_iris),
+                self.picture(&e.pupil, grown * at_iris),
+                self.picture(&e.glint, iris * at_iris),
+                hang(&e.lid_low, down + low),
+                hang(&e.lid, down),
+            ];
+            out.extend(inside.map(|p| p.within(Layer::Inside(n))));
+            let mask = self.picture(&e.mask, eye * pinned(e.at));
+            out.push(mask.within(Layer::Mask(n)));
             let at = vec(e.brow_at)
                 + look(e.brow_depth)
                 + Vec2::new(0.0, mix(0.0, 10.0, lid) - brow * 11.0);
             let turned = Affine::translate(at) * Affine::rotate(-brow * e.tilt);
-            out.moved(
-                Layer::Body,
-                self.picture(&e.brow),
-                base * turned * pinned(e.brow_at),
-            );
+            out.push(self.picture(&e.brow, base * turned * pinned(e.brow_at)));
         }
         for p in &face.parts {
             let mut own = Affine::translate(vec(p.at) + look(p.depth));
@@ -244,11 +323,7 @@ impl Character {
                 shown &= mouth <= 0.04;
             }
             if shown {
-                out.moved(
-                    Layer::Body,
-                    self.picture(&p.name),
-                    base * own * pinned(p.at),
-                );
+                out.push(self.picture(&p.name, base * own * pinned(p.at)));
             }
         }
     }

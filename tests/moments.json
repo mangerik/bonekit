@@ -1,0 +1,7 @@
+[
+	{"name": "strike", "ticks": 60, "orders": [[5, "attack"]], "touch": [10, 45, 150], "looks": [16, 19, 22, 25, 29, 33, 38, 43]},
+	{"name": "left in the air", "ticks": 100, "orders": [[3, "face", -1.0], [20, "jump"], [45, "attack"]], "looks": [26, 36, 44, 52, 56, 60, 80, 96]},
+	{"name": "run", "ticks": 70, "orders": [[5, "move", 1.0, "run"], [55, "move", 0.0]], "looks": [20, 40, 54, 60]},
+	{"name": "held", "ticks": 240, "orders": [[5, "block"], [30, "hurt", -200.0, 0.0], [60, "block", "off"], [61, "stun", 1.0], [130, "defeat"]], "looks": [15, 33, 70, 100, 140, 160, 215, 239]},
+	{"name": "reduced motion", "ticks": 170, "orders": [[1, "calm", 1], [10, "attack"], [70, "defeat"]], "looks": [21, 25, 30, 165]}
+]

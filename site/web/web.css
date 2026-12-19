@@ -1,0 +1,32 @@
+/* What the page with the player has and the one with Godot has not. */
+.view canvas { pointer-events: auto; transition: opacity .35s; }
+.start p[role=status] { padding: .5em 1.1em; border-radius: 2em; background: rgb(43 16 38 / .55); color: #fff; font-weight: 700; }
+.start button[hidden], .start p[hidden] { display: none; }
+.live { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); margin-top: clamp(4rem, 9vw, 8rem); }
+.live > div { align-content: center; }
+.pet { justify-items: center; }
+.pet canvas { width: 100%; height: clamp(20rem, 42vw, 32rem); opacity: 0; transition: opacity .5s; }
+.pet.alive canvas { opacity: 1; }
+.live .moves { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+.moves button {
+	min-height: 3rem;
+	padding: .5rem 1.2rem;
+	border: 3px solid var(--ink);
+	border-radius: 1em;
+	background: var(--pin);
+	color: var(--ink);
+	font-size: 1.0625rem;
+	font-weight: 800;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+.moves button:hover { background: #ffd566; }
+.moves button:active { transform: translateY(2px); }
+@media (max-width: 48rem) {
+	.live { grid-template-columns: minmax(0, 1fr); }
+	.live .pet { order: -1; }
+	.pet canvas { height: 20rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.view canvas, .pet canvas { transition: none; }
+}

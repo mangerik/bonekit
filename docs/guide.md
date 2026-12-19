@@ -582,6 +582,71 @@ func _on_defeat_finished() -> void:
 
 `tests/check.sh` runs both scripts exactly as printed here.
 
+## Putting it into a web page
+
+A page can play a character without Godot. The player is two files that lie side by side, `bonekit.js` and `bonekit.wasm`, 150 KB together when the server compresses them. It moves and paints a character as Godot does; checks on every change hold both to the same pictures.
+
+1. Build the player once. It needs [Rust](https://rustup.rs) with its target for the browser, and writes both files to `target/player/`:
+
+   ```sh
+   rustup target add wasm32-unknown-unknown
+   tools/build-player.sh
+   ```
+2. Copy `bonekit.js`, `bonekit.wasm` and your character, here `hero.bonekit`, next to this page. Arrows, Shift, space and X move it:
+
+   ```html
+   <!DOCTYPE html>
+   <meta charset="utf-8">
+   <style>canvas { display: block; width: 100%; height: 70vh; }</style>
+   <canvas id="game" tabindex="0"></canvas>
+   <script type="module">
+   	import { Stage } from './bonekit.js';
+   
+   	const canvas = document.querySelector('#game');
+   	const stage = await Stage.on(canvas);
+   	const hero = await stage.add('hero.bonekit');
+   
+   	const keys = new Set();
+   	addEventListener('keydown', (e) => {
+   		keys.add(e.code);
+   		if (e.code === 'Space') hero.jump();
+   		if (e.code === 'KeyX') hero.attack();
+   	});
+   	addEventListener('keyup', (e) => keys.delete(e.code));
+   	addEventListener('blur', () => keys.clear());
+   
+   	stage.ontick = () => hero.move(keys.has('ArrowRight') - keys.has('ArrowLeft'), keys.has('ShiftLeft'));
+   	stage.onframe = () => { stage.view = { x: hero.shown.x, y: -220, zoom: canvas.clientHeight / 600 }; };
+   	hero.addEventListener('landed', () => console.log('back on the ground'));
+   </script>
+   ```
+3. Look at it through a server, because browsers do not let a page from the disk load files: `python3 -m http.server`, then `http://localhost:8000`.
+
+A character file is large, 0.8 to 4.5 MB for the examples, but shrinks to a quarter or less when the server compresses it. Many servers do that only for types they know, so switch it on for `.bonekit`. The player itself has to come as `application/wasm` to start quickest.
+
+**The stage**
+
+| | |
+|---|---|
+| `await Stage.on(canvas, { pixels: 2 })` | Starts on a `<canvas>`. Its size on the page counts. `pixels` is the most that one CSS pixel gets, to spare phones |
+| `await stage.add(file, { x, y, size, facing })` | Loads a character and puts it there. Fails with the reason if the file cannot be used |
+| `stage.view = { x, y, zoom }` | The point of the world in the middle, and CSS pixels for one px of the world. y points down, the floor is at 0 |
+| `stage.ontick`, `stage.onframe` | Your functions: before each tick of 1/60 second, for rules; before each picture, for the camera |
+| `stage.world` | Your function for walls and platforms: `(hero, { x, y, vx, vy }, dt)` gives back `{ x, y, vx, vy, floor }`. Without it there is a floor at the height `stage.floor` |
+| `await stage.addPicture(file, { x, y, depth, every, front })` | A landscape, for example an SVG. `depth` 0 goes along with the view, 1 stands in the world, `every` repeats it |
+| `stage.cast` | The characters from back to front |
+| `stage.paused`, `stage.close()` | Holds everything; ends it and takes everybody off the stage |
+
+**A character** takes the same orders as [in Godot](#controlling-it-from-a-script), in the spelling of JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `hitStop(seconds)`, `faceTowards(direction)` and `place(x, y)`. You read `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips` and `size`, which you may also set. `remove()` takes it off the stage.
+
+**The signals** are events with the same names: `hero.addEventListener('footstep', (e) => ...)`. `e.detail` is the leg, the clip or what was hit.
+
+**Hits.** The player does not know what can be hit. While an attack hits, `hero.hitArea` is a box in the world, otherwise it is `null`. Compare it with your targets in `ontick` and tell with `hero.touch(target, x)`; the signal `hit` then comes once for each target and attack.
+
+It follows the setting of the system for reduced motion, also when that changes; `stage.reducedMotion = true` or `false` decides for the page, `null` follows again. Out of view it stands still and costs nothing. When the browser takes the graphics card away and gives it back, it goes on by itself. It needs WebGL 2 and WebAssembly, which current Chrome, Firefox and Safari have. A page with a Content-Security-Policy has to allow `script-src 'wasm-unsafe-eval'` and `img-src data:`.
+
+A whole page that uses all of this is in `site/web/`; `tools/build-web-page.sh` builds it.
+
 ## Checking
 
 - Look for mistakes without building: `bonekit check hero`.

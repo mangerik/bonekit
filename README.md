@@ -183,11 +183,11 @@ Two more stand on skeletons of their own:
 | Folder | Content |
 |---|---|
 | `characters/` | Sources of the examples: `drawing.svg` and `character.toml`. `_template` is what `bonekit new` copies |
-| `crates/` | The program in Rust: `core` (library, and the built-in movements of each body type), `cli`, and `play`, the runtime without an engine: it does in a game what the addon does in Godot |
+| `crates/` | The program in Rust: `core` (library, and the built-in movements of each body type), `cli`, and `play`, the runtime without an engine: it does in a game what the addon does in Godot. `web` is the player for web pages, `tools/build-player.sh` builds it |
 | `editor/` | The editor, also in Rust. A Cargo workspace of its own, see [docs/editor-design.md](docs/editor-design.md) |
 | `godot/` | Godot project with the addon, the demo and the built characters |
 | `tests/` | Automatic checks, reference data of the prototype ([docs/acuan.md](docs/acuan.md), Indonesian) and test drawings |
-| `site/` | The demo page. `tools/build-page.sh` adds the playable demo and writes the whole page to `target/page/`; `tools/page-media.sh` records its poster and the films of Jalak and Naga again |
+| `site/` | The demo page. `tools/build-page.sh` adds the playable demo and writes the whole page to `target/page/`; `tools/page-media.sh` records its poster and the films of Jalak and Naga again. `site/web/` is the same page with the player for web pages in place of Godot; `tools/build-web-page.sh` builds it into `target/page/web/` |
 | `tools/to_toml.gd` | Turns the old `character.cfg` into `character.toml` |
 | `docs/` | Documents, with pictures in `docs/media/` |
 | `experiments/` | One-time trials, not part of the tool |

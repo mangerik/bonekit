@@ -1,34 +1,20 @@
-// Measures the demo page in a real Chrome window: download, time to the first frame, time between frames while playing,
+// Measures the demo pages in a real Chrome window: download, time to the first frame, time between frames while playing,
 // and whether it stands still while it is out of view.
-//   tools/build-page.sh && node tests/measure-page.mjs [runs, 3 by default]
+//   tools/build-page.sh && tools/build-web-page.sh && node tests/measure-page.mjs [runs, 3 by default] [godot] [player]
+// Measures both demo pages, the one with Godot and the one with the player, or only the one that is named.
 // Needs Node 22 or newer and Chrome. Leave the Mac alone while it runs, with the window in view: a covered window is
 // not drawn. Chrome starts with an empty profile, and the server compresses like GitHub Pages does.
-import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
-import { extname, join, normalize } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { chrome, serve, wait } from './browser.mjs';
 
-const root = new URL('../target/page/', import.meta.url).pathname;
-const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.mp4': 'video/mp4' };
-const packed = {};
-const server = createServer((request, response) => {
-	let path = normalize(new URL(request.url, 'http://x').pathname);
-	if (path.endsWith('/')) path += 'index.html';
-	try {
-		const type = types[extname(path)] ?? 'application/octet-stream';
-		const zip = !/image\/webp|video/.test(type);
-		const body = packed[path] ??= zip ? gzipSync(readFileSync(join(root, path))) : readFileSync(join(root, path));
-		response.writeHead(200, { 'content-type': type, 'content-length': body.length, ...(zip && { 'content-encoding': 'gzip' }) }).end(body);
-	} catch { response.writeHead(404).end(); }
-}).listen(0, '127.0.0.1');
-await new Promise((done) => server.once('listening', done));
-const address = `http://127.0.0.1:${server.address().port}/`;
-for (const file of ['index.js', 'index.wasm', 'index.pck']) await (await fetch(`${address}play/${file}`)).arrayBuffer();
-
-const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const runs = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 3);
+const server = await serve({ '/': new URL('../target/page/', import.meta.url).pathname });
+const { address } = server;
+// [name, address, the files that the server packs before it is asked]
+const PAGES = {
+	godot: ['', ['play/index.js', 'play/index.wasm', 'play/index.pck']],
+	player: ['web/', ['player/bonekit.js', 'player/bonekit.wasm', ...['kirana', 'oren', 'gupala', 'jalak', 'naga', 'raka'].map((id) => `characters/${id}.bonekit`)]],
+};
+const chosen = Object.keys(PAGES).filter((name) => process.argv.includes(name));
 
 // Runs in the page before its own scripts: keeps the length of every frame and the work in it.
 const watch = () => {
@@ -41,43 +27,48 @@ const watch = () => {
 	});
 };
 
-async function run(name, size, scale, mbit) {
-	const profile = mkdtempSync(join(tmpdir(), 'bonekit-page-'));
-	const browser = spawn(chrome, [`--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions',
-		'--remote-debugging-port=0', '--window-position=0,0', `--window-size=${size}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+async function run(which, name, size, scale, mbit) {
+	const [path, files] = PAGES[which];
+	for (const file of files) await (await fetch(address + path + file)).arrayBuffer();
+	let received = 0;
+	const outside = new Set();
+	const { call, read, close } = await chrome(['--window-position=0,0', `--window-size=${size}`], (method, params) => {
+		if (method === 'Network.loadingFinished') received += params.encodedDataLength;
+		if (method === 'Network.requestWillBeSent' && !/^(data|blob):/.test(params.request.url) && !params.request.url.startsWith(address)) outside.add(params.request.url);
+		if (method === 'Runtime.exceptionThrown') console.log('  EXCEPTION', params.exceptionDetails.text);
+	});
 	try {
-		const port = await new Promise((done) => browser.stderr.on('data', (text) => { const at = /127\.0\.0\.1:(\d+)/.exec(text); if (at) done(at[1]); }));
-		const tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page');
-		const socket = new WebSocket(tab.webSocketDebuggerUrl);
-		await new Promise((done) => { socket.onopen = done; });
-		const open = new Map();
-		let id = 0, received = 0;
-		const outside = new Set();
-		socket.onmessage = ({ data }) => {
-			const message = JSON.parse(data);
-			open.get(message.id)?.(message.result);
-			if (message.method === 'Network.loadingFinished') received += message.params.encodedDataLength;
-			if (message.method === 'Network.requestWillBeSent' && !/^(data|blob):/.test(message.params.request.url) && !message.params.request.url.startsWith(address)) outside.add(message.params.request.url);
-			if (message.method === 'Runtime.exceptionThrown') console.log('  EXCEPTION', message.params.exceptionDetails.text);
-		};
-		const call = (method, params = {}) => new Promise((done) => { open.set(++id, done); socket.send(JSON.stringify({ id, method, params })); });
-		const read = async (expression) => (await call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true })).result.value;
 		const key = (type, code, key, number) => call('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode: number });
-		await Promise.all([call('Network.enable'), call('Page.enable'), call('Runtime.enable')]);
 		if (mbit) await call('Network.emulateNetworkConditions', { offline: false, latency: 50, downloadThroughput: mbit * 125000, uploadThroughput: mbit * 125000 });
 		if (scale) await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: scale, mobile: true });
 		await call('Page.addScriptToEvaluateOnNewDocument', { source: `(${watch})()` });
-		await call('Page.navigate', { url: address });
-		await wait(mbit ? 3000 : 1500);
-		const before = received;
-		const first = await read(`new Promise((done) => {
-			const begin = performance.now();
-			new MutationObserver(() => document.querySelector('.playing') && done(performance.now() - begin)).observe(document.querySelector('#stage'), { attributes: true });
-			document.querySelector('.start button').click();
-			setTimeout(done, 60000, NaN);
-		})`);
-		console.log(`${name}: page ${(before / 1e6).toFixed(2)} MB, demo ${((received - before) / 1e6).toFixed(2)} MB, first frame ${(first / 1000).toFixed(2)} s after the click${outside.size ? `, FROM OTHER SITES: ${[...outside]}` : ''}`);
-		if (mbit || !first) return;
+		await call('Page.navigate', { url: address + path });
+		if (which === 'player') {
+			// Starts by itself: counted from the moment the page is asked for.
+			const first = await read(`new Promise((done) => {
+				const look = () => (document.querySelector('.playing') ? done([performance.now(), performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd]) : setTimeout(look, 5));
+				look();
+				setTimeout(done, 60000, [NaN]);
+			})`);
+			const early = received;
+			await read(`new Promise((done) => { const look = async () => { const { cast } = await import('./page.js').catch(() => import('/web/page.js')); cast.size === 6 ? done() : setTimeout(look, 50); }; look(); setTimeout(done, 60000); })`);
+			const all = await read('performance.now()');
+			await wait(200);
+			console.log(`${which}, ${name}: ${(early / 1e6).toFixed(2)} MB until the first frame, ${(first[0] / 1000).toFixed(2)} s after the page was asked for; all six ${(received / 1e6).toFixed(2)} MB, ${(all / 1000).toFixed(2)} s${outside.size ? `, FROM OTHER SITES: ${[...outside]}` : ''}`);
+			if (mbit) return;
+			await wait(3000);
+		} else {
+			await wait(mbit ? 3000 : 1500);
+			const before = received;
+			const first = await read(`new Promise((done) => {
+				const begin = performance.now();
+				new MutationObserver(() => document.querySelector('.playing') && done(performance.now() - begin)).observe(document.querySelector('#stage'), { attributes: true });
+				document.querySelector('.start button').click();
+				setTimeout(done, 60000, NaN);
+			})`);
+			console.log(`${which}, ${name}: page ${(before / 1e6).toFixed(2)} MB, demo ${((received - before) / 1e6).toFixed(2)} MB, first frame ${(first / 1000).toFixed(2)} s after the click${outside.size ? `, FROM OTHER SITES: ${[...outside]}` : ''}`);
+			if (mbit || !first) return;
+		}
 		// Half a minute of play: each character runs, jumps and attacks.
 		await wait(1000);
 		await read('frames_.length = 0');
@@ -120,15 +111,15 @@ async function run(name, size, scale, mbit) {
 			return navigator.userAgent.match(/Chrome\\/[\\d.]+/) + ', page ' + innerWidth + 'x' + innerHeight + ' at ' + devicePixelRatio + 'x, canvas ' + c.width + 'x' + c.height + ', GPU ' + gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL);
 		})()`)}`);
 	} finally {
-		browser.kill();
-		await new Promise((done) => browser.once('exit', done));
-		rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+		await close();
 	}
 }
 
-for (let i = 0; i < Number(process.argv[2] ?? 3); i++) {
-	await run('desktop', '1920,1080');
-	await run('phone width', '600,1000', 3);
+for (const which of chosen.length ? chosen : Object.keys(PAGES)) {
+	for (let i = 0; i < runs; i++) {
+		await run(which, 'desktop', '1920,1080');
+		await run(which, 'phone width', '600,1000', 3);
+	}
+	await run(which, 'desktop, 20 Mbit/s', '1920,1080', 0, 20);
 }
-await run('desktop, 20 Mbit/s', '1920,1080', 0, 20);
 server.close();

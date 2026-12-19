@@ -34,7 +34,8 @@ Cara memakai tiap fitur dijelaskan di [guide.md](guide.md). Arah pengembangan ad
 - **Hasil yang tetap.** Sumber yang sama selalu menghasilkan file yang sama. Mac, Linux, dan Windows menulis byte yang identik, dan setiap sistem diuji terhadap file yang sama.
 - **Format terbuka.** Isi file karakter dijelaskan di [format.md](../format.md) dan tidak memuat apa pun yang khusus Godot.
 - **Perilaku terbuka.** [runtime-spec.md](runtime-spec.md) menjelaskan apa yang dilakukan karakter di dalam game: bagaimana klip bercampur, apa memotong apa, bagaimana kaki melangkah, dan setiap sinyal. Data uji untuk keenam contoh menyertainya dalam teks biasa, untuk runtime dalam bahasa apa pun.
-- **Runtime tanpa engine.** `crates/play`, dalam Rust, menerima perintah dan jawaban dunia, lalu memberikan apa yang digambar dan apa yang terjadi. Ia lolos seluruh data uji dan juga bisa dibangun untuk browser. Bentuknya pustaka untuk penulis runtime; pemutar siap pakai belum ada.
+- **Runtime tanpa engine.** `crates/play`, dalam Rust, menerima perintah dan jawaban dunia, lalu memberikan apa yang digambar dan apa yang terjadi. Ia lolos seluruh data uji.
+- **Karakter di halaman web.** Pemutar berukuran 150 KB memainkan karakter di sebuah kanvas, tanpa Godot: perintah, sinyal, dan gambarnya sama, termasuk wajah dan debunya. Ia mengikuti setelan gerak minimal dan beristirahat saat tidak terlihat. [Cara memakainya](guide.md#memasang-di-halaman-web).
 - **Pemasangan sederhana.** Buka isi zip addon Bonekit di proyek Godot 4 dan bangun karakternya ke sana, lalu nyalakan addon itu sekali. Pengaturan render tidak perlu diubah. Addon hanya bekerja di editor; hasil ekspor game memuat scene biasa.
 
 Bentuk SVG yang didukung: `path` dengan semua perintahnya termasuk yang memotong dirinya sendiri, lingkaran, elips, persegi dengan atau tanpa sudut bulat, poligon, garis, `use`, grup, semua `transform` termasuk `matrix()`, isian, garis, transparansi, pemotongan dengan `clipPath`, serta gradasi lurus dan melingkar dengan `gradientTransform`. Gaya boleh ditulis sebagai atribut, `style`, atau CSS sederhana.
@@ -216,7 +217,7 @@ Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap
 | Fitur | Keterangan |
 |---|---|
 | Tulang dan bagian baru di editor | Ditambahkan di file data, seperti titik-titik mata, gelombang, dan efek. Editor langsung menampilkannya |
-| Pemutar untuk halaman web, dan engine selain Godot | Belum ada. Runtime Rust yang menjadi dasarnya sudah ada |
+| Engine selain Godot dan browser | Belum ada. Runtime Rust yang menjadi dasarnya sudah ada |
 | Pengujian di HP | Belum. Di browser desktop sudah diukur |
 
 Urutan pengerjaannya ada di [plan.md](../plan.md).

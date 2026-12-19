@@ -588,6 +588,71 @@ func _on_defeat_finished() -> void:
 
 Kedua skrip ini dijalankan oleh `tests/check.sh` persis seperti tertulis di sini.
 
+## Memasang di halaman web
+
+Sebuah halaman bisa memainkan karakter tanpa Godot. Pemutarnya dua file yang diletakkan bersebelahan, `bonekit.js` dan `bonekit.wasm`, bersama 150 KB bila server mengompresinya. Ia menggerakkan dan menggambar karakter seperti Godot; pemeriksaan di setiap perubahan menahan keduanya pada gambar yang sama.
+
+1. Bangun pemutarnya sekali. Yang dibutuhkan hanya [Rust](https://rustup.rs) dengan target untuk browser. Kedua filenya ditulis ke `target/player/`:
+
+   ```sh
+   rustup target add wasm32-unknown-unknown
+   tools/build-player.sh
+   ```
+2. Salin `bonekit.js`, `bonekit.wasm`, dan karakter Anda, di sini `hero.bonekit`, ke sebelah halaman ini. Panah, Shift, spasi, dan X menggerakkannya:
+
+   ```html
+   <!DOCTYPE html>
+   <meta charset="utf-8">
+   <style>canvas { display: block; width: 100%; height: 70vh; }</style>
+   <canvas id="game" tabindex="0"></canvas>
+   <script type="module">
+   	import { Stage } from './bonekit.js';
+   
+   	const canvas = document.querySelector('#game');
+   	const stage = await Stage.on(canvas);
+   	const hero = await stage.add('hero.bonekit');
+   
+   	const keys = new Set();
+   	addEventListener('keydown', (e) => {
+   		keys.add(e.code);
+   		if (e.code === 'Space') hero.jump();
+   		if (e.code === 'KeyX') hero.attack();
+   	});
+   	addEventListener('keyup', (e) => keys.delete(e.code));
+   	addEventListener('blur', () => keys.clear());
+   
+   	stage.ontick = () => hero.move(keys.has('ArrowRight') - keys.has('ArrowLeft'), keys.has('ShiftLeft'));
+   	stage.onframe = () => { stage.view = { x: hero.shown.x, y: -220, zoom: canvas.clientHeight / 600 }; };
+   	hero.addEventListener('landed', () => console.log('back on the ground'));
+   </script>
+   ```
+3. Lihat lewat server, karena browser tidak mengizinkan halaman dari disk memuat file: `python3 -m http.server`, lalu `http://localhost:8000`.
+
+File karakter berukuran besar, 0,8 sampai 4,5 MB untuk contoh-contohnya, tetapi menyusut menjadi seperempat atau kurang bila dikompresi server. Banyak server hanya melakukannya untuk jenis file yang dikenal, jadi nyalakan untuk `.bonekit`. Pemutarnya sendiri paling cepat mulai bila dikirim sebagai `application/wasm`.
+
+**Panggung**
+
+| | |
+|---|---|
+| `await Stage.on(canvas, { pixels: 2 })` | Mulai di sebuah `<canvas>`. Yang dipakai adalah ukurannya di halaman. `pixels` membatasi banyaknya piksel per piksel CSS, supaya HP tidak terbebani |
+| `await stage.add(file, { x, y, size, facing })` | Memuat karakter dan menaruhnya di sana. Gagal dengan alasannya bila filenya tidak bisa dipakai |
+| `stage.view = { x, y, zoom }` | Titik dunia di tengah, dan piksel CSS untuk satu px dunia. y mengarah ke bawah, lantai ada di 0 |
+| `stage.ontick`, `stage.onframe` | Fungsi Anda: sebelum setiap tick 1/60 detik, untuk aturan; sebelum setiap gambar, untuk kamera |
+| `stage.world` | Fungsi Anda untuk dinding dan panggung: `(hero, { x, y, vx, vy }, dt)` mengembalikan `{ x, y, vx, vy, floor }`. Tanpa itu ada lantai di ketinggian `stage.floor` |
+| `await stage.addPicture(file, { x, y, depth, every, front })` | Pemandangan, misalnya sebuah SVG. `depth` 0 ikut bersama pandangan, 1 berdiri di dunia, `every` mengulangnya |
+| `stage.cast` | Karakter-karakternya, dari belakang ke depan |
+| `stage.paused`, `stage.close()` | Menahan semuanya; mengakhirinya dan menurunkan semua karakter |
+
+**Karakter** menerima perintah yang sama seperti [di Godot](#mengendalikan-dari-skrip-game), dengan ejaan JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `hitStop(seconds)`, `faceTowards(direction)`, dan `place(x, y)`. Yang bisa dibaca: `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips`, dan `size`, yang juga boleh diubah. `remove()` menurunkannya dari panggung.
+
+**Sinyal** menjadi event dengan nama yang sama: `hero.addEventListener('footstep', (e) => ...)`. `e.detail` berisi kaki, klip, atau apa yang kena.
+
+**Pukulan.** Pemutar tidak tahu apa yang bisa kena. Selama sebuah serangan mengenai, `hero.hitArea` adalah kotak di dunia, selain itu `null`. Bandingkan dengan sasaran Anda di `ontick`, lalu beri tahu dengan `hero.touch(target, x)`; sinyal `hit` datang sekali untuk setiap sasaran dan serangan.
+
+Ia mengikuti setelan gerak minimal milik sistem, juga saat setelan itu berubah; `stage.reducedMotion = true` atau `false` memutuskannya untuk halaman ini, `null` mengikuti sistem lagi. Saat tidak terlihat ia berhenti dan tidak memakan apa pun. Bila browser mengambil kartu grafis lalu mengembalikannya, ia meneruskan sendiri. Yang dibutuhkan WebGL 2 dan WebAssembly, yang ada di Chrome, Firefox, dan Safari terbaru. Halaman dengan Content-Security-Policy harus mengizinkan `script-src 'wasm-unsafe-eval'` dan `img-src data:`.
+
+Halaman lengkap yang memakai semua ini ada di `site/web/`; `tools/build-web-page.sh` membangunnya.
+
 ## Memeriksa
 
 - Cari kesalahan tanpa membangun: `bonekit check hero`.

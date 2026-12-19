@@ -1,0 +1,696 @@
+// Bonekit characters in a web page. This file and bonekit.wasm beside it are all it needs.
+//
+//   import { Stage } from './bonekit.js';
+//   const stage = await Stage.on(document.querySelector('canvas'));
+//   const hero = await stage.add('kirana.bonekit');
+//   hero.move(1, true);
+//   hero.addEventListener('footstep', (e) => console.log(e.detail));
+//
+// What a character does with its orders is written in docs/runtime-spec.md. The world is in px, y points down, and the
+// floor is at 0. How to use it in a page: docs/guide.md.
+
+const TICK = 1 / 60;
+// In the order of bk_signal in lib.rs.
+const SIGNALS = ['attack_started', 'hit_started', 'hit', 'hit_ended', 'attack_finished', 'hurt_finished', 'blocked',
+	'stun_finished', 'defeat_finished', 'revived', 'clip_finished', 'landed', 'footstep'];
+const COMMON = ['block', 'stun', 'hurt', 'defeated', 'get_up'];
+// The numbers of bk_draw in lib.rs: so many at the beginning, and for each piece.
+const HEAD = 5;
+const PIECE = 11;
+const POINT = 36;
+
+// --- painting ----------------------------------------------------------------
+
+// `by` and `view` bring a point into the world and onto the canvas. Bones move it first, and eyelids bend.
+const PLACE = `#version 300 es
+layout(std140) uniform Bones { vec4 bones[1024]; };
+uniform mat3x2 by;
+uniform vec2 arc;
+uniform vec4 view;
+layout(location = 0) in vec4 point;
+layout(location = 1) in uvec4 bone;
+layout(location = 2) in vec4 pull;
+layout(location = 3) in float inside;
+out vec2 uv;
+out float solid;
+void main() {
+	float bow = (point.x - arc.y) / 48.0;
+	vec3 p = vec3(point.x, point.y + arc.x * bow * bow, 1.0);
+	vec2 q = vec2(0.0);
+	for (int i = 0; i < 4; i++) {
+		uint b = 2u * bone[i];
+		q += pull[i] * vec2(dot(bones[b].xyz, p), dot(bones[b + 1u].xyz, p));
+	}
+	gl_Position = vec4((by * vec3(q, 1.0)) * view.xy + view.zw, 0.0, 1.0);
+	uv = point.zw;
+	solid = inside;
+}`;
+// `solid` falls from 1 to 0 over a wide rim. Only its first pixel on the screen is used, so edges are equally soft at
+// every zoom. As godot/addons/bonekit/runtime/vector.gdshader does it.
+const EDGE = `#version 300 es
+precision highp float;
+in vec2 uv;
+in float solid;
+uniform float seen;
+out vec4 color;
+float edge() {
+	float each = max(length(vec2(dFdx(solid), dFdy(solid))), 1e-6);
+	return seen * clamp(1.0 - (1.0 - solid) / each, 0.0, 1.0);
+}`;
+// Pictures of the page arrive with their colours multiplied by alpha already.
+const FILL = `${EDGE}
+uniform sampler2D colors;
+uniform float ready;
+void main() {
+	vec4 c = textureLod(colors, uv, 0.0);
+	color = vec4(c.rgb * mix(c.a, 1.0, ready), c.a) * edge();
+}`;
+const PICTURE = FILL.replace('textureLod(colors, uv, 0.0)', 'texture(colors, uv)');
+// The eye was painted by itself, `away` from its place on the canvas.
+const MASK = `${EDGE}
+uniform sampler2D colors;
+uniform ivec2 away;
+void main() { color = texelFetch(colors, ivec2(gl_FragCoord.xy) + away, 0) * edge(); }`;
+
+function program(gl, paint) {
+	const made = gl.createProgram();
+	for (const [type, text] of [[gl.VERTEX_SHADER, PLACE], [gl.FRAGMENT_SHADER, paint]]) {
+		const shader = gl.createShader(type);
+		gl.shaderSource(shader, text);
+		gl.compileShader(shader);
+		gl.attachShader(made, shader);
+	}
+	gl.linkProgram(made);
+	if (!gl.getProgramParameter(made, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`The graphics card refuses a shader: ${gl.getProgramInfoLog(made)}`);
+	gl.uniformBlockBinding(made, gl.getUniformBlockIndex(made, 'Bones'), 0);
+	const at = { made };
+	for (const name of ['by', 'arc', 'view', 'seen', 'ready', 'away']) at[name] = gl.getUniformLocation(made, name);
+	return at;
+}
+
+function texture(gl, filter, fill) {
+	const made = gl.createTexture();
+	gl.bindTexture(gl.TEXTURE_2D, made);
+	for (const [name, value] of [['MIN_FILTER', filter], ['MAG_FILTER', filter === gl.NEAREST ? filter : gl.LINEAR], ['WRAP_S', gl.CLAMP_TO_EDGE], ['WRAP_T', gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${name}`], value);
+	fill();
+	return made;
+}
+
+// Everything on the graphics card. Made anew when the browser has taken the card away in between.
+class Painter {
+	constructor(canvas) {
+		this.canvas = canvas;
+		this.gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true });
+		if (!this.gl) throw new Error('This browser has no WebGL 2.');
+		this.restore();
+	}
+
+	restore() {
+		const gl = this.gl;
+		this.fill = program(gl, FILL);
+		this.picture = program(gl, PICTURE);
+		this.mask = program(gl, MASK);
+		this.kinds = new Map();
+		this.pictures = new Map();
+		this.bones = new Map();
+		this.eyes = [];
+		// One square, for pictures. Its corners are its places and its places in the picture.
+		this.square = gl.createVertexArray();
+		gl.bindVertexArray(this.square);
+		gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+		gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 1, 1, 1, 1]), gl.STATIC_DRAW);
+		gl.enableVertexAttribArray(0);
+		gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
+		gl.vertexAttribI4ui(1, 0, 0, 0, 0);
+		gl.vertexAttrib4f(2, 1, 0, 0, 0);
+		gl.vertexAttrib1f(3, 1);
+		this.still = this.pose(null, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0]));
+		gl.enable(gl.BLEND);
+		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+	}
+
+	// The meshes and colours of a character file. They never change.
+	kind(kind) {
+		if (this.kinds.has(kind)) return this.kinds.get(kind);
+		const gl = this.gl;
+		const array = gl.createVertexArray();
+		gl.bindVertexArray(array);
+		gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+		gl.bufferData(gl.ARRAY_BUFFER, kind.bytes('bk_points'), gl.STATIC_DRAW);
+		[0, 1, 2, 3].forEach((i) => gl.enableVertexAttribArray(i));
+		gl.vertexAttribPointer(0, 4, gl.FLOAT, false, POINT, 0);
+		gl.vertexAttribIPointer(1, 4, gl.UNSIGNED_SHORT, POINT, 16);
+		gl.vertexAttribPointer(2, 4, gl.UNSIGNED_SHORT, true, POINT, 24);
+		gl.vertexAttribPointer(3, 1, gl.FLOAT, false, POINT, 32);
+		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, kind.bytes('bk_corners'), gl.STATIC_DRAW);
+		gl.bindVertexArray(null);
+		const colors = texture(gl, gl.LINEAR, () => {
+			gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, ...kind.atlas, 0, gl.RGBA, gl.UNSIGNED_BYTE, kind.bytes('bk_colors'));
+		});
+		const made = { array, colors };
+		this.kinds.set(kind, made);
+		return made;
+	}
+
+	// The bones of one character, in a buffer as large as the shader sees.
+	pose(who, numbers) {
+		const gl = this.gl;
+		let buffer = this.bones.get(who);
+		if (!buffer) {
+			buffer = gl.createBuffer();
+			this.bones.set(who, buffer);
+			gl.bindBuffer(gl.UNIFORM_BUFFER, buffer);
+			gl.bufferData(gl.UNIFORM_BUFFER, 16384, gl.DYNAMIC_DRAW);
+		}
+		gl.bindBuffer(gl.UNIFORM_BUFFER, buffer);
+		gl.bufferSubData(gl.UNIFORM_BUFFER, 0, numbers);
+		return buffer;
+	}
+
+	image(image) {
+		if (this.pictures.has(image)) return this.pictures.get(image);
+		const gl = this.gl;
+		const made = texture(gl, gl.LINEAR_MIPMAP_LINEAR, () => {
+			gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
+			gl.generateMipmap(gl.TEXTURE_2D);
+		});
+		this.pictures.set(image, made);
+		return made;
+	}
+
+	forget(who) {
+		this.gl.deleteBuffer(this.bones.get(who));
+		this.bones.delete(who);
+	}
+
+	// A canvas of its own for eyes that are painted before they go through their masks.
+	page(n) {
+		const gl = this.gl;
+		const [width, height] = [this.canvas.width, this.canvas.height];
+		let page = this.eyes[n];
+		if (page?.width !== width || page.height !== height) {
+			gl.deleteTexture(page?.colors ?? null);
+			const colors = texture(gl, gl.NEAREST, () => gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height));
+			const target = page?.target ?? gl.createFramebuffer();
+			gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colors, 0);
+			page = this.eyes[n] = { colors, target, width, height };
+		}
+		return page;
+	}
+
+	use(which, view) {
+		const gl = this.gl;
+		if (this.used === which) return;
+		this.used = which;
+		gl.useProgram(which.made);
+		gl.uniform4fv(which.view, view);
+	}
+
+	shape(who, at) {
+		const gl = this.gl;
+		const { drawn, kind } = who;
+		const [first, count] = kind.shapes[drawn[at]];
+		gl.uniform1f(this.used.seen, drawn[at + 2]);
+		gl.uniformMatrix3x2fv(this.used.by, false, drawn, at + 3, 6);
+		gl.uniform2fv(this.used.arc, drawn, at + 9, 2);
+		gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
+	}
+
+	one(image, matrix, seen = 1) {
+		const gl = this.gl;
+		gl.bindTexture(gl.TEXTURE_2D, this.image(image));
+		gl.uniform1f(this.used.seen, seen);
+		gl.uniformMatrix3x2fv(this.used.by, false, matrix);
+		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+	}
+
+	// `view` is the world point in the middle and the pixels for one px of the world.
+	paint({ back, cast, front, view: [x, y, zoom] }) {
+		const gl = this.gl;
+		const [width, height] = [this.canvas.width, this.canvas.height];
+		const view = [2 * zoom / width, -2 * zoom / height, -2 * zoom * x / width, 2 * zoom * y / height];
+		this.used = null;
+		for (const who of cast) {
+			who.ready = this.kind(who.kind);
+			who.bones = this.pose(who, who.drawn.subarray(HEAD + PIECE * who.pieces, HEAD + PIECE * who.pieces + 8 * who.drawn[1]));
+		}
+		const masks = this.lay(cast, view, width, height);
+		if (masks.length) this.paintEyes(masks, view, width, height);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		gl.viewport(0, 0, width, height);
+		gl.clearColor(0, 0, 0, 0);
+		gl.clear(gl.COLOR_BUFFER_BIT);
+		this.backdrop(back, view, x);
+		for (const who of cast) this.character(who, view, masks);
+		this.backdrop(front, view, x);
+	}
+
+	// Finds a place for every eye that can be seen: rows on as few pages as they fit on.
+	lay(cast, view, width, height) {
+		const masks = [];
+		let [page, left, bottom, row] = [0, 0, 0, 0];
+		for (const who of cast) {
+			const d = who.drawn;
+			for (let i = 0, at = HEAD; i < who.pieces; i++, at += PIECE) {
+				const layer = d[at + 1];
+				if (!layer || layer % 2) continue;
+				const [, , x0, y0, x1, y1] = who.kind.shapes[d[at]];
+				const xs = [], ys = [];
+				for (const [x, y] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) {
+					xs.push(((d[at + 3] * x + d[at + 5] * y + d[at + 7]) * view[0] + view[2] + 1) * width / 2);
+					ys.push(((d[at + 4] * x + d[at + 6] * y + d[at + 8]) * view[1] + view[3] + 1) * height / 2);
+				}
+				// Even places: the card compares pixels in pairs to find an edge, and the pairs have to stay the same.
+				const from = (list) => Math.max(0, 2 * Math.floor(Math.min(...list) / 2) - 2);
+				const to = (list, most) => Math.min(most, 2 * Math.ceil(Math.max(...list) / 2) + 2);
+				const [x, y, w, h] = [from(xs), from(ys), to(xs, width) - from(xs), to(ys, height) - from(ys)];
+				if (w <= 0 || h <= 0) { masks.push({ who, at, gone: true }); continue; }
+				if (left + w > width) [left, bottom, row] = [0, bottom + row, 0];
+				if (bottom + h > height) [page, left, bottom, row] = [page + 1, 0, 0, 0];
+				masks.push({ who, at, layer, page, x, y, w, h, away: [left - x, bottom - y] });
+				left += w + w % 2;
+				row = Math.max(row, h + h % 2);
+			}
+		}
+		return masks;
+	}
+
+	paintEyes(masks, view, width, height) {
+		const gl = this.gl;
+		let page = -1;
+		for (const m of masks) {
+			if (m.gone) continue;
+			if (m.page !== page) {
+				page = m.page;
+				const { target } = this.page(page);
+				gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+				gl.disable(gl.SCISSOR_TEST);
+				gl.clearColor(0, 0, 0, 0);
+				gl.clear(gl.COLOR_BUFFER_BIT);
+				gl.enable(gl.SCISSOR_TEST);
+			}
+			gl.viewport(m.away[0], m.away[1], width, height);
+			gl.scissor(m.x + m.away[0], m.y + m.away[1], m.w, m.h);
+			this.wear(m.who, view);
+			for (let i = 0, at = HEAD; i < m.who.pieces; i++, at += PIECE) if (m.who.drawn[at + 1] === m.layer - 1) this.shape(m.who, at);
+		}
+		gl.disable(gl.SCISSOR_TEST);
+	}
+
+	wear(who, view) {
+		const gl = this.gl;
+		this.use(this.fill, view);
+		gl.uniform1f(this.fill.ready, 0);
+		gl.bindVertexArray(who.ready.array);
+		gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, who.bones);
+		gl.bindTexture(gl.TEXTURE_2D, who.ready.colors);
+	}
+
+	character(who, view, masks) {
+		const gl = this.gl;
+		this.wear(who, view);
+		for (let i = 0, at = HEAD; i < who.pieces; i++, at += PIECE) {
+			const layer = who.drawn[at + 1];
+			if (layer === 0) this.shape(who, at);
+			if (layer === 0 || layer % 2) continue;
+			const mask = masks.find((m) => m.who === who && m.at === at);
+			if (mask.gone) continue;
+			this.use(this.mask, view);
+			gl.bindTexture(gl.TEXTURE_2D, this.eyes[mask.page].colors);
+			gl.uniform2iv(this.mask.away, mask.away);
+			this.shape(who, at);
+			this.wear(who, view);
+		}
+		const puffs = who.drawn[2];
+		if (!puffs || !who.kind.dust) return;
+		this.flat(view);
+		const { image, width, height } = who.kind.dust;
+		for (let i = 0, at = HEAD + PIECE * who.pieces + 8 * who.drawn[1]; i < puffs; i++, at += 3) {
+			const [x, y, scale] = who.drawn.subarray(at, at + 3);
+			const [w, h] = [width * scale, height * scale];
+			this.one(image, [w, 0, 0, h, x - w / 2, y - h / 2]);
+		}
+	}
+
+	flat(view) {
+		const gl = this.gl;
+		this.use(this.picture, view);
+		gl.uniform1f(this.picture.ready, 1);
+		gl.uniform2f(this.picture.arc, 0, 0);
+		gl.bindVertexArray(this.square);
+		gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.still);
+	}
+
+	backdrop(list, view, middle) {
+		if (!list.length) return;
+		this.flat(view);
+		const half = 1 / view[0];
+		for (const p of list) {
+			const { width, height, image } = p.picture;
+			const [c, s] = [Math.cos(p.angle), Math.sin(p.angle)];
+			const [px, py] = p.pivot;
+			// With `depth` 1 it stands in the world, with 0 it goes along with the view.
+			let x = p.x + middle * (1 - p.depth);
+			if (p.every) x += p.every * Math.ceil((middle - half - x - width) / p.every);
+			const [wide, shift] = p.flip ? [-width, width] : [width, 0];
+			do {
+				this.one(image, [c * wide, s * wide, -s * height, c * height, x - c * (px - shift) + s * py, p.y - s * (px - shift) - c * py]);
+				x += p.every;
+			} while (p.every && x < middle + half);
+		}
+	}
+}
+
+// --- the runtime -------------------------------------------------------------
+
+let module;
+
+// The program in bonekit.wasm: once for all stages of a page.
+function runtime(url) {
+	module ??= (async () => {
+		const answer = await fetch(url);
+		if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
+		// Some servers do not know the type of the file, and then the browser refuses to read it on the way.
+		const typed = answer.headers.get('content-type')?.startsWith('application/wasm');
+		const { instance } = typed ? await WebAssembly.instantiateStreaming(answer) : await WebAssembly.instantiate(await answer.arrayBuffer());
+		return instance.exports;
+	})();
+	module.catch(() => { module = undefined; });
+	return module;
+}
+
+const floats = (wasm, at, count, Type = Float32Array) => new Type(wasm.memory.buffer, at, count);
+const given = (wasm, at) => new Uint8Array(wasm.memory.buffer, at, wasm.bk_length());
+const text = (wasm, at) => new TextDecoder().decode(given(wasm, at));
+
+// Turns an SVG text or a file into a picture that a graphics card takes, `sharp` pixels for each of its own.
+async function picture(url, sharp) {
+	const image = new Image();
+	image.crossOrigin = 'anonymous';
+	image.src = url;
+	await image.decode();
+	const [width, height] = [image.naturalWidth, image.naturalHeight];
+	const most = Math.min(sharp, 4096 / width, 4096 / height);
+	const paper = document.createElement('canvas');
+	paper.width = Math.max(1, Math.round(width * most));
+	paper.height = Math.max(1, Math.round(height * most));
+	paper.getContext('2d').drawImage(image, 0, 0, paper.width, paper.height);
+	return { image: paper, width, height };
+}
+
+// A character file. Read once for all stages of a page, also those that are closed and opened again.
+const kinds = new Map();
+class Kind {
+	static async read(wasm, url) {
+		const answer = await fetch(url);
+		if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
+		const bytes = new Uint8Array(await answer.arrayBuffer());
+		const room = wasm.bk_room(bytes.length);
+		new Uint8Array(wasm.memory.buffer, room, bytes.length).set(bytes);
+		const at = wasm.bk_read(room, bytes.length);
+		if (!at) throw new Error(`${url} ${text(wasm, wasm.bk_text())}`);
+		const kind = new Kind();
+		Object.assign(kind, JSON.parse(text(wasm, wasm.bk_describe(at))), { wasm, at });
+		if (kind.dust) kind.dust = await picture(`data:image/svg+xml,${encodeURIComponent(kind.dust)}`, 4);
+		return kind;
+	}
+
+	bytes(what) { return given(this.wasm, this.wasm[what](this.at)); }
+}
+
+/** One character on a stage. Made by `stage.add()`. Its orders and signals are those of docs/runtime-spec.md. */
+export class Character extends EventTarget {
+	#wasm; #at; #targets = new Map(); #size; #speeds;
+
+	/** @private */
+	constructor(stage, kind, { x = 0, y = 0, size = kind.size, facing = 1, seed = Math.random() * 2 ** 32 } = {}) {
+		super();
+		this.stage = stage;
+		this.kind = kind;
+		this.#wasm = kind.wasm;
+		this.#at = this.#wasm.bk_cast(kind.at, x, y, seed >>> 0);
+		this.#size = kind.size;
+		if (size !== kind.size) this.size = size;
+		if (facing < 0) this.faceTowards(-1);
+		this.draw(1);
+	}
+
+	get name() { return this.kind.name; }
+
+	/** Keeps moving: `direction` from -1, left, to 1, right. 0 stops. */
+	move(direction, run = false) { this.#wasm.bk_move(this.#at, direction, run); }
+	jump() { this.#wasm.bk_jump(this.#at); }
+	/** Strikes, or asks for the next strike of the chain. False if it cannot now. `again` starts anew. */
+	attack(again = false) { return !!this.#wasm.bk_attack(this.#at, again); }
+	block(on = true) { this.#wasm.bk_block(this.#at, on); }
+	stun(seconds = 1) { this.#wasm.bk_stun(this.#at, seconds); }
+	/** Recoils, pushed by `x` and `y` px per second. False if it does not hurt. */
+	hurt(x = 0, y = 0) { return !!this.#wasm.bk_hurt(this.#at, x, y); }
+	defeat() { this.#wasm.bk_defeat(this.#at); }
+	revive() { this.#wasm.bk_revive(this.#at); }
+	/** Plays one of `ownClips`. False if it cannot now. */
+	play(clip) {
+		const at = this.kind.clips.findIndex((c) => c.name === clip);
+		return at >= 0 && !!this.#wasm.bk_play(this.#at, at);
+	}
+	/** Holds it still for a moment, to give a hit its weight. */
+	hitStop(seconds = 0.07) { this.#wasm.bk_hit_stop(this.#at, seconds); }
+	faceTowards(direction) { this.#wasm.bk_face(this.#at, direction); }
+	/** Something whose middle is at `x` lies in the hit area. `target` comes back with the signal `hit`. */
+	touch(target, x) {
+		if (!this.#targets.has(target)) this.#targets.set(target, this.#targets.size);
+		this.#wasm.bk_touched(this.#at, this.#targets.get(target), x);
+	}
+	place(x, y = 0) { this.#wasm.bk_place(this.#at, x, y); }
+
+	#state() { return floats(this.#wasm, this.#wasm.bk_state(this.#at), 14, Float64Array); }
+	get x() { return this.#state()[0]; }
+	get y() { return this.#state()[1]; }
+	/** In px per second. */
+	get speed() { const [, , x, y] = this.#state(); return { x, y }; }
+	get onFloor() { return this.#state()[4] === 1; }
+	/** 1 right, -1 left. */
+	get facing() { return this.#state()[5]; }
+	get canAct() { return this.#state()[6] === 1; }
+	/** Which strike of the chain is running, 0 for none. */
+	get strike() { return this.#state()[7]; }
+	get down() { return this.#state()[8] === 1; }
+	get state() { return text(this.#wasm, this.#wasm.bk_state_name(this.#at)); }
+	/** Where an attack hits right now, in the world, or null. */
+	get hitArea() {
+		const [x, y, , , , , , , , on, left, top, width, height] = this.#state();
+		return on ? { x: x + left, y: y + top, width, height } : null;
+	}
+	/** The clips that only this character has. */
+	get ownClips() { return this.kind.clips.filter((c) => c.once && !c.strikes && !COMMON.includes(c.name)).map((c) => c.name); }
+	/** Of the drawing in the world. Speeds follow it. */
+	get size() { return this.#size; }
+	set size(size) { this.#size = size; this.#wasm.bk_size(this.#at, size); }
+	/** Where it was painted last, between two ticks: for a camera. Set by the stage. */
+	shown = { x: 0, y: 0 };
+	/** Where its first eye was painted last, in the world. Null without a face. */
+	get eye() {
+		const d = this.drawn;
+		for (let i = 0, at = HEAD; i < this.pieces; i++, at += PIECE) {
+			if (d[at + 1] !== 2) continue;
+			const [, , x0, y0, x1, y1] = this.kind.shapes[d[at]];
+			const [x, y] = [(x0 + x1) / 2, (y0 + y1) / 2];
+			return { x: d[at + 3] * x + d[at + 5] * y + d[at + 7], y: d[at + 4] * x + d[at + 6] * y + d[at + 8] };
+		}
+		return null;
+	}
+
+	remove() { this.stage.remove(this); }
+
+	/** @private */
+	calm(on) { this.#wasm.bk_calm(this.#at, on); }
+
+	/** @private */
+	tick(world) {
+		if (this.#wasm.bk_tick(this.#at, TICK)) {
+			const [x, y, vx, vy, floor] = this.#state();
+			const to = world(this, { x, y, vx, vy, floor: floor === 1 }, TICK);
+			this.#wasm.bk_arrive(this.#at, to.x, to.y, to.vx, to.vy, to.floor);
+		}
+		for (let signal; (signal = this.#wasm.bk_signal(this.#at)) >= 0;) {
+			const [name, what] = [SIGNALS[signal % 65536], Math.floor(signal / 65536)];
+			const detail = { hit: () => [...this.#targets.keys()][what], clip_finished: () => this.kind.clips[what].name, footstep: () => this.kind.legs[what] }[name]?.();
+			this.dispatchEvent(new CustomEvent(name, { detail }));
+			if (!this.#at) return;
+		}
+		this.#wasm.bk_pose(this.#at);
+	}
+
+	/** @private */
+	draw(t) { this.#keep(this.#wasm.bk_draw(this.#at, t)); }
+	/** A clip by itself at a moment, standing at 0 0, for `stage.show()`. @private */
+	still(clip, time) { this.#keep(this.#wasm.bk_still(this.#at, clip, time)); }
+	#keep(at) {
+		const [pieces, bones, puffs, x, y] = floats(this.#wasm, at, HEAD);
+		this.pieces = pieces;
+		this.shown = { x, y };
+		this.drawn = floats(this.#wasm, at, HEAD + PIECE * pieces + 8 * bones + 3 * puffs).slice();
+	}
+
+	/** @private */
+	leave() { this.#wasm.bk_leave(this.#at); this.#at = 0; }
+}
+
+// --- the stage ---------------------------------------------------------------
+
+/** What stands on the floor stays there, and what falls on it stops. */
+function flatFloor(stage) {
+	return (who, { x, y, vx, vy }, dt) => {
+		const to = { x: x + vx * dt, y: y + vy * dt, vx, vy, floor: false };
+		return to.y >= stage.floor ? { ...to, y: stage.floor, vy: 0, floor: true } : to;
+	};
+}
+
+/** A canvas with characters on it. */
+export class Stage {
+	#painter; #wasm; #pictures = new Map(); #waiting = 0; #last = 0; #left = 0; #seen = true; #shut = []; #calm = matchMedia('(prefers-reduced-motion: reduce)'); #wish = null;
+
+	/** The characters, from back to front. */
+	cast = [];
+	/** What the view looks at: the point of the world in the middle, and CSS pixels for one px of the world. */
+	view = { x: 0, y: -200, zoom: 1 };
+	/** Height of the floor. For walls and platforms give `world` a function of your own. */
+	floor = 0;
+	world = flatFloor(this);
+	/** Called before every tick of 1/60 second: the place for the rules of a game. */
+	ontick = null;
+	/** Called before every picture, with the seconds since the one before: the place for the camera, see `shown`. */
+	onframe = null;
+	back = [];
+	front = [];
+	paused = false;
+
+	/**
+	 * @param {HTMLCanvasElement} canvas Its size on the page counts; its pixels follow.
+	 * @param {{wasm?: string | URL, pixels?: number}} options `pixels` is the most that one CSS pixel gets in each direction.
+	 */
+	static async on(canvas, { wasm = new URL('bonekit.wasm', import.meta.url), pixels = 2 } = {}) {
+		const stage = new Stage();
+		stage.#painter = new Painter(canvas);
+		stage.#wasm = await runtime(wasm);
+		stage.canvas = canvas;
+		const listen = (target, name, what) => {
+			target.addEventListener(name, what);
+			stage.#shut.push(() => target.removeEventListener(name, what));
+		};
+		// The browser may take the graphics card away at any time, often on phones. It gives it back empty.
+		listen(canvas, 'webglcontextlost', (e) => { e.preventDefault(); stage.#halt(); });
+		listen(canvas, 'webglcontextrestored', () => { stage.#painter.restore(); stage.#go(); });
+		listen(stage.#calm, 'change', () => stage.#settle());
+		const fit = () => {
+			const scale = Math.min(pixels, devicePixelRatio);
+			const [width, height] = [canvas.clientWidth, canvas.clientHeight].map((n) => Math.max(1, Math.round(n * scale)));
+			if (canvas.width === width && canvas.height === height) return;
+			[canvas.width, canvas.height] = [width, height];
+			if (stage.#waiting) stage.paint();
+		};
+		const size = new ResizeObserver(fit);
+		const sight = new IntersectionObserver((all) => { stage.#seen = all.at(-1).isIntersecting; stage.#seen ? stage.#go() : stage.#halt(); });
+		size.observe(canvas);
+		sight.observe(canvas);
+		stage.#shut.push(() => size.disconnect(), () => sight.disconnect());
+		fit();
+		stage.#go();
+		return stage;
+	}
+
+	/** Loads a character file, once for each address, and puts a character on the stage. */
+	async add(url, options) {
+		const key = new URL(url, document.baseURI).href;
+		if (!kinds.has(key)) {
+			const reading = Kind.read(this.#wasm, key);
+			kinds.set(key, reading);
+			reading.catch(() => kinds.delete(key));
+		}
+		const who = new Character(this, await kinds.get(key), options);
+		who.calm(this.reducedMotion);
+		this.cast.push(who);
+		return who;
+	}
+
+	remove(who) {
+		if (!this.cast.includes(who)) return;
+		this.cast.splice(this.cast.indexOf(who), 1);
+		this.#painter.forget(who);
+		who.leave();
+	}
+
+	/**
+	 * A picture behind the characters, or in front of them, such as a landscape in an SVG file. Its fields may change.
+	 * `depth` is 1 for what stands in the world and 0 for what goes along with the view, `every` repeats it every so many px,
+	 * `pivot` is the point of the picture that lies at `x` and `y`, `flip` mirrors it, `sharp` is how many pixels one of its
+	 * own gets. `angle`, in radians, turns it around its pivot.
+	 */
+	async addPicture(url, { x = 0, y = 0, depth = 1, every = 0, pivot = [0, 0], flip = false, front = false, sharp = 1 } = {}) {
+		const key = `${sharp} ${new URL(url, document.baseURI)}`;
+		if (!this.#pictures.has(key)) {
+			const reading = picture(url, sharp);
+			this.#pictures.set(key, reading);
+			reading.catch(() => this.#pictures.delete(key));
+		}
+		const made = { picture: await this.#pictures.get(key), x, y, depth, every, pivot, flip, angle: 0 };
+		(front ? this.front : this.back).push(made);
+		return made;
+	}
+
+	/** Follows the setting of the system, unless a page sets it to true or false. null follows it again. */
+	get reducedMotion() { return this.#wish ?? this.#calm.matches; }
+	set reducedMotion(wish) { this.#wish = wish; this.#settle(); }
+	#settle() { for (const who of this.cast) who.calm(this.reducedMotion); }
+
+	/** One tick of 1/60 second. The stage does it by itself; only for pages that paint without it. */
+	tick() {
+		this.ontick?.(TICK);
+		for (const who of [...this.cast]) if (this.cast.includes(who)) who.tick(this.world);
+	}
+
+	/** Paints, `t` of the way from the tick before to the last one. */
+	paint(t = 1) {
+		for (const who of this.cast) who.draw(t);
+		this.show();
+	}
+
+	/** Paints what the characters hold, without asking them anew. @private */
+	show() {
+		const { x, y, zoom } = this.view;
+		const scale = this.canvas.width / (this.canvas.clientWidth || this.canvas.width);
+		this.#painter.paint({ back: this.back, cast: this.cast, front: this.front, view: [x, y, zoom * scale] });
+	}
+
+	#go() {
+		if (this.#waiting || !this.#seen || !this.#painter || this.#painter.gl.isContextLost()) return;
+		this.#last = 0;
+		this.#waiting = requestAnimationFrame(this.#frame);
+	}
+	#halt() { cancelAnimationFrame(this.#waiting); this.#waiting = 0; }
+
+	#frame = (now) => {
+		this.#waiting = requestAnimationFrame(this.#frame);
+		// After a pause it goes on where it was, instead of making up for the time.
+		const dt = Math.min((now - (this.#last || now)) / 1000, 0.1);
+		this.#last = now;
+		if (this.paused) return;
+		this.#left += dt;
+		for (; this.#left >= TICK; this.#left -= TICK) this.tick();
+		for (const who of this.cast) who.draw(this.#left / TICK);
+		this.onframe?.(dt);
+		this.show();
+	};
+
+	/** Stops, and takes everybody off the stage. */
+	close() {
+		this.#halt();
+		this.#shut.forEach((shut) => shut());
+		while (this.cast.length) this.remove(this.cast[0]);
+		this.#painter = null;
+	}
+}

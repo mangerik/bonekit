@@ -12,6 +12,12 @@ on:
       - .github/workflows/editor.yml
       - crates/**
       - editor/**
+      - tests/browser.mjs
+      - tests/moments.json
+      - tests/pictures.*
+      - tests/player.mjs
+      - tests/player/**
+      - tools/build-player.sh
       # The editor paints as these do.
       - godot/addons/bonekit/runtime/*.gdshader
       - "!**/*.md"
@@ -71,6 +77,17 @@ jobs:
           unzip -q godot.zip
           cd "$GITHUB_WORKSPACE"
           GODOT="$RUNNER_TEMP/$name" xvfb-run -a tests/pictures.sh
+      # The player for web pages is held against the same pictures, so Godot paints them once. Only on Linux: what it shows
+      # depends on the browser and not on the system.
+      - uses: actions/setup-node@v6
+        if: runner.os == 'Linux'
+        with:
+          node-version: 24
+      - name: Check the player for web pages
+        if: runner.os == 'Linux'
+        run: |
+          rustup target add wasm32-unknown-unknown
+          BONEKIT_PAINTED="$PWD/editor/target/sheets" tests/player.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:

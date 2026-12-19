@@ -20,7 +20,7 @@ use crate::clip::{Clip, lerp};
 use crate::dust::{Dust, Puff};
 use crate::file::Action;
 use crate::follow::{Follow, Moved};
-use crate::frame::{Frame, Picture, picture_at};
+use crate::frame::{Frame, Picture, Piece, picture_at};
 use crate::movement::{Basic, Facts, Mix, Movement};
 use crate::player::towards;
 use crate::pose::{Character, Pose, smoothstep};
@@ -961,15 +961,58 @@ impl Actor {
         pose
     }
 
+    /// What there is to see after this tick. Two of them can be mixed, for screens that are faster than the ticks.
+    pub fn look(&mut self) -> Look {
+        self.pose();
+        Look {
+            pose: self.pose.clone(),
+            at: self.place.at,
+            stretch: self.stretch(),
+            shadow: self.shadow(),
+        }
+    }
+
     /// Everything to draw, in the space of the drawing. [`Actor::stretch`] and the place bring it into the world.
     pub fn frame(&mut self) -> Frame {
-        self.pose();
-        let [below, scale, alpha] = self.shadow();
-        let stretch = self.stretch();
-        let shadow = Affine::scale_non_uniform(1.0 / stretch.x, 1.0 / stretch.y)
+        let look = self.look();
+        let pieces = look.pieces(&self.c, &self.effects);
+        self.c.draw(&look.pose, &pieces)
+    }
+}
+
+/// A character as it stands in the world at one moment.
+#[derive(Clone)]
+pub struct Look {
+    pub pose: Pose,
+    pub at: Vec2,
+    /// As [`Actor::stretch`].
+    pub stretch: Vec2,
+    /// As [`Actor::shadow`].
+    pub shadow: [f64; 3],
+}
+
+impl Look {
+    pub fn towards(&self, next: &Look, t: f64) -> Look {
+        // Turned round in between: both arms have changed roles, and nothing lies in the middle.
+        if t >= 1.0 || self.stretch.x * next.stretch.x < 0.0 {
+            return next.clone();
+        }
+        let shadow = |i: usize| lerp(self.shadow[i], next.shadow[i], t);
+        Look {
+            pose: self.pose.towards(&next.pose, t),
+            at: self.at.lerp(next.at, t),
+            stretch: self.stretch.lerp(next.stretch, t),
+            shadow: std::array::from_fn(shadow),
+        }
+    }
+
+    /// Everything to draw, in the space of the drawing.
+    pub fn pieces(&self, c: &Character, effects: &[Picture]) -> Vec<Piece> {
+        let [below, scale, alpha] = self.shadow;
+        // The shadow keeps the size of the world.
+        let shadow = Affine::scale_non_uniform(1.0 / self.stretch.x, 1.0 / self.stretch.y)
             * Affine::translate((0.0, below))
             * Affine::scale(scale);
-        self.c
-            .draw(&self.pose, (shadow, alpha as f32), &self.effects)
+        c.pieces(&self.pose, (shadow, alpha as f32), effects)
     }
 }

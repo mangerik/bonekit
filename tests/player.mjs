@@ -1,0 +1,145 @@
+// Checks the player for web pages in a browser: against the pictures of Godot, what a page needs from it, and the demo
+// page it drives, which tools/build-web-page.sh makes.
+//   node tests/player.mjs <folder with the pictures of tests/pictures.gd> [--safari]
+//   node tests/player.mjs --page     only the demo page
+// Chrome runs without a window. Safari cannot be controlled without changing its settings, so it only opens the page,
+// which checks itself and sends back what it found; the tab stays open.
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { chrome, serve, wait } from './browser.mjs';
+
+const root = new URL('..', import.meta.url).pathname;
+const [safari, only] = ['--safari', '--page'].map((word) => process.argv.includes(word));
+const painted = resolve(process.argv[2]);
+let failed = 0, ended, lines = 0;
+
+const complain = (method, params) => {
+	if (method === 'Runtime.exceptionThrown') fail(`exception: ${params.exceptionDetails.exception?.description ?? params.exceptionDetails.text}`);
+	if (method === 'Runtime.consoleAPICalled' && params.type !== 'log') fail(`console: ${params.args.map((a) => a.value ?? a.description).join(' ')}`);
+	if (method === 'Log.entryAdded' && params.entry.level === 'error') fail(`browser: ${params.entry.text} ${params.entry.url ?? ''}`);
+};
+const fail = (what) => { console.log(`FAIL  ${what}`); failed++; };
+const expect = (ok, what, detail) => { lines++; ok ? console.log(`ok    ${what}`) : fail(`${what}: ${JSON.stringify(detail)}`); };
+
+async function run(query, flags) {
+	const end = new Promise((done) => { ended = done; });
+	const stuck = setTimeout(() => { fail('the check does not end'); ended(); }, 300000);
+	let browser;
+	if (safari) execFileSync('open', ['-a', 'Safari', `${server.address}tests/${query}`]);
+	else {
+		browser = await chrome(['--headless=new', '--window-size=1000,900', '--hide-scrollbars', ...flags], complain);
+		await browser.call('Page.navigate', { url: `${server.address}tests/${query}` });
+	}
+	await end;
+	clearTimeout(stuck);
+	await browser?.close();
+}
+
+// Plays on the demo page as a visitor does, on a desktop and on a phone.
+async function demo(path, flags, phone) {
+	const away = new Set();
+	const { call, read, close } = await chrome(['--headless=new', '--window-size=1280,900', ...flags], (method, params) => {
+		complain(method, params);
+		if (method === 'Network.requestWillBeSent' && !/^(data|blob):/.test(params.request.url) && !params.request.url.startsWith(server.address)) away.add(params.request.url);
+	});
+	const name = `the page ${path}${phone ? ' on a phone' : ''}`;
+	await call('Log.enable');
+	if (phone) {
+		await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
+		await call('Emulation.setTouchEmulationEnabled', { enabled: true });
+	}
+	await call('Page.navigate', { url: server.address + path });
+	const there = await read(`new Promise((done) => { const look = () => (document.querySelector('.playing') && document.querySelector('[role=status]').hidden ? done(true) : setTimeout(look, 50)); look(); setTimeout(done, 60000, false); })`);
+	expect(there, `${name} shows all six characters`, await read(`document.querySelector('.start').innerText`));
+	const module = `import('/page/web/page.js')`;
+	const state = async () => read(`${module}.then(({ lead, cast }) => [lead.name, lead.state, cast.size, lead.facing, Math.round(lead.x)])`);
+	const found = [];
+	if (phone) {
+		const tap = async (code, type) => {
+			const [x, y] = await read(`(() => { const b = document.querySelector('[data-code=${code}]'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+			await call('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+		};
+		await tap('Digit2', 'touchStart');
+		await tap('Digit2', 'touchEnd');
+		await tap('ArrowLeft', 'touchStart');
+		await wait(700);
+		found.push(await state());
+		await tap('ArrowLeft', 'touchEnd');
+		await wait(700);
+		found.push(await state());
+		expect(found[0].slice(0, 4).join() === 'oren,walk,6,-1' && found[1][1] === 'idle', `${name}: a finger picks Oren and walks with him`, found);
+		expect(await read('document.documentElement.scrollWidth <= innerWidth'), `${name} is not wider than the screen`);
+	} else {
+		const key = (type, code) => call('Input.dispatchKeyEvent', { type, code, key: code });
+		await key('keyDown', 'ArrowRight');
+		await wait(500);
+		found.push(await state());
+		await key('keyUp', 'ArrowRight');
+		await wait(600);
+		for (const [code, ms] of [['KeyX', 150], ['Digit3', 100]]) {
+			await key('keyDown', code);
+			await wait(ms);
+			found.push(await state());
+			await key('keyUp', code);
+		}
+		expect(found[0][1] === 'walk' && found[1][1] === 'attack' && found[2][0] === 'gupala', `${name}: the keys walk, strike and pick another character`, found);
+	}
+	await read(`document.querySelector('.pet').scrollIntoView({ block: 'center' })`);
+	expect(await read(`new Promise((done) => { const look = () => (document.querySelector('.pet.alive') ? done(true) : setTimeout(look, 50)); look(); setTimeout(done, 20000, false); })`), `${name}: the second Kirana comes to life`);
+	expect(away.size === 0, `${name} loads nothing from other sites`, [...away]);
+	await close();
+}
+
+// The page that the guide prints, with the files it asks for.
+const printed = (guide) => /```html\n([^]*?)```/.exec(readFileSync(join(root, 'docs', guide), 'utf8'))[1].replace(/^ {3}/gm, '');
+const guide = join(root, 'target/guide-page');
+mkdirSync(guide, { recursive: true });
+writeFileSync(join(guide, 'index.html'), printed('guide.md'));
+for (const file of ['bonekit.js', 'bonekit.wasm']) copyFileSync(join(root, 'target/player', file), join(guide, file));
+copyFileSync(join(root, 'godot/characters/kirana.bonekit'), join(guide, 'hero.bonekit'));
+
+async function example(flags) {
+	const said = [];
+	const { call, close } = await chrome(['--headless=new', ...flags], (method, params) => {
+		complain(method, params);
+		if (method === 'Runtime.consoleAPICalled') said.push(params.args[0].value);
+	});
+	await call('Page.navigate', { url: `${server.address}guide/` });
+	for (let i = 0; i < 100 && !said.length; i++) {
+		await call('Input.dispatchKeyEvent', { type: 'keyDown', code: 'Space', key: ' ' });
+		await wait(100);
+	}
+	expect(said[0] === 'back on the ground' && printed('guide.md') === printed('id/guide.md'), 'the page printed in both guides runs: its character jumps and lands', said);
+	await close();
+}
+
+const server = await serve({
+	'/guide/': guide,
+	'/page/': join(root, 'target/page'),
+	'/player/': join(root, 'target/player'),
+	'/painted/': painted,
+	'/characters/': join(root, 'godot/characters'),
+	'/tests/moments.json': join(root, 'tests/moments.json'),
+	'/tests/': join(root, 'tests/player'),
+}, (path, body) => {
+	if (path === '/say') {
+		console.log(`${body}`);
+		lines++;
+		if (`${body}`.startsWith('FAIL')) failed++;
+	}
+	if (path.startsWith('/save/')) writeFileSync(join(painted, path.slice(6).replace(/[^\w.-]/g, '')), body);
+	if (path === '/end') ended();
+});
+// GitHub's machines have no graphics card, and some containers no sandbox for Chrome.
+const flags = process.platform === 'linux' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] : [];
+if (!only) await run('', flags);
+if (!only && !safari) await run('?short', [...flags, '--force-prefers-reduced-motion']);
+if (!safari) {
+	await example(flags);
+	await demo('page/web/', flags);
+	await demo('page/web/id/', flags, true);
+}
+server.close();
+if (failed || lines < (only ? 9 : 30)) { console.log(`PLAYER FAILED: ${failed} of ${lines}`); process.exit(1); }
+console.log('PLAYER OK');

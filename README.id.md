@@ -188,11 +188,11 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 | Folder | Isi |
 |---|---|
 | `characters/` | Sumber karakter contoh: `drawing.svg` dan `character.toml`. `_template` adalah yang disalin `bonekit new` |
-| `crates/` | Programnya dalam Rust: `core` (pustaka, dan gerak bawaan tiap jenis tubuh), `cli`, dan `play`, runtime tanpa engine: di dalam game ia melakukan apa yang dilakukan addon di Godot |
+| `crates/` | Programnya dalam Rust: `core` (pustaka, dan gerak bawaan tiap jenis tubuh), `cli`, dan `play`, runtime tanpa engine: di dalam game ia melakukan apa yang dilakukan addon di Godot. `web` adalah pemutar untuk halaman web, dibangun oleh `tools/build-player.sh` |
 | `editor/` | Editor, juga dalam Rust. Punya workspace Cargo sendiri, lihat [docs/editor-design.md](docs/editor-design.md) |
 | `godot/` | Proyek Godot berisi addon, demo, dan karakter hasil build |
 | `tests/` | Pemeriksaan otomatis, data acuan dari prototipe ([docs/acuan.md](docs/acuan.md)), dan gambar uji |
-| `site/` | Halaman demo. `tools/build-page.sh` menambahkan demo yang bisa dimainkan dan menulis seluruh halaman ke `target/page/`; `tools/page-media.sh` merekam ulang posternya serta film Jalak dan Naga |
+| `site/` | Halaman demo. `tools/build-page.sh` menambahkan demo yang bisa dimainkan dan menulis seluruh halaman ke `target/page/`; `tools/page-media.sh` merekam ulang posternya serta film Jalak dan Naga. `site/web/` adalah halaman yang sama dengan pemutar web sebagai pengganti Godot; `tools/build-web-page.sh` membangunnya ke `target/page/web/` |
 | `tools/to_toml.gd` | Pengubah `character.cfg` lama menjadi `character.toml` |
 | `docs/` | Dokumentasi, dengan gambar di `docs/media/` |
 | `experiments/` | Percobaan sekali pakai, bukan bagian dari alat |

@@ -48,6 +48,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "bonekit-web"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "bonekit-play",
+ "kurbo",
+ "serde_json",
+]
+
+[[package]]
 name = "earcut"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"

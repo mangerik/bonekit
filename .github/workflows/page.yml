@@ -1,6 +1,7 @@
 name: Page
 
-# Builds the demo page and keeps it with the run, to download and look at. Nothing is published.
+# Builds both demo pages, the one with Godot and the one with the player, and keeps them with the run, to download and
+# look at. Nothing is published. The player itself is checked by editor.yml.
 on:
   push:
     branches: [main]
@@ -9,6 +10,7 @@ on:
       - godot/**
       - site/**
       - tools/build-page.sh
+      - tools/build-web-page.sh
       - "!**/*.md"
   pull_request:
     paths: *paths
@@ -54,6 +56,14 @@ jobs:
           mkdir -p "$folder"
           unzip -qj "$RUNNER_TEMP/templates.tpz" templates/web_nothreads_release.zip templates/version.txt -d "$folder"
       - run: tools/build-page.sh
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Build the page with the player and play on it in Chrome
+        run: |
+          rustup target add wasm32-unknown-unknown
+          tools/build-web-page.sh
+          node tests/player.mjs --page
       - uses: actions/upload-artifact@v7
         with:
           name: page

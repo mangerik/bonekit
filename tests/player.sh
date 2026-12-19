@@ -1,0 +1,15 @@
+#!/bin/sh
+# Builds the player for web pages and its demo page, and checks both in Chrome, see tests/player.mjs. The pictures are held
+# against those of Godot, by the rule in docs/acuan.md. Needs Node 22 or newer, Chrome, and a screen for Godot.
+#   tests/player.sh [--safari]
+# BONEKIT_PAINTED names a folder that tests/pictures.sh has filled already.
+cd "$(dirname "$0")/.." || exit 1
+G="${GODOT:-/opt/homebrew/bin/godot}"
+OUT="${BONEKIT_PAINTED:-$PWD/target/player-pictures}"
+tools/build-web-page.sh || exit 1
+if [ -z "$BONEKIT_PAINTED" ]; then
+	[ -d godot/.godot ] || "$G" --headless --path godot --import >/dev/null 2>&1
+	rm -rf "$OUT" && mkdir -p "$OUT" || exit 1
+	"$G" --path godot --rendering-method gl_compatibility --fixed-fps 60 -s ../tests/pictures.gd -- "$OUT" "$PWD"/godot/characters/*.bonekit || exit 1
+fi
+node tests/player.mjs "$OUT" "$@"
