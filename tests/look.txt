@@ -62,7 +62,7 @@ attack2 0.16: reaches 18 lower than standing, hidden: staff_back mouth_ouch mout
 attack3 0.27: reaches 15 lower than standing, hidden: staff_back mouth_ouch mouth_weak
 wave 0.68: on the ground, hidden: staff mouth_ouch mouth_weak
 
-[gupala] d251286ea8870f0f
+[gupala] bd714652dbdf1ed5
 gupala. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 714.
 as drawn: reaches 182 lower than standing, hidden: mulut_raung mulut_sakit mulut_lemas
 idle 2.00: on the ground, hidden: bara mulut_raung mulut_sakit mulut_lemas
@@ -106,7 +106,7 @@ block 0.06: 12 above the ground, foot ln 11 up, hidden: mouth_grit mouth_grin ey
 stun 0.60: on the ground, hidden: mouth_grit mouth_grin eyes_hurt eyes_happy
 menang 0.60: on the ground, hidden: mouth_open mouth_grit eyes_hurt near far
 
-[jalak] c674066e7aebb235
+[jalak] 4be9a418f4689015
 jalak. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 712.
 as drawn: on the ground
 idle 2.00: on the ground
@@ -127,7 +127,7 @@ block 0.06: on the ground
 stun 0.60: on the ground
 sing 0.64: on the ground
 
-[naga] 9c0f0894c020e5b3
+[naga] cd8bfb1ee124386f
 naga. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 716.
 as drawn: on the ground, hidden: tongue
 idle 2.00: reaches 3 lower than standing, hidden: tongue

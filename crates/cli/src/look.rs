@@ -268,9 +268,12 @@ fn joints(c: &Character, shot: &Shot) -> Vec<Vec2> {
 
 fn sheet(c: &Character, origin: [f64; 2], order: &Order, shots: &[Shot]) -> Canvas {
     let size = order.size;
-    // Full rows look better than an odd rest.
+    // Full rows look better than an odd rest, but a sheet that is much higher than wide would be shrunk.
     let most = (WIDEST / size).clamp(1, 5);
-    let full = (3..=most).rev().find(|n| shots.len().is_multiple_of(*n));
+    let least = if shots.len() < 10 { 3 } else { 4 };
+    let full = (least..=most)
+        .rev()
+        .find(|n| shots.len().is_multiple_of(*n));
     let columns = full.unwrap_or(most).min(shots.len());
     let rows = shots.len().div_ceil(columns);
     let mut out = Canvas::new([size * columns, size * rows], PAPER);
