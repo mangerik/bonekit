@@ -1,4 +1,4 @@
-![Tulisan Bonekit, dan di bawahnya "Vector characters for Godot 4 and the web". Di pemandangan cerah dengan gunung berapi dan pohon palem, ular Naga menjulurkan lidah, kucing Oren melompat, Raka mengayunkan loncengnya, dan Kirana menyerang dari udara ke arah raksasa batu Gupala, yang mengangkat gadanya sementara burung putih Jalak hinggap di mahkotanya](docs/cover.webp)
+![Tanda Bonekit, sebuah tulang di kotak emas, dengan namanya di sampingnya, dan di bawah keduanya "Vector characters for Godot 4 and the web". Di pemandangan cerah dengan gunung berapi dan pohon palem, ular Naga menjulurkan lidah, kucing Oren melompat, Raka mengayunkan loncengnya, dan Kirana menyerang dari udara ke arah raksasa batu Gupala, yang mengangkat gadanya sementara burung putih Jalak hinggap di mahkotanya](docs/cover.webp)
 
 # Bonekit
 

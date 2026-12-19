@@ -1,4 +1,4 @@
-![The word Bonekit, and under it "Vector characters for Godot 4 and the web". In a sunny landscape with a volcano and palm trees the serpent Naga flicks its tongue, Oren the cat leaps, Raka swings his bell and Kirana strikes from the air at the stone giant Gupala, who raises his club while the white bird Jalak sits on his crown](docs/cover.webp)
+![The sign of Bonekit, a bone on a gold square, with the name beside it, and under both "Vector characters for Godot 4 and the web". In a sunny landscape with a volcano and palm trees the serpent Naga flicks its tongue, Oren the cat leaps, Raka swings his bell and Kirana strikes from the air at the stone giant Gupala, who raises his club while the white bird Jalak sits on his crown](docs/cover.webp)
 
 # Bonekit
 
