@@ -1,7 +1,7 @@
 [remap]
 
 importer="bonekit.character"
-importer_version=2
+importer_version=3
 type="PackedScene"
 uid="uid://b38xun4idlbaq"
 path="res://.godot/imported/naga.bonekit-1d65286e09360b76074937b092662691.scn"
