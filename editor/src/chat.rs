@@ -523,7 +523,13 @@ impl Chat {
         std::fs::create_dir_all(&self.films)
             .map_err(|e| format!("{}: {e}", self.films.display()))?;
         let folder = acp::plain(folder);
-        let wire = Wire::start(&agent, &folder, self.found.path(), ctx)?;
+        let wire = Wire::start(
+            &agent,
+            &folder,
+            self.found.path(),
+            self.settings.commands,
+            ctx,
+        )?;
         let mut talk = Talk {
             wire,
             agent,
@@ -1020,8 +1026,13 @@ impl Chat {
             ""
         };
         let cost = (cost > 0.0).then(|| {
+            // Some models are so cheap that it would say 0.00.
+            let cost = match cost < 0.01 {
+                true => "Less than 0.01".into(),
+                false => format!("{cost:.2}"),
+            };
             format!(
-                "{cost:.2} {}{about}, as {} counts it",
+                "{cost} {}{about}, as {} counts it",
                 talk.currency, talk.agent.name
             )
         });

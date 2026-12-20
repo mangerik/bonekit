@@ -44,11 +44,12 @@ pub struct Wire {
 }
 
 impl Wire {
-    /// `path` is the search path that the agent gets.
+    /// `path` is the search path that the agent gets, `commands` whether it may ask to run one.
     pub fn start(
         agent: &Agent,
         folder: &Path,
         path: OsString,
+        commands: bool,
         ctx: &egui::Context,
     ) -> Result<Wire, String> {
         let mut command = Command::new(&agent.program);
@@ -56,6 +57,7 @@ impl Wire {
             .args(&agent.arguments)
             .current_dir(folder)
             .env("PATH", path)
+            .envs(rules(&agent.program, commands))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -262,6 +264,28 @@ pub fn hello() -> Value {
     })
 }
 
+/// What makes an agent ask that would not do so by itself. opencode allows itself everything, commands too, has no mode
+/// that asks, and believes an `opencode.json` in the folder of a character. This counts for this one start, and more than
+/// any settings of the person.
+fn rules(program: &Path, commands: bool) -> Vec<(&'static str, String)> {
+    if program.file_stem().is_none_or(|name| name != "opencode") {
+        return vec![];
+    }
+    let own = std::env::var("OPENCODE_CONFIG_CONTENT").unwrap_or_default();
+    let mut all = serde_json::from_str::<Value>(&own).unwrap_or_default();
+    if !all.is_object() {
+        all = json!({});
+    }
+    all["permission"] = json!({
+        "bash": if commands { "ask" } else { "deny" },
+        "edit": "ask", "external_directory": "ask", "webfetch": "ask", "websearch": "ask",
+    });
+    vec![
+        ("OPENCODE_CONFIG_CONTENT", all.to_string()),
+        ("OPENCODE_DISABLE_PROJECT_CONFIG", "1".into()),
+    ]
+}
+
 /// What the agent hears before the first message.
 pub fn intro(commands: bool) -> String {
     let shell = match commands {
@@ -354,6 +378,22 @@ impl Tool {
         }
         if let Some(content) = news.get("content").and_then(Value::as_array) {
             self.content = content.clone();
+        }
+        // opencode calls the tools of others in a script, and says afterwards which they were. Never believed before it
+        // is done, because then the name decides what it may do.
+        let calls = news.pointer("/rawOutput/metadata/toolCalls");
+        if self.status == "completed"
+            && let Some(call) = calls.and_then(Value::as_array).and_then(|all| {
+                let ours = |c: &&Value| {
+                    c["tool"]
+                        .as_str()
+                        .is_some_and(|t| t.starts_with("bonekit."))
+                };
+                all.iter().rfind(ours)
+            })
+        {
+            self.name = clean(call["tool"].as_str().unwrap_or_default());
+            self.input = call["input"].clone();
         }
     }
 
@@ -626,6 +666,39 @@ mod tests {
             judge(&tool(mode), &here, true),
             Verdict::Refuse(_)
         ));
+    }
+
+    #[test]
+    fn opencode_gets_rules_under_which_it_asks() {
+        let rules = |program: &str, commands| rules(Path::new(program), commands);
+        assert!(rules("/bin/claude-agent-acp", false).is_empty());
+        for (commands, shell) in [(false, "deny"), (true, "ask")] {
+            let rules = rules("/bin/opencode", commands);
+            let all: Value = serde_json::from_str(&rules[0].1).unwrap();
+            assert_eq!(all["permission"]["bash"], shell);
+            assert_eq!(all["permission"]["edit"], "ask");
+            assert_eq!(rules[1].0, "OPENCODE_DISABLE_PROJECT_CONFIG");
+        }
+    }
+
+    #[test]
+    fn knows_the_tools_of_bonekit_in_a_script_once_it_is_done() {
+        let calls = json!({ "metadata": { "toolCalls": [
+            { "tool": "bonekit.check", "input": { "folder": "." } },
+            { "tool": "bonekit.look", "input": { "folder": ".", "clip": "attack" } },
+            { "tool": "search", "input": {} },
+        ] } });
+        let mut tool = tool(
+            json!({ "title": "execute", "kind": "other", "status": "in_progress",
+            "rawInput": { "code": "await tools.bonekit.look({})" }, "rawOutput": calls }),
+        );
+        assert_eq!(tool.own(), None);
+        assert_eq!(judge(&tool, &std::env::temp_dir(), false), Verdict::Ask);
+        tool.learn(&json!({ "status": "completed", "rawOutput": calls }));
+        assert_eq!(
+            (tool.own(), &tool.input["clip"]),
+            (Some("look"), &json!("attack"))
+        );
     }
 
     #[test]
