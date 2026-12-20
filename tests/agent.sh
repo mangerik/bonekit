@@ -68,6 +68,9 @@ run() {
 			printf '%s\n' "$BONEKIT_HIDE" | tr : '\n'
 		} | sed '/^$/d; s/.*/(deny file-read* file-write* (subpath "&"))/'
 		echo '(allow file-read-metadata)'
+		# Nothing outside of the sandbox may be started or steered from inside: no page in the person's browser, where an
+		# agent without a login would ask for one, and no other program.
+		echo '(deny lsopen appleevent-send) (deny process-exec (literal "/usr/bin/open") (literal "/usr/bin/osascript"))'
 		printf '(allow file-read* file-write* (subpath "%s"))\n' "$trial" "$HOME/.claude/projects/$(printf %s "$trial/project" | tr -c '[:alnum:]' -)"
 	} >"$trial/sandbox.sb"
 	printf '%s\n' "$sentence" >"$trial/sentence"
