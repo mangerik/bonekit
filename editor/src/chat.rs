@@ -358,6 +358,16 @@ impl Chat {
         self.talk.as_ref().map(|t| t.agent.name.clone())
     }
 
+    /// Whether the agent is changing a file just now and has not said that it is done.
+    pub fn writes(&self) -> bool {
+        let open = |s: &Step| !["completed", "failed"].contains(&&s.tool.status[..]);
+        let mut steps = self.items.iter().rev().filter_map(|i| match i {
+            Item::Step(s) => Some(s),
+            _ => None,
+        });
+        self.phase() == Phase::Works && steps.any(|s| s.tool.kind == "edit" && open(s))
+    }
+
     /// What the agent has written last.
     pub fn last_written(&self) -> Option<&[String; 2]> {
         self.talk.as_ref()?.wrote.last()
@@ -1454,13 +1464,14 @@ fn in_words(tool: &Tool, character: &str) -> Option<[String; 2]> {
 
 /// What it is at, for the tag of its pointer.
 fn doing(tool: &Tool) -> String {
-    let clip = tool.input.get("clip").and_then(Value::as_str);
+    // "Looked at walk", "Looked at the examples".
+    let looked = in_words(tool, "").map(|[what, _]| what.replacen("Looked", "looks", 1));
     let place = tool.all_places().first().map(|p| {
         let name = Path::new(p).file_name().unwrap_or_default();
         acp::clean(&name.to_string_lossy())
     });
     match (tool.own(), &tool.kind[..], place) {
-        (Some("look"), ..) => format!("looks at {}", clip.map_or("it".into(), acp::clean)),
+        (Some("look"), ..) => looked.unwrap_or_default(),
         (Some("check"), ..) => "checks".into(),
         (Some("guide"), ..) => "reads the guide".into(),
         (Some("build"), ..) => "builds".into(),
@@ -1705,6 +1716,27 @@ mod tests {
             words(json!({ "name": "ToolSearch", "title": "ToolSearch", "kind": "other" })),
             None
         );
+    }
+
+    #[test]
+    fn says_on_a_tag_what_the_agent_is_at() {
+        let look = |input: Value| json!({ "name": "mcp__bonekit__look", "rawInput": input });
+        let edit = json!({ "kind": "edit", "locations": [{ "path": "/a/drawing.svg" }] });
+        for (news, wanted) in [
+            (
+                look(json!({ "folder": ".", "clip": "walk" })),
+                "looks at walk",
+            ),
+            (
+                look(json!({ "folder": "examples" })),
+                "looks at the examples",
+            ),
+            (look(json!({ "folder": "." })), "looks at every movement"),
+            (edit, "writes drawing.svg"),
+            (json!({ "name": "ToolSearch", "kind": "other" }), "works"),
+        ] {
+            assert_eq!(doing(&tool(news)), wanted);
+        }
     }
 
     #[test]

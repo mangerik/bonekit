@@ -274,6 +274,11 @@ impl Document {
         self.news.words()
     }
 
+    /// Whether somebody else has changed the files since the person took something in hand, also if it is as before now.
+    pub fn has_news(&self) -> bool {
+        self.before_news.is_some()
+    }
+
     /// The person has seen it, or goes on alone.
     pub fn forget_news(&mut self) {
         self.before_news = None;

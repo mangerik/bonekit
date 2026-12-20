@@ -474,10 +474,12 @@ dependencies = [
  "image",
  "kurbo",
  "libm",
+ "objc2-app-kit 0.3.2",
  "rfd",
  "serde_json",
  "svgtypes",
  "toml",
+ "windows-sys 0.61.2",
  "winresource",
 ]
 

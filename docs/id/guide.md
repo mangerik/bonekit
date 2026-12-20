@@ -172,7 +172,7 @@ Yang terakhir dibuka ada di depan, dengan tepi yang lebih terang. Di kiri ada fo
 | Di atas | Karakter dan foldernya, dengan daftar untuk membuka yang lain. Ketiga mode. Kata `bonekit check` dan apakah sudah disimpan: berapa kesalahannya, atau petunjuk, yang bisa ditekan untuk dibaca. Lalu yang terjadi pada filenya: menyimpan, baris untuk agent, game |
 | Di kiri | Semua klip. Tekan satu untuk memutarnya; panjangnya tampil di samping penunjuk. Kelompoknya terlipat bila judulnya ditekan. Di bawahnya ada tulang-tulangnya, masing-masing di bawah tulang tempat ia bergantung. Titik biru menandai yang diubah program lain |
 | Di tengah | Karakter seperti digambar Godot, lengkap dengan rambut yang berayun, langkah, kedip, dan tebasan. Tulang yang hanya membawa efek, misalnya api, berupa titik kecil tanpa garis. Bilah di kirinya memuat alat untuk yang sedang Anda kerjakan: menghadap kiri dan klip sekali jalan sambil berjalan saat menonton, anggota badan, wajah, dan kunci saat mengatur pose. Letak penunjuk di `drawing.svg` ditulis di kanan bawah, dan tombol yang membantu di kiri bawah |
-| Bilah di kanan atasnya | Saklar untuk tulang, area yang dikenai serangan, dan kisi dalam satuan `drawing.svg`. Tanda mata, *Shown on the stage*, memuat sisanya: kotak yang menyentuh dinding, tanah, pose dari kunci sebelumnya, penggaris, dan langit dengan rumput sebagai ganti lembar polos. Area yang sedang mengenai sasaran terisi warna |
+| Bilah di kanan atasnya | Saklar untuk tulang, area yang dikenai serangan, dan kisi dalam satuan `drawing.svg`. Tanda mata, *Shown on the stage*, memuat sisanya: kotak yang menyentuh dinding, tanah, pose dari kunci sebelumnya, penggaris, langit dengan rumput sebagai ganti lembar polos, dan [penunjuk milik agent Anda](#berbicara-dengan-agent-anda). Area yang sedang mengenai sasaran terisi warna |
 | Di bawah semuanya | Garis waktu klip itu, dengan nama-namanya di bawah kolom kiri. Setiap baris adalah satu saluran dengan nilainya, dalam kelompok yang bisa dilipat: badan, setiap lengan, kaki, rambut dan kain, wajah, dan yang ditampilkan. Gambar-gambar sebuah efek ada di bawahnya. Belah ketupat berisi adalah kunci dari `character.toml` Anda, yang kosong bawaan jenis tubuh. Gelombang hanya punya garis, tanpa kunci. Merah adalah waktu saat serangan mengenai sasaran |
 | Di kanan | Angka dari yang sedang Anda pegang, dan di sebelahnya obrolan dengan [agent Anda](#berbicara-dengan-agent-anda). Di jendela sempit obrolannya menempati tempat angka itu, dan tombol terakhir di bilah atas menukar keduanya |
 
@@ -292,6 +292,15 @@ Claude Code, opencode, dan Codex sudah dicoba. Yang lain dijalankan seperti kata
 | *Allow this?* | Agent mau melakukan sesuatu yang tidak boleh dilakukannya sendiri. *Show lines* menampilkan apa yang akan ditulisnya. Ia menunggu sampai Anda menjawab |
 | Tanda persegi | Menghentikan agent. Yang sudah diubahnya tetap ada, dan juga bisa dibatalkan |
 | Nama di atas | Agent lain, modelnya, dan aturan untuk perintah. Di sebelahnya ada percakapan-percakapan Anda sebelumnya tentang karakter ini, satu untuk setiap agent, dan obrolan baru |
+
+![Agent menggambar sebuah karakter: penunjuk di bagian, gerakan, tulang, dan kunci](../media/editor-at-work.webp)
+
+**Melihatnya bekerja.** Selama agent Anda bekerja, penunjuk-penunjuk kecil memperlihatkan tempatnya. Yang biru dan bernama adalah agent itu sendiri. Ia menunggu di samping karakter dan menyebut yang sedang dikerjakannya, misalnya *thinks* atau *writes drawing.svg*. Begitu ia menulis sesuatu, muncul penunjuk lain, masing-masing dengan warna lembut dan nama yang sedang dikerjakannya: bagian di panggung, gerakan atau tulang di daftar, baris di garis waktu. Bagian yang baru atau berubah digambar di sana, garis luarnya dulu lalu warnanya, kunci dipasang satu per satu, dan pose yang berubah bergerak ke tempat barunya.
+
+- Hanya yang benar-benar ditulis atau dilihat agent yang ditampilkan. Bagian-bagiannya digambar sesudah filenya ditulis, paling lama tiga detik, karena editor tidak melihatnya lebih awal.
+- File langsung berlaku. Tekan apa pun di panggung, di daftar, di garis waktu, atau di antara angkanya, dan keadaan yang sebenarnya langsung tampil.
+- Tanda biru yang tertinggal menunjukkan apa yang berubah. Warna penunjuknya tidak punya arti.
+- *Agent at work* di bawah tanda mata di kanan atas panggung mematikannya, dan editor mengingat itu. Bila sistem Anda diatur untuk lebih sedikit gerakan, ia mati sampai Anda menyalakannya. Di Linux, editor hanya menemukan pengaturan itu bila tertulis di `settings.ini` milik GTK.
 
 **Gambar.** Jatuhkan ke jendelanya, tempelkan, atau tekan gambar kecil di bawah kolom tulisan. "Saya mau membuat karakter ini" dengan sebuah sketsa juga bisa di layar awal. Satu pesan bisa membawa sampai empat gambar. Yang dibaca PNG, JPEG, dan WebP; simpan dulu foto HEIC sebagai JPEG.
 

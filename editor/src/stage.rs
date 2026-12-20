@@ -89,6 +89,8 @@ pub struct Shows {
     pub before: bool,
     pub grid: bool,
     pub rulers: bool,
+    /// What an agent does, by its pointers.
+    pub agent: bool,
 }
 
 impl Default for Stage {
@@ -107,6 +109,7 @@ impl Default for Stage {
                 before: false,
                 grid: false,
                 rulers: false,
+                agent: true,
             },
             list: false,
         }
@@ -597,14 +600,17 @@ impl Stage {
             ground,
             before,
             rulers,
+            agent,
             ..
         } = &mut self.shows;
+        let watched = *agent;
         let rows = [
             ("Body", body, true),
             ("Ground", ground, plain),
             ("Moment before", before, mode == Some(1)),
             ("Rulers", rulers, plain),
             ("Sky and grass", &mut sky, true),
+            ("Agent at work", agent, true),
         ];
         let size = vec2(184.0, ROW * rows.len() as f32 + 8.0);
         let at = pos2(card.right() - size.x, card.bottom() + 6.0);
@@ -636,6 +642,9 @@ impl Stage {
                 let at = row.right_center() - vec2(16.0, 0.0);
                 icon(p, at, "check", 13.0, color);
             }
+        }
+        if self.shows.agent != watched {
+            settings::set_agent(self.shows.agent);
         }
         if sky == plain {
             self.backdrop = if sky { Backdrop::Sky } else { Backdrop::Plain };

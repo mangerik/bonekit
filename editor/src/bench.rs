@@ -37,6 +37,10 @@ pub struct Bench {
     held: Option<([f64; 2], Pos2)>,
     /// When the limb began to swing and when it stops.
     swing: [f64; 2],
+    /// Points on their way from where they were, and how far they have come.
+    moving: Option<(Vec<Joint>, f64)>,
+    /// Where each point stands in the list, for who wants to point at it.
+    pub places: Vec<(String, Pos2)>,
 }
 
 impl Bench {
@@ -49,6 +53,24 @@ impl Bench {
                 self.joints = joints;
             }
         }
+    }
+
+    /// What an agent has moved goes to its new place. `old` is the file before it.
+    pub fn follow(&mut self, old: Option<(&str, f64)>) {
+        self.moving = old.map(|(text, part)| {
+            let was = self.moving.take().map(|m| m.0);
+            (was.unwrap_or_else(|| joints::read(text)), part)
+        });
+    }
+
+    /// Where a point is shown.
+    fn seen(&self, joint: &Joint) -> [f64; 2] {
+        let Some((old, part)) = &self.moving else {
+            return joint.at;
+        };
+        let was = old.iter().find(|j| j.name == joint.name);
+        let was = was.map_or(joint.at, |j| j.at);
+        [0, 1].map(|i| was[i] + (joint.at[i] - was[i]) * part)
     }
 
     pub fn chosen(&self) -> Option<&Joint> {
@@ -208,10 +230,11 @@ impl Bench {
     }
 
     /// Points that somebody else has moved.
-    pub fn news(&self, ui: &Ui, sky: Rect, place: Place, news: &Changes) {
-        let p = ui.painter().with_clip_rect(sky);
+    pub fn news(&self, ui: &Ui, sky: Rect, place: Place, news: &Changes, there: f32) {
+        let mut p = ui.painter().with_clip_rect(sky);
+        p.set_opacity(there);
         for joint in self.joints.iter().filter(|j| news.joints.contains(&j.name)) {
-            look::news(&p, place.at(joint.at));
+            look::news(&p, place.at(self.seen(joint)));
         }
     }
 
@@ -229,18 +252,23 @@ impl Bench {
                 continue;
             };
             let color = if part(joint) { GOLD } else { Color32::WHITE };
-            look::bone(&p, [place.at(parent.at), place.at(joint.at)], 1.5, color);
+            look::bone(
+                &p,
+                [place.at(self.seen(parent)), place.at(self.seen(joint))],
+                1.5,
+                color,
+            );
         }
         for joint in self.joints.iter().filter(|j| self.shows(j)) {
             let mut hot = [chosen, hovered].into_iter().flatten();
             let hot = hot.any(|j| j.name == joint.name);
-            mark(&p, joint, place.at(joint.at), hot);
+            mark(&p, joint, place.at(self.seen(joint)), hot);
         }
         if let Some(joint) = hovered {
-            let at = place.at(joint.at) + vec2(16.0, -14.0);
+            let at = place.at(self.seen(joint)) + vec2(16.0, -14.0);
             look::tag(&p, at, Align2::LEFT_BOTTOM, &joint.name);
         } else if let Some(joint) = chosen {
-            let at = place.at(joint.at) + vec2(16.0, -14.0);
+            let at = place.at(self.seen(joint)) + vec2(16.0, -14.0);
             let text = match joint.kind {
                 Kind::Bend => format!("{}", joint.at[1]),
                 _ => format!("{}, {}", joint.at[0], joint.at[1]),
@@ -327,6 +355,7 @@ impl Bench {
             .map(|g| high(g.2.len()))
             .sum();
         let mut pressed = None;
+        let mut places = vec![];
         let mut inside = ui.new_child(UiBuilder::new().max_rect(bed).id_salt("points"));
         inside.shrink_clip_rect(bed);
         let area = ScrollArea::vertical().auto_shrink(false);
@@ -350,6 +379,10 @@ impl Bench {
                     let (column, row) = ((i % columns) as f32, (i / columns) as f32);
                     let at = pos2(names + 6.0 + wide * column, y + 6.0 + ROW * row);
                     let cell = Rect::from_min_size(at, vec2(wide - 6.0, ROW));
+                    if bed.contains(cell.center_bottom()) {
+                        let at = cell.left_center() + vec2(wide * 0.55, 4.0);
+                        places.push((joint.name.clone(), at));
+                    }
                     if self.line(ui, cell, joint) {
                         pressed = Some(joint.name.clone());
                     }
@@ -358,6 +391,7 @@ impl Bench {
             }
         });
         look::fade(inside.painter(), &shown, PANEL);
+        self.places = places;
         if let Some(name) = pressed {
             self.choose(name, ui.input(|i| i.time));
         }

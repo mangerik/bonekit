@@ -5,7 +5,8 @@ use eframe::egui::{Color32, Galley, Mesh, Painter, Pos2, Rect, Shape, Vec2, pos2
 
 use crate::look::{self, MEDIUM, NEWS, TEXT, white};
 
-/// The colour of the agent, and soft ones beside it for its several pieces of work.
+/// The colour of the agent, and soft ones for its several pieces of work. Only pointers have them: what stays in the
+/// window after them is blue. They stand in docs/editor-design.md too.
 const TINTS: [Color32; 6] = [
     NEWS,
     Color32::from_rgb(0xb3, 0xa5, 0xe0),
@@ -16,6 +17,91 @@ const TINTS: [Color32; 6] = [
 ];
 const ON_TAG: Color32 = Color32::from_rgb(0x0d, 0x15, 0x24);
 const HIGH: f32 = 18.0;
+const LETTER: f32 = 11.0;
+/// From the edge of a tag to its words, and from the name to what it does.
+const RIM: f32 = 7.0;
+const BETWEEN: f32 = 5.0;
+/// Between two tags. With less than `NONE` the later one is not there at all.
+pub const AIR: f32 = 12.0;
+const NONE: f32 = 3.0;
+
+/// Where the tag hangs.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub struct Side {
+    left: bool,
+    up: bool,
+}
+
+impl Side {
+    /// The better ones first.
+    pub const ALL: [Side; 4] = [
+        Side {
+            left: false,
+            up: false,
+        },
+        Side {
+            left: true,
+            up: false,
+        },
+        Side {
+            left: false,
+            up: true,
+        },
+        Side {
+            left: true,
+            up: true,
+        },
+    ];
+}
+
+/// The place of a tag that hangs on a pointer, within the window.
+pub fn tag(at: Pos2, wide: f32, side: Side, window: Rect) -> Rect {
+    let x = if side.left { 2.0 - wide } else { 12.0 };
+    let y = if side.up { -HIGH - 3.0 } else { 13.0 };
+    let last = window.max - vec2(wide + 6.0, HIGH + 6.0);
+    let corner = (at + vec2(x, y))
+        .min(last)
+        .max(window.min + Vec2::splat(6.0));
+    Rect::from_min_size(corner, vec2(wide, HIGH))
+}
+
+/// How much lies between two of them. Less than nothing if they cover each other.
+pub fn gap(a: Rect, b: Rect) -> f32 {
+    let x = (a.left() - b.right()).max(b.left() - a.right());
+    let y = (a.top() - b.bottom()).max(b.top() - a.bottom());
+    x.max(y)
+}
+
+/// How wide a tag is.
+pub fn wide(p: &Painter, name: Option<&str>, words: &str) -> f32 {
+    let lay = |s: &str, weight| p.layout_no_wrap(s.into(), look::font(weight, LETTER), ON_TAG);
+    let lead = name.map_or(0.0, |n| lay(n, MEDIUM).size().x + BETWEEN);
+    let weight = if name.is_some() { TEXT } else { MEDIUM };
+    2.0 * RIM + lead + lay(words, weight).size().x
+}
+
+/// What is seen of a pointer: where it points, its tag if that is there, and what it says.
+pub type Seen = (Pos2, Option<Rect>, String);
+
+/// All of them as one shape, and what is seen of them. No two tags cover each other: where they would, the later one is
+/// held back until there is room. `all` has the agent itself last, which comes first here.
+pub fn shapes(p: &Painter, all: &[Pointer], window: Rect) -> (Shape, Vec<Seen>) {
+    let mut taken: Vec<Rect> = vec![];
+    let (mut out, mut seen) = (vec![], vec![]);
+    for one in all.iter().rev() {
+        let name = one.name.as_deref();
+        let [new, old] = [&one.words, &one.before].map(|w| wide(p, name, w));
+        let tag = tag(one.hangs, old + (new - old) * one.new, one.side, window);
+        let least = taken.iter().map(|t| gap(tag, *t)).fold(AIR, f32::min);
+        let part = ((least - NONE) / (AIR - NONE)).clamp(0.0, 1.0);
+        taken.push(tag);
+        out.push(one.shape(p, tag, part * part * (3.0 - 2.0 * part)));
+        let there = part * one.there > 0.0;
+        seen.push((one.tip, there.then_some(tag), one.words.clone()));
+    }
+    out.reverse();
+    (Shape::Vec(out), seen)
+}
 
 pub struct Pointer {
     pub tip: Pos2,
@@ -23,10 +109,7 @@ pub struct Pointer {
     pub hangs: Pos2,
     /// From 0 to 1.
     pub there: f32,
-    /// The tag hangs to the left.
-    pub left: bool,
-    /// And above it.
-    pub up: bool,
+    pub side: Side,
     /// Only the agent itself says its name.
     pub name: Option<String>,
     pub words: String,
@@ -101,34 +184,27 @@ fn write(mesh: &mut Mesh, text: &Galley, at: Pos2, there: f32, grain: Vec2) {
 }
 
 impl Pointer {
-    /// All of it as one shape, kept within `r`.
-    pub fn shape(&self, p: &Painter, r: Rect) -> Shape {
+    /// `seen` says how much of the tag is there.
+    fn shape(&self, p: &Painter, tag: Rect, seen: f32) -> Shape {
         let mut mesh = Mesh::default();
         let size = p.ctx().fonts(|f| f.font_image_resolution());
         let grain = vec2(1.0 / size[0] as f32, 1.0 / size[1] as f32);
         let pixel = 1.0 / p.ctx().pixels_per_point();
         let color = TINTS[self.tint % TINTS.len()];
-        let faint = |c: Color32, part: f32| c.gamma_multiply(part * self.there);
+        let arrow_there = self.there;
+        let there = arrow_there * seen;
+        let faint = |c: Color32, part: f32| c.gamma_multiply(part);
         let lay =
-            |s: &str, weight, color| p.layout_no_wrap(s.into(), look::font(weight, 11.0), color);
+            |s: &str, weight, color| p.layout_no_wrap(s.into(), look::font(weight, LETTER), color);
 
         // The tag: as wide as its words, which changes with them.
         let name = self.name.as_ref().map(|n| lay(n, MEDIUM, ON_TAG));
-        let lead = name.as_ref().map_or(0.0, |n| n.size().x + 5.0);
+        let lead = name.as_ref().map_or(0.0, |n| n.size().x + BETWEEN);
         let weight = if self.name.is_some() { TEXT } else { MEDIUM };
         let soft = ON_TAG.gamma_multiply(if self.name.is_some() { 0.8 } else { 1.0 });
         let [words, before] = [&self.words, &self.before].map(|w| lay(w, weight, soft));
         let new = self.new;
-        let wide = before.size().x + (words.size().x - before.size().x) * new;
-        let wide = 14.0 + lead + wide;
-        let beside = if self.left { 2.0 - wide } else { 12.0 };
-        let below = if self.up { -HIGH - 3.0 } else { 13.0 };
-        let at = self.hangs + vec2(beside, below);
-        let at = pos2(
-            at.x.min(r.right() - wide - 6.0),
-            at.y.min(r.bottom() - HIGH - 6.0),
-        );
-        let tag = Rect::from_min_size(at, vec2(wide, HIGH));
+        let at = tag.min;
         let corners = [
             tag.left_top(),
             tag.right_top(),
@@ -138,43 +214,58 @@ impl Pointer {
         let pill = round(&corners, 7.0);
         let under =
             |shape: &[Pos2]| -> Vec<Pos2> { shape.iter().map(|q| *q + vec2(0.0, 1.5)).collect() };
-        let dark = faint(Color32::from_black_alpha(90), 1.0);
-        fill(&mut mesh, &under(&pill), tag.center(), 1.0, 6.0, dark);
+        let dark = Color32::from_black_alpha(90);
+        let shade = faint(dark, there);
+        fill(&mut mesh, &under(&pill), tag.center(), 1.0, 6.0, shade);
         fill(
             &mut mesh,
             &pill,
             tag.center(),
             0.0,
             pixel,
-            faint(color, 1.0),
+            faint(color, there),
         );
         let y = at.y + (HIGH - words.size().y) / 2.0;
         if let Some(name) = &name {
-            write(&mut mesh, name, pos2(at.x + 7.0, y), self.there, grain);
+            write(&mut mesh, name, pos2(at.x + RIM, y), there, grain);
         }
-        let x = at.x + 7.0 + lead;
+        let x = at.x + RIM + lead;
         // The old words are gone before the new ones are there, or both could be read at once.
         let gone = (1.0 - 2.0 * new).max(0.0);
         let come = (2.0 * new - 1.0).max(0.0);
         if gone > 0.0 {
-            write(&mut mesh, &before, pos2(x, y), gone * self.there, grain);
+            write(&mut mesh, &before, pos2(x, y), gone * there, grain);
         }
-        write(&mut mesh, &words, pos2(x, y), come * self.there, grain);
+        write(&mut mesh, &words, pos2(x, y), come * there, grain);
 
         // The arrow, with a light edge so that it can be seen on every ground.
         let arrow: Vec<Pos2> = ARROW.iter().map(|v| self.tip + *v).collect();
         let arrow = round(&arrow, 1.6);
         let middle = self.tip + WITHIN;
-        fill(&mut mesh, &under(&arrow), middle, 1.5, 5.0, dark);
+        fill(
+            &mut mesh,
+            &under(&arrow),
+            middle,
+            1.5,
+            5.0,
+            faint(dark, arrow_there),
+        );
         fill(
             &mut mesh,
             &arrow,
             middle,
             1.1,
             pixel,
-            faint(white(1.0), 0.95),
+            faint(white(1.0), 0.95 * arrow_there),
         );
-        fill(&mut mesh, &arrow, middle, 0.0, pixel, faint(color, 1.0));
+        fill(
+            &mut mesh,
+            &arrow,
+            middle,
+            0.0,
+            pixel,
+            faint(color, arrow_there),
+        );
         mesh.into()
     }
 }

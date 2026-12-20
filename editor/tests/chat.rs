@@ -2,10 +2,10 @@
 
 mod kit;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use eframe::egui::{Color32, Event, FontFamily, FontId, Key, Modifiers, vec2};
+use eframe::egui::{Color32, Event, FontFamily, FontId, Key, Modifiers, pos2, vec2};
 use egui_kittest::kittest::Queryable;
 use kit::{Window, copy_of, drop_files, programs, root, stand_in};
 use serde_json::Value;
@@ -16,6 +16,8 @@ fn open(folder: &Path, names: &[&str]) -> Window {
         .harness
         .state_mut()
         .look_for_agents_in(programs(folder, names));
+    // Whatever this system and the test beside this one say about it.
+    window.harness.state_mut().show_agent(true);
     window.run(3);
     window
 }
@@ -1184,42 +1186,235 @@ fn paints_the_chat() {
     std::fs::remove_dir_all(game.parent().unwrap().parent().unwrap()).unwrap();
 }
 
+/// The same files with these words changed in character.toml, for the agent to write.
+fn state(folder: &Path, name: &str, changes: &[(&str, &str)]) -> PathBuf {
+    let place = folder.parent().unwrap().join(name);
+    std::fs::create_dir_all(&place).unwrap();
+    let mut text = data(folder);
+    for (from, to) in changes {
+        assert!(text.contains(from), "no {from}");
+        text = text.replacen(from, to, 1);
+    }
+    std::fs::write(place.join("character.toml"), text).unwrap();
+    std::fs::copy(folder.join("drawing.svg"), place.join("drawing.svg")).unwrap();
+    place
+}
+
+/// Tells the stand-in what to do next, which works at the word "Grow".
+fn order(folder: &Path, n: usize, what: &str) {
+    let place = folder.parent().unwrap().join("go");
+    std::fs::create_dir_all(&place).unwrap();
+    std::fs::write(place.join(n.to_string()), format!("{what}\n")).unwrap();
+}
+
+#[track_caller]
+fn wait_until(window: &mut Window, done: impl Fn(&bonekit_editor::App) -> bool) {
+    let start = Instant::now();
+    while !done(window.harness.state()) {
+        assert!(start.elapsed() < Duration::from_secs(20), "it never came");
+        std::thread::sleep(Duration::from_millis(5));
+        window.run(1);
+    }
+}
+
+const HARDER: [(&str, &str); 1] = [(
+    "chest = [[0.0, 0.0], [0.14, -22.0",
+    "chest = [[0.0, 0.0], [0.14, -27.0",
+)];
+
+/// Opens Kirana at a clip and lets the agent write a harder strike.
+fn strikes(test: &str, mode: &str, clip: &str) -> (PathBuf, Window) {
+    let folder = copy_of("kirana", test);
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    window.press(mode);
+    window.press(clip);
+    let harder = state(&folder, "harder", &HARDER);
+    tell(&mut window, "Grow");
+    order(&folder, 1, &format!("write {}", harder.display()));
+    wait_until(&mut window, bonekit_editor::App::agent_shows);
+    window.run(20);
+    (folder, window)
+}
+
 #[test]
 fn shows_what_the_agent_does_until_the_person_takes_over() {
-    let folder = copy_of("kirana", "chat-show");
-    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
-    window.press("attack");
-    tell(&mut window, "strike harder");
-    let start = Instant::now();
-    while !window.harness.state().agent_shows() {
+    // The stage, a list, the timeline and the numbers.
+    let places = [
+        ("Watch", pos2(700.0, 300.0)),
+        ("Watch", pos2(120.0, 480.0)),
+        ("Watch", pos2(700.0, 800.0)),
+        ("Pose", pos2(960.0, 400.0)),
+    ];
+    for (n, (mode, at)) in places.into_iter().enumerate() {
+        let (folder, mut window) = strikes(&format!("show-{n}"), mode, "attack");
+        // The file counts at once, only the picture takes its time.
+        assert!(window.text().contains("[0.14, -27.0"));
+        assert!(window.harness.state().agent_shows());
+        // Only what was written, wherever it can be seen: the bone, the row of the clip and the layer. The agent itself
+        // comes out of its chat first, and says what it does until it is there.
+        let (mut pictures, mut seen) = (0, vec![]);
+        while !seen.contains(&"moves chest".to_string()) || seen.len() < 2 {
+            let all = window.harness.state().agent_pointers();
+            seen = all.iter().map(|one| one.2.clone()).collect();
+            let known = ["moves chest", "attack", "chest", "thinks"];
+            let mut unknown = seen.iter().filter(|w| !known.contains(&&w[..]));
+            assert_eq!(unknown.next(), None, "{seen:?}");
+            assert!(pictures < 120 && window.harness.state().agent_shows());
+            pictures += 1;
+            window.run(1);
+        }
+        window.picture(&format!("show-{n}"));
+        window.harness.hover_at(at);
+        window.harness.drag_at(at);
+        window.run(1);
+        let app = window.harness.state();
         assert!(
-            start.elapsed() < Duration::from_secs(20),
-            "nothing is shown"
+            !app.agent_shows() && app.agent_pointers().is_empty(),
+            "{n}: the hand counts more"
         );
-        std::thread::sleep(Duration::from_millis(5));
-        window.run(1);
+        window.harness.drop_at(at);
+        window.run(2);
+        // With the next thing it does the agent is back.
+        order(&folder, 2, "look walk");
+        wait_until(&mut window, |app| !app.agent_pointers().is_empty());
+        order(&folder, 3, "end");
+        gone(&folder);
     }
-    // The file counts at once, only the picture takes its time.
-    assert!(window.text().contains("[0.14, -26.0"));
-    window.run(30);
-    assert!(window.harness.state().agent_shows());
-    window.picture("chat-show");
-    let stage = eframe::egui::pos2(700.0, 300.0);
-    window.harness.hover_at(stage);
-    window.harness.drag_at(stage);
-    window.run(1);
-    assert!(
-        !window.harness.state().agent_shows(),
-        "the hand counts more"
-    );
-    window.harness.drop_at(stage);
-    // What the person changes or takes back is no work of the agent.
+}
+
+#[test]
+fn a_key_another_clip_and_keep_end_the_show() {
+    let (folder, mut window) = strikes("show-key", "Watch", "attack");
+    window.key(Key::ArrowDown);
+    assert!(!window.harness.state().agent_shows());
+    // What the person takes back or keeps is no work of the agent.
+    order(&folder, 2, "end");
     wait_for(&mut window, "Changed in attack");
-    window.press("Take back");
-    for _ in 0..40 {
-        window.run(1);
-        std::thread::sleep(Duration::from_millis(5));
-        assert!(!window.harness.state().agent_shows());
+    for press in ["Take back", "Bring it back", "Keep"] {
+        window.harness.get_by_label(press).click();
+        for _ in 0..40 {
+            window.run(1);
+            std::thread::sleep(Duration::from_millis(5));
+            let app = window.harness.state();
+            assert!(
+                !app.agent_shows() && app.agent_pointers().is_empty(),
+                "{press}"
+            );
+        }
     }
     gone(&folder);
+
+    let (folder, mut window) = strikes("show-keep", "Watch", "attack");
+    order(&folder, 2, "end");
+    wait_until(&mut window, |app| !app.agent_works());
+    window.run(1);
+    assert!(window.harness.state().agent_shows());
+    window.harness.get_by_label("Keep").click();
+    window.run(3);
+    assert!(
+        !window.harness.state().agent_shows(),
+        "it is kept, so it stands there"
+    );
+    gone(&folder);
+}
+
+#[test]
+fn shows_one_write_after_the_other_and_ends_with_what_is_true() {
+    let (folder, mut window) = strikes("show-two", "Watch", "attack");
+    // Back to how it was: no news in the end, and still something that the agent did.
+    let first = root().join("characters/kirana");
+    order(&folder, 2, &format!("write {}", first.display()));
+    let start = Instant::now();
+    let (mut shows, mut times) = (true, 1);
+    while times < 2 || shows {
+        assert!(
+            start.elapsed() < Duration::from_secs(30),
+            "shown {times} times"
+        );
+        std::thread::sleep(Duration::from_millis(2));
+        window.run(1);
+        let now = window.harness.state().agent_shows();
+        times += usize::from(now && !shows);
+        shows = now;
+    }
+    assert!(window.text() == data(&folder) && window.text().contains("[0.14, -22.0"));
+    order(&folder, 3, "end");
+    gone(&folder);
+}
+
+#[test]
+fn shows_nothing_when_it_is_switched_off() {
+    let folder = copy_of("kirana", "show-off");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    // As a person does it, in the list of what is shown.
+    window.press("Shown on the stage");
+    window.press("Agent at work");
+    window.press("Shown on the stage");
+    let harder = state(&folder, "harder", &HARDER);
+    tell(&mut window, "Grow");
+    order(&folder, 1, &format!("write {}", harder.display()));
+    let start = Instant::now();
+    while !window.text().contains("[0.14, -27.0") {
+        assert!(start.elapsed() < Duration::from_secs(20));
+        std::thread::sleep(Duration::from_millis(5));
+        window.run(1);
+        let app = window.harness.state();
+        assert!(!app.agent_shows() && app.agent_pointers().is_empty());
+    }
+    order(&folder, 2, "end");
+    window.settle();
+    // It is remembered, in the settings of the tests.
+    let settings = PathBuf::from(std::env::var_os("BONEKIT_EDITOR_SETTINGS").unwrap());
+    let file = settings.join("agent-at-work.txt");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "hidden");
+    std::fs::remove_file(file).unwrap();
+    gone(&folder);
+}
+
+/// Everything is new at once, which is the most that can happen: no tag covers another one in any picture.
+#[test]
+fn draws_a_character_from_the_start_screen_without_covering_a_tag() {
+    let home = copy_of("_template", "show-make")
+        .parent()
+        .unwrap()
+        .join("characters");
+    std::fs::create_dir_all(&home).unwrap();
+    let mut window = Window::open(Some(home.clone()));
+    let folder = home.join("owl");
+    let agents = programs(&folder, &["claude-agent-acp", "bonekit"]);
+    window.harness.state_mut().look_for_agents_in(agents);
+    window.harness.state_mut().show_agent(true);
+    window.run(3);
+    for (field, text) in [("Who is it?", "Grow"), ("Name of the character", "owl")] {
+        window.harness.get_by_label(field).click();
+        window.run(2);
+        window.harness.event(Event::Text(text.into()));
+        window.run(2);
+    }
+    window.press("Make it");
+    window.press("Go on");
+    wait_until(&mut window, |app| !app.agent_pointers().is_empty());
+    let kirana = root().join("characters/kirana");
+    order(&folder, 1, &format!("write {}", kirana.display()));
+    wait_until(&mut window, bonekit_editor::App::agent_shows);
+    let (mut most, mut pictures) = (0, 0);
+    while window.harness.state().agent_shows() {
+        window.run(1);
+        let all = window.harness.state().agent_pointers();
+        most = most.max(all.len());
+        pictures += 1;
+        let tags: Vec<_> = all.iter().filter_map(|one| one.1).collect();
+        for (i, tag) in tags.iter().enumerate() {
+            let covers = tags[..i].iter().find(|other| other.intersects(*tag));
+            assert!(covers.is_none(), "{all:?}");
+        }
+        if pictures == 80 {
+            window.picture("show-make");
+        }
+    }
+    assert!((4..=6).contains(&most), "{most} pointers");
+    // All of it is in the picture after three seconds at most.
+    assert!(pictures < 60 * 33 / 10, "{pictures} pictures");
+    order(&folder, 2, "end");
+    gone(&home);
 }

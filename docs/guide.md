@@ -160,7 +160,7 @@ The one that was opened last comes first, with a brighter edge. On the left are 
 | At the top | The character and its folder, with a list to open another one. The three modes. What `bonekit check` says and whether it is saved: how many mistakes there are, or hints, which you can press to read. Then what happens to the file: save, the line for an agent, the game |
 | On the left | Every clip. Press one to play it; its length stands beside the pointer. Groups fold when you press their heading. Below them are the bones, each under the one it hangs on. A blue dot marks what another program has changed |
 | In the middle | The character as Godot draws it, with swinging hair, steps, blinks and slashes. A bone that only carries an effect, such as a flame, is a small dot without a line. The bar at its left has the tools for what you are doing: facing left and one-shots on the move while you watch, the limbs, the face and the key while you pose. Where the pointer is in `drawing.svg` stands at the lower right, and the keys that help at the lower left |
-| The bar at its upper right | Switches for the bones, the area that an attack hits, and a grid in the units of `drawing.svg`. The eye, *Shown on the stage*, has the rest: the box that touches walls, the ground, the pose of the key before, rulers, and a sky with grass in place of the plain sheet. An area that hits right now is filled |
+| The bar at its upper right | Switches for the bones, the area that an attack hits, and a grid in the units of `drawing.svg`. The eye, *Shown on the stage*, has the rest: the box that touches walls, the ground, the pose of the key before, rulers, a sky with grass in place of the plain sheet, and the [pointers of your agent](#talking-with-your-agent). An area that hits right now is filled |
 | Below them | The timeline of the clip, with its names below the left column. Each row is one channel with its value, in groups that fold: the body, each arm, the legs, hair and cloth, the face, and what is shown. Pictures of an effect stand below them. Filled diamonds are keys from your `character.toml`, hollow ones come with the body type. Waves have a line and no keys. Red is the time in which an attack hits |
 | On the right | The numbers of what you have in hand, and beside them the chat with [your agent](#talking-with-your-agent). In a narrow window the chat stands in their place, and the last button at the top changes between the two |
 
@@ -280,6 +280,15 @@ Claude Code, opencode and Codex have been tried. The others are started as the o
 | *Allow this?* | The agent wants something that it may not do by itself. *Show lines* shows what it would write. It waits until you answer |
 | The square | Stops the agent. What it has changed until then stays, and can be taken back too |
 | The name at the top | Another agent, its model, and the rules for commands. Beside it are your earlier conversations about this character, one for each agent, and a new chat |
+
+![An agent draws a character: pointers at the parts, the moves, the bones and the keys](media/editor-at-work.webp)
+
+**Seeing it at work.** While your agent works, small pointers show where. The blue one with its name is the agent itself. It rests beside the character and says what it does, such as *thinks* or *writes drawing.svg*. As soon as it has written something, more pointers appear, each with a soft colour and the name of what it is at: a part on the stage, a move or a bone in the lists, a row of the timeline. New and changed parts are drawn there, first the outline and then the colours, keys are set one after another, and a changed pose moves to its new place.
+
+- Only what the agent has really written or looked at is shown. The parts are drawn after the file is written, in three seconds at most, because the editor does not see them earlier.
+- The files count at once. Press anything on the stage, in the lists, in the timeline or among the numbers, and what is true stands there at once.
+- The blue marks that stay say what has changed. The colours of the pointers have no meaning.
+- *Agent at work* under the eye at the upper right of the stage switches it off, and the editor remembers that. Where your system is set to less motion, it is off until you switch it on. On Linux the editor finds that setting only if it stands in the `settings.ini` of GTK.
 
 **A picture.** Drop it on the window, paste it, or press the small picture below the field. "I want to make this character" with a sketch works on the start screen too. Up to four go along with one message. PNG, JPEG and WebP are read; save a photo in HEIC as JPEG first.
 

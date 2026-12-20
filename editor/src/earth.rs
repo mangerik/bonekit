@@ -1,7 +1,8 @@
 //! The timeline under the stage. Every channel of a clip is a row of it, a layer, and layers that belong together stand
 //! in a group. Beside the rows it shows either their keys or their values as curves.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 use bonekit_play::{Character, Clip, Property, Slot, Track};
 use eframe::egui::{
@@ -10,7 +11,7 @@ use eframe::egui::{
 };
 
 use crate::curves;
-use crate::document::Document;
+use crate::document::{Document, Finished};
 use crate::icons::icon;
 use crate::look::{
     self, BOLD, BRIGHT, FAINT, GOLD, HIT, HOVER, LINE, MEDIUM, MUTED, NEXT, PANEL, SIZE, SMALL,
@@ -231,6 +232,8 @@ pub struct Soil {
     seen: Option<String>,
     /// Layers in which an agent is setting keys.
     pub coming: HashMap<String, Coming>,
+    /// The character before that, these layers of it, and how much of them is still there.
+    pub fading: Option<(Arc<Finished>, BTreeSet<String>, f32)>,
     /// Where each layer stands, for who wants to point at it.
     pub watched: bool,
     pub places: HashMap<String, f32>,
@@ -306,6 +309,15 @@ pub fn show(
     }
     soil.places.clear();
     soil.ruler = Some(ruler);
+    // What was there goes while what is new comes.
+    let fading = soil.fading.take();
+    let fading = fading.as_ref().and_then(|(old, layers, there)| {
+        let old = &old.character;
+        let clip = &old.clips[old.clip(&clip.name)?];
+        let was = groups(old, clip).into_iter().flat_map(|g| g.layers);
+        let was: Vec<Layer> = was.filter(|l| layers.contains(&l.name)).collect();
+        Some((clip, was, *there))
+    });
     let groups = groups(c, clip);
     // A layer that was chosen somewhere else comes into view, once.
     let fresh = soil.seen.as_deref() != chosen;
@@ -399,7 +411,18 @@ pub fn show(
                 if soil.curves {
                     continue;
                 }
-                draw_layer(p, row, ruler, clip, layer, own, on.then_some(now), coming);
+                let mut q = p.clone();
+                if let Some((was, layers, there)) = &fading
+                    && coming.is_some()
+                {
+                    q.multiply_opacity(*there);
+                    if let Some(old) = layers.iter().find(|l| l.name == layer.name) {
+                        draw_layer(&q, row, ruler, was, old, own, None, None);
+                    }
+                    q = p.clone();
+                    q.multiply_opacity(1.0 - there);
+                }
+                draw_layer(&q, row, ruler, clip, layer, own, on.then_some(now), coming);
                 let held =
                     matches!(&soil.grab, Some(Grab::Key { layer: l, .. }) if *l == layer.name);
                 if held {

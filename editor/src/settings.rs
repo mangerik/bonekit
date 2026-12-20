@@ -57,6 +57,63 @@ pub fn set_backdrop(backdrop: Backdrop) {
     }
 }
 
+/// Whether the pointers of an agent at work are shown. None if nobody has said so.
+pub fn agent() -> Option<bool> {
+    let text = std::fs::read_to_string(file("agent-at-work.txt")?).ok()?;
+    Some(text.trim() != "hidden")
+}
+
+pub fn set_agent(shown: bool) {
+    let text = if shown { "shown" } else { "hidden" };
+    if let Some(file) = file("agent-at-work.txt") {
+        // Nothing is lost when it cannot be remembered.
+        let _ = bonekit_core::replace_file(&file, text.as_bytes());
+    }
+}
+
+/// Whether the person has asked the system for less motion.
+pub fn less_motion() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        let space = objc2_app_kit::NSWorkspace::sharedWorkspace();
+        space.accessibilityDisplayShouldReduceMotion()
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW,
+        };
+        let mut moves: i32 = 1;
+        // SAFETY: this question writes one BOOL, for which there is room.
+        let told = unsafe {
+            SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut moves).cast(), 0)
+        };
+        told != 0 && moves == 0
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        let var = |name| std::env::var_os(name).map(PathBuf::from);
+        let folder = var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|h| h.join(".config")));
+        let says = |version: &str| {
+            let file = folder.as_ref()?.join(version).join("settings.ini");
+            Some(no_animations(&std::fs::read_to_string(file).ok()?))
+        };
+        ["gtk-4.0", "gtk-3.0"]
+            .into_iter()
+            .filter_map(says)
+            .any(|n| n)
+    }
+}
+
+/// In the settings of GTK, where desktops on Linux write it down.
+#[cfg(any(test, not(any(target_os = "macos", windows))))]
+fn no_animations(text: &str) -> bool {
+    let mut lines = text.lines().filter_map(|l| l.split_once('='));
+    lines.any(|(name, value)| {
+        name.trim() == "gtk-enable-animations" && ["false", "0"].contains(&value.trim())
+    })
+}
+
 /// Whether the chat is in view.
 pub fn dock() -> bool {
     let text = file("dock.txt").and_then(|f| std::fs::read_to_string(f).ok());
@@ -191,4 +248,18 @@ pub fn set_game_of(character: &Path, game: Option<&Path>) -> std::io::Result<()>
         return Ok(());
     };
     bonekit_core::replace_file(&file, lines.collect::<String>().as_bytes())
+}
+
+#[cfg(test)]
+mod motion_tests {
+    #[test]
+    fn reads_whether_a_desktop_moves_less() {
+        let reads = super::no_animations;
+        assert!(reads("[Settings]\ngtk-enable-animations=false\n"));
+        assert!(reads("gtk-enable-animations = 0"));
+        assert!(!reads(
+            "[Settings]\ngtk-enable-animations=true\ngtk-theme-name=0"
+        ));
+        assert!(!reads(""));
+    }
 }

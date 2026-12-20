@@ -5,18 +5,21 @@
 //! Everything here is a function of one clock: where a pointer is follows from a list of ways with their seconds, never
 //! from where it was in the picture before. So it is the same at any number of pictures per second.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
-use bonekit_play::{Batch, Character, Frame, Layer, Local, Pose, Shape as Mesh};
+use bonekit_play::{Batch, Character, Frame, Layer, Local, Pose, Shape as Mesh, Slot};
 use eframe::egui::{Color32, Pos2, Rect, Vec2, pos2, vec2};
 use kurbo::Affine;
 
 use crate::agent::Changes;
 use crate::app::Shown;
+use crate::document::Finished;
 use crate::earth::Ruler;
+use crate::joints;
 use crate::look;
 use crate::paint::Wipe;
-use crate::pointer::Pointer;
+use crate::pointer::{self, Pointer, Side};
 use crate::stage::{self, Place};
 
 /// All of one write is in the picture after so many seconds, however much it is.
@@ -32,6 +35,8 @@ const ON_STAGE: usize = 4;
 const HANDFUL: usize = 6;
 /// Two of them on the stage begin at least so many points apart.
 const APART: f32 = 55.0;
+/// One pointer goes to so many parts of one write. With more it would rush.
+const STOPS: usize = 3;
 /// What was said stays so long that one can read it.
 const READ: f64 = 1.1;
 /// The edge of the colour while it flows, in points.
@@ -172,11 +177,12 @@ struct Drawn {
     fill: [f64; 2],
 }
 
-/// Rows of the two lists at the left.
+/// Rows of the two lists at the left, and of the points in Joints.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Row {
     Clip(String),
     Bone(String),
+    Point(String),
 }
 
 /// A key of the timeline that the agent has set.
@@ -196,6 +202,15 @@ struct Lane {
     wave: Option<f64>,
 }
 
+impl Lane {
+    /// The seconds over which it is set.
+    fn wide(&self) -> f64 {
+        let ends = self.keys.first().zip(self.keys.last());
+        self.wave
+            .unwrap_or(ends.map_or(0.0, |(a, b)| b.second - a.second))
+    }
+}
+
 /// One write of the agent on its way into the picture.
 struct Scene {
     before: Shown,
@@ -213,6 +228,10 @@ struct Scene {
     /// How the pose was different, and when a pointer begins to move it.
     drift: Option<Drift>,
     moves: f64,
+    /// Points that lie somewhere else, with the bone that each goes with, counted from the point under the character.
+    points: Vec<(String, usize, kurbo::Point)>,
+    /// How far each point of a section lies from where it was, for parts that only lie on another place.
+    apart: Option<Vec<(Key, usize, Vec<Vec2>)>>,
     /// When a pointer is at these rows.
     rows: HashMap<Row, f64>,
     keys: Vec<Set>,
@@ -231,6 +250,8 @@ enum Spot {
     Row(Row),
     Key(String, f64),
     Bone(usize),
+    /// A point of character.toml that has moved.
+    Point(String),
     /// Where the outline of this one begins.
     Ring(usize),
 }
@@ -240,12 +261,14 @@ enum Way {
     Rest,
     /// How far it swings out to the side.
     Glide(Spot, f32),
+    /// Around the character, because that stands in the way.
+    Round(Spot),
     /// Along the outline of one that is drawn.
     Trace(usize),
     /// Down a list, without stopping.
     Pass(Vec<Spot>),
-    /// With a short stop at each.
-    Visit(Vec<Spot>),
+    /// With a short stop at each, and how much of the time has gone by then.
+    Visit(Vec<(Spot, f64)>),
 }
 
 struct Leg {
@@ -260,16 +283,15 @@ struct Leg {
 struct Hand {
     legs: Vec<Leg>,
     leaves: f64,
-    /// Its tag hangs to the left, where no other one is.
-    left: bool,
-    /// And above, where there is no room below.
-    up: bool,
+    /// The side on which its tag hangs, where no other one is.
+    side: Side,
+    tint: usize,
     /// What the tag says, since when, and what it said before.
     said: (String, f64, String),
 }
 
 impl Hand {
-    fn new(now: f64, at: Spot) -> Hand {
+    fn new(now: f64, at: Spot, tint: usize) -> Hand {
         Hand {
             legs: vec![Leg {
                 start: now,
@@ -278,10 +300,17 @@ impl Hand {
                 words: Some(String::new()),
             }],
             leaves: f64::INFINITY,
-            left: false,
-            up: false,
+            side: Side::default(),
+            tint,
             said: (String::new(), f64::NEG_INFINITY, String::new()),
         }
+    }
+
+    /// When its next way can begin.
+    fn free(&self, now: f64) -> f64 {
+        let last = self.legs.last();
+        let end = last.map_or(now, |l| if l.end.is_finite() { l.end } else { l.start });
+        end.max(now)
     }
 
     /// The next way begins when the one before it ends. A rest without an end ends now.
@@ -314,11 +343,18 @@ pub struct Places {
     pub sky: Rect,
     pub window: Rect,
     home: Pos2,
+    /// The character as it usually stands.
+    figure: Rect,
+    /// Its place in the window is known.
+    ready: bool,
     pub rows: HashMap<Row, Pos2>,
     /// Layers of the timeline, with the middle of their row.
     pub layers: HashMap<String, f32>,
     pub ruler: Option<Ruler>,
+    /// How many points the list in Joints has.
+    pub count: usize,
     bones: Vec<Pos2>,
+    points: HashMap<String, Pos2>,
     /// Of everything that is drawn, ring by ring, in points of the window.
     rings: Vec<Vec<Vec<Pos2>>>,
 }
@@ -329,6 +365,10 @@ impl Default for Places {
             sky: Rect::NOTHING,
             window: Rect::EVERYTHING,
             home: Pos2::ZERO,
+            figure: Rect::NOTHING,
+            ready: false,
+            points: HashMap::new(),
+            count: 0,
             rows: HashMap::new(),
             layers: HashMap::new(),
             ruler: None,
@@ -368,16 +408,18 @@ pub struct Show {
     hands: Vec<Hand>,
     scene: Option<Scene>,
     pub places: Places,
+    /// What was seen of the pointers in the picture before.
+    pub seen: Vec<pointer::Seen>,
     /// The pose that stands in the window.
     painted: Option<Pose>,
     /// The name of the agent, and what it does right now.
     name: String,
     live: String,
     works: bool,
+    /// The person went on alone. The agent comes back with the next thing it does.
+    away: bool,
     /// Rows that have their mark.
     marked: HashSet<Row>,
-    /// Every pointer has a colour of its own.
-    pub tints: bool,
 }
 
 /// From 0 to 1 with a soft start and a soft arrival.
@@ -439,10 +481,11 @@ fn spoken(name: &str) -> String {
     }
 }
 
-fn some(n: usize, one: &str) -> String {
-    match n {
-        1 => format!("1 {one}"),
-        n => format!("{n} {one}s"),
+/// How many of those in a list, whose heading says how many it has: "3 of 18 bones", or "18 bones" if it is all.
+fn some(n: usize, all: usize, one: &str) -> String {
+    match n == all {
+        true => format!("{n} {one}s"),
+        false => format!("{n} of {all} {one}s"),
     }
 }
 
@@ -473,16 +516,26 @@ impl Show {
         self.scene = None;
         self.hands.clear();
         self.marked.clear();
+        self.painted = None;
+        self.seen.clear();
+        self.away = true;
+    }
+
+    /// For another character.
+    pub fn leave(&mut self) {
+        *self = Show::default();
     }
 
     /// What the agent does now, in a few words. None if none is at work and nothing that it did is still to come.
     pub fn follow(&mut self, agent: Option<(String, String)>) {
-        let begins = agent.is_some() && !self.works;
+        if agent.is_some() && !self.works {
+            self.away = false;
+        }
         self.works = agent.is_some();
         let now = self.clock;
         if let Some((name, words)) = agent {
             (self.name, self.live) = (name, words);
-            if begins {
+            if !self.away {
                 self.enter();
             }
         } else if self.scene.is_none() {
@@ -497,9 +550,9 @@ impl Show {
 
     /// The agent comes out of its chat, at the right.
     fn enter(&mut self) {
-        if self.hands.is_empty() {
+        if self.hands.is_empty() && self.places.ready {
             let now = self.clock;
-            let mut hand = Hand::new(now, Spot::Door);
+            let mut hand = Hand::new(now, Spot::Door, 0);
             hand.then(now, 0.8, Way::Glide(Spot::Home, 24.0), None);
             hand.rest(now);
             self.hands.push(hand);
@@ -507,7 +560,7 @@ impl Show {
     }
 
     pub fn pass(&mut self, dt: f64) {
-        let wanted = if self.hurry { 0.9 } else { 0.0 };
+        let wanted = if self.hurry { 0.6 } else { 0.0 };
         self.haste += (wanted - self.haste) * (1.0 - (-dt / 0.2).exp());
         // A slow picture makes the show longer and never lets it jump.
         self.clock += dt.min(0.05) * (1.0 + self.haste);
@@ -519,7 +572,9 @@ impl Show {
             let places = &self.places;
             for leg in self.hands.iter_mut().flat_map(|h| &mut h.legs) {
                 match &mut leg.way {
-                    Way::Glide(spot @ Spot::Ring(_), _) => *spot = Spot::At(places.find(spot)),
+                    Way::Glide(spot @ (Spot::Ring(_) | Spot::Point(_)), _) => {
+                        *spot = Spot::At(places.find(spot));
+                    }
                     Way::Trace(i) => {
                         let spot = Spot::At(places.find(&Spot::Ring(*i)));
                         leg.way = Way::Glide(spot, 0.0);
@@ -534,6 +589,8 @@ impl Show {
 
     /// The agent has looked at a clip: the pointer goes to its row.
     pub fn looked(&mut self, clip: &str) {
+        self.away = false;
+        self.enter();
         let now = self.clock;
         let row = Row::Clip(clip.into());
         let there = self.places.rows.contains_key(&row);
@@ -548,10 +605,12 @@ impl Show {
         let words = Some(format!("looks at {clip}"));
         if there {
             let row = Spot::Row(row);
-            let long = pace(self.places.find(&row).distance(self.places.home));
-            hand.then(now, long, Way::Glide(row, 34.0), words.clone());
+            let (home, at) = (self.places.home, self.places.find(&row));
+            let (way, long) = self.places.way(home, row, 34.0);
+            hand.then(now, long, way, words.clone());
             hand.then(now, READ, Way::Rest, words);
-            hand.then(now, long, Way::Glide(Spot::Home, 34.0), None);
+            let (way, long) = self.places.way(at, Spot::Home, 34.0);
+            hand.then(now, long, way, None);
         } else {
             hand.then(now, READ, Way::Rest, words);
         }
@@ -576,11 +635,24 @@ impl Show {
         let tall = f64::from(-d.bounds[0][1]).max(1.0);
         let mut joints = c.joints.iter().zip(&d.joints);
         let near = joints.all(|(a, b)| (*a - *b).hypot() < 0.1 * tall);
+        // Where a point lies that has moved, and the bone that takes it along.
+        let moved = joints::read(&new.texts[0]).into_iter();
+        let moved = moved.filter(|j| changes.joints.contains(&j.name));
+        let points = moved.filter_map(|j| {
+            let at = kurbo::Point::new(j.at[0] - new.origin[0], j.at[1] - new.origin[1]);
+            Some((j.name.clone(), d.bone(&j.bone)?, at))
+        });
+        let points = points.collect();
+        // Parts that only lie on another place go there and are not drawn again, however far it is.
+        let drawing = old.texts[1] == new.texts[1];
         self.hurry = false;
+        self.away = false;
         self.enter();
         self.places.rings.clear();
         self.scene = Some(Scene {
-            same: bones(c) == bones(d) && near,
+            same: bones(c) == bones(d) && (near || drawing),
+            points,
+            apart: None,
             before,
             still: self.painted.take(),
             old: a,
@@ -644,14 +716,25 @@ impl Show {
         let bones = 0..c.parents.len();
         let middle = bones.map(|i| place.posed(stage::carried(c, &moves, i)));
         self.places.bones = middle.collect();
-        self.places.home = beside(c, place);
+        self.places.figure = figure(c, place);
+        self.places.home = beside(self.places.figure);
+        self.places.ready = true;
+        self.places.points.clear();
         let now = self.clock;
         let scene = self.scene.as_mut()?;
         let old = &scene.before.finished.character;
-        let was = beside(old, place);
-        self.places.home = was + (self.places.home - was) * scene.turned(now);
+        let was = figure(old, place);
+        let to = self.places.figure;
+        let k = scene.turned(now);
+        let mix = |a: Pos2, b: Pos2| a + (b - a) * k;
+        self.places.figure = Rect::from_min_max(mix(was.min, to.min), mix(was.max, to.max));
+        self.places.home = beside(self.places.figure);
+        let points_ = scene.points.iter();
+        let points_ = points_
+            .map(|(name, bone, p)| (name.clone(), place.posed((moves[*bone] * *p).to_vec2())));
+        self.places.points = points_.collect();
 
-        let frame = c.frame(pose, playing);
+        let mut frame = c.frame(pose, playing);
         let parts = sections(c, &scene.new, pose, playing);
         // What is not drawn yet stands there as it was: it moves along, or keeps still if its bones have gone.
         let stood = match (scene.same, &scene.still) {
@@ -669,6 +752,23 @@ impl Show {
         };
         let last = old.frame(&stood, None);
         let gone = sections(old, &scene.old, &stood, None);
+        let twin = |a: &Section, b: &Section| a.key == b.key && a.line == b.line;
+        if scene.same {
+            // The bones are brought back to where they were, and what is left of the difference goes away with it.
+            let part = 1.0 - ease((now - scene.moves) / MOVE) as f32;
+            let apart = scene
+                .apart
+                .get_or_insert_with(|| apart(&parts, &frame, &gone, &last));
+            for (key, nth, by) in apart.iter().filter(|_| part > 0.0) {
+                let Some(s) = parts.iter().filter(|s| s.key == *key).nth(*nth) else {
+                    continue;
+                };
+                let own = &mut frame.vertices[s.points[0]..s.points[0] + s.points[1]];
+                for (v, by) in own.iter_mut().zip(by) {
+                    v.at = [v.at[0] + by.x * part, v.at[1] + by.y * part];
+                }
+            }
+        }
         if scene.end.is_none() && scene.drawn.is_empty() {
             scene.drawn = scene.to_draw(c, &parts);
         }
@@ -699,7 +799,6 @@ impl Show {
 
         let mut out = Stretches::default();
         let fresh = |s: &Section| scene.drawn.iter().position(|d| d.keys.contains(&s.key));
-        let twin = |a: &Section, b: &Section| a.key == b.key && a.line == b.line;
         // What has no successor goes first, from its middle outwards.
         for s in &gone {
             if scene.same && parts.iter().any(|p| twin(p, s)) {
@@ -779,7 +878,13 @@ impl Show {
 
     /// Sends a pointer to everything that this write has changed and that can be seen, once the window has told where
     /// that is. `clip` is the one in view.
-    pub fn plan(&mut self, shown: &Shown, clip: Option<usize>) {
+    /// `wide` measures a tag, with the name of the agent if that stands in it.
+    pub fn plan(
+        &mut self,
+        shown: &Shown,
+        clip: Option<usize>,
+        wide: &dyn Fn(Option<&str>, &str) -> f32,
+    ) {
         let now = self.clock;
         let Some(scene) = self.scene.as_mut().filter(|s| s.end.is_none()) else {
             return;
@@ -801,19 +906,23 @@ impl Show {
             rows.sort_by(|a, b| a.0.total_cmp(&b.0));
             rows.into_iter().map(|r| r.1).collect::<Vec<_>>()
         };
-        let clips = seen(scene.changes.clips.keys().cloned().map(Row::Clip).collect());
-        let bones = seen(
-            scene
-                .changes
-                .joints
-                .iter()
-                .cloned()
-                .map(Row::Bone)
-                .collect(),
-        );
+        // What has gone is in no list.
+        let names = scene.changes.clips.keys().filter(|n| c.clip(n).is_some());
+        let clips: Vec<Row> = names.cloned().map(Row::Clip).collect();
+        let names = scene.changes.joints.iter().filter(|n| c.bone(n).is_some());
+        let bones: Vec<Row> = names.cloned().map(Row::Bone).collect();
+        let dots: Vec<Row> = scene
+            .changes
+            .joints
+            .iter()
+            .cloned()
+            .map(Row::Point)
+            .collect();
+        let counts = [&clips, &bones, &dots].map(Vec::len);
+        let [clips, bones, dots] = [clips, bones, dots].map(seen);
         let own = clip.and_then(|i| Some((i, scene.changes.clips.get(&c.clips[i].name)?)));
         let mut layers: Vec<(f32, Lane)> = vec![];
-        let mut held = None;
+        let mut held: Option<(Spot, String)> = None;
         if let Some((i, channels)) = own {
             let before = old.clip(&c.clips[i].name);
             for name in channels {
@@ -860,12 +969,39 @@ impl Show {
                 layers.push((*y, lane));
             }
             layers.sort_by(|a, b| a.0.total_cmp(&b.0));
-            held = scene.drift.as_ref().and_then(|d| d.most(c, channels));
+            let most = scene.drift.as_ref().and_then(|d| d.most(c, channels));
+            // At this second it may look the same as before.
+            let most = most.or_else(|| before.and_then(|b| furthest(old, b, c, i, channels)));
+            held = most.map(|i| (Spot::Bone(i), c.file.head.bones[i].name.clone()));
+        }
+        if held.is_none() && scene.same {
+            // The point that has gone furthest.
+            let was = joints::read(&scene.before.finished.texts[0]);
+            let is = joints::read(&shown.finished.texts[0]);
+            let far = |name: &str| {
+                let at = |all: &[joints::Joint]| {
+                    all.iter()
+                        .find(|j| j.name == name)
+                        .map(|j| kurbo::Vec2::new(j.at[0], j.at[1]))
+                };
+                at(&was).zip(at(&is)).map_or(0.0, |(a, b)| (a - b).hypot())
+            };
+            let points = scene.points.iter();
+            let most = points.max_by(|a, b| far(&a.0).total_cmp(&far(&b.0)));
+            held = most.map(|(name, bone, _)| {
+                (
+                    Spot::Point(name.clone()),
+                    c.file.head.bones[*bone].name.clone(),
+                )
+            });
         }
         layers.retain(|l| l.1.wave.is_some() || !l.1.keys.is_empty());
 
-        let lists = [!layers.is_empty(), !clips.is_empty(), !bones.is_empty()];
-        let lists = lists.iter().filter(|b| **b).count();
+        let rows = [&clips, &bones, &dots]
+            .iter()
+            .filter(|r| !r.is_empty())
+            .count();
+        let lists = rows + usize::from(!layers.is_empty());
         let most = ON_STAGE.min(HANDFUL - lists);
         let middle = |i: usize| {
             let line = self.places.rings[i].first();
@@ -886,25 +1022,43 @@ impl Show {
                 None => draws.push(vec![i]),
             }
         }
-        jobs.extend(draws.into_iter().map(Job::Draw));
-        if let Some(bone) = held.filter(|_| jobs.is_empty()) {
-            jobs.push(Job::Move(bone));
+        // The smaller ones are drawn together with the one beside them.
+        let stops = |parts: Vec<usize>| {
+            let mut stops: Vec<Vec<usize>> = vec![];
+            for i in parts {
+                let far = |n: &usize| middle(stops[*n][0]).distance(middle(i));
+                let near = (0..stops.len()).min_by(|a, b| far(a).total_cmp(&far(b)));
+                match near.filter(|_| stops.len() == STOPS) {
+                    Some(n) => stops[n].push(i),
+                    None => stops.push(vec![i]),
+                }
+            }
+            stops
+        };
+        jobs.extend(draws.into_iter().map(stops).map(Job::Draw));
+        if let Some((spot, name)) = held.filter(|_| jobs.is_empty()) {
+            jobs.push(Job::Move(spot, name));
         } else {
             scene.moves = now;
         }
         // As many at the timeline as there is room for, each with the layers that stand together.
-        let lists = usize::from(!clips.is_empty()) + usize::from(!bones.is_empty());
-        let room = (HANDFUL - lists).saturating_sub(jobs.len()).max(1);
+        let room = (HANDFUL - rows).saturating_sub(jobs.len()).max(1);
         let each = layers.len().div_ceil(room).max(1);
         let mut lanes = layers.into_iter().map(|l| l.1).peekable();
         while lanes.peek().is_some() {
-            jobs.push(Job::Keys(lanes.by_ref().take(each).collect()));
+            let mut few: Vec<Lane> = lanes.by_ref().take(each).collect();
+            // The first one is gone along, so it is the one that reaches furthest.
+            few.sort_by(|a, b| b.wide().total_cmp(&a.wide()));
+            jobs.push(Job::Keys(few));
         }
-        if !clips.is_empty() {
-            jobs.push(Job::Rows(clips, "move", scene.changes.clips.len()));
-        }
-        if !bones.is_empty() {
-            jobs.push(Job::Rows(bones, "bone", scene.changes.joints.len()));
+        let all = [c.clips.len(), c.parents.len(), self.places.count];
+        let lists = [clips, bones, dots]
+            .into_iter()
+            .zip(["move", "bone", "point"]);
+        for ((rows, one), (n, all)) in lists.zip(counts.into_iter().zip(all)) {
+            if !rows.is_empty() {
+                jobs.push(Job::Rows(rows, one, [n, all]));
+            }
         }
 
         let from = match self.hands.first() {
@@ -915,29 +1069,87 @@ impl Show {
         for (i, job) in jobs.into_iter().enumerate() {
             let begin = now + LATER * i as f64;
             let main = i == 0 && !self.hands.is_empty();
+            let mut from = from;
             if !main {
-                // It comes out of the one that is the agent.
-                self.hands.push(Hand::new(begin, Spot::At(from)));
+                let goes = job.begins().map_or(from, |s| self.places.find(&s));
+                let sky = self.places.sky;
+                // What goes to a list or to the timeline begins at that edge of the stage and never crosses the character.
+                // The others come out of the one that is the agent.
+                from = match job {
+                    Job::Rows(..) if goes.y < sky.bottom() => {
+                        pos2(sky.left() + 70.0, goes.y + 24.0)
+                    }
+                    Job::Rows(..) | Job::Keys(_) => {
+                        pos2(goes.x.max(sky.left()) + 40.0, sky.bottom() - 24.0)
+                    }
+                    Job::Draw(_) | Job::Move(..) => from,
+                };
+                let taken = |n: &usize| self.hands.iter().any(|h| h.tint == *n);
+                let tint = (1..HANDFUL).find(|n| !taken(n)).unwrap_or(1);
+                self.hands.push(Hand::new(begin, Spot::At(from), tint));
             }
             let hand = if main { 0 } else { self.hands.len() - 1 };
             let hand = &mut self.hands[hand];
-            let goes = job.begins().map(|s| self.places.find(&s));
-            let low = self.places.window.bottom() - 40.0;
-            hand.up = goes.is_some_and(|at| at.y > low);
-            let goes = goes.map(|at| at.x);
-            let middle = self.places.bones.first().map_or(0.0, |b| b.x);
-            hand.left = !main && job.on_stage() && goes.is_some_and(|x| x < middle);
-            let end = job.send(hand, from, begin, now + SPAN, main, scene, &self.places, c);
+            // It may still be on its way to its place.
+            let begin = hand.free(begin);
+            let end = job.send(hand, from, begin, now + SPAN, main, scene, &self.places);
             done = done.max(end);
             if main {
-                let far = goes_to(hand, &self.places).distance(self.places.home);
-                hand.then(end, pace(far), Way::Glide(Spot::Home, 30.0), None);
+                let at = goes_to(hand, &self.places);
+                let (way, long) = self.places.way(at, Spot::Home, 30.0);
+                hand.then(end, long, way, None);
                 hand.rest(end);
             } else {
                 hand.leaves = end + 0.1;
             }
         }
+        self.hang(now, done, wide);
+        let scene = self
+            .scene
+            .as_mut()
+            .expect("it is there since the beginning");
         scene.end = Some(done + 0.2);
+    }
+
+    /// Looks ahead for the side of each pointer on which its tag covers no other one. The agent keeps its side, and those
+    /// that came first choose first.
+    fn hang(&mut self, from: f64, to: f64, wide: &dyn Fn(Option<&str>, &str) -> f32) {
+        const STEP: f64 = 0.06;
+        let steps = ((to - from) / STEP) as usize + 1;
+        let window = self.places.window;
+        let mut taken: Vec<Vec<Option<Rect>>> = vec![];
+        for (i, hand) in self.hands.iter_mut().enumerate() {
+            let name = (i == 0).then_some(&self.name[..]);
+            let there = (0..steps).map(|n| from + STEP * n as f64);
+            let there = there.map(|t| {
+                let seen = t >= hand.legs[0].start && t <= hand.leaves + 0.2;
+                let leg = hand.legs.iter().rfind(|l| l.start <= t)?;
+                let words = leg.words.as_ref().unwrap_or(&self.live);
+                seen.then(|| (at(&self.places, hand, t), wide(name, words)))
+            });
+            let there: Vec<Option<(Pos2, f32)>> = there.collect();
+            let tags = |side: Side| {
+                let one = |(at, wide): (Pos2, f32)| pointer::tag(at, wide, side, window);
+                there.iter().map(|t| t.map(one)).collect::<Vec<_>>()
+            };
+            if i > 0 {
+                let cost = |side: &Side| {
+                    let own = tags(*side);
+                    let covers = |other: &Vec<Option<Rect>>| {
+                        let both = own
+                            .iter()
+                            .zip(other)
+                            .filter_map(|(a, b)| Some(((*a)?, (*b)?)));
+                        both.filter(|(a, b)| pointer::gap(*a, *b) < pointer::AIR)
+                            .count()
+                    };
+                    taken.iter().map(covers).sum::<usize>()
+                };
+                let best = Side::ALL.into_iter().min_by_key(cost);
+                hand.side = best.unwrap_or_default();
+            }
+            taken.push(tags(hand.side));
+        }
     }
 
     /// Whether the mark of this row may be shown: its pointer was there, or it had its mark before.
@@ -995,6 +1207,30 @@ impl Show {
         out
     }
 
+    /// What was in the clip in view before, its layers that change, and how much of them is still there.
+    pub fn fading(&self, clip: &str) -> Option<(Arc<Finished>, BTreeSet<String>, f32)> {
+        let scene = self.scene.as_ref()?;
+        let layers = scene.changes.clips.get(clip)?.clone();
+        let there = 1.0 - ease((self.clock - scene.start) / 0.6) as f32;
+        (there > 0.0).then(|| (scene.before.finished.clone(), layers, there))
+    }
+
+    /// The file before this write, and how far its points have gone to their new places.
+    pub fn moving(&self) -> Option<(&str, f64)> {
+        let scene = self.scene.as_ref().filter(|s| !s.points.is_empty())?;
+        let moved = match scene.same {
+            true => ease((self.clock - scene.moves) / MOVE),
+            false => scene.turned(self.clock).into(),
+        };
+        Some((&scene.before.finished.texts[0], moved))
+    }
+
+    /// Whether parts are drawn just now, over which no bones should lie.
+    pub fn draws(&self) -> bool {
+        let draws = |s: &Scene| s.end.is_none() || !s.drawn.is_empty();
+        self.scene.as_ref().is_some_and(draws)
+    }
+
     /// The pointers as they are now, the agent itself last, so that it lies over the others.
     pub fn pointers(&mut self) -> Vec<Pointer> {
         let now = self.clock;
@@ -1023,13 +1259,12 @@ impl Show {
                 tip: smooth(&self.places, hand, now, ROUND),
                 hangs: smooth(&self.places, hand, now, ROUND_TAG),
                 there: there as f32,
-                left: hand.left,
-                up: hand.up,
+                side: hand.side,
                 name: main.then(|| self.name.clone()),
                 words: hand.said.0.clone(),
                 before: hand.said.2.clone(),
                 new: ease((now - hand.said.1) / 0.22) as f32,
-                tint: if self.tints { i } else { 0 },
+                tint: hand.tint,
             });
         }
         out.reverse();
@@ -1039,26 +1274,23 @@ impl Show {
 
 /// One thing for one pointer.
 enum Job {
-    /// Parts, one after the other.
-    Draw(Vec<usize>),
-    /// The pose, taken at this bone.
-    Move(usize),
+    /// Parts, one after the other. It goes along the first of each few, and the others are drawn with it.
+    Draw(Vec<Vec<usize>>),
+    /// The pose or a point, taken here, and what that is called.
+    Move(Spot, String),
     /// Keys, layer by layer.
     Keys(Vec<Lane>),
-    /// Rows of a list that are in view, what they are, and how many there are with those that are not.
-    Rows(Vec<Row>, &'static str, usize),
+    /// Rows of a list that are in view, what they are, how many have changed with those that are not in view, and how
+    /// many the list has.
+    Rows(Vec<Row>, &'static str, [usize; 2]),
 }
 
 impl Job {
-    fn on_stage(&self) -> bool {
-        matches!(self, Job::Draw(_) | Job::Move(_))
-    }
-
     /// The first place it goes to.
     fn begins(&self) -> Option<Spot> {
         match self {
-            Job::Draw(parts) => parts.first().map(|i| Spot::Ring(*i)),
-            Job::Move(bone) => Some(Spot::Bone(*bone)),
+            Job::Draw(parts) => parts.first().map(|p| Spot::Ring(p[0])),
+            Job::Move(spot, _) => Some(spot.clone()),
             Job::Keys(lanes) => lanes.first().map(|l| {
                 let second = l.keys.first().map_or(0.0, |k| k.second);
                 Spot::Key(l.layer.clone(), second)
@@ -1078,25 +1310,25 @@ impl Job {
         main: bool,
         scene: &mut Scene,
         places: &Places,
-        c: &Character,
     ) -> f64 {
         // The agent itself says what it does, the others only what they are at.
         let say =
             |does: &str, what: String| Some(if main { format!("{does} {what}") } else { what });
-        let first = self.begins();
-        let glide = pace(first.map_or(0.0, |s| places.find(&s).distance(from)));
+        let first = self.begins().unwrap_or(Spot::Home);
+        let (way, glide) = places.way(from, first, 30.0);
         let left = until - begin - glide;
         match self {
             Job::Draw(parts) => {
                 // A longer line takes longer, but not as much longer as it is.
-                let much = |i: &usize| {
-                    let line = places.rings[*i].first().map_or(0.0, |r| length(r));
+                let much = |stop: &Vec<usize>| {
+                    let line = places.rings[stop[0]].first().map_or(0.0, |r| length(r));
                     f64::from(line.max(20.0)).sqrt()
                 };
                 let all: f64 = parts.iter().map(much).sum();
                 let mut end = begin;
-                for (n, i) in parts.iter().enumerate() {
-                    let each = ((left - FILL - 0.1) * much(i) / all).min(1.45);
+                for (n, stop) in parts.iter().enumerate() {
+                    let i = &stop[0];
+                    let each = ((left - FILL - 0.1) * much(stop) / all).min(1.45);
                     let what = match scene.drawn[*i].keys.last() {
                         Some(Key::Part(name)) => spoken(name),
                         _ => "face".into(),
@@ -1105,85 +1337,118 @@ impl Job {
                     let words = say("draws", what);
                     let hop = if n == 0 { glide } else { 0.28 * each };
                     let swing = if n == 0 { 30.0 } else { 14.0 };
+                    // Over the character, because that is where it draws.
                     let way = Way::Glide(Spot::Ring(*i), swing);
                     let there = hand.then(begin, hop, way, words.clone());
                     let long = if n == 0 { each } else { 0.72 * each };
                     let done = hand.then(begin, long, Way::Trace(*i), words.clone());
                     end = hand.then(begin, 0.0, Way::Rest, words);
-                    scene.drawn[*i].line = [there, done];
-                    scene.drawn[*i].fill = [done - 0.06, done - 0.06 + FILL];
+                    for i in stop {
+                        scene.drawn[*i].line = [there, done];
+                        scene.drawn[*i].fill = [done - 0.06, done - 0.06 + FILL];
+                    }
                 }
                 let words = hand.legs.last().and_then(|l| l.words.clone());
                 hand.then(begin, 0.4, Way::Rest, words);
                 end + FILL
             }
-            Job::Move(bone) => {
-                let words = say("moves", c.file.head.bones[bone].name.clone());
-                let way = Way::Glide(Spot::Bone(bone), 30.0);
+            Job::Move(spot, name) => {
+                let words = say("moves", name);
+                let way = Way::Glide(spot, 30.0);
                 scene.moves = hand.then(begin, glide, way, words.clone()) + 0.1;
                 hand.then(begin, MOVE + 0.4, Way::Rest, words)
             }
-            Job::Keys(layers) => {
-                let count = |l: &Lane| if l.wave.is_some() { 4 } else { l.keys.len() };
-                let count: usize = layers.iter().map(count).sum();
-                let hops = layers.len() - 1;
-                let each = ((left - 0.3 - 0.2 * hops as f64) / count as f64).min(0.38);
-                let mut end = begin;
-                for (n, lane) in layers.into_iter().enumerate() {
-                    let Lane {
-                        layer,
-                        mut keys,
-                        wave,
-                    } = lane;
-                    // To and fro, or it would have to rush back.
-                    if n % 2 == 1 {
-                        keys.reverse();
-                    }
-                    let seconds = keys.iter().map(|k| k.second);
-                    let ends = wave.iter().flat_map(|end| [0.0, *end]);
-                    let spots = seconds.chain(ends).map(|t| Spot::Key(layer.clone(), t));
-                    let spots: Vec<Spot> = spots.collect();
-                    let words = say("sets", layer.clone());
-                    let hop = if n == 0 { glide } else { 0.2 };
-                    let way = Way::Glide(spots[0].clone(), if n == 0 { 30.0 } else { 0.0 });
-                    let there = hand.then(begin, hop, way, words.clone());
-                    for (i, key) in keys.iter_mut().enumerate() {
-                        key.when = there + each * i as f64 + ROUND / 2.0;
-                    }
-                    let long = match wave {
-                        Some(_) => 4.0 * each,
-                        None => each * (keys.len() - 1) as f64,
+            Job::Keys(mut lanes) => {
+                // It goes along the first layer, and those with it get their keys as it passes.
+                let Lane {
+                    layer, keys, wave, ..
+                } = &lanes[0];
+                let words = say("sets", layer.clone());
+                let spot = |second: f64| Spot::Key(layer.clone(), second);
+                let there = hand.then(begin, glide, way, words.clone());
+                let (end, seconds, parts) = if let Some(end) = wave {
+                    let long = (left - 0.3).min(1.6);
+                    let way = Way::Pass(vec![spot(0.0), spot(*end)]);
+                    let done = hand.then(begin, long, way, words.clone());
+                    let parts: Vec<f64> = (0..=20).map(|n| f64::from(n) / 20.0).collect();
+                    let seconds = parts.iter().map(|k| end * ease(*k)).collect();
+                    (done, seconds, parts)
+                } else {
+                    let seconds: Vec<f64> = keys.iter().map(|k| k.second).collect();
+                    let spots: Vec<Spot> = seconds.iter().map(|t| spot(*t)).collect();
+                    // A longer way to the next key takes longer.
+                    let far = |pair: &[Spot; 2]| {
+                        let [a, b] = pair.each_ref().map(|s| places.find(s));
+                        f64::from(a.distance(b)) + 60.0
                     };
-                    let way = match wave {
-                        Some(_) => Way::Pass(spots),
-                        None => Way::Visit(spots),
+                    let hops: Vec<f64> = spots.array_windows().map(far).collect();
+                    let all = hops.iter().sum::<f64>().max(1.0);
+                    let parts: Vec<f64> = (0..=hops.len())
+                        .map(|n| hops[..n].iter().sum::<f64>() / all)
+                        .collect();
+                    let long = (0.38 * hops.len() as f64).max(all / 900.0);
+                    let long = long.min(left - 0.3) * f64::from(u8::from(!hops.is_empty()));
+                    let way = Way::Visit(spots.into_iter().zip(parts.iter().copied()).collect());
+                    (hand.then(begin, long, way, words.clone()), seconds, parts)
+                };
+                let passes = |second: f64| {
+                    let n = seconds.iter().rposition(|t| *t <= second).unwrap_or(0);
+                    let next = (n + 1).min(seconds.len() - 1);
+                    let wide = seconds[next] - seconds[n];
+                    let k = if wide > 0.0 {
+                        (second - seconds[n]) / wide
+                    } else {
+                        0.0
                     };
-                    end = hand.then(begin, long, way, words);
-                    if wave.is_some() {
-                        scene.waves.push((layer, [there, end]));
+                    let part = parts[n] + (parts[next] - parts[n]) * k.clamp(0.0, 1.0);
+                    there + (end - there) * part + ROUND / 2.0
+                };
+                for lane in &mut lanes {
+                    for key in &mut lane.keys {
+                        key.when = passes(key.second);
                     }
-                    scene.keys.append(&mut keys);
                 }
-                let words = hand.legs.last().and_then(|l| l.words.clone());
+                for lane in lanes {
+                    if lane.wave.is_some() {
+                        scene
+                            .waves
+                            .push((lane.layer, [there, end.max(there + 0.8)]));
+                    }
+                    scene.keys.extend(lane.keys);
+                }
                 hand.then(begin, 0.3, Way::Rest, words);
                 end + 0.3
             }
-            Job::Rows(rows, one, count) => {
+            Job::Rows(rows, one, [count, all]) => {
                 let what = match &rows[..] {
-                    [Row::Clip(name) | Row::Bone(name)] if count == 1 => name.clone(),
-                    _ => some(count, one),
+                    [Row::Clip(name) | Row::Bone(name) | Row::Point(name)] if count == 1 => {
+                        name.clone()
+                    }
+                    _ => some(count, all, one),
                 };
-                let words = say(if one == "bone" { "moves" } else { "changes" }, what);
-                let spots: Vec<Spot> = rows.iter().cloned().map(Spot::Row).collect();
-                let way = Way::Glide(spots[0].clone(), 34.0);
+                let words = say(if one == "move" { "changes" } else { "moves" }, what);
+                // Points stand in columns, and only the first one is gone down.
+                let at = |row: &Row| places.rows.get(row).copied().unwrap_or_default();
+                let mut down: Vec<Row> = vec![];
+                for row in &rows {
+                    if down.last().is_none_or(|last| at(row).y > at(last).y + 2.0) {
+                        down.push(row.clone());
+                    }
+                }
+                let spots: Vec<Spot> = down.iter().cloned().map(Spot::Row).collect();
                 let there = hand.then(begin, glide, way, words.clone());
                 let line: Vec<Pos2> = spots.iter().map(|s| places.find(s)).collect();
                 let all = length(&line);
-                let long = match rows.len() {
+                let long = match down.len() {
                     1 => 0.0,
-                    n => (0.35 + 0.09 * n as f64).min(left - 0.6),
+                    n => {
+                        let far = f64::from(all) / 700.0;
+                        (0.35 + 0.09 * n as f64).max(far).min(left - 0.6)
+                    }
                 };
-                for (i, row) in rows.into_iter().enumerate() {
+                for row in rows {
+                    let i = down.iter().rposition(|d| at(d).y < at(&row).y + 2.0);
+                    let i = i.unwrap_or(0);
                     let part = if all > 0.0 {
                         length(&line[..=i]) / all
                     } else {
@@ -1301,11 +1566,41 @@ fn points<'f>(frame: &'f Frame, s: &Section) -> impl Iterator<Item = [f32; 2]> +
     frame.vertices[first..first + count].iter().map(|v| v.at)
 }
 
-/// The place beside a character where the agent rests.
-fn beside(c: &Character, place: Place) -> Pos2 {
-    let [low, high] =
-        stage::usual(c).map(|p| place.posed(kurbo::Vec2::new(p[0].into(), p[1].into())));
-    pos2(low.x.max(high.x) + 30.0, low.y + (high.y - low.y) * 0.3)
+/// The character as it usually stands, in the window.
+fn figure(c: &Character, place: Place) -> Rect {
+    let [a, b] = stage::usual(c).map(|p| place.posed(kurbo::Vec2::new(p[0].into(), p[1].into())));
+    Rect::from_two_pos(a, b)
+}
+
+/// The place beside it where the agent rests.
+fn beside(figure: Rect) -> Pos2 {
+    pos2(figure.right() + 30.0, figure.top() + figure.height() * 0.3)
+}
+
+/// How far what is in both lies from where it was. Nothing if it lies there still.
+fn apart(
+    parts: &[Section],
+    frame: &Frame,
+    gone: &[Section],
+    last: &Frame,
+) -> Vec<(Key, usize, Vec<Vec2>)> {
+    let nth = |all: &[Section], i: usize| all[..i].iter().filter(|s| s.key == all[i].key).count();
+    let mut out = vec![];
+    for (i, s) in parts.iter().enumerate() {
+        let n = nth(parts, i);
+        let Some(was) = gone.iter().filter(|g| g.key == s.key).nth(n) else {
+            continue;
+        };
+        if was.points[1] != s.points[1] || was.line != s.line {
+            continue;
+        }
+        let both = points(last, was).zip(points(frame, s));
+        let by: Vec<Vec2> = both.map(|(a, b)| vec2(a[0] - b[0], a[1] - b[1])).collect();
+        if by.iter().any(|v| v.length_sq() > 1e-4) {
+            out.push((s.key.clone(), n, by));
+        }
+    }
+    out
 }
 
 #[derive(Default)]
@@ -1348,6 +1643,51 @@ impl Stretches {
 }
 
 impl Places {
+    /// The way to a spot and how long it takes: straight with a swing, or around the character.
+    fn way(&self, from: Pos2, to: Spot, swing: f32) -> (Way, f64) {
+        let at = self.find(&to);
+        let steps = (1..20).map(|i| from.lerp(at, i as f32 / 20.0));
+        let wall = self.figure.expand(8.0);
+        // Where it begins or ends within the character there is no way around it.
+        let free = !wall.contains(at) && steps.clone().any(|p| wall.contains(p));
+        match free {
+            true => (Way::Round(to), pace(length(&self.round(from, at))) + 0.15),
+            false => (Way::Glide(to, swing), pace(from.distance(at))),
+        }
+    }
+
+    /// Over the head of the character, or below its feet if it goes down to the timeline.
+    fn round(&self, from: Pos2, to: Pos2) -> Vec<Pos2> {
+        let wall = self.figure.expand2(vec2(26.0, 30.0));
+        let low = from.y.max(to.y) > self.figure.bottom();
+        let y = match low {
+            true => wall.bottom().min(self.sky.bottom() - 14.0),
+            false => wall.top().max(self.sky.top() + 14.0),
+        };
+        let mut corners = vec![from];
+        let mut sides = [pos2(wall.left(), y), pos2(wall.right(), y)];
+        if from.x > to.x {
+            sides.reverse();
+        }
+        for side in sides {
+            // A corner that lies behind it would lead back.
+            let (a, b) = (from.x.min(to.x), from.x.max(to.x));
+            corners.push(pos2(side.x.clamp(a, b), y));
+        }
+        corners.push(to);
+        let mut out = vec![from];
+        for [a, b, c] in corners.array_windows() {
+            let near = |to: Pos2| *b + (to - *b).normalized() * (b.distance(to) / 2.0).min(90.0);
+            let (a, c) = (near(*a), near(*c));
+            out.extend((0..=12).map(|i| {
+                let t = i as f32 / 12.0;
+                a.lerp(*b, t).lerp(b.lerp(c, t), t)
+            }));
+        }
+        out.push(to);
+        out
+    }
+
     fn find(&self, spot: &Spot) -> Pos2 {
         let found = match spot {
             Spot::Home => Some(self.home),
@@ -1359,6 +1699,7 @@ impl Places {
                 y.zip(self.ruler).map(|(y, r)| pos2(r.x(*second), *y))
             }
             Spot::Bone(i) => self.bones.get(*i).copied(),
+            Spot::Point(name) => self.points.get(name).copied(),
             Spot::Ring(i) => self.rings.get(*i).and_then(|d| d.first()?.first()).copied(),
         };
         found.unwrap_or(self.home)
@@ -1377,11 +1718,10 @@ fn at(places: &Places, hand: &Hand, t: f64) -> Pos2 {
         match &hand.legs[i].way {
             Way::Rest if i == 0 => return places.home,
             Way::Rest => i -= 1,
-            Way::Glide(to, _) => return places.find(to),
+            Way::Glide(to, _) | Way::Round(to) => return places.find(to),
             Way::Trace(d) => return places.find(&Spot::Ring(*d)),
-            Way::Pass(spots) | Way::Visit(spots) => {
-                return places.find(spots.last().expect("never empty"));
-            }
+            Way::Pass(spots) => return places.find(spots.last().expect("never empty")),
+            Way::Visit(spots) => return places.find(&spots.last().expect("never empty").0),
         }
     };
     let i = hand.legs.iter().rposition(|l| l.start <= t).unwrap_or(0);
@@ -1403,6 +1743,10 @@ fn at(places: &Places, hand: &Hand, t: f64) -> Pos2 {
             let swing = swing.signum() * swing.abs().min(0.16 * way.length());
             from + way * k + side * swing * (4.0 * k * (1.0 - k))
         }
+        Way::Round(to) => {
+            let line = places.round(from, places.find(to));
+            *cut(&line, ease(part) as f32).last().expect("never empty")
+        }
         Way::Trace(d) => {
             let line = places.rings.get(*d).and_then(|r| r.first());
             let line = line.map(|l| cut(l, even(part) as f32));
@@ -1413,13 +1757,16 @@ fn at(places: &Places, hand: &Hand, t: f64) -> Pos2 {
             *cut(&line, ease(part) as f32).last().expect("never empty")
         }
         Way::Visit(spots) => {
-            let at = part * (spots.len() - 1) as f64;
-            let n = (at as usize).min(spots.len().saturating_sub(2));
-            let next = &spots[(n + 1).min(spots.len() - 1)];
+            let n = spots.iter().rposition(|s| s.1 <= part).unwrap_or(0);
+            let (here, from) = &spots[n];
+            let (next, to) = &spots[(n + 1).min(spots.len() - 1)];
+            let k = if to > from {
+                (part - from) / (to - from)
+            } else {
+                1.0
+            };
             // It slows down at each, and does not stop.
-            places
-                .find(&spots[n])
-                .lerp(places.find(next), even(at - n as f64) as f32)
+            places.find(here).lerp(places.find(next), even(k) as f32)
         }
     };
     here + sway(hand, i, t)
@@ -1449,6 +1796,40 @@ fn smooth(places: &Places, hand: &Hand, t: f64, over: f64) -> Pos2 {
         sum.1 += weight;
     }
     (sum.0 / sum.1).to_pos2()
+}
+
+/// The bone whose movement in a clip has changed most.
+fn furthest(
+    old: &Character,
+    before: usize,
+    c: &Character,
+    clip: usize,
+    channels: &BTreeSet<String>,
+) -> Option<usize> {
+    const MOMENTS: usize = 24;
+    let one = |n: usize| {
+        let own = &c.channels[n];
+        let bone = bone_of(c, own.slot)?;
+        let was = old.channels.iter().position(|x| x.name == own.name)?;
+        let far = (0..=MOMENTS).map(|k| {
+            let t = c.clips[clip].length * k as f64 / MOMENTS as f64;
+            let [a, b] = [old.value(before, was, t), c.value(clip, n, t)];
+            (a[0] - b[0]).abs().max((a[1] - b[1]).abs())
+        });
+        Some((far.fold(0.0, f64::max), bone))
+    };
+    let own = (0..c.channels.len()).filter(|n| channels.contains(&c.channels[*n].name));
+    let most = own.filter_map(one).max_by(|a, b| a.0.total_cmp(&b.0));
+    most.filter(|m| m.0 > 0.0).map(|m| m.1)
+}
+
+/// What a channel moves, if that is a bone or a foot.
+fn bone_of(c: &Character, slot: Slot) -> Option<usize> {
+    match slot {
+        Slot::Bone(i, _) => Some(i),
+        Slot::Foot(leg, _) => Some(c.legs[leg].bones[2]),
+        Slot::Face(_) | Slot::Part(_) => None,
+    }
 }
 
 /// How one pose differs from another.
@@ -1498,14 +1879,9 @@ impl Drift {
     }
 
     /// The bone that moves furthest among those that these channels move.
-    fn most(&self, c: &Character, channels: &std::collections::BTreeSet<String>) -> Option<usize> {
-        use bonekit_play::Slot;
+    fn most(&self, c: &Character, channels: &BTreeSet<String>) -> Option<usize> {
         let touched = c.channels.iter().filter(|x| channels.contains(&x.name));
-        let bones = touched.filter_map(|x| match x.slot {
-            Slot::Bone(i, _) => Some(i),
-            Slot::Foot(leg, _) => Some(c.legs[leg].bones[2]),
-            _ => None,
-        });
+        let bones = touched.filter_map(|x| bone_of(c, x.slot));
         // A turn counts as far as it moves something a hand's breadth away.
         let far = |i: &usize| {
             let by = &self.bones[*i];
@@ -1522,7 +1898,9 @@ mod tests {
 
     fn places() -> Places {
         Places {
-            home: pos2(500.0, 300.0),
+            home: pos2(780.0, 300.0),
+            figure: Rect::from_min_max(pos2(560.0, 200.0), pos2(750.0, 600.0)),
+            ready: true,
             sky: Rect::from_min_max(pos2(240.0, 44.0), pos2(1250.0, 670.0)),
             ..Places::default()
         }
@@ -1558,6 +1936,12 @@ mod tests {
             let turn = ((*c - *b) - (*b - *a)).length();
             assert!(turn < 4.0, "a jolt of {turn} at picture {i}");
         }
+        // The character stands between, and is gone round.
+        let wall = places().figure;
+        assert!(
+            slow.iter().all(|at| !wall.contains(*at)),
+            "it crosses the character"
+        );
         let row = slow.iter().any(|at| at.distance(pos2(230.0, 120.0)) < 1.0);
         assert!(row, "it was at the row of the clip that was looked at");
     }
@@ -1567,5 +1951,11 @@ mod tests {
         assert_eq!(spoken("arm_near"), "near arm");
         assert_eq!(spoken("mouth_open"), "mouth open");
         assert_eq!(spoken("cap"), "cap");
+    }
+
+    #[test]
+    fn counts_as_the_heading_of_the_list_does() {
+        assert_eq!(some(18, 18, "bone"), "18 bones");
+        assert_eq!(some(8, 16, "move"), "8 of 16 moves");
     }
 }
