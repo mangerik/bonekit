@@ -829,7 +829,7 @@ fn talks_to_the_official_library() {
     window.run(3);
     tell(&mut window, "let it nod");
     wait_for(&mut window, "Now it nods.");
-    wait_for(&mut window, "nod ");
+    wait_for(&mut window, "Changed in nod");
     caught_up(&mut window, &folder);
     assert!(window.text().contains("[clip.nod]"));
     tell(&mut window, "wait");
