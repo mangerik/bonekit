@@ -382,10 +382,67 @@ fn session(model: &str) -> Value {
     })
 }
 
+/// Plays the record of a real run once more, for a film of the window: says what the agent said then, and puts each state
+/// of the two files there that it made, in the same order. The record is `../go/record.jsonl`, and `../go/clock` holds the second of the record that has come; a
+/// film moves it on. Each line of the record has its second `t` and one of these: `folder`, in which it ran, at the
+/// beginning; `to`, a message of the editor, for which this waits as the agent did; `from`, one of the agent; `file`
+/// with the `text` that stood in it.
+fn replay(record: &Path) {
+    let text = std::fs::read_to_string(record).expect("the record is there");
+    let first: Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
+    let here = std::env::current_dir().unwrap();
+    let text = text.replace(first["folder"].as_str().unwrap(), here.to_str().unwrap());
+    let mut heard = std::io::stdin().lines();
+    let clock = || {
+        let text = std::fs::read_to_string("../go/clock").unwrap_or_default();
+        text.strip_suffix('\n')
+            .and_then(|t| t.parse::<f64>().ok())
+            .unwrap_or(0.0)
+    };
+    // The editor may count its questions in another way now.
+    let mut ids = std::collections::HashMap::new();
+    for line in text.lines().skip(1) {
+        let mut line: Value = serde_json::from_str(line).unwrap();
+        if line["to"].is_object() {
+            let Some(Ok(said)) = heard.next() else {
+                return;
+            };
+            let said: Value = serde_json::from_str(&said).unwrap();
+            assert_eq!(said["method"], line["to"]["method"], "another order");
+            if said["method"].is_string() {
+                ids.insert(line["to"]["id"].to_string(), said["id"].clone());
+            }
+            continue;
+        }
+        while clock() < line["t"].as_f64().unwrap() {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        if let Some(file) = line["file"].as_str() {
+            assert!(["drawing.svg", "character.toml"].contains(&file));
+            std::fs::write(file, line["text"].as_str().unwrap()).unwrap();
+        } else if line["from"].is_object() {
+            let mut message = line["from"].take();
+            // An answer, and not a question of its own.
+            if message["method"].is_null()
+                && let Some(id) = ids.get(&message["id"].to_string())
+            {
+                message["id"] = id.clone();
+            }
+            say(message);
+        }
+    }
+    // It ends when the editor does.
+    for _ in heard {}
+}
+
 fn main() {
     let way = std::env::args().nth(1).unwrap_or_default();
     if way == "look" {
         return look(&std::env::args().skip(2).collect::<Vec<_>>());
+    }
+    let record = Path::new("../go/record.jsonl");
+    if record.is_file() {
+        return replay(record);
     }
     let heard = std::fs::OpenOptions::new()
         .create(true)

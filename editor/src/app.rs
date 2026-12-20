@@ -278,6 +278,16 @@ impl App {
         self.chat.busy()
     }
 
+    /// The person has read where the words go, as on every day but the first.
+    pub fn told_about_agent(&mut self) {
+        self.chat.told();
+    }
+
+    /// For a film of a run that was recorded, see [`Chat::seconds`].
+    pub fn set_agent_seconds(&mut self, seconds: u64) {
+        self.chat.seconds = Some(seconds);
+    }
+
     /// Whether a change of the agent is on its way into the picture.
     pub fn agent_shows(&self) -> bool {
         self.show.busy()

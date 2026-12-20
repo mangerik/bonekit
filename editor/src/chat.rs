@@ -253,6 +253,8 @@ pub struct Chat {
     pub looked_at: Vec<String>,
     /// The conversation in view, whose agent was ended in between. The next one takes it up without a word.
     broken_off: Option<String>,
+    /// For a film of a run that was recorded: the seconds to show in place of those that have passed here.
+    pub seconds: Option<u64>,
 }
 
 impl Default for Chat {
@@ -268,6 +270,7 @@ impl Default for Chat {
             films: folder_for_films(),
             sent_films: 0,
             trouble: None,
+            seconds: None,
             large: None,
             with_view: true,
             items: vec![],
@@ -345,7 +348,8 @@ impl Chat {
     /// The name of the one that is at work, and the seconds since it began.
     pub fn at_work(&self) -> Option<(&str, u64)> {
         let talk = self.talk.as_ref().filter(|_| self.busy())?;
-        Some((&talk.agent.name, talk.since.elapsed().as_secs()))
+        let seconds = self.seconds.unwrap_or(talk.since.elapsed().as_secs());
+        Some((&talk.agent.name, seconds))
     }
 
     /// Whether the agent itself has made the files what they are here, with its last message.

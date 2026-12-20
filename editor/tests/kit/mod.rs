@@ -1,6 +1,8 @@
 //! The window without a screen, used the way a person uses it.
 #![allow(dead_code, reason = "each test program uses its part of it")]
 
+pub mod camera;
+
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
