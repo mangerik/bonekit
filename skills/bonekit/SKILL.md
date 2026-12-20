@@ -1,6 +1,6 @@
 ---
 name: bonekit
-description: Draws and animates vector game characters with the program bonekit, from an SVG drawing and a TOML file to a character that plays in Godot 4 or a web page. Use it to make a new character, or to change the drawing, joints, face, movements or attacks, also after a film, of one that has a drawing.svg and a character.toml.
+description: Draws and animates vector characters with the program bonekit, from an SVG drawing and a TOML file to a game character that plays in Godot 4 or a web page, or to a mascot that stands and plays clips such as a wave. Use it to make a new character or mascot, or to change the drawing, joints, face, movements or attacks, also after a film, of one that has a drawing.svg and a character.toml.
 license: MIT OR Apache-2.0
 ---
 
@@ -8,11 +8,13 @@ license: MIT OR Apache-2.0
 
 A character is a folder with two text files that you write: `drawing.svg` holds its parts, `character.toml` its joints, their order and the movements. `bonekit check` finds mistakes and gives hints, `bonekit look` paints what you made. Nothing is done before you have looked at it and `check` is silent.
 
+**A mascot**, as for a page or a brand, only stands and plays clips: `bonekit new pip --mascot`, then `bonekit guide mascot`, and gestures in place of steps 7 and 8.
+
 ## The order of work
 
 1. **Decide who it is**, before any path: a silhouette that is recognised in black, two or three marks that only this character has, five main colours. Look once at `bonekit look examples -o examples.png`, the finish expected.
-2. **Begin**: `bonekit new hero` makes a small one with two legs. For four legs or any other body change `body`, the bones and the legs as `bonekit guide data` says. Read `bonekit guide drawing` now.
-3. **Block it in.** Only the silhouettes (`_s`) of all parts, and the joints. `bonekit check hero`, then `bonekit look hero --joints -o hero.png`. Correct proportions and joints now.
+2. **Begin**: `bonekit new hero` makes a small one with two legs. For another body change `body`, bones and legs as `bonekit guide data` says. Read `bonekit guide drawing` now.
+3. **Block it in.** Only the silhouettes (`_s`) of all parts, and the joints. `bonekit check hero`, then `bonekit look hero --joints -o hero.png`.
 4. **Finish the drawing**, two or three parts at a time, with the recipe below.
 5. **The face**: eyes that blink and glance, brows, a mouth that opens. `bonekit guide example` is one whole character with a face.
 6. **What swings**: tail, ears, hair, cloth, as `[chains]`. Draw each straight, along its bones.
@@ -54,7 +56,7 @@ Read a file again before you write to it, and change single lines: a person may 
   2. a large shadow with a hard edge, its hue moved towards violet or red, not grey;
   3. a light shape, warmer;
   4. a thin, broken shine on the upper edge;
-  5. the material, here a woven border. Cloth gets a border and a motif, fur gets tufts where colours meet, metal a sharp shine, skin a scar or freckles. The richest detail is near the face.
+  5. the material, here a woven border. Cloth gets a border and a motif, fur gets tufts where colours meet, metal a sharp shine. The richest detail is near the face.
 - **Colours**: two warm, one cool, one light, one dark, and tones of them. The examples have 75 to 155 colours and 200 to 860 shapes.
 - **The face carries the character**: a dark upper line on the eye, an iris with a gradient, a pupil, two lights, a lid in the colour of the skin, a brow with a shape.
 
@@ -69,6 +71,6 @@ Read a file again before you write to it, and change single lines: a person may 
 
 ## What to look for in the pictures
 
-Gaps or torn edges at the joints. Parts in the wrong order. Feet in the ground or above it. An arm or weapon behind the head or over the eyes. Cloth through the body. A face that smiles while it hurts. Two parts of one colour that melt together. Beside the examples: does it belong with them?
+Gaps or torn edges at the joints. Parts in the wrong order. Feet in the ground or above it. An arm or weapon behind the head or over the eyes. Cloth through the body. Two parts of one colour that melt together.
 
 **If you cannot see pictures**, read the words that `bonekit look` prints, and tell the person that nobody has looked at it yet.

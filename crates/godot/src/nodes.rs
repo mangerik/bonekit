@@ -167,15 +167,20 @@ impl<T: PartialEq + Copy + ToGodot> Told<T> {
     }
 }
 
-pub struct Nodes {
-    body: Gd<CharacterBody2D>,
-    rig: Gd<Node2D>,
-    shadow: Gd<Node2D>,
+struct Game {
     trail: Gd<CpuParticles2D>,
     dust: Gd<CpuParticles2D>,
     hit: Gd<Node2D>,
     hit_shape: Gd<CollisionShape2D>,
     hits: bool,
+}
+
+pub struct Nodes {
+    body: Gd<CharacterBody2D>,
+    rig: Gd<Node2D>,
+    shadow: Gd<Node2D>,
+    /// What only a game needs. A mascot has none of it.
+    game: Option<Game>,
     bones: Vec<Placed>,
     feet: Vec<Placed>,
     face: Option<Features>,
@@ -228,11 +233,13 @@ impl Nodes {
         Nodes {
             rig: body.get_node_as("Rig"),
             shadow: body.get_node_as("Shadow"),
-            trail: body.get_node_as("Trail"),
-            dust: body.get_node_as("Dust"),
-            hit: body.get_node_as("HitArea"),
-            hit_shape: body.get_node_as("HitArea/Shape"),
-            hits: false,
+            game: (!c.is_mascot()).then(|| Game {
+                trail: body.get_node_as("Trail"),
+                dust: body.get_node_as("Dust"),
+                hit: body.get_node_as("HitArea"),
+                hit_shape: body.get_node_as("HitArea/Shape"),
+                hits: false,
+            }),
             bones: bones.map(|(p, moves)| placed(body, p, moves)).collect(),
             feet: (c.legs.iter())
                 .map(|l| placed(body, &format!("Rig/Feet/{}", l.name), ANGLE | AT | SCALE))
@@ -249,7 +256,9 @@ impl Nodes {
     }
 
     pub fn raise_dust(&mut self) {
-        self.dust.restart();
+        if let Some(game) = &mut self.game {
+            game.dust.restart();
+        }
     }
 
     /// What an order changes at once.
@@ -265,24 +274,28 @@ impl Nodes {
         {
             told.tell(&mut self.body, value);
         }
+        let Some(game) = &mut self.game else {
+            return;
+        };
         if let Some([left, top, wide, high]) = area {
             let size = Vec2::new(wide, high);
-            if let Some(shape) = self.hit_shape.get_shape() {
+            if let Some(shape) = game.hit_shape.get_shape() {
                 let mut shape = shape.cast::<RectangleShape2D>();
                 if shape.get_size() != to_godot(size) {
                     shape.set_size(to_godot(size));
                 }
             }
             let middle = to_godot(Vec2::new(left, top) + size / 2.0);
-            if self.hit_shape.get_position() != middle {
-                self.hit_shape.set_position(middle);
+            if game.hit_shape.get_position() != middle {
+                game.hit_shape.set_position(middle);
             }
         }
-        if self.hits != area.is_some() {
-            self.hits = area.is_some();
-            self.hit.set_deferred("monitoring", &self.hits.to_variant());
-            self.hit_shape
-                .set_deferred("disabled", &(!self.hits).to_variant());
+        if game.hits != area.is_some() {
+            game.hits = area.is_some();
+            game.hit
+                .set_deferred("monitoring", &game.hits.to_variant());
+            game.hit_shape
+                .set_deferred("disabled", &(!game.hits).to_variant());
         }
     }
 
@@ -304,8 +317,10 @@ impl Nodes {
         if colour.a != alpha {
             self.shadow.set_modulate(Color { a: alpha, ..colour });
         }
-        if self.trail.is_emitting() != trail {
-            self.trail.set_emitting(trail);
+        if let Some(game) = &mut self.game
+            && game.trail.is_emitting() != trail
+        {
+            game.trail.set_emitting(trail);
         }
         for (i, e) in self.effects.iter_mut().enumerate() {
             let now = effects.iter().find(|p| p.effect == i);

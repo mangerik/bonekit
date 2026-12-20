@@ -310,9 +310,13 @@ fn play<'t>(game: &mut Game<'t>, name: &str, scene: &'t str) {
 #[test]
 fn does_in_a_game_what_the_addon_does_in_godot() {
     let mut off = vec![];
-    for id in ["gupala", "jalak", "kirana", "naga", "oren", "raka"] {
-        let file = root().join(format!("godot/characters/{id}.bonekit"));
-        let c = Arc::new(Character::read(&std::fs::read(file).unwrap()).unwrap());
+    for id in [
+        "_mascot", "gupala", "jalak", "kirana", "naga", "oren", "raka",
+    ] {
+        let c = match id {
+            "_mascot" => mascot(),
+            _ => example(id),
+        };
         let file = root().join(format!("tests/runtime/{id}.txt"));
         let text = std::fs::read_to_string(file).unwrap();
         let mut worst: BTreeMap<String, (f64, String)> = BTreeMap::new();
@@ -337,7 +341,8 @@ fn does_in_a_game_what_the_addon_does_in_godot() {
             }
         }
 
-        assert!(scenes > 20, "{id}: run tests/runtime.sh --write");
+        let least = if c.is_mascot() { 10 } else { 20 };
+        assert!(scenes > least, "{id}: run tests/runtime.sh --write");
         for (kind, (gap, what)) in worst {
             println!("{id}: {kind} at most {gap:.4}, {what}");
         }
@@ -350,9 +355,50 @@ fn does_in_a_game_what_the_addon_does_in_godot() {
     );
 }
 
-fn kirana() -> Arc<Character> {
-    let file = root().join("godot/characters/kirana.bonekit");
+fn example(id: &str) -> Arc<Character> {
+    let file = root().join(format!("godot/characters/{id}.bonekit"));
     Arc::new(Character::read(&std::fs::read(file).unwrap()).unwrap())
+}
+
+fn kirana() -> Arc<Character> {
+    example("kirana")
+}
+
+/// The template of a mascot, which is built nowhere else.
+fn mascot() -> Arc<Character> {
+    let built = bonekit_core::compile_folder(&root().join("characters/_mascot"));
+    Arc::new(Character::read(&built.ok().unwrap().bytes).unwrap())
+}
+
+/// It asks nothing of the world, so a game that moves everybody by what they ask leaves it where it is.
+#[test]
+fn a_mascot_stands_where_it_is_put() {
+    let mut actor = Actor::new(&mascot(), Vec2::new(5.0, -80.0), 1);
+    actor.go(1.0, true);
+    actor.jump();
+    for tick in 0..300 {
+        if tick == 30 {
+            assert!(actor.play("wave") && !actor.attack(false) && !actor.hurt(Vec2::ZERO));
+            actor.defeat();
+        }
+        assert!(actor.tick(TICK).is_none());
+        let pose = actor.pose();
+        assert!(
+            pose.bones
+                .iter()
+                .all(|b| b.angle.is_finite() && b.at.is_finite())
+        );
+        let state = if (30..138).contains(&tick) {
+            "wave"
+        } else {
+            "idle"
+        };
+        assert_eq!(actor.state(), state, "{tick}");
+    }
+    assert_eq!(actor.place().at, Vec2::new(5.0, -80.0));
+    let heard: Vec<Signal> = std::iter::from_fn(|| actor.signal()).collect();
+    assert_eq!(heard, [Signal::ClipFinished(1)]);
+    assert!(actor.can_act() && !actor.is_down() && actor.puffs().is_empty());
 }
 
 /// A tick on a floor at height 0.

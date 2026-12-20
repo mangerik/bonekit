@@ -213,7 +213,7 @@ Two more stand on skeletons of their own:
 
 | Folder | Content |
 |---|---|
-| `characters/` | Sources of the examples: `drawing.svg` and `character.toml`. `_template` is what `bonekit new` copies |
+| `characters/` | Sources of the examples: `drawing.svg` and `character.toml`. `_template` is what `bonekit new` copies, and `_mascot` what `bonekit new --mascot` does |
 | `crates/` | The program in Rust: `core` (library, and the built-in movements of each body type), `cli`, and `play`, the runtime without an engine: it does in a game what the addon does in Godot. `web` is the player for web pages, `tools/build-player.sh` builds it |
 | `crates/godot/` | `play` as a library for Godot, for games that want to save time. `tools/build-core.sh` builds it, [the guide](docs/guide.md#the-rust-core-for-many-characters-or-slow-devices) says when it is worth it. A Cargo workspace of its own |
 | `crates/hints/` | What `bonekit check` points at beside mistakes. The editor says the same |
@@ -255,7 +255,7 @@ The code of Bonekit is under either of
 - the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)), or
 - the MIT licence ([LICENSE-MIT](LICENSE-MIT)),
 
-at your option. This covers the program, the Godot addon and the starting character in `characters/_template`, which `bonekit new` copies.
+at your option. This covers the program, the Godot addon and the starting characters in `characters/_template` and `characters/_mascot`, which `bonekit new` copies.
 
 The example characters are drawings, not code, and the licence above does not cover them:
 

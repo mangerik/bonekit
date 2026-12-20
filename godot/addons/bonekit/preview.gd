@@ -7,6 +7,7 @@ extends Node2D
 
 const CharacterFile := preload("character_file.gd")
 const KEYS := "arrows walk   Shift run   space jump   X attack   G block   T stun   C hurt   V fall, get up   B own moves   M reduced motion   Tab next"
+const MASCOT_KEYS := "B its clips, one after the other   M reduced motion   Tab next"
 
 var files: PackedStringArray = []
 var shown := 0
@@ -73,7 +74,7 @@ func _show() -> void:
 		who.free()
 	who = fresh
 	add_child(who)
-	text.text = "%s\n%s" % [files[shown].get_file(), KEYS]
+	text.text = "%s\n%s" % [files[shown].get_file(), MASCOT_KEYS if who.mascot else KEYS]
 
 
 ## Every move once, one after the other.
@@ -85,6 +86,15 @@ func _show_moves() -> void:
 			return
 		await get_tree().process_frame
 	await _move("idle", who.move.bind(0.0), 1.5)
+	if not who.mascot:
+		await _show_game()
+	for clip: StringName in who.own_clips():
+		await _move(clip, who.play.bind(clip), 0.3)
+	get_tree().quit()
+
+
+## What only a character for a game has.
+func _show_game() -> void:
 	await _move("walk", who.move.bind(1.0), 2.0)
 	await _move("run", who.move.bind(1.0, true), 2.0)
 	await _move("brake", who.move.bind(0.0), 1.0)
@@ -99,9 +109,6 @@ func _show_moves() -> void:
 	await _move("hurt", who.hurt, 0.5)
 	await _move("fall", who.defeat, 1.5)
 	await _move("get up", who.revive, 0.5)
-	for clip: StringName in who.own_clips():
-		await _move(clip, who.play.bind(clip), 0.3)
-	get_tree().quit()
 
 
 ## The whole chain, as a player gets it who keeps pressing.

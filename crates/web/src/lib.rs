@@ -121,6 +121,7 @@ pub unsafe extern "C" fn bk_describe(kind: *const Kind) -> *const u8 {
     });
     let text = json!({
         "name": head.name,
+        "mascot": c.is_mascot(),
         "size": head.size,
         "box": c.bounds,
         "clips": clips.collect::<Vec<_>>(),
@@ -258,7 +259,7 @@ pub unsafe extern "C" fn bk_place(cast: *mut Cast, x: f64, y: f64) {
     });
 }
 
-/// False while a hit stop holds it. Otherwise `bk_state` has the speed it asks for, and `bk_arrive` has to follow.
+/// False while a hit stop holds it, and for a mascot, which no world moves. Otherwise `bk_state` has the speed it asks for, and `bk_arrive` has to follow.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bk_tick(cast: *mut Cast, dt: f64) -> bool {
     unsafe { &mut *cast }.actor.tick(dt).is_some()

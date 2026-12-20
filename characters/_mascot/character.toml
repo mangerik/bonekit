@@ -1,0 +1,118 @@
+# A mascot: it stands somewhere, idles, and plays the clips at the end of this file, each by its name.
+# Points are [x, y] in drawing.svg, y down. An angle above 0 turns clockwise as you look at the picture.
+
+[character]
+kind = "mascot"
+origin = [240, 700]          # on the ground, right under the mascot
+shadow = [110, 13]
+ink = "#4A1F3D"
+
+# name = ["parent", joint]. root stands on the ground, and the first bone on it is the trunk, which breathes in [idle].
+[bones]
+root = ["", [240, 700]]
+body = ["root", [240, 650]]
+head = ["body", [240, 440]]
+leaf_l1 = ["head", [238, 190]]
+leaf_l2 = ["leaf_l1", [194, 118]]
+leaf_r1 = ["head", [244, 190]]
+leaf_r2 = ["leaf_r1", [286, 128]]
+arm_l1 = ["body", [184, 476]]
+arm_l2 = ["arm_l1", [183, 540]]
+arm_r1 = ["body", [296, 476]]
+arm_r2 = ["arm_r1", [297, 540]]
+
+# What swings by itself.
+[chains]
+leaf_l = { bones = ["leaf_l1", "leaf_l2"], tip = [146, 42], stiffness = 170, damping = 8 }
+leaf_r = { bones = ["leaf_r1", "leaf_r2"], tip = [342, 66], stiffness = 170, damping = 8 }
+
+# From back to front. Each part is a <g id="..."> of the drawing.
+[parts]
+leaf_left = { bones = ["leaf_l1", "leaf_l2"], tip = [146, 42], blend = 24 }
+leaf_right = { bones = ["leaf_r1", "leaf_r2"], tip = [342, 66], blend = 24 }
+feet = { bone = "root" }
+body = { bone = "body" }
+head = { bone = "head" }
+scarf = { bone = "body" }
+arm_left = { bones = ["arm_l1", "arm_l2"], tip = [182, 628], blend = 18 }
+arm_right = { bones = ["arm_r1", "arm_r2"], tip = [298, 628], blend = 18 }
+
+[face]
+bone = "head"
+after = "head"
+eye_travel = [9, 8]
+mouth_open = "mouth"
+mouth_closed = "smile"
+
+[eyes]
+left = { eye = "eye_left", at = [189, 322], iris = "iris", iris_at = [190, 325], iris_pivot = [189, 324], pupil = "pupil", glint = "glint", lid = "lid", lid_low = "lid_low", lid_at = [189, 282], drop = 48, brow = "brow_left", brow_at = [186, 256], depth = [7, 5], brow_depth = [7, 6], turn = -0.05, tilt = 0.14 }
+right = { eye = "eye_right", at = [291, 322], iris = "iris", iris_at = [290, 325], iris_pivot = [189, 324], pupil = "pupil", glint = "glint", lid = "lid", lid_low = "lid_low", lid_at = [189, 282], drop = 48, brow = "brow_right", brow_at = [294, 256], depth = [7, 5], brow_depth = [7, 6], turn = 0.05, tilt = -0.14 }
+
+[face_parts]
+smile = { at = [240, 388], depth = [10, 6] }
+mouth = { at = [240, 382], depth = [10, 6] }
+
+# How it holds its arms when no clip says otherwise.
+[rest]
+arm_l1 = 16
+arm_r1 = -16
+
+# Breathing, glancing and blinking are built in. Here only what this one does with its arms.
+[idle]
+arm_l1 = { base = 16, breath = [[4, 0.05]] }
+arm_r1 = { base = -16, breath = [[-4, 0.05]] }
+
+# The gestures. A clip changes only what it names; the rest goes on standing. Its first and its last key are the pose of
+# [rest], so it begins and ends without a jerk.
+[clip.wave]
+length = 1.8
+fade_out = 0.25
+body = [[0.0, 0], [0.3, -4, 0.5], [1.4, -4], [1.8, 0, -1.8]]
+head = [[0.0, 0], [0.3, 7, 0.5], [1.4, 7], [1.8, 0, -1.8]]
+arm_r1 = [[0.0, -16], [0.12, -8], [0.34, -118, 0.4], [1.42, -114], [1.8, -16, -1.8]]
+arm_r2 = [[0.0, 0], [0.34, -24], [0.54, 22, -1.8], [0.74, -26, -1.8], [0.94, 22, -1.8], [1.14, -26, -1.8], [1.34, 8, -1.8], [1.8, 0, -1.8]]
+look = [0, 0]
+lid = [[0.0, 0.1], [0.3, 0.0], [1.0, 0.0], [1.2, 0.9, 0.5], [1.4, 0.9], [1.55, 0.1]]
+lid_bend = 1.0
+brow = [[0.0, 0.1], [0.3, 0.8, 0.5], [1.4, 0.6], [1.8, 0.1]]
+mouth = [[0.0, 0], [0.26, 0.8, 0.5], [1.3, 0.7], [1.7, 0]]
+
+# Bends its knees, jumps with both arms up, and lands softly.
+[clip.cheer]
+length = 1.6
+"root.scale" = [[0.0, [1, 1]], [0.18, [1.1, 0.86], 0.5], [0.32, [0.93, 1.1], 0.4], [0.52, [0.97, 1.04]], [0.7, [1.0, 1.0]], [0.78, [1.12, 0.86], 0.5], [0.98, [0.97, 1.04], -1.8], [1.2, [1, 1], -1.8]]
+"root.pos" = [[0.0, [0, 0]], [0.2, [0, 0]], [0.48, [0, -92], 0.5], [0.74, [0, 0], 2.0], [1.6, [0, 0]]]
+head = [[0.0, 0], [0.18, 4, 0.5], [0.42, -6, 0.5], [0.8, 5, -1.8], [1.1, -3, -1.8], [1.6, 0, -1.8]]
+arm_l1 = [[0.0, 16], [0.18, 34, 0.5], [0.4, 150, 0.4], [0.74, 138], [0.86, 128], [1.1, 146, -1.8], [1.25, 140], [1.6, 16, -1.8]]
+arm_r1 = [[0.0, -16], [0.18, -34, 0.5], [0.4, -150, 0.4], [0.74, -138], [0.86, -128], [1.1, -146, -1.8], [1.25, -140], [1.6, -16, -1.8]]
+arm_l2 = [[0.0, 0], [0.18, -20], [0.42, 10], [1.2, 6], [1.6, 0]]
+arm_r2 = [[0.0, 0], [0.18, 20], [0.42, -10], [1.2, -6], [1.6, 0]]
+look = [[0.0, [0, 0]], [0.18, [0, 0.4]], [0.4, [0, -0.4]], [0.8, [0, 0]], [1.6, [0, 0]]]
+lid = [[0.0, 0.1], [0.3, 0.0], [0.42, 0.95, 0.5], [0.78, 0.95], [0.95, 0.0], [1.6, 0.1]]
+lid_bend = 1.0
+brow = [[0.0, 0.1], [0.18, -0.4], [0.36, 1.0, 0.5], [1.3, 0.8], [1.6, 0.1]]
+mouth = [[0.0, 0], [0.18, 0.1], [0.36, 1.0, 0.5], [1.2, 0.9], [1.5, 0]]
+
+# Twice, the second time less. The body goes along a little later.
+[clip.nod]
+length = 1.0
+head = [[0.0, 0], [0.16, -5, 0.5], [0.34, 12, -1.8], [0.54, -2, -1.8], [0.72, 8, -1.8], [1.0, 0, -1.8]]
+"head.pos" = [[0.0, [0, 0]], [0.16, [0, -5], 0.5], [0.34, [0, 16], -1.8], [0.54, [0, -2], -1.8], [0.72, [0, 10], -1.8], [1.0, [0, 0], -1.8]]
+"body.pos" = [[0.0, [0, 0]], [0.38, [0, 5], -1.8], [0.58, [0, 0], -1.8], [0.76, [0, 3], -1.8], [1.0, [0, 0], -1.8]]
+look = [[0.0, [0, 0]], [0.34, [0, 0.5]], [0.54, [0, 0]], [0.72, [0, 0.4]], [1.0, [0, 0]]]
+lid = [[0.0, 0.1], [0.28, 0.9, 0.5], [0.42, 0.9], [0.54, 0.1], [0.66, 0.8, 0.5], [0.8, 0.8], [1.0, 0.1]]
+lid_bend = 0.9
+brow = [[0.0, 0.1], [0.16, 0.6], [0.8, 0.4], [1.0, 0.1]]
+
+# For as long as it speaks, play it again whenever it has ended: the end meets the beginning.
+[clip.talk]
+length = 2.0
+fade_in = 0.12
+body = [[0.0, 0], [0.5, 2, -1.8], [1.1, -2, -1.8], [1.6, 1, -1.8], [2.0, 0, -1.8]]
+head = [[0.0, 0], [0.3, -4, -1.8], [0.7, 3, -1.8], [1.2, -3, -1.8], [1.6, 4, -1.8], [2.0, 0, -1.8]]
+arm_r1 = [[0.0, -16], [0.3, -58, -1.8], [0.8, -42, -1.8], [1.1, -62, -1.8], [1.6, -44, -1.8], [2.0, -16, -1.8]]
+arm_r2 = [[0.0, 0], [0.3, -52, -1.8], [0.8, -24, -1.8], [1.1, -56, -1.8], [1.6, -20, -1.8], [2.0, 0, -1.8]]
+look = [[0.0, [0, 0]], [0.7, [0.3, -0.1]], [1.2, [-0.2, 0]], [2.0, [0, 0]]]
+lid = { keys = [[0.0, 0.08], [2.0, 0.08]], blink = [0.62, 1.5] }
+brow = [[0.0, 0.1], [0.3, 0.7], [0.8, 0.2], [1.1, 0.6], [1.6, 0.2], [2.0, 0.1]]
+mouth = [[0.0, 0], [0.1, 0.6], [0.22, 0.15], [0.34, 0.8], [0.48, 0.2], [0.6, 0.5], [0.72, 0.0], [0.86, 0.0], [0.96, 0.7], [1.1, 0.2], [1.22, 0.9], [1.38, 0.3], [1.5, 0.6], [1.64, 0.1], [1.76, 0.5], [1.9, 0.0], [2.0, 0]]

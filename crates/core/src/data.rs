@@ -167,6 +167,7 @@ fn plainer(message: &str) -> String {
         .replace('`', "\"")
         .replace("unknown field", "unknown setting")
         .replace("missing field", "missing")
+        .replace("unknown variant", "there is no")
         .replace("invalid type: ", "found ")
         .replace("invalid length ", "found a list of length ")
         .replace("an array of length", "a list of length")

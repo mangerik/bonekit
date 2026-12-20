@@ -20,7 +20,9 @@ beside() {
 	started=$((started + 1))
 	[ $((started % GODOT_JOBS)) = 0 ] && wait
 }
-for file in godot/characters/*.bonekit; do beside "$(basename "$file")" write "$OUT/new" "$PWD/$file"; done
+# The mascot of the template has no place among the characters of the demo game.
+cargo build -q --release --locked -p bonekit-cli && target/release/bonekit build characters/_mascot -o target/runtime/_mascot.bonekit >/dev/null || fail "characters/_mascot does not build"
+for file in godot/characters/*.bonekit target/runtime/_mascot.bonekit; do beside "$(basename "$file")" write "$OUT/new" "$PWD/$file"; done
 beside fault fault "$OUT/fault" "$PWD/godot/characters/naga.bonekit"
 wait
 grep "ERROR" "$OUT"/*.log && fail "Godot reports errors"

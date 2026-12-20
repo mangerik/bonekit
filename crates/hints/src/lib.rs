@@ -170,7 +170,7 @@ fn taken(drawing: &str, name: &str) -> Option<(usize, String)> {
         .max_by_key(|(i, lines)| (lines.len(), known[*i].0 == "jalak", usize::MAX - i))?;
     let (id, n) = (known[i].0, lines.len());
     let rights = match id {
-        "_template" => "the template of bonekit new. Draw your own",
+        "_template" | "_mascot" => "the template of bonekit new. Draw your own",
         "raka" => {
             "raka, an example. All rights in him are reserved, so you may not use it. Draw your own"
         }
@@ -207,8 +207,9 @@ fn paths(drawing: &str) -> impl Iterator<Item = (usize, u64)> {
 mod tests {
     use super::*;
 
-    const CAST: [&str; 7] = [
+    const CAST: [&str; 8] = [
         "_template",
+        "_mascot",
         "oren",
         "kirana",
         "gupala",

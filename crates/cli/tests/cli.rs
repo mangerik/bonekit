@@ -93,6 +93,102 @@ fn a_new_character_builds_as_it_is_and_never_replaces_one() {
 }
 
 #[test]
+fn a_new_mascot_stands_and_plays_clips() {
+    let folder = scratch("mascot").join("pip");
+    let pip = folder.to_str().unwrap();
+    let (ok, text) = bonekit(&["new", pip, "--mascot"]);
+    assert!(ok, "{text}");
+    let pointer = fs::read_to_string(folder.join("AGENTS.md")).unwrap();
+    assert!(pointer.contains("`bonekit guide`") && pointer.contains("`bonekit guide mascot`"));
+    let (ok, text) = bonekit(&["build", pip]);
+    assert!(ok, "{text}");
+    let bytes = fs::read(folder.join("pip.bonekit")).unwrap();
+    assert_eq!(bytes[8..12], 2u32.to_le_bytes());
+    let end = 16 + u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    let head: serde_json::Value = serde_json::from_slice(&bytes[16..end]).unwrap();
+    assert_eq!(head["kind"], "mascot");
+    for name in [
+        "jump_speed",
+        "gravity",
+        "walk_speed",
+        "run_speed",
+        "gaits",
+        "lower",
+        "dust",
+    ] {
+        assert!(head.get(name).is_none(), "{name}");
+    }
+    let clips = head["clips"].as_array().unwrap().iter();
+    let clips: Vec<&str> = clips.map(|c| c["name"].as_str().unwrap()).collect();
+    assert_eq!(clips, ["idle", "wave", "cheer", "nod", "talk"]);
+    // The only hint is that it is still the template.
+    let (_, text) = bonekit(&["check", pip]);
+    assert_eq!(text.matches("hint: ").count(), 1, "{text}");
+    assert!(text.contains("those of the template of bonekit new"));
+    let (ok, text) = bonekit(&["look", pip, "--clip", "walk"]);
+    assert!(
+        !ok && text.contains("only idle, wave, cheer, nod, talk"),
+        "{text}"
+    );
+}
+
+/// What has no meaning for a mascot is refused where it stands, and what is missing is not asked for.
+#[test]
+fn a_mascot_is_told_what_belongs_to_a_game() {
+    let data = "character.toml";
+    let mark = "shadow = [110, 13]";
+    let in_head = |line: &str| format!("{mark}\n{line}");
+    let heads = [
+        (
+            "collision = [9, 9]",
+            "[character] collision: only a character for a game has it",
+        ),
+        (
+            "jump_speed = 900",
+            "[character] jump_speed: only a character for a game has it",
+        ),
+        (
+            "gravity = 2",
+            "[character] gravity: only a character for a game has it",
+        ),
+        (
+            "dust = \"feet\"",
+            "[character] dust: only a character for a game has it",
+        ),
+        (
+            "body = \"two_legs\"",
+            "bone \"hips\" is missing, every two_legs character needs it",
+        ),
+    ];
+    let heads = heads.map(|(line, wanted)| (in_head(line), wanted));
+    let mut cases: Vec<_> = heads
+        .iter()
+        .map(|(to, wanted)| (data, mark, &to[..], *wanted))
+        .collect();
+    cases.extend([
+        (data, "\"mascot\"", "\"maskot\"", "there is no \"maskot\", expected \"game\" or \"mascot\""),
+        (data, "kind = \"mascot\"\n", "", "[character]: missing \"body\""),
+        (data, "\n[idle]\n", "\n[walk]\nhead = 3\n[idle]\n", "[walk]: a mascot has [idle] and clips of its own"),
+        (data, "\n[idle]\n", "\n[attack2]\nhead = 3\n[idle]\n", "[attack2]: a mascot has [idle] and clips of its own"),
+        (data, "[clip.nod]", "[block]", "[block]: a mascot has [idle] and clips of its own"),
+        (data, "[clip.nod]", "[clip.hurt]", "\"hurt\" cannot be the name of an own clip"),
+        (
+            data,
+            "\n[idle]\n",
+            "\n[effects]\nstar = { frames = [\"glint\"], clips = [\"hit\"], at = [0, 0] }\n[idle]\n",
+            "[effects] star: this mascot has no [clip.hit]",
+        ),
+        (
+            data,
+            "[chains]",
+            "[legs]\nn = { bones = [\"body\", \"arm_l1\", \"arm_l2\"], ball = [183, 628], phase = 0.5 }\n[chains]",
+            "[legs] n: \"phase\" is for walking, leave it out of a mascot",
+        ),
+    ]);
+    broken("_mascot", &cases);
+}
+
+#[test]
 fn watch_builds_again_after_a_change_and_outlives_a_mistake() {
     let folder = scratch("watch").join("hero");
     assert!(bonekit(&["new", folder.to_str().unwrap()]).0);

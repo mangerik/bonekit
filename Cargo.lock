@@ -70,6 +70,7 @@ dependencies = [
 name = "bonekit-play"
 version = "0.1.0-alpha.3"
 dependencies = [
+ "bonekit-core",
  "kurbo",
  "libm",
  "serde",

@@ -243,6 +243,24 @@ async function behaviour(stage) {
 	stage.reducedMotion = null;
 	await expect(dust === 0 && puffs >= 6, 'a landing raises dust, and none with reduced motion', `${dust} ${puffs}`);
 
+	// A mascot, high above the floor.
+	const pip = await stage.add('/guide/pip.bonekit', { x: -500, y: -120 });
+	const told = [];
+	for (const name of SIGNALS) pip.addEventListener(name, (e) => told.push(e.detail === null ? name : `${name} ${e.detail}`));
+	const idles = () => pip.state === 'idle' && pip.x === -500 && pip.y === -120 && pip.canAct && !pip.down;
+	play(30);
+	const stood = idles() && pip.mascot && !who.mascot;
+	pip.move(1, true); pip.jump(); pip.block(); pip.stun(1); pip.defeat();
+	const refused = !pip.attack() && !pip.hurt(300, -300) && !pip.play('walk');
+	play(60);
+	await expect(stood && refused && idles() && !told.length, 'a mascot stands where it was placed and takes no order of a game', `${pip.state} ${pip.x} ${pip.y} ${told}`);
+	const plays = pip.play('cheer');
+	play(20);
+	const cheers = pip.state === 'cheer';
+	play(100);
+	await expect(plays && cheers && idles() && told.join() === 'clip_finished cheer' && pip.ownClips.join() === 'wave,cheer,nod,talk', 'it plays a clip by name and is idle again', `${pip.state} ${told} ${pip.ownClips}`);
+	pip.remove();
+
 	let why = '';
 	await stage.add('/tests/check.js').catch((error) => { why = error.message; });
 	await expect(/is not a Bonekit character file/.test(why), 'a file that is no character is refused with the reason', why);

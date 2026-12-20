@@ -13,7 +13,7 @@ is expected, not what to draw. By mangerik, CC BY 4.0.
 ";
 
 /// Each topic with the heading in docs/guide.md it begins with, and the one it ends before.
-const TOPICS: [(&str, &str, &str); 4] = [
+const TOPICS: [(&str, &str, &str); 5] = [
     (
         "drawing",
         "## Rules for drawing.svg",
@@ -22,9 +22,11 @@ const TOPICS: [(&str, &str, &str); 4] = [
     ("data", "## What is in character.toml", "### Clips"),
     ("movement", "### Clips", "## Putting it into a game"),
     ("game", "## Putting it into a game", "## Checking"),
+    ("mascot", "## A mascot", "## The program"),
 ];
 
-pub const NO_SUCH_TOPIC: &str = "guide knows the topics drawing, data, movement, example and game";
+pub const NO_SUCH_TOPIC: &str =
+    "guide knows the topics drawing, data, movement, example, game and mascot";
 
 pub fn topics() -> impl Iterator<Item = &'static str> {
     TOPICS.iter().map(|t| t.0).chain(["example"])
@@ -137,6 +139,10 @@ mod tests {
                 ],
             ),
             ("example", &["[bones]", "<svg", "CC BY 4.0"]),
+            (
+                "mascot",
+                &["kind = \"mascot\"", "play(\"wave\")", "Stage.on(canvas"],
+            ),
         ];
         for (topic, pieces) in expected {
             let text =

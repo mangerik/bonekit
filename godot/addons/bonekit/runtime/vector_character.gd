@@ -71,6 +71,7 @@ const BLOCKED_PUSH := 0.3     ## part of the push that still moves a character w
 
 ## Filled in by the builder.
 @export_group("Rig data")
+@export var mascot := false          ## stands where it is put and plays clips: the orders of a game do nothing
 @export var built_size := 1.0
 @export var crouch_time := 0.2
 @export var gaits: Dictionary        ## walk and run: stride, duty, cycle, loops
@@ -116,7 +117,7 @@ var _core: RefCounted         ## the Rust core, or null: then this script does e
 
 @onready var rig: Node2D = $Rig
 @onready var tree: AnimationTree = $AnimationTree
-@onready var hit_area: Area2D = $HitArea
+@onready var hit_area: Area2D = get_node_or_null("HitArea")     ## a mascot has none
 
 
 func _ready() -> void:
@@ -124,15 +125,19 @@ func _ready() -> void:
 	_floor_y = global_position.y
 	for leg in legs:
 		_foot[leg.target] = {offset = 0.0, lock = NAN, step = -1.0, from = 0.0, x = 0.0}
-	if size != built_size:
+	if size != built_size and not mascot:
 		_fit()
-	hit_area.collision_mask = hit_mask
-	hit_area.body_entered.connect(_touched)
-	hit_area.area_entered.connect(_touched)
+	if hit_area:
+		hit_area.collision_mask = hit_mask
+		hit_area.body_entered.connect(_touched)
+		hit_area.area_entered.connect(_touched)
 	if _wants_core():
 		_core = ClassDB.class_call_static(&"BonekitCore", &"make", self, motion_id, motion)
 	if _core:
 		tree.active = false
+		if not _layers.is_empty() and _playing() in own_clips():     # asked for before it entered the game
+			_core.play(_playing())
+			_layers.clear()
 	else:
 		tree.mixer_applied.connect(_after_animation)
 
@@ -171,6 +176,8 @@ func _fit() -> void:
 
 ## Keeps moving this way until the next call. direction -1..1, 0 stops.
 func move(to: float, run := false) -> void:
+	if mascot:
+		return
 	player_input = false
 	direction = clampf(to, -1.0, 1.0)
 	running = run
@@ -188,6 +195,8 @@ func jump() -> void:
 ## `again` cuts a running attack short and starts anew, for games that fire faster than the clip. The old one sends
 ## attack_finished before the new one sends attack_started.
 func attack(again := false) -> bool:
+	if mascot:
+		return false
 	if _core:
 		var answer: bool = _core.attack(again)
 		_tell()
@@ -214,6 +223,8 @@ func strike() -> int:
 
 ## Holds its guard up until block(false). Whatever is stronger, such as an attack, goes first, and the guard comes back after it.
 func block(on := true) -> void:
+	if mascot:
+		return
 	_guard = on and _knows(&"block")
 	if _core:
 		_core.block(_guard)
@@ -221,7 +232,7 @@ func block(on := true) -> void:
 
 ## Reels for this long and cannot act. A second stun never shortens the first. Nothing happens to a defeated character.
 func stun(seconds := 1.0) -> void:
-	if down or not _knows(&"stun"):
+	if mascot or down or not _knows(&"stun"):
 		return
 	if _core:
 		_core.stun(seconds)
@@ -234,6 +245,8 @@ func stun(seconds := 1.0) -> void:
 ## Recoils. `push` is an optional knockback in px/s, for example Vector2(-300, -200).
 ## False if it does not hurt: defeated, or blocked. A block stops what comes from the front, and what has no direction.
 func hurt(push := Vector2.ZERO) -> bool:
+	if mascot:
+		return false
 	if _core:
 		var answer: bool = _core.hurt(push)
 		_tell()
@@ -253,6 +266,8 @@ func hurt(push := Vector2.ZERO) -> bool:
 
 ## Falls down and stays there. In the air it first drops to the ground.
 func defeat() -> void:
+	if mascot:
+		return
 	if _core:
 		_core.defeat()
 		return
@@ -355,7 +370,10 @@ func _physics_process(dt: float) -> void:
 		_stun -= dt
 		if _stun <= 0.0:
 			_events.append(stun_finished.emit)
-	_move(dt)
+	if mascot:
+		_stand(dt)
+	else:
+		_move(dt)
 	_advance_layers(dt)
 	_hold_states()
 	_show_effects(dt)
@@ -439,10 +457,7 @@ func _move(dt: float) -> void:
 		_floor_y = global_position.y
 	_take_steps(dt, target, walk, run)
 	moving = grounded and not jumping and can_act() and (absf(want) > 0.1 or absf(velocity.x) > 0.1 * walk)
-	# A quick squash through the turn; never thin enough to look like paper.
-	_turn = _facing if _calm else move_toward(_turn, _facing, dt * 20.0)
-	var thin := lerpf(0.55, 1.0, absf(_turn))
-	rig.scale = Vector2(size * thin * (signf(_turn) if _turn else _facing), size * (2.0 - thin) ** 0.15)
+	_turn_round(dt)
 	if not is_on_floor():     # touching down stops the fall, and that must not look like the top of the jump
 		tree.set("parameters/air/blend_position", clampf(velocity.y / 700.0, -1.0, 1.0))
 	$Trail.emitting = not _calm and grounded and (_brake > 0.5 or _run > 0.4) and absf(velocity.x) > walk
@@ -450,6 +465,19 @@ func _move(dt: float) -> void:
 	$Shadow.position.y = _floor_y - global_position.y
 	$Shadow.scale = Vector2.ONE * k * lerpf(1.0, 0.6, height)
 	$Shadow.modulate.a = lerpf(1.0, 0.45, height)
+
+
+## A quick squash through the turn; never thin enough to look like paper.
+func _turn_round(dt: float) -> void:
+	_turn = _facing if _calm else move_toward(_turn, _facing, dt * 20.0)
+	var thin := lerpf(0.55, 1.0, absf(_turn))
+	rig.scale = Vector2(size * thin * (signf(_turn) if _turn else _facing), size * (2.0 - thin) ** 0.15)
+
+
+## All that a mascot does in the world.
+func _stand(dt: float) -> void:
+	_turn_round(dt)
+	$Shadow.scale = Vector2.ONE * size / built_size
 
 
 ## Advances the step cycle by the distance really covered, so a planted foot moves back exactly as fast as the ground.
@@ -525,9 +553,11 @@ func _calm_clips() -> AnimationLibrary:
 			var path := NodePath("%s:rotation" % bone)
 			still[path] = _average(idle, path)
 	var squash: NodePath = still.keys()[0]
-	var falls := _lively.get_animation("defeated")
-	var flat := falls.find_track(squash, Animation.TYPE_VALUE)
-	var sinks: bool = flat >= 0 and falls.value_track_interpolate(flat, falls.length).y < 0.8
+	var sinks := false
+	if _lively.has_animation("defeated"):
+		var falls := _lively.get_animation("defeated")
+		var flat := falls.find_track(squash, Animation.TYPE_VALUE)
+		sinks = flat >= 0 and falls.value_track_interpolate(flat, falls.length).y < 0.8
 	var trunk := NodePath("%s:position" % get_path_to(body.get_child(0)))
 	var out := AnimationLibrary.new()
 	for clip in _lively.get_animation_list():
@@ -821,7 +851,7 @@ func _after_animation() -> void:
 			f.lock = NAN
 			f.offset = 0.0
 			f.step = -1.0
-	for leg in legs:
+	for leg in [] if mascot else legs:
 		var target: Node2D = get_node(leg.target)
 		var at := _step(leg)
 		target.position += at[0] * _steps

@@ -55,6 +55,16 @@ An order for a clip that the file does not have does nothing and answers no. Old
 
 The runtime does not know walls and floors. In each tick it says how fast the character wants to move. The game moves it and answers with the place, the speed that is left, and whether it stands on something. Before the first answer it counts as not standing.
 
+### A mascot
+
+A file whose `kind` is `mascot` holds a character that stands somewhere and plays clips. Its format version is 2, and it has no numbers for walking and jumping, no basic movement but `idle`, and only one-shots of its own. This page holds for it, with these differences:
+
+- The orders `move`, `jump`, `attack`, `block`, `stun`, `hurt`, `defeat` and `revive` do nothing, and those that answer say no. `play`, `face`, `hit_stop`, `place`, `size` and `reduced_motion` work as for everybody.
+- It asks the world nothing. It counts as standing from the first tick on, at the place where the game put it, also in the air. `Moving` and `Steps` do not happen, and its shadow lies at its feet.
+- It can always act. Its state is `idle` or the name of the clip that runs, and its only signal is `clip_finished`.
+
+Where the game moves it, its chains and feet follow as they do when a character is carried along.
+
 ## A tick
 
 In this order:
@@ -411,7 +421,7 @@ Things that the addon does because of how Godot works.
 
 ## Test data
 
-`tests/runtime/` holds one text file for each example character: what a game orders, what the world answers, and what the addon makes of it. Kirana, Gupala and Raka have two legs, Oren has four. Jalak and Naga have a body of their own, `body = "own"`; Naga has no legs at all. Kirana has a chain of three strikes and `facing_left`. Kirana and Naga also go through the whole [ladder](#the-ladder), every state against every order.
+`tests/runtime/` holds one text file for each example character: what a game orders, what the world answers, and what the addon makes of it. Kirana, Gupala and Raka have two legs, Oren has four. Jalak and Naga have a body of their own, `body = "own"`; Naga has no legs at all. Kirana has a chain of three strikes and `facing_left`. Kirana and Naga also go through the whole [ladder](#the-ladder), every state against every order. `_mascot.txt` is the [mascot](#a-mascot) of the template, `characters/_mascot`, which the script builds by itself.
 
 ### Layout
 

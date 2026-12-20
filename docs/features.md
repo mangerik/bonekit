@@ -11,6 +11,7 @@ How to use each feature is in the [guide](guide.md). Where the project is going 
 - **One command.** `bonekit build` reads `drawing.svg` and `character.toml` and writes one character file (`.bonekit`), which Godot imports as a scene.
 - **One program, nothing to install.** Ready to download for macOS (Apple silicon and Intel), Windows and Linux, with checksums. The Godot addon is a zip that unpacks into a project.
 - **Start from a template.** `bonekit new name` makes the smallest character that already has every movement. Six complete characters are there to learn from.
+- **Or a mascot.** `bonekit new name --mascot` makes a character that only stands and plays clips by name: it idles, waves, cheers, nods and talks. It is for a web page, an app, a menu or a brand, and is asked for nothing that only a game needs. It plays in the web player and in Godot, where it stands wherever it is put. [How it differs](guide.md#a-mascot).
 - **Your own drawing program.** A character is a plain SVG. Every named group in it becomes a part of the body, in whatever layer it lies. Exports of Inkscape and Figma build without editing them by hand; the form that Affinity exports has only been tested with an imitation.
 - **One data file.** Joints, stacking order, legs, face and movements are text, so git can store and compare them.
 - **Builds by itself.** `bonekit watch` builds again whenever the drawing or the data is saved. An open Godot editor and the preview load the result by themselves.
@@ -218,6 +219,7 @@ On a Mac with M2 Pro and the Compatibility renderer. All numbers and how they we
 | Feature | |
 |---|---|
 | New bones and parts in the editor | They are added in the data file, like the points of the eyes, waves and effects. The editor shows them at once |
+| A mascot that reacts by itself | It plays the clip that the page or game names. Following a pointer, answering a click and choosing the next clip are the work of the page. Bonekit has no state machine to draw, no text, no layout and no scripts in the file, and none is planned |
 | Other engines than Godot and the browser | Not yet. The runtime in Rust that they will stand on is there |
 | The Rust core as a download, on the web, on iOS, and tried on a phone and on Windows | Not yet |
 | Tests on a phone of the middle class, and on an iPhone | Not yet. One fast Android phone has been measured |

@@ -91,29 +91,31 @@ impl BonekitCore {
         gravity: f64,
         calm: bool,
     ) -> bool {
-        let (mut body, speed) = {
+        let (mut body, speed, held) = {
             let mut me = this.bind_mut();
             me.take();
             let a = &mut me.actor;
             a.go(direction, running);
             (a.size, a.walk_speed, a.run_speed) = (size, walk, run);
             (a.jump_speed, a.gravity, a.reduced_motion) = (jump, gravity, calm);
+            let held = a.is_held();
             let speed = a.tick(dt);
-            (me.body.clone(), speed)
+            (me.body.clone(), speed, held)
         };
-        let Some(speed) = speed else {
+        if let Some(speed) = speed {
+            body.set_velocity(to_godot(speed));
+            body.move_and_slide();
+            let place = Place {
+                at: to_core(body.get_global_position()),
+                speed: to_core(body.get_velocity()),
+                floor: body.is_on_floor(),
+            };
+            this.bind_mut().actor.arrive(place);
+        } else if held || !this.bind().c.is_mascot() {
             return false;
-        };
-        body.set_velocity(to_godot(speed));
-        body.move_and_slide();
-        let place = Place {
-            at: to_core(body.get_global_position()),
-            speed: to_core(body.get_velocity()),
-            floor: body.is_on_floor(),
-        };
+        }
         let (around, nodes) = {
             let mut me = this.bind_mut();
-            me.actor.arrive(place);
             (Around::of(&me.actor), me.nodes.take())
         };
         if let Some(mut nodes) = nodes {

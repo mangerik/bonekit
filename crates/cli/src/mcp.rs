@@ -26,12 +26,12 @@ const INVALID: i64 = -32602;
 
 /// What an agent reads unasked. Some programs cut it off, so the first sentences count.
 const INSTRUCTIONS: &str = "\
-Bonekit makes vector game characters that move, from two text files in a folder: drawing.svg and character.toml. You \
-write both with your own file tools; these tools check them and show you the result.
+Bonekit makes vector characters that move, for games and as mascots, from two text files in a folder: drawing.svg and \
+character.toml. You write both with your own file tools; these tools check them and show you the result.
 
 Call `guide` first, without a topic, and follow it. It says how a good character is drawn and animated, step by step. \
-Then `new` to begin, `check` after each change until it finds no mistakes and no hints, and `look` after each change \
-that can be seen. Look at every movement before you say that you are done. `build` writes the file for the game.
+Then `new` to begin, with `mascot` for one that only stands and plays clips, `check` after each change until it finds \
+no mistakes and no hints, and `look` after each change that can be seen. Look at every movement before you say that you are done. `build` writes the file for the game.
 
 Every folder is a path inside the project. Where the guide names a command such as `bonekit look hero --clip attack`, \
 call the tool of that name with the same words: folder hero, clip attack. The picture comes back with the answer, so \
@@ -327,9 +327,16 @@ impl Server {
     }
 
     fn begin(&self, given: Value) -> Result<Value, String> {
-        let ask: Folder = read(given)?;
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Ask {
+            folder: String,
+            #[serde(default)]
+            mascot: bool,
+        }
+        let ask: Ask = read(given)?;
         let folder = self.inside(&ask.folder)?;
-        bonekit_core::make_folder(&folder)?;
+        bonekit_core::make_folder(&folder, ask.mascot)?;
         Ok(said(
             &format!(
                 "made {0}: drawing.svg is the character, character.toml its joints and movements. It moves already: look at {0}",
@@ -546,8 +553,11 @@ fn tools() -> Value {
         ),
         tool(
             "new",
-            "Makes a folder with a small character on two legs that already has every movement. Never changes a folder that exists.",
-            json!({ "folder": folder }),
+            "Makes a folder with a small character on two legs that already has every movement of a game, or with mascot: a small mascot that stands, waves, cheers, nods and talks. Never changes a folder that exists.",
+            json!({
+                "folder": folder,
+                "mascot": { "type": "boolean", "description": "For a mascot, as for a web page or a brand: it stands and plays clips by name, and does not walk, jump or fight" },
+            }),
             &["folder"],
             json!({ "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }),
         ),

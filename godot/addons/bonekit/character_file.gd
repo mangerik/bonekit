@@ -4,7 +4,7 @@ extends RefCounted
 
 const RUNTIME := "res://addons/bonekit/runtime/"
 const MAGIC := "BONEKIT"
-const VERSION := 1
+const VERSIONS := [1, 2]      ## a mascot is written as 2, because it has no numbers for a game
 
 var error := ""            ## why read() gave null
 var head := {}             ## the description at the start of the file
@@ -30,8 +30,8 @@ func read(path: String) -> CharacterBody2D:
 	if bytes.size() < 16 or bytes.slice(0, 7).get_string_from_ascii() != MAGIC:
 		error = "is not a Bonekit character file"
 		return null
-	if bytes.decode_u32(8) != VERSION:
-		error = "has format version %d, this importer reads version %d" % [bytes.decode_u32(8), VERSION]
+	if not int(bytes.decode_u32(8)) in VERSIONS:
+		error = "has format version %d, this importer reads versions 1 and 2" % bytes.decode_u32(8)
 		return null
 	var start := 16 + bytes.decode_u32(12)
 	var parsed: Variant = JSON.parse_string(bytes.slice(16, start).get_string_from_utf8())
@@ -50,12 +50,14 @@ func _assemble() -> void:
 	cast.set_script(load(RUNTIME + "vector_character.gd"))
 	cast.size = head.size
 	cast.built_size = head.size
-	cast.jump_speed = head.jump_speed
-	cast.gravity = head.gravity
-	cast.walk_speed = head.walk_speed
-	cast.run_speed = head.run_speed
-	cast.gaits = head.gaits
-	cast.lower = head.lower
+	cast.mascot = _is_mascot()
+	if not cast.mascot:
+		cast.jump_speed = head.jump_speed
+		cast.gravity = head.gravity
+		cast.walk_speed = head.walk_speed
+		cast.run_speed = head.run_speed
+		cast.gaits = head.gaits
+		cast.lower = head.lower
 	cast.motion = _motion()
 	cast.motion_id = _id(cast.motion)
 	_edge = ShaderMaterial.new()
@@ -68,6 +70,7 @@ func _assemble() -> void:
 	shape.shape = RectangleShape2D.new()
 	shape.shape.size = box
 	shape.position = Vector2(0, -box.y / 2.0)
+	shape.disabled = cast.mascot     # nothing runs into it, and it only says how large the mascot is
 	_add(cast, shape, "Shape")
 	_rig = _add(cast, Node2D.new(), "Rig")
 	_rig.scale = Vector2.ONE * cast.size
@@ -82,11 +85,16 @@ func _assemble() -> void:
 		_build_face()
 	_build_effects(_add(_rig, Node2D.new(), "Effects"))
 	_build_legs(_add(_rig, Node2D.new(), "Feet"))
-	_add(cast, _dust(), "Dust")
-	_add(cast, _trail(cast.get_node("Dust")), "Trail")
-	_build_hit_area()
+	if not cast.mascot:
+		_add(cast, _dust(), "Dust")
+		_add(cast, _trail(cast.get_node("Dust")), "Trail")
+		_build_hit_area()
 	_build_springs()
 	_build_animation()
+
+
+func _is_mascot() -> bool:
+	return head.get("kind", "") == "mascot"
 
 
 func _add(parent: Node, node: Node, node_name: String) -> Node:
@@ -121,7 +129,7 @@ func _motion() -> PackedByteArray:
 	var json := JSON.stringify(_whole(lean), "", false, true).to_utf8_buffer()
 	var out := MAGIC.to_ascii_buffer()
 	out.resize(16)
-	out.encode_u32(8, VERSION)
+	out.encode_u32(8, 2 if _is_mascot() else 1)
 	out.encode_u32(12, json.size())
 	return out + json + block
 
@@ -239,7 +247,7 @@ func _build_legs(holder: Node2D) -> void:
 		var t: Marker2D = _add(holder, Marker2D.new(), data.name)
 		t.position = ball
 		t.set_meta("rest", ball)
-		legs.append({name = StringName(data.name), walk = data.walk, run = data.run, target = cast.get_path_to(t),
+		legs.append({name = StringName(data.name), walk = data.get("walk"), run = data.get("run"), target = cast.get_path_to(t),
 			upper = cast.get_path_to(bones[b[0]]), lower = cast.get_path_to(bones[b[1]]), foot = cast.get_path_to(bones[b[2]]),
 			upper_vec = _joints[b[1]] - _joints[b[0]], lower_vec = _joints[b[2]] - _joints[b[1]], foot_vec = ball - _joints[b[2]],
 			bend = data.bend})
@@ -432,7 +440,8 @@ func _build_animation() -> void:
 		cast.sides = {bones = pairs, parts = twins}
 	cast.actions = actions
 	cast.channels = moved
-	cast.crouch_time = lib.get_animation("crouch").length
+	if not cast.mascot:
+		cast.crouch_time = lib.get_animation("crouch").length
 	var player := AnimationPlayer.new()
 	_add(cast, player, "AnimationPlayer")
 	player.add_animation_library("", lib)
@@ -497,6 +506,9 @@ func _value(channel: Dictionary, v: Variant) -> Variant:
 func _states() -> AnimationNodeStateMachine:
 	var sm := AnimationNodeStateMachine.new()
 	sm.add_node("idle", _clip("idle"), Vector2(300, 100))
+	_go(sm, "Start", "idle", "", 0.0)
+	if cast.mascot:
+		return sm
 	# Walk and run are placed by the steps really taken, so they stay in time with the feet and each other.
 	var walk := AnimationNodeBlendTree.new()
 	for g in ["walk", "run"]:
@@ -519,7 +531,6 @@ func _states() -> AnimationNodeStateMachine:
 	air.add_blend_point(_clip("fall"), 1.0, -1, "fall")
 	sm.add_node("air", air, Vector2(800, 200))
 	sm.add_node("land", _clip("land"), Vector2(550, 400))
-	_go(sm, "Start", "idle", "", 0.0)
 	_go(sm, "idle", "crouch", "jumping", 0.07)
 	_go(sm, "walk", "crouch", "jumping", 0.07)
 	_go(sm, "idle", "walk", "moving", 0.2)

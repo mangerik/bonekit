@@ -10,6 +10,8 @@ Examples to learn from, all in `characters/`: `kirana` (two legs, face, weapon, 
 
 ## Making a new character
 
+These are the steps for a character of a game. One that only stands and plays clips, as on a web page, is [a mascot](#a-mascot).
+
 1. Make a folder: `bonekit new hero` (two legs, no face). For a face, weapon, effects and things that swing, copy `characters/kirana` instead. For four legs, copy `characters/oren`. The name of the folder is the name of the character: letters, digits, `_` and `-`, no spaces.
 2. Redraw `drawing.svg`. The character faces **right**, in three-quarter view.
 3. Fill in `character.toml`: joints in `[bones]`, feet in `[legs]`, the stacking order in `[parts]`, and a face if it has one.
@@ -18,10 +20,75 @@ Examples to learn from, all in `characters/`: `kirana` (two legs, face, weapon, 
 6. Look at every movement, `bonekit look hero -o hero.png` (see [Looking at it](#looking-at-it)), and change the poses. Every movement already works from the built-in poses of the body type; your own poses give it style.
 7. The attack needs the most work of its own: weapon, poses and a slash effect (see [Attacks](#attacks)).
 
+## A mascot
+
+A mascot stands somewhere and plays clips: it idles, and it waves, cheers, nods, talks, or does whatever you name. It does not walk, jump or fight, and it has no body for physics. It is made for a web page, an app, the menu of a game or a brand. Make one with:
+
+```sh
+bonekit new pip --mascot
+```
+
+That is a small turnip with a face, four gestures, and leaves that swing. One line in `character.toml` makes it a mascot. Without it a character is one for a game:
+
+```toml
+[character]
+kind = "mascot"
+origin = [240, 700]
+shadow = [110, 13]
+```
+
+Drawing, joints, parts, face, chains and effects are the same as for any other character. This is different:
+
+| | In a mascot |
+|---|---|
+| `body` | May be left out. Then the skeleton is [one of your own](#a-skeleton-of-your-own): `root`, a trunk on it, and whatever you like |
+| `collision`, `jump_speed`, `gravity`, `dust` | Not there |
+| `[legs]` | Only if the feet shall hold their place while the body bends: `bones`, `ball` and `bend`, and nothing about steps. Without legs, draw the feet as a part on `root` |
+| Clips | `[idle]`, and your own as `[clip.name]`. `[walk]`, `[land]`, `[attack]` and all others of a game are refused |
+| Where it looks | It may look at whoever looks at it. A character for a game faces right |
+
+**Its clips.** Breathing, glancing and blinking come with `[idle]`; write there what else it does while it waits. Every gesture is a [clip of your own](#your-own-clips). What a good one needs:
+
+- It begins and ends in the pose in which the mascot stands, so it comes out of the idle and goes back into it without a jerk. `fade_in` and `fade_out` soften what is left.
+- The face does half of the work: brows, lids, `lid_bend = 1.0` for laughing eyes, the mouth. An arm alone looks like a sign.
+- Something leads and something follows: first the head, then the arm, then what hangs.
+- It leaves the ground with `"root.pos"`. The shadow stays below.
+- For talking, open and close `mouth` a few times in a second or two. Play the clip again whenever it has ended, for as long as it speaks.
+
+`bonekit look pip -o pip.png` shows the idle and every clip once.
+
+**On a web page.** Build the mascot with `bonekit build pip -o site`, and put the two files of the [player](#putting-it-into-a-web-page) beside it. This page shows it, and each button plays a clip:
+
+   ```html
+   <!DOCTYPE html>
+   <meta charset="utf-8">
+   <style>canvas { display: block; width: 100%; height: 70vh; }</style>
+   <canvas id="mascot"></canvas>
+   <button>wave</button> <button>cheer</button> <button>nod</button> <button>talk</button>
+   <script type="module">
+   	import { Stage } from './bonekit.js';
+   
+   	const canvas = document.querySelector('#mascot');
+   	const stage = await Stage.on(canvas);
+   	const pip = await stage.add('pip.bonekit');
+   	stage.onframe = () => { stage.view = { x: 0, y: -360, zoom: canvas.clientHeight / 900 }; };
+   
+   	for (const button of document.querySelectorAll('button')) button.onclick = () => pip.play(button.textContent);
+   	pip.addEventListener('clip_finished', (e) => console.log(`${e.detail} is over`));
+   </script>
+   ```
+
+`play("wave")` says whether it plays. A clip that is played while another one runs takes its place. When it is over, the mascot stands idle again and sends `clip_finished`. `ownClips` lists the names. `faceTowards(-1)`, `place(x, y)`, `size` and `stage.reducedMotion` work as for every character. Whatever belongs to a game, such as `move()`, does nothing.
+
+**In Godot** it is the same node as every character, `VectorCharacter`: `pip.play(&"wave")`, the signal `clip_finished`, `own_clips()`. It stands where you put it, falls nowhere and runs into nothing, and it goes along when you move the node.
+
+A mascot does not follow a pointer, react to a click or choose its next clip by itself. Your page or your game does that, with `play()`.
+
 ## The program
 
 ```sh
-bonekit new hero                       # a new folder from the smallest example
+bonekit new hero                                  # a new folder from the smallest example
+bonekit new pip --mascot                          # the same for a mascot
 bonekit check hero                                # only looks for mistakes and oversights
 bonekit build hero -o mygame/characters
 bonekit build hero villain -o mygame/characters   # several at once
@@ -117,9 +184,9 @@ bonekit look jump.mp4 --from 0.3 --to 0.7 --moments 12 -o middle.png    # the pa
 
 ### With an AI agent
 
-Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, the style of the examples, and five topics to look up: `drawing`, `data`, `movement` and `game`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, so that it sees the finish that is expected.
+Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, the style of the examples, and six topics to look up: `drawing`, `data`, `movement`, `game` and `mascot`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, so that it sees the finish that is expected.
 
-`bonekit new` puts an `AGENTS.md` into the new folder. Most agents read a file of that name by themselves, and these four lines send them to the guide. The build does not look at it; delete it if you like.
+`bonekit new` puts an `AGENTS.md` into the new folder. Most agents read a file of that name by themselves, and its few lines send them to the guide. In the folder of a mascot they also say that it is one. The build does not look at it; delete it if you like.
 
 **Connecting it.** An agent that speaks the Model Context Protocol can be given five tools instead: `guide`, `new`, `check`, `look` and `build`. They do what the commands of these names do, and `look` hands over the picture itself. The [README](../README.md#with-an-ai-agent) says what to enter for Claude Code and opencode, and `bonekit mcp --help` has the form that many other programs use.
 
@@ -145,7 +212,7 @@ Without a name, or with a folder that holds several characters, it begins with t
 
 ![The characters of a folder](media/editor-start.webp)
 
-**Make a character**, above them, makes a new one from words, if you have an agent on your computer: say who it is, give it a name, press *Make it*, and watch. [Talking with your agent](#talking-with-your-agent) says what an agent is.
+**Make a character**, above them, makes a new one from words, if you have an agent on your computer: choose whether it is for a game or a [mascot](#a-mascot), say who it is, give it a name, press *Make it*, and watch. [Talking with your agent](#talking-with-your-agent) says what an agent is.
 
 The one that was opened last comes first, with a brighter edge. On the left are the folders you used before. New characters and changes appear by themselves, also those an agent makes meanwhile. The yellow sign at the upper left of an open character leads back. You can also drop a folder on the window, or a finished `.bonekit` file.
 
@@ -378,6 +445,7 @@ The format is [TOML](https://toml.io/en/v1.0.0). `#` starts a comment. Points ar
 
 | Name | Content |
 |---|---|
+| `kind` | `"game"` if left out, or `"mascot"` for [a mascot](#a-mascot), which needs less of what follows |
 | `body` required | `"two_legs"`, `"four_legs"` or `"own"`, for [a skeleton of your own](#a-skeleton-of-your-own) |
 | `origin` required | the point on the ground right under the character |
 | `collision` required | width and height of the collision box |
@@ -873,7 +941,7 @@ A character file is large, 0.8 to 4.5 MB for the examples, but shrinks to a quar
 | `stage.cast` | The characters from back to front |
 | `stage.paused`, `stage.close()` | Holds everything; ends it and takes everybody off the stage |
 
-**A character** takes the same orders as [in Godot](#controlling-it-from-a-script), in the spelling of JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `hitStop(seconds)`, `faceTowards(direction)` and `place(x, y)`. You read `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips` and `size`, which you may also set. `remove()` takes it off the stage.
+**A character** takes the same orders as [in Godot](#controlling-it-from-a-script), in the spelling of JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `hitStop(seconds)`, `faceTowards(direction)` and `place(x, y)`. You read `mascot`, `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips` and `size`, which you may also set. `remove()` takes it off the stage.
 
 **The signals** are events with the same names: `hero.addEventListener('footstep', (e) => ...)`. `e.detail` is the leg, the clip or what was hit.
 

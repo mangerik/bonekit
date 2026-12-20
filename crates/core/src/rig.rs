@@ -59,10 +59,17 @@ const SECTIONS: [&str; 11] = [
     "facing_left",
 ];
 const WHITE: Rgba = [1.0; 4];
+/// Settings of [character] that only a game has a use for, and those of a leg that stands.
+const FOR_A_GAME: [&str; 4] = ["collision", "jump_speed", "gravity", "dust"];
+const FOR_STANDING: [&str; 3] = ["bones", "ball", "bend"];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Character {
+    #[serde(default)]
+    pub kind: Made,
+    /// Empty only until `build` has looked at the kind, as `collision`.
+    #[serde(default)]
     body: String,
     pub origin: Point,
     #[serde(default = "one")]
@@ -71,6 +78,8 @@ pub struct Character {
     pub jump_speed: f64,
     #[serde(default = "one")]
     pub gravity: f64,
+    /// For a mascot the size of what is drawn.
+    #[serde(default)]
     pub collision: Point,
     pub shadow: Point,
     #[serde(default = "ink")]
@@ -79,6 +88,17 @@ pub struct Character {
     /// Extra width of the line around the whole silhouette.
     #[serde(default)]
     contour: f64,
+}
+
+/// What a character is made for.
+#[derive(Deserialize, Default, Clone, Copy, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Made {
+    /// Moves through a world and has every movement of a game.
+    #[default]
+    Game,
+    /// Stands somewhere and plays clips.
+    Mascot,
 }
 
 fn one() -> f64 {
@@ -388,9 +408,8 @@ pub struct Built {
     pub legs: Vec<Leg>,
     pub chains: Vec<Chain>,
     pub channels: Vec<Channel>,
-    pub gaits: [Gait; 2],
-    pub walk_speed: f64,
-    pub run_speed: f64,
+    /// Walk and run, with their speeds. A mascot has none.
+    pub gaits: Option<[(Gait, f64); 2]>,
     pub clips: Vec<(clips::Clip, Option<Action>)>,
     pub lower: Vec<String>,
     pub sides: Sides,
@@ -461,17 +480,38 @@ pub fn build<'a>(
     log: &mut Log,
 ) -> Option<Built> {
     let data = sections(table, source, log);
-    check_section_names(&data, source, log);
-    let character: Character = {
+    let mut character: Character = {
         let Some(entry) = section(table, source)
             .into_iter()
             .find(|(n, _)| n == "character")
         else {
+            check_section_names(&data, Made::Game, source, log);
             log.add(source.whole(), "section [character] is missing");
             return None;
         };
-        check(&entry.1, "[character]", log)?
+        let character: Option<Character> = check(&entry.1, "[character]", log);
+        let made = character.as_ref().map_or(Made::Game, |c| c.kind);
+        check_section_names(&data, made, source, log);
+        let settings = find(&data, "character")?;
+        let missing = ["body", "collision"]
+            .iter()
+            .find(|n| find(settings, n).is_none());
+        if made == Made::Mascot {
+            for (name, entry) in settings.iter().filter(|s| FOR_A_GAME.contains(&&s.0[..])) {
+                let text = format!(
+                    "[character] {name}: only a character for a game has it, leave it out of a mascot"
+                );
+                log.add(entry.at, text);
+            }
+        } else if let (Some(name), Some(_)) = (missing, &character) {
+            log.add(entry.1.at, format!("[character]: missing \"{name}\""));
+            return None;
+        }
+        character?
     };
+    if character.body.is_empty() && character.kind == Made::Mascot {
+        character.body = OWN.into();
+    }
     let Some((_, preset_source)) = BODIES.iter().copied().find(|b| b.0 == character.body) else {
         let at = find(&data, "character").and_then(|c| find(c, "body"));
         let text = format!(
@@ -512,16 +552,19 @@ pub fn build<'a>(
     assemble(checked, &data, &preset, source, &drawing, grain, log)
 }
 
-fn check_section_names(data: &Sections, source: Source, log: &mut Log) {
+fn check_section_names(data: &Sections, made: Made, source: Source, log: &mut Log) {
+    let mascot = made == Made::Mascot;
     for (name, entries) in data {
         let at = entries.first().map_or(source.whole(), |(_, e)| e.at);
+        let of_a_game = LOCOMOTION.contains(&&name[..]) && name != "idle" || is_action(name);
+        if mascot && of_a_game {
+            log.add(at, format!("[{name}]: a mascot has [idle] and clips of its own, which are written as [clip.name]"));
+            continue;
+        }
         if let Some(own) = name.strip_prefix("clip.") {
             let word = own.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
                 && !own.starts_with(|c: char| c.is_ascii_digit());
-            let taken = LOCOMOTION.contains(&own)
-                || ACTIONS.contains(&own)
-                || ["air", "hit", ""].contains(&own);
-            if !word || taken {
+            if !word || own.is_empty() || clips::is_reserved(own) {
                 log.add(
                     at,
                     format!("[{name}]: \"{own}\" cannot be the name of an own clip"),
@@ -559,7 +602,10 @@ fn check_section_names(data: &Sections, source: Source, log: &mut Log) {
         }
     }
     let body = find(data, "character").and_then(|c| find(c, "body"));
-    let own = body.and_then(read::<String>).as_deref() == Some(OWN);
+    let own = match body {
+        Some(body) => read::<String>(body).as_deref() == Some(OWN),
+        None => mascot,
+    };
     for name in ["bones", "legs", "parts"] {
         if find(data, name).is_none() && !(own && name == "legs") {
             log.add(source.whole(), format!("section [{name}] is missing"));
@@ -681,6 +727,7 @@ impl<'a> Checker<'a, '_> {
             .collect();
         let whole = self.source.whole();
         let kind = &character.body;
+        let mascot = character.kind == Made::Mascot;
 
         for (id, at, (parent, joint)) in self.entries::<(String, Point)>("bones") {
             if !parent.is_empty() && !self.bones.iter().any(|b| b.name == parent) {
@@ -745,6 +792,17 @@ impl<'a> Checker<'a, '_> {
             }
         }
 
+        for (id, leg) in find(self.data, "legs").into_iter().flatten() {
+            let settings = leg.table().unwrap_or_default().into_iter();
+            for (name, entry) in settings.filter(|_| mascot) {
+                if !FOR_STANDING.contains(&&name[..]) {
+                    let text =
+                        format!("[legs] {id}: \"{name}\" is for walking, leave it out of a mascot");
+                    self.log.add(entry.at, text);
+                }
+            }
+        }
+
         let mut chains = vec![];
         for (id, at, chain) in self.entries::<ChainData>("chains") {
             if self.bones.iter().any(|b| b.name == id) {
@@ -771,7 +829,7 @@ impl<'a> Checker<'a, '_> {
             face_parts.push((id, part));
         }
         let face = self.face();
-        let effects = self.effects(drawing);
+        let effects = self.effects(mascot, drawing);
         let sides = self.sides();
         if let Some(dust) = &character.dust {
             let at = find(self.data, "character").and_then(|c| find(c, "dust"));
@@ -922,7 +980,7 @@ impl<'a> Checker<'a, '_> {
         Some(face)
     }
 
-    fn effects(&mut self, drawing: &Drawing) -> Section<Effect> {
+    fn effects(&mut self, mascot: bool, drawing: &Drawing) -> Section<Effect> {
         let mut out = vec![];
         for (id, at, e) in self.entries::<Effect>("effects") {
             let what = format!("[effects] {id}");
@@ -939,7 +997,10 @@ impl<'a> Checker<'a, '_> {
                 let own = find(self.data, &format!("clip.{clip}")).is_some()
                     || strike_number(clip).is_some() && find(self.data, clip).is_some();
                 let built_in = ACTIONS.contains(&&clip[..]) || HELD.contains(&&clip[..]);
-                if clip != "hit" && !built_in && !own {
+                if mascot && !own {
+                    let text = format!("{what}: this mascot has no [clip.{clip}]");
+                    self.log.add(at, text);
+                } else if clip != "hit" && !built_in && !own {
                     let text = format!("{what}: \"{clip}\" is not a one-shot clip, nor \"hit\"");
                     self.log.add(at, text);
                 }
@@ -1005,7 +1066,7 @@ impl<'a> Checker<'a, '_> {
 // --- putting it together -----------------------------------------------------
 
 fn assemble<'a>(
-    c: Checked,
+    mut c: Checked,
     data: &Sections<'a>,
     preset: &Sections<'a>,
     source: Source<'a>,
@@ -1017,6 +1078,10 @@ fn assemble<'a>(
     let shadow = shadow(c.character.shadow, grain, &mut atlas);
     let joints: HashMap<&str, Point> = c.bones.iter().map(|b| (&b.name[..], b.at)).collect();
     let (skins, below) = skins(&c, data, &joints, drawing, grain, &mut atlas, log);
+    let mascot = c.character.kind == Made::Mascot;
+    if mascot {
+        c.character.collision = drawn(&skins, c.character.origin);
+    }
     let pictures = pictures(&c, drawing, grain, &mut atlas, log);
     let dust = c.character.dust.as_ref();
     let dust = dust.and_then(|part| drawing.standalone(part, log));
@@ -1063,6 +1128,7 @@ fn assemble<'a>(
     strikes.sort_unstable();
     let names = LOCOMOTION.iter().chain(&ACTIONS).chain(held).copied();
     let names = names.chain(strikes.iter().map(|s| s.1));
+    let names = names.filter(|name| !mascot || *name == "idle");
     for clip in names.chain(own.map(|(n, _)| &n[..])) {
         let mine = find(data, clip);
         let theirs = find(preset, clip);
@@ -1165,12 +1231,16 @@ fn assemble<'a>(
     }
     let mut keep = kept.iter();
     channels.retain(|_| *keep.next().unwrap());
-    let [Some(walk), Some(run)] = gaits else {
-        return None;
+    let speed = |g: Gait| {
+        let speed = g.stride / (g.duty * g.cycle) * c.character.size;
+        (g, speed)
     };
-    let speed = |g: &Gait| g.stride / (g.duty * g.cycle) * c.character.size;
-    let (walk_speed, run_speed) = (speed(&walk), speed(&run));
-    if run_speed <= walk_speed {
+    let gaits = match gaits {
+        [Some(walk), Some(run)] => Some([walk, run].map(speed)),
+        _ if mascot => None,
+        _ => return None,
+    };
+    if gaits.as_ref().is_some_and(|[walk, run]| run.1 <= walk.1) {
         let at = find(data, "run").and_then(|r| r.first());
         log.add(
             at.map_or(source.whole(), |(_, e)| e.at),
@@ -1219,14 +1289,20 @@ fn assemble<'a>(
         effects: c.effects,
         dust,
         channels,
-        gaits: [walk, run],
-        walk_speed,
-        run_speed,
+        gaits,
         clips,
         lower: c.body.lower,
         sides: c.sides,
         built_in,
     })
+}
+
+/// Width of everything that is drawn, and its height above the ground.
+fn drawn(skins: &[Skin], origin: Point) -> Point {
+    let points = || skins.iter().flat_map(|s| &s.mesh.points);
+    let least = |i: usize| points().map(|p| p[i]).fold(f64::INFINITY, f64::min);
+    let most = points().map(|p| p[0]).fold(f64::NEG_INFINITY, f64::max);
+    [most - least(0), origin[1] - least(1)].map(|x| x.round().max(1.0))
 }
 
 fn shadow(half: Point, grain: f64, atlas: &mut Atlas) -> Mesh {

@@ -128,13 +128,37 @@ async function twin(path, flags) {
 	await close();
 }
 
-// The page that the guide prints, with the files it asks for.
-const printed = (guide) => /```html\n([^]*?)```/.exec(readFileSync(join(root, 'docs', guide), 'utf8'))[1].replace(/^ {3}/gm, '');
+// The two pages that the guide prints, with the files they ask for: a mascot, and a character of a game.
+const printed = (guide, n) => [...readFileSync(join(root, 'docs', guide), 'utf8').matchAll(/```html\n([^]*?)```/g)][n][1].replace(/^ {3}/gm, '');
 const guide = join(root, 'target/guide-page');
 mkdirSync(guide, { recursive: true });
-writeFileSync(join(guide, 'index.html'), printed('guide.md'));
+writeFileSync(join(guide, 'mascot.html'), printed('guide.md', 0));
+writeFileSync(join(guide, 'index.html'), printed('guide.md', 1));
 for (const file of ['bonekit.js', 'bonekit.wasm']) copyFileSync(join(root, 'target/player', file), join(guide, file));
 copyFileSync(join(root, 'godot/characters/kirana.bonekit'), join(guide, 'hero.bonekit'));
+
+// tests/player.sh has built pip.bonekit, the mascot of the template.
+async function mascot(flags) {
+	const said = [];
+	const { call, read, close } = await chrome(['--headless=new', '--window-size=900,700', ...flags], (method, params) => {
+		complain(method, params);
+		if (method === 'Runtime.consoleAPICalled') said.push(params.args[0].value);
+	});
+	await call('Page.navigate', { url: `${server.address}guide/mascot.html` });
+	const shoot = async (name) => writeFileSync(join(painted, name), Buffer.from((await call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+	// Until the page has set its button, a press does nothing.
+	const press = (clip) => read(`new Promise((done) => { const b = [...document.querySelectorAll('button')].find((b) => b.textContent === '${clip}'); const look = () => (b.onclick ? done(b.click()) : setTimeout(look, 50)); look(); })`);
+	for (const clip of ['wave', 'cheer']) {
+		await press(clip);
+		await wait(650);
+		await shoot(`mascot-page-${clip}.png`);
+		for (let i = 0; i < 100 && said.at(-1) !== `${clip} is over`; i++) await wait(100);
+	}
+	await wait(700);
+	await shoot('mascot-page-idle.png');
+	expect(said.join() === 'wave is over,cheer is over' && printed('guide.md', 0) === printed('id/guide.md', 0), 'the page with a mascot printed in both guides runs: its buttons play clips to their end', said);
+	await close();
+}
 
 async function example(flags) {
 	const said = [];
@@ -147,7 +171,7 @@ async function example(flags) {
 		await call('Input.dispatchKeyEvent', { type: 'keyDown', code: 'Space', key: ' ' });
 		await wait(100);
 	}
-	expect(said[0] === 'back on the ground' && printed('guide.md') === printed('id/guide.md'), 'the page printed in both guides runs: its character jumps and lands', said);
+	expect(said[0] === 'back on the ground' && printed('guide.md', 1) === printed('id/guide.md', 1), 'the page printed in both guides runs: its character jumps and lands', said);
 	await close();
 }
 
@@ -173,11 +197,12 @@ const flags = process.platform === 'linux' ? ['--use-angle=swiftshader', '--enab
 if (!only) await run('', flags);
 if (!only && !safari) await run('?short', [...flags, '--force-prefers-reduced-motion']);
 if (!safari) {
+	await mascot(flags);
 	await example(flags);
 	await demo('page/', flags);
 	await demo('page/id/', flags, true);
 }
 if (only) for (const path of ['page/', 'page/id/']) await twin(path, flags);
 server.close();
-if (failed || lines < (only ? 22 : 34)) { console.log(`PLAYER FAILED: ${failed} of ${lines}`); process.exit(1); }
+if (failed || lines < (only ? 22 : 36)) { console.log(`PLAYER FAILED: ${failed} of ${lines}`); process.exit(1); }
 console.log('PLAYER OK');

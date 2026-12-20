@@ -10,6 +10,8 @@ Cara memasang program dan addonnya ada di [README](../../README.id.md#mulai-cepa
 
 ## Langkah membuat karakter baru
 
+Ini langkah untuk karakter game. Karakter yang hanya berdiri dan memainkan klip, misalnya di halaman web, adalah [maskot](#maskot).
+
 1. Buat folder: `bonekit new hero` (dua kaki, tanpa wajah). Untuk wajah, senjata, efek, dan rantai lengkap, salin `characters/kirana`. Untuk empat kaki, salin `characters/oren`. Nama folder = nama karakter: huruf, angka, `_`, dan `-`, tanpa spasi.
 2. Gambar ulang `drawing.svg`. Tokoh menghadap **kanan**, pandangan tiga perempat.
 3. Isi `character.toml`: titik sendi di `[bones]`, telapak di `[legs]`, urutan tumpuk di `[parts]`, wajah bila ada.
@@ -17,6 +19,70 @@ Cara memasang program dan addonnya ada di [README](../../README.id.md#mulai-cepa
 5. Bila ada `error:`, baca file, nomor baris, dan nama bagiannya, betulkan, ulangi. Beberapa kesalahan bisa tampil sekaligus, dan file lama tidak disentuh selama masih ada kesalahan. `bonekit check hero` juga memberi [petunjuk](#kesalahan-dan-petunjuk).
 6. Lihat semua gerakannya sebagai gambar (lihat "Memeriksa"), lalu ubah pose. Semua gerakan sudah jalan dari pose bawaan jenis tubuh; pose sendiri membuatnya punya gaya.
 7. Serangan adalah yang paling perlu dibuat khusus: senjata, pose, dan efek tebasan (lihat "Serangan").
+
+## Maskot
+
+Maskot berdiri di suatu tempat dan memainkan klip: ia diam sambil bernapas, lalu melambai, bersorak, mengangguk, berbicara, atau melakukan apa pun yang Anda beri nama. Ia tidak berjalan, melompat, atau bertarung, dan tidak punya badan untuk fisika. Gunanya untuk halaman web, aplikasi, menu game, atau merek. Cara membuatnya:
+
+```sh
+bonekit new pip --mascot
+```
+
+Hasilnya seekor lobak kecil dengan wajah, empat gerakan, dan daun yang berayun. Satu baris di `character.toml` menjadikannya maskot. Tanpa baris itu, karakternya adalah karakter game:
+
+```toml
+[character]
+kind = "mascot"
+origin = [240, 700]
+shadow = [110, 13]
+```
+
+Gambar, sendi, bagian, wajah, rantai, dan efek sama dengan karakter lain. Yang berbeda:
+
+| | Di maskot |
+|---|---|
+| `body` | Boleh tidak ditulis. Kerangkanya lalu [buatan sendiri](#kerangka-sendiri): `root`, sebuah batang tubuh di atasnya, dan apa pun yang Anda mau |
+| `collision`, `jump_speed`, `gravity`, `dust` | Tidak ada |
+| `[legs]` | Hanya bila telapaknya harus tetap di tempat selagi badan menekuk: `bones`, `ball`, dan `bend`, tanpa angka langkah. Tanpa kaki, gambar sepatunya sebagai bagian di `root` |
+| Klip | `[idle]`, dan klip sendiri sebagai `[clip.nama]`. `[walk]`, `[land]`, `[attack]`, dan semua klip game lainnya ditolak |
+| Arah pandang | Boleh melihat ke orang yang melihatnya. Karakter game menghadap ke kanan |
+
+**Klipnya.** Napas, lirikan, dan kedipan sudah ada di `[idle]`; tulis di sana apa lagi yang ia lakukan selagi menunggu. Setiap gerakan lain adalah [klip sendiri](#klip-buatan-sendiri). Yang dibutuhkan klip yang bagus:
+
+- Mulai dan berakhir di pose saat maskot berdiri, sehingga ia keluar dari diamnya dan kembali tanpa sentakan. `fade_in` dan `fade_out` melembutkan sisanya.
+- Wajah mengerjakan separuhnya: alis, kelopak, `lid_bend = 1.0` untuk mata yang tertawa, dan mulut. Lengan saja tampak seperti rambu.
+- Ada yang memimpin dan ada yang mengikuti: kepala dulu, lalu lengan, lalu yang menggantung.
+- Ia meninggalkan tanah dengan `"root.pos"`. Bayangannya tetap di bawah.
+- Untuk berbicara, buka dan tutup `mouth` beberapa kali dalam satu atau dua detik. Mainkan lagi klipnya setiap kali selesai, selama ia berbicara.
+
+`bonekit look pip -o pip.png` memperlihatkan diamnya dan setiap klip satu kali.
+
+**Di halaman web.** Bangun maskotnya dengan `bonekit build pip -o site`, dan letakkan kedua file [pemutar](#memasang-di-halaman-web) di sampingnya. Halaman ini menampilkannya, dan setiap tombol memainkan satu klip:
+
+   ```html
+   <!DOCTYPE html>
+   <meta charset="utf-8">
+   <style>canvas { display: block; width: 100%; height: 70vh; }</style>
+   <canvas id="mascot"></canvas>
+   <button>wave</button> <button>cheer</button> <button>nod</button> <button>talk</button>
+   <script type="module">
+   	import { Stage } from './bonekit.js';
+   
+   	const canvas = document.querySelector('#mascot');
+   	const stage = await Stage.on(canvas);
+   	const pip = await stage.add('pip.bonekit');
+   	stage.onframe = () => { stage.view = { x: 0, y: -360, zoom: canvas.clientHeight / 900 }; };
+   
+   	for (const button of document.querySelectorAll('button')) button.onclick = () => pip.play(button.textContent);
+   	pip.addEventListener('clip_finished', (e) => console.log(`${e.detail} is over`));
+   </script>
+   ```
+
+`play("wave")` menjawab apakah klipnya dimainkan. Klip yang dimainkan saat klip lain berjalan menggantikannya. Sesudah selesai, maskot berdiri diam lagi dan mengirim `clip_finished`. `ownClips` memuat nama-namanya. `faceTowards(-1)`, `place(x, y)`, `size`, dan `stage.reducedMotion` bekerja seperti pada setiap karakter. Semua yang khusus game, misalnya `move()`, tidak melakukan apa-apa.
+
+**Di Godot** ia node yang sama dengan setiap karakter, `VectorCharacter`: `pip.play(&"wave")`, sinyal `clip_finished`, dan `own_clips()`. Ia berdiri di tempat Anda meletakkannya, tidak jatuh dan tidak menabrak apa pun, dan ikut bergerak bila node-nya Anda pindahkan.
+
+Maskot tidak mengikuti pointer, menanggapi klik, atau memilih klip berikutnya dengan sendirinya. Itu pekerjaan halaman atau game Anda, dengan `play()`.
 
 ## Isi folder
 
@@ -36,6 +102,7 @@ bonekit/
 
 ```sh
 bonekit new hero                                            # folder baru dari contoh terkecil
+bonekit new pip --mascot                                    # sama, untuk maskot
 bonekit check hero                                          # hanya mencari kesalahan dan kelalaian
 bonekit build hero -o mygame/characters                     # menulis mygame/characters/hero.bonekit
 bonekit build hero villain -o mygame/characters             # beberapa sekaligus
@@ -129,9 +196,9 @@ bonekit look jump.mp4 --from 0.3 --to 0.7 --moments 12 -o middle.png    # bagian
 
 ### Dengan agent AI
 
-Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat cara kerja, gaya gambar karakter contoh, dan lima topik untuk dicari: `drawing`, `data`, `movement`, dan `game`, yaitu bagian dari panduan ini dalam bahasa Inggris, serta `example`, kedua file milik Jalak. `bonekit look examples -o examples.png` menulis gambar lima karakter jadi, supaya ia melihat hasil yang diharapkan.
+Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat cara kerja, gaya gambar karakter contoh, dan enam topik untuk dicari: `drawing`, `data`, `movement`, `game`, dan `mascot`, yaitu bagian dari panduan ini dalam bahasa Inggris, serta `example`, kedua file milik Jalak. `bonekit look examples -o examples.png` menulis gambar lima karakter jadi, supaya ia melihat hasil yang diharapkan.
 
-`bonekit new` menaruh `AGENTS.md` di folder baru. Kebanyakan agent membaca file bernama itu dengan sendirinya, dan keempat barisnya mengarahkan mereka ke panduan. Build tidak membacanya; hapus saja bila tidak perlu.
+`bonekit new` menaruh `AGENTS.md` di folder baru. Kebanyakan agent membaca file bernama itu dengan sendirinya, dan beberapa barisnya mengarahkan mereka ke panduan. Di folder maskot tertulis juga bahwa ia maskot. Build tidak membacanya; hapus saja bila tidak perlu.
 
 **Menyambungkannya.** Agent yang mengenal Model Context Protocol bisa diberi lima alat sebagai gantinya: `guide`, `new`, `check`, `look`, dan `build`. Isinya sama dengan perintah bernama itu, dan `look` langsung menyerahkan gambarnya. [README](../../README.id.md#dengan-agent-ai) memuat apa yang ditulis untuk Claude Code dan opencode, dan `bonekit mcp --help` memuat bentuk yang dipakai banyak program lain.
 
@@ -157,7 +224,7 @@ Tanpa nama, atau dengan folder yang berisi beberapa karakter, ia mulai dengan ga
 
 ![Karakter di sebuah folder](../media/editor-start.webp)
 
-**Make a character**, di atasnya, membuat karakter baru dari kata-kata bila ada agent di komputer Anda: katakan siapa dia, beri nama, tekan *Make it*, lalu lihat. [Berbicara dengan agent Anda](#berbicara-dengan-agent-anda) menjelaskan apa itu agent.
+**Make a character**, di atasnya, membuat karakter baru dari kata-kata bila ada agent di komputer Anda: pilih untuk game atau sebagai [maskot](#maskot), katakan siapa dia, beri nama, tekan *Make it*, lalu lihat. [Berbicara dengan agent Anda](#berbicara-dengan-agent-anda) menjelaskan apa itu agent.
 
 Yang terakhir dibuka ada di depan, dengan tepi yang lebih terang. Di kiri ada folder yang pernah Anda pakai. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Tanda kuning di kiri atas karakter yang terbuka membawa Anda kembali. Folder karakter atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
 
@@ -389,6 +456,7 @@ Format [TOML](https://toml.io/en/v1.0.0). `#` untuk komentar. Titik ditulis `[x,
 `[character]`
 | Nama | Isi |
 |---|---|
+| `kind` | `"game"` bila tidak ditulis, atau `"mascot"` untuk [maskot](#maskot), yang membutuhkan lebih sedikit dari isi di bawah |
 | `body` wajib | `"two_legs"`, `"four_legs"`, atau `"own"` untuk [kerangka sendiri](#kerangka-sendiri) |
 | `origin` wajib | titik di tanah tepat di bawah tokoh |
 | `collision` wajib | lebar dan tinggi kotak tabrakan |
@@ -879,7 +947,7 @@ File karakter berukuran besar, 0,8 sampai 4,5 MB untuk contoh-contohnya, tetapi 
 | `stage.cast` | Karakter-karakternya, dari belakang ke depan |
 | `stage.paused`, `stage.close()` | Menahan semuanya; mengakhirinya dan menurunkan semua karakter |
 
-**Karakter** menerima perintah yang sama seperti [di Godot](#mengendalikan-dari-skrip-game), dengan ejaan JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `hitStop(seconds)`, `faceTowards(direction)`, dan `place(x, y)`. Yang bisa dibaca: `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips`, dan `size`, yang juga boleh diubah. `remove()` menurunkannya dari panggung.
+**Karakter** menerima perintah yang sama seperti [di Godot](#mengendalikan-dari-skrip-game), dengan ejaan JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `hitStop(seconds)`, `faceTowards(direction)`, dan `place(x, y)`. Yang bisa dibaca: `mascot`, `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips`, dan `size`, yang juga boleh diubah. `remove()` menurunkannya dari panggung.
 
 **Sinyal** menjadi event dengan nama yang sama: `hero.addEventListener('footstep', (e) => ...)`. `e.detail` berisi kaki, klip, atau apa yang kena.
 

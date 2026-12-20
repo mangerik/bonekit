@@ -68,6 +68,11 @@ pub fn is_action(clip: &str) -> bool {
     ACTIONS.contains(&clip) || HELD.contains(&clip) || strike_number(clip).is_some()
 }
 
+/// Names that a clip of one's own cannot have, because a game or the program uses them.
+pub fn is_reserved(name: &str) -> bool {
+    LOCOMOTION.contains(&name) || ACTIONS.contains(&name) || ["air", "hit"].contains(&name)
+}
+
 /// Something a clip can move. Values are kept as two numbers; those with `size` 1 use only the first.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Channel {

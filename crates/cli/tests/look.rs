@@ -9,8 +9,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// What is asked for, after `bonekit look characters/`, or after `bonekit look ` for a film.
-const LOOKS: [&str; 12] = [
+const LOOKS: [&str; 14] = [
     "_template",
+    "_mascot",
+    "_mascot --clip cheer --moments 6 --joints",
     "oren",
     "kirana",
     "gupala",

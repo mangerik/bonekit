@@ -55,6 +55,16 @@ Perintah untuk klip yang tidak ada di file tidak melakukan apa-apa dan menjawab 
 
 Runtime tidak mengenal dinding dan lantai. Di setiap tick ia mengatakan seberapa cepat karakter ingin bergerak. Game menggerakkannya dan menjawab dengan tempatnya, kecepatan yang tersisa, dan apakah ia berdiri di atas sesuatu. Sebelum jawaban pertama, karakter dianggap tidak berdiri.
 
+### Maskot
+
+File yang `kind`-nya `mascot` berisi karakter yang berdiri di suatu tempat dan memainkan klip. Nomor versi formatnya 2. Ia tidak punya angka untuk berjalan dan melompat, tidak punya gerak dasar selain `idle`, dan klip sekali jalannya hanya miliknya sendiri. Halaman ini berlaku untuknya, dengan perbedaan berikut:
+
+- Perintah `move`, `jump`, `attack`, `block`, `stun`, `hurt`, `defeat`, dan `revive` tidak melakukan apa-apa, dan yang punya jawaban menjawab tidak. `play`, `face`, `hit_stop`, `place`, `size`, dan `reduced_motion` bekerja seperti pada semua karakter.
+- Ia tidak meminta apa pun dari dunia. Sejak tick pertama ia dianggap berdiri, di tempat game meletakkannya, juga di udara. Bagian "Bergerak" dan "Langkah" tidak terjadi, dan bayangannya berada di kakinya.
+- Ia selalu bisa bertindak. State-nya `idle` atau nama klip yang sedang berjalan, dan satu-satunya sinyalnya `clip_finished`.
+
+Bila game memindahkannya, rantai dan telapaknya menyusul seperti pada karakter yang terbawa.
+
 ## Satu tick
 
 Dengan urutan ini:
@@ -411,7 +421,7 @@ Hal-hal yang dilakukan addon karena cara kerja Godot.
 
 ## Data uji
 
-`tests/runtime/` berisi satu file teks untuk setiap karakter contoh: apa yang diperintahkan game, apa jawaban dunia, dan apa hasil addon. Kirana, Gupala, dan Raka berkaki dua, Oren berkaki empat. Jalak dan Naga punya tubuh sendiri, `body = "own"`; Naga tidak punya kaki sama sekali. Kirana punya rangkaian tiga pukulan dan `facing_left`. Kirana dan Naga juga melewati seluruh [tangga](#tangga), setiap state terhadap setiap perintah.
+`tests/runtime/` berisi satu file teks untuk setiap karakter contoh: apa yang diperintahkan game, apa jawaban dunia, dan apa hasil addon. Kirana, Gupala, dan Raka berkaki dua, Oren berkaki empat. Jalak dan Naga punya tubuh sendiri, `body = "own"`; Naga tidak punya kaki sama sekali. Kirana punya rangkaian tiga pukulan dan `facing_left`. Kirana dan Naga juga melewati seluruh [tangga](#tangga), setiap state terhadap setiap perintah. `_mascot.txt` adalah [maskot](#maskot) dari templat, `characters/_mascot`, yang dibangun sendiri oleh skripnya.
 
 ### Susunan
 

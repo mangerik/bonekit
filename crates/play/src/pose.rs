@@ -343,6 +343,11 @@ impl Character {
         })
     }
 
+    /// It stands where it is put and plays clips. It does not walk, jump or fight.
+    pub fn is_mascot(&self) -> bool {
+        self.file.head.kind == "mascot"
+    }
+
     pub(crate) fn calm(&self) -> &[Clip] {
         self.calm.get_or_init(|| calm_clips(self))
     }

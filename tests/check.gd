@@ -31,8 +31,15 @@ func _run() -> void:
 	var files := OS.get_cmdline_user_args()
 	_expect(not files.is_empty(), "there are character files to check", "run tests/check.sh")
 	for path in files:
-		await _character(path, path.get_file().get_basename())
-		await _calm(path, path.get_file().get_basename())
+		var label := path.get_file().get_basename()
+		var read: VectorCharacter = load("res://addons/bonekit/character_file.gd").new().read(path)
+		var mascot := read.mascot
+		read.free()
+		if mascot:
+			await _mascot(path, label)
+			continue
+		await _character(path, label)
+		await _calm(path, label)
 	if files.size() > 1:
 		await _preview(files[0], files[1])
 	_fresh_project(files)
@@ -269,6 +276,70 @@ func _character(path: String, label: String) -> void:
 	_expect(area_wrong == 0, "%s: the hit area is on only between hit_started and hit_ended" % label, str(area_wrong))
 	var wanted: Array = [&"idle", &"walk", &"run", &"crouch", &"air", &"land", &"attack", &"block", &"stun", &"hurt", &"defeated", &"get_up"]
 	_expect(wanted.all(func(s): return seen.has(s)), "%s: reaches every state" % label, str(seen.keys()))
+	stage.free()
+	await physics_frame
+
+
+## A mascot stands where it is put, plays its clips and goes back to its idle, and takes no order of a game.
+func _mascot(path: String, label: String) -> void:
+	var stage := Node2D.new()
+	root.add_child(stage)
+	who = load("res://addons/bonekit/character_file.gd").new().read(path)
+	said.clear()
+	seen.clear()
+	for s in SOUNDS:
+		who.connect(s, func(): said.append(s))
+	who.clip_finished.connect(func(c): said.append("clip_finished " + c))
+	var home := Vector2(40, -300)     # in the air, and there is no floor
+	who.position = home
+	stage.add_child(who)
+	await _wait(2.0)
+	_expect(who.state() == &"idle" and who.position == home and who.can_act() and said.is_empty(), "%s: stands idle where it was put, without a floor" % label, "%s %s %s" % [who.state(), who.position, said])
+	_expect(["Dust", "Trail", "HitArea"].all(func(n): return not who.has_node(n)) and who.get_node("Shape").disabled, "%s: has nothing that only a game needs" % label, str(who.get_children()))
+	var clips := who.own_clips()
+	var wrong := []
+	for clip: StringName in clips:
+		said.clear()
+		var plays := who.play(clip)
+		await _tick()
+		var playing := who.state()
+		await _wait(_length(clip) + 0.5)
+		if not plays or playing != clip or said != ["clip_finished " + clip] or who.state() != &"idle":
+			wrong.append("%s %s %s" % [clip, playing, said])
+	_expect(clips.size() > 0 and wrong.is_empty(), "%s: plays %s by name and is idle again" % [label, ", ".join(clips)], str(wrong))
+	said.clear()
+	who.play(clips[0])
+	await _wait(0.1)
+	who.play(clips[1])
+	await _tick()
+	_expect(who.state() == clips[1] and said == ["clip_finished " + clips[0]], "%s: a clip takes the place of the one before" % label, "%s %s" % [who.state(), said])
+	await _wait(_length(clips[1]) + 0.5)
+	said.clear()
+	who.move(1.0, true)
+	who.jump()
+	who.block()
+	who.stun(1.0)
+	var no := [who.attack(), who.hurt(Vector2(300, -300)), who.play(&"dance")]
+	who.defeat()
+	who.revive()
+	await _wait(1.0)
+	_expect(no == [false, false, false] and said.is_empty() and who.state() == &"idle" and who.position == home and who.can_act() and not who.down, "%s: the orders of a game do nothing" % label, "%s %s %s %s" % [no, said, who.state(), who.position])
+	# Goes along with its node, turns, grows, and calms down.
+	who.position += Vector2(25, 0)
+	who.face_towards(-1.0)
+	who.size *= 2.0
+	await _wait(0.5)
+	_expect(who.facing() == -1.0 and who.rig.scale.is_equal_approx(Vector2(-who.size, who.size)) and who.position == home + Vector2(25, 0), "%s: can be moved, turned and resized" % label, "%s %s" % [who.rig.scale, who.position])
+	who.reduced_motion = true
+	await _wait(0.5)
+	var bones := who.get_node("Rig/Skel").find_children("*", "Bone2D", true, false)
+	var before := bones.map(func(b): return b.transform)
+	var lids := {}
+	for i in 240:
+		await _tick()
+		lids[who.lid] = true
+	var held := range(bones.size()).all(func(i): return bones[i].transform.is_equal_approx(before[i]))
+	_expect(held and lids.size() > 1 and who.play(clips[0]), "%s: with reduced motion it holds still, blinks, and still plays" % label, "%s %d" % [held, lids.size()])
 	stage.free()
 	await physics_frame
 
@@ -759,7 +830,7 @@ func _tick() -> void:
 					worst_at = "%s in %s at %d px/s" % [leg.name, who.state(), who.velocity.x]
 	_feet = fresh
 	# The physics server applies the switch at the end of the tick, so the state may trail the signal by one.
-	var on: bool = who.hit_area.monitoring
+	var on: bool = who.hit_area != null and who.hit_area.monitoring
 	var open := said.count("hit_started") > said.count("hit_ended")
 	if on != open and on != _open:
 		area_wrong += 1
@@ -814,9 +885,9 @@ func _fresh_project(paths: PackedStringArray) -> void:
 	FileAccess.open(folder + "/import.gd", FileAccess.WRITE).store_string(FileAccess.get_file_as_string("res://../tests/guest-import.txt"))
 	var i := _godot(["--path", folder, "--import"])
 	var shown := _godot(["--path", folder, "--fixed-fps", "60", "res://addons/bonekit/preview.tscn", "--", "--show"])
-	_expect(shown[0] == 0 and "get up" in shown[1] and not "ERROR" in shown[1], "the preview shows every move there and closes", shown[1])
+	_expect(shown[0] == 0 and ("get up" in shown[1] or "talk" in shown[1]) and not "ERROR" in shown[1], "the preview shows every move there and closes", shown[1])
 	var r := _godot(["--path", folder, "--fixed-fps", "60", "-s", "import.gd"])
-	_expect(r[1].count("GUEST OK") == paths.size() and not "SCRIPT ERROR" in r[1], "a fresh empty project imports the character files, which walk and strike there", i[1] + r[1])
+	_expect(r[1].count("GUEST OK") == paths.size() and not "SCRIPT ERROR" in r[1], "a fresh empty project imports the character files, which walk and strike there, or play a clip", i[1] + r[1])
 	_games(folder)
 	_wipe(folder)
 

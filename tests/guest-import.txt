@@ -1,5 +1,5 @@
 extends SceneTree
-# Every imported character file walks and strikes. Only the script interface is used.
+# Every imported character file walks and strikes, and a mascot plays a clip. Only the script interface is used.
 
 
 func _initialize() -> void:
@@ -13,6 +13,12 @@ func _initialize() -> void:
 			continue
 		var who = load("res://characters/" + id).instantiate()
 		root.add_child(who)
+		if who.mascot:
+			var plays: bool = who.play(who.own_clips()[0])
+			await physics_frame
+			print("GUEST OK" if plays and who.state() == who.own_clips()[0] else "GUEST BAD %s %s" % [id, who.state()])
+			who.free()
+			continue
 		who.move(1.0)
 		for i in 60:
 			await physics_frame

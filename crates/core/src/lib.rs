@@ -16,7 +16,8 @@ use std::path::Path;
 use problem::{Log, Source};
 use toml::de::DeTable;
 
-pub use new::{TEMPLATE, make_folder};
+pub use clips::is_reserved;
+pub use new::{MASCOT, TEMPLATE, make_folder};
 pub use problem::Problem;
 
 /// A finished character file and what went into it.

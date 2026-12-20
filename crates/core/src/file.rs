@@ -4,11 +4,13 @@ use serde::Serialize;
 
 use crate::clips::Kind;
 use crate::mesh::Mesh;
-use crate::rig::{Built, Role, Skin, Step, lid_name, mask_name};
+use crate::rig::{Built, Made, Role, Skin, Step, lid_name, mask_name};
 use crate::svg::Point;
 
 pub const MAGIC: &[u8; 8] = b"BONEKIT\0";
 pub const VERSION: u32 = 1;
+/// A mascot has no numbers for a game. Who reads only version 1 expects them, and has to refuse it.
+pub const MASCOT: u32 = 2;
 
 /// Where numbers lie in the binary block: first byte and how many values.
 type Slice = [usize; 2];
@@ -16,11 +18,17 @@ type Slice = [usize; 2];
 #[derive(Serialize)]
 struct Header<'b> {
     name: &'b str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kind: Option<&'static str>,
     size: f64,
-    jump_speed: f64,
-    gravity: f64,
-    walk_speed: f64,
-    run_speed: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    jump_speed: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gravity: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    walk_speed: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    run_speed: Option<f64>,
     collision: Point,
     shadow: Shadow,
     atlas: Atlas,
@@ -34,9 +42,11 @@ struct Header<'b> {
     dust: Option<&'b str>,
     legs: Vec<Leg<'b>>,
     chains: Vec<Chain<'b>>,
-    gaits: Gaits,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gaits: Option<Gaits>,
     channels: Vec<Channel<'b>>,
-    lower: &'b [String],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lower: Option<&'b [String]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     facing_left: Option<FacingLeft<'b>>,
     clips: Vec<Clip<'b>>,
@@ -170,8 +180,10 @@ struct Leg<'b> {
     bones: &'b [String; 3],
     ball: Point,
     bend: f64,
-    walk: &'b Step,
-    run: &'b Step,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    walk: Option<&'b Step>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    run: Option<&'b Step>,
 }
 
 #[derive(Serialize)]
@@ -335,19 +347,23 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
     let (width, height, pixels) = b.atlas.pixels();
     let atlas = [width as f64, height as f64];
     let joint = |name: &str| b.bones.iter().find(|x| x.name == name).map(|x| x.at);
-    let gait = |i: usize| Gait {
-        stride: b.gaits[i].stride,
-        cycle: b.gaits[i].cycle,
-        duty: b.gaits[i].duty,
-        loops: b.gaits[i].loops,
+    let gait = |(g, _): &(crate::clips::Gait, f64)| Gait {
+        stride: g.stride,
+        cycle: g.cycle,
+        duty: g.duty,
+        loops: g.loops,
     };
+    let mascot = b.character.kind == Made::Mascot;
+    // Only in the file of a character for a game.
+    let game = (!mascot).then_some(());
     let header = Header {
         name,
+        kind: mascot.then_some("mascot"),
         size: b.character.size,
-        jump_speed: b.character.jump_speed,
-        gravity: b.character.gravity,
-        walk_speed: b.walk_speed,
-        run_speed: b.run_speed,
+        jump_speed: game.map(|()| b.character.jump_speed),
+        gravity: game.map(|()| b.character.gravity),
+        walk_speed: b.gaits.as_ref().map(|g| g[0].1),
+        run_speed: b.gaits.as_ref().map(|g| g[1].1),
         collision: b.character.collision,
         shadow: Shadow {
             half: b.character.shadow,
@@ -449,8 +465,8 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
                 bones: &l.bones,
                 ball: from(l.ball, origin),
                 bend: l.bend,
-                walk: &l.walk,
-                run: &l.run,
+                walk: game.map(|()| &l.walk),
+                run: game.map(|()| &l.run),
             })
             .collect(),
         chains: b
@@ -466,10 +482,10 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
                 limit: c.limit,
             })
             .collect(),
-        gaits: Gaits {
-            walk: gait(0),
-            run: gait(1),
-        },
+        gaits: b.gaits.as_ref().map(|[walk, run]| Gaits {
+            walk: gait(walk),
+            run: gait(run),
+        }),
         channels: b
             .channels
             .iter()
@@ -484,7 +500,7 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
                 },
             })
             .collect(),
-        lower: &b.lower,
+        lower: game.map(|()| &b.lower[..]),
         facing_left: (!b.sides.bones.is_empty() || !b.sides.parts.is_empty()).then_some(
             FacingLeft {
                 bones: &b.sides.bones,
@@ -532,7 +548,7 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
     let mut json = serde_json::to_vec(&header).expect("plain data");
     json.resize(json.len().next_multiple_of(4), b' ');
     let mut out = MAGIC.to_vec();
-    out.extend(VERSION.to_le_bytes());
+    out.extend(if mascot { MASCOT } else { VERSION }.to_le_bytes());
     out.extend((json.len() as u32).to_le_bytes());
     out.extend(json);
     out.extend(block.0);

@@ -65,6 +65,8 @@ func _initialize() -> void:
 func _scenes(c: VectorCharacter, id: String) -> Array:
 	var long := func(clip: String) -> int: return ceili((c.get_node("AnimationPlayer") as AnimationPlayer).get_animation(clip).length * 60.0)
 	var own := c.own_clips()
+	if c.mascot:
+		return _mascot_scenes(c, own, long)
 	var run := func(part: float) -> float: return part * c.walk_speed / c.run_speed     # this part of the walk, asked for as a run
 	var hit: Array = c.actions.attack.active
 	var during := floori(hit[0] * 60.0) + 12     # inside the active part of an attack asked for at tick 10
@@ -115,6 +117,26 @@ func _scenes(c: VectorCharacter, id: String) -> Array:
 				for i in first[a].size():
 					orders.append([3 + i] + first[a][i])
 				list.append({name = "from %s to %s" % [a, b[0]], ticks = 70, see = 24, orders = orders + [[20] + b]})
+	return list
+
+
+## A mascot stands in the air as well as on a floor, plays its clips, and takes none of the orders of a game.
+func _mascot_scenes(c: VectorCharacter, own: Array, long: Callable) -> Array:
+	var first: String = own[0]
+	var last: int = long.call(first)
+	var list := [
+		{name = "stand", ticks = 320, orders = []},
+		{name = "one after the other", ticks = 30 * own.size() + 150, orders = range(own.size()).map(func(i): return [5 + 30 * i, "play", own[i]])},
+		{name = "orders of a game", ticks = 260, orders = [[5, "move", 1.0, "run"], [20, "jump"], [25, "attack"], [30, "block"], [40, "stun", 0.5], [50, "hurt", 300.0, -200.0],
+			[60, "defeat"], [70, "revive"], [80, "play", "walk"], [90, "play", first], [95, "attack"], [100, "hurt", 0.0, 0.0], [105, "block", "off"]]},
+		{name = "left", ticks = 200, orders = [[5, "face", -1.0], [30, "play", first], [60, "face", 1.0]]},
+		{name = "placed", ticks = 260, orders = [[10, "place", 0.0, -300.0], [60, "place", 12.0, -300.0], [100, "place", 900.0, 40.0], [110, "play", first]]},
+		{name = "size", ticks = 160, orders = [[5, "size", c.size * 1.5], [20, "play", first], [60, "size", c.size * 0.5]]},
+		{name = "hit stop", ticks = last + 60, orders = [[5, "play", first], [20, "hit_stop", 0.3]]},
+		{name = "reduced motion", ticks = 2 * last + 60, orders = [[1, "calm", 1], [20, "play", first], [last + 30, "play", first], [last + 50, "calm", 0]]},
+	]
+	for clip: String in own:
+		list.append({name = "own " + clip, ticks = 2 * long.call(clip) + 60, orders = [[5, "play", clip], [10, "play", clip], [long.call(clip) + 20, "play", clip]], answers = {"clip_finished" = ["play", clip]}})
 	return list
 
 
@@ -303,7 +325,7 @@ func _look() -> void:
 	out.append("rig %s" % _v(who.rig.scale / who.size))
 	var shadow: Node2D = who.get_node("Shadow")
 	out.append("shadow %s %s %s" % [_n(shadow.position.y), _n(shadow.scale.x), _n(shadow.modulate.a)])
-	if (who.get_node("Trail") as CPUParticles2D).emitting:
+	if not who.mascot and (who.get_node("Trail") as CPUParticles2D).emitting:
 		out.append("trail")
 	if who._hit_phase == 1:
 		var shape: CollisionShape2D = who.hit_area.get_node("Shape")

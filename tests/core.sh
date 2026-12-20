@@ -19,11 +19,12 @@ OUT=$TOP/godot/addons/bonekit/core tools/build-core.sh || fail "no library"
 godot --import >$TOP/log 2>&1 || { cat $TOP/log; fail "Godot does not import the project"; }
 grep "ERROR" $TOP/log && fail "Godot does not import the project"
 [ "$1" = build ] && exit 0
-godot -s ../tests/core.gd -- "$PWD/tests/runtime" "$PWD"/godot/characters/*.bonekit >$TOP/log 2>&1
+cargo build -q --release --locked -p bonekit-cli && target/release/bonekit build characters/_mascot -o $TOP/_mascot.bonekit >/dev/null || fail "characters/_mascot does not build"
+godot -s ../tests/core.gd -- "$PWD/tests/runtime" "$PWD"/godot/characters/*.bonekit "$PWD/$TOP/_mascot.bonekit" >$TOP/log 2>&1
 result=$?
 grep -v "^Godot Engine\|^Initialize\|^$" $TOP/log
 [ $result = 0 ] && ! grep -q "ERROR" $TOP/log || fail "the Rust core does something else than the runtime in GDScript"
-BONEKIT_RUNTIME=rust godot -s ../tests/check.gd -- "$PWD"/godot/characters/*.bonekit >$TOP/log 2>&1
+BONEKIT_RUNTIME=rust godot -s ../tests/check.gd -- "$PWD"/godot/characters/*.bonekit "$PWD/$TOP/_mascot.bonekit" >$TOP/log 2>&1
 result=$?
 grep -E "^FAIL|^      |ERROR|^ALL OK" $TOP/log
 [ $result = 0 ] && ! grep -q "ERROR" $TOP/log || fail "a check of tests/check.gd"

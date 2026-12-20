@@ -8,12 +8,19 @@ type Slice = [usize; 2];
 #[derive(Deserialize)]
 pub struct Head {
     pub name: String,
+    /// "mascot", or nothing for a character of a game. A mascot has none of the numbers for walking and jumping.
+    #[serde(default)]
+    pub kind: String,
     /// Of the drawing in the world.
     pub size: f64,
     /// Px per second at that size.
+    #[serde(default)]
     pub walk_speed: f64,
+    #[serde(default)]
     pub run_speed: f64,
+    #[serde(default)]
     pub jump_speed: f64,
+    #[serde(default)]
     pub gravity: f64,
     /// A whole SVG document.
     pub dust: Option<String>,
@@ -27,8 +34,10 @@ pub struct Head {
     pub effects: Vec<Effect>,
     pub legs: Vec<Leg>,
     pub chains: Vec<Chain>,
+    #[serde(default)]
     pub gaits: Gaits,
     pub channels: Vec<Channel>,
+    #[serde(default)]
     pub lower: Vec<String>,
     pub clips: Vec<ClipHead>,
     #[serde(default)]
@@ -152,11 +161,13 @@ pub struct Leg {
     pub bones: [String; 3],
     pub ball: Pair,
     pub bend: f64,
+    #[serde(default)]
     pub walk: Step,
+    #[serde(default)]
     pub run: Step,
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize, Clone, Copy, Default)]
 pub struct Step {
     pub phase: f64,
     pub lift: f64,
@@ -176,7 +187,7 @@ pub struct Chain {
     pub limit: f64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 pub struct Gaits {
     pub walk: Gait,
     pub run: Gait,
@@ -189,6 +200,18 @@ pub struct Gait {
     pub duty: f64,
     /// Cycles in one round of the clip.
     pub loops: f64,
+}
+
+/// For a mascot, which takes no steps: numbers by which one can divide.
+impl Default for Gait {
+    fn default() -> Gait {
+        Gait {
+            stride: 1.0,
+            cycle: 1.0,
+            duty: 0.5,
+            loops: 1.0,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -269,9 +292,9 @@ impl File {
             return Err("is not a Bonekit character file".into());
         }
         let version = number(8).ok_or(DAMAGED)?;
-        if version != 1 {
+        if !(1..=2).contains(&version) {
             return Err(format!(
-                "has format version {version}, this program reads version 1"
+                "has format version {version}, this program reads versions 1 and 2"
             ));
         }
         let start = number(12).ok_or(DAMAGED)? as usize + 16;

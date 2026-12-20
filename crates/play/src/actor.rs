@@ -9,6 +9,8 @@
 //! 4. [`Actor::signal`] tells what happened since it was last asked, one thing at a time. Any order may be given in
 //!    between.
 //! 5. [`Actor::pose`] gives the pose of this tick.
+//!
+//! A mascot stands where it is put: its [`Actor::tick`] asks nothing of the world, and the orders of a game do nothing.
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -234,6 +236,9 @@ impl Actor {
 
     /// Keeps moving this way until the next call. -1 is left, 1 is right, parts of 1 are slower, 0 stops.
     pub fn go(&mut self, direction: f64, run: bool) {
+        if self.c.is_mascot() {
+            return;
+        }
         self.direction = direction.clamp(-1.0, 1.0);
         self.running = run;
     }
@@ -273,12 +278,12 @@ impl Actor {
 
     /// Holds its guard up until `block(false)`.
     pub fn block(&mut self, on: bool) {
-        self.guard = on && self.action("block").is_some();
+        self.guard = on && self.action("block").is_some() && !self.c.is_mascot();
     }
 
     /// Reels for this long and cannot act. A second stun never shortens the first.
     pub fn stun(&mut self, seconds: f64) {
-        if self.down || self.action("stun").is_none() {
+        if self.down || self.action("stun").is_none() || self.c.is_mascot() {
             return;
         }
         self.jumping = false;
@@ -288,7 +293,7 @@ impl Actor {
 
     /// Recoils, with a knockback in px per second. False if it does not hurt: defeated or blocked.
     pub fn hurt(&mut self, push: Vec2) -> bool {
-        if self.down {
+        if self.down || self.c.is_mascot() {
             return false;
         }
         if self.blocking() && push.x * self.facing <= 0.0 {
@@ -305,7 +310,7 @@ impl Actor {
 
     /// Falls down and stays there. In the air it first drops to the ground.
     pub fn defeat(&mut self) {
-        if self.down {
+        if self.down || self.c.is_mascot() {
             return;
         }
         self.down = true;
@@ -510,7 +515,7 @@ impl Actor {
 
     // --- a tick --------------------------------------------------------------
 
-    /// How fast it wants to move in px per second, or None while a hit stop holds it.
+    /// How fast it wants to move in px per second, or None while a hit stop holds it, and for a mascot.
     pub fn tick(&mut self, dt: f64) -> Option<Vec2> {
         self.settle();
         // Those that a game does not ask for shall not pile up.
@@ -525,6 +530,14 @@ impl Actor {
         self.frozen = self.freeze > 0.0;
         if self.frozen {
             self.freeze -= dt;
+            return None;
+        }
+        if self.c.is_mascot() {
+            self.arrive(Place {
+                at: self.place.at,
+                speed: Vec2::ZERO,
+                floor: true,
+            });
             return None;
         }
         if self.stun > 0.0 {
@@ -627,7 +640,9 @@ impl Actor {
         if place.floor {
             self.floor_y = place.at.y;
         }
-        self.take_steps(walk, run);
+        if !self.c.is_mascot() {
+            self.take_steps(walk, run);
+        }
         let want = if self.can_act() { self.direction } else { 0.0 };
         let fast = fabs(place.speed.x);
         self.moving = self.grounded

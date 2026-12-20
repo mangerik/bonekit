@@ -440,6 +440,8 @@ export class Character extends EventTarget {
 	}
 
 	get name() { return this.kind.name; }
+	/** Stands where it was placed and only plays clips: the orders of a game do nothing. */
+	get mascot() { return this.kind.mascot; }
 
 	/** Keeps moving: `direction` from -1, left, to 1, right. 0 stops. */
 	move(direction, run = false) { this.#wasm.bk_move(this.#at, direction, run); }
@@ -452,7 +454,7 @@ export class Character extends EventTarget {
 	hurt(x = 0, y = 0) { return !!this.#wasm.bk_hurt(this.#at, x, y); }
 	defeat() { this.#wasm.bk_defeat(this.#at); }
 	revive() { this.#wasm.bk_revive(this.#at); }
-	/** Plays one of `ownClips`. False if it cannot now. */
+	/** Plays one of `ownClips`, and then stands idle again. False if it cannot now. */
 	play(clip) {
 		const at = this.kind.clips.findIndex((c) => c.name === clip);
 		return at >= 0 && !!this.#wasm.bk_play(this.#at, at);

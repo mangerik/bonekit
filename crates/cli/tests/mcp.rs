@@ -332,6 +332,7 @@ fn a_character_is_made_with_the_five_tools_alone() {
             Some("movement"),
             Some("game"),
             Some("example"),
+            Some("mascot"),
         ] {
             let arguments = topic.map_or(json!({}), |t| json!({ "topic": t }));
             let words: Vec<&str> = ["guide"].into_iter().chain(topic).collect();
@@ -343,6 +344,10 @@ fn a_character_is_made_with_the_five_tools_alone() {
             "{text}"
         );
         assert!(!talk.call("new", json!({ "folder": folder })).0);
+        let pip = folder.replace("hero", "pip");
+        assert!(talk.call("new", json!({ "folder": pip, "mascot": true })).0);
+        let data = std::fs::read_to_string(project.join(&pip).join("character.toml")).unwrap();
+        assert!(data.contains("kind = \"mascot\""));
 
         let (ok, text, result) = talk.call("check", json!({ "folder": folder }));
         assert!(ok);

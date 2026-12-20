@@ -1,4 +1,4 @@
-# Format file karakter Bonekit, versi 1
+# Format file karakter Bonekit, versi 1 dan 2
 
 | | |
 |---|---|
@@ -20,7 +20,7 @@ Semua angka biner memakai urutan little-endian.
 | Byte | Isi |
 |---|---|
 | 0 sampai 7 | `BONEKIT` diikuti satu byte nol |
-| 8 sampai 11 | Nomor versi format, u32. Sekarang 1 |
+| 8 sampai 11 | Nomor versi format, u32. 1 untuk karakter game, 2 untuk [maskot](#maskot) |
 | 12 sampai 15 | Panjang keterangan dalam byte, u32. Selalu kelipatan 4 |
 | 16 dan seterusnya | Keterangan: satu objek JSON dalam UTF-8, ditambah spasi sampai panjangnya pas |
 | Sesudah keterangan | Blok angka, sampai akhir file |
@@ -45,6 +45,7 @@ Angka yang jumlahnya banyak disimpan di blok angka. Keterangan menunjuknya denga
 | Nama | Isi |
 |---|---|
 | `name` | Nama karakter, dari nama foldernya |
+| `kind` | `"mascot"` untuk [maskot](#maskot). Di file karakter game nama ini tidak ada |
 | `size` | Ukuran di dunia game |
 | `walk_speed`, `run_speed` | Kecepatan pada ukuran itu: `stride / (duty x cycle) x size` |
 | `jump_speed`, `gravity` | Kekuatan lompat, dan pengali gravitasi |
@@ -64,6 +65,17 @@ Angka yang jumlahnya banyak disimpan di blok angka. Keterangan menunjuknya denga
 | `lower` | Nama saluran yang tetap mengikuti langkah ketika klip sekali jalan dimainkan sambil bergerak |
 | `facing_left` | Hanya bila ada: apa yang bertukar peran saat karakter menghadap kiri, di atas gambar yang dicerminkan. `bones`: pasangan tulang yang saling bertukar gerak (geseran dari keadaan diam, sudut, dan skala). `parts`: pasangan `[bagian, pengganti]`; pengganti digambar setiap kali bagian itu seharusnya tampil, dan `null` berarti bagian itu disembunyikan. Pembaca yang mengabaikannya hanya mencerminkan gambar, karena saluran `show` milik pengganti bernilai 0 saat diam |
 | `clips` | Daftar klip |
+
+### Maskot
+
+Maskot hanya berdiri dan memainkan klip. Filenya bernomor versi 2, karena sebagian nama yang selalu ada di versi 1 tidak ditulis, dan pembaca versi 1 membutuhkannya. File karakter game tetap bernomor versi 1 dan tidak berubah satu byte pun. Di file maskot:
+
+- `kind` berisi `"mascot"`.
+- Tidak ada `jump_speed`, `gravity`, `walk_speed`, `run_speed`, `gaits`, `lower`, dan `dust`, dan kaki di `legs` tidak punya `walk` dan `run`.
+- `collision` adalah lebar dan tinggi seluruh gambarnya. Tidak ada yang menabraknya; angka ini hanya memberi tahu ukurannya.
+- `clips` berisi `idle` dan klip miliknya sendiri, yang semuanya punya `action` tanpa `active` dan `hit`.
+
+Selebihnya sama dengan versi 1. Perilakunya ada di [runtime-spec.md](id/runtime-spec.md#maskot).
 
 ### Warna: `atlas`
 

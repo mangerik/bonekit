@@ -18,6 +18,30 @@ get_up 0.38: reaches 3 lower than standing, foot ln 11 up
 block 0.06: 6 above the ground, foot ln 10 up
 stun 0.60: on the ground
 
+[_mascot] 5e4954697357aafe
+_mascot. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 706.
+as drawn: on the ground
+idle 2.00: on the ground
+wave 0.72: on the ground
+cheer 0.64: 60 above the ground
+nod 0.40: on the ground
+talk 0.80: on the ground
+
+[_mascot --clip cheer --moments 6 --joints] a76b93f05e8af5ed
+_mascot. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 706.
+cheer 0.00: on the ground
+  root [240, 700]  body [240, 650]  head [241, 441]  leaf_l1 [241, 192]  leaf_l2 [198, 120]  leaf_r1 [247, 192]  leaf_r2 [290, 131]  arm_l1 [185, 477]  arm_l2 [165, 537]  arm_r1 [297, 477]  arm_r2 [316, 538]
+cheer 0.32: 61 above the ground
+  root [240, 639]  body [240, 585]  head [242, 354]  leaf_l1 [226, 80]  leaf_l2 [161, 29]  leaf_r1 [232, 79]  leaf_r2 [289, 32]  arm_l1 [190, 393]  arm_l2 [152, 338]  arm_r1 [294, 394]  arm_r2 [332, 341]
+cheer 0.64: 60 above the ground
+  root [240, 640]  body [240, 592]  head [243, 379]  leaf_l1 [247, 125]  leaf_l2 [206, 51]  leaf_r1 [253, 125]  leaf_r2 [272, 52]  arm_l1 [187, 415]  arm_l2 [149, 362]  arm_r1 [298, 416]  arm_r2 [337, 365]
+cheer 0.96: on the ground
+  root [240, 700]  body [240, 653]  head [243, 435]  leaf_l1 [246, 176]  leaf_l2 [182, 122]  leaf_r1 [252, 176]  leaf_r2 [315, 136]  arm_l1 [188, 472]  arm_l2 [146, 423]  arm_r1 [297, 473]  arm_r2 [341, 426]
+cheer 1.28: on the ground
+  root [240, 700]  body [240, 655]  head [243, 445]  leaf_l1 [235, 195]  leaf_l2 [185, 128]  leaf_r1 [241, 195]  leaf_r2 [271, 126]  arm_l1 [187, 481]  arm_l2 [144, 433]  arm_r1 [298, 482]  arm_r2 [342, 435]
+cheer 1.60: on the ground
+  root [240, 700]  body [240, 654]  head [242, 442]  leaf_l1 [222, 190]  leaf_l2 [186, 113]  leaf_r1 [228, 190]  leaf_r2 [274, 130]  arm_l1 [186, 477]  arm_l2 [163, 538]  arm_r1 [298, 479]  arm_r2 [319, 539]
+
 [oren] d95292da9f87b7b4
 oren. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 712.
 as drawn: on the ground, hidden: mouth_ouch
