@@ -27,6 +27,8 @@ use crate::agents::Agent;
 const PATIENCE: Duration = Duration::from_millis(1500);
 /// Kept of what an agent writes beside the protocol, to say why it ended.
 const LAST_WORDS: usize = 4000;
+/// How long its end waits for what it still says beside the protocol. Something that it has started may keep that open.
+const LAST_BREATH: Duration = Duration::from_secs(1);
 
 /// What comes from the agent.
 pub enum Got {
@@ -83,6 +85,7 @@ impl Wire {
             }
         });
         let (post, inbox) = channel();
+        let (silent, silence) = channel::<()>();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let output = BufReader::new(output.expect("it was asked for"));
@@ -95,6 +98,8 @@ impl Wire {
                     ctx.request_repaint();
                 }
             }
+            // Why it ended comes another way, and may come a little later.
+            let _ = silence.recv_timeout(LAST_BREATH);
             let _ = post.send(Got::Over);
             ctx.request_repaint();
         });
@@ -108,6 +113,7 @@ impl Wire {
                 let old = keep.len().saturating_sub(LAST_WORDS);
                 keep.drain(..old);
             }
+            drop(silent);
         });
         Ok(Wire {
             child: Some(child),
@@ -637,6 +643,28 @@ pub fn answer(id: &Value, options: &Value, allow: bool) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn hears_the_last_words_before_the_end() {
+        // It closes its mouth first and says why only then, as a system under load may deliver it.
+        let agent = Agent {
+            id: String::new(),
+            name: String::new(),
+            program: "/bin/sh".into(),
+            arguments: ["-c", "exec 1>&-; sleep 0.2; echo no more credit >&2"]
+                .map(String::from)
+                .into(),
+            sign_in: String::new(),
+        };
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let folder = std::env::temp_dir();
+        let ctx = egui::Context::default();
+        let wire = Wire::start(&agent, &folder, path, false, &ctx).unwrap();
+        let got = wire.inbox.recv_timeout(Duration::from_secs(20));
+        assert!(matches!(got, Ok(Got::Over)));
+        assert_eq!(wire.last_words(), "no more credit");
+    }
 
     #[test]
     fn finds_the_lines_of_a_change() {
