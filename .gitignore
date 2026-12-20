@@ -1,6 +1,7 @@
 .godot/
 .DS_Store
 ._*
+/promotion/
 godot/demo/lelembut_original/
 # The Rust core for Godot, built by tools/build-core.sh.
 godot/addons/bonekit/core/
