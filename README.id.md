@@ -220,6 +220,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 |---|---|
 | `characters/` | Sumber karakter contoh: `drawing.svg` dan `character.toml`. `_template` adalah yang disalin `bonekit new` |
 | `crates/` | Programnya dalam Rust: `core` (pustaka, dan gerak bawaan tiap jenis tubuh), `cli`, dan `play`, runtime tanpa engine: di dalam game ia melakukan apa yang dilakukan addon di Godot. `web` adalah pemutar untuk halaman web, dibangun oleh `tools/build-player.sh` |
+| `crates/godot/` | `play` sebagai pustaka untuk Godot, bagi game yang ingin menghemat waktu. `tools/build-core.sh` membangunnya, dan [panduan](docs/id/guide.md#inti-rust-untuk-banyak-karakter-atau-perangkat-yang-lambat) menjelaskan kapan itu berguna. Workspace Cargo tersendiri |
 | `crates/hints/` | Yang ditunjuk `bonekit check` di samping kesalahan. Editor mengatakan hal yang sama |
 | `editor/` | Editor, juga dalam Rust. Punya workspace Cargo sendiri, lihat [docs/editor-design.md](docs/editor-design.md) |
 | `godot/` | Proyek Godot berisi addon, demo, dan karakter hasil build |

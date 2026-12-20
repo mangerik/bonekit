@@ -714,6 +714,36 @@ Nothing has to be written in `character.toml`. Let the player choose it in the s
 
 It saves a tenth to a quarter of the time the script and the animation take, see [pengukuran.md](pengukuran.md#gerak-minimal) (Indonesian). Drawing costs the same. The first switch takes about 5 ms per kind of character.
 
+### The Rust core, for many characters or slow devices
+
+The addon has two runtimes that do the same. The one in GDScript is always there and needs nothing. The **Rust core** takes well under half of its time with several characters, but it is a library for each platform, which you build yourself and which makes the game larger. Your game does not change: the same functions, the same signals, the same nodes.
+
+**Use it when** several characters are in view at once, when the game shall reach 120 pictures per second on a phone, or when a slow device does not hold 60. **Leave it out** with one or two characters at 60, in games for the web alone, and when the size of the download counts more. Measure first: a game that waits for the graphics card gains nothing.
+
+1. Build it in a copy of the Bonekit repository, with [Rust](https://rustup.rs) 1.94 or newer. Name the platforms of your game, and always the computer you work on, or Godot complains at every start:
+
+   ```sh
+   tools/build-core.sh                          # for this computer
+   tools/build-core.sh macos android-arm64      # for these two
+   ```
+
+2. Copy `godot/addons/bonekit/` into your project, now with the folder `core/` in it, and start Godot anew. Everything else happens by itself.
+3. `hero.runtime()` says which one plays: `rust` or `gdscript`.
+
+Where the library is missing, as on the web, the runtime in GDScript plays. The project setting `bonekit/runtime` decides it for all characters: `auto`, `gdscript` or `rust`. `rust` complains in the log when the library is not there.
+
+| Platform | Name for the script | Needs |
+|---|---|---|
+| macOS | `macos` | Both kinds of processor: `rustup target add aarch64-apple-darwin x86_64-apple-darwin` |
+| Linux | `linux-x86_64`, `linux-arm64` | Runs where the C library is as new as at the place of building, at least glibc 2.34 |
+| Windows | `windows-x86_64` | Visual Studio Build Tools on Windows, or MinGW elsewhere. Built, but not tried yet |
+| Android, 64 bit | `android-arm64` | `rustup target add aarch64-linux-android` and the Android NDK in `ANDROID_NDK_HOME` |
+| Web, iOS, Android 32 bit | | Not there. GDScript plays |
+
+One difference: the core works out a pose without looking at the nodes. If a script of yours scales or moves a bone that no clip moves, hair, legs and face do not follow that. With the runtime in GDScript they do.
+
+The library contains [godot-rust](https://github.com/godot-rust/gdext), which is under the MPL 2.0. If you give your game to others, say so in its credits and link to the source. Sizes, numbers and how both are held alike are in [gdextension.md](gdextension.md) (Indonesian).
+
 ### An example to copy
 
 The scene: a `Node2D` called Player with the script `player.gd`, a `Node2D` called Enemy with the script `enemy.gd`. Each has one child called `Hero`, which is the character scene. The floor is in layer 1.

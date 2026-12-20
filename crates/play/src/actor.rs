@@ -64,6 +64,21 @@ pub struct Place {
     pub floor: bool,
 }
 
+/// How it stands in the world, as of the last tick or order.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Standing {
+    pub moving: bool,
+    /// In the crouch before a jump.
+    pub jumping: bool,
+    pub grounded: bool,
+    /// The landing is over.
+    pub settled: bool,
+    pub down: bool,
+    /// Seconds on the ground and in the air. One of them is 0.
+    pub landed_for: f64,
+    pub airborne_for: f64,
+}
+
 /// A one-shot clip over the basic movement.
 struct Layer {
     clip: usize,
@@ -337,6 +352,11 @@ impl Actor {
         self.place.at = at;
     }
 
+    /// The world, or a game, gave it another speed in px per second.
+    pub fn set_speed(&mut self, speed: Vec2) {
+        self.place.speed = speed;
+    }
+
     /// Something whose middle is at `x` in the world lies in the hit area. Hits it once for each attack.
     pub fn touched(&mut self, target: u32, x: f64) {
         if self.strike != Strike::Hits || self.struck.contains(&target) {
@@ -366,6 +386,28 @@ impl Actor {
     /// Defeated, until it has got up again.
     pub fn is_down(&self) -> bool {
         self.down
+    }
+
+    /// The next tick only lets the time of a hit stop pass.
+    pub fn is_held(&self) -> bool {
+        self.freeze > 0.0
+    }
+
+    pub fn standing(&self) -> Standing {
+        Standing {
+            moving: self.moving,
+            jumping: self.jumping,
+            grounded: self.grounded,
+            settled: self.settled,
+            down: self.down,
+            landed_for: self.landed_for,
+            airborne_for: self.airborne_for,
+        }
+    }
+
+    /// How much the feet follow the steps: 0 when it stands, 1 when it walks or runs.
+    pub fn steps(&self) -> f64 {
+        self.steps
     }
 
     /// idle, walk, run, crouch, air, land, attack, block, stun, hurt, defeated, get_up, or the name of an own clip.
@@ -659,6 +701,17 @@ impl Actor {
                 Event::Strike(clip) => self.chain(clip),
             }
         }
+    }
+
+    /// Whether [`Actor::signal`] has something to tell.
+    pub fn has_signals(&self) -> bool {
+        !self.told.is_empty() || !self.due.is_empty()
+    }
+
+    /// Only what an order has sent at once, such as the start of an attack. The rest of the tick waits for
+    /// [`Actor::signal`].
+    pub fn at_once(&mut self) -> Option<Signal> {
+        self.told.pop_front()
     }
 
     /// Carries out what waits among the signals, for a game that does not ask for them.

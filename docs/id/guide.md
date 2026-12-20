@@ -720,6 +720,36 @@ Tidak ada yang perlu ditulis di `character.toml`. Biarkan pemain memilihnya di s
 
 Yang dihemat sepersepuluh sampai seperempat waktu skrip dan animasi, lihat [pengukuran.md](../pengukuran.md#gerak-minimal). Biaya menggambar tetap sama. Perpindahan pertama memakan sekitar 5 ms per jenis tokoh.
 
+### Inti Rust, untuk banyak karakter atau perangkat yang lambat
+
+Addon punya dua runtime yang melakukan hal yang sama. Yang ditulis dalam GDScript selalu ada dan tidak membutuhkan apa pun. **Inti Rust** memerlukan jauh di bawah separuh waktunya bila ada beberapa karakter, tetapi ia adalah pustaka untuk setiap platform, yang Anda bangun sendiri dan yang membuat game lebih besar. Game Anda tidak berubah: fungsinya, sinyalnya, dan nodenya sama.
+
+**Pakailah bila** beberapa karakter tampak sekaligus, bila game harus mencapai 120 gambar per detik di HP, atau bila perangkat yang lambat tidak bertahan di 60. **Tidak perlu** untuk satu atau dua karakter pada 60, untuk game yang hanya ada di web, dan bila ukuran unduhan lebih penting. Ukur dulu: game yang menunggu kartu grafis tidak mendapat apa-apa.
+
+1. Bangun di salinan repo Bonekit, dengan [Rust](https://rustup.rs) 1.94 atau lebih baru. Sebutkan platform game Anda, dan selalu komputer tempat Anda bekerja, karena kalau tidak, Godot mengeluh setiap kali dibuka:
+
+   ```sh
+   tools/build-core.sh                          # untuk komputer ini
+   tools/build-core.sh macos android-arm64      # untuk kedua ini
+   ```
+
+2. Salin `godot/addons/bonekit/`, yang sekarang berisi folder `core/`, ke proyek Anda, lalu buka Godot lagi. Selebihnya berjalan sendiri.
+3. `hero.runtime()` menjawab runtime mana yang bermain: `rust` atau `gdscript`.
+
+Bila pustakanya tidak ada, seperti di web, runtime GDScript yang bermain. Setelan proyek `bonekit/runtime` menentukannya untuk semua karakter: `auto`, `gdscript`, atau `rust`. Dengan `rust`, log berisi keluhan bila pustakanya tidak ada.
+
+| Platform | Nama untuk skrip | Yang dibutuhkan |
+|---|---|---|
+| macOS | `macos` | Kedua jenis prosesor: `rustup target add aarch64-apple-darwin x86_64-apple-darwin` |
+| Linux | `linux-x86_64`, `linux-arm64` | Berjalan bila pustaka C-nya sebaru tempat membangunnya, paling sedikit glibc 2.34 |
+| Windows | `windows-x86_64` | Visual Studio Build Tools di Windows, atau MinGW di tempat lain. Sudah dibangun, tetapi belum dicoba |
+| Android, 64 bit | `android-arm64` | `rustup target add aarch64-linux-android` dan Android NDK di `ANDROID_NDK_HOME` |
+| Web, iOS, Android 32 bit | | Tidak ada. GDScript yang bermain |
+
+Satu perbedaan: inti Rust menghitung pose tanpa melihat nodenya. Bila skrip Anda memperbesar atau menggeser tulang yang tidak digerakkan klip mana pun, rambut, kaki, dan wajah tidak mengikutinya. Dengan runtime GDScript semuanya ikut.
+
+Pustakanya memuat [godot-rust](https://github.com/godot-rust/gdext), yang berlisensi MPL 2.0. Bila game Anda dibagikan, sebutkan itu di halaman kreditnya beserta tautan ke sumbernya. Ukuran, angka, dan cara keduanya dijaga tetap sama ada di [gdextension.md](../gdextension.md).
+
 ### Contoh siap salin
 
 Susunan scene: satu `Node2D` bernama Player dengan skrip `player.gd`, satu `Node2D` bernama Enemy dengan skrip `enemy.gd`. Masing-masing punya satu anak bernama `Hero`, yaitu scene karakter. Lantai di lapisan 1.

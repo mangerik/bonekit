@@ -4,6 +4,8 @@ extends CharacterBody2D
 ## A game drives it with move(), jump(), attack(), hurt(), defeat(), revive() and play(), and listens to the signals.
 ## The AnimationTree plays the locomotion clips; this script adds the steps of the feet, lays one-shot clips on top,
 ## and solves springs, foot locking, leg IK and the face.
+## Where the Rust core is there (docs/gdextension.md), that does all of it in a fraction of the time, and this script only
+## stands in front of it. Both do what docs/runtime-spec.md says. A game does not notice which one runs.
 
 ## Every started attack sends attack_started and attack_finished once, also when it is cut short. So does each strike of a chain.
 ## hit_started and hit_ended frame the active part; they are skipped only if the attack is cut before it.
@@ -80,6 +82,8 @@ const BLOCKED_PUSH := 0.3     ## part of the push that still moves a character w
 @export var legs: Array[Dictionary]
 @export var springs: Array[Dictionary]
 @export var face: Dictionary
+@export var motion: PackedByteArray  ## what the Rust core needs of the character file
+@export var motion_id := ""          ## the same for all copies of one character
 @export var sides: Dictionary        ## what changes roles when it faces left: bones [[node, node]], parts {part: the one in its place}
 
 var _wants_jump := false
@@ -108,6 +112,7 @@ var _events: Array[Callable] = []
 var _held := false
 var _calm := false            ## plays the calm clips now
 var _lively: AnimationLibrary ## the clips as they were built
+var _core: RefCounted         ## the Rust core, or null: then this script does everything itself
 
 @onready var rig: Node2D = $Rig
 @onready var tree: AnimationTree = $AnimationTree
@@ -124,7 +129,30 @@ func _ready() -> void:
 	hit_area.collision_mask = hit_mask
 	hit_area.body_entered.connect(_touched)
 	hit_area.area_entered.connect(_touched)
-	tree.mixer_applied.connect(_after_animation)
+	if _wants_core():
+		_core = ClassDB.class_call_static(&"BonekitCore", &"make", self, motion_id, motion)
+	if _core:
+		tree.active = false
+	else:
+		tree.mixer_applied.connect(_after_animation)
+
+
+## The project setting bonekit/runtime says which runtime plays: "auto" takes the Rust core where its library is there,
+## "gdscript" never does, and "rust" complains when it is missing. It counts for characters that enter the game from then on.
+func _wants_core() -> bool:
+	var which: String = ProjectSettings.get_setting_with_override(&"bonekit/runtime") if ProjectSettings.has_setting("bonekit/runtime") else "auto"
+	if which == "gdscript":
+		return false
+	if ClassDB.class_exists(&"BonekitCore") and motion:
+		return true
+	if which == "rust":
+		push_error("%s: the Rust core is not there, so the runtime in GDScript plays. See docs/gdextension.md of Bonekit." % name)
+	return false
+
+
+## Which runtime plays this character: "rust" or "gdscript".
+func runtime() -> StringName:
+	return &"rust" if _core else &"gdscript"
 
 
 ## Collision box and dust follow `size`.
@@ -149,6 +177,9 @@ func move(to: float, run := false) -> void:
 
 
 func jump() -> void:
+	if _core:
+		_core.jump()
+		return
 	_wants_jump = true
 
 
@@ -157,6 +188,10 @@ func jump() -> void:
 ## `again` cuts a running attack short and starts anew, for games that fire faster than the clip. The old one sends
 ## attack_finished before the new one sends attack_started.
 func attack(again := false) -> bool:
+	if _core:
+		var answer: bool = _core.attack(again)
+		_tell()
+		return answer
 	if not can_act():
 		return false
 	if not again and _playing().begins_with("attack"):
@@ -171,6 +206,8 @@ func attack(again := false) -> bool:
 
 ## Which strike of the chain is running: 1 for the first, 0 when it does not attack.
 func strike() -> int:
+	if _core:
+		return _core.strike()
 	var now := String(_playing())
 	return maxi(1, now.trim_prefix("attack").to_int()) if now.begins_with("attack") else 0
 
@@ -178,11 +215,16 @@ func strike() -> int:
 ## Holds its guard up until block(false). Whatever is stronger, such as an attack, goes first, and the guard comes back after it.
 func block(on := true) -> void:
 	_guard = on and _knows(&"block")
+	if _core:
+		_core.block(_guard)
 
 
 ## Reels for this long and cannot act. A second stun never shortens the first. Nothing happens to a defeated character.
 func stun(seconds := 1.0) -> void:
 	if down or not _knows(&"stun"):
+		return
+	if _core:
+		_core.stun(seconds)
 		return
 	jumping = false
 	_stun = maxf(_stun, seconds)
@@ -192,6 +234,10 @@ func stun(seconds := 1.0) -> void:
 ## Recoils. `push` is an optional knockback in px/s, for example Vector2(-300, -200).
 ## False if it does not hurt: defeated, or blocked. A block stops what comes from the front, and what has no direction.
 func hurt(push := Vector2.ZERO) -> bool:
+	if _core:
+		var answer: bool = _core.hurt(push)
+		_tell()
+		return answer
 	if down:
 		return false
 	if _blocking() and push.x * _facing <= 0.0:
@@ -207,6 +253,9 @@ func hurt(push := Vector2.ZERO) -> bool:
 
 ## Falls down and stays there. In the air it first drops to the ground.
 func defeat() -> void:
+	if _core:
+		_core.defeat()
+		return
 	if down:
 		return
 	down = true
@@ -221,12 +270,17 @@ func defeat() -> void:
 
 
 func revive() -> void:
+	if _core:
+		_core.revive()
+		return
 	if down and _playing() != &"get_up":
 		_start(&"get_up")
 
 
 ## Plays a clip of the character's own, such as a wave. Everything else cuts it short, and while one of those runs it is refused.
 func play(clip: StringName) -> bool:
+	if _core:
+		return _core.play(clip)
 	if not actions.has(clip) or not can_act() or _playing().begins_with("attack") or _blocking():
 		return false
 	_start(clip)
@@ -235,6 +289,9 @@ func play(clip: StringName) -> bool:
 
 ## Freezes the pose for a moment, to give a hit its weight. 0.05 to 0.1 feels strong.
 func hit_stop(seconds := 0.07) -> void:
+	if _core:
+		_core.hit_stop(seconds)
+		return
 	_freeze = maxf(_freeze, seconds)
 
 
@@ -244,11 +301,15 @@ func own_clips() -> Array:
 
 
 func can_act() -> bool:
+	if _core:
+		return _core.can_act()
 	return not down and _playing() != &"hurt" and _stun <= 0.0
 
 
 ## idle, walk, run, crouch, air, land, attack, block, stun, hurt, defeated, get_up, or the name of an own clip.
 func state() -> StringName:
+	if _core:
+		return _core.state()
 	var now := _playing()
 	if now:
 		return &"attack" if now.begins_with("attack") else now
@@ -258,17 +319,28 @@ func state() -> StringName:
 
 ## 1 right, -1 left.
 func facing() -> float:
+	if _core:
+		return _core.facing()
 	return _facing
 
 
 func face_towards(x: float) -> void:
-	if x:
+	if _core:
+		_core.face_towards(x)
+	elif x:
 		_facing = signf(x)
 
 
 # --- every tick --------------------------------------------------------------
 
 func _physics_process(dt: float) -> void:
+	if _core:
+		if player_input and not _core.is_held():
+			_read_keys()
+		if _core.tick(dt, direction, running, size, walk_speed, run_speed, jump_speed, gravity, reduced_motion or reduced_motion_everywhere):
+			_tell(true)
+			_core.pose()
+		return
 	if _calm != (reduced_motion or reduced_motion_everywhere):
 		_calm = not _calm
 		_change_clips()
@@ -278,14 +350,7 @@ func _physics_process(dt: float) -> void:
 		return
 	tree.process_mode = Node.PROCESS_MODE_INHERIT
 	if player_input:
-		direction = Input.get_axis("ui_left", "ui_right")
-		running = Input.is_physical_key_pressed(KEY_SHIFT)
-		if Input.is_action_just_pressed("ui_accept"):
-			jump()
-		var strike := Input.is_physical_key_pressed(KEY_X)
-		if strike and not _held:
-			attack()
-		_held = strike
+		_read_keys()
 	if _stun > 0.0:
 		_stun -= dt
 		if _stun <= 0.0:
@@ -295,6 +360,26 @@ func _physics_process(dt: float) -> void:
 	_hold_states()
 	_show_effects(dt)
 	_send()     # last, so a game may call anything from a signal
+
+
+func _read_keys() -> void:
+	direction = Input.get_axis("ui_left", "ui_right")
+	running = Input.is_physical_key_pressed(KEY_SHIFT)
+	if Input.is_action_just_pressed("ui_accept"):
+		jump()
+	var strike := Input.is_physical_key_pressed(KEY_X)
+	if strike and not _held:
+		attack()
+	_held = strike
+
+
+## Sends what the Rust core has to say: with `all` at the end of a tick, otherwise only what an order has caused at once.
+func _tell(all := false) -> void:
+	while true:
+		var heard: Array = _core.next(all)
+		if heard.is_empty():
+			return
+		emit_signal.callv(heard)
 
 
 func _send() -> void:
@@ -621,6 +706,11 @@ func _place_hit_area() -> void:
 
 
 func _touched(target: Node2D) -> void:
+	if _core:
+		if target != self:
+			_core.touched(target)
+			_tell()
+		return
 	if target == self or target in _hit_targets or _hit_phase != 1:
 		return
 	_hit_targets.append(target)

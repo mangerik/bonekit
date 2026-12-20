@@ -2,8 +2,12 @@ extends "runtime.gd"
 ## Paints every clip of every character at four moments, one row each, for the comparison with the editor and with the
 ## player for web pages: <character>-godot.png. For the player also the moments of tests/moments.json, which show what
 ## only a game has, and last the dust, <character>-game.png.
+## With "compare <folder> <folder>" it compares the moments of a game from two runs, see tests/core.sh.
 ##   godot --path godot --rendering-method gl_compatibility --fixed-fps 60 -s ../tests/pictures.gd -- <folder> <character.bonekit> ...
 
+## The moments of a game as both runtimes paint them: how far a colour may be off, and in how many of a million pixels.
+const OFF := 24
+const MANY := 20.0
 const BIG := Vector2i(540, 460)
 ## Where the dust is painted: x and y in px from the character, and the scale of its picture. As in tests/player/check.js.
 const PUFFS := [[-120.0, -60.0, 0.3], [-40.0, -90.0, 0.7], [60.0, -60.0, 1.1]]
@@ -12,6 +16,9 @@ const PUFFS := [[-120.0, -60.0, 0.3], [-40.0, -90.0, 0.7], [60.0, -60.0, 1.1]]
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	await process_frame
+	if args[0] == "compare":
+		code = 0 if _same_pictures(args[1], args[2]) else 1
+		return
 	for path in args.slice(1):
 		var file := CharacterFile.new()
 		who = file.read(path)
@@ -37,6 +44,8 @@ func _initialize() -> void:
 		var sheet := Image.create(BIG.x * 4, BIG.y * clips.size(), false, Image.FORMAT_RGBA8)
 		for i in clips.size():
 			for j in 4:
+				if OS.get_environment("BONEKIT_RUNTIME") == "rust":
+					continue     # this reaches into the runtime in GDScript; the moments of a game are for both
 				_pose(who, clips[i], player.get_animation(clips[i]).length * j / 3.0)
 				await process_frame
 				await RenderingServer.frame_post_draw
@@ -112,3 +121,29 @@ func _game(view: SubViewport, path: String, fit: float, box: Rect2, folder: Stri
 	for i in shots.size():
 		sheet.blit_rect(shots[i], Rect2i(Vector2i.ZERO, BIG), Vector2i(BIG.x * (i % 4), BIG.y * (i / 4)))
 	sheet.save_png("%s/%s-game.png" % [folder, path.get_file().get_basename()])
+
+
+func _same_pictures(old: String, new: String) -> bool:
+	var ok := true
+	for file in DirAccess.get_files_at(old):
+		if not file.ends_with("-game.png"):
+			continue
+		var a := Image.load_from_file(old + "/" + file)
+		var b := Image.load_from_file(new + "/" + file)
+		if b == null or a.get_size() != b.get_size():
+			print("FAIL  %s has another size" % file)
+			ok = false
+			continue
+		var x := a.get_data()
+		var y := b.get_data()
+		var most := 0
+		var off := 0
+		for i in range(0, x.size(), 4):
+			var gap := maxi(absi(x[i] - y[i]), maxi(absi(x[i + 1] - y[i + 1]), absi(x[i + 2] - y[i + 2])))
+			most = maxi(most, gap)
+			off += int(gap > OFF)
+		var part := off * 4e6 / x.size()
+		var fine := part <= MANY
+		print("%s  %s: %.1f of a million pixels are off by more than %d of 255, the most by %d" % ["ok  " if fine else "FAIL", file, part, OFF, most])
+		ok = ok and fine
+	return ok

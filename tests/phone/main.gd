@@ -1,17 +1,19 @@
 extends Node2D
 ## Measures on a phone what the example characters cost, and prints and shows the result. tests/measure-phone.sh builds
-## and starts it. Five minutes: the empty stage, each character alone, all of them, and then the close-up of demo/main.gd
-## with four and with all characters, which is what the numbers from the browser in docs/pengukuran.md were made with.
-## At the end the last three parts come again with at most 60 frames per second, for phones with a faster screen.
+## and starts it. Nine minutes: the empty stage, one character, all of them, and the close-up of demo/main.gd with four and
+## with all characters, which is what the numbers from the browser in docs/pengukuran.md were made with. Each of these with
+## every runtime in turn: as it was until 20 December 2026, as it is now, and the Rust core. Then everything again with at
+## most 60 frames per second, for phones with a faster screen.
 
 const FrameTimes := preload("res://demo/frame_times.gd")
+const Before := preload("res://before.gd")
 const FOUR: Array[String] = ["kirana", "oren", "gupala", "raka"]      ## the ones that were measured in the browser
 const WARM_UP := 2.0          ## seconds at the start of every part that do not count
 const ROUND := 8.0            ## seconds of ORDERS; every other round goes to the left
 ## [second, what]
 const ORDERS := [[0.0, "walk"], [1.0, "run"], [1.8, "jump"], [3.2, "attack"], [4.2, "stop"], [4.8, "attack"], [5.8, "attack"], [6.9, "own"]]
-## [name, who, seconds that count, close-up, most frames per second, 0 for what the screen can]
-var parts := [["empty stage", [], 10.0, false, 0]]
+## [name, who, seconds that count, close-up, most frames per second, 0 for what the screen can, runtime]
+var parts := [["empty stage", [], 10.0, false, 0, "gdscript"]]
 
 var cast: Array[VectorCharacter] = []
 var part := -1
@@ -39,13 +41,13 @@ func _ready() -> void:
 	for file in ResourceLoader.list_directory("res://characters"):
 		if not file.get_basename() in all:
 			all.append(file.get_basename())
-	for id in all:
-		parts.append([id, [id], 20.0, false, 0])
+	var runtimes := ["before", "gdscript"]
+	if ClassDB.class_exists(&"BonekitCore"):
+		runtimes.append("rust")
 	for most in [0, 60]:
-		var limit := ", at most 60" if most else ""
-		parts.append(["all %d" % all.size() + limit, all, 30.0, false, most])
-		parts.append(["four, close-up" + limit, FOUR, 7.0, true, most])
-		parts.append(["all %d, close-up" % all.size() + limit, all, 7.0, true, most])
+		for scene in [["kirana", ["kirana"], 20.0, false], ["all %d" % all.size(), all, 30.0, false], ["four, close-up", FOUR, 7.0, true], ["all %d, close-up" % all.size(), all, 7.0, true]]:
+			for runtime: String in runtimes:
+				parts.append(["%s, %s%s" % [scene[0], runtime, ", at most 60" if most else ""]] + scene.slice(1) + [most, runtime])
 	$Screen/Again.pressed.connect(_begin)
 	# Three moments of every frame: the characters move in the tick, then come the other nodes, then the drawing.
 	get_tree().physics_frame.connect(func(): if not _tick_from: _tick_from = Time.get_ticks_usec())
@@ -64,11 +66,7 @@ func _begin() -> void:
 	_say("%s, Android %s, %s, %s, screen %dx%d at %.1f Hz, window %s, Godot %s %s" % [OS.get_model_name(), OS.get_version(),
 		RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method(), size.x, size.y,
 		DisplayServer.screen_get_refresh_rate(), get_window().size, Engine.get_version_info().string, "debug" if OS.is_debug_build() else "release"])
-	# One small function in Rust, from experiments/gdextension. Looked up by name, so the app also runs without it.
-	if ClassDB.class_exists(&"RustProof"):
-		_say("PROOF: 19 + 23 = %s" % ClassDB.class_call_static(&"RustProof", &"add", 19, 23))
-	else:
-		_say("NO PROOF: the class RustProof is not there")
+	_say("The Rust core is %s" % ("there" if ClassDB.class_exists(&"BonekitCore") else "NOT there"))
 	part = -1
 	_next()
 
@@ -93,9 +91,12 @@ func _next() -> void:
 		OS.low_processor_usage_mode = true
 		print("BONEKIT MEASURED")
 		return
+	ProjectSettings.set_setting("bonekit/runtime", "rust" if parts[part][5] == "rust" else "gdscript")
 	var start := Time.get_ticks_usec()
 	for id: String in parts[part][1]:
 		var c: VectorCharacter = load("res://characters/%s.bonekit" % id).instantiate()
+		if parts[part][5] == "before":
+			_take_over(c, Before)
 		c.collision_layer = 2
 		add_child(c)
 		cast.append(c)
@@ -116,6 +117,17 @@ func _next() -> void:
 		work[key].clear()
 	text.text = "%s  (%d of %d)" % [parts[part][0], part + 1, parts.size()]
 	measuring = true
+
+
+## Another script for a character that the importer made, with what the importer has set.
+func _take_over(who: VectorCharacter, script: Script) -> void:
+	var kept := {}
+	for p in who.get_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.usage & PROPERTY_USAGE_STORAGE:
+			kept[p.name] = who.get(p.name)
+	who.set_script(script)
+	for id: String in kept:
+		who.set(id, kept[id])
 
 
 func _physics_process(dt: float) -> void:

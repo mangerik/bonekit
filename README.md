@@ -215,6 +215,7 @@ Two more stand on skeletons of their own:
 |---|---|
 | `characters/` | Sources of the examples: `drawing.svg` and `character.toml`. `_template` is what `bonekit new` copies |
 | `crates/` | The program in Rust: `core` (library, and the built-in movements of each body type), `cli`, and `play`, the runtime without an engine: it does in a game what the addon does in Godot. `web` is the player for web pages, `tools/build-player.sh` builds it |
+| `crates/godot/` | `play` as a library for Godot, for games that want to save time. `tools/build-core.sh` builds it, [the guide](docs/guide.md#the-rust-core-for-many-characters-or-slow-devices) says when it is worth it. A Cargo workspace of its own |
 | `crates/hints/` | What `bonekit check` points at beside mistakes. The editor says the same |
 | `editor/` | The editor, also in Rust. A Cargo workspace of its own, see [docs/editor-design.md](docs/editor-design.md) |
 | `godot/` | Godot project with the addon, the demo and the built characters |

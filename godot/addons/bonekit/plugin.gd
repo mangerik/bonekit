@@ -1,12 +1,19 @@
 @tool
 extends EditorPlugin
 
+const RUNTIME := "bonekit/runtime"     ## which runtime plays the characters, see runtime/vector_character.gd
+
 var importer := preload("importer.gd").new()
 var _written := {}             ## character file -> when it was written
 
 
 func _enter_tree() -> void:
 	add_import_plugin(importer)
+	if not ProjectSettings.has_setting(RUNTIME):
+		ProjectSettings.set_setting(RUNTIME, "auto")
+	ProjectSettings.set_initial_value(RUNTIME, "auto")     # so it is only written down when somebody changes it
+	ProjectSettings.set_as_basic(RUNTIME, true)
+	ProjectSettings.add_property_info({name = RUNTIME, type = TYPE_STRING, hint = PROPERTY_HINT_ENUM, hint_string = "auto,gdscript,rust"})
 	# Godot itself looks for changed files only when its window comes to the front.
 	var clock := Timer.new()
 	clock.autostart = true

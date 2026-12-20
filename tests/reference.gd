@@ -24,6 +24,12 @@ func _process(_dt: float) -> bool:
 	return true
 
 
+## Which runtime plays does not depend on what lies in addons/bonekit/core/: the one in GDScript, unless a script asks for
+## the other one.
+func _init() -> void:
+	ProjectSettings.set_setting("bonekit/runtime", OS.get_environment("BONEKIT_RUNTIME") if OS.has_environment("BONEKIT_RUNTIME") else "gdscript")
+
+
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	await process_frame     # only now do nodes become ready when they are added

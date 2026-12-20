@@ -56,6 +56,8 @@ func _assemble() -> void:
 	cast.run_speed = head.run_speed
 	cast.gaits = head.gaits
 	cast.lower = head.lower
+	cast.motion = _motion()
+	cast.motion_id = _id(cast.motion)
 	_edge = ShaderMaterial.new()
 	_edge.shader = load(RUNTIME + "vector.gdshader")
 	var pixels := Image.create_from_data(int(head.atlas.width), int(head.atlas.height), false, Image.FORMAT_RGBA8, _bytes(head.atlas.pixels))
@@ -92,6 +94,57 @@ func _add(parent: Node, node: Node, node_name: String) -> Node:
 	parent.add_child(node)
 	node.owner = cast
 	return node
+
+
+# --- for the Rust core -------------------------------------------------------
+
+## The character file without its meshes, colours and dust, which are in the nodes already. An exported game has no
+## character files, so this goes with the scene.
+func _motion() -> PackedByteArray:
+	var lean: Dictionary = head.duplicate(true)
+	lean.erase("dust")
+	lean.atlas = {width = 0, height = 0, pixels = [0, 0]}
+	var no_mesh := {positions = [0, 0], uvs = [0, 0], solid = [0, 0], triangles = [0, 0]}
+	lean.shadow.mesh = no_mesh
+	for mesh: Dictionary in lean.skins + lean.pictures:
+		mesh.merge(no_mesh, true)
+	for skin: Dictionary in lean.skins:
+		skin.weights = []
+	var block := PackedByteArray()
+	for clip: Dictionary in lean.clips:
+		for track: Dictionary in clip.tracks:
+			for part in ["times", "values", "easing"]:
+				var slice: Variant = track.get(part)
+				if slice:
+					track[part] = [block.size(), slice[1]]
+					block.append_array(_bytes([slice[0], slice[1] * 4]))
+	var json := JSON.stringify(_whole(lean), "", false, true).to_utf8_buffer()
+	var out := MAGIC.to_ascii_buffer()
+	out.resize(16)
+	out.encode_u32(8, VERSION)
+	out.encode_u32(12, json.size())
+	return out + json + block
+
+
+## JSON gives every number as a float, and other programs refuse "12.0" where a place in the file is meant.
+func _whole(v: Variant) -> Variant:
+	if v is float and v == floorf(v) and absf(v) < 1e15:
+		return int(v)
+	if v is Array:
+		return v.map(_whole)
+	if v is Dictionary:
+		var out := {}
+		for key: String in v:
+			out[key] = _whole(v[key])
+		return out
+	return v
+
+
+func _id(bytes: PackedByteArray) -> String:
+	var hash := HashingContext.new()
+	hash.start(HashingContext.HASH_MD5)
+	hash.update(bytes)
+	return hash.finish().hex_encode()
 
 
 # --- numbers -----------------------------------------------------------------

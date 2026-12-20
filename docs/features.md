@@ -189,6 +189,7 @@ In the Inspector: size, walking and running speed, strength of the jump, gravity
 - **Everything has its number.** A tree of all bones, rulers in the units of the drawing, the box an attack hits and the box that touches walls on the stage, and the turn, time and place of what is in hand, to type or to drag.
 - **A chat with your own agent.** At the right of the editor you say what should change, and the AI agent that is installed on your computer does it, in the folder of the character. Its steps, the moments it looked at and what it changed stand there in plain words, and one press takes a change back. *Make a character* on the start screen begins a new one from a sentence. Pictures go along, such as a sketch of the character, and films, for a movement to imitate: two handles choose the part, and only moments of it go out. The editor shows exactly what is sent. Another day the conversation goes on where it stopped, and where an agent offers several models you choose one. Bonekit brings no agent, holds no keys and runs no model. Tried with Claude Code; others that speak the Agent Client Protocol are started in the same way. [How it works](guide.md#talking-with-your-agent).
 - **Working with another agent.** *Copy for agent* puts what you point at on the clipboard as one line: clip, second, limb, value and line of the file. What another program changes is marked until you take something in hand. [How it works](guide.md#working-with-another-agent).
+- **Two runtimes for Godot.** The one in GDScript runs wherever Godot runs. The [Rust core](guide.md#the-rust-core-for-many-characters-or-slow-devices) is a library for macOS, Linux, Windows and 64-bit Android that you build yourself, for games with many characters. It does the same in less time, and where it is missing GDScript takes over.
 - **Preview.** `addons/bonekit/preview.tscn` plays characters in any project and loads them again when their files change. With `--show` it plays every movement by itself, ready to be recorded.
 - **Automatic checks.** `tests/check.sh` builds every character and runs more than 300 checks. A new character is checked like the others once its movements are recorded.
 - **Smoothness.** Every character attacks at once while the time per frame is measured.
@@ -204,6 +205,8 @@ On a Mac with M2 Pro and the Compatibility renderer. All numbers and how they we
 | Drawing one character (Raka) | About 2.2 ms per frame |
 | The four example characters at once, on the Mac itself | 0 to 3 frames above 33 ms per run |
 | A character in the Rust runtime, without drawing | 0.001 to 0.005 ms per tick. The addon takes 0.06 to 0.21 ms, physics of Godot included |
+| Four characters that attack without a pause in Godot, per tick at 60 per second, without drawing | 3.3 ms with the runtime in GDScript, 1.2 ms with the [Rust core](guide.md#the-rust-core-for-many-characters-or-slow-devices) |
+| All six the same way | 4.7 ms and 1.9 ms |
 | The four example characters at once, in Chrome | 60 frames per second, no frame above 25 ms |
 | One example character in an Android app, on the phone's 120 Hz | 120 frames per second |
 | Four at once in an Android app | 60 frames per second when the game asks for 60, no frame above 25 ms. Without a limit 110 to 115, and 92 to 93 on a warm phone, so they do not reach 120 |
@@ -216,6 +219,7 @@ On a Mac with M2 Pro and the Compatibility renderer. All numbers and how they we
 |---|---|
 | New bones and parts in the editor | They are added in the data file, like the points of the eyes, waves and effects. The editor shows them at once |
 | Other engines than Godot and the browser | Not yet. The runtime in Rust that they will stand on is there |
+| The Rust core as a download, on the web, on iOS, and tried on a phone and on Windows | Not yet |
 | Tests on a phone of the middle class, and on an iPhone | Not yet. One fast Android phone has been measured |
 
 The order of work is in [plan.md](plan.md) (Indonesian).

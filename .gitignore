@@ -2,6 +2,8 @@
 .DS_Store
 ._*
 godot/demo/lelembut_original/
+# The Rust core for Godot, built by tools/build-core.sh.
+godot/addons/bonekit/core/
 target/
 *.bonekit
 !godot/characters/*.bonekit

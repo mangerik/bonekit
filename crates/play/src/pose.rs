@@ -561,7 +561,7 @@ impl Character {
     }
 
     /// One bone in that space.
-    pub(crate) fn place(&self, pose: &Pose, bone: usize) -> Affine {
+    pub fn place(&self, pose: &Pose, bone: usize) -> Affine {
         let own = pose.bones[bone].matrix();
         self.parents[bone].map_or(own, |p| self.place(pose, p) * own)
     }

@@ -27,7 +27,7 @@ func _get_resource_type() -> String:
 
 ## One more whenever a character is put together in another way, so that Godot imports the files of a project again.
 func _get_format_version() -> int:
-	return 2
+	return 3
 
 
 func _get_priority() -> float:

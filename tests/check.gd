@@ -18,9 +18,11 @@ var contacts := 0
 var area_wrong := 0
 var _feet := {}
 var _open := false
+var _turned := true
 
 
 func _initialize() -> void:
+	ProjectSettings.set_setting("bonekit/runtime", OS.get_environment("BONEKIT_RUNTIME") if OS.has_environment("BONEKIT_RUNTIME") else "gdscript")
 	_run()
 
 
@@ -225,6 +227,7 @@ func _character(path: String, label: String) -> void:
 	await _fighting(label, one)
 	await _changes(label)
 	await _switched(label)
+	await _meddling(label)
 	if who.sides:
 		await _sides(label)
 
@@ -278,7 +281,8 @@ func _sides(label: String) -> void:
 		for clip: StringName in [&""] + who.actions.keys():
 			who.face_towards(way)
 			await _wait(0.3)
-			who._start(clip) if clip else who.move(0.0)
+			if clip:
+				await _bring(clip, way)
 			await _wait(0.1)
 			for pair in who.sides.bones:
 				for n in 2:
@@ -301,10 +305,40 @@ func _sides(label: String) -> void:
 						wrong.append("%s: %s shows while it faces right" % [clip, twin])
 				elif seen_part or seen_twin != (poses[key] and twin != ""):
 					wrong.append("%s: %s instead of %s" % [clip, part, twin])
-			who._end_current()
-			who.down = false
-			await _settled()
+			await _let_go()
 	_expect(wrong.is_empty(), "%s: facing left, %d pairs of bones and %d parts change roles in every clip" % [label, who.sides.bones.size(), who.sides.parts.size()], str(wrong.slice(0, 5)))
+
+
+## Starts a one-shot with the orders of a game, and returns in the tick in which it runs.
+func _bring(clip: StringName, way: float) -> void:
+	match clip:
+		&"attack_air":
+			await _jump_to_top()
+			who.attack()
+		&"attack_run":
+			who.move(way, true)
+			await _wait(0.8)
+			who.attack()
+			who.move(0.0)
+		&"hurt": who.hurt()
+		&"defeated": who.defeat()
+		&"get_up":
+			who.defeat()
+			await _wait(_length(&"defeated"))
+			who.revive()
+		&"block": who.block()
+		&"stun": who.stun(_length(clip))
+		_ when String(clip).begins_with("attack"):
+			await _until(func() -> bool:
+				who.attack()
+				return who.strike() == maxi(1, String(clip).trim_prefix("attack").to_int()))
+		_: who.play(clip)
+
+
+func _let_go() -> void:
+	who.block(false)
+	who.revive()
+	await _settled()
 
 
 ## No part comes into view or goes out of it twice in one tick: Godot then draws its polygons anew for nothing.
@@ -321,21 +355,58 @@ func _switched(label: String) -> void:
 			now[node] = now.get(node, 0) + 1
 			if now[node] > 1:
 				twice[node.name] = now[node])
+	var fresh := func() -> void: now.clear()
+	physics_frame.connect(fresh)
 	for way: float in [1.0, -1.0]:
 		who.face_towards(way)
 		await _wait(0.3)
 		for clip: StringName in who.actions:
-			who._start(clip)
-			for i in ceili(_length(clip) * 60.0):
-				now.clear()
-				await _tick()
-			who._end_current()
-			who.down = false
-			await _settled()
+			await _bring(clip, way)
+			await _wait(_length(clip))
+			await _let_go()
 	_expect(twice.is_empty(), "%s: no part is switched twice in a tick, %d times in all" % [label, all[0]], str(twice))
+	physics_frame.disconnect(fresh)
 	for node: CanvasItem in nodes:
 		for heard in node.visibility_changed.get_connections():
 			node.visibility_changed.disconnect(heard.callable)
+
+
+## What a game does to the nodes by itself, and orders that it gives in the moment in which a node changes.
+func _meddling(label: String) -> void:
+	var shadow: Node2D = who.get_node("Shadow")
+	var bone: Node2D = who.get_node("Rig/Skel").get_child(0).get_child(0)     # a clip moves this one
+	shadow.modulate = Color(1, 0, 0, shadow.modulate.a)
+	var angle := bone.rotation
+	var off := 0.0
+	for i in 20:
+		bone.rotation += 0.5
+		await _tick()
+		off = maxf(off, absf(angle_difference(angle, bone.rotation)))
+	_expect(off < 0.3 and shadow.modulate.r8 == 255 and shadow.modulate.g8 == 0, "%s: puts a bone back that a game has turned, and leaves the colour of the shadow to the game" % label, "%f %s" % [off, shadow.modulate])
+	shadow.modulate = Color(1, 1, 1, shadow.modulate.a)
+	var switches := {}     # part -> a clip that shows or hides it
+	for clip: StringName in who.own_clips() + [&"hurt"]:
+		for track: String in who.actions[clip].tracks:
+			if track.ends_with(".show"):
+				switches[track.trim_suffix(".show")] = clip
+	for part: String in switches:
+		var node: CanvasItem = who.get_node(who.shows[part].nodes[0])
+		said.clear()
+		var order := func() -> void: who.defeat()
+		node.visibility_changed.connect(order, CONNECT_ONE_SHOT)
+		await _bring(switches[part], 1.0)
+		var left := _length(switches[part])
+		while not who.down and left > 0.0:
+			await _tick()
+			left -= 1.0 / 60.0
+		if who.down:
+			await _until(func() -> bool: return "defeat_finished" in said)
+			_expect(who.state() == &"defeated", "%s: takes an order in the moment in which %s changes" % [label, part], who.state())
+			who.revive()
+			await _settled()
+			break
+		node.visibility_changed.disconnect(order)
+		await _settled()
 
 
 ## From one basic movement to the next, where the way there is easily lost.
@@ -671,13 +742,16 @@ func _tick() -> void:
 	await process_frame
 	seen[who.state()] = true
 	# A foot counts as down when its ball is within 2.5 drawing units of the ground.
+	# A foot may stand still only from the tick after a turn, when it faces all the way to one side.
+	var was_turned := _turned
+	_turned = is_equal_approx(absf(who.rig.scale.x), who.size)
 	var fresh := {}
 	for leg in who.legs:
 		var ball: Vector2 = who.get_node(leg.foot).global_transform * (leg.foot_vec as Vector2)
 		var rest: float = who.global_position.y + who.get_node(leg.target).get_meta("rest").y * who.size
-		if who.grounded and ball.y > rest - 2.5 * who.size and absf(who._turn) == 1.0:
+		if who.grounded and ball.y > rest - 2.5 * who.size and was_turned and _turned:
 			fresh[leg.name] = ball.x
-			if _feet.has(leg.name) and who._steps > 0.0:
+			if _feet.has(leg.name) and (who._core.inside().steps if who._core else who._steps) > 0.0:
 				contacts += 1
 				var moved := absf(ball.x - _feet[leg.name])
 				if moved > worst:

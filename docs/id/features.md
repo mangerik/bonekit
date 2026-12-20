@@ -206,6 +206,7 @@ Yang bisa diatur di Inspector: ukuran, kecepatan jalan dan lari, kekuatan lompat
 - **Obrolan dengan agent Anda sendiri.** Di sebelah kanan editor Anda mengatakan apa yang harus berubah, dan agent AI yang terpasang di komputer Anda mengerjakannya, di folder karakter itu. Langkah-langkahnya, saat-saat yang dilihatnya, dan yang diubahnya tertulis di sana dengan kata-kata biasa, dan satu tekan membatalkan perubahannya. *Make a character* di layar awal memulai karakter baru dari satu kalimat. Gambar bisa ikut, misalnya sketsa karakternya, dan juga film untuk gerakan yang ditiru: dua pegangan memilih bagiannya, dan hanya beberapa saat darinya yang dikirim. Editor menampilkan persis apa yang dikirim. Di hari lain obrolannya bisa dilanjutkan, dan bila agent menawarkan beberapa model, Anda yang memilih. Bonekit tidak membawa agent, tidak menyimpan kunci, dan tidak menjalankan model. Sudah dicoba dengan Claude Code; agent lain yang berbicara Agent Client Protocol dijalankan dengan cara yang sama. [Cara kerjanya](guide.md#berbicara-dengan-agent-anda).
 - **Bekerja dengan agent lain.** *Copy for agent* menaruh yang Anda tunjuk di papan klip sebagai satu baris: klip, detik, anggota badan, nilai, dan baris di file. Yang diubah program lain ditandai sampai Anda memegang sesuatu. [Cara kerjanya](guide.md#bekerja-dengan-agent-lain).
 - **Pemeriksaan otomatis.** `tests/check.sh` membangun semua karakter dan menjalankan lebih dari 300 cek. Karakter baru ikut diperiksa seperti yang lain begitu gerakannya direkam.
+- **Dua runtime untuk Godot.** Yang ditulis dalam GDScript berjalan di mana pun Godot berjalan. [Inti Rust](guide.md#inti-rust-untuk-banyak-karakter-atau-perangkat-yang-lambat) adalah pustaka untuk macOS, Linux, Windows, dan Android 64 bit yang Anda bangun sendiri, untuk game dengan banyak karakter. Ia melakukan hal yang sama dalam waktu lebih singkat, dan bila tidak ada, GDScript yang mengambil alih.
 - **Pratinjau.** `addons/bonekit/preview.tscn` memainkan karakter di proyek mana pun dan memuatnya ulang saat filenya berubah. Dengan `--show`, semua gerakannya dimainkan sendiri dan siap direkam.
 - **Pengukur kelancaran.** Semua karakter menyerang bersamaan sambil waktu per frame dicatat.
 - **Uji kondisi game.** Scene contoh menjalankan karakter pada ukuran layar, kecepatan, dan lompatan sebuah game nyata.
@@ -220,6 +221,8 @@ Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap
 | Menggambar satu karakter (Raka) | Sekitar 2,2 ms per frame |
 | Empat karakter contoh bersamaan, langsung di Mac | 0 sampai 3 frame di atas 33 ms per pengukuran |
 | Satu karakter di runtime Rust, tanpa menggambar | 0,001 sampai 0,005 ms per tick. Addon memerlukan 0,06 sampai 0,21 ms, termasuk fisika Godot |
+| Empat karakter yang terus menyerang di Godot, per tick pada 60 per detik, tanpa menggambar | 3,3 ms dengan runtime GDScript, 1,2 ms dengan [inti Rust](guide.md#inti-rust-untuk-banyak-karakter-atau-perangkat-yang-lambat) |
+| Keenamnya dengan cara yang sama | 4,7 ms dan 1,9 ms |
 | Empat karakter contoh bersamaan, di Chrome | 60 frame per detik, tanpa frame di atas 25 ms |
 | Satu karakter contoh di aplikasi Android, pada layar HP 120 Hz | 120 frame per detik |
 | Empat bersamaan di aplikasi Android | 60 frame per detik bila game meminta 60, tanpa frame di atas 25 ms. Tanpa batas 110 sampai 115, dan 92 sampai 93 di HP yang hangat, jadi 120 tidak tercapai |
@@ -232,6 +235,7 @@ Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap
 |---|---|
 | Tulang dan bagian baru di editor | Ditambahkan di file data, seperti titik-titik mata, gelombang, dan efek. Editor langsung menampilkannya |
 | Engine selain Godot dan browser | Belum ada. Runtime Rust yang menjadi dasarnya sudah ada |
+| Inti Rust sebagai unduhan, di web, di iOS, dan dicoba di HP serta Windows | Belum |
 | Pengujian di HP kelas menengah dan di iPhone | Belum. Satu HP Android yang kencang sudah diukur |
 
 Urutan pengerjaannya ada di [plan.md](../plan.md).

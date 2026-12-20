@@ -468,4 +468,6 @@ tests/runtime.sh --write    # menulis tests/runtime/ lagi, sesudah perubahan yan
 
 `tests/check.sh` menjalankan yang pertama, jadi perubahan di addon yang mengubah perilaku karakter tidak bisa terlewat. File dibandingkan baris demi baris: kata harus sama, angka boleh berbeda 0,002, sebesar yang bisa dilakukan prosesor lain. Skrip ini juga membuktikan bahwa ia akan menyadarinya: kecepatan lari yang salah 2 persen harus gagal.
 
+`tests/core.sh` menahan [inti Rust di dalam Godot](../gdextension.md) pada file yang sama, dengan toleransi di atas.
+
 Siapa pun yang sengaja mengubah perilaku mengubahnya di sini, di addon, dan di setiap runtime lain, dalam pull request yang sama.

@@ -468,4 +468,6 @@ tests/runtime.sh --write    # writes tests/runtime/ anew, after a change that is
 
 `tests/check.sh` runs the first one, so a change in the addon that changes what a character does cannot go unnoticed. The files are compared line by line: words have to be the same, numbers may differ by 0.002, which is what another processor may do. The script also proves that it would notice: a running speed that is wrong by 2 percent has to fail.
 
+`tests/core.sh` holds the [Rust core inside Godot](gdextension.md) against the same files, with the tolerance above.
+
 Who changes the behaviour on purpose changes it here, in the addon and in every other runtime, in the same pull request.

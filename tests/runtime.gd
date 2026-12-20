@@ -26,6 +26,9 @@ var before: Array              ## place, speed and floor after the last tick, as
 var known := ""
 var blocked := false           ## something stands in the way: what was asked for and what came of it then differ in secret
 var wrong := false
+var changed := -1              ## the tick of a look right after a change of state
+var due := false               ## a look is due, and waits for a steady moment
+var steady := 0                ## ticks without a bone that _steady() warns of
 
 
 func _process(_dt: float) -> bool:
@@ -166,11 +169,9 @@ func _play(scene: PackedScene, s: Dictionary) -> void:
 	late.clear()
 	before = [Vector2.ZERO, Vector2.ZERO, false]
 	known = ""
-	var every: int = s.get("every", EVERY)
-	var look: int = s.get("see", 0)
-	var changed := -1
-	var due := false
-	var steady := 0
+	changed = -1
+	due = false
+	steady = 0
 	for t in range(1, s.ticks + 1):
 		tick = t
 		inside = false
@@ -185,13 +186,21 @@ func _play(scene: PackedScene, s: Dictionary) -> void:
 		_write_tick()
 		if known != was:
 			changed = t + 2     # two ticks into every change, while it blends
-		due = due or ((t == look) if look else (t % every == 0 or t == changed or t == s.ticks))
-		steady = steady + 1 if _steady() else 0
-		if due and steady > SETTLED:
-			due = false
+		if _looks_now(s):
 			out.append("%d see" % t)
 			_look()
 	stage.free()
+
+
+## Looks every now and then, and after each change, but never at a moment that _steady() warns of.
+func _looks_now(s: Dictionary) -> bool:
+	var look: int = s.get("see", 0)
+	due = due or ((tick == look) if look else (tick % s.get("every", EVERY) == 0 or tick == changed or tick == s.ticks))
+	steady = steady + 1 if _steady() else 0
+	if not due or steady <= SETTLED:
+		return false
+	due = false
+	return true
 
 
 func _ground(kind: String) -> void:
