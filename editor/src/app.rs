@@ -112,7 +112,7 @@ pub struct App {
     menu: bool,
     crumb: Rect,
     /// A character that is made as soon as the person has read where the words go: its folder, and the words.
-    making: Option<(PathBuf, Message)>,
+    making: Option<(PathBuf, Message, bool)>,
     ready: bool,
 }
 
@@ -739,7 +739,7 @@ impl App {
             (Key::L, &mut self.play.left),
             (Key::M, &mut self.play.moving),
         ] {
-            if pressed(key) {
+            if pressed(key) && (key != Key::M || !c.is_mascot()) {
                 *what = !*what;
             }
         }
@@ -956,13 +956,21 @@ impl App {
             r
         };
         let game = self.document.as_ref().and_then(|d| d.game.clone());
-        let name = "Build for the game";
+        let mascot = self.shown.as_ref();
+        let mascot = mascot.is_some_and(|s| s.finished.character.is_mascot());
+        let name = match mascot {
+            true => "Build for the page",
+            false => "Build for the game",
+        };
         // With a folder it builds at every save, which a sign says.
         let picture = game.is_some().then_some("check");
         let r = place(look::button_width(p, name, picture.is_some()));
         let into = look::button(ui, r, picture, name, Weight::Solid);
         let into = into.on_hover_text(match &game {
             Some(g) => format!("Every save builds into {}. Press to stop.", g.display()),
+            None if mascot => {
+                "Choose a folder of your page or game. Every save builds into it.".into()
+            }
             None => "Choose a folder of your game. Every save builds into it.".into(),
         });
         let name = "Copy for agent";
@@ -1294,14 +1302,18 @@ impl App {
         let shown = self.shown.as_ref().map(|s| &s.finished.character);
         let first = name.chars().next();
         let word = name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-        let taken = shown.is_some_and(|c| c.clip(name).is_some())
-            || ["air", "hit", "attack_run"].contains(&&name[..]);
+        let taken =
+            shown.is_some_and(|c| c.clip(name).is_some()) || bonekit_core::is_reserved(name);
+        let mascot = shown.is_some_and(bonekit_play::Character::is_mascot);
         let text = match first {
+            None if mascot => "Such as bow, laugh or point. A page plays it with play(\"bow\").",
             None => "Such as nod, cheer or sit. A game plays it with play(&\"nod\").",
             Some(c) if c.is_ascii_digit() || !word => {
                 "Letters, digits and _ only, and no digit in front."
             }
+            _ if taken && mascot => "This name is taken, or belongs to a movement of a game.",
             _ if taken => "There is a clip of this name already.",
+            _ if mascot => "A page or a game plays it with this name.",
             _ => "A game plays it with this name.",
         };
         let fine = first.is_some_and(|c| !c.is_ascii_digit()) && word && !taken;
@@ -1329,8 +1341,8 @@ impl App {
             match ask(ui, whole, &title, &text, &["Go on", "Not now"]) {
                 Some(0) => {
                     self.chat.told();
-                    if let Some((folder, words)) = self.making.take() {
-                        self.make(&folder, words, ui.ctx());
+                    if let Some((folder, words, mascot)) = self.making.take() {
+                        self.make(&folder, words, mascot, ui.ctx());
                     } else if let Some((message, document)) =
                         self.chat.unread.take().zip(self.document.as_mut())
                     {
@@ -1362,7 +1374,7 @@ impl App {
     }
 
     /// Makes a character from words: a folder as `bonekit new` makes it, and the agent draws over what is in it.
-    fn ask_to_make(&mut self, name: &str, text: String, ctx: &egui::Context) {
+    fn ask_to_make(&mut self, name: &str, text: String, mascot: bool, ctx: &egui::Context) {
         let Some(pictures) = self.chat.pictures() else {
             return;
         };
@@ -1378,13 +1390,13 @@ impl App {
         };
         let folder = home.join(name);
         match self.chat.was_told() {
-            true => self.make(&folder, words, ctx),
-            false => self.making = Some((folder, words)),
+            true => self.make(&folder, words, mascot, ctx),
+            false => self.making = Some((folder, words, mascot)),
         }
     }
 
-    fn make(&mut self, folder: &Path, message: Message, ctx: &egui::Context) {
-        if let Err(trouble) = bonekit_core::make_folder(folder) {
+    fn make(&mut self, folder: &Path, message: Message, mascot: bool, ctx: &egui::Context) {
+        if let Err(trouble) = bonekit_core::make_folder(folder, mascot) {
             self.start.trouble = Some(trouble);
             return;
         }
@@ -1392,9 +1404,14 @@ impl App {
         self.open(folder, ctx);
         if let Some(document) = &mut self.document {
             let name = &document.name;
-            let view = format!(
-                "{name} is new. Its two files are still the small figure of bonekit new, which has every movement. Follow the guide, and draw what was asked for in its place"
-            );
+            let view = match mascot {
+                true => format!(
+                    "{name} is new, and a mascot: it stands and plays clips, and has no movement of a game. Its two files are still the small figure of bonekit new --mascot, with the clips wave, cheer, nod and talk. Follow the guide and its topic mascot, and draw what was asked for in its place"
+                ),
+                false => format!(
+                    "{name} is new. Its two files are still the small figure of bonekit new, which has every movement. Follow the guide, and draw what was asked for in its place"
+                ),
+            };
             let view = Some(view);
             self.chat.send(Message { view, ..message }, document, ctx);
         }
@@ -1604,7 +1621,9 @@ impl eframe::App for App {
             match self.start.ui(ui, whole, &self.painter, &mut self.chat) {
                 Some(Pressed::Character(path)) => self.open(&path, &ctx),
                 Some(Pressed::Ask) => self.choose_folder(&ctx),
-                Some(Pressed::Make(name, words)) => self.ask_to_make(&name, words, &ctx),
+                Some(Pressed::Make(name, words, mascot)) => {
+                    self.ask_to_make(&name, words, mascot, &ctx);
+                }
                 None => {}
             }
             self.about_agents(ui, whole);
@@ -1787,7 +1806,7 @@ impl eframe::App for App {
                 Mode::Pose => Some(1),
                 Mode::Joints => None,
             };
-            self.stage.switches(ui, sky, hits, mode);
+            self.stage.switches(ui, sky, hits, mode, c.is_mascot());
             self.stage.zooms(ui, sky, place);
             let keys: &[(&str, &str)] = match self.mode {
                 Mode::Watch => &[("Space", "play"), ("S", "slower"), ("L", "turn round")],
@@ -1818,7 +1837,8 @@ impl eframe::App for App {
                         tool("flip-horizontal-2", "Facing left", "L", Some(left), true),
                         tool("footprints", "On the move", "M", Some(moving), once),
                     ];
-                    match self.stage.rail(ui, sky, &tools) {
+                    let count = if c.is_mascot() { 1 } else { 2 };
+                    match self.stage.rail(ui, sky, &tools[..count]) {
                         Some(0) => self.play.left = !left,
                         Some(_) => self.play.moving = !moving,
                         None => {}

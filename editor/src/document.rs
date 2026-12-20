@@ -489,6 +489,7 @@ impl Document {
         self.notice = Some(match (fresh, &self.character) {
             (true, Some(c)) => {
                 match bonekit_core::replace_file(&built.folder.join(&name), &c.bytes) {
+                    Ok(()) if c.character.is_mascot() => format!("Saved, and {name} is built"),
                     Ok(()) => format!("Saved, and {name} is in the game"),
                     Err(e) => format!("Saved, but {name} cannot be written: {e}"),
                 }

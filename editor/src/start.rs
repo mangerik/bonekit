@@ -65,6 +65,8 @@ pub struct Start {
     /// The words for a new character, and its name.
     words: String,
     name: String,
+    /// A mascot, and not a character for a game.
+    mascot: bool,
     /// Why it could not be made.
     pub trouble: Option<String>,
     /// Characters that were opened before, the last one first.
@@ -80,8 +82,8 @@ pub enum Pressed {
     Character(PathBuf),
     /// Asks for a folder with a dialog.
     Ask,
-    /// A new character: its name, and the words for the agent.
-    Make(String, String),
+    /// A new character: its name, the words for the agent, and whether it is a mascot.
+    Make(String, String, bool),
 }
 
 /// Whether a folder is one for characters and none itself. It may still be empty.
@@ -204,6 +206,7 @@ impl Start {
             folder: None,
             words: String::new(),
             name: String::new(),
+            mascot: false,
             trouble: None,
             recent,
             cards: vec![],
@@ -481,7 +484,14 @@ impl Start {
         let p = ui.painter().clone();
         let at = r.min + vec2(0.0, 18.0);
         let title = "Make a character";
-        look::text(&p, at, Align2::LEFT_CENTER, title, BOLD, TITLE, BRIGHT);
+        let end = look::text(&p, at, Align2::LEFT_CENTER, title, BOLD, TITLE, BRIGHT);
+        let kinds = ["For a game", "A mascot"];
+        let size = vec2(look::choices_width(&p, &kinds, false), look::BUTTON);
+        let place = Rect::from_min_size(pos2(end.right() + 16.0, at.y - size.y / 2.0), size);
+        let on = usize::from(self.mascot);
+        if let Some(kind) = look::choices(ui, place, &kinds, &[], &[], on) {
+            self.mascot = kind == 1;
+        }
         let at = r.min + vec2(0.0, 42.0);
         let lead = "Say who it is. Add a sketch for the look, or a film for a move. Your agent draws it and makes it move.";
         look::text(&p, at, Align2::LEFT_CENTER, lead, TEXT, SIZE, SOFT);
@@ -492,7 +502,7 @@ impl Start {
         let how = if r.width() > 760.0 { 300.0 } else { 0.0 };
         let inner = card.with_max_x(card.right() - how);
         if how > 0.0 {
-            what_happens_next(&p, card.with_min_x(inner.right()));
+            what_happens_next(&p, card.with_min_x(inner.right()), self.mascot);
         }
         p.rect_stroke(card, 12.0, Stroke::new(1.0, EDGE), StrokeKind::Inside);
         let inner = inner.shrink2(vec2(14.0, 12.0));
@@ -570,7 +580,14 @@ impl Start {
         edit.inner
             .widget_info(|| egui::WidgetInfo::labeled(role, true, name));
         if self.words.is_empty() {
-            let hint = "A small owl courier with a satchel and a scarf that trails behind. It walks, runs, jumps and pecks.";
+            let hint = match self.mascot {
+                true => {
+                    "A cheerful teapot for our tea shop. It waves, pours a cup and takes a bow."
+                }
+                false => {
+                    "A small owl courier with a satchel and a scarf that trails behind. It walks, runs, jumps and pecks."
+                }
+            };
             let text = ui
                 .painter()
                 .layout(hint.into(), look::font(TEXT, SIZE), MUTED, r.width());
@@ -638,14 +655,16 @@ impl Start {
         let ready = !self.words.trim().is_empty() && fits && !taken && read;
         let weight = if ready { Weight::Solid } else { Weight::Ghost };
         let response = look::button(ui, r, Some("arrow-right"), "Make it", weight);
-        (response.clicked() && ready).then(|| Pressed::Make(name, self.words.trim().into()))
+        (response.clicked() && ready)
+            .then(|| Pressed::Make(name, self.words.trim().into(), self.mascot))
     }
 
     /// A name that no character here has.
     fn free_name(&self) -> String {
         let taken = |name: &String| self.folder.as_ref().is_some_and(|f| f.join(name).exists());
-        let more = (2..).map(|n| format!("hero{n}"));
-        let mut names = std::iter::once("hero".to_string()).chain(more);
+        let first = if self.mascot { "mascot" } else { "hero" };
+        let more = (2..).map(|n| format!("{first}{n}"));
+        let mut names = std::iter::once(first.to_string()).chain(more);
         names
             .find(|n| !taken(n))
             .expect("there is always another number")
@@ -705,7 +724,7 @@ impl Start {
     }
 }
 
-fn what_happens_next(p: &egui::Painter, r: Rect) {
+fn what_happens_next(p: &egui::Painter, r: Rect, mascot: bool) {
     look::hair_down(p, r.left(), (r.top() + 1.0)..=(r.bottom() - 1.0), LINE);
     let at = r.min + vec2(16.0, 21.0);
     let title = "What happens next";
@@ -720,7 +739,10 @@ fn what_happens_next(p: &egui::Painter, r: Rect) {
         (
             "bone",
             "It adds bones and moves",
-            "Idle, walk, run, jump, attack, and the ones you name.",
+            match mascot {
+                true => "It idles, waves, cheers, and does what you name.",
+                false => "Idle, walk, run, jump, attack, and the ones you name.",
+            },
         ),
         (
             "eye",

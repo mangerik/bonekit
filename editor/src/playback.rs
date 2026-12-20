@@ -116,7 +116,7 @@ impl Playback {
         let (base, once) = match &clip.action {
             None => (self.clip, None),
             Some(a) if a.air => (find("top"), Some(self.clip)),
-            Some(_) if self.moving => (find("walk"), Some(self.clip)),
+            Some(_) if self.moving && !c.is_mascot() => (find("walk"), Some(self.clip)),
             Some(_) => (find("idle"), Some(self.clip)),
         };
         Take {

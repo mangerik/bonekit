@@ -82,6 +82,8 @@ Drawing, joints, parts, face, chains and effects are the same as for any other c
 
 **In Godot** it is the same node as every character, `VectorCharacter`: `pip.play(&"wave")`, the signal `clip_finished`, `own_clips()`. It stands where you put it, falls nowhere and runs into nothing, and it goes along when you move the node.
 
+**In the [editor](#the-editor)** the list at the left shows what a mascot has: *Standing*, with its idle, and *Clips*, with its own. Everything that belongs to a game is gone: moving while a clip plays, the hit area and the box that touches walls. *Make a character* on the start screen asks whether it is for a game or a mascot.
+
 A mascot does not follow a pointer, react to a click or choose its next clip by itself. Your page or your game does that, with `play()`.
 
 ## The program

@@ -423,7 +423,7 @@ impl Stage {
             };
             p.galley(at, text, color);
         };
-        if self.shows.body {
+        if self.shows.body && !c.is_mascot() {
             let [wide, high] = c.file.head.collision;
             let body = place.frame([-wide / 2.0, -high, wide, high]);
             draw(body, GROUND, "Body", true);
@@ -558,9 +558,17 @@ impl Stage {
 
     /// What is shown on the stage: the bones, the hit area and the grid as buttons, and the rest in a list. `hits` if
     /// this clip has a hit area. `mode` is 0 while it is watched, 1 while it is posed, and None where the bones are what
-    /// is worked on.
-    pub fn switches(&mut self, ui: &mut Ui, r: Rect, hits: bool, mode: Option<usize>) {
-        let size = vec2(126.0, 32.0);
+    /// is worked on. A mascot runs into nothing and hits nothing, so it has neither of the two boxes.
+    pub fn switches(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        hits: bool,
+        mode: Option<usize>,
+        mascot: bool,
+    ) {
+        let count = if mascot { 3 } else { 4 };
+        let size = vec2(6.0 + 30.0 * count as f32, 32.0);
         let card = Rect::from_min_size(r.right_top() + vec2(-RIM - size.x, RIM), size);
         let sense = Sense::click_and_drag();
         ui.interact(card, ui.scope_id().with("switches"), sense);
@@ -582,7 +590,8 @@ impl Stage {
             ("grid", "Grid", "", plain.then_some(&mut self.shows.grid)),
             ("eye", "Shown on the stage", "", Some(&mut self.list)),
         ];
-        for (i, (picture, name, key, on)) in tools.into_iter().enumerate() {
+        let tools = tools.into_iter().filter(|t| !mascot || t.1 != "Hit area");
+        for (i, (picture, name, key, on)) in tools.enumerate() {
             let Some(on) = on else {
                 look::idle_tool(ui.painter(), place(i), picture);
                 continue;
@@ -612,13 +621,14 @@ impl Stage {
             ("Sky and grass", &mut sky, true),
             ("Agent at work", agent, true),
         ];
-        let size = vec2(184.0, ROW * rows.len() as f32 + 8.0);
+        let skip = usize::from(mascot);
+        let size = vec2(184.0, ROW * (rows.len() - skip) as f32 + 8.0);
         let at = pos2(card.right() - size.x, card.bottom() + 6.0);
         let card = Rect::from_min_size(at, size);
         ui.interact(card, ui.scope_id().with("shown"), sense);
         look::float(&ui.painter().with_clip_rect(r), card);
         let p = ui.painter();
-        for (i, (name, on, there)) in rows.into_iter().enumerate() {
+        for (i, (name, on, there)) in rows.into_iter().skip(skip).enumerate() {
             let at = card.min + vec2(4.0, 4.0 + ROW * i as f32);
             let row = Rect::from_min_size(at, vec2(size.x - 8.0, ROW));
             let color = match (there, *on) {

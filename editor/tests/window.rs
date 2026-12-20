@@ -816,6 +816,81 @@ fn shows_the_boxes_of_the_game() {
     window.picture("boxes-off");
 }
 
+/// Nothing on the screen offers a mascot what only a character for a game can do.
+#[test]
+fn follows_the_kind_of_the_character() {
+    let mut window = Window::open(Some(root().join("characters/_mascot")));
+    window.settle();
+    let there = |window: &Window, name: &str| window.harness.query_by_label(name).is_some();
+    let heading = |window: &Window, name: &str| {
+        let begin = format!("{name}, ");
+        let all = window.harness.query_all_by_label_contains(&begin);
+        all.count() > 0
+    };
+    window.press("cheer");
+    window.run(30);
+    let of_a_game = [
+        "walk",
+        "attack",
+        "On the move",
+        "Hit area",
+        "Build for the game",
+    ];
+    for name in of_a_game {
+        assert!(!there(&window, name), "{name}");
+    }
+    for name in ["Ground", "Air", "Fight", "Hurt"] {
+        assert!(!heading(&window, name), "{name}");
+    }
+    assert!(heading(&window, "Standing") && heading(&window, "Clips"));
+    for name in ["idle", "wave", "talk", "Facing left", "Build for the page"] {
+        assert!(there(&window, name), "{name}");
+    }
+    window.press("Shown on the stage");
+    assert!(there(&window, "Rulers") && !there(&window, "Body"));
+    window.picture("mascot-list");
+    window.press("Shown on the stage");
+    // It plays a clip over its idle, also after the key that lets a character for a game walk.
+    window.key(Key::M);
+    window.harness.state_mut().seek(0.6);
+    window.run(3);
+    assert_eq!(window.playing().0, "cheer");
+    window.picture("mascot-watch");
+    window.press("Pose");
+    window.press("wave");
+    window.press("arm_r1");
+    window.harness.state_mut().seek(0.5);
+    window.run(3);
+    window.picture("mascot-pose");
+    window.press("Joints");
+    window.run(3);
+    window.picture("mascot-joints");
+    // The names of a game stay free of clips of its own.
+    window.press("Watch");
+    window.press("New clip");
+    window.run(2);
+    window
+        .harness
+        .event(eframe::egui::Event::Text("walk".into()));
+    window.run(2);
+    window.press("Make it");
+    assert!(!window.text().contains("[clip.walk]"));
+    window.press("Go back");
+
+    let mut window = Window::open(Some(root().join("characters/kirana")));
+    window.settle();
+    for name in ["Ground", "Air", "Fight", "Hurt"] {
+        assert!(heading(&window, name), "{name}");
+    }
+    window.press("attack");
+    window.run(2);
+    for name in ["On the move", "Hit area", "Build for the game"] {
+        assert!(there(&window, name), "{name}");
+    }
+    window.press("Shown on the stage");
+    assert!(there(&window, "Body") && !heading(&window, "Standing"));
+}
+
 /// For docs/media/, which takes them as .webp files, and large ones to hold beside a design.
 #[test]
 #[ignore = "only paints"]

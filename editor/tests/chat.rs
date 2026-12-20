@@ -454,6 +454,47 @@ fn makes_a_character_from_words() {
 }
 
 #[test]
+fn makes_a_mascot_from_words() {
+    let top = copy_of("_mascot", "chat-mascot");
+    let home = top.parent().unwrap().join("characters");
+    std::fs::create_dir_all(&home).unwrap();
+    let mut window = Window::open(Some(home.clone()));
+    window
+        .harness
+        .state_mut()
+        .look_for_agents_in(programs(&home, &["claude-agent-acp", "bonekit"]));
+    window.run(3);
+    window.settle();
+    window.picture("start-game");
+    window.press("A mascot");
+    window.run(2);
+    window.picture("start-mascot");
+    for (field, text) in [
+        ("Who is it?", "hello, a cheerful teapot"),
+        ("Name of the character", "pot"),
+    ] {
+        window.harness.get_by_label(field).click();
+        window.run(2);
+        window.harness.event(Event::Text(text.into()));
+        window.run(2);
+    }
+    window.press("Make it");
+    window.press("Go on");
+    wait_for(&mut window, "Yes.");
+    window.settle();
+    let data = std::fs::read_to_string(home.join("pot/character.toml")).unwrap();
+    assert!(data.contains("kind = \"mascot\""));
+    let heard = heard(&home.join("pot"));
+    let mut prompts = heard.iter().filter(|m| m["method"] == "session/prompt");
+    let text = &prompts.next().unwrap()["params"]["prompt"][0]["text"];
+    let text = text.as_str().unwrap();
+    let wanted = "hello, a cheerful teapot\n\n[pot is new, and a mascot: it stands and plays clips";
+    assert!(text.starts_with(wanted), "{text}");
+    drop(window);
+    let _ = std::fs::remove_dir_all(home.parent().unwrap());
+}
+
+#[test]
 fn sends_pictures_and_shows_what_goes_out() {
     let folder = copy_of("_template", "chat-picture");
     let top = folder.parent().unwrap().to_path_buf();

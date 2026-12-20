@@ -82,6 +82,8 @@ Gambar, sendi, bagian, wajah, rantai, dan efek sama dengan karakter lain. Yang b
 
 **Di Godot** ia node yang sama dengan setiap karakter, `VectorCharacter`: `pip.play(&"wave")`, sinyal `clip_finished`, dan `own_clips()`. Ia berdiri di tempat Anda meletakkannya, tidak jatuh dan tidak menabrak apa pun, dan ikut bergerak bila node-nya Anda pindahkan.
 
+**Di [editor](#editor)** daftar di kiri menampilkan apa yang dimiliki maskot: *Standing*, berisi gerak diamnya, dan *Clips*, berisi klip miliknya sendiri. Semua yang khusus game tidak ada: bergerak selagi klip berjalan, area pukulan, dan kotak yang menyentuh dinding. *Make a character* di layar awal menanyakan apakah karakternya untuk game atau maskot.
+
 Maskot tidak mengikuti pointer, menanggapi klik, atau memilih klip berikutnya dengan sendirinya. Itu pekerjaan halaman atau game Anda, dengan `play()`.
 
 ## Isi folder

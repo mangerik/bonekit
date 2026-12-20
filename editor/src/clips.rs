@@ -15,6 +15,13 @@ const GROUP: f32 = look::LANE;
 
 /// Clips in the order in which a character is made, with a heading for each group.
 pub fn groups(c: &Character) -> Vec<(&'static str, Vec<usize>)> {
+    if c.is_mascot() {
+        let own = (0..c.clips.len()).filter(|i| c.clips[*i].action.is_some());
+        return vec![
+            ("Standing", c.clip("idle").into_iter().collect()),
+            ("Clips", own.collect()),
+        ];
+    }
     let known = |names: &[&str]| names.iter().filter_map(|n| c.clip(n)).collect::<Vec<_>>();
     let strike = |n: &u32| c.clip(&format!("attack{n}"));
     let mut fights = known(&["attack"]);
@@ -169,4 +176,34 @@ fn row(ui: &Ui, r: Rect, c: &Character, i: usize, on: bool, news: bool) -> bool 
     look::focus(p, &response, r, 6.0);
     let length = format!("{:.2} s", clip.length);
     response.on_hover_text(length).clicked()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn headings(id: &str) -> Vec<String> {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../characters");
+        let built = bonekit_core::compile_folder(&folder.join(id)).ok().unwrap();
+        let c = Character::read(&built.bytes).unwrap();
+        let name = |i: &usize| c.clips[*i].name.clone();
+        let one = |(title, clips): (&str, Vec<usize>)| {
+            let clips: Vec<String> = clips.iter().map(name).collect();
+            format!("{title}: {}", clips.join(" "))
+        };
+        groups(&c).into_iter().map(one).collect()
+    }
+
+    #[test]
+    fn the_headings_fit_the_kind_of_character() {
+        let mascot = ["Standing: idle", "Clips: wave cheer nod talk"];
+        assert_eq!(headings("_mascot"), mascot);
+        let game = [
+            "Ground: idle walk run brake crouch",
+            "Air: rise top fall land",
+            "Fight: attack attack_air block",
+            "Hurt: hurt stun defeated get_up",
+        ];
+        assert_eq!(headings("_template"), game);
+    }
 }
