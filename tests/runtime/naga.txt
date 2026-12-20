@@ -3569,19 +3569,19 @@ bone root 0.000 0.000 0.000 0.896 1.105
 bone coil -13.937
 bone neck1 -34.786
 bone neck2 42.941
-bone neck3 6.467
+bone neck3 18.343
 bone head -18.494
-bone frill -10.762
-bone jet 0.000
-bone sparks 0.000
+bone frill 16.846
+bone jet -0.288 128.000 0.000 0.111 0.167
+bone sparks 0.000 204.381 0.000 0.313 0.325
 bone tail1 -26.215
 bone tail2 -12.522
 bone tail3 16.427
-face 0.452 0.342 0.000 0.000 -0.856 0.302 1.123
+face 0.317 0.101 0.147 0.000 -0.323 0.070 1.123
 hidden cinders flareA flareB flareC tongue
 40 do attack : no
-42 say hit_started
-52 say hit_ended
+45 say hit_started
+54 say hit_ended
 62 say attack_finished
 62 is air 1 1 0
 62 see
@@ -9561,46 +9561,45 @@ bone root 0.000 0.000 0.000 0.897 1.105
 bone coil -13.895
 bone neck1 -36.778
 bone neck2 45.830
-bone neck3 23.913
+bone neck3 19.635
 bone head -20.025
-bone frill 11.309
-bone jet 0.000
-bone sparks 0.000
+bone frill 18.481
+bone jet -0.288 128.000 0.000 0.111 0.167
+bone sparks 0.000 204.381 0.000 0.313 0.325
 bone tail1 -22.511
 bone tail2 -22.874
 bone tail3 17.451
-face 0.448 0.366 0.016 0.000 -0.946 0.258 1.126
+face 0.313 0.125 0.163 0.000 -0.413 0.027 1.126
 hidden cinders flareA flareB flareC tongue
-460 say hit_started
+463 say hit_started
 464 do move 0
-470 say hit_ended
+472 say hit_ended
 480 do attack again : yes
 480 say attack_finished
 480 say attack_started
-487 say hit_started
 488 world -309.574554 -0.001043 0 0 1
 488 see
 place -309.575 -0.001 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
-hit 68.000 -340.000 280.500 340.000
 bone root 0.000 0.000 0.000 1.178 0.881
 bone coil 27.725
-bone neck1 33.557
-bone neck2 34.096
-bone neck3 20.000
-bone head -43.331
-bone frill 26.000
-bone jet 0.000
-bone sparks 0.000
+bone neck1 13.677
+bone neck2 23.161
+bone neck3 12.048
+bone head -42.862
+bone frill -20.477
+bone jet -0.932 128.000 0.000 0.287 0.413
+bone sparks 0.000 167.154 0.000 0.373 0.412
 bone tail1 8.811
 bone tail2 31.189
 bone tail3 25.189
-face 0.450 0.400 0.000 0.000 -1.000 1.000 0.950
-hidden cinders flareA flareB flareC tongue
+face 0.738 0.284 0.149 0.000 -0.973 1.000 0.950
+hidden cinders flareB flareC tongue
 489 say landed
+490 say hit_started
 492 do move 0.5 run
-497 say hit_ended
+499 say hit_ended
 502 do move -1 run
 502 is attack -1 1 1
 504 see
@@ -9609,17 +9608,17 @@ rig 0.550 1.057
 shadow 0.000 1.000 1.000
 bone root 0.000 0.000 0.000 1.036 0.942
 bone coil 0.000
-bone neck1 -21.192
-bone neck2 27.735
-bone neck3 16.472
-bone head -25.704
-bone frill 0.000
-bone jet 0.000
-bone sparks 0.000
+bone neck1 -21.533
+bone neck2 27.562
+bone neck3 16.318
+bone head -25.713
+bone frill 1.026
+bone jet -0.757 128.000 0.000 0.895 0.889
+bone sparks 0.000 263.782 17.920 0.919 0.928
 bone tail1 -5.097
 bone tail2 4.815
 bone tail3 -0.820
-face 0.298 0.340 0.190 1.000 -0.513 0.070 1.000
+face 0.273 0.301 0.197 1.000 -0.431 0.000 1.000
 hidden cinders flareA flareB flareC tongue
 507 say attack_finished
 507 is block -1 1 0
@@ -9704,11 +9703,11 @@ bone root 0.000 0.000 0.000 0.880 1.146
 bone coil -9.236
 bone neck1 -43.682
 bone neck2 2.136
-bone neck3 0.000
+bone neck3 2.518
 bone head 18.000
-bone frill -20.000
-bone jet 0.000 128.000 0.000 1.000 1.000
-bone sparks 0.000 221.002 0.000 1.000 1.000
+bone frill -14.210
+bone jet -0.065 128.000 0.000 0.879 0.886
+bone sparks 0.000 217.227 0.000 0.911 0.914
 bone tail1 -12.811
 bone tail2 -0.811
 bone tail3 7.189
@@ -12439,18 +12438,18 @@ bone root 0.000 0.000 0.000 0.881 1.119
 bone coil -17.796
 bone neck1 -39.796
 bone neck2 49.705
-bone neck3 2.167
+bone neck3 19.955
 bone head -19.932
-bone frill -16.905
-bone jet 0.000
-bone sparks 0.000
+bone frill 25.877
+bone jet -0.518 128.000 0.000 0.040 0.100
+bone sparks 0.000 191.085 0.000 0.296 0.318
 bone tail1 -10.645
 bone tail2 2.903
 bone tail3 10.284
-face 0.450 0.400 0.000 0.000 -1.000 0.217 1.108
+face 0.506 0.234 0.265 0.000 -0.708 0.000 1.108
 hidden cinders flareA flareB flareC tongue
-27 say hit_started
-37 say hit_ended
+30 say hit_started
+39 say hit_ended
 47 say attack_finished
 47 is air 1 1 0
 64 world 0 -0.001028 0 0 1

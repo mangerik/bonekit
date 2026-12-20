@@ -128,7 +128,7 @@ block 0.06: on the ground
 stun 0.60: on the ground
 sing 0.64: on the ground
 
-[naga] 5f1e51871b0c2a75
+[naga] aa1254bc92841376
 naga. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 716.
 as drawn: on the ground, hidden: tongue
 idle 2.00: reaches 3 lower than standing, hidden: flareA flareB flareC cinders tongue
@@ -141,7 +141,7 @@ top 0.40: in the air, hidden: flareA flareB flareC cinders tongue
 fall 0.40: in the air, hidden: flareA flareB flareC cinders tongue
 land 0.28: on the ground, hidden: flareA flareB flareC cinders tongue
 attack 0.32: 3 above the ground, hidden: flareA flareC tongue
-attack_air 0.21: in the air, hidden: flareA flareB flareC cinders tongue
+attack_air 0.25: in the air, hidden: flareA flareC tongue
 hurt 0.20: on the ground, hidden: flareA flareB flareC cinders tongue
 defeated 1.00: on the ground, hidden: flareA flareB flareC cinders
 get_up 0.32: on the ground, hidden: flareA flareB flareC cinders tongue
