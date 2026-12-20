@@ -309,7 +309,7 @@ Changes of yours that are not saved are saved when you send, because the agent r
 | Change something outside the folder, or run a command | Refuses it, and says so. Under the name at the top you can be asked about each command instead |
 | Anything else | Asks you |
 
-Not every agent asks before it does something. Claude Code and opencode are started so that they ask about changes and have no shell unless you allow commands; of the others the editor does not know it. It runs on your computer with your rights, exactly as in a terminal. These rules are no fence. The settings of an agent that lie in the folder of a character are ignored for Claude Code and opencode; for the others, look into a folder that you got from somebody else before you start an agent in it.
+Not every agent asks before it does something. Claude Code, opencode and Codex are started so that they ask about changes and have no shell unless you allow commands; of the others the editor does not know it. Codex gets no shell even then, because it would not ask about every command, and the chat says so. It runs on your computer with your rights, exactly as in a terminal. These rules are no fence. The settings of an agent that lie in the folder of a character are ignored for Claude Code, opencode and Codex; for the others, look into a folder that you got from somebody else before you start an agent in it.
 
 **Where your words go.** To the maker of your agent: your words, your pictures, the moments cut from your films, and the files of this character. Bonekit sends nothing itself and gets nothing of it. What a message costs is shown if the agent says so; after going on with an earlier conversation, the first time it is the sum of all of it. 
 

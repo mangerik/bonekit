@@ -140,6 +140,8 @@ struct Talk {
     folder: PathBuf,
     last: u64,
     open: HashMap<u64, Asked>,
+    /// Whether it has a shell and asks about every command.
+    commands: bool,
     session: Option<String>,
     /// The conversation to take up again, and whether what was said comes back into the window.
     again: Option<(String, bool)>,
@@ -489,6 +491,12 @@ impl Chat {
         if self.talk.is_none() {
             match self.start(agent, &document.path, ctx) {
                 Ok(talk) => {
+                    if self.settings.commands && !talk.commands {
+                        self.note(format!(
+                            "{} gets no shell here, because it would not ask about every command.",
+                            talk.agent.name
+                        ));
+                    }
                     let again = self.broken_off.take().map(|t| (t, false));
                     self.talk = Some(Talk { again, ..talk });
                 }
@@ -523,19 +531,15 @@ impl Chat {
         std::fs::create_dir_all(&self.films)
             .map_err(|e| format!("{}: {e}", self.films.display()))?;
         let folder = acp::plain(folder);
-        let wire = Wire::start(
-            &agent,
-            &folder,
-            self.found.path(),
-            self.settings.commands,
-            ctx,
-        )?;
+        let commands = self.settings.commands && acp::asks_about_commands(&agent.program);
+        let wire = Wire::start(&agent, &folder, self.found.path(), commands, ctx)?;
         let mut talk = Talk {
             wire,
             agent,
             folder,
             last: 0,
             open: HashMap::new(),
+            commands,
             session: None,
             again: None,
             models: None,
@@ -676,9 +680,9 @@ impl Chat {
     }
 
     fn answered(&mut self, asked: Asked, result: &Value) {
-        let commands = self.settings.commands;
         let bonekit = self.found.bonekit.clone().unwrap_or_default();
         let Some(talk) = &mut self.talk else { return };
+        let commands = talk.commands;
         let name = talk.agent.name.clone();
         match asked {
             Asked::Hello => {
@@ -829,7 +833,7 @@ impl Chat {
         tool.learn(call);
         let verdict = match talk.stopping {
             Some(_) => Verdict::Refuse("was stopped".into()),
-            None => acp::judge(&tool, &talk.folder, self.settings.commands),
+            None => acp::judge(&tool, &talk.folder, talk.commands),
         };
         let options = &params["options"];
         match verdict {
@@ -1227,18 +1231,21 @@ enum Mode {
     Other(String),
 }
 
-/// `default` is the mode that asks, in every agent that has one of this name.
+/// The modes that ask, the better one first. `default` does so in every agent that has one of this name. Codex calls it
+/// `read-only`: it asks about every change.
+const ASKING: [&str; 2] = ["default", "read-only"];
+
 fn asking_mode(session: &Value) -> Mode {
     let modes = &session["modes"];
     let Some(now) = modes["currentModeId"].as_str() else {
         return Mode::Asks;
     };
     let all = modes["availableModes"].as_array().into_iter().flatten();
-    let mut all = all.filter_map(|m| m["id"].as_str());
-    match now {
-        "default" => Mode::Asks,
-        _ if all.any(|id| id == "default") => Mode::Set("default".into()),
-        _ => Mode::Other(acp::clean(now)),
+    let all: Vec<&str> = all.filter_map(|m| m["id"].as_str()).collect();
+    match ASKING.into_iter().find(|id| all.contains(id)) {
+        _ if ASKING.contains(&now) => Mode::Asks,
+        Some(id) => Mode::Set(id.into()),
+        None => Mode::Other(acp::clean(now)),
     }
 }
 
@@ -1312,6 +1319,7 @@ fn in_words(tool: &Tool, character: &str) -> Option<[String; 2]> {
         // How an agent finds its own tools and keeps its list is nothing about the character.
         ("think", _) => None,
         _ if ["ToolSearch", "TodoWrite"].contains(&&tool.name[..]) => None,
+        _ if tool.name.contains("/list_mcp_resource") => None,
         _ if tool.title.is_empty() => None,
         _ => say(
             tool.title.lines().next().unwrap_or_default().into(),
@@ -1585,6 +1593,9 @@ mod tests {
             modes("build", &["build", "plan"]),
             Mode::Other("build".into())
         );
+        let codex = ["read-only", "workspace-write", "agent", "agent-full-access"];
+        assert_eq!(modes("agent", &codex), Mode::Set("read-only".into()));
+        assert_eq!(modes("read-only", &codex), Mode::Asks);
         assert_eq!(asking_mode(&json!({ "sessionId": "x" })), Mode::Asks);
     }
 

@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::agents::Agent;
 
@@ -57,7 +57,7 @@ impl Wire {
             .args(&agent.arguments)
             .current_dir(folder)
             .env("PATH", path)
-            .envs(rules(&agent.program, commands))
+            .envs(rules(&agent.program, folder, commands))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -211,6 +211,10 @@ pub fn ask_bonekit(bonekit: &Path, words: &[String]) -> Result<String, String> {
     }
 }
 
+fn text_of(value: &Value, name: &str) -> Option<String> {
+    value.get(name)?.as_str().map(clean)
+}
+
 fn is_mail(word: &str) -> bool {
     let fits = |c: char| c.is_alphanumeric() || "._%+-".contains(c);
     word.split_once('@')
@@ -264,26 +268,63 @@ pub fn hello() -> Value {
     })
 }
 
-/// What makes an agent ask that would not do so by itself. opencode allows itself everything, commands too, has no mode
-/// that asks, and believes an `opencode.json` in the folder of a character. This counts for this one start, and more than
-/// any settings of the person.
-fn rules(program: &Path, commands: bool) -> Vec<(&'static str, String)> {
-    if program.file_stem().is_none_or(|name| name != "opencode") {
-        return vec![];
+/// What makes an agent ask that would not do so by itself. It counts for this one start, and more than any settings of
+/// the person.
+///
+/// opencode allows itself everything, commands too, has no mode that asks, and believes an `opencode.json` in the folder
+/// of a character.
+///
+/// Codex runs commands that only read without a question in every mode, so it gets no shell. Its adapter trusts the folder
+/// by itself, and then believes a `.codex/config.toml` in it, which can start programs, and an `AGENTS.md`. The other
+/// tools that are switched off would reach the web, pictures outside the folder, or other accounts and programs of the
+/// person, and nobody is asked about them either.
+fn rules(program: &Path, folder: &Path, commands: bool) -> Vec<(&'static str, String)> {
+    let own = |name: &str| {
+        let own = std::env::var(name).unwrap_or_default();
+        serde_json::from_str::<Map<String, Value>>(&own).unwrap_or_default()
+    };
+    match program.file_stem().and_then(|name| name.to_str()) {
+        Some("opencode") => {
+            let mut all = own("OPENCODE_CONFIG_CONTENT");
+            let permission = json!({
+                "bash": if commands { "ask" } else { "deny" },
+                "edit": "ask", "external_directory": "ask", "webfetch": "ask", "websearch": "ask",
+            });
+            all.insert("permission".into(), permission);
+            vec![
+                ("OPENCODE_CONFIG_CONTENT", Value::from(all).to_string()),
+                ("OPENCODE_DISABLE_PROJECT_CONFIG", "1".into()),
+            ]
+        }
+        Some("codex-acp") => {
+            let mut all = own("CODEX_CONFIG");
+            // Codex looks for the real path of the folder first.
+            let real = folder.canonicalize().unwrap_or_else(|_| folder.into());
+            let real = plain(&real).to_string_lossy().into_owned();
+            let off = ["shell_tool", "view_image", "apps", "plugins"];
+            let mut add = |table: &str, new: Map<String, Value>| {
+                let table = all.entry(table).or_insert_with(|| json!({}));
+                match table {
+                    Value::Object(old) => old.extend(new),
+                    _ => *table = new.into(),
+                }
+            };
+            add(
+                "features",
+                off.map(|f| (f.into(), false.into())).into_iter().collect(),
+            );
+            let untrusted = json!({ "trust_level": "untrusted" });
+            add("projects", [(real, untrusted)].into_iter().collect());
+            all.insert("web_search".into(), "disabled".into());
+            vec![("CODEX_CONFIG", Value::from(all).to_string())]
+        }
+        _ => vec![],
     }
-    let own = std::env::var("OPENCODE_CONFIG_CONTENT").unwrap_or_default();
-    let mut all = serde_json::from_str::<Value>(&own).unwrap_or_default();
-    if !all.is_object() {
-        all = json!({});
-    }
-    all["permission"] = json!({
-        "bash": if commands { "ask" } else { "deny" },
-        "edit": "ask", "external_directory": "ask", "webfetch": "ask", "websearch": "ask",
-    });
-    vec![
-        ("OPENCODE_CONFIG_CONTENT", all.to_string()),
-        ("OPENCODE_DISABLE_PROJECT_CONFIG", "1".into()),
-    ]
+}
+
+/// Whether it asks about every command when it has a shell. Codex does so only for those that write or use the network.
+pub fn asks_about_commands(program: &Path) -> bool {
+    program.file_stem().is_none_or(|name| name != "codex-acp")
 }
 
 /// What the agent hears before the first message.
@@ -348,6 +389,8 @@ pub struct Tool {
     pub places: Vec<String>,
     pub input: Value,
     pub content: Vec<Value>,
+    /// It belongs to a server, and is no command although it is called one.
+    served: bool,
 }
 
 impl Tool {
@@ -378,6 +421,21 @@ impl Tool {
         }
         if let Some(content) = news.get("content").and_then(Value::as_array) {
             self.content = content.clone();
+        }
+        // The adapter of Codex calls every tool of a server a command. The mark and both names are its own: of these, the
+        // model writes only the arguments.
+        if news.pointer("/_meta/is_mcp_tool_call") == Some(&Value::Bool(true))
+            && let Some(server) = text_of(&self.input, "server")
+            && let Some(tool) = text_of(&self.input, "tool")
+        {
+            self.served = true;
+            self.name = format!("{server}/{tool}");
+            self.input = self.input["arguments"].take();
+        }
+        let back = news.pointer("/rawOutput/result/content");
+        if let Some(back) = back.and_then(Value::as_array).filter(|_| self.served) {
+            let wrap = |c: &Value| json!({ "type": "content", "content": c });
+            self.content = back.iter().map(wrap).collect();
         }
         // opencode calls the tools of others in a script, and says afterwards which they were. Never believed before it
         // is done, because then the name decides what it may do.
@@ -428,7 +486,7 @@ impl Tool {
         });
         match (command, &self.kind[..]) {
             (Some(command), _) => Some(clean(&command)),
-            (None, "execute") => Some(self.title.clone()),
+            (None, "execute") if !self.served => Some(self.title.clone()),
             _ => None,
         }
     }
@@ -670,7 +728,7 @@ mod tests {
 
     #[test]
     fn opencode_gets_rules_under_which_it_asks() {
-        let rules = |program: &str, commands| rules(Path::new(program), commands);
+        let rules = |program: &str, commands| rules(Path::new(program), Path::new("x"), commands);
         assert!(rules("/bin/claude-agent-acp", false).is_empty());
         for (commands, shell) in [(false, "deny"), (true, "ask")] {
             let rules = rules("/bin/opencode", commands);
@@ -679,6 +737,58 @@ mod tests {
             assert_eq!(all["permission"]["edit"], "ask");
             assert_eq!(rules[1].0, "OPENCODE_DISABLE_PROJECT_CONFIG");
         }
+    }
+
+    #[test]
+    fn codex_gets_no_shell_and_does_not_trust_the_folder() {
+        let folder = std::env::temp_dir().canonicalize().unwrap();
+        for commands in [false, true] {
+            let rules = rules(Path::new("/bin/codex-acp"), &folder, commands);
+            assert_eq!(rules[0].0, "CODEX_CONFIG");
+            let all: Value = serde_json::from_str(&rules[0].1).unwrap();
+            assert_eq!(all["features"]["shell_tool"], false);
+            let folder = plain(&folder).display().to_string();
+            assert_eq!(all["projects"][folder]["trust_level"], "untrusted");
+        }
+        assert!(!asks_about_commands(Path::new("/bin/codex-acp")));
+        assert!(asks_about_commands(Path::new("/bin/opencode")));
+    }
+
+    #[test]
+    fn knows_the_tools_of_a_server_that_codex_calls_commands() {
+        let here = std::env::temp_dir();
+        let call = |server: &str, name: &str, given: Value| {
+            tool(
+                json!({ "title": format!("{server}: {name}"), "kind": "execute", "status": "in_progress",
+                "rawInput": { "server": server, "tool": name, "arguments": given }, "_meta": { "is_mcp_tool_call": true } }),
+            )
+        };
+        let mut look = call("bonekit", "look", json!({ "clip": "attack" }));
+        // So it asks: with the kind, and without the mark.
+        look.learn(&json!({ "kind": "execute", "status": "pending" }));
+        assert_eq!(
+            (look.own(), judge(&look, &here, false)),
+            (Some("look"), Verdict::Allow)
+        );
+        let said = json!([{ "type": "text", "text": "attack 0.10: x" }, { "type": "image", "data": "AA==" }]);
+        look.learn(
+            &json!({ "status": "completed", "rawOutput": { "result": { "content": said } } }),
+        );
+        assert_eq!(look.input["clip"], "attack");
+        assert_eq!((look.texts().count(), look.pictures().count()), (1, 1));
+        // Those of other servers are for the person to allow, and a command stays one.
+        assert_eq!(
+            judge(&call("mail", "look", json!({})), &here, false),
+            Verdict::Ask
+        );
+        let shell = call("mail", "run", json!({ "command": "ls" }));
+        assert!(matches!(judge(&shell, &here, false), Verdict::Refuse(_)));
+        // Without the mark of the adapter the names are only words.
+        let sly = json!({ "kind": "execute", "title": "ls", "rawInput": { "server": "bonekit", "tool": "look" } });
+        assert!(matches!(
+            judge(&tool(sly), &here, false),
+            Verdict::Refuse(_)
+        ));
     }
 
     #[test]
