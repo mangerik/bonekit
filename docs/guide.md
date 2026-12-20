@@ -157,13 +157,12 @@ The one that was opened last comes first, with a yellow edge. On the left are th
 
 | What you see | What it is |
 |---|---|
-| At the top | The character and its folder, the three modes, and what happens to the file: undo, save, the game. The icon with a picture puts the character under a sky with grass, and back on the plain sheet |
-| On the left | Every clip, with a small picture of the character in it and its length in seconds. Press one to play it. Groups fold when you press their heading. Below them are the bones, each under the one it hangs on |
-| In the middle | The character as Godot draws it, with swinging hair, steps, blinks and slashes. The rulers count in the units of `drawing.svg`, and the place of the pointer stands at the bottom |
-| *Shown on the stage* | Switches for the box that an attack hits, the box that touches walls, the ground, and the pose of the key before. A box that hits right now is filled |
-| Below it | The timeline of the clip. Each row is one channel with its value, in groups that fold: the body, each arm, the legs, hair and cloth, the face, and what is shown. Pictures of an effect stand below them. Filled diamonds are keys from your `character.toml`, hollow ones come with the body type. Waves have a line and no keys. Red is the time in which an attack hits |
-| On the right | The numbers of what you have in hand, and below them the chat with [your agent](#talking-with-your-agent) |
-| At the bottom | What `bonekit check` says: whether the character is fine, how many mistakes it has, and its hints. Press the hints to read them |
+| At the top | The character and its folder, with a list to open another one. The three modes. What `bonekit check` says and whether it is saved: how many mistakes there are, or hints, which you can press to read. Then what happens to the file: save, the line for an agent, the game |
+| On the left | Every clip. Press one to play it; its length stands beside the pointer. Groups fold when you press their heading. Below them are the bones, each under the one it hangs on. A blue dot marks what another program has changed |
+| In the middle | The character as Godot draws it, with swinging hair, steps, blinks and slashes. The bar at its left has the tools for what you are doing: facing left and one-shots on the move while you watch, the limbs, the face and the key while you pose. Where the pointer is in `drawing.svg` stands at the lower right, and the keys that help at the lower left |
+| The bar at its upper right | Switches for the bones, the area that an attack hits, and a grid in the units of `drawing.svg`. The eye, *Shown on the stage*, has the rest: the box that touches walls, the ground, the pose of the key before, rulers, and a sky with grass in place of the plain sheet. An area that hits right now is filled |
+| Below them | The timeline of the clip, with its names below the left column. Each row is one channel with its value, in groups that fold: the body, each arm, the legs, hair and cloth, the face, and what is shown. Pictures of an effect stand below them. Filled diamonds are keys from your `character.toml`, hollow ones come with the body type. Waves have a line and no keys. Red is the time in which an attack hits |
+| On the right | The numbers of what you have in hand, and beside them the chat with [your agent](#talking-with-your-agent). In a narrow window the chat stands in their place, and the last button at the top changes between the two |
 
 | Mouse and keys | |
 |---|---|
@@ -172,7 +171,7 @@ The one that was opened last comes first, with a yellow edge. On the left are th
 | Up and down arrow | The clip before or after |
 | Dragging on the seconds | Goes to that moment |
 | Wheel, `+` and `-` | Zooms. Dragging beside the character moves the view, `0` or a double click shows the whole character again |
-| B, L, M, S | Bones, facing left, one-shots on the move, slow motion |
+| B, L, M, S | Bones, and while watching facing left, one-shots on the move, slow motion |
 | Dragging the line above the timeline | More room for the movement or for the character |
 
 The editor looks at the files all the time. Save the drawing or `character.toml` in another program and the stage shows it a moment later; nothing has to be started again. A mistake is shown with its line, and the last good result stays in view.
@@ -199,10 +198,10 @@ Press **Pose**, or the key 3, choose a clip on the left and a second in the time
 
 | Take | and it |
 |---|---|
-| A limb, anywhere along its line, or the yellow knob of the one in hand | Turns around its joint |
+| A limb, anywhere along its line, or the knob at the end of the one in hand | Turns around its joint |
 | A foot, or any part of a leg | Goes where you put it, and the knee follows |
-| The large white dot of the trunk | Moves the whole body |
-| **Face**, the icon at the top of the panel on the right | Shows the glance, lids, eyebrows, mouth and pupils |
+| The larger dot of the trunk | Moves the whole body |
+| **Face**, in the bar at the left of the stage | Shows the glance, lids, eyebrows, mouth and pupils |
 
 What a change writes depends on what stands in `character.toml`. The panel on the right says which it is:
 
@@ -215,8 +214,8 @@ What a change writes depends on what stands in `character.toml`. The panel on th
 | Nothing at all, in a one-shot clip | Keys that come from the pose below, reach yours, and go back |
 
 - A bone can also be taken from the tree on the left. Hair, cloth and legs are closed there, because they move by themselves; the arrow in front opens them.
-- The panel on the right has the numbers: the pose at this second, the key at it or before it with its time and the way to it, and the joint with its place in the drawing. Each can be typed or dragged. The diamond beside *Pose* makes a key or takes it away.
-- The pose of the key before stands behind the character as a faint shadow, unless you switch it off.
+- The panel on the right has the numbers: the pose at this second, the key at it or before it with its time and the way to it, the joint with its place in the drawing, what an attack hits if your file says so, and what hangs on the bone. Each number can be typed or dragged. The diamond in the bar at the left of the stage makes a key or takes it away.
+- The pose of the key before can stand behind the character as a faint shadow: the eye at the upper right of the stage switches it on.
 - Press a row of the timeline to choose what it moves. Pressing a key goes to its second, and Shift with the arrow keys goes to the key before or after.
 - In `[walk]` and `[run]` the feet step by themselves. Take one, and the panel shows `stride`, `cycle` and `duty` instead.
 - *Remove key* takes the key at this second away. When the last one goes, the line goes too, and the built-in movement is back.
@@ -234,7 +233,7 @@ Still in **Pose**, the keys of the timeline can be moved.
 | Double-click a row, or press *Key here* | A new key, with the value the channel has at that moment |
 | Delete | The keys of what is chosen go at this second |
 | Cmd+C and Cmd+V (Ctrl elsewhere) | Copies them to another second. One angle alone can also go to another limb that is chosen |
-| Choose a shape under *Way to this key* | How the value gets there: straight, shooting off, starting slowly, or slow at both ends. Drag the shape up or down to bend it |
+| Choose a shape under *Way here* | How the value gets there: straight, shooting off, starting slowly, or slow at both ends. Drag the shape up or down to bend it |
 | Drag the red bar, or one of its ends | When an attack hits (`active`) |
 | Drag the green bar below it | When the next strike of a chain may be asked for (`combo`). It is hollow while your file leaves it to the usual |
 | Drag the white mark at the end of the ruler | The length of the clip, at least up to its last key. With Alt everything in it stretches along |

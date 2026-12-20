@@ -1,18 +1,15 @@
-//! The clips on the left, one row each, with a small picture of the character in that pose and the length.
+//! The clips on the left, one row each, in groups that fold. And the moment that shows best what a clip is.
 
 use std::collections::HashSet;
 
 use bonekit_play::{Character, Clip};
-use eframe::egui::{Align2, Color32, Id, Rect, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
+use eframe::egui::{Align2, Id, Rect, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
 use eframe::wgpu;
 
 use crate::agent::Changes;
-use crate::app::Shown;
-use crate::look::{self, BRIGHT, HOVER, MEDIUM, MUTED, RAISED, SHEET, SIZE, SMALL, TEXT};
+use crate::look::{self, BRIGHT, HOVER, MEDIUM, SIZE, SOFT, TEXT};
 use crate::paint::{Atlas, Canvas, Painter, View};
 
-/// Px of a small picture.
-const FILM: f32 = 24.0;
 const ROW: f32 = look::ROW;
 const GROUP: f32 = look::LANE;
 
@@ -70,40 +67,21 @@ pub fn portrait(painter: &Painter, atlas: &Atlas, c: &Character, clip: usize, si
     canvas
 }
 
+/// The list of clips.
 #[derive(Default)]
-pub struct Films {
-    /// Groups of the list that are folded.
+pub struct Moves {
+    /// Groups that are folded.
     closed: HashSet<&'static str>,
-    /// With the version of the character that is on it.
-    films: Vec<(u64, Canvas)>,
 }
 
-impl Films {
-    /// Paints what is missing or old, a few per frame so that the window stays quick. True when all are there.
-    pub fn refresh(&mut self, painter: &Painter, shown: &Shown, zoom: f32) -> bool {
-        let c = &shown.finished.character;
-        // Painted twice as large as shown, because edges are made for larger sizes.
-        let zoom = 2.0 * zoom;
-        let side = (FILM * zoom).round() as u32;
-        self.films.truncate(c.clips.len());
-        let mut painted = 0;
-        for i in 0..c.clips.len() {
-            let old = self.films.get(i);
-            if old.is_some_and(|f| f.0 == shown.version && f.1.size() == [side; 2]) {
-                continue;
-            }
-            if painted == 4 {
-                return false;
-            }
-            let canvas = portrait(painter, &shown.atlas, c, i, side);
-            let film = (shown.version, canvas);
-            match self.films.get_mut(i) {
-                Some(old) => *old = film,
-                None => self.films.push(film),
-            }
-            painted += 1;
-        }
-        true
+impl Moves {
+    /// How high the list is with what is open in it.
+    pub fn high(&self, c: &Character) -> f32 {
+        let one = |g: &(&str, Vec<usize>)| match self.closed.contains(g.0) {
+            true => GROUP,
+            false => GROUP + ROW * g.1.len() as f32,
+        };
+        groups(c).iter().map(one).sum::<f32>() + 6.0
     }
 
     /// Gives the clip that was pressed.
@@ -124,78 +102,65 @@ impl Films {
             self.closed.remove(group.0);
         }
         let mut pressed = None;
+        let size = vec2(r.width(), self.high(c));
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("clips"));
         inside.shrink_clip_rect(r);
         let area = ScrollArea::vertical().auto_shrink(false);
-        area.show(&mut inside, |ui| {
-            let open = |s: &Films, g: &str| !s.closed.contains(g);
-            let high = groups.iter().map(|g| match open(self, g.0) {
-                true => GROUP + ROW * g.1.len() as f32,
-                false => GROUP,
-            });
-            let size = vec2(r.width(), high.sum::<f32>() + 8.0);
+        let shown = area.show(&mut inside, |ui| {
             let (whole, _) = ui.allocate_exact_size(size, Sense::hover());
             let mut y = whole.top();
             for (title, clips) in groups {
+                let open = !self.closed.contains(title);
                 let row = Rect::from_min_size(pos2(whole.left(), y), vec2(r.width(), GROUP));
+                let row = row.shrink2(vec2(look::RIM, 0.0));
                 let count = clips.len();
-                if look::fold(ui, row, title, count, open(self, title))
-                    && !self.closed.remove(title)
-                {
+                if look::fold(ui, row, title, count, open) && !self.closed.remove(title) {
                     self.closed.insert(title);
                 }
                 y += GROUP;
-                if !open(self, title) {
+                if !open {
                     continue;
                 }
                 for i in clips {
                     let row = Rect::from_min_size(pos2(whole.left(), y), vec2(r.width(), ROW));
-                    let name = &c.clips[i].name;
-                    if self.row(
-                        ui,
-                        row,
-                        c,
-                        i,
-                        Some(i) == chosen,
-                        news.clips.contains_key(name),
-                    ) {
+                    let news = news.clips.contains_key(&c.clips[i].name);
+                    if self::row(ui, row, c, i, Some(i) == chosen, news) {
                         pressed = Some(i);
                     }
                     y += ROW;
                 }
             }
         });
+        look::fade(inside.painter(), &shown, look::PANEL);
         pressed
     }
+}
 
-    fn row(&self, ui: &Ui, r: Rect, c: &Character, i: usize, on: bool, news: bool) -> bool {
-        let clip = &c.clips[i];
-        let response = look::press(ui, r, &clip.name, Some(on));
-        let seen = Id::unique("seen");
-        if on && ui.ctx().memory(|m| m.data.get_temp(seen) != Some(i)) {
-            response.scroll_to_me(None);
-            ui.ctx().memory_mut(|m| m.data.insert_temp(seen, i));
-        }
-        let p = ui.painter();
-        if on || response.hovered() {
-            p.rect_filled(r, 0.0, if on { HOVER } else { RAISED });
-        }
-        let film = Rect::from_center_size(r.left_center() + vec2(24.0, 0.0), [FILM; 2].into());
-        p.rect_filled(film, 4.0, SHEET);
-        if let Some((_, canvas)) = self.films.get(i) {
-            p.image(canvas.id, film, look::whole(), Color32::WHITE);
-        }
-        let at = r.left_center() + vec2(46.0, 0.0);
-        let weight = if on { MEDIUM } else { TEXT };
-        look::text(p, at, Align2::LEFT_CENTER, &clip.name, weight, SIZE, BRIGHT);
-        let at = r.right_center() - vec2(12.0, 0.0);
-        let length = format!("{:.2}", clip.length);
-        let end = look::text(p, at, Align2::RIGHT_CENTER, &length, TEXT, SMALL, MUTED);
-        if news {
-            let at = pos2(end.left() - 10.0, r.center().y);
-            p.circle_filled(at, 3.0, look::NEWS);
-        }
-        look::focus(p, &response, r, 0.0);
-        response.clicked()
+fn row(ui: &Ui, r: Rect, c: &Character, i: usize, on: bool, news: bool) -> bool {
+    let clip = &c.clips[i];
+    let r = r.shrink2(vec2(6.0, 0.0));
+    let response = look::press(ui, r, &clip.name, Some(on));
+    let seen = Id::unique("seen");
+    if on && ui.ctx().memory(|m| m.data.get_temp(seen) != Some(i)) {
+        response.scroll_to_me(None);
+        ui.ctx().memory_mut(|m| m.data.insert_temp(seen, i));
     }
+    let p = ui.painter();
+    if on || response.hovered() {
+        p.rect_filled(r, 6.0, HOVER);
+    }
+    let at = r.left_center() + vec2(26.0, 0.0);
+    let (weight, color) = match (on, response.hovered()) {
+        (true, _) => (MEDIUM, BRIGHT),
+        (_, true) => (TEXT, BRIGHT),
+        _ => (TEXT, SOFT),
+    };
+    look::text(p, at, Align2::LEFT_CENTER, &clip.name, weight, SIZE, color);
+    if news {
+        let at = r.right_center() - vec2(11.0, 0.0);
+        p.circle_filled(at, 3.0, look::NEWS);
+    }
+    look::focus(p, &response, r, 6.0);
+    let length = format!("{:.2} s", clip.length);
+    response.on_hover_text(length).clicked()
 }

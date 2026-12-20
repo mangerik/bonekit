@@ -11,12 +11,10 @@ use eframe::egui::{
     Shape, Stroke, Ui, UiBuilder, pos2, vec2,
 };
 
-use crate::agent::{Changes, MOST_NAMES};
+use crate::agent::Changes;
 use crate::document::Document;
 use crate::joints::{self, Joint, Kind};
-use crate::look::{
-    self, BRIGHT, GOLD, HOVER, INK, MEDIUM, MUTED, PANEL, RAISED, SIZE, SMALL, TEXT,
-};
+use crate::look::{self, BRIGHT, GOLD, HOVER, INK, MEDIUM, MUTED, PANEL, SIZE, SMALL, SOFT, TEXT};
 use crate::stage::Place;
 
 /// How near the pointer has to be to a point, in pixels.
@@ -24,7 +22,7 @@ const REACH: f32 = 18.0;
 /// Seconds the limb goes on swinging after it was let go.
 const SWING: f64 = 1.6;
 const ROW: f32 = look::ROW;
-const TITLE: f32 = 30.0;
+const TITLE: f32 = 40.0;
 
 #[derive(Default)]
 pub struct Bench {
@@ -208,9 +206,8 @@ impl Bench {
     /// Points that somebody else has moved.
     pub fn news(&self, ui: &Ui, sky: Rect, place: Place, news: &Changes) {
         let p = ui.painter().with_clip_rect(sky);
-        let few = news.joints.len() <= MOST_NAMES;
         for joint in self.joints.iter().filter(|j| news.joints.contains(&j.name)) {
-            look::news(&p, place.at(joint.at), few.then_some(&joint.name));
+            look::news(&p, place.at(joint.at));
         }
     }
 
@@ -228,7 +225,7 @@ impl Bench {
                 continue;
             };
             let color = if part(joint) { GOLD } else { Color32::WHITE };
-            look::bone(&p, [place.at(parent.at), place.at(joint.at)], 1.6, color);
+            look::bone(&p, [place.at(parent.at), place.at(joint.at)], 1.5, color);
         }
         for joint in self.joints.iter().filter(|j| self.shows(j)) {
             let mut hot = [chosen, hovered].into_iter().flatten();
@@ -251,40 +248,41 @@ impl Bench {
     /// The numbers of the point in hand.
     pub fn panel(&mut self, ui: &mut Ui, r: Rect, document: &mut Document) {
         let p = ui.painter().with_clip_rect(r);
-        let (left, wide) = (r.left() + 10.0, r.width() - 20.0);
-        let mut y = r.top() + TITLE + 8.0;
-        let say = |text: &str, y: f32| {
-            let text = p.layout(text.into(), look::font(TEXT, SMALL), MUTED, wide);
-            let high = text.size().y;
-            p.galley(pos2(left, y), text, MUTED);
-            high
-        };
-        let head = r.with_max_y(r.top() + TITLE);
+        let head = r.with_max_y(r.top() + 44.0);
+        let mut y = head.bottom();
         let Some(joint) = self.chosen().cloned() else {
-            look::title(&p, head, Some("bone"), "Joints", "");
-            say("Take a point on the stage, or one of the list.", y);
-            return;
+            look::head(&p, head, "bone", "Joints", "");
+            y += 6.0;
+            let says = "Take a point on the stage, or one of the list.";
+            return look::note(&p, r, &mut y, says);
         };
-        look::title(&p, head, Some("bone"), &joint.name, "");
-        y += say(&joint.about, y) + 10.0;
+        look::head(&p, head, "bone", &joint.name, "");
+        look::section(&p, r, &mut y, "Point", "", "drawing units");
         let mut to = joint.at;
         let mut done = false;
-        for (i, name) in ["Across", "Down"].into_iter().enumerate() {
+        let places = look::pair(r, &mut y);
+        for (i, place) in places.into_iter().enumerate() {
+            let (letter, name) = [("X", "Across"), ("Y", "Down")][i];
             if i == 0 && joint.kind == Kind::Bend {
                 continue;
             }
-            let row = Rect::from_min_size(pos2(left, y), vec2(wide, 24.0));
-            let response = look::number(ui, row, name, "", &mut to[i], 1);
+            // A bend is only a height, which then has the row for itself.
+            let place = match joint.kind {
+                Kind::Bend => place.with_min_x(places[0].left()),
+                _ => place,
+            };
+            let response = look::field(ui, place, letter, name, "", &mut to[i], 1);
             done |= response.drag_stopped() || response.lost_focus();
             if response.dragged() || response.has_focus() {
                 self.swing[1] = ui.input(|i| i.time) + SWING;
             }
-            y += 28.0;
         }
-        say(
-            "Arrow keys move it by 1, with Shift by 10. Alt drags in tenths.",
-            y + 4.0,
-        );
+        let keys = "Arrow keys move it by 1, with Shift by 10. Alt drags in tenths.";
+        let mut about = joint.about.clone();
+        if let Some(first) = about.get_mut(..1) {
+            first.make_ascii_uppercase();
+        }
+        look::note(&p, r, &mut y, &format!("{about}. {keys}"));
         if to != joint.at {
             document.drag(joint.moved(&document.text, to));
         }
@@ -314,7 +312,9 @@ impl Bench {
         let p = ui.painter();
         p.rect_filled(r, 0.0, PANEL);
         let count = self.joints.len().to_string();
-        look::title(p, r.with_max_y(r.top() + TITLE), None, "Points", &count);
+        let head = r.with_max_y(r.top() + TITLE);
+        look::title(p, head, None, "Points", &count);
+        look::hair_across(p, r.x_range(), head.bottom() - 1.0, look::LINE);
         let bed = r.with_min_y(r.top() + TITLE);
         let columns = ((bed.width() - 24.0) / 206.0).floor().max(1.0) as usize;
         let rows = lines.len().div_ceil(columns);
@@ -356,9 +356,9 @@ impl Bench {
         let response = look::press(ui, cell, &joint.name, Some(on));
         let p = ui.painter();
         if on || response.hovered() {
-            p.rect_filled(cell, 4.0, if on { HOVER } else { RAISED });
+            p.rect_filled(cell, 6.0, HOVER);
         }
-        look::focus(p, &response, cell, 4.0);
+        look::focus(p, &response, cell, 6.0);
         let value = match joint.kind {
             Kind::Bend => format!("{}", joint.at[1]),
             _ => format!("{}, {}", joint.at[0], joint.at[1]),
@@ -367,7 +367,7 @@ impl Bench {
         let value = look::text(p, right, Align2::RIGHT_CENTER, &value, TEXT, SMALL, MUTED);
         let names = p.with_clip_rect(cell.with_max_x(value.left() - 6.0).intersect(p.clip_rect()));
         let left = cell.left_center() + vec2(8.0, 0.0);
-        let (weight, color) = if on { (MEDIUM, GOLD) } else { (TEXT, BRIGHT) };
+        let (weight, color) = if on { (MEDIUM, BRIGHT) } else { (TEXT, SOFT) };
         look::text(
             &names,
             left,

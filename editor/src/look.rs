@@ -5,13 +5,16 @@ use std::sync::Arc;
 
 use eframe::egui::epaint::FontColorTransferFunction;
 use eframe::egui::epaint::text::VariationCoords;
+use eframe::egui::scroll_area::ScrollAreaOutput;
+use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::{
     Align2, Color32, Context, CornerRadius, CursorIcon, DragValue, FontData, FontDefinitions,
     FontFamily, FontId, Key, Mesh, Painter, Pos2, Rangef, Rect, Response, Role, ScrollArea, Sense,
     Shadow, Shape, Stroke, StrokeKind, Ui, UiBuilder, Vec2, Visuals, WidgetInfo, pos2, vec2,
 };
 
-use crate::icons::{icon, icon_with};
+pub use crate::icons::icon_full as icon_of;
+use crate::icons::{icon, icon_full, icon_with};
 
 /// Behind the stage.
 pub const WELL: Color32 = Color32::from_rgb(0x0e, 0x0e, 0x0f);
@@ -53,7 +56,7 @@ pub const GOOD: Color32 = Color32::from_rgb(0x5f, 0xbf, 0x8a);
 /// The plain stage, its ground, and the dark edge of everything that is drawn over a character.
 pub const SHEET: Color32 = Color32::from_rgb(0xe9, 0xee, 0xf2);
 pub const GROUND: Color32 = Color32::from_rgb(0x5c, 0x6f, 0x86);
-pub const INK: Color32 = Color32::from_rgb(0x1b, 0x10, 0x14);
+pub const INK: Color32 = Color32::from_rgb(0x12, 0x1c, 0x1f);
 
 /// Everything is written in this size, but for headings of groups and small notes.
 pub const SIZE: f32 = 12.5;
@@ -64,7 +67,7 @@ pub const LANE: f32 = 26.0;
 pub const BUTTON: f32 = 28.0;
 
 /// White that lets through what is behind it.
-const fn white(part: f32) -> Color32 {
+pub const fn white(part: f32) -> Color32 {
     let n = (part * 255.0 + 0.5) as u8;
     Color32::from_rgba_premultiplied(n, n, n, n)
 }
@@ -134,29 +137,36 @@ pub fn gradient(p: &Painter, r: Rect, stops: &[(f32, Color32)]) {
     p.add(Shape::mesh(mesh));
 }
 
-/// A joint over the character: a dot with a dark edge.
+/// Lets the last row of a list go out softly while there is more below it, so that nothing looks cut off.
+pub fn fade<R>(p: &Painter, list: &ScrollAreaOutput<R>, ground: Color32) {
+    let seen = list.inner_rect;
+    let below = list.content_size.y - list.state.clamped_offset().y - seen.height();
+    if below > 1.0 {
+        let r = seen.with_min_y(seen.bottom() - 22.0);
+        gradient(p, r, &[(0.0, ground.gamma_multiply(0.0)), (1.0, ground)]);
+    }
+}
+
+/// A joint over the character: a small dot with a dark edge.
 pub fn pin(p: &Painter, at: Pos2, r: f32, color: Color32) {
-    p.circle_filled(at, r + 1.4, INK);
-    p.circle_filled(at, r, color);
+    ring(p, at, r, color, INK);
 }
 
-/// A line over the character, with a dark edge on both sides.
+/// The same with an edge of another colour.
+pub fn ring(p: &Painter, at: Pos2, r: f32, color: Color32, edge: Color32) {
+    p.circle_filled(at, r + 0.75, edge);
+    p.circle_filled(at, r - 0.75, color);
+}
+
+/// A thin line over the character, with a dark edge on both sides.
 pub fn bone(p: &Painter, ends: [Pos2; 2], width: f32, color: Color32) {
-    p.line_segment(ends, Stroke::new(width + 2.8, INK.gamma_multiply(0.75)));
+    p.line_segment(ends, Stroke::new(width + 2.5, INK.gamma_multiply(0.55)));
     p.line_segment(ends, Stroke::new(width, color));
-}
-
-/// A key of the timeline.
-pub fn key(p: &Painter, at: Pos2, half: f32, fill: Color32, edge: Stroke) {
-    let ways = [vec2(0.0, -half), vec2(half, 0.0), vec2(0.0, half)];
-    let corners = [ways[0], ways[1], ways[2], -ways[1]].map(|w| at + w);
-    p.add(Shape::convex_polygon(corners.to_vec(), fill, edge));
 }
 
 /// A key with round corners, `size` px from one to the other.
 pub fn diamond(p: &Painter, at: Pos2, size: f32, color: Color32) {
-    icon(p, at, "diamond", size, color);
-    key(p, at, size * 0.46, color, Stroke::NONE);
+    icon_full(p, at, "diamond", size * 1.08, color);
 }
 
 /// Where the keyboard is.
@@ -221,6 +231,33 @@ pub fn tool(
     response.on_hover_text(words)
 }
 
+/// The same in a bar that floats, which is as light as a tool that is on elsewhere.
+pub fn floating(
+    ui: &Ui,
+    r: Rect,
+    picture: &str,
+    name: &str,
+    key: &str,
+    chosen: Option<bool>,
+) -> Response {
+    let response = press(ui, r, name, chosen);
+    let p = ui.painter();
+    let on = chosen == Some(true);
+    if response.hovered() {
+        p.rect_filled(r, 6.0, CHOSEN);
+    }
+    let color = match on || response.hovered() {
+        true => BRIGHT,
+        false => SOFT,
+    };
+    icon(p, r.center(), picture, 15.0, color);
+    focus(p, &response, r, 6.0);
+    response.on_hover_text(match key {
+        "" => name.to_string(),
+        key => format!("{name}   {key}"),
+    })
+}
+
 /// An icon for something that cannot be done right now.
 pub fn idle_tool(p: &Painter, r: Rect, picture: &str) {
     icon(p, r.center(), picture, 15.0, FAINT);
@@ -272,8 +309,15 @@ pub fn button(ui: &Ui, r: Rect, picture: Option<&str>, name: &str, weight: Weigh
     response
 }
 
-/// Choices of which one is on, each with its key if it has one. Gives the one that was pressed. `r` is 28 high.
-pub fn choices(ui: &Ui, r: Rect, names: &[&str], keys: &[&str], on: usize) -> Option<usize> {
+/// Choices of which one is on, each with its icon and its key if it has them. Gives the one that was pressed. `r` is 28 high.
+pub fn choices(
+    ui: &Ui,
+    r: Rect,
+    names: &[&str],
+    pictures: &[&str],
+    keys: &[&str],
+    on: usize,
+) -> Option<usize> {
     let p = ui.painter();
     p.rect_filled(r, 8.0, FIELD);
     let inner = r.shrink(2.0);
@@ -281,7 +325,9 @@ pub fn choices(ui: &Ui, r: Rect, names: &[&str], keys: &[&str], on: usize) -> Op
     let mut x = inner.left();
     let mut pressed = None;
     for (i, name) in names.iter().enumerate() {
-        let size = vec2(wide(name).size().x + 24.0, inner.height());
+        let picture = pictures.get(i);
+        let more = if picture.is_some() { 19.0 } else { 0.0 };
+        let size = vec2(wide(name).size().x + 24.0 + more, inner.height());
         let cell = Rect::from_min_size(pos2(x, inner.top()), size);
         x = cell.right() + 2.0;
         let response = press(ui, cell, name, Some(i == on));
@@ -301,15 +347,12 @@ pub fn choices(ui: &Ui, r: Rect, names: &[&str], keys: &[&str], on: usize) -> Op
             true => BRIGHT,
             false => MUTED,
         };
-        text(
-            p,
-            cell.center(),
-            Align2::CENTER_CENTER,
-            name,
-            MEDIUM,
-            SIZE,
-            color,
-        );
+        let at = cell.left_center() + vec2(12.0, 0.0);
+        if let Some(picture) = picture {
+            icon(p, at + vec2(6.5, 0.0), picture, 13.0, color);
+        }
+        let at = at + vec2(more, 0.0);
+        text(p, at, Align2::LEFT_CENTER, name, MEDIUM, SIZE, color);
         focus(p, &response, cell, 6.0);
         let response = match keys.get(i) {
             Some(key) => response.on_hover_text(format!("{name}   {key}")),
@@ -323,9 +366,10 @@ pub fn choices(ui: &Ui, r: Rect, names: &[&str], keys: &[&str], on: usize) -> Op
 }
 
 /// How wide these choices are.
-pub fn choices_width(p: &Painter, names: &[&str]) -> f32 {
+pub fn choices_width(p: &Painter, names: &[&str], pictures: bool) -> f32 {
+    let more = if pictures { 45.0 } else { 26.0 };
     let one = |name: &&str| p.layout_no_wrap((*name).into(), font(MEDIUM, SIZE), BRIGHT);
-    let all: f32 = names.iter().map(|n| one(n).size().x + 26.0).sum();
+    let all: f32 = names.iter().map(|n| one(n).size().x + more).sum();
     all + 2.0
 }
 
@@ -438,10 +482,32 @@ pub fn title(p: &Painter, r: Rect, picture: Option<&str>, name: &str, about: &st
     let at = pos2(x, r.center().y);
     let end = text(p, at, Align2::LEFT_CENTER, name, BOLD, SIZE, BRIGHT);
     let at = pos2(end.right() + 8.0, r.center().y);
-    text(p, at, Align2::LEFT_CENTER, about, TEXT, SIZE, MUTED).right_center()
+    text(p, at, Align2::LEFT_CENTER, about, TEXT, 12.0, MUTED).right_center()
 }
 
-/// The heading of a group that can be folded. Closed ones say how much is in them. True when it was pressed.
+/// The head of the panel of the numbers: what is in hand, and where it belongs.
+pub fn head(p: &Painter, r: Rect, picture: &str, name: &str, about: &str) {
+    let p = p.with_clip_rect(r);
+    let y = r.top() + 21.5;
+    let mut x = r.left() + RIM;
+    icon(&p, pos2(x + 7.5, y), picture, 15.0, GOLD);
+    x += 24.0;
+    let end = text(
+        &p,
+        pos2(x, y),
+        Align2::LEFT_CENTER,
+        name,
+        BOLD,
+        SIZE,
+        BRIGHT,
+    );
+    let at = pos2(end.right() + 9.0, y);
+    text(&p, at, Align2::LEFT_CENTER, about, TEXT, SIZE, MUTED);
+    hair_across(&p, r.x_range(), r.bottom() - 1.0, LINE);
+}
+
+/// The heading of a group that can be folded, with its arrow at the left end of `r`. Closed ones say how much is in
+/// them. True when it was pressed.
 pub fn fold(ui: &Ui, r: Rect, title: &str, count: usize, open: bool) -> bool {
     let response = press(ui, r, &format!("{title}, {count}"), Some(open));
     let p = ui.painter();
@@ -452,16 +518,67 @@ pub fn fold(ui: &Ui, r: Rect, title: &str, count: usize, open: bool) -> bool {
         "chevron-right"
     };
     let y = r.center().y;
-    icon(p, pos2(r.left() + 20.0, y), picture, 12.0, color);
-    let at = pos2(r.left() + 32.0, y);
+    icon(p, pos2(r.left() + 6.0, y), picture, 12.0, color);
+    let at = pos2(r.left() + 18.0, y);
     text(p, at, Align2::LEFT_CENTER, title, TEXT, SMALL, color);
     if !open {
-        let at = pos2(r.right() - 14.0, y);
         let count = count.to_string();
+        let at = r.right_center();
         text(p, at, Align2::RIGHT_CENTER, &count, TEXT, SMALL, FAINT);
     }
-    focus(p, &response, r, 0.0);
+    focus(p, &response, r.expand2(vec2(4.0, 0.0)), 6.0);
     response.clicked()
+}
+
+/// How wide the labels of the numbers are.
+pub const LABEL: f32 = 86.0;
+/// Beside everything in the panel of the numbers.
+pub const RIM: f32 = 14.0;
+
+/// The heading of a section in the panel of the numbers, with a few words behind it and at its right end. Moves `y` to
+/// where the first row begins, and gives the place of the heading.
+pub fn section(p: &Painter, r: Rect, y: &mut f32, name: &str, behind: &str, right: &str) -> Rect {
+    let row = Rect::from_min_size(pos2(r.left(), *y + 10.0), vec2(r.width(), 24.0));
+    let row = row.shrink2(vec2(RIM, 0.0));
+    let left = row.left_center();
+    let end = text(p, left, Align2::LEFT_CENTER, name, MEDIUM, SIZE, BRIGHT);
+    let at = pos2(end.right() + 7.0, left.y);
+    text(p, at, Align2::LEFT_CENTER, behind, TEXT, SIZE, MUTED);
+    let at = row.right_center();
+    text(p, at, Align2::RIGHT_CENTER, right, TEXT, SIZE, MUTED);
+    *y += 38.0;
+    row
+}
+
+/// The line below a section.
+pub fn section_ends(p: &Painter, r: Rect, y: &mut f32) {
+    hair_across(p, r.x_range(), *y + 10.0, LINE);
+    *y += 11.0;
+}
+
+/// The next row of a section, 28 high.
+pub fn row(r: Rect, y: &mut f32) -> Rect {
+    let row = Rect::from_min_size(pos2(r.left(), *y), vec2(r.width(), ROW));
+    *y += ROW + 2.0;
+    row.shrink2(vec2(RIM, 0.0))
+}
+
+/// A few small words under the rows of a section.
+pub fn note(p: &Painter, r: Rect, y: &mut f32, says: &str) {
+    let mut job = LayoutJob::single_section(
+        says.into(),
+        TextFormat {
+            font_id: font(TEXT, 12.0),
+            color: MUTED,
+            line_height: Some(16.8),
+            ..Default::default()
+        },
+    );
+    job.wrap.max_width = r.width() - 2.0 * RIM;
+    let text = p.layout_job(job);
+    let high = text.size().y;
+    p.galley(pos2(r.left() + RIM, *y + 3.5), text, MUTED);
+    *y += 6.0 + high;
 }
 
 /// The ground of something to type in, or of something that only looks like it.
@@ -469,19 +586,53 @@ pub fn well(p: &Painter, r: Rect) {
     p.rect_filled(r, 6.0, FIELD);
 }
 
-/// A number that can be typed or dragged. `name` stands before it and `unit` at its end.
+/// A number that can be typed or dragged, in a row of the panel. `label` stands before it, `unit` at its end, and `name`
+/// is for who does not see where it stands.
+#[allow(clippy::too_many_arguments)]
 pub fn number(
     ui: &mut Ui,
     row: Rect,
+    label: &str,
+    name: &str,
+    unit: &str,
+    value: &mut f64,
+    decimals: usize,
+) -> Response {
+    let left = row.left_center();
+    text(
+        ui.painter(),
+        left,
+        Align2::LEFT_CENTER,
+        label,
+        TEXT,
+        SIZE,
+        SOFT,
+    );
+    let r = row
+        .with_min_x(row.left() + LABEL)
+        .shrink2(vec2(0.0, (ROW - LANE) / 2.0));
+    field(ui, r, "", name, unit, value, decimals)
+}
+
+/// The places of two numbers beside each other, each with its letter in the field. They are the next row of a section.
+pub fn pair(r: Rect, y: &mut f32) -> [Rect; 2] {
+    let wide = (r.width() - 2.0 * RIM - 6.0) / 2.0;
+    let left = Rect::from_min_size(pos2(r.left() + RIM, *y), vec2(wide, LANE));
+    *y += LANE + 2.0;
+    [left, left.translate(vec2(wide + 6.0, 0.0))]
+}
+
+/// The field of a number, with a letter in it if it has one.
+pub fn field(
+    ui: &mut Ui,
+    r: Rect,
+    letter: &str,
     name: &str,
     unit: &str,
     value: &mut f64,
     decimals: usize,
 ) -> Response {
     let p = ui.painter().clone();
-    let left = row.left_center();
-    text(&p, left, Align2::LEFT_CENTER, name, TEXT, SIZE, SOFT);
-    let r = row.with_min_x(row.left() + 104.0);
     well(&p, r);
     let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt(name));
     let style = inside.style_mut();
@@ -512,14 +663,30 @@ pub fn number(
         // The field stands in the middle by itself, and numbers below each other are read from the left.
         let light = response.hovered() || response.dragged();
         p.rect_filled(r, 6.0, if light { HOVER } else { FIELD });
-        let at = r.left_center() + vec2(8.0, 0.0);
-        let shown = figure(*value, decimals);
+        let mut at = r.left_center() + vec2(8.0, 0.0);
+        if !letter.is_empty() {
+            let end = text(&p, at, Align2::LEFT_CENTER, letter, TEXT, SIZE, MUTED);
+            at.x = end.right() + 6.0;
+        }
+        // Angles and seconds keep their digits, so that they do not jump while they change.
+        let shown = match unit {
+            "" => figure(*value, decimals),
+            _ => fixed(*value, decimals),
+        };
         text(&p, at, Align2::LEFT_CENTER, &shown, TEXT, SIZE, BRIGHT);
     }
     let at = r.right_center() - vec2(8.0, 0.0);
     text(&p, at, Align2::RIGHT_CENTER, unit, TEXT, SIZE, MUTED);
     focus(&p, &response, r, 6.0);
     response
+}
+
+/// A number with all its digits.
+pub fn fixed(value: f64, decimals: usize) -> String {
+    let grain = 10f64.powi(decimals as i32);
+    // Adding 0 makes 0 of -0.
+    let value = (value * grain).round() / grain + 0.0;
+    format!("{value:.decimals$}").replace('-', "−")
 }
 
 /// A number as people write it, with the minus that belongs to figures.
@@ -554,16 +721,9 @@ fn label(
     p.galley(at, text, color);
 }
 
-/// A ring around something that another program has changed, with its name if there is room for names.
-pub fn news(p: &Painter, at: Pos2, name: Option<&str>) {
-    p.circle_stroke(at, 12.0, Stroke::new(4.5, INK.gamma_multiply(0.75)));
-    p.circle_stroke(at, 12.0, Stroke::new(2.0, NEWS));
-    if let Some(name) = name {
-        let at = at + vec2(18.0, 0.0);
-        let ground = Color32::from_rgb(0x1c, 0x20, 0x29);
-        let edge = Stroke::new(1.0, NEWS.gamma_multiply(0.5));
-        label(p, at, Align2::LEFT_CENTER, name, NEWS, ground, edge);
-    }
+/// A small mark on something that another program has changed. Its name stands in the lists, not over the character.
+pub fn news(p: &Painter, at: Pos2) {
+    ring(p, at, 3.5, NEWS, INK);
 }
 
 /// Below what floats.

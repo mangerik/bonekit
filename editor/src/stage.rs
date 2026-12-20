@@ -3,16 +3,17 @@
 use bonekit_play::{Character, Pose};
 use eframe::egui::epaint::TextShape;
 use eframe::egui::{
-    Align2, Color32, CursorIcon, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2,
-    vec2,
+    Align2, Color32, ColorImage, CursorIcon, Id, Pos2, Rect, Response, Sense, Shadow, Shape,
+    Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, Vec2, pos2, vec2,
 };
 use eframe::wgpu;
 
-use crate::agent::{Changes, MOST_NAMES};
+use crate::agent::Changes;
 use crate::app::Shown;
 use crate::icons::icon;
 use crate::look::{
-    self, BRIGHT, CHOSEN, FAINT, GOLD, GROUND, MUTED, SHEET, SIZE, SMALL, SOFT, TEXT, WELL,
+    self, BRIGHT, CHOSEN, EDGE, FAINT, GOLD, GROUND, HIT, INK, LINE, MUTED, PANEL, RAISED, SHEET,
+    SIZE, SMALL, SOFT, TEXT, WELL,
 };
 use crate::paint::{Canvas, Painter, View};
 use crate::playback::Now;
@@ -21,18 +22,20 @@ use crate::settings;
 /// Pixels of the ground that stay in view under the feet.
 const TURF: f32 = 14.0;
 const MOST: f32 = 24.0;
-/// The character takes this much of the plain sheet in height, its box in width, and the ground lies here in it.
-const TALL: f32 = 0.74;
-const WIDE: f32 = 0.6;
-const LOW: f32 = 0.92;
-/// Around the sheet, with room for its name at the top.
-const RIM: [f32; 2] = [32.0, 18.0];
+/// The character takes this much of the plain sheet in height and in width, and everything that belongs to it, also what
+/// is hidden most of the time, this much in width. The ground lies at `LOW`.
+const TALL: f32 = 0.62;
+const WIDE: f32 = 0.8;
+const ALL: f32 = 1.02;
+const LOW: f32 = 0.925;
 /// How wide the rulers are.
 pub const RULE: f32 = 20.0;
+/// Between the edge of the stage and what floats over it.
+const RIM: f32 = 14.0;
 /// A row of the list of what is shown.
-const ROW: f32 = look::LANE;
-const STRIP: Color32 = Color32::from_rgb(0x1d, 0x1e, 0x22);
-const BODY: Color32 = Color32::from_rgb(0x2f, 0x9e, 0x74);
+const ROW: f32 = look::ROW;
+/// Between two dots of the dark ground.
+const DOTS: f32 = 20.0;
 
 const SKY_TOP: Color32 = Color32::from_rgb(0x7f, 0xc3, 0xd0);
 const SKY_LOW: Color32 = Color32::from_rgb(0xc4, 0xe5, 0xe3);
@@ -48,6 +51,17 @@ pub enum Backdrop {
     Sky,
 }
 
+/// One of the tools at the left of the stage.
+pub struct Tool {
+    pub picture: &'static str,
+    pub name: &'static str,
+    pub key: &'static str,
+    /// Whether it is on, for one that stays on.
+    pub on: Option<bool>,
+    /// Whether it can be used now.
+    pub there: bool,
+}
+
 pub struct Stage {
     canvas: Option<Canvas>,
     /// For the pose of the key before.
@@ -56,11 +70,12 @@ pub struct Stage {
     zoom: f32,
     /// How far the view was dragged.
     moved: Vec2,
-    pub bones: bool,
+    /// The bones are drawn: while the character is watched, and while it is posed.
+    pub bones: [bool; 2],
     pub backdrop: Backdrop,
     pub shows: Shows,
-    /// The list of what is shown is open. None while nobody has said so, then it goes by the room there is.
-    list: Option<bool>,
+    /// The list of what is shown is open.
+    list: bool,
 }
 
 /// What is drawn on the stage beside the character.
@@ -71,6 +86,8 @@ pub struct Shows {
     pub ground: bool,
     /// The pose of the key before, behind the one in hand.
     pub before: bool,
+    pub grid: bool,
+    pub rulers: bool,
 }
 
 impl Default for Stage {
@@ -80,15 +97,17 @@ impl Default for Stage {
             shadow: None,
             zoom: 1.0,
             moved: Vec2::ZERO,
-            bones: false,
+            bones: [false, true],
             backdrop: Backdrop::default(),
             shows: Shows {
                 hit: true,
                 body: false,
                 ground: true,
-                before: true,
+                before: false,
+                grid: false,
+                rulers: false,
             },
-            list: None,
+            list: false,
         }
     }
 }
@@ -148,9 +167,8 @@ impl Stage {
     fn home(&self, r: Rect) -> Pos2 {
         match self.backdrop {
             Backdrop::Plain => {
-                let side = side(r);
-                let top = r.top() + RIM[0] + (r.height() - RIM[0] - RIM[1] - side) / 2.0;
-                pos2(r.center().x, top + side * LOW)
+                let board = board(r);
+                pos2(board.center().x, board.top() + board.height() * LOW)
             }
             Backdrop::Sky => pos2(r.center().x, r.bottom() - TURF),
         }
@@ -158,12 +176,28 @@ impl Stage {
 
     /// Where the character stands in `r`.
     pub fn place(&self, r: Rect, c: &Character, left: bool) -> Place {
-        let [low, high] = c.bounds;
-        let (tall, wide) = match self.backdrop {
-            Backdrop::Plain => (side(r) * TALL, side(r) * WIDE),
-            Backdrop::Sky => ((r.height() - 110.0).max(80.0), r.width() * 0.5),
+        let [mut low, mut high] = c.bounds;
+        // Where its strikes reach belongs to it too.
+        let strikes = c.clips.iter().filter_map(|c| c.action.as_ref()?.hit);
+        for [x, _, wide, _] in strikes {
+            low[0] = low[0].min(x as f32);
+            high[0] = high[0].max((x + wide) as f32);
+        }
+        let (tall, wide, all) = match self.backdrop {
+            Backdrop::Plain => {
+                let size = board(r).size();
+                (size.y * TALL, size.x * WIDE, size.x * ALL)
+            }
+            Backdrop::Sky => {
+                let wide = r.width() * 0.5;
+                ((r.height() - 110.0).max(80.0), wide, 1.5 * wide)
+            }
         };
-        let scale = (tall / -low[1]).min(wide / (high[0] - low[0])) * self.zoom;
+        let [from, to] = usual(c);
+        let scale = (tall / -from[1].min(-1.0))
+            .min(wide / (to[0] - from[0]).max(1.0))
+            .min(all / (high[0] - low[0]).max(1.0))
+            * self.zoom;
         let middle = (low[0] + high[0]) / 2.0 * scale;
         let middle = if left { -middle } else { middle };
         let foot = self.home(r) - vec2(middle, 0.0);
@@ -176,9 +210,9 @@ impl Stage {
 
     /// The plain sheet, which is moved and made larger with the character.
     fn sheet(&self, r: Rect) -> Rect {
-        let side = side(r) * self.zoom;
+        let size = board(r).size() * self.zoom;
         let foot = self.home(r) + self.moved;
-        Rect::from_min_size(foot - vec2(side / 2.0, side * LOW), Vec2::splat(side))
+        Rect::from_min_size(foot - vec2(size.x / 2.0, size.y * LOW), size)
     }
 
     /// Zooms towards a point of the window.
@@ -217,15 +251,18 @@ impl Stage {
         let corner = match self.backdrop {
             Backdrop::Plain => {
                 p.rect_filled(r, 0.0, WELL);
+                dots(ui, &p, r);
                 let sheet = self.sheet(r);
-                for (grow, strength) in [(2.0, 0.3), (8.0, 0.14), (18.0, 0.08)] {
-                    let shade = sheet.translate(vec2(0.0, grow)).expand(grow);
-                    p.rect_filled(shade, grow, Color32::BLACK.gamma_multiply(strength));
-                }
-                p.rect_filled(sheet, 0.0, SHEET);
-                let edge = Stroke::new(1.0, Color32::BLACK);
-                p.rect_stroke(sheet, 0.0, edge, StrokeKind::Outside);
-                sheet.left_top() - vec2(0.0, 8.0)
+                let shade = Shadow {
+                    offset: [0, 18],
+                    blur: 80,
+                    spread: 0,
+                    color: Color32::from_black_alpha(115),
+                };
+                p.add(shade.as_shape(sheet, 4.0));
+                let edge = Stroke::new(1.0, Color32::from_black_alpha(153));
+                p.rect(sheet, 4.0, SHEET, edge, StrokeKind::Outside);
+                sheet.left_top() - vec2(0.0, 15.5)
             }
             Backdrop::Sky => {
                 let stops = [(0.0, SKY_TOP), (0.62, SKY_LOW), (1.0, SKY)];
@@ -233,10 +270,10 @@ impl Stage {
                 return;
             }
         };
-        let bottom = eframe::egui::Align2::LEFT_BOTTOM;
-        let end = look::text(&p, corner, bottom, name, look::MEDIUM, SMALL, look::BRIGHT);
+        let side = Align2::LEFT_CENTER;
+        let end = look::text(&p, corner, side, name, look::MEDIUM, SIZE, SOFT);
         let at = pos2(end.right() + 8.0, corner.y);
-        look::text(&p, at, bottom, about, look::TEXT, SMALL, look::SOFT);
+        look::text(&p, at, side, about, TEXT, SIZE, MUTED);
     }
 
     /// What it stands on. It passes under a character that walks, so its feet stand still on it.
@@ -252,13 +289,16 @@ impl Stage {
         let sheet = self.sheet(r);
         let p = ui.painter().with_clip_rect(r.intersect(sheet));
         let y = sheet.top() + sheet.height() * LOW;
-        p.hline(sheet.x_range(), y, Stroke::new(1.0, GROUND));
+        look::hair_across(&p, sheet.x_range(), y, GROUND.gamma_multiply(0.35));
+        if way == 0.0 {
+            return;
+        }
         // Small strokes under it, or nobody would see that it moves.
         let step = 24.0 * self.zoom;
         let mut x = sheet.left() - way.rem_euclid(step);
         while x < sheet.right() {
             let ends = [pos2(x, y), pos2(x - 5.0, y + 6.0)];
-            p.line_segment(ends, Stroke::new(1.0, GROUND.gamma_multiply(0.45)));
+            p.line_segment(ends, Stroke::new(1.0, GROUND.gamma_multiply(0.3)));
             x += step;
         }
     }
@@ -330,36 +370,51 @@ impl Stage {
                 r.left_bottom(),
                 r.left_top(),
             ];
-            p.extend(eframe::egui::Shape::dashed_line(
-                &corners,
-                Stroke::new(1.4, color),
-                6.0,
-                4.0,
-            ));
-            let text =
-                p.layout_no_wrap(name.into(), look::font(look::MEDIUM, SMALL), Color32::WHITE);
-            let size = text.size() + vec2(12.0, 5.0);
-            let tag = Rect::from_min_size(r.right_top() - size, size);
-            p.rect_filled(tag, 3.0, color);
-            p.galley(tag.min + vec2(6.0, 2.5), text, Color32::WHITE);
+            let line = Stroke::new(1.0, color);
+            p.extend(Shape::dashed_line(&corners, line, 4.0, 3.0));
+            let at = r.left_top() + vec2(2.0, -11.0);
+            look::text(&p, at, Align2::LEFT_CENTER, name, look::MEDIUM, 11.0, color);
         };
         if self.shows.body {
             let [wide, high] = c.file.head.collision;
-            draw(place.frame([-wide / 2.0, -high, wide, high]), BODY, "Body");
+            let body = place.frame([-wide / 2.0, -high, wide, high]);
+            draw(body, GROUND, "Body");
         }
         let action = clip.and_then(|(i, second)| Some((c.clips[i].action.as_ref()?, second)));
         if let Some((action, second)) = action.filter(|_| self.shows.hit)
             && let Some(hit) = action.hit
         {
             let frame = place.frame(hit);
-            let red = Color32::from_rgb(0xe2, 0x4a, 0x3b);
-            if action
-                .active
-                .is_some_and(|[a, b]| (a..=b).contains(&second))
-            {
-                p.rect_filled(frame, 0.0, red.gamma_multiply(0.12));
+            let hits = |[a, b]: [f64; 2]| (a..=b).contains(&second);
+            if action.active.is_some_and(hits) {
+                p.rect_filled(frame, 2.0, HIT.gamma_multiply(0.06));
             }
-            draw(frame, red, "Hit area");
+            draw(frame, HIT, "Hit area");
+        }
+    }
+
+    /// Lines in the units of the drawing over the sheet.
+    pub fn grid(&self, ui: &Ui, r: Rect, place: Place) {
+        if !self.shows.grid || self.backdrop != Backdrop::Plain {
+            return;
+        }
+        let sheet = r.intersect(self.sheet(r));
+        let p = ui.painter().with_clip_rect(sheet);
+        let small = step(place) / 5.0;
+        for axis in 0..2 {
+            let ends = [place.back(sheet.min)[axis], place.back(sheet.max)[axis]];
+            let from = (ends[0].min(ends[1]) / small).floor() as i32;
+            let to = (ends[0].max(ends[1]) / small).ceil() as i32;
+            for n in from..=to {
+                let mut point = [0.0; 2];
+                point[axis] = f64::from(n) * small;
+                let at = place.at(point);
+                let color = INK.gamma_multiply(if n % 5 == 0 { 0.14 } else { 0.05 });
+                match axis {
+                    0 => look::hair_down(&p, at.x, sheet.y_range(), color),
+                    _ => look::hair_across(&p, sheet.x_range(), at.y, color),
+                }
+            }
         }
     }
 
@@ -370,17 +425,12 @@ impl Stage {
         let left = Rect::from_min_max(r.min - vec2(RULE, 0.0), r.left_bottom());
         let corner = Rect::from_min_max(r.min - vec2(RULE, RULE), r.min);
         for strip in [top, left, corner] {
-            p.rect_filled(strip, 0.0, STRIP);
+            p.rect_filled(strip, 0.0, PANEL);
         }
-        let line = Stroke::new(1.0, look::LINE);
-        p.hline(corner.left()..=r.right(), r.top() - 0.5, line);
-        p.vline(r.left() - 0.5, corner.top()..=r.bottom(), line);
-        let steps = [5, 10, 20, 50, 100, 200, 500, 1000];
-        let scale = place.scale.y;
-        let step = steps.into_iter().find(|s| *s as f32 * scale >= 56.0);
-        let step = step.unwrap_or(2000);
-        let small = f64::from(step) / 5.0;
-        let mark = Stroke::new(1.0, Color32::from_rgb(0x4a, 0x4d, 0x55));
+        look::hair_across(p, corner.left()..=r.right(), r.top() - 1.0, LINE);
+        look::hair_down(p, r.left() - 1.0, corner.top()..=r.bottom(), LINE);
+        let small = step(place) / 5.0;
+        let mark = Stroke::new(1.0, EDGE);
         for (axis, strip) in [(0, top), (1, left)] {
             let p = p.with_clip_rect(strip);
             let ends = [place.back(r.min)[axis], place.back(r.max)[axis]];
@@ -422,81 +472,112 @@ impl Stage {
         }
     }
 
-    /// The list of what is drawn beside the character, with a switch for each. `hits` if this clip has a hit area, and
-    /// `poses` if there may be a moment before. Only who watches can turn it round: a character that is posed faces as it
-    /// was drawn, and its bones are always in view.
-    pub fn switches(
-        &mut self,
-        ui: &Ui,
-        r: Rect,
-        hits: bool,
-        [watches, poses]: [bool; 2],
-        left: &mut bool,
-    ) {
-        let open = self.list.unwrap_or(r.width() > 760.0);
-        let eye = Rect::from_min_size(r.right_top() + vec2(-38.0, 10.0), vec2(28.0, 28.0));
-        let p = ui.painter();
-        if !open {
-            look::float(p, eye);
-            let response = look::tool(ui, eye, "eye", "Shown on the stage", "", None);
-            if response.clicked() {
-                self.list = Some(true);
+    /// The tools at the left, as a bar that floats. None is a line between two of them. Gives the one that was pressed.
+    pub fn rail(&self, ui: &Ui, r: Rect, tools: &[Option<Tool>]) -> Option<usize> {
+        let high = |t: &Option<Tool>| if t.is_some() { 30.0 } else { 9.0 };
+        let all: f32 = tools.iter().map(high).sum();
+        let top = board(r).top();
+        let card = Rect::from_min_size(
+            pos2(r.left() + RIM, r.top() + (top - r.top()).max(RIM)),
+            vec2(36.0, all + 6.0),
+        );
+        ui.interact(card, ui.scope_id().with("rail"), Sense::click_and_drag());
+        look::float(&ui.painter().with_clip_rect(r), card);
+        let mut y = card.top() + 4.0;
+        let mut pressed = None;
+        for (i, tool) in tools.iter().enumerate() {
+            let place = Rect::from_min_size(pos2(card.left() + 4.0, y), vec2(28.0, 28.0));
+            y += high(tool);
+            match tool {
+                None => {
+                    let x = (card.left() + 9.0)..=(card.right() - 9.0);
+                    look::hair_across(ui.painter(), x, place.top() + 3.0, EDGE);
+                }
+                Some(t) if !t.there => look::idle_tool(ui.painter(), place, t.picture),
+                Some(t) => {
+                    if t.on == Some(true) {
+                        let light = Color32::from_rgb(0x30, 0x30, 0x34);
+                        ui.painter().rect_filled(place, 6.0, light);
+                    }
+                    if look::floating(ui, place, t.picture, t.name, t.key, t.on).clicked() {
+                        pressed = Some(i);
+                    }
+                }
             }
-            return;
         }
+        pressed
+    }
+
+    /// What is shown on the stage: the bones, the hit area and the grid as buttons, and the rest in a list. `hits` if
+    /// this clip has a hit area. `mode` is 0 while it is watched, 1 while it is posed, and None where the bones are what
+    /// is worked on.
+    pub fn switches(&mut self, ui: &mut Ui, r: Rect, hits: bool, mode: Option<usize>) {
+        let size = vec2(126.0, 32.0);
+        let card = Rect::from_min_size(r.right_top() + vec2(-RIM - size.x, RIM), size);
+        let sense = Sense::click_and_drag();
+        ui.interact(card, ui.scope_id().with("switches"), sense);
+        look::float(&ui.painter().with_clip_rect(r), card);
+        let place = |i: usize| {
+            let at = card.min + vec2(4.0 + 30.0 * i as f32, 2.0);
+            Rect::from_min_size(at, vec2(28.0, 28.0))
+        };
         let plain = self.backdrop == Backdrop::Plain;
-        let high = 34.0 + ROW * 7.0 + 4.0;
-        let card = Rect::from_min_size(r.right_top() + vec2(-180.0, 10.0), vec2(170.0, high));
-        ui.interact(
-            card,
-            ui.scope_id().with("switches"),
-            Sense::click_and_drag(),
-        );
-        look::float(p, card);
-        let at = card.min + vec2(12.0, 16.0);
-        look::text(
-            p,
-            at,
-            Align2::LEFT_CENTER,
-            "Shown on the stage",
-            TEXT,
-            SMALL,
-            MUTED,
-        );
-        let close = Rect::from_center_size(card.right_top() + vec2(-14.0, 16.0), vec2(20.0, 20.0));
-        if look::tool(ui, close, "chevron-down", "Fold the list", "", None).clicked() {
-            self.list = Some(false);
+        let bones = mode.map(|i| &mut self.bones[i]);
+        let tools = [
+            ("bone", "Bones", "B", bones),
+            (
+                "square-dashed",
+                "Hit area",
+                "",
+                hits.then_some(&mut self.shows.hit),
+            ),
+            ("grid", "Grid", "", plain.then_some(&mut self.shows.grid)),
+            ("eye", "Shown on the stage", "", Some(&mut self.list)),
+        ];
+        for (i, (picture, name, key, on)) in tools.into_iter().enumerate() {
+            let Some(on) = on else {
+                look::idle_tool(ui.painter(), place(i), picture);
+                continue;
+            };
+            if look::floating(ui, place(i), picture, name, key, Some(*on)).clicked() {
+                *on = !*on;
+            }
+        }
+        if !self.list {
+            return;
         }
         let mut sky = !plain;
         let Shows {
-            hit,
             body,
             ground,
             before,
+            rulers,
+            ..
         } = &mut self.shows;
         let rows = [
-            ("Bones", &mut self.bones, watches),
-            ("Hit area", hit, hits),
             ("Body", body, true),
             ("Ground", ground, plain),
-            ("Moment before", before, poses),
-            ("Facing left", left, watches),
+            ("Moment before", before, mode == Some(1)),
+            ("Rulers", rulers, plain),
             ("Sky and grass", &mut sky, true),
         ];
+        let size = vec2(184.0, ROW * rows.len() as f32 + 8.0);
+        let at = pos2(card.right() - size.x, card.bottom() + 6.0);
+        let card = Rect::from_min_size(at, size);
+        ui.interact(card, ui.scope_id().with("shown"), sense);
+        look::float(&ui.painter().with_clip_rect(r), card);
+        let p = ui.painter();
         for (i, (name, on, there)) in rows.into_iter().enumerate() {
-            let at = card.min + vec2(4.0, 32.0 + ROW * i as f32);
-            let row = Rect::from_min_size(at, vec2(162.0, ROW));
-            let y = row.center().y;
-            let lit = *on && there;
-            let mut words = match (there, lit) {
+            let at = card.min + vec2(4.0, 4.0 + ROW * i as f32);
+            let row = Rect::from_min_size(at, vec2(size.x - 8.0, ROW));
+            let color = match (there, *on) {
                 (false, _) => FAINT,
                 (_, true) => BRIGHT,
-                _ => MUTED,
+                _ => SOFT,
             };
             if there {
                 let response = look::press(ui, row, name, Some(*on));
                 if response.hovered() {
-                    words = BRIGHT;
                     p.rect_filled(row, 6.0, CHOSEN);
                 }
                 look::focus(p, &response, row, 6.0);
@@ -504,11 +585,12 @@ impl Stage {
                     *on = !*on;
                 }
             }
-            let at = pos2(row.left() + 8.0, y);
-            look::text(p, at, Align2::LEFT_CENTER, name, TEXT, SIZE, words);
-            let eye = if *on { "eye" } else { "eye-off" };
-            let color = if there { SOFT } else { FAINT };
-            icon(p, pos2(row.right() - 14.0, y), eye, 13.0, color);
+            let at = row.left_center() + vec2(10.0, 0.0);
+            look::text(p, at, Align2::LEFT_CENTER, name, TEXT, SIZE, color);
+            if *on {
+                let at = row.right_center() - vec2(16.0, 0.0);
+                icon(p, at, "check", 13.0, color);
+            }
         }
         if sky == plain {
             self.backdrop = if sky { Backdrop::Sky } else { Backdrop::Plain };
@@ -518,29 +600,60 @@ impl Stage {
 
     /// How large the character is, and all of it again.
     pub fn zooms(&mut self, ui: &Ui, r: Rect, place: Place) {
-        let card = Rect::from_min_size(r.max - vec2(138.0, 40.0), vec2(128.0, 30.0));
+        let size = vec2(142.0, 32.0);
+        let card = Rect::from_min_size(r.max - size - vec2(RIM, RIM), size);
         let p = ui.painter();
         ui.interact(card, ui.scope_id().with("zooms"), Sense::click_and_drag());
-        look::float(p, card);
-        let place_of = |x: f32| {
-            let middle = pos2(card.left() + x, card.center().y);
-            Rect::from_center_size(middle, vec2(26.0, 24.0))
-        };
-        if look::tool(ui, place_of(16.0), "minus", "Smaller", "−", None).clicked() {
+        look::float(&p.with_clip_rect(r), card);
+        let place_of = |x: f32| Rect::from_min_size(card.min + vec2(x, 2.0), vec2(28.0, 28.0));
+        if look::floating(ui, place_of(4.0), "minus", "Smaller", "−", None).clicked() {
             self.zoom(r, 0.8, r.center());
         }
         let size = format!("{:.0}%", place.scale.y * 100.0);
-        let middle = pos2(card.left() + 50.0, card.center().y);
-        look::text(p, middle, Align2::CENTER_CENTER, &size, TEXT, SIZE, BRIGHT);
-        if look::tool(ui, place_of(84.0), "plus", "Larger", "+", None).clicked() {
+        let middle = pos2(card.left() + 56.0, card.center().y);
+        look::text(p, middle, Align2::CENTER_CENTER, &size, TEXT, SIZE, SOFT);
+        if look::floating(ui, place_of(80.0), "plus", "Larger", "+", None).clicked() {
             self.zoom(r, 1.25, r.center());
         }
-        if look::tool(ui, place_of(111.0), "maximize", "All of it", "0", None).clicked() {
+        if look::floating(ui, place_of(110.0), "maximize", "All of it", "0", None).clicked() {
             self.fit();
         }
     }
 
-    /// Rings around the parts and joints that somebody else has changed.
+    /// The keys that help now, at the lower left, and above the zoom where the pointer is in the drawing.
+    pub fn hints(&self, ui: &Ui, r: Rect, place: Place, keys: &[(&str, &str)]) {
+        let p = ui.painter();
+        let sky = self.backdrop == Backdrop::Sky;
+        let y = r.bottom() - RIM - 9.0;
+        let mut x = r.left() + RIM;
+        let font = |text: &str, color| p.layout_no_wrap(text.into(), look::font(TEXT, SIZE), color);
+        for (key, what) in keys.iter().filter(|_| !sky) {
+            let (key, what) = (font(key, SOFT), font(what, MUTED));
+            let wide = key.size().x + 10.0;
+            // Half a hint says nothing.
+            if x + wide + 5.0 + what.size().x > r.right() - RIM - 142.0 - 20.0 {
+                break;
+            }
+            let cap = Rect::from_min_size(pos2(x, y - 9.5), vec2(wide, 19.0));
+            p.rect_filled(cap, 4.0, RAISED);
+            p.rect_stroke(cap, 4.0, Stroke::new(1.0, EDGE), StrokeKind::Outside);
+            let high = key.size().y / 2.0;
+            p.galley(pos2(x + 5.0, y - high), key, SOFT);
+            x = cap.right() + 5.0;
+            let next = x + what.size().x + 14.0;
+            p.galley(pos2(x, y - high), what, MUTED);
+            x = next;
+        }
+        let pointer = ui.input(|i| i.pointer.hover_pos());
+        if let Some(at) = pointer.filter(|at| r.contains(*at) && !sky) {
+            let [x, y] = place.back(at).map(|n| look::figure(n, 0));
+            let at = r.max - vec2(RIM + 2.0, RIM + 32.0 + 13.0);
+            let text = format!("x {x}   y {y}");
+            look::text(p, at, Align2::RIGHT_CENTER, &text, TEXT, SMALL, MUTED);
+        }
+    }
+
+    /// Small marks on the parts and joints that somebody else has changed. Their names stand in the lists.
     pub fn news(&self, ui: &Ui, r: Rect, c: &Character, pose: &Pose, place: Place, news: &Changes) {
         let p = ui.painter().with_clip_rect(r);
         let moves = c.moves(pose);
@@ -562,21 +675,18 @@ impl Stage {
             };
             place.posed(at.to_vec2())
         };
-        let mut marks: Vec<(Pos2, &str)> = vec![];
-        for (part, bones) in &news.parts {
-            let bones = bones.iter().filter_map(|b| c.bone(b));
-            marks.extend(bones.take(1).map(|b| (middle(b), &part[..])));
-        }
-        let joints = news.joints.iter().filter_map(|j| Some((c.bone(j)?, j)));
+        // A part on a bone that has a mark itself needs none of its own.
+        let parts = news.parts.values();
+        let parts = parts.filter(|bones| !bones.iter().any(|b| news.joints.contains(b)));
+        let parts = parts.filter_map(|b| b.iter().find_map(|b| c.bone(b)));
+        let mut marks: Vec<Pos2> = parts.map(middle).collect();
+        let joints = news.joints.iter().filter_map(|j| c.bone(j));
         let placed = c.placed(pose);
-        marks.extend(joints.map(|(b, name)| (place.posed(placed[b].translation()), &name[..])));
+        marks.extend(joints.map(|b| place.posed(placed[b].translation())));
         let face = c.file.head.face.as_ref().filter(|_| news.face);
-        if let Some(bone) = face.and_then(|f| c.bone(&f.bone)) {
-            marks.push((middle(bone), "face"));
-        }
-        let few = marks.len() <= MOST_NAMES;
-        for (at, name) in marks {
-            look::news(&p, at, few.then_some(name));
+        marks.extend(face.and_then(|f| c.bone(&f.bone)).map(middle));
+        for at in marks {
+            look::news(&p, at);
         }
     }
 
@@ -597,19 +707,76 @@ impl Stage {
         // Root only says where the character stands.
         let links = || links().filter(|(_, parent)| c.parents[*parent].is_some());
         for (i, parent) in links() {
-            look::bone(&p, [joints[parent], joints[i]], 1.6, Color32::WHITE);
+            look::bone(&p, [joints[parent], joints[i]], 1.5, Color32::WHITE);
         }
         for at in &joints {
-            look::pin(&p, *at, 2.6, Color32::WHITE);
+            look::pin(&p, *at, 3.0, Color32::WHITE);
         }
     }
 }
 
-/// How high and wide the plain sheet is when all of it is in view.
-fn side(r: Rect) -> f32 {
-    (r.height() - RIM[0] - RIM[1])
-        .min(r.width() - 2.0 * RIM[1])
-        .max(80.0)
+/// Where the plain sheet lies when all of it is in view: beside the tools, below its name, above the hints.
+fn board(r: Rect) -> Rect {
+    let wide = r.width() >= 700.0;
+    let [left, right] = if wide { [92.0, 44.0] } else { [64.0, 24.0] };
+    let [top, bottom] = if r.height() >= 520.0 {
+        [76.0, 88.0]
+    } else {
+        [64.0, 60.0]
+    };
+    let max = r.max - vec2(right, bottom);
+    let min = r.min + vec2(left, top);
+    Rect::from_min_max(min, max.max(min + vec2(80.0, 80.0)))
+}
+
+/// The box around what can be seen of it as it usually stands, as it was drawn: without flames and the like.
+fn usual(c: &Character) -> [[f32; 2]; 2] {
+    let shown = c.pose(c.clip("idle").unwrap_or(0), 0.0).shown;
+    let skins = c.skins.iter();
+    let skins = skins.filter(|s| s.switch.is_none_or(|part| shown[part]));
+    let points = skins.flat_map(|s| &s.mesh.points);
+    let start = [[f32::MAX; 2], [f32::MIN; 2]];
+    let out = points.fold(start, |[a, b], p| {
+        [
+            [a[0].min(p[0]), a[1].min(p[1])],
+            [b[0].max(p[0]), b[1].max(p[1])],
+        ]
+    });
+    if out[0][0] > out[1][0] { c.bounds } else { out }
+}
+
+/// Units between two numbers of the rulers, so that there is room for them.
+fn step(place: Place) -> f64 {
+    let steps = [5, 10, 20, 50, 100, 200, 500, 1000];
+    let step = steps
+        .into_iter()
+        .find(|s| *s as f32 * place.scale.y >= 56.0);
+    f64::from(step.unwrap_or(2000))
+}
+
+/// The faint dots of the dark ground: one small picture, repeated.
+fn dots(ui: &Ui, p: &eframe::egui::Painter, r: Rect) {
+    let side = (DOTS * ui.pixels_per_point()).round();
+    let id = Id::unique(("dots", side as u32));
+    let known = ui.ctx().data(|d| d.get_temp::<TextureHandle>(id));
+    let picture = known.unwrap_or_else(|| {
+        let n = side as usize;
+        let wide = side / DOTS;
+        let shade = |i: usize| {
+            let at = vec2((i % n) as f32 + 0.5, (i / n) as f32 + 0.5);
+            let far = (at - Vec2::splat(side / 2.0)).length();
+            look::white(0.055).gamma_multiply((wide + 0.5 - far).clamp(0.0, 1.0))
+        };
+        let pixels = ColorImage::new([n, n], (0..n * n).map(shade).collect());
+        let new = ui
+            .ctx()
+            .load_texture("dots", pixels, TextureOptions::NEAREST_REPEAT);
+        ui.ctx().data_mut(|d| d.insert_temp(id, new.clone()));
+        new
+    });
+    let from = pos2(-0.5, -0.5);
+    let uv = Rect::from_min_size(from, r.size() / DOTS);
+    p.image(picture.id(), r, uv, Color32::WHITE);
 }
 
 fn flower(p: &eframe::egui::Painter, at: Pos2, pink: bool) {

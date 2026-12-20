@@ -7,7 +7,7 @@ use eframe::egui::{Align2, Id, Rect, ScrollArea, Sense, Ui, UiBuilder, pos2, vec
 
 use crate::agent::Changes;
 use crate::icons::icon;
-use crate::look::{self, BRIGHT, GOLD, HOVER, MEDIUM, MUTED, RAISED, SIZE, SMALL, SOFT, TEXT};
+use crate::look::{self, BRIGHT, FAINT, GOLD, HOVER, MEDIUM, SIZE, SMALL, SOFT, TEXT};
 
 const ROW: f32 = look::ROW;
 const STEP: f32 = 14.0;
@@ -105,12 +105,13 @@ impl Tree {
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("tree"));
         inside.shrink_clip_rect(r);
         let area = ScrollArea::vertical().auto_shrink(false);
-        area.show(&mut inside, |ui| {
+        let shown = area.show(&mut inside, |ui| {
             let size = vec2(r.width(), ROW * rows.len() as f32 + 6.0);
             let (whole, _) = ui.allocate_exact_size(size, Sense::hover());
             for (n, (i, deep)) in rows.into_iter().enumerate() {
-                let y = whole.top() + 2.0 + ROW * n as f32;
+                let y = whole.top() + ROW * n as f32;
                 let row = Rect::from_min_size(pos2(whole.left(), y), vec2(r.width(), ROW));
+                let row = row.shrink2(vec2(6.0, 0.0));
                 let on = chosen == Some(i);
                 if on && new {
                     ui.scroll_to_rect(row, None);
@@ -120,6 +121,7 @@ impl Tree {
                 }
             }
         });
+        look::fade(inside.painter(), &shown, look::PANEL);
         pressed
     }
 
@@ -148,7 +150,7 @@ impl Tree {
             focus = Some(response);
         }
         if on || light {
-            p.rect_filled(r, 0.0, if on { HOVER } else { RAISED });
+            p.rect_filled(r, 6.0, HOVER);
         }
         let y = r.center().y;
         let inner = children(c, i).count();
@@ -162,27 +164,35 @@ impl Tree {
             } else {
                 "chevron-right"
             };
-            let color = if response.hovered() { BRIGHT } else { MUTED };
-            icon(p, place.center(), picture, 12.0, color);
+            let color = match (on, response.hovered()) {
+                (_, true) => BRIGHT,
+                (true, _) => GOLD,
+                _ => FAINT,
+            };
+            icon(p, place.center(), picture, 11.0, color);
             look::focus(p, &response, place, 3.0);
             if response.clicked() {
                 self.turn(c, i);
                 clicked = false;
             }
         }
-        x += 18.0;
+        x += 20.0;
         let does = own(c, i);
         let picture = match does {
             Own::Nothing => "bone",
             Own::Swings => "waves",
             Own::Steps => "footprints",
         };
-        let color = if on { GOLD } else { MUTED };
-        icon(p, pos2(x + 6.0, y), picture, 12.0, color);
-        let weight = if on { MEDIUM } else { TEXT };
-        let at = pos2(x + 17.0, y);
-        let end = look::text(p, at, Align2::LEFT_CENTER, name, weight, SIZE, BRIGHT);
-        let mut right = r.right() - 10.0;
+        let color = if on { GOLD } else { FAINT };
+        icon(p, pos2(x + 6.5, y), picture, 13.0, color);
+        let (weight, color) = match (on, light) {
+            (true, _) => (MEDIUM, BRIGHT),
+            (_, true) => (TEXT, BRIGHT),
+            _ => (TEXT, SOFT),
+        };
+        let at = pos2(x + 21.0, y);
+        let end = look::text(p, at, Align2::LEFT_CENTER, name, weight, SIZE, color);
+        let mut right = r.right() - 8.0;
         let news = wishes.news;
         let moved = news.clips.get(wishes.clip).is_some_and(|layers| {
             let of = |layer: &String| layer.split('.').next() == Some(&name[..]);
@@ -209,11 +219,11 @@ impl Tree {
                 &says,
                 TEXT,
                 SMALL,
-                if on { SOFT } else { MUTED },
+                if on { SOFT } else { FAINT },
             );
         }
         if let Some(response) = focus {
-            look::focus(p, &response, r, 0.0);
+            look::focus(p, &response, r, 6.0);
         }
         clicked
     }

@@ -366,6 +366,19 @@ pub fn span(text: &str, clip: &str, name: &str, value: [f64; 2]) -> Option<Strin
     }
 }
 
+/// The four numbers of `hit`, if the file writes them.
+pub fn hit(text: &str, clip: &str) -> Option<[f64; 4]> {
+    let outline = Outline::read(text).ok()?;
+    let all = find(&outline, clip, "hit")?.items();
+    let all: Vec<f64> = all.into_iter().filter_map(Entry::number).collect();
+    all.try_into().ok()
+}
+
+pub fn set_hit(text: &str, clip: &str, value: [f64; 4]) -> Option<String> {
+    let outline = Outline::read(text).ok()?;
+    Some(replace(text, find(&outline, clip, "hit")?, &value, 1))
+}
+
 /// Makes a clip last longer or shorter with everything in it: keys, and the spans of an attack. `built_in` are the
 /// channels and settings that the file does not have yet; they are written down, or they would not follow.
 pub fn stretch(

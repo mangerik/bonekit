@@ -6,9 +6,6 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use crate::joints::{self, Joint, Kind};
 use crate::text::{Entry, Outline, SETUP};
 
-/// More names than this would cover the character.
-pub const MOST_NAMES: usize = 6;
-
 /// The line of the text in which a byte stands, counted from 1.
 pub fn line_of(text: &str, byte: usize) -> usize {
     text[..byte.min(text.len())].matches('\n').count() + 1

@@ -13,22 +13,21 @@ use crate::curves;
 use crate::document::Document;
 use crate::icons::icon;
 use crate::look::{
-    self, BOLD, BRIGHT, GOLD, HIT, HOVER, LINE, MEDIUM, MUTED, NEXT, PANEL, SIZE, SMALL, SOFT, TEXT,
+    self, BOLD, BRIGHT, FAINT, GOLD, HIT, HOVER, LINE, MEDIUM, MUTED, NEXT, PANEL, SIZE, SMALL,
+    SOFT, TEXT,
 };
 use crate::playback::Playback;
 
-/// Where the names of the channels end and time begins.
-const NAMES: f32 = 220.0;
-/// Time begins a little after the names, so that a key at 0 can be taken.
-const BEFORE: f32 = 16.0;
-const MARGIN: f32 = 34.0;
-const BAR: f32 = 36.0;
-const RULER: f32 = 30.0;
-const LAYER: f32 = 23.0;
-/// The ground of the ruler, between panel and stage.
-const STRIP: Color32 = Color32::from_rgb(0x1d, 0x1e, 0x22);
-pub const KEY: Color32 = Color32::from_rgb(0xb9, 0xbc, 0xc4);
-const GROUP: Color32 = Color32::from_rgb(0x1e, 0x1f, 0x23);
+/// Time begins a little after the names and ends a little before the edge, so that the keys there can be taken.
+const MARGIN: f32 = 22.0;
+/// The bar with what plays, the ruler, and a row.
+const BAR: f32 = 40.0;
+const RULER: f32 = 24.0;
+const LAYER: f32 = look::LANE;
+/// Keys: of a row, of the row in hand, and of a group that stands for its rows.
+pub const KEY: Color32 = Color32::from_rgb(0x8a, 0x8a, 0x90);
+const KEY_HELD: Color32 = Color32::from_rgb(0xd9, 0xd9, 0xdc);
+const KEY_GROUP: Color32 = Color32::from_rgb(0x5a, 0x5a, 0x60);
 
 /// What the numbers of a layer count.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -256,11 +255,12 @@ impl Ruler {
     }
 }
 
-/// `chosen` is the layer in hand. With `editing`, keys, spans and the end of the clip can be moved.
+/// The names stand left of `names`. `chosen` is the layer in hand. With `editing`, keys, spans and the end of the clip can be moved.
 #[allow(clippy::too_many_arguments)]
 pub fn show(
     ui: &mut Ui,
     r: Rect,
+    names: f32,
     c: &Character,
     document: &Document,
     play: &mut Playback,
@@ -272,7 +272,7 @@ pub fn show(
     let p = ui.painter().clone();
     let clip = &c.clips[play.clip];
     let ruler = Ruler {
-        left: r.left() + NAMES + BEFORE,
+        left: names + MARGIN,
         right: r.right() - MARGIN,
         length: soil.still.unwrap_or(clip.length),
     };
@@ -281,12 +281,14 @@ pub fn show(
     let bed = r.with_min_y(head.bottom());
     let follows = strike_after(c, clip);
     p.rect_filled(r, 0.0, PANEL);
-    p.rect_filled(head.with_min_x(r.left() + NAMES), 0.0, STRIP);
-    p.hline(r.x_range(), head.bottom() - 0.5, Stroke::new(1.0, LINE));
+    look::hair_across(&p, r.x_range(), bar.bottom() - 1.0, LINE);
+    look::hair_across(&p, names..=r.right(), head.bottom() - 1.0, LINE);
+    look::hair_down(&p, names - 1.0, head.top()..=r.bottom(), LINE);
     scrub(ui, head, ruler, c, play);
     let right = views(ui, bar, soil);
-    head_of(ui, bar.with_max_x(right), c, play, follows, !editing);
-    marks(&p, head, ruler);
+    head_of(ui, bar.with_max_x(right), c, play, follows);
+    let x = ruler.x(play.at(c));
+    marks(&p, head, ruler, x);
     spans(&p, head, r.bottom(), ruler, clip, follows);
     if editing {
         touch = grab_spans(ui, head, ruler, clip, follows, soil);
@@ -295,11 +297,6 @@ pub fn show(
             touch = touch.or(end);
         }
     }
-    // What comes after the end of the clip.
-    let after = r
-        .with_min_x(ruler.x(clip.length) + 0.5)
-        .with_min_y(head.bottom());
-    p.rect_filled(after, 0.0, Color32::BLACK.gamma_multiply(0.22));
     let groups = groups(c, clip);
     // A layer that was chosen somewhere else comes into view, once.
     let fresh = soil.seen.as_deref() != chosen;
@@ -315,13 +312,13 @@ pub fn show(
         false => vec![],
     };
     let list = match soil.curves {
-        true => bed.with_max_x(r.left() + NAMES),
+        true => bed.with_max_x(names - 1.0),
         false => bed,
     };
     let mut inside = ui.new_child(UiBuilder::new().max_rect(list).id_salt("layers"));
     inside.shrink_clip_rect(list);
     let area = ScrollArea::vertical().auto_shrink(false);
-    area.show(&mut inside, |ui| {
+    let shown = area.show(&mut inside, |ui| {
         let effects: Vec<usize> = (0..c.file.head.effects.len())
             .filter(|i| c.file.head.effects[*i].clips.contains(&clip.name))
             .collect();
@@ -334,20 +331,21 @@ pub fn show(
         let (whole, _) = ui.allocate_exact_size(vec2(list.width(), high), Sense::hover());
         let mut y = whole.top();
         let mut next = || {
-            let row = Rect::from_min_max(pos2(r.left(), y), pos2(list.right(), y + LAYER - 1.0));
+            let row = Rect::from_min_max(pos2(r.left(), y), pos2(list.right(), y + LAYER));
             y += LAYER;
             row
         };
         for group in &groups {
             let row = next();
-            let names = row.with_max_x(r.left() + NAMES);
-            // The time in which it hits shines through.
-            ui.painter()
-                .rect_filled(row, 0.0, Color32::BLACK.gamma_multiply(0.16));
-            let line = Stroke::new(1.0, LINE);
-            ui.painter().hline(row.x_range(), row.bottom() + 0.5, line);
+            let head = row
+                .with_min_x(r.left() + 10.0)
+                .with_max_x(names - look::RIM + 1.0);
             let unfolded = open(soil, group);
-            if look::fold(ui, names, &group.title, group.layers.len(), unfolded)
+            if !unfolded {
+                let rest = row.with_min_x(names);
+                ui.painter().rect_filled(rest, 0.0, look::white(0.012));
+            }
+            if look::fold(ui, head, &group.title, group.layers.len(), unfolded)
                 && !soil.closed.remove(&group.title)
             {
                 soil.closed.insert(group.title.clone());
@@ -376,32 +374,21 @@ pub fn show(
                 let own = !document.is_folder() || document.writes(&clip.name, &layer.name);
                 let now = play.at(c);
                 let p = ui.painter();
-                let names = row.with_max_x(r.left() + NAMES);
+                let name = row.with_max_x(names - 1.0);
+                if on {
+                    p.rect_filled(row, 0.0, HOVER);
+                }
                 let color = lines.iter().find(|l| l.layer == layer.name);
                 let says = value_of(layer, now, clip);
-                draw_name(
-                    p,
-                    names,
-                    layer,
-                    &says,
-                    own,
-                    on,
-                    color.map(|l| l.color),
-                    news,
-                );
+                draw_name(p, name, layer, &says, own, on, color.map(|l| l.color), news);
                 if soil.curves {
                     continue;
                 }
-                if on {
-                    let rest = row.with_min_x(names.right());
-                    p.rect_filled(rest, 0.0, GOLD.gamma_multiply(0.07));
-                }
-                p.hline(row.x_range(), row.bottom() + 0.5, line);
                 draw_layer(p, row, ruler, clip, layer, own, on.then_some(now));
                 let held =
                     matches!(&soil.grab, Some(Grab::Key { layer: l, .. }) if *l == layer.name);
                 if held {
-                    let edge = Stroke::new(1.0, GOLD);
+                    let edge = Stroke::new(1.0, GOLD.gamma_multiply(0.5));
                     p.rect_stroke(row, 0.0, edge, StrokeKind::Inside);
                 }
             }
@@ -410,72 +397,35 @@ pub fn show(
             effect(
                 ui.painter(),
                 next(),
-                r.left() + NAMES,
+                names,
                 ruler,
                 clip,
                 &c.file.head.effects[i],
             );
         }
     });
+    look::fade(inside.painter(), &shown, PANEL);
     if soil.curves {
-        let field = bed.with_min_x(r.left() + NAMES + 1.0);
+        let field = bed.with_min_x(names);
         let taken = curves::show(ui, field, ruler, c, play, soil, &lines, chosen, editing);
         touch = taken.or(touch);
     }
-    p.vline(
-        r.left() + NAMES,
-        head.top()..=r.bottom(),
-        Stroke::new(1.0, LINE),
-    );
-    now(
-        &p,
-        r.with_min_y(head.top()),
-        ruler.x(play.at(c)),
-        play.at(c),
-    );
+    now(&p, r.with_min_y(head.top()), x, play.at(c));
     touch
 }
 
 /// Keys or curves. Gives how far the other things in the bar may reach.
 fn views(ui: &Ui, bar: Rect, soil: &mut Soil) -> f32 {
-    let p = ui.painter();
-    p.rect_filled(bar, 0.0, PANEL);
-    let field = Rect::from_min_size(
-        pos2(bar.right() - 158.0, bar.center().y - 13.0),
-        vec2(150.0, 26.0),
-    );
-    look::well(p, field);
-    for (i, (name, picture, curves)) in [("Keys", "diamond", false), ("Curves", "spline", true)]
-        .into_iter()
-        .enumerate()
-    {
-        let at = field.min + vec2(2.0 + 73.0 * i as f32, 2.0);
-        let cell = Rect::from_min_size(at, vec2(73.0, 22.0));
-        let on = soil.curves == curves;
-        let response = look::press(ui, cell, name, Some(on));
-        if on {
-            p.rect_filled(cell, 4.0, look::RAISED);
-        }
-        let color = if on || response.hovered() {
-            BRIGHT
-        } else {
-            SOFT
-        };
-        icon(
-            p,
-            cell.left_center() + vec2(13.0, 0.0),
-            picture,
-            13.0,
-            color,
-        );
-        let at = cell.left_center() + vec2(24.0, 0.0);
-        look::text(p, at, Align2::LEFT_CENTER, name, TEXT, SIZE, color);
-        look::focus(p, &response, cell, 4.0);
-        if response.clicked() {
-            soil.curves = curves;
-        }
+    const NAMES: [&str; 2] = ["Keys", "Curves"];
+    let wide = look::choices_width(ui.painter(), &NAMES, true);
+    let at = pos2(bar.right() - 10.0 - wide, bar.top() + 5.5);
+    let r = Rect::from_min_size(at, vec2(wide, 28.0));
+    let pictures = ["diamond", "curve"];
+    let pressed = look::choices(ui, r, &NAMES, &pictures, &[], usize::from(soil.curves));
+    if let Some(i) = pressed {
+        soil.curves = i == 1;
     }
-    field.left() - 6.0
+    r.left() - 12.0
 }
 
 /// Whether another strike can follow this one, so that it matters when the next press counts.
@@ -550,18 +500,21 @@ fn grab_layer(
 
 /// The end of the clip, a small mark on the ruler.
 fn grab_end(ui: &Ui, head: Rect, ruler: Ruler, clip: &Clip, soil: &mut Soil) -> Option<Touch> {
-    let at = pos2(ruler.x(clip.length), head.bottom() - 9.0);
-    let r = Rect::from_center_size(at, vec2(18.0, 18.0));
+    let at = pos2(ruler.x(clip.length), head.top() + 11.5);
+    let r = Rect::from_center_size(at, vec2(16.0, 23.0));
     let response = ui.interact(r, ui.scope_id().with("end"), Sense::drag());
     let name = "End of the clip";
     response.widget_info(|| WidgetInfo::labeled(Role::Slider, true, name));
     let response = response.on_hover_cursor(CursorIcon::ResizeHorizontal);
     let p = ui.painter();
     let light = response.hovered() || response.dragged();
-    let half = if light { 6.5 } else { 5.0 };
-    let bar = Rect::from_center_size(at, vec2(half, 16.0));
-    let color = if light { BRIGHT } else { SOFT };
-    p.rect(bar, 2.0, color, Stroke::new(1.0, LINE), StrokeKind::Outside);
+    let size = if light {
+        vec2(5.0, 14.0)
+    } else {
+        vec2(3.0, 10.0)
+    };
+    let color = if light { BRIGHT } else { FAINT };
+    p.rect_filled(Rect::from_center_size(at, size), 2.0, color);
     if response.drag_started() {
         let press = ui.input(|i| i.pointer.press_origin()).map_or(at.x, |p| p.x);
         let from = clip.length;
@@ -697,130 +650,94 @@ fn scrub(ui: &Ui, head: Rect, ruler: Ruler, c: &Character, play: &mut Playback) 
 }
 
 /// Playing and stopping, the second, the speed, and when an attack hits.
-fn head_of(ui: &Ui, bar: Rect, c: &Character, play: &mut Playback, follows: bool, watching: bool) {
+fn head_of(ui: &Ui, bar: Rect, c: &Character, play: &mut Playback, follows: bool) {
     let p = ui.painter();
-    let y = bar.center().y;
+    let y = bar.top() + 19.5;
     let mut x = bar.left() + 8.0;
-    let mut place = |wide: f32, after: f32| {
-        let r = Rect::from_min_size(pos2(x, y - 13.0), vec2(wide, 26.0));
-        x += wide + after;
+    let mut place = |wide: f32, high: f32| {
+        let r = Rect::from_min_size(pos2(x, y - high / 2.0), vec2(wide, high));
+        x += wide + 4.0;
         r
     };
-    let first = look::tool(
-        ui,
-        place(26.0, 2.0),
-        "skip-back",
-        "To the beginning",
-        "",
-        None,
-    );
-    let back = look::tool(
-        ui,
-        place(26.0, 4.0),
-        "chevron-left",
-        "One frame back",
-        "←",
-        None,
-    );
-    if first.clicked() {
+    let r = place(28.0, 28.0);
+    if look::tool(ui, r, "skip-back", "To the beginning", "", None).clicked() {
         play.seek(c, 0.0);
     }
-    if back.clicked() {
+    let r = place(28.0, 28.0);
+    if look::tool(ui, r, "chevron-left", "One frame back", "←", None).clicked() {
         play.nudge(c, -1.0);
     }
-    let r = place(28.0, 4.0);
+    let r = place(28.0, 28.0);
     let name = if play.playing { "Pause" } else { "Play" };
     // One thing with two names, so that it keeps the keyboard.
     let response = ui.interact(r, ui.scope_id().with("play"), Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
     let response = response.on_hover_cursor(CursorIcon::PointingHand);
-    let light = if response.hovered() {
-        look::EDGE
-    } else {
-        look::RAISED
+    let light = match response.hovered() {
+        true => look::CHOSEN,
+        false => look::RAISED,
     };
-    let edge = Stroke::new(1.0, look::EDGE);
-    p.rect(r, 6.0, light, edge, StrokeKind::Inside);
-    icon(p, r.center(), &name.to_lowercase(), 15.0, BRIGHT);
+    p.rect_filled(r, 6.0, light);
+    look::icon_of(p, r.center(), &name.to_lowercase(), 15.0, BRIGHT);
     look::focus(p, &response, r, 6.0);
-    if response.clicked() {
+    if response.on_hover_text(format!("{name}   Space")).clicked() {
         play.playing = !play.playing;
     }
-    let on = look::tool(
-        ui,
-        place(26.0, 8.0),
-        "chevron-right",
-        "One frame on",
-        "→",
-        None,
-    );
-    if on.clicked() {
+    let r = place(28.0, 28.0);
+    if look::tool(ui, r, "chevron-right", "One frame on", "→", None).clicked() {
         play.nudge(c, 1.0);
     }
-    let r = place(108.0, 6.0).shrink2(vec2(0.0, 1.0));
+    let text = |s: String, color| p.layout_no_wrap(s, look::font(TEXT, SIZE), color);
+    let second = text(format!("{:.2}", play.at(c)), BRIGHT);
+    let of = text(format!("/ {:.2} s", play.length(c)), MUTED);
+    // As wide as its longest second.
+    let wide = second.size().x.max(28.0) + of.size().x + 24.0;
+    let r = place(wide + 6.0, LAYER).with_min_x(bar.left() + 8.0 + 4.0 * 32.0 + 6.0);
     look::well(p, r);
-    let at = r.left_center() + vec2(8.0, 0.0);
-    let second = format!("{:.2}", play.at(c));
-    let end = look::text(p, at, Align2::LEFT_CENTER, &second, MEDIUM, SIZE, BRIGHT);
-    let of = format!("of {:.2} s", play.length(c));
-    let at = pos2(end.right() + 6.0, y);
-    look::text(p, at, Align2::LEFT_CENTER, &of, TEXT, SIZE, MUTED);
+    let high = second.size().y / 2.0;
+    let next = r.left() + 9.0 + second.size().x + 6.0;
+    p.galley(pos2(r.left() + 9.0, y - high), second, BRIGHT);
+    p.galley(pos2(next, y - high), of, MUTED);
     // Names that say it in words, for who does not see the number.
     let (short, name) = match play.speed {
         s if s > 0.9 => ("1×", "Full speed"),
         s if s > 0.4 => ("½×", "Half speed"),
         _ => ("¼×", "Quarter speed"),
     };
-    let r = place(38.0, 6.0).shrink2(vec2(0.0, 1.0));
-    let response = look::press(ui, r, name, Some(play.speed < 0.9));
-    look::well(p, r);
-    let color = if play.speed < 0.9 { GOLD } else { BRIGHT };
-    look::text(
-        p,
-        r.center(),
-        Align2::CENTER_CENTER,
-        short,
-        MEDIUM,
-        SIZE,
-        color,
-    );
-    look::focus(p, &response, r, 5.0);
+    let r = place(32.0, LAYER);
+    let slow = play.speed < 0.9;
+    let response = look::press(ui, r, name, Some(slow));
+    if slow || response.hovered() {
+        p.rect_filled(r, 6.0, if slow { look::RAISED } else { HOVER });
+    }
+    let color = if slow || response.hovered() {
+        BRIGHT
+    } else {
+        SOFT
+    };
+    let middle = Align2::CENTER_CENTER;
+    look::text(p, r.center(), middle, short, TEXT, SIZE, color);
+    look::focus(p, &response, r, 6.0);
     if response.on_hover_text(format!("{name}   S")).clicked() {
         play.slower();
     }
     let clip = &c.clips[play.clip];
-    let once = clip.action.as_ref().is_some_and(|a| !a.air);
-    if watching && once {
-        let moving = Some(play.moving);
-        let r = place(26.0, 6.0);
-        if look::tool(ui, r, "footprints", "On the move", "M", moving).clicked() {
-            play.moving = !play.moving;
-        }
-    }
     let Some(active) = clip.action.as_ref().and_then(|a| a.active) else {
         return;
     };
-    let mut x = x + 8.0;
+    let mut x = x + 10.0;
     let p = p.with_clip_rect(p.clip_rect().intersect(bar));
-    let mut says = |text: String, color: Color32| {
+    let mut says = |says: String, color: Color32| {
+        let words = text(says, SOFT);
+        let wide = 21.0 + words.size().x;
         // Half a sentence says nothing.
-        let font = look::font(TEXT, SMALL);
-        let wide = p.layout_no_wrap(text.clone(), font, color).size().x;
-        if x + 9.0 + wide > bar.right() {
+        if x + wide > bar.right() {
             return;
         }
-        p.circle_filled(pos2(x, y), 3.0, color);
-        let light = color.lerp_to_gamma(Color32::WHITE, 0.35);
-        let end = look::text(
-            &p,
-            pos2(x + 9.0, y),
-            Align2::LEFT_CENTER,
-            &text,
-            TEXT,
-            SMALL,
-            light,
-        );
-        x = end.right() + 18.0;
+        let dash = Rect::from_center_size(pos2(x + 7.0, y), vec2(14.0, 3.0));
+        p.rect_filled(dash, 2.0, color);
+        p.galley(pos2(x + 21.0, y - high), words, SOFT);
+        x += wide + 16.0;
     };
     says(
         format!("Hits from {:.2} to {:.2} s", active[0], active[1]),
@@ -833,20 +750,29 @@ fn head_of(ui: &Ui, bar: Rect, c: &Character, play: &mut Playback, follows: bool
     }
 }
 
-fn marks(p: &Painter, head: Rect, ruler: Ruler) {
+/// The seconds on the ruler, but for the one that lies under the second in view at `now`.
+fn marks(p: &Painter, head: Rect, ruler: Ruler, now: f32) {
     let step = ruler.step();
-    let bottom = head.bottom() - 1.0;
     let mut n = 0;
-    while f64::from(n) * step / 5.0 <= ruler.length + 1e-9 {
-        let t = f64::from(n) * step / 5.0;
+    while f64::from(n) * step / 2.0 <= ruler.length + 1e-9 {
+        let t = f64::from(n) * step / 2.0;
         let x = ruler.x(t);
-        let whole = n % 5 == 0;
-        let top = bottom - if whole { 16.0 } else { 4.0 };
-        p.vline(x, top..=bottom, Stroke::new(1.0, look::EDGE));
-        if whole {
-            let at = pos2(x + 4.0, head.top() + 2.0);
-            let text = format!("{t:.2}");
-            look::text(p, at, Align2::LEFT_TOP, &text, TEXT, 10.0, MUTED);
+        if n % 2 == 0 {
+            look::hair_down(p, x, head.top()..=head.bottom(), look::EDGE);
+            let at = pos2(x + 6.0, head.top() + 12.5);
+            let text = p.layout_no_wrap(format!("{t:.2}"), look::font(TEXT, 11.0), MUTED);
+            let wide = text.size().x;
+            // The last one would lie under the mark at the end of the clip.
+            let at = match at.x + wide > ruler.x(ruler.length) - 4.0 {
+                true => pos2(x - 6.0 - wide, at.y),
+                false => at,
+            };
+            if at.x > now + 21.0 || at.x + wide < now - 21.0 {
+                p.galley(pos2(at.x, at.y - text.size().y / 2.0), text, MUTED);
+            }
+        } else {
+            let y = (head.bottom() - 6.0)..=head.bottom();
+            look::hair_down(p, x, y, LINE);
         }
         n += 1;
     }
@@ -860,11 +786,11 @@ fn bars(head: Rect, ruler: Ruler, clip: &Clip, follows: bool) -> Vec<Bar> {
     let Some((action, active)) = clip.action.as_ref().and_then(|a| Some((a, a.active?))) else {
         return vec![];
     };
-    let place = |[a, b]: [f64; 2], up: f32| {
-        let y = head.bottom() - up;
-        Rect::from_min_max(pos2(ruler.x(a), y - 5.0), pos2(ruler.x(b), y))
+    let place = |[a, b]: [f64; 2], down: f32| {
+        let y = head.top() + down;
+        Rect::from_min_max(pos2(ruler.x(a), y), pos2(ruler.x(b), y + 3.0))
     };
-    let mut out = vec![("active", active, place(active, 8.0), false)];
+    let mut out = vec![("active", active, place(active, 19.0), false)];
     if follows || action.combo.is_some() {
         let usual = [active[0], clip.length];
         let combo = action.combo.unwrap_or(usual);
@@ -883,10 +809,9 @@ fn spans(p: &Painter, head: Rect, bottom: f32, ruler: Ruler, clip: &Clip, follow
         }
         if name == "active" {
             let band = r.with_min_y(head.bottom()).with_max_y(bottom);
-            p.rect_filled(band, 0.0, color.gamma_multiply(0.07));
-            for x in [band.left(), band.right()] {
-                let line = Stroke::new(1.0, color.gamma_multiply(0.5));
-                p.vline(x, band.y_range(), line);
+            p.rect_filled(band, 0.0, color.gamma_multiply(0.045));
+            for x in [band.left(), band.right() - 1.0] {
+                look::hair_down(p, x, band.y_range(), color.gamma_multiply(0.22));
             }
         }
     }
@@ -904,7 +829,7 @@ fn value_of(layer: &Layer, second: f64, clip: &Clip) -> String {
         Unit::Size | Unit::Face => 2,
         Unit::Shown => return if value[0] > 0.5 { "shown" } else { "hidden" }.into(),
     };
-    let one = |n: f64| look::figure(n, decimals);
+    let one = |n: f64| look::fixed(n, decimals);
     match (layer.two, layer.unit) {
         (true, _) => format!("{}, {}", one(value[0]), one(value[1])),
         (false, Unit::Degrees) => format!("{}°", one(value[0])),
@@ -925,13 +850,10 @@ fn draw_name(
     news: bool,
 ) {
     let y = r.center().y;
-    if on {
-        p.rect_filled(r, 0.0, HOVER);
-    }
-    p.hline(r.x_range(), r.bottom() + 0.5, Stroke::new(1.0, LINE));
+    let at = pos2(r.left() + 36.5, y);
     match color {
         Some(color) => {
-            let square = Rect::from_center_size(pos2(r.left() + 31.0, y), vec2(8.0, 8.0));
+            let square = Rect::from_center_size(at, vec2(8.0, 8.0));
             p.rect_filled(square, 2.0, color);
         }
         None => {
@@ -941,36 +863,26 @@ fn draw_name(
                 _ if layer.tracks.len() > 1 => "waves",
                 _ => "bone",
             };
-            let color = if on { GOLD } else { MUTED };
-            icon(p, pos2(r.left() + 31.0, y), picture, 11.0, color);
+            icon(p, at, picture, 13.0, if on { GOLD } else { FAINT });
         }
     }
-    let mut right = r.right() - 10.0;
-    if news {
-        p.circle_filled(pos2(right - 3.0, y), 3.0, look::NEWS);
-        right -= 14.0;
-    }
+    let weight = if on { MEDIUM } else { TEXT };
     let words = if on { GOLD } else { MUTED };
-    let at = pos2(right, y);
-    let end = look::text(p, at, Align2::RIGHT_CENTER, says, TEXT, SMALL, words);
+    let at = pos2(r.right() - 12.0, y);
+    let mut end = look::text(p, at, Align2::RIGHT_CENTER, says, weight, SIZE, words).left();
+    if news {
+        p.circle_filled(pos2(end - 11.0, y), 3.0, look::NEWS);
+        end -= 14.0;
+    }
     let color = match (on, own) {
-        (true, _) => GOLD,
-        (false, true) => BRIGHT,
+        (true, _) => BRIGHT,
+        (false, true) => SOFT,
         (false, false) => MUTED,
     };
-    let weight = if on { MEDIUM } else { TEXT };
-    let room = r.with_max_x(end.left() - 6.0);
-    let p = p.with_clip_rect(p.clip_rect().intersect(room));
-    let at = pos2(r.left() + 42.0, y);
-    look::text(
-        &p,
-        at,
-        Align2::LEFT_CENTER,
-        &layer.name,
-        weight,
-        SIZE,
-        color,
-    );
+    let p = p.with_clip_rect(p.clip_rect().intersect(r.with_max_x(end - 6.0)));
+    let at = pos2(r.left() + 51.0, y);
+    let side = Align2::LEFT_CENTER;
+    look::text(&p, at, side, &layer.name, weight, SIZE, color);
 }
 
 /// All keys of a group in one row.
@@ -980,10 +892,8 @@ fn group_keys(p: &Painter, row: Rect, ruler: Ruler, group: &Group) {
     let mut times: Vec<f64> = times.copied().collect();
     times.sort_by(f64::total_cmp);
     times.dedup_by(|a, b| (*a - *b).abs() < 0.001);
-    let color = Color32::from_rgb(0x70, 0x74, 0x7d);
     for t in times {
-        let at = pos2(ruler.x(t), row.center().y);
-        look::key(p, at, 4.6, color, Stroke::new(1.5, GROUP));
+        p.circle_filled(pos2(ruler.x(t), row.center().y - 0.5), 2.0, KEY_GROUP);
     }
 }
 
@@ -997,11 +907,10 @@ fn effect(
     effect: &bonekit_play::file::Effect,
 ) {
     let y = row.center().y;
-    p.hline(row.x_range(), row.bottom() + 0.5, Stroke::new(1.0, LINE));
-    icon(p, pos2(row.left() + 14.0, y), "sparkle", 12.0, MUTED);
-    let at = pos2(row.left() + 24.0, y);
-    look::text(p, at, Align2::LEFT_CENTER, &effect.name, TEXT, SIZE, BRIGHT);
-    let at = pos2(names - 10.0, y);
+    icon(p, pos2(row.left() + 16.0, y), "sparkle", 12.0, FAINT);
+    let at = pos2(row.left() + 28.0, y);
+    look::text(p, at, Align2::LEFT_CENTER, &effect.name, TEXT, SIZE, SOFT);
+    let at = pos2(names - 13.0, y);
     let count = effect.frames.len();
     let says = match (effect.looped, count) {
         (true, _) => "effect, repeats".to_string(),
@@ -1019,12 +928,9 @@ fn effect(
         }
         let x = [from, to].map(|t| ruler.x(t));
         let r = Rect::from_min_max(pos2(x[0], y - 7.0), pos2(x[1] - 1.0, y + 7.0));
-        let edge = Stroke::new(1.0, Color32::from_rgb(0x57, 0x70, 0x6e));
-        let fill = Color32::from_rgb(0x3a, 0x4a, 0x4a);
-        p.rect(r, 3.0, fill, edge, StrokeKind::Inside);
+        p.rect_filled(r, 4.0, look::CHOSEN);
         if r.width() > 12.0 {
-            let color = Color32::from_rgb(0xbf, 0xe3, 0xdf);
-            look::text(p, r.center(), Align2::CENTER_CENTER, text, TEXT, 9.5, color);
+            look::text(p, r.center(), Align2::CENTER_CENTER, text, TEXT, 10.0, SOFT);
         }
     };
     if effect.looped {
@@ -1070,22 +976,24 @@ fn draw_layer(
             let from = if n == 0 { 0.0 } else { track.times[n] };
             let to = track.times.get(n + 1).copied().unwrap_or(clip.length);
             let ends = [pos2(ruler.x(from), y), pos2(ruler.x(to), y)];
-            p.line_segment(ends, Stroke::new(6.0, Color32::from_rgb(0x5b, 0x5f, 0x69)));
+            p.line_segment(ends, Stroke::new(6.0, look::CHOSEN));
         }
     } else {
-        let line = Stroke::new(2.0, look::EDGE);
-        p.hline(ruler.x(ends[0])..=ruler.x(ends[1]), y, line);
+        let x = ruler.x(ends[0])..=ruler.x(ends[1]);
+        look::hair_across(p, x, y - 0.5, look::white(0.13));
     }
     for t in &track.times {
-        let at = pos2(ruler.x(*t), y);
-        let dark = Stroke::new(1.5, PANEL);
+        let at = pos2(ruler.x(*t), y - 0.5);
         if now.is_some_and(|now| (now - t).abs() < 0.005) {
-            look::key(p, at, 6.5, GOLD, Stroke::new(1.5, Color32::WHITE));
+            look::diamond(p, at, 18.0, GOLD.gamma_multiply(0.22));
+            look::diamond(p, at, 11.5, GOLD);
         } else if own {
-            look::key(p, at, 6.0, KEY, dark);
+            let color = if now.is_some() { KEY_HELD } else { KEY };
+            look::diamond(p, at, 11.5, color);
         } else {
-            look::key(p, at, 6.0, PANEL, dark);
-            look::key(p, at, 4.5, PANEL, Stroke::new(1.2, MUTED));
+            // Built in: the line does not go through it.
+            look::diamond(p, at, 11.5, if now.is_some() { HOVER } else { PANEL });
+            icon(p, at, "diamond", 11.5, MUTED);
         }
     }
 }
@@ -1121,9 +1029,9 @@ fn wave(track: &Track, clip: &Clip, row: Rect, ruler: Ruler) -> Vec<Pos2> {
 
 /// The line through all layers, with the second on it.
 fn now(p: &Painter, r: Rect, x: f32, second: f64) {
-    p.vline(x, r.y_range(), Stroke::new(1.0, GOLD));
-    let flag = Rect::from_center_size(pos2(x, r.top() + 10.0), vec2(36.0, 16.0));
-    p.rect_filled(flag, 4.0, GOLD);
+    look::hair_down(p, x - 0.5, r.y_range(), GOLD);
+    let flag = Rect::from_center_size(pos2(x, r.top() + 12.0), vec2(39.0, 18.0));
+    p.rect_filled(flag, 5.0, GOLD);
     let text = format!("{second:.2}");
     let color = look::ON_GOLD;
     look::text(

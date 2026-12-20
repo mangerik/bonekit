@@ -114,13 +114,13 @@ fn drags_a_joint_and_saves_only_that() {
     // The scale of the drawing, from two points that are far apart.
     let (hips, head) = (window.spot("hips"), window.spot("head"));
     let scale = (head.y - hips.y) / (362.0 - 526.0);
-    window.pull(elbow, vec2(-12.0, 9.0) * scale);
+    window.pull(elbow, vec2(-24.0, 18.0) * scale);
     window.run(20);
     window.picture("joints-drag");
-    window.release(elbow + vec2(-12.0, 9.0) * scale);
+    window.release(elbow + vec2(-24.0, 18.0) * scale);
     assert_eq!(
         new_lines(&text, &window.text()),
-        [r#"an_l = ["an_u", [378, 487]]"#]
+        [r#"an_l = ["an_u", [366, 496]]"#]
     );
     assert_eq!(
         std::fs::read_to_string(&file).unwrap(),
@@ -139,7 +139,7 @@ fn drags_a_joint_and_saves_only_that() {
     window.key(Key::ArrowRight);
     assert_eq!(
         new_lines(&text, &window.text()),
-        [r#"an_l = ["an_u", [379, 477]]"#]
+        [r#"an_l = ["an_u", [367, 486]]"#]
     );
     window.settle();
     window.picture("joints-chosen");
@@ -316,7 +316,7 @@ fn moves_keys_in_the_earth() {
     window.run(3);
     window.picture("timeline-clip");
     // The ruler goes from 0 to the length of 0.62 seconds, between the names and the margin.
-    let x = |second: f64| 476.0 + (786.0 - 476.0) * (second / 0.62) as f32;
+    let x = |second: f64| 262.0 + (1070.0 - 262.0) * (second / 0.62) as f32;
     let row = window.harness.get_by_label("chest").rect();
     let old = text
         .lines()
@@ -388,8 +388,8 @@ fn moves_the_end_of_a_clip_and_the_time_it_hits() {
     window.press("attack");
     window.run(3);
     let hits = window.harness.get_by_label("active").rect();
-    window.pull(hits.center(), vec2(10.0, 0.0));
-    window.release(hits.center() + vec2(10.0, 0.0));
+    window.pull(hits.center(), vec2(26.0, 0.0));
+    window.release(hits.center() + vec2(26.0, 0.0));
     assert_eq!(added(&text, &window.text()), ["active = [0.22, 0.34]"]);
     // Longer, and then shorter with everything in it.
     let length = window.harness.get_by_label("Length").rect().center();
@@ -405,9 +405,9 @@ fn moves_the_end_of_a_clip_and_the_time_it_hits() {
         .center();
     let alt = |m| eframe::egui::Event::ModifiersChanged(m);
     window.harness.event(alt(Modifiers::ALT));
-    window.pull(end, vec2(-60.0, 0.0));
+    window.pull(end, vec2(-156.0, 0.0));
     window.picture("timeline-stretch");
-    window.release(end - vec2(60.0, 0.0));
+    window.release(end - vec2(156.0, 0.0));
     window.harness.event(alt(Modifiers::NONE));
     let new = window.text();
     let length = new.split("[attack]\n").nth(1).unwrap();
@@ -584,6 +584,7 @@ fn stands_on_a_plain_sheet_or_under_a_sky() {
     window.run(3);
     window.picture("look-sky");
     window.press("Sky and grass");
+    window.press("Shown on the stage");
     window.press("Pose");
     window.run(3);
     window.picture("look-small-pose");
@@ -702,13 +703,40 @@ fn changes_a_key_and_a_joint_by_their_numbers() {
     window.press("Key before");
     assert!((window.playing().1 - 0.25).abs() < 1e-6);
     // The joint is a line of its own. A pulled number goes to the roundest one within reach, here from 399.
-    let at = number(&window, "Place across");
+    let at = number(&window, "Joint X");
     window.pull(at, vec2(10.0, 0.0));
     window.release(at + vec2(10.0, 0.0));
     assert_eq!(
         added(&text, &window.text()),
         [r#"an_u = ["chest", [400, 420]]"#]
     );
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn changes_what_an_attack_hits_by_its_numbers() {
+    let folder = copy_of("naga", "hit");
+    let text = std::fs::read_to_string(folder.join("character.toml")).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Pose");
+    window.press("attack");
+    let at = window
+        .harness
+        .get_by_label("Hit area width")
+        .rect()
+        .center();
+    window.pull(at, vec2(12.0, 0.0));
+    window.release(at + vec2(12.0, 0.0));
+    // It goes to the roundest number within reach.
+    let lines = added(&text, &window.text());
+    assert_eq!(lines, ["hit = [565, 386, 385, 133]"]);
+    window.command(Modifiers::COMMAND, Key::Z);
+    assert_eq!(window.text(), text);
+    // The bones can be hidden while it is posed, and a limb can still be taken.
+    window.press("Bones");
+    window.picture("pose-no-bones");
+    window.press("head");
+    window.harness.get_by_label("Joint X");
     std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
 }
 
@@ -723,7 +751,7 @@ fn pulls_a_key_on_its_curve() {
     window.press("Curves");
     window.run(3);
     let field = window.harness.get_by_label("Values over the clip").rect();
-    let x = |second: f64| 476.0 + (786.0 - 476.0) * (second / 0.62) as f32;
+    let x = |second: f64| 262.0 + (1070.0 - 262.0) * (second / 0.62) as f32;
     // With another layer in hand, down the line of the key at 0.36 until a press takes the arm.
     let find = |window: &mut Window| {
         window.press("an_l");
@@ -769,6 +797,7 @@ fn shows_the_boxes_of_the_game() {
     window.press("attack");
     window.harness.state_mut().seek(0.22);
     window.run(3);
+    window.press("Shown on the stage");
     window.press("Body");
     window.press("Bones");
     window.picture("boxes");
@@ -778,8 +807,10 @@ fn shows_the_boxes_of_the_game() {
     window.press("walk");
     window.run(2);
     assert!(window.harness.query_by_label("Hit area").is_none());
-    window.press("Fold the list");
+    window.press("Rulers");
+    window.press("Grid");
     window.press("Shown on the stage");
+    assert!(window.harness.query_by_label("Rulers").is_none());
     window.press("Larger");
     window.press("All of it");
     window.picture("boxes-off");

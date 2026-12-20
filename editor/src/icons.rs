@@ -21,6 +21,19 @@ const ICONS: &[(&str, &str)] = &[
         "clip",
         "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2Z M10 9L15 12L10 15Z",
     ),
+    (
+        "grid",
+        "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2Z M3 9h18 M3 15h18 M9 3v18 M15 3v18",
+    ),
+    (
+        "pointer",
+        "M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z",
+    ),
+    (
+        "square-dashed",
+        "M5 3a2 2 0 0 0-2 2 M19 3a2 2 0 0 1 2 2 M21 19a2 2 0 0 1-2 2 M5 21a2 2 0 0 1-2-2 M9 3h1 M9 21h1 M14 3h1 M14 21h1 M3 9v1 M21 9v1 M3 14v1 M21 14v1",
+    ),
+    ("curve", "M3 20c6 0 6-16 18-16"),
     ("clock", "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z M12 7v5l3 2"),
     (
         "copy",
@@ -207,12 +220,21 @@ pub fn icon(p: &Painter, middle: Pos2, name: &str, size: f32, color: Color32) {
 /// With lines of this width in the square of 24. Each icon is painted once for every size, into a small picture that
 /// takes the colour when it is shown: lines of egui have neither round ends nor round corners.
 pub fn icon_with(p: &Painter, middle: Pos2, name: &str, size: f32, wide: f32, color: Color32) {
+    stamp(p, middle, name, size, wide, false, color);
+}
+
+/// The same with everything inside its lines filled.
+pub fn icon_full(p: &Painter, middle: Pos2, name: &str, size: f32, color: Color32) {
+    stamp(p, middle, name, size, 1.6, true, color);
+}
+
+fn stamp(p: &Painter, middle: Pos2, name: &str, size: f32, wide: f32, full: bool, color: Color32) {
     let zoom = p.ctx().pixels_per_point();
     let side = (size * zoom).round().max(1.0);
-    let id = Id::unique(("icon", name, side as u32, wide.to_bits()));
+    let id = Id::unique(("icon", name, side as u32, wide.to_bits(), full));
     let known = p.ctx().data(|d| d.get_temp::<TextureHandle>(id));
     let picture = known.unwrap_or_else(|| {
-        let pixels = paint(lines(name), side as usize, wide);
+        let pixels = paint(lines(name), side as usize, wide, full);
         let options = TextureOptions::NEAREST;
         let new = p
             .ctx()
@@ -227,7 +249,7 @@ pub fn icon_with(p: &Painter, middle: Pos2, name: &str, size: f32, wide: f32, co
 }
 
 /// How much of each pixel lies within the lines, from how far its middle is from the nearest of them.
-fn paint(lines: &Lines, side: usize, wide: f32) -> ColorImage {
+fn paint(lines: &Lines, side: usize, wide: f32, full: bool) -> ColorImage {
     let k = side as f32 / 24.0;
     let half = wide * k / 2.0;
     let parts: Vec<[Pos2; 2]> = lines
@@ -246,9 +268,19 @@ fn paint(lines: &Lines, side: usize, wide: f32) -> ColorImage {
         };
         parts.iter().map(one).fold(f32::MAX, f32::min)
     };
+    // A ray to the right leaves a closed line an odd number of times from inside.
+    let inside = |at: Pos2| {
+        let over = parts.iter().filter(|[a, b]| {
+            (a.y > at.y) != (b.y > at.y) && at.x < a.x + (b.x - a.x) * (at.y - a.y) / (b.y - a.y)
+        });
+        over.count() % 2 == 1
+    };
     let shade = |i: usize| {
         let at = pos2((i % side) as f32 + 0.5, (i / side) as f32 + 0.5);
-        let part = (half + 0.5 - far(at)).clamp(0.0, 1.0);
+        let part = match full && inside(at) {
+            true => 1.0,
+            false => (half + 0.5 - far(at)).clamp(0.0, 1.0),
+        };
         Color32::from_white_alpha((part * 255.0).round() as u8)
     };
     ColorImage::new([side; 2], (0..side * side).map(shade).collect())

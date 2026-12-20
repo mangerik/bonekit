@@ -5,7 +5,7 @@ mod kit;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use eframe::egui::{Color32, Event, FontFamily, FontId, Key, Modifiers, pos2, vec2};
+use eframe::egui::{Color32, Event, FontFamily, FontId, Key, Modifiers, vec2};
 use egui_kittest::kittest::Queryable;
 use kit::{Window, copy_of, drop_files, programs, root, stand_in};
 use serde_json::Value;
@@ -894,10 +894,14 @@ fn paints_the_window_of_the_preview() {
     wait_for(&mut window, "Allow this change?");
     // Nothing has the keyboard, as in the preview.
     window.key(Key::Escape);
+    // The groups that are folded in it.
+    for group in ["Ground, 5", "Air, 4", "Hurt, 4"] {
+        window.press(group);
+    }
     window.press("bone head");
     window.harness.state_mut().seek(0.40);
     window.run(3);
-    window.harness.hover_at(pos2(820.0, 300.0));
+    window.harness.event(Event::PointerGone);
     window.run(3);
     window.settle();
     window.picture("preview");

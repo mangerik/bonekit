@@ -169,13 +169,12 @@ Yang terakhir dibuka ada di depan, dengan tepi kuning. Di kiri ada folder yang p
 
 | Yang terlihat | Artinya |
 |---|---|
-| Di atas | Karakter dan foldernya, ketiga mode, dan yang terjadi pada filenya: membatalkan, menyimpan, game. Ikon bergambar menaruh karakter di bawah langit dengan rumput, dan kembali ke lembar polos |
-| Di kiri | Semua klip, dengan gambar kecil karakternya dan panjangnya dalam detik. Tekan satu untuk memutarnya. Kelompoknya terlipat bila judulnya ditekan. Di bawahnya ada tulang-tulangnya, masing-masing di bawah tulang tempat ia bergantung |
-| Di tengah | Karakter seperti digambar Godot, lengkap dengan rambut yang berayun, langkah, kedip, dan tebasan. Penggarisnya menghitung dalam satuan `drawing.svg`, dan letak penunjuk ditulis di bawah sekali |
-| *Shown on the stage* | Saklar untuk kotak yang dikenai serangan, kotak yang menyentuh dinding, tanah, dan pose dari kunci sebelumnya. Kotak yang sedang mengenai sasaran terisi warna |
-| Di bawahnya | Garis waktu klip itu. Setiap baris adalah satu saluran dengan nilainya, dalam kelompok yang bisa dilipat: badan, setiap lengan, kaki, rambut dan kain, wajah, dan yang ditampilkan. Gambar-gambar sebuah efek ada di bawahnya. Belah ketupat berisi adalah kunci dari `character.toml` Anda, yang kosong bawaan jenis tubuh. Gelombang hanya punya garis, tanpa kunci. Merah adalah waktu saat serangan mengenai sasaran |
-| Di kanan | Angka dari yang sedang Anda pegang, dan di bawahnya obrolan dengan [agent Anda](#berbicara-dengan-agent-anda) |
-| Di bawah sekali | Kata `bonekit check`: karakternya baik atau berapa kesalahannya, dan petunjuknya. Tekan petunjuknya untuk membacanya |
+| Di atas | Karakter dan foldernya, dengan daftar untuk membuka yang lain. Ketiga mode. Kata `bonekit check` dan apakah sudah disimpan: berapa kesalahannya, atau petunjuk, yang bisa ditekan untuk dibaca. Lalu yang terjadi pada filenya: menyimpan, baris untuk agent, game |
+| Di kiri | Semua klip. Tekan satu untuk memutarnya; panjangnya tampil di samping penunjuk. Kelompoknya terlipat bila judulnya ditekan. Di bawahnya ada tulang-tulangnya, masing-masing di bawah tulang tempat ia bergantung. Titik biru menandai yang diubah program lain |
+| Di tengah | Karakter seperti digambar Godot, lengkap dengan rambut yang berayun, langkah, kedip, dan tebasan. Bilah di kirinya memuat alat untuk yang sedang Anda kerjakan: menghadap kiri dan klip sekali jalan sambil berjalan saat menonton, anggota badan, wajah, dan kunci saat mengatur pose. Letak penunjuk di `drawing.svg` ditulis di kanan bawah, dan tombol yang membantu di kiri bawah |
+| Bilah di kanan atasnya | Saklar untuk tulang, area yang dikenai serangan, dan kisi dalam satuan `drawing.svg`. Tanda mata, *Shown on the stage*, memuat sisanya: kotak yang menyentuh dinding, tanah, pose dari kunci sebelumnya, penggaris, dan langit dengan rumput sebagai ganti lembar polos. Area yang sedang mengenai sasaran terisi warna |
+| Di bawah semuanya | Garis waktu klip itu, dengan nama-namanya di bawah kolom kiri. Setiap baris adalah satu saluran dengan nilainya, dalam kelompok yang bisa dilipat: badan, setiap lengan, kaki, rambut dan kain, wajah, dan yang ditampilkan. Gambar-gambar sebuah efek ada di bawahnya. Belah ketupat berisi adalah kunci dari `character.toml` Anda, yang kosong bawaan jenis tubuh. Gelombang hanya punya garis, tanpa kunci. Merah adalah waktu saat serangan mengenai sasaran |
+| Di kanan | Angka dari yang sedang Anda pegang, dan di sebelahnya obrolan dengan [agent Anda](#berbicara-dengan-agent-anda). Di jendela sempit obrolannya menempati tempat angka itu, dan tombol terakhir di bilah atas menukar keduanya |
 
 | Mouse dan tombol | |
 |---|---|
@@ -184,7 +183,7 @@ Yang terakhir dibuka ada di depan, dengan tepi kuning. Di kiri ada folder yang p
 | Panah atas dan bawah | Klip sebelum atau sesudahnya |
 | Menyeret di deretan detik | Pindah ke saat itu |
 | Roda mouse, `+` dan `-` | Memperbesar dan memperkecil. Menyeret di samping karakter menggeser pandangan, `0` atau klik dua kali menampilkan seluruh karakter lagi |
-| B, L, M, S | Tulang, menghadap kiri, klip sekali jalan sambil berjalan, gerak lambat |
+| B, L, M, S | Tulang, dan saat menonton menghadap kiri, klip sekali jalan sambil berjalan, gerak lambat |
 | Menyeret garis di atas garis waktu | Memberi ruang lebih untuk gerakan atau untuk karakter |
 
 Editor terus mengamati filenya. Simpan gambar atau `character.toml` di program lain, dan panggungnya berubah sesaat kemudian; tidak ada yang perlu dibuka ulang. Kesalahan ditampilkan beserta barisnya, dan hasil terakhir yang benar tetap terlihat.
@@ -211,10 +210,10 @@ Tekan **Pose**, atau tombol 3, pilih klip di kiri dan detik di garis waktu. Kara
 
 | Pegang | lalu |
 |---|---|
-| Anggota badan, di mana saja sepanjang garisnya, atau tombol kuning milik yang sedang dipilih | Ia berputar di sendinya |
+| Anggota badan, di mana saja sepanjang garisnya, atau bulatan di ujung yang sedang dipilih | Ia berputar di sendinya |
 | Telapak, atau bagian mana pun dari kaki | Ia pergi ke tempat Anda menaruhnya, dan lututnya ikut |
-| Titik putih besar di batang tubuh | Seluruh badan bergeser |
-| **Face**, ikon di atas panel kanan | Menampilkan lirikan, kelopak, alis, mulut, dan pupil |
+| Titik yang lebih besar di batang tubuh | Seluruh badan bergeser |
+| **Face**, di bilah kiri panggung | Menampilkan lirikan, kelopak, alis, mulut, dan pupil |
 
 Yang ditulis bergantung pada isi `character.toml`. Panel kanan menyebutkan yang mana:
 
@@ -227,8 +226,8 @@ Yang ditulis bergantung pada isi `character.toml`. Panel kanan menyebutkan yang 
 | Tidak ada sama sekali, di klip sekali jalan | Kunci yang berangkat dari pose di bawahnya, sampai ke pose Anda, lalu kembali |
 
 - Tulang juga bisa dipilih dari pohon di kiri. Rambut, kain, dan kaki tertutup di sana karena bergerak sendiri; panah di depannya membukanya.
-- Panel kanan memuat angkanya: pose di detik ini, kunci di detik itu atau sebelumnya dengan waktunya dan jalan ke sana, serta sendi dengan letaknya di gambar. Semuanya bisa diketik atau diseret. Belah ketupat di samping *Pose* membuat kunci atau menghapusnya.
-- Pose dari kunci sebelumnya berdiri samar di belakang karakter, kecuali Anda mematikannya.
+- Panel kanan memuat angkanya: pose di detik ini, kunci di detik itu atau sebelumnya dengan waktunya dan jalan ke sana, sendi dengan letaknya di gambar, yang dikenai serangan bila tertulis di file Anda, dan yang bergantung pada tulangnya. Semua angkanya bisa diketik atau diseret. Belah ketupat di bilah kiri panggung membuat kunci atau menghapusnya.
+- Pose dari kunci sebelumnya bisa berdiri samar di belakang karakter: tanda mata di kanan atas panggung menyalakannya.
 - Tekan satu baris di garis waktu untuk memilih yang digerakkannya. Menekan kunci berpindah ke detiknya, dan Shift dengan tombol panah pindah ke kunci sebelum atau sesudahnya.
 - Di `[walk]` dan `[run]` kakinya melangkah sendiri. Pegang salah satu, dan panelnya menampilkan `stride`, `cycle`, dan `duty`.
 - *Remove key* menghapus kunci di detik itu. Bila yang terakhir hilang, barisnya ikut hilang dan gerakan bawaannya kembali.
@@ -246,7 +245,7 @@ Masih di **Pose**, kunci di garis waktu bisa digeser.
 | Klik dua kali di sebuah baris, atau tekan *Key here* | Kunci baru, dengan nilai salurannya di saat itu |
 | Delete | Kunci dari yang dipilih di detik itu hilang |
 | Cmd+C dan Cmd+V (Ctrl di sistem lain) | Menyalinnya ke detik lain. Satu sudut saja juga bisa pindah ke anggota badan lain yang dipilih |
-| Pilih bentuk di bawah *Way to this key* | Cara nilainya sampai ke sana: lurus, melesat, mulai pelan, atau pelan di kedua ujung. Seret bentuknya ke atas atau ke bawah untuk melengkungkannya |
+| Pilih bentuk di bawah *Way here* | Cara nilainya sampai ke sana: lurus, melesat, mulai pelan, atau pelan di kedua ujung. Seret bentuknya ke atas atau ke bawah untuk melengkungkannya |
 | Seret balok merah, atau salah satu ujungnya | Kapan serangan mengenai sasaran (`active`) |
 | Seret balok hijau di bawahnya | Kapan pukulan berikutnya boleh diminta (`combo`). Baloknya kosong selama file Anda memakai yang biasa |
 | Seret tanda putih di ujung deretan detik | Panjang klip, paling pendek sampai kunci terakhirnya. Dengan Alt semua isinya ikut memanjang atau memendek |

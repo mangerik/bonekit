@@ -6,7 +6,8 @@ use eframe::egui::{
 };
 
 use crate::earth::{Grab, Group, Layer, Ruler, Soil, Touch, Unit};
-use crate::look::{self, GOLD, MUTED, PANEL, TEXT};
+use crate::icons::icon;
+use crate::look::{self, EDGE, GOLD, LINE, MUTED, PANEL, TEXT};
 use crate::playback::Playback;
 
 /// For layers that are not chosen. No blue, which is for what others have changed.
@@ -153,15 +154,10 @@ pub fn show(
         .iter()
         .find(|s| **s as f32 * k >= 26.0)
         .unwrap_or(&360.0);
-    let grid = Color32::from_rgb(0x2b, 0x2d, 0x32);
     for n in (low / step).ceil() as i32..=(high / step).floor() as i32 {
         let value = f64::from(n) * step;
-        let color = if n == 0 {
-            Color32::from_rgb(0x4a, 0x4d, 0x55)
-        } else {
-            grid
-        };
-        p.hline(r.x_range(), y(value), Stroke::new(1.0, color));
+        let color = if n == 0 { EDGE } else { LINE };
+        look::hair_across(&p, r.x_range(), y(value), color);
         let text = match unit {
             Unit::Degrees => format!("{}°", look::figure(value, 0)),
             _ => look::figure(value, 2),
@@ -171,11 +167,7 @@ pub fn show(
     }
     let mut t = 0.0;
     while t <= ruler_end(clip) {
-        p.vline(
-            ruler.x(t),
-            r.y_range(),
-            Stroke::new(1.0, Color32::from_rgb(0x28, 0x2a, 0x2e)),
-        );
+        look::hair_down(&p, ruler.x(t), r.y_range(), LINE);
         t += ruler.step();
     }
 
@@ -199,8 +191,11 @@ pub fn show(
             let at = pos2(ruler.x(*t), y(*v));
             let here = line.chosen && (play.at(c) - t).abs() < 0.005;
             match here {
-                true => look::key(&p, at, 6.0, GOLD, Stroke::new(1.5, Color32::WHITE)),
-                false => look::key(&p, at, 5.0, PANEL, Stroke::new(1.5, color)),
+                true => look::diamond(&p, at, 12.0, GOLD),
+                false => {
+                    look::diamond(&p, at, 11.5, PANEL);
+                    icon(&p, at, "diamond", 11.0, color);
+                }
             }
         }
     }
