@@ -1,18 +1,47 @@
-//! The icons, all from Lucide 0.460.0 (ISC, see fonts/LUCIDE.txt), each as one path in a square of 24. Circles and
-//! rectangles of the originals are written as paths too, so that there is one way to draw them.
+//! The icons, from Lucide 0.460.0 (ISC, see fonts/LUCIDE.txt) but for "bone", which is the sign of the program, each as
+//! one path in a square of 24. Circles and rectangles of the originals are written as paths too, so that there is one
+//! way to draw them.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use eframe::egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, pos2};
+use eframe::egui::{
+    Color32, ColorImage, Id, Painter, Pos2, Rect, TextureHandle, TextureOptions, Vec2, pos2,
+};
 use kurbo::{BezPath, PathEl};
 
 const ICONS: &[(&str, &str)] = &[
-    ("arrow-right", "M5 12h14 M0 0m12 5 7 7-7 7"),
+    ("arrow-right", "M5 12h14 M13 6l6 6-6 6"),
     ("arrow-up", "M0 0m5 12 7-7 7 7 M12 19V5"),
     (
         "bone",
-        "M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z",
+        "M3.4 18a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z M15.4 6a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z M8 16L16 8",
+    ),
+    (
+        "clip",
+        "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2Z M10 9L15 12L10 15Z",
+    ),
+    ("clock", "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z M12 7v5l3 2"),
+    (
+        "copy",
+        "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2Z M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",
+    ),
+    (
+        "history",
+        "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5 M12 7v5l4 2",
+    ),
+    ("loader", "M21 12a9 9 0 1 1-6.219-8.56"),
+    (
+        "panel-right",
+        "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2Z M15 3v18",
+    ),
+    (
+        "shield",
+        "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
+    ),
+    (
+        "square-pen",
+        "M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7 M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z",
     ),
     ("chevron-down", "M0 0m6 9 6 6 6-6"),
     ("chevron-left", "M0 0m15 18-6-6 6-6"),
@@ -172,16 +201,57 @@ fn read(path: &str) -> Lines {
 
 /// `size` px high and wide.
 pub fn icon(p: &Painter, middle: Pos2, name: &str, size: f32, color: Color32) {
-    let k = size / 24.0;
-    let corner = Rect::from_center_size(middle, [size; 2].into()).min;
-    let stroke = Stroke::new(1.75 * k, color);
-    for (line, closed) in lines(name) {
-        let points = line.iter().map(|q| corner + q.to_vec2() * k).collect();
-        p.add(match closed {
-            true => Shape::closed_line(points, stroke),
-            false => Shape::line(points, stroke),
-        });
-    }
+    icon_with(p, middle, name, size, 1.6, color);
+}
+
+/// With lines of this width in the square of 24. Each icon is painted once for every size, into a small picture that
+/// takes the colour when it is shown: lines of egui have neither round ends nor round corners.
+pub fn icon_with(p: &Painter, middle: Pos2, name: &str, size: f32, wide: f32, color: Color32) {
+    let zoom = p.ctx().pixels_per_point();
+    let side = (size * zoom).round().max(1.0);
+    let id = Id::unique(("icon", name, side as u32, wide.to_bits()));
+    let known = p.ctx().data(|d| d.get_temp::<TextureHandle>(id));
+    let picture = known.unwrap_or_else(|| {
+        let pixels = paint(lines(name), side as usize, wide);
+        let options = TextureOptions::NEAREST;
+        let new = p
+            .ctx()
+            .load_texture(format!("icon {name}"), pixels, options);
+        p.ctx().data_mut(|d| d.insert_temp(id, new.clone()));
+        new
+    });
+    let corner = (middle.to_vec2() * zoom - Vec2::splat(side / 2.0)).round() / zoom;
+    let place = Rect::from_min_size(corner.to_pos2(), Vec2::splat(side / zoom));
+    let all = Rect::from_min_size(Pos2::ZERO, Vec2::splat(1.0));
+    p.image(picture.id(), place, all, color);
+}
+
+/// How much of each pixel lies within the lines, from how far its middle is from the nearest of them.
+fn paint(lines: &Lines, side: usize, wide: f32) -> ColorImage {
+    let k = side as f32 / 24.0;
+    let half = wide * k / 2.0;
+    let parts: Vec<[Pos2; 2]> = lines
+        .iter()
+        .flat_map(|(line, closed)| {
+            let back = closed.then(|| [line[line.len() - 1], line[0]]);
+            line.array_windows().copied().chain(back)
+        })
+        .map(|ends| ends.map(|q| q * k))
+        .collect();
+    let far = |at: Pos2| {
+        let one = |[a, b]: &[Pos2; 2]| {
+            let (way, to) = (*b - *a, at - *a);
+            let t = (to.dot(way) / way.length_sq().max(1e-6)).clamp(0.0, 1.0);
+            (to - way * t).length()
+        };
+        parts.iter().map(one).fold(f32::MAX, f32::min)
+    };
+    let shade = |i: usize| {
+        let at = pos2((i % side) as f32 + 0.5, (i / side) as f32 + 0.5);
+        let part = (half + 0.5 - far(at)).clamp(0.0, 1.0);
+        Color32::from_white_alpha((part * 255.0).round() as u8)
+    };
+    ColorImage::new([side; 2], (0..side * side).map(shade).collect())
 }
 
 #[cfg(test)]

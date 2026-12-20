@@ -57,6 +57,20 @@ pub fn set_backdrop(backdrop: Backdrop) {
     }
 }
 
+/// Whether the chat is in view.
+pub fn dock() -> bool {
+    let text = file("dock.txt").and_then(|f| std::fs::read_to_string(f).ok());
+    text.as_deref().map(str::trim) != Some("hidden")
+}
+
+pub fn set_dock(shown: bool) {
+    let text = if shown { "shown" } else { "hidden" };
+    if let Some(file) = file("dock.txt") {
+        // Nothing is lost when it cannot be remembered.
+        let _ = bonekit_core::replace_file(&file, text.as_bytes());
+    }
+}
+
 /// About the chat. Nothing of what is said in it, and nothing about an account.
 #[derive(Clone, Default, PartialEq)]
 pub struct Chat {

@@ -14,14 +14,16 @@ use eframe::egui::{
 use crate::agent::{Changes, MOST_NAMES};
 use crate::document::Document;
 use crate::joints::{self, Joint, Kind};
-use crate::look::{self, BRIGHT, FAINT, GOLD, GOLDEN, INK, MEDIUM, PANEL, RAISED, TEXT};
+use crate::look::{
+    self, BRIGHT, GOLD, HOVER, INK, MEDIUM, MUTED, PANEL, RAISED, SIZE, SMALL, TEXT,
+};
 use crate::stage::Place;
 
 /// How near the pointer has to be to a point, in pixels.
 const REACH: f32 = 18.0;
 /// Seconds the limb goes on swinging after it was let go.
 const SWING: f64 = 1.6;
-const ROW: f32 = 22.0;
+const ROW: f32 = look::ROW;
 const TITLE: f32 = 30.0;
 
 #[derive(Default)]
@@ -252,9 +254,9 @@ impl Bench {
         let (left, wide) = (r.left() + 10.0, r.width() - 20.0);
         let mut y = r.top() + TITLE + 8.0;
         let say = |text: &str, y: f32| {
-            let text = p.layout(text.into(), look::font(TEXT, 11.0), FAINT, wide);
+            let text = p.layout(text.into(), look::font(TEXT, SMALL), MUTED, wide);
             let high = text.size().y;
-            p.galley(pos2(left, y), text, FAINT);
+            p.galley(pos2(left, y), text, MUTED);
             high
         };
         let head = r.with_max_y(r.top() + TITLE);
@@ -335,7 +337,7 @@ impl Bench {
                         Err(title) => {
                             let at = cell.left_center() + vec2(8.0, 0.0);
                             let p = ui.painter();
-                            look::text(p, at, Align2::LEFT_CENTER, title, TEXT, 11.0, FAINT);
+                            look::text(p, at, Align2::LEFT_CENTER, title, TEXT, SMALL, MUTED);
                         }
                         Ok(joint) if self.line(ui, cell, joint) => {
                             pressed = Some(joint.name.clone())
@@ -354,7 +356,7 @@ impl Bench {
         let response = look::press(ui, cell, &joint.name, Some(on));
         let p = ui.painter();
         if on || response.hovered() {
-            p.rect_filled(cell, 4.0, if on { GOLDEN } else { RAISED });
+            p.rect_filled(cell, 4.0, if on { HOVER } else { RAISED });
         }
         look::focus(p, &response, cell, 4.0);
         let value = match joint.kind {
@@ -362,7 +364,7 @@ impl Bench {
             _ => format!("{}, {}", joint.at[0], joint.at[1]),
         };
         let right = cell.right_center() - vec2(8.0, 0.0);
-        let value = look::text(p, right, Align2::RIGHT_CENTER, &value, TEXT, 11.0, FAINT);
+        let value = look::text(p, right, Align2::RIGHT_CENTER, &value, TEXT, SMALL, MUTED);
         let names = p.with_clip_rect(cell.with_max_x(value.left() - 6.0).intersect(p.clip_rect()));
         let left = cell.left_center() + vec2(8.0, 0.0);
         let (weight, color) = if on { (MEDIUM, GOLD) } else { (TEXT, BRIGHT) };
@@ -372,7 +374,7 @@ impl Bench {
             Align2::LEFT_CENTER,
             &joint.name,
             weight,
-            12.0,
+            SIZE,
             color,
         );
         response.clicked()

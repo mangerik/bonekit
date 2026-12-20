@@ -6,7 +6,7 @@ use eframe::egui::{
 };
 
 use crate::earth::{Grab, Group, Layer, Ruler, Soil, Touch, Unit};
-use crate::look::{self, FAINT, GOLD, PANEL, TEXT};
+use crate::look::{self, GOLD, MUTED, PANEL, TEXT};
 use crate::playback::Playback;
 
 /// For layers that are not chosen. No blue, which is for what others have changed.
@@ -167,7 +167,7 @@ pub fn show(
             _ => look::figure(value, 2),
         };
         let at = pos2(r.left() + 6.0, y(value) - 2.0);
-        look::text(&p, at, Align2::LEFT_BOTTOM, &text, TEXT, 10.0, FAINT);
+        look::text(&p, at, Align2::LEFT_BOTTOM, &text, TEXT, 10.0, MUTED);
     }
     let mut t = 0.0;
     while t <= ruler_end(clip) {

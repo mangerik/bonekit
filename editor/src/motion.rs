@@ -109,9 +109,14 @@ pub fn written(text: &str, at: Spot) -> Vec<(f64, Vec<f64>)> {
     let Ok(outline) = Outline::read(text) else {
         return vec![];
     };
-    let keys = find(&outline, at.clip, at.channel).map(|e| keys(e, at.part));
+    let entry = find(&outline, at.clip, at.channel);
+    entry.map(|e| values(e, at.part)).unwrap_or_default()
+}
+
+/// The same for the bone `part` of a channel.
+pub fn values(entry: Entry, part: usize) -> Vec<(f64, Vec<f64>)> {
     let values = |k: &Key| numbers(k.value).iter().filter_map(|e| e.number()).collect();
-    let keys = keys.unwrap_or_default();
+    let keys = keys(entry, part);
     keys.iter().map(|k| (k.time, values(k))).collect()
 }
 

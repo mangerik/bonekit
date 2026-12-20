@@ -13,7 +13,7 @@ use eframe::egui::{
 use crate::acp;
 use crate::attach::{Picture, Small, smaller};
 use crate::icons::icon;
-use crate::look::{self, BRIGHT, FAINT, GOLD, LINE, RAISED, SOFT, TEXT};
+use crate::look::{self, BRIGHT, GOLD, LINE, MUTED, RAISED, SMALL, SOFT, TEXT};
 
 /// Seconds at most, as `bonekit look` takes them, and at least.
 const LONGEST: f64 = 10.0;
@@ -162,7 +162,7 @@ impl Film {
             cross.center(),
             "x",
             12.0,
-            if close.hovered() { BRIGHT } else { FAINT },
+            if close.hovered() { BRIGHT } else { MUTED },
         );
         if close.clicked() {
             out = Some(Press::Remove);
@@ -175,8 +175,8 @@ impl Film {
                 Align2::LEFT_CENTER,
                 "The film is being read",
                 TEXT,
-                11.0,
-                FAINT,
+                SMALL,
+                MUTED,
             );
             return out;
         }
@@ -232,15 +232,15 @@ impl Film {
             "{:.2} to {:.2} of {:.2} s",
             self.part[0], self.part[1], self.length
         );
-        let end = look::text(&p, below, Align2::LEFT_CENTER, &says, TEXT, 11.0, SOFT);
+        let end = look::text(&p, below, Align2::LEFT_CENTER, &says, TEXT, SMALL, SOFT);
         let ready = self.sheet().is_some();
         let what = if ready {
             "See what goes out"
         } else {
             "Being cut"
         };
-        let font = look::font(TEXT, 11.0);
-        let text = p.layout_no_wrap(what.into(), font, if ready { BRIGHT } else { FAINT });
+        let font = look::font(TEXT, SMALL);
+        let text = p.layout_no_wrap(what.into(), font, if ready { BRIGHT } else { MUTED });
         let place =
             Rect::from_min_size(pos2(strip.right() - text.size().x, end.top()), text.size());
         if ready {

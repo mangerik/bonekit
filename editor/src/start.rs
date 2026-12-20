@@ -17,7 +17,8 @@ use crate::clips;
 use crate::film::STRIP;
 use crate::icons::icon;
 use crate::look::{
-    self, BOLD, BRIGHT, FAINT, GAP, GOLD, HIT, MEDIUM, PANEL, RAISED, SHEET, SOFT, TEXT, WELL,
+    self, BOLD, BRIGHT, GOLD, HIT, LINE, MEDIUM, MUTED, PANEL, RAISED, SHEET, SIZE, SMALL, SOFT,
+    TEXT, WELL, Weight,
 };
 use crate::paint::{Canvas, Painter};
 use crate::settings;
@@ -338,7 +339,7 @@ impl Start {
         let main = whole.with_min_x(side.right() + 1.0);
         ui.painter().rect_filled(side, 0.0, PANEL);
         ui.painter().rect_filled(main, 0.0, WELL);
-        let line = Stroke::new(1.0, GAP);
+        let line = Stroke::new(1.0, LINE);
         ui.painter()
             .vline(side.right() + 0.5, whole.y_range(), line);
         let asked = self.side(ui, side, chat);
@@ -354,21 +355,21 @@ impl Start {
         look::text(&p, at, Align2::LEFT_CENTER, "Bonekit", BOLD, 14.0, BRIGHT);
         let version = format!("bonekit {}", env!("CARGO_PKG_VERSION"));
         let at = r.left_bottom() + vec2(18.0, -14.0);
-        look::text(&p, at, Align2::LEFT_BOTTOM, &version, TEXT, 11.0, FAINT);
+        look::text(&p, at, Align2::LEFT_BOTTOM, &version, TEXT, SMALL, MUTED);
         if let Some(agent) = chat.agent() {
-            let font = look::font(TEXT, 11.5);
+            let font = look::font(TEXT, SMALL);
             let text = "It starts when you write to it, in the folder of the character.";
-            let text = p.layout(text.into(), font, FAINT, r.width() - 36.0);
+            let text = p.layout(text.into(), font, MUTED, r.width() - 36.0);
             let high = text.size().y + 36.0;
             let low = r.left_bottom() + vec2(8.0, -38.0);
             let card = Rect::from_min_size(low - vec2(0.0, high), vec2(r.width() - 16.0, high));
-            let edge = Stroke::new(1.0, look::LINE);
+            let edge = Stroke::new(1.0, LINE);
             p.rect(card, 8.0, look::FIELD, edge, StrokeKind::Inside);
             p.circle_filled(card.min + vec2(13.5, 17.0), 3.5, look::GOOD);
             let says = format!("{} is here", agent.name);
             let at = card.min + vec2(24.0, 17.0);
-            look::text(&p, at, Align2::LEFT_CENTER, &says, MEDIUM, 12.0, BRIGHT);
-            p.galley(card.min + vec2(10.0, 27.0), text, FAINT);
+            look::text(&p, at, Align2::LEFT_CENTER, &says, MEDIUM, SIZE, BRIGHT);
+            p.galley(card.min + vec2(10.0, 27.0), text, MUTED);
         }
         let folders = self.folders();
         if folders.is_empty() {
@@ -376,7 +377,7 @@ impl Start {
         }
         let mut y = r.top() + 62.0;
         let at = pos2(r.left() + 18.0, y);
-        look::text(&p, at, Align2::LEFT_CENTER, "Folders", MEDIUM, 11.0, FAINT);
+        look::text(&p, at, Align2::LEFT_CENTER, "Folders", MEDIUM, SMALL, MUTED);
         y += 14.0;
         let row =
             |y: f32| Rect::from_min_size(pos2(r.left() + 8.0, y), vec2(r.width() - 16.0, 28.0));
@@ -395,12 +396,12 @@ impl Start {
                 place.left_center() + vec2(17.0, 0.0),
                 picture,
                 14.0,
-                FAINT,
+                MUTED,
             );
             let inside = p.with_clip_rect(place.with_max_x(place.right() - 6.0));
             let at = place.left_center() + vec2(33.0, 0.0);
             let color = if on { BRIGHT } else { SOFT };
-            look::text(&inside, at, Align2::LEFT_CENTER, &name, TEXT, 12.0, color);
+            look::text(&inside, at, Align2::LEFT_CENTER, &name, TEXT, SIZE, color);
             look::focus(&p, &response, place, 6.0);
             let whole = folder.display().to_string();
             if response.on_hover_text(whole).clicked() {
@@ -421,7 +422,7 @@ impl Start {
             place.left_center() + vec2(17.0, 0.0),
             "plus",
             14.0,
-            FAINT,
+            MUTED,
         );
         let at = place.left_center() + vec2(33.0, 0.0);
         look::text(
@@ -430,7 +431,7 @@ impl Start {
             Align2::LEFT_CENTER,
             "Open a folder",
             TEXT,
-            12.0,
+            SIZE,
             SOFT,
         );
         look::focus(&p, &response, place, 6.0);
@@ -528,11 +529,16 @@ impl Start {
                 .show(&mut page, |ui| chat.nothing_said(ui));
         }
         let free = if chat.agent().is_some() { 110.0 } else { 0.0 };
-        let who = bar.with_max_x(bar.right() - free + 6.0);
-        chat.who(ui, who);
+        // Its right end stands beside the button, as wide as it was painted last.
+        let right = bar.right() - free;
+        let wide = Some(chat.button.width())
+            .filter(|w| *w > 0.0)
+            .unwrap_or(150.0);
+        let at = pos2(right - wide, bar.center().y);
+        chat.who(ui, at, right);
         if chat.menu {
             // Upwards there is more room than below.
-            chat.list(ui, r.with_max_x(who.right()), bar.top(), None);
+            chat.list(ui, r.with_max_x(right), None);
         }
         pressed
     }
@@ -542,9 +548,6 @@ impl Start {
         let font = look::font(TEXT, 15.0);
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("words"));
         inside.shrink_clip_rect(r);
-        let style = inside.style_mut();
-        style.visuals.text_cursor.stroke.color = GOLD;
-        style.visuals.selection.bg_fill = GOLD.gamma_multiply(0.35);
         let edit = ScrollArea::vertical()
             .auto_shrink(false)
             .show(&mut inside, |ui| {
@@ -563,8 +566,8 @@ impl Start {
             let hint = "A small owl courier with a satchel and a scarf that trails behind. It walks, runs, jumps and pecks.";
             let text = ui
                 .painter()
-                .layout(hint.into(), look::font(TEXT, 15.0), FAINT, r.width());
-            ui.painter().with_clip_rect(r).galley(r.min, text, FAINT);
+                .layout(hint.into(), look::font(TEXT, 15.0), MUTED, r.width());
+            ui.painter().with_clip_rect(r).galley(r.min, text, MUTED);
         }
     }
 
@@ -572,21 +575,21 @@ impl Start {
     fn make_it(&mut self, ui: &mut Ui, bar: Rect, chat: &mut Chat) -> Option<Pressed> {
         let p = ui.painter().clone();
         let add = Rect::from_min_size(bar.min, vec2(look::button_width(&p, "Picture", true), 30.0));
-        if look::button(ui, add, Some("image-plus"), "Picture", false).clicked() {
+        if look::button(ui, add, Some("image"), "Picture", Weight::Ghost).clicked() {
             chat.ask_for_pictures(ui.ctx());
         }
         let size = vec2(look::button_width(&p, "Film", true), 30.0);
         let add = Rect::from_min_size(add.right_top() + vec2(6.0, 0.0), size);
-        if look::button(ui, add, Some("clapperboard"), "Film", false).clicked() {
+        if look::button(ui, add, Some("film"), "Film", Weight::Ghost).clicked() {
             chat.ask_for_a_film(ui.ctx());
         }
         let at = add.right_center() + vec2(18.0, 0.0);
-        let end = look::text(&p, at, Align2::LEFT_CENTER, "Name", TEXT, 12.0, SOFT);
+        let end = look::text(&p, at, Align2::LEFT_CENTER, "Name", TEXT, SIZE, SOFT);
         let r = Rect::from_min_size(pos2(end.right() + 10.0, bar.top()), vec2(130.0, 30.0));
         look::well(&p, r);
         let free = self.free_name();
         let edit = egui::TextEdit::singleline(&mut self.name)
-            .font(look::font(TEXT, 12.0))
+            .font(look::font(TEXT, SIZE))
             .text_color(BRIGHT)
             .frame(egui::Frame::NONE)
             .align(Align2::LEFT_CENTER);
@@ -596,7 +599,7 @@ impl Start {
         response.widget_info(|| egui::WidgetInfo::labeled(role, true, says));
         if self.name.is_empty() {
             let at = r.left_center() + vec2(8.0, 0.0);
-            look::text(&p, at, Align2::LEFT_CENTER, &free, TEXT, 12.0, FAINT);
+            look::text(&p, at, Align2::LEFT_CENTER, &free, TEXT, SIZE, MUTED);
         }
         let name = if self.name.is_empty() {
             free
@@ -614,12 +617,13 @@ impl Start {
         };
         if let Some(trouble) = &trouble {
             let at = pos2(r.right() + 10.0, bar.center().y);
-            look::text(&p, at, Align2::LEFT_CENTER, trouble, TEXT, 11.0, HIT);
+            look::text(&p, at, Align2::LEFT_CENTER, trouble, TEXT, SMALL, HIT);
         }
         let r = Rect::from_min_size(bar.right_top() - vec2(98.0, 0.0), vec2(98.0, 30.0));
         let read = chat.pictures().is_some();
         let ready = !self.words.trim().is_empty() && fits && !taken && read;
-        let response = look::button(ui, r, Some("arrow-right"), "Make it", ready);
+        let weight = if ready { Weight::Solid } else { Weight::Ghost };
+        let response = look::button(ui, r, Some("arrow-right"), "Make it", weight);
         (response.clicked() && ready).then(|| Pressed::Make(name, self.words.trim().into()))
     }
 
@@ -664,14 +668,14 @@ impl Start {
             Align2::LEFT_CENTER,
             &short(folder),
             TEXT,
-            12.0,
-            FAINT,
+            SIZE,
+            MUTED,
         );
         let right = left + columns as f32 * (size + BETWEEN) - BETWEEN;
         if self.cards.len() > 1 && right - end.right() > 160.0 {
             let at = pos2(right, at.y);
             let says = "The last opened first";
-            look::text(&p, at, Align2::RIGHT_CENTER, says, TEXT, 12.0, FAINT);
+            look::text(&p, at, Align2::RIGHT_CENTER, says, TEXT, SIZE, MUTED);
         }
         if self.cards.is_empty() && self.looked.is_some() {
             let at = pos2(left, whole.top() + 88.0);
@@ -701,8 +705,8 @@ fn what_happens_next(p: &egui::Painter, r: Rect) {
         sw: 0,
         se: 12,
     };
-    p.rect_filled(r, round, look::HEAD);
-    p.vline(r.left(), r.y_range(), Stroke::new(1.0, GAP));
+    p.rect_filled(r, round, RAISED);
+    p.vline(r.left(), r.y_range(), Stroke::new(1.0, LINE));
     let at = r.min + vec2(18.0, 22.0);
     look::text(
         p,
@@ -710,8 +714,8 @@ fn what_happens_next(p: &egui::Painter, r: Rect) {
         Align2::LEFT_CENTER,
         "What happens next",
         MEDIUM,
-        12.0,
-        FAINT,
+        SIZE,
+        MUTED,
     );
     let mut y = r.top() + 38.0;
     for (picture, what, about) in [
@@ -733,8 +737,8 @@ fn what_happens_next(p: &egui::Painter, r: Rect) {
     ] {
         icon(p, pos2(r.left() + 25.5, y + 9.0), picture, 15.0, GOLD);
         let at = pos2(r.left() + 43.0, y + 8.0);
-        look::text(p, at, Align2::LEFT_CENTER, what, MEDIUM, 12.5, BRIGHT);
-        let text = p.layout(about.into(), look::font(TEXT, 12.5), SOFT, r.width() - 60.0);
+        look::text(p, at, Align2::LEFT_CENTER, what, MEDIUM, SIZE, BRIGHT);
+        let text = p.layout(about.into(), look::font(TEXT, SIZE), SOFT, r.width() - 60.0);
         let high = text.size().y;
         p.galley(pos2(r.left() + 43.0, y + 17.0), text, SOFT);
         y += 17.0 + high + 10.0;
@@ -774,7 +778,7 @@ impl Card {
         if let Some((changed, _)) = self.stamp {
             let at = pos2(right, y);
             let says = ago(changed);
-            right = look::text(p, at, Align2::RIGHT_CENTER, &says, TEXT, 11.0, FAINT).left();
+            right = look::text(p, at, Align2::RIGHT_CENTER, &says, TEXT, SMALL, MUTED).left();
         }
         let inside = p.with_clip_rect(p.clip_rect().intersect(r.with_max_x(right - 6.0)));
         let at = pos2(left, y);
@@ -787,7 +791,7 @@ impl Card {
             13.0,
             BRIGHT,
         );
-        let font = look::font(TEXT, 12.0);
+        let font = look::font(TEXT, SIZE);
         let mut job = LayoutJob::simple(self.about.clone(), font, SOFT, r.width() - 24.0);
         job.wrap.max_rows = 2;
         p.galley(pos2(left, y + 12.0), p.layout_job(job), SOFT);
@@ -801,8 +805,8 @@ impl Card {
                     Align2::LEFT_CENTER,
                     "Is being read",
                     TEXT,
-                    11.0,
-                    FAINT,
+                    SMALL,
+                    MUTED,
                 );
             }
             Some(Err(n)) => {
@@ -810,18 +814,18 @@ impl Card {
                 let words = if *n == 1 { "mistake" } else { "mistakes" };
                 let at = pos2(left + 17.0, y);
                 let says = format!("{n} {words}, open it to see");
-                look::text(p, at, Align2::LEFT_CENTER, &says, TEXT, 11.0, SOFT);
+                look::text(p, at, Align2::LEFT_CENTER, &says, TEXT, SMALL, SOFT);
             }
             Some(Ok([bones, moves])) => {
-                icon(p, pos2(left + 6.0, y), "bone", 12.0, FAINT);
+                icon(p, pos2(left + 6.0, y), "bone", 12.0, MUTED);
                 let at = pos2(left + 17.0, y);
                 let says = format!("{bones} bones");
-                let end = look::text(p, at, Align2::LEFT_CENTER, &says, TEXT, 11.0, FAINT);
+                let end = look::text(p, at, Align2::LEFT_CENTER, &says, TEXT, SMALL, MUTED);
                 let x = end.right() + 14.0;
-                icon(p, pos2(x + 6.0, y), "play", 12.0, FAINT);
+                icon(p, pos2(x + 6.0, y), "play", 12.0, MUTED);
                 let says = format!("{moves} moves");
                 let at = pos2(x + 17.0, y);
-                look::text(p, at, Align2::LEFT_CENTER, &says, TEXT, 11.0, FAINT);
+                look::text(p, at, Align2::LEFT_CENTER, &says, TEXT, SMALL, MUTED);
             }
         }
         look::focus(p, &response, r, 10.0);
@@ -839,7 +843,7 @@ fn welcome(ui: &Ui, at: egui::Pos2) -> Option<Pressed> {
     look::text(p, below, Align2::LEFT_CENTER, what, TEXT, 13.0, SOFT);
     let wide = look::button_width(p, "Open a folder", true) + 8.0;
     let r = Rect::from_min_size(at + vec2(0.0, 46.0), vec2(wide, 32.0));
-    let response = look::button(ui, r, Some("folder-open"), "Open a folder", false);
+    let response = look::button(ui, r, Some("folder-open"), "Open a folder", Weight::Solid);
     response.clicked().then_some(Pressed::Ask)
 }
 

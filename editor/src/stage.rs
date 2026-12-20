@@ -11,9 +11,12 @@ use eframe::wgpu;
 use crate::agent::{Changes, MOST_NAMES};
 use crate::app::Shown;
 use crate::icons::icon;
-use crate::look::{self, BRIGHT, EDGE, FAINT, GAP, GOLD, GROUND, HIT, SHEET, SOFT, TEXT, WELL};
+use crate::look::{
+    self, BRIGHT, CHOSEN, FAINT, GOLD, GROUND, MUTED, SHEET, SIZE, SMALL, SOFT, TEXT, WELL,
+};
 use crate::paint::{Canvas, Painter, View};
 use crate::playback::Now;
+use crate::settings;
 
 /// Pixels of the ground that stay in view under the feet.
 const TURF: f32 = 14.0;
@@ -26,6 +29,8 @@ const LOW: f32 = 0.92;
 const RIM: [f32; 2] = [32.0, 18.0];
 /// How wide the rulers are.
 pub const RULE: f32 = 20.0;
+/// A row of the list of what is shown.
+const ROW: f32 = look::LANE;
 const STRIP: Color32 = Color32::from_rgb(0x1d, 0x1e, 0x22);
 const BODY: Color32 = Color32::from_rgb(0x2f, 0x9e, 0x74);
 
@@ -229,9 +234,9 @@ impl Stage {
             }
         };
         let bottom = eframe::egui::Align2::LEFT_BOTTOM;
-        let end = look::text(&p, corner, bottom, name, look::MEDIUM, 11.0, look::BRIGHT);
+        let end = look::text(&p, corner, bottom, name, look::MEDIUM, SMALL, look::BRIGHT);
         let at = pos2(end.right() + 8.0, corner.y);
-        look::text(&p, at, bottom, about, look::TEXT, 11.0, look::SOFT);
+        look::text(&p, at, bottom, about, look::TEXT, SMALL, look::SOFT);
     }
 
     /// What it stands on. It passes under a character that walks, so its feet stand still on it.
@@ -332,7 +337,7 @@ impl Stage {
                 4.0,
             ));
             let text =
-                p.layout_no_wrap(name.into(), look::font(look::MEDIUM, 11.0), Color32::WHITE);
+                p.layout_no_wrap(name.into(), look::font(look::MEDIUM, SMALL), Color32::WHITE);
             let size = text.size() + vec2(12.0, 5.0);
             let tag = Rect::from_min_size(r.right_top() - size, size);
             p.rect_filled(tag, 3.0, color);
@@ -354,7 +359,7 @@ impl Stage {
             {
                 p.rect_filled(frame, 0.0, red.gamma_multiply(0.12));
             }
-            draw(frame, red, "Hit box");
+            draw(frame, red, "Hit area");
         }
     }
 
@@ -367,7 +372,7 @@ impl Stage {
         for strip in [top, left, corner] {
             p.rect_filled(strip, 0.0, STRIP);
         }
-        let line = Stroke::new(1.0, GAP);
+        let line = Stroke::new(1.0, look::LINE);
         p.hline(corner.left()..=r.right(), r.top() - 0.5, line);
         p.vline(r.left() - 0.5, corner.top()..=r.bottom(), line);
         let steps = [5, 10, 20, 50, 100, 200, 500, 1000];
@@ -396,12 +401,12 @@ impl Stage {
                     continue;
                 }
                 let text = look::figure(value, 0);
-                let text = p.layout_no_wrap(text, look::font(TEXT, 9.5), FAINT);
+                let text = p.layout_no_wrap(text, look::font(TEXT, 9.5), MUTED);
                 match axis {
-                    0 => p.galley(pos2(at.x + 4.0, strip.top() + 1.0), text, FAINT),
+                    0 => p.galley(pos2(at.x + 4.0, strip.top() + 1.0), text, MUTED),
                     _ => {
                         let corner = pos2(strip.left() + 1.0, at.y - 4.0);
-                        let turned = TextShape::new(corner, text, FAINT);
+                        let turned = TextShape::new(corner, text, MUTED);
                         p.add(turned.with_angle(-std::f32::consts::FRAC_PI_2));
                     }
                 }
@@ -417,9 +422,17 @@ impl Stage {
         }
     }
 
-    /// The list of what is drawn beside the character, with a switch for each. `hits` if this clip has a hit box, and
-    /// `poses` if there may be a moment before.
-    pub fn switches(&mut self, ui: &Ui, r: Rect, hits: bool, poses: bool) {
+    /// The list of what is drawn beside the character, with a switch for each. `hits` if this clip has a hit area, and
+    /// `poses` if there may be a moment before. Only who watches can turn it round: a character that is posed faces as it
+    /// was drawn, and its bones are always in view.
+    pub fn switches(
+        &mut self,
+        ui: &Ui,
+        r: Rect,
+        hits: bool,
+        [watches, poses]: [bool; 2],
+        left: &mut bool,
+    ) {
         let open = self.list.unwrap_or(r.width() > 760.0);
         let eye = Rect::from_min_size(r.right_top() + vec2(-38.0, 10.0), vec2(28.0, 28.0));
         let p = ui.painter();
@@ -432,8 +445,8 @@ impl Stage {
             return;
         }
         let plain = self.backdrop == Backdrop::Plain;
-        let high = 34.0 + 24.0 * 4.0 + 4.0;
-        let card = Rect::from_min_size(r.right_top() + vec2(-160.0, 10.0), vec2(150.0, high));
+        let high = 34.0 + ROW * 7.0 + 4.0;
+        let card = Rect::from_min_size(r.right_top() + vec2(-180.0, 10.0), vec2(170.0, high));
         ui.interact(
             card,
             ui.scope_id().with("switches"),
@@ -447,13 +460,14 @@ impl Stage {
             Align2::LEFT_CENTER,
             "Shown on the stage",
             TEXT,
-            11.0,
-            FAINT,
+            SMALL,
+            MUTED,
         );
         let close = Rect::from_center_size(card.right_top() + vec2(-14.0, 16.0), vec2(20.0, 20.0));
         if look::tool(ui, close, "chevron-down", "Fold the list", "", None).clicked() {
             self.list = Some(false);
         }
+        let mut sky = !plain;
         let Shows {
             hit,
             body,
@@ -461,35 +475,44 @@ impl Stage {
             before,
         } = &mut self.shows;
         let rows = [
-            ("Hit box", HIT, hit, hits),
-            ("Body", look::GOOD, body, true),
-            ("Ground", SOFT, ground, plain),
-            ("Moment before", FAINT, before, poses),
+            ("Bones", &mut self.bones, watches),
+            ("Hit area", hit, hits),
+            ("Body", body, true),
+            ("Ground", ground, plain),
+            ("Moment before", before, poses),
+            ("Facing left", left, watches),
+            ("Sky and grass", &mut sky, true),
         ];
-        for (i, (name, color, on, there)) in rows.into_iter().enumerate() {
-            let at = card.min + vec2(4.0, 30.0 + 24.0 * i as f32);
-            let row = Rect::from_min_size(at, vec2(142.0, 24.0));
+        for (i, (name, on, there)) in rows.into_iter().enumerate() {
+            let at = card.min + vec2(4.0, 32.0 + ROW * i as f32);
+            let row = Rect::from_min_size(at, vec2(162.0, ROW));
             let y = row.center().y;
             let lit = *on && there;
-            let square = Rect::from_center_size(pos2(row.left() + 13.0, y), vec2(9.0, 9.0));
-            let edge = Stroke::new(1.4, if lit { color } else { EDGE });
-            p.rect_stroke(square, 2.0, edge, StrokeKind::Inside);
-            let mut words = if lit { BRIGHT } else { FAINT };
+            let mut words = match (there, lit) {
+                (false, _) => FAINT,
+                (_, true) => BRIGHT,
+                _ => MUTED,
+            };
             if there {
                 let response = look::press(ui, row, name, Some(*on));
                 if response.hovered() {
                     words = BRIGHT;
+                    p.rect_filled(row, 6.0, CHOSEN);
                 }
-                look::focus(p, &response, row, 4.0);
+                look::focus(p, &response, row, 6.0);
                 if response.clicked() {
                     *on = !*on;
                 }
             }
-            let at = pos2(row.left() + 26.0, y);
-            look::text(p, at, Align2::LEFT_CENTER, name, TEXT, 12.0, words);
+            let at = pos2(row.left() + 8.0, y);
+            look::text(p, at, Align2::LEFT_CENTER, name, TEXT, SIZE, words);
             let eye = if *on { "eye" } else { "eye-off" };
-            let color = if there { SOFT } else { EDGE };
-            icon(p, pos2(row.right() - 12.0, y), eye, 13.0, color);
+            let color = if there { SOFT } else { FAINT };
+            icon(p, pos2(row.right() - 14.0, y), eye, 13.0, color);
+        }
+        if sky == plain {
+            self.backdrop = if sky { Backdrop::Sky } else { Backdrop::Plain };
+            settings::set_backdrop(self.backdrop);
         }
     }
 
@@ -508,7 +531,7 @@ impl Stage {
         }
         let size = format!("{:.0}%", place.scale.y * 100.0);
         let middle = pos2(card.left() + 50.0, card.center().y);
-        look::text(p, middle, Align2::CENTER_CENTER, &size, TEXT, 12.0, BRIGHT);
+        look::text(p, middle, Align2::CENTER_CENTER, &size, TEXT, SIZE, BRIGHT);
         if look::tool(ui, place_of(84.0), "plus", "Larger", "+", None).clicked() {
             self.zoom(r, 1.25, r.center());
         }

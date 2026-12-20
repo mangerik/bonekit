@@ -517,6 +517,24 @@ impl Tool {
         out
     }
 
+    /// How many lines its changes touch, and those lines as they would be.
+    pub fn new_lines(&self) -> (usize, String) {
+        let (mut count, mut out) = (0, vec![]);
+        for change in self.content.iter().filter(|c| c["type"] == "diff") {
+            let text = |name: &str| clean(change[name].as_str().unwrap_or_default());
+            let (old, new) = (text("oldText"), text("newText"));
+            let (old, new): (Vec<&str>, Vec<&str>) = (old.lines().collect(), new.lines().collect());
+            let pairs = || old.iter().zip(&new);
+            let first = pairs().take_while(|(a, b)| a == b).count();
+            let rest = old.len().min(new.len()) - first;
+            let back = old.iter().rev().zip(new.iter().rev());
+            let last = back.take(rest).take_while(|(a, b)| a == b).count();
+            count += (old.len() - first - last).max(new.len() - first - last);
+            out.push(new[first..new.len() - last].join("\n"));
+        }
+        (count, out.join("\n"))
+    }
+
     /// The texts and the pictures that came back.
     pub fn texts(&self) -> impl Iterator<Item = &str> {
         self.content
@@ -619,6 +637,20 @@ pub fn answer(id: &Value, options: &Value, allow: bool) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_the_lines_of_a_change() {
+        let lines = |old: Value, new: &str| {
+            let mut tool = Tool::default();
+            let change = json!({ "type": "diff", "path": "a", "oldText": old, "newText": new });
+            tool.learn(&json!({ "content": [change] }));
+            tool.new_lines()
+        };
+        assert_eq!(lines(json!("a\nb\nc"), "a\nx\ny\nc"), (2, "x\ny".into()));
+        assert_eq!(lines(Value::Null, "a\nb"), (2, "a\nb".into()));
+        assert_eq!(lines(json!("a\na"), "a"), (1, String::new()));
+        assert_eq!(lines(json!("a"), "a"), (0, String::new()));
+    }
 
     fn tool(news: Value) -> Tool {
         let mut tool = Tool::default();

@@ -14,6 +14,7 @@ use crate::acp::{self, Got, Tool, Verdict, Wire};
 use crate::agent::Changes;
 use crate::agents::{Agent, Found, OWN};
 use crate::attach::{Attached, MOST_PICTURES, Picture};
+use crate::changed::{self, Told};
 use crate::document::Document;
 use crate::film::Film;
 use crate::settings;
@@ -61,6 +62,8 @@ pub struct Step {
     pub words: Option<[String; 2]>,
     pub sheet: Option<Sheet>,
     pub refused: bool,
+    /// The person is asked whether it may.
+    pub asks: bool,
 }
 
 /// A picture that the agent has looked at.
@@ -75,8 +78,16 @@ pub struct Sheet {
 pub struct Question {
     id: Value,
     options: Value,
+    /// The step that it is about.
+    step: String,
     pub title: String,
+    /// What it is about, with names in `signs`.
+    pub text: String,
+    /// All of a command or of the places, which the person has to see.
     pub detail: String,
+    /// The lines of a change, shown when somebody wants to see them.
+    pub lines: String,
+    pub open: bool,
     pub answer: Option<bool>,
 }
 
@@ -84,7 +95,7 @@ pub struct Question {
 pub struct Changed {
     before: [String; 2],
     after: [String; 2],
-    pub rows: Vec<[String; 2]>,
+    pub told: Told,
     pub state: State,
 }
 
@@ -165,6 +176,43 @@ struct Talk {
     currency: String,
 }
 
+/// What the agent says that it has cost.
+pub struct Cost {
+    /// The last message and the whole conversation, if it names them.
+    last: Option<f64>,
+    all: f64,
+    currency: String,
+    agent: String,
+}
+
+impl Cost {
+    fn write(&self, amount: f64) -> String {
+        // Some models are so cheap that it would say 0.00.
+        match amount < 0.01 {
+            true => format!("Less than 0.01 {}", self.currency),
+            false => format!("{amount:.2} {}", self.currency),
+        }
+    }
+
+    pub fn words(&self) -> String {
+        format!("{} this chat", self.write(self.all))
+    }
+
+    pub fn about(&self) -> String {
+        match self.last {
+            Some(last) => format!(
+                "{} for the last message, as {} counts it",
+                self.write(last),
+                self.agent
+            ),
+            None => format!(
+                "For the whole conversation so far, as {} counts it",
+                self.agent
+            ),
+        }
+    }
+}
+
 pub struct Chat {
     pub settings: settings::Chat,
     /// Only these folders are looked through, and nothing is remembered. For tests.
@@ -190,6 +238,9 @@ pub struct Chat {
     pub unread: Option<Message>,
     /// The list at the name of the agent is open.
     pub menu: bool,
+    /// Where the name of the agent stands, for that list.
+    pub button: egui::Rect,
+    pub cost: Option<Cost>,
     /// The line of a program while it is typed.
     pub naming: Option<String>,
     /// The list shows the models.
@@ -217,6 +268,8 @@ impl Default for Chat {
             talk: None,
             unread: None,
             menu: false,
+            button: egui::Rect::NOTHING,
+            cost: None,
             naming: None,
             choosing_model: false,
             broken_off: None,
@@ -295,6 +348,7 @@ impl Chat {
     pub fn start_anew(&mut self) {
         self.stop_agent();
         self.items.clear();
+        self.cost = None;
         self.broken_off = None;
         self.unread = None;
         self.menu = false;
@@ -587,6 +641,14 @@ impl Chat {
         if q.answer.is_none() {
             q.answer = Some(allow);
             talk.wire.send(acp::answer(&q.id, &q.options, allow));
+            let about = q.step.clone();
+            for item in &mut self.items {
+                if let Item::Step(step) = item
+                    && step.tool.id == about
+                {
+                    step.asks = false;
+                }
+            }
         }
     }
 
@@ -848,20 +910,11 @@ impl Chat {
                 }
             }
             Verdict::Ask => {
-                let detail = tool
-                    .command()
-                    .unwrap_or_else(|| acp::clean(&tool.all_places().join("\n")));
-                let title = match tool.command() {
-                    Some(_) => "May it run this command?".into(),
-                    None => format!("May it do this? {}", tool.title),
-                };
-                self.items.push(Item::Question(Question {
-                    id: id.clone(),
-                    options: options.clone(),
-                    title,
-                    detail,
-                    answer: None,
-                }));
+                if let Some(step) = &mut step {
+                    step.asks = true;
+                }
+                self.items
+                    .push(Item::Question(question(id, options, &tool)));
             }
         }
     }
@@ -953,12 +1006,13 @@ impl Chat {
             .iter()
             .rposition(|i| matches!(i, Item::Step(s) if s.tool.id == id));
         let place = known.unwrap_or_else(|| {
-            let (tool, words, sheet, refused) = (Tool::default(), None, None, false);
+            let tool = Tool::default();
             self.items.push(Item::Step(Step {
                 tool,
-                words,
-                sheet,
-                refused,
+                words: None,
+                sheet: None,
+                refused: false,
+                asks: false,
             }));
             self.items.len() - 1
         });
@@ -1023,42 +1077,28 @@ impl Chat {
         let cost = talk.cost[1] - talk.cost[0];
         talk.cost[0] = talk.cost[1];
         // Not every message names a cost.
-        let whole = cost > 0.0 && std::mem::take(&mut talk.sums_up);
-        let about = if whole {
-            " for the whole conversation so far"
-        } else {
-            ""
-        };
-        let cost = (cost > 0.0).then(|| {
-            // Some models are so cheap that it would say 0.00.
-            let cost = match cost < 0.01 {
-                true => "Less than 0.01".into(),
-                false => format!("{cost:.2}"),
-            };
-            format!(
-                "{cost} {}{about}, as {} counts it",
-                talk.currency, talk.agent.name
-            )
-        });
+        if cost > 0.0 {
+            let whole = std::mem::take(&mut talk.sums_up);
+            self.cost = Some(Cost {
+                last: (!whole).then_some(cost),
+                all: talk.cost[1],
+                currency: talk.currency.clone(),
+                agent: talk.agent.name.clone(),
+            });
+        }
         let before = talk.before.clone();
         self.remember(|s| s.set_talk(&ids[0], &ids[1], id.as_deref()));
         if let Some(text) = end {
             self.note(text);
         }
         if let Some(after) = after {
-            let rows = rows(&Changes::between(
-                before.each_ref().map(|t| &t[..]),
-                after.each_ref().map(|t| &t[..]),
-            ));
+            let told = changed::tell(&before, &after);
             self.items.push(Item::Changed(Changed {
                 before,
                 after,
-                rows,
+                told,
                 state: State::Open,
             }));
-        }
-        if let Some(cost) = cost {
-            self.note(cost);
         }
     }
 
@@ -1346,7 +1386,8 @@ fn verdict(tool: &Tool) -> Option<String> {
             .map_or(0, Vec::len)
     };
     Some(match (long("problems"), long("hints")) {
-        (0, hints) => format!("fine, {}", count(hints, "hint")),
+        (0, 0) => "no problems".into(),
+        (0, hints) => count(hints, "hint"),
         (n, _) => count(n, "mistake"),
     })
 }
@@ -1427,13 +1468,22 @@ fn changed_in_words(old: &[String; 2], new: &[String; 2]) -> [String; 2] {
         old.each_ref().map(|t| &t[..]),
         new.each_ref().map(|t| &t[..]),
     );
-    let only_clips = changes.joints.is_empty() && changes.parts.is_empty() && !changes.face;
-    if let (1, true, Some((clip, channels))) = (
-        changes.clips.len(),
-        only_clips,
-        changes.clips.first_key_value(),
-    ) {
-        return [format!("Changed {clip}"), few(channels.iter(), "channel")];
+    if let (1, Some((clip, channels))) = (changes.clips.len(), changes.clips.first_key_value()) {
+        // What came with it counts more than how it moves.
+        let mut came = vec![];
+        for (n, one) in [
+            (changes.joints.len(), "bone"),
+            (changes.parts.len(), "part"),
+        ] {
+            if n > 0 {
+                came.push(count(n, one));
+            }
+        }
+        let about = match came.is_empty() {
+            true => few(channels.iter(), "channel"),
+            false => came.join(", "),
+        };
+        return [format!("Changed {clip}"), about];
     }
     let what = if old[1] != new[1] {
         "Changed the drawing"
@@ -1451,45 +1501,47 @@ fn few<'a>(names: impl ExactSizeIterator<Item = &'a String>, one: &str) -> Strin
     }
 }
 
-/// What has changed, one line for each thing. The editor knows the channel and not the key.
-fn rows(changes: &Changes) -> Vec<[String; 2]> {
-    let mut out = vec![];
-    let joints = changes.joints.iter();
-    if joints.len() > 0 {
-        out.push(["joints".into(), few(joints, "point")]);
+/// The card for what the agent may not do by itself.
+fn question(id: &Value, options: &Value, tool: &Tool) -> Question {
+    let places = tool.all_places();
+    let name = |p: &&str| {
+        let name = Path::new(p).file_name().unwrap_or_default();
+        acp::clean(&name.to_string_lossy())
+    };
+    let (mut detail, mut lines) = (String::new(), String::new());
+    let (title, text) = match (tool.command(), &tool.kind[..], places.first().map(name)) {
+        (Some(command), _, _) => {
+            detail = command;
+            ("Allow this command?", String::new())
+        }
+        // What would lead out of the folder was refused before.
+        (None, "edit", Some(file)) if places.len() == 1 => {
+            let (count, all) = tool.new_lines();
+            lines = all;
+            let what = match count {
+                0 => format!("`{file}`"),
+                1 => format!("1 line in `{file}`"),
+                n => format!("{n} lines in `{file}`"),
+            };
+            let says = format!("{what}. Nothing outside this character.");
+            ("Allow this change?", says)
+        }
+        _ => {
+            detail = acp::clean(&places.join("\n"));
+            ("Allow this?", tool.title.clone())
+        }
+    };
+    Question {
+        id: id.clone(),
+        options: options.clone(),
+        step: tool.id.clone(),
+        title: title.into(),
+        text,
+        detail,
+        lines,
+        open: false,
+        answer: None,
     }
-    if !changes.parts.is_empty() {
-        out.push(["parts".into(), few(changes.parts.keys(), "part")]);
-    }
-    if changes.face {
-        out.push(["face".into(), "changed".into()]);
-    }
-    // A whole new character changes all of them.
-    if changes.clips.len() > 6 {
-        let names: Vec<&str> = changes.clips.keys().take(4).map(|c| &c[..]).collect();
-        let more = changes.clips.len() - names.len();
-        out.push([
-            "moves".into(),
-            format!("{} and {more} more", names.join(", ")),
-        ]);
-        return with_settings(out, changes);
-    }
-    for (clip, channels) in &changes.clips {
-        let about = if channels.is_empty() {
-            "changed".into()
-        } else {
-            few(channels.iter(), "channel")
-        };
-        out.push([clip.clone(), about]);
-    }
-    with_settings(out, changes)
-}
-
-fn with_settings(mut out: Vec<[String; 2]>, changes: &Changes) -> Vec<[String; 2]> {
-    if !changes.others().is_empty() {
-        out.push(["settings".into(), few(changes.others().iter(), "setting")]);
-    }
-    out
 }
 
 #[cfg(test)]
@@ -1525,7 +1577,7 @@ mod tests {
                     json!({}),
                     r#"{"ok":true,"problems":[],"hints":[]}"#,
                 ),
-                "Checked kirana | fine, no hints",
+                "Checked kirana | no problems",
             ),
             (
                 own(
@@ -1603,18 +1655,6 @@ mod tests {
         assert_eq!(modes("agent", &codex), Mode::Set("read-only".into()));
         assert_eq!(modes("read-only", &codex), Mode::Asks);
         assert_eq!(asking_mode(&json!({ "sessionId": "x" })), Mode::Asks);
-    }
-
-    #[test]
-    fn lists_clips_while_they_are_few() {
-        let clips = |n: usize| {
-            let all = (0..n)
-                .map(|i| format!("[clip.c{i}]\nhead = 1\n"))
-                .collect::<String>();
-            rows(&Changes::between(["", "<svg/>"], [&all, "<svg/>"]))
-        };
-        assert_eq!(clips(2), [["c0", "head"], ["c1", "head"]]);
-        assert_eq!(clips(9), [["moves", "c0, c1, c2, c3 and 5 more"]]);
     }
 
     #[test]

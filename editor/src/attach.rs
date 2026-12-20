@@ -16,7 +16,7 @@ use image::{
 };
 
 use crate::icons::icon;
-use crate::look::{self, BRIGHT, EDGE, FAINT, FIELD, LINE, MEDIUM, RAISED, SOFT, TEXT};
+use crate::look::{self, BRIGHT, CHOSEN, EDGE, MEDIUM, MUTED, SIZE, SMALL, SOFT, TEXT};
 
 /// Px of the longer side. Agents make larger ones smaller themselves.
 const LARGEST: u32 = 1568;
@@ -280,8 +280,8 @@ pub fn chips(ui: &mut Ui, row: Rect, all: &[Attached], names: bool) -> Option<Pr
             _ => one.name.chars().take(22).chain("...".chars()).collect(),
         };
         let lines = [
-            words(&short, MEDIUM, 12.0, BRIGHT),
-            words(&about, TEXT, 11.0, FAINT),
+            words(&short, MEDIUM, SIZE, BRIGHT),
+            words(&about, TEXT, SMALL, MUTED),
         ];
         let text = if names {
             lines[0].size().x.max(lines[1].size().x) + 9.0
@@ -289,25 +289,25 @@ pub fn chips(ui: &mut Ui, row: Rect, all: &[Attached], names: bool) -> Option<Pr
             0.0
         };
         let chip = Rect::from_min_size(pos2(x, row.top()), vec2(40.0 + text + 24.0, CHIP));
-        p.rect(chip, 8.0, FIELD, Stroke::new(1.0, LINE), StrokeKind::Inside);
+        p.rect_filled(chip, 8.0, CHOSEN.gamma_multiply(0.7));
         let square = Rect::from_min_size(chip.min + vec2(4.0, 4.0), vec2(36.0, 36.0));
-        p.rect_filled(square, 5.0, RAISED);
+        p.rect_filled(square, 5.0, CHOSEN);
         match one.picture() {
             Some(picture) => {
                 if thumb(ui, square, picture, &format!("{}, {about}", one.name)) {
                     out = Some(Press::Show(i));
                 }
             }
-            None => icon(&p, square.center(), "image", 15.0, FAINT),
+            None => icon(&p, square.center(), "image", 15.0, MUTED),
         }
         if names {
             let [name, about] = lines;
             p.galley(chip.min + vec2(49.0, 7.0), name, BRIGHT);
-            p.galley(chip.min + vec2(49.0, 23.0), about, FAINT);
+            p.galley(chip.min + vec2(49.0, 23.0), about, MUTED);
         }
         let cross = Rect::from_center_size(chip.right_center() - vec2(12.0, 0.0), vec2(20.0, 24.0));
         let close = look::press(ui, cross, &format!("Remove {}", one.name), None);
-        let color = if close.hovered() { BRIGHT } else { FAINT };
+        let color = if close.hovered() { BRIGHT } else { MUTED };
         icon(&p, cross.center(), "x", 12.0, color);
         look::focus(&p, &close, cross, 4.0);
         if close.clicked() {
@@ -338,7 +338,7 @@ pub fn large(ui: &mut Ui, whole: Rect, picture: &Picture) -> bool {
         picture.bytes.len().div_ceil(1024)
     );
     let at = pos2(whole.center().x, r.bottom() + 22.0);
-    look::text(p, at, Align2::CENTER_CENTER, &says, TEXT, 12.0, BRIGHT);
+    look::text(p, at, Align2::CENTER_CENTER, &says, TEXT, SIZE, BRIGHT);
     behind.clicked() || ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
 }
 

@@ -15,7 +15,8 @@ use crate::document::{Document, Finished};
 use crate::earth::Touch;
 use crate::joints::Kind;
 use crate::look::{
-    self, BRIGHT, EDGE, FAINT, FIELD, GOLD, GOLDEN, INK, LINE, MEDIUM, RAISED, SOFT, TEXT,
+    self, BRIGHT, EDGE, FIELD, GOLD, HOVER, INK, LINE, MEDIUM, MUTED, RAISED, SIZE, SMALL, SOFT,
+    TEXT, Weight,
 };
 use crate::motion::{self, Form, Spot, Start};
 use crate::stage::Place;
@@ -539,12 +540,12 @@ impl Hand {
 
 /// The small title of a section in the panel.
 fn heading(p: &Painter, at: Pos2, text: &str) {
-    look::text(p, at, Align2::LEFT_TOP, text, MEDIUM, 11.0, SOFT);
+    look::text(p, at, Align2::LEFT_TOP, text, MEDIUM, SMALL, SOFT);
 }
 
 /// A line between two sections. Gives where the next one begins.
 fn divider(p: &Painter, r: Rect, y: f32) -> f32 {
-    p.hline(r.x_range(), y + 4.0, Stroke::new(1.0, look::ROW));
+    p.hline(r.x_range(), y + 4.0, Stroke::new(1.0, LINE));
     y + 13.0
 }
 
@@ -830,8 +831,8 @@ impl Hand {
             Align2::LEFT_TOP,
             about,
             TEXT,
-            11.0,
-            FAINT,
+            SMALL,
+            MUTED,
         );
         y += 20.0;
         if chosen == Pick::Face {
@@ -841,7 +842,7 @@ impl Hand {
         }
         let mut done = false;
         for row in rows {
-            let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 4.0));
+            let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 2.0));
             done |= self.row(ui, place, &row, at, document);
             y += ROW;
         }
@@ -850,7 +851,7 @@ impl Hand {
         }
         if wave {
             let place = Rect::from_min_size(pos2(left, y + 4.0), vec2(wide, 28.0));
-            if look::button(ui, place, None, "Turn into keys", false).clicked() {
+            if look::button(ui, place, None, "Turn into keys", Weight::Ghost).clicked() {
                 self.wave_to_keys(at, &main, &section, document);
             }
             y += 38.0;
@@ -914,7 +915,7 @@ impl Hand {
             let first = at.channels(main).first().copied();
             let two = first.is_some_and(|i| c.channels[i].two);
             if !two {
-                let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 4.0));
+                let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 2.0));
                 let mut new = value;
                 let response = look::number(ui, place, "Turn at the key", "°", &mut new, 1);
                 if new != value {
@@ -930,7 +931,7 @@ impl Hand {
                 y += ROW;
             }
         }
-        let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 4.0));
+        let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 2.0));
         let mut new = key;
         let response = look::number(ui, place, "Time", "s", &mut new, 2);
         if (new - key).abs() > 1e-9 {
@@ -1004,7 +1005,7 @@ impl Hand {
         let mut to = joint.at;
         let mut done = false;
         for (i, label) in ["Place across", "Place down"].into_iter().enumerate() {
-            let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 4.0));
+            let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 2.0));
             let response = look::number(ui, place, label, "", &mut to[i], 1);
             done |= response.drag_stopped() || response.lost_focus();
             y += ROW;
@@ -1018,15 +1019,15 @@ impl Hand {
         let bone = at.c().bone(name);
         let long = bone.map_or(0.0, |i| self.ends[i].hypot().round());
         let mut say = |label: &str, what: &str, more: &str| {
-            let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 4.0));
+            let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 2.0));
             let side = Align2::LEFT_CENTER;
-            look::text(&p, place.left_center(), side, label, TEXT, 12.0, SOFT);
+            look::text(&p, place.left_center(), side, label, TEXT, SIZE, SOFT);
             let at = place.left_center() + vec2(112.0, 0.0);
-            let end = look::text(&p, at, side, what, TEXT, 12.0, BRIGHT);
+            let end = look::text(&p, at, side, what, TEXT, SIZE, BRIGHT);
             let at = end.right_center() + vec2(8.0, 0.0);
             let p = p.with_clip_rect(p.clip_rect().intersect(place));
-            look::text(&p, at, side, more, TEXT, 11.0, FAINT);
-            y += ROW - 4.0;
+            look::text(&p, at, side, more, TEXT, SMALL, MUTED);
+            y += ROW - 2.0;
         };
         say("Length", &look::figure(long, 0), "");
         if let Some((_, parts)) = joint.about.split_once("moves ") {
@@ -1077,7 +1078,7 @@ impl Hand {
             Align2::LEFT_TOP,
             "Way to this key",
             TEXT,
-            11.0,
+            SMALL,
             SOFT,
         );
         let shapes = [
@@ -1101,7 +1102,7 @@ impl Hand {
             let response = look::press_and_drag(ui, cell, name, Some(on));
             let easing = if on { now } else { usual };
             let (fill, edge) = match (on, response.hovered()) {
-                (true, _) => (GOLDEN, GOLD),
+                (true, _) => (HOVER, GOLD),
                 (_, true) => (RAISED, EDGE),
                 _ => (FIELD, LINE),
             };
@@ -1324,12 +1325,12 @@ impl Hand {
             false => "Nothing in it is chosen.",
         };
         let under = pos2(left, r.top() + 8.0);
-        look::text(&p, under, Align2::LEFT_TOP, about, TEXT, 11.0, FAINT);
+        look::text(&p, under, Align2::LEFT_TOP, about, TEXT, SMALL, MUTED);
         let section = document.section_of(at.name());
         let mut y = r.top() + 28.0;
         let names = ["stride", "cycle", "duty"];
         for (i, label) in rows.iter().enumerate() {
-            let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 4.0));
+            let place = Rect::from_min_size(pos2(left, y), vec2(wide, ROW - 2.0));
             let old = match gait {
                 true => at.setting(names[i]),
                 false => c.clips[at.clip].length,
@@ -1359,8 +1360,8 @@ impl Hand {
             true => "Take a limb to pose it. The feet step by themselves.",
             false => "Take a limb to pose it, or a key in the timeline to move it.",
         };
-        let hint = p.layout(hint.into(), look::font(TEXT, 11.0), FAINT, wide);
-        p.galley(pos2(left, y + 4.0), hint, FAINT);
+        let hint = p.layout(hint.into(), look::font(TEXT, SMALL), MUTED, wide);
+        p.galley(pos2(left, y + 4.0), hint, MUTED);
         y + 40.0
     }
 
@@ -1535,7 +1536,15 @@ impl Hand {
         p.hline(inner.x_range(), inner.center().y, line);
         p.vline(inner.center().x, inner.y_range(), line);
         let corner = r.left_top() + vec2(8.0, 5.0);
-        look::text(p, corner, Align2::LEFT_TOP, "Looks here", TEXT, 11.0, FAINT);
+        look::text(
+            p,
+            corner,
+            Align2::LEFT_TOP,
+            "Looks here",
+            TEXT,
+            SMALL,
+            MUTED,
+        );
         let half = inner.size() / 2.0;
         let spot = inner.center() + vec2(x as f32, y as f32) * half;
         look::pin(p, spot, 5.0, GOLD);
@@ -1643,7 +1652,7 @@ fn slider(ui: &Ui, row: Rect, name: &str, value: &mut f64, [low, high]: [f64; 2]
         Align2::LEFT_CENTER,
         name,
         TEXT,
-        12.0,
+        SIZE,
         SOFT,
     );
     let r = row.with_min_x(row.left() + 104.0);

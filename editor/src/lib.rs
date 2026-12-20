@@ -6,6 +6,7 @@ mod agents;
 mod app;
 mod attach;
 mod bench;
+mod changed;
 mod chat;
 mod chat_panel;
 mod clips;

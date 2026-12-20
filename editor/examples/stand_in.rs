@@ -143,6 +143,55 @@ impl Agent {
                     json!({ "sessionUpdate": "usage_update", "used": 1, "size": 9, "cost": cost }),
                 );
             }
+            // The two messages of the picture in the documents. The test lays out what the first one writes.
+            "Make" => {
+                let place = std::env::current_dir().unwrap().join("character.toml");
+                let read =
+                    json!({ "title": "Read", "kind": "read", "locations": [{ "path": place }] });
+                step("read", read, json!({}));
+                let look = json!({ "name": "mcp__bonekit__look", "title": "bonekit: look", "kind": "other",
+                    "rawInput": { "folder": ".", "clip": "attack", "size": 320 } });
+                step("look", look, json!({ "content": seen() }));
+                let about =
+                    json!({ "title": "Edit", "kind": "edit", "locations": [{ "path": place }] });
+                step("edit", about, Value::Null);
+                std::fs::copy("../after.toml", &place).unwrap();
+                finish("edit", json!({}));
+                let check = json!({ "name": "mcp__bonekit__check", "title": "bonekit: check", "kind": "other",
+                    "rawInput": { "folder": "." } });
+                let found = r#"{"ok":true,"problems":[],"hints":[]}"#;
+                let content =
+                    json!([{ "type": "content", "content": { "type": "text", "text": found } }]);
+                step("check", check, json!({ "content": content }));
+                words(
+                    "The bite is now a flame. She draws back until 0.14 s, then breathes fire from 0.23 to 0.41 s, and the hit area follows the flame.",
+                );
+                let cost = json!({ "amount": 0.31, "currency": "USD" });
+                update(
+                    json!({ "sessionUpdate": "usage_update", "used": 1, "size": 9, "cost": cost }),
+                );
+            }
+            "Do" => {
+                let look = json!({ "name": "mcp__bonekit__look", "title": "bonekit: look", "kind": "other",
+                    "rawInput": { "folder": ".", "clip": "attack_air", "size": 320 } });
+                let moments = (0..8).map(|i| format!("attack_air 0.{i}0: in the air\n"));
+                let text = moments.collect::<String>();
+                let content =
+                    json!([{ "type": "content", "content": { "type": "text", "text": text } }]);
+                step("look air", look, json!({ "content": content }));
+                let new = (1..=22).map(|i| format!("{i}. What the flame does\n"));
+                let change = json!([{ "type": "diff", "path": "notes.md", "oldText": null, "newText": new.collect::<String>() }]);
+                let about = json!({ "title": "Edit", "kind": "edit", "locations": [{ "path": "notes.md" }], "content": change });
+                step("notes", about, Value::Null);
+                let answer = self.may(json!({ "toolCallId": "notes" }));
+                let status = if answer == "once" {
+                    "completed"
+                } else {
+                    "failed"
+                };
+                finish("notes", json!({ "status": status }));
+                words(&format!("It was {answer}."));
+            }
             "again" => {
                 self.edit("[0.14, -26.0", "[0.14, -30.0");
                 words("Further still.");
@@ -190,8 +239,18 @@ impl Agent {
     }
 }
 
-/// A sheet of eight moments, as `bonekit look --clip` gives it.
+/// A sheet of eight moments, as `bonekit look --clip` gives it, or a real one with its words beside it.
 fn seen() -> Value {
+    if let Some(file) = std::env::var_os("STAND_IN_SHEET") {
+        let words = Path::new(&file).with_extension("txt");
+        if let Ok(text) = std::fs::read_to_string(words) {
+            let picture = base64(&std::fs::read(&file).expect("the sheet is there"));
+            return json!([
+                { "type": "content", "content": { "type": "text", "text": text } },
+                { "type": "content", "content": { "type": "image", "mimeType": "image/png", "data": picture } },
+            ]);
+        }
+    }
     let picture = match std::env::var_os("STAND_IN_SHEET") {
         Some(file) => std::fs::read(file).expect("the sheet is there"),
         None => {

@@ -255,13 +255,13 @@ Cmd+S on a Mac, Ctrl+S elsewhere, or the button **Save**. Cmd+Z takes back one d
 
 The editor changes only the numbers you moved. Comments, order and spaces of `character.toml` stay as they are, so you can go on by hand at any time, even while the editor is open. If another program saved the file while you have changes that are not saved, the editor asks which version should go on. If the system ends the program before you could answer, for example with Cmd+Q on a Mac, the changes wait in `character.unsaved.toml` and are back the next time you open the character.
 
-**To the game** asks for a folder in your Godot project. From then on every save also builds the character into it, as `bonekit build hero -o mygame/characters` does, and an open Godot editor shows it by itself. The editor remembers the folder for each character.
+**Build for the game** asks for a folder in your Godot project. From then on every save also builds the character into it, as `bonekit build hero -o mygame/characters` does, and an open Godot editor shows it by itself. The editor remembers the folder for each character.
 
 ### Talking with your agent
 
 ![A strike that the agent has changed](media/editor-chat.webp)
 
-An agent is a program with an AI that works for you, on your own account with its maker. If one is installed on your computer, you can talk with it at the right of the editor. Say what should change and press Enter. It reads the character, changes the two files, looks at the result, and you see every step and every change at once. Shift+Enter begins a new line.
+An agent is a program with an AI that works for you, on your own account with its maker. If one is installed on your computer, you can talk with it at the right of the editor. The last button at the top hides this panel and shows it again. Say what should change and press Enter. It reads the character, changes the two files, looks at the result, and you see every step and every change at once. Shift+Enter begins a new line.
 
 **What you need.** Bonekit brings no agent, installs none, and asks for no password. The editor finds the ones that are there:
 
@@ -277,18 +277,19 @@ Claude Code, opencode and Codex have been tried. The others are started as the o
 |---|---|
 | The signs above the field | What is in view and in hand: clip, limb, second. This goes along with your message as one line, so "this arm" is enough. Press them to leave it out |
 | *Looked at attack* | The agent has looked at these moments. Press one to see it on the stage |
-| *Changed by the agent* | What your message has changed: which layers of which clip, joints, parts. The editor knows the layer and not the single key. *Before* shows the character as it was, *Take back* puts both files back, *Keep* closes the card |
+| *Changed in attack* | What your message has changed: the value that moved most in each layer, before and after, and what is new. When several clips changed, it names them and their layers. *Before* shows the character as it was, *Take back* puts both files back, *Keep* closes the card |
+| *Allow this?* | The agent wants something that it may not do by itself. *Show lines* shows what it would write. It waits until you answer |
 | The square | Stops the agent. What it has changed until then stays, and can be taken back too |
-| The name at the top | Another agent, its model, a new chat, and the rules for commands |
+| The name at the top | Another agent, its model, and the rules for commands. Beside it are your earlier conversation about this character and a new chat |
 
-**A picture.** Drop it on the window, paste it, or press the picture with the plus. "I want to make this character" with a sketch works on the start screen too. Up to four go along with one message. PNG, JPEG and WebP are read; save a photo in HEIC as JPEG first.
+**A picture.** Drop it on the window, paste it, or press the small picture below the field. "I want to make this character" with a sketch works on the start screen too. Up to four go along with one message. PNG, JPEG and WebP are read; save a photo in HEIC as JPEG first.
 
 - It is made smaller, to at most 1,568 px, and written anew, so nothing goes along that a camera adds, such as the place. Press a picture to see exactly what the agent gets. It is not put into the folder of the character.
 - Expect a new character after the picture, in the style of Bonekit. Colours, proportions and marks are kept, the line of your pen is not. What is unclear in the picture is guessed.
 - It does not turn a finished drawing into a character. That needs an SVG with named parts, see [Rules for drawing.svg](#rules-for-drawingsvg).
 - Somebody else's character is somebody else's, also when an agent draws it anew.
 
-**A film.** Drop an `.mp4` or `.mov` film, or press the clapperboard, and write for example "I want my fox to move like this, call it twirl". The film appears as a strip.
+**A film.** Drop an `.mp4` or `.mov` film, or press the film beside it, and write for example "I want my fox to move like this, call it twirl". The film appears as a strip.
 
 ![A film with the part that goes along](media/editor-film.webp)
 
@@ -323,7 +324,7 @@ Not every agent asks before it does something. Claude Code, opencode and Codex a
 
 You can also work with an agent that runs somewhere else, in a terminal or in an app.
 
-**Point at something.** Press **Copy for the agent**, or Shift+Cmd+C on a Mac and Ctrl+Shift+C elsewhere. One line about what is in view and in hand goes to the clipboard. Paste it into the chat of any agent and say what you want:
+**Point at something.** Press **Copy for agent**, or Shift+Cmd+C on a Mac and Ctrl+Shift+C elsewhere. One line about what is in view and in hand goes to the clipboard. Paste it into the chat of any agent and say what you want:
 
 ```
 hero, [attack] at 0.22 s, bone an_l: -62 degrees, character.toml line 214

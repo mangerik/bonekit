@@ -1,50 +1,73 @@
-//! How the editor looks: graphite panels with one dark pixel between them, one letter, one set of icons, and the few
-//! controls that everything is made of.
+//! How the editor looks: neutral dark regions with one hairline between them, one letter, one set of icons, and the few
+//! controls that everything is made of. The measures are those of docs/editor-design.md, part 4.
 
 use std::sync::Arc;
 
+use eframe::egui::epaint::FontColorTransferFunction;
 use eframe::egui::epaint::text::VariationCoords;
 use eframe::egui::{
     Align2, Color32, Context, CornerRadius, CursorIcon, DragValue, FontData, FontDefinitions,
-    FontFamily, FontId, Mesh, Painter, Pos2, Rect, Response, Role, Sense, Shape, Stroke,
-    StrokeKind, Ui, UiBuilder, Vec2, Visuals, WidgetInfo, pos2, vec2,
+    FontFamily, FontId, Key, Mesh, Painter, Pos2, Rangef, Rect, Response, Role, ScrollArea, Sense,
+    Shadow, Shape, Stroke, StrokeKind, Ui, UiBuilder, Vec2, Visuals, WidgetInfo, pos2, vec2,
 };
 
-use crate::icons::icon;
+use crate::icons::{icon, icon_with};
 
 /// Behind the stage.
-pub const WELL: Color32 = Color32::from_rgb(0x17, 0x18, 0x1b);
-pub const PANEL: Color32 = Color32::from_rgb(0x22, 0x23, 0x27);
-pub const HEAD: Color32 = Color32::from_rgb(0x29, 0x2a, 0x2f);
-/// What can be pressed, and what is on in a row of choices.
-pub const RAISED: Color32 = Color32::from_rgb(0x30, 0x32, 0x38);
-pub const FIELD: Color32 = Color32::from_rgb(0x19, 0x1a, 0x1d);
-pub const LINE: Color32 = Color32::from_rgb(0x35, 0x37, 0x3d);
-/// Around what is raised.
-pub const EDGE: Color32 = Color32::from_rgb(0x3d, 0x40, 0x47);
-/// Between two panels, and between two rows.
-pub const GAP: Color32 = Color32::from_rgb(0x0f, 0x10, 0x12);
-pub const ROW: Color32 = Color32::from_rgb(0x1c, 0x1d, 0x20);
+pub const WELL: Color32 = Color32::from_rgb(0x0e, 0x0e, 0x0f);
+pub const PANEL: Color32 = Color32::from_rgb(0x15, 0x15, 0x16);
+/// The chat, over the full height at the right.
+pub const DOCK: Color32 = Color32::from_rgb(0x13, 0x13, 0x14);
+/// What lies over something else: a card, a bubble, a floating bar.
+pub const RAISED: Color32 = Color32::from_rgb(0x1c, 0x1c, 0x1e);
+/// Where something is typed. It has no outline.
+pub const FIELD: Color32 = Color32::from_rgb(0x1e, 0x1e, 0x21);
+/// Under the pointer, and behind a chosen row.
+pub const HOVER: Color32 = Color32::from_rgb(0x23, 0x23, 0x26);
+/// The one that is on in a row of choices.
+pub const CHOSEN: Color32 = Color32::from_rgb(0x2c, 0x2c, 0x30);
+/// Between two regions.
+pub const LINE: Color32 = white(0.065);
+/// Around what floats.
+pub const EDGE: Color32 = white(0.11);
 
-pub const BRIGHT: Color32 = Color32::from_rgb(0xe6, 0xe7, 0xea);
-pub const SOFT: Color32 = Color32::from_rgb(0xa4, 0xa7, 0xaf);
-pub const FAINT: Color32 = Color32::from_rgb(0x7d, 0x81, 0x8b);
+pub const BRIGHT: Color32 = Color32::from_rgb(0xed, 0xed, 0xee);
+pub const SOFT: Color32 = Color32::from_rgb(0xa6, 0xa6, 0xab);
+pub const MUTED: Color32 = Color32::from_rgb(0x74, 0x74, 0x7a);
+/// What cannot be pressed now, and signs that only repeat what a word says.
+pub const FAINT: Color32 = Color32::from_rgb(0x4c, 0x4c, 0x52);
+/// On the one light button.
+pub const ON_LIGHT: Color32 = Color32::from_rgb(0x11, 0x11, 0x13);
 
-/// What is chosen, a key in hand, the second in view, and the one button that matters most. Nothing else.
-pub const GOLD: Color32 = Color32::from_rgb(0xf4, 0xb6, 0x3f);
-/// Behind a chosen row.
-pub const GOLDEN: Color32 = Color32::from_rgb(0x3b, 0x32, 0x1c);
-pub const ON_GOLD: Color32 = Color32::from_rgb(0x22, 0x18, 0x03);
+/// Keys, the second in view, and what is chosen on the stage. Nothing else.
+pub const GOLD: Color32 = Color32::from_rgb(0xf2, 0xb3, 0x3d);
+pub const ON_GOLD: Color32 = Color32::from_rgb(0x1a, 0x14, 0x06);
 /// What another program has changed, and nothing else.
-pub const NEWS: Color32 = Color32::from_rgb(0x6f, 0xa8, 0xff);
-pub const HIT: Color32 = Color32::from_rgb(0xff, 0x6f, 0x61);
+pub const NEWS: Color32 = Color32::from_rgb(0x73, 0xa7, 0xff);
+/// When and where an attack hits, and what is wrong.
+pub const HIT: Color32 = Color32::from_rgb(0xe8, 0x69, 0x5c);
 pub const NEXT: Color32 = Color32::from_rgb(0x4f, 0xd0, 0xc4);
-pub const GOOD: Color32 = Color32::from_rgb(0x5f, 0xd3, 0xa6);
+/// A small dot for what is fine.
+pub const GOOD: Color32 = Color32::from_rgb(0x5f, 0xbf, 0x8a);
 
 /// The plain stage, its ground, and the dark edge of everything that is drawn over a character.
 pub const SHEET: Color32 = Color32::from_rgb(0xe9, 0xee, 0xf2);
 pub const GROUND: Color32 = Color32::from_rgb(0x5c, 0x6f, 0x86);
 pub const INK: Color32 = Color32::from_rgb(0x1b, 0x10, 0x14);
+
+/// Everything is written in this size, but for headings of groups and small notes.
+pub const SIZE: f32 = 12.5;
+pub const SMALL: f32 = 11.5;
+/// How high a row of a list is, a row of the timeline and a field, and a button.
+pub const ROW: f32 = 28.0;
+pub const LANE: f32 = 26.0;
+pub const BUTTON: f32 = 28.0;
+
+/// White that lets through what is behind it.
+const fn white(part: f32) -> Color32 {
+    let n = (part * 255.0 + 0.5) as u8;
+    Color32::from_rgba_premultiplied(n, n, n, n)
+}
 
 pub const TEXT: &str = "text";
 pub const MEDIUM: &str = "medium";
@@ -55,7 +78,7 @@ pub const BOLD: &str = "bold";
 pub fn set_style(ctx: &Context) {
     let mut fonts = FontDefinitions::empty();
     for (name, weight) in [(TEXT, 400.0), (MEDIUM, 500.0), (BOLD, 600.0)] {
-        let mut font = FontData::from_static(include_bytes!("../fonts/IBMPlexSans.ttf"));
+        let mut font = FontData::from_static(include_bytes!("../fonts/Inter.ttf"));
         font.tweak.coords = VariationCoords::new([(*b"wght", weight)]);
         fonts.font_data.insert(name.into(), Arc::new(font));
         let family = FontFamily::Name(name.into());
@@ -67,15 +90,29 @@ pub fn set_style(ctx: &Context) {
     ctx.set_fonts(fonts);
     ctx.all_styles_mut(|style| {
         let mut look = Visuals::dark();
-        look.window_fill = GAP;
+        look.window_fill = RAISED;
         look.window_stroke = Stroke::new(1.0, EDGE);
+        look.window_shadow = SHADOW;
+        look.popup_shadow = SHADOW;
         look.menu_corner_radius = CornerRadius::same(6);
         look.override_text_color = Some(BRIGHT);
         look.extreme_bg_color = FIELD;
+        look.text_cursor.stroke.color = BRIGHT;
+        look.selection.bg_fill = white(0.2);
+        // Letters as thick as they are drawn. egui makes light ones on a dark ground a seventh heavier.
+        look.text_options.color_transfer_function = FontColorTransferFunction::Off;
         style.visuals = look;
-        style.override_font_id = Some(font(TEXT, 12.0));
+        style.override_font_id = Some(font(TEXT, SIZE));
         style.spacing.scroll.bar_width = 6.0;
     });
+}
+
+/// On a fine screen letters keep their exact shape. On a coarse one their lines are moved onto whole pixels.
+pub fn fit_letters(ctx: &Context) {
+    let coarse = ctx.pixels_per_point() < 1.5;
+    if ctx.global_style().visuals.text_options.font_hinting != coarse {
+        ctx.all_styles_mut(|s| s.visuals.text_options.font_hinting = coarse);
+    }
 }
 
 pub fn font(weight: &'static str, size: f32) -> FontId {
@@ -116,10 +153,16 @@ pub fn key(p: &Painter, at: Pos2, half: f32, fill: Color32, edge: Stroke) {
     p.add(Shape::convex_polygon(corners.to_vec(), fill, edge));
 }
 
+/// A key with round corners, `size` px from one to the other.
+pub fn diamond(p: &Painter, at: Pos2, size: f32, color: Color32) {
+    icon(p, at, "diamond", size, color);
+    key(p, at, size * 0.46, color, Stroke::NONE);
+}
+
 /// Where the keyboard is.
 pub fn focus(p: &Painter, response: &Response, r: Rect, round: f32) {
     if response.has_focus() {
-        let edge = Stroke::new(1.5, BRIGHT);
+        let edge = Stroke::new(1.0, white(0.35));
         p.rect_stroke(r, round, edge, StrokeKind::Inside);
     }
 }
@@ -162,12 +205,12 @@ pub fn tool(
     let p = ui.painter();
     let on = chosen == Some(true);
     if on || response.hovered() {
-        p.rect_filled(r, 6.0, if on { GOLDEN } else { RAISED });
+        p.rect_filled(r, 6.0, if on { RAISED } else { HOVER });
     }
-    let color = match (on, response.hovered()) {
-        (true, _) => GOLD,
-        (_, true) => BRIGHT,
-        _ => SOFT,
+    let color = if on || response.hovered() {
+        BRIGHT
+    } else {
+        SOFT
     };
     icon(p, r.center(), picture, 15.0, color);
     focus(p, &response, r, 6.0);
@@ -180,30 +223,44 @@ pub fn tool(
 
 /// An icon for something that cannot be done right now.
 pub fn idle_tool(p: &Painter, r: Rect, picture: &str) {
-    icon(p, r.center(), picture, 15.0, LINE);
+    icon(p, r.center(), picture, 15.0, FAINT);
+}
+
+/// How much a button stands out.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Weight {
+    /// The light one: what matters most here.
+    Solid,
+    Ghost,
+    /// Only words.
+    Quiet,
 }
 
 /// How wide a button with this name has to be.
 pub fn button_width(p: &Painter, name: &str, picture: bool) -> f32 {
-    let text = p.layout_no_wrap(name.into(), font(BOLD, 12.0), BRIGHT);
-    text.size().x.ceil() + if picture { 42.0 } else { 20.0 }
+    let text = p.layout_no_wrap(name.into(), font(MEDIUM, SIZE), BRIGHT);
+    text.size().x + if picture { 46.0 } else { 24.0 }
 }
 
-/// A button with words. The strong one is gold.
-pub fn button(ui: &Ui, r: Rect, picture: Option<&str>, name: &str, strong: bool) -> Response {
+/// A button with words.
+pub fn button(ui: &Ui, r: Rect, picture: Option<&str>, name: &str, weight: Weight) -> Response {
     let response = press_in(ui, r, "button", name, None);
     let p = ui.painter();
-    let light = if response.hovered() { 0.14 } else { 0.0 };
-    let (fill, color, weight) = match strong {
-        true => (GOLD, ON_GOLD, BOLD),
-        false => (RAISED, BRIGHT, TEXT),
+    let light = response.hovered();
+    let (fill, color) = match weight {
+        Weight::Solid if light => (Color32::WHITE, ON_LIGHT),
+        Weight::Solid => (BRIGHT, ON_LIGHT),
+        Weight::Ghost if light => (CHOSEN, BRIGHT),
+        Weight::Ghost => (RAISED, BRIGHT),
+        Weight::Quiet if light => (white(0.06), BRIGHT),
+        Weight::Quiet => (Color32::TRANSPARENT, SOFT),
     };
-    p.rect_filled(r, 6.0, fill.lerp_to_gamma(Color32::WHITE, light));
-    if !strong {
-        p.rect_stroke(r, 6.0, Stroke::new(1.0, EDGE), StrokeKind::Inside);
+    p.rect_filled(r, 6.0, fill);
+    if weight == Weight::Ghost {
+        p.rect_stroke(r, 6.0, Stroke::new(1.0, LINE), StrokeKind::Inside);
     }
     let p = p.with_clip_rect(p.clip_rect().intersect(r));
-    let words = p.layout_no_wrap(name.into(), font(weight, 12.0), color);
+    let words = p.layout_no_wrap(name.into(), font(MEDIUM, SIZE), color);
     let wide = words.size().x + if picture.is_some() { 22.0 } else { 0.0 };
     let mut at = r.center() - vec2(wide, words.size().y) / 2.0;
     if let Some(picture) = picture {
@@ -215,38 +272,193 @@ pub fn button(ui: &Ui, r: Rect, picture: Option<&str>, name: &str, strong: bool)
     response
 }
 
-/// The title of a panel, on a strip of its own. Gives the place right of the words.
+/// Choices of which one is on, each with its key if it has one. Gives the one that was pressed. `r` is 28 high.
+pub fn choices(ui: &Ui, r: Rect, names: &[&str], keys: &[&str], on: usize) -> Option<usize> {
+    let p = ui.painter();
+    p.rect_filled(r, 8.0, FIELD);
+    let inner = r.shrink(2.0);
+    let wide = |name: &str| p.layout_no_wrap(name.into(), font(MEDIUM, SIZE), BRIGHT);
+    let mut x = inner.left();
+    let mut pressed = None;
+    for (i, name) in names.iter().enumerate() {
+        let size = vec2(wide(name).size().x + 24.0, inner.height());
+        let cell = Rect::from_min_size(pos2(x, inner.top()), size);
+        x = cell.right() + 2.0;
+        let response = press(ui, cell, name, Some(i == on));
+        if i == on {
+            let shade = Shadow {
+                offset: [0, 1],
+                blur: 3,
+                spread: 0,
+                color: Color32::from_black_alpha(102),
+            };
+            p.add(shade.as_shape(cell, 6.0));
+            // Lit from above: the line at the top follows the corners.
+            p.rect_filled(cell, 6.0, Color32::from_rgb(0x36, 0x36, 0x3a));
+            p.rect_filled(cell.with_min_y(cell.top() + 1.0), 6.0, CHOSEN);
+        }
+        let color = match i == on || response.hovered() {
+            true => BRIGHT,
+            false => MUTED,
+        };
+        text(
+            p,
+            cell.center(),
+            Align2::CENTER_CENTER,
+            name,
+            MEDIUM,
+            SIZE,
+            color,
+        );
+        focus(p, &response, cell, 6.0);
+        let response = match keys.get(i) {
+            Some(key) => response.on_hover_text(format!("{name}   {key}")),
+            None => response,
+        };
+        if response.clicked() {
+            pressed = Some(i);
+        }
+    }
+    pressed
+}
+
+/// How wide these choices are.
+pub fn choices_width(p: &Painter, names: &[&str]) -> f32 {
+    let one = |name: &&str| p.layout_no_wrap((*name).into(), font(MEDIUM, SIZE), BRIGHT);
+    let all: f32 = names.iter().map(|n| one(n).size().x + 26.0).sum();
+    all + 2.0
+}
+
+/// What was pressed in a list that floats.
+pub enum Pressed {
+    Row(usize),
+    /// Somewhere else, which closes the list.
+    Beside,
+}
+
+/// A list that floats inside `r`, below `from` or above it if there is no room. Each row is a name, an icon if it has
+/// one, and its keys. A line stands above row `line`.
+pub fn list(
+    ui: &mut Ui,
+    r: Rect,
+    from: Rect,
+    rows: &[(&str, &str, &str)],
+    line: usize,
+) -> Option<Pressed> {
+    const RIM: f32 = 4.0;
+    let p = ui.painter();
+    let long = |row: &(&str, &str, &str)| {
+        let [name, _, keys] = [row.0, row.1, row.2].map(|s| {
+            let text = p.layout_no_wrap(s.into(), font(TEXT, SIZE), BRIGHT);
+            text.size().x
+        });
+        name + if keys > 0.0 { keys + 24.0 } else { 0.0 }
+    };
+    let wide = rows.iter().map(long).fold(0.0, f32::max) + 48.0;
+    let parted = line > 0 && line < rows.len();
+    let gap = if parted { 2.0 * RIM + 1.0 } else { 0.0 };
+    let all = rows.len() as f32 * ROW + gap;
+    let [below, above] = [r.bottom() - from.bottom(), from.top() - r.top()];
+    let down = all + 20.0 <= below || below >= above;
+    let size = vec2(
+        wide.clamp(200.0, 320.0).min(r.width() - 12.0),
+        (all + 2.0 * RIM).min(below.max(above) - 10.0),
+    );
+    let y = match down {
+        true => from.bottom() + 4.0,
+        false => from.top() - 4.0 - size.y,
+    };
+    let x = from
+        .left()
+        .min(r.right() - 6.0 - size.x)
+        .max(r.left() + 6.0);
+    let whole = Rect::from_min_size(pos2(x, y), size);
+    // Nothing behind it is pressed, and a press beside it closes it.
+    let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("list"));
+    let ui = &mut inside;
+    let behind = ui.interact(r, ui.scope_id().with("behind"), Sense::click_and_drag());
+    ui.interact(whole, ui.scope_id().with("whole"), Sense::click_and_drag());
+    float(ui.painter(), whole);
+    let inner = whole.shrink(RIM);
+    let mut page = ui.new_child(UiBuilder::new().max_rect(inner).id_salt("rows"));
+    page.shrink_clip_rect(inner);
+    let mut pressed = None;
+    ScrollArea::vertical()
+        .auto_shrink(false)
+        .show(&mut page, |ui| {
+            let (page, _) = ui.allocate_exact_size(vec2(inner.width(), all), Sense::hover());
+            let p = ui.painter().clone();
+            for (i, (name, picture, keys)) in rows.iter().enumerate() {
+                let more = if i >= line { gap } else { 0.0 };
+                let y = page.top() + i as f32 * ROW + more;
+                if i == line && parted {
+                    let x = (whole.left() + 1.0)..=(whole.right() - 1.0);
+                    let p = p.with_clip_rect(whole);
+                    hair_across(&p, x, y - RIM - 1.0, LINE);
+                }
+                let place = Rect::from_min_size(pos2(page.left(), y), vec2(page.width(), ROW));
+                let response = press(ui, place, name, None);
+                if response.hovered() {
+                    p.rect_filled(place, 6.0, CHOSEN);
+                }
+                if !picture.is_empty() {
+                    let at = place.left_center() + vec2(15.0, 0.0);
+                    icon(&p, at, picture, 14.0, SOFT);
+                }
+                let at = place.left_center() + vec2(30.0, 0.0);
+                text(&p, at, Align2::LEFT_CENTER, name, TEXT, SIZE, BRIGHT);
+                let at = place.right_center() - vec2(10.0, 0.0);
+                text(&p, at, Align2::RIGHT_CENTER, keys, TEXT, SIZE, MUTED);
+                focus(&p, &response, place, 6.0);
+                if response.clicked() {
+                    pressed = Some(Pressed::Row(i));
+                }
+            }
+        });
+    let closed = behind.clicked() || ui.input(|i| i.key_pressed(Key::Escape));
+    pressed.or(closed.then_some(Pressed::Beside))
+}
+
+/// The line between two regions: one px, and sharp on every screen.
+pub fn hair_across(p: &Painter, x: impl Into<Rangef>, y: f32, color: Color32) {
+    p.rect_filled(Rect::from_x_y_ranges(x, y..=y + 1.0), 0.0, color);
+}
+
+pub fn hair_down(p: &Painter, x: f32, y: impl Into<Rangef>, color: Color32) {
+    p.rect_filled(Rect::from_x_y_ranges(x..=x + 1.0, y), 0.0, color);
+}
+
+/// The title of a panel. Gives the place right of the words.
 pub fn title(p: &Painter, r: Rect, picture: Option<&str>, name: &str, about: &str) -> Pos2 {
-    p.rect_filled(r, 0.0, HEAD);
-    let mut x = r.left() + 10.0;
+    let mut x = r.left() + 14.0;
     if let Some(picture) = picture {
-        icon(p, pos2(x + 7.0, r.center().y), picture, 14.0, GOLD);
-        x += 20.0;
+        icon(p, pos2(x + 7.5, r.center().y), picture, 15.0, GOLD);
+        x += 24.0;
     }
     let at = pos2(x, r.center().y);
-    let end = text(p, at, Align2::LEFT_CENTER, name, MEDIUM, 12.0, BRIGHT);
-    let at = pos2(end.right() + 6.0, r.center().y);
-    text(p, at, Align2::LEFT_CENTER, about, TEXT, 12.0, FAINT).right_center()
+    let end = text(p, at, Align2::LEFT_CENTER, name, BOLD, SIZE, BRIGHT);
+    let at = pos2(end.right() + 8.0, r.center().y);
+    text(p, at, Align2::LEFT_CENTER, about, TEXT, SIZE, MUTED).right_center()
 }
 
 /// The heading of a group that can be folded. Closed ones say how much is in them. True when it was pressed.
 pub fn fold(ui: &Ui, r: Rect, title: &str, count: usize, open: bool) -> bool {
     let response = press(ui, r, &format!("{title}, {count}"), Some(open));
     let p = ui.painter();
-    let color = if response.hovered() { BRIGHT } else { FAINT };
+    let color = if response.hovered() { SOFT } else { MUTED };
     let picture = if open {
         "chevron-down"
     } else {
         "chevron-right"
     };
     let y = r.center().y;
-    icon(p, pos2(r.left() + 14.0, y), picture, 12.0, color);
-    let at = pos2(r.left() + 24.0, y);
-    text(p, at, Align2::LEFT_CENTER, title, TEXT, 11.0, color);
+    icon(p, pos2(r.left() + 20.0, y), picture, 12.0, color);
+    let at = pos2(r.left() + 32.0, y);
+    text(p, at, Align2::LEFT_CENTER, title, TEXT, SMALL, color);
     if !open {
-        let at = pos2(r.right() - 12.0, y);
+        let at = pos2(r.right() - 14.0, y);
         let count = count.to_string();
-        text(p, at, Align2::RIGHT_CENTER, &count, TEXT, 11.0, FAINT);
+        text(p, at, Align2::RIGHT_CENTER, &count, TEXT, SMALL, FAINT);
     }
     focus(p, &response, r, 0.0);
     response.clicked()
@@ -254,7 +466,7 @@ pub fn fold(ui: &Ui, r: Rect, title: &str, count: usize, open: bool) -> bool {
 
 /// The ground of something to type in, or of something that only looks like it.
 pub fn well(p: &Painter, r: Rect) {
-    p.rect(r, 5.0, FIELD, Stroke::new(1.0, LINE), StrokeKind::Inside);
+    p.rect_filled(r, 6.0, FIELD);
 }
 
 /// A number that can be typed or dragged. `name` stands before it and `unit` at its end.
@@ -268,16 +480,14 @@ pub fn number(
 ) -> Response {
     let p = ui.painter().clone();
     let left = row.left_center();
-    text(&p, left, Align2::LEFT_CENTER, name, TEXT, 12.0, SOFT);
+    text(&p, left, Align2::LEFT_CENTER, name, TEXT, SIZE, SOFT);
     let r = row.with_min_x(row.left() + 104.0);
     well(&p, r);
     let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt(name));
     let style = inside.style_mut();
-    style.override_font_id = Some(font(TEXT, 12.0));
+    style.override_font_id = Some(font(TEXT, SIZE));
     style.spacing.button_padding = vec2(8.0, 2.0);
     style.visuals.override_text_color = Some(BRIGHT);
-    style.visuals.text_cursor.stroke.color = GOLD;
-    style.visuals.selection.bg_fill = GOLD.gamma_multiply(0.35);
     style.visuals.extreme_bg_color = Color32::TRANSPARENT;
     let widgets = &mut style.visuals.widgets;
     for state in [
@@ -300,21 +510,15 @@ pub fn number(
     });
     if !response.has_focus() {
         // The field stands in the middle by itself, and numbers below each other are read from the left.
-        well(&p, r);
+        let light = response.hovered() || response.dragged();
+        p.rect_filled(r, 6.0, if light { HOVER } else { FIELD });
         let at = r.left_center() + vec2(8.0, 0.0);
         let shown = figure(*value, decimals);
-        text(&p, at, Align2::LEFT_CENTER, &shown, TEXT, 12.0, BRIGHT);
+        text(&p, at, Align2::LEFT_CENTER, &shown, TEXT, SIZE, BRIGHT);
     }
     let at = r.right_center() - vec2(8.0, 0.0);
-    text(&p, at, Align2::RIGHT_CENTER, unit, TEXT, 11.0, FAINT);
-    if response.has_focus() || response.hovered() || response.dragged() {
-        let edge = if response.hovered() && !response.has_focus() {
-            Stroke::new(1.0, EDGE)
-        } else {
-            Stroke::new(1.5, GOLD)
-        };
-        p.rect_stroke(r, 5.0, edge, StrokeKind::Inside);
-    }
+    text(&p, at, Align2::RIGHT_CENTER, unit, TEXT, SIZE, MUTED);
+    focus(&p, &response, r, 6.0);
     response
 }
 
@@ -328,15 +532,26 @@ pub fn figure(value: f64, decimals: usize) -> String {
 
 /// A small label over the stage.
 pub fn tag(p: &Painter, at: Pos2, anchor: Align2, s: &str) {
-    let edge = Stroke::new(1.0, GOLD);
-    label(p, at, anchor, s, Color32::from_rgb(0x16, 0x17, 0x1a), edge);
+    let edge = Stroke::new(1.0, GOLD.gamma_multiply(0.5));
+    let ground = Color32::from_rgb(0x17, 0x13, 0x0a);
+    label(p, at, anchor, s, GOLD, ground, edge);
 }
 
-fn label(p: &Painter, at: Pos2, anchor: Align2, s: &str, ground: Color32, edge: Stroke) {
-    let text = p.layout_no_wrap(s.into(), font(BOLD, 12.0), Color32::WHITE);
-    let r = anchor.anchor_size(at, text.size() + vec2(14.0, 6.0));
-    p.rect(r, 4.0, ground, edge, StrokeKind::Inside);
-    p.galley(r.min + vec2(7.0, 3.0), text, Color32::WHITE);
+fn label(
+    p: &Painter,
+    at: Pos2,
+    anchor: Align2,
+    s: &str,
+    color: Color32,
+    ground: Color32,
+    edge: Stroke,
+) {
+    let text = p.layout_no_wrap(s.into(), font(BOLD, SIZE), color);
+    let size = vec2(text.size().x + 14.0, 22.0);
+    let r = anchor.anchor_size(at, size);
+    p.rect(r, 5.0, ground, edge, StrokeKind::Outside);
+    let at = r.center() - text.size() / 2.0;
+    p.galley(at, text, color);
 }
 
 /// A ring around something that another program has changed, with its name if there is room for names.
@@ -345,19 +560,25 @@ pub fn news(p: &Painter, at: Pos2, name: Option<&str>) {
     p.circle_stroke(at, 12.0, Stroke::new(2.0, NEWS));
     if let Some(name) = name {
         let at = at + vec2(18.0, 0.0);
-        let ground = Color32::from_rgb(0x1f, 0x3f, 0x78);
-        let edge = Stroke::new(1.0, NEWS);
-        label(p, at, Align2::LEFT_CENTER, name, ground, edge);
+        let ground = Color32::from_rgb(0x1c, 0x20, 0x29);
+        let edge = Stroke::new(1.0, NEWS.gamma_multiply(0.5));
+        label(p, at, Align2::LEFT_CENTER, name, NEWS, ground, edge);
     }
 }
 
+/// Below what floats.
+const SHADOW: Shadow = Shadow {
+    offset: [0, 10],
+    blur: 40,
+    spread: 0,
+    color: Color32::from_black_alpha(128),
+};
+
 /// Something that floats over the stage or asks a question.
 pub fn float(p: &Painter, r: Rect) {
-    for (grow, strength) in [(1.0, 0.25), (4.0, 0.12), (9.0, 0.07)] {
-        let shade = r.translate(vec2(0.0, 4.0)).expand(grow);
-        p.rect_filled(shade, 8.0 + grow, Color32::BLACK.gamma_multiply(strength));
-    }
-    p.rect(r, 8.0, HEAD, Stroke::new(1.0, EDGE), StrokeKind::Inside);
+    p.add(SHADOW.as_shape(r, 10.0));
+    p.rect_filled(r, 10.0, RAISED);
+    p.rect_stroke(r, 10.0, Stroke::new(1.0, EDGE), StrokeKind::Outside);
 }
 
 pub fn text(
@@ -376,13 +597,7 @@ pub fn text(
 pub fn sign(p: &Painter, r: Rect) {
     let k = r.width() / 22.0;
     p.rect_filled(r, 6.0 * k, GOLD);
-    let half = vec2(3.6, -3.6) * k;
-    let ends = [r.center() - half, r.center() + half];
-    p.line_segment(ends, Stroke::new(1.8 * k, ON_GOLD));
-    for at in ends {
-        p.circle_filled(at, 2.5 * k, ON_GOLD);
-        p.circle_filled(at, 0.9 * k, GOLD);
-    }
+    icon_with(p, r.center(), "bone", 13.0 * k, 2.2, ON_GOLD);
 }
 
 /// All of a picture.

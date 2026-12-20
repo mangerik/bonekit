@@ -8,13 +8,13 @@ use eframe::wgpu;
 
 use crate::agent::Changes;
 use crate::app::Shown;
-use crate::look::{self, BRIGHT, FAINT, GOLD, GOLDEN, MEDIUM, RAISED, SHEET, TEXT};
+use crate::look::{self, BRIGHT, HOVER, MEDIUM, MUTED, RAISED, SHEET, SIZE, SMALL, TEXT};
 use crate::paint::{Atlas, Canvas, Painter, View};
 
 /// Px of a small picture.
 const FILM: f32 = 24.0;
-const ROW: f32 = 30.0;
-const GROUP: f32 = 24.0;
+const ROW: f32 = look::ROW;
+const GROUP: f32 = look::LANE;
 
 /// Clips in the order in which a character is made, with a heading for each group.
 pub fn groups(c: &Character) -> Vec<(&'static str, Vec<usize>)> {
@@ -178,7 +178,7 @@ impl Films {
         }
         let p = ui.painter();
         if on || response.hovered() {
-            p.rect_filled(r, 0.0, if on { GOLDEN } else { RAISED });
+            p.rect_filled(r, 0.0, if on { HOVER } else { RAISED });
         }
         let film = Rect::from_center_size(r.left_center() + vec2(24.0, 0.0), [FILM; 2].into());
         p.rect_filled(film, 4.0, SHEET);
@@ -187,11 +187,10 @@ impl Films {
         }
         let at = r.left_center() + vec2(46.0, 0.0);
         let weight = if on { MEDIUM } else { TEXT };
-        look::text(p, at, Align2::LEFT_CENTER, &clip.name, weight, 12.0, BRIGHT);
+        look::text(p, at, Align2::LEFT_CENTER, &clip.name, weight, SIZE, BRIGHT);
         let at = r.right_center() - vec2(12.0, 0.0);
-        let color = if on { GOLD } else { FAINT };
         let length = format!("{:.2}", clip.length);
-        let end = look::text(p, at, Align2::RIGHT_CENTER, &length, TEXT, 11.0, color);
+        let end = look::text(p, at, Align2::RIGHT_CENTER, &length, TEXT, SMALL, MUTED);
         if news {
             let at = pos2(end.left() - 10.0, r.center().y);
             p.circle_filled(at, 3.0, look::NEWS);

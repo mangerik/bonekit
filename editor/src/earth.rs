@@ -13,7 +13,7 @@ use crate::curves;
 use crate::document::Document;
 use crate::icons::icon;
 use crate::look::{
-    self, BOLD, BRIGHT, FAINT, GAP, GOLD, GOLDEN, HEAD, HIT, MEDIUM, NEXT, PANEL, ROW, SOFT, TEXT,
+    self, BOLD, BRIGHT, GOLD, HIT, HOVER, LINE, MEDIUM, MUTED, NEXT, PANEL, SIZE, SMALL, SOFT, TEXT,
 };
 use crate::playback::Playback;
 
@@ -282,7 +282,7 @@ pub fn show(
     let follows = strike_after(c, clip);
     p.rect_filled(r, 0.0, PANEL);
     p.rect_filled(head.with_min_x(r.left() + NAMES), 0.0, STRIP);
-    p.hline(r.x_range(), head.bottom() - 0.5, Stroke::new(1.0, GAP));
+    p.hline(r.x_range(), head.bottom() - 0.5, Stroke::new(1.0, LINE));
     scrub(ui, head, ruler, c, play);
     let right = views(ui, bar, soil);
     head_of(ui, bar.with_max_x(right), c, play, follows, !editing);
@@ -344,7 +344,7 @@ pub fn show(
             // The time in which it hits shines through.
             ui.painter()
                 .rect_filled(row, 0.0, Color32::BLACK.gamma_multiply(0.16));
-            let line = Stroke::new(1.0, ROW);
+            let line = Stroke::new(1.0, LINE);
             ui.painter().hline(row.x_range(), row.bottom() + 0.5, line);
             let unfolded = open(soil, group);
             if look::fold(ui, names, &group.title, group.layers.len(), unfolded)
@@ -425,7 +425,7 @@ pub fn show(
     p.vline(
         r.left() + NAMES,
         head.top()..=r.bottom(),
-        Stroke::new(1.0, GAP),
+        Stroke::new(1.0, LINE),
     );
     now(
         &p,
@@ -439,7 +439,7 @@ pub fn show(
 /// Keys or curves. Gives how far the other things in the bar may reach.
 fn views(ui: &Ui, bar: Rect, soil: &mut Soil) -> f32 {
     let p = ui.painter();
-    p.rect_filled(bar, 0.0, HEAD);
+    p.rect_filled(bar, 0.0, PANEL);
     let field = Rect::from_min_size(
         pos2(bar.right() - 158.0, bar.center().y - 13.0),
         vec2(150.0, 26.0),
@@ -469,7 +469,7 @@ fn views(ui: &Ui, bar: Rect, soil: &mut Soil) -> f32 {
             color,
         );
         let at = cell.left_center() + vec2(24.0, 0.0);
-        look::text(p, at, Align2::LEFT_CENTER, name, TEXT, 12.0, color);
+        look::text(p, at, Align2::LEFT_CENTER, name, TEXT, SIZE, color);
         look::focus(p, &response, cell, 4.0);
         if response.clicked() {
             soil.curves = curves;
@@ -561,7 +561,7 @@ fn grab_end(ui: &Ui, head: Rect, ruler: Ruler, clip: &Clip, soil: &mut Soil) -> 
     let half = if light { 6.5 } else { 5.0 };
     let bar = Rect::from_center_size(at, vec2(half, 16.0));
     let color = if light { BRIGHT } else { SOFT };
-    p.rect(bar, 2.0, color, Stroke::new(1.0, GAP), StrokeKind::Outside);
+    p.rect(bar, 2.0, color, Stroke::new(1.0, LINE), StrokeKind::Outside);
     if response.drag_started() {
         let press = ui.input(|i| i.pointer.press_origin()).map_or(at.x, |p| p.x);
         let from = clip.length;
@@ -761,10 +761,10 @@ fn head_of(ui: &Ui, bar: Rect, c: &Character, play: &mut Playback, follows: bool
     look::well(p, r);
     let at = r.left_center() + vec2(8.0, 0.0);
     let second = format!("{:.2}", play.at(c));
-    let end = look::text(p, at, Align2::LEFT_CENTER, &second, MEDIUM, 12.0, BRIGHT);
+    let end = look::text(p, at, Align2::LEFT_CENTER, &second, MEDIUM, SIZE, BRIGHT);
     let of = format!("of {:.2} s", play.length(c));
     let at = pos2(end.right() + 6.0, y);
-    look::text(p, at, Align2::LEFT_CENTER, &of, TEXT, 12.0, FAINT);
+    look::text(p, at, Align2::LEFT_CENTER, &of, TEXT, SIZE, MUTED);
     // Names that say it in words, for who does not see the number.
     let (short, name) = match play.speed {
         s if s > 0.9 => ("1×", "Full speed"),
@@ -781,7 +781,7 @@ fn head_of(ui: &Ui, bar: Rect, c: &Character, play: &mut Playback, follows: bool
         Align2::CENTER_CENTER,
         short,
         MEDIUM,
-        12.0,
+        SIZE,
         color,
     );
     look::focus(p, &response, r, 5.0);
@@ -804,7 +804,7 @@ fn head_of(ui: &Ui, bar: Rect, c: &Character, play: &mut Playback, follows: bool
     let p = p.with_clip_rect(p.clip_rect().intersect(bar));
     let mut says = |text: String, color: Color32| {
         // Half a sentence says nothing.
-        let font = look::font(TEXT, 11.0);
+        let font = look::font(TEXT, SMALL);
         let wide = p.layout_no_wrap(text.clone(), font, color).size().x;
         if x + 9.0 + wide > bar.right() {
             return;
@@ -817,7 +817,7 @@ fn head_of(ui: &Ui, bar: Rect, c: &Character, play: &mut Playback, follows: bool
             Align2::LEFT_CENTER,
             &text,
             TEXT,
-            11.0,
+            SMALL,
             light,
         );
         x = end.right() + 18.0;
@@ -846,7 +846,7 @@ fn marks(p: &Painter, head: Rect, ruler: Ruler) {
         if whole {
             let at = pos2(x + 4.0, head.top() + 2.0);
             let text = format!("{t:.2}");
-            look::text(p, at, Align2::LEFT_TOP, &text, TEXT, 10.0, FAINT);
+            look::text(p, at, Align2::LEFT_TOP, &text, TEXT, 10.0, MUTED);
         }
         n += 1;
     }
@@ -926,9 +926,9 @@ fn draw_name(
 ) {
     let y = r.center().y;
     if on {
-        p.rect_filled(r, 0.0, GOLDEN);
+        p.rect_filled(r, 0.0, HOVER);
     }
-    p.hline(r.x_range(), r.bottom() + 0.5, Stroke::new(1.0, ROW));
+    p.hline(r.x_range(), r.bottom() + 0.5, Stroke::new(1.0, LINE));
     match color {
         Some(color) => {
             let square = Rect::from_center_size(pos2(r.left() + 31.0, y), vec2(8.0, 8.0));
@@ -941,7 +941,7 @@ fn draw_name(
                 _ if layer.tracks.len() > 1 => "waves",
                 _ => "bone",
             };
-            let color = if on { GOLD } else { FAINT };
+            let color = if on { GOLD } else { MUTED };
             icon(p, pos2(r.left() + 31.0, y), picture, 11.0, color);
         }
     }
@@ -950,13 +950,13 @@ fn draw_name(
         p.circle_filled(pos2(right - 3.0, y), 3.0, look::NEWS);
         right -= 14.0;
     }
-    let words = if on { GOLD } else { FAINT };
+    let words = if on { GOLD } else { MUTED };
     let at = pos2(right, y);
-    let end = look::text(p, at, Align2::RIGHT_CENTER, says, TEXT, 11.0, words);
+    let end = look::text(p, at, Align2::RIGHT_CENTER, says, TEXT, SMALL, words);
     let color = match (on, own) {
         (true, _) => GOLD,
         (false, true) => BRIGHT,
-        (false, false) => FAINT,
+        (false, false) => MUTED,
     };
     let weight = if on { MEDIUM } else { TEXT };
     let room = r.with_max_x(end.left() - 6.0);
@@ -968,7 +968,7 @@ fn draw_name(
         Align2::LEFT_CENTER,
         &layer.name,
         weight,
-        12.0,
+        SIZE,
         color,
     );
 }
@@ -997,10 +997,10 @@ fn effect(
     effect: &bonekit_play::file::Effect,
 ) {
     let y = row.center().y;
-    p.hline(row.x_range(), row.bottom() + 0.5, Stroke::new(1.0, ROW));
-    icon(p, pos2(row.left() + 14.0, y), "sparkle", 12.0, FAINT);
+    p.hline(row.x_range(), row.bottom() + 0.5, Stroke::new(1.0, LINE));
+    icon(p, pos2(row.left() + 14.0, y), "sparkle", 12.0, MUTED);
     let at = pos2(row.left() + 24.0, y);
-    look::text(p, at, Align2::LEFT_CENTER, &effect.name, TEXT, 12.0, BRIGHT);
+    look::text(p, at, Align2::LEFT_CENTER, &effect.name, TEXT, SIZE, BRIGHT);
     let at = pos2(names - 10.0, y);
     let count = effect.frames.len();
     let says = match (effect.looped, count) {
@@ -1008,7 +1008,7 @@ fn effect(
         (false, 1) => "effect".into(),
         (false, n) => format!("effect, {n} pictures"),
     };
-    look::text(p, at, Align2::RIGHT_CENTER, &says, TEXT, 11.0, FAINT);
+    look::text(p, at, Align2::RIGHT_CENTER, &says, TEXT, SMALL, MUTED);
     if row.right() <= names + 1.0 {
         return;
     }
@@ -1054,7 +1054,7 @@ fn draw_layer(
     if track.smooth {
         for (n, track) in layer.tracks.iter().enumerate() {
             let line = wave(track, clip, row, ruler);
-            let color = if own { SOFT } else { FAINT };
+            let color = if own { SOFT } else { MUTED };
             let strength = if n == 0 { 1.0 } else { 0.4 };
             p.add(Shape::line(
                 line,
@@ -1085,7 +1085,7 @@ fn draw_layer(
             look::key(p, at, 6.0, KEY, dark);
         } else {
             look::key(p, at, 6.0, PANEL, dark);
-            look::key(p, at, 4.5, PANEL, Stroke::new(1.2, FAINT));
+            look::key(p, at, 4.5, PANEL, Stroke::new(1.2, MUTED));
         }
     }
 }
@@ -1132,7 +1132,7 @@ fn now(p: &Painter, r: Rect, x: f32, second: f64) {
         Align2::CENTER_CENTER,
         &text,
         BOLD,
-        11.0,
+        SMALL,
         color,
     );
 }

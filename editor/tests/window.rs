@@ -316,7 +316,7 @@ fn moves_keys_in_the_earth() {
     window.run(3);
     window.picture("timeline-clip");
     // The ruler goes from 0 to the length of 0.62 seconds, between the names and the margin.
-    let x = |second: f64| 489.0 + (1089.0 - 489.0) * (second / 0.62) as f32;
+    let x = |second: f64| 476.0 + (786.0 - 476.0) * (second / 0.62) as f32;
     let row = window.harness.get_by_label("chest").rect();
     let old = text
         .lines()
@@ -388,8 +388,8 @@ fn moves_the_end_of_a_clip_and_the_time_it_hits() {
     window.press("attack");
     window.run(3);
     let hits = window.harness.get_by_label("active").rect();
-    window.pull(hits.center(), vec2(19.0, 0.0));
-    window.release(hits.center() + vec2(19.0, 0.0));
+    window.pull(hits.center(), vec2(10.0, 0.0));
+    window.release(hits.center() + vec2(10.0, 0.0));
     assert_eq!(added(&text, &window.text()), ["active = [0.22, 0.34]"]);
     // Longer, and then shorter with everything in it.
     let length = window.harness.get_by_label("Length").rect().center();
@@ -405,9 +405,9 @@ fn moves_the_end_of_a_clip_and_the_time_it_hits() {
         .center();
     let alt = |m| eframe::egui::Event::ModifiersChanged(m);
     window.harness.event(alt(Modifiers::ALT));
-    window.pull(end, vec2(-116.0, 0.0));
+    window.pull(end, vec2(-60.0, 0.0));
     window.picture("timeline-stretch");
-    window.release(end - vec2(116.0, 0.0));
+    window.release(end - vec2(60.0, 0.0));
     window.harness.event(alt(Modifiers::NONE));
     let new = window.text();
     let length = new.split("[attack]\n").nth(1).unwrap();
@@ -579,6 +579,7 @@ fn stands_on_a_plain_sheet_or_under_a_sky() {
     window.press("walk");
     window.run(20);
     window.picture("look-small");
+    window.press("Shown on the stage");
     window.press("Sky and grass");
     window.run(3);
     window.picture("look-sky");
@@ -589,13 +590,53 @@ fn stands_on_a_plain_sheet_or_under_a_sky() {
 }
 
 #[test]
+fn hides_the_chat_and_opens_another_character_from_the_bar() {
+    let mut window = Window::open(Some(root().join("characters/kirana")));
+    window.press("Pose");
+    let stage = |w: &Window| w.harness.get_by_label("Larger").rect().right();
+    let before = stage(&window);
+    window.press("Hide the agent");
+    assert!(
+        window
+            .harness
+            .query_by_label("Say what should change")
+            .is_none()
+    );
+    assert!((stage(&window) - before - 348.0).abs() < 1.0);
+    window.picture("bar-no-chat");
+    window.press("Show the agent");
+    window.harness.get_by_label("Say what should change");
+    // The list at the name. A press beside it closes it and does nothing else.
+    window.press("Open");
+    window.harness.get_by_label("Open a folder");
+    window.picture("bar-list");
+    window.harness.hover_at(pos2(700.0, 500.0));
+    window.harness.drag_at(pos2(700.0, 500.0));
+    window.release(pos2(700.0, 500.0));
+    assert!(window.harness.query_by_label("Open a folder").is_none());
+    window.press("Open");
+    let all = window.harness.get_all_by_label("All characters");
+    all.last().unwrap().click();
+    window.run(3);
+    window.settle();
+    assert!(window.harness.state().document().is_none());
+}
+
+#[test]
 fn takes_a_bone_from_the_tree() {
     let mut window = Window::open(Some(root().join("characters/kirana")));
     // Hair is closed, and opens with the arrow in front of it.
     assert!(window.harness.query_by_label("bone pt3").is_none());
     window.press("Open pt1");
     window.press("Open pt2");
-    window.press("bone pt3");
+    // At its name: so deep in the tree the arrow stands in the middle of the row.
+    let row = window.harness.get_by_label("bone pt3").rect();
+    let name = row.right_center() - vec2(80.0, 0.0);
+    window.harness.hover_at(name);
+    window.run(1);
+    window.harness.drag_at(name);
+    window.run(1);
+    window.release(name);
     let line = window.for_agent();
     assert!(
         line.contains(", bone pt3 of the chain ponytail: "),
@@ -682,7 +723,7 @@ fn pulls_a_key_on_its_curve() {
     window.press("Curves");
     window.run(3);
     let field = window.harness.get_by_label("Values over the clip").rect();
-    let x = |second: f64| 489.0 + (1089.0 - 489.0) * (second / 0.62) as f32;
+    let x = |second: f64| 476.0 + (786.0 - 476.0) * (second / 0.62) as f32;
     // With another layer in hand, down the line of the key at 0.36 until a press takes the arm.
     let find = |window: &mut Window| {
         window.press("an_l");
@@ -732,11 +773,11 @@ fn shows_the_boxes_of_the_game() {
     window.press("Bones");
     window.picture("boxes");
     // Off again, and a clip without a hit has no switch for it.
-    window.press("Hit box");
+    window.press("Hit area");
     window.press("Body");
     window.press("walk");
     window.run(2);
-    assert!(window.harness.query_by_label("Hit box").is_none());
+    assert!(window.harness.query_by_label("Hit area").is_none());
     window.press("Fold the list");
     window.press("Shown on the stage");
     window.press("Larger");
@@ -969,7 +1010,7 @@ fn gives_an_agent_one_line_about_what_is_in_hand() {
     // A point of the drawing, by the button.
     window.press("Joints");
     window.press("an_l");
-    window.harness.get_by_label("Copy for the agent").click();
+    window.harness.get_by_label("Copy for agent").click();
     window.run(1);
     let mut line = window.copied();
     for _ in 0..3 {

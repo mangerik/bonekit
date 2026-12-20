@@ -5,7 +5,7 @@ mod kit;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use eframe::egui::{Color32, Event, FontFamily, FontId, Key, Modifiers, vec2};
+use eframe::egui::{Color32, Event, FontFamily, FontId, Key, Modifiers, pos2, vec2};
 use egui_kittest::kittest::Queryable;
 use kit::{Window, copy_of, drop_files, programs, root, stand_in};
 use serde_json::Value;
@@ -110,17 +110,17 @@ fn changes_a_character_by_words_and_takes_it_back() {
     );
     window.picture("chat-where");
     window.press("Go on");
-    wait_for(&mut window, "Changed by the agent");
+    wait_for(&mut window, "Changed in attack");
     caught_up(&mut window, &folder);
     let strike = "[0.14, -26.0";
     assert!(window.text().contains(strike));
     for words in [
         "Looked at attack 8 moments",
         "Changed attack chest",
-        "Checked kirana fine, no hints",
+        "Checked kirana no problems",
         "The wind-up now reaches -26 degrees at 0.14 s",
-        "attack chest",
-        "0.25 USD, as Claude Code counts it",
+        "chest −22°, now −26°",
+        "0.25 USD this chat. 0.25 USD for the last message, as Claude Code counts it",
     ] {
         assert!(said(&window, words), "{words}");
     }
@@ -200,7 +200,7 @@ fn asks_before_it_takes_back_more_than_the_message() {
     let first = data(&folder);
     let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
     tell(&mut window, "strike");
-    wait_for(&mut window, "Changed by the agent");
+    wait_for(&mut window, "Changed in attack");
     caught_up(&mut window, &folder);
     window.press("Keep");
     // A change of the person goes along with the next message, and is saved for it.
@@ -240,16 +240,30 @@ fn refuses_what_leads_out_and_asks_about_the_rest() {
     ));
     assert!(said(&window, "Refused wanted to run a command: ls -la"));
     tell(&mut window, "wonder");
-    wait_for(&mut window, "May it do this? Fetch example.org");
+    wait_for(&mut window, "Allow this? Fetch example.org");
     window.picture("chat-question");
-    window.press("Allow once");
+    window.press("Allow");
     wait_for(&mut window, "It was once.");
+    // A file that is not one of the two of the character, with its lines for who wants to see them.
+    tell(&mut window, "Do it");
+    wait_for(
+        &mut window,
+        "Allow this change? 22 lines in notes.md. Nothing outside this character.",
+    );
+    assert!(said(&window, "Wants to change notes.md") && !said(&window, "1. What the flame does"));
+    window.press("Show lines");
+    assert!(said(&window, "1. What the flame does"));
+    window.picture("chat-lines");
+    window.press("Hide lines");
+    window.press("Refuse");
+    wait_for(&mut window, "It was no.");
+    assert!(said(&window, "Changed notes.md not done"));
     // Asked about each time, once the person wants that. The agent starts anew and hears it.
     window.press("Agent: Claude Code");
     window.picture("chat-list");
     window.press("Commands: refused");
     tell(&mut window, "leave");
-    wait_for(&mut window, "May it run this command?");
+    wait_for(&mut window, "Allow this command?");
     assert!(said(&window, "ls -la"));
     window.press("Refuse");
     wait_for(&mut window, "Outside: no. Command: no.");
@@ -658,7 +672,7 @@ fn goes_on_with_an_earlier_conversation() {
     wait_for(&mut window, "I said this then.");
     // Without the line that the editor had added, and without taking old changes for new ones.
     assert!(window.harness.query_by_label("hello, nod twice").is_some());
-    assert!(said(&window, "Changed the drawing") && !said(&window, "Changed by the agent"));
+    assert!(said(&window, "Changed the drawing") && !said(&window, "Changed in"));
     tell(&mut window, "hello again");
     wait_for(&mut window, "Yes.");
     window.picture("chat-gone-on");
@@ -680,10 +694,9 @@ fn goes_on_with_an_earlier_conversation() {
     tell(&mut window, "pay");
     wait_for(
         &mut window,
-        "0.50 USD for the whole conversation so far, as Claude Code counts it",
+        "0.50 USD this chat. For the whole conversation so far, as Claude Code counts it",
     );
     // A new chat is a new one.
-    window.press("Agent: Claude Code");
     window.press("New chat");
     tell(&mut window, "hello, stranger");
     wait_for(&mut window, "Yes.");
@@ -723,6 +736,7 @@ fn chooses_a_model_and_remembers_it() {
     };
     window.press("Agent: Claude Code");
     wait_for(&mut window, "Model: Small 5");
+    window.key(Key::Escape);
     window.press("New chat");
     assert_eq!(chosen(&folder), ["small"]);
     // The next start sets it again, before the first message.
@@ -732,7 +746,6 @@ fn chooses_a_model_and_remembers_it() {
     let methods: Vec<Value> = heard(&folder).iter().map(|m| m["method"].clone()).collect();
     assert_eq!(methods.last().unwrap(), "session/prompt");
     // Also without a message, because the first one may cost the most.
-    window.press("Agent: Claude Code");
     window.press("New chat");
     window.press("Agent: Claude Code");
     window.press("Choose a model");
@@ -826,6 +839,73 @@ fn talks_to_the_official_library() {
     gone(&folder);
 }
 
+/// The window beside its preview, editor-look-2/1-pose-agent.png: Naga's attack, with everything that a chat can show.
+/// STAND_IN_SHEET is a sheet of `bonekit look`, with its words beside it as .txt.
+#[test]
+#[ignore = "only paints"]
+fn paints_the_window_of_the_preview() {
+    let home = std::env::temp_dir().join("bonekit-preview/characters");
+    let folder = home.join("naga");
+    std::fs::create_dir_all(&folder).unwrap();
+    let from = root().join("characters/naga");
+    std::fs::copy(from.join("drawing.svg"), folder.join("drawing.svg")).unwrap();
+    let text = std::fs::read_to_string(from.join("character.toml")).unwrap();
+    // Before the first message she bites, and afterwards only her attack on the ground has the flame.
+    let flame = |line: &str| {
+        let name = line.trim_start_matches('"');
+        ["jet", "sparks", "flare", "cinders"]
+            .iter()
+            .any(|f| name.starts_with(f))
+    };
+    let (mut before, mut after, mut section) = (String::new(), String::new(), "");
+    for line in text.lines() {
+        if line.starts_with('[') {
+            section = line;
+        }
+        let one = format!("{line}\n");
+        if !(flame(line) && section == "[attack_air]") {
+            after += &one;
+        }
+        if !flame(line) {
+            before += &one;
+        }
+    }
+    let before = before
+        .replacen("active = [0.23, 0.414]", "active = [0.20, 0.33]", 1)
+        .replacen(
+            "[0.21, -51.0, 0.4], [0.41, -51.0]",
+            "[0.21, -38.0, 0.4], [0.41, -38.0]",
+            1,
+        );
+    std::fs::write(folder.join("character.toml"), before).unwrap();
+    std::fs::write(home.join("after.toml"), after).unwrap();
+    let mut window = Window::sized(Some(folder.clone()), vec2(1600.0, 1000.0), 2.0);
+    let places = programs(&folder, &["codex-acp", "bonekit"]);
+    window.harness.state_mut().look_for_agents_in(places);
+    window.press("Pose");
+    window.press("attack");
+    tell(
+        &mut window,
+        "Make her ground attack breathe fire instead of biting. Keep it quick.",
+    );
+    wait_for(&mut window, "Changed in attack");
+    caught_up(&mut window, &folder);
+    tell(&mut window, "Do the same in the air.");
+    wait_for(&mut window, "Allow this change?");
+    // Nothing has the keyboard, as in the preview.
+    window.key(Key::Escape);
+    window.press("bone head");
+    window.harness.state_mut().seek(0.40);
+    window.run(3);
+    window.harness.hover_at(pos2(820.0, 300.0));
+    window.run(3);
+    window.settle();
+    window.picture("preview");
+    window.press("Show lines");
+    window.picture("preview-lines");
+    std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
+}
+
 /// For the report and the documents, with a real sheet of `bonekit look` in STAND_IN_SHEET.
 #[test]
 #[ignore = "only paints"]
@@ -858,7 +938,7 @@ fn paints_the_chat() {
             &mut window,
             "strike harder. Wind up further, and let the staff land a little sooner.",
         );
-        wait_for(&mut window, "Changed by the agent");
+        wait_for(&mut window, "Changed in attack");
         caught_up(&mut window, &folder);
         window.picture(name);
         window.press("Take back");

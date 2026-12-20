@@ -267,13 +267,13 @@ Cmd+S di Mac, Ctrl+S di sistem lain, atau tombol **Save**. Cmd+Z membatalkan sat
 
 Editor hanya mengubah angka yang Anda geser. Komentar, urutan, dan spasi di `character.toml` tetap seperti semula, jadi Anda bisa melanjutkan dengan tangan kapan saja, juga saat editornya terbuka. Bila program lain menyimpan file itu sementara ada perubahan Anda yang belum disimpan, editor bertanya versi mana yang dilanjutkan. Bila sistem menutup programnya sebelum Anda sempat menjawab, misalnya dengan Cmd+Q di Mac, perubahannya menunggu di `character.unsaved.toml` dan muncul lagi saat karakternya dibuka berikutnya.
 
-**To the game** meminta sebuah folder di proyek Godot Anda. Sejak itu setiap penyimpanan juga membangun karakternya ke sana, seperti `bonekit build hero -o mygame/characters`, dan editor Godot yang terbuka menampilkannya sendiri. Editor mengingat folder itu untuk setiap karakter.
+**Build for the game** meminta sebuah folder di proyek Godot Anda. Sejak itu setiap penyimpanan juga membangun karakternya ke sana, seperti `bonekit build hero -o mygame/characters`, dan editor Godot yang terbuka menampilkannya sendiri. Editor mengingat folder itu untuk setiap karakter.
 
 ### Berbicara dengan agent Anda
 
 ![Pukulan yang diubah oleh agent](../media/editor-chat.webp)
 
-Agent adalah program berisi AI yang bekerja untuk Anda, dengan akun Anda sendiri pada pembuatnya. Bila ada yang terpasang di komputer Anda, Anda bisa berbicara dengannya di sebelah kanan editor. Katakan apa yang harus berubah, lalu tekan Enter. Ia membaca karakternya, mengubah kedua file, melihat hasilnya, dan Anda langsung melihat setiap langkah dan setiap perubahan. Shift+Enter membuat baris baru.
+Agent adalah program berisi AI yang bekerja untuk Anda, dengan akun Anda sendiri pada pembuatnya. Bila ada yang terpasang di komputer Anda, Anda bisa berbicara dengannya di sebelah kanan editor. Tombol terakhir di bilah atas menyembunyikan panel ini dan menampilkannya lagi. Katakan apa yang harus berubah, lalu tekan Enter. Ia membaca karakternya, mengubah kedua file, melihat hasilnya, dan Anda langsung melihat setiap langkah dan setiap perubahan. Shift+Enter membuat baris baru.
 
 **Yang dibutuhkan.** Bonekit tidak membawa agent, tidak memasangnya, dan tidak meminta kata sandi. Editor menemukan yang sudah ada:
 
@@ -289,18 +289,19 @@ Claude Code, opencode, dan Codex sudah dicoba. Yang lain dijalankan seperti kata
 |---|---|
 | Tanda di atas kolom tulisan | Yang sedang dilihat dan dipegang: klip, anggota badan, detik. Ini ikut bersama pesan Anda sebagai satu baris, jadi "lengan ini" sudah cukup. Tekan untuk tidak menyertakannya |
 | *Looked at attack* | Agent melihat saat-saat ini. Tekan salah satu untuk melihatnya di panggung |
-| *Changed by the agent* | Yang berubah karena pesan Anda: lapisan mana di klip mana, sendi, bagian. Editor mengetahui lapisannya, bukan kunci satu per satu. *Before* menampilkan karakter seperti sebelumnya, *Take back* mengembalikan kedua file, *Keep* menutup kartunya |
+| *Changed in attack* | Yang berubah karena pesan Anda: di setiap lapisan nilai yang paling banyak bergeser, sebelum dan sesudahnya, dan apa yang baru. Bila beberapa klip berubah, klip dan lapisannya disebut. *Before* menampilkan karakter seperti sebelumnya, *Take back* mengembalikan kedua file, *Keep* menutup kartunya |
+| *Allow this?* | Agent mau melakukan sesuatu yang tidak boleh dilakukannya sendiri. *Show lines* menampilkan apa yang akan ditulisnya. Ia menunggu sampai Anda menjawab |
 | Tanda persegi | Menghentikan agent. Yang sudah diubahnya tetap ada, dan juga bisa dibatalkan |
-| Nama di atas | Agent lain, modelnya, obrolan baru, dan aturan untuk perintah |
+| Nama di atas | Agent lain, modelnya, dan aturan untuk perintah. Di sebelahnya ada percakapan Anda sebelumnya tentang karakter ini dan obrolan baru |
 
-**Gambar.** Jatuhkan ke jendelanya, tempelkan, atau tekan gambar bertanda tambah. "Saya mau membuat karakter ini" dengan sebuah sketsa juga bisa di layar awal. Satu pesan bisa membawa sampai empat gambar. Yang dibaca PNG, JPEG, dan WebP; simpan dulu foto HEIC sebagai JPEG.
+**Gambar.** Jatuhkan ke jendelanya, tempelkan, atau tekan gambar kecil di bawah kolom tulisan. "Saya mau membuat karakter ini" dengan sebuah sketsa juga bisa di layar awal. Satu pesan bisa membawa sampai empat gambar. Yang dibaca PNG, JPEG, dan WebP; simpan dulu foto HEIC sebagai JPEG.
 
 - Gambarnya dikecilkan sampai paling besar 1.568 px dan ditulis ulang, jadi tidak ada yang ikut dari kamera, misalnya lokasinya. Tekan gambarnya untuk melihat persis apa yang didapat agent. Gambarnya tidak ditaruh di folder karakter.
 - Hasilnya adalah karakter baru menurut gambar itu, dengan gaya Bonekit. Warna, proporsi, dan ciri-cirinya dipertahankan, goresan pena Anda tidak. Yang tidak jelas di gambar ditebak.
 - Ini tidak mengubah gambar jadi menjadi karakter. Untuk itu dibutuhkan SVG dengan bagian bernama, lihat [Aturan drawing.svg](#aturan-drawingsvg).
 - Karakter milik orang lain tetap milik orang itu, juga bila agent menggambarnya ulang.
 
-**Film.** Jatuhkan film `.mp4` atau `.mov`, atau tekan gambar papan klaket, lalu tulis misalnya "Saya mau rubah saya bergerak seperti ini, beri nama twirl". Filmnya tampil sebagai pita.
+**Film.** Jatuhkan film `.mp4` atau `.mov`, atau tekan gambar film di sebelahnya, lalu tulis misalnya "Saya mau rubah saya bergerak seperti ini, beri nama twirl". Filmnya tampil sebagai pita.
 
 ![Film dengan bagian yang ikut dikirim](../media/editor-film.webp)
 
@@ -335,7 +336,7 @@ Tidak semua agent bertanya sebelum melakukan sesuatu. Claude Code, opencode, dan
 
 Anda juga bisa bekerja dengan agent yang berjalan di tempat lain, di terminal atau di aplikasi.
 
-**Tunjuk sesuatu.** Tekan **Copy for the agent**, atau Shift+Cmd+C di Mac dan Ctrl+Shift+C di sistem lain. Satu baris tentang yang sedang dilihat dan dipegang masuk ke papan klip. Tempelkan di obrolan agent mana pun, lalu katakan apa yang Anda mau:
+**Tunjuk sesuatu.** Tekan **Copy for agent**, atau Shift+Cmd+C di Mac dan Ctrl+Shift+C di sistem lain. Satu baris tentang yang sedang dilihat dan dipegang masuk ke papan klip. Tempelkan di obrolan agent mana pun, lalu katakan apa yang Anda mau:
 
 ```
 hero, [attack] at 0.22 s, bone an_l: -62 degrees, character.toml line 214

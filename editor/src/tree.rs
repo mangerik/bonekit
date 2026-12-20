@@ -7,10 +7,10 @@ use eframe::egui::{Align2, Id, Rect, ScrollArea, Sense, Ui, UiBuilder, pos2, vec
 
 use crate::agent::Changes;
 use crate::icons::icon;
-use crate::look::{self, BRIGHT, FAINT, GOLD, GOLDEN, MEDIUM, RAISED, SOFT, TEXT};
+use crate::look::{self, BRIGHT, GOLD, HOVER, MEDIUM, MUTED, RAISED, SIZE, SMALL, SOFT, TEXT};
 
-const ROW: f32 = 22.0;
-const STEP: f32 = 13.0;
+const ROW: f32 = look::ROW;
+const STEP: f32 = 14.0;
 
 /// What a bone does by itself.
 #[derive(Clone, Copy, PartialEq)]
@@ -148,7 +148,7 @@ impl Tree {
             focus = Some(response);
         }
         if on || light {
-            p.rect_filled(r, 0.0, if on { GOLDEN } else { RAISED });
+            p.rect_filled(r, 0.0, if on { HOVER } else { RAISED });
         }
         let y = r.center().y;
         let inner = children(c, i).count();
@@ -162,7 +162,7 @@ impl Tree {
             } else {
                 "chevron-right"
             };
-            let color = if response.hovered() { BRIGHT } else { FAINT };
+            let color = if response.hovered() { BRIGHT } else { MUTED };
             icon(p, place.center(), picture, 12.0, color);
             look::focus(p, &response, place, 3.0);
             if response.clicked() {
@@ -177,11 +177,11 @@ impl Tree {
             Own::Swings => "waves",
             Own::Steps => "footprints",
         };
-        let color = if on { GOLD } else { FAINT };
+        let color = if on { GOLD } else { MUTED };
         icon(p, pos2(x + 6.0, y), picture, 12.0, color);
         let weight = if on { MEDIUM } else { TEXT };
         let at = pos2(x + 17.0, y);
-        let end = look::text(p, at, Align2::LEFT_CENTER, name, weight, 12.0, BRIGHT);
+        let end = look::text(p, at, Align2::LEFT_CENTER, name, weight, SIZE, BRIGHT);
         let mut right = r.right() - 10.0;
         let news = wishes.news;
         let moved = news.clips.get(wishes.clip).is_some_and(|layers| {
@@ -208,8 +208,8 @@ impl Tree {
                 Align2::RIGHT_CENTER,
                 &says,
                 TEXT,
-                11.0,
-                if on { SOFT } else { FAINT },
+                SMALL,
+                if on { SOFT } else { MUTED },
             );
         }
         if let Some(response) = focus {
