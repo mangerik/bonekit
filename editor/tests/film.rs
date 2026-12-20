@@ -169,77 +169,78 @@ fn films_the_agent_at_work() {
     let _ = std::fs::remove_dir_all(top);
 }
 
-/// One film of a recorded run, see `replay` in examples/stand_in.rs for the form of the record.
-struct Run {
-    window: Window,
-    into: std::process::ChildStdin,
-    /// What the camera has to know, one line for each picture.
-    notes: std::fs::File,
-    rate: f64,
-    frames: u32,
-    hand: Option<Pos2>,
-    /// Over a field for words.
-    beam: bool,
-    presses: bool,
+/// What happens in the film of a recorded run, and in which second of the film.
+#[derive(Clone, PartialEq, Debug)]
+enum Act {
+    /// The hand arrives there.
+    To(Pos2),
+    /// It presses what has this label. `false` means that it does not let go on it, so nothing but the look of it changes.
+    Press(String, bool),
+    /// It begins to write the request, with about so many seconds for each letter.
+    Type(f64),
+    /// The next picture comes into the message.
+    Drop,
+    /// The next write of the agent lands in the files.
+    Write,
+    /// The last thing that was recorded has happened.
+    Done,
+    End,
 }
 
-impl Run {
-    fn picture(&mut self) {
-        self.window.run(1);
-        let picture = self.window.harness.render().unwrap();
-        self.into.write_all(&picture).unwrap();
-        let app = self.window.harness.state();
-        let pointers = app.agent_pointers().iter();
-        let pointers: Vec<Value> = pointers
-            .map(|(at, _, says)| json!([at.x, at.y, says]))
-            .collect();
-        let hand = self
-            .hand
-            .map(|h| json!([h.x, h.y, self.beam, self.presses]));
-        let second = f64::from(self.frames) / self.rate;
-        let note =
-            json!({ "t": second, "pointers": pointers, "hand": hand, "shows": app.agent_shows() });
-        writeln!(self.notes, "{note}").unwrap();
-        self.frames += 1;
-    }
+/// Line by line: a second and what happens then.
+fn acts(plan: &str) -> Vec<(f64, Act)> {
+    let one = |line: &str| {
+        let (second, what) = line.split_once(' ').unwrap();
+        let (verb, rest) = what.split_once(' ').unwrap_or((what, ""));
+        let act = match verb {
+            "to" => {
+                let (x, y) = rest.split_once(' ').unwrap();
+                Act::To(pos2(x.parse().unwrap(), y.parse().unwrap()))
+            }
+            "press" => Act::Press(rest.into(), true),
+            "touch" => Act::Press(rest.into(), false),
+            "type" => Act::Type(rest.parse().unwrap()),
+            "drop" => Act::Drop,
+            "write" => Act::Write,
+            "done" => Act::Done,
+            "end" => Act::End,
+            _ => panic!("{line}"),
+        };
+        (second.parse().unwrap(), act)
+    };
+    let lines = plan.lines().map(str::trim);
+    lines
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(one)
+        .collect()
+}
 
-    fn stay(&mut self, seconds: f64) {
-        for _ in 0..(seconds * self.rate).round() as u32 {
-            self.picture();
-        }
-    }
+/// Where the hand presses something: a little beside its middle, so that one can still read it.
+fn tip(area: egui::Rect) -> Pos2 {
+    area.center() + area.size() * vec2(0.2, 0.18)
+}
 
-    /// The hand goes there softly, on a slight bow.
-    fn go(&mut self, to: Pos2, seconds: f64) {
-        let from = self.hand.unwrap_or(to);
-        let count = (seconds * self.rate).round() as u32;
-        let side = (to - from).rot90() * 0.08;
-        for n in 1..=count {
-            let t = n as f32 / count as f32;
-            let soft = t * t * t * (t * (6.0 * t - 15.0) + 10.0);
-            let at = from + (to - from) * soft + side * (4.0 * soft * (1.0 - soft));
-            self.hand = Some(at);
-            self.window.harness.hover_at(at);
-            self.picture();
-        }
+/// Which second of the run it is in a second of the film. `known` are seconds of the film with those of the run. After
+/// each of them time passes as it did, while there is something to see, and then races softly to the next one.
+fn raced(known: &[(f64, f64)], now: f64) -> f64 {
+    let next = known.iter().position(|k| k.0 > now);
+    let Some(next) = next.filter(|n| *n > 0) else {
+        return known[if next.is_some() { 0 } else { known.len() - 1 }].1;
+    };
+    let ((from, begin), (to, end)) = (known[next - 1], known[next]);
+    let calm = if next == 1 { 0.3 } else { 0.55 * (to - from) };
+    let calm = calm.min(end - begin);
+    if now - from <= calm {
+        return begin + now - from;
     }
+    let t = (now - from - calm) / (to - from - calm);
+    begin + calm + (end - begin - calm) * t * t * (3.0 - 2.0 * t)
+}
 
-    fn press(&mut self, name: &str, seconds: f64) {
-        self.beam = false;
-        let to = self.window.harness.get_by_label(name).rect().center();
-        self.go(to, seconds);
-        self.stay(0.12);
-        self.window.harness.drag_at(to);
-        self.presses = true;
-        self.stay(0.1);
-        self.window.harness.event(Event::PointerButton {
-            pos: to,
-            button: egui::PointerButton::Primary,
-            pressed: false,
-            modifiers: egui::Modifiers::NONE,
-        });
-        self.presses = false;
-    }
+/// How far a hand has come: it begins softly, and slows down for a long time before it arrives.
+fn reach(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0).powf(0.8);
+    t * t * t * (t * (6.0 * t - 15.0) + 10.0)
 }
 
 /// Seconds before each letter, as hands write: a little longer after a word and more after a sentence. The same each time.
@@ -265,19 +266,30 @@ fn rhythm(words: &str, each: f64) -> Vec<f64> {
 /// of the files comes as it came. Only the time in which nothing is shown passes faster.
 ///
 /// BONEKIT_FILM is the film to make, and gets a file with the ending `.notes` beside it for the camera. BONEKIT_FILM_RECORD
-/// is the record, BONEKIT_FILM_PICTURES the pictures that went along, one in each line. BONEKIT_FILM_FASTER is how much
-/// faster the waiting passes, BONEKIT_FILM_EACH for how many seconds each write is seen at least before the next one comes
-/// and the editor hurries, BONEKIT_FILM_SCALE how many pixels a point of the window gets, and BONEKIT_FILM_PLAYS the
-/// clips that the person looks at in the end, each with its seconds.
+/// is the record, BONEKIT_FILM_PICTURES the pictures that go along, one in each line, and BONEKIT_FILM_SCALE how many
+/// pixels a point of the window gets. BONEKIT_FILM_PLAN is a file that says when things happen, see `Act`:
+///
+/// ```text
+/// 0 to 900 520
+/// 1.5 press Who is it?
+/// 2 type 0.043
+/// 9 touch Picture
+/// 9.3 drop
+/// 11 press Make it
+/// 14 write
+/// 20 done
+/// 22 press wave
+/// 24 end
+/// ```
 #[test]
 #[ignore = "only paints, and needs ffmpeg and a record"]
 fn films_a_recorded_run() {
     let given = |name: &str| std::env::var(format!("BONEKIT_FILM{name}")).ok();
     let film = PathBuf::from(given("").expect("the film to make"));
     let record = PathBuf::from(given("_RECORD").expect("the record"));
-    let number = |name: &str, usual: f64| given(name).map_or(usual, |n| n.parse().unwrap());
-    let (faster, each) = (number("_FASTER", 20.0), number("_EACH", 2.5));
-    let scale = number("_SCALE", 2.0);
+    let scale: f64 = given("_SCALE").map_or(2.0, |n| n.parse().unwrap());
+    let plan = std::fs::read_to_string(given("_PLAN").expect("the plan")).unwrap();
+    let plan = acts(&plan);
     let rate = 60;
     let lines: Vec<Value> = std::fs::read_to_string(&record)
         .unwrap()
@@ -290,22 +302,36 @@ fn films_a_recorded_run() {
     let sent = lines.iter().find(prompt).expect("something was said");
     let said = sent["to"]["params"]["prompt"][0]["text"].as_str().unwrap();
     // The line in brackets comes from the editor.
-    let (words, about) = said.split_once("\n\n[").unwrap();
-    let mascot = about.contains("a mascot");
-    // The first states are those of the template, and come with the press.
+    let (words, _) = said.split_once("\n\n[").unwrap();
     let begins = sent["t"].as_f64().unwrap();
-    let writes: Vec<f64> = lines
-        .iter()
-        .filter(|l| l["file"].is_string())
-        .map(|l| l["t"].as_f64().unwrap())
-        .filter(|t| *t > begins)
-        .collect();
+    // The first states are those of the template, and come with the press. Both files of one write count as one.
+    let mut writes: Vec<f64> = vec![];
+    for line in lines.iter().filter(|l| l["file"].is_string()) {
+        let second = line["t"].as_f64().unwrap();
+        if second > begins && writes.last().is_none_or(|w| second > w + 0.5) {
+            writes.push(second);
+        }
+    }
     let end = lines.last().unwrap()["t"].as_f64().unwrap();
+    // When the film knows what second of the run it is.
+    let mut known: Vec<(f64, f64)> = vec![];
+    let mut left = writes.iter();
+    for (second, act) in &plan {
+        match act {
+            Act::Press(label, true) if label == "Make it" => known.push((*second, begins)),
+            // Both files are there.
+            Act::Write => known.push((*second, left.next().expect("one write") + 0.1)),
+            Act::Done => known.push((*second, end)),
+            _ => {}
+        }
+    }
+    assert!(left.next().is_none(), "the plan has all {}", writes.len());
 
     let top = std::env::temp_dir().join(format!("bonekit-film-{}", std::process::id()));
     let home = top.join("my-page/characters");
     std::fs::create_dir_all(home.join("go")).unwrap();
     std::fs::copy(&record, home.join("go/record.jsonl")).unwrap();
+    std::fs::write(home.join("go/clock"), format!("{begins}\n")).unwrap();
     let size = vec2(1600.0, 900.0);
     let mut window = Window::sized(Some(home.clone()), size, scale as f32);
     let agents = programs(&home, &["codex-acp", "bonekit"]);
@@ -317,120 +343,133 @@ fn films_a_recorded_run() {
     let blink = |style: &mut egui::Style| style.visuals.text_cursor.blink = true;
     window.harness.ctx.all_styles_mut(blink);
     window.run(3);
-    if mascot {
-        window.press("A mascot");
-    }
-    window.harness.get_by_label("Who is it?").click();
-    window.run(30);
     let pixels = [size.x, size.y].map(|n| (n * scale as f32) as usize);
     let mut ffmpeg = ffmpeg(&film, "rgba", pixels, rate, false);
-    let notes = std::fs::File::create(film.with_extension("notes")).unwrap();
-    let mut run = Run {
-        into: ffmpeg.stdin.take().unwrap(),
-        window,
-        notes,
-        rate: f64::from(rate),
-        frames: 0,
-        hand: Some(pos2(560.0, 150.0)),
-        beam: true,
-        presses: false,
-    };
-    run.window.harness.hover_at(pos2(560.0, 150.0));
-    run.stay(0.6);
-    let mut due = f64::from(run.frames);
-    for (letter, rest) in words.chars().zip(rhythm(words, 0.043)) {
-        due += rest * run.rate;
-        while f64::from(run.frames) < due {
-            run.picture();
-        }
-        run.window.harness.event(Event::Text(letter.into()));
-    }
-    run.stay(0.5);
+    let mut into = ffmpeg.stdin.take().unwrap();
+    let mut notes = std::fs::File::create(film.with_extension("notes")).unwrap();
+
+    let moves = |act: &Act| matches!(act, Act::To(_) | Act::Press(..));
     let pictures = given("_PICTURES").unwrap_or_default();
-    for (n, picture) in pictures.lines().enumerate() {
-        drop_files(&mut run.window, &[Path::new(picture)]);
-        let count = |run: &Run| {
-            let all = run
-                .window
-                .harness
-                .query_all_by_label_contains(", Picture, ");
-            all.count()
-        };
-        while count(&run) <= n {
-            run.window.run(1);
-            std::thread::sleep(std::time::Duration::from_millis(5));
+    let mut pictures = pictures.lines();
+    let mut letters: std::collections::VecDeque<(f64, char)> = Default::default();
+    let mut hand = pos2(0.0, 0.0);
+    let (mut from, mut begun, mut free) = (hand, None, 0.0);
+    // What is held, until when, and whether it is let go on it.
+    let mut held: Option<(Pos2, f64, bool)> = None;
+    let (mut next, mut frame) = (0, 0u32);
+    while plan[next].1 != Act::End || f64::from(frame) < plan[next].0 * f64::from(rate) {
+        let now = f64::from(frame) / f64::from(rate);
+        let mut pressed = None;
+        if let Some((at, _, lets)) = held.take_if(|h| h.1 <= now) {
+            let at = if lets { at } else { pos2(2.0, 2.0) };
+            if !lets {
+                // Away from it first, or it is a click all the same.
+                window.harness.event(Event::PointerMoved(at));
+            }
+            window.harness.event(Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: egui::Modifiers::NONE,
+            });
         }
-        run.stay(0.18);
-    }
-    run.stay(0.3);
-    std::fs::write(home.join("go/clock"), format!("{begins}\n")).unwrap();
-    run.press("Make it", 0.75);
-    let rests = pos2(1410.0, 826.0);
-    let left = run.hand.unwrap();
-    let (mut real, mut next, mut since, mut away) = (begins, 0, 0.0, 0);
-    loop {
-        // The hand goes out of the way and then rests.
-        if away < 70 {
-            away += 1;
-            let t = away as f32 / 70.0;
-            let at = left + (rests - left) * (t * t * (3.0 - 2.0 * t));
-            run.hand = Some(at);
-            run.window.harness.hover_at(at);
-        }
-        run.picture();
-        since += 1.0 / run.rate;
-        let shows = run.window.harness.state().agent_shows();
-        // The moment after a write passes as it did, and the waiting for the next one faster.
-        let quick = ((since - 0.4) / 0.3).clamp(0.0, 1.0);
-        let mut new = real + (1.0 + (faster - 1.0) * quick) / run.rate;
-        // Never past a write before the last one was in view for long enough, or is shown to its end.
-        if let Some(write) = writes.get(next).filter(|w| **w <= new) {
-            if since >= each || !shows && since > 0.5 {
-                new = *write;
-                next += writes[next..]
-                    .iter()
-                    .take_while(|w| **w < write + 0.5)
-                    .count();
-                since = 0.0;
-            } else {
-                new = real.max(write - 0.002);
+        // The hand is on its way to the next place.
+        let goal = plan[next..].iter().find(|p| moves(&p.1));
+        if let Some((arrives, act)) = goal.filter(|_| held.is_none()) {
+            let starts = (arrives - 0.85).max(free);
+            if now >= starts {
+                let to = match act {
+                    Act::Press(label, _) => tip(window.harness.get_by_label(label).rect()),
+                    Act::To(to) => *to,
+                    _ => unreachable!(),
+                };
+                if begun != Some(*arrives) {
+                    (from, begun) = (hand, Some(*arrives));
+                }
+                let t = reach(((now - starts) / (arrives - starts).max(1e-3)) as f32);
+                let side = (to - from).rot90() * 0.09;
+                hand = from + (to - from) * t + side * (4.0 * t * (1.0 - t));
+                window.harness.hover_at(hand);
             }
         }
-        real = new.min(end);
+        while plan[next].0 <= now && plan[next].1 != Act::End {
+            match &plan[next].1 {
+                Act::To(to) => (hand, free) = (*to, now),
+                Act::Press(label, lets) => {
+                    let area = window.harness.get_by_label(label).rect();
+                    hand = tip(area);
+                    window.harness.hover_at(hand);
+                    window.harness.drag_at(hand);
+                    held = Some((hand, now + 0.12, *lets));
+                    free = now + 0.16;
+                    pressed = Some([area.left(), area.top(), area.right(), area.bottom()]);
+                }
+                Act::Type(each) => {
+                    let mut due = now;
+                    for (letter, rest) in words.chars().zip(rhythm(words, *each)) {
+                        due += rest;
+                        letters.push_back((due, letter));
+                    }
+                }
+                Act::Drop => {
+                    let all = |window: &Window| {
+                        let all = window.harness.query_all_by_label_contains(", Picture, ");
+                        all.count()
+                    };
+                    let before = all(&window);
+                    drop_files(
+                        &mut window,
+                        &[Path::new(pictures.next().expect("a picture"))],
+                    );
+                    while all(&window) == before {
+                        window.run(1);
+                        std::thread::sleep(std::time::Duration::from_millis(5));
+                    }
+                }
+                Act::Write | Act::Done | Act::End => {}
+            }
+            next += 1;
+        }
+        while let Some((_, letter)) = letters.pop_front_if(|l| l.0 <= now) {
+            window.harness.event(Event::Text(letter.into()));
+        }
+        let real = raced(&known, now);
         std::fs::write(home.join("go/clock.new"), format!("{real}\n")).unwrap();
         std::fs::rename(home.join("go/clock.new"), home.join("go/clock")).unwrap();
         let seconds = (real - begins) as u64;
-        run.window.harness.state_mut().set_agent_seconds(seconds);
-        if real >= end && !shows && !run.window.harness.state().agent_works() {
-            break;
-        }
+        window.harness.state_mut().set_agent_seconds(seconds);
+        window.run(1);
+        into.write_all(&window.harness.render().unwrap()).unwrap();
+
+        let app = window.harness.state();
+        let pointers = app.agent_pointers().iter();
+        let pointers: Vec<Value> = pointers
+            .map(|(at, _, says)| json!([at.x, at.y, says]))
+            .collect();
+        let output = &window.harness.output().platform_output;
+        let beam = output.cursor_icon == egui::CursorIcon::Text;
+        let caret = output.ime.map(|i| i.cursor_rect.center());
+        let note = json!({
+            "t": now,
+            "run": real - begins,
+            "pointers": pointers,
+            "hand": [hand.x, hand.y, beam, held.is_some()],
+            "caret": caret.map(|c| [c.x, c.y]),
+            "pressed": pressed,
+            "shows": app.agent_shows(),
+        });
+        writeln!(notes, "{note}").unwrap();
+        frame += 1;
     }
-    let worked = f64::from(run.frames) / run.rate;
-    run.stay(0.9);
-    for play in given("_PLAYS").unwrap_or_default().split_whitespace() {
-        let (clip, seconds) = play.split_once('=').unwrap();
-        run.press(clip, 0.55);
-        run.stay(seconds.parse().unwrap());
-    }
-    println!(
-        "{} pictures, the agent had finished at {worked:.1} s",
-        run.frames
-    );
-    println!(
-        "{} states of files after the first, {:.0} s",
-        writes.len(),
-        end - begins
-    );
-    for label in ["Moves", "Say what should change"] {
-        let some = run.window.harness.query_all_by_label_contains(label).next();
-        println!("{label}: {:?}", some.map(|n| n.rect()));
-    }
+    assert!(!window.harness.state().agent_works(), "it is done");
+    println!("{frame} pictures, the run took {:.0} s", end - begins);
     let kept = ["drawing.svg", "character.toml"].map(|f| {
         let state = |l: &&Value| l["file"] == f;
         let last = lines.iter().rev().find(state).unwrap()["text"].as_str();
         std::fs::read_to_string(home.join(&name).join(f)).unwrap() == last.unwrap()
     });
-    drop(run);
+    drop(into);
+    drop(window);
     assert!(ffmpeg.wait().unwrap().success());
     assert_eq!(kept, [true; 2], "the files end as they did then");
     let _ = std::fs::remove_dir_all(top);
@@ -761,6 +800,33 @@ fn a_record_is_played_again() {
     assert!(there(&window, "Slower now."));
     drop(window);
     let _ = std::fs::remove_dir_all(top);
+}
+
+/// The run passes as it did after each write, races to the next one, and is never ahead of it.
+#[test]
+fn only_the_waiting_races() {
+    let plan =
+        acts("# a plan\n0 to 5 6\n1 press Make it\n\n2 touch Picture\n3 type 0.04\n4 write\n9 end");
+    let press = |label: &str, lets| Act::Press(label.into(), lets);
+    let all: Vec<Act> = plan.iter().map(|p| p.1.clone()).collect();
+    let typed = Act::Type(0.04);
+    let first = [Act::To(pos2(5.0, 6.0)), press("Make it", true)];
+    let last = [press("Picture", false), typed, Act::Write, Act::End];
+    assert_eq!(all, [&first[..], &last[..]].concat());
+    let known = [(1.0, 4.0), (4.0, 144.0), (8.0, 270.0), (10.0, 271.0)];
+    assert_eq!(
+        [0.0, 1.0, 11.0].map(|s| raced(&known, s)),
+        [4.0, 4.0, 271.0]
+    );
+    assert!(
+        (raced(&known, 5.0) - 145.0).abs() < 1e-9,
+        "a second is a second"
+    );
+    let all: Vec<f64> = (0..1200)
+        .map(|n| raced(&known, f64::from(n) / 100.0))
+        .collect();
+    assert!(all.array_windows().all(|[a, b]| a <= b));
+    assert!((399..401).any(|n| all[n] > 143.9 && all[n] <= 144.0));
 }
 
 #[test]
