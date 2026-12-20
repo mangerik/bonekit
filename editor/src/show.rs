@@ -19,7 +19,7 @@ use crate::earth::Ruler;
 use crate::joints;
 use crate::look;
 use crate::paint::Wipe;
-use crate::pointer::{self, Pointer, Side};
+use crate::pointer::{self, Pointer, Ripple, Side};
 use crate::stage::{self, Place};
 
 /// All of one write is in the picture after so many seconds, however much it is.
@@ -46,6 +46,12 @@ const ROUND: f64 = 0.12;
 const ROUND_TAG: f64 = 0.135;
 /// What has gone is wiped away while the first lines are drawn already.
 const AWAY: f64 = 1.3;
+/// A ring where a pointer has touched something stays so long.
+const RIPPLE: f64 = 0.6;
+/// The trail of a pointer reaches so far back. It is seen from about this speed on, in points per second.
+const TRAIL: f64 = 0.06;
+const FAST: f32 = 450.0;
+const LONG: f32 = 64.0;
 
 /// What is drawn by itself.
 #[derive(Clone, PartialEq, Debug)]
@@ -192,6 +198,8 @@ struct Set {
     /// There was one at this second before.
     known: bool,
     when: f64,
+    /// Of the pointer that sets it.
+    tint: usize,
 }
 
 /// What the agent has set in one layer of the timeline.
@@ -420,6 +428,8 @@ pub struct Show {
     away: bool,
     /// Rows that have their mark.
     marked: HashSet<Row>,
+    /// The system asks for less motion: the pointers are as they were before they sprang, rippled and left a trail.
+    pub calm: bool,
 }
 
 /// From 0 to 1 with a soft start and a soft arrival.
@@ -523,7 +533,10 @@ impl Show {
 
     /// For another character.
     pub fn leave(&mut self) {
-        *self = Show::default();
+        *self = Show {
+            calm: self.calm,
+            ..Show::default()
+        };
     }
 
     /// What the agent does now, in a few words. None if none is at work and nothing that it did is still to come.
@@ -960,6 +973,7 @@ impl Show {
                     second: *t,
                     known: there(*t).is_some(),
                     when: f64::INFINITY,
+                    tint: 0,
                 });
                 let lane = Lane {
                     layer: name.clone(),
@@ -1255,6 +1269,24 @@ impl Show {
                 continue;
             }
             let main = i == 0;
+            let lively = !self.calm;
+            // A spring: it comes small, goes a little beyond its size and settles. It shrinks when it leaves.
+            let age = now - born;
+            let spring = (-13.0 * age).exp() * (17.0 * age).cos();
+            let shrink = ease((now - hand.leaves) / 0.2);
+            let leg = hand.legs.iter().rposition(|l| l.start <= now).unwrap_or(0);
+            let breath = resting(hand, leg, now) * (std::f64::consts::TAU * now / 2.3).sin();
+            let (pop, size) = match lively {
+                true => (
+                    (1.0 - 0.55 * spring) * (1.0 - 0.4 * shrink),
+                    (1.0 - 0.3 * spring) * (1.0 - 0.25 * shrink) * (1.0 + 0.06 * breath),
+                ),
+                false => (1.0, 1.0),
+            };
+            let trail = match lively {
+                true => trail(&self.places, hand, now),
+                false => (vec![], 0.0),
+            };
             out.push(Pointer {
                 tip: smooth(&self.places, hand, now, ROUND),
                 hangs: smooth(&self.places, hand, now, ROUND_TAG),
@@ -1265,11 +1297,80 @@ impl Show {
                 before: hand.said.2.clone(),
                 new: ease((now - hand.said.1) / 0.22) as f32,
                 tint: hand.tint,
+                pop: pop as f32,
+                size: size as f32,
+                trail,
             });
         }
         out.reverse();
         out
     }
+
+    /// Rings where a pointer has just touched a part or a bone, or set a key, in its own colour.
+    pub fn ripples(&self) -> Vec<Ripple> {
+        let now = self.clock;
+        let mut out = vec![];
+        if self.calm {
+            return out;
+        }
+        let places = &self.places;
+        let mut add = |when: f64, tint: usize, at: &dyn Fn() -> Pos2| {
+            let age = now - when;
+            if (0.0..RIPPLE).contains(&age) {
+                let age = (age / RIPPLE) as f32;
+                out.push(Ripple {
+                    at: at(),
+                    age,
+                    tint,
+                });
+            }
+        };
+        for hand in &self.hands {
+            for leg in &hand.legs {
+                // The tip is rounded over some time, so it arrives a little later than its way says.
+                match &leg.way {
+                    Way::Trace(i) => {
+                        let spot = Spot::Ring(*i);
+                        add(leg.start + ROUND / 2.0, hand.tint, &|| places.find(&spot));
+                    }
+                    Way::Glide(spot @ (Spot::Bone(_) | Spot::Point(_)), _) => {
+                        add(leg.end + ROUND / 2.0, hand.tint, &|| places.find(spot));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        for key in self.scene.iter().flat_map(|s| &s.keys) {
+            let spot = || places.find(&Spot::Key(key.layer.clone(), key.second));
+            add(key.when, key.tint, &spot);
+        }
+        out
+    }
+}
+
+/// Where the tip was a moment ago, while it goes a long way, and how much of that is seen: nothing while it is slow.
+fn trail(places: &Places, hand: &Hand, now: f64) -> (Vec<Pos2>, f32) {
+    // While it draws, rests, or goes down a list it leaves nothing. What it has just left behind fades with its speed.
+    let back = now - TRAIL - ROUND;
+    let goes = hand.legs.iter().any(|l| {
+        matches!(l.way, Way::Glide(..) | Way::Round(_)) && l.start <= now && l.end >= back
+    });
+    if !goes {
+        return (vec![], 0.0);
+    }
+    const PARTS: usize = 5;
+    let line: Vec<Pos2> = (0..=PARTS)
+        .map(|j| smooth(places, hand, now - TRAIL * j as f64 / PARTS as f64, ROUND))
+        .collect();
+    let speed = length(&line) / TRAIL as f32;
+    let much = ((speed - FAST) / 900.0).clamp(0.0, 1.0);
+    let much = much * much * (3.0 - 2.0 * much);
+    if much <= 0.0 {
+        return (vec![], 0.0);
+    }
+    // Never longer than a few arrows.
+    let all = length(&line);
+    (cut(&line, (LONG / all).min(1.0)), much)
 }
 
 /// One thing for one pointer.
@@ -1406,6 +1507,7 @@ impl Job {
                 for lane in &mut lanes {
                     for key in &mut lane.keys {
                         key.when = passes(key.second);
+                        key.tint = hand.tint;
                     }
                 }
                 for lane in lanes {
@@ -1772,15 +1874,20 @@ fn at(places: &Places, hand: &Hand, t: f64) -> Pos2 {
     here + sway(hand, i, t)
 }
 
-/// While it rests it moves a little and slowly, so that one sees that the agent is still at work.
-fn sway(hand: &Hand, i: usize, t: f64) -> Vec2 {
+/// How much it rests at a second, from 0 to 1: it settles slowly and is off again at once.
+fn resting(hand: &Hand, i: usize, t: f64) -> f64 {
     let calm = |leg: &Leg| match leg.way {
         Way::Rest => {
             ease((t.min(leg.end) - leg.start - 0.2) / 1.4) * (1.0 - ease((t - leg.end) / 0.5))
         }
         _ => 0.0,
     };
-    let much = calm(&hand.legs[i]) + if i > 0 { calm(&hand.legs[i - 1]) } else { 0.0 };
+    calm(&hand.legs[i]) + if i > 0 { calm(&hand.legs[i - 1]) } else { 0.0 }
+}
+
+/// While it rests it moves a little and slowly, so that one sees that the agent is still at work.
+fn sway(hand: &Hand, i: usize, t: f64) -> Vec2 {
+    let much = resting(hand, i, t);
     let turn = |long: f64, shift: f64| (std::f64::consts::TAU * t / long + shift).sin();
     vec2(3.4 * turn(4.3, 0.0) as f32, 2.6 * turn(3.1, 0.9) as f32) * much as f32
 }
@@ -1944,6 +2051,140 @@ mod tests {
         );
         let row = slow.iter().any(|at| at.distance(pos2(230.0, 120.0)) < 1.0);
         assert!(row, "it was at the row of the clip that was looked at");
+    }
+
+    /// The clock of a show, picture by picture at 60 a second, and what is asked at each.
+    fn watch<T>(show: &mut Show, seconds: f64, mut ask: impl FnMut(&mut Show) -> T) -> Vec<T> {
+        let pictures = (seconds * 60.0) as usize;
+        (0..pictures)
+            .map(|_| {
+                show.pass(1.0 / 60.0);
+                ask(show)
+            })
+            .collect()
+    }
+
+    /// A pointer that goes a long way to a bone, and rests there.
+    fn to_a_bone(calm: bool) -> Show {
+        let mut show = Show {
+            places: places(),
+            calm,
+            ..Show::default()
+        };
+        show.places.bones = vec![pos2(1100.0, 600.0)];
+        let mut hand = Hand::new(0.0, Spot::At(pos2(300.0, 100.0)), 2);
+        hand.then(
+            0.0,
+            0.8,
+            Way::Glide(Spot::Bone(0), 30.0),
+            Some("moves arm".into()),
+        );
+        hand.rest(0.8);
+        show.hands.push(hand);
+        show
+    }
+
+    #[test]
+    fn a_tag_springs_in_and_shrinks_away() {
+        let mut show = Show {
+            places: places(),
+            ..Show::default()
+        };
+        show.follow(Some(("Agent".into(), "thinks".into())));
+        let pop = |show: &mut Show| show.pointers().first().map(|p| p.pop);
+        let coming = watch(&mut show, 1.0, pop);
+        let coming: Vec<f32> = coming.into_iter().flatten().collect();
+        assert!(coming[0] < 0.6, "it begins small: {}", coming[0]);
+        let most = coming.iter().copied().fold(0.0, f32::max);
+        assert!(
+            most > 1.02 && most < 1.1,
+            "it goes a little beyond its size: {most}"
+        );
+        assert!((coming.last().unwrap() - 1.0).abs() < 0.01, "and settles");
+        show.follow(None);
+        let going: Vec<f32> = watch(&mut show, 1.5, pop).into_iter().flatten().collect();
+        assert!(going.last().unwrap() < &0.8, "it shrinks before it is gone");
+        assert!(show.pointers().is_empty());
+
+        // Where the system asks for less motion, it only fades, as it did before.
+        let mut show = Show {
+            places: places(),
+            calm: true,
+            ..Show::default()
+        };
+        show.follow(Some(("Agent".into(), "thinks".into())));
+        let all = watch(&mut show, 1.0, |s| {
+            s.pointers().first().map(|p| (p.pop, p.size))
+        });
+        assert!(all.into_iter().flatten().all(|p| p == (1.0, 1.0)));
+    }
+
+    #[test]
+    fn a_ring_where_it_touches_a_bone() {
+        let mut show = to_a_bone(false);
+        let rings = watch(&mut show, 2.0, |s| s.ripples());
+        let at = |i: usize| &rings[i];
+        // It arrives at 0.8 s, and the tip at 0.86 s.
+        assert!((0..50).all(|i| at(i).is_empty()), "none before it is there");
+        let first = rings.iter().position(|r| !r.is_empty()).unwrap();
+        assert!((51..=53).contains(&first), "it begins at picture {first}");
+        let ring = &at(first)[0];
+        assert_eq!((ring.at, ring.tint), (pos2(1100.0, 600.0), 2));
+        let ages: Vec<f32> = rings.iter().flat_map(|r| r.iter().map(|r| r.age)).collect();
+        assert!(
+            ages.array_windows().all(|[a, b]| b > a),
+            "it grows old evenly"
+        );
+        assert!(rings.last().unwrap().is_empty(), "and is gone");
+        let mut show = to_a_bone(true);
+        assert!(
+            watch(&mut show, 2.0, |s| s.ripples())
+                .iter()
+                .all(Vec::is_empty)
+        );
+    }
+
+    #[test]
+    fn a_long_way_leaves_a_short_trail() {
+        let mut show = to_a_bone(false);
+        let trails = watch(&mut show, 2.5, |s| {
+            let p = s.pointers().remove(0);
+            (p.tip, p.trail)
+        });
+        let much: Vec<f32> = trails.iter().map(|t| t.1.1).collect();
+        let most = much.iter().copied().fold(0.0, f32::max);
+        assert!(most > 0.9, "it is seen in the middle of the way: {most}");
+        assert!(
+            much[0] == 0.0 && *much.last().unwrap() == 0.0,
+            "and not where it rests"
+        );
+        // It comes and goes over several pictures.
+        assert!(much.array_windows().all(|[a, b]| (b - a).abs() < 0.25));
+        for (tip, (line, much)) in &trails {
+            if *much > 0.0 {
+                assert_eq!(line[0], *tip, "it begins at the tip");
+                let back = (*tip - line[line.len() - 1]).length();
+                assert!(back > 10.0 && back < 64.5, "short: {back}");
+            }
+        }
+        let mut show = to_a_bone(true);
+        let calm = watch(&mut show, 2.5, |s| s.pointers().remove(0).trail);
+        assert!(calm.iter().all(|t| t.0.is_empty() && t.1 == 0.0));
+    }
+
+    #[test]
+    fn breathes_while_it_rests() {
+        let mut show = to_a_bone(false);
+        let sizes = watch(&mut show, 6.0, |s| s.pointers()[0].size);
+        let late = &sizes[240..];
+        let [low, high] = [f32::min, f32::max].map(|f| late.iter().copied().fold(late[0], f));
+        assert!(high - low > 0.05 && high - low < 0.15, "{low} to {high}");
+        // Once it has sprung in, it changes softly.
+        assert!(
+            sizes[60..]
+                .array_windows()
+                .all(|[a, b]| (b - a).abs() < 0.01)
+        );
     }
 
     #[test]

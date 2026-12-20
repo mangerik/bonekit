@@ -117,6 +117,93 @@ pub struct Pointer {
     /// How far the words have changed from those before.
     pub new: f32,
     pub tint: usize,
+    /// How large the tag is: it springs in and shrinks when it goes. 1 is its size.
+    pub pop: f32,
+    /// How large the arrow is, which breathes a little while it rests.
+    pub size: f32,
+    /// Where the tip was a moment ago, the newest first, and how much of that is seen. Only on a long way.
+    pub trail: (Vec<Pos2>, f32),
+}
+
+/// A small ring where a pointer has touched a part or set a key. `age` goes from 0 to 1.
+pub struct Ripple {
+    pub at: Pos2,
+    pub age: f32,
+    pub tint: usize,
+}
+
+/// The rings, as one shape that lies under the pointers.
+pub fn ripples(all: &[Ripple]) -> Shape {
+    let mut mesh = Mesh::default();
+    for one in all {
+        let k = one.age.clamp(0.0, 1.0);
+        let far = 1.0 - (1.0 - k).powi(3);
+        let color = TINTS[one.tint % TINTS.len()].gamma_multiply(0.85 * (1.0 - k).powf(1.5));
+        circle(
+            &mut mesh,
+            one.at,
+            4.0 + 15.0 * far,
+            1.1 * (1.0 - 0.5 * k),
+            color,
+        );
+    }
+    mesh.into()
+}
+
+/// A ring with soft edges, `half` of its width on each side of `radius`.
+fn circle(mesh: &mut Mesh, at: Pos2, radius: f32, half: f32, color: Color32) {
+    const ROUND: u32 = 40;
+    let first = mesh.vertices.len() as u32;
+    for i in 0..ROUND {
+        let turn = std::f32::consts::TAU * i as f32 / ROUND as f32;
+        let way = vec2(turn.cos(), turn.sin());
+        for (by, c) in [
+            (-half - 0.8, Color32::TRANSPARENT),
+            (-half, color),
+            (half, color),
+            (half + 0.8, Color32::TRANSPARENT),
+        ] {
+            mesh.colored_vertex(at + way * (radius + by).max(0.0), c);
+        }
+    }
+    for i in 0..ROUND {
+        let [a, b] = [i, (i + 1) % ROUND].map(|n| first + 4 * n);
+        for j in 0..3 {
+            mesh.add_triangle(a + j, a + j + 1, b + j + 1);
+            mesh.add_triangle(a + j, b + j + 1, b + j);
+        }
+    }
+}
+
+/// A short streak behind the arrow, narrower and fainter towards its end.
+fn streak(mesh: &mut Mesh, line: &[Pos2], color: Color32) {
+    let n = line.len();
+    if n < 2 {
+        return;
+    }
+    let first = mesh.vertices.len() as u32;
+    for (i, at) in line.iter().enumerate() {
+        let way = line[(i + 1).min(n - 1)] - line[i.saturating_sub(1)];
+        let side = vec2(way.y, -way.x).normalized();
+        let k = i as f32 / (n - 1) as f32;
+        let half = 1.6 * (1.0 - k) + 0.3;
+        let c = color.gamma_multiply((1.0 - k) * (1.0 - k));
+        for (by, c) in [
+            (-half - 0.8, Color32::TRANSPARENT),
+            (-half, c),
+            (half, c),
+            (half + 0.8, Color32::TRANSPARENT),
+        ] {
+            mesh.colored_vertex(*at + side * by, c);
+        }
+    }
+    for i in 0..n as u32 - 1 {
+        let [a, b] = [i, i + 1].map(|n| first + 4 * n);
+        for j in 0..3 {
+            mesh.add_triangle(a + j, a + j + 1, b + j + 1);
+            mesh.add_triangle(a + j, b + j + 1, b + j);
+        }
+    }
 }
 
 /// The corners of the arrow, its tip at the beginning, and a point from which all of it can be seen.
@@ -237,11 +324,24 @@ impl Pointer {
             write(&mut mesh, &before, pos2(x, y), gone * there, grain);
         }
         write(&mut mesh, &words, pos2(x, y), come * there, grain);
+        // It grows out of the corner that is nearest to the pointer.
+        if self.pop != 1.0 {
+            let from = tag.clamp(self.tip);
+            for v in &mut mesh.vertices {
+                v.pos = from + (v.pos - from) * self.pop;
+            }
+        }
+
+        let (line, much) = &self.trail;
+        if *much > 0.0 {
+            let line: Vec<Pos2> = line.iter().map(|q| *q + WITHIN * self.size).collect();
+            streak(&mut mesh, &line, faint(color, 0.4 * much * arrow_there));
+        }
 
         // The arrow, with a light edge so that it can be seen on every ground.
-        let arrow: Vec<Pos2> = ARROW.iter().map(|v| self.tip + *v).collect();
-        let arrow = round(&arrow, 1.6);
-        let middle = self.tip + WITHIN;
+        let arrow: Vec<Pos2> = ARROW.iter().map(|v| self.tip + *v * self.size).collect();
+        let arrow = round(&arrow, 1.6 * self.size);
+        let middle = self.tip + WITHIN * self.size;
         fill(
             &mut mesh,
             &under(&arrow),

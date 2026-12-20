@@ -152,7 +152,9 @@ impl App {
             making: None,
             ready: false,
         };
-        app.stage.shows.agent = settings::agent().unwrap_or_else(|| !settings::less_motion());
+        let calm = settings::less_motion();
+        app.stage.shows.agent = settings::agent().unwrap_or(!calm);
+        app.show.calm = calm;
         if let Some(path) = path {
             app.open(&path, &cc.egui_ctx);
         }
@@ -510,7 +512,8 @@ impl App {
         self.show.plan(shown, clip, &wide);
         let (shape, seen) = pointer::shapes(p, &self.show.pointers(), whole);
         self.show.seen = seen;
-        p.set(at, shape);
+        let under = pointer::ripples(&self.show.ripples());
+        p.set(at, egui::Shape::Vec(vec![under, shape]));
         ui.ctx().request_repaint();
     }
 
