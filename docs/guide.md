@@ -309,7 +309,7 @@ Changes of yours that are not saved are saved when you send, because the agent r
 | Change something outside the folder, or run a command | Refuses it, and says so. Under the name at the top you can be asked about each command instead |
 | Anything else | Asks you |
 
-Not every agent asks before it does something. It runs on your computer with your rights, exactly as in a terminal. These rules are no fence. The settings of an agent that lie in the folder of a character are ignored for Claude Code; for the others, look into a folder that you got from somebody else before you start an agent in it.
+Not every agent asks before it does something. Claude Code and opencode are started so that they ask about changes and have no shell unless you allow commands; of the others the editor does not know it. It runs on your computer with your rights, exactly as in a terminal. These rules are no fence. The settings of an agent that lie in the folder of a character are ignored for Claude Code and opencode; for the others, look into a folder that you got from somebody else before you start an agent in it.
 
 **Where your words go.** To the maker of your agent: your words, your pictures, the moments cut from your films, and the files of this character. Bonekit sends nothing itself and gets nothing of it. What a message costs is shown if the agent says so; after going on with an earlier conversation, the first time it is the sum of all of it. 
 
@@ -544,7 +544,7 @@ Names of channels:
 
 - `<bone>`: degrees from the drawn pose, + is clockwise. Arms: negative is forward, -180 is straight up. Body: positive leans forward.
 - `<bone>.pos`: shift in px, `<bone>.scale`: size, always as two numbers, `[1, 1]` as drawn. Most used: `hips.pos` (body down is positive y) and `root.scale` (squash and stretch).
-- `<leg>.foot`: shift of the foot from where it stands (negative y is lifted), `<leg>.roll`: turn of the foot (positive lifts the heel). `"<leg>.scale" = [-1, 1]` points foot and knee backwards, for a wide stance. That needs the foot as its own part with a round ankle; see `foot` of Raka.
+- `<leg>.foot`: shift of the foot from where it stands (negative y is lifted). It counts from the ground and does not follow `root.pos`: when a clip of its own lifts the body off the ground, lift both feet by as much or more, or the legs stretch like stilts. `<leg>.roll`: turn of the foot (positive lifts the heel). `"<leg>.scale" = [-1, 1]` points foot and knee backwards, for a wide stance. That needs the foot as its own part with a round ankle; see `foot` of Raka.
 - `<chain>`: one number per bone.
 - `<part>.show`: 1 shows, 0 hides. Only in one-shot clips and `[rest]`. Works for `[face_parts]` too, and for an eye with its eyebrow by its name in `[eyes]` (`"near.show" = 0`), for example for `><` eyes.
 - Distances in `character.toml` (`.pos`, `.foot`, `stride`, `lift`) are used as they are, in px of the drawing. Only the built-in numbers are fitted to the length of the legs.

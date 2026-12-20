@@ -321,7 +321,7 @@ Perubahan Anda yang belum disimpan ikut tersimpan saat Anda mengirim, karena age
 | Mengubah sesuatu di luar folder, atau menjalankan perintah | Menolak, dan mengatakannya. Lewat nama di atas, Anda bisa memilih untuk ditanya setiap kali ada perintah |
 | Yang lain | Bertanya kepada Anda |
 
-Tidak semua agent bertanya sebelum melakukan sesuatu. Ia berjalan di komputer Anda dengan hak Anda, persis seperti di terminal. Aturan ini bukan pagar. Pengaturan agent yang ada di folder karakter diabaikan untuk Claude Code; untuk agent lain, periksalah dulu folder yang Anda dapat dari orang lain sebelum menjalankan agent di dalamnya.
+Tidak semua agent bertanya sebelum melakukan sesuatu. Claude Code dan opencode dijalankan sedemikian rupa sehingga mereka bertanya sebelum mengubah sesuatu dan tidak punya shell kecuali Anda mengizinkan perintah; tentang agent lain editor tidak mengetahuinya. Ia berjalan di komputer Anda dengan hak Anda, persis seperti di terminal. Aturan ini bukan pagar. Pengaturan agent yang ada di folder karakter diabaikan untuk Claude Code dan opencode; untuk agent lain, periksalah dulu folder yang Anda dapat dari orang lain sebelum menjalankan agent di dalamnya.
 
 **Ke mana kata-kata Anda pergi.** Ke pembuat agent Anda: kata-kata Anda, gambar Anda, saat-saat yang dipotong dari film Anda, dan file karakter ini. Bonekit sendiri tidak mengirim apa pun dan tidak menerima apa pun darinya. Biaya sebuah pesan ditampilkan bila agent menyebutnya; sesudah melanjutkan obrolan lama, yang pertama kali tampil adalah jumlah seluruhnya. 
 
@@ -552,7 +552,7 @@ Nama saluran:
 - `<tulang>` derajat dari pose gambar, + = searah jarum jam. Lengan: negatif = ke depan, -180 = lurus ke atas. Badan: positif = condong ke depan.
 Saluran yang namanya memuat titik ditulis dalam tanda kutip, misalnya `"hips.pos" = [0, 12]`.
 - `<tulang>.pos` geseran px, `<tulang>.scale` ukuran, selalu dua angka, `[1, 1]` seperti digambar. Yang sering dipakai: `hips.pos` (badan turun = y positif) dan `root.scale` (gepeng dan memanjang).
-- `<kaki>.foot` geseran telapak dari tempat berdirinya (y negatif = terangkat), `<kaki>.roll` putaran telapak (positif = tumit naik). `"<kaki>.scale" = [-1, 1]` memutar telapak dan lutut menghadap ke belakang, untuk kuda-kuda lebar. Perlu telapak sebagai part sendiri dengan pergelangan bulat; contoh: `foot` milik Raka.
+- `<kaki>.foot` geseran telapak dari tempat berdirinya (y negatif = terangkat). Ia dihitung dari tanah dan tidak mengikuti `root.pos`: bila klip buatan sendiri mengangkat badan dari tanah, angkat kedua telapak sebanyak itu atau lebih, atau kakinya memanjang seperti egrang. `<kaki>.roll` putaran telapak (positif = tumit naik). `"<kaki>.scale" = [-1, 1]` memutar telapak dan lutut menghadap ke belakang, untuk kuda-kuda lebar. Perlu telapak sebagai part sendiri dengan pergelangan bulat; contoh: `foot` milik Raka.
 - `<rantai>` satu angka per tulang.
 - `<part>.show` 1 tampil, 0 sembunyi. Hanya di klip sekali jalan dan `[rest]`. Berlaku juga untuk `[face_parts]`, dan untuk mata beserta alisnya lewat nama di `[eyes]` (`"near.show" = 0`), misalnya untuk mata `><`.
 - Jarak di `character.toml` (`.pos`, `.foot`, `stride`, `lift`) dipakai apa adanya, dalam px gambar. Hanya angka bawaan di `crates/core/src/body/*.toml` yang disesuaikan dengan panjang kaki tokoh.

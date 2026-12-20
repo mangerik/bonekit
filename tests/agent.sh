@@ -13,6 +13,13 @@
 #   tests/agent.sh run ../trial-1 "Make a new character, a heron with a lantern." -- claude -p {sentence} --model sonnet \
 #       --setting-sources project --strict-mcp-config --mcp-config {config} --dangerously-skip-permissions \
 #       --output-format stream-json --verbose
+# With Codex. CODEX_HOME holds a copy of its auth.json, so that its notes stay out of sight, and without its refresh token,
+# or the run could use that up and sign the person out:
+#   ... -- env CODEX_HOME=<home> codex exec --json --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox \
+#       -c 'mcp_servers.bonekit.command="{server}"' {sentence}
+# With opencode, whose OPENCODE_CONFIG_CONTENT names the server:
+#   ... -- env OPENCODE_CONFIG_CONTENT='{"mcp":{"bonekit":{"type":"local","command":["{server}"]}}}' \
+#       opencode run --standalone --auto --format json -m <provider>/<model> {sentence}
 # The agent may do everything inside the sandbox, so switch off its own questions and its own sandbox, as above. It sees
 # neither this repository, nor the person's documents, other disks, sessions of Claude Code or keys for GitHub.
 # BONEKIT_HIDE=<folder>:<folder> hides more, such as the notes and sessions of another agent.
