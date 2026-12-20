@@ -244,7 +244,7 @@ How to send a change is in [CONTRIBUTING.md](CONTRIBUTING.md). Report a security
 
 ## Limits right now
 
-- Not tested on a phone.
+- Tested on one fast Android phone only. Slower phones and iPhones have not been tried.
 - New bones and parts, waves and effects are written in the data file, not in the editor.
 
 ## Licence

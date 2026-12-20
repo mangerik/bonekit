@@ -213,7 +213,7 @@ Yang bisa diatur di Inspector: ukuran, kecepatan jalan dan lari, kekuatan lompat
 
 ## Performa terukur
 
-Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap dan cara mengukurnya ada di [pengukuran.md](../pengukuran.md). Belum ada angka dari HP.
+Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap dan cara mengukurnya ada di [pengukuran.md](../pengukuran.md). Angka dari HP berasal dari Samsung Galaxy S23, HP kelas atas. HP kelas menengah belum diukur.
 
 | Ukuran | Hasil |
 |---|---|
@@ -221,6 +221,10 @@ Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap
 | Empat karakter contoh bersamaan, langsung di Mac | 0 sampai 3 frame di atas 33 ms per pengukuran |
 | Satu karakter di runtime Rust, tanpa menggambar | 0,001 sampai 0,005 ms per tick. Addon memerlukan 0,06 sampai 0,21 ms, termasuk fisika Godot |
 | Empat karakter contoh bersamaan, di Chrome | 60 frame per detik, tanpa frame di atas 25 ms |
+| Satu karakter contoh di aplikasi Android, pada layar HP 120 Hz | 120 frame per detik |
+| Empat bersamaan di aplikasi Android | 60 frame per detik bila game meminta 60, tanpa frame di atas 25 ms. Tanpa batas 110 sampai 115, dan 92 sampai 93 di HP yang hangat, jadi 120 tidak tercapai |
+| Keenamnya bersamaan di aplikasi Android | 60 frame per detik bila game meminta 60. Tanpa batas 114 sampai 116 |
+| Keenam karakter di halaman demo, di Chrome di HP | 60 frame per detik |
 
 ## Yang belum ada
 
@@ -228,6 +232,6 @@ Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap
 |---|---|
 | Tulang dan bagian baru di editor | Ditambahkan di file data, seperti titik-titik mata, gelombang, dan efek. Editor langsung menampilkannya |
 | Engine selain Godot dan browser | Belum ada. Runtime Rust yang menjadi dasarnya sudah ada |
-| Pengujian di HP | Belum. Di browser desktop sudah diukur |
+| Pengujian di HP kelas menengah dan di iPhone | Belum. Satu HP Android yang kencang sudah diukur |
 
 Urutan pengerjaannya ada di [plan.md](../plan.md).

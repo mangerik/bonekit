@@ -197,7 +197,7 @@ In the Inspector: size, walking and running speed, strength of the jump, gravity
 
 ## Measured speed
 
-On a Mac with M2 Pro and the Compatibility renderer. All numbers and how they were measured are in [pengukuran.md](pengukuran.md) (Indonesian). There are no numbers from a phone yet.
+On a Mac with M2 Pro and the Compatibility renderer. All numbers and how they were measured are in [pengukuran.md](pengukuran.md) (Indonesian). The numbers from a phone come from a Samsung Galaxy S23, a phone of the upper class. None has been measured in the middle class.
 
 | What | Result |
 |---|---|
@@ -205,6 +205,10 @@ On a Mac with M2 Pro and the Compatibility renderer. All numbers and how they we
 | The four example characters at once, on the Mac itself | 0 to 3 frames above 33 ms per run |
 | A character in the Rust runtime, without drawing | 0.001 to 0.005 ms per tick. The addon takes 0.06 to 0.21 ms, physics of Godot included |
 | The four example characters at once, in Chrome | 60 frames per second, no frame above 25 ms |
+| One example character in an Android app, on the phone's 120 Hz | 120 frames per second |
+| Four at once in an Android app | 60 frames per second when the game asks for 60, no frame above 25 ms. Without a limit 110 to 115, and 92 to 93 on a warm phone, so they do not reach 120 |
+| All six at once in an Android app | 60 frames per second when the game asks for 60. Without a limit 114 to 116 |
+| The six characters of the demo page, in Chrome on the phone | 60 frames per second |
 
 ## What is missing
 
@@ -212,6 +216,6 @@ On a Mac with M2 Pro and the Compatibility renderer. All numbers and how they we
 |---|---|
 | New bones and parts in the editor | They are added in the data file, like the points of the eyes, waves and effects. The editor shows them at once |
 | Other engines than Godot and the browser | Not yet. The runtime in Rust that they will stand on is there |
-| Tests on a phone | Not yet. Desktop browsers have been measured |
+| Tests on a phone of the middle class, and on an iPhone | Not yet. One fast Android phone has been measured |
 
 The order of work is in [plan.md](plan.md) (Indonesian).

@@ -249,7 +249,7 @@ Cara mengirim perubahan ada di [CONTRIBUTING.md](CONTRIBUTING.md) (bahasa Inggri
 
 ## Batasan saat ini
 
-- Belum diuji di HP.
+- Baru diuji di satu HP Android yang kencang. HP yang lebih lambat dan iPhone belum dicoba.
 - Tulang dan bagian baru, gelombang, dan efek ditulis di file data, bukan di editor.
 
 ## Lisensi
