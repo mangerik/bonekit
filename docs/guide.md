@@ -271,7 +271,7 @@ An agent is a program with an AI that works for you, on your own account with it
 | opencode, Gemini CLI, Antigravity, GitHub Copilot, Cursor, goose | Nothing else |
 | Any other that speaks the protocol, version 1 | Press the name at the top of the panel, then *Choose a program*, and write the line that starts it |
 
-Only Claude Code has been tried so far. The others are started as the official list of the protocol says. Sign in to your agent in a terminal first. With more than one, press the name at the top of the panel and choose; the editor remembers it.
+Claude Code, opencode and Codex have been tried. The others are started as the official list of the protocol says. Sign in to your agent in a terminal first. With more than one, press the name at the top of the panel and choose; the editor remembers it.
 
 | In the panel | |
 |---|---|

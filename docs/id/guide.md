@@ -283,7 +283,7 @@ Agent adalah program berisi AI yang bekerja untuk Anda, dengan akun Anda sendiri
 | opencode, Gemini CLI, Antigravity, GitHub Copilot, Cursor, goose | Tidak ada lagi |
 | Agent lain yang berbicara protokol itu, versi 1 | Tekan nama di atas panel, lalu *Choose a program*, dan tulis baris untuk menjalankannya |
 
-Sejauh ini hanya Claude Code yang sudah dicoba. Yang lain dijalankan seperti kata daftar resmi protokolnya. Masuklah dulu ke akun agent Anda di terminal. Bila ada lebih dari satu, tekan nama di atas panel dan pilihlah; editor mengingatnya.
+Claude Code, opencode, dan Codex sudah dicoba. Yang lain dijalankan seperti kata daftar resmi protokolnya. Masuklah dulu ke akun agent Anda di terminal. Bila ada lebih dari satu, tekan nama di atas panel dan pilihlah; editor mengingatnya.
 
 | Di panel | |
 |---|---|
