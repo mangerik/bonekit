@@ -9373,6 +9373,7 @@ hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
+effect daze 1 0.000 1.000 43.000 -649.000
 bone root 0.000
 bone hips 1.796 18.263 -174.629
 bone chest 10.497 4.000 -58.000 1.002 1.002
@@ -9411,6 +9412,7 @@ hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
+effect daze 6 0.000 1.000 43.000 -649.000
 bone root 0.000
 bone hips -0.985 24.037 -183.157
 bone chest 3.351 4.000 -58.000 1.012 1.013
@@ -9709,6 +9711,7 @@ hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
 place 67.831 -0.001 69.194 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
+effect daze 0 0.000 1.000 43.000 -649.000
 bone root 0.000 0.000 0.000 1.007 0.987
 bone hips -0.178 3.069 -176.540
 bone chest 7.863
@@ -9788,6 +9791,7 @@ hidden eyes_happy far mouth_grin mouth_grit mouth_open near
 place 38.319 -0.001 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
+effect daze 2 0.000 1.000 43.000 -649.000
 bone root 0.000
 bone hips 1.281 19.798 -175.411
 bone chest 9.525 4.000 -58.000 1.018 1.020
@@ -10089,6 +10093,7 @@ hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
 place 176.834 -113.284 113.226 38.500
 rig 1.000 1.000
 shadow 113.283 0.826 0.760
+effect daze 0 0.000 1.000 43.000 -649.000
 bone root 0.000 0.000 0.000 1.017 0.993
 bone hips 5.780 11.000 -193.110
 bone chest 6.597
@@ -10125,6 +10130,7 @@ hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
 place 178.722 -111.227 113.226 123.433
 rig 1.000 1.000
 shadow 111.226 0.829 0.765
+effect daze 0 0.000 1.000 43.000 -649.000
 bone root 0.000 0.000 0.000 1.009 1.001
 bone hips 5.295 11.000 -193.353
 bone chest 7.996
@@ -14042,6 +14048,7 @@ hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
 place 848.109 -0.001 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
+effect daze 0 0.000 1.000 43.000 -649.000
 bone root 0.000
 bone hips 1.283 11.000 -172.956
 bone chest 3.757
@@ -14078,6 +14085,7 @@ hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
 place 848.109 -0.001 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
+effect daze 0 0.000 1.000 43.000 -649.000
 bone root 0.000
 bone hips 3.000 11.000 -178.687
 bone chest 10.000
@@ -16465,6 +16473,7 @@ hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
 place -20.094 -67.026 0.000 -663.833
 rig 1.000 1.000
 shadow 67.025 0.897 0.858
+effect daze 0 0.000 1.000 43.000 -649.000
 bone root 0.000 0.000 0.000 0.998 1.003
 bone hips 0.796 10.167 -173.234
 bone chest 8.622 4.000 -58.000 1.000 1.000
@@ -17303,6 +17312,7 @@ hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
 place -568.097 -0.001 -147.823 0.000
 rig -1.000 1.000
 shadow 0.000 1.000 1.000
+effect daze 0 0.000 1.000 43.000 -649.000
 bone root 0.000 0.000 0.000 1.006 0.989
 bone hips -1.696 4.549 -177.974
 bone chest 4.086

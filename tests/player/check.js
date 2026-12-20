@@ -187,7 +187,7 @@ async function behaviour(stage) {
 	heard.length = 0;
 	const waves = who.play(who.ownClips[0]);
 	play(130);
-	await expect(who.ownClips.join() === 'wave' && waves && !who.play('dance') && heard.join() === 'clip_finished wave', 'it plays its own clip and no other', heard);
+	await expect(who.ownClips.join() === 'wave,test' && waves && !who.play('dance') && heard.join() === 'clip_finished wave', 'it plays its own clips and no other', heard);
 	who.addEventListener('attack_finished', () => who.hurt(), { once: true });
 	who.attack();
 	play(50);

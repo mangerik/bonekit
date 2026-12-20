@@ -38,7 +38,7 @@ get_up 0.38: reaches 31 lower than standing, foot ff 18 up, hidden: claws leg_st
 block 0.06: on the ground, foot fn 12 up, hidden: claws leg_strike mouth_ouch
 stun 0.60: on the ground, hidden: claws leg_strike mouth_ouch
 
-[kirana] 3704b4380792da1b
+[kirana] 2b3e0bf6786ef198
 kirana. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 713.
 never in view: staff_far plaster_far
 as drawn: reaches 91 lower than standing, hidden: mouth_ouch mouth_weak
@@ -61,6 +61,7 @@ stun 0.60: on the ground, hidden: staff mouth_ouch mouth_weak, effect daze
 attack2 0.16: reaches 18 lower than standing, hidden: staff_back mouth_ouch mouth_weak, effect slash_up
 attack3 0.27: reaches 15 lower than standing, hidden: staff_back mouth_ouch mouth_weak
 wave 0.68: on the ground, hidden: staff mouth_ouch mouth_weak
+test 0.40: reaches 72 lower than standing, hidden: staff mouth_ouch mouth_weak
 
 [gupala] bd714652dbdf1ed5
 gupala. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 714.
@@ -83,7 +84,7 @@ block 0.09: 11 above the ground, foot ln 10 up, hidden: bara mulut_raung mulut_s
 stun 0.60: on the ground, hidden: bara mulut_raung mulut_sakit mulut_lemas
 raung 0.76: on the ground, hidden: mulut mulut_sakit mulut_lemas, effect gema
 
-[raka] a01b0fe1f870d2e7
+[raka] 229e001dfd703cf5
 raka. Numbers are units of drawing.svg. The ground is at y = 695, and standing it reaches down to y = 699.
 never in view: mouth_yell
 as drawn: on the ground, hidden: mouth_grit mouth_grin eyes_hurt eyes_happy
@@ -103,7 +104,7 @@ hurt 0.17: on the ground, hidden: mouth_open mouth_grin eyes_happy near far
 defeated 0.90: on the ground, hidden: mouth_open mouth_grin eyes_happy near far
 get_up 0.30: on the ground, foot lf 10 up, hidden: mouth_open mouth_grin eyes_happy near far
 block 0.06: 12 above the ground, foot ln 11 up, hidden: mouth_grit mouth_grin eyes_hurt eyes_happy
-stun 0.60: on the ground, hidden: mouth_grit mouth_grin eyes_hurt eyes_happy
+stun 0.60: on the ground, hidden: mouth_grit mouth_grin eyes_hurt eyes_happy, effect daze
 menang 0.60: on the ground, hidden: mouth_open mouth_grit eyes_hurt near far
 
 [jalak] 4be9a418f4689015
@@ -127,26 +128,26 @@ block 0.06: on the ground
 stun 0.60: on the ground
 sing 0.64: on the ground
 
-[naga] cd8bfb1ee124386f
+[naga] 5f1e51871b0c2a75
 naga. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 716.
 as drawn: on the ground, hidden: tongue
-idle 2.00: reaches 3 lower than standing, hidden: tongue
-walk 1.28: reaches 7 lower than standing, hidden: tongue
-run 0.90: on the ground, hidden: tongue
-brake 0.40: reaches 8 lower than standing, hidden: tongue
-crouch 0.08: on the ground, hidden: tongue
-rise 0.40: in the air, hidden: tongue
-top 0.40: in the air, hidden: tongue
-fall 0.40: in the air, hidden: tongue
-land 0.28: on the ground, hidden: tongue
-attack 0.27: on the ground, hidden: tongue
-attack_air 0.21: in the air, hidden: tongue
-hurt 0.20: on the ground, hidden: tongue
-defeated 1.00: on the ground
-get_up 0.32: on the ground, hidden: tongue
-block 0.06: 3 above the ground, hidden: tongue
-stun 0.60: reaches 6 lower than standing
-hiss 0.52: on the ground, hidden: tongue
+idle 2.00: reaches 3 lower than standing, hidden: flareA flareB flareC cinders tongue
+walk 1.28: reaches 7 lower than standing, hidden: flareA flareB flareC cinders tongue
+run 0.90: on the ground, hidden: flareA flareB flareC cinders tongue
+brake 0.40: reaches 8 lower than standing, hidden: flareA flareB flareC cinders tongue
+crouch 0.08: on the ground, hidden: flareA flareB flareC cinders tongue
+rise 0.40: in the air, hidden: flareA flareB flareC cinders tongue
+top 0.40: in the air, hidden: flareA flareB flareC cinders tongue
+fall 0.40: in the air, hidden: flareA flareB flareC cinders tongue
+land 0.28: on the ground, hidden: flareA flareB flareC cinders tongue
+attack 0.32: 3 above the ground, hidden: flareA flareC tongue
+attack_air 0.21: in the air, hidden: flareA flareB flareC cinders tongue
+hurt 0.20: on the ground, hidden: flareA flareB flareC cinders tongue
+defeated 1.00: on the ground, hidden: flareA flareB flareC cinders
+get_up 0.32: on the ground, hidden: flareA flareB flareC cinders tongue
+block 0.06: 3 above the ground, hidden: flareA flareB flareC cinders tongue
+stun 0.60: reaches 6 lower than standing, hidden: flareA flareB flareC cinders
+hiss 0.52: on the ground, hidden: flareA flareB flareC cinders tongue
 
 [kirana --clip attack --moments 12] af415ebf99ae252b
 kirana. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 713.

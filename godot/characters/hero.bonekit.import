@@ -1,0 +1,15 @@
+[remap]
+
+importer="bonekit.character"
+importer_version=2
+type="PackedScene"
+uid="uid://cmd8dvkn22qb6"
+path="res://.godot/imported/hero.bonekit-5495b855d44cf01dc1e9a2115ba54ed6.scn"
+
+[deps]
+
+source_file="res://characters/hero.bonekit"
+dest_files=["res://.godot/imported/hero.bonekit-5495b855d44cf01dc1e9a2115ba54ed6.scn"]
+
+[params]
+

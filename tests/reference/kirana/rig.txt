@@ -184,6 +184,18 @@ actions.hurt.tracks[20] pt1
 actions.hurt.tracks[21] pt2
 actions.hurt.tracks[22] pt3
 actions.hurt.tracks[23] pt4
+actions.test.air false
+actions.test.fade_in 0.060
+actions.test.fade_out 0.150
+actions.test.hold false
+actions.test.tracks[0] ln.foot
+actions.test.tracks[1] st1
+actions.test.tracks[2] st2
+actions.test.tracks[3] st3
+actions.test.tracks[4] ln.roll
+actions.test.tracks[5] hips
+actions.test.tracks[6] head
+actions.test.tracks[7] neck
 actions.wave.air false
 actions.wave.fade_in 0.120
 actions.wave.fade_out 0.220
@@ -263,6 +275,12 @@ channels.pt4[0] Rig/Skel/root/hips/chest/neck/head/pt1/pt2/pt3/pt4
 channels.pt4[1] rotation
 channels.root.scale[0] Rig/Skel/root
 channels.root.scale[1] scale
+channels.st1[0] Rig/Skel/root/hips/st1
+channels.st1[1] rotation
+channels.st2[0] Rig/Skel/root/hips/st1/st2
+channels.st2[1] rotation
+channels.st3[0] Rig/Skel/root/hips/st1/st2/st3
+channels.st3[1] rotation
 channels.staff[0] Rig/Skel/root/hips/chest/an_u/an_l/an_h/staff
 channels.staff[1] rotation
 shows.mouth.nodes[0] Rig/Skin/Face/mouth
@@ -461,6 +479,7 @@ klip idle 5.000 ya 50
 klip land 0.800 tidak 50
 klip rise 1.000 ya 50
 klip run 2.000 ya 50
+klip test 1.000 tidak 8
 klip top 1.000 ya 50
 klip walk 2.640 ya 50
 klip wave 1.700 tidak 12

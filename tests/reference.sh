@@ -22,6 +22,26 @@ done
 drawing="$TMP/project/sumber/_template/drawing.svg"
 neck="$(grep '<path id="neck"' characters/_template/drawing.svg)" || exit 1
 awk -v neck="$neck" '{ print } /^<g id="body"/ { print neck }' "$drawing" >"$TMP/drawing.svg" && mv "$TMP/drawing.svg" "$drawing" || exit 1
+# Kirana was changed after the tag: her far hand in "top", her eyes in "wave", and the clip "test". A section that comes
+# twice adds to the first one.
+cat >>"$TMP/project/sumber/kirana/character.cfg" <<END || exit 1
+
+[top]
+af_h=-42.0
+
+[clip.wave]
+look=[[0.0, Vector2(0.2, 0)], [0.2, Vector2(0.1, -0.1)], [0.24, Vector2(0.15, -0.4)], [1.5, Vector2(0.1, -0.1)], [1.7, Vector2(0.2, 0)]]
+lid=[[0.0, 0.1], [0.24, 0.0], [0.3, 0.0], [0.5, 1.0], [0.95, 1.0], [1.1, 0.0], [1.7, 0.1]]
+
+[clip.test]
+length=1.0
+ln.foot=[[0.0, Vector2(-6, 3)], [0.06, Vector2(-6, 3), 0.35], [1.0, Vector2(0, 0), -1.8]]
+sash_tail=[[0.0, [41, 0, -6]], [1.0, [4, 0, -6], -1.8]]
+ln.roll=[[0.0, 0.0], [0.06, 0.0, 0.35], [1.0, 0.0, -1.8]]
+hips=[[0.0, 0.4], [0.06, 52.0, -1.8], [1.0, 0.4, -1.8]]
+head=[[0.0, 0.0], [0.16, -65.0, -1.8], [0.25, -63.0], [1.0, 0.0, -1.8]]
+neck=[[0.0, 0.1], [0.25, -110.0, -1.8], [1.0, 0.1, -1.8]]
+END
 cp tests/reference.gd tests/reference_build.gd "$TMP/project/tests/"
 "$G" --headless --path "$TMP/project" --import >"$TMP/log" 2>&1
 "$G" --headless --path "$TMP/project" -s tests/reference.gd -- write "$TMP/reference" >"$TMP/log" 2>&1

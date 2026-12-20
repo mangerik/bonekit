@@ -2095,7 +2095,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -107.171
 bone af_l -23.486
-bone af_h -6.657
+bone af_h -15.943
 bone staff_far 0.000
 bone st1 15.263
 bone st2 -1.422
@@ -2138,7 +2138,7 @@ bone an_h 14.990
 bone staff 0.000
 bone af_u -108.429
 bone af_l -27.010
-bone af_h -3.962
+bone af_h -16.581
 bone staff_far 0.000
 bone st1 70.070
 bone st2 41.324
@@ -2607,7 +2607,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -100.517
 bone af_l -25.533
-bone af_h -2.050
+bone af_h -24.133
 bone staff_far 0.000
 bone st1 36.810
 bone st2 -16.745
@@ -2648,7 +2648,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -95.193
 bone af_l -27.171
-bone af_h 1.636
+bone af_h -30.686
 bone staff_far 0.000
 bone st1 63.609
 bone st2 -19.679
@@ -2998,7 +2998,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -99.186
 bone af_l -25.943
-bone af_h -1.129
+bone af_h -25.771
 bone staff_far 0.000
 bone st1 40.436
 bone st2 -16.885
@@ -3480,7 +3480,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -111.164
 bone af_l -22.257
-bone af_h -9.421
+bone af_h -11.029
 bone staff_far 0.000
 bone st1 18.986
 bone st2 -15.068
@@ -3521,7 +3521,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -109.833
 bone af_l -22.667
-bone af_h -8.500
+bone af_h -12.667
 bone staff_far 0.000
 bone st1 19.183
 bone st2 -13.693
@@ -3562,7 +3562,7 @@ bone an_h 15.238
 bone staff 0.000
 bone af_u -110.286
 bone af_l -26.762
-bone af_h -4.952
+bone af_h -14.476
 bone staff_far 0.000
 bone st1 75.607
 bone st2 35.375
@@ -3694,7 +3694,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -105.840
 bone af_l -23.895
-bone af_h -5.736
+bone af_h -17.581
 bone staff_far 0.000
 bone st1 17.772
 bone st2 -8.241
@@ -3735,7 +3735,7 @@ bone an_h 14.000
 bone staff 0.000
 bone af_u -101.000
 bone af_l -28.000
-bone af_h 0.000
+bone af_h -25.000
 bone staff_far 0.000
 bone st1 61.467
 bone st2 51.040
@@ -3908,7 +3908,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -105.840
 bone af_l -23.895
-bone af_h -5.736
+bone af_h -17.581
 bone staff_far 0.000
 bone st1 17.739
 bone st2 -8.037
@@ -3949,7 +3949,7 @@ bone an_h 13.010
 bone staff 0.000
 bone af_u -93.571
 bone af_l -28.990
-bone af_h 3.962
+bone af_h -33.419
 bone staff_far 0.000
 bone st1 65.563
 bone st2 50.359
@@ -4254,7 +4254,7 @@ bone an_h -10.432
 bone staff 0.000
 bone af_u -12.716
 bone af_l -30.242
-bone af_h 7.971
+bone af_h 0.961
 bone staff_far 0.000
 bone st1 29.942
 bone st2 36.150
@@ -4689,7 +4689,7 @@ bone an_h -3.339
 bone staff 0.000
 bone af_u -31.756
 bone af_l -23.948
-bone af_h -3.519
+bone af_h -10.529
 bone staff_far 0.000
 bone st1 8.595
 bone st2 5.341
@@ -6498,7 +6498,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -107.171
 bone af_l -23.486
-bone af_h -6.657
+bone af_h -15.943
 bone staff_far 0.000
 bone st1 15.263
 bone st2 -1.422
@@ -6542,7 +6542,7 @@ bone an_h -5.593
 bone staff -14.004
 bone af_u -70.821
 bone af_l -35.055
-bone af_h -3.893
+bone af_h -20.857
 bone staff_far 0.000
 bone st1 31.024
 bone st2 7.235
@@ -6586,7 +6586,7 @@ bone an_h 13.175
 bone staff 0.870
 bone af_u -88.435
 bone af_l -28.649
-bone af_h -3.962
+bone af_h -16.581
 bone staff_far 0.000
 bone st1 93.218
 bone st2 44.869
@@ -7975,7 +7975,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -97.855
 bone af_l -26.352
-bone af_h -0.207
+bone af_h -27.410
 bone staff_far 0.000
 bone st1 48.637
 bone st2 -19.932
@@ -8016,7 +8016,7 @@ bone an_h 14.495
 bone staff 0.000
 bone af_u -104.714
 bone af_l -27.505
-bone af_h -1.981
+bone af_h -20.790
 bone staff_far 0.000
 bone st1 62.776
 bone st2 49.722
@@ -10215,7 +10215,7 @@ bone an_h -3.803
 bone staff 0.000
 bone af_u -7.648
 bone af_l -15.183
-bone af_h -2.693
+bone af_h -4.208
 bone staff_far 0.000
 bone st1 65.931
 bone st2 46.095
@@ -10256,7 +10256,7 @@ bone an_h 7.492
 bone staff 0.000
 bone af_u -60.234
 bone af_l -20.382
-bone af_h -2.032
+bone af_h -8.972
 bone staff_far 0.000
 bone st1 73.911
 bone st2 34.703
@@ -10790,7 +10790,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -104.510
 bone af_l -24.305
-bone af_h -4.814
+bone af_h -19.219
 bone staff_far 0.000
 bone st1 25.070
 bone st2 3.597
@@ -10833,7 +10833,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -91.811
 bone af_l -20.000
-bone af_h -8.843
+bone af_h -12.057
 bone staff_far 0.000
 bone st1 33.027
 bone st2 -4.503
@@ -10874,7 +10874,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -24.202
 bone af_l -68.404
-bone af_h 5.900
+bone af_h -38.267
 bone staff_far 0.000
 bone st1 63.613
 bone st2 29.433
@@ -10915,7 +10915,7 @@ bone an_h 13.138
 bone staff 0.000
 bone af_u -56.993
 bone af_l -28.927
-bone af_h 3.448
+bone af_h -32.326
 bone staff_far 0.000
 bone st1 64.601
 bone st2 35.426
@@ -11566,7 +11566,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -24.202
 bone af_l -68.404
-bone af_h 1.636
+bone af_h -30.686
 bone staff_far 0.000
 bone st1 30.136
 bone st2 -18.785
@@ -12903,7 +12903,7 @@ bone pack -5.663
 bone lp1 23.711
 bone an_u -104.510
 bone an_l -24.305
-bone an_h -4.814
+bone an_h -19.219
 bone staff 0.000
 bone af_u 49.762
 bone af_l -38.305
@@ -12944,7 +12944,7 @@ bone pack 0.679
 bone lp1 4.612
 bone an_u -93.862
 bone an_l -27.581
-bone an_h 2.557
+bone an_h -32.324
 bone staff 0.000
 bone af_u 57.952
 bone af_l -41.581
@@ -13897,7 +13897,7 @@ bone an_h 13.257
 bone staff 0.000
 bone af_u -95.429
 bone af_l -28.743
-bone af_h 2.971
+bone af_h -31.314
 bone staff_far 0.000
 bone st1 4.000
 bone st2 2.000
@@ -14623,7 +14623,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -93.862
 bone af_l -27.581
-bone af_h 2.557
+bone af_h -32.324
 bone staff_far 0.000
 bone st1 4.000
 bone st2 2.000
@@ -15795,7 +15795,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -90.231
 bone af_l -28.698
-bone af_h 5.071
+bone af_h -36.793
 bone staff_far 0.000
 bone st1 66.358
 bone st2 25.642
@@ -16589,7 +16589,7 @@ bone pack -0.116
 bone lp1 -9.164
 bone an_u 53.871
 bone an_l -45.701
-bone an_h -9.421
+bone an_h -11.029
 bone staff 0.000
 bone af_u -68.523
 bone af_l -8.450
@@ -16635,7 +16635,7 @@ bone pack 6.416
 bone lp1 -1.194
 bone an_u -99.143
 bone an_l -28.248
-bone an_h 0.990
+bone an_h -27.105
 bone staff 0.000
 bone af_u 78.019
 bone af_l -39.619
@@ -16794,7 +16794,7 @@ hidden mouth_ouch mouth_weak plaster_far staff_back staff_far
 315 do hurt 121 -100 : yes
 315 say attack_finished
 315 is hurt 1 0 0
-317 do play wave : no
+317 do play test : no
 317 see
 place -604.030 -1.418 275.797 7.500
 rig 1.000 1.000
@@ -17274,7 +17274,7 @@ hidden mouth_ouch mouth_weak plaster staff staff_back
 566 say attack_finished
 566 is hurt -1 0 0
 581 do move -0.5
-582 do play wave : no
+582 do play test : no
 582 see
 place -1323.698 -236.251 -960.313 -383.334
 rig -1.000 1.000
@@ -17299,7 +17299,7 @@ bone pack 4.323
 bone lp1 -10.219
 bone an_u -27.924
 bone an_l -75.848
-bone an_h -1.857
+bone an_h -24.476
 bone staff 0.000
 bone af_u -18.616
 bone af_l -81.432
@@ -17318,8 +17318,8 @@ face 0.007 0.193 0.848 0.380 -1.026 0.000 1.123
 hidden mouth mouth_weak plaster staff staff_far
 583 do hurt -60 -100 : yes
 583 say hurt_finished
-598 do play wave : no
-609 do play wave : no
+598 do play test : no
+609 do play test : no
 613 say hurt_finished
 613 is air -1 1 0
 619 do revive
@@ -17901,14 +17901,14 @@ hidden mouth_ouch mouth_weak plaster_far staff staff_far
 815 world -2526.339111 -0.000919 277.387909 0 1
 815 say hit_ended
 820 world -2503.225098 -0.000926 277.387909 0 1
-822 do play wave : no
+822 do play test : no
 825 world -2480.111084 -0.000913 277.387909 0 1
 826 say footstep lf
 830 world -2456.99707 -0.00092 277.387909 0 1
 831 do defeat
 831 say attack_finished
 831 is defeated 1 0 0
-832 do play wave : no
+832 do play test : no
 838 do revive
 838 is get_up 1 0 0
 846 see
@@ -18043,7 +18043,7 @@ bone ln_f -16.121
 bone lf_u -12.385
 bone lf_l 28.477
 bone lf_f -16.690
-face 0.168 -0.032 0.078 0.777 0.391 0.553 1.000
+face 0.168 -0.032 0.073 0.777 0.391 0.553 1.000
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
 10 do play wave : yes
 10 say clip_finished wave
@@ -18086,7 +18086,7 @@ bone ln_f -1.310
 bone lf_u -1.157
 bone lf_l 3.405
 bone lf_f -3.261
-face 0.100 -0.100 0.333 1.000 1.000 0.984 1.000
+face 0.145 -0.370 0.333 1.000 1.000 0.984 1.000
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
 62 see
 place 0.000 0.000 0.000 0.000
@@ -18127,7 +18127,7 @@ bone ln_f -1.573 -14.030 52.111
 bone lf_u -0.753
 bone lf_l 2.717
 bone lf_f -3.159
-face 0.100 -0.100 1.000 1.000 1.000 0.940 1.000
+face 0.124 -0.247 1.000 1.000 1.000 0.940 1.000
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
 93 see
 place 0.000 0.000 0.000 0.000
@@ -18168,7 +18168,7 @@ bone ln_f -3.288
 bone lf_u -3.243
 bone lf_l 7.100
 bone lf_f -4.749
-face 0.100 -0.100 0.050 0.600 1.000 0.600 1.000
+face 0.104 -0.124 0.050 0.600 1.000 0.600 1.000
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
 112 say clip_finished wave
 112 is idle 1 1 0
@@ -18254,7 +18254,7 @@ bone ln_f -7.451
 bone lf_u -4.762
 bone lf_l 12.291
 bone lf_f -7.753
-face -0.402 0.022 0.063 0.376 0.435 0.180 1.000
+face -0.402 0.022 0.061 0.376 0.435 0.180 1.000
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
 137 do attack : yes
 137 say attack_started
@@ -18555,6 +18555,477 @@ bone lf_l 8.440
 bone lf_f -4.377
 face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
+[scene own test]
+1 world 0 0 0 0 1
+1 is idle 1 1 0
+5 do play test : yes
+5 is test 1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 51.884 9.589 -173.884
+bone chest -0.035 4.000 -56.000 1.000 1.000
+bone neck -26.433
+bone head -34.897
+bone pt1 42.641
+bone pt2 2.151
+bone pt3 -19.176
+bone pt4 -31.165
+bone tf1 23.495
+bone tf2 -18.201
+bone rk1 9.871
+bone rk2 22.901
+bone rk3 -11.131
+bone lk1 27.495
+bone lk2 25.636
+bone pack -4.580
+bone lp1 -6.576
+bone an_u 34.024
+bone an_l -115.976
+bone an_h -10.000
+bone staff 0.000
+bone af_u -2.915
+bone af_l -19.385
+bone af_h -3.044
+bone staff_far 0.000
+bone st1 5.887
+bone st2 -34.377
+bone st3 -29.014
+bone ln_u -49.992
+bone ln_l 0.083 6.896 80.449
+bone ln_f -1.975 -16.090 59.762
+bone lf_u -72.684
+bone lf_l 45.636
+bone lf_f -24.837
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+hidden mouth_ouch mouth_weak plaster_far staff staff_far
+10 do play test : yes
+10 say clip_finished test
+42 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 24.258 12.064 -171.685
+bone chest -1.418 4.000 -56.000 1.007 1.007
+bone neck -73.160
+bone head -41.920
+bone pt1 -4.087
+bone pt2 -20.121
+bone pt3 2.657
+bone pt4 -4.184
+bone tf1 24.895
+bone tf2 32.455
+bone rk1 -37.736
+bone rk2 5.162
+bone rk3 -4.010
+bone lk1 1.774
+bone lk2 22.486
+bone pack 3.841
+bone lp1 1.262
+bone an_u 34.462
+bone an_l -115.538
+bone an_h -10.000
+bone staff 0.000
+bone af_u -5.482
+bone af_l -22.979
+bone af_h -5.494
+bone staff_far 0.000
+bone st1 24.738
+bone st2 34.377
+bone st3 28.377
+bone ln_u -22.790
+bone ln_l 0.083 6.341 73.974
+bone ln_f -1.550 -14.795 54.952
+bone lf_u -36.160
+bone lf_l 32.305
+bone lf_f -20.402
+face 0.200 0.000 0.317 0.000 0.100 0.000 1.000
+hidden mouth_ouch mouth_weak plaster_far staff staff_far
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 2.162 12.876 -170.288
+bone chest -2.548 4.000 -56.000 1.017 1.018
+bone neck -4.737
+bone head -2.605
+bone pt1 11.889
+bone pt2 -21.782
+bone pt3 -23.113
+bone pt4 -28.711
+bone tf1 11.708
+bone tf2 4.957
+bone rk1 -8.487
+bone rk2 -11.016
+bone rk3 -23.712
+bone lk1 22.421
+bone lk2 17.729
+bone pack 1.638
+bone lp1 7.276
+bone an_u 34.944
+bone an_l -115.056
+bone an_h -10.000
+bone staff 0.000
+bone af_u -5.988
+bone af_l -24.767
+bone af_h -7.867
+bone staff_far 0.000
+bone st1 8.276
+bone st2 9.960
+bone st3 -10.241
+bone ln_u -5.044
+bone ln_l 11.141
+bone ln_f -8.259
+bone lf_u -6.968
+bone lf_l 16.031
+bone lf_f -11.226
+face 0.187 0.001 0.100 0.000 0.100 0.000 1.000
+hidden mouth_ouch mouth_weak plaster_far staff staff_far
+69 say clip_finished test
+69 is idle 1 1 0
+71 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 1.156 13.026 -169.999
+bone chest -2.976 4.000 -56.000 1.019 1.021
+bone neck 1.081
+bone head -1.748
+bone pt1 42.477
+bone pt2 -9.704
+bone pt3 -39.175
+bone pt4 -20.157
+bone tf1 23.331
+bone tf2 31.883
+bone rk1 11.762
+bone rk2 17.140
+bone rk3 -13.323
+bone lk1 -12.705
+bone lk2 29.883
+bone pack 0.284
+bone lp1 -1.509
+bone an_u 35.191
+bone an_l -114.809
+bone an_h -10.000
+bone staff 0.000
+bone af_u -5.769
+bone af_l -24.995
+bone af_h -8.596
+bone staff_far 0.000
+bone st1 1.106
+bone st2 2.972
+bone st3 9.694
+bone ln_u -4.901
+bone ln_l 13.431
+bone ln_f -9.685
+bone lf_u -5.826
+bone lf_l 15.810
+bone lf_f -11.139
+face -0.521 0.038 1.000 0.000 0.321 0.000 1.000
+hidden mouth_ouch mouth_weak plaster_far staff staff_far
+80 do play test : yes
+80 is test 1 1 0
+89 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 50.212 12.899 -170.244
+bone chest -3.108 4.000 -56.000 1.017 1.019
+bone neck -83.467
+bone head -64.852
+bone pt1 41.030
+bone pt2 8.147
+bone pt3 3.167
+bone pt4 8.827
+bone tf1 21.884
+bone tf2 29.256
+bone rk1 -70.605
+bone rk2 -51.880
+bone rk3 -41.901
+bone lk1 -19.953
+bone lk2 -18.580
+bone pack 3.859
+bone lp1 -12.152
+bone an_u 35.597
+bone an_l -114.403
+bone an_h -10.000
+bone staff 0.000
+bone af_u -4.659
+bone af_l -24.231
+bone af_h -8.921
+bone staff_far 0.000
+bone st1 14.220
+bone st2 -34.377
+bone st3 -36.157
+bone ln_u -46.924
+bone ln_l 0.083 6.711 78.295
+bone ln_f -3.371 -15.659 58.162
+bone lf_u -70.885
+bone lf_l 50.632
+bone lf_f -29.959
+face -0.750 0.050 0.083 0.000 0.590 0.000 1.000
+hidden mouth_ouch mouth_weak plaster_far staff staff_far
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 47.716 12.794 -170.444
+bone chest -2.978 4.000 -56.000 1.015 1.017
+bone neck -108.536
+bone head -63.370
+bone pt1 -7.367
+bone pt2 -40.613
+bone pt3 -45.782
+bone pt4 -39.903
+bone tf1 21.616
+bone tf2 22.578
+bone rk1 -71.088
+bone rk2 -52.656
+bone rk3 -42.533
+bone lk1 4.693
+bone lk2 -19.246
+bone pack 3.854
+bone lp1 -4.708
+bone an_u 35.671
+bone an_l -114.329
+bone an_h -10.000
+bone staff 0.000
+bone af_u -4.336
+bone af_l -23.864
+bone af_h -8.763
+bone staff_far 0.000
+bone st1 57.439
+bone st2 -34.377
+bone st3 -40.377
+bone ln_u -44.668
+bone ln_l 0.083 6.682 77.952
+bone ln_f -3.132 -15.590 57.907
+bone lf_u -67.563
+bone lf_l 49.090
+bone lf_f -29.243
+face -0.750 0.050 0.079 0.000 0.581 0.000 1.000
+hidden mouth_ouch mouth_weak plaster_far staff staff_far
+95 do attack : yes
+95 say attack_started
+95 say clip_finished test
+95 is attack 1 1 1
+97 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.969 1.031
+bone hips -3.744 -9.302 -170.040
+bone chest -13.828 4.000 -56.000 1.013 1.014
+bone neck -1.202
+bone head 3.575
+bone pt1 -7.606
+bone pt2 -41.244
+bone pt3 -44.900
+bone pt4 1.479
+bone tf1 -24.460
+bone tf2 -17.919
+bone rk1 -71.555
+bone rk2 -40.574
+bone rk3 -5.309
+bone lk1 -20.460
+bone lk2 -17.391
+bone pack -6.698
+bone lp1 -35.003
+bone an_u -98.223
+bone an_l -58.875
+bone an_h -3.056
+bone staff 21.605
+bone af_u -48.587
+bone af_l -26.446
+bone af_h -8.527
+bone staff_far 0.000
+bone st1 59.921
+bone st2 34.637
+bone st3 30.502
+bone ln_u -32.628
+bone ln_l 57.019
+bone ln_f -28.364 -14.000 52.000 1.004 1.004
+bone lf_u -10.389
+bone lf_l 24.276
+bone lf_f -11.906 -14.000 52.000 0.997 0.997
+face 0.315 0.004 0.191 0.000 -0.652 0.053 1.000
+hidden mouth_ouch mouth_weak plaster_far staff staff_far
+98 do play test : no
+107 say hit_started
+114 say hit_ended
+132 say attack_finished
+132 is idle 1 1 0
+132 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 0.025 10.569 -173.389
+bone chest -0.946 4.000 -56.000 1.001 1.001
+bone neck 0.455
+bone head -3.663
+bone pt1 -7.491
+bone pt2 4.353
+bone pt3 -5.175
+bone pt4 -2.401
+bone tf1 -20.681
+bone tf2 -7.861
+bone rk1 -72.868
+bone rk2 -58.966
+bone rk3 -52.672
+bone lk1 25.491
+bone lk2 -22.869
+bone pack 2.343
+bone lp1 -36.846
+bone an_u 35.379
+bone an_l -114.414
+bone an_h -10.000
+bone staff 0.000
+bone af_u -2.014
+bone af_l -19.541
+bone af_h -4.669
+bone staff_far 0.000
+bone st1 -14.794
+bone st2 -36.328
+bone st3 -9.145
+bone ln_u -1.609
+bone ln_l 3.180
+bone ln_f -1.596
+bone lf_u 0.823
+bone lf_l 1.794
+bone lf_f -2.642
+face -0.524 -0.072 0.708 0.000 0.553 0.000 1.000
+hidden mouth_ouch mouth_weak plaster_far staff staff_far
+134 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips -0.025 10.410 -173.508
+bone chest -0.860 4.000 -56.000 1.001 1.001
+bone neck 0.392
+bone head -2.967
+bone pt1 -7.367
+bone pt2 4.433
+bone pt3 -5.324
+bone pt4 -2.889
+bone tf1 -24.221
+bone tf2 -20.805
+bone rk1 -72.760
+bone rk2 -49.759
+bone rk3 -45.341
+bone lk1 25.616
+bone lk2 23.031
+bone pack 2.582
+bone lp1 -36.807
+bone an_u 34.863
+bone an_l -114.758
+bone an_h -10.000
+bone staff 0.000
+bone af_u -2.003
+bone af_l -19.403
+bone af_h -4.444
+bone staff_far 0.000
+bone st1 9.611
+bone st2 -36.265
+bone st3 -39.904
+bone ln_u -1.446
+bone ln_l 2.740
+bone ln_f -1.269
+bone lf_u 1.054
+bone lf_l 1.185
+bone lf_f -2.214
+face -0.337 -0.173 1.000 0.000 0.596 0.000 1.000
+hidden mouth_ouch mouth_weak plaster_far staff staff_far
+155 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips -0.533 8.662 -173.970
+bone chest -0.067 4.000 -56.000 1.000 1.000
+bone neck 0.041
+bone head 5.499
+bone pt1 28.293
+bone pt2 -41.542
+bone pt3 -52.663
+bone pt4 -12.332
+bone tf1 -4.727
+bone tf2 25.125
+bone rk1 -15.209
+bone rk2 9.102
+bone rk3 -35.635
+bone lk1 -8.061
+bone lk2 -20.701
+bone pack 0.372
+bone lp1 1.542
+bone an_u 30.000
+bone an_l -118.000
+bone an_h -10.000
+bone staff 0.000
+bone af_u -2.692
+bone af_l -19.190
+bone af_h -3.037
+bone staff_far 0.000
+bone st1 -3.020
+bone st2 34.594
+bone st3 29.062
+bone ln_u -1.316
+bone ln_l 1.716
+bone ln_f 0.133
+bone lf_u 1.180
+bone lf_l 0.083 6.014 70.158
+bone lf_f -0.729 -14.032 52.117
+face 0.553 -0.647 0.001 0.000 0.900 0.000 1.116
+hidden mouth_ouch mouth_weak plaster_far staff staff_far
+180 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips -0.999 6.691 -172.684
+bone chest 0.621 4.000 -56.000 1.003 1.003
+bone neck 0.025
+bone head 5.288
+bone pt1 15.694
+bone pt2 -13.335
+bone pt3 0.522
+bone pt4 -1.372
+bone tf1 0.539
+bone tf2 6.032
+bone rk1 -28.117
+bone rk2 -48.662
+bone rk3 -42.245
+bone lk1 2.689
+bone lk2 -7.680
+bone pack 1.827
+bone lp1 3.868
+bone an_u 30.000
+bone an_l -118.000
+bone an_h -10.000
+bone staff 0.000
+bone af_u -4.653
+bone af_l -21.495
+bone af_h -4.134
+bone staff_far 0.000
+bone st1 8.183
+bone st2 10.838
+bone st3 -34.640
+bone ln_u -4.568
+bone ln_l 8.267
+bone ln_f -2.700
+bone lf_u -1.311
+bone lf_l 4.841
+bone lf_f -2.531
+face 0.578 -0.622 0.000 0.000 0.900 0.000 1.120
+hidden mouth_ouch mouth_weak plaster_far staff staff_far
 [scene from idle to play]
 1 world 0 0 0 0 1
 1 is idle 1 1 0
@@ -18599,7 +19070,7 @@ bone ln_f -16.331
 bone lf_u -12.774
 bone lf_l 29.057
 bone lf_f -17.192
-face 0.168 -0.032 0.078 0.777 0.391 0.553 1.000
+face 0.168 -0.032 0.073 0.777 0.391 0.553 1.000
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
 [scene from idle to block]
 1 world 0 0 0 0 1
@@ -18922,7 +19393,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -107.171
 bone af_l -23.486
-bone af_h -6.657
+bone af_h -15.943
 bone staff_far 0.000
 bone st1 15.339
 bone st2 -1.775
@@ -19029,7 +19500,7 @@ bone ln_f -18.015
 bone lf_u -13.958
 bone lf_l 31.883
 bone lf_f -18.880
-face 0.133 -0.067 0.056 1.000 0.700 0.933 1.000
+face 0.133 -0.067 0.044 1.000 0.700 0.933 1.000
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
 [scene from own to block]
 1 world 0 0 0 0 1
@@ -19333,7 +19804,7 @@ bone ln_f -8.368
 bone lf_u -6.157
 bone lf_l 14.798
 bone lf_f -9.597
-face 0.100 -0.100 0.583 1.000 1.000 0.980 1.000
+face 0.143 -0.358 0.583 1.000 1.000 0.980 1.000
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
 [scene from own to jump]
 1 world 0 0 0 0 1
@@ -19380,7 +19851,7 @@ bone ln_f -10.086 -14.000 52.000 0.992 0.992
 bone lf_u -15.313
 bone lf_l 76.892
 bone lf_f -14.337 -14.000 52.000 0.973 0.973
-face 0.100 -0.100 0.003 1.000 1.000 0.920 1.038
+face 0.115 -0.191 0.003 1.000 1.000 0.920 1.038
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
 [scene from own to move]
 1 world 0 0 0 0 1
@@ -19427,7 +19898,7 @@ bone ln_f 12.737 -14.000 52.000 1.003 1.003
 bone lf_u -47.552
 bone lf_l 71.330
 bone lf_f 21.450 -14.000 52.000 1.010 1.010
-face 0.100 -0.100 0.583 1.000 1.000 0.980 1.000
+face 0.143 -0.358 0.583 1.000 1.000 0.980 1.000
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
 43 say footstep lf
 63 say footstep ln
@@ -22120,7 +22591,7 @@ bone ln_f 7.797 -14.000 52.000 0.967 0.967
 bone lf_u -1.583
 bone lf_l 48.019
 bone lf_f 24.932 -14.000 52.000 0.956 0.956
-face 0.133 -0.067 0.056 1.000 0.700 0.933 1.109
+face 0.133 -0.067 0.044 1.000 0.700 0.933 1.109
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
 68 world 0 -0.040599 0 0 1
 69 world 0 -0.001808 0 0 1
@@ -22161,7 +22632,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -107.171
 bone af_l -23.486
-bone af_h -6.657
+bone af_h -15.943
 bone staff_far 0.000
 bone st1 15.235
 bone st2 -1.180
@@ -22219,7 +22690,7 @@ bone an_h 5.758
 bone staff -21.964
 bone af_u 61.448
 bone af_l -49.540
-bone af_h -3.893
+bone af_h -20.857
 bone staff_far 0.000
 bone st1 -4.567
 bone st2 3.201
@@ -22335,7 +22806,7 @@ bone an_h 15.238
 bone staff 0.000
 bone af_u -110.286
 bone af_l -26.762
-bone af_h -4.952
+bone af_h -14.476
 bone staff_far 0.000
 bone st1 73.492
 bone st2 37.474
@@ -22389,7 +22860,7 @@ bone an_h 15.238
 bone staff 0.000
 bone af_u 0.000
 bone af_l -20.000
-bone af_h -4.952
+bone af_h -14.476
 bone staff_far 0.000
 bone st1 73.492
 bone st2 37.474
@@ -22442,7 +22913,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -107.171
 bone af_l -23.486
-bone af_h -6.657
+bone af_h -15.943
 bone staff_far 0.000
 bone st1 15.235
 bone st2 -1.180
@@ -22495,7 +22966,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -107.171
 bone af_l -23.486
-bone af_h -6.657
+bone af_h -15.943
 bone staff_far 0.000
 bone st1 15.235
 bone st2 -1.180
@@ -22548,7 +23019,7 @@ bone an_h 12.000
 bone staff 0.000
 bone af_u -107.171
 bone af_l -23.486
-bone af_h -6.657
+bone af_h -15.943
 bone staff_far 0.000
 bone st1 17.506
 bone st2 -1.470
