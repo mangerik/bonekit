@@ -28,6 +28,29 @@
 <radialGradient id="warm" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="30"><stop offset="0" stop-color="#FFF6C4" stop-opacity=".95"/><stop offset=".4" stop-color="#FFDA6A" stop-opacity=".5"/><stop offset="1" stop-color="#FFB53A" stop-opacity="0"/></radialGradient>
 <path id="petal" fill="#FB9433" d="M0 -3 C-5 -9 -6 -19 -1 -29 C6 -22 6 -10 0 -3Z"/>
 <path id="leaf" fill="#FB8A33" d="M0 0 C-4 -5 -4 -12 0 -18 C4 -12 4 -5 0 0Z"/>
+<radialGradient id="sparkHalo"><stop offset="0" stop-color="#FFF6C4" stop-opacity=".9"/><stop offset=".45" stop-color="#FFD54A" stop-opacity=".42"/><stop offset="1" stop-color="#FFB53A" stop-opacity="0"/></radialGradient>
+<linearGradient id="sparkGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".35" stop-color="#FFF8C2"/><stop offset=".7" stop-color="#FFE04A"/><stop offset="1" stop-color="#FFB70A"/></linearGradient>
+<linearGradient id="sparkAmber" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFBE6"/><stop offset=".35" stop-color="#FFE28A"/><stop offset=".7" stop-color="#FFAE2E"/><stop offset="1" stop-color="#EF7A0A"/></linearGradient>
+<path id="spark" fill="#FFD327" d="M0 -13 C-1.8 -3.4 -3.4 -1.8 -13 0 C-3.4 1.8 -1.8 3.4 0 13 C1.8 3.4 3.4 1.8 13 0 C3.4 -1.8 1.8 -3.4 0 -13Z"/>
+<g id="starGold">
+<circle r="18" fill="url(#sparkHalo)"/>
+<use href="#spark" fill="#0A0508" transform="scale(1.34)"/>
+<use href="#spark" fill="url(#sparkGold)"/>
+<use href="#spark" fill="#FFFFFF" transform="scale(.44) translate(-5 -5)"/>
+<circle cx="-2.4" cy="-2.4" r="1.5" fill="#FFFFFF"/>
+</g>
+<g id="starAmber">
+<circle r="18" fill="url(#sparkHalo)"/>
+<use href="#spark" fill="#0A0508" transform="scale(1.34)"/>
+<use href="#spark" fill="url(#sparkAmber)"/>
+<use href="#spark" fill="#FFFFFF" transform="scale(.44) translate(-5 -5)"/>
+<circle cx="-2.4" cy="-2.4" r="1.5" fill="#FFFFFF"/>
+</g>
+<g id="twinkle">
+<circle r="26" fill="url(#sparkHalo)" opacity=".85"/>
+<use href="#spark" fill="#FFE86A"/>
+<use href="#spark" fill="#FFFFFF" transform="scale(.55)"/>
+</g>
 </defs>
 
 <!-- The two ends of the headband. Drawn in their own curve; three bones each make them flutter. -->
@@ -359,6 +382,64 @@
 <g id="hit1"><path fill="#FFB53A" d="M600 364 L614 402 L652 420 L614 438 L600 476 L586 438 L548 420 L586 402Z"/><path fill="#FFFBE6" d="M600 388 L608 412 L632 420 L608 428 L600 452 L592 428 L568 420 L592 412Z"/></g>
 <g id="hit2"><path fill="#FF8A2A" d="M600 316 L618 388 L674 346 L636 402 L710 420 L636 438 L674 494 L618 452 L600 524 L582 452 L526 494 L564 438 L490 420 L564 402 L526 346 L582 388Z"/><path fill="#FFDA6A" d="M600 344 L614 394 L654 366 L628 406 L682 420 L628 434 L654 474 L614 446 L600 496 L586 446 L546 474 L572 434 L518 420 L572 406 L546 366 L586 394Z"/><path fill="#FFFBE6" d="M600 384 L609 411 L636 420 L609 429 L600 456 L591 429 L564 420 L591 411Z"/></g>
 <g id="hit3"><path fill="#FF8A2A" opacity=".9" d="M600 300 L608 344 L600 364 L592 344Z M600 476 L608 496 L600 540 L592 496Z M480 420 L524 412 L544 420 L524 428Z M656 420 L676 412 L720 420 L676 428Z"/><path fill="#FFDA6A" d="M690 330 L668 364 L650 372 L656 354Z M690 510 L656 486 L650 468 L668 476Z M510 510 L532 476 L550 468 L544 486Z M510 330 L544 354 L550 372 L532 364Z"/></g>
+
+<!-- Stars sparkling over the head while stunned: three glowing gold sparkles circling with twinkling dust, in eight frames. -->
+<g id="daze1">
+<use href="#twinkle" transform="translate(312 24) scale(.32)"/>
+<use href="#twinkle" transform="translate(534 24) scale(.42)"/>
+<use href="#starAmber" transform="translate(346 56) rotate(9) scale(1.08)"/>
+<use href="#starGold" transform="translate(382 34) rotate(27) scale(.85)"/>
+<use href="#starGold" transform="translate(498 46) rotate(8) scale(1.48)"/>
+</g>
+<g id="daze2">
+<use href="#twinkle" transform="translate(534 24) scale(.24)"/>
+<use href="#twinkle" transform="translate(452 9) scale(.36)"/>
+<use href="#starAmber" transform="translate(328 45) rotate(-7) scale(1.22)"/>
+<use href="#starGold" transform="translate(436 34) rotate(54) scale(.72)"/>
+<use href="#starGold" transform="translate(471 59) rotate(29) scale(1.28)"/>
+</g>
+<g id="daze3">
+<use href="#twinkle" transform="translate(452 9) scale(.26)"/>
+<use href="#twinkle" transform="translate(548 64) scale(.34)"/>
+<use href="#starAmber" transform="translate(356 34) rotate(-23) scale(1)"/>
+<use href="#starGold" transform="translate(472 42) rotate(81) scale(.9)"/>
+<use href="#starGold" transform="translate(406 64) rotate(50) scale(1.56)"/>
+</g>
+<g id="daze4">
+<use href="#twinkle" transform="translate(548 64) scale(.22)"/>
+<use href="#twinkle" transform="translate(288 66) scale(.36)"/>
+<use href="#starAmber" transform="translate(413 30) rotate(-39) scale(1.16)"/>
+<use href="#starGold" transform="translate(469 52) rotate(108) scale(.78)"/>
+<use href="#starGold" transform="translate(341 59) rotate(71) scale(1.36)"/>
+</g>
+<g id="daze5">
+<use href="#twinkle" transform="translate(288 66) scale(.24)"/>
+<use href="#twinkle" transform="translate(492 92) scale(.3)"/>
+<use href="#starAmber" transform="translate(466 36) rotate(-55) scale(1.24)"/>
+<use href="#starGold" transform="translate(430 58) rotate(135) scale(.88)"/>
+<use href="#starGold" transform="translate(314 46) rotate(92) scale(1.5)"/>
+</g>
+<g id="daze6">
+<use href="#twinkle" transform="translate(492 92) scale(.2)"/>
+<use href="#twinkle" transform="translate(318 20) scale(.34)"/>
+<use href="#starAmber" transform="translate(484 47) rotate(-71) scale(1.05)"/>
+<use href="#starGold" transform="translate(376 58) rotate(162) scale(.7)"/>
+<use href="#starGold" transform="translate(341 33) rotate(113) scale(1.3)"/>
+</g>
+<g id="daze7">
+<use href="#twinkle" transform="translate(318 20) scale(.22)"/>
+<use href="#twinkle" transform="translate(530 42) scale(.32)"/>
+<use href="#starAmber" transform="translate(456 58) rotate(-87) scale(1.18)"/>
+<use href="#starGold" transform="translate(340 51) rotate(189) scale(.92)"/>
+<use href="#starGold" transform="translate(406 28) rotate(134) scale(1.58)"/>
+</g>
+<g id="daze8">
+<use href="#twinkle" transform="translate(530 42) scale(.24)"/>
+<use href="#twinkle" transform="translate(312 24) scale(.28)"/>
+<use href="#starAmber" transform="translate(399 62) rotate(-103) scale(.96)"/>
+<use href="#starGold" transform="translate(343 41) rotate(216) scale(.8)"/>
+<use href="#starGold" transform="translate(471 33) rotate(155) scale(1.4)"/>
+</g>
 
 <g id="puff" data-box="0 60 64 64">
 <path fill="#F7CFA0" d="M8 96 C6 82 16 74 26 76 C32 66 50 68 52 80 C62 86 60 104 48 106 C40 116 24 114 20 106 C14 108 8 104 8 96Z"/>

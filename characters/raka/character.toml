@@ -111,6 +111,7 @@ dentang = { frames = ["ring1", "ring2", "ring3", "ring4"], clips = ["attack"], a
 tebas_udara = { frames = ["cut2", "cut3", "cut4"], clips = ["attack_air"], at = [450, 380], start = 0.1, step = 0.034, turn = [0, 10], grow = [0.95, 1.06] }
 tebas_lari = { frames = ["cut4", "cut2", "cut3"], clips = ["attack_run"], at = [450, 380], start = 0.125, step = 0.034, turn = [8, -6], grow = [0.95, 1.06] }
 benturan = { frames = ["hit1", "hit2", "hit3"], clips = ["hit"], at = [600, 420], step = 0.045, turn = [0, 12], grow = [0.9, 1.15] }
+daze = { frames = ["daze1", "daze2", "daze3", "daze4", "daze5", "daze6", "daze7", "daze8"], clips = ["stun"], at = [406, 46], step = 0.075, loop = true }
 
 [rest]
 "mouth_yell.show" = 0
