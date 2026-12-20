@@ -180,9 +180,11 @@ impl Server {
                 let fields = result.as_object_mut().expect("every result is an object");
                 fields.insert("resultType".into(), "complete".into());
                 fields.insert("_meta".into(), json!({ SERVER_KEY: about() }));
-                // What a client may keep: it changes only with the program, which then starts anew.
+                // What a client may keep: it changes only with the program, which then starts anew. Not so the files of
+                // the character.
                 if method != "tools/call" && method != "ping" {
-                    fields.insert("ttlMs".into(), 3_600_000.into());
+                    let keeps = !method.starts_with("resources/");
+                    fields.insert("ttlMs".into(), if keeps { 3_600_000 } else { 0 }.into());
                     fields.insert("cacheScope".into(), "public".into());
                 }
             }
@@ -242,11 +244,22 @@ impl Server {
             }
             "resources/list" => {
                 let one = |f: &File| json!({ "uri": f.uri, "name": f.name, "mimeType": f.kind, "size": f.bytes.len() });
-                Ok(json!({ "resources": SKILL.iter().map(one).collect::<Vec<_>>() }))
+                let own = OWN
+                    .iter()
+                    .filter(|(_, name, _)| self.root.join(name).is_file());
+                let own = own.map(|(uri, name, kind)| {
+                    json!({ "uri": uri, "name": name, "mimeType": kind,
+                        "description": format!("The file {name} of the character as it is now. Of a long one {uri}?from=1&to=200 gives these lines") })
+                });
+                Ok(json!({ "resources": own.chain(SKILL.iter().map(one)).collect::<Vec<_>>() }))
             }
             "resources/templates/list" => Ok(json!({ "resourceTemplates": [] })),
             "resources/read" => {
                 let uri = text("uri").unwrap_or_default();
+                if let Some(content) = self.own_file(uri) {
+                    let content = content.map_err(|e| fault(INVALID, e))?;
+                    return Ok(json!({ "contents": [content] }));
+                }
                 let file = SKILL
                     .iter()
                     .find(|f| f.uri == uri)
@@ -263,6 +276,26 @@ impl Server {
             "skills/get" => Err(lost(text("uri").unwrap_or_default())),
             _ => Err(fault(-32601, format!("there is no method \"{method}\""))),
         }
+    }
+
+    /// One of the two files of the character in this folder, or some of its lines. None if the address means no such file.
+    fn own_file(&self, uri: &str) -> Option<Result<Value, String>> {
+        let (place, part) = uri.split_once('?').unwrap_or((uri, ""));
+        let (_, name, kind) = OWN.iter().find(|f| f.0 == place)?;
+        let number = |key: &str| {
+            let mut all = part.split('&').filter_map(|p| p.split_once('='));
+            all.find(|p| p.0 == key)?.1.parse::<usize>().ok()
+        };
+        let (from, to) = (number("from").unwrap_or(1).max(1), number("to"));
+        let read = |file: PathBuf| {
+            let text = std::fs::read_to_string(file).map_err(|e| format!("{name}: {e}"))?;
+            let lines = text.split_inclusive('\n').skip(from - 1);
+            let some: String = lines
+                .take(to.map_or(usize::MAX, |to| (to + 1).saturating_sub(from)))
+                .collect();
+            Ok(json!({ "uri": uri, "mimeType": kind, "text": some }))
+        };
+        Some(self.inside(name).and_then(read))
     }
 
     /// Mistakes go back as a result, so that the model reads them and not only the program around it.
@@ -550,6 +583,17 @@ fn tools() -> Value {
         ),
     ])
 }
+
+/// The files of the character, if the project is the folder of one, as in the chat of the editor. For an agent that reads
+/// files only with a shell and has none, such as Codex there.
+const OWN: [(&str, &str, &str); 2] = [
+    (
+        "bonekit://character.toml",
+        "character.toml",
+        "application/toml",
+    ),
+    ("bonekit://drawing.svg", "drawing.svg", "image/svg+xml"),
+];
 
 struct File {
     uri: &'static str,

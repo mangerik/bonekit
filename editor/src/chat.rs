@@ -1303,6 +1303,12 @@ fn in_words(tool: &Tool, character: &str) -> Option<[String; 2]> {
         }
         None => {}
     }
+    if tool.name == "bonekit/read_mcp_resource" {
+        let uri = given("uri").unwrap_or_default();
+        let file = uri.rsplit('/').next().unwrap_or_default();
+        let file = file.split('?').next().unwrap_or_default();
+        return say(format!("Read {file}"), String::new());
+    }
     if let Some(command) = tool.command() {
         return say("Ran a command".into(), command);
     }

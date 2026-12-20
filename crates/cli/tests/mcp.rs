@@ -196,6 +196,57 @@ fn an_older_client_is_answered_after_its_handshake() {
 }
 
 #[test]
+fn the_files_of_the_character_can_be_read_where_it_is_the_project() {
+    let project = scratch("own-files").join("project");
+    let mut talk = Talk::start(&project, true);
+    let listed = |talk: &mut Talk| {
+        let result = talk.ask("resources/list", json!({}))["result"].clone();
+        assert_eq!(result["ttlMs"], 0, "they change");
+        let all = result["resources"].as_array().unwrap().clone();
+        let all = all
+            .into_iter()
+            .map(|r| r["uri"].as_str().unwrap().to_string());
+        all.filter(|uri| uri.starts_with("bonekit://"))
+            .collect::<Vec<_>>()
+    };
+    assert!(listed(&mut talk).is_empty());
+    let uri = "bonekit://character.toml";
+    let code = |answer: Value| answer["error"]["code"].clone();
+    assert_eq!(
+        code(talk.ask("resources/read", json!({ "uri": uri }))),
+        -32602
+    );
+    fs::write(project.join("drawing.svg"), "<svg/>").unwrap();
+    fs::write(project.join("character.toml"), "a\nb\nc\nd").unwrap();
+    assert_eq!(listed(&mut talk), [uri, "bonekit://drawing.svg"]);
+    for (part, wanted) in [
+        ("", "a\nb\nc\nd"),
+        ("?from=2&to=3", "b\nc\n"),
+        ("?from=4", "d"),
+        ("?from=9", ""),
+        ("?from=3&to=1", ""),
+    ] {
+        let answer = talk.ask("resources/read", json!({ "uri": format!("{uri}{part}") }));
+        assert_eq!(answer["result"]["contents"][0]["text"], wanted, "{part}");
+    }
+    for other in ["bonekit://../secret", "bonekit://notes.md", "bonekit://"] {
+        assert_eq!(
+            code(talk.ask("resources/read", json!({ "uri": other }))),
+            -32602,
+            "{other}"
+        );
+    }
+    #[cfg(unix)]
+    {
+        fs::write(project.parent().unwrap().join("secret"), "x").unwrap();
+        fs::remove_file(project.join("drawing.svg")).unwrap();
+        std::os::unix::fs::symlink("../secret", project.join("drawing.svg")).unwrap();
+        let answer = talk.ask("resources/read", json!({ "uri": "bonekit://drawing.svg" }));
+        assert_eq!(code(answer), -32602, "a link that leads out");
+    }
+}
+
+#[test]
 fn what_is_wrong_is_named_and_the_server_goes_on() {
     let mut talk = Talk::start(&scratch("wrong").join("project"), true);
     let code = |answer: &Value| {
