@@ -277,7 +277,8 @@ pub fn hello() -> Value {
 /// Codex runs commands that only read without a question in every mode, so it gets no shell. Its adapter trusts the folder
 /// by itself, and then believes a `.codex/config.toml` in it, which can start programs, and an `AGENTS.md`. The other
 /// tools that are switched off would reach the web, pictures outside the folder, or other accounts and programs of the
-/// person, and nobody is asked about them either.
+/// person, and nobody is asked about them either. `image_generation` too: it sends any picture on the disk by its path.
+/// The helpers that Codex starts get a copy of all this.
 fn rules(program: &Path, folder: &Path, commands: bool) -> Vec<(&'static str, String)> {
     let own = |name: &str| {
         let own = std::env::var(name).unwrap_or_default();
@@ -301,7 +302,13 @@ fn rules(program: &Path, folder: &Path, commands: bool) -> Vec<(&'static str, St
             // Codex looks for the real path of the folder first.
             let real = folder.canonicalize().unwrap_or_else(|_| folder.into());
             let real = plain(&real).to_string_lossy().into_owned();
-            let off = ["shell_tool", "view_image", "apps", "plugins"];
+            let off = [
+                "shell_tool",
+                "view_image",
+                "image_generation",
+                "apps",
+                "plugins",
+            ];
             let mut add = |table: &str, new: Map<String, Value>| {
                 let table = all.entry(table).or_insert_with(|| json!({}));
                 match table {
@@ -746,7 +753,16 @@ mod tests {
             let rules = rules(Path::new("/bin/codex-acp"), &folder, commands);
             assert_eq!(rules[0].0, "CODEX_CONFIG");
             let all: Value = serde_json::from_str(&rules[0].1).unwrap();
-            assert_eq!(all["features"]["shell_tool"], false);
+            for tool in [
+                "shell_tool",
+                "view_image",
+                "image_generation",
+                "apps",
+                "plugins",
+            ] {
+                assert_eq!(all["features"][tool], false, "{tool}");
+            }
+            assert_eq!(all["web_search"], "disabled");
             let folder = plain(&folder).display().to_string();
             assert_eq!(all["projects"][folder]["trust_level"], "untrusted");
         }
