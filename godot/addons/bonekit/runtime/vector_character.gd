@@ -652,6 +652,12 @@ func _apply_layers() -> void:
 			var node: Node = get_node(channels[channel][0])
 			var property: StringName = channels[channel][1]
 			node.set(property, lerp(node.get(property), value, weight))
+	# Only now do the nodes hear of it. One that is hidden and shown again in the same tick is drawn anew with all its points,
+	# which costs more than the rest of the tick. The mouth is left to _pose_face().
+	for part: String in _off:
+		for path: NodePath in shows[part].nodes:
+			if path != face.get("mouth_open") and path != face.get("mouth_closed"):
+				get_node(path).visible = not _off[part]
 
 
 func _show(part: String, amount: float) -> void:
@@ -666,8 +672,6 @@ func _show(part: String, amount: float) -> void:
 
 func _switch(part: String, shown: bool) -> void:
 	_off[part] = not shown
-	for path in shows[part].nodes:
-		get_node(path).visible = shown
 
 
 func _faces_left() -> bool:

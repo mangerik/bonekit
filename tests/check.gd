@@ -224,6 +224,7 @@ func _character(path: String, label: String) -> void:
 
 	await _fighting(label, one)
 	await _changes(label)
+	await _switched(label)
 	if who.sides:
 		await _sides(label)
 
@@ -304,6 +305,37 @@ func _sides(label: String) -> void:
 			who.down = false
 			await _settled()
 	_expect(wrong.is_empty(), "%s: facing left, %d pairs of bones and %d parts change roles in every clip" % [label, who.sides.bones.size(), who.sides.parts.size()], str(wrong.slice(0, 5)))
+
+
+## No part comes into view or goes out of it twice in one tick: Godot then draws its polygons anew for nothing.
+func _switched(label: String) -> void:
+	var now := {}
+	var twice := {}
+	var all := [0]
+	var nodes := []
+	for part: String in who.shows:
+		nodes.append_array(who.shows[part].nodes.map(who.get_node))
+	for node: CanvasItem in nodes:
+		node.visibility_changed.connect(func():
+			all[0] += 1
+			now[node] = now.get(node, 0) + 1
+			if now[node] > 1:
+				twice[node.name] = now[node])
+	for way: float in [1.0, -1.0]:
+		who.face_towards(way)
+		await _wait(0.3)
+		for clip: StringName in who.actions:
+			who._start(clip)
+			for i in ceili(_length(clip) * 60.0):
+				now.clear()
+				await _tick()
+			who._end_current()
+			who.down = false
+			await _settled()
+	_expect(twice.is_empty(), "%s: no part is switched twice in a tick, %d times in all" % [label, all[0]], str(twice))
+	for node: CanvasItem in nodes:
+		for heard in node.visibility_changed.get_connections():
+			node.visibility_changed.disconnect(heard.callable)
 
 
 ## From one basic movement to the next, where the way there is easily lost.
