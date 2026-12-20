@@ -43,7 +43,7 @@ Dua lagi berdiri di atas kerangka buatan sendiri:
 
 | Jalak | Naga |
 |:---:|:---:|
-| ![Jalak terbang naik](docs/media/jalak.webp) | ![Naga menggigit](docs/media/naga.webp) |
+| ![Jalak terbang naik](docs/media/jalak.webp) | ![Naga menyemburkan api](docs/media/naga.webp) |
 | Jalak bali, dua kaki pendek dan sayap | Ular bermahkota, tanpa kaki sama sekali |
 
 Raka dibuat ulang dari tokoh utama game Lelembut, lalu diuji pada ukuran layar, kecepatan, dan lompatan game itu.

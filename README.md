@@ -195,7 +195,7 @@ Two more stand on skeletons of their own:
 
 | Jalak | Naga |
 |:---:|:---:|
-| ![Jalak flies up](docs/media/jalak.webp) | ![Naga bites](docs/media/naga.webp) |
+| ![Jalak flies up](docs/media/jalak.webp) | ![Naga breathes fire](docs/media/naga.webp) |
 | A Bali starling, two short legs and wings | A serpent with a crown, no legs at all |
 
 ## Documentation
