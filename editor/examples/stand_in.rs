@@ -113,6 +113,62 @@ impl Agent {
     /// What the message asks for. Gives why it ended.
     fn work(&mut self, text: &str) -> &'static str {
         match text.split_whitespace().next().unwrap_or_default() {
+            // Does what the files `../go/1`, `../go/2` and so on say, as soon as each is there, for a film of the window.
+            "Grow" => {
+                for n in 1.. {
+                    let file = format!("../go/{n}");
+                    let order = loop {
+                        match std::fs::read_to_string(&file) {
+                            Ok(order) if order.ends_with('\n') => break order,
+                            _ => std::thread::sleep(std::time::Duration::from_millis(2)),
+                        }
+                    };
+                    let (what, about) = order.trim().split_once(' ').unwrap_or((order.trim(), ""));
+                    let id = format!("step {n}");
+                    let places = ["drawing.svg", "character.toml"]
+                        .map(|f| std::env::current_dir().unwrap().join(f));
+                    let edit = |place: &Path| json!({ "title": "Edit", "kind": "edit", "locations": [{ "path": place }] });
+                    match what {
+                        "draft" => step(
+                            "draft",
+                            edit(&places[usize::from(about != "drawing.svg")]),
+                            Value::Null,
+                        ),
+                        "write" => {
+                            for (i, place) in places.iter().enumerate() {
+                                let name = place.file_name().unwrap();
+                                std::fs::copy(Path::new(about).join(name), place).unwrap();
+                                if i == 0 {
+                                    finish("draft", json!({}));
+                                }
+                            }
+                            step(&id, edit(&places[1]), json!({}));
+                        }
+                        "look" => {
+                            let look = json!({ "name": "mcp__bonekit__look", "title": "bonekit: look", "kind": "other",
+                                "rawInput": { "folder": ".", "clip": about, "size": 320 } });
+                            let moments =
+                                (0..8).map(|i| format!("{about} 0.{i}0: on the ground\n"));
+                            let text =
+                                json!({ "type": "text", "text": moments.collect::<String>() });
+                            step(
+                                &id,
+                                look,
+                                json!({ "content": [{ "type": "content", "content": text }] }),
+                            );
+                        }
+                        "check" => {
+                            let found = r#"{"ok":true,"problems":[],"hints":[]}"#;
+                            let check = json!({ "name": "mcp__bonekit__check", "title": "bonekit: check", "kind": "other",
+                                "rawInput": { "folder": "." } });
+                            let content = json!([{ "type": "content", "content": { "type": "text", "text": found } }]);
+                            step(&id, check, json!({ "content": content }));
+                        }
+                        "say" => words(about),
+                        _ => break,
+                    }
+                }
+            }
             "strike" => {
                 let size = if std::env::var_os("STAND_IN_SHEET").is_some() {
                     320

@@ -1183,3 +1183,43 @@ fn paints_the_chat() {
     window.picture("large-make");
     std::fs::remove_dir_all(game.parent().unwrap().parent().unwrap()).unwrap();
 }
+
+#[test]
+fn shows_what_the_agent_does_until_the_person_takes_over() {
+    let folder = copy_of("kirana", "chat-show");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    window.press("attack");
+    tell(&mut window, "strike harder");
+    let start = Instant::now();
+    while !window.harness.state().agent_shows() {
+        assert!(
+            start.elapsed() < Duration::from_secs(20),
+            "nothing is shown"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+        window.run(1);
+    }
+    // The file counts at once, only the picture takes its time.
+    assert!(window.text().contains("[0.14, -26.0"));
+    window.run(30);
+    assert!(window.harness.state().agent_shows());
+    window.picture("chat-show");
+    let stage = eframe::egui::pos2(700.0, 300.0);
+    window.harness.hover_at(stage);
+    window.harness.drag_at(stage);
+    window.run(1);
+    assert!(
+        !window.harness.state().agent_shows(),
+        "the hand counts more"
+    );
+    window.harness.drop_at(stage);
+    // What the person changes or takes back is no work of the agent.
+    wait_for(&mut window, "Changed in attack");
+    window.press("Take back");
+    for _ in 0..40 {
+        window.run(1);
+        std::thread::sleep(Duration::from_millis(5));
+        assert!(!window.harness.state().agent_shows());
+    }
+    gone(&folder);
+}

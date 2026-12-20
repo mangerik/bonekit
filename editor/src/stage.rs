@@ -15,9 +15,10 @@ use crate::look::{
     self, BRIGHT, CHOSEN, EDGE, FAINT, GOLD, GROUND, HIT, INK, LINE, MUTED, PANEL, RAISED, SHEET,
     SIZE, SMALL, SOFT, TEXT, WELL,
 };
-use crate::paint::{Canvas, Painter, View};
+use crate::paint::{Canvas, Painter, View, Wipe};
 use crate::playback::Now;
 use crate::settings;
+use crate::show::{Pen, Stretch};
 
 /// Pixels of the ground that stay in view under the feet.
 const TURF: f32 = 14.0;
@@ -323,6 +324,7 @@ impl Stage {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn character(
         &mut self,
         ui: &Ui,
@@ -331,6 +333,7 @@ impl Stage {
         shown: &Shown,
         now: &Now,
         place: Place,
+        drawn: Option<(&Shown, Vec<Stretch>)>,
     ) {
         let zoom = ui.pixels_per_point();
         let size = [r.width(), r.height()].map(|n| (n * zoom).round().max(1.0) as u32);
@@ -353,10 +356,35 @@ impl Stage {
             let faint = Color32::WHITE.gamma_multiply(0.24);
             ui.painter().image(canvas.id, r, look::whole(), faint);
         }
-        let frame = c.frame(&now.pose, now.playing);
-        painter.draw(&frame, &shown.atlas, canvas, view, clear);
+        if let Some((before, stretches)) = drawn {
+            let mut clear = clear;
+            for s in stretches {
+                let atlas = if s.old { &before.atlas } else { &shown.atlas };
+                let wipe = s.wipe.map(|w| Wipe {
+                    middle: ((w.middle - r.min) * zoom).to_pos2(),
+                    radius: w.radius * zoom,
+                    soft: w.soft * zoom,
+                });
+                painter.draw_within(&s.frame, atlas, canvas, view, clear.take(), wipe);
+            }
+        } else {
+            let frame = c.frame(&now.pose, now.playing);
+            painter.draw(&frame, &shown.atlas, canvas, view, clear);
+        }
         ui.painter()
             .image(canvas.id, r, look::whole(), Color32::WHITE);
+    }
+
+    /// The outlines of parts that are drawn just now.
+    pub fn pens(&self, ui: &Ui, r: Rect, pens: Vec<Pen>) {
+        let p = ui.painter().with_clip_rect(r);
+        for pen in pens {
+            let ends = [pen.points.first(), pen.points.last()];
+            for at in ends.into_iter().flatten() {
+                p.circle_filled(*at, pen.width / 2.0, pen.color);
+            }
+            p.add(Shape::line(pen.points, Stroke::new(pen.width, pen.color)));
+        }
     }
 
     /// The boxes of the game: what touches walls, and what an attack hits. `clip` with the second in it.
@@ -671,27 +699,21 @@ impl Stage {
     }
 
     /// Small marks on the parts and joints that somebody else has changed. Their names stand in the lists.
-    pub fn news(&self, ui: &Ui, r: Rect, c: &Character, pose: &Pose, place: Place, news: &Changes) {
-        let p = ui.painter().with_clip_rect(r);
+    #[allow(clippy::too_many_arguments)]
+    pub fn news(
+        &self,
+        ui: &Ui,
+        r: Rect,
+        c: &Character,
+        pose: &Pose,
+        place: Place,
+        news: &Changes,
+        there: f32,
+    ) {
+        let mut p = ui.painter().with_clip_rect(r);
+        p.set_opacity(there);
         let moves = c.moves(pose);
-        // In the middle of what a bone carries, because a joint may lie at the edge of it.
-        let middle = |bone: usize| {
-            let mut sum = (Vec2::ZERO, 0.0);
-            for skin in &c.skins {
-                for (_, first, values) in skin.weights.iter().filter(|w| w.0 == bone) {
-                    for (i, _) in values.iter().enumerate().filter(|(_, w)| **w > 0.5) {
-                        sum = (sum.0 + Vec2::from(skin.mesh.points[first + i]), sum.1 + 1.0);
-                    }
-                }
-            }
-            let at = if sum.1 > 0.0 {
-                let at = sum.0 / sum.1;
-                moves[bone] * kurbo::Point::new(at.x.into(), at.y.into())
-            } else {
-                moves[bone] * c.joints[bone].to_point()
-            };
-            place.posed(at.to_vec2())
-        };
+        let middle = |bone: usize| place.posed(carried(c, &moves, bone));
         // A part on a bone that has a mark itself needs none of its own.
         let parts = news.parts.values();
         let parts = parts.filter(|bones| !bones.iter().any(|b| news.joints.contains(b)));
@@ -748,8 +770,27 @@ fn board(r: Rect) -> Rect {
     Rect::from_min_max(min, max.max(min + vec2(80.0, 80.0)))
 }
 
+/// The middle of what a bone carries, because its joint may lie at the edge of that.
+pub fn carried(c: &Character, moves: &[kurbo::Affine], bone: usize) -> kurbo::Vec2 {
+    let mut sum = (Vec2::ZERO, 0.0);
+    for skin in &c.skins {
+        for (_, first, values) in skin.weights.iter().filter(|w| w.0 == bone) {
+            for (i, _) in values.iter().enumerate().filter(|(_, w)| **w > 0.5) {
+                sum = (sum.0 + Vec2::from(skin.mesh.points[first + i]), sum.1 + 1.0);
+            }
+        }
+    }
+    let at = if sum.1 > 0.0 {
+        let at = sum.0 / sum.1;
+        moves[bone] * kurbo::Point::new(at.x.into(), at.y.into())
+    } else {
+        moves[bone] * c.joints[bone].to_point()
+    };
+    at.to_vec2()
+}
+
 /// The box around what can be seen of it as it usually stands, as it was drawn: without flames and the like.
-fn usual(c: &Character) -> [[f32; 2]; 2] {
+pub fn usual(c: &Character) -> [[f32; 2]; 2] {
     let shown = c.pose(c.clip("idle").unwrap_or(0), 0.0).shown;
     let skins = c.skins.iter();
     let skins = skins.filter(|s| s.switch.is_none_or(|part| shown[part]));

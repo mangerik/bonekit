@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use bonekit_play::{Character, Clip};
-use eframe::egui::{Align2, Id, Rect, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
+use eframe::egui::{Align2, Id, Pos2, Rect, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
 use eframe::wgpu;
 
 use crate::agent::Changes;
@@ -72,6 +72,8 @@ pub fn portrait(painter: &Painter, atlas: &Atlas, c: &Character, clip: usize, si
 pub struct Moves {
     /// Groups that are folded.
     closed: HashSet<&'static str>,
+    /// Where the mark of each clip is, for who wants to point at it.
+    pub places: Vec<(usize, Pos2)>,
 }
 
 impl Moves {
@@ -102,6 +104,7 @@ impl Moves {
             self.closed.remove(group.0);
         }
         let mut pressed = None;
+        self.places.clear();
         let size = vec2(r.width(), self.high(c));
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("clips"));
         inside.shrink_clip_rect(r);
@@ -123,6 +126,9 @@ impl Moves {
                 }
                 for i in clips {
                     let row = Rect::from_min_size(pos2(whole.left(), y), vec2(r.width(), ROW));
+                    if r.contains(row.center()) {
+                        self.places.push((i, row.right_center() - vec2(17.0, 0.0)));
+                    }
                     let news = news.clips.contains_key(&c.clips[i].name);
                     if self::row(ui, row, c, i, Some(i) == chosen, news) {
                         pressed = Some(i);

@@ -1,7 +1,7 @@
 //! The timeline under the stage. Every channel of a clip is a row of it, a layer, and layers that belong together stand
 //! in a group. Beside the rows it shows either their keys or their values as curves.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use bonekit_play::{Character, Clip, Property, Slot, Track};
 use eframe::egui::{
@@ -17,6 +17,7 @@ use crate::look::{
     SOFT, TEXT,
 };
 use crate::playback::Playback;
+use crate::show::Coming;
 
 /// Time begins a little after the names and ends a little before the edge, so that the keys there can be taken.
 const MARGIN: f32 = 22.0;
@@ -228,6 +229,12 @@ pub struct Soil {
     closed: HashSet<String>,
     /// The layer that came into view last.
     seen: Option<String>,
+    /// Layers in which an agent is setting keys.
+    pub coming: HashMap<String, Coming>,
+    /// Where each layer stands, for who wants to point at it.
+    pub watched: bool,
+    pub places: HashMap<String, f32>,
+    pub ruler: Option<Ruler>,
 }
 
 /// From seconds to the window.
@@ -297,6 +304,8 @@ pub fn show(
             touch = touch.or(end);
         }
     }
+    soil.places.clear();
+    soil.ruler = Some(ruler);
     let groups = groups(c, clip);
     // A layer that was chosen somewhere else comes into view, once.
     let fresh = soil.seen.as_deref() != chosen;
@@ -351,7 +360,7 @@ pub fn show(
                 soil.closed.insert(group.title.clone());
             }
             if !soil.curves {
-                group_keys(ui.painter(), row, ruler, group);
+                group_keys(ui.painter(), row, ruler, group, &soil.coming);
             }
             if !unfolded {
                 continue;
@@ -369,8 +378,14 @@ pub fn show(
                 if !ui.is_rect_visible(row) {
                     continue;
                 }
+                let seen = list.contains(row.center_bottom() - vec2(0.0, 1.0));
+                if soil.watched && seen && !soil.curves {
+                    let y = row.center().y - 0.5;
+                    soil.places.insert(layer.name.clone(), y);
+                }
+                let coming = soil.coming.get(&layer.name);
                 let news = document.news.clips.get(&clip.name);
-                let news = news.is_some_and(|n| n.contains(&layer.name));
+                let news = news.is_some_and(|n| n.contains(&layer.name)) && coming.is_none();
                 let own = !document.is_folder() || document.writes(&clip.name, &layer.name);
                 let now = play.at(c);
                 let p = ui.painter();
@@ -384,7 +399,7 @@ pub fn show(
                 if soil.curves {
                     continue;
                 }
-                draw_layer(p, row, ruler, clip, layer, own, on.then_some(now));
+                draw_layer(p, row, ruler, clip, layer, own, on.then_some(now), coming);
                 let held =
                     matches!(&soil.grab, Some(Grab::Key { layer: l, .. }) if *l == layer.name);
                 if held {
@@ -886,10 +901,27 @@ fn draw_name(
 }
 
 /// All keys of a group in one row.
-fn group_keys(p: &Painter, row: Rect, ruler: Ruler, group: &Group) {
-    let tracks = group.layers.iter().filter_map(|l| l.tracks.first());
-    let times = tracks.filter(|t| !t.smooth).flat_map(|t| &t.times);
-    let mut times: Vec<f64> = times.copied().collect();
+fn group_keys(
+    p: &Painter,
+    row: Rect,
+    ruler: Ruler,
+    group: &Group,
+    coming: &HashMap<String, Coming>,
+) {
+    let layers = group.layers.iter();
+    let tracks = layers.filter_map(|l| Some((coming.get(&l.name), l.tracks.first()?)));
+    let there = |coming: Option<&Coming>, t: f64| match coming {
+        Some(Coming::Keys(all)) => all.iter().all(|k| (k.0 - t).abs() > 1e-6 || k.1 > 0.5),
+        Some(Coming::Wave(_)) => false,
+        None => true,
+    };
+    let tracks = tracks.filter(|(_, t)| !t.smooth);
+    let mut times: Vec<f64> = tracks
+        .flat_map(|(coming, track)| {
+            let times = track.times.iter().copied();
+            times.filter(move |t| there(coming, *t))
+        })
+        .collect();
     times.sort_by(f64::total_cmp);
     times.dedup_by(|a, b| (*a - *b).abs() < 0.001);
     for t in times {
@@ -943,6 +975,7 @@ fn effect(
 }
 
 /// `now` is the second in view if this is the chosen layer.
+#[allow(clippy::too_many_arguments)]
 fn draw_layer(
     p: &Painter,
     row: Rect,
@@ -951,6 +984,7 @@ fn draw_layer(
     layer: &Layer,
     own: bool,
     now: Option<f64>,
+    coming: Option<&Coming>,
 ) {
     let y = row.center().y;
     let Some(track) = layer.tracks.first() else {
@@ -959,7 +993,11 @@ fn draw_layer(
     // What swings by itself has no keys, so its way is drawn.
     if track.smooth {
         for (n, track) in layer.tracks.iter().enumerate() {
-            let line = wave(track, clip, row, ruler);
+            let mut line = wave(track, clip, row, ruler);
+            if let Some(Coming::Wave(part)) = coming {
+                let end = ruler.x(clip.length * f64::from(*part));
+                line.retain(|at| at.x <= end);
+            }
             let color = if own { SOFT } else { MUTED };
             let strength = if n == 0 { 1.0 } else { 0.4 };
             p.add(Shape::line(
@@ -984,7 +1022,21 @@ fn draw_layer(
     }
     for t in &track.times {
         let at = pos2(ruler.x(*t), y - 0.5);
-        if now.is_some_and(|now| (now - t).abs() < 0.005) {
+        let set = match coming {
+            Some(Coming::Keys(all)) => all.iter().find(|k| (k.0 - t).abs() < 1e-6),
+            Some(Coming::Wave(_)) => continue,
+            None => None,
+        };
+        if let Some((_, there, ago)) = set {
+            // It comes in the colour of the agent and takes on that of every key.
+            let new = if *ago < 0.0 {
+                0.0
+            } else {
+                1.0 - ((ago - 0.5) / 0.6).clamp(0.0, 1.0)
+            };
+            let color = KEY.lerp_to_gamma(look::NEWS, new).gamma_multiply(*there);
+            look::diamond(p, at, 11.5, color);
+        } else if now.is_some_and(|now| (now - t).abs() < 0.005) {
             look::diamond(p, at, 18.0, GOLD.gamma_multiply(0.22));
             look::diamond(p, at, 11.5, GOLD);
         } else if own {

@@ -9,7 +9,7 @@ use eframe::wgpu::{self, util::DeviceExt};
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 const SHADER: &str = "
-struct View { scale: vec2f, shift: vec2f }
+struct View { scale: vec2f, shift: vec2f, wipe: vec4f }
 @group(0) @binding(0) var<uniform> view: View;
 @group(1) @binding(0) var picture: texture_2d<f32>;
 @group(1) @binding(1) var smoothly: sampler;
@@ -27,15 +27,22 @@ fn edge(solid: f32) -> f32 {
     return clamp(1.0 - (1.0 - solid) / per_pixel, 0.0, 1.0);
 }
 
+// Inside or outside of a circle, while a part is drawn. Without a circle all of it.
+fn wiped(at: vec2f) -> f32 {
+    let w = view.wipe;
+    if (w.w == 0.0) { return 1.0; }
+    return clamp((w.z - length(at - w.xy)) / w.w + 0.5, 0.0, 1.0);
+}
+
 @fragment fn fill(p: Point) -> @location(0) vec4f {
-    let cover = edge(p.solid);
+    let cover = edge(p.solid) * wiped(p.at.xy);
     let c = textureSampleLevel(picture, smoothly, p.uv, 0.0);
     return vec4f(c.rgb, 1.0) * c.a * cover;
 }
 
 // The eye was painted by itself, at the same place of the screen.
 @fragment fn mask(p: Point) -> @location(0) vec4f {
-    return textureLoad(picture, vec2i(p.at.xy), 0) * edge(p.solid);
+    return textureLoad(picture, vec2i(p.at.xy), 0) * edge(p.solid) * wiped(p.at.xy);
 }
 ";
 
@@ -49,6 +56,7 @@ pub struct Painter {
 }
 
 /// The colours of one character.
+#[derive(Clone)]
 pub struct Atlas(wgpu::BindGroup);
 
 /// A picture to paint on, which the window can show.
@@ -78,6 +86,33 @@ impl Canvas {
 pub struct View {
     pub scale: [f32; 2],
     pub shift: [f32; 2],
+}
+
+/// A circle with a soft edge in which something is seen, or outside of which it still is.
+#[derive(Clone, Copy, Debug)]
+pub struct Wipe {
+    pub middle: eframe::egui::Pos2,
+    pub radius: f32,
+    /// Negative for what lies outside.
+    pub soft: f32,
+}
+
+impl Wipe {
+    pub fn inside(middle: eframe::egui::Pos2, radius: f32, soft: f32) -> Wipe {
+        Wipe {
+            middle,
+            radius: radius - soft / 2.0,
+            soft,
+        }
+    }
+
+    pub fn outside(middle: eframe::egui::Pos2, radius: f32, soft: f32) -> Wipe {
+        Wipe {
+            middle,
+            radius: radius - soft / 2.0,
+            soft: -soft,
+        }
+    }
 }
 
 impl Painter {
@@ -110,7 +145,8 @@ impl Painter {
             multisampled: false,
         };
         let filtering = wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering);
-        let view = group(&[entry(0, wgpu::ShaderStages::VERTEX, uniform)]);
+        let both = wgpu::ShaderStages::VERTEX_FRAGMENT;
+        let view = group(&[entry(0, both, uniform)]);
         let picture = group(&[
             entry(0, wgpu::ShaderStages::FRAGMENT, texture),
             entry(1, wgpu::ShaderStages::FRAGMENT, filtering),
@@ -240,6 +276,19 @@ impl Painter {
         view: View,
         clear: Option<wgpu::Color>,
     ) {
+        self.draw_within(frame, atlas, onto, view, clear, None);
+    }
+
+    /// The same, with a circle in pixels of the canvas.
+    pub fn draw_within(
+        &self,
+        frame: &Frame,
+        atlas: &Atlas,
+        onto: &mut Canvas,
+        view: View,
+        clear: Option<wgpu::Color>,
+        wipe: Option<Wipe>,
+    ) {
         let [w, h] = onto.size().map(|n| n as f32);
         let eyes = frame.batches.iter().filter_map(|b| match b.layer {
             Layer::Mask(n) => Some(n + 1),
@@ -265,6 +314,10 @@ impl Painter {
             -sy * 2.0 / h,
             x * 2.0 / w - 1.0,
             1.0 - y * 2.0 / h,
+            wipe.map_or(0.0, |w| w.middle.x),
+            wipe.map_or(0.0, |w| w.middle.y),
+            wipe.map_or(0.0, |w| w.radius),
+            wipe.map_or(0.0, |w| w.soft),
         ];
         let numbers = buffer(bytemuck::cast_slice(&numbers), wgpu::BufferUsages::UNIFORM);
         let place = device.create_bind_group(&wgpu::BindGroupDescriptor {

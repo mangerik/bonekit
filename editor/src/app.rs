@@ -27,6 +27,7 @@ use crate::look::{
 };
 use crate::paint::{Atlas, Painter};
 use crate::playback::{Now, Playback};
+use crate::show::{Row, Show};
 use crate::stage::{Backdrop, Place, RULE, Stage, Tool};
 use crate::start::{self, Pressed, Start};
 use crate::tree::{Tree, Wishes};
@@ -44,6 +45,7 @@ const NARROW: f32 = 1240.0;
 const MODES: [&str; 3] = ["Watch", "Joints", "Pose"];
 
 /// The character on the stage, with its colours on the graphics card.
+#[derive(Clone)]
 pub struct Shown {
     pub finished: Arc<Finished>,
     pub atlas: Atlas,
@@ -75,6 +77,7 @@ pub struct App {
     tree: Tree,
     play: Playback,
     stage: Stage,
+    show: Show,
     mode: Mode,
     bench: Bench,
     hand: Hand,
@@ -119,6 +122,7 @@ impl App {
             tree: Tree::default(),
             play: Playback::default(),
             stage: Stage::on(settings::backdrop()),
+            show: Show::default(),
             mode: Mode::Watch,
             bench: Bench::default(),
             hand: Hand::default(),
@@ -168,6 +172,7 @@ impl App {
         self.bench = Bench::default();
         self.hand = Hand::default();
         self.hints = false;
+        self.show.stop();
         self.chat.leave();
         self.stage.fit();
     }
@@ -179,6 +184,7 @@ impl App {
         self.document = None;
         self.shown = None;
         self.mode = Mode::Watch;
+        self.show.stop();
         self.chat.leave();
     }
 
@@ -205,7 +211,7 @@ impl App {
     /// Whether everything that was asked for is in the picture.
     pub fn settled(&self) -> bool {
         match &self.document {
-            Some(document) => self.ready && !document.busy(),
+            Some(document) => self.ready && !document.busy() && !self.show.busy(),
             None => self.start.settled(),
         }
     }
@@ -258,6 +264,16 @@ impl App {
     /// Whether an agent is at work.
     pub fn agent_works(&self) -> bool {
         self.chat.busy()
+    }
+
+    /// Whether a change of the agent is on its way into the picture.
+    pub fn agent_shows(&self) -> bool {
+        self.show.busy()
+    }
+
+    /// Gives every pointer of the agent a colour of its own, for a trial.
+    pub fn tint_pointers(&mut self) {
+        self.show.tints = true;
     }
 
     /// Builds into this folder of a game from now on. The window asks for it with a dialog.
@@ -319,7 +335,8 @@ impl App {
     fn place(&self, sky: Rect) -> Option<Place> {
         let finished = &self.shown.as_ref()?.finished;
         let left = self.play.left && self.mode == Mode::Watch;
-        let mut place = self.stage.place(sky, &finished.character, left);
+        let place = |c: &Character| self.stage.place(sky, c, left);
+        let mut place = self.show.place(place(&finished.character), place);
         place.origin = finished.origin;
         if let Some((corner, scale)) = self.still {
             let [x, y] = finished.origin.map(|n| n as f32);
@@ -340,10 +357,15 @@ impl App {
             return;
         };
         let version = document.version;
-        if self.shown.as_ref().is_none_or(|s| s.version != version) {
+        let new = self.shown.as_ref().is_none_or(|s| s.version != version);
+        if new && self.show.busy() {
+            // One after the other, or the first one would never be seen.
+            self.show.hurry();
+        } else if new {
             let c = &finished.character;
-            let before = self.shown.take().map(|s| s.finished);
-            let old = before.map(|b| b.character.clips[self.play.clip].name.clone());
+            let before = self.shown.take();
+            let clips = before.as_ref().map(|s| &s.finished.character.clips);
+            let old = clips.map(|c| c[self.play.clip].name.clone());
             // A clip may have come or gone.
             match old.and_then(|name| c.clip(&name)) {
                 Some(clip) => {
@@ -352,11 +374,17 @@ impl App {
                 }
                 None => self.play.choose(c.clip("idle").unwrap_or(0)),
             }
-            self.shown = Some(Shown {
+            let shown = Shown {
                 atlas: self.painter.atlas(c),
                 version,
                 finished,
-            });
+            };
+            // Only what the agent itself has written is shown as its work.
+            let own = self.chat.wrote(&shown.finished.texts) && !document.news.is_empty();
+            if let Some(before) = before.filter(|_| own && self.mode == Mode::Watch) {
+                self.show.arrive(before, &shown);
+            }
+            self.shown = Some(shown);
         }
         if let Some(shown) = &self.shown {
             let c = &shown.finished.character;
@@ -370,6 +398,69 @@ impl App {
             let current = document.current();
             self.hand.refresh(&shown.finished, version, current);
         }
+    }
+
+    /// Tells the show what the agent does, and ends it when the person does something.
+    fn watch_agent(&mut self, ctx: &egui::Context, whole: Rect) {
+        let areas = self.areas(whole);
+        let looked = std::mem::take(&mut self.chat.looked_at);
+        let Some(document) = self.document.as_ref().filter(|_| self.mode == Mode::Watch) else {
+            return self.show.stop();
+        };
+        let hands = [areas.sky, areas.earth, areas.left, areas.right];
+        let takes = ctx.input(|i| {
+            let pressed = i.pointer.any_pressed();
+            let at = i.pointer.press_origin().filter(|_| pressed);
+            at.is_some_and(|at| hands.iter().any(|r| r.contains(at)))
+        });
+        let key = |e: &egui::Event| matches!(e, egui::Event::Key { pressed: true, .. });
+        let types = ctx.text_edit_focused() || !ctx.input(|i| i.events.iter().any(key));
+        if takes || !types || document.looks_back() || self.show.busy() && document.news.is_empty()
+        {
+            self.show.stop();
+        }
+        // What it wrote last may still be on its way here.
+        let written = self.chat.last_written();
+        let here = self.shown.as_ref().map(|s| &s.finished.texts);
+        let comes = written.is_some() && written != here && document.problems.is_empty();
+        let doing = self.chat.doing();
+        let doing = doing.or_else(|| {
+            let name = self
+                .chat
+                .agent_name()
+                .filter(|_| comes && !document.news.is_empty())?;
+            Some((name, "is done".into()))
+        });
+        self.show.follow(doing);
+        for clip in looked {
+            self.show.looked(&clip);
+        }
+    }
+
+    /// The pointers of the agent, over everything that stands in the window.
+    fn point(&mut self, ui: &Ui, whole: Rect, at: egui::layers::ShapeIdx) {
+        let Some(shown) = &self.shown else { return };
+        let c = &shown.finished.character;
+        let places = &mut self.show.places;
+        places.rows.clear();
+        let clips = self.moves.places.iter();
+        let clips = clips.map(|(i, at)| (Row::Clip(c.clips[*i].name.clone()), *at));
+        places.rows.extend(clips);
+        let bones = self.tree.places.iter();
+        let bones = bones.map(|(i, at)| (Row::Bone(c.file.head.bones[*i].name.clone()), *at));
+        places.rows.extend(bones);
+        places.layers.clone_from(&self.soil.places);
+        places.ruler = self.soil.ruler;
+        self.show.plan(shown, Some(self.play.clip));
+        let p = ui.painter();
+        let shapes = self
+            .show
+            .pointers()
+            .iter()
+            .map(|one| one.shape(p, whole))
+            .collect();
+        p.set(at, egui::Shape::Vec(shapes));
+        ui.ctx().request_repaint();
     }
 
     fn choose_folder(&mut self, ctx: &egui::Context) {
@@ -897,7 +988,14 @@ impl App {
             .with_min_y(title.bottom())
             .with_max_y(y - 1.0)
             .with_max_x(r.right() - 1.0);
-        if let Some(clip) = self.moves.show(ui, list, c, chosen, &document.news) {
+        let here = document.version == shown.version && document.current();
+        let here = here || !document.problems.is_empty();
+        let marks = self
+            .show
+            .awake()
+            .then(|| self.show.marks(&document.news, here));
+        let news = marks.as_ref().unwrap_or(&document.news);
+        if let Some(clip) = self.moves.show(ui, list, c, chosen, news) {
             self.play.choose(clip);
             if self.mode == Mode::Pose {
                 // Stands where the clip is easiest to see.
@@ -930,9 +1028,15 @@ impl App {
             }
             _ => None,
         };
+        let here = document.version == shown.version && document.current();
+        let here = here || !document.problems.is_empty();
+        let marks = self
+            .show
+            .awake()
+            .then(|| self.show.marks(&document.news, here));
         let wishes = Wishes {
             chosen: chosen.as_deref(),
-            news: &document.news,
+            news: marks.as_ref().unwrap_or(&document.news),
             clip: &c.clips[self.play.clip].name,
             takes: document.is_folder(),
         };
@@ -1449,8 +1553,9 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.leaving = Some(Leaving::Close);
         }
-        self.refresh(&ctx);
         let whole = ui.max_rect();
+        self.watch_agent(&ctx, whole);
+        self.refresh(&ctx);
         ui.painter().rect_filled(whole, 0.0, PANEL);
         if self.document.is_none() {
             self.shortcuts(ui);
@@ -1523,8 +1628,17 @@ impl eframe::App for App {
             self.hand.interact(ui, &stage, place, at, document);
         }
         self.surface(ui, whole, sky);
-        self.play
-            .pass(f64::from(ctx.input(|i| i.stable_dt).min(0.1)));
+        let dt = f64::from(ctx.input(|i| i.stable_dt).min(0.1));
+        self.play.pass(dt);
+        let awake = self.show.awake();
+        if awake {
+            self.show.pass(dt);
+            self.show.places.sky = sky;
+            self.show.places.window = whole;
+        }
+        self.soil.watched = awake;
+        let clip = self.playing().map(|p| p.0.to_string()).unwrap_or_default();
+        self.soil.coming = self.show.coming(&clip);
 
         let time = ctx.input(|i| i.time);
         // Again, because the hand may have moved the view.
@@ -1533,7 +1647,7 @@ impl eframe::App for App {
         {
             let c: &Character = &shown.finished.character;
             let at = moment(&self.play, &shown.finished);
-            let (now, way) = match self.mode {
+            let (mut now, way) = match self.mode {
                 Mode::Pose if posing => {
                     let before = self.hand.before(at).filter(|_| self.stage.shows.before);
                     let shadow = before.map(|t| c.pose(at.clip, t));
@@ -1559,8 +1673,18 @@ impl eframe::App for App {
             };
             self.stage.ground(ui, sky, way as f32 * place.scale.x);
             self.stage.grid(ui, sky, place);
+            let mut pens = vec![];
+            let mut drawn = None;
+            if awake {
+                now.pose = self.show.bend(now.pose);
+                if let Some(found) = self.show.paint(shown, &now.pose, now.playing, place) {
+                    (drawn, pens) = (Some(found.0), found.1);
+                }
+            }
+            let drawn = self.show.before().zip(drawn);
             self.stage
-                .character(ui, sky, &self.painter, shown, &now, place);
+                .character(ui, sky, &self.painter, shown, &now, place, drawn);
+            self.stage.pens(ui, sky, pens);
             let clip = (self.mode != Mode::Joints).then(|| (self.play.clip, self.play.at(c)));
             self.stage.boxes(ui, sky, c, place, clip);
             match self.mode {
@@ -1592,12 +1716,14 @@ impl eframe::App for App {
                 }
             }
             // Over bones and pins, or their lines would hide the names.
-            if !document.news.is_empty() {
+            // While the pointers of the agent are there, they show it.
+            let there = ctx.animate_bool_with_time(egui::Id::unique("marks"), !awake, 0.4);
+            if !document.news.is_empty() && there > 0.0 && !awake {
                 match self.mode {
                     Mode::Joints => self.bench.news(ui, sky, place, &document.news),
                     _ => self
                         .stage
-                        .news(ui, sky, c, &now.pose, place, &document.news),
+                        .news(ui, sky, c, &now.pose, place, &document.news, there),
                 }
             }
             if self.stage.backdrop == Backdrop::Plain && self.stage.shows.rulers {
@@ -1701,6 +1827,11 @@ impl eframe::App for App {
         self.right(ui, areas.right);
         self.agent(ui, areas.dock);
         self.top(ui, areas.top);
+        if awake {
+            // Their letters are made last, but a list or a question lies over them.
+            let at = ui.painter().add(egui::Shape::Noop);
+            self.point(ui, whole, at);
+        }
         self.open_list(ui, whole);
         self.questions(ui, whole);
         self.large(ui, whole);

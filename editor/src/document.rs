@@ -29,6 +29,8 @@ pub struct Finished {
     pub origin: [f64; 2],
     /// Clip, channel, and what the file would say if it wrote down what the body type does.
     built_in: Vec<[String; 3]>,
+    /// The two files it was made from. Empty for a finished file.
+    pub texts: [String; 2],
 }
 
 impl Finished {
@@ -36,6 +38,7 @@ impl Finished {
         bytes: Vec<u8>,
         origin: [f64; 2],
         built_in: Vec<[String; 3]>,
+        texts: [String; 2],
     ) -> Result<Finished, Vec<String>> {
         match Character::read(&bytes) {
             Ok(character) => Ok(Finished {
@@ -43,6 +46,7 @@ impl Finished {
                 bytes,
                 origin,
                 built_in,
+                texts,
             }),
             Err(e) => Err(vec![format!("The character file {e}")]),
         }
@@ -225,7 +229,12 @@ impl Document {
             }
         }
         if let Origin::File = self.origin {
-            self.take(Finished::read(read.remove(0), [0.0; 2], vec![]));
+            self.take(Finished::read(
+                read.remove(0),
+                [0.0; 2],
+                vec![],
+                Default::default(),
+            ));
             return;
         }
         let [text, drawing] = [0, 1].map(|i| String::from_utf8(std::mem::take(&mut read[i])));
@@ -603,7 +612,8 @@ impl Worker {
                 let result = match &built {
                     Ok(c) => {
                         let origin = joints::origin(&job.data);
-                        Finished::read(c.bytes.clone(), origin, c.built_in.clone())
+                        let texts = [job.data.clone(), job.drawing.clone()];
+                        Finished::read(c.bytes.clone(), origin, c.built_in.clone(), texts)
                     }
                     Err(problems) => Err(problems.iter().map(ToString::to_string).collect()),
                 };

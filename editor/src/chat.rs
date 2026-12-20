@@ -169,6 +169,8 @@ struct Talk {
     /// Both files before this message, and after the last change of it.
     before: [String; 2],
     now: [String; 2],
+    /// Both files after each change of this message.
+    wrote: Vec<[String; 2]>,
     /// What the agent says it has cost, before this message and by now.
     cost: [f64; 2],
     /// What it says next is about an earlier conversation too, so nobody knows what one message has cost.
@@ -247,6 +249,8 @@ pub struct Chat {
     pub naming: Option<String>,
     /// The list shows the models.
     pub choosing_model: bool,
+    /// Clips that the agent has looked at since somebody asked for them last.
+    pub looked_at: Vec<String>,
     /// The conversation in view, whose agent was ended in between. The next one takes it up without a word.
     broken_off: Option<String>,
 }
@@ -275,6 +279,7 @@ impl Default for Chat {
             cost: None,
             naming: None,
             choosing_model: false,
+            looked_at: vec![],
             broken_off: None,
         }
     }
@@ -341,6 +346,41 @@ impl Chat {
     pub fn at_work(&self) -> Option<(&str, u64)> {
         let talk = self.talk.as_ref().filter(|_| self.busy())?;
         Some((&talk.agent.name, talk.since.elapsed().as_secs()))
+    }
+
+    /// Whether the agent itself has made the files what they are here, with its last message.
+    pub fn wrote(&self, files: &[String; 2]) -> bool {
+        let talk = self.talk.as_ref();
+        talk.is_some_and(|t| t.wrote.contains(files))
+    }
+
+    pub fn agent_name(&self) -> Option<String> {
+        self.talk.as_ref().map(|t| t.agent.name.clone())
+    }
+
+    /// What the agent has written last.
+    pub fn last_written(&self) -> Option<&[String; 2]> {
+        self.talk.as_ref()?.wrote.last()
+    }
+
+    /// The agent at work and what it does right now, in two or three words.
+    pub fn doing(&self) -> Option<(String, String)> {
+        let talk = self.talk.as_ref().filter(|_| self.busy())?;
+        let last = self
+            .items
+            .iter()
+            .rev()
+            .find(|i| !matches!(i, Item::Note { .. }));
+        let words = match last {
+            _ if talk.phase == Phase::Starts => "starts".into(),
+            Some(Item::Question(q)) if q.answer.is_none() => "asks you".into(),
+            Some(Item::Step(step)) if !["completed", "failed"].contains(&&step.tool.status[..]) => {
+                doing(&step.tool)
+            }
+            Some(Item::Agent { .. }) => "answers".into(),
+            _ => "thinks".into(),
+        };
+        Some((talk.agent.name.clone(), words))
     }
 
     pub fn stopping(&self) -> bool {
@@ -586,6 +626,7 @@ impl Chat {
         let Some(talk) = &mut self.talk else { return };
         talk.before = files.clone();
         talk.now = files;
+        talk.wrote.clear();
         talk.since = Instant::now();
         match talk.phase {
             Phase::Ready => talk.prompt(message),
@@ -631,6 +672,7 @@ impl Chat {
             sees: false,
             before: Default::default(),
             now: Default::default(),
+            wrote: vec![],
             cost: [0.0; 2],
             sums_up: false,
             currency: String::new(),
@@ -1061,7 +1103,17 @@ impl Chat {
             let files = read_files(&talk.folder);
             if let Some(files) = files.filter(|f| *f != talk.now) {
                 step.words = Some(changed_in_words(&talk.now, &files));
+                talk.wrote.push(files.clone());
                 talk.now = files;
+            }
+        }
+        if done && step.tool.own() == Some("look") && talk.phase == Phase::Works {
+            let clips = moments(&step.tool).into_iter().map(|m| m.0);
+            let mut clips: Vec<String> = clips.filter(|c| !c.is_empty()).collect();
+            clips.dedup();
+            // A sheet of every movement is about none of them.
+            if let [clip] = &mut clips[..] {
+                self.looked_at.push(std::mem::take(clip));
             }
         }
         if done && step.sheet.is_none() {
@@ -1397,6 +1449,24 @@ fn in_words(tool: &Tool, character: &str) -> Option<[String; 2]> {
             tool.title.lines().next().unwrap_or_default().into(),
             String::new(),
         ),
+    }
+}
+
+/// What it is at, for the tag of its pointer.
+fn doing(tool: &Tool) -> String {
+    let clip = tool.input.get("clip").and_then(Value::as_str);
+    let place = tool.all_places().first().map(|p| {
+        let name = Path::new(p).file_name().unwrap_or_default();
+        acp::clean(&name.to_string_lossy())
+    });
+    match (tool.own(), &tool.kind[..], place) {
+        (Some("look"), ..) => format!("looks at {}", clip.map_or("it".into(), acp::clean)),
+        (Some("check"), ..) => "checks".into(),
+        (Some("guide"), ..) => "reads the guide".into(),
+        (Some("build"), ..) => "builds".into(),
+        (None, "edit", Some(file)) => format!("writes {file}"),
+        (None, "read", Some(file)) => format!("reads {file}"),
+        _ => "works".into(),
     }
 }
 
