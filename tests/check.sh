@@ -34,4 +34,7 @@ for id in kirana_v1 oren_v1; do
 	target/release/bonekit build "$OUT/v1/$id" -o "$OUT/$id.bonekit" || fail "$id does not build"
 	set -- "$@" "$PWD/$OUT/$id.bonekit"
 done
-exec "$G" --headless --path godot --fixed-fps 60 -s ../tests/check.gd -- "$@"
+# A script that fails goes on without what it should have done, and its checks may never have run.
+"$G" --headless --path godot --fixed-fps 60 -s ../tests/check.gd -- "$@" 2>&1 | tee "$OUT/log"
+grep -q "ERROR" "$OUT/log" && { grep -A4 "ERROR" "$OUT/log" | head -20; fail "Godot reports errors"; }
+grep -q "^ALL OK$" "$OUT/log" || fail "tests/check.gd"
