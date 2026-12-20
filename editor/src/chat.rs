@@ -240,6 +240,8 @@ pub struct Chat {
     pub menu: bool,
     /// Where the name of the agent stands, for that list.
     pub button: egui::Rect,
+    /// The list of earlier conversations is open, and where its button stands.
+    pub past: Option<egui::Rect>,
     pub cost: Option<Cost>,
     /// The line of a program while it is typed.
     pub naming: Option<String>,
@@ -269,6 +271,7 @@ impl Default for Chat {
             unread: None,
             menu: false,
             button: egui::Rect::NOTHING,
+            past: None,
             cost: None,
             naming: None,
             choosing_model: false,
@@ -353,11 +356,34 @@ impl Chat {
         self.unread = None;
         self.menu = false;
         self.choosing_model = false;
+        self.past = None;
     }
 
     /// Whether there was a conversation about this character that the agent may still know.
     pub fn has_earlier(&self, document: &Document) -> bool {
         self.items.is_empty() && self.talk.is_none() && self.earlier(document).is_some()
+    }
+
+    /// The agents that may still know a conversation about this character, but for the one in view.
+    pub fn earlier_ones(&self, document: &Document) -> Vec<(String, String)> {
+        let folder = acp::plain(&document.path).display().to_string();
+        let here = self.talk.as_ref().and_then(|t| t.session.as_ref());
+        let here = here.or(self.broken_off.as_ref());
+        let now = self.agent().map(|a| &a.id);
+        let agents = self.found.agents.iter();
+        let known = agents.filter(|a| {
+            let talk = self.settings.talk(&a.id, &folder);
+            // Two agents may use the same name for a conversation.
+            talk.is_some_and(|t| now != Some(&a.id) || here.is_none_or(|h| h != t))
+        });
+        known.map(|a| (a.id.clone(), a.name.clone())).collect()
+    }
+
+    /// Goes on with the earlier conversation of this agent, in the place of the one in view.
+    pub fn go_back_to(&mut self, id: &str, document: &Document, ctx: &egui::Context) {
+        self.remember(|s| s.agent = id.into());
+        self.start_anew();
+        self.go_on(document, ctx);
     }
 
     fn earlier(&self, document: &Document) -> Option<String> {

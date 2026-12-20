@@ -9,7 +9,7 @@ use eframe::egui::{
     Vec2, WidgetInfo, pos2, vec2,
 };
 
-use crate::agents::MAKERS;
+use crate::agents::{MAKERS, Maker};
 use crate::attach::{self, Attached, CHIP, Picture, Press, READS};
 use crate::chat::{Changed, Chat, Item, Message, Phase, Question, Sheet, State, Step};
 use crate::document::Document;
@@ -97,16 +97,35 @@ impl Chat {
             self.start_anew();
         }
         let place = square(head.right() - 42.0);
-        if !self.has_earlier(document) {
+        let earlier = self.earlier_ones(document);
+        if earlier.is_empty() || self.busy() {
             look::idle_tool(&p, place, "history");
-        } else if look::tool(ui, place, "history", "Earlier conversation", "", None).clicked() {
-            self.go_on(document, ui.ctx());
+            self.past = None;
+        } else {
+            let name = "Earlier conversations";
+            let open = self.past.is_some();
+            if look::tool(ui, place, "history", name, "", Some(open)).clicked() {
+                self.past = (!open).then_some(place);
+            }
         }
         let low = self.field(ui, r, view, document);
         let thread = r.with_min_y(head.bottom()).with_max_y(low - RIM);
         let go = self.thread(ui, thread, view, document);
         if self.menu {
             self.list(ui, r, Some(document));
+        }
+        if let Some(from) = self.past {
+            let names = earlier.iter().map(|(_, name)| format!("With {name}"));
+            let names: Vec<String> = names.collect();
+            let rows: Vec<_> = names.iter().map(|n| (&n[..], "history", "")).collect();
+            match look::list(ui, r, from, &rows, 0) {
+                Some(Pressed::Row(i)) => {
+                    self.past = None;
+                    self.go_back_to(&earlier[i].0, document, ui.ctx());
+                }
+                Some(Pressed::Beside) => self.past = None,
+                None => {}
+            }
         }
         go
     }
@@ -515,59 +534,51 @@ impl Chat {
     }
 
     /// What stands there before anything was said.
-    pub fn nothing_said(&self, ui: &mut Ui) {
-        let found = &self.found;
-        let text = |ui: &mut Ui, text: &str| paragraph(ui, text, SOFT);
-        if found.bonekit.is_none() {
-            return text(
-                ui,
-                "The program bonekit is missing. It belongs beside this editor, and gives an agent its tools.",
-            );
+    pub fn nothing_said(&mut self, ui: &mut Ui) {
+        if self.found.bonekit.is_none() {
+            let says = "It belongs beside this editor, and gives an agent its tools. Everything else here works without it.";
+            return card(ui, Some(HIT), "The program bonekit is missing", says, None);
         }
-        if let Some(name) = self.agent().map(|a| &a.name) {
-            return text(
-                ui,
-                &format!(
-                    "Say what should change, and {name} does it. You see every change at once, and can take it back."
-                ),
+        if let Some(name) = self.agent().map(|a| a.name.clone()) {
+            heading(ui, "New chat");
+            let says = format!(
+                "Say what should change, and {name} does it. You see every change at once, and can take it back."
             );
+            return paragraph(ui, &says, SOFT);
         }
-        if !found.agents.is_empty() {
-            return text(
-                ui,
-                "There is more than one agent on this computer. Choose one above: your words go to its maker.",
-            );
+        if !self.found.agents.is_empty() {
+            heading(ui, "Choose an agent");
+            let says = "There is more than one on this computer. Choose one at the name above: your words go to its maker.";
+            return paragraph(ui, says, SOFT);
         }
-        text(
-            ui,
-            "An agent is a program with an AI that works for you, on your own account. None was found that the editor can talk to; everything else here works without one.",
-        );
-        ui.add_space(8.0);
-        if !found.lacking.is_empty() {
-            for maker in &found.lacking {
-                if let Item::Note {
-                    text: says, line, ..
-                } = lacking(maker)
-                {
-                    note(ui, &says, line.as_deref(), false);
-                    ui.add_space(8.0);
-                }
+        heading(ui, "No agent yet");
+        let says = "An agent is a program with an AI that works for you, on your own account. None was found that the editor can talk to; everything else here works without one.";
+        paragraph(ui, says, SOFT);
+        if !self.found.lacking.is_empty() {
+            for maker in &self.found.lacking {
+                ui.add_space(GAP);
+                lacks(ui, maker);
             }
             return;
         }
-        let names: Vec<&str> = MAKERS.iter().map(|m| m.name).collect();
-        text(
+        ui.add_space(GAP);
+        paragraph(
             ui,
-            &format!(
-                "These can be used: {}. As soon as one is installed, it stands here.",
-                names.join(", ")
-            ),
+            "As soon as one of these is installed, it stands here:",
+            MUTED,
         );
         ui.add_space(8.0);
-        text(
-            ui,
-            "For another one that speaks the Agent Client Protocol, press \"No agent\" and choose its program.",
-        );
+        makers(ui);
+        ui.add_space(GAP);
+        let says = "Another one works too, if it speaks the Agent Client Protocol.";
+        paragraph(ui, says, MUTED);
+        ui.add_space(10.0);
+        let name = "Choose a program of your own";
+        let size = vec2(look::button_width(ui.painter(), name, false), look::BUTTON);
+        let (r, _) = ui.allocate_exact_size(size, Sense::hover());
+        if look::button(ui, r, None, name, Weight::Ghost).clicked() {
+            self.naming = Some(self.settings.own.clone());
+        }
     }
 
     fn thread(&mut self, ui: &mut Ui, r: Rect, view: &View, document: &mut Document) -> Option<Go> {
@@ -589,7 +600,7 @@ impl Chat {
             if self.items.is_empty() {
                 self.nothing_said(ui_);
                 if self.has_earlier(document) {
-                    ui_.add_space(10.0);
+                    ui_.add_space(GAP);
                     let name = "Go on with the earlier conversation";
                     let wide = look::button_width(ui_.painter(), name, false);
                     let size = vec2(wide, look::BUTTON);
@@ -651,15 +662,108 @@ impl Chat {
     }
 }
 
-fn lacking(maker: &crate::agents::Maker) -> Item {
+fn lacking(maker: &Maker) -> Item {
     Item::Note {
-        text: format!(
-            "{} is here. To talk to it from Bonekit it needs one more program. Run this in a terminal:",
-            maker.name
-        ),
+        text: format!("{} is here. {LACKS}", maker.name),
         line: Some(maker.install.into()),
         bad: false,
     }
+}
+
+const LACKS: &str = "To talk to it from Bonekit it needs one more program. Run this in a terminal:";
+
+/// An agent that is here without the program that it needs.
+fn lacks(ui: &mut Ui, maker: &Maker) {
+    let title = format!("{} is here", maker.name);
+    card(ui, None, &title, LACKS, Some(maker.install));
+}
+
+/// A neutral card with a title, a few words, and a line for a terminal. `color` is that of a sign before the title.
+fn card(ui: &mut Ui, color: Option<Color32>, title: &str, says: &str, line: Option<&str>) {
+    const PAD: f32 = 12.0;
+    let inner = ui.available_width() - 2.0 * PAD;
+    let p = ui.painter().clone();
+    let words = p.layout_job(wrapped(says, SOFT, HELD, inner));
+    let command = line.map(|line| p.layout_job(wrapped(line, BRIGHT, USUAL, inner - 48.0)));
+    let more = command.as_ref().map_or(0.0, |c| c.size().y + 14.0 + 10.0);
+    let high = 34.0 + words.size().y + more + PAD;
+    let size = vec2(ui.available_width(), high);
+    let (r, response) = ui.allocate_exact_size(size, Sense::hover());
+    let name = format!("{title}. {says}");
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &name));
+    p.rect(r, 10.0, RAISED, Stroke::new(1.0, EDGE), StrokeKind::Inside);
+    let mut at = r.min + vec2(PAD, 21.0);
+    if let Some(color) = color {
+        icon(&p, at + vec2(7.0, 0.0), "triangle-alert", 14.0, color);
+        at.x += 21.0;
+    }
+    look::text(&p, at, Align2::LEFT_CENTER, title, BOLD, SIZE, BRIGHT);
+    let y = r.top() + 34.0;
+    let next = y + words.size().y + 10.0;
+    p.galley(pos2(r.left() + PAD, y), words, SOFT);
+    if let (Some(line), Some(command)) = (line, command) {
+        let size = vec2(inner, command.size().y + 14.0);
+        let well = Rect::from_min_size(pos2(r.left() + PAD, next), size);
+        terminal(ui, well, line, command);
+    }
+}
+
+/// A line for a terminal, with a button that copies it.
+fn terminal(ui: &Ui, r: Rect, line: &str, words: Arc<egui::Galley>) {
+    let p = ui.painter();
+    p.rect_filled(r, 6.0, look::DOCK);
+    p.galley(r.min + vec2(10.0, 7.0), words, BRIGHT);
+    let copy = Rect::from_center_size(pos2(r.right() - 17.0, r.center().y), vec2(26.0, 26.0));
+    let name = format!("Copy {line}");
+    if look::tool(ui, copy, "copy", &name, "", None).clicked() {
+        ui.ctx().copy_text(line.into());
+    }
+}
+
+/// The names of the agents that can be used, as small signs.
+fn makers(ui: &mut Ui) {
+    let p = ui.painter().clone();
+    let wide = ui.available_width();
+    let font = look::font(TEXT, 12.0);
+    let names = MAKERS
+        .iter()
+        .map(|m| p.layout_no_wrap(m.name.into(), font.clone(), SOFT));
+    let mut places = vec![];
+    let (mut x, mut y) = (0.0, 0.0);
+    for name in names {
+        let size = vec2(name.size().x + 14.0, 22.0);
+        if x > 0.0 && x + size.x > wide {
+            (x, y) = (0.0, y + 27.0);
+        }
+        places.push((Rect::from_min_size(pos2(x, y), size), name));
+        x += size.x + 5.0;
+    }
+    let (whole, response) = ui.allocate_exact_size(vec2(wide, y + 22.0), Sense::hover());
+    let all: Vec<&str> = MAKERS.iter().map(|m| m.name).collect();
+    let all = all.join(", ");
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &all));
+    for (r, name) in places {
+        let r = r.translate(whole.min.to_vec2());
+        p.rect_filled(r, 5.0, SIGN);
+        let at = pos2(r.left() + 7.0, r.center().y - name.size().y / 2.0);
+        p.galley(at, name, SOFT);
+    }
+}
+
+fn heading(ui: &mut Ui, text: &str) {
+    let size = vec2(ui.available_width(), 22.0);
+    let (r, response) = ui.allocate_exact_size(size, Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, text));
+    let at = r.left_top() + vec2(0.0, 8.0);
+    look::text(
+        ui.painter(),
+        at,
+        Align2::LEFT_CENTER,
+        text,
+        BOLD,
+        SIZE,
+        BRIGHT,
+    );
 }
 
 fn paragraph(ui: &mut Ui, text: &str, color: Color32) {
@@ -1174,18 +1278,15 @@ fn note(ui: &mut Ui, text: &str, line: Option<&str>, bad: bool) {
         false => paragraph(ui, text, MUTED),
     }
     let Some(line) = line else { return };
-    ui.add_space(6.0);
+    ui.add_space(8.0);
     let wide = ui.available_width();
-    let words = ui
-        .painter()
-        .layout(line.into(), look::font(TEXT, SIZE), BRIGHT, wide - 50.0);
-    let (r, _) = ui.allocate_exact_size(vec2(wide, words.size().y + 12.0), Sense::hover());
-    look::well(ui.painter(), r);
-    ui.painter().galley(r.min + vec2(8.0, 6.0), words, BRIGHT);
-    let copy = Rect::from_center_size(pos2(r.right() - 16.0, r.center().y), vec2(24.0, 22.0));
-    if look::tool(ui, copy, "copy", &format!("Copy {line}"), "", None).clicked() {
-        ui.ctx().copy_text(line.into());
-    }
+    let words = wrapped(line, BRIGHT, USUAL, wide - 48.0);
+    let words = ui.painter().layout_job(words);
+    let size = vec2(wide, words.size().y + 14.0);
+    let (r, _) = ui.allocate_exact_size(size, Sense::hover());
+    let p = ui.painter();
+    p.rect_stroke(r, 6.0, Stroke::new(1.0, LINE), StrokeKind::Inside);
+    terminal(ui, r.shrink(1.0), line, words);
 }
 
 fn form(weight: &'static str, color: Color32) -> TextFormat {

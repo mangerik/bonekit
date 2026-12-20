@@ -84,6 +84,8 @@ pub struct Hand {
     copied: Vec<(String, Vec<f64>, Option<f64>)>,
     /// From each joint to the end of its bone, for one version of the character.
     ends: Vec<Way>,
+    /// Bones that only carry an effect, for the same version.
+    effects: Vec<bool>,
     version: u64,
 }
 
@@ -133,6 +135,7 @@ impl Hand {
         if self.version != version {
             self.version = version;
             self.ends = ends(&finished.character);
+            self.effects = crate::stage::effects(&finished.character);
         }
         if current && self.held.is_none() {
             self.over.clear();
@@ -628,7 +631,7 @@ impl Hand {
         let legs: Vec<usize> = c.legs.iter().flat_map(|l| l.bones).collect();
         let turns = (0..c.parents.len()).filter(|i| self.can_turn(c, pose, *i));
         let turns: Vec<usize> = turns.filter(|i| !legs.contains(i)).collect();
-        for i in &turns {
+        for i in turns.iter().filter(|i| !self.effects[**i]) {
             look::bone(p, self.segment(*i, placed, place), 1.5, Color32::WHITE);
         }
         for leg in &c.legs {
@@ -641,7 +644,13 @@ impl Hand {
             let at = place.posed(placed[*i].translation());
             // The trunk can be moved by its joint too.
             let trunk = c.parents[*i] == Some(0);
-            look::pin(p, at, if trunk { 4.0 } else { 3.0 }, Color32::WHITE);
+            // Of an effect only the joint, where it can be taken.
+            let (r, color) = match (trunk, self.effects[*i]) {
+                (true, _) => (4.0, Color32::WHITE),
+                (_, true) => (2.5, SOFT),
+                _ => (3.0, Color32::WHITE),
+            };
+            look::pin(p, at, r, color);
         }
         for (leg, foot) in c.legs.iter().zip(&pose.feet) {
             let on = self.chosen == Some(Pick::Foot(leg.name.clone()));

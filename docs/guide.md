@@ -147,7 +147,7 @@ Without a name, or with a folder that holds several characters, it begins with t
 
 **Make a character**, above them, makes a new one from words, if you have an agent on your computer: say who it is, give it a name, press *Make it*, and watch. [Talking with your agent](#talking-with-your-agent) says what an agent is.
 
-The one that was opened last comes first, with a yellow edge. On the left are the folders you used before. New characters and changes appear by themselves, also those an agent makes meanwhile. The yellow sign at the upper left of an open character leads back. You can also drop a folder on the window, or a finished `.bonekit` file.
+The one that was opened last comes first, with a brighter edge. On the left are the folders you used before. New characters and changes appear by themselves, also those an agent makes meanwhile. The yellow sign at the upper left of an open character leads back. You can also drop a folder on the window, or a finished `.bonekit` file.
 
 **The first start.** The program is not signed, so the system asks once:
 
@@ -159,7 +159,7 @@ The one that was opened last comes first, with a yellow edge. On the left are th
 |---|---|
 | At the top | The character and its folder, with a list to open another one. The three modes. What `bonekit check` says and whether it is saved: how many mistakes there are, or hints, which you can press to read. Then what happens to the file: save, the line for an agent, the game |
 | On the left | Every clip. Press one to play it; its length stands beside the pointer. Groups fold when you press their heading. Below them are the bones, each under the one it hangs on. A blue dot marks what another program has changed |
-| In the middle | The character as Godot draws it, with swinging hair, steps, blinks and slashes. The bar at its left has the tools for what you are doing: facing left and one-shots on the move while you watch, the limbs, the face and the key while you pose. Where the pointer is in `drawing.svg` stands at the lower right, and the keys that help at the lower left |
+| In the middle | The character as Godot draws it, with swinging hair, steps, blinks and slashes. A bone that only carries an effect, such as a flame, is a small dot without a line. The bar at its left has the tools for what you are doing: facing left and one-shots on the move while you watch, the limbs, the face and the key while you pose. Where the pointer is in `drawing.svg` stands at the lower right, and the keys that help at the lower left |
 | The bar at its upper right | Switches for the bones, the area that an attack hits, and a grid in the units of `drawing.svg`. The eye, *Shown on the stage*, has the rest: the box that touches walls, the ground, the pose of the key before, rulers, and a sky with grass in place of the plain sheet. An area that hits right now is filled |
 | Below them | The timeline of the clip, with its names below the left column. Each row is one channel with its value, in groups that fold: the body, each arm, the legs, hair and cloth, the face, and what is shown. Pictures of an effect stand below them. Filled diamonds are keys from your `character.toml`, hollow ones come with the body type. Waves have a line and no keys. Red is the time in which an attack hits |
 | On the right | The numbers of what you have in hand, and beside them the chat with [your agent](#talking-with-your-agent). In a narrow window the chat stands in their place, and the last button at the top changes between the two |
@@ -174,7 +174,7 @@ The one that was opened last comes first, with a yellow edge. On the left are th
 | B, L, M, S | Bones, and while watching facing left, one-shots on the move, slow motion |
 | Dragging the line above the timeline | More room for the movement or for the character |
 
-The editor looks at the files all the time. Save the drawing or `character.toml` in another program and the stage shows it a moment later; nothing has to be started again. A mistake is shown with its line, and the last good result stays in view.
+The editor looks at the files all the time. Save the drawing or `character.toml` in another program and the stage shows it a moment later; nothing has to be started again. Mistakes are counted at the top, with a red dot, and shown with their lines on the stage. The last good result stays in view.
 
 ### Setting the joints
 
@@ -184,7 +184,7 @@ Press **Joints**, or the key 2. The character now stands as you drew it, with a 
 
 - **The limb swings while you hold its joint.** A joint that lies wrong does not show in a figure that stands still. When the elbow swings and the sleeve tears or slides, move the dot until it turns well.
 - **What can be dragged:** every joint of `[bones]`, the `ball` of each foot (a short bar), and for the limb in hand the `tip` of what swings or bends (a white ring) and the heights in `bends` (a dashed line).
-- **The list below** shows the same points with the numbers of the file. Press one to pick a dot that lies under others.
+- **The points below the stage** are the same ones with the numbers of the file, in groups: the bones, the balls of the feet, the tips and the bends, each with the section of `character.toml` it stands in. Press one to pick a dot that lies under others.
 - **Exactly:** the arrow keys move a point by 1, with Shift by 10. The panel on the right takes typed numbers. Alt while dragging moves in tenths.
 - `root` and `origin` are one point and move together, and so do `chest` and `ribs` of a four-legged body while they lie on each other.
 
@@ -235,7 +235,7 @@ Still in **Pose**, the keys of the timeline can be moved.
 | Cmd+C and Cmd+V (Ctrl elsewhere) | Copies them to another second. One angle alone can also go to another limb that is chosen |
 | Choose a shape under *Way here* | How the value gets there: straight, shooting off, starting slowly, or slow at both ends. Drag the shape up or down to bend it |
 | Drag the red bar, or one of its ends | When an attack hits (`active`) |
-| Drag the green bar below it | When the next strike of a chain may be asked for (`combo`). It is hollow while your file leaves it to the usual |
+| Drag the grey bar at the upper edge of the ruler | When the next strike of a chain may be asked for (`combo`). It is hollow while your file leaves it to the usual |
 | Drag the white mark at the end of the ruler | The length of the clip, at least up to its last key. With Alt everything in it stretches along |
 | *Turn into keys*, for a wave | The wave as keys at its turning points. For waves that should do something no wave can |
 | **New clip**, the plus above the clips on the left | Asks for a name and makes `[clip.name]`, for `play(&"name")` |
@@ -266,7 +266,7 @@ An agent is a program with an AI that works for you, on your own account with it
 
 | Agent | What it needs |
 |---|---|
-| Claude Code, Codex | One more program each, because they do not speak the [Agent Client Protocol](https://agentclientprotocol.com) themselves: `npm install -g @agentclientprotocol/claude-agent-acp` or `npm install -g @agentclientprotocol/codex-acp`. The panel shows the line if it is missing |
+| Claude Code, Codex | One more program each, because they do not speak the [Agent Client Protocol](https://agentclientprotocol.com) themselves: `npm install -g @agentclientprotocol/claude-agent-acp` or `npm install -g @agentclientprotocol/codex-acp`. If it is missing, the panel shows the line, with a button that copies it |
 | opencode, Gemini CLI, Antigravity, GitHub Copilot, Cursor, goose | Nothing else |
 | Any other that speaks the protocol, version 1 | Press the name at the top of the panel, then *Choose a program*, and write the line that starts it |
 
@@ -279,7 +279,7 @@ Claude Code, opencode and Codex have been tried. The others are started as the o
 | *Changed in attack* | What your message has changed: the value that moved most in each layer, before and after, and what is new. When several clips changed, it names them and their layers. *Before* shows the character as it was, *Take back* puts both files back, *Keep* closes the card |
 | *Allow this?* | The agent wants something that it may not do by itself. *Show lines* shows what it would write. It waits until you answer |
 | The square | Stops the agent. What it has changed until then stays, and can be taken back too |
-| The name at the top | Another agent, its model, and the rules for commands. Beside it are your earlier conversation about this character and a new chat |
+| The name at the top | Another agent, its model, and the rules for commands. Beside it are your earlier conversations about this character, one for each agent, and a new chat |
 
 **A picture.** Drop it on the window, paste it, or press the small picture below the field. "I want to make this character" with a sketch works on the start screen too. Up to four go along with one message. PNG, JPEG and WebP are read; save a photo in HEIC as JPEG first.
 
@@ -313,7 +313,7 @@ Not every agent asks before it does something. Claude Code, opencode and Codex a
 
 **Where your words go.** To the maker of your agent: your words, your pictures, the moments cut from your films, and the files of this character. Bonekit sends nothing itself and gets nothing of it. What a message costs is shown if the agent says so; after going on with an earlier conversation, the first time it is the sum of all of it. 
 
-**Another day.** When you open a character again, *Go on with the earlier conversation* brings back what was said, and the agent still knows it. The agent keeps the conversation, with your pictures; the editor remembers only which one belongs to which character. Films are not kept. A new message without pressing it begins a new conversation.
+**Another day.** When you open a character again, *Go on with the earlier conversation* brings back what was said, and the agent still knows it. The clock at the top of the panel lists those with your other agents too. The agent keeps the conversation, with your pictures; the editor remembers only which one belongs to which character. Films are not kept. A new message without pressing it begins a new conversation.
 
 **The model.** Some agents offer several. Press the name at the top, then *Model*. The editor remembers your choice for each agent. A smaller model is often enough for changing a movement.
 

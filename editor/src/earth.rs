@@ -360,7 +360,7 @@ pub fn show(
                 let row = next();
                 let on = chosen == Some(&layer.name);
                 if on && fresh {
-                    ui.scroll_to_rect(row, None);
+                    look::into_view(ui, row);
                 }
                 if editing {
                     let taken = grab_layer(ui, row, ruler, layer, on, soil, play, c);

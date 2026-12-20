@@ -655,6 +655,33 @@ fn cuts_a_real_film() {
 }
 
 #[test]
+fn goes_back_to_the_conversation_with_another_agent() {
+    let folder = copy_of("_template", "chat-earlier-ones");
+    let mut window = open(&folder, &["claude-agent-acp", "codex-acp", "bonekit"]);
+    let list = |window: &mut Window| window.press("Earlier conversations");
+    window.press("Agent: Choose an agent");
+    window.press("Codex");
+    tell(&mut window, "hello, I am here first");
+    wait_for(&mut window, "Yes.");
+    window.press("Agent: Codex");
+    window.press("Claude Code");
+    tell(&mut window, "hello, and now to you");
+    wait_for(&mut window, "Yes.");
+    list(&mut window);
+    assert!(said(&window, "With Codex"));
+    assert!(
+        !said(&window, "With Claude Code"),
+        "that one is in view already"
+    );
+    window.press("With Codex");
+    wait_for(&mut window, "I said this then.");
+    assert!(said(&window, "Agent: Codex"));
+    list(&mut window);
+    assert!(said(&window, "With Claude Code") && !said(&window, "With Codex"));
+    gone(&folder);
+}
+
+#[test]
 fn goes_on_with_an_earlier_conversation() {
     let folder = copy_of("_template", "chat-earlier");
     let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
@@ -842,7 +869,7 @@ fn talks_to_the_official_library() {
 /// The window beside its preview, editor-look-2/1-pose-agent.png: Naga's attack, with everything that a chat can show.
 /// STAND_IN_SHEET is a sheet of `bonekit look`, with its words beside it as .txt.
 #[test]
-#[ignore = "only paints"]
+#[ignore = "only paints, one at a time"]
 fn paints_the_window_of_the_preview() {
     let home = std::env::temp_dir().join("bonekit-preview/characters");
     let folder = home.join("naga");
@@ -910,9 +937,172 @@ fn paints_the_window_of_the_preview() {
     std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
 }
 
+/// Everything that the preview does not show, one picture each. FILM and SKETCH are a film and a picture,
+/// BONEKIT_PROGRAM the real program, which cuts the film.
+#[test]
+#[ignore = "only paints, one at a time"]
+fn paints_every_other_screen() {
+    let (film, sketch, bonekit) = (
+        std::env::var_os("FILM").unwrap(),
+        std::env::var_os("SKETCH").unwrap(),
+        std::env::var_os("BONEKIT_PROGRAM").unwrap(),
+    );
+    let top = std::env::temp_dir().join("bonekit-screens");
+    let _ = std::fs::remove_dir_all(&top);
+    // The folders of other tests are no part of the pictures.
+    let settings = std::env::var_os("BONEKIT_EDITOR_SETTINGS").unwrap();
+    let _ = std::fs::remove_file(Path::new(&settings).join("recent.txt"));
+    let home = top.join("my-game/characters");
+    for id in ["kirana", "oren", "gupala", "jalak", "naga"] {
+        std::fs::create_dir_all(home.join(id)).unwrap();
+        for file in ["character.toml", "drawing.svg"] {
+            let from = root().join("characters").join(id).join(file);
+            std::fs::copy(from, home.join(id).join(file)).unwrap();
+        }
+    }
+    let places = |name: &str, all: &[&str]| {
+        let place = programs(&top.join(name).join("any"), all);
+        let program = place[0].join(format!("bonekit{}", std::env::consts::EXE_SUFFIX));
+        if program.is_file() {
+            std::fs::copy(&bonekit, program).unwrap();
+        }
+        place
+    };
+    let large = vec2(1600.0, 1000.0);
+    let open = |id: &str, size, name: &str, all: &[&str]| {
+        let mut window = Window::sized(Some(home.join(id)), size, 2.0);
+        let place = places(name, all);
+        window.harness.state_mut().look_for_agents_in(place);
+        window.run(3);
+        window
+    };
+    let show = |window: &mut Window, name: &str| {
+        window.harness.event(Event::PointerGone);
+        window.run(3);
+        window.picture(&format!("all-{name}"));
+    };
+    let all = ["claude-agent-acp", "codex-acp", "opencode", "bonekit"];
+
+    // The chat before anything was said.
+    let mut window = open("kirana", large, "one", &["claude-agent-acp", "bonekit"]);
+    window.press("walk");
+    window.run(20);
+    show(&mut window, "watch-empty-chat");
+    let mut window = open("kirana", large, "none", &["bonekit"]);
+    show(&mut window, "no-agent");
+    let mut window = open("kirana", large, "adapter", &["claude", "codex", "bonekit"]);
+    show(&mut window, "adapter-missing");
+    let mut window = open("kirana", large, "nothing", &["claude-agent-acp"]);
+    show(&mut window, "bonekit-missing");
+
+    // A picture and a film go along.
+    let mut window = open("jalak", large, "one", &["claude-agent-acp", "bonekit"]);
+    window.press("Pose");
+    window.press("attack");
+    window.press("bone head");
+    window.press("Curves");
+    window.run(3);
+    show(&mut window, "curves");
+    window.press("Keys");
+    drop_files(&mut window, &[Path::new(&sketch)]);
+    let name = Path::new(&sketch).file_name().unwrap().to_string_lossy();
+    wait_for(&mut window, &format!("{name}, Picture"));
+    tell(&mut window, "hello, should its crest look like this?");
+    wait_for(&mut window, "Yes.");
+    drop_files(&mut window, &[Path::new(&sketch), Path::new(&film)]);
+    wait_for(&mut window, "See what goes out");
+    let end = window.harness.get_by_label("End of the film").rect();
+    let end = end.center();
+    window.pull(end, vec2(-60.0, 0.0));
+    window.release(end - vec2(60.0, 0.0));
+    wait_for(&mut window, "See what goes out");
+    write(&mut window, "I want it to hop like this. Call it hop.");
+    show(&mut window, "picture-and-film");
+    window.press("See what goes out");
+    show(&mut window, "what-goes-out");
+    window.press("Close the picture");
+    // What stands in the field goes out first.
+    tell(&mut window, "");
+    wait_for(&mut window, "I see 2.");
+    window.run(30);
+    tell(&mut window, "die");
+    wait_for(&mut window, "Claude Code has ended");
+    show(&mut window, "agent-has-ended");
+
+    // The lists, with a conversation of two agents.
+    let mut window = open("naga", large, "all", &all);
+    window.press("Agent: Choose an agent");
+    show(&mut window, "list-of-agents");
+    window.press("Codex");
+    tell(&mut window, "hello");
+    wait_for(&mut window, "Yes.");
+    window.press("Agent: Codex");
+    window.press("Model: Large 5");
+    show(&mut window, "list-of-models");
+    window.press("Back to the agents");
+    window.press("Claude Code");
+    tell(&mut window, "hello, once more");
+    wait_for(&mut window, "Yes.");
+    window.press("New chat");
+    window.press("Earlier conversations");
+    show(&mut window, "list-of-earlier-conversations");
+    window.key(Key::Escape);
+
+    // Joints, a question, the narrow window, and a mistake.
+    window.press("Joints");
+    window.press("head");
+    window.run(120);
+    show(&mut window, "joints");
+    window.press("New clip");
+    window.harness.event(Event::Text("nod".into()));
+    window.run(3);
+    show(&mut window, "question");
+    window.press("Go back");
+    let small = vec2(1200.0, 760.0);
+    let mut window = open("kirana", small, "one", &["claude-agent-acp", "bonekit"]);
+    window.press("Pose");
+    window.press("attack");
+    window.press("bone an_u");
+    window.harness.state_mut().seek(0.27);
+    window.run(3);
+    show(&mut window, "1200x760-chat");
+    window.press("Hide the agent");
+    show(&mut window, "1200x760-numbers");
+    window.press("Joints");
+    window.run(3);
+    show(&mut window, "1200x760-joints");
+    window.press("Show the agent");
+    let mut window = open("oren", large, "one", &["claude-agent-acp", "bonekit"]);
+    let file = home.join("oren/character.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let wrong = text.replacen("[parts]\n", "[parts]\nwing = { bone = \"wing\" }\n", 1);
+    std::fs::write(&file, wrong).unwrap();
+    window.until(|app| !app.document().unwrap().problems.is_empty());
+    show(&mut window, "mistake");
+    std::fs::write(&file, text).unwrap();
+
+    // The start screen.
+    for (name, size) in [("start", large), ("1200x760-start", vec2(1200.0, 760.0))] {
+        let mut window = Window::sized(Some(home.clone()), size, 2.0);
+        let place = places("one", &["claude-agent-acp", "bonekit"]);
+        window.harness.state_mut().look_for_agents_in(place);
+        window.run(3);
+        window.settle();
+        show(&mut window, name);
+    }
+    let mut window = Window::sized(Some(home.clone()), large, 2.0);
+    let place = places("none", &["bonekit"]);
+    window.harness.state_mut().look_for_agents_in(place);
+    window.run(3);
+    window.settle();
+    show(&mut window, "start-no-agent");
+    drop(window);
+    let _ = std::fs::remove_dir_all(&top);
+}
+
 /// For the report and the documents, with a real sheet of `bonekit look` in STAND_IN_SHEET.
 #[test]
-#[ignore = "only paints"]
+#[ignore = "only paints, one at a time"]
 fn paints_the_chat() {
     // Only characters that everybody may show.
     let game = std::env::temp_dir().join("bonekit-chat/my-game/characters");

@@ -10,14 +10,15 @@ use crate::icons::icon;
 use crate::look::{self, EDGE, GOLD, LINE, MUTED, PANEL, TEXT};
 use crate::playback::Playback;
 
-/// For layers that are not chosen. No blue, which is for what others have changed.
+/// For layers that are not chosen: pale, so that only the one in hand stands out, and no blue, which is for what others
+/// have changed.
 const COLORS: [Color32; 6] = [
-    Color32::from_rgb(0xb7, 0x9b, 0xff),
-    Color32::from_rgb(0x4f, 0xd0, 0xc4),
-    Color32::from_rgb(0x9d, 0xa1, 0xab),
-    Color32::from_rgb(0xe5, 0x8f, 0xb8),
-    Color32::from_rgb(0x9c, 0xcc, 0x7c),
-    Color32::from_rgb(0xd0, 0xa8, 0x7c),
+    Color32::from_rgb(0xa5, 0x9b, 0xc2),
+    Color32::from_rgb(0x84, 0xad, 0xa6),
+    Color32::from_rgb(0xa6, 0xa6, 0xab),
+    Color32::from_rgb(0xb8, 0x93, 0xa4),
+    Color32::from_rgb(0x98, 0xab, 0x86),
+    Color32::from_rgb(0xb5, 0x9d, 0x80),
 ];
 /// How near the pointer has to be to a key.
 const REACH: f32 = 10.0;
@@ -163,7 +164,12 @@ pub fn show(
             _ => look::figure(value, 2),
         };
         let at = pos2(r.left() + 6.0, y(value) - 2.0);
-        look::text(&p, at, Align2::LEFT_BOTTOM, &text, TEXT, 10.0, MUTED);
+        // A number under a key cannot be read, and the others say the same.
+        let place = Rect::from_min_max(at - vec2(6.0, 12.0), at + vec2(28.0, 0.0)).expand(5.0);
+        let mut keys = lines.iter().flat_map(|l| &l.keys);
+        if !keys.any(|[t, v]| place.contains(pos2(ruler.x(*t), y(*v)))) {
+            look::text(&p, at, Align2::LEFT_BOTTOM, &text, TEXT, 10.0, MUTED);
+        }
     }
     let mut t = 0.0;
     while t <= ruler_end(clip) {

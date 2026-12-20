@@ -114,7 +114,7 @@ impl Tree {
                 let row = row.shrink2(vec2(6.0, 0.0));
                 let on = chosen == Some(i);
                 if on && new {
-                    ui.scroll_to_rect(row, None);
+                    look::into_view(ui, row);
                 }
                 if self.row(ui, row, c, i, deep, on, wishes) {
                     pressed = Some(c.file.head.bones[i].name.clone());

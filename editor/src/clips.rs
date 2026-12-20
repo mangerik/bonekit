@@ -142,7 +142,7 @@ fn row(ui: &Ui, r: Rect, c: &Character, i: usize, on: bool, news: bool) -> bool 
     let response = look::press(ui, r, &clip.name, Some(on));
     let seen = Id::unique("seen");
     if on && ui.ctx().memory(|m| m.data.get_temp(seen) != Some(i)) {
-        response.scroll_to_me(None);
+        look::into_view(ui, r);
         ui.ctx().memory_mut(|m| m.data.insert_temp(seen, i));
     }
     let p = ui.painter();

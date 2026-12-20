@@ -49,7 +49,8 @@ pub const ON_GOLD: Color32 = Color32::from_rgb(0x1a, 0x14, 0x06);
 pub const NEWS: Color32 = Color32::from_rgb(0x73, 0xa7, 0xff);
 /// When and where an attack hits, and what is wrong.
 pub const HIT: Color32 = Color32::from_rgb(0xe8, 0x69, 0x5c);
-pub const NEXT: Color32 = Color32::from_rgb(0x4f, 0xd0, 0xc4);
+/// When the next strike may be asked for: beside the red, and no colour of its own.
+pub const NEXT: Color32 = Color32::from_rgb(0x8a, 0x8a, 0x90);
 /// A small dot for what is fine.
 pub const GOOD: Color32 = Color32::from_rgb(0x5f, 0xbf, 0x8a);
 
@@ -100,7 +101,7 @@ pub fn set_style(ctx: &Context) {
         look.menu_corner_radius = CornerRadius::same(6);
         look.override_text_color = Some(BRIGHT);
         look.extreme_bg_color = FIELD;
-        look.text_cursor.stroke.color = BRIGHT;
+        look.text_cursor.stroke = Stroke::new(1.0, BRIGHT);
         look.selection.bg_fill = white(0.2);
         // Letters as thick as they are drawn. egui makes light ones on a dark ground a seventh heavier.
         look.text_options.color_transfer_function = FontColorTransferFunction::Off;
@@ -137,14 +138,28 @@ pub fn gradient(p: &Painter, r: Rect, stops: &[(f32, Color32)]) {
     p.add(Shape::mesh(mesh));
 }
 
-/// Lets the last row of a list go out softly while there is more below it, so that nothing looks cut off.
+/// Lets the first and the last row of a list go out softly while there is more above or below, so that nothing looks cut
+/// off.
 pub fn fade<R>(p: &Painter, list: &ScrollAreaOutput<R>, ground: Color32) {
     let seen = list.inner_rect;
-    let below = list.content_size.y - list.state.clamped_offset().y - seen.height();
-    if below > 1.0 {
-        let r = seen.with_min_y(seen.bottom() - 22.0);
-        gradient(p, r, &[(0.0, ground.gamma_multiply(0.0)), (1.0, ground)]);
+    let above = list.state.clamped_offset().y;
+    let below = list.content_size.y - above - seen.height();
+    let clear = ground.gamma_multiply(0.0);
+    if above > 1.0 {
+        let r = seen.with_max_y(seen.top() + FADE);
+        gradient(p, r, &[(0.0, ground), (1.0, clear)]);
     }
+    if below > 1.0 {
+        let r = seen.with_min_y(seen.bottom() - FADE);
+        gradient(p, r, &[(0.0, clear), (1.0, ground)]);
+    }
+}
+
+const FADE: f32 = 20.0;
+
+/// A row that has to come into view, with one more above and below it, where the list goes out.
+pub fn into_view(ui: &Ui, row: Rect) {
+    ui.scroll_to_rect(row.expand2(vec2(0.0, row.height())), None);
 }
 
 /// A joint over the character: a small dot with a dark edge.

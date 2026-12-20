@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use bonekit_play::Character;
-use eframe::egui::text::{LayoutJob, TextWrapping};
+use eframe::egui::text::{LayoutJob, TextFormat, TextWrapping};
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, Key, KeyboardShortcut, Modifiers, Pos2, Rect, ScrollArea,
     Sense, Ui, UiBuilder, Vec2, pos2, vec2,
@@ -23,8 +23,7 @@ use crate::hand::{Hand, Moment, Pick};
 use crate::icons::icon;
 use crate::joints::Kind;
 use crate::look::{
-    self, BOLD, BRIGHT, HIT, MEDIUM, MUTED, PANEL, Pressed as Listed, SIZE, SMALL, SOFT, TEXT,
-    Weight,
+    self, BOLD, BRIGHT, HIT, MEDIUM, MUTED, PANEL, Pressed as Listed, SIZE, SOFT, TEXT, Weight,
 };
 use crate::paint::{Atlas, Painter};
 use crate::playback::{Now, Playback};
@@ -1077,16 +1076,25 @@ impl App {
                 (&document.problems, title, about, HIT)
             }
         };
-        let wide = (sky.width() - 40.0).min(420.0);
+        let wide = (sky.width() - 28.0).min(420.0);
         let lines = list.iter().map(|text| {
-            let font = look::font(TEXT, SIZE);
-            ui.painter().layout(text.clone(), font, BRIGHT, wide - 32.0)
+            let format = TextFormat {
+                font_id: look::font(TEXT, SIZE),
+                color: BRIGHT,
+                line_height: Some(18.0),
+                ..Default::default()
+            };
+            let mut job = LayoutJob::single_section(text.clone(), format);
+            job.wrap.max_width = wide - 46.0;
+            ui.painter().layout_job(job)
         });
         let lines: Vec<_> = lines.collect();
         let high: f32 = lines.iter().map(|l| l.size().y + 8.0).sum();
-        let room = (sky.height() - 80.0).max(50.0);
+        let room = (sky.height() - 120.0).max(50.0);
         let size = vec2(wide, high.min(room) + 46.0);
-        let r = Rect::from_min_size(pos2(sky.right() - 14.0 - wide, sky.top() + 14.0), size);
+        // Below the bar of what is shown.
+        let at = pos2(sky.right() - 14.0 - wide, sky.top() + 54.0);
+        let r = Rect::from_min_size(at, size);
         ui.interact(
             r,
             ui.scope_id().with("problem card"),
@@ -1094,12 +1102,12 @@ impl App {
         );
         look::float(ui.painter(), r);
         let p = ui.painter().clone();
-        icon(&p, r.min + vec2(20.0, 19.0), "triangle-alert", 14.0, color);
-        let at = r.min + vec2(34.0, 19.0);
+        icon(&p, r.min + vec2(19.0, 21.0), "triangle-alert", 14.0, color);
+        let at = r.min + vec2(33.0, 21.0);
         let end = look::text(&p, at, Align2::LEFT_CENTER, &title, BOLD, SIZE, BRIGHT);
         let at = pos2(end.right() + 8.0, at.y);
-        look::text(&p, at, Align2::LEFT_CENTER, about, TEXT, SMALL, MUTED);
-        let inner = Rect::from_min_max(r.min + vec2(14.0, 36.0), r.max - vec2(8.0, 8.0));
+        look::text(&p, at, Align2::LEFT_CENTER, about, TEXT, SIZE, MUTED);
+        let inner = Rect::from_min_max(r.min + vec2(33.0, 38.0), r.max - vec2(8.0, 4.0));
         let mut inside = ui.new_child(UiBuilder::new().max_rect(inner).id_salt("problems"));
         ScrollArea::vertical()
             .auto_shrink(false)
@@ -1113,10 +1121,8 @@ impl App {
                 }
             });
         let close =
-            Rect::from_center_size(pos2(r.right() - 18.0, r.top() + 19.0), vec2(22.0, 22.0));
-        if document.problems.is_empty()
-            && look::tool(ui, close, "circle-x", "Close", "", None).clicked()
-        {
+            Rect::from_center_size(pos2(r.right() - 19.0, r.top() + 21.0), vec2(22.0, 22.0));
+        if document.problems.is_empty() && look::tool(ui, close, "x", "Close", "", None).clicked() {
             self.hints = false;
         }
     }
@@ -1347,9 +1353,10 @@ fn moment<'a>(play: &Playback, finished: &'a Finished) -> Moment<'a> {
 
 /// The only field of a question, ready to type in.
 fn line_to_type(ui: &mut Ui, r: Rect, line: &mut String, name: &str) {
-    look::well(ui.painter(), r);
+    // Darker than the card that it stands on.
+    ui.painter().rect_filled(r, 6.0, look::DOCK);
     let edit = egui::TextEdit::singleline(line)
-        .font(look::font(MEDIUM, 13.0))
+        .font(look::font(TEXT, SIZE))
         .text_color(BRIGHT)
         .frame(egui::Frame::NONE)
         .align(egui::Align2::LEFT_CENTER);
@@ -1378,37 +1385,49 @@ fn ask_with(
     ui.interact(whole, ui.scope_id().with("all"), Sense::click_and_drag());
     ui.painter()
         .rect_filled(whole, 0.0, Color32::BLACK.gamma_multiply(0.55));
-    let font = look::font(TEXT, SIZE);
-    let text = ui.painter().layout(text.into(), font, SOFT, 360.0);
-    let more = if field.is_some() { 42.0 } else { 0.0 };
-    let size = vec2(400.0, 106.0 + text.size().y + more);
+    let format = TextFormat {
+        font_id: look::font(TEXT, SIZE),
+        color: SOFT,
+        line_height: Some(18.0),
+        ..Default::default()
+    };
+    let mut job = LayoutJob::single_section(text.into(), format);
+    job.wrap.max_width = 360.0;
+    let text = ui.painter().layout_job(job);
+    let more = if field.is_some() { 40.0 } else { 0.0 };
+    let size = vec2(
+        400.0,
+        44.0 + text.size().y + 16.0 + more + look::BUTTON + 20.0,
+    );
     let r = Rect::from_center_size(whole.center(), size);
     look::float(ui.painter(), r);
-    let at = r.min + vec2(20.0, 18.0);
+    let at = r.min + vec2(20.0, 27.0);
     look::text(
         ui.painter(),
         at,
-        Align2::LEFT_TOP,
+        Align2::LEFT_CENTER,
         title,
         BOLD,
-        14.0,
+        SIZE,
         BRIGHT,
     );
-    ui.painter().galley(r.min + vec2(20.0, 44.0), text, SOFT);
-    let wide = (r.width() - 40.0 - 8.0 * (answers.len() - 1) as f32) / answers.len() as f32;
-    let mut button =
-        Rect::from_min_size(pos2(r.left() + 20.0, r.bottom() - 46.0), vec2(wide, 30.0));
+    ui.painter().galley(r.min + vec2(20.0, 42.0), text, SOFT);
+    let y = r.bottom() - 20.0 - look::BUTTON;
     if let Some(field) = field {
-        let place = pos2(r.left() + 20.0, r.bottom() - 88.0);
-        field(ui, Rect::from_min_size(place, vec2(r.width() - 40.0, 30.0)));
+        let size = vec2(r.width() - 40.0, 28.0);
+        let place = pos2(r.left() + 20.0, y - 16.0 - size.y);
+        field(ui, Rect::from_min_size(place, size));
     }
+    let mut x = r.left() + 20.0;
     let mut answer = None;
     for (i, name) in answers.iter().enumerate() {
         let weight = if i == 0 { Weight::Solid } else { Weight::Ghost };
+        let size = vec2(look::button_width(ui.painter(), name, false), look::BUTTON);
+        let button = Rect::from_min_size(pos2(x, y), size);
         if look::button(ui, button, None, name, weight).clicked() {
             answer = Some(i);
         }
-        button = button.translate(vec2(wide + 8.0, 0.0));
+        x = button.right() + 6.0;
     }
     let escape = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
     answer.or((escape && answers.len() > 2).then(|| answers.len() - 1))
@@ -1569,7 +1588,7 @@ impl eframe::App for App {
                 }
                 Mode::Joints => {
                     self.bench.draw(ui, sky, place);
-                    self.bench.list(ui, earth);
+                    self.bench.list(ui, earth, names);
                 }
             }
             // Over bones and pins, or their lines would hide the names.

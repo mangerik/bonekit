@@ -24,6 +24,8 @@ const FRAMES: usize = 8;
 /// How high the strip is with its line of words.
 pub const STRIP: f32 = 62.0;
 const HANDLE: f32 = 9.0;
+/// The part of a picture at the top in which `bonekit look` writes its second.
+const SECONDS: f32 = 0.2;
 
 /// Whether a file has the name of a film, also of one that `bonekit look` will refuse with a reason.
 pub fn is_film(path: &Path) -> bool {
@@ -188,12 +190,15 @@ impl Film {
             );
             // The middle of the picture, cut to the cell.
             let [w, h] = frame.resolution().map(|n| n as f32);
+            let h = h * (1.0 - SECONDS);
             let k = (cell.width() / w).max(cell.height() / h);
             let part = vec2(cell.width() / (w * k), cell.height() / (h * k));
+            let part = part * vec2(1.0, 1.0 - SECONDS);
+            let middle = pos2(0.5, (1.0 + SECONDS) / 2.0);
             p.image(
                 frame.id(),
                 cell,
-                Rect::from_center_size(pos2(0.5, 0.5), part),
+                Rect::from_center_size(middle, part),
                 Color32::WHITE,
             );
         }

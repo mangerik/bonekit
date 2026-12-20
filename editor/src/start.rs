@@ -5,7 +5,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant, SystemTime};
 
 use bonekit_play::Character;
-use eframe::egui::text::LayoutJob;
+use eframe::egui::text::{LayoutJob, TextWrapping};
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, Rect, ScrollArea, Sense, Stroke, StrokeKind, Ui,
     UiBuilder, pos2, vec2,
@@ -17,21 +17,24 @@ use crate::clips;
 use crate::film::STRIP;
 use crate::icons::icon;
 use crate::look::{
-    self, BOLD, BRIGHT, GOLD, HIT, LINE, MEDIUM, MUTED, PANEL, RAISED, SHEET, SIZE, SMALL, SOFT,
-    TEXT, WELL, Weight,
+    self, BOLD, BRIGHT, EDGE, HIT, HOVER, LINE, MEDIUM, MUTED, PANEL, RAISED, SHEET, SIZE, SMALL,
+    SOFT, TEXT, WELL, Weight,
 };
 use crate::paint::{Canvas, Painter};
 use crate::settings;
 
-const SIDE: [f32; 2] = [232.0, 196.0];
+/// As wide as the left column beside a character.
+const SIDE: [f32; 2] = [240.0, 200.0];
 const LOOK_AGAIN: Duration = Duration::from_millis(1000);
 /// Px of a picture on a card, at most, and between two cards.
 const CARD: f32 = 250.0;
-const BETWEEN: f32 = 16.0;
+const BETWEEN: f32 = 14.0;
+/// The two titles of this screen, and nothing else in the editor is written so large.
+const TITLE: f32 = 17.0;
 /// How high the box for a new character is.
-const BOX: f32 = 226.0;
+const BOX: f32 = 208.0;
 /// Below the picture.
-const WORDS: f32 = 96.0;
+const WORDS: f32 = 92.0;
 
 /// When the files of a character were last written, and how long they are together.
 type Stamp = Option<(SystemTime, u64)>;
@@ -339,9 +342,7 @@ impl Start {
         let main = whole.with_min_x(side.right() + 1.0);
         ui.painter().rect_filled(side, 0.0, PANEL);
         ui.painter().rect_filled(main, 0.0, WELL);
-        let line = Stroke::new(1.0, LINE);
-        ui.painter()
-            .vline(side.right() + 0.5, whole.y_range(), line);
+        look::hair_down(ui.painter(), side.right(), whole.y_range(), LINE);
         let asked = self.side(ui, side, chat);
         self.page(ui, main, chat).or(asked)
     }
@@ -349,12 +350,13 @@ impl Start {
     /// The folders that were used before.
     fn side(&mut self, ui: &mut Ui, r: Rect, chat: &Chat) -> Option<Pressed> {
         let p = ui.painter().with_clip_rect(r);
-        let sign = Rect::from_min_size(r.min + vec2(16.0, 14.0), vec2(22.0, 22.0));
+        let sign = Rect::from_min_size(r.min + vec2(12.0, 10.5), vec2(22.0, 22.0));
         look::sign(&p, sign);
         let at = pos2(sign.right() + 9.0, sign.center().y);
-        look::text(&p, at, Align2::LEFT_CENTER, "Bonekit", BOLD, 14.0, BRIGHT);
+        look::text(&p, at, Align2::LEFT_CENTER, "Bonekit", BOLD, SIZE, BRIGHT);
+        look::hair_across(&p, r.x_range(), r.top() + 43.0, LINE);
         let version = format!("bonekit {}", env!("CARGO_PKG_VERSION"));
-        let at = r.left_bottom() + vec2(18.0, -14.0);
+        let at = r.left_bottom() + vec2(14.0, -14.0);
         look::text(&p, at, Align2::LEFT_BOTTOM, &version, TEXT, SMALL, MUTED);
         if let Some(agent) = chat.agent() {
             let font = look::font(TEXT, SMALL);
@@ -363,9 +365,8 @@ impl Start {
             let high = text.size().y + 36.0;
             let low = r.left_bottom() + vec2(8.0, -38.0);
             let card = Rect::from_min_size(low - vec2(0.0, high), vec2(r.width() - 16.0, high));
-            let edge = Stroke::new(1.0, LINE);
-            p.rect(card, 8.0, look::FIELD, edge, StrokeKind::Inside);
-            p.circle_filled(card.min + vec2(13.5, 17.0), 3.5, look::GOOD);
+            p.rect_filled(card, 10.0, RAISED);
+            p.circle_filled(card.min + vec2(13.0, 17.0), 3.0, look::GOOD);
             let says = format!("{} is here", agent.name);
             let at = card.min + vec2(24.0, 17.0);
             look::text(&p, at, Align2::LEFT_CENTER, &says, MEDIUM, SIZE, BRIGHT);
@@ -376,11 +377,11 @@ impl Start {
             return None;
         }
         let mut y = r.top() + 62.0;
-        let at = pos2(r.left() + 18.0, y);
-        look::text(&p, at, Align2::LEFT_CENTER, "Folders", MEDIUM, SMALL, MUTED);
-        y += 14.0;
-        let row =
-            |y: f32| Rect::from_min_size(pos2(r.left() + 8.0, y), vec2(r.width() - 16.0, 28.0));
+        let at = pos2(r.left() + look::RIM, y);
+        look::text(&p, at, Align2::LEFT_CENTER, "Folders", BOLD, SIZE, BRIGHT);
+        y += 18.0;
+        let size = vec2(r.width() - 12.0, look::ROW);
+        let row = |y: f32| Rect::from_min_size(pos2(r.left() + 6.0, y), size);
         let mut wanted = None;
         for folder in folders {
             let place = row(y);
@@ -388,7 +389,7 @@ impl Start {
             let name = short(&folder);
             let response = look::press(ui, place, &name, Some(on));
             if on || response.hovered() {
-                p.rect_filled(place, 6.0, RAISED);
+                p.rect_filled(place, 6.0, HOVER);
             }
             let picture = if on { "folder-open" } else { "folder" };
             icon(
@@ -398,16 +399,19 @@ impl Start {
                 14.0,
                 MUTED,
             );
-            let inside = p.with_clip_rect(place.with_max_x(place.right() - 6.0));
-            let at = place.left_center() + vec2(33.0, 0.0);
-            let color = if on { BRIGHT } else { SOFT };
-            look::text(&inside, at, Align2::LEFT_CENTER, &name, TEXT, SIZE, color);
+            let (weight, color) = if on { (MEDIUM, BRIGHT) } else { (TEXT, SOFT) };
+            let font = look::font(weight, SIZE);
+            let mut job = LayoutJob::simple_singleline(name, font, color);
+            job.wrap = TextWrapping::truncate_at_width(place.width() - 41.0);
+            let text = p.layout_job(job);
+            let at = pos2(place.left() + 33.0, place.center().y - text.size().y / 2.0);
+            p.galley(at, text, color);
             look::focus(&p, &response, place, 6.0);
             let whole = folder.display().to_string();
             if response.on_hover_text(whole).clicked() {
                 wanted = Some(folder);
             }
-            y += 30.0;
+            y += look::ROW;
         }
         if let Some(folder) = wanted {
             self.show(&folder);
@@ -415,7 +419,7 @@ impl Start {
         let place = row(y);
         let response = look::press(ui, place, "Open a folder", None);
         if response.hovered() {
-            p.rect_filled(place, 6.0, RAISED);
+            p.rect_filled(place, 6.0, HOVER);
         }
         icon(
             &p,
@@ -447,7 +451,7 @@ impl Start {
         let mut pressed = None;
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("characters"));
         inside.shrink_clip_rect(r);
-        let rim = if r.width() > 900.0 { 56.0 } else { 28.0 };
+        let rim = if r.width() > 900.0 { 48.0 } else { 24.0 };
         let wide = r.width() - 2.0 * rim;
         // As many columns as there is room for, never larger than a card may be.
         let columns = ((wide + BETWEEN) / (CARD + BETWEEN)).ceil().max(1.0);
@@ -456,7 +460,7 @@ impl Start {
         let area = ScrollArea::vertical().auto_shrink(false);
         area.show(&mut inside, |ui| {
             let rows = self.cards.len().div_ceil(columns);
-            let top = 86.0 + BOX + 18.0;
+            let top = 86.0 + BOX;
             let high = top + 92.0 + (size + WORDS + BETWEEN) * rows as f32 + 24.0;
             let (whole, _) = ui.allocate_exact_size(vec2(r.width(), high), Sense::hover());
             let left = whole.left() + rim;
@@ -475,24 +479,24 @@ impl Start {
     /// Saying who it is makes a character.
     fn make(&mut self, ui: &mut Ui, r: Rect, chat: &mut Chat) -> Option<Pressed> {
         let p = ui.painter().clone();
-        let at = r.min + vec2(0.0, 14.0);
+        let at = r.min + vec2(0.0, 18.0);
         let title = "Make a character";
-        look::text(&p, at, Align2::LEFT_CENTER, title, BOLD, 26.0, BRIGHT);
+        look::text(&p, at, Align2::LEFT_CENTER, title, BOLD, TITLE, BRIGHT);
         let at = r.min + vec2(0.0, 42.0);
         let lead = "Say who it is. Add a sketch for the look, or a film for a move. Your agent draws it and makes it move.";
-        look::text(&p, at, Align2::LEFT_CENTER, lead, TEXT, 14.0, SOFT);
+        look::text(&p, at, Align2::LEFT_CENTER, lead, TEXT, SIZE, SOFT);
         let card = r
             .with_min_y(r.top() + 62.0)
             .with_max_y(r.top() + 62.0 + BOX);
-        p.rect_filled(card, 12.0, PANEL);
+        p.rect_filled(card, 12.0, RAISED);
         let how = if r.width() > 760.0 { 300.0 } else { 0.0 };
         let inner = card.with_max_x(card.right() - how);
         if how > 0.0 {
             what_happens_next(&p, card.with_min_x(inner.right()));
         }
-        p.rect_stroke(card, 12.0, Stroke::new(1.0, look::EDGE), StrokeKind::Inside);
-        let inner = inner.shrink2(vec2(18.0, 14.0));
-        let bar = inner.with_min_y(inner.bottom() - 30.0);
+        p.rect_stroke(card, 12.0, Stroke::new(1.0, EDGE), StrokeKind::Inside);
+        let inner = inner.shrink2(vec2(14.0, 12.0));
+        let bar = inner.with_min_y(inner.bottom() - look::BUTTON);
         // Pictures stand at the left, and a film beside them.
         let chips = match (chat.attached.is_empty(), chat.film.is_none()) {
             (true, true) => 0.0,
@@ -522,13 +526,16 @@ impl Start {
             }
             pressed = self.make_it(ui, bar, chat);
         } else {
+            // The name of the agent at the right is all that stands in the bar.
+            let field = inner;
             let mut page = ui.new_child(UiBuilder::new().max_rect(field).id_salt("no agent"));
             page.shrink_clip_rect(field);
+            page.spacing_mut().item_spacing = vec2(0.0, 0.0);
             ScrollArea::vertical()
                 .auto_shrink(false)
                 .show(&mut page, |ui| chat.nothing_said(ui));
         }
-        let free = if chat.agent().is_some() { 110.0 } else { 0.0 };
+        let free = if chat.agent().is_some() { 104.0 } else { 0.0 };
         // Its right end stands beside the button, as wide as it was painted last.
         let right = bar.right() - free;
         let wide = Some(chat.button.width())
@@ -545,7 +552,7 @@ impl Start {
 
     fn words_for_it(&mut self, ui: &mut Ui, r: Rect) {
         let name = "Who is it?";
-        let font = look::font(TEXT, 15.0);
+        let font = look::font(TEXT, SIZE);
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("words"));
         inside.shrink_clip_rect(r);
         let edit = ScrollArea::vertical()
@@ -566,7 +573,7 @@ impl Start {
             let hint = "A small owl courier with a satchel and a scarf that trails behind. It walks, runs, jumps and pecks.";
             let text = ui
                 .painter()
-                .layout(hint.into(), look::font(TEXT, 15.0), MUTED, r.width());
+                .layout(hint.into(), look::font(TEXT, SIZE), MUTED, r.width());
             ui.painter().with_clip_rect(r).galley(r.min, text, MUTED);
         }
     }
@@ -574,19 +581,25 @@ impl Start {
     /// The name, which is also that of the folder, and the button.
     fn make_it(&mut self, ui: &mut Ui, bar: Rect, chat: &mut Chat) -> Option<Pressed> {
         let p = ui.painter().clone();
-        let add = Rect::from_min_size(bar.min, vec2(look::button_width(&p, "Picture", true), 30.0));
+        let add = Rect::from_min_size(
+            bar.min,
+            vec2(look::button_width(&p, "Picture", true), look::BUTTON),
+        );
         if look::button(ui, add, Some("image"), "Picture", Weight::Ghost).clicked() {
             chat.ask_for_pictures(ui.ctx());
         }
-        let size = vec2(look::button_width(&p, "Film", true), 30.0);
+        let size = vec2(look::button_width(&p, "Film", true), look::BUTTON);
         let add = Rect::from_min_size(add.right_top() + vec2(6.0, 0.0), size);
         if look::button(ui, add, Some("film"), "Film", Weight::Ghost).clicked() {
             chat.ask_for_a_film(ui.ctx());
         }
         let at = add.right_center() + vec2(18.0, 0.0);
         let end = look::text(&p, at, Align2::LEFT_CENTER, "Name", TEXT, SIZE, SOFT);
-        let r = Rect::from_min_size(pos2(end.right() + 10.0, bar.top()), vec2(130.0, 30.0));
-        look::well(&p, r);
+        // It gives way to the name of the agent.
+        let room = bar.right() - 104.0 - chat.button.width() - 12.0 - end.right() - 10.0;
+        let size = vec2(room.clamp(70.0, 130.0), look::BUTTON);
+        let r = Rect::from_min_size(pos2(end.right() + 10.0, bar.top()), size);
+        p.rect_filled(r, 6.0, look::CHOSEN.gamma_multiply(0.7));
         let free = self.free_name();
         let edit = egui::TextEdit::singleline(&mut self.name)
             .font(look::font(TEXT, SIZE))
@@ -619,7 +632,8 @@ impl Start {
             let at = pos2(r.right() + 10.0, bar.center().y);
             look::text(&p, at, Align2::LEFT_CENTER, trouble, TEXT, SMALL, HIT);
         }
-        let r = Rect::from_min_size(bar.right_top() - vec2(98.0, 0.0), vec2(98.0, 30.0));
+        let wide = look::button_width(&p, "Make it", true);
+        let r = Rect::from_min_size(bar.right_top() - vec2(wide, 0.0), vec2(wide, look::BUTTON));
         let read = chat.pictures().is_some();
         let ready = !self.words.trim().is_empty() && fits && !taken && read;
         let weight = if ready { Weight::Solid } else { Weight::Ghost };
@@ -651,26 +665,19 @@ impl Start {
             return welcome(ui, whole.min + vec2(left - whole.left(), 40.0));
         };
         let mut pressed = None;
-        let at = pos2(left, whole.top() + 56.0);
+        let at = pos2(left, whole.top() + 50.0);
         let end = look::text(
             &p,
             at,
             Align2::LEFT_CENTER,
             "Characters",
             BOLD,
-            20.0,
+            TITLE,
             BRIGHT,
         );
-        let at = pos2(end.right() + 12.0, at.y + 3.0);
-        let end = look::text(
-            &p,
-            at,
-            Align2::LEFT_CENTER,
-            &short(folder),
-            TEXT,
-            SIZE,
-            MUTED,
-        );
+        let at = pos2(end.right() + 10.0, at.y + 1.0);
+        let says = short(folder);
+        let end = look::text(&p, at, Align2::LEFT_CENTER, &says, TEXT, SIZE, MUTED);
         let right = left + columns as f32 * (size + BETWEEN) - BETWEEN;
         if self.cards.len() > 1 && right - end.right() > 160.0 {
             let at = pos2(right, at.y);
@@ -678,15 +685,15 @@ impl Start {
             look::text(&p, at, Align2::RIGHT_CENTER, says, TEXT, SIZE, MUTED);
         }
         if self.cards.is_empty() && self.looked.is_some() {
-            let at = pos2(left, whole.top() + 88.0);
+            let at = pos2(left, whole.top() + 78.0);
             let says = "There is no character in this folder yet.";
-            look::text(&p, at, Align2::LEFT_TOP, says, TEXT, 13.0, SOFT);
+            look::text(&p, at, Align2::LEFT_TOP, says, TEXT, SIZE, SOFT);
         }
         for (n, card) in self.cards.iter().enumerate() {
             let (column, row) = ((n % columns) as f32, (n / columns) as f32);
             let at = pos2(
                 left + column * (size + BETWEEN),
-                whole.top() + 88.0 + row * (size + WORDS + BETWEEN),
+                whole.top() + 78.0 + row * (size + WORDS + BETWEEN),
             );
             let place = Rect::from_min_size(at, vec2(size, size + WORDS));
             let last = self.recent.first() == Some(&card.path);
@@ -699,24 +706,10 @@ impl Start {
 }
 
 fn what_happens_next(p: &egui::Painter, r: Rect) {
-    let round = CornerRadius {
-        nw: 0,
-        ne: 12,
-        sw: 0,
-        se: 12,
-    };
-    p.rect_filled(r, round, RAISED);
-    p.vline(r.left(), r.y_range(), Stroke::new(1.0, LINE));
-    let at = r.min + vec2(18.0, 22.0);
-    look::text(
-        p,
-        at,
-        Align2::LEFT_CENTER,
-        "What happens next",
-        MEDIUM,
-        SIZE,
-        MUTED,
-    );
+    look::hair_down(p, r.left(), (r.top() + 1.0)..=(r.bottom() - 1.0), LINE);
+    let at = r.min + vec2(16.0, 21.0);
+    let title = "What happens next";
+    look::text(p, at, Align2::LEFT_CENTER, title, BOLD, SIZE, BRIGHT);
     let mut y = r.top() + 38.0;
     for (picture, what, about) in [
         (
@@ -735,13 +728,18 @@ fn what_happens_next(p: &egui::Painter, r: Rect) {
             "Every change is marked, and you can take it back.",
         ),
     ] {
-        icon(p, pos2(r.left() + 25.5, y + 9.0), picture, 15.0, GOLD);
-        let at = pos2(r.left() + 43.0, y + 8.0);
+        icon(p, pos2(r.left() + 23.5, y + 9.0), picture, 15.0, MUTED);
+        let at = pos2(r.left() + 40.0, y + 9.0);
         look::text(p, at, Align2::LEFT_CENTER, what, MEDIUM, SIZE, BRIGHT);
-        let text = p.layout(about.into(), look::font(TEXT, SIZE), SOFT, r.width() - 60.0);
+        let text = p.layout(
+            about.into(),
+            look::font(TEXT, 12.0),
+            MUTED,
+            r.width() - 54.0,
+        );
         let high = text.size().y;
-        p.galley(pos2(r.left() + 43.0, y + 17.0), text, SOFT);
-        y += 17.0 + high + 10.0;
+        p.galley(pos2(r.left() + 40.0, y + 18.0), text, MUTED);
+        y += 18.0 + high + 6.0;
     }
 }
 
@@ -766,10 +764,10 @@ impl Card {
         if let Some(picture) = &self.picture {
             p.image(picture.id, film, look::whole(), Color32::WHITE);
         }
-        let edge = match (last, response.hovered()) {
-            (true, _) => Stroke::new(1.5, GOLD),
-            (_, true) => Stroke::new(1.0, SOFT),
-            _ => Stroke::new(1.0, look::EDGE),
+        // The one that was opened last stands first, and a brighter edge says so.
+        let edge = match last || response.hovered() {
+            true => Stroke::new(1.0, MUTED),
+            false => Stroke::new(1.0, EDGE),
         };
         p.rect_stroke(r, 10.0, edge, StrokeKind::Inside);
         let left = r.left() + 12.0;
@@ -787,8 +785,8 @@ impl Card {
             at,
             Align2::LEFT_CENTER,
             &self.name,
-            MEDIUM,
-            13.0,
+            BOLD,
+            SIZE,
             BRIGHT,
         );
         let font = look::font(TEXT, SIZE);
@@ -837,12 +835,12 @@ impl Card {
 fn welcome(ui: &Ui, at: egui::Pos2) -> Option<Pressed> {
     let p = ui.painter();
     let title = "Or drop a character here";
-    look::text(p, at, Align2::LEFT_CENTER, title, BOLD, 20.0, BRIGHT);
+    look::text(p, at, Align2::LEFT_CENTER, title, BOLD, TITLE, BRIGHT);
     let what = "A folder with drawing.svg and character.toml, a folder of such folders, or a .bonekit file";
     let below = at + vec2(0.0, 26.0);
-    look::text(p, below, Align2::LEFT_CENTER, what, TEXT, 13.0, SOFT);
-    let wide = look::button_width(p, "Open a folder", true) + 8.0;
-    let r = Rect::from_min_size(at + vec2(0.0, 46.0), vec2(wide, 32.0));
+    look::text(p, below, Align2::LEFT_CENTER, what, TEXT, SIZE, SOFT);
+    let wide = look::button_width(p, "Open a folder", true);
+    let r = Rect::from_min_size(at + vec2(0.0, 46.0), vec2(wide, look::BUTTON));
     let response = look::button(ui, r, Some("folder-open"), "Open a folder", Weight::Solid);
     response.clicked().then_some(Pressed::Ask)
 }

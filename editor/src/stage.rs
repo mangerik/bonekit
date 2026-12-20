@@ -362,23 +362,40 @@ impl Stage {
     /// The boxes of the game: what touches walls, and what an attack hits. `clip` with the second in it.
     pub fn boxes(&self, ui: &Ui, r: Rect, c: &Character, place: Place, clip: Option<(usize, f64)>) {
         let p = ui.painter().with_clip_rect(r);
-        let draw = |r: Rect, color: Color32, name: &str| {
+        // The name stands outside of the box, where the character is not: `left` or right of its upper corner.
+        let draw = |frame: Rect, color: Color32, name: &str, left: bool| {
             let corners = [
-                r.left_top(),
-                r.right_top(),
-                r.right_bottom(),
-                r.left_bottom(),
-                r.left_top(),
+                frame.left_top(),
+                frame.right_top(),
+                frame.right_bottom(),
+                frame.left_bottom(),
+                frame.left_top(),
             ];
             let line = Stroke::new(1.0, color);
             p.extend(Shape::dashed_line(&corners, line, 4.0, 3.0));
-            let at = r.left_top() + vec2(2.0, -11.0);
-            look::text(&p, at, Align2::LEFT_CENTER, name, look::MEDIUM, 11.0, color);
+            let font = look::font(look::MEDIUM, 11.0);
+            let text = p.layout_no_wrap(name.into(), font, color);
+            let size = text.size();
+            let beside = match left {
+                true => frame.left_top() - vec2(size.x + 7.0, 0.0),
+                false => frame.right_top() + vec2(7.0, 0.0),
+            };
+            let room = match self.backdrop {
+                Backdrop::Plain => r.intersect(self.sheet(r)),
+                Backdrop::Sky => r,
+            };
+            let at = match room.contains_rect(Rect::from_min_size(beside, size)) {
+                true => beside,
+                // Above the same corner if there is no room beside it.
+                false if left => frame.left_top() - vec2(0.0, size.y + 4.0),
+                false => frame.right_top() - vec2(size.x, size.y + 4.0),
+            };
+            p.galley(at, text, color);
         };
         if self.shows.body {
             let [wide, high] = c.file.head.collision;
             let body = place.frame([-wide / 2.0, -high, wide, high]);
-            draw(body, GROUND, "Body");
+            draw(body, GROUND, "Body", true);
         }
         let action = clip.and_then(|(i, second)| Some((c.clips[i].action.as_ref()?, second)));
         if let Some((action, second)) = action.filter(|_| self.shows.hit)
@@ -389,7 +406,7 @@ impl Stage {
             if action.active.is_some_and(hits) {
                 p.rect_filled(frame, 2.0, HIT.gamma_multiply(0.06));
             }
-            draw(frame, HIT, "Hit area");
+            draw(frame, HIT, "Hit area", false);
         }
     }
 
@@ -704,12 +721,14 @@ impl Stage {
                 .enumerate()
                 .filter_map(|(i, p)| Some((i, (*p)?)))
         };
-        // Root only says where the character stands.
-        let links = || links().filter(|(_, parent)| c.parents[*parent].is_some());
+        // Root only says where the character stands, and an effect is no limb.
+        let quiet = effects(c);
+        let limb = |(i, parent): &(usize, usize)| c.parents[*parent].is_some() && !quiet[*i];
+        let links = || links().filter(limb);
         for (i, parent) in links() {
             look::bone(&p, [joints[parent], joints[i]], 1.5, Color32::WHITE);
         }
-        for at in &joints {
+        for (at, _) in joints.iter().zip(&quiet).filter(|j| !j.1) {
             look::pin(&p, *at, 3.0, Color32::WHITE);
         }
     }
@@ -743,6 +762,19 @@ fn usual(c: &Character) -> [[f32; 2]; 2] {
         ]
     });
     if out[0][0] > out[1][0] { c.bounds } else { out }
+}
+
+/// Bones that only carry what is hidden most of the time, such as a flame: they are drawn when somebody wants them.
+pub fn effects(c: &Character) -> Vec<bool> {
+    let shown = c.pose(c.clip("idle").unwrap_or(0), 0.0).shown;
+    let carries = |i: usize| {
+        let skins = c.skins.iter();
+        let mut own = skins
+            .filter(|s| s.weights.iter().any(|w| w.0 == i))
+            .peekable();
+        own.peek().is_some() && own.all(|s| s.switch.is_some_and(|part| !shown[part]))
+    };
+    (0..c.parents.len()).map(carries).collect()
 }
 
 /// Units between two numbers of the rulers, so that there is room for them.
@@ -793,4 +825,22 @@ fn flower(p: &eframe::egui::Painter, at: Pos2, pink: bool) {
         p.circle_filled(head + 4.6 * way, 3.8, petal);
     }
     p.circle_filled(head, 3.0, look::GOLD);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn knows_the_bones_that_only_carry_an_effect() {
+        let file = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../godot/characters/naga.bonekit"
+        );
+        let c = Character::read(&std::fs::read(file).unwrap()).unwrap();
+        let effects = effects(&c);
+        let names = c.file.head.bones.iter().zip(&effects).filter(|(_, e)| **e);
+        let names: Vec<_> = names.map(|(bone, _)| bone.name.as_str()).collect();
+        assert_eq!(names, ["jet", "sparks"]);
+    }
 }

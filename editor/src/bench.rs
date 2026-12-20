@@ -14,7 +14,9 @@ use eframe::egui::{
 use crate::agent::Changes;
 use crate::document::Document;
 use crate::joints::{self, Joint, Kind};
-use crate::look::{self, BRIGHT, GOLD, HOVER, INK, MEDIUM, MUTED, PANEL, SIZE, SMALL, SOFT, TEXT};
+use crate::look::{
+    self, BRIGHT, FAINT, GOLD, HOVER, INK, LINE, MEDIUM, MUTED, PANEL, SIZE, SMALL, SOFT, TEXT,
+};
 use crate::stage::Place;
 
 /// How near the pointer has to be to a point, in pixels.
@@ -23,6 +25,8 @@ const REACH: f32 = 18.0;
 const SWING: f64 = 1.6;
 const ROW: f32 = look::ROW;
 const TITLE: f32 = 40.0;
+/// A point with its numbers needs this much.
+const WIDE: f32 = 192.0;
 
 #[derive(Default)]
 pub struct Bench {
@@ -292,60 +296,68 @@ impl Bench {
         self.refresh(document);
     }
 
-    /// Every point as it is written in the file, in as many columns as there is room for.
-    pub fn list(&mut self, ui: &mut Ui, r: Rect) {
-        let mut pressed = None;
-        let groups = [
-            ("[bones]", Kind::Bone),
-            ("ball in [legs]", Kind::Ball),
-            ("tip in [chains] and [parts]", Kind::Tip),
-            ("bends in [parts]", Kind::Bend),
-        ];
-        let mut lines: Vec<Result<&Joint, &str>> = vec![];
-        for (title, kind) in groups {
-            let mut some = self.joints.iter().filter(|j| j.kind == kind).peekable();
-            if some.peek().is_some() {
-                lines.push(Err(title));
-                lines.extend(some.map(Ok));
-            }
-        }
-        let p = ui.painter();
+    /// Every point as it is written in the file. The groups stand below the left column, as those of the timeline do, and
+    /// their points beside them, in as many columns as there is room for. `names` is where the left column ends.
+    pub fn list(&mut self, ui: &mut Ui, r: Rect, names: f32) {
+        let p = ui.painter().clone();
         p.rect_filled(r, 0.0, PANEL);
-        let count = self.joints.len().to_string();
         let head = r.with_max_y(r.top() + TITLE);
-        look::title(p, head, None, "Points", &count);
-        look::hair_across(p, r.x_range(), head.bottom() - 1.0, look::LINE);
-        let bed = r.with_min_y(r.top() + TITLE);
-        let columns = ((bed.width() - 24.0) / 206.0).floor().max(1.0) as usize;
-        let rows = lines.len().div_ceil(columns);
-        let wide = (bed.width() - 24.0) / columns as f32;
+        let count = self.joints.len().to_string();
+        look::title(&p, head, None, "Points", &count);
+        look::hair_across(&p, r.x_range(), head.bottom() - 1.0, LINE);
+        look::hair_down(&p, names - 1.0, head.bottom()..=r.bottom(), LINE);
+        let bed = r.with_min_y(head.bottom());
+        let groups = [
+            ("Bones", "[bones]", Kind::Bone),
+            ("Balls of the feet", "[legs]", Kind::Ball),
+            ("Tips", "[chains], [parts]", Kind::Tip),
+            ("Bends", "[parts]", Kind::Bend),
+        ];
+        let groups = groups.map(|(name, place, kind)| {
+            let some: Vec<&Joint> = self.joints.iter().filter(|j| j.kind == kind).collect();
+            (name, place, some)
+        });
+        let inner = bed.right() - names - 12.0;
+        let columns = (inner / WIDE).floor().max(1.0) as usize;
+        let wide = inner / columns as f32;
+        let high = |n: usize| n.div_ceil(columns) as f32 * ROW + 13.0;
+        let all: f32 = groups
+            .iter()
+            .filter(|g| !g.2.is_empty())
+            .map(|g| high(g.2.len()))
+            .sum();
+        let mut pressed = None;
         let mut inside = ui.new_child(UiBuilder::new().max_rect(bed).id_salt("points"));
         inside.shrink_clip_rect(bed);
-        ScrollArea::vertical()
-            .auto_shrink(false)
-            .show(&mut inside, |ui| {
-                let size = vec2(bed.width(), ROW * rows as f32 + 14.0);
-                let (whole, _) = ui.allocate_exact_size(size, Sense::hover());
-                for (i, line) in lines.iter().enumerate() {
-                    let (column, row) = ((i / rows) as f32, (i % rows) as f32);
-                    let at = pos2(
-                        whole.left() + 12.0 + wide * column,
-                        whole.top() + 4.0 + ROW * row,
-                    );
-                    let cell = Rect::from_min_size(at, vec2(wide - 10.0, ROW - 2.0));
-                    match line {
-                        Err(title) => {
-                            let at = cell.left_center() + vec2(8.0, 0.0);
-                            let p = ui.painter();
-                            look::text(p, at, Align2::LEFT_CENTER, title, TEXT, SMALL, MUTED);
-                        }
-                        Ok(joint) if self.line(ui, cell, joint) => {
-                            pressed = Some(joint.name.clone())
-                        }
-                        Ok(_) => {}
+        let area = ScrollArea::vertical().auto_shrink(false);
+        let shown = area.show(&mut inside, |ui| {
+            let (whole, _) = ui.allocate_exact_size(vec2(bed.width(), all), Sense::hover());
+            let p = ui.painter().clone();
+            let mut y = whole.top();
+            for (name, place, points) in groups.iter().filter(|g| !g.2.is_empty()) {
+                if y > whole.top() {
+                    look::hair_across(&p, bed.x_range(), y - 1.0, LINE);
+                }
+                let middle = y + 6.0 + ROW / 2.0;
+                let at = pos2(bed.left() + look::RIM, middle);
+                let end = look::text(&p, at, Align2::LEFT_CENTER, name, TEXT, SIZE, SOFT);
+                let at = pos2(end.right() + 8.0, middle);
+                let count = points.len().to_string();
+                look::text(&p, at, Align2::LEFT_CENTER, &count, TEXT, 12.0, MUTED);
+                let at = pos2(names - look::RIM, middle);
+                look::text(&p, at, Align2::RIGHT_CENTER, place, TEXT, SMALL, FAINT);
+                for (i, joint) in points.iter().enumerate() {
+                    let (column, row) = ((i % columns) as f32, (i / columns) as f32);
+                    let at = pos2(names + 6.0 + wide * column, y + 6.0 + ROW * row);
+                    let cell = Rect::from_min_size(at, vec2(wide - 6.0, ROW));
+                    if self.line(ui, cell, joint) {
+                        pressed = Some(joint.name.clone());
                     }
                 }
-            });
+                y += high(points.len());
+            }
+        });
+        look::fade(inside.painter(), &shown, PANEL);
         if let Some(name) = pressed {
             self.choose(name, ui.input(|i| i.time));
         }
@@ -359,24 +371,20 @@ impl Bench {
             p.rect_filled(cell, 6.0, HOVER);
         }
         look::focus(p, &response, cell, 6.0);
+        let one = |n: f64| look::figure(n, 1);
         let value = match joint.kind {
-            Kind::Bend => format!("{}", joint.at[1]),
-            _ => format!("{}, {}", joint.at[0], joint.at[1]),
+            Kind::Bend => one(joint.at[1]),
+            _ => format!("{}, {}", one(joint.at[0]), one(joint.at[1])),
         };
-        let right = cell.right_center() - vec2(8.0, 0.0);
-        let value = look::text(p, right, Align2::RIGHT_CENTER, &value, TEXT, SMALL, MUTED);
+        // Right of the name and not at the far end, or the eye would lose the row between them.
+        let right = cell.right_center() - vec2(12.0, 0.0);
+        let color = if on { GOLD } else { MUTED };
+        let value = look::text(p, right, Align2::RIGHT_CENTER, &value, TEXT, SIZE, color);
         let names = p.with_clip_rect(cell.with_max_x(value.left() - 6.0).intersect(p.clip_rect()));
         let left = cell.left_center() + vec2(8.0, 0.0);
         let (weight, color) = if on { (MEDIUM, BRIGHT) } else { (TEXT, SOFT) };
-        look::text(
-            &names,
-            left,
-            Align2::LEFT_CENTER,
-            &joint.name,
-            weight,
-            SIZE,
-            color,
-        );
+        let side = Align2::LEFT_CENTER;
+        look::text(&names, left, side, &joint.name, weight, SIZE, color);
         response.clicked()
     }
 }

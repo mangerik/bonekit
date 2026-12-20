@@ -159,7 +159,7 @@ Tanpa nama, atau dengan folder yang berisi beberapa karakter, ia mulai dengan ga
 
 **Make a character**, di atasnya, membuat karakter baru dari kata-kata bila ada agent di komputer Anda: katakan siapa dia, beri nama, tekan *Make it*, lalu lihat. [Berbicara dengan agent Anda](#berbicara-dengan-agent-anda) menjelaskan apa itu agent.
 
-Yang terakhir dibuka ada di depan, dengan tepi kuning. Di kiri ada folder yang pernah Anda pakai. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Tanda kuning di kiri atas karakter yang terbuka membawa Anda kembali. Folder karakter atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
+Yang terakhir dibuka ada di depan, dengan tepi yang lebih terang. Di kiri ada folder yang pernah Anda pakai. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Tanda kuning di kiri atas karakter yang terbuka membawa Anda kembali. Folder karakter atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
 
 **Saat pertama dibuka.** Programnya tidak ditandatangani, jadi sistem bertanya satu kali:
 
@@ -171,7 +171,7 @@ Yang terakhir dibuka ada di depan, dengan tepi kuning. Di kiri ada folder yang p
 |---|---|
 | Di atas | Karakter dan foldernya, dengan daftar untuk membuka yang lain. Ketiga mode. Kata `bonekit check` dan apakah sudah disimpan: berapa kesalahannya, atau petunjuk, yang bisa ditekan untuk dibaca. Lalu yang terjadi pada filenya: menyimpan, baris untuk agent, game |
 | Di kiri | Semua klip. Tekan satu untuk memutarnya; panjangnya tampil di samping penunjuk. Kelompoknya terlipat bila judulnya ditekan. Di bawahnya ada tulang-tulangnya, masing-masing di bawah tulang tempat ia bergantung. Titik biru menandai yang diubah program lain |
-| Di tengah | Karakter seperti digambar Godot, lengkap dengan rambut yang berayun, langkah, kedip, dan tebasan. Bilah di kirinya memuat alat untuk yang sedang Anda kerjakan: menghadap kiri dan klip sekali jalan sambil berjalan saat menonton, anggota badan, wajah, dan kunci saat mengatur pose. Letak penunjuk di `drawing.svg` ditulis di kanan bawah, dan tombol yang membantu di kiri bawah |
+| Di tengah | Karakter seperti digambar Godot, lengkap dengan rambut yang berayun, langkah, kedip, dan tebasan. Tulang yang hanya membawa efek, misalnya api, berupa titik kecil tanpa garis. Bilah di kirinya memuat alat untuk yang sedang Anda kerjakan: menghadap kiri dan klip sekali jalan sambil berjalan saat menonton, anggota badan, wajah, dan kunci saat mengatur pose. Letak penunjuk di `drawing.svg` ditulis di kanan bawah, dan tombol yang membantu di kiri bawah |
 | Bilah di kanan atasnya | Saklar untuk tulang, area yang dikenai serangan, dan kisi dalam satuan `drawing.svg`. Tanda mata, *Shown on the stage*, memuat sisanya: kotak yang menyentuh dinding, tanah, pose dari kunci sebelumnya, penggaris, dan langit dengan rumput sebagai ganti lembar polos. Area yang sedang mengenai sasaran terisi warna |
 | Di bawah semuanya | Garis waktu klip itu, dengan nama-namanya di bawah kolom kiri. Setiap baris adalah satu saluran dengan nilainya, dalam kelompok yang bisa dilipat: badan, setiap lengan, kaki, rambut dan kain, wajah, dan yang ditampilkan. Gambar-gambar sebuah efek ada di bawahnya. Belah ketupat berisi adalah kunci dari `character.toml` Anda, yang kosong bawaan jenis tubuh. Gelombang hanya punya garis, tanpa kunci. Merah adalah waktu saat serangan mengenai sasaran |
 | Di kanan | Angka dari yang sedang Anda pegang, dan di sebelahnya obrolan dengan [agent Anda](#berbicara-dengan-agent-anda). Di jendela sempit obrolannya menempati tempat angka itu, dan tombol terakhir di bilah atas menukar keduanya |
@@ -186,7 +186,7 @@ Yang terakhir dibuka ada di depan, dengan tepi kuning. Di kiri ada folder yang p
 | B, L, M, S | Tulang, dan saat menonton menghadap kiri, klip sekali jalan sambil berjalan, gerak lambat |
 | Menyeret garis di atas garis waktu | Memberi ruang lebih untuk gerakan atau untuk karakter |
 
-Editor terus mengamati filenya. Simpan gambar atau `character.toml` di program lain, dan panggungnya berubah sesaat kemudian; tidak ada yang perlu dibuka ulang. Kesalahan ditampilkan beserta barisnya, dan hasil terakhir yang benar tetap terlihat.
+Editor terus mengamati filenya. Simpan gambar atau `character.toml` di program lain, dan panggungnya berubah sesaat kemudian; tidak ada yang perlu dibuka ulang. Jumlah kesalahannya ada di atas, dengan titik merah, dan masing-masing ditampilkan beserta barisnya di panggung. Hasil terakhir yang benar tetap terlihat.
 
 ### Menata sendi
 
@@ -196,7 +196,7 @@ Tekan **Joints**, atau tombol 2. Karakternya sekarang berdiri seperti yang Anda 
 
 - **Anggota badannya berayun selama sendinya dipegang.** Sendi yang salah tempat tidak kelihatan di tokoh yang diam. Bila sikunya berayun dan lengannya robek atau bergeser, pindahkan titiknya sampai putarannya bagus.
 - **Yang bisa diseret:** setiap sendi di `[bones]`, `ball` setiap telapak (balok pendek), dan untuk anggota badan yang sedang dipegang juga `tip` dari bagian yang berayun atau menekuk (cincin putih) dan ketinggian di `bends` (garis putus-putus).
-- **Daftar di bawah** memuat titik yang sama dengan angka di filenya. Tekan salah satu untuk memilih titik yang tertutup titik lain.
+- **Titik-titik di bawah panggung** adalah titik yang sama dengan angka di filenya, dalam kelompok: tulang, tumpuan telapak, ujung, dan tekukan, masing-masing dengan bagian `character.toml` tempatnya ditulis. Tekan salah satu untuk memilih titik yang tertutup titik lain.
 - **Tepat:** tombol panah menggeser titik sejauh 1, dengan Shift 10. Di panel kanan angkanya bisa diketik. Alt sambil menyeret bergerak per sepersepuluh.
 - `root` dan `origin` adalah satu titik dan bergerak bersama. Begitu juga `chest` dan `ribs` di tubuh empat kaki, selama keduanya di tempat yang sama.
 
@@ -247,7 +247,7 @@ Masih di **Pose**, kunci di garis waktu bisa digeser.
 | Cmd+C dan Cmd+V (Ctrl di sistem lain) | Menyalinnya ke detik lain. Satu sudut saja juga bisa pindah ke anggota badan lain yang dipilih |
 | Pilih bentuk di bawah *Way here* | Cara nilainya sampai ke sana: lurus, melesat, mulai pelan, atau pelan di kedua ujung. Seret bentuknya ke atas atau ke bawah untuk melengkungkannya |
 | Seret balok merah, atau salah satu ujungnya | Kapan serangan mengenai sasaran (`active`) |
-| Seret balok hijau di bawahnya | Kapan pukulan berikutnya boleh diminta (`combo`). Baloknya kosong selama file Anda memakai yang biasa |
+| Seret balok abu-abu di tepi atas deretan detik | Kapan pukulan berikutnya boleh diminta (`combo`). Baloknya kosong selama file Anda memakai yang biasa |
 | Seret tanda putih di ujung deretan detik | Panjang klip, paling pendek sampai kunci terakhirnya. Dengan Alt semua isinya ikut memanjang atau memendek |
 | *Turn into keys*, untuk gelombang | Gelombangnya menjadi kunci di titik-titik baliknya, untuk gerakan yang tidak bisa dibuat gelombang |
 | **New clip**, tanda tambah di atas daftar klip di kiri | Menanyakan nama dan membuat `[clip.nama]`, untuk `play(&"nama")` |
@@ -278,7 +278,7 @@ Agent adalah program berisi AI yang bekerja untuk Anda, dengan akun Anda sendiri
 
 | Agent | Yang dibutuhkan |
 |---|---|
-| Claude Code, Codex | Masing-masing satu program lagi, karena keduanya tidak berbicara [Agent Client Protocol](https://agentclientprotocol.com) sendiri: `npm install -g @agentclientprotocol/claude-agent-acp` atau `npm install -g @agentclientprotocol/codex-acp`. Panelnya menampilkan baris itu bila programnya belum ada |
+| Claude Code, Codex | Masing-masing satu program lagi, karena keduanya tidak berbicara [Agent Client Protocol](https://agentclientprotocol.com) sendiri: `npm install -g @agentclientprotocol/claude-agent-acp` atau `npm install -g @agentclientprotocol/codex-acp`. Bila programnya belum ada, panelnya menampilkan baris itu dengan tombol untuk menyalinnya |
 | opencode, Gemini CLI, Antigravity, GitHub Copilot, Cursor, goose | Tidak ada lagi |
 | Agent lain yang berbicara protokol itu, versi 1 | Tekan nama di atas panel, lalu *Choose a program*, dan tulis baris untuk menjalankannya |
 
@@ -291,7 +291,7 @@ Claude Code, opencode, dan Codex sudah dicoba. Yang lain dijalankan seperti kata
 | *Changed in attack* | Yang berubah karena pesan Anda: di setiap lapisan nilai yang paling banyak bergeser, sebelum dan sesudahnya, dan apa yang baru. Bila beberapa klip berubah, klip dan lapisannya disebut. *Before* menampilkan karakter seperti sebelumnya, *Take back* mengembalikan kedua file, *Keep* menutup kartunya |
 | *Allow this?* | Agent mau melakukan sesuatu yang tidak boleh dilakukannya sendiri. *Show lines* menampilkan apa yang akan ditulisnya. Ia menunggu sampai Anda menjawab |
 | Tanda persegi | Menghentikan agent. Yang sudah diubahnya tetap ada, dan juga bisa dibatalkan |
-| Nama di atas | Agent lain, modelnya, dan aturan untuk perintah. Di sebelahnya ada percakapan Anda sebelumnya tentang karakter ini dan obrolan baru |
+| Nama di atas | Agent lain, modelnya, dan aturan untuk perintah. Di sebelahnya ada percakapan-percakapan Anda sebelumnya tentang karakter ini, satu untuk setiap agent, dan obrolan baru |
 
 **Gambar.** Jatuhkan ke jendelanya, tempelkan, atau tekan gambar kecil di bawah kolom tulisan. "Saya mau membuat karakter ini" dengan sebuah sketsa juga bisa di layar awal. Satu pesan bisa membawa sampai empat gambar. Yang dibaca PNG, JPEG, dan WebP; simpan dulu foto HEIC sebagai JPEG.
 
@@ -325,7 +325,7 @@ Tidak semua agent bertanya sebelum melakukan sesuatu. Claude Code, opencode, dan
 
 **Ke mana kata-kata Anda pergi.** Ke pembuat agent Anda: kata-kata Anda, gambar Anda, saat-saat yang dipotong dari film Anda, dan file karakter ini. Bonekit sendiri tidak mengirim apa pun dan tidak menerima apa pun darinya. Biaya sebuah pesan ditampilkan bila agent menyebutnya; sesudah melanjutkan obrolan lama, yang pertama kali tampil adalah jumlah seluruhnya. 
 
-**Di hari lain.** Saat karakter dibuka lagi, *Go on with the earlier conversation* membawa kembali yang pernah dikatakan, dan agent masih mengetahuinya. Yang menyimpan obrolannya adalah agent, beserta gambar Anda; editor hanya mengingat obrolan mana milik karakter mana. Film tidak disimpan. Pesan baru tanpa menekannya memulai obrolan baru.
+**Di hari lain.** Saat karakter dibuka lagi, *Go on with the earlier conversation* membawa kembali yang pernah dikatakan, dan agent masih mengetahuinya. Tanda jam di atas panel memuat juga percakapan dengan agent Anda yang lain. Yang menyimpan obrolannya adalah agent, beserta gambar Anda; editor hanya mengingat obrolan mana milik karakter mana. Film tidak disimpan. Pesan baru tanpa menekannya memulai obrolan baru.
 
 **Model.** Sebagian agent menawarkan beberapa. Tekan nama di atas, lalu *Model*. Editor mengingat pilihan Anda untuk setiap agent. Untuk mengubah gerakan, model yang lebih kecil sering kali cukup.
 
