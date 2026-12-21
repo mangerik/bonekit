@@ -2,6 +2,7 @@
 #![allow(dead_code, reason = "each test program uses its part of it")]
 
 pub mod camera;
+pub mod close;
 
 use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock, RwLockWriteGuard};
@@ -28,6 +29,7 @@ pub fn settings_alone() -> RwLockWriteGuard<'static, ()> {
 pub struct Window {
     pub harness: Harness<'static, App>,
     device: wgpu::Device,
+    pub state: egui_wgpu::RenderState,
 }
 
 impl Window {
@@ -36,10 +38,20 @@ impl Window {
     }
 
     pub fn sized(path: Option<PathBuf>, size: Vec2, zoom: f32) -> Window {
-        let setup = egui_kittest::wgpu::default_wgpu_setup();
+        let mut setup = egui_kittest::wgpu::default_wgpu_setup();
+        // The stage is painted into a picture of its own, which is wider than 8192 pixels when one is that close.
+        if let egui_wgpu::WgpuSetup::CreateNew(new) = &mut setup {
+            new.device_descriptor = std::sync::Arc::new(|_| wgpu::DeviceDescriptor {
+                required_limits: wgpu::Limits {
+                    max_texture_dimension_2d: 16384,
+                    ..Default::default()
+                },
+                ..Default::default()
+            });
+        }
         let options = egui_wgpu::RendererOptions::PREDICTABLE;
         let state = egui_kittest::wgpu::create_render_state(setup, options);
-        let device = state.device.clone();
+        let (device, kept) = (state.device.clone(), state.clone());
         let painter = egui_kittest::wgpu::WgpuTestRenderer::from_render_state(state);
         let reads = SETTINGS.read().unwrap_or_else(PoisonError::into_inner);
         let mut harness = Harness::builder()
@@ -50,7 +62,11 @@ impl Window {
             .build_eframe(|cc| App::new(cc, path).unwrap());
         drop(reads);
         harness.step();
-        let mut window = Window { harness, device };
+        let mut window = Window {
+            harness,
+            device,
+            state: kept,
+        };
         window.settle();
         window
     }

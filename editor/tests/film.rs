@@ -180,6 +180,10 @@ enum Act {
     Type(f64),
     /// The next picture comes into the message.
     Drop,
+    /// The wheel turns under the hand, so that a list moves on by so many points.
+    Wheel(f32),
+    /// The folder of a game was chosen, and the character is built into it. The window asks for it with a dialog of the system.
+    Game,
     /// The next write of the agent lands in the files.
     Write,
     /// The last thing that was recorded has happened.
@@ -201,6 +205,8 @@ fn acts(plan: &str) -> Vec<(f64, Act)> {
             "touch" => Act::Press(rest.into(), false),
             "type" => Act::Type(rest.parse().unwrap()),
             "drop" => Act::Drop,
+            "game" => Act::Game,
+            "wheel" => Act::Wheel(rest.parse().unwrap()),
             "write" => Act::Write,
             "done" => Act::Done,
             "end" => Act::End,
@@ -218,6 +224,13 @@ fn acts(plan: &str) -> Vec<(f64, Act)> {
 /// Where the hand presses something: a little beside its middle, so that one can still read it.
 fn tip(area: egui::Rect) -> Pos2 {
     area.center() + area.size() * vec2(0.2, 0.18)
+}
+
+/// What has this label. The list of clips comes first where the chat names the same clip.
+fn labelled(window: &Window, label: &str) -> egui::Rect {
+    let mut all = window.harness.query_all_by_label(label);
+    let first = all.next();
+    first.unwrap_or_else(|| panic!("no {label}")).rect()
 }
 
 /// Which second of the run it is in a second of the film. `known` are seconds of the film with those of the run. After
@@ -267,7 +280,10 @@ fn rhythm(words: &str, each: f64) -> Vec<f64> {
 ///
 /// BONEKIT_FILM is the film to make, and gets a file with the ending `.notes` beside it for the camera. BONEKIT_FILM_RECORD
 /// is the record, BONEKIT_FILM_PICTURES the pictures that go along, one in each line, and BONEKIT_FILM_SCALE how many
-/// pixels a point of the window gets. BONEKIT_FILM_PLAN is a file that says when things happen, see `Act`:
+/// pixels a point of the window gets, and BONEKIT_FILM_HOME the folder that the window shows. For a camera that goes close,
+/// BONEKIT_FILM_PARTS is a file with the size of the pictures in its first line, and for each picture a line with the sides of
+/// the part of the window that it shows, and by how much its pixels are divided. BONEKIT_FILM_PACE is the least time for a
+/// picture in ms. BONEKIT_FILM_PLAN is a file that says when things happen, see `Act`:
 ///
 /// ```text
 /// 0 to 900 520
@@ -328,13 +344,15 @@ fn films_a_recorded_run() {
     assert!(left.next().is_none(), "the plan has all {}", writes.len());
 
     let top = std::env::temp_dir().join(format!("bonekit-film-{}", std::process::id()));
-    let home = top.join("my-page/characters");
+    let home = top.join(given("_HOME").unwrap_or("my-page/characters".into()));
+    let game = top.join("game");
     std::fs::create_dir_all(home.join("go")).unwrap();
     std::fs::copy(&record, home.join("go/record.jsonl")).unwrap();
     std::fs::write(home.join("go/clock"), format!("{begins}\n")).unwrap();
     let size = vec2(1600.0, 900.0);
     let mut window = Window::sized(Some(home.clone()), size, scale as f32);
     let agents = programs(&home, &["codex-acp", "bonekit"]);
+    window.harness.input_mut().max_texture_side = Some(8192);
     window.harness.state_mut().look_for_agents_in(agents);
     window.harness.state_mut().show_agent(true);
     window.run(1);
@@ -343,8 +361,19 @@ fn films_a_recorded_run() {
     let blink = |style: &mut egui::Style| style.visuals.text_cursor.blink = true;
     window.harness.ctx.all_styles_mut(blink);
     window.run(3);
-    let pixels = [size.x, size.y].map(|n| (n * scale as f32) as usize);
-    let mut ffmpeg = ffmpeg(&film, "rgba", pixels, rate, false);
+    let whole = egui::Rect::from_min_size(Pos2::ZERO, size);
+    let parts = match given("_PARTS") {
+        Some(file) => std::fs::read_to_string(file).unwrap(),
+        None => format!("{} {}\n0 0 1600 900 1", 1600.0 * scale, 900.0 * scale),
+    };
+    let numbers = |l: &str| {
+        let numbers = l.split(' ').map(|n| n.parse().unwrap());
+        numbers.collect::<Vec<f32>>()
+    };
+    let parts: Vec<Vec<f32>> = parts.lines().map(numbers).collect();
+    let pixels = [parts[0][0], parts[0][1]];
+    let close = kit::close::Close::new(&window.state, pixels.map(|n| n as u32), scale as f32);
+    let mut ffmpeg = ffmpeg(&film, "rgba", pixels.map(|n| n as usize), rate, false);
     let mut into = ffmpeg.stdin.take().unwrap();
     let mut notes = std::fs::File::create(film.with_extension("notes")).unwrap();
 
@@ -356,8 +385,11 @@ fn films_a_recorded_run() {
     let (mut from, mut begun, mut free) = (hand, None, 0.0);
     // What is held, until when, and whether it is let go on it.
     let mut held: Option<(Pos2, f64, bool)> = None;
+    // Since when the wheel turns, how far it goes, and how far it came.
+    let mut wheel: Option<(f64, f32, f32)> = None;
     let (mut next, mut frame) = (0, 0u32);
     while plan[next].1 != Act::End || f64::from(frame) < plan[next].0 * f64::from(rate) {
+        let begun_at = std::time::Instant::now();
         let now = f64::from(frame) / f64::from(rate);
         let mut pressed = None;
         if let Some((at, _, lets)) = held.take_if(|h| h.1 <= now) {
@@ -379,7 +411,7 @@ fn films_a_recorded_run() {
             let starts = (arrives - 0.85).max(free);
             if now >= starts {
                 let to = match act {
-                    Act::Press(label, _) => tip(window.harness.get_by_label(label).rect()),
+                    Act::Press(label, _) => tip(labelled(&window, label)),
                     Act::To(to) => *to,
                     _ => unreachable!(),
                 };
@@ -396,7 +428,7 @@ fn films_a_recorded_run() {
             match &plan[next].1 {
                 Act::To(to) => (hand, free) = (*to, now),
                 Act::Press(label, lets) => {
-                    let area = window.harness.get_by_label(label).rect();
+                    let area = labelled(&window, label);
                     hand = tip(area);
                     window.harness.hover_at(hand);
                     window.harness.drag_at(hand);
@@ -404,6 +436,11 @@ fn films_a_recorded_run() {
                     free = now + 0.16;
                     pressed = Some([area.left(), area.top(), area.right(), area.bottom()]);
                 }
+                Act::Game => {
+                    std::fs::create_dir_all(&game).unwrap();
+                    window.harness.state_mut().set_game(Some(game.clone()));
+                }
+                Act::Wheel(points) => wheel = Some((now, *points, 0.0)),
                 Act::Type(each) => {
                     let mut due = now;
                     for (letter, rest) in words.chars().zip(rhythm(words, *each)) {
@@ -433,13 +470,38 @@ fn films_a_recorded_run() {
         while let Some((_, letter)) = letters.pop_front_if(|l| l.0 <= now) {
             window.harness.event(Event::Text(letter.into()));
         }
+        if let Some((from, points, came)) = &mut wheel {
+            let to = *points * reach(((now - *from) / 0.5) as f32);
+            window.harness.event(Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: vec2(0.0, *came - to),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
+                modifiers: egui::Modifiers::NONE,
+            });
+            *came = to;
+            wheel = wheel.filter(|w| now < w.0 + 0.5);
+        }
         let real = raced(&known, now);
         std::fs::write(home.join("go/clock.new"), format!("{real}\n")).unwrap();
         std::fs::rename(home.join("go/clock.new"), home.join("go/clock")).unwrap();
         let seconds = (real - begins) as u64;
         window.harness.state_mut().set_agent_seconds(seconds);
         window.run(1);
-        into.write_all(&window.harness.render().unwrap()).unwrap();
+        let p = parts
+            .get(frame as usize + 1)
+            .unwrap_or(&parts[parts.len() - 1]);
+        let part = egui::Rect::from_min_max(pos2(p[0], p[1]), pos2(p[2], p[3]));
+        let mut picture = Vec::with_capacity((pixels[0] * pixels[1]) as usize * 4);
+        let output = window.harness.output();
+        close.paint(&window.harness.ctx, output, part, p[4], |l| {
+            picture.extend(l)
+        });
+        into.write_all(&picture).unwrap();
+        // The threads that compile and read files work by the real clock, and need their time between two pictures.
+        let pace =
+            std::time::Duration::from_millis(given("_PACE").map_or(75, |p| p.parse().unwrap()));
+        std::thread::sleep(pace.saturating_sub(begun_at.elapsed()));
 
         let app = window.harness.state();
         let pointers = app.agent_pointers().iter();
@@ -457,6 +519,10 @@ fn films_a_recorded_run() {
             "caret": caret.map(|c| [c.x, c.y]),
             "pressed": pressed,
             "shows": app.agent_shows(),
+            // What comes after this film, such as a game, can begin where the stage stops.
+            "plays": app.playing(),
+            "ground": app.spot("root", whole).map(|at| [at.x, at.y]),
+            "head": app.spot("head", whole).map(|at| [at.x, at.y]),
         });
         writeln!(notes, "{note}").unwrap();
         frame += 1;
@@ -805,14 +871,16 @@ fn a_record_is_played_again() {
 /// The run passes as it did after each write, races to the next one, and is never ahead of it.
 #[test]
 fn only_the_waiting_races() {
-    let plan =
-        acts("# a plan\n0 to 5 6\n1 press Make it\n\n2 touch Picture\n3 type 0.04\n4 write\n9 end");
+    let plan = acts(
+        "# a plan\n0 to 5 6\n1 press Make it\n\n2 touch Picture\n3 type 0.04\n4 write\n5 wheel -120\n6 game\n9 end",
+    );
     let press = |label: &str, lets| Act::Press(label.into(), lets);
     let all: Vec<Act> = plan.iter().map(|p| p.1.clone()).collect();
     let typed = Act::Type(0.04);
     let first = [Act::To(pos2(5.0, 6.0)), press("Make it", true)];
-    let last = [press("Picture", false), typed, Act::Write, Act::End];
-    assert_eq!(all, [&first[..], &last[..]].concat());
+    let last = [press("Picture", false), typed, Act::Write];
+    let game = [Act::Wheel(-120.0), Act::Game, Act::End];
+    assert_eq!(all, [&first[..], &last[..], &game[..]].concat());
     let known = [(1.0, 4.0), (4.0, 144.0), (8.0, 270.0), (10.0, 271.0)];
     assert_eq!(
         [0.0, 1.0, 11.0].map(|s| raced(&known, s)),
@@ -843,4 +911,41 @@ fn letters_come_as_a_hand_writes_them() {
         [([3.0, 4.0], "draws the cap".to_string())]
     );
     assert_eq!(seen[0].hand, Some(([5.0, 6.0], true, false)));
+}
+
+/// A part of the window from close is the same picture as the window itself, and a divided one its mean.
+#[test]
+fn a_part_from_close_is_that_of_the_window() {
+    let folder = kit::copy_of("jalak", "close");
+    let size = vec2(800.0, 600.0);
+    let mut window = Window::sized(Some(folder.clone()), size, 2.0);
+    window.run(2);
+    let whole = window.harness.render().unwrap();
+    let part = |from: Pos2, by: f32| {
+        let size = [400, 300];
+        let close = kit::close::Close::new(&window.state, size, 2.0);
+        let part = egui::Rect::from_min_size(from, vec2(200.0, 150.0) * by);
+        let mut out = vec![];
+        let output = window.harness.output();
+        close.paint(&window.harness.ctx, output, part, by, |l| out.extend(l));
+        image::RgbaImage::from_raw(size[0], size[1], out).unwrap()
+    };
+    let near = part(pos2(300.0, 200.0), 1.0);
+    let far = part(pos2(200.0, 100.0), 2.0);
+    let (mut different, mut darkest, mut lightest) = (0, 255, 0);
+    for (x, y, pixel) in near.enumerate_pixels() {
+        let there = whole.get_pixel(600 + x, 400 + y);
+        let off = (0..3).map(|i| pixel.0[i].abs_diff(there.0[i])).max();
+        different += usize::from(off.unwrap() > 8);
+        (darkest, lightest) = (darkest.min(there.0[1]), lightest.max(there.0[1]));
+    }
+    assert!(lightest - darkest > 100, "there is something to see");
+    assert!(different < 120, "{different} pixels are others");
+    let plain = far.get_pixel(200, 150).0;
+    let four =
+        [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(x, y)| whole.get_pixel(800 + x, 500 + y).0[1]);
+    let (low, high) = (four.iter().min().unwrap(), four.iter().max().unwrap());
+    assert!((low.saturating_sub(4)..=high.saturating_add(4)).contains(&plain[1]));
+    drop(window);
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
 }
