@@ -16,8 +16,8 @@ use crate::document::Document;
 use crate::film::{self, STRIP};
 use crate::icons::{icon, icon_with};
 use crate::look::{
-    self, BOLD, BRIGHT, EDGE, FAINT, GOLD, GOOD, HIT, LINE, MUTED, NEWS, ON_LIGHT, Pressed, RAISED,
-    SIZE, SMALL, SOFT, TEXT, Weight,
+    self, ACCENT_LIGHT, BOLD, BRIGHT, EDGE, FAINT, GOOD, HIT, LINE, MUTED, NEWS, ON_LIGHT, Pressed,
+    RAISED, SIZE, SMALL, SOFT, TEXT, Weight,
 };
 
 const TITLE: f32 = 44.0;
@@ -412,13 +412,13 @@ impl Chat {
         } else {
             self.costs(ui, last.left_center());
             let send = look::press(ui, last, "Send", None);
-            let light = if send.hovered() {
-                Color32::WHITE
-            } else {
-                BRIGHT
+            let (fill, color) = match (ready, send.hovered()) {
+                (true, false) => (look::ACCENT, look::ON_ACCENT),
+                (true, true) => (look::ACCENT_HOVER, look::ON_ACCENT),
+                _ => (look::HOVER, MUTED),
             };
-            p.rect_filled(last, 8.0, light);
-            icon_with(&p, last.center(), "arrow-up", 15.0, 2.0, ON_LIGHT);
+            look::solid(&p, last, 8.0, fill);
+            icon_with(&p, last.center(), "arrow-up", 15.0, 2.0, color);
             look::focus(&p, &send, last, 8.0);
             send.on_hover_text("Send   Enter").clicked()
         };
@@ -1004,7 +1004,7 @@ fn sheet(ui: &mut Ui, sheet: &Sheet, view: &View) -> Option<Wish> {
             .corner_radius(4)
             .paint_at(ui, r);
         let edge = match (here == Some(i), response.hovered()) {
-            (true, _) => Stroke::new(1.5, GOLD),
+            (true, _) => Stroke::new(1.5, ACCENT_LIGHT),
             (_, true) => Stroke::new(1.5, SOFT),
             _ => Stroke::new(1.0, Color32::from_black_alpha(128)),
         };

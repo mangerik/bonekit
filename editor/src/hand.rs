@@ -16,7 +16,8 @@ use crate::document::{Document, Finished};
 use crate::earth::Touch;
 use crate::joints::Kind;
 use crate::look::{
-    self, BRIGHT, CHOSEN, FIELD, GOLD, HOVER, INK, LINE, MUTED, SIZE, SMALL, SOFT, TEXT, Weight,
+    self, ACCENT, ACCENT_LIGHT, BRIGHT, CHOSEN, FIELD, HOVER, INK, LINE, MUTED, SIZE, SMALL, SOFT,
+    TEXT, Weight,
 };
 use crate::motion::{self, Form, Spot, Start};
 use crate::stage::Place;
@@ -606,7 +607,7 @@ impl Hand {
             && let Some(i) = c.bone(bone)
         {
             let line = self.segment(i, &placed, place);
-            look::bone(&p, line, 2.0, GOLD);
+            look::bone(&p, line, 2.0, ACCENT);
             if self.chosen != Some(Pick::Bone(bone.clone())) {
                 let spot = line[usize::from(*grip == Grip::Turn)] + vec2(14.0, -12.0);
                 look::tag(&p, spot, Align2::LEFT_BOTTOM, bone);
@@ -656,7 +657,7 @@ impl Hand {
             let on = self.chosen == Some(Pick::Foot(leg.name.clone()));
             let way = Vec2::angled(foot.angle as f32) * if on { 13.0 } else { 10.0 };
             let at = place.posed(foot.at);
-            let color = if on { GOLD } else { Color32::WHITE };
+            let color = if on { ACCENT } else { Color32::WHITE };
             look::bone(p, [at - way, at + way], 2.5, color);
         }
     }
@@ -682,10 +683,10 @@ impl Hand {
             let dial = Color32::WHITE.gamma_multiply(0.8);
             p.circle_stroke(joint, way.length(), line(1.0, dial));
         }
-        look::bone(p, self.segment(i, placed, place), 2.0, GOLD);
-        look::bone(p, [joint, knob], 2.0, GOLD);
-        look::pin(p, joint, 5.0, GOLD);
-        look::ring(p, knob, 4.25, Color32::WHITE, GOLD);
+        look::bone(p, self.segment(i, placed, place), 2.0, ACCENT);
+        look::bone(p, [joint, knob], 2.0, ACCENT);
+        look::pin(p, joint, 5.0, ACCENT);
+        look::ring(p, knob, 4.25, Color32::WHITE, ACCENT);
         if let Some(channel) = self.channel(c) {
             let values = at.values(&channel, &self.over);
             if let Some(angle) = values.get(self.part(c)) {
@@ -1150,7 +1151,7 @@ impl Hand {
                 cell.center() + vec2(20.0 * t as f32 - 10.0, 5.0 - 10.0 * way)
             });
             let color = match (on, response.hovered()) {
-                (true, _) => GOLD,
+                (true, _) => ACCENT_LIGHT,
                 (_, true) => SOFT,
                 _ => MUTED,
             };

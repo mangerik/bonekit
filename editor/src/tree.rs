@@ -7,7 +7,7 @@ use eframe::egui::{Align2, Id, Pos2, Rect, ScrollArea, Sense, Ui, UiBuilder, pos
 
 use crate::agent::Changes;
 use crate::icons::icon;
-use crate::look::{self, BRIGHT, FAINT, GOLD, HOVER, MEDIUM, SIZE, SMALL, SOFT, TEXT};
+use crate::look::{self, ACCENT_LIGHT, BRIGHT, FAINT, HOVER, MEDIUM, SIZE, SMALL, SOFT, TEXT};
 
 const ROW: f32 = look::ROW;
 const STEP: f32 = 14.0;
@@ -172,7 +172,7 @@ impl Tree {
             };
             let color = match (on, response.hovered()) {
                 (_, true) => BRIGHT,
-                (true, _) => GOLD,
+                (true, _) => ACCENT_LIGHT,
                 _ => FAINT,
             };
             icon(p, place.center(), picture, 11.0, color);
@@ -189,7 +189,7 @@ impl Tree {
             Own::Swings => "waves",
             Own::Steps => "footprints",
         };
-        let color = if on { GOLD } else { FAINT };
+        let color = if on { ACCENT_LIGHT } else { FAINT };
         icon(p, pos2(x + 6.5, y), picture, 13.0, color);
         let (weight, color) = match (on, light) {
             (true, _) => (MEDIUM, BRIGHT),

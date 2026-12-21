@@ -671,7 +671,7 @@ impl Start {
         let read = chat.pictures().is_some();
         let ready = !self.words.trim().is_empty() && fits && !taken && read;
         let weight = if ready { Weight::Solid } else { Weight::Ghost };
-        let response = look::button(ui, button, Some("arrow-up"), "Make it", weight);
+        let response = look::button(ui, button, Some("arrow-right"), "Make it", weight);
         (response.clicked() && ready)
             .then(|| Pressed::Make(name, self.words.trim().into(), self.mascot))
     }
@@ -765,16 +765,16 @@ fn no_agent(ui: &Ui, r: Rect, chat: &Chat) -> Option<Pressed> {
             "Choose an agent",
         ),
     };
-    let wide = look::button_width(p, name, false);
-    let at = r.right_center() - vec2(wide + 24.0, look::BUTTON / 2.0);
-    let button = Rect::from_min_size(at, vec2(wide, look::BUTTON));
+    let size = look::large(p, name, true);
+    let at = r.right_center() - vec2(size.x + 24.0, size.y / 2.0);
+    let button = Rect::from_min_size(at, size);
     let font = look::font(TEXT, SIZE);
     let words = p.layout(says.into(), font, SOFT, button.left() - r.left() - 48.0);
     let y = r.center().y - (28.0 + words.size().y) / 2.0;
     let at = pos2(r.left() + 24.0, y + 9.0);
     look::text(p, at, Align2::LEFT_CENTER, title, MEDIUM, SAID, BRIGHT);
     p.galley(pos2(at.x, y + 28.0), words, SOFT);
-    let response = look::button(ui, button, None, name, Weight::Solid);
+    let response = look::button(ui, button, Some("arrow-right"), name, Weight::Solid);
     response.clicked().then_some(Pressed::Settings)
 }
 

@@ -12,7 +12,7 @@ use crate::agent::Changes;
 use crate::app::Shown;
 use crate::icons::icon;
 use crate::look::{
-    self, BRIGHT, CHOSEN, EDGE, FAINT, GOLD, GROUND, HIT, INK, LINE, MUTED, PANEL, RAISED, SHEET,
+    self, ACCENT_LIGHT, BRIGHT, CHOSEN, EDGE, FAINT, GROUND, HIT, INK, LINE, MUTED, PANEL, SHEET,
     SIZE, SMALL, SOFT, TEXT, WELL,
 };
 use crate::paint::{Canvas, Painter, View, Wipe};
@@ -517,7 +517,7 @@ impl Stage {
             .input(|i| i.pointer.hover_pos())
             .filter(|at| r.contains(*at))
         {
-            let here = Stroke::new(1.0, GOLD);
+            let here = Stroke::new(1.0, ACCENT_LIGHT);
             p.vline(at.x, top.y_range(), here);
             p.hline(left.x_range(), at.y, here);
         }
@@ -700,18 +700,14 @@ impl Stage {
         let mut x = r.left() + RIM;
         let font = |text: &str, color| p.layout_no_wrap(text.into(), look::font(TEXT, SIZE), color);
         for (key, what) in keys.iter().filter(|_| !sky) {
-            let (key, what) = (font(key, SOFT), font(what, MUTED));
-            let wide = key.size().x + 10.0;
+            let what = font(what, MUTED);
             // Half a hint says nothing.
-            if x + wide + 5.0 + what.size().x > r.right() - RIM - 142.0 - 20.0 {
+            let end = look::cap_width(p, key) + 6.0 + what.size().x;
+            if x + end > r.right() - RIM - 142.0 - 20.0 {
                 break;
             }
-            let cap = Rect::from_min_size(pos2(x, y - 9.5), vec2(wide, 19.0));
-            p.rect_filled(cap, 4.0, RAISED);
-            p.rect_stroke(cap, 4.0, Stroke::new(1.0, EDGE), StrokeKind::Outside);
-            let high = key.size().y / 2.0;
-            p.galley(pos2(x + 5.0, y - high), key, SOFT);
-            x = cap.right() + 5.0;
+            let high = what.size().y / 2.0;
+            x = look::keycap(p, pos2(x, y), key).right() + 6.0;
             let next = x + what.size().x + 14.0;
             p.galley(pos2(x, y - high), what, MUTED);
             x = next;
@@ -879,6 +875,25 @@ fn dots(ui: &Ui, p: &eframe::egui::Painter, r: Rect) {
     p.image(picture.id(), r, uv, Color32::WHITE);
 }
 
+/// One of the two stages, small, to choose it.
+pub fn small(p: &eframe::egui::Painter, r: Rect, sky: bool) {
+    let sheet = r.shrink2(vec2(26.0, 18.0));
+    let ground = sheet.bottom() - 18.0;
+    if !sky {
+        p.rect_filled(sheet, 0.0, SHEET);
+        look::hair_across(p, sheet.x_range(), ground, GROUND.gamma_multiply(0.4));
+        return;
+    }
+    let p = &p.with_clip_rect(p.clip_rect().intersect(sheet));
+    look::gradient(p, sheet, &[(0.0, SKY_TOP), (0.6, SKY_LOW), (1.0, SKY)]);
+    p.rect_filled(sheet.with_min_y(ground), 0.0, GRASS);
+    look::hair_across(p, sheet.x_range(), ground, GRASS_LIGHT);
+    for (x, pink) in [(0.16, true), (0.72, false), (0.86, true)] {
+        let at = pos2(sheet.left() + sheet.width() * x, ground + 4.0);
+        flower(p, at, pink);
+    }
+}
+
 fn flower(p: &eframe::egui::Painter, at: Pos2, pink: bool) {
     let leaf = Color32::from_rgb(0x5d, 0x9c, 0x52);
     let head = at - vec2(0.0, 13.0);
@@ -892,7 +907,7 @@ fn flower(p: &eframe::egui::Painter, at: Pos2, pink: bool) {
         let way = Vec2::angled(std::f32::consts::TAU * i as f32 / 5.0 - 1.57);
         p.circle_filled(head + 4.6 * way, 3.8, petal);
     }
-    p.circle_filled(head, 3.0, look::GOLD);
+    p.circle_filled(head, 3.0, look::ACCENT_LIGHT);
 }
 
 #[cfg(test)]

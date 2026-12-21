@@ -216,7 +216,7 @@ Without a name, or with a folder that holds several characters, it begins with t
 
 **The field above them** makes a new one from words, if you have an agent on your computer: say who it is, choose whether it is for a game or a [mascot](#a-mascot), give it a name, press *Make it*, and watch. Without an agent a button stands there that leads to the [settings](#settings), where you connect one. [Talking with your agent](#talking-with-your-agent) says what an agent is.
 
-The one that was opened last comes first. A character walks while the pointer is on it. On the left are the folders you used before, and below them your agent and the settings. New characters and changes appear by themselves, also those an agent makes meanwhile. The yellow sign at the upper left of an open character leads back. You can also drop a folder on the window, or a finished `.bonekit` file.
+The one that was opened last comes first. A character walks while the pointer is on it. On the left are the folders you used before, and below them your agent and the settings. New characters and changes appear by themselves, also those an agent makes meanwhile. The orange sign at the upper left of an open character leads back. You can also drop a folder on the window, or a finished `.bonekit` file.
 
 **The first start.** The program is not signed, so the system asks once:
 
@@ -252,9 +252,9 @@ Press *Settings* at the lower left of the first screen, or Cmd+, on a Mac and Ct
 | Page | What is there |
 |---|---|
 | Agents | The agents on this computer, each with a button that connects it. The one in use shows whether it answers, its model and its program, and can be checked and disconnected. Below: a program of your own, whether commands are refused or asked about, the conversations that are remembered, and how to install the agents that you do not have |
-| Editor | The size of everything in the window, how much moves by itself, the stage, the pictures of the clips, the chat, and the pointers of your agent |
+| Editor | The size of everything in the window, how much moves by itself, the stage, which you choose by its picture, the pictures of the clips, the chat, and the pointers of your agent |
 | Files | The folders on the first screen, and the characters that every save builds into a game. Removing one from a list deletes no file |
-| Shortcuts | All keys |
+| Shortcuts | All keys, drawn as on a keyboard |
 | About | The version, and where `bonekit` and the settings lie |
 
 **Connecting an agent.** The editor finds what is installed and shows it within a moment. *Connect* says where your words go, then starts the agent without a message and shows whether it answers. If it is not signed in, that stands there. Only the agent in use gets your words, and after *Disconnect* none does until you connect one again.
@@ -384,7 +384,7 @@ Claude Code, opencode and Codex have been tried. The others are started as the o
 
 ![A film with the part that goes along](media/editor-film.webp)
 
-- Pull the two yellow handles to the beginning and the end of the movement, at most ten seconds apart. Between them the whole part can be moved.
+- Pull the two orange handles to the beginning and the end of the movement, at most ten seconds apart. Between them the whole part can be moved.
 - *See what goes out* shows what the agent gets: 16 moments on one sheet, each with its second, cut by [`bonekit look`](#looking-at-a-film). The film itself stays on your computer. While the chat lasts, the agent can let `bonekit` show it other moments of the same film.
 - It is imitated by eye: the order of the poses, the timing, the weight. It is no exact copy, and fingers, faces and what is hidden behind the body are lost. [What works best](#looking-at-a-film) is a film from the side with one figure and a still camera.
 - It comes as a movement of its own unless you name one of the game, such as the jump. See [A movement from a film](#a-movement-from-a-film).

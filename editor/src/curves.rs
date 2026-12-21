@@ -1,4 +1,4 @@
-//! The values of the layers as curves. Those of one group that count the same stand together, the chosen one in gold.
+//! The values of the layers as curves. Those of one group that count the same stand together, the chosen one in the accent.
 
 use bonekit_play::{Character, Clip};
 use eframe::egui::{
@@ -7,7 +7,7 @@ use eframe::egui::{
 
 use crate::earth::{Grab, Group, Layer, Ruler, Soil, Touch, Unit};
 use crate::icons::icon;
-use crate::look::{self, EDGE, GOLD, LINE, MUTED, PANEL, TEXT};
+use crate::look::{self, ACCENT_LIGHT, EDGE, LINE, MUTED, PANEL, TEXT};
 use crate::playback::Playback;
 
 /// For layers that are not chosen: pale, so that only the one in hand stands out, and no blue, which is for what others
@@ -60,7 +60,7 @@ pub fn lines(c: &Character, clip: &Clip, groups: &[Group], chosen: Option<&str>)
     for layer in others.chain([first]) {
         let on = layer.name == first.name && chosen.is_some();
         let color = if on {
-            GOLD
+            ACCENT_LIGHT
         } else {
             colors.next().expect("it goes round")
         };
@@ -197,7 +197,7 @@ pub fn show(
             let at = pos2(ruler.x(*t), y(*v));
             let here = line.chosen && (play.at(c) - t).abs() < 0.005;
             match here {
-                true => look::diamond(&p, at, 12.0, GOLD),
+                true => look::diamond(&p, at, 12.0, ACCENT_LIGHT),
                 false => {
                     look::diamond(&p, at, 11.5, PANEL);
                     icon(&p, at, "diamond", 11.0, color);

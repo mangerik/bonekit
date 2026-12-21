@@ -14,8 +14,8 @@ use crate::curves;
 use crate::document::{Document, Finished};
 use crate::icons::icon;
 use crate::look::{
-    self, BOLD, BRIGHT, FAINT, GOLD, HIT, HOVER, LINE, MEDIUM, MUTED, NEXT, PANEL, SIZE, SMALL,
-    SOFT, TEXT,
+    self, ACCENT_LIGHT, BOLD, BRIGHT, FAINT, HIT, HOVER, LINE, MEDIUM, MUTED, NEXT, PANEL, SIZE,
+    SMALL, SOFT, TEXT,
 };
 use crate::playback::Playback;
 use crate::show::Coming;
@@ -426,7 +426,7 @@ pub fn show(
                 let held =
                     matches!(&soil.grab, Some(Grab::Key { layer: l, .. }) if *l == layer.name);
                 if held {
-                    let edge = Stroke::new(1.0, GOLD.gamma_multiply(0.5));
+                    let edge = Stroke::new(1.0, ACCENT_LIGHT.gamma_multiply(0.5));
                     p.rect_stroke(row, 0.0, edge, StrokeKind::Inside);
                 }
             }
@@ -901,11 +901,11 @@ fn draw_name(
                 _ if layer.tracks.len() > 1 => "waves",
                 _ => "bone",
             };
-            icon(p, at, picture, 13.0, if on { GOLD } else { FAINT });
+            icon(p, at, picture, 13.0, if on { ACCENT_LIGHT } else { FAINT });
         }
     }
     let weight = if on { MEDIUM } else { TEXT };
-    let words = if on { GOLD } else { MUTED };
+    let words = if on { ACCENT_LIGHT } else { MUTED };
     let at = pos2(r.right() - 12.0, y);
     let mut end = look::text(p, at, Align2::RIGHT_CENTER, says, weight, SIZE, words).left();
     if news {
@@ -1060,8 +1060,8 @@ fn draw_layer(
             let color = KEY.lerp_to_gamma(look::NEWS, new).gamma_multiply(*there);
             look::diamond(p, at, 11.5, color);
         } else if now.is_some_and(|now| (now - t).abs() < 0.005) {
-            look::diamond(p, at, 18.0, GOLD.gamma_multiply(0.22));
-            look::diamond(p, at, 11.5, GOLD);
+            look::diamond(p, at, 18.0, ACCENT_LIGHT.gamma_multiply(0.22));
+            look::diamond(p, at, 11.5, ACCENT_LIGHT);
         } else if own {
             let color = if now.is_some() { KEY_HELD } else { KEY };
             look::diamond(p, at, 11.5, color);
@@ -1104,11 +1104,11 @@ fn wave(track: &Track, clip: &Clip, row: Rect, ruler: Ruler) -> Vec<Pos2> {
 
 /// The line through all layers, with the second on it.
 fn now(p: &Painter, r: Rect, x: f32, second: f64) {
-    look::hair_down(p, x - 0.5, r.y_range(), GOLD);
+    look::hair_down(p, x - 0.5, r.y_range(), ACCENT_LIGHT);
     let flag = Rect::from_center_size(pos2(x, r.top() + 12.0), vec2(39.0, 18.0));
-    p.rect_filled(flag, 5.0, GOLD);
+    p.rect_filled(flag, 5.0, look::ACCENT);
     let text = format!("{second:.2}");
-    let color = look::ON_GOLD;
+    let color = look::ON_ACCENT;
     look::text(
         p,
         flag.center(),

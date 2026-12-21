@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use eframe::egui::epaint::FontColorTransferFunction;
 use eframe::egui::epaint::text::VariationCoords;
+use eframe::egui::epaint::{FontColorTransferFunction, RectShape};
 use eframe::egui::scroll_area::ScrollAreaOutput;
 use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::{
@@ -27,8 +27,10 @@ pub const RAISED: Color32 = Color32::from_rgb(0x1c, 0x1c, 0x1e);
 pub const FIELD: Color32 = Color32::from_rgb(0x1e, 0x1e, 0x21);
 /// Under the pointer, and behind a chosen row.
 pub const HOVER: Color32 = Color32::from_rgb(0x23, 0x23, 0x26);
-/// The one that is on in a row of choices.
+/// The one that is on in a row of choices, and the quiet button.
 pub const CHOSEN: Color32 = Color32::from_rgb(0x2c, 0x2c, 0x30);
+/// Where that one is lit from above, and the quiet button under the pointer.
+pub const LIT: Color32 = Color32::from_rgb(0x36, 0x36, 0x3a);
 /// Between two regions.
 pub const LINE: Color32 = white(0.065);
 /// Around what floats.
@@ -42,9 +44,17 @@ pub const FAINT: Color32 = Color32::from_rgb(0x4c, 0x4c, 0x52);
 /// On the one light button.
 pub const ON_LIGHT: Color32 = Color32::from_rgb(0x11, 0x11, 0x13);
 
-/// Keys, the second in view, and what is chosen on the stage. Nothing else.
-pub const GOLD: Color32 = Color32::from_rgb(0xf2, 0xb3, 0x3d);
-pub const ON_GOLD: Color32 = Color32::from_rgb(0x1a, 0x14, 0x06);
+/// The one accent: the button that matters most, what is on, and the outline of what is chosen. White on it has 5.1 : 1.
+pub const ACCENT: Color32 = Color32::from_rgb(0xc5, 0x41, 0x1f);
+pub const ON_ACCENT: Color32 = Color32::WHITE;
+/// The same under the pointer, and while it is pressed.
+pub const ACCENT_HOVER: Color32 = Color32::from_rgb(0xcf, 0x48, 0x24);
+pub const ACCENT_PRESSED: Color32 = Color32::from_rgb(0xa8, 0x36, 0x18);
+/// The same for words, icons and thin lines on a dark ground, where the accent itself has only 3.6 : 1. This has at least
+/// 4.5 : 1 on every ground here.
+pub const ACCENT_LIGHT: Color32 = Color32::from_rgb(0xf2, 0x7c, 0x4e);
+/// A dark ground for words in that lighter step.
+pub const ACCENT_SOFT: Color32 = Color32::from_rgb(0x2a, 0x16, 0x10);
 /// What another program has changed, and nothing else.
 pub const NEWS: Color32 = Color32::from_rgb(0x73, 0xa7, 0xff);
 /// When and where an attack hits, and what is wrong.
@@ -68,6 +78,13 @@ pub const TITLE: f32 = 20.0;
 pub const ROW: f32 = 28.0;
 pub const LANE: f32 = 26.0;
 pub const BUTTON: f32 = 28.0;
+/// The button that a whole page or card leads to.
+pub const LARGE: f32 = 38.0;
+/// A card that holds a group of choices: its corners, and what is free at its sides. A tile in it has rounder corners
+/// than a button.
+pub const CARD: f32 = 20.0;
+pub const PAD: f32 = 16.0;
+pub const TILE: f32 = 12.0;
 
 /// White that lets through what is behind it.
 pub const fn white(part: f32) -> Color32 {
@@ -166,7 +183,12 @@ pub fn into_view(ui: &Ui, row: Rect) {
 
 /// A joint over the character: a small dot with a dark edge.
 pub fn pin(p: &Painter, at: Pos2, r: f32, color: Color32) {
-    ring(p, at, r, color, INK);
+    ring(p, at, r, color, edge_of(color));
+}
+
+/// What is in hand has a light edge. With a dark one an orange line gets lost on brown skin and on an orange cat.
+fn edge_of(color: Color32) -> Color32 {
+    if color == ACCENT { Color32::WHITE } else { INK }
 }
 
 /// The same with an edge of another colour.
@@ -175,15 +197,25 @@ pub fn ring(p: &Painter, at: Pos2, r: f32, color: Color32, edge: Color32) {
     p.circle_filled(at, r - 0.75, color);
 }
 
-/// A thin line over the character, with a dark edge on both sides.
+/// A thin line over the character, with an edge on both sides.
 pub fn bone(p: &Painter, ends: [Pos2; 2], width: f32, color: Color32) {
-    p.line_segment(ends, Stroke::new(width + 2.5, INK.gamma_multiply(0.55)));
+    let part = if color == ACCENT { 0.9 } else { 0.55 };
+    let edge = edge_of(color).gamma_multiply(part);
+    p.line_segment(ends, Stroke::new(width + 2.5, edge));
     p.line_segment(ends, Stroke::new(width, color));
 }
 
 /// A key with round corners, `size` px from one to the other.
 pub fn diamond(p: &Painter, at: Pos2, size: f32, color: Color32) {
     icon_full(p, at, "diamond", size * 1.08, color);
+}
+
+/// Where the keyboard is, around something in the accent, on which the usual line would not be seen.
+fn focus_around(p: &Painter, response: &Response, r: Rect, round: f32) {
+    if response.has_focus() {
+        let edge = Stroke::new(1.5, BRIGHT);
+        p.rect_stroke(r.expand(2.0), round + 2.0, edge, StrokeKind::Outside);
+    }
 }
 
 /// Where the keyboard is.
@@ -283,47 +315,171 @@ pub fn idle_tool(p: &Painter, r: Rect, picture: &str) {
 /// How much a button stands out.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Weight {
-    /// The light one: what matters most here.
+    /// Filled with the accent: what matters most here. One in each place.
     Solid,
+    /// The quiet one beside it.
     Ghost,
     /// Only words.
     Quiet,
 }
 
+/// An arrow that leads on stands behind the words, any other icon in front of them.
+const ONWARD: &str = "arrow-right";
+
 /// How wide a button with this name has to be.
 pub fn button_width(p: &Painter, name: &str, picture: bool) -> f32 {
     let text = p.layout_no_wrap(name.into(), font(MEDIUM, SIZE), BRIGHT);
-    text.size().x + if picture { 46.0 } else { 24.0 }
+    text.size().x + if picture { 50.0 } else { 28.0 }
 }
 
-/// A button with words.
+/// How large a button of the height [`LARGE`] with this name has to be.
+pub fn large(p: &Painter, name: &str, picture: bool) -> Vec2 {
+    let text = p.layout_no_wrap(name.into(), font(MEDIUM, LARGE_SIZE), BRIGHT);
+    let more = if picture { 68.0 } else { 44.0 };
+    vec2(text.size().x + more, LARGE)
+}
+
+const LARGE_SIZE: f32 = 13.5;
+
+/// A button with words. One that is as high as [`LARGE`] gets larger ones.
 pub fn button(ui: &Ui, r: Rect, picture: Option<&str>, name: &str, weight: Weight) -> Response {
     let response = press_in(ui, r, "button", name, None);
     let p = ui.painter();
-    let light = response.hovered();
+    let (light, down) = (response.hovered(), response.is_pointer_button_down_on());
+    let large = r.height() >= LARGE;
+    let (round, size, gap) = match large {
+        true => (10.0, LARGE_SIZE, 24.0),
+        false => (8.0, SIZE, 22.0),
+    };
     let (fill, color) = match weight {
-        Weight::Solid if light => (Color32::WHITE, ON_LIGHT),
-        Weight::Solid => (BRIGHT, ON_LIGHT),
-        Weight::Ghost if light => (CHOSEN, BRIGHT),
-        Weight::Ghost => (RAISED, BRIGHT),
+        Weight::Solid if down => (ACCENT_PRESSED, ON_ACCENT),
+        Weight::Solid if light => (ACCENT_HOVER, ON_ACCENT),
+        Weight::Solid => (ACCENT, ON_ACCENT),
+        Weight::Ghost if light && !down => (LIT, BRIGHT),
+        Weight::Ghost => (CHOSEN, BRIGHT),
         Weight::Quiet if light => (white(0.06), BRIGHT),
         Weight::Quiet => (Color32::TRANSPARENT, SOFT),
     };
-    p.rect_filled(r, 6.0, fill);
-    if weight == Weight::Ghost {
-        p.rect_stroke(r, 6.0, Stroke::new(1.0, LINE), StrokeKind::Inside);
+    match weight {
+        Weight::Quiet => _ = p.rect_filled(r, round, fill),
+        _ => solid(p, r, round, fill),
     }
-    let p = p.with_clip_rect(p.clip_rect().intersect(r));
-    let words = p.layout_no_wrap(name.into(), font(MEDIUM, SIZE), color);
-    let wide = words.size().x + if picture.is_some() { 22.0 } else { 0.0 };
+    let q = p.with_clip_rect(p.clip_rect().intersect(r));
+    let words = q.layout_no_wrap(name.into(), font(MEDIUM, size), color);
+    let wide = words.size().x + if picture.is_some() { gap } else { 0.0 };
     let mut at = r.center() - vec2(wide, words.size().y) / 2.0;
     if let Some(picture) = picture {
-        icon(&p, pos2(at.x + 7.5, r.center().y), picture, 15.0, color);
-        at.x += 22.0;
+        let x = match picture {
+            ONWARD => at.x + wide - 7.5,
+            _ => at.x + 7.5,
+        };
+        icon(&q, pos2(x, r.center().y), picture, 15.0, color);
+        if picture != ONWARD {
+            at.x += gap;
+        }
     }
-    p.galley(at, words, color);
-    focus(&p, &response, r, 6.0);
+    q.galley(at, words, color);
+    match weight {
+        Weight::Solid => focus_around(p, &response, r, round),
+        _ => focus(p, &response, r, round),
+    }
     response
+}
+
+/// The body of a button: a small shadow below it, and its rim a little lighter than its middle.
+pub fn solid(p: &Painter, r: Rect, round: f32, fill: Color32) {
+    let shade = Shadow {
+        offset: [0, 2],
+        blur: 6,
+        spread: 0,
+        color: Color32::from_black_alpha(110),
+    };
+    p.add(shade.as_shape(r, round));
+    p.rect_filled(r, round, fill.lerp_to_gamma(Color32::WHITE, 0.04));
+    let middle = RectShape::filled(r.shrink(3.0), round - 2.0, fill);
+    p.add(middle.with_blur_width(5.0));
+}
+
+/// The ground of a card that holds a group of choices, on a page.
+pub fn card(r: Rect) -> Shape {
+    let edge = Stroke::new(1.0, LINE);
+    RectShape::new(r, CARD, RAISED, edge, StrokeKind::Inside).into()
+}
+
+/// How much of a tile its words take, below its picture.
+pub const UNDER: f32 = 46.0;
+
+/// A choice that shows what it is: a picture with its name and a few words below it, and an outline in the accent when it
+/// is the one. `paint` fills the picture, inside its corners.
+pub fn tile(
+    ui: &Ui,
+    r: Rect,
+    name: &str,
+    about: &str,
+    chosen: bool,
+    paint: impl FnOnce(&Painter, Rect),
+) -> Response {
+    let response = press(ui, r, name, Some(chosen));
+    let p = ui.painter();
+    let picture = r.with_max_y(r.bottom() - UNDER);
+    p.rect_filled(picture, TILE, WELL);
+    paint(&p.with_clip_rect(p.clip_rect().intersect(picture)), picture);
+    let edge = match (chosen, response.hovered()) {
+        (true, _) => Stroke::new(1.5, ACCENT),
+        (_, true) => Stroke::new(1.0, white(0.3)),
+        _ => Stroke::new(1.0, EDGE),
+    };
+    p.rect_stroke(picture, TILE, edge, StrokeKind::Inside);
+    focus_around(p, &response, picture, TILE);
+    let light = chosen || response.hovered();
+    let color = if light { BRIGHT } else { SOFT };
+    let at = pos2(r.center().x, picture.bottom() + 18.0);
+    text(p, at, Align2::CENTER_CENTER, name, MEDIUM, SIZE, color);
+    let at = at + vec2(0.0, 17.0);
+    text(p, at, Align2::CENTER_CENTER, about, TEXT, SMALL, MUTED);
+    response
+}
+
+/// How high a key is.
+const CAP: f32 = 22.0;
+
+pub fn cap_width(p: &Painter, key: &str) -> f32 {
+    let words = p.layout_no_wrap(key.into(), font(TEXT, SMALL), SOFT);
+    (words.size().x + 12.0).max(CAP)
+}
+
+/// A key of the keyboard, with its left end in the middle at `at`. Gives its place.
+pub fn keycap(p: &Painter, at: Pos2, key: &str) -> Rect {
+    let words = p.layout_no_wrap(key.into(), font(TEXT, SMALL), SOFT);
+    let size = vec2(cap_width(p, key), CAP);
+    let r = Rect::from_min_size(at - vec2(0.0, CAP / 2.0), size);
+    p.rect_filled(r, 6.0, CHOSEN);
+    p.rect_stroke(r, 6.0, Stroke::new(1.0, LINE), StrokeKind::Inside);
+    p.galley(r.center() - words.size() / 2.0, words, SOFT);
+    r
+}
+
+/// The keys of "Ctrl+Shift+Z" or "Left, Right", each of the ways to press them by itself.
+pub fn caps(keys: &str) -> Vec<Vec<&str>> {
+    let ways = keys.split(", ");
+    ways.map(|way| match way {
+        "+" => vec![way],
+        _ => way.split('+').collect(),
+    })
+    .collect()
+}
+
+/// The same as caps that end at `right`. Those of two ways stand a little apart.
+pub fn keycaps(p: &Painter, right: Pos2, keys: &str) {
+    let mut x = right.x;
+    for way in caps(keys).iter().rev() {
+        for key in way.iter().rev() {
+            x -= cap_width(p, key);
+            keycap(p, pos2(x, right.y), key);
+            x -= 4.0;
+        }
+        x -= 8.0;
+    }
 }
 
 /// Choices of which one is on, each with its icon and its key if it has them. Gives the one that was pressed. `r` is 28 high.
@@ -336,7 +492,7 @@ pub fn choices(
     on: usize,
 ) -> Option<usize> {
     let p = ui.painter();
-    p.rect_filled(r, 8.0, FIELD);
+    p.rect_filled(r, 8.0, WELL);
     let inner = r.shrink(2.0);
     let wide = |name: &str| p.layout_no_wrap(name.into(), font(MEDIUM, SIZE), BRIGHT);
     let mut x = inner.left();
@@ -357,7 +513,7 @@ pub fn choices(
             };
             p.add(shade.as_shape(cell, 6.0));
             // Lit from above: the line at the top follows the corners.
-            p.rect_filled(cell, 6.0, Color32::from_rgb(0x36, 0x36, 0x3a));
+            p.rect_filled(cell, 6.0, LIT);
             p.rect_filled(cell.with_min_y(cell.top() + 1.0), 6.0, CHOSEN);
         }
         let color = match i == on || response.hovered() {
@@ -416,8 +572,8 @@ pub fn switch(ui: &Ui, r: Rect, name: &str, on: bool) -> bool {
     let response = press(ui, r, name, Some(on));
     let p = ui.painter();
     let (ground, knob) = match (on, response.hovered()) {
-        (true, false) => (BRIGHT, ON_LIGHT),
-        (true, true) => (Color32::WHITE, ON_LIGHT),
+        (true, false) => (ACCENT, ON_ACCENT),
+        (true, true) => (ACCENT_HOVER, ON_ACCENT),
         (false, false) => (CHOSEN, SOFT),
         (false, true) => (FAINT, BRIGHT),
     };
@@ -541,7 +697,7 @@ pub fn hair_down(p: &Painter, x: f32, y: impl Into<Rangef>, color: Color32) {
 pub fn title(p: &Painter, r: Rect, picture: Option<&str>, name: &str, about: &str) -> Pos2 {
     let mut x = r.left() + 14.0;
     if let Some(picture) = picture {
-        icon(p, pos2(x + 7.5, r.center().y), picture, 15.0, GOLD);
+        icon(p, pos2(x + 7.5, r.center().y), picture, 15.0, ACCENT_LIGHT);
         x += 24.0;
     }
     let at = pos2(x, r.center().y);
@@ -555,7 +711,7 @@ pub fn head(p: &Painter, r: Rect, picture: &str, name: &str, about: &str) {
     let p = p.with_clip_rect(r);
     let y = r.top() + 21.5;
     let mut x = r.left() + RIM;
-    icon(&p, pos2(x + 7.5, y), picture, 15.0, GOLD);
+    icon(&p, pos2(x + 7.5, y), picture, 15.0, ACCENT_LIGHT);
     x += 24.0;
     let end = text(
         &p,
@@ -764,9 +920,8 @@ pub fn figure(value: f64, decimals: usize) -> String {
 
 /// A small label over the stage.
 pub fn tag(p: &Painter, at: Pos2, anchor: Align2, s: &str) {
-    let edge = Stroke::new(1.0, GOLD.gamma_multiply(0.5));
-    let ground = Color32::from_rgb(0x17, 0x13, 0x0a);
-    label(p, at, anchor, s, GOLD, ground, edge);
+    let edge = Stroke::new(1.0, ACCENT);
+    label(p, at, anchor, s, ACCENT_LIGHT, ACCENT_SOFT, edge);
 }
 
 fn label(
@@ -821,8 +976,8 @@ pub fn text(
 /// The sign of the program, as in its icon: two joints and a bone.
 pub fn sign(p: &Painter, r: Rect) {
     let k = r.width() / 22.0;
-    p.rect_filled(r, 6.0 * k, GOLD);
-    icon_with(p, r.center(), "bone", 13.0 * k, 2.2, ON_GOLD);
+    p.rect_filled(r, 6.0 * k, ACCENT);
+    icon_with(p, r.center(), "bone", 13.0 * k, 2.2, ON_ACCENT);
 }
 
 /// All of a picture.
@@ -835,5 +990,45 @@ pub fn keys(name: &str) -> String {
     match cfg!(target_os = "macos") {
         true => name.replace("Ctrl", "Cmd"),
         false => name.into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// As WCAG counts it.
+    fn contrast(a: Color32, b: Color32) -> f32 {
+        let light = |c: Color32| {
+            let c = eframe::egui::Rgba::from(c);
+            0.2126 * c.r() + 0.7152 * c.g() + 0.0722 * c.b() + 0.05
+        };
+        let (a, b) = (light(a), light(b));
+        a.max(b) / a.min(b)
+    }
+
+    #[test]
+    fn everything_in_the_accent_can_be_read() {
+        for fill in [ACCENT, ACCENT_HOVER, ACCENT_PRESSED] {
+            let found = contrast(ON_ACCENT, fill);
+            assert!(found >= 4.5, "words on {fill:?}: {found}");
+        }
+        for ground in [WELL, PANEL, DOCK, RAISED, HOVER, CHOSEN, ACCENT_SOFT] {
+            let found = contrast(ACCENT_LIGHT, ground);
+            assert!(found >= 4.5, "words on {ground:?}: {found}");
+        }
+        // Outlines and switches, which are no words.
+        for ground in [WELL, PANEL, RAISED] {
+            let found = contrast(ACCENT, ground);
+            assert!(found >= 3.0, "an outline on {ground:?}: {found}");
+        }
+    }
+
+    #[test]
+    fn takes_keys_apart() {
+        assert_eq!(caps("Ctrl+Shift+Z"), [vec!["Ctrl", "Shift", "Z"]]);
+        assert_eq!(caps("Left, Right"), [["Left"], ["Right"]]);
+        assert_eq!(caps("Ctrl+,"), [["Ctrl", ","]]);
+        assert_eq!(caps("+, −"), [["+"], ["−"]]);
     }
 }

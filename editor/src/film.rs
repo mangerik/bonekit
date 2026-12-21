@@ -13,7 +13,7 @@ use eframe::egui::{
 use crate::acp;
 use crate::attach::{Picture, Small, smaller};
 use crate::icons::icon;
-use crate::look::{self, BRIGHT, GOLD, LINE, MUTED, RAISED, SMALL, SOFT, TEXT};
+use crate::look::{self, ACCENT_LIGHT, BRIGHT, LINE, MUTED, RAISED, SMALL, SOFT, TEXT};
 
 /// Seconds at most, as `bonekit look` takes them, and at least.
 const LONGEST: f64 = 10.0;
@@ -208,7 +208,12 @@ impl Film {
             p.rect_filled(side, 0.0, Color32::BLACK.gamma_multiply(0.65));
         }
         let inner = Rect::from_x_y_ranges(a..=b, strip.y_range());
-        p.rect_stroke(inner, 3.0, Stroke::new(2.0, GOLD), StrokeKind::Inside);
+        p.rect_stroke(
+            inner,
+            3.0,
+            Stroke::new(2.0, ACCENT_LIGHT),
+            StrokeKind::Inside,
+        );
         let seconds = |by: f32| f64::from(by / strip.width()) * self.length;
         // The middle first, so that the handles lie over it.
         let middle = ui.interact(inner, ui.scope_id().with("film part"), Sense::drag());
@@ -220,7 +225,15 @@ impl Film {
             );
             let response = look::press_and_drag(ui, grip, name, None);
             let bar = Rect::from_center_size(grip.center(), vec2(4.0, 18.0));
-            p.rect_filled(bar, 2.0, if response.hovered() { BRIGHT } else { GOLD });
+            p.rect_filled(
+                bar,
+                2.0,
+                if response.hovered() {
+                    BRIGHT
+                } else {
+                    ACCENT_LIGHT
+                },
+            );
             response.on_hover_cursor(CursorIcon::ResizeHorizontal)
         });
         let by = [ends[0].drag_delta().x, ends[1].drag_delta().x].map(seconds);

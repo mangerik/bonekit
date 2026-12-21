@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 use eframe::egui::layers::ShapeIdx;
 use eframe::egui::{
-    self, Align2, Color32, Rect, Role, ScrollArea, Sense, Shape, Stroke, StrokeKind, Ui, UiBuilder,
-    WidgetInfo, pos2, vec2,
+    self, Align2, Color32, Rect, Role, ScrollArea, Sense, Shape, Ui, UiBuilder, WidgetInfo, pos2,
+    vec2,
 };
 
 use crate::agents::{Agent, MAKERS, Maker};
@@ -14,15 +14,15 @@ use crate::chat::{Chat, Phase};
 use crate::chat_panel::{spinner, terminal};
 use crate::icons::icon;
 use crate::look::{
-    self, BOLD, BRIGHT, GOOD, HIT, LINE, MEDIUM, MUTED, PANEL, Pressed, SIZE, SMALL, SOFT, TEXT,
-    TITLE, WELL, Weight,
+    self, BOLD, BRIGHT, GOOD, HIT, LINE, MEDIUM, MUTED, PAD, PANEL, Pressed, SIZE, SMALL, SOFT,
+    TEXT, TITLE, WELL, Weight,
 };
 use crate::settings::{self, Motion};
+use crate::stage;
 use crate::start::{SIDE, short};
 
 /// How wide the column with the settings is, at most, and what is free beside the words in a group.
 const WIDE: f32 = 700.0;
-const PAD: f32 = 16.0;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
@@ -325,7 +325,7 @@ impl Preferences {
             let p = c.ui.painter().clone();
             let response = look::press(c.ui, r, &format!("Model: {name}"), None);
             let light = self.models.is_some() || response.hovered();
-            p.rect_filled(r, 6.0, if light { look::CHOSEN } else { look::FIELD });
+            p.rect_filled(r, 8.0, if light { look::CHOSEN } else { WELL });
             let words = p.with_clip_rect(r.with_max_x(r.right() - 24.0));
             let at = r.left_center() + vec2(12.0, 0.0);
             look::text(&words, at, Align2::LEFT_CENTER, &name, TEXT, SIZE, BRIGHT);
@@ -468,11 +468,15 @@ fn editor(c: &mut Column, now: &Now) -> Option<Wish> {
     }
     c.ends();
     c.group("Beside an open character");
-    let names = ["Plain", "Sky and grass"];
-    let wide = look::choices_width(c.ui.painter(), &names, false);
-    let r = c.row("Stage", "What the character stands on", MUTED, wide);
-    if let Some(i) = look::choices(c.ui, r, &names, &[], &[], usize::from(now.sky)) {
-        wish = Some(Wish::Sky(i == 1));
+    let stages = [
+        ("Plain", "A light sheet", false),
+        ("Sky and grass", "As in a game", true),
+    ];
+    for (r, (name, about, sky)) in c.tiles("Stage").into_iter().zip(stages) {
+        let paint = |p: &egui::Painter, r: Rect| stage::small(p, r, sky);
+        if look::tile(c.ui, r, name, about, now.sky == sky, paint).clicked() {
+            wish = Some(Wish::Sky(sky));
+        }
     }
     let about = "A small picture beside each move in the list";
     if c.switch("Pictures of moves", about, now.moves) {
@@ -539,7 +543,7 @@ fn shortcuts(c: &mut Column) -> Option<Wish> {
     for (title, keys) in KEYS {
         c.group(title);
         for (what, key) in keys {
-            c.line(what, &look::keys(key));
+            c.keys(what, &look::keys(key));
         }
         c.ends();
     }
@@ -642,9 +646,7 @@ impl Column<'_> {
         if let Some((at, top, _)) = self.group.take() {
             let size = vec2(self.wide, self.y - top);
             let r = Rect::from_min_size(pos2(self.left, top), size);
-            let edge = Stroke::new(1.0, LINE);
-            let ground = egui::epaint::RectShape::new(r, 10.0, PANEL, edge, StrokeKind::Inside);
-            self.ui.painter().set(at, ground);
+            self.ui.painter().set(at, look::card(r));
         }
     }
 
@@ -683,6 +685,29 @@ impl Column<'_> {
         );
         let at = pos2(r.right() - PAD - wide, r.center().y - look::BUTTON / 2.0);
         Rect::from_min_size(at, vec2(wide, look::BUTTON))
+    }
+
+    /// A row with a name over two tiles. Gives their places.
+    fn tiles(&mut self, name: &str) -> [Rect; 2] {
+        const BETWEEN: f32 = 12.0;
+        let r = self.next(174.0 + look::UNDER);
+        let at = pos2(r.left() + PAD, r.top() + 24.0);
+        let p = self.ui.painter();
+        look::text(p, at, Align2::LEFT_CENTER, name, MEDIUM, SIZE, BRIGHT);
+        let wide = (r.width() - 2.0 * PAD - BETWEEN) / 2.0;
+        let size = vec2(wide, 124.0 + look::UNDER);
+        let first = Rect::from_min_size(pos2(r.left() + PAD, r.top() + 42.0), size);
+        [first, first.translate(vec2(wide + BETWEEN, 0.0))]
+    }
+
+    /// A row of one line that ends with keys.
+    fn keys(&mut self, name: &str, keys: &str) {
+        let r = self.next(40.0);
+        let p = self.ui.painter();
+        let at = r.left_center() + vec2(PAD, 0.0);
+        look::text(p, at, Align2::LEFT_CENTER, name, TEXT, SIZE, BRIGHT);
+        look::keycaps(p, r.right_center() - vec2(PAD, 0.0), keys);
+        self.heard(r, &format!("{name}: {keys}"));
     }
 
     /// A row of one line.

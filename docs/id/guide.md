@@ -228,7 +228,7 @@ Tanpa nama, atau dengan folder yang berisi beberapa karakter, ia mulai dengan ga
 
 **Kolom di atasnya** membuat karakter baru dari kata-kata bila ada agent di komputer Anda: katakan siapa dia, pilih untuk game atau sebagai [maskot](#maskot), beri nama, tekan *Make it*, lalu lihat. Tanpa agent, di situ ada tombol ke [pengaturan](#pengaturan), tempat Anda menghubungkannya. [Berbicara dengan agent Anda](#berbicara-dengan-agent-anda) menjelaskan apa itu agent.
 
-Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atasnya. Di kiri ada folder yang pernah Anda pakai, dan di bawahnya agent Anda serta pengaturan. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Tanda kuning di kiri atas karakter yang terbuka membawa Anda kembali. Folder karakter atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
+Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atasnya. Di kiri ada folder yang pernah Anda pakai, dan di bawahnya agent Anda serta pengaturan. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Tanda oranye di kiri atas karakter yang terbuka membawa Anda kembali. Folder karakter atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
 
 **Saat pertama dibuka.** Programnya tidak ditandatangani, jadi sistem bertanya satu kali:
 
@@ -264,9 +264,9 @@ Tekan *Settings* di kiri bawah layar pertama, atau Cmd+, di Mac dan Ctrl+, di si
 | Halaman | Isinya |
 |---|---|
 | Agents | Agent yang ada di komputer ini, masing-masing dengan tombol untuk menghubungkannya. Yang sedang dipakai menampilkan apakah ia menjawab, modelnya, dan programnya, dan bisa diperiksa atau diputus. Di bawahnya: program Anda sendiri, apakah perintah ditolak atau ditanyakan, obrolan yang diingat, dan cara memasang agent yang belum Anda punya |
-| Editor | Ukuran semua yang ada di jendela, seberapa banyak yang bergerak sendiri, panggung, gambar kecil klip, obrolan, dan penunjuk milik agent Anda |
+| Editor | Ukuran semua yang ada di jendela, seberapa banyak yang bergerak sendiri, panggung yang dipilih dari gambarnya, gambar kecil klip, obrolan, dan penunjuk milik agent Anda |
 | Files | Folder-folder di layar pertama, dan karakter yang dibangun ke game setiap kali disimpan. Menghapus sesuatu dari daftar tidak menghapus file apa pun |
-| Shortcuts | Semua tombol |
+| Shortcuts | Semua tombol, digambar seperti di keyboard |
 | About | Versinya, dan letak `bonekit` serta pengaturannya |
 
 **Menghubungkan agent.** Editor menemukan yang terpasang dan segera menampilkannya. *Connect* memberi tahu ke mana kata-kata Anda pergi, lalu menjalankan agent itu tanpa pesan dan menampilkan apakah ia menjawab. Bila ia belum masuk ke akunnya, itu tertulis di sana. Hanya agent yang sedang dipakai yang menerima kata-kata Anda, dan sesudah *Disconnect* tidak ada yang menerimanya sampai Anda menghubungkannya lagi.
@@ -396,7 +396,7 @@ Claude Code, opencode, dan Codex sudah dicoba. Yang lain dijalankan seperti kata
 
 ![Film dengan bagian yang ikut dikirim](../media/editor-film.webp)
 
-- Tarik kedua pegangan kuning ke awal dan akhir gerakannya, paling jauh sepuluh detik. Di antaranya, seluruh bagian itu bisa digeser.
+- Tarik kedua pegangan oranye ke awal dan akhir gerakannya, paling jauh sepuluh detik. Di antaranya, seluruh bagian itu bisa digeser.
 - *See what goes out* menampilkan apa yang didapat agent: 16 saat di satu lembar, masing-masing dengan detiknya, dipotong oleh [`bonekit look`](#melihat-film). Filmnya sendiri tetap di komputer Anda. Selama obrolan berlangsung, agent bisa meminta `bonekit` menampilkan saat lain dari film yang sama.
 - Ini ditiru dengan melihat: urutan pose, waktunya, bobotnya. Bukan salinan persis, dan jari, wajah, serta yang tertutup badan hilang. [Yang paling cocok](#melihat-film) adalah film dari samping dengan satu tokoh dan kamera diam.
 - Hasilnya menjadi gerakan sendiri, kecuali Anda menyebut gerakan milik game, misalnya lompatan. Lihat [Gerakan dari film](#gerakan-dari-film).

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use bonekit_editor::App;
 use eframe::egui::accesskit::Toggled;
-use eframe::egui::{Key, Modifiers, pos2, vec2};
+use eframe::egui::{Key, Modifiers, Rect, pos2, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
 use kit::{Window, copy_of, programs, root};
 
@@ -634,6 +634,38 @@ fn hides_the_chat_and_opens_another_character_from_the_bar() {
     window.run(3);
     window.settle();
     assert!(window.harness.state().document().is_none());
+}
+
+/// The one button that matters is filled with the accent, and a stage is chosen by its picture.
+#[test]
+fn shows_what_matters_and_what_is_chosen_in_the_accent() {
+    const ACCENT: [u8; 3] = [0xc5, 0x41, 0x1f];
+    let mut window = Window::open(Some(root().join("characters")));
+    let has = |window: &mut Window, r: Rect| {
+        let picture = window.harness.render().unwrap();
+        let [x, y] =
+            [r.left()..r.right(), r.top()..r.bottom()].map(|s| s.start as u32..s.end as u32);
+        y.flat_map(|y| x.clone().map(move |x| (x, y)))
+            .any(|(x, y)| picture.get_pixel(x, y).0[..3] == ACCENT)
+    };
+    let button = window.harness.get_by_label("Connect an agent").rect();
+    assert!(has(&mut window, button));
+    window.press("Settings");
+    window.press("Editor");
+    for (name, on) in [("Plain", true), ("Sky and grass", false)] {
+        window.harness.get_by_label(name).scroll_to_me();
+        window.run(20);
+        let tile = window.harness.get_by_label(name).rect();
+        assert_eq!(has(&mut window, tile), on, "{name}");
+    }
+    // The keys are drawn, and still said in words.
+    window.press("Shortcuts");
+    let undo = if cfg!(target_os = "macos") {
+        "Undo: Cmd+Z"
+    } else {
+        "Undo: Ctrl+Z"
+    };
+    window.harness.get_by_label(undo);
 }
 
 #[test]

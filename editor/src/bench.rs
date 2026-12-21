@@ -15,7 +15,8 @@ use crate::agent::Changes;
 use crate::document::Document;
 use crate::joints::{self, Joint, Kind};
 use crate::look::{
-    self, BRIGHT, FAINT, GOLD, HOVER, INK, LINE, MEDIUM, MUTED, PANEL, SIZE, SMALL, SOFT, TEXT,
+    self, ACCENT, ACCENT_LIGHT, BRIGHT, FAINT, HOVER, INK, LINE, MEDIUM, MUTED, PANEL, SIZE, SMALL,
+    SOFT, TEXT,
 };
 use crate::stage::Place;
 
@@ -251,7 +252,7 @@ impl Bench {
             let Some(parent) = parent.filter(|p| p.parent.is_some()) else {
                 continue;
             };
-            let color = if part(joint) { GOLD } else { Color32::WHITE };
+            let color = if part(joint) { ACCENT } else { Color32::WHITE };
             look::bone(
                 &p,
                 [place.at(self.seen(parent)), place.at(self.seen(joint))],
@@ -412,7 +413,7 @@ impl Bench {
         };
         // Right of the name and not at the far end, or the eye would lose the row between them.
         let right = cell.right_center() - vec2(12.0, 0.0);
-        let color = if on { GOLD } else { MUTED };
+        let color = if on { ACCENT_LIGHT } else { MUTED };
         let value = look::text(p, right, Align2::RIGHT_CENTER, &value, TEXT, SIZE, color);
         let names = p.with_clip_rect(cell.with_max_x(value.left() - 6.0).intersect(p.clip_rect()));
         let left = cell.left_center() + vec2(8.0, 0.0);
@@ -428,7 +429,7 @@ const BEND: f32 = 46.0;
 
 fn mark(p: &Painter, joint: &Joint, at: Pos2, hot: bool) {
     let grow = if hot { 2.0 } else { 0.0 };
-    let color = if hot { GOLD } else { Color32::WHITE };
+    let color = if hot { ACCENT } else { Color32::WHITE };
     match joint.kind {
         Kind::Bone => look::pin(p, at, 3.4 + grow, color),
         // A foot rests on it.
