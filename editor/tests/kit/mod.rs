@@ -4,6 +4,7 @@
 pub mod camera;
 
 use std::path::{Path, PathBuf};
+use std::sync::{PoisonError, RwLock, RwLockWriteGuard};
 use std::time::{Duration, Instant};
 
 use bonekit_editor::App;
@@ -14,6 +15,14 @@ use egui_kittest::kittest::Queryable;
 
 pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
+}
+
+/// All tests of a program share their settings, and each window reads them when it opens.
+static SETTINGS: RwLock<()> = RwLock::new(());
+
+/// While a test holds this no window opens, so none begins with what that test has switched off.
+pub fn settings_alone() -> RwLockWriteGuard<'static, ()> {
+    SETTINGS.write().unwrap_or_else(PoisonError::into_inner)
 }
 
 pub struct Window {
@@ -32,12 +41,14 @@ impl Window {
         let state = egui_kittest::wgpu::create_render_state(setup, options);
         let device = state.device.clone();
         let painter = egui_kittest::wgpu::WgpuTestRenderer::from_render_state(state);
+        let reads = SETTINGS.read().unwrap_or_else(PoisonError::into_inner);
         let mut harness = Harness::builder()
             .with_size(size)
             .with_pixels_per_point(zoom)
             .with_step_dt(1.0 / 60.0)
             .renderer(painter)
             .build_eframe(|cc| App::new(cc, path).unwrap());
+        drop(reads);
         harness.step();
         let mut window = Window { harness, device };
         window.settle();

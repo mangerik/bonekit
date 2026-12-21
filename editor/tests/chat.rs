@@ -1410,6 +1410,7 @@ fn shows_nothing_when_it_is_switched_off() {
     let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
     // As a person does it, in the list of what is shown.
     window.press("Shown on the stage");
+    let alone = kit::settings_alone();
     window.press("Agent at work");
     window.press("Shown on the stage");
     let harder = state(&folder, "harder", &HARDER);
@@ -1430,6 +1431,7 @@ fn shows_nothing_when_it_is_switched_off() {
     let file = settings.join("agent-at-work.txt");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "hidden");
     std::fs::remove_file(file).unwrap();
+    drop(alone);
     gone(&folder);
 }
 

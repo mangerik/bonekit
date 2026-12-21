@@ -581,10 +581,12 @@ fn stands_on_a_plain_sheet_or_under_a_sky() {
     window.run(20);
     window.picture("look-small");
     window.press("Shown on the stage");
+    let alone = kit::settings_alone();
     window.press("Sky and grass");
     window.run(3);
     window.picture("look-sky");
     window.press("Sky and grass");
+    drop(alone);
     window.press("Shown on the stage");
     window.press("Pose");
     window.run(3);
@@ -597,6 +599,7 @@ fn hides_the_chat_and_opens_another_character_from_the_bar() {
     window.press("Pose");
     let stage = |w: &Window| w.harness.get_by_label("Larger").rect().right();
     let before = stage(&window);
+    let alone = kit::settings_alone();
     window.press("Hide the agent");
     assert!(
         window
@@ -607,6 +610,7 @@ fn hides_the_chat_and_opens_another_character_from_the_bar() {
     assert!((stage(&window) - before - 348.0).abs() < 1.0);
     window.picture("bar-no-chat");
     window.press("Show the agent");
+    drop(alone);
     window.harness.get_by_label("Say what should change");
     // The list at the name. A press beside it closes it and does nothing else.
     window.press("Open");
@@ -853,6 +857,7 @@ fn small_pictures_follow_the_moves() {
     assert_eq!(changed(&third, &fourth).len(), first.len());
     // Switched off, and that is remembered.
     window.press("Shown on the stage");
+    let alone = kit::settings_alone();
     window.press("Pictures of moves");
     assert!(window.harness.state().pictured().is_empty());
     let settings = PathBuf::from(std::env::var_os("BONEKIT_EDITOR_SETTINGS").unwrap());
@@ -863,6 +868,7 @@ fn small_pictures_follow_the_moves() {
     window.settle();
     assert_eq!(window.harness.state().pictured().len(), first.len());
     std::fs::remove_file(file).unwrap();
+    drop(alone);
     std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
 }
 
