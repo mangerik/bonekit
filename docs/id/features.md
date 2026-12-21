@@ -235,6 +235,7 @@ Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap
 | Fitur | Keterangan |
 |---|---|
 | Tulang dan bagian baru di editor | Ditambahkan di file data, seperti titik-titik mata, gelombang, dan efek. Editor langsung menampilkannya |
+| Maskot yang bereaksi sendiri | Ia memainkan klip yang disebut halaman atau game. Mengikuti pointer, menjawab klik, dan memilih klip berikutnya adalah pekerjaan halamannya. Bonekit tidak punya state machine yang digambar, teks, tata letak, atau skrip di dalam file, dan tidak satu pun direncanakan |
 | Engine selain Godot dan browser | Belum ada. Runtime Rust yang menjadi dasarnya sudah ada |
 | Inti Rust sebagai unduhan, di web, di iOS, dan dicoba di HP serta Windows | Belum |
 | Pengujian di HP kelas menengah dan di iPhone | Belum. Satu HP Android yang kencang sudah diukur |
