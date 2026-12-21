@@ -122,7 +122,8 @@ pub struct App {
     /// The agent that is connected as soon as the person has read where the words go.
     connecting: Option<String>,
     motion: settings::Motion,
-    /// How large everything in the window is, as it was remembered.
+    /// How large everything in the window is, as the window and the settings were last told. The window starts at 1,
+    /// so a size that was remembered also sets its smallest size in the first frame.
     size: f32,
     ready: bool,
 }
@@ -164,11 +165,12 @@ impl App {
             preferences: None,
             connecting: None,
             motion: settings::motion(),
-            size: settings::size(),
+            size: 1.0,
             ready: false,
         };
-        if app.size != 1.0 {
-            cc.egui_ctx.set_zoom_factor(app.size);
+        let size = settings::size();
+        if size != 1.0 {
+            cc.egui_ctx.set_zoom_factor(size);
         }
         app.follow_motion();
         app.stage.shows.moves = settings::moves();
