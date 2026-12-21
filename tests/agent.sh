@@ -5,6 +5,8 @@
 #       Lets one agent work in an empty folder, with `bonekit mcp` and nothing else. The command has to be given; there is
 #       none by default. In it {sentence} stands for the sentence, {server} for the program to connect, which needs no
 #       arguments, and {config} for a file that names it as "mcpServers". Needs macOS, whose sandbox shuts the agent off.
+#       The agent may run the program but not read it. Before the agent, tests/agent-probe.sh tries to read it in the same
+#       sandbox, and the run stops if it can. With -- true as the command only the probe runs
 #   tests/agent.sh judge <folder>...   holds the runs against the numbers of the design, and plays the characters in
 #       tests/check.sh, in a copy of the last commit. Ends in JUDGED OK. With --cannot-see before the folders it takes the
 #       numbers for an agent that cannot see
@@ -72,6 +74,16 @@ run() {
 		# agent without a login would ask for one, and no other program.
 		echo '(deny lsopen appleevent-send) (deny process-exec (literal "/usr/bin/open") (literal "/usr/bin/osascript"))'
 		printf '(allow file-read* file-write* (subpath "%s"))\n' "$trial" "$HOME/.claude/projects/$(printf %s "$trial/project" | tr -c '[:alnum:]' -)"
+		# Built into the program are files that it does not give out, such as the movements of the bodies. The agent may
+		# run it, but not read, change or move it, nor a folder above it, which would take it from under its path.
+		printf '(deny file-read-data file-write* (literal "%s"))\n' "$trial/bin/bonekit"
+		printf '(deny file-write* (subpath "%s"))\n' "$trial/bin"
+		place=$trial
+		while printf '(deny file-write* (literal "%s"))\n' "$place" && [ "$place" != / ]; do place="$(dirname "$place")"; done
+		# Nor bring code of its own into it, which would read it from memory: the program loads nothing but the system.
+		printf '(deny file-map-executable (require-all (signing-identifier "%s") (require-not (subpath "/System")) (require-not (subpath "/usr/lib"))))\n' "$(codesign -dv "$trial/bin/bonekit" 2>&1 | sed -n 's/^Identifier=//p')"
+		# Nor look into any program with a debugger.
+		echo '(deny mach-priv-task-port)'
 	} >"$trial/sandbox.sb"
 	printf '%s\n' "$sentence" >"$trial/sentence"
 	# Puts the three words in their places.
@@ -86,11 +98,19 @@ run() {
 	done
 	printf '%s\n' "$@" >"$trial/command"
 	cd "$trial/project" || exit 1
+	# Without the settings of git, whose helper could hand out a password.
+	inside() {
+		env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL=/bin/sh TERM=xterm-256color LANG=en_US.UTF-8 TMPDIR="$trial/tmp" PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
+			GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 \
+			sandbox-exec -f "$trial/sandbox.sb" "$@" </dev/null
+	}
+	inside sh -c "$(cat "$TOP/tests/agent-probe.sh")" probe "$trial" 2>&1 | tee "$trial/probe"
+	[ "$(tail -1 "$trial/probe")" = "PROBE OK" ] || fail "the agent could get at the program, or not use it: $trial/probe"
+	# What the probe asked the server is not the agent's.
+	rm -f "$trial/asked.jsonl" "$trial/answered.jsonl"
 	date +%s >"$trial/start"
-	# An hour at most. Without the settings of git, whose helper could hand out a password.
-	env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL=/bin/sh TERM=xterm-256color LANG=en_US.UTF-8 TMPDIR="$trial/tmp" PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
-		GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 \
-		sandbox-exec -f "$trial/sandbox.sb" perl -e 'alarm 3600; exec @ARGV or die "$ARGV[0]: $!\n"' "$@" </dev/null >"$trial/log" 2>"$trial/err"
+	# An hour at most.
+	inside perl -e 'alarm 3600; exec @ARGV or die "$ARGV[0]: $!\n"' "$@" >"$trial/log" 2>"$trial/err"
 	code=$?
 	date +%s >"$trial/end"
 	echo "the agent ended with $code after $(($(cat "$trial/end") - $(cat "$trial/start"))) s: $trial"
