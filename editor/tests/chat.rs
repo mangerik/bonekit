@@ -1265,11 +1265,15 @@ const HARDER: [(&str, &str); 1] = [(
 
 /// Opens Kirana at a clip and lets the agent write a harder strike.
 fn strikes(test: &str, mode: &str, clip: &str) -> (PathBuf, Window) {
+    writes(test, mode, clip, &HARDER)
+}
+
+fn writes(test: &str, mode: &str, clip: &str, changes: &[(&str, &str)]) -> (PathBuf, Window) {
     let folder = copy_of("kirana", test);
     let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
     window.press(mode);
     window.press(clip);
-    let harder = state(&folder, "harder", &HARDER);
+    let harder = state(&folder, "harder", changes);
     tell(&mut window, "Grow");
     order(&folder, 1, &format!("write {}", harder.display()));
     wait_until(&mut window, bonekit_editor::App::agent_shows);
@@ -1321,6 +1325,23 @@ fn shows_what_the_agent_does_until_the_person_takes_over() {
         order(&folder, 3, "end");
         gone(&folder);
     }
+}
+
+#[test]
+fn a_move_gets_its_new_picture_when_its_change_was_shown() {
+    // Around the moment that is on the picture.
+    let changes = [("[0.21, -98.0", "[0.21, -140.0")];
+    let (folder, mut window) = writes("show-film", "Watch", "attack", &changes);
+    let picture = |w: &Window| w.harness.state().pictured()["attack"];
+    let old = picture(&window);
+    while window.harness.state().agent_shows() {
+        assert_eq!(picture(&window), old, "it is told before it is shown");
+        window.run(1);
+    }
+    window.settle();
+    assert_ne!(picture(&window), old);
+    order(&folder, 2, "end");
+    gone(&folder);
 }
 
 #[test]

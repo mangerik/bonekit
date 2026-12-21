@@ -322,7 +322,7 @@ impl Start {
                     let side = (CARD * zoom).round() as u32;
                     let atlas = painter.atlas(c);
                     let clip = c.clip("idle").unwrap_or(0);
-                    card.picture = Some(clips::portrait(painter, &atlas, c, clip, side));
+                    card.picture = Some(clips::portrait(painter, &atlas, c, clip, [side; 2]));
                     card.counts = Some(Ok([c.parents.len(), c.clips.len()]));
                 }
                 // The last good picture stays.

@@ -1,5 +1,6 @@
 //! The window: what is open, what is chosen, and where everything stands.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -155,6 +156,7 @@ impl App {
         let calm = settings::less_motion();
         app.stage.shows.agent = settings::agent().unwrap_or(!calm);
         app.show.calm = calm;
+        app.stage.shows.moves = settings::moves();
         if let Some(path) = path {
             app.open(&path, &cc.egui_ctx);
         }
@@ -306,6 +308,11 @@ impl App {
             true => &self.show.seen,
             false => &[],
         }
+    }
+
+    /// The moves with a small picture in the list, and which picture it is. One that is painted again is another one.
+    pub fn pictured(&self) -> BTreeMap<String, egui::TextureId> {
+        self.moves.pictures()
     }
 
     /// Builds into this folder of a game from now on. The window asks for it with a dialog.
@@ -1880,7 +1887,19 @@ impl eframe::App for App {
                 }
                 _ => {}
             }
-            self.ready = true;
+            // What an agent draws just now is seen on the stage first, and a hand that drags needs all of the time.
+            self.ready = if !self.stage.shows.moves {
+                self.moves.hide();
+                true
+            } else if self.show.busy() || document.in_gesture() {
+                true
+            } else {
+                let zoom = ctx.pixels_per_point();
+                self.moves.paint(&self.painter, shown, zoom)
+            };
+            if !self.ready {
+                ctx.request_repaint();
+            }
             let moves = match self.mode {
                 Mode::Watch | Mode::Pose => self.play.playing,
                 Mode::Joints => self.bench.swings(time),

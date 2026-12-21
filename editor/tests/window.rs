@@ -2,7 +2,8 @@
 
 mod kit;
 
-use std::path::Path;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use bonekit_editor::App;
@@ -816,6 +817,55 @@ fn shows_the_boxes_of_the_game() {
     window.picture("boxes-off");
 }
 
+#[test]
+fn small_pictures_follow_the_moves() {
+    let folder = copy_of("kirana", "moves");
+    let data = folder.join("character.toml");
+    let text = std::fs::read_to_string(&data).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    let first = window.harness.state().pictured();
+    let clips = |app: &App| {
+        let shown = app.document().unwrap().character.clone().unwrap();
+        shown.character.clips.len()
+    };
+    assert_eq!(first.len(), clips(window.harness.state()));
+    // Only what looks different is painted again, whoever has changed it.
+    let harder = text.replacen("[0.21, -98.0", "[0.21, -140.0", 1);
+    assert!(harder != text, "the example has changed");
+    std::fs::write(&data, &harder).unwrap();
+    window.until(|app| app.document().unwrap().version == 2);
+    let changed = |a: &BTreeMap<_, _>, b: &BTreeMap<String, _>| {
+        let new = b.iter().filter(|(name, id)| a.get(*name) != Some(*id));
+        new.map(|(name, _)| name.clone()).collect::<Vec<_>>()
+    };
+    let second = window.harness.state().pictured();
+    assert_eq!(changed(&first, &second), ["attack"]);
+    window.command(Modifiers::COMMAND, Key::Z);
+    let third = window.harness.state().pictured();
+    assert_eq!(changed(&second, &third), ["attack"]);
+    // Another drawing is in all of them, and a new move gets one too.
+    let drawing = folder.join("drawing.svg");
+    let art = std::fs::read_to_string(&drawing).unwrap();
+    let art = art.replacen("<g id=\"sash\"", "<g opacity=\"0.5\" id=\"sash\"", 1);
+    std::fs::write(&drawing, art).unwrap();
+    window.until(|app| app.document().unwrap().version == 4);
+    let fourth = window.harness.state().pictured();
+    assert_eq!(changed(&third, &fourth).len(), first.len());
+    // Switched off, and that is remembered.
+    window.press("Shown on the stage");
+    window.press("Pictures of moves");
+    assert!(window.harness.state().pictured().is_empty());
+    let settings = PathBuf::from(std::env::var_os("BONEKIT_EDITOR_SETTINGS").unwrap());
+    let file = settings.join("pictures-of-moves.txt");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "hidden");
+    window.picture("moves-hidden");
+    window.press("Pictures of moves");
+    window.settle();
+    assert_eq!(window.harness.state().pictured().len(), first.len());
+    std::fs::remove_file(file).unwrap();
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
 /// Nothing on the screen offers a mascot what only a character for a game can do.
 #[test]
 fn follows_the_kind_of_the_character() {
@@ -1052,6 +1102,81 @@ fn how_long_a_frame_takes() {
         let each = start.elapsed().as_secs_f64() * 1000.0 / 600.0;
         println!("{clip}: {each:.2} ms a frame, without painting the window itself");
     }
+}
+
+/// The list of moves at the size of a real screen, and in a window that is high enough for all of it.
+#[test]
+#[ignore = "only paints"]
+fn paints_the_lists_of_moves() {
+    for id in [
+        "kirana", "naga", "gupala", "_mascot", "oren", "jalak", "raka",
+    ] {
+        for (name, high) in [("moves", 900.0), ("moves-all", 1700.0)] {
+            let folder = root().join("characters").join(id);
+            let mut window = Window::sized(Some(folder), vec2(1440.0, high), 2.0);
+            window.press("idle");
+            window.run(30);
+            window.picture(&format!("{name}-{id}"));
+        }
+    }
+    let size = vec2(960.0, 640.0);
+    let mut window = Window::sized(Some(root().join("characters/kirana")), size, 2.0);
+    window.run(30);
+    window.picture("moves-narrow");
+}
+
+/// Opens characters and changes one move of them, and says how long the window needs for it.
+#[test]
+#[ignore = "only measures"]
+fn how_long_a_character_takes() {
+    for id in ["kirana", "gupala"] {
+        let (mut opening, mut changing) = (vec![], vec![]);
+        for _ in 0..7 {
+            let folder = copy_of(id, "speed");
+            let mut window = Window::open(None);
+            kit::drop_files(&mut window, &[&folder]);
+            opening.push(frames(&mut window, |app| {
+                app.document().is_some_and(|d| d.version == 1)
+            }));
+            let data = folder.join("character.toml");
+            let text = std::fs::read_to_string(&data).unwrap();
+            // A strike that hits later, so its telling moment is another one.
+            let attack = text.find("[attack]").unwrap();
+            let active = "active = [0.";
+            let digit = attack + text[attack..].find(active).unwrap() + active.len();
+            let later = text[digit..=digit].parse::<u8>().unwrap() + 1;
+            let text = format!("{}{later}{}", &text[..digit], &text[digit + 1..]);
+            std::fs::write(&data, text).unwrap();
+            changing.push(frames(&mut window, |app| {
+                app.document().unwrap().version == 2
+            }));
+            std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+        }
+        for (what, mut all) in [("opened", opening), ("changed", changing)] {
+            all.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let (sum, longest) = all[all.len() / 2];
+            println!("{id} {what}: {sum:.1} ms for 60 frames, the longest {longest:.1} ms");
+        }
+    }
+}
+
+/// How long the frame that shows something and the 59 after it take, and the longest of them, in ms.
+fn frames(window: &mut Window, there: impl Fn(&App) -> bool) -> (f64, f64) {
+    let start = Instant::now();
+    let mut all = vec![];
+    while all.len() < 60 {
+        assert!(start.elapsed() < Duration::from_secs(20), "it never came");
+        let one = Instant::now();
+        window.run(1);
+        let took = one.elapsed().as_secs_f64() * 1000.0;
+        if there(window.harness.state()) {
+            all.push(took);
+        } else {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+    let longest = all.iter().copied().fold(0.0, f64::max);
+    (all.iter().sum(), longest)
 }
 
 /// The line of character.toml in which something stands, counted from 1.

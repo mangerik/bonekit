@@ -91,6 +91,8 @@ pub struct Shows {
     pub rulers: bool,
     /// What an agent does, by its pointers.
     pub agent: bool,
+    /// A small picture beside each move in the list.
+    pub moves: bool,
 }
 
 impl Default for Stage {
@@ -110,6 +112,7 @@ impl Default for Stage {
                 grid: false,
                 rulers: false,
                 agent: true,
+                moves: true,
             },
             list: false,
         }
@@ -610,9 +613,10 @@ impl Stage {
             before,
             rulers,
             agent,
+            moves,
             ..
         } = &mut self.shows;
-        let watched = *agent;
+        let (watched, pictured) = (*agent, *moves);
         let rows = [
             ("Body", body, true),
             ("Ground", ground, plain),
@@ -620,6 +624,7 @@ impl Stage {
             ("Rulers", rulers, plain),
             ("Sky and grass", &mut sky, true),
             ("Agent at work", agent, true),
+            ("Pictures of moves", moves, true),
         ];
         let skip = usize::from(mascot);
         let size = vec2(184.0, ROW * (rows.len() - skip) as f32 + 8.0);
@@ -655,6 +660,9 @@ impl Stage {
         }
         if self.shows.agent != watched {
             settings::set_agent(self.shows.agent);
+        }
+        if self.shows.moves != pictured {
+            settings::set_moves(self.shows.moves);
         }
         if sky == plain {
             self.backdrop = if sky { Backdrop::Sky } else { Backdrop::Plain };

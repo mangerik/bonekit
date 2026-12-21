@@ -71,6 +71,20 @@ pub fn set_agent(shown: bool) {
     }
 }
 
+/// Whether each move in the list has its small picture.
+pub fn moves() -> bool {
+    let text = file("pictures-of-moves.txt").and_then(|f| std::fs::read_to_string(f).ok());
+    text.as_deref().map(str::trim) != Some("hidden")
+}
+
+pub fn set_moves(shown: bool) {
+    let text = if shown { "shown" } else { "hidden" };
+    if let Some(file) = file("pictures-of-moves.txt") {
+        // Nothing is lost when it cannot be remembered.
+        let _ = bonekit_core::replace_file(&file, text.as_bytes());
+    }
+}
+
 /// Whether the person has asked the system for less motion.
 pub fn less_motion() -> bool {
     #[cfg(target_os = "macos")]
