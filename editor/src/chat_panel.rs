@@ -709,7 +709,7 @@ fn card(ui: &mut Ui, color: Option<Color32>, title: &str, says: &str, line: Opti
 }
 
 /// A line for a terminal, with a button that copies it.
-fn terminal(ui: &Ui, r: Rect, line: &str, words: Arc<egui::Galley>) {
+pub fn terminal(ui: &Ui, r: Rect, line: &str, words: Arc<egui::Galley>) {
     let p = ui.painter();
     p.rect_filled(r, 6.0, look::DOCK);
     p.galley(r.min + vec2(10.0, 7.0), words, BRIGHT);
@@ -771,7 +771,7 @@ fn paragraph(ui: &mut Ui, text: &str, color: Color32) {
 }
 
 /// A part of a circle that turns while something goes on.
-fn spinner(ui: &Ui, middle: egui::Pos2) {
+pub fn spinner(ui: &Ui, middle: egui::Pos2) {
     // Slowly, because every step paints the whole window.
     const STEP: f64 = 0.1;
     let turned = (ui.input(|i| i.time) / STEP).floor() as f32 * 0.5;

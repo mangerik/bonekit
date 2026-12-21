@@ -1,5 +1,5 @@
 //! What the editor remembers between two starts: into which folder of a game each character is built, the
-//! characters that were opened, the backdrop, and the agent.
+//! characters that were opened, how the window looks, and the agent.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -7,8 +7,13 @@ use std::path::{Path, PathBuf};
 use crate::stage::Backdrop;
 
 fn file(name: &str) -> Option<PathBuf> {
+    Some(folder()?.join(name))
+}
+
+/// Where all of this is kept.
+pub fn folder() -> Option<PathBuf> {
     if let Some(folder) = std::env::var_os("BONEKIT_EDITOR_SETTINGS") {
-        return Some(PathBuf::from(folder).join(name));
+        return Some(PathBuf::from(folder));
     }
     let var = |name| std::env::var_os(name).map(PathBuf::from);
     let folder = if cfg!(windows) {
@@ -18,7 +23,66 @@ fn file(name: &str) -> Option<PathBuf> {
     } else {
         var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|h| h.join(".config")))
     };
-    Some(folder?.join("bonekit-editor").join(name))
+    Some(folder?.join("bonekit-editor"))
+}
+
+/// One word in a file of its own.
+fn word(name: &str) -> Option<String> {
+    let text = std::fs::read_to_string(file(name)?).ok()?;
+    Some(text.trim().into())
+}
+
+fn set_word(name: &str, word: &str) {
+    if let Some(file) = file(name) {
+        // Nothing is lost when it cannot be remembered.
+        let _ = bonekit_core::replace_file(&file, word.as_bytes());
+    }
+}
+
+/// How large everything in the window is. 1 is the usual size.
+pub fn size() -> f32 {
+    let size = word("size.txt").and_then(|w| w.parse().ok());
+    // What egui itself allows with the keyboard.
+    size.filter(|s| (0.2..=5.0).contains(s)).unwrap_or(1.0)
+}
+
+pub fn set_size(size: f32) {
+    set_word("size.txt", &size.to_string());
+}
+
+/// Whether things in the window move by themselves.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Motion {
+    /// As the person has told the system.
+    System,
+    Full,
+    Less,
+}
+
+pub fn motion() -> Motion {
+    match word("motion.txt").as_deref() {
+        Some("full") => Motion::Full,
+        Some("less") => Motion::Less,
+        _ => Motion::System,
+    }
+}
+
+pub fn set_motion(motion: Motion) {
+    let word = match motion {
+        Motion::System => "system",
+        Motion::Full => "full",
+        Motion::Less => "less",
+    };
+    set_word("motion.txt", word);
+}
+
+/// Whether as little as possible moves by itself.
+pub fn calm() -> bool {
+    match motion() {
+        Motion::System => less_motion(),
+        Motion::Full => false,
+        Motion::Less => true,
+    }
 }
 
 /// The characters that were opened, the last one first. What is gone is left out.
@@ -86,7 +150,7 @@ pub fn set_moves(shown: bool) {
 }
 
 /// Whether the person has asked the system for less motion.
-pub fn less_motion() -> bool {
+fn less_motion() -> bool {
     #[cfg(target_os = "macos")]
     {
         let space = objc2_app_kit::NSWorkspace::sharedWorkspace();
@@ -231,8 +295,8 @@ pub fn set_chat(chat: &Chat) {
     }
 }
 
-/// One line each: the folder of the character, a tab, the folder in the game.
-fn read() -> Vec<(String, String)> {
+/// Every character that is built into a game, with the folder there. One line each, with a tab between them.
+pub fn games() -> Vec<(String, String)> {
     let text = file("games.txt").and_then(|f| std::fs::read_to_string(f).ok());
     let text = text.unwrap_or_default();
     let pair = |line: &str| {
@@ -244,7 +308,7 @@ fn read() -> Vec<(String, String)> {
 
 pub fn game_of(character: &Path) -> Option<PathBuf> {
     let character = character.to_string_lossy();
-    let mut known = read().into_iter().filter(|(c, _)| *c == character);
+    let mut known = games().into_iter().filter(|(c, _)| *c == character);
     // A folder that is gone must not come back by itself.
     known
         .next()
@@ -254,7 +318,7 @@ pub fn game_of(character: &Path) -> Option<PathBuf> {
 
 pub fn set_game_of(character: &Path, game: Option<&Path>) -> std::io::Result<()> {
     let character = character.to_string_lossy().to_string();
-    let mut all = read();
+    let mut all = games();
     all.retain(|(c, _)| *c != character);
     all.extend(game.map(|g| (character, g.to_string_lossy().to_string())));
     let lines = all.iter().map(|(c, g)| format!("{c}\t{g}\n"));

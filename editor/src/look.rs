@@ -62,6 +62,8 @@ pub const INK: Color32 = Color32::from_rgb(0x12, 0x1c, 0x1f);
 /// Everything is written in this size, but for headings of groups and small notes.
 pub const SIZE: f32 = 12.5;
 pub const SMALL: f32 = 11.5;
+/// The title of a page: of the characters, and of each part of the settings.
+pub const TITLE: f32 = 20.0;
 /// How high a row of a list is, a row of the timeline and a field, and a button.
 pub const ROW: f32 = 28.0;
 pub const LANE: f32 = 26.0;
@@ -379,6 +381,54 @@ pub fn choices(
     }
     pressed
 }
+
+/// An entry of the column at the left of a page, with an icon, and with a few quiet words at its right end.
+pub fn entry(ui: &Ui, r: Rect, picture: &str, name: &str, right: &str, on: bool) -> Response {
+    let response = press(ui, r, name, Some(on));
+    let p = ui.painter().with_clip_rect(ui.clip_rect().intersect(r));
+    if on || response.hovered() {
+        p.rect_filled(r, 6.0, HOVER);
+    }
+    let light = on || response.hovered();
+    let color = if light { BRIGHT } else { SOFT };
+    let sign = if on { BRIGHT } else { MUTED };
+    icon(&p, r.left_center() + vec2(17.0, 0.0), picture, 15.0, sign);
+    let at = r.right_center() - vec2(10.0, 0.0);
+    let end = text(&p, at, Align2::RIGHT_CENTER, right, TEXT, SMALL, MUTED);
+    let left = r.left() + 34.0;
+    let weight = if on { MEDIUM } else { TEXT };
+    let mut job = LayoutJob::simple_singleline(name.into(), font(weight, SIZE), color);
+    job.wrap.max_width = (end.left() - 8.0 - left).max(0.0);
+    job.wrap.max_rows = 1;
+    job.wrap.break_anywhere = true;
+    let words = p.layout_job(job);
+    p.galley(
+        pos2(left, r.center().y - words.size().y / 2.0),
+        words,
+        color,
+    );
+    focus(&p, &response, r, 6.0);
+    response
+}
+
+/// Something that is on or off. `r` is as large as [`SWITCH`]. True when it was pressed.
+pub fn switch(ui: &Ui, r: Rect, name: &str, on: bool) -> bool {
+    let response = press(ui, r, name, Some(on));
+    let p = ui.painter();
+    let (ground, knob) = match (on, response.hovered()) {
+        (true, false) => (BRIGHT, ON_LIGHT),
+        (true, true) => (Color32::WHITE, ON_LIGHT),
+        (false, false) => (CHOSEN, SOFT),
+        (false, true) => (FAINT, BRIGHT),
+    };
+    p.rect_filled(r, r.height() / 2.0, ground);
+    let x = if on { r.right() - 9.0 } else { r.left() + 9.0 };
+    p.circle_filled(pos2(x, r.center().y), 6.0, knob);
+    focus(p, &response, r.expand(2.0), r.height() / 2.0 + 2.0);
+    response.clicked()
+}
+
+pub const SWITCH: Vec2 = vec2(32.0, 18.0);
 
 /// How wide these choices are.
 pub fn choices_width(p: &Painter, names: &[&str], pictures: bool) -> f32 {

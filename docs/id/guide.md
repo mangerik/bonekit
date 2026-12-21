@@ -82,7 +82,7 @@ Gambar, sendi, bagian, wajah, rantai, dan efek sama dengan karakter lain. Yang b
 
 **Di Godot** ia node yang sama dengan setiap karakter, `VectorCharacter`: `pip.play(&"wave")`, sinyal `clip_finished`, dan `own_clips()`. Ia berdiri di tempat Anda meletakkannya, tidak jatuh dan tidak menabrak apa pun, dan ikut bergerak bila node-nya Anda pindahkan.
 
-**Di [editor](#editor)** daftar di kiri menampilkan apa yang dimiliki maskot: *Standing*, berisi gerak diamnya, dan *Clips*, berisi klip miliknya sendiri. Semua yang khusus game tidak ada: bergerak selagi klip berjalan, area pukulan, dan kotak yang menyentuh dinding. *Make a character* di layar awal menanyakan apakah karakternya untuk game atau maskot.
+**Di [editor](#editor)** daftar di kiri menampilkan apa yang dimiliki maskot: *Standing*, berisi gerak diamnya, dan *Clips*, berisi klip miliknya sendiri. Semua yang khusus game tidak ada: bergerak selagi klip berjalan, area pukulan, dan kotak yang menyentuh dinding. Kolom di layar awal menanyakan apakah karakternya untuk game atau maskot.
 
 Maskot tidak mengikuti pointer, menanggapi klik, atau memilih klip berikutnya dengan sendirinya. Itu pekerjaan halaman atau game Anda, dengan `play()`.
 
@@ -226,9 +226,9 @@ Tanpa nama, atau dengan folder yang berisi beberapa karakter, ia mulai dengan ga
 
 ![Karakter di sebuah folder](../media/editor-start.webp)
 
-**Make a character**, di atasnya, membuat karakter baru dari kata-kata bila ada agent di komputer Anda: pilih untuk game atau sebagai [maskot](#maskot), katakan siapa dia, beri nama, tekan *Make it*, lalu lihat. [Berbicara dengan agent Anda](#berbicara-dengan-agent-anda) menjelaskan apa itu agent.
+**Kolom di atasnya** membuat karakter baru dari kata-kata bila ada agent di komputer Anda: katakan siapa dia, pilih untuk game atau sebagai [maskot](#maskot), beri nama, tekan *Make it*, lalu lihat. Tanpa agent, di situ ada tombol ke [pengaturan](#pengaturan), tempat Anda menghubungkannya. [Berbicara dengan agent Anda](#berbicara-dengan-agent-anda) menjelaskan apa itu agent.
 
-Yang terakhir dibuka ada di depan, dengan tepi yang lebih terang. Di kiri ada folder yang pernah Anda pakai. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Tanda kuning di kiri atas karakter yang terbuka membawa Anda kembali. Folder karakter atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
+Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atasnya. Di kiri ada folder yang pernah Anda pakai, dan di bawahnya agent Anda serta pengaturan. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Tanda kuning di kiri atas karakter yang terbuka membawa Anda kembali. Folder karakter atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
 
 **Saat pertama dibuka.** Programnya tidak ditandatangani, jadi sistem bertanya satu kali:
 
@@ -256,6 +256,20 @@ Yang terakhir dibuka ada di depan, dengan tepi yang lebih terang. Di kiri ada fo
 | Menyeret garis di atas garis waktu | Memberi ruang lebih untuk gerakan atau untuk karakter |
 
 Editor terus mengamati filenya. Simpan gambar atau `character.toml` di program lain, dan panggungnya berubah sesaat kemudian; tidak ada yang perlu dibuka ulang. Jumlah kesalahannya ada di atas, dengan titik merah, dan masing-masing ditampilkan beserta barisnya di panggung. Hasil terakhir yang benar tetap terlihat.
+
+### Pengaturan
+
+Tekan *Settings* di kiri bawah layar pertama, atau Cmd+, di Mac dan Ctrl+, di sistem lain. Saat sebuah karakter terbuka, pengaturan juga ada di daftar pada namanya. Semuanya langsung berlaku dan diingat. Escape membawa Anda kembali.
+
+| Halaman | Isinya |
+|---|---|
+| Agents | Agent yang ada di komputer ini, masing-masing dengan tombol untuk menghubungkannya. Yang sedang dipakai menampilkan apakah ia menjawab, modelnya, dan programnya, dan bisa diperiksa atau diputus. Di bawahnya: program Anda sendiri, apakah perintah ditolak atau ditanyakan, obrolan yang diingat, dan cara memasang agent yang belum Anda punya |
+| Editor | Ukuran semua yang ada di jendela, seberapa banyak yang bergerak sendiri, panggung, gambar kecil klip, obrolan, dan penunjuk milik agent Anda |
+| Files | Folder-folder di layar pertama, dan karakter yang dibangun ke game setiap kali disimpan. Menghapus sesuatu dari daftar tidak menghapus file apa pun |
+| Shortcuts | Semua tombol |
+| About | Versinya, dan letak `bonekit` serta pengaturannya |
+
+**Menghubungkan agent.** Editor menemukan yang terpasang dan segera menampilkannya. *Connect* memberi tahu ke mana kata-kata Anda pergi, lalu menjalankan agent itu tanpa pesan dan menampilkan apakah ia menjawab. Bila ia belum masuk ke akunnya, itu tertulis di sana. Hanya agent yang sedang dipakai yang menerima kata-kata Anda, dan sesudah *Disconnect* tidak ada yang menerimanya sampai Anda menghubungkannya lagi.
 
 ### Menata sendi
 
@@ -349,9 +363,9 @@ Agent adalah program berisi AI yang bekerja untuk Anda, dengan akun Anda sendiri
 |---|---|
 | Claude Code, Codex | Masing-masing satu program lagi, karena keduanya tidak berbicara [Agent Client Protocol](https://agentclientprotocol.com) sendiri: `npm install -g @agentclientprotocol/claude-agent-acp` atau `npm install -g @agentclientprotocol/codex-acp`. Bila programnya belum ada, panelnya menampilkan baris itu dengan tombol untuk menyalinnya |
 | opencode, Gemini CLI, Antigravity, GitHub Copilot, Cursor, goose | Tidak ada lagi |
-| Agent lain yang berbicara protokol itu, versi 1 | Tekan nama di atas panel, lalu *Choose a program*, dan tulis baris untuk menjalankannya |
+| Agent lain yang berbicara protokol itu, versi 1 | *Choose a program* di [pengaturan](#pengaturan) atau di daftar pada nama di atas panel. Tulis baris untuk menjalankannya |
 
-Claude Code, opencode, dan Codex sudah dicoba. Yang lain dijalankan seperti kata daftar resmi protokolnya. Masuklah dulu ke akun agent Anda di terminal. Bila ada lebih dari satu, tekan nama di atas panel dan pilihlah; editor mengingatnya.
+Claude Code, opencode, dan Codex sudah dicoba. Yang lain dijalankan seperti kata daftar resmi protokolnya. Masuklah dulu ke akun agent Anda di terminal. Bila ada lebih dari satu, hubungkan agent Anda di [pengaturan](#pengaturan), atau tekan nama di atas panel dan pilihlah; editor mengingatnya.
 
 | Di panel | |
 |---|---|

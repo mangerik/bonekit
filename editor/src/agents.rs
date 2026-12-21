@@ -9,7 +9,7 @@ pub struct Maker {
     /// How the settings call it.
     pub id: &'static str,
     pub name: &'static str,
-    program: &'static str,
+    pub program: &'static str,
     arguments: &'static [&'static str],
     /// The agent itself, if `program` is only its adapter.
     behind: Option<&'static str>,

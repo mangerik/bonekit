@@ -84,7 +84,7 @@ fn print(painter: &Painter, atlas: &Atlas, frame: &Frame, view: View, size: [u32
 }
 
 /// What is on such a picture, and where it lies in it.
-fn scene(c: &Character, clip: usize, size: [u32; 2]) -> (Frame, View) {
+pub fn scene(c: &Character, clip: usize, size: [u32; 2]) -> (Frame, View) {
     let t = telling(c, &c.clips[clip]);
     let pose = c.pose(clip, t);
     // A slash may leave the picture, the character itself may not.

@@ -22,6 +22,7 @@ first message, works in the folder of the character, and what it changes can be 
   1, 2, 3                             Watch, Joints, Pose
   Space, arrow keys                   plays and stops, one frame on or back, another clip. In Joints they move the point
   Ctrl+S, Ctrl+Z, Ctrl+Shift+Z        saves, takes back, does again. On a Mac with Cmd in place of Ctrl, here and below
+  Ctrl+,                              the settings: your agents, the size of everything, folders, and all keys
   Ctrl+Shift+C                        copies what is in view and in hand as one line of text for an AI agent
 
 The guide describes everything else: https://github.com/mangerik/bonekit/blob/main/docs/guide.md#the-editor";
@@ -49,7 +50,7 @@ fn main() -> ExitCode {
         .with_title("Bonekit")
         .with_icon(icon.expect("the icon is part of the program"))
         .with_inner_size([1440.0, 900.0])
-        .with_min_inner_size([960.0, 600.0])
+        .with_min_inner_size(bonekit_editor::LEAST)
         .with_drag_and_drop(true);
     let options = eframe::NativeOptions {
         viewport: window,

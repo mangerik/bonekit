@@ -494,6 +494,124 @@ fn makes_a_mascot_from_words() {
     let _ = std::fs::remove_dir_all(home.parent().unwrap());
 }
 
+/// A folder of characters with these programs beside it, and a window that shows it.
+fn start(test: &str, ids: &[&str], names: &[&str]) -> (Window, PathBuf) {
+    let top = copy_of("kirana", test);
+    let home = top.parent().unwrap().join("characters");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::rename(&top, home.join("kirana")).unwrap();
+    for id in ids {
+        std::fs::create_dir_all(home.join(id)).unwrap();
+        for file in ["character.toml", "drawing.svg"] {
+            let from = root().join("characters").join(id).join(file);
+            std::fs::copy(from, home.join(id).join(file)).unwrap();
+        }
+    }
+    let mut window = Window::open(Some(home.clone()));
+    let places = programs(&home, names);
+    window.harness.state_mut().look_for_agents_in(places);
+    window.run(3);
+    window.settle();
+    (window, home)
+}
+
+#[test]
+fn connects_an_agent_in_the_settings() {
+    let (mut window, home) = start("settings-agent", &["oren"], &["claude", "bonekit"]);
+    window.picture("start-no-agent");
+    window.press("Connect an agent");
+    // Without its adapter it cannot be connected, and with it there is a button at once.
+    assert!(said(
+        &window,
+        "Claude Code. It is here, but needs one more program"
+    ));
+    assert!(
+        window
+            .harness
+            .query_by_label("Connect Claude Code")
+            .is_none()
+    );
+    window.picture("settings-lacking");
+    programs(&home, &["claude-agent-acp", "goose"]);
+    wait_for(&mut window, "Connect Claude Code");
+    window.press("Connect Claude Code");
+    window.picture("settings-where");
+    window.press("Not now");
+    assert!(window.harness.query_by_label("Check").is_none());
+    window.press("Connect Claude Code");
+    window.press("Connect");
+    wait_for(&mut window, "Claude Code. Connected, and it answers");
+    window.picture("settings-connected");
+    // It was started and asked for its models, and heard no word.
+    let ours = format!("bonekit-films-{}-", std::process::id());
+    let methods: Vec<Value> = std::fs::read_dir(std::env::temp_dir())
+        .unwrap()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with(&ours))
+        .flat_map(|e| heard(&e.path().join("empty")))
+        .map(|m| m["method"].clone())
+        .collect();
+    assert!(methods.contains(&"session/new".into()));
+    assert!(!methods.contains(&"session/prompt".into()));
+    window.press("Model: Large 5");
+    window.key(Key::Escape);
+    window.press("Model: Large 5");
+    window.press("Small 5");
+    wait_for(&mut window, "Model: Small 5");
+    // What was read here is not asked again.
+    window.press("All characters");
+    window.settle();
+    assert!(said(&window, "Claude Code"));
+    window.picture("start-connected");
+    window.harness.set_size(vec2(960.0, 600.0));
+    window.run(3);
+    window.picture("start-connected-small");
+    window.harness.set_size(vec2(1440.0, 900.0));
+    window.run(3);
+    for (field, text) in [("Who is it?", "hello"), ("Name of the character", "owl")] {
+        window.harness.get_by_label(field).click();
+        window.run(2);
+        window.harness.event(Event::Text(text.into()));
+        window.run(2);
+    }
+    window.press("Make it");
+    wait_for(&mut window, "Yes.");
+    // Over an open character, and back to it.
+    window.command(Modifiers::COMMAND, Key::Comma);
+    window.press("Disconnect");
+    assert!(
+        window
+            .harness
+            .query_by_label("Connect Claude Code")
+            .is_some()
+    );
+    window.key(Key::Escape);
+    window.settle();
+    assert_eq!(window.harness.state().document().unwrap().name, "owl");
+    window.harness.get_by_label("Agent: Choose an agent");
+    gone(&home);
+}
+
+#[test]
+fn says_in_the_settings_why_an_agent_does_not_answer() {
+    let (mut window, home) = start("settings-fault", &[], &["bonekit"]);
+    window.press("Settings");
+    window.press("Choose a program");
+    let line = format!("\"{}\" signed-out", stand_in().display());
+    window.harness.event(Event::Text(line));
+    window.run(2);
+    window.press("Use it");
+    window.run(3);
+    window.press("Connect stand_in");
+    window.press("Connect");
+    wait_for(&mut window, "stand_in. stand_in is not signed in");
+    window.picture("settings-fault");
+    window.press("Remove the program");
+    assert!(window.harness.query_by_label("Connect stand_in").is_none());
+    window.harness.get_by_label("Choose a program");
+    gone(&home);
+}
+
 #[test]
 fn sends_pictures_and_shows_what_goes_out() {
     let folder = copy_of("_template", "chat-picture");

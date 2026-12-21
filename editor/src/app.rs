@@ -30,12 +30,15 @@ use crate::look::{
 use crate::paint::{Atlas, Painter};
 use crate::playback::{Now, Playback};
 use crate::pointer;
+use crate::preferences::{self, Preferences, Wish};
 use crate::show::{Row, Show};
 use crate::stage::{Backdrop, Place, RULE, Stage, Tool};
 use crate::start::{self, Pressed, Start};
 use crate::tree::{Tree, Wishes};
 use crate::{motion, settings};
 
+/// The smallest window.
+pub const LEAST: Vec2 = vec2(960.0, 600.0);
 const TOP: f32 = 44.0;
 /// The title of a panel.
 const TITLE: f32 = 36.0;
@@ -114,6 +117,13 @@ pub struct App {
     crumb: Rect,
     /// A character that is made as soon as the person has read where the words go: its folder, and the words.
     making: Option<(PathBuf, Message, bool)>,
+    /// The settings are open, over everything else.
+    preferences: Option<Preferences>,
+    /// The agent that is connected as soon as the person has read where the words go.
+    connecting: Option<String>,
+    motion: settings::Motion,
+    /// How large everything in the window is, as it was remembered.
+    size: f32,
     ready: bool,
 }
 
@@ -151,11 +161,16 @@ impl App {
             menu: false,
             crumb: Rect::NOTHING,
             making: None,
+            preferences: None,
+            connecting: None,
+            motion: settings::motion(),
+            size: settings::size(),
             ready: false,
         };
-        let calm = settings::less_motion();
-        app.stage.shows.agent = settings::agent().unwrap_or(!calm);
-        app.show.calm = calm;
+        if app.size != 1.0 {
+            cc.egui_ctx.set_zoom_factor(app.size);
+        }
+        app.follow_motion();
         app.stage.shows.moves = settings::moves();
         if let Some(path) = path {
             app.open(&path, &cc.egui_ctx);
@@ -163,7 +178,14 @@ impl App {
         Ok(app)
     }
 
+    /// Whether anything moves by itself follows the settings.
+    fn follow_motion(&mut self) {
+        self.show.calm = settings::calm();
+        self.stage.shows.agent = settings::agent().unwrap_or(!self.show.calm);
+    }
+
     fn open(&mut self, path: &Path, ctx: &egui::Context) {
+        self.preferences = None;
         if start::is_home(path) {
             self.start.show(path);
             self.close(ctx);
@@ -587,6 +609,9 @@ impl App {
         if pressed(Modifiers::COMMAND, Key::O) {
             self.choose_folder(ui.ctx());
         }
+        if pressed(Modifiers::COMMAND, Key::Comma) {
+            self.open_preferences();
+        }
         let Some(document) = self.document.as_mut().filter(|d| d.is_folder()) else {
             return;
         };
@@ -861,18 +886,20 @@ impl App {
         if !self.menu {
             return;
         }
-        let keys = look::keys("Ctrl+O");
+        let keys = ["Ctrl+O", "Ctrl+,"].map(look::keys);
         let rows = [
             ("All characters", "bone", ""),
-            ("Open a folder", "folder-open", &keys),
+            ("Open a folder", "folder-open", &keys[0][..]),
+            ("Settings", "settings", &keys[1][..]),
         ];
-        let Some(pressed) = look::list(ui, whole, self.crumb, &rows, 0) else {
+        let Some(pressed) = look::list(ui, whole, self.crumb, &rows, 2) else {
             return;
         };
         self.menu = false;
         match pressed {
             Listed::Row(0) => self.ask_to_close(ui.ctx()),
-            Listed::Row(_) => self.choose_folder(ui.ctx()),
+            Listed::Row(1) => self.choose_folder(ui.ctx()),
+            Listed::Row(_) => self.open_preferences(),
             Listed::Beside => {}
         }
     }
@@ -1353,8 +1380,124 @@ impl App {
         }
     }
 
+    fn open_preferences(&mut self) {
+        self.chat.menu = false;
+        self.menu = false;
+        self.preferences = Some(Preferences::new());
+    }
+
+    /// The settings, in the place of everything else.
+    fn preferences(&mut self, ui: &mut Ui, whole: Rect) {
+        self.chat.look();
+        let Some(preferences) = &mut self.preferences else {
+            return;
+        };
+        let now = preferences::Now {
+            chat: &self.chat,
+            folders: self.start.folders(),
+            back: self.document.as_ref().map(|d| &d.name[..]),
+            size: ui.ctx().zoom_factor(),
+            motion: self.motion,
+            sky: self.stage.backdrop == Backdrop::Sky,
+            pointers: self.stage.shows.agent,
+            moves: self.stage.shows.moves,
+            dock: self.dock,
+        };
+        // What lies over the page has an answer of its own for the Escape key.
+        let listed = preferences.lists();
+        let wish = preferences.ui(ui, whole, &now);
+        let asks = listed || self.connecting.is_some() || self.chat.naming.is_some();
+        let escape = !asks && ui.input(|i| i.key_pressed(Key::Escape));
+        if let Some(wish) = wish.or(escape.then_some(Wish::Back)) {
+            self.grant(wish, ui.ctx());
+        }
+    }
+
+    /// Does what was asked for in the settings, and remembers it.
+    fn grant(&mut self, wish: Wish, ctx: &egui::Context) {
+        match wish {
+            Wish::Back => {
+                self.preferences = None;
+                if self.document.is_none() {
+                    // It was only asked whether it answers.
+                    self.chat.start_anew();
+                }
+            }
+            Wish::Connect(id) => match self.chat.settings.told.contains(&id) {
+                true => self.connect(&id, ctx),
+                false => self.connecting = Some(id),
+            },
+            Wish::Check => self.chat.check(self.document.as_ref(), ctx),
+            Wish::Disconnect => self.chat.disconnect(),
+            Wish::Model(value) => self.chat.choose_model(&value),
+            Wish::NameProgram => self.chat.naming = Some(self.chat.settings.own.clone()),
+            Wish::ForgetProgram => self.chat.forget_program(),
+            Wish::Commands(ask) => self.chat.allow_commands(ask),
+            Wish::ForgetTalks => self.chat.remember(|s| s.talks.clear()),
+            Wish::Size(size) => ctx.set_zoom_factor(size),
+            Wish::Motion(motion) => {
+                self.motion = motion;
+                settings::set_motion(motion);
+                self.follow_motion();
+            }
+            Wish::Sky(sky) => {
+                self.stage.backdrop = if sky { Backdrop::Sky } else { Backdrop::Plain };
+                settings::set_backdrop(self.stage.backdrop);
+            }
+            Wish::Pointers(shown) => {
+                self.stage.shows.agent = shown;
+                settings::set_agent(shown);
+            }
+            Wish::Moves(shown) => {
+                self.stage.shows.moves = shown;
+                settings::set_moves(shown);
+            }
+            Wish::Dock(shown) => {
+                self.dock = shown;
+                settings::set_dock(shown);
+            }
+            Wish::OpenFolder => self.choose_folder(ctx),
+            Wish::ForgetFolder(folder) => self.start.forget(&folder),
+            Wish::StopBuilding(character) => {
+                match &self.document {
+                    Some(document) if document.path == character => self.set_game(None),
+                    // When it cannot be written it stays in the list, which says so.
+                    _ => drop(settings::set_game_of(&character, None)),
+                }
+                if let Some(preferences) = &mut self.preferences {
+                    preferences.look_again();
+                }
+            }
+        }
+    }
+
+    /// From now on the words go to this agent. It is started at once, to see whether it answers.
+    fn connect(&mut self, id: &str, ctx: &egui::Context) {
+        self.chat.choose(id);
+        self.chat.told();
+        self.chat.check(self.document.as_ref(), ctx);
+    }
+
     /// Where the words go, before the first message to an agent, and the line of a program of the person's own.
     fn about_agents(&mut self, ui: &mut Ui, whole: Rect) {
+        if let Some(id) = &self.connecting {
+            let agents = &self.chat.found.agents;
+            let Some(agent) = agents.iter().find(|a| a.id == *id) else {
+                self.connecting = None;
+                return;
+            };
+            let [title, text] = chat_panel::notice(&agent.name);
+            let answer = ask(ui, whole, &title, &text, &["Connect", "Not now"]);
+            let escape = ui.input(|i| i.key_pressed(Key::Escape));
+            if answer == Some(0) {
+                let id = id.clone();
+                self.connect(&id, ui.ctx());
+            }
+            if answer.is_some() || escape {
+                self.connecting = None;
+            }
+            return;
+        }
         let name = self.chat.agent().map(|a| a.name.clone());
         if let Some(name) = name.filter(|_| self.chat.unread.is_some() || self.making.is_some()) {
             let [title, text] = chat_panel::notice(&name);
@@ -1631,14 +1774,29 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.leaving = Some(Leaving::Close);
         }
+        // The keyboard changes it too.
+        let size = ctx.zoom_factor();
+        if size != self.size {
+            self.size = size;
+            settings::set_size(size);
+            // Px of the window hold less when everything in it is larger.
+            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(LEAST));
+        }
         let whole = ui.max_rect();
         self.watch_agent(&ctx, whole);
         self.refresh(&ctx);
         ui.painter().rect_filled(whole, 0.0, PANEL);
+        if self.preferences.is_some() {
+            self.preferences(ui, whole);
+            self.questions(ui, whole);
+            return;
+        }
         if self.document.is_none() {
             self.shortcuts(ui);
             self.chat.look();
-            match self.start.ui(ui, whole, &self.painter, &mut self.chat) {
+            let (painter, calm) = (&self.painter, self.show.calm);
+            match self.start.ui(ui, whole, painter, &mut self.chat, calm) {
+                Some(Pressed::Settings) => self.open_preferences(),
                 Some(Pressed::Character(path)) => self.open(&path, &ctx),
                 Some(Pressed::Ask) => self.choose_folder(&ctx),
                 Some(Pressed::Make(name, words, mascot)) => {

@@ -22,6 +22,7 @@ mod motion;
 pub mod paint;
 mod playback;
 mod pointer;
+mod preferences;
 mod settings;
 mod show;
 mod stage;
@@ -29,4 +30,4 @@ mod start;
 mod text;
 mod tree;
 
-pub use app::App;
+pub use app::{App, LEAST};

@@ -480,6 +480,14 @@ fn every_save_puts_the_character_into_the_game() {
     let again = Window::open(Some(folder.clone()));
     let document = again.harness.state().document().unwrap();
     assert_eq!(document.game.as_ref(), Some(&game));
+    // In the settings it can be stopped.
+    window.command(Modifiers::COMMAND, Key::Comma);
+    window.press("Files");
+    let name = folder.parent().unwrap().file_name().unwrap();
+    let stop = format!("Stop building {}/_template", name.display());
+    window.press(&stop);
+    assert!(window.harness.query_by_label(&stop).is_none());
+    assert_eq!(window.harness.state().document().unwrap().game, None);
     std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
 }
 
@@ -626,6 +634,75 @@ fn hides_the_chat_and_opens_another_character_from_the_bar() {
     window.run(3);
     window.settle();
     assert!(window.harness.state().document().is_none());
+}
+
+#[test]
+fn remembers_what_the_settings_say() {
+    let mut window = Window::open(Some(root().join("characters/kirana")));
+    let folder = PathBuf::from(std::env::var_os("BONEKIT_EDITOR_SETTINGS").unwrap());
+    let word = |name: &str| std::fs::read_to_string(folder.join(name)).unwrap();
+    let alone = kit::settings_alone();
+    window.press("Open");
+    window.press("Settings");
+    for page in ["Agents", "Files", "Shortcuts", "About", "Editor"] {
+        window.press(page);
+        window.picture(&format!("settings-{}", page.to_lowercase()));
+    }
+    window.press("Less");
+    window.press("Sky and grass");
+    window.press("Pictures of moves");
+    window.press("Agent panel");
+    window.press("125%");
+    window.picture("settings-changed");
+    assert_eq!(word("motion.txt"), "less");
+    assert_eq!(word("backdrop.txt"), "sky");
+    assert_eq!(word("pictures-of-moves.txt"), "hidden");
+    assert_eq!(word("dock.txt"), "hidden");
+    assert_eq!(word("size.txt"), "1.25");
+    // The character is as it was, and what was set holds for it.
+    window.key(Key::Escape);
+    window.settle();
+    assert_eq!(window.harness.state().document().unwrap().name, "kirana");
+    assert!(window.harness.state().pictured().is_empty());
+    let chat = "Say what should change";
+    assert!(window.harness.query_by_label(chat).is_none());
+    window.command(Modifiers::COMMAND, Key::Comma);
+    window.press("Editor");
+    let all = [
+        "100%",
+        "As the system",
+        "Plain",
+        "Pictures of moves",
+        "Agent panel",
+    ];
+    all.iter().for_each(|name| window.press(name));
+    assert_eq!(word("size.txt"), "1");
+    for name in ["motion", "backdrop", "pictures-of-moves", "dock", "size"] {
+        std::fs::remove_file(folder.join(format!("{name}.txt"))).unwrap();
+    }
+    drop(alone);
+    window.press("Back to kirana");
+    window.harness.get_by_label(chat);
+}
+
+/// How the start screen and the settings look in windows of other sizes. Nobody compares these pictures.
+#[test]
+#[ignore = "only makes pictures to look at"]
+fn paints_the_start_and_the_settings() {
+    for (name, size, zoom) in [
+        ("small", vec2(960.0, 600.0), 1.0),
+        ("usual", vec2(1600.0, 1000.0), 2.0),
+        ("large", vec2(2200.0, 1200.0), 1.0),
+    ] {
+        let mut window = Window::sized(Some(root().join("characters")), size, zoom);
+        window.picture(&format!("look-start-{name}"));
+        let at = window.harness.get_by_label("Open naga").rect().center();
+        window.harness.hover_at(at);
+        window.run(40);
+        window.picture(&format!("look-start-{name}-hover"));
+        window.press("Settings");
+        window.picture(&format!("look-settings-{name}"));
+    }
 }
 
 #[test]

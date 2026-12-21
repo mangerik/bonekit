@@ -452,25 +452,88 @@ impl Chat {
         let Some((agent, talk)) = self.agent().cloned().zip(self.earlier(document)) else {
             return;
         };
-        self.wake(agent, document, Some((talk, true)), ctx);
+        self.wake(agent, &document.path, Some((talk, true)), ctx);
     }
 
     /// Starts the agent without a message, to see which models it offers.
     pub fn ask_for_models(&mut self, document: &Document, ctx: &egui::Context) {
+        self.greet(&document.path, ctx);
+    }
+
+    fn greet(&mut self, folder: &Path, ctx: &egui::Context) {
         if let Some(agent) = self.agent().cloned().filter(|_| self.talk.is_none()) {
             let again = self.broken_off.take().map(|t| (t, false));
-            self.wake(agent, document, again, ctx);
+            self.wake(agent, folder, again, ctx);
         }
+    }
+
+    /// Starts the agent anew without a message, to see whether it answers. Without a character that is in an empty
+    /// folder.
+    pub fn check(&mut self, document: Option<&Document>, ctx: &egui::Context) {
+        if self.phase() == Phase::Works {
+            return;
+        }
+        match document {
+            Some(document) => {
+                self.stop_agent();
+                self.items
+                    .retain(|i| !matches!(i, Item::Note { bad: true, .. }));
+                self.greet(&document.path, ctx);
+            }
+            None => {
+                self.start_anew();
+                let folder = self.films.join("empty");
+                // Without it the agent does not start, and that is said.
+                let _ = std::fs::create_dir_all(&folder);
+                self.greet(&folder, ctx);
+            }
+        }
+    }
+
+    /// Whether the person uses this agent: it is the chosen one, and they have read where their words go.
+    pub fn uses(&self, id: &str) -> bool {
+        self.was_told() && self.agent().is_some_and(|a| a.id == id)
+    }
+
+    /// Nothing goes to this agent any more before the person has connected it again.
+    pub fn disconnect(&mut self) {
+        let id = self.agent().map(|a| a.id.clone()).unwrap_or_default();
+        self.remember(|s| {
+            s.agent.clear();
+            s.told.retain(|t| *t != id);
+        });
+        self.start_anew();
+    }
+
+    /// Forgets the program that the person has named.
+    pub fn forget_program(&mut self) {
+        if self.agent().is_some_and(|a| a.id == OWN) {
+            self.disconnect();
+        }
+        self.remember(|s| s.own.clear());
+        self.looked = None;
+    }
+
+    /// What went wrong last, with a line for a terminal if that helps.
+    pub fn fault_now(&self) -> Option<(&str, Option<&str>)> {
+        self.items.iter().rev().find_map(|i| match i {
+            Item::Note {
+                text,
+                line,
+                bad: true,
+            } => Some((&text[..], line.as_deref())),
+            _ => None,
+        })
     }
 
     fn wake(
         &mut self,
         agent: Agent,
-        document: &Document,
+        folder: &Path,
         again: Option<(String, bool)>,
         ctx: &egui::Context,
     ) {
-        match self.start(agent, &document.path, ctx) {
+        match self.start(agent, folder, ctx) {
             Ok(talk) => self.talk = Some(Talk { again, ..talk }),
             Err(text) => self.fault(text, None),
         }
@@ -651,7 +714,10 @@ impl Chat {
     /// The person has read where the words go.
     pub fn told(&mut self) {
         let id = self.agent().map(|a| a.id.clone());
-        self.remember(|s| s.told.extend(id));
+        self.remember(|s| {
+            let new = id.filter(|id| !s.told.contains(id));
+            s.told.extend(new);
+        });
     }
 
     pub fn was_told(&self) -> bool {

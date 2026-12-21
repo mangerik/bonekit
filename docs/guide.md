@@ -82,7 +82,7 @@ Drawing, joints, parts, face, chains and effects are the same as for any other c
 
 **In Godot** it is the same node as every character, `VectorCharacter`: `pip.play(&"wave")`, the signal `clip_finished`, `own_clips()`. It stands where you put it, falls nowhere and runs into nothing, and it goes along when you move the node.
 
-**In the [editor](#the-editor)** the list at the left shows what a mascot has: *Standing*, with its idle, and *Clips*, with its own. Everything that belongs to a game is gone: moving while a clip plays, the hit area and the box that touches walls. *Make a character* on the start screen asks whether it is for a game or a mascot.
+**In the [editor](#the-editor)** the list at the left shows what a mascot has: *Standing*, with its idle, and *Clips*, with its own. Everything that belongs to a game is gone: moving while a clip plays, the hit area and the box that touches walls. The field on the start screen asks whether it is for a game or a mascot.
 
 A mascot does not follow a pointer, react to a click or choose its next clip by itself. Your page or your game does that, with `play()`.
 
@@ -214,9 +214,9 @@ Without a name, or with a folder that holds several characters, it begins with t
 
 ![The characters of a folder](media/editor-start.webp)
 
-**Make a character**, above them, makes a new one from words, if you have an agent on your computer: choose whether it is for a game or a [mascot](#a-mascot), say who it is, give it a name, press *Make it*, and watch. [Talking with your agent](#talking-with-your-agent) says what an agent is.
+**The field above them** makes a new one from words, if you have an agent on your computer: say who it is, choose whether it is for a game or a [mascot](#a-mascot), give it a name, press *Make it*, and watch. Without an agent a button stands there that leads to the [settings](#settings), where you connect one. [Talking with your agent](#talking-with-your-agent) says what an agent is.
 
-The one that was opened last comes first, with a brighter edge. On the left are the folders you used before. New characters and changes appear by themselves, also those an agent makes meanwhile. The yellow sign at the upper left of an open character leads back. You can also drop a folder on the window, or a finished `.bonekit` file.
+The one that was opened last comes first. A character walks while the pointer is on it. On the left are the folders you used before, and below them your agent and the settings. New characters and changes appear by themselves, also those an agent makes meanwhile. The yellow sign at the upper left of an open character leads back. You can also drop a folder on the window, or a finished `.bonekit` file.
 
 **The first start.** The program is not signed, so the system asks once:
 
@@ -244,6 +244,20 @@ The one that was opened last comes first, with a brighter edge. On the left are 
 | Dragging the line above the timeline | More room for the movement or for the character |
 
 The editor looks at the files all the time. Save the drawing or `character.toml` in another program and the stage shows it a moment later; nothing has to be started again. Mistakes are counted at the top, with a red dot, and shown with their lines on the stage. The last good result stays in view.
+
+### Settings
+
+Press *Settings* at the lower left of the first screen, or Cmd+, on a Mac and Ctrl+, elsewhere. While a character is open they are also in the list at its name. Everything counts at once and is remembered. Escape leads back.
+
+| Page | What is there |
+|---|---|
+| Agents | The agents on this computer, each with a button that connects it. The one in use shows whether it answers, its model and its program, and can be checked and disconnected. Below: a program of your own, whether commands are refused or asked about, the conversations that are remembered, and how to install the agents that you do not have |
+| Editor | The size of everything in the window, how much moves by itself, the stage, the pictures of the clips, the chat, and the pointers of your agent |
+| Files | The folders on the first screen, and the characters that every save builds into a game. Removing one from a list deletes no file |
+| Shortcuts | All keys |
+| About | The version, and where `bonekit` and the settings lie |
+
+**Connecting an agent.** The editor finds what is installed and shows it within a moment. *Connect* says where your words go, then starts the agent without a message and shows whether it answers. If it is not signed in, that stands there. Only the agent in use gets your words, and after *Disconnect* none does until you connect one again.
 
 ### Setting the joints
 
@@ -337,9 +351,9 @@ An agent is a program with an AI that works for you, on your own account with it
 |---|---|
 | Claude Code, Codex | One more program each, because they do not speak the [Agent Client Protocol](https://agentclientprotocol.com) themselves: `npm install -g @agentclientprotocol/claude-agent-acp` or `npm install -g @agentclientprotocol/codex-acp`. If it is missing, the panel shows the line, with a button that copies it |
 | opencode, Gemini CLI, Antigravity, GitHub Copilot, Cursor, goose | Nothing else |
-| Any other that speaks the protocol, version 1 | Press the name at the top of the panel, then *Choose a program*, and write the line that starts it |
+| Any other that speaks the protocol, version 1 | *Choose a program* in the [settings](#settings) or in the list at the name at the top of the panel. Write the line that starts it |
 
-Claude Code, opencode and Codex have been tried. The others are started as the official list of the protocol says. Sign in to your agent in a terminal first. With more than one, press the name at the top of the panel and choose; the editor remembers it.
+Claude Code, opencode and Codex have been tried. The others are started as the official list of the protocol says. Sign in to your agent in a terminal first. With more than one, connect yours in the [settings](#settings), or press the name at the top of the panel and choose; the editor remembers it.
 
 | In the panel | |
 |---|---|
@@ -357,7 +371,7 @@ Claude Code, opencode and Codex have been tried. The others are started as the o
 - Only what the agent has really written or looked at is shown. The parts are drawn after the file is written, in three seconds at most, because the editor does not see them earlier.
 - The files count at once. Press anything on the stage, in the lists, in the timeline or among the numbers, and what is true stands there at once.
 - The blue marks that stay say what has changed. The colours of the pointers have no meaning.
-- *Agent at work* under the eye at the upper right of the stage switches it off, and the editor remembers that. Where your system is set to less motion, it is off until you switch it on. On Linux the editor finds that setting only if it stands in the `settings.ini` of GTK.
+- *Agent at work* under the eye at the upper right of the stage switches it off, and the editor remembers that. Where your system or the [settings](#settings) ask for less motion, it is off until you switch it on. On Linux the editor finds that setting only if it stands in the `settings.ini` of GTK.
 
 **A picture.** Drop it on the window, paste it, or press the small picture below the field. "I want to make this character" with a sketch works on the start screen too. Up to four go along with one message. PNG, JPEG and WebP are read; save a photo in HEIC as JPEG first.
 

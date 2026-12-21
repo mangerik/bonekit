@@ -1,4 +1,5 @@
-//! The start screen: the characters of a folder with their pictures, and the folders that were used before.
+//! The start screen: a field in which a new character is asked for, the characters of a folder, each on a small stage of
+//! its own, and at the left the folders that were used before, the agent and the way to the settings.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -7,8 +8,8 @@ use std::time::{Duration, Instant, SystemTime};
 use bonekit_play::Character;
 use eframe::egui::text::{LayoutJob, TextWrapping};
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, Rect, ScrollArea, Sense, Stroke, StrokeKind, Ui,
-    UiBuilder, pos2, vec2,
+    self, Align2, Color32, CornerRadius, Rect, ScrollArea, Sense, Stroke, StrokeKind, TextureId,
+    Ui, UiBuilder, pos2, vec2,
 };
 
 use crate::attach::CHIP;
@@ -17,24 +18,24 @@ use crate::clips;
 use crate::film::STRIP;
 use crate::icons::icon;
 use crate::look::{
-    self, BOLD, BRIGHT, EDGE, HIT, HOVER, LINE, MEDIUM, MUTED, PANEL, RAISED, SHEET, SIZE, SMALL,
-    SOFT, TEXT, WELL, Weight,
+    self, BOLD, BRIGHT, EDGE, FAINT, HIT, MEDIUM, MUTED, PANEL, RAISED, SIZE, SMALL, SOFT, TEXT,
+    TITLE, WELL, Weight,
 };
-use crate::paint::{Canvas, Painter};
+use crate::paint::{Atlas, Canvas, Painter, View};
+use crate::playback::Playback;
 use crate::settings;
 
 /// As wide as the left column beside a character.
-const SIDE: [f32; 2] = [240.0, 200.0];
+pub const SIDE: [f32; 2] = [240.0, 200.0];
 const LOOK_AGAIN: Duration = Duration::from_millis(1000);
-/// Px of a picture on a card, at most, and between two cards.
+/// Px of a stage, at most, and between two of them, across and down.
 const CARD: f32 = 250.0;
-const BETWEEN: f32 = 14.0;
-/// The two titles of this screen, and nothing else in the editor is written so large.
-const TITLE: f32 = 17.0;
-/// How high the box for a new character is.
-const BOX: f32 = 208.0;
-/// Below the picture.
-const WORDS: f32 = 92.0;
+const BETWEEN: [f32; 2] = [20.0, 28.0];
+/// Below the stage.
+const WORDS: f32 = 66.0;
+/// Who the new character is stands in larger letters than everything around it.
+const SAID: f32 = 16.0;
+const PAD: f32 = 16.0;
 
 /// When the files of a character were last written, and how long they are together.
 type Stamp = Option<(SystemTime, u64)>;
@@ -45,6 +46,7 @@ struct Found {
     stamp: Stamp,
     character: Result<Character, usize>,
     about: String,
+    wall: Color32,
 }
 
 /// What a card shows. Its picture is painted once, large enough for every size of the window.
@@ -58,6 +60,18 @@ struct Card {
     /// Bones and moves, or how many mistakes keep it from being built.
     counts: Option<Result<[usize; 2], usize>>,
     picture: Option<Canvas>,
+    /// To let it move while the pointer is on it.
+    character: Option<(Character, Atlas)>,
+    wall: Color32,
+}
+
+/// The character under the pointer, which moves.
+struct Live {
+    path: PathBuf,
+    stamp: Stamp,
+    play: Playback,
+    view: View,
+    canvas: Canvas,
 }
 
 pub struct Start {
@@ -72,6 +86,7 @@ pub struct Start {
     /// Characters that were opened before, the last one first.
     recent: Vec<PathBuf>,
     cards: Vec<Card>,
+    live: Option<Live>,
     looked: Option<Instant>,
     jobs: Sender<(PathBuf, Stamp)>,
     found: Receiver<Found>,
@@ -84,6 +99,7 @@ pub enum Pressed {
     Ask,
     /// A new character: its name, the words for the agent, and whether it is a mascot.
     Make(String, String, bool),
+    Settings,
 }
 
 /// Whether a folder is one for characters and none itself. It may still be empty.
@@ -169,6 +185,38 @@ fn ago(since: SystemTime) -> String {
     }
 }
 
+/// The wall behind a character, in a quiet colour that lies opposite to its own ones, so that it stands out from it.
+fn wall(c: &Character) -> Color32 {
+    const LIGHT: f32 = 66.0;
+    const COLOR: f32 = 20.0;
+    let frame = c.frame(&c.pose(c.clip("idle").unwrap_or(0), 0.0), None);
+    let [wide, high] = [c.file.head.atlas.width, c.file.head.atlas.height].map(|n| n as usize);
+    let (mut sum, mut all) = ([0.0; 3], 0.0);
+    for corners in frame.indices.as_chunks::<3>().0 {
+        let [a, b, c_] = corners.map(|i| frame.vertices[i as usize]);
+        let side = |v: bonekit_play::Vertex| [v.at[0] - a.at[0], v.at[1] - a.at[1]];
+        let ([bx, by], [cx, cy]) = (side(b), side(c_));
+        let size = (bx * cy - by * cx).abs();
+        let place = |axis: usize, all: usize| {
+            let middle = (a.uv[axis] + b.uv[axis] + c_.uv[axis]) / 3.0;
+            ((middle * all as f32) as usize).min(all - 1)
+        };
+        let at = 4 * (place(1, high) * wide + place(0, wide));
+        let color = [0, 1, 2, 3].map(|i| f32::from(c.colors[at + i]));
+        let part = size * color[3];
+        (0..3).for_each(|i| sum[i] += part * color[i]);
+        all += part;
+    }
+    let mean = sum.map(|n| n / f32::max(all, 1.0));
+    let grey = mean.iter().sum::<f32>() / 3.0;
+    let away = mean.map(|n| n - grey);
+    let most = away.iter().fold(0.0, |a: f32, n| a.max(n.abs()));
+    // What has hardly a colour itself gets hardly any.
+    let much = COLOR / most.max(COLOR);
+    let [r, g, b] = away.map(|n| (LIGHT - n * much) as u8);
+    Color32::from_rgb(r, g, b)
+}
+
 fn find(path: PathBuf, stamp: Stamp) -> Found {
     let name = name_of(&path);
     let bytes = match path.is_dir() {
@@ -181,6 +229,7 @@ fn find(path: PathBuf, stamp: Stamp) -> Found {
     let text = std::fs::read_to_string(path.join("character.toml")).unwrap_or_default();
     Found {
         about: about(&text, &name),
+        wall: character.as_ref().map_or(RAISED, wall),
         path,
         stamp,
         character,
@@ -210,6 +259,7 @@ impl Start {
             trouble: None,
             recent,
             cards: vec![],
+            live: None,
             looked: None,
             jobs,
             found,
@@ -222,7 +272,7 @@ impl Start {
     }
 
     /// The folders of the characters that were opened before, and the one in view.
-    fn folders(&self) -> Vec<PathBuf> {
+    pub fn folders(&self) -> Vec<PathBuf> {
         let mut out: Vec<PathBuf> = vec![];
         let own = self.recent.iter().filter_map(|p| p.parent());
         let all = self.folder.as_deref().into_iter().chain(own);
@@ -245,7 +295,22 @@ impl Start {
         let whole = folder.canonicalize().unwrap_or_else(|_| folder.into());
         self.folder = Some(whole);
         self.cards.clear();
+        self.live = None;
         self.looked = None;
+    }
+
+    /// Takes a folder out of the list. What is in it stays as it is.
+    pub fn forget(&mut self, folder: &Path) {
+        self.recent.retain(|p| p.parent() != Some(folder));
+        settings::set_recent(&self.recent);
+        if self.folder.as_deref() == Some(folder) {
+            self.folder = None;
+            self.cards.clear();
+            self.live = None;
+            if let Some(next) = self.folders().first().cloned() {
+                self.show(&next);
+            }
+        }
     }
 
     /// Takes a character that was opened to the front of the list.
@@ -290,6 +355,8 @@ impl Start {
                         about: String::new(),
                         counts: None,
                         picture: None,
+                        character: None,
+                        wall: RAISED,
                     },
                 };
                 if card.stamp != now || card.counts.is_none() && !card.waiting {
@@ -317,263 +384,203 @@ impl Start {
             };
             card.waiting = false;
             card.about = found.about;
-            match &found.character {
+            match found.character {
                 Ok(c) => {
                     let side = (CARD * zoom).round() as u32;
-                    let atlas = painter.atlas(c);
+                    let atlas = painter.atlas(&c);
                     let clip = c.clip("idle").unwrap_or(0);
-                    card.picture = Some(clips::portrait(painter, &atlas, c, clip, [side; 2]));
+                    card.picture = Some(clips::portrait(painter, &atlas, &c, clip, [side; 2]));
                     card.counts = Some(Ok([c.parents.len(), c.clips.len()]));
+                    card.wall = found.wall;
+                    card.character = Some((c, atlas));
                 }
                 // The last good picture stays.
-                Err(n) => card.counts = Some(Err(*n)),
+                Err(n) => card.counts = Some(Err(n)),
             }
         }
     }
 
+    /// `calm` if nothing should move, not even under the pointer.
     pub fn ui(
         &mut self,
         ui: &mut Ui,
         whole: Rect,
         painter: &Painter,
         chat: &mut Chat,
+        calm: bool,
     ) -> Option<Pressed> {
         self.refresh(painter, ui.pixels_per_point());
         ui.ctx().request_repaint_after(LOOK_AGAIN);
         let wide = SIDE[usize::from(whole.width() < 1240.0)];
         let side = whole.with_max_x(whole.left() + wide);
-        let main = whole.with_min_x(side.right() + 1.0);
+        let main = whole.with_min_x(side.right());
         ui.painter().rect_filled(side, 0.0, PANEL);
         ui.painter().rect_filled(main, 0.0, WELL);
-        look::hair_down(ui.painter(), side.right(), whole.y_range(), LINE);
         let asked = self.side(ui, side, chat);
-        self.page(ui, main, chat).or(asked)
+        self.page(ui, main, painter, chat, calm).or(asked)
     }
 
-    /// The folders that were used before.
+    /// The folders that were used before, and at the lower end the agent and the settings.
     fn side(&mut self, ui: &mut Ui, r: Rect, chat: &Chat) -> Option<Pressed> {
+        let mut pressed = None;
         let p = ui.painter().with_clip_rect(r);
-        let sign = Rect::from_min_size(r.min + vec2(12.0, 10.5), vec2(22.0, 22.0));
+        let sign = Rect::from_min_size(r.min + vec2(14.0, 14.0), vec2(24.0, 24.0));
         look::sign(&p, sign);
-        let at = pos2(sign.right() + 9.0, sign.center().y);
-        look::text(&p, at, Align2::LEFT_CENTER, "Bonekit", BOLD, SIZE, BRIGHT);
-        look::hair_across(&p, r.x_range(), r.top() + 43.0, LINE);
-        let version = format!("bonekit {}", env!("CARGO_PKG_VERSION"));
-        let at = r.left_bottom() + vec2(14.0, -14.0);
-        look::text(&p, at, Align2::LEFT_BOTTOM, &version, TEXT, SMALL, MUTED);
-        if let Some(agent) = chat.agent() {
-            let font = look::font(TEXT, SMALL);
-            let text = "It starts when you write to it, in the folder of the character.";
-            let text = p.layout(text.into(), font, MUTED, r.width() - 36.0);
-            let high = text.size().y + 36.0;
-            let low = r.left_bottom() + vec2(8.0, -38.0);
-            let card = Rect::from_min_size(low - vec2(0.0, high), vec2(r.width() - 16.0, high));
-            p.rect_filled(card, 10.0, RAISED);
-            p.circle_filled(card.min + vec2(13.0, 17.0), 3.0, look::GOOD);
-            let says = format!("{} is here", agent.name);
-            let at = card.min + vec2(24.0, 17.0);
-            look::text(&p, at, Align2::LEFT_CENTER, &says, MEDIUM, SIZE, BRIGHT);
-            p.galley(card.min + vec2(10.0, 27.0), text, MUTED);
+        let at = pos2(sign.right() + 10.0, sign.center().y);
+        look::text(&p, at, Align2::LEFT_CENTER, "Bonekit", BOLD, 14.0, BRIGHT);
+        let row = |y: f32| {
+            let size = vec2(r.width() - 16.0, look::ROW + 2.0);
+            Rect::from_min_size(pos2(r.left() + 8.0, y), size)
+        };
+        let y = r.top() + 72.0;
+        let at = pos2(r.left() + 18.0, y);
+        look::text(&p, at, Align2::LEFT_CENTER, "Folders", MEDIUM, SMALL, MUTED);
+        let plus = Rect::from_center_size(pos2(r.right() - 22.0, y), vec2(28.0, 28.0));
+        let keys = look::keys("Ctrl+O");
+        if look::tool(ui, plus, "plus", "Open a folder", &keys, None).clicked() {
+            pressed = Some(Pressed::Ask);
         }
-        let folders = self.folders();
-        if folders.is_empty() {
-            return None;
-        }
-        let mut y = r.top() + 62.0;
-        let at = pos2(r.left() + look::RIM, y);
-        look::text(&p, at, Align2::LEFT_CENTER, "Folders", BOLD, SIZE, BRIGHT);
-        y += 18.0;
-        let size = vec2(r.width() - 12.0, look::ROW);
-        let row = |y: f32| Rect::from_min_size(pos2(r.left() + 6.0, y), size);
+        let low = r.bottom() - 12.0 - 2.0 * (look::ROW + 4.0);
         let mut wanted = None;
-        for folder in folders {
-            let place = row(y);
-            let on = self.folder.as_ref() == Some(&folder);
-            let name = short(&folder);
-            let response = look::press(ui, place, &name, Some(on));
-            if on || response.hovered() {
-                p.rect_filled(place, 6.0, HOVER);
+        for (i, folder) in self.folders().into_iter().enumerate() {
+            let place = row(y + 18.0 + i as f32 * (look::ROW + 4.0));
+            if place.bottom() > low {
+                break;
             }
+            let on = self.folder.as_ref() == Some(&folder);
             let picture = if on { "folder-open" } else { "folder" };
-            icon(
-                &p,
-                place.left_center() + vec2(17.0, 0.0),
-                picture,
-                14.0,
-                MUTED,
-            );
-            let (weight, color) = if on { (MEDIUM, BRIGHT) } else { (TEXT, SOFT) };
-            let font = look::font(weight, SIZE);
-            let mut job = LayoutJob::simple_singleline(name, font, color);
-            job.wrap = TextWrapping::truncate_at_width(place.width() - 41.0);
-            let text = p.layout_job(job);
-            let at = pos2(place.left() + 33.0, place.center().y - text.size().y / 2.0);
-            p.galley(at, text, color);
-            look::focus(&p, &response, place, 6.0);
+            let response = look::entry(ui, place, picture, &short(&folder), "", on);
             let whole = folder.display().to_string();
             if response.on_hover_text(whole).clicked() {
                 wanted = Some(folder);
             }
-            y += look::ROW;
         }
         if let Some(folder) = wanted {
             self.show(&folder);
         }
-        let place = row(y);
-        let response = look::press(ui, place, "Open a folder", None);
-        if response.hovered() {
-            p.rect_filled(place, 6.0, HOVER);
+        let place = row(low);
+        let (name, state) = match (chat.agent(), chat.was_told()) {
+            (Some(agent), true) => (agent.name.clone(), "In use"),
+            (Some(agent), false) => (agent.name.clone(), "Connect"),
+            (None, _) if chat.found.agents.is_empty() => ("No agent yet".into(), "Connect"),
+            (None, _) => ("No agent yet".into(), "Choose"),
+        };
+        if look::entry(ui, place, "bot", &name, state, false).clicked() {
+            pressed = Some(Pressed::Settings);
         }
-        icon(
-            &p,
-            place.left_center() + vec2(17.0, 0.0),
-            "plus",
-            14.0,
-            MUTED,
-        );
-        let at = place.left_center() + vec2(33.0, 0.0);
-        look::text(
-            &p,
-            at,
-            Align2::LEFT_CENTER,
-            "Open a folder",
-            TEXT,
-            SIZE,
-            SOFT,
-        );
-        look::focus(&p, &response, place, 6.0);
-        let keys = look::keys("Ctrl+O");
-        response
-            .on_hover_text(keys)
-            .clicked()
-            .then_some(Pressed::Ask)
+        let keys = look::keys("Ctrl+,");
+        let place = row(low + look::ROW + 4.0);
+        if look::entry(ui, place, "settings", "Settings", &keys, false).clicked() {
+            pressed = Some(Pressed::Settings);
+        }
+        pressed
     }
 
-    /// The box for a new character, and below it the characters that are there.
-    fn page(&mut self, ui: &mut Ui, r: Rect, chat: &mut Chat) -> Option<Pressed> {
+    /// The field for a new character, and below it the characters that are there.
+    fn page(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        painter: &Painter,
+        chat: &mut Chat,
+        calm: bool,
+    ) -> Option<Pressed> {
         let mut pressed = None;
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("characters"));
         inside.shrink_clip_rect(r);
-        let rim = if r.width() > 900.0 { 48.0 } else { 24.0 };
+        let rim = if r.width() > 900.0 { 40.0 } else { 24.0 };
         let wide = r.width() - 2.0 * rim;
         // As many columns as there is room for, never larger than a card may be.
-        let columns = ((wide + BETWEEN) / (CARD + BETWEEN)).ceil().max(1.0);
-        let size = ((wide + BETWEEN) / columns - BETWEEN).min(CARD);
+        let columns = ((wide + BETWEEN[0]) / (CARD + BETWEEN[0])).ceil().max(1.0);
+        let size = ((wide + BETWEEN[0]) / columns - BETWEEN[0]).min(CARD);
         let columns = columns as usize;
         let area = ScrollArea::vertical().auto_shrink(false);
         area.show(&mut inside, |ui| {
-            let rows = self.cards.len().div_ceil(columns);
-            let top = 86.0 + BOX;
-            let high = top + 92.0 + (size + WORDS + BETWEEN) * rows as f32 + 24.0;
-            let (whole, _) = ui.allocate_exact_size(vec2(r.width(), high), Sense::hover());
-            let left = whole.left() + rim;
-            let across = columns as f32 * (size + BETWEEN) - BETWEEN;
-            let place = Rect::from_min_size(
-                pos2(left, whole.top() + 28.0),
-                vec2(across.max(wide.min(900.0)), 58.0 + BOX),
-            );
-            pressed = self.make(ui, place, chat);
-            let below = whole.with_min_y(whole.top() + top);
-            pressed = pressed.take().or(self.grid(ui, below, left, size, columns));
+            let high = self.high(ui, wide, chat);
+            let rows = self.cards.len().div_ceil(columns).max(1) as f32;
+            let top = rim + high + 40.0;
+            let all = top + 44.0 + (size + WORDS + BETWEEN[1]) * rows;
+            let (whole, _) = ui.allocate_exact_size(vec2(r.width(), all), Sense::hover());
+            let field = Rect::from_min_size(whole.min + vec2(rim, rim), vec2(wide, high));
+            pressed = self.make(ui, field, chat);
+            let below = Rect::from_min_max(whole.min + vec2(rim, top), whole.max - vec2(rim, 0.0));
+            pressed = pressed
+                .take()
+                .or(self.grid(ui, below, size, columns, painter, calm));
         });
+        if chat.menu {
+            // Over the characters, which are painted after the field.
+            chat.list(&mut inside, r, None);
+        }
         pressed
+    }
+
+    /// How high the field for a new character is: it grows with what is written, and with what goes along.
+    fn high(&self, ui: &Ui, wide: f32, chat: &Chat) -> f32 {
+        if chat.agent().is_none() {
+            return 104.0;
+        }
+        let font = look::font(TEXT, SAID);
+        let line = ui.fonts_mut(|f| f.row_height(&font));
+        let text = ui
+            .painter()
+            .layout(self.words.clone(), font, BRIGHT, wide - 2.0 * PAD);
+        let words = text.size().y.clamp(2.0 * line, 6.0 * line);
+        PAD + words + chips(chat) + 14.0 + look::BUTTON + 12.0
     }
 
     /// Saying who it is makes a character.
     fn make(&mut self, ui: &mut Ui, r: Rect, chat: &mut Chat) -> Option<Pressed> {
         let p = ui.painter().clone();
-        let at = r.min + vec2(0.0, 18.0);
-        let title = "Make a character";
-        let end = look::text(&p, at, Align2::LEFT_CENTER, title, BOLD, TITLE, BRIGHT);
-        let kinds = ["For a game", "A mascot"];
-        let size = vec2(look::choices_width(&p, &kinds, false), look::BUTTON);
-        let place = Rect::from_min_size(pos2(end.right() + 16.0, at.y - size.y / 2.0), size);
-        let on = usize::from(self.mascot);
-        if let Some(kind) = look::choices(ui, place, &kinds, &[], &[], on) {
-            self.mascot = kind == 1;
+        p.rect_filled(r, 12.0, RAISED);
+        if chat.agent().is_none() {
+            p.rect_stroke(r, 12.0, Stroke::new(1.0, EDGE), StrokeKind::Inside);
+            return no_agent(ui, r, chat);
         }
-        let at = r.min + vec2(0.0, 42.0);
-        let lead = "Say who it is. Add a sketch for the look, or a film for a move. Your agent draws it and makes it move.";
-        look::text(&p, at, Align2::LEFT_CENTER, lead, TEXT, SIZE, SOFT);
-        let card = r
-            .with_min_y(r.top() + 62.0)
-            .with_max_y(r.top() + 62.0 + BOX);
-        p.rect_filled(card, 12.0, RAISED);
-        let how = if r.width() > 760.0 { 300.0 } else { 0.0 };
-        let inner = card.with_max_x(card.right() - how);
-        if how > 0.0 {
-            what_happens_next(&p, card.with_min_x(inner.right()), self.mascot);
+        let inner = Rect::from_min_max(r.min + vec2(PAD, PAD), r.max - vec2(12.0, 12.0));
+        let bar = inner
+            .with_min_y(inner.bottom() - look::BUTTON)
+            .with_min_x(r.left() + 12.0);
+        let extra = chips(chat);
+        let field = inner
+            .with_max_y(bar.top() - 14.0 - extra)
+            .with_max_x(r.right() - PAD);
+        let typed = self.words_for_it(ui, field);
+        let edge = if typed { FAINT } else { EDGE };
+        p.rect_stroke(r, 12.0, Stroke::new(1.0, edge), StrokeKind::Inside);
+        if extra > 0.0 {
+            let row = field
+                .with_min_y(bar.top() - extra)
+                .with_max_y(bar.top() - 12.0);
+            // Pictures stand at the left, and a film beside them.
+            let film = chat.film.is_some();
+            let right = if film {
+                row.right() - 360.0
+            } else {
+                row.right()
+            };
+            let names = !film || chat.attached.len() < 3;
+            chat.chips(ui, row.with_max_x(right - 12.0), names);
+            chat.strip(ui, row.with_min_x(right.max(row.left())));
         }
-        p.rect_stroke(card, 12.0, Stroke::new(1.0, EDGE), StrokeKind::Inside);
-        let inner = inner.shrink2(vec2(14.0, 12.0));
-        let bar = inner.with_min_y(inner.bottom() - look::BUTTON);
-        // Pictures stand at the left, and a film beside them.
-        let chips = match (chat.attached.is_empty(), chat.film.is_none()) {
-            (true, true) => 0.0,
-            (_, true) => CHIP + 12.0,
-            _ => STRIP + 8.0,
-        };
-        let field = inner.with_max_y(bar.top() - 10.0 - chips);
-        let mut pressed = None;
-        if chat.agent().is_some() {
-            self.words_for_it(ui, field);
-            if chips > 0.0 {
-                let row = bar
-                    .with_min_y(bar.top() - chips)
-                    .with_max_y(bar.top() - 12.0);
-                let film = chat.film.is_some();
-                let right = if film {
-                    row.right() - 360.0
-                } else {
-                    row.right()
-                };
-                chat.chips(
-                    ui,
-                    row.with_max_x(right - 12.0),
-                    !film || chat.attached.len() < 3,
-                );
-                chat.strip(ui, row.with_min_x(right.max(row.left())));
-            }
-            pressed = self.make_it(ui, bar, chat);
-        } else {
-            // The name of the agent at the right is all that stands in the bar.
-            let field = inner;
-            let mut page = ui.new_child(UiBuilder::new().max_rect(field).id_salt("no agent"));
-            page.shrink_clip_rect(field);
-            page.spacing_mut().item_spacing = vec2(0.0, 0.0);
-            ScrollArea::vertical()
-                .auto_shrink(false)
-                .show(&mut page, |ui| chat.nothing_said(ui));
-        }
-        let free = if chat.agent().is_some() { 104.0 } else { 0.0 };
-        // Its right end stands beside the button, as wide as it was painted last.
-        let right = bar.right() - free;
-        let wide = Some(chat.button.width())
-            .filter(|w| *w > 0.0)
-            .unwrap_or(150.0);
-        let at = pos2(right - wide, bar.center().y);
-        chat.who(ui, at, right);
-        if chat.menu {
-            // Upwards there is more room than below.
-            chat.list(ui, r.with_max_x(right), None);
-        }
-        pressed
+        self.make_it(ui, bar, chat)
     }
 
-    fn words_for_it(&mut self, ui: &mut Ui, r: Rect) {
+    /// Whether somebody types in it.
+    fn words_for_it(&mut self, ui: &mut Ui, r: Rect) -> bool {
         let name = "Who is it?";
-        let font = look::font(TEXT, SIZE);
+        let font = look::font(TEXT, SAID);
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("words"));
         inside.shrink_clip_rect(r);
         let edit = ScrollArea::vertical()
             .auto_shrink(false)
             .show(&mut inside, |ui| {
                 let edit = egui::TextEdit::multiline(&mut self.words)
-                    .font(font)
+                    .font(font.clone())
                     .text_color(BRIGHT)
                     .frame(egui::Frame::NONE)
                     .desired_width(r.width())
-                    .desired_rows(4);
+                    .desired_rows(2);
                 ui.add(edit)
             });
         let role = egui::Role::TextInput;
@@ -582,41 +589,51 @@ impl Start {
         if self.words.is_empty() {
             let hint = match self.mascot {
                 true => {
-                    "A cheerful teapot for our tea shop. It waves, pours a cup and takes a bow."
+                    "Describe a mascot: a cheerful teapot for our tea shop that waves, pours a cup and takes a bow"
                 }
                 false => {
-                    "A small owl courier with a satchel and a scarf that trails behind. It walks, runs, jumps and pecks."
+                    "Describe a character: a small owl courier with a satchel and a scarf that trails behind"
                 }
             };
-            let text = ui
-                .painter()
-                .layout(hint.into(), look::font(TEXT, SIZE), MUTED, r.width());
+            let text = ui.painter().layout(hint.into(), font, MUTED, r.width());
             ui.painter().with_clip_rect(r).galley(r.min, text, MUTED);
         }
+        edit.inner.has_focus()
     }
 
-    /// The name, which is also that of the folder, and the button.
+    /// What kind it is, what goes along, its name, which is also that of the folder, the agent, and the button.
     fn make_it(&mut self, ui: &mut Ui, bar: Rect, chat: &mut Chat) -> Option<Pressed> {
         let p = ui.painter().clone();
-        let add = Rect::from_min_size(
-            bar.min,
-            vec2(look::button_width(&p, "Picture", true), look::BUTTON),
-        );
-        if look::button(ui, add, Some("image"), "Picture", Weight::Ghost).clicked() {
+        let kinds = ["For a game", "A mascot"];
+        let size = vec2(look::choices_width(&p, &kinds, false), look::BUTTON);
+        let place = Rect::from_min_size(bar.min, size);
+        let on = usize::from(self.mascot);
+        if let Some(kind) = look::choices(ui, place, &kinds, &[], &[], on) {
+            self.mascot = kind == 1;
+        }
+        let square = |x: f32| Rect::from_min_size(pos2(x, bar.top()), vec2(28.0, 28.0));
+        let add = square(place.right() + 8.0);
+        if look::tool(ui, add, "image", "Add a picture", "", None).clicked() {
             chat.ask_for_pictures(ui.ctx());
         }
-        let size = vec2(look::button_width(&p, "Film", true), look::BUTTON);
-        let add = Rect::from_min_size(add.right_top() + vec2(6.0, 0.0), size);
-        if look::button(ui, add, Some("film"), "Film", Weight::Ghost).clicked() {
+        let add = square(add.right() + 2.0);
+        if look::tool(ui, add, "film", "Add a film", "", None).clicked() {
             chat.ask_for_a_film(ui.ctx());
         }
-        let at = add.right_center() + vec2(18.0, 0.0);
-        let end = look::text(&p, at, Align2::LEFT_CENTER, "Name", TEXT, SIZE, SOFT);
+        let wide = look::button_width(&p, "Make it", true);
+        let button =
+            Rect::from_min_size(bar.right_top() - vec2(wide, 0.0), vec2(wide, look::BUTTON));
+        // The right end of the agent stands beside the button, and it is as wide as it was painted last.
+        let right = button.left() - 8.0;
+        let agent = Some(chat.button.width()).filter(|w| *w > 0.0);
+        let agent = pos2(right - agent.unwrap_or(150.0), bar.center().y);
+        let at = add.right_center() + vec2(12.0, 0.0);
+        let end = look::text(&p, at, Align2::LEFT_CENTER, "Name", TEXT, SIZE, MUTED);
         // It gives way to the name of the agent.
-        let room = bar.right() - 104.0 - chat.button.width() - 12.0 - end.right() - 10.0;
-        let size = vec2(room.clamp(70.0, 130.0), look::BUTTON);
-        let r = Rect::from_min_size(pos2(end.right() + 10.0, bar.top()), size);
-        p.rect_filled(r, 6.0, look::CHOSEN.gamma_multiply(0.7));
+        let room = agent.x - 12.0 - end.right() - 8.0;
+        let size = vec2(room.clamp(70.0, 150.0), look::BUTTON);
+        let r = Rect::from_min_size(pos2(end.right() + 8.0, bar.top()), size);
+        p.rect_filled(r, 6.0, look::HOVER);
         let free = self.free_name();
         let edit = egui::TextEdit::singleline(&mut self.name)
             .font(look::font(TEXT, SIZE))
@@ -631,6 +648,7 @@ impl Start {
             let at = r.left_center() + vec2(8.0, 0.0);
             look::text(&p, at, Align2::LEFT_CENTER, &free, TEXT, SIZE, MUTED);
         }
+        chat.who(ui, agent, right);
         let name = if self.name.is_empty() {
             free
         } else {
@@ -641,20 +659,19 @@ impl Start {
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
         let taken = self.folder.as_ref().is_some_and(|f| f.join(&name).exists());
         let trouble = match (fits, taken) {
-            (false, _) => Some("Letters, digits, _ and - only".into()),
-            (_, true) => Some("This name is taken".into()),
+            (false, _) => Some("The name takes letters, digits, _ and - only".into()),
+            (_, true) => Some(format!("There is a {name} in this folder already")),
             _ => self.trouble.clone().or(chat.trouble.clone()),
         };
         if let Some(trouble) = &trouble {
-            let at = pos2(r.right() + 10.0, bar.center().y);
-            look::text(&p, at, Align2::LEFT_CENTER, trouble, TEXT, SMALL, HIT);
+            // Below the field, where there is always room for it.
+            let at = pos2(bar.left() + 4.0, bar.bottom() + 28.0);
+            look::text(&p, at, Align2::LEFT_CENTER, trouble, TEXT, SIZE, HIT);
         }
-        let wide = look::button_width(&p, "Make it", true);
-        let r = Rect::from_min_size(bar.right_top() - vec2(wide, 0.0), vec2(wide, look::BUTTON));
         let read = chat.pictures().is_some();
         let ready = !self.words.trim().is_empty() && fits && !taken && read;
         let weight = if ready { Weight::Solid } else { Weight::Ghost };
-        let response = look::button(ui, r, Some("arrow-right"), "Make it", weight);
+        let response = look::button(ui, button, Some("arrow-up"), "Make it", weight);
         (response.clicked() && ready)
             .then(|| Pressed::Make(name, self.words.trim().into(), self.mascot))
     }
@@ -672,198 +689,225 @@ impl Start {
 
     /// The characters.
     fn grid(
-        &self,
+        &mut self,
         ui: &mut Ui,
         whole: Rect,
-        left: f32,
         size: f32,
         columns: usize,
+        painter: &Painter,
+        calm: bool,
     ) -> Option<Pressed> {
         let p = ui.painter().clone();
         let Some(folder) = &self.folder else {
-            return welcome(ui, whole.min + vec2(left - whole.left(), 40.0));
+            return welcome(ui, whole);
         };
         let mut pressed = None;
-        let at = pos2(left, whole.top() + 50.0);
-        let end = look::text(
-            &p,
-            at,
-            Align2::LEFT_CENTER,
-            "Characters",
-            BOLD,
-            TITLE,
-            BRIGHT,
-        );
-        let at = pos2(end.right() + 10.0, at.y + 1.0);
-        let says = short(folder);
-        let end = look::text(&p, at, Align2::LEFT_CENTER, &says, TEXT, SIZE, MUTED);
-        let right = left + columns as f32 * (size + BETWEEN) - BETWEEN;
-        if self.cards.len() > 1 && right - end.right() > 160.0 {
-            let at = pos2(right, at.y);
-            let says = "The last opened first";
-            look::text(&p, at, Align2::RIGHT_CENTER, says, TEXT, SIZE, MUTED);
-        }
-        if self.cards.is_empty() && self.looked.is_some() {
-            let at = pos2(left, whole.top() + 78.0);
-            let says = "There is no character in this folder yet.";
+        let at = whole.min + vec2(0.0, 12.0);
+        let title = short(folder);
+        let end = look::text(&p, at, Align2::LEFT_CENTER, &title, BOLD, TITLE, BRIGHT);
+        if !self.cards.is_empty() {
+            let at = pos2(end.right() + 10.0, at.y + 1.0);
+            let count = self.cards.len().to_string();
+            look::text(&p, at, Align2::LEFT_CENTER, &count, TEXT, SIZE, MUTED);
+        } else if self.looked.is_some() {
+            let at = whole.min + vec2(0.0, 40.0);
+            let says = "No character is in this folder yet. A new one appears here by itself.";
             look::text(&p, at, Align2::LEFT_TOP, says, TEXT, SIZE, SOFT);
         }
-        for (n, card) in self.cards.iter().enumerate() {
-            let (column, row) = ((n % columns) as f32, (n / columns) as f32);
-            let at = pos2(
-                left + column * (size + BETWEEN),
-                whole.top() + 78.0 + row * (size + WORDS + BETWEEN),
-            );
-            let place = Rect::from_min_size(at, vec2(size, size + WORDS));
-            let last = self.recent.first() == Some(&card.path);
-            if card.ui(ui, place, last) {
+        let Start { cards, live, .. } = self;
+        let mut under = false;
+        for (n, card) in cards.iter().enumerate() {
+            let step = vec2(size + BETWEEN[0], size + WORDS + BETWEEN[1]);
+            let step = vec2((n % columns) as f32, (n / columns) as f32) * step;
+            let place =
+                Rect::from_min_size(whole.min + vec2(0.0, 44.0) + step, vec2(size, size + WORDS));
+            let response = look::press(ui, place, &format!("Open {}", card.name), None);
+            if !ui.is_rect_visible(place) {
+                continue;
+            }
+            let moves = response.hovered() && !calm;
+            under |= moves;
+            let now = card.character.as_ref().filter(|_| moves);
+            let now = now.map(|(c, atlas)| card.moving(ui, live, painter, c, atlas));
+            card.ui(ui, place, &response, now);
+            if response.clicked() {
                 pressed = Some(Pressed::Character(card.path.clone()));
             }
+        }
+        if !under {
+            *live = None;
         }
         pressed
     }
 }
 
-fn what_happens_next(p: &egui::Painter, r: Rect, mascot: bool) {
-    look::hair_down(p, r.left(), (r.top() + 1.0)..=(r.bottom() - 1.0), LINE);
-    let at = r.min + vec2(16.0, 21.0);
-    let title = "What happens next";
-    look::text(p, at, Align2::LEFT_CENTER, title, BOLD, SIZE, BRIGHT);
-    let mut y = r.top() + 38.0;
-    for (picture, what, about) in [
-        (
-            "pen-tool",
-            "Your agent draws it",
-            "Parts as vector shapes, one file you can open anywhere.",
-        ),
-        (
-            "bone",
-            "It adds bones and moves",
-            match mascot {
-                true => "It idles, waves, cheers, and does what you name.",
-                false => "Idle, walk, run, jump, attack, and the ones you name.",
-            },
-        ),
-        (
-            "eye",
-            "You watch and correct",
-            "Every change is marked, and you can take it back.",
-        ),
-    ] {
-        icon(p, pos2(r.left() + 23.5, y + 9.0), picture, 15.0, MUTED);
-        let at = pos2(r.left() + 40.0, y + 9.0);
-        look::text(p, at, Align2::LEFT_CENTER, what, MEDIUM, SIZE, BRIGHT);
-        let text = p.layout(
-            about.into(),
-            look::font(TEXT, 12.0),
-            MUTED,
-            r.width() - 54.0,
-        );
-        let high = text.size().y;
-        p.galley(pos2(r.left() + 40.0, y + 18.0), text, MUTED);
-        y += 18.0 + high + 6.0;
+/// How much room the pictures and the film take that go along.
+fn chips(chat: &Chat) -> f32 {
+    match (chat.attached.is_empty(), chat.film.is_none()) {
+        (true, true) => 0.0,
+        (_, true) => CHIP + 12.0,
+        _ => STRIP + 8.0,
     }
 }
 
+/// What stands in the place of the field while there is nobody who could draw.
+fn no_agent(ui: &Ui, r: Rect, chat: &Chat) -> Option<Pressed> {
+    let p = ui.painter();
+    let (title, says, name) = match chat.found.agents.len() {
+        0 => (
+            "Make characters from words",
+            "Connect an AI agent of your own, and it draws what you describe. Everything else here works without one.",
+            "Connect an agent",
+        ),
+        _ => (
+            "Which agent should draw?",
+            "There is more than one on this computer. Your words go to the maker of the one you choose.",
+            "Choose an agent",
+        ),
+    };
+    let wide = look::button_width(p, name, false);
+    let at = r.right_center() - vec2(wide + 24.0, look::BUTTON / 2.0);
+    let button = Rect::from_min_size(at, vec2(wide, look::BUTTON));
+    let font = look::font(TEXT, SIZE);
+    let words = p.layout(says.into(), font, SOFT, button.left() - r.left() - 48.0);
+    let y = r.center().y - (28.0 + words.size().y) / 2.0;
+    let at = pos2(r.left() + 24.0, y + 9.0);
+    look::text(p, at, Align2::LEFT_CENTER, title, MEDIUM, SAID, BRIGHT);
+    p.galley(pos2(at.x, y + 28.0), words, SOFT);
+    let response = look::button(ui, button, None, name, Weight::Solid);
+    response.clicked().then_some(Pressed::Settings)
+}
+
 impl Card {
-    /// `last` is the one that was opened last.
-    fn ui(&self, ui: &Ui, r: Rect, last: bool) -> bool {
-        let response = look::press(ui, r, &format!("Open {}", self.name), None);
-        if !ui.is_rect_visible(r) {
-            return false;
+    /// The character walks, or does what else it can, for as long as the pointer is on it.
+    fn moving(
+        &self,
+        ui: &Ui,
+        live: &mut Option<Live>,
+        painter: &Painter,
+        c: &Character,
+        atlas: &Atlas,
+    ) -> TextureId {
+        if live
+            .as_ref()
+            .is_none_or(|l| l.path != self.path || l.stamp != self.stamp)
+        {
+            let idle = c.clip("idle").unwrap_or(0);
+            let size = [(CARD * ui.pixels_per_point()).round() as u32; 2];
+            let mut play = Playback::default();
+            play.choose(c.clip("walk").or(c.clip("wave")).unwrap_or(idle));
+            *live = Some(Live {
+                path: self.path.clone(),
+                stamp: self.stamp,
+                play,
+                // As large as in the picture that it takes the place of.
+                view: clips::scene(c, idle, size).1,
+                canvas: painter.canvas(size),
+            });
         }
+        let live = live.as_mut().expect("it was just made");
+        live.play
+            .pass(f64::from(ui.input(|i| i.stable_dt).min(0.1)));
+        let now = live.play.now(c);
+        let frame = c.frame(&now.pose, now.playing);
+        let clear = Some(eframe::wgpu::Color::TRANSPARENT);
+        painter.draw(&frame, atlas, &mut live.canvas, live.view, clear);
+        ui.ctx().request_repaint();
+        live.canvas.id
+    }
+
+    /// `now` is its picture while it moves.
+    fn ui(&self, ui: &Ui, r: Rect, response: &egui::Response, now: Option<TextureId>) {
+        const ROUND: u8 = 12;
         let p = ui.painter();
-        let light = if response.hovered() { RAISED } else { PANEL };
-        p.rect_filled(r, 10.0, light);
-        let film = r.with_max_y(r.top() + r.width());
-        let round = CornerRadius {
-            nw: 10,
-            ne: 10,
-            sw: 0,
-            se: 0,
-        };
-        p.rect_filled(film, round, SHEET);
-        if let Some(picture) = &self.picture {
-            p.image(picture.id, film, look::whole(), Color32::WHITE);
+        let stage = r.with_max_y(r.top() + r.width());
+        p.rect_filled(stage, f32::from(ROUND), self.wall);
+        let picture = now.or(self.picture.as_ref().map(|c| c.id));
+        if let Some(picture) = picture {
+            // The ground lies equally high on every stage, so that those of a row are one.
+            let ground = stage.with_min_y(stage.top() + (stage.height() * 0.8).round());
+            let round = CornerRadius {
+                nw: 0,
+                ne: 0,
+                sw: ROUND,
+                se: ROUND,
+            };
+            p.rect_filled(ground, round, Color32::from_black_alpha(52));
+            p.image(picture, stage, look::whole(), Color32::WHITE);
         }
-        // The one that was opened last stands first, and a brighter edge says so.
-        let edge = match last || response.hovered() {
-            true => Stroke::new(1.0, MUTED),
-            false => Stroke::new(1.0, EDGE),
-        };
-        p.rect_stroke(r, 10.0, edge, StrokeKind::Inside);
-        let left = r.left() + 12.0;
-        let y = film.bottom() + 18.0;
-        let mut right = r.right() - 12.0;
+        if response.hovered() {
+            let edge = Stroke::new(1.0, look::white(0.3));
+            p.rect_stroke(stage, f32::from(ROUND), edge, StrokeKind::Inside);
+        }
+        let y = stage.bottom() + 18.0;
+        let mut right = r.right();
         if let Some((changed, _)) = self.stamp {
-            let at = pos2(right, y);
-            let says = ago(changed);
+            let (at, says) = (pos2(right, y), ago(changed));
             right = look::text(p, at, Align2::RIGHT_CENTER, &says, TEXT, SMALL, MUTED).left();
         }
-        let inside = p.with_clip_rect(p.clip_rect().intersect(r.with_max_x(right - 6.0)));
-        let at = pos2(left, y);
-        look::text(
-            &inside,
-            at,
-            Align2::LEFT_CENTER,
-            &self.name,
-            BOLD,
-            SIZE,
-            BRIGHT,
+        let line = |text: &str, weight, size, color, wide: f32| {
+            let mut job =
+                LayoutJob::simple_singleline(text.into(), look::font(weight, size), color);
+            job.wrap = TextWrapping::truncate_at_width(wide);
+            p.layout_job(job)
+        };
+        let put = |text: std::sync::Arc<egui::Galley>, y: f32| {
+            p.galley(pos2(r.left(), y - text.size().y / 2.0), text, BRIGHT);
+        };
+        put(
+            line(&self.name, BOLD, SIZE, BRIGHT, right - r.left() - 8.0),
+            y,
         );
-        let font = look::font(TEXT, SIZE);
-        let mut job = LayoutJob::simple(self.about.clone(), font, SOFT, r.width() - 24.0);
-        job.wrap.max_rows = 2;
-        p.galley(pos2(left, y + 12.0), p.layout_job(job), SOFT);
-        let y = y + 60.0;
-        match &self.counts {
-            None => {
-                let at = pos2(left, y);
-                look::text(
-                    p,
-                    at,
-                    Align2::LEFT_CENTER,
-                    "Is being read",
-                    TEXT,
-                    SMALL,
-                    MUTED,
-                );
-            }
+        let (says, color) = match &self.counts {
+            None => ("Is being read".into(), MUTED),
             Some(Err(n)) => {
-                icon(p, pos2(left + 6.0, y), "triangle-alert", 12.0, HIT);
                 let words = if *n == 1 { "mistake" } else { "mistakes" };
-                let at = pos2(left + 17.0, y);
-                let says = format!("{n} {words}, open it to see");
-                look::text(p, at, Align2::LEFT_CENTER, &says, TEXT, SMALL, SOFT);
+                (format!("{n} {words}, open it to see"), HIT)
             }
-            Some(Ok([bones, moves])) => {
-                icon(p, pos2(left + 6.0, y), "bone", 12.0, MUTED);
-                let at = pos2(left + 17.0, y);
-                let says = format!("{bones} bones");
-                let end = look::text(p, at, Align2::LEFT_CENTER, &says, TEXT, SMALL, MUTED);
-                let x = end.right() + 14.0;
-                icon(p, pos2(x + 6.0, y), "play", 12.0, MUTED);
-                let says = format!("{moves} moves");
-                let at = pos2(x + 17.0, y);
-                look::text(p, at, Align2::LEFT_CENTER, &says, TEXT, SMALL, MUTED);
-            }
+            Some(Ok([bones, moves])) => (format!("{bones} bones, {moves} moves"), MUTED),
+        };
+        let mut y = y + 19.0;
+        if !self.about.is_empty() {
+            put(line(&self.about, TEXT, SIZE, SOFT, r.width()), y);
+            y += 18.0;
         }
-        look::focus(p, &response, r, 10.0);
-        response.clicked()
+        put(line(&says, TEXT, SMALL, color, r.width()), y);
+        if picture.is_none() && matches!(self.counts, Some(Err(_))) {
+            icon(p, stage.center(), "triangle-alert", 24.0, HIT);
+        }
+        look::focus(p, response, r.expand(4.0), f32::from(ROUND) + 4.0);
     }
 }
 
 /// For the very first start, when no folder is known.
-fn welcome(ui: &Ui, at: egui::Pos2) -> Option<Pressed> {
+fn welcome(ui: &Ui, whole: Rect) -> Option<Pressed> {
     let p = ui.painter();
-    let title = "Or drop a character here";
-    look::text(p, at, Align2::LEFT_CENTER, title, BOLD, TITLE, BRIGHT);
+    let r = whole.with_max_y(whole.top() + 220.0);
+    let line = [
+        r.left_top(),
+        r.right_top(),
+        r.right_bottom(),
+        r.left_bottom(),
+        r.left_top(),
+    ];
+    p.extend(egui::Shape::dashed_line(
+        &line,
+        Stroke::new(1.0, FAINT),
+        5.0,
+        5.0,
+    ));
+    let middle = r.center();
+    let at = middle - vec2(0.0, 46.0);
+    let title = "Drop your characters here";
+    look::text(p, at, Align2::CENTER_CENTER, title, BOLD, TITLE, BRIGHT);
     let what = "A folder with drawing.svg and character.toml, a folder of such folders, or a .bonekit file";
-    let below = at + vec2(0.0, 26.0);
-    look::text(p, below, Align2::LEFT_CENTER, what, TEXT, SIZE, SOFT);
-    let wide = look::button_width(p, "Open a folder", true);
-    let r = Rect::from_min_size(at + vec2(0.0, 46.0), vec2(wide, look::BUTTON));
-    let response = look::button(ui, r, Some("folder-open"), "Open a folder", Weight::Solid);
+    let text = p.layout(what.into(), look::font(TEXT, SIZE), SOFT, r.width() - 48.0);
+    let at = middle - vec2(text.size().x / 2.0, 24.0);
+    p.galley(at, text, SOFT);
+    let name = "Choose a folder";
+    let size = vec2(look::button_width(p, name, true), look::BUTTON);
+    let place = Rect::from_center_size(middle + vec2(0.0, 40.0), size);
+    let response = look::button(ui, place, Some("folder-open"), name, Weight::Ghost);
     response.clicked().then_some(Pressed::Ask)
 }
 
