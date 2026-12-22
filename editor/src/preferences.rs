@@ -494,14 +494,30 @@ fn editor(c: &mut Column, now: &Now) -> Option<Wish> {
     wish
 }
 
-/// As the guide has them.
-const KEYS: [(&str, &[(&str, &str)]); 4] = [
+const NEXT: [&str; 2] = match cfg!(target_os = "macos") {
+    true => ["Control+Tab, Cmd+Shift+]", "Control+Shift+Tab, Cmd+Shift+["],
+    false => ["Ctrl+Tab", "Ctrl+Shift+Tab"],
+};
+
+const KEYS: [(&str, &[(&str, &str)]); 5] = [
     (
         "Everywhere",
         &[
             ("Open a folder", "Ctrl+O"),
             ("Settings", "Ctrl+,"),
             ("Larger and smaller", "Ctrl+Plus, Ctrl+Minus"),
+        ],
+    ),
+    (
+        "Tabs",
+        &[
+            ("The next one", NEXT[0]),
+            ("The one before", NEXT[1]),
+            (
+                "One of the first nine, and 1 is the start screen",
+                "Ctrl+1 to 9",
+            ),
+            ("Close the character", "Ctrl+W"),
         ],
     ),
     (

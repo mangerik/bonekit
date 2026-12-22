@@ -109,7 +109,7 @@ pub struct Agent {
 }
 
 /// What is on this computer.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Found {
     pub agents: Vec<Agent>,
     /// Those that are here without the adapter that they need.

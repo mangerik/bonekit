@@ -1158,14 +1158,14 @@ fn begins_with_the_characters_of_a_folder() {
     window.press("Open jalak");
     window.settle();
     assert_eq!(window.harness.state().document().unwrap().name, "jalak");
-    // Back, but not over a change that is not saved.
+    // Closing it, but not over a change that is not saved.
     window.press("Joints");
     window.press("head");
     window.key(Key::ArrowUp);
-    window.press("All characters");
+    window.press("Close jalak");
     window.press("Go back");
     assert!(window.harness.state().document().is_some());
-    window.press("All characters");
+    window.press("Close jalak");
     window.press("Throw away");
     window.settle();
     assert!(window.harness.state().document().is_none());

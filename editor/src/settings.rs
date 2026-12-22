@@ -101,6 +101,25 @@ pub fn set_recent(recent: &[PathBuf]) {
     }
 }
 
+/// The characters that were open when the editor ended, in the order of their tabs, and which of them was in view.
+pub fn tabs() -> (Vec<PathBuf>, Option<PathBuf>) {
+    let text = file("tabs.txt").and_then(|f| std::fs::read_to_string(f).ok());
+    let text = text.unwrap_or_default();
+    let all = |kind: &str| -> Vec<PathBuf> {
+        let lines = text.lines().filter_map(|l| l.split_once('\t'));
+        let lines = lines.filter(|l| l.0 == kind).map(|l| PathBuf::from(l.1));
+        lines.filter(|p| p.exists()).collect()
+    };
+    (all("open"), all("view").pop())
+}
+
+pub fn set_tabs(open: &[&Path], view: Option<&Path>) {
+    let line = |kind: &str, path: &Path| format!("{kind}\t{}\n", path.display());
+    let mut text: String = open.iter().map(|p| line("open", p)).collect();
+    text.extend(view.map(|p| line("view", p)));
+    set_word("tabs.txt", &text);
+}
+
 pub fn backdrop() -> Backdrop {
     let text = file("backdrop.txt").and_then(|f| std::fs::read_to_string(f).ok());
     match text.as_deref().map(str::trim) {

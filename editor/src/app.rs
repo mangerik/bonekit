@@ -13,6 +13,7 @@ use eframe::egui::{
 };
 
 use crate::agent;
+use crate::agents::OWN;
 use crate::attach::{self, Attached};
 use crate::bench::Bench;
 use crate::chat::{Chat, Message};
@@ -27,18 +28,19 @@ use crate::joints::Kind;
 use crate::look::{
     self, BOLD, BRIGHT, HIT, MEDIUM, MUTED, PANEL, Pressed as Listed, SIZE, SOFT, TEXT, Weight,
 };
-use crate::paint::{Atlas, Painter};
+use crate::paint::{Atlas, Canvas, Painter};
 use crate::playback::{Now, Playback};
 use crate::pointer;
 use crate::preferences::{self, Preferences, Wish};
 use crate::show::{Row, Show};
 use crate::stage::{Backdrop, Place, RULE, Stage, Tool};
 use crate::start::{self, Pressed, Start};
+use crate::tabs::{self, Strip, Work};
 use crate::tree::{Tree, Wishes};
 use crate::{motion, settings};
 
 /// The smallest window.
-pub const LEAST: Vec2 = vec2(960.0, 600.0);
+pub const LEAST: Vec2 = vec2(960.0, 600.0 + tabs::HIGH);
 const TOP: f32 = 44.0;
 /// The title of a panel.
 const TITLE: f32 = 36.0;
@@ -67,18 +69,19 @@ enum Mode {
     Pose,
 }
 
-/// Something that would lose changes, and waits for an answer.
-#[derive(Clone)]
+/// What would lose changes, and waits for an answer.
+#[derive(Clone, Copy, PartialEq)]
 enum Leaving {
-    Close,
-    Open(PathBuf),
-    /// To the characters of the folder.
-    Back,
+    Window,
+    /// The character in view.
+    Tab,
 }
 
-pub struct App {
-    painter: Painter,
-    start: Start,
+/// One character with everything that belongs to it, or the start screen, which has no character. Nothing in here is
+/// shared with another tab: a tab that goes out of view is put aside as a whole and comes back as it was.
+struct Tab {
+    /// Its lists and fields keep their place under this number.
+    id: u64,
     document: Option<Document>,
     shown: Option<Shown>,
     moves: Moves,
@@ -98,45 +101,29 @@ pub struct App {
     naming: Option<String>,
     /// A clip to choose as soon as it is there.
     wanted: Option<String>,
-    leaving: Option<Leaving>,
-    /// The answer was to close without saving.
-    gone: bool,
     /// Where the drawing lies while one of its points is dragged: its corner and its scale.
     still: Option<(Pos2, Vec2)>,
-    /// How much of the height below the bar is the timeline.
-    earth: f32,
     /// The list of hints is open.
     hints: bool,
     /// The line that was just copied for an agent.
     copied: Option<String>,
     chat: Chat,
-    /// The chat is in view.
-    dock: bool,
-    /// The list at the name of the character is open, and where that name stands.
-    menu: bool,
-    crumb: Rect,
     /// A character that is made as soon as the person has read where the words go: its folder, and the words.
     making: Option<(PathBuf, Message, bool)>,
-    /// The settings are open, over everything else.
-    preferences: Option<Preferences>,
-    /// The agent that is connected as soon as the person has read where the words go.
-    connecting: Option<String>,
-    motion: settings::Motion,
-    /// How large everything in the window is, as the window and the settings were last told. The window starts at 1,
-    /// so a size that was remembered also sets its smallest size in the first frame.
-    size: f32,
     ready: bool,
+    /// The small picture beside its name, and the version of the character on it.
+    face: Option<(u64, Canvas)>,
+    /// The agent was at work when this was looked at last.
+    worked: bool,
+    /// It has ended since, and nobody has seen it yet.
+    ended: bool,
 }
 
-impl App {
-    pub fn new(cc: &eframe::CreationContext, path: Option<PathBuf>) -> Result<App, String> {
-        let state = cc.wgpu_render_state.as_ref();
-        let state = state.ok_or("no graphics driver was found")?;
-        look::set_style(&cc.egui_ctx);
-        let mut app = App {
-            painter: Painter::new(state),
-            start: Start::new(&cc.egui_ctx),
-            document: None,
+impl Tab {
+    fn new(id: u64, document: Option<Document>, chat: Chat) -> Tab {
+        Tab {
+            id,
+            document,
             shown: None,
             moves: Moves::default(),
             tree: Tree::default(),
@@ -151,214 +138,432 @@ impl App {
             soil: Soil::default(),
             naming: None,
             wanted: None,
-            leaving: None,
-            gone: false,
             still: None,
-            earth: 0.339,
             hints: false,
             copied: None,
-            chat: Chat::default(),
+            chat,
+            making: None,
+            ready: false,
+            face: None,
+            worked: false,
+            ended: false,
+        }
+    }
+
+    fn name(&self) -> &str {
+        self.document.as_ref().map_or("", |d| &d.name)
+    }
+
+    fn unsaved(&self) -> bool {
+        self.document.as_ref().is_some_and(Document::unsaved)
+    }
+
+    /// Whether something would end or be lost by closing it.
+    fn would_lose(&self) -> bool {
+        self.chat.busy() || self.unsaved()
+    }
+
+    /// Goes out of view. What only the eye needs is made again when it comes back.
+    fn rest(&mut self) {
+        self.stage.rest();
+        self.show.stop();
+        self.still = None;
+        self.chat.menu = false;
+        if let Some(document) = &mut self.document {
+            document.end_gesture();
+        }
+    }
+
+    /// Out of view its agent goes on, and its files are still looked at.
+    fn refresh_behind(&mut self, ctx: &egui::Context) {
+        self.chat.refresh(ctx);
+        self.chat.looked_at.clear();
+        if let Some(document) = &mut self.document {
+            document.refresh(ctx);
+        }
+    }
+
+    /// Notes whether its agent has ended, and paints the small picture when the character is another one.
+    fn keep_sign(&mut self, painter: &Painter, in_view: bool, zoom: f32) {
+        let works = self.chat.busy();
+        self.ended = !in_view && !works && (self.ended || self.worked);
+        self.worked = works;
+        let Some(document) = self.document.as_ref().filter(|d| !d.in_gesture()) else {
+            return;
+        };
+        let version = document.version;
+        let old = self.face.as_ref().is_none_or(|f| f.0 != version);
+        let Some(finished) = document.character.as_ref().filter(|_| old) else {
+            return;
+        };
+        let c = &finished.character;
+        let shown = self.shown.as_ref().filter(|s| s.version == version);
+        let atlas = shown.map_or_else(|| painter.atlas(c), |s| s.atlas.clone());
+        // Twice as large as it is seen, because edges are made for larger sizes.
+        let size = [tabs::FACE.x, tabs::FACE.y].map(|n| (n * zoom * 2.0).round() as u32);
+        let clip = c.clip("idle").unwrap_or(0);
+        self.face = Some((version, clips::portrait(painter, &atlas, c, clip, size)));
+    }
+
+    fn sign(&self) -> tabs::Sign<'_> {
+        let agent = self.chat.agent_name();
+        let agent = agent.unwrap_or_else(|| "The agent".into());
+        let work = if self.chat.asks() {
+            Work::Asks(agent)
+        } else if self.chat.busy() {
+            Work::Works(agent)
+        } else if self.ended {
+            Work::Ended(agent, self.chat.failed_last())
+        } else {
+            Work::None
+        };
+        tabs::Sign {
+            name: self.name(),
+            path: self.document.as_ref().map(|d| &d.path),
+            face: self.face.as_ref().map(|f| f.1.id),
+            unsaved: self.unsaved(),
+            work,
+        }
+    }
+}
+
+pub struct App {
+    painter: Painter,
+    start: Start,
+    /// The tab in view, its place in the row, and the others in their order. The start screen is always the first.
+    tab: Tab,
+    at: usize,
+    others: Vec<Tab>,
+    /// How many tabs there have been.
+    count: u64,
+    strip: Strip,
+    /// The open characters are written down for the next start.
+    remembers: bool,
+    leaving: Option<Leaving>,
+    /// The answer was to close without saving.
+    gone: bool,
+    /// How much of the height below the bar is the timeline.
+    earth: f32,
+    /// The chat is in view.
+    dock: bool,
+    /// The list at the name of the character is open, and where that name stands.
+    menu: bool,
+    crumb: Rect,
+    /// The settings are open, over everything else.
+    preferences: Option<Preferences>,
+    /// The agent that is connected as soon as the person has read where the words go.
+    connecting: Option<String>,
+    motion: settings::Motion,
+    /// How large everything in the window is, as the window and the settings were last told. The window starts at 1,
+    /// so a size that was remembered also sets its smallest size in the first frame.
+    size: f32,
+}
+
+impl App {
+    pub fn new(cc: &eframe::CreationContext, path: Option<PathBuf>) -> Result<App, String> {
+        let state = cc.wgpu_render_state.as_ref();
+        let state = state.ok_or("no graphics driver was found")?;
+        look::set_style(&cc.egui_ctx);
+        let mut app = App {
+            painter: Painter::new(state),
+            start: Start::new(&cc.egui_ctx),
+            tab: Tab::new(0, None, Chat::default()),
+            at: 0,
+            others: vec![],
+            count: 0,
+            strip: Strip::default(),
+            remembers: false,
+            leaving: None,
+            gone: false,
+            earth: 0.339,
             dock: settings::dock(),
             menu: false,
             crumb: Rect::NOTHING,
-            making: None,
             preferences: None,
             connecting: None,
             motion: settings::motion(),
             size: 1.0,
-            ready: false,
         };
         let size = settings::size();
         if size != 1.0 {
             cc.egui_ctx.set_zoom_factor(size);
         }
         app.follow_motion();
-        app.stage.shows.moves = settings::moves();
+        app.tab.stage.shows.moves = settings::moves();
         if let Some(path) = path {
             app.open(&path, &cc.egui_ctx);
         }
         Ok(app)
     }
 
-    /// Whether anything moves by itself follows the settings.
-    fn follow_motion(&mut self) {
-        self.show.calm = settings::calm();
-        self.stage.shows.agent = settings::agent().unwrap_or(!self.show.calm);
+    /// Opens the characters again that were open when the editor ended, and writes down from now on which ones are. One
+    /// that was asked for by name stays in view.
+    pub fn remember_tabs(&mut self, ctx: &egui::Context) {
+        let asked = self.document().map(|d| d.path.clone());
+        let (open, view) = settings::tabs();
+        for path in &open {
+            if self.place_of(path).is_none() {
+                self.add(Document::open(path, ctx));
+            }
+        }
+        if let Some(at) = asked.or(view).and_then(|path| self.place_of(&path)) {
+            self.go_to(at, ctx);
+        }
+        self.remembers = true;
+        self.write_tabs();
     }
 
-    fn open(&mut self, path: &Path, ctx: &egui::Context) {
-        self.preferences = None;
-        if start::is_home(path) {
-            self.start.show(path);
-            self.close(ctx);
+    fn write_tabs(&self) {
+        if self.remembers {
+            let path = |t: &'_ Tab| t.document.as_ref().map(|d| d.path.clone());
+            let open: Vec<PathBuf> = self.tabs().filter_map(path).collect();
+            let open: Vec<&Path> = open.iter().map(PathBuf::as_path).collect();
+            settings::set_tabs(&open, path(&self.tab).as_deref());
+        }
+    }
+
+    /// All tabs in the order of the row.
+    fn tabs(&self) -> impl Iterator<Item = &Tab> {
+        let (left, right) = self.others.split_at(self.at);
+        left.iter().chain([&self.tab]).chain(right)
+    }
+
+    /// The tab of a character that is open.
+    fn place_of(&self, path: &Path) -> Option<usize> {
+        let same = |t: &Tab| t.document.as_ref().is_some_and(|d| d.path == path);
+        self.tabs().position(same)
+    }
+
+    /// The names of the characters that are open, for tests.
+    pub fn open_characters(&self) -> Vec<String> {
+        self.tabs().skip(1).map(|t| t.name().to_string()).collect()
+    }
+
+    /// Puts a character behind the others.
+    fn add(&mut self, document: Document) {
+        self.count += 1;
+        let mut tab = Tab::new(self.count, Some(document), self.tab.chat.beside());
+        tab.stage.shows_like(&self.tab.stage);
+        tab.show.calm = self.tab.show.calm;
+        self.others.push(tab);
+    }
+
+    /// Shows this tab.
+    fn go_to(&mut self, at: usize, ctx: &egui::Context) {
+        self.close_preferences();
+        if at == self.at || at > self.others.len() {
             return;
         }
-        let document = Document::open(path, ctx);
-        if document.character.is_some() || document.revision > 0 {
-            self.start.remember(&document.path);
-        }
-        let title = format!("{} - Bonekit", document.name);
+        let new = self.others.remove(at - usize::from(at > self.at));
+        let mut old = std::mem::replace(&mut self.tab, new);
+        old.rest();
+        self.arrive(&old, ctx);
+        self.others.insert(self.at - usize::from(self.at > at), old);
+        self.at = at;
+        self.write_tabs();
+    }
+
+    /// The tab that is in view now takes over from the one before what holds for the whole window.
+    fn arrive(&mut self, before: &Tab, ctx: &egui::Context) {
+        self.menu = false;
+        self.tab.stage.shows_like(&before.stage);
+        self.tab.show.calm = before.show.calm;
+        self.tab.chat.follow();
+        // What had the keyboard is not there any more.
+        ctx.memory_mut(|m| {
+            if let Some(id) = m.focused() {
+                m.surrender_focus(id);
+            }
+        });
+        self.strip.follow();
+        let title = match &self.tab.document {
+            Some(document) => format!("{} - Bonekit", document.name),
+            None => "Bonekit".into(),
+        };
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
-        if !document.is_folder() {
-            self.mode = Mode::Watch;
-        }
-        self.document = Some(document);
-        self.shown = None;
-        self.moves = Moves::default();
-        self.tree = Tree::default();
-        self.soil = Soil::default();
-        self.play = Playback::default();
-        self.bench = Bench::default();
-        self.hand = Hand::default();
-        self.hints = false;
-        self.show.leave();
-        self.seen = None;
-        self.chat.leave();
-        self.stage.fit();
+        ctx.request_repaint();
     }
 
-    /// Back to the characters of the folder.
-    fn close(&mut self, ctx: &egui::Context) {
-        let title = "Bonekit".to_string();
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
-        self.document = None;
-        self.shown = None;
-        self.mode = Mode::Watch;
-        self.show.leave();
-        self.chat.leave();
-    }
-
-    /// Whether something would end or be lost by leaving the character.
-    fn would_lose(&self) -> bool {
-        self.chat.busy() || self.document.as_ref().is_some_and(Document::unsaved)
-    }
-
-    fn ask_to_close(&mut self, ctx: &egui::Context) {
-        match self.would_lose() {
-            true => self.leaving = Some(Leaving::Back),
-            false => self.close(ctx),
+    /// Closes a tab, but not over changes that are not saved or an agent at work.
+    fn ask_to_close(&mut self, at: usize, ctx: &egui::Context) {
+        let loses = |t: &Tab| t.document.is_some() && t.would_lose();
+        if self.tabs().nth(at).is_some_and(loses) {
+            // The person sees what the question is about.
+            self.go_to(at, ctx);
+            self.leaving = Some(Leaving::Tab);
+        } else {
+            self.close(at, ctx);
         }
     }
 
-    /// Opens another character, but not over changes that are not saved.
-    fn ask_to_open(&mut self, path: &Path, ctx: &egui::Context) {
-        match self.would_lose() {
-            true => self.leaving = Some(Leaving::Open(path.to_path_buf())),
-            false => self.open(path, ctx),
+    fn close(&mut self, at: usize, ctx: &egui::Context) {
+        if at == 0 || at > self.others.len() {
+            return;
+        }
+        let mut old = if at == self.at {
+            // The next one comes into view, or the one before the last one.
+            let next = at.min(self.others.len() - 1);
+            let new = self.others.remove(next);
+            let old = std::mem::replace(&mut self.tab, new);
+            self.at = next;
+            self.arrive(&old, ctx);
+            old
+        } else {
+            let old = self.others.remove(at - usize::from(at > self.at));
+            self.at -= usize::from(at < self.at);
+            old
+        };
+        // The agent keeps the conversation, and the editor remembers which one it was.
+        old.chat.stop_agent();
+        self.write_tabs();
+    }
+
+    /// Whether anything moves by itself follows the settings.
+    fn follow_motion(&mut self) {
+        self.tab.show.calm = settings::calm();
+        self.tab.stage.shows.agent = settings::agent().unwrap_or(!self.tab.show.calm);
+    }
+
+    /// Shows the characters of a folder, or a character in a tab of its own. One that is open already is not opened
+    /// twice.
+    fn open(&mut self, path: &Path, ctx: &egui::Context) {
+        if start::is_home(path) {
+            self.start.show(path);
+            return self.go_to(0, ctx);
+        }
+        let place = Document::place(path);
+        if self.place_of(&place).is_none() {
+            let document = Document::open(&place, ctx);
+            if document.character.is_some() || document.revision > 0 {
+                self.start.remember(&document.path);
+            }
+            self.add(document);
+        }
+        if let Some(at) = self.place_of(&place) {
+            self.go_to(at, ctx);
         }
     }
 
     /// Whether everything that was asked for is in the picture.
     pub fn settled(&self) -> bool {
-        match &self.document {
-            Some(document) => self.ready && !document.busy() && !self.show.busy(),
+        match &self.tab.document {
+            Some(document) => self.tab.ready && !document.busy() && !self.tab.show.busy(),
             None => self.start.settled(),
         }
     }
 
     pub fn document(&self) -> Option<&Document> {
-        self.document.as_ref()
+        self.tab.document.as_ref()
     }
 
     /// The name of the chosen clip and the second in it.
     pub fn playing(&self) -> Option<(&str, f64)> {
-        let c = &self.shown.as_ref()?.finished.character;
-        Some((&c.clips[self.play.clip].name, self.play.at(c)))
+        let c = &self.tab.shown.as_ref()?.finished.character;
+        Some((&c.clips[self.tab.play.clip].name, self.tab.play.at(c)))
     }
 
     /// Stops at this second of the clip.
     pub fn seek(&mut self, second: f64) {
-        if let Some(shown) = &self.shown {
-            self.play.seek(&shown.finished.character, second);
+        if let Some(shown) = &self.tab.shown {
+            self.tab.play.seek(&shown.finished.character, second);
         }
     }
 
     /// Where a point of character.toml is in the window.
     pub fn spot(&self, joint: &str, window: Rect) -> Option<Pos2> {
-        let place = self.place(self.sky(window))?;
-        Some(place.at(self.bench.joint(joint)?.at))
+        let place = self.place(self.sky(self.below_strip(window)))?;
+        Some(place.at(self.tab.bench.joint(joint)?.at))
     }
 
     /// The middle of a limb in the window, or a foot.
     pub fn limb(&self, name: &str, window: Rect) -> Option<Pos2> {
-        let finished = &self.shown.as_ref()?.finished;
-        let at = moment(&self.play, finished);
-        self.hand.grip(name, at, self.place(self.sky(window))?)
+        let finished = &self.tab.shown.as_ref()?.finished;
+        let at = moment(&self.tab.play, finished);
+        let sky = self.sky(self.below_strip(window));
+        self.tab.hand.grip(name, at, self.place(sky)?)
     }
 
     /// Looks for agents in these folders only and remembers nothing about them, for tests.
     pub fn look_for_agents_in(&mut self, places: Vec<PathBuf>) {
-        self.chat.look_only_in(places);
+        self.tab.chat.look_only_in(places.clone());
+        for tab in &mut self.others {
+            tab.chat.look_only_in(places.clone());
+        }
     }
 
     /// Why something could not be attached.
     pub fn chat_trouble(&self) -> Option<String> {
-        self.chat.trouble.clone()
+        self.tab.chat.trouble.clone()
     }
 
     /// The seconds between which a film goes along.
     pub fn film_part(&self) -> Option<[f64; 2]> {
-        self.chat.film.as_ref().map(|f| f.part)
+        self.tab.chat.film.as_ref().map(|f| f.part)
     }
 
     /// Whether an agent is at work.
     pub fn agent_works(&self) -> bool {
-        self.chat.busy()
+        self.tab.chat.busy()
     }
 
     /// The person has read where the words go, as on every day but the first.
     pub fn told_about_agent(&mut self) {
-        self.chat.told();
+        self.tab.chat.told();
     }
 
     /// For a film of a run that was recorded, see [`Chat::seconds`].
     pub fn set_agent_seconds(&mut self, seconds: u64) {
-        self.chat.seconds = Some(seconds);
+        self.tab.chat.seconds = Some(seconds);
     }
 
     /// Whether a change of the agent is on its way into the picture.
     pub fn agent_shows(&self) -> bool {
-        self.show.busy()
+        self.tab.show.busy()
     }
 
     /// The pointers of an agent at work, as the switch in the list does it but without remembering it.
     pub fn show_agent(&mut self, shown: bool) {
-        self.stage.shows.agent = shown;
+        self.tab.stage.shows.agent = shown;
     }
 
     /// The pointers of the agent in the window, with their tags where these are seen, and what they say.
     pub fn agent_pointers(&self) -> &[(Pos2, Option<Rect>, String)] {
-        match self.show.awake() {
-            true => &self.show.seen,
+        match self.tab.show.awake() {
+            true => &self.tab.show.seen,
             false => &[],
         }
     }
 
     /// The moves with a small picture in the list, and which picture it is. One that is painted again is another one.
     pub fn pictured(&self) -> BTreeMap<String, egui::TextureId> {
-        self.moves.pictures()
+        self.tab.moves.pictures()
     }
 
     /// Builds into this folder of a game from now on. The window asks for it with a dialog.
     pub fn set_game(&mut self, folder: Option<PathBuf>) {
-        if let Some(document) = &mut self.document {
+        if let Some(document) = &mut self.tab.document {
             document.set_game(folder);
         }
+    }
+
+    /// The window without the row of tabs.
+    fn below_strip(&self, window: Rect) -> Rect {
+        window.with_min_y(window.top() + tabs::high(self.size))
     }
 
     /// Where everything stands. The line between two regions belongs to one of them.
     fn areas(&self, whole: Rect) -> Areas {
         let narrow = usize::from(whole.width() < NARROW);
         // Without a character there are no clips, and a finished file has nothing that could be changed.
-        let left = self.document.as_ref().map_or(0.0, |_| LEFT[narrow]);
-        let folder = self.document.as_ref().is_some_and(Document::is_folder);
+        let left = self.tab.document.as_ref().map_or(0.0, |_| LEFT[narrow]);
+        let folder = self.tab.document.as_ref().is_some_and(Document::is_folder);
         let dock = if folder && self.dock {
             DOCK[narrow]
         } else {
             0.0
         };
         // While watching there are no numbers.
-        let numbers = folder && self.mode != Mode::Watch;
+        let numbers = folder && self.tab.mode != Mode::Watch;
         let right = if numbers && (dock == 0.0 || narrow == 0) {
             RIGHT[narrow]
         } else {
@@ -367,7 +572,7 @@ impl App {
         let (top, below) = whole.split_top_bottom_at_y(whole.top() + TOP);
         let (rest, dock) = below.split_left_right_at_x(below.right() - dock);
         // The timeline goes below the three others, so that its names end where the left column ends.
-        let low = match self.document {
+        let low = match self.tab.document {
             Some(_) => (rest.height() * self.earth).round(),
             None => 0.0,
         };
@@ -387,8 +592,8 @@ impl App {
     fn sky(&self, whole: Rect) -> Rect {
         let sky = self.areas(whole).sky;
         // The rulers belong to the plain sheet.
-        let plain = self.document.is_some() && self.stage.backdrop == Backdrop::Plain;
-        let rule = match plain && self.stage.shows.rulers {
+        let plain = self.tab.document.is_some() && self.tab.stage.backdrop == Backdrop::Plain;
+        let rule = match plain && self.tab.stage.shows.rulers {
             true => RULE,
             false => 0.0,
         };
@@ -396,12 +601,12 @@ impl App {
     }
 
     fn place(&self, sky: Rect) -> Option<Place> {
-        let finished = &self.shown.as_ref()?.finished;
-        let left = self.play.left && self.mode == Mode::Watch;
-        let place = |c: &Character| self.stage.place(sky, c, left);
-        let mut place = self.show.place(place(&finished.character), place);
+        let finished = &self.tab.shown.as_ref()?.finished;
+        let left = self.tab.play.left && self.tab.mode == Mode::Watch;
+        let place = |c: &Character| self.tab.stage.place(sky, c, left);
+        let mut place = self.tab.show.place(place(&finished.character), place);
         place.origin = finished.origin;
-        if let Some((corner, scale)) = self.still {
+        if let Some((corner, scale)) = self.tab.still {
             let [x, y] = finished.origin.map(|n| n as f32);
             place.scale = scale;
             place.foot = corner + vec2(x, y) * scale;
@@ -410,42 +615,42 @@ impl App {
     }
 
     fn refresh(&mut self, ctx: &egui::Context) {
-        self.chat.refresh(ctx);
-        let Some(document) = &mut self.document else {
+        self.tab.chat.refresh(ctx);
+        let Some(document) = &mut self.tab.document else {
             return;
         };
         document.refresh(ctx);
-        self.bench.refresh(document);
+        self.tab.bench.refresh(document);
         let Some(finished) = document.character.clone() else {
             return;
         };
         let version = document.version;
-        let new = self.shown.as_ref().is_none_or(|s| s.version != version);
+        let new = self.tab.shown.as_ref().is_none_or(|s| s.version != version);
         // A change of the files may be the agent's, which has not said so yet.
-        let open = self.chat.writes() && !self.chat.wrote(&finished.texts);
-        let open = open && document.has_news() && self.stage.shows.agent;
+        let open = self.tab.chat.writes() && !self.tab.chat.wrote(&finished.texts);
+        let open = open && document.has_news() && self.tab.stage.shows.agent;
         let unsaid = new
             && open
-            && self.shown.is_some()
-            && self.unsaid.get_or_insert_with(Instant::now).elapsed() < SAYS_IT;
-        if new && self.show.busy() {
+            && self.tab.shown.is_some()
+            && self.tab.unsaid.get_or_insert_with(Instant::now).elapsed() < SAYS_IT;
+        if new && self.tab.show.busy() {
             // One after the other, or the first one would never be seen.
-            self.show.hurry();
+            self.tab.show.hurry();
         } else if new && unsaid {
             ctx.request_repaint_after(Duration::from_millis(20));
         } else if new {
-            self.unsaid = None;
+            self.tab.unsaid = None;
             let c = &finished.character;
-            let before = self.shown.take();
+            let before = self.tab.shown.take();
             let clips = before.as_ref().map(|s| &s.finished.character.clips);
-            let old = clips.map(|c| c[self.play.clip].name.clone());
+            let old = clips.map(|c| c[self.tab.play.clip].name.clone());
             // A clip may have come or gone.
             match old.and_then(|name| c.clip(&name)) {
                 Some(clip) => {
-                    self.play.clip = clip;
-                    self.play.forget();
+                    self.tab.play.clip = clip;
+                    self.tab.play.forget();
                 }
-                None => self.play.choose(c.clip("idle").unwrap_or(0)),
+                None => self.tab.play.choose(c.clip("idle").unwrap_or(0)),
             }
             let shown = Shown {
                 atlas: self.painter.atlas(c),
@@ -453,40 +658,46 @@ impl App {
                 finished,
             };
             // Only what the agent itself has written is shown as its work.
-            let own = self.chat.wrote(&shown.finished.texts) && document.has_news();
-            if let Some(before) = before.filter(|_| own && self.stage.shows.agent) {
-                self.show.arrive(before, &shown);
+            let own = self.tab.chat.wrote(&shown.finished.texts) && document.has_news();
+            if let Some(before) = before.filter(|_| own && self.tab.stage.shows.agent) {
+                self.tab.show.arrive(before, &shown);
             }
-            self.shown = Some(shown);
+            self.tab.shown = Some(shown);
         }
-        if let Some(shown) = &self.shown {
+        if let Some(shown) = &self.tab.shown {
             let c = &shown.finished.character;
-            if let Some(clip) = self.wanted.as_ref().and_then(|name| c.clip(name)) {
-                self.wanted = None;
-                self.play.choose(clip);
-                self.play
+            if let Some(clip) = self.tab.wanted.as_ref().and_then(|name| c.clip(name)) {
+                self.tab.wanted = None;
+                self.tab.play.choose(clip);
+                self.tab
+                    .play
                     .seek(c, (c.clips[clip].length * 50.0).round() / 100.0);
-                self.mode = Mode::Pose;
+                self.tab.mode = Mode::Pose;
             }
             let current = document.current();
-            self.hand.refresh(&shown.finished, version, current);
+            self.tab.hand.refresh(&shown.finished, version, current);
         }
     }
 
     /// Tells the show what the agent does, and ends it when the person does something.
     fn watch_agent(&mut self, ctx: &egui::Context, whole: Rect) {
         let areas = self.areas(whole);
-        let looked = std::mem::take(&mut self.chat.looked_at);
-        let Some(document) = self.document.as_ref().filter(|_| self.stage.shows.agent) else {
-            return self.show.stop();
+        let looked = std::mem::take(&mut self.tab.chat.looked_at);
+        let Some(document) = self
+            .tab
+            .document
+            .as_ref()
+            .filter(|_| self.tab.stage.shows.agent)
+        else {
+            return self.tab.show.stop();
         };
-        let clip = self.shown.as_ref().map(|s| {
+        let clip = self.tab.shown.as_ref().map(|s| {
             let clips = &s.finished.character.clips;
-            (self.mode, clips[self.play.clip].name.clone())
+            (self.tab.mode, clips[self.tab.play.clip].name.clone())
         });
         // Another clip or mode is another picture.
-        let turned = self.seen.is_some() && clip.is_some() && self.seen != clip;
-        self.seen = clip;
+        let turned = self.tab.seen.is_some() && clip.is_some() && self.tab.seen != clip;
+        self.tab.seen = clip;
         let hands = [areas.sky, areas.earth, areas.left, areas.right];
         let takes = ctx.input(|i| {
             let pressed = i.pointer.any_pressed();
@@ -495,62 +706,65 @@ impl App {
         });
         let key = |e: &egui::Event| matches!(e, egui::Event::Key { pressed: true, .. });
         let types = ctx.text_edit_focused() || !ctx.input(|i| i.events.iter().any(key));
-        let given_up = self.show.busy() && !document.has_news();
+        let given_up = self.tab.show.busy() && !document.has_news();
         if turned || takes || !types || document.looks_back() || given_up {
-            self.show.stop();
+            self.tab.show.stop();
         }
         // What it wrote last may still be on its way here.
-        let written = self.chat.last_written();
-        let here = self.shown.as_ref().map(|s| &s.finished.texts);
+        let written = self.tab.chat.last_written();
+        let here = self.tab.shown.as_ref().map(|s| &s.finished.texts);
         let comes = written.is_some() && written != here && document.problems.is_empty();
-        let doing = self.chat.doing();
+        let doing = self.tab.chat.doing();
         let doing = doing.or_else(|| {
             let comes = comes && document.has_news();
-            Some((self.chat.agent_name().filter(|_| comes)?, "is done".into()))
+            Some((
+                self.tab.chat.agent_name().filter(|_| comes)?,
+                "is done".into(),
+            ))
         });
-        self.show.follow(doing);
+        self.tab.show.follow(doing);
         for clip in looked {
-            self.show.looked(&clip);
+            self.tab.show.looked(&clip);
         }
     }
 
     /// The pointers of the agent, over everything that stands in the window.
     fn point(&mut self, ui: &Ui, whole: Rect, at: egui::layers::ShapeIdx) {
-        let Some(shown) = &self.shown else { return };
+        let Some(shown) = &self.tab.shown else { return };
         let c = &shown.finished.character;
-        let places = &mut self.show.places;
+        let places = &mut self.tab.show.places;
         places.rows.clear();
-        let clips = self.moves.places.iter();
+        let clips = self.tab.moves.places.iter();
         let clips = clips.map(|(i, at)| (Row::Clip(c.clips[*i].name.clone()), *at));
         places.rows.extend(clips);
-        let bones = self.tree.places.iter();
+        let bones = self.tab.tree.places.iter();
         let bones = bones.map(|(i, at)| (Row::Bone(c.file.head.bones[*i].name.clone()), *at));
         places.rows.extend(bones);
-        match self.mode {
+        match self.tab.mode {
             Mode::Joints => {
-                let dots = self.bench.places.iter();
+                let dots = self.tab.bench.places.iter();
                 let dots = dots.map(|(name, at)| (Row::Point(name.clone()), *at));
                 places.rows.extend(dots);
                 places.layers.clear();
             }
-            Mode::Watch | Mode::Pose => places.layers.clone_from(&self.soil.places),
+            Mode::Watch | Mode::Pose => places.layers.clone_from(&self.tab.soil.places),
         }
-        places.count = self.bench.joints().count();
-        places.ruler = self.soil.ruler;
+        places.count = self.tab.bench.joints().count();
+        places.ruler = self.tab.soil.ruler;
         let p = ui.painter();
-        let clip = (self.mode != Mode::Joints).then_some(self.play.clip);
+        let clip = (self.tab.mode != Mode::Joints).then_some(self.tab.play.clip);
         let wide = |name: Option<&str>, words: &str| pointer::wide(p, name, words);
-        self.show.plan(shown, clip, &wide);
-        let (shape, seen) = pointer::shapes(p, &self.show.pointers(), whole);
-        self.show.seen = seen;
-        let under = pointer::ripples(&self.show.ripples());
+        self.tab.show.plan(shown, clip, &wide);
+        let (shape, seen) = pointer::shapes(p, &self.tab.show.pointers(), whole);
+        self.tab.show.seen = seen;
+        let under = pointer::ripples(&self.tab.show.ripples());
         p.set(at, egui::Shape::Vec(vec![under, shape]));
         ui.ctx().request_repaint();
     }
 
     fn choose_folder(&mut self, ctx: &egui::Context) {
         if let Some(folder) = rfd::FileDialog::new().pick_folder() {
-            self.ask_to_open(&folder, ctx);
+            self.open(&folder, ctx);
         }
     }
 
@@ -562,23 +776,23 @@ impl App {
             files.map(|f| f.path().to_path_buf()).collect()
         });
         // A finished file has no chat.
-        let chat = self.document.as_ref().is_none_or(Document::is_folder);
+        let chat = self.tab.document.as_ref().is_none_or(Document::is_folder);
         let (pictures, others): (Vec<_>, Vec<_>) = dropped
             .into_iter()
             .partition(|p| chat && attach::is_picture(p));
         for path in &pictures {
-            self.chat.attach(Attached::file(path, ctx));
+            self.tab.chat.attach(Attached::file(path, ctx));
         }
         let (films, others): (Vec<_>, Vec<_>) =
             others.into_iter().partition(|p| chat && film::is_film(p));
         for path in &films {
-            self.chat.attach_film(path, ctx);
+            self.tab.chat.attach_film(path, ctx);
         }
         let taken = !pictures.is_empty() || !films.is_empty();
-        if let Some(path) = others.first().filter(|_| !taken) {
-            self.ask_to_open(path, ctx);
+        for path in others.iter().filter(|_| !taken) {
+            self.open(path, ctx);
         }
-        if chat && self.chat.agent().is_some() {
+        if chat && self.tab.chat.agent().is_some() {
             let pasted = ctx.input(|i| {
                 let pictures = i.events.iter().filter_map(|e| match e {
                     egui::Event::PasteImage(picture) => Some(picture.clone()),
@@ -587,23 +801,26 @@ impl App {
                 pictures.collect::<Vec<_>>()
             });
             for picture in pasted {
-                self.chat.attach(Attached::pasted(&picture, ctx));
+                self.tab.chat.attach(Attached::pasted(&picture, ctx));
             }
         }
     }
 
     /// A picture of the chat, over everything else.
     fn large(&mut self, ui: &mut Ui, whole: Rect) {
-        let Some(picture) = &self.chat.large else {
+        let Some(picture) = &self.tab.chat.large else {
             return;
         };
         if attach::large(ui, whole, picture) {
-            self.chat.large = None;
+            self.tab.chat.large = None;
         }
     }
 
     /// The keys that work in every mode.
     fn shortcuts(&mut self, ui: &Ui) {
+        if self.asks() {
+            return;
+        }
         let pressed = |modifiers, key| {
             let shortcut = KeyboardShortcut::new(modifiers, key);
             ui.input_mut(|i| i.consume_shortcut(&shortcut))
@@ -614,7 +831,7 @@ impl App {
         if pressed(Modifiers::COMMAND, Key::Comma) {
             self.open_preferences();
         }
-        let Some(document) = self.document.as_mut().filter(|d| d.is_folder()) else {
+        let Some(document) = self.tab.document.as_mut().filter(|d| d.is_folder()) else {
             return;
         };
         // What is typed has an undo of its own.
@@ -639,10 +856,10 @@ impl App {
             return;
         }
         if pressed(Modifiers::NONE, Key::Num1) {
-            self.mode = Mode::Watch;
+            self.tab.mode = Mode::Watch;
         }
         if pressed(Modifiers::NONE, Key::Num2) {
-            self.mode = Mode::Joints;
+            self.tab.mode = Mode::Joints;
         }
         if pressed(Modifiers::NONE, Key::Num3) {
             self.start_posing();
@@ -651,11 +868,11 @@ impl App {
 
     /// What is in view and in hand, as one line that an agent can act on without seeing the window.
     pub fn for_agent(&self) -> Option<String> {
-        let document = self.document.as_ref().filter(|d| d.is_folder())?;
+        let document = self.tab.document.as_ref().filter(|d| d.is_folder())?;
         let text = &document.text;
         let mut words = vec![document.name.clone()];
-        if self.mode == Mode::Joints {
-            words.push(match self.bench.chosen() {
+        if self.tab.mode == Mode::Joints {
+            words.push(match self.tab.bench.chosen() {
                 Some(j) => {
                     let at = match j.kind {
                         Kind::Bend => format!("y = {}", j.at[1]),
@@ -670,15 +887,19 @@ impl App {
                 None => "as drawn".into(),
             });
         } else {
-            let finished = &self.shown.as_ref()?.finished;
-            let at = moment(&self.play, finished);
+            let finished = &self.tab.shown.as_ref()?.finished;
+            let at = moment(&self.tab.play, finished);
             let section = document.section_of(at.name());
-            let second = self.play.at(&finished.character);
+            let second = self.tab.play.at(&finished.character);
             words.push(format!("[{section}] at {second:.2} s"));
-            if self.mode == Mode::Watch && self.play.left {
+            if self.tab.mode == Mode::Watch && self.tab.play.left {
                 words.push("facing left".into());
             }
-            let chosen = self.hand.words(at).filter(|_| self.mode == Mode::Pose);
+            let chosen = self
+                .tab
+                .hand
+                .words(at)
+                .filter(|_| self.tab.mode == Mode::Pose);
             let channels = chosen.map_or(vec![], |(what, channels)| {
                 words.push(what);
                 channels
@@ -694,104 +915,108 @@ impl App {
     fn copy_for_agent(&mut self, ctx: &egui::Context) {
         if let Some(line) = self.for_agent() {
             ctx.copy_text(line.clone());
-            self.copied = Some(line);
+            self.tab.copied = Some(line);
         }
     }
 
     fn start_posing(&mut self) {
-        if self.mode != Mode::Pose
-            && let Some(shown) = &self.shown
+        if self.tab.mode != Mode::Pose
+            && let Some(shown) = &self.tab.shown
         {
             let c = &shown.finished.character;
-            self.play.seek(c, self.play.second(c));
+            self.tab.play.seek(c, self.tab.play.second(c));
         }
-        self.mode = Mode::Pose;
+        self.tab.mode = Mode::Pose;
     }
 
     fn keys(&mut self, ui: &Ui, sky: Rect) {
-        if ui.ctx().text_edit_focused() {
+        if self.asks() || ui.ctx().text_edit_focused() {
             return;
         }
         let pressed = |key| ui.input_mut(|i| i.consume_key(Modifiers::NONE, key));
         if pressed(Key::Num0) {
-            self.stage.fit();
+            self.tab.stage.fit();
         }
         for (key, by) in [(Key::Plus, 1.25), (Key::Equals, 1.25), (Key::Minus, 0.8)] {
             if pressed(key) {
-                self.stage.zoom(sky, by, sky.center());
+                self.tab.stage.zoom(sky, by, sky.center());
             }
         }
         // Space and arrows belong to what has the keyboard, if something has.
         let free = ui.memory(|m| m.focused().is_none());
-        if self.mode == Mode::Joints {
-            if let Some(document) = self.document.as_mut().filter(|_| free) {
-                self.bench.keys(ui, document);
+        if self.tab.mode == Mode::Joints {
+            if let Some(document) = self.tab.document.as_mut().filter(|_| free) {
+                self.tab.bench.keys(ui, document);
             }
             return;
         }
-        let Some(shown) = &self.shown else { return };
+        let Some(shown) = &self.tab.shown else { return };
         let c = &shown.finished.character;
-        if self.mode == Mode::Pose {
-            let at = moment(&self.play, &shown.finished);
-            if let Some(second) = self.hand.keys(ui, at) {
-                self.play.seek(c, second);
+        if self.tab.mode == Mode::Pose {
+            let at = moment(&self.tab.play, &shown.finished);
+            if let Some(second) = self.tab.hand.keys(ui, at) {
+                self.tab.play.seek(c, second);
             }
             if let Some(document) = self
+                .tab
                 .document
                 .as_mut()
-                .filter(|_| free && !self.play.playing)
+                .filter(|_| free && !self.tab.play.playing)
             {
                 let gone = pressed(Key::Delete) || pressed(Key::Backspace);
                 if gone {
-                    self.hand.delete(at, document);
+                    self.tab.hand.delete(at, document);
                 }
                 let (copy, paste) = ui.input(|i| {
                     let mut events = i.events.iter();
                     let paste = events.any(|e| matches!(e, egui::Event::Paste(_)));
                     (i.events.contains(&egui::Event::Copy), paste)
                 });
-                if copy && let Some(text) = self.hand.copy(at, document) {
+                if copy && let Some(text) = self.tab.hand.copy(at, document) {
                     ui.ctx().copy_text(text);
                 }
                 if paste {
-                    self.hand.paste(at, document);
+                    self.tab.hand.paste(at, document);
                 }
             }
         }
         if free && pressed(Key::Space) {
-            self.play.playing = !self.play.playing;
+            self.tab.play.playing = !self.tab.play.playing;
         }
         if free && pressed(Key::ArrowLeft) {
-            self.play.nudge(c, -1.0);
+            self.tab.play.nudge(c, -1.0);
         }
         if free && pressed(Key::ArrowRight) {
-            self.play.nudge(c, 1.0);
+            self.tab.play.nudge(c, 1.0);
         }
         let order: Vec<usize> = clips::groups(c).into_iter().flat_map(|g| g.1).collect();
-        let place = order.iter().position(|i| *i == self.play.clip).unwrap_or(0);
+        let place = order
+            .iter()
+            .position(|i| *i == self.tab.play.clip)
+            .unwrap_or(0);
         if free && pressed(Key::ArrowUp) && place > 0 {
-            self.play.choose(order[place - 1]);
+            self.tab.play.choose(order[place - 1]);
         }
         if free && pressed(Key::ArrowDown) && place + 1 < order.len() {
-            self.play.choose(order[place + 1]);
+            self.tab.play.choose(order[place + 1]);
         }
-        if self.mode == Mode::Pose {
+        if self.tab.mode == Mode::Pose {
             if pressed(Key::B) {
-                self.stage.bones[1] = !self.stage.bones[1];
+                self.tab.stage.bones[1] = !self.tab.stage.bones[1];
             }
             return;
         }
         for (key, what) in [
-            (Key::B, &mut self.stage.bones[0]),
-            (Key::L, &mut self.play.left),
-            (Key::M, &mut self.play.moving),
+            (Key::B, &mut self.tab.stage.bones[0]),
+            (Key::L, &mut self.tab.play.left),
+            (Key::M, &mut self.tab.play.moving),
         ] {
             if pressed(key) && (key != Key::M || !c.is_mascot()) {
                 *what = !*what;
             }
         }
         if pressed(Key::S) {
-            self.play.slower();
+            self.tab.play.slower();
         }
     }
 
@@ -809,9 +1034,9 @@ impl App {
         look::focus(&p, &back, home.expand(3.0), 8.0);
         let about = format!("All characters\nbonekit {}", env!("CARGO_PKG_VERSION"));
         if back.on_hover_text(about).clicked() {
-            self.ask_to_close(ui.ctx());
+            self.go_to(0, ui.ctx());
         }
-        let folder = self.document.as_ref().is_some_and(Document::is_folder);
+        let folder = self.tab.document.as_ref().is_some_and(Document::is_folder);
         let wide = look::choices_width(&p, &MODES, false);
         let modes = Rect::from_center_size(r.center(), vec2(wide, 28.0));
         let mut x = self.crumb(ui, &p, pos2(r.left() + 42.0, y), modes.left() - 100.0);
@@ -819,14 +1044,14 @@ impl App {
             look::hair_down(&p, x + 12.0, (y - 8.0)..=(y + 8.0), look::EDGE);
             x += 25.0;
             self.steps(ui, &p, [square(x), square(x + 36.0)]);
-            let on = match self.mode {
+            let on = match self.tab.mode {
                 Mode::Watch => 0,
                 Mode::Joints => 1,
                 Mode::Pose => 2,
             };
             match look::choices(ui, modes, &MODES, &[], &["1", "2", "3"], on) {
-                Some(0) => self.mode = Mode::Watch,
-                Some(1) => self.mode = Mode::Joints,
+                Some(0) => self.tab.mode = Mode::Watch,
+                Some(1) => self.tab.mode = Mode::Joints,
                 Some(_) => self.start_posing(),
                 None => {}
             }
@@ -852,7 +1077,7 @@ impl App {
 
     /// The name of the character and its folder, with the list of what else can be opened. Gives where it ends.
     fn crumb(&mut self, ui: &Ui, p: &egui::Painter, at: Pos2, most: f32) -> f32 {
-        let Some(document) = &self.document else {
+        let Some(document) = &self.tab.document else {
             return at.x;
         };
         let path = &document.path;
@@ -899,7 +1124,7 @@ impl App {
         };
         self.menu = false;
         match pressed {
-            Listed::Row(0) => self.ask_to_close(ui.ctx()),
+            Listed::Row(0) => self.go_to(0, ui.ctx()),
             Listed::Row(1) => self.choose_folder(ui.ctx()),
             Listed::Row(_) => self.open_preferences(),
             Listed::Beside => {}
@@ -908,7 +1133,7 @@ impl App {
 
     /// What `bonekit check` says and what the last save says, between `least` and `right`.
     fn state(&mut self, ui: &Ui, p: &egui::Painter, right: f32, least: f32, y: f32) {
-        let Some(document) = &self.document else {
+        let Some(document) = &self.tab.document else {
             return;
         };
         let hints = document.hints.as_ref().map_or(0, Vec::len);
@@ -947,7 +1172,7 @@ impl App {
         let r = Rect::from_min_size(pos2(right - size.x, y - 14.0), size);
         let opens = document.problems.is_empty() && notice.is_none() && hints > 0;
         let response = if opens {
-            let response = look::press(ui, r, &name, Some(self.hints));
+            let response = look::press(ui, r, &name, Some(self.tab.hints));
             if response.hovered() {
                 p.rect_filled(r, 6.0, look::HOVER);
             }
@@ -964,7 +1189,7 @@ impl App {
         let cut = text.elided;
         p.galley(at, text, color);
         if opens && response.clicked() {
-            self.hints = !self.hints;
+            self.tab.hints = !self.tab.hints;
         }
         if cut {
             response.on_hover_text(name);
@@ -973,7 +1198,7 @@ impl App {
 
     /// Back and on again.
     fn steps(&mut self, ui: &Ui, p: &egui::Painter, places: [Rect; 2]) {
-        let Some(document) = &mut self.document else {
+        let Some(document) = &mut self.tab.document else {
             return;
         };
         let [undo, redo] = [look::keys("Ctrl+Z"), look::keys("Ctrl+Shift+Z")];
@@ -1004,8 +1229,8 @@ impl App {
             right -= 8.0;
             r
         };
-        let game = self.document.as_ref().and_then(|d| d.game.clone());
-        let mascot = self.shown.as_ref();
+        let game = self.tab.document.as_ref().and_then(|d| d.game.clone());
+        let mascot = self.tab.shown.as_ref();
         let mascot = mascot.is_some_and(|s| s.finished.character.is_mascot());
         let name = match mascot {
             true => "Build for the page",
@@ -1031,11 +1256,11 @@ impl App {
             let response = look::button(ui, r, Some("copy"), name, Weight::Quiet);
             response.on_hover_text(keys)
         };
-        if self.document.as_ref().is_some_and(Document::unsaved) {
+        if self.tab.document.as_ref().is_some_and(Document::unsaved) {
             let r = place(look::button_width(p, "Save", false));
             let save = look::button(ui, r, None, "Save", Weight::Ghost);
             if save.on_hover_text(look::keys("Ctrl+S")).clicked()
-                && let Some(document) = &mut self.document
+                && let Some(document) = &mut self.tab.document
             {
                 document.save();
             }
@@ -1062,7 +1287,7 @@ impl App {
     fn side(&mut self, ui: &mut Ui, r: Rect) {
         ui.painter().rect_filled(r, 0.0, PANEL);
         look::hair_down(ui.painter(), r.right() - 1.0, r.y_range(), look::LINE);
-        let (Some(shown), Some(document)) = (&self.shown, &self.document) else {
+        let (Some(shown), Some(document)) = (&self.tab.shown, &self.tab.document) else {
             return;
         };
         let c = &shown.finished.character;
@@ -1075,13 +1300,13 @@ impl App {
                 vec2(28.0, 28.0),
             );
             if look::tool(ui, place, "plus", "New clip", "", None).clicked() {
-                self.naming = Some(String::new());
+                self.tab.naming = Some(String::new());
             }
         }
-        let chosen = (self.mode != Mode::Joints).then_some(self.play.clip);
+        let chosen = (self.tab.mode != Mode::Joints).then_some(self.tab.play.clip);
         // The clips above, as many as there is room for, and the bones below them in what is left.
         let most = (r.height() * 0.6).round();
-        let y = r.top() + (TITLE + self.moves.high(c) + 2.0).min(most);
+        let y = r.top() + (TITLE + self.tab.moves.high(c) + 2.0).min(most);
         let list = r
             .with_min_y(title.bottom())
             .with_max_y(y - 1.0)
@@ -1089,19 +1314,20 @@ impl App {
         let here = document.version == shown.version && document.current();
         let here = here || !document.problems.is_empty();
         let marks = self
+            .tab
             .show
             .awake()
-            .then(|| self.show.marks(&document.news, here));
+            .then(|| self.tab.show.marks(&document.news, here));
         let news = marks.as_ref().unwrap_or(&document.news);
-        if let Some(clip) = self.moves.show(ui, list, c, chosen, news) {
-            self.play.choose(clip);
-            if self.mode == Mode::Pose {
+        if let Some(clip) = self.tab.moves.show(ui, list, c, chosen, news) {
+            self.tab.play.choose(clip);
+            if self.tab.mode == Mode::Pose {
                 // Stands where the clip is easiest to see.
                 let second = clips::telling(c, &c.clips[clip]);
-                self.play.seek(c, (second * 100.0).round() / 100.0);
+                self.tab.play.seek(c, (second * 100.0).round() / 100.0);
             } else {
-                self.play.playing = true;
-                self.mode = Mode::Watch;
+                self.tab.play.playing = true;
+                self.tab.mode = Mode::Watch;
             }
         }
         self.bones(ui, r.with_min_y(y));
@@ -1109,7 +1335,7 @@ impl App {
 
     /// The tree of bones. Pressing one takes it in hand: in Joints its joint, otherwise the bone itself in Pose.
     fn bones(&mut self, ui: &mut Ui, r: Rect) {
-        let (Some(shown), Some(document)) = (&self.shown, &self.document) else {
+        let (Some(shown), Some(document)) = (&self.tab.shown, &self.tab.document) else {
             return;
         };
         let c = &shown.finished.character;
@@ -1117,8 +1343,8 @@ impl App {
         look::hair_across(ui.painter(), r.x_range(), r.top() - 1.0, look::LINE);
         let count = c.parents.len().to_string();
         look::title(ui.painter(), title, None, "Bones", &count);
-        let chosen = match (self.mode, &self.hand.chosen) {
-            (Mode::Joints, _) => self.bench.chosen().map(|j| j.bone.clone()),
+        let chosen = match (self.tab.mode, &self.tab.hand.chosen) {
+            (Mode::Joints, _) => self.tab.bench.chosen().map(|j| j.bone.clone()),
             (Mode::Pose, Some(Pick::Bone(name))) => Some(name.clone()),
             (Mode::Pose, Some(Pick::Foot(leg))) => {
                 let leg = c.legs.iter().find(|l| l.name == *leg);
@@ -1129,28 +1355,29 @@ impl App {
         let here = document.version == shown.version && document.current();
         let here = here || !document.problems.is_empty();
         let marks = self
+            .tab
             .show
             .awake()
-            .then(|| self.show.marks(&document.news, here));
+            .then(|| self.tab.show.marks(&document.news, here));
         let wishes = Wishes {
             chosen: chosen.as_deref(),
             news: marks.as_ref().unwrap_or(&document.news),
-            clip: &c.clips[self.play.clip].name,
+            clip: &c.clips[self.tab.play.clip].name,
             takes: document.is_folder(),
         };
         let list = r.with_min_y(title.bottom()).with_max_x(r.right() - 1.0);
-        let Some(bone) = self.tree.ui(ui, list, c, &wishes) else {
+        let Some(bone) = self.tab.tree.ui(ui, list, c, &wishes) else {
             return;
         };
-        if self.mode == Mode::Joints {
-            return self.bench.choose(bone, ui.input(|i| i.time));
+        if self.tab.mode == Mode::Joints {
+            return self.tab.bench.choose(bone, ui.input(|i| i.time));
         }
         let i = c.bone(&bone);
         let leg = c
             .legs
             .iter()
             .find(|l| l.bones.iter().any(|b| Some(*b) == i));
-        self.hand.chosen = Some(match leg {
+        self.tab.hand.chosen = Some(match leg {
             Some(leg) => Pick::Foot(leg.name.clone()),
             None => Pick::Bone(bone),
         });
@@ -1165,15 +1392,15 @@ impl App {
         ui.painter().rect_filled(r, 0.0, PANEL);
         look::hair_down(ui.painter(), r.left(), r.y_range(), look::LINE);
         let r = r.with_min_x(r.left() + 1.0);
-        if let (Some(shown), Some(document)) = (&self.shown, &mut self.document) {
-            match self.mode {
-                Mode::Joints => self.bench.panel(ui, r, document),
+        if let (Some(shown), Some(document)) = (&self.tab.shown, &mut self.tab.document) {
+            match self.tab.mode {
+                Mode::Joints => self.tab.bench.panel(ui, r, document),
                 // While it plays there is nothing that a hand could hold.
-                Mode::Pose if !self.play.playing => {
-                    let at = moment(&self.play, &shown.finished);
-                    let second = self.hand.panel(ui, r, at, document, &self.bench);
+                Mode::Pose if !self.tab.play.playing => {
+                    let at = moment(&self.tab.play, &shown.finished);
+                    let second = self.tab.hand.panel(ui, r, at, document, &self.tab.bench);
                     if let Some(second) = second {
-                        self.play.seek(&shown.finished.character, second);
+                        self.tab.play.seek(&shown.finished.character, second);
                     }
                 }
                 _ => {}
@@ -1190,15 +1417,19 @@ impl App {
         look::hair_down(ui.painter(), r.left(), r.y_range(), look::LINE);
         let r = r.with_min_x(r.left() + 1.0);
         let line = self.for_agent();
-        let copied = line.is_some() && self.copied == line;
+        let copied = line.is_some() && self.tab.copied == line;
         let signs = self.signs();
-        let Some(document) = &mut self.document else {
+        let Some(document) = &mut self.tab.document else {
             return;
         };
-        let now = self.shown.as_ref().filter(|_| self.mode != Mode::Joints);
+        let now = self
+            .tab
+            .shown
+            .as_ref()
+            .filter(|_| self.tab.mode != Mode::Joints);
         let now = now.map(|s| {
             let c = &s.finished.character;
-            (&c.clips[self.play.clip].name[..], self.play.at(c))
+            (&c.clips[self.tab.play.clip].name[..], self.tab.play.at(c))
         });
         let view = View {
             signs,
@@ -1206,7 +1437,7 @@ impl App {
             now,
             copied,
         };
-        if let Some(go) = self.chat.ui(ui, r, &view, document) {
+        if let Some(go) = self.tab.chat.ui(ui, r, &view, document) {
             self.go(go);
         }
     }
@@ -1214,16 +1445,17 @@ impl App {
     /// What is in view and in hand, as small signs.
     fn signs(&self) -> Vec<(&'static str, String)> {
         let mut out = vec![];
-        if self.mode == Mode::Joints {
-            let joint = self.bench.chosen().map(|j| j.name.clone());
+        if self.tab.mode == Mode::Joints {
+            let joint = self.tab.bench.chosen().map(|j| j.name.clone());
             out.push(("bone", joint.unwrap_or("as drawn".into())));
         } else if let Some((clip, second)) = self.playing() {
             out.push(("clip", clip.to_string()));
             match self
+                .tab
                 .hand
                 .chosen
                 .as_ref()
-                .filter(|_| self.mode == Mode::Pose)
+                .filter(|_| self.tab.mode == Mode::Pose)
             {
                 Some(Pick::Bone(name)) => out.push(("bone", name.clone())),
                 Some(Pick::Foot(leg)) => out.push(("footprints", format!("foot {leg}"))),
@@ -1237,28 +1469,28 @@ impl App {
 
     /// To a clip that stands in the chat, and to a second of it.
     fn go(&mut self, (clip, second): Go) {
-        let Some(shown) = &self.shown else { return };
+        let Some(shown) = &self.tab.shown else { return };
         let c = &shown.finished.character;
         let Some(clip) = c.clip(&clip) else { return };
-        if self.mode == Mode::Joints {
-            self.mode = Mode::Watch;
+        if self.tab.mode == Mode::Joints {
+            self.tab.mode = Mode::Watch;
         }
-        self.play.choose(clip);
+        self.tab.play.choose(clip);
         match second {
-            Some(second) => self.play.seek(c, second),
-            None => self.play.playing = self.mode == Mode::Watch,
+            Some(second) => self.tab.play.seek(c, second),
+            None => self.tab.play.playing = self.tab.mode == Mode::Watch,
         }
     }
 
     /// What is wrong with the files, over the last good picture, or the hints when they are asked for.
     fn problems(&mut self, ui: &mut Ui, sky: Rect) {
-        let Some(document) = &self.document else {
+        let Some(document) = &self.tab.document else {
             return;
         };
         let hints = document
             .hints
             .as_ref()
-            .filter(|h| self.hints && !h.is_empty());
+            .filter(|h| self.tab.hints && !h.is_empty());
         let (list, title, about, color) = match (document.problems.len(), hints) {
             (0, None) => return,
             (0, Some(hints)) => {
@@ -1271,7 +1503,7 @@ impl App {
                 } else {
                     format!("{n} mistakes")
                 };
-                let about = match self.shown {
+                let about = match self.tab.shown {
                     Some(_) => "the last good result is shown",
                     None => "",
                 };
@@ -1325,7 +1557,7 @@ impl App {
         let close =
             Rect::from_center_size(pos2(r.right() - 19.0, r.top() + 21.0), vec2(22.0, 22.0));
         if document.problems.is_empty() && look::tool(ui, close, "x", "Close", "", None).clicked() {
-            self.hints = false;
+            self.tab.hints = false;
         }
     }
 
@@ -1333,11 +1565,11 @@ impl App {
     fn see_news(&mut self, ctx: &egui::Context, areas: &Areas) {
         let press = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.press_origin()));
         let Some(Some(at)) = press else { return };
-        self.copied = None;
+        self.tab.copied = None;
         let taken = [areas.sky, areas.earth, areas.right]
             .iter()
             .any(|r| r.contains(at));
-        if let Some(document) = self.document.as_mut().filter(|_| taken) {
+        if let Some(document) = self.tab.document.as_mut().filter(|_| taken) {
             document.forget_news();
             document.look_back(None);
         }
@@ -1345,10 +1577,10 @@ impl App {
 
     /// Asks for the name of a new clip.
     fn name_clip(&mut self, ui: &mut Ui, whole: Rect) {
-        let (Some(document), Some(name)) = (&mut self.document, &mut self.naming) else {
+        let (Some(document), Some(name)) = (&mut self.tab.document, &mut self.tab.naming) else {
             return;
         };
-        let shown = self.shown.as_ref().map(|s| &s.finished.character);
+        let shown = self.tab.shown.as_ref().map(|s| &s.finished.character);
         let first = name.chars().next();
         let word = name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
         let taken =
@@ -1374,41 +1606,48 @@ impl App {
         if (answer == Some(0) || enter) && fine {
             if let Some(text) = motion::new_clip(&document.text, &name) {
                 document.edit(text);
-                self.wanted = Some(name);
+                self.tab.wanted = Some(name);
             }
-            self.naming = None;
+            self.tab.naming = None;
         } else if answer == Some(1) || ui.input(|i| i.key_pressed(Key::Escape)) {
-            self.naming = None;
+            self.tab.naming = None;
         }
     }
 
     fn open_preferences(&mut self) {
-        self.chat.menu = false;
+        self.tab.chat.menu = false;
         self.menu = false;
         self.preferences = Some(Preferences::new());
     }
 
+    fn close_preferences(&mut self) {
+        if self.preferences.take().is_some() && self.tab.document.is_none() {
+            // It was only asked whether it answers.
+            self.tab.chat.start_anew();
+        }
+    }
+
     /// The settings, in the place of everything else.
     fn preferences(&mut self, ui: &mut Ui, whole: Rect) {
-        self.chat.look();
+        self.tab.chat.look();
         let Some(preferences) = &mut self.preferences else {
             return;
         };
         let now = preferences::Now {
-            chat: &self.chat,
+            chat: &self.tab.chat,
             folders: self.start.folders(),
-            back: self.document.as_ref().map(|d| &d.name[..]),
+            back: self.tab.document.as_ref().map(|d| &d.name[..]),
             size: ui.ctx().zoom_factor(),
             motion: self.motion,
-            sky: self.stage.backdrop == Backdrop::Sky,
-            pointers: self.stage.shows.agent,
-            moves: self.stage.shows.moves,
+            sky: self.tab.stage.backdrop == Backdrop::Sky,
+            pointers: self.tab.stage.shows.agent,
+            moves: self.tab.stage.shows.moves,
             dock: self.dock,
         };
         // What lies over the page has an answer of its own for the Escape key.
         let listed = preferences.lists();
         let wish = preferences.ui(ui, whole, &now);
-        let asks = listed || self.connecting.is_some() || self.chat.naming.is_some();
+        let asks = listed || self.connecting.is_some() || self.tab.chat.naming.is_some();
         let escape = !asks && ui.input(|i| i.key_pressed(Key::Escape));
         if let Some(wish) = wish.or(escape.then_some(Wish::Back)) {
             self.grant(wish, ui.ctx());
@@ -1418,24 +1657,26 @@ impl App {
     /// Does what was asked for in the settings, and remembers it.
     fn grant(&mut self, wish: Wish, ctx: &egui::Context) {
         match wish {
-            Wish::Back => {
-                self.preferences = None;
-                if self.document.is_none() {
-                    // It was only asked whether it answers.
-                    self.chat.start_anew();
-                }
-            }
-            Wish::Connect(id) => match self.chat.settings.told.contains(&id) {
+            Wish::Back => self.close_preferences(),
+            Wish::Connect(id) => match self.tab.chat.settings.told.contains(&id) {
                 true => self.connect(&id, ctx),
                 false => self.connecting = Some(id),
             },
-            Wish::Check => self.chat.check(self.document.as_ref(), ctx),
-            Wish::Disconnect => self.chat.disconnect(),
-            Wish::Model(value) => self.chat.choose_model(&value),
-            Wish::NameProgram => self.chat.naming = Some(self.chat.settings.own.clone()),
-            Wish::ForgetProgram => self.chat.forget_program(),
-            Wish::Commands(ask) => self.chat.allow_commands(ask),
-            Wish::ForgetTalks => self.chat.remember(|s| s.talks.clear()),
+            Wish::Check => self.tab.chat.check(self.tab.document.as_ref(), ctx),
+            Wish::Disconnect => {
+                self.cut_off();
+                self.tab.chat.disconnect();
+            }
+            Wish::Model(value) => self.tab.chat.choose_model(&value),
+            Wish::NameProgram => self.tab.chat.naming = Some(self.tab.chat.settings.own.clone()),
+            Wish::ForgetProgram => {
+                if self.tab.chat.agent().is_some_and(|a| a.id == OWN) {
+                    self.cut_off();
+                }
+                self.tab.chat.forget_program();
+            }
+            Wish::Commands(ask) => self.tab.chat.allow_commands(ask),
+            Wish::ForgetTalks => self.tab.chat.remember(|s| s.talks.clear()),
             Wish::Size(size) => ctx.set_zoom_factor(size),
             Wish::Motion(motion) => {
                 self.motion = motion;
@@ -1443,15 +1684,15 @@ impl App {
                 self.follow_motion();
             }
             Wish::Sky(sky) => {
-                self.stage.backdrop = if sky { Backdrop::Sky } else { Backdrop::Plain };
-                settings::set_backdrop(self.stage.backdrop);
+                self.tab.stage.backdrop = if sky { Backdrop::Sky } else { Backdrop::Plain };
+                settings::set_backdrop(self.tab.stage.backdrop);
             }
             Wish::Pointers(shown) => {
-                self.stage.shows.agent = shown;
+                self.tab.stage.shows.agent = shown;
                 settings::set_agent(shown);
             }
             Wish::Moves(shown) => {
-                self.stage.shows.moves = shown;
+                self.tab.stage.shows.moves = shown;
                 settings::set_moves(shown);
             }
             Wish::Dock(shown) => {
@@ -1461,10 +1702,15 @@ impl App {
             Wish::OpenFolder => self.choose_folder(ctx),
             Wish::ForgetFolder(folder) => self.start.forget(&folder),
             Wish::StopBuilding(character) => {
-                match &self.document {
-                    Some(document) if document.path == character => self.set_game(None),
+                let mut tabs = [&mut self.tab].into_iter().chain(&mut self.others);
+                let open = tabs.find_map(|t| {
+                    let document = t.document.as_mut();
+                    document.filter(|d| d.path == character)
+                });
+                match open {
+                    Some(document) => document.set_game(None),
                     // When it cannot be written it stays in the list, which says so.
-                    _ => drop(settings::set_game_of(&character, None)),
+                    None => drop(settings::set_game_of(&character, None)),
                 }
                 if let Some(preferences) = &mut self.preferences {
                     preferences.look_again();
@@ -1473,17 +1719,27 @@ impl App {
         }
     }
 
+    /// The agent that is about to be disconnected hears nothing about the other characters any more either.
+    fn cut_off(&mut self) {
+        let id = self.tab.chat.agent().map(|a| a.id.clone());
+        for tab in &mut self.others {
+            if id.as_ref().is_some_and(|id| tab.chat.runs(id)) {
+                tab.chat.stop_agent();
+            }
+        }
+    }
+
     /// From now on the words go to this agent. It is started at once, to see whether it answers.
     fn connect(&mut self, id: &str, ctx: &egui::Context) {
-        self.chat.choose(id);
-        self.chat.told();
-        self.chat.check(self.document.as_ref(), ctx);
+        self.tab.chat.choose(id);
+        self.tab.chat.told();
+        self.tab.chat.check(self.tab.document.as_ref(), ctx);
     }
 
     /// Where the words go, before the first message to an agent, and the line of a program of the person's own.
     fn about_agents(&mut self, ui: &mut Ui, whole: Rect) {
         if let Some(id) = &self.connecting {
-            let agents = &self.chat.found.agents;
+            let agents = &self.tab.chat.found.agents;
             let Some(agent) = agents.iter().find(|a| a.id == *id) else {
                 self.connecting = None;
                 return;
@@ -1500,29 +1756,31 @@ impl App {
             }
             return;
         }
-        let name = self.chat.agent().map(|a| a.name.clone());
-        if let Some(name) = name.filter(|_| self.chat.unread.is_some() || self.making.is_some()) {
+        let name = self.tab.chat.agent().map(|a| a.name.clone());
+        if let Some(name) =
+            name.filter(|_| self.tab.chat.unread.is_some() || self.tab.making.is_some())
+        {
             let [title, text] = chat_panel::notice(&name);
             match ask(ui, whole, &title, &text, &["Go on", "Not now"]) {
                 Some(0) => {
-                    self.chat.told();
-                    if let Some((folder, words, mascot)) = self.making.take() {
+                    self.tab.chat.told();
+                    if let Some((folder, words, mascot)) = self.tab.making.take() {
                         self.make(&folder, words, mascot, ui.ctx());
                     } else if let Some((message, document)) =
-                        self.chat.unread.take().zip(self.document.as_mut())
+                        self.tab.chat.unread.take().zip(self.tab.document.as_mut())
                     {
-                        self.chat.send(message, document, ui.ctx());
+                        self.tab.chat.send(message, document, ui.ctx());
                     }
                 }
                 Some(_) => {
-                    self.chat.unread = None;
-                    self.making = None;
+                    self.tab.chat.unread = None;
+                    self.tab.making = None;
                 }
                 None => {}
             }
             return;
         }
-        let Some(line) = &mut self.chat.naming else {
+        let Some(line) = &mut self.tab.chat.naming else {
             return;
         };
         let field = |ui: &mut Ui, r: Rect| line_to_type(ui, r, line, "Program and its arguments");
@@ -1531,32 +1789,32 @@ impl App {
         let answer = ask_with(ui, whole, title, text, &["Use it", "Go back"], Some(field));
         let enter = ui.input(|i| i.key_pressed(Key::Enter));
         if answer == Some(0) || enter {
-            let line = self.chat.naming.take().unwrap_or_default();
-            self.chat.name_program(&line);
+            let line = self.tab.chat.naming.take().unwrap_or_default();
+            self.tab.chat.name_program(&line);
         } else if answer == Some(1) || ui.input(|i| i.key_pressed(Key::Escape)) {
-            self.chat.naming = None;
+            self.tab.chat.naming = None;
         }
     }
 
     /// Makes a character from words: a folder as `bonekit new` makes it, and the agent draws over what is in it.
     fn ask_to_make(&mut self, name: &str, text: String, mascot: bool, ctx: &egui::Context) {
-        let Some(pictures) = self.chat.pictures() else {
+        let Some(pictures) = self.tab.chat.pictures() else {
             return;
         };
         let words = Message {
             text,
             view: None,
             pictures,
-            film: self.chat.about_film(),
+            film: self.tab.chat.about_film(),
         };
         let home = self.start.folder.clone();
         let Some(home) = home.or_else(|| rfd::FileDialog::new().pick_folder()) else {
             return;
         };
         let folder = home.join(name);
-        match self.chat.was_told() {
+        match self.tab.chat.was_told() {
             true => self.make(&folder, words, mascot, ctx),
-            false => self.making = Some((folder, words, mascot)),
+            false => self.tab.making = Some((folder, words, mascot)),
         }
     }
 
@@ -1566,8 +1824,13 @@ impl App {
             return;
         }
         self.start.made();
+        // What goes along lies in the folder of this chat, so the chat goes to the new character with it.
+        let next = self.tab.chat.beside();
+        let mut chat = std::mem::replace(&mut self.tab.chat, next);
+        chat.leave();
         self.open(folder, ctx);
-        if let Some(document) = &mut self.document {
+        self.tab.chat = chat;
+        if let Some(document) = &mut self.tab.document {
             let name = &document.name;
             let view = match mascot {
                 true => format!(
@@ -1578,7 +1841,9 @@ impl App {
                 ),
             };
             let view = Some(view);
-            self.chat.send(Message { view, ..message }, document, ctx);
+            self.tab
+                .chat
+                .send(Message { view, ..message }, document, ctx);
         }
     }
 
@@ -1586,10 +1851,8 @@ impl App {
     fn questions(&mut self, ui: &mut Ui, whole: Rect) {
         self.name_clip(ui, whole);
         self.about_agents(ui, whole);
-        let Some(document) = &mut self.document else {
-            return;
-        };
-        if document.clash.is_some() {
+        let document = self.tab.document.as_mut();
+        if let Some(document) = document.filter(|d| d.clash.is_some()) {
             let title = "Two versions of character.toml";
             let text = "Another program saved the file while you changed it here. Which one should go on? Undo brings the other one back if you take the file.";
             match ask(ui, whole, title, text, &["Keep mine", "Take the file"]) {
@@ -1599,47 +1862,126 @@ impl App {
             }
             return;
         }
-        let Some(leaving) = self.leaving.clone() else {
-            return;
+        self.ask_to_leave(ui, whole);
+    }
+
+    /// Asks once before changes are lost or an agent is stopped, for the character in view or for all of them.
+    fn ask_to_leave(&mut self, ui: &mut Ui, window: Rect) {
+        let Some(leaving) = self.leaving else { return };
+        let which: Vec<&Tab> = match leaving {
+            Leaving::Tab => vec![&self.tab],
+            Leaving::Window => self.tabs().filter(|t| t.document.is_some()).collect(),
         };
-        if let Some((name, _)) = self.chat.at_work() {
-            let title = format!("{name} is still at work");
-            let text = "It stops when you leave. What it has changed so far stays in the files.";
-            match ask(ui, whole, &title, text, &["Stop it", "Go back"]) {
-                Some(0) => self.chat.stop_agent(),
-                Some(_) => self.leaving = None,
-                None => {}
+        let unsaved = which.iter().filter(|t| t.unsaved()).map(|t| t.name());
+        let unsaved: Vec<&str> = unsaved.collect();
+        let works = which.iter().filter_map(|t| {
+            let agent = t.chat.at_work()?.0;
+            Some((agent, t.name()))
+        });
+        let works: Vec<(&str, &str)> = works.collect();
+        let mut save = false;
+        // It may have become done and saved while the question stood there.
+        if !unsaved.is_empty() || !works.is_empty() {
+            let (title, text, answers) = before_leaving(&unsaved, &works);
+            let Some(answer) = ask(ui, window, &title, &text, answers) else {
+                return;
+            };
+            if answer + 1 == answers.len() {
+                self.leaving = None;
+                return;
             }
-            return;
+            save = !unsaved.is_empty() && answer == 0;
         }
-        let free = if document.unsaved() {
-            let title = format!("Save {} first?", document.name);
-            let text = "Your changes are not in character.toml yet.";
-            let answer = ask(ui, whole, &title, text, &["Save", "Throw away", "Go back"]);
-            if answer == Some(0) {
+        self.leaving = None;
+        let ctx = ui.ctx().clone();
+        let others = self
+            .others
+            .iter_mut()
+            .filter(|_| leaving == Leaving::Window);
+        for tab in [&mut self.tab].into_iter().chain(others) {
+            tab.chat.stop_agent();
+            if let Some(document) = tab.document.as_mut().filter(|d| save && d.unsaved()) {
+                document.look_now();
                 document.save();
             }
-            if answer.is_some() {
-                self.leaving = None;
-            }
-            // A save that failed must not end in a loss.
-            match answer {
-                Some(0) => !document.unsaved(),
-                Some(1) => true,
-                _ => false,
-            }
-        } else {
-            self.leaving = None;
-            true
-        };
-        match leaving {
-            Leaving::Close if free => {
+        }
+        // A save that failed must not end in a loss.
+        let failed = self.tabs().position(|t| save && t.unsaved());
+        match (leaving, failed) {
+            (Leaving::Tab, None) => self.close(self.at, &ctx),
+            (Leaving::Tab, Some(_)) => {}
+            (Leaving::Window, Some(at)) => self.go_to(at, &ctx),
+            (Leaving::Window, None) => {
                 self.gone = true;
-                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
-            Leaving::Open(path) if free => self.open(&path, ui.ctx()),
-            Leaving::Back if free => self.close(ui.ctx()),
-            _ => {}
+        }
+    }
+
+    /// Whether a question stands over the window, which everything else waits for.
+    fn asks(&self) -> bool {
+        let tab = &self.tab;
+        let clash = tab.document.as_ref().is_some_and(|d| d.clash.is_some());
+        let chat = tab.chat.unread.is_some() || tab.chat.naming.is_some();
+        let new = tab.naming.is_some() || tab.making.is_some() || self.connecting.is_some();
+        clash || chat || new || self.leaving.is_some()
+    }
+
+    /// The keys that go from tab to tab.
+    fn tab_keys(&mut self, ui: &Ui) {
+        if self.asks() || ui.input(|i| i.pointer.any_down()) {
+            return;
+        }
+        let pressed = |modifiers, key| {
+            let shortcut = KeyboardShortcut::new(modifiers, key);
+            ui.input_mut(|i| i.consume_shortcut(&shortcut))
+        };
+        const NUMBERS: [Key; 9] = [
+            Key::Num1,
+            Key::Num2,
+            Key::Num3,
+            Key::Num4,
+            Key::Num5,
+            Key::Num6,
+            Key::Num7,
+            Key::Num8,
+            Key::Num9,
+        ];
+        let shifted = Modifiers::COMMAND | Modifiers::SHIFT;
+        // With Shift the keyboard may say either sign.
+        let brackets = |keys: [Key; 2]| keys.into_iter().any(|key| pressed(shifted, key));
+        let all = self.others.len() + 1;
+        // The longer one first, or it would count as the shorter one.
+        if pressed(Modifiers::CTRL | Modifiers::SHIFT, Key::Tab)
+            || brackets([Key::OpenBracket, Key::OpenCurlyBracket])
+        {
+            self.go_to((self.at + all - 1) % all, ui.ctx());
+        } else if pressed(Modifiers::CTRL, Key::Tab)
+            || brackets([Key::CloseBracket, Key::CloseCurlyBracket])
+        {
+            self.go_to((self.at + 1) % all, ui.ctx());
+        } else if let Some(at) =
+            (0..NUMBERS.len()).find(|i| pressed(Modifiers::COMMAND, NUMBERS[*i]))
+        {
+            self.go_to(at, ui.ctx());
+        } else if pressed(Modifiers::COMMAND, Key::W) {
+            match self.preferences {
+                Some(_) => self.close_preferences(),
+                None => self.ask_to_close(self.at, ui.ctx()),
+            }
+        }
+    }
+
+    /// The row of tabs at the top of the window.
+    fn strip(&mut self, ui: &mut Ui, r: Rect) {
+        let mut strip = std::mem::take(&mut self.strip);
+        let signs: Vec<tabs::Sign> = self.tabs().skip(1).map(Tab::sign).collect();
+        let pressed = strip.ui(ui, r, &signs, self.at, self.tab.show.calm);
+        self.strip = strip;
+        match pressed {
+            Some(tabs::Pressed::Tab(at)) => self.go_to(at, ui.ctx()),
+            Some(tabs::Pressed::Close(at)) => self.ask_to_close(at, ui.ctx()),
+            None => {}
         }
     }
 
@@ -1667,6 +2009,58 @@ struct Areas {
     dock: Rect,
     sky: Rect,
     earth: Rect,
+}
+
+/// The question before changes of these characters are lost and these agents, each with its character, are stopped. The
+/// last answer goes back, and the first one saves if there is something to save.
+fn before_leaving(
+    unsaved: &[&str],
+    works: &[(&str, &str)],
+) -> (String, String, &'static [&'static str]) {
+    let list = |names: &[&str]| match names {
+        [] => String::new(),
+        [one] => one.to_string(),
+        [some @ .., last] => format!("{} and {last}", some.join(", ")),
+    };
+    let where_ = list(&works.iter().map(|w| w.1).collect::<Vec<_>>());
+    let work = match works {
+        [] => String::new(),
+        [(agent, name)] => format!(
+            "{agent} is at work on {name} and stops when you leave. What it has changed so far stays in the files."
+        ),
+        _ => format!(
+            "The agents at work on {where_} stop when you leave. What they have changed so far stays in the files."
+        ),
+    };
+    match (unsaved, works) {
+        ([], [(agent, _)]) => (
+            format!("{agent} is still at work"),
+            work,
+            &["Stop it", "Go back"],
+        ),
+        ([], _) => (
+            format!("{} agents are still at work", works.len()),
+            work,
+            &["Stop them", "Go back"],
+        ),
+        ([name], _) => {
+            let text = format!("Your changes are not in character.toml yet. {work}");
+            let text = text.trim_end().into();
+            let answers = &["Save", "Throw away", "Go back"];
+            (format!("Save {name} first?"), text, answers)
+        }
+        _ => {
+            let names = list(unsaved);
+            let text = format!("Your changes of {names} are not in their files yet. {work}");
+            let text = text.trim_end().into();
+            let answers = &["Save all", "Throw away", "Go back"];
+            (
+                format!("Save {} characters first?", unsaved.len()),
+                text,
+                answers,
+            )
+        }
+    }
 }
 
 /// The clip and the second in view. Keys stand on whole hundredths.
@@ -1709,7 +2103,9 @@ fn ask_with(
     // Its buttons may have the name of one behind it.
     let mut inside = ui.new_child(UiBuilder::new().max_rect(whole).id_salt("question"));
     let ui = &mut inside;
-    ui.interact(whole, ui.scope_id().with("all"), Sense::click_and_drag());
+    let all = ui.interact(whole, ui.scope_id().with("all"), Sense::click_and_drag());
+    let words = format!("{title} {text}");
+    all.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &words));
     ui.painter()
         .rect_filled(whole, 0.0, Color32::BLACK.gamma_multiply(0.55));
     let format = TextFormat {
@@ -1762,19 +2158,26 @@ fn ask_with(
 
 impl eframe::App for App {
     fn on_exit(&mut self) {
-        if let Some(document) = self.document.as_ref().filter(|_| !self.gone) {
+        let documents = self.tabs().filter_map(|t| t.document.as_ref());
+        for document in documents.filter(|_| !self.gone) {
             document.keep_changes();
         }
-        self.chat.end();
+        // All of them hear it at once, or one that is slow to end would keep the next one waiting.
+        let tabs = [&mut self.tab].into_iter().chain(&mut self.others);
+        let ends: Vec<_> = tabs.filter_map(|t| t.chat.end()).collect();
+        for end in ends {
+            let _ = end.join();
+        }
     }
 
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         look::fit_letters(&ctx);
         self.take_in(&ctx);
-        if ctx.input(|i| i.viewport().close_requested()) && self.would_lose() && !self.gone {
+        let closes = ctx.input(|i| i.viewport().close_requested()) && !self.gone;
+        if closes && self.tabs().any(Tab::would_lose) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.leaving = Some(Leaving::Close);
+            self.leaving = Some(Leaving::Window);
         }
         // The keyboard changes it too.
         let size = ctx.zoom_factor();
@@ -1784,20 +2187,35 @@ impl eframe::App for App {
             // Px of the window hold less when everything in it is larger.
             ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(LEAST));
         }
-        let whole = ui.max_rect();
+        let window = ui.max_rect();
+        self.tab_keys(ui);
+        for tab in &mut self.others {
+            tab.refresh_behind(&ctx);
+        }
+        let zoom = ctx.pixels_per_point();
+        self.tab.keep_sign(&self.painter, true, zoom);
+        for tab in &mut self.others {
+            tab.keep_sign(&self.painter, false, zoom);
+        }
+        let whole = self.below_strip(window);
+        self.strip(ui, window.with_max_y(whole.top()));
+        // Lists and fields of one tab never take the place of those of another.
+        let place = UiBuilder::new().max_rect(whole);
+        let mut inside = ui.new_child(place.id_salt(("tab", self.tab.id)));
+        let ui = &mut inside;
         self.watch_agent(&ctx, whole);
         self.refresh(&ctx);
         ui.painter().rect_filled(whole, 0.0, PANEL);
         if self.preferences.is_some() {
             self.preferences(ui, whole);
-            self.questions(ui, whole);
+            self.questions(ui, window);
             return;
         }
-        if self.document.is_none() {
+        if self.tab.document.is_none() {
             self.shortcuts(ui);
-            self.chat.look();
-            let (painter, calm) = (&self.painter, self.show.calm);
-            match self.start.ui(ui, whole, painter, &mut self.chat, calm) {
+            self.tab.chat.look();
+            let (painter, calm) = (&self.painter, self.tab.show.calm);
+            match self.start.ui(ui, whole, painter, &mut self.tab.chat, calm) {
                 Some(Pressed::Settings) => self.open_preferences(),
                 Some(Pressed::Character(path)) => self.open(&path, &ctx),
                 Some(Pressed::Ask) => self.choose_folder(&ctx),
@@ -1806,8 +2224,8 @@ impl eframe::App for App {
                 }
                 None => {}
             }
-            self.about_agents(ui, whole);
-            self.large(ui, whole);
+            self.questions(ui, window);
+            self.large(ui, window);
             return;
         }
         let areas = self.areas(whole);
@@ -1817,94 +2235,98 @@ impl eframe::App for App {
         self.see_news(&ctx, &areas);
         self.shortcuts(ui);
         self.keys(ui, sky);
-        if let Some(shown) = &self.shown {
+        if let Some(shown) = &self.tab.shown {
             let c = &shown.finished.character;
-            let (name, about) = match self.mode {
+            let (name, about) = match self.tab.mode {
                 Mode::Joints => ("as drawn", String::new()),
                 _ => {
-                    let clip = &c.clips[self.play.clip];
-                    let (now, all) = (self.play.at(c), clip.length);
+                    let clip = &c.clips[self.tab.play.clip];
+                    let (now, all) = (self.tab.play.at(c), clip.length);
                     (&clip.name[..], format!("{now:.2} of {all:.2} s"))
                 }
             };
-            let before = self.document.as_ref().is_some_and(Document::looks_back);
+            let before = self.tab.document.as_ref().is_some_and(Document::looks_back);
             let about = if before {
                 format!("{about}  before the change")
             } else {
                 about
             };
-            self.stage.back(ui, sky, name, &about);
+            self.tab.stage.back(ui, sky, name, &about);
         } else {
             ui.painter().rect_filled(sky, 0.0, look::WELL);
             ui.painter().rect_filled(earth, 0.0, PANEL);
         }
         let place = self.place(sky);
         // Neither can the character as it was before.
-        let back = self.document.as_ref().is_some_and(Document::looks_back);
-        let bench = self.mode == Mode::Joints && !back;
+        let back = self.tab.document.as_ref().is_some_and(Document::looks_back);
+        let bench = self.tab.mode == Mode::Joints && !back;
         // A character that plays cannot be taken by the hand.
-        let posing = self.mode == Mode::Pose && !self.play.playing && !back;
-        let held = match (place, &self.shown) {
-            (Some(place), _) if bench => self.bench.holds(ui, place),
+        let posing = self.tab.mode == Mode::Pose && !self.tab.play.playing && !back;
+        let held = match (place, &self.tab.shown) {
+            (Some(place), _) if bench => self.tab.bench.holds(ui, place),
             (Some(place), Some(shown)) if posing => {
-                let at = moment(&self.play, &shown.finished);
-                self.hand.holds(ui, at, place)
+                let at = moment(&self.tab.play, &shown.finished);
+                self.tab.hand.holds(ui, at, place)
             }
             _ => false,
         };
-        let stage = self.stage.interact(ui, sky, held);
-        if let (true, Some(place), Some(document)) = (bench, place, &mut self.document) {
-            self.bench.interact(ui, &stage, place, document);
+        let stage = self.tab.stage.interact(ui, sky, held);
+        if let (true, Some(place), Some(document)) = (bench, place, &mut self.tab.document) {
+            self.tab.bench.interact(ui, &stage, place, document);
             let [x, y] = place.origin.map(|n| n as f32);
             let corner = place.foot - vec2(x, y) * place.scale;
-            self.still = document.in_gesture().then_some((corner, place.scale));
+            self.tab.still = document.in_gesture().then_some((corner, place.scale));
         } else {
-            self.still = None;
+            self.tab.still = None;
         }
         if let (true, Some(place), Some(shown), Some(document)) =
-            (posing, place, &self.shown, &mut self.document)
+            (posing, place, &self.tab.shown, &mut self.tab.document)
         {
-            let at = moment(&self.play, &shown.finished);
-            self.hand.interact(ui, &stage, place, at, document);
+            let at = moment(&self.tab.play, &shown.finished);
+            self.tab.hand.interact(ui, &stage, place, at, document);
         }
         self.surface(ui, whole, sky);
         let dt = f64::from(ctx.input(|i| i.stable_dt).min(0.1));
-        self.play.pass(dt);
-        let awake = self.show.awake();
+        self.tab.play.pass(dt);
+        let awake = self.tab.show.awake();
         if awake {
-            self.show.pass(dt);
-            self.show.places.sky = sky;
-            self.show.places.window = whole;
+            self.tab.show.pass(dt);
+            self.tab.show.places.sky = sky;
+            self.tab.show.places.window = whole;
         }
-        self.soil.watched = awake;
+        self.tab.soil.watched = awake;
         let clip = self.playing().map(|p| p.0.to_string()).unwrap_or_default();
-        self.soil.coming = self.show.coming(&clip);
-        self.soil.fading = self.show.fading(&clip);
-        self.bench.follow(self.show.moving());
+        self.tab.soil.coming = self.tab.show.coming(&clip);
+        self.tab.soil.fading = self.tab.show.fading(&clip);
+        self.tab.bench.follow(self.tab.show.moving());
 
         let time = ctx.input(|i| i.time);
         // Again, because the hand may have moved the view.
         if let (Some(place), Some(shown), Some(document)) =
-            (self.place(sky), &self.shown, &mut self.document)
+            (self.place(sky), &self.tab.shown, &mut self.tab.document)
         {
             let c: &Character = &shown.finished.character;
-            let at = moment(&self.play, &shown.finished);
-            let (mut now, way) = match self.mode {
+            let at = moment(&self.tab.play, &shown.finished);
+            let (mut now, way) = match self.tab.mode {
                 Mode::Pose if posing => {
-                    let before = self.hand.before(at).filter(|_| self.stage.shows.before);
+                    let before = self
+                        .tab
+                        .hand
+                        .before(at)
+                        .filter(|_| self.tab.stage.shows.before);
                     let shadow = before.map(|t| c.pose(at.clip, t));
-                    let pose = self.hand.pose(at);
+                    let pose = self.tab.hand.pose(at);
                     let playing = Some((at.clip, at.second));
                     let now = Now {
                         pose,
                         playing,
                         shadow,
                     };
-                    (now, self.play.way(c))
+                    (now, self.tab.play.way(c))
                 }
-                Mode::Watch | Mode::Pose => (self.play.now(c), self.play.way(c)),
+                Mode::Watch | Mode::Pose => (self.tab.play.now(c), self.tab.play.way(c)),
                 Mode::Joints => {
-                    let pose = self.bench.pose(c, time);
+                    let pose = self.tab.bench.pose(c, time);
                     let now = Now {
                         pose,
                         playing: None,
@@ -1913,84 +2335,89 @@ impl eframe::App for App {
                     (now, 0.0)
                 }
             };
-            self.stage.ground(ui, sky, way as f32 * place.scale.x);
-            self.stage.grid(ui, sky, place);
+            self.tab.stage.ground(ui, sky, way as f32 * place.scale.x);
+            self.tab.stage.grid(ui, sky, place);
             let mut pens = vec![];
             let mut drawn = None;
             if awake {
-                now.pose = self.show.bend(now.pose);
-                if let Some(found) = self.show.paint(shown, &now.pose, now.playing, place) {
+                now.pose = self.tab.show.bend(now.pose);
+                if let Some(found) = self.tab.show.paint(shown, &now.pose, now.playing, place) {
                     (drawn, pens) = (Some(found.0), found.1);
                 }
             }
-            let drawn = self.show.before().zip(drawn);
-            self.stage
+            let drawn = self.tab.show.before().zip(drawn);
+            self.tab
+                .stage
                 .character(ui, sky, &self.painter, shown, &now, place, drawn);
-            self.stage.pens(ui, sky, pens);
+            self.tab.stage.pens(ui, sky, pens);
             // Bones do not lie over parts that are drawn just now.
-            let draws = awake && self.show.draws();
-            let bare = ctx.animate_bool_with_time(egui::Id::unique("bones"), !draws, 0.3);
+            let draws = awake && self.tab.show.draws();
+            let bare =
+                ctx.animate_bool_with_time(egui::Id::unique(("bones", self.tab.id)), !draws, 0.3);
             let mut over = ui.new_child(UiBuilder::new().max_rect(sky).id_salt("over"));
             over.set_opacity(bare);
             let over = &over;
-            let clip = (self.mode != Mode::Joints).then(|| (self.play.clip, self.play.at(c)));
-            self.stage.boxes(ui, sky, c, place, clip);
-            match self.mode {
+            let clip =
+                (self.tab.mode != Mode::Joints).then(|| (self.tab.play.clip, self.tab.play.at(c)));
+            self.tab.stage.boxes(ui, sky, c, place, clip);
+            match self.tab.mode {
                 Mode::Watch => {
-                    if self.stage.bones[0] {
-                        self.stage.skeleton(over, sky, c, &now.pose, place);
+                    if self.tab.stage.bones[0] {
+                        self.tab.stage.skeleton(over, sky, c, &now.pose, place);
                     }
-                    let (play, soil) = (&mut self.play, &mut self.soil);
+                    let (play, soil) = (&mut self.tab.play, &mut self.tab.soil);
                     earth::show(ui, earth, names, c, document, play, soil, None, false);
                 }
                 Mode::Pose => {
-                    let chosen = self.hand.channel(c);
+                    let chosen = self.tab.hand.channel(c);
                     if posing {
-                        let bones = self.stage.bones[1];
-                        self.hand.draw(over, sky, place, at, &now.pose, bones);
+                        let bones = self.tab.stage.bones[1];
+                        self.tab.hand.draw(over, sky, place, at, &now.pose, bones);
                     }
-                    let (play, soil) = (&mut self.play, &mut self.soil);
+                    let (play, soil) = (&mut self.tab.play, &mut self.tab.soil);
                     let chosen = chosen.as_deref();
                     let touch =
                         earth::show(ui, earth, names, c, document, play, soil, chosen, true);
-                    let second = touch.and_then(|t| self.hand.touch(t, at, document));
+                    let second = touch.and_then(|t| self.tab.hand.touch(t, at, document));
                     if let Some(second) = second {
-                        self.play.seek(c, second);
+                        self.tab.play.seek(c, second);
                     }
                 }
                 Mode::Joints => {
-                    self.bench.draw(over, sky, place);
-                    self.bench.list(ui, earth, names);
+                    self.tab.bench.draw(over, sky, place);
+                    self.tab.bench.list(ui, earth, names);
                 }
             }
             // Over bones and pins, or their lines would hide the names.
             // While the pointers of the agent are there, they show it.
-            let there = ctx.animate_bool_with_time(egui::Id::unique("marks"), !awake, 0.4);
+            let there =
+                ctx.animate_bool_with_time(egui::Id::unique(("marks", self.tab.id)), !awake, 0.4);
             if !document.news.is_empty() && there > 0.0 && !awake {
-                match self.mode {
-                    Mode::Joints => self.bench.news(ui, sky, place, &document.news, there),
+                match self.tab.mode {
+                    Mode::Joints => self.tab.bench.news(ui, sky, place, &document.news, there),
                     _ => self
+                        .tab
                         .stage
                         .news(ui, sky, c, &now.pose, place, &document.news, there),
                 }
             }
-            if self.stage.backdrop == Backdrop::Plain && self.stage.shows.rulers {
-                self.stage.rulers(ui, sky, place);
+            if self.tab.stage.backdrop == Backdrop::Plain && self.tab.stage.shows.rulers {
+                self.tab.stage.rulers(ui, sky, place);
             }
             let hits = clip.is_some_and(|(i, _)| {
                 let action = c.clips[i].action.as_ref();
                 action.is_some_and(|a| a.hit.is_some())
             });
-            let mode = match self.mode {
+            let mode = match self.tab.mode {
                 Mode::Watch => Some(0),
                 Mode::Pose => Some(1),
                 Mode::Joints => None,
             };
-            self.stage.switches(ui, sky, hits, mode, c.is_mascot());
-            self.stage.zooms(ui, sky, place);
-            let keys: &[(&str, &str)] = match self.mode {
+            self.tab.stage.switches(ui, sky, hits, mode, c.is_mascot());
+            self.tab.stage.zooms(ui, sky, place);
+            let keys: &[(&str, &str)] = match self.tab.mode {
                 Mode::Watch => &[("Space", "play"), ("S", "slower"), ("L", "turn round")],
-                Mode::Pose if posing && self.hand.chosen.is_some() => &[
+                Mode::Pose if posing && self.tab.hand.chosen.is_some() => &[
                     ("Shift ←", "key before"),
                     ("Shift →", "key after"),
                     ("Esc", "let go"),
@@ -1998,7 +2425,7 @@ impl eframe::App for App {
                 Mode::Pose => &[("Space", "play"), ("←", "frame back"), ("→", "frame on")],
                 Mode::Joints => &[("← →", "move by 1"), ("Shift", "by 10"), ("Esc", "let go")],
             };
-            self.stage.hints(ui, sky, place, keys);
+            self.tab.stage.hints(ui, sky, place, keys);
             let tool = |picture, name, key, on, there| {
                 Some(Tool {
                     picture,
@@ -2008,25 +2435,25 @@ impl eframe::App for App {
                     there,
                 })
             };
-            match self.mode {
+            match self.tab.mode {
                 Mode::Watch => {
-                    let clip = &c.clips[self.play.clip];
+                    let clip = &c.clips[self.tab.play.clip];
                     let once = clip.action.as_ref().is_some_and(|a| !a.air);
-                    let (left, moving) = (self.play.left, self.play.moving);
+                    let (left, moving) = (self.tab.play.left, self.tab.play.moving);
                     let tools = [
                         tool("flip-horizontal-2", "Facing left", "L", Some(left), true),
                         tool("footprints", "On the move", "M", Some(moving), once),
                     ];
                     let count = if c.is_mascot() { 1 } else { 2 };
-                    match self.stage.rail(ui, sky, &tools[..count]) {
-                        Some(0) => self.play.left = !left,
-                        Some(_) => self.play.moving = !moving,
+                    match self.tab.stage.rail(ui, sky, &tools[..count]) {
+                        Some(0) => self.tab.play.left = !left,
+                        Some(_) => self.tab.play.moving = !moving,
                         None => {}
                     }
                 }
                 Mode::Pose if posing => {
-                    let face = self.hand.chosen == Some(Pick::Face);
-                    let key = self.hand.has_key(at, document);
+                    let face = self.tab.hand.chosen == Some(Pick::Face);
+                    let key = self.tab.hand.has_key(at, document);
                     let name = match key {
                         Some(true) => "Remove key",
                         _ => "Key here",
@@ -2038,45 +2465,45 @@ impl eframe::App for App {
                         None,
                         tool("diamond", name, "", key.filter(|k| *k), key.is_some()),
                     ];
-                    match self.stage.rail(ui, sky, &tools) {
-                        Some(0) if face => self.hand.chosen = None,
-                        Some(1) => self.hand.chosen = (!face).then_some(Pick::Face),
-                        Some(3) => self.hand.turn_key(at, document),
+                    match self.tab.stage.rail(ui, sky, &tools) {
+                        Some(0) if face => self.tab.hand.chosen = None,
+                        Some(1) => self.tab.hand.chosen = (!face).then_some(Pick::Face),
+                        Some(3) => self.tab.hand.turn_key(at, document),
                         _ => {}
                     }
                 }
                 _ => {}
             }
             // What an agent draws just now is seen on the stage first, and a hand that drags needs all of the time.
-            self.ready = if !self.stage.shows.moves {
-                self.moves.hide();
+            self.tab.ready = if !self.tab.stage.shows.moves {
+                self.tab.moves.hide();
                 true
-            } else if self.show.busy() || document.in_gesture() {
+            } else if self.tab.show.busy() || document.in_gesture() {
                 true
             } else {
                 let zoom = ctx.pixels_per_point();
-                self.moves.paint(&self.painter, shown, zoom)
+                self.tab.moves.paint(&self.painter, shown, zoom)
             };
-            if !self.ready {
+            if !self.tab.ready {
                 ctx.request_repaint();
             }
-            let moves = match self.mode {
-                Mode::Watch | Mode::Pose => self.play.playing,
-                Mode::Joints => self.bench.swings(time),
+            let moves = match self.tab.mode {
+                Mode::Watch | Mode::Pose => self.tab.play.playing,
+                Mode::Joints => self.tab.bench.swings(time),
             };
             if moves {
                 ctx.request_repaint();
             }
         } else {
-            self.ready = true;
+            self.tab.ready = true;
         }
         // With no hand on anything a change is complete, and the next one is another step to undo.
         let idle = ctx.memory(|m| m.focused().is_none()) && !ctx.input(|i| i.pointer.any_down());
-        if let Some(document) = self.document.as_mut().filter(|_| idle) {
+        if let Some(document) = self.tab.document.as_mut().filter(|_| idle) {
             document.end_gesture();
         }
         self.problems(ui, sky);
-        if self.document.is_some() {
+        if self.tab.document.is_some() {
             self.side(ui, areas.left);
         }
         look::hair_across(
@@ -2094,7 +2521,7 @@ impl eframe::App for App {
             self.point(ui, whole, at);
         }
         self.open_list(ui, whole);
-        self.questions(ui, whole);
-        self.large(ui, whole);
+        self.questions(ui, window);
+        self.large(ui, window);
     }
 }

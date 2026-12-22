@@ -14,7 +14,8 @@ dragging. It shows every change that another program makes in the files, with a 
   bonekit-editor <folder of folders>  the characters in it, to choose from
   bonekit-editor --version
 
-Without a name it shows the characters of the folder that was used last. A folder or a file can be dropped on the window.
+Without a name it opens the characters that were open last, or shows those of the folder that was used last. Each has a tab
+of its own. Folders or a file can be dropped on the window.
 
 At the right you can talk with an AI agent that is installed on this computer, such as Claude Code. It starts with your
 first message, works in the folder of the character, and what it changes can be taken back.
@@ -22,6 +23,7 @@ first message, works in the folder of the character, and what it changes can be 
   1, 2, 3                             Watch, Joints, Pose
   Space, arrow keys                   plays and stops, one frame on or back, another clip. In Joints they move the point
   Ctrl+S, Ctrl+Z, Ctrl+Shift+Z        saves, takes back, does again. On a Mac with Cmd in place of Ctrl, here and below
+  Ctrl+Tab, Ctrl+1 to Ctrl+9, Ctrl+W  the next tab, one of the first nine, closes one
   Ctrl+,                              the settings: your agents, the size of everything, folders, and all keys
   Ctrl+Shift+C                        copies what is in view and in hand as one line of text for an AI agent
 
@@ -51,13 +53,19 @@ fn main() -> ExitCode {
         .with_icon(icon.expect("the icon is part of the program"))
         .with_inner_size([1440.0, 900.0])
         .with_min_inner_size(bonekit_editor::LEAST)
+        // On a Mac the tabs lie in the title bar.
+        .with_fullsize_content_view(true)
+        .with_titlebar_shown(false)
+        .with_title_shown(false)
         .with_drag_and_drop(true);
     let options = eframe::NativeOptions {
         viewport: window,
         ..Default::default()
     };
     let start = |cc: &eframe::CreationContext| -> Result<Box<dyn eframe::App>, _> {
-        Ok(Box::new(bonekit_editor::App::new(cc, path)?))
+        let mut app = bonekit_editor::App::new(cc, path)?;
+        app.remember_tabs(&cc.egui_ctx);
+        Ok(Box::new(app))
     };
     match eframe::run_native("bonekit-editor", options, Box::new(start)) {
         Ok(()) => ExitCode::SUCCESS,

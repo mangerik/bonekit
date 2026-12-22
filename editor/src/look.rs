@@ -232,7 +232,7 @@ pub fn press(ui: &Ui, r: Rect, name: &str, chosen: Option<bool>) -> Response {
 }
 
 /// The same for a name that may be in the window twice, in two different places.
-fn press_in(ui: &Ui, r: Rect, place: &str, name: &str, chosen: Option<bool>) -> Response {
+pub fn press_in(ui: &Ui, r: Rect, place: &str, name: &str, chosen: Option<bool>) -> Response {
     let response = ui.interact(r, ui.scope_id().with((place, name)), Sense::click());
     say(response, name, chosen)
 }
@@ -985,12 +985,13 @@ pub fn whole() -> Rect {
     Rect::from_min_size(Pos2::ZERO, Vec2::splat(1.0))
 }
 
-/// How a key is written on this system.
+/// How a key is written on this system. "Control" is that key on a Mac too.
 pub fn keys(name: &str) -> String {
-    match cfg!(target_os = "macos") {
+    let name = match cfg!(target_os = "macos") {
         true => name.replace("Ctrl", "Cmd"),
         false => name.into(),
-    }
+    };
+    name.replace("Control", "Ctrl")
 }
 
 #[cfg(test)]

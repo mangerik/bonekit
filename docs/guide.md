@@ -210,13 +210,13 @@ It comes with the first release after 0.1.0-alpha.3, on the [releases page](http
 bonekit-editor hero
 ```
 
-Without a name, or with a folder that holds several characters, it begins with their pictures. Press one to open it.
+The first time without a name, or with a folder that holds several characters, it begins with their pictures. Press one to open it. Later it opens again what was open last.
 
 ![The characters of a folder](media/editor-start.webp)
 
 **The field above them** makes a new one from words, if you have an agent on your computer: say who it is, choose whether it is for a game or a [mascot](#a-mascot), give it a name, press *Make it*, and watch. Without an agent a button stands there that leads to the [settings](#settings), where you connect one. [Talking with your agent](#talking-with-your-agent) says what an agent is.
 
-The one that was opened last comes first. A character walks while the pointer is on it. On the left are the folders you used before, and below them your agent and the settings. New characters and changes appear by themselves, also those an agent makes meanwhile. The orange sign at the upper left of an open character leads back. You can also drop a folder on the window, or a finished `.bonekit` file.
+The one that was opened last comes first. A character walks while the pointer is on it. On the left are the folders you used before, and below them your agent and the settings. New characters and changes appear by themselves, also those an agent makes meanwhile. The house at the left of the tabs leads back. You can also drop folders on the window, or a finished `.bonekit` file.
 
 **The first start.** The program is not signed, so the system asks once:
 
@@ -226,6 +226,7 @@ The one that was opened last comes first. A character walks while the pointer is
 
 | What you see | What it is |
 |---|---|
+| The row of tabs | The start screen and every character that is open. [More about them](#several-characters-at-once) |
 | At the top | The character and its folder, with a list to open another one. The three modes. What `bonekit check` says and whether it is saved: how many mistakes there are, or hints, which you can press to read. Then what happens to the file: save, the line for an agent, the game |
 | On the left | Every clip, with a small picture of your character in it. The picture follows every change. Press a clip to play it; its length stands beside the pointer. Groups fold when you press their heading. Below them are the bones, each under the one it hangs on. A blue dot marks what another program has changed |
 | In the middle | The character as Godot draws it, with swinging hair, steps, blinks and slashes. A bone that only carries an effect, such as a flame, is a small dot without a line. The bar at its left has the tools for what you are doing: facing left and one-shots on the move while you watch, the limbs, the face and the key while you pose. Where the pointer is in `drawing.svg` stands at the lower right, and the keys that help at the lower left |
@@ -244,6 +245,30 @@ The one that was opened last comes first. A character walks while the pointer is
 | Dragging the line above the timeline | More room for the movement or for the character |
 
 The editor looks at the files all the time. Save the drawing or `character.toml` in another program and the stage shows it a moment later; nothing has to be started again. Mistakes are counted at the top, with a red dot, and shown with their lines on the stage. The last good result stays in view.
+
+### Several characters at once
+
+Every character you open gets a tab in the row at the very top. On a Mac the row lies in the title bar, and you move the window by its free end. The house is the start screen. It is always there, and the plus leads to it too. Opening a character that is open already goes to its tab.
+
+Each tab keeps what is its own: what you have in hand, the moment, the history for undo, the view, and the conversation with your agent. Nothing is lost when you change between them, and **an agent goes on working while you look at another character.** It changes only its own.
+
+| On a tab | What it says |
+|---|---|
+| A white dot | There are changes that are not saved. The button that closes the tab comes in its place when you point at it |
+| A blue ring that turns | The agent is at work |
+| A blue question mark | The agent asks you something and waits |
+| A blue check | The agent has finished, and you have not looked yet |
+| A red triangle | The agent has stopped with a problem |
+
+Closing a tab with unsaved changes or with an agent at work asks first, and closing the window asks once for all of them. The next start opens the same characters again, without their history for undo; an earlier conversation is [in the list of the chat](#talking-with-your-agent).
+
+| Keys | On a Mac | Elsewhere |
+|---|---|---|
+| Next and previous tab | Ctrl+Tab and Ctrl+Shift+Tab, or Cmd+Shift+] and Cmd+Shift+[ | Ctrl+Tab and Ctrl+Shift+Tab |
+| Tab 1 to 9, where 1 is the start screen | Cmd+1 to Cmd+9 | Ctrl+1 to Ctrl+9 |
+| Close the character | Cmd+W | Ctrl+W |
+
+With many tabs their names become shorter, and then the row scrolls with the wheel. Each open character takes roughly 10 to 20 MB, and each one you have talked about with an agent has a running agent of its own; closing the tab ends it.
 
 ### Settings
 

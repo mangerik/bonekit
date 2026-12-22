@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use eframe::egui;
@@ -148,22 +149,18 @@ impl Wire {
         line.chars().take(300).collect()
     }
 
-    /// Ends the agent before this returns, for the moment in which the editor itself ends.
-    pub fn end(&mut self) {
+    /// Ends the agent. The editor itself waits for it before it ends.
+    pub fn end(&mut self) -> Option<JoinHandle<()>> {
         // The end of its input is how an agent hears goodbye.
         self.out = None;
-        if let Some(child) = self.child.take() {
-            end(child);
-        }
+        let child = self.child.take()?;
+        Some(std::thread::spawn(move || end(child)))
     }
 }
 
 impl Drop for Wire {
     fn drop(&mut self) {
-        self.out = None;
-        if let Some(child) = self.child.take() {
-            std::thread::spawn(move || end(child));
-        }
+        self.end();
     }
 }
 

@@ -1,10 +1,13 @@
 //! The chat with the person's own agent: what was said and done, and the way through the protocol. How it looks is in
 //! chat_panel.rs.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, ColorImage, TextureHandle, TextureOptions};
@@ -216,7 +219,10 @@ impl Cost {
 }
 
 pub struct Chat {
+    /// As they were when this chat came into view or changed them itself.
     pub settings: settings::Chat,
+    /// The same for the chats of all characters that are open, so that none writes over what another has remembered.
+    shared: Rc<RefCell<settings::Chat>>,
     /// Only these folders are looked through, and nothing is remembered. For tests.
     only: Option<Vec<PathBuf>>,
     pub found: Found,
@@ -259,8 +265,10 @@ pub struct Chat {
 
 impl Default for Chat {
     fn default() -> Self {
+        let settings = settings::chat();
         Chat {
-            settings: settings::chat(),
+            shared: Rc::new(RefCell::new(settings.clone())),
+            settings,
             only: None,
             found: Found::default(),
             looked: None,
@@ -293,14 +301,46 @@ impl Chat {
     pub fn look_only_in(&mut self, places: Vec<PathBuf>) {
         self.only = Some(places);
         self.settings = settings::Chat::default();
+        *self.shared.borrow_mut() = self.settings.clone();
         self.looked = None;
     }
 
+    /// The chat of another character, which remembers its settings together with this one and shares nothing else.
+    pub fn beside(&self) -> Chat {
+        let mut chat = Chat::default();
+        chat.shared = self.shared.clone();
+        chat.only.clone_from(&self.only);
+        chat.found = self.found.clone();
+        chat.follow();
+        chat
+    }
+
+    /// Takes over what the chats of other characters have set. A conversation stays with its agent.
+    pub fn follow(&mut self) {
+        let new = self.shared.borrow().clone();
+        if new.own != self.settings.own {
+            self.looked = None;
+        }
+        let own = std::mem::replace(&mut self.settings, new).agent;
+        if self.talk.is_some() || !self.items.is_empty() {
+            self.settings.agent = own;
+        }
+    }
+
     pub fn remember(&mut self, change: impl FnOnce(&mut settings::Chat)) {
-        let old = self.settings.clone();
+        let mut shared = self.shared.borrow_mut();
+        let old = shared.clone();
+        // This conversation may be with another agent than the one that was chosen last.
+        let own = self.settings.agent.clone();
+        self.settings = old.clone();
+        self.settings.agent.clone_from(&own);
         change(&mut self.settings);
-        if self.settings != old && self.only.is_none() {
-            settings::set_chat(&self.settings);
+        *shared = self.settings.clone();
+        if self.settings.agent == own {
+            shared.agent.clone_from(&old.agent);
+        }
+        if *shared != old && self.only.is_none() {
+            settings::set_chat(&shared);
         }
     }
 
@@ -395,6 +435,22 @@ impl Chat {
             _ => "thinks".into(),
         };
         Some((talk.agent.name.clone(), words))
+    }
+
+    /// Whether the agent waits for an answer of the person.
+    pub fn asks(&self) -> bool {
+        let open = |i: &Item| matches!(i, Item::Question(q) if q.answer.is_none());
+        self.busy() && self.items.iter().rev().any(open)
+    }
+
+    /// Whether the last thing that was said is that something went wrong.
+    pub fn failed_last(&self) -> bool {
+        matches!(self.items.last(), Some(Item::Note { bad: true, .. }))
+    }
+
+    /// Whether the agent that runs for this chat is this one.
+    pub fn runs(&self, id: &str) -> bool {
+        self.talk.as_ref().is_some_and(|t| t.agent.id == id)
     }
 
     pub fn stopping(&self) -> bool {
@@ -616,11 +672,8 @@ impl Chat {
     }
 
     /// Before the editor itself ends.
-    pub fn end(&mut self) {
-        if let Some(talk) = &mut self.talk {
-            talk.wire.end();
-        }
-        self.talk = None;
+    pub fn end(&mut self) -> Option<JoinHandle<()>> {
+        self.talk.take()?.wire.end()
     }
 
     /// Looks for agents now and then while there is none to talk to.
@@ -658,6 +711,11 @@ impl Chat {
         if !self.was_told() {
             self.unread = Some(message);
             return;
+        }
+        // It was told at its start what it may do, which another chat may have changed since.
+        let commands = self.settings.commands && acp::asks_about_commands(&agent.program);
+        if self.talk.as_ref().is_some_and(|t| t.commands != commands) {
+            self.stop_agent();
         }
         if document.unsaved() {
             document.save();
@@ -1043,7 +1101,11 @@ impl Chat {
         tool.learn(call);
         let verdict = match talk.stopping {
             Some(_) => Verdict::Refuse("was stopped".into()),
-            None => acp::judge(&tool, &talk.folder, talk.commands),
+            None => {
+                // Refused for one character is refused for all, also where the agent runs already.
+                let commands = talk.commands && self.shared.borrow().commands;
+                acp::judge(&tool, &talk.folder, commands)
+            }
         };
         let options = &params["options"];
         match verdict {

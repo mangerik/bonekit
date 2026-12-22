@@ -222,6 +222,20 @@ impl Stage {
         Rect::from_min_size(foot - vec2(size.x / 2.0, size.y * LOW), size)
     }
 
+    /// What is shown on it is the same for all characters, only the view is their own.
+    pub fn shows_like(&mut self, other: &Stage) {
+        self.bones = other.bones;
+        self.backdrop = other.backdrop;
+        self.shows = other.shows;
+    }
+
+    /// Out of view. Its pictures are as large as the stage, and are painted again in the next frame that needs them.
+    pub fn rest(&mut self) {
+        self.canvas = None;
+        self.shadow = None;
+        self.list = false;
+    }
+
     /// Zooms towards a point of the window.
     pub fn zoom(&mut self, r: Rect, by: f32, at: Pos2) {
         let new = (self.zoom * by).clamp(0.4, MOST);

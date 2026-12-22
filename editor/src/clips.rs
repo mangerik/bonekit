@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use bonekit_play::{Character, Clip, Frame};
 use eframe::egui::{
-    Align2, Color32, Id, Pos2, Rect, ScrollArea, Sense, TextureId, Ui, UiBuilder, Vec2, pos2, vec2,
+    Align2, Color32, Pos2, Rect, ScrollArea, Sense, TextureId, Ui, UiBuilder, Vec2, pos2, vec2,
 };
 use eframe::wgpu;
 use kurbo::Affine;
@@ -158,6 +158,8 @@ pub struct Moves {
     films: HashMap<String, Film>,
     /// The version of the character, and the number of its drawing.
     drawing: (u64, u64),
+    /// The clip that was brought into view last.
+    seen: Option<usize>,
     /// Where the mark of each clip is, for who wants to point at it.
     pub places: Vec<(usize, Pos2)>,
 }
@@ -237,9 +239,10 @@ impl Moves {
         news: &Changes,
     ) -> Option<usize> {
         // A clip that was chosen somewhere else must not hide in a closed group.
-        let seen = Id::unique("seen");
         let groups = groups(c);
-        if let Some(i) = chosen.filter(|i| ui.ctx().memory(|m| m.data.get_temp(seen) != Some(*i)))
+        let new = chosen.filter(|i| self.seen != Some(*i));
+        self.seen = chosen.or(self.seen);
+        if let Some(i) = new
             && let Some(group) = groups.iter().find(|g| g.1.contains(&i))
         {
             self.closed.remove(group.0);
@@ -274,6 +277,9 @@ impl Moves {
                     let news = news.clips.contains_key(&c.clips[i].name);
                     let film = self.films.get(&c.clips[i].name).map(|f| &f.canvas);
                     let film = pictures.then_some(film);
+                    if Some(i) == new {
+                        look::into_view(ui, row.shrink2(vec2(6.0, 0.0)));
+                    }
                     if self::row(ui, row, c, i, Some(i) == chosen, news, film) {
                         pressed = Some(i);
                     }
@@ -299,11 +305,6 @@ fn row(
     let clip = &c.clips[i];
     let r = r.shrink2(vec2(6.0, 0.0));
     let response = look::press(ui, r, &clip.name, Some(on));
-    let seen = Id::unique("seen");
-    if on && ui.ctx().memory(|m| m.data.get_temp(seen) != Some(i)) {
-        look::into_view(ui, r);
-        ui.ctx().memory_mut(|m| m.data.insert_temp(seen, i));
-    }
     let p = ui.painter();
     if on || response.hovered() {
         p.rect_filled(r, 6.0, HOVER);

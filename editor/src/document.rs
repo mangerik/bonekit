@@ -123,16 +123,21 @@ pub struct Document {
 }
 
 impl Document {
-    pub fn open(path: &Path, ctx: &egui::Context) -> Document {
+    /// The one path of a character, however somebody writes it.
+    pub fn place(path: &Path) -> PathBuf {
         let whole = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         // Somebody may hand over one of the two files instead of their folder.
         let inside = FILES
             .iter()
             .any(|f| whole.file_name().is_some_and(|n| n == *f));
-        let whole = match whole.parent() {
+        match whole.parent() {
             Some(folder) if inside => folder.to_path_buf(),
             _ => whole,
-        };
+        }
+    }
+
+    pub fn open(path: &Path, ctx: &egui::Context) -> Document {
+        let whole = Document::place(path);
         let origin = match whole.extension().is_some_and(|e| e == "bonekit") {
             true => Origin::File,
             false => Origin::Folder,
@@ -439,6 +444,14 @@ impl Document {
                 self.edit(text);
                 self.tell(before);
             }
+        }
+    }
+
+    /// Takes what is on the disk at once, before a save that must not write over what an agent has written just now.
+    pub fn look_now(&mut self) {
+        self.seen = self.stamps();
+        if self.seen != self.taken {
+            self.read();
         }
     }
 

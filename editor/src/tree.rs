@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use bonekit_play::Character;
-use eframe::egui::{Align2, Id, Pos2, Rect, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
+use eframe::egui::{Align2, Pos2, Rect, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
 
 use crate::agent::Changes;
 use crate::icons::icon;
@@ -24,6 +24,8 @@ enum Own {
 pub struct Tree {
     /// Bones whose branch was opened or closed by hand, the other way than it is usually.
     turned: HashSet<String>,
+    /// The bone in hand when the tree was shown last.
+    seen: Option<Option<usize>>,
     /// Where the mark of each bone is, for who wants to point at it.
     pub places: Vec<(usize, Pos2)>,
 }
@@ -94,10 +96,9 @@ impl Tree {
     pub fn ui(&mut self, ui: &mut Ui, r: Rect, c: &Character, wishes: &Wishes) -> Option<String> {
         let chosen = wishes.chosen.and_then(|name| c.bone(name));
         // A bone that was taken somewhere else comes into view, once.
-        let seen = Id::unique("bone in view");
-        let new = ui.ctx().memory(|m| m.data.get_temp(seen) != Some(chosen));
+        let new = self.seen != Some(chosen);
         if new {
-            ui.ctx().memory_mut(|m| m.data.insert_temp(seen, chosen));
+            self.seen = Some(chosen);
             if let Some(i) = chosen {
                 self.show(c, i);
             }

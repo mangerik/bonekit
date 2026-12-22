@@ -531,14 +531,6 @@ impl Show {
         self.away = true;
     }
 
-    /// For another character.
-    pub fn leave(&mut self) {
-        *self = Show {
-            calm: self.calm,
-            ..Show::default()
-        };
-    }
-
     /// What the agent does now, in a few words. None if none is at work and nothing that it did is still to come.
     pub fn follow(&mut self, agent: Option<(String, String)>) {
         if agent.is_some() && !self.works {

@@ -209,6 +209,12 @@ impl Window {
     pub fn picture(&mut self, name: &str) {
         let folder = root().join("editor/target/pictures");
         std::fs::create_dir_all(&folder).unwrap();
+        if name.starts_with("doc-") {
+            // No gap where a window on a Mac has its buttons, which nobody paints here.
+            let views = &mut self.harness.input_mut().viewports;
+            views.entry(Default::default()).or_default().fullscreen = Some(true);
+            self.run(1);
+        }
         let picture = self.harness.render().unwrap();
         picture.save(folder.join(format!("{name}.png"))).unwrap();
     }

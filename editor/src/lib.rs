@@ -27,6 +27,7 @@ mod settings;
 mod show;
 mod stage;
 mod start;
+mod tabs;
 mod text;
 mod tree;
 

@@ -308,10 +308,10 @@ fn can_be_stopped_and_left() {
     );
     tell(&mut window, "wait");
     wait_for(&mut window, "Claude Code is at work");
-    window.press("All characters");
+    window.press("Close _template");
     window.press("Go back");
     assert!(window.harness.state().agent_works());
-    window.press("All characters");
+    window.press("Close _template");
     window.press("Stop it");
     window.run(3);
     assert!(window.harness.state().document().is_none() && !window.harness.state().agent_works());
@@ -850,7 +850,7 @@ fn goes_on_with_an_earlier_conversation() {
     assert!(!said(&window, go_on));
     tell(&mut window, "hello, nod twice");
     wait_for(&mut window, "Yes.");
-    window.press("All characters");
+    window.press("Close _template");
     window.settle();
     window.press("Open _template");
     window.settle();
@@ -893,7 +893,7 @@ fn goes_on_with_an_earlier_conversation() {
     own_program(&mut window, "Agent: Claude Code", "forgetful");
     tell(&mut window, "hello");
     wait_for(&mut window, "Yes.");
-    window.press("All characters");
+    window.press("Close _template");
     window.settle();
     window.press("Open _template");
     window.settle();

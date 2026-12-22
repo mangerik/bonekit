@@ -222,13 +222,13 @@ Ia ikut di rilis pertama sesudah 0.1.0-alpha.3, di [halaman rilis](https://githu
 bonekit-editor hero
 ```
 
-Tanpa nama, atau dengan folder yang berisi beberapa karakter, ia mulai dengan gambar-gambarnya. Tekan satu untuk membukanya.
+Saat pertama dibuka tanpa nama, atau dengan folder yang berisi beberapa karakter, ia mulai dengan gambar-gambarnya. Tekan satu untuk membukanya. Sesudah itu ia membuka lagi yang terakhir terbuka.
 
 ![Karakter di sebuah folder](../media/editor-start.webp)
 
 **Kolom di atasnya** membuat karakter baru dari kata-kata bila ada agent di komputer Anda: katakan siapa dia, pilih untuk game atau sebagai [maskot](#maskot), beri nama, tekan *Make it*, lalu lihat. Tanpa agent, di situ ada tombol ke [pengaturan](#pengaturan), tempat Anda menghubungkannya. [Berbicara dengan agent Anda](#berbicara-dengan-agent-anda) menjelaskan apa itu agent.
 
-Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atasnya. Di kiri ada folder yang pernah Anda pakai, dan di bawahnya agent Anda serta pengaturan. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Tanda oranye di kiri atas karakter yang terbuka membawa Anda kembali. Folder karakter atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
+Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atasnya. Di kiri ada folder yang pernah Anda pakai, dan di bawahnya agent Anda serta pengaturan. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Gambar rumah di kiri deretan tab membawa Anda kembali. Folder karakter, boleh beberapa, atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
 
 **Saat pertama dibuka.** Programnya tidak ditandatangani, jadi sistem bertanya satu kali:
 
@@ -238,6 +238,7 @@ Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atas
 
 | Yang terlihat | Artinya |
 |---|---|
+| Deretan tab | Layar awal dan setiap karakter yang terbuka. [Selengkapnya](#beberapa-karakter-sekaligus) |
 | Di atas | Karakter dan foldernya, dengan daftar untuk membuka yang lain. Ketiga mode. Kata `bonekit check` dan apakah sudah disimpan: berapa kesalahannya, atau petunjuk, yang bisa ditekan untuk dibaca. Lalu yang terjadi pada filenya: menyimpan, baris untuk agent, game |
 | Di kiri | Semua klip, dengan gambar kecil karakter Anda di dalamnya. Gambarnya mengikuti setiap perubahan. Tekan sebuah klip untuk memutarnya; panjangnya tampil di samping penunjuk. Kelompoknya terlipat bila judulnya ditekan. Di bawahnya ada tulang-tulangnya, masing-masing di bawah tulang tempat ia bergantung. Titik biru menandai yang diubah program lain |
 | Di tengah | Karakter seperti digambar Godot, lengkap dengan rambut yang berayun, langkah, kedip, dan tebasan. Tulang yang hanya membawa efek, misalnya api, berupa titik kecil tanpa garis. Bilah di kirinya memuat alat untuk yang sedang Anda kerjakan: menghadap kiri dan klip sekali jalan sambil berjalan saat menonton, anggota badan, wajah, dan kunci saat mengatur pose. Letak penunjuk di `drawing.svg` ditulis di kanan bawah, dan tombol yang membantu di kiri bawah |
@@ -256,6 +257,30 @@ Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atas
 | Menyeret garis di atas garis waktu | Memberi ruang lebih untuk gerakan atau untuk karakter |
 
 Editor terus mengamati filenya. Simpan gambar atau `character.toml` di program lain, dan panggungnya berubah sesaat kemudian; tidak ada yang perlu dibuka ulang. Jumlah kesalahannya ada di atas, dengan titik merah, dan masing-masing ditampilkan beserta barisnya di panggung. Hasil terakhir yang benar tetap terlihat.
+
+### Beberapa karakter sekaligus
+
+Setiap karakter yang Anda buka mendapat tab di deretan paling atas. Di Mac deretan itu ada di bilah judul, dan jendelanya digeser dengan menarik ujungnya yang kosong. Gambar rumah adalah layar awal. Ia selalu ada, dan tanda tambah juga menuju ke sana. Membuka karakter yang sudah terbuka membawa Anda ke tabnya.
+
+Setiap tab menyimpan miliknya sendiri: apa yang sedang Anda pegang, detiknya, riwayat untuk membatalkan, tampilannya, dan percakapan dengan agent Anda. Tidak ada yang hilang saat berpindah, dan **agent terus bekerja selama Anda melihat karakter lain.** Yang diubahnya hanya karakternya sendiri.
+
+| Pada sebuah tab | Artinya |
+|---|---|
+| Titik putih | Ada perubahan yang belum disimpan. Tombol untuk menutup tab muncul di tempatnya saat Anda menunjuknya |
+| Cincin biru yang berputar | Agent sedang bekerja |
+| Tanda tanya biru | Agent bertanya kepada Anda dan menunggu |
+| Centang biru | Agent sudah selesai, dan Anda belum melihatnya |
+| Segitiga merah | Agent berhenti karena ada masalah |
+
+Menutup tab yang belum disimpan atau yang agentnya sedang bekerja bertanya dulu, dan menutup jendela bertanya satu kali untuk semuanya. Saat editor dibuka lagi, karakter yang sama terbuka kembali, tanpa riwayat untuk membatalkan; percakapan sebelumnya ada [di daftar obrolan](#berbicara-dengan-agent-anda).
+
+| Tombol | Di Mac | Di tempat lain |
+|---|---|---|
+| Tab berikutnya dan sebelumnya | Ctrl+Tab dan Ctrl+Shift+Tab, atau Cmd+Shift+] dan Cmd+Shift+[ | Ctrl+Tab dan Ctrl+Shift+Tab |
+| Tab 1 sampai 9, dan 1 adalah layar awal | Cmd+1 sampai Cmd+9 | Ctrl+1 sampai Ctrl+9 |
+| Menutup karakter | Cmd+W | Ctrl+W |
+
+Bila tabnya banyak, namanya dipendekkan, lalu deretannya bisa digulir dengan roda tetikus. Setiap karakter yang terbuka memakai kira-kira 10 sampai 20 MB, dan setiap karakter yang Anda bicarakan dengan agent punya agent sendiri yang berjalan; menutup tabnya menghentikannya.
 
 ### Pengaturan
 

@@ -319,8 +319,11 @@ impl Start {
         self.recent.insert(0, character.into());
         self.recent.truncate(40);
         settings::set_recent(&self.recent);
-        if let Some(folder) = character.parent() {
-            self.show(folder);
+        match character.parent() {
+            // Its cards are still right, and only their order is another one.
+            Some(folder) if self.folder.as_deref() == Some(folder) => self.looked = None,
+            Some(folder) => self.show(folder),
+            None => {}
         }
     }
 
