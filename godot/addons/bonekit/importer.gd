@@ -25,9 +25,10 @@ func _get_resource_type() -> String:
 	return "PackedScene"
 
 
-## One more whenever a character is put together in another way, so that Godot imports the files of a project again.
+## One more whenever a character is put together in another way. Godot 4.7.2 does not import a file again for that alone,
+## only once the file or its cache has changed, so the runtime has to go on with scenes from an older import.
 func _get_format_version() -> int:
-	return 3
+	return 4
 
 
 func _get_priority() -> float:

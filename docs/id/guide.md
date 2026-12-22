@@ -818,7 +818,7 @@ Tanpa skrip pun tokoh bisa dicoba: panah, Shift, `ui_accept`, dan X. Begitu skri
 |---|---|
 | `attack_started` | serangan dimulai |
 | `hit_started`, `hit_ended` | awal dan akhir bagian yang bisa mengenai |
-| `hit(target)` | mengenai body atau area; sekali per sasaran per serangan |
+| `hit(target)` | mengenai body atau area jenis apa pun; sekali per sasaran per serangan |
 | `attack_finished` | serangan selesai, juga bila terpotong |
 | `hurt_finished` | selesai tersentak, sekali per panggilan `hurt()` |
 | `blocked` | pukulan tertangkis |
@@ -831,7 +831,11 @@ Tanpa skrip pun tokoh bisa dicoba: panah, Shift, `ui_accept`, dan X. Begitu skri
 
 Yang memotong yang lain, dari yang terkuat: `defeat`, `hurt`, `stun`, `attack`, `block`, klip sendiri; masing-masing memotong yang di belakangnya. Pusing dan tangkis tampil lagi bila masih berlaku. Lompat dan lari tidak memotong serangan: kaki mengikuti lompatan, badan menyelesaikan pukulan. Semua fungsi aman dipanggil dari dalam sinyal.
 
-Area pukulan adalah node `HitArea`. Hanya menyala di antara `hit_started` dan `hit_ended`, dan hanya mencari sasaran di lapisan fisika `hit_mask` (bawaan lapisan 1). Agar tokoh tidak saling menghalangi tetapi tetap bisa dipukul, taruh tokoh di lapisan 2, biarkan `collision_mask` tokoh di 1 (lantai), dan isi `hit_mask` = 2.
+Area pukulan adalah node `HitArea`. Hanya menyala di antara `hit_started` dan `hit_ended`, dan hanya mencari sasaran di lapisan fisika `hit_mask` (bawaan lapisan 1). Di sana ia menemukan setiap `StaticBody2D`, `AnimatableBody2D`, `CharacterBody2D`, `RigidBody2D`, dan `Area2D`, juga `TileMapLayer` yang punya tabrakan. Ia tidak pernah menemukan tokohnya sendiri, dan tidak ditemukan oleh area lain.
+
+Lantai dan dinding juga `StaticBody2D`: bila berada di lapisan `hit_mask`, serangan yang menjangkaunya mengirim `hit` untuknya, paling sering serangan di udara. Taruh lantai dan dinding di lapisan sendiri, dan taruh yang bisa dipukul, misalnya peti, di lapisan yang disebut `hit_mask`. Sampai 0.1.0-alpha.3 serangan tidak menemukan `StaticBody2D`. Addon yang baru sudah cukup untuk itu: karakter tidak perlu dibangun atau diimpor ulang.
+
+Agar tokoh tidak saling menghalangi tetapi tetap bisa dipukul, taruh tokoh di lapisan 2, biarkan `collision_mask` tokoh di 1 (lantai), dan isi `hit_mask` = 2.
 
 ### Gerak minimal
 

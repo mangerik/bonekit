@@ -40,6 +40,7 @@ func _run() -> void:
 			continue
 		await _character(path, label)
 		await _calm(path, label)
+		await _targets(path, label)
 	if files.size() > 1:
 		await _preview(files[0], files[1])
 	_fresh_project(files)
@@ -660,6 +661,88 @@ func _fighting(label: String, one: Array) -> void:
 	who.revive()
 	await _settled()
 	_expect(said == ["stun_finished", "defeat_finished", "revived"] and who.can_act(), "%s: defeat ends the stun" % label, str(said))
+
+
+## An attack against everything that physics can find, in the world of Godot and not by a call: each is hit once. The area
+## that looks for them is itself found by nobody.
+func _targets(path: String, label: String) -> void:
+	var stage := Node2D.new()
+	root.add_child(stage)
+	var ground := StaticBody2D.new()     # in the one layer that no attack here looks at
+	ground.add_child(CollisionShape2D.new())
+	ground.get_child(0).shape = WorldBoundaryShape2D.new()
+	ground.collision_layer = 1 << 31
+	stage.add_child(ground)
+	var made: Array[VectorCharacter] = []
+	for i in 2:
+		var one: VectorCharacter = load("res://addons/bonekit/character_file.gd").new().read(path)
+		one.collision_mask = 1 << 31
+		if i == 0:     # as in a scene from an import before the hit area could find a StaticBody2D
+			_expect(one.get_node("HitArea").monitorable, "%s: the hit area is built to find what never moves" % label, "")
+			one.get_node("HitArea").monitorable = false
+		stage.add_child(one)
+		one.move(0.0)
+		made.append(one)
+	who = made[0]
+	var other := made[1]
+	other.position.x = 9000.0
+	var hits: Array[String] = []
+	who.hit.connect(func(t): hits.append(String(t.name)))
+	var box: Rect2 = who.actions.attack.hit
+	var middle := box.get_center() * who.size
+	for kind: String in ["StaticBody2D", "AnimatableBody2D", "CharacterBody2D", "RigidBody2D", "Area2D"]:
+		var target: CollisionObject2D = ClassDB.instantiate(kind)
+		target.name = kind
+		if target is RigidBody2D:
+			target.gravity_scale = 0.0
+		for i in 2:     # two shapes are still one target
+			var part := CollisionShape2D.new()
+			part.shape = RectangleShape2D.new()
+			part.shape.size = Vector2(40, 40)
+			part.position.x = 10.0 * i
+			target.add_child(part)
+		target.position = middle
+		stage.add_child(target)
+		await _strike_once()
+		var first := hits.duplicate()
+		hits.clear()
+		# It leaves and comes back while the same attack still hits.
+		who.attack()
+		await _until(func(): return not hits.is_empty() or who.state() != &"attack")
+		target.position.x += 5000.0
+		await _wait(0.034)
+		target.position.x -= 5000.0
+		await _settled()
+		_expect(first == [kind] and hits == [kind], "%s: an attack hits a %s once, and the next one hits it again" % [label, kind], "%s, then %s" % [first, hits])
+		hits.clear()
+		target.free()
+
+	# An attack that may hit every layer, while another character attacks in the same place and an area watches every layer.
+	var watcher := _dummy(stage, "Watcher", middle)
+	watcher.collision_layer = 0
+	watcher.collision_mask = 0x7fffffff
+	watcher.get_child(0).shape.size = Vector2(4000, 4000)
+	var noticed: Array[String] = []
+	watcher.area_entered.connect(func(a): noticed.append(String(a.name)))
+	other.position = Vector2(2.0 * middle.x, 0)
+	other.face_towards(0.0)
+	other.name = "Other"
+	var back: Array[String] = []
+	other.hit.connect(func(t): back.append(String(t.name)))
+	for one in made:
+		one.hit_mask = 0x7fffffff
+	who.size *= 1.5     # wide enough to reach over its own body and that of the other
+	await _wait(0.3)
+	other.attack()
+	await _strike_once()
+	_expect(not String(who.name) in hits and hits.count("Other") == 1 and not "HitArea" in hits + back + noticed and not "Other" in back,
+		"%s: an attack on every layer finds neither its own character nor the area of another attack, and no area finds it" % label, "%s, %s, %s" % [hits, back, noticed])
+	stage.free()
+
+
+func _strike_once() -> void:
+	who.attack()
+	await _settled()
 
 
 ## With reduced motion the same orders lead to the same signals in the same ticks, while hanging parts hold still.

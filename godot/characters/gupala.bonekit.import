@@ -1,7 +1,7 @@
 [remap]
 
 importer="bonekit.character"
-importer_version=3
+importer_version=4
 type="PackedScene"
 uid="uid://6w2o6x3oiidm"
 path="res://.godot/imported/gupala.bonekit-eaf5c75028721aaa3cd9f408d35508c7.scn"

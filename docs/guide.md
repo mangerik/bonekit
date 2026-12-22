@@ -812,7 +812,7 @@ Without a script you can already try a character: arrows, Shift, `ui_accept` and
 |---|---|
 | `attack_started` | an attack starts |
 | `hit_started`, `hit_ended` | start and end of the part that can hit |
-| `hit(target)` | it hits a body or an area, once per target and attack |
+| `hit(target)` | it hits a body or an area of any kind, once per target and attack |
 | `attack_finished` | the attack is over, also when cut short |
 | `hurt_finished` | the recoil is over, once per call of `hurt()` |
 | `blocked` | a hit met the block |
@@ -825,7 +825,11 @@ Without a script you can already try a character: arrows, Shift, `ui_accept` and
 
 What cuts what short: `defeat`, `hurt`, `stun`, `attack`, `block`, your own clips, from strong to weak; each cuts what comes after it. Stun and block show again if they still hold. Jumping and running do not cut an attack: the legs follow the jump, the body finishes the strike. All functions are safe to call from inside a signal.
 
-The hit area is the node `HitArea`. It is on only between `hit_started` and `hit_ended`, and looks for targets only in the physics layers of `hit_mask` (layer 1 if left alone). So that characters do not block each other but can still be hit, put them in layer 2, leave their `collision_mask` at 1 (the floor) and set `hit_mask` = 2.
+The hit area is the node `HitArea`. It is on only between `hit_started` and `hit_ended`, and looks for targets only in the physics layers of `hit_mask` (layer 1 if left alone). There it finds every `StaticBody2D`, `AnimatableBody2D`, `CharacterBody2D`, `RigidBody2D` and `Area2D`, and a `TileMapLayer` with collision. It never finds the character itself, and no other area finds it.
+
+A floor or a wall is a `StaticBody2D` too: if it lies in a layer of `hit_mask`, an attack that reaches it sends `hit` for it, most often an attack in the air. Keep floor and walls in a layer of their own, and put what can be hit, such as a crate, in a layer that `hit_mask` names. Up to 0.1.0-alpha.3 an attack did not find a `StaticBody2D`. The new addon is enough for that: characters do not have to be built or imported again.
+
+So that characters do not block each other but can still be hit, put them in layer 2, leave their `collision_mask` at 1 (the floor) and set `hit_mask` = 2.
 
 ### Reduced motion
 

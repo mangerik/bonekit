@@ -1,7 +1,7 @@
 [remap]
 
 importer="bonekit.character"
-importer_version=3
+importer_version=4
 type="PackedScene"
 uid="uid://bimh3vstyl8l6"
 path="res://.godot/imported/jalak.bonekit-6bbfea38cff8cca7ade0fa6382eff72a.scn"

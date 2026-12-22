@@ -129,6 +129,8 @@ func _ready() -> void:
 		_fit()
 	if hit_area:
 		hit_area.collision_mask = hit_mask
+		# Scenes from an older import have this off, and then no attack finds a StaticBody2D. See _build_hit_area().
+		hit_area.set_deferred("monitorable", true)
 		hit_area.body_entered.connect(_touched)
 		hit_area.area_entered.connect(_touched)
 	if _wants_core():

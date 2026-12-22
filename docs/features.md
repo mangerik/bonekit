@@ -117,10 +117,10 @@ Stun and block are conditions, not single moves: when a hit or an attack has pas
 - **Block.** `block()` raises the guard for as long as it is held, also while walking. A hit from the front then does not hurt: it only pushes a little and sends the signal `blocked`.
 - **Stun.** `stun(seconds)` makes a character reel and unable to act for that long.
 - **Automatic hit area.** The hit box is on only in the span written in the attack clip, and is mirrored when the character faces left.
-- **One strike, one hit.** Each target is reported once per attack.
+- **One strike, one hit.** Each target is reported once per attack: a body or an area of any kind, also one that never moves, such as a crate.
 - **Fast attacks.** `attack(true)` cuts a running attack short and starts anew, for games that attack faster than the clip.
 - **Weight.** `hit_stop()` freezes the pose for a moment when a strike lands.
-- **Separate physics layers.** `hit_mask` sets what can be hit, so characters can hit each other without blocking each other.
+- **Separate physics layers.** `hit_mask` sets what can be hit, so characters can hit each other without blocking each other, and a floor in a layer of its own is not hit.
 - **Weapons.** Always in the hand, or only during an attack.
 - **Hurt, defeat and getting up.** `hurt()`, `defeat()` and `revive()`, each with a signal when it is over.
 
@@ -169,7 +169,7 @@ A game controls a character through one node. Without a script it can be tried a
 |---|---|
 | `attack_started`, `attack_finished` | Start and end of an attack |
 | `hit_started`, `hit_ended` | Start and end of the span that can hit |
-| `hit(target)` | A strike hits something |
+| `hit(target)` | A strike hits a body or an area |
 | `hurt_finished` | The recoil is over |
 | `blocked` | A hit met the block |
 | `stun_finished` | The stun is over |

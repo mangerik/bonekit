@@ -267,11 +267,11 @@ func _build_springs() -> void:
 	cast.springs = out
 
 
-## Switched on only while an attack is in its active part.
+## Switched on only while an attack is in its active part. It stays monitorable: Godot treats an area that is not like
+## something that never moves, and never compares it with a StaticBody2D. In no layer, it is still found by nobody.
 func _build_hit_area() -> void:
 	var area: Area2D = _add(cast, Area2D.new(), "HitArea")
 	area.monitoring = false
-	area.monitorable = false
 	area.collision_layer = 0
 	var shape: CollisionShape2D = _add(area, CollisionShape2D.new(), "Shape")
 	shape.shape = RectangleShape2D.new()

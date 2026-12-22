@@ -119,6 +119,7 @@ func _ready() -> void:
 	$Help/Meter.visible = mode == "--zoom"
 	$Help/Move.visible = false
 	for c in (cast if cast[0] != cast[1] else cast.slice(0, 1)):
+		c.hit_mask = 4     # the target, and not the floor
 		c.hit.connect(_on_hit.bind(c))
 		if mode:
 			c.move(0.0)

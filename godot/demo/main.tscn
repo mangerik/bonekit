@@ -34,6 +34,7 @@ script = ExtResource("1")
 shape = SubResource("floor")
 
 [node name="Target" type="Area2D" parent="."]
+collision_layer = 4
 
 [node name="Shape" type="CollisionShape2D" parent="Target"]
 position = Vector2(0, -150)

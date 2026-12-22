@@ -133,10 +133,10 @@ Keadaan saat ini bisa dibaca dengan `state()`. Nilainya salah satu dari `idle`, 
 - **Tangkis.** `block()` mengangkat tangkisan selama ditahan, juga sambil berjalan. Pukulan dari depan lalu tidak menyakiti: hanya mendorong sedikit dan mengirim sinyal `blocked`.
 - **Pusing.** `stun(detik)` membuat karakter terhuyung dan tidak bisa bertindak selama itu.
 - **Area pukulan otomatis.** Kotak pukulan hanya menyala pada rentang waktu yang ditulis di klip serangan, dan dibalik sendiri saat karakter menghadap kiri.
-- **Satu pukulan, satu kena.** Setiap sasaran hanya dilaporkan sekali per serangan.
+- **Satu pukulan, satu kena.** Setiap sasaran hanya dilaporkan sekali per serangan: body atau area jenis apa pun, juga yang tidak pernah bergerak, misalnya peti.
 - **Serangan cepat.** `attack(true)` memotong serangan yang sedang jalan dan memulainya lagi, untuk game yang menyerang lebih cepat dari klipnya.
 - **Rasa berat.** `hit_stop()` membekukan pose sekejap saat pukulan mengenai sasaran.
-- **Lapisan fisika terpisah.** Sasaran pukulan diatur lewat `hit_mask`, sehingga karakter bisa dipukul tanpa saling menghalangi.
+- **Lapisan fisika terpisah.** Sasaran pukulan diatur lewat `hit_mask`, sehingga karakter bisa dipukul tanpa saling menghalangi, dan lantai di lapisannya sendiri tidak ikut kena.
 - **Senjata.** Senjata bisa selalu dipegang atau muncul hanya saat menyerang.
 - **Kena, kalah, dan bangun.** `hurt()`, `defeat()`, dan `revive()` lengkap dengan sinyal selesainya.
 
@@ -185,7 +185,7 @@ Karakter dikendalikan dari skrip game lewat satu node. Tanpa skrip pun karakter 
 |---|---|
 | `attack_started`, `attack_finished` | Awal dan akhir serangan |
 | `hit_started`, `hit_ended` | Awal dan akhir rentang yang bisa mengenai |
-| `hit(sasaran)` | Pukulan mengenai sesuatu |
+| `hit(sasaran)` | Pukulan mengenai body atau area |
 | `hurt_finished` | Selesai tersentak |
 | `blocked` | Pukulan tertangkis |
 | `stun_finished` | Pusingnya selesai |
