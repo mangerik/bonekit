@@ -386,6 +386,17 @@ pub fn button(ui: &Ui, r: Rect, picture: Option<&str>, name: &str, weight: Weigh
     response
 }
 
+/// The way back beside a button of the height [`LARGE`]: as high as wide, with an arrow only.
+pub fn back(ui: &Ui, r: Rect) -> Response {
+    let response = press_in(ui, r, "button", "Back", None);
+    let p = ui.painter();
+    let light = response.hovered() && !response.is_pointer_button_down_on();
+    solid(p, r, 10.0, if light { LIT } else { CHOSEN });
+    icon(p, r.center(), "arrow-left", 15.0, BRIGHT);
+    focus(p, &response, r, 10.0);
+    response.on_hover_text("Back")
+}
+
 /// The body of a button: a small shadow below it, and its rim a little lighter than its middle.
 pub fn solid(p: &Painter, r: Rect, round: f32, fill: Color32) {
     let shade = Shadow {

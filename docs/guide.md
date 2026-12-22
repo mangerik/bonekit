@@ -210,7 +210,7 @@ It comes with the first release after 0.1.0-alpha.3, on the [releases page](http
 bonekit-editor hero
 ```
 
-The first time without a name, or with a folder that holds several characters, it begins with their pictures. Press one to open it. Later it opens again what was open last.
+The first time without a name, or with a folder that holds several characters, it begins with their pictures. Press one to open it. Later it opens again what was open last. The very first start has a [welcome](#the-welcome) before all of this.
 
 ![The characters of a folder](media/editor-start.webp)
 
@@ -246,6 +246,20 @@ The one that was opened last comes first. A character walks while the pointer is
 
 The editor looks at the files all the time. Save the drawing or `character.toml` in another program and the stage shows it a moment later; nothing has to be started again. Mistakes are counted at the top, with a red dot, and shown with their lines on the stage. The last good result stays in view.
 
+### The welcome
+
+Started for the first time without a name, the editor welcomes you with five of the example characters. Move the pointer and they look at it, press one and it does something.
+
+![The welcome, with Jalak, Kirana, Gupala, Oren and Naga](media/editor-welcome.webp)
+
+1. **Welcome.** *Get started*, or *Skip for now*, which is there at every step.
+2. **Make it yours.** How much moves by itself, the stage, and the size of everything in the window.
+3. **Choose your agent.** Those on this computer, with *Connect*, and how to get the others. It is the same as in the [settings](#settings), and nothing else in the editor needs one. Once an agent answers and says which models it has, you choose among them.
+4. **Start your first character.** Open one of the examples, or describe one of your own or a [mascot](#a-mascot). An example is copied into `Bonekit` in your home folder, or the folder you choose, and is yours to change. A copy that is there already is opened as it is. The examples may be used with credit, see [their licence](../characters/LICENSE.md).
+5. **You are all set.** A few keys, and the button that opens what you chose. Only this button writes something.
+
+Enter and the right arrow go on, the left arrow goes back, Tab goes from choice to choice, Escape skips. Whoever asks for less motion sees the characters stand still. *Settings > About > See it again* brings the welcome back, and a character that is open stays open below it.
+
 ### Several characters at once
 
 Every character you open gets a tab in the row at the very top. On a Mac the row lies in the title bar, and you move the window by its free end. The house is the start screen. It is always there, and the plus leads to it too. Opening a character that is open already goes to its tab.
@@ -280,7 +294,7 @@ Press *Settings* at the lower left of the first screen, or Cmd+, on a Mac and Ct
 | Editor | The size of everything in the window, how much moves by itself, the stage, which you choose by its picture, the pictures of the clips, the chat, and the pointers of your agent |
 | Files | The folders on the first screen, and the characters that every save builds into a game. Removing one from a list deletes no file |
 | Shortcuts | All keys, drawn as on a keyboard |
-| About | The version, and where `bonekit` and the settings lie |
+| About | The version, where `bonekit` and the settings lie, and the [welcome](#the-welcome) once more |
 
 **Connecting an agent.** The editor finds what is installed and shows it within a moment. *Connect* says where your words go, then starts the agent without a message and shows whether it answers. If it is not signed in, that stands there. Only the agent in use gets your words, and after *Disconnect* none does until you connect one again.
 

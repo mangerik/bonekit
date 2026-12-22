@@ -42,7 +42,7 @@ const PAGES: [(Page, &str, &str); 5] = [
 ];
 
 /// How large everything can be.
-const SIZES: [(f32, &str); 4] = [(0.9, "90%"), (1.0, "100%"), (1.1, "110%"), (1.25, "125%")];
+pub const SIZES: [(f32, &str); 4] = [(0.9, "90%"), (1.0, "100%"), (1.1, "110%"), (1.25, "125%")];
 
 pub struct Preferences {
     page: Page,
@@ -69,6 +69,8 @@ pub struct Now<'a> {
 /// What was asked for.
 pub enum Wish {
     Back,
+    /// The welcome of the first start, once more.
+    Welcome,
     Connect(String),
     Check,
     Disconnect,
@@ -499,7 +501,8 @@ const NEXT: [&str; 2] = match cfg!(target_os = "macos") {
     false => ["Ctrl+Tab", "Ctrl+Shift+Tab"],
 };
 
-const KEYS: [(&str, &[(&str, &str)]); 5] = [
+/// As the guide has them.
+pub const KEYS: [(&str, &[(&str, &str)]); 5] = [
     (
         "Everywhere",
         &[
@@ -572,6 +575,11 @@ fn about(c: &mut Column, now: &Now) -> Option<Wish> {
     c.line("Version", env!("CARGO_PKG_VERSION"));
     c.line("Licence", "MIT or Apache 2.0");
     c.line("Letters and icons", "Inter (OFL), Lucide (ISC)");
+    c.line("Example characters", "By mangerik (CC BY 4.0)");
+    let name = "See it again";
+    let about = "The five steps of the first start, with the characters";
+    let r = c.row("Welcome", about, MUTED, c.wide_of(name));
+    let again = c.button(r, name, "See the welcome again", Weight::Ghost);
     c.ends();
     c.group("On this computer");
     let bonekit = now.chat.found.bonekit.as_ref();
@@ -597,7 +605,7 @@ fn about(c: &mut Column, now: &Now) -> Option<Wish> {
     }
     c.ends();
     c.note("Bonekit uses no network. Only an agent that you connect sends something, to its own maker.");
-    None
+    again.then_some(Wish::Welcome)
 }
 
 /// Groups of rows, one below the other.

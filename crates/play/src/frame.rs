@@ -192,7 +192,7 @@ impl Character {
     }
 
     /// Moves every point on the processor. `pieces` belong to the same pose.
-    pub(crate) fn draw(&self, pose: &Pose, pieces: &[Piece]) -> Frame {
+    pub fn draw(&self, pose: &Pose, pieces: &[Piece]) -> Frame {
         let mut out = Frame::default();
         let moves = self.moves(pose);
         for piece in pieces {

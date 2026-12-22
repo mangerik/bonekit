@@ -21,6 +21,10 @@ pub fn root() -> PathBuf {
 /// All tests of a program share their settings, and each window reads them when it opens.
 static SETTINGS: RwLock<()> = RwLock::new(());
 
+pub fn settings() -> PathBuf {
+    PathBuf::from(std::env::var_os("BONEKIT_EDITOR_SETTINGS").unwrap())
+}
+
 /// While a test holds this no window opens, so none begins with what that test has switched off.
 pub fn settings_alone() -> RwLockWriteGuard<'static, ()> {
     SETTINGS.write().unwrap_or_else(PoisonError::into_inner)
@@ -38,6 +42,27 @@ impl Window {
     }
 
     pub fn sized(path: Option<PathBuf>, size: Vec2, zoom: f32) -> Window {
+        let reads = SETTINGS.read().unwrap_or_else(PoisonError::into_inner);
+        // The welcome has tests of its own.
+        std::fs::create_dir_all(settings()).unwrap();
+        std::fs::write(settings().join("welcome.txt"), "shown").unwrap();
+        let window = Window::build(path, size, zoom);
+        drop(reads);
+        window.settled()
+    }
+
+    /// With the settings as they are, so that it may be the first start.
+    pub fn started(path: Option<PathBuf>, size: Vec2, zoom: f32) -> Window {
+        Window::build(path, size, zoom).settled()
+    }
+
+    fn settled(mut self) -> Window {
+        self.harness.step();
+        self.settle();
+        self
+    }
+
+    fn build(path: Option<PathBuf>, size: Vec2, zoom: f32) -> Window {
         let mut setup = egui_kittest::wgpu::default_wgpu_setup();
         // The stage is painted into a picture of its own, which is wider than 8192 pixels when one is that close.
         if let egui_wgpu::WgpuSetup::CreateNew(new) = &mut setup {
@@ -53,22 +78,17 @@ impl Window {
         let state = egui_kittest::wgpu::create_render_state(setup, options);
         let (device, kept) = (state.device.clone(), state.clone());
         let painter = egui_kittest::wgpu::WgpuTestRenderer::from_render_state(state);
-        let reads = SETTINGS.read().unwrap_or_else(PoisonError::into_inner);
-        let mut harness = Harness::builder()
+        let harness = Harness::builder()
             .with_size(size)
             .with_pixels_per_point(zoom)
             .with_step_dt(1.0 / 60.0)
             .renderer(painter)
             .build_eframe(|cc| App::new(cc, path).unwrap());
-        drop(reads);
-        harness.step();
-        let mut window = Window {
+        Window {
             harness,
             device,
             state: kept,
-        };
-        window.settle();
-        window
+        }
     }
 
     /// Lets the fonts of this system fill gaps, as a real window does. Where it has none, a box stands there.

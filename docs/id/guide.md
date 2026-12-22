@@ -222,7 +222,7 @@ Ia ikut di rilis pertama sesudah 0.1.0-alpha.3, di [halaman rilis](https://githu
 bonekit-editor hero
 ```
 
-Saat pertama dibuka tanpa nama, atau dengan folder yang berisi beberapa karakter, ia mulai dengan gambar-gambarnya. Tekan satu untuk membukanya. Sesudah itu ia membuka lagi yang terakhir terbuka.
+Saat pertama dibuka tanpa nama, atau dengan folder yang berisi beberapa karakter, ia mulai dengan gambar-gambarnya. Tekan satu untuk membukanya. Sesudah itu ia membuka lagi yang terakhir terbuka. Yang paling pertama tampil sebelum semua itu adalah [sambutan](#sambutan).
 
 ![Karakter di sebuah folder](../media/editor-start.webp)
 
@@ -258,6 +258,20 @@ Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atas
 
 Editor terus mengamati filenya. Simpan gambar atau `character.toml` di program lain, dan panggungnya berubah sesaat kemudian; tidak ada yang perlu dibuka ulang. Jumlah kesalahannya ada di atas, dengan titik merah, dan masing-masing ditampilkan beserta barisnya di panggung. Hasil terakhir yang benar tetap terlihat.
 
+### Sambutan
+
+Saat pertama kali dijalankan tanpa nama, editor menyambut Anda dengan lima karakter contoh. Gerakkan penunjuk dan mereka meliriknya, tekan salah satu dan ia melakukan sesuatu.
+
+![Sambutan, dengan Jalak, Kirana, Gupala, Oren, dan Naga](../media/editor-welcome.webp)
+
+1. **Welcome.** *Get started*, atau *Skip for now* untuk melewatinya, yang ada di setiap langkah.
+2. **Make it yours.** Seberapa banyak yang bergerak sendiri, panggungnya, dan ukuran semua yang ada di jendela.
+3. **Choose your agent.** Agent yang ada di komputer ini, dengan tombol *Connect*, dan cara mendapatkan yang lain. Isinya sama dengan di [pengaturan](#pengaturan), dan hal lain di editor tidak membutuhkan agent. Sesudah agent menjawab dan menyebutkan model yang dimilikinya, Anda bisa memilihnya.
+4. **Start your first character.** Buka salah satu contoh, atau ceritakan karakter Anda sendiri atau sebuah [maskot](#maskot). Contoh disalin ke `Bonekit` di folder rumah Anda, atau ke folder yang Anda pilih, dan boleh Anda ubah. Salinan yang sudah ada dibuka apa adanya. Contoh boleh dipakai dengan menyebut pembuatnya, lihat [lisensinya](../../characters/LICENSE.md#lisensi-karakter-contoh).
+5. **You are all set.** Beberapa tombol keyboard, dan tombol yang membuka pilihan Anda. Baru tombol inilah yang menulis file.
+
+Enter dan panah kanan maju, panah kiri mundur, Tab berpindah antarpilihan, Escape melewati semuanya. Yang meminta lebih sedikit gerak melihat karakternya berdiri diam. *Settings > About > See it again* menampilkan sambutan lagi, dan karakter yang sedang terbuka tetap terbuka di bawahnya.
+
 ### Beberapa karakter sekaligus
 
 Setiap karakter yang Anda buka mendapat tab di deretan paling atas. Di Mac deretan itu ada di bilah judul, dan jendelanya digeser dengan menarik ujungnya yang kosong. Gambar rumah adalah layar awal. Ia selalu ada, dan tanda tambah juga menuju ke sana. Membuka karakter yang sudah terbuka membawa Anda ke tabnya.
@@ -292,7 +306,7 @@ Tekan *Settings* di kiri bawah layar pertama, atau Cmd+, di Mac dan Ctrl+, di si
 | Editor | Ukuran semua yang ada di jendela, seberapa banyak yang bergerak sendiri, panggung yang dipilih dari gambarnya, gambar kecil klip, obrolan, dan penunjuk milik agent Anda |
 | Files | Folder-folder di layar pertama, dan karakter yang dibangun ke game setiap kali disimpan. Menghapus sesuatu dari daftar tidak menghapus file apa pun |
 | Shortcuts | Semua tombol, digambar seperti di keyboard |
-| About | Versinya, dan letak `bonekit` serta pengaturannya |
+| About | Versinya, letak `bonekit` serta pengaturannya, dan [sambutan](#sambutan) sekali lagi |
 
 **Menghubungkan agent.** Editor menemukan yang terpasang dan segera menampilkannya. *Connect* memberi tahu ke mana kata-kata Anda pergi, lalu menjalankan agent itu tanpa pesan dan menampilkan apakah ia menjawab. Bila ia belum masuk ke akunnya, itu tertulis di sana. Hanya agent yang sedang dipakai yang menerima kata-kata Anda, dan sesudah *Disconnect* tidak ada yang menerimanya sampai Anda menghubungkannya lagi.
 

@@ -16,6 +16,7 @@ use crate::agent;
 use crate::agents::OWN;
 use crate::attach::{self, Attached};
 use crate::bench::Bench;
+use crate::cast::EXAMPLES;
 use crate::chat::{Chat, Message};
 use crate::chat_panel::{self, Go, View};
 use crate::clips::{self, Moves};
@@ -37,6 +38,7 @@ use crate::stage::{Backdrop, Place, RULE, Stage, Tool};
 use crate::start::{self, Pressed, Start};
 use crate::tabs::{self, Strip, Work};
 use crate::tree::{Tree, Wishes};
+use crate::welcome::{Asked, Choice, Welcome};
 use crate::{motion, settings};
 
 /// The smallest window.
@@ -67,6 +69,16 @@ enum Mode {
     Watch,
     Joints,
     Pose,
+}
+
+/// Makes the folder that is opened at the end of the welcome: a copy of an example, or the place for new characters.
+fn begin_with(choice: Choice, home: &Path) -> Result<PathBuf, String> {
+    if let Choice::Example(i) = choice {
+        return EXAMPLES[i].put(home);
+    }
+    let trouble = |e| format!("{} cannot be made: {e}", home.display());
+    std::fs::create_dir_all(home).map_err(trouble)?;
+    Ok(home.into())
 }
 
 /// What would lose changes, and waits for an answer.
@@ -251,6 +263,10 @@ pub struct App {
     crumb: Rect,
     /// The settings are open, over everything else.
     preferences: Option<Preferences>,
+    /// The welcome of the first start, over everything else.
+    welcome: Option<Welcome>,
+    /// Where it puts characters while no folder is known.
+    home: PathBuf,
     /// The agent that is connected as soon as the person has read where the words go.
     connecting: Option<String>,
     motion: settings::Motion,
@@ -280,6 +296,8 @@ impl App {
             menu: false,
             crumb: Rect::NOTHING,
             preferences: None,
+            welcome: None,
+            home: std::env::home_dir().unwrap_or_default().join("Bonekit"),
             connecting: None,
             motion: settings::motion(),
             size: 1.0,
@@ -292,6 +310,10 @@ impl App {
         app.tab.stage.shows.moves = settings::moves();
         if let Some(path) = path {
             app.open(&path, &cc.egui_ctx);
+        } else if !settings::welcomed() {
+            // Also for whoever closes the window in the middle of it: the next start is not the first one.
+            settings::set_welcomed();
+            app.welcome(&cc.egui_ctx);
         }
         Ok(app)
     }
@@ -311,6 +333,12 @@ impl App {
         }
         self.remembers = true;
         self.write_tabs();
+    }
+
+    /// Shows the welcome, over what is open.
+    fn welcome(&mut self, ctx: &egui::Context) {
+        let home = self.start.folder.clone();
+        self.welcome = Some(Welcome::new(ctx, home.unwrap_or_else(|| self.home.clone())));
     }
 
     fn write_tabs(&self) {
@@ -350,7 +378,7 @@ impl App {
 
     /// Shows this tab.
     fn go_to(&mut self, at: usize, ctx: &egui::Context) {
-        self.close_preferences();
+        self.close_pages();
         if at == self.at || at > self.others.len() {
             return;
         }
@@ -446,6 +474,9 @@ impl App {
 
     /// Whether everything that was asked for is in the picture.
     pub fn settled(&self) -> bool {
+        if let Some(welcome) = &self.welcome {
+            return welcome.ready();
+        }
         match &self.tab.document {
             Some(document) => self.tab.ready && !document.busy() && !self.tab.show.busy(),
             None => self.start.settled(),
@@ -489,6 +520,24 @@ impl App {
         for tab in &mut self.others {
             tab.chat.look_only_in(places.clone());
         }
+    }
+
+    /// The step of the welcome that is in view, from 1 to 5.
+    pub fn welcome_step(&self) -> Option<usize> {
+        self.welcome.as_ref().map(Welcome::step)
+    }
+
+    /// The characters of the welcome: their names, where they stand and what they do.
+    pub fn cast(&self) -> Vec<(&'static str, Vec2, String)> {
+        self.welcome.as_ref().map_or(vec![], Welcome::cast)
+    }
+
+    /// Where the welcome puts characters, for tests.
+    pub fn set_home(&mut self, folder: PathBuf) {
+        if let Some(welcome) = &mut self.welcome {
+            welcome.home.clone_from(&folder);
+        }
+        self.home = folder;
     }
 
     /// Why something could not be attached.
@@ -1625,8 +1674,11 @@ impl App {
         self.preferences = Some(Preferences::new());
     }
 
-    fn close_preferences(&mut self) {
-        if self.preferences.take().is_some() && self.tab.document.is_none() {
+    /// Ends the settings and the welcome, which lie over the tab in view.
+    fn close_pages(&mut self) {
+        let settings = self.preferences.take().is_some();
+        let welcome = self.welcome.take().is_some();
+        if (settings || welcome) && self.tab.document.is_none() {
             // It was only asked whether it answers.
             self.tab.chat.start_anew();
         }
@@ -1635,10 +1687,23 @@ impl App {
     /// The settings, in the place of everything else.
     fn preferences(&mut self, ui: &mut Ui, whole: Rect) {
         self.tab.chat.look();
-        let Some(preferences) = &mut self.preferences else {
+        let Some(mut preferences) = self.preferences.take() else {
             return;
         };
-        let now = preferences::Now {
+        // What lies over the page has an answer of its own for the Escape key.
+        let listed = preferences.lists();
+        let wish = preferences.ui(ui, whole, &self.now(ui));
+        self.preferences = Some(preferences);
+        let asks = listed || self.connecting.is_some() || self.tab.chat.naming.is_some();
+        let escape = !asks && ui.input(|i| i.key_pressed(Key::Escape));
+        if let Some(wish) = wish.or(escape.then_some(Wish::Back)) {
+            self.grant(wish, ui.ctx());
+        }
+    }
+
+    /// How everything is that the settings show.
+    fn now(&self, ui: &Ui) -> preferences::Now<'_> {
+        preferences::Now {
             chat: &self.tab.chat,
             folders: self.start.folders(),
             back: self.tab.document.as_ref().map(|d| &d.name[..]),
@@ -1648,21 +1713,55 @@ impl App {
             pointers: self.tab.stage.shows.agent,
             moves: self.tab.stage.shows.moves,
             dock: self.dock,
-        };
-        // What lies over the page has an answer of its own for the Escape key.
-        let listed = preferences.lists();
-        let wish = preferences.ui(ui, whole, &now);
-        let asks = listed || self.connecting.is_some() || self.tab.chat.naming.is_some();
-        let escape = !asks && ui.input(|i| i.key_pressed(Key::Escape));
-        if let Some(wish) = wish.or(escape.then_some(Wish::Back)) {
-            self.grant(wish, ui.ctx());
         }
+    }
+
+    /// The welcome, in the place of everything else.
+    fn greet(&mut self, ui: &mut Ui, whole: Rect) {
+        self.tab.chat.look();
+        let Some(mut welcome) = self.welcome.take() else {
+            return;
+        };
+        let asks =
+            self.connecting.is_some() || self.tab.chat.naming.is_some() || self.leaving.is_some();
+        let calm = self.tab.show.calm;
+        let asked = welcome.ui(ui, whole, &self.painter, &self.now(ui), calm, asks);
+        match asked {
+            Some(Asked::Wish(wish)) => self.grant(wish, ui.ctx()),
+            Some(Asked::Home) => {
+                if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                    welcome.home = folder;
+                }
+            }
+            Some(Asked::Leave(choice)) => {
+                match choice.map_or(Ok(None), |c| begin_with(c, &welcome.home).map(Some)) {
+                    Ok(folder) => {
+                        self.welcome = Some(welcome);
+                        self.close_pages();
+                        if let Some(folder) = folder {
+                            self.open(&folder, ui.ctx());
+                        }
+                        if let Some(Choice::New | Choice::Mascot) = choice {
+                            self.start.ask_who(choice == Some(Choice::Mascot));
+                        }
+                        return;
+                    }
+                    Err(trouble) => welcome.trouble = Some(trouble),
+                }
+            }
+            None => {}
+        }
+        self.welcome = Some(welcome);
     }
 
     /// Does what was asked for in the settings, and remembers it.
     fn grant(&mut self, wish: Wish, ctx: &egui::Context) {
         match wish {
-            Wish::Back => self.close_preferences(),
+            Wish::Back => self.close_pages(),
+            Wish::Welcome => {
+                self.close_pages();
+                self.welcome(ctx);
+            }
             Wish::Connect(id) => match self.tab.chat.settings.told.contains(&id) {
                 true => self.connect(&id, ctx),
                 false => self.connecting = Some(id),
@@ -1971,7 +2070,7 @@ impl App {
             self.go_to(at, ui.ctx());
         } else if pressed(Modifiers::COMMAND, Key::W) {
             match self.preferences {
-                Some(_) => self.close_preferences(),
+                Some(_) => self.close_pages(),
                 None => self.ask_to_close(self.at, ui.ctx()),
             }
         }
@@ -2211,6 +2310,11 @@ impl eframe::App for App {
         self.watch_agent(&ctx, whole);
         self.refresh(&ctx);
         ui.painter().rect_filled(whole, 0.0, PANEL);
+        if self.welcome.is_some() {
+            self.greet(ui, whole);
+            self.questions(ui, window);
+            return;
+        }
         if self.preferences.is_some() {
             self.preferences(ui, whole);
             self.questions(ui, window);

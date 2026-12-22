@@ -85,6 +85,15 @@ pub fn calm() -> bool {
     }
 }
 
+/// Whether the welcome was there already. Whoever has opened a character needs none.
+pub fn welcomed() -> bool {
+    word("welcome.txt").is_some() || !recent().is_empty()
+}
+
+pub fn set_welcomed() {
+    set_word("welcome.txt", "shown");
+}
+
 /// The characters that were opened, the last one first. What is gone is left out.
 pub fn recent() -> Vec<PathBuf> {
     let text = file("recent.txt").and_then(|f| std::fs::read_to_string(f).ok());
@@ -169,7 +178,7 @@ pub fn set_moves(shown: bool) {
 }
 
 /// Whether the person has asked the system for less motion.
-fn less_motion() -> bool {
+pub fn less_motion() -> bool {
     #[cfg(target_os = "macos")]
     {
         let space = objc2_app_kit::NSWorkspace::sharedWorkspace();

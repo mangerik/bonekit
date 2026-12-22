@@ -6,6 +6,7 @@ mod agents;
 mod app;
 mod attach;
 mod bench;
+mod cast;
 mod changed;
 mod chat;
 mod chat_panel;
@@ -30,5 +31,6 @@ mod start;
 mod tabs;
 mod text;
 mod tree;
+mod welcome;
 
 pub use app::{App, LEAST};

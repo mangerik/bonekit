@@ -1,0 +1,395 @@
+//! The welcome of the first start, used the way a person uses it. The agents in it are the stand-in.
+
+mod kit;
+
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Instant;
+
+use eframe::egui::{Key, Modifiers, Vec2, vec2};
+use egui_kittest::kittest::Queryable;
+use kit::{Window, copy_of, programs, settings};
+
+const SIZE: Vec2 = vec2(1440.0, 900.0);
+
+/// These tests share what is remembered, so they run one after the other.
+static ALONE: Mutex<()> = Mutex::new(());
+
+/// As on a computer on which the editor was never started, and with this word about motion.
+fn never_started(motion: &str) -> MutexGuard<'static, ()> {
+    let alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
+    for name in ["welcome", "recent", "folder", "backdrop", "size", "chat"] {
+        let _ = std::fs::remove_file(settings().join(format!("{name}.txt")));
+    }
+    std::fs::create_dir_all(settings()).unwrap();
+    std::fs::write(settings().join("motion.txt"), motion).unwrap();
+    alone
+}
+
+fn first_start() -> Window {
+    let window = Window::started(None, SIZE, 1.0);
+    assert_eq!(step(&window), Some(1), "the welcome is there");
+    window
+}
+
+fn step(window: &Window) -> Option<usize> {
+    window.harness.state().welcome_step()
+}
+
+fn there(window: &Window, name: &str) -> bool {
+    window.harness.query_by_label(name).is_some()
+}
+
+/// A folder of its own for the characters that a test makes.
+fn home(test: &str) -> PathBuf {
+    let folder = format!("bonekit-welcome-{}-{test}", std::process::id());
+    let folder = std::env::temp_dir().join(folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    folder.canonicalize().unwrap().join("home")
+}
+
+fn remove(home: &Path) {
+    std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn comes_at_the_first_start_only() {
+    let _alone = never_started("less");
+    let window = first_start();
+    assert!(there(&window, "Welcome to Bonekit"));
+    // Closed in the middle of it, the next start is not the first one.
+    drop(window);
+    let window = Window::started(None, SIZE, 1.0);
+    assert_eq!(step(&window), None);
+    assert!(there(&window, "Open a folder"));
+}
+
+#[test]
+fn stays_away_from_who_opens_a_character_or_has_opened_one() {
+    let _alone = never_started("less");
+    let folder = copy_of("kirana", "welcome-path");
+    let window = Window::started(Some(folder.clone()), SIZE, 1.0);
+    assert_eq!(step(&window), None);
+    drop(window);
+    // From before there was a welcome.
+    assert!(!settings().join("welcome.txt").exists());
+    let window = Window::started(None, SIZE, 1.0);
+    assert_eq!(step(&window), None);
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn can_be_skipped_at_every_step() {
+    for steps in 0..5 {
+        for escape in [true, false] {
+            let _alone = never_started("less");
+            let mut window = first_start();
+            for _ in 0..steps {
+                match step(&window) {
+                    Some(4) => window.press("Kirana"),
+                    _ => window.key(Key::Enter),
+                }
+            }
+            assert_eq!(step(&window), Some(steps + 1));
+            match escape {
+                true => window.key(Key::Escape),
+                false => window.press("Skip for now"),
+            }
+            assert_eq!(step(&window), None);
+            // What is below it works, and nothing was opened or written.
+            window.settle();
+            assert!(window.harness.state().document().is_none());
+            assert!(there(&window, "Open a folder"));
+            window.press("Settings");
+            assert!(there(&window, "Agents"));
+        }
+    }
+}
+
+#[test]
+fn goes_on_and_back_with_the_keys_and_opens_a_copy_of_an_example() {
+    let _alone = never_started("less");
+    let home = home("keys");
+    let mut window = first_start();
+    window.harness.state_mut().set_home(home.clone());
+    window.key(Key::ArrowLeft);
+    assert_eq!(step(&window), Some(1), "there is nothing before it");
+    window.key(Key::Enter);
+    window.key(Key::ArrowRight);
+    assert_eq!(step(&window), Some(3));
+    window.key(Key::ArrowLeft);
+    assert_eq!(step(&window), Some(2));
+    window.key(Key::Enter);
+    window.key(Key::Enter);
+    assert_eq!(step(&window), Some(4));
+    // The first example has the keyboard, and the next one is a Tab away.
+    window.key(Key::Tab);
+    window.key(Key::Enter);
+    assert_eq!(step(&window), Some(5));
+    assert!(there(&window, "Open Kirana"));
+    assert!(!home.exists(), "nothing is written before the end");
+    window.key(Key::Enter);
+    assert_eq!(step(&window), None);
+    window.settle();
+    let document = window.harness.state().document().unwrap();
+    assert!(document.problems.is_empty());
+    assert_eq!(document.path, home.join("kirana"));
+    remove(&home);
+}
+
+#[test]
+fn leads_to_the_words_for_a_character_of_ones_own() {
+    for (tile, button) in [
+        ("Your own character", "Describe your character"),
+        ("A mascot", "Describe your mascot"),
+    ] {
+        let _alone = never_started("less");
+        let home = home("own");
+        let mut window = first_start();
+        window.harness.state_mut().set_home(home.clone());
+        let place = programs(&home, &["claude-agent-acp", "bonekit"]);
+        window.harness.state_mut().look_for_agents_in(place);
+        for _ in 0..3 {
+            window.key(Key::Enter);
+        }
+        window.press(tile);
+        window.press(button);
+        assert_eq!(step(&window), None);
+        window.settle();
+        assert!(window.harness.state().document().is_none());
+        let focused = window.harness.ctx.memory(|m| m.focused());
+        assert!(focused.is_some(), "the field waits for words");
+        window.picture(&format!("welcome-to-{}", &tile[..1]));
+        remove(&home);
+    }
+}
+
+#[test]
+fn says_when_the_choice_cannot_be_opened() {
+    let _alone = never_started("less");
+    let home = home("trouble");
+    // A file stands where the folder should be.
+    std::fs::write(&home, "in the way").unwrap();
+    let mut window = first_start();
+    window.harness.state_mut().set_home(home.clone());
+    for _ in 0..3 {
+        window.key(Key::Enter);
+    }
+    window.press("Oren");
+    window.press("Open Oren");
+    assert_eq!(step(&window), Some(5), "it stays, and says why");
+    window.picture("welcome-trouble");
+    window.key(Key::Escape);
+    assert_eq!(step(&window), None);
+    remove(&home);
+}
+
+#[test]
+fn can_be_seen_again_from_the_settings() {
+    let _alone = never_started("less");
+    let folder = copy_of("kirana", "welcome-again");
+    let mut window = Window::started(Some(folder.clone()), SIZE, 1.0);
+    window.command(Modifiers::COMMAND, Key::Comma);
+    window.press("About");
+    window.press("See the welcome again");
+    window.settle();
+    assert_eq!(step(&window), Some(1));
+    // The character that was open is still there afterwards.
+    window.key(Key::Escape);
+    assert_eq!(step(&window), None);
+    window.settle();
+    let document = window.harness.state().document().unwrap();
+    assert_eq!(document.path, folder.canonicalize().unwrap());
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn ends_when_a_tab_is_pressed_and_opens_an_example_beside_the_others() {
+    let _alone = never_started("less");
+    let home = home("tabs");
+    let folder = copy_of("oren", "welcome-tabs");
+    let mut window = Window::started(Some(folder.clone()), SIZE, 1.0);
+    let again = |window: &mut Window| {
+        window.command(Modifiers::COMMAND, Key::Comma);
+        window.press("About");
+        window.press("See the welcome again");
+        window.settle();
+        window.harness.state_mut().set_home(home.clone());
+        assert_eq!(step(window), Some(1));
+    };
+    again(&mut window);
+    window.press("Home");
+    assert_eq!(step(&window), None);
+    window.settle();
+    again(&mut window);
+    for _ in 0..3 {
+        window.key(Key::Enter);
+    }
+    window.press("Kirana");
+    window.press("Open Kirana");
+    window.settle();
+    assert_eq!(window.harness.state().open_characters(), ["oren", "kirana"]);
+    remove(&home);
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn changes_what_the_settings_change() {
+    let _alone = never_started("full");
+    let mut window = first_start();
+    window.key(Key::Enter);
+    window.run(60);
+    window.press("Less");
+    window.press("Sky and grass");
+    window.press("110%");
+    let word = |name: &str| std::fs::read_to_string(settings().join(name)).unwrap();
+    assert_eq!(word("motion.txt").trim(), "less");
+    assert_eq!(word("size.txt").trim(), "1.1");
+    window.key(Key::Escape);
+    window.press("Settings");
+    window.press("Editor");
+    window.picture("welcome-set");
+    window.press("100%");
+}
+
+#[test]
+fn less_motion_calms_it() {
+    let _alone = never_started("less");
+    let mut window = first_start();
+    for at in 1..=5 {
+        assert_eq!(step(&window), Some(at));
+        window.run(5);
+        let before = window.harness.state().cast();
+        let seen = window.harness.render().unwrap();
+        window.run(240);
+        let after = window.harness.state().cast();
+        assert_eq!(before, after, "step {at}");
+        let now = window.harness.render().unwrap();
+        if seen != now {
+            seen.save(settings().join("../pictures/calm-1.png"))
+                .unwrap();
+            now.save(settings().join("../pictures/calm-2.png")).unwrap();
+            panic!("something moved in step {at}");
+        }
+        match at {
+            4 => window.press("Naga"),
+            5 => {}
+            _ => window.key(Key::Enter),
+        }
+    }
+}
+
+#[test]
+fn everybody_comes_on_and_answers_when_pressed() {
+    let _alone = never_started("full");
+    let mut window = first_start();
+    let at = |window: &Window| -> Vec<Vec2> {
+        let cast = window.harness.state().cast();
+        cast.into_iter().map(|c| c.1).collect()
+    };
+    let edge = SIZE.x / 2.0;
+    let gone = at(&window).iter().filter(|a| a.x.abs() > edge).count();
+    assert!(gone >= 2, "they are not there from the beginning");
+    window.run(500);
+    for (i, place) in at(&window).iter().enumerate() {
+        assert!(place.x.abs() < edge && place.y <= 0.0, "{i}: {place:?}");
+    }
+    let state = |window: &Window| window.harness.state().cast()[1].2.clone();
+    let start = Instant::now();
+    while state(&window) != "idle" {
+        window.run(1);
+        assert!(start.elapsed().as_secs() < 20, "Kirana never rests");
+    }
+    window.harness.get_by_label("Kirana on the stage").click();
+    window.run(10);
+    assert_ne!(state(&window), "idle");
+    // Nobody is lost on the way through the steps, forwards and back.
+    for key in [Key::Enter, Key::Enter, Key::Enter, Key::ArrowLeft] {
+        window.key(key);
+        window.run(200);
+        for place in at(&window) {
+            assert!(place.x.is_finite() && place.y.is_finite());
+        }
+    }
+}
+
+#[test]
+fn connects_an_agent_and_shows_its_models() {
+    let _alone = never_started("less");
+    let home = home("agent");
+    let mut window = first_start();
+    let place = programs(&home, &["claude-agent-acp", "bonekit"]);
+    window.harness.state_mut().look_for_agents_in(place);
+    window.key(Key::Enter);
+    window.key(Key::Enter);
+    window.press("Connect Claude Code");
+    // Where the words go is read first, as in the settings.
+    if there(&window, "Connect") {
+        window.press("Connect");
+    }
+    let start = Instant::now();
+    while !there(&window, "Large 5") {
+        window.run(1);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        if start.elapsed().as_secs() > 20 {
+            window.picture("welcome-agent-trouble");
+            panic!("it never answers");
+        }
+    }
+    window.run(30);
+    window.picture("welcome-agent");
+    window.key(Key::ArrowRight);
+    assert_eq!(step(&window), Some(4));
+    drop(window);
+    remove(&home);
+}
+
+#[test]
+#[ignore = "only paints"]
+fn paints_every_step() {
+    let _alone = never_started("full");
+    let any = std::env::temp_dir().join("bonekit-welcome-pictures/any");
+    for (name, size, zoom) in [("1440", SIZE, 1.5), ("960", vec2(960.0, 600.0), 1.5)] {
+        let _ = std::fs::remove_file(settings().join("welcome.txt"));
+        let _ = std::fs::remove_file(settings().join("recent.txt"));
+        let mut window = Window::started(None, size, zoom);
+        let place = programs(&any, &["opencode", "claude-agent-acp", "bonekit"]);
+        window.harness.state_mut().look_for_agents_in(place);
+        for t in 1..=9 {
+            window.run(40);
+            window.picture(&format!("welcome-{name}-1-{t}"));
+        }
+        for n in 2..=5 {
+            match n {
+                5 => window.press("Kirana"),
+                _ => window.key(Key::Enter),
+            }
+            for t in 1..=4 {
+                window.run(if t == 4 { 150 } else { 20 });
+                window.picture(&format!("welcome-{name}-{n}-{t}"));
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "only measures"]
+fn how_long_a_frame_of_the_welcome_takes() {
+    let _alone = never_started("full");
+    let mut window = Window::started(None, SIZE, 2.0);
+    for at in 1..=5 {
+        let mut all = vec![];
+        for _ in 0..400 {
+            let start = Instant::now();
+            window.run(1);
+            all.push(start.elapsed().as_secs_f64() * 1000.0);
+        }
+        all.sort_by(f64::total_cmp);
+        let [half, most, longest] = [200, 395, 399].map(|i| all[i]);
+        println!("step {at}: {half:.2} ms a frame, 99 % below {most:.2}, the longest {longest:.2}");
+        match at {
+            4 => window.press("Kirana"),
+            _ => window.key(Key::Enter),
+        }
+    }
+}

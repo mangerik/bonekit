@@ -81,6 +81,8 @@ pub struct Start {
     name: String,
     /// A mascot, and not a character for a game.
     mascot: bool,
+    /// The keyboard goes into the field for the words.
+    wants_words: bool,
     /// Why it could not be made.
     pub trouble: Option<String>,
     /// Characters that were opened before, the last one first.
@@ -186,7 +188,7 @@ fn ago(since: SystemTime) -> String {
 }
 
 /// The wall behind a character, in a quiet colour that lies opposite to its own ones, so that it stands out from it.
-fn wall(c: &Character) -> Color32 {
+pub fn wall(c: &Character) -> Color32 {
     const LIGHT: f32 = 66.0;
     const COLOR: f32 = 20.0;
     let frame = c.frame(&c.pose(c.clip("idle").unwrap_or(0), 0.0), None);
@@ -256,6 +258,7 @@ impl Start {
             words: String::new(),
             name: String::new(),
             mascot: false,
+            wants_words: false,
             trouble: None,
             recent,
             cards: vec![],
@@ -325,6 +328,12 @@ impl Start {
             Some(folder) => self.show(folder),
             None => {}
         }
+    }
+
+    /// Somebody wants to say who a new character is, for a game or a mascot.
+    pub fn ask_who(&mut self, mascot: bool) {
+        self.mascot = mascot;
+        self.wants_words = true;
     }
 
     /// The character that was asked for is made.
@@ -586,6 +595,9 @@ impl Start {
                     .desired_rows(2);
                 ui.add(edit)
             });
+        if std::mem::take(&mut self.wants_words) {
+            edit.inner.request_focus();
+        }
         let role = egui::Role::TextInput;
         edit.inner
             .widget_info(|| egui::WidgetInfo::labeled(role, true, name));
