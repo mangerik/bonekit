@@ -938,6 +938,6 @@ mod tests {
         let effects = effects(&c);
         let names = c.file.head.bones.iter().zip(&effects).filter(|(_, e)| **e);
         let names: Vec<_> = names.map(|(bone, _)| bone.name.as_str()).collect();
-        assert_eq!(names, ["jet", "sparks"]);
+        assert_eq!(names, ["jet", "sparks", "batu", "kilat", "radius", "sisa"]);
     }
 }

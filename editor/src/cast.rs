@@ -102,7 +102,7 @@ pub const EXAMPLES: [Example; 5] = [
         "Naga",
         "A fire serpent",
         &[
-            (Act::Strike, [0.68, 1.35, 1.05]),
+            (Act::Strike, [0.9, 1.2, 1.15]),
             (Act::Play("hiss"), [0.6, 0.5, 1.05])
         ]
     ),

@@ -95,7 +95,8 @@ pub fn scene(c: &Character, clip: usize, size: [u32; 2]) -> (Frame, View) {
     };
     let ((left, right), (top, bottom)) = (wide(0), wide(1));
     let [w, h] = size.map(|n| n as f32);
-    let tall = h * 0.84 / -c.bounds[0][1];
+    // Without what is hidden while it stands: lightning high above it would make it small in all of its pictures.
+    let tall = h * 0.84 / -crate::stage::usual(c)[0][1];
     let scale = tall.min(w * 0.96 / (right - left)).min(h * 0.9 / -top);
     // A tail may hang below the feet.
     let scale = scale.min(h * 0.96 / (bottom - top));
@@ -394,5 +395,32 @@ mod tests {
             "Hurt: hurt stun defeated get_up",
         ];
         assert_eq!(headings("_template"), game);
+    }
+
+    /// Naga's lightning strikes from above its crown, and only one clip shows it.
+    #[test]
+    fn an_effect_that_is_hidden_does_not_count_into_the_size() {
+        let file = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../godot/characters/naga.bonekit"
+        );
+        let all = Character::read(&std::fs::read(file).unwrap()).unwrap();
+        let mut bare = Character::read(&std::fs::read(file).unwrap()).unwrap();
+        let shown = bare.pose(bare.clip("idle").unwrap(), 0.0).shown;
+        bare.skins
+            .retain(|s| s.switch.is_none_or(|part| shown[part]));
+        let size = [140, 100];
+        let scale = |c: &Character, clip| scene(c, c.clip(clip).unwrap(), size).1.scale;
+        for clip in ["idle", "walk", "block", "stun"] {
+            assert_eq!(scale(&all, clip), scale(&bare, clip), "{clip}");
+        }
+        // Where it does show, all of it lies in the picture.
+        let strike = all.clip("attack2").unwrap();
+        let (frame, view) = scene(&all, strike, size);
+        assert!(frame.vertices.len() > scene(&bare, strike, size).0.vertices.len());
+        for v in &frame.vertices {
+            let at = |axis: usize| v.at[axis] * view.scale[axis] + view.shift[axis];
+            assert!((0.0..=140.0).contains(&at(0)) && (0.0..=100.0).contains(&at(1)));
+        }
     }
 }
