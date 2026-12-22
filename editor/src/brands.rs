@@ -1,6 +1,5 @@
-//! The marks of the agents, from Lobe Icons (MIT, see fonts/LOBE-ICONS.txt). They belong to their makers, so an agent
-//! whose maker allows its mark only with a permission stands here with a plain letter instead: Claude Code, Codex, GitHub
-//! Copilot, Gemini CLI and Antigravity. With a permission its file goes into `brands/` and one line into the list.
+//! The marks of the agents, from Lobe Icons (MIT, see fonts/LOBE-ICONS.txt). They are trademarks of their owners and
+//! stand here only to name the agent that a person connects to. A program of one's own has a plain letter.
 
 use eframe::egui::{Align2, Color32, CornerRadius, Painter, Pos2, Rect, Stroke, StrokeKind, Vec2};
 
@@ -8,7 +7,12 @@ use crate::icons::icon;
 use crate::look::{self, BOLD};
 
 /// The agent, and the file of its mark: filled paths of one colour in a square of 24.
-const MARKS: [(&str, &str); 3] = [
+const MARKS: [(&str, &str); 8] = [
+    ("claude", include_str!("../brands/claude.svg")),
+    ("codex", include_str!("../brands/codex.svg")),
+    ("copilot", include_str!("../brands/githubcopilot.svg")),
+    ("gemini", include_str!("../brands/gemini.svg")),
+    ("antigravity", include_str!("../brands/antigravity.svg")),
     ("opencode", include_str!("../brands/opencode.svg")),
     ("cursor", include_str!("../brands/cursor.svg")),
     ("goose", include_str!("../brands/goose.svg")),
@@ -76,18 +80,14 @@ mod tests {
     use crate::agents::MAKERS;
 
     #[test]
-    fn marks_belong_to_agents_and_can_be_read() {
-        for (id, _) in MARKS {
-            assert!(MAKERS.iter().any(|m| m.id == id), "{id}");
-            let path = path(id).unwrap();
+    fn every_agent_has_a_mark_that_can_be_read() {
+        assert_eq!(MARKS.len(), MAKERS.len());
+        for id in MAKERS.iter().map(|m| m.id) {
+            let path = path(id).expect(id);
             assert!(
                 kurbo::BezPath::from_svg(&path).is_ok_and(|p| p.elements().len() > 4),
                 "{id}"
             );
-        }
-        // Their makers have to be asked first.
-        for id in ["claude", "codex", "copilot", "gemini", "antigravity"] {
-            assert_eq!(path(id), None, "{id}");
         }
     }
 }

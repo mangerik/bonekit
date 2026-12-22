@@ -605,7 +605,7 @@ fn about(c: &mut Column, now: &Now) -> Option<Wish> {
     let r = c.row("Welcome", about, MUTED, c.wide_of(name));
     let again = c.button(r, name, "See the welcome again", Weight::Ghost);
     c.ends();
-    c.note("The marks and names of agents are trademarks of their owners.");
+    c.note("The marks and names of agents are trademarks of their owners, shown only to name the agent you connect to.");
     c.side(1);
     c.group("On this computer");
     let bonekit = now.chat.found.bonekit.as_ref();

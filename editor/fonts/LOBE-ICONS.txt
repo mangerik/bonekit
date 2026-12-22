@@ -1,12 +1,14 @@
-The marks opencode.svg, cursor.svg and goose.svg are from Lobe Icons, version 1.107.0 of the package
-@lobehub/icons-static-svg, https://github.com/lobehub/lobe-icons, unchanged. The licence below is that of the drawings.
+The marks claude.svg, codex.svg, githubcopilot.svg, gemini.svg, antigravity.svg, opencode.svg, cursor.svg and goose.svg
+are from Lobe Icons, version 1.107.0 of the package @lobehub/icons-static-svg, https://github.com/lobehub/lobe-icons,
+unchanged. The licence below is that of the drawings.
 
-The marks themselves are trademarks of their owners: opencode of Anomaly, Cursor of Anysphere, goose of the Agentic AI
-Foundation. They stand here only beside the name of the agent that they belong to. None of the owners has made,
-sponsored or approved Bonekit, and the licences of Bonekit give no right to these marks.
+The marks themselves are trademarks of their owners: Claude of Anthropic, Codex of OpenAI, GitHub Copilot of GitHub,
+Gemini and Antigravity of Google, opencode of Anomaly, Cursor of Anysphere, goose of the Agentic AI Foundation. They are
+shown only to name the agent that a person connects to. None of the owners has made, sponsored or approved Bonekit, and
+the licences of Bonekit give no right to these marks.
 
-Claude Code, Codex, GitHub Copilot, Gemini CLI and Antigravity stand in the editor with a plain letter. Their owners
-allow the use of their marks only with a permission, which Bonekit does not have.
+They are used on the decision of the owner of Bonekit of 22 December 2026. That is no claim that the owners of the marks
+have given a permission.
 
 --------------------------------------------------------------------------------
 
