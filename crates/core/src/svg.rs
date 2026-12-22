@@ -22,6 +22,12 @@ pub type Areas = Vec<Vec<Ring>>;
 
 /// Largest gap between a curve and its flattened line, in drawing units.
 const TOLERANCE: f64 = 0.03;
+/// The points of a curve are put on steps of a billionth of a unit before the curve is cut into lines. kurbo works out
+/// arcs, turns and the edges of strokes with the sine and cosine of the operating system inside the editor, and with
+/// those of `libm` in the program, because the window library switches that. They differ by about 1e-13, and the cutting can
+/// make 0.001 of it. The steps make a difference between editor and program very unlikely, but not impossible: a point
+/// may still lie so close to the middle between two steps that the last digit decides. See editor/tests/same_bytes.rs.
+const STEPS: f64 = (1u64 << 30) as f64;
 /// Outlines sit a little lower than the part, as if lit from above.
 const OUTLINE_DROP: f64 = 1.5;
 /// Space around a part that is cut out as a picture without a data-box.
@@ -513,7 +519,17 @@ impl<'a> Drawing<'a> {
 
     fn rings(&self, path: &BezPath, to: Affine) -> Vec<Ring> {
         let mut rings: Vec<Ring> = vec![];
-        kurbo::flatten(to * path, self.tolerance, |el| match el {
+        let even = |p: kurbo::Point| {
+            kurbo::Point::new((p.x * STEPS).round() / STEPS, (p.y * STEPS).round() / STEPS)
+        };
+        let even = (to * path).into_iter().map(|el| match el {
+            PathEl::MoveTo(p) => PathEl::MoveTo(even(p)),
+            PathEl::LineTo(p) => PathEl::LineTo(even(p)),
+            PathEl::QuadTo(p, q) => PathEl::QuadTo(even(p), even(q)),
+            PathEl::CurveTo(p, q, r) => PathEl::CurveTo(even(p), even(q), even(r)),
+            PathEl::ClosePath => PathEl::ClosePath,
+        });
+        kurbo::flatten(even, self.tolerance, |el| match el {
             PathEl::MoveTo(p) => rings.push(vec![[p.x, p.y]]),
             PathEl::LineTo(p) => rings.last_mut().unwrap().push([p.x, p.y]),
             _ => {}

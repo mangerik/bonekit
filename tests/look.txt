@@ -66,7 +66,7 @@ block 0.06: on the ground, foot fn 12 up, hidden: claws leg_strike mouth_ouch
 stun 0.60: on the ground, hidden: claws leg_strike mouth_ouch
 check finds no mistakes and no hints
 
-[kirana] 2b3e0bf6786ef198
+[kirana] 94bbbe497546575f
 kirana. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 713.
 never in view: staff_far plaster_far
 as drawn: reaches 91 lower than standing, hidden: mouth_ouch mouth_weak
@@ -182,7 +182,7 @@ stun 0.60: reaches 6 lower than standing, hidden: flareA flareB flareC cinders
 hiss 0.52: on the ground, hidden: flareA flareB flareC cinders tongue
 check finds no mistakes and no hints
 
-[kirana --clip attack --moments 12] af415ebf99ae252b
+[kirana --clip attack --moments 12] b825152d73f82944
 kirana. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 713.
 never in view: staff_far plaster_far mouth_ouch mouth_weak
 attack 0.00: on the ground, hidden: staff
@@ -199,7 +199,7 @@ attack 0.56: 4 above the ground, hidden: staff
 attack 0.62: on the ground, hidden: staff
 check finds no mistakes and no hints
 
-[kirana --clip walk,run,attack,defeated] 8736b981b316749f
+[kirana --clip walk,run,attack,defeated] ca642b0229f1dca0
 kirana. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 713.
 never in view: staff_far plaster_far
 walk 0.00: reaches 6 lower than standing, foot ln 22 up, hidden: staff mouth_ouch mouth_weak

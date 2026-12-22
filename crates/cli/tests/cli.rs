@@ -1098,6 +1098,40 @@ fn what_check_says_to_people_stays_the_same() {
     assert!(now == held, "bonekit check speaks in another way:\n{now}");
 }
 
+/// The templates have no place in godot/characters/. The editor is held against these sums, see
+/// editor/tests/same_bytes.rs. Written anew with BONEKIT_WRITE=1.
+#[test]
+fn the_templates_keep_their_bytes() {
+    let mut now = String::new();
+    for (id, turned) in [("_template", false), ("_mascot", false), ("_mascot", true)] {
+        let text = |file| {
+            fs::read_to_string(source(id).join(file))
+                .unwrap()
+                .replace("\r\n", "\n")
+        };
+        let mut drawing = text("drawing.svg");
+        // Turned like this it once had other bytes in the editor.
+        if turned {
+            drawing = drawing.replace("<path ", "<path transform=\"rotate(120 300 400)\" ");
+        }
+        let built = bonekit_core::compile_text(id, &text("character.toml"), &drawing);
+        // FNV-1a, 64 bits.
+        let step = |sum: u64, byte: &u8| (sum ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3);
+        let sum = built
+            .ok()
+            .unwrap()
+            .bytes
+            .iter()
+            .fold(0xcbf2_9ce4_8422_2325, step);
+        now += &format!("{id}{} {sum:016x}\n", if turned { " turned" } else { "" });
+    }
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/bytes.txt");
+    if std::env::var_os("BONEKIT_WRITE").is_some() {
+        return fs::write(file, now).unwrap();
+    }
+    assert_eq!(now, fs::read_to_string(file).unwrap().replace("\r\n", "\n"));
+}
+
 /// They are the standard. A hint about one of them would be a false alarm.
 #[test]
 fn the_examples_get_no_hints() {
