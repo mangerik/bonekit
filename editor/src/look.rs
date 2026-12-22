@@ -612,6 +612,9 @@ pub enum Pressed {
     Beside,
 }
 
+/// In the place of the keys: this row is the one in use.
+pub const ON: &str = "in use";
+
 /// A list that floats inside `r`, below `from` or above it if there is no room. Each row is a name, an icon if it has
 /// one, and its keys. A line stands above row `line`.
 pub fn list(
@@ -684,7 +687,10 @@ pub fn list(
                 let at = place.left_center() + vec2(30.0, 0.0);
                 text(&p, at, Align2::LEFT_CENTER, name, TEXT, SIZE, BRIGHT);
                 let at = place.right_center() - vec2(10.0, 0.0);
-                text(&p, at, Align2::RIGHT_CENTER, keys, TEXT, SIZE, MUTED);
+                match *keys {
+                    ON => icon(&p, at - vec2(6.0, 0.0), "check", 14.0, SOFT),
+                    keys => _ = text(&p, at, Align2::RIGHT_CENTER, keys, TEXT, SIZE, MUTED),
+                }
                 focus(&p, &response, place, 6.0);
                 if response.clicked() {
                     pressed = Some(Pressed::Row(i));

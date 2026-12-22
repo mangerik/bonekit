@@ -10,7 +10,7 @@ use eframe::egui::{
     TextFormat, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
-use crate::agents::{MAKERS, Maker};
+use crate::agents::MAKERS;
 use crate::attach::{self, Attached, CHIP, Picture, Press, READS};
 use crate::chat::{Changed, Chat, Item, Message, Phase, Question, Sheet, State, Step};
 use crate::document::Document;
@@ -197,7 +197,10 @@ impl Chat {
         if let Some(from) = self.past {
             let names = earlier.iter().map(|(_, name)| format!("With {name}"));
             let names: Vec<String> = names.collect();
-            let rows: Vec<_> = names.iter().map(|n| (&n[..], "history", "")).collect();
+            let signs = earlier.iter().map(|(id, _)| format!("@{id}"));
+            let signs: Vec<String> = signs.collect();
+            let rows = names.iter().zip(&signs);
+            let rows: Vec<_> = rows.map(|(n, s)| (&n[..], &s[..], "")).collect();
             match look::list(ui, r, from, &rows, 0) {
                 Some(Pressed::Row(i)) => {
                     self.past = None;
@@ -233,14 +236,17 @@ impl Chat {
     /// opens the list.
     pub fn who(&mut self, ui: &Ui, at: egui::Pos2, most: f32, ground: Color32) {
         let name = self.agent().map(|a| a.name.clone());
+        let sign = self.agent().map(|a| format!("@{}", a.sign()));
+        let signed_out = self.agent().is_some_and(|a| a.signed_out);
         let connected = !matches!(self.phase(), Phase::Off | Phase::Starts);
         let says = name.unwrap_or_else(|| match self.found.agents.len() {
             0 => "No agent".into(),
             _ => "Choose an agent".into(),
         });
         let p = ui.painter();
-        let text = one_line(ui, &says, TEXT, SOFT, most - at.x - 46.0);
-        let start = at.x + 20.0 + text.size().x + 6.0;
+        let left = if sign.is_some() { 29.0 } else { 20.0 };
+        let text = one_line(ui, &says, TEXT, SOFT, most - at.x - left - 26.0);
+        let start = at.x + left + text.size().x + 6.0;
         let model = self
             .models()
             .map(|m| one_line(ui, m.name(), TEXT, MUTED, most - start - 26.0));
@@ -257,9 +263,18 @@ impl Chat {
         };
         p.rect_filled(r, 7.0, ground);
         let dot = if connected { GOOD } else { FAINT };
-        p.circle_filled(pos2(r.left() + 11.0, at.y), 3.0, dot);
+        match &sign {
+            Some(sign) => {
+                let middle = pos2(r.left() + 15.0, at.y);
+                icon(p, middle, sign, 14.0, SOFT);
+                if connected {
+                    look::ring(p, middle + vec2(6.5, 5.5), 3.0, GOOD, look::RAISED);
+                }
+            }
+            None => _ = p.circle_filled(pos2(r.left() + 11.0, at.y), 3.0, dot),
+        }
         let high = |g: &egui::Galley| at.y - g.size().y / 2.0;
-        p.galley(pos2(r.left() + 20.0, high(&text)), text, SOFT);
+        p.galley(pos2(r.left() + left, high(&text)), text, SOFT);
         if let Some(model) = model {
             p.galley(pos2(start, high(&model)), model, MUTED);
         }
@@ -267,6 +282,8 @@ impl Chat {
         look::focus(p, &response, r, 7.0);
         let about = if connected {
             "It runs, in the folder of this character"
+        } else if signed_out {
+            "Nobody is signed in to it yet"
         } else {
             "It starts with your first message"
         };
@@ -280,7 +297,6 @@ impl Chat {
     pub fn list(&mut self, ui: &mut Ui, r: Rect, document: Option<&Document>) {
         enum Row {
             Agent(String),
-            Lacking(usize),
             Model,
             Commands,
             Where,
@@ -293,38 +309,35 @@ impl Chat {
         let chosen = self.agent().map(|a| a.id.clone());
         for agent in &self.found.agents {
             let on = Some(&agent.id) == chosen.as_ref();
-            rows.push((
-                Row::Agent(agent.id.clone()),
-                agent.name.clone(),
-                if on { "check" } else { "" },
-            ));
-        }
-        for (i, maker) in self.found.lacking.iter().enumerate() {
-            rows.push((
-                Row::Lacking(i),
-                format!("{}, needs one more program", maker.name),
-                "",
-            ));
+            let name = match agent.signed_out {
+                true => format!("{}, not signed in", agent.name),
+                false => agent.name.clone(),
+            };
+            let sign = format!("@{}", agent.sign());
+            rows.push((Row::Agent(agent.id.clone()), name, sign, on));
         }
         let agents = rows.len();
         // Which models there are is known once the agent runs.
         if self.was_told() && document.is_some() {
             let name = self.models().map(|m| format!("Model: {}", m.name()));
-            rows.push((Row::Model, name.unwrap_or("Choose a model".into()), ""));
+            let name = name.unwrap_or("Choose a model".into());
+            rows.push((Row::Model, name, String::new(), false));
         }
         let commands = if self.settings.commands {
             "Commands: asked about each time"
         } else {
             "Commands: refused"
         };
-        rows.push((Row::Commands, commands.into(), ""));
+        rows.push((Row::Commands, commands.into(), String::new(), false));
         if chosen.is_some() {
-            rows.push((Row::Where, "Where my words go".into(), ""));
+            let name = "Where my words go".into();
+            rows.push((Row::Where, name, String::new(), false));
         }
-        rows.push((Row::Own, "Choose a program".into(), ""));
+        let name = "Choose a program".into();
+        rows.push((Row::Own, name, String::new(), false));
         let names = rows
             .iter()
-            .map(|(_, name, picture)| (&name[..], *picture, ""));
+            .map(|(_, name, sign, on)| (&name[..], &sign[..], if *on { look::ON } else { "" }));
         let pressed = match look::list(ui, r, self.button, &names.collect::<Vec<_>>(), agents) {
             Some(Pressed::Row(i)) => Some(rows.swap_remove(i).0),
             Some(Pressed::Beside) => None,
@@ -333,10 +346,6 @@ impl Chat {
         self.menu = false;
         match pressed {
             Some(Row::Agent(id)) => self.choose(&id),
-            Some(Row::Lacking(i)) => {
-                let maker = self.found.lacking[i];
-                self.items.push(lacking(maker));
-            }
             Some(Row::Model) => {
                 (self.menu, self.choosing_model) = (true, true);
                 if let Some(document) = document {
@@ -707,6 +716,12 @@ impl Chat {
             let says = "Say it in your own words, or begin with one of these. You can take back every change.";
             hero(ui, "bone", &title, says);
             ui.add_space(18.0);
+            if let Some(agent) = self.agent().filter(|a| a.signed_out) {
+                let title = format!("{} is not signed in", agent.name);
+                let says = "Sign in with this line in a terminal. Bonekit sees it by itself.";
+                card(ui, None, &title, says, Some(&agent.sign_in));
+                ui.add_space(18.0);
+            }
             let mut wish = chips(ui, beginnings(document));
             if self.has_earlier(document) {
                 ui.add_space(20.0);
@@ -726,19 +741,12 @@ impl Chat {
             }
             return None;
         }
-        let says = "An agent is a program with an AI that works for you, on your own account. None was found that the editor can talk to; everything else here works without one.";
+        let says = "An agent is a program with an AI that works for you, on your own account. None was found on this computer; everything else here works without one.";
         hero(ui, "bot", "No agent yet", says);
-        if !self.found.lacking.is_empty() {
-            for maker in &self.found.lacking {
-                ui.add_space(GAP);
-                lacks(ui, maker);
-            }
-            return None;
-        }
         ui.add_space(20.0);
         middle(
             ui,
-            "As soon as one of these is installed, it stands here:",
+            "As soon as one of these is installed, it is ready here:",
             MUTED,
         );
         ui.add_space(10.0);
@@ -894,22 +902,6 @@ impl Chat {
     }
 }
 
-fn lacking(maker: &Maker) -> Item {
-    Item::Note {
-        text: format!("{} is here. {LACKS}", maker.name),
-        line: Some(maker.install.into()),
-        bad: false,
-    }
-}
-
-const LACKS: &str = "To talk to it from Bonekit it needs one more program. Run this in a terminal:";
-
-/// An agent that is here without the program that it needs.
-fn lacks(ui: &mut Ui, maker: &Maker) {
-    let title = format!("{} is here", maker.name);
-    card(ui, None, &title, LACKS, Some(maker.install));
-}
-
 /// A neutral card with a title, a few words, and a line for a terminal. `color` is that of a sign before the title.
 fn card(ui: &mut Ui, color: Option<Color32>, title: &str, says: &str, line: Option<&str>) {
     const PAD: f32 = 12.0;
@@ -1009,15 +1001,18 @@ fn makers(ui: &mut Ui) {
         .iter()
         .map(|m| p.layout_no_wrap(m.name.into(), font.clone(), SOFT));
     let names: Vec<_> = names.collect();
-    let wide: Vec<f32> = names.iter().map(|n| n.size().x + 14.0).collect();
-    let places = in_rows(ui, &wide, 22.0, 5.0);
+    let wide: Vec<f32> = names.iter().map(|n| n.size().x + 32.0).collect();
+    let places = in_rows(ui, &wide, 24.0, 5.0);
     let whole = places.iter().fold(Rect::NOTHING, |all, r| all.union(*r));
     let all: Vec<&str> = MAKERS.iter().map(|m| m.name).collect();
     let response = ui.interact(whole, ui.scope_id().with("makers"), Sense::hover());
     response.widget_info(|| WidgetInfo::labeled(Role::Label, true, all.join(", ")));
-    for (r, name) in places.into_iter().zip(names) {
+    for ((r, name), maker) in places.into_iter().zip(names).zip(&MAKERS) {
         p.rect_filled(r, 5.0, SIGN);
-        p.galley(r.center() - name.size() / 2.0, name, SOFT);
+        let sign = format!("@{}", maker.id);
+        icon(&p, r.left_center() + vec2(14.0, 0.0), &sign, 13.0, SOFT);
+        let at = r.left_center() + vec2(25.0, -name.size().y / 2.0);
+        p.galley(at, name, SOFT);
     }
 }
 

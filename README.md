@@ -265,7 +265,7 @@ The example characters are drawings, not code, and the licence above does not co
 
 [characters/LICENSE.md](characters/LICENSE.md) says which files each rule covers. Characters you make yourself are yours.
 
-The letters of the editor are [Inter](https://rsms.me/inter/), cut down to what it needs, and those of the demo page [IBM Plex Sans](https://github.com/IBM/plex), both under the SIL Open Font License, see [editor/fonts/OFL.txt](editor/fonts/OFL.txt) and [site/fonts/OFL.txt](site/fonts/OFL.txt). The icons of both are from [Lucide](https://lucide.dev) under the ISC licence, see [editor/fonts/LUCIDE.txt](editor/fonts/LUCIDE.txt).
+The letters of the editor are [Inter](https://rsms.me/inter/), cut down to what it needs, and those of the demo page [IBM Plex Sans](https://github.com/IBM/plex), both under the SIL Open Font License, see [editor/fonts/OFL.txt](editor/fonts/OFL.txt) and [site/fonts/OFL.txt](site/fonts/OFL.txt). The icons of both are from [Lucide](https://lucide.dev) under the ISC licence, see [editor/fonts/LUCIDE.txt](editor/fonts/LUCIDE.txt). The marks of some agents in the editor are from [Lobe Icons](https://github.com/lobehub/lobe-icons) under the MIT licence, see [editor/fonts/LOBE-ICONS.txt](editor/fonts/LOBE-ICONS.txt). They stay trademarks of their owners.
 
 Films are read by [rust_h264](https://github.com/roticv/rust_h264) and [rust_h265](https://github.com/roticv/rust_h265), which are inside `bonekit`. Both are under the MIT licence or the Apache License 2.0, at your option, like Bonekit itself.
 

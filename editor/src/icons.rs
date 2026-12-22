@@ -10,6 +10,8 @@ use eframe::egui::{
 };
 use kurbo::{BezPath, PathEl};
 
+use crate::brands;
+
 const ICONS: &[(&str, &str)] = &[
     ("arrow-down", "M12 5v14 M0 0m19 12-7 7-7-7"),
     ("arrow-left", "M0 0m12 19-7-7 7-7 M19 12H5"),
@@ -242,9 +244,13 @@ fn read(path: &str) -> Lines {
     out
 }
 
-/// `size` px high and wide.
+/// `size` px high and wide. A name like `@goose` is the sign of that agent.
 pub fn icon(p: &Painter, middle: Pos2, name: &str, size: f32, color: Color32) {
-    icon_with(p, middle, name, size, 1.6, color);
+    match name.strip_prefix('@') {
+        Some(id) if brands::path(id).is_some() => stamp(p, middle, name, size, 0.0, true, color),
+        Some(id) => brands::letter(p, middle, id, size, color),
+        None => icon_with(p, middle, name, size, 1.6, color),
+    }
 }
 
 /// With lines of this width in the square of 24. Each icon is painted once for every size, into a small picture that
@@ -264,7 +270,10 @@ fn stamp(p: &Painter, middle: Pos2, name: &str, size: f32, wide: f32, full: bool
     let id = Id::unique(("icon", name, side as u32, wide.to_bits(), full));
     let known = p.ctx().data(|d| d.get_temp::<TextureHandle>(id));
     let picture = known.unwrap_or_else(|| {
-        let pixels = paint(lines(name), side as usize, wide, full);
+        let pixels = match name.strip_prefix('@').and_then(brands::path) {
+            Some(path) => fill(&read(&path), side as usize),
+            None => paint(lines(name), side as usize, wide, full),
+        };
         let options = TextureOptions::NEAREST;
         let new = p
             .ctx()
@@ -314,6 +323,35 @@ fn paint(lines: &Lines, side: usize, wide: f32, full: bool) -> ColorImage {
         Color32::from_white_alpha((part * 255.0).round() as u8)
     };
     ColorImage::new([side; 2], (0..side * side).map(shade).collect())
+}
+
+/// What lies inside closed lines, with soft edges: 16 points in each pixel are looked at.
+fn fill(lines: &Lines, side: usize) -> ColorImage {
+    const EACH: usize = 4;
+    let fine = side * EACH;
+    let k = fine as f32 / 24.0;
+    let mut count = vec![0u8; side * side];
+    for row in 0..fine {
+        let y = (row as f32 + 0.5) / k;
+        let mut over: Vec<f32> = vec![];
+        for (line, _) in lines {
+            let back = [line[line.len() - 1], line[0]];
+            let ends = line.array_windows().copied().chain([back]);
+            let cut = ends.filter(|[a, b]| (a.y > y) != (b.y > y));
+            over.extend(cut.map(|[a, b]| a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y)));
+        }
+        over.sort_unstable_by(f32::total_cmp);
+        // Inside is between the first and the second, the third and the fourth, and so on.
+        for part in over.as_chunks::<2>().0 {
+            let [from, to] =
+                [part[0], part[1]].map(|x| ((x * k).round().max(0.0) as usize).min(fine));
+            for x in from..to {
+                count[row / EACH * side + x / EACH] += 1;
+            }
+        }
+    }
+    let shade = |n: u8| Color32::from_white_alpha((u32::from(n) * 255 / 16) as u8);
+    ColorImage::new([side; 2], count.into_iter().map(shade).collect())
 }
 
 #[cfg(test)]

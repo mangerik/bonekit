@@ -279,7 +279,7 @@ Started for the first time without a name, the editor welcomes you with five of 
 
 1. **Welcome.** *Get started*, or *Skip for now*, which is there at every step.
 2. **Make it yours.** How much moves by itself, the stage, and the size of everything in the window.
-3. **Choose your agent.** Those on this computer, with *Connect*. One line below them opens the others, with how to get them. The letters on their tiles are Bonekit's own marks, not the signs of their makers. It is the same as in the [settings](#settings), and nothing else in the editor needs one. Once an agent answers and says which models it has, you choose among them.
+3. **Choose your agent.** Those on this computer, with *Connect*. One line below them opens the others, with how to get them. opencode, Cursor and goose have their own mark. A letter stands for those whose makers allow their mark only with permission. It is the same as in the [settings](#settings), and nothing else in the editor needs one. Once an agent answers and says which models it has, you choose among them.
 4. **Start your first character.** Open one of the examples, or describe one of your own or a [mascot](#a-mascot). An example is copied into the folder of characters that the first screen shows, into `Bonekit` in your home folder if there is none yet, or into the folder you choose, and is yours to change. The picture of *Your own character* shows how one is made: move the pointer over it, and the line between bones and drawing follows. A copy that is there already is opened as it is. The examples may be used with credit, see [their licence](../characters/LICENSE.md).
 
    ![The fourth step: the five examples, a figure between its bones and its drawing, and a mascot on a page and in an app](media/editor-welcome-first.webp)
@@ -320,11 +320,13 @@ Press *Settings* at the lower left of the first screen, or Cmd+, on a Mac and Ct
 
 | Page | What is there |
 |---|---|
-| Agents | The agents on this computer, each with a button that connects it. The one in use shows whether it answers, its model and its program, and can be checked and disconnected. Below: a program of your own, whether commands are refused or asked about, the conversations that are remembered, and how to install the agents that you do not have |
+| Agents | The agents on this computer, each with a button that connects it. The one in use shows whether it answers, its model and its program, and can be checked and disconnected. Below: a program of your own, whether commands are refused or asked about, the conversations that are remembered, and one line for each agent that you do not have, with how to get it |
 | Editor | The size of everything in the window, how much moves by itself, the stage, which you choose by its picture, the pictures of the clips, the chat, and the pointers of your agent |
 | Files | The folders on the first screen, and the characters that every save builds into a game. Removing one from a list deletes no file |
 | Shortcuts | All keys, drawn as on a keyboard |
 | About | The version, where `bonekit` and the settings lie, and the [welcome](#the-welcome) once more |
+
+In a wide window the groups of a page stand beside each other, in a narrow one below each other.
 
 **Connecting an agent.** The editor finds what is installed and shows it within a moment. *Connect* says where your words go, then starts the agent without a message and shows whether it answers. If it is not signed in, that stands there. Only the agent in use gets your words, and after *Disconnect* none does until you connect one again.
 
@@ -418,11 +420,10 @@ An agent is a program with an AI that works for you, on your own account with it
 
 | Agent | What it needs |
 |---|---|
-| Claude Code, Codex | One more program each, because they do not speak the [Agent Client Protocol](https://agentclientprotocol.com) themselves: `npm install -g @agentclientprotocol/claude-agent-acp` or `npm install -g @agentclientprotocol/codex-acp`. If it is missing, the panel shows the line, with a button that copies it |
-| opencode, Gemini CLI, Antigravity, GitHub Copilot, Cursor, goose | Nothing else |
+| Claude Code, Codex, opencode, Gemini CLI, Antigravity, GitHub Copilot, Cursor, goose | To be installed, and signed in once in a terminal. No key, no other program, nothing to set up |
 | Any other that speaks the protocol, version 1 | *Choose a program* in the [settings](#settings) or in the list at the name of the agent below the field. Write the line that starts it |
 
-Claude Code, opencode and Codex have been tried. The others are started as the official list of the protocol says. Sign in to your agent in a terminal first. With more than one, connect yours in the [settings](#settings), or press the name below the field and choose; the editor remembers it.
+Claude Code, opencode and Codex have been tried. The others are started as the official list of the protocol says. Claude Code and Codex are asked whether you are signed in; if you are not, the line that does it stands there, and goes by itself afterwards. The others say it after your first message. On a Mac the Codex inside the ChatGPT app counts too. With more than one, connect yours in the [settings](#settings), or press the name below the field and choose; the editor remembers it.
 
 | In the panel | |
 |---|---|

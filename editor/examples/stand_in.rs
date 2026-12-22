@@ -435,8 +435,190 @@ fn replay(record: &Path) {
     for _ in heard {}
 }
 
+/// `claude` and `codex` as their makers install them, in their own words, as far as the editor uses them. A file
+/// `signed-out` beside the program says that nobody is signed in.
+struct Native {
+    lines: std::io::Lines<std::io::StdinLock<'static>>,
+    heard: std::fs::File,
+    claude: bool,
+}
+
+/// What the message `strike` changes.
+const STRIKE: [&str; 2] = [
+    "chest = [[0.0, 0.0], [0.14, -22.0",
+    "chest = [[0.0, 0.0], [0.14, -26.0",
+];
+
+fn native(claude: bool, words: &[String]) {
+    let word = if claude { "auth" } else { "login" };
+    if words.first().is_some_and(|w| w == word) {
+        let own = std::env::current_exe().unwrap();
+        let out = own.with_file_name("signed-out").is_file();
+        return match (words[1] == "--help", claude) {
+            (true, _) => println!("Usage: it {word} [command]"),
+            (_, true) => println!("{{\n  \"loggedIn\": {}\n}}", !out),
+            // This one says it on the other way.
+            (_, false) if out => eprintln!("Not logged in"),
+            (_, false) => eprintln!("Logged in with an account"),
+        };
+    }
+    let heard = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open("../heard.jsonl");
+    let mut native = Native {
+        lines: std::io::stdin().lines(),
+        heard: heard.unwrap(),
+        claude,
+    };
+    let first = json!({ "started": words });
+    writeln!(native.heard, "{first}").unwrap();
+    while let Some(message) = native.hear() {
+        native.answer(&message);
+    }
+}
+
+impl Native {
+    fn hear(&mut self) -> Option<Value> {
+        let line = self.lines.next()?.ok()?;
+        writeln!(self.heard, "{line}").expect("the folder of the test is there");
+        Some(serde_json::from_str(&line).expect("the editor writes JSON"))
+    }
+
+    fn answer(&mut self, message: &Value) {
+        let (id, params) = (&message["id"], &message["params"]);
+        let result = |result: Value| say(json!({ "id": id, "result": result }));
+        let blocks = if self.claude {
+            let (id, request) = (&message["request_id"], &message["request"]);
+            if message["type"] == "control_request" {
+                let models = json!([
+                    { "value": "default", "displayName": "Large 5" }, { "value": "small", "displayName": "Small 5" },
+                ]);
+                let about = json!({ "models": models, "current_permission_mode": "default" });
+                let known = request["subtype"] == "initialize" || request["subtype"] == "set_model";
+                assert!(known, "the editor asked for {request}");
+                return say(json!({ "type": "control_response", "response": {
+                    "subtype": "success", "request_id": id, "response": about,
+                } }));
+            }
+            &message["message"]["content"]
+        } else {
+            match message["method"].as_str() {
+                Some("initialize") => return result(json!({})),
+                Some("initialized") => return,
+                Some("account/read") => {
+                    return result(
+                        json!({ "account": { "type": "chatgpt" }, "requiresOpenaiAuth": true }),
+                    );
+                }
+                Some("model/list") => {
+                    return result(json!({ "data": [
+                        { "model": "large", "displayName": "Large 5" }, { "model": "small", "displayName": "Small 5" },
+                    ] }));
+                }
+                Some("thread/start") => {
+                    return result(json!({ "thread": { "id": "t1" }, "model": "large" }));
+                }
+                Some("turn/start") => result(json!({ "turn": { "id": "u1" } })),
+                other => panic!("the editor asked for {other:?}"),
+            }
+            &params["input"]
+        };
+        let texts = blocks.as_array().into_iter().flatten();
+        let text = texts.filter_map(|b| b["text"].as_str()).next_back();
+        let strikes = text.is_some_and(|t| t.starts_with("strike"));
+        let done = !strikes || self.strike();
+        self.end(if !strikes {
+            "Yes."
+        } else if done {
+            "It lands harder."
+        } else {
+            "I leave it."
+        });
+    }
+
+    /// Asks whether it may, and changes the file.
+    fn strike(&mut self) -> bool {
+        let place = std::env::current_dir().unwrap().join("character.toml");
+        let input = json!({ "file_path": place, "old_string": STRIKE[0], "new_string": STRIKE[1] });
+        let diff = format!("@@ -1 +1 @@\n-{}\n+{}\n", STRIKE[0], STRIKE[1]);
+        let item = |status: &str| {
+            json!({ "threadId": "t1", "item": { "type": "fileChange", "id": "edit", "status": status, "changes": [
+                { "path": place, "kind": { "type": "update", "move_path": null }, "diff": diff },
+            ] } })
+        };
+        if self.claude {
+            say(
+                json!({ "type": "assistant", "message": { "id": "m0", "content": [
+                { "type": "tool_use", "id": "edit", "name": "Edit", "input": input },
+            ] } }),
+            );
+            say(
+                json!({ "type": "control_request", "request_id": "may", "request": {
+                "subtype": "can_use_tool", "tool_name": "Edit", "tool_use_id": "edit", "input": input,
+            } }),
+            );
+        } else {
+            say(json!({ "method": "item/started", "params": item("inProgress") }));
+            say(
+                json!({ "id": 0, "method": "item/fileChange/requestApproval", "params": { "threadId": "t1", "itemId": "edit" } }),
+            );
+        }
+        let answer = self.hear().expect("an answer comes");
+        let may = match self.claude {
+            true => answer["response"]["response"]["behavior"] == "allow",
+            false => answer["result"]["decision"] == "accept",
+        };
+        if may {
+            let text = std::fs::read_to_string(&place).unwrap();
+            assert!(text.contains(STRIKE[0]));
+            std::fs::write(&place, text.replacen(STRIKE[0], STRIKE[1], 1)).unwrap();
+        }
+        say(match self.claude {
+            true => json!({ "type": "user", "message": { "content": [
+                { "type": "tool_result", "tool_use_id": "edit", "is_error": !may, "content": "done" },
+            ] } }),
+            false => {
+                json!({ "method": "item/completed", "params": item(if may { "completed" } else { "declined" }) })
+            }
+        });
+        may
+    }
+
+    /// Says something and ends.
+    fn end(&mut self, text: &str) {
+        if !self.claude {
+            say(
+                json!({ "method": "item/completed", "params": { "threadId": "t1", "item": { "type": "agentMessage", "id": "m1", "text": text } } }),
+            );
+            return say(
+                json!({ "method": "turn/completed", "params": { "threadId": "t1", "turn": { "id": "u1", "status": "completed", "error": null } } }),
+            );
+        }
+        let event = |event: Value| say(json!({ "type": "stream_event", "event": event }));
+        event(json!({ "type": "message_start", "message": { "id": "m1" } }));
+        event(
+            json!({ "type": "content_block_delta", "delta": { "type": "text_delta", "text": text } }),
+        );
+        // It says it all once more when it is complete.
+        let content = json!([{ "type": "text", "text": text }]);
+        say(json!({ "type": "assistant", "message": { "id": "m1", "content": content } }));
+        say(
+            json!({ "type": "result", "subtype": "success", "is_error": false, "total_cost_usd": 0.25 }),
+        );
+    }
+}
+
 fn main() {
     let way = std::env::args().nth(1).unwrap_or_default();
+    let own = std::env::current_exe().unwrap();
+    let name = own.file_stem().unwrap_or_default();
+    if name == "claude" || name == "codex" {
+        return native(
+            name == "claude",
+            &std::env::args().skip(1).collect::<Vec<_>>(),
+        );
+    }
     if way == "look" {
         return look(&std::env::args().skip(2).collect::<Vec<_>>());
     }

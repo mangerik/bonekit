@@ -156,6 +156,8 @@ struct Talk {
     /// Whether it has a shell and asks about every command.
     commands: bool,
     session: Option<String>,
+    /// Something was said in it, so that it can be taken up again.
+    begun: bool,
     /// The conversation to take up again, and whether what was said comes back into the window.
     again: Option<(String, bool)>,
     models: Option<Models>,
@@ -687,7 +689,8 @@ impl Chat {
             self.finish(None);
         }
         let talk = self.talk.take();
-        self.broken_off = talk.and_then(|t| t.session).or(self.broken_off.take());
+        let session = talk.filter(|t| t.begun).and_then(|t| t.session);
+        self.broken_off = session.or(self.broken_off.take());
     }
 
     /// Looks for agents now and then while there is none to talk to.
@@ -814,6 +817,7 @@ impl Chat {
             open: HashMap::new(),
             commands,
             session: None,
+            begun: false,
             again: None,
             models: None,
             phase: Phase::Starts,
@@ -855,7 +859,8 @@ impl Chat {
 
     /// Answers a question of the agent.
     pub fn answer(&mut self, item: usize, allow: bool) {
-        let (Some(Item::Question(q)), Some(talk)) = (self.items.get_mut(item), &self.talk) else {
+        let (Some(Item::Question(q)), Some(talk)) = (self.items.get_mut(item), &mut self.talk)
+        else {
             return;
         };
         if q.answer.is_none() {
@@ -955,8 +960,8 @@ impl Chat {
         }
     }
 
-    fn reply(&self, message: Value) {
-        if let Some(talk) = &self.talk {
+    fn reply(&mut self, message: Value) {
+        if let Some(talk) = &mut self.talk {
             talk.wire.send(message);
         }
     }
@@ -1026,6 +1031,7 @@ impl Chat {
             Asked::Session | Asked::Again => {
                 let again = talk.again.take().map(|a| a.0);
                 talk.sums_up = again.is_some();
+                talk.begun = again.is_some();
                 let Some(id) = again.or(result["sessionId"].as_str().map(String::from)) else {
                     self.talk = None;
                     return self.fault(format!("{name} did not begin a conversation."), None);
@@ -1104,7 +1110,7 @@ impl Chat {
     }
 
     fn asked(&mut self, id: &Value, params: &Value) {
-        let Some(talk) = &self.talk else { return };
+        let Some(talk) = &mut self.talk else { return };
         let call = &params["toolCall"];
         let same = call["toolCallId"].as_str().unwrap_or_default();
         let mut step = self.items.iter_mut().rev().find_map(|i| match i {
@@ -1426,6 +1432,7 @@ impl Talk {
 
     fn prompt(&mut self, message: Message) {
         self.phase = Phase::Works;
+        self.begun = true;
         self.since = Instant::now();
         let about = message.view.iter().chain(&message.film);
         let about: String = about.map(|v| format!("\n\n[{v}]")).collect();

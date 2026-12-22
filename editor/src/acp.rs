@@ -1,15 +1,17 @@
 //! The Agent Client Protocol, version 1: one JSON message per line on stdin and stdout of the agent. Written by hand,
 //! because only a few messages are needed, see docs/agent-chat-design.md. `tests/acp.sh` holds it against the official
-//! library.
+//! library. Claude Code and Codex speak languages of their own, which claude.rs and codex.rs translate.
 //!
-//! This is the only file in which anything of Bonekit starts another program: the agent that the person has chosen, and
-//! `bonekit` itself, which cuts films.
+//! This is the only file in which anything of Bonekit starts another program: the agent that the person has chosen, the
+//! question whether somebody is signed in to it, and `bonekit` itself, which cuts films.
 
 #![expect(
     clippy::disallowed_types,
     reason = "a chat with an agent has to start the agent"
 )]
 
+use std::cell::RefCell;
+use std::collections::{HashMap, VecDeque};
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -22,7 +24,9 @@ use std::time::{Duration, Instant};
 use eframe::egui;
 use serde_json::{Map, Value, json};
 
-use crate::agents::Agent;
+use crate::agents::{Agent, Speaks};
+use crate::claude::Claude;
+use crate::codex::Codex;
 
 /// How long an agent may take to end by itself.
 const PATIENCE: Duration = Duration::from_millis(1500);
@@ -38,12 +42,67 @@ pub enum Got {
     Over,
 }
 
-/// An agent that runs, and the lines between it and the editor.
+/// What a translator makes of one message.
+#[derive(Default)]
+pub struct Heard {
+    /// The agent is to be started with these words, for one that has to know at its start what it is about.
+    pub start: Option<Vec<String>>,
+    /// For the agent, in its own language.
+    pub out: Vec<Value>,
+    /// For the chat, in the words of the protocol.
+    pub back: Vec<Value>,
+}
+
+impl Heard {
+    pub fn out(message: Value) -> Heard {
+        let out = vec![message];
+        Heard {
+            out,
+            ..Heard::default()
+        }
+    }
+
+    pub fn back(message: Value) -> Heard {
+        Heard::all(vec![message])
+    }
+
+    pub fn all(back: Vec<Value>) -> Heard {
+        Heard {
+            back,
+            ..Heard::default()
+        }
+    }
+}
+
+/// Stands between the chat, which speaks the protocol, and an agent that does not.
+pub trait Tongue {
+    /// From the chat.
+    fn say(&mut self, message: &Value) -> Heard;
+    /// From the agent.
+    fn hear(&mut self, message: &Value) -> Heard;
+}
+
+/// Something new in the conversation, as the protocol writes it.
+pub fn update(update: Value) -> Value {
+    json!({ "method": "session/update", "params": { "update": update } })
+}
+
+/// A question of the chat that failed.
+pub fn own_error(id: &Value, code: i64, message: &str) -> Value {
+    json!({ "id": id, "error": { "code": code, "message": message } })
+}
+
+/// Starts a program with these words after its own.
+type Start = Box<dyn Fn(&[String]) -> Result<Line, String>>;
+
+/// The way to an agent, and what stands between it and the chat.
 pub struct Wire {
-    child: Option<Child>,
-    out: Option<Sender<String>>,
-    inbox: Receiver<Got>,
-    said: Arc<Mutex<Vec<u8>>>,
+    line: Option<Line>,
+    /// How it is started, for one that waits with it.
+    start: Start,
+    tongue: Option<RefCell<Box<dyn Tongue>>>,
+    /// Translated, and not read yet.
+    ready: RefCell<VecDeque<Value>>,
 }
 
 impl Wire {
@@ -55,11 +114,99 @@ impl Wire {
         commands: bool,
         ctx: &egui::Context,
     ) -> Result<Wire, String> {
+        let (agent, folder, ctx) = (agent.clone(), folder.to_path_buf(), ctx.clone());
+        let speaks = agent.speaks;
+        let start = move |more: &[String]| {
+            let mut agent = agent.clone();
+            agent.arguments.extend_from_slice(more);
+            Line::start(&agent, &folder, path.clone(), commands, &ctx)
+        };
+        let tongue: Option<Box<dyn Tongue>> = match speaks {
+            Speaks::Acp => None,
+            Speaks::Claude => Some(Box::new(Claude::default())),
+            Speaks::Codex => Some(Box::new(Codex::default())),
+        };
+        let line = match speaks {
+            Speaks::Claude => None,
+            _ => Some(start(&[])?),
+        };
+        Ok(Wire {
+            line,
+            start: Box::new(start),
+            tongue: tongue.map(RefCell::new),
+            ready: RefCell::default(),
+        })
+    }
+
+    pub fn send(&mut self, mut message: Value) {
+        message["jsonrpc"] = "2.0".into();
+        let Some(tongue) = &self.tongue else {
+            return self.pass(&message);
+        };
+        let heard = tongue.borrow_mut().say(&message);
+        if let Some(words) = heard.start {
+            match (self.start)(&words) {
+                Ok(line) => self.line = Some(line),
+                Err(why) => {
+                    let error = own_error(&message["id"], -32603, &why);
+                    return self.ready.get_mut().push_back(error);
+                }
+            }
+        }
+        self.ready.get_mut().extend(heard.back);
+        heard.out.iter().for_each(|m| self.pass(m));
+    }
+
+    fn pass(&self, message: &Value) {
+        if let Some(line) = &self.line {
+            line.send(message);
+        }
+    }
+
+    pub fn next(&self) -> Option<Got> {
+        loop {
+            if let Some(message) = self.ready.borrow_mut().pop_front() {
+                return Some(Got::Message(message));
+            }
+            let got = self.line.as_ref()?.next()?;
+            let (Got::Message(message), Some(tongue)) = (&got, &self.tongue) else {
+                return Some(got);
+            };
+            let heard = tongue.borrow_mut().hear(message);
+            self.ready.borrow_mut().extend(heard.back);
+            heard.out.iter().for_each(|m| self.pass(m));
+        }
+    }
+
+    pub fn last_words(&self) -> String {
+        self.line.as_ref().map(Line::last_words).unwrap_or_default()
+    }
+}
+
+/// An agent that runs, and the lines between it and the editor.
+struct Line {
+    child: Option<Child>,
+    out: Option<Sender<String>>,
+    inbox: Receiver<Got>,
+    said: Arc<Mutex<Vec<u8>>>,
+}
+
+impl Line {
+    fn start(
+        agent: &Agent,
+        folder: &Path,
+        path: OsString,
+        commands: bool,
+        ctx: &egui::Context,
+    ) -> Result<Line, String> {
         let mut command = Command::new(&agent.program);
         command
             .args(&agent.arguments)
             .current_dir(folder)
             .env("PATH", path)
+            // Where the editor itself was started by an agent, another one of its kind may refuse to start.
+            .env_remove("CLAUDECODE")
+            .env_remove("CLAUDE_CODE_ENTRYPOINT")
             .envs(rules(&agent.program, folder, commands))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -116,7 +263,7 @@ impl Wire {
             }
             drop(silent);
         });
-        Ok(Wire {
+        Ok(Line {
             child: Some(child),
             out: Some(out),
             inbox,
@@ -124,20 +271,19 @@ impl Wire {
         })
     }
 
-    pub fn send(&self, mut message: Value) {
-        message["jsonrpc"] = "2.0".into();
+    fn send(&self, message: &Value) {
         if let Some(out) = &self.out {
             // When it has ended, the inbox says so.
             let _ = out.send(format!("{message}\n"));
         }
     }
 
-    pub fn next(&self) -> Option<Got> {
+    fn next(&self) -> Option<Got> {
         self.inbox.try_recv().ok()
     }
 
     /// The last line of what it wrote beside the protocol. Without addresses of mail: an agent may name its account.
-    pub fn last_words(&self) -> String {
+    fn last_words(&self) -> String {
         let said = self.said.lock().expect("nobody fails while holding it");
         let text = String::from_utf8_lossy(&said);
         let last = text.lines().rev().find(|l| !l.trim().is_empty());
@@ -161,7 +307,7 @@ pub fn wait_for_ends() {
     }
 }
 
-impl Drop for Wire {
+impl Drop for Line {
     /// Ends the agent, without waiting for it.
     fn drop(&mut self) {
         // The end of its input is how an agent hears goodbye.
@@ -207,6 +353,90 @@ fn end(mut child: Child) {
         .status();
     let _ = child.kill();
     let _ = child.wait();
+}
+
+/// What a program has said to the question whether somebody is signed in.
+struct Said {
+    at: Instant,
+    /// It is being asked.
+    asks: bool,
+    signed_out: bool,
+}
+
+static SAID: Mutex<Option<HashMap<PathBuf, Said>>> = Mutex::new(None);
+/// How often it is asked again while nobody is signed in, and how long it may take.
+const ASK_AGAIN: Duration = Duration::from_secs(10);
+const ANSWER: Duration = Duration::from_secs(10);
+
+/// Whether nobody is signed in to this agent, as far as it is known by now. It is asked with `words` beside everything
+/// else, once, and then only as long as it says no.
+pub fn signed_out(program: &Path, words: &'static [&'static str], path: &OsString) -> bool {
+    if words.is_empty() {
+        return false;
+    }
+    let mut said = SAID.lock().expect("nobody fails while holding it");
+    let all = said.get_or_insert_default();
+    let known = all.get(program);
+    let known_out = known.is_some_and(|s| s.signed_out);
+    if known.is_none_or(|s| !s.asks && s.signed_out && s.at.elapsed() >= ASK_AGAIN) {
+        let now = |asks, signed_out| {
+            let at = Instant::now();
+            Said {
+                at,
+                asks,
+                signed_out,
+            }
+        };
+        all.insert(program.into(), now(true, known_out));
+        let (program, path) = (program.to_path_buf(), path.clone());
+        std::thread::spawn(move || {
+            // An older one that does not know these words could take them for a message to its model.
+            let help = question(&program, &[words[0], "--help"], &path);
+            let knows = |l: &str| l.trim_start().starts_with("Usage") && l.contains(words[0]);
+            let knows = help.is_some_and(|h| h.lines().any(knows));
+            let answer = knows.then(|| question(&program, words, &path)).flatten();
+            let out = answer.is_some_and(|a| says_no(&a));
+            let mut said = SAID.lock().expect("nobody fails while holding it");
+            said.get_or_insert_default()
+                .insert(program, now(false, out));
+        });
+    }
+    known_out
+}
+
+/// Only a clear no counts. Whoever is not understood is ready, and says it in the chat if that was wrong.
+fn says_no(answer: &str) -> bool {
+    let close: String = answer.split_whitespace().collect();
+    let close = close.to_lowercase();
+    close.contains("\"loggedin\":false") || close.contains("notloggedin")
+}
+
+/// What a program answers to these words, on both ways. Nothing of it is kept: it may name an account.
+fn question(program: &Path, words: &[&str], path: &OsString) -> Option<String> {
+    let mut command = Command::new(program);
+    command
+        .args(words)
+        .current_dir(std::env::temp_dir())
+        .env("PATH", path)
+        .env_remove("CLAUDECODE")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, NO_WINDOW);
+    let mut child = command.spawn().ok()?;
+    let start = Instant::now();
+    while matches!(child.try_wait(), Ok(None)) {
+        if start.elapsed() > ANSWER {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let said = child.wait_with_output().ok()?;
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    Some(text(&said.stdout) + &text(&said.stderr))
 }
 
 /// What `bonekit` says to these words, or why it cannot.
@@ -288,7 +518,7 @@ pub fn hello() -> Value {
 /// opencode allows itself everything, commands too, has no mode that asks, and believes an `opencode.json` in the folder
 /// of a character.
 ///
-/// Codex runs commands that only read without a question in every mode, so it gets no shell. Its adapter trusts the folder
+/// Codex runs commands that only read without a question in every mode, so it gets no shell. It trusts the folder
 /// by itself, and then believes a `.codex/config.toml` in it, which can start programs, and an `AGENTS.md`. The other
 /// tools that are switched off would reach the web, pictures outside the folder, or other accounts and programs of the
 /// person, and nobody is asked about them either. `image_generation` too: it sends any picture on the disk by its path.
@@ -312,40 +542,46 @@ fn rules(program: &Path, folder: &Path, commands: bool) -> Vec<(&'static str, St
             ]
         }
         Some("codex-acp") => {
-            let mut all = own("CODEX_CONFIG");
-            // Codex looks for the real path of the folder first.
-            let real = folder.canonicalize().unwrap_or_else(|_| folder.into());
-            let real = plain(&real).to_string_lossy().into_owned();
-            let off = [
-                "shell_tool",
-                "view_image",
-                "image_generation",
-                "apps",
-                "plugins",
-            ];
-            let mut add = |table: &str, new: Map<String, Value>| {
-                let table = all.entry(table).or_insert_with(|| json!({}));
-                match table {
-                    Value::Object(old) => old.extend(new),
-                    _ => *table = new.into(),
-                }
-            };
-            add(
-                "features",
-                off.map(|f| (f.into(), false.into())).into_iter().collect(),
-            );
-            let untrusted = json!({ "trust_level": "untrusted" });
-            add("projects", [(real, untrusted)].into_iter().collect());
-            all.insert("web_search".into(), "disabled".into());
+            let all = codex_rules(folder, own("CODEX_CONFIG"));
             vec![("CODEX_CONFIG", Value::from(all).to_string())]
         }
         _ => vec![],
     }
 }
 
+/// The rules for Codex, on top of `all`.
+pub fn codex_rules(folder: &Path, mut all: Map<String, Value>) -> Map<String, Value> {
+    // Codex looks for the real path of the folder first.
+    let real = folder.canonicalize().unwrap_or_else(|_| folder.into());
+    let real = plain(&real).to_string_lossy().into_owned();
+    let off = [
+        "shell_tool",
+        "view_image",
+        "image_generation",
+        "apps",
+        "plugins",
+    ];
+    let mut add = |table: &str, new: Map<String, Value>| {
+        let table = all.entry(table).or_insert_with(|| json!({}));
+        match table {
+            Value::Object(old) => old.extend(new),
+            _ => *table = new.into(),
+        }
+    };
+    add(
+        "features",
+        off.map(|f| (f.into(), false.into())).into_iter().collect(),
+    );
+    let untrusted = json!({ "trust_level": "untrusted" });
+    add("projects", [(real, untrusted)].into_iter().collect());
+    all.insert("web_search".into(), "disabled".into());
+    all
+}
+
 /// Whether it asks about every command when it has a shell. Codex does so only for those that write or use the network.
 pub fn asks_about_commands(program: &Path) -> bool {
-    program.file_stem().is_none_or(|name| name != "codex-acp")
+    let name = program.file_stem().unwrap_or_default();
+    name != "codex-acp" && name != "codex"
 }
 
 /// What the agent hears before the first message.
@@ -388,7 +624,7 @@ pub fn session(
         let text = json!([{ "type": "text", "text": intro }]);
         out["systemPrompt"] = json!({ "mode": "append", "content": text });
     }
-    // Read by the adapter of Claude Code only. Files in the folder of a character may come from a stranger, so its
+    // Read by the adapter of Claude Code and by claude.rs. Files in the folder of a character may come from a stranger, so its
     // settings do not count: they could start programs. Without a shell there is nothing to refuse.
     let mut options = json!({ "settingSources": ["user"], "strictMcpConfig": true });
     if !commands {
@@ -663,13 +899,20 @@ mod tests {
             arguments: ["-c", "exec 1>&-; sleep 0.2; echo no more credit >&2"]
                 .map(String::from)
                 .into(),
+            speaks: Speaks::Acp,
             sign_in: String::new(),
+            signed_out: false,
         };
         let path = std::env::var_os("PATH").unwrap_or_default();
         let folder = std::env::temp_dir();
         let ctx = egui::Context::default();
         let wire = Wire::start(&agent, &folder, path, false, &ctx).unwrap();
-        let got = wire.inbox.recv_timeout(Duration::from_secs(20));
+        let got = wire
+            .line
+            .as_ref()
+            .unwrap()
+            .inbox
+            .recv_timeout(Duration::from_secs(20));
         assert!(matches!(got, Ok(Got::Over)));
         assert_eq!(wire.last_words(), "no more credit");
     }
@@ -835,6 +1078,7 @@ mod tests {
             assert_eq!(all["projects"][folder]["trust_level"], "untrusted");
         }
         assert!(!asks_about_commands(Path::new("/bin/codex-acp")));
+        assert!(!asks_about_commands(Path::new("/bin/codex")));
         assert!(asks_about_commands(Path::new("/bin/opencode")));
     }
 

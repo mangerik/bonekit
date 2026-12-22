@@ -373,17 +373,8 @@ fn says_what_is_missing_when_there_is_no_agent() {
         "An agent is a program with an AI that works for you"
     ));
     window.picture("chat-none");
-    // It comes by itself as soon as it is there, first without its adapter.
+    // It comes by itself as soon as it is there.
     programs(&folder, &["claude"]);
-    wait_for(
-        &mut window,
-        "Claude Code is here. To talk to it from Bonekit it needs one more program.",
-    );
-    window
-        .harness
-        .get_by_label("Copy npm install -g @agentclientprotocol/claude-agent-acp");
-    window.picture("chat-adapter");
-    programs(&folder, &["claude-agent-acp"]);
     wait_for(&mut window, "Agent: Claude Code");
     // Among several the person chooses, because the words go to its maker.
     programs(&folder, &["goose"]);
@@ -393,6 +384,55 @@ fn says_what_is_missing_when_there_is_no_agent() {
     window.press("goose");
     window.harness.get_by_label("Agent: goose");
     assert!(heard(&folder).is_empty());
+    gone(&folder);
+}
+
+/// The first message works with the program as its maker installs it, without an adapter, a key or a setting.
+#[test]
+fn talks_to_claude_code_and_codex_as_they_are_installed() {
+    for (program, name) in [("claude", "Claude Code"), ("codex", "Codex")] {
+        let folder = copy_of("kirana", &format!("chat-{program}"));
+        let mut window = open(&folder, &[program, "bonekit"]);
+        wait_for(&mut window, &format!("Agent: {name}"));
+        tell(&mut window, "hello");
+        wait_for(&mut window, "Yes.");
+        tell(&mut window, "strike harder");
+        wait_for(&mut window, "Changed in attack");
+        assert!(said(&window, "It lands harder."));
+        caught_up(&mut window, &folder);
+        assert!(window.text().contains("[0.14, -26.0"));
+        window.picture(&format!("chat-{program}"));
+        let heard = heard(&folder);
+        let starts = heard.iter().filter(|m| m["started"].is_array()).count();
+        assert_eq!(starts, 1, "one program for the whole conversation");
+        assert!(!format!("{heard:?}").to_lowercase().contains("key"));
+        gone(&folder);
+    }
+}
+
+/// Installed but not signed in is said before the first message, with the line that does it, and goes by itself.
+#[test]
+fn says_who_is_not_signed_in() {
+    let folder = copy_of("oren", "chat-signed-out");
+    let mark = programs(&folder, &[])[0].join("signed-out");
+    std::fs::write(&mark, "").unwrap();
+    let mut window = open(&folder, &["claude", "codex", "bonekit"]);
+    window.press("Agent: Choose an agent");
+    wait_for(&mut window, "Claude Code, not signed in");
+    wait_for(&mut window, "Codex, not signed in");
+    window.press("Codex, not signed in");
+    wait_for(&mut window, "Codex is not signed in");
+    window.harness.get_by_label("Copy codex login");
+    window.picture("chat-signed-out");
+    std::fs::remove_file(&mark).unwrap();
+    let start = Instant::now();
+    while said(&window, "Codex is not signed in") {
+        assert!(start.elapsed() < Duration::from_secs(40));
+        std::thread::sleep(Duration::from_millis(50));
+        window.run(1);
+    }
+    tell(&mut window, "hello");
+    wait_for(&mut window, "Yes.");
     gone(&folder);
 }
 
@@ -517,13 +557,13 @@ fn start(test: &str, ids: &[&str], names: &[&str]) -> (Window, PathBuf) {
 
 #[test]
 fn connects_an_agent_in_the_settings() {
-    let (mut window, home) = start("settings-agent", &["oren"], &["claude", "bonekit"]);
+    let (mut window, home) = start("settings-agent", &["oren"], &["bonekit"]);
     window.picture("start-no-agent");
     window.press("Connect an agent");
-    // Without its adapter it cannot be connected, and with it there is a button at once.
+    // Whoever is not here has a line that gets it, and once it is here there is a button at once.
     assert!(said(
         &window,
-        "Claude Code. It is here, but needs one more program"
+        "Claude Code. npm install -g @anthropic-ai/claude-code"
     ));
     assert!(
         window
@@ -531,7 +571,7 @@ fn connects_an_agent_in_the_settings() {
             .query_by_label("Connect Claude Code")
             .is_none()
     );
-    window.picture("settings-lacking");
+    window.picture("settings-absent");
     programs(&home, &["claude-agent-acp", "goose"]);
     wait_for(&mut window, "Connect Claude Code");
     window.press("Connect Claude Code");
@@ -1328,8 +1368,8 @@ fn paints_every_other_screen() {
     show(&mut window, "watch-empty-chat");
     let mut window = open("kirana", large, "none", &["bonekit"]);
     show(&mut window, "no-agent");
-    let mut window = open("kirana", large, "adapter", &["claude", "codex", "bonekit"]);
-    show(&mut window, "adapter-missing");
+    let mut window = open("kirana", large, "two", &["claude", "codex", "bonekit"]);
+    show(&mut window, "several-agents");
     let mut window = open("kirana", large, "nothing", &["claude-agent-acp"]);
     show(&mut window, "bonekit-missing");
 

@@ -10,6 +10,7 @@ use eframe::egui::{
 };
 
 use crate::agents::MAKERS;
+use crate::brands;
 use crate::cast::{Act, Cast, EXAMPLES, GUPALA, JALAK, KIRANA, NAGA, OREN, Player};
 use crate::chat::{Chat, Models, Phase};
 use crate::chat_panel::{spinner, terminal};
@@ -1386,13 +1387,13 @@ fn leads(ui: &Ui, plan: &Plan, y: f32, back: bool, name: &str) -> Option<Go> {
 
 /// One line of the list.
 struct Line {
-    /// Its letters and their colour.
-    mark: (String, Color32),
+    /// Whose sign it gets.
+    sign: String,
     id: String,
     name: String,
     about: String,
     color: Color32,
-    /// On this computer, though it may need one more program.
+    /// On this computer.
     here: bool,
     kind: Kind,
 }
@@ -1403,7 +1404,7 @@ enum Kind {
     Here,
     /// It is in use.
     Used,
-    /// This line installs it, or what it needs.
+    /// This line installs it.
     Install(&'static str),
     Missing,
 }
@@ -1413,26 +1414,18 @@ fn lines(chat: &Chat) -> Vec<Line> {
     let mut out: Vec<Line> = vec![];
     for agent in &chat.found.agents {
         let used = chat.uses(&agent.id);
+        let sign_in = &format!("Not signed in yet. In a terminal: {}", agent.sign_in)[..];
         let fault = chat.fault_now().filter(|_| chat.phase() == Phase::Off);
         let (about, color) = match (used, chat.phase(), fault) {
-            (false, ..) => ("On this computer", MUTED),
+            (_, Phase::Off, None) if agent.signed_out => (sign_in, SOFT),
+            (false, ..) => ("Ready, with the sign-in that it has", MUTED),
             (_, Phase::Starts, _) => ("Is starting", SOFT),
             (_, Phase::Ready | Phase::Works, _) => ("Connected, and it answers", GOOD),
             (_, _, Some((text, _))) => (text, HIT),
             _ => ("Starts with your first message", MUTED),
         };
-        let known = MAKERS.iter().find(|m| m.id == agent.id);
-        // A program of the person's own gets its first letter, and no colour.
-        let first = || {
-            agent
-                .name
-                .chars()
-                .take(1)
-                .collect::<String>()
-                .to_uppercase()
-        };
         out.push(Line {
-            mark: known.map_or_else(|| (first(), SOFT), |m| (m.mark.0.into(), m.mark.1)),
+            sign: agent.sign().into(),
             id: agent.id.clone(),
             name: agent.name.clone(),
             about: about.into(),
@@ -1442,34 +1435,22 @@ fn lines(chat: &Chat) -> Vec<Line> {
         });
     }
     for maker in &MAKERS {
-        let lacks = chat.found.lacking.iter().any(|m| m.id == maker.id);
         if chat.found.agents.iter().any(|a| a.id == maker.id) {
             continue;
         }
-        let (about, kind) = match (lacks, maker.install) {
-            (true, line) => (
-                "Is here, and needs one more program".into(),
-                Kind::Install(line),
-            ),
-            (_, "") => (
-                format!("Found by its command, {}", maker.program),
-                Kind::Missing,
-            ),
-            (_, line) => (line.to_string(), Kind::Install(line)),
+        let (about, kind) = match maker.install {
+            "" => (format!("Get it from {}", maker.from), Kind::Missing),
+            line => (line.to_string(), Kind::Install(line)),
         };
-        let line = Line {
-            mark: (maker.mark.0.into(), maker.mark.1),
-            here: lacks,
+        out.push(Line {
+            sign: maker.id.into(),
+            here: false,
             id: maker.id.into(),
             name: maker.name.into(),
             about,
             color: MUTED,
             kind,
-        };
-        match lacks {
-            true => out.insert(chat.found.agents.len(), line),
-            false => out.push(line),
-        }
+        });
     }
     out
 }
@@ -1634,36 +1615,11 @@ fn more(ui: &Ui, row: Rect, away: &[Line], open: bool) -> bool {
         for (i, one) in away.iter().take(room as usize).rev().enumerate() {
             let at = end - vec2(28.0 + 26.0 * i as f32, 0.0);
             let r = Rect::from_center_size(at, Vec2::splat(22.0));
-            mark(p, r, &one.mark, false);
+            brands::tile(p, r, &one.sign, false);
         }
     }
     look::focus(p, &response, response.rect, 8.0);
     response.clicked()
-}
-
-/// The tile that stands for an agent: its letters on their own colour, with less of it when it is not here.
-fn mark(p: &egui::Painter, r: Rect, mark: &(String, Color32), here: bool) {
-    let round = 0.27 * r.width();
-    let part = |part: f32| mark.1.gamma_multiply(if here { part } else { 0.5 * part });
-    p.rect_filled(r, round, WELL);
-    p.rect_filled(r, round, part(0.2));
-    let edge = egui::Stroke::new(1.0, part(0.42));
-    p.rect_stroke(r, round, edge, egui::StrokeKind::Inside);
-    let color = if here {
-        mark.1
-    } else {
-        mark.1.gamma_multiply(0.6)
-    };
-    let size = (0.4 * r.width()).round();
-    look::text(
-        p,
-        r.center(),
-        Align2::CENTER_CENTER,
-        &mark.0,
-        look::BOLD,
-        size,
-        color,
-    );
 }
 
 /// A card with a head, and rows below it that scroll when there is no room for all of them.
@@ -1700,12 +1656,12 @@ fn column(
 fn agent(ui: &mut Ui, row: Rect, one: &Line, phase: Phase) -> Option<Wish> {
     let p = ui.painter().clone();
     look::hair_across(&p, row.x_range().shrink(PAD), row.top(), LINE);
-    // Those that are here are larger. The signs of the makers belong to them, so the letters are ours.
+    // Those that are here are larger.
     let here = one.here;
     let side = if here { 46.0 } else { 28.0 };
     let middle = row.left_center() + vec2(PAD + 23.0, 0.0);
     let sign = Rect::from_center_size(middle, Vec2::splat(side));
-    mark(&p, sign, &one.mark, here);
+    brands::tile(&p, sign, &one.sign, here);
     if one.kind == Kind::Used && matches!(phase, Phase::Ready | Phase::Works) {
         look::ring(
             &p,

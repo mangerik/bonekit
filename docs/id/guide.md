@@ -291,7 +291,7 @@ Saat pertama kali dijalankan tanpa nama, editor menyambut Anda dengan lima karak
 
 1. **Welcome.** *Get started*, atau *Skip for now* untuk melewatinya, yang ada di setiap langkah.
 2. **Make it yours.** Seberapa banyak yang bergerak sendiri, panggungnya, dan ukuran semua yang ada di jendela.
-3. **Choose your agent.** Agent yang ada di komputer ini, dengan tombol *Connect*. Satu baris di bawahnya membuka yang lain, beserta cara mendapatkannya. Huruf di kotaknya adalah tanda buatan Bonekit, bukan logo pembuatnya. Isinya sama dengan di [pengaturan](#pengaturan), dan hal lain di editor tidak membutuhkan agent. Sesudah agent menjawab dan menyebutkan model yang dimilikinya, Anda bisa memilihnya.
+3. **Choose your agent.** Agent yang ada di komputer ini, dengan tombol *Connect*. Satu baris di bawahnya membuka yang lain, beserta cara mendapatkannya. opencode, Cursor, dan goose memakai tandanya sendiri. Huruf dipakai untuk agent yang tandanya hanya boleh dipakai dengan izin pembuatnya. Isinya sama dengan di [pengaturan](#pengaturan), dan hal lain di editor tidak membutuhkan agent. Sesudah agent menjawab dan menyebutkan model yang dimilikinya, Anda bisa memilihnya.
 4. **Start your first character.** Buka salah satu contoh, atau ceritakan karakter Anda sendiri atau sebuah [maskot](#maskot). Contoh disalin ke folder karakter yang tampil di layar pertama, ke `Bonekit` di folder rumah Anda bila belum ada, atau ke folder yang Anda pilih, dan boleh Anda ubah. Gambar pada *Your own character* memperlihatkan cara karakter dibuat: gerakkan penunjuk di atasnya, dan garis antara tulang dan gambar mengikutinya. Salinan yang sudah ada dibuka apa adanya. Contoh boleh dipakai dengan menyebut pembuatnya, lihat [lisensinya](../../characters/LICENSE.md#lisensi-karakter-contoh).
 
    ![Langkah keempat: kelima contoh, figur di antara tulang dan gambarnya, dan maskot di halaman dan di aplikasi](../media/editor-welcome-first.webp)
@@ -332,11 +332,13 @@ Tekan *Settings* di kiri bawah layar pertama, atau Cmd+, di Mac dan Ctrl+, di si
 
 | Halaman | Isinya |
 |---|---|
-| Agents | Agent yang ada di komputer ini, masing-masing dengan tombol untuk menghubungkannya. Yang sedang dipakai menampilkan apakah ia menjawab, modelnya, dan programnya, dan bisa diperiksa atau diputus. Di bawahnya: program Anda sendiri, apakah perintah ditolak atau ditanyakan, obrolan yang diingat, dan cara memasang agent yang belum Anda punya |
+| Agents | Agent yang ada di komputer ini, masing-masing dengan tombol untuk menghubungkannya. Yang sedang dipakai menampilkan apakah ia menjawab, modelnya, dan programnya, dan bisa diperiksa atau diputus. Di bawahnya: program Anda sendiri, apakah perintah ditolak atau ditanyakan, obrolan yang diingat, dan satu baris untuk tiap agent yang belum Anda punya, tentang cara mendapatkannya |
 | Editor | Ukuran semua yang ada di jendela, seberapa banyak yang bergerak sendiri, panggung yang dipilih dari gambarnya, gambar kecil klip, obrolan, dan penunjuk milik agent Anda |
 | Files | Folder-folder di layar pertama, dan karakter yang dibangun ke game setiap kali disimpan. Menghapus sesuatu dari daftar tidak menghapus file apa pun |
 | Shortcuts | Semua tombol, digambar seperti di keyboard |
 | About | Versinya, letak `bonekit` serta pengaturannya, dan [sambutan](#sambutan) sekali lagi |
+
+Di jendela yang lebar, kelompok-kelompok di sebuah halaman berdampingan; di jendela yang sempit, bersusun ke bawah.
 
 **Menghubungkan agent.** Editor menemukan yang terpasang dan segera menampilkannya. *Connect* memberi tahu ke mana kata-kata Anda pergi, lalu menjalankan agent itu tanpa pesan dan menampilkan apakah ia menjawab. Bila ia belum masuk ke akunnya, itu tertulis di sana. Hanya agent yang sedang dipakai yang menerima kata-kata Anda, dan sesudah *Disconnect* tidak ada yang menerimanya sampai Anda menghubungkannya lagi.
 
@@ -430,11 +432,10 @@ Agent adalah program berisi AI yang bekerja untuk Anda, dengan akun Anda sendiri
 
 | Agent | Yang dibutuhkan |
 |---|---|
-| Claude Code, Codex | Masing-masing satu program lagi, karena keduanya tidak berbicara [Agent Client Protocol](https://agentclientprotocol.com) sendiri: `npm install -g @agentclientprotocol/claude-agent-acp` atau `npm install -g @agentclientprotocol/codex-acp`. Bila programnya belum ada, panelnya menampilkan baris itu dengan tombol untuk menyalinnya |
-| opencode, Gemini CLI, Antigravity, GitHub Copilot, Cursor, goose | Tidak ada lagi |
+| Claude Code, Codex, opencode, Gemini CLI, Antigravity, GitHub Copilot, Cursor, goose | Terpasang, dan sudah masuk ke akunnya satu kali di terminal. Tanpa kunci, tanpa program lain, tanpa pengaturan apa pun |
 | Agent lain yang berbicara protokol itu, versi 1 | *Choose a program* di [pengaturan](#pengaturan) atau di daftar pada nama agent di bawah kolom tulisan. Tulis baris untuk menjalankannya |
 
-Claude Code, opencode, dan Codex sudah dicoba. Yang lain dijalankan seperti kata daftar resmi protokolnya. Masuklah dulu ke akun agent Anda di terminal. Bila ada lebih dari satu, hubungkan agent Anda di [pengaturan](#pengaturan), atau tekan nama di bawah kolom tulisan dan pilihlah; editor mengingatnya.
+Claude Code, opencode, dan Codex sudah dicoba. Yang lain dijalankan seperti kata daftar resmi protokolnya. Claude Code dan Codex ditanya apakah Anda sudah masuk ke akunnya; bila belum, baris perintahnya tertulis di sana, lalu hilang sendiri sesudah Anda masuk. Yang lain mengatakannya sesudah pesan pertama. Di Mac, Codex di dalam aplikasi ChatGPT juga ditemukan. Bila ada lebih dari satu, hubungkan agent Anda di [pengaturan](#pengaturan), atau tekan nama di bawah kolom tulisan dan pilihlah; editor mengingatnya.
 
 | Di panel | |
 |---|---|

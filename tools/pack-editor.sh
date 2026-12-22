@@ -13,7 +13,7 @@ mkdir -p dist
 case "$1" in
 *windows*)
 	cp editor/fonts/*.txt "$program.exe" "$built/"
-	(cd "$built" && 7z a "$OLDPWD/dist/bonekit-editor-$2.zip" bonekit-editor.exe bonekit.exe OFL.txt LUCIDE.txt)
+	(cd "$built" && 7z a "$OLDPWD/dist/bonekit-editor-$2.zip" bonekit-editor.exe bonekit.exe OFL.txt LUCIDE.txt LOBE-ICONS.txt)
 	;;
 *apple*)
 	version=$(sed -n 's/^version = "\(.*\)"/\1/p' editor/Cargo.toml | head -1)
@@ -52,7 +52,7 @@ END
 	;;
 *)
 	cp editor/fonts/*.txt "$program" "$built/"
-	tar -czf "dist/bonekit-editor-$2.tar.gz" -C "$built" bonekit-editor bonekit OFL.txt LUCIDE.txt
+	tar -czf "dist/bonekit-editor-$2.tar.gz" -C "$built" bonekit-editor bonekit OFL.txt LUCIDE.txt LOBE-ICONS.txt
 	;;
 esac
 ls -l dist

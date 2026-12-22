@@ -5,11 +5,12 @@ use std::path::{Path, PathBuf};
 
 use eframe::egui::layers::ShapeIdx;
 use eframe::egui::{
-    self, Align2, Color32, Rect, Role, ScrollArea, Sense, Shape, Ui, UiBuilder, WidgetInfo, pos2,
-    vec2,
+    self, Align2, Color32, Rect, Role, ScrollArea, Sense, Shape, Ui, UiBuilder, Vec2, WidgetInfo,
+    pos2, vec2,
 };
 
 use crate::agents::{Agent, MAKERS, Maker};
+use crate::brands;
 use crate::chat::{Chat, Phase};
 use crate::chat_panel::{spinner, terminal};
 use crate::icons::icon;
@@ -21,8 +22,15 @@ use crate::settings::{self, Motion};
 use crate::stage;
 use crate::start::{SIDE, short};
 
-/// How wide the column with the settings is, at most, and what is free beside the words in a group.
-const WIDE: f32 = 700.0;
+/// How wide everything on a page is, at most. In a window with more room it stands in the middle.
+const WIDE: f32 = 1600.0;
+/// The least width of a column with groups, and what is free between two of them.
+const COLUMN: f32 = 440.0;
+const BETWEEN: f32 = 24.0;
+/// Longer lines are hard to read.
+const WORDS: f32 = 560.0;
+/// The tile with the sign of an agent.
+const SIGN: f32 = 30.0;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
@@ -125,10 +133,14 @@ impl Preferences {
         area.show(&mut inside, |ui| {
             let rim = if main.width() > 900.0 { 40.0 } else { 24.0 };
             let top = ui.cursor().top();
+            let wide = (main.width() - 2.0 * rim).min(WIDE);
+            let left = (main.center().x - wide / 2.0).round();
             let mut column = Column {
-                left: main.left() + rim,
-                wide: (main.width() - 2.0 * rim).min(WIDE),
+                left,
+                wide,
                 y: top + rim,
+                ends: vec![],
+                on: 0,
                 group: None,
                 ui,
             };
@@ -141,7 +153,7 @@ impl Preferences {
                 Page::About => about(&mut column, now),
             };
             wish = wish.take().or(new);
-            let high = column.y - top + rim;
+            let high = column.bottom() - top + rim;
             ui.allocate_space(vec2(main.width(), high));
         });
         if let Some(from) = self.models {
@@ -179,8 +191,9 @@ impl Preferences {
         let chat = now.chat;
         let mut wish = None;
         c.lead(
-            "An agent is a program with an AI on your computer, on your own account. Bonekit starts it when you write to it, and asks for no password.",
+            "An agent is a program with an AI on your computer, on your own account. Bonekit uses the one that is installed here, with the sign-in that it has. There is no key to paste.",
         );
+        c.split(2);
         if chat.found.bonekit.is_none() {
             c.group("Something is missing");
             c.row(
@@ -192,6 +205,9 @@ impl Preferences {
             c.ends();
         }
         let agents = &chat.found.agents;
+        if agents.is_empty() {
+            missing(c, chat);
+        }
         let used = agents.iter().find(|a| chat.uses(&a.id));
         if let Some(agent) = used {
             c.group("In use");
@@ -202,7 +218,7 @@ impl Preferences {
             .iter()
             .filter(|a| used.is_none_or(|u| u.id != a.id))
             .collect();
-        if !others.is_empty() || !chat.found.lacking.is_empty() {
+        if !others.is_empty() {
             c.group(match used {
                 Some(_) => "Also on this computer",
                 None => "On this computer",
@@ -211,53 +227,21 @@ impl Preferences {
                 // The one button that matters most, while nothing is connected.
                 let first = used.is_none() && i == 0;
                 let weight = if first { Weight::Solid } else { Weight::Ghost };
-                let about = agent.program.display().to_string();
-                let r = c.row(&agent.name, &about, MUTED, 90.0);
+                let about = match agent.signed_out {
+                    true => "Not signed in. This line in a terminal does it:".into(),
+                    false => format!("Ready, at {}", agent.program.display()),
+                };
+                let r = c.agent(agent.sign(), &agent.name, &about, MUTED, 90.0);
                 let says = format!("Connect {}", agent.name);
                 if c.button(r, "Connect", &says, weight) {
                     wish = Some(Wish::Connect(agent.id.clone()));
                 }
-            }
-            for maker in &chat.found.lacking {
-                c.row(
-                    maker.name,
-                    "It is here, but needs one more program to be connected. Run this in a terminal:",
-                    MUTED,
-                    0.0,
-                );
-                c.command(maker.install);
+                if agent.signed_out {
+                    c.command(&agent.sign_in);
+                }
             }
             c.ends();
         }
-        if agents.is_empty() {
-            missing(c, chat);
-        }
-        c.group("A program of your own");
-        let own = &chat.settings.own;
-        let about = match own.is_empty() {
-            true => "Any program that speaks the Agent Client Protocol, version 1",
-            false => own,
-        };
-        let title = "Another agent";
-        if own.is_empty() {
-            let name = "Choose a program";
-            let r = c.row(title, about, MUTED, c.wide_of(name));
-            if c.button(r, name, name, Weight::Ghost) {
-                wish = Some(Wish::NameProgram);
-            }
-        } else {
-            let [change, remove] = ["Change", "Remove"].map(|n| c.wide_of(n));
-            let r = c.row(title, about, MUTED, change + 6.0 + remove);
-            let left = r.with_max_x(r.left() + change);
-            if c.button(left, "Change", "Change the program", Weight::Ghost) {
-                wish = Some(Wish::NameProgram);
-            }
-            let right = r.with_min_x(left.right() + 6.0);
-            if c.button(right, "Remove", "Remove the program", Weight::Quiet) {
-                wish = Some(Wish::ForgetProgram);
-            }
-        }
-        c.ends();
         c.group("What an agent may do");
         let names = ["Refuse", "Ask me"];
         let r = c.row(
@@ -287,9 +271,36 @@ impl Preferences {
             wish = Some(Wish::ForgetTalks);
         }
         c.ends();
+        c.side(1);
         if !agents.is_empty() {
             missing(c, chat);
         }
+        c.group("A program of your own");
+        let own = &chat.settings.own;
+        let about = match own.is_empty() {
+            true => "Any program that speaks the Agent Client Protocol, version 1",
+            false => own,
+        };
+        let title = "Another agent";
+        if own.is_empty() {
+            let name = "Choose a program";
+            let r = c.row(title, about, MUTED, c.wide_of(name));
+            if c.button(r, name, name, Weight::Ghost) {
+                wish = Some(Wish::NameProgram);
+            }
+        } else {
+            let [change, remove] = ["Change", "Remove"].map(|n| c.wide_of(n));
+            let r = c.row(title, about, MUTED, change + 6.0 + remove);
+            let left = r.with_max_x(r.left() + change);
+            if c.button(left, "Change", "Change the program", Weight::Ghost) {
+                wish = Some(Wish::NameProgram);
+            }
+            let right = r.with_min_x(left.right() + 6.0);
+            if c.button(right, "Remove", "Remove the program", Weight::Quiet) {
+                wish = Some(Wish::ForgetProgram);
+            }
+        }
+        c.ends();
         wish
     }
 
@@ -303,10 +314,13 @@ impl Preferences {
             (Phase::Ready, _) => ("Connected, and it answers", GOOD),
             (Phase::Works, _) => ("Connected, and at work", GOOD),
             (Phase::Off, Some((text, _))) => (*text, HIT),
-            (Phase::Off, None) => ("Starts with your first message", MUTED),
+            (Phase::Off, None) if agent.signed_out => {
+                ("Not signed in. This line in a terminal does it:", SOFT)
+            }
+            (Phase::Off, None) => ("Ready, and starts with your first message", MUTED),
         };
         let [check, off] = ["Check", "Disconnect"].map(|n| c.wide_of(n));
-        let r = c.row(&agent.name, says, color, check + 6.0 + off);
+        let r = c.agent(agent.sign(), &agent.name, says, color, check + 6.0 + off);
         let left = r.with_max_x(r.left() + check);
         if phase == Phase::Starts {
             spinner(c.ui, left.center());
@@ -317,7 +331,10 @@ impl Preferences {
         if c.button(right, "Disconnect", "Disconnect", Weight::Quiet) {
             wish = Some(Wish::Disconnect);
         }
-        if let Some((_, Some(line))) = fault {
+        let out = agent.signed_out && phase == Phase::Off;
+        let own = (out && fault.is_none()).then_some(&agent.sign_in[..]);
+        let line = fault.and_then(|f| f.1).or(own);
+        if let Some(line) = line {
             c.command(line);
         }
         if let Some(models) = chat.models() {
@@ -340,7 +357,7 @@ impl Preferences {
         }
         let about = agent.program.display().to_string();
         c.row("Program", &about, MUTED, 0.0);
-        if !agent.sign_in.is_empty() && fault.is_none() {
+        if !agent.sign_in.is_empty() && fault.is_none() && line.is_none() {
             let about = format!("In a terminal, with {}", agent.sign_in);
             let r = c.row("Signing in", &about, MUTED, 28.0);
             c.copies(r, &agent.sign_in);
@@ -372,6 +389,7 @@ impl Preferences {
     fn files(&self, c: &mut Column, now: &Now) -> Option<Wish> {
         let mut wish = None;
         c.lead("Bonekit keeps your characters where they are. These lists only say where to look.");
+        c.split(2);
         c.group("Folders with characters");
         for folder in &now.folders {
             let wide = c.wide_of("Remove");
@@ -392,6 +410,7 @@ impl Preferences {
             wish = Some(Wish::OpenFolder);
         }
         c.ends();
+        c.side(1);
         c.group("Built with every save");
         for (character, game) in &self.games {
             let path = Path::new(character);
@@ -416,12 +435,7 @@ impl Preferences {
 
 /// The agents that this computer does not have, with how to get them.
 fn missing(c: &mut Column, chat: &Chat) {
-    let here = |id: &str| {
-        let agents = chat.found.agents.iter().map(|a| &a.id[..]);
-        agents
-            .chain(chat.found.lacking.iter().map(|m| m.id))
-            .any(|h| h == id)
-    };
+    let here = |id: &str| chat.found.agents.iter().any(|a| a.id == id);
     let missing: Vec<&Maker> = MAKERS.iter().filter(|m| !here(m.id)).collect();
     if missing.is_empty() {
         return;
@@ -432,22 +446,21 @@ fn missing(c: &mut Column, chat: &Chat) {
     });
     for maker in missing {
         if maker.install.is_empty() {
-            let about = format!(
-                "Install it as its maker says. It is found by its command, {}.",
-                maker.program
-            );
-            c.row(maker.name, &about, MUTED, 0.0);
+            let about = format!("Not installed. Get it from {}", maker.from);
+            let r = c.absent(maker, &about);
+            c.copies(r, maker.from);
         } else {
-            let r = c.row(maker.name, maker.install, MUTED, 28.0);
+            let r = c.absent(maker, maker.install);
             c.copies(r, maker.install);
         }
     }
     c.ends();
-    c.note("Bonekit installs nothing itself. What you install appears here by itself.");
+    c.note("Bonekit installs nothing itself. What you install is ready here by itself.");
 }
 
 fn editor(c: &mut Column, now: &Now) -> Option<Wish> {
     let mut wish = None;
+    c.split(2);
     c.group("Window");
     let names = SIZES.map(|s| s.1);
     // The keyboard can make it another size than these.
@@ -470,16 +483,6 @@ fn editor(c: &mut Column, now: &Now) -> Option<Wish> {
     }
     c.ends();
     c.group("Beside an open character");
-    let stages = [
-        ("Plain", "A light sheet", false),
-        ("Sky and grass", "As in a game", true),
-    ];
-    for (r, (name, about, sky)) in c.tiles("Stage").into_iter().zip(stages) {
-        let paint = |p: &egui::Painter, r: Rect| stage::small(p, r, sky);
-        if look::tile(c.ui, r, name, about, now.sky == sky, paint).clicked() {
-            wish = Some(Wish::Sky(sky));
-        }
-    }
     let about = "A small picture beside each move in the list";
     if c.switch("Pictures of moves", about, now.moves) {
         wish = Some(Wish::Moves(!now.moves));
@@ -491,6 +494,19 @@ fn editor(c: &mut Column, now: &Now) -> Option<Wish> {
     let about = "Pointers show what your agent draws and changes";
     if c.switch("Agent at work", about, now.pointers) {
         wish = Some(Wish::Pointers(!now.pointers));
+    }
+    c.ends();
+    c.side(1);
+    c.group("The ground that it stands on");
+    let stages = [
+        ("Plain", "A light sheet", false),
+        ("Sky and grass", "As in a game", true),
+    ];
+    for (r, (name, about, sky)) in c.tiles("Stage").into_iter().zip(stages) {
+        let paint = |p: &egui::Painter, r: Rect| stage::small(p, r, sky);
+        if look::tile(c.ui, r, name, about, now.sky == sky, paint).clicked() {
+            wish = Some(Wish::Sky(sky));
+        }
     }
     c.ends();
     wish
@@ -559,7 +575,13 @@ pub const KEYS: [(&str, &[(&str, &str)]); 5] = [
 ];
 
 fn shortcuts(c: &mut Column) -> Option<Wish> {
-    for (title, keys) in KEYS {
+    // The long one stands alone, and what belongs together is near.
+    let sides = match c.split(3) {
+        3 => [0, 0, 1, 2, 1],
+        _ => [0, 0, 1, 1, 0],
+    };
+    for ((title, keys), side) in KEYS.into_iter().zip(sides) {
+        c.side(side);
         c.group(title);
         for (what, key) in keys {
             c.keys(what, &look::keys(key));
@@ -571,16 +593,20 @@ fn shortcuts(c: &mut Column) -> Option<Wish> {
 
 fn about(c: &mut Column, now: &Now) -> Option<Wish> {
     c.lead("Vector characters that move, for Godot 4 and the web.");
+    c.split(2);
     c.group("This program");
     c.line("Version", env!("CARGO_PKG_VERSION"));
     c.line("Licence", "MIT or Apache 2.0");
     c.line("Letters and icons", "Inter (OFL), Lucide (ISC)");
+    c.line("Marks of agents", "Lobe Icons (MIT)");
     c.line("Example characters", "By mangerik (CC BY 4.0)");
     let name = "See it again";
     let about = "The five steps of the first start, with the characters";
     let r = c.row("Welcome", about, MUTED, c.wide_of(name));
     let again = c.button(r, name, "See the welcome again", Weight::Ghost);
     c.ends();
+    c.note("The marks and names of agents are trademarks of their owners.");
+    c.side(1);
     c.group("On this computer");
     let bonekit = now.chat.found.bonekit.as_ref();
     match bonekit {
@@ -604,22 +630,47 @@ fn about(c: &mut Column, now: &Now) -> Option<Wish> {
         c.copies(r, &folder);
     }
     c.ends();
-    c.note("Bonekit uses no network. Only an agent that you connect sends something, to its own maker.");
+    c.note("Bonekit uses no network. Only your agent does, to reach its own maker.");
     again.then_some(Wish::Welcome)
 }
 
-/// Groups of rows, one below the other.
+/// Groups of rows, one below the other, in one column or in several beside each other.
 struct Column<'a> {
     ui: &'a mut Ui,
     left: f32,
     wide: f32,
     y: f32,
+    /// Where each column ends by now, once there are several, and the one that is written.
+    ends: Vec<f32>,
+    on: usize,
     /// The ground of the open group, which is painted as soon as its height is known, where it begins, and whether it
     /// has a row already.
     group: Option<(ShapeIdx, f32, bool)>,
 }
 
 impl Column<'_> {
+    /// From here on as many columns as there is room for, but not more than `most`. Gives how many.
+    fn split(&mut self, most: usize) -> usize {
+        let room = ((self.wide + BETWEEN) / (COLUMN + BETWEEN)) as usize;
+        let count = room.clamp(1, most);
+        self.wide = (self.wide - BETWEEN * (count - 1) as f32) / count as f32;
+        self.ends = vec![self.y; count];
+        count
+    }
+
+    /// Goes on in this column. With fewer of them it is the last one, so everything keeps its order in a single one.
+    fn side(&mut self, side: usize) {
+        let side = side.min(self.ends.len() - 1);
+        self.ends[self.on] = self.y;
+        self.left += (side as f32 - self.on as f32) * (self.wide + BETWEEN);
+        self.y = self.ends[side];
+        self.on = side;
+    }
+
+    fn bottom(&self) -> f32 {
+        self.ends.iter().copied().fold(self.y, f32::max)
+    }
+
     fn title(&mut self, name: &str) {
         let at = pos2(self.left, self.y + 12.0);
         let p = self.ui.painter();
@@ -630,8 +681,7 @@ impl Column<'_> {
     /// Words over the whole width.
     fn words(&mut self, says: &str, color: Color32) {
         let font = look::font(TEXT, SIZE);
-        // Longer lines are hard to read.
-        let wide = self.wide.min(520.0);
+        let wide = self.wide.min(WORDS);
         let text = self.ui.painter().layout(says.into(), font, color, wide);
         let r = Rect::from_min_size(pos2(self.left, self.y), text.size());
         self.ui.painter().galley(r.min, text, color);
@@ -690,36 +740,70 @@ impl Column<'_> {
 
     /// A name with a few words below it. Gives the place at the right for something `wide` px across.
     fn row(&mut self, name: &str, about: &str, color: Color32, wide: f32) -> Rect {
+        self.row_after(0.0, name, about, color, wide).1
+    }
+
+    /// The same for an agent, behind its sign.
+    fn agent(&mut self, sign: &str, name: &str, about: &str, color: Color32, wide: f32) -> Rect {
+        let (r, place) = self.row_after(SIGN + 12.0, name, about, color, wide);
+        let at = pos2(r.left() + PAD + SIGN / 2.0, r.center().y);
+        let tile = Rect::from_center_size(at, Vec2::splat(SIGN));
+        brands::tile(self.ui.painter(), tile, sign, true);
+        place
+    }
+
+    /// The same for one that is not here.
+    fn absent(&mut self, maker: &Maker, about: &str) -> Rect {
+        let (r, place) = self.row_after(SIGN + 12.0, maker.name, about, MUTED, 28.0);
+        let at = pos2(r.left() + PAD + SIGN / 2.0, r.center().y);
+        let tile = Rect::from_center_size(at, Vec2::splat(SIGN));
+        brands::tile(self.ui.painter(), tile, maker.id, false);
+        place
+    }
+
+    /// Gives the whole row too. `before` is free at its left.
+    fn row_after(
+        &mut self,
+        before: f32,
+        name: &str,
+        about: &str,
+        color: Color32,
+        wide: f32,
+    ) -> (Rect, Rect) {
         let free = if wide > 0.0 { wide + 24.0 } else { 0.0 };
-        let room = self.wide - 2.0 * PAD - free;
+        let room = self.wide - 2.0 * PAD - before - free;
         let font = look::font(TEXT, SMALL);
+        let path = !about.contains(' ');
+        let room = if path { room } else { room.min(WORDS) };
         let mut job = egui::text::LayoutJob::simple(about.into(), font, color, room);
         // A path has no spaces to break at.
-        job.wrap.break_anywhere = !about.contains(' ');
+        job.wrap.break_anywhere = path;
         let text = self.ui.painter().layout_job(job);
         let r = self.next(text.size().y + 40.0);
         let p = self.ui.painter();
-        let at = pos2(r.left() + PAD, r.top() + 19.0);
+        let left = r.left() + PAD + before;
+        let at = pos2(left, r.top() + 19.0);
         look::text(p, at, Align2::LEFT_CENTER, name, MEDIUM, SIZE, BRIGHT);
-        let at = pos2(r.left() + PAD, r.top() + 29.0);
-        p.galley(at, text, color);
+        p.galley(pos2(left, r.top() + 29.0), text, color);
         self.heard(
             r.with_max_x(r.right() - PAD - free),
             &format!("{name}. {about}"),
         );
         let at = pos2(r.right() - PAD - wide, r.center().y - look::BUTTON / 2.0);
-        Rect::from_min_size(at, vec2(wide, look::BUTTON))
+        (r, Rect::from_min_size(at, vec2(wide, look::BUTTON)))
     }
 
     /// A row with a name over two tiles. Gives their places.
     fn tiles(&mut self, name: &str) -> [Rect; 2] {
         const BETWEEN: f32 = 12.0;
-        let r = self.next(174.0 + look::UNDER);
+        let wide = (self.wide - 2.0 * PAD - BETWEEN) / 2.0;
+        // As a stage is, but neither flat nor larger than what it shows.
+        let high = (0.5 * wide).clamp(124.0, 190.0).round();
+        let r = self.next(50.0 + high + look::UNDER);
         let at = pos2(r.left() + PAD, r.top() + 24.0);
         let p = self.ui.painter();
         look::text(p, at, Align2::LEFT_CENTER, name, MEDIUM, SIZE, BRIGHT);
-        let wide = (r.width() - 2.0 * PAD - BETWEEN) / 2.0;
-        let size = vec2(wide, 124.0 + look::UNDER);
+        let size = vec2(wide, high + look::UNDER);
         let first = Rect::from_min_size(pos2(r.left() + PAD, r.top() + 42.0), size);
         [first, first.translate(vec2(wide + BETWEEN, 0.0))]
     }

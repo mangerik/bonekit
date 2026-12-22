@@ -479,7 +479,9 @@ impl Start {
             (None, _) if chat.found.agents.is_empty() => ("No agent yet".into(), "Connect"),
             (None, _) => ("No agent yet".into(), "Choose"),
         };
-        if look::entry(ui, place, "bot", &name, state, false).clicked() {
+        let sign = chat.agent().map(|a| format!("@{}", a.sign()));
+        let sign = sign.as_deref().unwrap_or("bot");
+        if look::entry(ui, place, sign, &name, state, false).clicked() {
             pressed = Some(Pressed::Settings);
         }
         let keys = look::keys("Ctrl+,");
