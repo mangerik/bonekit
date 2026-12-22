@@ -266,8 +266,11 @@ Saat pertama kali dijalankan tanpa nama, editor menyambut Anda dengan lima karak
 
 1. **Welcome.** *Get started*, atau *Skip for now* untuk melewatinya, yang ada di setiap langkah.
 2. **Make it yours.** Seberapa banyak yang bergerak sendiri, panggungnya, dan ukuran semua yang ada di jendela.
-3. **Choose your agent.** Agent yang ada di komputer ini, dengan tombol *Connect*, dan cara mendapatkan yang lain. Isinya sama dengan di [pengaturan](#pengaturan), dan hal lain di editor tidak membutuhkan agent. Sesudah agent menjawab dan menyebutkan model yang dimilikinya, Anda bisa memilihnya.
-4. **Start your first character.** Buka salah satu contoh, atau ceritakan karakter Anda sendiri atau sebuah [maskot](#maskot). Contoh disalin ke `Bonekit` di folder rumah Anda, atau ke folder yang Anda pilih, dan boleh Anda ubah. Salinan yang sudah ada dibuka apa adanya. Contoh boleh dipakai dengan menyebut pembuatnya, lihat [lisensinya](../../characters/LICENSE.md#lisensi-karakter-contoh).
+3. **Choose your agent.** Agent yang ada di komputer ini, dengan tombol *Connect*. Satu baris di bawahnya membuka yang lain, beserta cara mendapatkannya. Huruf di kotaknya adalah tanda buatan Bonekit, bukan logo pembuatnya. Isinya sama dengan di [pengaturan](#pengaturan), dan hal lain di editor tidak membutuhkan agent. Sesudah agent menjawab dan menyebutkan model yang dimilikinya, Anda bisa memilihnya.
+4. **Start your first character.** Buka salah satu contoh, atau ceritakan karakter Anda sendiri atau sebuah [maskot](#maskot). Contoh disalin ke `Bonekit` di folder rumah Anda, atau ke folder yang Anda pilih, dan boleh Anda ubah. Gambar pada *Your own character* memperlihatkan cara karakter dibuat: gerakkan penunjuk di atasnya, dan garis antara tulang dan gambar mengikutinya. Salinan yang sudah ada dibuka apa adanya. Contoh boleh dipakai dengan menyebut pembuatnya, lihat [lisensinya](../../characters/LICENSE.md#lisensi-karakter-contoh).
+
+   ![Langkah keempat: kelima contoh, figur di antara tulang dan gambarnya, dan maskot di halaman dan di aplikasi](../media/editor-welcome-first.webp)
+
 5. **You are all set.** Beberapa tombol keyboard, dan tombol yang membuka pilihan Anda. Baru tombol inilah yang menulis file.
 
 Enter dan panah kanan maju, panah kiri mundur, Tab berpindah antarpilihan, Escape melewati semuanya. Yang meminta lebih sedikit gerak melihat karakternya berdiri diam. *Settings > About > See it again* menampilkan sambutan lagi, dan karakter yang sedang terbuka tetap terbuka di bawahnya.

@@ -532,6 +532,11 @@ impl App {
         self.welcome.as_ref().map_or(vec![], Welcome::cast)
     }
 
+    /// Those that stand on the stage of the welcome, with the box around all of each.
+    pub fn seen(&self) -> Vec<(&'static str, Rect)> {
+        self.welcome.as_ref().map_or(vec![], Welcome::seen)
+    }
+
     /// Where the welcome puts characters, for tests.
     pub fn set_home(&mut self, folder: PathBuf) {
         if let Some(welcome) = &mut self.welcome {

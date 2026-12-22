@@ -4,11 +4,16 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use eframe::egui::Color32;
+
 /// An agent that speaks the Agent Client Protocol, by itself or through an adapter.
 pub struct Maker {
     /// How the settings call it.
     pub id: &'static str,
     pub name: &'static str,
+    /// Its letters and their colour on the tile that stands for it. The signs of the makers belong to them, so both are
+    /// ours, and no colour is meant to be theirs.
+    pub mark: (&'static str, Color32),
     pub program: &'static str,
     arguments: &'static [&'static str],
     /// The agent itself, if `program` is only its adapter.
@@ -24,6 +29,7 @@ pub const MAKERS: [Maker; 8] = [
     Maker {
         id: "opencode",
         name: "opencode",
+        mark: ("op", Color32::from_rgb(0x7f, 0xc4, 0xb8)),
         program: "opencode",
         arguments: &["acp"],
         behind: None,
@@ -33,6 +39,7 @@ pub const MAKERS: [Maker; 8] = [
     Maker {
         id: "antigravity",
         name: "Antigravity",
+        mark: ("An", Color32::from_rgb(0xb9, 0xa2, 0xe0)),
         program: "antigravity",
         arguments: &["acp"],
         behind: None,
@@ -42,6 +49,7 @@ pub const MAKERS: [Maker; 8] = [
     Maker {
         id: "copilot",
         name: "GitHub Copilot",
+        mark: ("Co", Color32::from_rgb(0xd9, 0x9f, 0xc0)),
         program: "copilot",
         arguments: &["--acp"],
         behind: None,
@@ -51,6 +59,7 @@ pub const MAKERS: [Maker; 8] = [
     Maker {
         id: "cursor",
         name: "Cursor",
+        mark: ("Cu", Color32::from_rgb(0xc9, 0xc0, 0x8a)),
         program: "cursor-agent",
         arguments: &["acp"],
         behind: None,
@@ -60,6 +69,7 @@ pub const MAKERS: [Maker; 8] = [
     Maker {
         id: "gemini",
         name: "Gemini CLI",
+        mark: ("Ge", Color32::from_rgb(0x9c, 0xc7, 0x8b)),
         program: "gemini",
         arguments: &["--acp"],
         behind: None,
@@ -69,6 +79,7 @@ pub const MAKERS: [Maker; 8] = [
     Maker {
         id: "goose",
         name: "goose",
+        mark: ("go", Color32::from_rgb(0xd8, 0xae, 0x86)),
         program: "goose",
         arguments: &["acp"],
         behind: None,
@@ -78,6 +89,7 @@ pub const MAKERS: [Maker; 8] = [
     Maker {
         id: "claude",
         name: "Claude Code",
+        mark: ("Cl", Color32::from_rgb(0x8f, 0xb4, 0xe6)),
         program: "claude-agent-acp",
         arguments: &[],
         behind: Some("claude"),
@@ -87,6 +99,7 @@ pub const MAKERS: [Maker; 8] = [
     Maker {
         id: "codex",
         name: "Codex",
+        mark: ("Cx", Color32::from_rgb(0xe0, 0x9b, 0x98)),
         program: "codex-acp",
         arguments: &[],
         behind: Some("codex"),

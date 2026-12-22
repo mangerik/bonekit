@@ -22,9 +22,12 @@ pub struct Example {
     pub about: &'static str,
     drawing: &'static str,
     data: &'static str,
-    /// What it does when it is pressed, one after the other.
-    acts: &'static [Act],
+    /// What it does when it is pressed, one after the other, and how far that reaches.
+    acts: &'static [(Act, Reach)],
 }
+
+/// How far something goes behind it, before it and above its feet, in heights of the character. Fire and dust count.
+type Reach = [f32; 3];
 
 /// Something a character does where it stands.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -56,30 +59,71 @@ pub const NAGA: usize = 4;
 
 /// Those that everybody may use, see characters/LICENSE.md. The rights in Raka stay with his owner, so he is not here.
 pub const EXAMPLES: [Example; 5] = [
-    example!("oren", "Oren", "The orange cat", &[Act::Jump, Act::Strike]),
+    example!(
+        "oren",
+        "Oren",
+        "The orange cat",
+        &[
+            (Act::Jump, [1.02, 1.02, 1.6]),
+            (Act::Strike, [0.86, 0.96, 1.3])
+        ]
+    ),
     example!(
         "kirana",
         "Kirana",
         "A young explorer",
-        &[Act::Play("wave"), Act::Strike, Act::Jump]
+        &[
+            (Act::Play("wave"), [0.55, 0.4, 1.05]),
+            (Act::Strike, [0.62, 0.92, 1.1]),
+            (Act::Jump, [0.5, 0.6, 1.42])
+        ]
     ),
     example!(
         "gupala",
         "Gupala",
         "A stone guardian",
-        &[Act::Play("raung"), Act::Strike]
+        &[
+            (Act::Play("raung"), [0.84, 1.0, 1.15]),
+            (Act::Strike, [1.1, 1.2, 1.42]),
+            (Act::Jump, [1.1, 0.9, 1.25])
+        ]
     ),
     example!(
         "jalak",
         "Jalak",
         "A Bali starling",
-        &[Act::Play("sing"), Act::Jump]
+        &[
+            (Act::Play("sing"), [0.63, 0.55, 1.15]),
+            (Act::Jump, [0.7, 0.7, 1.85])
+        ]
     ),
     example!(
         "naga",
         "Naga",
         "A fire serpent",
-        &[Act::Strike, Act::Play("hiss")]
+        &[
+            (Act::Strike, [0.68, 1.35, 1.05]),
+            (Act::Play("hiss"), [0.6, 0.5, 1.05])
+        ]
+    ),
+];
+
+/// The two files that `bonekit new` begins a character and a mascot with. They stand for those that are not made yet.
+pub const OWN: [Example; 2] = [
+    example!(
+        "_template",
+        "A new character",
+        "",
+        &[(Act::Jump, [0.36, 0.5, 1.45])]
+    ),
+    example!(
+        "_mascot",
+        "A new mascot",
+        "",
+        &[
+            (Act::Play("cheer"), [0.36, 0.36, 1.2]),
+            (Act::Play("wave"), [0.26, 0.35, 1.06])
+        ]
     ),
 ];
 
@@ -111,8 +155,9 @@ const THERE: f64 = 4.0;
 /// One character on a flat ground. Places are px from a point of its own on that ground, right and down.
 pub struct Player {
     pub who: usize,
+    acts: &'static [(Act, Reach)],
     c: Arc<Character>,
-    atlas: Atlas,
+    atlas: Option<Atlas>,
     /// Behind it on the start screen, and behind it here.
     pub wall: Color32,
     actor: Actor,
@@ -131,22 +176,28 @@ pub struct Player {
     pub plan: Vec<(f64, Act)>,
     /// Which of its acts is next.
     turn: usize,
+    /// How many px are free to its left, to its right and above its ground. It does nothing that needs more.
+    pub room: [f32; 3],
     /// Where it looks, from -1 to 1, and how much.
     glance: Point,
     turned_for: f64,
     canvas: Option<Canvas>,
+    /// The box around all that was painted last, also around what was cut off.
+    pub seen: Rect,
 }
 
 impl Player {
-    fn new(who: usize, c: &Arc<Character>, atlas: &Atlas, wall: Color32) -> Player {
+    /// As it is without anything that can paint it.
+    fn bare(who: usize, acts: &'static [(Act, Reach)], c: &Arc<Character>) -> Player {
         let mut actor = Actor::new(c, Point::ZERO, 7 + who as u32);
         let look = actor.look();
         let ticked = actor.size;
         Player {
             who,
+            acts,
             c: Arc::clone(c),
-            atlas: atlas.clone(),
-            wall,
+            atlas: None,
+            wall: Color32::BLACK,
             actor,
             looks: [look.clone(), look],
             ticked,
@@ -158,13 +209,19 @@ impl Player {
             turn: 0,
             glance: Point::ZERO,
             turned_for: 0.0,
+            room: [f32::INFINITY; 3],
             canvas: None,
+            seen: Rect::NOTHING,
         }
     }
 
     /// The same character once more.
     pub fn twin(&self) -> Player {
-        Player::new(self.who, &self.c, &self.atlas, self.wall)
+        Player {
+            atlas: self.atlas.clone(),
+            wall: self.wall,
+            ..Player::bare(self.who, self.acts, &self.c)
+        }
     }
 
     /// How high it stands when it is as large as in a game.
@@ -228,25 +285,50 @@ impl Player {
 
     /// Its next act.
     pub fn act(&mut self) {
-        let acts = EXAMPLES[self.who].acts;
         // Pressed again while it strikes, it goes on with its chain.
         if self.actor.state() == "attack" && self.actor.attack(false) {
             return;
         }
-        if self.perform(acts[self.turn % acts.len()]) {
+        if self.perform(self.acts[self.turn % self.acts.len()].0) {
             self.turn += 1;
         }
     }
 
+    /// How far its acts go behind it and before it, in its heights.
+    pub fn reaches(&self) -> [f32; 2] {
+        let most = |side: usize| self.acts.iter().map(|a| a.1[side]).fold(0.0, f32::max);
+        [most(0), most(1)]
+    }
+
+    /// Whether nothing of it would be cut off if it did this here.
+    fn fits(&self, act: Act) -> bool {
+        let Some((_, [back, front, up])) = self.acts.iter().find(|a| a.0 == act) else {
+            return true;
+        };
+        // It may still be on its way to its mark, or have struck its way off it.
+        let off = self.at().x - self.mark as f32;
+        let [left, right, above] = self.room;
+        let [left, right, above] = [left + off, right - off, above].map(|n| n / self.tall());
+        let sides = if self.way() > 0.0 {
+            [left, right]
+        } else {
+            [right, left]
+        };
+        *back <= sides[0] && *front <= sides[1] && *up <= above
+    }
+
+    /// Does this, or the first of its acts for which there is room. False while it is busy.
     pub fn perform(&mut self, act: Act) -> bool {
-        match act {
-            Act::Jump => {
+        let mut all = std::iter::once(act).chain(self.acts.iter().map(|a| a.0));
+        match all.find(|act| self.fits(*act)) {
+            Some(Act::Jump) => {
                 let can = self.actor.can_act() && self.actor.place().floor;
                 self.actor.jump();
                 can
             }
-            Act::Strike => self.actor.attack(false),
-            Act::Play(clip) => self.actor.play(clip),
+            Some(Act::Strike) => self.actor.attack(false),
+            Some(Act::Play(clip)) => self.actor.play(clip),
+            None => true,
         }
     }
 
@@ -382,11 +464,29 @@ impl Player {
         )
     }
 
+    /// Its bones, each from one joint to the other, when its ground is at `ground`.
+    pub fn bones(&self, ground: Pos2) -> Vec<[Pos2; 2]> {
+        let look = self.now();
+        let placed = self.c.placed(&look.pose);
+        let joint = |i: usize| {
+            let at = placed[i].translation();
+            let [x, y] = [at.x * look.stretch.x, at.y * look.stretch.y];
+            ground + vec2((look.at.x + x) as f32, (look.at.y + y) as f32)
+        };
+        let parents = &self.c.parents;
+        let limbs = parents.iter().enumerate().filter_map(|(i, p)| {
+            // The first bone only says where the character stands.
+            let parent = (*p).filter(|p| parents[*p].is_some())?;
+            Some([joint(parent), joint(i)])
+        });
+        limbs.collect()
+    }
+
     /// Paints it with its own ground at `ground`, as far as `p` reaches.
     pub fn paint(&mut self, painter: &Painter, p: &egui::Painter, ground: Pos2) {
-        if self.waits > 0.0 {
+        let Some(atlas) = self.atlas.as_ref().filter(|_| self.waits <= 0.0) else {
             return;
-        }
+        };
         let look = self.now();
         let zoom = p.pixels_per_point();
         let foot = ground + vec2(look.at.x as f32, look.at.y as f32);
@@ -401,6 +501,7 @@ impl Player {
             let [x, y] = [0, 1].map(|i| v.at[i] * scale[i] + shift[i]);
             box_.extend_with(pos2(x, y));
         }
+        self.seen = box_ / zoom;
         let seen = p.clip_rect() * zoom;
         let box_ = box_.expand(2.0).intersect(seen);
         if !box_.is_positive() {
@@ -423,7 +524,7 @@ impl Player {
             shift: [shift[0] - corner.x, shift[1] - corner.y],
         };
         let clear = Some(wgpu::Color::TRANSPARENT);
-        painter.draw(&frame, &self.atlas, canvas, view, clear);
+        painter.draw(&frame, atlas, canvas, view, clear);
         let [wide, high] = canvas.size().map(|n| n as f32 / zoom);
         let r = Rect::from_min_size(corner / zoom, vec2(wide, high));
         p.image(canvas.id, r, look::whole(), Color32::WHITE);
@@ -434,9 +535,11 @@ impl Player {
     }
 }
 
-/// The five of them. A second thread compiles them, and the window shows its words meanwhile.
+/// All of them. A second thread compiles them, and the window shows its words meanwhile.
 pub struct Cast {
     pub players: Vec<Player>,
+    /// Those of [`OWN`].
+    pub own: Vec<Player>,
     found: Receiver<(usize, Character)>,
     waiting: Vec<(usize, Character)>,
     /// Since the pointer moved last.
@@ -449,7 +552,7 @@ impl Cast {
         let (outbox, found) = channel();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            for (i, e) in EXAMPLES.iter().enumerate() {
+            for (i, e) in EXAMPLES.iter().chain(&OWN).enumerate() {
                 let made = bonekit_core::compile_text(e.id, e.data, e.drawing);
                 let bytes = made.expect("the tests compile every example").bytes;
                 let c = Character::read(&bytes).expect("what the compiler writes can be read");
@@ -461,6 +564,7 @@ impl Cast {
         });
         Cast {
             players: vec![],
+            own: vec![],
             found,
             waiting: vec![],
             still: BORED,
@@ -475,13 +579,20 @@ impl Cast {
     /// Takes what is compiled. True in the frame in which all of them are there.
     pub fn refresh(&mut self, painter: &Painter) -> bool {
         self.waiting.extend(self.found.try_iter());
-        if self.ready() || self.waiting.len() < EXAMPLES.len() {
+        if self.ready() || self.waiting.len() < EXAMPLES.len() + OWN.len() {
             return false;
         }
         for (i, c) in self.waiting.drain(..) {
             let (atlas, wall) = (painter.atlas(&c), start::wall(&c));
-            self.players
-                .push(Player::new(i, &Arc::new(c), &atlas, wall));
+            let (acts, to) = match i.checked_sub(EXAMPLES.len()) {
+                None => (EXAMPLES[i].acts, &mut self.players),
+                Some(i) => (OWN[i].acts, &mut self.own),
+            };
+            to.push(Player {
+                atlas: Some(atlas),
+                wall,
+                ..Player::bare(i, acts, &Arc::new(c))
+            });
         }
         true
     }
@@ -512,13 +623,42 @@ mod tests {
         (c, actor)
     }
 
+    /// How far it really reaches while it does this, standing on the ground and facing right.
+    pub fn reach(e: &Example, act: Act) -> Reach {
+        let made = bonekit_core::compile_text(e.id, e.data, e.drawing);
+        let c = Arc::new(Character::read(&made.ok().unwrap().bytes).unwrap());
+        let mut player = Player::bare(0, e.acts, &c);
+        let tall = f64::from(player.tall());
+        (0..30).for_each(|_| player.tick());
+        assert!(player.perform(act), "{} cannot {act:?}", e.id);
+        let mut out = [0.0_f64; 3];
+        for i in 0..240 {
+            player.tick();
+            // Pressed again and again, it goes through its whole chain.
+            if i % 6 == 0 && act == Act::Strike && player.state() == "attack" {
+                player.actor.attack(false);
+            }
+            let look = player.now();
+            let pieces = look.pieces(&c, player.actor.effects());
+            for v in &c.draw(&look.pose, &pieces).vertices {
+                let [x, y] = v.at.map(f64::from);
+                let x = x * look.stretch.x + look.at.x;
+                let up = -y * look.stretch.y - look.at.y;
+                for (most, now) in out.iter_mut().zip([-x, x, up]) {
+                    *most = most.max(now / tall);
+                }
+            }
+        }
+        out.map(|n| n as f32)
+    }
+
     #[test]
     fn every_example_can_do_what_is_asked_of_it() {
         for (who, e) in EXAMPLES.iter().enumerate() {
             assert_ne!(e.id, "raka");
             let (c, _) = player(who);
             assert!(!c.is_mascot(), "{} walks", e.id);
-            for act in e.acts {
+            for (act, _) in e.acts {
                 let clip = match act {
                     Act::Jump => "crouch",
                     Act::Strike => "attack",
@@ -527,6 +667,35 @@ mod tests {
                 assert!(c.clip(clip).is_some(), "{} has no {clip}", e.id);
             }
         }
+    }
+
+    #[test]
+    fn nothing_reaches_further_than_it_says() {
+        for e in EXAMPLES.iter().chain(&OWN) {
+            for (act, says) in e.acts {
+                let real = reach(e, *act);
+                let near = real.iter().zip(says).all(|(real, says)| real <= says);
+                assert!(near, "{} {act:?}: {real:.2?}, not {says:?}", e.id);
+            }
+        }
+    }
+
+    #[test]
+    fn does_only_what_there_is_room_for() {
+        let e = &EXAMPLES[GUPALA];
+        let made = bonekit_core::compile_text(e.id, e.data, e.drawing);
+        let c = Character::read(&made.ok().unwrap().bytes).unwrap();
+        let mut player = Player::bare(GUPALA, e.acts, &Arc::new(c));
+        let tall = player.tall();
+        let roar = Act::Play("raung");
+        player.room = [0.9 * tall, 1.1 * tall, 2.0 * tall];
+        assert!(player.fits(roar));
+        // The same place, but he looks the other way.
+        player.actor.face_towards(-1.0);
+        assert!(!player.fits(roar));
+        player.room = [0.1 * tall; 3];
+        assert!(player.perform(roar), "it is done with");
+        assert_eq!(player.state(), "idle");
     }
 
     #[test]

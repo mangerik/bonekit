@@ -11,6 +11,8 @@ use egui_kittest::kittest::Queryable;
 use kit::{Window, copy_of, programs, settings};
 
 const SIZE: Vec2 = vec2(1440.0, 900.0);
+/// The least that the window can be.
+const NARROW: Vec2 = vec2(960.0, 600.0);
 
 /// These tests share what is remembered, so they run one after the other.
 static ALONE: Mutex<()> = Mutex::new(());
@@ -27,7 +29,11 @@ fn never_started(motion: &str) -> MutexGuard<'static, ()> {
 }
 
 fn first_start() -> Window {
-    let window = Window::started(None, SIZE, 1.0);
+    first_start_in(SIZE)
+}
+
+fn first_start_in(size: Vec2) -> Window {
+    let window = Window::started(None, size, 1.0);
     assert_eq!(step(&window), Some(1), "the welcome is there");
     window
 }
@@ -81,9 +87,9 @@ fn stays_away_from_who_opens_a_character_or_has_opened_one() {
 #[test]
 fn can_be_skipped_at_every_step() {
     for steps in 0..5 {
-        for escape in [true, false] {
+        for (size, escape) in [(SIZE, true), (SIZE, false), (NARROW, false)] {
             let _alone = never_started("less");
-            let mut window = first_start();
+            let mut window = first_start_in(size);
             for _ in 0..steps {
                 match step(&window) {
                     Some(4) => window.press("Kirana"),
@@ -345,29 +351,142 @@ fn connects_an_agent_and_shows_its_models() {
 }
 
 #[test]
+fn folds_the_agents_that_are_not_here() {
+    for size in [SIZE, NARROW] {
+        let _alone = never_started("less");
+        let home = home("fold");
+        let mut window = first_start_in(size);
+        let place = programs(&home, &["claude-agent-acp", "opencode", "bonekit"]);
+        window.harness.state_mut().look_for_agents_in(place);
+        window.key(Key::Enter);
+        window.key(Key::Enter);
+        let codex = "Codex. npm install -g @agentclientprotocol/codex-acp";
+        let fold = "6 more that are not installed";
+        assert!(there(&window, "Connect opencode"));
+        assert!(!there(&window, codex));
+        window.press(fold);
+        assert!(there(&window, codex) && there(&window, "Connect opencode"));
+        window.press(fold);
+        assert!(!there(&window, codex));
+        // With none here there is nothing to fold them behind.
+        let none = programs(&home.join("none"), &["bonekit"]);
+        window.harness.state_mut().look_for_agents_in(none);
+        window.run(2);
+        assert!(there(&window, codex) && !there(&window, "Connect opencode"));
+        assert!(!there(&window, "8 more that are not installed"));
+        window.picture(&format!("welcome-no-agent-{}", size.x));
+        remove(&home);
+    }
+}
+
+/// Everybody who stands beside a card does all that it does without going behind it or out of the window.
+fn nobody_is_cut(size: Vec2) {
+    let _alone = never_started("full");
+    let mut window = first_start_in(size);
+    window.run(300);
+    for (left, right, two) in [
+        ("As the system", "Less", ["Kirana", "Naga"]),
+        ("Agents that Bonekit knows", "", ["Jalak", "Oren"]),
+    ] {
+        window.key(Key::Enter);
+        window.run(400);
+        let ends = |name: &str| {
+            let mut all = window.harness.query_all_by_label_contains(name);
+            all.next().unwrap().rect()
+        };
+        // The card has an edge of 16 px around these.
+        let start = ends(left).left() - 16.0;
+        let end = match right {
+            // In a narrow window nobody belongs on the other side of it.
+            _ if size == NARROW => size.x,
+            "" => size.x - start,
+            _ => ends(right).right() + 16.0,
+        };
+        for name in two {
+            for _ in 0..3 {
+                let label = format!("{name} on the stage");
+                window.harness.get_by_label(&label).click();
+                for _ in 0..40 {
+                    window.run(4);
+                    let seen = window.harness.state().seen();
+                    let r = seen.iter().find(|s| s.0 == name).unwrap().1;
+                    let beside = r.right() <= start + 1.0 || r.left() >= end - 1.0;
+                    let inside = r.left() >= -1.0 && r.right() <= size.x + 1.0 && r.top() >= 34.0;
+                    assert!(
+                        beside && inside,
+                        "{name} at {r:?}, the card {start} to {end}: {:?}",
+                        window.harness.state().cast()
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn nobody_is_cut_beside_a_card() {
+    nobody_is_cut(SIZE);
+}
+
+#[test]
+fn nobody_is_cut_beside_a_card_in_a_narrow_window() {
+    nobody_is_cut(NARROW);
+}
+
+#[test]
+fn the_line_between_bones_and_drawing_follows_the_pointer() {
+    let _alone = never_started("less");
+    let mut window = first_start();
+    (0..3).for_each(|_| window.key(Key::Enter));
+    let r = window.harness.get_by_label("Your own character").rect();
+    let mut seen = vec![];
+    for part in [0.1, 0.9] {
+        let at = r.left_top() + vec2(part * r.width(), 40.0);
+        window.harness.hover_at(at);
+        window.run(3);
+        let picture = window.harness.render().unwrap();
+        // In the middle there is the figure at first, and then its bones.
+        let at = r.left_top() + vec2(0.5 * r.width(), 10.0);
+        seen.push(*picture.get_pixel(at.x as u32, at.y as u32));
+    }
+    assert_ne!(seen[0], seen[1]);
+}
+
+#[test]
 #[ignore = "only paints"]
 fn paints_every_step() {
+    paint("1440", SIZE, 1.5);
+}
+
+#[test]
+#[ignore = "only paints"]
+fn paints_every_step_in_a_narrow_window() {
+    paint("960", NARROW, 1.5);
+}
+
+fn paint(name: &str, size: Vec2, zoom: f32) {
     let _alone = never_started("full");
-    let any = std::env::temp_dir().join("bonekit-welcome-pictures/any");
-    for (name, size, zoom) in [("1440", SIZE, 1.5), ("960", vec2(960.0, 600.0), 1.5)] {
-        let _ = std::fs::remove_file(settings().join("welcome.txt"));
-        let _ = std::fs::remove_file(settings().join("recent.txt"));
-        let mut window = Window::started(None, size, zoom);
-        let place = programs(&any, &["opencode", "claude-agent-acp", "bonekit"]);
-        window.harness.state_mut().look_for_agents_in(place);
-        for t in 1..=9 {
-            window.run(40);
-            window.picture(&format!("welcome-{name}-1-{t}"));
+    let any = std::env::temp_dir().join(format!("bonekit-welcome-pictures-{name}/any"));
+    let mut window = Window::started(None, size, zoom);
+    let place = programs(&any, &["opencode", "claude-agent-acp", "bonekit"]);
+    window.harness.state_mut().look_for_agents_in(place);
+    for t in 1..=5 {
+        window.run(70);
+        window.picture(&format!("welcome-{name}-1-{t}"));
+    }
+    for n in 2..=5 {
+        match n {
+            5 => window.press("Kirana"),
+            _ => window.key(Key::Enter),
         }
-        for n in 2..=5 {
-            match n {
-                5 => window.press("Kirana"),
-                _ => window.key(Key::Enter),
-            }
-            for t in 1..=4 {
-                window.run(if t == 4 { 150 } else { 20 });
-                window.picture(&format!("welcome-{name}-{n}-{t}"));
-            }
+        for (t, frames) in [20, 160].into_iter().enumerate() {
+            window.run(frames);
+            window.picture(&format!("welcome-{name}-{n}-{}", t + 1));
+        }
+        if n == 3 {
+            window.press("6 more that are not installed");
+            window.run(60);
+            window.picture(&format!("welcome-{name}-{n}-3"));
         }
     }
 }

@@ -11,17 +11,17 @@ use eframe::egui::{
 
 use crate::agents::MAKERS;
 use crate::cast::{Act, Cast, EXAMPLES, GUPALA, JALAK, KIRANA, NAGA, OREN, Player};
-use crate::chat::{Chat, Phase};
+use crate::chat::{Chat, Models, Phase};
 use crate::chat_panel::{spinner, terminal};
 use crate::icons::icon;
 use crate::look::{
-    self, BRIGHT, CHOSEN, EDGE, GOOD, HIT, LINE, MEDIUM, MUTED, PAD, SIZE, SMALL, SOFT, TEXT, WELL,
-    Weight,
+    self, BRIGHT, EDGE, GOOD, HIT, LINE, MEDIUM, MUTED, PAD, SIZE, SMALL, SOFT, TEXT, WELL, Weight,
 };
 use crate::paint::Painter;
 use crate::preferences::{KEYS, Now, SIZES, Wish};
 use crate::settings::{self, Motion};
 use crate::stage;
+use crate::tabs;
 
 #[derive(Clone, Copy, PartialEq, PartialOrd)]
 enum Step {
@@ -73,13 +73,21 @@ const LARGE: f32 = 32.0;
 const WORDS: f32 = 15.0;
 /// How wide the cards are at most.
 const CARD: f32 = 600.0;
-const LIST: f32 = 460.0;
-const BOTH: f32 = 780.0;
+const LIST: f32 = 540.0;
+const BOTH: f32 = 760.0;
 const FIRST: f32 = 900.0;
 const BETWEEN: f32 = 12.0;
-/// A row of the agents, and the head above them.
-const ROW: f32 = 54.0;
+/// A row of the agents that are here, of the others and of the models, the line that folds the others, and the head
+/// above all of them.
+const HERE: f32 = 74.0;
+const ROW: f32 = 49.0;
+const FOLD: f32 = 46.0;
 const HEAD: f32 = 74.0;
+/// How wide a narrow window uses at most, and how high it is where the buttons lie in one line.
+const NARROW: f32 = 1120.0;
+const BAR: f32 = 14.0 + look::LARGE;
+/// What stays free between a character and the card.
+const BESIDE: f32 = 14.0;
 
 /// Who stands where when all of them are there, from left to right in heights of Kirana, and who is painted first.
 const LINE_UP: [(usize, f32); 5] = [
@@ -89,6 +97,8 @@ const LINE_UP: [(usize, f32); 5] = [
     (OREN, 1.02),
     (NAGA, 1.92),
 ];
+/// How many figures walk on the sheet of the fourth step.
+const FIGURES: usize = 5;
 const DEPTH: [usize; 5] = [GUPALA, JALAK, KIRANA, NAGA, OREN];
 
 pub struct Welcome {
@@ -105,6 +115,12 @@ pub struct Welcome {
     part: f64,
     /// For the pictures of the second step: one for each choice of motion, and one for each stage.
     models: Vec<Player>,
+    /// For the pictures of the fourth step: the figure that every character begins as, some of them in a row, and the
+    /// mascot on a page and in an app. Then where the line lies between bones and drawing, and which one is pointed at.
+    figures: Vec<Player>,
+    mascots: Vec<Player>,
+    line: f32,
+    over: [bool; 2],
     /// Seconds until somebody does something without being asked, who that is, and who is looked at for how long.
     pause: f64,
     next: usize,
@@ -112,6 +128,9 @@ pub struct Welcome {
     choice: Option<Choice>,
     /// This step was reached with the keyboard.
     keyed: bool,
+    /// Whether the agents that are not here are listed too, and how high the list is while it grows.
+    others: bool,
+    high: f32,
     /// Where new characters go.
     pub home: PathBuf,
     /// Why the choice could not be opened.
@@ -127,6 +146,15 @@ struct Plan {
     card: Rect,
     ground: f32,
     tall: f32,
+    /// In a narrow window: where the buttons lie, and the column beside the card if there is one.
+    bar: Option<Rect>,
+    column: Option<Rect>,
+}
+
+impl Plan {
+    fn x(&self, at: f32) -> f32 {
+        at - self.whole.center().x
+    }
 }
 
 impl Welcome {
@@ -141,11 +169,17 @@ impl Welcome {
             ground: 0.0,
             part: 1.0,
             models: vec![],
+            figures: vec![],
+            mascots: vec![],
+            line: 0.5,
+            over: [false; 2],
             pause: 0.0,
             next: 0,
             star: None,
             choice: None,
             keyed: false,
+            others: false,
+            high: 0.0,
             home,
             trouble: None,
             phase: Phase::Off,
@@ -170,6 +204,13 @@ impl Welcome {
             .collect()
     }
 
+    /// Whoever was painted on the stage last, with the box around all of it.
+    pub fn seen(&self) -> Vec<(&'static str, Rect)> {
+        let all = self.cast.players.iter().enumerate();
+        let all = all.filter(|(i, p)| !self.inside[*i] && p.waits <= 0.0);
+        all.map(|(i, p)| (EXAMPLES[i].name, p.seen)).collect()
+    }
+
     /// `calm` if nothing should move by itself, and `asks` while a question lies over it.
     pub fn ui(
         &mut self,
@@ -183,6 +224,11 @@ impl Welcome {
         let dt = ui.input(|i| i.stable_dt).min(0.05);
         self.since += dt;
         ui.painter().rect_filled(whole, 0.0, WELL);
+        let high = agents_high(now.chat, self.others);
+        self.high = match calm || self.high == 0.0 {
+            true => high,
+            false => self.high + (high - self.high) * (14.0 * dt).min(1.0),
+        };
         let plan = self.plan(whole, now.chat);
         let begins = self.cast.refresh(painter);
         if begins {
@@ -196,11 +242,22 @@ impl Welcome {
             true => 1.0,
             false => ease(self.since / COMES),
         };
+        if plan.column.is_some() {
+            // Whoever walks through behind the card would be seen between the buttons.
+            let r = whole.with_min_x(plan.card.left());
+            let color = WELL.gamma_multiply(shown);
+            ui.painter().rect_filled(r, 0.0, color);
+            let edge = r.with_max_x(r.left()).with_min_x(r.left() - BESIDE);
+            tabs::fade(ui.painter(), edge, [Color32::TRANSPARENT, color]);
+        }
         let mut page = ui.new_child(UiBuilder::new().max_rect(whole).id_salt(self.step()));
         page.set_opacity(shown);
         let plan = Plan {
             top: plan.top + 14.0 * (1.0 - shown),
             card: plan.card.translate(vec2(0.0, 14.0 * (1.0 - shown))),
+            bar: plan
+                .bar
+                .map(|r| r.translate(vec2(0.0, 14.0 * (1.0 - shown)))),
             ..plan
         };
         let mut asked = None;
@@ -210,7 +267,7 @@ impl Welcome {
             Step::Hello => {
                 let words = "Vector characters that move, for Godot 4 and the web.";
                 let y = title(&page, &plan, "Welcome to Bonekit", words, LARGE);
-                go = go.or(leads(&page, plan.whole, y + 26.0, false, "Get started"));
+                go = go.or(leads(&page, &plan, y + 26.0, false, "Get started"));
             }
             Step::Yours => {
                 let words = "Set what suits you. All of it is in the settings too.";
@@ -220,7 +277,7 @@ impl Welcome {
                     self.cheer(false);
                 }
                 let y = plan.card.bottom() + 24.0;
-                go = go.or(leads(&page, plan.whole, y, true, "Continue"));
+                go = go.or(leads(&page, &plan, y, true, "Continue"));
             }
             Step::Agent => {
                 let none = now.chat.found.agents.is_empty();
@@ -233,36 +290,42 @@ impl Welcome {
                     }
                 };
                 title(&page, &plan, "Choose your agent", words, TITLE);
-                asked = agents(&mut page, plan.card, now.chat).map(Asked::Wish);
+                let two = plan.column.is_some();
+                asked = agents(&mut page, plan.card, two, now.chat, &mut self.others);
                 let y = plan.card.bottom() + 24.0;
-                go = go.or(leads(&page, plan.whole, y, true, "Continue"));
+                go = go.or(leads(&page, &plan, y, true, "Continue"));
             }
             Step::First => {
                 let words = "Open an example, or make your own.";
                 title(&page, &plan, "Start your first character", words, TITLE);
-                if let Some(choice) = self.first(&page, painter, plan.card, now.chat) {
+                if let Some(choice) = self.first(&page, painter, plan.card, now.chat, calm) {
                     self.choice = Some(choice);
                     go = Some(Go::On);
                 }
-                let y = plan.card.bottom() + 8.0;
-                if self.folder(&page, plan.whole, y) {
+                let y = match plan.bar {
+                    Some(bar) => bar.center().y - look::BUTTON / 2.0,
+                    None => plan.card.bottom() + 8.0,
+                };
+                if self.folder(&page, &plan, y) {
                     asked = Some(Asked::Home);
                 }
-                go = go.or(leads(&page, plan.whole, y + 40.0, true, ""));
+                go = go.or(leads(&page, &plan, y + 40.0, true, ""));
             }
             Step::Ready => {
                 let words = "A few keys worth knowing. All of them are in the settings.";
                 title(&page, &plan, "You are all set", words, LARGE);
-                shortcuts(&page, plan.card);
+                shortcuts(&page, plan.card, plan.bar.is_some());
                 let name = match self.choice {
                     Some(Choice::Example(i)) => format!("Open {}", EXAMPLES[i].name),
                     Some(Choice::Mascot) => "Describe your mascot".into(),
                     _ => "Describe your character".into(),
                 };
                 let y = plan.card.bottom() + 24.0;
-                go = go.or(leads(&page, plan.whole, y, true, &name));
+                go = go.or(leads(&page, &plan, y, true, &name));
                 if let Some(trouble) = &self.trouble {
-                    let at = pos2(whole.center().x, y + 92.0);
+                    // In a narrow window there is no room below, but between the buttons.
+                    let below = pos2(whole.center().x, y + 92.0);
+                    let at = plan.bar.map_or(below, |bar| bar.center());
                     let p = page.painter();
                     look::text(p, at, Align2::CENTER_CENTER, trouble, TEXT, SIZE, HIT);
                 }
@@ -312,13 +375,15 @@ impl Welcome {
         // Whoever is out of sight comes on from the side on which it is wanted.
         let edge = whole.width() / 2.0;
         for i in 0..self.cast.players.len() {
-            let wanted = self.wanted(i, whole.width(), 0.0, 100.0);
+            // Beside a column nobody has to pass behind the buttons.
+            let column = narrow(whole) && self.beside().is_some();
+            let side = self.side(i).map(|side| if column { -1.0 } else { side });
             let player = &mut self.cast.players[i];
             player.plan.clear();
             player.waits = 0.0;
             let far = edge + 0.6 * player.tall();
-            if let Some((x, _)) = wanted.filter(|_| !self.inside[i] && player.at().x.abs() > edge) {
-                player.put(vec2(far * if x < 0.0 { -1.0 } else { 1.0 }, 0.0));
+            if let Some(side) = side.filter(|_| !self.inside[i] && player.at().x.abs() > edge) {
+                player.put(vec2(far * side, 0.0));
             }
         }
         if to == Step::Ready
@@ -354,7 +419,12 @@ impl Welcome {
                 card: Rect::ZERO,
                 ground,
                 tall,
+                bar: None,
+                column: None,
             };
+        }
+        if narrow(whole) {
+            return self.narrow(whole, rim, chat);
         }
         let free = h - 2.0 * rim - words - ends;
         let (wide, high, tall) = match self.step {
@@ -363,21 +433,24 @@ impl Welcome {
                 236.0 + 2.0 * ((free - 236.0) / 2.0).clamp(52.0, 112.0),
                 0.0,
             ),
-            Step::Agent => {
-                // Beside both cards there is still room for somebody.
-                let wide = match chat.models() {
-                    Some(_) => BOTH.min(w - 260.0),
-                    None => LIST,
-                };
-                (wide, rows_high(chat).min(free).min(520.0), 0.0)
-            }
-            Step::First => (FIRST, 200.0 + (free - 40.0 - 200.0).clamp(90.0, 230.0), 0.0),
+            Step::Agent => match chat.models() {
+                Some(models) => {
+                    let high = self.high.max(models_high(models));
+                    // Beside both cards there is still room for somebody.
+                    (BOTH.min(w - 500.0), high.min(free).min(520.0), 0.0)
+                }
+                None => (LIST, self.high.min(free).min(620.0), 0.0),
+            },
+            Step::First => (
+                FIRST,
+                136.0 + (free - 40.0 - 136.0).clamp(200.0, 390.0),
+                0.0,
+            ),
             Step::Ready => {
                 let tall = (h - 2.0 * rim - words - ends - 204.0).min(0.42 * h) / 1.5;
                 (CARD, 158.0, tall.min(0.2 * w).min(280.0))
             }
         };
-        let wide = wide.min(w - 48.0);
         let more = if self.step == Step::First { 40.0 } else { 0.0 };
         let above = if tall > 0.0 { 1.5 * tall + 46.0 } else { 0.0 };
         let all = above + words + high + more + ends;
@@ -385,11 +458,13 @@ impl Welcome {
         let card = middle(wide, top + above + words, high);
         let (ground, tall) = match tall > 0.0 {
             true => (top + 1.5 * tall, tall),
-            // Beside the card, as large as there is room for.
+            // Beside the card, as large as there is room for with all that they do.
             false => {
-                let wing = (w - wide) / 2.0;
-                let tall = (0.72 * wing).min(0.36 * h).min(320.0);
-                ((card.bottom() + 24.0).min(whole.bottom() - 60.0), tall)
+                let tall = (0.97 * (w - wide) / 2.0 / self.span()).min(0.36 * h);
+                (
+                    (card.bottom() + 24.0).min(whole.bottom() - 60.0),
+                    tall.min(320.0),
+                )
             }
         };
         Plan {
@@ -398,41 +473,173 @@ impl Welcome {
             card,
             ground,
             tall,
+            bar: None,
+            column: None,
         }
     }
 
-    /// Where somebody stands on the stage in this step, from its middle, and which way it faces. None if not there.
-    fn wanted(&self, who: usize, wide: f32, card: f32, tall: f32) -> Option<(f32, f64)> {
-        // The middle of what is free beside the card.
-        let wing = (wide + card) / 4.0;
-        let place = LINE_UP.iter().position(|l| l.0 == who).unwrap_or(0);
-        let inwards = |x: f32| if x < 0.0 { 1.0 } else { -1.0 };
-        match self.step {
-            Step::Hello => {
-                let x = LINE_UP[place].1 * tall;
-                Some((x, if who == GUPALA { 1.0 } else { inwards(x) }))
+    /// The same for a window with little room. What has to be chosen lies on the right, as high as the window, and the
+    /// words and the characters have the left for themselves. The buttons lie in one line below the card.
+    fn narrow(&self, whole: Rect, rim: f32, chat: &Chat) -> Plan {
+        let [w, h] = [whole.width(), whole.height()];
+        let wide = w.min(NARROW) - 56.0;
+        let most = h - 2.0 * rim - BAR;
+        let low = |card: Rect| {
+            let left = pos2(card.left(), card.bottom() + 14.0);
+            Some(Rect::from_min_size(left, vec2(card.width(), look::LARGE)))
+        };
+        let x = whole.center().x;
+        if self.beside().is_none() {
+            let words = if self.step == Step::First { 70.0 } else { 82.0 };
+            let tall = ((most - words - 54.0 - 42.0) / 1.5).min(0.2 * w).min(280.0);
+            let (above, high) = match self.step {
+                Step::First => (0.0, (most - words).min(136.0 + 360.0)),
+                _ => (1.5 * tall + 42.0, 54.0),
+            };
+            let all = above + words + high + BAR;
+            let top = whole.top() + ((h - all) / 2.0).max(rim).round();
+            let first = pos2(x - wide / 2.0, top + above + words);
+            let card = Rect::from_min_size(first.round(), vec2(wide.round(), high.round()));
+            return Plan {
+                whole,
+                top: top + above,
+                card,
+                ground: top + 1.5 * tall,
+                tall,
+                bar: low(card),
+                column: None,
+            };
+        }
+        let right = x + wide / 2.0;
+        // The cat with its tail needs more of the width.
+        let (card, two) = match self.step {
+            Step::Yours => ((0.55 * wide).clamp(480.0, 560.0), 1.95),
+            _ => (480.0, 2.5),
+        };
+        let high = match self.step {
+            Step::Yours => 460.0,
+            _ => {
+                let models = chat.models().map(models_high);
+                self.high + models.map_or(0.0, |m| m + BETWEEN)
             }
-            Step::Yours if who == KIRANA => Some((-wing, 1.0)),
-            Step::Yours if who == GUPALA => Some((wing, -1.0)),
-            Step::Agent if who == JALAK => Some((-wing, 1.0)),
-            Step::Agent if who == NAGA => Some((wing, -1.0)),
-            Step::Ready => {
-                // Whoever was chosen takes the middle, and the guardian its place.
-                let star = match self.choice {
-                    Some(Choice::Example(i)) => i,
-                    _ => GUPALA,
-                };
-                let from = LINE_UP.iter().position(|l| l.0 == star).unwrap_or(2);
-                let place = match place {
-                    2 => from,
-                    p if p == from => 2,
-                    p => p,
-                };
-                let x = LINE_UP[place].1 * tall;
-                Some((x, if place == 2 { 1.0 } else { inwards(x) }))
+        };
+        let high = high.min(most).round();
+        let top = whole.top() + ((h - high - BAR) / 2.0).round();
+        let card = Rect::from_min_size(pos2((right - card).round(), top), vec2(card, high));
+        // The column does not follow the card, which may be lower.
+        let all = (h - 2.0 * rim).min(620.0);
+        let column = Rect::from_min_max(
+            pos2(x - wide / 2.0, whole.center().y - all / 2.0),
+            pos2(card.left() - 28.0, whole.center().y + all / 2.0),
+        );
+        let ground = column.bottom() - 26.0;
+        let room = ground - column.top() - 104.0;
+        Plan {
+            whole,
+            top: column.top(),
+            card,
+            ground,
+            tall: ((card.left() - BESIDE - whole.left().max(x - NARROW / 2.0)) / two)
+                .min(room / 1.6),
+            bar: low(card),
+            column: Some(column),
+        }
+    }
+
+    /// Who stands beside the card of this step, on the left and on the right. The guardian needs the whole stage.
+    fn beside(&self) -> Option<[usize; 2]> {
+        match self.step {
+            Step::Yours => Some([KIRANA, NAGA]),
+            Step::Agent => Some([JALAK, OREN]),
+            _ => None,
+        }
+    }
+
+    /// From where somebody comes on, -1 or 1, and None if it is not there in this step.
+    fn side(&self, who: usize) -> Option<f32> {
+        match self.beside() {
+            Some([left, _]) if who == left => Some(-1.0),
+            Some([_, right]) if who == right => Some(1.0),
+            None if self.step != Step::First => {
+                let x = LINE_UP.iter().find(|l| l.0 == who).map_or(0.0, |l| l.1);
+                Some(if x < 0.0 { -1.0 } else { 1.0 })
             }
             _ => None,
         }
+    }
+
+    /// How far it goes behind it and before it with all that it does, in heights of Kirana.
+    fn reaches(&self, who: usize) -> [f32; 2] {
+        let Some(player) = self.cast.players.get(who) else {
+            return [0.8; 2];
+        };
+        let part = (player.natural() / self.kirana()) as f32;
+        player.reaches().map(|far| far * part)
+    }
+
+    /// The room that the wider one of those beside the card needs, in heights of Kirana.
+    fn span(&self) -> f32 {
+        let two = self.beside().unwrap_or([KIRANA; 2]);
+        let all = two.map(|who| self.reaches(who).iter().sum());
+        f32::max(all[0], all[1])
+    }
+
+    /// Where somebody stands on the stage in this step, from its middle, and which way it faces. None if not there.
+    fn wanted(&self, who: usize, plan: &Plan) -> Option<(f32, f64)> {
+        let side = self.side(who)?;
+        let inwards = |x: f32| if x < 0.0 { 1.0 } else { -1.0 };
+        if self.beside().is_some() {
+            let edge = plan.whole.width() / 2.0;
+            let [back, front] = self.reaches(who).map(|far| far * plan.tall);
+            let x = match plan.column {
+                // At both ends of the column.
+                Some(_) if side < 0.0 => back - edge.min(NARROW / 2.0),
+                Some(_) => plan.x(plan.card.left()) - BESIDE - back,
+                // All that it does is in the middle of what is free beside the card.
+                None => {
+                    let wing = edge - plan.card.width() / 2.0;
+                    side * (edge - back - (wing - back - front) / 2.0)
+                }
+            };
+            return Some((x, f64::from(-side)));
+        }
+        let place = LINE_UP.iter().position(|l| l.0 == who).unwrap_or(0);
+        if self.step == Step::Hello {
+            let x = LINE_UP[place].1 * plan.tall;
+            return Some((x, if who == GUPALA { 1.0 } else { inwards(x) }));
+        }
+        // Whoever was chosen takes the middle, and the guardian its place.
+        let star = match self.choice {
+            Some(Choice::Example(i)) => i,
+            _ => GUPALA,
+        };
+        let from = LINE_UP.iter().position(|l| l.0 == star).unwrap_or(2);
+        let place = match place {
+            2 => from,
+            p if p == from => 2,
+            p => p,
+        };
+        let x = LINE_UP[place].1 * plan.tall;
+        Some((x, if place == 2 { 1.0 } else { inwards(x) }))
+    }
+
+    /// How much is free on both sides of somebody who stands at `x`, and above it.
+    fn room(&self, who: usize, x: f32, plan: &Plan) -> [f32; 3] {
+        let edge = plan.whole.width() / 2.0;
+        let up = plan.ground - plan.whole.top();
+        let [low, high] = match (self.beside(), plan.column) {
+            (Some(_), Some(_)) => {
+                // She is not to stand in the fire.
+                let she = self.wanted(KIRANA, plan).filter(|_| who == NAGA);
+                let low = she.map_or(-edge, |she| she.0 + 0.3 * plan.tall);
+                [low, plan.x(plan.card.left())]
+            }
+            (Some(_), None) if x < 0.0 => [-edge, plan.x(plan.card.left())],
+            (Some(_), None) => [plan.x(plan.card.right()), edge],
+            _ => [-edge, edge],
+        };
+        // Its mark is on whole px only by chance.
+        [x - low + 1.0, high - x + 1.0, up]
     }
 
     /// The opening. The guardian stands in the dark as the statue that he is; the others come one after the other.
@@ -461,6 +668,13 @@ impl Welcome {
         self.pause = 5.5;
         let twins = [OREN, OREN, OREN, JALAK, JALAK].map(|i| self.cast.players[i].twin());
         self.models = twins.into();
+        let [figure, mascot] = [0, 1].map(|i| &self.cast.own[i]);
+        self.figures = (0..FIGURES).map(|_| figure.twin()).collect();
+        self.mascots = (0..2).map(|_| mascot.twin()).collect();
+        for (i, player) in self.figures.iter_mut().enumerate() {
+            // One step after the other, as on a sheet with drawings.
+            player.waits = 0.13 * i as f64;
+        }
     }
 
     /// Tells everybody where to go and what to do, and lets time pass.
@@ -493,7 +707,8 @@ impl Welcome {
             )
         });
         for i in 0..self.cast.players.len() {
-            let wanted = self.wanted(i, wide, plan.card.width(), plan.tall);
+            let wanted = self.wanted(i, plan);
+            let room = wanted.map(|(x, _)| self.room(i, x, plan));
             let window = self.windows[i];
             let player = &mut self.cast.players[i];
             if self.step == Step::First {
@@ -525,6 +740,16 @@ impl Welcome {
                 (player.mark, player.faces) =
                     wanted.map_or((side, player.faces), |(x, f)| (f64::from(x), f));
             }
+            // A window may cut a tail, but not half of a fire.
+            let framed = [
+                0.5 * window.width(),
+                0.5 * window.width(),
+                0.88 * window.height(),
+            ];
+            player.room = match (self.inside[i], room) {
+                (true, _) => framed.map(|room| 1.3 * room),
+                (_, room) => room.unwrap_or([f32::INFINITY; 3]),
+            };
             let at = match self.inside[i] {
                 true => {
                     player.fit(window.size());
@@ -556,6 +781,25 @@ impl Welcome {
                 }
             }
         }
+        if self.step == Step::First {
+            for player in &mut self.figures {
+                player.mark = if calm { 0.0 } else { f64::INFINITY };
+                match calm {
+                    true => player.stand(),
+                    false => player.pass(dt, None),
+                }
+            }
+            for (i, player) in self.mascots.iter_mut().enumerate() {
+                if calm {
+                    player.stand();
+                    continue;
+                }
+                if player.plan.is_empty() {
+                    player.plan = vec![(2.6 + 1.7 * i as f64, Act::Play("wave"))];
+                }
+                player.pass(dt, None);
+            }
+        }
     }
 
     /// How high Kirana is in a game, which everybody is measured by.
@@ -582,7 +826,7 @@ impl Welcome {
         for _ in 0..order.len() {
             let i = order[self.next % order.len()];
             self.next += 1;
-            let there = self.inside[i] || self.wanted(i, 1000.0, 0.0, 100.0).is_some();
+            let there = self.inside[i] || self.side(i).is_some();
             if there && self.cast.players[i].arrived() {
                 self.cast.players[i].act();
                 self.star = Some((i, 1.3));
@@ -595,7 +839,7 @@ impl Welcome {
     fn cheer(&mut self, all: bool) {
         let mut wait = 0.0;
         for i in [KIRANA, JALAK, GUPALA, NAGA, OREN] {
-            let there = self.wanted(i, 1000.0, 0.0, 100.0).is_some();
+            let there = self.side(i).is_some();
             let Some(player) = self
                 .cast
                 .players
@@ -754,13 +998,22 @@ impl Welcome {
     }
 
     /// The examples in their windows, and the two ways to a character of one's own.
-    fn first(&mut self, ui: &Ui, painter: &Painter, r: Rect, chat: &Chat) -> Option<Choice> {
+    fn first(
+        &mut self,
+        ui: &Ui,
+        painter: &Painter,
+        r: Rect,
+        chat: &Chat,
+        calm: bool,
+    ) -> Option<Choice> {
         ui.painter().add(look::card(r));
         let mut choice = None;
         let inner = r.shrink(PAD);
         let count = EXAMPLES.len() as f32;
         let wide = (inner.width() - BETWEEN * (count - 1.0)) / count;
-        let high = inner.height() - 64.0 - look::UNDER - 8.0;
+        // Below a name there is some room already.
+        let pictures = inner.height() + 8.0 - 2.0 * look::UNDER - 8.0;
+        let high = (0.6 * pictures).min(196.0).round() + look::UNDER;
         // As they stood in the line, so that nobody has to pass another one.
         for (n, (i, _)) in LINE_UP.into_iter().enumerate() {
             let x = inner.left() + n as f32 * (wide + BETWEEN);
@@ -798,50 +1051,188 @@ impl Welcome {
                 Choice::New,
                 "Your own character",
                 about("From a sentence, for a game"),
-                "sparkles",
             ),
             (
                 Choice::Mascot,
                 "A mascot",
                 about("From a sentence, for a page or an app"),
-                "smile",
             ),
         ];
-        for (n, (one, name, about, picture)) in own.into_iter().enumerate() {
+        for (n, (one, name, about)) in own.into_iter().enumerate() {
             let x = inner.left() + n as f32 * (wide + BETWEEN);
-            let size = vec2(wide, 64.0 + look::UNDER);
+            let size = vec2(wide, inner.height() - high);
             let place = Rect::from_min_size(pos2(x, inner.bottom() - size.y + 8.0), size);
-            let paint = |p: &egui::Painter, r: Rect| {
-                let ground = Rect::from_center_size(r.center(), Vec2::splat(36.0));
-                p.rect_filled(ground, 8.0, CHOSEN);
-                icon(p, r.center(), picture, 16.0, SOFT);
-            };
             let chosen = self.choice == Some(one);
-            if look::tile(ui, place, name, about, chosen, paint).clicked() {
+            let paint = |p: &egui::Painter, r: Rect| match one {
+                Choice::Mascot => self.page(painter, p, r),
+                _ => self.sheet(ui, painter, p, r, calm),
+            };
+            let response = look::tile(ui, place, name, about, chosen, paint);
+            // Whoever is pointed at answers.
+            let over = response.hovered() || response.has_focus();
+            if over && !self.over[n] && n == 1 {
+                for (i, player) in self.mascots.iter_mut().enumerate() {
+                    player.plan = vec![(0.12 * i as f64, Act::Play("cheer"))];
+                }
+            }
+            self.over[n] = over;
+            if response.clicked() {
                 choice = Some(one);
             }
         }
         choice
     }
 
-    /// Where it goes. True to choose another folder.
-    fn folder(&self, ui: &Ui, whole: Rect, y: f32) -> bool {
-        let p = ui.painter();
-        let says = format!(
-            "It goes into {}. The examples are yours to use and change, with credit (CC BY 4.0).",
-            plain(&self.home)
+    /// How a character comes to be: on the left of the line its bones on the sheet, on the right the figure that they
+    /// move. The line follows the pointer, and goes by itself while there is none.
+    fn sheet(&mut self, ui: &Ui, painter: &Painter, p: &egui::Painter, r: Rect, calm: bool) {
+        let Some(color) = self.cast.own.first().map(|f| f.wall) else {
+            return;
+        };
+        let pointer = ui
+            .input(|i| i.pointer.hover_pos())
+            .filter(|at| r.contains(*at));
+        let wanted = match pointer {
+            Some(at) => (at.x - r.left()) / r.width(),
+            None if calm => 0.5,
+            None => {
+                let t = (self.since / 9.0 + 0.25) % 1.0;
+                0.12 + 0.76 * ease((2.0 * t - 1.0).abs())
+            }
+        };
+        let dt = ui.input(|i| i.stable_dt).min(0.05);
+        self.line += (wanted - self.line) * if calm { 1.0 } else { (9.0 * dt).min(1.0) };
+        wall(p, r, color);
+        let line = (r.left() + self.line * r.width()).round();
+        let ground = foot(r);
+        let apart = (r.width() - 36.0) / FIGURES as f32;
+        let place = |i: usize| pos2(r.left() + 18.0 + (i as f32 + 0.5) * apart, ground.y);
+        let mut all = vec![];
+        for (i, player) in self.figures.iter_mut().enumerate() {
+            player.fit(vec2(apart, r.height()));
+            // It walks and stays where it is.
+            let at = place(i) - vec2(player.at().x, 0.0);
+            player.paint(painter, p, at);
+            if place(i).x - 0.5 * apart < line && player.waits <= 0.0 {
+                all.extend(player.bones(at));
+            }
+        }
+        let sheet = r.with_max_x(line);
+        let q = p.with_clip_rect(p.clip_rect().intersect(sheet));
+        q.rect_filled(r, look::TILE, look::FIELD.gamma_multiply(0.88));
+        for n in 1..(r.width() / 14.0) as i32 {
+            let x = r.left() + 14.0 * n as f32;
+            q.vline(x, r.y_range(), egui::Stroke::new(1.0, look::white(0.03)));
+        }
+        for n in 1..(r.height() / 14.0) as i32 {
+            look::hair_across(
+                &q,
+                r.x_range(),
+                r.top() + 14.0 * n as f32,
+                look::white(0.03),
+            );
+        }
+        look::hair_across(&q, r.x_range(), ground.y, look::white(0.2));
+        for ends in &all {
+            look::bone(&q, *ends, 1.5, Color32::WHITE);
+        }
+        for at in all.iter().flatten() {
+            look::pin(&q, *at, 2.2, Color32::WHITE);
+        }
+        p.vline(
+            line,
+            r.y_range(),
+            egui::Stroke::new(1.5, look::ACCENT_LIGHT),
         );
+        let grip = Rect::from_center_size(pos2(line, r.center().y), vec2(5.0, 22.0));
+        p.rect_filled(grip, 2.5, look::ACCENT_LIGHT);
+    }
+
+    /// Where a mascot lives: on a page, and in an app.
+    fn page(&mut self, painter: &Painter, p: &egui::Painter, r: Rect) {
+        let Some(color) = self.cast.own.get(1).map(|m| m.wall) else {
+            return;
+        };
+        p.rect_filled(r, look::TILE, color);
+        let ink = |part: f32| look::GROUND.gamma_multiply(part);
+        let words = |at: Pos2, wide: f32, high: f32, part: f32| {
+            let line = Rect::from_min_size(at, vec2(wide, high));
+            p.rect_filled(line, high / 2.0, ink(part));
+        };
+        // Both frames go on below the picture.
+        let deep = r.bottom() + 20.0;
+        let page = Rect::from_min_max(
+            pos2(r.left() + 0.07 * r.width(), r.top() + 14.0),
+            pos2(r.left() + 0.7 * r.width(), deep),
+        );
+        let app = Rect::from_min_max(
+            pos2(r.left() + 0.755 * r.width(), r.top() + 22.0),
+            pos2(r.left() + 0.93 * r.width(), deep),
+        );
+        for (frame, round) in [(page, 8.0), (app, 12.0)] {
+            p.rect_filled(
+                frame.expand(1.0),
+                round + 1.0,
+                Color32::from_black_alpha(70),
+            );
+            p.rect_filled(frame, round, look::SHEET);
+        }
+        for i in 0..3 {
+            let at = page.min + vec2(11.0 + 8.0 * i as f32, 9.0);
+            p.circle_filled(at, 2.4, ink(0.45));
+        }
+        look::hair_across(p, page.x_range(), page.top() + 18.0, ink(0.25));
+        words(pos2(app.center().x - 9.0, app.top() + 7.0), 18.0, 3.5, 0.4);
+        let left = page.left() + 18.0;
+        let y = page.top() + 0.24 * r.height() + 6.0;
+        words(pos2(left, y), 0.42 * page.width(), 8.0, 0.75);
+        words(pos2(left, y + 17.0), 0.36 * page.width(), 4.0, 0.35);
+        words(pos2(left, y + 26.0), 0.29 * page.width(), 4.0, 0.35);
+        let button = Rect::from_min_size(pos2(left, y + 38.0), vec2(46.0, 13.0));
+        p.rect_filled(button, 6.5, ink(0.55));
+        let places = [
+            (
+                pos2(page.right() - 0.23 * page.width(), r.bottom() - 8.0),
+                1.0,
+            ),
+            (pos2(app.center().x, r.bottom() - 12.0), 0.68),
+        ];
+        for (player, (at, part)) in self.mascots.iter_mut().zip(places) {
+            p.add(Shape::ellipse_filled(
+                at,
+                vec2(0.24 * part * r.height(), 4.0),
+                ink(0.3),
+            ));
+            player.fit(vec2(r.width(), part * r.height() * 1.05));
+            player.paint(painter, p, at);
+        }
+    }
+
+    /// Where it goes. True to choose another folder.
+    fn folder(&self, ui: &Ui, plan: &Plan, y: f32) -> bool {
+        let p = ui.painter();
+        let rights = match plan.bar {
+            // Between the buttons there is less room.
+            Some(_) => "Examples: free to use, with credit (CC BY 4.0).",
+            None => "The examples are yours to use and change, with credit (CC BY 4.0).",
+        };
+        let says = format!("It goes into {}. {rights}", plain(&self.home));
         let words = p.layout_no_wrap(says.clone(), look::font(TEXT, SMALL), MUTED);
         let name = "Change folder";
         let wide = look::button_width(p, name, false);
         let all = words.size().x + wide;
-        let left = whole.center().x - all / 2.0;
+        let left = plan.whole.center().x - all / 2.0;
         let r = Rect::from_min_size(pos2(left, y + 14.0 - words.size().y / 2.0), words.size());
         heard(ui, r, &says);
         p.galley(r.min, words, MUTED);
         let r = Rect::from_min_size(pos2(r.right(), y), vec2(wide, look::BUTTON));
         look::button(ui, r, None, name, Weight::Quiet).clicked()
     }
+}
+
+/// Whether there is too little room for everything in the middle.
+fn narrow(whole: Rect) -> bool {
+    whole.width() < 1240.0 || whole.height() < 700.0
 }
 
 /// What somebody is known for.
@@ -922,6 +1313,18 @@ fn heard(ui: &Ui, r: Rect, says: &str) {
 /// The title of a step and its sentence. Gives where they end.
 fn title(ui: &Ui, plan: &Plan, name: &str, words: &str, size: f32) -> f32 {
     let p = ui.painter();
+    if let Some(column) = plan.column {
+        let at = pos2(column.left(), plan.top + size / 2.0 + 6.0);
+        let r = look::text(p, at, Align2::LEFT_CENTER, name, MEDIUM, size, BRIGHT);
+        heard(ui, r, name);
+        let font = look::font(TEXT, WORDS);
+        let wide = column.width().min(308.0);
+        let text = p.layout(words.into(), font, SOFT, wide);
+        let r = Rect::from_min_size(pos2(at.x, plan.top + size + 18.0), text.size());
+        heard(ui, r, words);
+        p.galley(r.min, text, SOFT);
+        return r.bottom();
+    }
     let x = plan.whole.center().x;
     let at = pos2(x, plan.top + size / 2.0);
     let r = look::text(p, at, Align2::CENTER_CENTER, name, MEDIUM, size, BRIGHT);
@@ -932,10 +1335,13 @@ fn title(ui: &Ui, plan: &Plan, name: &str, words: &str, size: f32) -> f32 {
     r.bottom()
 }
 
-/// The way back, the button that leads on if it has a name, and the way out, one below the other at `y`.
-fn leads(ui: &Ui, whole: Rect, y: f32, back: bool, name: &str) -> Option<Go> {
+/// The way back, the button that leads on if it has a name, and the way out: one below the other at `y`, or in the line
+/// that a narrow window has for them.
+fn leads(ui: &Ui, plan: &Plan, y: f32, back: bool, name: &str) -> Option<Go> {
     let p = ui.painter();
-    let (x, mut go) = (whole.center().x, None);
+    let (x, mut go) = (plan.whole.center().x, None);
+    let out = "Skip for now";
+    let leave = vec2(look::button_width(p, out, false), look::BUTTON);
     let square = Vec2::splat(look::LARGE);
     let on = match name {
         "" => Vec2::ZERO,
@@ -944,25 +1350,33 @@ fn leads(ui: &Ui, whole: Rect, y: f32, back: bool, name: &str) -> Option<Go> {
     let gap = if on.x > 0.0 { 14.0 } else { 0.0 };
     // Under the middle of the page lies the button that leads on, and the way back beside it.
     let left = match back {
+        _ if plan.bar.is_some() => 0.0,
         true => x - (square.x + gap + on.x) / 2.0,
         false => x - on.x / 2.0 - square.x - gap,
     };
     if back {
-        let r = Rect::from_min_size(pos2(left, y), square);
+        let at = plan.bar.map_or(pos2(left, y), |bar| bar.min);
+        let r = Rect::from_min_size(at, square);
         if look::back(ui, r).clicked() {
             go = Some(Go::Back);
         }
     }
     if on.x > 0.0 {
-        let r = Rect::from_min_size(pos2(left + square.x + gap, y), on);
+        let at = pos2(left + square.x + gap, y);
+        let at = plan.bar.map_or(at, |bar| bar.right_top() - vec2(on.x, 0.0));
+        let r = Rect::from_min_size(at, on);
         if look::button(ui, r, Some("arrow-right"), name, Weight::Solid).clicked() {
             go = Some(Go::On);
         }
     }
-    let name = "Skip for now";
-    let size = vec2(look::button_width(p, name, false), look::BUTTON);
-    let at = pos2(x - size.x / 2.0, y + look::LARGE + 8.0);
-    if look::button(ui, Rect::from_min_size(at, size), None, name, Weight::Quiet).clicked() {
+    let at = match plan.bar {
+        Some(bar) => {
+            let right = bar.right() - if on.x > 0.0 { on.x + 8.0 } else { 0.0 };
+            pos2(right - leave.x, bar.center().y - leave.y / 2.0)
+        }
+        None => pos2(x - leave.x / 2.0, y + look::LARGE + 8.0),
+    };
+    if look::button(ui, Rect::from_min_size(at, leave), None, out, Weight::Quiet).clicked() {
         go = Some(Go::Skip);
     }
     go
@@ -972,10 +1386,14 @@ fn leads(ui: &Ui, whole: Rect, y: f32, back: bool, name: &str) -> Option<Go> {
 
 /// One line of the list.
 struct Line {
+    /// Its letters and their colour.
+    mark: (String, Color32),
     id: String,
     name: String,
     about: String,
     color: Color32,
+    /// On this computer, though it may need one more program.
+    here: bool,
     kind: Kind,
 }
 
@@ -1003,11 +1421,23 @@ fn lines(chat: &Chat) -> Vec<Line> {
             (_, _, Some((text, _))) => (text, HIT),
             _ => ("Starts with your first message", MUTED),
         };
+        let known = MAKERS.iter().find(|m| m.id == agent.id);
+        // A program of the person's own gets its first letter, and no colour.
+        let first = || {
+            agent
+                .name
+                .chars()
+                .take(1)
+                .collect::<String>()
+                .to_uppercase()
+        };
         out.push(Line {
+            mark: known.map_or_else(|| (first(), SOFT), |m| (m.mark.0.into(), m.mark.1)),
             id: agent.id.clone(),
             name: agent.name.clone(),
             about: about.into(),
             color,
+            here: true,
             kind: if used { Kind::Used } else { Kind::Here },
         });
     }
@@ -1028,6 +1458,8 @@ fn lines(chat: &Chat) -> Vec<Line> {
             (_, line) => (line.to_string(), Kind::Install(line)),
         };
         let line = Line {
+            mark: (maker.mark.0.into(), maker.mark.1),
+            here: lacks,
             id: maker.id.into(),
             name: maker.name.into(),
             about,
@@ -1048,17 +1480,46 @@ fn help(chat: &Chat) -> Option<&str> {
     fault.and_then(|f| f.1)
 }
 
-fn rows_high(chat: &Chat) -> f32 {
-    let more = if help(chat).is_some() { 40.0 } else { 0.0 };
-    HEAD + lines(chat).len() as f32 * ROW + more + 14.0
+/// Those that are here, the others, and whether these are listed too: there is nothing else to see when none is here.
+fn split(chat: &Chat, others: bool) -> (Vec<Line>, Vec<Line>, bool) {
+    let (here, away): (Vec<Line>, Vec<Line>) = lines(chat).into_iter().partition(|l| l.here);
+    let open = others || here.is_empty();
+    (here, away, open)
 }
 
-/// The agents, and beside them the models of the one in use once it has said which it has.
-fn agents(ui: &mut Ui, r: Rect, chat: &Chat) -> Option<Wish> {
+/// How high the list is, without the head and the edge below it.
+fn rows_high(chat: &Chat, others: bool) -> f32 {
+    let (here, away, open) = split(chat, others);
+    let fold = !here.is_empty() && !away.is_empty();
+    let count = if open { away.len() } else { 0 };
+    let more = if help(chat).is_some() { 40.0 } else { 0.0 };
+    here.len() as f32 * HERE + more + if fold { FOLD } else { 0.0 } + count as f32 * ROW
+}
+
+fn agents_high(chat: &Chat, others: bool) -> f32 {
+    HEAD + rows_high(chat, others) + 10.0
+}
+
+fn models_high(models: &Models) -> f32 {
+    HEAD + models.all.len() as f32 * ROW + 10.0
+}
+
+/// The agents, and with them the models of the one in use once it has said which it has: beside them, or in `two` rows.
+fn agents(ui: &mut Ui, r: Rect, two: bool, chat: &Chat, others: &mut bool) -> Option<Asked> {
     let models = chat.models();
-    let list = match models {
-        Some(_) => r.with_max_x(r.center().x - BETWEEN / 2.0),
-        None => r,
+    let (list, place) = match models {
+        Some(models) if two => {
+            // The models can do with less, because they scroll.
+            let least = models_high(models).min(HEAD + 2.5 * ROW);
+            let high = agents_high(chat, *others).min(r.height() - BETWEEN - least);
+            let y = r.top() + high;
+            (r.with_max_y(y), r.with_min_y(y + BETWEEN))
+        }
+        Some(_) => {
+            let x = r.left() + 0.58 * r.width();
+            (r.with_max_x(x), r.with_min_x(x + BETWEEN))
+        }
+        None => (r, Rect::ZERO),
     };
     let mut wish = None;
     let (about, color) = match chat.found.bonekit {
@@ -1068,12 +1529,17 @@ fn agents(ui: &mut Ui, r: Rect, chat: &Chat) -> Option<Wish> {
             HIT,
         ),
     };
-    let all = lines(chat);
+    let (here, away, open) = split(chat, *others);
+    let name = if here.is_empty() {
+        "Agents that Bonekit knows"
+    } else {
+        "On this computer"
+    };
     let line = help(chat);
-    let high = all.len() as f32 * ROW + if line.is_some() { 40.0 } else { 0.0 };
-    column(ui, list, "Agent", about, color, high, |ui, mut y, r| {
-        for one in &all {
-            let row = Rect::from_min_size(pos2(r.left(), y), vec2(r.width(), ROW));
+    let high = rows_high(chat, *others);
+    column(ui, list, name, about, color, high, |ui, mut y, r| {
+        for one in &here {
+            let row = Rect::from_min_size(pos2(r.left(), y), vec2(r.width(), HERE));
             y = row.bottom();
             wish = wish.take().or(agent(ui, row, one, chat.phase()));
             if let Some(line) = line.filter(|_| one.kind == Kind::Used) {
@@ -1088,14 +1554,28 @@ fn agents(ui: &mut Ui, r: Rect, chat: &Chat) -> Option<Wish> {
                 y += 40.0;
             }
         }
+        if !here.is_empty() && !away.is_empty() {
+            let row = Rect::from_min_size(pos2(r.left(), y), vec2(r.width(), FOLD));
+            y = row.bottom();
+            if more(ui, row, &away, open) {
+                *others = !open;
+            }
+        }
+        for one in away.iter().filter(|_| open) {
+            let row = Rect::from_min_size(pos2(r.left(), y), vec2(r.width(), ROW));
+            y = row.bottom();
+            wish = wish.take().or(agent(ui, row, one, chat.phase()));
+        }
     });
     if let Some(models) = models {
-        let place = r.with_min_x(r.center().x + BETWEEN / 2.0);
-        let high = models.all.len() as f32 * ROW;
+        // Few of them get as much room each as an agent.
+        let count = models.all.len() as f32;
+        let each = ((place.height() - HEAD - 10.0) / count).clamp(ROW, HERE);
+        let high = count * each;
         let about = "Of the agent in use, for every new conversation.";
         column(ui, place, "Model", about, MUTED, high, |ui, mut y, r| {
             for [value, name] in &models.all {
-                let row = Rect::from_min_size(pos2(r.left(), y), vec2(r.width(), ROW));
+                let row = Rect::from_min_size(pos2(r.left(), y), vec2(r.width(), each));
                 y = row.bottom();
                 let on = *value == models.now;
                 let response = look::press(ui, row.shrink2(vec2(6.0, 3.0)), name, Some(on));
@@ -1112,13 +1592,8 @@ fn agents(ui: &mut Ui, r: Rect, chat: &Chat) -> Option<Wish> {
                 };
                 look::text(p, at, Align2::LEFT_CENTER, name, MEDIUM, SIZE, color);
                 if on {
-                    icon(
-                        p,
-                        row.right_center() - vec2(PAD + 8.0, 0.0),
-                        "check",
-                        15.0,
-                        BRIGHT,
-                    );
+                    let at = row.right_center() - vec2(PAD + 8.0, 0.0);
+                    icon(p, at, "check", 15.0, BRIGHT);
                 }
                 look::focus(p, &response, response.rect, 8.0);
                 if response.clicked() && !on {
@@ -1127,7 +1602,68 @@ fn agents(ui: &mut Ui, r: Rect, chat: &Chat) -> Option<Wish> {
             }
         });
     }
-    wish
+    wish.map(Asked::Wish)
+}
+
+/// The quiet line that opens the list of those that are not here, with their marks. True when it was pressed.
+fn more(ui: &Ui, row: Rect, away: &[Line], open: bool) -> bool {
+    let name = match away.len() {
+        1 => "1 more that is not installed".into(),
+        n => format!("{n} more that are not installed"),
+    };
+    let response = look::press(ui, row.shrink2(vec2(6.0, 4.0)), &name, Some(open));
+    let p = ui.painter();
+    look::hair_across(p, row.x_range().shrink(PAD), row.top(), LINE);
+    if response.hovered() {
+        p.rect_filled(response.rect, 8.0, look::HOVER);
+    }
+    let light = response.hovered() || open;
+    let color = if light { SOFT } else { MUTED };
+    let at = row.left_center() + vec2(PAD, 0.0);
+    look::text(p, at, Align2::LEFT_CENTER, &name, TEXT, SIZE, color);
+    let picture = if open {
+        "chevron-down"
+    } else {
+        "chevron-right"
+    };
+    let end = row.right_center() - vec2(PAD + 8.0, 0.0);
+    icon(p, end, picture, 14.0, color);
+    if !open {
+        // As many as there is room for beside the words.
+        let room = (row.width() - 2.0 * PAD - 236.0) / 26.0;
+        for (i, one) in away.iter().take(room as usize).rev().enumerate() {
+            let at = end - vec2(28.0 + 26.0 * i as f32, 0.0);
+            let r = Rect::from_center_size(at, Vec2::splat(22.0));
+            mark(p, r, &one.mark, false);
+        }
+    }
+    look::focus(p, &response, response.rect, 8.0);
+    response.clicked()
+}
+
+/// The tile that stands for an agent: its letters on their own colour, with less of it when it is not here.
+fn mark(p: &egui::Painter, r: Rect, mark: &(String, Color32), here: bool) {
+    let round = 0.27 * r.width();
+    let part = |part: f32| mark.1.gamma_multiply(if here { part } else { 0.5 * part });
+    p.rect_filled(r, round, WELL);
+    p.rect_filled(r, round, part(0.2));
+    let edge = egui::Stroke::new(1.0, part(0.42));
+    p.rect_stroke(r, round, edge, egui::StrokeKind::Inside);
+    let color = if here {
+        mark.1
+    } else {
+        mark.1.gamma_multiply(0.6)
+    };
+    let size = (0.4 * r.width()).round();
+    look::text(
+        p,
+        r.center(),
+        Align2::CENTER_CENTER,
+        &mark.0,
+        look::BOLD,
+        size,
+        color,
+    );
 }
 
 /// A card with a head, and rows below it that scroll when there is no room for all of them.
@@ -1149,7 +1685,7 @@ fn column(
     let place = Rect::from_min_size(r.min + vec2(PAD, 37.0), words.size());
     heard(ui, place, &format!("{name}. {about}"));
     ui.painter().galley(place.min, words, color);
-    let body = r.with_min_y(r.top() + HEAD).with_max_y(r.bottom() - 14.0);
+    let body = r.with_min_y(r.top() + HEAD).with_max_y(r.bottom() - 10.0);
     let mut inside = ui.new_child(UiBuilder::new().max_rect(body).id_salt(name));
     inside.shrink_clip_rect(body);
     let area = ScrollArea::vertical().auto_shrink(false);
@@ -1164,27 +1700,21 @@ fn column(
 fn agent(ui: &mut Ui, row: Rect, one: &Line, phase: Phase) -> Option<Wish> {
     let p = ui.painter().clone();
     look::hair_across(&p, row.x_range().shrink(PAD), row.top(), LINE);
-    let here = matches!(one.kind, Kind::Here | Kind::Used);
-    // The first letter: the signs of the makers belong to them.
-    let sign = Rect::from_center_size(row.left_center() + vec2(PAD + 15.0, 0.0), Vec2::splat(30.0));
-    p.rect_filled(sign, 8.0, if here { CHOSEN } else { WELL });
-    let letter = one
-        .name
-        .chars()
-        .next()
-        .unwrap_or(' ')
-        .to_uppercase()
-        .to_string();
-    let color = if here { BRIGHT } else { MUTED };
-    look::text(
-        &p,
-        sign.center(),
-        Align2::CENTER_CENTER,
-        &letter,
-        MEDIUM,
-        14.0,
-        color,
-    );
+    // Those that are here are larger. The signs of the makers belong to them, so the letters are ours.
+    let here = one.here;
+    let side = if here { 46.0 } else { 28.0 };
+    let middle = row.left_center() + vec2(PAD + 23.0, 0.0);
+    let sign = Rect::from_center_size(middle, Vec2::splat(side));
+    mark(&p, sign, &one.mark, here);
+    if one.kind == Kind::Used && matches!(phase, Phase::Ready | Phase::Works) {
+        look::ring(
+            &p,
+            sign.right_bottom() - vec2(3.0, 3.0),
+            5.0,
+            GOOD,
+            look::RAISED,
+        );
+    }
     let name = if one.kind == Kind::Used {
         "Check"
     } else {
@@ -1198,21 +1728,21 @@ fn agent(ui: &mut Ui, row: Rect, one: &Line, phase: Phase) -> Option<Wish> {
     let size = vec2(wide, look::BUTTON);
     let place = Rect::from_min_size(row.right_center() - vec2(PAD + wide, size.y / 2.0), size);
     let words = Rect::from_min_max(
-        pos2(sign.right() + 12.0, row.top()),
+        pos2(middle.x + 23.0 + 14.0, row.top()),
         pos2(place.left() - 10.0, row.bottom()),
     );
     let q = p.with_clip_rect(p.clip_rect().intersect(words));
-    let at = words.left_center() - vec2(0.0, 8.5);
+    let at = words.left_center() - vec2(0.0, if here { 10.0 } else { 8.5 });
     look::text(
         &q,
         at,
         Align2::LEFT_CENTER,
         &one.name,
         MEDIUM,
-        SIZE,
+        if here { WORDS } else { SIZE },
         if here { BRIGHT } else { SOFT },
     );
-    let at = words.left_center() + vec2(0.0, 9.0);
+    let at = words.left_center() + vec2(0.0, if here { 11.0 } else { 9.0 });
     look::text(
         &q,
         at,
@@ -1261,9 +1791,38 @@ fn keys_of(name: &str) -> Option<&'static str> {
     all.find(|key| key.0 == name).map(|key| key.1)
 }
 
-fn shortcuts(ui: &Ui, r: Rect) {
+/// The keys worth knowing, above their names, or in a `slim` strip beside them.
+fn shortcuts(ui: &Ui, r: Rect, slim: bool) {
     let p = ui.painter();
     p.add(look::card(r));
+    if slim {
+        let one = |name: &str| {
+            let keys = look::keys(keys_of(name).unwrap_or_default());
+            let way =
+                |way: &Vec<&str>| way.iter().map(|k| look::cap_width(p, k) + 4.0).sum::<f32>();
+            let caps = look::caps(&keys);
+            let wide = caps.iter().map(way).sum::<f32>() - 4.0 + 8.0 * (caps.len() - 1) as f32;
+            let words = p.layout_no_wrap(name.into(), look::font(MEDIUM, SIZE), SOFT);
+            (keys, wide, words)
+        };
+        let all = WORTH.map(one);
+        let used: f32 = all.iter().map(|a| a.1 + 9.0 + a.2.size().x).sum();
+        let between = (r.width() - 2.0 * (PAD + 6.0) - used) / (WORTH.len() - 1) as f32;
+        let mut x = r.left() + PAD + 6.0;
+        for (name, (keys, wide, words)) in WORTH.into_iter().zip(all) {
+            let size = words.size();
+            let place = Rect::from_x_y_ranges(x..=(x + wide + 9.0 + size.x), r.y_range());
+            look::keycaps(p, pos2(x + wide, r.center().y), &keys);
+            p.galley(
+                pos2(x + wide + 9.0, r.center().y - size.y / 2.0),
+                words,
+                SOFT,
+            );
+            heard(ui, place, &format!("{name}: {keys}"));
+            x = place.right() + between;
+        }
+        return;
+    }
     let inner = r.shrink(PAD);
     let count = WORTH.len() as f32;
     let wide = (inner.width() - BETWEEN * (count - 1.0)) / count;

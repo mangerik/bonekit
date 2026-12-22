@@ -517,7 +517,7 @@ fn agent(ui: &Ui, at: Pos2, work: &Work, calm: bool) {
 const CLEAR: Color32 = Color32::TRANSPARENT;
 
 /// From one colour at the left to another one at the right.
-fn fade(p: &Painter, r: Rect, [from, to]: [Color32; 2]) {
+pub fn fade(p: &Painter, r: Rect, [from, to]: [Color32; 2]) {
     let mut mesh = Mesh::default();
     for (x, color) in [(r.left(), from), (r.right(), to)] {
         mesh.colored_vertex(pos2(x, r.top()), color);
