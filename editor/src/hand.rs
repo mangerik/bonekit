@@ -965,7 +965,7 @@ impl Hand {
         let place = look::row(r, &mut y);
         let mut new = key;
         let response = look::number(ui, place, "Time", "Time", "s", &mut new, 2);
-        if (new - key).abs() > 1e-9 {
+        if response.changed() {
             let (_, from) = *self.moving.get_or_insert((n, key));
             let touch = Touch::Key {
                 layer: main.into(),
@@ -1328,12 +1328,8 @@ impl Hand {
             let built_in = self.stretched.iter().map(|(a, b)| (&a[..], &b[..]));
             motion::stretch(text, section, from, to, &built_in.collect::<Vec<_>>())
         } else {
-            let keys = clip.tracks.iter().filter(|t| !t.smooth);
-            let last = keys.filter_map(|t| t.times.last().copied());
-            let spans = clip.action.iter().flat_map(|a| [a.active, a.combo]);
-            let ends = spans.flatten().map(|s| s[1]);
-            let least = last.chain(ends).fold(0.05, f64::max);
-            let to = (to.max(least) * 100.0).ceil() / 100.0;
+            // Up to a whole hundredth, but not from one to the next because of the last digit that a computer has.
+            let to = (to.max(least(clip)) * 100.0 - 1e-6).ceil() / 100.0;
             motion::setting(text, section, "length", to, None)
         };
         if let Some(new) = new {
@@ -1363,7 +1359,8 @@ impl Hand {
             };
             let mut new = old;
             let response = look::number(ui, place, label, label, units[i], &mut new, 2);
-            if (new - old).abs() > 1e-9 {
+            // Not by comparing it, because the character that is shown may be older than what was typed before.
+            if response.changed() {
                 if gait {
                     let built_in = at.finished.built_in(&section, names[i]);
                     let text = &document.text;
@@ -1387,7 +1384,14 @@ impl Hand {
             }
             false => "Take a limb to pose it, or a key in the timeline to move it.",
         };
-        look::note(&p, r, &mut y, hint);
+        let clip = &c.clips[at.clip];
+        let least = least(clip);
+        // It would stop there without a word.
+        let hint = match !gait && clip.length < least + 0.005 {
+            true => format!("{hint} It cannot end before its last key or strike, at {least:.2} s."),
+            false => hint.into(),
+        };
+        look::note(&p, r, &mut y, &hint);
         look::section_ends(&p, r, &mut y);
         hit_area(ui, r, y, at, document)
     }
@@ -1544,7 +1548,7 @@ impl Hand {
                 look::number(ui, place, row.label, row.label, row.unit(), &mut new, 2)
             }
         };
-        if new != old {
+        if new != old || response.changed() && matches!(row.kind, RowKind::Setting) {
             if let RowKind::Setting = row.kind {
                 let section = document.section_of(at.name());
                 let built_in = at.finished.built_in(&section, &row.channel);
@@ -1741,6 +1745,15 @@ fn pulled(
         done |= response.drag_stopped() || response.lost_focus();
     }
     done
+}
+
+/// A clip ends no earlier than its last key and what it does in a game.
+fn least(clip: &bonekit_play::Clip) -> f64 {
+    let keys = clip.tracks.iter().filter(|t| !t.smooth);
+    let last = keys.filter_map(|t| t.times.last().copied());
+    let spans = clip.action.iter().flat_map(|a| [a.active, a.combo]);
+    let ends = spans.flatten().map(|s| s[1]);
+    last.chain(ends).fold(0.05, f64::max)
 }
 
 struct Row {

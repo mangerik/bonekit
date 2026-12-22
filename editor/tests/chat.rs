@@ -455,7 +455,18 @@ fn makes_a_character_from_words() {
         window.harness.event(Event::Text(text.into()));
         window.run(2);
     };
-    type_in(&mut window, "Who is it?", "hello, a small owl courier");
+    // With nothing written it says so, and the field is ready.
+    window.press("Make it");
+    let missing = "Describe it first, in a few words";
+    window.harness.get_by_label(missing);
+    window.picture("fixed-9-start");
+    window.harness.event(Event::Text("hello, ".into()));
+    window.run(3);
+    assert!(window.harness.query_by_label(missing).is_none());
+    window
+        .harness
+        .event(Event::Text("a small owl courier".into()));
+    window.run(2);
     type_in(&mut window, "Name of the character", "kirana");
     window.press("Make it");
     assert!(
@@ -1956,5 +1967,35 @@ fn a_change_of_the_agent_is_not_told_again_as_one_of_another_program() {
     caught_up(&mut window, &folder);
     window.run(3);
     assert!(said(&window, other));
+    gone(&folder);
+}
+
+#[test]
+fn a_mistake_leaves_the_keyboard_in_the_field() {
+    let folder = copy_of("kirana", "chat-keyboard");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    window.press("Say what should change");
+    window.harness.event(Event::Text("Wave ".into()));
+    window.run(2);
+    let file = folder.join("character.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, text + "\n[nothing").unwrap();
+    let start = Instant::now();
+    while window
+        .harness
+        .state()
+        .document()
+        .unwrap()
+        .problems
+        .is_empty()
+    {
+        assert!(start.elapsed() < Duration::from_secs(20));
+        std::thread::sleep(Duration::from_millis(10));
+        window.run(1);
+    }
+    window.run(2);
+    window.harness.event(Event::Text("more".into()));
+    window.run(2);
+    assert_eq!(draft(&window), "Wave more");
     gone(&folder);
 }

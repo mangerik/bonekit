@@ -233,7 +233,18 @@ pub fn press(ui: &Ui, r: Rect, name: &str, chosen: Option<bool>) -> Response {
 
 /// The same for a name that may be in the window twice, in two different places.
 pub fn press_in(ui: &Ui, r: Rect, place: &str, name: &str, chosen: Option<bool>) -> Response {
-    let response = ui.interact(r, ui.scope_id().with((place, name)), Sense::click());
+    press_as(ui, r, (place, name), name, chosen)
+}
+
+/// The same for one whose name changes. A press ends only where it began, so `id` has to stay.
+pub fn press_as(
+    ui: &Ui,
+    r: Rect,
+    id: impl eframe::egui::AsIdSalt,
+    name: &str,
+    chosen: Option<bool>,
+) -> Response {
+    let response = ui.interact(r, ui.scope_id().with(id), Sense::click());
     say(response, name, chosen)
 }
 
@@ -307,9 +318,17 @@ pub fn floating(
     })
 }
 
-/// An icon for something that cannot be done right now.
-pub fn idle_tool(p: &Painter, r: Rect, picture: &str) {
-    icon(p, r.center(), picture, 15.0, FAINT);
+/// An icon for something that cannot be done right now, and `why` not.
+pub fn idle_tool(ui: &Ui, r: Rect, picture: &str, name: &str, why: &str) {
+    icon(ui.painter(), r.center(), picture, 15.0, FAINT);
+    idle(ui, r, name, why);
+}
+
+/// Says beside the pointer what this is and why it is off.
+pub fn idle(ui: &Ui, r: Rect, name: &str, why: &str) {
+    let response = ui.interact(r, ui.scope_id().with(("idle", name)), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, false, name));
+    response.on_hover_text(format!("{name}\n{why}"));
 }
 
 /// How much a button stands out.
@@ -872,7 +891,10 @@ pub fn field(
 ) -> Response {
     let p = ui.painter().clone();
     well(&p, r);
-    let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt(name));
+    // By its name and not by how many come before it: half a number may be a mistake, and the card that says so would take
+    // the keyboard away.
+    let id = ui.scope_id().with(("field", name));
+    let mut inside = ui.new_child(UiBuilder::new().max_rect(r).scope_id(id));
     let style = inside.style_mut();
     style.override_font_id = Some(font(TEXT, SIZE));
     style.spacing.button_padding = vec2(8.0, 2.0);
@@ -890,8 +912,22 @@ pub fn field(
         state.expansion = 0.0;
     }
     let speed = if decimals == 2 { 0.01 } else { 1.0 };
-    let field = DragValue::new(value).speed(speed).max_decimals(decimals);
+    // While somebody types, the character follows a little later and may refuse half a number. The field would take that
+    // for a change by somebody else and drop what was typed, so it gets back what it said last.
+    let typed = ui.scope_id().with(("typed", name));
+    let mut held = ui.data(|d| d.get_temp(typed)).unwrap_or(*value);
+    let field = DragValue::new(&mut held)
+        .speed(speed)
+        .max_decimals(decimals);
     let response = inside.add_sized(r.size(), field);
+    if response.changed() {
+        *value = held;
+    }
+    let types = response.has_focus();
+    ui.data_mut(|d| match types {
+        true => _ = d.insert_temp(typed, held),
+        false => d.remove::<f64>(typed),
+    });
     response.widget_info(|| {
         let mut info = WidgetInfo::drag_value(true, *value);
         info.label = Some(name.into());

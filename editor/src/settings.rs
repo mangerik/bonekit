@@ -99,18 +99,32 @@ pub fn set_welcomed() {
 
 /// The characters that were opened, the last one first. What is gone is left out.
 pub fn recent() -> Vec<PathBuf> {
-    let text = file("recent.txt").and_then(|f| std::fs::read_to_string(f).ok());
+    paths("recent.txt")
+}
+
+/// The folders that were opened, whether a character in them was or not, the last one first.
+pub fn folders() -> Vec<PathBuf> {
+    paths("folders.txt")
+}
+
+fn paths(name: &str) -> Vec<PathBuf> {
+    let text = file(name).and_then(|f| std::fs::read_to_string(f).ok());
     let text = text.unwrap_or_default();
     let all = text.lines().map(PathBuf::from);
     all.filter(|p| p.exists()).collect()
 }
 
 pub fn set_recent(recent: &[PathBuf]) {
-    let lines = recent.iter().map(|p| format!("{}\n", p.display()));
-    if let Some(file) = file("recent.txt") {
-        // Nothing is lost when it cannot be remembered.
-        let _ = bonekit_core::replace_file(&file, lines.collect::<String>().as_bytes());
-    }
+    set_paths("recent.txt", recent);
+}
+
+pub fn set_folders(folders: &[PathBuf]) {
+    set_paths("folders.txt", folders);
+}
+
+fn set_paths(name: &str, paths: &[PathBuf]) {
+    let lines = paths.iter().map(|p| format!("{}\n", p.display()));
+    set_word(name, &lines.collect::<String>());
 }
 
 /// The list of open characters belongs to one editor at a time, for as long as this lives.

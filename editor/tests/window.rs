@@ -919,7 +919,8 @@ fn shows_the_boxes_of_the_game() {
     window.press("Body");
     window.press("walk");
     window.run(2);
-    assert!(window.harness.query_by_label("Hit area").is_none());
+    let hit = window.harness.get_by_label("Hit area");
+    assert!(hit.accesskit_node().is_disabled());
     window.press("Rulers");
     window.press("Grid");
     window.press("Shown on the stage");

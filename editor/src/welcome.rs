@@ -19,7 +19,7 @@ use crate::look::{
     self, BRIGHT, EDGE, GOOD, HIT, LINE, MEDIUM, MUTED, PAD, SIZE, SMALL, SOFT, TEXT, WELL, Weight,
 };
 use crate::paint::Painter;
-use crate::preferences::{KEYS, Now, SIZES, Wish};
+use crate::preferences::{KEYS, Now, Wish, sizes};
 use crate::settings::{self, Motion};
 use crate::stage;
 use crate::tabs;
@@ -318,6 +318,8 @@ impl Welcome {
                 shortcuts(&page, plan.card, plan.bar.is_some());
                 let name = match self.choice {
                     Some(Choice::Example(i)) => format!("Open {}", EXAMPLES[i].name),
+                    // Nobody else could draw it.
+                    _ if now.chat.agent().is_none() => "Connect an agent".into(),
                     Some(Choice::Mascot) => "Describe your mascot".into(),
                     _ => "Describe your character".into(),
                 };
@@ -988,12 +990,12 @@ impl Welcome {
         let low = r.bottom() - 48.0;
         look::hair_across(p, inner.x_range(), low, LINE);
         name(low + 24.0, "Size of everything");
-        let names = SIZES.map(|s| s.1);
+        let (sizes, on) = sizes(now.size);
+        let names: Vec<&str> = sizes.iter().map(|s| &s.1[..]).collect();
         let size = vec2(look::choices_width(p, &names, false), look::BUTTON);
         let place = Rect::from_min_size(pos2(inner.right() - size.x, low + 10.0), size);
-        let on = SIZES.iter().position(|s| (s.0 - now.size).abs() < 0.01);
-        if let Some(i) = look::choices(ui, place, &names, &[], &[], on.unwrap_or(usize::MAX)) {
-            wish = Some(Wish::Size(SIZES[i].0));
+        if let Some(i) = look::choices(ui, place, &names, &[], &[], on) {
+            wish = Some(Wish::Size(sizes[i].0));
         }
         wish
     }

@@ -35,7 +35,7 @@ use crate::playback::{Now, Playback};
 use crate::pointer;
 use crate::preferences::{self, Preferences, Wish};
 use crate::show::{Places, Row, Show};
-use crate::stage::{Backdrop, Place, RULE, Stage, Tool};
+use crate::stage::{self, Backdrop, Place, RULE, Stage, Tool};
 use crate::start::{self, Pressed, Start};
 use crate::tabs::{self, Strip, Work};
 use crate::tree::{Tree, Wishes};
@@ -277,6 +277,10 @@ pub struct App {
     home: PathBuf,
     /// The agent that is connected as soon as the person has read where the words go.
     connecting: Option<String>,
+    /// A question with a field was answered while the field was empty.
+    refused: bool,
+    /// Asks for a folder. The tests answer it themselves.
+    pub dialog: Box<dyn Fn() -> Option<PathBuf>>,
     motion: settings::Motion,
     /// How large everything in the window is, as the window and the settings were last told. The window starts at 1,
     /// so a size that was remembered also sets its smallest size in the first frame.
@@ -308,6 +312,8 @@ impl App {
             welcome: None,
             home: std::env::home_dir().unwrap_or_default().join("Bonekit"),
             connecting: None,
+            refused: false,
+            dialog: Box::new(|| rfd::FileDialog::new().pick_folder()),
             motion: settings::motion(),
             size: 1.0,
         };
@@ -471,7 +477,7 @@ impl App {
     /// twice.
     fn open(&mut self, path: &Path, ctx: &egui::Context) {
         if start::is_home(path) {
-            self.start.show(path);
+            self.start.keep(path);
             return self.go_to(0, ctx);
         }
         let place = Document::place(path);
@@ -495,6 +501,7 @@ impl App {
         match &self.tab.document {
             // Below the settings nothing of it is painted.
             Some(document) if self.preferences.is_some() => !document.busy(),
+            None if self.preferences.is_some() => true,
             Some(document) => self.tab.ready && !document.busy() && !self.tab.show.busy(),
             None => self.start.settled(),
         }
@@ -835,7 +842,7 @@ impl App {
     }
 
     fn choose_folder(&mut self, ctx: &egui::Context) {
-        if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+        if let Some(folder) = (self.dialog)() {
             self.open(&folder, ctx);
         }
     }
@@ -891,6 +898,28 @@ impl App {
         }
     }
 
+    /// The keys that work everywhere, also over the settings and the welcome.
+    fn keys_everywhere(&mut self, ui: &Ui) {
+        if self.asks() {
+            return;
+        }
+        let pressed = |key| {
+            let shortcut = KeyboardShortcut::new(Modifiers::COMMAND, key);
+            ui.input_mut(|i| i.consume_shortcut(&shortcut))
+        };
+        if pressed(Key::O) {
+            self.choose_folder(ui.ctx());
+        }
+        if pressed(Key::Comma) {
+            // The key that opens the settings also ends them.
+            let open = self.preferences.is_some();
+            self.close_pages();
+            if !open {
+                self.open_preferences();
+            }
+        }
+    }
+
     /// The keys that work in every mode.
     fn shortcuts(&mut self, ui: &Ui) {
         if self.asks() {
@@ -900,12 +929,6 @@ impl App {
             let shortcut = KeyboardShortcut::new(modifiers, key);
             ui.input_mut(|i| i.consume_shortcut(&shortcut))
         };
-        if pressed(Modifiers::COMMAND, Key::O) {
-            self.choose_folder(ui.ctx());
-        }
-        if pressed(Modifiers::COMMAND, Key::Comma) {
-            self.open_preferences();
-        }
         let Some(document) = self.tab.document.as_mut().filter(|d| d.is_folder()) else {
             return;
         };
@@ -1118,7 +1141,7 @@ impl App {
         if folder {
             look::hair_down(&p, x + 12.0, (y - 8.0)..=(y + 8.0), look::EDGE);
             x += 25.0;
-            self.steps(ui, &p, [square(x), square(x + 36.0)]);
+            self.steps(ui, [square(x), square(x + 36.0)]);
             let on = match self.tab.mode {
                 Mode::Watch => 0,
                 Mode::Joints => 1,
@@ -1223,7 +1246,12 @@ impl App {
             (_, false) => ", saved",
         };
         let (dot, name, says, color) = match (document.problems.len(), notice, hints) {
-            (0, Some(notice), _) => (MUTED, notice.clone(), notice.clone(), SOFT),
+            (0, Some(notice), 0) => (MUTED, notice.clone(), notice.clone(), SOFT),
+            (0, Some(notice), n) => {
+                // First, because the end of a long line is cut.
+                let says = format!("{}. {notice}", some(n, "hint"));
+                (look::GOOD, says.clone(), says, SOFT)
+            }
             (0, None, 0) => {
                 let says = format!("No problems{stands}");
                 (look::GOOD, says.clone(), says, MUTED)
@@ -1245,7 +1273,7 @@ impl App {
         }
         let size = vec2(text.size().x + 28.0, 28.0);
         let r = Rect::from_min_size(pos2(right - size.x, y - 14.0), size);
-        let opens = document.problems.is_empty() && notice.is_none() && hints > 0;
+        let opens = document.problems.is_empty() && hints > 0;
         let response = if opens {
             let response = look::press(ui, r, &name, Some(self.tab.hints));
             if response.hovered() {
@@ -1272,18 +1300,18 @@ impl App {
     }
 
     /// Back and on again.
-    fn steps(&mut self, ui: &Ui, p: &egui::Painter, places: [Rect; 2]) {
+    fn steps(&mut self, ui: &Ui, places: [Rect; 2]) {
         let Some(document) = &mut self.tab.document else {
             return;
         };
         let [undo, redo] = [look::keys("Ctrl+Z"), look::keys("Ctrl+Shift+Z")];
         if !document.can_undo() {
-            look::idle_tool(p, places[0], "undo-2");
+            look::idle_tool(ui, places[0], "undo-2", "Undo", "Nothing was changed yet");
         } else if look::tool(ui, places[0], "undo-2", "Undo", &undo, None).clicked() {
             document.undo();
         }
         if !document.can_redo() {
-            look::idle_tool(p, places[1], "redo-2");
+            look::idle_tool(ui, places[1], "redo-2", "Redo", "Nothing was taken back");
         } else if look::tool(ui, places[1], "redo-2", "Redo", &redo, None).clicked() {
             document.redo();
         }
@@ -1316,7 +1344,10 @@ impl App {
         let r = place(look::button_width(p, name, picture.is_some()));
         let into = look::button(ui, r, picture, name, Weight::Solid);
         let into = into.on_hover_text(match &game {
-            Some(g) => format!("Every save builds into {}. Press to stop.", g.display()),
+            Some(g) => format!(
+                "Builds into {} now. Every save does it too, until you stop it in Settings, Files.",
+                g.display()
+            ),
             None if mascot => {
                 "Choose a folder of your page or game. Every save builds into it.".into()
             }
@@ -1347,9 +1378,13 @@ impl App {
         }
         if into.clicked() {
             match game {
-                Some(_) => self.set_game(None),
+                Some(_) => {
+                    if let Some(document) = &mut self.tab.document {
+                        document.save();
+                    }
+                }
                 None => {
-                    if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                    if let Some(folder) = (self.dialog)() {
                         self.set_game(Some(folder));
                     }
                 }
@@ -1666,7 +1701,9 @@ impl App {
         let taken =
             shown.is_some_and(|c| c.clip(name).is_some()) || bonekit_core::is_reserved(name);
         let mascot = shown.is_some_and(bonekit_play::Character::is_mascot);
+        self.refused &= first.is_none();
         let text = match first {
+            None if self.refused => "Type a name first, such as nod, cheer or sit.",
             None if mascot => "Such as bow, laugh or point. A page plays it with play(\"bow\").",
             None => "Such as nod, cheer or sit. A game plays it with play(&\"nod\").",
             Some(c) if c.is_ascii_digit() || !word => {
@@ -1691,6 +1728,9 @@ impl App {
             self.tab.naming = None;
         } else if answer == Some(1) {
             self.tab.naming = None;
+            self.refused = false;
+        } else if answer == Some(0) || enter {
+            self.refused = true;
         }
     }
 
@@ -1768,7 +1808,7 @@ impl App {
         match asked {
             Some(Asked::Wish(wish)) => self.grant(wish, ui.ctx()),
             Some(Asked::Home) => {
-                if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                if let Some(folder) = (self.dialog)() {
                     welcome.home = folder;
                 }
             }
@@ -1781,7 +1821,11 @@ impl App {
                             self.open(&folder, ui.ctx());
                         }
                         if let Some(Choice::New | Choice::Mascot) = choice {
+                            // Its field waits below the settings until there is somebody who draws.
                             self.start.ask_who(choice == Some(Choice::Mascot));
+                            if self.tab.chat.agent().is_none() {
+                                self.open_preferences();
+                            }
                         }
                         return;
                     }
@@ -1925,16 +1969,30 @@ impl App {
         let Some(line) = &mut self.tab.chat.naming else {
             return;
         };
+        self.refused &= line.trim().is_empty();
+        let refused = self.refused;
         let field = |ui: &mut Ui, r: Rect| line_to_type(ui, r, line, "Program and its arguments");
-        let text = "The line that starts it, as in a terminal. It has to speak the Agent Client Protocol, version 1. Put a path with spaces in \"quotes\".";
+        let text = match refused {
+            true => {
+                "Type the line first, such as my-agent --acp. It has to speak the Agent Client Protocol, version 1."
+            }
+            false => {
+                "The line that starts it, as in a terminal. It has to speak the Agent Client Protocol, version 1. Put a path with spaces in \"quotes\"."
+            }
+        };
         let title = "Another agent";
         let answer = ask_with(ui, whole, title, text, &["Use it", "Go back"], Some(field));
         let enter = ui.input(|i| i.key_pressed(Key::Enter));
         if answer == Some(0) || enter {
-            let line = self.tab.chat.naming.take().unwrap_or_default();
-            self.tab.chat.name_program(&line);
+            let line = line.clone();
+            self.refused = line.trim().is_empty();
+            if !self.refused {
+                self.tab.chat.naming = None;
+                self.tab.chat.name_program(&line);
+            }
         } else if answer == Some(1) {
             self.tab.chat.naming = None;
+            self.refused = false;
         }
     }
 
@@ -1950,7 +2008,7 @@ impl App {
             film: self.tab.chat.about_film(),
         };
         let home = self.start.folder.clone();
-        let Some(home) = home.or_else(|| rfd::FileDialog::new().pick_folder()) else {
+        let Some(home) = home.or_else(|| (self.dialog)()) else {
             return;
         };
         let folder = home.join(name);
@@ -2383,6 +2441,7 @@ impl eframe::App for App {
         self.watch_agent(&ctx, whole);
         self.refresh(&ctx);
         ui.painter().rect_filled(whole, 0.0, PANEL);
+        self.keys_everywhere(ui);
         if self.welcome.is_some() {
             self.greet(ui, whole);
             self.questions(ui, window);
@@ -2414,6 +2473,9 @@ impl eframe::App for App {
         let sky = self.sky(whole);
         let earth = areas.earth.with_min_y(areas.earth.top() + 1.0);
         let names = areas.left.right();
+        // The chat stands in the place of the numbers.
+        let folder = self.tab.document.as_ref().is_some_and(Document::is_folder);
+        let away = folder && self.tab.mode != Mode::Watch && areas.right.width() == 0.0;
         self.see_news(&ctx, &areas);
         self.shortcuts(ui);
         self.keys(ui, sky);
@@ -2595,7 +2657,11 @@ impl eframe::App for App {
                 Mode::Pose => Some(1),
                 Mode::Joints => None,
             };
-            self.tab.stage.switches(ui, sky, hits, mode, c.is_mascot());
+            let card = self.tab.stage.switches(ui, sky, hits, mode, c.is_mascot());
+            if away && stage::shows_numbers(ui, sky, card) {
+                self.dock = false;
+                settings::set_dock(false);
+            }
             self.tab.stage.zooms(ui, sky, place);
             let keys: &[(&str, &str)] = match self.tab.mode {
                 Mode::Watch => &[("Space", "play"), ("S", "slower"), ("L", "turn round")],
@@ -2608,22 +2674,23 @@ impl eframe::App for App {
                 Mode::Joints => &[("← →", "move by 1"), ("Shift", "by 10"), ("Esc", "let go")],
             };
             self.tab.stage.hints(ui, sky, place, keys);
-            let tool = |picture, name, key, on, there| {
+            let tool = |picture, name, key, on, off| {
                 Some(Tool {
                     picture,
                     name,
                     key,
                     on,
-                    there,
+                    off,
                 })
             };
             match self.tab.mode {
                 Mode::Watch => {
                     let clip = &c.clips[self.tab.play.clip];
                     let once = clip.action.as_ref().is_some_and(|a| !a.air);
+                    let once = (!once).then_some("Only for a move that plays once, on the ground");
                     let (left, moving) = (self.tab.play.left, self.tab.play.moving);
                     let tools = [
-                        tool("flip-horizontal-2", "Facing left", "L", Some(left), true),
+                        tool("flip-horizontal-2", "Facing left", "L", Some(left), None),
                         tool("footprints", "On the move", "M", Some(moving), once),
                     ];
                     let count = if c.is_mascot() { 1 } else { 2 };
@@ -2641,11 +2708,15 @@ impl eframe::App for App {
                         _ => "Key here",
                     };
                     let has_face = c.file.head.face.is_some();
+                    let faceless = (!has_face).then_some("This character has no face to move");
+                    let keyless = key
+                        .is_none()
+                        .then_some("Take a limb first, or a row in the timeline");
                     let tools = [
-                        tool("pointer", "Limbs", "", Some(!face), true),
-                        tool("smile", "Face", "", Some(face), has_face),
+                        tool("pointer", "Limbs", "", Some(!face), None),
+                        tool("smile", "Face", "", Some(face), faceless),
                         None,
-                        tool("diamond", name, "", key.filter(|k| *k), key.is_some()),
+                        tool("diamond", name, "", key.filter(|k| *k), keyless),
                     ];
                     match self.tab.stage.rail(ui, sky, &tools) {
                         Some(0) if face => self.tab.hand.chosen = None,

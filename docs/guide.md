@@ -257,7 +257,7 @@ The one that was opened last comes first. A character walks while the pointer is
 | In the middle | The character as Godot draws it, with swinging hair, steps, blinks and slashes. A bone that only carries an effect, such as a flame, is a small dot without a line. The bar at its left has the tools for what you are doing: facing left and one-shots on the move while you watch, the limbs, the face and the key while you pose. Where the pointer is in `drawing.svg` stands at the lower right, and the keys that help at the lower left |
 | The bar at its upper right | Switches for the bones, the area that an attack hits, and a grid in the units of `drawing.svg`. The eye, *Shown on the stage*, has the rest: the box that touches walls, the ground, the pose of the key before, rulers, a sky with grass in place of the plain sheet, the [pointers of your agent](#talking-with-your-agent), and the small pictures of the clips on the left. An area that hits right now is filled |
 | Below them | The timeline of the clip, with its names below the left column. Each row is one channel with its value, in groups that fold: the body, each arm, the legs, hair and cloth, the face, and what is shown. Pictures of an effect stand below them. Filled diamonds are keys from your `character.toml`, hollow ones come with the body type. Waves have a line and no keys. Red is the time in which an attack hits |
-| On the right | The numbers of what you have in hand, and beside them the chat with [your agent](#talking-with-your-agent). In a narrow window the chat stands in their place, and the last button at the top changes between the two |
+| On the right | The numbers of what you have in hand, and beside them the chat with [your agent](#talking-with-your-agent). In a narrow window the chat stands in their place. *Numbers*, above the stage, brings them there, and the last button at the top changes between the two |
 
 | Mouse and keys | |
 |---|---|
@@ -284,7 +284,7 @@ Started for the first time without a name, the editor welcomes you with five of 
 
    ![The fourth step: the five examples, a figure between its bones and its drawing, and a mascot on a page and in an app](media/editor-welcome-first.webp)
 
-5. **You are all set.** A few keys, and the button that opens what you chose. Only this button writes something.
+5. **You are all set.** A few keys, and the button that opens what you chose. For a character of your own, while no agent is connected, it leads to the settings to connect one. Only this button writes something.
 
 Enter and the right arrow go on, the left arrow goes back, Tab goes from choice to choice, Escape skips. Whoever asks for less motion sees the characters stand still. *Settings > About > See it again* brings the welcome back, and a character that is open stays open below it.
 
@@ -408,7 +408,7 @@ Cmd+S on a Mac, Ctrl+S elsewhere, or the button **Save**. Cmd+Z takes back one d
 
 The editor changes only the numbers you moved. Comments, order and spaces of `character.toml` stay as they are, so you can go on by hand at any time, even while the editor is open. If another program saved the file while you have changes that are not saved, the editor asks which version should go on. If the system ends the program before you could answer, for example with Cmd+Q on a Mac, the changes wait in `character.unsaved.toml` and are back the next time you open the character.
 
-**Build for the game** asks for a folder in your Godot project. From then on every save also builds the character into it, as `bonekit build hero -o mygame/characters` does, and an open Godot editor shows it by itself. The editor remembers the folder for each character.
+**Build for the game** asks for a folder in your Godot project. From then on every save also builds the character into it, as `bonekit build hero -o mygame/characters` does, and an open Godot editor shows it by itself. Pressing the button again saves and builds at once. *Settings > Files* has *Stop*. The editor remembers the folder for each character.
 
 ### Talking with your agent
 

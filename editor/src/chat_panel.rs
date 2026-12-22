@@ -125,6 +125,9 @@ fn beginnings(document: &Document) -> Vec<(&'static str, String)> {
     out
 }
 
+/// Said when nothing was written, until something is.
+pub const EMPTY: &str = "Write a message first";
+
 /// Where the words go. Shown before the first message to each agent.
 pub fn notice(agent: &str) -> [String; 2] {
     [
@@ -149,7 +152,6 @@ impl Chat {
     pub fn ui(&mut self, ui: &mut Ui, r: Rect, view: &View, document: &mut Document) -> Option<Go> {
         self.look();
         let head = r.with_max_y(r.top() + HEAD);
-        let p = ui.painter().with_clip_rect(r);
         let y = head.top() + 21.5;
         let square = |n: f32| {
             Rect::from_center_size(pos2(head.right() - 22.0 - 30.0 * n, y), vec2(28.0, 28.0))
@@ -160,17 +162,22 @@ impl Chat {
         }
         let place = square(1.0);
         if self.items.is_empty() {
-            look::idle_tool(&p, place, "square-pen");
+            let why = "Nothing was said in this one yet";
+            look::idle_tool(ui, place, "square-pen", "New chat", why);
         } else if look::tool(ui, place, "square-pen", "New chat", "", None).clicked() {
             self.start_anew();
         }
         let place = square(2.0);
         let earlier = self.earlier_ones(document);
+        let name = "Earlier conversations";
         if earlier.is_empty() || self.busy() {
-            look::idle_tool(&p, place, "history");
+            let why = match self.busy() {
+                true => "Not while the agent works",
+                false => "There is none about this character",
+            };
+            look::idle_tool(ui, place, "history", name, why);
             self.past = None;
         } else {
-            let name = "Earlier conversations";
             let open = self.past.is_some();
             if look::tool(ui, place, "history", name, "", Some(open)).clicked() {
                 self.past = (!open).then_some(place);
@@ -456,6 +463,8 @@ impl Chat {
         } else {
             STRIP + 6.0
         };
+        self.trouble
+            .take_if(|t| t == EMPTY && !self.draft.trim().is_empty());
         let trouble = self.trouble.clone().map(|text| {
             ui.painter()
                 .layout(text, look::font(TEXT, SMALL), HIT, inner)
@@ -491,7 +500,12 @@ impl Chat {
         let place = Rect::from_min_size(pos2(card.left() + PAD, y), vec2(inner, high));
         let name = "Say what should change";
         let hint = "Say what should change, or add a picture or a film";
-        let mut inside = ui.new_child(UiBuilder::new().max_rect(place).id_salt("field"));
+        // As in `look::field`, so that the card about a mistake does not take the keyboard away.
+        let mut inside = ui.new_child(
+            UiBuilder::new()
+                .max_rect(place)
+                .scope_id(ui.scope_id().with("field")),
+        );
         inside.shrink_clip_rect(place);
         let area = ScrollArea::vertical().auto_shrink(false).max_height(high);
         let edit = area.show(&mut inside, |ui| {
@@ -590,6 +604,10 @@ impl Chat {
         icon_with(&p, last.center(), "arrow-up", 15.0, 2.0, color);
         look::focus(&p, &send, last, 8.0);
         let sent = send.on_hover_text(format!("{name}   Enter")).clicked();
+        if (sent || enter) && self.draft.trim().is_empty() {
+            self.trouble = Some(EMPTY.into());
+            edit.request_focus();
+        }
         if ready && (sent || enter) {
             let line = view.line.clone().filter(|_| self.with_view);
             let message = Message {
@@ -689,7 +707,8 @@ impl Chat {
             (_, true) => "Goes along",
             _ => "Stays here",
         };
-        let response = look::press(ui, whole, &format!("{name}: {line}"), Some(on));
+        // The line has the second in it, which changes while the character plays.
+        let response = look::press_as(ui, whole, "signs", &format!("{name}: {line}"), Some(on));
         look::focus(&p, &response, whole, 5.0);
         let about = if on {
             "This goes along with your message. Press to leave it out."

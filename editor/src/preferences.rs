@@ -50,7 +50,7 @@ const PAGES: [(Page, &str, &str); 5] = [
 ];
 
 /// How large everything can be.
-pub const SIZES: [(f32, &str); 4] = [(0.9, "90%"), (1.0, "100%"), (1.1, "110%"), (1.25, "125%")];
+const SIZES: [(f32, &str); 4] = [(0.9, "90%"), (1.0, "100%"), (1.1, "110%"), (1.25, "125%")];
 
 pub struct Preferences {
     page: Page,
@@ -462,15 +462,14 @@ fn editor(c: &mut Column, now: &Now) -> Option<Wish> {
     let mut wish = None;
     c.split(2);
     c.group("Window");
-    let names = SIZES.map(|s| s.1);
-    // The keyboard can make it another size than these.
-    let on = SIZES.iter().position(|s| (s.0 - now.size).abs() < 0.01);
+    let (sizes, on) = sizes(now.size);
+    let names: Vec<&str> = sizes.iter().map(|s| &s.1[..]).collect();
     let wide = look::choices_width(c.ui.painter(), &names, false);
     let keys = [look::keys("Ctrl+Plus"), look::keys("Ctrl+Minus")].join(" and ");
     let about = format!("Of everything in the window. Also with {keys}");
     let r = c.row("Size", &about, MUTED, wide);
-    if let Some(i) = look::choices(c.ui, r, &names, &[], &[], on.unwrap_or(usize::MAX)) {
-        wish = Some(Wish::Size(SIZES[i].0));
+    if let Some(i) = look::choices(c.ui, r, &names, &[], &[], on) {
+        wish = Some(Wish::Size(sizes[i].0));
     }
     let all = [Motion::System, Motion::Full, Motion::Less];
     let names = ["As the system", "Full", "Less"];
@@ -512,6 +511,18 @@ fn editor(c: &mut Column, now: &Now) -> Option<Wish> {
     wish
 }
 
+/// The sizes to choose from, with the one that the keyboard has made among them, and which one is in use.
+pub fn sizes(now: f32) -> (Vec<(f32, String)>, usize) {
+    let mut all: Vec<(f32, String)> = SIZES.map(|(size, name)| (size, name.into())).into();
+    let same = |s: &(f32, String)| (s.0 - now).abs() < 0.01;
+    if !all.iter().any(same) {
+        all.push((now, format!("{:.0}%", now * 100.0)));
+        all.sort_by(|a, b| a.0.total_cmp(&b.0));
+    }
+    let on = all.iter().position(same).unwrap_or_default();
+    (all, on)
+}
+
 const NEXT: [&str; 2] = match cfg!(target_os = "macos") {
     true => ["Control+Tab, Cmd+Shift+]", "Control+Shift+Tab, Cmd+Shift+["],
     false => ["Ctrl+Tab", "Ctrl+Shift+Tab"],
@@ -547,20 +558,20 @@ pub const KEYS: [(&str, &[(&str, &str)]); 5] = [
             ("Redo", "Ctrl+Shift+Z"),
             ("Copy what is in view for an agent", "Ctrl+Shift+C"),
             ("Watch, Joints, Pose", "1, 2, 3"),
+            ("Zoom", "+, −"),
+            ("All of it in view", "0"),
         ],
     ),
     (
-        "The stage",
+        "In Watch and Pose",
         &[
             ("Play and pause", "Space"),
             ("One frame back or on", "Left, Right"),
             ("The move before or after", "Up, Down"),
-            ("Zoom", "+, −"),
-            ("The whole character", "0"),
             ("Bones", "B"),
-            ("Slow motion", "S"),
-            ("Face left", "L"),
-            ("One-shots on the move", "M"),
+            ("Slow motion, only in Watch", "S"),
+            ("Face left, only in Watch", "L"),
+            ("One-shots on the move, only in Watch", "M"),
         ],
     ),
     (

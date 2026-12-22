@@ -171,6 +171,36 @@ fn leads_to_the_words_for_a_character_of_ones_own() {
 }
 
 #[test]
+fn leads_to_the_agents_when_there_is_nobody_who_draws() {
+    for tile in ["Your own character", "A mascot"] {
+        let _alone = never_started("less");
+        let home = home("nobody");
+        let mut window = first_start();
+        window.harness.state_mut().set_home(home.clone());
+        for _ in 0..3 {
+            window.key(Key::Enter);
+        }
+        window.press(tile);
+        window.picture("fixed-7-welcome");
+        window.press("Connect an agent");
+        window.settle();
+        window.picture("fixed-7-after");
+        assert_eq!(step(&window), None);
+        assert!(there(&window, "Shortcuts"), "the settings, at the agents");
+        assert!(there(&window, "Choose a program"));
+        // Once there is one, the way back leads to the field, which waits for words.
+        let place = programs(&home, &["claude-agent-acp", "bonekit"]);
+        window.harness.state_mut().look_for_agents_in(place);
+        window.run(3);
+        window.press("All characters");
+        window.settle();
+        let focused = window.harness.ctx.memory(|m| m.focused());
+        assert!(focused.is_some(), "{tile}");
+        remove(&home);
+    }
+}
+
+#[test]
 fn says_when_the_choice_cannot_be_opened() {
     let _alone = never_started("less");
     let home = home("trouble");

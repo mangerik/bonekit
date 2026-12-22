@@ -269,7 +269,7 @@ Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atas
 | Di tengah | Karakter seperti digambar Godot, lengkap dengan rambut yang berayun, langkah, kedip, dan tebasan. Tulang yang hanya membawa efek, misalnya api, berupa titik kecil tanpa garis. Bilah di kirinya memuat alat untuk yang sedang Anda kerjakan: menghadap kiri dan klip sekali jalan sambil berjalan saat menonton, anggota badan, wajah, dan kunci saat mengatur pose. Letak penunjuk di `drawing.svg` ditulis di kanan bawah, dan tombol yang membantu di kiri bawah |
 | Bilah di kanan atasnya | Saklar untuk tulang, area yang dikenai serangan, dan kisi dalam satuan `drawing.svg`. Tanda mata, *Shown on the stage*, memuat sisanya: kotak yang menyentuh dinding, tanah, pose dari kunci sebelumnya, penggaris, langit dengan rumput sebagai ganti lembar polos, [penunjuk milik agent Anda](#berbicara-dengan-agent-anda), dan gambar-gambar kecil klip di kiri. Area yang sedang mengenai sasaran terisi warna |
 | Di bawah semuanya | Garis waktu klip itu, dengan nama-namanya di bawah kolom kiri. Setiap baris adalah satu saluran dengan nilainya, dalam kelompok yang bisa dilipat: badan, setiap lengan, kaki, rambut dan kain, wajah, dan yang ditampilkan. Gambar-gambar sebuah efek ada di bawahnya. Belah ketupat berisi adalah kunci dari `character.toml` Anda, yang kosong bawaan jenis tubuh. Gelombang hanya punya garis, tanpa kunci. Merah adalah waktu saat serangan mengenai sasaran |
-| Di kanan | Angka dari yang sedang Anda pegang, dan di sebelahnya obrolan dengan [agent Anda](#berbicara-dengan-agent-anda). Di jendela sempit obrolannya menempati tempat angka itu, dan tombol terakhir di bilah atas menukar keduanya |
+| Di kanan | Angka dari yang sedang Anda pegang, dan di sebelahnya obrolan dengan [agent Anda](#berbicara-dengan-agent-anda). Di jendela sempit obrolannya menempati tempat angka itu. *Numbers*, di atas panggung, memunculkan angkanya di sana, dan tombol terakhir di bilah atas menukar keduanya |
 
 | Mouse dan tombol | |
 |---|---|
@@ -296,7 +296,7 @@ Saat pertama kali dijalankan tanpa nama, editor menyambut Anda dengan lima karak
 
    ![Langkah keempat: kelima contoh, figur di antara tulang dan gambarnya, dan maskot di halaman dan di aplikasi](../media/editor-welcome-first.webp)
 
-5. **You are all set.** Beberapa tombol keyboard, dan tombol yang membuka pilihan Anda. Baru tombol inilah yang menulis file.
+5. **You are all set.** Beberapa tombol keyboard, dan tombol yang membuka pilihan Anda. Untuk karakter Anda sendiri, selama belum ada agent yang tersambung, tombol itu menuju pengaturan untuk menyambungkannya. Baru tombol inilah yang menulis file.
 
 Enter dan panah kanan maju, panah kiri mundur, Tab berpindah antarpilihan, Escape melewati semuanya. Yang meminta lebih sedikit gerak melihat karakternya berdiri diam. *Settings > About > See it again* menampilkan sambutan lagi, dan karakter yang sedang terbuka tetap terbuka di bawahnya.
 
@@ -420,7 +420,7 @@ Cmd+S di Mac, Ctrl+S di sistem lain, atau tombol **Save**. Cmd+Z membatalkan sat
 
 Editor hanya mengubah angka yang Anda geser. Komentar, urutan, dan spasi di `character.toml` tetap seperti semula, jadi Anda bisa melanjutkan dengan tangan kapan saja, juga saat editornya terbuka. Bila program lain menyimpan file itu sementara ada perubahan Anda yang belum disimpan, editor bertanya versi mana yang dilanjutkan. Bila sistem menutup programnya sebelum Anda sempat menjawab, misalnya dengan Cmd+Q di Mac, perubahannya menunggu di `character.unsaved.toml` dan muncul lagi saat karakternya dibuka berikutnya.
 
-**Build for the game** meminta sebuah folder di proyek Godot Anda. Sejak itu setiap penyimpanan juga membangun karakternya ke sana, seperti `bonekit build hero -o mygame/characters`, dan editor Godot yang terbuka menampilkannya sendiri. Editor mengingat folder itu untuk setiap karakter.
+**Build for the game** meminta sebuah folder di proyek Godot Anda. Sejak itu setiap penyimpanan juga membangun karakternya ke sana, seperti `bonekit build hero -o mygame/characters`, dan editor Godot yang terbuka menampilkannya sendiri. Menekan tombolnya lagi langsung menyimpan dan membangun. Untuk berhenti ada *Stop* di *Settings > Files*. Editor mengingat folder itu untuk setiap karakter.
 
 ### Berbicara dengan agent Anda
 

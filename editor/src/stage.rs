@@ -52,6 +52,29 @@ pub enum Backdrop {
     Sky,
 }
 
+/// A button beside the others, at `beside`, that brings the numbers into the place of the chat. True when it was pressed.
+pub fn shows_numbers(ui: &Ui, r: Rect, beside: Rect) -> bool {
+    let p = ui.painter().with_clip_rect(r);
+    let words = p.layout_no_wrap("Numbers".into(), look::font(TEXT, SIZE), BRIGHT);
+    let size = vec2(words.size().x + 40.0, beside.height());
+    let card = Rect::from_min_size(beside.left_top() - vec2(size.x + 8.0, 0.0), size);
+    look::float(&p, card);
+    let response = look::press(ui, card, "Show the numbers", None);
+    if response.hovered() {
+        p.rect_filled(card.shrink(2.0), 6.0, CHOSEN);
+    }
+    let at = card.left_center() + vec2(16.0, 0.0);
+    icon(&p, at, "sliders-horizontal", 14.0, SOFT);
+    let at = pos2(card.left() + 30.0, card.center().y - words.size().y / 2.0);
+    p.galley(at, words, BRIGHT);
+    look::focus(&p, &response, card, 8.0);
+    let about = "Show the numbers in the place of the chat";
+    response.on_hover_text(about).clicked()
+}
+
+/// Why something of the plain sheet is off.
+const WITH_SKY: &str = "Not with sky and grass";
+
 /// One of the tools at the left of the stage.
 pub struct Tool {
     pub picture: &'static str,
@@ -59,8 +82,8 @@ pub struct Tool {
     pub key: &'static str,
     /// Whether it is on, for one that stays on.
     pub on: Option<bool>,
-    /// Whether it can be used now.
-    pub there: bool,
+    /// Why it cannot be used now.
+    pub off: Option<&'static str>,
 }
 
 pub struct Stage {
@@ -558,8 +581,11 @@ impl Stage {
                     let x = (card.left() + 9.0)..=(card.right() - 9.0);
                     look::hair_across(ui.painter(), x, place.top() + 3.0, EDGE);
                 }
-                Some(t) if !t.there => look::idle_tool(ui.painter(), place, t.picture),
                 Some(t) => {
+                    if let Some(why) = t.off {
+                        look::idle_tool(ui, place, t.picture, t.name, why);
+                        continue;
+                    }
                     if t.on == Some(true) {
                         let light = Color32::from_rgb(0x30, 0x30, 0x34);
                         ui.painter().rect_filled(place, 6.0, light);
@@ -575,7 +601,8 @@ impl Stage {
 
     /// What is shown on the stage: the bones, the hit area and the grid as buttons, and the rest in a list. `hits` if
     /// this clip has a hit area. `mode` is 0 while it is watched, 1 while it is posed, and None where the bones are what
-    /// is worked on. A mascot runs into nothing and hits nothing, so it has neither of the two boxes.
+    /// is worked on. A mascot runs into nothing and hits nothing, so it has neither of the two boxes. Gives the place of
+    /// the buttons.
     pub fn switches(
         &mut self,
         ui: &mut Ui,
@@ -583,7 +610,7 @@ impl Stage {
         hits: bool,
         mode: Option<usize>,
         mascot: bool,
-    ) {
+    ) -> Rect {
         let count = if mascot { 3 } else { 4 };
         let size = vec2(6.0 + 30.0 * count as f32, 32.0);
         let card = Rect::from_min_size(r.right_top() + vec2(-RIM - size.x, RIM), size);
@@ -610,15 +637,21 @@ impl Stage {
         let tools = tools.into_iter().filter(|t| !mascot || t.1 != "Hit area");
         for (i, (picture, name, key, on)) in tools.enumerate() {
             let Some(on) = on else {
-                look::idle_tool(ui.painter(), place(i), picture);
+                let why = match (name, mode) {
+                    ("Grid", _) => WITH_SKY,
+                    (_, None) => "Not in Joints, where nothing plays",
+                    _ => "This move hits nothing",
+                };
+                look::idle_tool(ui, place(i), picture, name, why);
                 continue;
             };
             if look::floating(ui, place(i), picture, name, key, Some(*on)).clicked() {
                 *on = !*on;
             }
         }
+        let buttons = card;
         if !self.list {
-            return;
+            return buttons;
         }
         let mut sky = !plain;
         let Shows {
@@ -664,6 +697,12 @@ impl Stage {
                 if response.clicked() {
                     *on = !*on;
                 }
+            } else {
+                let why = match name {
+                    "Moment before" => "Only while you pose",
+                    _ => WITH_SKY,
+                };
+                look::idle(ui, row, name, why);
             }
             let at = row.left_center() + vec2(10.0, 0.0);
             look::text(p, at, Align2::LEFT_CENTER, name, TEXT, SIZE, color);
@@ -682,6 +721,7 @@ impl Stage {
             self.backdrop = if sky { Backdrop::Sky } else { Backdrop::Plain };
             settings::set_backdrop(self.backdrop);
         }
+        buttons
     }
 
     /// How large the character is, and all of it again.

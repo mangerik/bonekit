@@ -420,6 +420,7 @@ impl Document {
         self.forget_news();
         self.before = None;
         if let Some(text) = self.past.pop() {
+            self.notice = None;
             self.future.push(std::mem::replace(&mut self.text, text));
             self.compile();
         }
@@ -430,6 +431,7 @@ impl Document {
         self.forget_news();
         self.before = None;
         if let Some(text) = self.future.pop() {
+            self.notice = None;
             self.past.push(std::mem::replace(&mut self.text, text));
             self.compile();
         }
@@ -483,6 +485,8 @@ impl Document {
     /// Sets or forgets the folder in the game, and builds there at once.
     pub fn set_game(&mut self, folder: Option<PathBuf>) {
         self.game = folder;
+        // What was built last is no longer true of the next save.
+        self.notice = None;
         if let Err(e) = settings::set_game_of(&self.path, self.game.as_deref()) {
             self.notice = Some(format!("The folder cannot be remembered: {e}"));
         }

@@ -87,12 +87,17 @@ pub struct Start {
     pub trouble: Option<String>,
     /// Characters that were opened before, the last one first.
     recent: Vec<PathBuf>,
+    /// Folders that were opened as such, the last one first.
+    opened: Vec<PathBuf>,
     cards: Vec<Card>,
     live: Option<Live>,
     looked: Option<Instant>,
     jobs: Sender<(PathBuf, Stamp)>,
     found: Receiver<Found>,
 }
+
+/// Said when nothing was written, until something is.
+const NOBODY: &str = "Describe it first, in a few words";
 
 /// What was pressed.
 pub enum Pressed {
@@ -261,6 +266,7 @@ impl Start {
             wants_words: false,
             trouble: None,
             recent,
+            opened: settings::folders(),
             cards: vec![],
             live: None,
             looked: None,
@@ -274,21 +280,23 @@ impl Start {
         start
     }
 
-    /// The folders of the characters that were opened before, and the one in view.
+    /// The folders that were opened, those of the characters that were, and the one in view.
     pub fn folders(&self) -> Vec<PathBuf> {
         let mut out: Vec<PathBuf> = vec![];
         let own = self.recent.iter().filter_map(|p| p.parent());
         let all = self.folder.as_deref().into_iter().chain(own);
+        let all = all.chain(self.opened.iter().map(PathBuf::as_path));
         for folder in all.filter(|f| f.is_dir()) {
             if !out.iter().any(|f| f == folder) {
                 out.push(folder.into());
             }
         }
-        out.truncate(8);
         // The one in view keeps its place in the list when another one is pressed.
         out.sort_by_key(|f| {
             let at = self.recent.iter().position(|p| p.parent() == Some(f));
-            at.unwrap_or(usize::MAX)
+            let opened = || self.opened.iter().position(|p| p == f);
+            let last = || opened().map_or(usize::MAX, |i| self.recent.len() + i);
+            at.unwrap_or_else(last)
         });
         out
     }
@@ -302,10 +310,23 @@ impl Start {
         self.looked = None;
     }
 
+    /// Shows a folder that somebody has opened, which stays in the list from now on.
+    pub fn keep(&mut self, folder: &Path) {
+        self.show(folder);
+        if let Some(folder) = self.folder.clone() {
+            self.opened.retain(|p| *p != folder);
+            self.opened.insert(0, folder);
+            self.opened.truncate(40);
+            settings::set_folders(&self.opened);
+        }
+    }
+
     /// Takes a folder out of the list. What is in it stays as it is.
     pub fn forget(&mut self, folder: &Path) {
         self.recent.retain(|p| p.parent() != Some(folder));
         settings::set_recent(&self.recent);
+        self.opened.retain(|p| p != folder);
+        settings::set_folders(&self.opened);
         if self.folder.as_deref() == Some(folder) {
             self.folder = None;
             self.cards.clear();
@@ -677,6 +698,8 @@ impl Start {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
         let taken = self.folder.as_ref().is_some_and(|f| f.join(&name).exists());
+        self.trouble
+            .take_if(|t| t == NOBODY && !self.words.trim().is_empty());
         let trouble = match (fits, taken) {
             (false, _) => Some("The name takes letters, digits, _ and - only".into()),
             (_, true) => Some(format!("There is a {name} in this folder already")),
@@ -685,12 +708,19 @@ impl Start {
         if let Some(trouble) = &trouble {
             // Below the field, where there is always room for it.
             let at = pos2(bar.left() + 4.0, bar.bottom() + 28.0);
-            look::text(&p, at, Align2::LEFT_CENTER, trouble, TEXT, SIZE, HIT);
+            let r = look::text(&p, at, Align2::LEFT_CENTER, trouble, TEXT, SIZE, HIT);
+            let response = ui.interact(r, ui.scope_id().with("trouble"), Sense::hover());
+            let role = egui::Role::Label;
+            response.widget_info(|| egui::WidgetInfo::labeled(role, true, trouble));
         }
         let read = chat.pictures().is_some();
         let ready = !self.words.trim().is_empty() && fits && !taken && read;
         let weight = if ready { Weight::Solid } else { Weight::Ghost };
         let response = look::button(ui, button, Some("arrow-right"), "Make it", weight);
+        if response.clicked() && self.words.trim().is_empty() {
+            self.trouble = Some(NOBODY.into());
+            self.wants_words = true;
+        }
         (response.clicked() && ready)
             .then(|| Pressed::Make(name, self.words.trim().into(), self.mascot))
     }
