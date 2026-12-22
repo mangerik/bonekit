@@ -1,11 +1,15 @@
 //! What can be built and is still likely an oversight. The compiler finds those in the drawing; here are the ones that
 //! show only when the character moves, and drawings that were taken from an example.
 
+mod apart;
+
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 use bonekit_core::Problem;
 use bonekit_play::{Character, Pose, Skin, Slot, in_the_air, run};
+
+use apart::{Apart, Moved};
 
 /// Checksums of the paths in the example characters, one line for each character: its name, then the sums. Written by the
 /// test at the end of this file.
@@ -43,37 +47,40 @@ pub fn find(
     };
     let idle = c.clip("idle").expect("looked up when the file was read");
     let standing = c.pose(idle, 0.0);
-    let ground = lowest(c, &standing).map_or(0.0, |l| l.0);
+    let ground = lowest(c, &moved(c, &standing)).map_or(0.0, |l| l.0);
     let height = c.bounds[1][1] - c.bounds[0][1];
+    let is_own = |name: &str| {
+        let mut lines = built.clip_lines.iter();
+        lines.any(|(n, _)| n.strip_prefix("clip.") == Some(name))
+    };
+    let section = |name: &str| match is_own(name) {
+        true => format!("clip.{name}"),
+        false => name.to_string(),
+    };
+    let mut apart = Apart::new(built, c);
     for (i, clip) in c.clips.iter().enumerate() {
         let name = &clip.name;
-        let own = built
-            .clip_lines
-            .iter()
-            .any(|(n, _)| n.strip_prefix("clip.") == Some(name));
+        let own = is_own(name);
         if own && is_still(c, i, &standing) {
             add(name, format!("[clip.{name}]: nothing moves in it"));
             continue;
         }
-        if in_the_air(c, i) {
-            continue;
-        }
+        let air = in_the_air(c, i);
         let looks = (clip.length / STEP) as usize;
         let seconds: Vec<f64> = (0..=looks).map(|n| n as f64 * STEP).collect();
         let mut worst = (ground + height * SUNK, None);
         run(c, i, &seconds, false, |t, pose, _| {
-            if let Some((y, bone)) = lowest(c, pose)
+            let moved = moved(c, pose);
+            apart.look(i, t, &moved);
+            if !air
+                && let Some((y, bone)) = lowest(c, &moved)
                 && y > worst.0
             {
                 worst = (y, Some((bone, t)));
             }
         });
         if let (y, Some((bone, t))) = worst {
-            let section = if own {
-                format!("clip.{name}")
-            } else {
-                name.clone()
-            };
+            let section = section(name);
             let bone = &c.file.head.bones[bone].name;
             let deep = (y - ground).round();
             add(
@@ -83,6 +90,9 @@ pub fn find(
                 ),
             );
         }
+    }
+    for (clip, text) in apart.found() {
+        add(clip, format!("[{}]: {text}", section(clip)));
     }
     let file = folder.join("drawing.svg");
     out.extend(
@@ -95,24 +105,33 @@ pub fn find(
     out
 }
 
-/// The lowest solid point of the body and the bone that carries it.
-fn lowest(c: &Character, pose: &Pose) -> Option<(f32, usize)> {
+/// Where the points of every skin are in a pose, or None for one that is hidden.
+fn moved(c: &Character, pose: &Pose) -> Moved {
     let moves = c.moves(pose);
+    let shown = |s: &Skin| s.switch.is_none_or(|p| pose.shown[p]);
+    let skins = c.skins.iter();
+    skins.map(|s| shown(s).then(|| s.moved(&moves))).collect()
+}
+
+/// The lowest solid point of the body and the bone that carries it.
+fn lowest(c: &Character, moved: &Moved) -> Option<(f32, usize)> {
     let mut low: Option<(f32, &Skin, usize)> = None;
-    for skin in c
-        .skins
-        .iter()
-        .filter(|s| s.switch.is_none_or(|p| pose.shown[p]))
-    {
-        for (i, p) in skin.moved(&moves).into_iter().enumerate() {
+    for (skin, points) in c.skins.iter().zip(moved) {
+        for (i, p) in points.iter().flatten().enumerate() {
             if skin.mesh.solid[i] > 0 && low.is_none_or(|(y, ..)| p[1] > y) {
                 low = Some((p[1], skin, i));
             }
         }
     }
     let (y, skin, i) = low?;
+    carrier(skin, i).map(|bone| (y, bone))
+}
+
+/// The bone that pulls most at a point.
+fn carrier(skin: &Skin, point: usize) -> Option<usize> {
     let share = |(_, first, values): &(usize, usize, Vec<f32>)| {
-        i.checked_sub(*first)
+        point
+            .checked_sub(*first)
             .and_then(|i| values.get(i))
             .copied()
             .unwrap_or(0.0)
@@ -121,7 +140,7 @@ fn lowest(c: &Character, pose: &Pose) -> Option<(f32, usize)> {
         .weights
         .iter()
         .max_by(|a, b| share(a).total_cmp(&share(b)));
-    most.map(|(bone, ..)| (y, *bone))
+    most.map(|(bone, ..)| *bone)
 }
 
 /// Whether a clip never leaves the pose in which the character stands.

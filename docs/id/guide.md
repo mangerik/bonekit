@@ -127,6 +127,7 @@ error: hero/character.toml:44: [walk] hesd: no such bone, chain, leg, part or fa
 **Petunjuk** (`hint`) tidak menghentikan apa pun. `bonekit check` menampilkannya bila sesuatu bisa dibangun tetapi tampak seperti kelalaian:
 
 - ada yang masuk jauh ke dalam tanah di sebuah klip, atau tidak ada yang bergerak di klip buatan sendiri;
+- sebuah bagian terlepas dari tubuh di sebuah klip, padahal di gambar keduanya bersentuhan, misalnya kepala yang lepas dari lehernya. Ada satu petunjuk untuk setiap sendi, tentang klip dan detik dengan celah terbesar. Lihat klip itu lalu kecilkan gerakannya, atau buat bagian-bagiannya lebih bertumpuk. Bila sebuah bagian memang harus terbang lepas, [tulis `loose = true`](#isi-charactertoml);
 - bagian digambar melintang terhadap tulangnya, sendi terletak jauh dari yang diputarnya, atau rantai terletak di samping gambarnya;
 - bagian-bagian besar hanya berupa satu bentuk polos;
 - path di gambar sama dengan milik karakter contoh atau templat.
@@ -547,6 +548,8 @@ Format [TOML](https://toml.io/en/v1.0.0). `#` untuk komentar. Titik ditulis `[x,
 Tekukan lebih dari sekitar 130 derajat melipat gambar ke dirinya sendiri. Jauhkan gelang, retakan, dan bayangan dari ketinggian `bends`.
 
 Tambahan: `art` (id gambar bila beda nama part), `line` (tebal garis luar, menggantikan `data-line`; 0 = tanpa garis), `shift = [x, y]`, `tint = [merah, hijau, biru, alpha]` (masing-masing 0 sampai 1, keempatnya wajib), dan `line_under = "part_lain"` agar garis luarnya masuk ke bawah part lain sehingga keduanya menyatu tanpa garis di sambungan.
+
+`loose = true` berarti sebuah part memang boleh meninggalkan tubuh, misalnya senjata yang dilempar atau api yang melesat: `tombak = { bone = "tombak", loose = true }`. `bonekit check` lalu tidak memberi petunjuk saat part itu terlepas, di klip mana pun. Di game tidak ada yang berubah. Beri part seperti ini tulang sendiri, karena yang lain di tulangnya juga tidak diperiksa.
 
 `[face]`, `[eyes]`, `[face_parts]` (opsional): mulai dari milik karakter contoh, misalnya Jalak atau Kirana, lalu ganti titiknya.
 

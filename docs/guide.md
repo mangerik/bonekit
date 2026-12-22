@@ -115,6 +115,7 @@ error: hero/character.toml:44: [walk] hesd: no such bone, chain, leg, part or fa
 A **hint** stops nothing. `bonekit check` shows it when something can be built and still looks like an oversight:
 
 - something sinks deep into the ground in a clip, or nothing moves in a clip of your own;
+- a part comes off the body in a clip although the two touch in the drawing, such as a head that leaves its neck. You get one hint for each joint, about the clip and the second with the largest gap. Look at that clip and make the movement smaller, or let the parts overlap more. If a part is meant to fly off, [write `loose = true`](#what-is-in-charactertoml);
 - a part is drawn across its bones instead of along them, a joint lies far from what it turns, or a chain lies beside its drawing;
 - large parts are one flat shape each;
 - paths of the drawing are those of an example or of the template.
@@ -538,6 +539,8 @@ The format is [TOML](https://toml.io/en/v1.0.0). `#` starts a comment. Points ar
 A bend of more than about 130 degrees folds the drawing into itself. Keep bracelets, cracks and shadows away from the heights in `bends`.
 
 More settings: `art` (id of the drawing if it differs from the name of the part), `line` (width of the outline, instead of `data-line`; 0 is none), `shift = [x, y]`, `tint = [red, green, blue, alpha]` (each 0 to 1, all four required), and `line_under = "other_part"`, which puts the outline below another part so that the two look like one piece.
+
+`loose = true` says that a part is meant to leave the body, such as a weapon that is thrown or a flame that shoots away: `spear = { bone = "spear", loose = true }`. `bonekit check` then gives no hint when the part comes off, in any clip. It changes nothing in the game. Give such a part a bone of its own, because nothing else on its bones is watched either.
 
 `[face]`, `[eyes]`, `[face_parts]` (optional): begin with those of an example, such as Jalak or Kirana, and change the points.
 

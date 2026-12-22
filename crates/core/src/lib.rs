@@ -19,6 +19,7 @@ use toml::de::DeTable;
 pub use clips::is_reserved;
 pub use new::{MASCOT, TEMPLATE, make_folder};
 pub use problem::Problem;
+pub use rig::PartOnBones;
 
 /// A finished character file and what went into it.
 pub struct Character {
@@ -32,6 +33,8 @@ pub struct Character {
     pub built_in: Vec<[String; 3]>,
     /// What looks like an oversight in the drawing. It can be built all the same.
     pub hints: Vec<Problem>,
+    /// What hangs on which bones.
+    pub parts: Vec<PartOnBones>,
     /// The line of character.toml where each clip begins that stands in it. Own clips are called "clip.name".
     pub clip_lines: Vec<(String, usize)>,
 }
@@ -128,6 +131,7 @@ fn compile(name: &str, data: Source, drawing: Source) -> Result<Character, Vec<P
             origin: built.character.origin,
             built_in: built.built_in,
             hints: built.hints,
+            parts: built.parts,
             clip_lines: built.clip_lines,
         }),
         _ => Err(log.0),

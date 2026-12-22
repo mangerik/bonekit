@@ -869,6 +869,68 @@ fn oversights_are_pointed_at_and_stop_nothing() {
     }
 }
 
+/// The template with a clip that lifts its head by this much, and what is said about parts that come off.
+fn lifted(name: &str, clips: &str, part: &str) -> Vec<String> {
+    let data = "character.toml";
+    let clips = format!("{clips}\n[parts]");
+    let head = "head = { bone = \"head\" }";
+    let changes = [(data, "[parts]", &clips[..]), (data, head, part)];
+    let mut found = hints(name, "_template", &changes);
+    found.retain(|h| h.contains("comes off"));
+    found
+}
+
+#[test]
+fn a_part_that_comes_off_in_a_clip_is_pointed_at_once() {
+    let clip = |name: &str, by: i32, more: &str| {
+        format!(
+            "[clip.{name}]\nlength = 1.0\n\"head.pos\" = [[0.0, [0, 0]], [0.5, [0, {by}]], [1.0, [0, 0]]]\n{more}"
+        )
+    };
+    let head = "head = { bone = \"head\" }";
+    // Two clips lift it, and only the one that lifts it farther is named.
+    let both = clip("hop", -70, "") + &clip("lift", -90, "") + &clip("again", -80, "");
+    let found = lifted("lifted", &both, head);
+    assert_eq!(found.len(), 1, "{found:#?}");
+    for wanted in [
+        "[clip.lift]: what hangs on head (head) comes off what hangs on chest",
+        "apart at 0.50 s",
+        "bonekit look --clip lift.",
+        "loose = true",
+    ] {
+        assert!(found[0].contains(wanted), "{wanted}\n{found:#?}");
+    }
+    // Little enough that it still touches, out of sight, or meant.
+    let lift = clip("lift", -90, "");
+    let none = [
+        ("nods", clip("lift", -10, ""), head),
+        ("unseen", clip("lift", -90, "\"head.show\" = 0\n"), head),
+        ("loose", lift, "head = { bone = \"head\", loose = true }"),
+    ];
+    for (name, clip, part) in none {
+        let found = lifted(name, &clip, part);
+        assert!(found.is_empty(), "{name}: {found:#?}");
+    }
+}
+
+/// A joint in the wrong place tears its part off too. One hint names the cause, and that is enough.
+#[test]
+fn a_misplaced_joint_is_reported_once() {
+    let joint = "\nan_u = [\"chest\", ";
+    let data = fs::read_to_string(source("_template").join("character.toml")).unwrap();
+    let line = data.split(joint).nth(1).unwrap().lines().next().unwrap();
+    let old = format!("{joint}{line}");
+    let new = format!("{joint}[96, 350]]");
+    let found = hints("shoulder", "_template", &[("character.toml", &old, &new)]);
+    let about = found.iter().filter(|h| h.contains("an_u"));
+    assert_eq!(about.count(), 1, "{found:#?}");
+    assert!(
+        found
+            .iter()
+            .any(|h| h.contains("[bones] an_u: the joint lies"))
+    );
+}
+
 #[test]
 fn a_drawing_that_is_an_example_is_recognised() {
     // Written anew by a drawing program, with other colours.
@@ -904,5 +966,10 @@ fn the_examples_get_no_hints() {
     for id in ["oren", "kirana", "gupala", "raka", "jalak", "naga"] {
         let (ok, text) = bonekit(&["check", source(id).to_str().unwrap()]);
         assert!(ok && !text.contains("hint"), "{text}");
+    }
+    // The templates are there to be drawn over, and flat, but nothing comes off them either.
+    for id in ["_template", "_mascot"] {
+        let (ok, text) = bonekit(&["check", source(id).to_str().unwrap()]);
+        assert!(ok && !text.contains("comes off"), "{text}");
     }
 }

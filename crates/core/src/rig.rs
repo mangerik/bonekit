@@ -185,6 +185,9 @@ struct PartData {
     /// Width of the outline, for drawings from programs that cannot write data-line.
     line: Option<f64>,
     line_under: Option<String>,
+    /// Meant to leave the body, such as a weapon that is thrown.
+    #[serde(default)]
+    loose: bool,
     #[serde(default)]
     shift: Point,
     #[serde(default = "white")]
@@ -417,8 +420,17 @@ pub struct Built {
     pub built_in: Vec<[String; 3]>,
     /// What can be built and still looks like an oversight in the drawing.
     pub hints: Vec<Problem>,
+    pub parts: Vec<PartOnBones>,
     /// Where the character file begins to speak of a clip.
     pub clip_lines: Vec<(String, usize)>,
+}
+
+/// A part of the body, as `[parts]` has it.
+pub struct PartOnBones {
+    pub name: String,
+    pub bones: Vec<String>,
+    /// It may leave the body.
+    pub loose: bool,
 }
 
 type Sections<'a> = Section<Section<Entry<'a>>>;
@@ -1249,6 +1261,12 @@ fn assemble<'a>(
     }
 
     let hints = hints(&c, data, &skins, source);
+    let on_bones = |(name, p): &(String, PartData)| PartOnBones {
+        name: name.clone(),
+        bones: p.bone.iter().chain(&p.bones).cloned().collect(),
+        loose: p.loose,
+    };
+    let parts = c.parts.iter().map(on_bones).collect();
     let first = |(clip, entries): &(String, Section<Entry>)| {
         let at = entries.first()?.1.at;
         Some((clip.clone(), at.line()?))
@@ -1256,6 +1274,7 @@ fn assemble<'a>(
     let clip_lines = data.iter().filter_map(first).collect();
     Some(Built {
         hints,
+        parts,
         clip_lines,
         legs: legs(c.legs, &c.presets, leg_scale),
         chains: c
