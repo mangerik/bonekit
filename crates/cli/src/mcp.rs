@@ -563,7 +563,7 @@ fn tools() -> Value {
         ),
         tool(
             "check",
-            "Finds every mistake in both files, with its line and what would be right, and hints about oversights. Writes nothing.",
+            "Finds every mistake in both files, with its line and what would be right, and hints about oversights. Counts the shapes and colours of every part. Writes nothing.",
             json!({ "folder": folder }),
             &["folder"],
             reads.clone(),

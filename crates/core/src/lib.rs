@@ -18,8 +18,9 @@ use toml::de::DeTable;
 
 pub use clips::is_reserved;
 pub use new::{MASCOT, TEMPLATE, make_folder};
-pub use problem::Problem;
+pub use problem::{About, Problem};
 pub use rig::PartOnBones;
+pub use svg::Count;
 
 /// A finished character file and what went into it.
 pub struct Character {
@@ -64,6 +65,7 @@ pub fn compile_folder(folder: &Path) -> Result<Character, Vec<Problem>> {
         file: path.display().to_string(),
         line: None,
         text,
+        about: None,
     };
     let whole = folder
         .canonicalize()
@@ -95,6 +97,11 @@ pub fn drawings(drawing: &str) -> Option<std::collections::HashMap<String, Strin
     svg::sources(drawing)
 }
 
+/// How much is drawn in the whole drawing, and in each of these groups. None if the text cannot be read.
+pub fn count(drawing: &str, groups: &[&str]) -> Option<(Count, Vec<Count>)> {
+    svg::count(drawing, groups)
+}
+
 /// Compiles a character from the text of its two files, which need not be saved yet.
 pub fn compile_text(name: &str, data: &str, drawing: &str) -> Result<Character, Vec<Problem>> {
     let source = |name, text| Source { name, text };
@@ -116,6 +123,7 @@ fn compile(name: &str, data: Source, drawing: Source) -> Result<Character, Vec<P
             file: drawing.name.into(),
             line: Some(e.pos().row as usize),
             text: e.to_string(),
+            about: None,
         });
     });
     let (Ok(table), Ok(doc)) = (table, doc) else {

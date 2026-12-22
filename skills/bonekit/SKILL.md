@@ -20,7 +20,7 @@ A character is a folder with two text files that you write: `drawing.svg` holds 
 6. **What swings**: tail, ears, hair, cloth, as `[chains]`. Draw each straight, along its bones.
 7. **The movements.** All exist already. Look at every one and change what does not fit this body, then give `[idle]` and `[walk]` something of this character. Read `bonekit guide movement`.
 8. **The attack, and a clip of its own**: wind up, strike, hold, return. `bonekit look hero --clip attack --moments 12 -o attack.png`.
-9. **The last look**: count shapes and colours, at least 150 and 50, and add what is missing where the eye goes first. Then the whole sheet, and the face, `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. How a game uses it: `bonekit guide game`.
+9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add what is missing where the eye goes first. Then the whole sheet, and the face, `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. How a game uses it: `bonekit guide game`.
 
 Read a file again before you write to it, and change single lines: a person may have it open.
 

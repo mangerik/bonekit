@@ -428,6 +428,8 @@ pub struct Built {
 /// A part of the body, as `[parts]` has it.
 pub struct PartOnBones {
     pub name: String,
+    /// The group of the drawing it shows.
+    pub art: String,
     pub bones: Vec<String>,
     /// It may leave the body.
     pub loose: bool,
@@ -1263,6 +1265,7 @@ fn assemble<'a>(
     let hints = hints(&c, data, &skins, source);
     let on_bones = |(name, p): &(String, PartData)| PartOnBones {
         name: name.clone(),
+        art: p.art.as_ref().unwrap_or(name).clone(),
         bones: p.bone.iter().chain(&p.bones).cloned().collect(),
         loose: p.loose,
     };

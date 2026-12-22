@@ -6,7 +6,7 @@ mod apart;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
-use bonekit_core::Problem;
+use bonekit_core::{About, Problem};
 use bonekit_play::{Character, Pose, Skin, Slot, in_the_air, run};
 
 use apart::{Apart, Moved};
@@ -38,11 +38,16 @@ pub fn find(
             .find(|(n, _)| *n == clip || *n == own);
         found.map(|(_, line)| *line)
     };
-    let mut add = |clip: &str, text: String| {
+    let mut add = |clip: &str, code, part: Vec<String>, text: String| {
         out.push(Problem {
             file: data.clone(),
             line: line(clip),
             text,
+            about: Some(About {
+                code,
+                clip: Some(clip.to_string()),
+                part,
+            }),
         });
     };
     let idle = c.clip("idle").expect("looked up when the file was read");
@@ -62,7 +67,8 @@ pub fn find(
         let name = &clip.name;
         let own = is_own(name);
         if own && is_still(c, i, &standing) {
-            add(name, format!("[clip.{name}]: nothing moves in it"));
+            let text = format!("[clip.{name}]: nothing moves in it");
+            add(name, "nothing-moves", vec![], text);
             continue;
         }
         let air = in_the_air(c, i);
@@ -85,14 +91,17 @@ pub fn find(
             let deep = (y - ground).round();
             add(
                 name,
+                "sinks-into-ground",
+                hung(built, bone),
                 format!(
                     "[{section}]: what hangs on {bone} sinks {deep} into the ground at {t:.2} s. See it with bonekit look --clip {name}"
                 ),
             );
         }
     }
-    for (clip, text) in apart.found() {
-        add(clip, format!("[{}]: {text}", section(clip)));
+    for (clip, parts, text) in apart.found() {
+        let text = format!("[{}]: {text}", section(clip));
+        add(clip, "comes-off", parts, text);
     }
     let file = folder.join("drawing.svg");
     out.extend(
@@ -100,9 +109,20 @@ pub fn find(
             file: file.display().to_string(),
             line: Some(line),
             text,
+            about: Some(About {
+                code: "copied-drawing",
+                clip: None,
+                part: vec![],
+            }),
         }),
     );
     out
+}
+
+/// The parts that hang on a bone, from back to front.
+fn hung(built: &bonekit_core::Character, bone: &String) -> Vec<String> {
+    let own = built.parts.iter().filter(|p| p.bones.contains(bone));
+    own.map(|p| p.name.clone()).collect()
 }
 
 /// Where the points of every skin are in a pose, or None for one that is hidden.

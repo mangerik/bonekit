@@ -21,7 +21,7 @@ How to use each feature is in the [guide](guide.md). Where the project is going 
 - **Connects to agents.** `bonekit mcp` is a server for the Model Context Protocol with five tools. It works in one project folder, without network. The official clients for the protocol of today and the one before it are tested with it.
 - **Clear mistakes.** A failed build names the file, the line and the part, bone or clip that is wrong. It says what would be right: the name that is near, or a line to copy. The old file stays. `bonekit check` only looks and writes nothing.
 - **Hints.** `bonekit check` also points at what can be built and still looks like an oversight: a limb deep in the ground, a part that comes off the body during a clip, a clip in which nothing moves, a part across its bones, large flat shapes, or paths of an example. [The list](guide.md#mistakes-and-hints).
-- **For programs too.** `--json` gives mistakes and hints of `check` and `build` as one object.
+- **For programs too.** `--json` gives mistakes and hints of `check` and `build` as one object. Every hint has a code, its clip and its parts, and the object counts the shapes and colours of the drawing and of each part.
 - **Quick.** One character takes 8 to 57 ms on a Mac with M2 Pro ([pengukuran.md](pengukuran.md), Indonesian).
 - **The same result everywhere.** The same source always gives the same file, byte for byte, on macOS, Linux and Windows. Tests hold every system to the same files.
 - **An open format.** [format.md](format.md) (Indonesian) describes the character file. Nothing in it is specific to Godot.

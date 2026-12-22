@@ -7,6 +7,19 @@ pub struct Problem {
     /// Counted from 1. None when the whole file is meant.
     pub line: Option<usize>,
     pub text: String,
+    /// For programs, with every hint. A mistake has none.
+    #[serde(flatten)]
+    pub about: Option<About>,
+}
+
+/// What a hint is about, so that no program has to read it out of the text.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct About {
+    /// The kind of hint. docs/guide.md lists them all, and one that stands there keeps its name.
+    pub code: &'static str,
+    pub clip: Option<String>,
+    /// The parts it speaks of, from back to front.
+    pub part: Vec<String>,
 }
 
 impl fmt::Display for Problem {
@@ -74,6 +87,21 @@ impl Log {
             file: at.source.name.to_string(),
             line: at.line(),
             text: text.into(),
+            about: None,
+        });
+    }
+
+    /// Something that looks like an oversight in the drawing of these parts.
+    pub fn hint(&mut self, at: At, code: &'static str, parts: &[&str], text: String) {
+        self.push(Problem {
+            file: at.source.name.to_string(),
+            line: at.line(),
+            text,
+            about: Some(About {
+                code,
+                clip: None,
+                part: parts.iter().map(|p| p.to_string()).collect(),
+            }),
         });
     }
 

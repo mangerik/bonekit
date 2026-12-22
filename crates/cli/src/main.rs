@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant, SystemTime};
 
-use bonekit_core::{Character, Problem};
+use bonekit_core::{Character, Count, Problem};
 use look::Order;
 
 const HELP: &str = "\
@@ -165,6 +165,41 @@ struct Report {
     problems: Vec<Problem>,
     /// Worth a look, and no reason to stop.
     hints: Vec<Problem>,
+    /// How much is drawn in each character that can be built.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    drawn: Vec<Drawn>,
+}
+
+#[derive(serde::Serialize)]
+struct Drawn {
+    folder: String,
+    /// Of the whole drawing, with the face, the effects and the dust.
+    #[serde(flatten)]
+    count: Count,
+    parts: Vec<DrawnPart>,
+}
+
+#[derive(serde::Serialize)]
+struct DrawnPart {
+    name: String,
+    #[serde(flatten)]
+    count: Count,
+}
+
+/// Counts the shapes and colours, as an agent would otherwise do with `grep`.
+fn drawn(folder: &Path, built: &Character) -> Option<Drawn> {
+    let drawing = std::fs::read_to_string(folder.join("drawing.svg")).ok()?;
+    let arts: Vec<&str> = built.parts.iter().map(|p| &p.art[..]).collect();
+    let (count, parts) = bonekit_core::count(&drawing, &arts)?;
+    let names = built.parts.iter().map(|p| p.name.clone());
+    Some(Drawn {
+        folder: folder.display().to_string(),
+        count,
+        parts: names
+            .zip(parts)
+            .map(|(name, count)| DrawnPart { name, count })
+            .collect(),
+    })
 }
 
 impl Report {
@@ -181,10 +216,12 @@ impl Report {
                     file: out.display().to_string(),
                     line: None,
                     text: format!("cannot be written: {e}"),
+                    about: None,
                 }),
             }
         }
         self.hints.extend(hints(folder, &built));
+        self.drawn.extend(drawn(folder, &built));
         self.ok = self.problems.is_empty();
     }
 

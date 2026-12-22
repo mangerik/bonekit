@@ -144,6 +144,29 @@ Program lain membaca isi yang sama dengan `--json`, untuk `check` dan `build`. Y
 }
 ```
 
+Setiap petunjuk juga menyebut tentang apa isinya, supaya program tidak perlu membacanya dari teks:
+
+```json
+{ "file": "hero/character.toml", "line": 52, "text": "[clip.lift]: what hangs on head (head) comes off …", "code": "comes-off", "clip": "lift", "part": ["head"] }
+```
+
+`clip` bernilai `null` bila tidak ada klip yang dimaksud. `part` berupa daftar, karena ada petunjuk tentang beberapa bagian, dan kosong bila tidak ada bagian yang dimaksud. `code` di tabel ini tidak akan berganti nama; yang baru bisa bertambah:
+
+| Kode | Yang ditunjuk |
+|---|---|
+| `sinks-into-ground` | Ada yang masuk jauh ke dalam tanah di sebuah klip |
+| `nothing-moves` | Tidak ada yang bergerak di klip buatan sendiri |
+| `comes-off` | Sebuah bagian terlepas dari tubuh di sebuah klip |
+| `across-bones` | Sebuah bagian digambar melintang terhadap tulangnya |
+| `beside-bones` | Tulang sebuah bagian terletak di samping gambarnya |
+| `joint-outside` | Sebuah sendi terletak jauh dari yang diputarnya |
+| `flat` | Bagian-bagian besar hanya berupa satu bentuk polos |
+| `copied-drawing` | Path sama dengan milik karakter contoh atau templat |
+
+Kesalahan tidak punya kode.
+
+`drawn` menyebut berapa banyak yang digambar di setiap karakter yang bisa dibangun: `folder`, `shapes` (bentuk) dan `colours` (warna) dari seluruh gambar, dan hal yang sama untuk setiap part di `[parts]` di dalam `parts`, menurut `name`. Bentuk adalah elemen yang menggambar, memotong, atau mengulang sesuatu, misalnya `<path>`, `<circle>`, dan `<use>`. Warna adalah nilai `fill`, `stroke`, dan `stop-color` yang berbeda. Sebuah part dihitung bersama semua yang dirujuknya, misalnya gradasi, jadi yang dipakai dua part terhitung di keduanya.
+
 Kode keluarnya 0 bila semuanya baik, juga bila ada petunjuk, 1 untuk kesalahan di karakter, dan 2 bila perintahnya sendiri salah.
 
 ### Melihat perubahan langsung

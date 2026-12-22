@@ -785,16 +785,34 @@ fn programs_get_one_object_with_everything_in_it() {
     let hint = &report["hints"][0];
     assert!(hint["file"].as_str().unwrap().ends_with("character.toml"));
     assert!(hint["line"].as_u64().unwrap() > 1 && hint["text"].is_string());
+    assert_eq!(hint["code"], "flat");
+    assert!(hint["clip"].is_null());
+    assert_eq!(hint["part"], serde_json::json!(["leg_near", "head"]));
+    // The six shapes of the template, each in one colour.
+    let drawn = &report["drawn"][0];
+    assert_eq!(drawn["folder"], template);
+    assert_eq!(
+        (&drawn["shapes"], &drawn["colours"]),
+        (&6.into(), &6.into())
+    );
+    let head = serde_json::json!({ "name": "head", "shapes": 1, "colours": 1 });
+    assert!(
+        drawn["parts"].as_array().unwrap().contains(&head),
+        "{drawn}"
+    );
 
     let (code, report) = json(&["check", "--json", "no/such", &template]);
     assert_eq!((code, &report["ok"]), (Some(1), &false.into()));
     assert_eq!(report["problems"][0]["file"], "no/such");
     assert!(report["problems"][0]["line"].is_null() && report.get("built").is_none());
+    // A code is a promise, so mistakes have none yet.
+    assert!(report["problems"][0].get("code").is_none());
+    assert_eq!(report["drawn"].as_array().unwrap().len(), 1);
     assert_eq!(report["hints"].as_array().unwrap().len(), 1);
 }
 
-/// Copies a character, changes it, and gives the hints about it.
-fn hints(name: &str, id: &str, changes: &[(&str, &str, &str)]) -> Vec<String> {
+/// Copies a character and changes it.
+fn changed(name: &str, id: &str, changes: &[(&str, &str, &str)]) -> PathBuf {
     let folder = scratch(name);
     for file in ["character.toml", "drawing.svg"] {
         let mut text = fs::read_to_string(source(id).join(file)).unwrap();
@@ -804,6 +822,12 @@ fn hints(name: &str, id: &str, changes: &[(&str, &str, &str)]) -> Vec<String> {
         }
         fs::write(folder.join(file), text).unwrap();
     }
+    folder
+}
+
+/// Copies a character, changes it, and gives the hints about it.
+fn hints(name: &str, id: &str, changes: &[(&str, &str, &str)]) -> Vec<String> {
+    let folder = changed(name, id, changes);
     let (ok, text) = bonekit(&["check", folder.to_str().unwrap()]);
     assert!(ok, "{text}");
     let hints = text.lines().filter_map(|l| l.strip_prefix("hint: "));
@@ -958,6 +982,120 @@ fn a_drawing_that_is_an_example_is_recognised() {
             .iter()
             .any(|h| h.contains("All rights in him are reserved"))
     );
+}
+
+/// One change of the template for every kind of hint, with the code of the hint.
+const OVERSIGHTS: [(&str, &str, &str); 7] = [
+    (
+        "sinks-into-ground",
+        "[parts]",
+        "[hurt]\n\"hips.pos\" = [0, 260]\n[parts]",
+    ),
+    (
+        "nothing-moves",
+        "[parts]",
+        "[clip.nod]\nhead = 0.0\n[parts]",
+    ),
+    (
+        "comes-off",
+        "[parts]",
+        "[clip.lift]\nlength = 1.0\n\"head.pos\" = [[0.0, [0, 0]], [0.5, [0, -90]], [1.0, [0, 0]]]\n[parts]",
+    ),
+    (
+        "across-bones",
+        "tip = [50, 270], blend",
+        "tip = [300, 600], blend",
+    ),
+    (
+        "beside-bones",
+        "tip = [50, 270], blend",
+        "tip = [214, 130], blend",
+    ),
+    (
+        "joint-outside",
+        "hair1 = [\"head\", [132, 200]]",
+        "hair1 = [\"head\", [380, 60]]",
+    ),
+    ("flat", "[parts]", "[parts]"),
+];
+
+#[test]
+fn programs_get_the_code_the_clip_and_the_parts_of_a_hint() {
+    let guide = fs::read_to_string(source("").join("../docs/guide.md")).unwrap();
+    let mut codes = vec![];
+    for (code, from, to) in OVERSIGHTS {
+        let name = format!("code-{code}");
+        let folder = changed(&name, "_template", &[("character.toml", from, to)]);
+        let (_, report) = json(&["check", "--json", folder.to_str().unwrap()]);
+        let hints = report["hints"].as_array().unwrap();
+        codes.extend(
+            hints
+                .iter()
+                .map(|h| h["code"].as_str().unwrap().to_string()),
+        );
+        let hint = hints.iter().find(|h| h["code"] == code);
+        let hint = hint.unwrap_or_else(|| panic!("no {code}: {report}"));
+        let (clip, part) = match code {
+            "sinks-into-ground" => (Some("hurt"), &["body"][..]),
+            "nothing-moves" => (Some("nod"), &[][..]),
+            "comes-off" => (Some("lift"), &["head"][..]),
+            "flat" => (None, &["leg_near", "head"][..]),
+            _ => (None, &["hair"][..]),
+        };
+        assert_eq!(hint["clip"].as_str(), clip, "{hint}");
+        assert_eq!(hint["part"], serde_json::json!(part), "{hint}");
+    }
+    codes.sort_unstable();
+    codes.dedup();
+    assert!(codes.contains(&"copied-drawing".to_string()) && codes.len() == 8);
+    for code in codes {
+        assert!(
+            guide.contains(&format!("| `{code}` |")),
+            "{code} is not in the guide"
+        );
+    }
+}
+
+/// What people read is held in tests/check.txt, byte for byte. Written anew with BONEKIT_WRITE=1.
+#[test]
+fn what_check_says_to_people_stays_the_same() {
+    let mut now = String::new();
+    let mut add = |folder: &Path, name: &str| {
+        let (_, text) = bonekit(&["check", folder.to_str().unwrap()]);
+        now += &text
+            .replace('\\', "/")
+            .replace(&folder.display().to_string().replace('\\', "/"), name);
+    };
+    for id in [
+        "_mascot",
+        "_template",
+        "gupala",
+        "jalak",
+        "kirana",
+        "naga",
+        "oren",
+        "raka",
+    ] {
+        add(&source(id), id);
+    }
+    // Under another name it is a copy of an example.
+    for id in ["jalak", "raka"] {
+        let folder = changed(&format!("said-{id}"), id, &[]);
+        add(&folder, &format!("a copy of {id}"));
+    }
+    for (code, from, to) in OVERSIGHTS {
+        let name = format!("said-{code}");
+        let folder = changed(&name, "_template", &[("character.toml", from, to)]);
+        add(&folder, code);
+    }
+    let wrong = ("character.toml", "[parts]", "[walk]\nhesd = 1\n[parts]");
+    add(&changed("said-wrong", "_template", &[wrong]), "a mistake");
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/check.txt");
+    if std::env::var_os("BONEKIT_WRITE").is_some() {
+        return fs::write(file, now).unwrap();
+    }
+    let held = fs::read_to_string(file).unwrap().replace("\r\n", "\n");
+    assert!(now == held, "bonekit check speaks in another way:\n{now}");
 }
 
 /// They are the standard. A hint about one of them would be a false alarm.

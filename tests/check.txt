@@ -1,0 +1,42 @@
+_mascot is fine: 11 bones, 13512 triangles
+_template is fine: 19 bones, 7470 triangles
+hint: _template/character.toml:43: [parts] leg_near, head: one flat shape each. A shadow, a light and a pattern make them look finished
+gupala is fine: 26 bones, 82507 triangles
+jalak is fine: 17 bones, 16008 triangles
+kirana is fine: 35 bones, 47888 triangles
+naga is fine: 12 bones, 26303 triangles
+oren is fine: 36 bones, 53579 triangles
+raka is fine: 30 bones, 45523 triangles
+a copy of jalak is fine: 17 bones, 16008 triangles
+hint: a copy of jalak/drawing.svg:18: 33 of its paths are those of the example jalak, by mangerik, CC BY 4.0. Draw your own, or name where it comes from
+a copy of raka is fine: 30 bones, 45523 triangles
+hint: a copy of raka/drawing.svg:29: 139 of its paths are those of raka, an example. All rights in him are reserved, so you may not use it. Draw your own
+sinks-into-ground is fine: 19 bones, 7470 triangles
+hint: sinks-into-ground/character.toml:45: [parts] leg_near, head: one flat shape each. A shadow, a light and a pattern make them look finished
+hint: sinks-into-ground/character.toml:43: [hurt]: what hangs on hips sinks 114 into the ground at 0.05 s. See it with bonekit look --clip hurt
+hint: sinks-into-ground/drawing.svg:6: 5 of its paths are those of the template of bonekit new. Draw your own
+nothing-moves is fine: 19 bones, 7470 triangles
+hint: nothing-moves/character.toml:45: [parts] leg_near, head: one flat shape each. A shadow, a light and a pattern make them look finished
+hint: nothing-moves/character.toml:43: [clip.nod]: nothing moves in it
+hint: nothing-moves/drawing.svg:6: 5 of its paths are those of the template of bonekit new. Draw your own
+comes-off is fine: 19 bones, 7470 triangles
+hint: comes-off/character.toml:46: [parts] leg_near, head: one flat shape each. A shadow, a light and a pattern make them look finished
+hint: comes-off/character.toml:43: [clip.lift]: what hangs on head (head) comes off what hangs on chest, 48 apart at 0.50 s, and in the drawing they touch. See it with bonekit look --clip lift. If it is meant to fly off, write loose = true in its line of [parts]
+hint: comes-off/drawing.svg:6: 5 of its paths are those of the template of bonekit new. Draw your own
+across-bones is fine: 19 bones, 7470 triangles
+hint: across-bones/character.toml:45: [parts] hair: it is drawn across its bones, 115 wide and 58 along them. It tears when they bend. Turn the drawing, or the joints, so that it lies along them
+hint: across-bones/character.toml:43: [parts] leg_near, head: one flat shape each. A shadow, a light and a pattern make them look finished
+hint: across-bones/drawing.svg:6: 5 of its paths are those of the template of bonekit new. Draw your own
+beside-bones is fine: 19 bones, 7470 triangles
+hint: beside-bones/character.toml:45: [parts] hair: its bones and its tip lie beside the drawing, which covers 14 of their 108. Put the joints and the tip into it
+hint: beside-bones/character.toml:43: [parts] leg_near, head: one flat shape each. A shadow, a light and a pattern make them look finished
+hint: beside-bones/drawing.svg:6: 5 of its paths are those of the template of bonekit new. Draw your own
+joint-outside is fine: 19 bones, 7470 triangles
+hint: joint-outside/character.toml:17: [bones] hair1: the joint lies 269 away from what it turns (hair)
+hint: joint-outside/character.toml:43: [parts] leg_near, head: one flat shape each. A shadow, a light and a pattern make them look finished
+hint: joint-outside/drawing.svg:6: 5 of its paths are those of the template of bonekit new. Draw your own
+flat is fine: 19 bones, 7470 triangles
+hint: flat/character.toml:43: [parts] leg_near, head: one flat shape each. A shadow, a light and a pattern make them look finished
+hint: flat/drawing.svg:6: 5 of its paths are those of the template of bonekit new. Draw your own
+error: a mistake/character.toml:43: [walk] hesd: no such bone, chain, leg, part or face value; there is "head"
+1 problem(s), nothing was written

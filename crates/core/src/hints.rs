@@ -76,7 +76,7 @@ fn across(part: &Part, log: &mut Log) {
         let text = format!(
             "[parts] {name}: it is drawn across its bones, {over:.0} wide and {on:.0} along them. It tears when they bend. Turn the drawing, or the joints, so that it lies along them"
         );
-        log.add(part.at, text);
+        log.hint(part.at, "across-bones", &[name], text);
         return;
     }
     let covered = (reach[1][0].min(long) - reach[0][0].max(0.0)).max(0.0);
@@ -84,7 +84,7 @@ fn across(part: &Part, log: &mut Log) {
         let text = format!(
             "[parts] {name}: its bones and its tip lie beside the drawing, which covers {covered:.0} of their {long:.0}. Put the joints and the tip into it"
         );
-        log.add(part.at, text);
+        log.hint(part.at, "beside-bones", &[name], text);
     }
 }
 
@@ -109,7 +109,7 @@ fn outside(joint: &Joint, parts: &[Part], whole: Point, log: &mut Log) {
             joint.name,
             names.join(", ")
         );
-        log.add(joint.at, text);
+        log.hint(joint.at, "joint-outside", &names, text);
     }
 }
 
@@ -136,6 +136,6 @@ fn flat(parts: &[Part], whole: Point, section: At, log: &mut Log) {
             "[parts] {}: one flat shape each. A shadow, a light and a pattern make them look finished",
             names.join(", ")
         );
-        log.add(section, text);
+        log.hint(section, "flat", &names, text);
     }
 }

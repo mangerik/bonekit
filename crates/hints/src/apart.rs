@@ -137,20 +137,19 @@ impl<'c> Apart<'c> {
         }
     }
 
-    /// The clip and what is wrong in it.
-    pub fn found(&self) -> impl Iterator<Item = (&'c str, String)> {
+    /// The clip, the parts that come off, and what is wrong in words.
+    pub fn found(&self) -> impl Iterator<Item = (&'c str, Vec<String>, String)> {
         let c = self.c;
         self.joints.iter().filter_map(move |joint| {
             let (gap, clip, second) = joint.worst?;
             let clip = &c.clips[clip].name[..];
             let [bone, above] = [joint.bone, joint.above].map(|b| &c.file.head.bones[b].name);
-            let own = self.built.parts.iter().filter(|p| p.bones.contains(bone));
-            let own: Vec<&str> = own.map(|p| &p.name[..]).collect();
+            let own = crate::hung(self.built, bone);
             let text = format!(
                 "what hangs on {bone} ({}) comes off what hangs on {above}, {gap:.0} apart at {second:.2} s, and in the drawing they touch. See it with bonekit look --clip {clip}. If it is meant to fly off, write loose = true in its line of [parts]",
                 own.join(", ")
             );
-            Some((clip, text))
+            Some((clip, own, text))
         })
     }
 }

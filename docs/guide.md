@@ -132,6 +132,29 @@ Programs read the same with `--json`, for `check` and `build`. It prints one obj
 }
 ```
 
+Every hint also says what it is about, so that a program does not have to read it out of the text:
+
+```json
+{ "file": "hero/character.toml", "line": 52, "text": "[clip.lift]: what hangs on head (head) comes off …", "code": "comes-off", "clip": "lift", "part": ["head"] }
+```
+
+`clip` is `null` when no clip is meant. `part` is a list, because some hints are about several parts, and it is empty when no part is meant. A `code` in this table keeps its name; new ones may come:
+
+| Code | What it points at |
+|---|---|
+| `sinks-into-ground` | Something sinks deep into the ground in a clip |
+| `nothing-moves` | Nothing moves in a clip of your own |
+| `comes-off` | A part comes off the body in a clip |
+| `across-bones` | A part is drawn across its bones |
+| `beside-bones` | The bones of a part lie beside its drawing |
+| `joint-outside` | A joint lies far from what it turns |
+| `flat` | Large parts are one flat shape each |
+| `copied-drawing` | Paths are those of an example or of the template |
+
+Mistakes have no code.
+
+`drawn` says how much is drawn in each character that can be built: `folder`, `shapes` and `colours` of the whole drawing, and the same for every part of `[parts]` in `parts`, by `name`. Shapes are the elements that draw, cut or repeat something, such as `<path>`, `<circle>` and `<use>`. Colours are the different values of `fill`, `stroke` and `stop-color`. A part counts with everything it refers to, such as a gradient, so what two parts share counts in both.
+
 The exit code is 0 when everything is fine, also with hints, 1 for mistakes in a character, and 2 when the command itself is wrong.
 
 ### Seeing changes at once

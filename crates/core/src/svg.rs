@@ -1,6 +1,6 @@
 //! Reads the drawing: a group or a shape with the name of a part is that part, made of filled areas with a paint.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::f64::consts::{PI, TAU};
 use std::rc::Rc;
 
@@ -11,7 +11,7 @@ use i_overlay::float::single::SingleFloatOverlay;
 use kurbo::{Affine, BezPath, Cap, Join, PathEl, Rect, Shape as _, Stroke};
 use roxmltree::{Document, Node};
 use simplecss::{AttributeOperator, DeclarationTokenizer, PseudoClass, StyleSheet};
-use svgtypes::LengthUnit;
+use svgtypes::{Color, LengthUnit};
 
 use crate::problem::{At, Log, Source};
 
@@ -179,6 +179,51 @@ pub fn parse(text: &str) -> Result<Document<'_>, roxmltree::Error> {
     Document::parse_with_options(text, options)
 }
 
+/// How much is drawn.
+#[derive(Debug, PartialEq, serde::Serialize)]
+pub struct Count {
+    /// Elements that draw, cut or repeat something: paths, circles and so on, and `<use>`.
+    pub shapes: usize,
+    /// Different colours, those of gradients too.
+    pub colours: usize,
+}
+
+/// See `count` in lib.rs. A group counts with everything it refers to, such as a gradient.
+pub fn count(text: &str, groups: &[&str]) -> Option<(Count, Vec<Count>)> {
+    let doc = parse(text).ok()?;
+    let drawing = Drawing::new(&doc, Source { name: "", text }, 1.0, &mut Log::default());
+    let of = |roots: Vec<Node>| {
+        let (mut seen, mut colours) = (HashSet::new(), HashSet::new());
+        let mut shapes = 0;
+        for el in roots.iter().flat_map(|r| r.descendants()) {
+            // What is referred to may lie inside as well.
+            if !el.is_element() || !seen.insert(el.id()) {
+                continue;
+            }
+            let kind = el.tag_name().name();
+            shapes += usize::from(kind == "use" || SHAPES.contains(&kind));
+            let named = ["fill", "stroke", "stop-color"];
+            let named = named.iter().filter_map(|n| drawing.property(el, n));
+            colours.extend(
+                named
+                    .filter_map(|c| c.parse::<Color>().ok())
+                    .filter(|c| c.alpha > 0)
+                    .map(|c| (c.red, c.green, c.blue)),
+            );
+        }
+        Count {
+            shapes,
+            colours: colours.len(),
+        }
+    };
+    let group = |name: &&str| match drawing.parts.get(name) {
+        Some(el) => of(drawing.reached(*el, text)),
+        None => of(vec![]),
+    };
+    let groups = groups.iter().map(group).collect();
+    Some((of(vec![doc.root_element()]), groups))
+}
+
 /// See `drawings` in lib.rs.
 pub fn sources(text: &str) -> Option<HashMap<String, String>> {
     let doc = parse(text).ok()?;
@@ -186,23 +231,9 @@ pub fn sources(text: &str) -> Option<HashMap<String, String>> {
     let sheets = doc.descendants().filter(|e| e.has_tag_name((SVG, "style")));
     let sheets: String = sheets.filter_map(|e| e.text()).collect();
     let source = |el: &Node| {
-        let mut out = sheets.clone();
-        let (mut open, mut seen) = (vec![*el], vec![]);
-        while let Some(el) = open.pop() {
-            let part = &text[el.range()];
-            out += part;
-            // "#name" in quotes or in url(...).
-            for piece in part.split('#').skip(1) {
-                let end = piece.find(['"', '\'', ')']).unwrap_or(0);
-                if let Some(other) = drawing.ids.get(&piece[..end])
-                    && !seen.contains(&other.id())
-                {
-                    seen.push(other.id());
-                    open.push(*other);
-                }
-            }
-        }
-        out
+        let reached = drawing.reached(*el, text);
+        let pieces = reached.iter().map(|el| &text[el.range()]);
+        sheets.clone() + &pieces.collect::<String>()
     };
     let parts = drawing.parts.iter();
     Some(
@@ -279,6 +310,25 @@ impl<'a> Drawing<'a> {
             log,
             out: vec![],
         }
+    }
+
+    /// An element and everything it refers to, such as a gradient.
+    fn reached(&self, el: Node<'a, 'a>, text: &str) -> Vec<Node<'a, 'a>> {
+        let (mut open, mut seen, mut out) = (vec![el], vec![], vec![]);
+        while let Some(el) = open.pop() {
+            out.push(el);
+            // "#name" in quotes or in url(...).
+            for piece in text[el.range()].split('#').skip(1) {
+                let end = piece.find(['"', '\'', ')']).unwrap_or(0);
+                if let Some(other) = self.ids.get(&piece[..end])
+                    && !seen.contains(&other.id())
+                {
+                    seen.push(other.id());
+                    open.push(*other);
+                }
+            }
+        }
+        out
     }
 
     /// What `style="..."` says about an element, or a `<style>` sheet, or else its own attribute.
@@ -983,7 +1033,7 @@ fn straight(to: Affine, from: kurbo::Point, end: kurbo::Point) -> (kurbo::Point,
 }
 
 pub fn color(text: &str) -> Option<Rgba> {
-    let c: svgtypes::Color = text.parse().ok()?;
+    let c: Color = text.parse().ok()?;
     Some([c.red, c.green, c.blue, c.alpha].map(|x| f64::from(x) / 255.0))
 }
 
@@ -1033,6 +1083,23 @@ mod tests {
 
     fn near(a: f64, b: f64) {
         assert!((a - b).abs() < b * 0.005, "{a} is not {b}");
+    }
+
+    #[test]
+    fn counts_shapes_and_colours() {
+        let text = r##"<svg xmlns="http://www.w3.org/2000/svg">
+            <style>.sea { fill: #0a0b0c }</style>
+            <linearGradient id="g"><stop stop-color="#112233"/><stop style="stop-color:#445566"/></linearGradient>
+            <g id="a" fill="red"><path id="s" d="M0 0h9v9z" fill="url(#g)"/><clipPath id="c"><use href="#s"/></clipPath>
+            <circle r="4" class="sea" clip-path="url(#c)" stroke="none"/></g>
+            <g id="b"><rect width="4" height="4" fill="#F00"/></g></svg>"##;
+        let count = |shapes, colours| Count { shapes, colours };
+        // The path is in the group and also what the clip refers to, and counts once.
+        let groups = vec![count(3, 4), count(1, 1), count(0, 0)];
+        assert_eq!(
+            super::count(text, &["a", "b", "no"]),
+            Some((count(4, 4), groups))
+        );
     }
 
     #[test]
