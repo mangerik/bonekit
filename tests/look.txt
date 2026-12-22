@@ -17,6 +17,7 @@ defeated 1.15: reaches 21 lower than standing
 get_up 0.38: reaches 3 lower than standing, foot ln 11 up
 block 0.06: 6 above the ground, foot ln 10 up
 stun 0.60: on the ground
+hint: characters/_template/character.toml:43: [parts] leg_near, head: one flat shape each. A shadow, a light and a pattern make them look finished
 
 [_mascot] 5e4954697357aafe
 _mascot. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 706.
@@ -26,6 +27,7 @@ wave 0.72: on the ground
 cheer 0.64: 60 above the ground
 nod 0.40: on the ground
 talk 0.80: on the ground
+check finds no mistakes and no hints
 
 [_mascot --clip cheer --moments 6 --joints] a76b93f05e8af5ed
 _mascot. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 706.
@@ -41,6 +43,7 @@ cheer 1.28: on the ground
   root [240, 700]  body [240, 655]  head [243, 445]  leaf_l1 [235, 195]  leaf_l2 [185, 128]  leaf_r1 [241, 195]  leaf_r2 [271, 126]  arm_l1 [187, 481]  arm_l2 [144, 433]  arm_r1 [298, 482]  arm_r2 [342, 435]
 cheer 1.60: on the ground
   root [240, 700]  body [240, 654]  head [242, 442]  leaf_l1 [222, 190]  leaf_l2 [186, 113]  leaf_r1 [228, 190]  leaf_r2 [274, 130]  arm_l1 [186, 477]  arm_l2 [163, 538]  arm_r1 [298, 479]  arm_r2 [319, 539]
+check finds no mistakes and no hints
 
 [oren] d95292da9f87b7b4
 oren. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 712.
@@ -61,6 +64,7 @@ defeated 1.20: reaches 51 lower than standing, hidden: claws leg_strike mouth, e
 get_up 0.38: reaches 31 lower than standing, foot ff 18 up, hidden: claws leg_strike mouth
 block 0.06: on the ground, foot fn 12 up, hidden: claws leg_strike mouth_ouch
 stun 0.60: on the ground, hidden: claws leg_strike mouth_ouch
+check finds no mistakes and no hints
 
 [kirana] 2b3e0bf6786ef198
 kirana. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 713.
@@ -86,6 +90,7 @@ attack2 0.16: reaches 18 lower than standing, hidden: staff_back mouth_ouch mout
 attack3 0.27: reaches 15 lower than standing, hidden: staff_back mouth_ouch mouth_weak
 wave 0.68: on the ground, hidden: staff mouth_ouch mouth_weak
 test 0.40: reaches 72 lower than standing, hidden: staff mouth_ouch mouth_weak
+check finds no mistakes and no hints
 
 [gupala] bd714652dbdf1ed5
 gupala. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 714.
@@ -107,6 +112,7 @@ get_up 0.48: reaches 22 lower than standing, hidden: bara mulut mulut_raung mulu
 block 0.09: 11 above the ground, foot ln 10 up, hidden: bara mulut_raung mulut_sakit mulut_lemas
 stun 0.60: on the ground, hidden: bara mulut_raung mulut_sakit mulut_lemas
 raung 0.76: on the ground, hidden: mulut mulut_sakit mulut_lemas, effect gema
+check finds no mistakes and no hints
 
 [raka] 229e001dfd703cf5
 raka. Numbers are units of drawing.svg. The ground is at y = 695, and standing it reaches down to y = 699.
@@ -130,6 +136,7 @@ get_up 0.30: on the ground, foot lf 10 up, hidden: mouth_open mouth_grin eyes_ha
 block 0.06: 12 above the ground, foot ln 11 up, hidden: mouth_grit mouth_grin eyes_hurt eyes_happy
 stun 0.60: on the ground, hidden: mouth_grit mouth_grin eyes_hurt eyes_happy, effect daze
 menang 0.60: on the ground, hidden: mouth_open mouth_grit eyes_hurt near far
+check finds no mistakes and no hints
 
 [jalak] 4be9a418f4689015
 jalak. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 712.
@@ -151,6 +158,7 @@ get_up 0.32: on the ground
 block 0.06: on the ground
 stun 0.60: on the ground
 sing 0.64: on the ground
+check finds no mistakes and no hints
 
 [naga] aa1254bc92841376
 naga. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 716.
@@ -172,6 +180,7 @@ get_up 0.32: on the ground, hidden: flareA flareB flareC cinders tongue
 block 0.06: 3 above the ground, hidden: flareA flareB flareC cinders tongue
 stun 0.60: reaches 6 lower than standing, hidden: flareA flareB flareC cinders
 hiss 0.52: on the ground, hidden: flareA flareB flareC cinders tongue
+check finds no mistakes and no hints
 
 [kirana --clip attack --moments 12] af415ebf99ae252b
 kirana. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 713.
@@ -188,12 +197,39 @@ attack 0.45: reaches 8 lower than standing, foot ln 7 up, hidden: staff_back
 attack 0.51: on the ground, foot ln 17 up, hidden: staff_back
 attack 0.56: 4 above the ground, hidden: staff
 attack 0.62: on the ground, hidden: staff
+check finds no mistakes and no hints
+
+[kirana --clip walk,run,attack,defeated] 8736b981b316749f
+kirana. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 713.
+never in view: staff_far plaster_far
+walk 0.00: reaches 6 lower than standing, foot ln 22 up, hidden: staff mouth_ouch mouth_weak
+walk 0.53: 6 above the ground, foot ln 30 up, hidden: staff mouth_ouch mouth_weak
+walk 1.06: reaches 11 lower than standing, foot ln 9 up, hidden: staff mouth_ouch mouth_weak
+walk 1.58: on the ground, foot lf 25 up, hidden: staff mouth_ouch mouth_weak
+walk 2.11: on the ground, foot lf 26 up, hidden: staff mouth_ouch mouth_weak
+run 0.00: reaches 3 lower than standing, foot ln 8 up, foot lf 65 up, hidden: staff mouth_ouch mouth_weak
+run 0.40: reaches 14 lower than standing, foot ln 64 up, hidden: staff mouth_ouch mouth_weak
+run 0.80: 6 above the ground, foot ln 83 up, hidden: staff mouth_ouch mouth_weak
+run 1.20: on the ground, foot ln 25 up, foot lf 35 up, hidden: staff mouth_ouch mouth_weak
+run 1.60: on the ground, foot lf 82 up, hidden: staff mouth_ouch mouth_weak
+attack 0.00: on the ground, hidden: staff mouth_ouch mouth_weak
+attack 0.15: 19 above the ground, foot ln 38 up, hidden: staff_back mouth_ouch mouth_weak
+attack 0.31: reaches 12 lower than standing, hidden: staff_back mouth_ouch mouth_weak
+attack 0.46: reaches 7 lower than standing, foot ln 11 up, hidden: staff_back mouth_ouch mouth_weak
+attack 0.62: on the ground, hidden: staff mouth_ouch mouth_weak
+defeated 0.00: on the ground, hidden: staff mouth mouth_weak
+defeated 0.29: reaches 9 lower than standing, hidden: staff mouth mouth_weak
+defeated 0.57: reaches 25 lower than standing, hidden: staff mouth mouth_ouch
+defeated 0.86: reaches 26 lower than standing, hidden: staff mouth mouth_weak, effect dizzy
+defeated 1.15: reaches 26 lower than standing, hidden: staff mouth mouth_ouch, effect dizzy
+check finds no mistakes and no hints
 
 [kirana --clip walk --moments 1 --size 900 --joints] 673c7aa88ee53cb9
 kirana. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 713.
 never in view: staff_far staff plaster_far mouth_ouch mouth_weak
 walk 1.06: reaches 11 lower than standing, foot ln 9 up
   root [415, 700]  hips [427, 540]  chest [431, 485]  neck [456, 415]  head [463, 382]  pt1 [358, 190]  pt2 [320, 158]  pt3 [274, 133]  pt4 [222, 124]  tf1 [483, 136]  tf2 [471, 103]  rk1 [342, 250]  rk2 [311, 234]  rk3 [278, 227]  lk1 [371, 279]  lk2 [353, 320]  pack [376, 416]  lp1 [273, 418]  st1 [377, 531]  st2 [361, 559]  st3 [333, 575]  an_u [406, 431]  an_l [421, 486]  an_h [466, 494]  staff [488, 493]  af_u [485, 440]  af_l [444, 481]  af_h [429, 524]  staff_far [419, 542]  ln_u [408, 542]  ln_l [433, 606]  ln_f [383, 627]  lf_u [447, 536]  lf_l [488, 593]  lf_f [475, 644]
+check finds no mistakes and no hints
 
 [jalak --clip attack_air --moments 4 --left --joints] 64f12fed96b46f70
 jalak, facing left. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 712.
@@ -205,6 +241,7 @@ attack_air 0.31: in the air
   root [300, 700]  body [289, 599]  head [411, 493]  crest1 [446, 337]  crest2 [383, 325]  tail1 [210, 512]  tail2 [131, 485]  wing_n1 [324, 476]  wing_n2 [291, 404]  wing_f1 [437, 516]  wing_f2 [393, 447]  n_u [278, 601]  n_l [251, 629]  n_f [291, 651]  f_u [341, 621]  f_l [304, 640]  f_f [351, 647]
 attack_air 0.46: in the air
   root [300, 700]  body [290, 591]  head [349, 445]  crest1 [348, 275]  crest2 [307, 234]  tail1 [187, 530]  tail2 [110, 523]  wing_n1 [268, 457]  wing_n2 [208, 516]  wing_f1 [381, 459]  wing_f2 [325, 522]  n_u [281, 597]  n_l [255, 625]  n_f [292, 647]  f_u [343, 596]  f_l [314, 623]  f_f [352, 643]
+check finds no mistakes and no hints
 
 [tests/films/square-h264.mp4 --moments 12] baa820fde5694cf7
 tests/films/square-h264.mp4: a film of 1.00 s with 24 pictures of 96 x 64, in H.264.

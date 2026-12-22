@@ -382,6 +382,14 @@ fn a_character_is_made_with_the_five_tools_alone() {
             (&json!("image"), &json!("image/png"))
         );
         assert!(picture["data"].as_str().unwrap().starts_with("iVBORw0KGgo"));
+        let (ok, text, _) = talk.call(
+            "look",
+            json!({ "folder": folder, "clip": "walk, run", "moments": 2 }),
+        );
+        assert!(
+            ok && text.contains("walk 0.") && text.contains("run 0."),
+            "{text}"
+        );
         let (ok, text, _) = talk.call("look", json!({ "folder": folder, "clip": "jog" }));
         assert!(
             !ok && text.contains("there is no clip \"jog\", only idle"),

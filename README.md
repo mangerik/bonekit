@@ -145,6 +145,7 @@ An agent can draw a character and give it its movements. Everything it has to kn
 | `bonekit guide` | How a good character is made, step by step. `bonekit guide drawing` and four more topics have the details |
 | `bonekit check hero` | Every mistake with its file, its line and what would be right, and hints about oversights. With `--json` as one object |
 | `bonekit look hero -o hero.png` | Every movement as a picture, and the same in words |
+| `bonekit look hero --clip walk,run -o moves.png` | Up to four movements moment by moment on one sheet, and what `check` still hints at |
 | `bonekit look jump.mp4 -o film.png` | Moments of your film with their seconds, to imitate a movement |
 
 Agents that speak the Model Context Protocol (MCP) can also be connected, so that they find all of this by themselves and see the pictures at once. In the folder of your project, with [the program](#1-get-the-program) in your `PATH`:

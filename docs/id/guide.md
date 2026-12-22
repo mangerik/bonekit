@@ -178,11 +178,12 @@ Pratinjau ini bagian dari addon, jadi bisa dipakai di proyek game mana pun. Untu
 
 ### Melihat hasilnya
 
-`bonekit look` melukis karakter seperti di dalam game: rambut berayun, kaki berpijak, tebasan muncul. Ia tidak memerlukan Godot, jendela, atau kartu grafis, dan selesai dalam kurang dari setengah detik. Gambarnya dijaga sama dengan gambar Godot oleh pemeriksaan otomatis.
+`bonekit look` melukis karakter seperti di dalam game: rambut berayun, kaki berpijak, tebasan muncul. Ia tidak memerlukan Godot, jendela, atau kartu grafis, dan selesai dalam paling lama setengah detik. Gambarnya dijaga sama dengan gambar Godot oleh pemeriksaan otomatis.
 
 ```sh
 bonekit look hero -o hero.png                                              # seperti digambar, dan setiap klip sekali
 bonekit look hero --clip attack --moments 12 -o attack.png                 # satu klip dari awal sampai akhir
+bonekit look hero --clip walk,run,attack -o clips.png                      # beberapa klip, masing-masing satu baris
 bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # besar, dengan nama setiap sendi
 ```
 
@@ -190,15 +191,15 @@ bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # bes
 
 | | |
 |---|---|
-| `--clip` | Klip yang ditampilkan, saat demi saat. Tanpa ini, setiap klip menampilkan saat yang paling jelas, misalnya ketika pukulan mengenai |
-| `--moments` | Banyaknya saat dari klip itu, 8 bila tidak ditulis dan paling banyak 50. Dengan 1, yang tampil adalah saat yang paling jelas |
+| `--clip` | Klip yang ditampilkan, saat demi saat, atau sampai empat klip yang dipisahkan koma. Setiap klip lalu mendapat barisnya sendiri. Tanpa ini, setiap klip menampilkan saat yang paling jelas, misalnya ketika pukulan mengenai |
+| `--moments` | Banyaknya saat dari klip itu, 8 bila tidak ditulis dan paling banyak 50. Dengan 1, yang tampil adalah saat yang paling jelas. Untuk beberapa klip masing-masing 5, atau kurang |
 | `--size` | Piksel setiap saat, 320 bila tidak ditulis, dari 100 sampai 1000 |
 | `--joints` | Titik bernama di setiap sendi, dan penggaris dalam satuan `drawing.svg` |
 | `--left` | Karakter menghadap kiri |
 
-Nama klip dan detiknya tertulis di atas setiap saat, dan semua saat dalam satu gambar memakai skala yang sama. Garis tipis adalah tanah.
+Nama klip dan detiknya tertulis di atas setiap saat, dan semua saat dari satu klip memakai skala yang sama. Garis tipis adalah tanah. Lembar berisi beberapa klip paling besar 1.600 piksel di setiap sisi, karena kebanyakan agent melihat gambar yang lebih besar dalam keadaan diperkecil. Yang tidak muat ditolak, dan pesannya menyebut yang muat.
 
-Isi gambarnya juga disebut dengan kata-kata: apakah karakter berdiri di tanah atau menembusnya, kaki mana yang terangkat dan seberapa tinggi, bagian mana yang tersembunyi, dan efek mana yang tampil. Dengan `--joints` ditambah letak setiap sendi dalam satuan `drawing.svg`, yang membantu menempatkan tebasan atau area pukulan. Tanpa `-o`, yang keluar hanya kata-katanya.
+Isi gambarnya juga disebut dengan kata-kata: apakah karakter berdiri di tanah atau menembusnya, kaki mana yang terangkat dan seberapa tinggi, bagian mana yang tersembunyi, dan efek mana yang tampil. Dengan `--joints` ditambah letak setiap sendi dalam satuan `drawing.svg`, yang membantu menempatkan tebasan atau area pukulan. Tanpa `-o`, yang keluar hanya kata-katanya. Di akhirnya ada [petunjuk](#kesalahan-dan-petunjuk) dari `bonekit check`. `bonekit look --help` menyebut semuanya.
 
 ### Melihat film
 

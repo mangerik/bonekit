@@ -26,8 +26,8 @@ Turns a character folder (drawing.svg and character.toml) into one character fil
       --json                               for build and check: one object with ok, problems and hints, for programs
   bonekit look <folder> [-o <picture.png>]
                                            paints the character as drawn and every clip once, and says in words what it
-                                           shows. Without -o only the words
-      --clip <name>                        this clip instead, moment by moment from beginning to end
+                                           shows, with the hints of check. Without -o only the words. --help says more
+      --clip <name>[,<name>...]            this clip instead, moment by moment from beginning to end, or up to 4
       --moments <number>                   of the clip, 8 without it; 1 shows the moment that tells most
       --size <px>                          of each moment, 320 without it, at most 1000
       --joints                             names every joint, and adds a ruler in the units of the drawing
@@ -69,6 +69,10 @@ fn main() -> ExitCode {
             new(Path::new(folder), true)
         }
         ["check", ref folders @ ..] if are_folders(folders) => each(folders, check),
+        ["look", ref rest @ ..] if rest.iter().any(|w| ["--help", "-h"].contains(w)) => {
+            println!("{}", look::HELP);
+            ExitCode::SUCCESS
+        }
         ["look", ref rest @ ..] => match Order::read(rest) {
             Ok(order) => look(&order),
             Err(text) => wrong(&text),
@@ -244,6 +248,19 @@ fn player(built: &Character) -> bonekit_play::Character {
     c.expect("the player reads what the compiler writes")
 }
 
+/// The picture and its words, and below them what `bonekit check` would say.
+fn looked(order: &Order, built: &Character) -> Result<look::Seen, String> {
+    let mut seen = look::look(&player(built), built.origin, order)?;
+    let hints = hints(order.folder, built);
+    for hint in &hints {
+        seen.words += &format!("hint: {hint}\n");
+    }
+    if hints.is_empty() {
+        seen.words += "check finds no mistakes and no hints\n";
+    }
+    Ok(seen)
+}
+
 fn hints(folder: &Path, built: &Character) -> Vec<Problem> {
     let drawing = std::fs::read_to_string(folder.join("drawing.svg")).unwrap_or_default();
     bonekit_hints::find(folder, &drawing, built, &player(built))
@@ -316,7 +333,7 @@ fn look(order: &Order) -> ExitCode {
     let Some(built) = compile_or_tell(order.folder) else {
         return ExitCode::FAILURE;
     };
-    let seen = match look::look(&player(&built), built.origin, order) {
+    let seen = match looked(order, &built) {
         Ok(seen) => seen,
         Err(text) => return wrong(&text),
     };

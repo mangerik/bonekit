@@ -11,8 +11,8 @@ use std::process::ExitCode;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use crate::look::{self, Order};
-use crate::{Report, bytes, compile, film, guide, player};
+use crate::look::Order;
+use crate::{Report, bytes, compile, film, guide, looked};
 
 /// Has no handshake: every request says which revision it speaks.
 const MODERN: &str = "2026-07-28";
@@ -423,7 +423,7 @@ impl Server {
             let all = lines.collect::<String>();
             all.trim_end_matches("\nerror: ").to_string()
         })?;
-        let seen = look::look(&player(&built), built.origin, &order)?;
+        let seen = looked(&order, &built)?;
         Ok(shown(&seen.words, &seen.png.unwrap_or_default()))
     }
 
@@ -570,11 +570,11 @@ fn tools() -> Value {
         ),
         tool(
             "look",
-            "Shows the character as a game draws it, as a picture and in words. Without clip: as drawn, and every clip once. With clip: that one moment by moment. The folder \"examples\" shows the finish that is expected. With an .mp4 or .mov film of the project instead of the folder: moments of the film with their seconds, to imitate a movement.",
+            "Shows the character as a game draws it, as a picture and in words. Without clip: as drawn, and every clip once. With clip: that one moment by moment, or up to four clips on one sheet, each in its row. The words end with the hints of check. The folder \"examples\" shows the finish that is expected. With an .mp4 or .mov film of the project instead of the folder: moments of the film with their seconds, to imitate a movement.",
             json!({
                 "folder": { "type": "string", "description": "Folder of the character, or the file of a film, as a path inside the project" },
-                "clip": { "type": "string", "description": "Name of a clip, such as walk or attack" },
-                "moments": { "type": "integer", "minimum": 1, "maximum": 50, "description": "How many moments of the clip or film, 8 without it. Of a clip, 1 shows the most telling one" },
+                "clip": { "type": "string", "description": "Name of a clip, such as attack, or up to four, such as walk,run,attack" },
+                "moments": { "type": "integer", "minimum": 1, "maximum": 50, "description": "How many moments of the clip or film, 8 without it. Of a clip, 1 shows the most telling one. Of several clips 5 each, and no more" },
                 "size": { "type": "integer", "minimum": 100, "maximum": 1000, "description": "Px of each moment, 320 without it. 900 with moments 1 to judge the face" },
                 "from": { "type": "number", "minimum": 0, "description": "Second at which the moments of a film begin" },
                 "to": { "type": "number", "minimum": 0, "description": "Second at which they end, at most 10 later" },

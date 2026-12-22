@@ -164,6 +164,7 @@ Agent bisa menggambar karakter dan membuat gerakannya. Semua yang perlu ia ketah
 | `bonekit guide` | Cara membuat karakter yang bagus, langkah demi langkah. Rinciannya ada di `bonekit guide drawing` dan empat topik lain. Isinya berbahasa Inggris |
 | `bonekit check hero` | Setiap kesalahan dengan file, baris, dan apa yang benar, serta petunjuk tentang kelalaian. Dengan `--json` sebagai satu objek |
 | `bonekit look hero -o hero.png` | Setiap gerakan sebagai gambar, dan isinya dengan kata-kata |
+| `bonekit look hero --clip walk,run -o moves.png` | Sampai empat gerakan saat demi saat di satu lembar, dan petunjuk `check` yang masih tersisa |
 | `bonekit look jump.mp4 -o film.png` | Beberapa saat dari film Anda beserta detiknya, untuk meniru gerakan |
 
 Agent yang mengenal Model Context Protocol (MCP) juga bisa disambungkan, sehingga ia menemukan semua ini sendiri dan langsung melihat gambarnya. Di folder proyek Anda, dengan [programnya](#1-ambil-programnya) di `PATH`:

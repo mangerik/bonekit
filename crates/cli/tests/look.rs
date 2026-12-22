@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// What is asked for, after `bonekit look characters/`, or after `bonekit look ` for a film.
-const LOOKS: [&str; 14] = [
+const LOOKS: [&str; 15] = [
     "_template",
     "_mascot",
     "_mascot --clip cheer --moments 6 --joints",
@@ -20,6 +20,7 @@ const LOOKS: [&str; 14] = [
     "jalak",
     "naga",
     "kirana --clip attack --moments 12",
+    "kirana --clip walk,run,attack,defeated",
     "kirana --clip walk --moments 1 --size 900 --joints",
     "jalak --clip attack_air --moments 4 --left --joints",
     "tests/films/square-h264.mp4 --moments 12",
@@ -95,9 +96,67 @@ fn without_a_picture_it_says_the_same_and_writes_nothing() {
     assert!(out.exists() && both.starts_with(&text) && !text.contains("painted"));
 }
 
+/// Width and height, as the first lines of a PNG say them.
+fn size(png: &Path) -> [u32; 2] {
+    let bytes = std::fs::read(png).unwrap();
+    [16, 20].map(|at| u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap()))
+}
+
+#[test]
+fn several_clips_stand_on_one_sheet_that_is_not_shrunk() {
+    let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("clips.png");
+    let place = out.to_str().unwrap();
+    for (options, wanted) in [
+        ("--clip walk,run,attack,defeated", [1600, 1280]),
+        ("--clip walk --clip run --moments 3", [960, 640]),
+        ("--clip walk,run --size 800", [1600, 1600]),
+        // The same clip twice is one clip, which has its eight moments.
+        ("--clip walk,walk", [1280, 640]),
+    ] {
+        let words = ["characters/_template"].into_iter();
+        let words: Vec<&str> = words
+            .chain(options.split(' '))
+            .chain(["-o", place])
+            .collect();
+        let (code, _, errors) = look(&words);
+        assert_eq!(code, Some(0), "{options}: {errors}");
+        assert_eq!(size(&out), wanted, "{options}");
+    }
+}
+
+#[test]
+fn the_words_end_with_what_check_says() {
+    let (_, text, _) = look(&["characters/_template", "--clip", "idle"]);
+    let check = Command::new(env!("CARGO_BIN_EXE_bonekit"))
+        .current_dir(root())
+        .args(["check", "characters/_template"])
+        .output()
+        .unwrap();
+    let check = String::from_utf8(check.stdout).unwrap();
+    let hints = |text: &str| -> Vec<String> {
+        let hints = text.lines().filter(|l| l.starts_with("hint: "));
+        hints.map(String::from).collect()
+    };
+    assert_eq!(hints(&text), hints(&check));
+    assert!(!hints(&text).is_empty() || text.ends_with("no mistakes and no hints\n"));
+    let (_, text, _) = look(&["characters/oren", "--clip", "idle"]);
+    assert!(text.ends_with("check finds no mistakes and no hints\n"));
+}
+
+#[test]
+fn help_names_every_option() {
+    for ask in [&["--help"][..], &["-h"], &["characters/oren", "--help"]] {
+        let (code, text, _) = look(ask);
+        assert_eq!(code, Some(0));
+        for option in "-o --clip --moments --size --joints --left --from --to".split(' ') {
+            assert!(text.contains(&format!("{option} ")), "{option}");
+        }
+    }
+}
+
 #[test]
 fn wrong_use_is_explained() {
-    let cases: [(&[&str], &str); 15] = [
+    let cases: [(&[&str], &str); 20] = [
         (&[], "look needs the folder of a character, or a film"),
         (
             &["characters/oren", "characters/naga"],
@@ -114,6 +173,32 @@ fn wrong_use_is_explained() {
         (
             &["characters/oren", "--clip", "jog"],
             "there is no clip \"jog\", only idle, walk,",
+        ),
+        (
+            &["characters/oren", "--clip", "walk,jog"],
+            "there is no clip \"jog\"",
+        ),
+        (
+            &["characters/oren", "--clip", "walk,,run"],
+            "--clip needs names, such as walk or walk,run",
+        ),
+        (
+            &["characters/oren", "--clip", "idle,walk,run,rise,fall"],
+            "5 clips are too many for one sheet at --size 320, which has room for 4",
+        ),
+        (
+            &[
+                "characters/oren",
+                "--clip",
+                "walk,run,rise",
+                "--size",
+                "600",
+            ],
+            "3 clips are too many for one sheet at --size 600, which has room for 2",
+        ),
+        (
+            &["characters/oren", "--clip", "walk,run", "--moments", "6"],
+            "at most 5 moments each",
         ),
         (
             &["characters/oren", "--moments", "4"],

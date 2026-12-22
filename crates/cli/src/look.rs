@@ -17,13 +17,46 @@ const RULER: [u8; 4] = [0xd8, 0xdf, 0xe5, 255];
 const USUAL_SIZE: usize = 320;
 const WIDEST: usize = 1600;
 const MOST_MOMENTS: usize = 50;
+/// On one sheet, each in a row of its own. A sheet that is larger than `WIDEST` is shrunk by most models, and what was
+/// to be seen in it is gone.
+const MOST_CLIPS: usize = 4;
+
+pub const HELP: &str = "\
+bonekit look <folder of a character> [-o <picture.png>] [options]
+
+Paints the character as a game shows it, and says in words what the picture shows. Below the words stand the hints of
+bonekit check, so there is no need to run that as well. Without -o only the words.
+
+  bonekit look hero -o hero.png                             as drawn, and every clip once
+  bonekit look hero --clip walk,run,attack -o clips.png     these clips, at most 4, each in a row from beginning to end
+  bonekit look hero --clip attack --moments 12 -o hit.png   one clip, closer in time
+  bonekit look hero --clip idle --moments 1 --size 900 -o face.png
+                                                            one moment large, to judge the face
+
+  --clip <name>[,<name>...]   these clips and not the whole sheet
+  --moments <number>          of each clip: 8 without it, at most 50; 1 shows the moment that tells most. Of several
+                              clips 5 without it, and at most as many as fit into 1600 px
+  --size <px>                 of each moment, 320 without it, from 100 to 1000
+  --joints                    names every joint, and adds a ruler in the units of the drawing
+  --left                      facing left
+
+bonekit look <film.mp4 or .mov> [-o <picture.png>] [--moments <number>] [--size <px>]
+
+Paints moments of a film with their seconds, to imitate its movement.
+
+  --from <second>  --to <second>   this part of the film, at most 10 s
+
+bonekit look examples -o <picture.png>
+
+Five finished characters, to see the finish that is expected.";
 
 /// What is asked for.
 pub struct Order<'a> {
     /// Of a character, or the file of a film.
     pub folder: &'a Path,
     pub out: Option<&'a Path>,
-    clip: Option<&'a str>,
+    /// None for the whole sheet.
+    clips: Vec<&'a str>,
     pub moments: usize,
     pub size: usize,
     /// Seconds of a film.
@@ -35,7 +68,7 @@ pub struct Order<'a> {
 
 impl<'a> Order<'a> {
     pub fn read(words: &[&'a str]) -> Result<Order<'a>, String> {
-        let (mut folder, mut out, mut clip) = (None, None, None);
+        let (mut folder, mut out, mut clips) = (None, None, vec![]);
         let (mut moments, mut size) = (None, USUAL_SIZE);
         let (mut joints, mut left) = (false, false);
         let (mut from, mut to) = (None, None);
@@ -54,7 +87,16 @@ impl<'a> Order<'a> {
             };
             match word {
                 "-o" | "--output" => out = Some(Path::new(value()?)),
-                "--clip" => clip = Some(value()?),
+                "--clip" => {
+                    for name in value()?.split(',').map(str::trim) {
+                        if name.is_empty() {
+                            return Err("--clip needs names, such as walk or walk,run".into());
+                        }
+                        if !clips.contains(&name) {
+                            clips.push(name);
+                        }
+                    }
+                }
                 "--moments" => moments = Some(number(value()?, 1, MOST_MOMENTS)?),
                 "--size" => size = number(value()?, 100, 1000)?,
                 "--from" => from = Some(second(value()?)?),
@@ -72,7 +114,7 @@ impl<'a> Order<'a> {
         let folder = folder.ok_or("look needs the folder of a character, or a film")?;
         if film::is_film(folder) {
             let others = [
-                ("--clip", clip.is_some()),
+                ("--clip", !clips.is_empty()),
                 ("--joints", joints),
                 ("--left", left),
             ];
@@ -85,14 +127,30 @@ impl<'a> Order<'a> {
             room(moments.unwrap_or(8), size)?;
         } else if from.or(to).is_some() {
             return Err("--from and --to are for a film, and not for a character".into());
-        } else if moments.is_some() && clip.is_none() {
+        } else if moments.is_some() && clips.is_empty() {
             return Err("--moments needs --clip, because without it every clip shows once".into());
         }
+        // One row for each clip, and as wide and as high as a model sees without shrinking it.
+        let fits = WIDEST / size;
+        let several = clips.len() > 1;
+        if clips.len() > MOST_CLIPS.min(fits) && several {
+            return Err(format!(
+                "{} clips are too many for one sheet at --size {size}, which has room for {}. Look at the others after it",
+                clips.len(),
+                MOST_CLIPS.min(fits)
+            ));
+        }
+        if several && moments.is_some_and(|n| n > fits) {
+            return Err(format!(
+                "of several clips at --size {size} at most {fits} moments each fit on one sheet. For more, look at one clip"
+            ));
+        }
+        let usual = if several { fits.min(5) } else { 8 };
         Ok(Order {
             folder,
             out,
-            clip,
-            moments: moments.unwrap_or(8),
+            clips,
+            moments: moments.unwrap_or(usual),
             size,
             from,
             to,
@@ -121,7 +179,7 @@ pub struct Seen {
 /// `origin` is the point of the drawing under the character.
 pub fn look(c: &Character, origin: [f64; 2], order: &Order) -> Result<Seen, String> {
     let mut shots = vec![];
-    if let Some(name) = order.clip {
+    for name in &order.clips {
         let clip = c.clip(name).ok_or_else(|| {
             let names: Vec<_> = c.clips.iter().map(|c| &c.name[..]).collect();
             format!("there is no clip \"{name}\", only {}", names.join(", "))
@@ -136,7 +194,8 @@ pub fn look(c: &Character, origin: [f64; 2], order: &Order) -> Result<Seen, Stri
             }
         };
         play(c, clip, &seconds, order.left, &mut shots);
-    } else {
+    }
+    if order.clips.is_empty() {
         // The drawing itself always faces right.
         if !order.left {
             let pose = c.drawn();
@@ -280,10 +339,23 @@ fn joints(c: &Character, shot: &Shot) -> Vec<Vec2> {
 
 fn sheet(c: &Character, origin: [f64; 2], order: &Order, shots: &[Shot]) -> Canvas {
     let size = order.size;
-    let [columns, rows] = grid(shots.len(), size);
+    // Of several clips each has its row, and is as large as it would be alone.
+    let row = if order.clips.len() > 1 {
+        order.moments
+    } else {
+        shots.len()
+    };
+    let [columns, rows] = match order.clips.len() {
+        0 | 1 => grid(shots.len(), size),
+        clips => [row, clips],
+    };
     let mut out = Canvas::new([size * columns, size * rows], PAPER);
-    let view = fit(shots, size, order.left);
+    let views: Vec<View> = shots
+        .chunks(row)
+        .map(|shots| fit(shots, size, order.left))
+        .collect();
     for (i, shot) in shots.iter().enumerate() {
+        let view = views[i / row];
         let mut one = Canvas::new([size; 2], PAPER);
         if order.joints {
             ruler(&mut one, origin, view);

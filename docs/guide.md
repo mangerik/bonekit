@@ -166,11 +166,12 @@ The preview belongs to the addon, so it works in any project. For one file only,
 
 ### Looking at it
 
-`bonekit look` paints the character as a game shows it: hair swings, feet stand, slashes appear. It needs no Godot, no window and no graphics card, and is done in less than half a second. Checks hold its pictures equal to those of Godot.
+`bonekit look` paints the character as a game shows it: hair swings, feet stand, slashes appear. It needs no Godot, no window and no graphics card, and is done in half a second or less. Checks hold its pictures equal to those of Godot.
 
 ```sh
 bonekit look hero -o hero.png                                              # as drawn, and every clip once
 bonekit look hero --clip attack --moments 12 -o attack.png                 # one clip from beginning to end
+bonekit look hero --clip walk,run,attack -o clips.png                      # several clips, each in its row
 bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # large, with the names of the joints
 ```
 
@@ -178,15 +179,15 @@ bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # lar
 
 | | |
 |---|---|
-| `--clip` | The clip to show, moment by moment. Without it every clip shows the moment that tells most, for example where a strike hits |
-| `--moments` | How many moments of the clip, 8 without it and at most 50. With 1 it is the moment that tells most |
+| `--clip` | The clip to show, moment by moment, or up to four with commas between them. Each then has a row of its own. Without it every clip shows the moment that tells most, for example where a strike hits |
+| `--moments` | How many moments of the clip, 8 without it and at most 50. With 1 it is the moment that tells most. Of several clips 5 each, or fewer |
 | `--size` | Px of each moment, 320 without it, from 100 to 1000 |
 | `--joints` | A pin with its name on every joint, and a ruler in the units of `drawing.svg` |
 | `--left` | The character faces left |
 
-Every moment has its clip and its second above it, and all moments of a picture have the same scale. The thin line is the ground.
+Every moment has its clip and its second above it, and all moments of a clip have the same scale. The thin line is the ground. A sheet of several clips stays within 1,600 px on each side, because most agents see a larger one shrunk; `bonekit look` refuses what does not fit and says what would.
 
-It also says in words what the picture shows: whether the character stands on the ground or reaches below it, which feet are lifted and how far, which parts are hidden, and which effects show. With `--joints` it adds the place of every joint in the units of `drawing.svg`, which helps to place a slash or a hit area. Without `-o` it says only the words.
+It also says in words what the picture shows: whether the character stands on the ground or reaches below it, which feet are lifted and how far, which parts are hidden, and which effects show. With `--joints` it adds the place of every joint in the units of `drawing.svg`, which helps to place a slash or a hit area. Without `-o` it says only the words. The [hints](#mistakes-and-hints) of `bonekit check` stand at the end. `bonekit look --help` lists everything.
 
 ### Looking at a film
 
