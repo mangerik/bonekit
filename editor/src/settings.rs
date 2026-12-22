@@ -2,6 +2,7 @@
 //! characters that were opened, how the window looks, and the agent.
 
 use std::collections::BTreeMap;
+use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -109,6 +110,29 @@ pub fn set_recent(recent: &[PathBuf]) {
     if let Some(file) = file("recent.txt") {
         // Nothing is lost when it cannot be remembered.
         let _ = bonekit_core::replace_file(&file, lines.collect::<String>().as_bytes());
+    }
+}
+
+/// The list of open characters belongs to one editor at a time, for as long as this lives.
+pub struct Holds(Option<File>);
+
+/// Gives nothing while another editor has the list. The system lets go of it for an editor that crashes.
+pub fn hold_tabs() -> Option<Holds> {
+    let file = folder().and_then(|folder| {
+        std::fs::create_dir_all(&folder).ok()?;
+        File::create(folder.join("tabs.lock")).ok()
+    });
+    match file.as_ref().map(File::try_lock) {
+        Some(Err(TryLockError::WouldBlock)) => None,
+        // Where nothing can be locked, each editor is the only one.
+        _ => Some(Holds(file)),
+    }
+}
+
+impl Drop for Holds {
+    fn drop(&mut self) {
+        // By name, because a program that starts at this moment may still have a copy of the open file.
+        let _ = self.0.as_ref().map(File::unlock);
     }
 }
 

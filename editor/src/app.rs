@@ -257,8 +257,8 @@ pub struct App {
     strip: Strip,
     /// It was started with the name of a character or a folder.
     asked: bool,
-    /// The open characters are written down for the next start.
-    remembers: bool,
+    /// The open characters are written down for the next start, unless another editor does that.
+    remembers: Option<settings::Holds>,
     leaving: Option<Leaving>,
     /// The answer was to close without saving.
     gone: bool,
@@ -297,7 +297,7 @@ impl App {
             count: 0,
             strip: Strip::default(),
             asked: path.is_some(),
-            remembers: false,
+            remembers: None,
             leaving: None,
             gone: false,
             earth: 0.339,
@@ -328,8 +328,13 @@ impl App {
     }
 
     /// Opens the characters again that were open when the editor ended, and writes down from now on which ones are.
-    /// What was asked for by name stays in view.
+    /// What was asked for by name stays in view. While another editor is open the list is that one's, so this one opens
+    /// nothing from it and writes nothing into it, also when the other one ends first.
     pub fn remember_tabs(&mut self, ctx: &egui::Context) {
+        self.remembers = settings::hold_tabs();
+        if self.remembers.is_none() {
+            return;
+        }
         let (open, mut view) = settings::tabs();
         if self.asked {
             view = self.document().map(|d| d.path.clone());
@@ -342,7 +347,6 @@ impl App {
         if let Some(at) = view.and_then(|path| self.place_of(&path)) {
             self.go_to(at, ctx);
         }
-        self.remembers = true;
         self.write_tabs();
     }
 
@@ -353,7 +357,7 @@ impl App {
     }
 
     fn write_tabs(&self) {
-        if self.remembers {
+        if self.remembers.is_some() {
             let path = |t: &'_ Tab| t.document.as_ref().map(|d| d.path.clone());
             let open: Vec<PathBuf> = self.tabs().filter_map(path).collect();
             let open: Vec<&Path> = open.iter().map(PathBuf::as_path).collect();
@@ -2023,7 +2027,8 @@ impl App {
         let unsent = which.iter().filter(|t| t.unsent()).map(|t| t.name());
         let unsent: Vec<&str> = unsent.collect();
         let mut save = false;
-        // It may have become done and saved while the question stood there.
+        // It may have become done and saved while the question stood there. Then nothing is lost any more, and what the
+        // person asked for is done without an answer. The owner wants it so.
         if !(unsaved.is_empty() && works.is_empty() && unsent.is_empty()) {
             let (title, text, answers) = before_leaving(&unsaved, &works, &unsent);
             let Some(answer) = ask(ui, window, &title, &text, answers) else {
@@ -2333,6 +2338,8 @@ impl eframe::App for App {
         for document in documents.filter(|_| !self.gone) {
             document.keep_changes();
         }
+        // Whoever starts the editor again while an agent still ends finds the list free.
+        self.remembers = None;
         // All of them hear it at once, or one that is slow to end would keep the next one waiting.
         for tab in [&mut self.tab].into_iter().chain(&mut self.others) {
             tab.chat.stop_agent();

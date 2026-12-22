@@ -303,6 +303,8 @@ Each tab keeps what is its own: what you have in hand, the moment, the history f
 
 Closing a tab with unsaved changes, with an agent at work or with a message that you have written and not sent asks first, and closing the window asks once for all of them. While a question stands there, nothing behind it takes a key or a dropped file, and Escape goes back. The next start opens the same characters again, without their history for undo; an earlier conversation is [in the list of the chat](#talking-with-your-agent).
 
+If you start the editor a second time while it is open, the second window begins with the start screen. Which characters are open is remembered for the first window only: what you open in the second one is not opened again at the next start, also when you close the second one last.
+
 | Keys | On a Mac | Elsewhere |
 |---|---|---|
 | Next and previous tab | Ctrl+Tab and Ctrl+Shift+Tab, or Cmd+Shift+] and Cmd+Shift+[ | Ctrl+Tab and Ctrl+Shift+Tab |

@@ -315,6 +315,8 @@ Setiap tab menyimpan miliknya sendiri: apa yang sedang Anda pegang, detiknya, ri
 
 Menutup tab yang belum disimpan, yang agentnya sedang bekerja, atau yang pesannya sudah ditulis tetapi belum dikirim bertanya dulu, dan menutup jendela bertanya satu kali untuk semuanya. Selama pertanyaan itu tampil, yang ada di belakangnya tidak menerima tombol atau file yang dijatuhkan, dan Escape membatalkannya. Saat editor dibuka lagi, karakter yang sama terbuka kembali, tanpa riwayat untuk membatalkan; percakapan sebelumnya ada [di daftar obrolan](#berbicara-dengan-agent-anda).
 
+Bila editor dijalankan sekali lagi saat masih terbuka, jendela kedua dimulai dari layar awal. Karakter yang terbuka hanya diingat untuk jendela pertama: yang Anda buka di jendela kedua tidak dibuka lagi saat editor dijalankan berikutnya, juga bila jendela kedua ditutup paling akhir.
+
 | Tombol | Di Mac | Di tempat lain |
 |---|---|---|
 | Tab berikutnya dan sebelumnya | Ctrl+Tab dan Ctrl+Shift+Tab, atau Cmd+Shift+] dan Cmd+Shift+[ | Ctrl+Tab dan Ctrl+Shift+Tab |

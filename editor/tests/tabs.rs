@@ -3,12 +3,11 @@
 mod kit;
 
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-#[cfg(target_os = "macos")]
-use eframe::egui::ViewportCommand;
 use eframe::egui::{Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, TouchPhase};
-use eframe::egui::{ViewportEvent, ViewportId, pos2, vec2};
+use eframe::egui::{ViewportCommand, ViewportEvent, ViewportId, pos2, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
 #[cfg(unix)]
 use kit::stand_in;
@@ -561,15 +560,104 @@ fn keys_go_from_tab_to_tab() {
     gone(&home);
 }
 
+/// Only one editor at a time has the list of open characters, and the tests of a program share it.
+static LIST: Mutex<()> = Mutex::new(());
+
+fn empty_list() -> MutexGuard<'static, ()> {
+    let alone = LIST.lock().unwrap_or_else(PoisonError::into_inner);
+    let _ = std::fs::remove_file(kit::settings().join("tabs.txt"));
+    alone
+}
+
+fn remember(window: &mut Window) {
+    let ctx = window.harness.ctx.clone();
+    window.harness.state_mut().remember_tabs(&ctx);
+    window.settle();
+}
+
+#[test]
+fn a_second_editor_leaves_the_tabs_of_the_first_alone() {
+    use eframe::App as _;
+    let _alone = empty_list();
+    let ids = ["kirana", "oren", "jalak", "naga"];
+    let home = home("tabs-second", &ids);
+    let list = || std::fs::read_to_string(kit::settings().join("tabs.txt")).unwrap();
+    let open_in = |w: &Window| w.harness.state().open_characters();
+    let mut first = open(&home, &["kirana", "oren"]);
+    remember(&mut first);
+    let before = list();
+    // It begins with the start screen, and what it opens and closes is not written down.
+    let mut second = Window::open(None);
+    remember(&mut second);
+    assert!(open_in(&second).is_empty());
+    drop_files(&mut second, &[&home.join("jalak")]);
+    second.settle();
+    assert_eq!(open_in(&second), ["jalak"]);
+    assert_eq!(list(), before);
+    // One that is asked for by name comes alone.
+    let mut named = Window::open(Some(home.join("naga")));
+    remember(&mut named);
+    assert_eq!(open_in(&named), ["naga"]);
+    drop(named);
+    assert_eq!(list(), before);
+    // The first one still writes.
+    first.press("Close oren");
+    let after = list();
+    assert!(after != before && after.contains("kirana") && !after.contains("oren"));
+    // It ends first, and the second one, which is closed last, takes nothing from its list.
+    first.harness.state_mut().on_exit();
+    drop(first);
+    drop_files(&mut second, &[&home.join("oren")]);
+    second.settle();
+    second.harness.state_mut().on_exit();
+    drop(second);
+    assert_eq!(list(), after);
+    let mut next = Window::open(None);
+    remember(&mut next);
+    assert_eq!(open_in(&next), ["kirana"]);
+    next.press("Close kirana");
+    drop(next);
+    gone(&home);
+}
+
+/// Nothing is lost any more, so what was asked for is done without an answer. The owner decided this on
+/// 22 December 2026.
+#[test]
+fn closes_by_itself_when_the_agent_ends_during_the_question() {
+    for whole in [false, true] {
+        let home = home(&format!("tabs-ends-{whole}"), &["kirana", "oren"]);
+        let mut window = open(&home, &["oren", "kirana"]);
+        tell(&mut window, "Grow");
+        wait_for(&mut window, "Claude Code is at work");
+        match whole {
+            true => ask_to_close_the_window(&mut window),
+            false => window.press("Close kirana"),
+        }
+        let question = "Claude Code is still at work";
+        assert!(said(&window, question));
+        order(&home, 1, "end");
+        let start = Instant::now();
+        let mut closes = false;
+        while said(&window, question) {
+            assert!(start.elapsed().as_secs() < 20, "the question stays");
+            std::thread::sleep(Duration::from_millis(10));
+            window.run(1);
+            let out = &window.harness.output().viewport_output[&ViewportId::ROOT];
+            closes |= out.commands.contains(&ViewportCommand::Close);
+        }
+        assert_eq!(closes, whole);
+        if !whole {
+            assert_eq!(window.harness.state().open_characters(), ["oren"]);
+        }
+        gone(&home);
+    }
+}
+
 #[test]
 fn opens_again_what_was_open() {
+    let _alone = empty_list();
     let home = home("tabs-again", &["kirana", "oren", "jalak"]);
     let mut window = open(&home, &["kirana", "oren", "jalak"]);
-    let remember = |w: &mut Window| {
-        let ctx = w.harness.ctx.clone();
-        w.harness.state_mut().remember_tabs(&ctx);
-        w.settle();
-    };
     remember(&mut window);
     window.press("oren");
     drop(window);
@@ -578,11 +666,13 @@ fn opens_again_what_was_open() {
     remember(&mut window);
     assert_eq!(window.harness.state().open_characters(), ["kirana", "oren"]);
     assert_eq!(name(&window).unwrap(), "oren");
+    drop(window);
     // One that is asked for by name stays in view.
     let mut window = Window::open(Some(home.join("kirana")));
     remember(&mut window);
     assert_eq!(window.harness.state().open_characters(), ["kirana", "oren"]);
     assert_eq!(name(&window).unwrap(), "kirana");
+    drop(window);
     // So does a folder of characters, which is the start screen.
     let mut window = Window::open(Some(home.clone()));
     remember(&mut window);
