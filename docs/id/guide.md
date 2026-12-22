@@ -380,7 +380,7 @@ Editor hanya mengubah angka yang Anda geser. Komentar, urutan, dan spasi di `cha
 
 ![Pukulan yang diubah oleh agent](../media/editor-chat.webp)
 
-Agent adalah program berisi AI yang bekerja untuk Anda, dengan akun Anda sendiri pada pembuatnya. Bila ada yang terpasang di komputer Anda, Anda bisa berbicara dengannya di sebelah kanan editor. Tombol terakhir di bilah atas menyembunyikan panel ini dan menampilkannya lagi. Katakan apa yang harus berubah, lalu tekan Enter. Ia membaca karakternya, mengubah kedua file, melihat hasilnya, dan Anda langsung melihat setiap langkah dan setiap perubahan. Shift+Enter membuat baris baru.
+Agent adalah program berisi AI yang bekerja untuk Anda, dengan akun Anda sendiri pada pembuatnya. Bila ada yang terpasang di komputer Anda, Anda bisa berbicara dengannya di sebelah kanan editor. Tombol terakhir di bilah atas menyembunyikan panel ini dan menampilkannya lagi. Katakan apa yang harus berubah, lalu tekan Enter. Untuk memulai, tekan salah satu saran di tengah, misalnya *A new move*: sebuah kalimat masuk ke kolom tulisan, dan bisa Anda ubah sebelum dikirim. Agent lalu membaca karakternya, mengubah kedua file, melihat hasilnya, dan Anda langsung melihat setiap langkah dan setiap perubahan. Shift+Enter membuat baris baru.
 
 **Yang dibutuhkan.** Bonekit tidak membawa agent, tidak memasangnya, dan tidak meminta kata sandi. Editor menemukan yang sudah ada:
 
@@ -388,9 +388,9 @@ Agent adalah program berisi AI yang bekerja untuk Anda, dengan akun Anda sendiri
 |---|---|
 | Claude Code, Codex | Masing-masing satu program lagi, karena keduanya tidak berbicara [Agent Client Protocol](https://agentclientprotocol.com) sendiri: `npm install -g @agentclientprotocol/claude-agent-acp` atau `npm install -g @agentclientprotocol/codex-acp`. Bila programnya belum ada, panelnya menampilkan baris itu dengan tombol untuk menyalinnya |
 | opencode, Gemini CLI, Antigravity, GitHub Copilot, Cursor, goose | Tidak ada lagi |
-| Agent lain yang berbicara protokol itu, versi 1 | *Choose a program* di [pengaturan](#pengaturan) atau di daftar pada nama di atas panel. Tulis baris untuk menjalankannya |
+| Agent lain yang berbicara protokol itu, versi 1 | *Choose a program* di [pengaturan](#pengaturan) atau di daftar pada nama agent di bawah kolom tulisan. Tulis baris untuk menjalankannya |
 
-Claude Code, opencode, dan Codex sudah dicoba. Yang lain dijalankan seperti kata daftar resmi protokolnya. Masuklah dulu ke akun agent Anda di terminal. Bila ada lebih dari satu, hubungkan agent Anda di [pengaturan](#pengaturan), atau tekan nama di atas panel dan pilihlah; editor mengingatnya.
+Claude Code, opencode, dan Codex sudah dicoba. Yang lain dijalankan seperti kata daftar resmi protokolnya. Masuklah dulu ke akun agent Anda di terminal. Bila ada lebih dari satu, hubungkan agent Anda di [pengaturan](#pengaturan), atau tekan nama di bawah kolom tulisan dan pilihlah; editor mengingatnya.
 
 | Di panel | |
 |---|---|
@@ -399,7 +399,10 @@ Claude Code, opencode, dan Codex sudah dicoba. Yang lain dijalankan seperti kata
 | *Changed in attack* | Yang berubah karena pesan Anda: di setiap lapisan nilai yang paling banyak bergeser, sebelum dan sesudahnya, dan apa yang baru. Bila beberapa klip berubah, klip dan lapisannya disebut. *Before* menampilkan karakter seperti sebelumnya, *Take back* mengembalikan kedua file, *Keep* menutup kartunya |
 | *Allow this?* | Agent mau melakukan sesuatu yang tidak boleh dilakukannya sendiri. *Show lines* menampilkan apa yang akan ditulisnya. Ia menunggu sampai Anda menjawab |
 | Tanda persegi | Menghentikan agent. Yang sudah diubahnya tetap ada, dan juga bisa dibatalkan |
-| Nama di atas | Agent lain, modelnya, dan aturan untuk perintah. Di sebelahnya ada percakapan-percakapan Anda sebelumnya tentang karakter ini, satu untuk setiap agent, dan obrolan baru |
+| Nama di bawah kolom tulisan | Agent lain, modelnya, dan ke mana kata-kata Anda pergi |
+| Perisai di sebelahnya | Apakah agent boleh meminta menjalankan perintah. Tanpa tanda tanya, setiap perintah ditolak. Tekan untuk ditanya setiap kali |
+| Di atas | Kata-kata yang memulai percakapannya dan biayanya, percakapan-percakapan Anda sebelumnya tentang karakter ini, satu untuk setiap agent, obrolan baru, dan silang yang menyembunyikan panelnya |
+| Panah bundar | Anda sudah menggulir ke atas. Panah ini membawa kembali ke yang terakhir dikatakan |
 
 ![Agent menggambar sebuah karakter: penunjuk di bagian, gerakan, tulang, dan kunci](../media/editor-at-work.webp)
 
@@ -435,7 +438,7 @@ Perubahan Anda yang belum disimpan ikut tersimpan saat Anda mengirim, karena age
 | Agent ingin | Editor |
 |---|---|
 | Memakai alat Bonekit, membaca di folder karakter, atau mengubah `drawing.svg` atau `character.toml` | Mengizinkan |
-| Mengubah sesuatu di luar folder, atau menjalankan perintah | Menolak, dan mengatakannya. Lewat nama di atas, Anda bisa memilih untuk ditanya setiap kali ada perintah |
+| Mengubah sesuatu di luar folder, atau menjalankan perintah | Menolak, dan mengatakannya. Lewat perisai di bawah kolom tulisan, Anda bisa memilih untuk ditanya setiap kali ada perintah |
 | Yang lain | Bertanya kepada Anda |
 
 Tidak semua agent bertanya sebelum melakukan sesuatu. Claude Code, opencode, dan Codex dijalankan sedemikian rupa sehingga mereka bertanya sebelum mengubah sesuatu dan tidak punya shell kecuali Anda mengizinkan perintah; tentang agent lain editor tidak mengetahuinya. Codex tetap tidak mendapat shell, karena ia tidak akan bertanya tentang setiap perintah, dan obrolannya mengatakan itu. Ia berjalan di komputer Anda dengan hak Anda, persis seperti di terminal. Aturan ini bukan pagar. Pengaturan agent yang ada di folder karakter diabaikan untuk Claude Code, opencode, dan Codex; untuk agent lain, periksalah dulu folder yang Anda dapat dari orang lain sebelum menjalankan agent di dalamnya.
@@ -444,7 +447,7 @@ Tidak semua agent bertanya sebelum melakukan sesuatu. Claude Code, opencode, dan
 
 **Di hari lain.** Saat karakter dibuka lagi, *Go on with the earlier conversation* membawa kembali yang pernah dikatakan, dan agent masih mengetahuinya. Tanda jam di atas panel memuat juga percakapan dengan agent Anda yang lain. Yang menyimpan obrolannya adalah agent, beserta gambar Anda; editor hanya mengingat obrolan mana milik karakter mana. Film tidak disimpan. Pesan baru tanpa menekannya memulai obrolan baru.
 
-**Model.** Sebagian agent menawarkan beberapa. Tekan nama di atas, lalu *Model*. Editor mengingat pilihan Anda untuk setiap agent. Untuk mengubah gerakan, model yang lebih kecil sering kali cukup.
+**Model.** Sebagian agent menawarkan beberapa. Tekan nama di bawah kolom tulisan, lalu *Model*. Editor mengingat pilihan Anda untuk setiap agent. Untuk mengubah gerakan, model yang lebih kecil sering kali cukup.
 
 ### Bekerja dengan agent lain
 

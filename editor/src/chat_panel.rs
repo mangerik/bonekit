@@ -2,11 +2,12 @@
 
 use std::sync::Arc;
 
+use eframe::egui::text::{CCursor, CCursorRange};
 use eframe::egui::text::{LayoutJob, TextWrapping};
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, FontSelection, Key, KeyboardShortcut, Label, Margin,
-    Modifiers, Rect, Role, ScrollArea, Sense, Shape, Stroke, StrokeKind, TextFormat, Ui, UiBuilder,
-    Vec2, WidgetInfo, pos2, vec2,
+    self, Align, Align2, Color32, CornerRadius, FontSelection, Key, KeyboardShortcut, Label,
+    Layout, Margin, Modifiers, Rect, Role, ScrollArea, Sense, Shape, Stroke, StrokeKind,
+    TextFormat, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
 use crate::agents::{MAKERS, Maker};
@@ -20,10 +21,14 @@ use crate::look::{
     RAISED, SIZE, SMALL, SOFT, TEXT, Weight,
 };
 
-const TITLE: f32 = 44.0;
+const HEAD: f32 = 44.0;
 /// Beside the chat, and between two things that were said.
 const RIM: f32 = 14.0;
 const GAP: f32 = 14.0;
+/// Beside the field. It is wider than what was said, so that a line in it is as long as one above.
+const NEAR: f32 = 8.0;
+/// How far a step stands in, behind its sign.
+const IN: f32 = 22.0;
 /// A line of what the agent says, of what stands in a bubble or a card, and of everything else.
 const SAID: f32 = 18.75;
 const HELD: f32 = 18.125;
@@ -64,6 +69,52 @@ enum Wish {
     Go(Go),
     /// Shows the lines of a change, or hides them.
     Lines(usize),
+    /// A sentence to begin with, for the field.
+    Begin(String),
+}
+
+/// Ways to begin that fit this character: a name, and the sentence that it puts into the field.
+fn beginnings(document: &Document) -> Vec<(&'static str, String)> {
+    let c = document.character.as_ref().map(|f| &f.character);
+    let has = |name: &str| c.is_some_and(|c| c.clips.iter().any(|clip| clip.name == name));
+    let mut out = vec![
+        (
+            "A new move",
+            "Add a new clip called bow: a slow bend forward, a short hold, and up again.".into(),
+        ),
+        (
+            "Change the drawing",
+            "Add a red scarf to the drawing, with two loose ends that swing when it moves.".into(),
+        ),
+    ];
+    if c.is_some_and(bonekit_play::Character::is_mascot) {
+        if has("wave") {
+            let says =
+                "Make the wave bigger: the arm goes higher, and the whole body leans into it.";
+            out.push(("A bigger wave", says.into()));
+        }
+    } else {
+        if has("attack") {
+            // The strikes of a chain are attack, attack2, attack3 and so on.
+            let next = (2..).find(|n| !has(&format!("attack{n}"))).unwrap_or(2);
+            let name = match next {
+                2 => "A second attack",
+                3 => "A third attack",
+                _ => "One more attack",
+            };
+            let says = format!(
+                "Add attack{next}, a strike that goes on from the one before it: quick, from the other side, and with its own hit area."
+            );
+            out.push((name, says));
+        }
+        if has("walk") {
+            let says = "Make the walk livelier: longer steps, and a little more bounce.";
+            out.push(("A livelier walk", says.into()));
+        }
+    }
+    let says = "Look at every clip and tell me what looks wrong. Do not change anything yet.";
+    out.push(("Look it over", says.into()));
+    out
 }
 
 /// Where the words go. Shown before the first message to each agent.
@@ -82,21 +133,23 @@ pub fn notice(agent: &str) -> [String; 2] {
 impl Chat {
     pub fn ui(&mut self, ui: &mut Ui, r: Rect, view: &View, document: &mut Document) -> Option<Go> {
         self.look();
-        let head = r.with_max_y(r.top() + TITLE);
+        let head = r.with_max_y(r.top() + HEAD);
         let p = ui.painter().with_clip_rect(r);
-        look::hair_across(&p, head.x_range(), head.bottom() - 1.0, LINE);
         let y = head.top() + 21.5;
-        let at = pos2(head.left() + RIM, y);
-        let end = look::text(&p, at, Align2::LEFT_CENTER, "Agent", BOLD, SIZE, BRIGHT);
-        let square = |right: f32| Rect::from_center_size(pos2(right - 14.0, y), vec2(28.0, 28.0));
-        self.who(ui, pos2(end.right() + 10.0, y), head.right() - 78.0);
-        let place = square(head.right() - 8.0);
+        let square = |n: f32| {
+            Rect::from_center_size(pos2(head.right() - 22.0 - 30.0 * n, y), vec2(28.0, 28.0))
+        };
+        // It has another name than the button at the top of the window, which does the same.
+        if look::tool(ui, square(0.0), "x", "Close the chat", "", None).clicked() {
+            self.closes = true;
+        }
+        let place = square(1.0);
         if self.items.is_empty() {
             look::idle_tool(&p, place, "square-pen");
         } else if look::tool(ui, place, "square-pen", "New chat", "", None).clicked() {
             self.start_anew();
         }
-        let place = square(head.right() - 42.0);
+        let place = square(2.0);
         let earlier = self.earlier_ones(document);
         if earlier.is_empty() || self.busy() {
             look::idle_tool(&p, place, "history");
@@ -108,8 +161,13 @@ impl Chat {
                 self.past = (!open).then_some(place);
             }
         }
+        let right = self.costs(ui, place.left_center() - vec2(4.0, 0.0));
+        self.title(
+            ui,
+            Rect::from_x_y_ranges(head.left() + RIM..=right - 10.0, head.y_range()),
+        );
         let low = self.field(ui, r, view, document);
-        let thread = r.with_min_y(head.bottom()).with_max_y(low - RIM);
+        let thread = r.with_min_y(head.bottom()).with_max_y(low - NEAR);
         let go = self.thread(ui, thread, view, document);
         if self.menu {
             self.list(ui, r, Some(document));
@@ -130,8 +188,28 @@ impl Chat {
         go
     }
 
-    /// The name of the agent and of its model, from `at` on and not further than `most`. Pressing it opens the list.
-    pub fn who(&mut self, ui: &Ui, at: egui::Pos2, most: f32) {
+    /// What the conversation is about: the first words of the person.
+    fn title(&self, ui: &Ui, r: Rect) {
+        let first = self.items.iter().find_map(|i| match i {
+            Item::Person(message) => Some(&message.text[..]),
+            _ => None,
+        });
+        let says = first.map(|t| t.split_whitespace().collect::<Vec<_>>().join(" "));
+        let says = says.unwrap_or_else(|| "New chat".into());
+        let text = one_line(ui, &says, BOLD, BRIGHT, r.width());
+        let (size, cut) = (text.size(), text.elided);
+        let at = pos2(r.left(), r.top() + 21.5 - size.y / 2.0);
+        ui.painter().galley(at, text, BRIGHT);
+        if cut {
+            let place = Rect::from_min_size(at, size);
+            ui.interact(place, ui.scope_id().with("title"), Sense::hover())
+                .on_hover_text(says);
+        }
+    }
+
+    /// The name of the agent and of its model on this ground, from `at` on and not further than `most`. Pressing it
+    /// opens the list.
+    pub fn who(&mut self, ui: &Ui, at: egui::Pos2, most: f32, ground: Color32) {
         let name = self.agent().map(|a| a.name.clone());
         let connected = !matches!(self.phase(), Phase::Off | Phase::Starts);
         let says = name.unwrap_or_else(|| match self.found.agents.len() {
@@ -139,21 +217,23 @@ impl Chat {
             _ => "Choose an agent".into(),
         });
         let p = ui.painter();
-        let text = p.layout_no_wrap(says.clone(), look::font(TEXT, SIZE), SOFT);
+        let text = one_line(ui, &says, TEXT, SOFT, most - at.x - 46.0);
         let start = at.x + 20.0 + text.size().x + 6.0;
-        let model = self.models().map(|m| {
-            let name = m.name().to_string();
-            let mut job = LayoutJob::simple_singleline(name, look::font(TEXT, SIZE), MUTED);
-            job.wrap = TextWrapping::truncate_at_width((most - start - 26.0).max(0.0));
-            p.layout_job(job)
-        });
-        let model = model.filter(|m| m.size().x > 16.0);
+        let model = self
+            .models()
+            .map(|m| one_line(ui, m.name(), TEXT, MUTED, most - start - 26.0));
+        // The beginning of a name says nothing.
+        let model = model.filter(|m| m.size().x > 0.0 && !m.elided);
         let end = start + model.as_ref().map_or(0.0, |m| m.size().x + 6.0);
-        let r = Rect::from_min_max(at - vec2(0.0, 13.0), pos2(end + 20.0, at.y + 13.0));
+        let r = Rect::from_min_max(at - vec2(0.0, 14.0), pos2(end + 20.0, at.y + 14.0));
         let response = look::press(ui, r, &format!("Agent: {says}"), Some(self.menu));
-        if self.menu || response.hovered() {
-            p.rect_filled(r, 6.0, look::HOVER);
-        }
+        let light = self.menu || response.hovered();
+        let ground = match (light, ground == Color32::TRANSPARENT) {
+            (false, _) => ground,
+            (true, true) => look::HOVER,
+            (true, false) => look::LIT,
+        };
+        p.rect_filled(r, 7.0, ground);
         let dot = if connected { GOOD } else { FAINT };
         p.circle_filled(pos2(r.left() + 11.0, at.y), 3.0, dot);
         let high = |g: &egui::Galley| at.y - g.size().y / 2.0;
@@ -162,7 +242,7 @@ impl Chat {
             p.galley(pos2(start, high(&model)), model, MUTED);
         }
         icon(p, pos2(end + 6.0, at.y), "chevron-down", 12.0, MUTED);
-        look::focus(p, &response, r, 6.0);
+        look::focus(p, &response, r, 7.0);
         let about = if connected {
             "It runs, in the folder of this character"
         } else {
@@ -242,12 +322,7 @@ impl Chat {
                 }
             }
             Some(Row::Commands) => {
-                let ask = !self.settings.commands;
-                self.allow_commands(ask);
-                self.note(match ask {
-                    true => "From now on you are asked about every command that the agent asks for. The agent starts anew.",
-                    false => "From now on every command that the agent asks for is refused. The agent starts anew.",
-                });
+                self.turn_commands();
             }
             Some(Row::Where) => {
                 let name = self.agent().map(|a| a.name.clone()).unwrap_or_default();
@@ -255,6 +330,44 @@ impl Chat {
             }
             Some(Row::Own) => self.naming = Some(self.settings.own.clone()),
             None => {}
+        }
+    }
+
+    /// Lets the agent ask about commands, or refuses them again.
+    fn turn_commands(&mut self) {
+        let ask = !self.settings.commands;
+        self.allow_commands(ask);
+        // Before the first message the sign in the field says enough.
+        if !self.items.is_empty() {
+            self.note(match ask {
+                true => "From now on you are asked about every command that the agent asks for. The agent starts anew.",
+                false => "From now on every command that the agent asks for is refused. The agent starts anew.",
+            });
+        }
+    }
+
+    /// Whether the agent may ask for commands. Pressing it changes that.
+    fn commands(&mut self, ui: &Ui, r: Rect) {
+        let (picture, name, color) = match self.settings.commands {
+            false => ("shield", "Commands are refused", SOFT),
+            true => ("shield-question", "Commands are asked about", ACCENT_LIGHT),
+        };
+        let response = look::press(ui, r, name, Some(self.settings.commands));
+        let busy = self.busy();
+        let light = response.hovered() && !busy;
+        let p = ui.painter();
+        p.rect_filled(r, 7.0, if light { look::LIT } else { look::CHOSEN });
+        icon(p, r.center(), picture, 15.0, color);
+        look::focus(p, &response, r, 7.0);
+        let more = match (busy, self.settings.commands) {
+            (true, _) => "It can be changed when the agent is done.",
+            (_, false) => "Press to be asked about each one instead.",
+            (_, true) => "Press to refuse them all.",
+        };
+        let pressed = response.on_hover_text(format!("{name}\n{more}")).clicked();
+        // The agent has to start again for it, which would stop its work.
+        if pressed && !busy {
+            self.turn_commands();
         }
     }
 
@@ -285,8 +398,10 @@ impl Chat {
 
     /// The field to write in, with what goes along. Gives where it begins.
     fn field(&mut self, ui: &mut Ui, r: Rect, view: &View, document: &mut Document) -> f32 {
-        const PAD: f32 = 10.0;
-        let wide = r.width() - 2.0 * RIM;
+        const PAD: f32 = 12.0;
+        /// Around the row of buttons, whose corners follow those of the field.
+        const BAR: f32 = 7.0;
+        let wide = r.width() - 2.0 * NEAR;
         let inner = wide - 2.0 * PAD;
         let held = |text: String| {
             let form = TextFormat {
@@ -315,8 +430,11 @@ impl Chat {
                 .layout(text, look::font(TEXT, SMALL), HIT, inner)
         });
         let told = trouble.as_ref().map_or(0.0, |t| t.size().y + 6.0);
-        let size = vec2(wide, PAD + signs + chips + strip + told + high + 28.0 + 8.0);
-        let card = Rect::from_min_size(pos2(r.left() + RIM, r.bottom() - RIM - size.y), size);
+        let unsaved = document.unsaved();
+        let saves = if unsaved { 20.0 } else { 0.0 };
+        let above = PAD + signs + chips + strip + told + high + saves;
+        let size = vec2(wide, above + 10.0 + 28.0 + BAR);
+        let card = Rect::from_min_size(pos2(r.left() + NEAR, r.bottom() - NEAR - size.y), size);
         let p = ui.painter().with_clip_rect(r);
         p.rect_filled(card, 12.0, RAISED);
         let mut y = card.top() + PAD;
@@ -361,6 +479,19 @@ impl Chat {
         });
         let edit = edit.inner;
         edit.widget_info(|| WidgetInfo::labeled(Role::TextInput, true, name));
+        if std::mem::take(&mut self.begun) {
+            let id = edit.id;
+            let mut state = egui::TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
+            let end = CCursor::new(self.draft.chars().count());
+            state.cursor.set_char_range(Some(CCursorRange::one(end)));
+            state.store(ui.ctx(), id);
+            edit.request_focus();
+        }
+        if unsaved {
+            let at = pos2(card.left() + PAD, y + high + 11.0);
+            let says = "Your changes are saved first";
+            look::text(&p, at, Align2::LEFT_CENTER, says, TEXT, SMALL, MUTED);
+        }
         if self.draft.is_empty() {
             let mut hint = held(hint.into());
             hint.sections[0].format.color = MUTED;
@@ -370,22 +501,33 @@ impl Chat {
         let edge = if edit.has_focus() { FAINT } else { EDGE };
         p.rect_stroke(card, 12.0, Stroke::new(1.0, edge), StrokeKind::Inside);
         let bar = Rect::from_min_max(
-            pos2(card.left() + PAD, card.bottom() - 36.0),
-            card.max - vec2(PAD, 8.0),
+            pos2(card.left() + BAR, card.bottom() - BAR - 28.0),
+            card.max - Vec2::splat(BAR),
         );
-        let square = |x: f32| Rect::from_min_size(pos2(x, bar.top()), vec2(28.0, 28.0));
-        if look::tool(ui, square(bar.left()), "image", "Add a picture", "", None).clicked() {
+        let square = |n: f32| {
+            Rect::from_min_size(
+                pos2(bar.right() - 28.0 - 30.0 * n, bar.top()),
+                vec2(28.0, 28.0),
+            )
+        };
+        // Without an agent there is nothing to allow.
+        let agent = self.agent().is_some();
+        let most = square(2.0).left() - 6.0 - if agent { 31.0 } else { 0.0 };
+        self.who(ui, bar.left_center(), most, look::CHOSEN);
+        if agent {
+            let place = pos2(self.button.right() + 3.0, bar.top());
+            self.commands(ui, Rect::from_min_size(place, vec2(28.0, 28.0)));
+        }
+        if look::tool(ui, square(2.0), "image", "Add a picture", "", None).clicked() {
             self.ask_for_pictures(ui.ctx());
         }
-        let add = square(bar.left() + 30.0);
-        if look::tool(ui, add, "film", "Add a film", "", None).clicked() {
+        if look::tool(ui, square(1.0), "film", "Add a film", "", None).clicked() {
             self.ask_for_a_film(ui.ctx());
         }
-        let last = square(bar.right() - 28.0);
+        let last = square(0.0);
         let enter =
             edit.has_focus() && ui.input(|i| i.key_pressed(Key::Enter) && i.modifiers.is_none());
         if self.busy() {
-            self.costs(ui, last.left_center());
             let stop = look::press(ui, last, "Stop", None);
             let light = if stop.hovered() {
                 Color32::WHITE
@@ -403,25 +545,20 @@ impl Chat {
         }
         let pictures = self.pictures();
         let ready = !self.draft.trim().is_empty() && pictures.is_some();
-        let sent = if document.unsaved() && ready {
-            let name = "Save and send";
-            let wide = look::button_width(&p, name, false);
-            let r = Rect::from_min_size(pos2(bar.right() - wide, bar.top()), vec2(wide, 28.0));
-            self.costs(ui, r.left_center());
-            look::button(ui, r, None, name, Weight::Solid).clicked()
-        } else {
-            self.costs(ui, last.left_center());
-            let send = look::press(ui, last, "Send", None);
-            let (fill, color) = match (ready, send.hovered()) {
-                (true, false) => (look::ACCENT, look::ON_ACCENT),
-                (true, true) => (look::ACCENT_HOVER, look::ON_ACCENT),
-                _ => (look::HOVER, MUTED),
-            };
-            look::solid(&p, last, 8.0, fill);
-            icon_with(&p, last.center(), "arrow-up", 15.0, 2.0, color);
-            look::focus(&p, &send, last, 8.0);
-            send.on_hover_text("Send   Enter").clicked()
+        let name = match unsaved && ready {
+            true => "Save and send",
+            false => "Send",
         };
+        let send = look::press(ui, last, name, None);
+        let (fill, color) = match (ready, send.hovered()) {
+            (true, false) => (look::ACCENT, look::ON_ACCENT),
+            (true, true) => (look::ACCENT_HOVER, look::ON_ACCENT),
+            _ => (look::CHOSEN, MUTED),
+        };
+        look::solid(&p, last, 8.0, fill);
+        icon_with(&p, last.center(), "arrow-up", 15.0, 2.0, color);
+        look::focus(&p, &send, last, 8.0);
+        let sent = send.on_hover_text(format!("{name}   Enter")).clicked();
         if ready && (sent || enter) {
             let line = view.line.clone().filter(|_| self.with_view);
             let message = Message {
@@ -431,21 +568,24 @@ impl Chat {
                 film: self.about_film(),
             };
             self.send(message, document, ui.ctx());
+            self.to_end = true;
         }
         card.top()
     }
 
-    /// What the conversation has cost, left of the button that sends.
-    fn costs(&self, ui: &Ui, right: egui::Pos2) {
-        let Some(cost) = &self.cost else { return };
-        let at = right - vec2(8.0, 0.0);
-        let says = cost.words();
+    /// What the conversation has cost, left of `right`. Gives where it begins.
+    fn costs(&self, ui: &Ui, right: egui::Pos2) -> f32 {
+        let Some(cost) = &self.cost else {
+            return right.x;
+        };
         let p = ui.painter();
-        let end = look::text(p, at, Align2::RIGHT_CENTER, &says, TEXT, SMALL, MUTED);
+        let says = cost.short();
+        let end = look::text(p, right, Align2::RIGHT_CENTER, &says, TEXT, SMALL, MUTED);
         let response = ui.interact(end, ui.scope_id().with("cost"), Sense::hover());
-        let says = format!("{says}. {}", cost.about());
+        let says = format!("{}. {}", cost.words(), cost.about());
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &says));
-        response.on_hover_text(cost.about());
+        response.on_hover_text(says);
+        end.left()
     }
 
     /// What is attached. Pressing it shows it as the agent gets it.
@@ -533,52 +673,62 @@ impl Chat {
         }
     }
 
-    /// What stands there before anything was said.
-    pub fn nothing_said(&mut self, ui: &mut Ui) {
+    /// What stands there before anything was said: a sign, a question, and ways to begin.
+    fn nothing_said(&mut self, ui: &mut Ui, document: &Document) -> Option<Wish> {
         if self.found.bonekit.is_none() {
             let says = "It belongs beside this editor, and gives an agent its tools. Everything else here works without it.";
-            return card(ui, Some(HIT), "The program bonekit is missing", says, None);
+            hero(ui, "triangle-alert", "The program bonekit is missing", says);
+            return None;
         }
-        if let Some(name) = self.agent().map(|a| a.name.clone()) {
-            heading(ui, "New chat");
-            let says = format!(
-                "Say what should change, and {name} does it. You see every change at once, and can take it back."
-            );
-            return paragraph(ui, &says, SOFT);
+        if self.agent().is_some() {
+            let title = format!("What comes next for {}?", document.name);
+            let says = "Say it in your own words, or begin with one of these. You can take back every change.";
+            hero(ui, "bone", &title, says);
+            ui.add_space(18.0);
+            let mut wish = chips(ui, beginnings(document));
+            if self.has_earlier(document) {
+                ui.add_space(20.0);
+                let name = "Go on with the earlier conversation";
+                if middle_button(ui, Some("history"), name, Weight::Quiet) {
+                    wish = Some(Wish::GoOn);
+                }
+            }
+            return wish;
         }
         if !self.found.agents.is_empty() {
-            heading(ui, "Choose an agent");
-            let says = "There is more than one on this computer. Choose one at the name above: your words go to its maker.";
-            return paragraph(ui, says, SOFT);
+            let says = "There is more than one on this computer. Your words go to the maker of the one that you choose.";
+            hero(ui, "bot", "Who should do the work?", says);
+            ui.add_space(18.0);
+            if middle_button(ui, None, "Choose one", Weight::Solid) {
+                self.menu = true;
+            }
+            return None;
         }
-        heading(ui, "No agent yet");
         let says = "An agent is a program with an AI that works for you, on your own account. None was found that the editor can talk to; everything else here works without one.";
-        paragraph(ui, says, SOFT);
+        hero(ui, "bot", "No agent yet", says);
         if !self.found.lacking.is_empty() {
             for maker in &self.found.lacking {
                 ui.add_space(GAP);
                 lacks(ui, maker);
             }
-            return;
+            return None;
         }
-        ui.add_space(GAP);
-        paragraph(
+        ui.add_space(20.0);
+        middle(
             ui,
             "As soon as one of these is installed, it stands here:",
             MUTED,
         );
-        ui.add_space(8.0);
-        makers(ui);
-        ui.add_space(GAP);
-        let says = "Another one works too, if it speaks the Agent Client Protocol.";
-        paragraph(ui, says, MUTED);
         ui.add_space(10.0);
-        let name = "Choose a program of your own";
-        let size = vec2(look::button_width(ui.painter(), name, false), look::BUTTON);
-        let (r, _) = ui.allocate_exact_size(size, Sense::hover());
-        if look::button(ui, r, None, name, Weight::Ghost).clicked() {
+        makers(ui);
+        ui.add_space(20.0);
+        let says = "Another one works too, if it speaks the Agent Client Protocol.";
+        middle(ui, says, MUTED);
+        ui.add_space(10.0);
+        if middle_button(ui, None, "Choose a program of your own", Weight::Ghost) {
             self.naming = Some(self.settings.own.clone());
         }
+        None
     }
 
     fn thread(&mut self, ui: &mut Ui, r: Rect, view: &View, document: &mut Document) -> Option<Go> {
@@ -586,43 +736,59 @@ impl Chat {
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("thread"));
         inside.shrink_clip_rect(r);
         let wide = r.width() - 2.0 * RIM;
-        let area = ScrollArea::vertical()
+        let mut area = ScrollArea::vertical()
             .auto_shrink(false)
             .stick_to_bottom(true);
-        area.show(&mut inside, |ui| {
+        if self.to_end {
+            area = area.vertical_scroll_offset(self.depth);
+        }
+        // Without a word yet, all of it stands in the middle, which needs to know how high it is.
+        let empty = self.items.is_empty() && !self.busy();
+        let id = ui.scope_id().with("high");
+        let known = ui.data(|d| d.get_temp::<f32>(id)).unwrap_or(0.0);
+        let top = match empty {
+            true => ((r.height() - known) * 0.46).max(16.0),
+            false => 8.0,
+        };
+        // Only one button here stands out, and none beside a message that is ready to go.
+        let writes = !self.busy() && !self.draft.trim().is_empty();
+        let leads = self.items.iter().rposition(|i| match i {
+            Item::Question(q) => q.answer.is_none(),
+            Item::Changed(c) => c.state == State::Open && !writes,
+            _ => false,
+        });
+        let list = area.show(&mut inside, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             let mut page = ui.new_child(UiBuilder::new().max_rect(Rect::from_min_size(
-                ui.cursor().min + vec2(RIM, 16.0),
+                ui.cursor().min + vec2(RIM, top),
                 vec2(wide, f32::INFINITY),
             )));
             let ui_ = &mut page;
             ui_.spacing_mut().item_spacing = vec2(0.0, 0.0);
-            if self.items.is_empty() {
-                self.nothing_said(ui_);
-                if self.has_earlier(document) {
-                    ui_.add_space(GAP);
-                    let name = "Go on with the earlier conversation";
-                    let wide = look::button_width(ui_.painter(), name, false);
-                    let size = vec2(wide, look::BUTTON);
-                    let (r, _) = ui_.allocate_exact_size(size, Sense::hover());
-                    if look::button(ui_, r, None, name, Weight::Ghost).clicked() {
-                        wish = Some(Wish::GoOn);
-                    }
-                }
+            if empty {
+                wish = self.nothing_said(ui_, document);
             }
-            let mut before_step = false;
+            // The middle of the sign of the step before this one. A line joins them past what was looked at.
+            let mut before_step: Option<f32> = None;
             for (i, item) in self.items.iter().enumerate() {
                 let is_step = matches!(item, Item::Step(_));
                 if let Item::Step(Step { words: None, .. }) = item {
                     continue;
                 }
                 if i > 0 {
-                    ui_.add_space(if is_step && before_step { 1.0 } else { GAP });
+                    let near = is_step && before_step.is_some();
+                    ui_.add_space(if near { 2.0 } else { GAP });
                 }
-                before_step = is_step;
+                let sign = ui_.cursor().top() + 12.0;
+                if let Some(before) = before_step.filter(|b| is_step && sign - b > 30.0) {
+                    let x = ui_.cursor().left() + 6.5;
+                    look::hair_down(ui_.painter(), x, before + 10.0..=sign - 10.0, EDGE);
+                }
+                before_step = is_step.then_some(sign);
                 // The buttons of two cards have the same names.
                 ui_.push_id(i, |ui| {
-                    wish = wish.take().or(show(ui, i, item, view, document))
+                    let shown = show(ui, i, item, view, document, leads == Some(i));
+                    wish = wish.take().or(shown)
                 });
             }
             // A step that is not done yet says it already.
@@ -630,19 +796,52 @@ impl Chat {
             if let Some((name, seconds)) = self.at_work().filter(|_| !self.items.iter().any(open)) {
                 let says = match self.stopping() {
                     true => format!("{name} is asked to stop"),
-                    false => format!("{name} is at work, {seconds} s"),
+                    false => format!("{name} is at work"),
                 };
-                ui_.add_space(if before_step { 1.0 } else { GAP });
-                at_work(ui_, &says);
+                ui_.add_space(match before_step {
+                    Some(_) => 2.0,
+                    None => GAP,
+                });
+                at_work(ui_, &says, seconds);
             }
             let news = document.news_in_words();
             if !news.is_empty() && !self.tells() {
                 ui_.add_space(GAP);
                 told(ui_, &news);
             }
-            let high = page.min_rect().height() + 16.0;
-            ui.allocate_space(vec2(r.width(), high));
+            let high = page.min_rect().height();
+            if empty && (high - known).abs() > 0.5 {
+                ui.data_mut(|d| d.insert_temp(id, high));
+                ui.ctx().request_discard("the middle of the chat has moved");
+            }
+            ui.allocate_space(vec2(r.width(), top + high + 16.0));
         });
+        look::fade(ui.painter(), &list, look::DOCK);
+        let seen = list.inner_rect;
+        let end = (list.content_size.y - seen.height()).max(0.0);
+        // The list stays at its end by itself once a frame showed exactly that, and what is said meanwhile makes it
+        // longer.
+        if self.to_end {
+            self.to_end = end != self.depth;
+            ui.ctx().request_repaint();
+        } else if end - list.state.clamped_offset().y > 60.0 {
+            let place = seen.center_bottom() - vec2(0.0, 22.0);
+            let place = Rect::from_center_size(place, vec2(30.0, 30.0));
+            let down = look::press(ui, place, "To the latest", None);
+            let fill = if down.hovered() {
+                look::LIT
+            } else {
+                look::CHOSEN
+            };
+            look::solid(ui.painter(), place, 15.0, fill);
+            icon(ui.painter(), place.center(), "arrow-down", 15.0, BRIGHT);
+            look::focus(ui.painter(), &down, place, 15.0);
+            if down.on_hover_text("To the latest").clicked() {
+                self.to_end = true;
+                ui.ctx().request_repaint();
+            }
+        }
+        self.depth = end;
         match wish? {
             Wish::Answer(i, allow) => self.answer(i, allow),
             Wish::TakeBack(i, sure) => self.take_back(i, document, sure),
@@ -655,6 +854,17 @@ impl Chat {
                 if let Some(Item::Question(q)) = self.items.get_mut(i) {
                     q.open = !q.open;
                 }
+            }
+            Wish::Begin(says) => {
+                // What the person has written themselves stays.
+                let own = self.draft.trim();
+                let known = beginnings(document).iter().any(|(_, s)| s == own);
+                self.draft = match own.is_empty() || known {
+                    true => says,
+                    false => format!("{own}\n{says}"),
+                };
+                self.begun = true;
+                ui.ctx().request_repaint();
             }
             Wish::Go(go) => return Some(go),
         }
@@ -682,28 +892,51 @@ fn lacks(ui: &mut Ui, maker: &Maker) {
 fn card(ui: &mut Ui, color: Option<Color32>, title: &str, says: &str, line: Option<&str>) {
     const PAD: f32 = 12.0;
     let inner = ui.available_width() - 2.0 * PAD;
+    let left = if color.is_some() { IN } else { 0.0 };
     let p = ui.painter().clone();
-    let words = p.layout_job(wrapped(says, SOFT, HELD, inner));
+    let bold = |wide: f32| {
+        let mut job = wrapped(title, BRIGHT, HELD, wide);
+        job.sections[0].format.font_id = look::font(BOLD, SIZE);
+        job
+    };
+    // The rows are laid out here for their height, and again as words that can be copied.
+    let head = p.layout_job(bold(inner - left)).size().y;
+    let words = match says {
+        "" => 0.0,
+        _ => p.layout_job(wrapped(says, SOFT, HELD, inner)).size().y + 6.0,
+    };
     let command = line.map(|line| p.layout_job(wrapped(line, BRIGHT, USUAL, inner - 48.0)));
     let more = command.as_ref().map_or(0.0, |c| c.size().y + 14.0 + 10.0);
-    let high = 34.0 + words.size().y + more + PAD;
-    let size = vec2(ui.available_width(), high);
+    let size = vec2(ui.available_width(), 2.0 * PAD + head + words + more);
     let (r, response) = ui.allocate_exact_size(size, Sense::hover());
-    let name = format!("{title}. {says}");
+    let name = match says {
+        "" => title.to_string(),
+        _ => format!("{title}. {says}"),
+    };
     response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &name));
     p.rect(r, 10.0, RAISED, Stroke::new(1.0, EDGE), StrokeKind::Inside);
-    let mut at = r.min + vec2(PAD, 21.0);
+    let at = r.min + Vec2::splat(PAD);
     if let Some(color) = color {
-        icon(&p, at + vec2(7.0, 0.0), "triangle-alert", 14.0, color);
-        at.x += 21.0;
+        let middle = at + vec2(7.0, HELD / 2.0);
+        icon(&p, middle, "triangle-alert", 14.0, color);
     }
-    look::text(&p, at, Align2::LEFT_CENTER, title, BOLD, SIZE, BRIGHT);
-    let y = r.top() + 34.0;
-    let next = y + words.size().y + 10.0;
-    p.galley(pos2(r.left() + PAD, y), words, SOFT);
+    let mut put = |x: f32, y: f32, job: LayoutJob, salt: &str| {
+        let place = Rect::from_min_max(pos2(at.x + x, y), r.max - Vec2::splat(PAD));
+        let mut inside = ui.new_child(UiBuilder::new().max_rect(place).id_salt(salt));
+        inside.add(Label::new(job).wrap().selectable(true));
+    };
+    put(left, at.y, bold(inner - left), "head");
+    if !says.is_empty() {
+        put(
+            0.0,
+            at.y + head + 6.0,
+            wrapped(says, SOFT, HELD, inner),
+            "words",
+        );
+    }
     if let (Some(line), Some(command)) = (line, command) {
         let size = vec2(inner, command.size().y + 14.0);
-        let well = Rect::from_min_size(pos2(r.left() + PAD, next), size);
+        let well = Rect::from_min_size(pos2(at.x, at.y + head + words + 10.0), size);
         terminal(ui, well, line, command);
     }
 }
@@ -720,50 +953,122 @@ pub fn terminal(ui: &Ui, r: Rect, line: &str, words: Arc<egui::Galley>) {
     }
 }
 
+/// Places of this width in rows, each row in the middle.
+fn in_rows(ui: &mut Ui, wide: &[f32], high: f32, gap: f32) -> Vec<Rect> {
+    let most = ui.available_width();
+    let mut rows: Vec<Vec<f32>> = vec![];
+    for one in wide.iter().map(|w| w.min(most)) {
+        match rows.last_mut() {
+            Some(row) if row.iter().map(|w| w + gap).sum::<f32>() + one <= most => row.push(one),
+            _ => rows.push(vec![one]),
+        }
+    }
+    let all = rows.len() as f32 * (high + gap) - gap;
+    let (whole, _) = ui.allocate_exact_size(vec2(most, all.max(0.0)), Sense::hover());
+    let mut out = vec![];
+    let mut y = whole.top();
+    for row in rows {
+        let long = row.iter().map(|w| w + gap).sum::<f32>() - gap;
+        let mut x = (whole.center().x - long / 2.0).round();
+        for one in row {
+            out.push(Rect::from_min_size(pos2(x, y), vec2(one, high)));
+            x += one + gap;
+        }
+        y += high + gap;
+    }
+    out
+}
+
 /// The names of the agents that can be used, as small signs.
 fn makers(ui: &mut Ui) {
     let p = ui.painter().clone();
-    let wide = ui.available_width();
     let font = look::font(TEXT, 12.0);
     let names = MAKERS
         .iter()
         .map(|m| p.layout_no_wrap(m.name.into(), font.clone(), SOFT));
-    let mut places = vec![];
-    let (mut x, mut y) = (0.0, 0.0);
-    for name in names {
-        let size = vec2(name.size().x + 14.0, 22.0);
-        if x > 0.0 && x + size.x > wide {
-            (x, y) = (0.0, y + 27.0);
-        }
-        places.push((Rect::from_min_size(pos2(x, y), size), name));
-        x += size.x + 5.0;
-    }
-    let (whole, response) = ui.allocate_exact_size(vec2(wide, y + 22.0), Sense::hover());
+    let names: Vec<_> = names.collect();
+    let wide: Vec<f32> = names.iter().map(|n| n.size().x + 14.0).collect();
+    let places = in_rows(ui, &wide, 22.0, 5.0);
+    let whole = places.iter().fold(Rect::NOTHING, |all, r| all.union(*r));
     let all: Vec<&str> = MAKERS.iter().map(|m| m.name).collect();
-    let all = all.join(", ");
-    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &all));
-    for (r, name) in places {
-        let r = r.translate(whole.min.to_vec2());
+    let response = ui.interact(whole, ui.scope_id().with("makers"), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, all.join(", ")));
+    for (r, name) in places.into_iter().zip(names) {
         p.rect_filled(r, 5.0, SIGN);
-        let at = pos2(r.left() + 7.0, r.center().y - name.size().y / 2.0);
-        p.galley(at, name, SOFT);
+        p.galley(r.center() - name.size() / 2.0, name, SOFT);
     }
 }
 
-fn heading(ui: &mut Ui, text: &str) {
-    let size = vec2(ui.available_width(), 22.0);
-    let (r, response) = ui.allocate_exact_size(size, Sense::hover());
-    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, text));
-    let at = r.left_top() + vec2(0.0, 8.0);
-    look::text(
-        ui.painter(),
-        at,
-        Align2::LEFT_CENTER,
-        text,
-        BOLD,
-        SIZE,
-        BRIGHT,
-    );
+/// Ways to begin. Pressing one gives its sentence.
+fn chips(ui: &mut Ui, all: Vec<(&'static str, String)>) -> Option<Wish> {
+    let p = ui.painter().clone();
+    let words = |name: &str, color| p.layout_no_wrap(name.into(), look::font(TEXT, SIZE), color);
+    let wide: Vec<f32> = all
+        .iter()
+        .map(|(name, _)| words(name, SOFT).size().x + 24.0)
+        .collect();
+    let mut wish = None;
+    for (r, (name, says)) in in_rows(ui, &wide, look::BUTTON, 8.0).into_iter().zip(all) {
+        let response = look::press(ui, r, name, None);
+        let (ground, edge, color) = match response.hovered() {
+            true => (look::CHOSEN, look::white(0.2), BRIGHT),
+            false => (RAISED, EDGE, SOFT),
+        };
+        p.rect(r, 7.0, ground, Stroke::new(1.0, edge), StrokeKind::Inside);
+        let name = words(name, color);
+        p.galley(r.center() - name.size() / 2.0, name, color);
+        look::focus(&p, &response, r, 7.0);
+        if response.on_hover_text(&says).clicked() {
+            wish = Some(Wish::Begin(says));
+        }
+    }
+    wish
+}
+
+/// A sign, a headline and a few words, below each other in the middle.
+fn hero(ui: &mut Ui, picture: &str, title: &str, says: &str) {
+    let size = vec2(ui.available_width(), 44.0);
+    let (r, _) = ui.allocate_exact_size(size, Sense::hover());
+    let p = ui.painter();
+    p.circle(r.center(), 22.0, RAISED, Stroke::new(1.0, LINE));
+    icon(p, r.center(), picture, 20.0, BRIGHT);
+    ui.add_space(16.0);
+    let mut job = job(title, BRIGHT);
+    let form = &mut job.sections[0].format;
+    (form.font_id, form.line_height) = (look::font(BOLD, 15.0), Some(21.0));
+    in_the_middle(ui, job);
+    ui.add_space(6.0);
+    middle(ui, says, SOFT);
+}
+
+/// Words with every line in the middle.
+fn middle(ui: &mut Ui, text: &str, color: Color32) {
+    in_the_middle(ui, job(text, color));
+}
+
+fn in_the_middle(ui: &mut Ui, job: LayoutJob) {
+    ui.with_layout(Layout::top_down(Align::Center), |ui| {
+        ui.add(Label::new(job).wrap().selectable(true));
+    });
+}
+
+fn middle_button(ui: &mut Ui, picture: Option<&str>, name: &str, weight: Weight) -> bool {
+    let wide = look::button_width(ui.painter(), name, picture.is_some());
+    let r = in_rows(ui, &[wide], look::BUTTON, 0.0)[0];
+    look::button(ui, r, picture, name, weight).clicked()
+}
+
+/// Words in one line that end in dots where there is no more room.
+fn one_line(
+    ui: &Ui,
+    text: &str,
+    weight: &'static str,
+    color: Color32,
+    wide: f32,
+) -> Arc<egui::Galley> {
+    let mut job = LayoutJob::simple_singleline(text.into(), look::font(weight, SIZE), color);
+    job.wrap = TextWrapping::truncate_at_width(wide.max(0.0));
+    ui.painter().layout_job(job)
 }
 
 fn paragraph(ui: &mut Ui, text: &str, color: Color32) {
@@ -786,20 +1091,18 @@ pub fn spinner(ui: &Ui, middle: egui::Pos2) {
         .request_repaint_after(std::time::Duration::from_secs_f64(STEP));
 }
 
-fn at_work(ui: &mut Ui, says: &str) {
+fn at_work(ui: &mut Ui, says: &str, seconds: u64) {
     let (r, response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
-    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, says));
+    let whole = format!("{says}, {seconds} s");
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &whole));
     spinner(ui, r.left_center() + vec2(7.0, 0.0));
-    let at = r.left_center() + vec2(22.0, 0.0);
-    look::text(
-        ui.painter(),
-        at,
-        Align2::LEFT_CENTER,
-        says,
-        TEXT,
-        SIZE,
-        BRIGHT,
-    );
+    let p = ui.painter();
+    let after = format!("{seconds} s");
+    let right = r.right_center();
+    let end = look::text(p, right, Align2::RIGHT_CENTER, &after, TEXT, SMALL, MUTED);
+    let words = one_line(ui, says, TEXT, BRIGHT, end.left() - r.left() - IN - 8.0);
+    let at = r.left_center() + vec2(IN, -words.size().y / 2.0);
+    p.galley(at, words, BRIGHT);
 }
 
 /// What another program has changed while nobody talks here.
@@ -833,19 +1136,27 @@ fn blue(ui: &Ui, card: Rect, title: &str) -> Rect {
     look::text(p, at, Align2::LEFT_CENTER, title, BOLD, SIZE, BRIGHT)
 }
 
-fn show(ui: &mut Ui, i: usize, item: &Item, view: &View, document: &Document) -> Option<Wish> {
+/// `leads` is the card whose button stands out.
+fn show(
+    ui: &mut Ui,
+    i: usize,
+    item: &Item,
+    view: &View,
+    document: &Document,
+    leads: bool,
+) -> Option<Wish> {
     match item {
         Item::Person(message) => {
             bubble(ui, &message.text);
-            sent(ui, &message.pictures)
+            sent(ui, &message.pictures, message.film.is_some())
         }
         Item::Agent { text, .. } => {
             ui.add(Label::new(written(text)).selectable(true));
             None
         }
         Item::Step(step) => self::step(ui, step, view),
-        Item::Question(q) => question(ui, i, q),
-        Item::Changed(c) => changed(ui, i, c, document),
+        Item::Question(q) => question(ui, i, q, leads),
+        Item::Changed(c) => changed(ui, i, c, document, leads),
         Item::Note { text, line, bad } => {
             note(ui, text, line.as_deref(), *bad);
             None
@@ -854,16 +1165,18 @@ fn show(ui: &mut Ui, i: usize, item: &Item, view: &View, document: &Document) ->
 }
 
 fn bubble(ui: &mut Ui, text: &str) {
-    const MOST: f32 = 272.0;
+    const SIDE: f32 = 12.0;
     let whole = ui.available_width();
-    let job = wrapped(text, BRIGHT, HELD, MOST - 22.0);
+    // What stands at the right has to be seen at a glance, also in a narrow panel.
+    let most = (whole - 28.0).min(290.0);
+    let job = wrapped(text, BRIGHT, HELD, most - 2.0 * SIDE);
     let words = ui.painter().layout_job(job);
     // As wide as it may be once there is a second line, so that the bubbles below each other look alike.
     let wide = match words.rows.len() {
-        1 => words.size().x + 22.0,
-        _ => MOST,
+        1 => words.size().x + 2.0 * SIDE,
+        _ => most,
     };
-    let size = vec2(wide, words.size().y + 16.0);
+    let size = vec2(wide, words.size().y + 18.0);
     let (row, _) = ui.allocate_exact_size(vec2(whole, size.y), Sense::hover());
     let r = Rect::from_min_size(pos2(row.right() - size.x, row.top()), size);
     let round = CornerRadius {
@@ -873,29 +1186,59 @@ fn bubble(ui: &mut Ui, text: &str) {
         se: 4,
     };
     ui.painter().rect_filled(r, round, RAISED);
-    let place = Rect::from_min_size(r.min + vec2(11.0, 8.0), vec2(MOST - 22.0, size.y - 16.0));
+    let place = Rect::from_min_size(
+        r.min + vec2(SIDE, 9.0),
+        vec2(most - 2.0 * SIDE, size.y - 18.0),
+    );
     let mut inside = ui.new_child(UiBuilder::new().max_rect(place).id_salt("bubble"));
-    inside.add(Label::new(wrapped(text, BRIGHT, HELD, MOST - 22.0)).selectable(true));
+    inside.add(Label::new(wrapped(text, BRIGHT, HELD, most - 2.0 * SIDE)).selectable(true));
 }
 
-/// The pictures that went along with a message.
-fn sent(ui: &mut Ui, pictures: &[Arc<Picture>]) -> Option<Wish> {
+/// The pictures that went along with a message, whole and in rows that end at the right. That of a film is the last one.
+fn sent(ui: &mut Ui, pictures: &[Arc<Picture>], film: bool) -> Option<Wish> {
+    const BETWEEN: f32 = 4.0;
     if pictures.is_empty() {
         return None;
     }
-    let size = vec2(ui.available_width(), 62.0);
-    let (row, _) = ui.allocate_exact_size(size, Sense::hover());
+    let wide = ui.available_width();
+    // One by itself may be seen. Several stand together.
+    let high = if pictures.len() == 1 { 140.0 } else { 72.0 };
+    let sizes = pictures.iter().map(|picture| {
+        let [w, h] = picture.size.map(|n| n as f32);
+        let shape = (w / h).clamp(0.5, 3.0);
+        let wide = (high * shape).min(wide - 28.0);
+        vec2(wide, wide / shape)
+    });
+    let mut rows: Vec<Vec<Vec2>> = vec![];
+    for size in sizes {
+        let long = |row: &Vec<Vec2>| row.iter().map(|s| s.x + BETWEEN).sum::<f32>();
+        match rows.last_mut() {
+            Some(row) if long(row) + size.x <= wide => row.push(size),
+            _ => rows.push(vec![size]),
+        }
+    }
     let mut wish = None;
-    for (i, picture) in pictures.iter().rev().enumerate() {
-        let at = row.right_top() + vec2(-58.0 * (i + 1) as f32 + 2.0, 6.0);
-        let name = format!("Sent {}: {}", pictures.len() - i, picture.name);
-        if attach::thumb(
-            ui,
-            Rect::from_min_size(at, vec2(56.0, 56.0)),
-            picture,
-            &name,
-        ) {
-            wish = Some(Wish::Show(picture.clone()));
+    let mut i = 0;
+    for row in rows {
+        ui.add_space(BETWEEN);
+        let high = row.iter().map(|s| s.y).fold(0.0, f32::max);
+        let (place, _) = ui.allocate_exact_size(vec2(wide, high), Sense::hover());
+        let long = row.iter().map(|s| s.x + BETWEEN).sum::<f32>() - BETWEEN;
+        let mut at = place.right_top() - vec2(long, 0.0);
+        for size in row {
+            let (r, picture) = (Rect::from_min_size(at, size), &pictures[i]);
+            i += 1;
+            let name = format!("Sent {i}: {}", picture.name);
+            if attach::thumb(ui, r, picture, &name) {
+                wish = Some(Wish::Show(picture.clone()));
+            }
+            if film && i == pictures.len() {
+                let sign = Rect::from_min_size(r.min + vec2(5.0, 5.0), vec2(22.0, 20.0));
+                let p = ui.painter();
+                p.rect_filled(sign, 5.0, Color32::from_black_alpha(170));
+                icon(p, sign.center(), "film", 13.0, BRIGHT);
+            }
+            at.x += size.x + BETWEEN;
         }
     }
     wish
@@ -920,27 +1263,34 @@ fn step(ui: &mut Ui, step: &Step, view: &View) -> Option<Wish> {
     let failed = step.tool.status == "failed" && !step.refused;
     let about = if failed { "not done" } else { about };
     let wide = ui.available_width();
-    let (r, response) = ui.allocate_exact_size(vec2(wide, 24.0), Sense::hover());
+    let live = step.live();
+    let color = if live { BRIGHT } else { SOFT };
+    let form = |color| TextFormat {
+        line_height: Some(HELD),
+        ..form(TEXT, color)
+    };
+    let mut job = LayoutJob::default();
+    job.append(&what, 0.0, form(color));
+    let words = about.split_whitespace().collect::<Vec<_>>().join(" ");
+    if !words.is_empty() {
+        job.append(&words, 8.0, form(MUTED));
+    }
+    // A command may be a whole page. The rest of it stands beside the pointer.
+    (job.wrap.max_width, job.wrap.max_rows) = (wide - IN, 3);
+    let text = ui.painter().layout_job(job);
+    let size = vec2(wide, (text.size().y + 6.0).max(24.0));
+    let (r, response) = ui.allocate_exact_size(size, Sense::hover());
     let says = format!("{what} {about}").trim().to_string();
     response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &says));
-    let p = ui.painter().with_clip_rect(ui.clip_rect().intersect(r));
-    let live = step.live();
-    let middle = r.left_center() + vec2(7.0, 0.0);
+    let p = ui.painter();
+    let middle = r.left_top() + vec2(7.0, 12.0);
     match live {
         true => spinner(ui, middle),
-        false if failed || step.refused => icon(&p, middle, "x", 14.0, MUTED),
-        false => icon(&p, middle, "check", 14.0, MUTED),
+        false if failed || step.refused => icon(p, middle, "x", 14.0, MUTED),
+        false => icon(p, middle, "check", 14.0, MUTED),
     }
-    let at = r.left_center() + vec2(22.0, 0.0);
-    let color = if live { BRIGHT } else { SOFT };
-    let end = look::text(&p, at, Align2::LEFT_CENTER, &what, TEXT, SIZE, color);
-    let x = end.right() + 8.0;
-    let one_line = about.split_whitespace().collect::<Vec<_>>().join(" ");
-    let mut job = LayoutJob::simple_singleline(one_line, look::font(TEXT, SIZE), MUTED);
-    job.wrap = TextWrapping::truncate_at_width((r.right() - x).max(0.0));
-    let text = p.layout_job(job);
     let cut = text.elided;
-    p.galley(pos2(x, r.center().y - text.size().y / 2.0), text, MUTED);
+    p.galley(r.min + vec2(IN, 12.0 - HELD / 2.0), text, color);
     if cut {
         response.on_hover_text(about);
     }
@@ -949,7 +1299,7 @@ fn step(ui: &mut Ui, step: &Step, view: &View) -> Option<Wish> {
 
 /// The moments that the agent has looked at, each as a small picture. Pressing one goes there.
 fn sheet(ui: &mut Ui, sheet: &Sheet, view: &View) -> Option<Wish> {
-    const LEFT: f32 = 22.0;
+    const LEFT: f32 = IN;
     const BETWEEN: f32 = 3.0;
     let wide = ui.available_width() - LEFT;
     if sheet.moments.is_empty() {
@@ -964,8 +1314,10 @@ fn sheet(ui: &mut Ui, sheet: &Sheet, view: &View) -> Option<Wish> {
         return None;
     }
     let across = ((wide + BETWEEN) / (FILM.x + BETWEEN)).floor().max(1.0) as usize;
+    // The rows end where everything else does.
+    let film = FILM * ((wide + BETWEEN) / across as f32 - BETWEEN) / FILM.x;
     let rows = sheet.moments.len().div_ceil(across) as f32;
-    let high = rows * (FILM.y + BETWEEN) - BETWEEN + 9.0;
+    let high = rows * (film.y + BETWEEN) - BETWEEN + 9.0;
     let (whole, _) = ui.allocate_exact_size(vec2(ui.available_width(), high), Sense::hover());
     // The moment nearest to the one in view.
     let far = |at: f64| view.now.map_or(f64::MAX, |(_, now)| (now - at).abs());
@@ -979,8 +1331,8 @@ fn sheet(ui: &mut Ui, sheet: &Sheet, view: &View) -> Option<Wish> {
         .map(|m| m.0);
     let mut wish = None;
     for (i, (clip, second)) in sheet.moments.iter().enumerate() {
-        let at = vec2((i % across) as f32, (i / across) as f32) * (FILM + Vec2::splat(BETWEEN));
-        let r = Rect::from_min_size(whole.min + vec2(LEFT, 4.0) + at, FILM);
+        let at = vec2((i % across) as f32, (i / across) as f32) * (film + Vec2::splat(BETWEEN));
+        let r = Rect::from_min_size(whole.min + vec2(LEFT, 4.0) + at, film);
         let one = vec2(1.0 / sheet.columns as f32, 1.0 / sheet.rows as f32);
         let corner = pos2(
             (i % sheet.columns) as f32 * one.x,
@@ -999,7 +1351,7 @@ fn sheet(ui: &mut Ui, sheet: &Sheet, view: &View) -> Option<Wish> {
             &format!("Moment {}: {name}", i + 1),
             Some(here == Some(i)),
         );
-        egui::Image::new((sheet.texture.id(), FILM))
+        egui::Image::new((sheet.texture.id(), film))
             .uv(uv)
             .corner_radius(4)
             .paint_at(ui, r);
@@ -1017,7 +1369,7 @@ fn sheet(ui: &mut Ui, sheet: &Sheet, view: &View) -> Option<Wish> {
 }
 
 /// The card with which the agent asks whether it may.
-fn question(ui: &mut Ui, i: usize, q: &Question) -> Option<Wish> {
+fn question(ui: &mut Ui, i: usize, q: &Question, leads: bool) -> Option<Wish> {
     const PAD: f32 = 12.0;
     let wide = ui.available_width();
     let inner = wide - 2.0 * PAD;
@@ -1080,11 +1432,12 @@ fn question(ui: &mut Ui, i: usize, q: &Question) -> Option<Wish> {
     }
     let mut x = card.left() + PAD;
     let mut wish = None;
-    for (name, weight) in [("Allow", Weight::Solid), ("Refuse", Weight::Ghost)] {
+    let first = if leads { Weight::Solid } else { Weight::Ghost };
+    for (name, weight) in [("Allow", first), ("Refuse", Weight::Ghost)] {
         let wide = look::button_width(&p, name, false);
         let r = Rect::from_min_size(pos2(x, y), vec2(wide, look::BUTTON));
         let response = look::button(ui, r, None, name, weight);
-        let allow = weight == Weight::Solid;
+        let allow = name == "Allow";
         let about = if allow {
             "This once"
         } else {
@@ -1108,7 +1461,7 @@ fn question(ui: &mut Ui, i: usize, q: &Question) -> Option<Wish> {
 }
 
 /// The card about what a message has changed.
-fn changed(ui: &mut Ui, i: usize, c: &Changed, document: &Document) -> Option<Wish> {
+fn changed(ui: &mut Ui, i: usize, c: &Changed, document: &Document, leads: bool) -> Option<Wish> {
     const PAD: f32 = 12.0;
     const BETWEEN: f32 = 3.0;
     let wide = ui.available_width();
@@ -1230,7 +1583,8 @@ fn changed(ui: &mut Ui, i: usize, c: &Changed, document: &Document) -> Option<Wi
     };
     match c.state {
         State::Open => {
-            if press(ui, "Keep", Weight::Solid) {
+            let first = if leads { Weight::Solid } else { Weight::Ghost };
+            if press(ui, "Keep", first) {
                 wish = Some(Wish::Keep(i));
             }
             if press(ui, "Take back", Weight::Ghost) {
@@ -1266,17 +1620,12 @@ fn changed(ui: &mut Ui, i: usize, c: &Changed, document: &Document) -> Option<Wi
 }
 
 fn note(ui: &mut Ui, text: &str, line: Option<&str>, bad: bool) {
-    match bad {
-        true => {
-            let at = ui.cursor().min + vec2(7.0, 9.0);
-            icon(ui.painter(), at, "triangle-alert", 14.0, HIT);
-            ui.horizontal_top(|ui| {
-                ui.add_space(22.0);
-                ui.add(Label::new(job(text, BRIGHT)).wrap().selectable(true));
-            });
-        }
-        false => paragraph(ui, text, MUTED),
+    if bad {
+        // The first sentence says what is wrong, the others why and what to do.
+        let (title, says) = text.split_once(". ").unwrap_or((text, ""));
+        return card(ui, Some(HIT), title, says, line);
     }
+    paragraph(ui, text, MUTED);
     let Some(line) = line else { return };
     ui.add_space(8.0);
     let wide = ui.available_width();

@@ -819,7 +819,11 @@ fn cuts_a_real_film() {
 fn goes_back_to_the_conversation_with_another_agent() {
     let folder = copy_of("_template", "chat-earlier-ones");
     let mut window = open(&folder, &["claude-agent-acp", "codex-acp", "bonekit"]);
-    let list = |window: &mut Window| window.press("Earlier conversations");
+    // The button waits until the agent is done, which is a little later than its answer.
+    let list = |window: &mut Window| {
+        wait_until(window, |app| !app.agent_works());
+        window.press("Earlier conversations");
+    };
     window.press("Agent: Choose an agent");
     window.press("Codex");
     tell(&mut window, "hello, I am here first");
@@ -839,6 +843,165 @@ fn goes_back_to_the_conversation_with_another_agent() {
     assert!(said(&window, "Agent: Codex"));
     list(&mut window);
     assert!(said(&window, "With Claude Code") && !said(&window, "With Codex"));
+    gone(&folder);
+}
+
+/// What stands in the field.
+fn draft(window: &Window) -> String {
+    let field = window.harness.get_by_label("Say what should change");
+    field.value().unwrap_or_default()
+}
+
+#[test]
+fn begins_with_a_sentence_from_a_chip() {
+    let folder = copy_of("kirana", "chat-chips");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    window.harness.get_by_label("What comes next for kirana?");
+    // She has three strikes, so the next one is the fourth.
+    assert!(!said(&window, "A second attack") && !said(&window, "A third attack"));
+    window.press("One more attack");
+    assert!(draft(&window).starts_with("Add attack4, a strike"));
+    // Another chip takes the place of the first. The keyboard is in the field, behind the sentence.
+    window.press("A new move");
+    window.harness.event(Event::Text(" Call it curtsy.".into()));
+    window.run(2);
+    let own = "Add a new clip called bow: a slow bend forward, a short hold, and up again. Call it curtsy.";
+    assert_eq!(draft(&window), own);
+    // What somebody has written stays.
+    window.press("Look it over");
+    let both = format!(
+        "{own}\nLook at every clip and tell me what looks wrong. Do not change anything yet."
+    );
+    assert_eq!(draft(&window), both);
+    assert!(heard(&folder).is_empty(), "a chip sends nothing");
+    window.key(Key::Enter);
+    window.press("Go on");
+    wait_for(&mut window, "Yes.");
+    assert!(!said(&window, "What comes next") && !said(&window, "A new move"));
+    let heard = heard(&folder);
+    let prompt = heard.iter().find(|m| m["method"] == "session/prompt");
+    let text = prompt.unwrap()["params"]["prompt"][0]["text"].clone();
+    assert!(text.as_str().unwrap().starts_with(&both));
+    gone(&folder);
+    // A mascot has no attack and no walk.
+    let folder = copy_of("_mascot", "chat-chips-mascot");
+    let window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    assert!(said(&window, "A bigger wave") && said(&window, "A new move"));
+    assert!(!said(&window, "A second attack") && !said(&window, "A livelier walk"));
+    gone(&folder);
+}
+
+#[test]
+fn changes_the_agent_and_its_commands_in_the_field() {
+    let folder = copy_of("_template", "chat-field");
+    let mut window = open(&folder, &["claude-agent-acp", "codex-acp", "bonekit"]);
+    let name = |window: &Window, name: &str| window.harness.get_by_label(name).rect();
+    let below = |window: &Window, r: eframe::egui::Rect| {
+        r.top() > name(window, "Say what should change").top() && r.bottom() < 900.0
+    };
+    // Nobody is chosen, so there is nothing to allow yet.
+    assert!(!said(&window, "Commands are"));
+    window.press("Choose one");
+    window.press("Claude Code");
+    assert!(below(&window, name(&window, "Agent: Claude Code")));
+    write(&mut window, "hello");
+    window.press("Agent: Claude Code");
+    window.press("Codex");
+    assert!(below(&window, name(&window, "Agent: Codex")));
+    assert_eq!(draft(&window), "hello", "what was written stays");
+    // Before the first message the sign says enough, and the ways to begin stay.
+    window.press("Commands are refused");
+    assert!(said(&window, "Commands are asked about") && said(&window, "A new move"));
+    window.press("Commands are asked about");
+    assert!(said(&window, "Commands are refused"));
+    window.press("Send");
+    window.press("Go on");
+    wait_for(&mut window, "Yes.");
+    wait_until(&mut window, |app| !app.agent_works());
+    window.press("Commands are refused");
+    assert!(said(
+        &window,
+        "From now on you are asked about every command"
+    ));
+    // While it works the sign only says what holds.
+    tell(&mut window, "wait");
+    wait_for(&mut window, "Codex is at work");
+    window.press("Commands are asked about");
+    assert!(window.harness.state().agent_works() && said(&window, "Commands are asked about"));
+    window.press("Stop");
+    // This is remembered, and every window reads it when it opens.
+    let alone = kit::settings_alone();
+    window.press("Close the chat");
+    window.run(20);
+    assert!(!said(&window, "Say what should change"));
+    window.press("Show the agent");
+    window.run(20);
+    assert!(said(&window, "Say what should change"));
+    drop(alone);
+    gone(&folder);
+}
+
+#[test]
+fn a_long_conversation_stays_at_its_end() {
+    let folder = copy_of("_template", "chat-long");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    let talk = |window: &mut Window, n: usize| {
+        tell(window, &format!("hello {n}, {}", "and so on ".repeat(30)));
+        wait_until(window, |app| !app.agent_works());
+        window.run(30);
+    };
+    for n in 1..=6 {
+        talk(&mut window, n);
+    }
+    let field = |window: &Window| {
+        let field = window.harness.get_by_label("Say what should change");
+        field.rect().top()
+    };
+    let last = |window: &Window| {
+        let answers = window.harness.get_all_by_label("Yes.");
+        let ends = answers.map(|a| a.rect().bottom());
+        ends.fold(0.0, f32::max)
+    };
+    assert!(last(&window) < field(&window) && !said(&window, "To the latest"));
+    let up = |window: &mut Window| {
+        window.harness.hover_at(pos2(1300.0, 400.0));
+        window.harness.event(Event::MouseWheel {
+            unit: eframe::egui::MouseWheelUnit::Point,
+            delta: vec2(0.0, 500.0),
+            phase: eframe::egui::TouchPhase::Move,
+            source: eframe::egui::MouseWheelSource::Wheel,
+            modifiers: Modifiers::NONE,
+        });
+        window.run(40);
+    };
+    up(&mut window);
+    assert!(last(&window) > field(&window));
+    window.press("To the latest");
+    window.run(40);
+    assert!(last(&window) < field(&window) && !said(&window, "To the latest"));
+    // A message of one's own is always seen.
+    up(&mut window);
+    talk(&mut window, 7);
+    assert!(last(&window) < field(&window) && !said(&window, "To the latest"));
+    // And so is what the agent asks after it.
+    for stopped in [false, true, true] {
+        if stopped {
+            tell(&mut window, "wait for me");
+            wait_for(&mut window, "Claude Code is at work");
+            window.press("Stop");
+            wait_until(&mut window, |app| !app.agent_works());
+        } else {
+            up(&mut window);
+        }
+        tell(&mut window, "wonder");
+        wait_for(&mut window, "Allow this?");
+        window.run(20);
+        let allow = window.harness.get_by_label("Allow").rect();
+        assert!(allow.bottom() < field(&window));
+        window.press("Allow");
+        wait_until(&mut window, |app| !app.agent_works());
+        window.run(20);
+    }
     gone(&folder);
 }
 

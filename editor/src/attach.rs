@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, channel};
 
 use eframe::egui::{
     self, Align2, Color32, ColorImage, Rect, Stroke, StrokeKind, TextureHandle, TextureOptions, Ui,
-    pos2, vec2,
+    Vec2, pos2, vec2,
 };
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
@@ -237,19 +237,19 @@ pub fn smaller(picture: RgbaImage) -> Result<Small, String> {
     })
 }
 
-/// The part of a texture that fills a square.
-fn middle(size: [usize; 2]) -> Rect {
+/// The part of a texture that fills a place of this shape.
+fn middle(size: [usize; 2], place: Vec2) -> Rect {
     let [w, h] = size.map(|n| n as f32);
-    let side = w.min(h);
-    let part = vec2(side / w, side / h);
+    let k = (w / place.x).min(h / place.y);
+    let part = vec2(place.x * k / w, place.y * k / h);
     Rect::from_center_size(pos2(0.5, 0.5), part)
 }
 
-/// One square that shows a picture. True when it was pressed.
+/// A small place that shows a picture. True when it was pressed.
 pub fn thumb(ui: &Ui, r: Rect, picture: &Picture, name: &str) -> bool {
     let response = look::press(ui, r, name, None);
     egui::Image::new((picture.texture.id(), r.size()))
-        .uv(middle(picture.size))
+        .uv(middle(picture.size, r.size()))
         .corner_radius(5)
         .paint_at(ui, r);
     if response.hovered() {
@@ -283,12 +283,13 @@ pub fn chips(ui: &mut Ui, row: Rect, all: &[Attached], names: bool) -> Option<Pr
             words(&short, MEDIUM, SIZE, BRIGHT),
             words(&about, TEXT, SMALL, MUTED),
         ];
+        // Four without names fit into the narrowest chat.
         let text = if names {
             lines[0].size().x.max(lines[1].size().x) + 9.0
         } else {
             0.0
         };
-        let chip = Rect::from_min_size(pos2(x, row.top()), vec2(40.0 + text + 24.0, CHIP));
+        let chip = Rect::from_min_size(pos2(x, row.top()), vec2(40.0 + text + 20.0, CHIP));
         p.rect_filled(chip, 8.0, CHOSEN.gamma_multiply(0.7));
         let square = Rect::from_min_size(chip.min + vec2(4.0, 4.0), vec2(36.0, 36.0));
         p.rect_filled(square, 5.0, CHOSEN);
@@ -305,7 +306,7 @@ pub fn chips(ui: &mut Ui, row: Rect, all: &[Attached], names: bool) -> Option<Pr
             p.galley(chip.min + vec2(49.0, 7.0), name, BRIGHT);
             p.galley(chip.min + vec2(49.0, 23.0), about, MUTED);
         }
-        let cross = Rect::from_center_size(chip.right_center() - vec2(12.0, 0.0), vec2(20.0, 24.0));
+        let cross = Rect::from_center_size(chip.right_center() - vec2(11.0, 0.0), vec2(18.0, 24.0));
         let close = look::press(ui, cross, &format!("Remove {}", one.name), None);
         let color = if close.hovered() { BRIGHT } else { MUTED };
         icon(&p, cross.center(), "x", 12.0, color);

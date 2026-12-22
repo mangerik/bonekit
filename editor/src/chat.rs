@@ -203,6 +203,11 @@ impl Cost {
         format!("{} this chat", self.write(self.all))
     }
 
+    /// Where there is little room.
+    pub fn short(&self) -> String {
+        self.write(self.all).replace("Less than", "<")
+    }
+
     pub fn about(&self) -> String {
         match self.last {
             Some(last) => format!(
@@ -228,6 +233,14 @@ pub struct Chat {
     pub found: Found,
     looked: Option<Instant>,
     pub draft: String,
+    /// A sentence was put into the field, and the person goes on after it.
+    pub begun: bool,
+    /// The newest is to come into view.
+    pub to_end: bool,
+    /// How far that is, as of the last frame.
+    pub depth: f32,
+    /// The person has closed the panel.
+    pub closes: bool,
     /// What goes along with the next message.
     pub attached: Vec<Attached>,
     pub film: Option<Film>,
@@ -273,6 +286,10 @@ impl Default for Chat {
             found: Found::default(),
             looked: None,
             draft: String::new(),
+            begun: false,
+            to_end: false,
+            depth: 0.0,
+            closes: false,
             attached: vec![],
             film: None,
             films: folder_for_films(),

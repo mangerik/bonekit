@@ -368,7 +368,7 @@ The editor changes only the numbers you moved. Comments, order and spaces of `ch
 
 ![A strike that the agent has changed](media/editor-chat.webp)
 
-An agent is a program with an AI that works for you, on your own account with its maker. If one is installed on your computer, you can talk with it at the right of the editor. The last button at the top hides this panel and shows it again. Say what should change and press Enter. It reads the character, changes the two files, looks at the result, and you see every step and every change at once. Shift+Enter begins a new line.
+An agent is a program with an AI that works for you, on your own account with its maker. If one is installed on your computer, you can talk with it at the right of the editor. The last button at the top hides this panel and shows it again. Say what should change and press Enter. For a beginning, press one of the suggestions in the middle, such as *A new move*: it writes a sentence into the field, which you can change before you send it. The agent reads the character, changes the two files, looks at the result, and you see every step and every change at once. Shift+Enter begins a new line.
 
 **What you need.** Bonekit brings no agent, installs none, and asks for no password. The editor finds the ones that are there:
 
@@ -376,9 +376,9 @@ An agent is a program with an AI that works for you, on your own account with it
 |---|---|
 | Claude Code, Codex | One more program each, because they do not speak the [Agent Client Protocol](https://agentclientprotocol.com) themselves: `npm install -g @agentclientprotocol/claude-agent-acp` or `npm install -g @agentclientprotocol/codex-acp`. If it is missing, the panel shows the line, with a button that copies it |
 | opencode, Gemini CLI, Antigravity, GitHub Copilot, Cursor, goose | Nothing else |
-| Any other that speaks the protocol, version 1 | *Choose a program* in the [settings](#settings) or in the list at the name at the top of the panel. Write the line that starts it |
+| Any other that speaks the protocol, version 1 | *Choose a program* in the [settings](#settings) or in the list at the name of the agent below the field. Write the line that starts it |
 
-Claude Code, opencode and Codex have been tried. The others are started as the official list of the protocol says. Sign in to your agent in a terminal first. With more than one, connect yours in the [settings](#settings), or press the name at the top of the panel and choose; the editor remembers it.
+Claude Code, opencode and Codex have been tried. The others are started as the official list of the protocol says. Sign in to your agent in a terminal first. With more than one, connect yours in the [settings](#settings), or press the name below the field and choose; the editor remembers it.
 
 | In the panel | |
 |---|---|
@@ -387,7 +387,10 @@ Claude Code, opencode and Codex have been tried. The others are started as the o
 | *Changed in attack* | What your message has changed: the value that moved most in each layer, before and after, and what is new. When several clips changed, it names them and their layers. *Before* shows the character as it was, *Take back* puts both files back, *Keep* closes the card |
 | *Allow this?* | The agent wants something that it may not do by itself. *Show lines* shows what it would write. It waits until you answer |
 | The square | Stops the agent. What it has changed until then stays, and can be taken back too |
-| The name at the top | Another agent, its model, and the rules for commands. Beside it are your earlier conversations about this character, one for each agent, and a new chat |
+| The name below the field | Another agent, its model, and where your words go |
+| The shield beside it | Whether the agent may ask for commands. Without a question mark every command is refused. Press it to be asked about each one instead |
+| At the top | What the conversation began with and what it has cost, your earlier conversations about this character, one for each agent, a new chat, and a cross that hides the panel |
+| The round arrow | You have scrolled up. It leads back to what was said last |
 
 ![An agent draws a character: pointers at the parts, the moves, the bones and the keys](media/editor-at-work.webp)
 
@@ -423,7 +426,7 @@ Changes of yours that are not saved are saved when you send, because the agent r
 | The agent wants to | The editor |
 |---|---|
 | Use the tools of Bonekit, read in the folder of the character, or change `drawing.svg` or `character.toml` | Allows it |
-| Change something outside the folder, or run a command | Refuses it, and says so. Under the name at the top you can be asked about each command instead |
+| Change something outside the folder, or run a command | Refuses it, and says so. With the shield below the field you can be asked about each command instead |
 | Anything else | Asks you |
 
 Not every agent asks before it does something. Claude Code, opencode and Codex are started so that they ask about changes and have no shell unless you allow commands; of the others the editor does not know it. Codex gets no shell even then, because it would not ask about every command, and the chat says so. It runs on your computer with your rights, exactly as in a terminal. These rules are no fence. The settings of an agent that lie in the folder of a character are ignored for Claude Code, opencode and Codex; for the others, look into a folder that you got from somebody else before you start an agent in it.
@@ -432,7 +435,7 @@ Not every agent asks before it does something. Claude Code, opencode and Codex a
 
 **Another day.** When you open a character again, *Go on with the earlier conversation* brings back what was said, and the agent still knows it. The clock at the top of the panel lists those with your other agents too. The agent keeps the conversation, with your pictures; the editor remembers only which one belongs to which character. Films are not kept. A new message without pressing it begins a new conversation.
 
-**The model.** Some agents offer several. Press the name at the top, then *Model*. The editor remembers your choice for each agent. A smaller model is often enough for changing a movement.
+**The model.** Some agents offer several. Press the name below the field, then *Model*. The editor remembers your choice for each agent. A smaller model is often enough for changing a movement.
 
 ### Working with another agent
 

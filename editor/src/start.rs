@@ -651,7 +651,7 @@ impl Start {
             let at = r.left_center() + vec2(8.0, 0.0);
             look::text(&p, at, Align2::LEFT_CENTER, &free, TEXT, SIZE, MUTED);
         }
-        chat.who(ui, agent, right);
+        chat.who(ui, agent, right, Color32::TRANSPARENT);
         let name = if self.name.is_empty() {
             free
         } else {

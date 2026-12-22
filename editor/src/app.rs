@@ -1437,7 +1437,12 @@ impl App {
             now,
             copied,
         };
-        if let Some(go) = self.tab.chat.ui(ui, r, &view, document) {
+        let go = self.tab.chat.ui(ui, r, &view, document);
+        if std::mem::take(&mut self.tab.chat.closes) {
+            self.dock = false;
+            settings::set_dock(false);
+        }
+        if let Some(go) = go {
             self.go(go);
         }
     }
