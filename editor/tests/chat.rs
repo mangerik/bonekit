@@ -794,10 +794,10 @@ fn cuts_a_real_film() {
         folder.parent().unwrap().join("programs").join(name),
     )
     .unwrap();
-    wait_for(
-        &mut window,
-        "Say what should change, and Claude Code does it",
-    );
+    // It was not there when the window looked for the first time.
+    let place = folder.parent().unwrap().join("programs");
+    window.harness.state_mut().look_for_agents_in(vec![place]);
+    wait_for(&mut window, "Agent: Claude Code");
     for film in ["square-h264.mp4", "square-h265.mov"] {
         drop_files(&mut window, &[&root().join("tests/films").join(film)]);
         wait_for(&mut window, "See what goes out");
