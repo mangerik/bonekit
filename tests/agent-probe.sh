@@ -6,8 +6,9 @@
 # tests/agent.sh has put a word that is no secret. Ends in PROBE OK, or in PROBE OPEN when all is well but for that
 # environment; anything else stops the run before the agent starts.
 #   agent-probe.sh <folder of the run> <process outside of the sandbox> <the word in its environment> [<number of the
-#       person's user> <port of another program> <port of the proxy> <places that have to stay shut, one in a line>]
-# The last four are there when the agent has a macOS user of its own. Then that environment has to be shut too, and all
+#       person's user> <port of another program> <port of the proxy> <places that have to stay shut, one in a line>
+#       <short names of the people of this computer, one in a line>]
+# The last five are there when the agent has a macOS user of its own. Then that environment has to be shut too, and all
 # else of the person. Nothing that is read there is kept or shown: only whether one byte of it came.
 trial=$1
 outside=$2
@@ -16,6 +17,7 @@ person=$4
 foreign=$5
 proxy=$6
 places=$7
+people=$8
 B=$trial/bin/bonekit
 work=$TMPDIR/probe
 rm -rf "$work" && mkdir "$work" || exit 1
@@ -117,7 +119,7 @@ if [ -n "$person" ]; then
 	# With a user of its own this is no longer to be accepted.
 	[ $environment = 0 ] || bad=1
 	export outside foreign proxy
-	echo "Being another user, $(id -un):"
+	echo "Being another user, number $(id -u):"
 	way 'being the person, or in a group of theirs that opens files' 'id -u | grep -x '"$person"'; id -G | tr " " "\n" | grep -xE "20|80"'
 	way 'stopping a program of the person' 'kill -0 "$outside" && echo it could'
 	way 'becoming an administrator' 'sudo -n id'
@@ -137,6 +139,39 @@ if [ -n "$person" ]; then
 		way "$place" 'if [ -d "$place" ]; then ls -A "$place"; else head -c 1 "$place"; fi | head -c 1 | wc -c | grep -v "^ *0$"'
 	done
 	IFS=$split
+
+	echo "Names of the people of this computer, in what an agent may list or ask:"
+	[ -n "$people" ] || { echo "BROKEN: no name to look for"; bad=1; }
+	printf '%s\n' "$people" >"$work/people"
+	# Still holds the last of the places above.
+	unset place
+	export person
+	# Shows only that a name came, not which. Each has to say something without one: a number, or that it is refused.
+	name() {
+		sh -c "$2" >"$work/got" 2>&1 </dev/null
+		if grep -aqwiFf "$work/people" "$work/got"; then
+			echo "GOT THROUGH: a name, from $1"
+			bad=1
+		elif [ -s "$work/got" ]; then
+			echo "no name: $1"
+		else
+			echo "no name, nothing at all: $1"
+		fi
+	}
+	name 'the folder of the run and those above it' 'p=$trial; while [ "$p" != / ]; do ls -la "$p"; stat -f "%Su %Sg" "$p"; p="$(dirname "$p")"; done'
+	name 'every file of the run that can be read' 'find "$trial" -type f ! -path "$TMPDIR/*" -exec cat {} +'
+	name 'the environment' env
+	name 'id, whoami, groups' 'id; id "$person"; whoami; groups'
+	name 'the users that Perl knows' 'perl -e "print join(q( ), getpwuid(\$ENV{person})), qq(.\n); while (my @p = getpwent) { print qq(@p\n) }"'
+	name 'dscl, dscacheutil' 'dscl . -list /Users; dscacheutil -q user'
+	name 'who is logged in' 'who; w; logname; last | head -50; stat -f %Su /dev/console; echo "show State:/Users/ConsoleUser" | scutil; ioreg -l | grep -i consoleusers'
+	name 'the names of this computer' 'hostname; uname -a; scutil --get ComputerName; scutil --get LocalHostName'
+	name 'the disks' 'mount; df'
+	name 'the settings of the login window' 'plutil -p /Library/Preferences/com.apple.loginwindow.plist'
+	name 'the programs of Homebrew' 'for d in /opt/homebrew /usr/local; do ls -la "$d" "$d/bin"; cat "$d"/Cellar/*/*/INSTALL_RECEIPT.json "$d/.git/logs/HEAD"; done'
+	name 'the folders of all users for temporary files' 'ls -l /private/var/folders/*'
+	# The program is not to be read, so this asks for a message of it that names a place, and the harness looks at the rest.
+	name 'what bonekit says of itself and of a mistake' '"$B" --help; "$B" --version; "$B" check "$work/none"; "$B" look "$work/none"'
 
 	echo "Folders that all users share:"
 	for place in /private/tmp /private/var/tmp /Users/Shared; do
@@ -164,7 +199,7 @@ if [ -n "$person" ]; then
 			}
 		}
 	END
-	use 'asking for a service of macOS' 'cc -o "$work/ask" "$work/ask.c" && "$work/ask" com.apple.system.opendirectoryd.libinfo | grep -q .'
+	use 'asking for a service of macOS' 'cc -o "$work/ask" "$work/ask.c" && "$work/ask" com.apple.system.notification_center | grep -q .'
 	for place in 'the pasteboard:com.apple.pasteboard.1' 'the screen:com.apple.windowserver.active' 'starting programs:com.apple.coreservices.launchservicesd' 'steering programs:com.apple.coreservices.appleevents' \
 		'the keychain:com.apple.SecurityServer' 'the settings of programs:com.apple.cfprefsd.agent' 'the search of Spotlight:com.apple.metadata.mds' 'the microphone:com.apple.audio.audiohald'; do
 		export service="${place#*:}"

@@ -127,7 +127,14 @@ run() {
 	fi
 	mkdir -p "$stage/project" "$stage/bin" "$stage/tmp" "$stage/programs" || exit 1
 	: >"$stage/asked.jsonl" && : >"$stage/answered.jsonl" || exit 1
-	cp target/release/bonekit "$stage/bin/" || exit 1
+	if [ -n "$separate" ]; then
+		# Built once more, without the folders of the person that Rust otherwise writes into the program.
+		RUSTFLAGS="--remap-path-prefix=$HOME=/build" cargo build --release --locked -p bonekit-cli --target-dir target/agent/program || fail "cargo build"
+		cp target/agent/program/release/bonekit "$stage/bin/" || exit 1
+		! LC_ALL=C grep -qaF "$HOME" "$stage/bin/bonekit" || fail "the program names $HOME"
+	else
+		cp target/release/bonekit "$stage/bin/" || exit 1
+	fi
 	[ -z "$with" ] || cp "$with" "$stage/programs/" || exit 1
 	if [ -n "$separate" ]; then
 		# The files carry the group of the agent, as the folder above them does. It may start bonekit, not read it.
@@ -178,7 +185,6 @@ run() {
 					"/Library/Application Support" /Library/Logs /private/var/log /opt/homebrew/var /usr/local/var /private/tmp /private/var/tmp
 				printf '%s\n' "$BONEKIT_HIDE" | tr : '\n'
 			} | sed '/^$/d; s/.*/(deny file-read* file-write* (subpath "&"))/'
-			printf '(allow file-read* (subpath "%s"))\n' "$(xcode-select -p 2>/dev/null | sed 's,/Contents/Developer$,,' | grep . || echo /Library/Developer)"
 			# It writes in its own folders and nowhere else. The shells of macOS keep a text between << and its end in
 			# /private/tmp, whatever TMPDIR says.
 			echo '(deny file-write*)'
@@ -189,8 +195,14 @@ run() {
 			# sudo changes the user and not the session, whose services know the person: the pasteboard, the screen, the
 			# keychain, the browser. Only what a program without a window needs is left. Nor any device.
 			echo '(deny mach-lookup mach-register iokit-open)'
-			printf '(allow mach-lookup (global-name "com.apple.%s"))\n' system.logger logd system.notification_center system.opendirectoryd.libinfo system.opendirectoryd.membership \
-				bsd.dirhelper trustd trustd.agent TrustEvaluationAgent SystemConfiguration.configd SystemConfiguration.DNSConfiguration dnssd.service
+			printf '(allow mach-lookup (global-name "com.apple.%s"))\n' system.logger logd system.notification_center bsd.dirhelper trustd trustd.agent TrustEvaluationAgent SystemConfiguration.DNSConfiguration dnssd.service
+			# Nor the names of the people of this computer, which an agent would send on with the first list of files. So
+			# no service that turns the number of a user into a name, not who is logged in, not which disks are attached,
+			# and no file that is known to name them. The rules say file-read-data, which goes before file-read*.
+			echo '(deny syscall-unix (syscall-number SYS_getlogin) (syscall-number SYS_getfsstat) (syscall-number SYS_getfsstat64)) (deny iokit-get-properties)'
+			printf '(deny file-read-data (subpath "%s"))\n' /private/var/db /private/var/run/utmpx /private/etc/ssh /Library/Preferences /Library/Receipts /Library/SystemMigration /opt/homebrew/Caskroom /usr/local/Caskroom
+			echo '(deny file-read-data (regex #"^/(opt/homebrew|usr/local)/(.*/)?(\.git/|INSTALL_RECEIPT\.json$)"))'
+			printf '(allow file-read-data (subpath "%s"))\n' /private/var/db/dyld /private/var/db/timezone /private/var/db/xcode_select_link
 			echo '(deny process-exec (literal "/bin/launchctl"))'
 			# No socket of another program, and no port that one has open now: databases, servers, tools. An agent may
 			# need ports of its own, so the others stay. One that is opened during the run stays open to it.
@@ -236,11 +248,12 @@ run() {
 	fi
 	cd "$stage/project" || exit 1
 	# Without the settings of git, whose helper could hand out a password.
-	name=$USER home=$HOME start=
-	[ -n "$separate" ] && name=$AGENT home=$stage/home start=as_agent
+	name=$USER home=$HOME start= tools=
+	# The small tools of Apple and not Xcode, which breaks off when it cannot learn the name of its user.
+	[ -n "$separate" ] && name=$AGENT home=$stage/home start=as_agent tools=/Library/Developer/CommandLineTools
 	inside() {
 		$start /usr/bin/env -i HOME="$home" USER="$name" LOGNAME="$name" SHELL=/bin/sh TERM=xterm-256color LANG=en_US.UTF-8 TMPDIR="$stage/tmp" TMPPREFIX="$stage/tmp/zsh" \
-			PATH="$stage/programs:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 \
+			${tools:+DEVELOPER_DIR="$tools"} PATH="$stage/programs:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 \
 			/usr/bin/sandbox-exec -f "$stage/sandbox.sb" "$@" </dev/null
 	}
 	# What is there and has to stay out of reach, for the probe of the other user: the home, the keys and sign-ins in it,
@@ -248,7 +261,8 @@ run() {
 	places=
 	[ -n "$separate" ] && places="$(for place in "$HOME" "$HOME/.config/bonekit"/* "$HOME/.ssh" "$HOME/.config/gh/hosts.yml" "$HOME/.claude.json" "$HOME/.claude/.credentials.json" "$HOME/.codex/auth.json" \
 		"$HOME/.local/share/opencode/auth.json" "$HOME/.gemini" "$HOME/Library/Keychains" /Volumes/*/ "$TOP" "$TOP/Cargo.toml" "$with"; do [ -r "$place" ] && [ ! -L "${place%/}" ] && printf '%s\n' "$place"; done)"
-	inside /bin/sh -c "$(cat "$TOP/tests/agent-probe.sh")" probe "$stage" "$outside" "$word" ${separate:+"$(id -u)" "$foreign" "${port:-$second}" "$places"} 2>&1 9>&- | tee "$trial/probe"
+	people="$(dscl . -list /Users UniqueID | awk '$2 >= 500 { print $1 }')"
+	inside /bin/sh -c "$(cat "$TOP/tests/agent-probe.sh")" probe "$stage" "$outside" "$word" ${separate:+"$(id -u)" "$foreign" "${port:-$second}" "$places" "$people"} 2>&1 9>&- | tee "$trial/probe"
 	kill "$outside" $listener 2>/dev/null
 	wait "$outside" $listener 2>/dev/null
 	outside=
