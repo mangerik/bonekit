@@ -160,26 +160,27 @@ stun 0.60: on the ground
 sing 0.64: on the ground
 check finds no mistakes and no hints
 
-[naga] aa1254bc92841376
+[naga] 14490d709e09efbe
 naga. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 716.
-as drawn: on the ground, hidden: tongue
-idle 2.00: reaches 3 lower than standing, hidden: flareA flareB flareC cinders tongue
-walk 1.28: reaches 7 lower than standing, hidden: flareA flareB flareC cinders tongue
-run 0.90: on the ground, hidden: flareA flareB flareC cinders tongue
-brake 0.40: reaches 8 lower than standing, hidden: flareA flareB flareC cinders tongue
-crouch 0.08: on the ground, hidden: flareA flareB flareC cinders tongue
-rise 0.40: in the air, hidden: flareA flareB flareC cinders tongue
-top 0.40: in the air, hidden: flareA flareB flareC cinders tongue
-fall 0.40: in the air, hidden: flareA flareB flareC cinders tongue
-land 0.28: on the ground, hidden: flareA flareB flareC cinders tongue
-attack 0.32: 3 above the ground, hidden: flareA flareC tongue
-attack_air 0.25: in the air, hidden: flareA flareC tongue
-hurt 0.20: on the ground, hidden: flareA flareB flareC cinders tongue
-defeated 1.00: on the ground, hidden: flareA flareB flareC cinders
-get_up 0.32: on the ground, hidden: flareA flareB flareC cinders tongue
-block 0.06: 3 above the ground, hidden: flareA flareB flareC cinders tongue
-stun 0.60: reaches 6 lower than standing, hidden: flareA flareB flareC cinders
-hiss 0.52: on the ground, hidden: flareA flareB flareC cinders tongue
+as drawn: reaches 32 lower than standing, hidden: tongue
+idle 2.00: reaches 3 lower than standing, hidden: medan petirA petirB petirC flareA flareB flareC cinders muatan gelombang hantaman percikan tongue
+walk 1.28: reaches 7 lower than standing, hidden: medan petirA petirB petirC flareA flareB flareC cinders muatan gelombang hantaman percikan tongue
+run 0.90: on the ground, hidden: medan petirA petirB petirC flareA flareB flareC cinders muatan gelombang hantaman percikan tongue
+brake 0.40: reaches 8 lower than standing, hidden: medan petirA petirB petirC flareA flareB flareC cinders muatan gelombang hantaman percikan tongue
+crouch 0.08: on the ground, hidden: medan petirA petirB petirC flareA flareB flareC cinders muatan gelombang hantaman percikan tongue
+rise 0.40: in the air, hidden: medan petirA petirB petirC flareA flareB flareC cinders muatan gelombang hantaman percikan tongue
+top 0.40: in the air, hidden: medan petirA petirB petirC flareA flareB flareC cinders muatan gelombang hantaman percikan tongue
+fall 0.40: in the air, hidden: medan petirA petirB petirC flareA flareB flareC cinders muatan gelombang hantaman percikan tongue
+land 0.28: on the ground, hidden: medan petirA petirB petirC flareA flareB flareC cinders muatan gelombang hantaman percikan tongue
+attack 0.32: 3 above the ground, hidden: medan petirA petirB petirC flareA flareC muatan gelombang hantaman percikan tongue
+attack_air 0.25: in the air, hidden: medan petirA petirB petirC flareA flareC muatan gelombang hantaman percikan tongue
+hurt 0.20: on the ground, hidden: medan petirA petirB petirC flareA flareB flareC cinders muatan gelombang hantaman percikan tongue
+defeated 1.00: on the ground, hidden: medan petirA petirB petirC flareA flareB flareC cinders muatan gelombang hantaman percikan
+get_up 0.32: on the ground, hidden: medan petirA petirB petirC flareA flareB flareC cinders muatan gelombang hantaman percikan tongue
+block 0.06: 3 above the ground, hidden: medan petirA petirB petirC flareA flareB flareC cinders muatan gelombang hantaman percikan tongue
+stun 0.60: reaches 6 lower than standing, hidden: medan petirA petirB petirC flareA flareB flareC cinders muatan gelombang hantaman percikan
+attack2 0.39: reaches 40 lower than standing, hidden: petirB petirC flareA flareB flareC cinders tongue
+hiss 0.52: on the ground, hidden: medan petirA petirB petirC flareA flareB flareC cinders muatan gelombang hantaman percikan tongue
 check finds no mistakes and no hints
 
 [kirana --clip attack --moments 12] b825152d73f82944

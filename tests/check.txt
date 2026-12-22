@@ -4,7 +4,7 @@ hint: _template/character.toml:43: [parts] leg_near, head: one flat shape each. 
 gupala is fine: 26 bones, 82507 triangles
 jalak is fine: 17 bones, 16008 triangles
 kirana is fine: 35 bones, 47888 triangles
-naga is fine: 12 bones, 26303 triangles
+naga is fine: 16 bones, 59029 triangles
 oren is fine: 36 bones, 53579 triangles
 raka is fine: 30 bones, 45523 triangles
 a copy of jalak is fine: 17 bones, 16008 triangles

@@ -9,11 +9,15 @@ head -12.000 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000 0.040 0.100
 sparks 0.000 221.000 0.000 0.200 0.200
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.000 0.000 0.000 0.000 0.000 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose attack 0.200000]
 root 0.000 0.000 0.000 1.025 0.990
 coil 0.000 23.637 -36.000
@@ -24,11 +28,15 @@ head -50.938 0.000 -62.000
 frill -22.264 -52.000 -72.000
 jet -0.952 128.000 0.000 0.333 0.471
 sparks 0.000 166.098 0.000 0.376 0.416
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.761 0.094 0.134 0.000 -0.981 1.000 1.000
-hidden cinders flareB flareC tongue
+hidden cinders flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose attack 0.400000]
 root 0.000 0.000 0.000 1.001 0.999
 coil 0.000 14.500 -36.000
@@ -39,11 +47,15 @@ head -51.000 0.000 -62.000
 frill -17.556 -52.000 -72.000
 jet -1.714 128.000 0.000 0.998 0.952
 sparks 0.000 267.800 -16.200 0.970 1.055
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.780 0.060 0.150 0.000 -1.000 1.000 1.000
-hidden flareA flareC tongue
+hidden flareA flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose attack 0.600000]
 root 0.000 0.000 0.000
 coil 0.000 0.000 -36.000
@@ -54,11 +66,91 @@ head -12.000 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet -6.000 128.000 0.000 0.170 0.120
 sparks 0.000 470.000 -44.000 0.360 0.430
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.000 0.000 0.000 0.000 0.000 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
+[pose attack2 0.000000]
+root 0.000 0.000 0.000
+coil 0.000 14.000 -36.000
+neck1 11.000 0.000 -46.000
+neck2 26.000 -2.000 -78.000
+neck3 15.000 -4.000 -74.000
+head -51.000 0.000 -62.000
+frill -17.000 -52.000 -72.000
+jet 0.000 128.000 0.000
+sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000 0.100 0.100
+tail1 2.000 -94.000 -2.000
+tail2 -2.107 -66.000 0.000
+tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000 0.080 0.080
+radius 0.000 0.000 -24.000 0.100 0.100
+sisa 0.000 0.000 -280.000 0.400 0.500
+face 0.780 0.060 0.160 0.000 -1.000 1.000 1.000
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
+[pose attack2 0.286667]
+root 0.000 0.000 0.000 0.981 1.099
+coil 0.000 3.873 -36.000
+neck1 -5.227 0.000 -46.000
+neck2 5.127 -2.000 -78.000
+neck3 8.063 -4.000 -74.000
+head -18.933 0.000 -62.000
+frill -28.813 -52.000 -72.000
+jet 0.000 128.000 0.000
+sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000 1.174 1.174
+tail1 2.000 -94.000 -2.000
+tail2 -2.107 -66.000 0.000
+tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000 1.007 0.987
+radius 0.000 0.000 -24.000 1.011 0.992
+sisa 0.000 0.000 -218.159 0.716 0.906
+face 0.468 -0.461 0.006 0.000 -0.990 1.000 0.670
+hidden cinders flareA flareB flareC hantaman petirB petirC tongue
+[pose attack2 0.573333]
+root 0.000 0.000 0.000 1.047 0.950
+coil 0.000 -7.246 -36.000
+neck1 -27.055 0.000 -46.000
+neck2 30.014 -2.000 -78.000
+neck3 19.215 -4.000 -74.000
+head -18.000 0.000 -62.000
+frill -2.767 -52.000 -72.000
+jet 0.000 128.000 0.000
+sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000 0.100 0.100
+tail1 2.000 -94.000 -2.000
+tail2 -2.107 -66.000 0.000
+tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000 0.990 0.970
+radius 0.000 0.000 -24.000 1.120 0.208
+sisa 0.000 0.000 -341.092 1.077 0.865
+face 0.500 -0.070 0.360 0.000 -0.956 0.296 0.821
+hidden cinders flareA flareB flareC hantaman muatan petirA petirB petirC tongue
+[pose attack2 0.860000]
+root 0.000 0.000 0.000
+coil 0.000 0.000 -36.000
+neck1 -16.000 0.000 -46.000
+neck2 14.000 -2.000 -78.000
+neck3 16.000 -4.000 -74.000
+head -12.000 0.000 -62.000
+frill 0.000 -52.000 -72.000
+jet 0.000 128.000 0.000
+sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000 0.100 0.100
+tail1 2.000 -94.000 -2.000
+tail2 -2.107 -66.000 0.000
+tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000 0.990 0.970
+radius 0.000 0.000 -24.000 1.140 0.060
+sisa 0.000 0.000 -381.000 1.140 0.740
+face 0.000 0.000 0.000 0.000 0.000 0.000 1.000
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose attack_air 0.000000]
 root 0.000 0.000 0.000 0.950 1.050
 coil 0.000 0.000 -36.000
@@ -69,11 +161,15 @@ head -14.000 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000 0.040 0.100
 sparks 0.000 221.000 0.000 0.200 0.200
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.000 0.000 0.000 0.000 0.000 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose attack_air 0.153333]
 root 0.000 0.000 0.000 1.179 0.880
 coil 27.914 0.000 -36.000
@@ -84,11 +180,15 @@ head -42.957 0.000 -62.000
 frill -22.371 -52.000 -72.000
 jet -0.952 128.000 0.000 0.339 0.478
 sparks 0.000 165.957 0.000 0.377 0.416
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.744 0.283 0.134 0.000 -0.981 1.000 1.000
-hidden cinders flareB flareC tongue
+hidden cinders flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose attack_air 0.306667]
 root 0.000 0.000 0.000 1.119 0.920
 coil 24.892 0.000 -36.000
@@ -99,11 +199,15 @@ head -38.111 0.000 -62.000
 frill -17.531 -52.000 -72.000
 jet -1.723 128.000 0.000 0.999 0.954
 sparks 0.000 281.137 -5.769 0.970 1.055
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.760 0.280 0.150 0.000 -1.000 1.000 1.000
-hidden flareA flareC tongue
+hidden flareA flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose attack_air 0.460000]
 root 0.000 0.000 0.000
 coil 6.000 0.000 -36.000
@@ -114,11 +218,15 @@ head -18.000 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet -6.000 128.000 0.000 0.170 0.120
 sparks 0.000 560.000 142.000 0.360 0.430
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.000 0.000 0.000 0.000 0.000 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose block 0.000000]
 root 0.000 0.000 0.000
 coil 0.000 0.000 -36.000
@@ -129,11 +237,15 @@ head -12.000 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.400 0.100 0.340 0.000 -1.000 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose block 0.053333]
 root 0.000 0.000 0.000 1.094 0.844
 coil 0.000 0.000 -36.000
@@ -144,11 +256,15 @@ head -40.160 0.000 -62.000
 frill 20.338 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.400 0.100 0.340 0.000 -1.000 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose block 0.106667]
 root 0.000 0.000 0.000 1.118 0.803
 coil 0.000 0.000 -36.000
@@ -159,11 +275,15 @@ head -47.778 0.000 -62.000
 frill 25.778 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.400 0.100 0.340 0.000 -1.000 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose block 0.160000]
 root 0.000 0.000 0.000 1.100 0.830
 coil 0.000 0.000 -36.000
@@ -174,11 +294,15 @@ head -46.000 0.000 -62.000
 frill 24.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.400 0.100 0.340 0.000 -1.000 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose brake 0.000000]
 root 0.000 0.000 0.000 1.050 0.930
 coil 0.000 -12.480 -23.520
@@ -189,11 +313,15 @@ head 4.000 0.000 -62.000
 frill 22.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 2.000 -66.000 0.000
 tail3 -10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.500 0.350 0.000 0.000 0.800 0.500 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose brake 0.333333]
 root 0.000 0.000 0.000 1.050 0.930
 coil 0.000 -12.480 -23.520
@@ -204,11 +332,15 @@ head 4.000 0.000 -62.000
 frill 22.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 2.000 -66.000 0.000
 tail3 -10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.500 0.350 0.000 0.000 0.800 0.500 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose brake 0.666667]
 root 0.000 0.000 0.000 1.050 0.930
 coil 0.000 -12.480 -23.520
@@ -219,11 +351,15 @@ head 4.000 0.000 -62.000
 frill 22.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 2.000 -66.000 0.000
 tail3 -10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.500 0.350 0.000 0.000 0.800 0.500 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose brake 1.000000]
 root 0.000 0.000 0.000 1.050 0.930
 coil 0.000 -12.480 -23.520
@@ -234,11 +370,15 @@ head 4.000 0.000 -62.000
 frill 22.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 2.000 -66.000 0.000
 tail3 -10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.500 0.350 0.000 0.000 0.800 0.500 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose crouch 0.000000]
 root 0.000 0.000 0.000
 coil 0.000 0.000 -36.000
@@ -249,11 +389,15 @@ head -12.000 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 2.000 -66.000 0.000
 tail3 -10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.300 0.000 0.100 0.000 0.000 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose crouch 0.066667]
 root 0.000 0.000 0.000 1.112 0.824
 coil 5.079 0.000 -36.000
@@ -264,11 +408,15 @@ head -23.790 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 2.000 -66.000 0.000
 tail3 -10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.460 -0.561 0.277 0.000 -0.653 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose crouch 0.133333]
 root 0.000 0.000 0.000 1.140 0.780
 coil 6.984 0.000 -36.000
@@ -279,11 +427,15 @@ head -32.154 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 2.000 -66.000 0.000
 tail3 -10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.500 -0.700 0.308 0.000 -0.898 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose crouch 0.200000]
 root 0.000 0.000 0.000 1.150 0.760
 coil 8.000 0.000 -36.000
@@ -294,11 +446,15 @@ head -36.000 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 2.000 -66.000 0.000
 tail3 -10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.500 -0.850 0.250 0.000 -0.900 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose defeated 0.000000]
 root 0.000 0.000 0.000
 coil 0.000 0.000 -36.000
@@ -309,11 +465,15 @@ head -12.000 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.200 0.100 0.000 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose defeated 0.333333]
 root 0.000 0.000 0.000 0.944 1.018
 coil 0.000 0.000 -36.000
@@ -324,11 +484,15 @@ head -25.158 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.481 0.203 0.583 0.100 0.162 0.436 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose defeated 0.666667]
 root 0.000 0.000 0.000 1.060 0.820
 coil 0.000 0.000 -36.000
@@ -339,11 +503,15 @@ head -84.000 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.400 1.000 0.100 0.585 0.493 1.000
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [pose defeated 1.000000]
 root 0.000 0.000 0.000 1.050 0.840
 coil 0.000 0.000 -36.000
@@ -354,11 +522,15 @@ head -84.000 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.400 1.000 0.100 0.400 0.000 1.000
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [pose fall 0.000000]
 root 0.000 0.000 0.000 0.920 1.100
 coil 8.000 0.000 -36.000
@@ -369,11 +541,15 @@ head -22.000 0.000 -62.000
 frill 26.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 26.000 -94.000 -2.000
 tail2 14.000 -66.000 0.000
 tail3 8.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.800 0.000 0.000 0.800 0.600 0.950
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose fall 0.333333]
 root 0.000 0.000 0.000 0.920 1.100
 coil 8.000 0.000 -36.000
@@ -384,11 +560,15 @@ head -22.000 0.000 -62.000
 frill 26.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 26.000 -94.000 -2.000
 tail2 14.000 -66.000 0.000
 tail3 8.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.800 0.000 0.000 0.800 0.600 0.950
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose fall 0.666667]
 root 0.000 0.000 0.000 0.920 1.100
 coil 8.000 0.000 -36.000
@@ -399,11 +579,15 @@ head -22.000 0.000 -62.000
 frill 26.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 26.000 -94.000 -2.000
 tail2 14.000 -66.000 0.000
 tail3 8.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.800 0.000 0.000 0.800 0.600 0.950
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose fall 1.000000]
 root 0.000 0.000 0.000 0.920 1.100
 coil 8.000 0.000 -36.000
@@ -414,11 +598,15 @@ head -22.000 0.000 -62.000
 frill 26.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 26.000 -94.000 -2.000
 tail2 14.000 -66.000 0.000
 tail3 8.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.800 0.000 0.000 0.800 0.600 0.950
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose get_up 0.000000]
 root 0.000 0.000 0.000 1.050 0.840
 coil 0.000 0.000 -36.000
@@ -429,11 +617,15 @@ head -84.000 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.400 1.000 0.100 0.400 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose get_up 0.266667]
 root 0.000 0.000 0.000 1.036 0.912
 coil 0.000 0.000 -36.000
@@ -444,11 +636,15 @@ head -42.000 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.267 0.000 0.544 0.100 -0.489 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose get_up 0.533333]
 root 0.000 0.000 0.000 0.952 1.064
 coil 0.000 0.000 -36.000
@@ -459,11 +655,15 @@ head 0.267 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.267 -0.133 0.625 0.100 -0.273 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose get_up 0.800000]
 root 0.000 0.000 0.000
 coil 0.000 0.000 -36.000
@@ -474,11 +674,15 @@ head -12.000 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.100 0.100 0.100 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose hiss 0.000000]
 root 0.000 0.000 0.000
 coil 0.331 0.000 -36.000
@@ -489,11 +693,15 @@ head -12.000 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.100 0.000 0.000 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose hiss 0.433333]
 root 0.000 0.000 0.000
 coil 0.331 0.000 -36.000
@@ -504,11 +712,15 @@ head -24.051 0.000 -62.000
 frill 20.286 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.300 0.000 -1.000 0.000 1.000
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [pose hiss 0.866667]
 root 0.000 0.000 0.000
 coil 0.331 0.000 -36.000
@@ -519,11 +731,15 @@ head -29.057 0.000 -62.000
 frill 18.571 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.300 0.000 -1.000 0.000 1.000
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [pose hiss 1.300000]
 root 0.000 0.000 0.000
 coil 0.331 0.000 -36.000
@@ -534,11 +750,15 @@ head -12.000 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.100 0.000 0.000 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose hurt 0.000000]
 root 0.000 0.000 0.000
 coil 0.000 0.000 -36.000
@@ -549,11 +769,15 @@ head -12.000 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.200 0.380 0.000 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose hurt 0.166667]
 root 0.000 0.000 0.000 1.134 0.845
 coil 0.000 -23.823 -32.547
@@ -564,11 +788,15 @@ head -32.906 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face -0.096 0.296 1.000 0.380 -1.110 0.642 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose hurt 0.333333]
 root 0.000 0.000 0.000 0.971 1.029
 coil 0.000 -13.626 -33.523
@@ -579,11 +807,15 @@ head -23.811 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.052 0.148 0.523 0.380 -0.926 0.229 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose hurt 0.500000]
 root 0.000 0.000 0.000
 coil 0.000 0.000 -36.000
@@ -594,11 +826,15 @@ head -12.000 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.100 0.380 0.000 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose idle 0.000000]
 root 0.000 0.000 0.000
 coil 0.331 0.000 -36.000
@@ -609,11 +845,15 @@ head -16.217 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose idle 1.666667]
 root 0.000 0.000 0.000 0.996 1.009
 coil 0.559 0.000 -32.880
@@ -624,11 +864,15 @@ head -11.337 0.000 -62.000
 frill 5.436 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 0.268 -94.000 -2.000
 tail2 0.266 -66.000 0.000
 tail3 -5.554 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face -0.750 0.050 0.100 0.000 0.557 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose idle 3.333333]
 root 0.000 0.000 0.000 0.996 1.009
 coil -0.890 0.000 -32.880
@@ -639,11 +883,15 @@ head -10.790 0.000 -62.000
 frill 1.295 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 3.732 -94.000 -2.000
 tail2 7.841 -66.000 0.000
 tail3 -4.466 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.597 -0.603 0.100 0.000 0.900 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose idle 5.000000]
 root 0.000 0.000 0.000
 coil 0.331 0.000 -36.000
@@ -654,11 +902,15 @@ head -16.217 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose land 0.000000]
 root 0.000 0.000 0.000 0.960 1.050
 coil 0.000 0.000 -36.000
@@ -669,11 +921,15 @@ head -22.000 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 2.000 -66.000 0.000
 tail3 -10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.400 0.800 0.050 1.000 0.500 0.600 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose land 0.233333]
 root 0.000 0.000 0.000 1.036 0.942
 coil 0.000 0.000 -36.000
@@ -684,11 +940,15 @@ head -26.289 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 2.000 -66.000 0.000
 tail3 -10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.276 0.331 0.218 1.000 -0.442 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose land 0.466667]
 root 0.000 0.000 0.000 1.030 0.970
 coil 0.000 0.000 -36.000
@@ -699,11 +959,15 @@ head -6.697 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 2.000 -66.000 0.000
 tail3 -10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 -0.186 0.040 0.000 0.761 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose land 0.700000]
 root 0.000 0.000 0.000
 coil 0.000 0.000 -36.000
@@ -714,11 +978,15 @@ head -12.000 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 2.000 -66.000 0.000
 tail3 -10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose rise 0.000000]
 root 0.000 0.000 0.000 0.880 1.150
 coil -8.000 0.000 -36.000
@@ -729,11 +997,15 @@ head -12.000 0.000 -62.000
 frill -20.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -30.000 -94.000 -2.000
 tail2 -18.000 -66.000 0.000
 tail3 -10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.500 -0.800 0.000 0.000 0.900 0.900 1.100
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose rise 0.333333]
 root 0.000 0.000 0.000 0.880 1.150
 coil -8.000 0.000 -36.000
@@ -744,11 +1016,15 @@ head -12.000 0.000 -62.000
 frill -20.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -30.000 -94.000 -2.000
 tail2 -18.000 -66.000 0.000
 tail3 -10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.500 -0.800 0.000 0.000 0.900 0.900 1.100
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose rise 0.666667]
 root 0.000 0.000 0.000 0.880 1.150
 coil -8.000 0.000 -36.000
@@ -759,11 +1035,15 @@ head -12.000 0.000 -62.000
 frill -20.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -30.000 -94.000 -2.000
 tail2 -18.000 -66.000 0.000
 tail3 -10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.500 -0.800 0.000 0.000 0.900 0.900 1.100
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose rise 1.000000]
 root 0.000 0.000 0.000 0.880 1.150
 coil -8.000 0.000 -36.000
@@ -774,11 +1054,15 @@ head -12.000 0.000 -62.000
 frill -20.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -30.000 -94.000 -2.000
 tail2 -18.000 -66.000 0.000
 tail3 -10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.500 -0.800 0.000 0.000 0.900 0.900 1.100
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose run 0.000000]
 root 0.000 0.000 0.000 1.081 0.943
 coil 0.000 8.320 -52.184
@@ -789,11 +1073,15 @@ head -48.328 0.000 -62.000
 frill -18.781 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -4.702 -94.000 -2.000
 tail2 -16.699 -66.000 0.000
 tail3 -6.466 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.550 -0.050 0.100 0.000 -0.350 0.350 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose run 0.746667]
 root 0.000 0.000 0.000 0.909 1.064
 coil 0.000 8.320 -47.678
@@ -804,11 +1092,15 @@ head -21.003 0.000 -62.000
 frill -22.022 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 7.956 -94.000 -2.000
 tail2 5.591 -66.000 0.000
 tail3 -18.576 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.550 -0.050 0.100 0.000 -0.350 0.350 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose run 1.493333]
 root 0.000 0.000 0.000 1.010 0.993
 coil 0.000 8.320 -26.858
@@ -819,11 +1111,15 @@ head -38.668 0.000 -62.000
 frill -7.197 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -3.254 -94.000 -2.000
 tail2 11.108 -66.000 0.000
 tail3 25.042 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.550 -0.050 0.100 0.000 -0.350 0.350 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose run 2.240000]
 root 0.000 0.000 0.000 1.081 0.943
 coil 0.000 8.320 -52.184
@@ -834,11 +1130,15 @@ head -48.328 0.000 -62.000
 frill -18.781 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -4.702 -94.000 -2.000
 tail2 -16.699 -66.000 0.000
 tail3 -6.466 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.550 -0.050 0.100 0.000 -0.350 0.350 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose stun 0.000000]
 root 0.000 0.000 0.000 1.060 0.915
 coil 0.000 0.000 -36.000
@@ -849,11 +1149,15 @@ head 17.413 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.000 0.400 0.500 0.200 0.700 0.350 0.800
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [pose stun 0.500000]
 root 0.000 0.000 0.000 1.030 0.952
 coil 0.000 0.000 -36.000
@@ -864,11 +1168,15 @@ head 3.505 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.433 -0.200 0.396 0.200 0.700 0.350 0.800
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [pose stun 1.000000]
 root 0.000 0.000 0.000 1.030 0.952
 coil 0.000 0.000 -36.000
@@ -879,11 +1187,15 @@ head -2.918 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face -0.433 -0.200 0.604 0.200 0.700 0.350 0.800
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [pose stun 1.500000]
 root 0.000 0.000 0.000 1.060 0.915
 coil 0.000 0.000 -36.000
@@ -894,11 +1206,15 @@ head 17.413 0.000 -62.000
 frill 0.165 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.000 -94.000 -2.000
 tail2 -2.107 -66.000 0.000
 tail3 -19.980 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.000 0.400 0.500 0.200 0.700 0.350 0.800
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [pose top 0.000000]
 root 0.000 0.000 0.000 1.020 0.990
 coil 3.000 0.000 -36.000
@@ -909,11 +1225,15 @@ head -14.000 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -16.000 -94.000 -2.000
 tail2 6.000 -66.000 0.000
 tail3 10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.100 0.000 0.000 1.000 1.000 1.150
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose top 0.333333]
 root 0.000 0.000 0.000 1.020 0.990
 coil 3.000 0.000 -36.000
@@ -924,11 +1244,15 @@ head -14.000 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -16.000 -94.000 -2.000
 tail2 6.000 -66.000 0.000
 tail3 10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.100 0.000 0.000 1.000 1.000 1.150
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose top 0.666667]
 root 0.000 0.000 0.000 1.020 0.990
 coil 3.000 0.000 -36.000
@@ -939,11 +1263,15 @@ head -14.000 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -16.000 -94.000 -2.000
 tail2 6.000 -66.000 0.000
 tail3 10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.100 0.000 0.000 1.000 1.000 1.150
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose top 1.000000]
 root 0.000 0.000 0.000 1.020 0.990
 coil 3.000 0.000 -36.000
@@ -954,11 +1282,15 @@ head -14.000 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -16.000 -94.000 -2.000
 tail2 6.000 -66.000 0.000
 tail3 10.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.100 0.000 0.000 1.000 1.000 1.150
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose walk 0.000000]
 root 0.000 0.000 0.000 1.049 0.960
 coil 0.000 0.000 -31.516
@@ -969,11 +1301,15 @@ head -30.787 0.000 -62.000
 frill -2.472 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -3.527 -94.000 -2.000
 tail2 -12.770 -66.000 0.000
 tail3 -4.974 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.080 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose walk 1.066667]
 root 0.000 0.000 0.000 0.945 1.046
 coil 0.000 0.000 -39.755
@@ -984,11 +1320,15 @@ head -6.878 0.000 -62.000
 frill -5.353 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 5.967 -94.000 -2.000
 tail2 4.275 -66.000 0.000
 tail3 -14.289 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.080 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose walk 2.133333]
 root 0.000 0.000 0.000 1.006 0.995
 coil 0.000 0.000 -27.369
@@ -999,11 +1339,15 @@ head -22.335 0.000 -62.000
 frill 7.825 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -2.440 -94.000 -2.000
 tail2 8.494 -66.000 0.000
 tail3 19.263 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.080 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [pose walk 3.200000]
 root 0.000 0.000 0.000 1.049 0.960
 coil 0.000 0.000 -31.516
@@ -1014,11 +1358,15 @@ head -30.787 0.000 -62.000
 frill -2.472 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -3.527 -94.000 -2.000
 tail2 -12.770 -66.000 0.000
 tail3 -4.974 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.080 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle - 1 15]
 root 0.000 0.000 0.000 1.000 1.000
 coil 0.573 0.000 -35.604
@@ -1029,11 +1377,15 @@ head -15.559 0.000 -62.000
 frill -0.002 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.789 -94.000 -2.000
 tail2 -1.147 -66.000 0.000
 tail3 -21.406 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle - 1 30]
 root 0.000 0.000 0.000 0.999 1.002
 coil 0.760 0.000 -34.564
@@ -1044,11 +1396,15 @@ head -14.737 0.000 -62.000
 frill 0.164 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 4.084 -94.000 -2.000
 tail2 4.658 -66.000 0.000
 tail3 -16.029 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle - 1 45]
 root 0.000 0.000 0.000 0.997 1.007
 coil 0.872 0.000 -33.276
@@ -1059,11 +1415,15 @@ head -13.756 0.000 -62.000
 frill 0.869 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 4.126 -94.000 -2.000
 tail2 7.390 -66.000 0.000
 tail3 -6.896 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle - 1 60]
 root 0.000 0.000 0.000 0.994 1.013
 coil 0.898 0.000 -32.236
@@ -1074,11 +1434,15 @@ head -12.788 0.000 -62.000
 frill 2.529 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 3.499 -94.000 -2.000
 tail2 8.685 -66.000 0.000
 tail3 -1.737 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle - 1 75]
 root 0.000 0.000 0.000 0.992 1.016
 coil 0.837 0.000 -31.840
@@ -1089,11 +1453,15 @@ head -12.087 0.000 -62.000
 frill 4.808 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.294 -94.000 -2.000
 tail2 7.399 -66.000 0.000
 tail3 2.433 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face -0.750 0.050 0.100 0.000 0.552 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle - 1 90]
 root 0.000 0.000 0.000 0.994 1.013
 coil 0.694 0.000 -32.236
@@ -1104,11 +1472,15 @@ head -11.668 0.000 -62.000
 frill 5.985 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 0.988 -94.000 -2.000
 tail2 4.033 -66.000 0.000
 tail3 0.855 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face -0.750 0.050 0.100 0.000 0.586 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle - 1 105]
 root 0.000 0.000 0.000 0.997 1.007
 coil 0.482 0.000 -33.276
@@ -1119,11 +1491,15 @@ head -11.073 0.000 -62.000
 frill 4.817 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 0.062 -94.000 -2.000
 tail2 -0.141 -66.000 0.000
 tail3 -4.562 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face -0.750 0.050 0.100 0.000 0.539 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle - 1 120]
 root 0.000 0.000 0.000 0.999 1.002
 coil 0.224 0.000 -34.564
@@ -1134,11 +1510,15 @@ head -9.978 0.000 -62.000
 frill 2.525 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -0.084 -94.000 -2.000
 tail2 -3.435 -66.000 0.000
 tail3 -12.178 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face -0.750 0.050 0.100 0.000 0.504 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk - 1 15]
 root 0.000 0.000 0.000 0.942 1.049
 coil 0.000 0.000 -38.893
@@ -1149,11 +1529,15 @@ head -7.624 0.000 -62.000
 frill -3.715 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -4.734 -94.000 -2.000
 tail2 -7.166 -66.000 0.000
 tail3 -15.673 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.080 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk - 1 30]
 root 0.000 0.000 0.000 1.034 0.971
 coil 0.000 0.000 -25.913
@@ -1164,11 +1548,15 @@ head -18.685 0.000 -62.000
 frill 7.413 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 8.376 -94.000 -2.000
 tail2 27.941 -66.000 0.000
 tail3 0.116 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.080 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk - 1 45]
 root 0.000 0.000 0.000 1.008 0.993
 coil 0.000 0.000 -37.028
@@ -1179,11 +1567,15 @@ head -33.378 0.000 -62.000
 frill -7.095 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -6.977 -94.000 -2.000
 tail2 -28.053 -66.000 0.000
 tail3 20.006 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.080 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk - 1 60]
 root 0.000 0.000 0.000 0.951 1.040
 coil 0.000 0.000 -34.244
@@ -1194,11 +1586,15 @@ head -11.076 0.000 -62.000
 frill 2.472 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -5.288 -94.000 -2.000
 tail2 3.940 -66.000 0.000
 tail3 -36.560 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.080 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk - 1 75]
 root 0.000 0.000 0.000 1.058 0.951
 coil 0.000 0.000 -26.867
@@ -1209,11 +1605,15 @@ head -13.484 0.000 -62.000
 frill 3.715 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 16.979 -94.000 -2.000
 tail2 16.985 -66.000 0.000
 tail3 -5.182 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.832 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk - 1 90]
 root 0.000 0.000 0.000 0.966 1.029
 coil 0.000 0.000 -39.847
@@ -1224,11 +1624,15 @@ head -33.914 0.000 -62.000
 frill -7.413 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -13.079 -94.000 -2.000
 tail2 0.401 -66.000 0.000
 tail3 27.370 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.080 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk - 1 105]
 root 0.000 0.000 0.000 0.992 1.007
 coil 0.000 0.000 -28.732
@@ -1239,11 +1643,15 @@ head -15.918 0.000 -62.000
 frill 7.095 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -1.131 -94.000 -2.000
 tail2 -4.510 -66.000 0.000
 tail3 -36.987 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.080 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk - 1 120]
 root 0.000 0.000 0.000 1.049 0.960
 coil 0.000 0.000 -31.516
@@ -1254,11 +1662,15 @@ head -9.213 0.000 -62.000
 frill -2.472 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 18.287 -94.000 -2.000
 tail2 -4.419 -66.000 0.000
 tail3 -12.215 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.080 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run run - 1 15]
 root 0.000 0.000 0.000 1.025 0.983
 coil 0.000 8.320 -57.222
@@ -1269,11 +1681,15 @@ head -21.008 0.000 -62.000
 frill -23.416 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -6.052 -94.000 -2.000
 tail2 -2.478 -66.000 0.000
 tail3 -19.396 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.550 -0.050 0.100 0.000 -0.350 0.350 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run run - 1 30]
 root 0.000 0.000 0.000 0.963 1.026
 coil 0.000 8.320 -56.060
@@ -1284,11 +1700,15 @@ head -51.978 0.000 -62.000
 frill -24.826 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -20.419 -94.000 -2.000
 tail2 6.122 -66.000 0.000
 tail3 27.836 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.550 -0.050 0.100 0.000 -0.350 0.350 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run run - 1 45]
 root 0.000 0.000 0.000 0.912 1.062
 coil 0.000 8.320 -48.592
@@ -1299,11 +1719,15 @@ head -20.814 0.000 -62.000
 frill -22.427 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -8.847 -94.000 -2.000
 tail2 -8.741 -66.000 0.000
 tail3 -31.339 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.550 -0.050 0.100 0.000 -0.350 0.350 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run run - 1 60]
 root 0.000 0.000 0.000 0.904 1.067
 coil 0.000 8.320 -38.478
@@ -1314,11 +1738,15 @@ head -48.657 0.000 -62.000
 frill -17.113 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -1.708 -94.000 -2.000
 tail2 16.574 -66.000 0.000
 tail3 31.190 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.550 -0.050 0.100 0.000 -0.350 0.350 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run run - 1 75]
 root 0.000 0.000 0.000 0.934 1.047
 coil 0.000 8.320 -30.196
@@ -1329,11 +1757,15 @@ head -27.221 0.000 -62.000
 frill -11.586 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 3.244 -94.000 -2.000
 tail2 -22.222 -66.000 0.000
 tail3 -23.156 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.550 -0.050 0.100 0.000 -0.350 0.350 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run run - 1 90]
 root 0.000 0.000 0.000 0.997 1.002
 coil 0.000 8.320 -26.741
@@ -1344,11 +1776,15 @@ head -39.806 0.000 -62.000
 frill -7.571 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 13.400 -94.000 -2.000
 tail2 20.585 -66.000 0.000
 tail3 8.303 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.550 -0.050 0.100 0.000 -0.350 0.350 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run run - 1 105]
 root 0.000 0.000 0.000 1.057 0.960
 coil 0.000 8.320 -30.529
@@ -1359,11 +1795,15 @@ head -37.503 0.000 -62.000
 frill -7.661 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 6.767 -94.000 -2.000
 tail2 -31.249 -66.000 0.000
 tail3 -5.191 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.550 -0.050 0.100 0.000 -0.350 0.350 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run run - 1 120]
 root 0.000 0.000 0.000 1.095 0.933
 coil 0.000 8.320 -38.801
@@ -1374,11 +1814,15 @@ head -29.351 0.000 -62.000
 frill -10.944 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 18.615 -94.000 -2.000
 tail2 0.185 -66.000 0.000
 tail3 -0.433 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.550 -0.050 0.100 0.000 -0.350 0.350 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run fall - 1 15]
 root 0.000 0.000 0.000 0.920 1.100
 coil 8.000 0.000 -36.000
@@ -1389,11 +1833,15 @@ head -22.000 0.000 -62.000
 frill 26.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 26.000 -94.000 -2.000
 tail2 14.000 -66.000 0.000
 tail3 8.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.800 0.000 0.000 0.800 0.600 0.950
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run fall - 1 30]
 root 0.000 0.000 0.000 0.920 1.100
 coil 8.000 0.000 -36.000
@@ -1404,11 +1852,15 @@ head -22.000 0.000 -62.000
 frill 26.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 26.000 -94.000 -2.000
 tail2 14.000 -66.000 0.000
 tail3 8.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.800 0.000 0.000 0.800 0.600 0.950
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run fall - 1 45]
 root 0.000 0.000 0.000 0.920 1.100
 coil 8.000 0.000 -36.000
@@ -1419,11 +1871,15 @@ head -22.000 0.000 -62.000
 frill 26.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 26.000 -94.000 -2.000
 tail2 14.000 -66.000 0.000
 tail3 8.000 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.800 0.000 0.000 0.800 0.600 0.950
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle attack 1 15]
 root 0.000 0.000 0.000 1.020 0.992
 coil 0.000 22.000 -36.000
@@ -1434,11 +1890,15 @@ head -51.000 0.000 -62.000
 frill -25.889 -52.000 -72.000
 jet -2.846 128.000 0.000 1.004 1.006
 sparks 0.000 200.545 -4.182 0.767 0.807
+batu 0.000 8.000 -186.000
 tail1 1.241 -94.000 -2.000
 tail2 1.466 -66.000 0.000
 tail3 -13.713 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.780 0.060 0.110 0.000 -1.000 1.000 1.000
-hidden flareA flareB tongue
+hidden flareA flareB gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle attack 1 30]
 root 0.000 0.000 0.000 0.985 1.019
 coil 0.197 5.666 -35.628
@@ -1449,11 +1909,15 @@ head -28.494 0.000 -62.000
 frill 5.831 -52.000 -72.000
 jet -4.444 128.000 0.000 0.385 0.348
 sparks 0.000 405.444 -32.593 0.526 0.578
+batu 0.000 8.000 -186.000
 tail1 4.598 -94.000 -2.000
 tail2 3.945 -66.000 0.000
 tail3 -26.418 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.392 0.026 0.100 0.000 -0.437 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle attack 1 45]
 root 0.000 0.000 0.000 0.997 1.007
 coil 0.872 0.000 -33.276
@@ -1464,11 +1928,15 @@ head -13.756 0.000 -62.000
 frill 0.869 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 3.856 -94.000 -2.000
 tail2 8.301 -66.000 0.000
 tail3 -1.393 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle attack 1 60]
 root 0.000 0.000 0.000 0.994 1.013
 coil 0.898 0.000 -32.236
@@ -1479,11 +1947,15 @@ head -12.788 0.000 -62.000
 frill 2.529 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 3.546 -94.000 -2.000
 tail2 8.013 -66.000 0.000
 tail3 -4.861 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle hurt 1 15]
 root 0.000 0.000 0.000 1.073 0.915
 coil 0.000 -21.297 -32.128
@@ -1494,11 +1966,15 @@ head -31.516 0.000 -62.000
 frill -0.002 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 3.298 -94.000 -2.000
 tail2 14.007 -66.000 0.000
 tail3 -26.192 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face -0.022 0.222 1.000 0.380 -1.050 0.516 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle hurt 1 30]
 root 0.000 0.000 0.000 0.999 1.002
 coil 0.760 0.000 -34.564
@@ -1509,11 +1985,15 @@ head -14.737 0.000 -62.000
 frill 0.164 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 4.040 -94.000 -2.000
 tail2 -11.086 -66.000 0.000
 tail3 -9.514 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle hurt 1 45]
 root 0.000 0.000 0.000 0.997 1.007
 coil 0.872 0.000 -33.276
@@ -1524,11 +2004,15 @@ head -13.756 0.000 -62.000
 frill 0.869 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 4.540 -94.000 -2.000
 tail2 16.577 -66.000 0.000
 tail3 -12.375 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle hurt 1 60]
 root 0.000 0.000 0.000 0.994 1.013
 coil 0.898 0.000 -32.236
@@ -1539,11 +2023,15 @@ head -12.788 0.000 -62.000
 frill 2.529 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 3.279 -94.000 -2.000
 tail2 4.974 -66.000 0.000
 tail3 4.248 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle defeated 1 15]
 root 0.000 0.000 0.000 0.930 1.043
 coil 0.000 0.000 -35.604
@@ -1554,11 +2042,15 @@ head -11.680 0.000 -62.000
 frill -0.002 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 3.933 -94.000 -2.000
 tail2 -3.552 -66.000 0.000
 tail3 -24.819 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.237 0.238 0.552 0.100 -0.193 0.543 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle defeated 1 30]
 root 0.000 0.000 0.000 0.991 0.938
 coil 0.000 0.000 -34.564
@@ -1569,11 +2061,15 @@ head -38.631 0.000 -62.000
 frill 0.164 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 5.607 -94.000 -2.000
 tail2 8.698 -66.000 0.000
 tail3 -13.660 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.315 0.323 0.844 0.100 0.678 0.404 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle defeated 1 45]
 root 0.000 0.000 0.000 1.057 0.825
 coil 0.000 0.000 -33.276
@@ -1584,11 +2080,15 @@ head -84.000 0.000 -62.000
 frill 0.869 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 3.557 -94.000 -2.000
 tail2 8.819 -66.000 0.000
 tail3 -2.055 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.400 1.000 0.100 0.539 0.341 1.000
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [run idle defeated 1 60]
 root 0.000 0.000 0.000 1.050 0.840
 coil 0.000 0.000 -32.236
@@ -1599,11 +2099,15 @@ head -84.000 0.000 -62.000
 frill 2.529 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 3.370 -94.000 -2.000
 tail2 6.655 -66.000 0.000
 tail3 -5.680 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.400 1.000 0.100 0.400 0.000 1.000
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [run idle defeated 1 75]
 root 0.000 0.000 0.000 1.050 0.840
 coil 0.000 0.000 -31.840
@@ -1614,11 +2118,15 @@ head -84.000 0.000 -62.000
 frill 4.808 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.241 -94.000 -2.000
 tail2 8.107 -66.000 0.000
 tail3 3.578 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.400 1.000 0.100 0.400 0.000 1.000
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [run idle defeated 1 90]
 root 0.000 0.000 0.000 1.050 0.840
 coil 0.000 0.000 -32.236
@@ -1629,11 +2137,15 @@ head -84.000 0.000 -62.000
 frill 5.985 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 0.814 -94.000 -2.000
 tail2 3.195 -66.000 0.000
 tail3 -0.207 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.400 1.000 0.100 0.400 0.000 1.000
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [run idle stun 1 15]
 root 0.000 0.000 0.000 1.030 0.952
 coil 0.000 0.000 -35.604
@@ -1644,11 +2156,15 @@ head 14.918 0.000 -62.000
 frill -0.002 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 1.965 -94.000 -2.000
 tail2 2.286 -66.000 0.000
 tail3 -17.468 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.433 0.200 0.604 0.200 0.700 0.350 0.800
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [run idle stun 1 30]
 root 0.000 0.000 0.000 1.030 0.952
 coil 0.000 0.000 -34.564
@@ -1659,11 +2175,15 @@ head 3.505 0.000 -62.000
 frill 0.164 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 4.858 -94.000 -2.000
 tail2 2.564 -66.000 0.000
 tail3 -19.844 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.433 -0.200 0.396 0.200 0.700 0.350 0.800
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [run idle stun 1 45]
 root 0.000 0.000 0.000 1.060 0.915
 coil 0.000 0.000 -33.276
@@ -1674,11 +2194,15 @@ head -5.413 0.000 -62.000
 frill 0.869 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 4.156 -94.000 -2.000
 tail2 9.711 -66.000 0.000
 tail3 -3.127 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.000 -0.400 0.500 0.200 0.700 0.350 0.800
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [run idle stun 1 60]
 root 0.000 0.000 0.000 1.030 0.952
 coil 0.000 0.000 -32.236
@@ -1689,11 +2213,15 @@ head -2.918 0.000 -62.000
 frill 2.529 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.883 -94.000 -2.000
 tail2 6.509 -66.000 0.000
 tail3 -3.093 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face -0.433 -0.200 0.604 0.200 0.700 0.350 0.800
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [run idle stun 1 75]
 root 0.000 0.000 0.000 1.030 0.952
 coil 0.000 0.000 -31.840
@@ -1704,11 +2232,15 @@ head 8.495 0.000 -62.000
 frill 4.808 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 2.826 -94.000 -2.000
 tail2 8.244 -66.000 0.000
 tail3 0.715 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face -0.433 0.200 0.396 0.200 0.700 0.350 0.800
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [run idle stun 1 90]
 root 0.000 0.000 0.000 1.060 0.915
 coil 0.000 0.000 -32.236
@@ -1719,11 +2251,15 @@ head 17.413 0.000 -62.000
 frill 5.985 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 0.798 -94.000 -2.000
 tail2 4.314 -66.000 0.000
 tail3 3.333 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.000 0.400 0.500 0.200 0.700 0.350 0.800
-hidden cinders flareA flareB flareC
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
 [run walk attack 1 15]
 root 0.000 0.000 0.000 0.942 1.049
 coil 0.000 0.000 -38.893
@@ -1734,11 +2270,15 @@ head -51.000 0.000 -62.000
 frill -25.889 -52.000 -72.000
 jet -2.846 128.000 0.000 1.004 1.006
 sparks 0.000 200.545 -4.182 0.767 0.807
+batu 0.000 8.000 -186.000
 tail1 -4.734 -94.000 -2.000
 tail2 -7.166 -66.000 0.000
 tail3 -15.673 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.780 0.060 0.110 0.000 -1.000 1.000 1.000
-hidden flareA flareB tongue
+hidden flareA flareB gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk attack 1 30]
 root 0.000 0.000 0.000 1.034 0.971
 coil 0.000 0.000 -25.913
@@ -1749,11 +2289,15 @@ head -29.517 0.000 -62.000
 frill 7.710 -52.000 -72.000
 jet -4.444 128.000 0.000 0.385 0.348
 sparks 0.000 405.444 -32.593 0.526 0.578
+batu 0.000 8.000 -186.000
 tail1 8.376 -94.000 -2.000
 tail2 27.941 -66.000 0.000
 tail3 0.116 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.457 0.026 0.095 0.000 -0.385 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk attack 1 45]
 root 0.000 0.000 0.000 1.008 0.993
 coil 0.000 0.000 -37.028
@@ -1764,11 +2308,15 @@ head -33.378 0.000 -62.000
 frill -7.095 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -6.977 -94.000 -2.000
 tail2 -28.053 -66.000 0.000
 tail3 20.006 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.080 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk attack 1 60]
 root 0.000 0.000 0.000 0.951 1.040
 coil 0.000 0.000 -34.244
@@ -1779,11 +2327,15 @@ head -11.076 0.000 -62.000
 frill 2.472 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -5.288 -94.000 -2.000
 tail2 3.940 -66.000 0.000
 tail3 -36.560 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.080 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk block 1 15]
 root 0.000 0.000 0.000 0.942 1.049
 coil 0.000 0.000 -38.893
@@ -1794,11 +2346,15 @@ head -46.000 0.000 -62.000
 frill 24.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -4.734 -94.000 -2.000
 tail2 -7.166 -66.000 0.000
 tail3 -15.673 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.400 0.100 0.340 0.000 -1.000 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk block 1 30]
 root 0.000 0.000 0.000 1.034 0.971
 coil 0.000 0.000 -25.913
@@ -1809,11 +2365,15 @@ head -46.000 0.000 -62.000
 frill 24.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 8.376 -94.000 -2.000
 tail2 27.941 -66.000 0.000
 tail3 0.116 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.400 0.100 0.340 0.000 -1.000 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk block 1 45]
 root 0.000 0.000 0.000 1.008 0.993
 coil 0.000 0.000 -37.028
@@ -1824,11 +2384,15 @@ head -46.000 0.000 -62.000
 frill 24.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -6.977 -94.000 -2.000
 tail2 -28.053 -66.000 0.000
 tail3 20.006 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.400 0.100 0.340 0.000 -1.000 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run top attack_air 1 15]
 root 0.000 0.000 0.000 1.141 0.906
 coil 26.071 0.000 -36.000
@@ -1839,11 +2403,15 @@ head -40.000 0.000 -62.000
 frill -21.638 -52.000 -72.000
 jet -0.880 128.000 0.000 1.029 1.042
 sparks 0.000 232.893 -9.583 0.915 0.955
+batu 0.000 8.000 -186.000
 tail1 -33.189 -94.000 -2.000
 tail2 -9.682 -66.000 0.000
 tail3 4.583 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.760 0.280 0.130 0.000 -1.000 1.000 1.150
-hidden flareA flareC tongue
+hidden flareA flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run top attack_air 1 30]
 root 0.000 0.000 0.000 1.020 0.990
 coil 3.000 0.000 -36.000
@@ -1854,11 +2422,15 @@ head -14.000 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -2.381 -94.000 -2.000
 tail2 23.189 -66.000 0.000
 tail3 25.533 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.100 0.000 0.000 1.000 1.000 1.150
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run top attack_air 1 45]
 root 0.000 0.000 0.000 1.020 0.990
 coil 3.000 0.000 -36.000
@@ -1869,11 +2441,15 @@ head -14.000 0.000 -62.000
 frill 0.000 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -22.136 -94.000 -2.000
 tail2 -11.189 -66.000 0.000
 tail3 6.862 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.100 0.000 0.000 1.000 1.000 1.150
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk - -1 15]
 root 0.000 0.000 0.000 0.942 1.049
 coil 0.000 0.000 -38.893
@@ -1884,11 +2460,15 @@ head -7.624 0.000 -62.000
 frill -3.715 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -4.734 -94.000 -2.000
 tail2 -7.166 -66.000 0.000
 tail3 -15.673 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.080 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk - -1 30]
 root 0.000 0.000 0.000 1.034 0.971
 coil 0.000 0.000 -25.913
@@ -1899,11 +2479,15 @@ head -18.685 0.000 -62.000
 frill 7.413 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 8.376 -94.000 -2.000
 tail2 27.941 -66.000 0.000
 tail3 0.116 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.080 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk - -1 45]
 root 0.000 0.000 0.000 1.008 0.993
 coil 0.000 0.000 -37.028
@@ -1914,11 +2498,15 @@ head -33.378 0.000 -62.000
 frill -7.095 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -6.977 -94.000 -2.000
 tail2 -28.053 -66.000 0.000
 tail3 20.006 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.080 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run walk - -1 60]
 root 0.000 0.000 0.000 0.951 1.040
 coil 0.000 0.000 -34.244
@@ -1929,11 +2517,15 @@ head -11.076 0.000 -62.000
 frill 2.472 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 -5.288 -94.000 -2.000
 tail2 3.940 -66.000 0.000
 tail3 -36.560 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.450 0.000 0.080 0.000 0.300 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle attack -1 15]
 root 0.000 0.000 0.000 1.020 0.992
 coil 0.000 22.000 -36.000
@@ -1944,11 +2536,15 @@ head -51.000 0.000 -62.000
 frill -25.889 -52.000 -72.000
 jet -2.846 128.000 0.000 1.004 1.006
 sparks 0.000 200.545 -4.182 0.767 0.807
+batu 0.000 8.000 -186.000
 tail1 1.241 -94.000 -2.000
 tail2 1.466 -66.000 0.000
 tail3 -13.713 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.780 0.060 0.110 0.000 -1.000 1.000 1.000
-hidden flareA flareB tongue
+hidden flareA flareB gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle attack -1 30]
 root 0.000 0.000 0.000 0.985 1.019
 coil 0.197 5.666 -35.628
@@ -1959,11 +2555,15 @@ head -28.494 0.000 -62.000
 frill 5.831 -52.000 -72.000
 jet -4.444 128.000 0.000 0.385 0.348
 sparks 0.000 405.444 -32.593 0.526 0.578
+batu 0.000 8.000 -186.000
 tail1 4.598 -94.000 -2.000
 tail2 3.945 -66.000 0.000
 tail3 -26.418 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.392 0.026 0.100 0.000 -0.437 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 [run idle attack -1 45]
 root 0.000 0.000 0.000 0.997 1.007
 coil 0.872 0.000 -33.276
@@ -1974,8 +2574,12 @@ head -13.756 0.000 -62.000
 frill 0.869 -52.000 -72.000
 jet 0.000 128.000 0.000
 sparks 0.000 221.000 0.000
+batu 0.000 8.000 -186.000
 tail1 3.856 -94.000 -2.000
 tail2 8.301 -66.000 0.000
 tail3 -1.393 -64.000 0.000
+kilat 0.000 -18.000 -482.000
+radius 0.000 0.000 -24.000
+sisa 0.000 0.000 -280.000
 face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
-hidden cinders flareA flareB flareC tongue
+hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
