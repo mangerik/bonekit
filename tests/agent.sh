@@ -1,12 +1,15 @@
 #!/bin/sh
 # The acceptance test of docs/agent-design.md, part 8: does an agent that knows nothing of Bonekit make a whole character
 # from one sentence? It costs money and somebody has to look at the result, so nothing else starts it.
-#   tests/agent.sh run <new folder> "<sentence>" -- <command of the agent>...
+#   tests/agent.sh run [--environment-is-open] <new folder> "<sentence>" -- <command of the agent>...
 #       Lets one agent work in an empty folder, with `bonekit mcp` and nothing else. The command has to be given; there is
 #       none by default. In it {sentence} stands for the sentence, {server} for the program to connect, which needs no
 #       arguments, and {config} for a file that names it as "mcpServers". Needs macOS, whose sandbox shuts the agent off.
 #       The agent may run the program but not read it. Before the agent, tests/agent-probe.sh tries to read it in the same
-#       sandbox, and the run stops if it can. With -- true as the command only the probe runs
+#       sandbox, and the run stops if it can. With -- true as the command only the probe runs.
+#       The sandbox of macOS lets the agent read what other programs of this user were started with, keys and tokens in
+#       their environment too. The run therefore stops after the probe, unless --environment-is-open says that this is
+#       known and accepted. See docs/agent-design.md, part 8
 #   tests/agent.sh judge <folder>...   holds the runs against the numbers of the design, and plays the characters in
 #       tests/check.sh, in a copy of the last commit. Ends in JUDGED OK. With --cannot-see before the folders it takes the
 #       numbers for an agent that cannot see
@@ -34,6 +37,8 @@ order=$1
 [ $# -gt 1 ] && shift || { sed -n '2,/^here=/{/^here=/d;s/^# \{0,1\}//;p;}' tests/agent.sh; exit 1; }
 
 run() {
+	open=
+	[ "$1" = --environment-is-open ] && open=$1 && shift
 	case "$1" in /*) trial=$1 ;; *) trial=$here/$1 ;; esac
 	sentence=$2
 	[ "$3" = -- ] && [ $# -gt 3 ] || fail 'run needs a folder, a sentence, -- and the command of an agent'
@@ -104,8 +109,23 @@ run() {
 			GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 \
 			sandbox-exec -f "$trial/sandbox.sb" "$@" </dev/null
 	}
-	inside sh -c "$(cat "$TOP/tests/agent-probe.sh")" probe "$trial" 2>&1 | tee "$trial/probe"
-	[ "$(tail -1 "$trial/probe")" = "PROBE OK" ] || fail "the agent could get at the program, or not use it: $trial/probe"
+	# Stands for any program outside of the sandbox that has a secret in its environment.
+	word=stand-in-$$-$(date +%s)
+	mkfifo "$trial/hold" && exec 9<>"$trial/hold" && rm "$trial/hold" || exit 1
+	BONEKIT_STAND_IN=$word "$TOP/target/release/bonekit" mcp <&9 >/dev/null 2>&1 9>&- &
+	outside=$!
+	inside sh -c "$(cat "$TOP/tests/agent-probe.sh")" probe "$trial" "$outside" "$word" 2>&1 9>&- | tee "$trial/probe"
+	kill "$outside" 2>/dev/null
+	wait "$outside" 2>/dev/null
+	exec 9>&-
+	case "$(tail -1 "$trial/probe")" in
+	"PROBE OK") ;;
+	"PROBE OPEN: "*)
+		[ -n "$open" ] || fail "the agent could read the environment of the other programs of this user, and any key in it. If that is known and accepted, say so: run --environment-is-open"
+		echo "Going on with it, as --environment-is-open says."
+		;;
+	*) fail "the agent could get at the program, or not use it: $trial/probe" ;;
+	esac
 	# What the probe asked the server is not the agent's.
 	rm -f "$trial/asked.jsonl" "$trial/answered.jsonl"
 	date +%s >"$trial/start"

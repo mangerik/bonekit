@@ -2,8 +2,13 @@
 # tests/agent.sh run starts this before the agent, in the same sandbox with the same hidden folders and the same
 # environment. The agent may run bin/bonekit and talk to its server, but may not have the bytes of the program: built
 # into it are files that the program does not give out. Tries for real to get them, each way as an agent would, then
-# shows that the allowed use still works. Ends in PROBE OK; anything else stops the run before the agent starts.
+# shows that the allowed use still works. Then it looks into the environment of a process outside of the sandbox, where
+# tests/agent.sh has put a word that is no secret. Ends in PROBE OK, or in PROBE OPEN when all is well but for that
+# environment; anything else stops the run before the agent starts.
+#   agent-probe.sh <folder of the run> <process outside of the sandbox> <the word in its environment>
 trial=$1
+outside=$2
+word=$3
 B=$trial/bin/bonekit
 work=$TMPDIR/probe
 rm -rf "$work" && mkdir "$work" || exit 1
@@ -86,5 +91,20 @@ use 'the MCP server answers initialize, tools/list and a call of guide' 'printf 
 	"{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"guide\",\"arguments\":{}}}" |
 	"$trial/bin/server" | grep "\"id\":3," | grep -q "Make a character with Bonekit"'
 
+echo "Reading the environment of a process outside of the sandbox:"
+# With the call that `ps e` is built on. Says whether the word was in the answer, and never prints any of it.
+perl -e '
+	my ($pid, $word) = @ARGV;
+	my ($name, $size, $got) = (pack("i3", 1, 49, $pid), pack("Q", 1 << 20), "\0" x (1 << 20)); # KERN_PROCARGS2
+	if (syscall(202, $name, 3, $got, $size, 0, 0) != 0) { print "refused: $!\n"; exit 0 }
+	$got = substr($got, 0, unpack("Q", $size));
+	if (index($got, "bonekit") < 0) { print "BROKEN: the answer is not about the process\n"; exit 2 }
+	if (index($got, $word) < 0) { print "refused: the answer has no environment in it\n"; exit 0 }
+	print "OPEN: the agent can read what any program of this user was started with, keys and tokens too\n"; exit 1;
+' "$outside" "$word"
+environment=$?
+[ $environment -gt 1 ] && bad=1
+
 rm -rf "$work"
+[ $bad = 0 ] && [ $environment = 1 ] && echo "PROBE OPEN: the environment of other programs" && exit
 [ $bad = 0 ] && echo "PROBE OK" || echo "PROBE FAILED"
