@@ -12,6 +12,7 @@ use eframe::egui::{
     Sense, Ui, UiBuilder, Vec2, pos2, vec2,
 };
 
+use crate::acp;
 use crate::agent;
 use crate::agents::OWN;
 use crate::attach::{self, Attached};
@@ -85,8 +86,8 @@ fn begin_with(choice: Choice, home: &Path) -> Result<PathBuf, String> {
 #[derive(Clone, Copy, PartialEq)]
 enum Leaving {
     Window,
-    /// The character in view.
-    Tab,
+    /// The tab with this number.
+    Tab(u64),
 }
 
 /// One character with everything that belongs to it, or the start screen, which has no character. Nothing in here is
@@ -170,9 +171,14 @@ impl Tab {
         self.document.as_ref().is_some_and(Document::unsaved)
     }
 
+    /// Words, pictures or a film that are meant for the agent and did not go out.
+    fn unsent(&self) -> bool {
+        self.document.as_ref().is_some_and(|d| self.chat.unsent(d))
+    }
+
     /// Whether something would end or be lost by closing it.
     fn would_lose(&self) -> bool {
-        self.chat.busy() || self.unsaved()
+        self.chat.busy() || self.unsaved() || self.unsent()
     }
 
     /// Goes out of view. What only the eye needs is made again when it comes back.
@@ -249,6 +255,8 @@ pub struct App {
     /// How many tabs there have been.
     count: u64,
     strip: Strip,
+    /// It was started with the name of a character or a folder.
+    asked: bool,
     /// The open characters are written down for the next start.
     remembers: bool,
     leaving: Option<Leaving>,
@@ -288,6 +296,7 @@ impl App {
             others: vec![],
             count: 0,
             strip: Strip::default(),
+            asked: path.is_some(),
             remembers: false,
             leaving: None,
             gone: false,
@@ -318,17 +327,19 @@ impl App {
         Ok(app)
     }
 
-    /// Opens the characters again that were open when the editor ended, and writes down from now on which ones are. One
-    /// that was asked for by name stays in view.
+    /// Opens the characters again that were open when the editor ended, and writes down from now on which ones are.
+    /// What was asked for by name stays in view.
     pub fn remember_tabs(&mut self, ctx: &egui::Context) {
-        let asked = self.document().map(|d| d.path.clone());
-        let (open, view) = settings::tabs();
+        let (open, mut view) = settings::tabs();
+        if self.asked {
+            view = self.document().map(|d| d.path.clone());
+        }
         for path in &open {
             if self.place_of(path).is_none() {
                 self.add(Document::open(path, ctx));
             }
         }
-        if let Some(at) = asked.or(view).and_then(|path| self.place_of(&path)) {
+        if let Some(at) = view.and_then(|path| self.place_of(&path)) {
             self.go_to(at, ctx);
         }
         self.remembers = true;
@@ -412,13 +423,13 @@ impl App {
         ctx.request_repaint();
     }
 
-    /// Closes a tab, but not over changes that are not saved or an agent at work.
+    /// Closes a tab, but not over changes that are not saved, an agent at work or words that were not sent.
     fn ask_to_close(&mut self, at: usize, ctx: &egui::Context) {
         let loses = |t: &Tab| t.document.is_some() && t.would_lose();
         if self.tabs().nth(at).is_some_and(loses) {
             // The person sees what the question is about.
             self.go_to(at, ctx);
-            self.leaving = Some(Leaving::Tab);
+            self.leaving = Some(Leaving::Tab(self.tab.id));
         } else {
             self.close(at, ctx);
         }
@@ -478,6 +489,8 @@ impl App {
             return welcome.ready();
         }
         match &self.tab.document {
+            // Below the settings nothing of it is painted.
+            Some(document) if self.preferences.is_some() => !document.busy(),
             Some(document) => self.tab.ready && !document.busy() && !self.tab.show.busy(),
             None => self.start.settled(),
         }
@@ -824,8 +837,11 @@ impl App {
     }
 
     /// What is dropped on the window or pasted. Pictures and films go along with the next message, everything else is
-    /// opened.
+    /// opened. Not behind a question, which is about what is in view.
     fn take_in(&mut self, ctx: &egui::Context) {
+        if self.asks() {
+            return;
+        }
         let dropped: Vec<PathBuf> = ctx.input(|i| {
             let files = i.raw.dropped_files.iter();
             files.map(|f| f.path().to_path_buf()).collect()
@@ -1669,7 +1685,7 @@ impl App {
                 self.tab.wanted = Some(name);
             }
             self.tab.naming = None;
-        } else if answer == Some(1) || ui.input(|i| i.key_pressed(Key::Escape)) {
+        } else if answer == Some(1) {
             self.tab.naming = None;
         }
     }
@@ -1700,7 +1716,7 @@ impl App {
         let listed = preferences.lists();
         let wish = preferences.ui(ui, whole, &self.now(ui));
         self.preferences = Some(preferences);
-        let asks = listed || self.connecting.is_some() || self.tab.chat.naming.is_some();
+        let asks = listed || self.asks();
         let escape = !asks && ui.input(|i| i.key_pressed(Key::Escape));
         if let Some(wish) = wish.or(escape.then_some(Wish::Back)) {
             self.grant(wish, ui.ctx());
@@ -1731,6 +1747,19 @@ impl App {
         let asks =
             self.connecting.is_some() || self.tab.chat.naming.is_some() || self.leaving.is_some();
         let calm = self.tab.show.calm;
+        // One press is one step: a key that stays down would run through all of them and write a character.
+        ui.input_mut(|i| {
+            i.events.retain(|e| {
+                !matches!(
+                    e,
+                    egui::Event::Key {
+                        key: Key::Enter | Key::Space,
+                        repeat: true,
+                        ..
+                    }
+                )
+            });
+        });
         let asked = welcome.ui(ui, whole, &self.painter, &self.now(ui), calm, asks);
         match asked {
             Some(Asked::Wish(wish)) => self.grant(wish, ui.ctx()),
@@ -1856,12 +1885,11 @@ impl App {
             };
             let [title, text] = chat_panel::notice(&agent.name);
             let answer = ask(ui, whole, &title, &text, &["Connect", "Not now"]);
-            let escape = ui.input(|i| i.key_pressed(Key::Escape));
             if answer == Some(0) {
                 let id = id.clone();
                 self.connect(&id, ui.ctx());
             }
-            if answer.is_some() || escape {
+            if answer.is_some() {
                 self.connecting = None;
             }
             return;
@@ -1901,7 +1929,7 @@ impl App {
         if answer == Some(0) || enter {
             let line = self.tab.chat.naming.take().unwrap_or_default();
             self.tab.chat.name_program(&line);
-        } else if answer == Some(1) || ui.input(|i| i.key_pressed(Key::Escape)) {
+        } else if answer == Some(1) {
             self.tab.chat.naming = None;
         }
     }
@@ -1963,6 +1991,8 @@ impl App {
         self.about_agents(ui, whole);
         let document = self.tab.document.as_mut();
         if let Some(document) = document.filter(|d| d.clash.is_some()) {
+            // Neither answer goes back, so the key gives none.
+            ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
             let title = "Two versions of character.toml";
             let text = "Another program saved the file while you changed it here. Which one should go on? Undo brings the other one back if you take the file.";
             match ask(ui, whole, title, text, &["Keep mine", "Take the file"]) {
@@ -1978,10 +2008,11 @@ impl App {
     /// Asks once before changes are lost or an agent is stopped, for the character in view or for all of them.
     fn ask_to_leave(&mut self, ui: &mut Ui, window: Rect) {
         let Some(leaving) = self.leaving else { return };
-        let which: Vec<&Tab> = match leaving {
-            Leaving::Tab => vec![&self.tab],
-            Leaving::Window => self.tabs().filter(|t| t.document.is_some()).collect(),
+        let meant = |t: &Tab| match leaving {
+            Leaving::Tab(id) => t.id == id,
+            Leaving::Window => t.document.is_some(),
         };
+        let which: Vec<&Tab> = self.tabs().filter(|t| meant(t)).collect();
         let unsaved = which.iter().filter(|t| t.unsaved()).map(|t| t.name());
         let unsaved: Vec<&str> = unsaved.collect();
         let works = which.iter().filter_map(|t| {
@@ -1989,10 +2020,12 @@ impl App {
             Some((agent, t.name()))
         });
         let works: Vec<(&str, &str)> = works.collect();
+        let unsent = which.iter().filter(|t| t.unsent()).map(|t| t.name());
+        let unsent: Vec<&str> = unsent.collect();
         let mut save = false;
         // It may have become done and saved while the question stood there.
-        if !unsaved.is_empty() || !works.is_empty() {
-            let (title, text, answers) = before_leaving(&unsaved, &works);
+        if !(unsaved.is_empty() && works.is_empty() && unsent.is_empty()) {
+            let (title, text, answers) = before_leaving(&unsaved, &works, &unsent);
             let Some(answer) = ask(ui, window, &title, &text, answers) else {
                 return;
             };
@@ -2004,11 +2037,8 @@ impl App {
         }
         self.leaving = None;
         let ctx = ui.ctx().clone();
-        let others = self
-            .others
-            .iter_mut()
-            .filter(|_| leaving == Leaving::Window);
-        for tab in [&mut self.tab].into_iter().chain(others) {
+        let tabs = [&mut self.tab].into_iter().chain(&mut self.others);
+        for tab in tabs.filter(|t| meant(t)) {
             tab.chat.stop_agent();
             if let Some(document) = tab.document.as_mut().filter(|d| save && d.unsaved()) {
                 document.look_now();
@@ -2016,11 +2046,15 @@ impl App {
             }
         }
         // A save that failed must not end in a loss.
-        let failed = self.tabs().position(|t| save && t.unsaved());
+        let failed = self.tabs().position(|t| save && meant(t) && t.unsaved());
         match (leaving, failed) {
-            (Leaving::Tab, None) => self.close(self.at, &ctx),
-            (Leaving::Tab, Some(_)) => {}
-            (Leaving::Window, Some(at)) => self.go_to(at, &ctx),
+            (_, Some(at)) => self.go_to(at, &ctx),
+            (Leaving::Tab(_), None) => {
+                let at = self.tabs().position(meant);
+                if let Some(at) = at {
+                    self.close(at, &ctx);
+                }
+            }
             (Leaving::Window, None) => {
                 self.gone = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -2075,9 +2109,10 @@ impl App {
         {
             self.go_to(at, ui.ctx());
         } else if pressed(Modifiers::COMMAND, Key::W) {
-            match self.preferences {
-                Some(_) => self.close_pages(),
-                None => self.ask_to_close(self.at, ui.ctx()),
+            // What lies over the character goes first.
+            match self.preferences.is_some() || self.welcome.is_some() {
+                true => self.close_pages(),
+                false => self.ask_to_close(self.at, ui.ctx()),
             }
         }
     }
@@ -2121,11 +2156,12 @@ struct Areas {
     earth: Rect,
 }
 
-/// The question before changes of these characters are lost and these agents, each with its character, are stopped. The
-/// last answer goes back, and the first one saves if there is something to save.
+/// The question before changes of these characters are lost, these agents, each with its character, are stopped, and what
+/// was written about these is gone. The last answer goes back, and the first one saves if there is something to save.
 fn before_leaving(
     unsaved: &[&str],
     works: &[(&str, &str)],
+    unsent: &[&str],
 ) -> (String, String, &'static [&'static str]) {
     let list = |names: &[&str]| match names {
         [] => String::new(),
@@ -2142,35 +2178,46 @@ fn before_leaving(
             "The agents at work on {where_} stop when you leave. What they have changed so far stays in the files."
         ),
     };
-    match (unsaved, works) {
+    let words = match unsent {
+        [] => String::new(),
+        _ => format!(
+            "What you have written to the agent about {} was not sent and goes away.",
+            list(unsent)
+        ),
+    };
+    let (title, first, answers): (_, _, &[_]) = match (unsaved, works) {
+        ([], []) => (
+            "Close without sending?".into(),
+            String::new(),
+            &["Close", "Go back"],
+        ),
         ([], [(agent, _)]) => (
             format!("{agent} is still at work"),
-            work,
+            String::new(),
             &["Stop it", "Go back"],
         ),
         ([], _) => (
             format!("{} agents are still at work", works.len()),
-            work,
+            String::new(),
             &["Stop them", "Go back"],
         ),
-        ([name], _) => {
-            let text = format!("Your changes are not in character.toml yet. {work}");
-            let text = text.trim_end().into();
-            let answers = &["Save", "Throw away", "Go back"];
-            (format!("Save {name} first?"), text, answers)
-        }
-        _ => {
-            let names = list(unsaved);
-            let text = format!("Your changes of {names} are not in their files yet. {work}");
-            let text = text.trim_end().into();
-            let answers = &["Save all", "Throw away", "Go back"];
-            (
-                format!("Save {} characters first?", unsaved.len()),
-                text,
-                answers,
-            )
-        }
-    }
+        ([name], _) => (
+            format!("Save {name} first?"),
+            "Your changes are not in character.toml yet.".into(),
+            &["Save", "Throw away", "Go back"],
+        ),
+        _ => (
+            format!("Save {} characters first?", unsaved.len()),
+            format!(
+                "Your changes of {} are not in their files yet.",
+                list(unsaved)
+            ),
+            &["Save all", "Throw away", "Go back"],
+        ),
+    };
+    let mut text = vec![first, work, words];
+    text.retain(|t| !t.is_empty());
+    (title, text.join(" "), answers)
 }
 
 /// The clip and the second in view. Keys stand on whole hundredths.
@@ -2196,7 +2243,8 @@ fn line_to_type(ui: &mut Ui, r: Rect, line: &mut String, name: &str) {
     response.request_focus();
 }
 
-/// A card in the middle that everything else waits for. Gives the number of the answer.
+/// A card in the middle that everything else waits for. Gives the number of the answer. The last one goes back, and is
+/// also that of the Escape key.
 fn ask(ui: &mut Ui, whole: Rect, title: &str, text: &str, answers: &[&str]) -> Option<usize> {
     ask_with(ui, whole, title, text, answers, None::<fn(&mut Ui, Rect)>)
 }
@@ -2210,10 +2258,23 @@ fn ask_with(
     answers: &[&str],
     field: Option<impl FnOnce(&mut Ui, Rect)>,
 ) -> Option<usize> {
+    // What lies behind it gets neither the pointer nor the keyboard, also when it has the keyboard already.
+    let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("question"));
+    ui.memory_mut(|m| {
+        if m.top_modal_layer() != Some(layer)
+            && let Some(id) = m.focused()
+        {
+            m.surrender_focus(id);
+        }
+        m.set_modal_layer(layer);
+    });
     // Its buttons may have the name of one behind it.
-    let mut inside = ui.new_child(UiBuilder::new().max_rect(whole).id_salt("question"));
+    let place = UiBuilder::new().max_rect(whole).layer_id(layer);
+    let mut inside = ui.new_child(place.id_salt("question"));
     let ui = &mut inside;
-    let all = ui.interact(whole, ui.scope_id().with("all"), Sense::click_and_drag());
+    // It takes the pointer, but the keyboard goes from answer to answer.
+    let takes = Sense::CLICK | Sense::DRAG;
+    let all = ui.interact(whole, ui.scope_id().with("all"), takes);
     let words = format!("{title} {text}");
     all.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &words));
     ui.painter()
@@ -2263,7 +2324,7 @@ fn ask_with(
         x = button.right() + 6.0;
     }
     let escape = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
-    answer.or((escape && answers.len() > 2).then(|| answers.len() - 1))
+    answer.or(escape.then(|| answers.len() - 1))
 }
 
 impl eframe::App for App {
@@ -2273,11 +2334,10 @@ impl eframe::App for App {
             document.keep_changes();
         }
         // All of them hear it at once, or one that is slow to end would keep the next one waiting.
-        let tabs = [&mut self.tab].into_iter().chain(&mut self.others);
-        let ends: Vec<_> = tabs.filter_map(|t| t.chat.end()).collect();
-        for end in ends {
-            let _ = end.join();
+        for tab in [&mut self.tab].into_iter().chain(&mut self.others) {
+            tab.chat.stop_agent();
         }
+        acp::wait_for_ends();
     }
 
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {

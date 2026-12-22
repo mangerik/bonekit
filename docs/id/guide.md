@@ -291,7 +291,7 @@ Saat pertama kali dijalankan tanpa nama, editor menyambut Anda dengan lima karak
 1. **Welcome.** *Get started*, atau *Skip for now* untuk melewatinya, yang ada di setiap langkah.
 2. **Make it yours.** Seberapa banyak yang bergerak sendiri, panggungnya, dan ukuran semua yang ada di jendela.
 3. **Choose your agent.** Agent yang ada di komputer ini, dengan tombol *Connect*. Satu baris di bawahnya membuka yang lain, beserta cara mendapatkannya. Huruf di kotaknya adalah tanda buatan Bonekit, bukan logo pembuatnya. Isinya sama dengan di [pengaturan](#pengaturan), dan hal lain di editor tidak membutuhkan agent. Sesudah agent menjawab dan menyebutkan model yang dimilikinya, Anda bisa memilihnya.
-4. **Start your first character.** Buka salah satu contoh, atau ceritakan karakter Anda sendiri atau sebuah [maskot](#maskot). Contoh disalin ke `Bonekit` di folder rumah Anda, atau ke folder yang Anda pilih, dan boleh Anda ubah. Gambar pada *Your own character* memperlihatkan cara karakter dibuat: gerakkan penunjuk di atasnya, dan garis antara tulang dan gambar mengikutinya. Salinan yang sudah ada dibuka apa adanya. Contoh boleh dipakai dengan menyebut pembuatnya, lihat [lisensinya](../../characters/LICENSE.md#lisensi-karakter-contoh).
+4. **Start your first character.** Buka salah satu contoh, atau ceritakan karakter Anda sendiri atau sebuah [maskot](#maskot). Contoh disalin ke folder karakter yang tampil di layar pertama, ke `Bonekit` di folder rumah Anda bila belum ada, atau ke folder yang Anda pilih, dan boleh Anda ubah. Gambar pada *Your own character* memperlihatkan cara karakter dibuat: gerakkan penunjuk di atasnya, dan garis antara tulang dan gambar mengikutinya. Salinan yang sudah ada dibuka apa adanya. Contoh boleh dipakai dengan menyebut pembuatnya, lihat [lisensinya](../../characters/LICENSE.md#lisensi-karakter-contoh).
 
    ![Langkah keempat: kelima contoh, figur di antara tulang dan gambarnya, dan maskot di halaman dan di aplikasi](../media/editor-welcome-first.webp)
 
@@ -313,13 +313,13 @@ Setiap tab menyimpan miliknya sendiri: apa yang sedang Anda pegang, detiknya, ri
 | Centang biru | Agent sudah selesai, dan Anda belum melihatnya |
 | Segitiga merah | Agent berhenti karena ada masalah |
 
-Menutup tab yang belum disimpan atau yang agentnya sedang bekerja bertanya dulu, dan menutup jendela bertanya satu kali untuk semuanya. Saat editor dibuka lagi, karakter yang sama terbuka kembali, tanpa riwayat untuk membatalkan; percakapan sebelumnya ada [di daftar obrolan](#berbicara-dengan-agent-anda).
+Menutup tab yang belum disimpan, yang agentnya sedang bekerja, atau yang pesannya sudah ditulis tetapi belum dikirim bertanya dulu, dan menutup jendela bertanya satu kali untuk semuanya. Selama pertanyaan itu tampil, yang ada di belakangnya tidak menerima tombol atau file yang dijatuhkan, dan Escape membatalkannya. Saat editor dibuka lagi, karakter yang sama terbuka kembali, tanpa riwayat untuk membatalkan; percakapan sebelumnya ada [di daftar obrolan](#berbicara-dengan-agent-anda).
 
 | Tombol | Di Mac | Di tempat lain |
 |---|---|---|
 | Tab berikutnya dan sebelumnya | Ctrl+Tab dan Ctrl+Shift+Tab, atau Cmd+Shift+] dan Cmd+Shift+[ | Ctrl+Tab dan Ctrl+Shift+Tab |
 | Tab 1 sampai 9, dan 1 adalah layar awal | Cmd+1 sampai Cmd+9 | Ctrl+1 sampai Ctrl+9 |
-| Menutup karakter | Cmd+W | Ctrl+W |
+| Menutup karakter, atau pengaturan dan sambutan di atasnya | Cmd+W | Ctrl+W |
 
 Bila tabnya banyak, namanya dipendekkan, lalu deretannya bisa digulir dengan roda tetikus. Bila tab yang tidak terlihat punya perubahan yang belum disimpan, pertanyaan, atau masalah, tombol kecil di ujung deretan itu menunjukkannya. Tekan untuk membawa tabnya ke pandangan. Setiap karakter yang terbuka memakai kira-kira 10 sampai 20 MB, dan setiap karakter yang Anda bicarakan dengan agent punya agent sendiri yang berjalan; menutup tabnya menghentikannya.
 

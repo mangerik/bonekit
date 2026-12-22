@@ -3,6 +3,8 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use crate::stage::Backdrop;
 
@@ -177,8 +179,26 @@ pub fn set_moves(shown: bool) {
     }
 }
 
-/// Whether the person has asked the system for less motion.
+/// Whether the person has asked the system for less motion. What the system said holds for a second, because windows ask
+/// in every frame and on Linux the answer is in files.
 pub fn less_motion() -> bool {
+    static SAID: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+    let mut said = SAID.lock().expect("nobody fails while holding it");
+    for_a_second(&mut said, Instant::now(), system_has_less_motion)
+}
+
+fn for_a_second(
+    said: &mut Option<(Instant, bool)>,
+    now: Instant,
+    ask: impl FnOnce() -> bool,
+) -> bool {
+    match *said {
+        Some((at, less)) if now.duration_since(at) < Duration::from_secs(1) => less,
+        _ => said.insert((now, ask())).1,
+    }
+}
+
+fn system_has_less_motion() -> bool {
     #[cfg(target_os = "macos")]
     {
         let space = objc2_app_kit::NSWorkspace::sharedWorkspace();
@@ -358,6 +378,21 @@ pub fn set_game_of(character: &Path, game: Option<&Path>) -> std::io::Result<()>
 
 #[cfg(test)]
 mod motion_tests {
+    use super::{Duration, Instant};
+
+    #[test]
+    fn asks_the_system_once_in_a_second() {
+        let (start, mut said, mut asked) = (Instant::now(), None, 0);
+        for frame in 0..180 {
+            let now = start + Duration::from_millis(16) * frame;
+            assert!(super::for_a_second(&mut said, now, || {
+                asked += 1;
+                true
+            }));
+        }
+        assert_eq!(asked, 3);
+    }
+
     #[test]
     fn reads_whether_a_desktop_moves_less() {
         let reads = super::no_animations;

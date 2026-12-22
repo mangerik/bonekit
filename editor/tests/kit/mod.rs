@@ -240,6 +240,11 @@ impl Window {
     }
 }
 
+/// A folder that no other run of the tests uses at the same time.
+pub fn own_folder(name: &str) -> PathBuf {
+    std::env::temp_dir().join(format!("bonekit-{name}-{}", std::process::id()))
+}
+
 /// A folder of its own for a test that changes files.
 pub fn copy_of(id: &str, test: &str) -> PathBuf {
     let folder = format!("bonekit-editor-{}-{test}", std::process::id());

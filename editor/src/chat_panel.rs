@@ -79,11 +79,19 @@ enum Wish {
 fn beginnings(document: &Document) -> Vec<(&'static str, String)> {
     let c = document.character.as_ref().map(|f| &f.character);
     let has = |name: &str| c.is_some_and(|c| c.clips.iter().any(|clip| clip.name == name));
+    // The first of these that is not there yet.
+    let moves = [
+        ("bow", "a slow bend forward, a short hold, and up again"),
+        ("nod", "two short nods of the head"),
+        ("cheer", "both arms go up, and a small hop"),
+    ];
+    let new = moves.iter().find(|(name, _)| !has(name));
+    let says = match new {
+        Some((name, how)) => format!("Add a new clip called {name}: {how}."),
+        None => "Add a new clip that this character does not have yet, and say which one.".into(),
+    };
     let mut out = vec![
-        (
-            "A new move",
-            "Add a new clip called bow: a slow bend forward, a short hold, and up again.".into(),
-        ),
+        ("A new move", says),
         (
             "Change the drawing",
             "Add a red scarf to the drawing, with two loose ends that swing when it moves.".into(),
@@ -131,6 +139,13 @@ pub fn notice(agent: &str) -> [String; 2] {
 }
 
 impl Chat {
+    /// Whether the person has written or attached something that did not go out. A sentence of ours is none of theirs.
+    pub fn unsent(&self, document: &Document) -> bool {
+        let own = self.draft.trim();
+        let ours = || beginnings(document).iter().any(|(_, s)| s == own);
+        !self.attached.is_empty() || self.film.is_some() || !own.is_empty() && !ours()
+    }
+
     pub fn ui(&mut self, ui: &mut Ui, r: Rect, view: &View, document: &mut Document) -> Option<Go> {
         self.look();
         let head = r.with_max_y(r.top() + HEAD);

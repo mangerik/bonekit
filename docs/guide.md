@@ -279,7 +279,7 @@ Started for the first time without a name, the editor welcomes you with five of 
 1. **Welcome.** *Get started*, or *Skip for now*, which is there at every step.
 2. **Make it yours.** How much moves by itself, the stage, and the size of everything in the window.
 3. **Choose your agent.** Those on this computer, with *Connect*. One line below them opens the others, with how to get them. The letters on their tiles are Bonekit's own marks, not the signs of their makers. It is the same as in the [settings](#settings), and nothing else in the editor needs one. Once an agent answers and says which models it has, you choose among them.
-4. **Start your first character.** Open one of the examples, or describe one of your own or a [mascot](#a-mascot). An example is copied into `Bonekit` in your home folder, or the folder you choose, and is yours to change. The picture of *Your own character* shows how one is made: move the pointer over it, and the line between bones and drawing follows. A copy that is there already is opened as it is. The examples may be used with credit, see [their licence](../characters/LICENSE.md).
+4. **Start your first character.** Open one of the examples, or describe one of your own or a [mascot](#a-mascot). An example is copied into the folder of characters that the first screen shows, into `Bonekit` in your home folder if there is none yet, or into the folder you choose, and is yours to change. The picture of *Your own character* shows how one is made: move the pointer over it, and the line between bones and drawing follows. A copy that is there already is opened as it is. The examples may be used with credit, see [their licence](../characters/LICENSE.md).
 
    ![The fourth step: the five examples, a figure between its bones and its drawing, and a mascot on a page and in an app](media/editor-welcome-first.webp)
 
@@ -301,13 +301,13 @@ Each tab keeps what is its own: what you have in hand, the moment, the history f
 | A blue check | The agent has finished, and you have not looked yet |
 | A red triangle | The agent has stopped with a problem |
 
-Closing a tab with unsaved changes or with an agent at work asks first, and closing the window asks once for all of them. The next start opens the same characters again, without their history for undo; an earlier conversation is [in the list of the chat](#talking-with-your-agent).
+Closing a tab with unsaved changes, with an agent at work or with a message that you have written and not sent asks first, and closing the window asks once for all of them. While a question stands there, nothing behind it takes a key or a dropped file, and Escape goes back. The next start opens the same characters again, without their history for undo; an earlier conversation is [in the list of the chat](#talking-with-your-agent).
 
 | Keys | On a Mac | Elsewhere |
 |---|---|---|
 | Next and previous tab | Ctrl+Tab and Ctrl+Shift+Tab, or Cmd+Shift+] and Cmd+Shift+[ | Ctrl+Tab and Ctrl+Shift+Tab |
 | Tab 1 to 9, where 1 is the start screen | Cmd+1 to Cmd+9 | Ctrl+1 to Ctrl+9 |
-| Close the character | Cmd+W | Ctrl+W |
+| Close the character, or the settings and the welcome above it | Cmd+W | Ctrl+W |
 
 With many tabs their names become shorter, and then the row scrolls with the wheel. If a tab that is out of sight has unsaved changes, a question or a problem, a small button at that end of the row shows it. Press it to bring the tab into sight. Each open character takes roughly 10 to 20 MB, and each one you have talked about with an agent has a running agent of its own; closing the tab ends it.
 

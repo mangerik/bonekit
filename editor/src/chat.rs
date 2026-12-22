@@ -7,7 +7,6 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, ColorImage, TextureHandle, TextureOptions};
@@ -689,11 +688,6 @@ impl Chat {
         }
         let talk = self.talk.take();
         self.broken_off = talk.and_then(|t| t.session).or(self.broken_off.take());
-    }
-
-    /// Before the editor itself ends.
-    pub fn end(&mut self) -> Option<JoinHandle<()>> {
-        self.talk.take()?.wire.end()
     }
 
     /// Looks for agents now and then while there is none to talk to.

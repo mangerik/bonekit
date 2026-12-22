@@ -128,14 +128,20 @@ pub const OWN: [Example; 2] = [
 ];
 
 impl Example {
-    /// Puts its two files into a folder of its own in `home`. What is there already stays as it is.
+    /// Puts its two files into a folder of its own in `home`. What is there already stays as it is, and a file of another
+    /// character is not completed with one of this.
     pub fn put(&self, home: &Path) -> Result<PathBuf, String> {
         let folder = home.join(self.id);
         let trouble = |e| format!("{} cannot be written: {e}", folder.display());
         std::fs::create_dir_all(&folder).map_err(trouble)?;
-        for (name, text) in [("drawing.svg", self.drawing), ("character.toml", self.data)] {
+        let files = [("drawing.svg", self.drawing), ("character.toml", self.data)];
+        let own = files.iter().all(|(name, text)| {
             let file = folder.join(name);
-            if !file.exists() {
+            !file.exists() || std::fs::read(file).is_ok_and(|had| had == text.as_bytes())
+        });
+        for (name, text) in files {
+            let file = folder.join(name);
+            if own && !file.exists() {
                 bonekit_core::replace_file(&file, text.as_bytes()).map_err(trouble)?;
             }
         }
@@ -707,6 +713,16 @@ mod tests {
         std::fs::write(&data, "mine").unwrap();
         EXAMPLES[OREN].put(&home).unwrap();
         assert_eq!(std::fs::read_to_string(&data).unwrap(), "mine");
+        // One of its own files that is lost comes back, but half of another character is not mixed with it.
+        let drawing = folder.join("drawing.svg");
+        std::fs::write(&data, EXAMPLES[OREN].data).unwrap();
+        std::fs::remove_file(&drawing).unwrap();
+        EXAMPLES[OREN].put(&home).unwrap();
+        assert!(drawing.exists());
+        std::fs::remove_file(&drawing).unwrap();
+        std::fs::write(&data, "mine").unwrap();
+        EXAMPLES[OREN].put(&home).unwrap();
+        assert!(!drawing.exists());
         std::fs::remove_dir_all(home).unwrap();
     }
 }

@@ -148,19 +148,30 @@ impl Wire {
         let line = words.collect::<Vec<_>>().join(" ");
         line.chars().take(300).collect()
     }
+}
 
-    /// Ends the agent. The editor itself waits for it before it ends.
-    pub fn end(&mut self) -> Option<JoinHandle<()>> {
-        // The end of its input is how an agent hears goodbye.
-        self.out = None;
-        let child = self.child.take()?;
-        Some(std::thread::spawn(move || end(child)))
+/// Agents that were told to end and may still be there.
+static ENDS: Mutex<Vec<JoinHandle<()>>> = Mutex::new(vec![]);
+
+/// Before the editor itself ends, because no agent may outlive it.
+pub fn wait_for_ends() {
+    let ends = std::mem::take(&mut *ENDS.lock().expect("nobody fails while holding it"));
+    for end in ends {
+        let _ = end.join();
     }
 }
 
 impl Drop for Wire {
+    /// Ends the agent, without waiting for it.
     fn drop(&mut self) {
-        self.end();
+        // The end of its input is how an agent hears goodbye.
+        self.out = None;
+        let Some(child) = self.child.take() else {
+            return;
+        };
+        let mut ends = ENDS.lock().expect("nobody fails while holding it");
+        ends.retain(|e| !e.is_finished());
+        ends.push(std::thread::spawn(move || end(child)));
     }
 }
 

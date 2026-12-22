@@ -893,6 +893,20 @@ fn begins_with_a_sentence_from_a_chip() {
 }
 
 #[test]
+fn a_chip_asks_for_a_move_that_is_not_there_yet() {
+    let folder = copy_of("kirana", "chat-chips-new");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    window.press("New clip");
+    window.harness.event(Event::Text("bow".into()));
+    window.run(2);
+    window.key(Key::Enter);
+    window.settle();
+    window.press("A new move");
+    assert!(draft(&window).starts_with("Add a new clip called nod: "));
+    gone(&folder);
+}
+
+#[test]
 fn changes_the_agent_and_its_commands_in_the_field() {
     let folder = copy_of("_template", "chat-field");
     let mut window = open(&folder, &["claude-agent-acp", "codex-acp", "bonekit"]);
@@ -1194,9 +1208,8 @@ fn talks_to_the_official_library() {
 /// The window beside its preview, editor-look-2/1-pose-agent.png: Naga's attack, with everything that a chat can show.
 /// STAND_IN_SHEET is a sheet of `bonekit look`, with its words beside it as .txt.
 #[test]
-#[ignore = "only paints, one at a time"]
 fn paints_the_window_of_the_preview() {
-    let home = std::env::temp_dir().join("bonekit-preview/characters");
+    let home = kit::own_folder("preview").join("characters");
     let folder = home.join("naga");
     std::fs::create_dir_all(&folder).unwrap();
     let from = root().join("characters/naga");
@@ -1263,16 +1276,16 @@ fn paints_the_window_of_the_preview() {
 }
 
 /// Everything that the preview does not show, one picture each. FILM and SKETCH are a film and a picture,
-/// BONEKIT_PROGRAM the real program, which cuts the film.
+/// BONEKIT_PROGRAM the real program, which cuts the film. Started by tests/acp.sh.
 #[test]
-#[ignore = "only paints, one at a time"]
+#[ignore = "needs the program bonekit"]
 fn paints_every_other_screen() {
     let (film, sketch, bonekit) = (
         std::env::var_os("FILM").unwrap(),
         std::env::var_os("SKETCH").unwrap(),
         std::env::var_os("BONEKIT_PROGRAM").unwrap(),
     );
-    let top = std::env::temp_dir().join("bonekit-screens");
+    let top = kit::own_folder("screens");
     let _ = std::fs::remove_dir_all(&top);
     // The folders of other tests are no part of the pictures.
     let settings = std::env::var_os("BONEKIT_EDITOR_SETTINGS").unwrap();
@@ -1427,10 +1440,9 @@ fn paints_every_other_screen() {
 
 /// For the report and the documents, with a real sheet of `bonekit look` in STAND_IN_SHEET.
 #[test]
-#[ignore = "only paints, one at a time"]
 fn paints_the_chat() {
     // Only characters that everybody may show.
-    let game = std::env::temp_dir().join("bonekit-chat/my-game/characters");
+    let game = kit::own_folder("chat").join("my-game/characters");
     for id in ["kirana", "oren", "gupala", "jalak", "naga"] {
         std::fs::create_dir_all(game.join(id)).unwrap();
         for file in ["character.toml", "drawing.svg"] {

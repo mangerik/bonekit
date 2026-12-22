@@ -5,9 +5,13 @@ mod kit;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+#[cfg(target_os = "macos")]
+use eframe::egui::ViewportCommand;
 use eframe::egui::{Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, TouchPhase};
-use eframe::egui::{ViewportCommand, ViewportEvent, ViewportId, pos2, vec2};
+use eframe::egui::{ViewportEvent, ViewportId, pos2, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
+#[cfg(unix)]
+use kit::stand_in;
 use kit::{Window, copy_of, drop_files, programs, root};
 
 /// A folder with copies of these characters, and the stand-in as Claude Code.
@@ -25,6 +29,13 @@ fn home(test: &str, ids: &[&str]) -> PathBuf {
 
 /// Opens these characters one after the other. The last one is in view.
 fn open(home: &Path, ids: &[&str]) -> Window {
+    let mut window = open_untold(home, ids);
+    window.harness.state_mut().told_about_agent();
+    window
+}
+
+/// The same for a person who has not read yet where the words go.
+fn open_untold(home: &Path, ids: &[&str]) -> Window {
     let mut window = Window::open(Some(home.into()));
     let places = programs(home, &["claude-agent-acp", "bonekit"]);
     window.harness.state_mut().look_for_agents_in(places);
@@ -32,7 +43,6 @@ fn open(home: &Path, ids: &[&str]) -> Window {
         drop_files(&mut window, &[&home.join(id)]);
     }
     window.settle();
-    window.harness.state_mut().told_about_agent();
     window
 }
 
@@ -61,13 +71,24 @@ fn wait_for(window: &mut Window, begin: &str) {
     window.run(2);
 }
 
-fn tell(window: &mut Window, text: &str) {
+fn write(window: &mut Window, text: &str) {
     let field = "Say what should change";
     window.harness.get_by_label(field).click();
     window.run(2);
     window.harness.event(Event::Text(text.into()));
     window.run(2);
+}
+
+fn tell(window: &mut Window, text: &str) {
+    write(window, text);
     window.key(Key::Enter);
+}
+
+/// Presses an answer of the question, which stands over a button of the same name.
+fn answer(window: &mut Window, name: &str) {
+    let all = window.harness.query_all_by_label(name);
+    all.last().expect("there is such an answer").click();
+    window.run(3);
 }
 
 fn data(folder: &Path) -> String {
@@ -310,6 +331,182 @@ fn closing_asks_once_for_everything_that_would_be_lost() {
 }
 
 #[test]
+fn a_save_closes_its_tab_while_another_one_is_unsaved() {
+    let home = home("tabs-save-one", &["kirana", "oren"]);
+    let mut window = open(&home, &["oren", "kirana"]);
+    change(&mut window);
+    let mine = window.text();
+    window.press("oren");
+    change(&mut window);
+    window.press("Close kirana");
+    answer(&mut window, "Save");
+    assert_eq!(window.harness.state().open_characters(), ["oren"]);
+    assert_eq!(data(&home.join("kirana")), mine);
+    assert!(said(&window, "oren, not saved"));
+    gone(&home);
+}
+
+#[test]
+fn nothing_behind_a_question_gets_the_keyboard_or_a_file() {
+    let home = home("tabs-behind", &["kirana", "oren", "jalak"]);
+    let mut window = open(&home, &["oren", "kirana"]);
+    change(&mut window);
+    // The field of the chat has the keyboard when the question comes.
+    write(&mut window, "one");
+    ask_to_close_the_window(&mut window);
+    assert!(said(&window, "Save kirana first?"));
+    window.harness.event(Event::Text(" and two".into()));
+    window.run(2);
+    let focused = |w: &Window| {
+        let mut all = w.harness.query_all_by(|n| n.is_focused());
+        all.next().and_then(|n| n.accesskit_node().label())
+    };
+    for answer in ["Save", "Throw away", "Go back", "Save"] {
+        window.key(Key::Tab);
+        assert_eq!(focused(&window).as_deref(), Some(answer));
+    }
+    // What is dropped would bring another tab into view.
+    drop_files(&mut window, &[&home.join("jalak")]);
+    window.run(3);
+    assert_eq!(name(&window).unwrap(), "kirana");
+    assert!(said(&window, "Save kirana first?"));
+    window.key(Key::Escape);
+    assert_eq!(window.harness.state().open_characters(), ["oren", "kirana"]);
+    let field = window.harness.get_by_label("Say what should change");
+    assert_eq!(field.value().unwrap(), "one");
+    gone(&home);
+}
+
+#[test]
+fn escape_goes_back_from_every_question_that_has_a_way_back() {
+    let home = home("tabs-escape", &["kirana"]);
+    let mut window = open_untold(&home, &["kirana"]);
+    let left = |window: &mut Window, question: &str| {
+        assert!(said(window, question), "{question}");
+        window.key(Key::Escape);
+        assert!(!said(window, question), "Escape stays in: {question}");
+    };
+    window.press("New clip");
+    left(&mut window, "A new clip");
+    let goes = "This goes to the maker";
+    tell(&mut window, "wait");
+    left(&mut window, goes);
+    let field = window.harness.get_by_label("Say what should change");
+    assert_eq!(field.value().unwrap(), "wait", "it did not go out");
+    window.press("Agent: Claude Code");
+    window.press("Choose a program");
+    left(&mut window, "Another agent");
+    // Only the question ends, and not the settings below it.
+    window.command(Modifiers::COMMAND, Key::Comma);
+    window.press("Connect Claude Code");
+    left(&mut window, goes);
+    assert!(said(&window, "Shortcuts"));
+    window.key(Key::Escape);
+    window.harness.state_mut().told_about_agent();
+    window.press("Send");
+    wait_for(&mut window, "Claude Code is at work");
+    window.press("Close kirana");
+    left(&mut window, "Claude Code is still at work");
+    assert!(window.harness.state().agent_works());
+    window.press("Stop");
+    change(&mut window);
+    window.command(Modifiers::COMMAND, Key::Comma);
+    ask_to_close_the_window(&mut window);
+    left(&mut window, "Save kirana first?");
+    assert!(said(&window, "Shortcuts"));
+    window.key(Key::Escape);
+    // Here one of both would be lost, so the person has to say which.
+    let file = home.join("kirana/character.toml");
+    let other = data(&home.join("kirana")).replace("size = ", "size  = ");
+    std::fs::write(file, other).unwrap();
+    wait_for(&mut window, "Two versions of character.toml");
+    window.key(Key::Escape);
+    assert!(said(&window, "Two versions of character.toml"));
+    gone(&home);
+}
+
+#[test]
+fn asks_before_words_that_were_not_sent_are_gone() {
+    let home = home("tabs-unsent", &["kirana", "oren"]);
+    let mut window = open(&home, &["oren", "kirana"]);
+    let open = |w: &Window| w.harness.state().open_characters();
+    write(&mut window, "a long text");
+    window.press("Close kirana");
+    let question = "Close without sending?";
+    assert!(said(&window, question));
+    window.picture("tabs-unsent");
+    window.press("Go back");
+    ask_to_close_the_window(&mut window);
+    assert!(said(&window, question));
+    window.press("Go back");
+    // It is part of the question about everything else.
+    change(&mut window);
+    window.press("Close kirana");
+    assert!(said(&window, "Save kirana first?"));
+    assert!(
+        window
+            .harness
+            .query_by_label_contains("about kirana was not sent")
+            .is_some()
+    );
+    window.press("Throw away");
+    assert_eq!(open(&window), ["oren"]);
+    // A sentence that the editor has put there is nobody's work.
+    window.settle();
+    window.press("Change the drawing");
+    window.press("Close oren");
+    assert!(open(&window).is_empty());
+    gone(&home);
+}
+
+/// An agent that stays when its input ends.
+#[test]
+#[cfg(unix)]
+#[allow(clippy::disallowed_types, reason = "kill has no window")]
+fn no_agent_outlives_the_editor() {
+    use eframe::App as _;
+    use std::process::{Command, Stdio};
+    let alive = |pid: &str| {
+        let mut asks = Command::new("/bin/kill");
+        let asks = asks.args(["-0", pid]).stderr(Stdio::null());
+        asks.status().unwrap().success()
+    };
+    // The window is closed at once, after a question, and just after its tab was closed.
+    for (n, way) in ["at once", "Throw away", "Close kirana"].iter().enumerate() {
+        let home = home(&format!("tabs-outlives-{n}"), &["kirana"]);
+        let mut window = open(&home, &["kirana"]);
+        let [agent, pid] =
+            ["programs/claude-agent-acp", "pid"].map(|name| home.parent().unwrap().join(name));
+        std::fs::remove_file(&agent).unwrap();
+        let lines = format!(
+            "#!/bin/sh\necho $$ > '{}'\n'{}'\nexec /bin/sleep 60\n",
+            pid.display(),
+            stand_in().display()
+        );
+        std::fs::write(&agent, lines).unwrap();
+        let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+        std::fs::set_permissions(&agent, mode).unwrap();
+        tell(&mut window, "hello");
+        wait_for(&mut window, "Yes.");
+        window.until(|app| !app.agent_works());
+        let pid = std::fs::read_to_string(pid).unwrap();
+        assert!(alive(pid.trim()));
+        match n {
+            0 => {}
+            1 => {
+                change(&mut window);
+                ask_to_close_the_window(&mut window);
+                window.press(way);
+            }
+            _ => window.press(way),
+        }
+        window.harness.state_mut().on_exit();
+        assert!(!alive(pid.trim()), "{way}: it is still there");
+        gone(&home);
+    }
+}
+
+#[test]
 fn a_save_that_cannot_be_done_keeps_the_window() {
     let home = home("tabs-clash", &["kirana", "oren"]);
     let mut window = open(&home, &["kirana", "oren"]);
@@ -386,6 +583,11 @@ fn opens_again_what_was_open() {
     remember(&mut window);
     assert_eq!(window.harness.state().open_characters(), ["kirana", "oren"]);
     assert_eq!(name(&window).unwrap(), "kirana");
+    // So does a folder of characters, which is the start screen.
+    let mut window = Window::open(Some(home.clone()));
+    remember(&mut window);
+    assert_eq!(window.harness.state().open_characters(), ["kirana", "oren"]);
+    assert_eq!(name(&window), None);
     window.press("Close kirana");
     window.press("Close oren");
     gone(&home);

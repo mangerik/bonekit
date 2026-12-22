@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
-use eframe::egui::{Key, Modifiers, Vec2, vec2};
+use eframe::egui::{Event, Key, Modifiers, Vec2, vec2};
 use egui_kittest::kittest::Queryable;
 use kit::{Window, copy_of, programs, settings};
 
@@ -210,6 +210,76 @@ fn can_be_seen_again_from_the_settings() {
 }
 
 #[test]
+fn the_key_that_closes_ends_it_and_not_the_character_below() {
+    let _alone = never_started("less");
+    let folder = copy_of("kirana", "welcome-close");
+    let mut window = Window::started(Some(folder.clone()), SIZE, 1.0);
+    window.command(Modifiers::COMMAND, Key::Comma);
+    window.press("About");
+    window.press("See the welcome again");
+    window.settle();
+    window.command(Modifiers::COMMAND, Key::W);
+    assert_eq!(step(&window), None);
+    assert_eq!(window.harness.state().open_characters(), ["kirana"]);
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+/// Whoever has a folder of characters gets the example beside them, as the last step says.
+#[test]
+fn seen_again_it_puts_an_example_into_the_folder_that_is_shown() {
+    let _alone = never_started("less");
+    let folder = copy_of("oren", "welcome-shown");
+    let shown = folder.parent().unwrap().canonicalize().unwrap();
+    let mut window = Window::started(Some(shown.clone()), SIZE, 1.0);
+    window.command(Modifiers::COMMAND, Key::Comma);
+    window.press("About");
+    window.press("See the welcome again");
+    window.settle();
+    for _ in 0..3 {
+        window.key(Key::Enter);
+    }
+    window.press("Kirana");
+    window.press("Open Kirana");
+    window.settle();
+    let document = window.harness.state().document().unwrap();
+    assert_eq!(document.path, shown.join("kirana"));
+    std::fs::remove_dir_all(shown).unwrap();
+}
+
+#[test]
+fn a_key_that_stays_down_is_one_step() {
+    let _alone = never_started("less");
+    let home = home("held");
+    let mut window = first_start();
+    window.harness.state_mut().set_home(home.clone());
+    let hold = |window: &mut Window, key: Key| {
+        for repeat in [false, true, true, true] {
+            window.harness.event(Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat,
+                modifiers: Modifiers::NONE,
+            });
+            window.run(2);
+        }
+        window.harness.key_up(key);
+        window.run(2);
+    };
+    for at in 2..=4 {
+        hold(&mut window, Key::Enter);
+        assert_eq!(step(&window), Some(at));
+    }
+    // Here an example has the keyboard, which is another way to press it.
+    hold(&mut window, Key::Space);
+    assert_eq!(step(&window), Some(5));
+    assert!(!home.exists(), "nothing is written");
+    hold(&mut window, Key::Enter);
+    assert_eq!(step(&window), None);
+    remove(&home);
+}
+
+#[test]
 fn ends_when_a_tab_is_pressed_and_opens_an_example_beside_the_others() {
     let _alone = never_started("less");
     let home = home("tabs");
@@ -330,9 +400,7 @@ fn connects_an_agent_and_shows_its_models() {
     window.key(Key::Enter);
     window.press("Connect Claude Code");
     // Where the words go is read first, as in the settings.
-    if there(&window, "Connect") {
-        window.press("Connect");
-    }
+    window.press("Connect");
     let start = Instant::now();
     while !there(&window, "Large 5") {
         window.run(1);
@@ -453,20 +521,18 @@ fn the_line_between_bones_and_drawing_follows_the_pointer() {
 }
 
 #[test]
-#[ignore = "only paints"]
 fn paints_every_step() {
     paint("1440", SIZE, 1.5);
 }
 
 #[test]
-#[ignore = "only paints"]
 fn paints_every_step_in_a_narrow_window() {
     paint("960", NARROW, 1.5);
 }
 
 fn paint(name: &str, size: Vec2, zoom: f32) {
     let _alone = never_started("full");
-    let any = std::env::temp_dir().join(format!("bonekit-welcome-pictures-{name}/any"));
+    let any = kit::own_folder(&format!("welcome-pictures-{name}")).join("any");
     let mut window = Window::started(None, size, zoom);
     let place = programs(&any, &["opencode", "claude-agent-acp", "bonekit"]);
     window.harness.state_mut().look_for_agents_in(place);
@@ -489,6 +555,8 @@ fn paint(name: &str, size: Vec2, zoom: f32) {
             window.picture(&format!("welcome-{name}-{n}-3"));
         }
     }
+    drop(window);
+    let _ = std::fs::remove_dir_all(any.parent().unwrap());
 }
 
 #[test]

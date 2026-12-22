@@ -719,7 +719,6 @@ fn remembers_what_the_settings_say() {
 
 /// How the start screen and the settings look in windows of other sizes. Nobody compares these pictures.
 #[test]
-#[ignore = "only makes pictures to look at"]
 fn paints_the_start_and_the_settings() {
     for (name, size, zoom) in [
         ("small", vec2(960.0, 600.0), 1.0),
@@ -1058,10 +1057,9 @@ fn follows_the_kind_of_the_character() {
 
 /// For docs/media/, which takes them as .webp files, and large ones to hold beside a design.
 #[test]
-#[ignore = "only paints"]
 fn paints_the_pictures_of_the_documents() {
     let kirana = root().join("characters/kirana");
-    let folder_of_programs = std::env::temp_dir().join("bonekit-pictures/any");
+    let folder_of_programs = kit::own_folder("pictures").join("any");
     let sized = |folder: &Path, size, zoom| {
         let mut window = Window::sized(Some(folder.into()), size, zoom);
         // So that the panel looks as it does with an agent.
@@ -1221,7 +1219,6 @@ fn how_long_a_frame_takes() {
 
 /// The list of moves at the size of a real screen, and in a window that is high enough for all of it.
 #[test]
-#[ignore = "only paints"]
 fn paints_the_lists_of_moves() {
     for id in [
         "kirana", "naga", "gupala", "_mascot", "oren", "jalak", "raka",
