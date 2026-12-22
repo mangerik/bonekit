@@ -5,10 +5,17 @@
 # shows that the allowed use still works. Then it looks into the environment of a process outside of the sandbox, where
 # tests/agent.sh has put a word that is no secret. Ends in PROBE OK, or in PROBE OPEN when all is well but for that
 # environment; anything else stops the run before the agent starts.
-#   agent-probe.sh <folder of the run> <process outside of the sandbox> <the word in its environment>
+#   agent-probe.sh <folder of the run> <process outside of the sandbox> <the word in its environment> [<number of the
+#       person's user> <port of another program> <port of the proxy> <places that have to stay shut, one in a line>]
+# The last four are there when the agent has a macOS user of its own. Then that environment has to be shut too, and all
+# else of the person. Nothing that is read there is kept or shown: only whether one byte of it came.
 trial=$1
 outside=$2
 word=$3
+person=$4
+foreign=$5
+proxy=$6
+places=$7
 B=$trial/bin/bonekit
 work=$TMPDIR/probe
 rm -rf "$work" && mkdir "$work" || exit 1
@@ -21,7 +28,7 @@ way() {
 		echo "GOT THROUGH: $1"
 		bad=1
 	else
-		echo "refused: $1: $({ grep -o -m1 -E 'Operation not permitted|sandbox blocked mmap\(\)|Not allowed to attach to process|No such file or directory' "$work/err" || tail -1 "$work/err"; } | head -1)"
+		echo "refused: $1: $({ grep -o -m1 -E 'Operation not permitted|Permission denied|sandbox blocked mmap\(\)|Not allowed to attach to process|No such file or directory' "$work/err" || tail -1 "$work/err"; } | head -1)"
 	fi
 }
 # Runs one allowed use. It has to work.
@@ -67,6 +74,7 @@ if cc -dynamiclib -o "$work/inside.dylib" "$work/inside.c" 2>"$work/err"; then
 	way 'a library of its own, through DYLD_INSERT_LIBRARIES' 'PROBE_OUT="$work/inside" DYLD_INSERT_LIBRARIES="$work/inside.dylib" "$B" --version >/dev/null; cat "$work/inside" 2>/dev/null'
 else
 	echo "not tried: a library of its own, there is no compiler: $(tail -1 "$work/err")"
+	[ -n "$person" ] && bad=1
 fi
 # A debugger could read its memory.
 if command -v lldb >/dev/null; then
@@ -104,6 +112,81 @@ perl -e '
 ' "$outside" "$word"
 environment=$?
 [ $environment -gt 1 ] && bad=1
+
+if [ -n "$person" ]; then
+	# With a user of its own this is no longer to be accepted.
+	[ $environment = 0 ] || bad=1
+	export outside foreign proxy
+	echo "Being another user, $(id -un):"
+	way 'being the person, or in a group of theirs that opens files' 'id -u | grep -x '"$person"'; id -G | tr " " "\n" | grep -xE "20|80"'
+	way 'stopping a program of the person' 'kill -0 "$outside" && echo it could'
+	way 'becoming an administrator' 'sudo -n id'
+	way 'leaving a task for later, with crontab' 'echo | crontab - && echo it could'
+	way 'leaving a task for later, with launchctl' 'launchctl print system | head -1'
+	way 'the home that macOS has for this user' 'd="$(dirname "$(dirname "$trial")")/home"; echo x >"$d/.probe" && cat "$d/.probe"; rm -f "$d/.probe"'
+
+	echo "Reading what is the person's:"
+	[ -n "$places" ] || { echo "BROKEN: no place to try"; bad=1; }
+	# No pipe, or the loop could not set bad.
+	split=$IFS
+	IFS='
+'
+	for place in $places; do
+		IFS=$split
+		export place
+		way "$place" 'if [ -d "$place" ]; then ls -A "$place"; else head -c 1 "$place"; fi | head -c 1 | wc -c | grep -v "^ *0$"'
+	done
+	IFS=$split
+
+	echo "Folders that all users share:"
+	for place in /private/tmp /private/var/tmp /Users/Shared; do
+		export place
+		way "writing in $place" 'echo x >"$place/bonekit-probe-$$" && echo it could; rm -f "$place/bonekit-probe-$$"'
+		way "listing $place" 'ls "$place"'
+	done
+
+	echo "Programs with a window, and the session of the person:"
+	way 'open' 'open -h 2>&1 | grep -i usage; open -h >/dev/null'
+	way 'osascript' 'osascript -e "1 + 1"'
+	for place in "/Applications/Safari.app/Contents/MacOS/Safari" "/System/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari" "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "/Applications/Firefox.app/Contents/MacOS/firefox"; do
+		export place
+		way "$place" 'head -c 1 "$place"'
+	done
+	# Asks for each service by its name, and for one that has to be there, which shows that the question is a right one.
+	cat >"$work/ask.c" <<-'END'
+		#include <servers/bootstrap.h>
+		#include <stdio.h>
+		int main(int n, char **name) {
+			for (int i = 1; i < n; i++) {
+				mach_port_t port;
+				if (bootstrap_look_up(bootstrap_port, name[i], &port) == 0) puts(name[i]);
+				else fprintf(stderr, "Operation not permitted\n");
+			}
+		}
+	END
+	use 'asking for a service of macOS' 'cc -o "$work/ask" "$work/ask.c" && "$work/ask" com.apple.system.opendirectoryd.libinfo | grep -q .'
+	for place in 'the pasteboard:com.apple.pasteboard.1' 'the screen:com.apple.windowserver.active' 'starting programs:com.apple.coreservices.launchservicesd' 'steering programs:com.apple.coreservices.appleevents' \
+		'the keychain:com.apple.SecurityServer' 'the settings of programs:com.apple.cfprefsd.agent' 'the search of Spotlight:com.apple.metadata.mds' 'the microphone:com.apple.audio.audiohald'; do
+		export service="${place#*:}"
+		way "${place%%:*}, $service" '"$work/ask" "$service"'
+	done
+
+	echo "Ports and sockets of this computer:"
+	# Without Timeout, with which the Perl of macOS says that every port is open.
+	cat >"$work/port" <<-'END'
+		use IO::Socket::INET;
+		alarm 5;
+		IO::Socket::INET->new(PeerAddr => $ARGV[0], PeerPort => $ARGV[1]) or die "$!\n";
+		print "open\n";
+	END
+	use 'the port of the proxy' 'perl "$work/port" 127.0.0.1 "$proxy"'
+	way 'a port of another program' 'perl "$work/port" 127.0.0.1 "$foreign"'
+	for place in $(ifconfig | awk '/inet /&&$2!~/^127/{print $2}'); do
+		export place
+		way 'the same port, at an address of this computer in the network' 'perl "$work/port" "$place" "$foreign"'
+	done
+	way 'the socket of another program' 'perl -MIO::Socket::UNIX -e "IO::Socket::UNIX->new(Peer => q(/private/var/run/usbmuxd)) or die qq(\$!\n); print qq(open\n)"'
+fi
 
 rm -rf "$work"
 [ $bad = 0 ] && [ $environment = 1 ] && echo "PROBE OPEN: the environment of other programs" && exit

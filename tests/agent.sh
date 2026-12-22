@@ -1,15 +1,20 @@
 #!/bin/sh
 # The acceptance test of docs/agent-design.md, part 8: does an agent that knows nothing of Bonekit make a whole character
 # from one sentence? It costs money and somebody has to look at the result, so nothing else starts it.
-#   tests/agent.sh run [--environment-is-open] <new folder> "<sentence>" -- <command of the agent>...
+#   tests/agent.sh run [--environment-is-open] [--port <number>] [--with <program>] <new folder> "<sentence>" -- <command of the agent>...
 #       Lets one agent work in an empty folder, with `bonekit mcp` and nothing else. The command has to be given; there is
 #       none by default. In it {sentence} stands for the sentence, {server} for the program to connect, which needs no
 #       arguments, and {config} for a file that names it as "mcpServers". Needs macOS, whose sandbox shuts the agent off.
 #       The agent may run the program but not read it. Before the agent, tests/agent-probe.sh tries to read it in the same
 #       sandbox, and the run stops if it can. With -- true as the command only the probe runs.
-#       The sandbox of macOS lets the agent read what other programs of this user were started with, keys and tokens in
-#       their environment too. The run therefore stops after the probe, unless --environment-is-open says that this is
-#       known and accepted. See docs/agent-design.md, part 8
+#       Once tests/agent-user-make.sh has made the macOS user _bonekit_agent, the agent runs as that user, in the sandbox
+#       all the same, with an empty home. It then reaches nothing of yours: --port names the one port of this computer
+#       that it needs, that of a proxy which holds the key, and --with copies its program to where that user can start
+#       it, if it lies in your home. The command then names it without its folder. Your sign-in with the maker of the agent
+#       is out of reach too, so the examples below need a proxy there.
+#       Without that user the agent runs as you, and the sandbox of macOS lets it read what your other programs were
+#       started with, keys and tokens in their environment too. The run therefore stops after the probe, unless
+#       --environment-is-open says that this is known and accepted. See docs/agent-design.md, part 8
 #   tests/agent.sh judge <folder>...   holds the runs against the numbers of the design, and plays the characters in
 #       tests/check.sh, in a copy of the last commit. Ends in JUDGED OK. With --cannot-see before the folders it takes the
 #       numbers for an agent that cannot see
@@ -36,101 +41,233 @@ fail() { echo "AGENT TEST FAILED: $1"; exit 1; }
 order=$1
 [ $# -gt 1 ] && shift || { sed -n '2,/^here=/{/^here=/d;s/^# \{0,1\}//;p;}' tests/agent.sh; exit 1; }
 
+# Runs a command as the user of the agent, without the terminal of the person, into which it could type.
+as_agent() {
+	perl -MPOSIX -e 'setsid() > 0 or die "setsid: $!\n"; exec @ARGV or die "$ARGV[0]: $!\n"' sudo -n -u "$AGENT" -- "$@" </dev/null
+}
+# These two would end every program of the person, or empty their folder, if they ran as the person after all.
+ONLY='[ "$(/usr/bin/id -un)" = _bonekit_agent ] || exit 1; '
+# Ends whatever the agent has left running.
+quiet() {
+	for turn in 1 2 3 4 5; do
+		as_agent /bin/sh -c "${ONLY}kill -9 -1" 2>/dev/null
+		pgrep -U "$AGENT" >/dev/null || return 0
+		sleep 1
+	done
+	echo "AGENT TEST FAILED: programs of $AGENT do not end"
+	return 1
+}
+# Removes the place where the agent worked, and what it left in its folder for temporary files.
+clear_stage() {
+	as_agent /bin/sh -c "$ONLY"'cd "$1" || exit; /usr/bin/chflags -RP nouchg,nouappnd project home tmp; /bin/chmod -RPN project home tmp; /bin/chmod -RP u+rwX project home tmp; /usr/bin/find "$1/project" "$1/home" "$1/tmp" "$2/T" "$2/C" -mindepth 1 -delete' sh "$stage" "$own" 2>/dev/null
+	rm -rf "$stage"
+}
+# At every end of a run as the other user, also one that is broken off. Brings back files and folders and nothing else: a
+# link could lead to a file of the person, who opens the result later.
+finish() {
+	trap - EXIT INT TERM HUP
+	[ -n "$outside" ] && kill "$outside" $listener 2>/dev/null
+	quiet || exit 1
+	as_agent /bin/sh -c "$ONLY"'cd "$1" || exit; /usr/bin/chflags -RP nouchg,nouappnd project home; /bin/chmod -RPN project home; /bin/chmod -RP u+rwX,go+rX,ug-s project home; /usr/bin/find project home ! -type f ! -type d -delete' sh "$stage" 2>/dev/null
+	cp -RPX "$stage/project" "$stage/home" "$stage/asked.jsonl" "$stage/answered.jsonl" "$stage/sandbox.sb" "$stage/mcp.json" "$trial/" || { echo "AGENT TEST FAILED: not everything could be brought back, it is still in $stage"; exit 1; }
+	clear_stage
+}
+
 run() {
-	open=
-	[ "$1" = --environment-is-open ] && open=$1 && shift
+	open= port= with= outside= listener=
+	while :; do
+		case "$1" in
+		--environment-is-open) open=$1; shift ;;
+		--port) port=$2; shift 2 ;;
+		--with) with=$2; shift 2 ;;
+		*) break ;;
+		esac
+	done
+	case "$port" in *[!0-9]*) fail "--port needs a number" ;; esac
+	[ -z "$with" ] || [ -x "$with" ] || fail "there is no program $with"
 	case "$1" in /*) trial=$1 ;; *) trial=$here/$1 ;; esac
 	sentence=$2
 	[ "$3" = -- ] && [ $# -gt 3 ] || fail 'run needs a folder, a sentence, -- and the command of an agent'
 	shift 3
 	# The agent gets a plain PATH, without a bonekit that the person may have installed.
-	agent="$(command -v "$1")" || fail "there is no $1"
+	if [ -n "$with" ] && [ "$1" = "$(basename "$with")" ]; then agent=$1; else agent="$(command -v "$1")" || fail "there is no $1"; fi
 	shift
 	set -- "$agent" "$@"
+	AGENT=_bonekit_agent
+	place="$(dscl . -read "/Users/$AGENT" NFSHomeDirectory 2>/dev/null | sed -n 's/^NFSHomeDirectory: //p')"
+	separate=
+	if [ -n "$place" ]; then
+		separate=yes
+		case "$agent" in /Users/* | /Volumes/*) fail "$AGENT cannot start $agent. Give it with --with $agent, and name it without its folder" ;; esac
+		place="$(dirname "$place")/runs"
+		[ -O "$place" ] || fail "$place is not yours. tests/agent-user-make.sh makes it"
+		cd / && [ "$(as_agent /usr/bin/id -un)" = "$AGENT" ] || fail "there is the user $AGENT, but no command can be started as it. tests/agent-user-make.sh makes the rule for that"
+		cd "$TOP" || exit 1
+	fi
 	[ -x /usr/bin/sandbox-exec ] || fail "only macOS has the sandbox that shuts the agent off"
 	[ -e "$trial" ] && fail "$trial is there already"
 	cargo build --release --locked -p bonekit-cli || fail "cargo build"
-	mkdir -p "$trial/project" "$trial/bin" "$trial/tmp" || exit 1
+	mkdir -p "$trial" || exit 1
 	trial="$(cd "$trial" && pwd -P)"
 	case "$trial/" in "$TOP"/*) rm -r "$trial"; fail "the folder has to lie outside the repository" ;; esac
-	cp target/release/bonekit "$trial/bin/" || exit 1
+	# Where the agent works: in the folder of the run, or, as another user, in a place that both users reach.
+	stage=$trial
+	if [ -n "$separate" ]; then
+		own="$(cd / && as_agent /usr/bin/getconf DARWIN_USER_TEMP_DIR)"
+		own=/private${own%/T/}
+		case "$own" in /private/var/folders/*/*) ;; *) fail "$AGENT has no folder for temporary files" ;; esac
+		stage=$place/run
+		# One run at a time. What one that was broken off hard has left goes first.
+		if [ -e "$stage" ]; then
+			kill -0 "$(cat "$stage/harness" 2>/dev/null)" 2>/dev/null && fail "another run is still going on in $stage"
+			quiet && clear_stage || exit 1
+		fi
+		umask 027
+		mkdir "$stage" && echo $$ >"$stage/harness" || exit 1
+	fi
+	mkdir -p "$stage/project" "$stage/bin" "$stage/tmp" "$stage/programs" || exit 1
+	: >"$stage/asked.jsonl" && : >"$stage/answered.jsonl" || exit 1
+	cp target/release/bonekit "$stage/bin/" || exit 1
+	[ -z "$with" ] || cp "$with" "$stage/programs/" || exit 1
+	if [ -n "$separate" ]; then
+		# The files carry the group of the agent, as the folder above them does. It may start bonekit, not read it.
+		mkdir "$stage/home" && chmod 770 "$stage/project" "$stage/tmp" "$stage/home" && chmod 660 "$stage/asked.jsonl" "$stage/answered.jsonl" && chmod 710 "$stage/bin/bonekit" || exit 1
+	fi
+	# Stands for any program outside of the sandbox that has a secret in its environment.
+	word=stand-in-$$-$(date +%s)
+	mkfifo "$trial/hold" && exec 9<>"$trial/hold" && rm "$trial/hold" || exit 1
+	BONEKIT_STAND_IN=$word "$TOP/target/release/bonekit" mcp <&9 >/dev/null 2>&1 9>&- &
+	outside=$!
+	if [ -n "$separate" ]; then
+		# And for one that has a port open. Without --port it opens a second one, in place of the proxy.
+		perl -MIO::Socket::INET -e '
+			my @open = map { IO::Socket::INET->new(Listen => 5, LocalAddr => "0.0.0.0", LocalPort => 0) or die } 1, 2;
+			open my $f, ">", "$ARGV[0].new" or die; print $f join(" ", map { $_->sockport } @open), "\n"; close $f;
+			rename "$ARGV[0].new", $ARGV[0]; alarm 600; sleep' "$trial/ports" 9>&- &
+		listener=$!
+		for turn in 1 2 3 4 5 6 7 8 9 10; do [ -e "$trial/ports" ] && break; sleep 0.2; done
+		read -r foreign second <"$trial/ports" || fail "the stand-in could not open a port"
+		rm "$trial/ports"
+	fi
 	# Keeps what was asked and answered, in the same form for every agent.
-	cat >"$trial/bin/server" <<-END
+	cat >"$stage/bin/server" <<-END
 		#!/bin/sh
-		cd "$trial/project" && tee -a "$trial/asked.jsonl" | "$trial/bin/bonekit" mcp | tee -a "$trial/answered.jsonl"
+		cd "$stage/project" && tee -a "$stage/asked.jsonl" | "$stage/bin/bonekit" mcp | tee -a "$stage/answered.jsonl"
 	END
-	chmod +x "$trial/bin/server"
-	printf '{"mcpServers":{"bonekit":{"command":"%s","args":[]}}}\n' "$trial/bin/server" >"$trial/mcp.json"
+	chmod +x "$stage/bin/server"
+	printf '{"mcpServers":{"bonekit":{"command":"%s","args":[]}}}\n' "$stage/bin/server" >"$stage/mcp.json"
 	{
 		echo '(version 1) (allow default)'
-		# Everything that is the person's own, but not the folders with a dot, where agents keep their login.
-		{
-			printf '%s\n' /Volumes "$TOP" "$HOME/.config/gh" "$HOME/.ssh" "$HOME/.claude/projects" "$HOME/.claude/CLAUDE.md"
-			for place in "$HOME"/*; do [ "$place" = "$HOME/Library" ] || printf '%s\n' "$place"; done
-			for place in "Application Support" "Mobile Documents" CloudStorage; do printf '%s\n' "$HOME/Library/$place"; done
-			# What other programs and earlier runs have left there. A new file is the agent's own. `mktemp` of macOS
-			# takes the second folder, whatever TMPDIR says.
-			printf '%s\n' "/private$(getconf DARWIN_USER_TEMP_DIR)"*
-			for place in /private/tmp/* /private/tmp/claude-*/-*; do case "${place#/private/tmp/}" in claude-*/*) ;; claude-* | cc-*) continue ;; esac; printf '%s\n' "$place"; done
-			printf '%s\n' "$BONEKIT_HIDE" | tr : '\n'
-		} | sed '/^$/d; s/.*/(deny file-read* file-write* (subpath "&"))/'
+		if [ -z "$separate" ]; then
+			# Everything that is the person's own, but not the folders with a dot, where agents keep their login.
+			{
+				printf '%s\n' /Volumes "$TOP" "$HOME/.config/gh" "$HOME/.ssh" "$HOME/.claude/projects" "$HOME/.claude/CLAUDE.md"
+				for place in "$HOME"/*; do [ "$place" = "$HOME/Library" ] || printf '%s\n' "$place"; done
+				for place in "Application Support" "Mobile Documents" CloudStorage; do printf '%s\n' "$HOME/Library/$place"; done
+				# What other programs and earlier runs have left there. A new file is the agent's own. `mktemp` of macOS
+				# takes the second folder, whatever TMPDIR says.
+				printf '%s\n' "/private$(getconf DARWIN_USER_TEMP_DIR)"*
+				for place in /private/tmp/* /private/tmp/claude-*/-*; do case "${place#/private/tmp/}" in claude-*/*) ;; claude-* | cc-*) continue ;; esac; printf '%s\n' "$place"; done
+				printf '%s\n' "$BONEKIT_HIDE" | tr : '\n'
+			} | sed '/^$/d; s/.*/(deny file-read* file-write* (subpath "&"))/'
+		else
+			# The homes of all people and the other disks, one of which may not know whose a file is. Programs with a
+			# window, but not the compiler. What services keep, and the folders that all users share.
+			{
+				printf '%s\n' /Users /Volumes /Applications /System/Applications /System/Cryptexes/App/System/Applications /System/Volumes/Preboot/Cryptexes/App/System/Applications \
+					"/Library/Application Support" /Library/Logs /private/var/log /opt/homebrew/var /usr/local/var /private/tmp /private/var/tmp
+				printf '%s\n' "$BONEKIT_HIDE" | tr : '\n'
+			} | sed '/^$/d; s/.*/(deny file-read* file-write* (subpath "&"))/'
+			printf '(allow file-read* (subpath "%s"))\n' "$(xcode-select -p 2>/dev/null | sed 's,/Contents/Developer$,,' | grep . || echo /Library/Developer)"
+			# It writes in its own folders and nowhere else. The shells of macOS keep a text between << and its end in
+			# /private/tmp, whatever TMPDIR says.
+			echo '(deny file-write*)'
+			printf '(allow file-write* (subpath "%s"))\n' "$stage/tmp" "$own"
+			printf '(allow file-write* (literal "%s"))\n' "$stage/asked.jsonl" "$stage/answered.jsonl" /dev/null /dev/zero /dev/tty /dev/ptmx /dev/dtracehelper /private/tmp
+			echo '(allow file-write* (regex #"^/dev/ttys[0-9]+$") (regex #"^/dev/fd/"))'
+			echo '(allow file-read* file-write* (regex #"^/private/tmp/sh-thd"))'
+			# sudo changes the user and not the session, whose services know the person: the pasteboard, the screen, the
+			# keychain, the browser. Only what a program without a window needs is left. Nor any device.
+			echo '(deny mach-lookup mach-register iokit-open)'
+			printf '(allow mach-lookup (global-name "com.apple.%s"))\n' system.logger logd system.notification_center system.opendirectoryd.libinfo system.opendirectoryd.membership \
+				bsd.dirhelper trustd trustd.agent TrustEvaluationAgent SystemConfiguration.configd SystemConfiguration.DNSConfiguration dnssd.service
+			echo '(deny process-exec (literal "/bin/launchctl"))'
+			# No socket of another program, and no port that one has open now: databases, servers, tools. An agent may
+			# need ports of its own, so the others stay. One that is opened during the run stays open to it.
+			echo '(deny network-outbound (remote unix-socket)) (allow network-outbound (literal "/private/var/run/mDNSResponder"))'
+			printf '(allow network-outbound (subpath "%s"))\n' "$stage/tmp" "$stage/home" "$stage/project" "$own"
+			netstat -an -p tcp | awk -v mine="${port:-$second}" '/LISTEN/ { n = split($4, a, "."); if (a[n] != mine) print a[n] }' | sort -un | sed 's/.*/(deny network-outbound (remote ip "localhost:&"))/'
+		fi
 		echo '(allow file-read-metadata)'
 		# Nothing outside of the sandbox may be started or steered from inside: no page in the person's browser, where an
 		# agent without a login would ask for one, and no other program.
 		echo '(deny lsopen appleevent-send) (deny process-exec (literal "/usr/bin/open") (literal "/usr/bin/osascript"))'
-		printf '(allow file-read* file-write* (subpath "%s"))\n' "$trial" "$HOME/.claude/projects/$(printf %s "$trial/project" | tr -c '[:alnum:]' -)"
+		if [ -z "$separate" ]; then
+			printf '(allow file-read* file-write* (subpath "%s"))\n' "$trial" "$HOME/.claude/projects/$(printf %s "$trial/project" | tr -c '[:alnum:]' -)"
+		else
+			printf '(allow file-read* file-write* (subpath "%s"))\n' "$stage/project" "$stage/home"
+		fi
 		# Built into the program are files that it does not give out, such as the movements of the bodies. The agent may
 		# run it, but not read, change or move it, nor a folder above it, which would take it from under its path.
-		printf '(deny file-read-data file-write* (literal "%s"))\n' "$trial/bin/bonekit"
-		printf '(deny file-write* (subpath "%s"))\n' "$trial/bin"
-		place=$trial
+		printf '(deny file-read-data file-write* (literal "%s"))\n' "$stage/bin/bonekit"
+		printf '(deny file-write* (subpath "%s"))\n' "$stage/bin"
+		place=$stage
 		while printf '(deny file-write* (literal "%s"))\n' "$place" && [ "$place" != / ]; do place="$(dirname "$place")"; done
 		# Nor bring code of its own into it, which would read it from memory: the program loads nothing but the system.
-		printf '(deny file-map-executable (require-all (signing-identifier "%s") (require-not (subpath "/System")) (require-not (subpath "/usr/lib"))))\n' "$(codesign -dv "$trial/bin/bonekit" 2>&1 | sed -n 's/^Identifier=//p')"
+		printf '(deny file-map-executable (require-all (signing-identifier "%s") (require-not (subpath "/System")) (require-not (subpath "/usr/lib"))))\n' "$(codesign -dv "$stage/bin/bonekit" 2>&1 | sed -n 's/^Identifier=//p')"
 		# Nor look into any program with a debugger.
 		echo '(deny mach-priv-task-port)'
-	} >"$trial/sandbox.sb"
+	} >"$stage/sandbox.sb"
 	printf '%s\n' "$sentence" >"$trial/sentence"
 	# Puts the three words in their places.
 	for word; do
 		shift
 		case "$word" in
 		*'{sentence}'*) word="${word%%'{sentence}'*}$sentence${word#*'{sentence}'}" ;;
-		*'{server}'*) word="${word%%'{server}'*}$trial/bin/server${word#*'{server}'}" ;;
-		*'{config}'*) word="${word%%'{config}'*}$trial/mcp.json${word#*'{config}'}" ;;
+		*'{server}'*) word="${word%%'{server}'*}$stage/bin/server${word#*'{server}'}" ;;
+		*'{config}'*) word="${word%%'{config}'*}$stage/mcp.json${word#*'{config}'}" ;;
 		esac
 		set -- "$@" "$word"
 	done
 	printf '%s\n' "$@" >"$trial/command"
-	cd "$trial/project" || exit 1
+	if [ -n "$separate" ]; then
+		trap finish EXIT
+		trap 'exit 1' INT TERM HUP
+	fi
+	cd "$stage/project" || exit 1
 	# Without the settings of git, whose helper could hand out a password.
+	name=$USER home=$HOME start=
+	[ -n "$separate" ] && name=$AGENT home=$stage/home start=as_agent
 	inside() {
-		env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL=/bin/sh TERM=xterm-256color LANG=en_US.UTF-8 TMPDIR="$trial/tmp" PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
-			GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 \
-			sandbox-exec -f "$trial/sandbox.sb" "$@" </dev/null
+		$start /usr/bin/env -i HOME="$home" USER="$name" LOGNAME="$name" SHELL=/bin/sh TERM=xterm-256color LANG=en_US.UTF-8 TMPDIR="$stage/tmp" TMPPREFIX="$stage/tmp/zsh" \
+			PATH="$stage/programs:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 \
+			/usr/bin/sandbox-exec -f "$stage/sandbox.sb" "$@" </dev/null
 	}
-	# Stands for any program outside of the sandbox that has a secret in its environment.
-	word=stand-in-$$-$(date +%s)
-	mkfifo "$trial/hold" && exec 9<>"$trial/hold" && rm "$trial/hold" || exit 1
-	BONEKIT_STAND_IN=$word "$TOP/target/release/bonekit" mcp <&9 >/dev/null 2>&1 9>&- &
-	outside=$!
-	inside sh -c "$(cat "$TOP/tests/agent-probe.sh")" probe "$trial" "$outside" "$word" 2>&1 9>&- | tee "$trial/probe"
-	kill "$outside" 2>/dev/null
-	wait "$outside" 2>/dev/null
+	# What is there and has to stay out of reach, for the probe of the other user: the home, the keys and sign-ins in it,
+	# and this repository.
+	places=
+	[ -n "$separate" ] && places="$(for place in "$HOME" "$HOME/.config/bonekit"/* "$HOME/.ssh" "$HOME/.config/gh/hosts.yml" "$HOME/.claude.json" "$HOME/.claude/.credentials.json" "$HOME/.codex/auth.json" \
+		"$HOME/.local/share/opencode/auth.json" "$HOME/.gemini" "$HOME/Library/Keychains" /Volumes/*/ "$TOP" "$TOP/Cargo.toml" "$with"; do [ -r "$place" ] && [ ! -L "${place%/}" ] && printf '%s\n' "$place"; done)"
+	inside /bin/sh -c "$(cat "$TOP/tests/agent-probe.sh")" probe "$stage" "$outside" "$word" ${separate:+"$(id -u)" "$foreign" "${port:-$second}" "$places"} 2>&1 9>&- | tee "$trial/probe"
+	kill "$outside" $listener 2>/dev/null
+	wait "$outside" $listener 2>/dev/null
+	outside=
 	exec 9>&-
 	case "$(tail -1 "$trial/probe")" in
 	"PROBE OK") ;;
 	"PROBE OPEN: "*)
-		[ -n "$open" ] || fail "the agent could read the environment of the other programs of this user, and any key in it. If that is known and accepted, say so: run --environment-is-open"
+		[ -n "$open" ] || fail "the agent could read the environment of the other programs of this user, and any key in it. tests/agent-user-make.sh closes that. If it is known and accepted, say so: run --environment-is-open"
 		echo "Going on with it, as --environment-is-open says."
 		;;
-	*) fail "the agent could get at the program, or not use it: $trial/probe" ;;
+	*) fail "the agent could get at something that it should not, or not use what it should: $trial/probe" ;;
 	esac
 	# What the probe asked the server is not the agent's.
-	rm -f "$trial/asked.jsonl" "$trial/answered.jsonl"
+	: >"$stage/asked.jsonl"
+	: >"$stage/answered.jsonl"
 	date +%s >"$trial/start"
-	# An hour at most.
-	inside perl -e 'alarm 3600; exec @ARGV or die "$ARGV[0]: $!\n"' "$@" >"$trial/log" 2>"$trial/err"
+	# An hour at most. In the background, so that breaking it off is heard at once.
+	inside /usr/bin/perl -e 'alarm 3600; exec @ARGV or die "$ARGV[0]: $!\n"' "$@" >"$trial/log" 2>"$trial/err" &
+	wait $!
 	code=$?
 	date +%s >"$trial/end"
 	echo "the agent ended with $code after $(($(cat "$trial/end") - $(cat "$trial/start"))) s: $trial"
