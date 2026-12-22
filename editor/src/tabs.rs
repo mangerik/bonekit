@@ -8,11 +8,11 @@ use std::path::PathBuf;
 use eframe::egui::text::{LayoutJob, TextWrapping};
 use eframe::egui::{
     Align2, Color32, CornerRadius, Mesh, Painter, PointerButton, Pos2, Rect, Response, Sense,
-    Shape, Stroke, TextureId, Ui, UiBuilder, Vec2, ViewportCommand, pos2, vec2,
+    Shape, Stroke, StrokeKind, TextureId, Ui, UiBuilder, Vec2, ViewportCommand, pos2, vec2,
 };
 
-use crate::icons::icon;
-use crate::look::{self, BOLD, BRIGHT, HIT, HOVER, MEDIUM, MUTED, NEWS, PANEL, SIZE, SOFT, TEXT};
+use crate::icons::{icon, icon_full};
+use crate::look::{self, BOLD, BRIGHT, HIT, MEDIUM, MUTED, NEWS, PANEL, SIZE, SOFT, TEXT};
 
 /// How high the row is.
 pub const HIGH: f32 = 34.0;
@@ -23,10 +23,14 @@ const ABOVE: f32 = 3.0;
 /// The words stand this much above the middle of a tab, at the height of the buttons of a Mac.
 const LIFT: f32 = 1.5;
 const ROUND: f32 = 8.0;
-const GROUND: Color32 = look::RAISED;
+/// Clearly lighter than the tab in view, which stands out by that and by its rim.
+const GROUND: Color32 = look::HOVER;
+const RIM: Color32 = look::white(0.17);
 /// The three buttons of a window on a Mac, in points of the screen.
 const LIGHTS: f32 = 78.0;
-/// How wide a tab is. A long name is cut at the most, and with many tabs the least is where the row begins to scroll.
+/// How wide a tab is. The one in view always has the usual width; with many of them the others go down to the least,
+/// and then the row scrolls. A long name is cut at the most.
+const USUAL: f32 = 148.0;
 const LEAST: f32 = 112.0;
 const MOST: f32 = 220.0;
 const PAD: f32 = 9.0;
@@ -37,6 +41,10 @@ const HOME: f32 = 38.0;
 const FADE: f32 = 24.0;
 /// What stays free at the right end, to take the window by.
 const FREE: f32 = 40.0;
+/// The box of the plus.
+const PLUS: f32 = 26.0;
+/// The button at an end of the row that says what is out of sight there, with its distance to the tabs.
+const AWAY: f32 = 42.0;
 
 /// How high the row is when everything in the window has this size. The buttons of a Mac do not become smaller with it.
 pub fn high(size: f32) -> f32 {
@@ -101,16 +109,21 @@ pub struct Strip {
     room: f32,
 }
 
-/// How wide each tab is, from how wide it would like to be: the widest give way first.
-fn widths(wanted: &[f32], room: f32) -> Vec<f32> {
-    if LEAST * wanted.len() as f32 > room {
-        // The row scrolls. Half a tab at its end says that there are more.
-        let seen = ((room / LEAST).floor() - 0.5).max(1.5);
-        return vec![(room / seen).floor(); wanted.len()];
-    }
-    let cut = |most: f32| wanted.iter().map(move |w| w.clamp(LEAST, most));
+/// How wide each tab is, from how wide it would like to be: the widest give way first. `on` is the one in view.
+fn widths(wanted: &[f32], on: Option<usize>, room: f32) -> Vec<f32> {
+    let least = |i| if Some(i) == on { USUAL } else { LEAST };
+    let cut = |most: f32| {
+        let one = move |(i, w): (usize, &f32)| w.max(USUAL).min(most.max(least(i)));
+        wanted.iter().enumerate().map(one)
+    };
     let (mut low, mut high) = (LEAST, MOST);
-    if cut(high).sum::<f32>() > room {
+    if cut(low).sum::<f32>() > room {
+        // The row scrolls. Half a tab at its end says that there are more.
+        let left = room - on.map_or(0.0, |_| USUAL);
+        let seen = ((left / LEAST).floor() - 0.5).max(1.5);
+        low = (left / seen).max(LEAST);
+        high = low;
+    } else if cut(high).sum::<f32>() > room {
         for _ in 0..20 {
             let middle = (low + high) / 2.0;
             match cut(middle).sum::<f32>() > room {
@@ -122,6 +135,15 @@ fn widths(wanted: &[f32], room: f32) -> Vec<f32> {
     }
     // Whole points, so that no name is blurred.
     cut(high).map(f32::floor).collect()
+}
+
+/// What a tab says that must not be missed, the most urgent first.
+fn needs(sign: &Sign) -> Option<u8> {
+    match sign.work {
+        Work::Asks(_) => Some(0),
+        Work::Ended(_, true) => Some(1),
+        _ => sign.unsaved.then_some(2),
+    }
 }
 
 impl Strip {
@@ -161,7 +183,7 @@ impl Strip {
         let response = look::press(ui, home, "Home", Some(on == 0));
         let light = ground(&p, home, on == 0, response.hovered());
         let color = if light { BRIGHT } else { SOFT };
-        icon(&p, home.center() - vec2(0.0, LIFT), "house", 16.0, color);
+        icon_full(&p, home.center() - vec2(0.0, LIFT), "house", 16.0, color);
         look::focus(&p, &response, home.shrink(2.0), 6.0);
         if response
             .on_hover_text(format!("All characters   {keys}"))
@@ -173,8 +195,8 @@ impl Strip {
         let wanted: Vec<f32> = signs.iter().map(|s| wanted(&p, s)).collect();
         let row = r
             .with_min_x(home.right() + 4.0)
-            .with_max_x(r.right() - FREE - 32.0);
-        let widths = widths(&wanted, row.width());
+            .with_max_x(r.right() - FREE - PLUS - 8.0);
+        let widths = widths(&wanted, on.checked_sub(1), row.width());
         let all: f32 = widths.iter().sum();
         let hidden = (all - row.width()).max(0.0);
         if ui.rect_contains_pointer(row) {
@@ -183,11 +205,17 @@ impl Strip {
         }
         // Nor may it get lost when the window is made narrow.
         let other = std::mem::replace(&mut self.room, row.width()) != row.width();
+        let ends = |i: usize| {
+            let start: f32 = widths[..i].iter().sum();
+            [start, start + widths[i]]
+        };
+        // With a piece of the one beside it, and beside the buttons at the ends.
+        let into_sight = |shift: f32, i: usize| {
+            let [start, end] = ends(i);
+            shift.max(end + AWAY - row.width()).min(start - AWAY)
+        };
         if (std::mem::take(&mut self.follow) || other) && on > 0 {
-            let start: f32 = widths[..on - 1].iter().sum();
-            let end = start + widths[on - 1];
-            // With a piece of the one beside it.
-            self.shift = self.shift.max(end + FADE - row.width()).min(start - FADE);
+            self.shift = into_sight(self.shift, on - 1);
         }
         self.shift = self.shift.clamp(0.0, hidden);
         let mut list = ui.new_child(UiBuilder::new().max_rect(row).id_salt("row"));
@@ -218,9 +246,38 @@ impl Strip {
         if self.shift < hidden - 0.5 {
             fade(&p, row.with_min_x(row.right() - FADE), [CLEAR, GROUND]);
         }
+        // Whoever is out of sight and needs somebody is told at that end of the row.
+        let seen = [
+            self.shift + if self.shift > 0.5 { AWAY } else { 0.0 },
+            self.shift + row.width() - if self.shift < hidden - 0.5 { AWAY } else { 0.0 },
+        ];
+        for right in [false, true] {
+            let away = |i: &usize| {
+                let [_, end] = ends(*i);
+                let work = if signs[*i].work == Work::None {
+                    0.0
+                } else {
+                    WORK
+                };
+                match right {
+                    true => end - 6.0 > seen[1],
+                    false => end - 6.0 - CLOSE - work < seen[0],
+                }
+            };
+            let mut all: Vec<usize> = (0..signs.len())
+                .filter(|i| needs(&signs[*i]).is_some())
+                .filter(away)
+                .collect();
+            all.sort_by_key(|i| needs(&signs[*i]));
+            if !all.is_empty() && self::away(ui, row, right, &all, signs, calm) {
+                self.shift = into_sight(self.shift, all[0]).clamp(0.0, hidden);
+                ui.request_repaint();
+            }
+        }
         let end = (row.left() + all).min(row.right());
-        let middle = pos2(end + 20.0, home.center().y - LIFT);
-        let plus = Rect::from_center_size(middle, vec2(26.0, 26.0));
+        let middle = pos2(end + 8.0 + PLUS / 2.0, home.center().y - LIFT);
+        let plus = Rect::from_center_size(middle, Vec2::splat(PLUS));
+        boxed(&p, plus);
         let name = "Open or make another character";
         if look::tool(ui, plus, "plus", name, "", None).clicked() {
             pressed = Some(Pressed::Tab(0));
@@ -246,6 +303,77 @@ fn title_bar(ui: &Ui, bar: &Response, between: RangeInclusive<f32>) {
     }
 }
 
+/// A small box of its own in the row.
+fn boxed(p: &Painter, r: Rect) {
+    p.rect_filled(r, 7.0, look::RAISED);
+    rim(p, r, 7);
+}
+
+/// Light on the upper edge.
+fn rim(p: &Painter, r: Rect, round: u8) {
+    let p = p.with_clip_rect(p.clip_rect().intersect(r.with_max_y(r.top() + 4.0)));
+    let line = Stroke::new(1.0, RIM);
+    p.rect_stroke(r, CornerRadius::same(round), line, StrokeKind::Inside);
+}
+
+/// The button at one end of the row that stands for the tabs out of sight there. It shows the most urgent of them, and
+/// a press brings that one into sight.
+fn away(ui: &Ui, row: Rect, right: bool, all: &[usize], signs: &[Sign], calm: bool) -> bool {
+    let size = vec2(AWAY - 4.0, PLUS);
+    let x = match right {
+        true => row.right() - size.x,
+        false => row.left(),
+    };
+    let r = Rect::from_min_size(
+        pos2(x, row.center().y + ABOVE / 2.0 - LIFT - size.y / 2.0),
+        size,
+    );
+    let words = |i: &usize| format!("{}: {}", signs[*i].name, signs[*i].words().join(", "));
+    let list: Vec<String> = all.iter().map(words).collect();
+    let name = format!("Out of sight, {}", list.join("; "));
+    let response = look::press(ui, r, &name, None);
+    let p = ui.painter();
+    // The tabs end before it.
+    let (behind, x, colors) = match right {
+        true => (
+            row.with_min_x(r.left() - 4.0),
+            r.left() - 4.0 - FADE,
+            [CLEAR, GROUND],
+        ),
+        false => (
+            row.with_max_x(r.right() + 4.0),
+            r.right() + 4.0,
+            [GROUND, CLEAR],
+        ),
+    };
+    p.rect_filled(behind, 0.0, GROUND);
+    fade(
+        p,
+        Rect::from_x_y_ranges(x..=x + FADE, row.y_range()),
+        colors,
+    );
+    boxed(p, r);
+    if response.hovered() {
+        p.rect_filled(r, 7.0, look::CHOSEN);
+    }
+    let (arrow, side) = match right {
+        true => ("chevron-right", 1.0),
+        false => ("chevron-left", -1.0),
+    };
+    let color = if response.hovered() { BRIGHT } else { SOFT };
+    icon(p, r.center() + vec2(side * 9.0, 0.0), arrow, 14.0, color);
+    let at = r.center() - vec2(side * 7.0, 0.0);
+    let first = &signs[all[0]];
+    match needs(first) {
+        Some(2) => {
+            p.circle_filled(at, 3.5, BRIGHT);
+        }
+        _ => agent(ui, at, &first.work, calm),
+    }
+    look::focus(p, &response, r, 7.0);
+    response.on_hover_text(list.join("\n")).clicked()
+}
+
 fn wanted(p: &Painter, sign: &Sign) -> f32 {
     let name = p.layout_no_wrap(sign.name.into(), look::font(MEDIUM, SIZE), BRIGHT);
     let work = if sign.work == Work::None { 0.0 } else { WORK };
@@ -263,6 +391,7 @@ fn ground(p: &Painter, r: Rect, on: bool, under_pointer: bool) -> bool {
             se: 0,
         };
         p.rect_filled(r, corners, PANEL);
+        rim(p, r, top);
         // Its feet go out in a curve.
         for (x, middle) in [
             (r.left() - ROUND, r.left() - ROUND),
@@ -275,7 +404,7 @@ fn ground(p: &Painter, r: Rect, on: bool, under_pointer: bool) -> bool {
         }
     } else if under_pointer {
         let r = r.with_max_y(r.bottom() - 3.0).shrink2(vec2(2.0, 0.0));
-        p.rect_filled(r, 6.0, HOVER);
+        p.rect_filled(r, 6.0, look::CHOSEN);
     }
     on || under_pointer
 }
@@ -296,11 +425,13 @@ fn one(ui: &Ui, r: Rect, n: usize, sign: &Sign, on: bool, calm: bool) -> Option<
     let p = ui.painter();
     let light = ground(p, r, on, here);
     let face = Rect::from_min_size(pos2(r.left() + PAD, middle - FACE.y / 2.0), FACE);
+    // Many coloured pictures side by side are a noise, so only the one in view is full.
     match sign.face {
         Some(picture) => {
-            let tint = if light { 1.0 } else { 0.75 };
+            let (size, tint) = if light { (1.0, 1.0) } else { (0.8, 0.45) };
+            let place = Rect::from_center_size(face.center(), FACE * size);
             let tint = Color32::WHITE.gamma_multiply(tint);
-            p.image(picture, face, look::whole(), tint);
+            p.image(picture, place, look::whole(), tint);
         }
         None => icon(p, face.center(), "bone", 14.0, MUTED),
     }
@@ -403,14 +534,19 @@ mod tests {
 
     #[test]
     fn long_names_give_way_first() {
-        assert_eq!(widths(&[130.0, 150.0], 900.0), [130.0, 150.0]);
-        // Nobody is wider than the most, also with room.
-        assert_eq!(widths(&[400.0], 900.0), [MOST]);
-        let some = widths(&[120.0, 400.0, 210.0], 450.0);
-        assert_eq!(some[0], 120.0);
-        assert!(some[1] == some[2] && some.iter().sum::<f32>() <= 450.0);
-        // Then the row scrolls.
-        let some = widths(&[200.0; 10], 700.0);
-        assert!(some[0] >= LEAST && (700.0 / some[0] - 5.5).abs() < 0.05);
+        assert_eq!(widths(&[160.0, 180.0], None, 900.0), [160.0, 180.0]);
+        // Nobody is wider than the most or narrower than usual, with room.
+        assert_eq!(widths(&[400.0, 90.0], None, 900.0), [MOST, USUAL]);
+        let some = widths(&[90.0, 400.0, 210.0], None, 500.0);
+        assert_eq!(some[0], USUAL);
+        assert!(some[1] == some[2] && some.iter().sum::<f32>() <= 500.0);
+        // The one in view stays as wide as usual.
+        let some = widths(&[90.0; 5], Some(2), 620.0);
+        assert!(some[2] == USUAL && some[0] < USUAL && some.iter().sum::<f32>() <= 620.0);
+        // Then the row scrolls, with half a tab at its end.
+        let some = widths(&[200.0; 10], Some(0), 700.0);
+        assert!(some[0] >= USUAL && some[1] >= LEAST);
+        let seen = (700.0 - USUAL) / some[1];
+        assert!((seen.fract() - 0.5).abs() < 0.05, "{seen}");
     }
 }

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, TouchPhase};
 use eframe::egui::{ViewportCommand, ViewportEvent, ViewportId, pos2, vec2};
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use kit::{Window, copy_of, drop_files, programs, root};
 
 /// A folder with copies of these characters, and the stand-in as Claude Code.
@@ -434,6 +434,56 @@ fn many_tabs_scroll_and_the_one_in_view_is_seen() {
         .map(|name| window.harness.get_by_label(name).rect());
     assert!(tab.width() > 100.0 && tab.right() <= plus.left(), "{tab:?}");
     window.picture("tabs-scrolled");
+    gone(&home);
+}
+
+#[test]
+fn a_tab_out_of_sight_that_needs_somebody_says_so() {
+    let ids = ["kirana", "oren", "jalak", "naga", "raka", "gupala"];
+    let home = home("tabs-away", &ids);
+    let mut window = open(&home, &ids);
+    window.harness.set_size(vec2(700.0, 640.0));
+    let sign = |w: &Window| {
+        let mut all = w.harness.query_all_by_label_contains("Out of sight, ");
+        all.next()
+            .map(|n| (n.accesskit_node().label().unwrap(), n.rect()))
+    };
+    window.command(Modifiers::COMMAND, Key::Num7);
+    assert!(sign(&window).is_none(), "nobody needs anything");
+
+    // At the left: first only what is not saved, then a question, which is more urgent.
+    window.command(Modifiers::COMMAND, Key::Num2);
+    change(&mut window);
+    window.command(Modifiers::COMMAND, Key::Num3);
+    tell(&mut window, "wonder");
+    wait_for(&mut window, "Allow");
+    window.command(Modifiers::COMMAND, Key::Num7);
+    let asks = "oren: Claude Code asks you something";
+    let (says, place) = sign(&window).unwrap();
+    assert_eq!(says, format!("Out of sight, {asks}; kirana: not saved"));
+    window.picture("tabs-away");
+    let row = window.harness.get_by_label("Home").rect().right();
+    let left_of = |w: &Window, begin: &str| w.harness.get_by_label_contains(begin).rect().left();
+    assert!(!said(&window, "oren, Claude"));
+
+    // A press brings it into sight, and the character in view stays the same.
+    window.press(&says);
+    assert!(left_of(&window, "oren, Claude") >= place.right());
+    assert_eq!(&name(&window).unwrap(), "gupala");
+    assert_eq!(sign(&window).unwrap().0, *"Out of sight, kirana: not saved");
+    window.press("Out of sight, kirana: not saved");
+    assert!(left_of(&window, "kirana, not saved") >= row);
+    assert!(sign(&window).is_none());
+
+    // The same at the right.
+    window.command(Modifiers::COMMAND, Key::Num7);
+    change(&mut window);
+    window.command(Modifiers::COMMAND, Key::Num2);
+    let (says, place) = sign(&window).unwrap();
+    assert_eq!(&says[..], "Out of sight, gupala: not saved");
+    assert!(place.left() > 350.0);
+    window.press(&says);
+    assert!(sign(&window).is_none_or(|(says, _)| !says.contains("gupala")));
     gone(&home);
 }
 

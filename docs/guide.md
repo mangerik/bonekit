@@ -268,7 +268,7 @@ Closing a tab with unsaved changes or with an agent at work asks first, and clos
 | Tab 1 to 9, where 1 is the start screen | Cmd+1 to Cmd+9 | Ctrl+1 to Ctrl+9 |
 | Close the character | Cmd+W | Ctrl+W |
 
-With many tabs their names become shorter, and then the row scrolls with the wheel. Each open character takes roughly 10 to 20 MB, and each one you have talked about with an agent has a running agent of its own; closing the tab ends it.
+With many tabs their names become shorter, and then the row scrolls with the wheel. If a tab that is out of sight has unsaved changes, a question or a problem, a small button at that end of the row shows it. Press it to bring the tab into sight. Each open character takes roughly 10 to 20 MB, and each one you have talked about with an agent has a running agent of its own; closing the tab ends it.
 
 ### Settings
 

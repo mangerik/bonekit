@@ -280,7 +280,7 @@ Menutup tab yang belum disimpan atau yang agentnya sedang bekerja bertanya dulu,
 | Tab 1 sampai 9, dan 1 adalah layar awal | Cmd+1 sampai Cmd+9 | Ctrl+1 sampai Ctrl+9 |
 | Menutup karakter | Cmd+W | Ctrl+W |
 
-Bila tabnya banyak, namanya dipendekkan, lalu deretannya bisa digulir dengan roda tetikus. Setiap karakter yang terbuka memakai kira-kira 10 sampai 20 MB, dan setiap karakter yang Anda bicarakan dengan agent punya agent sendiri yang berjalan; menutup tabnya menghentikannya.
+Bila tabnya banyak, namanya dipendekkan, lalu deretannya bisa digulir dengan roda tetikus. Bila tab yang tidak terlihat punya perubahan yang belum disimpan, pertanyaan, atau masalah, tombol kecil di ujung deretan itu menunjukkannya. Tekan untuk membawa tabnya ke pandangan. Setiap karakter yang terbuka memakai kira-kira 10 sampai 20 MB, dan setiap karakter yang Anda bicarakan dengan agent punya agent sendiri yang berjalan; menutup tabnya menghentikannya.
 
 ### Pengaturan
 
