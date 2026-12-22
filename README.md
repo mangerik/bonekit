@@ -142,7 +142,7 @@ An agent can draw a character and give it its movements. Everything it has to kn
 
 | The agent runs | and gets |
 |---|---|
-| `bonekit guide` | How a good character is made, step by step. `bonekit guide drawing` and four more topics have the details |
+| `bonekit guide` | How a good character is made, step by step. `bonekit guide drawing` and six more topics have the details |
 | `bonekit check hero` | Every mistake with its file, its line and what would be right, and hints about oversights. With `--json` as one object |
 | `bonekit look hero -o hero.png` | Every movement as a picture, and the same in words |
 | `bonekit look hero --clip walk,run -o moves.png` | Up to four movements moment by moment on one sheet, and what `check` still hints at |

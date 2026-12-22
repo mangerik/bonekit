@@ -39,6 +39,24 @@ pub struct Picture {
     pub texture: TextureHandle,
 }
 
+impl Picture {
+    /// Its pixels, and itself as PNG, which is what lies in the folder of a character made after it.
+    pub fn png(&self) -> Result<(RgbaImage, Vec<u8>), String> {
+        let failed = |e: image::ImageError| format!("{}: {e}", self.name);
+        let pixels = image::load_from_memory(&self.bytes).map_err(failed)?;
+        let pixels = pixels.into_rgba8();
+        let mut bytes = self.bytes.clone();
+        if self.kind != "image/png" {
+            bytes.clear();
+            let (wide, high) = pixels.dimensions();
+            let png = PngEncoder::new(&mut bytes);
+            png.write_image(&pixels, wide, high, ExtendedColorType::Rgba8)
+                .map_err(failed)?;
+        }
+        Ok((pixels, bytes))
+    }
+}
+
 /// What the thread gives back: the bytes, their kind, and the same to show.
 pub struct Small {
     bytes: Vec<u8>,

@@ -8,7 +8,7 @@ use bonekit_play::{Character, Frame, Layer, Picture, Pose, in_the_air, run};
 use kurbo::Vec2;
 
 use crate::paint::{Canvas, View};
-use crate::{film, letters};
+use crate::{beside, film, letters};
 
 pub const PAPER: [u8; 4] = [0xe9, 0xee, 0xf2, 255];
 const GROUND: [u8; 4] = [0xb8, 0xc4, 0xcc, 255];
@@ -37,6 +37,8 @@ bonekit check, so there is no need to run that as well. Without -o only the word
   --moments <number>          of each clip: 8 without it, at most 50; 1 shows the moment that tells most. Of several
                               clips 5 without it, and at most as many as fit into 1600 px
   --size <px>                 of each moment, 320 without it, from 100 to 1000
+  --picture                   the picture that it is made after, picture.png in its folder, and the drawing beside it,
+                              large, and in how many of 100 places they look the same
   --joints                    names every joint, and adds a ruler in the units of the drawing
   --left                      facing left
 
@@ -64,13 +66,15 @@ pub struct Order<'a> {
     pub to: Option<f64>,
     joints: bool,
     left: bool,
+    /// Only the picture that it is made after, and the drawing.
+    picture: bool,
 }
 
 impl<'a> Order<'a> {
     pub fn read(words: &[&'a str]) -> Result<Order<'a>, String> {
         let (mut folder, mut out, mut clips) = (None, None, vec![]);
-        let (mut moments, mut size) = (None, USUAL_SIZE);
-        let (mut joints, mut left) = (false, false);
+        let (mut moments, mut size) = (None, None);
+        let (mut joints, mut left, mut picture) = (false, false, false);
         let (mut from, mut to) = (None, None);
         let mut words = words.iter().copied();
         while let Some(word) = words.next() {
@@ -98,11 +102,12 @@ impl<'a> Order<'a> {
                     }
                 }
                 "--moments" => moments = Some(number(value()?, 1, MOST_MOMENTS)?),
-                "--size" => size = number(value()?, 100, 1000)?,
+                "--size" => size = Some(number(value()?, 100, 1000)?),
                 "--from" => from = Some(second(value()?)?),
                 "--to" => to = Some(second(value()?)?),
                 "--joints" => joints = true,
                 "--left" => left = true,
+                "--picture" => picture = true,
                 _ if word.starts_with('-') => return Err(format!("look does not know {word}")),
                 _ if folder.is_some() => return Err("look takes one folder at a time".into()),
                 _ => folder = Some(Path::new(word)),
@@ -112,8 +117,14 @@ impl<'a> Order<'a> {
             return Err("the picture after -o has to end in .png".into());
         }
         let folder = folder.ok_or("look needs the folder of a character, or a film")?;
+        // Two of them are as wide as a sheet may be.
+        let size = size.unwrap_or(if picture { WIDEST / 2 } else { USUAL_SIZE });
+        if picture && (left || !clips.is_empty()) {
+            return Err("--picture shows the drawing as it is, without --clip and --left".into());
+        }
         if film::is_film(folder) {
             let others = [
+                ("--picture", picture),
                 ("--clip", !clips.is_empty()),
                 ("--joints", joints),
                 ("--left", left),
@@ -156,6 +167,7 @@ impl<'a> Order<'a> {
             to,
             joints,
             left,
+            picture,
         })
     }
 }
@@ -198,7 +210,13 @@ pub fn look(c: &Character, origin: [f64; 2], order: &Order) -> Result<Seen, Stri
     if order.clips.is_empty() {
         // The drawing itself always faces right.
         if !order.left {
-            let pose = c.drawn();
+            let mut pose = c.drawn();
+            // Its face as it stands. What only a clip brings into view is not in the picture either.
+            if order.picture {
+                let idle = c.clip("idle").expect("looked up when the file was read");
+                let standing = c.pose(idle, 0.0);
+                (pose.shown, pose.face) = (standing.shown, standing.face);
+            }
             shots.push(Shot {
                 title: "as drawn".into(),
                 frame: c.frame(&pose, None),
@@ -207,14 +225,39 @@ pub fn look(c: &Character, origin: [f64; 2], order: &Order) -> Result<Seen, Stri
                 air: false,
             });
         }
-        for clip in 0..c.clips.len() {
+        for clip in (0..c.clips.len()).filter(|_| !order.picture) {
             play(c, clip, &[telling(c, clip)], order.left, &mut shots);
         }
     }
-    room(shots.len(), order.size)?;
+    let figure = match order.clips.is_empty() && !order.left {
+        true => beside::figure(order.folder).transpose(),
+        false => Ok(None),
+    };
+    let figure = match figure {
+        Ok(None) if order.picture => {
+            return Err(format!(
+                "there is no {} in the folder of the character",
+                bonekit_core::PICTURE
+            ));
+        }
+        Err(e) if order.picture => return Err(e),
+        figure => figure.ok().flatten(),
+    };
+    room(shots.len() + usize::from(figure.is_some()), order.size)?;
+    let mut words = words(c, origin, order, &shots);
+    if let Some(figure) = &figure {
+        let (frame, bounds) = alone(c, &shots[0]);
+        let same = figure.likeness(c, &frame, bounds);
+        let _ = writeln!(
+            words,
+            "{} and the drawing look the same in {same} of 100 places",
+            bonekit_core::PICTURE
+        );
+    }
+    let sheet = || encode(&sheet(c, origin, order, &shots, figure.as_ref()));
     Ok(Seen {
-        words: words(c, origin, order, &shots),
-        png: order.out.map(|_| encode(&sheet(c, origin, order, &shots))),
+        words,
+        png: order.out.map(|_| sheet()),
     })
 }
 
@@ -227,6 +270,22 @@ fn room(moments: usize, size: usize) -> Result<(), String> {
         )),
         false => Ok(()),
     }
+}
+
+/// A frame without the shadow, and the corners of what it shows.
+fn alone(c: &Character, shot: &Shot) -> (Frame, [[f32; 2]; 2]) {
+    let (mut frame, shadow) = (c.frame(&shot.pose, None), c.shadow.points.len() as u32);
+    for i in frame.indices.iter_mut().filter(|i| **i < shadow) {
+        *i = 0;
+    }
+    let mut bounds = [[f32::MAX; 2], [f32::MIN; 2]];
+    for (_, at) in points(&frame).filter(|(i, _)| *i >= shadow as usize) {
+        for (n, v) in at.into_iter().enumerate() {
+            bounds[0][n] = bounds[0][n].min(v);
+            bounds[1][n] = bounds[1][n].max(v);
+        }
+    }
+    (frame, bounds)
 }
 
 /// The second that shows best what a clip is about: where a strike hits, where a fall ends.
@@ -337,8 +396,16 @@ fn joints(c: &Character, shot: &Shot) -> Vec<Vec2> {
     placed.iter().map(|m| m.translation()).collect()
 }
 
-fn sheet(c: &Character, origin: [f64; 2], order: &Order, shots: &[Shot]) -> Canvas {
+fn sheet(
+    c: &Character,
+    origin: [f64; 2],
+    order: &Order,
+    shots: &[Shot],
+    figure: Option<&beside::Figure>,
+) -> Canvas {
     let size = order.size;
+    // The picture comes first.
+    let more = usize::from(figure.is_some());
     // Of several clips each has its row, and is as large as it would be alone.
     let row = if order.clips.len() > 1 {
         order.moments
@@ -346,7 +413,7 @@ fn sheet(c: &Character, origin: [f64; 2], order: &Order, shots: &[Shot]) -> Canv
         shots.len()
     };
     let [columns, rows] = match order.clips.len() {
-        0 | 1 => grid(shots.len(), size),
+        0 | 1 => grid(shots.len() + more, size),
         clips => [row, clips],
     };
     let mut out = Canvas::new([size * columns, size * rows], PAPER);
@@ -354,8 +421,15 @@ fn sheet(c: &Character, origin: [f64; 2], order: &Order, shots: &[Shot]) -> Canv
         .chunks(row)
         .map(|shots| fit(shots, size, order.left))
         .collect();
+    if let Some(figure) = figure {
+        let (_, bounds) = alone(c, &shots[0]);
+        let mut one = figure.beside(size, bounds, views[0]);
+        letters::write(&mut one, [8, 8], "the picture", 2);
+        out.put(&one, [0, 0]);
+    }
     for (i, shot) in shots.iter().enumerate() {
         let view = views[i / row];
+        let i = i + more;
         let mut one = Canvas::new([size; 2], PAPER);
         if order.joints {
             ruler(&mut one, origin, view);

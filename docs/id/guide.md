@@ -22,13 +22,13 @@ Ini langkah untuk karakter game. Karakter yang hanya berdiri dan memainkan klip,
 
 ## Maskot
 
-Maskot berdiri di suatu tempat dan memainkan klip: ia diam sambil bernapas, lalu melambai, bersorak, mengangguk, berbicara, atau melakukan apa pun yang Anda beri nama. Ia tidak berjalan, melompat, atau bertarung, dan tidak punya badan untuk fisika. Gunanya untuk halaman web, aplikasi, menu game, atau merek. Cara membuatnya:
+Maskot berdiri atau melayang di suatu tempat dan memainkan klip. Ia diam sambil bernapas, dan punya klip yang Anda berikan. Ia tidak berjalan, melompat, atau bertarung, dan tidak punya badan untuk fisika. Gunanya untuk halaman web, aplikasi, menu game, atau merek. Cara membuatnya:
 
 ```sh
 bonekit new pip --mascot
 ```
 
-Hasilnya seekor lobak kecil dengan wajah, empat gerakan, dan daun yang berayun. Satu baris di `character.toml` menjadikannya maskot. Tanpa baris itu, karakternya adalah karakter game:
+Hasilnya seekor lobak kecil dengan wajah, daun yang berayun, dan empat gerakan: wave, cheer, nod, dan talk. Gerakan itu milik lobaknya, yang punya dua lengan. **Karakter lain mendapat klip lain**, menurut apa yang dimilikinya dan siapa dia: yang tanpa lengan tidak melambai, dan yang melayang tidak berdiri. Hapus yang tidak cocok, lihat [Gerakan yang cocok](#gerakan-yang-cocok). Bila ada gambar maskotnya, mulailah dengan [gambar itu](#mengikuti-gambar) dan bukan dengan lobaknya. Satu baris di `character.toml` menjadikannya maskot. Tanpa baris itu, karakternya adalah karakter game:
 
 ```toml
 [character]
@@ -85,6 +85,77 @@ Gambar, sendi, bagian, wajah, rantai, dan efek sama dengan karakter lain. Yang b
 **Di [editor](#editor)** daftar di kiri menampilkan apa yang dimiliki maskot: *Standing*, berisi gerak diamnya, dan *Clips*, berisi klip miliknya sendiri. Semua yang khusus game tidak ada: bergerak selagi klip berjalan, area pukulan, dan kotak yang menyentuh dinding. Kolom di layar awal menanyakan apakah karakternya untuk game atau maskot.
 
 Maskot tidak mengikuti pointer, menanggapi klik, atau memilih klip berikutnya dengan sendirinya. Itu pekerjaan halaman atau game Anda, dengan `play()`.
+
+## Mengikuti gambar
+
+Orang yang memberi gambar sebuah karakter ingin mendapat karakter itu kembali. Gambarnya lalu menentukan semua yang terlihat: perbandingan ukuran, pose, sisi yang terlihat, warna, garis, dan seberapa banyak rinciannya. Gambar itu didahulukan dari gaya di panduan ini. Tidak ada yang ditambahkan bila tidak ada di gambar: tidak ada lengan, tangan, atau kaki, tidak ada motif, anting kedua, atau mata yang lebih besar. Bila kata-katanya meminta sesuatu yang lain dari isi gambar, kata-katanya yang berlaku.
+
+**Mulai sebagai gambar itu.** Menggambar ulang dengan tangan selalu bergeser dari gambar aslinya. Karena itu maskot bisa dimulai sebagai gambarnya sendiri, dijiplak menjadi bidang-bidang warna:
+
+```sh
+bonekit new pip --mascot --picture queen.png
+```
+
+Hasilnya `drawing.svg` dengan seluruh gambar di satu bagian, `figure`, sebuah `character.toml` dengan dua tulang dan tanpa klip, dan gambarnya disimpan sebagai `picture.png` di sampingnya. Ini berlaku untuk tokoh dengan warna rata di atas latar polos atau tembus pandang, seperti stiker, logo, atau kartun. Foto, lukisan, dan latar yang tidak polos ditolak; lihat [Menggambar dengan tangan](#menggambar-dengan-tangan). Yang dibaca adalah PNG.
+
+**Sandingkan keduanya** setiap kali gambarnya berubah. Perintah ini menaruh gambar asli dan hasilnya berdampingan, besar, dan menyebut di berapa dari 100 tempat keduanya tampak sama:
+
+```sh
+bonekit look pip --picture -o both.png
+bonekit look pip --picture --joints -o both.png    # dengan penggaris dalam satuan gambar
+```
+
+Tepat sesudah `bonekit new` angkanya sekitar 90. Hasilnya ditampilkan dengan wajah dari `[idle]`. Pemotongan tidak boleh menurunkannya lebih dari beberapa angka: bila turun jauh, ada potongan yang hilang. Lalu sebutkan sendiri apa yang berbeda, dari kepala ke bawah, dan perbaiki. Angka itu tidak melihat wajah yang raut mukanya lain; Anda melihatnya.
+
+### Memotongnya menjadi bagian
+
+Sebutkan dulu apa yang bisa bergerak sendiri pada karakter ini, baru beri nama bagiannya. Biasanya: kepala dengan semua yang ada di atasnya, yang menggantung atau terbang (helai rambut, tepi gaun, lengan baju, telinga, ekor, anting), dan sisanya sebagai batang tubuh. Tiga sampai delapan bagian sudah cukup. Yang berayun sebagai satu benda tidak perlu dipotong: satu bagian menekuk di sepanjang beberapa tulang.
+
+Sebuah bagian adalah gambar yang sama, dilihat lewat jendela. Garis-garisnya tidak disalin dan tidak perlu dibaca:
+
+```svg
+<clipPath id="lock_c"><path d="M480 250 L700 180 L700 420 L470 400 Z"/></clipPath>
+<g id="lock"><g clip-path="url(#lock_c)"><use href="#picture"/></g></g>
+```
+
+Bidang utuh juga bisa masuk ke sebuah bagian, `<use href="#t17"/>`, menurut daftar di awal file.
+
+- **Setiap tempat pada tokohnya ada di satu jendela**, dan dua jendela hanya bertumpuk di sendinya, 10 sampai 20 satuan, di sisi bagian yang digambar lebih dulu. Gambar jendelanya longgar di atas latar, dan teliti hanya di tempat ia memotong tokohnya.
+- **Potong di tempat yang tidak terlihat**: sepanjang garis gelap, atau lewat satu warna rata. Jendela bagian yang terletak di atas mengikuti sisi luar garis gelapnya sendiri, supaya garisnya ikut bergerak.
+- **Yang tersingkap oleh bagian yang bergerak** tidak boleh berupa lubang, dan tidak boleh berupa benda yang sama untuk kedua kalinya. Keluarkan bagian yang bergerak dari jendela bagian di bawahnya, dan taruh bidang rata dengan warna yang semestinya di bawah potongan itu, sebelum `<use>`: `<path d="..." fill="#1A0B0F"/>`.
+- **Sendi** terletak di tempat bagian itu melekat: helai rambut di kepala, lengan baju di bahu, kepala di leher. Tulang sehelai rambut mengikuti garis tengahnya seperti yang tergambar; untuk ini ia tidak perlu lurus. Tekukan 5 sampai 15 derajat per tulang terlihat wajar. Helai yang tergambar melengkung tidak bisa ditekuk jauh.
+- Celah tempat latar terlihat, seperti di antara lengan dan badan, menjadi bidang berwarna latar bila seluruhnya ada di dalam tokohnya. Hilangkan: hapus barisnya dari kelompok `picture`.
+- Keluarkan `figure` dari `[parts]` dan dari gambarnya bila setiap tempat sudah punya bagian.
+
+### Wajahnya
+
+Orang mengenali karakter dari wajahnya, jadi di sinilah ketelitian paling dibutuhkan. Untuk berkedip dan berbicara, mata dan mulut harus menjadi bagian sendiri, lihat `[eyes]` dan `[face_parts]` di [isi character.toml](#isi-charactertoml).
+
+- **Tutup** setiap mata di gambar dengan bidang rata berwarna kulit, di bagian kepala, sesudah `<use>`. Biarkan yang termasuk bulu mata, alis, atau rambut di atasnya.
+- **Ambil matanya dari gambar**, bukan dari bayangan Anda tentang mata. Bidangnya sendiri di daftar pada awal file adalah gambar yang terbaik: `<g id="eye_near"><use href="#t31"/></g>`. Bila bidang jiplakannya bergerigi, gambar satu garis di sepanjangnya: sudut, kemiringan, lebar, dan tinggi yang sama. Mata yang runcing atau miring tidak boleh menjadi bulat.
+- **Warnanya tetap.** Mata gelap dengan bagian tengah merah punya bidang gelap sebagai `eye`, yang ditulis pertama dan menjadi topengnya, bidang merah sebagai `iris`, dan `pupil`, `glint`, dan `brow` sekecil atau setenang di gambar, bila perlu sampai bidang dengan `opacity="0"`. Kelopaknya berwarna kulit.
+- **Mulut** yang terlihat di gambar adalah `mouth` bila terbuka dan `smile` bila tertutup, di atas tambalan dengan cara yang sama. `[idle]` membuatnya tetap terlihat: `mouth = 1.0` untuk mulut yang terbuka.
+
+Lalu lihat wajahnya besar di samping gambarnya, dengan `--size 1000`. Bila terlihat seperti orang lain, kembali ke wajah jiplakan dan biarkan ia berakting tanpa kelopak: kepala, rambut, dan badan juga bisa menghidupkan maskot.
+
+### Gerakan yang cocok
+
+Tidak ada daftar klip yang dimiliki semua maskot. Pilih tiga sampai lima menurut apa yang dimiliki karakter ini dan siapa dia, dan beri nama sehingga pembuat halamannya tahu kapan memainkannya:
+
+| Yang dimilikinya | Yang cocok |
+|---|---|
+| lengan dan tangan yang terlihat | melambai, menunjuk, bertepuk, bersorak dengan lengan ke atas |
+| tanpa lengan, atau lengan yang tidak terlihat jelas | menyapa dengan membungkuk atau memiringkan kepala, melompat kecil, berayun, berputar dengan `"root.scale"`, mengangguk, menggeleng. Jangan pernah melambai dengan lengan karangan |
+| lengan baju, sayap, telinga, atau ekor | melakukan yang biasanya dilakukan lengan: terangkat, mengepak, membentang, sejauh yang tergambar |
+| tanpa kaki, atau melayang | `[idle]` menahannya di udara: `"body.pos" = { base = [0, -30], sin = [[[0, 10], 2, 0.0]] }`. Ia naik, turun, meluncur, dan menukik, dan tidak pernah memipih di tanah |
+| mulut yang terbuka | berbicara, tertawa |
+| rambut panjang, jubah, rok | mengikuti setiap gerakan sedikit terlambat, sebagai `[chains]`, dan berkibar di `[idle]` bila ada angin di gambarnya |
+
+### Menggambar dengan tangan
+
+Bila gambarnya tidak bisa dijiplak, mulai dengan `bonekit new pip --mascot`, taruh gambarnya di folder itu sebagai `picture.png`, dan baca tempat-tempatnya sebelum menggambar: tinggi kepala dibandingkan seluruhnya, tempat yang terlebar, letak dagu, pinggang, dan tepi gaun, kemiringan badan, letak dan ukuran mata. Gambar siluetnya saja, bandingkan dengan `--picture`, dan lanjutkan hanya bila garis luarnya benar. Lalu warna, lalu garis, lalu rincian, dan bandingkan sesudah masing-masing. Dari foto atau sketsa kasar, pertahankan perbandingan ukuran, warna, dan ciri yang membuatnya dikenali.
+
+Di akhir, katakan kepada orangnya apa yang masih berbeda dari gambarnya.
 
 ## Isi folder
 
@@ -223,7 +294,7 @@ bonekit look jump.mp4 --from 0.3 --to 0.7 --moments 12 -o middle.png    # bagian
 
 ### Dengan agent AI
 
-Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat cara kerja, gaya gambar karakter contoh, dan enam topik untuk dicari: `drawing`, `data`, `movement`, `game`, dan `mascot`, yaitu bagian dari panduan ini dalam bahasa Inggris, serta `example`, kedua file milik Jalak. `bonekit look examples -o examples.png` menulis gambar lima karakter jadi, supaya ia melihat hasil yang diharapkan.
+Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat cara kerja, gaya gambar karakter contoh, dan tujuh topik untuk dicari: `drawing`, `data`, `movement`, `game`, `mascot`, dan `picture`, yaitu bagian dari panduan ini dalam bahasa Inggris, serta `example`, kedua file milik Jalak. `bonekit look examples -o examples.png` menulis gambar lima karakter jadi, supaya ia melihat hasil yang diharapkan.
 
 `bonekit new` menaruh `AGENTS.md` di folder baru. Kebanyakan agent membaca file bernama itu dengan sendirinya, dan beberapa barisnya mengarahkan mereka ke panduan. Di folder maskot tertulis juga bahwa ia maskot. Build tidak membacanya; hapus saja bila tidak perlu.
 

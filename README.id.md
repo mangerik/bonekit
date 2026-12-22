@@ -161,7 +161,7 @@ Agent bisa menggambar karakter dan membuat gerakannya. Semua yang perlu ia ketah
 
 | Agent menjalankan | dan mendapat |
 |---|---|
-| `bonekit guide` | Cara membuat karakter yang bagus, langkah demi langkah. Rinciannya ada di `bonekit guide drawing` dan empat topik lain. Isinya berbahasa Inggris |
+| `bonekit guide` | Cara membuat karakter yang bagus, langkah demi langkah. Rinciannya ada di `bonekit guide drawing` dan enam topik lain. Isinya berbahasa Inggris |
 | `bonekit check hero` | Setiap kesalahan dengan file, baris, dan apa yang benar, serta petunjuk tentang kelalaian. Dengan `--json` sebagai satu objek |
 | `bonekit look hero -o hero.png` | Setiap gerakan sebagai gambar, dan isinya dengan kata-kata |
 | `bonekit look hero --clip walk,run -o moves.png` | Sampai empat gerakan saat demi saat di satu lembar, dan petunjuk `check` yang masih tersisa |

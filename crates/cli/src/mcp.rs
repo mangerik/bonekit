@@ -333,9 +333,19 @@ impl Server {
             folder: String,
             #[serde(default)]
             mascot: bool,
+            picture: Option<String>,
         }
         let ask: Ask = read(given)?;
         let folder = self.inside(&ask.folder)?;
+        if let Some(picture) = ask.picture {
+            if !ask.mascot {
+                return Err("picture is for a mascot, so mascot has to be true".into());
+            }
+            return Ok(said(
+                &crate::from_picture(&folder, &self.inside(&picture)?)?,
+                false,
+            ));
+        }
         bonekit_core::make_folder(&folder, ask.mascot)?;
         Ok(said(
             &format!(
@@ -381,6 +391,8 @@ impl Server {
             joints: bool,
             #[serde(default)]
             left: bool,
+            #[serde(default)]
+            picture: bool,
         }
         let ask: Ask = read(given)?;
         if guide::are_examples(Path::new(&ask.folder)) {
@@ -413,6 +425,7 @@ impl Server {
         }
         words.extend(ask.joints.then_some("--joints"));
         words.extend(ask.left.then_some("--left"));
+        words.extend(ask.picture.then_some("--picture"));
         let order = Order::read(&words)?;
         if is_film {
             let seen = film::look(&order)?;
@@ -437,7 +450,7 @@ impl Server {
     /// The folder of a character whose two files lie in the project too, and not behind a link that leads out.
     fn character(&self, folder: &str) -> Result<PathBuf, String> {
         let folder = self.inside(folder)?;
-        for file in ["drawing.svg", "character.toml"] {
+        for file in ["drawing.svg", "character.toml", bonekit_core::PICTURE] {
             self.inside(&folder.join(file).to_string_lossy())?;
         }
         Ok(folder)
@@ -553,10 +566,11 @@ fn tools() -> Value {
         ),
         tool(
             "new",
-            "Makes a folder with a small character on two legs that already has every movement of a game, or with mascot: a small mascot that stands, waves, cheers, nods and talks. Never changes a folder that exists.",
+            "Makes a folder with a small character on two legs that already has every movement of a game, or with mascot: a small mascot that stands, waves, cheers, nods and talks, or that is the picture you name. Never changes a folder that exists.",
             json!({
                 "folder": folder,
                 "mascot": { "type": "boolean", "description": "For a mascot, as for a web page or a brand: it stands and plays clips by name, and does not walk, jump or fight" },
+                "picture": { "type": "string", "description": "With mascot: a PNG of the project that shows the character. The mascot then begins as this picture, traced into shapes, and not as the small figure" },
             }),
             &["folder"],
             json!({ "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }),
@@ -580,6 +594,7 @@ fn tools() -> Value {
                 "to": { "type": "number", "minimum": 0, "description": "Second at which they end, at most 10 later" },
                 "joints": { "type": "boolean", "description": "Names every joint, adds a ruler in the units of the drawing, and gives the places as numbers" },
                 "left": { "type": "boolean", "description": "Facing left" },
+                "picture": { "type": "boolean", "description": "Only the picture that the character is made after, picture.png in its folder, and the drawing beside it, large, with how much they look the same. Goes with joints and size" },
             }),
             &["folder"],
             reads,

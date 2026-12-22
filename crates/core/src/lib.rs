@@ -10,6 +10,7 @@ mod new;
 mod problem;
 mod rig;
 mod svg;
+mod trace;
 
 use std::path::Path;
 
@@ -17,10 +18,11 @@ use problem::{Log, Source};
 use toml::de::DeTable;
 
 pub use clips::is_reserved;
-pub use new::{MASCOT, TEMPLATE, make_folder};
+pub use new::{MASCOT, PICTURE, TEMPLATE, make_folder, make_from_picture};
 pub use problem::{About, Problem};
 pub use rig::PartOnBones;
 pub use svg::Count;
+pub use trace::{MOST_PIXELS, Pixels, figure, looks_alike};
 
 /// A finished character file and what went into it.
 pub struct Character {

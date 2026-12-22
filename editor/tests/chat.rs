@@ -545,6 +545,83 @@ fn makes_a_mascot_from_words() {
     let _ = std::fs::remove_dir_all(home.parent().unwrap());
 }
 
+/// A mascot asked for with a picture begins as this picture, and not as the turnip with its four gestures.
+#[test]
+fn makes_a_mascot_from_a_picture() {
+    let top = copy_of("_mascot", "chat-mascot-picture");
+    let home = top.parent().unwrap().join("characters");
+    std::fs::create_dir_all(&home).unwrap();
+    let [ball, stripes] = ["ball.png", "stripes.jpg"].map(|f| home.parent().unwrap().join(f));
+    image::RgbImage::from_fn(300, 300, |x, y| {
+        let from = (f64::from(x) - 150.0).hypot(f64::from(y) - 150.0);
+        image::Rgb(match () {
+            () if from < 90.0 => [40, 120, 220],
+            () if from < 104.0 => [20, 20, 40],
+            () => [250, 250, 250],
+        })
+    })
+    .save(&ball)
+    .unwrap();
+    image::RgbImage::from_fn(300, 300, |x, y| {
+        image::Rgb([(x % 256) as u8, (y % 256) as u8, 90])
+    })
+    .save(&stripes)
+    .unwrap();
+    for (name, file) in [("ball", &ball), ("stripes", &stripes)] {
+        let mut window = Window::open(Some(home.clone()));
+        window
+            .harness
+            .state_mut()
+            .look_for_agents_in(programs(&home, &["claude-agent-acp", "bonekit"]));
+        window.run(3);
+        window.settle();
+        window.press("A mascot");
+        window.run(2);
+        for (field, text) in [
+            ("Who is it?", "hello, this one"),
+            ("Name of the character", name),
+        ] {
+            window.harness.get_by_label(field).click();
+            window.run(2);
+            window.harness.event(Event::Text(text.into()));
+            window.run(2);
+        }
+        drop_files(&mut window, &[file]);
+        let file = file.file_name().unwrap().to_string_lossy();
+        wait_for(&mut window, &format!("{file}, Picture, 300 x 300"));
+        window.press("Make it");
+        // Only the first time it says what goes to the maker of the agent.
+        if said(&window, "Go on") {
+            window.press("Go on");
+        }
+        wait_for(&mut window, "Yes.");
+        let folder = home.join(name);
+        let heard = heard(&folder);
+        let mut prompts = heard.iter().filter(|m| m["method"] == "session/prompt");
+        let text = &prompts.next_back().unwrap()["params"]["prompt"][0]["text"];
+        let text = text.as_str().unwrap();
+        let data = std::fs::read_to_string(folder.join("character.toml")).unwrap();
+        // The picture lies beside it as PNG, also when it came as something else.
+        let kept = std::fs::read(folder.join("picture.png")).unwrap();
+        assert!(kept.starts_with(b"\x89PNG"));
+        if name == "ball" {
+            assert!(
+                text.contains("begins as the picture of the person itself"),
+                "{text}"
+            );
+            assert!(!data.contains("[clip") && data.contains("figure = "));
+            window.picture("chat-made-from-picture");
+        } else {
+            assert!(
+                text.contains("It has to be drawn by hand (the picture cannot be traced: "),
+                "{text}"
+            );
+            assert!(data.contains("[clip.wave]"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(home.parent().unwrap());
+}
+
 /// A folder of characters with these programs beside it, and a window that shows it.
 fn start(test: &str, ids: &[&str], names: &[&str]) -> (Window, PathBuf) {
     let top = copy_of("kirana", test);
@@ -1938,6 +2015,28 @@ fn the_title_has_its_line_in_a_narrow_panel() {
         assert_eq!(cost.top() > sign.center().y, below, "{cost:?} {sign:?}");
         window.press("Take back");
     }
+    gone(&folder);
+}
+
+/// Between the drawing and character.toml nothing fits together, and that is no alarm while the agent is at it.
+#[test]
+fn a_half_written_character_is_a_mistake_only_when_the_agent_has_finished() {
+    let folder = copy_of("kirana", "chat-half-written");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    tell(&mut window, "Do it");
+    wait_for(&mut window, "Allow this change?");
+    let half = data(&folder).replacen("[parts]\n", "[parts]\nwing = { bone = \"wing\" }\n", 1);
+    std::fs::write(folder.join("character.toml"), half).unwrap();
+    let wrong = |app: &bonekit_editor::App| !app.document().unwrap().problems.is_empty();
+    wait_until(&mut window, wrong);
+    window.run(3);
+    let quiet = "The agent is still writing. The last good result is shown";
+    assert!(said(&window, quiet) && !said(&window, "2 mistakes"));
+    window.picture("chat-half-written");
+    window.press("Refuse");
+    wait_until(&mut window, |app| !app.agent_works());
+    window.run(3);
+    assert!(!said(&window, quiet) && said(&window, "2 mistakes"));
     gone(&folder);
 }
 

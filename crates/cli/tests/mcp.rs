@@ -333,6 +333,7 @@ fn a_character_is_made_with_the_five_tools_alone() {
             Some("game"),
             Some("example"),
             Some("mascot"),
+            Some("picture"),
         ] {
             let arguments = topic.map_or(json!({}), |t| json!({ "topic": t }));
             let words: Vec<&str> = ["guide"].into_iter().chain(topic).collect();
@@ -348,6 +349,34 @@ fn a_character_is_made_with_the_five_tools_alone() {
         assert!(talk.call("new", json!({ "folder": pip, "mascot": true })).0);
         let data = std::fs::read_to_string(project.join(&pip).join("character.toml")).unwrap();
         assert!(data.contains("kind = \"mascot\""));
+        // A mascot that begins as a picture of the project, and the two side by side.
+        let after = folder.replace("hero", "after");
+        let picture = "picture-of-pip.png";
+        bonekit(
+            &project,
+            &[
+                "look",
+                &pip,
+                "--clip",
+                "idle",
+                "--moments",
+                "1",
+                "-o",
+                picture,
+            ],
+        );
+        let given = |name: &str| json!({ "folder": after, "mascot": true, "picture": name });
+        assert!(!talk.call("new", given("../outside.png")).0);
+        let (ok, text, _) = talk.call("new", given(picture));
+        assert!(ok, "{text}");
+        let (ok, text, result) = talk.call("look", json!({ "folder": after, "picture": true }));
+        assert!(ok && text.contains("look the same in"), "{text}");
+        assert_eq!(result["content"][1]["type"], "image");
+        assert!(
+            !talk
+                .call("look", json!({ "folder": folder, "picture": true }))
+                .0
+        );
 
         let (ok, text, result) = talk.call("check", json!({ "folder": folder }));
         assert!(ok);

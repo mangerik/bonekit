@@ -1,3 +1,4 @@
+mod beside;
 mod bytes;
 mod film;
 mod guide;
@@ -30,6 +31,7 @@ Turns a character folder (drawing.svg and character.toml) into one character fil
       --clip <name>[,<name>...]            this clip instead, moment by moment from beginning to end, or up to 4
       --moments <number>                   of the clip, 8 without it; 1 shows the moment that tells most
       --size <px>                          of each moment, 320 without it, at most 1000
+      --picture                            the picture that it is made after, and the drawing beside it, large
       --joints                             names every joint, and adds a ruler in the units of the drawing
       --left                               facing left
   bonekit look <film> [-o <picture.png>]   paints moments of an .mp4 or .mov film with their seconds, so that an agent
@@ -37,8 +39,9 @@ Turns a character folder (drawing.svg and character.toml) into one character fil
       --from <second>  --to <second>       this part of the film, at most 10 s
   bonekit new <folder>                     makes a folder with a small character to start from
       --mascot                             a mascot, which stands and plays clips such as a wave, and not one for a game
+      --picture <file.png>                 with --mascot: begins as this picture, traced, with no clips yet
   bonekit guide [<topic>]                  how to make a character that is worth looking at, for agents and for people.
-                                           Topics: drawing, data, movement, example, game, mascot
+                                           Topics: drawing, data, movement, example, game, mascot, picture
   bonekit look examples -o <picture.png>   five finished characters, to see the finish that is expected
   bonekit mcp [<project folder>]           connects an agent by the Model Context Protocol. bonekit mcp --help says how
   bonekit watch <folder>... [-o <place>]   builds, and builds again whenever a drawing or its data changes
@@ -67,6 +70,22 @@ fn main() -> ExitCode {
         ["new", folder] if are_folders(&[folder]) => new(Path::new(folder), false),
         ["new", folder, "--mascot"] | ["new", "--mascot", folder] if are_folders(&[folder]) => {
             new(Path::new(folder), true)
+        }
+        ["new", folder, "--mascot", "--picture", picture]
+        | ["new", "--mascot", "--picture", picture, folder]
+        | ["new", folder, "--picture", picture, "--mascot"]
+            if are_folders(&[folder, picture]) =>
+        {
+            match from_picture(Path::new(folder), Path::new(picture)) {
+                Ok(text) => {
+                    println!("{text}");
+                    ExitCode::SUCCESS
+                }
+                Err(text) => {
+                    eprintln!("error: {text}");
+                    ExitCode::FAILURE
+                }
+            }
         }
         ["check", ref folders @ ..] if are_folders(folders) => each(folders, check),
         ["look", ref rest @ ..] if rest.iter().any(|w| ["--help", "-h"].contains(w)) => {
@@ -374,6 +393,18 @@ fn new(folder: &Path, mascot: bool) -> ExitCode {
     }
     println!("how a good one is made, for agents and for people: bonekit guide");
     ExitCode::SUCCESS
+}
+
+/// A mascot that begins as the picture. Says what was made.
+fn from_picture(folder: &Path, picture: &Path) -> Result<String, String> {
+    let named = |e: String| format!("{}: {e}", picture.display());
+    let bytes = std::fs::read(picture).map_err(|e| named(e.to_string()))?;
+    let read = beside::read(&bytes).map_err(named)?;
+    let shapes = bonekit_core::make_from_picture(folder, &read.pixels(), &bytes)?;
+    let place = folder.display();
+    Ok(format!(
+        "made {place}: drawing.svg is the picture in {shapes} shapes, still in one part, and character.toml has no clips yet.\nnext: bonekit guide picture, which says how it is cut into parts that move"
+    ))
 }
 
 /// Never ends by itself. A mistake is reported and the last good file stays.

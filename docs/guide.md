@@ -22,13 +22,13 @@ These are the steps for a character of a game. One that only stands and plays cl
 
 ## A mascot
 
-A mascot stands somewhere and plays clips: it idles, and it waves, cheers, nods, talks, or does whatever you name. It does not walk, jump or fight, and it has no body for physics. It is made for a web page, an app, the menu of a game or a brand. Make one with:
+A mascot stands or floats somewhere and plays clips. It idles, and it has the clips that you give it. It does not walk, jump or fight, and it has no body for physics. It is made for a web page, an app, the menu of a game or a brand. Make one with:
 
 ```sh
 bonekit new pip --mascot
 ```
 
-That is a small turnip with a face, four gestures, and leaves that swing. One line in `character.toml` makes it a mascot. Without it a character is one for a game:
+That is a small turnip with a face, leaves that swing, and four gestures: wave, cheer, nod and talk. They belong to the turnip, which has two arms. **Another character gets other clips**, by what it has and who it is: one without arms does not wave, and one that floats does not stand. Remove what does not fit, see [Moves that fit it](#moves-that-fit-it). If there is a picture of the mascot, begin with [the picture](#after-a-picture) and not with the turnip. One line in `character.toml` makes it a mascot. Without it a character is one for a game:
 
 ```toml
 [character]
@@ -85,6 +85,77 @@ Drawing, joints, parts, face, chains and effects are the same as for any other c
 **In the [editor](#the-editor)** the list at the left shows what a mascot has: *Standing*, with its idle, and *Clips*, with its own. Everything that belongs to a game is gone: moving while a clip plays, the hit area and the box that touches walls. The field on the start screen asks whether it is for a game or a mascot.
 
 A mascot does not follow a pointer, react to a click or choose its next clip by itself. Your page or your game does that, with `play()`.
+
+## After a picture
+
+Whoever gives a picture of a character wants to get that character back. The picture then decides everything that can be seen: proportions, pose, the side from which it is seen, colours, lines, and how much detail there is. It comes before the style of this guide. Nothing is added that it does not show: no arms, hands or feet, no pattern, no second earring, no larger eyes. If the words ask for something else than what is in the picture, the words count.
+
+**Begin as the picture.** A drawing by hand after a picture always drifts away from it. So a mascot can begin as the picture itself, traced into flat shapes:
+
+```sh
+bonekit new pip --mascot --picture queen.png
+```
+
+That makes `drawing.svg` with the whole picture in one part, `figure`, a `character.toml` with two bones and no clips, and keeps the picture as `picture.png` beside them. It works for a figure with flat colours on a plain or a see-through background, as in a sticker, a logo or a cartoon. The program refuses photos, painted pictures and a background that is not plain; then see [Drawing it by hand](#drawing-it-by-hand). It reads PNG.
+
+**Hold the two together** after every change of the drawing. This puts the picture and the drawing beside each other, large, and says in how many of 100 places they look the same:
+
+```sh
+bonekit look pip --picture -o both.png
+bonekit look pip --picture --joints -o both.png    # with a ruler in the units of the drawing
+```
+
+Right after `bonekit new` the number is about 90. The drawing shows the face of `[idle]`. Cutting must not lower it by more than a few: what falls below is a cut that lost something. Then name for yourself what differs, from the head down, and change it. The number does not see a face that has another look; you do.
+
+### Cutting it into parts
+
+First say what this character has that can move by itself, and only then name parts. Usually: the head with everything on it, what hangs or flies (strands of hair, the hem, sleeves, ears, a tail, an earring), and the rest as the trunk. Three to eight parts are enough. Something that sways as one piece needs no cut between its pieces: one part bends along several bones.
+
+A part is the same picture, seen through a window. The paths of the picture are not copied, and there is no need to read them:
+
+```svg
+<clipPath id="lock_c"><path d="M480 250 L700 180 L700 420 L470 400 Z"/></clipPath>
+<g id="lock"><g clip-path="url(#lock_c)"><use href="#picture"/></g></g>
+```
+
+Whole shapes can go into a part as well, `<use href="#t17"/>`, by the list at the top of the file.
+
+- **Every place of the figure lies in one window**, and two windows overlap only at the joint, by 10 to 20 units, on the side of the part that is drawn first. Draw the window through the background generously, and exactly only where it cuts through the figure.
+- **Cut where it does not show**: along a dark line, or through one flat colour. The window of a part that lies on top follows the outside of its own dark outline, so that the outline goes with it.
+- **What a moving part uncovers** must not be a hole, and not the same thing a second time. Leave the moving part out of the window of the part below, and put a flat shape in the colour that belongs there under the cut, before the `<use>`: `<path d="..." fill="#1A0B0F"/>`.
+- **Joints** lie where the part is attached: a strand at the head, a sleeve at the shoulder, the head at the neck. Bones of a strand follow its middle line, as it is drawn; it need not be straight for that. Bends of 5 to 15 degrees per bone look right. A strand that is drawn curved cannot be bent far.
+- A gap through which the paper is seen, as between an arm and the body, is a shape in the colour of the paper if it lies wholly inside the figure. Leave it out: take its line out of the group `picture`.
+- Take `figure` out of `[parts]` and out of the drawing when every place has its part.
+
+### Its face
+
+People know a character by its face, so this is where most care goes. Blinking and talking need the eyes and the mouth as parts of their own, see `[eyes]` and `[face_parts]` in the data.
+
+- **Cover** each eye of the picture with a flat shape in the colour of the skin, in the head, after its `<use>`. Leave what belongs to the lashes, the brow or the hair above it.
+- **Take the eye from the picture**, not from your idea of an eye. Its own shapes from the list at the top of the file make the best drawing: `<g id="eye_near"><use href="#t31"/></g>`. Where the traced shape is ragged, draw one path along it: the same corners, slant, width and height. An eye that is pointed or slanted must not become round.
+- **Its colours stay.** An eye that is dark with a red middle has the dark shape as `eye`, which comes first and is the mask, the red one as `iris`, and `pupil`, `glint` and `brow` as small or as quiet as in the picture, down to a shape with `opacity="0"`. The lid has the colour of the skin.
+- **The mouth** that the picture shows is `mouth` if it is open and `smile` if it is closed, over a patch in the same way. `[idle]` keeps it in view: `mouth = 1.0` for one that is open.
+
+Then look at the face large beside the picture, with `--size 1000`. If it looks like somebody else, go back to the traced one and let it act without lids: the head, the hair and the body carry a mascot as well.
+
+### Moves that fit it
+
+There is no list of clips that every mascot has. Choose three to five by what this character has and by who it is, and name them so that whoever builds the page knows when to play them:
+
+| It has | What suits it |
+|---|---|
+| arms and hands that can be seen | wave, point, clap, cheer with the arms up |
+| no arms, or none that can be seen clearly | greet by a bow or a tilt of the head, hop, sway, turn with `"root.scale"`, nod, shake the head. Never a wave with an arm that you made up |
+| sleeves, wings, ears or a tail | they do what arms would do: lift, flap, spread, as far as they are drawn |
+| no feet, or it floats | `[idle]` keeps it in the air: `"body.pos" = { base = [0, -30], sin = [[[0, 10], 2, 0.0]] }`. It rises, sinks, glides and swoops, and never squashes on the ground |
+| a mouth that opens | talk, laugh |
+| long hair, a cape, a skirt | they follow every move a little later, as `[chains]`, and wave in `[idle]` if there is wind in the picture |
+
+### Drawing it by hand
+
+If the picture cannot be traced, begin with `bonekit new pip --mascot`, put the picture into the folder as `picture.png`, and read places off it before you draw: the height of the head compared with the whole, the widest place, where chin, waist and hem are, the angle of the body, the place and size of the eyes. Block in the silhouettes alone, compare with `--picture`, and go on only when the outline is right. Then colours, then lines, then details, and compare after each. Of a photo or a rough sketch, keep the proportions, the colours and the marks by which one knows it.
+
+At the end tell the person what still differs from the picture.
 
 ## The program
 
@@ -211,7 +282,7 @@ bonekit look jump.mp4 --from 0.3 --to 0.7 --moments 12 -o middle.png    # the pa
 
 ### With an AI agent
 
-Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, the style of the examples, and six topics to look up: `drawing`, `data`, `movement`, `game` and `mascot`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, so that it sees the finish that is expected.
+Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, the style of the examples, and seven topics to look up: `drawing`, `data`, `movement`, `game`, `mascot` and `picture`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, so that it sees the finish that is expected.
 
 `bonekit new` puts an `AGENTS.md` into the new folder. Most agents read a file of that name by themselves, and its few lines send them to the guide. In the folder of a mascot they also say that it is one. The build does not look at it; delete it if you like.
 

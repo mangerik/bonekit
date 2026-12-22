@@ -15,7 +15,7 @@ use eframe::egui::{
 use crate::acp;
 use crate::agent;
 use crate::agents::OWN;
-use crate::attach::{self, Attached};
+use crate::attach::{self, Attached, Picture};
 use crate::bench::Bench;
 use crate::cast::EXAMPLES;
 use crate::chat::{Chat, Message};
@@ -1260,6 +1260,11 @@ impl App {
                 let name = some(n, "hint");
                 (look::GOOD, name.clone(), format!("{name}{stands}"), MUTED)
             }
+            // Between its two files nothing fits together yet, and that is no mistake of anybody.
+            (_, _, _) if self.tab.chat.busy() => {
+                let name = "The agent is still writing. The last good result is shown".to_string();
+                (MUTED, name.clone(), name, SOFT)
+            }
             (n, _, _) => {
                 let name = some(n, "mistake");
                 (HIT, name.clone(), name, BRIGHT)
@@ -1608,6 +1613,8 @@ impl App {
             .filter(|h| self.tab.hints && !h.is_empty());
         let (list, title, about, color) = match (document.problems.len(), hints) {
             (0, None) => return,
+            // What does not fit together while the agent writes one file after the other is shown when it has finished.
+            (1.., _) if self.tab.chat.busy() => return,
             (0, Some(hints)) => {
                 let about = "none of them stops a build";
                 (hints, "Hints".to_string(), about, SOFT)
@@ -2019,10 +2026,16 @@ impl App {
     }
 
     fn make(&mut self, folder: &Path, message: Message, mascot: bool, ctx: &egui::Context) {
-        if let Err(trouble) = bonekit_core::make_folder(folder, mascot) {
-            self.start.trouble = Some(trouble);
-            return;
-        }
+        // The sheet of a film is the last of the pictures, and no picture of the character.
+        let shown = message.pictures.len() - usize::from(message.film.is_some());
+        let after = message.pictures[..shown].first();
+        let begins = match begin(folder, mascot, after.map(|p| &**p)) {
+            Ok(begins) => begins,
+            Err(trouble) => {
+                self.start.trouble = Some(trouble);
+                return;
+            }
+        };
         self.start.made();
         // What goes along lies in the folder of this chat, so the chat goes to the new character with it.
         let next = self.tab.chat.beside();
@@ -2032,14 +2045,7 @@ impl App {
         self.tab.chat = chat;
         if let Some(document) = &mut self.tab.document {
             let name = &document.name;
-            let view = match mascot {
-                true => format!(
-                    "{name} is new, and a mascot: it stands and plays clips, and has no movement of a game. Its two files are still the small figure of bonekit new --mascot, with the clips wave, cheer, nod and talk. Follow the guide and its topic mascot, and draw what was asked for in its place"
-                ),
-                false => format!(
-                    "{name} is new. Its two files are still the small figure of bonekit new, which has every movement. Follow the guide, and draw what was asked for in its place"
-                ),
-            };
+            let view = format!("{name} is new{begins}");
             let view = Some(view);
             self.tab
                 .chat
@@ -2777,4 +2783,37 @@ impl eframe::App for App {
         self.questions(ui, window);
         self.large(ui, window);
     }
+}
+
+/// Makes the folder of a character that an agent is going to draw, after a picture if there is one. Gives what the agent
+/// has to know about it, which goes on after "... is new".
+fn begin(folder: &Path, mascot: bool, after: Option<&Picture>) -> Result<String, String> {
+    let mut why = String::new();
+    let after = after.map(Picture::png).transpose()?;
+    if let Some((pixels, png)) = after.as_ref().filter(|_| mascot) {
+        let size = [pixels.width(), pixels.height()].map(|n| n as usize);
+        let pixels = bonekit_core::Pixels {
+            size,
+            rgba: pixels.as_raw(),
+        };
+        match bonekit_core::make_from_picture(folder, &pixels, png) {
+            Ok(_) => {
+                return Ok(", and a mascot: it plays clips, and has no movement of a game. It begins as the picture of the person itself, traced into shapes and still in one part, with no clips yet. The picture lies beside it as picture.png, and the mascot has to look like it. Follow the guide and its topics mascot and picture: cut it into the parts that move, and give it the clips that suit this character. If the words ask for something else than the picture shows, the words count".into());
+            }
+            Err(e) => why = format!(" ({e})"),
+        }
+    }
+    bonekit_core::make_folder(folder, mascot)?;
+    let mut about = match mascot {
+        true => ", and a mascot: it stands and plays clips, and has no movement of a game. Its two files are still the small figure of bonekit new --mascot, whose clips wave, cheer, nod and talk are made for its two arms. Follow the guide and its topic mascot, draw what was asked for in its place, and give it the clips that suit it".to_string(),
+        false => ". Its two files are still the small figure of bonekit new, which has every movement. Follow the guide, and draw what was asked for in its place".into(),
+    };
+    if let Some((_, png)) = after {
+        let file = folder.join(bonekit_core::PICTURE);
+        std::fs::write(&file, png).map_err(|e| format!("{}: {e}", file.display()))?;
+        about += &format!(
+            ". The picture of the person lies in the folder as picture.png and decides how the character looks. It has to be drawn by hand{why}: follow the topic picture of the guide too, and hold the two together with look and picture"
+        );
+    }
+    Ok(about)
 }

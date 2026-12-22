@@ -132,6 +132,89 @@ fn a_new_mascot_stands_and_plays_clips() {
     );
 }
 
+/// A picture for tests: a red drop with a dark outline and a white eye, on light paper.
+fn drop_picture(file: &Path) {
+    let size = 200u32;
+    let mut pixels = vec![];
+    for y in 0..size {
+        for x in 0..size {
+            let from = |a: f64, b: f64| (f64::from(x) - a).hypot((f64::from(y) - b) * 0.8);
+            pixels.extend(match () {
+                () if from(80.0, 80.0) < 14.0 => [255u8, 255, 255],
+                () if from(100.0, 100.0) < 60.0 => [214, 40, 50],
+                () if from(100.0, 100.0) < 70.0 => [30, 16, 24],
+                () => [230, 234, 240],
+            });
+        }
+    }
+    let mut encoder = png::Encoder::new(fs::File::create(file).unwrap(), size, size);
+    encoder.set_color(png::ColorType::Rgb);
+    let mut writer = encoder.write_header().unwrap();
+    writer.write_image_data(&pixels).unwrap();
+}
+
+#[test]
+fn a_mascot_begins_as_a_picture() {
+    let place = scratch("after-a-picture");
+    let [file, folder, both] = ["drop.png", "pip", "both.png"].map(|n| place.join(n));
+    drop_picture(&file);
+    let [file, pip, both] = [&file, &folder, &both].map(|p| p.to_str().unwrap());
+    let (ok, text) = bonekit(&["new", pip, "--mascot", "--picture", file]);
+    assert!(ok && text.contains("bonekit guide picture"), "{text}");
+    assert_eq!(
+        fs::read(folder.join("picture.png")).unwrap(),
+        fs::read(file).unwrap()
+    );
+    // No move is given to it that it may not be made for.
+    let data = fs::read_to_string(folder.join("character.toml")).unwrap();
+    assert!(data.contains("kind = \"mascot\"") && !data.contains("[clip"));
+    let pointer = fs::read_to_string(folder.join("AGENTS.md")).unwrap();
+    assert!(pointer.contains("`bonekit guide picture`"));
+
+    let same = |text: &str| -> u32 {
+        let (_, end) = text.split_once("look the same in ").expect(text);
+        end.split(' ').next().unwrap().parse().unwrap()
+    };
+    let (ok, text) = bonekit(&["look", pip, "--picture", "-o", both]);
+    assert!(
+        ok && same(&text) > 95 && text.contains("no mistakes and no hints"),
+        "{text}"
+    );
+    let picture = png::Decoder::new(BufReader::new(fs::File::open(both).unwrap()));
+    let info = picture.read_info().unwrap();
+    assert_eq!((info.info().width, info.info().height), (1600, 800));
+    // It stands on the whole sheet too, and what is drawn otherwise is no longer the same.
+    let drawing = folder.join("drawing.svg");
+    let text = fs::read_to_string(&drawing).unwrap();
+    let blue = text.replace("id=\"t2\" fill=\"#", "id=\"t2\" fill=\"#0000FF\" class=\"");
+    assert_ne!(text, blue);
+    fs::write(&drawing, blue).unwrap();
+    let (ok, text) = bonekit(&["look", pip]);
+    assert!(ok && same(&text) < 40, "{text}");
+
+    // What cannot be done is said, and then nothing is made.
+    let other = place.join("other");
+    let other = other.to_str().unwrap();
+    let toml = folder.join("character.toml");
+    let (ok, text) = bonekit(&[
+        "new",
+        other,
+        "--mascot",
+        "--picture",
+        toml.to_str().unwrap(),
+    ]);
+    assert!(!ok && text.contains("no PNG"), "{text}");
+    assert!(!bonekit(&["new", other, "--picture", file]).0);
+    assert!(!Path::new(other).exists());
+    let (ok, text) = bonekit(&["new", pip, "--mascot", "--picture", file]);
+    assert!(!ok && text.contains("cannot be made"), "{text}");
+    fs::remove_file(folder.join("picture.png")).unwrap();
+    let (ok, text) = bonekit(&["look", pip, "--picture"]);
+    assert!(!ok && text.contains("there is no picture.png"), "{text}");
+    let (ok, text) = bonekit(&["look", pip, "--picture", "--clip", "idle"]);
+    assert!(!ok && text.contains("without --clip"), "{text}");
+}
+
 /// What has no meaning for a mascot is refused where it stands, and what is missing is not asked for.
 #[test]
 fn a_mascot_is_told_what_belongs_to_a_game() {
