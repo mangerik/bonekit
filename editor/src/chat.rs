@@ -272,6 +272,8 @@ pub struct Chat {
     pub looked_at: Vec<String>,
     /// The conversation in view, whose agent was ended in between. The next one takes it up without a word.
     broken_off: Option<String>,
+    /// Drawing and data as the agent last left them, also after a new conversation has begun.
+    left: Option<[String; 2]>,
     /// For a film of a run that was recorded: the seconds to show in place of those that have passed here.
     pub seconds: Option<u64>,
 }
@@ -309,6 +311,7 @@ impl Default for Chat {
             choosing_model: false,
             looked_at: vec![],
             broken_off: None,
+            left: None,
         }
     }
 }
@@ -1330,6 +1333,7 @@ impl Chat {
         }
         if let Some(after) = after {
             let told = changed::tell(&before, &after);
+            self.left = Some(after.clone());
             self.items.push(Item::Changed(Changed {
                 before,
                 after,
@@ -1383,10 +1387,15 @@ impl Chat {
         }
     }
 
-    /// Whether what another program has changed is already on the last card.
-    pub fn tells(&self) -> bool {
+    /// Whether what has changed in the files needs no word as the work of another program: the last card tells it and
+    /// nothing but words came after it, or the files are still as the agent left them.
+    pub fn tells(&self, document: &Document) -> bool {
+        let as_left = |l: &[String; 2]| *l == [&document.text[..], &document.drawing[..]];
+        let mut items = self.items.iter().rev();
+        let last = items.find(|i| !matches!(i, Item::Note { .. }));
         self.busy()
-            || matches!(self.items.iter().rev().find(|i| !matches!(i, Item::Note { .. })), Some(Item::Changed(c)) if c.state != State::Kept)
+            || self.left.as_ref().is_some_and(as_left)
+            || matches!(last, Some(Item::Changed(c)) if c.state != State::Kept)
     }
 }
 

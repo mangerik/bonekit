@@ -22,6 +22,8 @@ use crate::look::{
 };
 
 const HEAD: f32 = 44.0;
+/// Below this the title and the cost do not go beside each other.
+const NARROW: f32 = 320.0;
 /// Beside the chat, and between two things that were said.
 const RIM: f32 = 14.0;
 const GAP: f32 = 14.0;
@@ -87,33 +89,31 @@ fn beginnings(document: &Document) -> Vec<(&'static str, String)> {
             "Add a red scarf to the drawing, with two loose ends that swing when it moves.".into(),
         ),
     ];
-    if c.is_some_and(bonekit_play::Character::is_mascot) {
-        if has("wave") {
-            let says =
-                "Make the wave bigger: the arm goes higher, and the whole body leans into it.";
-            out.push(("A bigger wave", says.into()));
-        }
-    } else {
-        if has("attack") {
-            // The strikes of a chain are attack, attack2, attack3 and so on.
-            let next = (2..).find(|n| !has(&format!("attack{n}"))).unwrap_or(2);
-            let name = match next {
-                2 => "A second attack",
-                3 => "A third attack",
-                _ => "One more attack",
-            };
-            let says = format!(
-                "Add attack{next}, a strike that goes on from the one before it: quick, from the other side, and with its own hit area."
-            );
-            out.push((name, says));
-        }
-        if has("walk") {
-            let says = "Make the walk livelier: longer steps, and a little more bounce.";
-            out.push(("A livelier walk", says.into()));
-        }
+    let mascot = c.is_some_and(bonekit_play::Character::is_mascot);
+    if mascot && has("wave") {
+        let says = "Make the wave bigger: the arm goes higher, and the whole body leans into it.";
+        out.push(("Bigger wave", says.into()));
+    }
+    if !mascot && has("attack") {
+        // The strikes of a chain are attack, attack2, attack3 and so on.
+        let next = (2..).find(|n| !has(&format!("attack{n}"))).unwrap_or(2);
+        let says = format!(
+            "Add attack{next}, a strike that goes on from the one before it: quick, from the other side, and with its own hit area."
+        );
+        out.push(("Next attack", says));
+    }
+    if !mascot && has("walk") {
+        let says = "Make the walk livelier: longer steps, and a little more bounce.";
+        out.push(("Better walk", says.into()));
+    }
+    // Two rows, and none with only one in it.
+    if out.len() == 2 {
+        let says =
+            "Make the colours of the drawing a little warmer, and leave the shapes as they are.";
+        out.push(("Warmer colours", says.into()));
     }
     let says = "Look at every clip and tell me what looks wrong. Do not change anything yet.";
-    out.push(("Look it over", says.into()));
+    out.push(("Review", says.into()));
     out
 }
 
@@ -161,11 +161,18 @@ impl Chat {
                 self.past = (!open).then_some(place);
             }
         }
-        let right = self.costs(ui, place.left_center() - vec2(4.0, 0.0));
-        self.title(
-            ui,
-            Rect::from_x_y_ranges(head.left() + RIM..=right - 10.0, head.y_range()),
-        );
+        let words = head
+            .with_min_x(head.left() + RIM)
+            .with_max_x(place.left() - 4.0);
+        // In a narrow panel the title needs all of the line, so the cost goes below it.
+        if r.width() < NARROW && self.cost.is_some() {
+            let high = vec2(0.0, 8.0);
+            self.costs(ui, words.left_center() + high, Align2::LEFT_CENTER);
+            self.title(ui, words.translate(-high));
+        } else {
+            let cost = self.costs(ui, words.right_center(), Align2::RIGHT_CENTER);
+            self.title(ui, words.with_max_x(cost.left() - 10.0));
+        }
         let low = self.field(ui, r, view, document);
         let thread = r.with_min_y(head.bottom()).with_max_y(low - NEAR);
         let go = self.thread(ui, thread, view, document);
@@ -573,19 +580,19 @@ impl Chat {
         card.top()
     }
 
-    /// What the conversation has cost, left of `right`. Gives where it begins.
-    fn costs(&self, ui: &Ui, right: egui::Pos2) -> f32 {
+    /// What the conversation has cost. Gives where that stands.
+    fn costs(&self, ui: &Ui, at: egui::Pos2, anchor: Align2) -> Rect {
         let Some(cost) = &self.cost else {
-            return right.x;
+            return Rect::from_min_size(at, vec2(0.0, 0.0));
         };
         let p = ui.painter();
         let says = cost.short();
-        let end = look::text(p, right, Align2::RIGHT_CENTER, &says, TEXT, SMALL, MUTED);
+        let end = look::text(p, at, anchor, &says, TEXT, SMALL, MUTED);
         let response = ui.interact(end, ui.scope_id().with("cost"), Sense::hover());
         let says = format!("{}. {}", cost.words(), cost.about());
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &says));
         response.on_hover_text(says);
-        end.left()
+        end
     }
 
     /// What is attached. Pressing it shows it as the agent gets it.
@@ -805,7 +812,7 @@ impl Chat {
                 at_work(ui_, &says, seconds);
             }
             let news = document.news_in_words();
-            if !news.is_empty() && !self.tells() {
+            if !news.is_empty() && !self.tells(document) {
                 ui_.add_space(GAP);
                 told(ui_, &news);
             }

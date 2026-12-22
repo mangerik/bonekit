@@ -86,7 +86,7 @@ pub struct Document {
     origin: Origin,
     /// Of character.toml.
     pub text: String,
-    drawing: String,
+    pub drawing: String,
     pub character: Option<Arc<Finished>>,
     /// Counts the characters that were shown, so others notice a new one.
     pub version: u64,

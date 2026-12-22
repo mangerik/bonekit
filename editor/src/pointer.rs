@@ -54,8 +54,11 @@ impl Side {
     ];
 }
 
-/// The place of a tag that hangs on a pointer, within the window.
-pub fn tag(at: Pos2, wide: f32, side: Side, window: Rect) -> Rect {
+/// The place of a tag that hangs on a pointer, within the window. Over the stage it ends where the stage does, so that it
+/// covers nothing at the right of it. Lower down it gets the room of the timeline, little by little, so that it never jumps.
+pub fn tag(at: Pos2, wide: f32, side: Side, sky: Rect, window: Rect) -> Rect {
+    let below = (at.y - sky.bottom()).max(0.0);
+    let window = window.with_max_x(window.right().min(sky.right() + 8.0 * below));
     let x = if side.left { 2.0 - wide } else { 12.0 };
     let y = if side.up { -HIGH - 3.0 } else { 13.0 };
     let last = window.max - vec2(wide + 6.0, HIGH + 6.0);
@@ -85,13 +88,19 @@ pub type Seen = (Pos2, Option<Rect>, String);
 
 /// All of them as one shape, and what is seen of them. No two tags cover each other: where they would, the later one is
 /// held back until there is room. `all` has the agent itself last, which comes first here.
-pub fn shapes(p: &Painter, all: &[Pointer], window: Rect) -> (Shape, Vec<Seen>) {
+pub fn shapes(p: &Painter, all: &[Pointer], sky: Rect, window: Rect) -> (Shape, Vec<Seen>) {
     let mut taken: Vec<Rect> = vec![];
     let (mut out, mut seen) = (vec![], vec![]);
     for one in all.iter().rev() {
         let name = one.name.as_deref();
         let [new, old] = [&one.words, &one.before].map(|w| wide(p, name, w));
-        let tag = tag(one.hangs, old + (new - old) * one.new, one.side, window);
+        let tag = tag(
+            one.hangs,
+            old + (new - old) * one.new,
+            one.side,
+            sky,
+            window,
+        );
         let least = taken.iter().map(|t| gap(tag, *t)).fold(AIR, f32::min);
         let part = ((least - NONE) / (AIR - NONE)).clamp(0.0, 1.0);
         taken.push(tag);
@@ -367,5 +376,36 @@ impl Pointer {
             faint(color, arrow_there),
         );
         mesh.into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tag_over_the_stage_stays_left_of_the_chat() {
+        let sky = Rect::from_min_max(pos2(200.0, 80.0), pos2(700.0, 420.0));
+        let window = Rect::from_min_max(pos2(0.0, 0.0), pos2(700.0, 700.0));
+        // With numbers beside the stage, the timeline goes on below them.
+        let wider = window.with_max_x(930.0);
+        for side in Side::ALL {
+            for x in 200..=700 {
+                let at = pos2(x as f32, 300.0);
+                for window in [window, wider] {
+                    assert!(tag(at, 160.0, side, sky, window).right() <= sky.right());
+                }
+            }
+            // On its way down to a late key it never jumps.
+            let steps = (300..=690).map(|y| tag(pos2(690.0, y as f32), 160.0, side, sky, wider));
+            let steps: Vec<Rect> = steps.collect();
+            assert!(
+                steps
+                    .array_windows()
+                    .all(|[a, b]| a.left().max(b.left()) - a.left().min(b.left()) < 9.0)
+            );
+        }
+        let late = tag(pos2(900.0, 600.0), 100.0, Side::default(), sky, wider);
+        assert!(late.right() > sky.right() && late.right() <= wider.right());
     }
 }

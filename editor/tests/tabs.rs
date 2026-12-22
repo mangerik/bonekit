@@ -560,3 +560,28 @@ fn how_long_a_frame_takes_with_many_tabs() {
     println!("going to the next tab: {each:.2} ms");
     gone(&home);
 }
+
+/// They had one ID on the start screen, and egui painted a warning over them.
+#[test]
+fn folders_with_the_same_name_are_both_in_the_list() {
+    let home = home("tabs-same-name", &["_template"]);
+    let of = |n: &str| home.join(n).join("my-game/characters/one");
+    let all = [of("a"), of("b")];
+    for folder in &all {
+        std::fs::create_dir_all(folder).unwrap();
+        for file in ["character.toml", "drawing.svg"] {
+            std::fs::copy(home.join("_template").join(file), folder.join(file)).unwrap();
+        }
+    }
+    let mut window = Window::open(Some(home.clone()));
+    for folder in &all {
+        drop_files(&mut window, &[folder]);
+    }
+    window.press("Home");
+    window.run(3);
+    let both = window.harness.query_all_by_label("my-game/characters");
+    let both: Vec<_> = both.map(|n| n.rect()).collect();
+    assert!(both.len() >= 2 && both[0] != both[1]);
+    window.picture("start-same-name");
+    gone(&home);
+}

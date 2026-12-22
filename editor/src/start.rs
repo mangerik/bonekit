@@ -461,7 +461,9 @@ impl Start {
             }
             let on = self.folder.as_ref() == Some(&folder);
             let picture = if on { "folder-open" } else { "folder" };
-            let response = look::entry(ui, place, picture, &short(&folder), "", on);
+            // Two folders may be shown with the same name.
+            let entry = |ui: &mut Ui| look::entry(ui, place, picture, &short(&folder), "", on);
+            let response = ui.push_id(&folder, entry).inner;
             let whole = folder.display().to_string();
             if response.on_hover_text(whole).clicked() {
                 wanted = Some(folder);

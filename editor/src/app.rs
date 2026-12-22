@@ -33,7 +33,7 @@ use crate::paint::{Atlas, Canvas, Painter};
 use crate::playback::{Now, Playback};
 use crate::pointer;
 use crate::preferences::{self, Preferences, Wish};
-use crate::show::{Row, Show};
+use crate::show::{Places, Row, Show};
 use crate::stage::{Backdrop, Place, RULE, Stage, Tool};
 use crate::start::{self, Pressed, Start};
 use crate::tabs::{self, Strip, Work};
@@ -778,7 +778,7 @@ impl App {
     }
 
     /// The pointers of the agent, over everything that stands in the window.
-    fn point(&mut self, ui: &Ui, whole: Rect, at: egui::layers::ShapeIdx) {
+    fn point(&mut self, ui: &Ui, at: egui::layers::ShapeIdx) {
         let Some(shown) = &self.tab.shown else { return };
         let c = &shown.finished.character;
         let places = &mut self.tab.show.places;
@@ -804,7 +804,8 @@ impl App {
         let clip = (self.tab.mode != Mode::Joints).then_some(self.tab.play.clip);
         let wide = |name: Option<&str>, words: &str| pointer::wide(p, name, words);
         self.tab.show.plan(shown, clip, &wide);
-        let (shape, seen) = pointer::shapes(p, &self.tab.show.pointers(), whole);
+        let Places { sky, window, .. } = self.tab.show.places;
+        let (shape, seen) = pointer::shapes(p, &self.tab.show.pointers(), sky, window);
         self.tab.show.seen = seen;
         let under = pointer::ripples(&self.tab.show.ripples());
         p.set(at, egui::Shape::Vec(vec![under, shape]));
@@ -2401,7 +2402,7 @@ impl eframe::App for App {
         if awake {
             self.tab.show.pass(dt);
             self.tab.show.places.sky = sky;
-            self.tab.show.places.window = whole;
+            self.tab.show.places.window = whole.with_max_x(self.areas(whole).dock.left());
         }
         self.tab.soil.watched = awake;
         let clip = self.playing().map(|p| p.0.to_string()).unwrap_or_default();
@@ -2627,7 +2628,7 @@ impl eframe::App for App {
         if awake {
             // Their letters are made last, but a list or a question lies over them.
             let at = ui.painter().add(egui::Shape::Noop);
-            self.point(ui, whole, at);
+            self.point(ui, at);
         }
         self.open_list(ui, whole);
         self.questions(ui, window);

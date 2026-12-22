@@ -1122,7 +1122,7 @@ impl Show {
     fn hang(&mut self, from: f64, to: f64, wide: &dyn Fn(Option<&str>, &str) -> f32) {
         const STEP: f64 = 0.06;
         let steps = ((to - from) / STEP) as usize + 1;
-        let window = self.places.window;
+        let Places { sky, window, .. } = self.places;
         let mut taken: Vec<Vec<Option<Rect>>> = vec![];
         for (i, hand) in self.hands.iter_mut().enumerate() {
             let name = (i == 0).then_some(&self.name[..]);
@@ -1135,7 +1135,7 @@ impl Show {
             });
             let there: Vec<Option<(Pos2, f32)>> = there.collect();
             let tags = |side: Side| {
-                let one = |(at, wide): (Pos2, f32)| pointer::tag(at, wide, side, window);
+                let one = |(at, wide): (Pos2, f32)| pointer::tag(at, wide, side, sky, window);
                 there.iter().map(|t| t.map(one)).collect::<Vec<_>>()
             };
             if i > 0 {

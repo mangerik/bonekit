@@ -576,6 +576,8 @@ fn connects_an_agent_in_the_settings() {
     }
     window.press("Make it");
     wait_for(&mut window, "Yes.");
+    // Behind the settings nothing goes on, and so nothing would come to its end.
+    window.settle();
     // Over an open character, and back to it.
     window.command(Modifiers::COMMAND, Key::Comma);
     window.press("Disconnect");
@@ -858,8 +860,7 @@ fn begins_with_a_sentence_from_a_chip() {
     let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
     window.harness.get_by_label("What comes next for kirana?");
     // She has three strikes, so the next one is the fourth.
-    assert!(!said(&window, "A second attack") && !said(&window, "A third attack"));
-    window.press("One more attack");
+    window.press("Next attack");
     assert!(draft(&window).starts_with("Add attack4, a strike"));
     // Another chip takes the place of the first. The keyboard is in the field, behind the sentence.
     window.press("A new move");
@@ -868,7 +869,7 @@ fn begins_with_a_sentence_from_a_chip() {
     let own = "Add a new clip called bow: a slow bend forward, a short hold, and up again. Call it curtsy.";
     assert_eq!(draft(&window), own);
     // What somebody has written stays.
-    window.press("Look it over");
+    window.press("Review");
     let both = format!(
         "{own}\nLook at every clip and tell me what looks wrong. Do not change anything yet."
     );
@@ -886,8 +887,8 @@ fn begins_with_a_sentence_from_a_chip() {
     // A mascot has no attack and no walk.
     let folder = copy_of("_mascot", "chat-chips-mascot");
     let window = open(&folder, &["claude-agent-acp", "bonekit"]);
-    assert!(said(&window, "A bigger wave") && said(&window, "A new move"));
-    assert!(!said(&window, "A second attack") && !said(&window, "A livelier walk"));
+    assert!(said(&window, "Bigger wave") && said(&window, "A new move"));
+    assert!(!said(&window, "Next attack") && !said(&window, "Better walk"));
     gone(&folder);
 }
 
@@ -1762,4 +1763,146 @@ fn draws_a_character_from_the_start_screen_without_covering_a_tag() {
     assert!(pictures < 60 * 33 / 10, "{pictures} pictures");
     order(&folder, 2, "end");
     gone(&home);
+}
+
+/// What comes while the list still goes to its end makes it longer, and was then below the edge.
+#[test]
+fn a_question_that_comes_soon_after_a_message_is_seen() {
+    let folder = copy_of("kirana", "chat-question-seen");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    tell(
+        &mut window,
+        "strike harder. Wind up further, and let the staff land a little sooner.",
+    );
+    wait_for(&mut window, "Changed in attack");
+    for _ in 0..3 {
+        tell(&mut window, "wait for me");
+        wait_for(&mut window, "Claude Code is at work");
+        window.press("Stop");
+        wait_for(&mut window, "Stopped");
+        window.run(30);
+        tell(&mut window, "wonder");
+        wait_for(&mut window, "Allow this?");
+        window.run(30);
+        let place = |name: &str| window.harness.get_by_label(name).rect();
+        let end = place("Say what should change").top();
+        let at_work = window.harness.query_all_by_label_contains("is at work");
+        let last = at_work.last().unwrap().rect().bottom();
+        assert!(place("Allow").bottom() < last && last < end, "{last} {end}");
+        window.press("Allow");
+        wait_until(&mut window, |app| !app.agent_works());
+    }
+    gone(&folder);
+}
+
+/// At both widths of the panel, for a fighter, for a mascot, and for somebody without any clip that has a suggestion.
+#[test]
+fn the_ways_to_begin_fill_two_rows() {
+    // Without legs nobody walks.
+    let bare = copy_of("_template", "chat-rows");
+    let data = bare.join("character.toml");
+    let text = std::fs::read_to_string(&data).unwrap();
+    let from = text.find("[legs]").unwrap();
+    let to = from + text[from..].find("\n[chains]").unwrap();
+    std::fs::write(&data, format!("{}{}", &text[..from], &text[to..])).unwrap();
+    let characters = root().join("characters");
+    let all: [(PathBuf, &[&str]); 3] = [
+        (
+            characters.join("kirana"),
+            &[
+                "A new move",
+                "Change the drawing",
+                "Next attack",
+                "Better walk",
+                "Review",
+            ],
+        ),
+        (
+            characters.join("_mascot"),
+            &["A new move", "Change the drawing", "Bigger wave", "Review"],
+        ),
+        (
+            bare.clone(),
+            &[
+                "A new move",
+                "Change the drawing",
+                "Warmer colours",
+                "Review",
+            ],
+        ),
+    ];
+    for (folder, names) in all {
+        for wide in [1440.0, 1000.0] {
+            let mut window = Window::sized(Some(folder.clone()), vec2(wide, 700.0), 1.0);
+            let places = programs(&bare, &["claude-agent-acp", "bonekit"]);
+            window.harness.state_mut().look_for_agents_in(places);
+            window.harness.state_mut().show_agent(true);
+            window.run(5);
+            let tops = names.iter().map(|n| {
+                window
+                    .harness
+                    .query_by_label(n)
+                    .unwrap_or_else(|| panic!("{folder:?} {n}"))
+                    .rect()
+                    .top()
+            });
+            let tops: Vec<f32> = tops.collect();
+            let first = tops.iter().filter(|t| **t == tops[0]).count();
+            let last = tops.iter().filter(|t| **t == tops[names.len() - 1]).count();
+            assert!(
+                first == 2 && last == names.len() - 2,
+                "{folder:?} {wide} {tops:?}"
+            );
+        }
+    }
+    gone(&bare);
+}
+
+/// Beside the cost there was room for three words of it.
+#[test]
+fn the_title_has_its_line_in_a_narrow_panel() {
+    let folder = copy_of("kirana", "chat-title");
+    for (wide, below) in [(1440.0, false), (1000.0, true)] {
+        let mut window = Window::sized(Some(folder.clone()), vec2(wide, 800.0), 1.0);
+        let places = programs(&folder, &["claude-agent-acp", "bonekit"]);
+        window.harness.state_mut().look_for_agents_in(places);
+        window.harness.state_mut().show_agent(true);
+        window.run(3);
+        tell(&mut window, "strike harder. Wind up further");
+        wait_for(&mut window, "Changed in attack");
+        let sign = window.harness.get_by_label("Close the chat").rect();
+        let cost = window.harness.get_by_label_contains("0.25 USD").rect();
+        assert_eq!(cost.top() > sign.center().y, below, "{cost:?} {sign:?}");
+        window.press("Take back");
+    }
+    gone(&folder);
+}
+
+#[test]
+fn a_change_of_the_agent_is_not_told_again_as_one_of_another_program() {
+    let folder = copy_of("kirana", "chat-told-once");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    tell(&mut window, "strike harder");
+    wait_for(&mut window, "Changed in attack");
+    caught_up(&mut window, &folder);
+    let other = "Changed by another program";
+    tell(&mut window, "hello");
+    wait_for(&mut window, "Yes.");
+    wait_until(&mut window, |app| !app.agent_works());
+    window.run(3);
+    assert!(!said(&window, other));
+    tell(&mut window, "die");
+    wait_for(&mut window, "Claude Code has ended");
+    window.run(3);
+    assert!(!said(&window, other));
+    window.press("New chat");
+    window.run(3);
+    assert!(!said(&window, other));
+    // What really is of another one is told.
+    let text = data(&folder).replacen("[0.14, -26.0", "[0.14, -30.0", 1);
+    std::fs::write(folder.join("character.toml"), text).unwrap();
+    caught_up(&mut window, &folder);
+    window.run(3);
+    assert!(said(&window, other));
+    gone(&folder);
 }
