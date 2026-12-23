@@ -1128,7 +1128,7 @@ impl App {
         let square = |x: f32| Rect::from_min_size(pos2(x, y - 14.0), vec2(28.0, 28.0));
         let home = Rect::from_center_size(pos2(r.left() + 23.0, y), vec2(22.0, 22.0));
         let back = look::press(ui, home.expand(3.0), "All characters", None);
-        look::sign(&p, home);
+        look::logo(&p, home);
         look::focus(&p, &back, home.expand(3.0), 8.0);
         let about = format!("All characters\nbonekit {}", env!("CARGO_PKG_VERSION"));
         if back.on_hover_text(about).clicked() {

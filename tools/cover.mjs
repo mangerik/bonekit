@@ -37,7 +37,7 @@ async function draw({ width, height, world, apart, sign, edge }, line) {
 	document.querySelector('.title')?.remove();
 	const title = document.createElement('div');
 	title.className = 'title';
-	const icon = Object.assign(new Image(), { src: 'icon.svg' });
+	const icon = Object.assign(new Image(), { src: 'logo-square.svg' });
 	await icon.decode();
 	title.append(icon, Object.assign(document.createElement('b'), { textContent: 'Bonekit' }), Object.assign(document.createElement('p'), { textContent: line }));
 	document.querySelector('.view').append(title);

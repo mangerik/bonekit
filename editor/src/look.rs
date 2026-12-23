@@ -14,7 +14,7 @@ use eframe::egui::{
 };
 
 pub use crate::icons::icon_full as icon_of;
-use crate::icons::{icon, icon_full, icon_with};
+use crate::icons::{self, icon, icon_full};
 
 /// Behind the stage.
 pub const WELL: Color32 = Color32::from_rgb(0x0e, 0x0e, 0x0f);
@@ -1026,11 +1026,9 @@ pub fn text(
     p.text(at, anchor, s, font(weight, size), color)
 }
 
-/// The sign of the program, as in its icon: two joints and a bone.
-pub fn sign(p: &Painter, r: Rect) {
-    let k = r.width() / 22.0;
-    p.rect_filled(r, 6.0 * k, ACCENT);
-    icon_with(p, r.center(), "bone", 13.0 * k, 2.2, ON_ACCENT);
+/// The logo, a K whose upright is a bone, without the square that it has in the icon of the program.
+pub fn logo(p: &Painter, r: Rect) {
+    icons::logo(p, r.center(), r.width(), Color32::WHITE);
 }
 
 /// All of a picture.

@@ -47,7 +47,12 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../icon/icon.png"));
+    // A Mac wants room around the square, the others none.
+    #[cfg(target_os = "macos")]
+    let icon = include_bytes!("../icon/icon.png");
+    #[cfg(not(target_os = "macos"))]
+    let icon = include_bytes!("../icon/window.png");
+    let icon = eframe::icon_data::from_png_bytes(icon);
     let window = eframe::egui::ViewportBuilder::default()
         .with_title("Bonekit")
         .with_icon(icon.expect("the icon is part of the program"))

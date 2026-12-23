@@ -457,9 +457,9 @@ impl Start {
     fn side(&mut self, ui: &mut Ui, r: Rect, chat: &Chat) -> Option<Pressed> {
         let mut pressed = None;
         let p = ui.painter().with_clip_rect(r);
-        let sign = Rect::from_min_size(r.min + vec2(14.0, 14.0), vec2(24.0, 24.0));
-        look::sign(&p, sign);
-        let at = pos2(sign.right() + 10.0, sign.center().y);
+        let logo = Rect::from_min_size(r.min + vec2(14.0, 14.0), vec2(24.0, 24.0));
+        look::logo(&p, logo);
+        let at = pos2(logo.right() + 10.0, logo.center().y);
         look::text(&p, at, Align2::LEFT_CENTER, "Bonekit", BOLD, 14.0, BRIGHT);
         let row = |y: f32| {
             let size = vec2(r.width() - 16.0, look::ROW + 2.0);

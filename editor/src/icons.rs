@@ -1,6 +1,5 @@
-//! The icons, from Lucide 0.460.0 (ISC, see fonts/LUCIDE.txt) but for "bone", which is the sign of the program, each as
-//! one path in a square of 24. Circles and rectangles of the originals are written as paths too, so that there is one
-//! way to draw them.
+//! The icons, from Lucide 0.460.0 (ISC, see fonts/LUCIDE.txt) but for "bone", each as one path in a square of 24.
+//! Circles and rectangles of the originals are written as paths too, so that there is one way to draw them.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -11,6 +10,9 @@ use eframe::egui::{
 use kurbo::{BezPath, PathEl};
 
 use crate::brands;
+
+/// The logo, site/logo.svg in the square of 24. It is filled, as the marks of agents are.
+const LOGO: &str = "M7.2 2.04A2.72 2.72 0 1 1 9.12 6.35L9.12 17.65A2.72 2.72 0 1 1 7.2 21.96A2.72 2.72 0 1 1 5.28 17.65L5.28 6.35A2.72 2.72 0 1 1 7.2 2.04ZM13.94 10.91A2.16 2.16 0 0 1 11.1 7.65L18.14 1.49A2.16 2.16 0 0 1 20.98 4.75ZM11.1 16.35A2.16 2.16 0 0 1 13.94 13.09L20.98 19.25A2.16 2.16 0 0 1 18.14 22.51Z";
 
 const ICONS: &[(&str, &str)] = &[
     ("arrow-down", "M12 5v14 M0 0m19 12-7 7-7-7"),
@@ -264,6 +266,11 @@ pub fn icon_full(p: &Painter, middle: Pos2, name: &str, size: f32, color: Color3
     stamp(p, middle, name, size, 1.6, true, color);
 }
 
+/// The logo, `size` px high and wide.
+pub fn logo(p: &Painter, middle: Pos2, size: f32, color: Color32) {
+    stamp(p, middle, "logo", size, 0.0, true, color);
+}
+
 fn stamp(p: &Painter, middle: Pos2, name: &str, size: f32, wide: f32, full: bool, color: Color32) {
     let zoom = p.ctx().pixels_per_point();
     let side = (size * zoom).round().max(1.0);
@@ -272,6 +279,7 @@ fn stamp(p: &Painter, middle: Pos2, name: &str, size: f32, wide: f32, full: bool
     let picture = known.unwrap_or_else(|| {
         let pixels = match name.strip_prefix('@').and_then(brands::path) {
             Some(path) => fill(&read(&path), side as usize),
+            None if name == "logo" => fill(&read(LOGO), side as usize),
             None => paint(lines(name), side as usize, wide, full),
         };
         let options = TextureOptions::NEAREST;

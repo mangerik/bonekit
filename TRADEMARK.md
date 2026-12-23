@@ -4,7 +4,7 @@
 
 The code of Bonekit is open, under the [MIT licence](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), and five of the example characters are under [CC BY 4.0](characters/LICENSE.md). None of these licences gives a right to the name Bonekit or to its logo. Both stay with mangerik, the holder of the copyright.
 
-The logo is the white bone on an orange square, with or without the name beside it. The same holds for the icon of the editor, the letter K with joints. Pictures under CC BY 4.0, such as the cover and screenshots of the editor, may show the logo; that licence on a picture gives no right to the logo in it.
+The logo is the letter K whose upright is a bone, in white, black or orange, with or without the name beside it. The same holds for the earlier marks, the white bone on an orange square and the K with joints of the editor. Pictures under CC BY 4.0, such as the cover and screenshots of the editor, may show the logo; that licence on a picture gives no right to the logo in it.
 
 **You need not ask** to
 
@@ -25,7 +25,7 @@ To ask for permission, write to erik@bonekit.com.
 
 Kode Bonekit terbuka, dengan [lisensi MIT](LICENSE-MIT) atau [Apache 2.0](LICENSE-APACHE), dan lima karakter contohnya memakai [CC BY 4.0](characters/LICENSE.md#lisensi-karakter-contoh). Tidak satu pun dari lisensi itu memberi hak atas nama Bonekit atau logonya. Keduanya tetap milik mangerik, pemegang hak ciptanya.
 
-Logonya adalah tulang putih di atas kotak oranye, dengan atau tanpa nama di sampingnya. Hal yang sama berlaku untuk ikon editor, huruf K dengan sendi. Gambar yang memakai CC BY 4.0, seperti gambar sampul dan tangkapan layar editor, bisa menampilkan logonya; lisensi itu pada sebuah gambar tidak memberi hak atas logo di dalamnya.
+Logonya adalah huruf K dengan batang tegak berbentuk tulang, berwarna putih, hitam, atau oranye, dengan atau tanpa nama di sampingnya. Hal yang sama berlaku untuk tanda sebelumnya, tulang putih di atas kotak oranye dan huruf K dengan sendi milik editor. Gambar yang memakai CC BY 4.0, seperti gambar sampul dan tangkapan layar editor, bisa menampilkan logonya; lisensi itu pada sebuah gambar tidak memberi hak atas logo di dalamnya.
 
 **Tidak perlu bertanya** untuk
 
