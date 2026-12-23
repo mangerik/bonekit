@@ -22,7 +22,8 @@ case "$1" in
 	mkdir -p "$app/MacOS" "$app/Resources" "$built/icon.iconset"
 	cp "$built/bonekit-editor" "$program" "$app/MacOS/"
 	cp editor/fonts/*.txt "$app/Resources/"
-	for size in 16 32 128 256; do
+	# Without 16 and 32: macOS scales the larger ones down itself, and lays small ones of ours on a grey tile.
+	for size in 128 256; do
 		sips -z $size $size editor/icon/icon.png --out "$built/icon.iconset/icon_${size}x$size.png" >/dev/null
 		double=$((size * 2))
 		sips -z $double $double editor/icon/icon.png --out "$built/icon.iconset/icon_${size}x$size@2x.png" >/dev/null
