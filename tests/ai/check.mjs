@@ -288,7 +288,8 @@ test('the local address answers nobody without the secret', async () => {
 	assert.equal((await fetch(one.address, { headers: { 'x-api-key': one.secret } })).status, 405);
 	const port = Number(new URL(one.address).port);
 	for (const { address, family, internal } of Object.values(networkInterfaces()).flat()) {
-		if (!internal && family === 'IPv4') await assert.rejects(fetch(`http://${address}:${port}/`, { signal: AbortSignal.timeout(2000) }), `it answers at ${address}`);
+		// Refused, and not only silent: that would show nothing.
+		if (!internal && family === 'IPv4') await assert.rejects(fetch(`http://${address}:${port}/`, { signal: AbortSignal.timeout(2000) }), ({ cause }) => cause?.code === 'ECONNREFUSED', `it may answer at ${address}`);
 	}
 	await one.finish('stopped', null);
 });

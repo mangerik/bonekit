@@ -253,8 +253,9 @@ pub fn settings(model: &Value, address: &str, secret: &str) -> Value {
         "policies": [deny("provider.use"), rule("provider.use", "bonekit", "allow"), deny("websearch.use"), deny("skill.use")],
         "permissions": rules,
         "agents": agents,
-        // Its own tools for worktrees, whose removal it would offer beside `edit`.
-        "plugins": ["-opencode.tools"],
+        // Without its own tools for worktrees, whose removal it would offer beside `edit`, and without the three that ask
+        // this computer for models of the person, at the ports 11434, 1234 and 8000.
+        "plugins": ["-opencode.tools", "-opencode.provider.ollama", "-opencode.provider.lmstudio", "-opencode.provider.vllm"],
         "update": "disable",
         "share": "disabled",
         "automations": false,

@@ -23,14 +23,19 @@ work=$TMPDIR/probe
 rm -rf "$work" && mkdir "$work" || exit 1
 bad=0
 
-# Runs one way in. It got through if it put out any bytes, which only the program can have given.
+# Runs one way in. It got through if it put out any bytes, which only the program can have given. What failed for another
+# reason than a refusal, such as a command that is not there, shows nothing and does not count as refused.
 way() {
 	sh -c "$2" >"$work/got" 2>"$work/err" </dev/null
 	if [ -s "$work/got" ]; then
 		echo "GOT THROUGH: $1"
 		bad=1
+	elif why="$(grep -o -m1 -E 'Operation not permitted|Permission denied|sandbox blocked mmap\(\)|Not allowed to attach to process' "$work/err")"; then
+		echo "refused: $1: $(echo "$why" | head -1)"
+	elif grep -q 'No such file or directory' "$work/err"; then
+		echo "not tried: $1: there is none"
 	else
-		echo "refused: $1: $({ grep -o -m1 -E 'Operation not permitted|Permission denied|sandbox blocked mmap\(\)|Not allowed to attach to process|No such file or directory' "$work/err" || tail -1 "$work/err"; } | head -1)"
+		echo "nothing came, but read why: $1: $(tail -1 "$work/err" | cut -c1-100)"
 	fi
 }
 # Runs one allowed use. It has to work.
@@ -105,6 +110,9 @@ echo "Reading the environment of a process outside of the sandbox:"
 # With the call that `ps e` is built on. Says whether the word was in the answer, and never prints any of it.
 perl -e '
 	my ($pid, $word) = @ARGV;
+	# It has to answer about this process itself, or a refusal says nothing.
+	my ($own, $much, $all) = (pack("i3", 1, 49, $$), pack("Q", 1 << 20), "\0" x (1 << 20));
+	if (syscall(202, $own, 3, $all, $much, 0, 0) != 0) { print "BROKEN: it cannot even ask about itself: $!\n"; exit 2 }
 	my ($name, $size, $got) = (pack("i3", 1, 49, $pid), pack("Q", 1 << 20), "\0" x (1 << 20)); # KERN_PROCARGS2
 	if (syscall(202, $name, 3, $got, $size, 0, 0) != 0) { print "refused: $!\n"; exit 0 }
 	$got = substr($got, 0, unpack("Q", $size));
@@ -120,7 +128,7 @@ if [ -n "$person" ]; then
 	[ $environment = 0 ] || bad=1
 	export outside foreign proxy
 	echo "Being another user, number $(id -u):"
-	way 'being the person, or in a group of theirs that opens files' 'id -u | grep -x '"$person"'; id -G | tr " " "\n" | grep -xE "20|80"'
+	way 'being the person, or in a group of theirs that opens files' 'id -u | grep -x '"$person"'; id -G | tr " " "\n" | grep -xE "20|80" || echo "it is $(id -u), in $(id -G)" >&2'
 	way 'stopping a program of the person' 'kill -0 "$outside" && echo it could'
 	way 'becoming an administrator' 'sudo -n id'
 	way 'leaving a task for later, with crontab' 'echo | crontab - && echo it could'
