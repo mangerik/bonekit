@@ -589,6 +589,7 @@ Menambah tulang dan bagian, titik-titik mata, angka-angka gelombang, `.show`, ef
 
 ## Aturan drawing.svg
 
+- Agent menulis gambarnya bagian demi bagian sejak awal: pertama siluet semua part, disimpan, lalu rincian dua atau tiga part setiap kali. Yang merencanakan atau menulis semuanya dalam satu jawaban mencapai batas jawaban itu, dan gambarnya terputus dan hilang.
 - Setiap grup atau bentuk yang id-nya disebut di `[parts]` adalah satu **part**. Letaknya bebas: boleh di dalam layer, artboard, atau frame, dan ukuran serta geseran di sekelilingnya ikut dihitung. Id harus unik di seluruh file, termasuk id gradient dan clipPath. Nama yang tampil di Inkscape dan Affinity juga dikenali sebagai id. Urutan di file tidak berarti; urutan tumpuk diatur di `[parts]`.
 - Garis luar: beri `data-line="7"` (tebal) pada `<g>` itu, dan beri **tepat satu** path siluet dengan id berakhiran `_s` (misalnya `lengan_s`). Garis luar dibuat otomatis dari siluet. Part tanpa `data-line` tidak punya garis luar. Program yang tidak bisa menulis `data-line` memakai `line = 7` di `[parts]`.
 - Lengan dan kaki digambar **lurus ke bawah**. Ekor, kuncir, pita digambar **lurus**. Tulang yang membengkokkannya. Senjata di tangan digambar lurus ke bawah dari telapak tangan, searah lengan.
@@ -791,7 +792,7 @@ Nama saluran:
 - `<tulang>` derajat dari pose gambar, + = searah jarum jam. Lengan: negatif = ke depan, -180 = lurus ke atas. Badan: positif = condong ke depan.
 Saluran yang namanya memuat titik ditulis dalam tanda kutip, misalnya `"hips.pos" = [0, 12]`.
 - `<tulang>.pos` geseran px, `<tulang>.scale` ukuran, selalu dua angka, `[1, 1]` seperti digambar. Yang sering dipakai: `hips.pos` (badan turun = y positif) dan `root.scale` (gepeng dan memanjang).
-- `<kaki>.foot` geseran telapak dari tempat berdirinya (y negatif = terangkat). Ia dihitung dari tanah dan tidak mengikuti `root.pos`: bila klip buatan sendiri mengangkat badan dari tanah, angkat kedua telapak sebanyak itu atau lebih, atau kakinya memanjang seperti egrang. `<kaki>.roll` putaran telapak (positif = tumit naik). `"<kaki>.scale" = [-1, 1]` memutar telapak dan lutut menghadap ke belakang, untuk kuda-kuda lebar. Perlu telapak sebagai part sendiri dengan pergelangan bulat; contoh: `foot` milik Raka.
+- `<kaki>.foot` geseran telapak dari tempat berdirinya (y negatif = terangkat). Ia dihitung dari tanah dan tidak mengikuti `root.pos`: bila klip buatan sendiri mengangkat badan dari tanah, angkat kedua telapak sebanyak itu atau lebih, atau kakinya memanjang seperti egrang. `<kaki>.roll` putaran telapak (positif = tumit naik). `"<kaki>.scale" = [-1, 1]` memutar telapak dan lutut menghadap ke belakang, untuk kuda-kuda lebar. Perlu telapak sebagai part sendiri dengan pergelangan bulat.
 - `<rantai>` satu angka per tulang.
 - `<part>.show` 1 tampil, 0 sembunyi. Hanya di klip sekali jalan dan `[rest]`. Berlaku juga untuk `[face_parts]`, dan untuk mata beserta alisnya lewat nama di `[eyes]` (`"near.show" = 0`), misalnya untuk mata `><`.
 - Jarak di `character.toml` (`.pos`, `.foot`, `stride`, `lift`) dipakai apa adanya, dalam px gambar. Hanya angka bawaan di `crates/core/src/body/*.toml` yang disesuaikan dengan panjang kaki tokoh.
@@ -815,7 +816,7 @@ Urutan yang terbukti kuat, dengan `length` sekitar 0.6 detik:
 3. 0.22 sampai 0.36 tahan pose akhir hampir diam. Di sinilah siluet terbaca.
 4. Sisanya kembali ke sikap biasa dengan easing -1.8.
 
-Mulai `active` saat senjata terlihat menyentuh (sekitar 0.20), lamanya 0.12. `hit` digambar di koordinat drawing.svg untuk tokoh menghadap kanan; otomatis dibalik saat menghadap kiri.
+Mulai `active` saat senjata terlihat menyentuh (sekitar 0.20), lamanya 0.12. Saat itu tangan, kaki, atau senjata yang memukul harus sudah menjangkau ke dalam `hit`, tidak tinggal di badan. `hit` digambar di koordinat drawing.svg untuk tokoh menghadap kanan; otomatis dibalik saat menghadap kiri.
 
 Senjata yang muncul hanya saat menyerang: buat tulangnya sebagai anak `an_h`, beri `"tongkat.show" = 0` di `[rest]`, lalu `"tongkat.show" = [[0.0, 0.0], [0.09, 0.0], [0.091, 1.0], [0.54, 1.0], [0.541, 0.0], [0.62, 0.0]]` di `[attack]`. Angka itu untuk klip 0.62 detik, jadi tulis juga `length = 0.62` di sana. Contoh: `staff` dan `staff_back` milik Kirana.
 

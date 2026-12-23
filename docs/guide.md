@@ -577,6 +577,7 @@ Adding bones and parts, the points of the eyes, the numbers of waves, `.show`, e
 
 ## Rules for drawing.svg
 
+- An agent writes the drawing in parts from the start: first the silhouettes of all parts, saved, then the details of two or three parts at a time. Whoever plans or writes all of it in one answer reaches the limit of that answer, and the drawing is cut off and lost.
 - Every group or shape whose id is named in `[parts]` is one **part**. It may lie anywhere, also inside layers, artboards or frames; their size and position count. Ids must be unique in the whole file, gradients and clipPaths included. The names that Inkscape and Affinity show work as ids too. The order in the file does not matter; `[parts]` sets the stacking order.
 - Outline: give the `<g>` a `data-line="7"` (the width), and give **exactly one** path, the silhouette, an id that ends in `_s` (for example `arm_s`). The outline is made from the silhouette. A part without `data-line` has no outline. For programs that cannot write `data-line`, set `line = 7` in `[parts]`.
 - Draw arms and legs **straight down**. Draw tails, pigtails and ribbons **straight**. The bones bend them. Draw a weapon in the hand straight down from the palm, in line with the arm.
@@ -783,7 +784,7 @@ Names of channels:
 
 - `<bone>`: degrees from the drawn pose, + is clockwise. Arms: negative is forward, -180 is straight up. Body: positive leans forward.
 - `<bone>.pos`: shift in px, `<bone>.scale`: size, always as two numbers, `[1, 1]` as drawn. Most used: `hips.pos` (body down is positive y) and `root.scale` (squash and stretch).
-- `<leg>.foot`: shift of the foot from where it stands (negative y is lifted). It counts from the ground and does not follow `root.pos`: when a clip of its own lifts the body off the ground, lift both feet by as much or more, or the legs stretch like stilts. `<leg>.roll`: turn of the foot (positive lifts the heel). `"<leg>.scale" = [-1, 1]` points foot and knee backwards, for a wide stance. That needs the foot as its own part with a round ankle; see `foot` of Raka.
+- `<leg>.foot`: shift of the foot from where it stands (negative y is lifted). It counts from the ground and does not follow `root.pos`: when a clip of its own lifts the body off the ground, lift both feet by as much or more, or the legs stretch like stilts. `<leg>.roll`: turn of the foot (positive lifts the heel). `"<leg>.scale" = [-1, 1]` points foot and knee backwards, for a wide stance. That needs the foot as its own part with a round ankle.
 - `<chain>`: one number per bone.
 - `<part>.show`: 1 shows, 0 hides. Only in one-shot clips and `[rest]`. Works for `[face_parts]` too, and for an eye with its eyebrow by its name in `[eyes]` (`"near.show" = 0`), for example for `><` eyes.
 - Distances in `character.toml` (`.pos`, `.foot`, `stride`, `lift`) are used as they are, in px of the drawing. Only the built-in numbers are fitted to the length of the legs.
@@ -809,7 +810,7 @@ An order that works, with a `length` of about 0.6 seconds:
 3. 0.22 to 0.36, hold the last pose almost still. This is where the silhouette is read.
 4. The rest returns to the usual stance with easing -1.8.
 
-Start `active` when the weapon visibly arrives (about 0.20), for 0.12. `hit` is written in the coordinates of drawing.svg for a character that faces right, and is mirrored when it faces left.
+Start `active` when the weapon visibly arrives (about 0.20), for 0.12. By then the limb or weapon that strikes has to reach into `hit`, not stay at the body. `hit` is written in the coordinates of drawing.svg for a character that faces right, and is mirrored when it faces left.
 
 A weapon that shows only during an attack: make its bone a child of `an_h`, write `"staff.show" = 0` in `[rest]`, then `"staff.show" = [[0.0, 0.0], [0.09, 0.0], [0.091, 1.0], [0.54, 1.0], [0.541, 0.0], [0.62, 0.0]]` in `[attack]`. These numbers are for a clip of 0.62 seconds, so write `length = 0.62` there too. Example: `staff` and `staff_back` of Kirana.
 

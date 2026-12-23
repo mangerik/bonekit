@@ -16,7 +16,7 @@ A character is a folder with two text files: `drawing.svg` holds its parts, `cha
 
 1. **Decide who it is**, before any path: a silhouette recognised in black, two or three marks only this character has, five main colours. The finish expected: `bonekit look examples -o examples.png`.
 2. **Begin**: `bonekit new hero` has two legs. For another body change `body`, bones and legs: `bonekit guide data`. Read `bonekit guide drawing`.
-3. **Block it in**: only the silhouettes (`_s`) and the joints. `bonekit look hero --joints -o hero.png`.
+3. **Block it in and save**: only the silhouettes (`_s`) and the joints. `bonekit look hero --joints -o hero.png`.
 4. **Finish the drawing**, two or three parts at a time, with the recipe below.
 5. **The face**: eyes that blink and glance, brows, a mouth that opens. One whole character: `bonekit guide example`.
 6. **What swings**: tail, ears, hair, cloth, as `[chains]`. Draw each straight, along its bones.

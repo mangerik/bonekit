@@ -155,6 +155,8 @@ mod tests {
             for piece in pieces {
                 assert!(text.contains(piece), "{topic} has no {piece}");
             }
+            // Not an open example, and what an agent reads goes to the maker of its model.
+            assert!(!text.contains("Raka"), "{topic} names Raka");
             assert!(!text.contains("](#"), "{topic} has links that lead nowhere");
             assert!(
                 text.len() < 20_000,
@@ -185,6 +187,7 @@ mod tests {
         let words = way_of_working().split_whitespace().count();
         assert!(words <= 1000, "{words} words");
         assert!(way_of_working().starts_with("# "));
+        assert!(!SKILL.contains("Raka"));
     }
 
     /// Whatever the skill tells to type has to exist.
