@@ -25,7 +25,7 @@ Copyright (c) 2026 mangerik. Raka is the player character of the game Lelembut a
 | Pictures in the documents and in the program | `docs/duel.webp`, `skills/bonekit/examples.png` and everything in `docs/media/` but the pictures of Raka | `docs/media/uji-lelembut-keris.png`, and Raka in `docs/media/editor-proof.webp` |
 | Films and pictures of the demo page | Everything in `site/media/` but the files of Raka | `raka.mp4`, `raka.webp` and `face-raka.webp` in `site/media/` |
 
-A file you build from these sources follows the rule of its source. The playable demo, its picture (`site/media/poster.webp`) and the cover (`docs/cover.webp`, `.github/social-preview.png`) show all six characters, so Raka's rule applies to him there as well. Your own characters are yours: building them with Bonekit puts no licence on them.
+A file you build from these sources follows the rule of its source. The playable demo, its picture (`site/media/poster.webp`) and the cover (`docs/cover.webp`, `.github/social-preview.png`) show all six characters, so Raka's rule applies to him there as well. A picture may also show the logo of Bonekit; CC BY 4.0 gives no right to [the logo](../TRADEMARK.md) in it. Your own characters are yours: building them with Bonekit puts no licence on them.
 
 ## Lisensi karakter contoh
 
@@ -35,4 +35,4 @@ Karakter adalah gambar dan bukan bagian dari kode, jadi lisensi MIT dan Apache 2
 
 **Raka: semua hak dilindungi.** Hak cipta (c) 2026 mangerik. Raka adalah karakter pemain di game Lelembut dan ada di sini hanya sebagai contoh. Anda boleh membangun dan mempelajarinya di dalam repo ini, juga di klon atau fork-nya. Anda tidak boleh memakainya di karya sendiri dan tidak boleh menyebarkannya, diubah maupun tidak.
 
-File yang tercakup setiap aturan ada di [tabel di atas](#what-each-rule-covers). Karakter buatan Anda sendiri tetap milik Anda.
+File yang tercakup setiap aturan ada di [tabel di atas](#what-each-rule-covers). Sebuah gambar bisa juga menampilkan logo Bonekit; CC BY 4.0 tidak memberi hak atas [logo](../TRADEMARK.md#nama-dan-logo-bonekit) di dalamnya. Karakter buatan Anda sendiri tetap milik Anda.
