@@ -1245,6 +1245,8 @@ impl App {
             (_, true) => ", not saved",
             (_, false) => ", saved",
         };
+        let room = (right - least - 28.0).max(0.0);
+        let writes = !document.problems.is_empty() && self.tab.chat.busy();
         let (dot, name, says, color) = match (document.problems.len(), notice, hints) {
             (0, Some(notice), 0) => (MUTED, notice.clone(), notice.clone(), SOFT),
             (0, Some(notice), n) => {
@@ -1261,9 +1263,15 @@ impl App {
                 (look::GOOD, name.clone(), format!("{name}{stands}"), MUTED)
             }
             // Between its two files nothing fits together yet, and that is no mistake of anybody.
-            (_, _, _) if self.tab.chat.busy() => {
+            (_, _, _) if writes => {
                 let name = "The agent is still writing. The last good result is shown".to_string();
-                (MUTED, name.clone(), name, SOFT)
+                let whole = "Still writing, last good result shown";
+                let galley = p.layout_no_wrap(whole.into(), look::font(TEXT, SIZE), SOFT);
+                let says = match galley.size().x <= room {
+                    true => whole,
+                    false => "Still writing",
+                };
+                (MUTED, name, says.into(), SOFT)
             }
             (n, _, _) => {
                 let name = some(n, "mistake");
@@ -1271,7 +1279,7 @@ impl App {
             }
         };
         let mut job = LayoutJob::simple_singleline(says, look::font(TEXT, SIZE), color);
-        job.wrap = TextWrapping::truncate_at_width((right - least - 28.0).max(0.0));
+        job.wrap = TextWrapping::truncate_at_width(room);
         let text = p.layout_job(job);
         if text.size().x < 24.0 {
             return;
@@ -1294,7 +1302,8 @@ impl App {
         };
         p.circle_filled(pos2(r.left() + 11.0, y), 3.0, dot);
         let at = pos2(r.left() + 20.0, y - text.size().y / 2.0);
-        let cut = text.elided;
+        // The short line of an agent at work says the rest here.
+        let cut = text.elided || writes;
         p.galley(at, text, color);
         if opens && response.clicked() {
             self.tab.hints = !self.tab.hints;

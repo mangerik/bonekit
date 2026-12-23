@@ -5,7 +5,7 @@ mod kit;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use eframe::egui::{Color32, Event, FontFamily, FontId, Key, Modifiers, pos2, vec2};
+use eframe::egui::{Color32, Event, FontFamily, FontId, Key, Modifiers, Shape, pos2, vec2};
 use egui_kittest::kittest::Queryable;
 use kit::{Window, copy_of, drop_files, programs, root, stand_in};
 use serde_json::Value;
@@ -2032,7 +2032,32 @@ fn a_half_written_character_is_a_mistake_only_when_the_agent_has_finished() {
     window.run(3);
     let quiet = "The agent is still writing. The last good result is shown";
     assert!(said(&window, quiet) && !said(&window, "2 mistakes"));
-    window.picture("chat-half-written");
+    // Its line stands there whole in the usual window and in the smallest one, and hover says all of it.
+    for (size, line, name) in [
+        (
+            vec2(1440.0, 900.0),
+            "Still writing, last good result shown",
+            "chat-half-written",
+        ),
+        (
+            bonekit_editor::LEAST,
+            "Still writing",
+            "chat-half-written-least",
+        ),
+    ] {
+        window.harness.set_size(size);
+        window.run(3);
+        window.harness.get_by_label(quiet).hover();
+        window.run(60);
+        let whole = |text: &str| {
+            let mut shapes = window.harness.output().shapes.iter();
+            shapes.any(|s| {
+                matches!(&s.shape, Shape::Text(t) if t.galley.text() == text && !t.galley.elided)
+            })
+        };
+        assert!(whole(line) && whole(quiet), "{size}");
+        window.picture(name);
+    }
     window.press("Refuse");
     wait_until(&mut window, |app| !app.agent_works());
     window.run(3);
