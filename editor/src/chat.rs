@@ -57,6 +57,8 @@ pub enum Item {
         text: String,
         line: Option<String>,
         bad: bool,
+        /// The run whose cost is still to be told here.
+        run: Option<String>,
     },
 }
 
@@ -289,6 +291,8 @@ pub struct Chat {
     /// What is known about Bonekit AI, the same for the chats of all characters, and the run for this one.
     service: Rc<RefCell<Service>>,
     run: Option<Run>,
+    /// Runs that are over, but not what they have cost.
+    owed: Vec<Run>,
     reads: Option<Reads>,
     /// The next run makes the character that was asked for on the start screen.
     makes: bool,
@@ -333,6 +337,7 @@ impl Default for Chat {
             left: None,
             service: Rc::default(),
             run: None,
+            owed: vec![],
             reads: None,
             makes: false,
             wants_settings: false,
@@ -655,6 +660,7 @@ impl Chat {
                 text,
                 line,
                 bad: true,
+                ..
             } => Some((&text[..], line.as_deref())),
             _ => None,
         })
@@ -772,8 +778,12 @@ impl Chat {
     }
 
     pub fn note(&mut self, text: impl Into<String>) {
-        let (text, line, bad) = (text.into(), None, false);
-        self.items.push(Item::Note { text, line, bad });
+        self.items.push(Item::Note {
+            text: text.into(),
+            line: None,
+            bad: false,
+            run: None,
+        });
     }
 
     fn fault(&mut self, text: impl Into<String>, line: Option<String>) {
@@ -781,8 +791,12 @@ impl Chat {
         if let Some(run) = &mut self.run {
             return run.keep_fault(text.into());
         }
-        let (text, bad) = (text.into(), true);
-        self.items.push(Item::Note { text, line, bad });
+        self.items.push(Item::Note {
+            text: text.into(),
+            line,
+            bad: true,
+            run: None,
+        });
     }
 
     /// Sends a message, or lets it wait until the person has read where it goes. What is not saved is saved first,
@@ -1433,6 +1447,7 @@ impl Chat {
                 text: text.into(),
                 line: None,
                 bad: false,
+                run: None,
             }));
         }
         if talk.phase != Phase::Works {

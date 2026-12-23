@@ -518,9 +518,22 @@ fn says_what_is_in_the_way() {
             "Too many requests. It goes on in 4",
             "too-many-requests",
         ),
+        (
+            json!({ "busy": true, "retry_after": 19988 }),
+            "Too many requests. It goes on in 5 h 33 min by itself.",
+            "too-many-requests-for-long",
+        ),
     ] {
         order("switch", json!({}));
-        window.press("Try again");
+        if window.harness.query_by_label("Try again").is_some() {
+            window.press("Try again");
+        } else {
+            // It has to wait, so somebody opens the editor anew.
+            drop(window);
+            window = place.window(&place.folder, &OWN);
+            place.answered(&mut window);
+            choose(&mut window, "Agent: Claude Code", "Fake small");
+        }
         wait_for(&mut window, COST);
         order("switch", switch);
         window.press("Agent: Bonekit AI");
@@ -528,7 +541,16 @@ fn says_what_is_in_the_way() {
         wait_for(&mut window, says);
         show(&mut window, name);
         if name == "paused" {
-            order("switch", json!({ "paused": false, "off": true }));
+            // Looking again helps once it is active, and not before.
+            let _ = std::fs::remove_file(place.top().join("answered"));
+            window.press("Try again");
+            place.answered(&mut window);
+            wait_for(&mut window, says);
+            order("switch", json!({ "paused": false }));
+            window.press("Try again");
+            wait_for(&mut window, "This needs up to 40 credits. You have 30.");
+            assert!(!said(&window, says));
+            order("switch", json!({ "off": true }));
             window.press("Agent: Bonekit AI");
             window.press("Fake small");
             wait_for(&mut window, "Bonekit AI is switched off at the moment");
@@ -713,6 +735,13 @@ fn has_its_page_in_the_settings() {
     wait_for(&mut window, "Your Bonekit account is paused");
     show(&mut window, "settings-paused");
     order("switch", json!({ "paused": false }));
+    window.press("Try again");
+    let start = Instant::now();
+    while said(&window, "Your Bonekit account is paused") {
+        assert!(start.elapsed() < Duration::from_secs(20), "it stays");
+        std::thread::sleep(Duration::from_millis(10));
+        window.run(1);
+    }
 
     window.press("Sign out");
     wait_for(&mut window, "Sign in to use Bonekit AI");
@@ -759,11 +788,13 @@ fn shows_what_other_gateways_say() {
     let mut window = place.window(&place.folder, &OWN);
     place.answered(&mut window);
     window.press("Agent: Claude Code");
-    for name in ["Fake small", "Fake large", "Fake other 1", "Fake other 2"] {
-        window.harness.get_by_label(name);
-    }
+    window.harness.get_by_label("Fake large");
+    assert!(
+        !said(&window, "Fake other"),
+        "the agent cannot speak with it"
+    );
     show(&mut window, "list-of-other-models");
-    window.press("Fake other 1");
+    window.press("Fake small");
     wait_for(&mut window, COST);
     window.command(Modifiers::COMMAND, Key::Comma);
     window.press("Bonekit AI");
@@ -773,14 +804,127 @@ fn shows_what_other_gateways_say() {
         "Given: 25 credits",
         "Bought: 1,000 credits",
         "Plan: Example plan, until 31 January 2030",
-        "Fake other 1. A change, 1 h ago",
-        "Fake other 2. A new character, 3 h ago",
-        "Fake other 1. About 40 credits for a new character, 10 for a change.",
+        "fake-other-1. A change, 1 h ago",
+        "fake-other-2. A new character, 3 h ago",
+        "Fake small. About 40 credits for a new character, 10 for a change.",
     ] {
         wait_for(&mut window, text);
     }
     assert_eq!(costs(&window), [5, 72]);
+    assert!(!said(&window, "Fake other"));
     show(&mut window, "settings-other-models");
+    drop(window);
+
+    // None that it can speak with is the same as none at all.
+    order("switch", json!({ "all_forms": "others" }));
+    let mut window = place.window(&place.folder, &OWN);
+    place.answered(&mut window);
+    choose(&mut window, "Agent: Claude Code", "Bonekit AI");
+    wait_for(&mut window, "Choose a model");
+    assert!(!said(&window, "Fake other"));
+}
+
+const UNKNOWN: &str = "What this run has cost is not known yet";
+
+/// The gateway does not answer when a run ends, and does later.
+#[test]
+#[ignore = "needs bonekit-ai and the fake gateway"]
+fn tells_later_what_a_run_has_cost() {
+    let place = Place::new("ai-later");
+    let mut window = place.ready(&OWN, Some(1240));
+    choose(&mut window, "Agent: Claude Code", "Fake small");
+    for (text, end, now) in [
+        ("strike harder", " s · 13 credits · 1,227 left", "Done in "),
+        ("wait", " s · 13 credits · 1,201 left", "Stopped after "),
+    ] {
+        wait_for(&mut window, COST);
+        order("switch", json!({ "lose_finish": true }));
+        tell(&mut window, text);
+        if text == "wait" {
+            wait_for(&mut window, "Bonekit AI is at work");
+            window.run(30);
+            window.press("Stop");
+        }
+        wait_for(&mut window, UNKNOWN);
+        assert!(!said(&window, now));
+        order("switch", json!({ "lose_finish": false }));
+        wait_for(&mut window, COST);
+        // The editor needs a moment to see on the disk what the message has written.
+        std::thread::sleep(Duration::from_secs(1));
+        window.run(3);
+        // The next message has it finished first.
+        tell(&mut window, "hello");
+        wait_for(&mut window, now);
+        let line = words(&window, now);
+        assert!(line.contains(end), "{line}");
+        assert!(!said(&window, UNKNOWN));
+    }
+    wait_for(&mut window, COST);
+    show(&mut window, "known-later");
+    window.command(Modifiers::COMMAND, Key::Comma);
+    window.press("Bonekit AI");
+    wait_for(&mut window, "Fake small. A change, just now, stopped");
+    assert!(!said(&window, "Fake small. A change, just now, failed"));
+}
+
+/// The sign-in is over while the editor is open: what is said about the account goes, and nobody blames the server.
+#[test]
+#[ignore = "needs bonekit-ai and the fake gateway"]
+fn an_account_that_is_gone() {
+    let place = Place::new("ai-gone");
+    let mut window = place.ready(&OWN, Some(1240));
+    choose(&mut window, "Agent: Claude Code", "Fake small");
+    wait_for(&mut window, COST);
+    tell(&mut window, "wait");
+    wait_for(&mut window, "Bonekit AI is at work");
+    window.run(30);
+    order("switch", json!({ "session": "revoked" }));
+    window.press("Stop");
+    let ended = "This run has ended before it was done. Nobody is signed in on this computer.";
+    wait_for(&mut window, ended);
+    wait_for(&mut window, "Sign in to use Bonekit AI");
+    assert!(!said(&window, UNKNOWN));
+    show(&mut window, "gone-during-a-run");
+
+    // The same person signs in again, and then the run can be finished.
+    order("switch", json!({ "session": "", "interval": 1 }));
+    window.press("Sign in");
+    wait_for(&mut window, "Say yes in your browser");
+    let code = code(&window);
+    order(
+        "approve",
+        json!({ "user_code": code, "account": place.account() }),
+    );
+    wait_for(&mut window, "You are signed in");
+    window.press("Go on");
+    wait_for(&mut window, "Stopped after ");
+    assert!(!said(&window, ended));
+    drop(window);
+
+    // Only the usage is asked for, because the numbers are not old yet.
+    let mut window = place.window(&place.folder, &OWN);
+    place.answered(&mut window);
+    order("switch", json!({ "session": "revoked" }));
+    window.command(Modifiers::COMMAND, Key::Comma);
+    window.press("Bonekit AI");
+    wait_for(&mut window, "Sign in to use Bonekit AI");
+    for gone in ["b…@example.com", "Left", "Usage", "Signed in on"] {
+        assert!(!said(&window, gone), "{gone}");
+    }
+    show(&mut window, "settings-gone");
+    drop(window);
+
+    // Too many requests there says how long, and goes on by itself.
+    order("switch", json!({ "session": "" }));
+    let mut window = place.window(&place.folder, &OWN);
+    place.answered(&mut window);
+    order("switch", json!({ "busy": true, "retry_after": 3 }));
+    window.command(Modifiers::COMMAND, Key::Comma);
+    window.press("Bonekit AI");
+    wait_for(&mut window, "Too many requests. It goes on in ");
+    order("switch", json!({ "busy": false }));
+    wait_for(&mut window, "Fake small. A change, just now, stopped");
+    assert!(!said(&window, "Too many requests"));
 }
 
 /// The agent of Bonekit AI keeps what was said, and the editor which conversation it was.

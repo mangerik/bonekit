@@ -21,7 +21,8 @@ const usual = {
 	word_ms: 1, // between two words of the maker
 	closing: 0.1, // the part of a cap that is kept for the last call
 	page: 50, // runs in one answer of the list
-	all_forms: false, // offers a model of each form. This one only names the others, and does not speak them
+	all_forms: false, // offers a model of each form, or with 'others' none of the usual one. It only names them, and does not speak them
+	lose_finish: false, // hears no order to end a run, and gives no answer to it
 	no_account_id: false, // leaves it out, as a gateway may. Another account has another one
 	tools: [], // [{"name", "arguments"}]: the maker calls these, one in each answer, before it says its words
 };
@@ -67,7 +68,7 @@ const usualModels = ['small', 'large'].map((size, i) => ({
 const others = ['anthropic-messages', 'google-generate-content'].map((api, i) => ({
 	...usualModels[i], id: `fake-other-${i + 1}`, name: `Fake other ${i + 1}`, api, detail: 'A model that says more about itself than its name',
 }));
-const models = () => (switches.all_forms ? [...usualModels, ...others] : usualModels);
+const models = () => (switches.all_forms ? [...(switches.all_forms === 'others' ? [] : usualModels), ...others] : usualModels);
 const answer = 'The maker of this model does not exist, so it always says these same words, and it counts each of them as one token.'.split(' ');
 
 const accounts = new Map(), sessions = new Map(), codes = new Map(), runs = new Map(), runTokens = new Map();
@@ -271,6 +272,7 @@ const server = createServer(async (request, response) => {
 	try {
 		const sent = await read(request);
 		need(known, 'not_found');
+		if (switches.lose_finish && id) return request.socket.destroy();
 		need(!switches.busy || order.includes('/fake/'), 'too_many_requests');
 		const said = await calls[order]({ ...sent, request, response, note, id, query, address: `http://127.0.0.1:${server.address().port}` });
 		if (said) reply(200, said);

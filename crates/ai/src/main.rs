@@ -24,9 +24,10 @@ JSON object on each line, with an `event`. A mistake is the event `error` with t
   bonekit-ai sign-in [--label <name>]      prints a code and the page where a person says yes to it, opens that page in
                                            the browser, and waits. <name> is how the list of devices calls this one
   bonekit-ai sign-out                      ends the sign-in of this device
-  bonekit-ai account                       credits, plan, and the models on offer. `remembered_as` is the word for
-                                           this person beside what is remembered on this computer. It says nothing about
-                                           them. Without an `account_id` from the gateway it is another one for each sign-in
+  bonekit-ai account                       credits, plan, and the models on offer that the agent can speak with.
+                                           `remembered_as` is the word for this person beside what is remembered on
+                                           this computer. It says nothing about them. Without an `account_id` from the
+                                           gateway it is another one for each sign-in
   bonekit-ai usage [--after <next>]        the runs of this account and what they cost, page by page
   bonekit-ai agent                         fetches the agent, opencode, if it is not here yet, and prints where it is and
                                            where its licence is. While it comes there are lines `fetching`. `read` says
@@ -46,12 +47,17 @@ JSON object on each line, with an `event`. A mistake is the event `error` with t
                                            input ends without it, the run has failed
   bonekit-ai --version
 
+`account`, `sign-out` and `run` first finish what an earlier run has left open. Each one that the gateway knows is a line
+`settled`, with the same in it as `finished`.
 With the error `too_many_requests` comes `retry_after`, the seconds to wait.
 
 The address of the gateway is in settings.json, {\"gateway\": \"https://...\"}, in the folder bonekit-ai where this system
 keeps settings, or in the folder BONEKIT_AI_SETTINGS. In that one the token is kept in a file too, and
 no browser is opened, for tests.
 `agent_from` beside it names another https address for the files of the agent, whose checksums stay the same.";
+
+/// shortcut: one of the three forms of the protocol, until the agent is set up for another one too.
+const FORM: &str = "openai-chat";
 
 /// How many characters of the name of a device the protocol allows.
 const LABEL: usize = 100;
@@ -282,6 +288,9 @@ fn account() -> Result<(), Value> {
         None => format!("sign-in {token}"),
     };
     account["remembered_as"] = short(&whose).into();
+    if let Some(models) = account["models"].as_array_mut() {
+        models.retain(|m| m["api"] == FORM);
+    }
     say("account", account);
     Ok(())
 }
@@ -326,8 +335,7 @@ fn model_for_agent(gateway: &Gateway, token: &str, id: &str) -> Answer {
     let Some(model) = models.and_then(|all| all.iter().find(|m| m["id"] == id)) else {
         return Err(fail("model_not_offered", "This model is not on offer."));
     };
-    // shortcut: one of the three forms of the protocol, until a gateway offers a model with another one.
-    if model["api"] != "openai-chat" {
+    if model["api"] != FORM {
         let text = "This version of Bonekit cannot work with this model.";
         return Err(fail("model_not_known", text));
     }
@@ -388,7 +396,7 @@ fn run(model: &str, purpose: &str, cap: u64) -> Result<(), Value> {
             "The run cannot be written down on this computer.",
         )
     };
-    let open = store.begin(&gateway.address, &run_id).map_err(cannot)?;
+    let mut open = store.begin(&gateway.address, &run_id).map_err(cannot)?;
     let asked = json!({ "run_id": run_id, "model": model, "purpose": purpose, "cap_credits": cap });
     let begun = match gateway.post_again("/v1/runs", &token, &asked) {
         Ok(begun) => begun,
@@ -416,6 +424,7 @@ fn run(model: &str, purpose: &str, cap: u64) -> Result<(), Value> {
         json!({ "run_id": run_id, "address": address, "secret": secret, "cap_credits": begun["cap_credits"], "expires_at": begun["expires_at"], "agent": start }),
     );
     let over = order();
+    open.ends(&over);
     let done = finish(&gateway, &token, &run_id, &over);
     if is_known(&done) {
         open.settled();
@@ -455,19 +464,19 @@ fn is_known(done: &Answer) -> bool {
         .map_or_else(|error| error["error"] == "unknown_run", |_| true)
 }
 
-/// Finishes the runs of programs that ended in the middle, because their credits are still set aside. Says whether
+/// Finishes the runs that are still open, because their credits are set aside, and says what they have cost. Gives whether
 /// another program is at work on one.
 fn settle(store: &Store, gateway: &Gateway, token: &str) -> bool {
     let (left, busy) = store.left(&gateway.address);
-    for (run_id, open) in left {
-        let done = finish(
-            gateway,
-            token,
-            &run_id,
-            &json!({ "result": "failed", "check": null }),
-        );
+    for (run_id, over, open) in left {
+        // Its program ended in the middle.
+        let over = over.unwrap_or_else(|| json!({ "result": "failed", "check": null }));
+        let done = finish(gateway, token, &run_id, &over);
         if is_known(&done) {
             open.settled();
+        }
+        if let Ok(done) = done {
+            say("settled", done);
         }
     }
     busy

@@ -54,13 +54,18 @@ impl Trouble {
         Some(all.saturating_sub(self.at.elapsed().as_secs()))
     }
 
+    /// In a title and a sentence, see [`in_words`], or with the time where it is only to wait.
+    fn words(&self, maker: &str) -> [String; 2] {
+        let [title, says] = in_words(&self.said, maker);
+        [title, self.wait().map_or(says, goes_on_in)]
+    }
+
     /// The button that may help, if there is one.
     fn way_on(&self) -> Option<(String, Act)> {
         let (name, act) = match self.said["error"].as_str() {
             _ if signed_out(&self.said) => ("Sign in", Act::SignIn),
             Some("access_denied" | "expired_token") => ("Sign in", Act::SignIn),
             Some("model_not_offered") => ("Choose a model", Act::Choose),
-            Some("account_paused") => return None,
             _ if self.wait().is_some() => return None,
             _ => ("Try again", Act::Again),
         };
@@ -92,6 +97,8 @@ pub struct Service {
     /// It has shown before. The page of the account stays while its numbers are asked for once more.
     known: bool,
     books: Books,
+    /// What earlier runs have cost, as `bonekit-ai` finishes them, until their chats have told it.
+    settled: Vec<Value>,
     /// The conversations are being forgotten, and when that was asked for last.
     forgets: Option<Helper>,
     forgot: Option<Instant>,
@@ -116,6 +123,7 @@ impl Service {
         }
         while let Some(got) = self.asks.as_ref().and_then(Helper::next) {
             match got {
+                Got::Message(said) if said["event"] == "settled" => self.settled.push(said),
                 Got::Message(said) => self.learn(said),
                 Got::Over => self.asks = None,
             }
@@ -159,6 +167,12 @@ impl Service {
                     }
                 }
             }
+            if let Some(Err(trouble)) = &estimate.said
+                && signed_out(&trouble.said)
+            {
+                let said = trouble.said.clone();
+                self.leave(said);
+            }
         }
     }
 
@@ -169,8 +183,11 @@ impl Service {
             self.account = Some(said);
             return;
         }
+        if signed_out(&said) {
+            return self.leave(said);
+        }
         let trouble = Trouble::new(said);
-        if trouble.is("not_available") || signed_out(&trouble.said) {
+        if trouble.is("not_available") {
             self.account = None;
         }
         self.trouble = (!trouble.is("not_available")).then_some(trouble);
@@ -316,6 +333,10 @@ enum At {
 /// One message that Bonekit AI works on, from the press on the button until its cost is known.
 pub struct Run {
     helper: Helper,
+    /// Its name at the gateway, once it has begun.
+    id: String,
+    /// Who the model comes from.
+    maker: String,
     at: At,
     about: About,
     cap: u64,
@@ -374,7 +395,51 @@ impl Run {
         self.helper
             .send(&json!({ "finish": self.result, "check": check }));
     }
+
+    /// The line under it: how it ended, what it has cost and what is left. And whether something went wrong.
+    fn in_the_end(&self, said: &Value) -> (String, bool) {
+        let charged = said["charged_credits"].as_u64().unwrap_or(0);
+        let left = said["credits"]["available"].as_u64().unwrap_or(0);
+        let time = time(self.seconds);
+        let line = format!("{time} · {} · {} left", credits(charged), number(left));
+        match self.result {
+            "done" if self.trouble.is_none() => (format!("Done in {line}"), false),
+            "stopped" => (format!("Stopped after {line}"), false),
+            _ => {
+                let [title, says] = match (&self.trouble, &self.fault) {
+                    (Some(trouble), _) => in_words(&trouble.said, &self.maker),
+                    (None, Some(text)) => {
+                        let (title, says) = text.split_once(". ").unwrap_or((text, ""));
+                        [title.trim_end_matches('.').into(), says.into()]
+                    }
+                    (None, None) => [BROKE_OFF.into(), String::new()],
+                };
+                let cost = match charged {
+                    0 => "Nothing was charged".into(),
+                    n => format!("{} charged", credits(n)),
+                };
+                let says = format!("{says} {cost}, {} left.", number(left));
+                (format!("{title}. {}", says.trim()), true)
+            }
+        }
+    }
+
+    /// The same as long as the gateway has not said what it has cost, because of `said`.
+    fn without_cost(&self, said: &Value) -> String {
+        if !signed_out(said) {
+            return "What this run has cost is not known yet. Bonekit's server did not answer. It is added up the next time that it does, and what was done is in the files.".into();
+        }
+        let done = self.result == "done" && self.trouble.is_none();
+        let [title, says] = match done {
+            true => in_words(said, ""),
+            false => [BROKE_OFF.into(), NOBODY.into()],
+        };
+        format!("{title}. {says}")
+    }
 }
+
+const BROKE_OFF: &str = "This run has ended before it was done";
+const NOBODY: &str = "Nobody is signed in on this computer.";
 
 /// The bytes of the agent that have come, and of how many.
 fn fetched(said: &Value) -> [u64; 2] {
@@ -402,13 +467,14 @@ fn credits(n: u64) -> String {
 }
 
 fn goes_on_in(seconds: u64) -> String {
-    format!("It goes on in {seconds} s by itself.")
+    format!("It goes on in {} by itself.", time(seconds))
 }
 
 fn time(seconds: u64) -> String {
-    match (seconds / 60, seconds % 60) {
-        (0, s) => format!("{s} s"),
-        (min, s) => format!("{min} min {s} s"),
+    match (seconds / 3600, seconds / 60 % 60, seconds % 60) {
+        (0, 0, s) => format!("{s} s"),
+        (0, min, s) => format!("{min} min {s} s"),
+        (h, min, _) => format!("{h} h {min} min"),
     }
 }
 
@@ -456,10 +522,7 @@ fn in_words(said: &Value, maker: &str) -> [String; 2] {
             "The most that this run may cost is reached",
             "What was done until then is in the files.",
         ],
-        "access_denied" => [
-            "The sign-in was refused",
-            "Nobody is signed in on this computer.",
-        ],
+        "access_denied" => ["The sign-in was refused", NOBODY],
         "expired_token" => ["The code is too old", "Sign in again to get a new one."],
         _ => {
             let says = acp::clean(said["error_description"].as_str().unwrap_or_default());
@@ -707,10 +770,9 @@ impl Chat {
         }
         let maker = model.as_ref().map(goes_to).unwrap_or_default();
         let fault = |trouble: &Trouble| {
-            let [title, mut says] = in_words(&trouble.said, &maker);
-            if let Some(seconds) = trouble.wait() {
+            let [title, says] = trouble.words(&maker);
+            if trouble.wait().is_some() {
                 ctx.request_repaint_after(Duration::from_millis(500));
-                says = goes_on_in(seconds);
             }
             let own = (own.0.to_string(), own.1.clone());
             Some(Stand::Card(Card {
@@ -847,11 +909,14 @@ impl Chat {
             return;
         };
         let talks = self.talks_with(SERVICE);
+        let maker = self.offered().as_ref().map(goes_to).unwrap_or_default();
         match Helper::start(&service.program, &["agent"], false, ctx) {
             Ok(helper) => {
                 self.run = Some(Run {
                     talks,
                     helper,
+                    id: String::new(),
+                    maker,
                     at: At::Fetches([0; 2]),
                     about,
                     cap,
@@ -887,7 +952,9 @@ impl Chat {
                 let trouble = run.trouble.as_ref()?;
                 match (trouble.wait(), trouble.is("unreachable")) {
                     (Some(0), _) => return None,
-                    (Some(seconds), _) => format!("Too many requests, it goes on in {seconds} s"),
+                    (Some(seconds), _) => {
+                        format!("Too many requests, it goes on in {}", time(seconds))
+                    }
                     (None, true) => "Bonekit's server does not answer, it tries again".into(),
                     (None, false) => return None,
                 }
@@ -910,9 +977,10 @@ impl Chat {
         while let Some(got) = self.run.as_ref().and_then(|r| r.helper.next()) {
             match got {
                 Got::Message(said) => self.run_says(said, ctx),
-                Got::Over => self.run_is_over(),
+                Got::Over => self.run_is_over(&Value::Null),
             }
         }
+        self.tell_what_was_owed();
         // Whatever has ended the agent ends the run too, and its credits are free again.
         if let Some(run) = self.run.as_mut().filter(|r| r.at == At::Goes)
             && self.talk.is_none()
@@ -941,7 +1009,11 @@ impl Chat {
                     Err(why) => self.refused(Trouble::own(why), ctx),
                 }
             }
-            ("ready", _) => self.run_begins(&said["agent"], ctx),
+            ("settled", _) => self.service.borrow_mut().settled.push(said),
+            ("ready", _) => {
+                run.id = said["run_id"].as_str().unwrap_or_default().into();
+                self.run_begins(&said["agent"], ctx);
+            }
             // Of two programs, the agent may be heard first.
             ("call", At::Ends) if said["error"].is_string() => {
                 run.trouble = Some(Trouble::new(said));
@@ -958,11 +1030,15 @@ impl Chat {
                 }
             }
             ("finished", _) => {
-                self.tell_cost(&said);
+                let (text, bad) = run.in_the_end(&said);
                 self.run = None;
+                match bad {
+                    true => self.fault(text, None),
+                    false => self.note(text),
+                }
                 self.ask_again(ctx);
             }
-            ("error", At::Ends) => self.run_is_over(),
+            ("error", At::Ends) => self.run_is_over(&said),
             ("error", At::Fetches(_) | At::Begins) => self.refused(Trouble::new(said), ctx),
             _ => {}
         }
@@ -980,7 +1056,12 @@ impl Chat {
     fn refused(&mut self, trouble: Trouble, ctx: &egui::Context) {
         self.message_back();
         let old = trouble.is("not_enough_credits") || trouble.is("model_not_offered");
-        self.service.borrow_mut().trouble = Some(trouble);
+        let mut service = self.service.borrow_mut();
+        match signed_out(&trouble.said) {
+            true => service.leave(trouble.said),
+            false => service.trouble = Some(trouble),
+        }
+        drop(service);
         if old {
             self.ask_again(ctx);
         }
@@ -1067,8 +1148,8 @@ impl Chat {
         );
     }
 
-    /// `bonekit-ai` has ended, or cannot say what the run has cost.
-    fn run_is_over(&mut self) {
+    /// `bonekit-ai` has ended, or cannot say what the run has cost, because of `said`.
+    fn run_is_over(&mut self, said: &Value) {
         let Some(run) = &self.run else { return };
         if run.waits() {
             self.message_back();
@@ -1079,46 +1160,42 @@ impl Chat {
         if self.busy() {
             self.finish(None);
         }
-        self.run = None;
-        self.fault(
-            "What this run has cost is not known yet. Bonekit's server did not answer. It is added up the next time that it does, and what was done is in the files.",
-            None,
-        );
+        let Some(mut run) = self.run.take() else {
+            return;
+        };
+        self.items.push(Item::Note {
+            text: run.without_cost(said),
+            line: None,
+            bad: true,
+            run: Some(run.id.clone()),
+        });
+        if signed_out(said) {
+            // Somebody has signed in again by the time that it is finished.
+            run.trouble.take_if(|t| signed_out(&t.said));
+            self.service.borrow_mut().leave(said.clone());
+        }
+        self.owed.push(run);
     }
 
-    /// The line under a run: how it ended, what it has cost and what is left.
-    fn tell_cost(&mut self, said: &Value) {
-        let maker = self.offered().as_ref().map(goes_to).unwrap_or_default();
-        let Some(run) = &mut self.run else { return };
-        let charged = said["charged_credits"].as_u64().unwrap_or(0);
-        let left = said["credits"]["available"].as_u64().unwrap_or(0);
-        let time = time(run.seconds);
-        let line = format!("{time} · {} · {} left", credits(charged), number(left));
-        match run.result {
-            "done" if run.trouble.is_none() => self.note(format!("Done in {line}")),
-            "stopped" => self.note(format!("Stopped after {line}")),
-            _ => {
-                let fault = run.fault.take();
-                let [title, says] = match (&run.trouble, fault) {
-                    (Some(trouble), _) => in_words(&trouble.said, &maker),
-                    (None, Some(text)) => {
-                        let (title, says) = text.split_once(". ").unwrap_or((&text, ""));
-                        [title.trim_end_matches('.').into(), says.into()]
-                    }
-                    (None, None) => [
-                        "This run has ended before it was done".into(),
-                        String::new(),
-                    ],
-                };
-                let cost = match charged {
-                    0 => "Nothing was charged".into(),
-                    n => format!("{} charged", credits(n)),
-                };
-                let says = format!("{says} {cost}, {} left.", number(left));
-                self.run = None;
-                self.fault(format!("{title}. {}", says.trim()), None);
+    /// Puts what a run has cost where it was not known.
+    fn tell_what_was_owed(&mut self) {
+        let settled = &mut self.service.borrow_mut().settled;
+        let items = &mut self.items;
+        self.owed.retain(|owed| {
+            let Some(at) = settled.iter().position(|s| s["run_id"] == owed.id) else {
+                return true;
+            };
+            let said = settled.swap_remove(at);
+            for item in &mut *items {
+                if let Item::Note { text, bad, run, .. } = item
+                    && run.as_ref() == Some(&owed.id)
+                {
+                    (*text, *bad) = owed.in_the_end(&said);
+                    *run = None;
+                }
             }
-        }
+            false
+        });
     }
 
     /// The person stops a run whose agent has not started yet.
@@ -1157,7 +1234,15 @@ mod tests {
         let all = [0, 7, 120, 1240, 1_000_000].map(number);
         assert_eq!(all, ["0", "7", "120", "1,240", "1,000,000"]);
         assert_eq!([credits(1), credits(0)], ["1 credit", "0 credits"]);
-        assert_eq!([time(42), time(364)], ["42 s", "6 min 4 s"]);
+        let times = [42, 364, 3599, 3600, 19988].map(time);
+        let all = [
+            "42 s",
+            "6 min 4 s",
+            "59 min 59 s",
+            "1 h 0 min",
+            "5 h 33 min",
+        ];
+        assert_eq!(times, all);
     }
 
     /// Every error of docs/ai-protocol.md that a person can meet has words of its own, and an unknown one says what the

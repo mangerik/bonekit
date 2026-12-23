@@ -245,7 +245,7 @@ Jawaban bisa hilang di jalan, jadi klien mengirim permintaan yang sama lagi, den
 | `POST /v1/runs`, untuk run yang sudah berakhir | `run_finished`. Run baru butuh `run_id` baru |
 | `finish`, juga dengan `result` lain | memberi `result` pertama dan `charged_credits` pertama. Satu run dipotong satu kali |
 
-Klien yang tertutup di tengah jalan menyelesaikan run yang sudah dicatatnya begitu ia berjalan lagi. Sampai saat itu kreditnya tetap disisihkan.
+Klien yang tertutup di tengah jalan menyelesaikan run yang sudah dicatatnya begitu ia berjalan lagi. Sampai saat itu kreditnya tetap disisihkan. Klien yang menyelesaikan sebuah run belakangan mengirim `result` yang sebenarnya dari run itu, dan `failed` hanya untuk run yang terputus di tengah.
 
 Penolakan tidak membuktikan bahwa sebuah run belum dimulai: jawaban atas permintaan pertama bisa hilang, dan hanya yang kedua yang ditolak. Karena itu sesudah setiap penolakan `POST /v1/runs` klien mengirim `finish` dengan `failed`, dan baru melupakan run itu sesudah mendapat hasilnya, atau `unknown_run`.
 

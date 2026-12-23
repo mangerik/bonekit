@@ -50,8 +50,10 @@ pub struct Page {
 }
 
 impl Books {
-    /// Takes what `bonekit-ai` has said. True once nobody is signed in any more.
-    fn refresh(&mut self) -> bool {
+    /// Takes what `bonekit-ai` has said, and what earlier runs have cost into `settled`. True once nobody is signed in any
+    /// more.
+    fn refresh(&mut self, settled: &mut Vec<Value>) -> bool {
+        let mut out = false;
         while let Some(got) = self.asks.as_ref().and_then(Helper::next) {
             match got {
                 Got::Message(mut said) if said["event"] == "usage" => {
@@ -60,13 +62,17 @@ impl Books {
                     let new = said["runs"].as_array_mut().map(std::mem::take);
                     self.take(new.unwrap_or_default(), next);
                 }
-                Got::Message(said) => self.trouble = Some(Trouble::new(said)),
+                Got::Message(said) => {
+                    out |= signed_out(&said);
+                    self.trouble = Some(Trouble::new(said));
+                }
                 Got::Over => self.asks = None,
             }
         }
         while let Some(got) = self.probe.as_ref().and_then(Helper::next) {
             match got {
                 Got::Message(said) => {
+                    out |= signed_out(&said);
                     let names = ["account_paused", "service_off"];
                     let closed = names.iter().any(|n| said["error"] == *n);
                     self.closed = closed.then(|| Trouble::new(said));
@@ -74,7 +80,6 @@ impl Books {
                 Got::Over => self.probe = None,
             }
         }
-        let mut out = false;
         while let Some(got) = self.signs_out.as_ref().and_then(Helper::next) {
             match got {
                 Got::Message(said) if said["event"] == "signed_out" => {
@@ -82,6 +87,7 @@ impl Books {
                     self.parting = note.map(|n| ["You are signed out".into(), n]);
                     out = true;
                 }
+                Got::Message(said) if said["event"] == "settled" => settled.push(said),
                 Got::Message(mut said) => {
                     if said["error"] == "run_in_progress" {
                         said["error"] = "too_many_runs".into();
@@ -117,6 +123,10 @@ impl Books {
 
     fn ask(&mut self, program: &Path, after: Option<&str>, ctx: &egui::Context) {
         self.after = after.map(Into::into);
+        // What it says to wait begins anew, should this one bring no answer.
+        if let Some(trouble) = &mut self.trouble {
+            trouble.at = Instant::now();
+        }
         let words = match after {
             Some(next) => vec!["usage", "--after", next],
             None => vec!["usage"],
@@ -149,19 +159,24 @@ impl Books {
 
 impl Service {
     pub(super) fn refresh_books(&mut self) {
-        if self.books.refresh() {
+        if self.books.refresh(&mut self.settled) {
             // As `account` would answer now.
-            self.trouble = Some(Trouble::new(json!({ "error": "signed_out" })));
-            self.account = None;
-            self.asks = None;
-            self.estimate = None;
-            self.note = None;
-            let parting = self.books.parting.take();
-            self.books = Books {
-                parting,
-                ..Books::default()
-            };
+            self.leave(json!({ "error": "signed_out" }));
         }
+    }
+
+    /// Nobody is signed in any more, so nothing of the account stays.
+    pub(super) fn leave(&mut self, said: Value) {
+        self.trouble = Some(Trouble::new(said));
+        self.account = None;
+        self.asks = None;
+        self.estimate = None;
+        self.note = None;
+        let parting = self.books.parting.take();
+        self.books = Books {
+            parting,
+            ..Books::default()
+        };
     }
 
     fn rows(&self) -> Vec<Row> {
@@ -179,10 +194,7 @@ impl Service {
         }
         let trouble = self.trouble.as_ref().or(self.books.closed.as_ref());
         if let Some(trouble) = trouble {
-            let [title, mut says] = in_words(&trouble.said, "");
-            if let Some(seconds) = trouble.wait() {
-                says = goes_on_in(seconds);
-            }
+            let [title, says] = trouble.words("");
             rows.push(row([title, says], trouble.way_on().into_iter().collect()));
         }
         rows
@@ -240,7 +252,7 @@ impl Service {
         // What is wrong with the account is said there.
         let trouble = self.books.trouble.as_ref();
         let trouble = trouble.filter(|_| self.trouble.is_none());
-        page.trouble = trouble.map(|t| in_words(&t.said, ""));
+        page.trouble = trouble.map(|t| t.words(""));
         page
     }
 }
@@ -250,12 +262,16 @@ impl Chat {
     pub fn account_page(&self, ctx: &egui::Context) -> Page {
         self.look_at_service(ctx);
         let mut service = self.service.borrow_mut();
+        let waits = |t: Option<&Trouble>| t.and_then(Trouble::wait);
+        let again = match &service.books.trouble {
+            None => service.books.runs.is_none(),
+            trouble => waits(trouble.as_ref()) == Some(0),
+        };
         if let Some(agent) = &self.found.service
             && service.account.is_some()
             && service.asks.is_none()
             && service.books.asks.is_none()
-            && (service.books.old
-                || service.books.runs.is_none() && service.books.trouble.is_none())
+            && (service.books.old || again)
         {
             service.books.old = false;
             service.books.parting = None;
@@ -265,7 +281,8 @@ impl Chat {
             service.books.probe =
                 words.and_then(|w| Helper::start(&agent.program, &w, false, ctx).ok());
         }
-        if service.trouble.as_ref().is_some_and(|t| t.wait().is_some()) {
+        let troubles = [&service.trouble, &service.books.trouble];
+        if troubles.iter().any(|t| waits(t.as_ref()).is_some()) {
             ctx.request_repaint_after(Duration::from_millis(500));
         }
         service.page()

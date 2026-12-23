@@ -245,7 +245,7 @@ An answer can get lost on the way, so the client sends the same request again, w
 | `POST /v1/runs`, for a run that is over | `run_finished`. A new run needs a new `run_id` |
 | `finish`, also with another `result` | gives the first `result` and the first `charged_credits`. A run is charged once |
 
-A client that was closed in the middle finishes the run that it has written down as soon as it starts again. Until then its credits stay set aside.
+A client that was closed in the middle finishes the run that it has written down as soon as it starts again. Until then its credits stay set aside. A client that finishes a run later sends the `result` that the run really had, and `failed` only for a run that broke off.
 
 A refusal does not prove that a run has not begun: the answer to the first request can be lost, and only the second one be refused. After any refusal of `POST /v1/runs` the client therefore sends `finish` with `failed`, and forgets the run only when it has the result, or `unknown_run`.
 

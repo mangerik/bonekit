@@ -124,11 +124,12 @@ impl Store {
         let mut file = private().create_new(true).open(&path)?;
         file.lock()?;
         file.write_all(gateway.as_bytes())?;
-        Ok(Open { path, _lock: file })
+        Ok(Open { path, file })
     }
 
-    /// The runs of programs that ended in the middle, and whether another program is at work on one.
-    pub fn left(&self, gateway: &str) -> (Vec<(String, Open)>, bool) {
+    /// The runs that are not finished, each with what [`Open::ends`] has written down, and whether another program is at
+    /// work on one.
+    pub fn left(&self, gateway: &str) -> (Vec<(String, Option<Value>, Open)>, bool) {
         let (mut left, mut busy) = (Vec::new(), false);
         for entry in std::fs::read_dir(self.folder.join("runs"))
             .into_iter()
@@ -143,10 +144,13 @@ impl Store {
                 busy = true;
                 continue;
             }
-            let mut of = String::new();
-            if file.read_to_string(&mut of).is_ok() && of == gateway {
+            let mut kept = String::new();
+            let read = file.read_to_string(&mut kept).is_ok();
+            let (of, over) = kept.split_once('\n').unwrap_or((&kept, ""));
+            if read && of == gateway {
                 let run_id = entry.file_name().to_string_lossy().into_owned();
-                left.push((run_id, Open { path, _lock: file }));
+                let over = serde_json::from_str(over).ok();
+                left.push((run_id, over, Open { path, file }));
             }
         }
         (left, busy)
@@ -156,10 +160,16 @@ impl Store {
 /// A run that is written down.
 pub struct Open {
     path: PathBuf,
-    _lock: File,
+    /// Its lock is held as long as this is.
+    file: File,
 }
 
 impl Open {
+    /// Writes down how the run ended, before the gateway hears of it. Without that it counts as one that broke off.
+    pub fn ends(&mut self, over: &Value) {
+        let _ = self.file.write_all(format!("\n{over}").as_bytes());
+    }
+
     pub fn settled(self) {
         let _ = std::fs::remove_file(&self.path);
     }

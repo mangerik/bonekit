@@ -1288,7 +1288,9 @@ fn show(
         Item::Step(step) => self::step(ui, step, view),
         Item::Question(q) => question(ui, i, q, leads),
         Item::Changed(c) => changed(ui, i, c, document, leads),
-        Item::Note { text, line, bad } => {
+        Item::Note {
+            text, line, bad, ..
+        } => {
             note(ui, text, line.as_deref(), *bad);
             None
         }

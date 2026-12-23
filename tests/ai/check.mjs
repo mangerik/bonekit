@@ -22,6 +22,8 @@ let fake, gateway, relay, address, printed = '', settings, number = 0;
 const children = new Set();
 // Every request that has gone to the gateway, and what the relay does with the next ones.
 let sent = [], lose = () => false, change = null;
+// What the last command has said about earlier runs, before its own line.
+let settled = [];
 
 const order = async (path, body) => (await fetch(`${gateway}/fake/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
 
@@ -40,7 +42,9 @@ function start(...words) {
 	};
 }
 async function once(event, ...words) {
-	const running = start(...words), line = await running.next();
+	const running = start(...words);
+	let line = await running.next();
+	for (settled = []; line.event === 'settled'; line = await running.next()) settled.push(line);
 	assert.equal(line.event, event, JSON.stringify(line));
 	assert.equal(await running.ended, event === 'error' ? 1 : 0);
 	return line;
@@ -418,6 +422,48 @@ test('a run whose program or editor goes away is finished', async () => {
 	assert.deepEqual(readdirSync(join(settings, 'runs')), [killed.run_id]);
 	assert.equal(await available(), 1000);
 	assert.equal(readdirSync(join(settings, 'runs')).length, 0);
+});
+
+test('a run that is finished later keeps its result', async () => {
+	await signIn();
+	const runs = join(settings, 'runs'), last = async () => (await once('usage', 'usage')).runs[0].state;
+	for (const [result, check] of [['stopped', null], ['done', true]]) {
+		const one = await run();
+		await (await call(one)).text();
+		await one.next();
+		await order('switch', { lose_finish: true });
+		assert.equal((await one.finish(result, check)).error, 'unreachable');
+		assert.deepEqual([await last(), readdirSync(runs)], ['running', [one.run_id]]);
+		await once('account', 'account');
+		assert.deepEqual([settled, readdirSync(runs)], [[], [one.run_id]], 'nothing is said as long as nobody answers');
+		await order('switch', { lose_finish: false });
+		sent = [];
+		const { credits } = await once('account', 'account');
+		assert.deepEqual(settled.map((line) => [line.run_id, line.result, line.charged_credits, line.credits.available]), [[one.run_id, result, 13, credits.available]]);
+		assert.deepEqual(JSON.parse(sent.find(({ url }) => url.endsWith('/finish')).body), { result, check });
+		assert.deepEqual([await last(), readdirSync(runs)], [result, []]);
+	}
+	// The program is ended while it waits for the answer.
+	await order('switch', { lose_finish: true });
+	const one = await run();
+	one.say({ finish: 'stopped', check: null });
+	while (!sent.some(({ url }) => url.includes(one.run_id))) await wait(20);
+	one.child.kill('SIGKILL');
+	await one.ended;
+	await order('switch', { lose_finish: false });
+	await once('signed_out', 'sign-out');
+	assert.deepEqual(settled.map(({ result }) => result), ['stopped'], 'signing out says it too');
+});
+
+test('a model that the agent cannot speak with is not on offer', async () => {
+	await signIn();
+	const ids = async () => (await once('account', 'account')).models.map(({ id }) => id);
+	const usual = await ids();
+	assert.deepEqual(usual, ['fake-small', 'fake-large']);
+	await order('switch', { all_forms: true });
+	assert.deepEqual(await ids(), usual);
+	await order('switch', { all_forms: 'others' });
+	assert.deepEqual(await ids(), []);
 });
 
 test('an agent that is not the one Bonekit knows is thrown away', async () => {
