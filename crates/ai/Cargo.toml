@@ -1,0 +1,22 @@
+# A workspace of its own, so that the libraries for the network are in no Cargo.lock but this one. `bonekit` and the
+# editor open no network.
+[workspace]
+
+[package]
+name = "bonekit-ai"
+version = "0.1.0-alpha.3"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+# For the ids of runs and the secret of the local address.
+getrandom = "0.4.4"
+# Reads the head of a request to the local address. ureq brings it anyway.
+httparse = "1.10.1"
+# The Keychain, the Credential Manager and the Secret Service.
+keyring = "4.2.0"
+serde_json = "1.0.157"
+# HTTPS, with rustls and the root certificates of Mozilla.
+ureq = { version = "3.6.0", default-features = false, features = ["rustls"] }

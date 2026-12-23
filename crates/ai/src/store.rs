@@ -1,0 +1,184 @@
+//! What is kept between two starts: the token of this device, and the runs that are not finished.
+
+use std::fs::{DirBuilder, File, OpenOptions};
+use std::io::{Read, Write};
+use std::path::PathBuf;
+
+use serde_json::{Value, json};
+
+use crate::gateway::fail;
+
+const SERVICE: &str = "Bonekit AI";
+
+pub struct Store {
+    folder: PathBuf,
+    /// Off for tests, which must never touch the passwords of the person who runs them.
+    system: bool,
+}
+
+impl Store {
+    /// With `BONEKIT_AI_SETTINGS` everything is in that folder, the token too.
+    pub fn new() -> Option<Store> {
+        let var = |name| std::env::var_os(name).map(PathBuf::from);
+        if let Some(folder) = var("BONEKIT_AI_SETTINGS") {
+            let system = false;
+            return Some(Store { folder, system });
+        }
+        let folder = if cfg!(windows) {
+            var("APPDATA")
+        } else if cfg!(target_os = "macos") {
+            var("HOME").map(|h| h.join("Library/Application Support"))
+        } else {
+            var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|h| h.join(".config")))
+        };
+        let folder = folder?.join("bonekit-ai");
+        Some(Store {
+            folder,
+            system: true,
+        })
+    }
+
+    /// `settings.json`, for example `{"gateway": "https://gateway.example"}`.
+    pub fn settings(&self) -> Option<Value> {
+        let text = std::fs::read(self.folder.join("settings.json")).ok()?;
+        serde_json::from_slice(&text).ok()
+    }
+
+    fn token_file(&self) -> PathBuf {
+        self.folder.join("token.json")
+    }
+
+    /// The token belongs to the address, so another gateway in the settings never gets it.
+    pub fn token(&self, gateway: &str) -> Option<String> {
+        let entry = self
+            .system
+            .then(|| keyring::v1::Entry::new(SERVICE, gateway));
+        if let Some(token) = entry.and_then(|e| e.ok()?.get_password().ok()) {
+            return Some(token);
+        }
+        let kept: Value = serde_json::from_slice(&std::fs::read(self.token_file()).ok()?).ok()?;
+        let token = kept["token"].as_str()?;
+        (kept["gateway"] == gateway).then(|| token.into())
+    }
+
+    /// Says where it is now: `system`, or `file` when the system has no place for it.
+    pub fn keep(&self, gateway: &str, token: &str) -> Result<&'static str, Value> {
+        let entry = self
+            .system
+            .then(|| keyring::v1::Entry::new(SERVICE, gateway));
+        if let Some(Ok(entry)) = entry
+            && entry.set_password(token).is_ok()
+        {
+            let _ = std::fs::remove_file(self.token_file());
+            return Ok("system");
+        }
+        let kept = json!({ "gateway": gateway, "token": token }).to_string();
+        let new = self.folder.join("token.new");
+        let write = || {
+            self.make("")?;
+            let _ = std::fs::remove_file(&new);
+            private()
+                .create_new(true)
+                .open(&new)?
+                .write_all(kept.as_bytes())?;
+            std::fs::rename(&new, self.token_file())
+        };
+        let text = "The sign-in cannot be kept on this computer.";
+        write().map_err(|_| fail("cannot_keep", text))?;
+        Ok("file")
+    }
+
+    pub fn forget(&self, gateway: &str) {
+        if self.system
+            && let Ok(entry) = keyring::v1::Entry::new(SERVICE, gateway)
+        {
+            let _ = entry.delete_credential();
+        }
+        let _ = std::fs::remove_file(self.token_file());
+    }
+
+    fn make(&self, folder: &str) -> std::io::Result<()> {
+        let mut builder = DirBuilder::new();
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+        builder.recursive(true).create(self.folder.join(folder))
+    }
+
+    /// Writes a run down before the gateway hears of it. The lock says that this program is still at work on it.
+    pub fn begin(&self, gateway: &str, run_id: &str) -> std::io::Result<Open> {
+        self.make("runs")?;
+        let path = self.folder.join("runs").join(run_id);
+        let mut file = private().create_new(true).open(&path)?;
+        file.lock()?;
+        file.write_all(gateway.as_bytes())?;
+        Ok(Open { path, _lock: file })
+    }
+
+    /// The runs of programs that ended in the middle, and whether another program is at work on one.
+    pub fn left(&self, gateway: &str) -> (Vec<(String, Open)>, bool) {
+        let (mut left, mut busy) = (Vec::new(), false);
+        for entry in std::fs::read_dir(self.folder.join("runs"))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let path = entry.path();
+            let Ok(mut file) = private().open(&path) else {
+                continue;
+            };
+            if file.try_lock().is_err() {
+                busy = true;
+                continue;
+            }
+            let mut of = String::new();
+            if file.read_to_string(&mut of).is_ok() && of == gateway {
+                let run_id = entry.file_name().to_string_lossy().into_owned();
+                left.push((run_id, Open { path, _lock: file }));
+            }
+        }
+        (left, busy)
+    }
+}
+
+/// A run that is written down.
+pub struct Open {
+    path: PathBuf,
+    _lock: File,
+}
+
+impl Open {
+    pub fn settled(self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+/// On Windows the folder already belongs to its user alone.
+fn private() -> OpenOptions {
+    let mut options = OpenOptions::new();
+    options.read(true).write(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options
+}
+
+/// Only by hand, because it touches the passwords of the person who runs it. Three starts, with `keep`, `read` and
+/// `remove`: `BONEKIT_AI_REAL_STORE=keep cargo test -- --ignored --exact store::by_hand_the_real_store --nocapture`
+#[test]
+#[ignore = "touches the real Keychain"]
+fn by_hand_the_real_store() {
+    let folder = std::env::temp_dir().join("bonekit-ai-by-hand");
+    let store = Store {
+        folder,
+        system: true,
+    };
+    let name = "TEST of bonekit-ai, may be deleted";
+    match std::env::var("BONEKIT_AI_REAL_STORE").as_deref() {
+        Ok("keep") => println!("kept in: {}", store.keep(name, "not a real token").unwrap()),
+        Ok("read") => println!("read: {:?}", store.token(name)),
+        Ok("remove") => {
+            store.forget(name);
+            println!("after removing: {:?}", store.token(name));
+        }
+        _ => println!("nothing done"),
+    }
+}
