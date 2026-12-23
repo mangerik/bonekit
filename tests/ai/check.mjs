@@ -152,6 +152,18 @@ test('a second sign-in ends the first', async () => {
 	assert.equal(await available(), 1000);
 });
 
+test('what is remembered belongs to an account, or to one sign-in where the gateway names none', async () => {
+	const as = async (name) => { await signIn(name); const line = await once('account', 'account'); return line.remembered_as; };
+	const [one, two] = [`a${++number}`, `a${++number}`], first = await as(one), other = await as(two);
+	assert.match(first, /^[0-9a-f]{16}$/);
+	assert.notEqual(other, first);
+	assert.equal(await as(one), first, 'after signing out and in again');
+	await order('switch', { no_account_id: true });
+	const nameless = await as(one);
+	assert.equal((await once('account', 'account')).remembered_as, nameless);
+	assert.equal(new Set([first, nameless, await as(one)]).size, 3);
+});
+
 test('the name of a device is short enough for the gateway, or left out', async () => {
 	for (const [label, kept] of [['ä'.repeat(150), 'ä'.repeat(100)], ['  ', null]]) {
 		sent = [];

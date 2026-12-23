@@ -105,6 +105,22 @@ test('the account says what the client has to show', async () => {
 	}
 });
 
+test('an account is known again by its id, if the gateway gives one', async () => {
+	const name = randomUUID(), id = async (account) => (await ask('GET', '/v1/account', undefined, (await order('account', { account, credits: 100 })).token)).account_id;
+	const first = await id(name), again = await id(name), other = await id(randomUUID());
+	if (first === undefined) return assert.deepEqual([again, other], [undefined, undefined]);
+	assert.ok(typeof first === 'string' && first);
+	assert.equal(again, first, 'another device of the same account');
+	assert.notEqual(other, first);
+	assert.ok(!first.includes(name) && !/^\d+$/.test(first));
+});
+
+test('an account may come without an id', fakeOnly, async () => {
+	await order('switch', { no_account_id: true });
+	assert.ok(!('account_id' in await ask('GET', '/v1/account')));
+	await order('switch', {});
+});
+
 test('an estimate is a range below its cap, and takes nothing', async () => {
 	const before = await available(), size = { purpose: 'new', drawing_bytes: 0, character_bytes: 0, pictures: 1 };
 	const { low_credits, high_credits, cap_credits } = await ask('POST', '/v1/estimate', { model: model.id, ...size });

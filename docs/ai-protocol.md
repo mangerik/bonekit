@@ -86,6 +86,7 @@ The answer has `device_code`, `user_code`, `verification_uri`, `expires_in` and 
 ```json
 {
   "signed_in_as": "m…@example.com",
+  "account_id": "3f0b8a52-7c1e-4d0a-9a53-1f6f0c2b7e44",
   "device_label": "Desk",
   "credits": {
     "available": 120,
@@ -113,6 +114,7 @@ The answer has `device_code`, `user_code`, `verification_uri`, `expires_in` and 
 | Field | |
 |---|---|
 | `signed_in_as` | For the screen only. The gateway shortens it |
+| `account_id` | Optional. A string that is the same for the life of the account and different for every other one. It says nothing about the person: not the address, not a part of it, and not a number that counts accounts. With it a client knows the same person again after signing out, for what it keeps on their computer. Without it a client must take every sign-in for somebody else |
 | `device_label` | As sent when signing in, or `null` without one |
 | `credits.available` | What a new run can set aside. Never below zero |
 | `credits.held` | Set aside for runs that are not settled |
@@ -304,7 +306,7 @@ These are rules for both sides, also when something goes wrong, and also for a l
 
 **A client may log:** the time, the call, the status, the name of an error, the `run_id`, the `id` of the model, `purpose`, `result`, `check`, sizes, durations and credits.
 
-**A client must not log:** tokens of any kind, `device_code`, `user_code`, what the person wrote, what the model answered, pictures, films, the content of the two files, names of characters, files and folders, `signed_in_as`, `device_label`, or the body of any error in a call to a model.
+**A client must not log:** tokens of any kind, `device_code`, `user_code`, what the person wrote, what the model answered, pictures, films, the content of the two files, names of characters, files and folders, `signed_in_as`, `account_id`, `device_label`, or the body of any error in a call to a model.
 
 **A gateway may log:** the time, the call, the status, the name of an error, the `run_id`, the model, numbers of tokens, sizes, durations and a shortened IP address.
 

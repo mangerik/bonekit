@@ -273,8 +273,7 @@ impl Preferences {
         if let Some(i) = look::choices(c.ui, r, &names, &[], &[], on).filter(|i| *i != on) {
             wish = Some(Wish::Commands(i == 1));
         }
-        let talks = chat.settings.talks.len();
-        let about = match talks {
+        let about = match chat.talks_to_go_on_with() {
             0 => "None is remembered yet".into(),
             1 => {
                 "One is remembered, to go on with it. What was said is kept by the agent, not here."
@@ -284,9 +283,11 @@ impl Preferences {
                 "{n} are remembered, to go on with them. What was said is kept by the agent, not here."
             ),
         };
-        let wide = if talks == 0 { 0.0 } else { c.wide_of("Forget") };
+        // Also for those of somebody else: nothing but this removes them.
+        let none = chat.settings.talks.is_empty();
+        let wide = if none { 0.0 } else { c.wide_of("Forget") };
         let r = c.row("Earlier conversations", &about, MUTED, wide);
-        if talks > 0 && c.button(r, "Forget", "Forget earlier conversations", Weight::Ghost) {
+        if !none && c.button(r, "Forget", "Forget earlier conversations", Weight::Ghost) {
             wish = Some(Wish::ForgetTalks);
         }
         c.ends();

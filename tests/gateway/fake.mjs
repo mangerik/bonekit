@@ -22,6 +22,7 @@ const usual = {
 	closing: 0.1, // the part of a cap that is kept for the last call
 	page: 50, // runs in one answer of the list
 	all_forms: false, // offers a model of each form. This one only names the others, and does not speak them
+	no_account_id: false, // leaves it out, as a gateway may. Another account has another one
 	tools: [], // [{"name", "arguments"}]: the maker calls these, one in each answer, before it says its words
 };
 let switches = usual;
@@ -81,7 +82,7 @@ const total = ({ lots }) => Object.values(lots).reduce((sum, n) => sum + n);
 const offered = (id) => models().find((model) => model.id === id) ?? refuse('model_not_offered');
 
 function signIn(name, label = null) {
-	if (!accounts.has(name)) accounts.set(name, { name, plan: null, lots: { plan: 0, given: 0, bought: 1000 } });
+	if (!accounts.has(name)) accounts.set(name, { name, id: randomUUID(), plan: null, lots: { plan: 0, given: 0, bought: 1000 } });
 	const token = secret();
 	sessions.set(token, { account: accounts.get(name), label, revoked: false });
 	return token;
@@ -139,7 +140,7 @@ const calls = {
 	},
 	'GET /v1/account'({ request }) {
 		const { account, label } = session(sessions, request);
-		return { signed_in_as: `${account.name[0]}…@example.com`, device_label: label, credits: credits(account), plan: account.plan, models: models() };
+		return { signed_in_as: `${account.name[0]}…@example.com`, ...(!switches.no_account_id && { account_id: account.id }), device_label: label, credits: credits(account), plan: account.plan, models: models() };
 	},
 	'POST /v1/estimate'({ request, body }) {
 		session(sessions, request);

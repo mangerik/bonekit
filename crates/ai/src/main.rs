@@ -24,8 +24,9 @@ JSON object on each line, with an `event`. A mistake is the event `error` with t
   bonekit-ai sign-in [--label <name>]      prints a code and the page where a person says yes to it, opens that page in
                                            the browser, and waits. <name> is how the list of devices calls this one
   bonekit-ai sign-out                      ends the sign-in of this device
-  bonekit-ai account                       credits, plan, and the models on offer. `sign_in` is another word for each
-                                           sign-in, and says nothing about the person
+  bonekit-ai account                       credits, plan, and the models on offer. `remembered_as` is the word for
+                                           this person beside what is remembered on this computer. It says nothing about
+                                           them. Without an `account_id` from the gateway it is another one for each sign-in
   bonekit-ai usage [--after <next>]        the runs of this account and what they cost, page by page
   bonekit-ai agent                         fetches the agent, opencode, if it is not here yet, and prints where it is and
                                            where its licence is. While it comes there are lines `fetching`. `read` says
@@ -275,14 +276,19 @@ fn account() -> Result<(), Value> {
     let (store, gateway, token) = signed_in()?;
     settle(&store, &gateway, &token);
     let mut account = gateway.get("/v1/account", &token, None)?;
-    account["sign_in"] = sign_in_of(&token).into();
+    let id = account["account_id"].as_str().filter(|id| !id.is_empty());
+    let whose = match id {
+        Some(id) => format!("account {} {id}", gateway.address),
+        None => format!("sign-in {token}"),
+    };
+    account["remembered_as"] = short(&whose).into();
     say("account", account);
     Ok(())
 }
 
-/// Tells one sign-in from another, and cannot be turned back into the token.
-fn sign_in_of(token: &str) -> String {
-    let sum = digest(&SHA256, format!("sign-in {token}").as_bytes());
+/// Tells one from another, and cannot be turned back into the token or the id.
+fn short(whose: &str) -> String {
+    let sum = digest(&SHA256, whose.as_bytes());
     sum.as_ref()[..8]
         .iter()
         .map(|b| format!("{b:02x}"))

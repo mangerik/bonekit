@@ -86,6 +86,7 @@ Jawabannya memuat `device_code`, `user_code`, `verification_uri`, `expires_in`, 
 ```json
 {
   "signed_in_as": "m…@example.com",
+  "account_id": "3f0b8a52-7c1e-4d0a-9a53-1f6f0c2b7e44",
   "device_label": "Desk",
   "credits": {
     "available": 120,
@@ -113,6 +114,7 @@ Jawabannya memuat `device_code`, `user_code`, `verification_uri`, `expires_in`, 
 | Field | |
 |---|---|
 | `signed_in_as` | Hanya untuk layar. Gateway yang memendekkannya |
+| `account_id` | Opsional. Sebuah string yang tetap sama selama akunnya ada, dan berbeda dari akun lain mana pun. Isinya tidak mengatakan apa pun tentang orangnya: bukan alamatnya, bukan sebagian darinya, dan bukan nomor urut akun. Dengan ini klien mengenali orang yang sama lagi sesudah keluar, untuk yang disimpannya di komputer orang itu. Tanpa ini klien harus menganggap setiap kali masuk sebagai orang lain |
 | `device_label` | Seperti yang dikirim saat masuk, atau `null` bila tidak ada |
 | `credits.available` | Yang bisa disisihkan oleh run baru. Tidak pernah di bawah nol |
 | `credits.held` | Disisihkan untuk run yang belum diselesaikan |
@@ -304,7 +306,7 @@ Ini aturan untuk kedua pihak, juga saat ada yang tidak beres, dan juga untuk log
 
 **Klien boleh mencatat:** waktu, panggilan, status, nama kesalahan, `run_id`, `id` model, `purpose`, `result`, `check`, ukuran, lama, dan kredit.
 
-**Klien tidak boleh mencatat:** token jenis apa pun, `device_code`, `user_code`, yang ditulis orangnya, yang dijawab model, gambar, film, isi kedua file, nama karakter, file, dan folder, `signed_in_as`, `device_label`, atau isi kesalahan apa pun dari panggilan ke model.
+**Klien tidak boleh mencatat:** token jenis apa pun, `device_code`, `user_code`, yang ditulis orangnya, yang dijawab model, gambar, film, isi kedua file, nama karakter, file, dan folder, `signed_in_as`, `account_id`, `device_label`, atau isi kesalahan apa pun dari panggilan ke model.
 
 **Gateway boleh mencatat:** waktu, panggilan, status, nama kesalahan, `run_id`, model, jumlah token, ukuran, lama, dan alamat IP yang dipendekkan.
 

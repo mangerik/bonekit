@@ -486,15 +486,23 @@ impl Reads {
 }
 
 impl Chat {
-    /// The name of the conversations with this agent in the settings. Those with Bonekit AI belong to one sign-in: who
-    /// signs in next on this computer may be somebody else, and the gateway does not say who it is.
+    /// The name of the conversations with this agent in the settings. Those with Bonekit AI belong to one account, and
+    /// where the gateway does not say which one it is, to one sign-in.
     pub(super) fn talks_with(&self, agent: &str) -> Option<String> {
         if agent != SERVICE {
             return Some(agent.into());
         }
         let service = self.service.borrow();
-        let sign_in = service.account.as_ref()?["sign_in"].as_str()?;
-        Some(format!("{SERVICE} {sign_in}"))
+        let word = service.account.as_ref()?["remembered_as"].as_str()?;
+        Some(format!("{SERVICE} {word}"))
+    }
+
+    /// How many earlier conversations are remembered, without those of somebody else with Bonekit AI.
+    pub fn talks_to_go_on_with(&self) -> usize {
+        let (ours, now) = (format!("{SERVICE} "), self.talks_with(SERVICE));
+        let all = self.settings.talks.iter().map(|t| &t[0]);
+        all.filter(|name| !name.starts_with(&ours) || now.as_ref() == Some(name))
+            .count()
     }
 
     /// Forgets all earlier conversations. Those with Bonekit AI are kept by an agent that nobody else can reach, so

@@ -835,18 +835,83 @@ fn goes_on_after_the_editor_was_closed() {
     wait_for(&mut window, "I said this then.");
     drop(window);
 
-    // Nobody else sees it: neither who signs in next, nor while nobody is signed in.
+    // Another account does not see it, and nobody does while nobody is signed in. What is counted is what can be gone on
+    // with, and all of it can still be forgotten.
     let token = place.settings().join("token.json");
-    let first = std::fs::read(&token).unwrap();
-    place.sign_in(1240);
-    let window = place.once_more();
-    assert!(said(&window, "Agent: Bonekit AI") && !said(&window, go_on));
-    drop(window);
+    let counted = |window: &mut Window, count: &str| {
+        window.command(Modifiers::COMMAND, Key::Comma);
+        window.press("Agents");
+        wait_for(
+            window,
+            &format!("Earlier conversations. {count} is remembered"),
+        );
+        let forget = "Forget earlier conversations";
+        assert!(window.harness.query_by_label(forget).is_some());
+        window.key(Key::Escape);
+    };
+    let is_offered = |offered: bool| {
+        let mut window = place.once_more();
+        assert!(said(&window, "Agent: Bonekit AI"));
+        assert_eq!(said(&window, go_on), offered);
+        counted(&mut window, if offered { "One" } else { "None" });
+    };
+    let other = order(
+        "account",
+        json!({ "account": "somebody else", "credits": 1240 }),
+    );
+    let other = json!({ "gateway": gateway(), "token": other["token"] }).to_string();
+    std::fs::write(&token, other).unwrap();
+    is_offered(false);
     std::fs::remove_file(&token).unwrap();
-    let window = place.once_more();
-    assert!(said(&window, "Agent: Bonekit AI") && !said(&window, go_on));
+    is_offered(false);
+
+    // The same person comes back, on a new sign-in.
+    place.sign_in(1240);
+    is_offered(true);
+
+    // A gateway that does not say which account it is. Then every sign-in may be somebody else, and what was remembered
+    // for an account is left alone.
+    order("switch", json!({ "no_account_id": true }));
+    is_offered(false);
+    let mut window = place.once_more();
+    tell(&mut window, "hello, nameless");
+    wait_for(&mut window, "Done in ");
     drop(window);
-    std::fs::write(&token, first).unwrap();
+    is_offered(true);
+    place.sign_in(1240);
+    is_offered(false);
+    assert_eq!(talks(), 2);
+    order("switch", json!({}));
+    is_offered(true);
+
+    // Signing out and in while it is in view, in the same window.
+    let mut window = place.once_more();
+    window.press(go_on);
+    wait_for(&mut window, "I said this then.");
+    window.command(Modifiers::COMMAND, Key::Comma);
+    window.press("Bonekit AI");
+    window.press("Sign out");
+    wait_for(&mut window, "Sign in to use Bonekit AI");
+    order("switch", json!({ "interval": 1 }));
+    window.press("Sign in");
+    wait_for(&mut window, "Say yes in your browser");
+    let code = code(&window);
+    order(
+        "approve",
+        json!({ "user_code": code, "account": place.account() }),
+    );
+    wait_for(&mut window, "You are signed in");
+    window.press("Go on");
+    window.key(Key::Escape);
+    wait_for(&mut window, COST);
+    let before = (place.asked("session/new"), place.asked("session/resume"));
+    tell(&mut window, "hello, once more");
+    wait_for(&mut window, "Done in ");
+    assert!(!said(&window, anew));
+    let after = (place.asked("session/new"), place.asked("session/resume"));
+    assert_eq!(after, (before.0, before.1 + 1));
+    drop(window);
+    order("switch", json!({}));
 
     // Forgotten while it is in view: the next message begins a new one, and says so.
     let forget = |window: &mut Window| {
@@ -879,7 +944,7 @@ fn goes_on_after_the_editor_was_closed() {
     tell(&mut window, "hello, stranger");
     wait_for(&mut window, anew);
     wait_for(&mut window, "Done in ");
-    assert_eq!((place.asked("session/new"), talks()), (2, 1));
+    assert_eq!((place.asked("session/new"), talks()), (3, 1));
 
     // Forgotten during a run: it ends as usual, and then nothing of it is left.
     wait_for(&mut window, COST);
