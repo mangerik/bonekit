@@ -12,6 +12,8 @@ const SERVICE: &str = "Bonekit AI";
 
 pub struct Store {
     folder: PathBuf,
+    /// For the agent, which is large and belongs to this computer alone.
+    pub programs: PathBuf,
     /// Off for tests, which must never touch the passwords of the person who runs them.
     system: bool,
 }
@@ -21,8 +23,11 @@ impl Store {
     pub fn new() -> Option<Store> {
         let var = |name| std::env::var_os(name).map(PathBuf::from);
         if let Some(folder) = var("BONEKIT_AI_SETTINGS") {
-            let system = false;
-            return Some(Store { folder, system });
+            return Some(Store {
+                programs: folder.join("agent"),
+                folder,
+                system: false,
+            });
         }
         let folder = if cfg!(windows) {
             var("APPDATA")
@@ -31,8 +36,16 @@ impl Store {
         } else {
             var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|h| h.join(".config")))
         };
+        let programs = if cfg!(windows) {
+            var("LOCALAPPDATA")
+        } else if cfg!(target_os = "macos") {
+            folder.clone()
+        } else {
+            var("XDG_DATA_HOME").or_else(|| var("HOME").map(|h| h.join(".local/share")))
+        };
         let folder = folder?.join("bonekit-ai");
         Some(Store {
+            programs: programs?.join("bonekit-ai/agent"),
             folder,
             system: true,
         })
@@ -168,6 +181,7 @@ fn private() -> OpenOptions {
 fn by_hand_the_real_store() {
     let folder = std::env::temp_dir().join("bonekit-ai-by-hand");
     let store = Store {
+        programs: folder.clone(),
         folder,
         system: true,
     };

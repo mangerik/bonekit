@@ -18,6 +18,7 @@ const usual = {
 	word_ms: 1, // between two words of the maker
 	closing: 0.1, // the part of a cap that is kept for the last call
 	page: 50, // runs in one answer of the list
+	tools: [], // [{"name", "arguments"}]: the maker calls these, one in each answer, before it says its words
 };
 let switches = usual;
 
@@ -190,7 +191,8 @@ const calls = {
 		need(switches.maker !== 'down', 'model_unavailable');
 		const call = (async () => {
 			response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
-			const said = answer.slice(0, Math.min(words, body.max_completion_tokens ?? body.max_tokens ?? Infinity));
+			const tool = body.tools?.length ? switches.tools.shift() : undefined;
+			const said = tool ? [] : answer.slice(0, Math.min(words, body.max_completion_tokens ?? body.max_tokens ?? Infinity));
 			// The client may be gone. The maker is heard to the end all the same, because its numbers come last.
 			const say = (more) => response.write(`data: ${JSON.stringify({ id: 'fake', object: 'chat.completion.chunk', created: 0, model: 'made-up', ...more })}\n\n`);
 			for (const [i, word] of said.entries()) {
@@ -198,7 +200,8 @@ const calls = {
 				await new Promise((done) => setTimeout(done, switches.word_ms));
 				if (switches.maker === 'breaks') return response.destroy();
 			}
-			say({ choices: [{ index: 0, delta: {}, finish_reason: said.length < answer.length ? 'length' : 'stop' }] });
+			if (tool) say({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: `call-${switches.tools.length}`, type: 'function', function: { name: tool.name, arguments: JSON.stringify(tool.arguments) } }] }, finish_reason: null }] });
+			say({ choices: [{ index: 0, delta: {}, finish_reason: tool ? 'tool_calls' : said.length < answer.length ? 'length' : 'stop' }] });
 			say({ choices: [], usage: { prompt_tokens: asked, completion_tokens: said.length, total_tokens: asked + said.length } });
 			run.used += asked * input + said.length * output;
 			response.end(`data: [DONE]\n\n: Bonekit-Credits-Left: ${Math.max(0, Math.floor(left(run) / 1e6))}\n: Bonekit-Closing: ${closing(run, asked)}\n\n`);

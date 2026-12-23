@@ -1,10 +1,11 @@
 // What `bonekit-ai` does with the fake gateway of tests/gateway/. Started by tests/ai.sh.
+// With an archive of the agent it tries that one too, see agent.mjs.
 // Between the two stands a relay that writes down what goes over the line, so that it can be compared.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, request as ask } from 'node:http';
-import { networkInterfaces } from 'node:os';
+import { networkInterfaces, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { after, before, beforeEach, test } from 'node:test';
@@ -12,9 +13,11 @@ import { setTimeout as wait } from 'node:timers/promises';
 
 const program = resolve(process.argv[2]);
 const marker = 'the purple heron forgets its umbrella';
+const archive = process.argv[3] && resolve(process.argv[3]);
 const target = new URL('../../target/', import.meta.url).pathname;
 mkdirSync(target, { recursive: true });
-const folder = mkdtempSync(join(target, 'ai-test-'));
+// A real agent works far away from this repository, and has nothing of the person above it.
+const folder = realpathSync(mkdtempSync(archive ? join(tmpdir(), 'bonekit-ai-') : join(target, 'ai-test-')));
 let fake, gateway, relay, address, printed = '', settings, number = 0;
 const children = new Set();
 // Every request that has gone to the gateway, and what the relay does with the next ones.
@@ -392,6 +395,27 @@ test('a run whose program or editor goes away is finished', async () => {
 	assert.deepEqual(readdirSync(join(settings, 'runs')), [killed.run_id]);
 	assert.equal(await available(), 1000);
 	assert.equal(readdirSync(join(settings, 'runs')).length, 0);
+});
+
+test('an agent that is not the one Bonekit knows is thrown away', async () => {
+	settle(null);
+	writeFileSync(join(settings, 'settings.json'), JSON.stringify({ gateway: address, agent_from: `${address}/files` }));
+	change = (response) => response.writeHead(200).end('something else');
+	await refused('wrong_agent', 'agent');
+	assert.match(sent[0].url, /^\/files\/opencode-[a-z0-9-]+\.(zip|tar\.gz)$/);
+	assert.deepEqual(readdirSync(join(settings, 'agent')), ['fetching.lock']);
+	change = (response) => response.writeHead(404).end();
+	await refused('agent_unreachable', 'agent');
+	writeFileSync(join(settings, 'settings.json'), JSON.stringify({ gateway: address, agent_from: 'http://files.example' }));
+	await refused('bad_settings', 'agent');
+	change = null;
+	await signIn();
+	assert.equal((await run()).agent, null);
+});
+
+if (archive) (await import('./agent.mjs')).default({
+	archive, folder, order, run, signIn, start, address: () => address, settings: () => settings, sent: () => sent,
+	answer: (with_) => { change = with_; },
 });
 
 // The last one: it looks at what all of the tests above have made the program print.

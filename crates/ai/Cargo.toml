@@ -11,6 +11,8 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]
+# The checksum of the agent that is fetched. rustls brings it anyway.
+aws-lc-rs = { version = "1.20.0", default-features = false }
 # For the ids of runs and the secret of the local address.
 getrandom = "0.4.4"
 # Reads the head of a request to the local address. ureq brings it anyway.

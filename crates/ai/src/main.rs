@@ -2,6 +2,7 @@
 //!
 //! It logs nothing. What it prints is for the program that has started it, and has no words of a request or an answer.
 
+mod agent;
 mod gateway;
 mod local;
 mod store;
@@ -10,6 +11,7 @@ use std::io::Write;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
+use agent::Agent;
 use gateway::{Answer, Gateway, Sent, fail, is_safe};
 use serde_json::{Value, json};
 use store::Store;
@@ -23,11 +25,15 @@ JSON object on each line, with an `event`. A mistake is the event `error` with t
   bonekit-ai sign-out                      ends the sign-in of this device
   bonekit-ai account                       credits, plan, and the models on offer
   bonekit-ai usage [--after <next>]        the runs of this account and what they cost, page by page
+  bonekit-ai agent                         fetches the agent, opencode, if it is not here yet, and prints where it is and
+                                           where its licence is. While it comes there are lines `fetching`
   bonekit-ai estimate <model> new|change [--drawing <bytes>] [--character <bytes>] [--pictures <number>]
                                            what a run may cost
   bonekit-ai run <model> new|change --cap <credits>
                                            begins a run and prints `ready` with an `address` and a `secret`: what the
-                                           agent takes for the address of the model's maker, and for its key. Each call
+                                           agent takes for the address of the model's maker, and for its key. `agent`
+                                           says how to start the one that was fetched, with nothing else in its
+                                           environment, or is null if there is none. Each call
                                            prints a line. The run ends with a line on the input, and prints its cost:
                                              {\"finish\": \"done\", \"check\": true}
                                            or \"stopped\" or \"failed\", and what bonekit check has said, or null. When the
@@ -37,7 +43,8 @@ JSON object on each line, with an `event`. A mistake is the event `error` with t
 With the error `too_many_requests` comes `retry_after`, the seconds to wait.
 
 The address of the gateway is in settings.json, {\"gateway\": \"https://...\"}, in the folder bonekit-ai where this system
-keeps settings, or in the folder BONEKIT_AI_SETTINGS. In that one the token is kept in a file too, for tests.";
+keeps settings, or in the folder BONEKIT_AI_SETTINGS. In that one the token is kept in a file too, for tests.
+`agent_from` beside it names another https address for the files of the agent, whose checksums stay the same.";
 
 /// One line for the program that has started this one.
 fn say(event: &str, mut what: Value) {
@@ -58,6 +65,7 @@ fn main() -> ExitCode {
         ["sign-in", "--label", label] => sign_in(Some(label)),
         ["sign-out"] => sign_out(),
         ["account"] => account(),
+        ["agent"] => fetch(),
         ["usage"] => usage(None),
         ["usage", "--after", next] => usage(Some(next)),
         [
@@ -230,6 +238,30 @@ fn account() -> Result<(), Value> {
     Ok(())
 }
 
+/// Needs no sign-in: the agent is no secret, and nobody pays for it.
+fn fetch() -> Result<(), Value> {
+    let (store, _) = open()?;
+    let settings = store.settings().unwrap_or_default();
+    let from = settings["agent_from"].as_str();
+    say("agent", Agent::new(store.programs).fetch(from)?);
+    Ok(())
+}
+
+/// What the account says about a model, if the agent can speak with it.
+fn model_for_agent(gateway: &Gateway, token: &str, id: &str) -> Answer {
+    let account = gateway.get("/v1/account", token, None)?;
+    let models = account["models"].as_array();
+    let Some(model) = models.and_then(|all| all.iter().find(|m| m["id"] == id)) else {
+        return Err(fail("model_not_offered", "This model is not on offer."));
+    };
+    // shortcut: one of the three forms of the protocol, until a gateway offers a model with another one.
+    if model["api"] != "openai-chat" {
+        let text = "This version of Bonekit cannot work with this model.";
+        return Err(fail("model_not_known", text));
+    }
+    Ok(model.clone())
+}
+
 fn usage(after: Option<&str>) -> Result<(), Value> {
     let (_, gateway, token) = signed_in()?;
     say(
@@ -266,6 +298,22 @@ fn run(model: &str, purpose: &str, cap: u64) -> Result<(), Value> {
     };
     let listener = std::net::TcpListener::bind("127.0.0.1:0").map_err(here)?;
     let address = format!("http://{}", listener.local_addr().map_err(here)?);
+    let agent = Agent::new(store.programs.clone());
+    let chosen = match agent.is_here() {
+        true => Some(model_for_agent(&gateway, &token, model)?),
+        false => None,
+    };
+    let secret = random::<32>()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    let start = chosen.map(|model| agent.start(&model, &address, &secret));
+    let start = start.transpose().map_err(|_| {
+        fail(
+            "cannot_keep",
+            "The agent has no place for its files on this computer.",
+        )
+    })?;
     let run_id = run_id();
     let cannot = |_| {
         fail(
@@ -289,10 +337,6 @@ fn run(model: &str, purpose: &str, cap: u64) -> Result<(), Value> {
             return Err(error);
         }
     };
-    let secret = random::<32>()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect::<String>();
     let run_token = begun["run_token"].as_str().unwrap_or_default().into();
     let local = local::Local {
         gateway: Gateway::new(&gateway.address)?,
@@ -302,7 +346,7 @@ fn run(model: &str, purpose: &str, cap: u64) -> Result<(), Value> {
     local::serve(listener, local);
     say(
         "ready",
-        json!({ "run_id": run_id, "address": address, "secret": secret, "cap_credits": begun["cap_credits"], "expires_at": begun["expires_at"] }),
+        json!({ "run_id": run_id, "address": address, "secret": secret, "cap_credits": begun["cap_credits"], "expires_at": begun["expires_at"], "agent": start }),
     );
     let over = order();
     let done = finish(&gateway, &token, &run_id, &over);

@@ -245,6 +245,7 @@ dependencies = [
 name = "bonekit-ai"
 version = "0.1.0-alpha.3"
 dependencies = [
+ "aws-lc-rs",
  "getrandom 0.4.4",
  "httparse",
  "keyring",
