@@ -270,6 +270,8 @@ Karakter contoh adalah gambar, bukan kode, dan tidak tercakup lisensi di atas:
 
 [characters/LICENSE.md](characters/LICENSE.md#lisensi-karakter-contoh) menyebut file mana yang tercakup setiap aturan. Karakter buatan Anda sendiri tetap milik Anda.
 
+Tidak satu pun dari lisensi ini memberi hak atas nama dan logo Bonekit. [TRADEMARK.md](TRADEMARK.md#nama-dan-logo-bonekit) menyebut apa yang boleh dilakukan dengan keduanya.
+
 Huruf di editor adalah [Inter](https://rsms.me/inter/), dipotong sampai yang diperlukan saja, dan di halaman demo [IBM Plex Sans](https://github.com/IBM/plex), keduanya dengan SIL Open Font License, lihat [editor/fonts/OFL.txt](editor/fonts/OFL.txt) dan [site/fonts/OFL.txt](site/fonts/OFL.txt). Ikon keduanya dari [Lucide](https://lucide.dev) dengan lisensi ISC, lihat [editor/fonts/LUCIDE.txt](editor/fonts/LUCIDE.txt). Tanda agent di editor dari [Lobe Icons](https://github.com/lobehub/lobe-icons) dengan lisensi MIT, lihat [editor/fonts/LOBE-ICONS.txt](editor/fonts/LOBE-ICONS.txt). Tanda-tanda itu tetap merek dagang pemiliknya.
 
 Film dibaca oleh [rust_h264](https://github.com/roticv/rust_h264) dan [rust_h265](https://github.com/roticv/rust_h265), yang ada di dalam `bonekit`. Keduanya berlisensi MIT atau Apache License 2.0, sesuai pilihan Anda, sama seperti Bonekit.
