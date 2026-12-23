@@ -18,6 +18,8 @@ on:
       - godot/characters/**
       - tests/drawings/**
       - tests/films/**
+      - tests/gateway.sh
+      - tests/gateway/**
       - tests/look.txt
       - tests/mcp.sh
       - tests/mcp/**
@@ -64,3 +66,6 @@ jobs:
       - name: Let the official clients talk to the server
         if: runner.os == 'Linux'
         run: tests/mcp.sh
+      - name: Hold the fake gateway against its protocol
+        if: runner.os == 'Linux'
+        run: tests/gateway.sh

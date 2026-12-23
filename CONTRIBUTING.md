@@ -64,6 +64,10 @@ tests/mcp.sh                  # ends in MCP OK
 tests/acp.sh                  # the chat of the editor talks to an agent on the official library of the Agent Client Protocol, ends in ACP OK
 ```
 
+```sh
+tests/gateway.sh              # holds the fake gateway of the tests against docs/ai-protocol.md, ends in GATEWAY OK
+```
+
 The editor has a Cargo workspace of its own, so the same three commands run once more inside `editor/`. So has the Rust core for Godot: `cargo fmt --check` and `cargo clippy --release --locked -- -D warnings` inside `crates/godot/`, which needs Rust 1.94. Its tests use the real window without a screen and leave pictures of it in `editor/target/pictures/`. On Linux they need a Vulkan driver, for example the package `mesa-vulkan-drivers`.
 
 On Linux with Godot:
