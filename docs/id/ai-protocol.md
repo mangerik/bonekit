@@ -245,6 +245,8 @@ Jawaban bisa hilang di jalan, jadi klien mengirim permintaan yang sama lagi, den
 
 Klien yang tertutup di tengah jalan menyelesaikan run yang sudah dicatatnya begitu ia berjalan lagi. Sampai saat itu kreditnya tetap disisihkan.
 
+Penolakan tidak membuktikan bahwa sebuah run belum dimulai: jawaban atas permintaan pertama bisa hilang, dan hanya yang kedua yang ditolak. Karena itu sesudah setiap penolakan `POST /v1/runs` klien mengirim `finish` dengan `failed`, dan baru melupakan run itu sesudah mendapat hasilnya, atau `unknown_run`.
+
 ## Kesalahan
 
 Setiap kesalahan yang dibuat gateway sendiri punya header `Bonekit-Error` berisi namanya, dan isi seperti ini. Di panggilan ke model, kesalahan tanpa header itu berasal dari pembuat modelnya.
@@ -271,7 +273,7 @@ Klien berpegang pada `error`. Bila tidak mengenalnya, klien berpegang pada statu
 | `run_id_used` | 409 | Lihat [di atas](#run_id-yang-sama-dua-kali) | membuat `run_id` baru |
 | `too_many_runs` | 409 | Run yang sedang berjalan di akun ini sudah sebanyak yang boleh | menunggu, atau menyelesaikan run yang dicatatnya |
 | `request_too_large` | 413 | Dengan `max_bytes` | memberi tahu agent |
-| `too_many_requests` | 429 | Terlalu banyak permintaan, atau sebuah batas per waktu tercapai. Dengan header `Retry-After` dalam detik | menunggu selama itu |
+| `too_many_requests` | 429 | Terlalu banyak permintaan, atau sebuah batas per waktu tercapai. Dengan header `Retry-After` dalam detik | menunggu selama itu, dan memberi tahu orangnya berapa lama |
 | `internal` | 500 | Kesalahan di gateway | mencoba lagi nanti |
 | `model_unavailable` | 502 | Pembuat modelnya tidak menjawab | menawarkan mencoba lagi, atau model lain dengan harganya. Tidak pernah menggantinya sendiri |
 | `service_off` | 503 | Layanannya dimatikan | mengatakannya |

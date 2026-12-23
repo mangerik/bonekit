@@ -11,7 +11,8 @@ import { createServer } from 'node:http';
 
 const usual = {
 	session: '', // or 'expired', 'revoked'
-	paused: false, off: false, busy: false,
+	paused: false, off: false,
+	busy: false, retry_after: 1, // seconds
 	maker: '', // or 'down', 'breaks'
 	parallel_runs: 1, run_seconds: 5400, code_seconds: 600, interval: 5, max_bytes: 32e6,
 	word_ms: 1, // between two words of the maker
@@ -252,7 +253,7 @@ const server = createServer(async (request, response) => {
 		const [status, error_description] = errors[note.error] ?? [500, 'Something is wrong in the gateway.'];
 		if (response.headersSent) response.destroy();
 		else reply(status, { error: errors[note.error] ? note.error : 'internal', error_description, ...error.more },
-			{ 'bonekit-error': errors[note.error] ? note.error : 'internal', ...(note.error === 'too_many_requests' && { 'retry-after': '1' }) });
+			{ 'bonekit-error': errors[note.error] ? note.error : 'internal', ...(note.error === 'too_many_requests' && { 'retry-after': String(switches.retry_after) }) });
 	}
 	console.log(new Date().toISOString(), known ? order : 'unknown', response.statusCode, `${Date.now() - began}ms`, ...Object.entries(note).map(([key, value]) => `${key}=${value}`));
 });

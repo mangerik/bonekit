@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use ureq::config::AutoHeaderValue;
-use ureq::http::{Response, Uri};
+use ureq::http::{HeaderMap, Response, Uri};
 use ureq::{Agent, Body, RequestBuilder};
 
 /// An answer, or an object with `error` and `error_description`.
@@ -128,14 +128,25 @@ fn limit<B>(request: RequestBuilder<B>, seconds: u64) -> RequestBuilder<B> {
     request.timeout_global(limit).build()
 }
 
+/// How long the gateway asks to wait.
+pub fn seconds(headers: &HeaderMap) -> Option<u64> {
+    headers.get("retry-after")?.to_str().ok()?.parse().ok()
+}
+
 fn answer(response: Result<Response<Body>, ureq::Error>) -> Answer {
     let mut response = response.map_err(|_| unreachable())?;
     let ours = response.headers().contains_key("bonekit-error");
+    let wait = seconds(response.headers());
     let text = response.body_mut().read_to_vec();
     let said: Option<Value> = text.ok().and_then(|t| serde_json::from_slice(&t).ok());
     match said {
         Some(said) if said.is_object() && response.status() == 200 => Ok(said),
-        Some(said) if ours && said["error"].is_string() => Err(said),
+        Some(mut said) if ours && said["error"].is_string() => {
+            if let Some(wait) = wait {
+                said["retry_after"] = wait.into();
+            }
+            Err(said)
+        }
         _ => Err(unreachable()),
     }
 }

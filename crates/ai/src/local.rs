@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::gateway::{Gateway, fail, unreachable};
+use crate::gateway::{Gateway, fail, seconds, unreachable};
 use crate::say;
 
 const HEAD: usize = 64 * 1024;
@@ -121,7 +121,7 @@ impl Local {
         };
         say(
             "call",
-            json!({ "status": head.status.as_u16(), "error": error, "credits_left": said.left, "closing": said.closing }),
+            json!({ "status": head.status.as_u16(), "error": error, "retry_after": seconds(&head.headers), "credits_left": said.left, "closing": said.closing }),
         );
         // Without this last piece the agent sees that the stream has broken off.
         if whole {

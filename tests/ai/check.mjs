@@ -318,6 +318,66 @@ test('an answer that gets lost does not begin or charge a run twice', async () =
 	assert.equal(readdirSync(join(settings, 'runs')).length, 0);
 });
 
+test('a run is not forgotten when its answer gets lost and the next one is a refusal', async () => {
+	await signIn();
+	const runs = join(settings, 'runs'), begin = ['run', 'fake-small', 'new', '--cap', '100'];
+	const states = async () => (await once('usage', 'usage')).runs.map(({ state }) => state);
+	const refusal = (code, error) => (response) => { change = null; response.writeHead(code, { 'content-type': 'application/json', 'bonekit-error': error }).end(JSON.stringify({ error, error_description: 'No.' })); };
+	// The run has begun, and only the second answer arrives.
+	const loseFirst = (then) => { lose = ({ url }) => { if (url !== '/v1/runs') return false; lose = () => false; then(); return true; }; };
+	loseFirst(() => { change = refusal(500, 'internal'); });
+	await refused('internal', ...begin);
+	assert.deepEqual([await states(), readdirSync(runs)], [['failed'], []], 'the run is finished at once');
+
+	// Now the gateway refuses to finish it too, so it stays written down until the next start.
+	loseFirst(() => order('switch', { busy: true }));
+	await refused('too_many_requests', ...begin);
+	assert.equal(readdirSync(runs).length, 1);
+	await order('switch', {});
+	assert.deepEqual(await states(), ['running', 'failed']);
+	assert.equal(await available(), 1000);
+	assert.deepEqual([await states(), readdirSync(runs)], [['failed', 'failed'], []]);
+});
+
+test('a command says how long to wait', async () => {
+	await signIn();
+	await order('switch', { busy: true, retry_after: 40000 });
+	for (const words of [['account'], ['usage'], ['estimate', 'fake-small', 'new'], ['run', 'fake-small', 'new', '--cap', '5'], ['sign-in']]) {
+		const { error, retry_after } = await once('error', ...words);
+		assert.deepEqual([error, retry_after], ['too_many_requests', 40000], words[0]);
+	}
+	await order('switch', { busy: false });
+	const one = await run();
+	await order('switch', { busy: true });
+	await (await call(one)).text();
+	const line = await one.next();
+	assert.deepEqual([line.event, line.error, line.retry_after], ['call', 'too_many_requests', 40000]);
+	await order('switch', { busy: false });
+	await (await call(one)).text();
+	assert.equal((await one.next()).retry_after, null);
+	await one.finish();
+
+	// While it waits for a yes it asks no earlier, and gives up at once if the code would be too old by then.
+	await order('switch', { interval: 1, retry_after: 3 });
+	const waits = start('sign-in');
+	const { user_code } = await waits.next();
+	await order('switch', { busy: true });
+	const asked = () => sent.filter(({ url }) => url === '/v1/device/token').length, before = asked();
+	while (asked() === before) await wait(20);
+	const since = Date.now();
+	await order('switch', { busy: false });
+	await order('approve', { user_code, account: 'late' });
+	while (asked() === before + 1) await wait(20);
+	assert.ok(Date.now() - since > 2500, `asked again after ${Date.now() - since} ms`);
+	assert.equal((await waits.next()).event, 'signed_in');
+	await order('switch', { retry_after: 40000 });
+	const late = start('sign-in');
+	await late.next();
+	await order('switch', { busy: true });
+	const { error, retry_after } = await late.next();
+	assert.deepEqual([error, retry_after], ['too_many_requests', 40000]);
+});
+
 test('a run whose program or editor goes away is finished', async () => {
 	await signIn();
 	const left = await run();

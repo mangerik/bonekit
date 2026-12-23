@@ -245,6 +245,8 @@ An answer can get lost on the way, so the client sends the same request again, w
 
 A client that was closed in the middle finishes the run that it has written down as soon as it starts again. Until then its credits stay set aside.
 
+A refusal does not prove that a run has not begun: the answer to the first request can be lost, and only the second one be refused. After any refusal of `POST /v1/runs` the client therefore sends `finish` with `failed`, and forgets the run only when it has the result, or `unknown_run`.
+
 ## Errors
 
 Every error that the gateway itself makes has a header `Bonekit-Error` with its name, and this body. In a call to a model, an error without that header comes from the maker.
@@ -271,7 +273,7 @@ The client goes by `error`. If it does not know it, it goes by the status. `erro
 | `run_id_used` | 409 | See [above](#the-same-run_id-twice) | makes a new `run_id` |
 | `too_many_runs` | 409 | The account has as many runs going on as it may | waits, or finishes the one it has written down |
 | `request_too_large` | 413 | With `max_bytes` | tells the agent |
-| `too_many_requests` | 429 | Too many requests, or a limit for a time was reached. With the header `Retry-After` in seconds | waits that long |
+| `too_many_requests` | 429 | Too many requests, or a limit for a time was reached. With the header `Retry-After` in seconds | waits that long, and tells the person how long |
 | `internal` | 500 | A mistake in the gateway | tries again later |
 | `model_unavailable` | 502 | The maker does not answer | offers to try again, or another model with its price. Never changes it by itself |
 | `service_off` | 503 | The service is switched off | says so |

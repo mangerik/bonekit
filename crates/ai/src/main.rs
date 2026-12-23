@@ -34,6 +34,8 @@ JSON object on each line, with an `event`. A mistake is the event `error` with t
                                            input ends without it, the run has failed
   bonekit-ai --version
 
+With the error `too_many_requests` comes `retry_after`, the seconds to wait.
+
 The address of the gateway is in settings.json, {\"gateway\": \"https://...\"}, in the folder bonekit-ai where this system
 keeps settings, or in the folder BONEKIT_AI_SETTINGS. In that one the token is kept in a file too, for tests.";
 
@@ -150,16 +152,24 @@ fn sign_in(label: Option<&str>) -> Result<(), Value> {
         ("device_code", device_code),
         ("client_id", "bonekit-ai"),
     ];
+    let mut asked_to_wait = 0;
     let said = loop {
         if began.elapsed().as_secs() >= seconds {
             return Err(fail("expired_token", "The code is too old."));
         }
-        std::thread::sleep(Duration::from_secs(interval));
+        std::thread::sleep(Duration::from_secs(interval.max(asked_to_wait)));
+        asked_to_wait = 0;
         match gateway.post("/v1/device/token", None, Sent::Form(&fields)) {
             Ok(said) => break said,
             Err(error) => match error["error"].as_str() {
                 Some("slow_down") => interval += 5,
-                Some("authorization_pending" | "too_many_requests" | "unreachable") => {}
+                Some("authorization_pending" | "unreachable") => {}
+                Some("too_many_requests") => {
+                    asked_to_wait = error["retry_after"].as_u64().unwrap_or(0);
+                    if began.elapsed().as_secs() + asked_to_wait >= seconds {
+                        return Err(error);
+                    }
+                }
                 _ => return Err(error),
             },
         }
@@ -268,9 +278,13 @@ fn run(model: &str, purpose: &str, cap: u64) -> Result<(), Value> {
     let begun = match gateway.post_again("/v1/runs", &token, &asked) {
         Ok(begun) => begun,
         Err(error) => {
-            // Without an answer it may have begun, so it stays written down.
+            // It may have begun all the same: an earlier answer can be lost. So it stays written down until the gateway
+            // has said that it is over, or that it knows no such run.
             if error["error"] != "unreachable" {
-                open.settled();
+                let over = json!({ "result": "failed", "check": null });
+                if is_known(&finish(&gateway, &token, &run_id, &over)) {
+                    open.settled();
+                }
             }
             return Err(error);
         }
