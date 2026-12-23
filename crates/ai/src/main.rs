@@ -22,7 +22,9 @@ Connects an agent on this computer with a gateway for AI, see docs/ai-protocol.m
 JSON object on each line, with an `event`. A mistake is the event `error` with the names of the protocol, and the end is 1.
 
   bonekit-ai sign-in [--label <name>]      prints a code and the page where a person says yes to it, opens that page in
-                                           the browser, and waits. <name> is how the list of devices calls this one
+                                           the browser, and waits. <name> is how the list of devices calls this one.
+                                           A line `waiting` has `max_devices` when the person has said yes and the
+                                           account has no room for more than those, and null once that is over
   bonekit-ai sign-out                      ends the sign-in of this device
   bonekit-ai account                       credits, plan, and the models on offer that the agent can speak with.
                                            `remembered_as` is the word for this person beside what is remembered on
@@ -49,7 +51,8 @@ JSON object on each line, with an `event`. A mistake is the event `error` with t
 
 `account`, `sign-out` and `run` first finish what an earlier run has left open. Each one that the gateway knows is a line
 `settled`, with the same in it as `finished`.
-With the error `too_many_requests` comes `retry_after`, the seconds to wait.
+With the errors `too_many_requests` and `service_limit_reached` comes `retry_after`, the seconds to wait. The first is
+about this person, the second about everybody together.
 
 The address of the gateway is in settings.json, {\"gateway\": \"https://...\"}, in the folder bonekit-ai where this system
 keeps settings, or in the folder BONEKIT_AI_SETTINGS. In that one the token is kept in a file too, and
@@ -186,6 +189,7 @@ fn sign_in(label: Option<&str>) -> Result<(), Value> {
         ("client_id", "bonekit-ai"),
     ];
     let mut asked_to_wait = 0;
+    let mut full = Value::Null;
     let said = loop {
         if began.elapsed().as_secs() >= seconds {
             return Err(fail("expired_token", "The code is too old."));
@@ -196,7 +200,14 @@ fn sign_in(label: Option<&str>) -> Result<(), Value> {
             Ok(said) => break said,
             Err(error) => match error["error"].as_str() {
                 Some("slow_down") => interval += 5,
-                Some("authorization_pending" | "unreachable") => {}
+                Some("authorization_pending") => {
+                    let now = &error["max_devices"];
+                    if *now != full {
+                        full = now.clone();
+                        say("waiting", json!({ "max_devices": full }));
+                    }
+                }
+                Some("unreachable") => {}
                 Some("too_many_requests") => {
                     asked_to_wait = error["retry_after"].as_u64().unwrap_or(0);
                     if began.elapsed().as_secs() + asked_to_wait >= seconds {

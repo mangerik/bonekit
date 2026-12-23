@@ -64,11 +64,19 @@ The answer has `device_code`, `user_code`, `verification_uri`, `expires_in` and 
 
 | `error` | The client |
 |---|---|
-| `authorization_pending` | goes on asking |
+| `authorization_pending` | goes on asking. With `max_devices`: see below |
 | `slow_down` | goes on, with 5 seconds more between two questions from now on |
 | `access_denied` | stops: the person said no |
 | `expired_token` | stops, and offers a new code |
 | `invalid_grant` | stops: the code is not known, or has already given its token |
+
+**No room for another device.** An account can have a limit of devices. If the person says yes and there is no room, the page tells them, and the code stays as it was. As long as that is so, `authorization_pending` has one more field, `max_devices`, the number of devices that the account has room for:
+
+```json
+{ "error": "authorization_pending", "error_description": "A sentence in English for people.", "max_devices": 3 }
+```
+
+The client goes on asking, and can tell the person why nothing happens, and that a device can be removed on the page of their account. Once there is room the field is gone, and the person says yes to the same code again. The field also goes away when they say no. A client that does not know it goes on asking until the code is too old, as with every `authorization_pending`.
 
 **The account token.**
 
@@ -259,6 +267,8 @@ Every error that the gateway itself makes has a header `Bonekit-Error` with its 
 
 The client goes by `error`. If it does not know it, it goes by the status. `error_description` never repeats anything from the request.
 
+`service_limit_reached` came later than the others. A client that does not know it goes by the status 429, and so it waits for `Retry-After` as with `too_many_requests`. A limit of one account stays `too_many_requests`. A run that has begun goes on when the service reaches its limit, and asking again for it still works.
+
 | `error` | Status | When | The client |
 |---|---|---|---|
 | `bad_request` | 400 | The request is not as this page says | has a mistake. Does not repeat it |
@@ -276,6 +286,7 @@ The client goes by `error`. If it does not know it, it goes by the status. `erro
 | `too_many_runs` | 409 | The account has as many runs going on as it may | waits, or finishes the one it has written down |
 | `request_too_large` | 413 | With `max_bytes` | tells the agent |
 | `too_many_requests` | 429 | Too many requests, or a limit for a time was reached. With the header `Retry-After` in seconds | waits that long, and tells the person how long |
+| `service_limit_reached` | 429 | `POST /v1/runs` only: the whole service has reached a limit of its own, such as the credits of a day for all accounts together. The person has done nothing too often. With the header `Retry-After` in seconds | waits that long, tells the person how long, and does not say that they asked too often |
 | `internal` | 500 | A mistake in the gateway | tries again later |
 | `model_unavailable` | 502 | The maker does not answer | offers to try again, or another model with its price. Never changes it by itself |
 | `service_off` | 503 | The service is switched off | says so |

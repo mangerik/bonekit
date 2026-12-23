@@ -366,6 +366,21 @@ test('a person says yes, no, or nothing', fakeOnly, async () => {
 	await refused('expired_token', 400, ...poll((await signIn()).device_code));
 });
 
+test('an account without room for another device says so while the code waits', fakeOnly, async () => {
+	const account = randomUUID(), { token: first } = await order('account', { account, credits: 100 });
+	await order('account', { account, credits: 100 });
+	await order('switch', { interval: 0, max_devices: 2 });
+	const { user_code, device_code } = await signIn();
+	const waits = async () => (await refused('authorization_pending', 400, ...poll(device_code))).max_devices;
+	assert.equal(await waits(), undefined, 'nobody has said yes');
+	await order('approve', { user_code, account });
+	assert.equal(await waits(), 2);
+	await ask('POST', '/v1/device/revoke', undefined, first);
+	assert.equal(await waits(), undefined, 'there is room, and the person says yes again');
+	await order('approve', { user_code, account });
+	assert.ok((await ask(...poll(device_code))).access_token);
+});
+
 test('a device that is signed out can do nothing, nor can its run', fakeOnly, async () => {
 	const { run_token } = await start(newRun(10));
 	for (const session of ['expired', 'revoked']) {
@@ -395,6 +410,19 @@ test('too much at once is refused', fakeOnly, async () => {
 	assert.equal((await refused('request_too_large', 413, 'POST', chat, words(marker.repeat(100)), run_token)).max_bytes, 1000);
 	await order('switch', { busy: true });
 	assert.ok(Number((await refused('too_many_requests', 429, 'GET', '/v1/account')).response.headers.get('retry-after')) > 0);
+});
+
+test('a limit of the whole service is not the hurry of one person', fakeOnly, async () => {
+	const run = newRun(10), begun = await start(run);
+	await order('switch', { service_limit: true, retry_after: 19988, parallel_runs: 2 });
+	const other = newRun(10), { response } = await refused('service_limit_reached', 429, 'POST', '/v1/runs', other);
+	assert.equal(response.headers.get('retry-after'), '19988');
+	await refused('unknown_run', 404, 'POST', `/v1/runs/${other.run_id}/finish`, { result: 'failed', check: null });
+	// What has begun goes on, and everything else answers.
+	assert.equal((await start(run)).expires_at, begun.expires_at);
+	assert.equal((await call(begun.run_token)).status, 200);
+	await small();
+	await finish(run);
 });
 
 test('a maker that fails is not counted', fakeOnly, async () => {

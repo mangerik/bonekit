@@ -194,6 +194,18 @@ test('a person says no, or the code gets too old', async () => {
 	await refused('bad_page', 'sign-in');
 });
 
+test('a person without room for another device can make some', async () => {
+	const account = `a${++number}`, { token: first } = await order('account', { account, credits: 5 });
+	await order('switch', { max_devices: 1 });
+	const running = start('sign-in'), { user_code } = await running.next();
+	await order('approve', { user_code, account });
+	assert.deepEqual(await running.next(), { event: 'waiting', max_devices: 1 });
+	await fetch(`${gateway}/v1/device/revoke`, { method: 'POST', headers: { authorization: `Bearer ${first}` } });
+	assert.deepEqual(await running.next(), { event: 'waiting', max_devices: null }, 'said once each time that it changes');
+	await order('approve', { user_code, account });
+	assert.equal((await running.next()).event, 'signed_in');
+});
+
 test('a token that is over reaches the caller, and signing out clears it', async () => {
 	await signIn();
 	for (const session of ['revoked', 'expired']) {
@@ -376,7 +388,11 @@ test('a command says how long to wait', async () => {
 		const { error, retry_after } = await once('error', ...words);
 		assert.deepEqual([error, retry_after], ['too_many_requests', 40000], words[0]);
 	}
-	await order('switch', { busy: false });
+	await order('switch', { busy: false, service_limit: true });
+	const full = await once('error', 'run', 'fake-small', 'new', '--cap', '5');
+	assert.deepEqual([full.error, full.retry_after], ['service_limit_reached', 40000]);
+	assert.equal(readdirSync(join(settings, 'runs')).length, 0, 'it has not begun');
+	await order('switch', { service_limit: false });
 	const one = await run();
 	await order('switch', { busy: true });
 	await (await call(one)).text();

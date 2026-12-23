@@ -16,6 +16,8 @@ const usual = {
 	session: '', // or 'expired', 'revoked'
 	paused: false, off: false,
 	busy: false, retry_after: 1, // seconds
+	service_limit: false, // the whole service has reached a limit of its own, so no new run begins. With retry_after too
+	max_devices: Infinity, // how many an account has room for. /fake/approve is not heard when there is none
 	maker: '', // or 'down', 'breaks'
 	parallel_runs: 1, run_seconds: 5400, code_seconds: 600, interval: 5, max_bytes: 32e6,
 	word_ms: 1, // between two words of the maker
@@ -44,6 +46,7 @@ const errors = {
 	too_many_runs: [409, 'Another run is still going on.'],
 	request_too_large: [413, 'The request is too large.'],
 	too_many_requests: [429, 'Too many requests. Wait a moment.'],
+	service_limit_reached: [429, 'The service has reached its limit for now. Try again later.'],
 	model_unavailable: [502, 'The maker of the model does not answer.'],
 	service_off: [503, 'The service is switched off at the moment.'],
 	// RFC 8628 and RFC 6749.
@@ -131,7 +134,7 @@ const calls = {
 		const early = Date.now() - (code.asked ?? 0) < switches.interval * 1000;
 		code.asked = Date.now();
 		need(!early, 'slow_down');
-		need(code.account, 'authorization_pending');
+		need(code.account, 'authorization_pending', code.wanted && !hasRoom(code.wanted) ? { max_devices: switches.max_devices } : {});
 		codes.delete(form.get('device_code'));
 		return { access_token: signIn(code.account, code.label), token_type: 'Bearer' };
 	},
@@ -161,6 +164,7 @@ const calls = {
 			need(!run.ending, 'run_finished');
 		} else {
 			usable();
+			need(!switches.service_limit, 'service_limit_reached');
 			const chosen = offered(model), { available } = credits(account);
 			need(cap_credits <= available, 'not_enough_credits', { needed: cap_credits, available });
 			need(openRuns(account).length < switches.parallel_runs, 'too_many_runs');
@@ -241,11 +245,12 @@ const calls = {
 		runs.set(id, { id, account: accounts.get(account), model: offered(model), purpose, started_at: new Date(Date.now() - hours_ago * 36e5).toISOString().replace(/\.\d+/, ''), ending: true, settled: { result, charged_credits } });
 		return {};
 	},
-	'POST /fake/approve': ({ body }) => { waiting(body).account = body.account; return {}; },
+	'POST /fake/approve': ({ body }) => { waiting(body)[hasRoom(body.account) ? 'account' : 'wanted'] = body.account; return {}; },
 	'POST /fake/deny': ({ body }) => { waiting(body).denied = true; return {}; },
 	'POST /fake/switch': ({ body }) => (switches = Object.keys(body).length ? { ...switches, ...body } : usual),
 };
 const usable = () => { need(!switches.paused, 'account_paused'); need(!switches.off, 'service_off'); };
+const hasRoom = (name) => [...sessions.values()].filter((device) => device.account.name === name && !device.revoked).length < switches.max_devices;
 const waiting = (body) => [...codes.values()].find((code) => code.user_code === body.user_code) ?? refuse('not_found');
 
 async function read(request) {
@@ -282,7 +287,7 @@ const server = createServer(async (request, response) => {
 		const [status, error_description] = errors[note.error] ?? [500, 'Something is wrong in the gateway.'];
 		if (response.headersSent) response.destroy();
 		else reply(status, { error: errors[note.error] ? note.error : 'internal', error_description, ...error.more },
-			{ 'bonekit-error': errors[note.error] ? note.error : 'internal', ...(note.error === 'too_many_requests' && { 'retry-after': String(switches.retry_after) }) });
+			{ 'bonekit-error': errors[note.error] ? note.error : 'internal', ...(errors[note.error]?.[0] === 429 && { 'retry-after': String(switches.retry_after) }) });
 	}
 	console.log(new Date().toISOString(), known ? order : 'unknown', response.statusCode, `${Date.now() - began}ms`, ...Object.entries(note).map(([key, value]) => `${key}=${value}`));
 });

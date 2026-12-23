@@ -64,11 +64,19 @@ Jawabannya memuat `device_code`, `user_code`, `verification_uri`, `expires_in`, 
 
 | `error` | Klien |
 |---|---|
-| `authorization_pending` | terus bertanya |
+| `authorization_pending` | terus bertanya. Dengan `max_devices`: lihat di bawah |
 | `slow_down` | terus bertanya, dan sejak itu dengan jeda 5 detik lebih lama |
 | `access_denied` | berhenti: orangnya menolak |
 | `expired_token` | berhenti, dan menawarkan kode baru |
 | `invalid_grant` | berhenti: kodenya tidak dikenal, atau sudah memberikan tokennya |
+
+**Tidak ada tempat untuk perangkat lain.** Sebuah akun boleh punya batas jumlah perangkat. Bila orangnya menjawab ya dan tidak ada tempat lagi, halamannya mengatakan itu, dan kodenya tetap seperti semula. Selama keadaannya begitu, `authorization_pending` memuat satu field lagi, `max_devices`, yaitu jumlah perangkat yang muat di akun itu:
+
+```json
+{ "error": "authorization_pending", "error_description": "A sentence in English for people.", "max_devices": 3 }
+```
+
+Klien terus bertanya, dan bisa memberi tahu orangnya mengapa tidak terjadi apa-apa, dan bahwa sebuah perangkat bisa dikeluarkan di halaman akunnya. Begitu ada tempat, field itu hilang, dan orangnya menjawab ya sekali lagi untuk kode yang sama. Field itu juga hilang bila orangnya menolak. Klien yang tidak mengenalnya terus bertanya sampai kodenya terlalu lama, seperti pada setiap `authorization_pending`.
 
 **Token akun.**
 
@@ -259,6 +267,8 @@ Setiap kesalahan yang dibuat gateway sendiri punya header `Bonekit-Error` berisi
 
 Klien berpegang pada `error`. Bila tidak mengenalnya, klien berpegang pada statusnya. `error_description` tidak pernah mengulang isi permintaan.
 
+`service_limit_reached` datang belakangan daripada yang lain. Klien yang tidak mengenalnya berpegang pada status 429, jadi ia menunggu selama `Retry-After` seperti pada `too_many_requests`. Batas untuk satu akun tetap `too_many_requests`. Run yang sudah mulai berjalan terus saat layanan mencapai batasnya, dan memintanya lagi tetap bekerja.
+
 | `error` | Status | Kapan | Klien |
 |---|---|---|---|
 | `bad_request` | 400 | Permintaannya tidak sesuai halaman ini | punya kesalahan. Tidak mengulanginya |
@@ -276,6 +286,7 @@ Klien berpegang pada `error`. Bila tidak mengenalnya, klien berpegang pada statu
 | `too_many_runs` | 409 | Run yang sedang berjalan di akun ini sudah sebanyak yang boleh | menunggu, atau menyelesaikan run yang dicatatnya |
 | `request_too_large` | 413 | Dengan `max_bytes` | memberi tahu agent |
 | `too_many_requests` | 429 | Terlalu banyak permintaan, atau sebuah batas per waktu tercapai. Dengan header `Retry-After` dalam detik | menunggu selama itu, dan memberi tahu orangnya berapa lama |
+| `service_limit_reached` | 429 | Hanya `POST /v1/runs`: seluruh layanan mencapai batasnya sendiri, misalnya kredit sehari untuk semua akun bersama-sama. Orangnya tidak melakukan apa pun terlalu sering. Dengan header `Retry-After` dalam detik | menunggu selama itu, memberi tahu orangnya berapa lama, dan tidak mengatakan bahwa dia terlalu sering meminta |
 | `internal` | 500 | Kesalahan di gateway | mencoba lagi nanti |
 | `model_unavailable` | 502 | Pembuat modelnya tidak menjawab | menawarkan mencoba lagi, atau model lain dengan harganya. Tidak pernah menggantinya sendiri |
 | `service_off` | 503 | Layanannya dimatikan | mengatakannya |

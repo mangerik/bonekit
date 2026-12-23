@@ -145,6 +145,7 @@ impl Service {
                     self.signs_in = None;
                     self.trouble = Some(Trouble::new(said));
                 }
+                // `waiting` says that the account has no room for another device. There is no sentence for it yet.
                 _ => {}
             }
         }

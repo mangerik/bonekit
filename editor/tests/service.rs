@@ -365,11 +365,27 @@ fn signs_in_and_goes_from_the_estimate_to_the_cost() {
     window.press("Bonekit AI, not signed in");
     wait_for(&mut window, "Sign in to use Bonekit AI");
     show(&mut window, "signed-out");
+    order("switch", json!({ "interval": 1 }));
     window.press("Sign in");
     wait_for(&mut window, "Say yes in your browser");
     show(&mut window, "signing-in");
     let code = code(&window);
-    order("switch", json!({ "interval": 1 }));
+    // Another device has the only place. The code stays, until there is room and the person says yes again.
+    order(
+        "account",
+        json!({ "account": place.account(), "credits": 1000 }),
+    );
+    order("switch", json!({ "max_devices": 1 }));
+    order(
+        "approve",
+        json!({ "user_code": code, "account": place.account() }),
+    );
+    for _ in 0..25 {
+        std::thread::sleep(Duration::from_millis(100));
+        window.run(1);
+    }
+    assert!(said(&window, "Say yes in your browser") && said(&window, &code));
+    order("switch", json!({ "max_devices": 2 }));
     order(
         "approve",
         json!({ "user_code": code, "account": place.account() }),
@@ -558,6 +574,27 @@ fn says_what_is_in_the_way() {
     }
     window.press("Use my own agent");
     window.harness.get_by_label("Agent: Claude Code");
+    drop(window);
+
+    // The limit of the whole service is not the hurry of this person.
+    order("switch", json!({}));
+    let mut window = place.window(&place.folder, &OWN);
+    place.answered(&mut window);
+    choose(&mut window, "Agent: Claude Code", "Fake small");
+    wait_for(&mut window, COST);
+    order(
+        "switch",
+        json!({ "service_limit": true, "retry_after": 19988 }),
+    );
+    tell(&mut window, "hello");
+    wait_for(
+        &mut window,
+        "Bonekit AI cannot go on. It goes on in 5 h 33 min by itself.",
+    );
+    assert!(!said(&window, "Too many requests"));
+    assert!(window.harness.query_by_label("Try again").is_none());
+    assert!(said(&window, "hello"), "the message is in the field again");
+    show(&mut window, "service-limit");
     drop(window);
 
     // The maker of the model is away, in the middle of a run.
