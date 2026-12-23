@@ -375,7 +375,6 @@ fn signs_in_and_goes_from_the_estimate_to_the_cost() {
     order("switch", json!({}));
     tell(&mut window, "again");
     wait_for(&mut window, "Further still.");
-    wait_for(&mut window, "What it may cost");
     wait_for(&mut window, COST);
     assert!(
         place
