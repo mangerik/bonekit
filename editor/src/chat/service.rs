@@ -24,7 +24,7 @@ const OLD: Duration = Duration::from_secs(60);
 /// The estimate asks for sizes in steps, so that not every key that is pressed asks again.
 const STEP: usize = 4096;
 /// Told to the agent once the gateway keeps what is left for a last call.
-const CLOSE: &str = "[What this run may cost is almost used up, and there is one more call. Leave both files whole: finish \
+pub(super) const CLOSE: &str = "[What this run may cost is almost used up, and there is one more call. Leave both files whole: finish \
                      or undo what is half done. Then say in one or two sentences what is done and what is not.]";
 
 /// What went wrong, as the protocol names it, and when.
@@ -92,6 +92,9 @@ pub struct Service {
     /// It has shown before. The page of the account stays while its numbers are asked for once more.
     known: bool,
     books: Books,
+    /// The conversations are being forgotten, and when that was asked for last.
+    forgets: Option<Helper>,
+    forgot: Option<Instant>,
 }
 
 impl Service {
@@ -135,6 +138,11 @@ impl Service {
                     self.trouble = Some(Trouble::new(said));
                 }
                 _ => {}
+            }
+        }
+        while let Some(got) = self.forgets.as_ref().and_then(Helper::next) {
+            if matches!(got, Got::Over) {
+                self.forgets = None;
             }
         }
         if let Some(estimate) = &mut self.estimate {
@@ -311,6 +319,8 @@ pub struct Run {
     at: At,
     about: About,
     cap: u64,
+    /// The name of its conversations in the settings, see [`Chat::talks_with`].
+    talks: Option<String>,
     /// Goes out once the run has begun.
     message: Message,
     folder: PathBuf,
@@ -352,12 +362,23 @@ impl Run {
         self.fault.get_or_insert(text);
     }
 
+    /// The name under which its conversation is remembered. None if the person has had all of them forgotten meanwhile.
+    pub fn remembers(&self, service: &Service) -> Option<String> {
+        let forgotten = service.forgot.is_some_and(|t| t >= self.since);
+        self.talks.clone().filter(|_| !forgotten)
+    }
+
     fn finish(&self) {
         // The same as `bonekit check`.
         let check = bonekit_core::compile_folder(&self.folder).is_ok();
         self.helper
             .send(&json!({ "finish": self.result, "check": check }));
     }
+}
+
+/// The bytes of the agent that have come, and of how many.
+fn fetched(said: &Value) -> [u64; 2] {
+    ["bytes", "of"].map(|n| said[n].as_u64().unwrap_or(0))
 }
 
 /// 1240 as `1,240`.
@@ -448,7 +469,91 @@ fn in_words(said: &Value, maker: &str) -> [String; 2] {
     [title.into(), says.into()]
 }
 
+/// An earlier conversation that is about to be repeated, without a run.
+pub struct Reads {
+    helper: Helper,
+    session: String,
+    folder: PathBuf,
+    since: Instant,
+    /// What has come of an agent that has to be fetched again, in bytes, and of how many.
+    fetched: [u64; 2],
+}
+
+impl Reads {
+    pub fn seconds(&self) -> u64 {
+        self.since.elapsed().as_secs()
+    }
+}
+
 impl Chat {
+    /// The name of the conversations with this agent in the settings. Those with Bonekit AI belong to one sign-in: who
+    /// signs in next on this computer may be somebody else, and the gateway does not say who it is.
+    pub(super) fn talks_with(&self, agent: &str) -> Option<String> {
+        if agent != SERVICE {
+            return Some(agent.into());
+        }
+        let service = self.service.borrow();
+        let sign_in = service.account.as_ref()?["sign_in"].as_str()?;
+        Some(format!("{SERVICE} {sign_in}"))
+    }
+
+    /// Forgets all earlier conversations. Those with Bonekit AI are kept by an agent that nobody else can reach, so
+    /// `bonekit-ai` removes them there too.
+    pub fn forget_talks(&mut self, ctx: &egui::Context) {
+        if let Some(agent) = &self.found.service {
+            let mut service = self.service.borrow_mut();
+            service.forgot = Some(Instant::now());
+            service.forgets = Helper::start(&agent.program, &["forget"], true, ctx).ok();
+        }
+        self.remember(|s| s.talks.clear());
+    }
+
+    /// First `bonekit-ai` says how the agent is started for it.
+    pub(super) fn read_again(&mut self, session: String, folder: &Path, ctx: &egui::Context) {
+        let Some(service) = &self.found.service else {
+            return;
+        };
+        match Helper::start(&service.program, &["agent"], false, ctx) {
+            Ok(helper) => {
+                let folder = folder.into();
+                self.reads = Some(Reads {
+                    helper,
+                    session,
+                    folder,
+                    since: Instant::now(),
+                    fetched: [0; 2],
+                });
+            }
+            Err(why) => self.fault(why, None),
+        }
+    }
+
+    fn refresh_reads(&mut self, ctx: &egui::Context) {
+        while let Some((reads, got)) = self.reads.as_mut().and_then(|r| {
+            let got = r.helper.next()?;
+            Some((r, got))
+        }) {
+            let said = match got {
+                Got::Message(said) if said["event"] == "fetching" => {
+                    reads.fetched = fetched(&said);
+                    continue;
+                }
+                Got::Message(said) => said,
+                Got::Over => json!({ "error_description": "The program bonekit-ai has ended." }),
+            };
+            let Some(reads) = self.reads.take() else {
+                return;
+            };
+            match self.agent_of(&said["read"]) {
+                Some(agent) => self.wake(agent, &reads.folder, Some((reads.session, true)), ctx),
+                None => {
+                    let [title, says] = in_words(&said, "");
+                    self.fault(format!("{title}. {says}"), None);
+                }
+            }
+        }
+    }
+
     /// Whether Bonekit AI is a choice at all.
     pub fn service_shown(&self) -> bool {
         self.found.service.is_some() && self.service.borrow().shown()
@@ -733,9 +838,11 @@ impl Chat {
         let Some((service, about)) = self.found.service.as_ref().zip(about) else {
             return;
         };
+        let talks = self.talks_with(SERVICE);
         match Helper::start(&service.program, &["agent"], false, ctx) {
             Ok(helper) => {
                 self.run = Some(Run {
+                    talks,
                     helper,
                     at: At::Fetches([0; 2]),
                     about,
@@ -756,12 +863,16 @@ impl Chat {
 
     /// What the run is at, where the chat says more than that somebody is at work.
     pub fn run_in_words(&self) -> Option<String> {
-        let run = self.run.as_ref()?;
         let mb = |bytes: u64| bytes / 1_000_000;
+        let fetches = |[bytes, of]: [u64; 2]| {
+            format!("The agent is fetched once, {} of {} MB", mb(bytes), mb(of))
+        };
+        if let Some(reads) = &self.reads {
+            return (!reads.fetched.contains(&0)).then(|| fetches(reads.fetched));
+        }
+        let run = self.run.as_ref()?;
         Some(match run.at {
-            At::Fetches([bytes, of]) if bytes > 0 && of > 0 => {
-                format!("The agent is fetched once, {} of {} MB", mb(bytes), mb(of))
-            }
+            At::Fetches(all) if !all.contains(&0) => fetches(all),
             At::Fetches(_) | At::Begins => "Bonekit AI begins".into(),
             At::Ends => "The credits are added up".into(),
             At::Goes => {
@@ -787,6 +898,7 @@ impl Chat {
         if let Some(agent) = &self.found.service {
             self.service.borrow_mut().refresh(&agent.program, ctx);
         }
+        self.refresh_reads(ctx);
         while let Some(got) = self.run.as_ref().and_then(|r| r.helper.next()) {
             match got {
                 Got::Message(said) => self.run_says(said, ctx),
@@ -807,7 +919,7 @@ impl Chat {
         let Some(run) = &mut self.run else { return };
         match (said["event"].as_str().unwrap_or_default(), run.at) {
             ("fetching", _) => {
-                run.at = At::Fetches(["bytes", "of"].map(|n| said[n].as_u64().unwrap_or(0)));
+                run.at = At::Fetches(fetched(&said));
             }
             ("agent", _) => {
                 let Some(service) = &self.found.service else {
@@ -876,30 +988,48 @@ impl Chat {
         }
     }
 
-    /// Starts the agent, with the environment that `bonekit-ai` has set down and nothing else.
-    fn run_begins(&mut self, how: &Value, ctx: &egui::Context) {
-        let program = how["program"].as_str().map(PathBuf::from);
-        let Some((program, service)) = program.zip(self.found.service.clone()) else {
-            let why = "The agent for it is not on this computer.";
-            return self.refused(Trouble::own(why.into()), ctx);
-        };
+    /// The agent with the environment that `bonekit-ai` has set down and nothing else.
+    fn agent_of(&self, how: &Value) -> Option<Agent> {
+        let program = how["program"].as_str()?.into();
         let words = how["arguments"].as_array().into_iter().flatten();
         let all = how["environment"].as_object().into_iter().flatten();
         let all = all.filter_map(|(name, v)| Some((name.clone(), v.as_str()?.to_string())));
-        let agent = Agent {
+        Some(Agent {
             program,
             arguments: words.filter_map(|w| Some(w.as_str()?.into())).collect(),
             environment: Some(all.collect()),
-            ..service
+            ..self.found.service.clone()?
+        })
+    }
+
+    /// Starts the agent for the message of this run.
+    fn run_begins(&mut self, how: &Value, ctx: &egui::Context) {
+        let Some(agent) = self.agent_of(how) else {
+            let why = "The agent for it is not on this computer.";
+            return self.refused(Trouble::own(why.into()), ctx);
         };
         let Some(run) = &mut self.run else { return };
         run.at = At::Goes;
         self.makes = false;
         let (message, folder) = (run.message.clone(), run.folder.clone());
         let files = super::read_files(&folder).unwrap_or_default();
+        // The one in view may have been forgotten, or belong to somebody who has signed out.
+        let plain = acp::plain(&folder).display().to_string();
+        let before = self.broken_off.take();
+        let known = run.talks.as_ref().and_then(|name| {
+            let shared = self.shared.borrow();
+            shared.talk(name, &plain).map(String::from)
+        });
+        let again = before.clone().filter(|_| known == before);
+        if before != again {
+            self.note(format!(
+                "{} starts anew and does not know what was said before.",
+                agent.name
+            ));
+        }
         match self.start(agent, &folder, ctx) {
             Ok(talk) => {
-                let again = self.broken_off.take().map(|t| (t, false));
+                let again = again.map(|t| (t, false));
                 self.talk = Some(Talk {
                     again,
                     before: files.clone(),

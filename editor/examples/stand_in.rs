@@ -702,6 +702,7 @@ fn main() {
     };
     let mut model = "large".to_string();
     let service = Model::new();
+    let kept = std::env::home_dir().unwrap_or_default().join("s1");
     if service.is_some() {
         let names: Vec<String> = std::env::vars().map(|v| v.0).collect();
         writeln!(agent.heard, "{}", json!({ "environment": names })).expect("it is there");
@@ -736,11 +737,17 @@ fn main() {
                 say(json!({ "id": id, "error": error }));
             }
             Some("session/new") => {
+                // As opencode does, Bonekit AI's agent keeps what was said in its own home.
+                if service.is_some() {
+                    std::fs::write(&kept, "").expect("it has a home");
+                }
                 let mut session = session(&model);
                 session["sessionId"] = "s1".into();
                 answer(session);
             }
-            Some("session/load" | "session/resume") if way == "forgetful" => {
+            Some("session/load" | "session/resume")
+                if way == "forgetful" || service.is_some() && !kept.exists() =>
+            {
                 let error = json!({ "code": -32002, "message": "Resource not found" });
                 say(json!({ "id": id, "error": error }));
             }

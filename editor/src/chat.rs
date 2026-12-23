@@ -22,7 +22,7 @@ use crate::changed::{self, Told};
 use crate::document::Document;
 use crate::film::Film;
 use crate::settings;
-use service::{Run, Service};
+use service::{Reads, Run, Service};
 
 /// Somebody may install an agent while the panel says that there is none.
 const LOOK_AGAIN: Duration = Duration::from_secs(2);
@@ -238,6 +238,8 @@ pub struct Chat {
     shared: Rc<RefCell<settings::Chat>>,
     /// Only these folders are looked through, and nothing is remembered. For tests.
     only: Option<Vec<PathBuf>>,
+    /// All the same everything is remembered.
+    keeps: bool,
     pub found: Found,
     looked: Option<Instant>,
     pub draft: String,
@@ -287,6 +289,7 @@ pub struct Chat {
     /// What is known about Bonekit AI, the same for the chats of all characters, and the run for this one.
     service: Rc<RefCell<Service>>,
     run: Option<Run>,
+    reads: Option<Reads>,
     /// The next run makes the character that was asked for on the start screen.
     makes: bool,
     /// The person wants to see the settings, where agents are.
@@ -300,6 +303,7 @@ impl Default for Chat {
             shared: Rc::new(RefCell::new(settings.clone())),
             settings,
             only: None,
+            keeps: false,
             found: Found::default(),
             looked: None,
             draft: String::new(),
@@ -329,6 +333,7 @@ impl Default for Chat {
             left: None,
             service: Rc::default(),
             run: None,
+            reads: None,
             makes: false,
             wants_settings: false,
         }
@@ -345,12 +350,20 @@ impl Chat {
         self.service.take();
     }
 
+    /// The same, but with what the settings remember, as after a new start of the editor.
+    pub fn look_only_in_and_remember(&mut self, places: Vec<PathBuf>) {
+        (self.only, self.keeps) = (Some(places), true);
+        self.looked = None;
+        self.service.take();
+    }
+
     /// The chat of another character, which remembers its settings together with this one and shares nothing else.
     pub fn beside(&self) -> Chat {
         let mut chat = Chat::default();
         chat.shared = self.shared.clone();
         chat.service = self.service.clone();
         chat.only.clone_from(&self.only);
+        chat.keeps = self.keeps;
         chat.found = self.found.clone();
         chat.follow();
         chat
@@ -380,7 +393,7 @@ impl Chat {
         if self.settings.agent == own {
             shared.agent.clone_from(&old.agent);
         }
-        if *shared != old && self.only.is_none() {
+        if *shared != old && (self.only.is_none() || self.keeps) {
             settings::set_chat(&shared);
         }
     }
@@ -423,7 +436,7 @@ impl Chat {
     }
 
     pub fn phase(&self) -> Phase {
-        let waits = self.run.as_ref().is_some_and(Run::waits);
+        let waits = self.reads.is_some() || self.run.as_ref().is_some_and(Run::waits);
         let none = if waits { Phase::Starts } else { Phase::Off };
         self.talk.as_ref().map_or(none, |t| t.phase)
     }
@@ -438,6 +451,9 @@ impl Chat {
         if let Some(run) = self.run.as_ref().filter(|_| self.busy()) {
             return Some((&self.found.service.as_ref()?.name, run.seconds()));
         }
+        if let Some(reads) = &self.reads {
+            return Some((&self.found.service.as_ref()?.name, reads.seconds()));
+        }
         let talk = self.talk.as_ref().filter(|_| self.busy())?;
         let seconds = self.seconds.unwrap_or(talk.since.elapsed().as_secs());
         Some((&talk.agent.name, seconds))
@@ -450,7 +466,8 @@ impl Chat {
     }
 
     pub fn agent_name(&self) -> Option<String> {
-        let service = self.found.service.as_ref().filter(|_| self.run.is_some());
+        let ours = self.run.is_some() || self.reads.is_some();
+        let service = self.found.service.as_ref().filter(|_| ours);
         let agent = self.talk.as_ref().map(|t| &t.agent).or(service)?;
         Some(agent.name.clone())
     }
@@ -535,9 +552,11 @@ impl Chat {
         let here = self.talk.as_ref().and_then(|t| t.session.as_ref());
         let here = here.or(self.broken_off.as_ref());
         let now = self.agent().map(|a| &a.id);
-        let agents = self.found.agents.iter();
+        let service = self.found.service.iter().filter(|_| self.service_shown());
+        let agents = self.found.agents.iter().chain(service);
         let known = agents.filter(|a| {
-            let talk = self.settings.talk(&a.id, &folder);
+            let name = self.talks_with(&a.id);
+            let talk = name.and_then(|name| self.settings.talk(&name, &folder));
             // Two agents may use the same name for a conversation.
             talk.is_some_and(|t| now != Some(&a.id) || here.is_none_or(|h| h != t))
         });
@@ -553,9 +572,8 @@ impl Chat {
 
     fn earlier(&self, document: &Document) -> Option<String> {
         let folder = acp::plain(&document.path).display().to_string();
-        self.settings
-            .talk(&self.agent()?.id, &folder)
-            .map(String::from)
+        let name = self.talks_with(&self.agent()?.id)?;
+        self.settings.talk(&name, &folder).map(String::from)
     }
 
     /// Goes on with it. The agent repeats what was said.
@@ -563,6 +581,9 @@ impl Chat {
         let Some((agent, talk)) = self.agent().cloned().zip(self.earlier(document)) else {
             return;
         };
+        if agent.id == SERVICE {
+            return self.read_again(talk, &document.path, ctx);
+        }
         self.wake(agent, &document.path, Some((talk, true)), ctx);
     }
 
@@ -731,6 +752,7 @@ impl Chat {
         if self.busy() {
             self.finish(None);
         }
+        self.reads = None;
         let talk = self.talk.take();
         let session = talk.filter(|t| t.begun).and_then(|t| t.session);
         self.broken_off = session.or(self.broken_off.take());
@@ -912,7 +934,7 @@ impl Chat {
     }
 
     pub fn stop(&mut self) {
-        if self.stop_waiting() {
+        if self.reads.take().is_some() || self.stop_waiting() {
             return self.note("Stopped");
         }
         if let Some(run) = &mut self.run {
@@ -1123,6 +1145,12 @@ impl Chat {
                     self.talk = None;
                     return self.fault(format!("{name} did not begin a conversation."), None);
                 };
+                if talk.agent.id == SERVICE && self.run.is_none() {
+                    // All of it was repeated. The next message is a run, with an agent of its own.
+                    self.broken_off = Some(id);
+                    self.talk = None;
+                    return;
+                }
                 talk.session = Some(id.clone());
                 talk.models = models(&result["configOptions"]);
                 let wanted = self.settings.models.get(&talk.agent.id);
@@ -1249,7 +1277,9 @@ impl Chat {
         let (agent, folder) = (talk.agent.id.clone(), talk.folder.display().to_string());
         let waits = talk.waits.take();
         self.talk = None;
-        self.remember(|s| s.set_talk(&agent, &folder, None));
+        if let Some(agent) = self.talks_with(&agent) {
+            self.remember(|s| s.set_talk(&agent, &folder, None));
+        }
         self.note(format!(
             "{name} does not have this conversation any more. Your next message begins a new one."
         ));
@@ -1428,10 +1458,15 @@ impl Chat {
         let before = talk.before.clone();
         if self.run.is_some() {
             // Each run has an agent of its own, which takes the conversation up again.
-            self.broken_off = id;
+            self.broken_off.clone_from(&id);
             self.talk = None;
-        } else {
-            self.remember(|s| s.set_talk(&ids[0], &ids[1], id.as_deref()));
+        }
+        let name = match &self.run {
+            Some(run) => run.remembers(&self.service.borrow()),
+            None => Some(ids[0].clone()),
+        };
+        if let Some(name) = name {
+            self.remember(|s| s.set_talk(&name, &ids[1], id.as_deref()));
         }
         if let Some(text) = end {
             self.note(text);
@@ -1600,7 +1635,9 @@ fn models(options: &Value) -> Option<Models> {
 
 /// A message without the lines in brackets at its end, and without the introduction.
 fn own_words(text: &str) -> String {
-    if text.starts_with("You are talking with a person inside the Bonekit editor") {
+    if text.starts_with("You are talking with a person inside the Bonekit editor")
+        || text == service::CLOSE
+    {
         return String::new();
     }
     let mut text = text.trim();
@@ -2013,6 +2050,7 @@ mod tests {
         );
         assert_eq!(own_words(&acp::intro(false)), "");
         assert_eq!(own_words("[what]"), "[what]");
+        assert_eq!(own_words(&acp::clean_words(service::CLOSE)), "");
     }
 
     #[test]

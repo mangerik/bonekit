@@ -107,8 +107,9 @@ impl Agent {
             done?;
         }
         let place = self.place();
+        let read = self.start(reading()).map_err(|_| no_place())?;
         Ok(
-            json!({ "name": "opencode", "version": VERSION, "program": place.join(PROGRAM), "license": place.join("LICENSE") }),
+            json!({ "name": "opencode", "version": VERSION, "program": place.join(PROGRAM), "license": place.join("LICENSE"), "read": read }),
         )
     }
 
@@ -128,11 +129,41 @@ impl Agent {
             .ok_or_else(|| fail("cannot_keep", text))
     }
 
-    /// How the agent is started for one run, with the whole environment: it must get nothing else.
-    pub fn start(&self, model: &Value, address: &str, secret: &str) -> std::io::Result<Value> {
-        let home = self.folder.join("home");
+    /// Where the agent keeps the conversations, and everything else of its own.
+    fn home(&self) -> PathBuf {
+        self.folder.join("home")
+    }
+
+    /// Everything that was said is to go, also if that is not possible yet.
+    pub fn forget(&self) -> std::io::Result<()> {
+        if !self.home().exists() {
+            return Ok(());
+        }
+        write(self.folder.join("forget"), "")
+    }
+
+    /// Removes what is to go. While another program is at work on a run its agent still needs it, so a later start of
+    /// this program does it. Says whether nothing is left to do.
+    pub fn tidy(&self, busy: impl FnOnce() -> bool) -> bool {
+        let wish = self.folder.join("forget");
+        if !wish.exists() {
+            return true;
+        }
+        if busy() {
+            return false;
+        }
+        let gone = remove_dir_all(self.home()).is_ok() || !self.home().exists();
+        gone && std::fs::remove_file(wish).is_ok()
+    }
+
+    /// How the agent is started with these settings, with the whole environment: it must get nothing else.
+    pub fn start(&self, settings: Value) -> std::io::Result<Value> {
+        let home = self.home();
         let temporary = home.join("tmp");
         create_dir_all(&temporary)?;
+        // What was said is in there.
+        #[cfg(unix)]
+        std::fs::set_permissions(&home, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
         let mut environment = Map::new();
         for name in [
             "PATH",
@@ -157,10 +188,7 @@ impl Agent {
             ("TMPDIR", &temporary),
             ("TEMP", &temporary),
             ("TMP", &temporary),
-            (
-                "OPENCODE_CONFIG_CONTENT",
-                &settings(model, address, secret).to_string(),
-            ),
+            ("OPENCODE_CONFIG_CONTENT", &settings.to_string()),
             // The folder of a character may come from a stranger.
             ("OPENCODE_DISABLE_PROJECT_CONFIG", "1"),
             ("OPENCODE_DISABLE_CLAUDE_CODE", "1"),
@@ -175,8 +203,22 @@ impl Agent {
     }
 }
 
-/// The last rule that fits counts. What is denied altogether the model does not even see.
-fn settings(model: &Value, address: &str, secret: &str) -> Value {
+pub fn no_place() -> Value {
+    let text = "The agent has no place for its files on this computer.";
+    fail("cannot_keep", text)
+}
+
+/// Only to repeat what was said. Without any model the agent opens no conversation, so it gets one that does not exist,
+/// at an address where nobody can listen, and may do nothing.
+fn reading() -> Value {
+    let nobody = json!({ "id": "none", "name": "None" });
+    let mut settings = settings(&nobody, "http://127.0.0.1:0", "");
+    settings["permissions"] = json!([{ "action": "*", "resource": "*", "effect": "deny" }]);
+    settings
+}
+
+/// For one run. The last rule that fits counts. What is denied altogether the model does not even see.
+pub fn settings(model: &Value, address: &str, secret: &str) -> Value {
     let id = model["id"].as_str().unwrap_or_default();
     let rule = |action: &str, resource: &str, effect: &str| json!({ "action": action, "resource": resource, "effect": effect });
     let mut rules = vec![

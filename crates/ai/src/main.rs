@@ -11,7 +11,8 @@ use std::io::Write;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use agent::Agent;
+use agent::{Agent, no_place, settings};
+use aws_lc_rs::digest::{SHA256, digest};
 use gateway::{Answer, Gateway, Sent, fail, is_safe};
 use serde_json::{Value, json};
 use store::Store;
@@ -23,10 +24,14 @@ JSON object on each line, with an `event`. A mistake is the event `error` with t
   bonekit-ai sign-in [--label <name>]      prints a code and the page where a person says yes to it, opens that page in
                                            the browser, and waits. <name> is how the list of devices calls this one
   bonekit-ai sign-out                      ends the sign-in of this device
-  bonekit-ai account                       credits, plan, and the models on offer
+  bonekit-ai account                       credits, plan, and the models on offer. `sign_in` is another word for each
+                                           sign-in, and says nothing about the person
   bonekit-ai usage [--after <next>]        the runs of this account and what they cost, page by page
   bonekit-ai agent                         fetches the agent, opencode, if it is not here yet, and prints where it is and
-                                           where its licence is. While it comes there are lines `fetching`
+                                           where its licence is. While it comes there are lines `fetching`. `read` says
+                                           how to start it without a run, only to repeat an earlier conversation
+  bonekit-ai forget                        removes all conversations that the agent has kept, those of every account. Not
+                                           during a run: then `later` is true, and a later start of this program does it
   bonekit-ai estimate <model> new|change [--drawing <bytes>] [--character <bytes>] [--pictures <number>]
                                            what a run may cost
   bonekit-ai run <model> new|change --cap <credits>
@@ -60,6 +65,10 @@ fn say(event: &str, mut what: Value) {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = args.iter().map(|a| &a[..]).collect();
+    // What was forgotten during a run.
+    if let Some(store) = Store::new() {
+        tidy(&store);
+    }
     let done = match words[..] {
         ["--version"] => {
             println!("bonekit-ai {}", env!("CARGO_PKG_VERSION"));
@@ -70,6 +79,7 @@ fn main() -> ExitCode {
         ["sign-out"] => sign_out(),
         ["account"] => account(),
         ["agent"] => fetch(),
+        ["forget"] => forget(),
         ["usage"] => usage(None),
         ["usage", "--after", next] => usage(Some(next)),
         [
@@ -264,8 +274,34 @@ fn sign_out() -> Result<(), Value> {
 fn account() -> Result<(), Value> {
     let (store, gateway, token) = signed_in()?;
     settle(&store, &gateway, &token);
-    say("account", gateway.get("/v1/account", &token, None)?);
+    let mut account = gateway.get("/v1/account", &token, None)?;
+    account["sign_in"] = sign_in_of(&token).into();
+    say("account", account);
     Ok(())
+}
+
+/// Tells one sign-in from another, and cannot be turned back into the token.
+fn sign_in_of(token: &str) -> String {
+    let sum = digest(&SHA256, format!("sign-in {token}").as_bytes());
+    sum.as_ref()[..8]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// Needs neither a sign-in nor a gateway: the conversations are on this computer.
+fn forget() -> Result<(), Value> {
+    let store = Store::new().ok_or_else(no_place)?;
+    Agent::new(store.programs.clone())
+        .forget()
+        .map_err(|_| no_place())?;
+    say("forgotten", json!({ "later": !tidy(&store) }));
+    Ok(())
+}
+
+/// Whether nothing is left that was to be forgotten.
+fn tidy(store: &Store) -> bool {
+    Agent::new(store.programs.clone()).tidy(|| store.left("").1)
 }
 
 /// Needs no sign-in: the agent is no secret, and nobody pays for it.
@@ -337,13 +373,8 @@ fn run(model: &str, purpose: &str, cap: u64) -> Result<(), Value> {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect::<String>();
-    let start = chosen.map(|model| agent.start(&model, &address, &secret));
-    let start = start.transpose().map_err(|_| {
-        fail(
-            "cannot_keep",
-            "The agent has no place for its files on this computer.",
-        )
-    })?;
+    let start = chosen.map(|model| agent.start(settings(&model, &address, &secret)));
+    let start = start.transpose().map_err(|_| no_place())?;
     let run_id = run_id();
     let cannot = |_| {
         fail(

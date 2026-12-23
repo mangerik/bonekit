@@ -306,7 +306,8 @@ pub struct Chat {
     /// The model that was chosen, for each agent that had a choice.
     pub models: BTreeMap<String, String>,
     /// The last conversation about each character with each agent: the agent, the name that it gave to the conversation,
-    /// and the folder. The agent keeps what was said.
+    /// and the folder. The agent keeps what was said. After the name of Bonekit AI stands a word for the sign-in, which
+    /// says nothing about the person.
     pub talks: Vec<[String; 3]>,
 }
 

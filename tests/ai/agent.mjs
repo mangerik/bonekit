@@ -231,6 +231,59 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 		await Promise.race([second.ended, wait(10000, undefined, { ref: false }).then(() => assert.fail('it does not end'))]);
 		await two.finish();
 
+		// After the editor was closed: the agent repeats what was said, without a run, a model or a word to the gateway.
+		const greeting = { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'bonekit-editor', version: '0' } };
+		const session = { sessionId, cwd: project, mcpServers: [{ name: 'bonekit', command: join(folder, 'bin/bonekit'), args: ['mcp', project], env: [] }] };
+		const reader = async () => {
+			const asks = start('agent'), { event, read } = await asks.next();
+			assert.equal(event, 'agent');
+			const { settings: { baseURL, apiKey } } = JSON.parse(read.environment.OPENCODE_CONFIG_CONTENT).providers.bonekit;
+			assert.deepEqual([baseURL, apiKey], ['http://127.0.0.1:0/v1', '']);
+			await asks.ended;
+			const reads = converse(shut, read, project);
+			assert.equal((await reads.ask('initialize', greeting)).agentCapabilities.loadSession, true);
+			return reads;
+		};
+		const closes = async (one) => {
+			one.child.stdin.end();
+			await Promise.race([one.ended, wait(10000, undefined, { ref: false }).then(() => assert.fail('it does not end'))]);
+		};
+		const quiet = sent().length, reads = await reader();
+		await reads.ask('session/load', session);
+		const repeated = (kind) => reads.updates.filter(({ sessionUpdate }) => sessionUpdate === kind).map(({ content }) => content?.text ?? '');
+		console.log(`  repeated: ${JSON.stringify(repeated('user_message_chunk'))}, ${repeated('agent_message_chunk').length} answers, ${repeated('tool_call').length} steps`);
+		for (const text of ['Go.', 'And now the scarf.']) assert.ok(repeated('user_message_chunk').includes(text), text);
+		assert.ok(repeated('agent_message_chunk').some(Boolean) && repeated('tool_call').length);
+		await closes(reads);
+		assert.equal(sent().length, quiet, 'reading asks the gateway for nothing');
+
+		// A third run goes on after that.
+		const three = await run(50000), third = Number(new URL(three.address).port), fence = sandbox(third);
+		await prove(fence, third);
+		await order('switch', {});
+		const goes = converse(fence, three.agent, project), start_of_third = models().length;
+		await goes.ask('initialize', greeting);
+		await goes.ask('session/resume', session);
+		await goes.ask('session/prompt', { sessionId, prompt: [{ type: 'text', text: 'Once more.' }] });
+		assert.ok(models()[start_of_third].body.includes('And now the scarf.') && models()[start_of_third].body.includes('Once more.'));
+
+		// Forgotten during a run: it goes once the run is over, and nobody else has kept it.
+		const home = three.agent.environment.HOME, said_in = (text) => spawnSync('/usr/bin/grep', ['-rlaF', text, settings()], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
+		assert.equal(statSync(home).mode & 0o777, 0o700);
+		assert.ok(said_in('And now the scarf.').length, 'the agent keeps what was said');
+		const forgets = start('forget');
+		assert.deepEqual(await forgets.next(), { event: 'forgotten', later: true });
+		assert.ok(existsSync(home));
+		await closes(goes);
+		await three.finish();
+		assert.equal((await start('account').next()).event, 'account');
+		assert.ok(!existsSync(home));
+		assert.deepEqual(said_in('And now the scarf.'), []);
+		const gone = await reader();
+		await assert.rejects(gone.ask('session/load', session));
+		await closes(gone);
+		console.log('  forgotten: the agent has nothing of it any more');
+
 		assert.ok(refusals('nc', began).some((what) => /network-outbound/.test(what)), 'macOS writes down what the sandbox refuses');
 		const denied = refusals('opencode', began);
 		console.log(`  refused by the sandbox: ${[...new Set(denied)].join('; ') || 'nothing'}`);

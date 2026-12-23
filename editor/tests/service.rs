@@ -154,6 +154,23 @@ impl Place {
         window
     }
 
+    /// The editor after a new start, with everything that it has remembered.
+    fn once_more(&self) -> Window {
+        let mut window = Window::sized(Some(self.folder.clone()), LARGE, 2.0);
+        let _ = std::fs::remove_file(self.top().join("answered"));
+        let places = [self.top().join("programs")];
+        let app = window.harness.state_mut();
+        app.look_for_agents_in_and_remember(&places);
+        self.answered(&mut window);
+        window
+    }
+
+    /// How often the editor has asked the agent for this.
+    fn asked(&self, method: &str) -> usize {
+        let heard = self.heard();
+        heard.iter().filter(|m| m["method"] == method).count()
+    }
+
     /// Until `bonekit-ai` has said how things are.
     fn answered(&self, window: &mut Window) {
         let start = Instant::now();
@@ -764,4 +781,118 @@ fn shows_what_other_gateways_say() {
     }
     assert_eq!(costs(&window), [5, 72]);
     show(&mut window, "settings-other-models");
+}
+
+/// The agent of Bonekit AI keeps what was said, and the editor which conversation it was.
+#[test]
+#[ignore = "needs bonekit-ai and the fake gateway"]
+fn goes_on_after_the_editor_was_closed() {
+    let place = Place::new("ai-memory");
+    let remembered = kit::settings().join("chat.txt");
+    let _ = std::fs::remove_file(&remembered);
+    let talks = || {
+        let text = std::fs::read_to_string(&remembered).unwrap_or_default();
+        text.lines().filter(|l| l.starts_with("talk\t")).count()
+    };
+    let home = place.settings().join("agent/home");
+    let go_on = "Go on with the earlier conversation";
+    let anew = "Bonekit AI starts anew and does not know what was said before.";
+    drop(place.ready(&OWN, Some(1240)));
+
+    let mut window = place.once_more();
+    choose(&mut window, "Agent: Claude Code", "Fake small");
+    wait_for(&mut window, COST);
+    tell(&mut window, "hello, nod twice");
+    wait_for(&mut window, "Done in ");
+    drop(window);
+
+    // Reading it again is no run: nothing is sent to the agent, and nothing is paid.
+    let mut window = place.once_more();
+    assert!(!said(&window, "hello, nod twice"));
+    show(&mut window, "earlier");
+    window.press(go_on);
+    wait_for(&mut window, "I said this then.");
+    wait_for(&mut window, COST);
+    assert!(said(&window, "hello, nod twice") && !said(&window, "Changed in"));
+    assert_eq!(
+        ["new", "load", "resume", "prompt"].map(|m| place.asked(&format!("session/{m}"))),
+        [1, 1, 0, 1]
+    );
+    show(&mut window, "earlier-again");
+    tell(&mut window, "hello again");
+    wait_for(&mut window, "Done in ");
+    assert!(!said(&window, anew));
+    assert_eq!(
+        (place.asked("session/new"), place.asked("session/resume")),
+        (1, 1)
+    );
+
+    // The list has it too, while another agent is chosen.
+    choose(&mut window, "Agent: Bonekit AI", "Claude Code");
+    window.press("Earlier conversations");
+    show(&mut window, "earlier-in-the-list");
+    window.press("With Bonekit AI");
+    wait_for(&mut window, "I said this then.");
+    drop(window);
+
+    // Nobody else sees it: neither who signs in next, nor while nobody is signed in.
+    let token = place.settings().join("token.json");
+    let first = std::fs::read(&token).unwrap();
+    place.sign_in(1240);
+    let window = place.once_more();
+    assert!(said(&window, "Agent: Bonekit AI") && !said(&window, go_on));
+    drop(window);
+    std::fs::remove_file(&token).unwrap();
+    let window = place.once_more();
+    assert!(said(&window, "Agent: Bonekit AI") && !said(&window, go_on));
+    drop(window);
+    std::fs::write(&token, first).unwrap();
+
+    // Forgotten while it is in view: the next message begins a new one, and says so.
+    let forget = |window: &mut Window| {
+        window.command(Modifiers::COMMAND, Key::Comma);
+        window.press("Agents");
+        wait_for(window, "Earlier conversations. One is remembered");
+        window.press("Forget earlier conversations");
+        wait_for(window, "Earlier conversations. None is remembered yet");
+        window.key(Key::Escape);
+    };
+    let is_gone = |window: &mut Window| {
+        let start = Instant::now();
+        while home.exists() {
+            assert!(
+                start.elapsed() < Duration::from_secs(20),
+                "it is still there"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+            window.run(1);
+        }
+    };
+    let mut window = place.once_more();
+    window.press(go_on);
+    wait_for(&mut window, "I said this then.");
+    assert!(home.exists());
+    forget(&mut window);
+    is_gone(&mut window);
+    assert_eq!(talks(), 0);
+    wait_for(&mut window, COST);
+    tell(&mut window, "hello, stranger");
+    wait_for(&mut window, anew);
+    wait_for(&mut window, "Done in ");
+    assert_eq!((place.asked("session/new"), talks()), (2, 1));
+
+    // Forgotten during a run: it ends as usual, and then nothing of it is left.
+    wait_for(&mut window, COST);
+    tell(&mut window, "wait");
+    wait_for(&mut window, "Bonekit AI is at work");
+    forget(&mut window);
+    assert!(home.exists());
+    window.press("Stop");
+    wait_for(&mut window, "Stopped after ");
+    is_gone(&mut window);
+    assert_eq!(talks(), 0);
+    drop(window);
+    let window = place.once_more();
+    assert!(!said(&window, go_on));
+    let _ = std::fs::remove_file(&remembered);
 }

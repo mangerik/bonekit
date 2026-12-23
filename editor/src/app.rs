@@ -546,6 +546,13 @@ impl App {
         }
     }
 
+    /// The same as after a new start of the editor, with what it remembers.
+    pub fn look_for_agents_in_and_remember(&mut self, places: &[PathBuf]) {
+        for tab in [&mut self.tab].into_iter().chain(&mut self.others) {
+            tab.chat.look_only_in_and_remember(places.to_vec());
+        }
+    }
+
     /// The step of the welcome that is in view, from 1 to 5.
     pub fn welcome_step(&self) -> Option<usize> {
         self.welcome.as_ref().map(Welcome::step)
@@ -1880,7 +1887,7 @@ impl App {
                 self.tab.chat.forget_program();
             }
             Wish::Commands(ask) => self.tab.chat.allow_commands(ask),
-            Wish::ForgetTalks => self.tab.chat.remember(|s| s.talks.clear()),
+            Wish::ForgetTalks => self.tab.chat.forget_talks(ctx),
             Wish::Size(size) => ctx.set_zoom_factor(size),
             Wish::Motion(motion) => {
                 self.motion = motion;
