@@ -249,6 +249,7 @@ fn read(path: &str) -> Lines {
 /// `size` px high and wide. A name like `@goose` is the sign of that agent.
 pub fn icon(p: &Painter, middle: Pos2, name: &str, size: f32, color: Color32) {
     match name.strip_prefix('@') {
+        Some("bonekit") => icon_with(p, middle, "logo", size, 1.6, color),
         Some(id) if brands::path(id).is_some() => stamp(p, middle, name, size, 0.0, true, color),
         Some(id) => brands::letter(p, middle, id, size, color),
         None => icon_with(p, middle, name, size, 1.6, color),

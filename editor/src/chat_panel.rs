@@ -1,5 +1,7 @@
 //! How the chat looks: what was said and done above, and below it the field to write in.
 
+pub mod service;
+
 use std::sync::Arc;
 
 use eframe::egui::text::{CCursor, CCursorRange};
@@ -10,8 +12,9 @@ use eframe::egui::{
     TextFormat, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
-use crate::agents::MAKERS;
+use crate::agents::{MAKERS, SERVICE};
 use crate::attach::{self, Attached, CHIP, Picture, Press, READS};
+use crate::chat::service::{Act, Stand, number};
 use crate::chat::{Changed, Chat, Item, Message, Phase, Question, Sheet, State, Step};
 use crate::document::Document;
 use crate::film::{self, STRIP};
@@ -73,6 +76,7 @@ enum Wish {
     Lines(usize),
     /// A sentence to begin with, for the field.
     Begin(String),
+    Act(Act),
 }
 
 /// Ways to begin that fit this character: a name, and the sentence that it puts into the field.
@@ -142,6 +146,15 @@ pub fn notice(agent: &str) -> [String; 2] {
 }
 
 impl Chat {
+    /// The same for the agent that gets the next message.
+    pub fn notice(&self) -> Option<[String; 2]> {
+        let agent = self.agent()?;
+        Some(match self.uses_service() {
+            true => self.service_notice(),
+            false => notice(&agent.name),
+        })
+    }
+
     /// Whether the person has written or attached something that did not go out. A sentence of ours is none of theirs.
     pub fn unsent(&self, document: &Document) -> bool {
         let own = self.draft.trim();
@@ -195,7 +208,17 @@ impl Chat {
             let cost = self.costs(ui, words.right_center(), Align2::RIGHT_CENTER);
             self.title(ui, words.with_max_x(cost.left() - 10.0));
         }
-        let low = self.field(ui, r, view, document);
+        let stand = self.stand(Some(document), ui.ctx());
+        let mut low = self.field(ui, r, view, document, stand.as_ref());
+        if let Some(Stand::Card(card)) = &stand {
+            let high = service::high(ui, card, r.width() - 2.0 * NEAR);
+            let size = vec2(r.width() - 2.0 * NEAR, high);
+            low -= high + NEAR;
+            let place = Rect::from_min_size(pos2(r.left() + NEAR, low), size);
+            if let Some(act) = service::show(ui, place, card) {
+                self.act(act, ui.ctx());
+            }
+        }
         let thread = r.with_min_y(head.bottom()).with_max_y(low - NEAR);
         let go = self.thread(ui, thread, view, document);
         if self.menu {
@@ -254,9 +277,10 @@ impl Chat {
         let left = if sign.is_some() { 29.0 } else { 20.0 };
         let text = one_line(ui, &says, TEXT, SOFT, most - at.x - left - 26.0);
         let start = at.x + left + text.size().x + 6.0;
-        let model = self
-            .models()
-            .map(|m| one_line(ui, m.name(), TEXT, MUTED, most - start - 26.0));
+        let ours = self.uses_service();
+        let offer = self.chosen_offer().filter(|_| ours).map(|o| o.name);
+        let model = self.models().map(|m| m.name()).or(offer.as_deref());
+        let model = model.map(|m| one_line(ui, m, TEXT, MUTED, most - start - 26.0));
         // The beginning of a name says nothing.
         let model = model.filter(|m| m.size().x > 0.0 && !m.elided);
         let end = start + model.as_ref().map_or(0.0, |m| m.size().x + 6.0);
@@ -289,8 +313,10 @@ impl Chat {
         look::focus(p, &response, r, 7.0);
         let about = if connected {
             "It runs, in the folder of this character"
-        } else if signed_out {
+        } else if signed_out || ours && self.signed_out_of_service() {
             "Nobody is signed in to it yet"
+        } else if ours {
+            "It starts with each message"
         } else {
             "It starts with your first message"
         };
@@ -303,7 +329,9 @@ impl Chat {
     /// The agents, and what else can be chosen, inside `r`.
     pub fn list(&mut self, ui: &mut Ui, r: Rect, document: Option<&Document>) {
         enum Row {
+            Title,
             Agent(String),
+            Offer(String),
             Model,
             Commands,
             Where,
@@ -314,8 +342,14 @@ impl Chat {
         }
         let mut rows = vec![];
         let chosen = self.agent().map(|a| a.id.clone());
+        let on = |on: bool| if on { look::ON } else { "" }.to_string();
+        let more = self.service_shown();
+        if more && !self.found.agents.is_empty() {
+            let name = "On this computer".into();
+            rows.push((Row::Title, name, look::HEAD.into(), String::new()));
+        }
         for agent in &self.found.agents {
-            let on = Some(&agent.id) == chosen.as_ref();
+            let on = on(Some(&agent.id) == chosen.as_ref());
             let name = match agent.signed_out {
                 true => format!("{}, not signed in", agent.name),
                 false => agent.name.clone(),
@@ -323,28 +357,54 @@ impl Chat {
             let sign = format!("@{}", agent.sign());
             rows.push((Row::Agent(agent.id.clone()), name, sign, on));
         }
+        if more {
+            self.look_at_service(ui.ctx());
+            let left = self.credits_left().unwrap_or_default();
+            rows.push((Row::Title, "From Bonekit".into(), look::HEAD.into(), left));
+            let sign = format!("@{SERVICE}");
+            let ours = self.uses_service();
+            let now = self.chosen_offer().map(|o| o.id).filter(|_| ours);
+            let offers = self.offers(self.makes_new(document));
+            if offers.is_empty() {
+                let name = match self.signed_out_of_service() {
+                    true => "Bonekit AI, not signed in",
+                    false => "Bonekit AI",
+                };
+                let agent = Row::Agent(SERVICE.into());
+                rows.push((agent, name.into(), sign.clone(), on(ours)));
+            }
+            for offer in offers {
+                let about = offer.about.map(|n| format!("about {}", number(n)));
+                let end = on(now.as_ref() == Some(&offer.id)) + &about.unwrap_or_default();
+                rows.push((Row::Offer(offer.id), offer.name, sign.clone(), end));
+            }
+        }
         let agents = rows.len();
+        let ours = self.uses_service();
         // Which models there are is known once the agent runs.
-        if self.was_told() && document.is_some() {
+        if self.was_told() && document.is_some() && !ours {
             let name = self.models().map(|m| format!("Model: {}", m.name()));
             let name = name.unwrap_or("Choose a model".into());
-            rows.push((Row::Model, name, String::new(), false));
+            rows.push((Row::Model, name, String::new(), String::new()));
         }
         let commands = if self.settings.commands {
             "Commands: asked about each time"
         } else {
             "Commands: refused"
         };
-        rows.push((Row::Commands, commands.into(), String::new(), false));
+        // The agent of Bonekit AI has no shell at all.
+        if !ours {
+            rows.push((Row::Commands, commands.into(), String::new(), String::new()));
+        }
         if chosen.is_some() {
             let name = "Where my words go".into();
-            rows.push((Row::Where, name, String::new(), false));
+            rows.push((Row::Where, name, String::new(), String::new()));
         }
         let name = "Choose a program".into();
-        rows.push((Row::Own, name, String::new(), false));
+        rows.push((Row::Own, name, String::new(), String::new()));
         let names = rows
             .iter()
-            .map(|(_, name, sign, on)| (&name[..], &sign[..], if *on { look::ON } else { "" }));
+            .map(|(_, name, sign, end)| (&name[..], &sign[..], &end[..]));
         let pressed = match look::list(ui, r, self.button, &names.collect::<Vec<_>>(), agents) {
             Some(Pressed::Row(i)) => Some(rows.swap_remove(i).0),
             Some(Pressed::Beside) => None,
@@ -353,6 +413,7 @@ impl Chat {
         self.menu = false;
         match pressed {
             Some(Row::Agent(id)) => self.choose(&id),
+            Some(Row::Offer(id)) => self.choose_offer(&id),
             Some(Row::Model) => {
                 (self.menu, self.choosing_model) = (true, true);
                 if let Some(document) = document {
@@ -363,11 +424,10 @@ impl Chat {
                 self.turn_commands();
             }
             Some(Row::Where) => {
-                let name = self.agent().map(|a| a.name.clone()).unwrap_or_default();
-                self.note(notice(&name).join(". "));
+                self.note(self.notice().unwrap_or_default().join(". "));
             }
             Some(Row::Own) => self.naming = Some(self.settings.own.clone()),
-            None => {}
+            Some(Row::Title) | None => {}
         }
     }
 
@@ -435,7 +495,14 @@ impl Chat {
     }
 
     /// The field to write in, with what goes along. Gives where it begins.
-    fn field(&mut self, ui: &mut Ui, r: Rect, view: &View, document: &mut Document) -> f32 {
+    fn field(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        view: &View,
+        document: &mut Document,
+        stand: Option<&Stand>,
+    ) -> f32 {
         const PAD: f32 = 12.0;
         /// Around the row of buttons, whose corners follow those of the field.
         const BAR: f32 = 7.0;
@@ -472,7 +539,11 @@ impl Chat {
         let told = trouble.as_ref().map_or(0.0, |t| t.size().y + 6.0);
         let unsaved = document.unsaved();
         let saves = if unsaved { 20.0 } else { 0.0 };
-        let above = PAD + signs + chips + strip + told + high + saves;
+        let cost = match stand {
+            Some(Stand::Ready(_) | Stand::Asks) => 20.0,
+            _ => 0.0,
+        };
+        let above = PAD + signs + chips + strip + told + high + saves + cost;
         let size = vec2(wide, above + 10.0 + 28.0 + BAR);
         let card = Rect::from_min_size(pos2(r.left() + NEAR, r.bottom() - NEAR - size.y), size);
         let p = ui.painter().with_clip_rect(r);
@@ -537,6 +608,10 @@ impl Chat {
             let says = "Your changes are saved first";
             look::text(&p, at, Align2::LEFT_CENTER, says, TEXT, SMALL, MUTED);
         }
+        if let Some(stand) = stand.filter(|_| cost > 0.0) {
+            let at = pos2(card.left() + PAD, y + high + saves + 11.0);
+            service::line(ui, at, inner, stand, false);
+        }
         if self.draft.is_empty() {
             let mut hint = held(hint.into());
             hint.sections[0].format.color = MUTED;
@@ -556,7 +631,7 @@ impl Chat {
             )
         };
         // Without an agent there is nothing to allow.
-        let agent = self.agent().is_some();
+        let agent = self.agent().is_some() && !self.uses_service();
         let most = square(2.0).left() - 6.0 - if agent { 31.0 } else { 0.0 };
         self.who(ui, bar.left_center(), most, look::CHOSEN);
         if agent {
@@ -589,7 +664,8 @@ impl Chat {
             return card.top();
         }
         let pictures = self.pictures();
-        let ready = !self.draft.trim().is_empty() && pictures.is_some();
+        let may = !self.uses_service() || matches!(stand, Some(Stand::Ready(_)));
+        let ready = !self.draft.trim().is_empty() && pictures.is_some() && may;
         let name = match unsaved && ready {
             true => "Save and send",
             false => "Send",
@@ -751,6 +827,11 @@ impl Chat {
             }
             return wish;
         }
+        if self.found.agents.is_empty() && self.service_shown() {
+            let says = "Everything else here works without either.";
+            hero(ui, "bot", "Who should do the work?", says);
+            return service::two_ways(ui, self).map(Wish::Act);
+        }
         if !self.found.agents.is_empty() {
             let says = "There is more than one on this computer. Your words go to the maker of the one that you choose.";
             hero(ui, "bot", "Who should do the work?", says);
@@ -847,11 +928,16 @@ impl Chat {
                     true => format!("{name} is asked to stop"),
                     false => format!("{name} is at work"),
                 };
+                let says = self.run_in_words().unwrap_or(says);
                 ui_.add_space(match before_step {
                     Some(_) => 2.0,
                     None => GAP,
                 });
                 at_work(ui_, &says, seconds);
+            }
+            if let Some(seconds) = self.adds_up() {
+                ui_.add_space(GAP);
+                at_work(ui_, &self.run_in_words().unwrap_or_default(), seconds);
             }
             let news = document.news_in_words();
             if !news.is_empty() && !self.tells(document) {
@@ -914,6 +1000,15 @@ impl Chat {
                 };
                 self.begun = true;
                 ui.ctx().request_repaint();
+            }
+            Wish::Act(act) => {
+                // From the two ways, where nothing is chosen yet.
+                if act != Act::Own {
+                    self.choose(SERVICE);
+                }
+                if act != Act::Choose {
+                    self.act(act, ui.ctx());
+                }
             }
             Wish::Go(go) => return Some(go),
         }

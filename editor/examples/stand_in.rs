@@ -170,7 +170,8 @@ impl Agent {
                 }
             }
             "strike" => {
-                let size = if std::env::var_os("STAND_IN_SHEET").is_some() {
+                let real = Path::new("../sheet.png").is_file();
+                let size = if real || std::env::var_os("STAND_IN_SHEET").is_some() {
                     320
                 } else {
                     100
@@ -289,15 +290,79 @@ impl Agent {
                     json!({ "sessionUpdate": "usage_update", "used": 1, "size": 9, "cost": cost }),
                 );
             }
+            // Asks its model until there is only one call left, is told to finish, and does so.
+            "spend" => {
+                let model = Model::new().expect("Bonekit AI has started it");
+                while !model
+                    .call()
+                    .expect("it answers")
+                    .contains("Bonekit-Closing: true")
+                {}
+                let told = self.hear().expect("the editor says so");
+                assert_eq!(told["method"], "_session/steering");
+                let _ = model.call();
+                words("The arm is done. The scarf is not.");
+            }
+            // The same, but does not listen.
+            "waste" => {
+                let model = Model::new().expect("Bonekit AI has started it");
+                while model.call().is_ok() {}
+                self.hear();
+            }
             _ => words("Yes."),
         }
         "end_turn"
     }
 }
 
+/// The address of the model and what is shown there in place of a key, where `bonekit-ai` has set down the settings.
+struct Model {
+    address: String,
+    key: String,
+    id: String,
+}
+
+impl Model {
+    fn new() -> Option<Model> {
+        let own = std::env::var("OPENCODE_CONFIG_CONTENT").ok()?;
+        let own: Value = serde_json::from_str(&own).ok()?;
+        let settings = &own["providers"]["bonekit"]["settings"];
+        Some(Model {
+            address: settings["baseURL"].as_str()?.into(),
+            key: settings["apiKey"].as_str()?.into(),
+            id: own["model"].as_str()?.strip_prefix("bonekit/")?.into(),
+        })
+    }
+
+    /// Asks it something, as opencode does. Gives the whole answer, or what went wrong.
+    #[allow(clippy::disallowed_types, reason = "an agent speaks with its model")]
+    fn call(&self) -> Result<String, String> {
+        let rest = self.address.strip_prefix("http://").expect("it is here");
+        let (host, path) = rest.split_once('/').expect("it has a path");
+        let messages = json!([{ "role": "user", "content": "hello" }]);
+        let body = json!({ "model": self.id, "stream": true, "messages": messages }).to_string();
+        let mut stream = std::net::TcpStream::connect(host).map_err(|e| e.to_string())?;
+        let head = format!(
+            "POST /{path}/chat/completions HTTP/1.1\r\nHost: {host}\r\nAuthorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+            self.key,
+            body.len()
+        );
+        let mut answer = String::new();
+        write!(stream, "{head}{body}")
+            .and_then(|()| std::io::Read::read_to_string(&mut stream, &mut answer))
+            .map_err(|e| e.to_string())?;
+        match answer.starts_with("HTTP/1.1 200") {
+            true => Ok(answer),
+            false => Err("the model has refused".into()),
+        }
+    }
+}
+
 /// A sheet of eight moments, as `bonekit look --clip` gives it, or a real one with its words beside it.
 fn seen() -> Value {
-    if let Some(file) = std::env::var_os("STAND_IN_SHEET") {
+    let beside = Path::new("../sheet.png");
+    let beside = beside.is_file().then(|| beside.into());
+    if let Some(file) = std::env::var_os("STAND_IN_SHEET").or(beside) {
         let words = Path::new(&file).with_extension("txt");
         if let Ok(text) = std::fs::read_to_string(words) {
             let picture = base64(&std::fs::read(&file).expect("the sheet is there"));
@@ -636,6 +701,11 @@ fn main() {
         asked: 0,
     };
     let mut model = "large".to_string();
+    let service = Model::new();
+    if service.is_some() {
+        let names: Vec<String> = std::env::vars().map(|v| v.0).collect();
+        writeln!(agent.heard, "{}", json!({ "environment": names })).expect("it is there");
+    }
     // Some agents greet. It is no message.
     println!("Stand-in, at your service");
     while let Some(message) = agent.hear() {
@@ -653,9 +723,10 @@ fn main() {
                 };
                 let sessions = json!({ "systemPrompt": place, "resume": {} });
                 let prompts = json!({ "image": way != "blind" });
+                let steers = json!({ "steering": { "supported": service.is_some() } });
                 let can = json!({ "loadSession": true, "sessionCapabilities": sessions, "promptCapabilities": prompts });
                 answer(
-                    json!({ "protocolVersion": version, "agentCapabilities": can, "authMethods": [] }),
+                    json!({ "protocolVersion": version, "agentCapabilities": can, "authMethods": [], "_meta": steers }),
                 );
                 let account = json!({ "email": "somebody@example.org" });
                 say(json!({ "method": "auth/status_update", "params": { "accounts": [account] } }));
@@ -695,6 +766,11 @@ fn main() {
                 let pictures = blocks.iter().filter(|b| b["type"] == "image").count();
                 if pictures > 0 {
                     words(&format!("I see {pictures}."));
+                }
+                if let Some(Err(why)) = service.as_ref().map(Model::call) {
+                    let error = json!({ "code": -32603, "message": why });
+                    say(json!({ "id": id, "error": error }));
+                    continue;
                 }
                 let reason = agent.work(last);
                 answer(json!({ "stopReason": reason }));

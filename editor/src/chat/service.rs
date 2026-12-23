@@ -1,0 +1,1004 @@
+//! Bonekit AI in the chat: the account, what a run may cost, and the run itself. All of it comes from `bonekit-ai`, a
+//! program of its own that speaks docs/ai-protocol.md; the editor opens no network, not for this either. As long as that
+//! program is not here, or knows no gateway, nothing of this shows anywhere.
+//!
+//! No price, no model and no rule about credits stands here: they are what the gateway sends.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use eframe::egui;
+use serde_json::{Value, json};
+
+use super::{Asked, Chat, Item, Message, Phase, Talk};
+use crate::acp::{self, Got, Helper};
+use crate::agents::{Agent, SERVICE};
+use crate::document::Document;
+
+/// How old the numbers of the account may be when somebody looks at the list of agents.
+const OLD: Duration = Duration::from_secs(60);
+/// The estimate asks for sizes in steps, so that not every key that is pressed asks again.
+const STEP: usize = 4096;
+/// Told to the agent once the gateway keeps what is left for a last call.
+const CLOSE: &str = "[What this run may cost is almost used up, and there is one more call. Leave both files whole: finish \
+                     or undo what is half done. Then say in one or two sentences what is done and what is not.]";
+
+/// What went wrong, as the protocol names it, and when.
+struct Trouble {
+    said: Value,
+    at: Instant,
+}
+
+impl Trouble {
+    fn new(said: Value) -> Trouble {
+        let at = Instant::now();
+        Trouble { said, at }
+    }
+
+    /// Something that `bonekit-ai` has no name for.
+    fn own(why: String) -> Trouble {
+        Trouble::new(json!({ "error": "", "error_description": why }))
+    }
+
+    fn is(&self, name: &str) -> bool {
+        self.said["error"] == name
+    }
+
+    /// The seconds that are left of those that the gateway asks to wait. None if it names none.
+    fn wait(&self) -> Option<u64> {
+        let all = self.said["retry_after"].as_u64()?;
+        Some(all.saturating_sub(self.at.elapsed().as_secs()))
+    }
+}
+
+/// The model, `new` or `change`, and the sizes.
+type About = (String, &'static str, [usize; 3]);
+
+struct Estimate {
+    about: About,
+    asks: Option<Helper>,
+    said: Option<Result<Value, Trouble>>,
+}
+
+/// What is known about Bonekit AI, for the chats of all characters together.
+#[derive(Default)]
+pub struct Service {
+    asks: Option<Helper>,
+    asked: Option<Instant>,
+    account: Option<Value>,
+    trouble: Option<Trouble>,
+    /// Somebody signs in: the program that waits for it, and the code with its page.
+    signs_in: Option<(Helper, Option<Value>)>,
+    /// To be read once after signing in.
+    note: Option<String>,
+    estimate: Option<Estimate>,
+}
+
+impl Service {
+    fn ask(&mut self, program: &Path, ctx: &egui::Context) {
+        self.asked = Some(Instant::now());
+        self.asks = Helper::start(program, &["account"], false, ctx).ok();
+    }
+
+    fn refresh(&mut self, program: &Path, ctx: &egui::Context) {
+        let over = |t: &&mut Trouble| t.wait() == Some(0);
+        let again = self.trouble.as_mut().filter(over);
+        if let Some(trouble) = again.filter(|_| self.asks.is_none()) {
+            trouble.at = Instant::now();
+            self.ask(program, ctx);
+        } else if self.asked.is_none() {
+            self.ask(program, ctx);
+        }
+        while let Some(got) = self.asks.as_ref().and_then(Helper::next) {
+            match got {
+                Got::Message(said) => self.learn(said),
+                Got::Over => self.asks = None,
+            }
+        }
+        while let Some(got) = self.signs_in.as_ref().and_then(|s| s.0.next()) {
+            let Got::Message(said) = got else {
+                self.signs_in = None;
+                break;
+            };
+            match (said["event"].as_str(), &mut self.signs_in) {
+                (Some("code"), Some((_, code))) => *code = Some(said),
+                (Some("signed_in"), _) => {
+                    self.signs_in = None;
+                    self.trouble = None;
+                    self.note = said["note"].as_str().map(acp::clean);
+                    self.ask(program, ctx);
+                }
+                (Some("error"), _) => {
+                    self.signs_in = None;
+                    self.trouble = Some(Trouble::new(said));
+                }
+                _ => {}
+            }
+        }
+        if let Some(estimate) = &mut self.estimate {
+            while let Some(got) = estimate.asks.as_ref().and_then(Helper::next) {
+                match got {
+                    Got::Message(said) if said["event"] == "error" => {
+                        estimate.said = Some(Err(Trouble::new(said)));
+                    }
+                    Got::Message(said) => estimate.said = Some(Ok(said)),
+                    Got::Over => {
+                        estimate.asks = None;
+                        let lost = || Err(Trouble::new(json!({ "error": "unreachable" })));
+                        estimate.said.get_or_insert_with(lost);
+                    }
+                }
+            }
+        }
+    }
+
+    fn learn(&mut self, said: Value) {
+        self.trouble = None;
+        if said["event"] == "account" {
+            self.account = Some(said);
+            return;
+        }
+        let trouble = Trouble::new(said);
+        if trouble.is("not_available") || signed_out(&trouble.said) {
+            self.account = None;
+        }
+        self.trouble = (!trouble.is("not_available")).then_some(trouble);
+    }
+
+    fn shown(&self) -> bool {
+        self.account.is_some() || self.trouble.is_some() || self.signs_in.is_some()
+    }
+
+    fn models(&self) -> &[Value] {
+        let models = self.account.as_ref().and_then(|a| a["models"].as_array());
+        models.map_or(&[], |m| m)
+    }
+
+    fn available(&self) -> Option<u64> {
+        self.account.as_ref()?["credits"]["available"].as_u64()
+    }
+
+    /// What this may cost, once it is known. Asks for it if nobody has yet.
+    fn estimate(&mut self, program: &Path, about: About, ctx: &egui::Context) -> &Estimate {
+        let over = |e: &Estimate| matches!(&e.said, Some(Err(t)) if t.wait() == Some(0));
+        self.estimate.take_if(|e| e.about != about || over(e));
+        self.estimate.get_or_insert_with(|| {
+            let (model, purpose, sizes) = &about;
+            let [drawing, character, pictures] = sizes.map(|n| n.to_string());
+            let words = [
+                "estimate",
+                model,
+                purpose,
+                "--drawing",
+                &drawing,
+                "--character",
+                &character,
+                "--pictures",
+                &pictures,
+            ];
+            let (asks, said) = match Helper::start(program, &words, false, ctx) {
+                Ok(helper) => (Some(helper), None),
+                Err(why) => (None, Some(Err(Trouble::own(why)))),
+            };
+            Estimate { about, asks, said }
+        })
+    }
+}
+
+fn signed_out(said: &Value) -> bool {
+    let names = [
+        "signed_out",
+        "invalid_token",
+        "session_expired",
+        "session_revoked",
+    ];
+    names.iter().any(|n| said["error"] == *n)
+}
+
+/// A model that the gateway offers.
+pub struct Offer {
+    pub id: String,
+    pub name: String,
+    /// The credits of a run with it, about.
+    pub about: Option<u64>,
+}
+
+/// What pressing a button of a card does.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Act {
+    SignIn,
+    Cancel,
+    Again,
+    Own,
+    Choose,
+    Model(String),
+    Read,
+}
+
+/// What stands between the person and a run.
+#[derive(Debug, Default, PartialEq)]
+pub struct Card {
+    pub title: String,
+    pub says: String,
+    /// The code of a sign-in, and the address of its page.
+    pub code: Option<[String; 2]>,
+    pub buttons: Vec<(String, Act)>,
+}
+
+/// How things stand before a run.
+pub enum Stand {
+    /// It can begin: with this model, what it may cost, and where the words go.
+    Ready([String; 3]),
+    /// That is still being asked.
+    Asks,
+    Card(Card),
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum At {
+    /// The agent comes from the network, once: bytes, and of how many.
+    Fetches([u64; 2]),
+    Begins,
+    Goes,
+    /// The gateway adds up what it has cost.
+    Ends,
+}
+
+/// One message that Bonekit AI works on, from the press on the button until its cost is known.
+pub struct Run {
+    helper: Helper,
+    at: At,
+    about: About,
+    cap: u64,
+    /// Goes out once the run has begun.
+    message: Message,
+    folder: PathBuf,
+    since: Instant,
+    seconds: u64,
+    /// In the words of the protocol: `done`, `stopped` or `failed`.
+    result: &'static str,
+    /// Why the last call to the model failed, if it did.
+    trouble: Option<Trouble>,
+    /// What the editor itself has seen go wrong.
+    fault: Option<String>,
+    closing: bool,
+}
+
+impl Run {
+    /// The agent has not started yet.
+    pub fn waits(&self) -> bool {
+        matches!(self.at, At::Fetches(_) | At::Begins)
+    }
+
+    pub fn seconds(&self) -> u64 {
+        self.since.elapsed().as_secs()
+    }
+
+    pub fn stopped(&mut self) {
+        self.result = "stopped";
+    }
+
+    /// The agent has given its answer. A call that failed right before it says that this was not all.
+    pub fn answered(&mut self, stopped: bool) {
+        self.result = match (stopped, &self.trouble) {
+            (true, _) => "stopped",
+            (false, None) => "done",
+            (false, Some(_)) => "failed",
+        };
+    }
+
+    pub fn keep_fault(&mut self, text: String) {
+        self.fault.get_or_insert(text);
+    }
+
+    fn finish(&self) {
+        // The same as `bonekit check`.
+        let check = bonekit_core::compile_folder(&self.folder).is_ok();
+        self.helper
+            .send(&json!({ "finish": self.result, "check": check }));
+    }
+}
+
+/// 1240 as `1,240`.
+pub fn number(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
+fn credits(n: u64) -> String {
+    match n {
+        1 => "1 credit".into(),
+        n => format!("{} credits", number(n)),
+    }
+}
+
+fn time(seconds: u64) -> String {
+    match (seconds / 60, seconds % 60) {
+        (0, s) => format!("{s} s"),
+        (min, s) => format!("{min} min {s} s"),
+    }
+}
+
+/// Who gets the words of a run with this model.
+fn goes_to(model: &Value) -> String {
+    let all = model["data_goes_to"].as_array().into_iter().flatten();
+    let all = all.filter_map(|v| v.as_str().map(acp::clean));
+    let all = all.collect::<Vec<_>>().join(" and ").replace('\n', " ");
+    match all.is_empty() {
+        true => format!("the maker of {}", name_of(model)),
+        false => all,
+    }
+}
+
+fn name_of(model: &Value) -> String {
+    let name = model["name"].as_str().or(model["id"].as_str());
+    acp::clean(name.unwrap_or_default())
+}
+
+/// What went wrong in a title and a sentence. `maker` is who the model comes from.
+fn in_words(said: &Value, maker: &str) -> [String; 2] {
+    let own = "Your own agent and the editor work as before.";
+    let [title, says] = match said["error"].as_str().unwrap_or_default() {
+        _ if signed_out(said) => [
+            "Sign in to use Bonekit AI",
+            "Your own agent needs no account.",
+        ],
+        "unreachable" | "internal" => ["Bonekit's server does not answer", own],
+        "service_off" => ["Bonekit AI is switched off at the moment", own],
+        "account_paused" => ["Your Bonekit account is paused", own],
+        "too_many_requests" => ["Too many requests", ""],
+        "too_many_runs" => [
+            "Another run is still going on",
+            "Try again when it has ended.",
+        ],
+        "model_not_offered" => [
+            "This model is not on offer any more",
+            "Choose another one, or your own agent.",
+        ],
+        "model_unavailable" => {
+            let says = format!("Its maker is {maker}. {own}");
+            return ["The model does not answer right now".into(), says];
+        }
+        "cap_reached" => [
+            "The most that this run may cost is reached",
+            "What was done until then is in the files.",
+        ],
+        "access_denied" => [
+            "The sign-in was refused",
+            "Nobody is signed in on this computer.",
+        ],
+        "expired_token" => ["The code is too old", "Sign in again to get a new one."],
+        _ => {
+            let says = acp::clean(said["error_description"].as_str().unwrap_or_default());
+            return ["Bonekit AI cannot go on".into(), says];
+        }
+    };
+    [title.into(), says.into()]
+}
+
+impl Chat {
+    /// Whether Bonekit AI is a choice at all.
+    pub fn service_shown(&self) -> bool {
+        self.found.service.is_some() && self.service.borrow().shown()
+    }
+
+    /// Whether it is the one that gets the next message.
+    pub fn uses_service(&self) -> bool {
+        self.agent().is_some_and(|a| a.id == SERVICE)
+    }
+
+    pub fn signed_out_of_service(&self) -> bool {
+        let service = self.service.borrow();
+        let known = |t: &Trouble| signed_out(&t.said);
+        service.account.is_none() && service.trouble.as_ref().is_none_or(known)
+    }
+
+    /// The models on offer, with what a new character or a change costs.
+    pub fn offers(&self, new: bool) -> Vec<Offer> {
+        let service = self.service.borrow();
+        let purpose = if new { "new" } else { "change" };
+        let offers = service.models().iter().map(|m| Offer {
+            id: m["id"].as_str().unwrap_or_default().into(),
+            name: name_of(m),
+            about: m["about_credits"][purpose].as_u64(),
+        });
+        offers.collect()
+    }
+
+    pub fn credits_left(&self) -> Option<String> {
+        let left = self.service.borrow().available()?;
+        Some(format!("{} left", credits(left)))
+    }
+
+    /// The model that the person has chosen, or the only one.
+    fn offered(&self) -> Option<Value> {
+        let service = self.service.borrow();
+        let models = service.models();
+        let wanted = self.settings.models.get(SERVICE);
+        let chosen = models
+            .iter()
+            .find(|m| m["id"].as_str() == wanted.map(|w| &w[..]));
+        chosen
+            .or(models.first().filter(|_| models.len() == 1))
+            .cloned()
+    }
+
+    pub fn chosen_offer(&self) -> Option<Offer> {
+        let id = self.offered()?["id"].as_str()?.to_string();
+        self.offers(false).into_iter().find(|o| o.id == id)
+    }
+
+    pub fn choose_offer(&mut self, id: &str) {
+        self.remember(|s| drop(s.models.insert(SERVICE.into(), id.into())));
+        self.choose(SERVICE);
+    }
+
+    /// The numbers are asked for again when somebody looks at them and they are old.
+    pub fn look_at_service(&mut self, ctx: &egui::Context) {
+        let mut service = self.service.borrow_mut();
+        let old = service.asked.is_some_and(|t| t.elapsed() > OLD);
+        if let Some(agent) = &self.found.service
+            && service.shown()
+            && service.asks.is_none()
+            && old
+        {
+            service.ask(&agent.program, ctx);
+        }
+    }
+
+    /// The name of the choice to talk to a model, for what the person has read about it. Another model or another place
+    /// for the words is something new to read.
+    pub(super) fn service_told(&self) -> String {
+        let model = self.offered().unwrap_or_default();
+        let id = model["id"].as_str().unwrap_or_default();
+        format!("{SERVICE} {id} {}", goes_to(&model)).replace(['\n', '\t'], " ")
+    }
+
+    pub fn service_notice(&self) -> [String; 2] {
+        let model = self.offered().unwrap_or_default();
+        [
+            format!("This goes to {} through Bonekit", goes_to(&model)),
+            "Your words, your pictures, the moments cut from your films, and the files of this character. Bonekit passes \
+             them on and keeps none of them, only when a run was, its model and its credits. A picture of somebody \
+             else's character is somebody else's.\n\nThe agent works in the folder of this character, and the editor \
+             refuses what leads out of it. It has no shell and opens no page."
+                .into(),
+        ]
+    }
+
+    /// Whether the next message makes a character, which costs something else than a change.
+    pub fn makes_new(&self, document: Option<&Document>) -> bool {
+        self.makes || document.is_none()
+    }
+
+    fn about(&self, document: Option<&Document>, pictures: usize) -> Option<About> {
+        let id = self.offered()?["id"].as_str()?.to_string();
+        Some(match document.filter(|_| !self.makes) {
+            None => (id, "new", [0, 0, pictures]),
+            Some(d) => {
+                let [drawing, data] = [&d.drawing, &d.text].map(|t| t.len().div_ceil(STEP) * STEP);
+                (id, "change", [drawing, data, pictures])
+            }
+        })
+    }
+
+    /// How things stand before the next message. None if it does not go to Bonekit AI, or while it is at work.
+    pub fn stand(&self, document: Option<&Document>, ctx: &egui::Context) -> Option<Stand> {
+        if !self.uses_service() || self.run.is_some() {
+            return None;
+        }
+        let pictures = self.attached.len() + usize::from(self.film.is_some());
+        self.stand_with(document, pictures, ctx)
+    }
+
+    fn stand_with(
+        &self,
+        document: Option<&Document>,
+        pictures: usize,
+        ctx: &egui::Context,
+    ) -> Option<Stand> {
+        let program = &self.found.service.as_ref()?.program;
+        let model = self.offered();
+        let about = self.about(document, pictures);
+        let service = &mut *self.service.borrow_mut();
+        let card = |title: &str, says: &str, buttons: &[(&str, Act)]| {
+            let buttons = buttons.iter().map(|(n, a)| (n.to_string(), a.clone()));
+            Some(Stand::Card(Card {
+                title: title.into(),
+                says: says.into(),
+                code: None,
+                buttons: buttons.collect(),
+            }))
+        };
+        let own = match self.found.agents.is_empty() {
+            true => ("Set up my own agent", Act::Own),
+            false => ("Use my own agent", Act::Own),
+        };
+        if let Some((_, code)) = &service.signs_in {
+            let Some(code) = code else {
+                return card("Signing in", "", &[("Cancel", Act::Cancel)]);
+            };
+            let text = |name: &str| code[name].as_str().map(acp::clean);
+            let page = text("verification_uri_complete").or(text("verification_uri"));
+            return Some(Stand::Card(Card {
+                title: "Say yes in your browser".into(),
+                says: "Its page shows this code. Only say yes if both are the same.".into(),
+                code: Some([
+                    text("user_code").unwrap_or_default(),
+                    page.unwrap_or_default(),
+                ]),
+                buttons: vec![("Cancel".into(), Act::Cancel)],
+            }));
+        }
+        if let Some(note) = &service.note {
+            return card("You are signed in", note, &[("Go on", Act::Read)]);
+        }
+        let maker = model.as_ref().map(goes_to).unwrap_or_default();
+        let fault = |trouble: &Trouble| {
+            let [title, mut says] = in_words(&trouble.said, &maker);
+            if let Some(seconds) = trouble.wait() {
+                ctx.request_repaint_after(Duration::from_millis(500));
+                says = format!("It goes on in {seconds} s by itself.");
+            }
+            let more = match trouble.said["error"].as_str() {
+                _ if signed_out(&trouble.said) => Some(("Sign in", Act::SignIn)),
+                Some("access_denied" | "expired_token") => Some(("Sign in", Act::SignIn)),
+                Some("model_not_offered") => Some(("Choose a model", Act::Choose)),
+                Some("account_paused") => None,
+                _ if trouble.wait().is_some() => None,
+                _ => Some(("Try again", Act::Again)),
+            };
+            let buttons: Vec<_> = more.into_iter().chain([own.clone()]).collect();
+            card(&title, &says, &buttons)
+        };
+        // Numbers that are asked for again need not be shown as wrong before the answer.
+        let known = service.asks.is_some() && service.account.is_some();
+        if let Some(trouble) = service.trouble.as_ref().filter(|_| !known) {
+            return fault(trouble);
+        }
+        let Some(about) = about else {
+            let says = "The list says about what each one costs.";
+            return card(
+                "Choose a model",
+                says,
+                &[("Choose a model", Act::Choose), own],
+            );
+        };
+        let available = service.available().unwrap_or(0);
+        let estimate = match &service.estimate(program, about.clone(), ctx).said {
+            None => return Some(Stand::Asks),
+            Some(Err(trouble)) => return fault(trouble),
+            Some(Ok(said)) => said.clone(),
+        };
+        let of = |name: &str| estimate[name].as_u64().unwrap_or(0);
+        let [low, high, cap] = ["low_credits", "high_credits", "cap_credits"].map(of);
+        if cap > available {
+            let title = format!("This needs up to {}", credits(cap));
+            let says = format!("You have {}.", number(available));
+            let mut buttons = vec![own];
+            // Another one that costs less, with its price, and never by itself.
+            let costs = |m: &Value| m["about_credits"][about.1].as_u64();
+            let now = model.as_ref().and_then(costs);
+            let less = service.models().iter().filter(|m| costs(m) < now);
+            let less = less.filter(|m| costs(m).is_some_and(|c| c <= available));
+            let name = less.max_by_key(|m| costs(m)).map(|m| {
+                let price = number(costs(m).unwrap_or(0));
+                let id = m["id"].as_str().unwrap_or_default();
+                (format!("Use {}, about {price}", name_of(m)), id.to_string())
+            });
+            if let Some((name, id)) = &name {
+                buttons.push((name, Act::Model(id.clone())));
+            }
+            return card(&title, &says, &buttons);
+        }
+        let about = match low == high {
+            true => format!("About {}", credits(high)),
+            false => format!("About {} to {}", number(low), credits(high)),
+        };
+        Some(Stand::Ready([
+            model.as_ref().map(name_of).unwrap_or_default(),
+            format!("{about}, never more than {}", number(cap)),
+            format!("Goes to {maker} through Bonekit"),
+        ]))
+    }
+
+    /// Does what a button of a card says.
+    pub fn act(&mut self, act: Act, ctx: &egui::Context) {
+        let Some(program) = self.found.service.as_ref().map(|a| a.program.clone()) else {
+            return;
+        };
+        let mut service = self.service.borrow_mut();
+        match act {
+            Act::SignIn => {
+                service.trouble = None;
+                match Helper::start(&program, &["sign-in"], false, ctx) {
+                    Ok(helper) => service.signs_in = Some((helper, None)),
+                    Err(why) => service.trouble = Some(Trouble::own(why)),
+                }
+            }
+            Act::Cancel => {
+                service.signs_in = None;
+                service.ask(&program, ctx);
+            }
+            Act::Again => {
+                service.estimate = None;
+                service.ask(&program, ctx);
+            }
+            Act::Read => service.note = None,
+            Act::Own => {
+                drop(service);
+                let own: Vec<String> = self.found.agents.iter().map(|a| a.id.clone()).collect();
+                match &own[..] {
+                    [] => self.wants_settings = true,
+                    [one] => self.choose(one),
+                    _ => self.menu = true,
+                }
+            }
+            Act::Choose => self.menu = true,
+            Act::Model(id) => {
+                drop(service);
+                self.choose_offer(&id);
+            }
+        }
+    }
+
+    /// The most that this message may cost, if a run can begin.
+    pub(super) fn cap(
+        &self,
+        document: &Document,
+        pictures: usize,
+        ctx: &egui::Context,
+    ) -> Option<u64> {
+        if self.run.is_some() {
+            return None;
+        }
+        let stand = self.stand_with(Some(document), pictures, ctx);
+        let Some(Stand::Ready(_)) = stand else {
+            return None;
+        };
+        let service = self.service.borrow();
+        let said = service.estimate.as_ref()?.said.as_ref()?.as_ref().ok()?;
+        said["cap_credits"].as_u64()
+    }
+
+    /// First the agent has to be here, which `bonekit-ai` brings the first time.
+    pub(super) fn begin_run(
+        &mut self,
+        message: Message,
+        cap: u64,
+        document: &Document,
+        ctx: &egui::Context,
+    ) {
+        let pictures = message.pictures.len();
+        let about = self.about(Some(document), pictures);
+        let Some((service, about)) = self.found.service.as_ref().zip(about) else {
+            return;
+        };
+        match Helper::start(&service.program, &["agent"], false, ctx) {
+            Ok(helper) => {
+                self.run = Some(Run {
+                    helper,
+                    at: At::Fetches([0; 2]),
+                    about,
+                    cap,
+                    message,
+                    folder: document.path.clone(),
+                    since: Instant::now(),
+                    seconds: 0,
+                    result: "failed",
+                    trouble: None,
+                    fault: None,
+                    closing: false,
+                });
+            }
+            Err(why) => self.fault(why, None),
+        }
+    }
+
+    /// What the run is at, where the chat says more than that somebody is at work.
+    pub fn run_in_words(&self) -> Option<String> {
+        let run = self.run.as_ref()?;
+        let mb = |bytes: u64| bytes / 1_000_000;
+        Some(match run.at {
+            At::Fetches([bytes, of]) if bytes > 0 && of > 0 => {
+                format!("The agent is fetched once, {} of {} MB", mb(bytes), mb(of))
+            }
+            At::Fetches(_) | At::Begins => "Bonekit AI begins".into(),
+            At::Ends => "The credits are added up".into(),
+            At::Goes => {
+                let trouble = run.trouble.as_ref()?;
+                match (trouble.wait(), trouble.is("unreachable")) {
+                    (Some(0), _) => return None,
+                    (Some(seconds), _) => format!("Too many requests, it goes on in {seconds} s"),
+                    (None, true) => "Bonekit's server does not answer, it tries again".into(),
+                    (None, false) => return None,
+                }
+            }
+        })
+    }
+
+    /// The seconds since the cost of the last run is being asked for.
+    pub fn adds_up(&self) -> Option<u64> {
+        let run = self.run.as_ref().filter(|r| r.at == At::Ends)?;
+        Some(run.seconds().saturating_sub(run.seconds))
+    }
+
+    /// Takes everything that `bonekit-ai` has said.
+    pub(super) fn refresh_service(&mut self, ctx: &egui::Context) {
+        if let Some(agent) = &self.found.service {
+            self.service.borrow_mut().refresh(&agent.program, ctx);
+        }
+        while let Some(got) = self.run.as_ref().and_then(|r| r.helper.next()) {
+            match got {
+                Got::Message(said) => self.run_says(said, ctx),
+                Got::Over => self.run_is_over(),
+            }
+        }
+        // Whatever has ended the agent ends the run too, and its credits are free again.
+        if let Some(run) = self.run.as_mut().filter(|r| r.at == At::Goes)
+            && self.talk.is_none()
+        {
+            run.at = At::Ends;
+            run.seconds = run.seconds();
+            run.finish();
+        }
+    }
+
+    fn run_says(&mut self, said: Value, ctx: &egui::Context) {
+        let Some(run) = &mut self.run else { return };
+        match (said["event"].as_str().unwrap_or_default(), run.at) {
+            ("fetching", _) => {
+                run.at = At::Fetches(["bytes", "of"].map(|n| said[n].as_u64().unwrap_or(0)));
+            }
+            ("agent", _) => {
+                let Some(service) = &self.found.service else {
+                    return;
+                };
+                let (model, purpose, _) = &run.about;
+                let cap = run.cap.to_string();
+                let words = ["run", model, purpose, "--cap", &cap];
+                match Helper::start(&service.program, &words, true, ctx) {
+                    Ok(helper) => (run.helper, run.at) = (helper, At::Begins),
+                    Err(why) => self.refused(Trouble::own(why), ctx),
+                }
+            }
+            ("ready", _) => self.run_begins(&said["agent"], ctx),
+            // Of two programs, the agent may be heard first.
+            ("call", At::Ends) if said["error"].is_string() => {
+                run.trouble = Some(Trouble::new(said));
+            }
+            ("call", At::Goes) => {
+                let failed = said["error"].is_string();
+                let closing = said["closing"] == true && !run.closing;
+                run.closing |= closing;
+                run.trouble = failed.then(|| Trouble::new(said));
+                if run.trouble.as_ref().is_some_and(|t| t.is("cap_reached")) {
+                    self.finish(None);
+                } else if closing {
+                    self.close_the_work();
+                }
+            }
+            ("finished", _) => {
+                self.tell_cost(&said);
+                self.run = None;
+                self.ask_again(ctx);
+            }
+            ("error", At::Ends) => self.run_is_over(),
+            ("error", At::Fetches(_) | At::Begins) => self.refused(Trouble::new(said), ctx),
+            _ => {}
+        }
+    }
+
+    fn ask_again(&mut self, ctx: &egui::Context) {
+        let mut service = self.service.borrow_mut();
+        service.estimate = None;
+        if let Some(agent) = &self.found.service {
+            service.ask(&agent.program, ctx);
+        }
+    }
+
+    /// The run did not begin. The message goes back into the field, and a card says why.
+    fn refused(&mut self, trouble: Trouble, ctx: &egui::Context) {
+        self.message_back();
+        let old = trouble.is("not_enough_credits") || trouble.is("model_not_offered");
+        self.service.borrow_mut().trouble = Some(trouble);
+        if old {
+            self.ask_again(ctx);
+        }
+    }
+
+    fn message_back(&mut self) {
+        if let Some(run) = self.run.take() {
+            let mine = |i: &Item| matches!(i, Item::Person(m) if m.text == run.message.text);
+            if let Some(at) = self.items.iter().rposition(mine) {
+                self.items.remove(at);
+            }
+            self.give_back(run.message);
+        }
+    }
+
+    /// Starts the agent, with the environment that `bonekit-ai` has set down and nothing else.
+    fn run_begins(&mut self, how: &Value, ctx: &egui::Context) {
+        let program = how["program"].as_str().map(PathBuf::from);
+        let Some((program, service)) = program.zip(self.found.service.clone()) else {
+            let why = "The agent for it is not on this computer.";
+            return self.refused(Trouble::own(why.into()), ctx);
+        };
+        let words = how["arguments"].as_array().into_iter().flatten();
+        let all = how["environment"].as_object().into_iter().flatten();
+        let all = all.filter_map(|(name, v)| Some((name.clone(), v.as_str()?.to_string())));
+        let agent = Agent {
+            program,
+            arguments: words.filter_map(|w| Some(w.as_str()?.into())).collect(),
+            environment: Some(all.collect()),
+            ..service
+        };
+        let Some(run) = &mut self.run else { return };
+        run.at = At::Goes;
+        self.makes = false;
+        let (message, folder) = (run.message.clone(), run.folder.clone());
+        let files = super::read_files(&folder).unwrap_or_default();
+        match self.start(agent, &folder, ctx) {
+            Ok(talk) => {
+                let again = self.broken_off.take().map(|t| (t, false));
+                self.talk = Some(Talk {
+                    again,
+                    before: files.clone(),
+                    now: files,
+                    waits: Some(message),
+                    ..talk
+                });
+            }
+            Err(why) => self.fault(why, None),
+        }
+    }
+
+    /// The gateway keeps what is left for one more call, so the agent is asked to close its work with it.
+    fn close_the_work(&mut self) {
+        let Some(talk) = self
+            .talk
+            .as_mut()
+            .filter(|t| t.steers && t.phase == Phase::Works)
+        else {
+            return;
+        };
+        let prompt = json!([{ "type": "text", "text": CLOSE }]);
+        let params = json!({ "sessionId": talk.session, "prompt": prompt });
+        talk.call(Asked::Steer, "_session/steering", params);
+        self.note(
+            "The most that this run may cost is almost reached. The agent is asked to finish now.",
+        );
+    }
+
+    /// `bonekit-ai` has ended, or cannot say what the run has cost.
+    fn run_is_over(&mut self) {
+        let Some(run) = &self.run else { return };
+        if run.waits() {
+            self.message_back();
+            let why = "The program bonekit-ai has ended.".into();
+            self.service.borrow_mut().trouble = Some(Trouble::own(why));
+            return;
+        }
+        if self.busy() {
+            self.finish(None);
+        }
+        self.run = None;
+        self.fault(
+            "What this run has cost is not known yet. Bonekit's server did not answer. It is added up the next time that it does, and what was done is in the files.",
+            None,
+        );
+    }
+
+    /// The line under a run: how it ended, what it has cost and what is left.
+    fn tell_cost(&mut self, said: &Value) {
+        let maker = self.offered().as_ref().map(goes_to).unwrap_or_default();
+        let Some(run) = &mut self.run else { return };
+        let charged = said["charged_credits"].as_u64().unwrap_or(0);
+        let left = said["credits"]["available"].as_u64().unwrap_or(0);
+        let time = time(run.seconds);
+        let line = format!("{time} · {} · {} left", credits(charged), number(left));
+        match run.result {
+            "done" if run.trouble.is_none() => self.note(format!("Done in {line}")),
+            "stopped" => self.note(format!("Stopped after {line}")),
+            _ => {
+                let fault = run.fault.take();
+                let [title, says] = match (&run.trouble, fault) {
+                    (Some(trouble), _) => in_words(&trouble.said, &maker),
+                    (None, Some(text)) => {
+                        let (title, says) = text.split_once(". ").unwrap_or((&text, ""));
+                        [title.trim_end_matches('.').into(), says.into()]
+                    }
+                    (None, None) => [
+                        "This run has ended before it was done".into(),
+                        String::new(),
+                    ],
+                };
+                let cost = match charged {
+                    0 => "Nothing was charged".into(),
+                    n => format!("{} charged", credits(n)),
+                };
+                let says = format!("{says} {cost}, {} left.", number(left));
+                self.run = None;
+                self.fault(format!("{title}. {}", says.trim()), None);
+            }
+        }
+    }
+
+    /// The person stops a run whose agent has not started yet.
+    pub(super) fn stop_waiting(&mut self) -> bool {
+        let Some(run) = self.run.as_mut().filter(|r| r.waits()) else {
+            return false;
+        };
+        run.stopped();
+        run.finish();
+        self.message_back();
+        true
+    }
+
+    /// Nobody waits any more for what a run has cost. `bonekit-ai` settles it all the same.
+    pub(super) fn leave_run(&mut self) {
+        let Some(mut run) = self.run.take() else {
+            return;
+        };
+        if run.at != At::Ends {
+            run.stopped();
+            run.finish();
+        }
+        // What was asked meanwhile is old.
+        let mut service = self.service.borrow_mut();
+        service.estimate = None;
+        service.asked = service.asked.map(|t| t.checked_sub(OLD).unwrap_or(t));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn writes_numbers_and_times_as_people_do() {
+        let all = [0, 7, 120, 1240, 1_000_000].map(number);
+        assert_eq!(all, ["0", "7", "120", "1,240", "1,000,000"]);
+        assert_eq!([credits(1), credits(0)], ["1 credit", "0 credits"]);
+        assert_eq!([time(42), time(364)], ["42 s", "6 min 4 s"]);
+    }
+
+    /// Every error of docs/ai-protocol.md that a person can meet has words of its own, and an unknown one says what the
+    /// gateway says.
+    #[test]
+    fn says_what_went_wrong() {
+        for name in [
+            "invalid_token",
+            "session_expired",
+            "session_revoked",
+            "cap_reached",
+            "account_paused",
+            "too_many_runs",
+            "too_many_requests",
+            "internal",
+            "model_unavailable",
+            "model_not_offered",
+            "service_off",
+            "unreachable",
+        ] {
+            let [title, _] = in_words(&json!({ "error": name }), "Nobody");
+            assert_ne!(title, "Bonekit AI cannot go on", "{name}");
+        }
+        let said = json!({ "error": "new", "error_description": "Something new." });
+        assert_eq!(in_words(&said, "")[1], "Something new.");
+    }
+
+    #[test]
+    fn names_who_gets_the_words() {
+        let model = json!({ "name": "Fake", "data_goes_to": ["A (country)", "B"] });
+        assert_eq!(goes_to(&model), "A (country) and B");
+        assert_eq!(goes_to(&json!({ "name": "Fake" })), "the maker of Fake");
+    }
+}

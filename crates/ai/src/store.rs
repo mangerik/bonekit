@@ -14,8 +14,8 @@ pub struct Store {
     folder: PathBuf,
     /// For the agent, which is large and belongs to this computer alone.
     pub programs: PathBuf,
-    /// Off for tests, which must never touch the passwords of the person who runs them.
-    system: bool,
+    /// Off for tests, which must never touch the passwords or the browser of the person who runs them.
+    pub system: bool,
 }
 
 impl Store {

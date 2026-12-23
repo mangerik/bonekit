@@ -102,7 +102,7 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 		return { child, ask, ended, questions, updates };
 	}
 
-	test('the real agent works with the two files and the tools of bonekit, and has nothing else', { timeout: 110000 }, async () => {
+	test('the real agent works with the two files and the tools of bonekit, and has nothing else', { timeout: 150000 }, async () => {
 		await signIn(undefined, 100000);
 		const files = `${address()}/files`;
 		writeFileSync(join(settings(), 'settings.json'), JSON.stringify({ gateway: address(), agent_from: files }));
@@ -208,6 +208,28 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 		do told.push(await one.next()); while (told.at(-1).event === 'call');
 		assert.equal(told.at(-1).event, 'finished');
 		assert.equal(told.length - 1, models().length, 'each call is one of the run');
+
+		// The editor gives each message a run and an agent of its own: the next one takes up the same conversation. Words that
+		// come while it works reach the model with its next call, which is how it is asked to finish before the cap.
+		const two = await run(50000), next = Number(new URL(two.address).port), shut = sandbox(next);
+		await prove(shut, next);
+		const second = converse(shut, two.agent, project);
+		const can = await second.ask('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'bonekit-editor', version: '0' } });
+		assert.ok(can.agentCapabilities.sessionCapabilities.resume && can._meta?.steering?.supported, JSON.stringify(can));
+		await second.ask('session/resume', { sessionId, cwd: project, mcpServers: [{ name: 'bonekit', command: join(folder, 'bin/bonekit'), args: ['mcp', project], env: [] }] });
+		await order('switch', { word_ms: 300, tools: [{ name: 'bonekit_guide', arguments: {} }] });
+		const from = models().length, works = second.ask('session/prompt', { sessionId, prompt: [{ type: 'text', text: 'And now the scarf.' }] });
+		while (models().length === from) await wait(20);
+		await second.ask('_session/steering', { sessionId, prompt: [{ type: 'text', text: 'Come to an end.' }] });
+		assert.equal((await works).stopReason, 'end_turn');
+		const [begins, ...goes_on] = models().slice(from).map(({ body }) => body);
+		assert.ok(begins.includes('Go.') && begins.includes('And now the scarf.') && !begins.includes('Come to an end.'), 'it goes on with the same conversation');
+		assert.ok(goes_on.length && goes_on.at(-1).includes('Come to an end.'), 'words on the way reach the model');
+		console.log(`  a second run took the conversation up again, and was told to end after ${goes_on.length} more calls`);
+		assert.equal(second.questions.length, 0);
+		second.child.stdin.end();
+		await Promise.race([second.ended, wait(10000, undefined, { ref: false }).then(() => assert.fail('it does not end'))]);
+		await two.finish();
 
 		assert.ok(refusals('nc', began).some((what) => /network-outbound/.test(what)), 'macOS writes down what the sandbox refuses');
 		const denied = refusals('opencode', began);

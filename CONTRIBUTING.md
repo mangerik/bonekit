@@ -68,6 +68,7 @@ tests/acp.sh                  # the chat of the editor talks to an agent on the 
 tests/gateway.sh              # holds the fake gateway of the tests against docs/ai-protocol.md, ends in GATEWAY OK
 tests/ai.sh                   # checks crates/ai and lets it work with that gateway, ends in AI OK
 tests/ai-agent.sh             # only on macOS: lets the real opencode work with that gateway, in a sandbox, ends in AI AGENT OK. Downloads it once, 114 MB
+tests/ai-editor.sh            # lets the editor work with bonekit-ai, that gateway and a stand-in for the agent, and paints every state, ends in AI EDITOR OK
 ```
 
 The editor has a Cargo workspace of its own, so the same three commands run once more inside `editor/`. So has the Rust core for Godot: `cargo fmt --check` and `cargo clippy --release --locked -- -D warnings` inside `crates/godot/`, which needs Rust 1.94. Its tests use the real window without a screen and leave pictures of it in `editor/target/pictures/`. On Linux they need a Vulkan driver, for example the package `mesa-vulkan-drivers`.

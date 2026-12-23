@@ -12,8 +12,11 @@ use eframe::egui::{
     Ui, UiBuilder, pos2, vec2,
 };
 
+use crate::agents::SERVICE;
 use crate::attach::CHIP;
 use crate::chat::Chat;
+use crate::chat::service::Stand;
+use crate::chat_panel::service;
 use crate::clips;
 use crate::film::STRIP;
 use crate::icons::icon;
@@ -33,6 +36,8 @@ const CARD: f32 = 250.0;
 const BETWEEN: [f32; 2] = [20.0, 28.0];
 /// Below the stage.
 const WORDS: f32 = 66.0;
+/// The most that a card about Bonekit AI takes.
+const CARD_WIDE: f32 = 420.0;
 /// Who the new character is stands in larger letters than everything around it.
 const SAID: f32 = 16.0;
 const PAD: f32 = 16.0;
@@ -495,6 +500,13 @@ impl Start {
         }
         let place = row(low);
         let (name, state) = match (chat.agent(), chat.was_told()) {
+            (Some(agent), _) if chat.uses_service() => {
+                let out = chat.signed_out_of_service();
+                (
+                    agent.name.clone(),
+                    if out { "Not signed in" } else { "In use" },
+                )
+            }
             (Some(agent), true) => (agent.name.clone(), "In use"),
             (Some(agent), false) => (agent.name.clone(), "Connect"),
             (None, _) if chat.found.agents.is_empty() => ("No agent yet".into(), "Connect"),
@@ -535,11 +547,24 @@ impl Start {
         area.show(&mut inside, |ui| {
             let high = self.high(ui, wide, chat);
             let rows = self.cards.len().div_ceil(columns).max(1) as f32;
-            let top = rim + high + 40.0;
+            let stand = chat.stand(None, ui.ctx());
+            let card = match &stand {
+                Some(Stand::Card(card)) => Some((card, wide.min(CARD_WIDE))),
+                _ => None,
+            };
+            let card = card.map(|(card, wide)| (card, vec2(wide, service::high(ui, card, wide))));
+            let extra = card.as_ref().map_or(0.0, |(_, size)| size.y + 12.0);
+            let top = rim + high + 40.0 + extra;
             let all = top + 44.0 + (size + WORDS + BETWEEN[1]) * rows;
             let (whole, _) = ui.allocate_exact_size(vec2(r.width(), all), Sense::hover());
             let field = Rect::from_min_size(whole.min + vec2(rim, rim), vec2(wide, high));
-            pressed = self.make(ui, field, chat);
+            pressed = self.make(ui, field, chat, stand.as_ref());
+            if let Some((card, size)) = card {
+                let place = Rect::from_min_size(field.left_bottom() + vec2(0.0, 12.0), size);
+                if let Some(act) = service::show(ui, place, card) {
+                    chat.act(act, ui.ctx());
+                }
+            }
             let below = Rect::from_min_max(whole.min + vec2(rim, top), whole.max - vec2(rim, 0.0));
             pressed = pressed
                 .take()
@@ -567,7 +592,13 @@ impl Start {
     }
 
     /// Saying who it is makes a character.
-    fn make(&mut self, ui: &mut Ui, r: Rect, chat: &mut Chat) -> Option<Pressed> {
+    fn make(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        chat: &mut Chat,
+        stand: Option<&Stand>,
+    ) -> Option<Pressed> {
         let p = ui.painter().clone();
         p.rect_filled(r, 12.0, RAISED);
         if chat.agent().is_none() {
@@ -600,7 +631,7 @@ impl Start {
             chat.chips(ui, row.with_max_x(right - 12.0), names);
             chat.strip(ui, row.with_min_x(right.max(row.left())));
         }
-        self.make_it(ui, bar, chat)
+        self.make_it(ui, bar, chat, stand)
     }
 
     /// Whether somebody types in it.
@@ -642,7 +673,13 @@ impl Start {
     }
 
     /// What kind it is, what goes along, its name, which is also that of the folder, the agent, and the button.
-    fn make_it(&mut self, ui: &mut Ui, bar: Rect, chat: &mut Chat) -> Option<Pressed> {
+    fn make_it(
+        &mut self,
+        ui: &mut Ui,
+        bar: Rect,
+        chat: &mut Chat,
+        stand: Option<&Stand>,
+    ) -> Option<Pressed> {
         let p = ui.painter().clone();
         let kinds = ["For a game", "A mascot"];
         let size = vec2(look::choices_width(&p, &kinds, false), look::BUTTON);
@@ -705,16 +742,22 @@ impl Start {
             (_, true) => Some(format!("There is a {name} in this folder already")),
             _ => self.trouble.clone().or(chat.trouble.clone()),
         };
-        if let Some(trouble) = &trouble {
+        // A card in this place says what comes first.
+        let card = matches!(stand, Some(Stand::Card(_)));
+        if let Some(trouble) = trouble.as_ref().filter(|_| !card) {
             // Below the field, where there is always room for it.
             let at = pos2(bar.left() + 4.0, bar.bottom() + 28.0);
             let r = look::text(&p, at, Align2::LEFT_CENTER, trouble, TEXT, SIZE, HIT);
             let response = ui.interact(r, ui.scope_id().with("trouble"), Sense::hover());
             let role = egui::Role::Label;
             response.widget_info(|| egui::WidgetInfo::labeled(role, true, trouble));
+        } else if let Some(stand) = stand {
+            let at = pos2(bar.left() + 4.0, bar.bottom() + 28.0);
+            service::line(ui, at, bar.width() - 4.0, stand, true);
         }
         let read = chat.pictures().is_some();
         let ready = !self.words.trim().is_empty() && fits && !taken && read;
+        let ready = ready && (!chat.uses_service() || matches!(stand, Some(Stand::Ready(_))));
         let weight = if ready { Weight::Solid } else { Weight::Ghost };
         let response = look::button(ui, button, Some("arrow-right"), "Make it", weight);
         if response.clicked() && self.words.trim().is_empty() {
@@ -800,7 +843,7 @@ fn chips(chat: &Chat) -> f32 {
 }
 
 /// What stands in the place of the field while there is nobody who could draw.
-fn no_agent(ui: &Ui, r: Rect, chat: &Chat) -> Option<Pressed> {
+fn no_agent(ui: &Ui, r: Rect, chat: &mut Chat) -> Option<Pressed> {
     let p = ui.painter();
     let (title, says, name) = match chat.found.agents.len() {
         0 => (
@@ -815,7 +858,12 @@ fn no_agent(ui: &Ui, r: Rect, chat: &Chat) -> Option<Pressed> {
         ),
     };
     let size = look::large(p, name, true);
-    let at = r.right_center() - vec2(size.x + 24.0, size.y / 2.0);
+    // The person's own agent comes first, and stands out.
+    let ours = "Use Bonekit AI";
+    let other = look::large(p, ours, false);
+    let more = chat.service_shown() && chat.found.agents.is_empty();
+    let more = if more { other.x + 8.0 } else { 0.0 };
+    let at = r.right_center() - vec2(size.x + 24.0 + more, size.y / 2.0);
     let button = Rect::from_min_size(at, size);
     let font = look::font(TEXT, SIZE);
     let words = p.layout(says.into(), font, SOFT, button.left() - r.left() - 48.0);
@@ -824,6 +872,12 @@ fn no_agent(ui: &Ui, r: Rect, chat: &Chat) -> Option<Pressed> {
     look::text(p, at, Align2::LEFT_CENTER, title, MEDIUM, SAID, BRIGHT);
     p.galley(pos2(at.x, y + 28.0), words, SOFT);
     let response = look::button(ui, button, Some("arrow-right"), name, Weight::Solid);
+    if more > 0.0 {
+        let place = Rect::from_min_size(button.right_top() + vec2(8.0, 0.0), other);
+        if look::button(ui, place, None, ours, Weight::Ghost).clicked() {
+            chat.choose(SERVICE);
+        }
+    }
     response.clicked().then_some(Pressed::Settings)
 }
 

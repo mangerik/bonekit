@@ -140,6 +140,9 @@ pub const MAKERS: [Maker; 8] = [
 /// The id of a program that the person has named.
 pub const OWN: &str = "own";
 
+/// The id of Bonekit AI, whose agent `bonekit-ai` brings and starts a run for, see chat/service.rs.
+pub const SERVICE: &str = "bonekit";
+
 /// An agent that can be started.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Agent {
@@ -151,6 +154,8 @@ pub struct Agent {
     pub sign_in: String,
     /// It has said that nobody is signed in. Whoever says nothing about it counts as ready.
     pub signed_out: bool,
+    /// All of its environment, where another program has set down how it is started. The editor adds nothing to it.
+    pub environment: Option<Vec<(String, String)>>,
 }
 
 impl Agent {
@@ -166,6 +171,8 @@ pub struct Found {
     pub agents: Vec<Agent>,
     /// The program `bonekit`, whose tools every agent gets.
     pub bonekit: Option<PathBuf>,
+    /// Bonekit AI, if its program is here. That alone does not say that it is on offer, so it is none of `agents`.
+    pub service: Option<Agent>,
     /// Where programs are, for the agent too: many are scripts that look for node.
     places: Vec<PathBuf>,
 }
@@ -202,6 +209,7 @@ impl Found {
                 arguments: arguments.iter().map(|a| a.to_string()).collect(),
                 speaks,
                 sign_in: maker.sign_in.into(),
+                environment: None,
             });
         }
         let mut words = words(own).into_iter();
@@ -219,8 +227,19 @@ impl Found {
                 speaks: Speaks::Acp,
                 sign_in: String::new(),
                 signed_out: false,
+                environment: None,
             });
         }
+        out.service = find("bonekit-ai", &out.places).map(|program| Agent {
+            id: SERVICE.into(),
+            name: "Bonekit AI".into(),
+            program,
+            arguments: vec![],
+            speaks: Speaks::Acp,
+            sign_in: String::new(),
+            signed_out: false,
+            environment: Some(vec![]),
+        });
         out
     }
 

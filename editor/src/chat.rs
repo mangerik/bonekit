@@ -1,6 +1,8 @@
 //! The chat with the person's own agent: what was said and done, and the way through the protocol. How it looks is in
 //! chat_panel.rs.
 
+pub mod service;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -14,12 +16,13 @@ use serde_json::{Value, json};
 
 use crate::acp::{self, Got, Tool, Verdict, Wire};
 use crate::agent::Changes;
-use crate::agents::{Agent, Found, OWN};
+use crate::agents::{Agent, Found, OWN, SERVICE};
 use crate::attach::{Attached, MOST_PICTURES, Picture};
 use crate::changed::{self, Told};
 use crate::document::Document;
 use crate::film::Film;
 use crate::settings;
+use service::{Run, Service};
 
 /// Somebody may install an agent while the panel says that there is none.
 const LOOK_AGAIN: Duration = Duration::from_secs(2);
@@ -128,6 +131,8 @@ enum Asked {
     Mode,
     Model,
     Prompt,
+    /// Words into the middle of its work. Whether they arrived changes nothing.
+    Steer,
 }
 
 /// The models that an agent offers.
@@ -170,6 +175,8 @@ struct Talk {
     stopping: Option<Instant>,
     /// Whether it takes pictures.
     sees: bool,
+    /// Whether it hears something while it works.
+    steers: bool,
     /// Both files before this message, and after the last change of it.
     before: [String; 2],
     now: [String; 2],
@@ -277,6 +284,13 @@ pub struct Chat {
     left: Option<[String; 2]>,
     /// For a film of a run that was recorded: the seconds to show in place of those that have passed here.
     pub seconds: Option<u64>,
+    /// What is known about Bonekit AI, the same for the chats of all characters, and the run for this one.
+    service: Rc<RefCell<Service>>,
+    run: Option<Run>,
+    /// The next run makes the character that was asked for on the start screen.
+    makes: bool,
+    /// The person wants to see the settings, where agents are.
+    pub wants_settings: bool,
 }
 
 impl Default for Chat {
@@ -313,6 +327,10 @@ impl Default for Chat {
             looked_at: vec![],
             broken_off: None,
             left: None,
+            service: Rc::default(),
+            run: None,
+            makes: false,
+            wants_settings: false,
         }
     }
 }
@@ -324,12 +342,14 @@ impl Chat {
         self.settings = settings::Chat::default();
         *self.shared.borrow_mut() = self.settings.clone();
         self.looked = None;
+        self.service.take();
     }
 
     /// The chat of another character, which remembers its settings together with this one and shares nothing else.
     pub fn beside(&self) -> Chat {
         let mut chat = Chat::default();
         chat.shared = self.shared.clone();
+        chat.service = self.service.clone();
         chat.only.clone_from(&self.only);
         chat.found = self.found.clone();
         chat.follow();
@@ -367,6 +387,9 @@ impl Chat {
 
     /// The agent that gets the next message. None if there is none, or if the person has to choose one.
     pub fn agent(&self) -> Option<&Agent> {
+        if self.settings.agent == SERVICE && self.service_shown() {
+            return self.found.service.as_ref();
+        }
         let agents = &self.found.agents;
         let chosen = agents.iter().find(|a| a.id == self.settings.agent);
         // Words go to its maker, so among several the editor does not choose.
@@ -393,12 +416,16 @@ impl Chat {
 
     pub fn allow_commands(&mut self, ask: bool) {
         self.remember(|s| s.commands = ask);
-        // It is told at its start what it may do.
-        self.stop_agent();
+        // It is told at its start what it may do. That of Bonekit AI never has a shell.
+        if self.run.is_none() {
+            self.stop_agent();
+        }
     }
 
     pub fn phase(&self) -> Phase {
-        self.talk.as_ref().map_or(Phase::Off, |t| t.phase)
+        let waits = self.run.as_ref().is_some_and(Run::waits);
+        let none = if waits { Phase::Starts } else { Phase::Off };
+        self.talk.as_ref().map_or(none, |t| t.phase)
     }
 
     /// Whether something would be lost by leaving the character.
@@ -408,6 +435,9 @@ impl Chat {
 
     /// The name of the one that is at work, and the seconds since it began.
     pub fn at_work(&self) -> Option<(&str, u64)> {
+        if let Some(run) = self.run.as_ref().filter(|_| self.busy()) {
+            return Some((&self.found.service.as_ref()?.name, run.seconds()));
+        }
         let talk = self.talk.as_ref().filter(|_| self.busy())?;
         let seconds = self.seconds.unwrap_or(talk.since.elapsed().as_secs());
         Some((&talk.agent.name, seconds))
@@ -420,7 +450,9 @@ impl Chat {
     }
 
     pub fn agent_name(&self) -> Option<String> {
-        self.talk.as_ref().map(|t| t.agent.name.clone())
+        let service = self.found.service.as_ref().filter(|_| self.run.is_some());
+        let agent = self.talk.as_ref().map(|t| &t.agent).or(service)?;
+        Some(agent.name.clone())
     }
 
     /// Whether the agent is changing a file just now and has not said that it is done.
@@ -440,14 +472,15 @@ impl Chat {
 
     /// The agent at work and what it does right now, in two or three words.
     pub fn doing(&self) -> Option<(String, String)> {
-        let talk = self.talk.as_ref().filter(|_| self.busy())?;
+        let phase = self.phase();
+        let name = self.agent_name().filter(|_| self.busy())?;
         let last = self
             .items
             .iter()
             .rev()
             .find(|i| !matches!(i, Item::Note { .. }));
         let words = match last {
-            _ if talk.phase == Phase::Starts => "starts".into(),
+            _ if phase == Phase::Starts => "starts".into(),
             Some(Item::Question(q)) if q.answer.is_none() => "asks you".into(),
             Some(Item::Step(step)) if !["completed", "failed"].contains(&&step.tool.status[..]) => {
                 doing(&step.tool)
@@ -455,7 +488,7 @@ impl Chat {
             Some(Item::Agent { .. }) => "answers".into(),
             _ => "thinks".into(),
         };
-        Some((talk.agent.name.clone(), words))
+        Some((name, words))
     }
 
     /// Whether the agent waits for an answer of the person.
@@ -484,6 +517,7 @@ impl Chat {
         self.items.clear();
         self.cost = None;
         self.broken_off = None;
+        self.makes = false;
         self.unread = None;
         self.menu = false;
         self.choosing_model = false;
@@ -538,7 +572,9 @@ impl Chat {
     }
 
     fn greet(&mut self, folder: &Path, ctx: &egui::Context) {
-        if let Some(agent) = self.agent().cloned().filter(|_| self.talk.is_none()) {
+        // Bonekit AI starts only for a run that somebody has asked for.
+        let agent = self.agent().filter(|a| a.id != SERVICE).cloned();
+        if let Some(agent) = agent.filter(|_| self.talk.is_none()) {
             let again = self.broken_off.take().map(|t| (t, false));
             self.wake(agent, folder, again, ctx);
         }
@@ -617,7 +653,8 @@ impl Chat {
     }
 
     pub fn models(&self) -> Option<&Models> {
-        self.talk.as_ref()?.models.as_ref()
+        let talk = self.talk.as_ref().filter(|t| t.agent.id != SERVICE)?;
+        talk.models.as_ref()
     }
 
     pub fn choose_model(&mut self, value: &str) {
@@ -637,6 +674,12 @@ impl Chat {
         self.trouble = None;
         self.large = None;
         self.with_view = true;
+    }
+
+    /// For a character that the next message makes.
+    pub fn make_new(&mut self) {
+        self.leave();
+        self.makes = true;
     }
 
     /// Puts something beside the next message.
@@ -691,6 +734,7 @@ impl Chat {
         let talk = self.talk.take();
         let session = talk.filter(|t| t.begun).and_then(|t| t.session);
         self.broken_off = session.or(self.broken_off.take());
+        self.leave_run();
     }
 
     /// Looks for agents now and then while there is none to talk to.
@@ -711,6 +755,10 @@ impl Chat {
     }
 
     fn fault(&mut self, text: impl Into<String>, line: Option<String>) {
+        // What a run has cost belongs to the same sentence, and is known a little later.
+        if let Some(run) = &mut self.run {
+            return run.keep_fault(text.into());
+        }
         let (text, bad) = (text.into(), true);
         self.items.push(Item::Note { text, line, bad });
     }
@@ -727,6 +775,18 @@ impl Chat {
         }
         if !self.was_told() {
             self.unread = Some(message);
+            return;
+        }
+        let service = agent.id == SERVICE;
+        let cap = match service {
+            true => self.cap(document, message.pictures.len(), ctx),
+            false => None,
+        };
+        if service && cap.is_none() {
+            // The field says why. A message of the start screen comes from another one.
+            if self.draft.is_empty() {
+                self.give_back(message);
+            }
             return;
         }
         // It was told at its start what it may do, which another chat may have changed since.
@@ -760,6 +820,9 @@ impl Chat {
         self.film = None;
         self.trouble = None;
         self.items.push(Item::Person(message.clone()));
+        if let Some(cap) = cap {
+            return self.begin_run(message, cap, document, ctx);
+        }
         if self.talk.is_none() {
             match self.start(agent, &document.path, ctx) {
                 Ok(talk) => {
@@ -788,7 +851,7 @@ impl Chat {
 
     /// The person has read where the words go.
     pub fn told(&mut self) {
-        let id = self.agent().map(|a| a.id.clone());
+        let id = self.told_name();
         self.remember(|s| {
             let new = id.filter(|id| !s.told.contains(id));
             s.told.extend(new);
@@ -796,8 +859,16 @@ impl Chat {
     }
 
     pub fn was_told(&self) -> bool {
-        self.agent()
-            .is_some_and(|a| self.settings.told.contains(&a.id))
+        self.told_name()
+            .is_some_and(|name| self.settings.told.contains(&name))
+    }
+
+    /// How the settings call what the person has read about this agent.
+    fn told_name(&self) -> Option<String> {
+        match self.uses_service() {
+            true => Some(self.service_told()),
+            false => self.agent().map(|a| a.id.clone()),
+        }
     }
 
     fn start(&self, agent: Agent, folder: &Path, ctx: &egui::Context) -> Result<Talk, String> {
@@ -807,7 +878,9 @@ impl Chat {
         std::fs::create_dir_all(&self.films)
             .map_err(|e| format!("{}: {e}", self.films.display()))?;
         let folder = acp::plain(folder);
-        let commands = self.settings.commands && acp::asks_about_commands(&agent.program);
+        let commands = self.settings.commands
+            && agent.id != SERVICE
+            && acp::asks_about_commands(&agent.program);
         let wire = Wire::start(&agent, &folder, self.found.path(), commands, ctx)?;
         let mut talk = Talk {
             wire,
@@ -826,6 +899,7 @@ impl Chat {
             intro: None,
             stopping: None,
             sees: false,
+            steers: false,
             before: Default::default(),
             now: Default::default(),
             wrote: vec![],
@@ -838,6 +912,12 @@ impl Chat {
     }
 
     pub fn stop(&mut self) {
+        if self.stop_waiting() {
+            return self.note("Stopped");
+        }
+        if let Some(run) = &mut self.run {
+            run.stopped();
+        }
         let Some(talk) = self.talk.as_mut().filter(|t| t.stopping.is_none()) else {
             return;
         };
@@ -879,6 +959,11 @@ impl Chat {
 
     /// Takes everything that has come from the agent.
     pub fn refresh(&mut self, ctx: &egui::Context) {
+        self.refresh_agent(ctx);
+        self.refresh_service(ctx);
+    }
+
+    fn refresh_agent(&mut self, ctx: &egui::Context) {
         let mut trouble = None;
         self.attached.retain_mut(|one| match one.refresh(ctx) {
             Ok(()) => true,
@@ -982,6 +1067,8 @@ impl Chat {
                 }
                 let sees = result.pointer("/agentCapabilities/promptCapabilities/image");
                 talk.sees = sees == Some(&Value::Bool(true));
+                let steers = result.pointer("/_meta/steering/supported");
+                talk.steers = steers == Some(&Value::Bool(true));
                 if let Some(message) = talk.waits.take_if(|m| !m.pictures.is_empty() && !talk.sees)
                 {
                     self.talk = None;
@@ -1072,12 +1159,19 @@ impl Chat {
                     ),
                     _ => None,
                 };
+                if let Some(run) = &mut self.run {
+                    run.answered(end == Some("Stopped"));
+                }
                 self.finish(end);
             }
+            Asked::Steer => {}
         }
     }
 
     fn failed(&mut self, asked: &Asked, error: &Value) {
+        if matches!(asked, Asked::Steer) {
+            return;
+        }
         let Some(talk) = &self.talk else { return };
         let (name, sign_in) = (talk.agent.name.clone(), talk.agent.sign_in.clone());
         let text = acp::clean(error["message"].as_str().unwrap_or("it did not say why"));
@@ -1297,8 +1391,13 @@ impl Chat {
             }
         }
         let Some(talk) = &mut self.talk else { return };
+        // How a run has ended is said together with its cost.
+        let end = end.filter(|text| self.run.is_none() || *text != "Stopped");
         if talk.phase == Phase::Starts {
             talk.waits = None;
+            if self.run.is_some() {
+                self.broken_off = talk.again.take().map(|a| a.0);
+            }
             self.talk = None;
             return self.items.extend(end.map(|text| Item::Note {
                 text: text.into(),
@@ -1316,8 +1415,8 @@ impl Chat {
         let after = read_files(&talk.folder).filter(|f| *f != talk.before);
         let cost = talk.cost[1] - talk.cost[0];
         talk.cost[0] = talk.cost[1];
-        // Not every message names a cost.
-        if cost > 0.0 {
+        // Not every message names a cost. That of Bonekit AI is in credits, and the gateway counts it.
+        if cost > 0.0 && self.run.is_none() {
             let whole = std::mem::take(&mut talk.sums_up);
             self.cost = Some(Cost {
                 last: (!whole).then_some(cost),
@@ -1327,7 +1426,13 @@ impl Chat {
             });
         }
         let before = talk.before.clone();
-        self.remember(|s| s.set_talk(&ids[0], &ids[1], id.as_deref()));
+        if self.run.is_some() {
+            // Each run has an agent of its own, which takes the conversation up again.
+            self.broken_off = id;
+            self.talk = None;
+        } else {
+            self.remember(|s| s.set_talk(&ids[0], &ids[1], id.as_deref()));
+        }
         if let Some(text) = end {
             self.note(text);
         }

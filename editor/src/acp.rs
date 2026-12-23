@@ -3,7 +3,8 @@
 //! library. Claude Code and Codex speak languages of their own, which claude.rs and codex.rs translate.
 //!
 //! This is the only file in which anything of Bonekit starts another program: the agent that the person has chosen, the
-//! question whether somebody is signed in to it, and `bonekit` itself, which cuts films.
+//! question whether somebody is signed in to it, `bonekit` itself, which cuts films, and `bonekit-ai`, which is not on
+//! every computer.
 
 #![expect(
     clippy::disallowed_types,
@@ -183,8 +184,46 @@ impl Wire {
     }
 }
 
+/// The program `bonekit-ai`, which alone speaks with a gateway. It prints one object on each line, with an `event`.
+pub struct Helper(Line);
+
+impl Helper {
+    /// `lives` if it ends by itself once nobody listens any more, and must not be ended before: it settles a run first.
+    pub fn start(
+        program: &Path,
+        words: &[&str],
+        lives: bool,
+        ctx: &egui::Context,
+    ) -> Result<Helper, String> {
+        let helper = Agent {
+            id: String::new(),
+            name: String::new(),
+            program: program.into(),
+            arguments: words.iter().map(|w| w.to_string()).collect(),
+            speaks: Speaks::Acp,
+            sign_in: String::new(),
+            signed_out: false,
+            environment: None,
+        };
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let mut line = Line::start(&helper, &std::env::temp_dir(), path, false, ctx)?;
+        line.lives = lives;
+        Ok(Helper(line))
+    }
+
+    pub fn send(&self, message: &Value) {
+        self.0.send(message);
+    }
+
+    pub fn next(&self) -> Option<Got> {
+        self.0.next()
+    }
+}
+
 /// An agent that runs, and the lines between it and the editor.
 struct Line {
+    /// See [`Helper::start`].
+    lives: bool,
     child: Option<Child>,
     out: Option<Sender<String>>,
     inbox: Receiver<Got>,
@@ -203,14 +242,18 @@ impl Line {
         command
             .args(&agent.arguments)
             .current_dir(folder)
-            .env("PATH", path)
-            // Where the editor itself was started by an agent, another one of its kind may refuse to start.
-            .env_remove("CLAUDECODE")
-            .env_remove("CLAUDE_CODE_ENTRYPOINT")
-            .envs(rules(&agent.program, folder, commands))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        match &agent.environment {
+            Some(all) => command.env_clear().envs(all.iter().cloned()),
+            None => command
+                .env("PATH", path)
+                // Where the editor itself was started by an agent, another one of its kind may refuse to start.
+                .env_remove("CLAUDECODE")
+                .env_remove("CLAUDE_CODE_ENTRYPOINT")
+                .envs(rules(&agent.program, folder, commands)),
+        };
         // With everything that it starts it is one group, so that it can be ended with all of them.
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
@@ -264,6 +307,7 @@ impl Line {
             drop(silent);
         });
         Ok(Line {
+            lives: false,
             child: Some(child),
             out: Some(out),
             inbox,
@@ -312,9 +356,13 @@ impl Drop for Line {
     fn drop(&mut self) {
         // The end of its input is how an agent hears goodbye.
         self.out = None;
-        let Some(child) = self.child.take() else {
+        let Some(mut child) = self.child.take() else {
             return;
         };
+        if self.lives {
+            std::thread::spawn(move || child.wait());
+            return;
+        }
         let mut ends = ENDS.lock().expect("nobody fails while holding it");
         ends.retain(|e| !e.is_finished());
         ends.push(std::thread::spawn(move || end(child)));
@@ -902,6 +950,7 @@ mod tests {
             speaks: Speaks::Acp,
             sign_in: String::new(),
             signed_out: false,
+            environment: None,
         };
         let path = std::env::var_os("PATH").unwrap_or_default();
         let folder = std::env::temp_dir();

@@ -634,8 +634,11 @@ pub enum Pressed {
 /// In the place of the keys: this row is the one in use.
 pub const ON: &str = "in use";
 
+/// In the place of an icon: this row is the title of those below it, and nothing to press.
+pub const HEAD: &str = "a title";
+
 /// A list that floats inside `r`, below `from` or above it if there is no room. Each row is a name, an icon if it has
-/// one, and its keys. A line stands above row `line`.
+/// one, and its keys. Those begin with [`ON`] for the one in use. A line stands above row `line`, and above a title.
 pub fn list(
     ui: &mut Ui,
     r: Rect,
@@ -653,9 +656,10 @@ pub fn list(
         name + if keys > 0.0 { keys + 24.0 } else { 0.0 }
     };
     let wide = rows.iter().map(long).fold(0.0, f32::max) + 48.0;
-    let parted = line > 0 && line < rows.len();
-    let gap = if parted { 2.0 * RIM + 1.0 } else { 0.0 };
-    let all = rows.len() as f32 * ROW + gap;
+    let gap = 2.0 * RIM + 1.0;
+    let parted = |i: usize| i > 0 && (i == line || rows[i].1 == HEAD);
+    let gaps = (0..rows.len()).filter(|i| parted(*i)).count();
+    let all = rows.len() as f32 * ROW + gaps as f32 * gap;
     let [below, above] = [r.bottom() - from.bottom(), from.top() - r.top()];
     let down = all + 20.0 <= below || below >= above;
     let size = vec2(
@@ -686,15 +690,27 @@ pub fn list(
         .show(&mut page, |ui| {
             let (page, _) = ui.allocate_exact_size(vec2(inner.width(), all), Sense::hover());
             let p = ui.painter().clone();
+            let mut y = page.top();
             for (i, (name, picture, keys)) in rows.iter().enumerate() {
-                let more = if i >= line { gap } else { 0.0 };
-                let y = page.top() + i as f32 * ROW + more;
-                if i == line && parted {
+                if parted(i) {
+                    y += gap;
                     let x = (whole.left() + 1.0)..=(whole.right() - 1.0);
                     let p = p.with_clip_rect(whole);
                     hair_across(&p, x, y - RIM - 1.0, LINE);
                 }
                 let place = Rect::from_min_size(pos2(page.left(), y), vec2(page.width(), ROW));
+                y += ROW;
+                if *picture == HEAD {
+                    let at = place.left_center() + vec2(8.0, 0.0);
+                    text(&p, at, Align2::LEFT_CENTER, name, MEDIUM, SMALL, MUTED);
+                    let at = place.right_center() - vec2(10.0, 0.0);
+                    text(&p, at, Align2::RIGHT_CENTER, keys, TEXT, SMALL, MUTED);
+                    let title =
+                        ui.interact(place, ui.scope_id().with((i, "title")), Sense::hover());
+                    let says = format!("{name} {keys}");
+                    title.widget_info(|| WidgetInfo::labeled(Role::Label, true, says.trim()));
+                    continue;
+                }
                 let response = press(ui, place, name, None);
                 if response.hovered() {
                     p.rect_filled(place, 6.0, CHOSEN);
@@ -706,10 +722,14 @@ pub fn list(
                 let at = place.left_center() + vec2(30.0, 0.0);
                 text(&p, at, Align2::LEFT_CENTER, name, TEXT, SIZE, BRIGHT);
                 let at = place.right_center() - vec2(10.0, 0.0);
-                match *keys {
-                    ON => icon(&p, at - vec2(6.0, 0.0), "check", 14.0, SOFT),
-                    keys => _ = text(&p, at, Align2::RIGHT_CENTER, keys, TEXT, SIZE, MUTED),
-                }
+                let (keys, at) = match keys.strip_prefix(ON) {
+                    Some(keys) => {
+                        icon(&p, at - vec2(6.0, 0.0), "check", 14.0, SOFT);
+                        (keys, at - vec2(22.0, 0.0))
+                    }
+                    None => (*keys, at),
+                };
+                text(&p, at, Align2::RIGHT_CENTER, keys, TEXT, SIZE, MUTED);
                 focus(&p, &response, place, 6.0);
                 if response.clicked() {
                     pressed = Some(Pressed::Row(i));

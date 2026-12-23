@@ -20,8 +20,8 @@ const HELP: &str = "\
 Connects an agent on this computer with a gateway for AI, see docs/ai-protocol.md. Made for other programs: it prints one
 JSON object on each line, with an `event`. A mistake is the event `error` with the names of the protocol, and the end is 1.
 
-  bonekit-ai sign-in [--label <name>]      prints a code and the page where a person says yes to it, then waits.
-                                           <name> is how the list of devices calls this one
+  bonekit-ai sign-in [--label <name>]      prints a code and the page where a person says yes to it, opens that page in
+                                           the browser, and waits. <name> is how the list of devices calls this one
   bonekit-ai sign-out                      ends the sign-in of this device
   bonekit-ai account                       credits, plan, and the models on offer
   bonekit-ai usage [--after <next>]        the runs of this account and what they cost, page by page
@@ -43,7 +43,8 @@ JSON object on each line, with an `event`. A mistake is the event `error` with t
 With the error `too_many_requests` comes `retry_after`, the seconds to wait.
 
 The address of the gateway is in settings.json, {\"gateway\": \"https://...\"}, in the folder bonekit-ai where this system
-keeps settings, or in the folder BONEKIT_AI_SETTINGS. In that one the token is kept in a file too, for tests.
+keeps settings, or in the folder BONEKIT_AI_SETTINGS. In that one the token is kept in a file too, and
+no browser is opened, for tests.
 `agent_from` beside it names another https address for the files of the agent, whose checksums stay the same.";
 
 /// One line for the program that has started this one.
@@ -138,7 +139,6 @@ fn sign_in(label: Option<&str>) -> Result<(), Value> {
     ) else {
         return Err(gateway::unreachable());
     };
-    // The editor opens it in the browser.
     let whole = text("verification_uri_complete").filter(|p| is_safe(p));
     if !is_safe(page) {
         return Err(fail(
@@ -151,6 +151,9 @@ fn sign_in(label: Option<&str>) -> Result<(), Value> {
         "code",
         json!({ "user_code": user_code, "verification_uri": page, "verification_uri_complete": whole, "expires_in": seconds }),
     );
+    if store.system {
+        open_page(whole.unwrap_or(page));
+    }
     let (began, mut interval) = (
         Instant::now(),
         code["interval"].as_u64().unwrap_or(5).max(1),
@@ -200,6 +203,28 @@ fn sign_in(label: Option<&str>) -> Result<(), Value> {
         json!({ "kept_in": place, "note": (place == "file").then_some(note) }),
     );
     Ok(())
+}
+
+/// In the browser of the person. When that fails, the address that was printed is still there to be copied.
+// The rest of Bonekit starts no programs, see clippy.toml.
+#[allow(clippy::disallowed_types)]
+fn open_page(address: &str) {
+    let (program, before): (_, &[&str]) = if cfg!(windows) {
+        // No shell reads the address.
+        ("rundll32.exe", &["url.dll,FileProtocolHandler"])
+    } else if cfg!(target_os = "macos") {
+        ("/usr/bin/open", &[])
+    } else {
+        ("xdg-open", &[])
+    };
+    let nothing = std::process::Stdio::null;
+    let _ = std::process::Command::new(program)
+        .args(before)
+        .arg(address)
+        .stdin(nothing())
+        .stdout(nothing())
+        .stderr(nothing())
+        .spawn();
 }
 
 fn sign_out() -> Result<(), Value> {

@@ -1941,6 +1941,9 @@ impl App {
 
     /// Where the words go, before the first message to an agent, and the line of a program of the person's own.
     fn about_agents(&mut self, ui: &mut Ui, whole: Rect) {
+        if std::mem::take(&mut self.tab.chat.wants_settings) {
+            self.open_preferences();
+        }
         if let Some(id) = &self.connecting {
             let agents = &self.tab.chat.found.agents;
             let Some(agent) = agents.iter().find(|a| a.id == *id) else {
@@ -1958,11 +1961,10 @@ impl App {
             }
             return;
         }
-        let name = self.tab.chat.agent().map(|a| a.name.clone());
-        if let Some(name) =
-            name.filter(|_| self.tab.chat.unread.is_some() || self.tab.making.is_some())
+        let notice = self.tab.chat.notice();
+        if let Some([title, text]) =
+            notice.filter(|_| self.tab.chat.unread.is_some() || self.tab.making.is_some())
         {
-            let [title, text] = chat_panel::notice(&name);
             match ask(ui, whole, &title, &text, &["Go on", "Not now"]) {
                 Some(0) => {
                     self.tab.chat.told();
@@ -2049,7 +2051,7 @@ impl App {
         // What goes along lies in the folder of this chat, so the chat goes to the new character with it.
         let next = self.tab.chat.beside();
         let mut chat = std::mem::replace(&mut self.tab.chat, next);
-        chat.leave();
+        chat.make_new();
         self.open(folder, ctx);
         self.tab.chat = chat;
         if let Some(document) = &mut self.tab.document {

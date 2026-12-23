@@ -1,0 +1,564 @@
+//! Bonekit AI in the real window without a screen: the real `bonekit-ai`, the fake gateway of tests/gateway/fake.mjs and
+//! the stand-in in the place of opencode. No AI, no account and no network but this computer's own. Started by
+//! tests/ai-editor.sh, which starts the gateway too. Every state is painted into target/pictures/ai-*.png.
+#![cfg(unix)]
+
+mod kit;
+
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use eframe::egui::{Event, Key, Modifiers, Vec2, vec2};
+use egui_kittest::kittest::{NodeT, Queryable};
+use kit::{Window, programs, stand_in};
+use serde_json::{Value, json};
+
+const LARGE: Vec2 = vec2(1600.0, 1000.0);
+const OWN: [&str; 2] = ["claude-agent-acp", "bonekit"];
+
+fn gateway() -> String {
+    std::env::var("FAKE_GATEWAY").expect("tests/ai-editor.sh starts it")
+}
+
+/// An order that only the fake gateway knows.
+#[allow(clippy::disallowed_types, reason = "the gateway is another program")]
+fn order(path: &str, body: Value) -> Value {
+    let address = gateway();
+    let host = address.strip_prefix("http://").unwrap();
+    let mut stream = std::net::TcpStream::connect(host).unwrap();
+    let (body, mut answer) = (body.to_string(), String::new());
+    write!(
+        stream,
+        "POST /fake/{path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    )
+    .unwrap();
+    stream.read_to_string(&mut answer).unwrap();
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    let from = answer.find('{').unwrap();
+    let to = answer.rfind('}').unwrap();
+    serde_json::from_str(&answer[from..=to]).unwrap()
+}
+
+fn copy(id: &str, folder: &Path) {
+    std::fs::create_dir_all(folder).unwrap();
+    for file in ["character.toml", "drawing.svg"] {
+        let from = kit::root().join("characters").join(id).join(file);
+        std::fs::copy(from, folder.join(file)).unwrap();
+    }
+}
+
+/// A character in a folder of its own, with programs beside it.
+struct Place {
+    folder: PathBuf,
+}
+
+impl Place {
+    fn new(test: &str) -> Place {
+        order("switch", json!({}));
+        let folder = kit::own_folder(test).join("my-game/kirana");
+        copy("kirana", &folder);
+        Place { folder }
+    }
+
+    fn top(&self) -> &Path {
+        self.folder.parent().unwrap()
+    }
+
+    /// The name of the account of this test.
+    fn account(&self) -> String {
+        let own = self.top().parent().unwrap().file_name().unwrap();
+        own.to_str().unwrap().into()
+    }
+
+    fn settings(&self) -> PathBuf {
+        self.top().join("bonekit-ai")
+    }
+
+    /// The real `bonekit-ai`, which keeps everything in the folder of this test and says when it has answered.
+    fn bring(&self) {
+        let settings = self.settings();
+        let agent = settings.join("agent/opencode-2.6.6");
+        std::fs::create_dir_all(&agent).unwrap();
+        std::fs::copy(stand_in(), agent.join("opencode")).unwrap();
+        // What it looks at, painted by the real `bonekit`.
+        let sheet = PathBuf::from(std::env::var("SHEET").expect("tests/ai-editor.sh paints it"));
+        for end in ["png", "txt"] {
+            let to = self.top().join("sheet").with_extension(end);
+            std::fs::copy(sheet.with_extension(end), to).unwrap();
+        }
+        let real = std::env::var("BONEKIT_AI").expect("tests/ai-editor.sh builds it");
+        let (kept, answered) = (settings.display(), self.top().join("answered"));
+        let program = self.top().join("programs/bonekit-ai");
+        let text = format!(
+            "#!/bin/sh\nBONEKIT_AI_SETTINGS='{kept}' '{real}' \"$@\"\nend=$?\n: > '{}'\nexit $end\n",
+            answered.display()
+        );
+        std::fs::write(&program, text).unwrap();
+        let may = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+        std::fs::set_permissions(&program, may).unwrap();
+    }
+
+    fn connect(&self) {
+        let settings = json!({ "gateway": gateway() }).to_string();
+        std::fs::write(self.settings().join("settings.json"), settings).unwrap();
+    }
+
+    /// As it is after somebody has signed in, with these credits.
+    fn sign_in(&self, credits: u64) {
+        let said = order(
+            "account",
+            json!({ "account": self.account(), "credits": credits }),
+        );
+        let token = json!({ "gateway": gateway(), "token": said["token"] }).to_string();
+        std::fs::write(self.settings().join("token.json"), token).unwrap();
+    }
+
+    fn window(&self, path: &Path, names: &[&str]) -> Window {
+        let mut window = Window::sized(Some(path.into()), LARGE, 2.0);
+        let places = programs(&self.folder, names);
+        let _ = std::fs::remove_file(self.top().join("answered"));
+        window.harness.state_mut().look_for_agents_in(places);
+        window.harness.state_mut().show_agent(true);
+        window.run(3);
+        window
+    }
+
+    /// With Bonekit AI on offer and these credits.
+    fn ready(&self, names: &[&str], credits: Option<u64>) -> Window {
+        programs(&self.folder, names);
+        self.bring();
+        self.connect();
+        if let Some(credits) = credits {
+            self.sign_in(credits);
+        }
+        let mut window = self.window(&self.folder.clone(), names);
+        self.answered(&mut window);
+        window
+    }
+
+    /// Until `bonekit-ai` has said how things are.
+    fn answered(&self, window: &mut Window) {
+        let start = Instant::now();
+        while !self.top().join("answered").exists() {
+            assert!(start.elapsed() < Duration::from_secs(20), "no answer");
+            std::thread::sleep(Duration::from_millis(10));
+            window.run(1);
+        }
+        for _ in 0..20 {
+            std::thread::sleep(Duration::from_millis(10));
+            window.run(1);
+        }
+    }
+
+    fn heard(&self) -> Vec<Value> {
+        let text = std::fs::read_to_string(self.top().join("heard.jsonl")).unwrap_or_default();
+        text.lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect()
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(self.top().parent().unwrap());
+    }
+}
+
+fn said(window: &Window, begin: &str) -> bool {
+    let has = |l: String| l.starts_with(begin);
+    let mut all = window
+        .harness
+        .query_all_by(|n| n.label().or(n.value()).is_some_and(has));
+    all.next().is_some()
+}
+
+/// All of what begins with these words.
+fn words(window: &Window, begin: &str) -> String {
+    let text = |n: &egui_kittest::kittest::AccessKitNode| n.label().or(n.value());
+    let mut all = window
+        .harness
+        .query_all_by(|n| text(n).is_some_and(|l| l.starts_with(begin)));
+    text(&all.next().unwrap().accesskit_node()).unwrap()
+}
+
+#[track_caller]
+fn wait_for(window: &mut Window, begin: &str) {
+    let start = Instant::now();
+    while !said(window, begin) {
+        assert!(
+            start.elapsed() < Duration::from_secs(20),
+            "nobody said: {begin}"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+        window.run(1);
+    }
+    window.run(2);
+}
+
+fn show(window: &mut Window, name: &str) {
+    window.harness.event(Event::PointerGone);
+    window.run(3);
+    window.picture(&format!("ai-{name}"));
+}
+
+fn write(window: &mut Window, field: &str, text: &str) {
+    window.harness.get_by_label(field).click();
+    window.run(2);
+    window.harness.event(Event::Text(text.into()));
+    window.run(2);
+}
+
+fn tell(window: &mut Window, text: &str) {
+    write(window, "Say what should change", text);
+    window.key(Key::Enter);
+    if window.harness.query_by_label("Go on").is_some() {
+        window.press("Go on");
+    }
+}
+
+/// Opens the list and presses this row. The name of the model alone is a button of the list.
+fn choose(window: &mut Window, from: &str, row: &str) {
+    window.press(from);
+    window.press(row);
+}
+
+const COST: &str = "About 5 to 15 credits, never more than 20";
+
+/// The state of every installed copy: `bonekit-ai` is here or not, and knows no gateway.
+#[test]
+#[ignore = "needs bonekit-ai"]
+fn without_a_gateway_nothing_shows() {
+    let place = Place::new("ai-none");
+    let paint = |all: &mut Vec<image::RgbaImage>, window: &mut Window| {
+        window.harness.event(Event::PointerGone);
+        window.run(5);
+        all.push(window.harness.render().unwrap());
+    };
+    let some = ["claude-agent-acp", "codex-acp", "bonekit"];
+    let round = |here: bool, gateway: bool| {
+        let mut all = vec![];
+        for names in [&["bonekit"][..], &OWN, &some] {
+            let _ = std::fs::remove_dir_all(place.top().join("programs"));
+            let _ = std::fs::remove_dir_all(place.settings());
+            programs(&place.folder, names);
+            if here {
+                place.bring();
+            }
+            if gateway {
+                place.connect();
+            }
+            for path in [&place.folder, &place.top().join("empty")] {
+                std::fs::create_dir_all(path).unwrap();
+                let mut window = place.window(path, names);
+                if here {
+                    place.answered(&mut window);
+                } else {
+                    window.run(20);
+                }
+                window.harness.state_mut().seek(0.0);
+                paint(&mut all, &mut window);
+                let agent = [
+                    "Agent: Claude Code",
+                    "Agent: Choose an agent",
+                    "Agent: No agent",
+                ];
+                for name in agent {
+                    if window.harness.query_by_label(name).is_some() {
+                        window.press(name);
+                        paint(&mut all, &mut window);
+                        window.key(Key::Escape);
+                    }
+                }
+                window.command(Modifiers::COMMAND, Key::Comma);
+                paint(&mut all, &mut window);
+            }
+        }
+        all
+    };
+    let today = round(false, false);
+    let ours = round(true, false);
+    assert!(today.len() >= 14, "{}", today.len());
+    assert_eq!(today.len(), ours.len());
+    for (i, (a, b)) in today.iter().zip(&ours).enumerate() {
+        assert!(a == b, "picture {i} is another one");
+    }
+    // The same pictures do see it once there is a gateway.
+    let with = round(true, true);
+    let same = today.iter().zip(&with).filter(|(a, b)| a == b).count();
+    assert!(same < today.len());
+}
+
+#[test]
+#[ignore = "needs bonekit-ai and the fake gateway"]
+fn signs_in_and_goes_from_the_estimate_to_the_cost() {
+    let place = Place::new("ai-run");
+    let mut window = place.ready(&OWN, None);
+    // The person's own agent stays the one that is chosen.
+    window.harness.get_by_label("Agent: Claude Code");
+    window.press("Agent: Claude Code");
+    show(&mut window, "list-signed-out");
+    window.press("Bonekit AI, not signed in");
+    wait_for(&mut window, "Sign in to use Bonekit AI");
+    show(&mut window, "signed-out");
+    window.press("Sign in");
+    wait_for(&mut window, "Say yes in your browser");
+    show(&mut window, "signing-in");
+    let is_code = |l: &str| l.len() == 9 && l.as_bytes()[4] == b'-';
+    let text = |n: &egui_kittest::kittest::AccessKitNode| n.label().or(n.value());
+    let code = window
+        .harness
+        .get_by(|n| text(n).is_some_and(|l| is_code(&l)));
+    let code = text(&code.accesskit_node());
+    order("switch", json!({ "interval": 1 }));
+    order(
+        "approve",
+        json!({ "user_code": code, "account": place.account() }),
+    );
+    wait_for(&mut window, "You are signed in");
+    show(&mut window, "kept-in-a-file");
+    window.press("Go on");
+    wait_for(&mut window, "Choose a model");
+    show(&mut window, "choose-a-model");
+    choose(&mut window, "Agent: Bonekit AI", "Fake small");
+    wait_for(&mut window, COST);
+    window.press("Agent: Bonekit AI");
+    show(&mut window, "list-of-models");
+    window.key(Key::Escape);
+    show(&mut window, "before-a-run");
+
+    // Where the words go, once for each model.
+    write(&mut window, "Say what should change", "strike harder");
+    show(&mut window, "ready-to-send");
+    window.key(Key::Enter);
+    wait_for(&mut window, "This goes to Nobody through Bonekit");
+    show(&mut window, "where-the-words-go");
+    assert!(place.heard().is_empty());
+    order("switch", json!({ "word_ms": 100 }));
+    window.press("Go on");
+    wait_for(&mut window, "Bonekit AI is at work");
+    show(&mut window, "at-work");
+    wait_for(&mut window, "Changed in attack");
+    wait_for(&mut window, "Done in ");
+    show(&mut window, "after-a-run");
+    let line = words(&window, "Done in ");
+    assert!(line.contains(" · 13 credits · 987 left"), "{line}");
+    // What the agent says about dollars is none of our numbers.
+    assert!(!said(&window, "0.25"));
+
+    // It gets the environment that bonekit-ai has set down, and no rules of the editor.
+    let heard = place.heard();
+    let names = heard[0]["environment"].as_array().unwrap();
+    let known = [
+        "PATH",
+        "LANG",
+        "LC_ALL",
+        "HOME",
+        "USERPROFILE",
+        "TMPDIR",
+        "TEMP",
+        "TMP",
+        "OPENCODE_CONFIG_CONTENT",
+        "OPENCODE_DISABLE_PROJECT_CONFIG",
+        "OPENCODE_DISABLE_CLAUDE_CODE",
+        "OPENCODE_DISABLE_MODELS_FETCH",
+        "OPENCODE_DISABLE_AUTOUPDATE",
+        // macOS gives it to every program by itself.
+        "__CF_USER_TEXT_ENCODING",
+    ];
+    for name in names {
+        assert!(known.contains(&name.as_str().unwrap()), "{name}");
+    }
+
+    // The next message goes on with the same conversation, in a run of its own.
+    order("switch", json!({}));
+    tell(&mut window, "again");
+    wait_for(&mut window, "Further still.");
+    wait_for(&mut window, "What it may cost");
+    wait_for(&mut window, COST);
+    assert!(
+        place
+            .heard()
+            .iter()
+            .any(|m| m["method"] == "session/resume")
+    );
+
+    // Stopped by the person.
+    // The editor needs a moment to see on the disk what the message before has written.
+    std::thread::sleep(Duration::from_secs(1));
+    window.run(3);
+    std::thread::sleep(Duration::from_secs(1));
+    window.run(3);
+    tell(&mut window, "wait");
+    wait_for(&mut window, "Bonekit AI is at work");
+    window.run(30);
+    window.press("Stop");
+    wait_for(&mut window, "Stopped after ");
+    show(&mut window, "stopped");
+}
+
+/// The gateway says that the cap is close, and what happens when the agent does not listen.
+#[test]
+#[ignore = "needs bonekit-ai and the fake gateway"]
+fn ends_before_it_costs_more_than_was_said() {
+    let place = Place::new("ai-cap");
+    let mut window = place.ready(&OWN, Some(1240));
+    choose(&mut window, "Agent: Claude Code", "Fake small");
+    wait_for(&mut window, COST);
+    tell(&mut window, "spend it all on the arm and the scarf");
+    wait_for(
+        &mut window,
+        "The most that this run may cost is almost reached",
+    );
+    wait_for(&mut window, "Done in ");
+    show(&mut window, "cap-is-close");
+    let line = words(&window, "Done in ");
+    assert!(line.contains(" · 20 credits · 1,220 left"), "{line}");
+    wait_for(&mut window, COST);
+    tell(&mut window, "waste the rest of it");
+    wait_for(&mut window, "The most that this run may cost is reached");
+    show(&mut window, "cap-is-reached");
+}
+
+/// Everything else that can stand between a person and a run.
+#[test]
+#[ignore = "needs bonekit-ai and the fake gateway"]
+fn says_what_is_in_the_way() {
+    let place = Place::new("ai-states");
+    let mut window = place.ready(&OWN, Some(30));
+    choose(&mut window, "Agent: Claude Code", "Fake large");
+    wait_for(&mut window, "This needs up to 40 credits. You have 30.");
+    show(&mut window, "not-enough-credits");
+    // Nothing goes out by the key either.
+    tell(&mut window, "hello");
+    assert!(place.heard().is_empty());
+    window.press("Use Fake small, about 10");
+    wait_for(&mut window, COST);
+
+    // It is switched off between the estimate and the press. The message is not lost.
+    order("switch", json!({ "off": true }));
+    window
+        .harness
+        .get_by_label("Say what should change")
+        .click();
+    window.run(2);
+    window.key(Key::Enter);
+    if window.harness.query_by_label("Go on").is_some() {
+        window.press("Go on");
+    }
+    wait_for(&mut window, "Bonekit AI is switched off at the moment");
+    assert!(said(&window, "hello"), "the message is in the field again");
+    show(&mut window, "switched-off");
+    for (switch, says, name) in [
+        (
+            json!({ "paused": true }),
+            "Your Bonekit account is paused",
+            "paused",
+        ),
+        (
+            json!({ "busy": true, "retry_after": 42 }),
+            "Too many requests. It goes on in 4",
+            "too-many-requests",
+        ),
+    ] {
+        order("switch", json!({}));
+        window.press("Try again");
+        wait_for(&mut window, COST);
+        order("switch", switch);
+        window.press("Agent: Bonekit AI");
+        window.press("Fake large");
+        wait_for(&mut window, says);
+        show(&mut window, name);
+        if name == "paused" {
+            order("switch", json!({ "paused": false, "off": true }));
+            window.press("Agent: Bonekit AI");
+            window.press("Fake small");
+            wait_for(&mut window, "Bonekit AI is switched off at the moment");
+        }
+    }
+    window.press("Use my own agent");
+    window.harness.get_by_label("Agent: Claude Code");
+    drop(window);
+
+    // The maker of the model is away, in the middle of a run.
+    order("switch", json!({}));
+    order("switch", json!({ "maker": "down" }));
+    let mut window = place.window(&place.folder, &OWN);
+    place.answered(&mut window);
+    choose(&mut window, "Agent: Claude Code", "Fake small");
+    wait_for(&mut window, COST);
+    tell(&mut window, "hello");
+    wait_for(
+        &mut window,
+        "The model does not answer right now. Its maker is Nobody.",
+    );
+    show(&mut window, "maker-does-not-answer");
+    drop(window);
+
+    // Nobody is at the address.
+    let nobody = json!({ "gateway": "http://127.0.0.1:9" });
+    std::fs::write(place.settings().join("settings.json"), nobody.to_string()).unwrap();
+    let token = json!({ "gateway": "http://127.0.0.1:9", "token": "made up" });
+    std::fs::write(place.settings().join("token.json"), token.to_string()).unwrap();
+    let mut window = place.window(&place.folder, &OWN);
+    place.answered(&mut window);
+    choose(&mut window, "Agent: Claude Code", "Bonekit AI");
+    wait_for(
+        &mut window,
+        "Bonekit's server does not answer. Your own agent and the editor",
+    );
+    show(&mut window, "unreachable");
+}
+
+#[test]
+#[ignore = "needs bonekit-ai and the fake gateway"]
+fn makes_a_character_from_the_start_screen() {
+    let place = Place::new("ai-start");
+    let home = place.top().join("characters");
+    std::fs::create_dir_all(&home).unwrap();
+    for id in ["oren", "gupala"] {
+        copy(id, &home.join(id));
+    }
+    // Somebody without an agent of their own.
+    programs(&place.folder, &["bonekit"]);
+    place.bring();
+    place.connect();
+    let mut window = place.window(&place.folder, &["bonekit"]);
+    place.answered(&mut window);
+    wait_for(&mut window, "Your own agent");
+    show(&mut window, "two-ways");
+    drop(window);
+    let mut window = place.window(&home, &["bonekit"]);
+    place.answered(&mut window);
+    window.settle();
+    show(&mut window, "start-no-agent");
+    window.press("Use Bonekit AI");
+    wait_for(&mut window, "Sign in to use Bonekit AI");
+    show(&mut window, "start-signed-out");
+    drop(window);
+
+    place.sign_in(1240);
+    programs(&place.folder, &OWN);
+    let mut window = place.window(&home, &OWN);
+    place.answered(&mut window);
+    choose(&mut window, "Agent: Claude Code", "Fake large");
+    let cost = "Fake large · About 40 to 120 credits, never more than 160 · Goes to Nobody through Bonekit";
+    wait_for(&mut window, cost);
+    write(
+        &mut window,
+        "Who is it?",
+        "hello, a fox with a scarf, with a kick of its own",
+    );
+    window.press("Agent: Bonekit AI");
+    show(&mut window, "start-list");
+    window.key(Key::Escape);
+    show(&mut window, "start-before-a-run");
+    window.press("Make it");
+    window.press("Go on");
+    wait_for(&mut window, "Yes.");
+    wait_for(&mut window, "Done in ");
+    show(&mut window, "start-made");
+    // The next message is a change, which costs less.
+    wait_for(&mut window, "About 10 to 30 credits, never more than 40");
+}
