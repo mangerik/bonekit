@@ -112,6 +112,8 @@ pub enum Pressed {
     /// A new character: its name, the words for the agent, and whether it is a mascot.
     Make(String, String, bool),
     Settings,
+    /// The page of Bonekit AI in the settings.
+    Account,
 }
 
 /// Whether a folder is one for characters and none itself. It may still be empty.
@@ -187,7 +189,7 @@ pub fn short(path: &Path) -> String {
 }
 
 /// How long ago, in words.
-fn ago(since: SystemTime) -> String {
+pub fn ago(since: SystemTime) -> String {
     let hours = since.elapsed().map_or(0, |d| d.as_secs() / 3600);
     match hours {
         0 => "just now".into(),
@@ -515,7 +517,10 @@ impl Start {
         let sign = chat.agent().map(|a| format!("@{}", a.sign()));
         let sign = sign.as_deref().unwrap_or("bot");
         if look::entry(ui, place, sign, &name, state, false).clicked() {
-            pressed = Some(Pressed::Settings);
+            pressed = Some(match chat.uses_service() {
+                true => Pressed::Account,
+                false => Pressed::Settings,
+            });
         }
         let keys = look::keys("Ctrl+,");
         let place = row(low + look::ROW + 4.0);

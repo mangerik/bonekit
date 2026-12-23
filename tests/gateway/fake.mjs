@@ -4,9 +4,10 @@
 //   node tests/gateway/fake.mjs [port]        prints its address, then one line for each request
 // Orders that only this gateway knows, all POST with JSON:
 //   /fake/account {"account", "credits"}      sets the credits of an account and gives {"token"} of a new device
+//   /fake/run     {"account", "model", "purpose", "result", "charged_credits", "hours_ago"}   adds a run of the past
 //   /fake/approve {"user_code", "account"}    says yes to a sign-in, as the page in the browser does; /fake/deny says no
 //   /fake/switch  {...}                       changes what is in `usual` below; {} goes back to it
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
 const usual = {
@@ -18,6 +19,7 @@ const usual = {
 	word_ms: 1, // between two words of the maker
 	closing: 0.1, // the part of a cap that is kept for the last call
 	page: 50, // runs in one answer of the list
+	account: {}, // instead of what the answer about an account says otherwise, such as a plan
 	tools: [], // [{"name", "arguments"}]: the maker calls these, one in each answer, before it says its words
 };
 let switches = usual;
@@ -124,7 +126,7 @@ const calls = {
 	},
 	'GET /v1/account'({ request }) {
 		const { account, label } = session(sessions, request);
-		return { signed_in_as: `${account.name[0]}…@example.com`, device_label: label, credits: credits(account), plan: null, models };
+		return { signed_in_as: `${account.name[0]}…@example.com`, device_label: label, credits: credits(account), plan: null, models, ...switches.account };
 	},
 	'POST /v1/estimate'({ request, body }) {
 		session(sessions, request);
@@ -215,6 +217,11 @@ const calls = {
 		const token = signIn(body.account);
 		accounts.get(body.account).credits = body.credits;
 		return { token };
+	},
+	'POST /fake/run'({ body: { account, model, purpose, result, charged_credits, hours_ago } }) {
+		const id = randomUUID();
+		runs.set(id, { id, account: accounts.get(account), model: offered(model), purpose, started_at: new Date(Date.now() - hours_ago * 36e5).toISOString(), ending: true, settled: { result, charged_credits } });
+		return {};
 	},
 	'POST /fake/approve': ({ body }) => { waiting(body).account = body.account; return {}; },
 	'POST /fake/deny': ({ body }) => { waiting(body).denied = true; return {}; },

@@ -22,5 +22,5 @@ cd editor || exit 1
 cargo build --locked --example stand_in || exit 1
 # One after the other: the switches of the gateway are the same for all.
 cargo test --locked --test service -- --ignored --test-threads 1 "$@" | tee "$SAID"
-[ $# -gt 0 ] || grep -q '^test result: ok. 5 passed' "$SAID" || exit 1
+[ $# -gt 0 ] || grep -q '^test result: ok. 6 passed' "$SAID" || exit 1
 echo "AI EDITOR OK"

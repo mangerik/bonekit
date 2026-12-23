@@ -116,7 +116,11 @@ impl Place {
     }
 
     fn window(&self, path: &Path, names: &[&str]) -> Window {
-        let mut window = Window::sized(Some(path.into()), LARGE, 2.0);
+        self.sized(path, names, LARGE)
+    }
+
+    fn sized(&self, path: &Path, names: &[&str], size: Vec2) -> Window {
+        let mut window = Window::sized(Some(path.into()), size, 2.0);
         let places = programs(&self.folder, names);
         let _ = std::fs::remove_file(self.top().join("answered"));
         window.harness.state_mut().look_for_agents_in(places);
@@ -181,6 +185,14 @@ fn words(window: &Window, begin: &str) -> String {
         .harness
         .query_all_by(|n| text(n).is_some_and(|l| l.starts_with(begin)));
     text(&all.next().unwrap().accesskit_node()).unwrap()
+}
+
+/// The code of a sign-in, such as 1A2B-3C4D.
+fn code(window: &Window) -> String {
+    let text = |n: &egui_kittest::kittest::AccessKitNode| n.label().or(n.value());
+    let is_code = |l: String| l.len() == 9 && l.as_bytes()[4] == b'-';
+    let node = window.harness.get_by(|n| text(n).is_some_and(is_code));
+    text(&node.accesskit_node()).unwrap()
 }
 
 #[track_caller]
@@ -272,14 +284,23 @@ fn without_a_gateway_nothing_shows() {
                     }
                 }
                 window.command(Modifiers::COMMAND, Key::Comma);
-                paint(&mut all, &mut window);
+                for page in ["Agents", "Editor", "Files", "Shortcuts", "About"] {
+                    window.press(page);
+                    paint(&mut all, &mut window);
+                    assert_eq!(said(&window, "Bonekit AI"), gateway);
+                }
             }
         }
         all
     };
+    // The settings list the folders that were opened, so both have been before the first picture.
+    for path in [&place.folder, &place.top().join("empty")] {
+        std::fs::create_dir_all(path).unwrap();
+        place.window(path, &OWN);
+    }
     let today = round(false, false);
     let ours = round(true, false);
-    assert!(today.len() >= 14, "{}", today.len());
+    assert!(today.len() >= 38, "{}", today.len());
     assert_eq!(today.len(), ours.len());
     for (i, (a, b)) in today.iter().zip(&ours).enumerate() {
         assert!(a == b, "picture {i} is another one");
@@ -305,12 +326,7 @@ fn signs_in_and_goes_from_the_estimate_to_the_cost() {
     window.press("Sign in");
     wait_for(&mut window, "Say yes in your browser");
     show(&mut window, "signing-in");
-    let is_code = |l: &str| l.len() == 9 && l.as_bytes()[4] == b'-';
-    let text = |n: &egui_kittest::kittest::AccessKitNode| n.label().or(n.value());
-    let code = window
-        .harness
-        .get_by(|n| text(n).is_some_and(|l| is_code(&l)));
-    let code = text(&code.accesskit_node());
+    let code = code(&window);
     order("switch", json!({ "interval": 1 }));
     order(
         "approve",
@@ -553,6 +569,10 @@ fn makes_a_character_from_the_start_screen() {
     show(&mut window, "start-list");
     window.key(Key::Escape);
     show(&mut window, "start-before-a-run");
+    // The row at the side leads to the account.
+    window.press("Bonekit AI");
+    wait_for(&mut window, "b…@example.com");
+    window.key(Key::Escape);
     window.press("Make it");
     window.press("Go on");
     wait_for(&mut window, "Yes.");
@@ -560,4 +580,133 @@ fn makes_a_character_from_the_start_screen() {
     show(&mut window, "start-made");
     // The next message is a change, which costs less.
     wait_for(&mut window, "About 10 to 30 credits, never more than 40");
+}
+
+/// Its page in the settings.
+#[test]
+#[ignore = "needs bonekit-ai and the fake gateway"]
+fn has_its_page_in_the_settings() {
+    let place = Place::new("ai-settings");
+    drop(place.ready(&OWN, None));
+    let open = |size| {
+        let mut window = place.sized(&place.folder, &OWN, size);
+        place.answered(&mut window);
+        window.command(Modifiers::COMMAND, Key::Comma);
+        window.press("Bonekit AI");
+        window
+    };
+    let mut window = open(LARGE);
+    wait_for(&mut window, "Sign in to use Bonekit AI");
+    show(&mut window, "settings-signed-out");
+
+    // The code is the same as in the chat, and can be left.
+    window.press("Sign in");
+    wait_for(&mut window, "Say yes in your browser");
+    show(&mut window, "settings-signing-in");
+    window.press("Cancel");
+    wait_for(&mut window, "Sign in to use Bonekit AI");
+    window.press("Sign in");
+    wait_for(&mut window, "Say yes in your browser");
+    let code = code(&window);
+    order("switch", json!({ "interval": 1 }));
+    order(
+        "approve",
+        json!({ "user_code": code, "account": place.account() }),
+    );
+    wait_for(&mut window, "You are signed in");
+    show(&mut window, "settings-kept-in-a-file");
+    window.press("Go on");
+    wait_for(&mut window, "None yet");
+    show(&mut window, "settings-no-runs");
+    drop(window);
+
+    // Somebody with a plan, credits of their own and runs behind them.
+    place.sign_in(1240);
+    let account = json!({
+        "credits": { "available": 1240, "held": 0, "lots": [
+            { "kind": "plan", "credits": 240, "expires_at": "2030-01-31T00:00:00Z" },
+            { "kind": "bought", "credits": 1000, "expires_at": null },
+        ] },
+        "plan": { "name": "Example plan", "ends_at": "2030-01-31T00:00:00Z", "renews": true },
+    });
+    order("switch", json!({ "account": account, "page": 6 }));
+    for (i, (size, purpose, result, cost)) in [
+        ("large", "new", "done", 96),
+        ("small", "change", "done", 9),
+        ("small", "change", "failed", 0),
+        ("small", "change", "done", 14),
+        ("small", "change", "stopped", 3),
+        ("large", "change", "done", 31),
+        ("small", "new", "done", 52),
+        ("small", "change", "done", 11),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let run = json!({
+            "account": place.account(), "model": format!("fake-{size}"), "purpose": purpose, "result": result,
+            "charged_credits": cost, "hours_ago": (7 - i) * 9 + 2,
+        });
+        order("run", run);
+    }
+    let mut window = open(LARGE);
+    wait_for(&mut window, "Earlier runs");
+    wait_for(
+        &mut window,
+        "From the plan: 240 credits, until 31 January 2030",
+    );
+    show(&mut window, "settings-signed-in");
+    drop(window);
+    let mut window = open(bonekit_editor::LEAST);
+    wait_for(&mut window, "b…@example.com");
+    wait_for(&mut window, "11 credits");
+    show(&mut window, "settings-narrow");
+    drop(window);
+    let mut window = open(LARGE);
+    wait_for(&mut window, "Earlier runs");
+    window.press("Show more");
+    wait_for(&mut window, "96 credits");
+    assert!(!said(&window, "Earlier runs"));
+    show(&mut window, "settings-all-runs");
+
+    // The account itself answers in both, so only an estimate can know.
+    order("switch", json!({ "off": true }));
+    drop(window);
+    let mut window = open(LARGE);
+    wait_for(&mut window, "Bonekit AI is switched off at the moment");
+    wait_for(&mut window, "Earlier runs");
+    show(&mut window, "settings-switched-off");
+    order("switch", json!({ "off": false, "paused": true }));
+    window.press("Try again");
+    wait_for(&mut window, "Your Bonekit account is paused");
+    show(&mut window, "settings-paused");
+    order("switch", json!({ "paused": false }));
+
+    window.press("Sign out");
+    wait_for(&mut window, "Sign in to use Bonekit AI");
+    assert!(!place.settings().join("token.json").exists());
+    assert!(!said(&window, "From the plan"));
+    show(&mut window, "settings-signed-out-again");
+    drop(window);
+
+    // Nobody is at the address, first for signing out and then from the beginning.
+    let away = || {
+        let nobody = json!({ "gateway": "http://127.0.0.1:9", "token": "made up" }).to_string();
+        for name in ["settings.json", "token.json"] {
+            std::fs::write(place.settings().join(name), &nobody).unwrap();
+        }
+    };
+    place.sign_in(1240);
+    let mut window = open(LARGE);
+    wait_for(&mut window, "b…@example.com");
+    away();
+    window.press("Sign out");
+    wait_for(&mut window, "You are signed out");
+    assert!(!place.settings().join("token.json").exists());
+    show(&mut window, "settings-signed-out-unheard");
+    drop(window);
+    away();
+    let mut window = open(LARGE);
+    wait_for(&mut window, "Bonekit's server does not answer");
+    show(&mut window, "settings-unreachable");
 }

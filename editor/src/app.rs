@@ -1870,6 +1870,7 @@ impl App {
                 self.cut_off();
                 self.tab.chat.disconnect();
             }
+            Wish::Service(act) => self.tab.chat.act(act, ctx),
             Wish::Model(value) => self.tab.chat.choose_model(&value),
             Wish::NameProgram => self.tab.chat.naming = Some(self.tab.chat.settings.own.clone()),
             Wish::ForgetProgram => {
@@ -2475,6 +2476,10 @@ impl eframe::App for App {
             let (painter, calm) = (&self.painter, self.tab.show.calm);
             match self.start.ui(ui, whole, painter, &mut self.tab.chat, calm) {
                 Some(Pressed::Settings) => self.open_preferences(),
+                Some(Pressed::Account) => {
+                    self.open_preferences();
+                    self.preferences = Some(Preferences::of_service());
+                }
                 Some(Pressed::Character(path)) => self.open(&path, &ctx),
                 Some(Pressed::Ask) => self.choose_folder(&ctx),
                 Some(Pressed::Make(name, words, mascot)) => {

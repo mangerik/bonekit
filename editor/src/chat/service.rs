@@ -4,6 +4,8 @@
 //!
 //! No price, no model and no rule about credits stands here: they are what the gateway sends.
 
+mod account;
+
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -14,6 +16,8 @@ use super::{Asked, Chat, Item, Message, Phase, Talk};
 use crate::acp::{self, Got, Helper};
 use crate::agents::{Agent, SERVICE};
 use crate::document::Document;
+use account::Books;
+pub use account::Page;
 
 /// How old the numbers of the account may be when somebody looks at the list of agents.
 const OLD: Duration = Duration::from_secs(60);
@@ -49,6 +53,19 @@ impl Trouble {
         let all = self.said["retry_after"].as_u64()?;
         Some(all.saturating_sub(self.at.elapsed().as_secs()))
     }
+
+    /// The button that may help, if there is one.
+    fn way_on(&self) -> Option<(String, Act)> {
+        let (name, act) = match self.said["error"].as_str() {
+            _ if signed_out(&self.said) => ("Sign in", Act::SignIn),
+            Some("access_denied" | "expired_token") => ("Sign in", Act::SignIn),
+            Some("model_not_offered") => ("Choose a model", Act::Choose),
+            Some("account_paused") => return None,
+            _ if self.wait().is_some() => return None,
+            _ => ("Try again", Act::Again),
+        };
+        Some((name.into(), act))
+    }
 }
 
 /// The model, `new` or `change`, and the sizes.
@@ -72,15 +89,20 @@ pub struct Service {
     /// To be read once after signing in.
     note: Option<String>,
     estimate: Option<Estimate>,
+    /// It has shown before. The page of the account stays while its numbers are asked for once more.
+    known: bool,
+    books: Books,
 }
 
 impl Service {
     fn ask(&mut self, program: &Path, ctx: &egui::Context) {
         self.asked = Some(Instant::now());
+        self.books.old = true;
         self.asks = Helper::start(program, &["account"], false, ctx).ok();
     }
 
     fn refresh(&mut self, program: &Path, ctx: &egui::Context) {
+        self.refresh_books();
         let over = |t: &&mut Trouble| t.wait() == Some(0);
         let again = self.trouble.as_mut().filter(over);
         if let Some(trouble) = again.filter(|_| self.asks.is_none()) {
@@ -134,6 +156,7 @@ impl Service {
 
     fn learn(&mut self, said: Value) {
         self.trouble = None;
+        self.known = said["error"] != "not_available";
         if said["event"] == "account" {
             self.account = Some(said);
             return;
@@ -146,7 +169,42 @@ impl Service {
     }
 
     fn shown(&self) -> bool {
-        self.account.is_some() || self.trouble.is_some() || self.signs_in.is_some()
+        let asks = self.known && self.asks.is_some();
+        self.account.is_some() || self.trouble.is_some() || self.signs_in.is_some() || asks
+    }
+
+    /// While somebody signs in.
+    fn signing_in(&self) -> Option<Card> {
+        let (_, code) = self.signs_in.as_ref()?;
+        let buttons = vec![("Cancel".into(), Act::Cancel)];
+        let Some(code) = code else {
+            return Some(Card {
+                title: "Signing in".into(),
+                buttons,
+                ..Card::default()
+            });
+        };
+        let text = |name: &str| code[name].as_str().map(acp::clean);
+        let page = text("verification_uri_complete").or(text("verification_uri"));
+        Some(Card {
+            title: "Say yes in your browser".into(),
+            says: "Its page shows this code. Only say yes if both are the same.".into(),
+            code: Some([
+                text("user_code").unwrap_or_default(),
+                page.unwrap_or_default(),
+            ]),
+            buttons,
+        })
+    }
+
+    /// What is to be read once afterwards.
+    fn after_signing_in(&self) -> Option<Card> {
+        Some(Card {
+            title: "You are signed in".into(),
+            says: self.note.clone()?,
+            code: None,
+            buttons: vec![("Go on".into(), Act::Read)],
+        })
     }
 
     fn models(&self) -> &[Value] {
@@ -213,6 +271,9 @@ pub enum Act {
     Choose,
     Model(String),
     Read,
+    SignOut,
+    /// Further back in the past runs.
+    More,
 }
 
 /// What stands between the person and a run.
@@ -317,6 +378,10 @@ fn credits(n: u64) -> String {
         1 => "1 credit".into(),
         n => format!("{} credits", number(n)),
     }
+}
+
+fn goes_on_in(seconds: u64) -> String {
+    format!("It goes on in {seconds} s by itself.")
 }
 
 fn time(seconds: u64) -> String {
@@ -441,7 +506,7 @@ impl Chat {
     }
 
     /// The numbers are asked for again when somebody looks at them and they are old.
-    pub fn look_at_service(&mut self, ctx: &egui::Context) {
+    pub fn look_at_service(&self, ctx: &egui::Context) {
         let mut service = self.service.borrow_mut();
         let old = service.asked.is_some_and(|t| t.elapsed() > OLD);
         if let Some(agent) = &self.found.service
@@ -521,42 +586,26 @@ impl Chat {
             true => ("Set up my own agent", Act::Own),
             false => ("Use my own agent", Act::Own),
         };
-        if let Some((_, code)) = &service.signs_in {
-            let Some(code) = code else {
-                return card("Signing in", "", &[("Cancel", Act::Cancel)]);
-            };
-            let text = |name: &str| code[name].as_str().map(acp::clean);
-            let page = text("verification_uri_complete").or(text("verification_uri"));
-            return Some(Stand::Card(Card {
-                title: "Say yes in your browser".into(),
-                says: "Its page shows this code. Only say yes if both are the same.".into(),
-                code: Some([
-                    text("user_code").unwrap_or_default(),
-                    page.unwrap_or_default(),
-                ]),
-                buttons: vec![("Cancel".into(), Act::Cancel)],
-            }));
+        if let Some(card) = service.signing_in().or(service.after_signing_in()) {
+            return Some(Stand::Card(card));
         }
-        if let Some(note) = &service.note {
-            return card("You are signed in", note, &[("Go on", Act::Read)]);
+        if service.account.is_none() && service.trouble.is_none() && service.asks.is_some() {
+            return Some(Stand::Asks);
         }
         let maker = model.as_ref().map(goes_to).unwrap_or_default();
         let fault = |trouble: &Trouble| {
             let [title, mut says] = in_words(&trouble.said, &maker);
             if let Some(seconds) = trouble.wait() {
                 ctx.request_repaint_after(Duration::from_millis(500));
-                says = format!("It goes on in {seconds} s by itself.");
+                says = goes_on_in(seconds);
             }
-            let more = match trouble.said["error"].as_str() {
-                _ if signed_out(&trouble.said) => Some(("Sign in", Act::SignIn)),
-                Some("access_denied" | "expired_token") => Some(("Sign in", Act::SignIn)),
-                Some("model_not_offered") => Some(("Choose a model", Act::Choose)),
-                Some("account_paused") => None,
-                _ if trouble.wait().is_some() => None,
-                _ => Some(("Try again", Act::Again)),
-            };
-            let buttons: Vec<_> = more.into_iter().chain([own.clone()]).collect();
-            card(&title, &says, &buttons)
+            let own = (own.0.to_string(), own.1.clone());
+            Some(Stand::Card(Card {
+                title,
+                says,
+                code: None,
+                buttons: trouble.way_on().into_iter().chain([own]).collect(),
+            }))
         };
         // Numbers that are asked for again need not be shown as wrong before the answer.
         let known = service.asks.is_some() && service.account.is_some();
@@ -618,6 +667,7 @@ impl Chat {
         match act {
             Act::SignIn => {
                 service.trouble = None;
+                service.books.parted();
                 match Helper::start(&program, &["sign-in"], false, ctx) {
                     Ok(helper) => service.signs_in = Some((helper, None)),
                     Err(why) => service.trouble = Some(Trouble::own(why)),
@@ -632,6 +682,8 @@ impl Chat {
                 service.ask(&program, ctx);
             }
             Act::Read => service.note = None,
+            Act::SignOut => service.books.sign_out(&program, ctx),
+            Act::More => service.books.go_on(&program, ctx),
             Act::Own => {
                 drop(service);
                 let own: Vec<String> = self.found.agents.iter().map(|a| a.id.clone()).collect();

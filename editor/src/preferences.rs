@@ -1,6 +1,8 @@
 //! The settings, over the whole window: the agent, how the editor looks and moves, the folders that it knows, the keys,
 //! and what this program is. This file only shows them and says what was asked for. The app does it.
 
+mod service;
+
 use std::path::{Path, PathBuf};
 
 use eframe::egui::layers::ShapeIdx;
@@ -11,6 +13,7 @@ use eframe::egui::{
 
 use crate::agents::{Agent, MAKERS, Maker};
 use crate::brands;
+use crate::chat::service::{Act, Page as Account};
 use crate::chat::{Chat, Phase};
 use crate::chat_panel::{spinner, terminal};
 use crate::icons::icon;
@@ -35,14 +38,16 @@ const SIGN: f32 = 30.0;
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
     Agents,
+    Service,
     Editor,
     Files,
     Shortcuts,
     About,
 }
 
-const PAGES: [(Page, &str, &str); 5] = [
+const PAGES: [(Page, &str, &str); 6] = [
     (Page::Agents, "Agents", "bot"),
+    (Page::Service, "Bonekit AI", "@bonekit"),
     (Page::Editor, "Editor", "sliders-horizontal"),
     (Page::Files, "Files", "folder"),
     (Page::Shortcuts, "Shortcuts", "keyboard"),
@@ -83,6 +88,7 @@ pub enum Wish {
     Check,
     Disconnect,
     Model(String),
+    Service(Act),
     NameProgram,
     ForgetProgram,
     Commands(bool),
@@ -107,6 +113,14 @@ impl Preferences {
         }
     }
 
+    /// Begins with Bonekit AI.
+    pub fn of_service() -> Preferences {
+        Preferences {
+            page: Page::Service,
+            ..Preferences::new()
+        }
+    }
+
     /// Whether a list is open over the page, which the Escape key closes first.
     pub fn lists(&self) -> bool {
         self.models.is_some()
@@ -118,6 +132,9 @@ impl Preferences {
     }
 
     pub fn ui(&mut self, ui: &mut Ui, whole: Rect, now: &Now) -> Option<Wish> {
+        if self.page == Page::Service && !now.chat.service_shown() {
+            self.page = Page::Agents;
+        }
         let wide = SIDE[usize::from(whole.width() < 1240.0)];
         let side = whole.with_max_x(whole.left() + wide);
         let main = whole.with_min_x(side.right());
@@ -147,6 +164,7 @@ impl Preferences {
             column.title(name);
             let new = match self.page {
                 Page::Agents => self.agents(&mut column, now),
+                Page::Service => service::page(&mut column, now),
                 Page::Editor => editor(&mut column, now),
                 Page::Files => self.files(&mut column, now),
                 Page::Shortcuts => shortcuts(&mut column),
@@ -176,7 +194,8 @@ impl Preferences {
         let p = ui.painter();
         let at = pos2(r.left() + 18.0, r.top() + 72.0);
         look::text(p, at, Align2::LEFT_CENTER, "Settings", MEDIUM, SMALL, MUTED);
-        for (i, (page, name, picture)) in PAGES.into_iter().enumerate() {
+        let shown = |p: &(Page, _, _)| p.0 != Page::Service || now.chat.service_shown();
+        for (i, (page, name, picture)) in PAGES.into_iter().filter(shown).enumerate() {
             let place = row(r.top() + 90.0 + i as f32 * (look::ROW + 4.0));
             let on = page == self.page;
             if look::entry(ui, place, picture, name, "", on).clicked() {
@@ -838,6 +857,24 @@ impl Column<'_> {
         let at = r.right_center() - vec2(PAD, 0.0);
         look::text(p, at, Align2::RIGHT_CENTER, value, TEXT, SIZE, MUTED);
         self.heard(r, &format!("{name}: {value}"));
+    }
+
+    /// A name with a few words below it, and a value at the right.
+    fn valued(&mut self, name: &str, about: &str, value: &str) {
+        let p = self.ui.painter();
+        let wide = p.layout_no_wrap(value.into(), look::font(TEXT, SIZE), MUTED);
+        let r = self.row(name, about, MUTED, wide.size().x);
+        let at = r.right_center();
+        look::text(
+            self.ui.painter(),
+            at,
+            Align2::RIGHT_CENTER,
+            value,
+            TEXT,
+            SIZE,
+            SOFT,
+        );
+        self.heard(r, value);
     }
 
     fn switch(&mut self, name: &str, about: &str, on: bool) -> bool {
