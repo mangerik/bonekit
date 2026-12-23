@@ -120,6 +120,8 @@ impl Agent {
                     let order = loop {
                         match std::fs::read_to_string(&file) {
                             Ok(order) if order.ends_with('\n') => break order,
+                            // The test is over and took its folder away, perhaps before its last order was read.
+                            Err(_) if std::env::current_dir().is_err() => std::process::exit(0),
                             _ => std::thread::sleep(std::time::Duration::from_millis(2)),
                         }
                     };
