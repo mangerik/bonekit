@@ -38,6 +38,11 @@ const words = (content = `Say one word. ${marker}`) => ({ model: model.id, strea
 const call = (key, body = words()) => send('POST', chat, body, key);
 // The words of a stream that a model has said.
 const spoken = (stream) => stream.split('\n').filter((line) => line.startsWith('data: {')).map((line) => JSON.parse(line.slice(6)).choices[0]?.delta.content ?? '').join('');
+// What the gateway says about the cap behind the last event of a stream.
+const cap = (stream) => {
+	const [, left, closing] = /\n\n: Bonekit-Credits-Left: (\d+)\n: Bonekit-Closing: (true|false)\n\n$/.exec(stream) ?? assert.fail(`no word about the cap: ${stream.slice(-200)}`);
+	return { left: Number(left), closing: closing === 'true' };
+};
 const over = { result: 'done', check: true };
 const finish = (run, how = over, key) => ask('POST', `/v1/runs/${run.run_id}/finish`, how, key);
 const count = (n) => assert.ok(Number.isSafeInteger(n) && n >= 0, `${n} is not a whole number from 0 up`);
@@ -121,8 +126,9 @@ test('one run is charged once, however often it is asked for', async () => {
 
 	const response = await call(again.run_token);
 	assert.equal(response.status, 200);
-	const said = spoken(await response.text());
+	const stream = await response.text(), said = spoken(stream);
 	assert.ok(said);
+	assert.ok(cap(stream).left <= run.cap_credits);
 	heard ||= said;
 
 	const [first, second] = await Promise.all([finish(run), finish(run)]);
@@ -202,6 +208,32 @@ test('a run knows one model', async () => {
 	await refused('unknown_run', 404, 'POST', `/v1/runs/${randomUUID()}/finish`, over);
 });
 
+test('the list of runs has the own ones, with numbers only', async () => {
+	const runs = [];
+	for (const result of ['done', 'stopped', 'failed']) {
+		const run = { ...newRun(1), purpose: 'change' };
+		await start(run);
+		const begun = (await ask('GET', '/v1/runs')).runs[0];
+		assert.deepEqual([begun.run_id, begun.state, begun.charged_credits], [run.run_id, 'running', null]);
+		await finish(run, { result, check: null });
+		runs.unshift([run.run_id, model.id, 'change', result, 0]);
+	}
+	if (!outside) await order('switch', { page: 2 });
+	const listed = [];
+	for (let next = ''; next !== null && listed.length < 3;) {
+		const page = await ask('GET', `/v1/runs${next && `?after=${encodeURIComponent(next)}`}`);
+		if (!outside) assert.ok(page.runs.length <= 2);
+		listed.push(...page.runs);
+		({ next } = page);
+	}
+	assert.deepEqual(listed.slice(0, 3).map((run) => [run.run_id, run.model, run.purpose, run.state, run.charged_credits]), runs);
+	for (const run of listed) {
+		assert.deepEqual(Object.keys(run).sort(), ['charged_credits', 'model', 'purpose', 'run_id', 'started_at', 'state']);
+		assert.ok(Date.parse(run.started_at) <= Date.now() + 60000);
+	}
+	await refused('bad_request', 400, 'GET', `/v1/runs?after=${encodeURIComponent(marker)}`);
+});
+
 test('a run that nobody finishes is settled', { skip: outside && !process.env.BONEKIT_WAIT && 'takes as long as a run may; BONEKIT_WAIT=1 waits for it' }, async () => {
 	if (!outside) await order('switch', { run_seconds: 1 });
 	const before = await available(), run = newRun(await small()), { run_token, expires_at } = await start(run);
@@ -216,6 +248,7 @@ test('a run that nobody finishes is settled', { skip: outside && !process.env.BO
 	assert.ok(late.charged_credits <= run.cap_credits);
 	if (!outside) assert.ok(late.charged_credits > 0);
 	assert.equal(credits.available, before - late.charged_credits);
+	assert.equal((await ask('GET', '/v1/runs')).runs[0].state, 'unfinished');
 	assert.equal(await available(), credits.available);
 });
 
@@ -229,6 +262,39 @@ test('the balance can reach zero, not less', fakeOnly, async () => {
 	assert.equal((await finish(run)).charged_credits, 3);
 	assert.equal(await available(), 0);
 	await refused('not_enough_credits', 402, 'POST', '/v1/runs', newRun(1));
+});
+
+test('one more call fits after the gateway has said that the cap is close', fakeOnly, async () => {
+	const run = newRun(30), { run_token } = await start(run);
+	let said, before = 30, answers = 0;
+	do {
+		said = cap(await (await call(run_token)).text());
+		assert.ok(said.left < before);
+		before = said.left;
+	} while (++answers < 20 && !said.closing);
+	assert.ok(said.closing && answers > 1 && said.left >= 3, `${answers} answers, ${said.left} left`);
+	const last = await call(run_token);
+	assert.equal(last.status, 200);
+	const stream = await last.text();
+	assert.ok(spoken(stream));
+	assert.ok(cap(stream).closing);
+	await refused('cap_reached', 402, 'POST', chat, words(), run_token);
+	assert.ok((await finish(run)).charged_credits <= 30);
+});
+
+test('a device signs itself out, and no other', fakeOnly, async () => {
+	const { token: other } = await order('account', { account: 'two devices', credits: 100 });
+	const { token: own } = await order('account', { account: 'two devices', credits: 100 });
+	const run = newRun(10), { run_token } = await start(run, own);
+	await refused('invalid_token', 401, 'POST', '/v1/device/revoke', undefined, run_token);
+	await order('switch', { off: true, paused: true });
+	assert.deepEqual(await ask('POST', '/v1/device/revoke', undefined, own), {});
+	await order('switch', {});
+	await refused('session_revoked', 401, 'GET', '/v1/account', undefined, own);
+	await refused('session_revoked', 401, 'POST', '/v1/device/revoke', undefined, own);
+	await refused('session_revoked', 401, 'POST', chat, words(), run_token);
+	assert.equal(await available(other), 90, 'its run is held until it ends');
+	assert.equal((await finish(run, over, other)).charged_credits, 0);
 });
 
 test('a person says yes, no, or nothing', fakeOnly, async () => {
@@ -293,6 +359,7 @@ test('the run of somebody else stays theirs', fakeOnly, async () => {
 	const run = newRun(10), { token: other } = await order('account', { account: 'other', credits: 100 });
 	await start(run);
 	await refused('unknown_run', 404, 'POST', `/v1/runs/${run.run_id}/finish`, over, other);
+	assert.deepEqual((await ask('GET', '/v1/runs', undefined, other)).runs, []);
 	await refused('run_id_used', 409, 'POST', '/v1/runs', run, other);
 	assert.equal(await available(other), 100);
 });

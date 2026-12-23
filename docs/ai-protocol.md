@@ -22,6 +22,7 @@ The editor and the program `bonekit` open no network. The client is a program of
 | Run token | Lets the agent's calls through, for one run only |
 | Credit | What the gateway counts in. A whole number. What one is worth is the business of the gateway |
 | Cap | The most that a run may cost. Set aside before the run begins |
+| Closing part | The last part of a cap. The gateway keeps it for one more call, so that the agent can close its work |
 | Must, may | As usual in such documents: a rule, and a permission |
 
 ## In general
@@ -36,11 +37,13 @@ The editor and the program `bonekit` open no network. The client is a program of
 |---|---|---|
 | `POST /v1/device/code` | none | Begin to sign in |
 | `POST /v1/device/token` | none | Ask whether the person has said yes |
+| `POST /v1/device/revoke` | account | Sign this device out |
 | `GET /v1/account` | account | Credits, plan, the models on offer |
 | `POST /v1/estimate` | account | What a run may cost |
 | `POST /v1/runs` | account | Set credits aside and begin a run |
 | `POST /v1/model/…` | run | A call to a model |
 | `POST /v1/runs/{run_id}/finish` | account | End a run and pay for it |
+| `GET /v1/runs` | account | The runs of this account and what they cost |
 
 ## Signing in
 
@@ -71,8 +74,10 @@ The answer has `device_code`, `user_code`, `verification_uri`, `expires_in` and 
 
 - The client keeps it in the Keychain (macOS), the Credential Manager (Windows) or the Secret Service (Linux). Where there is none, it may use a file that only its owner can read, and must say so on the screen.
 - It never goes to the agent, into a log, or into the folder of a character.
-- A gateway keeps only a hash of it. It ends when the person signs the device out on the page of their account (`session_revoked`), or after 90 days without use (`session_expired`). There is no second token to renew it with; the person signs in again.
+- A gateway keeps only a hash of it. It ends when the device signs itself out or the person does it on the page of their account (`session_revoked`), or after 90 days without use (`session_expired`). There is no second token to renew it with; the person signs in again.
 - When it ends, the token of a run that this device has begun ends with it.
+
+**Signing out:** `POST /v1/device/revoke` with the account token and no body. The answer is `{}`, and from then on this token gets `session_revoked`. Other devices stay signed in. It also works for an account that is paused and a service that is off. The client finishes its open run first, because it cannot do so afterwards; the gateway would settle it at its `expires_at`. Then it forgets the token, also when the gateway did not answer. In that case it says that the device can still be signed out on the page of the account.
 
 ## The calls
 
@@ -145,7 +150,7 @@ An estimate promises nothing and sets nothing aside. `cap_credits` is the cap th
 { "run_id": "5e0c1c36-6e0b-4d57-9d0f-7a4b8f0f6a11", "run_token": "…", "expires_at": "2030-01-31T14:32:00Z", "cap_credits": 80 }
 ```
 
-A run ends at `expires_at`, usually 30 minutes after it began, whether it was finished or not. The agent gets neither token: the client gives it an address on this computer and a word of its own, and puts the run token in place of that word.
+A run ends at `expires_at`, whether it was finished or not. The gateway decides how long that is, and the client goes by this field only. The agent gets neither token: the client gives it an address on this computer and a word of its own, and puts the run token in place of that word.
 
 ### Calls to a model
 
@@ -166,6 +171,25 @@ A run ends at `expires_at`, usually 30 minutes after it began, whether it was fi
 - If the maker finds a mistake in the request itself (400, 413, 422), its answer is passed on. Any other failure of the maker, before it has begun to answer, is `model_unavailable`. A gateway never moves to another model by itself. A stream that breaks off has simply no end, as with the maker.
 - Before each call the gateway looks at what is left of the cap. If it is not enough for the call, the answer is `cap_reached`.
 
+**What is left of the cap.** With each answer of a model the gateway says two things, counted with this answer and all others that have ended:
+
+| Name | |
+|---|---|
+| `Bonekit-Credits-Left` | What is left of the cap, a whole number, rounded down |
+| `Bonekit-Closing` | `true` when only the closing part is left, otherwise `false` |
+
+A stream has them at its very end, behind the last event of the maker, as two comments of [server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html), which every reader of such a stream passes over. An answer in one piece has them as headers with the same names. A stream that broke off has neither.
+
+```
+data: [DONE]
+
+: Bonekit-Credits-Left: 12
+: Bonekit-Closing: true
+
+```
+
+Until it has said `true`, the gateway fits the output of a call so that the closing part stays whole. After it, the next call may use all that is left. So the client can let the agent close its work with one more call: what it has written stays, and `bonekit check` passes if possible. How large the closing part is belongs to the gateway, which has to count with a next request about as large as the last one. A request that is suddenly much larger can still meet `cap_reached`. The closing part lies inside the cap: no charge ever passes the cap, also not for this call.
+
 ### `POST /v1/runs/{run_id}/finish`
 
 ```json
@@ -183,6 +207,30 @@ A run ends at `expires_at`, usually 30 minutes after it began, whether it was fi
 `charged_credits` is never more than the cap, whatever the maker reports. The rest of what was set aside is free again. Whether a run that failed costs something is a rule of the service: the client shows the number, and does not say "nothing was charged" before it has seen a zero.
 
 **A run that nobody finishes** is settled by the gateway at `expires_at`, with what was counted until then. Asking to finish it afterwards gives the same answer as usual, with `result` = `null`.
+
+### `GET /v1/runs`
+
+The runs of this account, from all its devices, the newest first:
+
+```json
+{
+  "runs": [
+    {
+      "run_id": "5e0c1c36-6e0b-4d57-9d0f-7a4b8f0f6a11",
+      "started_at": "2030-01-31T14:02:00Z",
+      "model": "example-1",
+      "purpose": "new",
+      "state": "done",
+      "charged_credits": 42
+    }
+  ],
+  "next": "…"
+}
+```
+
+`state` is `running`, the `result` that `finish` was given, or `unfinished` for a run that the gateway settled by itself. `charged_credits` is `null` while it is running. `model` is the `id` that was chosen, also if it is not on offer any more. There are no words in this list, because the gateway has none.
+
+A page has as many runs as the gateway likes. `next` is `null` on the last one; otherwise the client gets the next page with `GET /v1/runs?after=<next>`. What is in `next` is the business of the gateway. How far back the list goes is a rule of the service.
 
 ## The same `run_id` twice
 
@@ -215,7 +263,7 @@ The client goes by `error`. If it does not know it, it goes by the status. `erro
 | `session_expired` | 401 | The account token was not used for too long | asks to sign in |
 | `session_revoked` | 401 | The device was signed out | asks to sign in |
 | `not_enough_credits` | 402 | The cap is more than what is available. With `needed` and `available` | shows both numbers, and the person's own agent as the first way on |
-| `cap_reached` | 402 | The rest of the cap is not enough for this call. With `cap_credits` | stops the agent and finishes the run. The files stay |
+| `cap_reached` | 402 | The rest of the cap is not enough for this call, the closing part included. With `cap_credits` | stops the agent and finishes the run. The files stay |
 | `account_paused` | 403 | The account may begin nothing at the moment | says so |
 | `not_found` | 404 | No such address | |
 | `unknown_run` | 404 | This account has no such run | forgets the run |
@@ -228,7 +276,7 @@ The client goes by `error`. If it does not know it, it goes by the status. `erro
 | `model_unavailable` | 502 | The maker does not answer | offers to try again, or another model with its price. Never changes it by itself |
 | `service_off` | 503 | The service is switched off | says so |
 
-An account that is paused, or a service that is off, refuses `POST /v1/estimate`, new runs and calls to a model. `GET /v1/account` and `finish` still work, and so does asking again for a run that has begun.
+An account that is paused, or a service that is off, refuses `POST /v1/estimate`, new runs and calls to a model. `GET /v1/account`, `GET /v1/runs`, `finish` and signing out still work, and so does asking again for a run that has begun.
 
 If there is no answer at all, or an answer with 500 or more without the header, the gateway cannot be reached. The client says so, and that the editor and the person's own agent work as before.
 
@@ -241,7 +289,9 @@ If there is no answer at all, or an answer with 500 or more without the header, 
 | What it may cost, and never more than | `POST /v1/estimate` |
 | Where the words go | `data_goes_to` |
 | Not enough credits | `not_enough_credits`, or `cap_credits` above `available` before it begins |
+| The cap is close | `Bonekit-Closing` |
 | Done, with its cost and what is left | The answer of `finish` |
+| Past runs and what they cost | `GET /v1/runs` |
 | The run failed | Its own knowledge, and `charged_credits` |
 | The maker does not answer | `model_unavailable` |
 | The gateway does not answer | No answer |
@@ -250,7 +300,7 @@ If there is no answer at all, or an answer with 500 or more without the header, 
 
 These are rules for both sides, also when something goes wrong, and also for a log that is only for finding mistakes.
 
-**A client may log:** the time, the call, the status, the name of an error, the `run_id`, the `id` of the model, `purpose`, `result`, `check`, sizes, durations and credits. The list of past runs, with what they cost, is kept by the client from the answers of `finish`.
+**A client may log:** the time, the call, the status, the name of an error, the `run_id`, the `id` of the model, `purpose`, `result`, `check`, sizes, durations and credits.
 
 **A client must not log:** tokens of any kind, `device_code`, `user_code`, what the person wrote, what the model answered, pictures, films, the content of the two files, names of characters, files and folders, `signed_in_as`, `device_label`, or the body of any error in a call to a model.
 
@@ -267,8 +317,6 @@ These are rules for both sides, also when something goes wrong, and also for a l
 ## Not in this protocol
 
 Paying, signing up, invoices, taking money back, deleting an account and signing out other devices happen on pages in the browser. The rules for credits that end, for money back and for free runs belong to the service.
-
-Two things are open. When the cap is reached, the agent should have one chance to close its work properly; how, and who pays for it, is not decided, so version 1 only says `cap_reached`. And a client that signs out can only forget its token: there is no call that ends it.
 
 ## Try it
 

@@ -22,6 +22,7 @@ Editor dan program `bonekit` tidak membuka jaringan. Kliennya adalah program ter
 | Token run | Meloloskan panggilan agent, hanya untuk satu run |
 | Kredit | Satuan hitung gateway. Bilangan bulat. Nilainya urusan gateway |
 | Batas | Biaya tertinggi sebuah run. Disisihkan sebelum run mulai |
+| Bagian penutup | Bagian terakhir dari sebuah batas. Gateway menyimpannya untuk satu panggilan lagi, supaya agent bisa menutup pekerjaannya |
 | Harus, boleh | Seperti biasa di dokumen semacam ini: aturan, dan izin |
 
 ## Umum
@@ -36,11 +37,13 @@ Editor dan program `bonekit` tidak membuka jaringan. Kliennya adalah program ter
 |---|---|---|
 | `POST /v1/device/code` | tidak ada | Mulai masuk |
 | `POST /v1/device/token` | tidak ada | Bertanya apakah orangnya sudah setuju |
+| `POST /v1/device/revoke` | akun | Mengeluarkan perangkat ini |
 | `GET /v1/account` | akun | Kredit, paket, model yang ditawarkan |
 | `POST /v1/estimate` | akun | Taksiran biaya sebuah run |
 | `POST /v1/runs` | akun | Menyisihkan kredit dan memulai run |
 | `POST /v1/model/…` | run | Panggilan ke model |
 | `POST /v1/runs/{run_id}/finish` | akun | Mengakhiri run dan membayarnya |
+| `GET /v1/runs` | akun | Run milik akun ini dan biayanya |
 
 ## Masuk
 
@@ -71,8 +74,10 @@ Jawabannya memuat `device_code`, `user_code`, `verification_uri`, `expires_in`, 
 
 - Klien menyimpannya di Keychain (macOS), Credential Manager (Windows), atau Secret Service (Linux). Bila tidak ada, klien boleh memakai file yang hanya bisa dibaca pemiliknya, dan harus mengatakannya di layar.
 - Token ini tidak pernah sampai ke agent, ke log, atau ke folder karakter.
-- Gateway hanya menyimpan hash-nya. Token berakhir saat orangnya mengeluarkan perangkat itu di halaman akunnya (`session_revoked`), atau sesudah 90 hari tidak dipakai (`session_expired`). Tidak ada token kedua untuk memperbaruinya; orangnya masuk lagi.
+- Gateway hanya menyimpan hash-nya. Token berakhir saat perangkat itu keluar sendiri atau orangnya mengeluarkannya di halaman akunnya (`session_revoked`), atau sesudah 90 hari tidak dipakai (`session_expired`). Tidak ada token kedua untuk memperbaruinya; orangnya masuk lagi.
 - Bila token akun berakhir, token run yang dimulai perangkat itu ikut berakhir.
+
+**Keluar:** `POST /v1/device/revoke` dengan token akun dan tanpa isi. Jawabannya `{}`, dan sejak itu token ini mendapat `session_revoked`. Perangkat lain tetap masuk. Panggilan ini juga bekerja untuk akun yang dihentikan sementara dan layanan yang dimatikan. Klien lebih dulu menyelesaikan run-nya yang masih terbuka, karena sesudahnya tidak bisa lagi; gateway akan menyelesaikannya pada `expires_at`. Lalu klien melupakan tokennya, juga bila gateway tidak menjawab. Dalam hal itu klien mengatakan bahwa perangkatnya masih bisa dikeluarkan di halaman akun.
 
 ## Panggilan
 
@@ -145,7 +150,7 @@ Taksiran tidak menjanjikan apa pun dan tidak menyisihkan apa pun. `cap_credits` 
 { "run_id": "5e0c1c36-6e0b-4d57-9d0f-7a4b8f0f6a11", "run_token": "…", "expires_at": "2030-01-31T14:32:00Z", "cap_credits": 80 }
 ```
 
-Run berakhir pada `expires_at`, biasanya 30 menit sesudah mulai, entah sudah diselesaikan atau belum. Agent tidak mendapat satu pun dari kedua token: klien memberinya alamat di komputer ini dan sebuah kata buatannya sendiri, lalu mengganti kata itu dengan token run.
+Run berakhir pada `expires_at`, entah sudah diselesaikan atau belum. Gateway yang menentukan lamanya, dan klien hanya berpegang pada field ini. Agent tidak mendapat satu pun dari kedua token: klien memberinya alamat di komputer ini dan sebuah kata buatannya sendiri, lalu mengganti kata itu dengan token run.
 
 ### Panggilan ke model
 
@@ -166,6 +171,25 @@ Run berakhir pada `expires_at`, biasanya 30 menit sesudah mulai, entah sudah dis
 - Bila pembuat model menemukan kesalahan di permintaannya sendiri (400, 413, 422), jawabannya diteruskan. Kegagalan lain di pihaknya, sebelum ia mulai menjawab, menjadi `model_unavailable`. Gateway tidak pernah pindah ke model lain dengan sendirinya. Aliran yang putus tidak punya akhir, sama seperti pada pembuatnya.
 - Sebelum setiap panggilan gateway memeriksa sisa batasnya. Bila tidak cukup untuk panggilan itu, jawabannya `cap_reached`.
 
+**Sisa batasnya.** Bersama setiap jawaban model, gateway mengatakan dua hal, yang sudah menghitung jawaban ini dan semua jawaban lain yang sudah selesai:
+
+| Nama | |
+|---|---|
+| `Bonekit-Credits-Left` | Sisa batasnya, bilangan bulat, dibulatkan ke bawah |
+| `Bonekit-Closing` | `true` bila yang tersisa hanya bagian penutup, selain itu `false` |
+
+Sebuah aliran memuatnya di paling akhir, di belakang kejadian terakhir dari pembuat model, sebagai dua komentar [server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html), yang dilewati setiap pembaca aliran semacam itu. Jawaban yang datang sekaligus memuatnya sebagai header dengan nama yang sama. Aliran yang putus tidak punya keduanya.
+
+```
+data: [DONE]
+
+: Bonekit-Credits-Left: 12
+: Bonekit-Closing: true
+
+```
+
+Selama belum mengatakan `true`, gateway membatasi keluaran sebuah panggilan supaya bagian penutupnya tetap utuh. Sesudahnya, panggilan berikutnya boleh memakai semua yang tersisa. Jadi klien bisa membiarkan agent menutup pekerjaannya dengan satu panggilan lagi: yang sudah ditulisnya tetap ada, dan sebisa mungkin lolos `bonekit check`. Besarnya bagian penutup urusan gateway, yang harus memperhitungkan permintaan berikutnya kira-kira sebesar yang terakhir. Permintaan yang tiba-tiba jauh lebih besar tetap bisa mendapat `cap_reached`. Bagian penutup ada di dalam batasnya: tidak ada potongan yang melebihi batas, juga tidak untuk panggilan ini.
+
 ### `POST /v1/runs/{run_id}/finish`
 
 ```json
@@ -183,6 +207,30 @@ Run berakhir pada `expires_at`, biasanya 30 menit sesudah mulai, entah sudah dis
 `charged_credits` tidak pernah melebihi batas, apa pun laporan pembuat modelnya. Sisa yang disisihkan bebas lagi. Apakah run yang gagal dipotong adalah aturan layanannya: klien menampilkan angkanya, dan tidak mengatakan "tidak ada yang dipotong" sebelum melihat angka nol.
 
 **Run yang tidak pernah diselesaikan** diselesaikan gateway pada `expires_at`, dengan yang sudah terhitung sampai saat itu. Permintaan `finish` sesudahnya mendapat jawaban seperti biasa, dengan `result` = `null`.
+
+### `GET /v1/runs`
+
+Run milik akun ini, dari semua perangkatnya, yang terbaru lebih dulu:
+
+```json
+{
+  "runs": [
+    {
+      "run_id": "5e0c1c36-6e0b-4d57-9d0f-7a4b8f0f6a11",
+      "started_at": "2030-01-31T14:02:00Z",
+      "model": "example-1",
+      "purpose": "new",
+      "state": "done",
+      "charged_credits": 42
+    }
+  ],
+  "next": "…"
+}
+```
+
+`state` adalah `running` (sedang berjalan), `result` yang diberikan kepada `finish`, atau `unfinished` untuk run yang diselesaikan gateway sendiri. `charged_credits` bernilai `null` selama run berjalan. `model` adalah `id` yang dipilih, juga bila sudah tidak ditawarkan. Tidak ada kata-kata orang di daftar ini, karena gateway tidak punya.
+
+Satu halaman memuat run sebanyak yang ditentukan gateway. `next` bernilai `null` di halaman terakhir; selain itu klien mendapat halaman berikutnya dengan `GET /v1/runs?after=<next>`. Isi `next` urusan gateway. Sejauh mana daftarnya ke belakang adalah aturan layanannya.
 
 ## `run_id` yang sama dua kali
 
@@ -215,7 +263,7 @@ Klien berpegang pada `error`. Bila tidak mengenalnya, klien berpegang pada statu
 | `session_expired` | 401 | Token akun terlalu lama tidak dipakai | meminta orangnya masuk |
 | `session_revoked` | 401 | Perangkatnya dikeluarkan | meminta orangnya masuk |
 | `not_enough_credits` | 402 | Batasnya lebih besar daripada yang tersedia. Dengan `needed` dan `available` | menampilkan kedua angka, dan agent milik sendiri sebagai jalan pertama |
-| `cap_reached` | 402 | Sisa batasnya tidak cukup untuk panggilan ini. Dengan `cap_credits` | menghentikan agent dan menyelesaikan run. Filenya tetap ada |
+| `cap_reached` | 402 | Sisa batasnya, termasuk bagian penutup, tidak cukup untuk panggilan ini. Dengan `cap_credits` | menghentikan agent dan menyelesaikan run. Filenya tetap ada |
 | `account_paused` | 403 | Akunnya sedang tidak boleh memulai apa pun | mengatakannya |
 | `not_found` | 404 | Alamatnya tidak ada | |
 | `unknown_run` | 404 | Akun ini tidak punya run itu | melupakan run itu |
@@ -228,7 +276,7 @@ Klien berpegang pada `error`. Bila tidak mengenalnya, klien berpegang pada statu
 | `model_unavailable` | 502 | Pembuat modelnya tidak menjawab | menawarkan mencoba lagi, atau model lain dengan harganya. Tidak pernah menggantinya sendiri |
 | `service_off` | 503 | Layanannya dimatikan | mengatakannya |
 
-Akun yang dihentikan sementara, atau layanan yang dimatikan, menolak `POST /v1/estimate`, run baru, dan panggilan ke model. `GET /v1/account` dan `finish` tetap bekerja, begitu juga meminta lagi run yang sudah mulai.
+Akun yang dihentikan sementara, atau layanan yang dimatikan, menolak `POST /v1/estimate`, run baru, dan panggilan ke model. `GET /v1/account`, `GET /v1/runs`, `finish`, dan keluar tetap bekerja, begitu juga meminta lagi run yang sudah mulai.
 
 Bila tidak ada jawaban sama sekali, atau jawabannya berstatus 500 ke atas tanpa header itu, gateway tidak terjangkau. Klien mengatakannya, dan bahwa editor serta agent milik sendiri bekerja seperti biasa.
 
@@ -241,7 +289,9 @@ Bila tidak ada jawaban sama sekali, atau jawabannya berstatus 500 ke atas tanpa 
 | Kira-kira biayanya, dan tidak pernah lebih dari berapa | `POST /v1/estimate` |
 | Ke mana kata-katanya pergi | `data_goes_to` |
 | Kredit kurang | `not_enough_credits`, atau `cap_credits` di atas `available` sebelum mulai |
+| Batasnya hampir tercapai | `Bonekit-Closing` |
 | Selesai, dengan biaya dan sisanya | Jawaban `finish` |
+| Run yang lalu dan biayanya | `GET /v1/runs` |
 | Run-nya gagal | Pengetahuannya sendiri, dan `charged_credits` |
 | Pembuat model tidak menjawab | `model_unavailable` |
 | Gateway tidak menjawab | Tidak ada jawaban |
@@ -250,7 +300,7 @@ Bila tidak ada jawaban sama sekali, atau jawabannya berstatus 500 ke atas tanpa 
 
 Ini aturan untuk kedua pihak, juga saat ada yang tidak beres, dan juga untuk log yang hanya dipakai mencari kesalahan.
 
-**Klien boleh mencatat:** waktu, panggilan, status, nama kesalahan, `run_id`, `id` model, `purpose`, `result`, `check`, ukuran, lama, dan kredit. Daftar run yang lalu beserta biayanya disimpan klien dari jawaban `finish`.
+**Klien boleh mencatat:** waktu, panggilan, status, nama kesalahan, `run_id`, `id` model, `purpose`, `result`, `check`, ukuran, lama, dan kredit.
 
 **Klien tidak boleh mencatat:** token jenis apa pun, `device_code`, `user_code`, yang ditulis orangnya, yang dijawab model, gambar, film, isi kedua file, nama karakter, file, dan folder, `signed_in_as`, `device_label`, atau isi kesalahan apa pun dari panggilan ke model.
 
@@ -267,8 +317,6 @@ Ini aturan untuk kedua pihak, juga saat ada yang tidak beres, dan juga untuk log
 ## Yang tidak ada di protokol ini
 
 Membayar, mendaftar, faktur, pengembalian uang, menghapus akun, dan mengeluarkan perangkat lain dilakukan di halaman di browser. Aturan untuk kredit yang berakhir, pengembalian uang, dan run gratis milik layanannya.
-
-Dua hal masih terbuka. Bila batasnya tercapai, agent seharusnya mendapat satu kesempatan untuk menutup pekerjaannya dengan baik; caranya, dan siapa yang membayarnya, belum diputuskan, jadi versi 1 hanya mengatakan `cap_reached`. Dan klien yang keluar hanya bisa melupakan tokennya: tidak ada panggilan yang mengakhirinya.
 
 ## Mencobanya
 

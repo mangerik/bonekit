@@ -13,8 +13,10 @@ const usual = {
 	session: '', // or 'expired', 'revoked'
 	paused: false, off: false, busy: false,
 	maker: '', // or 'down', 'breaks'
-	parallel_runs: 1, run_seconds: 1800, code_seconds: 600, interval: 5, max_bytes: 32e6,
+	parallel_runs: 1, run_seconds: 5400, code_seconds: 600, interval: 5, max_bytes: 32e6,
 	word_ms: 1, // between two words of the maker
+	closing: 0.1, // the part of a cap that is kept for the last call
+	page: 50, // runs in one answer of the list
 };
 let switches = usual;
 
@@ -69,7 +71,7 @@ const offered = (id) => models.find((model) => model.id === id) ?? refuse('model
 function signIn(name, label = null) {
 	if (!accounts.has(name)) accounts.set(name, { name, credits: 1000 });
 	const token = secret();
-	sessions.set(token, { account: accounts.get(name), label });
+	sessions.set(token, { account: accounts.get(name), label, revoked: false });
 	return token;
 }
 
@@ -77,6 +79,7 @@ function signIn(name, label = null) {
 function session(known, request) {
 	const found = known.get(/^Bearer (\S+)$/i.exec(request.headers.authorization)?.[1]) ?? refuse('invalid_token');
 	need(!switches.session, `session_${switches.session}`);
+	need(!(found.device ?? found).revoked, 'session_revoked');
 	return found;
 }
 
@@ -88,6 +91,11 @@ const end = (run, result) => run.ending ??= (async () => {
 	run.account.credits -= charged;
 	run.settled = { run_id: run.id, result, charged_credits: charged };
 })();
+
+const left = (run) => run.cap_credits * 1e6 - run.used;
+// Whether a request of this size still gets a word without the part that is kept for the last call.
+const beforeClosing = (run, asked) => left(run) - run.cap_credits * 1e6 * switches.closing - asked * run.model.prices.input;
+const closing = (run, asked) => beforeClosing(run, asked) < run.model.prices.output;
 
 const calls = {
 	'POST /v1/device/code'({ form, address }) {
@@ -108,6 +116,10 @@ const calls = {
 		codes.delete(form.get('device_code'));
 		return { access_token: signIn(code.account, code.label), token_type: 'Bearer' };
 	},
+	'POST /v1/device/revoke'({ request }) {
+		session(sessions, request).revoked = true;
+		return {};
+	},
 	'GET /v1/account'({ request }) {
 		const { account, label } = session(sessions, request);
 		return { signed_in_as: `${account.name[0]}…@example.com`, device_label: label, credits: credits(account), plan: null, models };
@@ -120,7 +132,7 @@ const calls = {
 		return { low_credits: about / 2, high_credits: about * 1.5, cap_credits: about * 2 };
 	},
 	'POST /v1/runs'({ request, body, note }) {
-		const { account } = session(sessions, request);
+		const device = session(sessions, request), { account } = device;
 		const { run_id: id, model, purpose, cap_credits } = body;
 		need(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id) && ['new', 'change'].includes(purpose) && whole(cap_credits) && cap_credits > 0);
 		note.run = id;
@@ -133,13 +145,26 @@ const calls = {
 			const chosen = offered(model), { available } = credits(account);
 			need(cap_credits <= available, 'not_enough_credits', { needed: cap_credits, available });
 			need(openRuns(account).length < switches.parallel_runs, 'too_many_runs');
-			run = { id, account, model: chosen, purpose, cap_credits, token: secret(), used: 0, calls: [], expires_at: new Date(Date.now() + switches.run_seconds * 1000).toISOString() };
+			run = { id, account, device, model: chosen, purpose, cap_credits, token: secret(), used: 0, calls: [], started_at: new Date().toISOString(), expires_at: new Date(Date.now() + switches.run_seconds * 1000).toISOString() };
 			run.timer = setTimeout(() => end(run, null), switches.run_seconds * 1000);
 			runs.set(id, run);
 			runTokens.set(run.token, run);
 		}
 		note.model = run.model.id;
 		return { run_id: id, run_token: run.token, expires_at: run.expires_at, cap_credits };
+	},
+	'GET /v1/runs'({ request, query }) {
+		const { account } = session(sessions, request), after = query.get('after');
+		const all = [...runs.values()].filter((run) => run.account === account).reverse();
+		const from = after === null ? 0 : all.findIndex((run) => run.id === after) + 1;
+		need(after === null || from);
+		const page = all.slice(from, from + switches.page);
+		return {
+			runs: page.map(({ id, started_at, model, purpose, settled }) => ({
+				run_id: id, started_at, model: model.id, purpose, state: settled ? settled.result ?? 'unfinished' : 'running', charged_credits: settled?.charged_credits ?? null,
+			})),
+			next: from + page.length < all.length ? page.at(-1).id : null,
+		};
 	},
 	async 'POST /v1/runs/{id}/finish'({ request, body, id, note }) {
 		const { account } = session(sessions, request);
@@ -159,7 +184,7 @@ const calls = {
 		note.model = run.model.id;
 		need(Array.isArray(body.messages) && body.stream === true);
 		const { input, output } = run.model.prices, asked = Math.ceil(size / 4);
-		const words = Math.floor((run.cap_credits * 1e6 - run.used - asked * input) / output);
+		const words = Math.floor((closing(run, asked) ? left(run) - asked * input : beforeClosing(run, asked)) / output);
 		need(words > 0, 'cap_reached', { cap_credits: run.cap_credits });
 		need(switches.maker !== 'down', 'model_unavailable');
 		const call = (async () => {
@@ -174,8 +199,8 @@ const calls = {
 			}
 			say({ choices: [{ index: 0, delta: {}, finish_reason: said.length < answer.length ? 'length' : 'stop' }] });
 			say({ choices: [], usage: { prompt_tokens: asked, completion_tokens: said.length, total_tokens: asked + said.length } });
-			response.end('data: [DONE]\n\n');
 			run.used += asked * input + said.length * output;
+			response.end(`data: [DONE]\n\n: Bonekit-Credits-Left: ${Math.max(0, Math.floor(left(run) / 1e6))}\n: Bonekit-Closing: ${closing(run, asked)}\n\n`);
 			Object.assign(note, { input: asked, output: said.length });
 		})();
 		run.calls.push(call);
@@ -211,14 +236,15 @@ const server = createServer(async (request, response) => {
 	const began = Date.now(), note = {};
 	const reply = (status, body, headers) => response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers }).end(JSON.stringify(body));
 	// Only names that this program knows get into the log, never the address as it was asked for.
-	const [, id] = /^\/v1\/runs\/([0-9a-f-]{36})\/finish$/.exec(request.url) ?? [];
-	const order = `${request.method} ${id ? '/v1/runs/{id}/finish' : request.url}`;
+	const [path, words] = request.url.split('?'), query = new URLSearchParams(words);
+	const [, id] = /^\/v1\/runs\/([0-9a-f-]{36})\/finish$/.exec(path) ?? [];
+	const order = `${request.method} ${id ? '/v1/runs/{id}/finish' : path}`;
 	const known = Object.hasOwn(calls, order);
 	try {
 		const sent = await read(request);
 		need(known, 'not_found');
 		need(!switches.busy || order.includes('/fake/'), 'too_many_requests');
-		const said = await calls[order]({ ...sent, request, response, note, id, address: `http://127.0.0.1:${server.address().port}` });
+		const said = await calls[order]({ ...sent, request, response, note, id, query, address: `http://127.0.0.1:${server.address().port}` });
 		if (said) reply(200, said);
 	} catch (error) {
 		// The words of any other error may quote the request, so only its kind is told.
