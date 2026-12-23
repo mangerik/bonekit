@@ -30,7 +30,7 @@ Editor dan program `bonekit` tidak membuka jaringan. Kliennya adalah program ter
 - **Alamat.** Klien mengambil alamat gateway dari pengaturannya. Path di bawah ditambahkan di belakangnya. Halaman layanan, misalnya untuk membeli kredit, juga dari pengaturan: protokol tidak membawanya.
 - **HTTPS.** Klien harus memakainya dan memeriksa sertifikatnya, kecuali ke alamat di komputer yang sama. Klien tidak boleh mengikuti pengalihan (redirect), karena tokennya akan ikut terkirim.
 - **Versi.** Ada di path: `/v1/`. Di dalam satu versi, gateway boleh menambah field, jenis, dan kesalahan, dan klien harus melewati yang tidak dikenalnya. Perubahan lain berarti versi baru. Gateway yang tidak mengenal sebuah versi menjawab `404`.
-- **Bentuk.** Permintaan dan jawaban berupa JSON dalam UTF-8, kecuali saat [masuk](#masuk), yang mengirim formulir, dan [panggilan ke model](#panggilan-ke-model). Waktu ditulis seperti `2030-01-31T14:02:00Z`, dalam UTC.
+- **Bentuk.** Permintaan dan jawaban berupa JSON dalam UTF-8, kecuali saat [masuk](#masuk), yang mengirim formulir, dan [panggilan ke model](#panggilan-ke-model). Waktu ditulis seperti `2030-01-31T14:02:00Z`, dalam UTC. Detiknya boleh berpecahan, seperti `14:02:00.511Z`; klien membaca keduanya.
 - **Token** ditaruh di header `Authorization: Bearer <token>`, tidak pernah di alamat. Gateway menerima token akun di mana-mana kecuali untuk panggilan ke model, dan di sana hanya token run. Jawaban yang memuat token menyertakan `Cache-Control: no-store`.
 
 | Panggilan | Token | Untuk |
@@ -54,7 +54,7 @@ Alur perangkat dari [RFC 8628](https://www.rfc-editor.org/rfc/rfc8628). Klien ti
 | Field | |
 |---|---|
 | `client_id` | Nama program kliennya. Tidak membuktikan apa pun |
-| `device_label` | Boleh tidak ada. Yang akan dilihat orang di daftar perangkatnya. Klien harus menampilkannya sebelum dikirim, karena nama komputer sering memuat nama orang |
+| `device_label` | Boleh tidak ada, paling panjang 100 karakter. Yang lebih panjang mendapat `bad_request`, dan yang kosong dianggap tidak ada. Yang akan dilihat orang di daftar perangkatnya. Klien harus menampilkannya sebelum dikirim, karena nama komputer sering memuat nama orang |
 
 Jawabannya memuat `device_code`, `user_code`, `verification_uri`, `expires_in`, dan `interval`, dua yang terakhir dalam detik, dan boleh memuat `verification_uri_complete`. Nilai yang biasa adalah 600 dan 5.
 
@@ -113,7 +113,7 @@ Jawabannya memuat `device_code`, `user_code`, `verification_uri`, `expires_in`, 
 | Field | |
 |---|---|
 | `signed_in_as` | Hanya untuk layar. Gateway yang memendekkannya |
-| `device_label` | Seperti yang dikirim saat masuk, atau `null` |
+| `device_label` | Seperti yang dikirim saat masuk, atau `null` bila tidak ada |
 | `credits.available` | Yang bisa disisihkan oleh run baru. Tidak pernah di bawah nol |
 | `credits.held` | Disisihkan untuk run yang belum diselesaikan |
 | `credits.lots` | Asal kreditnya, menurut urutan pemakaiannya. Jumlahnya `available` + `held`. `kind` adalah `plan` (dari paket), `bought` (dibeli), atau `given` (diberi). `expires_at` bernilai `null` bila gateway tidak menyebut akhirnya. Apakah dan kapan kredit berakhir adalah aturan layanannya, bukan protokol ini |

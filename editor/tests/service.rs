@@ -107,12 +107,24 @@ impl Place {
 
     /// As it is after somebody has signed in, with these credits.
     fn sign_in(&self, credits: u64) {
-        let said = order(
-            "account",
-            json!({ "account": self.account(), "credits": credits }),
-        );
+        self.signs_in(json!({ "credits": credits }));
+    }
+
+    /// The same with everything that the fake gateway can set.
+    fn signs_in(&self, mut what: Value) {
+        what["account"] = self.account().into();
+        let said = order("account", what);
         let token = json!({ "gateway": gateway(), "token": said["token"] }).to_string();
         std::fs::write(self.settings().join("token.json"), token).unwrap();
+    }
+
+    /// A run of the past.
+    fn ran(&self, hours: u64, model: &str, purpose: &str, result: &str, cost: u64) {
+        let run = json!({
+            "account": self.account(), "model": model, "purpose": purpose, "result": result,
+            "charged_credits": cost, "hours_ago": hours,
+        });
+        order("run", run);
     }
 
     fn window(&self, path: &Path, names: &[&str]) -> Window {
@@ -185,6 +197,19 @@ fn words(window: &Window, begin: &str) -> String {
         .harness
         .query_all_by(|n| text(n).is_some_and(|l| l.starts_with(begin)));
     text(&all.next().unwrap().accesskit_node()).unwrap()
+}
+
+/// What the past runs in the settings have cost, from the top down.
+fn costs(window: &Window) -> Vec<u64> {
+    let cost = |n: &egui_kittest::kittest::AccessKitNode| {
+        let said = n.label().or(n.value())?;
+        said.strip_suffix(" credits")?.parse::<u64>().ok()
+    };
+    let all = window.harness.query_all_by(|n| cost(n).is_some());
+    let place = |n: egui_kittest::Node| (n.rect().top() as i32, cost(&n.accesskit_node()).unwrap());
+    let mut all: Vec<_> = all.map(place).collect();
+    all.sort_by_key(|(top, _)| *top);
+    all.into_iter().map(|(_, cost)| cost).collect()
 }
 
 /// The code of a sign-in, such as 1A2B-3C4D.
@@ -620,34 +645,22 @@ fn has_its_page_in_the_settings() {
     show(&mut window, "settings-no-runs");
     drop(window);
 
-    // Somebody with a plan, credits of their own and runs behind them.
-    place.sign_in(1240);
-    let account = json!({
-        "credits": { "available": 1240, "held": 0, "lots": [
-            { "kind": "plan", "credits": 240, "expires_at": "2030-01-31T00:00:00Z" },
-            { "kind": "bought", "credits": 1000, "expires_at": null },
-        ] },
-        "plan": { "name": "Example plan", "ends_at": "2030-01-31T00:00:00Z", "renews": true },
-    });
-    order("switch", json!({ "account": account, "page": 6 }));
-    for (i, (size, purpose, result, cost)) in [
-        ("large", "new", "done", 96),
-        ("small", "change", "done", 9),
-        ("small", "change", "failed", 0),
-        ("small", "change", "done", 14),
-        ("small", "change", "stopped", 3),
-        ("large", "change", "done", 31),
-        ("small", "new", "done", 52),
-        ("small", "change", "done", 11),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let run = json!({
-            "account": place.account(), "model": format!("fake-{size}"), "purpose": purpose, "result": result,
-            "charged_credits": cost, "hours_ago": (7 - i) * 9 + 2,
-        });
-        order("run", run);
+    // Somebody with a plan, credits of their own and runs behind them, which the gateway did not learn of in their order.
+    place.signs_in(json!({ "credits": 1000, "plan": {
+        "name": "Example plan", "ends_at": "2030-01-31T00:00:00Z", "renews": true, "credits": 240,
+    } }));
+    order("switch", json!({ "page": 6 }));
+    for (hours, size, purpose, result, cost) in [
+        (20, "large", "change", "done", 31),
+        (65, "large", "new", "done", 96),
+        (2, "small", "change", "done", 11),
+        (29, "small", "change", "stopped", 3),
+        (56, "small", "change", "done", 9),
+        (11, "small", "new", "done", 52),
+        (47, "small", "change", "failed", 0),
+        (38, "small", "change", "done", 14),
+    ] {
+        place.ran(hours, &format!("fake-{size}"), purpose, result, cost);
     }
     let mut window = open(LARGE);
     wait_for(&mut window, "Earlier runs");
@@ -656,6 +669,7 @@ fn has_its_page_in_the_settings() {
         "From the plan: 240 credits, until 31 January 2030",
     );
     show(&mut window, "settings-signed-in");
+    assert_eq!(costs(&window), [11, 52, 31, 3, 14, 0]);
     drop(window);
     let mut window = open(bonekit_editor::LEAST);
     wait_for(&mut window, "b…@example.com");
@@ -667,6 +681,7 @@ fn has_its_page_in_the_settings() {
     window.press("Show more");
     wait_for(&mut window, "96 credits");
     assert!(!said(&window, "Earlier runs"));
+    assert_eq!(costs(&window), [11, 52, 31, 3, 14, 0, 9, 96]);
     show(&mut window, "settings-all-runs");
 
     // The account itself answers in both, so only an estimate can know.
@@ -709,4 +724,44 @@ fn has_its_page_in_the_settings() {
     let mut window = open(LARGE);
     wait_for(&mut window, "Bonekit's server does not answer");
     show(&mut window, "settings-unreachable");
+}
+
+/// A gateway may say more than the fake one usually does: other forms of calls, more about a model, all kinds of credits,
+/// and a least charge.
+#[test]
+#[ignore = "needs bonekit-ai and the fake gateway"]
+fn shows_what_other_gateways_say() {
+    let place = Place::new("ai-others");
+    order("switch", json!({ "all_forms": true }));
+    drop(place.ready(&OWN, None));
+    place.signs_in(json!({ "credits": 1000, "given": 25, "plan": {
+        "name": "Example plan", "ends_at": "2030-01-31T00:00:00.511Z", "renews": false, "credits": 240,
+    } }));
+    place.ran(3, "fake-other-2", "new", "done", 72);
+    place.ran(1, "fake-other-1", "change", "done", 5);
+    let mut window = place.window(&place.folder, &OWN);
+    place.answered(&mut window);
+    window.press("Agent: Claude Code");
+    for name in ["Fake small", "Fake large", "Fake other 1", "Fake other 2"] {
+        window.harness.get_by_label(name);
+    }
+    show(&mut window, "list-of-other-models");
+    window.press("Fake other 1");
+    wait_for(&mut window, COST);
+    window.command(Modifiers::COMMAND, Key::Comma);
+    window.press("Bonekit AI");
+    for text in [
+        "Left: 1,265 credits",
+        "From the plan: 240 credits, until 31 January 2030",
+        "Given: 25 credits",
+        "Bought: 1,000 credits",
+        "Plan: Example plan, until 31 January 2030",
+        "Fake other 1. A change, 1 h ago",
+        "Fake other 2. A new character, 3 h ago",
+        "Fake other 1. About 40 credits for a new character, 10 for a change.",
+    ] {
+        wait_for(&mut window, text);
+    }
+    assert_eq!(costs(&window), [5, 72]);
+    show(&mut window, "settings-other-models");
 }

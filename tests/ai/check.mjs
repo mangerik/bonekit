@@ -152,6 +152,17 @@ test('a second sign-in ends the first', async () => {
 	assert.equal(await available(), 1000);
 });
 
+test('the name of a device is short enough for the gateway, or left out', async () => {
+	for (const [label, kept] of [['ä'.repeat(150), 'ä'.repeat(100)], ['  ', null]]) {
+		sent = [];
+		const running = start('sign-in', '--label', label), { user_code } = await running.next();
+		assert.equal(new URLSearchParams(sent[0].body).get('device_label'), kept);
+		await order('approve', { user_code, account: 'named' });
+		assert.equal((await running.next()).event, 'signed_in');
+		assert.equal((await once('account', 'account')).device_label, kept);
+	}
+});
+
 test('a person says no, or the code gets too old', async () => {
 	const running = start('sign-in');
 	const { user_code, verification_uri } = await running.next();

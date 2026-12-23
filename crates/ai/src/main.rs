@@ -47,6 +47,9 @@ keeps settings, or in the folder BONEKIT_AI_SETTINGS. In that one the token is k
 no browser is opened, for tests.
 `agent_from` beside it names another https address for the files of the agent, whose checksums stay the same.";
 
+/// How many characters of the name of a device the protocol allows.
+const LABEL: usize = 100;
+
 /// One line for the program that has started this one.
 fn say(event: &str, mut what: Value) {
     what["event"] = event.into();
@@ -129,7 +132,9 @@ fn signed_in() -> Result<(Store, Gateway, String), Value> {
 fn sign_in(label: Option<&str>) -> Result<(), Value> {
     let (store, gateway) = open()?;
     let mut fields = vec![("client_id", "bonekit-ai")];
-    fields.extend(label.map(|l| ("device_label", l)));
+    let label: Option<String> = label.map(|l| l.trim().chars().take(LABEL).collect());
+    let label = label.filter(|l| !l.is_empty());
+    fields.extend(label.as_deref().map(|l| ("device_label", l)));
     let code = gateway.post("/v1/device/code", None, Sent::Form(&fields))?;
     let text = |name: &str| code[name].as_str();
     let (Some(device_code), Some(user_code), Some(page)) = (

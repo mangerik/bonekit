@@ -30,7 +30,7 @@ The editor and the program `bonekit` open no network. The client is a program of
 - **Address.** The client takes the address of the gateway from its settings. The paths below are added to it. The pages of the service, for example the one to buy credits, are settings too: the protocol does not carry them.
 - **HTTPS.** The client must use it and check the certificate, except to an address on the same computer. It must not follow a redirect, because its token would go along.
 - **Version.** It is in the path: `/v1/`. Within a version a gateway may add fields, kinds and errors, and a client must pass over what it does not know. Anything else is a new version. A gateway that does not speak a version answers `404`.
-- **Form.** Requests and answers are JSON in UTF-8, except [signing in](#signing-in), which sends a form, and the [calls to a model](#calls-to-a-model). Times are texts like `2030-01-31T14:02:00Z`, in UTC.
+- **Form.** Requests and answers are JSON in UTF-8, except [signing in](#signing-in), which sends a form, and the [calls to a model](#calls-to-a-model). Times are texts like `2030-01-31T14:02:00Z`, in UTC. The seconds may have a fraction, as in `14:02:00.511Z`; the client reads both.
 - **Tokens** go into the header `Authorization: Bearer <token>`, never into an address. A gateway takes the account token everywhere except for calls to a model, and there only the run token. An answer with a token says `Cache-Control: no-store`.
 
 | Call | Token | For |
@@ -54,7 +54,7 @@ The device flow of [RFC 8628](https://www.rfc-editor.org/rfc/rfc8628). The clien
 | Field | |
 |---|---|
 | `client_id` | The name of the client program. It proves nothing |
-| `device_label` | Optional. What the person will see in the list of their devices. The client must show it before it is sent, because the name of a computer often contains the name of a person |
+| `device_label` | Optional, at most 100 characters. A longer one is a `bad_request`, and an empty one counts as none. What the person will see in the list of their devices. The client must show it before it is sent, because the name of a computer often contains the name of a person |
 
 The answer has `device_code`, `user_code`, `verification_uri`, `expires_in` and `interval`, both in seconds, and may have `verification_uri_complete`. The usual values are 600 and 5.
 
@@ -113,7 +113,7 @@ The answer has `device_code`, `user_code`, `verification_uri`, `expires_in` and 
 | Field | |
 |---|---|
 | `signed_in_as` | For the screen only. The gateway shortens it |
-| `device_label` | As sent when signing in, or `null` |
+| `device_label` | As sent when signing in, or `null` without one |
 | `credits.available` | What a new run can set aside. Never below zero |
 | `credits.held` | Set aside for runs that are not settled |
 | `credits.lots` | Where the credits come from, in the order in which they are used. Together they are `available` + `held`. `kind` is `plan`, `bought` or `given`. `expires_at` is `null` if the gateway names no end. Whether and when credits end is a rule of the service, not of this protocol |

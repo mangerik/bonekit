@@ -3,8 +3,10 @@
 // streamed.
 //   node tests/gateway/fake.mjs [port]        prints its address, then one line for each request
 // Orders that only this gateway knows, all POST with JSON:
-//   /fake/account {"account", "credits"}      sets the credits of an account and gives {"token"} of a new device
-//   /fake/run     {"account", "model", "purpose", "result", "charged_credits", "hours_ago"}   adds a run of the past
+//   /fake/account {"account", "credits"}      sets the credits of an account and gives {"token"} of a new device. "given" are
+//                                             more of them, and so are the "credits" of a "plan" {"name", "ends_at", "renews"}
+//   /fake/run     {"account", "model", "purpose", "result", "charged_credits", "hours_ago"}   adds a run of the
+//                                             past, its time without milliseconds
 //   /fake/approve {"user_code", "account"}    says yes to a sign-in, as the page in the browser does; /fake/deny says no
 //   /fake/switch  {...}                       changes what is in `usual` below; {} goes back to it
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -19,7 +21,7 @@ const usual = {
 	word_ms: 1, // between two words of the maker
 	closing: 0.1, // the part of a cap that is kept for the last call
 	page: 50, // runs in one answer of the list
-	account: {}, // instead of what the answer about an account says otherwise, such as a plan
+	all_forms: false, // offers a model of each form. This one only names the others, and does not speak them
 	tools: [], // [{"name", "arguments"}]: the maker calls these, one in each answer, before it says its words
 };
 let switches = usual;
@@ -56,11 +58,15 @@ const need = (ok, code = 'bad_request', more) => { if (!ok) refuse(code, more); 
 const whole = (n) => Number.isSafeInteger(n) && n >= 0;
 
 // Prices are credits for a million tokens, so tokens times price are millionths of a credit.
-const models = ['small', 'large'].map((size, i) => ({
+const usualModels = ['small', 'large'].map((size, i) => ({
 	id: `fake-${size}`, name: `Fake ${size}`, api: 'openai-chat', data_goes_to: ['Nobody'],
 	about_credits: { new: 40 * (i + 1), change: 10 * (i + 1) },
 	prices: { input: 10000 * (i + 1), cache_write: 10000 * (i + 1), cache_read: 1000 * (i + 1), output: 500000 * (i + 1) },
 }));
+const others = ['anthropic-messages', 'google-generate-content'].map((api, i) => ({
+	...usualModels[i], id: `fake-other-${i + 1}`, name: `Fake other ${i + 1}`, api, detail: 'A model that says more about itself than its name',
+}));
+const models = () => (switches.all_forms ? [...usualModels, ...others] : usualModels);
 const answer = 'The maker of this model does not exist, so it always says these same words, and it counts each of them as one token.'.split(' ');
 
 const accounts = new Map(), sessions = new Map(), codes = new Map(), runs = new Map(), runTokens = new Map();
@@ -68,12 +74,14 @@ const secret = () => randomBytes(24).toString('base64url');
 const openRuns = (account) => [...runs.values()].filter((run) => run.account === account && !run.settled);
 const credits = (account) => {
 	const held = openRuns(account).reduce((sum, run) => sum + run.cap_credits, 0);
-	return { available: account.credits - held, held, lots: account.credits ? [{ kind: 'bought', credits: account.credits, expires_at: null }] : [] };
+	const lots = Object.entries(account.lots).filter(([, credits]) => credits);
+	return { available: total(account) - held, held, lots: lots.map(([kind, credits]) => ({ kind, credits, expires_at: kind === 'plan' ? account.plan.ends_at : null })) };
 };
-const offered = (id) => models.find((model) => model.id === id) ?? refuse('model_not_offered');
+const total = ({ lots }) => Object.values(lots).reduce((sum, n) => sum + n);
+const offered = (id) => models().find((model) => model.id === id) ?? refuse('model_not_offered');
 
 function signIn(name, label = null) {
-	if (!accounts.has(name)) accounts.set(name, { name, credits: 1000 });
+	if (!accounts.has(name)) accounts.set(name, { name, plan: null, lots: { plan: 0, given: 0, bought: 1000 } });
 	const token = secret();
 	sessions.set(token, { account: accounts.get(name), label, revoked: false });
 	return token;
@@ -92,7 +100,12 @@ const end = (run, result) => run.ending ??= (async () => {
 	clearTimeout(run.timer);
 	await Promise.all(run.calls);
 	const charged = Math.min(run.cap_credits, Math.ceil(run.used / 1e6));
-	run.account.credits -= charged;
+	let rest = charged;
+	for (const [kind, credits] of Object.entries(run.account.lots)) {
+		const taken = Math.min(rest, credits);
+		run.account.lots[kind] -= taken;
+		rest -= taken;
+	}
 	run.settled = { run_id: run.id, result, charged_credits: charged };
 })();
 
@@ -103,9 +116,9 @@ const closing = (run, asked) => beforeClosing(run, asked) < run.model.prices.out
 
 const calls = {
 	'POST /v1/device/code'({ form, address }) {
-		need(form.get('client_id'));
+		need(form.get('client_id') && [...form.get('device_label') ?? ''].length <= 100);
 		const device_code = secret(), user_code = randomBytes(4).toString('hex').toUpperCase().replace(/^.{4}/, '$&-');
-		codes.set(device_code, { user_code, label: form.get('device_label'), ends: Date.now() + switches.code_seconds * 1000 });
+		codes.set(device_code, { user_code, label: form.get('device_label') || null, ends: Date.now() + switches.code_seconds * 1000 });
 		return { device_code, user_code, verification_uri: `${address}/activate`, expires_in: switches.code_seconds, interval: switches.interval };
 	},
 	'POST /v1/device/token'({ form }) {
@@ -126,7 +139,7 @@ const calls = {
 	},
 	'GET /v1/account'({ request }) {
 		const { account, label } = session(sessions, request);
-		return { signed_in_as: `${account.name[0]}…@example.com`, device_label: label, credits: credits(account), plan: null, models, ...switches.account };
+		return { signed_in_as: `${account.name[0]}…@example.com`, device_label: label, credits: credits(account), plan: account.plan, models: models() };
 	},
 	'POST /v1/estimate'({ request, body }) {
 		session(sessions, request);
@@ -138,7 +151,7 @@ const calls = {
 	'POST /v1/runs'({ request, body, note }) {
 		const device = session(sessions, request), { account } = device;
 		const { run_id: id, model, purpose, cap_credits } = body;
-		need(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id) && ['new', 'change'].includes(purpose) && whole(cap_credits) && cap_credits > 0);
+		need(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id) && ['new', 'change'].includes(purpose) && whole(cap_credits) && cap_credits > 0);
 		note.run = id;
 		let run = runs.get(id);
 		if (run) {
@@ -159,7 +172,7 @@ const calls = {
 	},
 	'GET /v1/runs'({ request, query }) {
 		const { account } = session(sessions, request), after = query.get('after');
-		const all = [...runs.values()].filter((run) => run.account === account).reverse();
+		const all = [...runs.values()].filter((run) => run.account === account).reverse().sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
 		const from = after === null ? 0 : all.findIndex((run) => run.id === after) + 1;
 		need(after === null || from);
 		const page = all.slice(from, from + switches.page);
@@ -185,6 +198,7 @@ const calls = {
 		need(!run.ending, 'run_finished');
 		usable();
 		need(body.model === run.model.id, 'model_not_offered');
+		need(run.model.api === 'openai-chat');
 		note.model = run.model.id;
 		need(Array.isArray(body.messages) && body.stream === true);
 		const { input, output } = run.model.prices, asked = Math.ceil(size / 4);
@@ -212,15 +226,17 @@ const calls = {
 		run.calls.push(call);
 		return call;
 	},
-	'POST /fake/account'({ body }) {
-		need(body.account && whole(body.credits));
-		const token = signIn(body.account);
-		accounts.get(body.account).credits = body.credits;
+	'POST /fake/account'({ body: { account, credits, given = 0, plan } }) {
+		const { credits: monthly = 0, ...about } = plan ?? {};
+		need(account && [credits, given, monthly].every(whole));
+		const token = signIn(account);
+		// In the order in which they are used.
+		Object.assign(accounts.get(account), { plan: plan ? about : null, lots: { plan: monthly, given, bought: credits } });
 		return { token };
 	},
 	'POST /fake/run'({ body: { account, model, purpose, result, charged_credits, hours_ago } }) {
 		const id = randomUUID();
-		runs.set(id, { id, account: accounts.get(account), model: offered(model), purpose, started_at: new Date(Date.now() - hours_ago * 36e5).toISOString(), ending: true, settled: { result, charged_credits } });
+		runs.set(id, { id, account: accounts.get(account), model: offered(model), purpose, started_at: new Date(Date.now() - hours_ago * 36e5).toISOString().replace(/\.\d+/, ''), ending: true, settled: { result, charged_credits } });
 		return {};
 	},
 	'POST /fake/approve': ({ body }) => { waiting(body).account = body.account; return {}; },

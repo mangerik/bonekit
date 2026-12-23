@@ -389,13 +389,12 @@ mod tests {
 
     #[test]
     fn reads_the_times_of_the_protocol() {
-        let seconds = |text| {
+        let seconds = |text: &str| {
             let since = moment(text)?.duration_since(SystemTime::UNIX_EPOCH);
             Some(since.ok()?.as_secs())
         };
         assert_eq!(seconds("1970-01-01T00:00:00Z"), Some(0));
         assert_eq!(seconds("2000-02-29T12:00:01Z"), Some(951_825_601));
-        assert_eq!(seconds("2030-01-31T14:02:00.123Z"), Some(1_896_098_520));
         for wrong in [
             "",
             "soon",
@@ -405,7 +404,16 @@ mod tests {
         ] {
             assert_eq!(seconds(wrong), None, "{wrong}");
         }
-        assert_eq!(day("2030-01-31T14:02:00Z").unwrap(), "31 January 2030");
+        // Some gateways write the milliseconds, and others do not.
+        for end in ["Z", ".511Z"] {
+            let at = |text: &str| format!("{text}{end}");
+            assert_eq!(seconds(&at("2030-01-31T14:02:00")), Some(1_896_098_520));
+            assert_eq!(day(&at("2030-01-31T14:02:00")).unwrap(), "31 January 2030");
+            let run = json!({ "purpose": "new", "started_at": at("2020-01-31T14:02:00"), "charged_credits": 5 });
+            let [about, cost] = about_run(&run);
+            assert!(about.ends_with(" days ago"), "{about}");
+            assert_eq!(cost, "5 credits");
+        }
     }
 
     #[test]

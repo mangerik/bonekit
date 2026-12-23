@@ -80,6 +80,7 @@ test('a sign-in begins, and waits for the person', async () => {
 	count(code.interval);
 	await refused('authorization_pending', 400, ...poll(code.device_code));
 	await refused('invalid_grant', 400, ...poll('nonsense'));
+	await refused('bad_request', 400, 'POST', '/v1/device/code', form({ client_id: 'bonekit-check', device_label: 'ä'.repeat(101) }), null);
 });
 
 test('without a token that it knows nothing is told', async () => {
@@ -177,6 +178,7 @@ test('a run above the balance does not begin', async () => {
 	const said = await refused('not_enough_credits', 402, 'POST', '/v1/runs', newRun(has + 1));
 	assert.deepEqual([said.needed, said.available], [has + 1, has]);
 	assert.equal(await available(), has);
+	await refused('bad_request', 400, 'POST', '/v1/runs', { ...newRun(1), run_id: '5e0c1c36-6e0b-1d57-9d0f-7a4b8f0f6a11' });
 	for (const cap of [0, -5, 1.5, '7']) await refused('bad_request', 400, 'POST', '/v1/runs', newRun(cap));
 });
 
@@ -232,6 +234,30 @@ test('the list of runs has the own ones, with numbers only', async () => {
 		assert.ok(Date.parse(run.started_at) <= Date.now() + 60000);
 	}
 	await refused('bad_request', 400, 'GET', `/v1/runs?after=${encodeURIComponent(marker)}`);
+});
+
+test('the list of runs begins with the newest, in whatever order they were written down', fakeOnly, async () => {
+	const account = randomUUID();
+	({ token } = await order('account', { account, credits: 100 }));
+	for (const hours_ago of [1, 50, 3]) await order('run', { account, model: model.id, purpose: 'new', result: 'done', charged_credits: hours_ago, hours_ago });
+	const now = newRun(1);
+	await start(now);
+	await order('switch', { page: 3 });
+	const { runs, next } = await ask('GET', '/v1/runs'), rest = await ask('GET', `/v1/runs?after=${next}`);
+	assert.deepEqual([...runs, ...rest.runs].map((run) => run.charged_credits), [null, 1, 3, 50]);
+	assert.equal(rest.next, null);
+});
+
+test('credits of all kinds are used in the order in which they are listed', fakeOnly, async () => {
+	const ends_at = '2030-01-31T00:00:00Z';
+	({ token } = await order('account', { account: randomUUID(), credits: 100, given: 5, plan: { name: 'Example', ends_at, renews: false, credits: 10 } }));
+	const { plan, credits } = await ask('GET', '/v1/account');
+	assert.deepEqual(plan, { name: 'Example', ends_at, renews: false });
+	assert.deepEqual(credits, { available: 115, held: 0, lots: [{ kind: 'plan', credits: 10, expires_at: ends_at }, { kind: 'given', credits: 5, expires_at: null }, { kind: 'bought', credits: 100, expires_at: null }] });
+	const run = newRun(50), { run_token } = await start(run);
+	await (await call(run_token)).text();
+	const done = await finish(run);
+	assert.deepEqual([done.charged_credits, done.credits.lots.map(({ kind, credits }) => [kind, credits])], [13, [['given', 2], ['bought', 100]]]);
 });
 
 test('a run that nobody finishes is settled', { skip: outside && !process.env.BONEKIT_WAIT && 'takes as long as a run may; BONEKIT_WAIT=1 waits for it' }, async () => {
@@ -308,6 +334,10 @@ test('a person says yes, no, or nothing', fakeOnly, async () => {
 	assert.equal(token_type, 'Bearer');
 	assert.equal((await ask('GET', '/v1/account', undefined, access_token)).device_label, marker);
 	await refused('invalid_grant', 400, ...poll(yes.device_code));
+	const unnamed = await ask('POST', '/v1/device/code', form({ client_id: 'bonekit-check', device_label: '' }), null);
+	await order('approve', { user_code: unnamed.user_code, account: 'signed in' });
+	const { access_token: other } = await ask(...poll(unnamed.device_code));
+	assert.equal((await ask('GET', '/v1/account', undefined, other)).device_label, null);
 	const no = await signIn();
 	await order('deny', { user_code: no.user_code });
 	await refused('access_denied', 400, ...poll(no.device_code));
