@@ -1556,6 +1556,8 @@ fn agents(ui: &mut Ui, r: Rect, two: bool, chat: &Chat, others: &mut bool) -> Op
     let r = match service_high(chat) {
         0.0 => r,
         _ => {
+            // Whoever walks through behind them would show in the gaps as a strip of colour.
+            ui.painter().rect_filled(r, look::CARD, WELL);
             let below = r.with_min_y(r.bottom() - HERE);
             wish = service(ui, below, chat);
             r.with_max_y(below.top() - BETWEEN)

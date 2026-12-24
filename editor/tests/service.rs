@@ -535,6 +535,41 @@ fn guide(window: &mut Window) {
     assert_eq!(window.harness.state().welcome_step(), Some(3));
 }
 
+/// Until somebody walks through behind the two cards of the third step. Nothing of it shows between them.
+fn walks_behind(window: &mut Window, offer: &str) {
+    // From where all of them stand side by side.
+    window.key(Key::ArrowLeft);
+    window.key(Key::ArrowLeft);
+    window.run(300);
+    window.key(Key::Enter);
+    window.key(Key::Enter);
+    window.run(30);
+    let mut seen = 0;
+    for _ in 0..400 {
+        window.run(1);
+        let cast = window.harness.state().cast();
+        // The step has come into view, and most of its body is behind them.
+        let behind = |x: f32| x.abs() < 200.0;
+        if !cast.iter().any(|(_, at, _)| behind(at.x)) {
+            continue;
+        }
+        let middle = window.harness.ctx.content_rect().center().x;
+        let y = top(window, offer) - 6.0;
+        let picture = window.harness.render().unwrap();
+        let pixel = |x: f32, y: f32| *picture.get_pixel((2.0 * x) as u32, (2.0 * y) as u32);
+        let ground = pixel(middle, y);
+        for i in -240..=240 {
+            let x = middle + i as f32;
+            assert_eq!(pixel(x, y), ground, "something shows at {x}, {y}");
+        }
+        seen += 1;
+        if seen == 10 {
+            return;
+        }
+    }
+    panic!("nobody walks behind the cards");
+}
+
 fn top(window: &Window, begin: &str) -> f32 {
     let has = |l: String| l.starts_with(begin);
     let mut all = window
@@ -563,6 +598,10 @@ fn the_welcome_offers_it_below_the_agents() {
             assert!(top(&window, "Claude Code") < top(&window, offer));
             assert_eq!(said(&window, truth), name == "none");
             assert!(!said(&window, "None is on this computer yet"));
+            // In the smallest window they stay beside the cards.
+            if end.is_empty() {
+                walks_behind(&mut window, offer);
+            }
             show(&mut window, &format!("guide-{name}{end}"));
 
             // The sign-in that there is, and back into the welcome.
