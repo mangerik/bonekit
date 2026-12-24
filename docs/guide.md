@@ -300,7 +300,7 @@ A program of its own that plays a character without Godot, and in which you set 
 
 ![The editor with Kirana](media/editor.webp)
 
-It comes with the first release after 0.1.0-alpha.3, on the [releases page](https://github.com/mangerik/bonekit/releases) as `bonekit-editor-` and the name of your system. Until then build it from this repository, with Rust 1.95 or newer: `cargo install --path editor`, and `cargo install --path crates/cli` for the tools that an agent in it gets. Then open a character folder:
+It comes with the first release after 0.1.0-alpha.3, on the [releases page](https://github.com/mangerik/bonekit/releases): a `.dmg` for macOS, one for Apple silicon and one for Intel, in which you drag the editor to Applications; a `-setup.exe` for Windows, which installs it for you alone; and a `.tar.gz` for Linux, to unpack where you like. Until then build it from this repository, with Rust 1.95 or newer: `cargo install --path editor`, and `cargo install --path crates/cli` for the tools that an agent in it gets. Then open a character folder:
 
 ```sh
 bonekit-editor hero

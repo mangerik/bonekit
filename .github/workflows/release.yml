@@ -2,6 +2,7 @@ name: Release
 
 # A tag such as v0.1.0 builds everything and publishes it. Started by hand it only builds. It never runs for a pull
 # request, because it builds for macOS too, where a minute counts ten times while the repository is private.
+# tools/installers.sh makes the same files, under the same names, on one Mac.
 on:
   push:
     tags: ["v*"]
@@ -27,6 +28,7 @@ jobs:
       run:
         shell: bash
     env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
       # On Windows: no need for the Visual C++ runtime.
       RUSTFLAGS: ${{ matrix.os == 'windows-latest' && '-C target-feature=+crt-static' || '' }}
     steps:
@@ -40,15 +42,7 @@ jobs:
           "$program" new "$RUNNER_TEMP/hero"
           "$program" build "$RUNNER_TEMP/hero" characters/kirana -o "$RUNNER_TEMP/out"
           cmp "$RUNNER_TEMP/out/kirana.bonekit" godot/characters/kirana.bonekit
-      - name: Pack it
-        run: |
-          mkdir dist
-          cd "target/${{ matrix.target }}/release"
-          if [ "$RUNNER_OS" = Windows ]; then
-            7z a "$GITHUB_WORKSPACE/dist/bonekit-${{ matrix.name }}.zip" bonekit.exe
-          else
-            tar -czf "$GITHUB_WORKSPACE/dist/bonekit-${{ matrix.name }}.tar.gz" bonekit
-          fi
+      - run: tools/pack-program.sh ${{ matrix.target }} ${{ matrix.name }}
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
@@ -71,6 +65,7 @@ jobs:
       run:
         shell: bash
     env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
       RUSTFLAGS: ${{ matrix.os == 'windows-latest' && '-C target-feature=+crt-static' || '' }}
     steps:
       - uses: actions/checkout@v7
@@ -87,6 +82,11 @@ jobs:
       - run: cargo build --release --locked --manifest-path editor/Cargo.toml --target ${{ matrix.target }}
       # It lies beside the editor, for the agent in the chat.
       - run: cargo build --release --locked -p bonekit-cli --target ${{ matrix.target }}
+      - name: Install the program that makes the installer
+        if: runner.os == 'Windows'
+        run: |
+          choco install nsis --no-progress --yes
+          echo 'C:\Program Files (x86)\NSIS' >>"$GITHUB_PATH"
       - run: tools/pack-editor.sh ${{ matrix.target }} ${{ matrix.name }}
       - uses: actions/upload-artifact@v7
         with:
@@ -99,12 +99,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      # Holds addons/bonekit/, so it can be unpacked in the folder of a project.
-      - run: cd godot && zip -qr ../bonekit-godot-addon.zip addons/bonekit
+      - run: tools/pack-addon.sh
       - uses: actions/upload-artifact@v7
         with:
           name: addon
-          path: bonekit-godot-addon.zip
+          path: dist/*
           if-no-files-found: error
 
   publish:

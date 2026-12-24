@@ -312,7 +312,7 @@ Program tersendiri yang memutar karakter tanpa Godot, dan tempat Anda menata sen
 
 ![Editor dengan Kirana](../media/editor.webp)
 
-Ia ikut di rilis pertama sesudah 0.1.0-alpha.3, di [halaman rilis](https://github.com/mangerik/bonekit/releases) dengan nama `bonekit-editor-` diikuti nama sistem Anda. Sampai saat itu, bangun dari repo ini dengan Rust 1.95 atau lebih baru: `cargo install --path editor`, dan `cargo install --path crates/cli` untuk alat yang didapat agent di dalamnya. Lalu buka folder karakter:
+Ia ikut di rilis pertama sesudah 0.1.0-alpha.3, di [halaman rilis](https://github.com/mangerik/bonekit/releases): `.dmg` untuk macOS, satu untuk Apple silicon dan satu untuk Intel, tempat Anda menyeret editornya ke Applications; `-setup.exe` untuk Windows, yang memasangnya hanya untuk Anda; dan `.tar.gz` untuk Linux, yang dibuka di folder mana pun. Sampai saat itu, bangun dari repo ini dengan Rust 1.95 atau lebih baru: `cargo install --path editor`, dan `cargo install --path crates/cli` untuk alat yang didapat agent di dalamnya. Lalu buka folder karakter:
 
 ```sh
 bonekit-editor hero

@@ -12,3 +12,5 @@ target/
 docs/media/*.mp4
 docs/media/uji-lelembut-banding.png
 docs/media/uji-lelembut-game.png
+# The files that a person fetches, made by tools/installers.sh.
+/dist/

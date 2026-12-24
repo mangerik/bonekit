@@ -1,5 +1,6 @@
 #!/bin/sh
-# Packs the editor for one system into dist/, after it was built with:
+# Packs the editor for one system into dist/, as the file that a person fetches: a disk image for macOS, an installer for
+# Windows, an archive for Linux. tools/installers.sh makes all of them on one Mac. After it was built with:
 #   cargo build --release --locked --manifest-path editor/Cargo.toml --target <target>
 #   cargo build --release --locked -p bonekit-cli --target <target>
 #   tools/pack-editor.sh <target> <name of the system>
@@ -12,8 +13,11 @@ program="target/$1/release/bonekit"
 mkdir -p dist
 case "$1" in
 *windows*)
-	cp editor/fonts/*.txt "$program.exe" "$built/"
-	(cd "$built" && 7z a "$OLDPWD/dist/bonekit-editor-$2.zip" bonekit-editor.exe bonekit.exe OFL.txt LUCIDE.txt LOBE-ICONS.txt)
+	# Needs makensis, of NSIS 3.
+	version=$(sed -n 's/^version = "\(.*\)"/\1/p' editor/Cargo.toml | head -1)
+	cp editor/fonts/*.txt editor/icon/icon.ico "$program.exe" tools/pack-editor.nsi "$built/"
+	(cd "$built" && makensis -V2 -DVERSION="$version" -DNUMBERS="${version%%-*}.0" -DOUT="bonekit-editor-$2-setup.exe" pack-editor.nsi)
+	mv "$built/bonekit-editor-$2-setup.exe" dist/
 	;;
 *apple*)
 	version=$(sed -n 's/^version = "\(.*\)"/\1/p' editor/Cargo.toml | head -1)
@@ -49,7 +53,13 @@ END
 	# Without a certificate. This only seals the folder, or macOS calls it damaged.
 	codesign --force --sign - "$app/MacOS/bonekit"
 	codesign --force --sign - "$built/Bonekit Editor.app"
-	ditto -c -k --keepParent "$built/Bonekit Editor.app" "dist/bonekit-editor-$2.zip"
+	# The usual window: the app, and beside it the folder where it is dragged to.
+	rm -rf "$built/dmg"
+	mkdir "$built/dmg"
+	ditto "$built/Bonekit Editor.app" "$built/dmg/Bonekit Editor.app"
+	ln -s /Applications "$built/dmg/Applications"
+	hdiutil create -quiet -ov -volname "Bonekit Editor" -srcfolder "$built/dmg" -fs HFS+ -format UDZO "dist/bonekit-editor-$2.dmg"
+	rm -rf "$built/dmg"
 	;;
 *)
 	cp editor/fonts/*.txt "$program" "$built/"
