@@ -24,6 +24,7 @@ const usual = {
 	closing: 0.1, // the part of a cap that is kept for the last call
 	page: 50, // runs in one answer of the list
 	all_forms: false, // offers a model of each form, or with 'others' none of the usual one. It only names them, and does not speak them
+	goes_to: ['Nobody'], // who gets the words, for every model
 	lose_finish: false, // hears no order to end a run, and gives no answer to it
 	no_account_id: false, // leaves it out, as a gateway may. Another account has another one
 	tools: [], // [{"name", "arguments"}]: the maker calls these, one in each answer, before it says its words
@@ -64,14 +65,14 @@ const whole = (n) => Number.isSafeInteger(n) && n >= 0;
 
 // Prices are credits for a million tokens, so tokens times price are millionths of a credit.
 const usualModels = ['small', 'large'].map((size, i) => ({
-	id: `fake-${size}`, name: `Fake ${size}`, api: 'openai-chat', data_goes_to: ['Nobody'],
+	id: `fake-${size}`, name: `Fake ${size}`, api: 'openai-chat',
 	about_credits: { new: 40 * (i + 1), change: 10 * (i + 1) },
 	prices: { input: 10000 * (i + 1), cache_write: 10000 * (i + 1), cache_read: 1000 * (i + 1), output: 500000 * (i + 1) },
 }));
 const others = ['anthropic-messages', 'google-generate-content'].map((api, i) => ({
 	...usualModels[i], id: `fake-other-${i + 1}`, name: `Fake other ${i + 1}`, api, detail: 'A model that says more about itself than its name',
 }));
-const models = () => (switches.all_forms ? [...(switches.all_forms === 'others' ? [] : usualModels), ...others] : usualModels);
+const models = () => (switches.all_forms ? [...(switches.all_forms === 'others' ? [] : usualModels), ...others] : usualModels).map((model) => ({ ...model, data_goes_to: switches.goes_to }));
 const answer = 'The maker of this model does not exist, so it always says these same words, and it counts each of them as one token.'.split(' ');
 
 const accounts = new Map(), sessions = new Map(), codes = new Map(), runs = new Map(), runTokens = new Map();

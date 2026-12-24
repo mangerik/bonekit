@@ -247,6 +247,8 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 
 		// The editor gives each message a run and an agent of its own: the next one takes up the same conversation. Words that
 		// come while it works reach the model with its next call, which is how it is asked to finish before the cap.
+		// This run is with Claude, as far as `bonekit-ai` can tell, and the other two are not.
+		await order('switch', { goes_to: ['Nobody', 'Anthropic'] });
 		const two = await run(50000), next = Number(new URL(two.address).port), shut = await fence(next);
 		const second = converse(shut, two.agent, project);
 		const can = await second.ask('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'bonekit-editor', version: '0' } });
@@ -258,6 +260,17 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 		await second.ask('_session/steering', { sessionId, prompt: [{ type: 'text', text: 'Come to an end.' }] });
 		assert.equal((await works).stopReason, 'end_turn');
 		const [begins, ...goes_on] = models().slice(from).map(({ body }) => body);
+		// Claude reads from its cache only what is marked: at most four places, one of them at the end of what was said, and
+		// for five minutes, because a gateway may refuse more. Another maker may not know the marks.
+		const marks = (value) => (value && typeof value === 'object' ? [...(value.cache_control ? [value.cache_control] : []), ...Object.values(value).flatMap(marks)] : []);
+		for (const body of [begins, ...goes_on]) {
+			const all = marks(JSON.parse(body));
+			assert.ok(all.length >= 1 && all.length <= 4, `Claude is asked for its cache in ${all.length} places`);
+			assert.ok(all.every(({ type, ttl }) => type === 'ephemeral' && (ttl ?? '5m') === '5m'), JSON.stringify(all));
+			assert.ok(marks(JSON.parse(body).messages.at(-1)).length, 'the end of the conversation is marked');
+		}
+		for (const { body } of models().slice(0, from)) assert.deepEqual(marks(JSON.parse(body)), [], 'only Claude gets the marks');
+		console.log(`  with Claude ${goes_on.length + 1} calls ask for the cache, and none of the ${from} before`);
 		assert.ok(begins.includes('Go.') && begins.includes('And now the scarf.') && !begins.includes('Come to an end.'), 'it goes on with the same conversation');
 		assert.ok(goes_on.length && goes_on.at(-1).includes('Come to an end.'), 'words on the way reach the model');
 		console.log(`  a second run took the conversation up again, and was told to end after ${goes_on.length} more calls`);
@@ -293,13 +306,14 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 		assert.equal(sent().length, quiet, 'reading asks the gateway for nothing');
 
 		// A third run goes on after that.
-		const three = await run(50000), third = Number(new URL(three.address).port), walls = await fence(third);
 		await order('switch', {});
+		const three = await run(50000), third = Number(new URL(three.address).port), walls = await fence(third);
 		const goes = converse(walls, three.agent, project), start_of_third = models().length;
 		await goes.ask('initialize', greeting);
 		await goes.ask('session/resume', session);
 		await goes.ask('session/prompt', { sessionId, prompt: [{ type: 'text', text: 'Once more.' }] });
 		assert.ok(models()[start_of_third].body.includes('And now the scarf.') && models()[start_of_third].body.includes('Once more.'));
+		for (const { body } of models().slice(start_of_third)) assert.deepEqual(marks(JSON.parse(body)), [], 'only Claude gets the marks');
 
 		// Forgotten during a run: it goes once the run is over, and nobody else has kept it.
 		const home = three.agent.environment.HOME, said_in = (text) => spawnSync('/usr/bin/grep', ['-rlaF', text, settings()], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);

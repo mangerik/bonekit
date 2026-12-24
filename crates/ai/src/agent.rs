@@ -239,16 +239,26 @@ pub fn settings(model: &Value, address: &str, secret: &str) -> Value {
         .map(|a| (a.to_string(), json!({ "disabled": true })))
         .collect();
     let deny = |action: &str| rule(action, "*", "deny");
+    let mut entry = json!({
+        "name": model["name"],
+        "capabilities": { "tools": true, "input": ["text", "image"], "output": ["text"] },
+    });
+    // Claude reads from its cache only what a request marks, and without it a run costs several times as much. No other
+    // model gets the marks. The gateway has to say who gets the words, and Claude's maker is one of them.
+    let to = model["data_goes_to"].as_array().into_iter().flatten();
+    if to
+        .filter_map(Value::as_str)
+        .any(|who| who.starts_with("Anthropic"))
+    {
+        entry["compatibility"] = json!({ "cacheFormat": "anthropic" });
+    }
     json!({
         "model": format!("bonekit/{id}"),
         "providers": { "bonekit": {
             "name": "Bonekit AI",
             "package": "@opencode/ai/providers/openai-compatible",
             "settings": { "baseURL": format!("{address}/v1"), "apiKey": secret },
-            "models": { id: {
-                "name": model["name"],
-                "capabilities": { "tools": true, "input": ["text", "image"], "output": ["text"] },
-            } },
+            "models": { id: entry },
         } },
         "policies": [deny("provider.use"), rule("provider.use", "bonekit", "allow"), deny("websearch.use"), deny("skill.use")],
         "permissions": rules,
@@ -332,4 +342,23 @@ fn unpack(archive: &Path, to: &Path) -> bool {
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
     command.status().is_ok_and(|s| s.success()) && to.join(PROGRAM).is_file()
+}
+
+#[test]
+fn only_claude_is_asked_for_its_cache() {
+    for (to, claude) in [
+        (json!(["LLM API Inc.", "Anthropic"]), true),
+        (json!(["Anthropic PBC (country)"]), true),
+        (json!(["LLM API Inc.", "Together AI"]), false),
+        (json!([]), false),
+        (Value::Null, false),
+    ] {
+        // The name is for the screen, and says nothing here.
+        let model = json!({ "id": "a", "name": "Claude", "data_goes_to": to });
+        let settings = settings(&model, "http://127.0.0.1:0", "");
+        let entry = &settings["providers"]["bonekit"]["models"]["a"];
+        let format = &entry["compatibility"]["cacheFormat"];
+        assert_eq!(format == "anthropic", claude, "{to}");
+        assert_eq!(entry.get("compatibility").is_some(), claude, "{to}");
+    }
 }
