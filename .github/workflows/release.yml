@@ -1,7 +1,9 @@
 name: Release
 
-# A tag such as v0.1.0 builds everything and publishes it. Started by hand it only builds. It never runs for a pull
-# request, because it builds for macOS too, where a minute counts ten times while the repository is private.
+# A tag such as v0.1.0 builds everything and puts it into a draft that only maintainers see: the files for macOS are not
+# signed here. Those from tools/installers.sh take their place before it is published. Started by hand it only builds. It
+# never runs for a pull request, because it builds for macOS too, where a minute counts ten times while the repository is
+# private.
 # tools/installers.sh makes the same files, under the same names, on one Mac.
 on:
   push:
@@ -128,11 +130,11 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Publish
+      - name: Make the draft
         run: |
           cd dist
           sha256sum -- * >SHA256SUMS
           cat SHA256SUMS
           case "$TAG" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag $kind --title "Bonekit ${TAG#v}" \
+          gh release create "$TAG" --draft --repo "$GITHUB_REPOSITORY" --verify-tag $kind --title "Bonekit ${TAG#v}" \
             --notes "The program and the editor for macOS, Windows and Linux, and the Godot addon. SHA256SUMS holds the checksums. How to start is in the [README](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/README.md)." ./*

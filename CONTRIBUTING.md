@@ -89,7 +89,9 @@ tests/player.sh               # does the same with the player for web pages, and
 
 After a change to the skill, the server or `look`, a maintainer lets a fresh agent make a character from one sentence, in an empty folder on a Mac. `tests/agent.sh` runs the agent whose command it is given, counts, and plays the result in Godot and on the demo page. It costs money and a person has to look at the pictures, so no other script starts it. Before the first run, `tests/agent-user-make.sh` makes a macOS user of its own for the agent, once, with `sudo`, so that it reaches nothing of yours; `tests/agent-user-remove.sh` takes it away again, and `tests/agent-user.sh` tries both without changing your Mac. See [docs/agent-design.md](docs/agent-design.md#8-how-it-is-tested).
 
-The downloads for every system are built only for a version tag, or by hand: `gh workflow run release.yml --ref <branch>`. `tools/installers.sh` makes the same files on one Mac, and can sign those for macOS, see [docs/signing.md](docs/signing.md); `tests/signing.sh` tries that without a certificate and ends in SIGNING OK. After a change to the way they are packed, a maintainer starts it once.
+The downloads for every system are built only for a version tag, or by hand: `gh workflow run release.yml --ref <branch>`. `tools/installers.sh` makes the same files on one Mac, and can sign those for macOS, see [docs/signing.md](docs/signing.md); `tests/signing.sh` tries that without a certificate and ends in SIGNING OK. `NOTICES.txt` lies in each of them. After a change to the way they are packed, a maintainer starts it once.
+
+How the repository itself is opened is in [docs/opening-day.md](docs/opening-day.md). `tools/history.mjs` looks through every commit for what must not be public; after a change to it run `tests/history.sh`, which ends in HISTORY CHECK OK.
 
 ## Rules that the checks enforce
 
@@ -106,6 +108,8 @@ The downloads for every system are built only for a version tag, or by hand: `gh
 - **The examples get no hints.** They are the standard, so a hint of `bonekit check` about one of them is a false alarm, and `cargo test` fails.
 - **`crates/play` has no engine in it.** It builds for the browser too. `crates/web` is only what a page needs to call it, and `bonekit.js` beside it paints. A change to either runs `tests/player.sh`.
 - **The reference stays.** `tests/reference/` and the limits in [docs/acuan.md](docs/acuan.md) (Indonesian) say how close a character has to be to the prototype. A change that needs another reference or a wider limit has to say why, in its own pull request.
+
+- **The licences go along.** `NOTICES.txt` holds those of every library in the programs. After a change to a `Cargo.lock` run `node tools/notices.mjs` and commit what it writes. `tests/notices.sh` fails while it is old, and when a library has a licence that is not on the list at the top of that script; it ends in NOTICES OK.
 
 ## Rules that people enforce
 
