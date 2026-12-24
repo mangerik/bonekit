@@ -9,7 +9,7 @@
 //                                             past, its time without milliseconds
 //   /fake/approve {"user_code", "account"}    says yes to a sign-in, as the page in the browser does; /fake/deny says no
 //   /fake/switch  {...}                       changes what is in `usual` below; {} goes back to it
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
 const usual = {
@@ -120,6 +120,36 @@ const left = (run) => run.cap_credits * 1e6 - run.used;
 const beforeClosing = (run, asked) => left(run) - run.cap_credits * 1e6 * switches.closing - asked * run.model.prices.input;
 const closing = (run, asked) => beforeClosing(run, asked) < run.model.prices.output;
 
+// A plain model of the cache of Claude's maker. It keeps, for five minutes, all that stood before each mark of a request, and
+// reads back the longest beginning of a later request that is the same. The form counts: the result of a tool as a list is
+// not the same as that text alone. The numbers of the paid run of 24 December 2026 look like that. The first message of the
+// person changed its form there too, and was read all the same.
+// shortcut: the real one looks back only 20 places from a mark and leaves out what is short; add it when a test needs that.
+const kept = new Map();
+function cached(model, { tools = [], messages }) {
+	const plain = (value) => JSON.stringify(value, (name, one) => (name === 'cache_control' ? undefined : one));
+	const places = [
+		...tools.map((tool) => [plain(tool), tool.cache_control]),
+		...messages.flatMap(({ role, content, tool_calls, ...more }) => {
+			const parts = typeof content === 'string' && role !== 'tool' ? [{ type: 'text', text: content }] : [content ?? []].flat();
+			return [...parts, ...(tool_calls ?? [])].map((part) => [plain([role, more, Array.isArray(content) || role !== 'tool' ? [part] : part]), part.cache_control]);
+		}),
+	];
+	const now = Date.now(), marked = [];
+	let before = model, size = 0, read = 0, whole = 0;
+	for (const [text, mark] of places) {
+		before = createHash('sha256').update(before).update(text).digest('hex');
+		size += Buffer.byteLength(text);
+		if (now - (kept.get(before) ?? -Infinity) < 300000) read = size;
+		if (mark) { marked.push(before); whole = size; }
+	}
+	for (const one of marked) kept.set(one, now);
+	// Without a mark it reads nothing.
+	if (!whole) return { cache_write: 0, cache_read: 0 };
+	const tokens = (bytes) => Math.floor(bytes / 4);
+	return { cache_write: Math.max(0, tokens(whole) - tokens(read)), cache_read: tokens(read) };
+}
+
 const calls = {
 	'POST /v1/device/code'({ form, address }) {
 		need(form.get('client_id') && [...form.get('device_label') ?? ''].length <= 100);
@@ -208,10 +238,11 @@ const calls = {
 		need(run.model.api === 'openai-chat');
 		note.model = run.model.id;
 		need(Array.isArray(body.messages) && body.stream === true);
-		const { input, output } = run.model.prices, asked = Math.ceil(size / 4);
+		const { input, output, cache_write: writes, cache_read: reads } = run.model.prices, asked = Math.ceil(size / 4);
 		const words = Math.floor((closing(run, asked) ? left(run) - asked * input : beforeClosing(run, asked)) / output);
 		need(words > 0, 'cap_reached', { cap_credits: run.cap_credits });
 		need(switches.maker !== 'down', 'model_unavailable');
+		const { cache_write, cache_read } = cached(run.model.id, body), fresh = Math.max(0, asked - cache_write - cache_read);
 		const call = (async () => {
 			response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
 			const tool = body.tools?.length ? switches.tools.shift() : undefined;
@@ -225,10 +256,10 @@ const calls = {
 			}
 			if (tool) say({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: `call-${switches.tools.length}`, type: 'function', function: { name: tool.name, arguments: JSON.stringify(tool.arguments) } }] }, finish_reason: null }] });
 			say({ choices: [{ index: 0, delta: {}, finish_reason: tool ? 'tool_calls' : said.length < answer.length ? 'length' : 'stop' }] });
-			say({ choices: [], usage: { prompt_tokens: asked, completion_tokens: said.length, total_tokens: asked + said.length } });
-			run.used += asked * input + said.length * output;
+			say({ choices: [], usage: { prompt_tokens: asked, completion_tokens: said.length, total_tokens: asked + said.length, prompt_tokens_details: { cached_tokens: cache_read, cache_write_tokens: cache_write } } });
+			run.used += fresh * input + cache_write * writes + cache_read * reads + said.length * output;
 			response.end(`data: [DONE]\n\n: Bonekit-Credits-Left: ${Math.max(0, Math.floor(left(run) / 1e6))}\n: Bonekit-Closing: ${closing(run, asked)}\n\n`);
-			Object.assign(note, { input: asked, output: said.length });
+			Object.assign(note, { input: fresh, cache_write, cache_read, output: said.length });
 		})();
 		run.calls.push(call);
 		return call;

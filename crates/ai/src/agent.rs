@@ -217,6 +217,14 @@ fn reading() -> Value {
     settings
 }
 
+/// Claude reads from its cache only what a request marks, and without it a run costs several times as much. No other
+/// model gets the marks. The gateway has to say who gets the words, and Claude's maker is one of them.
+pub fn is_claude(model: &Value) -> bool {
+    let to = model["data_goes_to"].as_array().into_iter().flatten();
+    to.filter_map(Value::as_str)
+        .any(|who| who.starts_with("Anthropic"))
+}
+
 /// For one run. The last rule that fits counts. What is denied altogether the model does not even see.
 pub fn settings(model: &Value, address: &str, secret: &str) -> Value {
     let id = model["id"].as_str().unwrap_or_default();
@@ -243,13 +251,7 @@ pub fn settings(model: &Value, address: &str, secret: &str) -> Value {
         "name": model["name"],
         "capabilities": { "tools": true, "input": ["text", "image"], "output": ["text"] },
     });
-    // Claude reads from its cache only what a request marks, and without it a run costs several times as much. No other
-    // model gets the marks. The gateway has to say who gets the words, and Claude's maker is one of them.
-    let to = model["data_goes_to"].as_array().into_iter().flatten();
-    if to
-        .filter_map(Value::as_str)
-        .any(|who| who.starts_with("Anthropic"))
-    {
+    if is_claude(model) {
         entry["compatibility"] = json!({ "cacheFormat": "anthropic" });
     }
     json!({

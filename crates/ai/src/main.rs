@@ -11,7 +11,7 @@ use std::io::Write;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use agent::{Agent, no_place, settings};
+use agent::{Agent, is_claude, no_place, settings};
 use aws_lc_rs::digest::{SHA256, digest};
 use gateway::{Answer, Gateway, Sent, fail, is_safe};
 use serde_json::{Value, json};
@@ -398,6 +398,7 @@ fn run(model: &str, purpose: &str, cap: u64) -> Result<(), Value> {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect::<String>();
+    let steady = chosen.as_ref().is_some_and(is_claude);
     let start = chosen.map(|model| agent.start(settings(&model, &address, &secret)));
     let start = start.transpose().map_err(|_| no_place())?;
     let run_id = run_id();
@@ -428,6 +429,7 @@ fn run(model: &str, purpose: &str, cap: u64) -> Result<(), Value> {
         gateway: Gateway::new(&gateway.address)?,
         run_token,
         secret: secret.clone(),
+        steady,
     };
     local::serve(listener, local);
     say(

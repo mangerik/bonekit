@@ -19,6 +19,7 @@ getrandom = "0.4.4"
 httparse = "1.10.1"
 # The Keychain, the Credential Manager and the Secret Service.
 keyring = "4.2.0"
-serde_json = "1.0.157"
+# "raw_value" passes on what a request says as it stands, when only its form changes.
+serde_json = { version = "1.0.157", features = ["raw_value"] }
 # HTTPS, with rustls and the root certificates of Mozilla.
 ureq = { version = "3.6.0", default-features = false, features = ["rustls"] }

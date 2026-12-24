@@ -3,12 +3,13 @@
 // The rest of Bonekit opens no network, see clippy.toml. This program is there to do it.
 #![allow(clippy::disallowed_types)]
 
+use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use serde_json::{Value, json, value::RawValue};
 
 use crate::gateway::{Gateway, fail, seconds, unreachable};
 use crate::say;
@@ -22,6 +23,8 @@ pub struct Local {
     pub run_token: String,
     /// What the agent shows in place of a key.
     pub secret: String,
+    /// The model reads from its cache what stands in the requests as it stood before.
+    pub steady: bool,
 }
 
 pub fn serve(listener: TcpListener, local: Local) {
@@ -51,7 +54,14 @@ impl Local {
         stream.set_nodelay(true)?;
         stream.set_read_timeout(Some(Duration::from_secs(60)))?;
         let request = match self.read(&mut stream)? {
-            Ok(request) => request,
+            Ok(mut request) => {
+                if self.steady
+                    && let Some(body) = steady(&request.body)
+                {
+                    request.body = body;
+                }
+                request
+            }
             Err((status, error)) => return refuse(&mut stream, status, error),
         };
         // Of what the agent says about itself only this goes on. Its key is the secret of this address.
@@ -216,6 +226,28 @@ impl Local {
     }
 }
 
+/// opencode sends the last text as a list, because only there it can be marked for the cache, and the same text as a plain
+/// string from the next request on. In a paid run Claude read back nothing of the conversation, most likely because of that
+/// change. So each text is a list, always. Nothing else changes, and `None` means that this is not such a request.
+fn steady(body: &[u8]) -> Option<Vec<u8>> {
+    type Object = BTreeMap<String, Box<RawValue>>;
+    let mut request: Object = serde_json::from_slice(body).ok()?;
+    let mut messages: Vec<Object> = serde_json::from_str(request.get("messages")?.get()).ok()?;
+    for content in messages.iter_mut().filter_map(|m| m.get_mut("content")) {
+        let text = content.get();
+        // Claude's maker refuses a list with an empty text.
+        if text.starts_with('"') && text != "\"\"" {
+            *content =
+                RawValue::from_string(format!(r#"[{{"type":"text","text":{text}}}]"#)).ok()?;
+        }
+    }
+    request.insert(
+        "messages".into(),
+        serde_json::value::to_raw_value(&messages).ok()?,
+    );
+    serde_json::to_vec(&request).ok()
+}
+
 fn goes_up(name: &str) -> bool {
     matches!(name, "content-type" | "accept") || name.starts_with("anthropic-")
 }
@@ -251,5 +283,27 @@ impl Cap {
             Some(("Bonekit-Closing", b)) => self.closing = b.parse().ok(),
             _ => {}
         }
+    }
+}
+
+#[test]
+fn a_text_that_was_sent_keeps_its_form() {
+    let first = r#"{"model":"a","messages":[{"role":"system","content":[{"type":"text","text":"s"}]},{"role":"tool","tool_call_id":"1","content":[{"type":"text","text":"a\u00e9\n","cache_control":{"type":"ephemeral"}}]}],"tools":[{"z":1.50,"a":2}]}"#;
+    let second = r#"{"model":"a","messages":[{"role":"system","content":[{"type":"text","text":"s"}]},{"role":"tool","tool_call_id":"1","content":"a\u00e9\n"},{"role":"assistant","content":null,"tool_calls":[{"id":"2"}]},{"role":"tool","tool_call_id":"2","content":""}],"tools":[{"z":1.50,"a":2}]}"#;
+    let sent = |body: &str| String::from_utf8(steady(body.as_bytes()).unwrap()).unwrap();
+    let mark = r#","cache_control":{"type":"ephemeral"}"#;
+    let (before, _) = sent(first)
+        .split_once("],\"model\"")
+        .map(|(a, b)| (a.replace(mark, ""), b.to_string()))
+        .unwrap();
+    let after = sent(second);
+    assert!(after.starts_with(&before), "{before}\n{after}");
+    // Letters, numbers and the order of names stay as they were written.
+    assert!(
+        after.contains(r#""tools":[{"z":1.50,"a":2}]"#) && after.contains(r#""text":"a\u00e9\n""#)
+    );
+    assert!(after.contains(r#""content":null"#) && after.contains(r#""content":"""#));
+    for other in ["", "[]", "{}", r#"{"messages":"a"}"#] {
+        assert_eq!(steady(other.as_bytes()), None, "{other}");
     }
 }

@@ -270,11 +270,37 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 			assert.ok(marks(JSON.parse(body).messages.at(-1)).length, 'the end of the conversation is marked');
 		}
 		for (const { body } of models().slice(0, from)) assert.deepEqual(marks(JSON.parse(body)), [], 'only Claude gets the marks');
+		// What opencode sends to the others goes on as it is: a text without a mark is a plain string.
+		const texts = models().slice(0, from).flatMap(({ body }) => JSON.parse(body).messages).filter(({ role }) => role === 'tool');
+		assert.ok(texts.length && texts.every(({ content }) => typeof content === 'string'), 'only the requests to Claude change their form');
 		console.log(`  with Claude ${goes_on.length + 1} calls ask for the cache, and none of the ${from} before`);
 		assert.ok(begins.includes('Go.') && begins.includes('And now the scarf.') && !begins.includes('Come to an end.'), 'it goes on with the same conversation');
 		assert.ok(goes_on.length && goes_on.at(-1).includes('Come to an end.'), 'words on the way reach the model');
 		console.log(`  a second run took the conversation up again, and was told to end after ${goes_on.length} more calls`);
 		assert.equal(second.questions.length, 0);
+
+		// The marks alone say nothing. Each request has to begin exactly as the one before it ended, or the maker reads nothing
+		// of it from its cache and the person pays for the whole conversation in every call. With the results of several tools,
+		// and a picture.
+		const whole = join(folder, 'whole');
+		mkdirSync(whole);
+		for (const name of ['drawing.svg', 'character.toml']) copyFileSync(join(example, name), join(whole, name));
+		const other = await second.ask('session/new', { cwd: whole, mcpServers: [{ name: 'bonekit', command: join(folder, 'bin/bonekit'), args: ['mcp', whole], env: [] }] });
+		await order('switch', { word_ms: 1, tools: [['bonekit_guide', {}], ['bonekit_guide', { topic: 'drawing' }], ['bonekit_check', { folder: '.' }], ['bonekit_look', { folder: '.' }], ['bonekit_guide', { topic: 'data' }], ['bonekit_check', { folder: '.' }]].map(([name, words]) => ({ name, arguments: words })) });
+		const looks = models().length;
+		for (const text of ['Look at it.', 'And once more.']) assert.equal((await second.ask('session/prompt', { sessionId: other.sessionId, prompt: [{ type: 'text', text }] })).stopReason, 'end_turn');
+		const talk = models().slice(looks).map((one) => ({ body: JSON.parse(one.body), usage: JSON.parse(/"usage":(\{.*\})\}/.exec(Buffer.concat(one.answer).toString())[1]).prompt_tokens_details }));
+		assert.equal(talk.length, 8);
+		assert.ok(talk.at(-1).body.messages.some(({ content }) => Array.isArray(content) && content.some(({ type }) => type === 'image_url')), 'there is a picture');
+		for (const [i, { usage }] of talk.entries()) console.log(`  call ${i + 1}: cache_write=${usage.cache_write_tokens} cache_read=${usage.cached_tokens}`);
+		const plain = (messages) => messages.map((message) => JSON.stringify(message, (name, value) => (name === 'cache_control' ? undefined : value)));
+		for (const [i, { body, usage }] of talk.entries()) {
+			if (!i) continue;
+			const last = talk[i - 1];
+			assert.equal(usage.cached_tokens, last.usage.cached_tokens + last.usage.cache_write_tokens, `call ${i + 1} reads back all that was kept by the one before`);
+			assert.deepEqual(plain(body.messages).slice(0, last.body.messages.length), plain(last.body.messages), `call ${i + 1} begins as the one before ended`);
+			assert.deepEqual(plain(body.tools), plain(last.body.tools));
+		}
 		second.child.stdin.end();
 		await Promise.race([second.ended, wait(10000, undefined, { ref: false }).then(() => assert.fail('it does not end'))]);
 		await two.finish();
