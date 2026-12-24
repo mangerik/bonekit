@@ -350,12 +350,12 @@ Started for the first time without a name, the editor welcomes you with five of 
 
 1. **Welcome.** *Get started*, or *Skip for now*, which is there at every step.
 2. **Make it yours.** How much moves by itself, the stage, and the size of everything in the window.
-3. **Choose your agent.** Those on this computer, with *Connect*. One line below them opens the others, with how to get them. Each has its own mark, which is a trademark of its owner and only names the agent. The list is the same as in the [settings](#settings), and nothing else in the editor needs one. Once an agent answers and says which models it has, you choose among them.
+3. **Choose your agent.** Those on this computer, with *Connect*. One line below them opens the others, with how to get them. Each has its own mark, which is a trademark of its owner and only names the agent. The list is the same as in the [settings](#settings), and nothing else in the editor needs one. Once an agent answers and says which models it has, you choose among them. [Bonekit AI](#bonekit-ai) stands below them. You can sign in to it there, and it is used only if you choose it.
 4. **Start your first character.** Open one of the examples, or describe one of your own or a [mascot](#a-mascot). An example is copied into the folder of characters that the first screen shows, into `Bonekit` in your home folder if there is none yet, or into the folder you choose, and is yours to change. The picture of *Your own character* shows how one is made: move the pointer over it, and the line between bones and drawing follows. A copy that is there already is opened as it is. The examples may be used with credit, see [their licence](../characters/LICENSE.md).
 
    ![The fourth step: the five examples, a figure between its bones and its drawing, and a mascot on a page and in an app](media/editor-welcome-first.webp)
 
-5. **You are all set.** A few keys, and the button that opens what you chose. For a character of your own, while no agent is connected, it leads to the settings to connect one. Only this button writes something.
+5. **You are all set.** A few keys, and the button that opens what you chose. For a character of your own, while no agent is connected and Bonekit AI is not chosen, it leads to the settings to connect one. Only this button writes something.
 
 Enter and the right arrow go on, the left arrow goes back, Tab goes from choice to choice, Escape skips. Whoever asks for less motion sees the characters stand still. *Settings > About > See it again* brings the welcome back, and a character that is open stays open below it.
 
@@ -564,7 +564,7 @@ An agent for people who have none of their own. It is paid with credits and need
 - **What you pay** is what was used, never more than the most that was shown. A run that you stop, or that fails, costs what was used until then.
 - **What it may do.** It works in the folder of this character, with the tools of Bonekit and the files `drawing.svg` and `character.toml`. It has no shell and opens no page. On macOS the system holds it to that too; on Linux and Windows only the agent and the editor do.
 - **Where your words go.** Your words, your pictures, the moments cut from your films and the files of the character go through Bonekit's server to the company that runs the model. The server does not store them. It stores facts about each run, such as when it was, its model, its size and its cost. The [privacy text](https://bonekit.com/bonekit-ai/privacy/) lists all of them, and the companies.
-- **Your account,** your credits, what past runs have cost, and signing out are under *Settings*, *Bonekit AI*. What it costs is on [bonekit.com/pricing](https://bonekit.com/pricing/).
+- **Your account,** your credits, what past runs have cost, and signing out are under *Settings*, *Bonekit AI*. *Buy credits* there opens the page of your account in your browser, and so does the same button where your credits are not enough. What you have bought shows in the editor by itself. What it costs is on [bonekit.com/pricing](https://bonekit.com/pricing/).
 
 ### Working with another agent
 

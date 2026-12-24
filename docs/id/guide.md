@@ -362,12 +362,12 @@ Saat pertama kali dijalankan tanpa nama, editor menyambut Anda dengan lima karak
 
 1. **Welcome.** *Get started*, atau *Skip for now* untuk melewatinya, yang ada di setiap langkah.
 2. **Make it yours.** Seberapa banyak yang bergerak sendiri, panggungnya, dan ukuran semua yang ada di jendela.
-3. **Choose your agent.** Agent yang ada di komputer ini, dengan tombol *Connect*. Satu baris di bawahnya membuka yang lain, beserta cara mendapatkannya. Masing-masing tampil dengan tandanya sendiri, yang merupakan merek dagang pemiliknya dan hanya dipakai untuk menyebut agent itu. Isinya sama dengan di [pengaturan](#pengaturan), dan hal lain di editor tidak membutuhkan agent. Sesudah agent menjawab dan menyebutkan model yang dimilikinya, Anda bisa memilihnya.
+3. **Choose your agent.** Agent yang ada di komputer ini, dengan tombol *Connect*. Satu baris di bawahnya membuka yang lain, beserta cara mendapatkannya. Masing-masing tampil dengan tandanya sendiri, yang merupakan merek dagang pemiliknya dan hanya dipakai untuk menyebut agent itu. Isinya sama dengan di [pengaturan](#pengaturan), dan hal lain di editor tidak membutuhkan agent. Sesudah agent menjawab dan menyebutkan model yang dimilikinya, Anda bisa memilihnya. [Bonekit AI](#bonekit-ai) ada di bawahnya. Anda bisa masuk dari sana, dan ia hanya dipakai bila Anda memilihnya.
 4. **Start your first character.** Buka salah satu contoh, atau ceritakan karakter Anda sendiri atau sebuah [maskot](#maskot). Contoh disalin ke folder karakter yang tampil di layar pertama, ke `Bonekit` di folder rumah Anda bila belum ada, atau ke folder yang Anda pilih, dan boleh Anda ubah. Gambar pada *Your own character* memperlihatkan cara karakter dibuat: gerakkan penunjuk di atasnya, dan garis antara tulang dan gambar mengikutinya. Salinan yang sudah ada dibuka apa adanya. Contoh boleh dipakai dengan menyebut pembuatnya, lihat [lisensinya](../../characters/LICENSE.md#lisensi-karakter-contoh).
 
    ![Langkah keempat: kelima contoh, figur di antara tulang dan gambarnya, dan maskot di halaman dan di aplikasi](../media/editor-welcome-first.webp)
 
-5. **You are all set.** Beberapa tombol keyboard, dan tombol yang membuka pilihan Anda. Untuk karakter Anda sendiri, selama belum ada agent yang tersambung, tombol itu menuju pengaturan untuk menyambungkannya. Baru tombol inilah yang menulis file.
+5. **You are all set.** Beberapa tombol keyboard, dan tombol yang membuka pilihan Anda. Untuk karakter Anda sendiri, selama belum ada agent yang tersambung dan Bonekit AI tidak dipilih, tombol itu menuju pengaturan untuk menyambungkannya. Baru tombol inilah yang menulis file.
 
 Enter dan panah kanan maju, panah kiri mundur, Tab berpindah antarpilihan, Escape melewati semuanya. Yang meminta lebih sedikit gerak melihat karakternya berdiri diam. *Settings > About > See it again* menampilkan sambutan lagi, dan karakter yang sedang terbuka tetap terbuka di bawahnya.
 
@@ -576,7 +576,7 @@ Agent untuk orang yang tidak punya agent sendiri. Dibayar dengan kredit dan perl
 - **Yang Anda bayar** adalah yang terpakai, tidak pernah lebih dari jumlah terbanyak yang ditampilkan. Run yang Anda hentikan, atau yang gagal, dibayar sebanyak yang sudah terpakai.
 - **Yang boleh dilakukannya.** Ia bekerja di folder karakter ini, dengan alat Bonekit serta file `drawing.svg` dan `character.toml`. Ia tidak punya shell dan tidak membuka halaman web. Di macOS sistemnya juga menahannya; di Linux dan Windows hanya agent dan editornya.
 - **Ke mana kata-kata Anda pergi.** Kata-kata Anda, gambar Anda, saat-saat yang dipotong dari film Anda, dan file karakternya melewati server Bonekit menuju perusahaan yang menjalankan modelnya. Server tidak menyimpannya. Yang disimpan adalah keterangan tentang setiap run, misalnya kapan, modelnya, ukurannya, dan biayanya. [Halaman privasi](https://bonekit.com/id/bonekit-ai/privacy/) menyebut semuanya, beserta perusahaannya.
-- **Akun Anda,** kredit, biaya run yang lalu, dan tombol keluar ada di *Settings*, *Bonekit AI*. Harganya ada di [bonekit.com/pricing](https://bonekit.com/id/pricing/).
+- **Akun Anda,** kredit, biaya run yang lalu, dan tombol keluar ada di *Settings*, *Bonekit AI*. *Buy credits* di sana membuka halaman akun Anda di browser, begitu juga tombol yang sama di tempat kredit Anda tidak cukup. Kredit yang Anda beli muncul sendiri di editor. Harganya ada di [bonekit.com/pricing](https://bonekit.com/id/pricing/).
 
 ### Bekerja dengan agent lain
 

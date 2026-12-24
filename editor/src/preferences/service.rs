@@ -44,6 +44,15 @@ pub fn page(c: &mut Column, now: &Now) -> Option<Wish> {
         for [name, value] in &page.credits {
             c.line(name, value);
         }
+        if let Some(address) = &page.buy {
+            let name = "Buy credits";
+            let about = "On the page of your account, in your browser";
+            let r = c.row("More credits", about, MUTED, c.wide_of(name));
+            if c.button(r, name, name, Weight::Ghost) {
+                act = Some(Act::Buy);
+            }
+            c.command(address);
+        }
         c.ends();
         c.group("Models");
         for [name, says] in &page.models {

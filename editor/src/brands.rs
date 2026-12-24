@@ -3,6 +3,7 @@
 
 use eframe::egui::{Align2, Color32, CornerRadius, Painter, Pos2, Rect, Stroke, StrokeKind, Vec2};
 
+use crate::agents::SERVICE;
 use crate::icons::icon;
 use crate::look::{self, BOLD};
 
@@ -55,9 +56,9 @@ pub fn tile(p: &Painter, r: Rect, id: &str, here: bool) {
     p.rect_stroke(r, round, edge, StrokeKind::Inside);
     let color = if here { look::BRIGHT } else { look::MUTED };
     let size = (0.52 * r.width()).round();
-    match path(id) {
-        Some(_) => icon(p, r.center(), &format!("@{id}"), size, color),
-        None => {
+    match path(id).is_some() || id == SERVICE {
+        true => icon(p, r.center(), &format!("@{id}"), size, color),
+        false => {
             let first: String = id.chars().take(1).collect();
             let size = (0.42 * r.width()).round();
             let first = first.to_uppercase();

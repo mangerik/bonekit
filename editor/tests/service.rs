@@ -107,7 +107,8 @@ impl Place {
     }
 
     fn connect(&self) {
-        let settings = json!({ "gateway": gateway() }).to_string();
+        let page = format!("{}/credits", gateway());
+        let settings = json!({ "gateway": gateway(), "credits_page": page }).to_string();
         std::fs::write(self.settings().join("settings.json"), settings).unwrap();
     }
 
@@ -339,10 +340,21 @@ fn without_a_gateway_nothing_shows() {
                     paint(&mut all, &mut window);
                     assert_eq!(said(&window, "Bonekit AI"), gateway);
                 }
+                window.key(Key::Escape);
+                guide(&mut window);
+                paint(&mut all, &mut window);
+                assert_eq!(said(&window, "Bonekit AI."), gateway);
+                let today = names.len() == 1 && !gateway;
+                assert_eq!(said(&window, "None is on this computer yet"), today);
             }
         }
         all
     };
+    // Nobody in the welcome moves by itself, or no two pictures would be the same.
+    let motion = kit::settings().join("motion.txt");
+    let before = std::fs::read(&motion).ok();
+    std::fs::create_dir_all(kit::settings()).unwrap();
+    std::fs::write(&motion, "less").unwrap();
     // The settings list the folders that were opened, so both have been before the first picture.
     for path in [&place.folder, &place.top().join("empty")] {
         std::fs::create_dir_all(path).unwrap();
@@ -350,7 +362,7 @@ fn without_a_gateway_nothing_shows() {
     }
     let today = round(false, false);
     let ours = round(true, false);
-    assert!(today.len() >= 38, "{}", today.len());
+    assert!(today.len() >= 44, "{}", today.len());
     assert_eq!(today.len(), ours.len());
     for (i, (a, b)) in today.iter().zip(&ours).enumerate() {
         assert!(a == b, "picture {i} is another one");
@@ -359,6 +371,10 @@ fn without_a_gateway_nothing_shows() {
     let with = round(true, true);
     let same = today.iter().zip(&with).filter(|(a, b)| a == b).count();
     assert!(same < today.len());
+    match before {
+        Some(text) => std::fs::write(&motion, text).unwrap(),
+        None => std::fs::remove_file(&motion).unwrap(),
+    }
 }
 
 #[test]
@@ -500,6 +516,163 @@ fn ends_before_it_costs_more_than_was_said() {
     tell(&mut window, "waste the rest of it");
     wait_for(&mut window, "The most that this run may cost is reached");
     show(&mut window, "cap-is-reached");
+}
+
+/// The welcome of the first start, at its third step.
+fn guide(window: &mut Window) {
+    window.command(Modifiers::COMMAND, Key::Comma);
+    window.press("About");
+    window.press("See the welcome again");
+    let start = Instant::now();
+    while !window.harness.state().settled() {
+        assert!(start.elapsed() < Duration::from_secs(20), "nobody comes");
+        window.run(1);
+    }
+    window.run(60);
+    window.key(Key::Enter);
+    window.key(Key::Enter);
+    window.run(120);
+    assert_eq!(window.harness.state().welcome_step(), Some(3));
+}
+
+fn top(window: &Window, begin: &str) -> f32 {
+    let has = |l: String| l.starts_with(begin);
+    let mut all = window
+        .harness
+        .query_all_by(|n| n.label().or(n.value()).is_some_and(has));
+    all.next().unwrap().rect().top()
+}
+
+/// Bonekit AI stands below the person's own agents in the welcome, and is never chosen by itself.
+#[test]
+#[ignore = "needs bonekit-ai and the fake gateway"]
+fn the_welcome_offers_it_below_the_agents() {
+    let place = Place::new("ai-guide");
+    let offer = "Bonekit AI. Needs an account and credits";
+    let truth = "With your own agent, making from words is free and needs no account.";
+    for (name, names) in [("none", &["bonekit"][..]), ("own", &OWN)] {
+        let _ = std::fs::remove_dir_all(place.top().join("programs"));
+        drop(place.ready(names, None));
+        for (end, size) in [
+            ("", vec2(1440.0, 900.0)),
+            ("-narrow", bonekit_editor::LEAST),
+        ] {
+            let mut window = place.sized(&place.folder, names, size);
+            place.answered(&mut window);
+            guide(&mut window);
+            assert!(top(&window, "Claude Code") < top(&window, offer));
+            assert_eq!(said(&window, truth), name == "none");
+            assert!(!said(&window, "None is on this computer yet"));
+            show(&mut window, &format!("guide-{name}{end}"));
+
+            // The sign-in that there is, and back into the welcome.
+            window.press("Sign in");
+            wait_for(&mut window, "Say yes in your browser");
+            window.run(100);
+            show(&mut window, &format!("guide-{name}-signing-in{end}"));
+            window.press("Cancel");
+            wait_for(&mut window, offer);
+            assert_eq!(window.harness.state().welcome_step(), Some(3));
+        }
+    }
+    let _ = std::fs::remove_dir_all(place.top().join("programs"));
+    drop(place.ready(&["bonekit"], None));
+    let mut window = place.sized(&place.folder, &["bonekit"], vec2(1440.0, 900.0));
+    place.answered(&mut window);
+    guide(&mut window);
+    order("switch", json!({ "interval": 1 }));
+    window.press("Sign in");
+    wait_for(&mut window, "Say yes in your browser");
+    let code = code(&window);
+    order(
+        "account",
+        json!({ "account": place.account(), "credits": 0 }),
+    );
+    order(
+        "approve",
+        json!({ "user_code": code, "account": place.account() }),
+    );
+    wait_for(&mut window, "You are signed in");
+    window.press("Go on");
+    wait_for(&mut window, "Bonekit AI. 0 credits left. Get more on ");
+    window.run(100);
+    show(&mut window, "guide-no-credits");
+    // What is bought in the browser shows by itself.
+    window.press("Buy credits");
+    order(
+        "account",
+        json!({ "account": place.account(), "credits": 1000 }),
+    );
+    wait_for(&mut window, "Bonekit AI. 1,000 credits left");
+    show(&mut window, "guide-signed-in");
+    assert!(!said(&window, "Bonekit AI is chosen"));
+    window.press("Use");
+    wait_for(&mut window, "Bonekit AI is chosen");
+    show(&mut window, "guide-chosen");
+    // Whoever begins with a character of their own is not sent to the settings any more.
+    window.key(Key::Enter);
+    window.press("Your own character");
+    window.harness.get_by_label("Describe your character");
+}
+
+/// The way to the page where credits are bought, only where `bonekit-ai` knows one.
+#[test]
+#[ignore = "needs bonekit-ai and the fake gateway"]
+fn leads_to_where_credits_are_bought() {
+    let place = Place::new("ai-buy");
+    let page = format!("{}/credits", gateway());
+    let mut window = place.ready(&OWN, None);
+    choose(
+        &mut window,
+        "Agent: Claude Code",
+        "Bonekit AI, not signed in",
+    );
+    wait_for(&mut window, "Sign in to use Bonekit AI");
+    order("switch", json!({ "interval": 1 }));
+    window.press("Sign in");
+    wait_for(&mut window, "Say yes in your browser");
+    let code = code(&window);
+    order(
+        "account",
+        json!({ "account": place.account(), "credits": 0 }),
+    );
+    order(
+        "approve",
+        json!({ "user_code": code, "account": place.account() }),
+    );
+    wait_for(&mut window, "You are signed in");
+    window.press("Go on");
+    let none = format!("You have no credits. They are bought on {page}.");
+    wait_for(&mut window, &none);
+    show(&mut window, "no-credits-after-signing-in");
+    choose(&mut window, "Agent: Bonekit AI", "Fake small");
+    let less = format!("This needs up to 20 credits. You have 0. Credits are bought on {page}.");
+    wait_for(&mut window, &less);
+    show(&mut window, "no-credits");
+    window.command(Modifiers::COMMAND, Key::Comma);
+    window.press("Bonekit AI");
+    wait_for(&mut window, "None yet");
+    wait_for(&mut window, &format!("Copy {page}"));
+    show(&mut window, "settings-no-credits");
+    window.press("Buy credits");
+    window.key(Key::Escape);
+    order(
+        "account",
+        json!({ "account": place.account(), "credits": 1000 }),
+    );
+    wait_for(&mut window, COST);
+    drop(window);
+
+    // Another gateway that names no page.
+    place.sign_in(0);
+    let settings = json!({ "gateway": gateway() }).to_string();
+    std::fs::write(place.settings().join("settings.json"), settings).unwrap();
+    let mut window = place.window(&place.folder, &OWN);
+    place.answered(&mut window);
+    choose(&mut window, "Agent: Claude Code", "Fake small");
+    wait_for(&mut window, "This needs up to 20 credits. You have 0.");
+    assert!(!said(&window, &less[..60]));
+    assert!(window.harness.query_by_label("Buy credits").is_none());
 }
 
 /// Everything else that can stand between a person and a run.

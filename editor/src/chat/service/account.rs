@@ -41,6 +41,8 @@ pub struct Page {
     /// The code of a sign-in, and the address of its page.
     pub code: Option<[String; 2]>,
     pub credits: Vec<[String; 2]>,
+    /// The page where more are bought.
+    pub buy: Option<String>,
     /// The name, and what is to be known about it.
     pub models: Vec<[String; 2]>,
     /// The model, what it was for, and what it has cost. None while that is not known.
@@ -235,6 +237,7 @@ impl Service {
             return page;
         };
         page.credits = lines(account);
+        page.buy = self.credits_page();
         page.models = self.models().iter().map(about_model).collect();
         let name = |id: &Value| {
             let model = self.models().iter().find(|m| m["id"] == *id);

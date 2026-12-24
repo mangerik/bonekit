@@ -9,11 +9,12 @@ use eframe::egui::{
     Shape, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
-use crate::agents::MAKERS;
+use crate::agents::{MAKERS, SERVICE};
 use crate::brands;
 use crate::cast::{Act, Cast, EXAMPLES, GUPALA, JALAK, KIRANA, NAGA, OREN, Player};
+use crate::chat::service::{Act as Does, Card};
 use crate::chat::{Chat, Models, Phase};
-use crate::chat_panel::{spinner, terminal};
+use crate::chat_panel::{self, spinner, terminal};
 use crate::icons::icon;
 use crate::look::{
     self, BRIGHT, EDGE, GOOD, HIT, LINE, MEDIUM, MUTED, PAD, SIZE, SMALL, SOFT, TEXT, WELL, Weight,
@@ -75,6 +76,8 @@ const WORDS: f32 = 15.0;
 /// How wide the cards are at most.
 const CARD: f32 = 600.0;
 const LIST: f32 = 540.0;
+/// The least that the card of a sign-in is wide.
+const SIGN_IN: f32 = 480.0;
 const BOTH: f32 = 760.0;
 const FIRST: f32 = 900.0;
 const BETWEEN: f32 = 12.0;
@@ -225,7 +228,10 @@ impl Welcome {
         let dt = ui.input(|i| i.stable_dt).min(0.05);
         self.since += dt;
         ui.painter().rect_filled(whole, 0.0, WELL);
-        let high = agents_high(now.chat, self.others);
+        let high = match now.chat.sign_in_card() {
+            Some(card) => sign_in_high(ui, &card),
+            None => agents_high(now.chat, self.others),
+        };
         self.high = match calm || self.high == 0.0 {
             true => high,
             false => self.high + (high - self.high) * (14.0 * dt).min(1.0),
@@ -283,6 +289,9 @@ impl Welcome {
             Step::Agent => {
                 let none = now.chat.found.agents.is_empty();
                 let words = match none {
+                    true if now.chat.service_shown() => {
+                        "With your own agent, making from words is free and needs no account. Bonekit AI needs an account and credits."
+                    }
                     true => {
                         "None is on this computer yet. Everything but making from words works without."
                     }
@@ -436,13 +445,17 @@ impl Welcome {
                 236.0 + 2.0 * ((free - 236.0) / 2.0).clamp(52.0, 112.0),
                 0.0,
             ),
-            Step::Agent => match chat.models() {
+            Step::Agent => match models_of(chat) {
                 Some(models) => {
-                    let high = self.high.max(models_high(models));
+                    let high = self.high.max(models_high(models)).min(520.0);
                     // Beside both cards there is still room for somebody.
-                    (BOTH.min(w - 500.0), high.min(free).min(520.0), 0.0)
+                    let high = high + service_high(chat);
+                    (BOTH.min(w - 500.0), high.min(free), 0.0)
                 }
-                None => (LIST, self.high.min(free).min(620.0), 0.0),
+                None => {
+                    let high = self.high.min(620.0) + service_high(chat);
+                    (LIST, high.min(free), 0.0)
+                }
             },
             Step::First => (
                 FIRST,
@@ -522,8 +535,8 @@ impl Welcome {
         let high = match self.step {
             Step::Yours => 460.0,
             _ => {
-                let models = chat.models().map(models_high);
-                self.high + models.map_or(0.0, |m| m + BETWEEN)
+                let models = models_of(chat).map(models_high);
+                self.high + models.map_or(0.0, |m| m + BETWEEN) + service_high(chat)
             }
         };
         let high = high.min(most).round();
@@ -1409,6 +1422,8 @@ enum Kind {
     /// This line installs it.
     Install(&'static str),
     Missing,
+    /// Bonekit AI, and what its button does. Without one it is in use, or there is nothing to do.
+    Ours(Option<(String, Does)>),
 }
 
 /// Those that are here first, and then those that could be.
@@ -1487,8 +1502,65 @@ fn models_high(models: &Models) -> f32 {
     HEAD + models.all.len() as f32 * ROW + 10.0
 }
 
+/// The models beside the agents. While somebody signs in to Bonekit AI there is only that.
+fn models_of(chat: &Chat) -> Option<&Models> {
+    chat.models().filter(|_| chat.sign_in_card().is_none())
+}
+
+/// How much higher all of it is with Bonekit AI below the agents.
+fn service_high(chat: &Chat) -> f32 {
+    match chat.service_shown() && chat.sign_in_card().is_none() {
+        true => BETWEEN + HERE,
+        false => 0.0,
+    }
+}
+
+fn sign_in_high(ui: &Ui, card: &Card) -> f32 {
+    chat_panel::service::high(ui, card, SIGN_IN)
+}
+
+/// Bonekit AI in a card of its own, which stays in view however long the list above it is.
+fn service(ui: &mut Ui, r: Rect, chat: &Chat) -> Option<Wish> {
+    chat.look_at_service(ui.ctx());
+    ui.painter().add(look::card(r));
+    let (about, wrong, button) = chat.service_in_a_line();
+    let line = Line {
+        sign: SERVICE.into(),
+        id: SERVICE.into(),
+        name: "Bonekit AI".into(),
+        about,
+        color: if wrong { HIT } else { MUTED },
+        here: true,
+        kind: Kind::Ours(button),
+    };
+    let wish = agent(ui, r, &line, chat.phase());
+    if chat.uses_service() && line.kind == Kind::Ours(None) {
+        let at = r.right_center() - vec2(PAD + 8.0, 0.0);
+        icon(ui.painter(), at, "check", 15.0, BRIGHT);
+        heard(
+            ui,
+            Rect::from_center_size(at, Vec2::splat(15.0)),
+            "Bonekit AI is chosen",
+        );
+    }
+    wish
+}
+
 /// The agents, and with them the models of the one in use once it has said which it has: beside them, or in `two` rows.
 fn agents(ui: &mut Ui, r: Rect, two: bool, chat: &Chat, others: &mut bool) -> Option<Asked> {
+    if let Some(card) = chat.sign_in_card() {
+        let act = chat_panel::service::show(ui, r, &card);
+        return act.map(|act| Asked::Wish(Wish::Service(act)));
+    }
+    let mut wish = None;
+    let r = match service_high(chat) {
+        0.0 => r,
+        _ => {
+            let below = r.with_min_y(r.bottom() - HERE);
+            wish = service(ui, below, chat);
+            r.with_max_y(below.top() - BETWEEN)
+        }
+    };
     let models = chat.models();
     let (list, place) = match models {
         Some(models) if two => {
@@ -1504,7 +1576,6 @@ fn agents(ui: &mut Ui, r: Rect, two: bool, chat: &Chat, others: &mut bool) -> Op
         }
         None => (r, Rect::ZERO),
     };
-    let mut wish = None;
     let (about, color) = match chat.found.bonekit {
         Some(_) => (
             "Your own agent needs no key and no account with Bonekit.",
@@ -1655,12 +1726,18 @@ fn column(
         ui.allocate_space(vec2(body.width(), high));
         rows(ui, top, body);
     });
-    look::fade(inside.painter(), &list, look::RAISED);
+    // The corners of the card are round where the fade ends.
+    let within = inside
+        .painter()
+        .with_clip_rect(body.shrink2(vec2(4.0, 0.0)));
+    look::fade(&within, &list, look::RAISED);
 }
 
 fn agent(ui: &mut Ui, row: Rect, one: &Line, phase: Phase) -> Option<Wish> {
     let p = ui.painter().clone();
-    look::hair_across(&p, row.x_range().shrink(PAD), row.top(), LINE);
+    if !matches!(one.kind, Kind::Ours(_)) {
+        look::hair_across(&p, row.x_range().shrink(PAD), row.top(), LINE);
+    }
     // Those that are here are larger.
     let here = one.here;
     let side = if here { 46.0 } else { 28.0 };
@@ -1676,15 +1753,15 @@ fn agent(ui: &mut Ui, row: Rect, one: &Line, phase: Phase) -> Option<Wish> {
             look::RAISED,
         );
     }
-    let name = if one.kind == Kind::Used {
-        "Check"
-    } else {
-        "Connect"
+    let name = match &one.kind {
+        Kind::Used => "Check",
+        Kind::Ours(Some((name, _))) => name,
+        _ => "Connect",
     };
     let wide = match one.kind {
-        Kind::Here | Kind::Used => look::button_width(&p, name, false),
+        Kind::Here | Kind::Used | Kind::Ours(Some(_)) => look::button_width(&p, name, false),
         Kind::Install(_) => look::BUTTON,
-        Kind::Missing => 0.0,
+        Kind::Missing | Kind::Ours(None) => 0.0,
     };
     let size = vec2(wide, look::BUTTON);
     let place = Rect::from_min_size(row.right_center() - vec2(PAD + wide, size.y / 2.0), size);
@@ -1714,7 +1791,7 @@ fn agent(ui: &mut Ui, row: Rect, one: &Line, phase: Phase) -> Option<Wish> {
         one.color,
     );
     heard(ui, words, &format!("{}. {}", one.name, one.about));
-    match one.kind {
+    match &one.kind {
         Kind::Used if phase == Phase::Starts => spinner(ui, place.center()),
         Kind::Used if phase == Phase::Works => {}
         Kind::Used => {
@@ -1734,10 +1811,15 @@ fn agent(ui: &mut Ui, row: Rect, one: &Line, phase: Phase) -> Option<Wish> {
         }
         Kind::Install(line) => {
             if look::tool(ui, place, "copy", &format!("Copy {line}"), "", None).clicked() {
-                ui.ctx().copy_text(line.into());
+                ui.ctx().copy_text((*line).into());
             }
         }
-        Kind::Missing => {}
+        Kind::Ours(Some((_, act))) => {
+            if look::button(ui, place, None, name, Weight::Ghost).clicked() {
+                return Some(Wish::Service(act.clone()));
+            }
+        }
+        Kind::Missing | Kind::Ours(None) => {}
     }
     None
 }

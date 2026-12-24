@@ -21,6 +21,9 @@ pub use account::Page;
 
 /// How old the numbers of the account may be when somebody looks at the list of agents.
 const OLD: Duration = Duration::from_secs(60);
+/// How often the credits are asked for after somebody has gone to buy some, and for how long.
+const LOOKS: Duration = Duration::from_secs(10);
+const SHOPS: Duration = Duration::from_secs(1800);
 /// The estimate asks for sizes in steps, so that not every key that is pressed asks again.
 const STEP: usize = 4096;
 /// Told to the agent once the gateway keeps what is left for a last call.
@@ -91,6 +94,8 @@ pub struct Service {
     trouble: Option<Trouble>,
     /// Somebody signs in: the program that waits for it, and the code with its page.
     signs_in: Option<(Helper, Option<Value>)>,
+    /// The page for credits was opened: by which program, how many there were, and when.
+    buys: Option<(Helper, u64, Instant)>,
     /// To be read once after signing in.
     note: Option<String>,
     estimate: Option<Estimate>,
@@ -149,6 +154,7 @@ impl Service {
                 _ => {}
             }
         }
+        self.wait_for_credits(program, ctx);
         while let Some(got) = self.forgets.as_ref().and_then(Helper::next) {
             if matches!(got, Got::Over) {
                 self.forgets = None;
@@ -175,6 +181,23 @@ impl Service {
                 self.leave(said);
             }
         }
+    }
+
+    /// What was bought in the browser shows here by itself.
+    fn wait_for_credits(&mut self, program: &Path, ctx: &egui::Context) {
+        let Some((opens, had, since)) = &self.buys else {
+            return;
+        };
+        while opens.next().is_some_and(|got| !matches!(got, Got::Over)) {}
+        if self.available().is_none_or(|n| n > *had) || since.elapsed() > SHOPS {
+            self.buys = None;
+            return;
+        }
+        let old = self.asked.is_none_or(|t| t.elapsed() >= LOOKS);
+        if old && self.asks.is_none() && self.trouble.is_none() && ctx.input(|i| i.focused) {
+            self.ask(program, ctx);
+        }
+        ctx.request_repaint_after(LOOKS);
     }
 
     fn learn(&mut self, said: Value) {
@@ -242,6 +265,13 @@ impl Service {
         self.account.as_ref()?["credits"]["available"].as_u64()
     }
 
+    /// The page where credits are bought, if `bonekit-ai` knows one.
+    fn credits_page(&self) -> Option<String> {
+        self.account.as_ref()?["credits_page"]
+            .as_str()
+            .map(acp::clean)
+    }
+
     /// What this may cost, once it is known. Asks for it if nobody has yet.
     fn estimate(&mut self, program: &Path, about: About, ctx: &egui::Context) -> &Estimate {
         let over = |e: &Estimate| matches!(&e.said, Some(Err(t)) if t.wait() == Some(0));
@@ -298,6 +328,10 @@ pub enum Act {
     Model(String),
     Read,
     SignOut,
+    /// Bonekit AI gets the next message.
+    Use,
+    /// Opens the page where credits are bought.
+    Buy,
     /// Further back in the past runs.
     More,
 }
@@ -465,6 +499,12 @@ fn credits(n: u64) -> String {
         1 => "1 credit".into(),
         n => format!("{} credits", number(n)),
     }
+}
+
+/// Where credits are bought, as people write an address.
+fn plain(page: &str) -> &str {
+    let page = page.strip_prefix("https://").unwrap_or(page);
+    page.trim_end_matches('/')
 }
 
 fn goes_on_in(seconds: u64) -> String {
@@ -658,6 +698,37 @@ impl Chat {
         service.account.is_none() && service.trouble.as_ref().is_none_or(known)
     }
 
+    /// What there is to do or to read while somebody signs in.
+    pub fn sign_in_card(&self) -> Option<Card> {
+        let service = self.service.borrow();
+        service.signing_in().or(service.after_signing_in())
+    }
+
+    /// How things stand with it in one line, whether something is wrong, and the button that leads on.
+    pub fn service_in_a_line(&self) -> (String, bool, Option<(String, Act)>) {
+        let service = self.service.borrow();
+        let wrong = service.trouble.as_ref();
+        if let Some(trouble) = wrong.filter(|t| !signed_out(&t.said)) {
+            let [title, _] = trouble.words("");
+            return (title, true, trouble.way_on());
+        }
+        let Some(left) = service.available() else {
+            if service.asks.is_some() && !self.signed_out_of_service() {
+                return ("Being asked for".into(), false, None);
+            }
+            let says = "Needs an account and credits. Nothing to install.";
+            return (says.into(), false, Some(("Sign in".into(), Act::SignIn)));
+        };
+        let page = service.credits_page().filter(|_| left == 0);
+        if let Some(page) = page {
+            let says = format!("0 credits left. Get more on {}.", plain(&page));
+            return (says, false, Some(("Buy credits".into(), Act::Buy)));
+        }
+        let says = format!("{} left", credits(left));
+        let button = (!self.uses_service()).then(|| ("Use".into(), Act::Use));
+        (says, false, button)
+    }
+
     /// The models on offer, with what a new character or a change costs.
     pub fn offers(&self, new: bool) -> Vec<Offer> {
         let service = self.service.borrow();
@@ -805,7 +876,14 @@ impl Chat {
         if let Some(trouble) = service.trouble.as_ref().filter(|_| !known) {
             return fault(trouble);
         }
+        let available = service.available().unwrap_or(0);
+        let page = service.credits_page();
         let Some(about) = about else {
+            if let Some(page) = page.filter(|_| available == 0) {
+                let says = format!("They are bought on {}.", plain(&page));
+                let title = "You have no credits";
+                return card(title, &says, &[own, ("Buy credits", Act::Buy)]);
+            }
             let says = "The list says about what each one costs.";
             return card(
                 "Choose a model",
@@ -813,7 +891,6 @@ impl Chat {
                 &[("Choose a model", Act::Choose), own],
             );
         };
-        let available = service.available().unwrap_or(0);
         let estimate = match &service.estimate(program, about.clone(), ctx).said {
             None => return Some(Stand::Asks),
             Some(Err(trouble)) => return fault(trouble),
@@ -823,7 +900,7 @@ impl Chat {
         let [low, high, cap] = ["low_credits", "high_credits", "cap_credits"].map(of);
         if cap > available {
             let title = format!("This needs up to {}", credits(cap));
-            let says = format!("You have {}.", number(available));
+            let mut says = format!("You have {}.", number(available));
             let mut buttons = vec![own];
             // Another one that costs less, with its price, and never by itself.
             let costs = |m: &Value| m["about_credits"][about.1].as_u64();
@@ -837,6 +914,10 @@ impl Chat {
             });
             if let Some((name, id)) = &name {
                 buttons.push((name, Act::Model(id.clone())));
+            }
+            if let Some(page) = page {
+                says += &format!(" Credits are bought on {}.", plain(&page));
+                buttons.push(("Buy credits", Act::Buy));
             }
             return card(&title, &says, &buttons);
         }
@@ -869,6 +950,17 @@ impl Chat {
             Act::Cancel => {
                 service.signs_in = None;
                 service.ask(&program, ctx);
+            }
+            Act::Buy => {
+                let had = service.available().unwrap_or(0);
+                match Helper::start(&program, &["buy"], true, ctx) {
+                    Ok(helper) => service.buys = Some((helper, had, Instant::now())),
+                    Err(why) => service.trouble = Some(Trouble::own(why)),
+                }
+            }
+            Act::Use => {
+                drop(service);
+                self.choose(SERVICE);
             }
             Act::Again => {
                 service.estimate = None;
