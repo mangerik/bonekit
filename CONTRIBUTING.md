@@ -89,7 +89,7 @@ tests/player.sh               # does the same with the player for web pages, and
 
 After a change to the skill, the server or `look`, a maintainer lets a fresh agent make a character from one sentence, in an empty folder on a Mac. `tests/agent.sh` runs the agent whose command it is given, counts, and plays the result in Godot and on the demo page. It costs money and a person has to look at the pictures, so no other script starts it. Before the first run, `tests/agent-user-make.sh` makes a macOS user of its own for the agent, once, with `sudo`, so that it reaches nothing of yours; `tests/agent-user-remove.sh` takes it away again, and `tests/agent-user.sh` tries both without changing your Mac. See [docs/agent-design.md](docs/agent-design.md#8-how-it-is-tested).
 
-The downloads for every system are built only for a version tag, or by hand: `gh workflow run release.yml --ref <branch>`. After a change to the way they are packed, a maintainer starts it once.
+The downloads for every system are built only for a version tag, or by hand: `gh workflow run release.yml --ref <branch>`. `tools/installers.sh` makes the same files on one Mac, and can sign those for macOS, see [docs/signing.md](docs/signing.md); `tests/signing.sh` tries that without a certificate and ends in SIGNING OK. After a change to the way they are packed, a maintainer starts it once.
 
 ## Rules that the checks enforce
 

@@ -3,28 +3,55 @@
 # Windows, an archive for Linux. tools/installers.sh makes all of them on one Mac. After it was built with:
 #   cargo build --release --locked --manifest-path editor/Cargo.toml --target <target>
 #   cargo build --release --locked -p bonekit-cli --target <target>
+#   cargo build --release --locked --manifest-path crates/ai/Cargo.toml --target-dir target/ai --target <target>
 #   tools/pack-editor.sh <target> <name of the system>
-# The program bonekit lies beside the editor, which gives its tools to an agent in the chat. The licences of the letters
-# and the icons go along, as they ask for.
+# The program bonekit lies beside the editor, which gives its tools to an agent in the chat, and so does bonekit-ai, which
+# alone speaks with the gateway of Bonekit AI. The licences of the letters and the icons go along, as they ask for.
+# For macOS it can sign the app and have it looked at by Apple, see docs/signing.md:
+#   BONEKIT_SIGN_IDENTITY   the name of a certificate "Developer ID Application: ...". "-" signs without one, to try it
+#   BONEKIT_NOTARY_PROFILE  the name under which `xcrun notarytool store-credentials` has kept the account
+# Then there is a file in dist/ only if every step has worked.
 cd "$(dirname "$0")/.." || exit 1
 set -e
 built="editor/target/$1/release"
 program="target/$1/release/bonekit"
+service="target/ai/$1/release/bonekit-ai"
 mkdir -p dist
 case "$1" in
 *windows*)
 	# Needs makensis, of NSIS 3.
 	version=$(sed -n 's/^version = "\(.*\)"/\1/p' editor/Cargo.toml | head -1)
-	cp editor/fonts/*.txt editor/icon/icon.ico "$program.exe" tools/pack-editor.nsi "$built/"
+	cp editor/fonts/*.txt editor/icon/icon.ico "$program.exe" "$service.exe" tools/pack-editor.nsi "$built/"
 	(cd "$built" && makensis -V2 -DVERSION="$version" -DNUMBERS="${version%%-*}.0" -DOUT="bonekit-editor-$2-setup.exe" pack-editor.nsi)
 	mv "$built/bonekit-editor-$2-setup.exe" dist/
 	;;
 *apple*)
+	identity="${BONEKIT_SIGN_IDENTITY:-}"
+	profile="${BONEKIT_NOTARY_PROFILE:-}"
+	image="bonekit-editor-$2.dmg"
+	fail() {
+		echo "$*" >&2
+		exit 1
+	}
+	if [ -n "$identity$profile" ]; then
+		# Nobody shall take one from before for the signed one.
+		rm -f "dist/$image"
+		case "$identity" in
+		"") fail "BONEKIT_NOTARY_PROFILE needs BONEKIT_SIGN_IDENTITY: Apple looks only at what is signed" ;;
+		-) [ -z "$profile" ] || fail "Apple looks only at what is signed with a certificate" ;;
+		*)
+			[ -n "$profile" ] || fail "BONEKIT_SIGN_IDENTITY needs BONEKIT_NOTARY_PROFILE: macOS refuses what Apple has not looked at"
+			# Any other certificate would show its name to everybody, and macOS would still refuse the app.
+			security find-identity -v -p codesigning | grep -F -- "$identity" | grep -q '"Developer ID Application: ' ||
+				fail "no certificate \"Developer ID Application\" is called $identity here"
+			;;
+		esac
+	fi
 	version=$(sed -n 's/^version = "\(.*\)"/\1/p' editor/Cargo.toml | head -1)
 	app="$built/Bonekit Editor.app/Contents"
 	rm -rf "$built/Bonekit Editor.app" "$built/icon.iconset"
 	mkdir -p "$app/MacOS" "$app/Resources" "$built/icon.iconset"
-	cp "$built/bonekit-editor" "$program" "$app/MacOS/"
+	cp "$built/bonekit-editor" "$program" "$service" "$app/MacOS/"
 	cp editor/fonts/*.txt "$app/Resources/"
 	# Without 16 and 32: macOS scales the larger ones down itself, and lays small ones of ours on a grey tile.
 	for size in 128 256; do
@@ -50,20 +77,51 @@ case "$1" in
 </dict>
 </plist>
 END
-	# Without a certificate. This only seals the folder, or macOS calls it damaged.
-	codesign --force --sign - "$app/MacOS/bonekit"
-	codesign --force --sign - "$built/Bonekit Editor.app"
+	# Without a certificate this only seals the folder, or macOS calls it damaged. With one, every program gets the hardened
+	# runtime without any exception: none of ours makes code while it runs or loads that of others, and what they start,
+	# such as an agent, has a signature of its own.
+	sign() {
+		case "$identity" in
+		"") codesign --force --sign - "$1" ;;
+		-) codesign --force --options runtime --timestamp=none --sign - "$1" ;;
+		*) codesign --force --options runtime --timestamp --sign "$identity" "$1" ;;
+		esac
+	}
+	sign "$app/MacOS/bonekit"
+	sign "$app/MacOS/bonekit-ai"
+	# The editor is the program of the app, and is signed with it.
+	sign "$built/Bonekit Editor.app"
+	codesign --verify --deep --strict "$built/Bonekit Editor.app"
 	# The usual window: the app, and beside it the folder where it is dragged to.
 	rm -rf "$built/dmg"
 	mkdir "$built/dmg"
 	ditto "$built/Bonekit Editor.app" "$built/dmg/Bonekit Editor.app"
 	ln -s /Applications "$built/dmg/Applications"
-	hdiutil create -quiet -ov -volname "Bonekit Editor" -srcfolder "$built/dmg" -fs HFS+ -format UDZO "dist/bonekit-editor-$2.dmg"
+	hdiutil create -quiet -ov -volname "Bonekit Editor" -srcfolder "$built/dmg" -fs HFS+ -format UDZO "$built/$image"
 	rm -rf "$built/dmg"
+	[ -z "$identity" ] || sign "$built/$image"
+	if [ -n "$profile" ]; then
+		# It ends well also when Apple has refused the file.
+		said=$(xcrun notarytool submit "$built/$image" --keychain-profile "$profile" --wait --output-format json)
+		case "$(echo "$said" | tr -d ' \n')" in
+		*'"status":"Accepted"'*) ;;
+		*) fail "Apple has not accepted it. The reasons: xcrun notarytool log <id> --keychain-profile $profile. It said: $said" ;;
+		esac
+		xcrun stapler staple "$built/$image"
+		xcrun stapler validate "$built/$image"
+		# What a Mac says that has fetched it. Also where the check is switched off, and everything is "accepted".
+		notarized() {
+			said=$(spctl --assess -vv "$@" 2>&1) || fail "macOS refuses it: $said"
+			case "$said" in *"source=Notarized Developer ID"*) ;; *) fail "macOS does not know it as notarized: $said" ;; esac
+		}
+		notarized --type open --context context:primary-signature "$built/$image"
+		notarized --type execute "$built/Bonekit Editor.app"
+	fi
+	mv "$built/$image" dist/
 	;;
 *)
-	cp editor/fonts/*.txt "$program" "$built/"
-	tar -czf "dist/bonekit-editor-$2.tar.gz" -C "$built" bonekit-editor bonekit OFL.txt LUCIDE.txt LOBE-ICONS.txt
+	cp editor/fonts/*.txt "$program" "$service" "$built/"
+	tar -czf "dist/bonekit-editor-$2.tar.gz" -C "$built" bonekit-editor bonekit bonekit-ai OFL.txt LUCIDE.txt LOBE-ICONS.txt
 	;;
 esac
 ls -l dist

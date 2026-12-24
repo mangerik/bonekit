@@ -10,6 +10,9 @@ use crate::gateway::fail;
 
 const SERVICE: &str = "Bonekit AI";
 
+/// The gateway of every copy that is told no other one.
+const GATEWAY: &str = "https://api.bonekit.com";
+
 pub struct Store {
     folder: PathBuf,
     /// For the agent, which is large and belongs to this computer alone.
@@ -55,6 +58,13 @@ impl Store {
     pub fn settings(&self) -> Option<Value> {
         let text = std::fs::read(self.folder.join("settings.json")).ok()?;
         serde_json::from_slice(&text).ok()
+    }
+
+    /// The address in the settings, or the one of Bonekit. A folder of its own, as tests have, has none by itself.
+    pub fn gateway(&self) -> Option<String> {
+        let told = self.settings().unwrap_or_default();
+        let own = self.system.then_some(GATEWAY);
+        told["gateway"].as_str().or(own).map(Into::into)
     }
 
     fn token_file(&self) -> PathBuf {
@@ -182,6 +192,35 @@ fn private() -> OpenOptions {
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     options
+}
+
+#[test]
+fn a_copy_that_is_told_nothing_knows_the_gateway_of_bonekit() {
+    let folder = std::env::temp_dir().join(format!("bonekit-ai-gateway-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let store = |system| Store {
+        folder: folder.clone(),
+        programs: folder.clone(),
+        system,
+    };
+    let ours = Some("https://api.bonekit.com".into());
+    assert_eq!(
+        (store(true).gateway(), store(false).gateway()),
+        (ours.clone(), None)
+    );
+    let write = |text: &str| std::fs::write(folder.join("settings.json"), text).unwrap();
+    write(r#"{"agent_from": "https://files.example"}"#);
+    assert_eq!(
+        (store(true).gateway(), store(false).gateway()),
+        (ours, None)
+    );
+    write(r#"{"gateway": "https://gateway.example"}"#);
+    let other = Some("https://gateway.example".into());
+    assert_eq!(
+        (store(true).gateway(), store(false).gateway()),
+        (other.clone(), other)
+    );
+    std::fs::remove_dir_all(folder).unwrap();
 }
 
 /// Only by hand, because it touches the passwords of the person who runs it. Three starts, with `keep`, `read` and

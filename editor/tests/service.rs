@@ -288,7 +288,7 @@ fn choose(window: &mut Window, from: &str, row: &str) {
 
 const COST: &str = "About 5 to 15 credits, never more than 20";
 
-/// The state of every installed copy: `bonekit-ai` is here or not, and knows no gateway.
+/// A copy without `bonekit-ai`, as one that was built from the source, or with one that knows no gateway.
 #[test]
 #[ignore = "needs bonekit-ai"]
 fn without_a_gateway_nothing_shows() {

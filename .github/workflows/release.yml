@@ -80,8 +80,9 @@ jobs:
         working-directory: editor
         run: cargo test --release --locked --target ${{ matrix.target }}
       - run: cargo build --release --locked --manifest-path editor/Cargo.toml --target ${{ matrix.target }}
-      # It lies beside the editor, for the agent in the chat.
+      # They lie beside the editor, for the agent in the chat.
       - run: cargo build --release --locked -p bonekit-cli --target ${{ matrix.target }}
+      - run: cargo build --release --locked --manifest-path crates/ai/Cargo.toml --target-dir target/ai --target ${{ matrix.target }}
       - name: Install the program that makes the installer
         if: runner.os == 'Windows'
         run: |

@@ -3,6 +3,10 @@
 
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::{Arc, Mutex};
+
+use bonekit_editor::backend::first_that_opens;
+use eframe::egui_wgpu::WgpuSetup;
 
 const HELP: &str = "\
 Opens a window in which a character plays its movements, and in which its joints, its poses and their timing are set by
@@ -67,12 +71,33 @@ fn main() -> ExitCode {
         viewport: window,
         ..Default::default()
     };
-    let start = |cc: &eframe::CreationContext| -> Result<Box<dyn eframe::App>, _> {
-        let mut app = bonekit_editor::App::new(cc, path)?;
-        app.remember_tabs(&cc.egui_ctx);
-        Ok(Box::new(app))
+    let WgpuSetup::CreateNew(setup) = &options.wgpu_options.wgpu_setup else {
+        unreachable!("the window library makes a new one unless it is given one");
     };
-    match eframe::run_native("bonekit-editor", options, Box::new(start)) {
+    let opened = first_that_opens(setup.instance_descriptor.backends, |backends| {
+        // The one that is at work, until the window is there. What fails later has the person's work in it, and is not
+        // begun again.
+        let at_work = Arc::new(Mutex::new(None));
+        let mut options = options.clone();
+        if let WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup {
+            setup.instance_descriptor.backends = backends;
+            let (about, at_work) = (setup.device_descriptor.clone(), at_work.clone());
+            setup.device_descriptor = Arc::new(move |adapter| {
+                *at_work.lock().unwrap() = Some(adapter.get_info().backend);
+                about(adapter)
+            });
+        }
+        let (path, begun) = (path.clone(), at_work.clone());
+        let start = move |cc: &eframe::CreationContext| -> Result<Box<dyn eframe::App>, _> {
+            *begun.lock().unwrap() = None;
+            let mut app = bonekit_editor::App::new(cc, path)?;
+            app.remember_tabs(&cc.egui_ctx);
+            Ok(Box::new(app))
+        };
+        eframe::run_native("bonekit-editor", options, Box::new(start))
+            .map_err(|why| (why, *at_work.lock().unwrap()))
+    });
+    match opened {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("error: the window cannot be opened: {e}");

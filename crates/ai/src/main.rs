@@ -63,9 +63,9 @@ Linux and Windows there is no sandbox yet, and <path> changes nothing.
 With the errors `too_many_requests` and `service_limit_reached` comes `retry_after`, the seconds to wait. The first is
 about this person, the second about everybody together.
 
-The address of the gateway is in settings.json, {\"gateway\": \"https://...\"}, in the folder bonekit-ai where this system
-keeps settings, or in the folder BONEKIT_AI_SETTINGS. In that one the token is kept in a file too, and
-no browser is opened, for tests.
+The gateway is https://api.bonekit.com, or the one in settings.json, {\"gateway\": \"https://...\"}, in the folder bonekit-ai
+where this system keeps settings. With BONEKIT_AI_SETTINGS that file is in the folder named there and has to name the
+gateway, the token is kept in a file there too, and no browser is opened, for tests.
 `agent_from` beside it names another https address for the files of the agent, whose checksums stay the same.";
 
 /// shortcut: one of the three forms of the protocol, until the agent is set up for another one too.
@@ -176,8 +176,7 @@ fn readable<'a>(words: &[&'a str]) -> Option<Vec<&'a str>> {
 fn open() -> Result<(Store, Gateway), Value> {
     let not_yet = || fail("not_available", "Bonekit AI is not available yet.");
     let store = Store::new().ok_or_else(not_yet)?;
-    let settings = store.settings().ok_or_else(not_yet)?;
-    let gateway = Gateway::new(settings["gateway"].as_str().ok_or_else(not_yet)?)?;
+    let gateway = Gateway::new(&store.gateway().ok_or_else(not_yet)?)?;
     Ok((store, gateway))
 }
 

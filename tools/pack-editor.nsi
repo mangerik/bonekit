@@ -34,6 +34,8 @@ Section
 	; bonekit.exe gives its tools to an agent in the chat, and is found because it lies beside the editor.
 	File bonekit-editor.exe
 	File bonekit.exe
+	; So does bonekit-ai.exe, which alone speaks with the gateway of Bonekit AI.
+	File bonekit-ai.exe
 	File OFL.txt
 	File LUCIDE.txt
 	File LOBE-ICONS.txt
@@ -53,6 +55,7 @@ SectionEnd
 Section Uninstall
 	Delete "$INSTDIR\bonekit-editor.exe"
 	Delete "$INSTDIR\bonekit.exe"
+	Delete "$INSTDIR\bonekit-ai.exe"
 	Delete "$INSTDIR\OFL.txt"
 	Delete "$INSTDIR\LUCIDE.txt"
 	Delete "$INSTDIR\LOBE-ICONS.txt"

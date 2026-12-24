@@ -5,6 +5,7 @@ mod agent;
 mod agents;
 mod app;
 mod attach;
+pub mod backend;
 mod bench;
 mod brands;
 mod cast;
