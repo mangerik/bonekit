@@ -31,7 +31,9 @@ JSON object on each line, with an `event`. A mistake is the event `error` with t
   bonekit-ai account                       credits, plan, and the models on offer that the agent can speak with.
                                            `remembered_as` is the word for this person beside what is remembered on
                                            this computer. It says nothing about them. Without an `account_id` from the
-                                           gateway it is another one for each sign-in
+                                           gateway it is another one for each sign-in. `credits_page` is where
+                                           credits are bought, or null if nobody has named a page
+  bonekit-ai buy                           opens that page in the browser, and prints it. Nothing is bought by this
   bonekit-ai usage [--after <next>]        the runs of this account and what they cost, page by page
   bonekit-ai agent [--read <path>]...      fetches the agent, opencode, if it is not here yet, and prints where it is and
                                            where its licence is. While it comes there are lines `fetching`. `read` says
@@ -66,7 +68,8 @@ about this person, the second about everybody together.
 The gateway is https://api.bonekit.com, or the one in settings.json, {\"gateway\": \"https://...\"}, in the folder bonekit-ai
 where this system keeps settings. With BONEKIT_AI_SETTINGS that file is in the folder named there and has to name the
 gateway, the token is kept in a file there too, and no browser is opened, for tests.
-`agent_from` beside it names another https address for the files of the agent, whose checksums stay the same.";
+`credits_page` beside it names the page where credits are bought. Only for the gateway of Bonekit it is known without that.
+`agent_from` names another https address for the files of the agent, whose checksums stay the same.";
 
 /// shortcut: one of the three forms of the protocol, until the agent is set up for another one too.
 const FORM: &str = "openai-chat";
@@ -107,6 +110,7 @@ fn main() -> ExitCode {
         ["sign-in", "--label", label] => sign_in(Some(label)),
         ["sign-out"] => sign_out(),
         ["account"] => account(),
+        ["buy"] => buy(),
         ["agent", ref rest @ ..] => match readable(rest) {
             Some(read) => fetch(&read),
             None => return help(),
@@ -337,10 +341,23 @@ fn account() -> Result<(), Value> {
         None => format!("sign-in {token}"),
     };
     account["remembered_as"] = short(&whose).into();
+    account["credits_page"] = store.credits_page(&gateway.address).into();
     if let Some(models) = account["models"].as_array_mut() {
         models.retain(|m| m["api"] == FORM);
     }
     say("account", account);
+    Ok(())
+}
+
+/// Needs no sign-in: the page has one of its own.
+fn buy() -> Result<(), Value> {
+    let (store, gateway) = open()?;
+    let nowhere = || fail("no_page", "Nobody has named a page to buy credits on.");
+    let page = store.credits_page(&gateway.address).ok_or_else(nowhere)?;
+    if store.system {
+        open_page(&page);
+    }
+    say("buy", json!({ "credits_page": page }));
     Ok(())
 }
 

@@ -168,6 +168,21 @@ test('what is remembered belongs to an account, or to one sign-in where the gate
 	assert.equal(new Set([first, nameless, await as(one)]).size, 3);
 });
 
+test('the page where credits are bought is a setting, and only a safe one counts', async () => {
+	await signIn();
+	assert.equal((await once('account', 'account')).credits_page, null);
+	await refused('no_page', 'buy');
+	const names = (credits_page) => writeFileSync(join(settings, 'settings.json'), JSON.stringify({ gateway: address, credits_page }));
+	names('https://pages.example/credits');
+	assert.equal((await once('account', 'account')).credits_page, 'https://pages.example/credits');
+	sent = [];
+	assert.deepEqual(await once('buy', 'buy'), { event: 'buy', credits_page: 'https://pages.example/credits' });
+	assert.equal(sent.length, 0, 'nothing is asked of the gateway');
+	names('file:///Applications');
+	await refused('no_page', 'buy');
+	names();
+});
+
 test('the name of a device is short enough for the gateway, or left out', async () => {
 	for (const [label, kept] of [['ä'.repeat(150), 'ä'.repeat(100)], ['  ', null]]) {
 		sent = [];

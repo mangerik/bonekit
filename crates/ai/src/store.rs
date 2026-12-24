@@ -6,12 +6,14 @@ use std::path::PathBuf;
 
 use serde_json::{Value, json};
 
-use crate::gateway::fail;
+use crate::gateway::{fail, is_safe};
 
 const SERVICE: &str = "Bonekit AI";
 
 /// The gateway of every copy that is told no other one.
 const GATEWAY: &str = "https://api.bonekit.com";
+/// Where the credits of that gateway are bought: the page of the account.
+const CREDITS_PAGE: &str = "https://account.bonekit.com";
 
 pub struct Store {
     folder: PathBuf,
@@ -65,6 +67,15 @@ impl Store {
         let told = self.settings().unwrap_or_default();
         let own = self.system.then_some(GATEWAY);
         told["gateway"].as_str().or(own).map(Into::into)
+    }
+
+    /// The page in the settings, or the one of Bonekit for its own gateway. The protocol does not carry it, and another
+    /// gateway never leads to a page of Bonekit.
+    pub fn credits_page(&self, gateway: &str) -> Option<String> {
+        let told = self.settings().unwrap_or_default();
+        let own = (gateway == GATEWAY).then_some(CREDITS_PAGE);
+        let page = told["credits_page"].as_str().or(own);
+        page.filter(|p| is_safe(p)).map(Into::into)
     }
 
     fn token_file(&self) -> PathBuf {
@@ -220,6 +231,16 @@ fn a_copy_that_is_told_nothing_knows_the_gateway_of_bonekit() {
         (store(true).gateway(), store(false).gateway()),
         (other.clone(), other)
     );
+    // Only the gateway of Bonekit leads to its page, and no address that is not safe is opened.
+    let page = |gateway| store(true).credits_page(gateway);
+    let ours = "https://account.bonekit.com".to_string();
+    assert_eq!(page("https://api.bonekit.com"), Some(ours));
+    assert_eq!(page("https://gateway.example"), None);
+    write(r#"{"credits_page": "https://pages.example/credits"}"#);
+    let told = Some("https://pages.example/credits".to_string());
+    assert_eq!(page("https://gateway.example"), told);
+    write(r#"{"credits_page": "file:///Applications"}"#);
+    assert_eq!(page("https://gateway.example"), None);
     std::fs::remove_dir_all(folder).unwrap();
 }
 
