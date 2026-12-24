@@ -723,8 +723,9 @@ impl Chat {
         let model = self.offered().unwrap_or_default();
         [
             format!("This goes to {} through Bonekit", goes_to(&model)),
-            "Your words, your pictures, the moments cut from your films, and the files of this character. Bonekit passes \
-             them on and keeps none of them, only when a run was, its model and its credits. A picture of somebody \
+            "Your words, your pictures, the moments cut from your films, and the files of this character. Bonekit's \
+             server passes them on and does not store them. It does store facts about each run, such as when it was, \
+             its model, its size and its cost. The full list is on bonekit.com/bonekit-ai/privacy. A picture of somebody \
              else's character is somebody else's.\n\nThe agent works in the folder of this character, and the editor \
              refuses what leads out of it. It has no shell and opens no page."
                 .into(),

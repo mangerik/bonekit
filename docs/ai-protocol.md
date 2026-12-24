@@ -2,7 +2,7 @@
 
 **English** · [Bahasa Indonesia](id/ai-protocol.md)
 
-Version 1. A draft: a fake gateway for tests speaks it, and no real service does. Nothing here is on offer.
+Version 1. The server of [Bonekit AI](guide.md#bonekit-ai) speaks it, and so does a fake gateway for tests.
 
 Bonekit works with the agent that a person already has, without an account and without this protocol. This page is for another way: the agent runs on the person's computer, and its calls to a model go through a **gateway**, which passes them to the maker of the model and counts credits. Anybody may build a gateway or a client from this page.
 

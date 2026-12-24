@@ -4,7 +4,9 @@
 
 **English** · [Bahasa Indonesia](README.id.md)
 
-Vector characters that move, for **Godot 4**. You draw a character as SVG and mark its joints in one text file. One command turns them into one character file, which Godot treats as a scene that is ready to play: bones, animations, attacks and a script to control it.
+Vector characters that move, for **Godot 4** and the web. You draw a character as SVG and mark its joints in one text file. One command turns them into one character file, which Godot treats as a scene that is ready to play: bones, animations, attacks and a script to control it.
+
+Bonekit is free and open source: the program, the editor, the Godot addon and the player for web pages. It needs no account. Get it from the **[releases page](https://github.com/mangerik/bonekit/releases)**, or see it move on [bonekit.com](https://bonekit.com).
 
 ![Kirana fights Gupala](docs/duel.webp)
 
@@ -22,6 +24,7 @@ Vector characters that move, for **Godot 4**. You draw a character as SVG and ma
 | **Your drawing program** | Reads SVG from Inkscape, Figma and others, without editing the file by hand |
 | **An editor** | A program of its own plays every movement without Godot. Joints, poses, keys and timing are set by dragging, and the data file stays pleasant to write by hand |
 | **A chat with your agent** | In the editor you say what should change, and the AI agent on your own computer does it. Every change is shown, and can be taken back |
+| **Bonekit AI, if you want it** | The same chat for people without an agent of their own. It is paid and needs an account. [What it is](#bonekit-ai) |
 | **See changes at once** | `bonekit watch` builds after every save, and Godot shows the new character by itself |
 | **Pictures without Godot** | `bonekit look` paints every movement on one sheet, or one clip moment by moment, in less than half a second |
 | **A movement from a film** | `bonekit look jump.mp4` cuts a film into moments with their seconds, so that an agent can imitate it |
@@ -33,7 +36,18 @@ The whole list is in **[docs/features.md](docs/features.md)**.
 
 You need **[Godot 4.7](https://godotengine.org/download)** or newer. The commands below call it `godot`. On a Mac without that command, use `/Applications/Godot.app/Contents/MacOS/Godot` instead.
 
-The three steps start in the same folder, an empty one for example.
+**To work in a window, take the editor.** It plays the characters without Godot, and builds them into your game. The project of your game needs the addon as well, see [step 3](#3-make-your-own-character-and-see-it-in-your-game).
+
+| Computer | File on the [releases page](https://github.com/mangerik/bonekit/releases) |
+|---|---|
+| Mac with Apple silicon | `bonekit-editor-macos-arm64.dmg` |
+| Mac with Intel | `bonekit-editor-macos-intel.dmg`. Nobody has tried it on such a Mac yet |
+| Windows | `bonekit-editor-windows-x64-setup.exe`. Nobody has tried it on a real Windows computer yet. It is not signed, so Windows warns: *More info*, then *Run anyway* |
+| Linux | `bonekit-editor-linux-x64.tar.gz` |
+
+What it can do is in the [guide](docs/guide.md#the-editor). `SHA256SUMS` beside the files holds their checksums.
+
+**To work with commands,** follow these three steps. They start in the same folder, an empty one for example.
 
 ### 1. Get the program
 
@@ -52,7 +66,7 @@ Or with the [GitHub CLI](https://cli.github.com), here for a Mac with Apple sili
 gh release download v0.1.0-alpha.3 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*" --pattern "*addon.zip"
 ```
 
-The file holds one program, `bonekit`, which needs nothing else. Unpack it into a folder `bin` and let this terminal find it there:
+The file holds one program, `bonekit`, which needs nothing else, and the licences of what is in it. Unpack it into a folder `bin` and let this terminal find it there:
 
 ```sh
 mkdir bin
@@ -63,7 +77,7 @@ bonekit --version
 
 On Windows, in PowerShell: `Expand-Archive bonekit-windows-x64.zip bin`, then `$env:Path = "$PWD\bin;$env:Path"`. To have the program in every terminal, move it to a folder that is in your `PATH` for good.
 
-If macOS refuses to open a program that you downloaded with a browser, allow it once: `xattr -d com.apple.quarantine bin/bonekit`.
+The program for macOS is signed. If you downloaded it with a browser, macOS asks Apple about it at the first start, which needs the internet once.
 
 ### 2. Build an example and play with it
 
@@ -161,6 +175,16 @@ Then say what you want: *Make a new character, a fox with a scarf.* The agent ge
 
 Without MCP it works with every agent that can run a command. In a folder made by `bonekit new` the agent finds the way to the guide by itself, because most agents read the `AGENTS.md` in it. The better an agent sees and draws, the better the character; one that cannot see pictures needs you to look at the result. The same text is in [skills/bonekit](skills/bonekit/SKILL.md), in the form that agents know as a skill.
 
+## Bonekit AI
+
+**You do not need it.** Bonekit AI is for people who have no AI agent of their own and want one that is ready in the chat of the editor. It is paid, with credits, and needs an account. If you already pay for an agent such as Claude Code or Codex, use that: the chat works with it in the same way, and no account with us is involved.
+
+- **What is free stays free.** No feature of Bonekit moves behind a payment.
+- **Where your words go.** With Bonekit AI, your words, your pictures, moments cut from your films and the files of the character pass through our server to the company that runs the AI model. We do not store them. What we do store is in the [privacy text](https://bonekit.com/bonekit-ai/privacy/).
+- **What is open.** `bonekit-ai`, the program on your computer that speaks with our server, is in this repository under [crates/ai](crates/ai), and [its protocol](docs/ai-protocol.md) is written down. The server itself is not open.
+
+What it costs is on [bonekit.com/pricing](https://bonekit.com/pricing/), and how it works in the [guide](docs/guide.md#bonekit-ai).
+
 ## Control it from a script
 
 A script on the parent node, with the character as a child called `Hero`:
@@ -218,6 +242,7 @@ Two more stand on skeletons of their own:
 | `crates/` | The program in Rust: `core` (library, and the built-in movements of each body type), `cli`, and `play`, the runtime without an engine: it does in a game what the addon does in Godot. `web` is the player for web pages, `tools/build-player.sh` builds it |
 | `crates/godot/` | `play` as a library for Godot, for games that want to save time. `tools/build-core.sh` builds it, [the guide](docs/guide.md#the-rust-core-for-many-characters-or-slow-devices) says when it is worth it. A Cargo workspace of its own |
 | `crates/hints/` | What `bonekit check` points at beside mistakes. The editor says the same |
+| `crates/ai/` | `bonekit-ai`, which signs in to Bonekit AI and starts its agent. The editor starts it, and only for people who choose Bonekit AI. A Cargo workspace of its own |
 | `editor/` | The editor, also in Rust. A Cargo workspace of its own, see [docs/editor-design.md](docs/editor-design.md) |
 | `godot/` | Godot project with the addon, the demo and the built characters |
 | `tests/` | Automatic checks, reference data of the prototype ([docs/acuan.md](docs/acuan.md), Indonesian) and test drawings |
@@ -256,7 +281,7 @@ The code of Bonekit is under either of
 - the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)), or
 - the MIT licence ([LICENSE-MIT](LICENSE-MIT)),
 
-at your option. This covers the program, the Godot addon and the starting characters in `characters/_template` and `characters/_mascot`, which `bonekit new` copies.
+at your option. This covers the programs, among them the editor and `bonekit-ai`, the Godot addon and the starting characters in `characters/_template` and `characters/_mascot`, which `bonekit new` copies.
 
 The example characters are drawings, not code, and the licence above does not cover them:
 
@@ -265,13 +290,15 @@ The example characters are drawings, not code, and the licence above does not co
 
 [characters/LICENSE.md](characters/LICENSE.md) says which files each rule covers. Characters you make yourself are yours.
 
-None of these licences gives a right to the name and the logo of Bonekit. [TRADEMARK.md](TRADEMARK.md) says what you may do with them.
+**The name and the logo** are not part of these licences. You may say that something is made with Bonekit without asking. Ask first before you use them on a changed version, on a hosted or paid service, or in the name of a product. [TRADEMARK.md](TRADEMARK.md) has the whole rule.
+
+The programs contain libraries of other people. [NOTICES.txt](NOTICES.txt) holds their licences and lies in every download with a program.
 
 The letters of the editor are [Inter](https://rsms.me/inter/), cut down to what it needs, and those of the demo page [IBM Plex Sans](https://github.com/IBM/plex), both under the SIL Open Font License, see [editor/fonts/OFL.txt](editor/fonts/OFL.txt) and [site/fonts/OFL.txt](site/fonts/OFL.txt). The icons of both are from [Lucide](https://lucide.dev) under the ISC licence, see [editor/fonts/LUCIDE.txt](editor/fonts/LUCIDE.txt). The marks of the agents in the editor are from [Lobe Icons](https://github.com/lobehub/lobe-icons) under the MIT licence, see [editor/fonts/LOBE-ICONS.txt](editor/fonts/LOBE-ICONS.txt). They stay trademarks of their owners.
 
 Films are read by [rust_h264](https://github.com/roticv/rust_h264) and [rust_h265](https://github.com/roticv/rust_h265), which are inside `bonekit`. Both are under the MIT licence or the Apache License 2.0, at your option, like Bonekit itself.
 
-**H.264 and H.265 are patented in some countries**, whatever the licence of the code says. A free licence for a program gives no right to a patent of somebody else. We do not know whether a small free program like this one owes anything, or whether somebody who builds it into a product of their own does. This is no legal advice. Before a release contains these readers, somebody who knows this field has to be asked.
+**H.264 and H.265 are patented in some countries**, whatever the licence of the code says. A free licence for a program gives no right to a patent of somebody else. We do not know whether a small free program like this one owes anything, or whether somebody who builds it into a product of their own does. This is no legal advice. If you build Bonekit into a product, ask somebody who knows this field.
 
 ---
 

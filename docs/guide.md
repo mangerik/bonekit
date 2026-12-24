@@ -300,7 +300,7 @@ A program of its own that plays a character without Godot, and in which you set 
 
 ![The editor with Kirana](media/editor.webp)
 
-It comes with the first release after 0.1.0-alpha.3, on the [releases page](https://github.com/mangerik/bonekit/releases): a `.dmg` for macOS, one for Apple silicon and one for Intel, in which you drag the editor to Applications; a `-setup.exe` for Windows, which installs it for you alone; and a `.tar.gz` for Linux, to unpack where you like. Until then build it from this repository, with Rust 1.95 or newer: `cargo install --path editor`, and `cargo install --path crates/cli` for the tools that an agent in it gets. Then open a character folder:
+It is on the [releases page](https://github.com/mangerik/bonekit/releases): a `.dmg` for macOS, one for Apple silicon and one for Intel, in which you drag the editor to Applications; a `-setup.exe` for Windows, which installs it for you alone; and a `.tar.gz` for Linux, to unpack where you like. The installer for Windows is not signed yet, so Windows warns: *More info*, then *Run anyway*. To build it yourself you need Rust 1.95 or newer: `cargo install --path editor`, and `cargo install --path crates/cli` for the tools that an agent in it gets. Then open a character folder:
 
 ```sh
 bonekit-editor hero
@@ -487,7 +487,7 @@ The editor changes only the numbers you moved. Comments, order and spaces of `ch
 
 An agent is a program with an AI that works for you, on your own account with its maker. If one is installed on your computer, you can talk with it at the right of the editor. The last button at the top hides this panel and shows it again. Say what should change and press Enter. For a beginning, press one of the suggestions in the middle, such as *A new move*: it writes a sentence into the field, which you can change before you send it. The agent reads the character, changes the two files, looks at the result, and you see every step and every change at once. Shift+Enter begins a new line.
 
-**What you need.** Bonekit brings no agent, installs none, and asks for no password. The editor finds the ones that are there:
+**What you need.** An agent of your own. Bonekit does not install one of these and never asks for its password. The editor finds the ones that are there:
 
 | Agent | What it needs |
 |---|---|
@@ -547,11 +547,24 @@ Changes of yours that are not saved are saved when you send, because the agent r
 
 Not every agent asks before it does something. Claude Code, opencode and Codex are started so that they ask about changes and have no shell unless you allow commands; of the others the editor does not know it. Codex gets no shell even then, because it would not ask about every command, and the chat says so. It runs on your computer with your rights, exactly as in a terminal. These rules are no fence. The settings of an agent that lie in the folder of a character are ignored for Claude Code, opencode and Codex; for the others, look into a folder that you got from somebody else before you start an agent in it.
 
-**Where your words go.** To the maker of your agent: your words, your pictures, the moments cut from your films, and the files of this character. Bonekit sends nothing itself and gets nothing of it. What a message costs is shown if the agent says so; after going on with an earlier conversation, the first time it is the sum of all of it. 
+**Where your words go.** With your own agent, to its maker: your words, your pictures, the moments cut from your films, and the files of this character. Bonekit sends nothing itself and gets nothing of it. With Bonekit AI they [take another way](#bonekit-ai). What a message costs is shown if the agent says so; after going on with an earlier conversation, the first time it is the sum of all of it. 
 
 **Another day.** When you open a character again, *Go on with the earlier conversation* brings back what was said, and the agent still knows it. The clock at the top of the panel lists those with your other agents too. The agent keeps the conversation, with your pictures; the editor remembers only which one belongs to which character. Films are not kept. A new message without pressing it begins a new conversation.
 
 **The model.** Some agents offer several. Press the name below the field, then *Model*. The editor remembers your choice for each agent. A smaller model is often enough for changing a movement.
+
+### Bonekit AI
+
+An agent for people who have none of their own. It is paid with credits and needs an account. If you have an agent, you do not need this: everything above works the same way with yours, for free.
+
+1. Press the name below the field and choose *Bonekit AI*, or press *Use Bonekit AI* where there is no agent yet. Then sign in. Your browser opens a page that asks for your email address and shows a code; it has to be the one that the editor shows.
+2. Choose a model. The line below the field says about what your message will cost, and the most that it can cost. You need that many free credits to begin.
+3. Send your message. The first time, the editor fetches the agent, more than 100 MB. There is nothing to install.
+
+- **What you pay** is what was used, never more than the most that was shown. A run that you stop, or that fails, costs what was used until then.
+- **What it may do.** It works in the folder of this character, with the tools of Bonekit and the files `drawing.svg` and `character.toml`. It has no shell and opens no page. On macOS the system holds it to that too; on Linux and Windows only the agent and the editor do.
+- **Where your words go.** Your words, your pictures, the moments cut from your films and the files of the character go through Bonekit's server to the company that runs the model. The server does not store them. It stores facts about each run, such as when it was, its model, its size and its cost. The [privacy text](https://bonekit.com/bonekit-ai/privacy/) lists all of them, and the companies.
+- **Your account,** your credits, what past runs have cost, and signing out are under *Settings*, *Bonekit AI*. What it costs is on [bonekit.com/pricing](https://bonekit.com/pricing/).
 
 ### Working with another agent
 

@@ -475,7 +475,7 @@ fn missing(c: &mut Column, chat: &Chat) {
         }
     }
     c.ends();
-    c.note("Bonekit installs nothing itself. What you install is ready here by itself.");
+    c.note("Bonekit installs none of these. What you install is ready here by itself.");
 }
 
 fn editor(c: &mut Column, now: &Now) -> Option<Wish> {
@@ -661,7 +661,7 @@ fn about(c: &mut Column, now: &Now) -> Option<Wish> {
         c.copies(r, &folder);
     }
     c.ends();
-    c.note("Bonekit uses no network. Only your agent does, to reach its own maker.");
+    c.note("With your own agent, Bonekit itself uses no network: the agent reaches its maker. Bonekit AI goes through Bonekit's server.");
     again.then_some(Wish::Welcome)
 }
 

@@ -2,7 +2,7 @@
 
 [English](../ai-protocol.md) · **Bahasa Indonesia**
 
-Versi 1. Rancangan: sebuah gateway tiruan untuk uji sudah memakainya, dan belum ada layanan sungguhan yang memakainya. Tidak ada yang ditawarkan di sini.
+Versi 1. Server [Bonekit AI](guide.md#bonekit-ai) memakainya, begitu juga sebuah gateway tiruan untuk uji.
 
 Bonekit bekerja dengan agent yang sudah dimiliki orang, tanpa akun dan tanpa protokol ini. Halaman ini untuk jalan lain: agent berjalan di komputer orang itu, dan panggilannya ke model lewat sebuah **gateway**, yang meneruskannya ke pembuat model dan menghitung kredit. Siapa pun boleh membuat gateway atau klien dari halaman ini.
 

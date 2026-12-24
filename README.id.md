@@ -4,7 +4,9 @@
 
 [English](README.md) · **Bahasa Indonesia**
 
-Pembuat karakter dan animasi vektor 2D untuk **Godot 4**. Gambar SVG dan satu file data dibangun dengan satu perintah menjadi satu file karakter, yang dikenali Godot sebagai scene yang siap dipakai di game, lengkap dengan tulang, animasi, dan skrip pengendali.
+Pembuat karakter dan animasi vektor 2D untuk **Godot 4** dan web. Gambar SVG dan satu file data dibangun dengan satu perintah menjadi satu file karakter, yang dikenali Godot sebagai scene yang siap dipakai di game, lengkap dengan tulang, animasi, dan skrip pengendali.
+
+Bonekit gratis dan sumber terbuka: programnya, editornya, addon Godot, dan pemutar untuk halaman web. Tidak perlu akun. Ambil dari **[halaman rilis](https://github.com/mangerik/bonekit/releases)**, atau lihat karakternya bergerak di [bonekit.com](https://bonekit.com/id/).
 
 ![Duel Kirana melawan Gupala](docs/duel.webp)
 
@@ -25,6 +27,7 @@ Pembuat karakter dan animasi vektor 2D untuk **Godot 4**. Gambar SVG dan satu fi
 | **Program gambar Anda sendiri** | Membaca SVG dari Inkscape, Figma, dan lainnya, tanpa menyunting filenya dengan tangan |
 | **Editor** | Program tersendiri yang memutar semua gerakan tanpa Godot. Sendi, pose, kunci, dan waktunya diatur dengan menyeret, dan file datanya tetap enak ditulis dengan tangan |
 | **Obrolan dengan agent Anda** | Di editor Anda mengatakan apa yang harus berubah, dan agent AI di komputer Anda sendiri mengerjakannya. Setiap perubahan ditampilkan dan bisa dibatalkan |
+| **Bonekit AI, bila Anda mau** | Obrolan yang sama untuk orang yang tidak punya agent sendiri. Berbayar dan perlu akun. [Penjelasannya](#bonekit-ai) |
 | **Perubahan langsung terlihat** | `bonekit watch` membangun setiap kali disimpan, dan Godot menampilkan karakter barunya sendiri |
 | **Gambar tanpa Godot** | `bonekit look` melukis semua gerakan di satu lembar, atau satu klip saat demi saat, dalam kurang dari setengah detik |
 | **Gerakan dari film** | `bonekit look jump.mp4` memotong film menjadi beberapa saat beserta detiknya, supaya agent bisa menirunya |
@@ -52,7 +55,18 @@ Raka dibuat ulang dari tokoh utama game Lelembut, lalu diuji pada ukuran layar, 
 
 Kebutuhan: **[Godot 4.7](https://godotengine.org/download)** atau lebih baru. Di bawah, perintahnya ditulis `godot`. Di Mac yang tidak punya perintah itu, pakai `/Applications/Godot.app/Contents/MacOS/Godot`.
 
-Ketiga langkah di bawah dimulai dari folder yang sama, misalnya folder kosong.
+**Untuk bekerja di jendela, ambil editornya.** Ia memutar karakter tanpa Godot, dan membangunnya ke dalam game Anda. Proyek game-nya juga memerlukan addon, lihat [langkah 3](#3-buat-karakter-sendiri-dan-lihat-di-game-anda).
+
+| Komputer | File di [halaman rilis](https://github.com/mangerik/bonekit/releases) |
+|---|---|
+| Mac dengan Apple silicon | `bonekit-editor-macos-arm64.dmg` |
+| Mac dengan Intel | `bonekit-editor-macos-intel.dmg`. Belum pernah dicoba di Mac seperti itu |
+| Windows | `bonekit-editor-windows-x64-setup.exe`. Belum pernah dicoba di komputer Windows sungguhan. Tidak ditandatangani, jadi Windows memperingatkan: *More info*, lalu *Run anyway* |
+| Linux | `bonekit-editor-linux-x64.tar.gz` |
+
+Yang bisa dilakukannya ada di [panduan](docs/id/guide.md#editor). `SHA256SUMS` di samping file-file itu berisi checksum-nya.
+
+**Untuk bekerja dengan perintah,** ikuti ketiga langkah ini. Semuanya dimulai dari folder yang sama, misalnya folder kosong.
 
 ### 1. Ambil programnya
 
@@ -71,7 +85,7 @@ Atau dengan [GitHub CLI](https://cli.github.com), contohnya untuk Mac dengan App
 gh release download v0.1.0-alpha.3 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*" --pattern "*addon.zip"
 ```
 
-Isinya satu program, `bonekit`, yang tidak membutuhkan apa pun lagi. Buka ke folder `bin`, lalu beri tahu terminal ini tempatnya:
+Isinya satu program, `bonekit`, yang tidak membutuhkan apa pun lagi, dan lisensi dari yang ada di dalamnya. Buka ke folder `bin`, lalu beri tahu terminal ini tempatnya:
 
 ```sh
 mkdir bin
@@ -82,7 +96,7 @@ bonekit --version
 
 Di Windows, dengan PowerShell: `Expand-Archive bonekit-windows-x64.zip bin`, lalu `$env:Path = "$PWD\bin;$env:Path"`. Supaya programnya ada di setiap terminal, pindahkan ke folder yang selalu ada di `PATH`.
 
-Bila macOS menolak membuka program yang diunduh lewat browser, izinkan sekali: `xattr -d com.apple.quarantine bin/bonekit`.
+Program untuk macOS sudah ditandatangani. Bila diunduh lewat browser, macOS bertanya kepada Apple saat program itu pertama dijalankan, dan butuh internet satu kali.
 
 ### 2. Bangun contoh dan mainkan
 
@@ -180,6 +194,16 @@ Lalu katakan apa yang Anda mau: *Buat karakter baru, seekor rubah bersyal.* Agen
 
 Tanpa MCP, cara ini berlaku untuk setiap agent yang bisa menjalankan perintah. Di folder buatan `bonekit new`, agent menemukan panduannya sendiri, karena kebanyakan agent membaca `AGENTS.md` di dalamnya. Makin baik sebuah agent melihat dan menggambar, makin baik karakternya; hasil agent yang tidak bisa melihat gambar perlu Anda lihat sendiri. Teks yang sama ada di [skills/bonekit](skills/bonekit/SKILL.md), dalam bentuk yang dikenal agent sebagai skill.
 
+## Bonekit AI
+
+**Anda tidak harus memakainya.** Bonekit AI untuk orang yang tidak punya agent AI sendiri dan ingin satu yang sudah siap di obrolan editor. Layanan ini berbayar, dengan kredit, dan perlu akun. Bila Anda sudah membayar agent seperti Claude Code atau Codex, pakai itu saja: obrolannya bekerja dengan cara yang sama, tanpa akun di tempat kami.
+
+- **Yang gratis tetap gratis.** Tidak ada fitur Bonekit yang dipindahkan ke balik pembayaran.
+- **Ke mana kata-kata Anda pergi.** Dengan Bonekit AI, kata-kata Anda, gambar Anda, saat-saat yang dipotong dari film Anda, dan file karakternya melewati server kami menuju perusahaan yang menjalankan model AI-nya. Kami tidak menyimpannya. Yang kami simpan tertulis di [halaman privasi](https://bonekit.com/id/bonekit-ai/privacy/).
+- **Yang terbuka.** `bonekit-ai`, program di komputer Anda yang berbicara dengan server kami, ada di repo ini di [crates/ai](crates/ai), dan [protokolnya](docs/id/ai-protocol.md) tertulis. Servernya sendiri tidak terbuka.
+
+Harganya ada di [bonekit.com/pricing](https://bonekit.com/id/pricing/), dan cara kerjanya di [panduan](docs/id/guide.md#bonekit-ai).
+
 ## Mengendalikan dari skrip
 
 Contoh skrip pada node induk, dengan karakter sebagai anak bernama `Hero`:
@@ -223,6 +247,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 | `crates/` | Programnya dalam Rust: `core` (pustaka, dan gerak bawaan tiap jenis tubuh), `cli`, dan `play`, runtime tanpa engine: di dalam game ia melakukan apa yang dilakukan addon di Godot. `web` adalah pemutar untuk halaman web, dibangun oleh `tools/build-player.sh` |
 | `crates/godot/` | `play` sebagai pustaka untuk Godot, bagi game yang ingin menghemat waktu. `tools/build-core.sh` membangunnya, dan [panduan](docs/id/guide.md#inti-rust-untuk-banyak-karakter-atau-perangkat-yang-lambat) menjelaskan kapan itu berguna. Workspace Cargo tersendiri |
 | `crates/hints/` | Yang ditunjuk `bonekit check` di samping kesalahan. Editor mengatakan hal yang sama |
+| `crates/ai/` | `bonekit-ai`, yang masuk ke Bonekit AI dan menjalankan agentnya. Editor menjalankannya, dan hanya untuk orang yang memilih Bonekit AI. Workspace Cargo tersendiri |
 | `editor/` | Editor, juga dalam Rust. Punya workspace Cargo sendiri, lihat [docs/editor-design.md](docs/editor-design.md) |
 | `godot/` | Proyek Godot berisi addon, demo, dan karakter hasil build |
 | `tests/` | Pemeriksaan otomatis, data acuan dari prototipe ([docs/acuan.md](docs/acuan.md)), dan gambar uji |
@@ -261,7 +286,7 @@ Kode Bonekit berlisensi salah satu dari
 - Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)), atau
 - lisensi MIT ([LICENSE-MIT](LICENSE-MIT)),
 
-sesuai pilihan Anda. Ini mencakup program, addon Godot, dan karakter awal di `characters/_template` dan `characters/_mascot`, yang disalin oleh `bonekit new`.
+sesuai pilihan Anda. Ini mencakup programnya, termasuk editor dan `bonekit-ai`, addon Godot, dan karakter awal di `characters/_template` dan `characters/_mascot`, yang disalin oleh `bonekit new`.
 
 Karakter contoh adalah gambar, bukan kode, dan tidak tercakup lisensi di atas:
 
@@ -270,13 +295,15 @@ Karakter contoh adalah gambar, bukan kode, dan tidak tercakup lisensi di atas:
 
 [characters/LICENSE.md](characters/LICENSE.md#lisensi-karakter-contoh) menyebut file mana yang tercakup setiap aturan. Karakter buatan Anda sendiri tetap milik Anda.
 
-Tidak satu pun dari lisensi ini memberi hak atas nama dan logo Bonekit. [TRADEMARK.md](TRADEMARK.md#nama-dan-logo-bonekit) menyebut apa yang boleh dilakukan dengan keduanya.
+**Nama dan logonya** tidak termasuk dalam lisensi ini. Anda boleh mengatakan bahwa sesuatu dibuat dengan Bonekit tanpa bertanya. Minta izin lebih dulu untuk memakainya pada versi yang diubah, pada layanan daring atau berbayar, atau di nama produk. Aturan lengkapnya ada di [TRADEMARK.md](TRADEMARK.md#nama-dan-logo-bonekit).
+
+Programnya memuat pustaka buatan orang lain. [NOTICES.txt](NOTICES.txt) berisi lisensinya dan ada di setiap unduhan yang memuat program.
 
 Huruf di editor adalah [Inter](https://rsms.me/inter/), dipotong sampai yang diperlukan saja, dan di halaman demo [IBM Plex Sans](https://github.com/IBM/plex), keduanya dengan SIL Open Font License, lihat [editor/fonts/OFL.txt](editor/fonts/OFL.txt) dan [site/fonts/OFL.txt](site/fonts/OFL.txt). Ikon keduanya dari [Lucide](https://lucide.dev) dengan lisensi ISC, lihat [editor/fonts/LUCIDE.txt](editor/fonts/LUCIDE.txt). Tanda agent di editor dari [Lobe Icons](https://github.com/lobehub/lobe-icons) dengan lisensi MIT, lihat [editor/fonts/LOBE-ICONS.txt](editor/fonts/LOBE-ICONS.txt). Tanda-tanda itu tetap merek dagang pemiliknya.
 
 Film dibaca oleh [rust_h264](https://github.com/roticv/rust_h264) dan [rust_h265](https://github.com/roticv/rust_h265), yang ada di dalam `bonekit`. Keduanya berlisensi MIT atau Apache License 2.0, sesuai pilihan Anda, sama seperti Bonekit.
 
-**H.264 dan H.265 dipatenkan di beberapa negara**, apa pun lisensi kodenya. Lisensi bebas untuk sebuah program tidak memberi hak atas paten orang lain. Kami tidak tahu apakah program gratis kecil seperti ini harus membayar, atau apakah orang yang memasangnya di produk sendiri harus membayar. Ini bukan nasihat hukum. Sebelum ada rilis yang memuat pembaca film ini, orang yang memahami bidangnya harus ditanya.
+**H.264 dan H.265 dipatenkan di beberapa negara**, apa pun lisensi kodenya. Lisensi bebas untuk sebuah program tidak memberi hak atas paten orang lain. Kami tidak tahu apakah program gratis kecil seperti ini harus membayar, atau apakah orang yang memasangnya di produk sendiri harus membayar. Ini bukan nasihat hukum. Bila Anda memasang Bonekit di sebuah produk, tanyakan kepada orang yang memahami bidangnya.
 
 ---
 

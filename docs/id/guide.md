@@ -312,7 +312,7 @@ Program tersendiri yang memutar karakter tanpa Godot, dan tempat Anda menata sen
 
 ![Editor dengan Kirana](../media/editor.webp)
 
-Ia ikut di rilis pertama sesudah 0.1.0-alpha.3, di [halaman rilis](https://github.com/mangerik/bonekit/releases): `.dmg` untuk macOS, satu untuk Apple silicon dan satu untuk Intel, tempat Anda menyeret editornya ke Applications; `-setup.exe` untuk Windows, yang memasangnya hanya untuk Anda; dan `.tar.gz` untuk Linux, yang dibuka di folder mana pun. Sampai saat itu, bangun dari repo ini dengan Rust 1.95 atau lebih baru: `cargo install --path editor`, dan `cargo install --path crates/cli` untuk alat yang didapat agent di dalamnya. Lalu buka folder karakter:
+Ia ada di [halaman rilis](https://github.com/mangerik/bonekit/releases): `.dmg` untuk macOS, satu untuk Apple silicon dan satu untuk Intel, tempat Anda menyeret editornya ke Applications; `-setup.exe` untuk Windows, yang memasangnya hanya untuk Anda; dan `.tar.gz` untuk Linux, yang dibuka di folder mana pun. Pemasang untuk Windows belum ditandatangani, jadi Windows memperingatkan: *More info*, lalu *Run anyway*. Untuk membangunnya sendiri dibutuhkan Rust 1.95 atau lebih baru: `cargo install --path editor`, dan `cargo install --path crates/cli` untuk alat yang didapat agent di dalamnya. Lalu buka folder karakter:
 
 ```sh
 bonekit-editor hero
@@ -499,7 +499,7 @@ Editor hanya mengubah angka yang Anda geser. Komentar, urutan, dan spasi di `cha
 
 Agent adalah program berisi AI yang bekerja untuk Anda, dengan akun Anda sendiri pada pembuatnya. Bila ada yang terpasang di komputer Anda, Anda bisa berbicara dengannya di sebelah kanan editor. Tombol terakhir di bilah atas menyembunyikan panel ini dan menampilkannya lagi. Katakan apa yang harus berubah, lalu tekan Enter. Untuk memulai, tekan salah satu saran di tengah, misalnya *A new move*: sebuah kalimat masuk ke kolom tulisan, dan bisa Anda ubah sebelum dikirim. Agent lalu membaca karakternya, mengubah kedua file, melihat hasilnya, dan Anda langsung melihat setiap langkah dan setiap perubahan. Shift+Enter membuat baris baru.
 
-**Yang dibutuhkan.** Bonekit tidak membawa agent, tidak memasangnya, dan tidak meminta kata sandi. Editor menemukan yang sudah ada:
+**Yang dibutuhkan.** Agent Anda sendiri. Bonekit tidak memasang satu pun dari ini dan tidak pernah meminta kata sandinya. Editor menemukan yang sudah ada:
 
 | Agent | Yang dibutuhkan |
 |---|---|
@@ -559,11 +559,24 @@ Perubahan Anda yang belum disimpan ikut tersimpan saat Anda mengirim, karena age
 
 Tidak semua agent bertanya sebelum melakukan sesuatu. Claude Code, opencode, dan Codex dijalankan sedemikian rupa sehingga mereka bertanya sebelum mengubah sesuatu dan tidak punya shell kecuali Anda mengizinkan perintah; tentang agent lain editor tidak mengetahuinya. Codex tetap tidak mendapat shell, karena ia tidak akan bertanya tentang setiap perintah, dan obrolannya mengatakan itu. Ia berjalan di komputer Anda dengan hak Anda, persis seperti di terminal. Aturan ini bukan pagar. Pengaturan agent yang ada di folder karakter diabaikan untuk Claude Code, opencode, dan Codex; untuk agent lain, periksalah dulu folder yang Anda dapat dari orang lain sebelum menjalankan agent di dalamnya.
 
-**Ke mana kata-kata Anda pergi.** Ke pembuat agent Anda: kata-kata Anda, gambar Anda, saat-saat yang dipotong dari film Anda, dan file karakter ini. Bonekit sendiri tidak mengirim apa pun dan tidak menerima apa pun darinya. Biaya sebuah pesan ditampilkan bila agent menyebutnya; sesudah melanjutkan obrolan lama, yang pertama kali tampil adalah jumlah seluruhnya. 
+**Ke mana kata-kata Anda pergi.** Dengan agent Anda sendiri, ke pembuatnya: kata-kata Anda, gambar Anda, saat-saat yang dipotong dari film Anda, dan file karakter ini. Bonekit sendiri tidak mengirim apa pun dan tidak menerima apa pun darinya. Dengan Bonekit AI, [jalannya lain](#bonekit-ai). Biaya sebuah pesan ditampilkan bila agent menyebutnya; sesudah melanjutkan obrolan lama, yang pertama kali tampil adalah jumlah seluruhnya. 
 
 **Di hari lain.** Saat karakter dibuka lagi, *Go on with the earlier conversation* membawa kembali yang pernah dikatakan, dan agent masih mengetahuinya. Tanda jam di atas panel memuat juga percakapan dengan agent Anda yang lain. Yang menyimpan obrolannya adalah agent, beserta gambar Anda; editor hanya mengingat obrolan mana milik karakter mana. Film tidak disimpan. Pesan baru tanpa menekannya memulai obrolan baru.
 
 **Model.** Sebagian agent menawarkan beberapa. Tekan nama di bawah kolom tulisan, lalu *Model*. Editor mengingat pilihan Anda untuk setiap agent. Untuk mengubah gerakan, model yang lebih kecil sering kali cukup.
+
+### Bonekit AI
+
+Agent untuk orang yang tidak punya agent sendiri. Dibayar dengan kredit dan perlu akun. Bila Anda punya agent, Anda tidak memerlukan ini: semua yang di atas bekerja dengan cara yang sama dengan agent Anda, gratis.
+
+1. Tekan nama di bawah kolom tulisan dan pilih *Bonekit AI*, atau tekan *Use Bonekit AI* bila belum ada agent. Lalu masuk. Browser Anda membuka halaman yang meminta alamat email dan menampilkan sebuah kode; kodenya harus sama dengan yang ditampilkan editor.
+2. Pilih model. Baris di bawah kolom tulisan menyebut kira-kira berapa biaya pesan Anda, dan paling banyak berapa. Kredit bebas sebanyak itu dibutuhkan untuk memulai.
+3. Kirim pesannya. Pertama kali, editor mengunduh agentnya, lebih dari 100 MB. Tidak ada yang perlu dipasang.
+
+- **Yang Anda bayar** adalah yang terpakai, tidak pernah lebih dari jumlah terbanyak yang ditampilkan. Run yang Anda hentikan, atau yang gagal, dibayar sebanyak yang sudah terpakai.
+- **Yang boleh dilakukannya.** Ia bekerja di folder karakter ini, dengan alat Bonekit serta file `drawing.svg` dan `character.toml`. Ia tidak punya shell dan tidak membuka halaman web. Di macOS sistemnya juga menahannya; di Linux dan Windows hanya agent dan editornya.
+- **Ke mana kata-kata Anda pergi.** Kata-kata Anda, gambar Anda, saat-saat yang dipotong dari film Anda, dan file karakternya melewati server Bonekit menuju perusahaan yang menjalankan modelnya. Server tidak menyimpannya. Yang disimpan adalah keterangan tentang setiap run, misalnya kapan, modelnya, ukurannya, dan biayanya. [Halaman privasi](https://bonekit.com/id/bonekit-ai/privacy/) menyebut semuanya, beserta perusahaannya.
+- **Akun Anda,** kredit, biaya run yang lalu, dan tombol keluar ada di *Settings*, *Bonekit AI*. Harganya ada di [bonekit.com/pricing](https://bonekit.com/id/pricing/).
 
 ### Bekerja dengan agent lain
 

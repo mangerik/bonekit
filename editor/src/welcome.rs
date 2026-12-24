@@ -1506,7 +1506,10 @@ fn agents(ui: &mut Ui, r: Rect, two: bool, chat: &Chat, others: &mut bool) -> Op
     };
     let mut wish = None;
     let (about, color) = match chat.found.bonekit {
-        Some(_) => ("Bonekit brings no model, no key and no account.", MUTED),
+        Some(_) => (
+            "Your own agent needs no key and no account with Bonekit.",
+            MUTED,
+        ),
         None => (
             "The program bonekit is missing. It belongs beside this editor.",
             HIT,
