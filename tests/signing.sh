@@ -1,5 +1,5 @@
 #!/bin/sh
-# Holds the signing of the app for macOS in tools/pack-editor.sh against its promise: every program is signed, in the
+# Holds the signing for macOS in tools/pack-editor.sh and tools/pack-program.sh against its promise: every program is signed, in the
 # right order, and when any step fails there is no file in dist/. Everything that signs is a stand-in that only writes
 # down what it was asked, so it touches no certificate, sends nothing to Apple, and also runs on Linux.
 cd "$(dirname "$0")/.." || exit 1
@@ -13,16 +13,19 @@ bad() {
 }
 T=aarch64-apple-darwin
 mkdir -p "$top/home/.config/bonekit" "$top/tools" "$top/editor/icon" "$top/bin" "$top/editor/target/$T/release" "$top/target/$T/release" "$top/target/ai/$T/release"
-cp tools/pack-editor.sh "$top/tools/"
+cp tools/pack-editor.sh tools/pack-program.sh "$top/tools/"
+cp NOTICES.txt "$top/"
 cp editor/Cargo.toml "$top/editor/"
 cp -r editor/fonts "$top/editor/"
-touch "$top/editor/icon/icon.png" "$top/editor/target/$T/release/bonekit-editor" "$top/target/$T/release/bonekit" "$top/target/ai/$T/release/bonekit-ai"
+touch "$top/editor/icon/icon.png" "$top/editor/target/$T/release/bonekit-editor" "$top/target/ai/$T/release/bonekit-ai"
+echo program >"$top/target/$T/release/bonekit"
 cat >"$top/bin/any" <<'END'
 #!/bin/sh
 line="$(basename "$0") $*"
 echo "$line" >>"$ASKED"
 [ -z "$BREAK" ] || case "$line" in *"$BREAK"*) exit 1 ;; esac
 case "$line" in
+"codesign --force"*/MacOS/bonekit) echo signed >"$(eval "echo \"\${$#}\"")" ;;
 "security -i") sed 's/^/typed /' >>"$ASKED" ;;
 security*) printf '  1) AB "Apple Distribution: Somebody (X)"\n  2) CD "Developer ID Application: Bonekit Test (Y)"\n' ;;
 ditto*) cp -R "$1" "$2" ;;
@@ -97,4 +100,24 @@ for other in "Apple Distribution: Somebody (X)" AB "Nobody"; do
 	grep -q "^security" "$top/asked" || bad "never looked for: $other"
 	! grep -q "^codesign" "$top/asked" || bad "signed with $other"
 done
+
+# The program alone: what it is, when the editor was signed before it, and that nothing is left when Apple does not know it.
+alone="$top/dist/bonekit-test.tar.gz"
+# program <identity> <profile> [<variable>=<value>]
+program() {
+	: >"$top/asked"
+	mkdir -p "$top/dist"
+	echo old >"$alone"
+	id="$1" profile="$2"
+	shift 2
+	env HOME="$top/home" BONEKIT_SIGN_KEYCHAIN= PATH="$top/bin:$PATH" ASKED="$top/asked" BONEKIT_SIGN_IDENTITY="$id" BONEKIT_NOTARY_PROFILE="$profile" "$@" "$top/tools/pack-program.sh" $T test >"$top/said" 2>&1
+}
+holds() { [ "$(tar -tzf "$alone" | tr '\n' ' ')" = "bonekit NOTICES.txt " ] && [ "$(tar -xzOf "$alone" bonekit)" = "$1" ]; }
+pack "" "" && program "" "" && holds program || bad "the program without a certificate"
+[ ! -s "$top/asked" ] || bad "without a certificate it does something else"
+pack "$real" some-profile && program "$real" some-profile && holds signed || bad "the program with a certificate"
+grep -q -F -- "-R=notarized --check-notarization" "$top/asked" || bad "never asks whether Apple knows the program"
+if program "$real" some-profile BREAK=notarized || [ -e "$alone" ]; then bad "packs a program that Apple does not know"; fi
+rm "$image"
+if program "$real" some-profile || [ -e "$alone" ]; then bad "packs a program of an editor that was not signed"; fi
 echo "SIGNING OK"

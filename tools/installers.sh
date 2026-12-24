@@ -3,7 +3,7 @@
 # Rust from rustup with `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
 #   tools/installers.sh                          all of them, one after the other
 #   tools/installers.sh macos-arm64 windows-x64  only these systems: macos-arm64, macos-intel, windows-x64, linux-x64, addon
-# For macOS it signs the editor too when the names of a certificate and an account are set, see docs/signing.md.
+# For macOS it signs the programs too when the names of a certificate and an account are set, see docs/signing.md.
 # .github/workflows/release.yml makes the same files under the same names, those for Windows with the compiler of Microsoft.
 cd "$(dirname "$0")/.." || exit 1
 set -e
@@ -14,15 +14,16 @@ export CARGO_BUILD_JOBS="$jobs" MACOSX_DEPLOYMENT_TARGET=11.0
 
 mac() {
 	# Nobody shall take one from before for the signed one.
-	[ -z "$BONEKIT_SIGN_IDENTITY$BONEKIT_NOTARY_PROFILE$BONEKIT_SIGN_KEYCHAIN" ] || rm -f "dist/bonekit-editor-$2.dmg"
+	[ -z "$BONEKIT_SIGN_IDENTITY$BONEKIT_NOTARY_PROFILE$BONEKIT_SIGN_KEYCHAIN" ] || rm -f "dist/bonekit-editor-$2.dmg" "dist/bonekit-$2.tar.gz"
 	# The rust-objcopy of rustup does not find this library by itself, and then nothing is stripped.
 	DYLD_FALLBACK_LIBRARY_PATH="$(rustc --print sysroot)/lib"
 	export DYLD_FALLBACK_LIBRARY_PATH
 	cargo build --release --locked -p bonekit-cli --target "$1"
 	cargo build --release --locked --manifest-path editor/Cargo.toml --target "$1"
 	cargo build --release --locked --manifest-path crates/ai/Cargo.toml --target-dir target/ai --target "$1"
-	tools/pack-program.sh "$1" "$2"
+	# In this order: the program alone is the one that was signed with the editor.
 	tools/pack-editor.sh "$1" "$2"
+	tools/pack-program.sh "$1" "$2"
 }
 
 # docker <name of the system> <target of the editor> <target of the program alone>

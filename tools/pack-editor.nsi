@@ -39,6 +39,7 @@ Section
 	File OFL.txt
 	File LUCIDE.txt
 	File LOBE-ICONS.txt
+	File NOTICES.txt
 	WriteUninstaller "$INSTDIR\uninstall.exe"
 	CreateShortcut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\bonekit-editor.exe"
 	WriteRegStr HKCU "${KEY}" "DisplayName" "${NAME}"
@@ -59,6 +60,7 @@ Section Uninstall
 	Delete "$INSTDIR\OFL.txt"
 	Delete "$INSTDIR\LUCIDE.txt"
 	Delete "$INSTDIR\LOBE-ICONS.txt"
+	Delete "$INSTDIR\NOTICES.txt"
 	Delete "$INSTDIR\uninstall.exe"
 	RMDir "$INSTDIR"
 	Delete "$SMPROGRAMS\${NAME}.lnk"

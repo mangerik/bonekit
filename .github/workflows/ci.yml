@@ -25,6 +25,11 @@ on:
       - tests/look.txt
       - tests/mcp.sh
       - tests/mcp/**
+      - NOTICES.txt
+      - editor/Cargo.lock
+      - tools/notices/**
+      - tools/notices.mjs
+      - tests/notices.sh
       - "!**/*.md"
       # `bonekit guide` prints them.
       - docs/guide.md
@@ -65,6 +70,9 @@ jobs:
         if: runner.os == 'Linux'
         with:
           node-version: 24
+      - name: Hold the licences of the libraries against the list
+        if: runner.os == 'Linux'
+        run: tests/notices.sh
       - name: Let the official clients talk to the server
         if: runner.os == 'Linux'
         run: tests/mcp.sh

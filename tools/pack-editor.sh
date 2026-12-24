@@ -6,7 +6,8 @@
 #   cargo build --release --locked --manifest-path crates/ai/Cargo.toml --target-dir target/ai --target <target>
 #   tools/pack-editor.sh <target> <name of the system>
 # The program bonekit lies beside the editor, which gives its tools to an agent in the chat, and so does bonekit-ai, which
-# alone speaks with the gateway of Bonekit AI. The licences of the letters and the icons go along, as they ask for.
+# alone speaks with the gateway of Bonekit AI. The licences of the letters, the icons and the
+# libraries go along, as they ask for.
 # For macOS it can sign the app and have it looked at by Apple, see docs/signing.md:
 #   BONEKIT_SIGN_IDENTITY   the name of a certificate "Developer ID Application: ...". "-" signs without one, to try it
 #   BONEKIT_NOTARY_PROFILE  the name under which `xcrun notarytool store-credentials` has kept the account
@@ -22,7 +23,7 @@ case "$1" in
 *windows*)
 	# Needs makensis, of NSIS 3.
 	version=$(sed -n 's/^version = "\(.*\)"/\1/p' editor/Cargo.toml | head -1)
-	cp editor/fonts/*.txt editor/icon/icon.ico "$program.exe" "$service.exe" tools/pack-editor.nsi "$built/"
+	cp NOTICES.txt editor/fonts/*.txt editor/icon/icon.ico "$program.exe" "$service.exe" tools/pack-editor.nsi "$built/"
 	(cd "$built" && makensis -V2 -DVERSION="$version" -DNUMBERS="${version%%-*}.0" -DOUT="bonekit-editor-$2-setup.exe" pack-editor.nsi)
 	mv "$built/bonekit-editor-$2-setup.exe" dist/
 	;;
@@ -61,7 +62,7 @@ case "$1" in
 	rm -rf "$built/Bonekit Editor.app" "$built/icon.iconset"
 	mkdir -p "$app/MacOS" "$app/Resources" "$built/icon.iconset"
 	cp "$built/bonekit-editor" "$program" "$service" "$app/MacOS/"
-	cp editor/fonts/*.txt "$app/Resources/"
+	cp NOTICES.txt editor/fonts/*.txt "$app/Resources/"
 	# Without 16 and 32: macOS scales the larger ones down itself, and lays small ones of ours on a grey tile.
 	for size in 128 256; do
 		sips -z $size $size editor/icon/icon.png --out "$built/icon.iconset/icon_${size}x$size.png" >/dev/null
@@ -129,8 +130,8 @@ END
 	mv "$built/$image" dist/
 	;;
 *)
-	cp editor/fonts/*.txt "$program" "$service" "$built/"
-	tar -czf "dist/bonekit-editor-$2.tar.gz" -C "$built" bonekit-editor bonekit bonekit-ai OFL.txt LUCIDE.txt LOBE-ICONS.txt
+	cp NOTICES.txt editor/fonts/*.txt "$program" "$service" "$built/"
+	tar -czf "dist/bonekit-editor-$2.tar.gz" -C "$built" bonekit-editor bonekit bonekit-ai OFL.txt LUCIDE.txt LOBE-ICONS.txt NOTICES.txt
 	;;
 esac
 ls -l dist
