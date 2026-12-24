@@ -10,6 +10,7 @@
 # For macOS it can sign the app and have it looked at by Apple, see docs/signing.md:
 #   BONEKIT_SIGN_IDENTITY   the name of a certificate "Developer ID Application: ...". "-" signs without one, to try it
 #   BONEKIT_NOTARY_PROFILE  the name under which `xcrun notarytool store-credentials` has kept the account
+#   BONEKIT_SIGN_KEYCHAIN   the file of a keychain of its own with that certificate, when it is not in the usual one
 # Then there is a file in dist/ only if every step has worked.
 cd "$(dirname "$0")/.." || exit 1
 set -e
@@ -28,22 +29,30 @@ case "$1" in
 *apple*)
 	identity="${BONEKIT_SIGN_IDENTITY:-}"
 	profile="${BONEKIT_NOTARY_PROFILE:-}"
+	keychain="${BONEKIT_SIGN_KEYCHAIN:-}"
+	password="$HOME/.config/bonekit/signing-keychain.pass"
 	image="bonekit-editor-$2.dmg"
 	fail() {
 		echo "$*" >&2
 		exit 1
 	}
-	if [ -n "$identity$profile" ]; then
+	if [ -n "$identity$profile$keychain" ]; then
 		# Nobody shall take one from before for the signed one.
 		rm -f "dist/$image"
 		case "$identity" in
-		"") fail "BONEKIT_NOTARY_PROFILE needs BONEKIT_SIGN_IDENTITY: Apple looks only at what is signed" ;;
+		"") fail "BONEKIT_SIGN_IDENTITY is missing: Apple looks only at what is signed" ;;
 		-) [ -z "$profile" ] || fail "Apple looks only at what is signed with a certificate" ;;
 		*)
 			[ -n "$profile" ] || fail "BONEKIT_SIGN_IDENTITY needs BONEKIT_NOTARY_PROFILE: macOS refuses what Apple has not looked at"
 			# Any other certificate would show its name to everybody, and macOS would still refuse the app.
-			security find-identity -v -p codesigning | grep -F -- "$identity" | grep -q '"Developer ID Application: ' ||
+			security find-identity -v -p codesigning ${keychain:+"$keychain"} | grep -F -- "$identity" | grep -q '"Developer ID Application: ' ||
 				fail "no certificate \"Developer ID Application\" is called $identity here"
+			# It is locked after each start of the Mac, and codesign would ask in a window. As a line that is read, the
+			# password is not in the list of processes.
+			if [ -n "$keychain" ] && [ -f "$password" ]; then
+				printf 'unlock-keychain -p %s "%s"\n' "$(cat "$password")" "$keychain" | security -i >/dev/null ||
+					fail "the keychain $keychain cannot be unlocked"
+			fi
 			;;
 		esac
 	fi
@@ -84,7 +93,7 @@ END
 		case "$identity" in
 		"") codesign --force --sign - "$1" ;;
 		-) codesign --force --options runtime --timestamp=none --sign - "$1" ;;
-		*) codesign --force --options runtime --timestamp --sign "$identity" "$1" ;;
+		*) codesign --force --options runtime --timestamp ${keychain:+--keychain "$keychain"} --sign "$identity" "$1" ;;
 		esac
 	}
 	sign "$app/MacOS/bonekit"

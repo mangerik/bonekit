@@ -12,7 +12,7 @@ bad() {
 	exit 1
 }
 T=aarch64-apple-darwin
-mkdir -p "$top/tools" "$top/editor/icon" "$top/bin" "$top/editor/target/$T/release" "$top/target/$T/release" "$top/target/ai/$T/release"
+mkdir -p "$top/home/.config/bonekit" "$top/tools" "$top/editor/icon" "$top/bin" "$top/editor/target/$T/release" "$top/target/$T/release" "$top/target/ai/$T/release"
 cp tools/pack-editor.sh "$top/tools/"
 cp editor/Cargo.toml "$top/editor/"
 cp -r editor/fonts "$top/editor/"
@@ -23,6 +23,7 @@ line="$(basename "$0") $*"
 echo "$line" >>"$ASKED"
 [ -z "$BREAK" ] || case "$line" in *"$BREAK"*) exit 1 ;; esac
 case "$line" in
+"security -i") sed 's/^/typed /' >>"$ASKED" ;;
 security*) printf '  1) AB "Apple Distribution: Somebody (X)"\n  2) CD "Developer ID Application: Bonekit Test (Y)"\n' ;;
 ditto*) cp -R "$1" "$2" ;;
 "hdiutil create"*) for last; do :; done; echo image >"$last" ;;
@@ -40,7 +41,7 @@ pack() {
 	echo old >"$image"
 	id="$1" profile="$2"
 	shift 2
-	env PATH="$top/bin:$PATH" ASKED="$top/asked" BONEKIT_SIGN_IDENTITY="$id" BONEKIT_NOTARY_PROFILE="$profile" "$@" "$top/tools/pack-editor.sh" $T test >"$top/said" 2>&1
+	env HOME="$top/home" BONEKIT_SIGN_KEYCHAIN= PATH="$top/bin:$PATH" ASKED="$top/asked" BONEKIT_SIGN_IDENTITY="$id" BONEKIT_NOTARY_PROFILE="$profile" "$@" "$top/tools/pack-editor.sh" $T test >"$top/said" 2>&1
 }
 signed() { grep -E '^(codesign --force|xcrun|spctl)' "$top/asked" | sed "s|$top/||; s|editor/target/$T/release/||g"; }
 real="Developer ID Application: Bonekit Test (Y)"
@@ -64,6 +65,16 @@ xcrun stapler validate bonekit-editor-test.dmg
 spctl --assess -vv --type open --context context:primary-signature bonekit-editor-test.dmg
 spctl --assess -vv --type execute Bonekit Editor.app" ] || bad "the steps are others: $(signed)"
 
+# A keychain of its own: it is looked in, unlocked without the password in the words of a command, and used each time.
+echo secret-word >"$top/home/.config/bonekit/signing-keychain.pass"
+own="$top/a folder/own.keychain-db"
+pack "$real" some-profile BONEKIT_SIGN_KEYCHAIN="$own" || bad "with a keychain of its own"
+[ "$(cat "$image")" = image ] || bad "no file with a keychain of its own"
+grep -q -x -F -- "security find-identity -v -p codesigning $own" "$top/asked" || bad "looks for the certificate elsewhere"
+[ "$(grep secret-word "$top/asked")" = "typed unlock-keychain -p secret-word \"$own\"" ] || bad "the password is in a command, or never used"
+! grep -q secret-word "$top/said" || bad "it says the password"
+[ "$(grep -c -F -- "--timestamp --keychain $own --sign $real" "$top/asked")" = 4 ] || bad "signs without the keychain of its own"
+
 # refuses <identity> <profile> [<variable>=<value>]
 refuses() {
 	if pack "$@"; then bad "it goes on with: $*"; fi
@@ -78,6 +89,9 @@ refuses "$real" some-profile SOURCE="Developer ID"
 refuses "" some-profile
 refuses "-" some-profile
 refuses "$real" ""
+refuses "" "" BONEKIT_SIGN_KEYCHAIN="$own"
+refuses "$real" some-profile BONEKIT_SIGN_KEYCHAIN="$own" BREAK="security -i"
+! grep -q "^codesign" "$top/asked" || bad "signed with a locked keychain"
 for other in "Apple Distribution: Somebody (X)" AB "Nobody"; do
 	refuses "$other" some-profile
 	grep -q "^security" "$top/asked" || bad "never looked for: $other"
