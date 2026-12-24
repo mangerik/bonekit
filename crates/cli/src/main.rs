@@ -191,7 +191,16 @@ struct Report {
     /// How much is drawn in each character that can be built.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     drawn: Vec<Drawn>,
+    /// Said by the server about a new character that is still thin. No hint, because the editor counts those for a person.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unfinished: Option<String>,
 }
+
+/// Shapes and colours of a finished character, see skills/bonekit/SKILL.md.
+const FINISHED: Count = Count {
+    shapes: 150,
+    colours: 50,
+};
 
 #[derive(serde::Serialize)]
 struct Drawn {

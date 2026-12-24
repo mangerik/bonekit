@@ -234,7 +234,7 @@ fn reading() -> Value {
 }
 
 /// Claude reads from its cache only what a request marks, and without it a run costs several times as much. No other
-/// model gets the marks. The gateway has to say who gets the words, and Claude's maker is one of them.
+/// model gets the marks, and no other gets an effort. The gateway has to say who gets the words, and Claude's maker is one of them.
 pub fn is_claude(model: &Value) -> bool {
     let to = model["data_goes_to"].as_array().into_iter().flatten();
     to.filter_map(Value::as_str)
@@ -269,6 +269,8 @@ pub fn settings(model: &Value, address: &str, secret: &str) -> Value {
     });
     if is_claude(model) {
         entry["compatibility"] = json!({ "cacheFormat": "anthropic" });
+        // It goes out as `reasoning_effort`. Left out, Claude takes its middle one, and once stopped at half a character.
+        entry["settings"] = json!({ "reasoningEffort": "high" });
     }
     json!({
         "model": format!("bonekit/{id}"),
@@ -363,7 +365,7 @@ fn unpack(archive: &Path, to: &Path) -> bool {
 }
 
 #[test]
-fn only_claude_is_asked_for_its_cache() {
+fn only_claude_is_asked_for_its_cache_and_an_effort() {
     for (to, claude) in [
         (json!(["LLM API Inc.", "Anthropic"]), true),
         (json!(["Anthropic PBC (country)"]), true),
@@ -378,5 +380,11 @@ fn only_claude_is_asked_for_its_cache() {
         let format = &entry["compatibility"]["cacheFormat"];
         assert_eq!(format == "anthropic", claude, "{to}");
         assert_eq!(entry.get("compatibility").is_some(), claude, "{to}");
+        assert_eq!(
+            entry["settings"]["reasoningEffort"] == "high",
+            claude,
+            "{to}"
+        );
+        assert_eq!(entry.get("settings").is_some(), claude, "{to}");
     }
 }

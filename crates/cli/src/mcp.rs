@@ -3,6 +3,7 @@
 //!
 //! It reads and writes in one project folder, asks nobody anything and starts nothing. clippy.toml holds the last two.
 
+use std::cell::RefCell;
 use std::io::{BufRead, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
@@ -12,7 +13,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::look::Order;
-use crate::{Report, bytes, compile, film, guide, looked};
+use crate::{FINISHED, Report, bytes, compile, film, guide, looked};
 
 /// Has no handshake: every request says which revision it speaks.
 const MODERN: &str = "2026-07-28";
@@ -65,10 +66,15 @@ pub fn serve(folder: Option<&str>, films: Option<&str>) -> Result<ExitCode, Stri
     let root = project(Path::new(folder.unwrap_or(".")))?;
     // Everything from here on is named as seen from the project.
     std::env::set_current_dir(&root).map_err(|e| format!("{}: {e}", root.display()))?;
+    // The editor makes the folder before the agent comes, with the drawing of the template.
+    let drawing = std::fs::read_to_string("drawing.svg").unwrap_or_default();
+    let begun = [bonekit_core::TEMPLATE, bonekit_core::MASCOT];
+    let begun = begun.iter().any(|files| files[0].1 == drawing);
     let mut server = Server {
         root,
         films,
         older: false,
+        new: RefCell::new(begun.then(|| ".".into()).into_iter().collect()),
     };
     let (mut input, mut line) = (std::io::stdin().lock(), vec![]);
     loop {
@@ -118,6 +124,9 @@ struct Server {
     films: Option<PathBuf>,
     /// The client began with `initialize`.
     older: bool,
+    /// The characters that began while it runs. Only they are held to what a finished one has: whoever changes an older
+    /// one keeps it as it is.
+    new: RefCell<Vec<PathBuf>>,
 }
 
 struct Fault {
@@ -347,6 +356,7 @@ impl Server {
             ));
         }
         bonekit_core::make_folder(&folder, ask.mascot)?;
+        self.new.borrow_mut().push(folder.clone());
         Ok(said(
             &format!(
                 "made {0}: drawing.svg is the character, character.toml its joints and movements. It moves already: look at {0}",
@@ -358,7 +368,7 @@ impl Server {
 
     fn check(&self, given: Value) -> Result<Value, String> {
         let ask: Folder = read(given)?;
-        Ok(reported(&self.character(&ask.folder)?, None))
+        Ok(self.reported(&self.character(&ask.folder)?, None))
     }
 
     fn build(&self, given: Value) -> Result<Value, String> {
@@ -374,7 +384,20 @@ impl Server {
         let out = self.inside(&out.to_string_lossy())?;
         // It is written beside its place first.
         self.inside(&format!("{}.draft", out.display()))?;
-        Ok(reported(&folder, Some(&out)))
+        Ok(self.reported(&folder, Some(&out)))
+    }
+
+    /// The same object as `--json`, as text and as data.
+    fn reported(&self, folder: &Path, out: Option<&Path>) -> Value {
+        let mut report = Report::default();
+        report.add(folder, out);
+        if self.new.borrow().iter().any(|new| new == folder) {
+            report.unfinished = unfinished(&report);
+        }
+        let mut result = said(&report.json(), !report.problems.is_empty());
+        result["structuredContent"] =
+            serde_json::to_value(&report).expect("it holds only text and numbers");
+        result
     }
 
     fn look(&self, given: Value) -> Result<Value, String> {
@@ -526,14 +549,16 @@ fn shown(text: &str, png: &[u8]) -> Value {
     json!({ "content": [{ "type": "text", "text": text }, picture], "isError": false })
 }
 
-/// The same object as `--json`, as text and as data.
-fn reported(folder: &Path, out: Option<&Path>) -> Value {
-    let mut report = Report::default();
-    report.add(folder, out);
-    let mut result = said(&report.json(), !report.problems.is_empty());
-    result["structuredContent"] =
-        serde_json::to_value(&report).expect("it holds only text and numbers");
-    result
+/// What sends an agent on that would stop too early.
+fn unfinished(report: &Report) -> Option<String> {
+    let count = &report.drawn.first()?.count;
+    let thin = count.shapes < FINISHED.shapes || count.colours < FINISHED.colours;
+    thin.then(|| {
+        format!(
+            "This new character is not finished: it has {} shapes and {} colours, and a finished one has at least {} and {}. Go on with step 4 of the guide, two or three parts at a time, where the eye goes first. Stop here only if the person asked for a simple one",
+            count.shapes, count.colours, FINISHED.shapes, FINISHED.colours
+        )
+    })
 }
 
 fn about() -> Value {

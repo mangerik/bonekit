@@ -380,14 +380,13 @@ fn a_character_is_made_with_the_five_tools_alone() {
 
         let (ok, text, result) = talk.call("check", json!({ "folder": folder }));
         assert!(ok);
-        assert_eq!(
-            text.trim(),
-            bonekit(&project, &["check", "--json", folder]).trim()
-        );
-        assert_eq!(
-            result["structuredContent"],
-            serde_json::from_str::<Value>(&text).unwrap()
-        );
+        let mut said: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(result["structuredContent"], said);
+        // Only the server knows that the character is new.
+        assert!(said["unfinished"].is_string(), "{text}");
+        said.as_object_mut().unwrap().remove("unfinished");
+        let printed = bonekit(&project, &["check", "--json", folder]);
+        assert_eq!(said, serde_json::from_str::<Value>(&printed).unwrap());
 
         let arguments = json!({ "folder": folder, "clip": "walk", "moments": 4, "size": 200, "joints": true, "left": true });
         let (ok, text, result) = talk.call("look", arguments);
@@ -459,6 +458,49 @@ fn a_character_is_made_with_the_five_tools_alone() {
 }
 
 /// Everything in a folder with its content, also behind links.
+/// An agent once stopped at 84 shapes. The editor makes the folder before the agent comes, so the server is started in it.
+#[test]
+fn a_new_character_that_is_still_thin_is_not_called_finished() {
+    let project = scratch("thin").join("project");
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../characters");
+    let put = |from: &str, to: &str| {
+        for file in ["drawing.svg", "character.toml"] {
+            fs::copy(examples.join(from).join(file), project.join(to).join(file)).unwrap();
+        }
+    };
+    let unfinished = |talk: &mut Talk, tool: &str, folder: &str| {
+        let (ok, text, result) = talk.call(tool, json!({ "folder": folder }));
+        assert!(ok, "{text}");
+        // The editor counts the hints for the person.
+        let hints = result["structuredContent"]["hints"].to_string();
+        assert!(!hints.contains("not finished"), "{hints}");
+        let said = result["structuredContent"]["unfinished"].as_str();
+        said.map(String::from)
+    };
+    for template in ["_template", "_mascot"] {
+        put(template, ".");
+        let mut talk = Talk::start(&project, true);
+        // An agent asks before it draws.
+        assert!(talk.call("guide", json!({})).0);
+        // Jalak has 47 shapes and 35 colours.
+        put("jalak", ".");
+        for tool in ["check", "build"] {
+            let said = unfinished(&mut talk, tool, ".").expect(tool);
+            assert!(said.contains("47 shapes and 35 colours"), "{said}");
+            assert!(said.contains("at least 150 and 50"), "{said}");
+        }
+        put("oren", ".");
+        assert_eq!(unfinished(&mut talk, "check", "."), None);
+    }
+    // Whoever changes a character that was there before is left in peace, however small it is.
+    put("jalak", ".");
+    let mut talk = Talk::start(&project, true);
+    assert_eq!(unfinished(&mut talk, "check", "."), None);
+    assert_eq!(unfinished(&mut talk, "build", "."), None);
+    assert!(talk.call("new", json!({ "folder": "hero" })).0);
+    assert!(unfinished(&mut talk, "check", "hero").is_some());
+}
+
 fn content(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
     let mut out = vec![];
     for entry in fs::read_dir(folder).unwrap() {

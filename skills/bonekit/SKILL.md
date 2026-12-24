@@ -6,7 +6,7 @@ license: MIT OR Apache-2.0
 
 # Make a character with Bonekit
 
-A character is a folder with two text files: `drawing.svg` holds its parts, `character.toml` its joints, their order and the movements. `bonekit check` finds mistakes and gives hints, `bonekit look` paints it, with the same hints. Done is when you have looked and no hint is left.
+A character is a folder with two text files: `drawing.svg` holds its parts, `character.toml` its joints, their order and the movements. `bonekit check` finds mistakes and gives hints, `bonekit look` paints it, with the same hints. Done: looked, no hint left, new characters have step 9's counts.
 
 **A mascot** for a page or brand only stands and plays clips: `bonekit new pip --mascot`, then `bonekit guide mascot` and, in place of steps 7 and 8, clips that suit it: the new folder's are its turnip's.
 

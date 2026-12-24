@@ -282,7 +282,11 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 			assert.ok(all.every(({ type, ttl }) => type === 'ephemeral' && (ttl ?? '5m') === '5m'), JSON.stringify(all));
 			assert.ok(marks(JSON.parse(body).messages.at(-1)).length, 'the end of the conversation is marked');
 		}
-		for (const { body } of models().slice(0, from)) assert.deepEqual(marks(JSON.parse(body)), [], 'only Claude gets the marks');
+		for (const body of [begins, ...goes_on]) assert.equal(JSON.parse(body).reasoning_effort, 'high', 'every call to Claude names the effort');
+		for (const { body } of models().slice(0, from)) {
+			assert.deepEqual(marks(JSON.parse(body)), [], 'only Claude gets the marks');
+			assert.ok(!('reasoning_effort' in JSON.parse(body)), 'only Claude gets an effort');
+		}
 		// What opencode sends to the others goes on as it is: a text without a mark is a plain string.
 		const texts = models().slice(0, from).flatMap(({ body }) => JSON.parse(body).messages).filter(({ role }) => role === 'tool');
 		assert.ok(texts.length && texts.every(({ content }) => typeof content === 'string'), 'only the requests to Claude change their form');
