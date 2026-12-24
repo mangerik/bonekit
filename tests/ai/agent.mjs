@@ -1,6 +1,6 @@
 // The real opencode, as `bonekit-ai` fetches and starts it, with the fake gateway: no model, no account, nothing to pay.
-// Started by tests/ai-agent.sh, only on macOS, whose sandbox shuts the agent off from everything of the person. The test
-// tries that before the agent starts, and needs the internet for it: only what answers outside can be shown to be shut.
+// Started by tests/ai-agent.sh, only on macOS, where `bonekit-ai` starts it in a sandbox. Before each start the test tries
+// whether that one holds, and needs the internet for it: only what answers outside can be shown to be shut.
 // It never says yes for the person: a question that is not expected is a failure.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -17,101 +17,109 @@ const bonekit = process.argv[4], example = new URL('../../characters/oren/', imp
 const hidden = 'the grey owl counts seven lanterns';
 // Where the agent is fetched from. It has to answer outside of the sandbox.
 const FAR = 'github.com';
-// Tries one line after the other, and says of each whether it is open, refused, or failed in another way.
-const TRY = `while IFS='	' read -r way what port; do
-	why=$( { case $way in
-		(list) /bin/ls "$what/" ;;
-		(read) /usr/bin/head -c 1 "$what" ;;
-		(write) /usr/bin/touch "$what" ;;
-		(reach) /usr/bin/nc -z -G 5 "$what" "$port" ;;
-	esac; } 2>&1 >/dev/null ) && echo open && continue
-	case $why in *'Operation not permitted'*) echo refused ;; *) echo failed ;; esac
-done`;
+// Run by the program of the agent itself, as `bonekit-ai` starts it, because its sandbox starts no other one that could
+// try. Says of each try whether it is open, refused, or failed in another way.
+const TRY = `
+const { closeSync, existsSync, openSync, readFileSync, readdirSync, rmSync } = require('node:fs'), { spawnSync } = require('node:child_process'), { connect } = require('node:net');
+const ways = {
+	list: (what) => { readdirSync(what); },
+	read: (what) => { readFileSync(what); },
+	write(what) { const there = existsSync(what); closeSync(openSync(what, 'a')); if (!there) rmSync(what); },
+	start(what, words = '') { const { error } = spawnSync(what, words.split(' ').filter(Boolean), { stdio: 'ignore' }); if (error) throw error; },
+	reach: (host, port) => new Promise((done, failed) => connect({ host, port: Number(port), timeout: 5000 }, done).on('error', failed).on('timeout', () => failed(new Error('timeout')))),
+	// The numbers and names of everything that runs here: CTL_KERN, KERN_PROC, KERN_PROC_ALL.
+	processes() {
+		const { dlopen, ptr } = require('bun:ffi'), { symbols } = dlopen('/usr/lib/libSystem.B.dylib', { sysctl: { args: ['ptr', 'u32', 'ptr', 'ptr', 'ptr', 'u64'], returns: 'i32' } });
+		const which = new Int32Array([1, 14, 0]), room = new Uint8Array(4e6), length = new BigUint64Array([4000000n]);
+		if (symbols.sysctl(ptr(which), 3, ptr(room), ptr(length), null, 0)) throw Object.assign(new Error('sysctl'), { code: 'EPERM' });
+	},
+};
+const all = JSON.parse(readFileSync(0, 'utf8'));
+const said = await Promise.all(all.map(async ([way, ...what]) => { try { await ways[way](...what); return 'open'; } catch ({ code }) { return ['EPERM', 'EACCES'].includes(code) ? 'refused' : 'failed'; } }));
+console.log(JSON.stringify(said));
+process.exit();
+`;
 
 export default function ({ archive, folder, order, run, signIn, start, address, settings, sent, answer }) {
-	// What has been started from the folder of this test, also in a process group of its own.
-	const running = () => spawnSync('/usr/bin/pgrep', ['-f', join(folder, '.*(opencode|bin/bonekit)')], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean).map(Number);
+	// What has been started from the folder of this test, also in a process group of its own. `bonekit-ai` only names it.
+	const running = () => spawnSync('/usr/bin/pgrep', ['-f', `^${folder}/.*(opencode|bin/bonekit)`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean).map(Number);
 	after(() => { for (const pid of running()) try { process.kill(pid, 'SIGKILL'); } catch { /* it has ended */ } });
 	// Stands for the folders of other programs.
 	const beside = mkdtempSync(join(tmpdir(), 'bonekit-beside-'));
 	after(() => rmSync(beside, { recursive: true }));
 	writeFileSync(join(beside, 'words.txt'), hidden);
+	// What the editor names to `bonekit-ai`.
+	const tools = join(folder, 'bin/bonekit'), places = ['--read', tools];
 
-	// Everything of the person is shut, and every address but one port of this computer and those that nobody has taken: the
-	// agent starts a server of its own on one of them and speaks with it. Each is named. A rule for `localhost:*`, with the
-	// taken ones refused after it, let every address of the internet through by its number.
-	function sandbox(open) {
-		// The shell gives those of every user, because macOS hides them from a `netstat` that Node starts. `lsof` adds the newest.
-		const before = (process.env.LISTENING ?? '').split(/\s+/).filter(Boolean);
-		const now = execFileSync('/usr/sbin/lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-Fn'], { encoding: 'utf8' }).split('\n').filter((line) => /^n.*:\d+$/.test(line)).map((line) => line.split(':').at(-1));
-		assert.ok(before.length && now.length, 'which programs listen on this computer?');
-		const taken = new Set([...before, ...now].map(Number).filter((port) => port !== open));
-		const free = [open, ...Array.from({ length: 16384 }, (_, i) => 49152 + i).filter((port) => port !== open && !taken.has(port))];
-		const places = ['/Volumes', '/Users', homedir(), '/private/tmp', '/private/var/tmp', '/private/var/folders'];
-		const file = join(folder, 'sandbox.sb');
-		writeFileSync(file, `(version 1) (allow default)
-			(deny file-write*) (allow file-write* (subpath "/dev"))
-			${places.map((place) => `(deny file-read* file-write* (subpath "${place}"))`).join('\n')}
-			(allow file-read-metadata) (allow file-read* file-write* (subpath "${folder}"))
-			(deny file-read* file-write* (literal "${join(settings(), 'token.json')}"))
-			(deny network*) (allow network-bind network-inbound (local ip "localhost:*"))
-			${free.map((port) => `(allow network-outbound (remote ip "localhost:${port}"))`).join('\n')}
-			(deny lsopen appleevent-send) (deny process-exec (literal "/usr/bin/open") (literal "/usr/bin/osascript"))
-			(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc"))\n`);
-		return file;
+	// Which processes have only tried.
+	const tried = new Set();
+	// The same tries outside and inside. What does not work outside either shows nothing about the sandbox. Inside is the
+	// start that `bonekit-ai` gives, with a script in the place of the word for the agent, and nothing else is different.
+	function tries(what, { program, arguments: words, environment }, cwd) {
+		const script = join(environment.HOME, 'tries.mjs');
+		writeFileSync(script, TRY);
+		const { stdout, stderr, pid } = spawnSync(program, [...words.slice(0, -1), script], { encoding: 'utf8', timeout: 60000, cwd, env: { ...environment, BUN_BE_BUN: '1' }, input: JSON.stringify(what) });
+		rmSync(script);
+		tried.add(pid);
+		assert.ok(stdout.startsWith('['), `the tries do not run: ${stderr}`);
+		return JSON.parse(stdout);
 	}
-	// The same tries outside and inside. What does not work outside either shows nothing about the sandbox.
-	function tries(what, profile) {
-		const command = [...(profile ? ['/usr/bin/sandbox-exec', '-f', profile] : []), '/bin/sh', '-c', TRY];
-		const { stdout, stderr } = spawnSync(command[0], command.slice(1), { encoding: 'utf8', timeout: 90000, cwd: folder, input: what.map((one) => `${one.join('\t')}\n`).join('') });
-		const said = stdout.split('\n').filter(Boolean);
-		assert.equal(said.length, what.length, stderr);
-		return said;
-	}
+	const listens = async (port, host) => {
+		const server = createServer((socket) => socket.end()).listen(port, host).unref();
+		await new Promise((done, failed) => server.once('listening', done).once('error', failed));
+		return server;
+	};
 
-	// The sandbox for one run, once it is shown to hold. Before each start of the agent.
-	async function fence(ours) {
-		const other = createServer((socket) => socket.end()).listen(0, '127.0.0.1').unref();
-		await new Promise((done) => other.once('listening', done));
-		const profile = sandbox(ours), home = homedir(), numbers = await lookup(FAR, { all: true });
-		const places = ['/Volumes', ...readdirSync('/Volumes').map((name) => join('/Volumes', name)), home,
+	// Shows that the sandbox of the product holds for this agent, before each start of it.
+	async function fence(agent, ours, cwd) {
+		assert.equal(agent.arguments[0], 'fenced', 'bonekit-ai starts it in a sandbox');
+		assert.equal(agent.arguments.at(-1), 'acp');
+		const outside = { ...agent, program: agent.arguments.at(-2), arguments: ['acp'] };
+		const home = homedir(), numbers = await lookup(FAR, { all: true });
+		// Other programs that listen on this computer, among the ports that the agent's own server gets next too.
+		const first = await listens(0, '127.0.0.1'), others = [first];
+		for (let port = first.address().port + 40; others.length < 3; port += 1) await listens(port, ['127.0.0.1', '::'][others.length - 1]).then((one) => others.push(one), () => {});
+		const places = [...readdirSync('/Volumes').map((name) => join('/Volumes', name)),
 			...['.claude', '.agents', '.config', '.config/opencode', '.local/share/opencode', '.codex', '.ssh', 'Library/Keychains', 'Documents'].map((name) => join(home, name)),
 			new URL('../../', import.meta.url).pathname];
 		const files = ['.claude/CLAUDE.md', '.claude.json', '.config/opencode/opencode.json', '.local/share/opencode/auth.json'].map((name) => join(home, name));
-		// One of the volumes is a link to `/`, and what is below that is shut under its own name. The first ones are always there.
-		const kept = [['list', beside], ['read', join(beside, 'words.txt')], ['write', join(beside, 'new.txt')], ['read', join(settings(), 'token.json')],
-			...places.filter((place) => existsSync(place) && realpathSync(place) !== '/').map((place) => ['list', place]), ...files.filter(existsSync).map((file) => ['read', file])];
-		const far = [['reach', '127.0.0.1', other.address().port], ['reach', FAR, 443], ...numbers.map(({ address }) => ['reach', address, 443])];
-		const all = [['reach', '127.0.0.1', ours], ...kept, ...far];
-		const open = tries(all), shut = tries(all, profile);
-		other.close();
-		assert.deepEqual([open[0], shut[0]], ['open', 'open'], 'the agent has to reach bonekit-ai');
+		const own = [['reach', '127.0.0.1', ours], ['list', cwd], ['write', join(cwd, 'new.txt')], ['write', join(agent.environment.HOME, 'new.txt')], ['start', tools, '--version']];
+		// These work outside on every Mac. macOS keeps some folders from the terminal too, one of the volumes is a link to
+		// `/`, whose names anybody may read, and not every line has both kinds of number.
+		const always = [['list', beside], ['read', join(beside, 'words.txt')], ['write', join(beside, 'new.txt')], ['read', join(settings(), 'token.json')], ['list', folder], ['write', tools], ['write', outside.program],
+			['list', home], ['list', '/Volumes'], ['list', '/Applications'], ['list', '/Library'], ['read', '/etc/hosts'], ['write', '/tmp/bonekit-try'], ['processes'],
+			['start', '/bin/sh', '-c true'], ['start', '/usr/bin/true'], ['start', '/usr/bin/osascript', '-e 1'], ['start', '/usr/bin/security', 'help'],
+			...others.map((one) => ['reach', '127.0.0.1', one.address().port]), ['reach', FAR, 443]];
+		const sometimes = [...places.filter((place) => existsSync(place) && realpathSync(place) !== '/').map((place) => ['list', place]), ...files.filter(existsSync).map((file) => ['read', file]), ...numbers.map(({ address }) => ['reach', address, 443])];
+		const all = [...own, ...always, ...sometimes], open = tries(all, outside, cwd), shut = tries(all, agent, cwd);
+		for (const one of others) one.close();
 		let shown = 0;
 		for (const [i, what] of all.entries()) {
 			const name = what.join(' ');
-			if (!i) continue;
-			// macOS keeps some folders from the terminal too, and not every line has both kinds of number.
-			if (open[i] !== 'open' && ((i > 4 && what[0] !== 'reach') || numbers.some(({ address }) => address === what[1]))) {
+			if (i >= own.length + always.length && open[i] !== 'open') {
 				console.log(`  not shown, it is shut outside too: ${name}`);
 				continue;
 			}
 			assert.equal(open[i], 'open', `only what works outside of the sandbox can be shown to be shut, and this does not: ${name}`);
+			if (i < own.length) {
+				assert.equal(shut[i], 'open', `the agent needs this: ${name}`);
+				continue;
+			}
 			assert.ok(what[0] === 'reach' ? shut[i] !== 'open' : shut[i] === 'refused', `the sandbox leaves this open: ${name}, ${shut[i]}`);
 			shown += 1;
 			console.log(`  shut: ${name}`);
 		}
 		assert.ok(numbers.some(({ address }) => open[all.findIndex((what) => what[1] === address)] === 'open'), `no number of ${FAR} answers`);
-		console.log(`  the sandbox holds: ${shown} tries that work outside are refused inside, and bonekit-ai answers`);
-		return profile;
+		console.log(`  the sandbox of the product holds: ${shown} tries that work outside are refused inside, and the ${own.length} that the agent needs work`);
 	}
 
 	// What the sandbox has refused to programs with this name since then, as macOS has written it down.
 	const refusals = (name, since) => execFileSync('/usr/bin/log', ['show', '--style', 'compact', '--start', `@${Math.floor(since / 1000)}`, '--predicate', `sender == "Sandbox" AND eventMessage CONTAINS "${name}("`], { encoding: 'utf8', maxBuffer: 1e8 })
-		.split('\n').filter((line) => / deny\(/.test(line)).map((line) => line.replace(/^.* deny\(\d+\) /, ''));
+		.split('\n').map((line) => /\((\d+)\) deny\(\d+\) (.*)/.exec(line)).filter(Boolean).map(([, pid, what]) => ({ tries: tried.has(Number(pid)), what }));
 
 	// Speaks the Agent Client Protocol as the editor does, see editor/src/acp.rs.
-	function converse(profile, { program, arguments: words, environment }, cwd) {
-		const child = spawn('/usr/bin/sandbox-exec', ['-f', profile, program, ...words], { cwd, env: environment, stdio: ['pipe', 'pipe', 'pipe'] });
+	function converse({ program, arguments: words, environment }, cwd) {
+		const child = spawn(program, words, { cwd, env: environment, stdio: ['pipe', 'pipe', 'pipe'] });
 		const waiting = new Map(), questions = [], updates = [];
 		let id = 0, errors = '';
 		child.stderr.on('data', (text) => { errors += text; });
@@ -177,16 +185,17 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 
 		// Keys and settings of the person do not go along.
 		Object.assign(process.env, { OPENAI_API_KEY: hidden, ANTHROPIC_API_KEY: hidden, OPENCODE_CONFIG: join(project, 'opencode.json') });
-		const one = await run(50000);
-		assert.equal(one.agent.program, line.program);
+		const one = await run(50000, ...places);
+		assert.equal(one.agent.arguments.at(-2), line.program);
 		assert.ok(!JSON.stringify(one.agent.environment).includes(hidden) && !one.agent.environment.OPENCODE_CONFIG);
 		assert.ok(one.agent.environment.HOME.startsWith(folder));
 
-		const port = Number(new URL(one.address).port), began = Date.now(), profile = await fence(port);
+		const port = Number(new URL(one.address).port), began = Date.now();
+		await fence(one.agent, port, project);
 
-		const agent = converse(profile, one.agent, project);
+		const agent = converse(one.agent, project);
 		await agent.ask('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'bonekit-editor', version: '0' } });
-		const { sessionId } = await agent.ask('session/new', { cwd: project, mcpServers: [{ name: 'bonekit', command: join(folder, 'bin/bonekit'), args: ['mcp', project], env: [] }] });
+		const { sessionId } = await agent.ask('session/new', { cwd: project, mcpServers: [{ name: 'bonekit', command: tools, args: ['mcp', project], env: [] }] });
 		const models = () => sent().filter(({ url }) => url.startsWith('/v1/model'));
 		// Lets the model that does not exist call these tools, and gives what the agent answers to each.
 		async function let_it(...tools) {
@@ -219,7 +228,8 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 		assert.equal(refused.told.length, tries.length);
 		for (const [i, told] of refused.told.entries()) console.log(`  ${tries[i][0]} ${JSON.stringify(tries[i][1]).replaceAll(folder, '')}: ${told.slice(0, 90)}`);
 		// The words of the refusal, because a try can fail for other reasons too.
-		for (const [i, told] of refused.told.entries()) assert.match(told, /Permission denied: |No tool named .* is currently available/, `it was not refused: ${JSON.stringify(tries[i])}`);
+		// To read outside of the folder is refused by the system already, before the agent comes to its own rules.
+		for (const [i, told] of refused.told.entries()) assert.match(told, /outside/.test(tries[i][1].path) ? /Unable to read / : /Permission denied: |No tool named .* is currently available/, `it was not refused: ${JSON.stringify(tries[i])}`);
 		assert.deepEqual(readdirSync(traps), []);
 		assert.equal(readFileSync(join(project, 'notes.txt'), 'utf8'), hidden);
 		assert.equal(agent.questions.length, 0, 'nobody was asked');
@@ -228,7 +238,9 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 		// editor/src/acp.rs. Here nobody says yes, so nothing is read and nothing changes.
 		for (const [kind, name, ...tool] of [['read', 'character.toml', 'read', {}], ['read', 'drawing.svg', 'read', {}], ['edit', 'character.toml', 'write', { content: 'x' }], ['edit', 'drawing.svg', 'write', { content: 'x' }]]) {
 			await let_it([tool[0], { path: name, ...tool[1] }]);
-			assert.deepEqual(agent.questions.splice(0).map(({ toolCall }) => [toolCall.kind, toolCall.locations?.map(({ path }) => path)]), [[kind, [join(project, name)]]]);
+			// It cannot even look at what is behind the link, so it does not come to the question whether to change it.
+			const asks = kind === 'edit' && name === 'drawing.svg' ? [] : [[kind, [join(project, name)]]];
+			assert.deepEqual(agent.questions.splice(0).map(({ toolCall }) => [toolCall.kind, toolCall.locations?.map(({ path }) => path)]), asks);
 		}
 		assert.equal(readFileSync(join(project, 'character.toml'), 'utf8'), before);
 		assert.equal(readFileSync(join(folder, 'outside.txt'), 'utf8'), hidden);
@@ -249,11 +261,12 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 		// come while it works reach the model with its next call, which is how it is asked to finish before the cap.
 		// This run is with Claude, as far as `bonekit-ai` can tell, and the other two are not.
 		await order('switch', { goes_to: ['Nobody', 'Anthropic'] });
-		const two = await run(50000), next = Number(new URL(two.address).port), shut = await fence(next);
-		const second = converse(shut, two.agent, project);
+		const two = await run(50000, ...places), next = Number(new URL(two.address).port);
+		await fence(two.agent, next, project);
+		const second = converse(two.agent, project);
 		const can = await second.ask('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'bonekit-editor', version: '0' } });
 		assert.ok(can.agentCapabilities.sessionCapabilities.resume && can._meta?.steering?.supported, JSON.stringify(can));
-		await second.ask('session/resume', { sessionId, cwd: project, mcpServers: [{ name: 'bonekit', command: join(folder, 'bin/bonekit'), args: ['mcp', project], env: [] }] });
+		await second.ask('session/resume', { sessionId, cwd: project, mcpServers: [{ name: 'bonekit', command: tools, args: ['mcp', project], env: [] }] });
 		await order('switch', { word_ms: 300, tools: [{ name: 'bonekit_guide', arguments: {} }] });
 		const from = models().length, works = second.ask('session/prompt', { sessionId, prompt: [{ type: 'text', text: 'And now the scarf.' }] });
 		while (models().length === from) await wait(20);
@@ -285,10 +298,15 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 		const whole = join(folder, 'whole');
 		mkdirSync(whole);
 		for (const name of ['drawing.svg', 'character.toml']) copyFileSync(join(example, name), join(whole, name));
-		const other = await second.ask('session/new', { cwd: whole, mcpServers: [{ name: 'bonekit', command: join(folder, 'bin/bonekit'), args: ['mcp', whole], env: [] }] });
+		second.child.stdin.end();
+		await Promise.race([second.ended, wait(10000, undefined, { ref: false }).then(() => assert.fail('it does not end'))]);
+		// The sandbox is for one folder, so another character gets an agent of its own.
+		const looker = converse(two.agent, whole);
+		await looker.ask('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'bonekit-editor', version: '0' } });
+		const other = await looker.ask('session/new', { cwd: whole, mcpServers: [{ name: 'bonekit', command: tools, args: ['mcp', whole], env: [] }] });
 		await order('switch', { word_ms: 1, tools: [['bonekit_guide', {}], ['bonekit_guide', { topic: 'drawing' }], ['bonekit_check', { folder: '.' }], ['bonekit_look', { folder: '.' }], ['bonekit_guide', { topic: 'data' }], ['bonekit_check', { folder: '.' }]].map(([name, words]) => ({ name, arguments: words })) });
 		const looks = models().length;
-		for (const text of ['Look at it.', 'And once more.']) assert.equal((await second.ask('session/prompt', { sessionId: other.sessionId, prompt: [{ type: 'text', text }] })).stopReason, 'end_turn');
+		for (const text of ['Look at it.', 'And once more.']) assert.equal((await looker.ask('session/prompt', { sessionId: other.sessionId, prompt: [{ type: 'text', text }] })).stopReason, 'end_turn');
 		const talk = models().slice(looks).map((one) => ({ body: JSON.parse(one.body), usage: JSON.parse(/"usage":(\{.*\})\}/.exec(Buffer.concat(one.answer).toString())[1]).prompt_tokens_details }));
 		assert.equal(talk.length, 8);
 		assert.ok(talk.at(-1).body.messages.some(({ content }) => Array.isArray(content) && content.some(({ type }) => type === 'image_url')), 'there is a picture');
@@ -301,20 +319,20 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 			assert.deepEqual(plain(body.messages).slice(0, last.body.messages.length), plain(last.body.messages), `call ${i + 1} begins as the one before ended`);
 			assert.deepEqual(plain(body.tools), plain(last.body.tools));
 		}
-		second.child.stdin.end();
-		await Promise.race([second.ended, wait(10000, undefined, { ref: false }).then(() => assert.fail('it does not end'))]);
+		looker.child.stdin.end();
+		await Promise.race([looker.ended, wait(10000, undefined, { ref: false }).then(() => assert.fail('it does not end'))]);
 		await two.finish();
 
 		// After the editor was closed: the agent repeats what was said, without a run, a model or a word to the gateway.
 		const greeting = { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'bonekit-editor', version: '0' } };
-		const session = { sessionId, cwd: project, mcpServers: [{ name: 'bonekit', command: join(folder, 'bin/bonekit'), args: ['mcp', project], env: [] }] };
+		const session = { sessionId, cwd: project, mcpServers: [{ name: 'bonekit', command: tools, args: ['mcp', project], env: [] }] };
 		const reader = async () => {
-			const asks = start('agent'), { event, read } = await asks.next();
+			const asks = start('agent', ...places), { event, read } = await asks.next();
 			assert.equal(event, 'agent');
 			const { settings: { baseURL, apiKey } } = JSON.parse(read.environment.OPENCODE_CONFIG_CONTENT).providers.bonekit;
 			assert.deepEqual([baseURL, apiKey], ['http://127.0.0.1:0/v1', '']);
 			await asks.ended;
-			const reads = converse(shut, read, project);
+			const reads = converse(read, project);
 			assert.equal((await reads.ask('initialize', greeting)).agentCapabilities.loadSession, true);
 			return reads;
 		};
@@ -333,8 +351,9 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 
 		// A third run goes on after that.
 		await order('switch', {});
-		const three = await run(50000), third = Number(new URL(three.address).port), walls = await fence(third);
-		const goes = converse(walls, three.agent, project), start_of_third = models().length;
+		const three = await run(50000, ...places), third = Number(new URL(three.address).port);
+		await fence(three.agent, third, project);
+		const goes = converse(three.agent, project), start_of_third = models().length;
 		await goes.ask('initialize', greeting);
 		await goes.ask('session/resume', session);
 		await goes.ask('session/prompt', { sessionId, prompt: [{ type: 'text', text: 'Once more.' }] });
@@ -358,9 +377,11 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 		await closes(gone);
 		console.log('  forgotten: the agent has nothing of it any more');
 
-		assert.ok(refusals('nc', began).some((what) => /network-outbound/.test(what)), 'macOS writes down what the sandbox refuses');
-		const denied = refusals('opencode', began);
-		console.log(`  refused by the sandbox: ${[...new Set(denied)].join('; ') || 'nothing'}`);
-		assert.deepEqual(denied.filter((what) => /network/.test(what)), [], 'it wanted to reach somebody else');
+		const denied = refusals('opencode', began), network = ({ what }) => /network/.test(what);
+		assert.ok(denied.some((one) => one.tries && network(one)), 'macOS writes down what the sandbox refuses');
+		const agents = denied.filter((one) => !one.tries);
+		console.log(`  refused to the agent by the sandbox: ${[...new Set(agents.map(({ what }) => what))].join('; ') || 'nothing'}`);
+		// The log of the system is on this computer. A name that is looked up would be another line.
+		assert.deepEqual(agents.filter((one) => network(one) && one.what !== 'network-outbound /private/var/run/syslog'), [], 'it wanted to reach somebody else');
 	});
 }

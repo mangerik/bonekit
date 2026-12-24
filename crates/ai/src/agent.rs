@@ -74,8 +74,8 @@ impl Agent {
         self.place().join(PROGRAM).is_file()
     }
 
-    /// Fetches it if it is not here yet. `from` is another address with the same files.
-    pub fn fetch(&self, from: Option<&str>) -> Result<Value, Value> {
+    /// Fetches it if it is not here yet. `from` is another address with the same files, `read` as for `start`.
+    pub fn fetch(&self, from: Option<&str>, read: &[&str]) -> Result<Value, Value> {
         if !self.is_here() {
             let (file, sum) = release().ok_or_else(|| {
                 fail(
@@ -107,7 +107,11 @@ impl Agent {
             done?;
         }
         let place = self.place();
-        let read = self.start(reading()).map_err(|_| no_place())?;
+        let read = self.start(reading(), 0, read).map_err(|_| no_place())?;
+        // Every run begins with this. Where the sandbox does not hold, there is no agent and nothing to pay.
+        #[cfg(target_os = "macos")]
+        crate::fence::try_it(&place.join(PROGRAM), &self.home(), &read["environment"])
+            .map_err(|why| fail("no_sandbox", &why))?;
         Ok(
             json!({ "name": "opencode", "version": VERSION, "program": place.join(PROGRAM), "license": place.join("LICENSE"), "read": read }),
         )
@@ -156,8 +160,11 @@ impl Agent {
         gone && std::fs::remove_file(wish).is_ok()
     }
 
-    /// How the agent is started with these settings, with the whole environment: it must get nothing else.
-    pub fn start(&self, settings: Value) -> std::io::Result<Value> {
+    /// How the agent is started with these settings, in the folder of the character and with the whole environment: it must
+    /// get nothing else. On macOS this program starts it in a sandbox, where it speaks with this port only and reads of
+    /// the person beside that folder only `read`. The other systems have no sandbox yet, and it can do there what its own
+    /// rules allow.
+    pub fn start(&self, settings: Value, port: u16, read: &[&str]) -> std::io::Result<Value> {
         let home = self.home();
         let temporary = home.join("tmp");
         create_dir_all(&temporary)?;
@@ -199,7 +206,16 @@ impl Agent {
             environment.insert(name.into(), value.into());
         }
         let program = self.place().join(PROGRAM);
-        Ok(json!({ "program": program, "arguments": ["acp"], "environment": environment }))
+        if !cfg!(target_os = "macos") {
+            return Ok(
+                json!({ "program": program, "arguments": ["acp"], "environment": environment }),
+            );
+        }
+        let mut words = vec![json!("fenced"), json!(port.to_string())];
+        words.extend(read.iter().map(|path| json!(path)));
+        words.extend([json!("--"), json!(program), json!("acp")]);
+        let own = std::env::current_exe()?;
+        Ok(json!({ "program": own, "arguments": words, "environment": environment }))
     }
 }
 

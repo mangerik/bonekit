@@ -249,6 +249,7 @@ dependencies = [
  "getrandom 0.4.4",
  "httparse",
  "keyring",
+ "rustix",
  "serde_json",
  "ureq",
 ]

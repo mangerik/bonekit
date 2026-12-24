@@ -533,6 +533,16 @@ fn in_words(said: &Value, maker: &str) -> [String; 2] {
     [title.into(), says.into()]
 }
 
+/// These words for `bonekit-ai`, and where its agent works: what it may read beside its own home. That is the folder of
+/// the character by the name it has here, which can be a link, the tools of Bonekit, and the films of the chat, of
+/// which they show more.
+fn with_places(words: &[&str], places: [Option<&Path>; 3]) -> Vec<String> {
+    let places = places.into_iter().flatten();
+    let places = places.flat_map(|p| ["--read".into(), acp::plain(p).display().to_string()]);
+    let words = words.iter().map(|w| w.to_string());
+    words.chain(places).collect()
+}
+
 /// An earlier conversation that is about to be repeated, without a run.
 pub struct Reads {
     helper: Helper,
@@ -585,7 +595,13 @@ impl Chat {
         let Some(service) = &self.found.service else {
             return;
         };
-        match Helper::start(&service.program, &["agent"], false, ctx) {
+        let places = [
+            Some(folder),
+            self.found.bonekit.as_deref(),
+            Some(&self.films),
+        ];
+        let words = with_places(&["agent"], places);
+        match Helper::start(&service.program, &words, false, ctx) {
             Ok(helper) => {
                 let folder = folder.into();
                 self.reads = Some(Reads {
@@ -1004,7 +1020,9 @@ impl Chat {
                 };
                 let (model, purpose, _) = &run.about;
                 let cap = run.cap.to_string();
-                let words = ["run", model, purpose, "--cap", &cap];
+                let bonekit = self.found.bonekit.as_deref();
+                let places = [Some(run.folder.as_path()), bonekit, Some(&self.films)];
+                let words = with_places(&["run", model, purpose, "--cap", &cap], places);
                 match Helper::start(&service.program, &words, true, ctx) {
                     Ok(helper) => (run.helper, run.at) = (helper, At::Begins),
                     Err(why) => self.refused(Trouble::own(why), ctx),

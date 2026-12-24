@@ -76,6 +76,11 @@ impl Place {
         self.top().join("bonekit-ai")
     }
 
+    /// All that the agent may write beside the character, on macOS.
+    fn home(&self) -> PathBuf {
+        self.settings().join("agent/home")
+    }
+
     /// The real `bonekit-ai`, which keeps everything in the folder of this test and says when it has answered.
     fn bring(&self) {
         let settings = self.settings();
@@ -84,8 +89,9 @@ impl Place {
         std::fs::copy(stand_in(), agent.join("opencode")).unwrap();
         // What it looks at, painted by the real `bonekit`.
         let sheet = PathBuf::from(std::env::var("SHEET").expect("tests/ai-editor.sh paints it"));
+        std::fs::create_dir_all(self.home()).unwrap();
         for end in ["png", "txt"] {
-            let to = self.top().join("sheet").with_extension(end);
+            let to = self.home().join("sheet").with_extension(end);
             std::fs::copy(sheet.with_extension(end), to).unwrap();
         }
         let real = std::env::var("BONEKIT_AI").expect("tests/ai-editor.sh builds it");
@@ -186,8 +192,10 @@ impl Place {
     }
 
     fn heard(&self) -> Vec<Value> {
-        let text = std::fs::read_to_string(self.top().join("heard.jsonl")).unwrap_or_default();
-        text.lines()
+        let text = std::fs::read_to_string(self.home().join("heard.jsonl")).unwrap_or_default();
+        // The agent may be writing the last line right now.
+        text.split_inclusive('\n')
+            .filter(|l| l.ends_with('\n'))
             .map(|l| serde_json::from_str(l).unwrap())
             .collect()
     }
@@ -861,6 +869,31 @@ fn shows_what_other_gateways_say() {
     assert!(!said(&window, "Fake other"));
 }
 
+/// The system would start this program outside of the sandbox. Nobody does, and no run is begun.
+#[test]
+#[cfg(target_os = "macos")]
+#[ignore = "needs bonekit-ai and the fake gateway"]
+fn without_its_sandbox_the_agent_does_not_start() {
+    let place = Place::new("ai-sandbox");
+    let mut window = place.ready(&OWN, Some(1240));
+    choose(&mut window, "Agent: Claude Code", "Fake small");
+    wait_for(&mut window, COST);
+    let program = place.settings().join("agent/opencode-2.6.6/opencode");
+    let began = place.folder.join("began");
+    // The sandbox starts no shell, and this program is nothing else.
+    let text = format!("#!/bin/sh\n: > '{}'\n", began.display());
+    std::fs::write(&program, text).unwrap();
+    tell(&mut window, "hello");
+    wait_for(&mut window, "Bonekit AI cannot go on");
+    let why = format!("{} cannot be started: ", program.display());
+    assert!(said(&window, &why), "it says what cannot be started");
+    assert!(said(&window, "hello"), "the message is in the field again");
+    show(&mut window, "no-sandbox");
+    assert!(!began.exists() && place.heard().is_empty());
+    let runs = std::fs::read_dir(place.settings().join("runs")).into_iter();
+    assert_eq!(runs.flatten().count(), 0, "a run is written down first");
+}
+
 const UNKNOWN: &str = "What this run has cost is not known yet";
 
 /// The gateway does not answer when a run ends, and does later.
@@ -876,9 +909,19 @@ fn tells_later_what_a_run_has_cost() {
     ] {
         wait_for(&mut window, COST);
         order("switch", json!({ "lose_finish": true }));
+        let before = place.asked("session/prompt");
         tell(&mut window, text);
         if text == "wait" {
             wait_for(&mut window, "Bonekit AI is at work");
+            // The agent needs a moment to start, and only then it calls the model.
+            let start = Instant::now();
+            while place.asked("session/prompt") == before {
+                assert!(
+                    start.elapsed() < Duration::from_secs(20),
+                    "it hears nothing"
+                );
+                window.run(1);
+            }
             window.run(30);
             window.press("Stop");
         }
@@ -1125,7 +1168,8 @@ fn goes_on_after_the_editor_was_closed() {
     tell(&mut window, "hello, stranger");
     wait_for(&mut window, anew);
     wait_for(&mut window, "Done in ");
-    assert_eq!((place.asked("session/new"), talks()), (3, 1));
+    // What the agent had heard before is gone too.
+    assert_eq!((place.asked("session/new"), talks()), (1, 1));
 
     // Forgotten during a run: it ends as usual, and then nothing of it is left.
     wait_for(&mut window, COST);

@@ -191,7 +191,7 @@ impl Helper {
     /// `lives` if it ends by itself once nobody listens any more, and must not be ended before: it settles a run first.
     pub fn start(
         program: &Path,
-        words: &[&str],
+        words: &[impl AsRef<str>],
         lives: bool,
         ctx: &egui::Context,
     ) -> Result<Helper, String> {
@@ -199,7 +199,7 @@ impl Helper {
             id: String::new(),
             name: String::new(),
             program: program.into(),
-            arguments: words.iter().map(|w| w.to_string()).collect(),
+            arguments: words.iter().map(|w| w.as_ref().into()).collect(),
             speaks: Speaks::Acp,
             sign_in: String::new(),
             signed_out: false,

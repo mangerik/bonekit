@@ -3,6 +3,8 @@
 //! It logs nothing. What it prints is for the program that has started it, and has no words of a request or an answer.
 
 mod agent;
+#[cfg(target_os = "macos")]
+mod fence;
 mod gateway;
 mod local;
 mod store;
@@ -31,14 +33,14 @@ JSON object on each line, with an `event`. A mistake is the event `error` with t
                                            this computer. It says nothing about them. Without an `account_id` from the
                                            gateway it is another one for each sign-in
   bonekit-ai usage [--after <next>]        the runs of this account and what they cost, page by page
-  bonekit-ai agent                         fetches the agent, opencode, if it is not here yet, and prints where it is and
+  bonekit-ai agent [--read <path>]...      fetches the agent, opencode, if it is not here yet, and prints where it is and
                                            where its licence is. While it comes there are lines `fetching`. `read` says
                                            how to start it without a run, only to repeat an earlier conversation
   bonekit-ai forget                        removes all conversations that the agent has kept, those of every account. Not
                                            during a run: then `later` is true, and a later start of this program does it
   bonekit-ai estimate <model> new|change [--drawing <bytes>] [--character <bytes>] [--pictures <number>]
                                            what a run may cost
-  bonekit-ai run <model> new|change --cap <credits>
+  bonekit-ai run <model> new|change --cap <credits> [--read <path>]...
                                            begins a run and prints `ready` with an `address` and a `secret`: what the
                                            agent takes for the address of the model's maker, and for its key. `agent`
                                            says how to start the one that was fetched, with nothing else in its
@@ -48,6 +50,13 @@ JSON object on each line, with an `event`. A mistake is the event `error` with t
                                            or \"stopped\" or \"failed\", and what bonekit check has said, or null. When the
                                            input ends without it, the run has failed
   bonekit-ai --version
+
+The agent is to be started in the folder of the character. On macOS it runs in a sandbox: it reads and writes that folder
+and a home of its own, speaks with this program and with itself, and reaches nothing else, neither files nor the network.
+Each <path> is a file or a folder that it may read beside that, and a file it may start too: the tools of Bonekit. The
+folder of the character is one of them if it has another name through a link.
+If the sandbox cannot be set up, `agent` ends with the error `no_sandbox`, and nothing starts the agent without it. On
+Linux and Windows there is no sandbox yet, and <path> changes nothing.
 
 `account`, `sign-out` and `run` first finish what an earlier run has left open. Each one that the gateway knows is a line
 `settled`, with the same in it as `finished`.
@@ -75,6 +84,16 @@ fn say(event: &str, mut what: Value) {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = args.iter().map(|a| &a[..]).collect();
+    // How the agent is started on macOS, see agent.rs. It has another home, where this program keeps nothing.
+    #[cfg(target_os = "macos")]
+    if let ["fenced", port, ref rest @ ..] = words[..]
+        && let Ok(port) = port.parse()
+        && let Some(end) = rest.iter().position(|w| *w == "--")
+        && let [program, ref words @ ..] = rest[end + 1..]
+    {
+        eprintln!("{}", fence::enter(port, &rest[..end], program, words));
+        return ExitCode::FAILURE;
+    }
     // What was forgotten during a run.
     if let Some(store) = Store::new() {
         tidy(&store);
@@ -88,7 +107,10 @@ fn main() -> ExitCode {
         ["sign-in", "--label", label] => sign_in(Some(label)),
         ["sign-out"] => sign_out(),
         ["account"] => account(),
-        ["agent"] => fetch(),
+        ["agent", ref rest @ ..] => match readable(rest) {
+            Some(read) => fetch(&read),
+            None => return help(),
+        },
         ["forget"] => forget(),
         ["usage"] => usage(None),
         ["usage", "--after", next] => usage(Some(next)),
@@ -101,9 +123,16 @@ fn main() -> ExitCode {
             Some(sizes) => estimate(model, purpose, sizes),
             None => return help(),
         },
-        ["run", model, purpose @ ("new" | "change"), "--cap", cap] => match cap.parse() {
-            Ok(cap) => run(model, purpose, cap),
-            Err(_) => return help(),
+        [
+            "run",
+            model,
+            purpose @ ("new" | "change"),
+            "--cap",
+            cap,
+            ref rest @ ..,
+        ] => match cap.parse().ok().zip(readable(rest)) {
+            Some((cap, read)) => run(model, purpose, cap, &read),
+            None => return help(),
         },
         _ => return help(),
     };
@@ -130,6 +159,16 @@ fn numbers(words: &[&str]) -> Option<[u64; 3]> {
             .iter()
             .position(|n| n == name)?;
         found[which] = number.parse().ok()?;
+    }
+    Some(found)
+}
+
+/// `--read`, as often as it is given.
+fn readable<'a>(words: &[&'a str]) -> Option<Vec<&'a str>> {
+    let mut found = vec![];
+    for pair in words.chunks(2) {
+        let ["--read", path] = pair else { return None };
+        found.push(*path);
     }
     Some(found)
 }
@@ -331,11 +370,11 @@ fn tidy(store: &Store) -> bool {
 }
 
 /// Needs no sign-in: the agent is no secret, and nobody pays for it.
-fn fetch() -> Result<(), Value> {
+fn fetch(read: &[&str]) -> Result<(), Value> {
     let (store, _) = open()?;
     let settings = store.settings().unwrap_or_default();
     let from = settings["agent_from"].as_str();
-    say("agent", Agent::new(store.programs).fetch(from)?);
+    say("agent", Agent::new(store.programs).fetch(from, read)?);
     Ok(())
 }
 
@@ -378,7 +417,7 @@ fn estimate(
 
 // The rest of Bonekit opens no network, see clippy.toml. This program is there to do it.
 #[allow(clippy::disallowed_types)]
-fn run(model: &str, purpose: &str, cap: u64) -> Result<(), Value> {
+fn run(model: &str, purpose: &str, cap: u64, read: &[&str]) -> Result<(), Value> {
     let (store, gateway, token) = signed_in()?;
     settle(&store, &gateway, &token);
     let here = |_| {
@@ -388,7 +427,8 @@ fn run(model: &str, purpose: &str, cap: u64) -> Result<(), Value> {
         )
     };
     let listener = std::net::TcpListener::bind("127.0.0.1:0").map_err(here)?;
-    let address = format!("http://{}", listener.local_addr().map_err(here)?);
+    let place = listener.local_addr().map_err(here)?;
+    let address = format!("http://{place}");
     let agent = Agent::new(store.programs.clone());
     let chosen = match agent.is_here() {
         true => Some(model_for_agent(&gateway, &token, model)?),
@@ -399,7 +439,8 @@ fn run(model: &str, purpose: &str, cap: u64) -> Result<(), Value> {
         .map(|b| format!("{b:02x}"))
         .collect::<String>();
     let steady = chosen.as_ref().is_some_and(is_claude);
-    let start = chosen.map(|model| agent.start(settings(&model, &address, &secret)));
+    let start =
+        chosen.map(|model| agent.start(settings(&model, &address, &secret), place.port(), read));
     let start = start.transpose().map_err(|_| no_place())?;
     let run_id = run_id();
     let cannot = |_| {

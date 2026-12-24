@@ -1,8 +1,9 @@
 //! An agent without an AI, for the tests of the chat: it speaks the Agent Client Protocol and does what the first word
-//! of a message says. Everything it hears goes into `heard.jsonl` beside the folder in which it was started.
+//! of a message says. Everything it hears goes into `heard.jsonl` beside the folder in which it was started. In the place of
+//! Bonekit AI's agent it has only the files that one has, on macOS in the same sandbox, and uses its home for that.
 
 use std::io::{Cursor, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
@@ -55,6 +56,14 @@ fn finish(id: &str, mut done: Value) {
     update(done);
 }
 
+/// Where the test looks for what this program has heard, and puts what it needs.
+fn beside() -> PathBuf {
+    match std::env::var_os("OPENCODE_CONFIG_CONTENT") {
+        Some(_) => std::env::home_dir().expect("bonekit-ai gives it one"),
+        None => "..".into(),
+    }
+}
+
 impl Agent {
     fn hear(&mut self) -> Option<Value> {
         let line = self.lines.next()?.ok()?;
@@ -97,7 +106,8 @@ impl Agent {
 
     /// Says once more what was said, also before this program was started.
     fn repeat(&self) {
-        let heard = std::fs::read_to_string("../heard.jsonl").expect("it is written here");
+        let heard =
+            std::fs::read_to_string(beside().join("heard.jsonl")).expect("it is written here");
         let heard = heard
             .lines()
             .filter_map(|l| serde_json::from_str::<Value>(l).ok());
@@ -172,7 +182,7 @@ impl Agent {
                 }
             }
             "strike" => {
-                let real = Path::new("../sheet.png").is_file();
+                let real = beside().join("sheet.png").is_file();
                 let size = if real || std::env::var_os("STAND_IN_SHEET").is_some() {
                     320
                 } else {
@@ -362,8 +372,8 @@ impl Model {
 
 /// A sheet of eight moments, as `bonekit look --clip` gives it, or a real one with its words beside it.
 fn seen() -> Value {
-    let beside = Path::new("../sheet.png");
-    let beside = beside.is_file().then(|| beside.into());
+    let beside = beside().join("sheet.png");
+    let beside = beside.is_file().then(|| beside.into_os_string());
     if let Some(file) = std::env::var_os("STAND_IN_SHEET").or(beside) {
         let words = Path::new(&file).with_extension("txt");
         if let Ok(text) = std::fs::read_to_string(words) {
@@ -686,6 +696,9 @@ fn main() {
             &std::env::args().skip(1).collect::<Vec<_>>(),
         );
     }
+    if way == "--version" {
+        return println!("Stand-in");
+    }
     if way == "look" {
         return look(&std::env::args().skip(2).collect::<Vec<_>>());
     }
@@ -696,7 +709,7 @@ fn main() {
     let heard = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(Path::new("../heard.jsonl"));
+        .open(beside().join("heard.jsonl"));
     let mut agent = Agent {
         lines: std::io::stdin().lines(),
         heard: heard.unwrap(),

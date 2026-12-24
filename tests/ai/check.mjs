@@ -63,8 +63,8 @@ async function signIn(account = `a${++number}`, credits = 1000) {
 	assert.equal(await running.ended, 0);
 	return done;
 }
-async function run(cap = 100) {
-	const running = start('run', 'fake-small', 'new', '--cap', String(cap));
+async function run(cap = 100, ...more) {
+	const running = start('run', 'fake-small', 'new', '--cap', String(cap), ...more);
 	const ready = await running.next();
 	assert.equal(ready.event, 'ready', JSON.stringify(ready));
 	const finish = async (result = 'done', check = true) => {
