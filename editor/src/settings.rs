@@ -405,6 +405,12 @@ pub fn game_of(character: &Path) -> Option<PathBuf> {
 
 pub fn set_game_of(character: &Path, game: Option<&Path>) -> std::io::Result<()> {
     let character = character.to_string_lossy().to_string();
+    // Two that change the list at once would each write it without the other's line.
+    let lock = folder().and_then(|folder| {
+        std::fs::create_dir_all(&folder).ok()?;
+        File::create(folder.join("games.lock")).ok()
+    });
+    let _ = lock.as_ref().map(File::lock);
     let mut all = games();
     all.retain(|(c, _)| *c != character);
     all.extend(game.map(|g| (character, g.to_string_lossy().to_string())));
@@ -413,6 +419,30 @@ pub fn set_game_of(character: &Path, game: Option<&Path>) -> std::io::Result<()>
         return Ok(());
     };
     bonekit_core::replace_file(&file, lines.collect::<String>().as_bytes())
+}
+
+#[cfg(test)]
+mod game_tests {
+    use std::path::PathBuf;
+
+    #[test]
+    fn two_at_once_both_stay_in_the_list() {
+        let names: Vec<String> = (0..64).map(|i| format!("/at-once/{i}")).collect();
+        std::thread::scope(|all| {
+            for some in names.chunks(8) {
+                all.spawn(move || {
+                    for name in some {
+                        super::set_game_of(&PathBuf::from(name), Some("/game".as_ref())).unwrap();
+                    }
+                });
+            }
+        });
+        let known = super::games();
+        for name in &names {
+            assert!(known.iter().any(|(c, _)| c == name), "{name} was lost");
+            super::set_game_of(&PathBuf::from(name), None).unwrap();
+        }
+    }
 }
 
 #[cfg(test)]
