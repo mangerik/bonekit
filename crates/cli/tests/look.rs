@@ -71,6 +71,8 @@ fn every_system_sees_the_same() {
         // The last line names the place, which is another one everywhere.
         let (text, last) = text.trim_end().rsplit_once('\n').unwrap();
         assert!(last.starts_with("painted "), "{last}");
+        // Windows parts the names of folders in its own way.
+        let text = text.replace('\\', "/");
         let picture = std::fs::read(&out).unwrap();
         std::fs::remove_file(&out).unwrap();
         let _ = writeln!(seen, "[{ask}] {:016x}\n{text}\n", checksum(&picture));
