@@ -196,13 +196,16 @@ const server = await serve({
 const flags = process.platform === 'linux' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] : [];
 if (!only) await run('', flags);
 if (!only && !safari) await run('?short', [...flags, '--force-prefers-reduced-motion']);
-if (!safari) {
+// What tests/player.sh has built for these two is not there when only the demo page is.
+if (!only && !safari) {
 	await mascot(flags);
 	await example(flags);
+}
+if (!safari) {
 	await demo('page/', flags);
 	await demo('page/id/', flags, true);
 }
 if (only) for (const path of ['page/', 'page/id/']) await twin(path, flags);
 server.close();
-if (failed || lines < (only ? 22 : 36)) { console.log(`PLAYER FAILED: ${failed} of ${lines}`); process.exit(1); }
+if (failed || lines < (only ? 21 : 36)) { console.log(`PLAYER FAILED: ${failed} of ${lines}`); process.exit(1); }
 console.log('PLAYER OK');
