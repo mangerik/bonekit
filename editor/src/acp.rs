@@ -1035,10 +1035,9 @@ mod tests {
         assert_eq!(edit("notes.md"), Verdict::Ask);
         assert_eq!(edit(".claude/settings.json"), Verdict::Ask);
         for path in ["original/drawing.svg", "a/b/Character.toml"] {
-            let second = format!(
-                "wanted to write a second character: {}",
-                Path::new(path).display()
-            );
+            // With the separator of this system.
+            let place: PathBuf = Path::new(path).iter().collect();
+            let second = format!("wanted to write a second character: {}", place.display());
             assert_eq!(edit(path), Verdict::Refuse(second));
         }
         for path in [
