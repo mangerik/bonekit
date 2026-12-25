@@ -125,7 +125,8 @@ impl Window {
             if self.harness.state().settled() {
                 break;
             }
-            assert!(start.elapsed() < Duration::from_secs(60), "it never ends");
+            // Long, because Windows is slow to paint without a graphics card.
+            assert!(start.elapsed() < Duration::from_secs(240), "it never ends");
             std::thread::sleep(Duration::from_millis(5));
         }
         self.run(1);
@@ -208,7 +209,7 @@ impl Window {
         let start = Instant::now();
         while !done(self.harness.state()) {
             assert!(
-                start.elapsed() < Duration::from_secs(20),
+                start.elapsed() < Duration::from_secs(60),
                 "it was not noticed"
             );
             std::thread::sleep(Duration::from_millis(20));

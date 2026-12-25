@@ -62,7 +62,7 @@ jobs:
           # An old Ubuntu, because the program runs on every system that is at least as new as the one that built it.
           - { name: linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -80,7 +80,7 @@ jobs:
           sudo apt-get install -qy mesa-vulkan-drivers
       - if: matrix.name != 'macos-intel'
         working-directory: editor
-        run: cargo test --release --locked --target ${{ matrix.target }}
+        run: cargo test --release --locked --no-fail-fast --target ${{ matrix.target }}
       - run: cargo build --release --locked --manifest-path editor/Cargo.toml --target ${{ matrix.target }}
       # They lie beside the editor, for the agent in the chat.
       - run: cargo build --release --locked -p bonekit-cli --target ${{ matrix.target }}

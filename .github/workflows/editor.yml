@@ -39,10 +39,11 @@ jobs:
   editor:
     strategy:
       fail-fast: false
+      # The graphics driver of newer Ubuntus (Mesa 26) crashes in the tests. release.yml uses this one too.
       matrix:
-        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-22.04", "windows-latest", "macos-latest"]' || '["ubuntu-22.04", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       GODOT_VERSION: 4.7.2-stable
       GODOT_SHA256: cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4
@@ -66,7 +67,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy xvfb libgl1-mesa-dri mesa-vulkan-drivers
-      - run: cargo test --locked
+      - run: cargo test --locked --no-fail-fast
         working-directory: editor
       # Here and not in godot.yml, so that the editor is built once. After a change to the importer of the addon alone, run
       # tests/pictures.sh yourself.

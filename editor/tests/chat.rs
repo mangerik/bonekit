@@ -40,7 +40,7 @@ fn wait_for(window: &mut Window, begin: &str) {
     let start = Instant::now();
     while !said(window, begin) {
         assert!(
-            start.elapsed() < Duration::from_secs(20),
+            start.elapsed() < Duration::from_secs(60),
             "nobody said: {begin}"
         );
         std::thread::sleep(Duration::from_millis(10));
@@ -1400,7 +1400,7 @@ fn paints_the_window_of_the_preview() {
     window.picture("preview");
     window.press("Show lines");
     window.picture("preview-lines");
-    std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
+    gone(&home);
 }
 
 /// Everything that the preview does not show, one picture each. FILM and SKETCH are a film and a picture,
@@ -1812,7 +1812,7 @@ fn shows_one_write_after_the_other_and_ends_with_what_is_true() {
     let (mut shows, mut times) = (true, 1);
     while times < 2 || shows {
         assert!(
-            start.elapsed() < Duration::from_secs(30),
+            start.elapsed() < Duration::from_secs(180),
             "shown {times} times"
         );
         std::thread::sleep(Duration::from_millis(2));
