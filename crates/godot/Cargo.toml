@@ -1,4 +1,4 @@
-# The Rust core behind Godot's extension interface, see docs/gdextension.md. It stays out of the workspace: the program
+# The Rust core behind Godot's extension interface. It stays out of the workspace: the program
 # does not need godot-rust, and godot-rust needs a newer Rust than the program does.
 [workspace]
 

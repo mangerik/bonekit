@@ -1,6 +1,6 @@
 #!/bin/sh
 # Compares what `bonekit look` and the editor paint with what Godot paints: every clip of every character at four moments.
-# Opens a window. The rule is in docs/acuan.md. The pictures of all three stay in editor/target/sheets/ to look at.
+# Opens a window. The rule is in tests/README.md. The pictures of all three stay in editor/target/sheets/ to look at.
 cd "$(dirname "$0")/.." || exit 1
 . tests/jobs.sh
 G="${GODOT:-/opt/homebrew/bin/godot}"

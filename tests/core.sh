@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the Rust core for this computer, see docs/gdextension.md, and holds it against the runtime in GDScript: against
+# Builds the Rust core for this computer and holds it against the runtime in GDScript: against
 # tests/runtime/ tick by tick, and in every check of tests/check.gd. It plays in a copy of godot/, target/core/godot, so the
 # other scripts here go on without the core.
 #   tests/core.sh            ends in CORE OK

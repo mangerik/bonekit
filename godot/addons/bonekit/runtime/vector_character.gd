@@ -4,7 +4,7 @@ extends CharacterBody2D
 ## A game drives it with move(), jump(), attack(), hurt(), defeat(), revive() and play(), and listens to the signals.
 ## The AnimationTree plays the locomotion clips; this script adds the steps of the feet, lays one-shot clips on top,
 ## and solves springs, foot locking, leg IK and the face.
-## Where the Rust core is there (docs/gdextension.md), that does all of it in a fraction of the time, and this script only
+## Where the Rust core is there, that does all of it in a fraction of the time, and this script only
 ## stands in front of it. Both do what docs/runtime-spec.md says. A game does not notice which one runs.
 
 ## Every started attack sends attack_started and attack_finished once, also when it is cut short. So does each strike of a chain.
@@ -153,7 +153,7 @@ func _wants_core() -> bool:
 	if ClassDB.class_exists(&"BonekitCore") and motion:
 		return true
 	if which == "rust":
-		push_error("%s: the Rust core is not there, so the runtime in GDScript plays. See docs/gdextension.md of Bonekit." % name)
+		push_error("%s: the Rust core is not there, so the runtime in GDScript plays. tools/build-core.sh of Bonekit builds it." % name)
 	return false
 
 

@@ -231,8 +231,6 @@ Two more stand on skeletons of their own:
 | [docs/features.md](docs/features.md) | Everything it can do, and what is missing |
 | [docs/format.md](docs/format.md) | The character file, for programs that read it (Indonesian) |
 | [docs/runtime-spec.md](docs/runtime-spec.md) | What a character does in a game, for runtimes of other engines, with test data |
-| [docs/PRD.md](docs/PRD.md), [docs/plan.md](docs/plan.md) | Goals and stages of the project (Indonesian) |
-| [docs/pengukuran.md](docs/pengukuran.md) | Measured speed and how to repeat it (Indonesian) |
 
 ## Working on Bonekit
 
@@ -243,14 +241,13 @@ Two more stand on skeletons of their own:
 | `crates/godot/` | `play` as a library for Godot, for games that want to save time. `tools/build-core.sh` builds it, [the guide](docs/guide.md#the-rust-core-for-many-characters-or-slow-devices) says when it is worth it. A Cargo workspace of its own |
 | `crates/hints/` | What `bonekit check` points at beside mistakes. The editor says the same |
 | `crates/ai/` | `bonekit-ai`, which signs in to Bonekit AI and starts its agent. The editor starts it, and only for people who choose Bonekit AI. A Cargo workspace of its own |
-| `editor/` | The editor, also in Rust. A Cargo workspace of its own, see [docs/editor-design.md](docs/editor-design.md) |
+| `editor/` | The editor, also in Rust. A Cargo workspace of its own |
 | `godot/` | Godot project with the addon, the demo and the built characters |
-| `tests/` | Automatic checks, reference data of the prototype ([docs/acuan.md](docs/acuan.md), Indonesian) and test drawings |
-| `site/` | The demo page. `tools/build-page.sh` adds the player for web pages and the characters and writes the page to `target/page/`, without Godot. `site/godot/` is its version in Godot, to which the page links; `tools/build-godot-page.sh` builds it into `target/page/godot/`. `tools/page-media.sh` records the poster of that version and the films of Jalak and Naga again. `node tools/cover.mjs` makes the picture at the top of this page again from the built page, and the one for GitHub's social preview |
+| `tests/` | Automatic checks, reference data of the prototype and the limits for it ([tests/README.md](tests/README.md)), and test drawings |
+| `site/` | The demo page. `tools/build-page.sh` adds the player for web pages and the characters and writes the page to `target/page/`, without Godot. `site/godot/` is its version in Godot, to which the page links; `tools/build-godot-page.sh` builds it into `target/page/godot/`. `tools/page-media.sh` records the poster of that version and the films of Jalak and Naga again. `node tools/cover.mjs` makes the picture at the top of this page again from the built page |
 | `skills/bonekit/` | What `bonekit guide` prints, and the picture of `bonekit look examples`. Both are built into the program |
 | `tools/to_toml.gd` | Turns the old `character.cfg` into `character.toml` |
 | `docs/` | Documents, with pictures in `docs/media/` |
-| `experiments/` | One-time trials, not part of the tool |
 
 Building the program needs [Rust](https://rustup.rs) 1.89 or newer:
 

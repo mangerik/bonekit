@@ -1,7 +1,7 @@
 #!/bin/sh
 # Makes the macOS user as which tests/agent.sh lets an agent work, so that it reaches nothing of the person who starts
 # it. An administrator runs it once, with sudo, and may run it again: what is there already stays. It says what it will
-# do and asks first. tests/agent-user-remove.sh takes all of it away again. See docs/agent-design.md, part 8.
+# do and asks first. tests/agent-user-remove.sh takes all of it away again.
 # It runs as root: it trusts nothing but the programs of macOS, and reads nothing from the folder that it lies in.
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 export PATH

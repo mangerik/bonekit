@@ -1,5 +1,5 @@
 extends "reference.gd"
-## Compares characters built by the Rust compiler with the reference data in tests/reference/, within the limits of docs/acuan.md.
+## Compares characters built by the Rust compiler with the reference data in tests/reference/, within the limits of tests/README.md.
 ##   godot --headless --path godot -s ../tests/compare.gd -- data <folder with <character>.bonekit files> <character> ...
 ##   godot --path godot --rendering-method gl_compatibility -s ../tests/compare.gd -- pictures <the same folder> <character> ...
 

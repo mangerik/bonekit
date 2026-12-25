@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/core", "crates/cli", "crates/hints", "crates/play", "crates/web"]
-# It has its own Cargo.lock: its window library would change how kurbo computes in the program. See docs/editor-design.md.
+# It has its own Cargo.lock: its window library would change how kurbo computes in the program.
 # So has crates/ai: its libraries for the network stay out of the program and the editor.
 exclude = ["crates/ai", "editor"]
 

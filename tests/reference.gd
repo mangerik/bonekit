@@ -1,6 +1,6 @@
 extends SceneTree
 ## Writes down, as text, what the builder makes of one character folder: rig, settings, meshes and poses.
-## Run tests/reference.sh, which runs this file inside a copy of the tagged prototype. The format is described in docs/acuan.md.
+## Run tests/reference.sh, which runs this file inside a copy of the tagged prototype. The format is described in tests/README.md.
 ##   godot --headless --path <copy> -s tests/reference.gd -- write <folder>            writes <folder>/<character>/*.txt
 ##   godot --path <copy> -s tests/reference.gd -- pictures <folder>                    writes <folder>/<character>/pictures.webp
 ##   godot --headless --path <copy> -s tests/reference.gd -- compare <folder> <folder> compares, exits 1 when they differ
@@ -8,7 +8,7 @@ extends SceneTree
 const CAST := ["_template", "kirana", "oren", "gupala", "raka"]
 const STEP := 0.05             ## seconds between two samples of a clip
 const FILES := ["rig.txt", "mesh.txt", "colors.txt", "pose.txt"]
-## Numbers may differ by this much, or by this part of their value if that is more. See docs/acuan.md.
+## Numbers may differ by this much, or by this part of their value if that is more. See tests/README.md.
 const SLACK := 0.002
 const SLACK_PART := 0.00001
 const SHOWN := 12              ## differences printed per file

@@ -620,8 +620,7 @@ fn a_second_editor_leaves_the_tabs_of_the_first_alone() {
     gone(&home);
 }
 
-/// Nothing is lost any more, so what was asked for is done without an answer. The owner decided this on
-/// 22 December 2026.
+/// Nothing is lost any more, so what was asked for is done without an answer.
 #[test]
 fn closes_by_itself_when_the_agent_ends_during_the_question() {
     for whole in [false, true] {

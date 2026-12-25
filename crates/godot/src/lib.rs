@@ -1,6 +1,6 @@
 //! The Rust core inside Godot. `BonekitCore` does for one character what addons/bonekit/runtime/vector_character.gd does
 //! by itself where this library is missing. The script stays in front of it: a game talks to the script, and the signals
-//! are the script's. docs/gdextension.md says how the two go together.
+//! are the script's.
 //!
 //! Moving a node can call scripts of the game, and those may give the character an order. So while nodes are told
 //! something, nothing here is borrowed: the nodes are taken out of the core meanwhile.

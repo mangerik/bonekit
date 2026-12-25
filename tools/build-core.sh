@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds the Rust core for Godot, crates/godot, into godot/addons/bonekit/core/. The addon uses it where it finds it, see
-# docs/gdextension.md. A game takes the folder addons/bonekit/ with it. Nothing of it belongs in git.
+# Builds the Rust core for Godot, crates/godot, into godot/addons/bonekit/core/. The addon uses it where it finds it.
+# A game takes the folder addons/bonekit/ with it. Nothing of it belongs in git.
 #   tools/build-core.sh                          for this computer
 #   tools/build-core.sh macos android-arm64      for these, one after the other; what is there already stays
 #   OUT=<folder> tools/build-core.sh             somewhere else

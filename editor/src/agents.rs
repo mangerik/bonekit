@@ -1,5 +1,5 @@
 //! Which agents are on this computer. The editor only looks for programs by their names, and asks two of them whether
-//! somebody is signed in; it installs none and downloads none, see docs/agent-chat-design.md.
+//! somebody is signed in; it installs none and downloads none.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};

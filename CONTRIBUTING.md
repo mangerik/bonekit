@@ -87,11 +87,9 @@ tests/player.sh               # does the same with the player for web pages, and
 
 `tests/compare.sh --pictures`, `tests/core.sh --pictures`, `tests/pictures.sh` and `tests/player.sh` open a window and need a display. On a machine without one, put `xvfb-run -a` in front. Without `--pictures` it compares only the numbers and needs no window. All of these scripts also run on a Mac. The player is built for the browser, which needs `rustup target add wasm32-unknown-unknown` once. `tests/player.sh --safari` opens the same check in Safari.
 
-After a change to the skill, the server or `look`, a maintainer lets a fresh agent make a character from one sentence, in an empty folder on a Mac. `tests/agent.sh` runs the agent whose command it is given, counts, and plays the result in Godot and on the demo page. It costs money and a person has to look at the pictures, so no other script starts it. Before the first run, `tests/agent-user-make.sh` makes a macOS user of its own for the agent, once, with `sudo`, so that it reaches nothing of yours; `tests/agent-user-remove.sh` takes it away again, and `tests/agent-user.sh` tries both without changing your Mac. See [docs/agent-design.md](docs/agent-design.md#8-how-it-is-tested).
+After a change to the skill, the server or `look`, a maintainer lets a fresh agent make a character from one sentence, in an empty folder on a Mac. `tests/agent.sh` runs the agent whose command it is given, counts, and plays the result in Godot and on the demo page. It costs money and a person has to look at the pictures, so no other script starts it. Before the first run, `tests/agent-user-make.sh` makes a macOS user of its own for the agent, once, with `sudo`, so that it reaches nothing of yours; `tests/agent-user-remove.sh` takes it away again, and `tests/agent-user.sh` tries both without changing your Mac.
 
-The downloads for every system are built only for a version tag, or by hand: `gh workflow run release.yml --ref <branch>`. `tools/installers.sh` makes the same files on one Mac, and can sign those for macOS, see [docs/signing.md](docs/signing.md); `tests/signing.sh` tries that without a certificate and ends in SIGNING OK. `NOTICES.txt` lies in each of them. After a change to the way they are packed, a maintainer starts it once.
-
-How the repository itself is opened is in [docs/opening-day.md](docs/opening-day.md). `tools/history.mjs` looks through every commit for what must not be public; after a change to it run `tests/history.sh`, which ends in HISTORY CHECK OK.
+The downloads for every system are built only for a version tag, or by hand: `gh workflow run release.yml --ref <branch>`. `tools/installers.sh` makes the same files on one Mac, and can sign those for macOS, as the top of `tools/pack-editor.sh` says; `tests/signing.sh` tries that without a certificate and ends in SIGNING OK. `NOTICES.txt` lies in each of them. After a change to the way they are packed, a maintainer starts it once.
 
 ## Rules that the checks enforce
 
@@ -107,7 +105,7 @@ How the repository itself is opened is in [docs/opening-day.md](docs/opening-day
 - **A film comes from strangers.** Nothing in `crates/cli/src/mp4.rs` and `film.rs` believes a number of the file before it fits, and everything has a limit. A test damages the films of `tests/films/` in some hundred ways; each has to end in a sheet or in a sentence.
 - **The examples get no hints.** They are the standard, so a hint of `bonekit check` about one of them is a false alarm, and `cargo test` fails.
 - **`crates/play` has no engine in it.** It builds for the browser too. `crates/web` is only what a page needs to call it, and `bonekit.js` beside it paints. A change to either runs `tests/player.sh`.
-- **The reference stays.** `tests/reference/` and the limits in [docs/acuan.md](docs/acuan.md) (Indonesian) say how close a character has to be to the prototype. A change that needs another reference or a wider limit has to say why, in its own pull request.
+- **The reference stays.** `tests/reference/` and the limits in [tests/README.md](tests/README.md) say how close a character has to be to the prototype. A change that needs another reference or a wider limit has to say why, in its own pull request.
 
 - **The licences go along.** `NOTICES.txt` holds those of every library in the programs. After a change to a `Cargo.lock` run `node tools/notices.mjs` and commit what it writes. `tests/notices.sh` fails while it is old, and when a library has a licence that is not on the list at the top of that script; it ends in NOTICES OK.
 
@@ -118,7 +116,7 @@ How the repository itself is opened is in [docs/opening-day.md](docs/opening-day
 - **A new example character needs its movements recorded.** Put its folder in `characters/` and build it into `godot/characters/`. Then run `tests/runtime.sh --write` and `tests/play.sh`, and commit what they write to `tests/runtime/` and `tests/play/`. Without these files `tests/check.sh` fails; with them it checks the character like the others. A character that you make for your own game needs none of this.
 - **Keep the script interface and the file format stable.** Open an issue before you change a function or signal of the character, or anything in [docs/format.md](docs/format.md) (Indonesian). A change to the file format is written down there, and old files must still load.
 - **Documents follow the code.** If the way to use Bonekit changes, update `README.md`, `docs/guide.md` and `docs/features.md`, and their Indonesian versions `README.id.md` and `docs/id/`. If you do not write Indonesian, say so in the pull request and a maintainer does it.
-- **No numbers without a measurement.** A claim about speed names the device, the renderer and how it was measured, as [docs/pengukuran.md](docs/pengukuran.md) (Indonesian) does.
+- **No numbers without a measurement.** A claim about speed names the device, the renderer and how it was measured.
 - **Plain English.** Messages of the program, comments and documents use short sentences and common words, because many readers use a translator.
 
 ## Send it

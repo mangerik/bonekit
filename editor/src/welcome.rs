@@ -1,6 +1,6 @@
 //! The welcome of the first start: five steps, and the example characters around them. They come on when the light does,
 //! step aside for what has to be chosen, walk behind the card and stand in its windows when one of them is wanted, and
-//! leap out of it at the end. docs/editor-design.md, part 4, says who does what and why.
+//! leap out of it at the end.
 
 use std::path::{Path, PathBuf};
 

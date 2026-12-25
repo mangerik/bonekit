@@ -8,7 +8,7 @@
 # The program bonekit lies beside the editor, which gives its tools to an agent in the chat, and so does bonekit-ai, which
 # alone speaks with the gateway of Bonekit AI. The licences of the letters, the icons and the
 # libraries go along, as they ask for.
-# For macOS it can sign the app and have it looked at by Apple, see docs/signing.md:
+# For macOS it can sign the app and have it looked at by Apple:
 #   BONEKIT_SIGN_IDENTITY   the name of a certificate "Developer ID Application: ...". "-" signs without one, to try it
 #   BONEKIT_NOTARY_PROFILE  the name under which `xcrun notarytool store-credentials` has kept the account
 #   BONEKIT_SIGN_KEYCHAIN   the file of a keychain of its own with that certificate, when it is not in the usual one

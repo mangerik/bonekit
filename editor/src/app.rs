@@ -2111,7 +2111,7 @@ impl App {
         let unsent: Vec<&str> = unsent.collect();
         let mut save = false;
         // It may have become done and saved while the question stood there. Then nothing is lost any more, and what the
-        // person asked for is done without an answer. The owner wants it so.
+        // person asked for is done without an answer.
         if !(unsaved.is_empty() && works.is_empty() && unsent.is_empty()) {
             let (title, text, answers) = before_leaving(&unsaved, &works, &unsent);
             let Some(answer) = ask(ui, window, &title, &text, answers) else {

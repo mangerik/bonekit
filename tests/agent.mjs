@@ -1,4 +1,4 @@
-// What tests/agent.sh counts and plays. The numbers are those of docs/agent-design.md, part 8.
+// What tests/agent.sh counts and plays.
 //   node tests/agent.mjs judge [--cannot-see] <folder of a run>...
 //   node tests/agent.mjs page <copy of the repository> <folder of a run> <name of its character>
 import { execFileSync } from 'node:child_process';

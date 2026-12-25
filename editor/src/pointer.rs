@@ -6,7 +6,7 @@ use eframe::egui::{Color32, Galley, Mesh, Painter, Pos2, Rect, Shape, Vec2, pos2
 use crate::look::{self, MEDIUM, NEWS, TEXT, white};
 
 /// The colour of the agent, and soft ones for its several pieces of work. Only pointers have them: what stays in the
-/// window after them is blue. They stand in docs/editor-design.md too.
+/// window after them is blue.
 const TINTS: [Color32; 6] = [
     NEWS,
     Color32::from_rgb(0xb3, 0xa5, 0xe0),

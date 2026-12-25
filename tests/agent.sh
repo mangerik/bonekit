@@ -1,5 +1,5 @@
 #!/bin/sh
-# The acceptance test of docs/agent-design.md, part 8: does an agent that knows nothing of Bonekit make a whole character
+# The acceptance test: does an agent that knows nothing of Bonekit make a whole character
 # from one sentence? It costs money and somebody has to look at the result, so nothing else starts it.
 #   tests/agent.sh run [--environment-is-open] [--port <number>] [--with <program>] <new folder> "<sentence>" -- <command of the agent>...
 #       Lets one agent work in an empty folder, with `bonekit mcp` and nothing else. The command has to be given; there is
@@ -14,8 +14,8 @@
 #       is out of reach too, so the examples below need a proxy there.
 #       Without that user the agent runs as you, and the sandbox of macOS lets it read what your other programs were
 #       started with, keys and tokens in their environment too. The run therefore stops after the probe, unless
-#       --environment-is-open says that this is known and accepted. See docs/agent-design.md, part 8
-#   tests/agent.sh judge <folder>...   holds the runs against the numbers of the design, and plays the characters in
+#       --environment-is-open says that this is known and accepted
+#   tests/agent.sh judge <folder>...   holds the runs against the numbers in tests/agent.mjs, and plays the characters in
 #       tests/check.sh, in a copy of the last commit. Ends in JUDGED OK. With --cannot-see before the folders it takes the
 #       numbers for an agent that cannot see
 #   tests/agent.sh page <folder>...    plays them in tests/player.sh and on the demo page, in the same copy. Ends in PAGE OK

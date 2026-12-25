@@ -14,3 +14,17 @@ docs/media/uji-lelembut-banding.png
 docs/media/uji-lelembut-game.png
 # The files that a person fetches, made by tools/installers.sh.
 /dist/
+# Notes on how Bonekit is planned, measured and decided are kept elsewhere. tests/check.sh fails when one is in git.
+/docs/PRD.md
+/docs/plan.md
+/docs/opening-day.md
+/docs/acuan.md
+/docs/pengukuran.md
+/docs/monetisasi.md
+/docs/signing.md
+/docs/gdextension.md
+/docs/riset-*
+/docs/*-design.md
+/docs/id/*-design.md
+/docs/media/riset-*
+/experiments/

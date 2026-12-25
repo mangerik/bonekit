@@ -2,10 +2,9 @@
 
 | | |
 |---|---|
-| Status | Dibekukan di akhir Tahap 1. Kelima karakter acuan ditulis dalam format ini dan setara dengan prototipe |
+| Status | Dibekukan. Kelima karakter acuan ditulis dalam format ini dan setara dengan prototipe |
 | Ditulis oleh | `bonekit build` (`crates/core/src/file.rs`) |
 | Dibaca oleh | `godot/addons/bonekit/character_file.gd` untuk Godot 4, dan `crates/play`, runtime Rust tanpa engine, yang juga dipakai editor. Perilakunya ada di [runtime-spec.md](id/runtime-spec.md) |
-| Dokumen terkait | [PRD.md](PRD.md) bagian 7, [plan.md](plan.md) Tahap 1, [acuan.md](acuan.md) |
 
 Satu file `.bonekit` berisi satu karakter lengkap: tulang, mesh dengan bobot, warna, klip, kaki, dan rantai. Isinya tidak memuat apa pun yang khusus Godot, sehingga engine lain bisa membacanya dengan pengurai JSON dan pembaca angka biner biasa.
 
@@ -219,5 +218,5 @@ Pose bawaan jenis tubuh ada di `crates/core/src/body/*.toml` dengan penulisan ya
 | Klip gerak dasar hanya memuat saluran yang bergerak | Godot membutuhkan semua saluran di setiap klip, tetapi itu urusan importer Godot |
 | State machine tidak ada di file | Perpindahan gerak sama untuk semua karakter dan milik runtime |
 | Nama dengan titik ditulis dalam tanda kutip di TOML | Tanpa tanda kutip, TOML menganggap `hips.pos` sebagai tabel `hips`, yang bertabrakan dengan saluran `hips` |
-| File tidak dikompresi | File ini hanya dibaca saat impor dan tidak ikut ke game. Scene hasil impor justru lebih kecil daripada scene prototipe ([pengukuran.md](pengukuran.md#ukuran)), jadi kompresi hanya menambah pekerjaan setiap pembaca |
+| File tidak dikompresi | File ini hanya dibaca saat impor dan tidak ikut ke game. Scene hasil impor justru lebih kecil daripada scene prototipe, jadi kompresi hanya menambah pekerjaan setiap pembaca |
 | Hasil build diletakkan di folder sumbernya kecuali ada `-o` | Program ini tidak perlu tahu susunan proyek game |

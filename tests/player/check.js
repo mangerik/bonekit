@@ -3,7 +3,7 @@
 import { Stage } from '/player/bonekit.js';
 
 const [WIDE, HIGH] = [540, 460];
-// The rule and its limits are those of docs/acuan.md, as for the editor.
+// The rule and its limits are those of tests/README.md, as for the editor.
 const STRANGE = 48, CELL_SHARE = 0.001, SHEET_SHARE = 0.0002;
 const CAST = ['kirana', 'oren', 'gupala', 'raka', 'jalak', 'naga'];
 const PUFFS = [[-120, -60, 0.3], [-40, -90, 0.7], [60, -60, 1.1]];     // as in tests/pictures.gd

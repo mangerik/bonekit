@@ -1,4 +1,4 @@
-# A workspace of its own, see docs/editor-design.md: the window library switches kurbo to the sine and cosine of the
+# A workspace of its own: the window library switches kurbo to the sine and cosine of the
 # operating system, which must never happen to the program `bonekit`.
 [workspace]
 

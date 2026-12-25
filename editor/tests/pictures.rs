@@ -9,7 +9,7 @@ use image::{Rgb, RgbImage};
 
 /// As in tests/pictures.gd.
 const CELL: [u32; 2] = [540, 460];
-/// The rule and its limits are explained in docs/acuan.md.
+/// The rule and its limits are explained in tests/README.md.
 const STRANGE: u8 = 48;
 const CELL_SHARE: f64 = 0.001;
 const SHEET_SHARE: f64 = 0.0002;

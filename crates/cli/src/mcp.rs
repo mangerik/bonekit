@@ -1,5 +1,5 @@
 //! `bonekit mcp`: the commands of this program for agents that speak the Model Context Protocol, one message per line on
-//! stdin and stdout. Written by hand, because only a few methods are needed, see docs/agent-design.md.
+//! stdin and stdout. Written by hand, because only a few methods are needed.
 //!
 //! It reads and writes in one project folder, asks nobody anything and starts nothing. clippy.toml holds the last two.
 

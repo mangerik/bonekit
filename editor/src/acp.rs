@@ -1,5 +1,5 @@
 //! The Agent Client Protocol, version 1: one JSON message per line on stdin and stdout of the agent. Written by hand,
-//! because only a few messages are needed, see docs/agent-chat-design.md. `tests/acp.sh` holds it against the official
+//! because only a few messages are needed. `tests/acp.sh` holds it against the official
 //! library. Claude Code and Codex speak languages of their own, which claude.rs and codex.rs translate.
 //!
 //! This is the only file in which anything of Bonekit starts another program: the agent that the person has chosen, the
@@ -858,7 +858,7 @@ pub enum Verdict {
     Ask,
 }
 
-/// The rules of docs/agent-chat-design.md, part 4. They hold only for an agent that asks.
+/// What an agent may do. The rules hold only for an agent that asks.
 pub fn judge(tool: &Tool, folder: &Path, commands: bool) -> Verdict {
     let refuse = |text: &str| Verdict::Refuse(text.into());
     if let Some(command) = tool.command() {

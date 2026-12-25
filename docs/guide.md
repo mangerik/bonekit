@@ -969,7 +969,7 @@ VectorCharacter.reduced_motion_everywhere = true      # every character
 
 Nothing has to be written in `character.toml`. Let the player choose it in the settings of your game, and start with what the system says: `VectorCharacter.reduced_motion_everywhere = DisplayServer.accessibility_should_reduce_animation() == 1`. Read the same switch before your own camera shakes and flashes; Bonekit moves no camera. Try it with M in the preview and in the demo.
 
-It saves a tenth to a quarter of the time the script and the animation take, see [pengukuran.md](pengukuran.md#gerak-minimal) (Indonesian). Drawing costs the same. The first switch takes about 5 ms per kind of character.
+It saves a tenth to a quarter of the time the script and the animation take. Drawing costs the same. The first switch takes about 5 ms per kind of character.
 
 ### The Rust core, for many characters or slow devices
 
@@ -999,7 +999,7 @@ Where the library is missing, as on the web, the runtime in GDScript plays. The 
 
 One difference: the core works out a pose without looking at the nodes. If a script of yours scales or moves a bone that no clip moves, hair, legs and face do not follow that. With the runtime in GDScript they do.
 
-The library contains [godot-rust](https://github.com/godot-rust/gdext), which is under the MPL 2.0. If you give your game to others, say so in its credits and link to the source. Sizes, numbers and how both are held alike are in [gdextension.md](gdextension.md) (Indonesian).
+The library contains [godot-rust](https://github.com/godot-rust/gdext), which is under the MPL 2.0. If you give your game to others, say so in its credits and link to the source.
 
 ### An example to copy
 
@@ -1172,4 +1172,4 @@ In a game that used the older tool, replace the `.scn` files with the new `.bone
 - Shown much smaller than `size` in `character.toml` (about half), edges become less smooth. Build again with the size you use.
 - While it lies on the ground, the collision box still stands upright.
 - In a Web export Chrome's console shows `WebGL: INVALID_OPERATION: bindBuffer` when a hidden part appears. This is [a mistake in Godot 4.7](https://github.com/godotengine/godot/issues/124726), corrected in 4.8. The picture stays right.
-- In the Compatibility renderer the number of meshes with bones is what costs time, not the number of points. Neighbouring parts are merged automatically; every part with a `.show` breaks that merge, so use it sparingly. Oren, Kirana, Gupala and Raka together: almost every frame below 33 ms on a Mac with M2 Pro, see [pengukuran.md](pengukuran.md) (Indonesian). Not measured on a phone.
+- In the Compatibility renderer the number of meshes with bones is what costs time, not the number of points. Neighbouring parts are merged automatically; every part with a `.show` breaks that merge, so use it sparingly. Oren, Kirana, Gupala and Raka together: almost every frame below 33 ms on a Mac with M2 Pro. Not measured on a phone.

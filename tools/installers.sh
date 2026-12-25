@@ -3,7 +3,7 @@
 # Rust from rustup with `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
 #   tools/installers.sh                          all of them, one after the other
 #   tools/installers.sh macos-arm64 windows-x64  only these systems: macos-arm64, macos-intel, windows-x64, linux-x64, addon
-# For macOS it signs the programs too when the names of a certificate and an account are set, see docs/signing.md.
+# For macOS it signs the programs too when the names of a certificate and an account are set, see tools/pack-editor.sh.
 # .github/workflows/release.yml makes the same files under the same names, those for Windows with the compiler of Microsoft.
 cd "$(dirname "$0")/.." || exit 1
 set -e

@@ -1,5 +1,5 @@
 //! Compares what `bonekit look` paints with what Godot paints: every clip of every character at four moments.
-//! tests/pictures.sh lets Godot paint and starts this. The rule and its limits are explained in docs/acuan.md.
+//! tests/pictures.sh lets Godot paint and starts this. The rule and its limits are explained in tests/README.md.
 
 use std::path::{Path, PathBuf};
 

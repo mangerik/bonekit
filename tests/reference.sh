@@ -1,5 +1,5 @@
 #!/bin/sh
-# The reference data in tests/reference/, made from the tag prototype-v2. See docs/acuan.md.
+# The reference data in tests/reference/, made from the tag prototype-v2. See tests/README.md.
 #   tests/reference.sh            makes it again and fails when it differs from tests/reference/
 #   tests/reference.sh --write    writes tests/reference/ anew, pictures too (opens a window)
 cd "$(dirname "$0")/.." || exit 1

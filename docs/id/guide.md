@@ -975,7 +975,7 @@ VectorCharacter.reduced_motion_everywhere = true      # semua tokoh
 
 Tidak ada yang perlu ditulis di `character.toml`. Biarkan pemain memilihnya di setelan game Anda, dan mulai dari setelan sistem: `VectorCharacter.reduced_motion_everywhere = DisplayServer.accessibility_should_reduce_animation() == 1`. Baca sakelar yang sama sebelum menggoyang kamera atau memberi kilat sendiri; Bonekit tidak menggerakkan kamera. Coba dengan M di pratinjau dan di demo.
 
-Yang dihemat sepersepuluh sampai seperempat waktu skrip dan animasi, lihat [pengukuran.md](../pengukuran.md#gerak-minimal). Biaya menggambar tetap sama. Perpindahan pertama memakan sekitar 5 ms per jenis tokoh.
+Yang dihemat sepersepuluh sampai seperempat waktu skrip dan animasi. Biaya menggambar tetap sama. Perpindahan pertama memakan sekitar 5 ms per jenis tokoh.
 
 ### Inti Rust, untuk banyak karakter atau perangkat yang lambat
 
@@ -1005,7 +1005,7 @@ Bila pustakanya tidak ada, seperti di web, runtime GDScript yang bermain. Setela
 
 Satu perbedaan: inti Rust menghitung pose tanpa melihat nodenya. Bila skrip Anda memperbesar atau menggeser tulang yang tidak digerakkan klip mana pun, rambut, kaki, dan wajah tidak mengikutinya. Dengan runtime GDScript semuanya ikut.
 
-Pustakanya memuat [godot-rust](https://github.com/godot-rust/gdext), yang berlisensi MPL 2.0. Bila game Anda dibagikan, sebutkan itu di halaman kreditnya beserta tautan ke sumbernya. Ukuran, angka, dan cara keduanya dijaga tetap sama ada di [gdextension.md](../gdextension.md).
+Pustakanya memuat [godot-rust](https://github.com/godot-rust/gdext), yang berlisensi MPL 2.0. Bila game Anda dibagikan, sebutkan itu di halaman kreditnya beserta tautan ke sumbernya.
 
 ### Contoh siap salin
 

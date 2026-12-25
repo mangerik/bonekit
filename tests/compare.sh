@@ -1,5 +1,5 @@
 #!/bin/sh
-# Compares the characters with the prototype. See docs/acuan.md. How they behave is checked by tests/check.sh.
+# Compares the characters with the prototype. See tests/README.md. How they behave is checked by tests/check.sh.
 #   tests/compare.sh               numbers, without a window
 #   tests/compare.sh --pictures    also compares pictures of every clip (opens a window)
 cd "$(dirname "$0")/.." || exit 1

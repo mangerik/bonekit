@@ -4,7 +4,7 @@
 
 Everything written here works today. Characters are built by the program `bonekit`, written in Rust, and played in Godot. `tests/check.sh` checks how they behave and `tests/compare.sh` compares them with the prototype. What does not exist yet is in a [section of its own](#what-is-missing).
 
-How to use each feature is in the [guide](guide.md). Where the project is going is in [PRD.md](PRD.md) and [plan.md](plan.md) (Indonesian).
+How to use each feature is in the [guide](guide.md).
 
 ## Making characters
 
@@ -23,7 +23,7 @@ How to use each feature is in the [guide](guide.md). Where the project is going 
 - **Clear mistakes.** A failed build names the file, the line and the part, bone or clip that is wrong. It says what would be right: the name that is near, or a line to copy. The old file stays. `bonekit check` only looks and writes nothing.
 - **Hints.** `bonekit check` also points at what can be built and still looks like an oversight: a limb deep in the ground, a part that comes off the body during a clip, a clip in which nothing moves, a part across its bones, large flat shapes, or paths of an example. [The list](guide.md#mistakes-and-hints).
 - **For programs too.** `--json` gives mistakes and hints of `check` and `build` as one object. Every hint has a code, its clip and its parts, and the object counts the shapes and colours of the drawing and of each part.
-- **Quick.** One character takes 8 to 57 ms on a Mac with M2 Pro ([pengukuran.md](pengukuran.md), Indonesian).
+- **Quick.** One character takes 8 to 57 ms on a Mac with M2 Pro.
 - **The same result everywhere.** The same source always gives the same file, byte for byte, on macOS, Linux and Windows. Tests hold every system to the same files.
 - **An open format.** [format.md](format.md) (Indonesian) describes the character file. Nothing in it is specific to Godot.
 - **Open behaviour.** [runtime-spec.md](runtime-spec.md) describes what a character does in a game: how clips blend, what cuts what, how feet step, every signal. Test data for all six examples comes with it, in plain text, for a runtime in any language.
@@ -205,7 +205,7 @@ In the Inspector: size, walking and running speed, strength of the jump, gravity
 
 ## Measured speed
 
-On a Mac with M2 Pro and the Compatibility renderer. All numbers and how they were measured are in [pengukuran.md](pengukuran.md) (Indonesian). The numbers from a phone come from a Samsung Galaxy S23, a phone of the upper class. None has been measured in the middle class.
+On a Mac with M2 Pro and the Compatibility renderer. The numbers from a phone come from a Samsung Galaxy S23, a phone of the upper class. None has been measured in the middle class.
 
 | What | Result |
 |---|---|
@@ -229,5 +229,3 @@ On a Mac with M2 Pro and the Compatibility renderer. All numbers and how they we
 | Other engines than Godot and the browser | Not yet. The runtime in Rust that they will stand on is there |
 | The Rust core as a download, on the web, on iOS, and tried on a phone and on Windows | Not yet |
 | Tests on a phone of the middle class, and on an iPhone | Not yet. One fast Android phone has been measured |
-
-The order of work is in [plan.md](plan.md) (Indonesian).

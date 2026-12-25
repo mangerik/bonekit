@@ -236,8 +236,6 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 | [docs/id/features.md](docs/id/features.md) | Daftar semua fitur dan yang belum ada |
 | [docs/format.md](docs/format.md) | Format file karakter dan data karakter |
 | [docs/id/runtime-spec.md](docs/id/runtime-spec.md) | Perilaku karakter di dalam game, untuk runtime engine lain, beserta data ujinya |
-| [docs/PRD.md](docs/PRD.md) | Tujuan produk dan arah versi Rust |
-| [docs/plan.md](docs/plan.md) | Tahap pengembangan |
 
 ## Mengembangkan Bonekit
 
@@ -248,14 +246,13 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 | `crates/godot/` | `play` sebagai pustaka untuk Godot, bagi game yang ingin menghemat waktu. `tools/build-core.sh` membangunnya, dan [panduan](docs/id/guide.md#inti-rust-untuk-banyak-karakter-atau-perangkat-yang-lambat) menjelaskan kapan itu berguna. Workspace Cargo tersendiri |
 | `crates/hints/` | Yang ditunjuk `bonekit check` di samping kesalahan. Editor mengatakan hal yang sama |
 | `crates/ai/` | `bonekit-ai`, yang masuk ke Bonekit AI dan menjalankan agentnya. Editor menjalankannya, dan hanya untuk orang yang memilih Bonekit AI. Workspace Cargo tersendiri |
-| `editor/` | Editor, juga dalam Rust. Punya workspace Cargo sendiri, lihat [docs/editor-design.md](docs/editor-design.md) |
+| `editor/` | Editor, juga dalam Rust. Punya workspace Cargo sendiri |
 | `godot/` | Proyek Godot berisi addon, demo, dan karakter hasil build |
-| `tests/` | Pemeriksaan otomatis, data acuan dari prototipe ([docs/acuan.md](docs/acuan.md)), dan gambar uji |
-| `site/` | Halaman demo. `tools/build-page.sh` menambahkan pemutar web dan karakternya, lalu menulis halaman itu ke `target/page/`, tanpa Godot. `site/godot/` adalah versinya di Godot, yang ditautkan dari halaman itu; `tools/build-godot-page.sh` membangunnya ke `target/page/godot/`. `tools/page-media.sh` merekam ulang poster versi itu serta film Jalak dan Naga. `node tools/cover.mjs` membuat ulang gambar di atas halaman ini dari halaman yang sudah dibangun, dan gambar untuk pratinjau sosial GitHub |
+| `tests/` | Pemeriksaan otomatis, data acuan dari prototipe beserta batasnya ([tests/README.md](tests/README.md), bahasa Inggris), dan gambar uji |
+| `site/` | Halaman demo. `tools/build-page.sh` menambahkan pemutar web dan karakternya, lalu menulis halaman itu ke `target/page/`, tanpa Godot. `site/godot/` adalah versinya di Godot, yang ditautkan dari halaman itu; `tools/build-godot-page.sh` membangunnya ke `target/page/godot/`. `tools/page-media.sh` merekam ulang poster versi itu serta film Jalak dan Naga. `node tools/cover.mjs` membuat ulang gambar di atas halaman ini dari halaman yang sudah dibangun |
 | `skills/bonekit/` | Yang dicetak `bonekit guide`, dan gambar dari `bonekit look examples`. Keduanya tertanam di program |
 | `tools/to_toml.gd` | Pengubah `character.cfg` lama menjadi `character.toml` |
 | `docs/` | Dokumentasi, dengan gambar di `docs/media/` |
-| `experiments/` | Percobaan sekali pakai, bukan bagian dari alat |
 
 Membangun programnya membutuhkan [Rust](https://rustup.rs) 1.89 atau lebih baru:
 

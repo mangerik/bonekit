@@ -1,7 +1,7 @@
 extends Node2D
 ## Measures on a phone what the example characters cost, and prints and shows the result. tests/measure-phone.sh builds
 ## and starts it. Nine minutes: the empty stage, one character, all of them, and the close-up of demo/main.gd with four and
-## with all characters, which is what the numbers from the browser in docs/pengukuran.md were made with. Each of these with
+## with all characters, which is what the numbers from the browser were made with. Each of these with
 ## every runtime in turn: as it was until 20 December 2026, as it is now, and the Rust core. Then everything again with at
 ## most 60 frames per second, for phones with a faster screen.
 

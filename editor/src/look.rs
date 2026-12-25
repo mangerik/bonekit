@@ -1,5 +1,5 @@
 //! How the editor looks: neutral dark regions with one hairline between them, one letter, one set of icons, and the few
-//! controls that everything is made of. The measures are those of docs/editor-design.md, part 4.
+//! controls that everything is made of.
 
 use std::sync::Arc;
 

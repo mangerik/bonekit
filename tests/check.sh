@@ -8,6 +8,8 @@ G="${GODOT:-/opt/homebrew/bin/godot}"
 OUT=target/check
 fail() { echo "CHECK FAILED: $1"; exit 1; }
 
+ignored="$(git ls-files -ci --exclude-standard 2>/dev/null)"
+[ -z "$ignored" ] || fail "in git, although .gitignore keeps it out: $ignored"
 cargo build --release --locked -p bonekit-cli || fail "cargo build"
 # The addon is downloaded by itself, so it carries its own copies.
 for licence in LICENSE-MIT LICENSE-APACHE; do cmp "$licence" "godot/addons/bonekit/$licence" || fail "godot/addons/bonekit/$licence differs from $licence"; done

@@ -4,7 +4,7 @@
 
 Daftar lengkap kemampuan Bonekit saat ini. Semua yang tertulis di sini sudah ada. Karakter dibangun oleh program Rust `bonekit` dan dimainkan di Godot; perilakunya diperiksa oleh `tests/check.sh`, dan hasilnya dibandingkan dengan prototipe oleh `tests/compare.sh`. Yang belum ada ditulis terpisah di [bagian akhir](#yang-belum-ada).
 
-Cara memakai tiap fitur dijelaskan di [guide.md](guide.md). Arah pengembangan ada di [PRD.md](../PRD.md) dan [plan.md](../plan.md).
+Cara memakai tiap fitur dijelaskan di [guide.md](guide.md).
 
 ## Ringkasan
 
@@ -38,7 +38,7 @@ Cara memakai tiap fitur dijelaskan di [guide.md](guide.md). Arah pengembangan ad
 - **Kesalahan yang jelas.** Build menyebut file, nomor baris, dan nama bagian, tulang, atau klip yang salah. Yang benar ikut disebut: nama yang mirip, atau baris yang tinggal disalin. File lama tidak ditimpa selama masih ada kesalahan. `bonekit check` hanya memeriksa tanpa menulis apa pun.
 - **Petunjuk.** `bonekit check` juga menunjuk hal yang bisa dibangun tetapi tampak seperti kelalaian: anggota badan yang masuk jauh ke tanah, bagian yang terlepas dari tubuh selama sebuah klip, klip yang tidak bergerak, bagian yang melintang terhadap tulangnya, bentuk besar yang polos, atau path milik karakter contoh. [Daftarnya](guide.md#kesalahan-dan-petunjuk).
 - **Juga untuk program lain.** `--json` memberi kesalahan dan petunjuk dari `check` dan `build` sebagai satu objek. Setiap petunjuk menyebut kode, klip, dan bagiannya, dan objek itu menghitung bentuk dan warna di seluruh gambar dan di setiap bagian.
-- **Build cepat.** Satu karakter dibangun dalam 8 sampai 57 ms di Mac M2 Pro ([pengukuran.md](../pengukuran.md#waktu-build-program-rust-dan-pembuat-lama)).
+- **Build cepat.** Satu karakter dibangun dalam 8 sampai 57 ms di Mac M2 Pro.
 - **Hasil yang tetap.** Sumber yang sama selalu menghasilkan file yang sama. Mac, Linux, dan Windows menulis byte yang identik, dan setiap sistem diuji terhadap file yang sama.
 - **Format terbuka.** Isi file karakter dijelaskan di [format.md](../format.md) dan tidak memuat apa pun yang khusus Godot.
 - **Perilaku terbuka.** [runtime-spec.md](runtime-spec.md) menjelaskan apa yang dilakukan karakter di dalam game: bagaimana klip bercampur, apa memotong apa, bagaimana kaki melangkah, dan setiap sinyal. Data uji untuk keenam contoh menyertainya dalam teks biasa, untuk runtime dalam bahasa apa pun.
@@ -221,7 +221,7 @@ Yang bisa diatur di Inspector: ukuran, kecepatan jalan dan lari, kekuatan lompat
 
 ## Performa terukur
 
-Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap dan cara mengukurnya ada di [pengukuran.md](../pengukuran.md). Angka dari HP berasal dari Samsung Galaxy S23, HP kelas atas. HP kelas menengah belum diukur.
+Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka dari HP berasal dari Samsung Galaxy S23, HP kelas atas. HP kelas menengah belum diukur.
 
 | Ukuran | Hasil |
 |---|---|
@@ -245,5 +245,3 @@ Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka lengkap
 | Engine selain Godot dan browser | Belum ada. Runtime Rust yang menjadi dasarnya sudah ada |
 | Inti Rust sebagai unduhan, di web, di iOS, dan dicoba di HP serta Windows | Belum |
 | Pengujian di HP kelas menengah dan di iPhone | Belum. Satu HP Android yang kencang sudah diukur |
-
-Urutan pengerjaannya ada di [plan.md](../plan.md).
