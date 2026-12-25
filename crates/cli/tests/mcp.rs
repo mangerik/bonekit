@@ -323,7 +323,9 @@ fn what_is_wrong_is_named_and_the_server_goes_on() {
 fn a_character_is_made_with_the_five_tools_alone() {
     let project = scratch("tools").join("project");
     for modern in [true, false] {
-        let folder = if modern { "a/hero" } else { "b/hero" };
+        // As the system writes it, because the server answers so.
+        let folder = Path::new(if modern { "a" } else { "b" }).join("hero");
+        let folder = folder.to_str().unwrap();
         let mut talk = Talk::start(&project, modern);
         for topic in [
             None,
@@ -435,7 +437,7 @@ fn a_character_is_made_with_the_five_tools_alone() {
             "build",
             json!({ "folder": folder, "into": "game/characters" }),
         );
-        let file = Path::new("game/characters").join("hero.bonekit");
+        let file = Path::new("game").join("characters").join("hero.bonekit");
         assert!(ok && project.join(&file).exists());
         assert_eq!(
             result["structuredContent"]["built"][0],
