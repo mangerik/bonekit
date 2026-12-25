@@ -1,6 +1,6 @@
 //! The character that is open: its files, the last good result of compiling them, and what is wrong with them.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -17,6 +17,10 @@ const FILES: [&str; 2] = ["character.toml", "drawing.svg"];
 /// Holds changes that were not saved when the system ended the program.
 const LEFT_OVER: &str = "character.unsaved.toml";
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
+/// The same for characters in other folders, which takes a look into each.
+const LOOK_AROUND: Duration = Duration::from_secs(2);
+/// How far down in the folder of the character.
+const DEEP: usize = 3;
 const MOST_STEPS: usize = 500;
 
 type Stamp = Option<(SystemTime, u64)>;
@@ -119,7 +123,43 @@ pub struct Document {
     seen: [Stamp; 2],
     taken: [Stamp; 2],
     looked: Instant,
+    /// Characters in the folders around this one that are known, and when that was looked at.
+    around: BTreeSet<PathBuf>,
+    looked_around: Instant,
+    /// Those of them that nobody has told the person about yet.
+    pub strays: Vec<PathBuf>,
     worker: Worker,
+}
+
+/// Whether both files of a character lie in this folder.
+pub fn is_character(folder: &Path) -> bool {
+    FILES.iter().all(|f| folder.join(f).is_file())
+}
+
+/// The folders in this one, without links and without those that a system or a program hides.
+fn folders(place: &Path) -> impl Iterator<Item = PathBuf> {
+    let all = std::fs::read_dir(place).into_iter().flatten().flatten();
+    let all = all.filter(|e| e.file_type().is_ok_and(|t| t.is_dir()));
+    let all = all.filter(|e| !e.file_name().to_string_lossy().starts_with('.'));
+    all.map(|e| e.path())
+}
+
+/// The characters in the folders beside this one.
+fn beside(folder: &Path) -> BTreeSet<PathBuf> {
+    let all = folder.parent().into_iter().flat_map(folders);
+    all.filter(|p| p != folder && is_character(p)).collect()
+}
+
+/// Adds the characters in the folder of this one.
+fn inside(folder: &Path, deep: usize, out: &mut BTreeSet<PathBuf>) {
+    for one in folders(folder) {
+        if deep > 1 {
+            inside(&one, deep - 1, out);
+        }
+        if is_character(&one) {
+            out.insert(one);
+        }
+    }
 }
 
 impl Document {
@@ -172,12 +212,20 @@ impl Document {
             seen: [None; 2],
             taken: [None; 2],
             looked: Instant::now(),
+            around: BTreeSet::new(),
+            looked_around: Instant::now(),
+            strays: vec![],
             worker: Worker::new(ctx.clone()),
         };
         document.game = settings::game_of(&document.path);
         document.seen = document.stamps();
         document.read();
         document.bring_back();
+        if document.is_folder() {
+            // Those beside it were there before. One inside of it is always worth a word.
+            document.around = beside(&document.path);
+            document.look_around();
+        }
         document
     }
 
@@ -538,7 +586,19 @@ impl Document {
             }
             self.seen = now;
         }
+        if self.is_folder() && self.looked_around.elapsed() >= LOOK_AROUND {
+            self.look_around();
+        }
         ctx.request_repaint_after(LOOK_AGAIN);
+    }
+
+    /// An agent, or a script of the person, may make a character where this window does not look.
+    fn look_around(&mut self) {
+        self.looked_around = Instant::now();
+        let mut now = beside(&self.path);
+        inside(&self.path, DEEP, &mut now);
+        self.strays.extend(now.difference(&self.around).cloned());
+        self.around = now;
     }
 
     fn take(&mut self, result: Result<Finished, Vec<String>>) {

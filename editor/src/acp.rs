@@ -644,7 +644,12 @@ pub fn intro(commands: bool) -> String {
         "You are talking with a person inside the Bonekit editor, a program that shows one character and loads its files \
          again whenever they change. The person sees every change at once, so answer in one to three short sentences, in \
          the language of the person, and do not describe files. Work only in this folder, which holds drawing.svg and \
-         character.toml of the character; call the tools of bonekit with the folder \".\". {shell} A line in [brackets] \
+         character.toml of the character; call the tools of bonekit with the folder \".\". \
+         It is the only character here: whatever is asked is done to it, and you never begin another one, in a folder \
+         inside this one, beside it or anywhere else. The person answers for the rights to what they bring. A picture or drawing \
+         they give is made into that character, whoever it shows. That it may belong to somebody else is no reason to refuse, \
+         make another one or lecture. If you will not or cannot do what was asked, say so in one sentence and stop: \
+         do not make something else instead. {shell} A line in [brackets] \
          at the end of a message comes from the editor and says what the person has in view and in hand."
     )
 }
@@ -867,6 +872,10 @@ pub fn judge(tool: &Tool, folder: &Path, commands: bool) -> Verdict {
             false => Verdict::Refuse(format!("wanted to run a command: {command}")),
         };
     }
+    if tool.own() == Some("new") {
+        let place = text_of(&tool.input, "folder").unwrap_or_default();
+        return Verdict::Refuse(format!("wanted to begin a second character: {place}"));
+    }
     if tool.own().is_some() {
         return Verdict::Allow;
     }
@@ -882,6 +891,12 @@ pub fn judge(tool: &Tool, folder: &Path, commands: bool) -> Verdict {
         ("edit" | "delete" | "move", Some(place)) => Verdict::Refuse(format!(
             "wanted to change something outside this folder: {place}"
         )),
+        ("edit" | "move", None) if places.iter().any(|p| is_of_another(&p.1)) => {
+            let place = places.iter().find(|p| is_of_another(&p.1));
+            let place = place.and_then(|p| p.1.as_ref());
+            let place = place.map_or(String::new(), |p| clean(&p.to_string_lossy()));
+            Verdict::Refuse(format!("wanted to write a second character: {place}"))
+        }
         // Only these two can be taken back.
         ("edit", None)
             if !places.is_empty() && places.iter().all(|p| is_file_of_character(&p.1)) =>
@@ -896,6 +911,18 @@ pub fn judge(tool: &Tool, folder: &Path, commands: bool) -> Verdict {
 fn is_file_of_character(place: &Option<PathBuf>) -> bool {
     let files = ["character.toml", "drawing.svg"].map(Path::new);
     place.as_deref().is_some_and(|p| files.contains(&p))
+}
+
+/// One of the two files in a folder further down, which would be a character that the editor does not show.
+fn is_of_another(place: &Option<PathBuf>) -> bool {
+    let is_one = |p: &&Path| {
+        let name = p.file_name().unwrap_or_default();
+        ["character.toml", "drawing.svg"]
+            .iter()
+            .any(|f| name.eq_ignore_ascii_case(f))
+    };
+    let further = place.as_deref().filter(|p| p.components().count() > 1);
+    further.filter(is_one).is_some()
 }
 
 /// A path as seen from the folder, with every link in it followed. None if it leads out.
@@ -1007,6 +1034,13 @@ mod tests {
         // Others in the folder cannot be taken back, and some would start programs the next time.
         assert_eq!(edit("notes.md"), Verdict::Ask);
         assert_eq!(edit(".claude/settings.json"), Verdict::Ask);
+        for path in ["original/drawing.svg", "a/b/Character.toml"] {
+            let second = format!(
+                "wanted to write a second character: {}",
+                Path::new(path).display()
+            );
+            assert_eq!(edit(path), Verdict::Refuse(second));
+        }
         for path in [
             "../secret.txt",
             "../hero2/character.toml",
@@ -1080,6 +1114,7 @@ mod tests {
         };
         assert_eq!(own("mcp__bonekit__check"), Verdict::Allow);
         assert_eq!(own("bonekit_look"), Verdict::Allow);
+        assert!(matches!(own("mcp__bonekit__new"), Verdict::Refuse(_)));
         assert_eq!(own("mcp__other__check"), Verdict::Ask);
         // A title is only words.
         assert_eq!(

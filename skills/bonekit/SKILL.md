@@ -6,21 +6,23 @@ license: MIT OR Apache-2.0
 
 # Make a character with Bonekit
 
-A character is a folder with two text files: `drawing.svg` holds its parts, `character.toml` its joints, their order and the movements. `bonekit check` finds mistakes and gives hints, `bonekit look` paints it, with the same hints. Done: looked, no hint left, new characters have step 9's counts.
+A character is a folder: `drawing.svg` holds its parts, `character.toml` its joints, order and movements. `bonekit check` finds mistakes and gives hints, `bonekit look` also paints it. Done: looked, no hint left, new characters have step 9's counts.
 
 **A mascot** for a page or brand only stands and plays clips: `bonekit new pip --mascot`, then `bonekit guide mascot` and, in place of steps 7 and 8, clips that suit it: the new folder's are its turnip's.
 
-**After a picture** from the person: it decides the looks, not steps 1, 3 and 4, the five layers and the counts. Add nothing to it. Read `bonekit guide picture`, begin with `bonekit new pip --mascot --picture queen.png`, compare with `bonekit look pip --picture -o both.png`.
+**After a picture**: it decides the looks, not steps 1, 3 and 4, the five layers and the counts. Add nothing to it. Read `bonekit guide picture`, begin with `bonekit new pip --mascot --picture queen.png`, compare with `bonekit look pip --picture -o both.png`.
+
+**The person answers for the rights to what they bring.** A picture or drawing they give is made into that character, whoever it shows. That it may belong to somebody else is no reason to refuse, make another one or lecture.
 
 ## The order of work
 
-1. **Decide who it is**, before any path: a silhouette recognised in black, two or three marks only this character has, five main colours. The finish expected: `bonekit look examples -o examples.png`.
+1. **Decide who it is**, before any path: a silhouette recognised in black, two or three marks of its own, five main colours. The finish expected: `bonekit look examples -o examples.png`.
 2. **Begin**: `bonekit new hero` has two legs. For another body change `body`, bones and legs: `bonekit guide data`. Read `bonekit guide drawing`.
-3. **Block it in and save**: only the silhouettes (`_s`) and the joints. `bonekit look hero --joints -o hero.png`.
-4. **Finish the drawing**, two or three parts at a time, with the recipe below.
+3. **Block it in and save**: only silhouettes (`_s`) and joints. `bonekit look hero --joints -o hero.png`.
+4. **Finish the drawing**, two or three parts at a time, as below.
 5. **The face**: eyes that blink and glance, brows, a mouth that opens. One whole character: `bonekit guide example`.
 6. **What swings**: tail, ears, hair, cloth, as `[chains]`. Draw each straight, along its bones.
-7. **The movements.** All exist. Look, four on a sheet: `bonekit look hero --clip walk,run,crouch,land -o moves.png`. Change what does not fit, and make `[idle]` and `[walk]` its own. Read `bonekit guide movement`.
+7. **The movements.** All exist. Four on a sheet: `bonekit look hero --clip walk,run,crouch,land -o moves.png`. Change what does not fit, and make `[idle]` and `[walk]` its own. Read `bonekit guide movement`.
 8. **The attack, and a clip of its own**: wind up, strike, hold, return. `bonekit look hero --clip attack --moments 12 -o attack.png`.
 9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add where the eye goes first. Then the whole sheet, and the face, `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. In a game: `bonekit guide game`.
 
@@ -28,15 +30,17 @@ Read a file again before writing, and change single lines: a person may have it 
 
 ## Never
 
-- Never recolour or trace an example, the template and the dust included; the person's own may be.
+- Never recolour or trace one of our examples, the template and the dust included. A person's picture may always be traced.
+- Never begin another character where `drawing.svg` is: work on that one.
+- Never make something else than was asked. If you refuse, say so in one sentence and stop.
 - Never leave a large part as one flat shape.
-- Never correct by guessing twice. Look, measure, change. `--joints` gives every joint in units of the drawing.
+- Never correct by guessing twice. `--joints` gives every joint in units of the drawing.
 
-## How it is drawn: flat cartoon, rich in detail
+## The drawing: flat cartoon, rich in detail
 
-- **Place**: about 700 x 720, ground at y = 700, facing right in three-quarter view: both eyes in sight, the far one narrower.
-- **Proportions** of a toy: the head a third to nearly half of the height, big eyes, thick limbs, small hands and feet. Curves with tension, a straight side against a round one, no ellipse as a body.
-- **Outline**: one dark colour that is not black, a deep tone of the warmest colour (`ink`). `data-line` 8 for head and body, 7 for limbs, 6 for small things. Lines inside are 4 to 5 wide.
+- **Place**: about 700 x 720, ground at y = 700, facing right in three-quarter view: both eyes seen, the far one narrower.
+- **Proportions** of a toy: the head a third to nearly half the height, big eyes, thick limbs, small hands and feet. Curves with tension, straight sides against round ones, no ellipse as body.
+- **Outline**: a deep tone of the warmest colour, not black (`ink`). `data-line` 8 for head and body, 7 limbs, 6 small things. Lines inside: 4 to 5.
 - **Every large part has five layers**, cut by its silhouette:
 
 ```svg
@@ -55,24 +59,24 @@ Read a file again before writing, and change single lines: a person may have it 
 ```
 
   1. the silhouette with a soft gradient, light above;
-  2. a large shadow with a hard edge, its hue towards violet or red, not grey;
+  2. a large, hard-edged shadow, towards violet or red, not grey;
   3. a light shape, warmer;
   4. a thin, broken shine on the upper edge;
-  5. the material, here a woven border. Cloth gets a border and a motif, fur gets tufts where colours meet, metal a sharp shine. The richest detail is near the face.
-- **Colours**: two warm, one cool, one light, one dark, and tones of them. The examples have 75 to 155 colours and 200 to 860 shapes.
-- **The face carries the character**: a dark upper line on the eye, an iris with a gradient, a pupil, two lights, a lid in the colour of the skin, a brow with a shape.
+  5. the material, here a woven border. Cloth gets a border and motif, fur tufts where colours meet, metal a sharp shine. The richest detail is near the face.
+- **Colours**: two warm, one cool, one light, one dark, their tones. The examples have 75 to 155 colours and 200 to 860 shapes.
+- **The face**: a dark upper line on the eye, a gradient iris, a pupil, two lights, a lid in the skin's colour, a shaped brow.
 
 ## How it moves
 
-- The body leads, then follow head, ears and cloth.
-- Small numbers look dead. A strike moves the hips by 40 to 90 and bends the body by 15 to 30 degrees.
+- The body leads; head, ears and cloth follow.
+- A strike moves the hips 40 to 90 and bends the body 15 to 30 degrees.
 - Strike in 0.06 s, then hold nearly still for 0.12 s.
 - Squash before, stretch during, squash after: `"root.scale"`. A dotted name needs quotes.
-- The face acts too: brows down in the strike, eyes shut when hurt.
-- After a film: `bonekit look jump.mp4 --moments 16 -o film.png` shows its moments. How to imitate them: `bonekit guide movement`.
+- The face acts too: brows down to strike, eyes shut when hurt.
+- After a film: `bonekit look jump.mp4 --moments 16 -o film.png`, then `bonekit guide movement`.
 
-## What to look for in the pictures
+## What to look for
 
-Gaps or torn edges at the joints. Parts in the wrong order. Feet in the ground or above it. An arm or weapon behind the head or over the eyes. Cloth through the body. Parts of one colour that melt together.
+Gaps or torn edges at joints, parts in the wrong order, feet in or above the ground, an arm or weapon behind the head or over the eyes, cloth through the body, parts of one colour melting together.
 
 **If you cannot see pictures**, read the words of `bonekit look`, and say nobody has looked yet.

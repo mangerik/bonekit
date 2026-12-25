@@ -275,6 +275,36 @@ impl Agent {
                 finish("run", json!({ "status": "failed" }));
                 words(&format!("Outside: {first}. Command: {second}."));
             }
+            // Makes a character of its own in a folder of the open one: with the tool of bonekit, and by writing its file.
+            "second" => {
+                let new = json!({ "name": "mcp__bonekit__new", "title": "bonekit: new", "kind": "other",
+                    "rawInput": { "folder": "original" } });
+                step("new", new, Value::Null);
+                let first = self.may(json!({ "toolCallId": "new" }));
+                finish(
+                    "new",
+                    json!({ "status": if first == "once" { "completed" } else { "failed" } }),
+                );
+                let place = std::env::current_dir().unwrap().join("original");
+                let call = json!({ "toolCallId": "own", "title": "Write", "kind": "edit",
+                    "locations": [{ "path": place.join("drawing.svg") }] });
+                let second = self.may(call);
+                if [&first, &second].contains(&&"once".to_string()) {
+                    std::fs::create_dir_all(&place).unwrap();
+                }
+                words(&format!("New: {first}. Write: {second}."));
+            }
+            // The same without a question, as an agent does that does not ask.
+            "behind" => {
+                let here = std::env::current_dir().unwrap();
+                for place in ["original", "../sibling"] {
+                    std::fs::create_dir_all(here.join(place)).unwrap();
+                    for file in ["drawing.svg", "character.toml"] {
+                        std::fs::copy(here.join(file), here.join(place).join(file)).unwrap();
+                    }
+                }
+                words("Riko is ready.");
+            }
             "wonder" => {
                 let call =
                     json!({ "toolCallId": "net", "title": "Fetch example.org", "kind": "fetch" });

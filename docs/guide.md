@@ -289,6 +289,7 @@ Tell the agent to run `bonekit guide` first and to follow it. It gets the way of
 **Connecting it.** An agent that speaks the Model Context Protocol can be given five tools instead: `guide`, `new`, `check`, `look` and `build`. They do what the commands of these names do, and `look` hands over the picture itself. The [README](../README.md#with-an-ai-agent) says what to enter for Claude Code and opencode, and `bonekit mcp --help` has the form that many other programs use.
 
 - The tools work in one folder and nowhere else: the one in which the server starts, or the one you name, `bonekit mcp /path/to/project`. Paths and links that lead out are refused. A whole home folder is refused too.
+- Where that folder is itself the folder of a character, as in the chat of the editor, there is only this one: `new` is refused, and so are `check`, `look` and `build` for another one.
 - They use no network and start no other program. They read `drawing.svg`, `character.toml` and films that lie in the folder, and write only new character folders and `.bonekit` files.
 - The agent writes the two files with its own tools. One that cannot write files needs another program around it.
 
@@ -543,7 +544,10 @@ Changes of yours that are not saved are saved when you send, because the agent r
 |---|---|
 | Use the tools of Bonekit, read in the folder of the character, or change `drawing.svg` or `character.toml` | Allows it |
 | Change something outside the folder, or run a command | Refuses it, and says so. With the shield below the field you can be asked about each command instead |
+| Begin another character, or write the files of one in a folder further down | Refuses it, and says so. The agent works on the character that is open |
 | Anything else | Asks you |
+
+If another character lies in the folder of the open one all the same, or a new one appears beside it, the chat and the line at the top right name its folder. A new character is begun on the start screen.
 
 Not every agent asks before it does something. Claude Code, opencode and Codex are started so that they ask about changes and have no shell unless you allow commands; of the others the editor does not know it. Codex gets no shell even then, because it would not ask about every command, and the chat says so. It runs on your computer with your rights, exactly as in a terminal. These rules are no fence. The settings of an agent that lie in the folder of a character are ignored for Claude Code, opencode and Codex; for the others, look into a folder that you got from somebody else before you start an agent in it.
 

@@ -301,6 +301,7 @@ Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat
 **Menyambungkannya.** Agent yang mengenal Model Context Protocol bisa diberi lima alat sebagai gantinya: `guide`, `new`, `check`, `look`, dan `build`. Isinya sama dengan perintah bernama itu, dan `look` langsung menyerahkan gambarnya. [README](../../README.id.md#dengan-agent-ai) memuat apa yang ditulis untuk Claude Code dan opencode, dan `bonekit mcp --help` memuat bentuk yang dipakai banyak program lain.
 
 - Alat itu bekerja di satu folder saja: folder tempat server dijalankan, atau yang Anda sebut, `bonekit mcp /lokasi/proyek`. Path dan tautan yang mengarah ke luar ditolak. Seluruh folder home juga ditolak.
+- Bila folder itu sendiri adalah folder sebuah karakter, seperti di obrolan editor, hanya ada karakter itu: `new` ditolak, begitu juga `check`, `look`, dan `build` untuk karakter lain.
 - Alat itu tidak memakai jaringan dan tidak menjalankan program lain. Yang dibaca `drawing.svg`, `character.toml`, dan film yang ada di folder itu, dan yang ditulis hanya folder karakter baru dan file `.bonekit`.
 - Kedua file itu ditulis agent dengan alatnya sendiri. Agent yang tidak bisa menulis file membutuhkan program lain di sekelilingnya.
 
@@ -555,7 +556,10 @@ Perubahan Anda yang belum disimpan ikut tersimpan saat Anda mengirim, karena age
 |---|---|
 | Memakai alat Bonekit, membaca di folder karakter, atau mengubah `drawing.svg` atau `character.toml` | Mengizinkan |
 | Mengubah sesuatu di luar folder, atau menjalankan perintah | Menolak, dan mengatakannya. Lewat perisai di bawah kolom tulisan, Anda bisa memilih untuk ditanya setiap kali ada perintah |
+| Memulai karakter lain, atau menulis file karakter di folder yang lebih dalam | Menolak, dan mengatakannya. Agent mengerjakan karakter yang sedang terbuka |
 | Yang lain | Bertanya kepada Anda |
+
+Bila di folder karakter yang terbuka tetap ada karakter lain, atau yang baru muncul di sebelahnya, obrolan dan baris di kanan atas menyebut foldernya. Karakter baru dimulai di layar awal.
 
 Tidak semua agent bertanya sebelum melakukan sesuatu. Claude Code, opencode, dan Codex dijalankan sedemikian rupa sehingga mereka bertanya sebelum mengubah sesuatu dan tidak punya shell kecuali Anda mengizinkan perintah; tentang agent lain editor tidak mengetahuinya. Codex tetap tidak mendapat shell, karena ia tidak akan bertanya tentang setiap perintah, dan obrolannya mengatakan itu. Ia berjalan di komputer Anda dengan hak Anda, persis seperti di terminal. Aturan ini bukan pagar. Pengaturan agent yang ada di folder karakter diabaikan untuk Claude Code, opencode, dan Codex; untuk agent lain, periksalah dulu folder yang Anda dapat dari orang lain sebelum menjalankan agent di dalamnya.
 

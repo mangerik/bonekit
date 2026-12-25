@@ -705,6 +705,9 @@ impl App {
             return;
         };
         document.refresh(ctx);
+        let open = self.others.iter().filter_map(|t| t.document.as_ref());
+        let open: Vec<&Path> = open.map(|d| d.path.as_path()).collect();
+        self.tab.chat.tell_of_others(document, &open);
         self.tab.bench.refresh(document);
         let Some(finished) = document.character.clone() else {
             return;

@@ -34,6 +34,10 @@ Call `guide` first, without a topic, and follow it. It says how a good character
 Then `new` to begin, with `mascot` for one that only stands and plays clips, `check` after each change until it finds \
 no mistakes and no hints, and `look` after each change that can be seen. Look at every movement before you say that you are done. `build` writes the file for the game.
 
+If drawing.svg and character.toml lie in the project folder itself, that is the character to work on: do not call `new`, name \
+the folder \".\", and make no other character anywhere. If you will not do what was asked, say so in one sentence and stop; \
+do not make something else instead.
+
 Every folder is a path inside the project. Where the guide names a command such as `bonekit look hero --clip attack`, \
 call the tool of that name with the same words: folder hero, clip attack. The picture comes back with the answer, so \
 there is no -o.";
@@ -117,6 +121,9 @@ fn project(folder: &Path) -> Result<PathBuf, String> {
     }
     Ok(root)
 }
+
+/// What an agent hears that turns to another character than the open one.
+const ONE: &str = "This project is the folder of one character: work on that one, with the folder \".\", and on no other. If you will not do what the person asked, say so in one sentence and stop";
 
 struct Server {
     root: PathBuf,
@@ -346,6 +353,12 @@ impl Server {
         }
         let ask: Ask = read(given)?;
         let folder = self.inside(&ask.folder)?;
+        if self.is_character() {
+            return Err(format!(
+                "\"{}\" would be a second character, and nothing was made. {ONE}",
+                ask.folder
+            ));
+        }
         if let Some(picture) = ask.picture {
             if !ask.mascot {
                 return Err("picture is for a mascot, so mascot has to be true".into());
@@ -472,11 +485,23 @@ impl Server {
 
     /// The folder of a character whose two files lie in the project too, and not behind a link that leads out.
     fn character(&self, folder: &str) -> Result<PathBuf, String> {
+        let named = folder;
         let folder = self.inside(folder)?;
+        if folder != Path::new(".") && self.is_character() {
+            return Err(format!(
+                "\"{named}\" is not the character that is open. {ONE}"
+            ));
+        }
         for file in ["drawing.svg", "character.toml", bonekit_core::PICTURE] {
             self.inside(&folder.join(file).to_string_lossy())?;
         }
         Ok(folder)
+    }
+
+    /// Whether the project is the folder of one character, as in the chat of the editor. Then there is no other.
+    fn is_character(&self) -> bool {
+        OWN.iter()
+            .any(|(_, name, _)| self.root.join(name).is_file())
     }
 
     /// A path as seen from the project, with every link in it followed. Refused if it leads out.
@@ -591,7 +616,7 @@ fn tools() -> Value {
         ),
         tool(
             "new",
-            "Makes a folder with a small character on two legs that already has every movement of a game, or with mascot: a small mascot that stands, waves, cheers, nods and talks, or that is the picture you name. Never changes a folder that exists.",
+            "Makes a folder with a small character on two legs that already has every movement of a game, or with mascot: a small mascot that stands, waves, cheers, nods and talks, or that is the picture you name. Never changes a folder that exists. Refused where the project itself is the folder of a character.",
             json!({
                 "folder": folder,
                 "mascot": { "type": "boolean", "description": "For a mascot, as for a web page or a brand: it stands and plays clips by name, and does not walk, jump or fight" },

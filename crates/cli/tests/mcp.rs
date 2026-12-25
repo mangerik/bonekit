@@ -499,8 +499,36 @@ fn a_new_character_that_is_still_thin_is_not_called_finished() {
     let mut talk = Talk::start(&project, true);
     assert_eq!(unfinished(&mut talk, "check", "."), None);
     assert_eq!(unfinished(&mut talk, "build", "."), None);
-    assert!(talk.call("new", json!({ "folder": "hero" })).0);
-    assert!(unfinished(&mut talk, "check", "hero").is_some());
+}
+
+/// An agent once would not animate the character that was open, and made one of its own in a folder of it.
+#[test]
+fn where_the_project_is_a_character_there_is_no_second_one() {
+    let project = scratch("second").join("project");
+    let mut talk = Talk::start(&project, true);
+    // In the folder of a game there may be many.
+    assert!(talk.call("new", json!({ "folder": "old" })).0);
+    for file in ["drawing.svg", "character.toml"] {
+        fs::copy(project.join("old").join(file), project.join(file)).unwrap();
+    }
+    let whole = project.join("riko").display().to_string();
+    for folder in ["original", "a/b", "./original", &whole, "."] {
+        for mascot in [false, true] {
+            let given = json!({ "folder": folder, "mascot": mascot });
+            let (ok, text, _) = talk.call("new", given);
+            assert!(!ok && text.contains("nothing was made"), "{folder}: {text}");
+        }
+    }
+    assert_eq!(fs::read_dir(&project).unwrap().count(), 3);
+    for tool in ["check", "look", "build"] {
+        let (ok, text, _) = talk.call(tool, json!({ "folder": "old" }));
+        assert!(
+            !ok && text.contains("not the character that is open"),
+            "{tool}: {text}"
+        );
+        assert!(talk.call(tool, json!({ "folder": "." })).0, "{tool}");
+    }
+    assert!(talk.call("look", json!({ "folder": "examples" })).0);
 }
 
 fn content(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {

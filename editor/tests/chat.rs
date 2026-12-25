@@ -240,7 +240,10 @@ fn refuses_what_leads_out_and_asks_about_the_rest() {
         &window,
         "Refused: the agent wanted to change something outside this folder: ../elsewhere.txt"
     ));
-    assert!(said(&window, "Refused wanted to run a command: ls -la"));
+    assert!(said(
+        &window,
+        "Refused: the agent wanted to run a command: ls -la"
+    ));
     tell(&mut window, "wonder");
     wait_for(&mut window, "Allow this? Fetch example.org");
     window.picture("chat-question");
@@ -276,6 +279,48 @@ fn refuses_what_leads_out_and_asks_about_the_rest() {
     assert_eq!(intros.len(), 2, "it knows what was said before");
     assert!(intros[0]["params"].to_string().contains("disallowedTools"));
     assert!(!intros[1]["params"].to_string().contains("disallowedTools"));
+    gone(&folder);
+}
+
+#[test]
+fn keeps_the_agent_to_the_open_character_and_tells_of_another() {
+    let folder = copy_of("_template", "chat-second");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    tell(&mut window, "second");
+    wait_for(&mut window, "New: no. Write: no.");
+    assert!(said(
+        &window,
+        "Refused: the agent wanted to begin a second character: original"
+    ));
+    assert!(said(
+        &window,
+        "Refused: the agent wanted to write a second character: original"
+    ));
+    assert!(!folder.join("original").exists());
+    window.picture("chat-second-refused");
+    // One that does not ask is not stopped, but the person hears where its work is.
+    tell(&mut window, "behind");
+    wait_for(&mut window, "Riko is ready.");
+    wait_for(
+        &mut window,
+        "2 more characters, the first in \"original\". ",
+    );
+    window.picture("chat-second");
+    let session = heard(&folder)
+        .into_iter()
+        .find(|m| m["method"] == "session/new")
+        .unwrap();
+    let intro = session["params"]["systemPrompt"].to_string();
+    assert!(intro.contains("you never begin another one"));
+    assert!(intro.contains("The person answers for the rights to what they bring."));
+    drop(window);
+    // One inside is told of when the character is opened, one beside it was there before.
+    let mut window = Window::open(Some(folder.clone()));
+    window.picture("chat-second-opened");
+    assert!(said(
+        &window,
+        "1 hint. Another character is in \"original\". This tab does not show it."
+    ));
     gone(&folder);
 }
 

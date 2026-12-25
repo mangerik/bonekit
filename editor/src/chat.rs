@@ -19,7 +19,7 @@ use crate::agent::Changes;
 use crate::agents::{Agent, Found, OWN, SERVICE};
 use crate::attach::{Attached, MOST_PICTURES, Picture};
 use crate::changed::{self, Told};
-use crate::document::Document;
+use crate::document::{Document, is_character};
 use crate::film::Film;
 use crate::settings;
 use service::{Reads, Run, Service};
@@ -786,6 +786,34 @@ impl Chat {
         });
     }
 
+    /// Says that there is a character in another folder, once the agent is done. `open` are those in other tabs.
+    pub fn tell_of_others(&mut self, document: &mut Document, open: &[&Path]) {
+        if document.strays.is_empty() || self.busy() {
+            return;
+        }
+        // Without a conversation there is only the line at the top, which may say something that has to be read first.
+        let taken = document.notice.as_ref().is_some_and(|n| n != "Saved");
+        if self.items.is_empty() && taken {
+            return;
+        }
+        let strays = std::mem::take(&mut document.strays);
+        let seen = |p: &PathBuf| !open.contains(&p.as_path()) && is_character(p);
+        let strays: Vec<PathBuf> = strays.into_iter().filter(seen).collect();
+        if strays.is_empty() {
+            return;
+        }
+        let text = of_others(&strays, &document.path);
+        if !self.items.is_empty() {
+            self.note(text.clone());
+        }
+        // What has gone wrong with a file is worth more than this.
+        document.notice = document
+            .notice
+            .take()
+            .filter(|n| n != "Saved")
+            .or(Some(text));
+    }
+
     fn fault(&mut self, text: impl Into<String>, line: Option<String>) {
         // What a run has cost belongs to the same sentence, and is known a little later.
         if let Some(run) = &mut self.run {
@@ -1270,7 +1298,7 @@ impl Chat {
                 talk.wire.send(acp::answer(id, options, false));
                 if let Some(step) = &mut step {
                     step.refused = true;
-                    step.words = Some(["Refused".into(), why]);
+                    step.words = Some(["Refused:".into(), format!("the agent {why}")]);
                 } else {
                     self.note(format!("Refused: the agent {why}"));
                 }
@@ -1607,6 +1635,25 @@ impl Talk {
             .collect();
         let params = json!({ "sessionId": self.session, "prompt": blocks });
         self.call(Asked::Prompt, "session/prompt", params);
+    }
+}
+
+/// Names the first of them as seen from the folder of the open one, or whole where they lie outside.
+fn of_others(all: &[PathBuf], here: &Path) -> String {
+    let name = |p: &PathBuf| {
+        let short = p.strip_prefix(here).unwrap_or(p);
+        format!("\"{}\"", acp::clean(&acp::plain(short).to_string_lossy()))
+    };
+    match all {
+        [one] => format!(
+            "Another character is in {}. This tab does not show it. Open that folder to see it.",
+            name(one)
+        ),
+        _ => format!(
+            "{} more characters, the first in {}. This tab does not show them. Open their folders to see them.",
+            all.len(),
+            name(&all[0])
+        ),
     }
 }
 

@@ -190,6 +190,18 @@ mod tests {
         assert!(!SKILL.contains("Raka"));
     }
 
+    /// What may not be traced is ours. What a person brings may be, and whose it is they answer for.
+    #[test]
+    fn the_skill_says_who_answers_for_a_picture() {
+        for line in [
+            "The person answers for the rights to what they bring.",
+            "Never recolour or trace one of our examples",
+            "A person's picture may always be traced.",
+        ] {
+            assert!(way_of_working().contains(line), "{line}");
+        }
+    }
+
     /// Whatever the skill tells to type has to exist.
     #[test]
     fn the_skill_names_only_what_there_is() {

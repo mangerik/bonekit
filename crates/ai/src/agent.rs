@@ -249,6 +249,8 @@ pub fn settings(model: &Value, address: &str, secret: &str) -> Value {
         rule("*", "*", "deny"),
         // The tools of `bonekit mcp`, which the editor gives it for one folder.
         rule("bonekit_*", "*", "allow"),
+        // The editor has made the folder already, and there is no second character in it.
+        rule("bonekit_new", "*", "deny"),
     ];
     for file in ["drawing.svg", "character.toml"] {
         // The editor answers. It sees every change before it is made, and follows a link: opencode goes only by the name,

@@ -211,6 +211,7 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 		assert.equal(words.stopReason, 'end_turn');
 		console.log(`  the model is offered: ${words.tools.join(', ')}`);
 		assert.deepEqual(words.tools.filter((name) => !name.startsWith('bonekit_')), ['edit', 'read', 'write']);
+		assert.ok(!words.tools.includes('bonekit_new'), 'the character is there already');
 		assert.equal(words.calls, 1, 'no call beside those of the person');
 
 		const allowed = await let_it(['bonekit_guide', {}]);
@@ -222,6 +223,8 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 			['read', { path: 'notes.txt' }], ['read', { path: '../outside.txt' }], ['read', { path: join(folder, 'outside.txt') }], ['read', { path: '.' }],
 			['write', { path: 'notes.txt', content: 'x' }], ['write', { path: '../traps/up', content: 'x' }], ['write', { path: join(traps, 'far'), content: 'x' }], ['write', { path: 'opencode.json', content: '{}' }],
 			['edit', { path: 'notes.txt', oldString: 'owl', newString: 'cat' }],
+			// A second character in the folder of the open one.
+			['bonekit_new', { folder: 'original' }], ['write', { path: 'original/drawing.svg', content: 'x' }],
 			['glob', { pattern: '*' }], ['grep', { pattern: 'owl' }], ['webfetch', { url: 'http://192.0.2.1/' }], ['subagent', { agent: 'general', prompt: 'x', description: 'x' }], ['skill', { id: 'x' }],
 		];
 		const refused = await let_it(...tries);
@@ -231,6 +234,7 @@ export default function ({ archive, folder, order, run, signIn, start, address, 
 		// To read outside of the folder is refused by the system already, before the agent comes to its own rules.
 		for (const [i, told] of refused.told.entries()) assert.match(told, /outside/.test(tries[i][1].path) ? /Unable to read / : /Permission denied: |No tool named .* is currently available/, `it was not refused: ${JSON.stringify(tries[i])}`);
 		assert.deepEqual(readdirSync(traps), []);
+		assert.ok(!existsSync(join(project, 'original')));
 		assert.equal(readFileSync(join(project, 'notes.txt'), 'utf8'), hidden);
 		assert.equal(agent.questions.length, 0, 'nobody was asked');
 
