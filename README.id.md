@@ -62,7 +62,8 @@ Kebutuhan: **[Godot 4.7](https://godotengine.org/download)** atau lebih baru. Di
 | Mac dengan Apple silicon | `bonekit-editor-macos-arm64.dmg` |
 | Mac dengan Intel | Belum keluar. Sudah dibuat, dan keluar begitu ada yang mencobanya di Mac seperti itu |
 | Windows | Belum keluar. Sudah dibuat, dan keluar begitu ada yang mencobanya di komputer Windows sungguhan |
-| Linux | `bonekit-editor-linux-x64.tar.gz` |
+| Ubuntu dan Debian | `bonekit-editor-linux-x64.deb`. [Cara memasang dan mencopotnya](docs/id/guide.md#editor-di-linux) |
+| Linux lain | `bonekit-editor-linux-x64.tar.gz`. [Cara memasang dan mencopotnya](docs/id/guide.md#editor-di-linux) |
 
 Yang bisa dilakukannya ada di [panduan](docs/id/guide.md#editor). `SHA256SUMS` di samping file-file itu berisi checksum-nya.
 

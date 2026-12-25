@@ -313,7 +313,7 @@ Program tersendiri yang memutar karakter tanpa Godot, dan tempat Anda menata sen
 
 ![Editor dengan Kirana](../media/editor.webp)
 
-Ia ada di [halaman rilis](https://github.com/mangerik/bonekit/releases): `.dmg` untuk Mac dengan Apple silicon, tempat Anda menyeret editornya ke Applications, dan `.tar.gz` untuk Linux, yang dibuka di folder mana pun. File untuk Mac dengan Intel dan untuk Windows belum keluar. Keduanya sudah dibuat, dan masing-masing keluar begitu ada yang mencobanya di komputer seperti itu. Untuk membangunnya sendiri dibutuhkan Rust 1.95 atau lebih baru: `cargo install --path editor`, dan `cargo install --path crates/cli` untuk alat yang didapat agent di dalamnya. Lalu buka folder karakter:
+Ia ada di [halaman rilis](https://github.com/mangerik/bonekit/releases): `.dmg` untuk Mac dengan Apple silicon, tempat Anda menyeret editornya ke Applications, dan `.deb` serta `.tar.gz` untuk Linux, lihat [Editor di Linux](#editor-di-linux). File untuk Mac dengan Intel dan untuk Windows belum keluar. Keduanya sudah dibuat, dan masing-masing keluar begitu ada yang mencobanya di komputer seperti itu. Untuk membangunnya sendiri dibutuhkan Rust 1.95 atau lebih baru: `cargo install --path editor`, dan `cargo install --path crates/cli` untuk alat yang didapat agent di dalamnya. Lalu buka folder karakter:
 
 ```sh
 bonekit-editor hero
@@ -331,7 +331,7 @@ Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atas
 
 - macOS berkata bahwa aplikasinya berasal dari internet. Tekan *Open*.
 - Windows, begitu pemasangnya keluar, menampilkan "Windows protected your PC", karena pemasangnya belum ditandatangani. Tekan *More info*, lalu *Run anyway*.
-- Linux tidak bertanya. Yang dibutuhkan driver grafis dengan Vulkan atau OpenGL.
+- Linux tidak bertanya.
 
 | Yang terlihat | Artinya |
 |---|---|
@@ -354,6 +354,29 @@ Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atas
 | Menyeret garis di atas garis waktu | Memberi ruang lebih untuk gerakan atau untuk karakter |
 
 Editor terus mengamati filenya. Simpan gambar atau `character.toml` di program lain, dan panggungnya berubah sesaat kemudian; tidak ada yang perlu dibuka ulang. Jumlah kesalahannya ada di atas, dengan titik merah, dan masing-masing ditampilkan beserta barisnya di panggung. Hasil terakhir yang benar tetap terlihat.
+
+### Editor di Linux
+
+Yang dibutuhkan: prosesor Intel atau AMD 64 bit, glibc 2.35 atau lebih baru (Ubuntu 22.04, Debian 12), X11 atau Wayland, dan driver grafis dengan Vulkan atau OpenGL.
+
+**Di Ubuntu dan Debian**, unduh `bonekit-editor-linux-x64.deb`, lalu pasang dari folder tempat file itu berada:
+
+```sh
+sudo apt install ./bonekit-editor-linux-x64.deb
+```
+
+Untuk mencopotnya: `sudo apt remove bonekit-editor`.
+
+**Di distribusi lain**, unduh `bonekit-editor-linux-x64.tar.gz`, buka, lalu jalankan `install.sh` di dalamnya, tanpa `sudo`:
+
+```sh
+tar -xzf bonekit-editor-linux-x64.tar.gz
+bonekit-editor-linux-x64/install.sh
+```
+
+Editornya dipasang hanya untuk Anda, di dalam `~/.local`, dan tidak ada file Anda yang ditimpa. Sesudah itu folder hasil bukaannya tidak diperlukan lagi. Untuk mencopotnya: `~/.local/lib/bonekit-editor/uninstall.sh`. Tanpa `install.sh`, editor juga bisa dijalankan dari folder itu, tetapi tidak ada di menu aplikasi.
+
+Dengan kedua cara, *Bonekit Editor* ada di menu aplikasi, dan perintah `bonekit-editor` dan `bonekit` tersedia untuk terminal. Versi yang lebih baru dipasang dengan cara yang sama di atas yang lama. Karakter dan pengaturan Anda tetap ada saat editornya dicopot. Pengaturannya ada di `~/.config/bonekit-editor`, dan milik Bonekit AI di `~/.config/bonekit-ai` dan `~/.local/share/bonekit-ai`. Bila Anda pernah masuk ke Bonekit AI, keluarlah dulu di pengaturan, karena tanpa itu status masuknya juga tertinggal.
 
 ### Sambutan
 

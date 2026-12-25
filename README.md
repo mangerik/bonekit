@@ -43,7 +43,8 @@ You need **[Godot 4.7](https://godotengine.org/download)** or newer. The command
 | Mac with Apple silicon | `bonekit-editor-macos-arm64.dmg` |
 | Mac with Intel | Not out yet. It is built, and comes out when somebody has tried it on such a Mac |
 | Windows | Not out yet. It is built, and comes out when somebody has tried it on a real Windows computer |
-| Linux | `bonekit-editor-linux-x64.tar.gz` |
+| Ubuntu and Debian | `bonekit-editor-linux-x64.deb`. [How to install and remove it](docs/guide.md#the-editor-on-linux) |
+| Other Linux | `bonekit-editor-linux-x64.tar.gz`. [How to install and remove it](docs/guide.md#the-editor-on-linux) |
 
 What it can do is in the [guide](docs/guide.md#the-editor). `SHA256SUMS` beside the files holds their checksums.
 

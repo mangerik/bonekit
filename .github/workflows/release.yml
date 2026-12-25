@@ -103,6 +103,36 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # Installs what a person on Linux fetches, and starts it from the application menu.
+  linux:
+    needs: editor
+    # Also when the editor for another system has failed. Without that for Linux there is nothing to fetch, and it fails.
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ubuntu:22.04", name: ubuntu-22, kind: deb }
+          - { image: "ubuntu:24.04", name: ubuntu-24, kind: deb }
+          - { image: "debian:12", name: debian-12, kind: deb }
+          - { image: "fedora:43", name: fedora-43, kind: tar.gz }
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: editor-linux-x64
+          path: dist
+      - run: tests/linux-install.sh ${{ matrix.image }} dist/bonekit-editor-linux-x64.${{ matrix.kind }} pictures
+      # Not for a tag, where everything that is uploaded goes into the release.
+      - uses: actions/upload-artifact@v7
+        if: always() && github.ref_type != 'tag'
+        with:
+          name: pictures-${{ matrix.name }}
+          path: pictures/*.png
+          if-no-files-found: ignore
+
   addon:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -117,7 +147,7 @@ jobs:
 
   publish:
     if: github.ref_type == 'tag'
-    needs: [program, editor, addon]
+    needs: [program, editor, linux, addon]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

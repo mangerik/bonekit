@@ -1,0 +1,18 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Bonekit
+Source: https://github.com/mangerik/bonekit
+Comment: NOTICES.txt in this folder names every library inside the programs and
+ holds the texts of all licences, also those below. The letters and the icons of
+ the editor have files of their own beside it: OFL.txt, LUCIDE.txt and
+ LOBE-ICONS.txt. None of these gives a right to the name and the logo of Bonekit.
+
+Files: *
+Copyright: 2026 mangerik
+License: MIT or Apache-2.0
+
+License: MIT
+ The text is in NOTICES.txt, in this folder.
+
+License: Apache-2.0
+ The text is in NOTICES.txt, in this folder, and on Debian also in
+ /usr/share/common-licenses/Apache-2.0.

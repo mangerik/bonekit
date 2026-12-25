@@ -1,6 +1,6 @@
 #!/bin/sh
 # Packs the editor for one system into dist/, as the file that a person fetches: a disk image for macOS, an installer for
-# Windows, an archive for Linux. tools/installers.sh makes all of them on one Mac. After it was built with:
+# Windows, a package and an archive for Linux. tools/installers.sh makes all of them on one Mac. After it was built with:
 #   cargo build --release --locked --manifest-path editor/Cargo.toml --target <target>
 #   cargo build --release --locked -p bonekit-cli --target <target>
 #   cargo build --release --locked --manifest-path crates/ai/Cargo.toml --target-dir target/ai --target <target>
@@ -130,8 +130,28 @@ END
 	mv "$built/$image" dist/
 	;;
 *)
-	cp NOTICES.txt editor/fonts/*.txt "$program" "$service" "$built/"
-	tar -czf "dist/bonekit-editor-$2.tar.gz" -C "$built" bonekit-editor bonekit bonekit-ai OFL.txt LUCIDE.txt LOBE-ICONS.txt NOTICES.txt
+	# On an Ubuntu or a Debian, for dpkg-deb. editor/linux/ holds what both files bring beside the programs.
+	name="bonekit-editor-$2"
+	version=$(sed -n 's/^version = "\(.*\)"/\1/p' editor/Cargo.toml | head -1)
+	rm -rf "$built/$name" "$built/deb"
+	mkdir -p "$built/$name" "$built/deb/DEBIAN" "$built/deb/usr/bin" "$built/deb/usr/lib/bonekit-editor" "$built/deb/usr/share/doc/bonekit-editor"
+	cp -R editor/linux/share editor/linux/install.sh editor/linux/uninstall.sh NOTICES.txt editor/fonts/*.txt "$built/bonekit-editor" "$program" "$service" "$built/$name/"
+	chmod -R u=rwX,go=rX "$built/$name"
+	# Nobody's name in the archive.
+	tar --owner=0 --group=0 -czf "dist/$name.tar.gz" -C "$built" "$name"
+
+	# The three programs find each other because they lie in one folder: the system names the file behind the link.
+	cp "$built/bonekit-editor" "$program" "$service" "$built/deb/usr/lib/bonekit-editor/"
+	ln -s ../lib/bonekit-editor/bonekit-editor ../lib/bonekit-editor/bonekit "$built/deb/usr/bin/"
+	cp -R editor/linux/share "$built/deb/usr/"
+	cp editor/linux/copyright NOTICES.txt editor/fonts/*.txt "$built/deb/usr/share/doc/bonekit-editor/"
+	# The version with "~", because 0.1.0~alpha.3 comes before 0.1.0 for Debian, and 0.1.0-alpha.3 after it.
+	{
+		sed "s/^Version:.*/Version: $(echo "$version" | sed 's/-/~/')/" editor/linux/control
+		echo "Installed-Size: $(du -sk "$built/deb/usr" | cut -f1)"
+	} >"$built/deb/DEBIAN/control"
+	chmod -R u=rwX,go=rX "$built/deb"
+	dpkg-deb --root-owner-group -Zxz --build "$built/deb" "dist/$name.deb"
 	;;
 esac
 ls -l dist

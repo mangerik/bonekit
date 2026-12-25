@@ -301,7 +301,7 @@ A program of its own that plays a character without Godot, and in which you set 
 
 ![The editor with Kirana](media/editor.webp)
 
-It is on the [releases page](https://github.com/mangerik/bonekit/releases): a `.dmg` for Macs with Apple silicon, in which you drag the editor to Applications, and a `.tar.gz` for Linux, to unpack where you like. The files for Macs with Intel and for Windows are not out yet. They are built, and each comes out when somebody has tried it on such a computer. To build it yourself you need Rust 1.95 or newer: `cargo install --path editor`, and `cargo install --path crates/cli` for the tools that an agent in it gets. Then open a character folder:
+It is on the [releases page](https://github.com/mangerik/bonekit/releases): a `.dmg` for Macs with Apple silicon, in which you drag the editor to Applications, and a `.deb` and a `.tar.gz` for Linux, see [The editor on Linux](#the-editor-on-linux). The files for Macs with Intel and for Windows are not out yet. They are built, and each comes out when somebody has tried it on such a computer. To build it yourself you need Rust 1.95 or newer: `cargo install --path editor`, and `cargo install --path crates/cli` for the tools that an agent in it gets. Then open a character folder:
 
 ```sh
 bonekit-editor hero
@@ -319,7 +319,7 @@ The one that was opened last comes first. A character walks while the pointer is
 
 - macOS says that the app comes from the internet. Press *Open*.
 - Windows, once its installer is out, says "Windows protected your PC", because the installer is not signed yet. Press *More info*, then *Run anyway*.
-- Linux asks nothing. It needs a graphics driver with Vulkan or OpenGL.
+- Linux asks nothing.
 
 | What you see | What it is |
 |---|---|
@@ -342,6 +342,29 @@ The one that was opened last comes first. A character walks while the pointer is
 | Dragging the line above the timeline | More room for the movement or for the character |
 
 The editor looks at the files all the time. Save the drawing or `character.toml` in another program and the stage shows it a moment later; nothing has to be started again. Mistakes are counted at the top, with a red dot, and shown with their lines on the stage. The last good result stays in view.
+
+### The editor on Linux
+
+It needs a 64-bit Intel or AMD processor, glibc 2.35 or newer (Ubuntu 22.04, Debian 12), X11 or Wayland, and a graphics driver with Vulkan or OpenGL.
+
+**On Ubuntu and Debian**, fetch `bonekit-editor-linux-x64.deb` and install it from the folder in which it lies:
+
+```sh
+sudo apt install ./bonekit-editor-linux-x64.deb
+```
+
+To remove it: `sudo apt remove bonekit-editor`.
+
+**On another distribution**, fetch `bonekit-editor-linux-x64.tar.gz`, unpack it and start `install.sh` in it, without `sudo`:
+
+```sh
+tar -xzf bonekit-editor-linux-x64.tar.gz
+bonekit-editor-linux-x64/install.sh
+```
+
+It installs the editor for you alone, inside `~/.local`, and writes over no file of yours. The unpacked folder is not needed after that. To remove it: `~/.local/lib/bonekit-editor/uninstall.sh`. Without `install.sh` the editor also starts from the unpacked folder, but is not in the application menu.
+
+Either way *Bonekit Editor* is in the application menu, and the commands `bonekit-editor` and `bonekit` are there for a terminal. A newer version is installed in the same way over the older one. Your characters and your settings stay when you remove it. The settings are in `~/.config/bonekit-editor`, and those of Bonekit AI in `~/.config/bonekit-ai` and `~/.local/share/bonekit-ai`. If you signed in to Bonekit AI, sign out in the settings first, or the sign-in stays as well.
 
 ### The welcome
 

@@ -30,6 +30,12 @@ on:
       - tools/notices/**
       - tools/notices.mjs
       - tests/notices.sh
+      - editor/fonts/**
+      - editor/linux/**
+      - editor/src/main.rs
+      - site/icon.svg
+      - tests/linux-package.sh
+      - tools/pack-editor.sh
       - "!**/*.md"
       # `bonekit guide` prints them.
       - docs/guide.md
@@ -73,6 +79,12 @@ jobs:
       - name: Hold the licences of the libraries against the list
         if: runner.os == 'Linux'
         run: tests/notices.sh
+      - name: Pack the editor for Linux, install it and remove it
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy desktop-file-utils
+          tests/linux-package.sh
       - name: Let the official clients talk to the server
         if: runner.os == 'Linux'
         run: tests/mcp.sh

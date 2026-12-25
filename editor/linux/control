@@ -1,0 +1,15 @@
+Package: bonekit-editor
+Version: set by tools/pack-editor.sh
+Architecture: amd64
+Section: graphics
+Priority: optional
+Maintainer: mangerik <171154253+mangerik@users.noreply.github.com>
+Homepage: https://bonekit.com
+Depends: libc6 (>= 2.35), libegl1, libfontconfig1, libgcc-s1, libwayland-client0, libwayland-egl1, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon-x11-0, libxkbcommon0
+Recommends: libvulkan1, xdg-desktop-portal-gtk | xdg-desktop-portal-backend | zenity, xdg-utils
+Description: editor for animated 2D characters
+ Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and
+ web pages.
+ .
+ The editor plays a character without Godot, and you set its joints, its poses
+ and their timing by dragging. The package also brings the command bonekit.

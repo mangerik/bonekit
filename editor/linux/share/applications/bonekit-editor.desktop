@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Bonekit Editor
+GenericName=2D Character Editor
+GenericName[id]=Editor Karakter 2D
+Comment=Turn an SVG drawing into an animated 2D character for Godot 4 and web pages
+Comment[id]=Ubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web
+Exec=bonekit-editor
+Icon=bonekit-editor
+Terminal=false
+StartupNotify=true
+StartupWMClass=bonekit-editor
+Categories=Graphics;2DGraphics;
+Keywords=animation;character;godot;rig;sprite;svg;
