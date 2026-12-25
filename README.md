@@ -41,8 +41,8 @@ You need **[Godot 4.7](https://godotengine.org/download)** or newer. The command
 | Computer | File on the [releases page](https://github.com/mangerik/bonekit/releases) |
 |---|---|
 | Mac with Apple silicon | `bonekit-editor-macos-arm64.dmg` |
-| Mac with Intel | `bonekit-editor-macos-intel.dmg`. Nobody has tried it on such a Mac yet |
-| Windows | `bonekit-editor-windows-x64-setup.exe`. Nobody has tried it on a real Windows computer yet. It is not signed, so Windows warns: *More info*, then *Run anyway* |
+| Mac with Intel | Not out yet. It is built, and comes out when somebody has tried it on such a Mac |
+| Windows | Not out yet. It is built, and comes out when somebody has tried it on a real Windows computer |
 | Linux | `bonekit-editor-linux-x64.tar.gz` |
 
 What it can do is in the [guide](docs/guide.md#the-editor). `SHA256SUMS` beside the files holds their checksums.
@@ -56,8 +56,8 @@ Download the file for your computer and the Godot addon, `bonekit-godot-addon.zi
 | Computer | File |
 |---|---|
 | Mac with Apple silicon | `bonekit-macos-arm64.tar.gz` |
-| Mac with Intel | `bonekit-macos-intel.tar.gz` |
-| Windows | `bonekit-windows-x64.zip` |
+| Mac with Intel | Not out yet. It is built, and comes out when somebody has tried it on such a Mac |
+| Windows | Not out yet. It is built, and comes out when somebody has tried it on a real Windows computer |
 | Linux | `bonekit-linux-x64.tar.gz` |
 
 Or with the [GitHub CLI](https://cli.github.com), here for a Mac with Apple silicon:
@@ -75,7 +75,7 @@ export PATH="$PWD/bin:$PATH"
 bonekit --version
 ```
 
-On Windows, in PowerShell: `Expand-Archive bonekit-windows-x64.zip bin`, then `$env:Path = "$PWD\bin;$env:Path"`. To have the program in every terminal, move it to a folder that is in your `PATH` for good.
+On Windows, once its file is out, in PowerShell: `Expand-Archive bonekit-windows-x64.zip bin`, then `$env:Path = "$PWD\bin;$env:Path"`. To have the program in every terminal, move it to a folder that is in your `PATH` for good.
 
 The program for macOS is signed. If you downloaded it with a browser, macOS asks Apple about it at the first start, which needs the internet once.
 

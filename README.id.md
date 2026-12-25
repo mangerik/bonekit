@@ -60,8 +60,8 @@ Kebutuhan: **[Godot 4.7](https://godotengine.org/download)** atau lebih baru. Di
 | Komputer | File di [halaman rilis](https://github.com/mangerik/bonekit/releases) |
 |---|---|
 | Mac dengan Apple silicon | `bonekit-editor-macos-arm64.dmg` |
-| Mac dengan Intel | `bonekit-editor-macos-intel.dmg`. Belum pernah dicoba di Mac seperti itu |
-| Windows | `bonekit-editor-windows-x64-setup.exe`. Belum pernah dicoba di komputer Windows sungguhan. Tidak ditandatangani, jadi Windows memperingatkan: *More info*, lalu *Run anyway* |
+| Mac dengan Intel | Belum keluar. Sudah dibuat, dan keluar begitu ada yang mencobanya di Mac seperti itu |
+| Windows | Belum keluar. Sudah dibuat, dan keluar begitu ada yang mencobanya di komputer Windows sungguhan |
 | Linux | `bonekit-editor-linux-x64.tar.gz` |
 
 Yang bisa dilakukannya ada di [panduan](docs/id/guide.md#editor). `SHA256SUMS` di samping file-file itu berisi checksum-nya.
@@ -75,8 +75,8 @@ Unduh file untuk komputer Anda dan addon Godot, `bonekit-godot-addon.zip`, dari 
 | Komputer | File |
 |---|---|
 | Mac dengan Apple silicon | `bonekit-macos-arm64.tar.gz` |
-| Mac dengan Intel | `bonekit-macos-intel.tar.gz` |
-| Windows | `bonekit-windows-x64.zip` |
+| Mac dengan Intel | Belum keluar. Sudah dibuat, dan keluar begitu ada yang mencobanya di Mac seperti itu |
+| Windows | Belum keluar. Sudah dibuat, dan keluar begitu ada yang mencobanya di komputer Windows sungguhan |
 | Linux | `bonekit-linux-x64.tar.gz` |
 
 Atau dengan [GitHub CLI](https://cli.github.com), contohnya untuk Mac dengan Apple silicon:
@@ -94,7 +94,7 @@ export PATH="$PWD/bin:$PATH"
 bonekit --version
 ```
 
-Di Windows, dengan PowerShell: `Expand-Archive bonekit-windows-x64.zip bin`, lalu `$env:Path = "$PWD\bin;$env:Path"`. Supaya programnya ada di setiap terminal, pindahkan ke folder yang selalu ada di `PATH`.
+Di Windows, begitu filenya keluar, dengan PowerShell: `Expand-Archive bonekit-windows-x64.zip bin`, lalu `$env:Path = "$PWD\bin;$env:Path"`. Supaya programnya ada di setiap terminal, pindahkan ke folder yang selalu ada di `PATH`.
 
 Program untuk macOS sudah ditandatangani. Bila diunduh lewat browser, macOS bertanya kepada Apple saat program itu pertama dijalankan, dan butuh internet satu kali.
 

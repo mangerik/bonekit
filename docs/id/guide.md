@@ -312,7 +312,7 @@ Program tersendiri yang memutar karakter tanpa Godot, dan tempat Anda menata sen
 
 ![Editor dengan Kirana](../media/editor.webp)
 
-Ia ada di [halaman rilis](https://github.com/mangerik/bonekit/releases): `.dmg` untuk macOS, satu untuk Apple silicon dan satu untuk Intel, tempat Anda menyeret editornya ke Applications; `-setup.exe` untuk Windows, yang memasangnya hanya untuk Anda; dan `.tar.gz` untuk Linux, yang dibuka di folder mana pun. Pemasang untuk Windows belum ditandatangani, jadi Windows memperingatkan: *More info*, lalu *Run anyway*. Untuk membangunnya sendiri dibutuhkan Rust 1.95 atau lebih baru: `cargo install --path editor`, dan `cargo install --path crates/cli` untuk alat yang didapat agent di dalamnya. Lalu buka folder karakter:
+Ia ada di [halaman rilis](https://github.com/mangerik/bonekit/releases): `.dmg` untuk Mac dengan Apple silicon, tempat Anda menyeret editornya ke Applications, dan `.tar.gz` untuk Linux, yang dibuka di folder mana pun. File untuk Mac dengan Intel dan untuk Windows belum keluar. Keduanya sudah dibuat, dan masing-masing keluar begitu ada yang mencobanya di komputer seperti itu. Untuk membangunnya sendiri dibutuhkan Rust 1.95 atau lebih baru: `cargo install --path editor`, dan `cargo install --path crates/cli` untuk alat yang didapat agent di dalamnya. Lalu buka folder karakter:
 
 ```sh
 bonekit-editor hero
@@ -326,10 +326,10 @@ Saat pertama dibuka tanpa nama, atau dengan folder yang berisi beberapa karakter
 
 Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atasnya. Di kiri ada folder yang pernah Anda pakai, dan di bawahnya agent Anda serta pengaturan. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Gambar rumah di kiri deretan tab membawa Anda kembali. Folder karakter, boleh beberapa, atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
 
-**Saat pertama dibuka.** Programnya tidak ditandatangani, jadi sistem bertanya satu kali:
+**Saat pertama dibuka.** Sistem bisa bertanya satu kali:
 
-- macOS berkata tidak bisa memeriksa programnya. Buka System Settings > Privacy & Security, gulir ke bawah, lalu tekan *Open Anyway*. Atau jalankan sekali `xattr -dr com.apple.quarantine "Bonekit Editor.app"`.
-- Windows menampilkan "Windows protected your PC". Tekan *More info*, lalu *Run anyway*.
+- macOS berkata bahwa aplikasinya berasal dari internet. Tekan *Open*.
+- Windows, begitu pemasangnya keluar, menampilkan "Windows protected your PC", karena pemasangnya belum ditandatangani. Tekan *More info*, lalu *Run anyway*.
 - Linux tidak bertanya. Yang dibutuhkan driver grafis dengan Vulkan atau OpenGL.
 
 | Yang terlihat | Artinya |
