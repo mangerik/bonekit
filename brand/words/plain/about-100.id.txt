@@ -1,0 +1,5 @@
+Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Gratis dan open source.
+
+Satu karakter Bonekit adalah dua file teks: drawing.svg dan character.toml. Satu perintah menjadikannya satu file karakter. Di editor, setiap gerakannya bisa dilihat dan diubah tanpa Godot. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Kamu cukup mengubah yang ingin dibuat berbeda.
+
+Obrolan di editor menjalankan agent yang sudah ada di komputermu, dengan akunmu sendiri di pembuatnya. Tanpa agent pun semuanya tetap jalan.

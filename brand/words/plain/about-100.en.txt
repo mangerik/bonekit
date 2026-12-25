@@ -1,0 +1,5 @@
+Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Free and open source.
+
+A Bonekit character is two text files, drawing.svg and character.toml. One command makes one character file of them, and the editor shows and changes every move without Godot. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. You change only what should look different.
+
+The chat in the editor starts the agent that is already on your computer, with your own account at its maker. Everything also works without an agent.

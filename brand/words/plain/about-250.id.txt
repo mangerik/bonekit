@@ -1,0 +1,9 @@
+Bonekit adalah alat yang mengubah gambar jadi karakter 2D yang bergerak. Ia membaca satu SVG dan satu file teks berisi sendinya, lalu menjadikannya satu file karakter yang main di Godot 4 dan di halaman web. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Kamu cukup mengubah yang ingin dibuat berbeda. Dua kaki, empat kaki, atau kerangka buatanmu sendiri, juga yang tanpa kaki.
+
+Di editor Bonekit, sendi, pose, dan waktunya digeser dengan mouse. File teksnya hanya berubah di bagian yang kamu sentuh. Bilang apa yang harus diubah, atau mulai dari kalimat yang cocok. Agent AI di komputermu mengerjakannya di editor Bonekit, dan satu tekan membatalkannya.
+
+Untuk agent milikmu, Bonekit tidak menyimpan kunci dan tidak meminta akun. Obrolan di editor menjalankan agent yang sudah ada di komputermu, dengan akunmu sendiri di pembuatnya. Tanpa agent pun semuanya tetap jalan.
+
+Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun. Kodenya terbuka dengan lisensi MIT atau Apache 2.0, pilih salah satu. Karakter contohnya punya lisensi sendiri, CC BY 4.0. Belum punya agent? Bonekit AI adalah agent di dalam editor, dengan akun dan kredit.
+
+Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. Windows dan Mac dengan chip Intel belum keluar: pemasangnya sudah dibuat, dan masing-masing keluar sesudah ada orang yang mencobanya di komputer seperti itu.

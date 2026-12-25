@@ -1,19 +1,16 @@
-// Makes the cover pictures again from the built demo page: its landscape and its characters, drawn by the player for web
+// Makes the cover picture again from the built demo page: its landscape and its characters, drawn by the player for web
 // pages, with the sign and the letter of the page. Needs Node 22 or newer and Chrome.
 //   tools/build-page.sh && node tools/cover.mjs
-//   docs/cover.webp              2000 x 834, at the top of the READMEs
-//   .github/social-preview.png   1280 x 640, for Settings > General > Social preview, where somebody has to upload it
+//   docs/cover.webp   2000 x 834, at the top of the READMEs
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chrome, serve } from '../tests/browser.mjs';
 
 const root = join(import.meta.dirname, '..');
 const page = join(root, 'target/page');
-// `world` is how many px of the world lie side by side, and `apart` stretches the places of the characters. GitHub may
-// cut 40 px from every edge of the social preview.
+// `world` is how many px of the world lie side by side, and `apart` stretches the places of the characters.
 const PICTURES = [
 	{ file: 'docs/cover.webp', format: 'webp', quality: 88, width: 1000, height: 417, pixels: 2, world: 2760, apart: 1.16, sign: 76, edge: 36 },
-	{ file: '.github/social-preview.png', format: 'png', width: 1280, height: 640, pixels: 1, world: 2370, apart: 1, sign: 100, edge: 56 },
 ];
 const LINE = 'Vector characters for Godot 4 and the web';
 

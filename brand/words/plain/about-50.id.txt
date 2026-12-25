@@ -1,0 +1,1 @@
+Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Gratis dan open source. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Kamu cukup mengubah yang ingin dibuat berbeda.

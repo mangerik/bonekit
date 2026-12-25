@@ -1,0 +1,9 @@
+Bonekit is a tool that turns a drawing into a 2D character that moves. It reads an SVG and one text file with the joints, and makes one character file of them that plays in Godot 4 and in web pages. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. You change only what should look different. Two legs, four legs, or a skeleton of your own, also without legs.
+
+In the Bonekit editor you pull joints, poses and timing with the mouse. The text file changes only where you touched it. Say what should change, or begin with a sentence that fits. The AI agent on your computer does it in the Bonekit editor, and one press takes it back.
+
+For your own agent Bonekit keeps no keys and asks for no account. The chat in the editor starts the agent that is already on your computer, with your own account at its maker. Everything also works without an agent.
+
+Bonekit is free and open source, also for games you sell, and it needs no account. The code is open under MIT or Apache 2.0, at your choice. The example characters have a licence of their own, CC BY 4.0. No agent of your own? Bonekit AI is one inside the editor, with an account and credits.
+
+It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. Windows and Macs with Intel chips are not out yet: their installers are built, and each comes out when somebody has tried it on such a computer.

@@ -1,0 +1,1189 @@
+{
+	"name": "Bonekit",
+	"about": "Everything that an agent or a person needs to speak about Bonekit in public. Read FOR-AGENTS.md first.",
+	"date": "2026-12-25",
+	"new_sentences_wait_for_approval": false,
+	"names": {
+		"product": "Bonekit",
+		"paid_agent": "Bonekit AI",
+		"command": "bonekit",
+		"never": [
+			"BoneKit",
+			"Bone Kit",
+			"BONEKIT",
+			"Bone-kit"
+		]
+	},
+	"addresses": [
+		{
+			"what": "The site",
+			"en": "https://bonekit.com/",
+			"id": "https://bonekit.com/id/"
+		},
+		{
+			"what": "The files",
+			"en": "https://bonekit.com/#get",
+			"id": "https://bonekit.com/id/#get"
+		},
+		{
+			"what": "Prices",
+			"en": "https://bonekit.com/pricing/",
+			"id": "https://bonekit.com/id/pricing/"
+		},
+		{
+			"what": "What is out and what is not",
+			"en": "https://bonekit.com/releases/",
+			"id": "https://bonekit.com/id/releases/"
+		},
+		{
+			"what": "Where it is heading",
+			"en": "https://bonekit.com/roadmap/",
+			"id": "https://bonekit.com/id/roadmap/"
+		},
+		{
+			"what": "The code",
+			"en": "https://github.com/mangerik/bonekit",
+			"id": "https://github.com/mangerik/bonekit"
+		},
+		{
+			"what": "The account for Bonekit AI",
+			"en": "https://account.bonekit.com",
+			"id": "https://account.bonekit.com"
+		},
+		{
+			"what": "To write to us",
+			"en": "https://bonekit.com/contact/",
+			"id": "https://bonekit.com/id/contact/"
+		}
+	],
+	"rules": [
+		{
+			"rule": "not-out",
+			"kind": "only with",
+			"en": "Windows, and Macs with Intel chips, are not out yet. Whoever names them says so in the same text, without a promise and without a date.",
+			"id": "Windows dan Mac dengan chip Intel belum keluar. Siapa pun yang menyebutnya mengatakan itu di teks yang sama, tanpa janji dan tanpa tanggal.",
+			"source": "https://bonekit.com/releases/",
+			"find": "\\b(windows|intel)\\b",
+			"unless": "not out yet|nobody has tried|belum keluar|belum ada yang mencoba|intel (or|atau) amd"
+		},
+		{
+			"rule": "ideas",
+			"kind": "never",
+			"en": "Pixel art, Unity, other engines, sprite sheets, layouts for apps and states of your own are ideas or are not planned. They are never promised and never listed among what Bonekit can do.",
+			"id": "Pixel art, Unity, engine lain, sprite sheet, tata letak aplikasi, dan state buatan sendiri masih ide atau tidak direncanakan. Jangan pernah dijanjikan dan jangan masuk daftar kemampuan Bonekit.",
+			"source": "https://bonekit.com/roadmap/",
+			"find": "pixel.?art|unity|unreal|sprite.?sheets?|state machine|gamemaker|\\bgif export",
+			"unless": "being considered|not decided|only an idea|nothing of it is built|not planned|masih dipikirkan|belum diputuskan|belum ada yang dibangun|tidak direncanakan"
+		},
+		{
+			"rule": "pixel-look",
+			"kind": "only with",
+			"en": "“Pixel look” may be said, as an idea that nobody has decided on. “Pixel art support” may not.",
+			"id": "“Pixel look” boleh disebut, sebagai ide yang belum diputuskan. “Dukungan pixel art” tidak boleh.",
+			"source": "https://bonekit.com/roadmap/",
+			"find": "pixel.?look|tampilan piksel",
+			"unless": "being considered|not decided|idea|masih dipikirkan|belum diputuskan|ide"
+		},
+		{
+			"rule": "no-trial",
+			"kind": "never",
+			"en": "There is no free trial. Bonekit is free, and Bonekit AI is paid from the first credit.",
+			"id": "Tidak ada uji coba gratis. Bonekit gratis, dan Bonekit AI berbayar sejak kredit pertama.",
+			"source": "https://bonekit.com/pricing/",
+			"find": "free trial|try (it )?(for )?free|trial (credits?|period)|uji coba gratis|coba gratis|kredit gratis|free credits?"
+		},
+		{
+			"rule": "prices",
+			"kind": "only with",
+			"en": "Only the prices on the pricing page: US$9 and US$19 every 30 days, US$5 and US$10 once. No sale, no “from only”, no price in another currency.",
+			"id": "Hanya harga di halaman harga: US$9 dan US$19 setiap 30 hari, US$5 dan US$10 sekali bayar. Tanpa diskon, tanpa “cuma”, tanpa mata uang lain.",
+			"source": "https://bonekit.com/pricing/",
+			"find": "(US)?\\$ ?(?!(?:5|9|10|19)\\b(?![.,]\\d))\\d[\\d.,]*|\\b(Rp|IDR|€|£) ?\\d|\\d ?% (off|discount)|\\bdiskon\\b"
+		},
+		{
+			"rule": "no-dates",
+			"kind": "never",
+			"en": "No date and no “soon” for anything that is not out.",
+			"id": "Tanpa tanggal dan tanpa “segera” untuk apa pun yang belum keluar.",
+			"source": "https://bonekit.com/roadmap/",
+			"find": "coming (very )?soon|available soon|out soon|launching (in|next)|next (week|month|year)|segera hadir|segera rilis|(minggu|bulan|tahun) depan"
+		},
+		{
+			"rule": "credit",
+			"kind": "only with",
+			"en": "Whatever shows or names Oren, Kirana, Gupala, Jalak or Naga carries the credit “Bonekit example characters by mangerik, CC BY 4.0”. Gupala is the stone guardian: a picture of him has his name in its words.",
+			"id": "Apa pun yang menampilkan atau menyebut Oren, Kirana, Gupala, Jalak, atau Naga membawa kredit “Bonekit example characters by mangerik, CC BY 4.0”. Gupala adalah penjaga dari batu: gambar yang menampilkannya menyebut namanya.",
+			"source": "characters/LICENSE.md in the repository",
+			"find": "\\b(oren|kirana|gupala|jalak|naga)\\b",
+			"unless": "example characters by mangerik"
+		},
+		{
+			"rule": "characters",
+			"kind": "only with",
+			"en": "Only the grey cat, Oren, Kirana, Gupala, Jalak and Naga. No other character, not even one that is seen elsewhere on the site.",
+			"id": "Hanya kucing abu-abu, Oren, Kirana, Gupala, Jalak, dan Naga. Tidak ada karakter lain, juga yang terlihat di tempat lain di situs.",
+			"source": "characters/LICENSE.md in the repository"
+		},
+		{
+			"rule": "cat",
+			"kind": "only with",
+			"en": "The grey cat in the red jacket is the mascot of Bonekit. It is not one of the example characters and has no open licence.",
+			"id": "Kucing abu-abu berjaket merah adalah maskot Bonekit. Ia bukan karakter contoh dan tidak punya lisensi terbuka.",
+			"source": "https://bonekit.com/pricing/"
+		},
+		{
+			"rule": "logo-rights",
+			"kind": "never",
+			"en": "The name and the logo are not under the open licences. What others may do with them stands in TRADEMARK.md, and it is said in those words.",
+			"id": "Nama dan logonya tidak termasuk lisensi terbuka. Apa yang boleh dilakukan orang lain tertulis di TRADEMARK.md, dan dikatakan dengan kata-kata itu.",
+			"source": "TRADEMARK.md in the repository",
+			"find": "(logo|name|brand)s? (is|are) (free|open source)|logo(nya)? (gratis|open source)"
+		},
+		{
+			"rule": "other-marks",
+			"kind": "never",
+			"en": "The logos of Claude Code, Codex, OpenCode, Godot and others are never put into a picture of Bonekit, and none of them is called a partner. Their names may stand in a sentence that is true.",
+			"id": "Logo Claude Code, Codex, OpenCode, Godot, dan lainnya tidak pernah dimasukkan ke gambar Bonekit, dan tidak satu pun disebut mitra. Namanya boleh ada di kalimat yang benar.",
+			"source": "https://bonekit.com/",
+			"find": "(partner(ed|ship)?|collaboration|official(ly)?|endorsed|bermitra|kerja sama|resmi)[^.]{0,40}(claude|anthropic|codex|openai|opencode|deepseek|godot)|(claude|anthropic|codex|openai|opencode|deepseek|godot)[^.]{0,30}(partner|official|endorse|mitra|resmi)"
+		},
+		{
+			"rule": "agents",
+			"kind": "only with",
+			"en": "Tried in the chat: Claude Code, OpenCode and Codex. Never “works with every agent”, and never that a subscription may be used for it.",
+			"id": "Sudah dicoba di obrolan: Claude Code, OpenCode, dan Codex. Jangan pernah “jalan dengan semua agent”, dan jangan pernah bilang langganannya boleh dipakai untuk itu.",
+			"source": "https://bonekit.com/",
+			"find": "(any|every|all) (ai )?agents?\\b|semua agent|agent apa (saja|pun)"
+		},
+		{
+			"rule": "numbers",
+			"kind": "only with",
+			"en": "A number stands beside how it was measured, in the same text.",
+			"id": "Angka berdiri di samping cara mengukurnya, di teks yang sama.",
+			"source": "https://bonekit.com/features/",
+			"find": "\\b\\d+ ?(fps|ms)\\b|\\b\\d+ frames? per",
+			"unless": "M2 Pro|Galaxy S23"
+		},
+		{
+			"rule": "no-superlatives",
+			"kind": "never",
+			"en": "Never “the fastest”, “the first”, “the only”, “the best”, “better than”, and never how many people use it. Nothing proves them.",
+			"id": "Jangan pernah “tercepat”, “pertama”, “satu-satunya”, “terbaik”, “lebih baik dari”, dan jangan pernah berapa orang yang memakainya. Tidak ada buktinya.",
+			"source": "nothing in the sources proves them",
+			"find": "\\bthe (fastest|only|best|easiest|first) (tool|way|editor|app|engine|open|2d|ai)|better than|faster than|\\b(tercepat|satu-satunya|terbaik|termudah)\\b|lebih (baik|cepat) (dari|daripada)|thousands of|ribuan (orang|pengguna)"
+		},
+		{
+			"rule": "no-hype",
+			"kind": "never",
+			"en": "None of these words: revolutionary, game changer, next level, unleash, effortless, seamless, magic, “the future of”.",
+			"id": "Jangan pakai kata-kata ini: revolusioner, solusi, memudahkan Anda, dahsyat, keren abis, seamless, ajaib, “masa depan”.",
+			"source": "the voice of the site",
+			"find": "revolutionary|game.?chang|next.level|unleash|effortless|seamless|\\bmagic(al)?\\b|the future of|supercharge|revolusioner|\\bsolusi\\b|memudahkan anda|dahsyat|keren abis|\\bajaib\\b|masa depan"
+		},
+		{
+			"rule": "name",
+			"kind": "only with",
+			"en": "Bonekit, one word, capital B.",
+			"id": "Bonekit, satu kata, B besar.",
+			"source": "README.md in the repository",
+			"find": "cs:BoneKit|Bone Kit|Bone-[Kk]it|BONEKIT|\\bbonekit [a-z]+ (is|adalah)"
+		},
+		{
+			"rule": "private",
+			"kind": "never",
+			"en": "Nothing about costs, margins, suppliers, visitors or talks inside the project.",
+			"id": "Tidak ada soal biaya, margin, pemasok, jumlah pengunjung, atau percakapan di dalam proyek.",
+			"source": "none of it is public",
+			"find": "\\b(margin|supplier|pemasok|profit|our costs?|biaya kami)\\b"
+		},
+		{
+			"rule": "ai-label",
+			"kind": "only with",
+			"en": "The film has music and sounds that were made with an AI tool. Where a network asks whether AI made a part of it, the answer is yes.",
+			"id": "Musik dan bunyi di film dibuat dengan alat AI. Kalau sebuah jejaring bertanya apakah ada bagian yang dibuat AI, jawabannya ya.",
+			"source": "the maker of the film"
+		}
+	],
+	"words": {
+		"one_line": {
+			"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages.",
+			"id": "Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web.",
+			"source": "https://bonekit.com/"
+		},
+		"taglines": [
+			{
+				"en": "Turn a drawing into a character that plays.",
+				"id": "Ubah gambar menjadi karakter siap main.",
+				"source": "https://bonekit.com/"
+			},
+			{
+				"en": "One line in, a character out.",
+				"id": "Satu baris masuk, satu karakter keluar.",
+				"source": "https://bonekit.com/"
+			},
+			{
+				"en": "From the drawing to the game, in one place.",
+				"id": "Dari gambar sampai ke game, di satu tempat.",
+				"source": "https://bonekit.com/"
+			},
+			{
+				"en": "Bring your own agent.",
+				"id": "Pakai agent milikmu.",
+				"source": "https://bonekit.com/"
+			},
+			{
+				"en": "2D character animation, built for AI agents.",
+				"id": "Animasi karakter 2D, dibuat untuk agent AI.",
+				"source": "the header on X"
+			}
+		],
+		"descriptions": {
+			"about-50": {
+				"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Free and open source. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. You change only what should look different.",
+				"id": "Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Gratis dan open source. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Kamu cukup mengubah yang ingin dibuat berbeda.",
+				"sentences": [
+					{
+						"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Free and open source.",
+						"id": "Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Gratis dan open source.",
+						"source": "https://bonekit.com/"
+					},
+					{
+						"en": "Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. You change only what should look different.",
+						"id": "Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Kamu cukup mengubah yang ingin dibuat berbeda.",
+						"source": "https://bonekit.com/"
+					}
+				]
+			},
+			"about-100": {
+				"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Free and open source.\n\nA Bonekit character is two text files, `drawing.svg` and `character.toml`. One command makes one character file of them, and the editor shows and changes every move without Godot. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. You change only what should look different.\n\nThe chat in the editor starts the agent that is already on your computer, with your own account at its maker. Everything also works without an agent.",
+				"id": "Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Gratis dan open source.\n\nSatu karakter Bonekit adalah dua file teks: `drawing.svg` dan `character.toml`. Satu perintah menjadikannya satu file karakter. Di editor, setiap gerakannya bisa dilihat dan diubah tanpa Godot. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Kamu cukup mengubah yang ingin dibuat berbeda.\n\nObrolan di editor menjalankan agent yang sudah ada di komputermu, dengan akunmu sendiri di pembuatnya. Tanpa agent pun semuanya tetap jalan.",
+				"sentences": [
+					{
+						"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Free and open source.",
+						"id": "Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Gratis dan open source.",
+						"source": "https://bonekit.com/"
+					},
+					{
+						"en": "A Bonekit character is two text files, `drawing.svg` and `character.toml`. One command makes one character file of them, and the editor shows and changes every move without Godot.",
+						"id": "Satu karakter Bonekit adalah dua file teks: `drawing.svg` dan `character.toml`. Satu perintah menjadikannya satu file karakter. Di editor, setiap gerakannya bisa dilihat dan diubah tanpa Godot.",
+						"source": "https://bonekit.com/"
+					},
+					{
+						"en": "Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. You change only what should look different.",
+						"id": "Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Kamu cukup mengubah yang ingin dibuat berbeda.",
+						"source": "https://bonekit.com/"
+					},
+					{
+						"en": "The chat in the editor starts the agent that is already on your computer, with your own account at its maker. Everything also works without an agent.",
+						"id": "Obrolan di editor menjalankan agent yang sudah ada di komputermu, dengan akunmu sendiri di pembuatnya. Tanpa agent pun semuanya tetap jalan.",
+						"source": "https://bonekit.com/"
+					}
+				]
+			},
+			"about-250": {
+				"en": "Bonekit is a tool that turns a drawing into a 2D character that moves. It reads an SVG and one text file with the joints, and makes one character file of them that plays in Godot 4 and in web pages. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. You change only what should look different. Two legs, four legs, or a skeleton of your own, also without legs.\n\nIn the Bonekit editor you pull joints, poses and timing with the mouse. The text file changes only where you touched it. Say what should change, or begin with a sentence that fits. The AI agent on your computer does it in the Bonekit editor, and one press takes it back.\n\nFor your own agent Bonekit keeps no keys and asks for no account. The chat in the editor starts the agent that is already on your computer, with your own account at its maker. Everything also works without an agent.\n\nBonekit is free and open source, also for games you sell, and it needs no account. The code is open under MIT or Apache 2.0, at your choice. The example characters have a licence of their own, CC BY 4.0. No agent of your own? Bonekit AI is one inside the editor, with an account and credits.\n\nIt is out for Macs with Apple silicon and for Linux, together with the addon for Godot. Windows and Macs with Intel chips are not out yet: their installers are built, and each comes out when somebody has tried it on such a computer.",
+				"id": "Bonekit adalah alat yang mengubah gambar jadi karakter 2D yang bergerak. Ia membaca satu SVG dan satu file teks berisi sendinya, lalu menjadikannya satu file karakter yang main di Godot 4 dan di halaman web. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Kamu cukup mengubah yang ingin dibuat berbeda. Dua kaki, empat kaki, atau kerangka buatanmu sendiri, juga yang tanpa kaki.\n\nDi editor Bonekit, sendi, pose, dan waktunya digeser dengan mouse. File teksnya hanya berubah di bagian yang kamu sentuh. Bilang apa yang harus diubah, atau mulai dari kalimat yang cocok. Agent AI di komputermu mengerjakannya di editor Bonekit, dan satu tekan membatalkannya.\n\nUntuk agent milikmu, Bonekit tidak menyimpan kunci dan tidak meminta akun. Obrolan di editor menjalankan agent yang sudah ada di komputermu, dengan akunmu sendiri di pembuatnya. Tanpa agent pun semuanya tetap jalan.\n\nBonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun. Kodenya terbuka dengan lisensi MIT atau Apache 2.0, pilih salah satu. Karakter contohnya punya lisensi sendiri, CC BY 4.0. Belum punya agent? Bonekit AI adalah agent di dalam editor, dengan akun dan kredit.\n\nYang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. Windows dan Mac dengan chip Intel belum keluar: pemasangnya sudah dibuat, dan masing-masing keluar sesudah ada orang yang mencobanya di komputer seperti itu.",
+				"sentences": [
+					{
+						"en": "Bonekit is a tool that turns a drawing into a 2D character that moves. It reads an SVG and one text file with the joints, and makes one character file of them that plays in Godot 4 and in web pages.",
+						"id": "Bonekit adalah alat yang mengubah gambar jadi karakter 2D yang bergerak. Ia membaca satu SVG dan satu file teks berisi sendinya, lalu menjadikannya satu file karakter yang main di Godot 4 dan di halaman web.",
+						"source": "https://bonekit.com/"
+					},
+					{
+						"en": "Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. You change only what should look different.",
+						"id": "Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Kamu cukup mengubah yang ingin dibuat berbeda.",
+						"source": "https://bonekit.com/"
+					},
+					{
+						"en": "Two legs, four legs, or a skeleton of your own, also without legs.",
+						"id": "Dua kaki, empat kaki, atau kerangka buatanmu sendiri, juga yang tanpa kaki.",
+						"source": "https://bonekit.com/"
+					},
+					{
+						"en": "In the Bonekit editor you pull joints, poses and timing with the mouse. The text file changes only where you touched it.",
+						"id": "Di editor Bonekit, sendi, pose, dan waktunya digeser dengan mouse. File teksnya hanya berubah di bagian yang kamu sentuh.",
+						"source": "https://bonekit.com/"
+					},
+					{
+						"en": "Say what should change, or begin with a sentence that fits. The AI agent on your computer does it in the Bonekit editor, and one press takes it back.",
+						"id": "Bilang apa yang harus diubah, atau mulai dari kalimat yang cocok. Agent AI di komputermu mengerjakannya di editor Bonekit, dan satu tekan membatalkannya.",
+						"source": "https://bonekit.com/"
+					},
+					{
+						"en": "For your own agent Bonekit keeps no keys and asks for no account. The chat in the editor starts the agent that is already on your computer, with your own account at its maker. Everything also works without an agent.",
+						"id": "Untuk agent milikmu, Bonekit tidak menyimpan kunci dan tidak meminta akun. Obrolan di editor menjalankan agent yang sudah ada di komputermu, dengan akunmu sendiri di pembuatnya. Tanpa agent pun semuanya tetap jalan.",
+						"source": "https://bonekit.com/"
+					},
+					{
+						"en": "Bonekit is free and open source, also for games you sell, and it needs no account.",
+						"id": "Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun.",
+						"source": "the email to the waiting list, sent when Bonekit opened"
+					},
+					{
+						"en": "The code is open under MIT or Apache 2.0, at your choice. The example characters have a licence of their own, CC BY 4.0.",
+						"id": "Kodenya terbuka dengan lisensi MIT atau Apache 2.0, pilih salah satu. Karakter contohnya punya lisensi sendiri, CC BY 4.0.",
+						"source": "https://bonekit.com/"
+					},
+					{
+						"en": "No agent of your own? Bonekit AI is one inside the editor, with an account and credits.",
+						"id": "Belum punya agent? Bonekit AI adalah agent di dalam editor, dengan akun dan kredit.",
+						"source": "https://bonekit.com/"
+					},
+					{
+						"en": "It is out for Macs with Apple silicon and for Linux, together with the addon for Godot.",
+						"id": "Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot.",
+						"source": "the email to the waiting list says the same of \"the files\""
+					},
+					{
+						"en": "Windows and Macs with Intel chips are not out yet: their installers are built, and each comes out when somebody has tried it on such a computer.",
+						"id": "Windows dan Mac dengan chip Intel belum keluar: pemasangnya sudah dibuat, dan masing-masing keluar sesudah ada orang yang mencobanya di komputer seperti itu.",
+						"source": "the email to the waiting list, sent when Bonekit opened"
+					}
+				]
+			},
+			"press": {
+				"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. Bonekit is free and open source, also for games you sell, and it needs no account. The first release is out. It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. Windows and Macs with Intel chips are not out yet: their installers are built, and each comes out when somebody has tried it on such a computer. Bonekit is made by mangerik.",
+				"id": "Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun. Rilis pertama sudah keluar. Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. Windows dan Mac dengan chip Intel belum keluar: pemasangnya sudah dibuat, dan masing-masing keluar sesudah ada orang yang mencobanya di komputer seperti itu. Bonekit dibuat oleh mangerik.",
+				"sentences": [
+					{
+						"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does.",
+						"id": "Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu.",
+						"source": "https://bonekit.com/"
+					},
+					{
+						"en": "Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up.",
+						"id": "Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun.",
+						"source": "https://bonekit.com/"
+					},
+					{
+						"en": "Bonekit is free and open source, also for games you sell, and it needs no account.",
+						"id": "Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun.",
+						"source": "the email to the waiting list, sent when Bonekit opened"
+					},
+					{
+						"en": "The first release is out.",
+						"id": "Rilis pertama sudah keluar.",
+						"source": "https://bonekit.com/releases/"
+					},
+					{
+						"en": "It is out for Macs with Apple silicon and for Linux, together with the addon for Godot.",
+						"id": "Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot.",
+						"source": "the email to the waiting list says the same of \"the files\""
+					},
+					{
+						"en": "Windows and Macs with Intel chips are not out yet: their installers are built, and each comes out when somebody has tried it on such a computer.",
+						"id": "Windows dan Mac dengan chip Intel belum keluar: pemasangnya sudah dibuat, dan masing-masing keluar sesudah ada orang yang mencobanya di komputer seperti itu.",
+						"source": "the email to the waiting list, sent when Bonekit opened"
+					},
+					{
+						"en": "Bonekit is made by mangerik.",
+						"id": "Bonekit dibuat oleh mangerik.",
+						"source": "the foot of every page of bonekit.com names mangerik"
+					}
+				]
+			}
+		},
+		"voice": [
+			{
+				"en": "Say what it does, in words that somebody who draws would use.",
+				"id": "Katakan apa yang dilakukannya, dengan kata-kata yang dipakai orang yang menggambar.",
+				"example": {
+					"en": "One line. Add a sketch for the look, or a film for a move, if you have one.",
+					"id": "Cukup satu baris. Kalau punya, tambahkan sketsa untuk rupanya, atau film untuk gerakannya.",
+					"source": "https://bonekit.com/"
+				}
+			},
+			{
+				"en": "A number always comes with how it was measured.",
+				"id": "Angka selalu disertai cara mengukurnya.",
+				"example": {
+					"en": "One character takes 8 to 57 ms. Mac with M2 Pro, the whole command, median of 20 runs; the template and four examples.",
+					"id": "Satu karakter butuh 8 sampai 57 ms. Mac dengan M2 Pro, seluruh perintahnya, median dari 20 kali jalan; templat dan empat contoh.",
+					"source": "https://bonekit.com/features/"
+				}
+			},
+			{
+				"en": "Say what does not work yet, before somebody finds out.",
+				"id": "Katakan apa yang belum jalan, sebelum orang menemukannya sendiri.",
+				"example": {
+					"en": "So far one phone was measured, a Samsung Galaxy S23, and that is a fast one. A mid-range Android phone and an iPhone are still missing.",
+					"id": "Baru satu HP yang diukur, Samsung Galaxy S23, dan itu HP kencang. HP Android kelas menengah dan iPhone belum.",
+					"source": "https://bonekit.com/roadmap/"
+				}
+			},
+			{
+				"en": "Do not promise what is not certain.",
+				"id": "Jangan menjanjikan yang belum pasti.",
+				"example": {
+					"en": "We cannot promise it. An AI makes mistakes. The result can be ugly, wrong or unfinished, also when the run has cost credits.",
+					"id": "Kami tidak bisa menjanjikannya. AI bisa salah. Hasilnya bisa jelek, keliru, atau belum selesai, juga kalau run itu sudah memakan kredit.",
+					"source": "https://bonekit.com/pricing/"
+				}
+			},
+			{
+				"en": "Speak to one person: “you”, and in Indonesian “kamu”.",
+				"id": "Bicara kepada satu orang: “kamu”, dan dalam bahasa Inggris “you”.",
+				"example": {
+					"en": "Free, with your own agent or without one. Take it, draw something, and tell us what is missing.",
+					"id": "Gratis, dengan agent milikmu atau tanpa agent. Ambil, gambar sesuatu, lalu ceritakan apa yang masih kurang.",
+					"source": "https://bonekit.com/"
+				}
+			},
+			{
+				"en": "Short sentences, no praise, no rows of emoji. At most two hashtags, better none.",
+				"id": "Kalimat pendek, tanpa memuji diri, tanpa deretan emoji. Paling banyak dua tagar, lebih baik tidak ada.",
+				"example": {
+					"en": "One line in, a character out.",
+					"id": "Satu baris masuk, satu karakter keluar.",
+					"source": "https://bonekit.com/"
+				}
+			}
+		]
+	},
+	"facts": [
+		{
+			"topic": "What it is",
+			"facts": [
+				{
+					"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does.",
+					"id": "Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu.",
+					"source": "https://bonekit.com/"
+				},
+				{
+					"en": "For the characters of 2D games made in Godot 4, and for mascots in web pages, apps and menus. A new game character can already walk, run, jump, attack, block, get hurt, fall and get up. You change only what should look different.",
+					"id": "Untuk karakter game 2D yang dibuat di Godot 4, dan untuk maskot di halaman web, aplikasi, dan menu. Karakter game baru sudah bisa jalan, lari, lompat, menyerang, menangkis, kena pukul, jatuh, dan bangun. Kamu cukup mengubah yang ingin dibuat berbeda.",
+					"source": "https://bonekit.com/"
+				},
+				{
+					"en": "A Bonekit character is two text files, `drawing.svg` and `character.toml`. One command makes one character file of them, and the editor shows and changes every move without Godot.",
+					"id": "Satu karakter Bonekit adalah dua file teks: `drawing.svg` dan `character.toml`. Satu perintah menjadikannya satu file karakter. Di editor, setiap gerakannya bisa dilihat dan diubah tanpa Godot.",
+					"source": "https://bonekit.com/"
+				},
+				{
+					"en": "Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. You change only what should look different.",
+					"id": "Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Kamu cukup mengubah yang ingin dibuat berbeda.",
+					"source": "https://bonekit.com/"
+				},
+				{
+					"en": "Two legs, four legs, or a skeleton of your own, also without legs.",
+					"id": "Dua kaki, empat kaki, atau kerangka buatanmu sendiri, juga yang tanpa kaki.",
+					"source": "https://bonekit.com/"
+				},
+				{
+					"en": "The addon for Godot 4.7 or newer.",
+					"id": "Addon untuk Godot 4.7 atau lebih baru.",
+					"source": "https://bonekit.com/releases/"
+				}
+			]
+		},
+		{
+			"topic": "With an agent, or without",
+			"facts": [
+				{
+					"en": "For your own agent Bonekit keeps no keys and asks for no account. The chat in the editor starts the agent that is already on your computer, with your own account at its maker. Everything also works without an agent.",
+					"id": "Untuk agent milikmu, Bonekit tidak menyimpan kunci dan tidak meminta akun. Obrolan di editor menjalankan agent yang sudah ada di komputermu, dengan akunmu sendiri di pembuatnya. Tanpa agent pun semuanya tetap jalan.",
+					"source": "https://bonekit.com/"
+				},
+				{
+					"en": "Tried so far: Claude Code, OpenCode and Codex.",
+					"id": "Yang sudah dicoba: Claude Code, OpenCode, dan Codex.",
+					"source": "https://bonekit.com/"
+				},
+				{
+					"en": "Others start the same way, but were not tried.",
+					"id": "Agent lain dijalankan dengan cara yang sama, tapi belum dicoba.",
+					"source": "https://bonekit.com/"
+				},
+				{
+					"en": "Agents of three makers made new characters from one sentence, with no person helping: Anthropic, OpenAI (Codex) and DeepSeek. One run for each sentence and model: it shows that it works, not how often.",
+					"id": "Agent dari tiga pembuat menghasilkan karakter baru dari satu kalimat, tanpa bantuan orang: Anthropic, OpenAI (Codex), dan DeepSeek. Sekali jalan untuk setiap kalimat dan model: ini menunjukkan bahwa bisa, bukan seberapa sering.",
+					"source": "https://bonekit.com/"
+				},
+				{
+					"en": "No. Everything in Bonekit works without an agent: draw in Inkscape or Figma, mark the joints, done. The agent is a choice.",
+					"id": "Tidak. Semua di Bonekit jalan tanpa agent: gambar di Inkscape atau Figma, tandai sendinya, selesai. Agent itu pilihan.",
+					"source": "https://bonekit.com/"
+				}
+			]
+		},
+		{
+			"topic": "What is free",
+			"facts": [
+				{
+					"en": "Bonekit is free and open source, also for games you sell, and it needs no account.",
+					"id": "Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun.",
+					"source": "the email to the waiting list, sent when Bonekit opened"
+				},
+				{
+					"en": "The editor, the program for the command line, and the players for Godot and web pages.",
+					"id": "Editornya, program baris perintahnya, serta pemutar untuk Godot dan halaman web.",
+					"source": "https://bonekit.com/pricing/"
+				},
+				{
+					"en": "The chat in the editor with an agent of your own, such as Claude Code, OpenCode or Codex. What that costs is between you and its maker.",
+					"id": "Obrolan di editor dengan agent milikmu sendiri, misalnya Claude Code, OpenCode, atau Codex. Biayanya urusan kamu dengan pembuatnya.",
+					"source": "https://bonekit.com/pricing/"
+				},
+				{
+					"en": "Games and pages that you sell.",
+					"id": "Game dan halaman yang kamu jual.",
+					"source": "https://bonekit.com/pricing/"
+				},
+				{
+					"en": "No account and no fee. It stays free.",
+					"id": "Tanpa akun dan tanpa biaya. Tetap gratis.",
+					"source": "https://bonekit.com/pricing/"
+				}
+			]
+		},
+		{
+			"topic": "What is paid",
+			"facts": [
+				{
+					"en": "Only Bonekit AI costs money, and you need it for nothing else.",
+					"id": "Yang berbayar hanya Bonekit AI, dan untuk yang lain kamu tidak membutuhkannya.",
+					"source": "https://bonekit.com/pricing/"
+				},
+				{
+					"en": "An AI agent inside the editor, for people who have none of their own. You pay with credits, and one credit costs one US cent.",
+					"id": "Agent AI di dalam editor, untuk orang yang belum punya agent sendiri. Kamu membayar dengan kredit, dan satu kredit harganya satu sen dolar AS.",
+					"source": "https://bonekit.com/pricing/"
+				},
+				{
+					"en": "Renews by itself until you cancel.",
+					"id": "Diperpanjang sendiri sampai kamu membatalkannya.",
+					"source": "https://bonekit.com/pricing/"
+				},
+				{
+					"en": "Can be bought only while a plan runs.",
+					"id": "Hanya bisa dibeli selama paketmu berjalan.",
+					"source": "https://bonekit.com/pricing/"
+				},
+				{
+					"en": "In credits, by our estimates of today. Before each run the editor shows about how much it will cost, and a cap. A run never costs more than its cap.",
+					"id": "Dalam kredit, menurut perkiraan kami hari ini. Sebelum setiap run, editor menampilkan perkiraan biayanya dan batasnya. Biaya sebuah run tidak pernah melebihi batas itu.",
+					"source": "https://bonekit.com/pricing/"
+				},
+				{
+					"en": "You sign in with your email address and pay at Whop, a company for payments. You have to be 18 or older. If your country charges tax, it may be added when you pay.",
+					"id": "Kamu masuk dengan alamat email dan membayar di Whop, sebuah perusahaan pembayaran. Umurmu harus 18 tahun atau lebih. Kalau negaramu mengenakan pajak, pajaknya bisa ditambahkan saat kamu membayar.",
+					"source": "https://bonekit.com/pricing/"
+				},
+				{
+					"en": "Yes, for credits that you have not used, if you ask within 14 days after the payment.",
+					"id": "Bisa, untuk kredit yang belum kamu pakai, kalau kamu memintanya dalam 14 hari sesudah membayar.",
+					"source": "https://bonekit.com/pricing/"
+				},
+				{
+					"en": "Credits of a plan last two months, but only while the plan runs. Extra credits last twelve months, with a plan or without.",
+					"id": "Kredit paket dua bulan, tetapi hanya selama paketnya berjalan. Kredit tambahan dua belas bulan, dengan atau tanpa paket.",
+					"source": "https://bonekit.com/pricing/"
+				},
+				{
+					"en": "Through our server to the company that runs the model you chose. We do not store them.",
+					"id": "Lewat server kami ke perusahaan yang menjalankan model pilihanmu. Kami tidak menyimpannya.",
+					"source": "https://bonekit.com/pricing/"
+				}
+			]
+		},
+		{
+			"topic": "Out, and not out yet",
+			"facts": [
+				{
+					"en": "The first release is out.",
+					"id": "Rilis pertama sudah keluar.",
+					"source": "https://bonekit.com/releases/"
+				},
+				{
+					"en": "It is out for Macs with Apple silicon and for Linux, together with the addon for Godot.",
+					"id": "Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot.",
+					"source": "the email to the waiting list says the same of \"the files\""
+				},
+				{
+					"en": "Windows and Macs with Intel chips are not out yet: their installers are built, and each comes out when somebody has tried it on such a computer.",
+					"id": "Windows dan Mac dengan chip Intel belum keluar: pemasangnya sudah dibuat, dan masing-masing keluar sesudah ada orang yang mencobanya di komputer seperti itu.",
+					"source": "the email to the waiting list, sent when Bonekit opened"
+				}
+			]
+		},
+		{
+			"topic": "Licences",
+			"facts": [
+				{
+					"en": "The code is open under MIT or Apache 2.0, at your choice. The example characters have a licence of their own, CC BY 4.0.",
+					"id": "Kodenya terbuka dengan lisensi MIT atau Apache 2.0, pilih salah satu. Karakter contohnya punya lisensi sendiri, CC BY 4.0.",
+					"source": "https://bonekit.com/"
+				},
+				{
+					"en": "Oren, Kirana, Gupala, Jalak and Naga may be used under CC BY 4.0, also in games you sell, with the credit “Bonekit example characters by mangerik”.",
+					"id": "Oren, Kirana, Gupala, Jalak, dan Naga boleh dipakai dengan lisensi CC BY 4.0, juga di game yang dijual, dengan kredit “Bonekit example characters by mangerik”.",
+					"source": "https://bonekit.com/"
+				},
+				{
+					"en": "Characters you make are yours.",
+					"id": "Karakter buatanmu tetap milikmu.",
+					"source": "https://bonekit.com/"
+				},
+				{
+					"en": "None of these licences gives a right to the name Bonekit or to its logo. Both stay with mangerik, the holder of the copyright.",
+					"id": "Tidak satu pun dari lisensi itu memberi hak atas nama Bonekit atau logonya. Keduanya tetap milik mangerik, pemegang hak ciptanya.",
+					"source": "TRADEMARK.md in the repository"
+				},
+				{
+					"en": "Set in Geist, under the SIL Open Font License.",
+					"id": "Hurufnya Geist, dengan SIL Open Font License.",
+					"source": "https://bonekit.com/"
+				}
+			]
+		},
+		{
+			"topic": "Numbers, each with how it was measured",
+			"facts": [
+				{
+					"en": "One character takes 8 to 57 ms. Mac with M2 Pro, the whole command, median of 20 runs; the template and four examples.",
+					"id": "Satu karakter butuh 8 sampai 57 ms. Mac dengan M2 Pro, seluruh perintahnya, median dari 20 kali jalan; templat dan empat contoh.",
+					"source": "https://bonekit.com/features/"
+				},
+				{
+					"en": "`bonekit look` paints every movement of a character on one sheet, without Godot, without a window and without a graphics card: in 115 to 306 ms for the six examples.",
+					"id": "`bonekit look` melukis semua gerakan karakter di satu lembar, tanpa Godot, tanpa jendela, dan tanpa kartu grafis: 115 sampai 306 ms untuk keenam contoh.",
+					"source": "https://bonekit.com/"
+				},
+				{
+					"en": "Mac with M2 Pro, median of five runs.",
+					"id": "Mac dengan M2 Pro, median dari lima kali jalan.",
+					"source": "https://bonekit.com/"
+				},
+				{
+					"en": "The player for web pages: 150 KB with gzip, without the characters.",
+					"id": "Pemutar untuk halaman web: 150 KB dengan gzip, tanpa karakternya.",
+					"source": "https://bonekit.com/releases/"
+				},
+				{
+					"en": "On a Mac with M2 Pro and the Compatibility renderer of Godot, where nothing else is said. The phone is a Samsung Galaxy S23, a fast one. Mid-range phones and iPhones were not measured.",
+					"id": "Di Mac dengan M2 Pro dan renderer Compatibility milik Godot, kecuali disebut lain. HP-nya Samsung Galaxy S23, HP kencang. HP kelas menengah dan iPhone belum diukur.",
+					"source": "https://bonekit.com/features/"
+				}
+			]
+		},
+		{
+			"topic": "Only ideas, never to be promised",
+			"facts": [
+				{
+					"en": "Ideas, not promises. Nobody has decided on any of them, and some may never come.",
+					"id": "Ini ide, bukan janji. Belum satu pun diputuskan, dan bisa saja ada yang tidak pernah dibuat.",
+					"source": "https://bonekit.com/roadmap/"
+				},
+				{
+					"en": "Where Bonekit is heading, in this order and without dates: this site does not guess when.",
+					"id": "Ke mana Bonekit menuju, menurut urutannya dan tanpa tanggal: situs ini tidak menebak kapan.",
+					"source": "https://bonekit.com/roadmap/"
+				}
+			]
+		}
+	],
+	"prices": {
+		"source": "https://bonekit.com/pricing/",
+		"currency": "US$",
+		"free": 0,
+		"plans": [
+			{
+				"name": "Small plan",
+				"nama": "Paket kecil",
+				"price": 9,
+				"days": 30,
+				"credits": 900
+			},
+			{
+				"name": "Large plan",
+				"nama": "Paket besar",
+				"price": 19,
+				"days": 30,
+				"credits": 1900
+			}
+		],
+		"extra": [
+			{
+				"price": 5,
+				"credits": 500
+			},
+			{
+				"price": 10,
+				"credits": 1000
+			}
+		],
+		"estimates": [
+			{
+				"model": "DeepSeek V4.1 Flash",
+				"new_character": [
+					130,
+					250
+				],
+				"cap": 250,
+				"change": [
+					5,
+					20
+				],
+				"change_cap": 30
+			},
+			{
+				"model": "Claude Opus 5.5",
+				"new_character": [
+					450,
+					700
+				],
+				"cap": 700,
+				"change": [
+					45,
+					180
+				],
+				"change_cap": 200
+			}
+		]
+	},
+	"systems": [
+		{
+			"system": "macOS, Apple chips",
+			"out": true,
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.3/bonekit-editor-macos-arm64.dmg",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.3/bonekit-macos-arm64.tar.gz"
+		},
+		{
+			"system": "Linux, Intel or AMD",
+			"out": true,
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.3/bonekit-editor-linux-x64.tar.gz",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.3/bonekit-linux-x64.tar.gz"
+		},
+		{
+			"system": "macOS, Intel chips",
+			"out": false
+		},
+		{
+			"system": "Windows",
+			"out": false
+		}
+	],
+	"brand": {
+		"colours": [
+			{
+				"name": "Hitam: dasar setiap gambar",
+				"hex": "#000000",
+				"en": "Black: the ground of every picture",
+				"id": "Hitam: dasar setiap gambar"
+			},
+			{
+				"name": "Putih: logo dan tulisan",
+				"hex": "#FFFFFF",
+				"en": "White: the mark and the words",
+				"id": "Putih: logo dan tulisan"
+			},
+			{
+				"name": "Oranye: satu-satunya aksen, dipakai seperlunya",
+				"hex": "#C5411F",
+				"en": "Orange: the one accent, used sparingly",
+				"id": "Oranye: satu-satunya aksen, dipakai seperlunya"
+			},
+			{
+				"name": "Abu-abu: baris tenang di bawah logo",
+				"hex": "#B8B8B8",
+				"en": "Grey: the quiet line under the mark",
+				"id": "Abu-abu: baris tenang di bawah logo"
+			},
+			{
+				"name": "Hampir hitam: halaman situs",
+				"hex": "#08090B",
+				"en": "Almost black: the pages of the site",
+				"id": "Hampir hitam: halaman situs"
+			},
+			{
+				"name": "Oranye muda: tulisan kecil di atas hitam, karena aksennya terlalu gelap untuk dibaca",
+				"hex": "#F27A54",
+				"en": "Light orange: small words on black, where the accent would be too dark to read",
+				"id": "Oranye muda: tulisan kecil di atas hitam, karena aksennya terlalu gelap untuk dibaca"
+			}
+		],
+		"logo_colours": {
+			"white": "#FFFFFF",
+			"black": "#000000",
+			"orange": "#C5411F"
+		},
+		"logo_box": {
+			"width": 486,
+			"height": 554,
+			"clear_space": "0.195 of its height",
+			"smallest_with_name": 20,
+			"smallest_alone": 16
+		},
+		"letters": "Geist; the name in weight 600, headings 500, text 400",
+		"what_others_may_do": "../TRADEMARK.md"
+	},
+	"assets": [
+		{
+			"file": "icons/app-icon-512.png",
+			"width": 512,
+			"height": 512,
+			"bytes": 9149,
+			"sha256": "6e86048ecb91d5c9",
+			"use": "Icon of the editor, in use"
+		},
+		{
+			"file": "icons/app-icon-windows.ico",
+			"bytes": 5361,
+			"sha256": "77dd347b468b4b26",
+			"use": "Icon of the editor for Windows"
+		},
+		{
+			"file": "icons/app-window-256.png",
+			"width": 256,
+			"height": 256,
+			"bytes": 5339,
+			"sha256": "d336f7ec89b9d39d",
+			"use": "Icon of the window of the editor, in use"
+		},
+		{
+			"file": "icons/home-screen-180.png",
+			"width": 180,
+			"height": 180,
+			"bytes": 1316,
+			"sha256": "45ebebd0f6133b1d",
+			"use": "Icon of bonekit.com on the home screen of a phone, in use"
+		},
+		{
+			"file": "icons/tab-icon.svg",
+			"width": 633,
+			"height": 633,
+			"bytes": 450,
+			"sha256": "82e2dfe0adddbb9f",
+			"use": "Icon in the tab of bonekit.com, in use"
+		},
+		{
+			"file": "logo-sheet.png",
+			"width": 2400,
+			"height": 1680,
+			"bytes": 94443,
+			"sha256": "b9e845b425dca91f",
+			"use": "Every form of the logo on one picture"
+		},
+		{
+			"file": "png/lockup-below-black-512.png",
+			"width": 458,
+			"height": 513,
+			"bytes": 12252,
+			"sha256": "c2490b0c007b23d5",
+			"use": "The mark with the name below it",
+			"colour": "black"
+		},
+		{
+			"file": "png/lockup-below-orange-512.png",
+			"width": 458,
+			"height": 513,
+			"bytes": 15651,
+			"sha256": "efcbe43b9f5f7d28",
+			"use": "The mark with the name below it",
+			"colour": "orange"
+		},
+		{
+			"file": "png/lockup-below-white-512.png",
+			"width": 458,
+			"height": 513,
+			"bytes": 12652,
+			"sha256": "4317caf3c699e185",
+			"use": "The mark with the name below it",
+			"colour": "white"
+		},
+		{
+			"file": "png/lockup-beside-black-512.png",
+			"width": 2180,
+			"height": 512,
+			"bytes": 36714,
+			"sha256": "61c12a9cf4b059ea",
+			"use": "The mark with the name beside it",
+			"colour": "black"
+		},
+		{
+			"file": "png/lockup-beside-orange-512.png",
+			"width": 2180,
+			"height": 512,
+			"bytes": 47348,
+			"sha256": "75407a2415076a6d",
+			"use": "The mark with the name beside it",
+			"colour": "orange"
+		},
+		{
+			"file": "png/lockup-beside-white-512.png",
+			"width": 2180,
+			"height": 512,
+			"bytes": 37297,
+			"sha256": "473b0175f8a64380",
+			"use": "The mark with the name beside it",
+			"colour": "white"
+		},
+		{
+			"file": "png/mark-black-512.png",
+			"width": 450,
+			"height": 513,
+			"bytes": 9724,
+			"sha256": "0253d1259334b77b",
+			"use": "The mark alone",
+			"colour": "black"
+		},
+		{
+			"file": "png/mark-orange-512.png",
+			"width": 450,
+			"height": 513,
+			"bytes": 12488,
+			"sha256": "536cb318a2af36a7",
+			"use": "The mark alone",
+			"colour": "orange"
+		},
+		{
+			"file": "png/mark-white-512.png",
+			"width": 450,
+			"height": 513,
+			"bytes": 9976,
+			"sha256": "8499f31d391e67e9",
+			"use": "The mark alone",
+			"colour": "white"
+		},
+		{
+			"file": "rules/clear-space.png",
+			"width": 960,
+			"height": 640,
+			"bytes": 13784,
+			"sha256": "ab53ca42263b77c5",
+			"use": "Leave room around it on every side, as wide as an arm of the K: about a fifth of its height."
+		},
+		{
+			"file": "rules/no-bone-alone.png",
+			"width": 960,
+			"height": 640,
+			"bytes": 6470,
+			"sha256": "2ce61253b7b0e86a",
+			"use": "Not the bone alone"
+		},
+		{
+			"file": "rules/no-busy-ground.png",
+			"width": 960,
+			"height": 640,
+			"bytes": 360674,
+			"sha256": "5f7683cd24091170",
+			"use": "Not on a busy picture"
+		},
+		{
+			"file": "rules/no-effects.png",
+			"width": 960,
+			"height": 640,
+			"bytes": 36712,
+			"sha256": "b478947f1b8c74a8",
+			"use": "No glow, shadow or gradient"
+		},
+		{
+			"file": "rules/no-other-arms.png",
+			"width": 960,
+			"height": 640,
+			"bytes": 11217,
+			"sha256": "83398276ee94b531",
+			"use": "No other arms"
+		},
+		{
+			"file": "rules/no-other-colours.png",
+			"width": 960,
+			"height": 640,
+			"bytes": 10263,
+			"sha256": "3c8cc0797592812c",
+			"use": "No other colours"
+		},
+		{
+			"file": "rules/no-other-letters.png",
+			"width": 960,
+			"height": 640,
+			"bytes": 13154,
+			"sha256": "09a2a75f4810016e",
+			"use": "The name in no other letters"
+		},
+		{
+			"file": "rules/no-stretch.png",
+			"width": 960,
+			"height": 640,
+			"bytes": 13141,
+			"sha256": "4cbc6df26fa5bc4f",
+			"use": "Not stretched"
+		},
+		{
+			"file": "rules/no-turn.png",
+			"width": 960,
+			"height": 640,
+			"bytes": 12479,
+			"sha256": "fb630182bae49ba1",
+			"use": "Not turned"
+		},
+		{
+			"file": "rules/no-weak-contrast.png",
+			"width": 960,
+			"height": 640,
+			"bytes": 9298,
+			"sha256": "f3314600e2eab720",
+			"use": "Not where it can hardly be seen"
+		},
+		{
+			"file": "rules/right.png",
+			"width": 960,
+			"height": 640,
+			"bytes": 15053,
+			"sha256": "bee05ed90c8787b8",
+			"use": "The logo as it should be"
+		},
+		{
+			"file": "rules/smallest.png",
+			"width": 960,
+			"height": 640,
+			"bytes": 12315,
+			"sha256": "0fb7ad43cf95312e",
+			"use": "With the name it is at least 20 pixels high, alone at least 16."
+		},
+		{
+			"file": "svg/lockup-below-black.svg",
+			"width": 495,
+			"height": 554,
+			"bytes": 3246,
+			"sha256": "45092c7e156fdea0",
+			"use": "The mark with the name below it",
+			"colour": "black"
+		},
+		{
+			"file": "svg/lockup-below-orange.svg",
+			"width": 495,
+			"height": 554,
+			"bytes": 3246,
+			"sha256": "3dd09b861c167b5d",
+			"use": "The mark with the name below it",
+			"colour": "orange"
+		},
+		{
+			"file": "svg/lockup-below-white.svg",
+			"width": 495,
+			"height": 554,
+			"bytes": 3246,
+			"sha256": "a82cf70a180b6b77",
+			"use": "The mark with the name below it",
+			"colour": "white"
+		},
+		{
+			"file": "svg/lockup-beside-black.svg",
+			"width": 2357,
+			"height": 554,
+			"bytes": 3459,
+			"sha256": "79221b3d7523529d",
+			"use": "The mark with the name beside it",
+			"colour": "black"
+		},
+		{
+			"file": "svg/lockup-beside-orange.svg",
+			"width": 2357,
+			"height": 554,
+			"bytes": 3459,
+			"sha256": "c46aced20d476430",
+			"use": "The mark with the name beside it",
+			"colour": "orange"
+		},
+		{
+			"file": "svg/lockup-beside-white.svg",
+			"width": 2357,
+			"height": 554,
+			"bytes": 3459,
+			"sha256": "a5f5021b3c4c43c3",
+			"use": "The mark with the name beside it",
+			"colour": "white"
+		},
+		{
+			"file": "svg/mark-black.svg",
+			"width": 486,
+			"height": 554,
+			"bytes": 466,
+			"sha256": "177359404ab1c9d4",
+			"use": "The mark alone",
+			"colour": "black"
+		},
+		{
+			"file": "svg/mark-orange.svg",
+			"width": 486,
+			"height": 554,
+			"bytes": 466,
+			"sha256": "c65646de814753b8",
+			"use": "The mark alone",
+			"colour": "orange"
+		},
+		{
+			"file": "svg/mark-white.svg",
+			"width": 486,
+			"height": 554,
+			"bytes": 466,
+			"sha256": "070498a6ec6a7761",
+			"use": "The mark alone",
+			"colour": "white"
+		},
+		{
+			"file": "svg/square-black-on-white.svg",
+			"width": 1024,
+			"height": 1024,
+			"bytes": 462,
+			"sha256": "6c625c7fa98a5146",
+			"use": "The mark on a square ground",
+			"colour": "black-on-white"
+		},
+		{
+			"file": "svg/square-orange-on-black.svg",
+			"width": 1024,
+			"height": 1024,
+			"bytes": 462,
+			"sha256": "11de7abaa14befb4",
+			"use": "The mark on a square ground",
+			"colour": "orange-on-black"
+		},
+		{
+			"file": "svg/square-orange-on-white.svg",
+			"width": 1024,
+			"height": 1024,
+			"bytes": 462,
+			"sha256": "dd0771cf1cd3cd17",
+			"use": "The mark on a square ground",
+			"colour": "orange-on-white"
+		},
+		{
+			"file": "svg/square-white-on-black.svg",
+			"width": 1024,
+			"height": 1024,
+			"bytes": 462,
+			"sha256": "866df7470b858657",
+			"use": "The mark on a square ground",
+			"colour": "white-on-black"
+		},
+		{
+			"file": "svg/square-white-on-orange.svg",
+			"width": 1024,
+			"height": 1024,
+			"bytes": 462,
+			"sha256": "fbb9a2e2a5bb382f",
+			"use": "The mark on a square ground",
+			"colour": "white-on-orange"
+		},
+		{
+			"bytes": 5959132,
+			"sha256": "dc86948b8143bbe4",
+			"use": "Codex made this cat from one sentence and four pictures, in one run of 8 min 52 s. The waiting is sped up, and the clock shows the real time. The press on “wave”, the hand, the words and the backdrop are made for the film.",
+			"where": "X, LinkedIn, YouTube, Facebook, Bluesky, Discord. Its caption goes with it, at least its first two sentences.",
+			"address": "https://bonekit.com/media/film-16x9.mp4",
+			"length": "1600 x 900, 47 s, with sound",
+			"from": "https://bonekit.com/"
+		},
+		{
+			"bytes": 4224558,
+			"sha256": "d20a2a3fdc896982",
+			"use": "Codex made this cat from one sentence and four pictures, in one run of 8 min 52 s. The waiting is sped up, and the clock shows the real time. The press on “wave”, the hand, the words and the backdrop are made for the film.",
+			"where": "Instagram, Threads, Facebook on the phone. The same caption.",
+			"address": "https://bonekit.com/media/film-4x5.mp4",
+			"length": "864 x 1080, 47 s, with sound",
+			"from": "https://bonekit.com/"
+		}
+	]
+}
