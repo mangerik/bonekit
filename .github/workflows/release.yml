@@ -72,15 +72,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rustup target add ${{ matrix.target }}
-      # The tests run here on the systems that can run what they build, from the same build that is packed.
+      # The tests run here on the systems that can run what they build, from the same build that is packed. Two editors are
+      # packed without all of them. That for Windows: its window is not tested, only what tests/editor-on-windows.sh runs.
+      # That for Macs with Intel: nothing is tested. Neither comes out before somebody has tried it on such a computer.
       - name: Install a graphics driver that needs no graphics card
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy mesa-vulkan-drivers
-      - if: matrix.name != 'macos-intel'
+      - name: Run every test
+        if: matrix.name != 'macos-intel' && runner.os != 'Windows'
         working-directory: editor
         run: cargo test --release --locked --no-fail-fast --target ${{ matrix.target }}
+      - name: Run the tests that do not paint, the window is not tested on Windows
+        if: runner.os == 'Windows'
+        run: tests/editor-on-windows.sh --release --target ${{ matrix.target }}
       - run: cargo build --release --locked --manifest-path editor/Cargo.toml --target ${{ matrix.target }}
       # They lie beside the editor, for the agent in the chat.
       - run: cargo build --release --locked -p bonekit-cli --target ${{ matrix.target }}
