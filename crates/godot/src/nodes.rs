@@ -292,8 +292,7 @@ impl Nodes {
         }
         if game.hits != area.is_some() {
             game.hits = area.is_some();
-            game.hit
-                .set_deferred("monitoring", &game.hits.to_variant());
+            game.hit.set_deferred("monitoring", &game.hits.to_variant());
             game.hit_shape
                 .set_deferred("disabled", &(!game.hits).to_variant());
         }
