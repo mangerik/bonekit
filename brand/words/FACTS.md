@@ -107,11 +107,11 @@ Source: <https://bonekit.com/#get>.
 
 | System | Editor | Program for the command line |
 |---|---|---|
-| macOS, Apple chips | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.3/bonekit-editor-macos-arm64.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.3/bonekit-macos-arm64.tar.gz> |
-| Linux, Intel or AMD | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.3/bonekit-editor-linux-x64.tar.gz> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.3/bonekit-linux-x64.tar.gz> |
+| macOS, Apple chips | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-editor-macos-arm64.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-macos-arm64.tar.gz> |
+| Linux, Intel or AMD | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-editor-linux-x64.deb>, <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-editor-linux-x64.tar.gz> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-linux-x64.tar.gz> |
 | macOS, Intel chips | not out yet, no date | not out yet, no date |
 | Windows | not out yet, no date | not out yet, no date |
-| Godot 4.7 or newer | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.3/bonekit-godot-addon.zip> | |
+| Godot 4.7 or newer | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-godot-addon.zip> | |
 
 ## Addresses
 

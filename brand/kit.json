@@ -745,14 +745,15 @@
 		{
 			"system": "macOS, Apple chips",
 			"out": true,
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.3/bonekit-editor-macos-arm64.dmg",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.3/bonekit-macos-arm64.tar.gz"
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-editor-macos-arm64.dmg",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-macos-arm64.tar.gz"
 		},
 		{
 			"system": "Linux, Intel or AMD",
 			"out": true,
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.3/bonekit-editor-linux-x64.tar.gz",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.3/bonekit-linux-x64.tar.gz"
+			"editor_deb": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-editor-linux-x64.deb",
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-editor-linux-x64.tar.gz",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-linux-x64.tar.gz"
 		},
 		{
 			"system": "macOS, Intel chips",

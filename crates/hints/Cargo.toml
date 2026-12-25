@@ -8,5 +8,5 @@ publish.workspace = true
 
 # What `bonekit check` says beside the mistakes of the compiler. The editor says the same, so it is not in the program.
 [dependencies]
-bonekit-core = { version = "0.1.0-alpha.3", path = "../core" }
-bonekit-play = { version = "0.1.0-alpha.3", path = "../play" }
+bonekit-core = { version = "0.1.0-alpha.4", path = "../core" }
+bonekit-play = { version = "0.1.0-alpha.4", path = "../play" }

@@ -243,7 +243,7 @@ dependencies = [
 
 [[package]]
 name = "bonekit-ai"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "aws-lc-rs",
  "getrandom 0.4.4",

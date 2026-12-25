@@ -446,7 +446,7 @@ dependencies = [
 
 [[package]]
 name = "bonekit-core"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "earcut",
  "i_overlay",
@@ -462,7 +462,7 @@ dependencies = [
 
 [[package]]
 name = "bonekit-editor"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "bonekit-core",
  "bonekit-hints",
@@ -485,7 +485,7 @@ dependencies = [
 
 [[package]]
 name = "bonekit-hints"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "bonekit-core",
  "bonekit-play",
@@ -493,7 +493,7 @@ dependencies = [
 
 [[package]]
 name = "bonekit-play"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "kurbo",
  "libm",
