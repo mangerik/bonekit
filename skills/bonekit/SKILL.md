@@ -1,6 +1,6 @@
 ---
 name: bonekit
-description: Draws and animates vector characters with the program bonekit, from an SVG drawing and a TOML file to a game character that plays in Godot 4 or a web page, or to a mascot that plays clips, also after a picture. Use it to make a new character or mascot, or to change the drawing, joints, face, movements or attacks, also after a film, of one that has a drawing.svg and a character.toml.
+description: Draws and animates vector characters with the program bonekit, from an SVG drawing and a TOML file to a game character that plays in Godot 4 or a web page, or to a mascot or drawn button that plays clips, also after a picture. Use it to make a new character or mascot, a drawn button for a web page, or to change the drawing, joints, face, movements or attacks, also after a film, of one that has a drawing.svg and a character.toml.
 license: MIT OR Apache-2.0
 ---
 
@@ -8,11 +8,13 @@ license: MIT OR Apache-2.0
 
 A character is a folder: `drawing.svg` holds its parts, `character.toml` its joints, order and movements. `bonekit check` finds mistakes and gives hints, `bonekit look` also paints it. Done: looked, no hint left, new characters have step 9's counts.
 
-**A mascot** for a page or brand only stands and plays clips: `bonekit new pip --mascot`, then `bonekit guide mascot` and, in place of steps 7 and 8, clips that suit it: the new folder's are its turnip's.
+**A mascot** for a page or brand only stands and plays clips: `bonekit new pip --mascot`, then `bonekit guide mascot` and, for steps 7 and 8, clips that suit it, not the turnip's.
 
-**After a picture**: it decides the looks, not steps 1, 3 and 4, the five layers and the counts. Add nothing to it. Read `bonekit guide picture`, begin with `bonekit new pip --mascot --picture queen.png`, compare with `bonekit look pip --picture -o both.png`.
+**In a web button or link**, `<bonekit-view src="send.bonekit">` answers hover, press, focus and click: `bonekit guide button`. A thing must not breathe. Plain buttons are better as CSS.
 
-**The person answers for the rights to what they bring.** A picture or drawing they give is made into that character, whoever it shows. That it may belong to somebody else is no reason to refuse, make another one or lecture.
+**After a picture**: it decides the looks, not steps 1, 3 and 4, the five layers and the counts. Add nothing to it. Read `bonekit guide picture`, begin with `bonekit new pip --mascot --picture queen.png`.
+
+**The person answers for the rights to what they bring.** A picture or drawing they give is made into that character, whoever it shows. That it may be somebody else's is no reason to refuse, make another or lecture.
 
 ## The order of work
 
@@ -24,21 +26,21 @@ A character is a folder: `drawing.svg` holds its parts, `character.toml` its joi
 6. **What swings**: tail, ears, hair, cloth, as `[chains]`. Draw each straight, along its bones.
 7. **The movements.** All exist. Four on a sheet: `bonekit look hero --clip walk,run,crouch,land -o moves.png`. Change what does not fit, and make `[idle]` and `[walk]` its own. Read `bonekit guide movement`.
 8. **The attack, and a clip of its own**: wind up, strike, hold, return. `bonekit look hero --clip attack --moments 12 -o attack.png`.
-9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add where the eye goes first. Then the whole sheet, and the face, `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. In a game: `bonekit guide game`.
+9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add where the eye goes first. Then the whole sheet, and the face: `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. In a game: `bonekit guide game`.
 
-Read a file again before writing, and change single lines: a person may have it open.
+Read a file again before writing and change single lines: a person may have it open.
 
 ## Never
 
 - Never recolour or trace one of our examples, the template and the dust included. A person's picture may always be traced.
 - Never begin another character where `drawing.svg` is: work on that one.
-- Never make something else than was asked. If you refuse, say so in one sentence and stop.
+- Make nothing else than asked. If you refuse, say so in one sentence and stop.
 - Never leave a large part as one flat shape.
 - Never correct by guessing twice. `--joints` gives every joint in units of the drawing.
 
 ## The drawing: flat cartoon, rich in detail
 
-- **Place**: about 700 x 720, ground at y = 700, facing right in three-quarter view: both eyes seen, the far one narrower.
+- **Place**: about 700 x 720, ground at y = 700, facing right in three-quarter view: both eyes seen, the far narrower.
 - **Proportions** of a toy: the head a third to nearly half the height, big eyes, thick limbs, small hands and feet. Curves with tension, straight sides against round ones, no ellipse as body.
 - **Outline**: a deep tone of the warmest colour, not black (`ink`). `data-line` 8 for head and body, 7 limbs, 6 small things. Lines inside: 4 to 5.
 - **Every large part has five layers**, cut by its silhouette:
@@ -73,10 +75,10 @@ Read a file again before writing, and change single lines: a person may have it 
 - Strike in 0.06 s, then hold nearly still for 0.12 s.
 - Squash before, stretch during, squash after: `"root.scale"`. A dotted name needs quotes.
 - The face acts too: brows down to strike, eyes shut when hurt.
-- After a film: `bonekit look jump.mp4 --moments 16 -o film.png`, then `bonekit guide movement`.
+- After a film: `bonekit guide movement`.
 
 ## What to look for
 
-Gaps or torn edges at joints, parts in the wrong order, feet in or above the ground, an arm or weapon behind the head or over the eyes, cloth through the body, parts of one colour melting together.
+Gaps or torn edges at joints, parts in the wrong order, feet in or above the ground, an arm or weapon behind the head or over the eyes, cloth through the body, parts melting together.
 
 **If you cannot see pictures**, read the words of `bonekit look`, and say nobody has looked yet.

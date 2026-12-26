@@ -41,7 +41,7 @@ Turns a character folder (drawing.svg and character.toml) into one character fil
       --mascot                             a mascot, which stands and plays clips such as a wave, and not one for a game
       --picture <file.png>                 with --mascot: begins as this picture, traced, with no clips yet
   bonekit guide [<topic>]                  how to make a character that is worth looking at, for agents and for people.
-                                           Topics: drawing, data, movement, example, game, mascot, picture
+                                           Topics: drawing, data, movement, example, game, mascot, button, picture
   bonekit look examples -o <picture.png>   five finished characters, to see the finish that is expected
   bonekit mcp [<project folder>]           connects an agent by the Model Context Protocol. bonekit mcp --help says how
   bonekit watch <folder>... [-o <place>]   builds, and builds again whenever a drawing or its data changes

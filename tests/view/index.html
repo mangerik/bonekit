@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<!-- As strict as a page can be that uses the player. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src data:">
+<title>Bonekit in a button</title>
+<link rel="stylesheet" href="/tests/page.css">
+<script type="module" src="/player/bonekit.js"></script>
+<p><button id="send"><bonekit-view class="wide" src="/made/send.bonekit"></bonekit-view> Send</button></p>
+<p><a id="link" href="#there"><bonekit-view src="/made/send.bonekit"></bonekit-view> There</a></p>
+<p><bonekit-view id="pip" class="pip" src="/made/pip.bonekit" hover="nod" click="cheer" label="Pip, a turnip"></bonekit-view></p>
+<div class="far"></div>

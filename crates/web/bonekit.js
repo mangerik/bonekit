@@ -6,6 +6,11 @@
 //   hero.move(1, true);
 //   hero.addEventListener('footstep', (e) => console.log(e.detail));
 //
+// Or without a script of your own, also inside a button or a link, see `View` at the end:
+//
+//   <script type="module" src="bonekit.js"></script>
+//   <button><bonekit-view src="send.bonekit"></bonekit-view> Send</button>
+//
 // What a character does with its orders is written in docs/runtime-spec.md. The world is in px, y points down, and the
 // floor is at 0. How to use it in a page: docs/guide.md.
 
@@ -228,10 +233,10 @@ class Painter {
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 	}
 
-	// `view` is the world point in the middle and the pixels for one px of the world.
-	paint({ back, cast, front, view: [x, y, zoom] }) {
+	// `view` is the world point in the middle and the pixels for one px of the world. Only for <bonekit-view> the picture is
+	// a part of the canvas: `size`, with its lower left corner at `at`, which has to be even as in `lay`.
+	paint({ back = [], cast, front = [], view: [x, y, zoom], at = [0, 0], size: [width, height] = [this.canvas.width, this.canvas.height] }) {
 		const gl = this.gl;
-		const [width, height] = [this.canvas.width, this.canvas.height];
 		const view = [2 * zoom / width, -2 * zoom / height, -2 * zoom * x / width, 2 * zoom * y / height];
 		this.used = null;
 		for (const who of cast) {
@@ -241,9 +246,13 @@ class Painter {
 		const masks = this.lay(cast, view, width, height);
 		if (masks.length) this.paintEyes(masks, view, width, height);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-		gl.viewport(0, 0, width, height);
+		gl.viewport(...at, width, height);
+		gl.scissor(...at, width, height);
+		gl.enable(gl.SCISSOR_TEST);
 		gl.clearColor(0, 0, 0, 0);
 		gl.clear(gl.COLOR_BUFFER_BIT);
+		gl.disable(gl.SCISSOR_TEST);
+		for (const m of masks) if (!m.gone) m.away = m.away.map((n, i) => n - at[i]);
 		this.backdrop(back, view, x);
 		for (const who of cast) this.character(who, view, masks);
 		this.backdrop(front, view, x);
@@ -367,6 +376,7 @@ class Painter {
 
 // --- the runtime -------------------------------------------------------------
 
+const WASM = new URL('bonekit.wasm', import.meta.url);
 let module;
 
 // The program in bonekit.wasm: once for all stages of a page.
@@ -420,6 +430,20 @@ class Kind {
 	}
 
 	bytes(what) { return given(this.wasm, this.wasm[what](this.at)); }
+
+	/** Left, top, right and bottom of what a clip draws, at so many moments of it, without the shadow. In the drawing. */
+	reach(clip, moments) { return [...new Float32Array(given(this.wasm, this.wasm.bk_reach(this.at, clip, moments)).slice().buffer)]; }
+}
+
+// Asks for a character file once for each address.
+function kindAt(wasm, url) {
+	const key = new URL(url, document.baseURI).href;
+	if (!kinds.has(key)) {
+		const reading = Kind.read(wasm, key);
+		kinds.set(key, reading);
+		reading.catch(() => kinds.delete(key));
+	}
+	return kinds.get(key);
 }
 
 /** One character on a stage. Made by `stage.add()`. Its orders and signals are those of docs/runtime-spec.md. */
@@ -575,7 +599,7 @@ export class Stage {
 	 * @param {HTMLCanvasElement} canvas Its size on the page counts; its pixels follow.
 	 * @param {{wasm?: string | URL, pixels?: number}} options `pixels` is the most that one CSS pixel gets in each direction.
 	 */
-	static async on(canvas, { wasm = new URL('bonekit.wasm', import.meta.url), pixels = 2 } = {}) {
+	static async on(canvas, { wasm = WASM, pixels = 2 } = {}) {
 		const stage = new Stage();
 		stage.#painter = new Painter(canvas);
 		stage.#wasm = await runtime(wasm);
@@ -607,13 +631,7 @@ export class Stage {
 
 	/** Loads a character file, once for each address, and puts a character on the stage. */
 	async add(url, options) {
-		const key = new URL(url, document.baseURI).href;
-		if (!kinds.has(key)) {
-			const reading = Kind.read(this.#wasm, key);
-			kinds.set(key, reading);
-			reading.catch(() => kinds.delete(key));
-		}
-		const who = new Character(this, await kinds.get(key), options);
+		const who = new Character(this, await kindAt(this.#wasm, url), options);
 		who.calm(this.reducedMotion);
 		this.cast.push(who);
 		return who;
@@ -696,3 +714,270 @@ export class Stage {
 		this.#painter = null;
 	}
 }
+
+// --- one line of HTML --------------------------------------------------------
+
+const HOSTS = 'a[href], button, summary, [tabindex], [contenteditable]';
+const OFF = ':disabled, [aria-disabled="true"], [aria-disabled="true"] *';
+const GROUND = flatFloor({ floor: 0 });
+const LOOK = `:host { display: inline-block; position: relative; vertical-align: middle; contain: layout; }
+:host([hidden]) { display: none; }
+div { width: 2em; }
+canvas { position: absolute; pointer-events: none; }`;
+
+/**
+ * `<bonekit-view src="send.bonekit">`: one character that fits itself into its element and answers whoever uses the
+ * button or link around it, or the element itself if there is none. What they do is hover, press, release, focus and
+ * click. Each plays the clip of that name, or the one that an attribute of that name says: `click="wave"`.
+ * New, and may still change.
+ *
+ * It only listens. The button stays a button of the page, with or without a picture in it.
+ */
+class View extends (globalThis.HTMLElement ?? Object) {
+	static observedAttributes = ['src', 'label'];
+
+	// One graphics card for all of them, because a browser gives a page only about 16. Each picture is painted on a canvas
+	// that nobody sees, and copied into the canvas of its element.
+	static #painter; static #sheet; static #seen = new Set(); static #waiting = 0; static #last = 0; static #left = 0; static #calm; static #sizes; static #sight;
+
+	#canvas; #paper; #style; #who = null; #src; #asked; #box; #fitted; #ears;
+
+	constructor() {
+		super();
+		const root = this.attachShadow({ mode: 'open' });
+		// Not a <style>, which the Content-Security-Policy of a page may refuse.
+		root.adoptedStyleSheets = [this.#style = new CSSStyleSheet()];
+		this.#style.replaceSync(`${LOOK} :host { aspect-ratio: 1; }`);
+		this.#canvas = document.createElement('canvas');
+		this.#canvas.setAttribute('aria-hidden', 'true');
+		this.#canvas.width = this.#canvas.height = 0;
+		this.#paper = this.#canvas.getContext('2d');
+		// The block gives it a width when the page gives none.
+		root.append(document.createElement('div'), this.#canvas);
+	}
+
+	/** Null until its file is there, see the event `load`. */
+	get character() { return this.#who; }
+	/** Plays a clip by name. False if it cannot now, or has none of this name. */
+	play(clip) { return this.#who?.play(clip) ?? false; }
+
+	connectedCallback() {
+		const host = this.closest(HOSTS) ?? this;
+		if (host === this && !this.hasAttribute('label') && !this.hasAttribute('aria-label') && !this.closest('[aria-hidden="true"]')) console.warn('<bonekit-view> outside a button or link needs a label="..." for people who cannot see it, or label="" if it only decorates.', this);
+		this.#listen(host);
+		if (this.#who) this.#watch();
+		if (!this.#who || this.#src !== this.getAttribute('src')) this.#load();
+	}
+
+	disconnectedCallback() {
+		this.#ears.abort();
+		this.#ears = null;
+		if (View.#painter) {
+			View.#sizes.unobserve(this);
+			View.#sight.unobserve(this);
+			View.#seen.delete(this);
+			View.#go();
+		}
+		// Whoever moves it puts it back at once, and then it goes on where it was.
+		queueMicrotask(() => { if (!this.isConnected) this.#leave(); });
+	}
+
+	attributeChangedCallback(name, old, now) {
+		if (name === 'src') {
+			if (this.#ears && old !== now) this.#load();
+		} else if (now) {
+			this.setAttribute('role', 'img');
+			this.setAttribute('aria-label', now);
+		} else if (old) {
+			this.removeAttribute('role');
+			this.removeAttribute('aria-label');
+		}
+	}
+
+	#listen(host) {
+		this.#ears = new AbortController();
+		const { signal } = this.#ears;
+		const on = (name, what) => host.addEventListener(name, what, { signal, passive: true });
+		const answer = (what) => { if (!host.matches(OFF)) this.play(this.getAttribute(what) ?? what); };
+		let pressed = false;
+		const release = () => { if (pressed) answer('release'); pressed = false; };
+		on('pointerenter', (e) => { if (e.pointerType !== 'touch') answer('hover'); });
+		on('pointerdown', (e) => {
+			if (!e.isPrimary || e.button) return;
+			pressed = true;
+			answer('press');
+		});
+		// The browser cancels a finger that begins to scroll.
+		for (const name of ['pointerup', 'pointerleave', 'pointercancel']) on(name, release);
+		on('focus', () => { if (host.matches(':focus-visible')) answer('focus'); });
+		// Before the page hears of it, which often disables the button at once. It covers Enter and space.
+		host.addEventListener('click', () => answer('click'), { signal, capture: true });
+	}
+
+	async #load() {
+		const [src, asked] = [this.getAttribute('src'), {}];
+		this.#asked = asked;
+		if (!src) return this.#leave();
+		try {
+			const wasm = await runtime(WASM);
+			const kind = await kindAt(wasm, src);
+			// Something else was asked for in between, or the element is gone.
+			if (this.#asked !== asked || !this.isConnected) return;
+			View.#open();
+			const who = new Character(this, kind);
+			// Until now the one before was to be seen, if there was one.
+			this.#leave();
+			[this.#who, this.#src] = [who, src];
+			this.#measure(kind);
+			View.#show([this], 1);
+			this.#watch();
+			this.dispatchEvent(new Event('load'));
+		} catch (error) {
+			if (this.#asked !== asked) return;
+			console.warn(`<bonekit-view> shows nothing: ${error.message}`);
+			this.dispatchEvent(new ErrorEvent('error', { error, message: error.message }));
+		}
+	}
+
+	#leave() {
+		if (!this.#who) return;
+		View.#painter.forget(this.#who);
+		this.#who.leave();
+		this.#who = null;
+		this.#fitted = null;
+		this.#canvas.width = this.#canvas.height = 0;
+	}
+
+	#watch() {
+		View.#sizes.observe(this);
+		View.#sight.observe(this);
+	}
+
+	// The character as it stands fills the element. The canvas is larger, by as far as the clips reach.
+	#measure(kind) {
+		kind.stands ??= kind.reach(kind.clips.findIndex((c) => c.name === 'idle'), 1);
+		const size = [0, 1].map((i) => kind.stands[i + 2] - kind.stands[i]);
+		kind.room ??= kind.clips.reduce((room, clip, i) => {
+			if (clip.name !== 'idle' && (!clip.once || COMMON.includes(clip.name))) return room;
+			return kind.reach(i, 12).map((n, side) => (side < 2 ? Math.min : Math.max)(n, room[side]));
+		}, kind.stands).map((n, side) => {
+			// A little more for what swings, but no canvas of any size for something that is thrown far away.
+			const [from, one, way] = [kind.stands[side], size[side % 2], side < 2 ? -1 : 1];
+			return from + way * Math.min(one, Math.abs(n - from) + 0.08 * Math.max(...size));
+		});
+		this.#style.replaceSync(`${LOOK} :host { aspect-ratio: ${size[0]} / ${size[1]}; }`);
+	}
+
+	// Where the canvas lies and what it shows, worked out anew only when something changed.
+	#fit() {
+		const { stands, room, size } = this.#who.kind;
+		const { x, y, width, height } = this.#box;
+		// CSS pixels for one unit of the drawing.
+		const zoom = Math.min(width / (stands[2] - stands[0]), height / (stands[3] - stands[1]));
+		const spread = [zoom * (room[2] - room[0]), zoom * (room[3] - room[1])];
+		const sharp = Math.min(2, devicePixelRatio, 4096 / Math.max(...spread));
+		const [w, h] = spread.map((n) => Math.max(1, Math.ceil(n * sharp)));
+		[this.#canvas.width, this.#canvas.height] = [w, h];
+		const place = {
+			width: w / sharp,
+			height: h / sharp,
+			left: x + width / 2 + zoom * (room[0] - (stands[0] + stands[2]) / 2),
+			top: y + height / 2 + zoom * (room[1] - (stands[1] + stands[3]) / 2),
+		};
+		for (const [name, value] of Object.entries(place)) this.#canvas.style[name] = `${value}px`;
+		const middle = [room[0] + w / sharp / zoom / 2, room[1] + h / sharp / zoom / 2];
+		return { who: this.#who, box: this.#box, density: devicePixelRatio, size: [w, h], view: [size * middle[0], size * middle[1], zoom * sharp / size] };
+	}
+
+	// Whether there is something to paint, and a place for it.
+	#ready() {
+		if (!this.#who || !this.#box?.width || !this.#box.height) return false;
+		// The density is read every time, because no event tells when a window goes to another screen.
+		const now = this.#fitted;
+		if (now?.who !== this.#who || now.box !== this.#box || now.density !== devicePixelRatio) this.#fitted = this.#fit();
+		return true;
+	}
+
+	// --- for all of them ---
+
+	// Paints them side by side in rows, copies all of it to a second canvas and from there to each. Firefox fetches the
+	// whole canvas from the graphics card at every copy, so there must be only one.
+	static #show(views, t) {
+		const painter = View.#painter;
+		if (painter.gl.isContextLost()) return;
+		const { canvas } = painter;
+		let left = [...views].filter((view) => view.#ready());
+		while (left.length) {
+			const wide = Math.max(1024, ...left.map((view) => view.#fitted.size[0]));
+			const placed = [];
+			let [x, y, row] = [0, 0, 0];
+			for (const view of left) {
+				const [w, h] = view.#fitted.size.map((n) => n + n % 2);
+				if (x + w > wide) [x, y, row] = [0, y + row, 0];
+				if (placed.length && y + h > 4096) break;
+				placed.push([view, x, y]);
+				x += w;
+				row = Math.max(row, h);
+			}
+			left = left.slice(placed.length);
+			// It grows and never shrinks, because every change makes it anew.
+			if (canvas.width < wide) canvas.width = wide;
+			if (canvas.height < y + row) canvas.height = y + row;
+			for (const [view, ...at] of placed) {
+				view.#who.draw(t);
+				painter.paint({ ...view.#fitted, cast: [view.#who], at });
+			}
+			const sheet = View.#sheet.canvas;
+			if (sheet.width !== canvas.width || sheet.height !== canvas.height) [sheet.width, sheet.height] = [canvas.width, canvas.height];
+			View.#sheet.clearRect(0, 0, sheet.width, sheet.height);
+			View.#sheet.drawImage(canvas, 0, 0);
+			for (const [view, x, y] of placed) {
+				const [w, h] = view.#fitted.size;
+				view.#paper.clearRect(0, 0, w, h);
+				view.#paper.drawImage(sheet, x, sheet.height - y - h, w, h, 0, 0, w, h);
+			}
+		}
+	}
+
+	static #open() {
+		if (View.#painter) return;
+		const canvas = document.createElement('canvas');
+		View.#painter = new Painter(canvas);
+		View.#sheet = document.createElement('canvas').getContext('2d');
+		canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); View.#go(); });
+		canvas.addEventListener('webglcontextrestored', () => { View.#painter.restore(); View.#go(); });
+		View.#calm = matchMedia('(prefers-reduced-motion: reduce)');
+		View.#sizes = new ResizeObserver((all) => {
+			for (const { target, contentRect } of all) target.#box = contentRect;
+			View.#show(all.map((one) => one.target), 1);
+		});
+		View.#sight = new IntersectionObserver((all) => {
+			for (const { target, isIntersecting } of all) View.#seen[isIntersecting ? 'add' : 'delete'](target);
+			View.#go();
+		});
+	}
+
+	// Asks for frames only while there is somebody to be seen.
+	static #go() {
+		const on = View.#seen.size > 0 && !View.#painter.gl.isContextLost();
+		if (on === !!View.#waiting) return;
+		if (!on) cancelAnimationFrame(View.#waiting);
+		View.#last = 0;
+		View.#waiting = on ? requestAnimationFrame(View.#frame) : 0;
+	}
+
+	static #frame = (now) => {
+		View.#waiting = requestAnimationFrame(View.#frame);
+		// After a pause it goes on where it was, instead of making up for the time.
+		View.#left += Math.min((now - (View.#last || now)) / 1000, 0.1);
+		View.#last = now;
+		const ticks = Math.floor(View.#left / TICK);
+		View.#left -= ticks * TICK;
+		for (const view of View.#seen) {
+			view.#who?.calm(View.#calm.matches);
+			for (let i = 0; i < ticks; i++) view.#who?.tick(GROUND);
+		}
+		View.#show(View.#seen, View.#left / TICK);
+	};
+}
+globalThis.customElements?.define('bonekit-view', View);

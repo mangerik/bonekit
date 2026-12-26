@@ -7,4 +7,7 @@ CARGO="${CARGO:-cargo}"
 OUT=target/player
 $CARGO build --locked --profile web -p bonekit-web --target wasm32-unknown-unknown || { echo "PLAYER FAILED"; exit 1; }
 mkdir -p "$OUT" && cp target/wasm32-unknown-unknown/web/bonekit_web.wasm "$OUT/bonekit.wasm" && cp crates/web/bonekit.js "$OUT/" || exit 1
-echo "$OUT: $(cat "$OUT"/bonekit.* | wc -c | tr -d ' ') bytes, $(for f in "$OUT"/bonekit.*; do gzip -9 -c "$f"; done | wc -c | tr -d ' ') with gzip"
+SIZE=$(for f in "$OUT"/bonekit.*; do gzip -9 -c "$f"; done | wc -c | tr -d ' ')
+echo "$OUT: $(cat "$OUT"/bonekit.* | wc -c | tr -d ' ') bytes, $SIZE with gzip"
+# What a visitor waits for before anything moves. Whoever needs more has to take something out.
+[ "$SIZE" -le 165000 ] || { echo "PLAYER FAILED: more than 165 KB with gzip"; exit 1; }

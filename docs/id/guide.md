@@ -84,7 +84,7 @@ Gambar, sendi, bagian, wajah, rantai, dan efek sama dengan karakter lain. Yang b
 
 **Di [editor](#editor)** daftar di kiri menampilkan apa yang dimiliki maskot: *Standing*, berisi gerak diamnya, dan *Clips*, berisi klip miliknya sendiri. Semua yang khusus game tidak ada: bergerak selagi klip berjalan, area pukulan, dan kotak yang menyentuh dinding. Kolom di layar awal menanyakan apakah karakternya untuk game atau maskot.
 
-Maskot tidak mengikuti pointer, menanggapi klik, atau memilih klip berikutnya dengan sendirinya. Itu pekerjaan halaman atau game Anda, dengan `play()`.
+Di halaman web, maskot bisa menjawab hover, tekan, fokus, dan klik tanpa skrip, lihat [Di dalam tombol atau tautan](#di-dalam-tombol-atau-tautan). Ia tidak mengikuti pointer dan tidak memilih klip berikutnya sendiri. Halaman atau game Anda yang melakukannya, dengan `play()`.
 
 ## Mengikuti gambar
 
@@ -1105,7 +1105,7 @@ Kedua skrip ini dijalankan oleh `tests/check.sh` persis seperti tertulis di sini
 
 ## Memasang di halaman web
 
-Sebuah halaman bisa memainkan karakter tanpa Godot. Pemutarnya dua file yang diletakkan bersebelahan, `bonekit.js` dan `bonekit.wasm`, bersama 150 KB bila server mengompresinya. Ia menggerakkan dan menggambar karakter seperti Godot; pemeriksaan di setiap perubahan menahan keduanya pada gambar yang sama.
+Sebuah halaman bisa memainkan karakter tanpa Godot. Pemutarnya dua file yang diletakkan bersebelahan, `bonekit.js` dan `bonekit.wasm`, bersama 155 KB bila server mengompresinya. Ia menggerakkan dan menggambar karakter seperti Godot; pemeriksaan di setiap perubahan menahan keduanya pada gambar yang sama.
 
 1. Bangun pemutarnya sekali. Yang dibutuhkan hanya [Rust](https://rustup.rs) dengan target untuk browser. Kedua filenya ditulis ke `target/player/`:
 
@@ -1167,6 +1167,106 @@ File karakter berukuran besar, 0,8 sampai 4,5 MB untuk contoh-contohnya, tetapi 
 Ia mengikuti setelan gerak minimal milik sistem, juga saat setelan itu berubah; `stage.reducedMotion = true` atau `false` memutuskannya untuk halaman ini, `null` mengikuti sistem lagi. Saat tidak terlihat ia berhenti dan tidak memakan apa pun. Bila browser mengambil kartu grafis lalu mengembalikannya, ia meneruskan sendiri. Yang dibutuhkan WebGL 2 dan WebAssembly, yang ada di Chrome, Firefox, dan Safari terbaru. Halaman dengan Content-Security-Policy harus mengizinkan `script-src 'wasm-unsafe-eval'` dan `img-src data:`.
 
 Halaman demo Bonekit memakai semua ini. Halaman itu ada di `site/`, dan `tools/build-page.sh` membangunnya.
+
+### Di dalam tombol atau tautan
+
+**Baru, dan masih bisa berubah.** `<bonekit-view>` menaruh file karakter di halaman dengan satu baris HTML, tanpa skrip buatan Anda. Ia menjawab orang yang memakai tombol atau tautan di sekelilingnya. Teks, tata letak, fokus, dan arti sebuah klik tetap milik halaman. Di samping halaman ini ada kedua file pemutar, dibangun seperti di atas, `send.bonekit` dari contoh di bawah, dan `pip.bonekit`, [maskotnya](#maskot):
+
+   ```html
+   <!DOCTYPE html>
+   <meta charset="utf-8">
+   <script type="module" src="bonekit.js"></script>
+   <style>
+   	#send bonekit-view { width: 120px; height: 40px; }
+   	#pip { height: 200px; }
+   </style>
+   <button id="send"><bonekit-view src="send.bonekit"></bonekit-view> Send</button>
+   <a id="home" href="#home"><bonekit-view src="send.bonekit"></bonekit-view> Home</a>
+   <bonekit-view id="pip" src="pip.bonekit" hover="nod" click="cheer" label="Pip, our turnip"></bonekit-view>
+   ```
+
+Elemen ini mencari tombol, tautan, atau elemen lain terdekat di sekelilingnya yang bisa mendapat fokus. Bila tidak ada, ia menjawab untuk dirinya sendiri, seperti Pip di sini.
+
+| Yang dilakukan orang | Klip yang main | |
+|---|---|---|
+| datang dengan mouse atau pena | `hover` | Tidak dengan jari |
+| menekan | `press` | |
+| melepas, keluar selagi menekan, atau mulai menggulir | `release` | |
+| datang dengan keyboard | `focus` | Bila browser akan menampilkan fokusnya, `:focus-visible` |
+| mengeklik, atau menekan Enter atau spasi | `click` | Ini `click` milik halaman sendiri |
+
+Beri nama klip Anda seperti itu, atau sebut klipnya dengan atribut bernama sama: `hover="nod"`. Klip yang tidak ada di file tidak melakukan apa-apa. Klip yang datang belakangan menggantikan yang sedang main, jadi `click` langsung menyusul `release`. Tombol yang `disabled` atau `aria-disabled="true"` tidak memainkan apa pun.
+
+**Ukuran.** Karakter dalam keadaan berdiri memenuhi elemennya dan perbandingannya tetap. Beri elemen itu lebar dan tinggi di CSS, supaya tidak ada yang bergeser saat memuat; bila hanya satu, yang lain mengikuti. Yang digerakkan klip lebih jauh keluar digambar melewati tepinya dan tidak memakan tempat.
+
+**Untuk orang yang tidak bisa melihatnya.** Di dalam tombol atau tautan, gambarnya disembunyikan dari pembaca layar, jadi tulis nama tombolnya sebagai teks atau `aria-label`. Bila berdiri sendiri, ia butuh `label="..."` yang menyebut siapa dia; `label=""` berarti ia hanya hiasan. Elemen yang berdiri sendiri tidak bisa dicapai dengan keyboard: taruh di dalam `<button>` bila klik padanya melakukan sesuatu yang penting.
+
+**Dari skrip.** `view.play('cheer')` memainkan klip dan menjawab apakah bisa. `view.character` adalah [karakternya](#memasang-di-halaman-web), atau `null` sampai ia ada; saat itu elemennya mengirim `load`, atau `error` dengan alasannya. `src` lain menggantikan yang pertama tanpa jeda kosong.
+
+**Tombol polos.** `[idle]` sebuah maskot bernapas, dan tombol yang bernapas tampak miring. Tiga baris di `[idle]` di bawah mematikannya; `plate` adalah tulang pertama pada `root`. Tulang bernama `head` juga butuh `head = 0`. `shadow = [0, 0]` menghilangkan bayangannya. Inilah seluruh `send/character.toml`:
+
+```toml
+[character]
+kind = "mascot"
+origin = [120, 80]
+shadow = [0, 0]
+
+[bones]
+root = ["", [120, 80]]
+plate = ["root", [120, 40]]
+arrow = ["plate", [120, 40]]
+
+[parts]
+plate = { bone = "plate" }
+arrow = { bone = "arrow" }
+
+[idle]
+"root.scale" = [1, 1]
+"plate.pos" = [0, 0]
+plate = 0
+
+[clip.hover]
+length = 0.5
+"arrow.pos" = [[0.0, [0, 0]], [0.2, [10, 0], 0.5], [0.5, [0, 0], -1.8]]
+
+[clip.press]
+length = 0.3
+"plate.scale" = [[0.0, [1, 1]], [0.08, [0.94, 0.9], 0.5], [0.3, [1, 1], -1.8]]
+
+[clip.focus]
+length = 0.4
+"plate.scale" = [[0.0, [1, 1]], [0.15, [1.04, 1.06], 0.5], [0.4, [1, 1], -1.8]]
+
+[clip.click]
+length = 0.7
+"arrow.pos" = [[0.0, [0, 0]], [0.3, [90, 0], 2.0], [0.31, [-90, 0]], [0.7, [0, 0], 0.4]]
+```
+
+Dan `send/drawing.svg`:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 80" width="240" height="80">
+<g id="plate" data-line="4">
+<rect id="plate_s" x="6" y="6" width="228" height="68" rx="34" fill="#2F6BDE"/>
+<path d="M36 20 H204" fill="none" stroke="#7FA9F5" stroke-width="6" stroke-linecap="round"/>
+</g>
+<g id="arrow" data-line="0">
+<path id="arrow_s" d="M96 34 H124 V22 L148 40 L124 58 V46 H96 Z" fill="#FFFFFF"/>
+</g>
+</svg>
+```
+
+**Yang belum bisa**
+
+- **Tidak ada yang bertahan.** Klip berakhir sendiri dan karakternya diam lagi, juga selagi mouse masih di sana. Sesudah ditekan, `hover` tidak kembali sampai mouse datang lagi. Serahkan yang harus bertahan kepada CSS, misalnya `button:hover { background: gold }` pada tombolnya.
+- **Menyala dan mati adalah dua file.** Untuk sakelar, pakai `<button role="switch" aria-checked="false">`, dan ubah `aria-checked` dan `src` di dalam `click`-nya. Gambar kedua file dalam ukuran yang sama.
+- **Maskot yang dipakai sebagai tombol bernapas, melirik, dan berkedip.** Makhluk hidup boleh begitu. Benda membutuhkan baris-baris `[idle]` di contoh tombol polos.
+- **Yang selalu berputar**, seperti penanda muat, ditulis di `[idle]`, yang akhirnya harus bertemu awalnya. Katakan juga dengan kata-kata.
+- Ia tidak mengikuti pointer.
+
+**Kapan CSS lebih baik.** Untuk tombol yang berganti warna, sedikit membesar, atau menggeser ikon, tulis CSS. CSS tidak perlu memuat apa pun, sedangkan pemutarnya 155 KB dan setiap file menambah sedikit. `<bonekit-view>` pantas untuk yang bergambar dan hidup: karakter, adegan, ikon dengan beberapa bagian yang bergerak, atau halaman yang sudah punya maskot.
+
+Tombolnya bekerja sebagai tombol sebelum pemutarnya ada, saat filenya hilang, dan tanpa WebGL; yang tidak ada hanya gambarnya. Pemutar tidak pernah menahan klik, tombol keyboard, atau gulir. Semua elemen di satu halaman berbagi satu konteks WebGL, dan di luar layar mereka tidak meminta satu frame pun. Di Chrome pada Mac dengan M2 Pro, 40 tombol berukuran 120 x 40 berjalan pada 60 frame per detik dengan 0,5 ms JavaScript per frame; Firefox butuh 11 ms untuk hal yang sama.
 
 ## Memeriksa
 

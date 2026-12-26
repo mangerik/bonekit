@@ -85,6 +85,12 @@ tests/core.sh --pictures      # builds the Rust core for Godot and holds it agai
 tests/player.sh               # does the same with the player for web pages, and plays on its demo page, ends in PLAYER OK
 ```
 
+Without Godot and without a window:
+
+```sh
+tests/view.sh                 # uses <bonekit-view> in the engines of Chrome, Safari and Firefox, ends in VIEW OK. Downloads Playwright and its browsers once
+```
+
 `tests/compare.sh --pictures`, `tests/core.sh --pictures`, `tests/pictures.sh` and `tests/player.sh` open a window and need a display. On a machine without one, put `xvfb-run -a` in front. Without `--pictures` it compares only the numbers and needs no window. All of these scripts also run on a Mac. The player is built for the browser, which needs `rustup target add wasm32-unknown-unknown` once. `tests/player.sh --safari` opens the same check in Safari.
 
 After a change to the skill, the server or `look`, a maintainer lets a fresh agent make a character from one sentence, in an empty folder on a Mac. `tests/agent.sh` runs the agent whose command it is given, counts, and plays the result in Godot and on the demo page. It costs money and a person has to look at the pictures, so no other script starts it. Before the first run, `tests/agent-user-make.sh` makes a macOS user of its own for the agent, once, with `sudo`, so that it reaches nothing of yours; `tests/agent-user-remove.sh` takes it away again, and `tests/agent-user.sh` tries both without changing your Mac.
@@ -104,7 +110,7 @@ The downloads for every system are built only for a version tag, or by hand: `gh
 - **No test touches the passwords of the person who runs it.** `bonekit-ai` keeps its token in the Keychain, the Credential Manager or the Secret Service. With `BONEKIT_AI_SETTINGS` it uses a folder instead, and `tests/ai/check.mjs` never starts it without. The one test of the real place is started by hand, see `crates/ai/src/store.rs`.
 - **A film comes from strangers.** Nothing in `crates/cli/src/mp4.rs` and `film.rs` believes a number of the file before it fits, and everything has a limit. A test damages the films of `tests/films/` in some hundred ways; each has to end in a sheet or in a sentence.
 - **The examples get no hints.** They are the standard, so a hint of `bonekit check` about one of them is a false alarm, and `cargo test` fails.
-- **`crates/play` has no engine in it.** It builds for the browser too. `crates/web` is only what a page needs to call it, and `bonekit.js` beside it paints. A change to either runs `tests/player.sh`.
+- **`crates/play` has no engine in it.** It builds for the browser too. `crates/web` is only what a page needs to call it, and `bonekit.js` beside it paints. A change to either runs `tests/player.sh` and `tests/view.sh`. Both files together may have 165 KB with gzip, which `tools/build-player.sh` checks. After a change to how it paints, `tests/view/measure.mjs` measures 40 of them on one page.
 - **The reference stays.** `tests/reference/` and the limits in [tests/README.md](tests/README.md) say how close a character has to be to the prototype. A change that needs another reference or a wider limit has to say why, in its own pull request.
 
 - **The licences go along.** `NOTICES.txt` holds those of every library in the programs. After a change to a `Cargo.lock` run `node tools/notices.mjs` and commit what it writes. `tests/notices.sh` fails while it is old, and when a library has a licence that is not on the list at the top of that script; it ends in NOTICES OK.

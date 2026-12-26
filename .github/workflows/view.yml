@@ -1,0 +1,56 @@
+name: View
+
+# Uses <bonekit-view>, the player as one line of HTML, in the engines of Chrome, Safari and Firefox, and checks the size of
+# the player. That it paints as Godot does is checked by editor.yml.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - .github/workflows/view.yml
+      - characters/_mascot/**
+      - crates/core/**
+      - crates/play/**
+      - crates/web/**
+      - docs/guide.md
+      - docs/id/guide.md
+      - tests/browser.mjs
+      - tests/view.sh
+      - tests/view/**
+      - tools/build-player.sh
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  view:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit, firefox]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install what the browser needs
+        run: |
+          rustup target add wasm32-unknown-unknown
+          mkdir -p target/view && cp tests/view/package*.json target/view/ && cd target/view
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright-core install --with-deps ${{ matrix.engine }}
+      - run: ${{ matrix.engine == 'firefox' && 'WINDOW=1 xvfb-run -a' || '' }} tests/view.sh ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: view-${{ matrix.engine }}
+          path: target/view/pictures/*.png
+          if-no-files-found: ignore

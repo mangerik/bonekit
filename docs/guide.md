@@ -84,7 +84,7 @@ Drawing, joints, parts, face, chains and effects are the same as for any other c
 
 **In the [editor](#the-editor)** the list at the left shows what a mascot has: *Standing*, with its idle, and *Clips*, with its own. Everything that belongs to a game is gone: moving while a clip plays, the hit area and the box that touches walls. The field on the start screen asks whether it is for a game or a mascot.
 
-A mascot does not follow a pointer, react to a click or choose its next clip by itself. Your page or your game does that, with `play()`.
+In a web page a mascot can answer hover, press, focus and click without a script, see [In a button or a link](#in-a-button-or-a-link). It does not follow a pointer or choose its next clip by itself. Your page or your game does that, with `play()`.
 
 ## After a picture
 
@@ -1099,7 +1099,7 @@ func _on_defeat_finished() -> void:
 
 ## Putting it into a web page
 
-A page can play a character without Godot. The player is two files that lie side by side, `bonekit.js` and `bonekit.wasm`, 150 KB together when the server compresses them. It moves and paints a character as Godot does; checks on every change hold both to the same pictures.
+A page can play a character without Godot. The player is two files that lie side by side, `bonekit.js` and `bonekit.wasm`, 155 KB together when the server compresses them. It moves and paints a character as Godot does; checks on every change hold both to the same pictures.
 
 1. Build the player once. It needs [Rust](https://rustup.rs) with its target for the browser, and writes both files to `target/player/`:
 
@@ -1161,6 +1161,106 @@ A character file is large, 0.8 to 4.5 MB for the examples, but shrinks to a quar
 It follows the setting of the system for reduced motion, also when that changes; `stage.reducedMotion = true` or `false` decides for the page, `null` follows again. Out of view it stands still and costs nothing. When the browser takes the graphics card away and gives it back, it goes on by itself. It needs WebGL 2 and WebAssembly, which current Chrome, Firefox and Safari have. A page with a Content-Security-Policy has to allow `script-src 'wasm-unsafe-eval'` and `img-src data:`.
 
 The demo page of Bonekit uses all of this. It is in `site/`, and `tools/build-page.sh` builds it.
+
+### In a button or a link
+
+**New, and may still change.** `<bonekit-view>` puts a character file into a page with one line of HTML and without a script of your own. It answers whoever uses the button or the link around it. The text, the layout, the focus and what a click does stay with the page. Beside this page lie both files of the player, built as above, `send.bonekit` from below and `pip.bonekit`, [the mascot](#a-mascot):
+
+   ```html
+   <!DOCTYPE html>
+   <meta charset="utf-8">
+   <script type="module" src="bonekit.js"></script>
+   <style>
+   	#send bonekit-view { width: 120px; height: 40px; }
+   	#pip { height: 200px; }
+   </style>
+   <button id="send"><bonekit-view src="send.bonekit"></bonekit-view> Send</button>
+   <a id="home" href="#home"><bonekit-view src="send.bonekit"></bonekit-view> Home</a>
+   <bonekit-view id="pip" src="pip.bonekit" hover="nod" click="cheer" label="Pip, our turnip"></bonekit-view>
+   ```
+
+The element looks for the nearest button, link or other element around it that can have the focus. If there is none, it answers for itself, as Pip does here.
+
+| What a person does | Plays the clip | |
+|---|---|---|
+| comes with a mouse or a pen | `hover` | Not with a finger |
+| presses | `press` | |
+| lets go, leaves while pressing, or begins to scroll | `release` | |
+| comes with the keyboard | `focus` | When the browser would show the focus, `:focus-visible` |
+| clicks, or presses Enter or space | `click` | It is the page's own `click` |
+
+Name your clips like this, or say which clip it is with an attribute of the same name: `hover="nod"`. A clip that the file does not have does nothing. A later clip takes the place of the one that runs, so `click` follows `release` at once. A button that is `disabled` or `aria-disabled="true"` plays nothing.
+
+**Size.** The character as it stands fills the element and keeps its proportions. Give the element a width and a height in CSS, so that nothing moves while it loads; with only one of them the other follows. What a clip moves further out is painted over the edge and takes no room.
+
+**For people who cannot see it.** Inside a button or a link the picture is hidden from screen readers, so write the name of the button as text or as `aria-label`. Alone it needs `label="..."`, which says who it is; `label=""` means that it only decorates. An element that stands alone cannot be reached with the keyboard: put it into a `<button>` if a click on it does something that matters.
+
+**From a script.** `view.play('cheer')` plays a clip and says whether it does. `view.character` is the [character](#putting-it-into-a-web-page), or `null` until it is there; then the element sends `load`, or `error` with the reason. Another `src` takes the place of the first without a gap.
+
+**A plain button.** `[idle]` of a mascot breathes, and a button that breathes looks crooked. The three lines in `[idle]` below switch that off; `plate` stands for the first bone on `root`. A bone named `head` needs `head = 0` as well. `shadow = [0, 0]` leaves the shadow out. This is all of `send/character.toml`:
+
+```toml
+[character]
+kind = "mascot"
+origin = [120, 80]
+shadow = [0, 0]
+
+[bones]
+root = ["", [120, 80]]
+plate = ["root", [120, 40]]
+arrow = ["plate", [120, 40]]
+
+[parts]
+plate = { bone = "plate" }
+arrow = { bone = "arrow" }
+
+[idle]
+"root.scale" = [1, 1]
+"plate.pos" = [0, 0]
+plate = 0
+
+[clip.hover]
+length = 0.5
+"arrow.pos" = [[0.0, [0, 0]], [0.2, [10, 0], 0.5], [0.5, [0, 0], -1.8]]
+
+[clip.press]
+length = 0.3
+"plate.scale" = [[0.0, [1, 1]], [0.08, [0.94, 0.9], 0.5], [0.3, [1, 1], -1.8]]
+
+[clip.focus]
+length = 0.4
+"plate.scale" = [[0.0, [1, 1]], [0.15, [1.04, 1.06], 0.5], [0.4, [1, 1], -1.8]]
+
+[clip.click]
+length = 0.7
+"arrow.pos" = [[0.0, [0, 0]], [0.3, [90, 0], 2.0], [0.31, [-90, 0]], [0.7, [0, 0], 0.4]]
+```
+
+And `send/drawing.svg`:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 80" width="240" height="80">
+<g id="plate" data-line="4">
+<rect id="plate_s" x="6" y="6" width="228" height="68" rx="34" fill="#2F6BDE"/>
+<path d="M36 20 H204" fill="none" stroke="#7FA9F5" stroke-width="6" stroke-linecap="round"/>
+</g>
+<g id="arrow" data-line="0">
+<path id="arrow_s" d="M96 34 H124 V22 L148 40 L124 58 V46 H96 Z" fill="#FFFFFF"/>
+</g>
+</svg>
+```
+
+**What it cannot do yet**
+
+- **Nothing lasts.** A clip ends by itself and the character stands idle again, also while the mouse is still there. After a press, `hover` does not come back until the mouse comes again. Leave what has to last to CSS, for example `button:hover { background: gold }` on the button.
+- **On and off are two files.** For a switch, use `<button role="switch" aria-checked="false">`, and change `aria-checked` and the `src` in its `click`. Draw both files in the same size.
+- **A mascot as a button breathes, glances and blinks.** Someone alive may do that. A thing needs the lines in `[idle]` of the plain button.
+- **What always turns**, as in a sign for loading, belongs in `[idle]`, whose end has to meet its beginning. Say it in words as well.
+- It does not follow a pointer.
+
+**When CSS is the better choice.** For a button that changes its colour, grows a little or moves an icon, write CSS. It needs nothing to load, while the player is 155 KB and every file adds some. `<bonekit-view>` is worth it for what is drawn and alive: a character, a scene, an icon with several parts that act, or a page that has a mascot already.
+
+The button works as a button before the player is there, when a file is missing and without WebGL; then only the picture is not there. The player never holds back a click, a key or the scrolling. All elements of a page share one WebGL context, and out of view they ask for no frame. In Chrome on a Mac with M2 Pro, 40 buttons of 120 x 40 run at 60 frames per second with 0.5 ms of JavaScript in each; Firefox needs 11 ms for the same.
 
 ## Checking
 

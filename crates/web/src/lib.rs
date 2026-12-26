@@ -190,6 +190,33 @@ pub unsafe extern "C" fn bk_colors(kind: *const Kind) -> *const u8 {
     give(unsafe { &*kind }.0.colors.clone())
 }
 
+/// Left, top, right and bottom of what a clip draws in the drawing, at so many moments from its beginning to its end. As
+/// f32, without the shadow. Moves every point, so it is for once and not for every frame.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bk_reach(kind: *const Kind, clip: usize, moments: u32) -> *const u8 {
+    let c = unsafe { &*kind }.0.as_ref();
+    let mut reach = [
+        f32::INFINITY,
+        f32::INFINITY,
+        f32::NEG_INFINITY,
+        f32::NEG_INFINITY,
+    ];
+    for n in 0..moments {
+        let time = c.clips[clip].length * f64::from(n) / f64::from(moments.max(2) - 1);
+        let frame = c.frame(&c.pose(clip, time), Some((clip, time)));
+        for v in &frame.vertices[c.shadow.points.len()..] {
+            let [x, y] = v.at;
+            reach = [
+                reach[0].min(x),
+                reach[1].min(y),
+                reach[2].max(x),
+                reach[3].max(y),
+            ];
+        }
+    }
+    give(reach.iter().flat_map(|n| n.to_le_bytes()).collect())
+}
+
 // --- a character on the stage ------------------------------------------------
 
 #[unsafe(no_mangle)]
