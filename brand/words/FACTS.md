@@ -53,7 +53,7 @@ A copy from the kit on <https://bonekit.com/brand/>. Change it there, not here. 
 |---|---|---|
 | The first release is out. | Rilis pertama sudah keluar. | <https://bonekit.com/releases/> |
 | It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. | Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. | the email to the waiting list says the same of "the files" |
-| The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet. | File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, tapi belum ada yang mencobanya di komputer sungguhan seperti itu. | <https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.4> |
+| The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet. | File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, tapi belum ada yang mencobanya di komputer sungguhan seperti itu. | <https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.5> |
 
 ## Licences
 
@@ -107,11 +107,11 @@ Source: <https://bonekit.com/#get>.
 
 | System | Editor | Program for the command line |
 |---|---|---|
-| macOS, Apple chips | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-editor-macos-arm64.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-macos-arm64.tar.gz> |
-| Linux, Intel or AMD | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-editor-linux-x64.deb>, <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-editor-linux-x64.tar.gz> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-linux-x64.tar.gz> |
-| macOS, Intel chips, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-editor-macos-intel.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-macos-intel.tar.gz> |
-| Windows, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-editor-windows-x64-setup.exe> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-windows-x64.zip> |
-| Godot 4.7 or newer | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.4/bonekit-godot-addon.zip> | |
+| macOS, Apple chips | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-editor-macos-arm64.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-macos-arm64.tar.gz> |
+| Linux, Intel or AMD | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-editor-linux-x64.deb>, <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-editor-linux-x64.tar.gz> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-linux-x64.tar.gz> |
+| macOS, Intel chips, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-editor-macos-intel.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-macos-intel.tar.gz> |
+| Windows, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-editor-windows-x64-setup.exe> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-windows-x64.zip> |
+| Godot 4.7 or newer | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-godot-addon.zip> | |
 
 ## Addresses
 

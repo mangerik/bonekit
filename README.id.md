@@ -85,7 +85,7 @@ Unduh file untuk komputer Anda dan addon Godot, `bonekit-godot-addon.zip`, dari 
 Atau dengan [GitHub CLI](https://cli.github.com), contohnya untuk Mac dengan Apple silicon:
 
 ```sh
-gh release download v0.1.0-alpha.4 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*" --pattern "*addon.zip"
+gh release download v0.1.0-alpha.5 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*" --pattern "*addon.zip"
 ```
 
 Isinya satu program, `bonekit`, yang tidak membutuhkan apa pun lagi, dan lisensi dari yang ada di dalamnya. Buka ke folder `bin`, lalu beri tahu terminal ini tempatnya:

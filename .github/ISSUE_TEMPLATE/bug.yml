@@ -47,7 +47,7 @@ body:
     attributes:
       label: Bonekit version
       description: What `bonekit --version` prints, or the version in `addons/bonekit/plugin.cfg`.
-      placeholder: 0.1.0-alpha.4
+      placeholder: 0.1.0-alpha.5
     validations:
       required: true
   - type: input
