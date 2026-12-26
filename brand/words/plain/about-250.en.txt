@@ -6,4 +6,4 @@ For your own agent Bonekit keeps no keys and asks for no account. The chat in th
 
 Bonekit is free and open source, also for games you sell, and it needs no account. The code is open under MIT or Apache 2.0, at your choice. The example characters have a licence of their own, CC BY 4.0. No agent of your own? Bonekit AI is one inside the editor, with an account and credits.
 
-It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. Windows and Macs with Intel chips are not out yet: their installers are built, and each comes out when somebody has tried it on such a computer.
+It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet.

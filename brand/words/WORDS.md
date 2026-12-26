@@ -68,7 +68,7 @@ For your own agent Bonekit keeps no keys and asks for no account. The chat in th
 
 Bonekit is free and open source, also for games you sell, and it needs no account. The code is open under MIT or Apache 2.0, at your choice. The example characters have a licence of their own, CC BY 4.0. No agent of your own? Bonekit AI is one inside the editor, with an account and credits.
 
-It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. Windows and Macs with Intel chips are not out yet: their installers are built, and each comes out when somebody has tried it on such a computer.
+It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet.
 
 **Indonesian**
 
@@ -80,17 +80,17 @@ Untuk agent milikmu, Bonekit tidak menyimpan kunci dan tidak meminta akun. Obrol
 
 Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun. Kodenya terbuka dengan lisensi MIT atau Apache 2.0, pilih salah satu. Karakter contohnya punya lisensi sendiri, CC BY 4.0. Belum punya agent? Bonekit AI adalah agent di dalam editor, dengan akun dan kredit.
 
-Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. Windows dan Mac dengan chip Intel belum keluar: pemasangnya sudah dibuat, dan masing-masing keluar sesudah ada orang yang mencobanya di komputer seperti itu.
+Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, tapi belum ada yang mencobanya di komputer sungguhan seperti itu.
 
 ## Press paragraph
 
 **English**
 
-Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. Bonekit is free and open source, also for games you sell, and it needs no account. The first release is out. It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. Windows and Macs with Intel chips are not out yet: their installers are built, and each comes out when somebody has tried it on such a computer. Bonekit is made by mangerik.
+Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. Bonekit is free and open source, also for games you sell, and it needs no account. The first release is out. It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet. Bonekit is made by mangerik.
 
 **Indonesian**
 
-Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun. Rilis pertama sudah keluar. Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. Windows dan Mac dengan chip Intel belum keluar: pemasangnya sudah dibuat, dan masing-masing keluar sesudah ada orang yang mencobanya di komputer seperti itu. Bonekit dibuat oleh mangerik.
+Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun. Rilis pertama sudah keluar. Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, tapi belum ada yang mencobanya di komputer sungguhan seperti itu. Bonekit dibuat oleh mangerik.
 
 ## How it sounds
 

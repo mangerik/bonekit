@@ -301,7 +301,7 @@ A program of its own that plays a character without Godot, and in which you set 
 
 ![The editor with Kirana](media/editor.webp)
 
-It is on the [releases page](https://github.com/mangerik/bonekit/releases): a `.dmg` for Macs with Apple silicon, in which you drag the editor to Applications, and a `.deb` and a `.tar.gz` for Linux, see [The editor on Linux](#the-editor-on-linux). The files for Macs with Intel and for Windows are not out yet. They are built, and each comes out when somebody has tried it on such a computer. To build it yourself you need Rust 1.95 or newer: `cargo install --path editor`, and `cargo install --path crates/cli` for the tools that an agent in it gets. Then open a character folder:
+It is on the [releases page](https://github.com/mangerik/bonekit/releases): a `.dmg` for Macs, one for Apple silicon and one for Intel, in which you drag the editor to Applications, an installer for Windows, and a `.deb` and a `.tar.gz` for Linux, see [The editor on Linux](#the-editor-on-linux). The files for Macs with Intel and for Windows are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet. To build it yourself you need Rust 1.95 or newer: `cargo install --path editor`, and `cargo install --path crates/cli` for the tools that an agent in it gets. Then open a character folder:
 
 ```sh
 bonekit-editor hero
@@ -318,7 +318,7 @@ The one that was opened last comes first. A character walks while the pointer is
 **The first start.** The system may ask once:
 
 - macOS says that the app comes from the internet. Press *Open*.
-- Windows, once its installer is out, says "Windows protected your PC", because the installer is not signed yet. Press *More info*, then *Run anyway*.
+- Windows may say "Windows protected your PC", because the installer is not signed. Press *More info*, then *Run anyway*.
 - Linux asks nothing.
 
 | What you see | What it is |

@@ -313,7 +313,7 @@ Program tersendiri yang memutar karakter tanpa Godot, dan tempat Anda menata sen
 
 ![Editor dengan Kirana](../media/editor.webp)
 
-Ia ada di [halaman rilis](https://github.com/mangerik/bonekit/releases): `.dmg` untuk Mac dengan Apple silicon, tempat Anda menyeret editornya ke Applications, dan `.deb` serta `.tar.gz` untuk Linux, lihat [Editor di Linux](#editor-di-linux). File untuk Mac dengan Intel dan untuk Windows belum keluar. Keduanya sudah dibuat, dan masing-masing keluar begitu ada yang mencobanya di komputer seperti itu. Untuk membangunnya sendiri dibutuhkan Rust 1.95 atau lebih baru: `cargo install --path editor`, dan `cargo install --path crates/cli` untuk alat yang didapat agent di dalamnya. Lalu buka folder karakter:
+Ia ada di [halaman rilis](https://github.com/mangerik/bonekit/releases): `.dmg` untuk Mac, satu untuk Apple silicon dan satu untuk Intel, tempat Anda menyeret editornya ke Applications, pemasang untuk Windows, dan `.deb` serta `.tar.gz` untuk Linux, lihat [Editor di Linux](#editor-di-linux). File untuk Mac dengan Intel dan untuk Windows masih alpha: berjalan di mesin uji, tetapi belum ada yang mencobanya di komputer sungguhan seperti itu. Untuk membangunnya sendiri dibutuhkan Rust 1.95 atau lebih baru: `cargo install --path editor`, dan `cargo install --path crates/cli` untuk alat yang didapat agent di dalamnya. Lalu buka folder karakter:
 
 ```sh
 bonekit-editor hero
@@ -330,7 +330,7 @@ Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atas
 **Saat pertama dibuka.** Sistem bisa bertanya satu kali:
 
 - macOS berkata bahwa aplikasinya berasal dari internet. Tekan *Open*.
-- Windows, begitu pemasangnya keluar, menampilkan "Windows protected your PC", karena pemasangnya belum ditandatangani. Tekan *More info*, lalu *Run anyway*.
+- Windows bisa menampilkan "Windows protected your PC", karena pemasangnya belum ditandatangani. Tekan *More info*, lalu *Run anyway*.
 - Linux tidak bertanya.
 
 | Yang terlihat | Artinya |

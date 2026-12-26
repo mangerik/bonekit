@@ -60,12 +60,14 @@ Kebutuhan: **[Godot 4.7](https://godotengine.org/download)** atau lebih baru. Di
 | Komputer | File di [halaman rilis](https://github.com/mangerik/bonekit/releases) |
 |---|---|
 | Mac dengan Apple silicon | `bonekit-editor-macos-arm64.dmg` |
-| Mac dengan Intel | Belum keluar. Sudah dibuat, dan keluar begitu ada yang mencobanya di Mac seperti itu |
-| Windows | Belum keluar. Sudah dibuat, dan keluar begitu ada yang mencobanya di komputer Windows sungguhan |
+| Mac dengan Intel, alpha | `bonekit-editor-macos-intel.dmg` |
+| Windows, alpha | `bonekit-editor-windows-x64-setup.exe` |
 | Ubuntu dan Debian | `bonekit-editor-linux-x64.deb`. [Cara memasang dan mencopotnya](docs/id/guide.md#editor-di-linux) |
 | Linux lain | `bonekit-editor-linux-x64.tar.gz`. [Cara memasang dan mencopotnya](docs/id/guide.md#editor-di-linux) |
 
-Yang bisa dilakukannya ada di [panduan](docs/id/guide.md#editor). `SHA256SUMS` di samping file-file itu berisi checksum-nya.
+**Untuk Windows dan Mac dengan Intel, ini masih alpha.** Filenya berjalan di mesin uji, tetapi belum ada yang mencobanya di komputer sungguhan seperti itu. Jadi mungkin masih ada yang kurang mulus, dan [beri tahu kami apa yang rusak](https://github.com/mangerik/bonekit/issues). Pemasang Windows belum ditandatangani: Windows bisa menampilkan "Windows protected your PC"; pilih *More info*, lalu *Run anyway*.
+
+Yang bisa dilakukan editornya ada di [panduan](docs/id/guide.md#editor). `SHA256SUMS` di samping file-file itu berisi checksum-nya.
 
 **Untuk bekerja dengan perintah,** ikuti ketiga langkah ini. Semuanya dimulai dari folder yang sama, misalnya folder kosong.
 
@@ -76,8 +78,8 @@ Unduh file untuk komputer Anda dan addon Godot, `bonekit-godot-addon.zip`, dari 
 | Komputer | File |
 |---|---|
 | Mac dengan Apple silicon | `bonekit-macos-arm64.tar.gz` |
-| Mac dengan Intel | Belum keluar. Sudah dibuat, dan keluar begitu ada yang mencobanya di Mac seperti itu |
-| Windows | Belum keluar. Sudah dibuat, dan keluar begitu ada yang mencobanya di komputer Windows sungguhan |
+| Mac dengan Intel, alpha | `bonekit-macos-intel.tar.gz` |
+| Windows, alpha | `bonekit-windows-x64.zip` |
 | Linux | `bonekit-linux-x64.tar.gz` |
 
 Atau dengan [GitHub CLI](https://cli.github.com), contohnya untuk Mac dengan Apple silicon:
@@ -95,7 +97,7 @@ export PATH="$PWD/bin:$PATH"
 bonekit --version
 ```
 
-Di Windows, begitu filenya keluar, dengan PowerShell: `Expand-Archive bonekit-windows-x64.zip bin`, lalu `$env:Path = "$PWD\bin;$env:Path"`. Supaya programnya ada di setiap terminal, pindahkan ke folder yang selalu ada di `PATH`.
+Di Windows, dengan PowerShell: `Expand-Archive bonekit-windows-x64.zip bin`, lalu `$env:Path = "$PWD\bin;$env:Path"`. Supaya programnya ada di setiap terminal, pindahkan ke folder yang selalu ada di `PATH`.
 
 Program untuk macOS sudah ditandatangani. Bila diunduh lewat browser, macOS bertanya kepada Apple saat program itu pertama dijalankan, dan butuh internet satu kali.
 

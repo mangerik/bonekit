@@ -41,12 +41,14 @@ You need **[Godot 4.7](https://godotengine.org/download)** or newer. The command
 | Computer | File on the [releases page](https://github.com/mangerik/bonekit/releases) |
 |---|---|
 | Mac with Apple silicon | `bonekit-editor-macos-arm64.dmg` |
-| Mac with Intel | Not out yet. It is built, and comes out when somebody has tried it on such a Mac |
-| Windows | Not out yet. It is built, and comes out when somebody has tried it on a real Windows computer |
+| Mac with Intel, alpha | `bonekit-editor-macos-intel.dmg` |
+| Windows, alpha | `bonekit-editor-windows-x64-setup.exe` |
 | Ubuntu and Debian | `bonekit-editor-linux-x64.deb`. [How to install and remove it](docs/guide.md#the-editor-on-linux) |
 | Other Linux | `bonekit-editor-linux-x64.tar.gz`. [How to install and remove it](docs/guide.md#the-editor-on-linux) |
 
-What it can do is in the [guide](docs/guide.md#the-editor). `SHA256SUMS` beside the files holds their checksums.
+**Windows and Macs with Intel are an alpha.** The files start on test machines, but nobody has tried them on a real computer of that kind yet, so expect rough edges and [tell us what breaks](https://github.com/mangerik/bonekit/issues). The Windows installer is not signed: Windows may say "Windows protected your PC"; choose *More info*, then *Run anyway*.
+
+What the editor can do is in the [guide](docs/guide.md#the-editor). `SHA256SUMS` beside the files holds their checksums.
 
 **To work with commands,** follow these three steps. They start in the same folder, an empty one for example.
 
@@ -57,8 +59,8 @@ Download the file for your computer and the Godot addon, `bonekit-godot-addon.zi
 | Computer | File |
 |---|---|
 | Mac with Apple silicon | `bonekit-macos-arm64.tar.gz` |
-| Mac with Intel | Not out yet. It is built, and comes out when somebody has tried it on such a Mac |
-| Windows | Not out yet. It is built, and comes out when somebody has tried it on a real Windows computer |
+| Mac with Intel, alpha | `bonekit-macos-intel.tar.gz` |
+| Windows, alpha | `bonekit-windows-x64.zip` |
 | Linux | `bonekit-linux-x64.tar.gz` |
 
 Or with the [GitHub CLI](https://cli.github.com), here for a Mac with Apple silicon:
@@ -76,7 +78,7 @@ export PATH="$PWD/bin:$PATH"
 bonekit --version
 ```
 
-On Windows, once its file is out, in PowerShell: `Expand-Archive bonekit-windows-x64.zip bin`, then `$env:Path = "$PWD\bin;$env:Path"`. To have the program in every terminal, move it to a folder that is in your `PATH` for good.
+On Windows, in PowerShell: `Expand-Archive bonekit-windows-x64.zip bin`, then `$env:Path = "$PWD\bin;$env:Path"`. To have the program in every terminal, move it to a folder that is in your `PATH` for good.
 
 The program for macOS is signed. If you downloaded it with a browser, macOS asks Apple about it at the first start, which needs the internet once.
 
