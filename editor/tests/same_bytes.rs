@@ -34,7 +34,7 @@ fn compiles_the_same_bytes_as_the_program() {
 fn compiles_the_same_templates_as_the_program() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let kept = std::fs::read_to_string(root.join("tests/bytes.txt")).unwrap();
-    assert_eq!(kept.lines().count(), 3);
+    assert_eq!(kept.lines().count(), 5);
     for line in kept.lines() {
         let (name, sum) = line.rsplit_once(' ').unwrap();
         let id = name.split(' ').next().unwrap();

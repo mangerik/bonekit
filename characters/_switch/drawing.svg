@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 128" width="240" height="128">
+<!-- A switch while it is off: a bud that sleeps at the left. Every top-level <g id> is one part; character.toml stacks them. -->
+<defs>
+<linearGradient id="track_g" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="124"><stop offset="0" stop-color="#8E7C96"/><stop offset="1" stop-color="#B9A9BE"/></linearGradient>
+<linearGradient id="lit_g" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="118"><stop offset="0" stop-color="#3F8F4F"/><stop offset="1" stop-color="#9BD45A"/></linearGradient>
+<radialGradient id="knob_g" gradientUnits="userSpaceOnUse" cx="52" cy="48" r="62"><stop offset="0" stop-color="#FFFDF4"/><stop offset=".6" stop-color="#FFEBC9"/><stop offset="1" stop-color="#F0BE85"/></radialGradient>
+</defs>
+<g id="track"><rect x="4" y="4" width="232" height="120" rx="60" fill="#4A1F3D"/><rect x="10" y="10" width="220" height="108" rx="54" fill="url(#track_g)"/></g>
+<g id="lit"><rect x="10" y="10" width="220" height="108" rx="54" fill="url(#lit_g)"/></g>
+<g id="petals" data-line="4"><path id="petals_s" fill="#E4588F" d="M45.5 30 a18.5 18.5 0 1 0 37 0 a18.5 18.5 0 1 0 -37 0Z M77.8 53.5 a18.5 18.5 0 1 0 37 0 a18.5 18.5 0 1 0 -37 0Z M65.5 91.5 a18.5 18.5 0 1 0 37 0 a18.5 18.5 0 1 0 -37 0Z M25.5 91.5 a18.5 18.5 0 1 0 37 0 a18.5 18.5 0 1 0 -37 0Z M13.2 53.5 a18.5 18.5 0 1 0 37 0 a18.5 18.5 0 1 0 -37 0Z"/></g>
+<g id="knob"><circle cx="64" cy="64" r="42" fill="#4A1F3D"/><circle cx="64" cy="64" r="37.5" fill="url(#knob_g)"/><ellipse cx="50" cy="42" rx="13" ry="7" transform="rotate(-32 50 42)" fill="#FFFFFF" opacity=".8"/></g>
+<g id="asleep" fill="none" stroke="#4A1F3D" stroke-width="4.5" stroke-linecap="round"><path d="M43 63 Q50 70 57 63"/><path d="M71 63 Q78 70 85 63"/></g>
+<g id="awake"><circle cx="50" cy="62" r="6" fill="#4A1F3D"/><circle cx="78" cy="62" r="6" fill="#4A1F3D"/><path d="M53 75 Q64 89 75 75" fill="none" stroke="#4A1F3D" stroke-width="4.5" stroke-linecap="round"/></g>
+</svg>

@@ -2829,7 +2829,11 @@ fn begin(folder: &Path, mascot: bool, after: Option<&Picture>) -> Result<String,
             Err(e) => why = format!(" ({e})"),
         }
     }
-    bonekit_core::make_folder(folder, mascot)?;
+    let begin = match mascot {
+        true => bonekit_core::Begin::Mascot,
+        false => bonekit_core::Begin::Game,
+    };
+    bonekit_core::make_folder(folder, begin)?;
     let mut about = match mascot {
         true => ", and a mascot: it stands and plays clips, and has no movement of a game. Its two files are still the small figure of bonekit new --mascot, whose clips wave, cheer, nod and talk are made for its two arms. Follow the guide and its topic mascot, draw what was asked for in its place, and give it the clips that suit it".to_string(),
         false => ". Its two files are still the small figure of bonekit new, which has every movement. Follow the guide, and draw what was asked for in its place".into(),

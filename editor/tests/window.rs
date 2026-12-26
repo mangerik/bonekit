@@ -1222,7 +1222,7 @@ fn how_long_a_frame_takes() {
 #[test]
 fn paints_the_lists_of_moves() {
     for id in [
-        "kirana", "naga", "gupala", "_mascot", "oren", "jalak", "raka",
+        "kirana", "naga", "gupala", "_mascot", "_switch", "oren", "jalak", "raka",
     ] {
         for (name, high) in [("moves", 900.0), ("moves-all", 1700.0)] {
             let folder = root().join("characters").join(id);

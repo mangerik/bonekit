@@ -1,0 +1,47 @@
+# A switch, drawn while it is off. It is still until a clip plays: hover, press and click by themselves in a button.
+# Points are [x, y] in drawing.svg, y down. An angle above 0 turns clockwise as you look at the picture.
+
+[character]
+kind = "ui"                  # new, and may still change
+box = [0, 0, 240, 128]       # left, top, width, height: what fills the element of the page
+ink = "#4A1F3D"
+
+# From back to front. Each part is a <g id="..."> of the drawing. `at` is the point that a part turns and grows round, `on`
+# is the part it goes along with. Without `at` a part does not move by itself.
+[parts]
+track = {}
+lit = { at = [120, 64] }
+petals = { at = [64, 64], on = "knob" }
+knob = { at = [64, 64] }
+asleep = { on = "knob" }
+awake = { on = "knob" }
+
+[rest]
+"awake.show" = 0
+
+# How it is while nothing plays. Off: the green and the petals are too small to be seen.
+[idle]
+"lit.scale" = [0.001, 0.001]
+"petals.scale" = [0.001, 0.001]
+
+[clip.hover]
+length = 0.5
+"knob.pos" = [[0.0, [0, 0]], [0.18, [9, 0], 0.5], [0.5, [0, 0], -1.8]]
+knob = [[0.0, 0], [0.18, 14, 0.5], [0.5, 0, -1.8]]
+
+[clip.press]
+length = 0.4
+"knob.scale" = [[0.0, [1, 1]], [0.08, [1.1, 0.88], 0.5], [0.4, [1, 1], -1.8]]
+
+# Rolls to the right and wakes up. One file cannot stay on yet: the page changes to the file of the switch that is on in the
+# still part at the end, from 0.6 s. `bonekit guide ui` says how that one is made.
+[clip.click]
+length = 1.0
+fade_in = 0
+fade_out = 0
+"knob.pos" = [[0.0, [0, 0]], [0.08, [-5, 0], 0.5], [0.4, [119, 0], -1.8], [0.56, [112, 0], -1.8]]
+knob = [[0.0, 0], [0.08, -8, 0.5], [0.4, 372, -1.8], [0.56, 360, -1.8]]
+"lit.scale" = [[0.0, [0.001, 0.001]], [0.08, [0.001, 0.001]], [0.44, [1, 1], -1.8]]
+"petals.scale" = [[0.0, [0.001, 0.001]], [0.26, [0.001, 0.001]], [0.46, [1.18, 1.18], 0.5], [0.6, [1, 1], -1.8]]
+"asleep.show" = [[0.0, 1], [0.24, 1], [0.241, 0]]
+"awake.show" = [[0.0, 0], [0.24, 0], [0.241, 1]]

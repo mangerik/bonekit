@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src data:">
+<title>Drawn things that stay still</title>
+<link rel="stylesheet" href="/tests/page.css">
+<script type="module" src="/player/bonekit.js"></script>
+<p><button id="switch" role="switch" aria-checked="false" aria-label="Light"><bonekit-view src="/made/light.bonekit"></bonekit-view></button></p>
+<div class="far"></div>
+<p><bonekit-view id="loader" class="pip" src="/made/loader.bonekit" label="Loading"></bonekit-view></p>

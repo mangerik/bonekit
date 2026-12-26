@@ -249,7 +249,7 @@ fn a_mascot_is_told_what_belongs_to_a_game() {
         .map(|(to, wanted)| (data, mark, &to[..], *wanted))
         .collect();
     cases.extend([
-        (data, "\"mascot\"", "\"maskot\"", "there is no \"maskot\", expected \"game\" or \"mascot\""),
+        (data, "\"mascot\"", "\"maskot\"", "there is no \"maskot\", expected one of \"game\", \"mascot\", \"ui\""),
         (data, "kind = \"mascot\"\n", "", "[character]: missing \"body\""),
         (data, "\n[idle]\n", "\n[walk]\nhead = 3\n[idle]\n", "[walk]: a mascot has [idle] and clips of its own"),
         (data, "\n[idle]\n", "\n[attack2]\nhead = 3\n[idle]\n", "[attack2]: a mascot has [idle] and clips of its own"),
@@ -269,6 +269,253 @@ fn a_mascot_is_told_what_belongs_to_a_game() {
         ),
     ]);
     broken("_mascot", &cases);
+}
+
+/// The JSON at the beginning of a character file.
+fn head_of(file: &Path) -> serde_json::Value {
+    let bytes = fs::read(file).unwrap();
+    let end = 16 + u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    serde_json::from_slice(&bytes[16..end]).unwrap()
+}
+
+#[test]
+fn a_switch_and_a_loader_begin_as_templates() {
+    let place = scratch("drawn-things");
+    let clips = [
+        ("switch", &["idle", "hover", "press", "click"][..]),
+        ("loader", &["idle", "done"][..]),
+    ];
+    for (what, clips) in clips {
+        let folder = place.join(what);
+        let thing = folder.to_str().unwrap();
+        let (ok, text) = bonekit(&["new", thing, &format!("--{what}")]);
+        assert!(ok, "{text}");
+        let pointer = fs::read_to_string(folder.join("AGENTS.md")).unwrap();
+        assert!(pointer.contains("`bonekit guide ui`"), "{pointer}");
+        let (ok, text) = bonekit(&["build", thing]);
+        assert!(ok, "{text}");
+        let head = head_of(&folder.join(format!("{what}.bonekit")));
+        // The players know it as a mascot, with the box besides.
+        assert_eq!(head["kind"], "mascot");
+        assert_eq!(head["box"][2], 240.0);
+        let has = head["clips"].as_array().unwrap().iter();
+        let has: Vec<&str> = has.map(|c| c["name"].as_str().unwrap()).collect();
+        assert_eq!(has, clips);
+        let (_, text) = bonekit(&["check", thing]);
+        assert_eq!(text.matches("hint: ").count(), 1, "{text}");
+        assert!(text.contains("those of the template of bonekit new"));
+    }
+    let both = place.join("both");
+    let both = both.to_str().unwrap();
+    for more in [["--switch", "--loader"], ["--mascot", "--switch"]] {
+        let (ok, _) = bonekit(&["new", both, more[0], more[1]]);
+        assert!(!ok && !Path::new(both).exists(), "{more:?}");
+    }
+}
+
+/// Each part with a point of its own gets a bone, whatever the order of the file, and the others go along.
+#[test]
+fn a_part_that_turns_gets_its_bone() {
+    let parts = "asleep = { on = \"knob\" }\nawake = { on = \"asleep\" }\n";
+    let folder = changed(
+        "pivots",
+        "_switch",
+        &[
+            (
+                "character.toml",
+                "asleep = { on = \"knob\" }\nawake = { on = \"knob\" }\n",
+                "",
+            ),
+            (
+                "character.toml",
+                "track = {}\n",
+                &format!("{parts}track = {{}}\n"),
+            ),
+        ],
+    );
+    let file = folder.join("built.bonekit");
+    let (ok, text) = bonekit(&[
+        "build",
+        folder.to_str().unwrap(),
+        "-o",
+        file.to_str().unwrap(),
+    ]);
+    assert!(ok, "{text}");
+    let head = head_of(&file);
+    let bones = head["bones"].as_array().unwrap().iter();
+    let bones: Vec<_> = bones
+        .map(|b| (b["name"].as_str().unwrap(), b["parent"].as_str()))
+        .collect();
+    assert_eq!(
+        bones,
+        [
+            ("root", None),
+            ("lit", Some("root")),
+            ("knob", Some("root")),
+            ("petals", Some("knob"))
+        ]
+    );
+    // `awake` hangs on `asleep`, which hangs on the knob.
+    let skins = head["skins"].as_array().unwrap();
+    let of = |part: &str| {
+        let named = |s: &&serde_json::Value| s["parts"][0]["name"] == part;
+        let skin = skins.iter().find(named);
+        skin.unwrap_or_else(|| panic!("{part}: {head}"))["weights"][0]["bone"].clone()
+    };
+    assert_eq!([of("asleep"), of("awake")], ["knob", "knob"]);
+}
+
+#[test]
+fn a_drawn_thing_is_told_what_it_has_no_use_for() {
+    let data = "character.toml";
+    let mark = "kind = \"ui\" ";
+    let line = "box = [0, 0, 240, 128]";
+    let head = |more: &str| format!("{more}\n{mark}");
+    let heads = [
+        (
+            "body = \"two_legs\"",
+            "[character] body: a ui character does not stand anywhere",
+        ),
+        (
+            "origin = [1, 2]",
+            "[character] origin: a ui character does not stand anywhere",
+        ),
+        (
+            "shadow = [9, 9]",
+            "[character] shadow: a ui character does not stand anywhere",
+        ),
+        (
+            "dust = \"knob\"",
+            "[character] dust: nothing in a ui character raises dust",
+        ),
+    ];
+    let heads = heads.map(|(line, wanted)| (head(line), wanted));
+    let mut cases: Vec<_> = heads
+        .iter()
+        .map(|(to, wanted)| (data, mark, &to[..], *wanted))
+        .collect();
+    cases.extend([
+        (data, line, "", "[character]: missing \"box\""),
+        (
+            data,
+            line,
+            "box = [0, 0, 240, 0]",
+            "[character] box: its width and its height have to be above 0",
+        ),
+        (
+            data,
+            mark,
+            "pixels = 9\nkind = \"ui\" ",
+            "[character] pixels: has to be from 50 to 4000",
+        ),
+        (
+            data,
+            "[rest]",
+            "[walk]\nknob = 3\n[rest]",
+            "[walk]: a ui character has [idle] and clips of its own",
+        ),
+        (
+            data,
+            "[rest]",
+            "[facing_left]\nbones = []\n[rest]",
+            "[facing_left]: a ui character has no such section",
+        ),
+        (
+            data,
+            "petals = { at = [64, 64], on = \"knob\" }",
+            "petals = { at = [64, 64], on = \"knop\" }",
+            "\"petals\" hangs on \"knop\", which is no bone and no part in one piece",
+        ),
+        (
+            data,
+            "knob = { at = [64, 64] }",
+            "knob = { at = [64, 64], on = \"petals\" }",
+            "hang on each other in a circle",
+        ),
+        (
+            data,
+            "[rest]",
+            "[bones]\nknob = [\"root\", [64, 64]]\n[rest]",
+            "[parts] knob: a bone has the same name",
+        ),
+        (
+            data,
+            "track = {}",
+            "track = { bone = \"root\", at = [1, 1] }",
+            "[parts] track: it has a bone already",
+        ),
+        (
+            data,
+            "[clip.hover]\n",
+            "[clip.hover]\ntrack = 3\n",
+            "the part \"track\" cannot move yet",
+        ),
+    ]);
+    broken("_switch", &cases);
+    // The box and the pivots are for this kind alone.
+    let cases = [
+        (
+            data,
+            "shadow = [110, 13]",
+            "shadow = [110, 13]\nbox = [0, 0, 9, 9]",
+            "[character] box: only a character with kind = \"ui\" has it",
+        ),
+        (
+            data,
+            "[parts]\n",
+            "[parts]\nhat = { bone = \"head\", at = [1, 1] }\n",
+            "[parts] hat: at and on are only for a character with kind = \"ui\"",
+        ),
+    ];
+    broken("_mascot", &cases);
+}
+
+/// A thing that is shown large says so, and gets smoother curves for it.
+#[test]
+fn a_drawn_thing_is_as_smooth_as_its_size_needs() {
+    let size = |name: &str, more: &str| {
+        let kind = format!("kind = \"ui\"\n{more}");
+        let folder = changed(
+            name,
+            "_switch",
+            &[("character.toml", "kind = \"ui\"", &kind)],
+        );
+        let file = folder.join("built.bonekit");
+        let out = file.to_str().unwrap();
+        let (ok, text) = bonekit(&["build", folder.to_str().unwrap(), "-o", out]);
+        assert!(ok, "{text}");
+        fs::metadata(file).unwrap().len()
+    };
+    let usual = size("smooth-none", "");
+    assert_eq!(usual, size("smooth-0400", "pixels = 400 #"));
+    let large = size("smooth-1600", "pixels = 1600 #");
+    assert!(usual <= 50_000 && large > usual * 5 / 4, "{usual} {large}");
+}
+
+#[test]
+fn a_box_that_leaves_a_part_of_the_drawing_out_is_a_hint() {
+    let folder = changed(
+        "past-box",
+        "_switch",
+        &[(
+            "character.toml",
+            "box = [0, 0, 240, 128]",
+            "box = [40, 0, 200, 128]",
+        )],
+    );
+    let (_, report) = json(&["check", "--json", folder.to_str().unwrap()]);
+    let hints = report["hints"].as_array().unwrap();
+    let hint = hints.iter().find(|h| h["code"] == "past-box");
+    let hint = hint.unwrap_or_else(|| panic!("{report}"));
+    assert!(
+        hint["text"]
+            .as_str()
+            .unwrap()
+            .contains("past its left edge"),
+        "{hint}"
+    );
+    let guide = fs::read_to_string(source("").join("../docs/guide.md")).unwrap();
+    assert!(guide.contains("| `past-box` |"));
 }
 
 #[test]
@@ -1186,7 +1433,9 @@ fn what_check_says_to_people_stays_the_same() {
             .replace(&folder.display().to_string().replace('\\', "/"), name);
     };
     for id in [
+        "_loader",
         "_mascot",
+        "_switch",
         "_template",
         "gupala",
         "jalak",
@@ -1222,7 +1471,13 @@ fn what_check_says_to_people_stays_the_same() {
 #[test]
 fn the_templates_keep_their_bytes() {
     let mut now = String::new();
-    for (id, turned) in [("_template", false), ("_mascot", false), ("_mascot", true)] {
+    for (id, turned) in [
+        ("_template", false),
+        ("_mascot", false),
+        ("_mascot", true),
+        ("_switch", false),
+        ("_loader", false),
+    ] {
         let text = |file| {
             fs::read_to_string(source(id).join(file))
                 .unwrap()
@@ -1259,7 +1514,7 @@ fn the_examples_get_no_hints() {
         assert!(ok && !text.contains("hint"), "{text}");
     }
     // The templates are there to be drawn over, and flat, but nothing comes off them either.
-    for id in ["_template", "_mascot"] {
+    for id in ["_template", "_mascot", "_switch", "_loader"] {
         let (ok, text) = bonekit(&["check", source(id).to_str().unwrap()]);
         assert!(ok && !text.contains("comes off"), "{text}");
     }

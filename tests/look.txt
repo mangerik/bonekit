@@ -45,6 +45,37 @@ cheer 1.60: on the ground
   root [240, 700]  body [240, 654]  head [242, 442]  leaf_l1 [222, 190]  leaf_l2 [186, 113]  leaf_r1 [228, 190]  leaf_r2 [274, 130]  arm_l1 [186, 477]  arm_l2 [163, 538]  arm_r1 [298, 479]  arm_r2 [319, 539]
 check finds no mistakes and no hints
 
+[_switch --clip click --moments 6 --joints] 2b17d68db1cb809b
+_switch. Numbers are units of drawing.svg. Its box is [0, 0, 240, 128], and fills the element of a page.
+click 0.00: x from 4 to 236, y from 4 to 124, hidden: awake
+  root [120, 64]  lit [120, 64]  knob [62, 64]  petals [62, 64]
+click 0.20: x from 4 to 236, y from 4 to 124, hidden: awake
+  root [120, 64]  lit [120, 64]  knob [96, 64]  petals [96, 64]
+click 0.40: x from 4 to 243, y from 4 to 124, hidden: asleep
+  root [120, 64]  lit [120, 64]  knob [183, 64]  petals [183, 64]
+click 0.60: x from 4 to 236, y from 4 to 124, hidden: asleep
+  root [120, 64]  lit [120, 64]  knob [176, 64]  petals [176, 64]
+click 0.80: x from 4 to 236, y from 4 to 124, hidden: asleep
+  root [120, 64]  lit [120, 64]  knob [176, 64]  petals [176, 64]
+click 1.00: x from 4 to 236, y from 4 to 124, hidden: awake
+  root [120, 64]  lit [120, 64]  knob [64, 64]  petals [64, 64]
+check finds no mistakes and no hints
+
+[_loader] bf2089b58ab9e890
+_loader. Numbers are units of drawing.svg. Its box is [0, 0, 240, 240], and fills the element of a page.
+as drawn: x from 47 to 199, y from 8 to 238
+idle 0.64: x from 46 to 191, y from 41 to 238
+done 0.56: x from 48 to 186, y from 31 to 238
+check finds no mistakes and no hints
+
+[_loader --clip done --moments 4] dba657f503490696
+_loader. Numbers are units of drawing.svg. Its box is [0, 0, 240, 240], and fills the element of a page.
+done 0.00: x from 46 to 200, y from 32 to 238
+done 0.47: x from 54 to 186, y from 17 to 238
+done 0.93: x from 53 to 201, y from 34 to 237
+done 1.40: x from 47 to 203, y from 34 to 238
+check finds no mistakes and no hints
+
 [oren] d95292da9f87b7b4
 oren. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 712.
 as drawn: on the ground, hidden: mouth_ouch

@@ -139,6 +139,8 @@ pub struct Rig<'r> {
     pub channels: &'r [Channel],
     /// Chain and its bones.
     pub chains: &'r [(String, Vec<String>)],
+    /// Its parts get their bones from a point `at`.
+    pub ui: bool,
 }
 
 pub struct Gait {
@@ -191,7 +193,15 @@ pub fn build(
                     let chains = rig.chains.iter().map(|c| &c.0[..]);
                     let known = rig.channels.iter().map(|c| &c.name[..]).chain(chains);
                     let near = nearest(name, known);
-                    let text = format!("no such bone, chain, leg, part or face value{near}");
+                    let part = name.split('.').next().unwrap_or(name);
+                    let shown = format!("{part}.show");
+                    let still = rig.ui && rig.channels.iter().any(|c| c.name == shown);
+                    let text = match still {
+                        true => format!(
+                            "the part \"{part}\" cannot move yet. Give it the point it turns and grows round: {part} = {{ at = [x, y] }} in [parts]"
+                        ),
+                        false => format!("no such bone, chain, leg, part or face value{near}"),
+                    };
                     reader.error(entry.at, &text);
                 }
                 break;
@@ -615,6 +625,7 @@ mod tests {
                 channel("lid", Kind::Face),
             ],
             chains: &[("tail".into(), vec!["tail1".into(), "tail2".into()])],
+            ui: false,
         };
         let table = DeTable::parse(text).unwrap();
         let source = Source {

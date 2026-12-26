@@ -311,10 +311,11 @@ func _mascot(path: String, label: String) -> void:
 	said.clear()
 	who.play(clips[0])
 	await _wait(0.1)
-	who.play(clips[1])
+	var next: StringName = clips[-1]
+	who.play(next)
 	await _tick()
-	_expect(who.state() == clips[1] and said == ["clip_finished " + clips[0]], "%s: a clip takes the place of the one before" % label, "%s %s" % [who.state(), said])
-	await _wait(_length(clips[1]) + 0.5)
+	_expect(who.state() == next and said == ["clip_finished " + clips[0]], "%s: a clip takes the place of the one before" % label, "%s %s" % [who.state(), said])
+	await _wait(_length(next) + 0.5)
 	said.clear()
 	who.move(1.0, true)
 	who.jump()
@@ -340,7 +341,11 @@ func _mascot(path: String, label: String) -> void:
 		await _tick()
 		lids[who.lid] = true
 	var held := range(bones.size()).all(func(i): return bones[i].transform.is_equal_approx(before[i]))
-	_expect(held and lids.size() > 1 and who.play(clips[0]), "%s: with reduced motion it holds still, blinks, and still plays" % label, "%s %d" % [held, lids.size()])
+	var idle := (who.get_node("AnimationPlayer") as AnimationPlayer).get_animation(&"idle")
+	var blinks := range(idle.get_track_count()).any(func(i):
+		var values := range(idle.track_get_key_count(i)).map(func(k): return idle.track_get_key_value(i, k))
+		return str(idle.track_get_path(i)).ends_with(":lid") and values.any(func(v): return v != values[0]))
+	_expect(held and (lids.size() > 1) == blinks and who.play(clips[0]), "%s: with reduced motion it holds still, only blinks, and still plays" % label, "%s %d" % [held, lids.size()])
 	stage.free()
 	await physics_frame
 
@@ -968,7 +973,7 @@ func _fresh_project(paths: PackedStringArray) -> void:
 	FileAccess.open(folder + "/import.gd", FileAccess.WRITE).store_string(FileAccess.get_file_as_string("res://../tests/guest-import.txt"))
 	var i := _godot(["--path", folder, "--import"])
 	var shown := _godot(["--path", folder, "--fixed-fps", "60", "res://addons/bonekit/preview.tscn", "--", "--show"])
-	_expect(shown[0] == 0 and ("get up" in shown[1] or "talk" in shown[1]) and not "ERROR" in shown[1], "the preview shows every move there and closes", shown[1])
+	_expect(shown[0] == 0 and ["get up", "talk", "done"].any(func(last): return last in shown[1]) and not "ERROR" in shown[1], "the preview shows every move there and closes", shown[1])
 	var r := _godot(["--path", folder, "--fixed-fps", "60", "-s", "import.gd"])
 	_expect(r[1].count("GUEST OK") == paths.size() and not "SCRIPT ERROR" in r[1], "a fresh empty project imports the character files, which walk and strike there, or play a clip", i[1] + r[1])
 	_games(folder)

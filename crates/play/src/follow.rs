@@ -35,6 +35,8 @@ pub(crate) struct Follow {
     /// Place and speed of what each bone of a chain drags along.
     particles: Vec<Option<[Vec2; 2]>>,
     feet: Vec<Foot>,
+    /// Nothing swings any more that could be seen.
+    calmed: bool,
 }
 
 impl Follow {
@@ -42,12 +44,20 @@ impl Follow {
         Follow {
             particles: vec![None; c.parents.len()],
             feet: vec![Foot::default(); c.legs.len()],
+            calmed: true,
         }
     }
 
     /// Nothing swings on from here.
     pub fn still(&mut self) {
         self.particles.fill(None);
+        self.calmed = true;
+    }
+
+    /// Whether the next tick would look the same as this one, as long as the clip does.
+    pub fn rests(&self) -> bool {
+        let stands = |f: &Foot| f.step.is_none() && (f.lock.is_some() || fabs(f.offset) < 0.01);
+        self.calmed && self.feet.iter().all(stands)
     }
 
     /// The character was put somewhere else: the feet stand under it at once.
@@ -59,6 +69,7 @@ impl Follow {
 
     /// The tip of each bone is dragged by a damped particle, so bones lag, overshoot and settle.
     pub fn swing(&mut self, c: &Character, pose: &mut Pose, by: Vec2, dt: f64) {
+        self.calmed = true;
         for chain in &c.chains {
             for (bone, tip) in chain.bones.iter().zip(&chain.tips) {
                 let place = c.place(pose, *bone);
@@ -68,6 +79,7 @@ impl Follow {
                 *speed += (want - *at) * chain.stiffness * dt;
                 *speed *= exp(-chain.damping * dt);
                 *at += *speed * dt;
+                self.calmed &= (want - *at).hypot() < 0.01 && speed.hypot() < 0.1;
                 let bend = between(want - place.translation(), *at - place.translation());
                 pose.bones[*bone].angle += bend.clamp(-chain.limit, chain.limit);
             }

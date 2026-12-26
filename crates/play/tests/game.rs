@@ -311,11 +311,12 @@ fn play<'t>(game: &mut Game<'t>, name: &str, scene: &'t str) {
 fn does_in_a_game_what_the_addon_does_in_godot() {
     let mut off = vec![];
     for id in [
-        "_mascot", "gupala", "jalak", "kirana", "naga", "oren", "raka",
+        "_loader", "_mascot", "_switch", "gupala", "jalak", "kirana", "naga", "oren", "raka",
     ] {
-        let c = match id {
-            "_mascot" => mascot(),
-            _ => example(id),
+        let c = if id.starts_with('_') {
+            template(id)
+        } else {
+            example(id)
         };
         let file = root().join(format!("tests/runtime/{id}.txt"));
         let text = std::fs::read_to_string(file).unwrap();
@@ -341,7 +342,7 @@ fn does_in_a_game_what_the_addon_does_in_godot() {
             }
         }
 
-        let least = if c.is_mascot() { 10 } else { 20 };
+        let least = if c.is_mascot() { 8 } else { 20 };
         assert!(scenes > least, "{id}: run tests/runtime.sh --write");
         for (kind, (gap, what)) in worst {
             println!("{id}: {kind} at most {gap:.4}, {what}");
@@ -364,10 +365,62 @@ fn kirana() -> Arc<Character> {
     example("kirana")
 }
 
-/// The template of a mascot, which is built nowhere else.
-fn mascot() -> Arc<Character> {
-    let built = bonekit_core::compile_folder(&root().join("characters/_mascot"));
+/// A template, which is built nowhere else.
+fn template(id: &str) -> Arc<Character> {
+    built(&format!("characters/{id}"))
+}
+
+fn built(folder: &str) -> Arc<Character> {
+    let built = bonekit_core::compile_folder(&root().join(folder));
     Arc::new(Character::read(&built.ok().unwrap().bytes).unwrap())
+}
+
+fn mascot() -> Arc<Character> {
+    template("_mascot")
+}
+
+/// Whether it rests is what the player for a page goes by when it stops painting, so while it does nothing may change.
+#[test]
+fn a_drawn_thing_rests_until_it_is_touched() {
+    // How many ticks it takes to rest, and that it then looks the same for a second.
+    let settles = |actor: &mut Actor| {
+        let mut looks = vec![];
+        for tick in 0..600 {
+            actor.tick(TICK);
+            while actor.signal().is_some() {}
+            let look = actor.look();
+            looks.push((
+                actor.rests(),
+                format!("{:?} {:?}", look.pose.bones, look.stretch),
+            ));
+            if let [.., (true, was), (true, now)] = &looks[..] {
+                assert_eq!(was, now, "{tick}");
+            }
+        }
+        looks.iter().rposition(|l| !l.0).map_or(0, |last| last + 1)
+    };
+    let mut switch = Actor::new(&template("_switch"), Vec2::ZERO, 1);
+    assert!(settles(&mut switch) <= 1);
+    assert!(switch.play("click") && !switch.rests());
+    let taken = settles(&mut switch);
+    assert!((55..75).contains(&taken), "{taken}");
+    let orders: [fn(&mut Actor); 3] = [
+        |a| a.hit_stop(0.2),
+        |a| a.face_towards(-1.0),
+        |a| a.reduced_motion = true,
+    ];
+    for order in orders {
+        order(&mut switch);
+        assert!(!switch.rests());
+        assert!(settles(&mut switch) < 30);
+    }
+
+    // What moves by itself never rests, unless less motion is asked for. And no character of a game does.
+    let mut loader = Actor::new(&template("_loader"), Vec2::ZERO, 1);
+    assert_eq!(settles(&mut loader), 600);
+    loader.reduced_motion = true;
+    assert!(settles(&mut loader) < 5);
+    assert_eq!(settles(&mut Actor::new(&kirana(), Vec2::ZERO, 1)), 600);
 }
 
 /// It asks nothing of the world, so a game that moves everybody by what they ask leaves it where it is.

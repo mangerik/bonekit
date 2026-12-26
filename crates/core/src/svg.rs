@@ -21,7 +21,7 @@ pub type Ring = Vec<Point>;
 pub type Areas = Vec<Vec<Ring>>;
 
 /// Largest gap between a curve and its flattened line, in drawing units.
-const TOLERANCE: f64 = 0.03;
+pub const TOLERANCE: f64 = 0.03;
 /// The points of a curve are put on steps of a billionth of a unit before the curve is cut into lines. kurbo works out
 /// arcs, turns and the edges of strokes with the sine and cosine of the operating system inside the editor, and with
 /// those of `libm` in the program, because the window library switches that. They differ by about 1e-13, and the cutting can

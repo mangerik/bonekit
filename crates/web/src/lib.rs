@@ -124,6 +124,7 @@ pub unsafe extern "C" fn bk_describe(kind: *const Kind) -> *const u8 {
         "mascot": c.is_mascot(),
         "size": head.size,
         "box": c.bounds,
+        "fits": head.fitted.map(|[x, y, w, h]| [x, y, x + w, y + h]),
         "clips": clips.collect::<Vec<_>>(),
         "legs": c.legs.iter().map(|l| &l.name).collect::<Vec<_>>(),
         "bones": head.bones.iter().map(|b| &b.name).collect::<Vec<_>>(),
@@ -331,6 +332,12 @@ pub unsafe extern "C" fn bk_pose(cast: *mut Cast) {
     let cast = unsafe { &mut *cast };
     cast.looks.swap(0, 1);
     cast.looks[1] = cast.actor.look();
+}
+
+/// After the pose: whether it stays like this until an order comes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bk_rests(cast: *const Cast) -> bool {
+    unsafe { &*cast }.actor.rests()
 }
 
 /// Place and speed, whether it stands, its facing, whether it can act, the number of the strike, whether it is down, and

@@ -351,6 +351,17 @@ fn a_character_is_made_with_the_five_tools_alone() {
         assert!(talk.call("new", json!({ "folder": pip, "mascot": true })).0);
         let data = std::fs::read_to_string(project.join(&pip).join("character.toml")).unwrap();
         assert!(data.contains("kind = \"mascot\""));
+        let toggle = folder.replace("hero", "toggle");
+        let (ok, text, _) = talk.call("new", json!({ "folder": toggle, "ui": "switch" }));
+        assert!(ok && text.contains("topic \"ui\""), "{text}");
+        let data = fs::read_to_string(project.join(&toggle).join("character.toml")).unwrap();
+        assert!(data.contains("kind = \"ui\""));
+        // It is not held to the detail of a character.
+        let (ok, _, result) = talk.call("build", json!({ "folder": toggle }));
+        let said = &result["structuredContent"]["unfinished"];
+        assert!(ok && said.is_null(), "{said}");
+        let two = json!({ "folder": "both", "ui": "loader", "mascot": true });
+        assert!(!talk.call("new", two).0 && !project.join("both").exists());
         // A mascot that begins as a picture of the project, and the two side by side.
         let after = folder.replace("hero", "after");
         let picture = "picture-of-pip.png";
@@ -479,7 +490,7 @@ fn a_new_character_that_is_still_thin_is_not_called_finished() {
         let said = result["structuredContent"]["unfinished"].as_str();
         said.map(String::from)
     };
-    for template in ["_template", "_mascot"] {
+    for template in ["_template", "_mascot", "_switch"] {
         put(template, ".");
         let mut talk = Talk::start(&project, true);
         // An agent asks before it draws.

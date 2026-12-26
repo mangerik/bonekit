@@ -65,6 +65,10 @@ A file whose `kind` is `mascot` holds a character that stands somewhere and play
 
 Where the game moves it, its chains and feet follow as they do when a character is carried along.
 
+A drawn thing for a page, `kind = "ui"` in `character.toml`, is a mascot in its file. It has a `box` besides, which a page fits to its element, and it has no shadow to draw. New, and may still change.
+
+**It rests** when no tick changes what is seen until an order comes: no clip runs and no effect shows, no signal waits, no hit stop holds, it faces where it should, `reduced_motion` was not switched in the last tick, every track of the `idle` that it plays has one value only, and its chains and feet have come to a stop. A player may stop its ticks and its painting then. `<bonekit-view>` does so after two ticks of rest, and goes on with the next order.
+
 ## A tick
 
 In this order:
@@ -421,7 +425,7 @@ Things that the addon does because of how Godot works.
 
 ## Test data
 
-`tests/runtime/` holds one text file for each example character: what a game orders, what the world answers, and what the addon makes of it. Kirana, Gupala and Raka have two legs, Oren has four. Jalak and Naga have a body of their own, `body = "own"`; Naga has no legs at all. Kirana has a chain of three strikes and `facing_left`. Kirana and Naga also go through the whole [ladder](#the-ladder), every state against every order. `_mascot.txt` is the [mascot](#a-mascot) of the template, `characters/_mascot`, which the script builds by itself.
+`tests/runtime/` holds one text file for each example character: what a game orders, what the world answers, and what the addon makes of it. Kirana, Gupala and Raka have two legs, Oren has four. Jalak and Naga have a body of their own, `body = "own"`; Naga has no legs at all. Kirana has a chain of three strikes and `facing_left`. Kirana and Naga also go through the whole [ladder](#the-ladder), every state against every order. `_mascot.txt` is the [mascot](#a-mascot) of the template, `characters/_mascot`, and `_switch.txt` and `_loader.txt` are the two drawn things; the script builds them by itself.
 
 ### Layout
 

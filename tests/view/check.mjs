@@ -2,8 +2,9 @@
 // mouse, a finger and the keyboard, and that the button around it stays a button whatever happens.
 //   node check.mjs <chromium, webkit or firefox> <the repository>     started by tests/view.sh
 // PLAYER names another folder with the player. A finger that scrolls can only be made in Chrome.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import * as playwright from 'playwright-core';
 
 const [name, root] = [process.argv[2], resolve(process.argv[3])];
@@ -47,14 +48,14 @@ const spy = () => {
 	addEventListener('click', (e) => { if (e.target.closest('button')) clicks++; });
 };
 
-async function open(options = {}) {
+async function open(options = {}, file = 'index.html') {
 	const context = await browser.newContext({ viewport: { width: 900, height: 700 }, ...options });
 	const page = await context.newPage();
 	const asked = [];
 	page.on('request', (r) => asked.push(new URL(r.url()).pathname));
 	page.on('pageerror', (e) => expect(false, 'no script fails', e.message));
 	await page.addInitScript(spy);
-	await page.goto(`${server.address}tests/index.html`);
+	await page.goto(`${server.address}tests/${file}`);
 	await page.waitForFunction(() => [...document.querySelectorAll('bonekit-view')].every((v) => v.character && v.shadowRoot.querySelector('canvas').width))
 		.catch(async () => { throw new Error(`the characters do not come: ${await page.evaluate(() => warned.join())}`); });
 	await page.evaluate(() => {
@@ -308,6 +309,97 @@ const checks = {
 		await close();
 	},
 
+	// What is drawn for a page asks for frames only while something in it moves.
+	async still() {
+		for (const one of ['light', 'loader']) {
+			const bytes = readFileSync(join(root, `target/view/made/${one}.bonekit`));
+			const small = gzipSync(bytes, { level: 9 }).length;
+			expect(bytes.length <= 50_000 && small <= 15_000, `the template of a ${one} is small`, [bytes.length, small]);
+		}
+		const { page, played, close } = await open({}, 'still.html');
+		const frames = (ms = 500) => page.evaluate(async (ms) => {
+			const before = window.frames;
+			await new Promise((done) => setTimeout(done, ms));
+			return window.frames - before;
+		}, ms);
+		const paint = () => page.evaluate(() => {
+			const canvas = document.querySelector('#switch bonekit-view').shadowRoot.querySelector('canvas');
+			const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+			return [canvas.width, data.reduce((all, n) => (all * 31 + n) >>> 0, 7)];
+		});
+		await wait(500);
+		expect(await frames(1000) === 0, 'a drawing that stays still asks for no frame');
+		const [wide, high] = await page.evaluate(() => { const b = document.querySelector('#switch bonekit-view').getBoundingClientRect(); return [b.width, b.height]; });
+		expect(Math.abs(wide / high - 240 / 128) < 0.02, 'its box gives the element its proportions', [wide, high]);
+
+		await paint();
+		await wait(300);
+		const before = await paint();
+		await page.mouse.move(...await middle(page, '#switch'));
+		const moving = await frames(200);
+		await heard(played, ['hover'], 'a mouse wakes it', moving > 0);
+		await wait(1000);
+		const [after, again] = [await frames(), await paint()];
+		expect(after === 0 && same(before, again), 'after its clip it is as before, and still', [after, before, again]);
+		for (const [what, order] of [['size', () => { document.querySelector('#switch bonekit-view').character.size *= 1; }], ['faceTowards', () => { document.querySelector('#switch bonekit-view').character.faceTowards(-1); }], ['hitStop', () => { document.querySelector('#switch bonekit-view').character.hitStop(); }], ['place', () => { document.querySelector('#switch bonekit-view').character.place(0, 0); }]]) {
+			const woken = await page.evaluate(`(async () => { const n = frames; (${order})(); await new Promise((done) => setTimeout(done, 100)); return frames - n; })()`);
+			await wait(500);
+			const rests = await frames(200);
+			expect(woken > 0 && rests === 0, `${what} wakes it for a moment`, [woken, rests]);
+		}
+		await page.evaluate(() => document.querySelector('#switch bonekit-view').character.faceTowards(1));
+		await wait(500);
+
+		// The graphics card comes back empty, and nobody else would ask for a new picture.
+		await page.evaluate(async () => {
+			const card = cards[0].getExtension('WEBGL_lose_context');
+			const heard = (what) => new Promise((done) => cards[0].canvas.addEventListener(what, done, { once: true }));
+			const lost = heard('webglcontextlost');
+			card.loseContext();
+			await lost;
+			await new Promise((done) => setTimeout(done, 100));
+			const c = document.querySelector('#switch bonekit-view').shadowRoot.querySelector('canvas');
+			c.getContext('2d').clearRect(0, 0, c.width, c.height);
+			const back = heard('webglcontextrestored');
+			card.restoreContext();
+			await back;
+		});
+		await wait(1000);
+		expect(same(before, await paint()) && await frames() === 0, 'a graphics card that comes back paints it once more', [before, await paint()]);
+		if (name === 'chromium') {
+			const chrome = await page.context().newCDPSession(page);
+			// Another density alone is not told to the page when it is only pretended, so the window changes with it.
+			await chrome.send('Emulation.setDeviceMetricsOverride', { width: 890, height: 700, deviceScaleFactor: 2, mobile: false });
+			await wait(500);
+			const [sharp] = await paint();
+			expect(Math.abs(sharp - 2 * before[0]) <= 2 && await frames() === 0, 'a sharper screen gets a sharper picture', [before[0], sharp]);
+		}
+
+		// The loader further down moves by itself, but not for those who asked for less motion.
+		await page.evaluate(() => scrollTo(0, 9000));
+		const loads = await frames();
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await wait(500);
+		const calm = await frames();
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		await wait(200);
+		const anew = await frames();
+		expect(loads > 0 && calm === 0 && anew > 0, 'a loader moves by itself, and is still with reduced motion', [loads, calm, anew]);
+		// It fell asleep, and while nobody saw it the setting changed.
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await wait(500);
+		await page.evaluate(() => scrollTo(0, 0));
+		await wait(200);
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		await wait(200);
+		await page.evaluate(() => scrollTo(0, 9000));
+		await wait(200);
+		const seen = await frames();
+		expect(seen > 0, 'what changed while it was out of view shows when it comes back', seen);
+		await page.screenshot({ path: join(pictures, `${name}-loader.png`) });
+		await close();
+	},
+
 	async lost() {
 		const { page, played, clicks, close } = await open();
 		const shot = () => page.evaluate(() => {
@@ -328,18 +420,67 @@ const checks = {
 		const [during, asked] = [await shot(), await page.evaluate(async () => { const n = frames; await new Promise((done) => setTimeout(done, 300)); return frames - n; })];
 		await page.click('#send');
 		const pressed = await clicks();
+		// Wiped, so that only a new painting can bring the picture back.
+		await page.evaluate(() => { const c = document.querySelector('#send bonekit-view').shadowRoot.querySelector('canvas'); c.getContext('2d').clearRect(0, 0, c.width, c.height); });
 		await page.evaluate(async () => {
 			const back = new Promise((done) => cards[0].canvas.addEventListener('webglcontextrestored', done, { once: true }));
 			card.restoreContext();
 			await back;
 		});
 		await wait(1500);
-		// Wiped, so that only a new painting can bring the picture back.
-		await page.evaluate(() => { const c = document.querySelector('#send bonekit-view').shadowRoot.querySelector('canvas'); c.getContext('2d').clearRect(0, 0, c.width, c.height); });
 		await wait(200);
 		expect(before === during && asked === 0 && pressed === 1 && before === await shot(), 'a lost graphics card leaves the picture and the button, and the picture moves again when the card is back', [before, during, asked, pressed, await shot()]);
 		await played();
 		await close();
+	},
+
+	// The switch that the guide prints: two files, and a page that changes them where both look the same.
+	async light() {
+		const page = await browser.newPage({ viewport: { width: 400, height: 200 } });
+		page.on('pageerror', (e) => expect(false, 'no script of the switch fails', e.message));
+		await page.goto(`${server.address}made/light.html`);
+		await page.waitForFunction(() => document.querySelector('bonekit-view').character);
+		await page.focus('#light');
+		// How far two pictures of the page are from each other, in parts of 1000 of all their pixels.
+		const shot = async () => (await page.locator('#light').screenshot()).toString('base64');
+		const apart = (a, b) => page.evaluate(async (two) => {
+			const [one, other] = await Promise.all(two.map(async (data) => {
+				const image = new Image();
+				image.src = `data:image/png;base64,${data}`;
+				await image.decode();
+				const paper = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d');
+				paper.drawImage(image, 0, 0);
+				return paper.getImageData(0, 0, image.width, image.height).data;
+			}));
+			let off = 0;
+			for (let i = 0; i < one.length; i += 4) if ([0, 1, 2].some((k) => Math.abs(one[i + k] - other[i + k]) > 60)) off++;
+			return off * 4000 / one.length;
+		}, [a, b]);
+		const pictures = [];
+		for (const [on, file] of [['true', 'light-on.bonekit'], ['false', 'light.bonekit']]) {
+			await page.keyboard.press('Space');
+			const checked = await page.getAttribute('#light', 'aria-checked');
+			// The page's own timer comes at 0.7 s.
+			await page.evaluate(() => { document.querySelector('bonekit-view').setAttribute = () => {}; });
+			await wait(1000 * 0.68);
+			const end = await page.evaluate(() => document.querySelector('bonekit-view').character.state);
+			pictures.push(await shot());
+			await wait(100);
+			await page.evaluate((file) => {
+				const view = document.querySelector('bonekit-view');
+				delete view.setAttribute;
+				view.setAttribute('src', file);
+				return new Promise((done) => view.addEventListener('load', done, { once: true }));
+			}, file);
+			await wait(300);
+			const now = await shot();
+			const far = await apart(pictures.at(-1), now);
+			expect(checked === on && end === 'click' && far < 15, `the printed switch goes ${on === 'true' ? 'on' : 'off'}, and its files meet`, [checked, end, far]);
+			pictures.push(now);
+		}
+		const between = await apart(pictures[1], pictures[3]);
+		expect(between > 100, 'on looks otherwise than off', between);
+		await page.close();
 	},
 
 	// The page that the guide prints.

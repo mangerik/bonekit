@@ -28,6 +28,37 @@ pub const MASCOT: [(&str, &str); 2] = [
     ),
 ];
 
+/// A drawn switch and a loader, `kind = "ui"`, for `bonekit new --switch` and `--loader`.
+pub const SWITCH: [(&str, &str); 2] = [
+    (
+        "drawing.svg",
+        include_str!("../../../characters/_switch/drawing.svg"),
+    ),
+    (
+        "character.toml",
+        include_str!("../../../characters/_switch/character.toml"),
+    ),
+];
+pub const LOADER: [(&str, &str); 2] = [
+    (
+        "drawing.svg",
+        include_str!("../../../characters/_loader/drawing.svg"),
+    ),
+    (
+        "character.toml",
+        include_str!("../../../characters/_loader/character.toml"),
+    ),
+];
+
+/// What a new folder begins with.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Begin {
+    Game,
+    Mascot,
+    Switch,
+    Loader,
+}
+
 /// Goes into every new folder, because agents read a file of this name by themselves. It holds no knowledge, which would
 /// grow old when the program is updated.
 const POINTER: &str = "\
@@ -39,6 +70,10 @@ After each change run `bonekit check` on this folder, then `bonekit look` with `
 
 const MASCOT_POINTER: &str = "\
 This one is a mascot: it stands and plays clips, and has no movements of a game. `bonekit guide mascot` says what that changes.
+";
+
+const UI_POINTER: &str = "\
+This one is a drawn thing for a web page, `kind = \"ui\"`: it is still until a clip plays, and has no ground, no shadow and no bones to write. `bonekit guide ui` says how it is made, so skip what the guide says about a body, a face and a walk.
 ";
 
 const PICTURE_POINTER: &str = "\
@@ -98,11 +133,13 @@ figure = {{ bone = \"body\" }}
 }
 
 /// Makes the folder of a new character. Its name becomes the name of the character.
-pub fn make_folder(folder: &Path, mascot: bool) -> Result<(), String> {
+pub fn make_folder(folder: &Path, begin: Begin) -> Result<(), String> {
     check_name(folder)?;
-    let (files, more) = match mascot {
-        true => (MASCOT, MASCOT_POINTER),
-        false => (TEMPLATE, ""),
+    let (files, more) = match begin {
+        Begin::Game => (TEMPLATE, ""),
+        Begin::Mascot => (MASCOT, MASCOT_POINTER),
+        Begin::Switch => (SWITCH, UI_POINTER),
+        Begin::Loader => (LOADER, UI_POINTER),
     };
     let pointer = [POINTER, more].concat();
     let files = files.into_iter().chain([("AGENTS.md", &pointer[..])]);

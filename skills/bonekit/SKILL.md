@@ -1,6 +1,6 @@
 ---
 name: bonekit
-description: Draws and animates vector characters with the program bonekit, from an SVG drawing and a TOML file to a game character that plays in Godot 4 or a web page, or to a mascot or drawn button that plays clips, also after a picture. Use it to make a new character or mascot, a drawn button for a web page, or to change the drawing, joints, face, movements or attacks, also after a film, of one that has a drawing.svg and a character.toml.
+description: Draws and animates vector characters with the program bonekit, from an SVG drawing and a TOML file to a game character that plays in Godot 4 or a web page, or to a mascot, a drawn switch, a loader or an icon that plays clips, also after a picture. Use it to make a new character or mascot, a drawn switch, loader or icon for a web page, or to change the drawing, joints, face, movements or attacks, also after a film, of one that has a drawing.svg and a character.toml.
 license: MIT OR Apache-2.0
 ---
 
@@ -10,7 +10,7 @@ A character is a folder: `drawing.svg` holds its parts, `character.toml` its joi
 
 **A mascot** for a page or brand only stands and plays clips: `bonekit new pip --mascot`, then `bonekit guide mascot` and, for steps 7 and 8, clips that suit it, not the turnip's.
 
-**In a web button or link**, `<bonekit-view src="send.bonekit">` answers hover, press, focus and click: `bonekit guide button`. A thing must not breathe. Plain buttons are better as CSS.
+**A drawn switch, loader or icon**: `bonekit new light --switch` or `--loader`, few shapes, no counts. Read `bonekit guide ui`, then `bonekit guide button`. Make plain buttons with CSS.
 
 **After a picture**: it decides the looks, not steps 1, 3 and 4, the five layers and the counts. Add nothing to it. Read `bonekit guide picture`, begin with `bonekit new pip --mascot --picture queen.png`.
 

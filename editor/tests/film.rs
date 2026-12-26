@@ -804,7 +804,7 @@ fn a_cut_shows_the_place_it_was_asked_for() {
 fn a_record_is_played_again() {
     let top = std::env::temp_dir().join(format!("bonekit-record-{}", std::process::id()));
     let folder = top.join("pip");
-    bonekit_core::make_folder(&folder, true).unwrap();
+    bonekit_core::make_folder(&folder, bonekit_core::Begin::Mascot).unwrap();
     std::fs::create_dir_all(top.join("go")).unwrap();
     let first = std::fs::read_to_string(folder.join("character.toml")).unwrap();
     let second = first.replace("length = 1.8", "length = 1.9");

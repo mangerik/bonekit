@@ -76,6 +76,13 @@ Maskot hanya berdiri dan memainkan klip. Filenya bernomor versi 2, karena sebagi
 
 Selebihnya sama dengan versi 1. Perilakunya ada di [runtime-spec.md](id/runtime-spec.md#maskot).
 
+**Benda bergambar untuk halaman web**, `kind = "ui"` di `character.toml`, ditulis sebagai maskot, jadi pembaca maskot bisa memainkannya. Baru, dan masih bisa berubah. Yang berbeda:
+
+- `box` berisi kiri, atas, lebar, dan tinggi kotak yang dipaskan ke elemen halaman, dihitung dari titik asal seperti semua letak. Hanya file ini yang punya `box`.
+- Mesh `shadow` kosong. Titik asalnya di tengah sisi bawah kotak.
+- Atlasnya hanya sebesar yang dibutuhkan warnanya: lebarnya di bawah 256 bila gradasinya mengizinkan, dan tingginya tidak harus pangkat dua.
+- Sebuah tulang bisa disebut beberapa kali di `weights` sebuah skin, untuk rentang titik yang berbeda, dan beberapa rentang bisa menunjuk angka yang sama di blok data.
+
 ### Warna: `atlas`
 
 `width`, `height`, dan `pixels` (irisan u8): RGBA, baris teratas lebih dulu, alpha tidak dikalikan ke warna (bukan premultiplied). Gambarnya dibaca dengan penghalusan linear, tanpa mipmap, dan dengan tepi yang diulang (clamp), karena koordinat gradasi boleh keluar dari 0 sampai 1.

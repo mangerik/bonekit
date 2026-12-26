@@ -2,7 +2,7 @@
 
 **English** · [Bahasa Indonesia](#lisensi-karakter-contoh)
 
-The characters are drawings and not part of the code, so the MIT licence and Apache 2.0 do not cover them. The templates in `characters/_template/` and `characters/_mascot/` are the exception: they belong to the program and are under the [licence of the code](../README.md#licence).
+The characters are drawings and not part of the code, so the MIT licence and Apache 2.0 do not cover them. The templates in `characters/_template/`, `characters/_mascot/`, `characters/_switch/` and `characters/_loader/` are the exception: they belong to the program and are under the [licence of the code](../README.md#licence).
 
 ## Oren, Kirana, Gupala, Jalak and Naga: CC BY 4.0
 
@@ -29,7 +29,7 @@ A file you build from these sources follows the rule of its source. The playable
 
 ## Lisensi karakter contoh
 
-Karakter adalah gambar dan bukan bagian dari kode, jadi lisensi MIT dan Apache 2.0 tidak mencakupnya. Kecualinya templat di `characters/_template/` dan `characters/_mascot/`: keduanya milik programnya dan memakai [lisensi kode](../README.id.md#lisensi).
+Karakter adalah gambar dan bukan bagian dari kode, jadi lisensi MIT dan Apache 2.0 tidak mencakupnya. Kecualinya templat di `characters/_template/`, `characters/_mascot/`, `characters/_switch/`, dan `characters/_loader/`: semuanya milik programnya dan memakai [lisensi kode](../README.id.md#lisensi).
 
 **Oren, Kirana, Gupala, Jalak, dan Naga: CC BY 4.0.** Anda boleh memakai, mengubah, dan membagikannya, juga di game yang dijual, menurut [Creative Commons Atribusi 4.0 Internasional](https://creativecommons.org/licenses/by/4.0/deed.id). Sebutkan asalnya, beri tautan ke lisensinya, dan katakan bila Anda mengubahnya. Cukup dengan: "Bonekit example characters by mangerik, CC BY 4.0".
 

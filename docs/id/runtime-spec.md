@@ -65,6 +65,10 @@ File yang `kind`-nya `mascot` berisi karakter yang berdiri di suatu tempat dan m
 
 Bila game memindahkannya, rantai dan telapaknya menyusul seperti pada karakter yang terbawa.
 
+Benda bergambar untuk halaman web, `kind = "ui"` di `character.toml`, adalah maskot di dalam filenya. Selain itu ia punya `box`, yang dipaskan halaman ke elemennya, dan tidak punya bayangan untuk digambar. Baru, dan masih bisa berubah.
+
+**Ia beristirahat** bila tidak ada tick yang mengubah yang terlihat sampai ada perintah: tidak ada klip yang berjalan dan tidak ada efek yang tampil, tidak ada sinyal yang menunggu, tidak ada hit stop, ia menghadap ke arah yang seharusnya, `reduced_motion` tidak diganti di tick terakhir, setiap jalur di `idle` yang dimainkannya hanya punya satu nilai, dan rantai serta telapaknya sudah berhenti. Pemutar lalu boleh menghentikan tick dan gambarnya. `<bonekit-view>` melakukannya sesudah dua tick istirahat, dan berjalan lagi pada perintah berikutnya.
+
 ## Satu tick
 
 Dengan urutan ini:
@@ -421,7 +425,7 @@ Hal-hal yang dilakukan addon karena cara kerja Godot.
 
 ## Data uji
 
-`tests/runtime/` berisi satu file teks untuk setiap karakter contoh: apa yang diperintahkan game, apa jawaban dunia, dan apa hasil addon. Kirana, Gupala, dan Raka berkaki dua, Oren berkaki empat. Jalak dan Naga punya tubuh sendiri, `body = "own"`; Naga tidak punya kaki sama sekali. Kirana punya rangkaian tiga pukulan dan `facing_left`. Kirana dan Naga juga melewati seluruh [tangga](#tangga), setiap state terhadap setiap perintah. `_mascot.txt` adalah [maskot](#maskot) dari templat, `characters/_mascot`, yang dibangun sendiri oleh skripnya.
+`tests/runtime/` berisi satu file teks untuk setiap karakter contoh: apa yang diperintahkan game, apa jawaban dunia, dan apa hasil addon. Kirana, Gupala, dan Raka berkaki dua, Oren berkaki empat. Jalak dan Naga punya tubuh sendiri, `body = "own"`; Naga tidak punya kaki sama sekali. Kirana punya rangkaian tiga pukulan dan `facing_left`. Kirana dan Naga juga melewati seluruh [tangga](#tangga), setiap state terhadap setiap perintah. `_mascot.txt` adalah [maskot](#maskot) dari templat, `characters/_mascot`, dan `_switch.txt` serta `_loader.txt` adalah kedua benda bergambar; ketiganya dibangun sendiri oleh skripnya.
 
 ### Susunan
 

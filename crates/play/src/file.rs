@@ -11,6 +11,10 @@ pub struct Head {
     /// "mascot", or nothing for a character of a game. A mascot has none of the numbers for walking and jumping.
     #[serde(default)]
     pub kind: String,
+    /// Left, top, width and height, from the point under it, of what is fitted to an element of a page. Only of a
+    /// character with `kind = "ui"`, which is a mascot in everything else.
+    #[serde(default, rename = "box")]
+    pub fitted: Option<[f64; 4]>,
     /// Of the drawing in the world.
     pub size: f64,
     /// Px per second at that size.

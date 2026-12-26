@@ -448,11 +448,14 @@ function kindAt(wasm, url) {
 
 /** One character on a stage. Made by `stage.add()`. Its orders and signals are those of docs/runtime-spec.md. */
 export class Character extends EventTarget {
-	#wasm; #at; #targets = new Map(); #size; #speeds;
+	#wasm; #at; #targets = new Map(); #size; #speeds; #wake;
+	/** How many ticks it has looked the same, and will until something happens. @private */
+	rested = 0;
 
 	/** @private */
-	constructor(stage, kind, { x = 0, y = 0, size = kind.size, facing = 1, seed = Math.random() * 2 ** 32 } = {}) {
+	constructor(stage, kind, { x = 0, y = 0, size = kind.size, facing = 1, seed = Math.random() * 2 ** 32 } = {}, wake = () => {}) {
 		super();
+		this.#wake = wake;
 		this.stage = stage;
 		this.kind = kind;
 		this.#wasm = kind.wasm;
@@ -481,17 +484,19 @@ export class Character extends EventTarget {
 	/** Plays one of `ownClips`, and then stands idle again. False if it cannot now. */
 	play(clip) {
 		const at = this.kind.clips.findIndex((c) => c.name === clip);
-		return at >= 0 && !!this.#wasm.bk_play(this.#at, at);
+		const yes = at >= 0 && !!this.#wasm.bk_play(this.#at, at);
+		if (yes) this.#wake();
+		return yes;
 	}
 	/** Holds it still for a moment, to give a hit its weight. */
-	hitStop(seconds = 0.07) { this.#wasm.bk_hit_stop(this.#at, seconds); }
-	faceTowards(direction) { this.#wasm.bk_face(this.#at, direction); }
+	hitStop(seconds = 0.07) { this.#wasm.bk_hit_stop(this.#at, seconds); this.#wake(); }
+	faceTowards(direction) { this.#wasm.bk_face(this.#at, direction); this.#wake(); }
 	/** Something whose middle is at `x` lies in the hit area. `target` comes back with the signal `hit`. */
 	touch(target, x) {
 		if (!this.#targets.has(target)) this.#targets.set(target, this.#targets.size);
 		this.#wasm.bk_touched(this.#at, this.#targets.get(target), x);
 	}
-	place(x, y = 0) { this.#wasm.bk_place(this.#at, x, y); }
+	place(x, y = 0) { this.#wasm.bk_place(this.#at, x, y); this.#wake(); }
 
 	#state() { return floats(this.#wasm, this.#wasm.bk_state(this.#at), 14, Float64Array); }
 	get x() { return this.#state()[0]; }
@@ -515,7 +520,7 @@ export class Character extends EventTarget {
 	get ownClips() { return this.kind.clips.filter((c) => c.once && !c.strikes && !COMMON.includes(c.name)).map((c) => c.name); }
 	/** Of the drawing in the world. Speeds follow it. */
 	get size() { return this.#size; }
-	set size(size) { this.#size = size; this.#wasm.bk_size(this.#at, size); }
+	set size(size) { this.#size = size; this.#wasm.bk_size(this.#at, size); this.#wake(); }
 	/** Where it was painted last, between two ticks: for a camera. Set by the stage. */
 	shown = { x: 0, y: 0 };
 	/** Where its first eye was painted last, in the world. Null without a face. */
@@ -549,6 +554,7 @@ export class Character extends EventTarget {
 			if (!this.#at) return;
 		}
 		this.#wasm.bk_pose(this.#at);
+		this.rested = this.#wasm.bk_rests(this.#at) ? this.rested + 1 : 0;
 	}
 
 	/** @private */
@@ -741,6 +747,8 @@ class View extends (globalThis.HTMLElement ?? Object) {
 	static #painter; static #sheet; static #seen = new Set(); static #waiting = 0; static #last = 0; static #left = 0; static #calm; static #sizes; static #sight;
 
 	#canvas; #paper; #style; #who = null; #src; #asked; #box; #fitted; #ears;
+	// Something moves, or has to be painted anew.
+	#awake = false;
 
 	constructor() {
 		super();
@@ -824,13 +832,14 @@ class View extends (globalThis.HTMLElement ?? Object) {
 			// Something else was asked for in between, or the element is gone.
 			if (this.#asked !== asked || !this.isConnected) return;
 			View.#open();
-			const who = new Character(this, kind);
+			const who = new Character(this, kind, {}, () => this.#wake());
 			// Until now the one before was to be seen, if there was one.
 			this.#leave();
 			[this.#who, this.#src] = [who, src];
 			this.#measure(kind);
 			View.#show([this], 1);
 			this.#watch();
+			this.#wake();
 			this.dispatchEvent(new Event('load'));
 		} catch (error) {
 			if (this.#asked !== asked) return;
@@ -848,14 +857,20 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		this.#canvas.width = this.#canvas.height = 0;
 	}
 
+	#wake() {
+		this.#awake = true;
+		if (this.#who) this.#who.rested = 0;
+		View.#go();
+	}
+
 	#watch() {
 		View.#sizes.observe(this);
 		View.#sight.observe(this);
 	}
 
-	// The character as it stands fills the element. The canvas is larger, by as far as the clips reach.
+	// The character as it stands fills the element, or the box that it was given. The canvas is larger, by as far as the clips reach.
 	#measure(kind) {
-		kind.stands ??= kind.reach(kind.clips.findIndex((c) => c.name === 'idle'), 1);
+		kind.stands ??= kind.fits ?? kind.reach(kind.clips.findIndex((c) => c.name === 'idle'), 1);
 		const size = [0, 1].map((i) => kind.stands[i + 2] - kind.stands[i]);
 		kind.room ??= kind.clips.reduce((room, clip, i) => {
 			if (clip.name !== 'idle' && (!clip.once || COMMON.includes(clip.name))) return room;
@@ -876,23 +891,23 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		const zoom = Math.min(width / (stands[2] - stands[0]), height / (stands[3] - stands[1]));
 		const spread = [zoom * (room[2] - room[0]), zoom * (room[3] - room[1])];
 		const sharp = Math.min(2, devicePixelRatio, 4096 / Math.max(...spread));
-		const [w, h] = spread.map((n) => Math.max(1, Math.ceil(n * sharp)));
-		[this.#canvas.width, this.#canvas.height] = [w, h];
-		const place = {
-			width: w / sharp,
-			height: h / sharp,
-			left: x + width / 2 + zoom * (room[0] - (stands[0] + stands[2]) / 2),
-			top: y + height / 2 + zoom * (room[1] - (stands[1] + stands[3]) / 2),
+		// Begins on a whole pixel. The browser would move it there, and a file that takes the place of another would jump.
+		const axis = (from, long, i) => {
+			const [at, center] = [from + long / 2, (stands[i] + stands[i + 2]) / 2];
+			const begin = Math.floor((at + zoom * (room[i] - center)) * sharp) / sharp;
+			const pixels = Math.max(1, Math.ceil((at + zoom * (room[i + 2] - center) - begin) * sharp));
+			return [begin, pixels, center + (begin + pixels / sharp / 2 - at) / zoom];
 		};
-		for (const [name, value] of Object.entries(place)) this.#canvas.style[name] = `${value}px`;
-		const middle = [room[0] + w / sharp / zoom / 2, room[1] + h / sharp / zoom / 2];
-		return { who: this.#who, box: this.#box, density: devicePixelRatio, size: [w, h], view: [size * middle[0], size * middle[1], zoom * sharp / size] };
+		const [[left, w, across], [top, h, down]] = [axis(x, width, 0), axis(y, height, 1)];
+		[this.#canvas.width, this.#canvas.height] = [w, h];
+		for (const [name, value] of Object.entries({ width: w / sharp, height: h / sharp, left, top })) this.#canvas.style[name] = `${value}px`;
+		return { who: this.#who, box: this.#box, density: devicePixelRatio, size: [w, h], view: [size * across, size * down, zoom * sharp / size] };
 	}
 
 	// Whether there is something to paint, and a place for it.
 	#ready() {
 		if (!this.#who || !this.#box?.width || !this.#box.height) return false;
-		// The density is read every time, because no event tells when a window goes to another screen.
+		// The density is read every time, because a window may go to another screen.
 		const now = this.#fitted;
 		if (now?.who !== this.#who || now.box !== this.#box || now.density !== devicePixelRatio) this.#fitted = this.#fit();
 		return true;
@@ -945,21 +960,36 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		View.#painter = new Painter(canvas);
 		View.#sheet = document.createElement('canvas').getContext('2d');
 		canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); View.#go(); });
-		canvas.addEventListener('webglcontextrestored', () => { View.#painter.restore(); View.#go(); });
+		canvas.addEventListener('webglcontextrestored', () => { View.#painter.restore(); View.#rouse(); });
 		View.#calm = matchMedia('(prefers-reduced-motion: reduce)');
+		View.#calm.addEventListener('change', View.#rouse);
+		View.#dense();
 		View.#sizes = new ResizeObserver((all) => {
 			for (const { target, contentRect } of all) target.#box = contentRect;
 			View.#show(all.map((one) => one.target), 1);
 		});
 		View.#sight = new IntersectionObserver((all) => {
-			for (const { target, isIntersecting } of all) View.#seen[isIntersecting ? 'add' : 'delete'](target);
+			for (const { target, isIntersecting } of all) {
+				View.#seen[isIntersecting ? 'add' : 'delete'](target);
+				// What changed while it was out of view, such as the density of the screen, is not known.
+				if (isIntersecting) target.#wake();
+			}
 			View.#go();
 		});
 	}
 
-	// Asks for frames only while there is somebody to be seen.
+	static #rouse = () => {
+		for (const view of View.#seen) view.#wake();
+	};
+
+	// Hears of it once when a window goes to another screen or is zoomed, and then listens for the next time.
+	static #dense() {
+		matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { View.#dense(); View.#rouse(); }, { once: true });
+	}
+
+	// Asks for frames only while there is somebody to be seen who moves.
 	static #go() {
-		const on = View.#seen.size > 0 && !View.#painter.gl.isContextLost();
+		const on = [...View.#seen].some((view) => view.#awake) && !View.#painter.gl.isContextLost();
 		if (on === !!View.#waiting) return;
 		if (!on) cancelAnimationFrame(View.#waiting);
 		View.#last = 0;
@@ -973,11 +1003,16 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		View.#last = now;
 		const ticks = Math.floor(View.#left / TICK);
 		View.#left -= ticks * TICK;
-		for (const view of View.#seen) {
+		const awake = [...View.#seen].filter((view) => view.#awake);
+		for (const view of awake) {
 			view.#who?.calm(View.#calm.matches);
 			for (let i = 0; i < ticks; i++) view.#who?.tick(GROUND);
 		}
-		View.#show(View.#seen, View.#left / TICK);
+		// A signal may have taken one off the page meanwhile.
+		View.#show(awake.filter((view) => View.#seen.has(view)), View.#left / TICK);
+		// Two ticks that look the same: what was painted now is what stays.
+		for (const view of awake) view.#awake = !!view.#who && view.#who.rested < 2;
+		View.#go();
 	};
 }
 globalThis.customElements?.define('bonekit-view', View);

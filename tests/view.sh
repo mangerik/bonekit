@@ -6,9 +6,10 @@ cd "$(dirname "$0")/.." || exit 1
 OUT="$PWD/target/view"
 tools/build-player.sh || exit 1
 cargo build -q --release --locked -p bonekit-cli || exit 1
-# The button is the one that the guide prints.
+# The button and the switch that is on are those that the guide prints.
 node tests/view/printed.mjs "$OUT/made" || exit 1
-target/release/bonekit build "$OUT/made/send" -o "$OUT/made/send.bonekit" && target/release/bonekit build characters/_mascot -o "$OUT/made/pip.bonekit" || exit 1
+target/release/bonekit build "$OUT/made/send" "$OUT/made/light-on" -o "$OUT/made" || exit 1
+for one in _mascot:pip _switch:light _loader:loader; do target/release/bonekit build "characters/${one%:*}" -o "$OUT/made/${one#*:}.bonekit" || exit 1; done
 cp tests/view/*.mjs tests/view/package*.json "$OUT/" && cd "$OUT" || exit 1
 # Runs no scripts of the packages.
 cmp -s package-lock.json node_modules/.for || { npm ci --ignore-scripts --no-audit --no-fund && cp package-lock.json node_modules/.for; } || exit 1

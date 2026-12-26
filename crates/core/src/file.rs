@@ -1,5 +1,7 @@
 //! Writes the character file. The format is described in docs/format.md.
 
+use std::ops::Range;
+
 use serde::Serialize;
 
 use crate::clips::Kind;
@@ -20,6 +22,8 @@ struct Header<'b> {
     name: &'b str,
     #[serde(skip_serializing_if = "Option::is_none")]
     kind: Option<&'static str>,
+    #[serde(rename = "box", skip_serializing_if = "Option::is_none")]
+    fitted: Option<[f64; 4]>,
     size: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     jump_speed: Option<f64>,
@@ -263,40 +267,78 @@ struct Track<'b> {
 }
 
 #[derive(Default)]
-struct Block(Vec<u8>);
+struct Block {
+    bytes: Vec<u8>,
+    /// For a file that a page loads: numbers are rounded, so that they pack better, and nothing lies in it twice.
+    small: bool,
+    /// Places are rounded to this in a small file.
+    step: f64,
+    /// Where a list of nothing but 1 lies in a small file, for all parts that follow one bone.
+    ones: Slice,
+}
+
+/// Places in the atlas are rounded to this in a small file, which is a fraction of a pixel.
+const UV_STEP: f64 = 1.0 / 16384.0;
+
+fn are_ones(weights: &[f32]) -> bool {
+    weights.iter().all(|w| *w == 1.0)
+}
+
+/// Where a bone pulls at all.
+fn runs(weights: &[f32]) -> Vec<Range<usize>> {
+    let mut out: Vec<Range<usize>> = vec![];
+    for (i, _) in weights.iter().enumerate().filter(|(_, w)| **w != 0.0) {
+        match out.last_mut() {
+            Some(run) if run.end == i => run.end += 1,
+            _ => out.push(i..i + 1),
+        }
+    }
+    out
+}
 
 impl Block {
     fn bytes(&mut self, bytes: &[u8]) -> Slice {
-        let at = [self.0.len(), bytes.len()];
-        self.0.extend(bytes);
-        self.0.resize(self.0.len().next_multiple_of(4), 0);
+        let at = [self.bytes.len(), bytes.len()];
+        self.bytes.extend(bytes);
+        self.bytes.resize(self.bytes.len().next_multiple_of(4), 0);
         at
     }
 
     fn floats(&mut self, list: impl IntoIterator<Item = f64>) -> Slice {
-        let start = self.0.len();
+        let start = self.bytes.len();
         for x in list {
-            self.0.extend((x as f32).to_le_bytes());
+            self.bytes.extend((x as f32).to_le_bytes());
         }
-        [start, (self.0.len() - start) / 4]
+        [start, (self.bytes.len() - start) / 4]
+    }
+
+    fn weights(&mut self, values: &[f32]) -> Slice {
+        if self.small && values.len() <= self.ones[1] && are_ones(values) {
+            return [self.ones[0], values.len()];
+        }
+        self.floats(values.iter().map(|x| f64::from(*x)))
     }
 
     fn mesh(&mut self, mesh: &Mesh, zero: Point, atlas: [f64; 2]) -> MeshHeader {
+        let (small, step) = (self.small, self.step);
+        let even = |x: f64, step: f64| if small { (x / step).round() * step } else { x };
         let positions = self.floats(
             mesh.points
                 .iter()
-                .flat_map(|p| [p[0] - zero[0], p[1] - zero[1]]),
+                .flat_map(|p| [p[0] - zero[0], p[1] - zero[1]])
+                .map(|x| even(x, step)),
         );
         let uvs = self.floats(
             mesh.uv
                 .iter()
-                .flat_map(|p| [p[0] / atlas[0], p[1] / atlas[1]]),
+                .flat_map(|p| [p[0] / atlas[0], p[1] / atlas[1]])
+                .map(|x| even(x, UV_STEP)),
         );
         let solid: Vec<u8> = mesh.solid.iter().map(|s| u8::from(*s)).collect();
         let solid = self.bytes(&solid);
-        let start = self.0.len();
+        let start = self.bytes.len();
         for i in mesh.triangles.iter().flatten() {
-            self.0.extend(i.to_le_bytes());
+            self.bytes.extend(i.to_le_bytes());
         }
         MeshHeader {
             positions,
@@ -311,15 +353,23 @@ impl Block {
         let weights = skin
             .weights
             .iter()
-            .map(|(bone, w)| {
-                // A bone usually moves one part of a shared mesh, so the zeros around it are left out.
-                let first = w.iter().position(|x| *x != 0.0).unwrap_or(0);
-                let end = w.iter().rposition(|x| *x != 0.0).map_or(first, |i| i + 1);
-                Weights {
+            .flat_map(|(bone, w)| {
+                // A bone usually moves one part of a shared mesh, so the zeros around it are left out. In a small file
+                // those between two of its parts as well.
+                let runs = match self.small {
+                    true => runs(w),
+                    false => {
+                        let first = w.iter().position(|x| *x != 0.0).unwrap_or(0);
+                        let end = w.iter().rposition(|x| *x != 0.0).map_or(first, |i| i + 1);
+                        std::iter::once(first..end).collect()
+                    }
+                };
+                let list = runs.into_iter().map(|run| Weights {
                     bone,
-                    first,
-                    values: self.floats(w[first..end].iter().map(|x| f64::from(*x))),
-                }
+                    first: run.start,
+                    values: self.weights(&w[run]),
+                });
+                list.collect::<Vec<_>>()
             })
             .collect();
         let parts = skin
@@ -342,6 +392,19 @@ impl Block {
 
 pub fn write(name: &str, b: &Built) -> Vec<u8> {
     let mut block = Block::default();
+    if let Some([_, _, w, h]) = b.character.fitted {
+        // Half of a power of two has few digits.
+        let mut step = 1.0;
+        while step > w.max(h) / 9600.0 {
+            step /= 2.0;
+        }
+        (block.small, block.step) = (true, step);
+        let lists = b.skins.iter().flat_map(|s| &s.weights);
+        let alone =
+            lists.flat_map(|(_, w)| runs(w).into_iter().filter(|r| are_ones(&w[r.clone()])));
+        let longest = alone.map(|run| run.len()).max().unwrap_or(0);
+        block.ones = block.floats(std::iter::repeat_n(1.0, longest));
+    }
     let origin = b.character.origin;
     let from = |p: Point, zero: Point| [p[0] - zero[0], p[1] - zero[1]];
     let (width, height, pixels) = b.atlas.pixels();
@@ -353,12 +416,14 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
         duty: g.duty,
         loops: g.loops,
     };
-    let mascot = b.character.kind == Made::Mascot;
+    // Whoever knows no ui character plays it as a mascot, so it is written as one. Its box says what it is.
+    let mascot = b.character.kind != Made::Game;
     // Only in the file of a character for a game.
     let game = (!mascot).then_some(());
     let header = Header {
         name,
         kind: mascot.then_some("mascot"),
+        fitted: (b.character.fitted).map(|[x, y, w, h]| [x - origin[0], y - origin[1], w, h]),
         size: b.character.size,
         jump_speed: game.map(|()| b.character.jump_speed),
         gravity: game.map(|()| b.character.gravity),
@@ -551,6 +616,6 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
     out.extend(if mascot { MASCOT } else { VERSION }.to_le_bytes());
     out.extend((json.len() as u32).to_le_bytes());
     out.extend(json);
-    out.extend(block.0);
+    out.extend(block.bytes);
     out
 }

@@ -13,7 +13,7 @@ is expected, not what to draw. By mangerik, CC BY 4.0.
 ";
 
 /// Each topic with the heading in docs/guide.md it begins with, and the one it ends before.
-const TOPICS: [(&str, &str, &str); 7] = [
+const TOPICS: [(&str, &str, &str); 8] = [
     (
         "drawing",
         "## Rules for drawing.svg",
@@ -27,12 +27,21 @@ const TOPICS: [(&str, &str, &str); 7] = [
         "### In a button or a link",
     ),
     ("button", "### In a button or a link", "## Checking"),
-    ("mascot", "## A mascot", "## After a picture"),
+    (
+        "mascot",
+        "## A mascot",
+        "## A drawn switch, a loader, an icon",
+    ),
+    (
+        "ui",
+        "## A drawn switch, a loader, an icon",
+        "## After a picture",
+    ),
     ("picture", "## After a picture", "## The program"),
 ];
 
 pub const NO_SUCH_TOPIC: &str =
-    "guide knows the topics drawing, data, movement, example, game, mascot, button and picture";
+    "guide knows the topics drawing, data, movement, example, game, mascot, button, ui and picture";
 
 pub fn topics() -> impl Iterator<Item = &'static str> {
     TOPICS.iter().map(|t| t.0).chain(["example"])
@@ -154,8 +163,17 @@ mod tests {
                 &[
                     "<bonekit-view src=",
                     "[clip.hover]",
-                    "id=\"arrow_s\"",
+                    "id=\"plane\"",
                     "When CSS is the better choice",
+                ],
+            ),
+            (
+                "ui",
+                &[
+                    "kind = \"ui\"",
+                    "A plain button is made with CSS",
+                    "light-on.bonekit",
+                    "It keeps no state",
                 ],
             ),
             (

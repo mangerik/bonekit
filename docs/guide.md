@@ -10,7 +10,7 @@ Examples to learn from, all in `characters/`: `kirana` (two legs, face, weapon, 
 
 ## Making a new character
 
-These are the steps for a character of a game. One that only stands and plays clips, as on a web page, is [a mascot](#a-mascot).
+These are the steps for a character of a game. One that only stands and plays clips, as on a web page, is [a mascot](#a-mascot), and a drawn switch or loader is [a thing of its own](#a-drawn-switch-a-loader-an-icon).
 
 1. Make a folder: `bonekit new hero` (two legs, no face). For a face, weapon, effects and things that swing, copy `characters/kirana` instead. For four legs, copy `characters/oren`. The name of the folder is the name of the character: letters, digits, `_` and `-`, no spaces.
 2. Redraw `drawing.svg`. The character faces **right**, in three-quarter view.
@@ -85,6 +85,112 @@ Drawing, joints, parts, face, chains and effects are the same as for any other c
 **In the [editor](#the-editor)** the list at the left shows what a mascot has: *Standing*, with its idle, and *Clips*, with its own. Everything that belongs to a game is gone: moving while a clip plays, the hit area and the box that touches walls. The field on the start screen asks whether it is for a game or a mascot.
 
 In a web page a mascot can answer hover, press, focus and click without a script, see [In a button or a link](#in-a-button-or-a-link). It does not follow a pointer or choose its next clip by itself. Your page or your game does that, with `play()`.
+
+## A drawn switch, a loader, an icon
+
+**New, and may still change.** `kind = "ui"` is for a drawn thing in a web page: a switch, a loader, an icon that acts. It is still until something happens. Nothing breathes, there is no ground and no shadow, and the file is small.
+
+**A plain button is made with CSS**, not with Bonekit: one that changes its colour, grows a little or moves an icon. Bonekit is for a character in the button, a drawn switch, a loader, an icon that acts, a mascot.
+
+```sh
+bonekit new light --switch      # a bud that rolls over and wakes up as a flower
+bonekit new loading --loader    # a sprout that is watered until it flowers
+```
+
+Begin an icon with one of the two as well. Draw your own thing over it: both are ours, and `bonekit check` says so for as long as their paths are there. This is all that such a file needs to say about its parts:
+
+```toml
+[character]
+kind = "ui"
+box = [0, 0, 240, 128]
+
+[parts]
+track = {}
+knob = { at = [64, 64] }
+face = { on = "knob" }
+```
+
+| | |
+|---|---|
+| `box` | Left, top, width and height in the drawing: what fills the element of the page. A clip may reach past it |
+| `pixels` | Only for one that is shown large: how many pixels its longer side gets on the screen at most. Without it 400, which is 200 CSS pixels on a sharp screen. Shown larger, round shapes get corners; a higher number keeps them round and makes the file larger |
+| `at` | The point that a part turns and grows round. A part without it does not move by itself. Then `knob = 20` turns it, `"knob.pos"` moves it and `"knob.scale"` makes it larger or smaller, see [Clips](#clips) |
+| `on` | The part that it goes along with |
+
+`[bones]` is only needed for a part that bends, and works as in [a skeleton of your own](#a-skeleton-of-your-own); `root` is there already, in the middle of the box. `body`, `origin`, `shadow`, `collision`, `[legs]`, `[facing_left]` and `dust` are not there. The face, `[chains]` and the [clips of your own](#your-own-clips) are those of every character, but nothing blinks or glances unless you write it.
+
+**Drawing it.** It is seen small, so a few large shapes and a strong outline do more than detail. Look at it in the size of the page: `bonekit look light --size 200 -o light.png`. A part that is not seen yet is as small as `[0.001, 0.001]`, or hidden with `"awake.show" = 0`.
+
+**Small files.** The templates have about 49 KB, 14 KB with gzip. Points, colours and keys take the room: leave out what nobody sees at that size, and use a radial gradient only where it is seen.
+
+**Still means still.** While nothing in it moves, the player asks for no frame. A file whose `[idle]` moves, such as a loader, is painted for as long as it is in view.
+
+**A loader** goes round in `[idle]`, whose end has to meet its beginning. When the page has what it waited for, `view.play('done')` ends it. With [reduced motion](#reduced-motion) `[idle]` stands still at its first moment, so say "Loading" in words as well.
+
+**A switch, on and off.** A file cannot keep a state yet, so on and off are two files, and the page changes them:
+
+1. `bonekit new light --switch`, and copy the folder as `light-on`. Both keep the same `drawing.svg`, box and parts.
+2. In `light-on/character.toml`, put this in the place of everything from `[rest]` on. It stands at the right, and its `click` goes back:
+
+   ```toml
+   [rest]
+   "asleep.show" = 0
+
+   [idle]
+   "knob.pos" = [112, 0]
+
+   [clip.hover]
+   length = 0.5
+   "knob.pos" = [[0.0, [112, 0]], [0.18, [103, 0], 0.5], [0.5, [112, 0], -1.8]]
+   knob = [[0.0, 0], [0.18, -14, 0.5], [0.5, 0, -1.8]]
+
+   [clip.press]
+   length = 0.4
+   "knob.scale" = [[0.0, [1, 1]], [0.08, [1.1, 0.88], 0.5], [0.4, [1, 1], -1.8]]
+
+   [clip.click]
+   length = 1.0
+   fade_in = 0
+   fade_out = 0
+   "knob.pos" = [[0.0, [112, 0]], [0.08, [117, 0], 0.5], [0.4, [-7, 0], -1.8], [0.56, [0, 0], -1.8]]
+   knob = [[0.0, 0], [0.08, 8, 0.5], [0.4, -372, -1.8], [0.56, -360, -1.8]]
+   "lit.scale" = [[0.0, [1, 1]], [0.08, [1, 1]], [0.4, [0.001, 0.001], 1.8]]
+   "petals.scale" = [[0.0, [1, 1]], [0.2, [0.001, 0.001], 1.6]]
+   "asleep.show" = [[0.0, 0], [0.24, 0], [0.241, 1]]
+   "awake.show" = [[0.0, 1], [0.24, 1], [0.241, 0]]
+   ```
+
+3. Build both beside the [player](#putting-it-into-a-web-page): `bonekit build light light-on -o site`.
+4. The page changes the file in the still part at the end of `click`, from 0.6 s on. The switch is a `<button>`, so it works with the keyboard and says its state:
+
+   ```html
+   <!DOCTYPE html>
+   <meta charset="utf-8">
+   <link rel="preload" href="light-on.bonekit" as="fetch" crossorigin>
+   <script type="module" src="bonekit.js"></script>
+   <style>
+   	#light { padding: 0; border: 0; background: none; }
+   	#light bonekit-view { width: 90px; height: 48px; }
+   </style>
+   <button id="light" role="switch" aria-checked="false" aria-label="Light"><bonekit-view src="light.bonekit"></bonekit-view></button>
+   <script type="module">
+   	const light = document.querySelector('#light');
+   	const view = light.querySelector('bonekit-view');
+   	let change;
+   	light.addEventListener('click', () => {
+   		const on = light.getAttribute('aria-checked') !== 'true';
+   		light.setAttribute('aria-checked', on);
+   		clearTimeout(change);
+   		change = setTimeout(() => view.setAttribute('src', on ? 'light-on.bonekit' : 'light.bonekit'), 700);
+   	});
+   </script>
+   ```
+
+**What it cannot do yet**
+
+- **It keeps no state.** After a clip it is again as in `[idle]`; that is why a switch needs two files. Pressed again within the 0.7 s, it begins its way anew instead of turning round.
+- It does not follow a pointer, and a clip cannot be held at a point, as for a progress bar.
+- It is for web pages. Godot plays it too, but its own buttons do not know it. The editor opens it and shows its clips, on a stage that still has a ground.
 
 ## After a picture
 
@@ -162,6 +268,7 @@ At the end tell the person what still differs from the picture.
 ```sh
 bonekit new hero                                  # a new folder from the smallest example
 bonekit new pip --mascot                          # the same for a mascot
+bonekit new light --switch                        # a drawn switch for a web page, or --loader
 bonekit check hero                                # only looks for mistakes and oversights
 bonekit build hero -o mygame/characters
 bonekit build hero villain -o mygame/characters   # several at once
@@ -190,7 +297,8 @@ A **hint** stops nothing. `bonekit check` shows it when something can be built a
 - a part comes off the body in a clip although the two touch in the drawing, such as a head that leaves its neck. You get one hint for each joint, about the clip and the second with the largest gap. Look at that clip and make the movement smaller, or let the parts overlap more. If a part is meant to fly off, [write `loose = true`](#what-is-in-charactertoml);
 - a part is drawn across its bones instead of along them, a joint lies far from what it turns, or a chain lies beside its drawing;
 - large parts are one flat shape each;
-- paths of the drawing are those of an example or of the template.
+- paths of the drawing are those of an example or of the template;
+- a [drawn thing](#a-drawn-switch-a-loader-an-icon) reaches past its `box` while nothing plays, so it does not fit its element.
 
 A hint can be wrong. You know better what you meant.
 
@@ -223,6 +331,7 @@ Every hint also says what it is about, so that a program does not have to read i
 | `joint-outside` | A joint lies far from what it turns |
 | `flat` | Large parts are one flat shape each |
 | `copied-drawing` | Paths are those of an example or of the template |
+| `past-box` | A drawn thing reaches past its box while nothing plays |
 
 Mistakes have no code.
 
@@ -1099,7 +1208,7 @@ func _on_defeat_finished() -> void:
 
 ## Putting it into a web page
 
-A page can play a character without Godot. The player is two files that lie side by side, `bonekit.js` and `bonekit.wasm`, 155 KB together when the server compresses them. It moves and paints a character as Godot does; checks on every change hold both to the same pictures.
+A page can play a character without Godot. The player is two files that lie side by side, `bonekit.js` and `bonekit.wasm`, 157 KB together when the server compresses them. It moves and paints a character as Godot does; checks on every change hold both to the same pictures.
 
 1. Build the player once. It needs [Rust](https://rustup.rs) with its target for the browser, and writes both files to `target/player/`:
 
@@ -1171,7 +1280,7 @@ The demo page of Bonekit uses all of this. It is in `site/`, and `tools/build-pa
    <meta charset="utf-8">
    <script type="module" src="bonekit.js"></script>
    <style>
-   	#send bonekit-view { width: 120px; height: 40px; }
+   	#send bonekit-view { width: 40px; height: 40px; }
    	#pip { height: 200px; }
    </style>
    <button id="send"><bonekit-view src="send.bonekit"></bonekit-view> Send</button>
@@ -1191,61 +1300,56 @@ The element looks for the nearest button, link or other element around it that c
 
 Name your clips like this, or say which clip it is with an attribute of the same name: `hover="nod"`. A clip that the file does not have does nothing. A later clip takes the place of the one that runs, so `click` follows `release` at once. A button that is `disabled` or `aria-disabled="true"` plays nothing.
 
-**Size.** The character as it stands fills the element and keeps its proportions. Give the element a width and a height in CSS, so that nothing moves while it loads; with only one of them the other follows. What a clip moves further out is painted over the edge and takes no room.
+**Size.** The character as it stands fills the element and keeps its proportions; one with `kind = "ui"` does it with its `box`. Give the element a width and a height in CSS, so that nothing moves while it loads; with only one of them the other follows. What a clip moves further out is painted over the edge and takes no room.
 
 **For people who cannot see it.** Inside a button or a link the picture is hidden from screen readers, so write the name of the button as text or as `aria-label`. Alone it needs `label="..."`, which says who it is; `label=""` means that it only decorates. An element that stands alone cannot be reached with the keyboard: put it into a `<button>` if a click on it does something that matters.
 
 **From a script.** `view.play('cheer')` plays a clip and says whether it does. `view.character` is the [character](#putting-it-into-a-web-page), or `null` until it is there; then the element sends `load`, or `error` with the reason. Another `src` takes the place of the first without a gap.
 
-**A plain button.** `[idle]` of a mascot breathes, and a button that breathes looks crooked. The three lines in `[idle]` below switch that off; `plate` stands for the first bone on `root`. A bone named `head` needs `head = 0` as well. `shadow = [0, 0]` leaves the shadow out. This is all of `send/character.toml`:
+**An icon that acts.** This paper plane is still until someone comes, and flies off when it is clicked. It is [a drawn thing](#a-drawn-switch-a-loader-an-icon), so it has a box and no bones. This is all of `send/character.toml`:
 
 ```toml
 [character]
-kind = "mascot"
-origin = [120, 80]
-shadow = [0, 0]
-
-[bones]
-root = ["", [120, 80]]
-plate = ["root", [120, 40]]
-arrow = ["plate", [120, 40]]
+kind = "ui"
+box = [6, 6, 108, 108]
 
 [parts]
-plate = { bone = "plate" }
-arrow = { bone = "arrow" }
+trail = { at = [16, 104] }
+plane = { at = [56, 64] }
 
 [idle]
-"root.scale" = [1, 1]
-"plate.pos" = [0, 0]
-plate = 0
+"trail.scale" = [0.001, 0.001]
 
 [clip.hover]
 length = 0.5
-"arrow.pos" = [[0.0, [0, 0]], [0.2, [10, 0], 0.5], [0.5, [0, 0], -1.8]]
+plane = [[0.0, 0], [0.2, -14, 0.5], [0.5, 0, -1.8]]
 
 [clip.press]
 length = 0.3
-"plate.scale" = [[0.0, [1, 1]], [0.08, [0.94, 0.9], 0.5], [0.3, [1, 1], -1.8]]
+"plane.scale" = [[0.0, [1, 1]], [0.08, [0.86, 0.86], 0.5], [0.3, [1, 1], -1.8]]
 
 [clip.focus]
 length = 0.4
-"plate.scale" = [[0.0, [1, 1]], [0.15, [1.04, 1.06], 0.5], [0.4, [1, 1], -1.8]]
+"plane.scale" = [[0.0, [1, 1]], [0.15, [1.1, 1.1], 0.5], [0.4, [1, 1], -1.8]]
 
 [clip.click]
-length = 0.7
-"arrow.pos" = [[0.0, [0, 0]], [0.3, [90, 0], 2.0], [0.31, [-90, 0]], [0.7, [0, 0], 0.4]]
+length = 0.9
+"plane.pos" = [[0.0, [0, 0]], [0.12, [-10, 10], 0.5], [0.4, [80, -80], 2.0], [0.41, [-60, 60]], [0.9, [0, 0], 0.4]]
+"plane.scale" = [[0.0, [1, 1]], [0.2, [1, 1]], [0.4, [0.001, 0.001], 2.0], [0.41, [0.001, 0.001]], [0.8, [1, 1], 0.5]]
+"trail.scale" = [[0.0, [0.001, 0.001]], [0.16, [0.001, 0.001]], [0.32, [1, 1], 0.5], [0.5, [0.001, 0.001], 2.0]]
 ```
 
 And `send/drawing.svg`:
 
 ```svg
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 80" width="240" height="80">
-<g id="plate" data-line="4">
-<rect id="plate_s" x="6" y="6" width="228" height="68" rx="34" fill="#2F6BDE"/>
-<path d="M36 20 H204" fill="none" stroke="#7FA9F5" stroke-width="6" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<g id="trail" fill="none" stroke="#9DB8E8" stroke-width="6" stroke-linecap="round">
+<path d="M16 104 L52 68"/><path d="M12 76 L30 58"/><path d="M44 108 L62 90"/>
 </g>
-<g id="arrow" data-line="0">
-<path id="arrow_s" d="M96 34 H124 V22 L148 40 L124 58 V46 H96 Z" fill="#FFFFFF"/>
+<g id="plane">
+<path d="M112 8 L8 50 L48 72 Z" fill="#5B93F0"/>
+<path d="M112 8 L48 72 L70 112 Z" fill="#2F6BDE"/>
+<path d="M112 8 L48 72 L52 96 L62 86 Z" fill="#1E3F8C"/>
 </g>
 </svg>
 ```
@@ -1253,14 +1357,14 @@ And `send/drawing.svg`:
 **What it cannot do yet**
 
 - **Nothing lasts.** A clip ends by itself and the character stands idle again, also while the mouse is still there. After a press, `hover` does not come back until the mouse comes again. Leave what has to last to CSS, for example `button:hover { background: gold }` on the button.
-- **On and off are two files.** For a switch, use `<button role="switch" aria-checked="false">`, and change `aria-checked` and the `src` in its `click`. Draw both files in the same size.
-- **A mascot as a button breathes, glances and blinks.** Someone alive may do that. A thing needs the lines in `[idle]` of the plain button.
+- **On and off are two files.** For a switch, use `<button role="switch" aria-checked="false">`, and change `aria-checked` and the `src` in its `click`: [A drawn switch](#a-drawn-switch-a-loader-an-icon) has the whole page.
+- **A mascot as a button breathes, glances and blinks.** Someone alive may do that. For a thing write `kind = "ui"`.
 - **What always turns**, as in a sign for loading, belongs in `[idle]`, whose end has to meet its beginning. Say it in words as well.
 - It does not follow a pointer.
 
-**When CSS is the better choice.** For a button that changes its colour, grows a little or moves an icon, write CSS. It needs nothing to load, while the player is 155 KB and every file adds some. `<bonekit-view>` is worth it for what is drawn and alive: a character, a scene, an icon with several parts that act, or a page that has a mascot already.
+**When CSS is the better choice.** A plain button is made with CSS: one that changes its colour, grows a little or moves an icon. It needs nothing to load, while the player is 157 KB and every file adds some. `<bonekit-view>` is worth it for what is drawn and alive: a character in the button, a drawn switch, a loader, an icon that acts, a mascot.
 
-The button works as a button before the player is there, when a file is missing and without WebGL; then only the picture is not there. The player never holds back a click, a key or the scrolling. All elements of a page share one WebGL context, and out of view they ask for no frame. In Chrome on a Mac with M2 Pro, 40 buttons of 120 x 40 run at 60 frames per second with 0.5 ms of JavaScript in each; Firefox needs 11 ms for the same.
+The button works as a button before the player is there, when a file is missing and without WebGL; then only the picture is not there. The player never holds back a click, a key or the scrolling. All elements of a page share one WebGL context. They ask for no frame while they are out of view, or while nothing in them moves. In Chrome on a Mac with M2 Pro, 40 icons of 40 x 40 that all move run at 60 frames per second with 0.5 ms of JavaScript in each; Firefox needs 6 ms for the same.
 
 ## Checking
 

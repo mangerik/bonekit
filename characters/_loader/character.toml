@@ -1,0 +1,39 @@
+# A loader: [idle] goes round for as long as something loads. `done` ends it, when the page has what it waited for.
+# Points are [x, y] in drawing.svg, y down. An angle above 0 turns clockwise as you look at the picture.
+
+[character]
+kind = "ui"                  # new, and may still change
+box = [0, 0, 240, 240]       # left, top, width, height: what fills the element of the page
+ink = "#4A1F3D"
+
+# From back to front. Each part is a <g id="..."> of the drawing. `at` is the point that a part turns and grows round, `on`
+# is the part it goes along with. Without `at` a part does not move by itself.
+[parts]
+drop = { at = [156, 34] }
+stem = { at = [120, 156] }
+leaf_left = { at = [120, 104], on = "stem" }
+leaf_right = { at = [120, 104], on = "stem" }
+flower = { at = [120, 84], on = "stem" }
+pot = { at = [120, 230] }
+
+# A drop falls, and the sprout stretches. The end is as the beginning, so nobody sees where it goes round.
+[idle]
+length = 1.6
+"drop.scale" = [[0.0, [0.001, 0.001]], [0.3, [1, 1], 0.5], [0.66, [0.9, 1.12]], [0.7, [1.3, 0.4]], [0.78, [0.001, 0.001]], [1.6, [0.001, 0.001]]]
+"drop.pos" = [[0.0, [0, 0]], [0.34, [0, 0]], [0.7, [0, 108], 2.0], [0.8, [0, 108]], [0.81, [0, 0]], [1.6, [0, 0]]]
+"pot.scale" = [[0.0, [1, 1]], [0.7, [1, 1]], [0.78, [1.04, 0.95], 0.5], [1.0, [1, 1], -1.8], [1.6, [1, 1]]]
+"stem.scale" = [[0.0, [1, 1]], [0.7, [1, 1]], [0.82, [1.05, 0.9], 0.5], [1.02, [0.96, 1.09], -1.8], [1.3, [1, 1], -1.8], [1.6, [1, 1]]]
+stem = [[0.0, 0], [0.5, -3, -1.8], [1.1, 3, -1.8], [1.6, 0, -1.8]]
+leaf_left = [[0.0, 0], [0.7, 4, -1.8], [0.84, -12, 0.5], [1.06, 14, -1.8], [1.34, -3, -1.8], [1.6, 0, -1.8]]
+leaf_right = [[0.0, 0], [0.7, -4, -1.8], [0.84, 12, 0.5], [1.06, -14, -1.8], [1.34, 3, -1.8], [1.6, 0, -1.8]]
+"flower.scale" = [0.001, 0.001]
+
+[clip.done]
+length = 1.4
+"drop.scale" = [0.001, 0.001]
+"stem.scale" = [[0.0, [1, 1]], [0.14, [1.08, 0.84], 0.5], [0.34, [0.94, 1.12], -1.8], [0.6, [1, 1], -1.8]]
+stem = [[0.0, 0], [0.5, -5, -1.8], [0.9, 4, -1.8], [1.4, 0, -1.8]]
+leaf_left = [[0.0, 0], [0.14, -14, 0.5], [0.36, 20, -1.8], [0.7, 6, -1.8]]
+leaf_right = [[0.0, 0], [0.14, 14, 0.5], [0.36, -20, -1.8], [0.7, -6, -1.8]]
+"flower.scale" = [[0.0, [0.001, 0.001]], [0.16, [0.001, 0.001]], [0.42, [1.2, 1.2], 0.5], [0.62, [1, 1], -1.8]]
+flower = [[0.0, -70], [0.16, -70], [0.5, 8, 0.5], [0.7, 0, -1.8]]

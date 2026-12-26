@@ -335,15 +335,38 @@ fn lowest(c: &Character, pose: &Pose) -> Option<i32> {
     low.map(|y| y.round() as i32)
 }
 
+/// Where the drawing reaches in a pose, from side to side and from top to bottom, in units of the drawing.
+fn extent(c: &Character, origin: [f64; 2], shot: &Shot) -> String {
+    let (_, [low, high]) = alone(c, shot);
+    if low[0] > high[0] {
+        return "nothing in view".into();
+    }
+    let [x, y] = [0, 1].map(|i| {
+        let at = |n: f32| (f64::from(n) + origin[i]).round() as i32;
+        format!("{} to {}", at(low[i]), at(high[i]))
+    });
+    format!("x from {x}, y from {y}")
+}
+
 fn words(c: &Character, origin: [f64; 2], order: &Order, shots: &[Shot]) -> String {
     let idle = c.clip("idle").expect("looked up when the file was read");
     let standing = lowest(c, &c.pose(idle, 0.0)).unwrap_or(0);
+    let ui = c.file.head.fitted;
+    let place = match ui {
+        Some([x, y, w, h]) => {
+            let [x, y] = [x + origin[0], y + origin[1]];
+            format!("Its box is [{x}, {y}, {w}, {h}], and fills the element of a page.")
+        }
+        None => format!(
+            "The ground is at y = {}, and standing it reaches down to y = {}.",
+            origin[1],
+            origin[1].round() as i32 + standing,
+        ),
+    };
     let mut out = format!(
-        "{}{}. Numbers are units of drawing.svg. The ground is at y = {}, and standing it reaches down to y = {}.\n",
+        "{}{}. Numbers are units of drawing.svg. {place}\n",
         c.file.head.name,
         if order.left { ", facing left" } else { "" },
-        origin[1],
-        origin[1].round() as i32 + standing,
     );
     let hidden = |shot: &Shot, part: usize| !shot.pose.shown[part];
     let never: Vec<usize> = (0..c.parts.len())
@@ -359,6 +382,7 @@ fn words(c: &Character, origin: [f64; 2], order: &Order, shots: &[Shot]) -> Stri
     for shot in shots {
         let _ = write!(out, "{}: ", shot.title);
         let _ = match lowest(c, &shot.pose).map(|low| low - standing) {
+            _ if ui.is_some() => write!(out, "{}", extent(c, origin, shot)),
             None => write!(out, "nothing in view"),
             _ if shot.air => write!(out, "in the air"),
             Some(low @ 3..) => write!(out, "reaches {low} lower than standing"),
@@ -419,7 +443,7 @@ fn sheet(
     let mut out = Canvas::new([size * columns, size * rows], PAPER);
     let views: Vec<View> = shots
         .chunks(row)
-        .map(|shots| fit(shots, size, order.left))
+        .map(|shots| fit(c, shots, size, order.left))
         .collect();
     if let Some(figure) = figure {
         let (_, bounds) = alone(c, &shots[0]);
@@ -434,8 +458,13 @@ fn sheet(
         if order.joints {
             ruler(&mut one, origin, view);
         }
-        let ground = view.shift[1] as i32;
-        (0..size as i32).for_each(|x| one.set(x, ground, GROUND));
+        match c.file.head.fitted {
+            Some(fitted) => frame(&mut one, view, fitted),
+            None => {
+                let ground = view.shift[1] as i32;
+                (0..size as i32).for_each(|x| one.set(x, ground, GROUND));
+            }
+        }
         one.draw(c, &shot.frame, view);
         if order.joints {
             pins(&mut one, c, shot, view);
@@ -456,10 +485,23 @@ pub fn grid(moments: usize, wide: usize) -> [usize; 2] {
     [columns, moments.div_ceil(columns)]
 }
 
+/// The box of a drawn thing: what fills the element of a page.
+fn frame(one: &mut Canvas, view: View, [x, y, w, h]: [f64; 4]) {
+    let corner = |x: f64, y: f64| view.pixel([x as f32, y as f32]).map(|n| n as i32);
+    let (a, b) = (corner(x, y), corner(x + w, y + h));
+    for x in a[0].min(b[0])..=a[0].max(b[0]) {
+        [a[1], b[1]].into_iter().for_each(|y| one.set(x, y, GROUND));
+    }
+    for y in a[1]..=b[1] {
+        [a[0], b[0]].into_iter().for_each(|x| one.set(x, y, GROUND));
+    }
+}
+
 /// One view for all moments, in which everything that any of them shows has room.
-fn fit(shots: &[Shot], size: usize, left: bool) -> View {
+fn fit(c: &Character, shots: &[Shot], size: usize, left: bool) -> View {
     let way = if left { -1.0 } else { 1.0 };
-    let (mut low, mut high) = ([0.0f32; 2], [0.0f32; 2]);
+    let [x, y, w, h] = c.file.head.fitted.unwrap_or_default().map(|n| n as f32);
+    let (mut low, mut high) = ([x, y], [x + w, y + h]);
     for (_, [x, y]) in shots.iter().flat_map(|s| points(&s.frame)) {
         for (i, n) in [x * way, y].into_iter().enumerate() {
             low[i] = low[i].min(n);

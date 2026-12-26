@@ -20,6 +20,8 @@ const LONG_ENOUGH: usize = 40;
 const STEP: f64 = 0.05;
 /// How far something may sink below where it stands, as a part of the height of the character.
 const SUNK: f32 = 0.16;
+/// How far a drawn thing may reach past its box while nothing plays, as a part of the longer side.
+const OVER: f32 = 0.03;
 
 /// `drawing` is the text of drawing.svg. `c` is what the player reads of `built`.
 pub fn find(
@@ -62,7 +64,9 @@ pub fn find(
         true => format!("clip.{name}"),
         false => name.to_string(),
     };
-    let mut apart = Apart::new(built, c);
+    // What is drawn for a page has no ground, and its parts fly about as they like.
+    let ui = c.file.head.fitted;
+    let mut apart = ui.is_none().then(|| Apart::new(built, c));
     for (i, clip) in c.clips.iter().enumerate() {
         let name = &clip.name;
         let own = is_own(name);
@@ -71,6 +75,9 @@ pub fn find(
             add(name, "nothing-moves", vec![], text);
             continue;
         }
+        let Some(apart) = &mut apart else {
+            continue;
+        };
         let air = in_the_air(c, i);
         let looks = (clip.length / STEP) as usize;
         let seconds: Vec<f64> = (0..=looks).map(|n| n as f64 * STEP).collect();
@@ -99,9 +106,21 @@ pub fn find(
             );
         }
     }
-    for (clip, parts, text) in apart.found() {
+    for (clip, parts, text) in apart.iter().flat_map(Apart::found) {
         let text = format!("[{}]: {text}", section(clip));
         add(clip, "comes-off", parts, text);
+    }
+    if let Some(text) = ui.and_then(|b| past_box(c, &moved(c, &standing), b)) {
+        out.push(Problem {
+            file: data.clone(),
+            line: None,
+            text,
+            about: Some(About {
+                code: "past-box",
+                clip: None,
+                part: vec![],
+            }),
+        });
     }
     let file = folder.join("drawing.svg");
     out.extend(
@@ -131,6 +150,36 @@ fn moved(c: &Character, pose: &Pose) -> Moved {
     let shown = |s: &Skin| s.switch.is_none_or(|p| pose.shown[p]);
     let skins = c.skins.iter();
     skins.map(|s| shown(s).then(|| s.moved(&moves))).collect()
+}
+
+/// Whether what is drawn while nothing plays lies outside the box, which then fits the wrong thing to an element.
+fn past_box(c: &Character, moved: &Moved, fitted: [f64; 4]) -> Option<String> {
+    let [x, y, w, h] = fitted.map(|n| n as f32);
+    let sides = [
+        ("left", x, true, 0),
+        ("top", y, true, 1),
+        ("right", x + w, false, 0),
+        ("bottom", y + h, false, 1),
+    ];
+    let over = sides.map(|(side, edge, low, axis)| {
+        let points = c.skins.iter().zip(moved).flat_map(|(skin, points)| {
+            let solid = skin.mesh.solid.iter();
+            let points = points.iter().flatten().zip(solid);
+            points.filter(|(_, s)| **s > 0).map(|(p, _)| p[axis])
+        });
+        let off = points.map(|p| if low { edge - p } else { p - edge });
+        (side, off.fold(0.0, f32::max))
+    });
+    let over = over.iter().filter(|(_, by)| *by > w.max(h) * OVER);
+    let over: Vec<String> = over
+        .map(|(side, by)| format!("{} past its {side} edge", by.round()))
+        .collect();
+    (!over.is_empty()).then(|| {
+        format!(
+            "[character] box: while nothing plays the drawing reaches {}. The box is what fills the element of the page, so let it hold all of that",
+            over.join(" and ")
+        )
+    })
 }
 
 /// The lowest solid point of the body and the bone that carries it.
@@ -209,7 +258,9 @@ fn taken(drawing: &str, name: &str) -> Option<(usize, String)> {
         .max_by_key(|(i, lines)| (lines.len(), known[*i].0 == "jalak", usize::MAX - i))?;
     let (id, n) = (known[i].0, lines.len());
     let rights = match id {
-        "_template" | "_mascot" => "the template of bonekit new. Draw your own",
+        "_template" | "_mascot" | "_switch" | "_loader" => {
+            "the template of bonekit new. Draw your own"
+        }
         "raka" => {
             "raka, an example. All rights in him are reserved, so you may not use it. Draw your own"
         }
@@ -246,9 +297,11 @@ fn paths(drawing: &str) -> impl Iterator<Item = (usize, u64)> {
 mod tests {
     use super::*;
 
-    const CAST: [&str; 8] = [
+    const CAST: [&str; 10] = [
         "_template",
         "_mascot",
+        "_switch",
+        "_loader",
         "oren",
         "kirana",
         "gupala",

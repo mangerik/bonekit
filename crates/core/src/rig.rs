@@ -12,9 +12,9 @@ use crate::clips::{
 };
 use crate::data::{Entry, Section, check, check_section, read, section};
 use crate::hints;
-use crate::mesh::{Atlas, Mesh};
+use crate::mesh::{Atlas, Mesh, RIM, thin};
 use crate::problem::{About, At, Log, Problem, Source, nearest};
-use crate::svg::{Drawing, Layer, Paint, Point, Rgba, color, vec};
+use crate::svg::{Drawing, Layer, Paint, Point, Rgba, TOLERANCE, color, vec};
 
 /// Size of the squares that bend, in drawing units.
 const CELL: f64 = 10.0;
@@ -62,6 +62,18 @@ const WHITE: Rgba = [1.0; 4];
 /// Settings of [character] that only a game has a use for, and those of a leg that stands.
 const FOR_A_GAME: [&str; 4] = ["collision", "jump_speed", "gravity", "dust"];
 const FOR_STANDING: [&str; 3] = ["bones", "ball", "bend"];
+/// Settings of [character] that follow from the box of a ui character, and sections that it has no use for.
+const FROM_THE_BOX: [&str; 6] = [
+    "body",
+    "origin",
+    "shadow",
+    "collision",
+    "jump_speed",
+    "gravity",
+];
+const NOT_IN_UI: [&str; 2] = ["legs", "facing_left"];
+/// What a drawn thing gets on a screen when its file does not say it: a switch 200 wide, twice as sharp.
+const PIXELS: f64 = 400.0;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -71,6 +83,12 @@ pub struct Character {
     /// Empty only until `build` has looked at the kind, as `collision`.
     #[serde(default)]
     body: String,
+    /// Left, top, width and height of what is fitted to an element of a page. Only a ui character has it.
+    #[serde(rename = "box")]
+    pub fitted: Option<[f64; 4]>,
+    /// How many pixels its longer side gets on a screen at most. Decides how smooth its curves are.
+    pub pixels: Option<f64>,
+    #[serde(default)]
     pub origin: Point,
     #[serde(default = "one")]
     pub size: f64,
@@ -81,6 +99,7 @@ pub struct Character {
     /// For a mascot the size of what is drawn.
     #[serde(default)]
     pub collision: Point,
+    #[serde(default)]
     pub shadow: Point,
     #[serde(default = "ink")]
     ink: String,
@@ -99,6 +118,18 @@ pub enum Made {
     Game,
     /// Stands somewhere and plays clips.
     Mascot,
+    /// A drawn thing in a page, such as a switch: still until something happens, without a ground or a shadow.
+    Ui,
+}
+
+impl Made {
+    fn word(self) -> &'static str {
+        match self {
+            Made::Game => "character for a game",
+            Made::Mascot => "mascot",
+            Made::Ui => "ui character",
+        }
+    }
 }
 
 fn one() -> f64 {
@@ -176,6 +207,9 @@ fn limit() -> f64 {
 #[serde(deny_unknown_fields)]
 struct PartData {
     art: Option<String>,
+    /// Only in a ui character: the point it turns and grows round, and the part or bone it hangs on.
+    at: Option<Point>,
+    on: Option<String>,
     bone: Option<String>,
     #[serde(default)]
     bones: Vec<String>,
@@ -507,23 +541,56 @@ pub fn build<'a>(
         let made = character.as_ref().map_or(Made::Game, |c| c.kind);
         check_section_names(&data, made, source, log);
         let settings = find(&data, "character")?;
-        let missing = ["body", "collision"]
-            .iter()
-            .find(|n| find(settings, n).is_none());
-        if made == Made::Mascot {
-            for (name, entry) in settings.iter().filter(|s| FOR_A_GAME.contains(&&s.0[..])) {
-                let text = format!(
-                    "[character] {name}: only a character for a game has it, leave it out of a mascot"
-                );
-                log.add(entry.at, text);
-            }
-        } else if let (Some(name), Some(_)) = (missing, &character) {
+        let needed: &[&str] = match made {
+            Made::Game => &["origin", "shadow", "body", "collision"],
+            Made::Mascot => &["origin", "shadow"],
+            Made::Ui => &["box"],
+        };
+        for (name, entry) in settings {
+            let why = match made {
+                Made::Ui if FROM_THE_BOX.contains(&&name[..]) => {
+                    "a ui character does not stand anywhere, its box says enough. Leave it out"
+                }
+                Made::Ui if name == "dust" => "nothing in a ui character raises dust, leave it out",
+                Made::Mascot if FOR_A_GAME.contains(&&name[..]) => {
+                    "only a character for a game has it, leave it out of a mascot"
+                }
+                Made::Game | Made::Mascot if name == "box" || name == "pixels" => {
+                    "only a character with kind = \"ui\" has it"
+                }
+                _ => continue,
+            };
+            log.add(entry.at, format!("[character] {name}: {why}"));
+        }
+        let missing = needed.iter().find(|n| find(settings, n).is_none());
+        if let (Some(name), Some(_)) = (missing, &character) {
             log.add(entry.1.at, format!("[character]: missing \"{name}\""));
             return None;
         }
-        character?
+        let mut character = character?;
+        if let (Some([x, y, w, h]), Made::Ui) = (character.fitted, made) {
+            if !(w > 0.0 && h > 0.0) {
+                let at = find(settings, "box").map_or(entry.1.at, |e| e.at);
+                log.add(
+                    at,
+                    "[character] box: its width and its height have to be above 0",
+                );
+                return None;
+            }
+            if character
+                .pixels
+                .is_some_and(|n| !(50.0..=4000.0).contains(&n))
+            {
+                let at = find(settings, "pixels").map_or(entry.1.at, |e| e.at);
+                log.add(at, "[character] pixels: has to be from 50 to 4000");
+            }
+            // As it stands in a game: on the middle of its lower edge.
+            character.origin = [x + w / 2.0, y + h];
+            character.collision = [w, h];
+        }
+        character
     };
-    if character.body.is_empty() && character.kind == Made::Mascot {
+    if character.body.is_empty() && character.kind != Made::Game {
         character.body = OWN.into();
     }
     let Some((_, preset_source)) = BODIES.iter().copied().find(|b| b.0 == character.body) else {
@@ -539,7 +606,16 @@ pub fn build<'a>(
     let mut preset = sections(preset_table.get_ref(), preset_source, log);
 
     let grain = (0.6 / character.size.max(0.05)).max(1.0);
-    let drawing = Drawing::new(doc, drawing, grain, log);
+    let fine = match character.fitted {
+        Some([_, _, w, h]) => Fine::fitted(w.max(h), character.pixels.unwrap_or(PIXELS)),
+        None => Fine {
+            curve: grain,
+            rim: grain,
+            cell: CELL,
+            step: 0.0,
+        },
+    };
+    let drawing = Drawing::new(doc, drawing, fine.curve, log);
     let mut checker = Checker {
         data: &data,
         source,
@@ -563,16 +639,65 @@ pub fn build<'a>(
         let lower = checked.body.lower.iter();
         checked.body.lower = lower.flat_map(|c| checked.own_names(c)).collect();
     }
-    assemble(checked, &data, &preset, source, &drawing, grain, log)
+    if checked.character.kind == Made::Ui {
+        // Nothing breathes or blinks unless its file says so.
+        preset.clear();
+    }
+    assemble(checked, &data, &preset, source, &drawing, &fine, log)
+}
+
+/// How finely it is drawn. Drawings of characters all have about the same size, and those for a page any.
+struct Fine {
+    /// Against the usual gap between a curve and its lines, and against the usual width of the soft rim.
+    curve: f64,
+    rim: f64,
+    /// Size of the squares that bend, in drawing units.
+    cell: f64,
+    /// How far an edge may move to do with fewer points, or 0 to keep them all.
+    step: f64,
+}
+
+impl Fine {
+    /// For a box with this longer side, shown in so many pixels. There an edge is off by a quarter of one. A rim, of which
+    /// only the first pixel is seen, is wide enough from 24 pixels on.
+    fn fitted(long: f64, pixels: f64) -> Fine {
+        Fine {
+            curve: long / pixels / 100.0 / TOLERANCE,
+            rim: long / 24.0 / RIM,
+            cell: long / 60.0,
+            step: long / pixels / 4.0,
+        }
+    }
+
+    /// The same layers with as few points as this fineness allows.
+    fn thin(&self, mut layers: Vec<Layer>) -> Vec<Layer> {
+        if self.step > 0.0 {
+            for area in layers.iter_mut().flat_map(|l| &mut l.areas) {
+                area.iter_mut()
+                    .for_each(|ring| *ring = thin(ring, self.step));
+                // Without its outer ring nothing is left of an area.
+                let outer = area.first().is_some_and(|ring| ring.len() > 2);
+                area.retain(|ring| outer && ring.len() > 2);
+            }
+            layers
+                .iter_mut()
+                .for_each(|l| l.areas.retain(|a| !a.is_empty()));
+        }
+        layers
+    }
 }
 
 fn check_section_names(data: &Sections, made: Made, source: Source, log: &mut Log) {
-    let mascot = made == Made::Mascot;
+    let word = made.word();
     for (name, entries) in data {
         let at = entries.first().map_or(source.whole(), |(_, e)| e.at);
         let of_a_game = LOCOMOTION.contains(&&name[..]) && name != "idle" || is_action(name);
-        if mascot && of_a_game {
-            log.add(at, format!("[{name}]: a mascot has [idle] and clips of its own, which are written as [clip.name]"));
+        if made != Made::Game && of_a_game {
+            log.add(at, format!("[{name}]: a {word} has [idle] and clips of its own, which are written as [clip.name]"));
+            continue;
+        }
+        if made == Made::Ui && NOT_IN_UI.contains(&&name[..]) {
+            log.add(at, format!("[{name}]: a {word} has no such section"));
             continue;
         }
         if let Some(own) = name.strip_prefix("clip.") {
@@ -618,10 +743,11 @@ fn check_section_names(data: &Sections, made: Made, source: Source, log: &mut Lo
     let body = find(data, "character").and_then(|c| find(c, "body"));
     let own = match body {
         Some(body) => read::<String>(body).as_deref() == Some(OWN),
-        None => mascot,
+        None => made != Made::Game,
     };
     for name in ["bones", "legs", "parts"] {
-        if find(data, name).is_none() && !(own && name == "legs") {
+        let free = own && name == "legs" || made == Made::Ui && name == "bones";
+        if find(data, name).is_none() && !free {
             log.add(source.whole(), format!("section [{name}] is missing"));
         }
     }
@@ -698,6 +824,81 @@ impl<'a> Checker<'a, '_> {
         }
     }
 
+    /// The bones of a ui character: root in the middle of the box, those of [bones], and one for each part with a point
+    /// `at`. A part that does not move by itself goes with what it hangs on. All in an order in which a bone comes after
+    /// the one that carries it, whatever the order of the file.
+    fn pivots(&mut self, middle: Point) -> Vec<(String, At<'a>, PartData)> {
+        type Hung<'a> = (String, At<'a>, Option<Point>, String);
+        let mut hung: Vec<Hung> = vec![];
+        let or_root = |on: Option<String>| on.filter(|on| !on.is_empty()).unwrap_or("root".into());
+        for (id, at, (parent, joint)) in self.entries::<(String, Point)>("bones") {
+            hung.push((id, at, Some(joint), or_root(Some(parent))));
+        }
+        let mut parts = self.entries::<PartData>("parts");
+        for (id, at, part) in &mut parts {
+            let bends = part.bone.is_some() || !part.bones.is_empty();
+            let problem = if bends && (part.at.is_some() || part.on.is_some()) {
+                "it has a bone already, which says where it turns. Leave out at and on"
+            } else if !bends && hung.iter().any(|h| h.0 == *id) {
+                "a bone has the same name. Give the part another one"
+            } else {
+                ""
+            };
+            if !problem.is_empty() {
+                self.log.add(*at, format!("[parts] {id}: {problem}"));
+            } else if !bends {
+                hung.push((id.clone(), *at, part.at, or_root(part.on.take())));
+            }
+        }
+        if let Some((_, at, ..)) = hung.iter().find(|h| h.0 == "root") {
+            let text = "\"root\" is made for you, in the middle of the box. Use another name";
+            self.log.add(*at, text);
+            return parts;
+        }
+        for (id, at, _, on) in &hung {
+            if on != "root" && !hung.iter().any(|h| h.0 == *on) {
+                let near = nearest(on, hung.iter().map(|h| &h.0[..]).chain(["root"]));
+                let text = format!(
+                    "\"{id}\" hangs on \"{on}\", which is no bone and no part in one piece{near}"
+                );
+                self.log.add(*at, text);
+                return parts;
+            }
+        }
+        self.bones.push(Bone {
+            name: "root".into(),
+            parent: None,
+            at: middle,
+        });
+        // What each name moves with: its own bone, or that of what carries it.
+        let mut with: HashMap<String, String> = HashMap::from([("root".into(), "root".into())]);
+        while !hung.is_empty() {
+            let Some(next) = hung.iter().position(|h| with.contains_key(&h.3)) else {
+                let names: Vec<&str> = hung.iter().map(|h| &h.0[..]).collect();
+                let text = format!("{} hang on each other in a circle", names.join(", "));
+                self.log.add(hung[0].1, text);
+                return parts;
+            };
+            let (id, _, joint, on) = hung.remove(next);
+            let parent = with[&on].clone();
+            let own = joint.map(|at| {
+                self.bones.push(Bone {
+                    name: id.clone(),
+                    parent: Some(parent.clone()),
+                    at,
+                });
+                id.clone()
+            });
+            with.insert(id, own.unwrap_or(parent));
+        }
+        for (id, _, part) in &mut parts {
+            if part.bone.is_none() && part.bones.is_empty() {
+                part.bone = with.get(id).cloned();
+            }
+        }
+        parts
+    }
+
     fn entries<T: serde::de::DeserializeOwned>(
         &mut self,
         section: &str,
@@ -741,9 +942,15 @@ impl<'a> Checker<'a, '_> {
             .collect();
         let whole = self.source.whole();
         let kind = &character.body;
-        let mascot = character.kind == Made::Mascot;
+        let made = character.kind;
+        let ui = character.fitted.filter(|_| made == Made::Ui);
+        let ready = ui.map(|[x, y, w, h]| self.pivots([x + w / 2.0, y + h / 2.0]));
 
-        for (id, at, (parent, joint)) in self.entries::<(String, Point)>("bones") {
+        let bones = match ui {
+            Some(_) => vec![],
+            None => self.entries::<(String, Point)>("bones"),
+        };
+        for (id, at, (parent, joint)) in bones {
             if !parent.is_empty() && !self.bones.iter().any(|b| b.name == parent) {
                 let text =
                     format!("bone \"{id}\": parent \"{parent}\" is missing or listed after it");
@@ -764,7 +971,9 @@ impl<'a> Checker<'a, '_> {
 
         let own = *kind == OWN;
         if own {
-            self.own_skeleton();
+            if ui.is_none() {
+                self.own_skeleton();
+            }
             let feet = presets.remove(0).1;
             let legs = find(self.data, "legs").into_iter().flatten().enumerate();
             presets = legs
@@ -808,7 +1017,7 @@ impl<'a> Checker<'a, '_> {
 
         for (id, leg) in find(self.data, "legs").into_iter().flatten() {
             let settings = leg.table().unwrap_or_default().into_iter();
-            for (name, entry) in settings.filter(|_| mascot) {
+            for (name, entry) in settings.filter(|_| made == Made::Mascot) {
                 if !FOR_STANDING.contains(&&name[..]) {
                     let text =
                         format!("[legs] {id}: \"{name}\" is for walking, leave it out of a mascot");
@@ -832,7 +1041,14 @@ impl<'a> Checker<'a, '_> {
         }
 
         let mut parts = vec![];
-        for (id, at, part) in self.entries::<PartData>("parts") {
+        let written = ready.unwrap_or_else(|| self.entries::<PartData>("parts"));
+        for (id, at, part) in written {
+            if ui.is_none() && (part.at.is_some() || part.on.is_some()) {
+                let text = format!(
+                    "[parts] {id}: at and on are only for a character with kind = \"ui\". Give the part a bone"
+                );
+                self.log.add(at, text);
+            }
             self.part(at, &id, &part, drawing);
             parts.push((id, part));
         }
@@ -843,7 +1059,7 @@ impl<'a> Checker<'a, '_> {
             face_parts.push((id, part));
         }
         let face = self.face();
-        let effects = self.effects(mascot, drawing);
+        let effects = self.effects(made, drawing);
         let sides = self.sides();
         if let Some(dust) = &character.dust {
             let at = find(self.data, "character").and_then(|c| find(c, "dust"));
@@ -994,7 +1210,7 @@ impl<'a> Checker<'a, '_> {
         Some(face)
     }
 
-    fn effects(&mut self, mascot: bool, drawing: &Drawing) -> Section<Effect> {
+    fn effects(&mut self, made: Made, drawing: &Drawing) -> Section<Effect> {
         let mut out = vec![];
         for (id, at, e) in self.entries::<Effect>("effects") {
             let what = format!("[effects] {id}");
@@ -1011,8 +1227,8 @@ impl<'a> Checker<'a, '_> {
                 let own = find(self.data, &format!("clip.{clip}")).is_some()
                     || strike_number(clip).is_some() && find(self.data, clip).is_some();
                 let built_in = ACTIONS.contains(&&clip[..]) || HELD.contains(&&clip[..]);
-                if mascot && !own {
-                    let text = format!("{what}: this mascot has no [clip.{clip}]");
+                if made != Made::Game && !own {
+                    let text = format!("{what}: this {} has no [clip.{clip}]", made.word());
                     self.log.add(at, text);
                 } else if clip != "hit" && !built_in && !own {
                     let text = format!("{what}: \"{clip}\" is not a one-shot clip, nor \"hit\"");
@@ -1085,18 +1301,30 @@ fn assemble<'a>(
     preset: &Sections<'a>,
     source: Source<'a>,
     drawing: &Drawing,
-    grain: f64,
+    fine: &Fine,
     log: &mut Log,
 ) -> Option<Built> {
-    let mut atlas = Atlas::default();
-    let shadow = shadow(c.character.shadow, grain, &mut atlas);
+    let made = c.character.kind;
+    let ui = made == Made::Ui;
     let joints: HashMap<&str, Point> = c.bones.iter().map(|b| (&b.name[..], b.at)).collect();
-    let (skins, below) = skins(&c, data, &joints, drawing, grain, &mut atlas, log);
-    let mascot = c.character.kind == Made::Mascot;
-    if mascot {
+    let mut atlas = Atlas::default();
+    if ui {
+        // How wide it has to be is known only when all colours are.
+        let mut trial = Atlas::default();
+        let mut quiet = Log::default();
+        skins(&c, data, &joints, drawing, fine, &mut trial, &mut quiet);
+        pictures(&c, drawing, fine, &mut trial, &mut quiet);
+        atlas = trial.small();
+    }
+    let shadow = match ui {
+        true => Mesh::default(),
+        false => shadow(c.character.shadow, fine.rim, &mut atlas),
+    };
+    let (skins, below) = skins(&c, data, &joints, drawing, fine, &mut atlas, log);
+    if made == Made::Mascot {
         c.character.collision = drawn(&skins, c.character.origin);
     }
-    let pictures = pictures(&c, drawing, grain, &mut atlas, log);
+    let pictures = pictures(&c, drawing, fine, &mut atlas, log);
     let dust = c.character.dust.as_ref();
     let dust = dust.and_then(|part| drawing.standalone(part, log));
 
@@ -1142,7 +1370,7 @@ fn assemble<'a>(
     strikes.sort_unstable();
     let names = LOCOMOTION.iter().chain(&ACTIONS).chain(held).copied();
     let names = names.chain(strikes.iter().map(|s| s.1));
-    let names = names.filter(|name| !mascot || *name == "idle");
+    let names = names.filter(|name| made == Made::Game || *name == "idle");
     for clip in names.chain(own.map(|(n, _)| &n[..])) {
         let mine = find(data, clip);
         let theirs = find(preset, clip);
@@ -1154,7 +1382,7 @@ fn assemble<'a>(
             mine,
             theirs,
             data,
-            &chain_bones,
+            if ui { &[] } else { &chain_bones },
             [leg_scale, body_scale],
         );
         for (channel, _) in &motions {
@@ -1204,6 +1432,7 @@ fn assemble<'a>(
     let rig = clips::Rig {
         channels: &channels,
         chains: &chain_bones,
+        ui,
     };
     let mut clips = vec![];
     for (clip, motions) in &merged {
@@ -1251,7 +1480,7 @@ fn assemble<'a>(
     };
     let gaits = match gaits {
         [Some(walk), Some(run)] => Some([walk, run].map(speed)),
-        _ if mascot => None,
+        _ if made != Made::Game => None,
         _ => return None,
     };
     if gaits.as_ref().is_some_and(|[walk, run]| run.1 <= walk.1) {
@@ -1263,7 +1492,7 @@ fn assemble<'a>(
     }
 
     let mut hints = hints(&c, data, &skins, source);
-    hints.extend(never_hits(data, mascot));
+    hints.extend(never_hits(data, made));
     let on_bones = |(name, p): &(String, PartData)| PartOnBones {
         name: name.clone(),
         art: p.art.as_ref().unwrap_or(name).clone(),
@@ -1350,7 +1579,7 @@ fn shadow(half: Point, grain: f64, atlas: &mut Atlas) -> Mesh {
 fn pictures(
     c: &Checked,
     drawing: &Drawing,
-    grain: f64,
+    fine: &Fine,
     atlas: &mut Atlas,
     log: &mut Log,
 ) -> Section<Mesh> {
@@ -1360,8 +1589,8 @@ fn pictures(
             return;
         }
         let mut mesh = Mesh::default();
-        for layer in drawing.layers(art, log).iter().take(layers) {
-            mesh.add(layer, WHITE, cell, grain, atlas);
+        for layer in fine.thin(drawing.layers(art, log)).iter().take(layers) {
+            mesh.add(layer, WHITE, cell, fine.rim, atlas);
         }
         out.push((name, mesh));
     };
@@ -1396,7 +1625,7 @@ fn skins(
     data: &Sections,
     joints: &HashMap<&str, Point>,
     drawing: &Drawing,
-    grain: f64,
+    fine: &Fine,
     atlas: &mut Atlas,
     log: &mut Log,
 ) -> (Vec<Skin>, usize) {
@@ -1447,11 +1676,12 @@ fn skins(
                 alpha: 1.0,
             }],
         };
+        let layers = fine.thin(layers);
         let bones: Vec<&str> = match &part.bone {
             Some(bone) => vec![bone],
             None => part.bones.iter().map(|b| &b[..]).collect(),
         };
-        let cell = if bones.len() > 1 { CELL } else { 0.0 };
+        let cell = if bones.len() > 1 { fine.cell } else { 0.0 };
         let by_itself = switched.contains(&id);
         if alone || by_itself {
             out.push(Skin::default());
@@ -1460,7 +1690,7 @@ fn skins(
         let group = out.last_mut().unwrap();
         let (first, first_triangle) = (group.mesh.points.len(), group.mesh.triangles.len());
         for layer in &layers {
-            group.mesh.add(layer, part.tint, cell, grain, atlas);
+            group.mesh.add(layer, part.tint, cell, fine.rim, atlas);
         }
         let last = group.mesh.points.len();
         let weigh = weights(part, &bones, joints);
@@ -1779,11 +2009,11 @@ fn hints(c: &Checked, data: &Sections, skins: &[Skin], source: Source) -> Vec<Pr
         .collect();
     let section = find(data, "parts").and_then(|p| p.first());
     let section = section.map_or(source.whole(), |(_, e)| e.at);
-    hints::find(&parts, &joints, section)
+    hints::find(&parts, &joints, section, c.character.kind == Made::Ui)
 }
 
 /// Clips that say when and where they hit, and are no attacks: nothing reads it there.
-fn never_hits(data: &Sections, mascot: bool) -> Vec<Problem> {
+fn never_hits(data: &Sections, made: Made) -> Vec<Problem> {
     let mut log = Log::default();
     for (clip, entries) in data {
         let own = clip.strip_prefix("clip.");
@@ -1797,9 +2027,10 @@ fn never_hits(data: &Sections, mascot: bool) -> Vec<Problem> {
         let Some(at) = places.first() else {
             continue;
         };
-        let why = match mascot {
-            true => "a mascot never hits, so this does nothing. Leave it out",
-            false => {
+        let why = match made {
+            Made::Mascot => "a mascot never hits, so this does nothing. Leave it out",
+            Made::Ui => "a ui character never hits, so this does nothing. Leave it out",
+            Made::Game => {
                 "only an attack hits, so this does nothing here. Write the clip as [attack], [attack2] and so on, [attack_run] or [attack_air], which attack() plays, or leave this out"
             }
         };

@@ -131,6 +131,8 @@ pub struct Actor {
     calm: bool,
     /// Which clips the basic movement plays. They change one tick after everything else.
     calm_clips: bool,
+    /// Whether the last pose was made of those clips.
+    caught_up: bool,
     place: Place,
     /// The place at the last pose.
     posed_at: Vec2,
@@ -192,6 +194,7 @@ impl Actor {
             frozen: false,
             calm: false,
             calm_clips: false,
+            caught_up: true,
             place: Place {
                 at,
                 speed: Vec2::ZERO,
@@ -983,7 +986,9 @@ impl Actor {
             settled: self.settled,
             airborne_for: self.airborne_for,
         };
-        let basic = clips(std::mem::replace(&mut self.calm_clips, self.calm));
+        let before = std::mem::replace(&mut self.calm_clips, self.calm);
+        self.caught_up = before == self.calm;
+        let basic = clips(before);
         let mut pose = self.movement.pose(&c, basic, &self.mix, &facts, dt);
         let moved = self.place.at - self.posed_at;
         self.posed_at = self.place.at;
@@ -1036,6 +1041,33 @@ impl Actor {
         };
         self.follow.stand(&c, &mut pose, moved);
         pose
+    }
+
+    /// Whether every tick from here on looks like the last one until an order comes, so that nobody has to paint it
+    /// anew. Only a mascot rests, when its `idle` does not move. Ask after the pose of a tick.
+    pub fn rests(&self) -> bool {
+        let clips = if self.calm {
+            self.c.calm()
+        } else {
+            &self.c.clips[..]
+        };
+        let still = |clip: usize| {
+            let mut tracks = clips[clip].tracks.iter();
+            tracks.all(|t| t.values.windows(2).all(|v| v[0] == v[1]))
+        };
+        self.c.is_mascot()
+            && self.layers.is_empty()
+            && self.effects.is_empty()
+            && self.burst.is_none()
+            && self.events.is_empty()
+            && !self.has_signals()
+            && self.dust.puffs.is_empty()
+            && self.freeze <= 0.0
+            && self.turn == self.facing
+            && self.calm == self.reduced_motion
+            && self.caught_up
+            && self.follow.rests()
+            && self.c.clip("idle").is_some_and(still)
     }
 
     /// What there is to see after this tick. Two of them can be mixed, for screens that are faster than the ticks.

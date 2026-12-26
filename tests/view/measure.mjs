@@ -18,7 +18,7 @@ await page.addInitScript(() => {
 		seen.push([now, performance.now() - begin]);
 	});
 });
-for (const [what, file, style] of [['40 buttons of 120 x 40', 'send', 'width: 120px; height: 40px'], ['10 mascots 200 high', 'pip', 'height: 200px']]) {
+for (const [what, file, style] of [['40 buttons of 40 x 40', 'send', 'width: 40px; height: 40px'], ['10 mascots 200 high', 'pip', 'height: 200px']]) {
 	await page.goto(`${server.address}tests/index.html`);
 	const [gaps, work] = await page.evaluate(async ([file, style]) => {
 		document.body.replaceChildren();
@@ -35,7 +35,8 @@ for (const [what, file, style] of [['40 buttons of 120 x 40', 'send', 'width: 12
 		seen.length = 0;
 		while (seen.length < 301) {
 			views.forEach((v) => v.play(file === 'send' ? 'hover' : 'wave'));
-			await new Promise((done) => setTimeout(done, 700));
+			// Before the clip ends. A still one asks for no frame, and the pause would count as a late one.
+			await new Promise((done) => setTimeout(done, 400));
 		}
 		const frames = seen.slice(0, 301);
 		return [frames.slice(1).map(([now], i) => now - frames[i][0]), frames.map((f) => f[1])];

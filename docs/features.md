@@ -28,7 +28,8 @@ How to use each feature is in the [guide](guide.md).
 - **An open format.** [format.md](format.md) (Indonesian) describes the character file. Nothing in it is specific to Godot.
 - **Open behaviour.** [runtime-spec.md](runtime-spec.md) describes what a character does in a game: how clips blend, what cuts what, how feet step, every signal. Test data for all six examples comes with it, in plain text, for a runtime in any language.
 - **A runtime without an engine.** `crates/play`, in Rust, takes orders and the answers of a world, and gives back what to draw and what happened. It passes all the test data.
-- **Characters in web pages.** A player of 155 KB plays a character on a canvas, without Godot: the same orders, the same signals, the same pictures, the face and the dust included. It follows the setting for reduced motion and rests out of view. [How to use it](guide.md#putting-it-into-a-web-page).
+- **Characters in web pages.** A player of 157 KB plays a character on a canvas, without Godot: the same orders, the same signals, the same pictures, the face and the dust included. It follows the setting for reduced motion and rests out of view. [How to use it](guide.md#putting-it-into-a-web-page).
+- **Or a drawn thing for a page.** New, and may still change: `bonekit new name --switch` or `--loader` begins a switch or a loader in a file of about 49 KB, 14 KB with gzip. It is still until something happens, and while it is still the player asks for no frame. It has a box that fits the page and no bones to write. A plain button is better made with CSS. [How to make one](guide.md#a-drawn-switch-a-loader-an-icon).
 - **In a button, with one line of HTML.** New, and may still change: `<bonekit-view src="send.bonekit">` inside an ordinary button or link plays a clip on hover, press, focus and click, for mouse, finger and keyboard. The button stays one of the page, also when the file is missing. Any number on a page share one WebGL context. [How to use it](guide.md#in-a-button-or-a-link).
 
 Supported SVG: `path` with every command, also when it crosses itself, circles, ellipses, rectangles with or without round corners, polygons, lines, `use`, groups, every `transform` including `matrix()`, fills, strokes, transparency, cutting with `clipPath`, and straight and round gradients with `gradientTransform`. Styles may be attributes, `style` or simple CSS.
@@ -227,7 +228,7 @@ On a Mac with M2 Pro and the Compatibility renderer. The numbers from a phone co
 | Feature | |
 |---|---|
 | New bones and parts in the editor | They are added in the data file, like the points of the eyes, waves and effects. The editor shows them at once |
-| States that last, such as hover for as long as the mouse is there, and following a pointer | In a web page a mascot or a button answers hover, press, focus and click with a clip that ends by itself. States that last, reactions written in the file and following a pointer are planned. Until then they are the work of the page or game |
+| States that last, such as hover for as long as the mouse is there, and following a pointer | In a web page a mascot or a button answers hover, press, focus and click with a clip that ends by itself, and a switch is on and off in two files. States that last, reactions written in the file and following a pointer are planned. Until then they are the work of the page or game |
 | Text, layout and scripts in the file, and a state machine to draw | Not planned. Text and layout stay with the page or the game |
 | Other engines than Godot and the browser | Not yet. The runtime in Rust that they will stand on is there |
 | The Rust core as a download, on the web, on iOS, and tried on a phone and on Windows | Not yet |

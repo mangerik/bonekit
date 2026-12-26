@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant, SystemTime};
 
-use bonekit_core::{Character, Count, Problem};
+use bonekit_core::{Begin, Character, Count, Problem};
 use look::Order;
 
 const HELP: &str = "\
@@ -39,9 +39,11 @@ Turns a character folder (drawing.svg and character.toml) into one character fil
       --from <second>  --to <second>       this part of the film, at most 10 s
   bonekit new <folder>                     makes a folder with a small character to start from
       --mascot                             a mascot, which stands and plays clips such as a wave, and not one for a game
+      --switch                             a drawn switch for a web page, still until something happens
+      --loader                             a loader for a web page
       --picture <file.png>                 with --mascot: begins as this picture, traced, with no clips yet
   bonekit guide [<topic>]                  how to make a character that is worth looking at, for agents and for people.
-                                           Topics: drawing, data, movement, example, game, mascot, button, picture
+                                           Topics: drawing, data, movement, example, game, mascot, button, ui, picture
   bonekit look examples -o <picture.png>   five finished characters, to see the finish that is expected
   bonekit mcp [<project folder>]           connects an agent by the Model Context Protocol. bonekit mcp --help says how
   bonekit watch <folder>... [-o <place>]   builds, and builds again whenever a drawing or its data changes
@@ -67,9 +69,17 @@ fn main() -> ExitCode {
             Some((folders, out)) => watch(&folders, out),
             None => usage(),
         },
-        ["new", folder] if are_folders(&[folder]) => new(Path::new(folder), false),
-        ["new", folder, "--mascot"] | ["new", "--mascot", folder] if are_folders(&[folder]) => {
-            new(Path::new(folder), true)
+        ["new", folder] if are_folders(&[folder]) => new(Path::new(folder), Begin::Game),
+        ["new", folder, what @ ("--mascot" | "--switch" | "--loader")]
+        | ["new", what @ ("--mascot" | "--switch" | "--loader"), folder]
+            if are_folders(&[folder]) =>
+        {
+            let begin = match what {
+                "--mascot" => Begin::Mascot,
+                "--switch" => Begin::Switch,
+                _ => Begin::Loader,
+            };
+            new(Path::new(folder), begin)
         }
         ["new", folder, "--mascot", "--picture", picture]
         | ["new", "--mascot", "--picture", picture, folder]
@@ -390,22 +400,20 @@ fn save(out: &Path, png: &[u8]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn new(folder: &Path, mascot: bool) -> ExitCode {
-    if let Err(text) = bonekit_core::make_folder(folder, mascot) {
+fn new(folder: &Path, begin: Begin) -> ExitCode {
+    if let Err(text) = bonekit_core::make_folder(folder, begin) {
         eprintln!("error: {text}");
         return ExitCode::FAILURE;
     }
     let place = folder.display();
     println!("made {place}: drawing.svg is the character, character.toml its joints and movements");
-    match mascot {
-        true => {
-            println!("next: bonekit build {place} -o <folder of your web page or Godot project>")
-        }
-        false => {
-            println!("next: bonekit build {place} -o <folder of characters in your Godot project>");
-        }
-    }
-    println!("how a good one is made, for agents and for people: bonekit guide");
+    let (into, guide) = match begin {
+        Begin::Game => ("folder of characters in your Godot project", "guide"),
+        Begin::Mascot => ("folder of your web page or Godot project", "guide"),
+        Begin::Switch | Begin::Loader => ("folder of your web page", "guide ui"),
+    };
+    println!("next: bonekit build {place} -o <{into}>");
+    println!("how a good one is made, for agents and for people: bonekit {guide}");
     ExitCode::SUCCESS
 }
 

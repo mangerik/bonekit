@@ -9,6 +9,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use bonekit_core::Begin;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -31,7 +32,7 @@ Bonekit makes vector characters that move, for games and as mascots, from two te
 character.toml. You write both with your own file tools; these tools check them and show you the result.
 
 Call `guide` first, without a topic, and follow it. It says how a good character is drawn and animated, step by step. \
-Then `new` to begin, with `mascot` for one that only stands and plays clips, `check` after each change until it finds \
+Then `new` to begin, with `mascot` for one that only stands and plays clips or `ui` for a drawn switch or loader of a web page, `check` after each change until it finds \
 no mistakes and no hints, and `look` after each change that can be seen. Look at every movement before you say that you are done. `build` writes the file for the game.
 
 If drawing.svg and character.toml lie in the project folder itself, that is the character to work on: do not call `new`, name \
@@ -72,7 +73,12 @@ pub fn serve(folder: Option<&str>, films: Option<&str>) -> Result<ExitCode, Stri
     std::env::set_current_dir(&root).map_err(|e| format!("{}: {e}", root.display()))?;
     // The editor makes the folder before the agent comes, with the drawing of the template.
     let drawing = std::fs::read_to_string("drawing.svg").unwrap_or_default();
-    let begun = [bonekit_core::TEMPLATE, bonekit_core::MASCOT];
+    let begun = [
+        bonekit_core::TEMPLATE,
+        bonekit_core::MASCOT,
+        bonekit_core::SWITCH,
+        bonekit_core::LOADER,
+    ];
     let begun = begun.iter().any(|files| files[0].1 == drawing);
     let mut server = Server {
         root,
@@ -349,6 +355,7 @@ impl Server {
             folder: String,
             #[serde(default)]
             mascot: bool,
+            ui: Option<String>,
             picture: Option<String>,
         }
         let ask: Ask = read(given)?;
@@ -359,6 +366,16 @@ impl Server {
                 ask.folder
             ));
         }
+        let begin = match (ask.ui.as_deref(), ask.mascot) {
+            (None, false) => Begin::Game,
+            (None, true) => Begin::Mascot,
+            (Some("switch"), false) => Begin::Switch,
+            (Some("loader"), false) => Begin::Loader,
+            (Some(_), true) => return Err("it is either a mascot or for a ui, not both".into()),
+            (Some(other), _) => {
+                return Err(format!("ui is \"switch\" or \"loader\", not \"{other}\""));
+            }
+        };
         if let Some(picture) = ask.picture {
             if !ask.mascot {
                 return Err("picture is for a mascot, so mascot has to be true".into());
@@ -368,15 +385,19 @@ impl Server {
                 false,
             ));
         }
-        bonekit_core::make_folder(&folder, ask.mascot)?;
-        self.new.borrow_mut().push(folder.clone());
-        Ok(said(
-            &format!(
-                "made {0}: drawing.svg is the character, character.toml its joints and movements. It moves already: look at {0}",
-                folder.display()
-            ),
-            false,
-        ))
+        bonekit_core::make_folder(&folder, begin)?;
+        // A drawn thing is seen small, and has no use for so much detail.
+        if ask.ui.is_none() {
+            self.new.borrow_mut().push(folder.clone());
+        }
+        let mut text = format!(
+            "made {0}: drawing.svg is the character, character.toml its joints and movements. It moves already: look at {0}",
+            folder.display()
+        );
+        if ask.ui.is_some() {
+            text += ". Read the guide with the topic \"ui\" before you draw";
+        }
+        Ok(said(&text, false))
     }
 
     fn check(&self, given: Value) -> Result<Value, String> {
@@ -616,10 +637,11 @@ fn tools() -> Value {
         ),
         tool(
             "new",
-            "Makes a folder with a small character on two legs that already has every movement of a game, or with mascot: a small mascot that stands, waves, cheers, nods and talks, or that is the picture you name. Never changes a folder that exists. Refused where the project itself is the folder of a character.",
+            "Makes a folder with a small character on two legs that already has every movement of a game, or with mascot: a small mascot that stands, waves, cheers, nods and talks, or that is the picture you name. With ui: a drawn switch or a loader for a web page. Never changes a folder that exists. Refused where the project itself is the folder of a character.",
             json!({
                 "folder": folder,
                 "mascot": { "type": "boolean", "description": "For a mascot, as for a web page or a brand: it stands and plays clips by name, and does not walk, jump or fight" },
+                "ui": { "type": "string", "enum": ["switch", "loader"], "description": "For a drawn thing in a web page, still until something happens. An icon or another drawn control begins with one of the two as well. A plain button is made with CSS and not here" },
                 "picture": { "type": "string", "description": "With mascot: a PNG of the project that shows the character. The mascot then begins as this picture, traced into shapes, and not as the small figure" },
             }),
             &["folder"],

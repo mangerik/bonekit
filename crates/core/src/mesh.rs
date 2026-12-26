@@ -11,12 +11,19 @@ use kurbo::{Rect, Vec2};
 use crate::svg::{Areas, Layer, Paint, Point, Rgba, Ring, Stop, bounds, vec};
 
 /// Width of the rim that fades out for smooth edges, in drawing units.
-const RIM: f64 = 2.0;
+pub const RIM: f64 = 2.0;
 const ATLAS_WIDTH: usize = 256;
 /// Side of the square that holds a radial gradient.
 const TILE: usize = 128;
 /// Side of the square that holds a plain colour, and the height of a straight gradient.
 const SWATCH: usize = 3;
+/// The smallest sizes that a small atlas tries for a gradient. The graphics card mixes neighbours in few steps, so two
+/// pixels are too little for a whole gradient.
+const SMALL: usize = 16;
+/// How far a gradient may be off in it, in steps of 255, and how far in one of a hundred places: the very middle of a
+/// round one is always a little blunt.
+const OFF: f64 = 1.5;
+const OFF_AT_MOST: f64 = 8.0;
 /// Points closer than this are the same point.
 const SAME: f64 = 1e-3;
 
@@ -167,6 +174,32 @@ impl Mesh {
     }
 }
 
+/// The ring with few points, of which no line lies further than `off` from what it stands for.
+pub fn thin(ring: &Ring, off: f64) -> Ring {
+    let n = ring.len();
+    let at = |i: usize| vec(ring[i % n]);
+    let near = |from: usize, to: usize| {
+        let (a, way) = (at(from), at(to) - at(from));
+        (from + 1..to).all(|i| {
+            let p = at(i) - a;
+            // Past an end of the line the end counts.
+            let along = match way.hypot2() {
+                0.0 => 0.0,
+                long => (p.dot(way) / long).clamp(0.0, 1.0),
+            };
+            (p - way * along).hypot() <= off
+        })
+    };
+    let mut out = vec![];
+    let mut from = 0;
+    while from < n {
+        out.push(ring[from]);
+        let far = (from + 1..=n).take_while(|to| near(from, *to)).last();
+        from = far.unwrap_or(from + 1);
+    }
+    out
+}
+
 type Seen = HashMap<[i64; 2], u32>;
 
 /// Grid lines across `r`, reaching a little past it.
@@ -218,16 +251,30 @@ struct Swatch {
     bounds: Rect,
     x: usize,
     y: usize,
+    /// Pixels it takes.
+    size: [usize; 2],
 }
 
-#[derive(Default)]
 pub struct Atlas {
     swatches: Vec<Swatch>,
+    width: usize,
     height: usize,
-    plain: usize,
-    plain_y: usize,
-    tiles: usize,
-    tile_y: usize,
+    /// Rows of equal swatches: their size, how far the row is filled, and where it lies.
+    rows: Vec<([usize; 2], usize, usize)>,
+    /// Holds each radial gradient in no more pixels than it needs, and has no empty rows.
+    small: bool,
+}
+
+impl Default for Atlas {
+    fn default() -> Self {
+        Atlas {
+            swatches: vec![],
+            width: ATLAS_WIDTH,
+            height: 0,
+            rows: vec![],
+            small: false,
+        }
+    }
 }
 
 impl Atlas {
@@ -241,54 +288,70 @@ impl Atlas {
         {
             return s.clone();
         }
-        let (x, y) = match paint {
-            Paint::Solid(_) => {
-                let column = self.plain % (ATLAS_WIDTH / SWATCH);
-                if column == 0 {
-                    self.plain_y = self.height;
-                    self.height += SWATCH;
-                }
-                self.plain += 1;
-                (column * SWATCH, self.plain_y)
-            }
-            Paint::Linear { .. } => {
-                self.height += SWATCH;
-                (0, self.height - SWATCH)
-            }
-            Paint::Radial { .. } => {
-                let column = self.tiles % (ATLAS_WIDTH / TILE);
-                if column == 0 {
-                    self.tile_y = self.height;
-                    self.height += TILE;
-                }
-                self.tiles += 1;
-                (column * TILE, self.tile_y)
-            }
-        };
-        let swatch = Swatch {
+        let mut swatch = Swatch {
             paint: paint.clone(),
             tint,
             bounds,
-            x,
-            y,
+            x: 0,
+            y: 0,
+            size: match paint {
+                Paint::Solid(_) => [SWATCH; 2],
+                Paint::Linear { .. } => [self.width, SWATCH],
+                Paint::Radial { .. } => [TILE; 2],
+            },
         };
+        if self.small && radial {
+            swatch.shrink();
+        }
+        let [w, h] = swatch.size;
+        let row = self
+            .rows
+            .iter()
+            .position(|(size, filled, _)| *size == swatch.size && filled + w <= self.width);
+        let row = row.unwrap_or_else(|| {
+            self.rows.push((swatch.size, 0, self.height));
+            self.height += h;
+            self.rows.len() - 1
+        });
+        let (_, filled, y) = &mut self.rows[row];
+        (swatch.x, swatch.y) = (*filled, *y);
+        *filled += w;
         self.swatches.push(swatch.clone());
         swatch
     }
 
+    /// An empty one that is only as wide as these colours need it.
+    pub fn small(mut self) -> Atlas {
+        let mut least = SMALL;
+        for s in &mut self.swatches {
+            if let Paint::Radial { .. } = s.paint {
+                s.shrink();
+                least = least.max(s.size[0]);
+            }
+        }
+        let lines = |s: &&Swatch| matches!(s.paint, Paint::Linear { .. });
+        let lines: Vec<&Swatch> = self.swatches.iter().filter(lines).collect();
+        // Straight gradients reach from edge to edge, because what lies past their ends takes the colour of the edge.
+        let fits = |w: &usize| lines.iter().all(|s| s.holds([*w, SWATCH]));
+        Atlas {
+            width: (least..ATLAS_WIDTH).find(fits).unwrap_or(ATLAS_WIDTH),
+            small: true,
+            ..Atlas::default()
+        }
+    }
+
     /// Width, height and RGBA bytes, top row first.
     pub fn pixels(&self) -> (usize, usize, Vec<u8>) {
-        let height = self.height.max(1).next_power_of_two();
-        let mut out = vec![0; ATLAS_WIDTH * height * 4];
+        let height = match self.small {
+            true => self.height.max(1),
+            false => self.height.max(1).next_power_of_two(),
+        };
+        let mut out = vec![0; self.width * height * 4];
         for s in &self.swatches {
-            let (w, h) = match s.paint {
-                Paint::Solid(_) => (SWATCH, SWATCH),
-                Paint::Linear { .. } => (ATLAS_WIDTH, SWATCH),
-                Paint::Radial { .. } => (TILE, TILE),
-            };
+            let [w, h] = s.size;
             for y in 0..h {
                 for x in 0..w {
-                    let i = ((s.y + y) * ATLAS_WIDTH + s.x + x) * 4;
+                    let i = ((s.y + y) * self.width + s.x + x) * 4;
                     let color = s.color(x, y);
                     for k in 0..4 {
                         out[i + k] = (color[k] * s.tint[k] * 255.0).round().clamp(0.0, 255.0) as u8;
@@ -296,30 +359,84 @@ impl Atlas {
                 }
             }
         }
-        (ATLAS_WIDTH, height, out)
+        (self.width, height, out)
     }
 }
 
 impl Swatch {
     fn color(&self, x: usize, y: usize) -> Rgba {
+        self.color_at(self.size, x as f64, y as f64)
+    }
+
+    /// The colour of a place between the pixels too, if the swatch had this size.
+    fn color_at(&self, size: [usize; 2], x: f64, y: f64) -> Rgba {
         // One pixel around a radial gradient repeats its edge, for smooth sampling.
-        let inner = (TILE - 3) as f64;
-        let part = |i: usize| (i as f64 - 1.0).clamp(0.0, inner) / inner;
+        let part = |at: f64, i: usize| {
+            let inner = (size[i] - 3) as f64;
+            (at - 1.0).clamp(0.0, inner) / inner
+        };
         match &self.paint {
             Paint::Solid(color) => *color,
-            Paint::Linear { stops, .. } => stop_color(stops, x as f64 / (ATLAS_WIDTH - 1) as f64),
+            Paint::Linear { stops, .. } => stop_color(stops, x / (size[0] - 1) as f64),
             Paint::Radial {
                 center,
                 radius,
                 round,
                 stops,
             } => {
-                let px = self.bounds.x0 + part(x) * self.bounds.width();
-                let py = self.bounds.y0 + part(y) * self.bounds.height();
+                let px = self.bounds.x0 + part(x, 0) * self.bounds.width();
+                let py = self.bounds.y0 + part(y, 1) * self.bounds.height();
                 let p = *round * kurbo::Point::new(px, py);
                 stop_color(stops, (p.to_vec2() - vec(*center)).hypot() / radius)
             }
         }
+    }
+
+    /// Whether the gradient still looks the same when the graphics card mixes it from so many pixels.
+    fn holds(&self, size: [usize; 2]) -> bool {
+        const PARTS: usize = 4;
+        let flat = matches!(self.paint, Paint::Linear { .. });
+        let rows = if flat { 1 } else { size[1] - 1 };
+        // How strongly a colour is seen counts too: one that is nearly clear may be any.
+        let seen = |c: Rgba| [c[0] * c[3], c[1] * c[3], c[2] * c[3], c[3]];
+        let places = [(size[0] - 1) * PARTS, rows * PARTS];
+        let mut left = places[0] * places[1] / 100;
+        (0..places[1]).all(|j| {
+            (0..places[0]).all(|i| {
+                let [x, y] = [i, j].map(|n| n / PARTS);
+                let [fx, fy] = [i, j].map(|n| (n % PARTS) as f64 / PARTS as f64);
+                let at =
+                    |dx: usize, dy: usize| self.color_at(size, (x + dx) as f64, (y + dy) as f64);
+                let [a, b, c, d] = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)];
+                let mixed: Rgba = std::array::from_fn(|k| {
+                    let above = a[k] + (b[k] - a[k]) * fx;
+                    above + (c[k] + (d[k] - c[k]) * fx - above) * fy
+                });
+                let right = self.color_at(size, x as f64 + fx, y as f64 + fy);
+                let off = seen(mixed).into_iter().zip(seen(right));
+                let off = off.map(|(a, b)| (a - b).abs() * 255.0);
+                let off = off.fold(0.0, f64::max);
+                if off > OFF && left > 0 && off <= OFF_AT_MOST {
+                    left -= 1;
+                    return true;
+                }
+                off <= OFF
+            })
+        })
+    }
+
+    /// Takes the smallest size that still holds the gradient.
+    fn shrink(&mut self) {
+        let sizes = [
+            SMALL,
+            SMALL * 3 / 2,
+            SMALL * 2,
+            SMALL * 3,
+            SMALL * 4,
+            SMALL * 6,
+        ];
+        let fits = sizes.into_iter().find(|n| self.holds([*n; 2]));
+        self.size = [fits.unwrap_or(TILE); 2];
     }
 
     fn uv(&self, p: Point) -> Point {
@@ -334,10 +451,10 @@ impl Swatch {
                 } else {
                     (vec(p) - vec(*from)).dot(along) / along.hypot2()
                 };
-                [0.5 + t * (ATLAS_WIDTH - 1) as f64, y + middle]
+                [0.5 + t * (self.size[0] - 1) as f64, y + middle]
             }
             Paint::Radial { .. } => {
-                let inner = (TILE - 3) as f64;
+                let inner = (self.size[0] - 3) as f64;
                 let b = self.bounds;
                 [
                     x + 1.5 + (p[0] - b.x0) / b.width() * inner,
@@ -489,5 +606,61 @@ mod tests {
         for (t, wanted) in [(-1.0, 0.0), (0.2, 0.0), (0.4, 0.5), (0.6, 1.0), (2.0, 1.0)] {
             assert!((stop_color(&stops, t)[0] - wanted).abs() < 1e-9, "{t}");
         }
+    }
+
+    #[test]
+    fn a_ring_with_few_points_stays_where_it_was() {
+        let circle: Ring = (0..400)
+            .map(|i| f64::from(i) * std::f64::consts::TAU / 400.0)
+            .map(|a| [100.0 * libm::cos(a), 100.0 * libm::sin(a)])
+            .collect();
+        let few = thin(&circle, 0.1);
+        assert!((60..90).contains(&few.len()), "{}", few.len());
+        // Every line runs inside, by no more than what is allowed.
+        for (i, a) in few.iter().enumerate() {
+            let b = few[(i + 1) % few.len()];
+            let middle = vec([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0]).hypot();
+            assert!((99.89..=100.0).contains(&middle), "{middle}");
+        }
+        // Corners are kept, and what lies on a straight side is not.
+        let mut wide = square(0.0, 0.0, 10.0);
+        wide.insert(1, [5.0, 0.0]);
+        assert_eq!(thin(&wide, 0.01), square(0.0, 0.0, 10.0));
+    }
+
+    #[test]
+    fn a_small_atlas_is_as_large_as_its_colours_need() {
+        let stops = |to: f64| vec![(0.0, [1.0, 0.0, 0.0, 1.0]), (1.0, [1.0, to, to, 1.0])];
+        let bounds = Rect::new(0.0, 0.0, 100.0, 100.0);
+        let ball = |to: f64| Paint::Radial {
+            center: [50.0, 50.0],
+            radius: 50.0,
+            round: kurbo::Affine::IDENTITY,
+            stops: stops(to),
+        };
+        let plain = Paint::Solid([0.0, 0.0, 1.0, 1.0]);
+        let mut sizes = vec![];
+        for to in [0.05, 1.0] {
+            let mut trial = Atlas::default();
+            trial.place(&plain, 1.0, [1.0; 4], bounds);
+            trial.place(&ball(to), 1.0, [1.0; 4], bounds);
+            let mut atlas = trial.small();
+            let blue = atlas.place(&plain, 1.0, [1.0; 4], bounds);
+            let round = atlas.place(&ball(to), 1.0, [1.0; 4], bounds);
+            let (width, height, pixels) = atlas.pixels();
+            sizes.push(width * height);
+            assert_eq!(pixels.len(), width * height * 4);
+            let at = |s: &Swatch, p: Point| {
+                let [u, v] = s.uv(p);
+                let i = (v as usize * width + u as usize) * 4;
+                [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]]
+            };
+            assert_eq!(at(&blue, [9.0, 9.0]), [0, 0, 255, 255]);
+            assert!(at(&round, [50.0, 50.0])[1] < 20);
+            let edge = at(&round, [99.9, 50.0])[1];
+            assert!(edge.abs_diff((255.0 * to) as u8) < 8, "{edge}");
+        }
+        // A character takes 256 x 256 for the same two. A strong gradient needs more pixels than a faint one.
+        assert!(sizes[0] < 400 && sizes[1] < 128 * 132, "{sizes:?}");
     }
 }

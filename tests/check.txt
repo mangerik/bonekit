@@ -1,4 +1,6 @@
+_loader is fine: 7 bones, 1672 triangles
 _mascot is fine: 11 bones, 13512 triangles
+_switch is fine: 4 bones, 1601 triangles
 _template is fine: 19 bones, 7470 triangles
 hint: _template/character.toml:43: [parts] leg_near, head: one flat shape each. A shadow, a light and a pattern make them look finished
 gupala is fine: 26 bones, 82507 triangles

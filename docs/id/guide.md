@@ -10,7 +10,7 @@ Cara memasang program dan addonnya ada di [README](../../README.id.md#mulai-cepa
 
 ## Langkah membuat karakter baru
 
-Ini langkah untuk karakter game. Karakter yang hanya berdiri dan memainkan klip, misalnya di halaman web, adalah [maskot](#maskot).
+Ini langkah untuk karakter game. Karakter yang hanya berdiri dan memainkan klip, misalnya di halaman web, adalah [maskot](#maskot), dan sakelar atau penanda muat bergambar adalah [benda tersendiri](#sakelar-penanda-muat-dan-ikon-bergambar).
 
 1. Buat folder: `bonekit new hero` (dua kaki, tanpa wajah). Untuk wajah, senjata, efek, dan rantai lengkap, salin `characters/kirana`. Untuk empat kaki, salin `characters/oren`. Nama folder = nama karakter: huruf, angka, `_`, dan `-`, tanpa spasi.
 2. Gambar ulang `drawing.svg`. Tokoh menghadap **kanan**, pandangan tiga perempat.
@@ -85,6 +85,112 @@ Gambar, sendi, bagian, wajah, rantai, dan efek sama dengan karakter lain. Yang b
 **Di [editor](#editor)** daftar di kiri menampilkan apa yang dimiliki maskot: *Standing*, berisi gerak diamnya, dan *Clips*, berisi klip miliknya sendiri. Semua yang khusus game tidak ada: bergerak selagi klip berjalan, area pukulan, dan kotak yang menyentuh dinding. Kolom di layar awal menanyakan apakah karakternya untuk game atau maskot.
 
 Di halaman web, maskot bisa menjawab hover, tekan, fokus, dan klik tanpa skrip, lihat [Di dalam tombol atau tautan](#di-dalam-tombol-atau-tautan). Ia tidak mengikuti pointer dan tidak memilih klip berikutnya sendiri. Halaman atau game Anda yang melakukannya, dengan `play()`.
+
+## Sakelar, penanda muat, dan ikon bergambar
+
+**Baru, dan masih bisa berubah.** `kind = "ui"` adalah untuk benda bergambar di halaman web: sakelar, penanda muat, ikon yang beraksi. Ia diam sampai ada yang terjadi. Tidak ada yang bernapas, tidak ada tanah dan bayangan, dan filenya kecil.
+
+**Tombol polos dibuat dengan CSS**, bukan dengan Bonekit: tombol yang berganti warna, sedikit membesar, atau menggeser ikon. Bonekit adalah untuk karakter di dalam tombol, sakelar bergambar, penanda muat, ikon yang beraksi, dan maskot.
+
+```sh
+bonekit new light --switch      # kuncup yang berguling lalu bangun sebagai bunga
+bonekit new loading --loader    # tunas yang disiram sampai berbunga
+```
+
+Ikon juga dimulai dari salah satunya. Gambar benda Anda sendiri di atasnya: keduanya milik kami, dan `bonekit check` mengatakannya selama path-nya masih ada. Hanya ini yang perlu dikatakan file seperti itu tentang bagian-bagiannya:
+
+```toml
+[character]
+kind = "ui"
+box = [0, 0, 240, 128]
+
+[parts]
+track = {}
+knob = { at = [64, 64] }
+face = { on = "knob" }
+```
+
+| | |
+|---|---|
+| `box` | Kiri, atas, lebar, dan tinggi di dalam gambar: yang memenuhi elemen di halaman. Klip boleh melewatinya |
+| `pixels` | Hanya untuk yang ditampilkan besar: berapa piksel paling banyak yang didapat sisi panjangnya di layar. Tanpa itu 400, yaitu 200 piksel CSS di layar yang tajam. Bila tampil lebih besar, bentuk bulat menjadi bersudut; angka yang lebih tinggi menjaganya tetap bulat dan membuat filenya lebih besar |
+| `at` | Titik tempat sebuah bagian berputar dan membesar. Tanpa itu, sebuah bagian tidak bergerak sendiri. Lalu `knob = 20` memutarnya, `"knob.pos"` menggesernya, dan `"knob.scale"` membesarkan atau mengecilkannya, lihat [Klip gerak](#klip-gerak) |
+| `on` | Bagian yang diikutinya |
+
+`[bones]` hanya perlu untuk bagian yang menekuk, dan bekerja seperti pada [kerangka sendiri](#kerangka-sendiri); `root` sudah ada, di tengah kotaknya. `body`, `origin`, `shadow`, `collision`, `[legs]`, `[facing_left]`, dan `dust` tidak ada. Wajah, `[chains]`, dan [klip buatan sendiri](#klip-buatan-sendiri) sama seperti pada setiap karakter, tetapi tidak ada yang berkedip atau melirik kecuali Anda menulisnya.
+
+**Menggambarnya.** Ia dilihat dalam ukuran kecil, jadi beberapa bentuk besar dan garis luar yang tegas lebih berguna daripada rincian. Lihat dalam ukuran di halamannya: `bonekit look light --size 200 -o light.png`. Bagian yang belum terlihat dikecilkan menjadi `[0.001, 0.001]`, atau disembunyikan dengan `"awake.show" = 0`.
+
+**File kecil.** Templatnya sekitar 49 KB, 14 KB dengan gzip. Yang memakan tempat adalah titik, warna, dan kunci: tinggalkan yang tidak terlihat pada ukuran itu, dan pakai gradasi radial hanya di tempat yang terlihat.
+
+**Diam berarti diam.** Selama tidak ada yang bergerak di dalamnya, pemutar tidak meminta satu frame pun. File yang `[idle]`-nya bergerak, seperti penanda muat, digambar selama ia terlihat.
+
+**Penanda muat** berputar di `[idle]`, yang akhirnya harus bertemu awalnya. Saat halaman sudah mendapat yang ditunggunya, `view.play('done')` mengakhirinya. Dengan [gerak minimal](#gerak-minimal) `[idle]` diam pada saat pertamanya, jadi katakan juga "Memuat" dengan kata-kata.
+
+**Sakelar, menyala dan mati.** Sebuah file belum bisa mempertahankan keadaan, jadi menyala dan mati adalah dua file, dan halamannya yang menukar:
+
+1. `bonekit new light --switch`, lalu salin foldernya sebagai `light-on`. Keduanya memakai `drawing.svg`, kotak, dan bagian yang sama.
+2. Di `light-on/character.toml`, taruh ini sebagai ganti semuanya mulai dari `[rest]`. Ia berdiri di kanan, dan `click`-nya kembali:
+
+   ```toml
+   [rest]
+   "asleep.show" = 0
+
+   [idle]
+   "knob.pos" = [112, 0]
+
+   [clip.hover]
+   length = 0.5
+   "knob.pos" = [[0.0, [112, 0]], [0.18, [103, 0], 0.5], [0.5, [112, 0], -1.8]]
+   knob = [[0.0, 0], [0.18, -14, 0.5], [0.5, 0, -1.8]]
+
+   [clip.press]
+   length = 0.4
+   "knob.scale" = [[0.0, [1, 1]], [0.08, [1.1, 0.88], 0.5], [0.4, [1, 1], -1.8]]
+
+   [clip.click]
+   length = 1.0
+   fade_in = 0
+   fade_out = 0
+   "knob.pos" = [[0.0, [112, 0]], [0.08, [117, 0], 0.5], [0.4, [-7, 0], -1.8], [0.56, [0, 0], -1.8]]
+   knob = [[0.0, 0], [0.08, 8, 0.5], [0.4, -372, -1.8], [0.56, -360, -1.8]]
+   "lit.scale" = [[0.0, [1, 1]], [0.08, [1, 1]], [0.4, [0.001, 0.001], 1.8]]
+   "petals.scale" = [[0.0, [1, 1]], [0.2, [0.001, 0.001], 1.6]]
+   "asleep.show" = [[0.0, 0], [0.24, 0], [0.241, 1]]
+   "awake.show" = [[0.0, 1], [0.24, 1], [0.241, 0]]
+   ```
+
+3. Bangun keduanya di samping [pemutarnya](#memasang-di-halaman-web): `bonekit build light light-on -o site`.
+4. Halaman menukar filenya di bagian diam pada akhir `click`, mulai 0,6 detik. Sakelarnya sebuah `<button>`, jadi ia bisa dipakai dengan keyboard dan menyebut keadaannya:
+
+   ```html
+   <!DOCTYPE html>
+   <meta charset="utf-8">
+   <link rel="preload" href="light-on.bonekit" as="fetch" crossorigin>
+   <script type="module" src="bonekit.js"></script>
+   <style>
+   	#light { padding: 0; border: 0; background: none; }
+   	#light bonekit-view { width: 90px; height: 48px; }
+   </style>
+   <button id="light" role="switch" aria-checked="false" aria-label="Light"><bonekit-view src="light.bonekit"></bonekit-view></button>
+   <script type="module">
+   	const light = document.querySelector('#light');
+   	const view = light.querySelector('bonekit-view');
+   	let change;
+   	light.addEventListener('click', () => {
+   		const on = light.getAttribute('aria-checked') !== 'true';
+   		light.setAttribute('aria-checked', on);
+   		clearTimeout(change);
+   		change = setTimeout(() => view.setAttribute('src', on ? 'light-on.bonekit' : 'light.bonekit'), 700);
+   	});
+   </script>
+   ```
+
+**Yang belum bisa**
+
+- **Ia tidak mempertahankan keadaan.** Sesudah sebuah klip ia kembali seperti di `[idle]`; karena itu sakelar butuh dua file. Bila ditekan lagi dalam 0,7 detik itu, ia memulai jalannya dari awal, bukan berbalik.
+- Ia tidak mengikuti pointer, dan klip tidak bisa ditahan di satu titik, seperti untuk bilah kemajuan.
+- Ia untuk halaman web. Godot juga memainkannya, tetapi tombol milik Godot tidak mengenalnya. Editor membukanya dan menampilkan klipnya, di panggung yang masih punya tanah.
 
 ## Mengikuti gambar
 
@@ -176,6 +282,7 @@ bonekit/
 ```sh
 bonekit new hero                                            # folder baru dari contoh terkecil
 bonekit new pip --mascot                                    # sama, untuk maskot
+bonekit new light --switch                                  # sakelar bergambar untuk halaman web, atau --loader
 bonekit check hero                                          # hanya mencari kesalahan dan kelalaian
 bonekit build hero -o mygame/characters                     # menulis mygame/characters/hero.bonekit
 bonekit build hero villain -o mygame/characters             # beberapa sekaligus
@@ -202,7 +309,8 @@ error: hero/character.toml:44: [walk] hesd: no such bone, chain, leg, part or fa
 - sebuah bagian terlepas dari tubuh di sebuah klip, padahal di gambar keduanya bersentuhan, misalnya kepala yang lepas dari lehernya. Ada satu petunjuk untuk setiap sendi, tentang klip dan detik dengan celah terbesar. Lihat klip itu lalu kecilkan gerakannya, atau buat bagian-bagiannya lebih bertumpuk. Bila sebuah bagian memang harus terbang lepas, [tulis `loose = true`](#isi-charactertoml);
 - bagian digambar melintang terhadap tulangnya, sendi terletak jauh dari yang diputarnya, atau rantai terletak di samping gambarnya;
 - bagian-bagian besar hanya berupa satu bentuk polos;
-- path di gambar sama dengan milik karakter contoh atau templat.
+- path di gambar sama dengan milik karakter contoh atau templat;
+- [benda bergambar](#sakelar-penanda-muat-dan-ikon-bergambar) melewati `box`-nya selagi tidak ada yang main, jadi tidak pas dengan elemennya.
 
 Petunjuk bisa keliru. Anda lebih tahu apa yang dimaksud.
 
@@ -235,6 +343,7 @@ Setiap petunjuk juga menyebut tentang apa isinya, supaya program tidak perlu mem
 | `joint-outside` | Sebuah sendi terletak jauh dari yang diputarnya |
 | `flat` | Bagian-bagian besar hanya berupa satu bentuk polos |
 | `copied-drawing` | Path sama dengan milik karakter contoh atau templat |
+| `past-box` | Benda bergambar melewati kotaknya selagi tidak ada yang main |
 
 Kesalahan tidak punya kode.
 
@@ -1105,7 +1214,7 @@ Kedua skrip ini dijalankan oleh `tests/check.sh` persis seperti tertulis di sini
 
 ## Memasang di halaman web
 
-Sebuah halaman bisa memainkan karakter tanpa Godot. Pemutarnya dua file yang diletakkan bersebelahan, `bonekit.js` dan `bonekit.wasm`, bersama 155 KB bila server mengompresinya. Ia menggerakkan dan menggambar karakter seperti Godot; pemeriksaan di setiap perubahan menahan keduanya pada gambar yang sama.
+Sebuah halaman bisa memainkan karakter tanpa Godot. Pemutarnya dua file yang diletakkan bersebelahan, `bonekit.js` dan `bonekit.wasm`, bersama 157 KB bila server mengompresinya. Ia menggerakkan dan menggambar karakter seperti Godot; pemeriksaan di setiap perubahan menahan keduanya pada gambar yang sama.
 
 1. Bangun pemutarnya sekali. Yang dibutuhkan hanya [Rust](https://rustup.rs) dengan target untuk browser. Kedua filenya ditulis ke `target/player/`:
 
@@ -1177,7 +1286,7 @@ Halaman demo Bonekit memakai semua ini. Halaman itu ada di `site/`, dan `tools/b
    <meta charset="utf-8">
    <script type="module" src="bonekit.js"></script>
    <style>
-   	#send bonekit-view { width: 120px; height: 40px; }
+   	#send bonekit-view { width: 40px; height: 40px; }
    	#pip { height: 200px; }
    </style>
    <button id="send"><bonekit-view src="send.bonekit"></bonekit-view> Send</button>
@@ -1197,61 +1306,56 @@ Elemen ini mencari tombol, tautan, atau elemen lain terdekat di sekelilingnya ya
 
 Beri nama klip Anda seperti itu, atau sebut klipnya dengan atribut bernama sama: `hover="nod"`. Klip yang tidak ada di file tidak melakukan apa-apa. Klip yang datang belakangan menggantikan yang sedang main, jadi `click` langsung menyusul `release`. Tombol yang `disabled` atau `aria-disabled="true"` tidak memainkan apa pun.
 
-**Ukuran.** Karakter dalam keadaan berdiri memenuhi elemennya dan perbandingannya tetap. Beri elemen itu lebar dan tinggi di CSS, supaya tidak ada yang bergeser saat memuat; bila hanya satu, yang lain mengikuti. Yang digerakkan klip lebih jauh keluar digambar melewati tepinya dan tidak memakan tempat.
+**Ukuran.** Karakter dalam keadaan berdiri memenuhi elemennya dan perbandingannya tetap; yang memakai `kind = "ui"` memenuhinya dengan `box`-nya. Beri elemen itu lebar dan tinggi di CSS, supaya tidak ada yang bergeser saat memuat; bila hanya satu, yang lain mengikuti. Yang digerakkan klip lebih jauh keluar digambar melewati tepinya dan tidak memakan tempat.
 
 **Untuk orang yang tidak bisa melihatnya.** Di dalam tombol atau tautan, gambarnya disembunyikan dari pembaca layar, jadi tulis nama tombolnya sebagai teks atau `aria-label`. Bila berdiri sendiri, ia butuh `label="..."` yang menyebut siapa dia; `label=""` berarti ia hanya hiasan. Elemen yang berdiri sendiri tidak bisa dicapai dengan keyboard: taruh di dalam `<button>` bila klik padanya melakukan sesuatu yang penting.
 
 **Dari skrip.** `view.play('cheer')` memainkan klip dan menjawab apakah bisa. `view.character` adalah [karakternya](#memasang-di-halaman-web), atau `null` sampai ia ada; saat itu elemennya mengirim `load`, atau `error` dengan alasannya. `src` lain menggantikan yang pertama tanpa jeda kosong.
 
-**Tombol polos.** `[idle]` sebuah maskot bernapas, dan tombol yang bernapas tampak miring. Tiga baris di `[idle]` di bawah mematikannya; `plate` adalah tulang pertama pada `root`. Tulang bernama `head` juga butuh `head = 0`. `shadow = [0, 0]` menghilangkan bayangannya. Inilah seluruh `send/character.toml`:
+**Ikon yang beraksi.** Pesawat kertas ini diam sampai ada yang datang, dan terbang pergi saat diklik. Ia [benda bergambar](#sakelar-penanda-muat-dan-ikon-bergambar), jadi ia punya kotak dan tidak punya tulang. Inilah seluruh `send/character.toml`:
 
 ```toml
 [character]
-kind = "mascot"
-origin = [120, 80]
-shadow = [0, 0]
-
-[bones]
-root = ["", [120, 80]]
-plate = ["root", [120, 40]]
-arrow = ["plate", [120, 40]]
+kind = "ui"
+box = [6, 6, 108, 108]
 
 [parts]
-plate = { bone = "plate" }
-arrow = { bone = "arrow" }
+trail = { at = [16, 104] }
+plane = { at = [56, 64] }
 
 [idle]
-"root.scale" = [1, 1]
-"plate.pos" = [0, 0]
-plate = 0
+"trail.scale" = [0.001, 0.001]
 
 [clip.hover]
 length = 0.5
-"arrow.pos" = [[0.0, [0, 0]], [0.2, [10, 0], 0.5], [0.5, [0, 0], -1.8]]
+plane = [[0.0, 0], [0.2, -14, 0.5], [0.5, 0, -1.8]]
 
 [clip.press]
 length = 0.3
-"plate.scale" = [[0.0, [1, 1]], [0.08, [0.94, 0.9], 0.5], [0.3, [1, 1], -1.8]]
+"plane.scale" = [[0.0, [1, 1]], [0.08, [0.86, 0.86], 0.5], [0.3, [1, 1], -1.8]]
 
 [clip.focus]
 length = 0.4
-"plate.scale" = [[0.0, [1, 1]], [0.15, [1.04, 1.06], 0.5], [0.4, [1, 1], -1.8]]
+"plane.scale" = [[0.0, [1, 1]], [0.15, [1.1, 1.1], 0.5], [0.4, [1, 1], -1.8]]
 
 [clip.click]
-length = 0.7
-"arrow.pos" = [[0.0, [0, 0]], [0.3, [90, 0], 2.0], [0.31, [-90, 0]], [0.7, [0, 0], 0.4]]
+length = 0.9
+"plane.pos" = [[0.0, [0, 0]], [0.12, [-10, 10], 0.5], [0.4, [80, -80], 2.0], [0.41, [-60, 60]], [0.9, [0, 0], 0.4]]
+"plane.scale" = [[0.0, [1, 1]], [0.2, [1, 1]], [0.4, [0.001, 0.001], 2.0], [0.41, [0.001, 0.001]], [0.8, [1, 1], 0.5]]
+"trail.scale" = [[0.0, [0.001, 0.001]], [0.16, [0.001, 0.001]], [0.32, [1, 1], 0.5], [0.5, [0.001, 0.001], 2.0]]
 ```
 
 Dan `send/drawing.svg`:
 
 ```svg
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 80" width="240" height="80">
-<g id="plate" data-line="4">
-<rect id="plate_s" x="6" y="6" width="228" height="68" rx="34" fill="#2F6BDE"/>
-<path d="M36 20 H204" fill="none" stroke="#7FA9F5" stroke-width="6" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<g id="trail" fill="none" stroke="#9DB8E8" stroke-width="6" stroke-linecap="round">
+<path d="M16 104 L52 68"/><path d="M12 76 L30 58"/><path d="M44 108 L62 90"/>
 </g>
-<g id="arrow" data-line="0">
-<path id="arrow_s" d="M96 34 H124 V22 L148 40 L124 58 V46 H96 Z" fill="#FFFFFF"/>
+<g id="plane">
+<path d="M112 8 L8 50 L48 72 Z" fill="#5B93F0"/>
+<path d="M112 8 L48 72 L70 112 Z" fill="#2F6BDE"/>
+<path d="M112 8 L48 72 L52 96 L62 86 Z" fill="#1E3F8C"/>
 </g>
 </svg>
 ```
@@ -1259,14 +1363,14 @@ Dan `send/drawing.svg`:
 **Yang belum bisa**
 
 - **Tidak ada yang bertahan.** Klip berakhir sendiri dan karakternya diam lagi, juga selagi mouse masih di sana. Sesudah ditekan, `hover` tidak kembali sampai mouse datang lagi. Serahkan yang harus bertahan kepada CSS, misalnya `button:hover { background: gold }` pada tombolnya.
-- **Menyala dan mati adalah dua file.** Untuk sakelar, pakai `<button role="switch" aria-checked="false">`, dan ubah `aria-checked` dan `src` di dalam `click`-nya. Gambar kedua file dalam ukuran yang sama.
-- **Maskot yang dipakai sebagai tombol bernapas, melirik, dan berkedip.** Makhluk hidup boleh begitu. Benda membutuhkan baris-baris `[idle]` di contoh tombol polos.
+- **Menyala dan mati adalah dua file.** Untuk sakelar, pakai `<button role="switch" aria-checked="false">`, dan ubah `aria-checked` dan `src` di dalam `click`-nya: [Sakelar bergambar](#sakelar-penanda-muat-dan-ikon-bergambar) berisi seluruh halamannya.
+- **Maskot yang dipakai sebagai tombol bernapas, melirik, dan berkedip.** Makhluk hidup boleh begitu. Untuk benda, tulis `kind = "ui"`.
 - **Yang selalu berputar**, seperti penanda muat, ditulis di `[idle]`, yang akhirnya harus bertemu awalnya. Katakan juga dengan kata-kata.
 - Ia tidak mengikuti pointer.
 
-**Kapan CSS lebih baik.** Untuk tombol yang berganti warna, sedikit membesar, atau menggeser ikon, tulis CSS. CSS tidak perlu memuat apa pun, sedangkan pemutarnya 155 KB dan setiap file menambah sedikit. `<bonekit-view>` pantas untuk yang bergambar dan hidup: karakter, adegan, ikon dengan beberapa bagian yang bergerak, atau halaman yang sudah punya maskot.
+**Kapan CSS lebih baik.** Tombol polos dibuat dengan CSS: tombol yang berganti warna, sedikit membesar, atau menggeser ikon. CSS tidak perlu memuat apa pun, sedangkan pemutarnya 157 KB dan setiap file menambah sedikit. `<bonekit-view>` pantas untuk yang bergambar dan hidup: karakter di dalam tombol, sakelar bergambar, penanda muat, ikon yang beraksi, maskot.
 
-Tombolnya bekerja sebagai tombol sebelum pemutarnya ada, saat filenya hilang, dan tanpa WebGL; yang tidak ada hanya gambarnya. Pemutar tidak pernah menahan klik, tombol keyboard, atau gulir. Semua elemen di satu halaman berbagi satu konteks WebGL, dan di luar layar mereka tidak meminta satu frame pun. Di Chrome pada Mac dengan M2 Pro, 40 tombol berukuran 120 x 40 berjalan pada 60 frame per detik dengan 0,5 ms JavaScript per frame; Firefox butuh 11 ms untuk hal yang sama.
+Tombolnya bekerja sebagai tombol sebelum pemutarnya ada, saat filenya hilang, dan tanpa WebGL; yang tidak ada hanya gambarnya. Pemutar tidak pernah menahan klik, tombol keyboard, atau gulir. Semua elemen di satu halaman berbagi satu konteks WebGL. Mereka tidak meminta satu frame pun selagi di luar layar, atau selagi tidak ada yang bergerak di dalamnya. Di Chrome pada Mac dengan M2 Pro, 40 ikon berukuran 40 x 40 yang semuanya bergerak berjalan pada 60 frame per detik dengan 0,5 ms JavaScript per frame; Firefox butuh 6 ms untuk hal yang sama.
 
 ## Memeriksa
 

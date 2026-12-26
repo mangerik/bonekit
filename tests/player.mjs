@@ -129,7 +129,11 @@ async function twin(path, flags) {
 }
 
 // The two pages that the guide prints, with the files they ask for: a mascot, and a character of a game.
-const printed = (guide, n) => [...readFileSync(join(root, 'docs', guide), 'utf8').matchAll(/```html\n([^]*?)```/g)][n][1].replace(/^ {3}/gm, '');
+const printed = (guide, n) => {
+	const blocks = [...readFileSync(join(root, 'docs', guide), 'utf8').matchAll(/```html\n([^]*?)```/g)].map((b) => b[1]);
+	// Those without a stage are checked by tests/view.sh.
+	return blocks.filter((b) => b.includes('Stage.on('))[n].replace(/^ {3}/gm, '');
+};
 const guide = join(root, 'target/guide-page');
 mkdirSync(guide, { recursive: true });
 writeFileSync(join(guide, 'mascot.html'), printed('guide.md', 0));
