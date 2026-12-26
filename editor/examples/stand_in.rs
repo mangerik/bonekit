@@ -498,7 +498,13 @@ fn replay(record: &Path) {
     let text = std::fs::read_to_string(record).expect("the record is there");
     let first: Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
     let here = std::env::current_dir().unwrap();
-    let text = text.replace(first["folder"].as_str().unwrap(), here.to_str().unwrap());
+    // As it is written between the quotes of the record: the folders of Windows have backslashes.
+    let quoted = |path: &str| {
+        let text = Value::from(path).to_string();
+        text[1..text.len() - 1].to_string()
+    };
+    let then = quoted(first["folder"].as_str().unwrap());
+    let text = text.replace(&then, &quoted(here.to_str().unwrap()));
     let mut heard = std::io::stdin().lines();
     let clock = || {
         let text = std::fs::read_to_string("../go/clock").unwrap_or_default();

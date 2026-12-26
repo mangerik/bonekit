@@ -72,7 +72,7 @@ jobs:
         if: runner.os != 'Windows'
         working-directory: editor
         run: cargo test --locked --no-fail-fast
-      - name: Run the tests that do not paint, the window is not tested on Windows
+      - name: Run the tests that need no graphics card, most of the window is not tested on Windows
         if: runner.os == 'Windows'
         shell: bash
         run: tests/editor-on-windows.sh

@@ -94,6 +94,8 @@ pub struct Start {
     recent: Vec<PathBuf>,
     /// Folders that were opened as such, the last one first.
     opened: Vec<PathBuf>,
+    /// The folder has just changed, and its row has to come into view.
+    comes: bool,
     cards: Vec<Card>,
     live: Option<Live>,
     looked: Option<Instant>,
@@ -274,6 +276,7 @@ impl Start {
             trouble: None,
             recent,
             opened: settings::folders(),
+            comes: false,
             cards: vec![],
             live: None,
             looked: None,
@@ -312,6 +315,7 @@ impl Start {
     pub fn show(&mut self, folder: &Path) {
         let whole = folder.canonicalize().unwrap_or_else(|_| folder.into());
         self.folder = Some(whole);
+        self.comes = true;
         self.cards.clear();
         self.live = None;
         self.looked = None;
@@ -468,10 +472,8 @@ impl Start {
         look::logo(&p, logo);
         let at = pos2(logo.right() + 10.0, logo.center().y);
         look::text(&p, at, Align2::LEFT_CENTER, "Bonekit", BOLD, 14.0, BRIGHT);
-        let row = |y: f32| {
-            let size = vec2(r.width() - 16.0, look::ROW + 2.0);
-            Rect::from_min_size(pos2(r.left() + 8.0, y), size)
-        };
+        let size = vec2(r.width() - 16.0, look::ROW + 2.0);
+        let row = |y: f32| Rect::from_min_size(pos2(r.left() + 8.0, y), size);
         let y = r.top() + 72.0;
         let at = pos2(r.left() + 18.0, y);
         look::text(&p, at, Align2::LEFT_CENTER, "Folders", MEDIUM, SMALL, MUTED);
@@ -482,21 +484,31 @@ impl Start {
         }
         let low = r.bottom() - 12.0 - 2.0 * (look::ROW + 4.0);
         let mut wanted = None;
-        for (i, folder) in self.folders().into_iter().enumerate() {
-            let place = row(y + 18.0 + i as f32 * (look::ROW + 4.0));
-            if place.bottom() > low {
-                break;
+        let folders = self.folders();
+        let list = Rect::from_x_y_ranges(r.x_range(), y + 18.0..=low - 4.0);
+        let mut inside = ui.new_child(UiBuilder::new().max_rect(list).id_salt("folders"));
+        inside.shrink_clip_rect(list);
+        let area = ScrollArea::vertical().auto_shrink(false);
+        let shown = area.show(&mut inside, |ui| {
+            let high = folders.len() as f32 * (look::ROW + 4.0);
+            let (all, _) = ui.allocate_exact_size(vec2(list.width(), high), Sense::hover());
+            for (i, folder) in folders.into_iter().enumerate() {
+                let place = row(all.top() + i as f32 * (look::ROW + 4.0));
+                let on = self.folder.as_ref() == Some(&folder);
+                if on && std::mem::take(&mut self.comes) {
+                    look::into_view(ui, place);
+                }
+                let picture = if on { "folder-open" } else { "folder" };
+                // Two folders may be shown with the same name.
+                let entry = |ui: &mut Ui| look::entry(ui, place, picture, &short(&folder), "", on);
+                let response = ui.push_id(&folder, entry).inner;
+                let whole = folder.display().to_string();
+                if response.on_hover_text(whole).clicked() {
+                    wanted = Some(folder);
+                }
             }
-            let on = self.folder.as_ref() == Some(&folder);
-            let picture = if on { "folder-open" } else { "folder" };
-            // Two folders may be shown with the same name.
-            let entry = |ui: &mut Ui| look::entry(ui, place, picture, &short(&folder), "", on);
-            let response = ui.push_id(&folder, entry).inner;
-            let whole = folder.display().to_string();
-            if response.on_hover_text(whole).clicked() {
-                wanted = Some(folder);
-            }
-        }
+        });
+        look::fade(inside.painter(), &shown, PANEL);
         if let Some(folder) = wanted {
             self.show(&folder);
         }
