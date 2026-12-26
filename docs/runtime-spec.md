@@ -110,7 +110,7 @@ Jumping and moving stand outside the ladder. They cut nothing: the legs jump or 
 
 ### State
 
-The name of the state is the one-shot that runs. Every attack is called `attack`. If none runs, it is the basic movement: `idle`, `walk`, `run`, `crouch`, `air` or `land`. `run` is walking with a [run share](#steps) above 0.5. A one-shot that only fades out does not count.
+The name of the state is the one-shot that runs. Every attack is called `attack`. A clip is an attack if it has `active`; its name alone does not make it one, so an own clip `attack_big` is called `attack_big`. If none runs, it is the basic movement: `idle`, `walk`, `run`, `crouch`, `air` or `land`. `run` is walking with a [run share](#steps) above 0.5. A one-shot that only fades out does not count.
 
 ## Moving
 

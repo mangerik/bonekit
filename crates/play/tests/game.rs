@@ -494,3 +494,25 @@ fn the_shadow_stays_on_the_ground() {
     let below = f64::from(points.at[1]) * actor.stretch().y;
     assert!((below - height).abs() < 20.0, "{below} {height}");
 }
+
+/// It once counted as an attack by its name alone, which `play` and `attack` then refused to cut.
+#[test]
+fn an_own_clip_that_is_called_like_an_attack_is_none() {
+    let text =
+        |file| std::fs::read_to_string(root().join("characters/_template").join(file)).unwrap();
+    let data = text("character.toml") + "\n[clip.attack_big]\nhead = [[0.0, 0.0], [1.0, 9.0]]\n";
+    let built = bonekit_core::compile_text("big", &data, &text("drawing.svg"));
+    let c = Arc::new(Character::read(&built.ok().unwrap().bytes).unwrap());
+    let mut a = Actor::new(&c, Vec2::ZERO, 1);
+    on_floor(&mut a);
+    assert!(a.play("attack_big"));
+    on_floor(&mut a);
+    assert_eq!((a.state(), a.strike()), ("attack_big", 0));
+    assert!(
+        a.play("attack_big"),
+        "a clip of its own gives way to the next"
+    );
+    assert!(a.attack(false), "and to an attack");
+    on_floor(&mut a);
+    assert_eq!((a.state(), a.strike()), ("attack", 1));
+}

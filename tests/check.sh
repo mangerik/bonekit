@@ -36,6 +36,11 @@ for id in kirana_v1 oren_v1; do
 	target/release/bonekit build "$OUT/v1/$id" -o "$OUT/$id.bonekit" || fail "$id does not build"
 	set -- "$@" "$PWD/$OUT/$id.bonekit"
 done
+# An own clip that is called like an attack is none, and is checked like every other own clip.
+mkdir -p "$OUT/like_attack" && cp characters/_template/drawing.svg "$OUT/like_attack/" || fail "cannot write to $OUT"
+{ cat characters/_template/character.toml; printf '\n[clip.attack_big]\nhead = [[0.0, 0.0], [0.5, 20.0], [1.0, 0.0]]\n'; } >"$OUT/like_attack/character.toml"
+target/release/bonekit build "$OUT/like_attack" -o "$OUT/like_attack.bonekit" || fail "like_attack does not build"
+set -- "$@" "$PWD/$OUT/like_attack.bonekit"
 # A script that fails goes on without what it should have done, and its checks may never have run.
 "$G" --headless --path godot --fixed-fps 60 -s ../tests/check.gd -- "$@" 2>&1 | tee "$OUT/log"
 grep -q "ERROR" "$OUT/log" && { grep -A4 "ERROR" "$OUT/log" | head -20; fail "Godot reports errors"; }

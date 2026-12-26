@@ -13,7 +13,7 @@ use crate::clips::{
 use crate::data::{Entry, Section, check, check_section, read, section};
 use crate::hints;
 use crate::mesh::{Atlas, Mesh};
-use crate::problem::{At, Log, Problem, Source, nearest};
+use crate::problem::{About, At, Log, Problem, Source, nearest};
 use crate::svg::{Drawing, Layer, Paint, Point, Rgba, color, vec};
 
 /// Size of the squares that bend, in drawing units.
@@ -1262,7 +1262,8 @@ fn assemble<'a>(
         );
     }
 
-    let hints = hints(&c, data, &skins, source);
+    let mut hints = hints(&c, data, &skins, source);
+    hints.extend(never_hits(data, mascot));
     let on_bones = |(name, p): &(String, PartData)| PartOnBones {
         name: name.clone(),
         art: p.art.as_ref().unwrap_or(name).clone(),
@@ -1779,6 +1780,42 @@ fn hints(c: &Checked, data: &Sections, skins: &[Skin], source: Source) -> Vec<Pr
     let section = find(data, "parts").and_then(|p| p.first());
     let section = section.map_or(source.whole(), |(_, e)| e.at);
     hints::find(&parts, &joints, section)
+}
+
+/// Clips that say when and where they hit, and are no attacks: nothing reads it there.
+fn never_hits(data: &Sections, mascot: bool) -> Vec<Problem> {
+    let mut log = Log::default();
+    for (clip, entries) in data {
+        let own = clip.strip_prefix("clip.");
+        if own.is_none() && (!is_action(clip) || clip.starts_with("attack")) {
+            continue;
+        }
+        let settings = entries
+            .iter()
+            .filter(|(n, _)| ["active", "hit", "combo"].contains(&&n[..]));
+        let (names, places): (Vec<&str>, Vec<At>) = settings.map(|(n, e)| (&n[..], e.at)).unzip();
+        let Some(at) = places.first() else {
+            continue;
+        };
+        let why = match mascot {
+            true => "a mascot never hits, so this does nothing. Leave it out",
+            false => {
+                "only an attack hits, so this does nothing here. Write the clip as [attack], [attack2] and so on, [attack_run] or [attack_air], which attack() plays, or leave this out"
+            }
+        };
+        let text = format!("[{clip}] {}: {why}", names.join(", "));
+        log.push(Problem {
+            file: at.source.name.to_string(),
+            line: at.line(),
+            text,
+            about: Some(About {
+                code: "never-hits",
+                clip: Some(own.unwrap_or(clip).to_string()),
+                part: vec![],
+            }),
+        });
+    }
+    log.0
 }
 
 /// Where the character says how long a clip is, or else where it speaks of it at all.

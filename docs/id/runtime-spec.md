@@ -110,7 +110,7 @@ Melompat dan bergerak berada di luar tangga. Keduanya tidak memotong apa pun: ka
 
 ### State
 
-Nama state adalah klip sekali jalan yang sedang berjalan. Setiap serangan bernama `attack`. Bila tidak ada, namanya gerak dasar: `idle`, `walk`, `run`, `crouch`, `air`, atau `land`. `run` adalah berjalan dengan [bagian lari](#langkah) di atas 0,5. Klip sekali jalan yang hanya sedang memudar tidak dihitung.
+Nama state adalah klip sekali jalan yang sedang berjalan. Setiap serangan bernama `attack`. Sebuah klip adalah serangan bila punya `active`; namanya saja tidak menjadikannya serangan, jadi klip sendiri `attack_big` tetap bernama `attack_big`. Bila tidak ada, namanya gerak dasar: `idle`, `walk`, `run`, `crouch`, `air`, atau `land`. `run` adalah berjalan dengan [bagian lari](#langkah) di atas 0,5. Klip sekali jalan yang hanya sedang memudar tidak dihitung.
 
 ## Bergerak
 

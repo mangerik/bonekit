@@ -976,6 +976,36 @@ fn oversights_are_pointed_at_and_stop_nothing() {
     }
 }
 
+/// Once this was taken without a word, and the clip never hit.
+#[test]
+fn a_clip_that_says_when_it_hits_and_is_no_attack_is_pointed_at() {
+    let head = "head = [[0.0, 0.0], [0.1, 20.0], [0.2, 0.0]]";
+    let cases = [
+        ("own", "_template", "[clip.slash]", true),
+        ("like-an-attack", "_template", "[clip.attack_big]", true),
+        ("own-second", "_template", "[clip.attack2]", true),
+        ("other", "_template", "[hurt]", true),
+        ("of-a-mascot", "_mascot", "[clip.slash]", true),
+        ("second", "_template", "[attack2]", false),
+    ];
+    for (name, id, clip, wanted) in cases {
+        let added = format!("{clip}\n{head}\nactive = [0.1, 0.2]\nhit = [0, 0, 9, 9]\n\n[parts]");
+        let found = hints(name, id, &[("character.toml", "[parts]", &added)]);
+        let says = format!("{clip} active, hit: ");
+        let found: Vec<&String> = found.iter().filter(|h| h.contains(&says)).collect();
+        assert_eq!(found.len(), usize::from(wanted), "{clip}: {found:#?}");
+        let instead = |h: &&String| h.contains("[attack2]") != (id == "_mascot");
+        assert!(found.iter().all(instead), "{found:#?}");
+        // Of all hints this one is said by a build too, because the file lacks what was written.
+        let folder = changed(name, id, &[("character.toml", "[parts]", &added)]);
+        let (ok, text) = bonekit(&["build", folder.to_str().unwrap()]);
+        assert!(ok && text.contains("built "), "{text}");
+        let said = text.lines().filter(|l| l.starts_with("hint: "));
+        assert_eq!(said.count(), usize::from(wanted), "{text}");
+        assert_eq!(text.contains(&says), wanted, "{text}");
+    }
+}
+
 /// The template with a clip that lifts its head by this much, and what is said about parts that come off.
 fn lifted(name: &str, clips: &str, part: &str) -> Vec<String> {
     let data = "character.toml";
@@ -1068,7 +1098,7 @@ fn a_drawing_that_is_an_example_is_recognised() {
 }
 
 /// One change of the template for every kind of hint, with the code of the hint.
-const OVERSIGHTS: [(&str, &str, &str); 7] = [
+const OVERSIGHTS: [(&str, &str, &str); 8] = [
     (
         "sinks-into-ground",
         "[parts]",
@@ -1099,6 +1129,11 @@ const OVERSIGHTS: [(&str, &str, &str); 7] = [
         "hair1 = [\"head\", [132, 200]]",
         "hair1 = [\"head\", [380, 60]]",
     ),
+    (
+        "never-hits",
+        "[parts]",
+        "[clip.slash]\nlength = 0.5\nactive = [0.1, 0.22]\nhit = [300, 100, 200, 300]\nchest = [[0.0, 0.0], [0.1, 20.0], [0.5, 0.0]]\n[parts]",
+    ),
     ("flat", "[parts]", "[parts]"),
 ];
 
@@ -1122,6 +1157,7 @@ fn programs_get_the_code_the_clip_and_the_parts_of_a_hint() {
             "sinks-into-ground" => (Some("hurt"), &["body"][..]),
             "nothing-moves" => (Some("nod"), &[][..]),
             "comes-off" => (Some("lift"), &["head"][..]),
+            "never-hits" => (Some("slash"), &[][..]),
             "flat" => (None, &["leg_near", "head"][..]),
             _ => (None, &["hair"][..]),
         };
@@ -1130,7 +1166,7 @@ fn programs_get_the_code_the_clip_and_the_parts_of_a_hint() {
     }
     codes.sort_unstable();
     codes.dedup();
-    assert!(codes.contains(&"copied-drawing".to_string()) && codes.len() == 8);
+    assert!(codes.contains(&"copied-drawing".to_string()) && codes.len() == 9);
     for code in codes {
         assert!(
             guide.contains(&format!("| `{code}` |")),

@@ -35,6 +35,10 @@ joint-outside is fine: 19 bones, 7470 triangles
 hint: joint-outside/character.toml:17: [bones] hair1: the joint lies 269 away from what it turns (hair)
 hint: joint-outside/character.toml:43: [parts] leg_near, head: one flat shape each. A shadow, a light and a pattern make them look finished
 hint: joint-outside/drawing.svg:6: 5 of its paths are those of the template of bonekit new. Draw your own
+never-hits is fine: 19 bones, 7470 triangles
+hint: never-hits/character.toml:48: [parts] leg_near, head: one flat shape each. A shadow, a light and a pattern make them look finished
+hint: never-hits/character.toml:44: [clip.slash] active, hit: only an attack hits, so this does nothing here. Write the clip as [attack], [attack2] and so on, [attack_run] or [attack_air], which attack() plays, or leave this out
+hint: never-hits/drawing.svg:6: 5 of its paths are those of the template of bonekit new. Draw your own
 flat is fine: 19 bones, 7470 triangles
 hint: flat/character.toml:43: [parts] leg_near, head: one flat shape each. A shadow, a light and a pattern make them look finished
 hint: flat/drawing.svg:6: 5 of its paths are those of the template of bonekit new. Draw your own

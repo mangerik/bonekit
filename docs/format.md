@@ -156,7 +156,7 @@ Nilai wajah: `look` (-1 sampai 1, dua arah), `lid` (0 buka, 1 tutup), `lid_bend`
 
 - Klip tanpa `action` adalah gerak dasar: `idle walk run brake crouch rise top fall land`. Saluran yang tidak punya track di sana memakai nilai `rest`.
 - Klip dengan `action` dimainkan di atas gerak dasar dan hanya mengubah saluran yang punya track. Isi `action`: `fade_in`, `fade_out`, `hold` (pose terakhir bertahan), `air` (dibuat untuk di udara), dan khusus serangan `active` (`[mulai, selesai]`), `hit` (`[x, y, lebar, tinggi]`), dan bila ditulis `combo` (`[mulai, selesai]`: kapan pukulan berikutnya boleh diminta; tanpa itu dari awal `active` sampai klip habis).
-- `attack2`, `attack3`, dan seterusnya adalah pukulan yang menyambung `attack`. `block` bertahan di pose terakhirnya selama ditahan, dan `stun` berulang (`loop`) selama pusingnya. Di karakter lama nama-nama ini bisa dipakai klip sendiri; klip `attack2` tanpa `active` bukan pukulan.
+- `attack2`, `attack3`, dan seterusnya adalah pukulan yang menyambung `attack`. `block` bertahan di pose terakhirnya selama ditahan, dan `stun` berulang (`loop`) selama pusingnya. Di karakter lama nama-nama ini bisa dipakai klip sendiri; klip `attack2` tanpa `active` bukan pukulan. Hal yang sama berlaku untuk setiap klip sendiri yang namanya diawali `attack`: yang menentukan adalah `active`, bukan nama.
 
 Isi satu track:
 

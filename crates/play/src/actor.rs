@@ -253,7 +253,7 @@ impl Actor {
         if !self.can_act() {
             return false;
         }
-        if !again && self.playing().starts_with("attack") {
+        if !again && self.attacking() {
             return self.ask_next();
         }
         let clip = if !self.grounded {
@@ -272,8 +272,11 @@ impl Actor {
 
     /// Which strike of the chain is running: 1 for the first, 0 when it does not attack.
     pub fn strike(&self) -> u32 {
+        if !self.attacking() {
+            return 0;
+        }
         let number = self.playing().strip_prefix("attack");
-        number.map_or(0, |n| n.parse().unwrap_or(1).max(1))
+        number.and_then(|n| n.parse().ok()).unwrap_or(1).max(1)
     }
 
     /// Holds its guard up until `block(false)`.
@@ -333,7 +336,7 @@ impl Actor {
 
     /// Plays a clip of the character's own. Everything else cuts it short, and while one of those runs it is refused.
     pub fn play(&mut self, clip: &str) -> bool {
-        let busy = self.playing().starts_with("attack") || self.blocking();
+        let busy = self.attacking() || self.blocking();
         if self.action(clip).is_none() || !self.can_act() || busy {
             return false;
         }
@@ -417,10 +420,10 @@ impl Actor {
 
     /// idle, walk, run, crouch, air, land, attack, block, stun, hurt, defeated, get_up, or the name of an own clip.
     pub fn state(&self) -> &str {
-        let now = self.playing();
-        if now.starts_with("attack") {
+        if self.attacking() {
             return "attack";
         }
+        let now = self.playing();
         if !now.is_empty() {
             return now;
         }
@@ -507,6 +510,12 @@ impl Actor {
             Some(l) if !l.leaving => &self.c.clips[l.clip].name,
             _ => "",
         }
+    }
+
+    /// What makes an attack is that it hits. A clip of its own may be called attack_big and is none.
+    fn attacking(&self) -> bool {
+        let running = self.layers.last().filter(|l| !l.leaving);
+        running.is_some_and(|l| self.settings(l).is_some_and(|a| a.active.is_some()))
     }
 
     fn blocking(&self) -> bool {
@@ -749,7 +758,7 @@ impl Actor {
     // --- one-shot clips ------------------------------------------------------
 
     fn start_strike(&mut self, clip: usize) {
-        if self.playing().starts_with("attack") {
+        if self.attacking() {
             // Cut short: its end is told before the new start.
             self.end_current();
             let say = |event| match event {
@@ -818,7 +827,7 @@ impl Actor {
         }
         if stunned {
             self.start("stun", false, true);
-        } else if self.guard && self.grounded && !self.jumping && !now.starts_with("attack") {
+        } else if self.guard && self.grounded && !self.jumping && !self.attacking() {
             self.start("block", false, true);
         }
     }

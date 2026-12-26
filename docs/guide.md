@@ -186,6 +186,7 @@ error: hero/character.toml:44: [walk] hesd: no such bone, chain, leg, part or fa
 A **hint** stops nothing. `bonekit check` shows it when something can be built and still looks like an oversight:
 
 - something sinks deep into the ground in a clip, or nothing moves in a clip of your own;
+- a clip that is no attack has `active`, `hit` or `combo`. They do nothing there. Write the clip as [an attack](#attacks), or leave them out. `bonekit build` shows this hint too;
 - a part comes off the body in a clip although the two touch in the drawing, such as a head that leaves its neck. You get one hint for each joint, about the clip and the second with the largest gap. Look at that clip and make the movement smaller, or let the parts overlap more. If a part is meant to fly off, [write `loose = true`](#what-is-in-charactertoml);
 - a part is drawn across its bones instead of along them, a joint lies far from what it turns, or a chain lies beside its drawing;
 - large parts are one flat shape each;
@@ -216,6 +217,7 @@ Every hint also says what it is about, so that a program does not have to read i
 | `sinks-into-ground` | Something sinks deep into the ground in a clip |
 | `nothing-moves` | Nothing moves in a clip of your own |
 | `comes-off` | A part comes off the body in a clip |
+| `never-hits` | A clip that is no attack says when or where it hits |
 | `across-bones` | A part is drawn across its bones |
 | `beside-bones` | The bones of a part lie beside its drawing |
 | `joint-outside` | A joint lies far from what it turns |
@@ -907,6 +909,8 @@ head = [[0.0, 0.0], [0.2, 14.0, 0.5], [0.4, -4.0, -1.8], [0.6, 10.0, -1.8], [0.8
 ```
 
 Play it with `hero.play(&"nod")`. A full example is `[clip.wave]` of Kirana. Names may hold letters, digits and underscores.
+
+A clip of your own never hits, whatever its name: `active`, `hit` and `combo` do nothing in it, and `bonekit check` and `bonekit build` say so. What should hit is written as `[attack]`, `[attack2]` and so on, `[attack_run]` or `[attack_air]`, and played with `attack()`.
 
 ### A movement from a film
 

@@ -329,6 +329,11 @@ fn build(folder: &Path, out: Option<&Path>) -> bool {
         c.bytes.len() / 1024,
         start.elapsed().as_millis()
     );
+    // The other hints are about looks. This one is about something written that the file does not hold.
+    let lost = |h: &&Problem| h.about.as_ref().is_some_and(|a| a.code == "never-hits");
+    for hint in c.hints.iter().filter(lost) {
+        println!("hint: {hint}");
+    }
     true
 }
 

@@ -198,6 +198,7 @@ error: hero/character.toml:44: [walk] hesd: no such bone, chain, leg, part or fa
 **Petunjuk** (`hint`) tidak menghentikan apa pun. `bonekit check` menampilkannya bila sesuatu bisa dibangun tetapi tampak seperti kelalaian:
 
 - ada yang masuk jauh ke dalam tanah di sebuah klip, atau tidak ada yang bergerak di klip buatan sendiri;
+- klip yang bukan serangan berisi `active`, `hit`, atau `combo`. Di sana ketiganya tidak berpengaruh. Tulis klipnya sebagai [serangan](#serangan), atau hapus ketiganya. `bonekit build` juga menampilkan petunjuk ini;
 - sebuah bagian terlepas dari tubuh di sebuah klip, padahal di gambar keduanya bersentuhan, misalnya kepala yang lepas dari lehernya. Ada satu petunjuk untuk setiap sendi, tentang klip dan detik dengan celah terbesar. Lihat klip itu lalu kecilkan gerakannya, atau buat bagian-bagiannya lebih bertumpuk. Bila sebuah bagian memang harus terbang lepas, [tulis `loose = true`](#isi-charactertoml);
 - bagian digambar melintang terhadap tulangnya, sendi terletak jauh dari yang diputarnya, atau rantai terletak di samping gambarnya;
 - bagian-bagian besar hanya berupa satu bentuk polos;
@@ -228,6 +229,7 @@ Setiap petunjuk juga menyebut tentang apa isinya, supaya program tidak perlu mem
 | `sinks-into-ground` | Ada yang masuk jauh ke dalam tanah di sebuah klip |
 | `nothing-moves` | Tidak ada yang bergerak di klip buatan sendiri |
 | `comes-off` | Sebuah bagian terlepas dari tubuh di sebuah klip |
+| `never-hits` | Klip yang bukan serangan menyebut kapan atau di mana ia mengenai sasaran |
 | `across-bones` | Sebuah bagian digambar melintang terhadap tulangnya |
 | `beside-bones` | Tulang sebuah bagian terletak di samping gambarnya |
 | `joint-outside` | Sebuah sendi terletak jauh dari yang diputarnya |
@@ -913,6 +915,8 @@ head = [[0.0, 0.0], [0.2, 14.0, 0.5], [0.4, -4.0, -1.8], [0.6, 10.0, -1.8], [0.8
 ```
 
 Dipanggil dengan `hero.play(&"nod")`. Contoh lengkap: `[clip.wave]` milik Kirana. Nama hanya huruf, angka, dan garis bawah.
+
+Klip buatan sendiri tidak pernah mengenai sasaran, apa pun namanya: `active`, `hit`, dan `combo` tidak berpengaruh di dalamnya, dan `bonekit check` serta `bonekit build` mengatakannya. Yang harus mengenai ditulis sebagai `[attack]`, `[attack2]` dan seterusnya, `[attack_run]`, atau `[attack_air]`, dan dimainkan dengan `attack()`.
 
 ### Gerakan dari film
 

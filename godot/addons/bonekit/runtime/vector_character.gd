@@ -205,7 +205,7 @@ func attack(again := false) -> bool:
 		return answer
 	if not can_act():
 		return false
-	if not again and _playing().begins_with("attack"):
+	if not again and _attacking():
 		return _ask_next()
 	var clip := &"attack"
 	if not grounded:
@@ -219,8 +219,7 @@ func attack(again := false) -> bool:
 func strike() -> int:
 	if _core:
 		return _core.strike()
-	var now := String(_playing())
-	return maxi(1, now.trim_prefix("attack").to_int()) if now.begins_with("attack") else 0
+	return maxi(1, String(_playing()).trim_prefix("attack").to_int()) if _attacking() else 0
 
 
 ## Holds its guard up until block(false). Whatever is stronger, such as an attack, goes first, and the guard comes back after it.
@@ -298,7 +297,7 @@ func revive() -> void:
 func play(clip: StringName) -> bool:
 	if _core:
 		return _core.play(clip)
-	if not actions.has(clip) or not can_act() or _playing().begins_with("attack") or _blocking():
+	if not actions.has(clip) or not can_act() or _attacking() or _blocking():
 		return false
 	_start(clip)
 	return true
@@ -329,7 +328,7 @@ func state() -> StringName:
 		return _core.state()
 	var now := _playing()
 	if now:
-		return &"attack" if now.begins_with("attack") else now
+		return &"attack" if _attacking() else now
 	var s: StringName = tree.get("parameters/playback").get_current_node()
 	return &"run" if s == &"walk" and _run > 0.5 else s
 
@@ -602,6 +601,11 @@ func _playing() -> StringName:
 	return &"" if _layers.is_empty() or _layers[-1].leaving else _layers[-1].clip
 
 
+## What makes an attack is that it hits. A clip of its own may be called attack_big and is none.
+func _attacking() -> bool:
+	return not _playing().is_empty() and _layers[-1].set.has("active")
+
+
 func _knows(clip: StringName) -> bool:
 	if not actions.has(clip):
 		push_warning("%s was built before [%s] existed. Build it again." % [name, clip])
@@ -623,18 +627,18 @@ func _hold_states() -> void:
 		return
 	if _stun > 0.0:
 		_start(&"stun", false, true)
-	elif _guard and grounded and not jumping and not now.begins_with("attack"):
+	elif _guard and grounded and not jumping and not _attacking():
 		_start(&"block", false, true)
 
 
 func _strike(clip: StringName) -> bool:
 	if not can_act():     # something in between, such as a hit answered at the end of the strike before
 		return false
-	if _playing().begins_with("attack"):     # cut short: its end is told before the new start
+	if _attacking():     # cut short: its end is told before the new start
 		_end_current()
 		_send()
-		if not can_act() or _playing().begins_with("attack"):     # a game that listens has already gone on by itself
-			return _playing().begins_with("attack")
+		if not can_act() or _attacking():     # a game that listens has already gone on by itself
+			return _attacking()
 	_start(clip)
 	_hit_phase = 0
 	_hit_targets.clear()
