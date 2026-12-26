@@ -387,7 +387,7 @@ Enter and the right arrow go on, the left arrow goes back, Tab goes from choice 
 
 Every character you open gets a tab in the row at the very top. On a Mac the row lies in the title bar, and you move the window by its free end. The house is the start screen. It is always there, and the plus leads to it too. Opening a character that is open already goes to its tab.
 
-Each tab keeps what is its own: what you have in hand, the moment, the history for undo, the view, and the conversation with your agent. Nothing is lost when you change between them, and **an agent goes on working while you look at another character.** It changes only its own.
+Each tab keeps what is its own: what you have in hand, the moment, the history for undo, the view, and the conversation with your agent. Nothing is lost when you change between them, and **an agent goes on working while you look at another character.** It is told to change only its own.
 
 | On a tab | What it says |
 |---|---|
@@ -567,7 +567,7 @@ Changes of yours that are not saved are saved when you send, because the agent r
 |---|---|
 | Use the tools of Bonekit, read in the folder of the character, or change `drawing.svg` or `character.toml` | Allows it |
 | Change something outside the folder, or run a command | Refuses it, and says so. With the shield below the field you can be asked about each command instead |
-| Begin another character, or write the files of one in a folder further down | Refuses it, and says so. The agent works on the character that is open |
+| Begin another character, or write the files of one in a folder further down | Refuses it, and says so. The agent is told to work only on the character that is open |
 | Anything else | Asks you |
 
 If another character lies in the folder of the open one all the same, or a new one appears beside it, the chat and the line at the top right name its folder. A new character is begun on the start screen.

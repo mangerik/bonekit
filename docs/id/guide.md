@@ -399,7 +399,7 @@ Enter dan panah kanan maju, panah kiri mundur, Tab berpindah antarpilihan, Escap
 
 Setiap karakter yang Anda buka mendapat tab di deretan paling atas. Di Mac deretan itu ada di bilah judul, dan jendelanya digeser dengan menarik ujungnya yang kosong. Gambar rumah adalah layar awal. Ia selalu ada, dan tanda tambah juga menuju ke sana. Membuka karakter yang sudah terbuka membawa Anda ke tabnya.
 
-Setiap tab menyimpan miliknya sendiri: apa yang sedang Anda pegang, detiknya, riwayat untuk membatalkan, tampilannya, dan percakapan dengan agent Anda. Tidak ada yang hilang saat berpindah, dan **agent terus bekerja selama Anda melihat karakter lain.** Yang diubahnya hanya karakternya sendiri.
+Setiap tab menyimpan miliknya sendiri: apa yang sedang Anda pegang, detiknya, riwayat untuk membatalkan, tampilannya, dan percakapan dengan agent Anda. Tidak ada yang hilang saat berpindah, dan **agent terus bekerja selama Anda melihat karakter lain.** Ia diminta hanya mengubah karakternya sendiri.
 
 | Pada sebuah tab | Artinya |
 |---|---|
@@ -579,7 +579,7 @@ Perubahan Anda yang belum disimpan ikut tersimpan saat Anda mengirim, karena age
 |---|---|
 | Memakai alat Bonekit, membaca di folder karakter, atau mengubah `drawing.svg` atau `character.toml` | Mengizinkan |
 | Mengubah sesuatu di luar folder, atau menjalankan perintah | Menolak, dan mengatakannya. Lewat perisai di bawah kolom tulisan, Anda bisa memilih untuk ditanya setiap kali ada perintah |
-| Memulai karakter lain, atau menulis file karakter di folder yang lebih dalam | Menolak, dan mengatakannya. Agent mengerjakan karakter yang sedang terbuka |
+| Memulai karakter lain, atau menulis file karakter di folder yang lebih dalam | Menolak, dan mengatakannya. Agent diminta hanya mengerjakan karakter yang sedang terbuka |
 | Yang lain | Bertanya kepada Anda |
 
 Bila di folder karakter yang terbuka tetap ada karakter lain, atau yang baru muncul di sebelahnya, obrolan dan baris di kanan atas menyebut foldernya. Karakter baru dimulai di layar awal.
