@@ -84,7 +84,7 @@ Drawing, joints, parts, face, chains and effects are the same as for any other c
 
 **In the [editor](#the-editor)** the list at the left shows what a mascot has: *Standing*, with its idle, and *Clips*, with its own. Everything that belongs to a game is gone: moving while a clip plays, the hit area and the box that touches walls. The field on the start screen asks whether it is for a game or a mascot.
 
-In a web page a mascot can answer hover, press, focus and click without a script, see [In a button or a link](#in-a-button-or-a-link). It does not follow a pointer or choose its next clip by itself. Your page or your game does that, with `play()`.
+In a web page a mascot can answer hover, press, focus and click without a script, see [In a button or a link](#in-a-button-or-a-link). It does not follow a pointer or choose its next clip by itself. Your page or your game does that, with `play()`. What should last, such as listening or being busy, is [a state](#states-that-last) that the page switches: `pip.set('listening', true)`; `bonekit guide ui` has all about them.
 
 ## A drawn switch, a loader, an icon
 
@@ -121,76 +121,79 @@ face = { on = "knob" }
 
 **Drawing it.** It is seen small, so a few large shapes and a strong outline do more than detail. Look at it in the size of the page: `bonekit look light --size 200 -o light.png`. A part that is not seen yet is as small as `[0.001, 0.001]`, or hidden with `"awake.show" = 0`.
 
-**Small files.** The templates have about 49 KB, 14 KB with gzip. Points, colours and keys take the room: leave out what nobody sees at that size, and use a radial gradient only where it is seen.
+**Small files.** The templates have about 48 KB, 14 KB with gzip. Points, colours and keys take the room: leave out what nobody sees at that size, and use a radial gradient only where it is seen.
 
 **Still means still.** While nothing in it moves, the player asks for no frame. A file whose `[idle]` moves, such as a loader, is painted for as long as it is in view.
 
 **A loader** goes round in `[idle]`, whose end has to meet its beginning. When the page has what it waited for, `view.play('done')` ends it. With [reduced motion](#reduced-motion) `[idle]` stands still at its first moment, so say "Loading" in words as well.
 
-**A switch, on and off.** A file cannot keep a state yet, so on and off are two files, and the page changes them:
-
-1. `bonekit new light --switch`, and copy the folder as `light-on`. Both keep the same `drawing.svg`, box and parts.
-2. In `light-on/character.toml`, put this in the place of everything from `[rest]` on. It stands at the right, and its `click` goes back:
-
-   ```toml
-   [rest]
-   "asleep.show" = 0
-
-   [idle]
-   "knob.pos" = [112, 0]
-
-   [clip.hover]
-   length = 0.5
-   "knob.pos" = [[0.0, [112, 0]], [0.18, [103, 0], 0.5], [0.5, [112, 0], -1.8]]
-   knob = [[0.0, 0], [0.18, -14, 0.5], [0.5, 0, -1.8]]
-
-   [clip.press]
-   length = 0.4
-   "knob.scale" = [[0.0, [1, 1]], [0.08, [1.1, 0.88], 0.5], [0.4, [1, 1], -1.8]]
-
-   [clip.click]
-   length = 1.0
-   fade_in = 0
-   fade_out = 0
-   "knob.pos" = [[0.0, [112, 0]], [0.08, [117, 0], 0.5], [0.4, [-7, 0], -1.8], [0.56, [0, 0], -1.8]]
-   knob = [[0.0, 0], [0.08, 8, 0.5], [0.4, -372, -1.8], [0.56, -360, -1.8]]
-   "lit.scale" = [[0.0, [1, 1]], [0.08, [1, 1]], [0.4, [0.001, 0.001], 1.8]]
-   "petals.scale" = [[0.0, [1, 1]], [0.2, [0.001, 0.001], 1.6]]
-   "asleep.show" = [[0.0, 0], [0.24, 0], [0.241, 1]]
-   "awake.show" = [[0.0, 1], [0.24, 1], [0.241, 0]]
-   ```
-
-3. Build both beside the [player](#putting-it-into-a-web-page): `bonekit build light light-on -o site`.
-4. The page changes the file in the still part at the end of `click`, from 0.6 s on. The switch is a `<button>`, so it works with the keyboard and says its state:
+**A switch, on and off,** is one file: `[state.on]` is how it looks for as long as it is on, see [States that last](#states-that-last). The template has one, and rolls there and back by itself. Build it beside the [player](#putting-it-into-a-web-page), `bonekit build light -o site`. The switch is a `<button>`, so it works with the keyboard and says its state, and the page only has to change `aria-checked`:
 
    ```html
    <!DOCTYPE html>
    <meta charset="utf-8">
-   <link rel="preload" href="light-on.bonekit" as="fetch" crossorigin>
    <script type="module" src="bonekit.js"></script>
    <style>
    	#light { padding: 0; border: 0; background: none; }
    	#light bonekit-view { width: 90px; height: 48px; }
    </style>
    <button id="light" role="switch" aria-checked="false" aria-label="Light"><bonekit-view src="light.bonekit"></bonekit-view></button>
-   <script type="module">
+   <script>
    	const light = document.querySelector('#light');
-   	const view = light.querySelector('bonekit-view');
-   	let change;
-   	light.addEventListener('click', () => {
-   		const on = light.getAttribute('aria-checked') !== 'true';
-   		light.setAttribute('aria-checked', on);
-   		clearTimeout(change);
-   		change = setTimeout(() => view.setAttribute('src', on ? 'light-on.bonekit' : 'light.bonekit'), 700);
-   	});
+   	light.onclick = () => light.setAttribute('aria-checked', light.getAttribute('aria-checked') !== 'true');
    </script>
    ```
 
+### States that last
+
+**New, and may still change.** A clip plays once and is over. A state holds for as long as something is true: the mouse is there, the switch is on, a mascot listens. It is for `kind = "ui"` and for a mascot, not for a character of a game. What stands in it is what a clip has: a value that it keeps, keys or waves.
+
+```toml
+[state.on]
+fade = 0.42
+"knob.pos" = [112, 0]
+"awake.show" = 1
+
+[state.hover]
+"knob.scale" = [1.09, 1.09]
+
+[state.listening]
+fade = 0.3
+length = 1.6
+head = { base = 6, sin = [[3, 1]] }
+```
+
+| | |
+|---|---|
+| `fade` | Seconds until it is seen whole, and until it is gone. 0.15 without it, and 0 for at once. A state that ends on the way goes back from where it is |
+| `length` | Seconds of its keys or waves, 1.0 without it. A value that is kept needs none |
+| `loop = false` | Runs once and stays at its end. Without it, it begins again and again, so its end has to meet its beginning |
+
+**Several at once.** Every state that is on is seen. Where two of them move the same, such as `"knob.scale"`, the one written later in the file wins; a clip goes over all of them, and after it they are there again. So write `[state.press]` after `[state.hover]`: whoever presses with a mouse is over it as well.
+
+**What a button switches by itself.** `<bonekit-view>` in a button, a link or the `<label>` of a checkbox follows it, also when the page changes it later:
+
+| State | Is on while |
+|---|---|
+| `hover` | a mouse or a pen is over it. Never by a finger |
+| `focus` | the browser shows the focus, `:focus-visible` |
+| `press` | a mouse, a finger or the space key holds it down |
+| `on` | it has `aria-checked="true"`, `aria-pressed="true"` or is a checked checkbox |
+| `busy` | it has `aria-busy="true"` |
+| `disabled` | it is `disabled` or `aria-disabled="true"`. Then `hover` and `press` are off |
+
+**Every other name is yours,** and the page says when it is true: `view.set('listening', true)`, and later `view.set('listening', false)`. That may come before the file is there. It says no if the file has no such state. It is the same for a [character on a stage](#putting-it-into-a-web-page), `pip.set('listening', true)`, and in Godot, `pip.set("listening", true)` or `pip.set_state(&"listening", true)`. In both of these nothing is switched by itself, `hover` neither. A script that changes `checkbox.checked` tells nobody; let it send `change` after that.
+
+**`[state.hover]` or `[clip.hover]`?** The state for what should be seen for as long as the mouse is there, and again after a press. The clip for a gesture when it comes, such as a nod, after which it is as before. A file can have both, and one that has only the clip is as it was.
+
+**With [reduced motion](#reduced-motion)** a state is still seen, but it is there at once and stands still. **It costs nothing** while it only holds something: the player asks for frames on the way there and back, and for as long as keys or waves go on.
+
+**Looking at it.** The sheet of `bonekit look light` has every state once, and `bonekit look light --clip state.on -o on.png` shows how it comes, holds and goes. `bonekit check` hints at a state with nothing in it, at one that another always covers, and at a name such as `hovered` that no button switches. A file with states needs the player and the addon of the same version of Bonekit or a newer one; an older one says that it cannot read it.
+
 **What it cannot do yet**
 
-- **It keeps no state.** After a clip it is again as in `[idle]`; that is why a switch needs two files. Pressed again within the 0.7 s, it begins its way anew instead of turning round.
 - It does not follow a pointer, and a clip cannot be held at a point, as for a progress bar.
-- It is for web pages. Godot plays it too, but its own buttons do not know it. The editor opens it and shows its clips, on a stage that still has a ground.
+- It is for web pages. Godot plays it too, but its own buttons do not know it: your script says `set("hover", true)`. The editor opens and saves a file with states and shows its clips, on a stage that still has a ground; it cannot try the states yet.
 
 ## After a picture
 
@@ -332,6 +335,9 @@ Every hint also says what it is about, so that a program does not have to read i
 | `flat` | Large parts are one flat shape each |
 | `copied-drawing` | Paths are those of an example or of the template |
 | `past-box` | A drawn thing reaches past its box while nothing plays |
+| `empty-state` | Nothing is in a [state](#states-that-last) |
+| `unknown-state` | The name of a state looks like one that a button switches, and is none |
+| `covered-state` | `[state.press]` moves only what the later `[state.hover]` moves, so a mouse never shows it |
 
 Mistakes have no code.
 
@@ -361,7 +367,7 @@ bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # lar
 
 | | |
 |---|---|
-| `--clip` | The clip to show, moment by moment, or up to four with commas between them. Each then has a row of its own. Without it every clip shows the moment that tells most, for example where a strike hits |
+| `--clip` | The clip to show, moment by moment, or up to four with commas between them. Each then has a row of its own. `state.on` is a [state](#states-that-last). Without it every clip shows the moment that tells most, for example where a strike hits, and every state how it holds |
 | `--moments` | How many moments of the clip, 8 without it and at most 50. With 1 it is the moment that tells most. Of several clips 5 each, or fewer |
 | `--size` | Px of each moment, 320 without it, from 100 to 1000 |
 | `--joints` | A pin with its name on every joint, and a ruler in the units of `drawing.svg` |
@@ -924,6 +930,7 @@ Lengths: `[idle]` 5 seconds, `[crouch]` 0.22 and `[land]` 0.8 (four legs 0.2 and
 | `[defeated]` | falling; the last pose holds until `revive()` | 1.15 and 1.2 |
 | `[get_up]` | getting up; its first pose has to equal the last pose of `[defeated]` | 0.95 |
 | `[clip.name]` | your own clip, played with `play(&"name")` | 1 |
+| `[state.name]` | only for a mascot and a drawn thing: what holds for as long as something is true, see [States that last](#states-that-last) | 1 |
 
 A one-shot clip changes only the channels it writes; the rest keeps following the movement below. While walking or running, legs and hips keep stepping (the list `lower` in the file of the body type), so one `[attack]` is enough for standing and moving.
 
@@ -1060,6 +1067,7 @@ Without a script you can already try a character: arrows, Shift, `ui_accept` and
 | `defeat()` | falls and stays down. In the air it drops to the ground first |
 | `revive()` | gets up again |
 | `play(&"name") -> bool` | one of your own clips |
+| `set_state(&"name", on) -> bool`, `set("name", on)` | switches a [state](#states-that-last) of a mascot or a drawn thing on or off |
 | `hit_stop(seconds := 0.07)` | freezes the pose for a moment, so a strike feels heavy |
 | `face_towards(direction)` | faces -1 left or 1 right |
 | `facing()`, `state()`, `can_act()`, `down` | where it faces; the name of its state; whether it may act; whether it is defeated |
@@ -1208,7 +1216,7 @@ func _on_defeat_finished() -> void:
 
 ## Putting it into a web page
 
-A page can play a character without Godot. The player is two files that lie side by side, `bonekit.js` and `bonekit.wasm`, 157 KB together when the server compresses them. It moves and paints a character as Godot does; checks on every change hold both to the same pictures.
+A page can play a character without Godot. The player is two files that lie side by side, `bonekit.js` and `bonekit.wasm`, 160 KB together when the server compresses them. It moves and paints a character as Godot does; checks on every change hold both to the same pictures.
 
 1. Build the player once. It needs [Rust](https://rustup.rs) with its target for the browser, and writes both files to `target/player/`:
 
@@ -1261,7 +1269,7 @@ A character file is large, 0.8 to 4.5 MB for the examples, but shrinks to a quar
 | `stage.cast` | The characters from back to front |
 | `stage.paused`, `stage.close()` | Holds everything; ends it and takes everybody off the stage |
 
-**A character** takes the same orders as [in Godot](#controlling-it-from-a-script), in the spelling of JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `hitStop(seconds)`, `faceTowards(direction)` and `place(x, y)`. You read `mascot`, `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips` and `size`, which you may also set. `remove()` takes it off the stage.
+**A character** takes the same orders as [in Godot](#controlling-it-from-a-script), in the spelling of JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `set(state, on)`, `hitStop(seconds)`, `faceTowards(direction)` and `place(x, y)`. You read `mascot`, `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips` and `size`, which you may also set. `remove()` takes it off the stage.
 
 **The signals** are events with the same names: `hero.addEventListener('footstep', (e) => ...)`. `e.detail` is the leg, the clip or what was hit.
 
@@ -1300,11 +1308,13 @@ The element looks for the nearest button, link or other element around it that c
 
 Name your clips like this, or say which clip it is with an attribute of the same name: `hover="nod"`. A clip that the file does not have does nothing. A later clip takes the place of the one that runs, so `click` follows `release` at once. A button that is `disabled` or `aria-disabled="true"` plays nothing.
 
+**What should last,** such as a hover for as long as the mouse is there or a switch that is on, is no clip but a state of the file, `[state.hover]` and `[state.on]`: see [States that last](#states-that-last), `bonekit guide ui`. They follow the same button by themselves.
+
 **Size.** The character as it stands fills the element and keeps its proportions; one with `kind = "ui"` does it with its `box`. Give the element a width and a height in CSS, so that nothing moves while it loads; with only one of them the other follows. What a clip moves further out is painted over the edge and takes no room.
 
 **For people who cannot see it.** Inside a button or a link the picture is hidden from screen readers, so write the name of the button as text or as `aria-label`. Alone it needs `label="..."`, which says who it is; `label=""` means that it only decorates. An element that stands alone cannot be reached with the keyboard: put it into a `<button>` if a click on it does something that matters.
 
-**From a script.** `view.play('cheer')` plays a clip and says whether it does. `view.character` is the [character](#putting-it-into-a-web-page), or `null` until it is there; then the element sends `load`, or `error` with the reason. Another `src` takes the place of the first without a gap.
+**From a script.** `view.play('cheer')` plays a clip and says whether it does. `view.set('listening', true)` switches a [state](#states-that-last). `view.character` is the [character](#putting-it-into-a-web-page), or `null` until it is there; then the element sends `load`, or `error` with the reason. Another `src` takes the place of the first without a gap.
 
 **An icon that acts.** This paper plane is still until someone comes, and flies off when it is clicked. It is [a drawn thing](#a-drawn-switch-a-loader-an-icon), so it has a box and no bones. This is all of `send/character.toml`:
 
@@ -1356,13 +1366,11 @@ And `send/drawing.svg`:
 
 **What it cannot do yet**
 
-- **Nothing lasts.** A clip ends by itself and the character stands idle again, also while the mouse is still there. After a press, `hover` does not come back until the mouse comes again. Leave what has to last to CSS, for example `button:hover { background: gold }` on the button.
-- **On and off are two files.** For a switch, use `<button role="switch" aria-checked="false">`, and change `aria-checked` and the `src` in its `click`: [A drawn switch](#a-drawn-switch-a-loader-an-icon) has the whole page.
 - **A mascot as a button breathes, glances and blinks.** Someone alive may do that. For a thing write `kind = "ui"`.
 - **What always turns**, as in a sign for loading, belongs in `[idle]`, whose end has to meet its beginning. Say it in words as well.
 - It does not follow a pointer.
 
-**When CSS is the better choice.** A plain button is made with CSS: one that changes its colour, grows a little or moves an icon. It needs nothing to load, while the player is 157 KB and every file adds some. `<bonekit-view>` is worth it for what is drawn and alive: a character in the button, a drawn switch, a loader, an icon that acts, a mascot.
+**When CSS is the better choice.** A plain button is made with CSS: one that changes its colour, grows a little or moves an icon. It needs nothing to load, while the player is 160 KB and every file adds some. `<bonekit-view>` is worth it for what is drawn and alive: a character in the button, a drawn switch, a loader, an icon that acts, a mascot.
 
 The button works as a button before the player is there, when a file is missing and without WebGL; then only the picture is not there. The player never holds back a click, a key or the scrolling. All elements of a page share one WebGL context. They ask for no frame while they are out of view, or while nothing in them moves. In Chrome on a Mac with M2 Pro, 40 icons of 40 x 40 that all move run at 60 frames per second with 0.5 ms of JavaScript in each; Firefox needs 6 ms for the same.
 

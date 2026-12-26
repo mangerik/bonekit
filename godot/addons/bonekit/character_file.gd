@@ -4,7 +4,7 @@ extends RefCounted
 
 const RUNTIME := "res://addons/bonekit/runtime/"
 const MAGIC := "BONEKIT"
-const VERSIONS := [1, 2]      ## a mascot is written as 2, because it has no numbers for a game
+const VERSIONS := [1, 2, 3]   ## a mascot is written as 2, because it has no numbers for a game, and as 3 if it has lasting states
 
 var error := ""            ## why read() gave null
 var head := {}             ## the description at the start of the file
@@ -31,7 +31,7 @@ func read(path: String) -> CharacterBody2D:
 		error = "is not a Bonekit character file"
 		return null
 	if not int(bytes.decode_u32(8)) in VERSIONS:
-		error = "has format version %d, this importer reads versions 1 and 2" % bytes.decode_u32(8)
+		error = "has format version %d, this importer reads versions 1 to 3" % bytes.decode_u32(8)
 		return null
 	var start := 16 + bytes.decode_u32(12)
 	var parsed: Variant = JSON.parse_string(bytes.slice(16, start).get_string_from_utf8())
@@ -119,7 +119,7 @@ func _motion() -> PackedByteArray:
 	for skin: Dictionary in lean.skins:
 		skin.weights = []
 	var block := PackedByteArray()
-	for clip: Dictionary in lean.clips:
+	for clip: Dictionary in lean.clips + lean.get("states", []):
 		for track: Dictionary in clip.tracks:
 			for part in ["times", "values", "easing"]:
 				var slice: Variant = track.get(part)
@@ -129,7 +129,7 @@ func _motion() -> PackedByteArray:
 	var json := JSON.stringify(_whole(lean), "", false, true).to_utf8_buffer()
 	var out := MAGIC.to_ascii_buffer()
 	out.resize(16)
-	out.encode_u32(8, 2 if _is_mascot() else 1)
+	out.encode_u32(8, 3 if lean.has("states") else 2 if _is_mascot() else 1)
 	out.encode_u32(12, json.size())
 	return out + json + block
 
@@ -417,9 +417,9 @@ func _build_animation() -> void:
 		channels[c.name] = c
 	var lib := AnimationLibrary.new()
 	var actions := {}
-	var moved := {}        # channel -> [node, property], for the ones that one-shots change
+	var moved := {}        # channel -> [node, property], for the ones that one-shots and lasting states change
 	for data: Dictionary in head.clips:
-		lib.add_animation(data.name, _animation(data, channels))
+		lib.add_animation(data.name, _animation(data, channels, data.has("action")))
 		if not data.has("action"):
 			continue
 		var a: Dictionary = data.action.duplicate()
@@ -429,6 +429,13 @@ func _build_animation() -> void:
 		actions[data.name] = a
 		for id: String in a.tracks.filter(func(t): return channels[t].kind != "part"):
 			moved[id] = [channels[id].node, StringName(channels[id].property)]
+	var states: Array[Dictionary] = []
+	for data: Dictionary in head.get("states", []):
+		var tracks: Array = data.tracks.map(func(t): return t.channel)
+		states.append({name = data.name, fade = data.fade, anim = _animation(data, channels, true), tracks = tracks})
+		for id: String in tracks.filter(func(t): return channels[t].kind != "part"):
+			moved[id] = [channels[id].node, StringName(channels[id].property)]
+	cast.states = states
 	cast.shows = shows
 	if head.has("facing_left"):
 		var pairs := []
@@ -464,17 +471,18 @@ func _switch(part: String, shown: bool) -> Array:
 	return nodes
 
 
-## The AnimationTree clips key every channel, so blends never inherit a stale pose. One-shots key only what they change.
-func _animation(data: Dictionary, channels: Dictionary) -> Animation:
+## The AnimationTree clips key every channel, so blends never inherit a stale pose. One-shots and lasting
+## states key only what they change.
+func _animation(data: Dictionary, channels: Dictionary, own: bool) -> Animation:
 	var a := Animation.new()
 	a.length = data.length
 	a.loop_mode = Animation.LOOP_LINEAR if data.loop else Animation.LOOP_NONE
 	var tracks := {}
 	for t: Dictionary in data.tracks:
 		tracks[t.channel] = t
-	for id: String in (tracks if data.has("action") else channels):
+	for id: String in (tracks if own else channels):
 		var c: Dictionary = channels[id]
-		if c.kind == "part" and not data.has("action"):
+		if c.kind == "part" and not own:
 			continue
 		var track := a.add_track(Animation.TYPE_VALUE)
 		a.track_set_path(track, NodePath(".") if c.kind == "part" else NodePath("%s:%s" % [c.node, c.property]))

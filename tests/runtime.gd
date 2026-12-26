@@ -135,9 +135,30 @@ func _mascot_scenes(c: VectorCharacter, own: Array, long: Callable) -> Array:
 		{name = "hit stop", ticks = last + 60, orders = [[5, "play", first], [20, "hit_stop", 0.3]]},
 		{name = "reduced motion", ticks = 2 * last + 60, orders = [[1, "calm", 1], [20, "play", first], [last + 30, "play", first], [last + 50, "calm", 0]]},
 	]
+	if c.states:
+		list.append_array(_state_scenes(first, last))
 	for clip: String in own:
 		list.append({name = "own " + clip, ticks = 2 * long.call(clip) + 60, orders = [[5, "play", clip], [10, "play", clip], [long.call(clip) + 20, "play", clip]], answers = {"clip_finished" = ["play", clip]}})
 	return list
+
+
+## The lasting states of tests/states.toml: hover holds still, on runs once and shows a part, busy goes on, press is at once.
+func _state_scenes(clip: String, long: int) -> Array:
+	return [
+		{name = "one state", ticks = 160, orders = [[5, "set", "hover", 1], [60, "set", "hover", 1], [80, "set", "hover", 0], [120, "set", "nothing", 1]]},
+		{name = "state in the first tick", ticks = 90, orders = [[1, "set", "on", 1], [1, "set", "hover", 1], [50, "set", "on", 0]]},
+		{name = "state in a hit stop", ticks = 120, every = 7, orders = [[10, "hit_stop", 0.2], [14, "set", "on", 1], [40, "hit_stop", 0.2], [45, "set", "on", 0], [48, "set", "hover", 1]]},
+		{name = "state in the middle of its fade", ticks = 260, every = 7, orders = [[5, "set", "on", 1], [15, "set", "on", 0], [22, "set", "on", 1], [80, "set", "on", 0], [92, "set", "on", 1],
+			[150, "set", "busy", 1], [157, "set", "busy", 0], [161, "set", "busy", 1], [200, "set", "busy", 0], [215, "set", "on", 0]]},
+		{name = "two states", ticks = 200, every = 11, orders = [[5, "set", "busy", 1], [40, "set", "hover", 1], [100, "set", "busy", 0], [140, "set", "hover", 0]]},
+		{name = "three states", ticks = 260, every = 11, orders = [[5, "set", "press", 1], [20, "set", "hover", 1], [30, "set", "on", 1], [70, "set", "press", 0], [100, "set", "busy", 1],
+			[108, "set", "press", 1], [112, "set", "press", 0], [150, "set", "hover", 0], [155, "set", "on", 0], [200, "set", "busy", 0]]},
+		{name = "clip over states", ticks = long + 160, every = 11, orders = [[5, "set", "hover", 1], [20, "set", "on", 1], [30, "play", clip], [50, "set", "hover", 0], [55, "set", "busy", 1],
+			[long + 60, "play", clip], [long + 70, "set", "on", 0], [long + 75, "hit_stop", 0.2], [long + 80, "set", "busy", 0]]},
+		{name = "states to the left", ticks = 160, orders = [[5, "face", -1.0], [20, "set", "hover", 1], [30, "set", "on", 1], [90, "face", 1.0]]},
+		{name = "states with reduced motion", ticks = 260, orders = [[1, "calm", 1], [20, "set", "busy", 1], [50, "set", "on", 1], [90, "set", "busy", 0], [120, "calm", 0], [130, "set", "busy", 1],
+			[160, "set", "on", 0], [165, "calm", 1], [200, "play", clip]]},
+	]
 
 
 ## The same every time; what came out is written into the file, so no other runtime needs this generator.
@@ -264,6 +285,7 @@ func _order(kind: String, order: Array) -> void:
 		"play": result = who.play(order[1])
 		"hit_stop": who.hit_stop(order[1])
 		"face": who.face_towards(order[1])
+		"set": result = who.set_state(order[1], order[2] == 1)
 		"calm": who.reduced_motion = order[1] == 1
 		"size": who.size = order[1]
 		"place": who.position = Vector2(order[1], order[2])

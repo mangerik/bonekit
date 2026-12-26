@@ -32,6 +32,8 @@ const SETTINGS: [&str; 5] = ["length", "stride", "cycle", "duty", "loops"];
 const ACTION_SETTINGS: [&str; 7] = [
     "length", "fade_in", "fade_out", "active", "hit", "fresh", "combo",
 ];
+/// What a lasting state says about itself. The rest of its section is what it moves.
+const STATE_SETTINGS: [&str; 3] = ["length", "fade", "loop"];
 pub const FACE: [(&str, usize, Point); 6] = [
     ("look", 2, [0.0, 0.0]),
     ("lid", 1, [0.14, 0.0]),
@@ -150,8 +152,24 @@ pub struct Gait {
     pub loops: f64,
 }
 
+/// The name of a lasting state, from that of its section.
+pub fn state(section: &str) -> Option<&str> {
+    section.strip_prefix("state.")
+}
+
+/// A state goes on for as long as it holds, unless it says `loop = false`.
+fn repeats(motions: &Section<Motion>) -> bool {
+    let said = motions.iter().find_map(|(name, motion)| match motion {
+        Motion::Written { entry, .. } if name == "loop" => read::<bool>(entry),
+        _ => None,
+    });
+    said.unwrap_or(true)
+}
+
 pub fn is_setting(clip: &str, name: &str) -> bool {
-    if LOCOMOTION.contains(&clip) {
+    if state(clip).is_some() {
+        STATE_SETTINGS.contains(&name)
+    } else if LOCOMOTION.contains(&clip) {
         SETTINGS.contains(&name)
     } else {
         ACTION_SETTINGS.contains(&name)
@@ -160,7 +178,7 @@ pub fn is_setting(clip: &str, name: &str) -> bool {
 
 /// `clip` is the name of its section, so an own clip starts with "clip.".
 /// `gait` is given for walk and run, whose waves count per cycle of steps. `mine` is where the character itself says how
-/// long this clip is, or else where it speaks of it at all.
+/// long this clip is, or else where it speaks of it at all. A lasting state is built as a clip, from "state.name".
 pub fn build(
     clip: &str,
     length: f64,
@@ -170,6 +188,10 @@ pub fn build(
     rig: &Rig,
     log: &mut Log,
 ) -> Clip {
+    let looped = match state(clip) {
+        Some(_) => repeats(motions),
+        None => LOOPED.contains(&clip),
+    };
     let mut tracks: Vec<Track> = vec![];
     for (name, motion) in motions {
         if is_setting(clip, name) {
@@ -183,7 +205,7 @@ pub fn build(
             length,
             mine,
             times: gait.map_or(1.0, |g| g.loops),
-            looped: LOOPED.contains(&clip),
+            looped,
             chain: chain.map(Vec::len),
             log,
         };
@@ -232,9 +254,11 @@ pub fn build(
         }
     }
     Clip {
-        name: clip.trim_start_matches("clip.").to_string(),
+        name: state(clip)
+            .unwrap_or(clip.trim_start_matches("clip."))
+            .to_string(),
         length,
-        looped: LOOPED.contains(&clip),
+        looped,
         tracks,
     }
 }

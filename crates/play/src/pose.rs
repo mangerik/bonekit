@@ -5,9 +5,9 @@ use std::sync::OnceLock;
 use kurbo::{Affine, Vec2};
 use libm::{acos, atan2, cos, fabs, floor, pow, sin};
 
-use crate::calm::calm_clips;
+use crate::calm::{calm_clips, calm_state};
 use crate::clip::{Clip, Track, Two, lerp};
-use crate::file::{File, Mesh, Pair, Step, Value};
+use crate::file::{ClipHead, File, Mesh, Pair, Step, Value};
 
 pub const DEGREE: f64 = std::f64::consts::PI / 180.0;
 
@@ -105,6 +105,7 @@ pub struct Character {
     pub joints: Vec<Vec2>,
     pub channels: Vec<Channel>,
     pub clips: Vec<Clip>,
+    pub states: Vec<State>,
     pub legs: Vec<Leg>,
     pub chains: Vec<Chain>,
     pub skins: Vec<Skin>,
@@ -122,6 +123,16 @@ pub struct Character {
     pub(crate) twins: Vec<(usize, Option<usize>)>,
     /// The clips of reduced motion, made when they are first needed.
     calm: OnceLock<Vec<Clip>>,
+}
+
+/// Something that holds for as long as it is on, such as a hover. It lies over `idle` and under every one-shot.
+pub struct State {
+    /// Its name, its tracks and how they repeat. It is never played as a clip.
+    pub clip: Clip,
+    /// Seconds until it is seen whole, and until it is gone.
+    pub fade: f64,
+    /// The same without movement, for reduced motion.
+    pub(crate) calm: Clip,
 }
 
 #[derive(Clone)]
@@ -216,8 +227,7 @@ impl Character {
                 two,
             });
         }
-        let mut clips = vec![];
-        for c in &head.clips {
+        let read = |c: &ClipHead| -> Result<Clip, String> {
             let mut tracks = vec![];
             for t in &c.tracks {
                 let channel = channels.iter().position(|x| x.name == t.channel);
@@ -229,12 +239,25 @@ impl Character {
                 let track = Track::new(channel, long(t.times)?, &long(t.values)?, easing);
                 tracks.push(track.ok_or("is damaged")?);
             }
-            clips.push(Clip {
+            Ok(Clip {
                 name: c.name.clone(),
                 length: c.length,
                 looped: c.looped,
                 action: c.action.clone(),
                 tracks,
+            })
+        };
+        let mut clips = vec![];
+        for c in &head.clips {
+            clips.push(read(c)?);
+        }
+        let mut states = vec![];
+        for s in &head.states {
+            let clip = read(s)?;
+            states.push(State {
+                calm: calm_state(&clip),
+                clip,
+                fade: s.fade,
             });
         }
         if !clips.iter().any(|c| c.name == "idle") {
@@ -331,6 +354,7 @@ impl Character {
             joints,
             channels,
             clips,
+            states,
             legs,
             chains,
             skins,
@@ -354,6 +378,10 @@ impl Character {
 
     pub fn clip(&self, name: &str) -> Option<usize> {
         self.clips.iter().position(|c| c.name == name)
+    }
+
+    pub fn state(&self, name: &str) -> Option<usize> {
+        self.states.iter().position(|s| s.clip.name == name)
     }
 
     pub fn bone(&self, name: &str) -> Option<usize> {
@@ -479,6 +507,18 @@ impl Character {
             let idle = &self.clips[self.clip("idle").expect("looked up when the file was read")];
             self.lay(&mut pose, idle, 0.0, |_| 1.0);
         }
+        self.finish(pose, clip, time, held)
+    }
+
+    /// A lasting state by itself, seen whole, over the first moment of idle.
+    pub fn state_pose(&self, state: usize, time: f64) -> Pose {
+        let mut pose = self.rest();
+        let idle = &self.clips[self.clip("idle").expect("looked up when the file was read")];
+        self.lay(&mut pose, idle, 0.0, |_| 1.0);
+        self.finish(pose, &self.states[state].clip, time, &[])
+    }
+
+    fn finish(&self, mut pose: Pose, clip: &Clip, time: f64, held: &[(usize, Two)]) -> Pose {
         self.lay(&mut pose, clip, time, |_| 1.0);
         for (channel, value) in held {
             self.set(&mut pose, self.channels[*channel].slot, *value, 1.0);

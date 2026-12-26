@@ -288,7 +288,7 @@ fn player(built: &Character) -> bonekit_play::Character {
 
 /// The picture and its words, and below them what `bonekit check` would say.
 fn looked(order: &Order, built: &Character) -> Result<look::Seen, String> {
-    let mut seen = look::look(&player(built), built.origin, order)?;
+    let mut seen = look::look(&std::sync::Arc::new(player(built)), built.origin, order)?;
     let hints = hints(order.folder, built);
     for hint in &hints {
         seen.words += &format!("hint: {hint}\n");

@@ -123,15 +123,15 @@ face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
 [scene one after the other]
 1 is idle 1 1 0
-5 do play hover : yes
-5 is hover 1 1 0
+5 do play click : yes
+5 is click 1 1 0
 9 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 9.962 -49.596 0.000
+bone knob 0.000 -56.000 0.000 1.093 0.915
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
@@ -141,26 +141,13 @@ rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.224 -55.856 0.000
+bone knob 0.000 -56.000 0.000 0.900 1.081
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
-35 do play press : yes
-35 say clip_finished hover
-35 is press 1 1 0
-37 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000 -56.000 0.000 1.080 0.905
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-59 say clip_finished press
-59 is idle 1 1 0
-61 see
+46 say clip_finished click
+46 is idle 1 1 0
+48 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
@@ -180,31 +167,7 @@ bone knob 0.000
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
-65 do play click : yes
-65 is click 1 1 0
-67 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob -6.875 -60.297 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
 93 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000
-bone knob 365.558 59.242 0.000
-bone petals 0.000 0.000 0.000 1.168 1.168
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden asleep
-124 say clip_finished click
-124 is idle 1 1 0
-124 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
@@ -214,7 +177,7 @@ bone knob 0.000
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
-126 see
+124 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
@@ -234,27 +197,7 @@ bone knob 0.000
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
-186 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-217 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-240 see
+180 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
@@ -305,15 +248,15 @@ face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
 70 do revive
 80 do play walk : no
-90 do play hover : yes
-90 is hover 1 1 0
+90 do play click : yes
+90 is click 1 1 0
 92 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 6.201 -52.013 0.000
+bone knob 0.000 -56.000 0.000 1.074 0.931
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
@@ -323,26 +266,26 @@ rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 8.450 -50.568 0.000
+bone knob 0.000 -56.000 0.000 1.087 0.920
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
 95 do attack : no
 100 do hurt 0 0 : no
 105 do block off
-120 say clip_finished hover
-120 is idle 1 1 0
-122 see
+124 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000
+bone knob 0.000 -56.000 0.000 1.050 0.958
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
-124 see
+131 say clip_finished click
+131 is idle 1 1 0
+133 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
@@ -416,15 +359,15 @@ bone knob 0.000
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
-30 do play hover : yes
-30 is hover -1 1 0
+30 do play click : yes
+30 is click -1 1 0
 31 see
 place 0.000 0.000 0.000 0.000
 rig -1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 2.743 -54.237 0.000
+bone knob 0.000 -56.000 0.000 1.043 0.959
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
@@ -434,16 +377,27 @@ rig -1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 6.201 -52.013 0.000
+bone knob 0.000 -56.000 0.000 1.074 0.931
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
 60 do face 1
-60 say clip_finished hover
-60 is idle 1 1 0
+60 is click 1 1 0
 62 see
 place 0.000 0.000 0.000 0.000
 rig -0.550 1.057
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.059 0.951
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+71 say clip_finished click
+71 is idle 1 1 0
+73 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
@@ -546,15 +500,15 @@ bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
 100 do place 900 40
-110 do play hover : yes
-110 is hover 1 1 0
+110 do play click : yes
+110 is click 1 1 0
 112 see
 place 900.000 40.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 6.201 -52.013 0.000
+bone knob 0.000 -56.000 0.000 1.074 0.931
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
@@ -564,13 +518,13 @@ rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 12.419 -48.016 0.000
+bone knob 0.000 -56.000 0.000 1.009 0.989
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
-140 say clip_finished hover
-140 is idle 1 1 0
-142 see
+151 say clip_finished click
+151 is idle 1 1 0
+153 see
 place 900.000 40.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
@@ -643,15 +597,15 @@ bone knob 0.000
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
-20 do play hover : yes
-20 is hover 1 1 0
+20 do play click : yes
+20 is click 1 1 0
 22 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.500 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 6.201 -52.013 0.000
+bone knob 0.000 -56.000 0.000 1.074 0.931
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
@@ -661,24 +615,24 @@ rig 1.000 1.000
 shadow 0.000 1.500 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 13.834 -47.107 0.000
+bone knob 0.000 -56.000 0.000 1.140 0.880
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
-50 say clip_finished hover
-50 is idle 1 1 0
-52 see
+60 do size 0.5
+61 say clip_finished click
+61 is idle 1 1 0
+62 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
-shadow 0.000 1.500 1.000
+shadow 0.000 0.500 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
 bone knob 0.000
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
-60 do size 0.5
-62 see
+63 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 0.500 1.000
@@ -730,15 +684,15 @@ face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
 [scene hit stop]
 1 is idle 1 1 0
-5 do play hover : yes
-5 is hover 1 1 0
+5 do play click : yes
+5 is click 1 1 0
 9 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 9.962 -49.596 0.000
+bone knob 0.000 -56.000 0.000 1.093 0.915
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
@@ -749,19 +703,7 @@ rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 12.419 -48.016 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-54 say clip_finished hover
-54 is idle 1 1 0
-56 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000
+bone knob 0.000 -56.000 0.000 1.009 0.989
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
@@ -771,11 +713,33 @@ rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.003 0.997
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+65 say clip_finished click
+65 is idle 1 1 0
+67 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
 bone knob 0.000
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
-90 see
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+102 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
@@ -798,15 +762,15 @@ bone knob 0.000
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
-20 do play hover : yes
-20 is hover 1 1 0
+20 do play click : yes
+20 is click 1 1 0
 22 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 6.201 -52.013 0.000
+bone knob 0.000 -56.000 0.000 1.074 0.931
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
@@ -816,38 +780,23 @@ rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 13.834 -47.107 0.000
+bone knob 0.000 -56.000 0.000 1.140 0.880
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
-50 say clip_finished hover
-50 is idle 1 1 0
-52 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-60 do play hover : yes
-60 is hover 1 1 0
+61 say clip_finished click
+61 is idle 1 1 0
 62 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 6.201 -52.013 0.000
+bone knob 0.000
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
-80 do calm 0
-90 say clip_finished hover
-90 is idle 1 1 0
-92 see
+63 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
@@ -857,283 +806,38 @@ bone knob 0.000
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
+72 do play click : yes
+72 is click 1 1 0
+74 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.074 0.931
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+92 do calm 0
 93 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000
+bone knob 0.000 -56.000 0.000 0.848 1.123
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
-120 see
+113 say clip_finished click
+113 is idle 1 1 0
+115 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
 bone lit 0.000 0.000 0.000 0.001 0.001
 bone knob 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-[scene own hover]
-1 is idle 1 1 0
-5 do play hover : yes
-5 is hover 1 1 0
-9 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 9.962 -49.596 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-10 do play hover : yes
-10 say clip_finished hover
-10 answer play hover : yes
-11 say clip_finished hover
-31 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 6.232 -51.994 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-41 say clip_finished hover
-41 is idle 1 1 0
-43 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-50 do play hover : yes
-50 is hover 1 1 0
-52 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 6.201 -52.013 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-62 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 13.506 -47.317 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-80 say clip_finished hover
-80 is idle 1 1 0
-82 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-93 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-120 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-[scene own press]
-1 is idle 1 1 0
-5 do play press : yes
-5 is press 1 1 0
-9 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000 -56.000 0.000 1.100 0.880
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-10 do play press : yes
-10 say clip_finished press
-10 answer play press : yes
-11 say clip_finished press
-31 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000 -56.000 0.000 1.002 0.998
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-35 say clip_finished press
-35 is idle 1 1 0
-37 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-44 do play press : yes
-44 is press 1 1 0
-46 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000 -56.000 0.000 1.080 0.905
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-62 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000 -56.000 0.000 1.009 0.989
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-68 say clip_finished press
-68 is idle 1 1 0
-70 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-93 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-108 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-[scene own click]
-1 is idle 1 1 0
-5 do play click : yes
-5 is click 1 1 0
-9 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob -7.821 -60.942 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-10 do play click : yes
-10 say clip_finished click
-10 answer play click : yes
-11 say clip_finished click
-31 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.857 0.857
-bone knob 348.586 55.360 0.000
-bone petals 0.000 0.000 0.000 0.823 0.823
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden asleep
-62 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000
-bone knob 360.000 56.000 0.000
-bone petals 0.000
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden asleep
-70 say clip_finished click
-70 is idle 1 1 0
-72 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-80 do play click : yes
-80 is click 1 1 0
-82 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.001 0.001
-bone knob -6.875 -60.297 0.000
-bone petals 0.000 0.000 0.000 0.001 0.001
-face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden awake
-93 see
-place 0.000 0.000 0.000 0.000
-rig 1.000 1.000
-shadow 0.000 1.000 1.000
-bone root 0.000
-bone lit 0.000 0.000 0.000 0.375 0.375
-bone knob 167.988 -3.572 0.000
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
@@ -1142,14 +846,68 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone lit 0.000
-bone knob 360.000 56.000 0.000
-bone petals 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
-hidden asleep
-139 say clip_finished click
-139 is idle 1 1 0
-141 see
+hidden awake
+144 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+[scene one state]
+1 is idle 1 1 0
+5 do set hover 1 : yes
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.052 1.052
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+60 do set hover 1 : yes
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+80 do set hover 0 : yes
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+120 do set nothing 1 : no
+124 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
@@ -1169,7 +927,1682 @@ bone knob 0.000
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
-180 see
+160 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+[scene state in the first tick]
+1 do set on 1 : yes
+1 do set hover 1 : yes
+1 is idle 1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.090 1.090
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.090 1.090
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+50 do set on 0 : yes
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.477 0.477
+bone knob 171.431 -2.666 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.477 0.477
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+90 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+[scene state in a hit stop]
+1 is idle 1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+10 do hit_stop 0.2
+14 do set on 1 : yes
+14 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+21 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+28 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.144 0.144
+bone knob 51.506 -39.976 0.000
+bone petals 0.000 0.000 0.000 0.144 0.144
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+35 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.524 0.524
+bone knob 188.569 2.666 0.000
+bone petals 0.000 0.000 0.000 0.524 0.524
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+40 do hit_stop 0.2
+42 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.752 0.752
+bone knob 270.453 28.141 0.000
+bone petals 0.000 0.000 0.000 0.752 0.752
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+45 do set on 0 : yes
+48 do set hover 1 : yes
+49 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.752 0.752
+bone knob 270.453 28.141 0.000
+bone petals 0.000 0.000 0.000 0.752 0.752
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+56 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.524 0.524
+bone knob 188.569 2.666 0.000 1.038 1.038
+bone petals 0.000 0.000 0.000 0.524 0.524
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+63 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.144 0.144
+bone knob 51.506 -39.976 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.144 0.144
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+70 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+77 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+84 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+91 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+98 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+105 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+112 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+119 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+120 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+[scene state in the middle of its fade]
+1 is idle 1 1 0
+5 do set on 1 : yes
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.103 0.103
+bone knob 36.893 -44.522 0.000
+bone petals 0.000 0.000 0.000 0.103 0.103
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+14 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.348 0.348
+bone knob 125.076 -17.087 0.000
+bone petals 0.000 0.000 0.000 0.348 0.348
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+15 do set on 0 : yes
+21 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.040 0.040
+bone knob 14.091 -51.616 0.000
+bone petals 0.000 0.000 0.000 0.040 0.040
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+22 do set on 1 : yes
+28 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.348 0.348
+bone knob 125.076 -17.087 0.000
+bone petals 0.000 0.000 0.000 0.348 0.348
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+35 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.752 0.752
+bone knob 270.453 28.141 0.000
+bone petals 0.000 0.000 0.000 0.752 0.752
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+42 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.993 0.993
+bone knob 357.629 55.262 0.000
+bone petals 0.000 0.000 0.000 0.993 0.993
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+49 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+56 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+63 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+70 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+77 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+80 do set on 0 : yes
+84 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.898 0.898
+bone knob 323.107 44.522 0.000
+bone petals 0.000 0.000 0.000 0.898 0.898
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+91 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.536 0.536
+bone knob 192.847 3.997 0.000
+bone petals 0.000 0.000 0.000 0.536 0.536
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+92 do set on 1 : yes
+98 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.898 0.898
+bone knob 323.107 44.522 0.000
+bone petals 0.000 0.000 0.000 0.898 0.898
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+105 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+112 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+119 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+126 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+133 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+140 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+147 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+150 do set busy 1 : no
+154 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+157 do set busy 0 : no
+161 do set busy 1 : no
+161 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+168 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+175 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+182 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+189 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+196 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+200 do set busy 0 : no
+203 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+210 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+215 do set on 0 : yes
+217 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.961 0.961
+bone knob 345.909 51.616 0.000
+bone petals 0.000 0.000 0.000 0.961 0.961
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+224 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.653 0.653
+bone knob 234.924 17.087 0.000
+bone petals 0.000 0.000 0.000 0.653 0.653
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+231 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.249 0.249
+bone knob 89.547 -28.141 0.000
+bone petals 0.000 0.000 0.000 0.249 0.249
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+238 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.008 0.008
+bone knob 2.371 -55.262 0.000
+bone petals 0.000 0.000 0.000 0.008 0.008
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+245 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+252 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+259 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+260 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+[scene two states]
+1 is idle 1 1 0
+5 do set busy 1 : no
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+11 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+22 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+33 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+40 do set hover 1 : yes
+44 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.052 1.052
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+55 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+66 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+77 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+88 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+99 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+100 do set busy 0 : no
+110 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+121 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+132 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+140 do set hover 0 : yes
+143 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.052 1.052
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+154 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+165 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+176 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+187 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+198 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+200 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+[scene three states]
+1 is idle 1 1 0
+5 do set press 1 : yes
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.130 0.870
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+11 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.130 0.870
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+20 do set hover 1 : yes
+22 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.130 0.870
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+30 do set on 1 : yes
+33 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.069 0.069
+bone knob 24.331 -48.430 0.000 1.130 0.870
+bone petals 0.000 0.000 0.000 0.069 0.069
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+44 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.641 0.641
+bone knob 230.807 15.807 0.000 1.130 0.870
+bone petals 0.000 0.000 0.000 0.641 0.641
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+55 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.130 0.870
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+66 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.130 0.870
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+70 do set press 0 : yes
+77 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.090 1.090
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+88 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.090 1.090
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+99 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.090 1.090
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+100 do set busy 1 : no
+108 do set press 1 : yes
+110 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.117 0.940
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+112 do set press 0 : yes
+121 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.090 1.090
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+132 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.090 1.090
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+143 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.090 1.090
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+150 do set hover 0 : yes
+154 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.038 1.038
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+155 do set on 0 : yes
+165 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.595 0.595
+bone knob 214.101 10.609 0.000
+bone petals 0.000 0.000 0.000 0.595 0.595
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+176 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.045 0.045
+bone knob 15.941 -51.041 0.000
+bone petals 0.000 0.000 0.000 0.045 0.045
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+187 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+198 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+200 do set busy 0 : no
+209 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+220 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+231 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+242 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+253 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+260 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+[scene clip over states]
+1 is idle 1 1 0
+5 do set hover 1 : yes
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.052 1.052
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+11 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.079 1.079
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+20 do set on 1 : yes
+22 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.040 0.040
+bone knob 14.091 -51.616 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.040 0.040
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+30 do play click : yes
+30 is click 1 1 0
+32 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.524 0.524
+bone knob 188.569 2.666 0.000 1.081 0.937
+bone petals 0.000 0.000 0.000 0.524 0.524
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+33 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.583 0.583
+bone knob 209.877 9.295 0.000 1.087 0.920
+bone petals 0.000 0.000 0.000 0.583 0.583
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+44 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 1.000 1.000
+bone knob 359.932 55.979 0.000 1.009 0.989
+bone petals 0.000 0.000 0.000 1.000 1.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+50 do set hover 0 : yes
+55 do set busy 1 : no
+55 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 0.869 1.106
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+66 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.024 0.980
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+71 say clip_finished click
+71 is idle 1 1 0
+73 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+77 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+88 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+99 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+102 do play click : yes
+102 is click 1 1 0
+104 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.074 0.931
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+110 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.120 0.895
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+112 do set on 0 : yes
+117 do hit_stop 0.2
+121 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.898 0.898
+bone knob 323.107 44.522 0.000 1.009 0.989
+bone petals 0.000 0.000 0.000 0.898 0.898
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+122 do set busy 0 : no
+132 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.762 0.762
+bone knob 274.192 29.304 0.000 0.915 1.067
+bone petals 0.000 0.000 0.000 0.762 0.762
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+143 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.153 0.153
+bone knob 54.651 -38.997 0.000 0.985 1.012
+bone petals 0.000 0.000 0.000 0.153 0.153
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+154 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.000 1.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+156 say clip_finished click
+156 is idle 1 1 0
+158 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+165 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+176 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+187 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+198 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+202 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+[scene states to the left]
+1 is idle 1 1 0
+5 do face -1
+5 is idle -1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig -0.850 1.021
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+20 do set hover 1 : yes
+30 do set on 1 : yes
+31 see
+place 0.000 0.000 0.000 0.000
+rig -1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.019 0.019
+bone knob 6.443 -53.996 0.000 1.090 1.090
+bone petals 0.000 0.000 0.000 0.019 0.019
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+62 see
+place 0.000 0.000 0.000 0.000
+rig -1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.090 1.090
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+90 do face 1
+90 is idle 1 1 0
+92 see
+place 0.000 0.000 0.000 0.000
+rig -0.550 1.057
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.090 1.090
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+93 see
+place 0.000 0.000 0.000 0.000
+rig 0.700 1.040
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.090 1.090
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+124 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.090 1.090
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+155 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.090 1.090
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+160 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000 1.090 1.090
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+[scene states with reduced motion]
+1 do calm 1
+1 is idle 1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+20 do set busy 1 : no
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+50 do set on 1 : yes
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+90 do set busy 0 : no
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+120 do calm 0
+124 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+130 do set busy 1 : no
+155 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000
+bone knob 360.000 56.000 0.000
+bone petals 0.000
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden asleep
+160 do set on 0 : yes
+165 do calm 1
+186 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+200 do play click : yes
+200 is click 1 1 0
+202 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.074 0.931
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+217 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 0.915 1.067
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+241 say clip_finished click
+241 is idle 1 1 0
+243 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+248 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+260 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+[scene own click]
+1 is idle 1 1 0
+5 do play click : yes
+5 is click 1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.093 0.915
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+10 do play click : yes
+10 say clip_finished click
+10 answer play click : yes
+11 say clip_finished click
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 0.859 1.114
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+52 say clip_finished click
+52 is idle 1 1 0
+54 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+62 do play click : yes
+62 is click 1 1 0
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.013 0.988
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+64 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.074 0.931
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000 -56.000 0.000 1.058 0.951
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+103 say clip_finished click
+103 is idle 1 1 0
+105 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+124 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone lit 0.000 0.000 0.000 0.001 0.001
+bone knob 0.000
+bone petals 0.000 0.000 0.000 0.001 0.001
+face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+hidden awake
+144 see
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000

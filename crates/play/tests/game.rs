@@ -74,6 +74,7 @@ impl<'t> Game<'t> {
             "play" => given = Some(a.play(words[1])),
             "hit_stop" => a.hit_stop(n(1)),
             "face" => a.face_towards(n(1)),
+            "set" => given = Some(a.set(words[1], n(2) == 1.0)),
             "calm" => a.reduced_motion = n(1) == 1.0,
             "size" => a.size = n(1),
             "place" => a.put(Vec2::new(n(1), n(2))),
@@ -311,9 +312,12 @@ fn play<'t>(game: &mut Game<'t>, name: &str, scene: &'t str) {
 fn does_in_a_game_what_the_addon_does_in_godot() {
     let mut off = vec![];
     for id in [
-        "_loader", "_mascot", "_switch", "gupala", "jalak", "kirana", "naga", "oren", "raka",
+        "_loader", "_mascot", "_states", "_switch", "gupala", "jalak", "kirana", "naga", "oren",
+        "raka",
     ] {
-        let c = if id.starts_with('_') {
+        let c = if id == "_states" {
+            states()
+        } else if id.starts_with('_') {
             template(id)
         } else {
             example(id)
@@ -375,6 +379,62 @@ fn built(folder: &str) -> Arc<Character> {
     Arc::new(Character::read(&built.ok().unwrap().bytes).unwrap())
 }
 
+/// The mascot of the template with the lasting states of tests/states.toml, as tests/states.sh puts them together.
+fn states() -> Arc<Character> {
+    let text = |file| std::fs::read_to_string(root().join(file)).unwrap();
+    let data = text("characters/_mascot/character.toml") + &text("tests/states.toml");
+    let drawing = text("characters/_mascot/drawing.svg");
+    let built = bonekit_core::compile_text("_states", &data, &drawing);
+    Arc::new(Character::read(&built.ok().unwrap().bytes).unwrap())
+}
+
+/// The switch of the template with a state that goes on and one that runs once.
+fn still_states() -> Arc<Character> {
+    let text =
+        |file| std::fs::read_to_string(root().join("characters/_switch").join(file)).unwrap();
+    let more = "\n[state.turning]\nknob = { sin = [[20, 1]] }\n[state.once]\nlength = 0.5\nloop = false\nknob = [[0.0, 0], [0.5, 90]]\n";
+    let built =
+        bonekit_core::compile_text("s", &(text("character.toml") + more), &text("drawing.svg"));
+    Arc::new(Character::read(&built.ok().unwrap().bytes).unwrap())
+}
+
+/// A switch that is on when a page opens is on in the first picture, and does not roll there. A hit stop only puts that off.
+#[test]
+fn a_state_of_the_first_tick_is_there_at_once() {
+    let c = template("_switch");
+    let knob = c.bone("knob").unwrap();
+    let at = |a: &mut Actor| a.pose().bones[knob].at.x - c.rest().bones[knob].at.x;
+    for held in [false, true] {
+        let mut a = Actor::new(&c, Vec2::ZERO, 1);
+        a.set("on", true);
+        if held {
+            a.hit_stop(0.1);
+            for _ in 0..7 {
+                a.tick(TICK);
+            }
+        }
+        a.tick(TICK);
+        assert!((at(&mut a) - 112.0).abs() < 1e-4, "{held} {}", at(&mut a));
+        a.set("on", false);
+        a.tick(TICK);
+        assert!(at(&mut a) > 100.0, "off it goes its way");
+    }
+}
+
+/// Who does not know what a newer file has must not play it wrongly.
+#[test]
+fn a_newer_file_is_refused_in_plain_words() {
+    let built = bonekit_core::compile_folder(&root().join("characters/_switch"));
+    let mut bytes = built.ok().unwrap().bytes;
+    assert_eq!(bytes[8], 3);
+    bytes[8] = 4;
+    let why = Character::read(&bytes).err().unwrap();
+    assert!(
+        why.contains("format version 4") && why.contains("versions 1 to 3"),
+        "{why}"
+    );
+}
+
 fn mascot() -> Arc<Character> {
     template("_mascot")
 }
@@ -403,7 +463,16 @@ fn a_drawn_thing_rests_until_it_is_touched() {
     assert!(settles(&mut switch) <= 1);
     assert!(switch.play("click") && !switch.rests());
     let taken = settles(&mut switch);
-    assert!((55..75).contains(&taken), "{taken}");
+    assert!((40..50).contains(&taken), "{taken}");
+    // A state is on its way for as long as its fade, and then only holds, also twice.
+    for on in [true, false] {
+        for wait in [24..30, 0..2] {
+            assert!(switch.set("on", on));
+            let taken = settles(&mut switch);
+            assert!(wait.contains(&taken), "{on} {taken}");
+        }
+    }
+    assert!(!switch.set("listening", true) && switch.rests());
     let orders: [fn(&mut Actor); 3] = [
         |a| a.hit_stop(0.2),
         |a| a.face_towards(-1.0),
@@ -414,6 +483,20 @@ fn a_drawn_thing_rests_until_it_is_touched() {
         assert!(!switch.rests());
         assert!(settles(&mut switch) < 30);
     }
+
+    // One that goes on never rests while it is on, and one that runs once does at its end.
+    let one = |name: &str, calm: bool| {
+        let mut thing = Actor::new(&still_states(), Vec2::ZERO, 1);
+        thing.reduced_motion = calm;
+        thing.tick(TICK);
+        assert!(thing.set(name, true));
+        settles(&mut thing)
+    };
+    assert_eq!(
+        (one("turning", false), one("once", false) < 60),
+        (600, true)
+    );
+    assert!(one("turning", true) < 5);
 
     // What moves by itself never rests, unless less motion is asked for. And no character of a game does.
     let mut loader = Actor::new(&template("_loader"), Vec2::ZERO, 1);

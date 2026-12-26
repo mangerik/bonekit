@@ -48,6 +48,7 @@ A game may give any order between two ticks, and also while it is told of a sign
 | `face d` | Faces left if `d` is below 0, right if above | |
 | `touch target x` | The world found `target`, whose middle is at `x`, in the hit area | |
 | `place x y` | The world put the character elsewhere | |
+| `set name`, `set name off` | Switches a [lasting state](#lasting-states) of the file on or off | No if the file has none of this name |
 
 An order for a clip that the file does not have does nothing and answers no. Old files have no `block` and no `stun`.
 
@@ -59,7 +60,7 @@ The runtime does not know walls and floors. In each tick it says how fast the ch
 
 A file whose `kind` is `mascot` holds a character that stands somewhere and plays clips. Its format version is 2, and it has no numbers for walking and jumping, no basic movement but `idle`, and only one-shots of its own. This page holds for it, with these differences:
 
-- The orders `move`, `jump`, `attack`, `block`, `stun`, `hurt`, `defeat` and `revive` do nothing, and those that answer say no. `play`, `face`, `hit_stop`, `place`, `size` and `reduced_motion` work as for everybody.
+- The orders `move`, `jump`, `attack`, `block`, `stun`, `hurt`, `defeat` and `revive` do nothing, and those that answer say no. `play`, `face`, `hit_stop`, `place`, `size` and `reduced_motion` work as for everybody, and `set` only here.
 - It asks the world nothing. It counts as standing from the first tick on, at the place where the game put it, also in the air. `Moving` and `Steps` do not happen, and its shadow lies at its feet.
 - It can always act. Its state is `idle` or the name of the clip that runs, and its only signal is `clip_finished`.
 
@@ -67,7 +68,7 @@ Where the game moves it, its chains and feet follow as they do when a character 
 
 A drawn thing for a page, `kind = "ui"` in `character.toml`, is a mascot in its file. It has a `box` besides, which a page fits to its element, and it has no shadow to draw. New, and may still change.
 
-**It rests** when no tick changes what is seen until an order comes: no clip runs and no effect shows, no signal waits, no hit stop holds, it faces where it should, `reduced_motion` was not switched in the last tick, every track of the `idle` that it plays has one value only, and its chains and feet have come to a stop. A player may stop its ticks and its painting then. `<bonekit-view>` does so after two ticks of rest, and goes on with the next order.
+**It rests** when no tick changes what is seen until an order comes: no clip runs and no effect shows, no signal waits, no hit stop holds, it faces where it should, `reduced_motion` was not switched in the last tick, every track of the `idle` that it plays has one value only, no [lasting state](#lasting-states) moves, and its chains and feet have come to a stop. A player may stop its ticks and its painting then. `<bonekit-view>` does so after two ticks of rest, and goes on with the next order.
 
 ## A tick
 
@@ -79,7 +80,7 @@ In this order:
 4. The time of a stun goes down. At 0 or less: `stun_finished`.
 5. The [speed it wants](#moving).
 6. The answer of the world.
-7. [Steps](#steps), facing, [one-shots](#one-shots), held states, [effects](#effects).
+7. [Steps](#steps), facing, [one-shots](#one-shots), blocks and stuns, [lasting states](#lasting-states), [effects](#effects).
 8. The [signals](#signals) of this tick.
 9. The [pose](#the-pose), and last the choice of the [next basic movement](#changes-of-the-basic-movement).
 
@@ -203,6 +204,38 @@ The next strike starts in the first tick in which the hit area of this one has b
 
 On the ground `defeat` starts `defeated`. In the air it starts `hurt`, which then lasts until the ground and sends no signal of its own. `revive` starts `get_up`, also in the air. When that ends, the character can act again.
 
+## Lasting states
+
+New, and may still change. Such a state holds for as long as something is true: the mouse is over a button, a switch is on, a mascot listens. Only the file of a [mascot](#a-mascot) or of a drawn thing can have them, in `states`, and then its format version is 3. Each has a name, a `fade` in seconds, a `length`, whether it repeats (`loop`), and tracks like a clip.
+
+**On and off.** Each state is on or off by itself, and any number of them can be on at once. The order `set` switches one, at any time, also while a clip runs or a hit stop holds. To switch on what is on already changes nothing. A name that the file does not have does nothing and answers no. A state is no one-shot: nothing cuts it short, it cuts nothing, it sends no signal, and what [State](#state) says does not change.
+
+**Each tick,** for every state:
+
+- If it is on or its weight is above 0, its time grows by `dt`.
+- Its weight goes towards 1 while it is on and towards 0 while it is off, by `dt / fade`, with a `fade` of at least 0.001.
+- If it is off and its weight is 0, its time is 0 again. So it begins anew the next time.
+
+A state that ends in the middle of its fade goes back from where it is, and needs as long as it has come. One that is switched on again while it fades out goes up from where it is, and its time goes on. Its time also goes on while it fades out.
+
+**At the beginning** there is nothing to fade from. A state that is on in the first tick that no hit stop holds has the weight 1 in that tick. So a switch that is on when a page opens does not roll there first.
+
+**What it shows.** A state with `loop` starts again at its length. Another one keeps its last values from there on, for as long as it is on.
+
+**The order.** What lies higher covers what lies below it, channel by channel:
+
+1. the basic movement, for a mascot `idle`
+2. the states, in the order of the file: the one written later lies higher. The order in which they were switched on does not matter
+3. the one-shots, from the oldest to the newest
+
+Each state moves the channels it has tracks for towards its values, by `smooth(0, 1, weight)`. Channels without a track in it stay as what lies below has made them. So two states that move different things are both seen whole, and of two that move the same thing the later one wins as far as it has faded in. A one-shot does the same over all of them, and after it the states are seen again as they are by then.
+
+**Parts.** A track for a part shows or hides it while the weight of its state is above 0.5, in both directions of the fade.
+
+**Reduced motion.** A state is still seen, but nothing moves on the way: its weight is 1 or 0 in the next tick. Every track holds one value: the average if the state has `loop`, as [below](#reduced-motion), and otherwise its last one. This counts from the tick in which `reduced_motion` was switched.
+
+**It moves** while its weight is not yet 1 or 0, and while its weight is above 0 and it has a track with more than one value, unless it has no `loop` and has reached its length. Otherwise nothing has to be painted for it.
+
 ## Signals
 
 | Signal | When |
@@ -229,11 +262,12 @@ The pose is made after the signals, in this order:
 
 1. The [basic movement](#the-basic-movement) gives every channel a value.
 2. The [steps](#steps) move the feet.
-3. The one-shots are laid over it.
-4. Facing left, [sides change](#facing-left).
-5. [Chains](#chains) swing.
-6. [Feet stand](#feet-that-stand) and legs bend.
-7. The [face](#the-face) follows.
+3. The [lasting states](#lasting-states) are laid over it.
+4. The one-shots are laid over that.
+5. Facing left, [sides change](#facing-left).
+6. [Chains](#chains) swing.
+7. [Feet stand](#feet-that-stand) and legs bend.
+8. The [face](#the-face) follows.
 
 `format.md` says how a track gives a value at a time. A looped clip starts again at its length; another one keeps its last value.
 
@@ -275,7 +309,7 @@ From the oldest to the newest, each moves the channels it has tracks for towards
 
 Channels in `lower` follow less: by the ground share times one minus the step share. So the steps keep the legs while it walks, and the jump keeps them in the air. A clip with `air` is the other way round: by one minus the ground share.
 
-**Parts.** A part is shown as its `rest` value says, unless a one-shot has a track for it: above 0.5 it shows. A one-shot that was ended counts for parts as long as its weight is above 0.5.
+**Parts.** A part is shown as its `rest` value and the [lasting states](#lasting-states) say, unless a one-shot has a track for it: above 0.5 it shows. A one-shot that was ended counts for parts as long as its weight is above 0.5.
 
 ### Facing left
 
@@ -386,7 +420,7 @@ The switch keeps every speed, every time and every signal. It changes what is se
 | Place of the trunk, the first bone that hangs on the root | `walk`, `run` | The average of the clip |
 | The same | `land` | 0.4 of the way from its last value to each key, and never higher than the last value |
 
-The first row that fits counts. An average is the mean of 24 values, at the seconds `n length / 24`. The basic movement takes the new clips one tick after the switch. A one-shot that runs keeps the clip it started with.
+The first row that fits counts. [Lasting states](#lasting-states) have a rule of their own. An average is the mean of 24 values, at the seconds `n length / 24`. The basic movement takes the new clips one tick after the switch. A one-shot that runs keeps the clip it started with.
 
 ## Output
 
@@ -425,7 +459,7 @@ Things that the addon does because of how Godot works.
 
 ## Test data
 
-`tests/runtime/` holds one text file for each example character: what a game orders, what the world answers, and what the addon makes of it. Kirana, Gupala and Raka have two legs, Oren has four. Jalak and Naga have a body of their own, `body = "own"`; Naga has no legs at all. Kirana has a chain of three strikes and `facing_left`. Kirana and Naga also go through the whole [ladder](#the-ladder), every state against every order. `_mascot.txt` is the [mascot](#a-mascot) of the template, `characters/_mascot`, and `_switch.txt` and `_loader.txt` are the two drawn things; the script builds them by itself.
+`tests/runtime/` holds one text file for each example character: what a game orders, what the world answers, and what the addon makes of it. Kirana, Gupala and Raka have two legs, Oren has four. Jalak and Naga have a body of their own, `body = "own"`; Naga has no legs at all. Kirana has a chain of three strikes and `facing_left`. Kirana and Naga also go through the whole [ladder](#the-ladder), every state against every order. `_mascot.txt` is the [mascot](#a-mascot) of the template, `characters/_mascot`, `_switch.txt` and `_loader.txt` are the two drawn things, and `_states.txt` is the same mascot with the [lasting states](#lasting-states) of `tests/states.toml`; the script builds them by itself.
 
 ### Layout
 
@@ -435,7 +469,7 @@ Lines that start with `#` are comments. Numbers have at most six digits after th
 
 | Line | Meaning |
 |---|---|
-| `5 do hurt -300 0 : yes` | An [order](#orders) before tick 5, with its answer if it gives one. Also `size s`, and `calm 1` or `calm 0` for `reduced_motion` |
+| `5 do hurt -300 0 : yes` | An [order](#orders) before tick 5, with its answer if it gives one. Also `size s`, `calm 1` or `calm 0` for `reduced_motion`, and `set hover 1` or `set hover 0` |
 | `5 world x y vx vy floor` | What the world answered in tick 5. `floor` is 1 or 0. See below for ticks without it |
 | `5 say hit a` | A signal in tick 5. All of them are there, in order. Those that an order sends at once follow the order |
 | `5 answer hit_stop 0.07` | An order that the game gives while it is told of the signal in the line before |

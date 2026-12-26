@@ -1,7 +1,7 @@
 class_name VectorCharacter
 extends CharacterBody2D
 ## Runs every character made by the builder.
-## A game drives it with move(), jump(), attack(), hurt(), defeat(), revive() and play(), and listens to the signals.
+## A game drives it with move(), jump(), attack(), hurt(), defeat(), revive(), play() and set_state(), and listens to the signals.
 ## The AnimationTree plays the locomotion clips; this script adds the steps of the feet, lays one-shot clips on top,
 ## and solves springs, foot locking, leg IK and the face.
 ## Where the Rust core is there, that does all of it in a fraction of the time, and this script only
@@ -76,6 +76,7 @@ const BLOCKED_PUSH := 0.3     ## part of the push that still moves a character w
 @export var crouch_time := 0.2
 @export var gaits: Dictionary        ## walk and run: stride, duty, cycle, loops
 @export var actions: Dictionary      ## one-shot clip -> settings
+@export var states: Array[Dictionary]     ## lasting states, the later ones over the earlier: name, fade, anim, tracks
 @export var lower: Array             ## channels the steps keep while a one-shot plays on the move
 @export var channels: Dictionary     ## channel -> [node, property]
 @export var shows: Dictionary        ## part -> {nodes, rest}
@@ -101,6 +102,8 @@ var _run := 0.0               ## 0 walk, 1 run
 var _brake := 0.0
 var _ground := 1.0            ## 1 on the ground, 0 in the air, eased
 var _layers: Array[Dictionary] = []     ## one-shots, the newest last; older ones are fading out
+var _lasting := {}            ## lasting state -> {on, time, weight}, for the ones that were ever switched
+var _begun := false           ## a tick has passed, so that a lasting state has something to fade from
 var _hit_phase := 0           ## of the running attack: 0 before, 1 during, 2 after the active part
 var _hit_targets := []
 var _next := &""              ## strike of the chain that was asked for and waits for its moment
@@ -140,6 +143,8 @@ func _ready() -> void:
 		if not _layers.is_empty() and _playing() in own_clips():     # asked for before it entered the game
 			_core.play(_playing())
 			_layers.clear()
+		for state: String in _lasting:
+			_core.set_state(state, _lasting[state].on)
 	else:
 		tree.mixer_applied.connect(_after_animation)
 
@@ -303,6 +308,26 @@ func play(clip: StringName) -> bool:
 	return true
 
 
+## Switches a lasting state of the file on or off, such as hover, on or listening. It holds until it is switched again, also
+## under the clips that play meanwhile, and several can be on at once. False if the file has none of this name.
+func set_state(state: StringName, on := true) -> bool:
+	if _core:
+		return _core.set_state(state, on)
+	if not _has_state(state):
+		return false
+	_lasting.get_or_add(state, {on = false, time = 0.0, weight = 0.0}).on = on
+	return true
+
+
+## So set("listening", true) does the same here as on a page. A property of the node with the same name goes first.
+func _set(property: StringName, value: Variant) -> bool:
+	return _has_state(property) and not property in self and set_state(property, true if value else false)
+
+
+func _has_state(state: StringName) -> bool:
+	return states.any(func(s): return s.name == state)
+
+
 ## Freezes the pose for a moment, to give a hit its weight. 0.05 to 0.1 feels strong.
 func hit_stop(seconds := 0.07) -> void:
 	if _core:
@@ -377,6 +402,7 @@ func _physics_process(dt: float) -> void:
 		_move(dt)
 	_advance_layers(dt)
 	_hold_states()
+	_advance_states(dt)
 	_show_effects(dt)
 	_send()     # last, so a game may call anything from a signal
 
@@ -581,6 +607,16 @@ func _calm_clips() -> AnimationLibrary:
 	return out
 
 
+## A lasting state without movement: what repeats holds its middle, and what does not its end.
+func _calm_state(a: Animation) -> Animation:
+	if not a.has_meta("calm"):     # made once for all copies of this character
+		var still: Animation = a.duplicate()
+		for i in a.get_track_count():
+			_hold(still, i, _middle(a, i) if a.loop_mode else a.value_track_interpolate(i, a.length))
+		a.set_meta("calm", still)
+	return a.get_meta("calm")
+
+
 func _hold(a: Animation, track: int, value: Variant) -> void:
 	while a.track_get_key_count(track):
 		a.track_remove_key(track, 0)
@@ -588,7 +624,10 @@ func _hold(a: Animation, track: int, value: Variant) -> void:
 
 
 func _average(a: Animation, path: NodePath) -> Variant:
-	var track := a.find_track(path, Animation.TYPE_VALUE)
+	return _middle(a, a.find_track(path, Animation.TYPE_VALUE))
+
+
+func _middle(a: Animation, track: int) -> Variant:
 	var sum: Variant = a.value_track_interpolate(track, 0.0)
 	for n in range(1, 24):
 		sum += a.value_track_interpolate(track, a.length * n / 24.0)
@@ -759,31 +798,58 @@ func _touched(target: Node2D) -> void:
 	hit.emit(target)
 
 
-## Lays the one-shots over the pose the AnimationTree made. Each clip touches only the channels it has keys for.
+# --- lasting states ----------------------------------------------------------
+
+func _advance_states(dt: float) -> void:
+	var at_once := _calm or not _begun
+	_begun = true
+	for s in states:
+		var l: Dictionary = _lasting.get(s.name, {})
+		if l.is_empty():
+			continue
+		if l.on or l.weight > 0.0:
+			l.time += dt
+		var goal := 1.0 if l.on else 0.0
+		l.weight = goal if at_once else move_toward(l.weight, goal, dt / maxf(s.fade, 0.001))
+		if not l.on and l.weight == 0.0:
+			l.time = 0.0
+
+
+# --- laying over the pose ----------------------------------------------------
+
+## Lays the lasting states and the one-shots over the pose the AnimationTree made. Each touches only the channels it has keys for.
 func _apply_layers() -> void:
 	for part in shows:
 		if not sides or not part in sides.parts.values():
 			_show(part, shows[part].rest)
+	for s in states:
+		var l: Dictionary = _lasting.get(s.name, {})
+		if l and l.weight > 0.0:
+			_lay(_calm_state(s.anim) if _calm else s.anim, s.tracks, l.time, l.weight, l.weight > 0.5, 1.0)
 	for l in _layers:
 		# The steps keep the legs while moving, and the jump keeps them in the air, unless the clip is made for the air.
 		var legs_free: float = 1.0 - _ground if l.set.air else _ground * (1.0 - _steps)
-		for i in l.anim.get_track_count():
-			var channel: String = l.set.tracks[i]
-			var value: Variant = l.anim.value_track_interpolate(i, fposmod(l.time, l.anim.length) if l.anim.loop_mode else minf(l.time, l.anim.length))
-			if channel.ends_with(".show"):
-				if l.weight > 0.5 or not l.leaving:
-					_show(channel.trim_suffix(".show"), value)
-				continue
-			var weight: float = smoothstep(0.0, 1.0, l.weight) * (legs_free if channel in lower else 1.0)
-			var node: Node = get_node(channels[channel][0])
-			var property: StringName = channels[channel][1]
-			node.set(property, lerp(node.get(property), value, weight))
+		_lay(l.anim, l.set.tracks, l.time, l.weight, l.weight > 0.5 or not l.leaving, legs_free)
 	# Only now do the nodes hear of it. One that is hidden and shown again in the same tick is drawn anew with all its points,
 	# which costs more than the rest of the tick. The mouth is left to _pose_face().
 	for part: String in _off:
 		for path: NodePath in shows[part].nodes:
 			if path != face.get("mouth_open") and path != face.get("mouth_closed"):
 				get_node(path).visible = not _off[part]
+
+
+func _lay(anim: Animation, tracks: Array, time: float, faded: float, shows_parts: bool, legs_free: float) -> void:
+	for i in anim.get_track_count():
+		var channel: String = tracks[i]
+		var value: Variant = anim.value_track_interpolate(i, fposmod(time, anim.length) if anim.loop_mode else minf(time, anim.length))
+		if channel.ends_with(".show"):
+			if shows_parts:
+				_show(channel.trim_suffix(".show"), value)
+			continue
+		var weight: float = smoothstep(0.0, 1.0, faded) * (legs_free if channel in lower else 1.0)
+		var node: Node = get_node(channels[channel][0])
+		var property: StringName = channels[channel][1]
+		node.set(property, lerp(node.get(property), value, weight))
 
 
 func _show(part: String, amount: float) -> void:

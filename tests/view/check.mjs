@@ -337,10 +337,11 @@ const checks = {
 		const before = await paint();
 		await page.mouse.move(...await middle(page, '#switch'));
 		const moving = await frames(200);
-		await heard(played, ['hover'], 'a mouse wakes it', moving > 0);
+		expect(moving > 0, 'a mouse wakes it', moving);
+		await page.mouse.move(5, 5);
 		await wait(1000);
 		const [after, again] = [await frames(), await paint()];
-		expect(after === 0 && same(before, again), 'after its clip it is as before, and still', [after, before, again]);
+		expect(after === 0 && same(before, again), 'after the mouse has left it is as before, and still', [after, before, again]);
 		for (const [what, order] of [['size', () => { document.querySelector('#switch bonekit-view').character.size *= 1; }], ['faceTowards', () => { document.querySelector('#switch bonekit-view').character.faceTowards(-1); }], ['hitStop', () => { document.querySelector('#switch bonekit-view').character.hitStop(); }], ['place', () => { document.querySelector('#switch bonekit-view').character.place(0, 0); }]]) {
 			const woken = await page.evaluate(`(async () => { const n = frames; (${order})(); await new Promise((done) => setTimeout(done, 100)); return frames - n; })()`);
 			await wait(500);
@@ -434,53 +435,212 @@ const checks = {
 		await close();
 	},
 
-	// The switch that the guide prints: two files, and a page that changes them where both look the same.
+	// What lasts, read from where the squares of tests/view/states.mjs are painted.
+	async states() {
+		const { page, close } = await open({}, 'states.html');
+		await page.evaluate(() => {
+			window.names = ['hover', 'focus', 'press', 'on', 'busy', 'disabled', 'listening'];
+			// The states that are seen whole. One that is on its way comes with a question mark.
+			window.seen = (what) => {
+				const at = document.querySelector(what), view = at.localName === 'bonekit-view' ? at : at.querySelector('bonekit-view');
+				const canvas = view.shadowRoot.querySelector('canvas'), paper = canvas.getContext('2d');
+				const box = view.getBoundingClientRect(), on = canvas.getBoundingClientRect(), k = canvas.width / on.width;
+				const ink = (x, y) => paper.getImageData(Math.round((box.x + x - on.x) * k), Math.round((box.y + y - on.y) * k), 1, 1).data[3] > 127;
+				return names.flatMap((name, i) => {
+					const [up, low] = [ink(20 * i + 10, 4), ink(20 * i + 10, 56)];
+					return low ? [name] : up ? [] : [`${name}?`];
+				}).join(' ');
+			};
+		});
+		const seen = (what) => page.evaluate((what) => window.seen(what), what);
+		// After the fade, and one that is late gets its time on a slow computer.
+		const shows = async (what, wanted, says, before) => {
+			await before?.();
+			await page.waitForFunction(([what, wanted]) => window.seen(what) === wanted, [what, wanted], { timeout: 4000 }).catch(() => {});
+			await wait(150);
+			const now = await seen(what);
+			expect(now === wanted, `${says}: ${wanted || 'nothing'} is seen`, now);
+		};
+		const away = () => page.mouse.move(5, 5);
+		const over = async (what) => page.mouse.move(...await middle(page, `${what} bonekit-view`));
+		const change = (body) => () => page.evaluate(body);
+
+		await shows('#b', '', 'at the beginning');
+		await shows('#b', 'hover', 'a mouse is over it', () => over('#b'));
+		await wait(700);
+		await shows('#b', 'hover', 'and stays there');
+		await shows('#b', 'hover press', 'pressed', () => page.mouse.down());
+		await shows('#b', 'hover', 'let go, the hover is still there', () => page.mouse.up());
+		await wait(500);
+		const quiet = await page.evaluate(async () => { const n = frames; await new Promise((done) => setTimeout(done, 500)); return frames - n; });
+		expect(quiet === 0, 'states that hold ask for no frame', quiet);
+		await page.mouse.down();
+		await shows('#b', '', 'leaving while pressed ends both', away);
+		await page.mouse.up();
+
+		await shows('#b', 'on', 'the page says aria-pressed', change(() => document.querySelector('#b').setAttribute('aria-pressed', 'true')));
+		await shows('#b', 'on busy', 'and aria-busy', change(() => document.querySelector('#b').setAttribute('aria-busy', 'true')));
+		await shows('#b', 'busy', 'aria-pressed goes', change(() => document.querySelector('#b').setAttribute('aria-pressed', 'false')));
+		await shows('#b', '', 'aria-busy goes', change(() => document.querySelector('#b').removeAttribute('aria-busy')));
+		await shows('#b', 'on', 'aria-checked', change(() => document.querySelector('#b').setAttribute('aria-checked', 'true')));
+		await shows('#b', '', 'aria-checked goes', change(() => document.querySelector('#b').removeAttribute('aria-checked')));
+		await over('#b');
+		await shows('#b', 'disabled', 'disabled under the mouse', change(() => { document.querySelector('#b').disabled = true; }));
+		await shows('#b', 'hover', 'and usable again there', change(() => { document.querySelector('#b').disabled = false; }));
+		await shows('#b', 'disabled', 'aria-disabled', change(() => document.querySelector('#b').setAttribute('aria-disabled', 'true')));
+		await away();
+		await shows('#b', '', 'usable again after the mouse has left', change(() => document.querySelector('#b').removeAttribute('aria-disabled')));
+
+		await page.evaluate(() => document.activeElement.blur());
+		const tab = name === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+		await page.evaluate(() => { document.querySelector('#b').tabIndex = 0; getSelection().removeAllRanges(); });
+		await page.evaluate(() => { const first = document.createElement('button'); first.id = 'first'; document.body.prepend(first); first.focus(); });
+		await shows('#b', 'focus', 'Tab leads there', () => page.keyboard.press(tab));
+		await shows('#b', 'focus press', 'the space key holds it down', () => page.keyboard.down('Space'));
+		await shows('#b', 'focus', 'and lets go', () => page.keyboard.up('Space'));
+		await shows('#b', 'focus', 'Enter leaves nothing behind', () => page.keyboard.press('Enter'));
+		await shows('#b', '', 'Tab leads on', () => page.keyboard.press(tab));
+
+		// A checkbox whose label holds the picture.
+		await page.evaluate(() => { document.querySelector('#first').remove(); window.toggled = 0; document.querySelector('#c').addEventListener('change', () => window.toggled++); });
+		await page.evaluate(() => document.activeElement.blur());
+		await shows('#l', 'hover', 'over a label', () => over('#l'));
+		await shows('#l', 'hover on', 'clicked, its checkbox is on', async () => { await page.mouse.down(); await page.mouse.up(); });
+		await away();
+		await shows('#l', 'on', 'and stays on');
+		await shows('#l', '', 'the form is put back', () => page.click('[type=reset]'));
+		await shows('#l', 'on', 'a script checks it and says so', change(() => { const c = document.querySelector('#c'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); }));
+		await shows('#l', 'on disabled', 'its fieldset is disabled', change(() => { document.querySelector('fieldset').disabled = true; }));
+		await page.evaluate(() => { document.querySelector('fieldset').disabled = false; });
+		await shows('#r1', 'on', 'a radio button that is checked in the page');
+		await page.click('#r2 bonekit-view');
+		await away();
+		await shows('#r1', '', 'another one of its group takes over');
+		await shows('#r2', 'on', 'and that is on');
+		await page.focus('#a');
+		await page.evaluate(() => document.querySelector('#a').dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })));
+		await wait(300);
+		expect(!(await seen('#a')).includes('press'), 'the space key scrolls on a link and does not press it', await seen('#a'));
+
+		// What the page says.
+		const answers = await page.evaluate(() => { const v = document.querySelector('#v'); return [v.set('listening', true), v.set('nothing', true), v.set('hover', true)]; });
+		expect(same(answers, [true, false, true]), 'set says whether the file has the state', answers);
+		await shows('#v', 'hover listening', 'the page sets two');
+		await shows('#v', 'listening', 'and takes one back', change(() => document.querySelector('#v').set('hover', false)));
+		await shows('#v', 'listening', 'removed and put back', change(async () => {
+			const v = document.querySelector('#v'), at = v.parentNode;
+			v.remove();
+			await new Promise((done) => setTimeout(done, 100));
+			at.append(v);
+			await new Promise((done) => v.addEventListener('load', done, { once: true }));
+		}));
+		const early = await page.evaluate(async () => {
+			const add = async (name, prepare) => {
+				const [button, view] = [document.createElement('button'), document.createElement('bonekit-view')];
+				button.id = name;
+				view.className = 'all';
+				view.setAttribute('src', '/made/all.bonekit');
+				const said = prepare(button, view);
+				button.append(view);
+				document.body.append(button);
+				await new Promise((done) => view.addEventListener('load', done, { once: true }));
+				// The first picture, before any frame.
+				await new Promise((done) => { const look = () => (view.shadowRoot.querySelector('canvas').width ? done() : setTimeout(look, 0)); look(); });
+				return [said, window.seen(`#${name}`)];
+			};
+			return [await add('e1', (button, view) => view.set('listening', true)), await add('e2', (button) => { button.setAttribute('aria-checked', 'true'); })];
+		});
+		expect(same(early, [[false, 'listening'], [null, 'on']]), 'what is on before the file is there is whole in the first picture', early);
+		// Taken out of a button that a mouse holds down, and put into one where there is none.
+		await over('#b');
+		await page.mouse.down();
+		await wait(300);
+		await page.evaluate(() => document.querySelector('#e1').append(document.querySelector('#b bonekit-view')));
+		await wait(400);
+		const moved = await page.evaluate(() => { document.querySelector('#e1 bonekit-view').remove(); return seen('#e1'); });
+		await page.mouse.up();
+		expect(moved === '', 'in another button it forgets the mouse of the first', moved);
+
+		// Frames only for what goes on, and none of it with reduced motion.
+		await page.evaluate(() => { document.querySelector('#w').scrollIntoView(); });
+		await away();
+		const count = () => page.evaluate(async () => { await new Promise((done) => setTimeout(done, 400)); const n = frames; await new Promise((done) => setTimeout(done, 400)); return frames - n; });
+		const before = await count();
+		await page.evaluate(() => document.querySelector('#w').setAttribute('aria-busy', 'true'));
+		const during = await count();
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		const calm = await count();
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		const again = await count();
+		await page.evaluate(() => document.querySelector('#w').setAttribute('aria-busy', 'false'));
+		const after = await count();
+		expect(before === 0 && during > 5 && calm === 0 && again > 5 && after === 0, 'a state that goes on asks for frames only while it is on, and none with reduced motion', [before, during, calm, again, after]);
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await wait(200);
+		const steps = await page.evaluate(async () => {
+			const all = new Set();
+			document.querySelector('#v').set('listening', false);
+			// Frames that do not come together with the ticks.
+			const raf = requestAnimationFrame;
+			let n = 0;
+			window.requestAnimationFrame = (step) => raf((now) => step(now + 9 * (n++ % 2)));
+			for (const frames of [5, 6, 5, 6, 5, 6, 20]) {
+				document.querySelector('#v').set('busy', frames !== 6);
+				for (let i = 0; i < frames; i++) { await new Promise(requestAnimationFrame); all.add(window.seen('#v')); }
+			}
+			return [...all, window.seen('#v')];
+		});
+		expect(steps.at(-1) === 'busy' && steps.every((s) => !s.includes('?')), 'with reduced motion a state is seen without a way there', steps);
+		await close();
+	},
+
+	async fingers() {
+		const { page, close } = await open({ hasTouch: true }, 'states.html');
+		const on = () => page.evaluate(() => { const who = document.querySelector('#b bonekit-view').character; return who.kind.states.filter((_, i) => who.lasting(i)).join(' '); });
+		await page.evaluate(() => {
+			const { prototype } = document.querySelector('bonekit-view').character.constructor;
+			const { set } = prototype, held = new WeakMap();
+			prototype.set = function (state, yes = true) { const now = held.get(this) ?? held.set(this, new Set()).get(this); now[yes ? 'add' : 'delete'](state); (window.said ??= []).push([...now].join(' ')); return set.call(this, state, yes); };
+			prototype.lasting = function (i) { return held.get(this)?.has(this.kind.states[i]) ?? false; };
+		});
+		await page.touchscreen.tap(...await middle(page, '#b bonekit-view'));
+		await wait(200);
+		const said = await page.evaluate(() => [...new Set(window.said)]);
+		expect(said.includes('press') && !said.some((s) => s.includes('hover')) && await on() === '', 'a finger presses and is never over it', [said, await on()]);
+		await close();
+	},
+
+	// The switch that the guide prints: one file, and a page that changes nothing but aria-checked.
 	async light() {
-		const page = await browser.newPage({ viewport: { width: 400, height: 200 } });
+		const context = await browser.newContext({ viewport: { width: 400, height: 200 } });
+		const page = await context.newPage();
 		page.on('pageerror', (e) => expect(false, 'no script of the switch fails', e.message));
 		await page.goto(`${server.address}made/light.html`);
 		await page.waitForFunction(() => document.querySelector('bonekit-view').character);
-		await page.focus('#light');
-		// How far two pictures of the page are from each other, in parts of 1000 of all their pixels.
-		const shot = async () => (await page.locator('#light').screenshot()).toString('base64');
-		const apart = (a, b) => page.evaluate(async (two) => {
-			const [one, other] = await Promise.all(two.map(async (data) => {
-				const image = new Image();
-				image.src = `data:image/png;base64,${data}`;
-				await image.decode();
-				const paper = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d');
-				paper.drawImage(image, 0, 0);
-				return paper.getImageData(0, 0, image.width, image.height).data;
-			}));
-			let off = 0;
-			for (let i = 0; i < one.length; i += 4) if ([0, 1, 2].some((k) => Math.abs(one[i + k] - other[i + k]) > 60)) off++;
-			return off * 4000 / one.length;
-		}, [a, b]);
-		const pictures = [];
-		for (const [on, file] of [['true', 'light-on.bonekit'], ['false', 'light.bonekit']]) {
-			await page.keyboard.press('Space');
-			const checked = await page.getAttribute('#light', 'aria-checked');
-			// The page's own timer comes at 0.7 s.
-			await page.evaluate(() => { document.querySelector('bonekit-view').setAttribute = () => {}; });
-			await wait(1000 * 0.68);
-			const end = await page.evaluate(() => document.querySelector('bonekit-view').character.state);
-			pictures.push(await shot());
-			await wait(100);
-			await page.evaluate((file) => {
-				const view = document.querySelector('bonekit-view');
-				delete view.setAttribute;
-				view.setAttribute('src', file);
-				return new Promise((done) => view.addEventListener('load', done, { once: true }));
-			}, file);
-			await wait(300);
-			const now = await shot();
-			const far = await apart(pictures.at(-1), now);
-			expect(checked === on && end === 'click' && far < 15, `the printed switch goes ${on === 'true' ? 'on' : 'off'}, and its files meet`, [checked, end, far]);
-			pictures.push(now);
+		await page.mouse.move(390, 190);
+		// Where the knob is, from 0 at the left to 112 at the right.
+		const knob = () => page.evaluate(() => {
+			const who = document.querySelector('bonekit-view').character;
+			// Its middle, 64 64 in the drawing, whose origin is at 120 128.
+			const [a, c, e] = who.drawn.subarray(5 + 11 * who.pieces + 8 * (who.kind.bones.indexOf('knob') + 1));
+			return a * (64 - 120) + c * (64 - 128) + e + 56;
+		});
+		const places = [];
+		for (const [on, how] of [['true', () => page.keyboard.press('Space')], ['false', () => page.keyboard.press('Enter')], ['true', () => page.click('#light')], ['false', () => page.click('#light')]]) {
+			await page.focus('#light');
+			await how();
+			await wait(900);
+			places.push([await page.getAttribute('#light', 'aria-checked') === on, Math.round(await knob())]);
+			await page.screenshot({ path: join(pictures, `${name}-light-${on === 'true' ? 'on' : 'off'}.png`) });
 		}
-		const between = await apart(pictures[1], pictures[3]);
-		expect(between > 100, 'on looks otherwise than off', between);
-		await page.close();
+		expect(same(places, [[true, 112], [true, 0], [true, 112], [true, 0]]), 'the printed switch goes on and off with keys and mouse, and stays there', places);
+		// Twice within the way there: it turns round where it is.
+		await page.evaluate(() => { const b = document.querySelector('#light'); b.click(); setTimeout(() => b.click(), 150); });
+		await wait(170);
+		const half = await knob();
+		await wait(900);
+		expect(half > 5 && half < 107 && Math.abs(await knob()) < 0.5, 'pressed again on the way it turns round', [half, await knob()]);
+		await context.close();
 	},
 
 	// The page that the guide prints.

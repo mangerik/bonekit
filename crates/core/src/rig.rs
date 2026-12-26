@@ -72,6 +72,27 @@ const FROM_THE_BOX: [&str; 6] = [
     "gravity",
 ];
 const NOT_IN_UI: [&str; 2] = ["legs", "facing_left"];
+/// Seconds until a state is seen whole when its file does not say it.
+const FADE: f64 = 0.15;
+/// The states that <bonekit-view> switches by itself.
+pub const BY_ITSELF: [&str; 6] = ["hover", "focus", "press", "on", "busy", "disabled"];
+/// What else people call them.
+const CALLED: [(&str, &str); 14] = [
+    ("hovered", "hover"),
+    ("over", "hover"),
+    ("focused", "focus"),
+    ("focus_visible", "focus"),
+    ("pressed", "press"),
+    ("active", "press"),
+    ("down", "press"),
+    ("checked", "on"),
+    ("selected", "on"),
+    ("toggled", "on"),
+    ("off", "on"),
+    ("loading", "busy"),
+    ("inactive", "disabled"),
+    ("enabled", "disabled"),
+];
 /// What a drawn thing gets on a screen when its file does not say it: a switch 200 wide, twice as sharp.
 const PIXELS: f64 = 400.0;
 
@@ -448,6 +469,8 @@ pub struct Built {
     /// Walk and run, with their speeds. A mascot has none.
     pub gaits: Option<[(Gait, f64); 2]>,
     pub clips: Vec<(clips::Clip, Option<Action>)>,
+    /// What holds for as long as something is true, in the order of the file, each with the seconds of its fade.
+    pub states: Vec<(clips::Clip, f64)>,
     pub lower: Vec<String>,
     pub sides: Sides,
     /// What each clip does without the character file saying so: clip, channel, and how the file would write it.
@@ -479,12 +502,17 @@ fn sections<'a>(table: &DeTable<'a>, source: Source<'a>, log: &mut Log) -> Secti
             log.add(entry.at, text);
             continue;
         };
-        // [clip.wave] is a table in a table.
-        if name == "clip" {
+        // [clip.wave] and [state.hover] are tables in a table.
+        let what = match &name[..] {
+            "clip" => Some("own clips"),
+            "state" => Some("states"),
+            _ => None,
+        };
+        if let Some(what) = what {
             for (own, entry) in inner {
                 match entry.table() {
-                    Some(t) => out.push((format!("clip.{own}"), t)),
-                    None => log.add(entry.at, "own clips are written as [clip.name]"),
+                    Some(t) => out.push((format!("{name}.{own}"), t)),
+                    None => log.add(entry.at, format!("{what} are written as [{name}.name]")),
                 }
             }
         } else {
@@ -700,10 +728,23 @@ fn check_section_names(data: &Sections, made: Made, source: Source, log: &mut Lo
             log.add(at, format!("[{name}]: a {word} has no such section"));
             continue;
         }
-        if let Some(own) = name.strip_prefix("clip.") {
-            let word = own.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-                && !own.starts_with(|c: char| c.is_ascii_digit());
-            if !word || own.is_empty() || clips::is_reserved(own) {
+        let is_word = |own: &str| {
+            own.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                && !own.starts_with(|c: char| c.is_ascii_digit())
+                && !own.is_empty()
+        };
+        if let Some(own) = clips::state(name) {
+            if made == Made::Game {
+                let text = format!(
+                    "[{name}]: a {word} has no states yet. They are for kind = \"mascot\" and kind = \"ui\""
+                );
+                log.add(at, text);
+            } else if !is_word(own) {
+                let text = format!("[{name}]: \"{own}\" cannot be the name of a state");
+                log.add(at, text);
+            }
+        } else if let Some(own) = name.strip_prefix("clip.") {
+            if !is_word(own) || clips::is_reserved(own) {
                 log.add(
                     at,
                     format!("[{name}]: \"{own}\" cannot be the name of an own clip"),
@@ -1371,7 +1412,8 @@ fn assemble<'a>(
     let names = LOCOMOTION.iter().chain(&ACTIONS).chain(held).copied();
     let names = names.chain(strikes.iter().map(|s| s.1));
     let names = names.filter(|name| made == Made::Game || *name == "idle");
-    for clip in names.chain(own.map(|(n, _)| &n[..])) {
+    let states = data.iter().filter(|(n, _)| clips::state(n).is_some());
+    for clip in names.chain(own.chain(states).map(|(n, _)| &n[..])) {
         let mine = find(data, clip);
         let theirs = find(preset, clip);
         if ACTIONS.contains(&clip) && mine.is_none_or(|m| m.is_empty()) && theirs.is_none() {
@@ -1434,8 +1476,29 @@ fn assemble<'a>(
         chains: &chain_bones,
         ui,
     };
-    let mut clips = vec![];
+    let mut states = vec![];
     for (clip, motions) in &merged {
+        if clips::state(clip).is_some() {
+            let length = number(clip, motions, "length", clips::usual_length(clip), log);
+            let fade = number(clip, motions, "fade", FADE, log);
+            let mine = said(data, clip, source);
+            if length == 0.0 {
+                log.add(mine, format!("[{clip}] length must be a number above 0"));
+            }
+            if let Some((entry, _)) = written(motions, "loop")
+                && read::<bool>(entry).is_none()
+            {
+                log.add(
+                    entry.at,
+                    format!("[{clip}] loop must be true or false. Without it a state repeats"),
+                );
+            }
+            let built = clips::build(clip, length, None, motions, mine, &rig, log);
+            states.push((built, fade));
+        }
+    }
+    let mut clips = vec![];
+    for (clip, motions) in merged.iter().filter(|m| clips::state(&m.0).is_none()) {
         let steps = GAITS.iter().position(|g| g == clip).map(|i| &gaits[i]);
         let length = match steps {
             Some(Some(g)) => g.cycle * g.loops,
@@ -1461,15 +1524,18 @@ fn assemble<'a>(
     }
     // Only parts that something really switches stay in the file.
     let switched = |i: usize| {
-        let tracks = |(clip, _): &(clips::Clip, _)| clip.tracks.iter().any(|t| t.channel == i);
+        let all = clips.iter().map(|c| &c.0);
+        let mut all = all.chain(states.iter().map(|s| &s.0));
         let sided = c.sides.parts.iter().any(|(a, _)| *a == channels[i].target);
         channels[i].kind != Kind::Part
             || channels[i].rest[0] < 0.5
             || sided
-            || clips.iter().any(tracks)
+            || all.any(|clip| clip.tracks.iter().any(|t| t.channel == i))
     };
     let kept: Vec<bool> = (0..channels.len()).map(switched).collect();
-    for track in clips.iter_mut().flat_map(|(clip, _)| &mut clip.tracks) {
+    let all = clips.iter_mut().map(|c| &mut c.0);
+    let all = all.chain(states.iter_mut().map(|s| &mut s.0));
+    for track in all.flat_map(|clip| &mut clip.tracks) {
         track.channel = kept[..track.channel].iter().filter(|k| **k).count();
     }
     let mut keep = kept.iter();
@@ -1493,6 +1559,7 @@ fn assemble<'a>(
 
     let mut hints = hints(&c, data, &skins, source);
     hints.extend(never_hits(data, made));
+    hints.extend(never_seen(&states, data, source));
     let on_bones = |(name, p): &(String, PartData)| PartOnBones {
         name: name.clone(),
         art: p.art.as_ref().unwrap_or(name).clone(),
@@ -1543,6 +1610,7 @@ fn assemble<'a>(
         channels,
         gaits,
         clips,
+        states,
         lower: c.body.lower,
         sides: c.sides,
         built_in,
@@ -2017,7 +2085,8 @@ fn never_hits(data: &Sections, made: Made) -> Vec<Problem> {
     let mut log = Log::default();
     for (clip, entries) in data {
         let own = clip.strip_prefix("clip.");
-        if own.is_none() && (!is_action(clip) || clip.starts_with("attack")) {
+        let state = clips::state(clip).is_some();
+        if own.is_none() && !state && (!is_action(clip) || clip.starts_with("attack")) {
             continue;
         }
         let settings = entries
@@ -2045,6 +2114,53 @@ fn never_hits(data: &Sections, made: Made) -> Vec<Problem> {
                 part: vec![],
             }),
         });
+    }
+    log.0
+}
+
+/// States that hold nothing, that another one covers whenever they are on, or whose name nobody switches.
+fn never_seen(states: &[(clips::Clip, f64)], data: &Sections, source: Source) -> Vec<Problem> {
+    let mut log = Log::default();
+    let place = |name: &str| states.iter().position(|(s, _)| s.name == name);
+    for (state, _) in states {
+        let name = &state.name[..];
+        let section = format!("state.{name}");
+        let mut at = said(data, &section, source);
+        if at.line().is_none() {
+            // Nothing stands in it, so only its heading can be found.
+            let found = source.text.find(&format!("[{section}]"));
+            at = found.map_or(at, |byte| source.at(byte));
+        }
+        if state.tracks.is_empty() {
+            let text = format!(
+                "[{section}]: nothing is in it, so nothing is seen of it. Say what it holds, for example \"head.pos\" = [0, -4]"
+            );
+            log.hint(at, "empty-state", &[], text);
+        }
+        if !BY_ITSELF.contains(&name) {
+            let near = match CALLED.iter().find(|c| c.0 == name) {
+                Some((_, known)) => format!("; there is \"{known}\""),
+                None => nearest(name, BY_ITSELF),
+            };
+            if !near.is_empty() {
+                let text = format!(
+                    "[{section}]: a button does not switch it by itself{near}. If this name is meant, the page says set(\"{name}\", true)"
+                );
+                log.hint(at, "unknown-state", &[], text);
+            }
+        }
+    }
+    // Whoever presses with a mouse is over it as well.
+    if let Some((press, hover)) = place("press").zip(place("hover"))
+        && press < hover
+    {
+        let [press, hover] = [press, hover].map(|i| &states[i].0.tracks);
+        let covers = |t: &clips::Track| hover.iter().any(|h| h.channel == t.channel);
+        if !press.is_empty() && press.iter().all(covers) {
+            let text = "[state.press]: with a mouse it is never seen, because [state.hover] is written later, moves the same and holds meanwhile. Write [state.press] after it";
+            let at = said(data, "state.press", source);
+            log.hint(at, "covered-state", &[], text.into());
+        }
     }
     log.0
 }

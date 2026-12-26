@@ -48,6 +48,7 @@ Game boleh memberi perintah apa pun di antara dua tick, dan juga saat ia sedang 
 | `face d` | Menghadap kiri bila `d` di bawah 0, kanan bila di atas | |
 | `touch target x` | Dunia menemukan `target`, yang tengahnya di `x`, di dalam area pukulan | |
 | `place x y` | Dunia memindahkan karakter ke tempat lain | |
+| `set nama`, `set nama off` | Mengaktifkan atau mematikan sebuah [keadaan yang bertahan](#keadaan-yang-bertahan) dari file | Tidak, bila file tidak punya nama itu |
 
 Perintah untuk klip yang tidak ada di file tidak melakukan apa-apa dan menjawab tidak. File lama tidak punya `block` dan `stun`.
 
@@ -59,7 +60,7 @@ Runtime tidak mengenal dinding dan lantai. Di setiap tick ia mengatakan seberapa
 
 File yang `kind`-nya `mascot` berisi karakter yang berdiri di suatu tempat dan memainkan klip. Nomor versi formatnya 2. Ia tidak punya angka untuk berjalan dan melompat, tidak punya gerak dasar selain `idle`, dan klip sekali jalannya hanya miliknya sendiri. Halaman ini berlaku untuknya, dengan perbedaan berikut:
 
-- Perintah `move`, `jump`, `attack`, `block`, `stun`, `hurt`, `defeat`, dan `revive` tidak melakukan apa-apa, dan yang punya jawaban menjawab tidak. `play`, `face`, `hit_stop`, `place`, `size`, dan `reduced_motion` bekerja seperti pada semua karakter.
+- Perintah `move`, `jump`, `attack`, `block`, `stun`, `hurt`, `defeat`, dan `revive` tidak melakukan apa-apa, dan yang punya jawaban menjawab tidak. `play`, `face`, `hit_stop`, `place`, `size`, dan `reduced_motion` bekerja seperti pada semua karakter, dan `set` hanya di sini.
 - Ia tidak meminta apa pun dari dunia. Sejak tick pertama ia dianggap berdiri, di tempat game meletakkannya, juga di udara. Bagian "Bergerak" dan "Langkah" tidak terjadi, dan bayangannya berada di kakinya.
 - Ia selalu bisa bertindak. State-nya `idle` atau nama klip yang sedang berjalan, dan satu-satunya sinyalnya `clip_finished`.
 
@@ -67,7 +68,7 @@ Bila game memindahkannya, rantai dan telapaknya menyusul seperti pada karakter y
 
 Benda bergambar untuk halaman web, `kind = "ui"` di `character.toml`, adalah maskot di dalam filenya. Selain itu ia punya `box`, yang dipaskan halaman ke elemennya, dan tidak punya bayangan untuk digambar. Baru, dan masih bisa berubah.
 
-**Ia beristirahat** bila tidak ada tick yang mengubah yang terlihat sampai ada perintah: tidak ada klip yang berjalan dan tidak ada efek yang tampil, tidak ada sinyal yang menunggu, tidak ada hit stop, ia menghadap ke arah yang seharusnya, `reduced_motion` tidak diganti di tick terakhir, setiap jalur di `idle` yang dimainkannya hanya punya satu nilai, dan rantai serta telapaknya sudah berhenti. Pemutar lalu boleh menghentikan tick dan gambarnya. `<bonekit-view>` melakukannya sesudah dua tick istirahat, dan berjalan lagi pada perintah berikutnya.
+**Ia beristirahat** bila tidak ada tick yang mengubah yang terlihat sampai ada perintah: tidak ada klip yang berjalan dan tidak ada efek yang tampil, tidak ada sinyal yang menunggu, tidak ada hit stop, ia menghadap ke arah yang seharusnya, `reduced_motion` tidak diganti di tick terakhir, setiap jalur di `idle` yang dimainkannya hanya punya satu nilai, tidak ada [keadaan yang bertahan](#keadaan-yang-bertahan) yang bergerak, dan rantai serta telapaknya sudah berhenti. Pemutar lalu boleh menghentikan tick dan gambarnya. `<bonekit-view>` melakukannya sesudah dua tick istirahat, dan berjalan lagi pada perintah berikutnya.
 
 ## Satu tick
 
@@ -79,7 +80,7 @@ Dengan urutan ini:
 4. Waktu pusing berkurang. Di 0 atau kurang: `stun_finished`.
 5. [Kecepatan yang diinginkan](#bergerak).
 6. Jawaban dunia.
-7. [Langkah](#langkah), arah hadap, [klip sekali jalan](#klip-sekali-jalan), keadaan yang ditahan, [efek](#efek).
+7. [Langkah](#langkah), arah hadap, [klip sekali jalan](#klip-sekali-jalan), block dan stun, [keadaan yang bertahan](#keadaan-yang-bertahan), [efek](#efek).
 8. [Sinyal](#sinyal) tick ini.
 9. [Pose](#pose), lalu terakhir pilihan [gerak dasar berikutnya](#perpindahan-gerak-dasar).
 
@@ -203,6 +204,38 @@ Pukulan berikutnya mulai di tick pertama saat area pukulan yang ini sudah pernah
 
 Di tanah `defeat` memulai `defeated`. Di udara ia memulai `hurt`, yang lalu berlangsung sampai ke tanah dan tidak mengirim sinyalnya sendiri. `revive` memulai `get_up`, juga di udara. Saat itu selesai, karakter bisa bertindak lagi.
 
+## Keadaan yang bertahan
+
+Baru, dan masih bisa berubah. Keadaan seperti ini bertahan selama sesuatu benar: mouse ada di atas tombol, sakelar menyala, maskot mendengarkan. Hanya file [maskot](#maskot) atau benda bergambar yang bisa memilikinya, di `states`, dan nomor versi formatnya lalu 3. Masing-masing punya nama, `fade` dalam detik, `length`, apakah ia berulang (`loop`), dan track seperti klip.
+
+**Aktif dan mati.** Setiap keadaan aktif atau mati sendiri-sendiri, dan berapa pun boleh aktif sekaligus. Perintah `set` mengubah satu di antaranya, kapan saja, juga saat sebuah klip berjalan atau hit stop menahan. Mengaktifkan yang sudah aktif tidak mengubah apa pun. Nama yang tidak ada di file tidak melakukan apa-apa dan jawabannya tidak. Keadaan bukan klip sekali jalan: tidak ada yang memotongnya, ia tidak memotong apa pun, ia tidak mengirim sinyal, dan yang dikatakan [State](#state) tidak berubah.
+
+**Di setiap tick,** untuk setiap keadaan:
+
+- Bila ia aktif atau bobotnya di atas 0, waktunya bertambah `dt`.
+- Bobotnya menuju 1 selama ia aktif dan menuju 0 selama ia mati, sejauh `dt / fade`, dengan `fade` paling sedikit 0,001.
+- Bila ia mati dan bobotnya 0, waktunya kembali 0. Jadi lain kali ia mulai dari awal.
+
+Keadaan yang berakhir di tengah peralihannya kembali dari tempatnya saat itu, selama waktu yang sudah dipakainya datang. Yang diaktifkan lagi selagi memudar naik dari tempatnya saat itu, dan waktunya berjalan terus. Waktunya juga tetap berjalan selama memudar.
+
+**Di awal** tidak ada asal untuk beralih. Keadaan yang aktif di tick pertama yang tidak ditahan hit stop langsung berbobot 1 di tick itu. Jadi sakelar yang sudah menyala saat halaman dibuka tidak berguling dulu.
+
+**Yang ditampilkannya.** Keadaan dengan `loop` mulai lagi saat mencapai panjangnya. Yang lain bertahan di nilai terakhirnya sejak saat itu, selama ia aktif.
+
+**Urutannya.** Yang lebih tinggi menutupi yang di bawahnya, saluran demi saluran:
+
+1. gerak dasar, untuk maskot `idle`
+2. keadaan, menurut urutan di file: yang ditulis belakangan lebih tinggi. Urutan mengaktifkannya tidak berpengaruh
+3. klip sekali jalan, dari yang paling lama ke yang terbaru
+
+Setiap keadaan menggerakkan saluran yang punya track menuju nilainya, sebesar `smooth(0, 1, bobot)`. Saluran tanpa track di dalamnya tetap seperti yang dibuat lapisan di bawahnya. Jadi dua keadaan yang menggerakkan hal berbeda sama-sama terlihat utuh, dan dari dua yang menggerakkan hal yang sama, yang belakangan menang sejauh ia sudah tampil. Klip sekali jalan berlaku begitu juga di atas semuanya, dan sesudahnya keadaan terlihat lagi seperti adanya saat itu.
+
+**Bagian tubuh.** Track untuk sebuah bagian menampilkan atau menyembunyikannya selama bobot keadaannya di atas 0,5, di kedua arah peralihan.
+
+**Gerak minimal.** Keadaan tetap terlihat, tetapi tidak ada yang bergerak di perjalanannya: bobotnya 1 atau 0 di tick berikutnya. Setiap track memegang satu nilai: rata-rata bila keadaannya punya `loop`, seperti [di bawah](#gerak-minimal), dan selain itu nilai terakhirnya. Ini berlaku sejak tick saat `reduced_motion` diganti.
+
+**Ia bergerak** selama bobotnya belum 1 atau 0, dan selama bobotnya di atas 0 dan ada tracknya yang punya lebih dari satu nilai, kecuali ia tidak punya `loop` dan sudah mencapai panjangnya. Selain itu tidak ada yang perlu digambar untuknya.
+
 ## Sinyal
 
 | Sinyal | Kapan |
@@ -229,11 +262,12 @@ Pose dibuat sesudah sinyal, dengan urutan ini:
 
 1. [Gerak dasar](#gerak-dasar) memberi nilai ke setiap saluran.
 2. [Langkah](#langkah) menggerakkan telapak.
-3. Klip sekali jalan diletakkan di atasnya.
-4. Saat menghadap kiri, [kedua sisi bertukar](#menghadap-kiri).
-5. [Rantai](#rantai) berayun.
-6. [Telapak menapak](#telapak-yang-menapak) dan kaki menekuk.
-7. [Wajah](#wajah) mengikuti.
+3. [Keadaan yang bertahan](#keadaan-yang-bertahan) diletakkan di atasnya.
+4. Klip sekali jalan diletakkan di atas itu.
+5. Saat menghadap kiri, [kedua sisi bertukar](#menghadap-kiri).
+6. [Rantai](#rantai) berayun.
+7. [Telapak menapak](#telapak-yang-menapak) dan kaki menekuk.
+8. [Wajah](#wajah) mengikuti.
 
 `format.md` menjelaskan nilai sebuah track di suatu waktu. Klip berulang mulai lagi saat mencapai panjangnya; yang lain bertahan di nilai terakhirnya.
 
@@ -275,7 +309,7 @@ Dari yang paling lama ke yang terbaru, masing-masing menggerakkan saluran yang p
 
 Saluran di `lower` mengikuti lebih lemah: sebesar bagian tanah kali satu dikurangi bagian langkah. Jadi langkah memegang kaki selama berjalan, dan lompatan memegangnya di udara. Klip dengan `air` sebaliknya: sebesar satu dikurangi bagian tanah.
 
-**Bagian tubuh.** Sebuah bagian tampil menurut nilai `rest`-nya, kecuali klip sekali jalan punya track untuknya: di atas 0,5 ia tampil. Klip sekali jalan yang sudah diakhiri masih berlaku untuk bagian tubuh selama bobotnya di atas 0,5.
+**Bagian tubuh.** Sebuah bagian tampil menurut nilai `rest`-nya dan [keadaan yang bertahan](#keadaan-yang-bertahan), kecuali klip sekali jalan punya track untuknya: di atas 0,5 ia tampil. Klip sekali jalan yang sudah diakhiri masih berlaku untuk bagian tubuh selama bobotnya di atas 0,5.
 
 ### Menghadap kiri
 
@@ -386,7 +420,7 @@ Saklarnya tidak mengubah kecepatan, waktu, dan sinyal apa pun. Yang berubah hany
 | Tempat batang tubuh, tulang pertama yang menempel pada akar | `walk`, `run` | Rata-rata klip |
 | Sama | `land` | 0,4 jarak dari nilai terakhirnya ke setiap kunci, dan tidak pernah lebih tinggi dari nilai terakhir |
 
-Baris pertama yang cocok berlaku. Rata-rata adalah rerata 24 nilai, di detik `n panjang / 24`. Gerak dasar memakai klip baru satu tick sesudah saklar diganti. Klip sekali jalan yang sedang berjalan tetap memakai klip saat ia mulai.
+Baris pertama yang cocok berlaku. [Keadaan yang bertahan](#keadaan-yang-bertahan) punya aturannya sendiri. Rata-rata adalah rerata 24 nilai, di detik `n panjang / 24`. Gerak dasar memakai klip baru satu tick sesudah saklar diganti. Klip sekali jalan yang sedang berjalan tetap memakai klip saat ia mulai.
 
 ## Keluaran
 
@@ -425,7 +459,7 @@ Hal-hal yang dilakukan addon karena cara kerja Godot.
 
 ## Data uji
 
-`tests/runtime/` berisi satu file teks untuk setiap karakter contoh: apa yang diperintahkan game, apa jawaban dunia, dan apa hasil addon. Kirana, Gupala, dan Raka berkaki dua, Oren berkaki empat. Jalak dan Naga punya tubuh sendiri, `body = "own"`; Naga tidak punya kaki sama sekali. Kirana punya rangkaian tiga pukulan dan `facing_left`. Kirana dan Naga juga melewati seluruh [tangga](#tangga), setiap state terhadap setiap perintah. `_mascot.txt` adalah [maskot](#maskot) dari templat, `characters/_mascot`, dan `_switch.txt` serta `_loader.txt` adalah kedua benda bergambar; ketiganya dibangun sendiri oleh skripnya.
+`tests/runtime/` berisi satu file teks untuk setiap karakter contoh: apa yang diperintahkan game, apa jawaban dunia, dan apa hasil addon. Kirana, Gupala, dan Raka berkaki dua, Oren berkaki empat. Jalak dan Naga punya tubuh sendiri, `body = "own"`; Naga tidak punya kaki sama sekali. Kirana punya rangkaian tiga pukulan dan `facing_left`. Kirana dan Naga juga melewati seluruh [tangga](#tangga), setiap state terhadap setiap perintah. `_mascot.txt` adalah [maskot](#maskot) dari templat, `characters/_mascot`, `_switch.txt` serta `_loader.txt` adalah kedua benda bergambar, dan `_states.txt` adalah maskot yang sama dengan [keadaan yang bertahan](#keadaan-yang-bertahan) dari `tests/states.toml`; semuanya dibangun sendiri oleh skripnya.
 
 ### Susunan
 
@@ -435,7 +469,7 @@ Baris yang diawali `#` adalah komentar. Angka punya paling banyak enam digit di 
 
 | Baris | Arti |
 |---|---|
-| `5 do hurt -300 0 : yes` | Sebuah [perintah](#perintah) sebelum tick 5, dengan jawabannya bila ada. Juga `size s`, dan `calm 1` atau `calm 0` untuk `reduced_motion` |
+| `5 do hurt -300 0 : yes` | Sebuah [perintah](#perintah) sebelum tick 5, dengan jawabannya bila ada. Juga `size s`, `calm 1` atau `calm 0` untuk `reduced_motion`, dan `set hover 1` atau `set hover 0` |
 | `5 world x y vx vy floor` | Jawaban dunia di tick 5. `floor` bernilai 1 atau 0. Untuk tick tanpa baris ini lihat di bawah |
 | `5 say hit a` | Sinyal di tick 5. Semuanya ada, berurutan. Yang dikirim perintah seketika berada sesudah perintahnya |
 | `5 answer hit_stop 0.07` | Perintah yang diberikan game saat diberi tahu sinyal di baris sebelumnya |

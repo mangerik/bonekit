@@ -281,6 +281,11 @@ func _character(path: String, label: String) -> void:
 	await physics_frame
 
 
+## Which parts can be seen, of those that a clip or a state shows and hides.
+func _shown() -> Array:
+	return who.shows.keys().filter(func(part): return who.get_node(who.shows[part].nodes[0]).visible)
+
+
 ## A mascot stands where it is put, plays its clips and goes back to its idle, and takes no order of a game.
 func _mascot(path: String, label: String) -> void:
 	var stage := Node2D.new()
@@ -293,8 +298,20 @@ func _mascot(path: String, label: String) -> void:
 	who.clip_finished.connect(func(c): said.append("clip_finished " + c))
 	var home := Vector2(40, -300)     # in the air, and there is no floor
 	who.position = home
+	var states := who.states.map(func(s): return s.name)
+	if "on" in states:     # before it enters the game, and by the word that a page uses
+		who.set("on", true)
 	stage.add_child(who)
 	await _wait(2.0)
+	if "on" in states:
+		var on := _shown()
+		who.set("on", false)
+		await _wait(1.0)
+		var off := _shown()
+		_expect(on != off and who.set_state(&"on", true) and not who.set_state(&"nothing", true), "%s: a state holds from before it entered the game until it is switched off" % label, "%s %s" % [on, off])
+		who.set_state(&"on", false)
+		await _wait(1.0)
+		_expect(_shown() == off, "%s: a state that ends leaves nothing behind" % label, str(_shown()))
 	_expect(who.state() == &"idle" and who.position == home and who.can_act() and said.is_empty(), "%s: stands idle where it was put, without a floor" % label, "%s %s %s" % [who.state(), who.position, said])
 	_expect(["Dust", "Trail", "HitArea"].all(func(n): return not who.has_node(n)) and who.get_node("Shape").disabled, "%s: has nothing that only a game needs" % label, str(who.get_children()))
 	var clips := who.own_clips()

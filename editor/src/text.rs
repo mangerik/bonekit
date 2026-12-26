@@ -20,6 +20,9 @@ pub const SETUP: [&str; 11] = [
     "facing_left",
 ];
 
+/// The sections that hold one table for each name: own clips, and states that last.
+pub const NAMED: [&str; 2] = ["clip", "state"];
+
 /// The file as its parts, each with its place in the text.
 pub struct Outline<'t>(Spanned<DeTable<'t>>);
 
@@ -38,12 +41,12 @@ impl<'t> Outline<'t> {
         section.map(|v| Entry(v).entries()).unwrap_or_default()
     }
 
-    /// The table of a clip: "attack", or "clip.wave" for an own one.
+    /// The table of a clip: "attack", "clip.wave" for an own one, or "state.on" for a state.
     fn table(&self, clip: &str) -> Option<Entry<'_>> {
         let top = self.0.get_ref();
-        match clip.strip_prefix("clip.") {
-            Some(own) => Entry(top.get("clip")?).get(own),
-            None => top.get(clip).map(Entry),
+        match clip.split_once('.') {
+            Some((kind, own)) if NAMED.contains(&kind) => Entry(top.get(kind)?).get(own),
+            _ => top.get(clip).map(Entry),
         }
     }
 
@@ -51,15 +54,15 @@ impl<'t> Outline<'t> {
         self.table(name).map(Entry::entries).unwrap_or_default()
     }
 
-    /// The sections of all clips: "attack", or "clip.wave" for an own one.
+    /// The sections of all clips and states: "attack", "clip.wave" for an own one, "state.on".
     pub fn clips(&self) -> Vec<String> {
         let mut out = vec![];
         for (name, value) in self.0.get_ref() {
             let name: &str = name.get_ref();
             match name {
-                "clip" => {
+                _ if NAMED.contains(&name) => {
                     let own = Entry(value).entries().into_iter();
-                    out.extend(own.map(|(own, _)| format!("clip.{own}")));
+                    out.extend(own.map(|(own, _)| format!("{name}.{own}")));
                 }
                 _ if SETUP.contains(&name) => {}
                 _ => out.push(name.into()),
@@ -81,13 +84,15 @@ impl<'t> Outline<'t> {
         named.collect()
     }
 
-    /// Where the last line of the last clip ends, or `otherwise` in a file without clips.
+    /// Where the last line of the last clip or state ends, or `otherwise` in a file without clips.
     pub fn end_of_clips(&self, otherwise: usize) -> usize {
         let mut ends = vec![];
         for (name, value) in self.0.get_ref() {
             let name: &str = name.get_ref();
             let tables = match name {
-                "clip" => Entry(value).entries().into_iter().map(|e| e.1).collect(),
+                _ if NAMED.contains(&name) => {
+                    Entry(value).entries().into_iter().map(|e| e.1).collect()
+                }
                 _ if SETUP.contains(&name) => vec![],
                 _ => vec![Entry(value)],
             };

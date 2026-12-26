@@ -1,4 +1,5 @@
-# A switch, drawn while it is off. It is still until a clip plays: hover, press and click by themselves in a button.
+# A switch, drawn while it is off. In a button of a page it follows that button by itself: whether it is on, whether a mouse
+# is over it, and whether it is held down. In between it is still.
 # Points are [x, y] in drawing.svg, y down. An angle above 0 turns clockwise as you look at the picture.
 
 [character]
@@ -24,24 +25,29 @@ awake = { on = "knob" }
 "lit.scale" = [0.001, 0.001]
 "petals.scale" = [0.001, 0.001]
 
-[clip.hover]
-length = 0.5
-"knob.pos" = [[0.0, [0, 0]], [0.18, [9, 0], 0.5], [0.5, [0, 0], -1.8]]
-knob = [[0.0, 0], [0.18, 14, 0.5], [0.5, 0, -1.8]]
+# What holds for as long as it is true, over [idle]. `fade` is how long the way there and back takes, in seconds. Where two of
+# them move the same, the later one is seen.
 
-[clip.press]
-length = 0.4
-"knob.scale" = [[0.0, [1, 1]], [0.08, [1.1, 0.88], 0.5], [0.4, [1, 1], -1.8]]
+# On: the knob rolls to the right, once round, and wakes up in the middle of the way.
+[state.on]
+fade = 0.42
+"knob.pos" = [112, 0]
+knob = 360
+"lit.scale" = [1, 1]
+"petals.scale" = [1, 1]
+"asleep.show" = 0
+"awake.show" = 1
 
-# Rolls to the right and wakes up. One file cannot stay on yet: the page changes to the file of the switch that is on in the
-# still part at the end, from 0.6 s. `bonekit guide ui` says how that one is made.
+[state.hover]
+"knob.scale" = [1.09, 1.09]
+
+[state.press]
+fade = 0.08
+"knob.scale" = [1.13, 0.87]
+
+# Once with every click, over the way there and over the way back: it grows long on the way and bumps against the end.
 [clip.click]
-length = 1.0
-fade_in = 0
-fade_out = 0
-"knob.pos" = [[0.0, [0, 0]], [0.08, [-5, 0], 0.5], [0.4, [119, 0], -1.8], [0.56, [112, 0], -1.8]]
-knob = [[0.0, 0], [0.08, -8, 0.5], [0.4, 372, -1.8], [0.56, 360, -1.8]]
-"lit.scale" = [[0.0, [0.001, 0.001]], [0.08, [0.001, 0.001]], [0.44, [1, 1], -1.8]]
-"petals.scale" = [[0.0, [0.001, 0.001]], [0.26, [0.001, 0.001]], [0.46, [1.18, 1.18], 0.5], [0.6, [1, 1], -1.8]]
-"asleep.show" = [[0.0, 1], [0.24, 1], [0.241, 0]]
-"awake.show" = [[0.0, 0], [0.24, 0], [0.241, 1]]
+length = 0.7
+fade_in = 0.06
+fade_out = 0.1
+"knob.scale" = [[0.0, [1.06, 0.94]], [0.2, [1.14, 0.88]], [0.4, [0.84, 1.13], 0.5], [0.54, [1.06, 0.95], -1.8], [0.7, [1, 1], -1.8]]

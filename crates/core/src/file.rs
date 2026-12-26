@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use serde::Serialize;
 
-use crate::clips::Kind;
+use crate::clips::{self, Kind};
 use crate::mesh::Mesh;
 use crate::rig::{Built, Made, Role, Skin, Step, lid_name, mask_name};
 use crate::svg::Point;
@@ -13,6 +13,9 @@ pub const MAGIC: &[u8; 8] = b"BONEKIT\0";
 pub const VERSION: u32 = 1;
 /// A mascot has no numbers for a game. Who reads only version 1 expects them, and has to refuse it.
 pub const MASCOT: u32 = 2;
+
+/// Who does not know states would leave a switch off that is on, and has to refuse it.
+pub const STATES: u32 = 3;
 
 /// Where numbers lie in the binary block: first byte and how many values.
 type Slice = [usize; 2];
@@ -54,6 +57,8 @@ struct Header<'b> {
     #[serde(skip_serializing_if = "Option::is_none")]
     facing_left: Option<FacingLeft<'b>>,
     clips: Vec<Clip<'b>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    states: Vec<State<'b>>,
 }
 
 #[derive(Serialize)]
@@ -243,6 +248,16 @@ struct Clip<'b> {
 }
 
 #[derive(Serialize)]
+struct State<'b> {
+    name: &'b str,
+    fade: f64,
+    length: f64,
+    #[serde(rename = "loop")]
+    looped: bool,
+    tracks: Vec<Track<'b>>,
+}
+
+#[derive(Serialize)]
 struct Action {
     fade_in: f64,
     fade_out: f64,
@@ -310,6 +325,21 @@ impl Block {
             self.bytes.extend((x as f32).to_le_bytes());
         }
         [start, (self.bytes.len() - start) / 4]
+    }
+
+    fn tracks<'b>(&mut self, clip: &clips::Clip, channels: &'b [clips::Channel]) -> Vec<Track<'b>> {
+        let track = |t: &clips::Track| {
+            let channel = &channels[t.channel];
+            let values = t.keys.iter().flat_map(|k| &k.value[..channel.size]);
+            Track {
+                channel: &channel.name,
+                curve: if t.smooth { "smooth" } else { "eased" },
+                times: self.floats(t.keys.iter().map(|k| k.time)),
+                values: self.floats(values.copied()),
+                easing: (!t.smooth).then(|| self.floats(t.keys.iter().map(|k| k.ease))),
+            }
+        };
+        clip.tracks.iter().map(track).collect()
     }
 
     fn weights(&mut self, values: &[f32]) -> Slice {
@@ -591,29 +621,30 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
                         [x, y, s.hit[2], s.hit[3]]
                     }),
                 }),
-                tracks: clip
-                    .tracks
-                    .iter()
-                    .map(|t| {
-                        let channel = &b.channels[t.channel];
-                        let values = t.keys.iter().flat_map(|k| &k.value[..channel.size]);
-                        Track {
-                            channel: &channel.name,
-                            curve: if t.smooth { "smooth" } else { "eased" },
-                            times: block.floats(t.keys.iter().map(|k| k.time)),
-                            values: block.floats(values.copied()),
-                            easing: (!t.smooth)
-                                .then(|| block.floats(t.keys.iter().map(|k| k.ease))),
-                        }
-                    })
-                    .collect(),
+                tracks: block.tracks(clip, &b.channels),
+            })
+            .collect(),
+        states: b
+            .states
+            .iter()
+            .map(|(state, fade)| State {
+                name: &state.name,
+                fade: *fade,
+                length: state.length,
+                looped: state.looped,
+                tracks: block.tracks(state, &b.channels),
             })
             .collect(),
     };
     let mut json = serde_json::to_vec(&header).expect("plain data");
     json.resize(json.len().next_multiple_of(4), b' ');
     let mut out = MAGIC.to_vec();
-    out.extend(if mascot { MASCOT } else { VERSION }.to_le_bytes());
+    let version = match mascot {
+        _ if !b.states.is_empty() => STATES,
+        true => MASCOT,
+        false => VERSION,
+    };
+    out.extend(version.to_le_bytes());
     out.extend((json.len() as u32).to_le_bytes());
     out.extend(json);
     out.extend(block.bytes);

@@ -3,8 +3,9 @@
 
 use std::fmt::Write;
 use std::path::Path;
+use std::sync::Arc;
 
-use bonekit_play::{Character, Frame, Layer, Picture, Pose, in_the_air, run};
+use bonekit_play::{Character, Frame, Layer, Picture, Pose, Track, in_the_air, run, run_state};
 use kurbo::Vec2;
 
 use crate::paint::{Canvas, View};
@@ -32,8 +33,9 @@ bonekit check, so there is no need to run that as well. Without -o only the word
   bonekit look hero --clip attack --moments 12 -o hit.png   one clip, closer in time
   bonekit look hero --clip idle --moments 1 --size 900 -o face.png
                                                             one moment large, to judge the face
+  bonekit look light --clip state.on -o on.png              a lasting state: how it comes, holds and goes again
 
-  --clip <name>[,<name>...]   these clips and not the whole sheet
+  --clip <name>[,<name>...]   these clips and not the whole sheet, and state.<name> for a lasting state
   --moments <number>          of each clip: 8 without it, at most 50; 1 shows the moment that tells most. Of several
                               clips 5 without it, and at most as many as fit into 1600 px
   --size <px>                 of each moment, 320 without it, from 100 to 1000
@@ -189,11 +191,17 @@ pub struct Seen {
 }
 
 /// `origin` is the point of the drawing under the character.
-pub fn look(c: &Character, origin: [f64; 2], order: &Order) -> Result<Seen, String> {
+pub fn look(c: &Arc<Character>, origin: [f64; 2], order: &Order) -> Result<Seen, String> {
     let mut shots = vec![];
     for name in &order.clips {
+        if let Some(state) = name.strip_prefix("state.").and_then(|s| c.state(s)) {
+            hold(c, state, order.moments, order.left, &mut shots);
+            continue;
+        }
         let clip = c.clip(name).ok_or_else(|| {
-            let names: Vec<_> = c.clips.iter().map(|c| &c.name[..]).collect();
+            let states = c.states.iter().map(|s| format!("state.{}", s.clip.name));
+            let names: Vec<_> = c.clips.iter().map(|c| c.name.clone()).collect();
+            let names: Vec<_> = names.into_iter().chain(states).collect();
             format!("there is no clip \"{name}\", only {}", names.join(", "))
         })?;
         let (n, one) = (order.moments, &c.clips[clip]);
@@ -227,6 +235,9 @@ pub fn look(c: &Character, origin: [f64; 2], order: &Order) -> Result<Seen, Stri
         }
         for clip in (0..c.clips.len()).filter(|_| !order.picture) {
             play(c, clip, &[telling(c, clip)], order.left, &mut shots);
+        }
+        for state in (0..c.states.len()).filter(|_| !order.picture) {
+            hold(c, state, 1, order.left, &mut shots);
         }
     }
     let figure = match order.clips.is_empty() && !order.left {
@@ -313,6 +324,47 @@ fn play(c: &Character, clip: usize, seconds: &[f64], left: bool, shots: &mut Vec
     });
 }
 
+/// A lasting state: how it comes over what stands there, holds, and goes again. A single moment shows it whole.
+fn hold(c: &Arc<Character>, state: usize, moments: usize, left: bool, shots: &mut Vec<Shot>) {
+    let one = &c.states[state];
+    // One that only holds something has nothing more to show once it is there.
+    let runs = match one.clip.tracks.iter().any(Track::moves) {
+        true => one.clip.length,
+        false => 0.0,
+    };
+    let (whole, off) = match one.clip.looped {
+        true => (one.fade + 0.4 * runs, one.fade + runs),
+        false => (one.fade.max(runs), one.fade.max(runs)),
+    };
+    let seconds: Vec<f64> = match moments {
+        1 => vec![whole],
+        n => (0..n)
+            .map(|i| (off + one.fade) * i as f64 / (n - 1) as f64)
+            .collect(),
+    };
+    run_state(c, state, &seconds, off, left, |second, pose| {
+        shots.push(Shot {
+            title: format!("state.{} {second:.2}", one.clip.name),
+            frame: c.frame(pose, None),
+            pose: pose.clone(),
+            effects: vec![],
+            air: false,
+        });
+    });
+}
+
+/// Who switches the states of a file.
+fn switched(c: &Character) -> Option<String> {
+    let names = c.states.iter().map(|s| &s.clip.name[..]);
+    let (own, set): (Vec<_>, Vec<_>) = names.partition(|n| bonekit_core::BY_ITSELF.contains(n));
+    let own = (!own.is_empty()).then(|| format!("a button follows by itself: {}", own.join(" ")));
+    let set = set.iter().map(|n| format!("set(\"{n}\", true)"));
+    let set: Vec<String> = set.collect();
+    let set = (!set.is_empty()).then(|| format!("the page or the game says: {}", set.join(" ")));
+    let both: Vec<String> = own.into_iter().chain(set).collect();
+    (!both.is_empty()).then(|| format!("states, {}", both.join("; ")))
+}
+
 /// The points of a frame that can be seen: not the outer side of soft rims, and of an eye only its mask.
 fn points(frame: &Frame) -> impl Iterator<Item = (usize, [f32; 2])> {
     let seen = frame
@@ -378,6 +430,9 @@ fn words(c: &Character, origin: [f64; 2], order: &Order, shots: &[Shot]) -> Stri
     };
     if !never.is_empty() {
         let _ = writeln!(out, "never in view: {}", names(&never));
+    }
+    if let Some(line) = switched(c) {
+        let _ = writeln!(out, "{line}");
     }
     for shot in shots {
         let _ = write!(out, "{}: ", shot.title);

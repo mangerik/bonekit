@@ -8,9 +8,9 @@ license: MIT OR Apache-2.0
 
 A character is a folder: `drawing.svg` holds its parts, `character.toml` its joints, order and movements. `bonekit check` finds mistakes and gives hints, `bonekit look` also paints it. Done: looked, no hint left, new characters have step 9's counts.
 
-**A mascot** for a page or brand only stands and plays clips: `bonekit new pip --mascot`, then `bonekit guide mascot` and, for steps 7 and 8, clips that suit it, not the turnip's.
+**A mascot** for a page or brand only stands and plays clips: `bonekit new pip --mascot`, then `bonekit guide mascot` and, for steps 7 and 8, clips that suit it, not the turnip's. What lasts: `[state.name]`.
 
-**A drawn switch, loader or icon**: `bonekit new light --switch` or `--loader`, few shapes, no counts. Read `bonekit guide ui`, then `bonekit guide button`. Make plain buttons with CSS.
+**A drawn switch, loader or icon**: `bonekit new light --switch` or `--loader`, few shapes, no counts. Read `bonekit guide ui`, then `bonekit guide button`. Plain buttons: CSS.
 
 **After a picture**: it decides the looks, not steps 1, 3 and 4, the five layers and the counts. Add nothing to it. Read `bonekit guide picture`, begin with `bonekit new pip --mascot --picture queen.png`.
 
@@ -18,7 +18,7 @@ A character is a folder: `drawing.svg` holds its parts, `character.toml` its joi
 
 ## The order of work
 
-1. **Decide who it is**, before any path: a silhouette recognised in black, two or three marks of its own, five main colours. The finish expected: `bonekit look examples -o examples.png`.
+1. **Decide who it is**, before any path: a silhouette recognised in black, two or three marks of its own, five main colours. The finish: `bonekit look examples -o examples.png`.
 2. **Begin**: `bonekit new hero` has two legs. For another body change `body`, bones and legs: `bonekit guide data`. Read `bonekit guide drawing`.
 3. **Block it in and save**: only silhouettes (`_s`) and joints. `bonekit look hero --joints -o hero.png`.
 4. **Finish the drawing**, two or three parts at a time, as below.
@@ -26,7 +26,7 @@ A character is a folder: `drawing.svg` holds its parts, `character.toml` its joi
 6. **What swings**: tail, ears, hair, cloth, as `[chains]`. Draw each straight, along its bones.
 7. **The movements.** All exist. Four on a sheet: `bonekit look hero --clip walk,run,crouch,land -o moves.png`. Change what does not fit, and make `[idle]` and `[walk]` its own. Read `bonekit guide movement`.
 8. **The attack, and a clip of its own**: wind up, strike, hold, return. `bonekit look hero --clip attack --moments 12 -o attack.png`.
-9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add where the eye goes first. Then the whole sheet, and the face: `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. In a game: `bonekit guide game`.
+9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add where the eye goes first. Then the sheet and the face: `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. In a game: `bonekit guide game`.
 
 Read a file again before writing and change single lines: a person may have it open.
 

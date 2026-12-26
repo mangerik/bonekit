@@ -18,14 +18,14 @@ use std::sync::Arc;
 use kurbo::{Affine, Vec2};
 use libm::{fabs, pow, sqrt};
 
-use crate::clip::{Clip, lerp};
+use crate::clip::{Clip, Track, lerp};
 use crate::dust::{Dust, Puff};
 use crate::file::Action;
 use crate::follow::{Follow, Moved};
 use crate::frame::{Frame, Picture, Piece, picture_at};
 use crate::movement::{Basic, Facts, Mix, Movement};
 use crate::player::towards;
-use crate::pose::{Character, Pose, smoothstep};
+use crate::pose::{Channel, Character, Pose, smoothstep};
 
 /// The part of a push that still moves a character who blocks.
 const BLOCKED_PUSH: f64 = 0.3;
@@ -96,6 +96,20 @@ struct Layer {
     held: bool,
 }
 
+/// A lasting state of `Character::states`.
+#[derive(Clone, Copy, Default)]
+struct Held {
+    on: bool,
+    time: f64,
+    weight: f64,
+}
+
+impl Held {
+    fn goal(&self) -> f64 {
+        f64::from(u8::from(self.on))
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Strike {
     Before,
@@ -152,6 +166,9 @@ pub struct Actor {
     trail: bool,
     movement: Movement,
     layers: Vec<Layer>,
+    states: Vec<Held>,
+    /// A tick has passed, so that a state has something to fade from.
+    begun: bool,
     strike: Strike,
     struck: Vec<u32>,
     next: Option<usize>,
@@ -220,6 +237,8 @@ impl Actor {
             trail: false,
             movement: Movement::new(c),
             layers: vec![],
+            states: vec![Held::default(); c.states.len()],
+            begun: false,
             strike: Strike::Before,
             struck: vec![],
             next: None,
@@ -345,6 +364,20 @@ impl Actor {
         }
         self.start(clip, false, false);
         true
+    }
+
+    /// Switches a lasting state on or off. False if the file has none of this name.
+    pub fn set(&mut self, state: &str, on: bool) -> bool {
+        let found = self.c.state(state);
+        if let Some(i) = found {
+            self.states[i].on = on;
+        }
+        found.is_some()
+    }
+
+    /// Whether a state is on, by its place in `Character::states`.
+    pub fn is_on(&self, state: usize) -> bool {
+        self.states[state].on
     }
 
     /// Holds everything still for a moment, to give a hit its weight.
@@ -675,6 +708,7 @@ impl Actor {
             && fast > walk;
         self.advance_layers(dt);
         self.hold_states();
+        self.advance_states(dt);
         self.show_effects(dt);
         self.due.extend(self.events.drain(..));
         self.fresh = true;
@@ -936,6 +970,37 @@ impl Actor {
         self.layers.retain(|l| l.weight > 0.0 || !l.leaving);
     }
 
+    // --- lasting states ------------------------------------------------------
+
+    fn advance_states(&mut self, dt: f64) {
+        let first = !std::mem::replace(&mut self.begun, true);
+        let at_once = self.calm || first;
+        for (s, state) in self.states.iter_mut().zip(&self.c.states) {
+            if s.on || s.weight > 0.0 {
+                s.time += dt;
+            }
+            s.weight = match at_once {
+                true => s.goal(),
+                false => towards(s.weight, s.goal(), dt / state.fade.max(0.001)),
+            };
+            if !s.on && s.weight == 0.0 {
+                s.time = 0.0;
+            }
+        }
+    }
+
+    fn states_rest(&self) -> bool {
+        let mut states = self.states.iter().zip(&self.c.states);
+        states.all(|(s, state)| {
+            let clip = &state.clip;
+            let still = self.calm
+                || !s.on
+                || !clip.looped && s.time >= clip.length
+                || !clip.tracks.iter().any(Track::moves);
+            s.weight == s.goal() && still
+        })
+    }
+
     // --- what is seen --------------------------------------------------------
 
     /// Drawn effects such as a slash, and the one where a strike connects.
@@ -999,6 +1064,13 @@ impl Actor {
             self.follow.placed();
         }
         c.take_steps(&mut pose, self.mix.phase, self.mix.run, self.steps);
+        for (s, state) in self.states.iter().zip(&c.states) {
+            if s.weight > 0.0 {
+                let clip = if self.calm { &state.calm } else { &state.clip };
+                let weight = smoothstep(0.0, 1.0, s.weight);
+                lay_part(&c, &mut pose, clip, s.time, s.weight > 0.5, |_| weight);
+            }
+        }
         for l in &self.layers {
             let clip: &Clip = &clips(l.calm)[l.clip];
             let air = clip.action.as_ref().is_some_and(|a| a.air);
@@ -1007,18 +1079,11 @@ impl Actor {
                 true => 1.0 - self.ground,
                 false => self.ground * (1.0 - self.steps),
             };
-            let time = match clip.looped {
-                true => l.time.rem_euclid(clip.length),
-                false => l.time.min(clip.length),
-            };
             let weight = smoothstep(0.0, 1.0, l.weight);
-            let shown = (l.leaving && l.weight <= 0.5).then(|| pose.shown.clone());
-            c.lay(&mut pose, clip, time, |x| {
+            let shows = !l.leaving || l.weight > 0.5;
+            lay_part(&c, &mut pose, clip, l.time, shows, |x| {
                 weight * if x.lower { free } else { 1.0 }
             });
-            if let Some(shown) = shown {
-                pose.shown = shown;
-            }
         }
         let left = if self.turn == 0.0 {
             self.facing
@@ -1051,12 +1116,10 @@ impl Actor {
         } else {
             &self.c.clips[..]
         };
-        let still = |clip: usize| {
-            let mut tracks = clips[clip].tracks.iter();
-            tracks.all(|t| t.values.windows(2).all(|v| v[0] == v[1]))
-        };
+        let still = |clip: usize| !clips[clip].tracks.iter().any(Track::moves);
         self.c.is_mascot()
             && self.layers.is_empty()
+            && self.states_rest()
             && self.effects.is_empty()
             && self.burst.is_none()
             && self.events.is_empty()
@@ -1086,6 +1149,22 @@ impl Actor {
         let look = self.look();
         let pieces = look.pieces(&self.c, &self.effects);
         self.c.draw(&look.pose, &pieces)
+    }
+}
+
+/// Lays a clip over a pose after so many seconds. Parts follow it only if it `shows` them.
+fn lay_part(
+    c: &Character,
+    pose: &mut Pose,
+    clip: &Clip,
+    time: f64,
+    shows: bool,
+    weight: impl Fn(&Channel) -> f64,
+) {
+    let shown = (!shows).then(|| pose.shown.clone());
+    c.lay(pose, clip, clip.moment(time), weight);
+    if let Some(shown) = shown {
+        pose.shown = shown;
     }
 }
 

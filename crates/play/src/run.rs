@@ -1,6 +1,10 @@
 //! A clip from beginning to end as a game shows it, for whoever wants to see all of it and not to play.
 
-use crate::{Character, Player, Pose, TICK, Take};
+use std::sync::Arc;
+
+use kurbo::Vec2;
+
+use crate::{Actor, Character, Player, Pose, TICK, Take};
 
 /// Whether a game shows this clip only off the ground.
 pub fn in_the_air(c: &Character, clip: usize) -> bool {
@@ -42,5 +46,41 @@ pub fn run(
             ticks += 1.0;
         }
         show(*second, &pose, player.playing(c));
+    }
+}
+
+/// The same for a lasting state: it is switched on after a tick without it, and off after `off` seconds.
+pub fn run_state(
+    c: &Arc<Character>,
+    state: usize,
+    seconds: &[f64],
+    off: f64,
+    left: bool,
+    mut show: impl FnMut(f64, &Pose),
+) {
+    let mut actor = Actor::new(c, Vec2::ZERO, 0);
+    let name = &c.states[state].clip.name;
+    if left {
+        // Turned round before it begins.
+        actor.face_towards(-1.0);
+        actor.reduced_motion = true;
+        actor.tick(TICK);
+        actor.pose();
+        actor.reduced_motion = false;
+    }
+    actor.tick(TICK);
+    let mut pose = actor.pose().clone();
+    let mut ticks = 0.0;
+    actor.set(name, true);
+    for second in seconds {
+        while (ticks + 0.5) * TICK < *second {
+            if (ticks + 0.5) * TICK >= off {
+                actor.set(name, false);
+            }
+            actor.tick(TICK);
+            pose = actor.pose().clone();
+            ticks += 1.0;
+        }
+        show(*second, &pose);
     }
 }

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src data:">
+<title>States that last</title>
+<link rel="stylesheet" href="/tests/page.css">
+<script type="module" src="/player/bonekit.js"></script>
+<p><button id="b"><bonekit-view class="all" src="/made/all.bonekit"></bonekit-view> Button</button></p>
+<form>
+<fieldset><label id="l"><input id="c" type="checkbox"> <bonekit-view class="all" src="/made/all.bonekit"></bonekit-view> Checkbox</label></fieldset>
+<label id="r1"><input type="radio" name="r" checked> <bonekit-view class="all" src="/made/all.bonekit"></bonekit-view></label>
+<label id="r2"><input type="radio" name="r"> <bonekit-view class="all" src="/made/all.bonekit"></bonekit-view></label>
+<button type="reset">Reset</button>
+</form>
+<p><a id="a" href="#there"><bonekit-view class="all" src="/made/all.bonekit"></bonekit-view></a></p>
+<p><bonekit-view id="v" class="all" src="/made/all.bonekit" label="States"></bonekit-view></p>
+<p><bonekit-view id="w" class="all" src="/made/busy.bonekit" label="Busy"></bonekit-view></p>

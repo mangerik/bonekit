@@ -11,6 +11,7 @@ use eframe::egui;
 use toml::de::DeTable;
 
 use crate::agent::Changes;
+use crate::text::NAMED;
 use crate::{joints, settings};
 
 const FILES: [&str; 2] = ["character.toml", "drawing.svg"];
@@ -644,9 +645,15 @@ fn written(text: &str) -> HashMap<String, Vec<String>> {
         let Some(entries) = value.get_ref().as_table() else {
             continue;
         };
-        for (own, value) in entries.iter().filter(|_| section.get_ref() == "clip") {
+        for (own, value) in entries
+            .iter()
+            .filter(|_| NAMED.contains(&&section.get_ref()[..]))
+        {
             if let Some(entries) = value.get_ref().as_table() {
-                out.insert(format!("clip.{}", own.get_ref()), names(entries));
+                out.insert(
+                    format!("{}.{}", section.get_ref(), own.get_ref()),
+                    names(entries),
+                );
             }
         }
         out.insert(section.get_ref().to_string(), names(entries));
@@ -776,5 +783,30 @@ mod tests {
         let found = written("[idle]\nhead = 1\n[clip.wave]\nlength = 1\n\"hips.pos\" = [0, 1]");
         assert_eq!(found["idle"], ["head"]);
         assert_eq!(found["clip.wave"], ["length", "hips.pos"]);
+        let found = written("[state.on]\nfade = 0.4\nknob = 9");
+        assert_eq!(found["state.on"], ["fade", "knob"]);
+    }
+
+    /// The editor cannot change a state yet. It must not lose one either.
+    #[test]
+    fn a_state_outlives_opening_changing_and_saving() {
+        let switch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../characters/_switch");
+        let folder = std::env::temp_dir().join(format!("bonekit-states-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        for file in FILES {
+            std::fs::copy(switch.join(file), folder.join(file)).unwrap();
+        }
+        let mut document = Document::open(&folder, &egui::Context::default());
+        let before = document.text.clone();
+        document.edit(crate::motion::new_clip(&before, "nod").unwrap());
+        document.save();
+        let saved = std::fs::read_to_string(folder.join(FILES[0])).unwrap();
+        let drawing = std::fs::read_to_string(folder.join(FILES[1])).unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(saved, format!("{before}\n[clip.nod]\nlength = 1.0\n"));
+        let built = bonekit_core::compile_text("_switch", &saved, &drawing).unwrap();
+        let built = bonekit_play::Character::read(&built.bytes).unwrap();
+        let names: Vec<_> = built.states.iter().map(|s| &s.clip.name[..]).collect();
+        assert_eq!(names, ["on", "hover", "press"]);
     }
 }

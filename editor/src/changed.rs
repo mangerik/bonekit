@@ -27,7 +27,7 @@ pub struct Told {
 }
 
 /// What a clip says beside its movements.
-const SETTINGS: [&str; 5] = ["length", "active", "combo", "hit", "cycle"];
+const SETTINGS: [&str; 7] = ["length", "active", "combo", "hit", "cycle", "fade", "loop"];
 /// More lines than this would fill the chat.
 const MOST: usize = 6;
 
@@ -44,7 +44,7 @@ pub fn tell(old: &[String; 2], new: &[String; 2]) -> Told {
         0 => "Changed in character.toml".into(),
         1 => {
             let (name, channels) = changes.clips.first_key_value().expect("there is one");
-            clip = Some(name.clone());
+            clip = playable(name);
             rows = in_clip(name, channels, &old[0], &new[0]);
             format!("Changed in {name}")
         }
@@ -54,7 +54,7 @@ pub fn tell(old: &[String; 2], new: &[String; 2]) -> Told {
                 .iter()
                 .take(if n > MOST { MOST - 1 } else { MOST });
             rows.extend(few.map(|(name, channels)| Row {
-                clip: Some(name.clone()),
+                clip: playable(name),
                 ..row(name, names(channels.iter(), "channel", "changed"))
             }));
             if n > MOST {
@@ -83,6 +83,11 @@ pub fn tell(old: &[String; 2], new: &[String; 2]) -> Told {
         rows.push(row("", says.into()));
     }
     Told { title, clip, rows }
+}
+
+/// The clip to go to. A state is not on the stage as a clip.
+fn playable(name: &str) -> Option<String> {
+    (!name.starts_with("state.")).then(|| name.into())
 }
 
 /// Every bone, chain and part.
@@ -132,7 +137,12 @@ fn in_clip(clip: &str, channels: &BTreeSet<String>, old: &str, new: &str) -> Vec
     };
     let [there, here] = [&before, &after].map(|o| o.clip(&section(o)));
     if there.is_empty() {
-        return vec![row("new move", names(channels.iter(), "channel", ""))];
+        let new = if clip.starts_with("state.") {
+            "new state"
+        } else {
+            "new move"
+        };
+        return vec![row(new, names(channels.iter(), "channel", ""))];
     }
     let turns: BTreeSet<String> = ["bones", "chains"]
         .iter()
@@ -332,6 +342,21 @@ mod tests {
             None => format!("{}: {}", r.name, r.after),
         };
         told.rows.iter().map(line).collect()
+    }
+
+    #[test]
+    fn a_state_is_told_like_a_clip_and_is_no_clip_to_go_to() {
+        let state = "[state.on]\nfade = 0.2\nhead = 9\n\n[attack]";
+        let new = told(&[("[attack]", state)]);
+        assert_eq!((&new.title[..], &new.clip), ("Changed in state.on", &None));
+        assert_eq!(lines(&new), ["new state: fade, head"]);
+        let texts = |head: &str| {
+            let text = OLD.replace("[attack]", &state.replace("= 9", head));
+            [text, "<svg/>".to_string()]
+        };
+        let turned = tell(&texts("= 9"), &texts("= 12"));
+        assert_eq!(turned.clip, None);
+        assert_eq!(lines(&turned), ["head: 9° > 12°"]);
     }
 
     #[test]

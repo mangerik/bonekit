@@ -431,7 +431,7 @@ class Kind {
 
 	bytes(what) { return given(this.wasm, this.wasm[what](this.at)); }
 
-	/** Left, top, right and bottom of what a clip draws, at so many moments of it, without the shadow. In the drawing. */
+	/** Left, top, right and bottom of what a clip draws, or behind the clips a state, at so many moments of it, without the shadow. In the drawing. */
 	reach(clip, moments) { return [...new Float32Array(given(this.wasm, this.wasm.bk_reach(this.at, clip, moments)).slice().buffer)]; }
 }
 
@@ -487,6 +487,12 @@ export class Character extends EventTarget {
 		const yes = at >= 0 && !!this.#wasm.bk_play(this.#at, at);
 		if (yes) this.#wake();
 		return yes;
+	}
+	/** Switches one of the file's lasting states on or off, such as `listening`. False if the file has none of this name. */
+	set(state, on = true) {
+		const at = this.kind.states.indexOf(state);
+		if (at >= 0 && this.#wasm.bk_set(this.#at, at, !!on)) this.#wake();
+		return at >= 0;
 	}
 	/** Holds it still for a moment, to give a hit its weight. */
 	hitStop(seconds = 0.07) { this.#wasm.bk_hit_stop(this.#at, seconds); this.#wake(); }
@@ -725,6 +731,8 @@ export class Stage {
 
 const HOSTS = 'a[href], button, summary, [tabindex], [contenteditable]';
 const OFF = ':disabled, [aria-disabled="true"], [aria-disabled="true"] *';
+const ON = ':checked, [aria-checked="true"], [aria-pressed="true"]';
+const TOLD = ['disabled', 'aria-disabled', 'checked', 'aria-checked', 'aria-pressed', 'aria-busy'];
 const GROUND = flatFloor({ floor: 0 });
 const LOOK = `:host { display: inline-block; position: relative; vertical-align: middle; contain: layout; }
 :host([hidden]) { display: none; }
@@ -735,7 +743,8 @@ canvas { position: absolute; pointer-events: none; }`;
  * `<bonekit-view src="send.bonekit">`: one character that fits itself into its element and answers whoever uses the
  * button or link around it, or the element itself if there is none. What they do is hover, press, release, focus and
  * click. Each plays the clip of that name, or the one that an attribute of that name says: `click="wave"`.
- * New, and may still change.
+ * The lasting states hover, press, focus, on, busy and disabled of its file follow the button as well, for as long as they
+ * are true, and `set()` switches every other one. New, and may still change.
  *
  * It only listens. The button stays a button of the page, with or without a picture in it.
  */
@@ -745,8 +754,13 @@ class View extends (globalThis.HTMLElement ?? Object) {
 	// One graphics card for all of them, because a browser gives a page only about 16. Each picture is painted on a canvas
 	// that nobody sees, and copied into the canvas of its element.
 	static #painter; static #sheet; static #seen = new Set(); static #waiting = 0; static #last = 0; static #left = 0; static #calm; static #sizes; static #sight;
+	static #all = new Set(); static #roots = new WeakSet(); static #changes;
 
 	#canvas; #paper; #style; #who = null; #src; #asked; #box; #fitted; #ears;
+	// What it answers for, whether that is out of use, and whether a mouse is over it and something holds it down.
+	#real; #off = true; #over = false; #down = false;
+	// The states that the page has set, also before the file is there.
+	#wishes = new Set();
 	// Something moves, or has to be painted anew.
 	#awake = false;
 
@@ -768,11 +782,25 @@ class View extends (globalThis.HTMLElement ?? Object) {
 	get character() { return this.#who; }
 	/** Plays a clip by name. False if it cannot now, or has none of this name. */
 	play(clip) { return this.#who?.play(clip) ?? false; }
+	/**
+	 * Switches a lasting state of the file on or off, until the next call. It may come before the file is there. What the button
+	 * says by itself, such as hover, stays on also when it is set to false here. False if there is none of this name yet.
+	 */
+	set(state, on = true) {
+		this.#wishes[on ? 'add' : 'delete'](state);
+		this.#feel();
+		return this.#who?.kind.states.includes(state) ?? false;
+	}
 
 	connectedCallback() {
-		const host = this.closest(HOSTS) ?? this;
+		// The label of a checkbox is as good as the checkbox, which often cannot be seen.
+		const near = this.closest(`${HOSTS}, label`);
+		const host = (near?.localName === 'label' && !['checkbox', 'radio'].includes(near.control?.type) ? this.closest(HOSTS) : near) ?? this;
 		if (host === this && !this.hasAttribute('label') && !this.hasAttribute('aria-label') && !this.closest('[aria-hidden="true"]')) console.warn('<bonekit-view> outside a button or link needs a label="..." for people who cannot see it, or label="" if it only decorates.', this);
 		this.#listen(host);
+		View.#all.add(this);
+		View.#follow(this.getRootNode());
+		this.#feel();
 		if (this.#who) this.#watch();
 		if (!this.#who || this.#src !== this.getAttribute('src')) this.#load();
 	}
@@ -780,6 +808,10 @@ class View extends (globalThis.HTMLElement ?? Object) {
 	disconnectedCallback() {
 		this.#ears.abort();
 		this.#ears = null;
+		View.#all.delete(this);
+		// Whether a mouse is over it where it comes next is asked anew.
+		this.#off = true;
+		this.#down = false;
 		if (View.#painter) {
 			View.#sizes.unobserve(this);
 			View.#sight.unobserve(this);
@@ -805,8 +837,10 @@ class View extends (globalThis.HTMLElement ?? Object) {
 	#listen(host) {
 		this.#ears = new AbortController();
 		const { signal } = this.#ears;
-		const on = (name, what) => host.addEventListener(name, what, { signal, passive: true });
-		const answer = (what) => { if (!host.matches(OFF)) this.play(this.getAttribute(what) ?? what); };
+		const real = this.#real = host.localName === 'label' ? host.control : host;
+		const hear = (target) => (name, what) => target.addEventListener(name, what, { signal, passive: true });
+		const [on, onReal] = [hear(host), hear(real)];
+		const answer = (what) => { if (!real.matches(OFF)) this.play(this.getAttribute(what) ?? what); };
 		let pressed = false;
 		const release = () => { if (pressed) answer('release'); pressed = false; };
 		on('pointerenter', (e) => { if (e.pointerType !== 'touch') answer('hover'); });
@@ -817,9 +851,38 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		});
 		// The browser cancels a finger that begins to scroll.
 		for (const name of ['pointerup', 'pointerleave', 'pointercancel']) on(name, release);
-		on('focus', () => { if (host.matches(':focus-visible')) answer('focus'); });
+		onReal('focus', () => { if (real.matches(':focus-visible')) answer('focus'); });
 		// Before the page hears of it, which often disables the button at once. It covers Enter and space.
-		host.addEventListener('click', () => answer('click'), { signal, capture: true });
+		real.addEventListener('click', () => answer('click'), { signal, capture: true });
+
+		// The lasting states. A finger is never over something, and a mouse may already be there when the button comes.
+		const over = (yes) => (e) => { if (e.pointerType !== 'touch' && this.#over !== yes) { this.#over = yes; this.#feel(); } };
+		const down = (yes) => { this.#down = yes; this.#feel(); };
+		for (const name of ['pointerenter', 'pointermove']) on(name, over(true));
+		on('pointerleave', over(false));
+		on('pointerdown', (e) => { if (e.isPrimary && !e.button) down(true); });
+		for (const name of ['pointerup', 'pointerleave', 'pointercancel']) on(name, () => down(false));
+		// Space holds a button down until it is let go. Enter clicks at once, and a link knows no space.
+		onReal('keydown', (e) => down(this.#down || e.key === ' ' && e.target === real && !real.matches('a, [contenteditable]')));
+		onReal('keyup', (e) => { if (e.key === ' ') down(false); });
+		onReal('blur', () => down(false));
+		onReal('focus', () => this.#feel());
+	}
+
+	// Asks the button what is true now, and tells the character.
+	#feel() {
+		const real = this.#real;
+		const off = !real || real.matches(OFF);
+		// A button out of use does not always hear that the mouse leaves it.
+		if (off) this.#over = this.#down = false;
+		else if (this.#off) this.#over = real.matches(':hover') && matchMedia('(hover: hover)').matches;
+		this.#off = off;
+		if (!this.#who?.kind.states.length) return;
+		const now = {
+			hover: this.#over, press: this.#down, disabled: off, on: real.matches(ON),
+			focus: real.matches(':focus-visible'), busy: real.matches('[aria-busy="true"]'),
+		};
+		for (const state of this.#who.kind.states) this.#who.set(state, this.#wishes.has(state) || Object.hasOwn(now, state) && now[state]);
 	}
 
 	async #load() {
@@ -837,6 +900,12 @@ class View extends (globalThis.HTMLElement ?? Object) {
 			this.#leave();
 			[this.#who, this.#src] = [who, src];
 			this.#measure(kind);
+			if (kind.states.length) {
+				// What is on by now is there from the first picture on, which lies between two ticks.
+				this.#feel();
+				who.calm(View.#calm.matches);
+				for (let i = 0; i < 2; i++) who.tick(GROUND);
+			}
 			View.#show([this], 1);
 			this.#watch();
 			this.#wake();
@@ -872,10 +941,15 @@ class View extends (globalThis.HTMLElement ?? Object) {
 	#measure(kind) {
 		kind.stands ??= kind.fits ?? kind.reach(kind.clips.findIndex((c) => c.name === 'idle'), 1);
 		const size = [0, 1].map((i) => kind.stands[i + 2] - kind.stands[i]);
-		kind.room ??= kind.clips.reduce((room, clip, i) => {
+		const most = (n, m, side) => (side < 2 ? Math.min : Math.max)(n, m);
+		// All states can be on at once, and a clip over them.
+		kind.room ??= kind.states.reduce((room, _, i) => {
+			const reach = kind.reach(kind.clips.length + i, 12);
+			return room.map((n, side) => n + most(0, reach[side] - kind.stands[side], side));
+		}, kind.clips.reduce((room, clip, i) => {
 			if (clip.name !== 'idle' && (!clip.once || COMMON.includes(clip.name))) return room;
-			return kind.reach(i, 12).map((n, side) => (side < 2 ? Math.min : Math.max)(n, room[side]));
-		}, kind.stands).map((n, side) => {
+			return kind.reach(i, 12).map((n, side) => most(n, room[side], side));
+		}, kind.stands)).map((n, side) => {
 			// A little more for what swings, but no canvas of any size for something that is thrown far away.
 			const [from, one, way] = [kind.stands[side], size[side % 2], side < 2 ? -1 : 1];
 			return from + way * Math.min(one, Math.abs(n - from) + 0.08 * Math.max(...size));
@@ -954,6 +1028,18 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		}
 	}
 
+	// Hears of everything that a page changes about a button after it has made it.
+	static #follow(root) {
+		if (View.#roots.has(root)) return;
+		View.#roots.add(root);
+		const ask = () => { for (const view of View.#all) view.#feel(); };
+		View.#changes ??= new MutationObserver(ask);
+		View.#changes.observe(root, { subtree: true, attributes: true, attributeFilter: TOLD });
+		root.addEventListener('change', ask, true);
+		// The form is as before when the event comes.
+		root.addEventListener('reset', () => setTimeout(ask), true);
+	}
+
 	static #open() {
 		if (View.#painter) return;
 		const canvas = document.createElement('canvas');
@@ -1009,7 +1095,8 @@ class View extends (globalThis.HTMLElement ?? Object) {
 			for (let i = 0; i < ticks; i++) view.#who?.tick(GROUND);
 		}
 		// A signal may have taken one off the page meanwhile.
-		View.#show(awake.filter((view) => View.#seen.has(view)), View.#left / TICK);
+		// With reduced motion nothing is painted between two ticks, where a state would be on its way.
+		View.#show(awake.filter((view) => View.#seen.has(view)), View.#calm.matches ? 1 : View.#left / TICK);
 		// Two ticks that look the same: what was painted now is what stays.
 		for (const view of awake) view.#awake = !!view.#who && view.#who.rested < 2;
 		View.#go();

@@ -1,0 +1,5080 @@
+# Written by tests/runtime.sh from _states.bonekit, see docs/runtime-spec.md
+[scene stand]
+1 is idle 1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.448 0.000 -49.847
+bone head 0.046
+bone leaf_l1 -0.374
+bone leaf_l2 -2.231
+bone leaf_r1 -0.473
+bone leaf_r2 -2.164
+bone arm_l1 16.039
+bone arm_l2 0.000
+bone arm_r1 -16.039
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.760 0.000 -48.158
+bone head 0.500
+bone leaf_l1 1.682
+bone leaf_l2 2.618
+bone leaf_r1 1.744
+bone leaf_r2 2.625
+bone arm_l1 16.109
+bone arm_l2 0.000
+bone arm_r1 -16.109
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.013
+bone body 0.897 0.000 -45.108
+bone head 0.956
+bone leaf_l1 1.453
+bone leaf_l2 4.411
+bone leaf_r1 1.755
+bone leaf_r2 4.819
+bone arm_l1 17.779
+bone arm_l2 0.000
+bone arm_r1 -17.779
+bone arm_r2 0.000
+face 0.187 0.001 0.100 0.000 0.100 0.000 1.000
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body 0.669 0.000 -45.313
+bone head -4.931
+bone leaf_l1 -3.446
+bone leaf_l2 -9.991
+bone leaf_r1 -4.141
+bone leaf_r2 -11.866
+bone arm_l1 19.966
+bone arm_l2 0.000
+bone arm_r1 -19.966
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.581 0.000 1.000
+124 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.168 0.000 -48.473
+bone head -4.507
+bone leaf_l1 -2.071
+bone leaf_l2 -7.163
+bone leaf_r1 -1.968
+bone leaf_r2 -7.403
+bone arm_l1 17.399
+bone arm_l2 0.000
+bone arm_r1 -17.399
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.501 0.000 1.000
+155 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.400 0.000 -49.960
+bone head 4.999
+bone leaf_l1 4.834
+bone leaf_l2 -9.073
+bone leaf_r1 4.292
+bone leaf_r2 -9.795
+bone arm_l1 16.052
+bone arm_l2 0.000
+bone arm_r1 -16.052
+bone arm_r2 0.000
+face 0.553 -0.647 0.100 0.000 0.900 0.000 1.000
+186 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.003
+bone body -0.806 0.000 -47.605
+bone head 4.697
+bone leaf_l1 2.661
+bone leaf_l2 -1.897
+bone leaf_r1 2.755
+bone leaf_r2 -2.019
+bone arm_l1 16.208
+bone arm_l2 0.000
+bone arm_r1 -16.208
+bone arm_r2 0.000
+face 0.585 -0.615 0.100 0.000 0.900 0.000 1.000
+217 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.015
+bone body -0.884 0.000 -44.856
+bone head 3.803
+bone leaf_l1 2.801
+bone leaf_l2 2.014
+bone leaf_r1 2.968
+bone leaf_r2 2.106
+bone arm_l1 18.277
+bone arm_l2 0.000
+bone arm_r1 -18.277
+bone arm_r2 0.000
+face 0.504 -0.455 0.264 0.000 0.785 0.000 1.000
+248 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body -0.602 0.000 -45.725
+bone head -0.917
+bone leaf_l1 -4.203
+bone leaf_l2 -9.752
+bone leaf_r1 -4.911
+bone leaf_r2 -11.457
+bone arm_l1 19.790
+bone arm_l2 0.000
+bone arm_r1 -19.790
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+279 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.001
+bone body -0.076 0.000 -48.939
+bone head 0.341
+bone leaf_l1 -2.036
+bone leaf_l2 -4.578
+bone leaf_r1 -1.962
+bone leaf_r2 -4.502
+bone arm_l1 17.006
+bone arm_l2 0.000
+bone arm_r1 -17.006
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+310 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.470 0.000 -49.808
+bone head 0.057
+bone leaf_l1 0.080
+bone leaf_l2 -1.315
+bone leaf_r1 -0.025
+bone leaf_r2 -1.350
+bone arm_l1 16.028
+bone arm_l2 0.000
+bone arm_r1 -16.028
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+320 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.001
+bone body 0.630 0.000 -49.195
+bone head 0.220
+bone leaf_l1 0.907
+bone leaf_l2 -1.219
+bone leaf_r1 0.826
+bone leaf_r2 -1.272
+bone arm_l1 16.004
+bone arm_l2 0.000
+bone arm_r1 -16.004
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+[scene one after the other]
+1 is idle 1 1 0
+5 do play wave : yes
+5 is wave 1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -1.914 0.000 -49.847
+bone head 3.349
+bone leaf_l1 0.857
+bone leaf_l2 -3.386
+bone leaf_r1 0.722
+bone leaf_r2 -3.328
+bone arm_l1 16.039
+bone arm_l2 0.000
+bone arm_r1 -10.444
+bone arm_r2 -5.882
+face 0.000 0.000 0.072 1.000 0.435 0.431 1.000
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body -4.000 0.000 -48.158
+bone head 7.000
+bone leaf_l1 2.206
+bone leaf_l2 2.258
+bone leaf_r1 2.433
+bone leaf_r2 2.436
+bone arm_l1 16.109
+bone arm_l2 0.000
+bone arm_r1 -117.593
+bone arm_r2 2.973
+face 0.000 0.000 0.000 1.000 0.773 0.782 1.000
+35 do play cheer : yes
+35 say clip_finished wave
+35 is cheer 1 1 0
+37 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.044 0.938
+bone body -3.499 0.000 -47.494
+bone head 2.242
+bone leaf_l1 23.274
+bone leaf_l2 -7.430
+bone leaf_r1 -0.539
+bone leaf_r2 3.754
+bone arm_l1 23.991
+bone arm_l2 -5.144
+bone arm_r1 -30.693
+bone arm_r2 6.579
+face 0.002 0.103 0.085 0.992 0.015 0.077 1.000
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 -91.791 0.959 1.056
+bone body 0.897 0.000 -45.108
+bone head -5.561
+bone leaf_l1 14.824
+bone leaf_l2 -12.654
+bone leaf_r1 -13.939
+bone leaf_r2 26.664
+bone arm_l1 147.647
+bone arm_l2 9.761
+bone arm_r1 -147.647
+bone arm_r2 -9.761
+face 0.000 -0.333 0.950 1.000 0.977 0.987 1.000
+65 do play nod : yes
+65 say clip_finished cheer
+65 is nod 1 1 0
+67 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 -63.208 0.980 1.028
+bone body 0.884 0.000 -49.410
+bone head -2.620 0.000 -212.441
+bone leaf_l1 9.183
+bone leaf_l2 13.631
+bone leaf_r1 -22.179
+bone leaf_r2 -5.543
+bone arm_l1 111.928
+bone arm_l2 6.914
+bone arm_r1 -111.928
+bone arm_r2 -6.914
+face -0.002 0.055 0.388 0.888 0.293 0.724 1.000
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body 0.669 0.000 -47.648
+bone head 0.518 0.000 -208.762
+bone leaf_l1 21.616
+bone leaf_l2 -7.449
+bone leaf_r1 21.616
+bone leaf_r2 22.590
+bone arm_l1 19.966
+bone arm_l2 0.000
+bone arm_r1 -19.966
+bone arm_r2 0.000
+face 0.000 0.142 0.478 0.900 0.499 0.000 1.000
+95 do play talk : yes
+95 say clip_finished nod
+95 is talk 1 1 0
+97 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body 0.405 0.000 -48.657
+bone head -1.773 0.000 -211.396
+bone leaf_l1 21.377
+bone leaf_l2 21.917
+bone leaf_r1 19.152
+bone leaf_r2 21.917
+bone arm_l1 19.837
+bone arm_l2 0.000
+bone arm_r1 -19.487
+bone arm_r2 -1.354
+face -0.113 0.016 0.144 0.667 0.388 0.113 1.000
+124 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 2.000 0.000 -48.473
+bone head -0.500
+bone leaf_l1 -3.970
+bone leaf_l2 -24.750
+bone leaf_r1 -2.118
+bone leaf_r2 -0.417
+bone arm_l1 17.399
+bone arm_l2 0.000
+bone arm_r1 -52.646
+bone arm_r2 -42.631
+face 0.214 -0.071 0.080 0.000 0.500 0.250 1.000
+155 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -1.801 0.000 -49.960
+bone head -1.283
+bone leaf_l1 2.724
+bone leaf_l2 6.247
+bone leaf_r1 2.700
+bone leaf_r2 10.648
+bone arm_l1 16.052
+bone arm_l2 0.000
+bone arm_r1 -58.529
+bone arm_r2 -50.446
+face -0.017 -0.037 0.080 0.000 0.489 0.498 1.000
+186 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.003
+bone body 0.861 0.000 -47.605
+bone head 3.516
+bone leaf_l1 0.621
+bone leaf_l2 -10.394
+bone leaf_r1 0.132
+bone leaf_r2 -11.229
+bone arm_l1 16.208
+bone arm_l2 0.000
+bone arm_r1 -44.834
+bone arm_r2 -21.667
+face -0.117 0.000 0.518 0.000 0.253 0.481 1.000
+215 say clip_finished talk
+215 is idle 1 1 0
+217 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.015
+bone body -0.884 0.000 -44.856
+bone head 3.803
+bone leaf_l1 -3.129
+bone leaf_l2 -11.791
+bone leaf_r1 -3.635
+bone leaf_r2 -12.721
+bone arm_l1 18.277
+bone arm_l2 0.000
+bone arm_r1 -18.277
+bone arm_r2 0.000
+face 0.504 -0.455 0.264 0.000 0.785 0.000 1.000
+248 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body -0.602 0.000 -45.725
+bone head -0.917
+bone leaf_l1 -4.924
+bone leaf_l2 -14.346
+bone leaf_r1 -5.863
+bone leaf_r2 -16.656
+bone arm_l1 19.790
+bone arm_l2 0.000
+bone arm_r1 -19.790
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+270 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.003
+bone body -0.242 0.000 -48.049
+bone head 0.475
+bone leaf_l1 -1.463
+bone leaf_l2 2.654
+bone leaf_r1 -1.349
+bone leaf_r2 3.107
+bone arm_l1 17.784
+bone arm_l2 0.000
+bone arm_r1 -17.784
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+[scene orders of a game]
+1 is idle 1 1 0
+5 do move 1 run
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.448 0.000 -49.847
+bone head 0.046
+bone leaf_l1 -0.374
+bone leaf_l2 -2.231
+bone leaf_r1 -0.473
+bone leaf_r2 -2.164
+bone arm_l1 16.039
+bone arm_l2 0.000
+bone arm_r1 -16.039
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+20 do jump
+25 do attack : no
+30 do block
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.760 0.000 -48.158
+bone head 0.500
+bone leaf_l1 1.682
+bone leaf_l2 2.618
+bone leaf_r1 1.744
+bone leaf_r2 2.625
+bone arm_l1 16.109
+bone arm_l2 0.000
+bone arm_r1 -16.109
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+40 do stun 0.5
+50 do hurt 300 -200 : no
+60 do defeat
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.013
+bone body 0.897 0.000 -45.108
+bone head 0.956
+bone leaf_l1 1.453
+bone leaf_l2 4.411
+bone leaf_r1 1.755
+bone leaf_r2 4.819
+bone arm_l1 17.779
+bone arm_l2 0.000
+bone arm_r1 -17.779
+bone arm_r2 0.000
+face 0.187 0.001 0.100 0.000 0.100 0.000 1.000
+70 do revive
+80 do play walk : no
+90 do play wave : yes
+90 is wave 1 1 0
+92 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body -1.081 0.000 -45.240
+bone head 1.614
+bone leaf_l1 -14.470
+bone leaf_l2 -4.016
+bone leaf_r1 -18.498
+bone leaf_r2 -3.184
+bone arm_l1 19.982
+bone arm_l2 0.000
+bone arm_r1 -13.209
+bone arm_r2 -3.268
+face -0.056 0.004 0.085 0.926 0.334 0.258 1.000
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body -1.580 0.000 -45.313
+bone head 2.765
+bone leaf_l1 -14.066
+bone leaf_l2 -7.414
+bone leaf_r1 -17.713
+bone leaf_r2 -8.076
+bone arm_l1 19.966
+bone arm_l2 0.000
+bone arm_r1 -11.556
+bone arm_r2 -4.706
+face 0.000 0.000 0.078 1.000 0.377 0.358 1.000
+95 do attack : no
+100 do hurt 0 0 : no
+105 do block off
+124 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body -4.000 0.000 -48.473
+bone head 7.000
+bone leaf_l1 -3.907
+bone leaf_l2 -10.075
+bone leaf_r1 -3.895
+bone leaf_r2 -9.725
+bone arm_l1 17.399
+bone arm_l2 0.000
+bone arm_r1 -117.099
+bone arm_r2 16.673
+face 0.000 0.000 0.000 1.000 0.748 0.769 1.000
+155 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -4.000 0.000 -49.960
+bone head 7.000
+bone leaf_l1 -0.068
+bone leaf_l2 -3.592
+bone leaf_r1 -0.121
+bone leaf_r2 -3.488
+bone arm_l1 16.052
+bone arm_l2 0.000
+bone arm_r1 -115.185
+bone arm_r2 -21.388
+face 0.000 0.000 0.675 1.000 0.655 0.719 1.000
+186 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.003
+bone body -1.552 0.000 -47.605
+bone head 3.292
+bone leaf_l1 0.697
+bone leaf_l2 4.465
+bone leaf_r1 0.982
+bone leaf_r2 5.201
+bone arm_l1 16.208
+bone arm_l2 0.000
+bone arm_r1 -53.926
+bone arm_r2 2.193
+face 0.103 -0.108 0.100 0.825 0.429 0.120 1.000
+198 say clip_finished wave
+198 is idle 1 1 0
+200 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.996 1.008
+bone body -0.887 0.000 -46.093
+bone head 4.545
+bone leaf_l1 2.827
+bone leaf_l2 -5.186
+bone leaf_r1 2.953
+bone leaf_r2 -5.492
+bone arm_l1 16.799
+bone arm_l2 0.000
+bone arm_r1 -16.799
+bone arm_r2 0.000
+face 0.597 -0.603 0.100 0.000 0.900 0.000 1.000
+217 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.015
+bone body -0.884 0.000 -44.856
+bone head 3.803
+bone leaf_l1 2.070
+bone leaf_l2 9.715
+bone leaf_r1 2.299
+bone leaf_r2 10.151
+bone arm_l1 18.277
+bone arm_l2 0.000
+bone arm_r1 -18.277
+bone arm_r2 0.000
+face 0.504 -0.455 0.264 0.000 0.785 0.000 1.000
+248 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body -0.602 0.000 -45.725
+bone head -0.917
+bone leaf_l1 -4.269
+bone leaf_l2 -7.926
+bone leaf_r1 -4.993
+bone leaf_r2 -9.393
+bone arm_l1 19.790
+bone arm_l2 0.000
+bone arm_r1 -19.790
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+260 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.005
+bone body -0.417 0.000 -46.948
+bone head 0.333
+bone leaf_l1 -1.686
+bone leaf_l2 -4.124
+bone leaf_r1 -1.743
+bone leaf_r2 -4.218
+bone arm_l1 18.797
+bone arm_l2 0.000
+bone arm_r1 -18.797
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+[scene left]
+1 is idle 1 1 0
+5 do face -1
+5 is idle -1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig -0.850 1.021
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.448 0.000 -49.847
+bone head 0.046
+bone leaf_l1 -0.374
+bone leaf_l2 -2.231
+bone leaf_r1 -0.473
+bone leaf_r2 -2.164
+bone arm_l1 16.039
+bone arm_l2 0.000
+bone arm_r1 -16.039
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+30 do play wave : yes
+30 is wave -1 1 0
+31 see
+place 0.000 0.000 0.000 0.000
+rig -1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body -0.173 0.000 -48.158
+bone head 1.065
+bone leaf_l1 4.877
+bone leaf_l2 0.170
+bone leaf_r1 4.879
+bone leaf_r2 -0.050
+bone arm_l1 16.109
+bone arm_l2 0.000
+bone arm_r1 -14.750
+bone arm_r2 -1.372
+face 0.083 0.000 0.094 0.583 0.186 0.112 1.000
+32 see
+place 0.000 0.000 0.000 0.000
+rig -1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.003
+bone body -1.075 0.000 -48.049
+bone head 2.020
+bone leaf_l1 6.568
+bone leaf_l2 -0.707
+bone leaf_r1 6.331
+bone leaf_r2 -0.791
+bone arm_l1 16.125
+bone arm_l2 0.000
+bone arm_r1 -12.923
+bone arm_r2 -3.268
+face 0.015 0.000 0.093 0.926 0.298 0.258 1.000
+60 do face 1
+60 is wave 1 1 0
+62 see
+place 0.000 0.000 0.000 0.000
+rig -0.550 1.057
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.013
+bone body -4.000 0.000 -45.108
+bone head 7.000
+bone leaf_l1 1.810
+bone leaf_l2 4.098
+bone leaf_r1 2.108
+bone leaf_r2 4.945
+bone arm_l1 17.779
+bone arm_l2 0.000
+bone arm_r1 -117.222
+bone arm_r2 21.620
+face 0.000 0.000 0.000 1.000 0.755 0.772 1.000
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body -4.000 0.000 -45.313
+bone head 7.000
+bone leaf_l1 -0.969
+bone leaf_l2 0.505
+bone leaf_r1 -1.321
+bone leaf_r2 -0.022
+bone arm_l1 19.966
+bone arm_l2 0.000
+bone arm_r1 -115.309
+bone arm_r2 -12.267
+face 0.000 0.000 0.500 1.000 0.661 0.722 1.000
+124 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body -2.170 0.000 -48.473
+bone head 3.594
+bone leaf_l1 -0.831
+bone leaf_l2 -3.937
+bone leaf_r1 -0.412
+bone leaf_r2 -3.777
+bone arm_l1 17.399
+bone arm_l2 0.000
+bone arm_r1 -73.797
+bone arm_r2 3.418
+face -0.036 0.002 0.100 0.951 0.377 0.194 1.000
+138 say clip_finished wave
+138 is idle 1 1 0
+140 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.131 0.000 -49.719
+bone head -0.062
+bone leaf_l1 -10.042
+bone leaf_l2 3.897
+bone leaf_r1 -12.220
+bone leaf_r2 6.261
+bone arm_l1 16.398
+bone arm_l2 0.000
+bone arm_r1 -16.398
+bone arm_r2 0.000
+face 0.324 -0.528 0.393 0.000 0.777 0.000 1.000
+155 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.400 0.000 -49.960
+bone head 4.999
+bone leaf_l1 5.325
+bone leaf_l2 -20.114
+bone leaf_r1 4.808
+bone leaf_r2 -21.212
+bone arm_l1 16.052
+bone arm_l2 0.000
+bone arm_r1 -16.052
+bone arm_r2 0.000
+face 0.553 -0.647 0.100 0.000 0.900 0.000 1.000
+186 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.003
+bone body -0.806 0.000 -47.605
+bone head 4.697
+bone leaf_l1 2.692
+bone leaf_l2 -5.225
+bone leaf_r1 2.796
+bone leaf_r2 -5.229
+bone arm_l1 16.208
+bone arm_l2 0.000
+bone arm_r1 -16.208
+bone arm_r2 0.000
+face 0.585 -0.615 0.100 0.000 0.900 0.000 1.000
+200 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.996 1.008
+bone body -0.887 0.000 -46.093
+bone head 4.545
+bone leaf_l1 1.734
+bone leaf_l2 9.308
+bone leaf_r1 2.082
+bone leaf_r2 9.654
+bone arm_l1 16.799
+bone arm_l2 0.000
+bone arm_r1 -16.799
+bone arm_r2 0.000
+face 0.597 -0.603 0.100 0.000 0.900 0.000 1.000
+[scene placed]
+1 is idle 1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.448 0.000 -49.847
+bone head 0.046
+bone leaf_l1 -0.374
+bone leaf_l2 -2.231
+bone leaf_r1 -0.473
+bone leaf_r2 -2.164
+bone arm_l1 16.039
+bone arm_l2 0.000
+bone arm_r1 -16.039
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+10 do place 0 -300
+31 see
+place 0.000 -300.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.760 0.000 -48.158
+bone head 0.500
+bone leaf_l1 1.682
+bone leaf_l2 2.618
+bone leaf_r1 1.744
+bone leaf_r2 2.625
+bone arm_l1 16.109
+bone arm_l2 0.000
+bone arm_r1 -16.109
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+60 do place 12 -300
+62 see
+place 12.000 -300.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.013
+bone body 0.897 0.000 -45.108
+bone head 0.956
+bone leaf_l1 -0.204
+bone leaf_l2 5.170
+bone leaf_r1 0.013
+bone leaf_r2 6.007
+bone arm_l1 17.779
+bone arm_l2 0.000
+bone arm_r1 -17.779
+bone arm_r2 0.000
+face 0.187 0.001 0.100 0.000 0.100 0.000 1.000
+93 see
+place 12.000 -300.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body 0.669 0.000 -45.313
+bone head -4.931
+bone leaf_l1 -3.634
+bone leaf_l2 -10.413
+bone leaf_r1 -4.397
+bone leaf_r2 -12.345
+bone arm_l1 19.966
+bone arm_l2 0.000
+bone arm_r1 -19.966
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.581 0.000 1.000
+100 do place 900 40
+110 do play wave : yes
+110 is wave 1 1 0
+112 see
+place 900.000 40.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.005
+bone body -1.103 0.000 -47.170
+bone head 1.638
+bone leaf_l1 -12.992
+bone leaf_l2 8.805
+bone leaf_r1 -15.757
+bone leaf_r2 13.862
+bone arm_l1 18.588
+bone arm_l2 0.000
+bone arm_r1 -13.105
+bone arm_r2 -3.268
+face -0.056 0.004 0.085 0.926 0.329 0.258 1.000
+124 see
+place 900.000 40.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body -3.889 0.000 -48.473
+bone head 6.806
+bone leaf_l1 2.401
+bone leaf_l2 -19.335
+bone leaf_r1 2.150
+bone leaf_r2 -20.457
+bone arm_l1 17.399
+bone arm_l2 0.000
+bone arm_r1 -106.226
+bone arm_r2 -17.647
+face 0.000 0.000 0.017 1.000 0.781 0.799 1.000
+155 see
+place 900.000 40.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -4.000 0.000 -49.960
+bone head 7.000
+bone leaf_l1 0.673
+bone leaf_l2 -7.662
+bone leaf_r1 0.578
+bone leaf_r2 -8.095
+bone arm_l1 16.052
+bone arm_l2 0.000
+bone arm_r1 -116.420
+bone arm_r2 -23.777
+face 0.000 0.000 0.000 1.000 0.715 0.751 1.000
+186 see
+place 900.000 40.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.003
+bone body -4.000 0.000 -47.605
+bone head 7.000
+bone leaf_l1 2.024
+bone leaf_l2 1.657
+bone leaf_r1 2.150
+bone leaf_r2 1.720
+bone arm_l1 16.208
+bone arm_l2 0.000
+bone arm_r1 -114.506
+bone arm_r2 1.884
+face 0.000 0.000 0.900 1.000 0.621 0.702 1.000
+217 see
+place 900.000 40.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.015
+bone body -0.884 0.000 -44.856
+bone head 3.803
+bone leaf_l1 0.696
+bone leaf_l2 -3.999
+bone leaf_r1 0.605
+bone leaf_r2 -4.120
+bone arm_l1 18.277
+bone arm_l2 0.000
+bone arm_r1 -18.277
+bone arm_r2 0.000
+face 0.504 -0.455 0.264 0.000 0.785 0.000 1.000
+218 say clip_finished wave
+218 is idle 1 1 0
+220 see
+place 900.000 40.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.992 1.015
+bone body -0.872 0.000 -44.752
+bone head 3.054
+bone leaf_l1 4.748
+bone leaf_l2 -5.168
+bone leaf_r1 4.600
+bone leaf_r2 -5.659
+bone arm_l1 18.608
+bone arm_l2 0.000
+bone arm_r1 -18.608
+bone arm_r2 0.000
+face 0.400 -0.300 1.000 0.000 0.662 0.000 1.000
+248 see
+place 900.000 40.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body -0.602 0.000 -45.725
+bone head -0.917
+bone leaf_l1 -4.486
+bone leaf_l2 -13.423
+bone leaf_r1 -5.287
+bone leaf_r2 -15.568
+bone arm_l1 19.790
+bone arm_l2 0.000
+bone arm_r1 -19.790
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+260 see
+place 900.000 40.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.005
+bone body -0.417 0.000 -46.948
+bone head 0.333
+bone leaf_l1 -1.402
+bone leaf_l2 -1.765
+bone leaf_r1 -1.413
+bone leaf_r2 -1.792
+bone arm_l1 18.797
+bone arm_l2 0.000
+bone arm_r1 -18.797
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+[scene size]
+1 is idle 1 1 0
+5 do size 1.5
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.500 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.448 0.000 -49.847
+bone head 0.046
+bone leaf_l1 -0.374
+bone leaf_l2 -2.231
+bone leaf_r1 -0.473
+bone leaf_r2 -2.164
+bone arm_l1 16.039
+bone arm_l2 0.000
+bone arm_r1 -16.039
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+20 do play wave : yes
+20 is wave 1 1 0
+22 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.500 1.000
+bone root 0.000 0.000 0.000 1.000 1.001
+bone body -1.083 0.000 -49.026
+bone head 2.000
+bone leaf_l1 4.751
+bone leaf_l2 -3.870
+bone leaf_r1 4.546
+bone leaf_r2 -3.910
+bone arm_l1 16.013
+bone arm_l2 0.000
+bone arm_r1 -12.915
+bone arm_r2 -3.268
+face 0.015 0.000 0.085 0.926 0.298 0.258 1.000
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.500 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body -3.556 0.000 -48.158
+bone head 6.222
+bone leaf_l1 1.321
+bone leaf_l2 6.743
+bone leaf_r1 1.148
+bone leaf_r2 6.330
+bone arm_l1 16.109
+bone arm_l2 0.000
+bone arm_r1 -82.465
+bone arm_r2 -14.118
+face 0.000 0.000 0.033 1.000 0.722 0.757 1.000
+60 do size 0.5
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 0.500 1.000
+bone root 0.000 0.000 0.000 0.993 1.013
+bone body -4.000 0.000 -45.108
+bone head 7.000
+bone leaf_l1 1.101
+bone leaf_l2 5.893
+bone leaf_r1 1.338
+bone leaf_r2 6.125
+bone arm_l1 17.779
+bone arm_l2 0.000
+bone arm_r1 -116.605
+bone arm_r2 -24.252
+face 0.000 0.000 0.000 1.000 0.724 0.756 1.000
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 0.500 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body -4.000 0.000 -45.313
+bone head 7.000
+bone leaf_l1 -1.053
+bone leaf_l2 0.902
+bone leaf_r1 -1.419
+bone leaf_r2 0.214
+bone arm_l1 19.966
+bone arm_l2 0.000
+bone arm_r1 -114.691
+bone arm_r2 -10.985
+face 0.000 0.000 0.900 1.000 0.630 0.706 1.000
+124 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 0.500 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.134 0.000 -48.473
+bone head -4.008
+bone leaf_l1 4.156
+bone leaf_l2 2.544
+bone leaf_r1 4.205
+bone leaf_r2 2.323
+bone arm_l1 17.399
+bone arm_l2 0.000
+bone arm_r1 -17.714
+bone arm_r2 0.027
+face -0.672 0.045 0.100 0.104 0.466 0.000 1.000
+128 say clip_finished wave
+128 is idle 1 1 0
+130 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 0.500 1.000
+bone root 0.000 0.000 0.000 1.000 1.001
+bone body 0.057 0.000 -49.026
+bone head -4.183
+bone leaf_l1 -4.011
+bone leaf_l2 8.015
+bone leaf_r1 -4.397
+bone leaf_r2 8.371
+bone arm_l1 16.937
+bone arm_l2 0.000
+bone arm_r1 -16.937
+bone arm_r2 0.000
+face -0.660 0.002 0.147 0.000 0.521 0.000 1.000
+155 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 0.500 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.400 0.000 -49.960
+bone head 4.999
+bone leaf_l1 5.954
+bone leaf_l2 -3.287
+bone leaf_r1 5.182
+bone leaf_r2 -3.589
+bone arm_l1 16.052
+bone arm_l2 0.000
+bone arm_r1 -16.052
+bone arm_r2 0.000
+face 0.553 -0.647 0.100 0.000 0.900 0.000 1.000
+160 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 0.500 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.482 0.000 -49.808
+bone head 4.985
+bone leaf_l1 5.988
+bone leaf_l2 12.612
+bone leaf_r1 5.560
+bone leaf_r2 10.825
+bone arm_l1 16.015
+bone arm_l2 0.000
+bone arm_r1 -16.015
+bone arm_r2 0.000
+face 0.556 -0.644 0.100 0.000 0.900 0.000 1.000
+[scene hit stop]
+1 is idle 1 1 0
+5 do play wave : yes
+5 is wave 1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -1.914 0.000 -49.847
+bone head 3.349
+bone leaf_l1 0.857
+bone leaf_l2 -3.386
+bone leaf_r1 0.722
+bone leaf_r2 -3.328
+bone arm_l1 16.039
+bone arm_l2 0.000
+bone arm_r1 -10.444
+bone arm_r2 -5.882
+face 0.000 0.000 0.072 1.000 0.435 0.431 1.000
+20 do hit_stop 0.3
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.001
+bone body -3.889 0.000 -49.275
+bone head 6.806
+bone leaf_l1 0.659
+bone leaf_l2 -0.639
+bone leaf_r1 0.435
+bone leaf_r2 -0.970
+bone arm_l1 16.001
+bone arm_l2 0.000
+bone arm_r1 -106.226
+bone arm_r2 -17.647
+face 0.000 0.000 0.017 1.000 0.781 0.799 1.000
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.006
+bone body -4.000 0.000 -46.837
+bone head 7.000
+bone leaf_l1 1.858
+bone leaf_l2 4.157
+bone leaf_r1 2.070
+bone leaf_r2 4.499
+bone arm_l1 16.445
+bone arm_l2 0.000
+bone arm_r1 -116.852
+bone arm_r2 -6.146
+face 0.000 0.000 0.000 1.000 0.736 0.762 1.000
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.992 1.016
+bone body -4.000 0.000 -44.674
+bone head 7.000
+bone leaf_l1 0.377
+bone leaf_l2 3.487
+bone leaf_r1 0.292
+bone leaf_r2 3.548
+bone arm_l1 19.027
+bone arm_l2 0.000
+bone arm_r1 -114.938
+bone arm_r2 -24.425
+face 0.000 0.000 0.875 1.000 0.642 0.713 1.000
+124 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.996 1.007
+bone body -0.067 0.000 -46.398
+bone head -2.010
+bone leaf_l1 4.143
+bone leaf_l2 -0.358
+bone leaf_r1 4.142
+bone leaf_r2 -0.576
+bone arm_l1 19.307
+bone arm_l2 0.000
+bone arm_r1 -26.986
+bone arm_r2 0.531
+face -0.412 0.027 0.100 0.450 0.409 0.013 1.000
+132 say clip_finished wave
+132 is idle 1 1 0
+134 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.004
+bone body 0.332 0.000 -47.494
+bone head -4.581
+bone leaf_l1 -3.546
+bone leaf_l2 7.725
+bone leaf_r1 -3.861
+bone leaf_r2 7.701
+bone arm_l1 18.293
+bone arm_l2 0.000
+bone arm_r1 -18.293
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.514 0.000 1.000
+155 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.057 0.000 -49.493
+bone head -2.211
+bone leaf_l1 -4.993
+bone leaf_l2 -4.576
+bone leaf_r1 -5.454
+bone leaf_r2 -3.878
+bone arm_l1 16.581
+bone arm_l2 0.000
+bone arm_r1 -16.581
+bone arm_r2 0.000
+face -0.100 -0.300 1.000 0.000 0.652 0.000 1.000
+168 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body -0.296 0.000 -49.990
+bone head 4.205
+bone leaf_l1 -2.904
+bone leaf_l2 -14.329
+bone leaf_r1 -3.524
+bone leaf_r2 -16.991
+bone arm_l1 16.148
+bone arm_l2 0.000
+bone arm_r1 -16.148
+bone arm_r2 0.000
+face 0.551 -0.649 0.100 0.000 0.900 0.000 1.000
+[scene reduced motion]
+1 do calm 1
+1 is idle 1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body 0.331
+bone head 0.000
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -16.110
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+20 do play wave : yes
+20 is wave 1 1 0
+22 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body -1.107
+bone head 1.980
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -12.922
+bone arm_r2 -3.268
+face 0.015 0.000 0.085 0.926 0.298 0.258 1.000
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body -3.556
+bone head 6.222
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -82.465
+bone arm_r2 -14.118
+face 0.000 0.000 0.033 1.000 0.722 0.757 1.000
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body -4.000
+bone head 7.000
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -116.605
+bone arm_r2 -24.252
+face 0.000 0.000 0.000 1.000 0.724 0.756 1.000
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body -4.000
+bone head 7.000
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -114.691
+bone arm_r2 -10.985
+face 0.000 0.000 0.900 1.000 0.630 0.706 1.000
+124 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body 0.280
+bone head 0.030
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -16.559
+bone arm_r2 0.027
+face 0.179 0.000 0.100 0.104 0.106 0.000 1.000
+128 say clip_finished wave
+128 is idle 1 1 0
+130 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body 0.331
+bone head 0.000
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -16.110
+bone arm_r2 0.000
+face 0.200 0.000 0.147 0.000 0.100 0.000 1.000
+138 do play wave : yes
+138 is wave 1 1 0
+140 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body -1.107
+bone head 1.980
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -12.922
+bone arm_r2 -3.268
+face 0.015 0.000 0.106 0.926 0.298 0.258 1.000
+155 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body -4.000
+bone head 7.000
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -116.449
+bone arm_r2 -21.176
+face 0.000 0.000 0.000 1.000 0.800 0.796 1.000
+158 do calm 0
+186 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.003
+bone body -4.000 0.000 -47.605
+bone head 7.000
+bone leaf_l1 1.966
+bone leaf_l2 3.663
+bone leaf_r1 2.104
+bone leaf_r2 3.791
+bone arm_l1 16.208
+bone arm_l2 0.000
+bone arm_r1 -116.235
+bone arm_r2 -11.123
+face 0.000 0.000 0.000 1.000 0.706 0.746 1.000
+217 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.015
+bone body -4.000 0.000 -44.856
+bone head 7.000
+bone leaf_l1 0.885
+bone leaf_l2 4.062
+bone leaf_r1 0.986
+bone leaf_r2 4.468
+bone arm_l1 18.277
+bone arm_l2 0.000
+bone arm_r1 -114.321
+bone arm_r2 7.870
+face 0.000 0.000 0.900 1.000 0.612 0.642 1.000
+246 say clip_finished wave
+246 is idle 1 1 0
+248 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body -0.602 0.000 -45.725
+bone head -0.917
+bone leaf_l1 -4.211
+bone leaf_l2 6.551
+bone leaf_r1 -5.051
+bone leaf_r2 6.538
+bone arm_l1 19.790
+bone arm_l2 0.000
+bone arm_r1 -19.790
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+276 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.001
+bone body -0.131 0.000 -48.666
+bone head 0.397
+bone leaf_l1 -1.382
+bone leaf_l2 3.562
+bone leaf_r1 -1.260
+bone leaf_r2 4.148
+bone arm_l1 17.230
+bone arm_l2 0.000
+bone arm_r1 -17.230
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+[scene one state]
+1 is idle 1 1 0
+5 do set hover 1 : yes
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.448 0.000 -49.847 1.035 0.971
+bone head 5.266
+bone leaf_l1 -9.223
+bone leaf_l2 0.780
+bone leaf_r1 -22.342
+bone leaf_r2 4.944
+bone arm_l1 41.668
+bone arm_l2 0.000
+bone arm_r1 -16.039
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.508 0.000 1.000
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.760 0.000 -48.158 1.060 0.950
+bone head 9.000
+bone leaf_l1 4.250
+bone leaf_l2 25.262
+bone leaf_r1 5.887
+bone leaf_r2 25.262
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -16.109
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.800 0.000 1.000
+60 do set hover 1 : yes
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.013
+bone body 0.897 0.000 -45.108 1.060 0.950
+bone head 9.000
+bone leaf_l1 1.630
+bone leaf_l2 12.320
+bone leaf_r1 2.165
+bone leaf_r2 15.452
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -17.779
+bone arm_r2 0.000
+face 0.187 0.001 0.100 0.000 0.800 0.000 1.000
+80 do set hover 0 : yes
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body 0.669 0.000 -45.313
+bone head -4.931
+bone leaf_l1 -3.178
+bone leaf_l2 22.590
+bone leaf_r1 -6.601
+bone leaf_r2 22.590
+bone arm_l1 19.966
+bone arm_l2 0.000
+bone arm_r1 -19.966
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.581 0.000 1.000
+120 do set nothing 1 : no
+124 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.168 0.000 -48.473
+bone head -4.507
+bone leaf_l1 -1.819
+bone leaf_l2 13.754
+bone leaf_r1 -1.872
+bone leaf_r2 18.989
+bone arm_l1 17.399
+bone arm_l2 0.000
+bone arm_r1 -17.399
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.501 0.000 1.000
+155 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.400 0.000 -49.960
+bone head 4.999
+bone leaf_l1 4.898
+bone leaf_l2 -4.522
+bone leaf_r1 4.345
+bone leaf_r2 -2.518
+bone arm_l1 16.052
+bone arm_l2 0.000
+bone arm_r1 -16.052
+bone arm_r2 0.000
+face 0.553 -0.647 0.100 0.000 0.900 0.000 1.000
+160 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.482 0.000 -49.808
+bone head 4.985
+bone leaf_l1 5.751
+bone leaf_l2 8.142
+bone leaf_r1 5.294
+bone leaf_r2 7.418
+bone arm_l1 16.015
+bone arm_l2 0.000
+bone arm_r1 -16.015
+bone arm_r2 0.000
+face 0.556 -0.644 0.100 0.000 0.900 0.000 1.000
+[scene state in the first tick]
+1 do set on 1 : yes
+1 do set hover 1 : yes
+1 is idle 1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.448 0.000 -49.847 1.060 0.950
+bone head 9.000 10.500 -229.500
+bone leaf_l1 -6.227
+bone leaf_l2 -4.178
+bone leaf_r1 1.854
+bone leaf_r2 -0.768
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -32.369
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.800 0.000 1.000
+hidden scarf
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.760 0.000 -48.158 1.060 0.950
+bone head 9.000 9.041 -224.430
+bone leaf_l1 4.881
+bone leaf_l2 14.450
+bone leaf_r1 0.473
+bone leaf_r2 -1.829
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -124.318
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.800 0.000 1.000
+hidden scarf
+50 do set on 0 : yes
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.013
+bone body 0.897 0.000 -45.108 1.060 0.950
+bone head 9.000 3.501 -215.252
+bone leaf_l1 3.999
+bone leaf_l2 10.298
+bone leaf_r1 0.762
+bone leaf_r2 2.020
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -66.892
+bone arm_r2 0.000
+face 0.187 0.001 0.100 0.000 0.800 0.000 1.000
+90 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.013
+bone body 0.705 0.000 -45.108 1.060 0.950
+bone head 9.000
+bone leaf_l1 -0.224
+bone leaf_l2 -1.447
+bone leaf_r1 -1.179
+bone leaf_r2 0.914
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -19.991
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.800 0.000 1.000
+[scene state in a hit stop]
+1 is idle 1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.448 0.000 -49.847
+bone head 0.046
+bone leaf_l1 -0.374
+bone leaf_l2 -2.231
+bone leaf_r1 -0.473
+bone leaf_r2 -2.164
+bone arm_l1 16.039
+bone arm_l2 0.000
+bone arm_r1 -16.039
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+10 do hit_stop 0.2
+14 do set on 1 : yes
+14 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.448 0.000 -49.847
+bone head 0.046
+bone leaf_l1 -0.374
+bone leaf_l2 -2.231
+bone leaf_r1 -0.473
+bone leaf_r2 -2.164
+bone arm_l1 16.039
+bone arm_l2 0.000
+bone arm_r1 -16.039
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+21 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.448 0.000 -49.847
+bone head 0.046
+bone leaf_l1 -0.374
+bone leaf_l2 -2.231
+bone leaf_r1 -0.473
+bone leaf_r2 -2.164
+bone arm_l1 16.039
+bone arm_l2 0.000
+bone arm_r1 -16.039
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+28 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.559 0.000 -49.556
+bone head 0.127 1.215 -212.257
+bone leaf_l1 -1.094
+bone leaf_l2 -1.674
+bone leaf_r1 0.265
+bone leaf_r2 -2.566
+bone arm_l1 16.000
+bone arm_l2 0.000
+bone arm_r1 -17.233
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+35 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.001
+bone body 0.656 0.000 -49.026
+bone head 0.263 7.265 -223.493
+bone leaf_l1 -3.945
+bone leaf_l2 -1.385
+bone leaf_r1 2.146
+bone leaf_r2 -0.425
+bone arm_l1 16.013
+bone arm_l2 0.000
+bone arm_r1 -33.850
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+hidden scarf
+40 do hit_stop 0.2
+42 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.001
+bone body 0.705 0.000 -48.666
+bone head 0.360 11.087 -230.591
+bone leaf_l1 -3.265
+bone leaf_l2 -4.692
+bone leaf_r1 2.512
+bone leaf_r2 2.437
+bone arm_l1 16.046
+bone arm_l2 0.000
+bone arm_r1 -56.864
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+hidden scarf
+45 do set on 0 : yes
+48 do set hover 1 : yes
+49 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.001
+bone body 0.705 0.000 -48.666
+bone head 0.360 11.087 -230.591
+bone leaf_l1 -3.265
+bone leaf_l2 -4.692
+bone leaf_r1 2.512
+bone leaf_r2 2.437
+bone arm_l1 16.046
+bone arm_l2 0.000
+bone arm_r1 -56.864
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+hidden scarf
+56 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.749 0.000 -48.266 1.025 0.979
+bone head 4.027 7.639 -224.076
+bone leaf_l1 -1.602
+bone leaf_l2 -6.119
+bone leaf_r1 -15.079
+bone leaf_r2 10.709
+bone arm_l1 34.404
+bone arm_l2 0.000
+bone arm_r1 -57.063
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.392 0.000 1.000
+hidden scarf
+63 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.004
+bone body 0.814 0.000 -47.494 1.060 0.950
+bone head 9.000 1.629 -212.760
+bone leaf_l1 2.641
+bone leaf_l2 -6.153
+bone leaf_r1 -11.596
+bone leaf_r2 -19.832
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -31.942
+bone arm_r2 0.000
+face 0.200 0.000 1.000 0.000 0.800 0.000 1.000
+70 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.006
+bone body 0.861 0.000 -46.726 1.060 0.950
+bone head 9.000
+bone leaf_l1 9.780
+bone leaf_l2 7.321
+bone leaf_r1 16.557
+bone leaf_r2 -19.238
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -16.487
+bone arm_r2 0.000
+face 0.200 0.000 0.103 0.000 0.800 0.000 1.000
+77 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.996 1.009
+bone body 0.890 0.000 -45.998 1.060 0.950
+bone head 9.000
+bone leaf_l1 2.251
+bone leaf_l2 26.896
+bone leaf_r1 12.227
+bone leaf_r2 26.896
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -16.863
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.800 0.000 1.000
+84 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body 0.900 0.000 -45.389 1.060 0.950
+bone head 9.000
+bone leaf_l1 -0.869
+bone leaf_l2 6.204
+bone leaf_r1 -2.114
+bone leaf_r2 26.840
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -17.413
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.800 0.000 1.000
+91 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.014
+bone body 0.890 0.000 -44.945 1.060 0.950
+bone head 9.000
+bone leaf_l1 0.498
+bone leaf_l2 -7.037
+bone leaf_r1 -3.241
+bone leaf_r2 -9.263
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -18.066
+bone arm_r2 0.000
+face 0.047 0.008 0.100 0.000 0.800 0.000 1.000
+98 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.992 1.016
+bone body 0.861 0.000 -44.704 1.060 0.950
+bone head 9.000
+bone leaf_l1 1.452
+bone leaf_l2 -0.267
+bone leaf_r1 1.126
+bone leaf_r2 -18.449
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -18.824
+bone arm_r2 0.000
+face -0.597 0.042 0.100 0.000 0.800 0.000 1.000
+105 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.992 1.016
+bone body 0.814 0.000 -44.687 1.060 0.950
+bone head 9.000
+bone leaf_l1 0.545
+bone leaf_l2 8.562
+bone leaf_r1 1.789
+bone leaf_r2 5.065
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -19.451
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.800 0.000 1.000
+112 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.014
+bone body 0.749 0.000 -44.899 1.060 0.950
+bone head 9.000
+bone leaf_l1 -0.615
+bone leaf_l2 5.196
+bone leaf_r1 -0.598
+bone leaf_r2 13.258
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -19.901
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.800 0.000 1.000
+119 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body 0.669 0.000 -45.313 1.060 0.950
+bone head 9.000
+bone leaf_l1 -1.107
+bone leaf_l2 -1.248
+bone leaf_r1 -1.979
+bone leaf_r2 1.617
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -19.966
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.800 0.000 1.000
+120 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body 0.656 0.000 -45.389 1.060 0.950
+bone head 9.000
+bone leaf_l1 -1.134
+bone leaf_l2 -1.790
+bone leaf_r1 -2.030
+bone leaf_r2 -0.296
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -19.943
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.800 0.000 1.000
+[scene state in the middle of its fade]
+1 is idle 1 1 0
+5 do set on 1 : yes
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.448 0.000 -49.847
+bone head 0.046 0.751 -211.395
+bone leaf_l1 -1.197
+bone leaf_l2 -1.624
+bone leaf_r1 -0.370
+bone leaf_r2 -2.147
+bone arm_l1 16.039
+bone arm_l2 0.000
+bone arm_r1 -16.672
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+14 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.544 0.000 -49.615
+bone head 0.111 4.226 -217.848
+bone leaf_l1 -3.747
+bone leaf_l2 -1.271
+bone leaf_r1 0.450
+bone leaf_r2 -2.343
+bone arm_l1 16.002
+bone arm_l2 0.000
+bone arm_r1 -23.444
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+15 do set on 0 : yes
+21 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.001
+bone body 0.643 0.000 -49.112
+bone head 0.241 0.600 -211.114
+bone leaf_l1 4.355
+bone leaf_l2 -6.819
+bone leaf_r1 0.558
+bone leaf_r2 -1.145
+bone arm_l1 16.008
+bone arm_l2 0.000
+bone arm_r1 -18.217
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+22 do set on 1 : yes
+28 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.728 0.000 -48.473
+bone head 0.414 4.722 -218.511
+bone leaf_l1 -0.803
+bone leaf_l2 7.055
+bone leaf_r1 2.063
+bone leaf_r2 1.151
+bone arm_l1 16.069
+bone arm_l2 0.000
+bone arm_r1 -48.591
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+35 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.003
+bone body 0.798 0.000 -47.716
+bone head 0.614 7.183 -221.463
+bone leaf_l1 -0.008
+bone leaf_l2 1.411
+bone leaf_r1 1.659
+bone leaf_r2 4.206
+bone arm_l1 16.184
+bone arm_l2 0.000
+bone arm_r1 -102.087
+bone arm_r2 0.000
+face 0.200 0.000 0.993 0.000 0.100 0.000 1.000
+hidden scarf
+42 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.005
+bone body 0.850 0.000 -46.948
+bone head 0.780 8.000 -222.000
+bone leaf_l1 2.694
+bone leaf_l2 -1.774
+bone leaf_r1 1.707
+bone leaf_r2 3.324
+bone arm_l1 16.405
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.200 0.000 0.317 0.000 0.100 0.000 1.000
+hidden scarf
+49 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.996 1.008
+bone body 0.884 0.000 -46.191
+bone head 0.904 8.000 -222.000
+bone leaf_l1 2.798
+bone leaf_l2 5.142
+bone leaf_r1 2.167
+bone leaf_r2 2.980
+bone arm_l1 16.739
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+hidden scarf
+56 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.011
+bone body 0.899 0.000 -45.552
+bone head 0.980 8.000 -222.000
+bone leaf_l1 1.420
+bone leaf_l2 8.185
+bone leaf_r1 2.060
+bone leaf_r2 4.735
+bone arm_l1 17.240
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+hidden scarf
+63 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.014
+bone body 0.895 0.000 -45.049
+bone head 0.848 8.000 -222.000
+bone leaf_l1 1.309
+bone leaf_l2 3.850
+bone leaf_r1 2.045
+bone leaf_r2 5.099
+bone arm_l1 17.873
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.156 0.002 0.100 0.000 0.100 0.000 1.000
+hidden scarf
+70 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.992 1.015
+bone body 0.872 0.000 -44.752
+bone head -1.273 8.000 -222.000
+bone leaf_l1 6.243
+bone leaf_l2 1.863
+bone leaf_r1 6.195
+bone leaf_r2 3.909
+bone arm_l1 18.608
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.432 0.033 0.100 0.000 0.267 0.000 1.000
+hidden scarf
+77 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.992 1.016
+bone body 0.830 0.000 -44.667
+bone head -4.211 8.000 -222.000
+bone leaf_l1 5.762
+bone leaf_l2 12.996
+bone leaf_r1 5.345
+bone leaf_r2 11.195
+bone arm_l1 19.288
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.577 0.000 1.000
+hidden scarf
+80 do set on 0 : yes
+84 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.015
+bone body 0.770 0.000 -44.817
+bone head -4.997 7.103 -220.655
+bone leaf_l1 -2.050
+bone leaf_l2 12.667
+bone leaf_r1 -3.764
+bone leaf_r2 11.768
+bone arm_l1 19.802
+bone arm_l2 0.000
+bone arm_r1 -117.644
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.597 0.000 1.000
+hidden scarf
+91 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.013
+bone body 0.694 0.000 -45.171
+bone head -4.952 4.000 -216.000
+bone leaf_l1 -2.105
+bone leaf_l2 -5.140
+bone leaf_r1 -4.844
+bone leaf_r2 -7.436
+bone arm_l1 19.990
+bone arm_l2 0.000
+bone arm_r1 -74.995
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.586 0.000 1.000
+hidden scarf
+92 do set on 1 : yes
+98 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body 0.602 0.000 -45.725
+bone head -4.865 7.103 -220.655
+bone leaf_l1 -4.126
+bone leaf_l2 -8.102
+bone leaf_r1 -1.596
+bone leaf_r2 -12.453
+bone arm_l1 19.790
+bone arm_l2 0.000
+bone arm_r1 -117.643
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.567 0.000 1.000
+hidden scarf
+105 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.996 1.007
+bone body 0.498 0.000 -46.398
+bone head -4.740 8.000 -222.000
+bone leaf_l1 -1.189
+bone leaf_l2 -5.987
+bone leaf_r1 -0.314
+bone leaf_r2 -0.571
+bone arm_l1 19.307
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.543 0.000 1.000
+hidden scarf
+112 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.005
+bone body 0.383 0.000 -47.170
+bone head -4.620 8.000 -222.000
+bone leaf_l1 -0.324
+bone leaf_l2 0.712
+bone leaf_r1 -1.557
+bone leaf_r2 4.119
+bone arm_l1 18.588
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.521 0.000 1.000
+hidden scarf
+119 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.003
+bone body 0.260 0.000 -47.938
+bone head -4.539 8.000 -222.000
+bone leaf_l1 -1.741
+bone leaf_l2 1.404
+bone leaf_r1 -2.284
+bone leaf_r2 -2.345
+bone arm_l1 17.885
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.507 0.000 1.000
+hidden scarf
+126 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.001
+bone body 0.131 0.000 -48.666
+bone head -4.501 8.000 -222.000
+bone leaf_l1 -2.253
+bone leaf_l2 -4.518
+bone leaf_r1 -1.769
+bone leaf_r2 -7.525
+bone arm_l1 17.230
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.500 0.000 1.000
+hidden scarf
+133 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.001
+bone body 0.000 0.000 -49.275
+bone head -3.397 8.000 -222.000
+bone leaf_l1 -4.515
+bone leaf_l2 -6.308
+bone leaf_r1 -4.476
+bone leaf_r2 -4.359
+bone arm_l1 16.747
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.437 -0.119 0.953 0.000 0.573 0.000 1.000
+hidden scarf
+140 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.131 0.000 -49.719
+bone head -0.062 8.000 -222.000
+bone leaf_l1 -8.030
+bone leaf_l2 -8.489
+bone leaf_r1 -9.499
+bone leaf_r2 -6.728
+bone arm_l1 16.398
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.324 -0.528 0.393 0.000 0.777 0.000 1.000
+hidden scarf
+147 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.260 0.000 -49.960
+bone head 3.544 8.000 -222.000
+bone leaf_l1 -4.811
+bone leaf_l2 -15.036
+bone leaf_r1 -5.826
+bone leaf_r2 -18.448
+bone arm_l1 16.190
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.550 -0.650 0.100 0.000 0.897 0.000 1.000
+hidden scarf
+150 do set busy 1 : yes
+154 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.383 0.000 -49.977
+bone head 2.579 8.000 -222.000
+bone leaf_l1 11.651
+bone leaf_l2 -14.250
+bone leaf_r1 9.976
+bone leaf_r2 -13.913
+bone arm_l1 16.064
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.582 -0.480 0.100 0.000 0.900 0.000 1.000
+hidden scarf
+157 do set busy 0 : yes
+161 do set busy 1 : yes
+161 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.498 0.000 -49.765
+bone head 4.258 8.000 -222.000
+bone leaf_l1 2.623
+bone leaf_l2 17.307
+bone leaf_r1 -0.358
+bone leaf_r2 18.423
+bone arm_l1 16.011
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.486 -0.530 0.100 0.000 0.900 0.000 1.000
+hidden scarf
+168 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.001
+bone body -0.602 0.000 -49.351
+bone head 3.334 8.000 -222.000
+bone leaf_l1 -0.815
+bone leaf_l2 14.037
+bone leaf_r1 0.766
+bone leaf_r2 6.513
+bone arm_l1 15.999
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.304 -0.112 0.100 0.000 0.900 0.000 1.000
+hidden scarf
+175 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.001
+bone body -0.694 0.000 -48.758
+bone head 0.728 8.000 -222.000
+bone leaf_l1 -5.119
+bone leaf_l2 5.913
+bone leaf_r1 7.664
+bone leaf_r2 -7.285
+bone arm_l1 16.035
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.793 0.000 0.100 0.000 0.900 0.000 1.000
+hidden scarf
+182 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.003
+bone body -0.770 0.000 -48.049
+bone head -4.475 8.000 -222.000
+bone leaf_l1 11.396
+bone leaf_l2 -16.801
+bone leaf_r1 12.729
+bone leaf_r2 5.884
+bone arm_l1 16.125
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.614 0.000 0.100 0.000 0.900 0.000 1.000
+hidden scarf
+189 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.004
+bone body -0.830 0.000 -47.278
+bone head -9.421 8.000 -222.000
+bone leaf_l1 20.844
+bone leaf_l2 5.631
+bone leaf_r1 7.278
+bone leaf_r2 22.319
+bone arm_l1 16.297
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.053 0.000 0.100 0.000 0.900 0.000 1.000
+hidden scarf
+196 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.007
+bone body -0.872 0.000 -46.506
+bone head -10.932 8.000 -222.000
+bone leaf_l1 -5.106
+bone leaf_l2 26.718
+bone leaf_r1 -5.208
+bone leaf_r2 15.383
+bone arm_l1 16.579
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.555 0.000 0.100 0.000 0.900 0.000 1.000
+hidden scarf
+200 do set busy 0 : yes
+203 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body -0.895 0.000 -45.815
+bone head -5.897 8.000 -222.000
+bone leaf_l1 -22.630
+bone leaf_l2 -0.360
+bone leaf_r1 -21.274
+bone leaf_r2 -8.402
+bone arm_l1 17.003
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.765 -0.106 0.100 0.000 0.900 0.000 1.000
+hidden scarf
+210 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body -0.899 0.000 -45.240
+bone head 3.237 8.000 -222.000
+bone leaf_l1 -17.109
+bone leaf_l2 -19.072
+bone leaf_r1 -18.181
+bone leaf_r2 -19.072
+bone arm_l1 17.594
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.592 -0.495 0.100 0.000 0.900 0.000 1.000
+hidden scarf
+215 do set on 0 : yes
+217 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.015
+bone body -0.884 0.000 -44.856
+bone head 3.803 7.656 -221.484
+bone leaf_l1 22.932
+bone leaf_l2 -19.540
+bone leaf_r1 12.539
+bone leaf_r2 -19.540
+bone arm_l1 18.277
+bone arm_l2 0.000
+bone arm_r1 -125.199
+bone arm_r2 0.000
+face 0.504 -0.455 0.264 0.000 0.785 0.000 1.000
+hidden scarf
+224 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.992 1.016
+bone body -0.850 0.000 -44.674
+bone head 1.697 4.991 -217.486
+bone leaf_l1 21.754
+bone leaf_l2 25.524
+bone leaf_r1 13.791
+bone leaf_r2 22.796
+bone arm_l1 19.027
+bone arm_l2 0.000
+bone arm_r1 -88.257
+bone arm_r2 0.000
+face 0.269 -0.104 0.878 0.000 0.442 0.000 1.000
+hidden scarf
+231 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.992 1.016
+bone body -0.798 0.000 -44.726
+bone head -0.580 1.645 -212.467
+bone leaf_l1 -0.339
+bone leaf_l2 24.547
+bone leaf_r1 0.195
+bone leaf_r2 24.547
+bone arm_l1 19.605
+bone arm_l2 0.000
+bone arm_r1 -42.300
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.155 0.000 1.000
+238 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.014
+bone body -0.728 0.000 -44.995
+bone head -1.500
+bone leaf_l1 -9.316
+bone leaf_l2 -8.220
+bone leaf_r1 -9.173
+bone leaf_r2 -4.338
+bone arm_l1 19.966
+bone arm_l2 0.000
+bone arm_r1 -19.966
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+245 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.011
+bone body -0.643 0.000 -45.469
+bone head -1.193
+bone leaf_l1 -5.665
+bone leaf_l2 -23.585
+bone leaf_r1 -6.008
+bone leaf_r2 -23.585
+bone arm_l1 19.914
+bone arm_l2 0.000
+bone arm_r1 -19.914
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+252 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.996 1.008
+bone body -0.544 0.000 -46.093
+bone head -0.434
+bone leaf_l1 -0.727
+bone leaf_l2 -11.079
+bone leaf_r1 -1.643
+bone leaf_r2 -11.639
+bone arm_l1 19.557
+bone arm_l2 0.000
+bone arm_r1 -19.557
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+259 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.006
+bone body -0.433 0.000 -46.837
+bone head 0.268
+bone leaf_l1 -0.869
+bone leaf_l2 13.440
+bone leaf_r1 -1.389
+bone leaf_r2 8.244
+bone arm_l1 18.902
+bone arm_l2 0.000
+bone arm_r1 -18.902
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+260 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.005
+bone body -0.417 0.000 -46.948
+bone head 0.333
+bone leaf_l1 -1.082
+bone leaf_l2 13.990
+bone leaf_r1 -1.488
+bone leaf_r2 8.929
+bone arm_l1 18.797
+bone arm_l2 0.000
+bone arm_r1 -18.797
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+[scene two states]
+1 is idle 1 1 0
+5 do set busy 1 : yes
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.448 0.000 -49.847
+bone head -1.090
+bone leaf_l1 3.183
+bone leaf_l2 -3.790
+bone leaf_r1 2.882
+bone leaf_r2 -3.274
+bone arm_l1 16.039
+bone arm_l2 0.000
+bone arm_r1 -16.039
+bone arm_r2 0.000
+face 0.321 0.000 0.100 0.000 0.100 0.000 1.000
+11 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.491 0.000 -49.765
+bone head -1.178
+bone leaf_l1 3.368
+bone leaf_l2 -3.173
+bone leaf_r1 2.287
+bone leaf_r2 -1.445
+bone arm_l1 16.018
+bone arm_l2 0.000
+bone arm_r1 -16.018
+bone arm_r2 0.000
+face 0.360 0.000 0.100 0.000 0.100 0.000 1.000
+22 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.001
+bone body 0.656 0.000 -49.026
+bone head 2.962
+bone leaf_l1 -4.681
+bone leaf_l2 0.007
+bone leaf_r1 -5.900
+bone leaf_r2 -8.443
+bone arm_l1 16.013
+bone arm_l2 0.000
+bone arm_r1 -16.013
+bone arm_r2 0.000
+face -0.414 0.000 0.100 0.000 0.100 0.000 1.000
+33 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.003
+bone body 0.779 0.000 -47.938
+bone head -1.303
+bone leaf_l1 2.675
+bone leaf_l2 2.281
+bone leaf_r1 15.092
+bone leaf_r2 0.874
+bone arm_l1 16.143
+bone arm_l2 0.000
+bone arm_r1 -16.143
+bone arm_r2 0.000
+face -0.774 0.000 0.512 0.000 0.100 0.000 1.000
+40 do set hover 1 : yes
+44 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.006
+bone body 0.861 0.000 -46.726 1.035 0.971
+bone head -9.421
+bone leaf_l1 24.130
+bone leaf_l2 9.694
+bone leaf_r1 1.859
+bone leaf_r2 26.598
+bone arm_l1 41.855
+bone arm_l2 0.000
+bone arm_r1 -16.487
+bone arm_r2 0.000
+face -0.053 0.000 0.103 0.000 0.508 0.000 1.000
+55 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body 0.898 0.000 -45.638 1.060 0.950
+bone head -9.593
+bone leaf_l1 -24.099
+bone leaf_l2 26.906
+bone leaf_r1 -11.894
+bone leaf_r2 -13.875
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -17.158
+bone arm_r2 0.000
+face 0.747 0.000 0.100 0.000 0.800 0.000 1.000
+66 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.014
+bone body 0.887 0.000 -44.899 1.060 0.950
+bone head -1.901
+bone leaf_l1 -6.879
+bone leaf_l2 -19.452
+bone leaf_r1 -8.702
+bone leaf_r2 -19.049
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -18.170
+bone arm_r2 0.000
+face 0.488 0.000 0.100 0.000 0.800 0.000 1.000
+77 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.992 1.016
+bone body 0.830 0.000 -44.667 1.060 0.950
+bone head 2.994
+bone leaf_l1 11.628
+bone leaf_l2 25.136
+bone leaf_r1 3.437
+bone leaf_r2 1.721
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -19.288
+bone arm_r2 0.000
+face -0.488 0.000 0.100 0.000 0.800 0.000 1.000
+88 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.014
+bone body 0.728 0.000 -44.995 1.060 0.950
+bone head -2.085
+bone leaf_l1 -2.143
+bone leaf_l2 23.416
+bone leaf_r1 11.872
+bone leaf_r2 13.419
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -19.966
+bone arm_r2 0.000
+face -0.747 0.000 0.100 0.000 0.800 0.000 1.000
+99 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body 0.588 0.000 -45.815 1.060 0.950
+bone head -9.884
+bone leaf_l1 19.207
+bone leaf_l2 -21.344
+bone leaf_r1 -0.127
+bone leaf_r2 14.397
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -19.739
+bone arm_r2 0.000
+face 0.053 0.000 0.100 0.000 0.800 0.000 1.000
+100 do set busy 0 : yes
+110 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.005
+bone body 0.417 0.000 -46.948 1.060 0.950
+bone head 5.859
+bone leaf_l1 -25.209
+bone leaf_l2 -7.299
+bone leaf_r1 -24.895
+bone leaf_r2 -25.779
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -18.797
+bone arm_r2 0.000
+face -0.483 0.041 0.100 0.000 0.800 0.000 1.000
+121 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.224 0.000 -48.158 1.060 0.950
+bone head 9.000
+bone leaf_l1 21.020
+bone leaf_l2 -26.718
+bone leaf_r1 14.330
+bone leaf_r2 -19.393
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -17.683
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.800 0.000 1.000
+132 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.001
+bone body 0.019 0.000 -49.195 1.060 0.950
+bone head 9.000
+bone leaf_l1 0.129
+bone leaf_l2 18.968
+bone leaf_r1 -2.174
+bone leaf_r2 18.968
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -16.807
+bone arm_r2 0.000
+face -0.524 -0.072 0.724 0.000 0.800 0.000 1.000
+140 do set hover 0 : yes
+143 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.187 0.000 -49.847 1.035 0.971
+bone head 5.962
+bone leaf_l1 -0.094
+bone leaf_l2 -26.202
+bone leaf_r1 11.017
+bone leaf_r2 -26.202
+bone arm_l1 41.774
+bone arm_l2 0.000
+bone arm_r1 -16.294
+bone arm_r2 0.000
+face 0.507 -0.627 0.100 0.000 0.820 0.000 1.000
+154 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.383 0.000 -49.977
+bone head 5.000
+bone leaf_l1 -2.025
+bone leaf_l2 -1.939
+bone leaf_r1 -6.483
+bone leaf_r2 20.985
+bone arm_l1 16.064
+bone arm_l2 0.000
+bone arm_r1 -16.064
+bone arm_r2 0.000
+face 0.552 -0.648 0.100 0.000 0.900 0.000 1.000
+165 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.559 0.000 -49.556
+bone head 4.955
+bone leaf_l1 1.834
+bone leaf_l2 4.269
+bone leaf_r1 -1.297
+bone leaf_r2 -19.465
+bone arm_l1 16.000
+bone arm_l2 0.000
+bone arm_r1 -16.000
+bone arm_r2 0.000
+face 0.560 -0.640 0.100 0.000 0.900 0.000 1.000
+176 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.001
+bone body -0.705 0.000 -48.666
+bone head 4.843
+bone leaf_l1 2.209
+bone leaf_l2 0.179
+bone leaf_r1 4.973
+bone leaf_r2 3.102
+bone arm_l1 16.046
+bone arm_l2 0.000
+bone arm_r1 -16.046
+bone arm_r2 0.000
+face 0.572 -0.628 0.100 0.000 0.900 0.000 1.000
+187 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.004
+bone body -0.814 0.000 -47.494
+bone head 4.683
+bone leaf_l1 1.885
+bone leaf_l2 3.106
+bone leaf_r1 1.219
+bone leaf_r2 11.470
+bone arm_l1 16.235
+bone arm_l2 0.000
+bone arm_r1 -16.235
+bone arm_r2 0.000
+face 0.586 -0.614 0.100 0.000 0.900 0.000 1.000
+198 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.996 1.008
+bone body -0.880 0.000 -46.293
+bone head 4.561
+bone leaf_l1 1.964
+bone leaf_l2 4.006
+bone leaf_r1 2.130
+bone leaf_r2 -2.794
+bone arm_l1 16.683
+bone arm_l2 0.000
+bone arm_r1 -16.683
+bone arm_r2 0.000
+face 0.595 -0.605 0.100 0.000 0.900 0.000 1.000
+200 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.996 1.008
+bone body -0.887 0.000 -46.093
+bone head 4.545
+bone leaf_l1 1.897
+bone leaf_l2 4.168
+bone leaf_r1 2.304
+bone leaf_r2 -1.721
+bone arm_l1 16.799
+bone arm_l2 0.000
+bone arm_r1 -16.799
+bone arm_r2 0.000
+face 0.597 -0.603 0.100 0.000 0.900 0.000 1.000
+[scene three states]
+1 is idle 1 1 0
+5 do set press 1 : yes
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.448 0.000 -49.847 1.140 0.840
+bone head 0.046
+bone leaf_l1 15.298
+bone leaf_l2 1.575
+bone leaf_r1 -18.085
+bone leaf_r2 -6.489
+bone arm_l1 10.000
+bone arm_l2 0.000
+bone arm_r1 -16.039
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+11 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.491 0.000 -49.765 1.140 0.840
+bone head 0.069
+bone leaf_l1 8.546
+bone leaf_l2 16.532
+bone leaf_r1 -10.520
+bone leaf_r2 -21.863
+bone arm_l1 10.000
+bone arm_l2 0.000
+bone arm_r1 -16.018
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+20 do set hover 1 : yes
+22 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.001
+bone body 0.656 0.000 -49.026 1.140 0.840
+bone head 2.528
+bone leaf_l1 -21.377
+bone leaf_l2 -11.347
+bone leaf_r1 12.518
+bone leaf_r2 21.132
+bone arm_l1 10.000
+bone arm_l2 0.000
+bone arm_r1 -16.013
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.281 0.000 1.000
+30 do set on 1 : yes
+33 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.003
+bone body 0.779 0.000 -47.938 1.140 0.840
+bone head 9.000 0.410 -210.761
+bone leaf_l1 7.935
+bone leaf_l2 -20.307
+bone leaf_r1 -1.414
+bone leaf_r2 -10.384
+bone arm_l1 10.000
+bone arm_l2 0.000
+bone arm_r1 -16.414
+bone arm_r2 0.000
+face 0.200 0.000 0.512 0.000 0.800 0.000 1.000
+44 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.006
+bone body 0.861 0.000 -46.726 1.140 0.840
+bone head 9.000 9.304 -227.280
+bone leaf_l1 3.072
+bone leaf_l2 26.598
+bone leaf_r1 8.841
+bone leaf_r2 0.536
+bone arm_l1 10.000
+bone arm_l2 0.000
+bone arm_r1 -44.218
+bone arm_r2 0.000
+face 0.200 0.000 0.103 0.000 0.800 0.000 1.000
+hidden scarf
+55 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body 0.898 0.000 -45.638 1.140 0.840
+bone head 9.000 11.573 -230.337
+bone leaf_l1 1.683
+bone leaf_l2 -14.614
+bone leaf_r1 -1.815
+bone leaf_r2 16.754
+bone arm_l1 10.000
+bone arm_l2 0.000
+bone arm_r1 -110.213
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.800 0.000 1.000
+hidden scarf
+66 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.014
+bone body 0.887 0.000 -44.899 1.140 0.840
+bone head 9.000 8.000 -222.000
+bone leaf_l1 3.014
+bone leaf_l2 4.853
+bone leaf_r1 0.944
+bone leaf_r2 -9.863
+bone arm_l1 10.000
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.029 0.012 0.100 0.000 0.800 0.000 1.000
+hidden scarf
+70 do set press 0 : yes
+77 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.992 1.016
+bone body 0.830 0.000 -44.667 1.060 0.950
+bone head 9.000 8.000 -222.000
+bone leaf_l1 -3.773
+bone leaf_l2 -20.700
+bone leaf_r1 5.942
+bone leaf_r2 25.136
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.800 0.000 1.000
+hidden scarf
+88 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.014
+bone body 0.728 0.000 -44.995 1.060 0.950
+bone head 9.000 8.000 -222.000
+bone leaf_l1 3.713
+bone leaf_l2 2.331
+bone leaf_r1 -9.553
+bone leaf_r2 -8.956
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.800 0.000 1.000
+hidden scarf
+99 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body 0.588 0.000 -45.815 1.060 0.950
+bone head 9.000 8.000 -222.000
+bone leaf_l1 -3.559
+bone leaf_l2 12.681
+bone leaf_r1 2.997
+bone leaf_r2 -16.551
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.800 0.000 1.000
+hidden scarf
+100 do set busy 1 : yes
+108 do set press 1 : yes
+110 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.005
+bone body 0.417 0.000 -46.948 1.140 0.840
+bone head 1.772 8.000 -222.000
+bone leaf_l1 23.741
+bone leaf_l2 -9.061
+bone leaf_r1 -12.726
+bone leaf_r2 20.058
+bone arm_l1 10.000
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.072 0.009 0.100 0.000 0.800 0.000 1.000
+hidden scarf
+112 do set press 0 : yes
+121 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.224 0.000 -48.158 1.060 0.950
+bone head 2.543 8.000 -222.000
+bone leaf_l1 -18.684
+bone leaf_l2 -6.828
+bone leaf_r1 -3.688
+bone leaf_r2 4.571
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.666 0.000 0.100 0.000 0.800 0.000 1.000
+hidden scarf
+132 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.001
+bone body 0.019 0.000 -49.195 1.060 0.950
+bone head -4.475 8.000 -222.000
+bone leaf_l1 18.285
+bone leaf_l2 -26.869
+bone leaf_r1 8.866
+bone leaf_r2 -7.490
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.614 0.000 0.724 0.000 0.800 0.000 1.000
+hidden scarf
+143 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.187 0.000 -49.847 1.060 0.950
+bone head -10.828 8.000 -222.000
+bone leaf_l1 8.771
+bone leaf_l2 19.635
+bone leaf_r1 -1.696
+bone leaf_r2 19.635
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.334 0.000 0.100 0.000 0.800 0.000 1.000
+hidden scarf
+150 do set hover 0 : yes
+154 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.383 0.000 -49.977 1.025 0.979
+bone head -7.821 8.000 -222.000
+bone leaf_l1 -21.806
+bone leaf_l2 -22.271
+bone leaf_r1 -11.281
+bone leaf_r2 -24.852
+bone arm_l1 34.386
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.793 0.000 0.100 0.000 0.858 0.000 1.000
+hidden scarf
+155 do set on 0 : yes
+165 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.559 0.000 -49.556
+bone head 0.865 4.499 -216.748
+bone leaf_l1 14.482
+bone leaf_l2 -23.093
+bone leaf_r1 -5.694
+bone leaf_r2 -16.189
+bone arm_l1 16.000
+bone arm_l2 0.000
+bone arm_r1 -80.108
+bone arm_r2 0.000
+face 0.153 0.000 0.100 0.000 0.900 0.000 1.000
+hidden scarf
+176 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.001
+bone body -0.705 0.000 -48.666
+bone head 2.223 0.157 -210.236
+bone leaf_l1 2.377
+bone leaf_l2 24.545
+bone leaf_r1 9.630
+bone leaf_r2 3.399
+bone arm_l1 16.046
+bone arm_l2 0.000
+bone arm_r1 -18.288
+bone arm_r2 0.000
+face -0.710 0.000 0.100 0.000 0.900 0.000 1.000
+187 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.004
+bone body -0.814 0.000 -47.494
+bone head -5.298
+bone leaf_l1 7.499
+bone leaf_l2 -19.832
+bone leaf_r1 13.169
+bone leaf_r2 22.951
+bone arm_l1 16.235
+bone arm_l2 0.000
+bone arm_r1 -16.235
+bone arm_r2 0.000
+face -0.555 0.000 0.100 0.000 0.900 0.000 1.000
+198 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.996 1.008
+bone body -0.880 0.000 -46.293
+bone head -10.962
+bone leaf_l1 6.629
+bone leaf_l2 22.041
+bone leaf_r1 -2.798
+bone leaf_r2 9.663
+bone arm_l1 16.683
+bone arm_l2 0.000
+bone arm_r1 -16.683
+bone arm_r2 0.000
+face 0.414 0.000 0.100 0.000 0.900 0.000 1.000
+200 do set busy 0 : yes
+209 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body -0.900 0.000 -45.313
+bone head 1.498
+bone leaf_l1 -20.978
+bone leaf_l2 -17.153
+bone leaf_r1 -21.616
+bone leaf_r2 -19.031
+bone arm_l1 17.503
+bone arm_l2 0.000
+bone arm_r1 -17.503
+bone arm_r2 0.000
+face 0.645 -0.445 0.100 0.000 0.900 0.000 1.000
+220 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.992 1.015
+bone body -0.872 0.000 -44.752
+bone head 3.054
+bone leaf_l1 23.414
+bone leaf_l2 -19.842
+bone leaf_r1 16.943
+bone leaf_r2 -8.253
+bone arm_l1 18.608
+bone arm_l2 0.000
+bone arm_r1 -18.608
+bone arm_r2 0.000
+face 0.400 -0.300 1.000 0.000 0.662 0.000 1.000
+231 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.992 1.016
+bone body -0.798 0.000 -44.726
+bone head -0.580
+bone leaf_l1 2.358
+bone leaf_l2 24.547
+bone leaf_r1 1.566
+bone leaf_r2 24.547
+bone arm_l1 19.605
+bone arm_l2 0.000
+bone arm_r1 -19.605
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.155 0.000 1.000
+242 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body -0.681 0.000 -45.240
+bone head -1.388
+bone leaf_l1 -8.924
+bone leaf_l2 -22.044
+bone leaf_r1 -9.384
+bone leaf_r2 -23.023
+bone arm_l1 19.982
+bone arm_l2 0.000
+bone arm_r1 -19.982
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+253 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.996 1.008
+bone body -0.529 0.000 -46.191
+bone head -0.309
+bone leaf_l1 -0.312
+bone leaf_l2 -13.489
+bone leaf_r1 -1.162
+bone leaf_r2 -10.973
+bone arm_l1 19.482
+bone arm_l2 0.000
+bone arm_r1 -19.482
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+260 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.005
+bone body -0.417 0.000 -46.948
+bone head 0.333
+bone leaf_l1 -0.857
+bone leaf_l2 14.350
+bone leaf_r1 -1.191
+bone leaf_r2 10.495
+bone arm_l1 18.797
+bone arm_l2 0.000
+bone arm_r1 -18.797
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+[scene clip over states]
+1 is idle 1 1 0
+5 do set hover 1 : yes
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.448 0.000 -49.847 1.035 0.971
+bone head 5.266
+bone leaf_l1 -9.223
+bone leaf_l2 0.780
+bone leaf_r1 -22.342
+bone leaf_r2 4.944
+bone arm_l1 41.668
+bone arm_l2 0.000
+bone arm_r1 -16.039
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.508 0.000 1.000
+11 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.491 0.000 -49.765 1.052 0.956
+bone head 7.873
+bone leaf_l1 -11.626
+bone leaf_l2 -1.109
+bone leaf_r1 -22.133
+bone leaf_r2 -12.571
+bone arm_l1 54.449
+bone arm_l2 0.000
+bone arm_r1 -16.018
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.712 0.000 1.000
+20 do set on 1 : yes
+22 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.001
+bone body 0.656 0.000 -49.026 1.060 0.950
+bone head 9.000 0.184 -210.341
+bone leaf_l1 10.819
+bone leaf_l2 -19.441
+bone leaf_r1 15.000
+bone leaf_r2 -21.917
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -16.109
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.800 0.000 1.000
+30 do play wave : yes
+30 is wave 1 1 0
+32 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.003
+bone body -1.075 0.000 -48.049 1.060 0.950
+bone head 2.647 7.265 -223.493
+bone leaf_l1 24.841
+bone leaf_l2 24.704
+bone leaf_r1 24.841
+bone leaf_r2 21.873
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -14.239
+bone arm_r2 -3.268
+face 0.015 0.000 0.093 0.926 0.350 0.258 1.000
+hidden scarf
+33 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.003
+bone body -1.580 0.000 -47.938 1.060 0.950
+bone head 2.765 8.302 -225.419
+bone leaf_l1 24.863
+bone leaf_l2 24.716
+bone leaf_r1 24.863
+bone leaf_r2 22.245
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -11.556
+bone arm_r2 -4.706
+face 0.000 0.000 0.078 1.000 0.377 0.358 1.000
+hidden scarf
+44 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.006
+bone body -3.889 0.000 -46.726 1.060 0.950
+bone head 6.806 12.092 -231.547
+bone leaf_l1 -6.500
+bone leaf_l2 8.352
+bone leaf_r1 -15.503
+bone leaf_r2 9.525
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -106.226
+bone arm_r2 -17.647
+face 0.000 0.000 0.017 1.000 0.781 0.799 1.000
+hidden scarf
+50 do set hover 0 : yes
+55 do set busy 1 : yes
+55 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body -4.000 0.000 -45.638 1.016 0.987
+bone head 7.000 8.000 -222.000
+bone leaf_l1 0.007
+bone leaf_l2 -18.228
+bone leaf_r1 14.253
+bone leaf_r2 -18.931
+bone arm_l1 28.265
+bone arm_l2 0.000
+bone arm_r1 -117.654
+bone arm_r2 -3.686
+face 0.000 0.000 0.000 1.000 0.776 0.783 1.000
+hidden scarf
+66 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.014
+bone body -4.000 0.000 -44.899
+bone head 7.000 8.000 -222.000
+bone leaf_l1 7.018
+bone leaf_l2 9.103
+bone leaf_r1 -0.102
+bone leaf_r2 26.385
+bone arm_l1 18.170
+bone arm_l2 0.000
+bone arm_r1 -116.975
+bone arm_r2 7.123
+face 0.000 0.000 0.000 1.000 0.742 0.766 1.000
+hidden scarf
+77 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.992 1.016
+bone body -4.000 0.000 -44.667
+bone head 7.000 8.000 -222.000
+bone leaf_l1 -9.322
+bone leaf_l2 22.803
+bone leaf_r1 -2.838
+bone leaf_r2 -13.842
+bone arm_l1 19.288
+bone arm_l2 0.000
+bone arm_r1 -116.296
+bone arm_r2 -16.431
+face 0.000 0.000 0.000 1.000 0.709 0.748 1.000
+hidden scarf
+88 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.014
+bone body -4.000 0.000 -44.995
+bone head 7.000 8.000 -222.000
+bone leaf_l1 2.436
+bone leaf_l2 -22.420
+bone leaf_r1 0.843
+bone leaf_r2 -2.911
+bone arm_l1 19.966
+bone arm_l2 0.000
+bone arm_r1 -115.617
+bone arm_r2 16.673
+face 0.000 0.000 0.000 1.000 0.676 0.730 1.000
+hidden scarf
+99 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body -4.000 0.000 -45.815
+bone head 7.000 8.000 -222.000
+bone leaf_l1 7.951
+bone leaf_l2 20.576
+bone leaf_r1 -2.156
+bone leaf_r2 8.091
+bone arm_l1 19.739
+bone arm_l2 0.000
+bone arm_r1 -114.938
+bone arm_r2 -24.425
+face 0.000 0.000 0.875 1.000 0.642 0.713 1.000
+hidden scarf
+110 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.005
+bone body -4.000 0.000 -46.948
+bone head 7.000 8.000 -222.000
+bone leaf_l1 -14.250
+bone leaf_l2 4.810
+bone leaf_r1 -2.245
+bone leaf_r2 -8.056
+bone arm_l1 18.797
+bone arm_l2 0.000
+bone arm_r1 -114.259
+bone arm_r2 7.986
+face 0.000 0.000 0.900 1.000 0.609 0.612 1.000
+hidden scarf
+121 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body -3.036 0.000 -48.158
+bone head 5.313 8.000 -222.000
+bone leaf_l1 15.770
+bone leaf_l2 -26.718
+bone leaf_r1 -1.408
+bone leaf_r2 -2.889
+bone arm_l1 17.683
+bone arm_l2 0.000
+bone arm_r1 -94.668
+bone arm_r2 5.074
+face 0.000 0.000 0.189 1.000 0.433 0.292 1.000
+hidden scarf
+132 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.001
+bone body -0.093 0.000 -49.195
+bone head 1.523 8.000 -222.000
+bone leaf_l1 -12.773
+bone leaf_l2 18.968
+bone leaf_r1 -3.322
+bone leaf_r2 -4.974
+bone arm_l1 16.807
+bone arm_l2 0.000
+bone arm_r1 -103.326
+bone arm_r2 0.167
+face -0.553 0.000 0.562 0.259 0.462 0.000 1.000
+hidden scarf
+138 say clip_finished wave
+138 is idle 1 1 0
+140 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.131 0.000 -49.719
+bone head -3.662 8.000 -222.000
+bone leaf_l1 6.146
+bone leaf_l2 -26.466
+bone leaf_r1 11.770
+bone leaf_r2 -7.267
+bone arm_l1 16.398
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.666 0.000 0.393 0.000 0.777 0.000 1.000
+hidden scarf
+143 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.187 0.000 -49.847
+bone head -6.099 8.000 -222.000
+bone leaf_l1 19.100
+bone leaf_l2 -26.202
+bone leaf_r1 12.874
+bone leaf_r2 2.200
+bone arm_l1 16.294
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.488 0.000 0.100 0.000 0.847 0.000 1.000
+hidden scarf
+154 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.383 0.000 -49.977
+bone head -10.994 8.000 -222.000
+bone leaf_l1 1.568
+bone leaf_l2 20.985
+bone leaf_r1 -5.631
+bone leaf_r2 18.923
+bone arm_l1 16.064
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.488 0.000 0.100 0.000 0.900 0.000 1.000
+hidden scarf
+165 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.559 0.000 -49.556
+bone head -6.124 8.000 -222.000
+bone leaf_l1 -15.990
+bone leaf_l2 -23.093
+bone leaf_r1 -13.271
+bone leaf_r2 -23.093
+bone arm_l1 16.000
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.747 0.000 0.100 0.000 0.900 0.000 1.000
+hidden scarf
+168 do play wave : yes
+168 is wave 1 1 0
+170 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.001
+bone body -1.178 0.000 -49.195
+bone head 1.840 8.000 -222.000
+bone leaf_l1 -11.628
+bone leaf_l2 -22.251
+bone leaf_r1 -19.894
+bone leaf_r2 -22.251
+bone arm_l1 16.004
+bone arm_l2 0.000
+bone arm_r1 -21.358
+bone arm_r2 -3.268
+face 0.036 0.000 0.085 0.926 0.357 0.258 1.000
+hidden scarf
+176 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.001
+bone body -3.000 0.000 -48.666
+bone head 5.250 8.000 -222.000
+bone leaf_l1 21.108
+bone leaf_l2 -21.291
+bone leaf_r1 6.367
+bone leaf_r2 -21.291
+bone arm_l1 16.046
+bone arm_l2 0.000
+bone arm_r1 -41.753
+bone arm_r2 -10.588
+face 0.000 0.000 0.050 1.000 0.625 0.657 1.000
+hidden scarf
+178 do set on 0 : yes
+183 do hit_stop 0.2
+187 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.003
+bone body -3.889 0.000 -48.049
+bone head 6.806 7.103 -220.655
+bone leaf_l1 11.243
+bone leaf_l2 25.398
+bone leaf_r1 11.094
+bone leaf_r2 9.023
+bone arm_l1 16.125
+bone arm_l2 0.000
+bone arm_r1 -106.226
+bone arm_r2 -17.647
+face 0.000 0.000 0.017 1.000 0.781 0.799 1.000
+hidden scarf
+188 do set busy 0 : yes
+198 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.003
+bone body -4.000 0.000 -47.716
+bone head 7.000 5.926 -218.889
+bone leaf_l1 1.180
+bone leaf_l2 25.779
+bone leaf_r1 8.573
+bone leaf_r2 20.518
+bone arm_l1 16.184
+bone arm_l2 0.000
+bone arm_r1 -116.449
+bone arm_r2 -21.176
+face 0.000 0.000 0.000 1.000 0.800 0.796 1.000
+hidden scarf
+209 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.007
+bone body -4.000 0.000 -46.506
+bone head 7.000 0.897 -211.345
+bone leaf_l1 -6.127
+bone leaf_l2 -19.119
+bone leaf_r1 -2.022
+bone leaf_r2 6.933
+bone arm_l1 16.579
+bone arm_l2 0.000
+bone arm_r1 -117.469
+bone arm_r2 13.726
+face 0.000 0.000 0.000 1.000 0.767 0.779 1.000
+220 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.011
+bone body -4.000 0.000 -45.469
+bone head 7.000
+bone leaf_l1 6.100
+bone leaf_l2 -7.608
+bone leaf_r1 2.529
+bone leaf_r2 -10.000
+bone arm_l1 17.326
+bone arm_l2 0.000
+bone arm_r1 -116.790
+bone arm_r2 -12.267
+face 0.000 0.000 0.000 1.000 0.733 0.761 1.000
+231 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.015
+bone body -4.000 0.000 -44.817
+bone head 7.000
+bone leaf_l1 -0.085
+bone leaf_l2 23.396
+bone leaf_r1 1.491
+bone leaf_r2 12.983
+bone arm_l1 18.387
+bone arm_l2 0.000
+bone arm_r1 -116.111
+bone arm_r2 2.146
+face 0.000 0.000 0.000 1.000 0.700 0.743 1.000
+242 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.992 1.016
+bone body -4.000 0.000 -44.687
+bone head 7.000
+bone leaf_l1 -0.515
+bone leaf_l2 -8.358
+bone leaf_r1 -0.725
+bone leaf_r2 1.319
+bone arm_l1 19.451
+bone arm_l2 0.000
+bone arm_r1 -115.432
+bone arm_r2 0.803
+face 0.000 0.000 0.275 1.000 0.667 0.726 1.000
+253 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.013
+bone body -4.000 0.000 -45.108
+bone head 7.000
+bone leaf_l1 -0.311
+bone leaf_l2 1.978
+bone leaf_r1 -1.058
+bone leaf_r2 -1.875
+bone arm_l1 19.991
+bone arm_l2 0.000
+bone arm_r1 -114.753
+bone arm_r2 -15.462
+face 0.000 0.000 0.900 1.000 0.633 0.708 1.000
+264 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.996 1.009
+bone body -4.000 0.000 -45.998
+bone head 7.000
+bone leaf_l1 -1.737
+bone leaf_l2 1.927
+bone leaf_r1 -1.789
+bone leaf_r2 0.375
+bone arm_l1 19.624
+bone arm_l2 0.000
+bone arm_r1 -114.074
+bone arm_r2 7.644
+face 0.000 0.000 0.900 1.000 0.600 0.525 1.000
+268 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.996 1.007
+bone body -3.723 0.000 -46.398
+bone head 6.516
+bone leaf_l1 -1.898
+bone leaf_l2 -1.649
+bone leaf_r1 -1.802
+bone leaf_r2 -0.868
+bone arm_l1 19.307
+bone arm_l2 0.000
+bone arm_r1 -110.086
+bone arm_r2 6.633
+face 0.000 0.000 0.544 1.000 0.517 0.408 1.000
+[scene states to the left]
+1 is idle 1 1 0
+5 do face -1
+5 is idle -1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig -0.850 1.021
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.448 0.000 -49.847
+bone head 0.046
+bone leaf_l1 -0.374
+bone leaf_l2 -2.231
+bone leaf_r1 -0.473
+bone leaf_r2 -2.164
+bone arm_l1 16.039
+bone arm_l2 0.000
+bone arm_r1 -16.039
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+20 do set hover 1 : yes
+30 do set on 1 : yes
+31 see
+place 0.000 0.000 0.000 0.000
+rig -1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.760 0.000 -48.158 1.060 0.950
+bone head 9.000 0.058 -210.107
+bone leaf_l1 -1.334
+bone leaf_l2 -13.562
+bone leaf_r1 -4.815
+bone leaf_r2 -20.575
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -16.128
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.800 0.000 1.000
+62 see
+place 0.000 0.000 0.000 0.000
+rig -1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.013
+bone body 0.897 0.000 -45.108 1.060 0.950
+bone head 9.000 8.415 -222.969
+bone leaf_l1 4.939
+bone leaf_l2 -0.619
+bone leaf_r1 -1.369
+bone leaf_r2 -19.173
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -127.734
+bone arm_r2 0.000
+face 0.187 0.001 0.100 0.000 0.800 0.000 1.000
+hidden scarf
+90 do face 1
+90 is idle 1 1 0
+92 see
+place 0.000 0.000 0.000 0.000
+rig -0.550 1.057
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body 0.681 0.000 -45.240 1.060 0.950
+bone head 9.000 8.000 -222.000
+bone leaf_l1 -0.147
+bone leaf_l2 1.590
+bone leaf_r1 -1.803
+bone leaf_r2 -6.757
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.800 0.000 1.000
+hidden scarf
+93 see
+place 0.000 0.000 0.000 0.000
+rig 0.700 1.040
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body 0.669 0.000 -45.313 1.060 0.950
+bone head 9.000 8.000 -222.000
+bone leaf_l1 -0.299
+bone leaf_l2 2.381
+bone leaf_r1 -1.726
+bone leaf_r2 -7.455
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.800 0.000 1.000
+hidden scarf
+124 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.168 0.000 -48.473 1.060 0.950
+bone head 9.000 8.000 -222.000
+bone leaf_l1 -1.683
+bone leaf_l2 -3.576
+bone leaf_r1 -1.701
+bone leaf_r2 -5.267
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.800 0.000 1.000
+hidden scarf
+155 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.400 0.000 -49.960 1.060 0.950
+bone head 9.000 8.000 -222.000
+bone leaf_l1 0.364
+bone leaf_l2 -2.262
+bone leaf_r1 0.291
+bone leaf_r2 -2.540
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.553 -0.647 0.100 0.000 0.800 0.000 1.000
+hidden scarf
+160 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.482 0.000 -49.808 1.060 0.950
+bone head 9.000 8.000 -222.000
+bone leaf_l1 0.776
+bone leaf_l2 -1.360
+bone leaf_r1 0.698
+bone leaf_r2 -1.732
+bone arm_l1 60.000
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.556 -0.644 0.100 0.000 0.800 0.000 1.000
+hidden scarf
+[scene states with reduced motion]
+1 do calm 1
+1 is idle 1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body 0.331
+bone head 0.000
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -16.110
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+20 do set busy 1 : yes
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body 0.331
+bone head -4.000
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -16.110
+bone arm_r2 0.000
+face 0.000 0.000 0.100 0.000 0.100 0.000 1.000
+50 do set on 1 : yes
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body 0.331
+bone head -4.000 8.000 -222.000
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.000 0.000 0.100 0.000 0.100 0.000 1.000
+hidden scarf
+90 do set busy 0 : yes
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body 0.331
+bone head 0.000 8.000 -222.000
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+hidden scarf
+120 do calm 0
+124 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.168 0.000 -48.473
+bone head -4.507 8.000 -222.000
+bone leaf_l1 11.293
+bone leaf_l2 1.266
+bone leaf_r1 10.339
+bone leaf_r2 -0.194
+bone arm_l1 17.399
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.501 0.000 1.000
+hidden scarf
+130 do set busy 1 : yes
+155 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.400 0.000 -49.960
+bone head 0.728 8.000 -222.000
+bone leaf_l1 2.045
+bone leaf_l2 21.135
+bone leaf_r1 13.386
+bone leaf_r2 1.166
+bone arm_l1 16.052
+bone arm_l2 0.000
+bone arm_r1 -130.000
+bone arm_r2 0.000
+face -0.793 0.000 0.100 0.000 0.900 0.000 1.000
+hidden scarf
+160 do set on 0 : yes
+165 do calm 1
+186 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body 0.331
+bone head -4.000
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -16.110
+bone arm_r2 0.000
+face 0.000 0.000 0.100 0.000 0.100 0.000 1.000
+200 do play wave : yes
+200 is wave 1 1 0
+202 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body -1.107
+bone head 1.684
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -12.922
+bone arm_r2 -3.268
+face 0.000 0.000 0.085 0.926 0.298 0.258 1.000
+217 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body -4.000
+bone head 7.000
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -116.449
+bone arm_r2 -21.176
+face 0.000 0.000 0.000 1.000 0.800 0.796 1.000
+248 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body -4.000
+bone head 7.000
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -116.235
+bone arm_r2 -11.123
+face 0.000 0.000 0.000 1.000 0.706 0.746 1.000
+260 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body -4.000
+bone head 7.000
+bone leaf_l1 0.000
+bone leaf_l2 0.000
+bone leaf_r1 0.000
+bone leaf_r2 0.000
+bone arm_l1 16.110
+bone arm_l2 0.000
+bone arm_r1 -115.494
+bone arm_r2 7.123
+face 0.000 0.000 0.144 1.000 0.670 0.727 1.000
+[scene own wave]
+1 is idle 1 1 0
+5 do play wave : yes
+5 is wave 1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -1.914 0.000 -49.847
+bone head 3.349
+bone leaf_l1 0.857
+bone leaf_l2 -3.386
+bone leaf_r1 0.722
+bone leaf_r2 -3.328
+bone arm_l1 16.039
+bone arm_l2 0.000
+bone arm_r1 -10.444
+bone arm_r2 -5.882
+face 0.000 0.000 0.072 1.000 0.435 0.431 1.000
+10 do play wave : yes
+10 say clip_finished wave
+10 answer play wave : yes
+11 say clip_finished wave
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body -4.000 0.000 -48.158
+bone head 7.000
+bone leaf_l1 2.172
+bone leaf_l2 1.217
+bone leaf_r1 2.346
+bone leaf_r2 0.866
+bone arm_l1 16.109
+bone arm_l2 0.000
+bone arm_r1 -117.963
+bone arm_r2 -23.635
+face 0.000 0.000 0.000 1.000 0.791 0.791 1.000
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.013
+bone body -4.000 0.000 -45.108
+bone head 7.000
+bone leaf_l1 1.205
+bone leaf_l2 3.724
+bone leaf_r1 1.502
+bone leaf_r2 4.021
+bone arm_l1 17.779
+bone arm_l2 0.000
+bone arm_r1 -116.049
+bone arm_r2 8.267
+face 0.000 0.000 0.000 1.000 0.697 0.742 1.000
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body -4.000 0.000 -45.313
+bone head 7.000
+bone leaf_l1 -1.043
+bone leaf_l2 0.425
+bone leaf_r1 -1.402
+bone leaf_r2 -0.267
+bone arm_l1 19.966
+bone arm_l2 0.000
+bone arm_r1 -114.136
+bone arm_r2 7.802
+face 0.000 0.000 0.900 1.000 0.603 0.554 1.000
+119 say clip_finished wave
+119 is idle 1 1 0
+121 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.224 0.000 -48.158
+bone head -4.523
+bone leaf_l1 -3.452
+bone leaf_l2 7.355
+bone leaf_r1 -3.682
+bone leaf_r2 7.410
+bone arm_l1 17.683
+bone arm_l2 0.000
+bone arm_r1 -17.683
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.504 0.000 1.000
+124 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.168 0.000 -48.473
+bone head -4.507
+bone leaf_l1 -5.332
+bone leaf_l2 2.358
+bone leaf_r1 -5.860
+bone leaf_r2 2.641
+bone arm_l1 17.399
+bone arm_l2 0.000
+bone arm_r1 -17.399
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.501 0.000 1.000
+128 do play wave : yes
+128 is wave 1 1 0
+130 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.001
+bone body -1.127 0.000 -49.026
+bone head 1.671
+bone leaf_l1 -16.081
+bone leaf_l2 -6.127
+bone leaf_r1 -20.642
+bone leaf_r2 -3.995
+bone arm_l1 16.937
+bone arm_l2 0.000
+bone arm_r1 -12.983
+bone arm_r2 -3.268
+face -0.049 0.000 0.088 0.926 0.329 0.258 1.000
+155 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -4.000 0.000 -49.960
+bone head 7.000
+bone leaf_l1 -1.052
+bone leaf_l2 14.369
+bone leaf_r1 -0.994
+bone leaf_r2 14.657
+bone arm_l1 16.052
+bone arm_l2 0.000
+bone arm_r1 -117.531
+bone arm_r2 8.840
+face 0.000 0.000 0.000 1.000 0.770 0.780 1.000
+186 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.003
+bone body -4.000 0.000 -47.605
+bone head 7.000
+bone leaf_l1 1.849
+bone leaf_l2 7.474
+bone leaf_r1 2.003
+bone leaf_r2 7.522
+bone arm_l1 16.208
+bone arm_l2 0.000
+bone arm_r1 -115.617
+bone arm_r2 16.673
+face 0.000 0.000 0.000 1.000 0.676 0.730 1.000
+217 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.015
+bone body -3.426 0.000 -44.856
+bone head 5.995
+bone leaf_l1 1.054
+bone leaf_l2 5.052
+bone leaf_r1 1.305
+bone leaf_r2 5.395
+bone arm_l1 18.277
+bone arm_l2 0.000
+bone arm_r1 -103.672
+bone arm_r2 5.919
+face 0.000 0.000 0.367 1.000 0.475 0.350 1.000
+236 say clip_finished wave
+236 is idle 1 1 0
+238 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.014
+bone body -0.728 0.000 -44.995
+bone head -1.500
+bone leaf_l1 0.338
+bone leaf_l2 9.049
+bone leaf_r1 -0.100
+bone leaf_r2 7.887
+bone arm_l1 19.966
+bone arm_l2 0.000
+bone arm_r1 -19.966
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+248 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body -0.602 0.000 -45.725
+bone head -0.917
+bone leaf_l1 -5.265
+bone leaf_l2 -3.681
+bone leaf_r1 -6.251
+bone leaf_r2 -4.627
+bone arm_l1 19.790
+bone arm_l2 0.000
+bone arm_r1 -19.790
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+276 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.001
+bone body -0.131 0.000 -48.666
+bone head 0.397
+bone leaf_l1 -1.965
+bone leaf_l2 -0.187
+bone leaf_r1 -1.865
+bone leaf_r2 0.121
+bone arm_l1 17.230
+bone arm_l2 0.000
+bone arm_r1 -17.230
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+[scene own cheer]
+1 is idle 1 1 0
+5 do play cheer : yes
+5 is cheer 1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.071 0.900
+bone body 0.448 0.000 -49.847
+bone head 2.846
+bone leaf_l1 6.449
+bone leaf_l2 -3.425
+bone leaf_r1 -22.342
+bone leaf_r2 -0.265
+bone arm_l1 28.809
+bone arm_l2 -9.259
+bone arm_r1 -28.809
+bone arm_r2 9.259
+face 0.000 0.185 0.072 1.000 -0.131 0.046 1.000
+10 do play cheer : yes
+10 say clip_finished cheer
+10 answer play cheer : yes
+11 say clip_finished cheer
+32 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 -76.927 0.939 1.086
+bone body 0.770 0.000 -48.049
+bone head -5.506
+bone leaf_l1 1.894
+bone leaf_l2 -20.439
+bone leaf_r1 24.770
+bone leaf_r2 25.398
+bone arm_l1 148.963
+bone arm_l2 3.333
+bone arm_r1 -148.963
+bone arm_r2 -3.333
+face 0.000 -0.279 0.762 1.000 0.999 0.999 1.000
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.062 0.930
+bone body 0.897 0.000 -45.108
+bone head 4.071
+bone leaf_l1 -21.815
+bone leaf_l2 26.664
+bone leaf_r1 24.022
+bone leaf_r2 25.175
+bone arm_l1 128.050
+bone arm_l2 7.709
+bone arm_r1 -128.050
+bone arm_r2 -7.709
+face 0.000 0.000 0.466 1.000 0.892 0.940 1.000
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body 0.669 0.000 -45.313
+bone head -1.159
+bone leaf_l1 -11.643
+bone leaf_l2 7.129
+bone leaf_r1 10.175
+bone leaf_r2 -23.246
+bone arm_l1 101.997
+bone arm_l2 3.250
+bone arm_r1 -101.997
+bone arm_r2 -3.250
+face 0.000 0.000 0.067 1.000 0.606 0.350 1.000
+107 say clip_finished cheer
+107 is idle 1 1 0
+109 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.006
+bone body 0.433 0.000 -46.837
+bone head -4.667
+bone leaf_l1 3.996
+bone leaf_l2 11.582
+bone leaf_r1 -1.506
+bone leaf_r2 20.180
+bone arm_l1 18.902
+bone arm_l2 0.000
+bone arm_r1 -18.902
+bone arm_r2 0.000
+face -0.750 0.050 0.100 0.000 0.530 0.000 1.000
+116 do play cheer : yes
+116 is cheer 1 1 0
+118 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.044 0.938
+bone body 0.278 0.000 -47.827
+bone head 1.435
+bone leaf_l1 -8.039
+bone leaf_l2 7.999
+bone leaf_r1 -24.881
+bone leaf_r2 -23.857
+bone arm_l1 24.120
+bone arm_l2 -5.144
+bone arm_r1 -24.120
+bone arm_r2 5.144
+face -0.056 0.107 0.085 0.926 0.002 0.026 1.000
+124 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.097 0.864
+bone body 0.168 0.000 -48.473
+bone head 3.889
+bone leaf_l1 0.424
+bone leaf_l2 -13.596
+bone leaf_r1 -24.603
+bone leaf_r2 -26.847
+bone arm_l1 33.500
+bone arm_l2 -16.667
+bone arm_r1 -33.500
+bone arm_r2 16.667
+face 0.000 0.333 0.050 1.000 -0.317 0.083 1.000
+155 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 -44.579 0.994 1.007
+bone body -0.400 0.000 -49.960
+bone head 2.093
+bone leaf_l1 -1.740
+bone leaf_l2 12.437
+bone leaf_r1 -21.163
+bone leaf_r2 -24.701
+bone arm_l1 140.588
+bone arm_l2 8.735
+bone arm_r1 -140.588
+bone arm_r2 -8.735
+face 0.000 -0.133 0.950 1.000 0.935 0.963 1.000
+186 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.001
+bone body -0.806 0.000 -47.605
+bone head -2.792
+bone leaf_l1 8.868
+bone leaf_l2 7.544
+bone leaf_r1 -19.866
+bone leaf_r2 -6.999
+bone arm_l1 142.667
+bone arm_l2 6.085
+bone arm_r1 -142.667
+bone arm_r2 -6.085
+face 0.000 0.000 0.036 1.000 0.825 0.902 1.000
+212 say clip_finished cheer
+212 is idle 1 1 0
+214 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.014
+bone body -0.893 0.000 -44.995
+bone head 4.300
+bone leaf_l1 2.201
+bone leaf_l2 -11.257
+bone leaf_r1 -2.318
+bone leaf_r2 10.573
+bone arm_l1 17.967
+bone arm_l2 0.000
+bone arm_r1 -17.967
+bone arm_r2 0.000
+face 0.572 -0.558 0.100 0.000 0.867 0.000 1.000
+217 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.015
+bone body -0.884 0.000 -44.856
+bone head 3.803
+bone leaf_l1 7.527
+bone leaf_l2 -2.797
+bone leaf_r1 2.093
+bone leaf_r2 -10.154
+bone arm_l1 18.277
+bone arm_l2 0.000
+bone arm_r1 -18.277
+bone arm_r2 0.000
+face 0.504 -0.455 0.264 0.000 0.785 0.000 1.000
+248 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body -0.602 0.000 -45.725
+bone head -0.917
+bone leaf_l1 -3.594
+bone leaf_l2 -14.407
+bone leaf_r1 -4.954
+bone leaf_r2 -16.334
+bone arm_l1 19.790
+bone arm_l2 0.000
+bone arm_r1 -19.790
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+252 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.996 1.008
+bone body -0.544 0.000 -46.093
+bone head -0.434
+bone leaf_l1 -2.507
+bone leaf_l2 -9.074
+bone leaf_r1 -3.297
+bone leaf_r2 -16.358
+bone arm_l1 19.557
+bone arm_l2 0.000
+bone arm_r1 -19.557
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+[scene own nod]
+1 is idle 1 1 0
+5 do play nod : yes
+5 is nod 1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.448 0.000 -49.433
+bone head -3.852 0.000 -213.852
+bone leaf_l1 10.322
+bone leaf_l2 -5.624
+bone leaf_r1 11.542
+bone leaf_r2 -5.780
+bone arm_l1 16.039
+bone arm_l2 0.000
+bone arm_r1 -16.039
+bone arm_r2 0.000
+face 0.000 0.123 0.505 0.900 0.360 0.000 1.000
+10 do play nod : yes
+10 say clip_finished nod
+10 answer play nod : yes
+11 say clip_finished nod
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.760 0.000 -45.090
+bone head 11.889 0.000 -194.143
+bone leaf_l1 -14.681
+bone leaf_l2 -20.575
+bone leaf_r1 -21.020
+bone leaf_r2 -20.575
+bone arm_l1 16.109
+bone arm_l2 0.000
+bone arm_r1 -16.109
+bone arm_r2 0.000
+face 0.000 0.475 0.900 0.900 0.541 0.000 1.000
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.013
+bone body 0.897 0.000 -47.821
+bone head 3.322 0.000 -205.998
+bone leaf_l1 23.708
+bone leaf_l2 -19.173
+bone leaf_r1 24.022
+bone leaf_r2 -19.173
+bone arm_l1 17.779
+bone arm_l2 0.000
+bone arm_r1 -17.779
+bone arm_r2 0.000
+face 0.024 0.167 0.508 0.786 0.275 0.000 1.000
+70 say clip_finished nod
+70 is idle 1 1 0
+72 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.992 1.016
+bone body 0.861 0.000 -44.704
+bone head -2.252
+bone leaf_l1 9.425
+bone leaf_l2 25.767
+bone leaf_r1 9.239
+bone leaf_r2 25.767
+bone arm_l1 18.824
+bone arm_l2 0.000
+bone arm_r1 -18.824
+bone arm_r2 0.000
+face -0.597 0.042 0.100 0.000 0.379 0.000 1.000
+80 do play nod : yes
+80 is nod 1 1 0
+82 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.992 1.015
+bone body 0.789 0.000 -49.402
+bone head -2.812 0.000 -212.441
+bone leaf_l1 -14.609
+bone leaf_l2 9.836
+bone leaf_r1 -18.191
+bone leaf_r2 9.619
+bone arm_l1 19.676
+bone arm_l2 0.000
+bone arm_r1 -19.676
+bone arm_r2 0.000
+face -0.056 0.072 0.341 0.833 0.282 0.000 1.000
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body 0.669 0.000 -46.569
+bone head 0.879 0.000 -207.737
+bone leaf_l1 -10.668
+bone leaf_l2 -18.217
+bone leaf_r1 -20.304
+bone leaf_r2 -15.233
+bone arm_l1 19.966
+bone arm_l2 0.000
+bone arm_r1 -19.966
+bone arm_r2 0.000
+face 0.000 0.343 0.878 0.900 0.577 0.000 1.000
+124 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.168 0.000 -47.029
+bone head 7.750 0.000 -200.312
+bone leaf_l1 -16.981
+bone leaf_l2 -21.584
+bone leaf_r1 -24.725
+bone leaf_r2 -26.847
+bone arm_l1 17.399
+bone arm_l2 0.000
+bone arm_r1 -17.399
+bone arm_r2 0.000
+face 0.000 0.357 0.800 0.900 0.416 0.000 1.000
+139 say clip_finished nod
+139 is idle 1 1 0
+141 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.150 0.000 -49.765
+bone head 0.562
+bone leaf_l1 -6.815
+bone leaf_l2 19.452
+bone leaf_r1 -6.550
+bone leaf_r2 19.452
+bone arm_l1 16.360
+bone arm_l2 0.000
+bone arm_r1 -16.360
+bone arm_r2 0.000
+face 0.399 -0.569 0.222 0.000 0.804 0.000 1.000
+155 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.400 0.000 -49.960
+bone head 4.999
+bone leaf_l1 0.608
+bone leaf_l2 -24.701
+bone leaf_r1 -0.905
+bone leaf_r2 -24.701
+bone arm_l1 16.052
+bone arm_l2 0.000
+bone arm_r1 -16.052
+bone arm_r2 0.000
+face 0.553 -0.647 0.100 0.000 0.900 0.000 1.000
+180 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body -0.749 0.000 -48.266
+bone head 4.788
+bone leaf_l1 -0.520
+bone leaf_l2 -5.466
+bone leaf_r1 -1.092
+bone leaf_r2 -4.546
+bone arm_l1 16.095
+bone arm_l2 0.000
+bone arm_r1 -16.095
+bone arm_r2 0.000
+face 0.578 -0.622 0.100 0.000 0.900 0.000 1.000
+[scene own talk]
+1 is idle 1 1 0
+5 do play talk : yes
+5 is talk 1 1 0
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.208 0.000 -49.847
+bone head -0.529
+bone leaf_l1 2.568
+bone leaf_l2 -3.691
+bone leaf_r1 2.599
+bone leaf_r2 -3.750
+bone arm_l1 16.039
+bone arm_l2 0.000
+bone arm_r1 -21.673
+bone arm_r2 -7.013
+face 0.072 -0.009 0.084 0.000 0.229 0.388 1.000
+10 do play talk : yes
+10 say clip_finished talk
+10 answer play talk : yes
+11 say clip_finished talk
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 1.601 0.000 -48.158
+bone head -3.711
+bone leaf_l1 -2.810
+bone leaf_l2 7.172
+bone leaf_r1 -3.471
+bone leaf_r2 8.310
+bone arm_l1 16.109
+bone arm_l2 0.000
+bone arm_r1 -57.558
+bone arm_r2 -51.227
+face 0.150 -0.050 0.080 0.000 0.650 0.757 1.000
+62 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.013
+bone body -0.728 0.000 -45.108
+bone head 1.554
+bone leaf_l1 9.740
+bone leaf_l2 25.473
+bone leaf_r1 9.511
+bone leaf_r2 20.807
+bone arm_l1 17.779
+bone arm_l2 0.000
+bone arm_r1 -44.323
+bone arm_r2 -27.717
+face 0.133 -0.067 0.080 0.000 0.289 0.047 1.000
+93 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 1.012
+bone body -0.159 0.000 -45.313
+bone head -0.007
+bone leaf_l1 -9.643
+bone leaf_l2 -7.659
+bone leaf_r1 -11.994
+bone leaf_r2 -10.157
+bone arm_l1 19.966
+bone arm_l2 0.000
+bone arm_r1 -50.956
+bone arm_r2 -33.913
+face -0.154 0.000 0.080 0.000 0.373 0.308 1.000
+124 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.150 0.000 -48.473
+bone head -0.743
+bone leaf_l1 3.929
+bone leaf_l2 7.855
+bone leaf_r1 4.205
+bone leaf_r2 6.999
+bone arm_l1 17.399
+bone arm_l2 0.000
+bone arm_r1 -19.341
+bone arm_r2 -2.127
+face -0.213 0.013 0.085 0.000 0.223 0.000 1.000
+131 say clip_finished talk
+131 is idle 1 1 0
+133 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.001
+bone body 0.000 0.000 -49.275
+bone head -3.397
+bone leaf_l1 -6.083
+bone leaf_l2 3.466
+bone leaf_r1 -7.475
+bone leaf_r2 4.913
+bone arm_l1 16.747
+bone arm_l2 0.000
+bone arm_r1 -16.747
+bone arm_r2 0.000
+face -0.437 -0.119 0.953 0.000 0.573 0.000 1.000
+140 do play talk : yes
+140 is talk 1 1 0
+142 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body -0.084 0.000 -49.808
+bone head 0.618
+bone leaf_l1 -11.446
+bone leaf_l2 -18.341
+bone leaf_r1 -14.247
+bone leaf_r2 -24.880
+bone arm_l1 16.325
+bone arm_l2 0.000
+bone arm_r1 -17.296
+bone arm_r2 -1.354
+face 0.295 -0.378 0.106 0.000 0.591 0.113 1.000
+155 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 1.117 0.000 -49.960
+bone head -3.867
+bone leaf_l1 6.849
+bone leaf_l2 14.807
+bone leaf_r1 6.624
+bone leaf_r2 12.670
+bone arm_l1 16.052
+bone arm_l2 0.000
+bone arm_r1 -56.599
+bone arm_r2 -50.265
+face 0.114 -0.038 0.080 0.000 0.633 0.403 1.000
+186 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.003
+bone body 0.196 0.000 -47.605
+bone head 2.585
+bone leaf_l1 13.136
+bone leaf_l2 16.055
+bone leaf_r1 11.730
+bone leaf_r2 12.882
+bone arm_l1 16.208
+bone arm_l2 0.000
+bone arm_r1 -42.061
+bone arm_r2 -24.107
+face 0.217 -0.083 0.554 0.000 0.217 0.000 1.000
+217 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.015
+bone body -0.996 0.000 -44.856
+bone head -1.995
+bone leaf_l1 -6.254
+bone leaf_l2 -3.889
+bone leaf_r1 -7.373
+bone leaf_r2 -4.166
+bone arm_l1 18.277
+bone arm_l2 0.000
+bone arm_r1 -55.977
+bone arm_r2 -43.954
+face -0.175 0.000 0.080 0.000 0.440 0.600 1.000
+248 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body 0.428 0.000 -45.725
+bone head 1.710
+bone leaf_l1 4.593
+bone leaf_l2 18.854
+bone leaf_r1 4.548
+bone leaf_r2 15.535
+bone arm_l1 19.790
+bone arm_l2 0.000
+bone arm_r1 -27.970
+bone arm_r2 -8.550
+face -0.046 0.000 0.080 0.000 0.146 0.298 1.000
+260 say clip_finished talk
+260 is idle 1 1 0
+262 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.005
+bone body -0.383 0.000 -47.170
+bone head 0.433
+bone leaf_l1 -7.215
+bone leaf_l2 -6.449
+bone leaf_r1 -8.658
+bone leaf_r2 -6.022
+bone arm_l1 18.588
+bone arm_l2 0.000
+bone arm_r1 -18.588
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+279 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.001
+bone body -0.076 0.000 -48.939
+bone head 0.341
+bone leaf_l1 0.205
+bone leaf_l2 -2.166
+bone leaf_r1 0.498
+bone leaf_r2 -1.974
+bone arm_l1 17.006
+bone arm_l2 0.000
+bone arm_r1 -17.006
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
+300 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone body 0.329 0.000 -49.997
+bone head 0.001
+bone leaf_l1 -0.699
+bone leaf_l2 -7.953
+bone leaf_r1 -0.773
+bone leaf_r2 -8.630
+bone arm_l1 16.113
+bone arm_l2 0.000
+bone arm_r1 -16.113
+bone arm_r2 0.000
+face 0.200 0.000 0.100 0.000 0.100 0.000 1.000

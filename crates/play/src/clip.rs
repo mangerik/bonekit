@@ -61,6 +61,16 @@ fn flow([pre, from, to, post]: [f64; 4], w: f64, [pre_t, to_t, post_t]: [f64; 3]
     lerp(b1, b2, part(t, to_t, 0.5))
 }
 
+impl Clip {
+    /// The second of its tracks after so many seconds: a looped one starts again, another one keeps its end.
+    pub(crate) fn moment(&self, time: f64) -> f64 {
+        match self.looped {
+            true => time.rem_euclid(self.length),
+            false => time.min(self.length),
+        }
+    }
+}
+
 impl Track {
     /// One value all the time.
     pub(crate) fn still(channel: usize, value: Two) -> Track {
@@ -102,6 +112,11 @@ impl Track {
             }
         }
         Some(track)
+    }
+
+    /// It has more than one value.
+    pub fn moves(&self) -> bool {
+        self.values.windows(2).any(|v| v[0] != v[1])
     }
 
     pub fn at(&self, time: f64, length: f64, looped: bool) -> Two {

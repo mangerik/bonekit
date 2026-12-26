@@ -28,7 +28,7 @@ func _get_resource_type() -> String:
 ## One more whenever a character is put together in another way. Godot 4.7.2 does not import a file again for that alone,
 ## only once the file or its cache has changed, so the runtime has to go on with scenes from an older import.
 func _get_format_version() -> int:
-	return 4
+	return 5
 
 
 func _get_priority() -> float:

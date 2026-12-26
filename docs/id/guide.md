@@ -84,7 +84,7 @@ Gambar, sendi, bagian, wajah, rantai, dan efek sama dengan karakter lain. Yang b
 
 **Di [editor](#editor)** daftar di kiri menampilkan apa yang dimiliki maskot: *Standing*, berisi gerak diamnya, dan *Clips*, berisi klip miliknya sendiri. Semua yang khusus game tidak ada: bergerak selagi klip berjalan, area pukulan, dan kotak yang menyentuh dinding. Kolom di layar awal menanyakan apakah karakternya untuk game atau maskot.
 
-Di halaman web, maskot bisa menjawab hover, tekan, fokus, dan klik tanpa skrip, lihat [Di dalam tombol atau tautan](#di-dalam-tombol-atau-tautan). Ia tidak mengikuti pointer dan tidak memilih klip berikutnya sendiri. Halaman atau game Anda yang melakukannya, dengan `play()`.
+Di halaman web, maskot bisa menjawab hover, tekan, fokus, dan klik tanpa skrip, lihat [Di dalam tombol atau tautan](#di-dalam-tombol-atau-tautan). Ia tidak mengikuti pointer dan tidak memilih klip berikutnya sendiri. Halaman atau game Anda yang melakukannya, dengan `play()`. Yang harus bertahan, seperti sedang mendengarkan atau sibuk, adalah sebuah [keadaan](#keadaan-yang-bertahan) yang diaktifkan halamannya: `pip.set('listening', true)`.
 
 ## Sakelar, penanda muat, dan ikon bergambar
 
@@ -121,76 +121,79 @@ face = { on = "knob" }
 
 **Menggambarnya.** Ia dilihat dalam ukuran kecil, jadi beberapa bentuk besar dan garis luar yang tegas lebih berguna daripada rincian. Lihat dalam ukuran di halamannya: `bonekit look light --size 200 -o light.png`. Bagian yang belum terlihat dikecilkan menjadi `[0.001, 0.001]`, atau disembunyikan dengan `"awake.show" = 0`.
 
-**File kecil.** Templatnya sekitar 49 KB, 14 KB dengan gzip. Yang memakan tempat adalah titik, warna, dan kunci: tinggalkan yang tidak terlihat pada ukuran itu, dan pakai gradasi radial hanya di tempat yang terlihat.
+**File kecil.** Templatnya sekitar 48 KB, 14 KB dengan gzip. Yang memakan tempat adalah titik, warna, dan kunci: tinggalkan yang tidak terlihat pada ukuran itu, dan pakai gradasi radial hanya di tempat yang terlihat.
 
 **Diam berarti diam.** Selama tidak ada yang bergerak di dalamnya, pemutar tidak meminta satu frame pun. File yang `[idle]`-nya bergerak, seperti penanda muat, digambar selama ia terlihat.
 
 **Penanda muat** berputar di `[idle]`, yang akhirnya harus bertemu awalnya. Saat halaman sudah mendapat yang ditunggunya, `view.play('done')` mengakhirinya. Dengan [gerak minimal](#gerak-minimal) `[idle]` diam pada saat pertamanya, jadi katakan juga "Memuat" dengan kata-kata.
 
-**Sakelar, menyala dan mati.** Sebuah file belum bisa mempertahankan keadaan, jadi menyala dan mati adalah dua file, dan halamannya yang menukar:
-
-1. `bonekit new light --switch`, lalu salin foldernya sebagai `light-on`. Keduanya memakai `drawing.svg`, kotak, dan bagian yang sama.
-2. Di `light-on/character.toml`, taruh ini sebagai ganti semuanya mulai dari `[rest]`. Ia berdiri di kanan, dan `click`-nya kembali:
-
-   ```toml
-   [rest]
-   "asleep.show" = 0
-
-   [idle]
-   "knob.pos" = [112, 0]
-
-   [clip.hover]
-   length = 0.5
-   "knob.pos" = [[0.0, [112, 0]], [0.18, [103, 0], 0.5], [0.5, [112, 0], -1.8]]
-   knob = [[0.0, 0], [0.18, -14, 0.5], [0.5, 0, -1.8]]
-
-   [clip.press]
-   length = 0.4
-   "knob.scale" = [[0.0, [1, 1]], [0.08, [1.1, 0.88], 0.5], [0.4, [1, 1], -1.8]]
-
-   [clip.click]
-   length = 1.0
-   fade_in = 0
-   fade_out = 0
-   "knob.pos" = [[0.0, [112, 0]], [0.08, [117, 0], 0.5], [0.4, [-7, 0], -1.8], [0.56, [0, 0], -1.8]]
-   knob = [[0.0, 0], [0.08, 8, 0.5], [0.4, -372, -1.8], [0.56, -360, -1.8]]
-   "lit.scale" = [[0.0, [1, 1]], [0.08, [1, 1]], [0.4, [0.001, 0.001], 1.8]]
-   "petals.scale" = [[0.0, [1, 1]], [0.2, [0.001, 0.001], 1.6]]
-   "asleep.show" = [[0.0, 0], [0.24, 0], [0.241, 1]]
-   "awake.show" = [[0.0, 1], [0.24, 1], [0.241, 0]]
-   ```
-
-3. Bangun keduanya di samping [pemutarnya](#memasang-di-halaman-web): `bonekit build light light-on -o site`.
-4. Halaman menukar filenya di bagian diam pada akhir `click`, mulai 0,6 detik. Sakelarnya sebuah `<button>`, jadi ia bisa dipakai dengan keyboard dan menyebut keadaannya:
+**Sakelar, menyala dan mati,** adalah satu file: `[state.on]` adalah tampilannya selama ia menyala, lihat [Keadaan yang bertahan](#keadaan-yang-bertahan). Templatnya sudah punya, dan berguling ke sana dan kembali dengan sendirinya. Bangun di samping [pemutarnya](#memasang-di-halaman-web), `bonekit build light -o site`. Sakelarnya sebuah `<button>`, jadi ia bisa dipakai dengan keyboard dan menyebut keadaannya, dan halamannya hanya perlu mengubah `aria-checked`:
 
    ```html
    <!DOCTYPE html>
    <meta charset="utf-8">
-   <link rel="preload" href="light-on.bonekit" as="fetch" crossorigin>
    <script type="module" src="bonekit.js"></script>
    <style>
    	#light { padding: 0; border: 0; background: none; }
    	#light bonekit-view { width: 90px; height: 48px; }
    </style>
    <button id="light" role="switch" aria-checked="false" aria-label="Light"><bonekit-view src="light.bonekit"></bonekit-view></button>
-   <script type="module">
+   <script>
    	const light = document.querySelector('#light');
-   	const view = light.querySelector('bonekit-view');
-   	let change;
-   	light.addEventListener('click', () => {
-   		const on = light.getAttribute('aria-checked') !== 'true';
-   		light.setAttribute('aria-checked', on);
-   		clearTimeout(change);
-   		change = setTimeout(() => view.setAttribute('src', on ? 'light-on.bonekit' : 'light.bonekit'), 700);
-   	});
+   	light.onclick = () => light.setAttribute('aria-checked', light.getAttribute('aria-checked') !== 'true');
    </script>
    ```
 
+### Keadaan yang bertahan
+
+**Baru, dan masih bisa berubah.** Klip main sekali lalu selesai. Keadaan bertahan selama sesuatu benar: mouse masih di sana, sakelarnya menyala, maskotnya mendengarkan. Ia untuk `kind = "ui"` dan untuk maskot, bukan untuk karakter game. Isinya sama seperti isi klip: nilai yang dipertahankan, kunci, atau gelombang.
+
+```toml
+[state.on]
+fade = 0.42
+"knob.pos" = [112, 0]
+"awake.show" = 1
+
+[state.hover]
+"knob.scale" = [1.09, 1.09]
+
+[state.listening]
+fade = 0.3
+length = 1.6
+head = { base = 6, sin = [[3, 1]] }
+```
+
+| | |
+|---|---|
+| `fade` | Berapa detik sampai ia terlihat utuh, dan sampai ia hilang. Tanpa itu 0,15, dan 0 berarti seketika. Keadaan yang berakhir di tengah jalan kembali dari tempatnya saat itu |
+| `length` | Lama kunci atau gelombangnya dalam detik, tanpa itu 1,0. Nilai yang dipertahankan tidak membutuhkannya |
+| `loop = false` | Berjalan sekali dan tetap di akhirnya. Tanpa itu ia mulai lagi terus-menerus, jadi akhirnya harus bertemu awalnya |
+
+**Beberapa sekaligus.** Setiap keadaan yang aktif terlihat. Bila dua di antaranya menggerakkan hal yang sama, misalnya `"knob.scale"`, yang ditulis belakangan di file yang menang; klip berada di atas semuanya, dan sesudahnya semuanya terlihat lagi. Jadi tulis `[state.press]` sesudah `[state.hover]`: orang yang menekan dengan mouse juga sedang berada di atasnya.
+
+**Yang diaktifkan tombol dengan sendirinya.** `<bonekit-view>` di dalam tombol, tautan, atau `<label>` sebuah kotak centang mengikutinya, juga bila halaman mengubahnya belakangan:
+
+| Keadaan | Aktif selama |
+|---|---|
+| `hover` | mouse atau pena ada di atasnya. Tidak pernah oleh jari |
+| `focus` | browser menampilkan fokusnya, `:focus-visible` |
+| `press` | mouse, jari, atau tombol spasi menahannya |
+| `on` | ia punya `aria-checked="true"`, `aria-pressed="true"`, atau adalah kotak yang dicentang |
+| `busy` | ia punya `aria-busy="true"` |
+| `disabled` | ia `disabled` atau `aria-disabled="true"`. Saat itu `hover` dan `press` tidak aktif |
+
+**Nama lain milik Anda,** dan halamannya yang mengatakan kapan itu benar: `view.set('listening', true)`, lalu `view.set('listening', false)`. Itu boleh dikatakan sebelum filenya ada. Jawabannya tidak bila filenya tidak punya keadaan itu. Sama halnya untuk [karakter di panggung](#memasang-di-halaman-web), `pip.set('listening', true)`, dan di Godot, `pip.set("listening", true)` atau `pip.set_state(&"listening", true)`. Pada keduanya tidak ada yang aktif sendiri, `hover` pun tidak. Skrip yang mengubah `checkbox.checked` tidak memberi tahu siapa pun; biarkan ia mengirim `change` sesudahnya.
+
+**`[state.hover]` atau `[clip.hover]`?** Keadaan untuk yang harus terlihat selama mouse masih di sana, dan terlihat lagi sesudah ditekan. Klip untuk gerakan saat ia datang, seperti anggukan, yang sesudahnya kembali seperti semula. Satu file boleh punya keduanya, dan file yang hanya punya klipnya tetap seperti dulu.
+
+**Dengan [gerak minimal](#gerak-minimal)** keadaan tetap terlihat, tetapi ia langsung ada dan diam. **Ia tidak memakan apa pun** selama hanya mempertahankan sesuatu: pemutar meminta frame dalam perjalanan ke sana dan kembali, dan selama kunci atau gelombangnya berjalan.
+
+**Melihatnya.** Lembar dari `bonekit look light` memuat setiap keadaan sekali, dan `bonekit look light --clip state.on -o on.png` menampilkan bagaimana ia datang, bertahan, dan pergi. `bonekit check` memberi petunjuk tentang keadaan yang kosong, yang selalu tertutup keadaan lain, dan nama seperti `hovered` yang tidak diaktifkan tombol mana pun. File dengan keadaan membutuhkan pemutar dan addon dari versi Bonekit yang sama atau lebih baru; yang lebih lama mengatakan bahwa ia tidak bisa membacanya.
+
 **Yang belum bisa**
 
-- **Ia tidak mempertahankan keadaan.** Sesudah sebuah klip ia kembali seperti di `[idle]`; karena itu sakelar butuh dua file. Bila ditekan lagi dalam 0,7 detik itu, ia memulai jalannya dari awal, bukan berbalik.
 - Ia tidak mengikuti pointer, dan klip tidak bisa ditahan di satu titik, seperti untuk bilah kemajuan.
-- Ia untuk halaman web. Godot juga memainkannya, tetapi tombol milik Godot tidak mengenalnya. Editor membukanya dan menampilkan klipnya, di panggung yang masih punya tanah.
+- Ia untuk halaman web. Godot juga memainkannya, tetapi tombol milik Godot tidak mengenalnya: skrip Anda yang mengatakan `set("hover", true)`. Editor membuka dan menyimpan file dengan keadaan dan menampilkan klipnya, di panggung yang masih punya tanah; keadaannya belum bisa dicoba di sana.
 
 ## Mengikuti gambar
 
@@ -344,6 +347,9 @@ Setiap petunjuk juga menyebut tentang apa isinya, supaya program tidak perlu mem
 | `flat` | Bagian-bagian besar hanya berupa satu bentuk polos |
 | `copied-drawing` | Path sama dengan milik karakter contoh atau templat |
 | `past-box` | Benda bergambar melewati kotaknya selagi tidak ada yang main |
+| `empty-state` | Tidak ada isi di sebuah [keadaan](#keadaan-yang-bertahan) |
+| `unknown-state` | Nama sebuah keadaan mirip dengan yang diaktifkan tombol, tetapi bukan itu |
+| `covered-state` | `[state.press]` hanya menggerakkan yang juga digerakkan `[state.hover]` sesudahnya, jadi mouse tidak pernah menampilkannya |
 
 Kesalahan tidak punya kode.
 
@@ -373,7 +379,7 @@ bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # bes
 
 | | |
 |---|---|
-| `--clip` | Klip yang ditampilkan, saat demi saat, atau sampai empat klip yang dipisahkan koma. Setiap klip lalu mendapat barisnya sendiri. Tanpa ini, setiap klip menampilkan saat yang paling jelas, misalnya ketika pukulan mengenai |
+| `--clip` | Klip yang ditampilkan, saat demi saat, atau sampai empat klip yang dipisahkan koma. Setiap klip lalu mendapat barisnya sendiri. `state.on` adalah sebuah [keadaan](#keadaan-yang-bertahan). Tanpa ini, setiap klip menampilkan saat yang paling jelas, misalnya ketika pukulan mengenai, dan setiap keadaan tampilannya saat bertahan |
 | `--moments` | Banyaknya saat dari klip itu, 8 bila tidak ditulis dan paling banyak 50. Dengan 1, yang tampil adalah saat yang paling jelas. Untuk beberapa klip masing-masing 5, atau kurang |
 | `--size` | Piksel setiap saat, 320 bila tidak ditulis, dari 100 sampai 1000 |
 | `--joints` | Titik bernama di setiap sendi, dan penggaris dalam satuan `drawing.svg` |
@@ -932,6 +938,7 @@ Panjang klip berulang: `[idle]` 5 detik, `[crouch]` 0.22 dan `[land]` 0.8 (empat
 | `[defeated]` | jatuh; pose terakhirnya bertahan sampai `revive()` | 1.15 dan 1.2 |
 | `[get_up]` | bangun; pose pertamanya harus sama dengan pose terakhir `[defeated]` | 0.95 |
 | `[clip.nama]` | klip buatan sendiri, dipanggil dengan `play(&"nama")` | 1 |
+| `[state.nama]` | hanya untuk maskot dan benda bergambar: yang bertahan selama sesuatu benar, lihat [Keadaan yang bertahan](#keadaan-yang-bertahan) | 1 |
 
 Klip sekali jalan hanya mengubah saluran yang ditulisnya; sisanya tetap mengikuti gerak di bawahnya. Saat tokoh jalan atau lari, kaki dan pinggul tetap melangkah (daftar `lower` di file jenis tubuh), jadi satu `[attack]` cukup untuk berdiri dan bergerak.
 
@@ -1066,6 +1073,7 @@ Tanpa skrip pun tokoh bisa dicoba: panah, Shift, `ui_accept`, dan X. Begitu skri
 | `defeat()` | jatuh dan tetap di bawah. Di udara, jatuh ke tanah dulu |
 | `revive()` | bangun lagi |
 | `play(&"nama") -> bool` | klip buatan sendiri |
+| `set_state(&"nama", on) -> bool`, `set("nama", on)` | mengaktifkan atau mematikan sebuah [keadaan](#keadaan-yang-bertahan) milik maskot atau benda bergambar |
 | `hit_stop(detik := 0.07)` | membekukan pose sekejap supaya pukulan terasa berat |
 | `face_towards(arah)` | menghadap -1 kiri atau 1 kanan |
 | `facing()`, `state()`, `can_act()`, `down` | arah hadap; nama keadaan; boleh bertindak; sedang kalah |
@@ -1214,7 +1222,7 @@ Kedua skrip ini dijalankan oleh `tests/check.sh` persis seperti tertulis di sini
 
 ## Memasang di halaman web
 
-Sebuah halaman bisa memainkan karakter tanpa Godot. Pemutarnya dua file yang diletakkan bersebelahan, `bonekit.js` dan `bonekit.wasm`, bersama 157 KB bila server mengompresinya. Ia menggerakkan dan menggambar karakter seperti Godot; pemeriksaan di setiap perubahan menahan keduanya pada gambar yang sama.
+Sebuah halaman bisa memainkan karakter tanpa Godot. Pemutarnya dua file yang diletakkan bersebelahan, `bonekit.js` dan `bonekit.wasm`, bersama 160 KB bila server mengompresinya. Ia menggerakkan dan menggambar karakter seperti Godot; pemeriksaan di setiap perubahan menahan keduanya pada gambar yang sama.
 
 1. Bangun pemutarnya sekali. Yang dibutuhkan hanya [Rust](https://rustup.rs) dengan target untuk browser. Kedua filenya ditulis ke `target/player/`:
 
@@ -1267,7 +1275,7 @@ File karakter berukuran besar, 0,8 sampai 4,5 MB untuk contoh-contohnya, tetapi 
 | `stage.cast` | Karakter-karakternya, dari belakang ke depan |
 | `stage.paused`, `stage.close()` | Menahan semuanya; mengakhirinya dan menurunkan semua karakter |
 
-**Karakter** menerima perintah yang sama seperti [di Godot](#mengendalikan-dari-skrip-game), dengan ejaan JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `hitStop(seconds)`, `faceTowards(direction)`, dan `place(x, y)`. Yang bisa dibaca: `mascot`, `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips`, dan `size`, yang juga boleh diubah. `remove()` menurunkannya dari panggung.
+**Karakter** menerima perintah yang sama seperti [di Godot](#mengendalikan-dari-skrip-game), dengan ejaan JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `set(state, on)`, `hitStop(seconds)`, `faceTowards(direction)`, dan `place(x, y)`. Yang bisa dibaca: `mascot`, `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips`, dan `size`, yang juga boleh diubah. `remove()` menurunkannya dari panggung.
 
 **Sinyal** menjadi event dengan nama yang sama: `hero.addEventListener('footstep', (e) => ...)`. `e.detail` berisi kaki, klip, atau apa yang kena.
 
@@ -1306,11 +1314,13 @@ Elemen ini mencari tombol, tautan, atau elemen lain terdekat di sekelilingnya ya
 
 Beri nama klip Anda seperti itu, atau sebut klipnya dengan atribut bernama sama: `hover="nod"`. Klip yang tidak ada di file tidak melakukan apa-apa. Klip yang datang belakangan menggantikan yang sedang main, jadi `click` langsung menyusul `release`. Tombol yang `disabled` atau `aria-disabled="true"` tidak memainkan apa pun.
 
+**Yang harus bertahan,** seperti hover selama mouse masih di sana atau sakelar yang menyala, bukan klip melainkan keadaan di dalam file, `[state.hover]` dan `[state.on]`: lihat [Keadaan yang bertahan](#keadaan-yang-bertahan), `bonekit guide ui`. Keduanya mengikuti tombol yang sama dengan sendirinya.
+
 **Ukuran.** Karakter dalam keadaan berdiri memenuhi elemennya dan perbandingannya tetap; yang memakai `kind = "ui"` memenuhinya dengan `box`-nya. Beri elemen itu lebar dan tinggi di CSS, supaya tidak ada yang bergeser saat memuat; bila hanya satu, yang lain mengikuti. Yang digerakkan klip lebih jauh keluar digambar melewati tepinya dan tidak memakan tempat.
 
 **Untuk orang yang tidak bisa melihatnya.** Di dalam tombol atau tautan, gambarnya disembunyikan dari pembaca layar, jadi tulis nama tombolnya sebagai teks atau `aria-label`. Bila berdiri sendiri, ia butuh `label="..."` yang menyebut siapa dia; `label=""` berarti ia hanya hiasan. Elemen yang berdiri sendiri tidak bisa dicapai dengan keyboard: taruh di dalam `<button>` bila klik padanya melakukan sesuatu yang penting.
 
-**Dari skrip.** `view.play('cheer')` memainkan klip dan menjawab apakah bisa. `view.character` adalah [karakternya](#memasang-di-halaman-web), atau `null` sampai ia ada; saat itu elemennya mengirim `load`, atau `error` dengan alasannya. `src` lain menggantikan yang pertama tanpa jeda kosong.
+**Dari skrip.** `view.play('cheer')` memainkan klip dan menjawab apakah bisa. `view.set('listening', true)` mengaktifkan sebuah [keadaan](#keadaan-yang-bertahan). `view.character` adalah [karakternya](#memasang-di-halaman-web), atau `null` sampai ia ada; saat itu elemennya mengirim `load`, atau `error` dengan alasannya. `src` lain menggantikan yang pertama tanpa jeda kosong.
 
 **Ikon yang beraksi.** Pesawat kertas ini diam sampai ada yang datang, dan terbang pergi saat diklik. Ia [benda bergambar](#sakelar-penanda-muat-dan-ikon-bergambar), jadi ia punya kotak dan tidak punya tulang. Inilah seluruh `send/character.toml`:
 
@@ -1362,13 +1372,11 @@ Dan `send/drawing.svg`:
 
 **Yang belum bisa**
 
-- **Tidak ada yang bertahan.** Klip berakhir sendiri dan karakternya diam lagi, juga selagi mouse masih di sana. Sesudah ditekan, `hover` tidak kembali sampai mouse datang lagi. Serahkan yang harus bertahan kepada CSS, misalnya `button:hover { background: gold }` pada tombolnya.
-- **Menyala dan mati adalah dua file.** Untuk sakelar, pakai `<button role="switch" aria-checked="false">`, dan ubah `aria-checked` dan `src` di dalam `click`-nya: [Sakelar bergambar](#sakelar-penanda-muat-dan-ikon-bergambar) berisi seluruh halamannya.
 - **Maskot yang dipakai sebagai tombol bernapas, melirik, dan berkedip.** Makhluk hidup boleh begitu. Untuk benda, tulis `kind = "ui"`.
 - **Yang selalu berputar**, seperti penanda muat, ditulis di `[idle]`, yang akhirnya harus bertemu awalnya. Katakan juga dengan kata-kata.
 - Ia tidak mengikuti pointer.
 
-**Kapan CSS lebih baik.** Tombol polos dibuat dengan CSS: tombol yang berganti warna, sedikit membesar, atau menggeser ikon. CSS tidak perlu memuat apa pun, sedangkan pemutarnya 157 KB dan setiap file menambah sedikit. `<bonekit-view>` pantas untuk yang bergambar dan hidup: karakter di dalam tombol, sakelar bergambar, penanda muat, ikon yang beraksi, maskot.
+**Kapan CSS lebih baik.** Tombol polos dibuat dengan CSS: tombol yang berganti warna, sedikit membesar, atau menggeser ikon. CSS tidak perlu memuat apa pun, sedangkan pemutarnya 160 KB dan setiap file menambah sedikit. `<bonekit-view>` pantas untuk yang bergambar dan hidup: karakter di dalam tombol, sakelar bergambar, penanda muat, ikon yang beraksi, maskot.
 
 Tombolnya bekerja sebagai tombol sebelum pemutarnya ada, saat filenya hilang, dan tanpa WebGL; yang tidak ada hanya gambarnya. Pemutar tidak pernah menahan klik, tombol keyboard, atau gulir. Semua elemen di satu halaman berbagi satu konteks WebGL. Mereka tidak meminta satu frame pun selagi di luar layar, atau selagi tidak ada yang bergerak di dalamnya. Di Chrome pada Mac dengan M2 Pro, 40 ikon berukuran 40 x 40 yang semuanya bergerak berjalan pada 60 frame per detik dengan 0,5 ms JavaScript per frame; Firefox butuh 6 ms untuk hal yang sama.
 

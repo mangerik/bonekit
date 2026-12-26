@@ -85,6 +85,24 @@ pub(crate) fn calm_clips(c: &Character) -> Vec<Clip> {
     c.clips.iter().map(calm).collect()
 }
 
+/// A lasting state without movement: what repeats holds its middle, and what does not its end.
+pub(crate) fn calm_state(clip: &Clip) -> Clip {
+    let still = |t: &Track| {
+        let value = match clip.looped {
+            true => average(t, clip),
+            false => t.at(clip.length, clip.length, false),
+        };
+        Track::still(t.channel, value)
+    };
+    Clip {
+        name: clip.name.clone(),
+        length: clip.length,
+        looped: clip.looped,
+        action: None,
+        tracks: clip.tracks.iter().map(still).collect(),
+    }
+}
+
 fn average(track: &Track, clip: &Clip) -> Two {
     let looks = (0..LOOKS).map(|n| {
         let at = clip.length * f64::from(n) / f64::from(LOOKS);

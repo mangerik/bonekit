@@ -248,6 +248,11 @@ impl BonekitCore {
     }
 
     #[func]
+    fn set_state(&mut self, state: StringName, on: bool) -> bool {
+        self.actor.set(&state.to_string(), on)
+    }
+
+    #[func]
     fn hit_stop(&mut self, seconds: f64) {
         self.actor.hit_stop(seconds);
     }

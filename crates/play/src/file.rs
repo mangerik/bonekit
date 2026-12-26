@@ -44,6 +44,9 @@ pub struct Head {
     #[serde(default)]
     pub lower: Vec<String>,
     pub clips: Vec<ClipHead>,
+    /// What holds for as long as something is true, from the one that lies lowest. Only in version 3.
+    #[serde(default)]
+    pub states: Vec<ClipHead>,
     #[serde(default)]
     pub facing_left: FacingLeft,
 }
@@ -241,6 +244,9 @@ pub struct ClipHead {
     #[serde(rename = "loop")]
     pub looped: bool,
     pub action: Option<Action>,
+    /// Only of a lasting state.
+    #[serde(default)]
+    pub fade: f64,
     pub tracks: Vec<TrackHead>,
 }
 
@@ -296,9 +302,9 @@ impl File {
             return Err("is not a Bonekit character file".into());
         }
         let version = number(8).ok_or(DAMAGED)?;
-        if !(1..=2).contains(&version) {
+        if !(1..=3).contains(&version) {
             return Err(format!(
-                "has format version {version}, this program reads versions 1 and 2"
+                "has format version {version}, this program reads versions 1 to 3"
             ));
         }
         let start = number(12).ok_or(DAMAGED)? as usize + 16;

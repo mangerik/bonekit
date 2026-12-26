@@ -126,6 +126,7 @@ pub unsafe extern "C" fn bk_describe(kind: *const Kind) -> *const u8 {
         "box": c.bounds,
         "fits": head.fitted.map(|[x, y, w, h]| [x, y, x + w, y + h]),
         "clips": clips.collect::<Vec<_>>(),
+        "states": c.states.iter().map(|s| &s.clip.name).collect::<Vec<_>>(),
         "legs": c.legs.iter().map(|l| &l.name).collect::<Vec<_>>(),
         "bones": head.bones.iter().map(|b| &b.name).collect::<Vec<_>>(),
         "atlas": [head.atlas.width, head.atlas.height],
@@ -191,8 +192,8 @@ pub unsafe extern "C" fn bk_colors(kind: *const Kind) -> *const u8 {
     give(unsafe { &*kind }.0.colors.clone())
 }
 
-/// Left, top, right and bottom of what a clip draws in the drawing, at so many moments from its beginning to its end. As
-/// f32, without the shadow. Moves every point, so it is for once and not for every frame.
+/// Left, top, right and bottom of what a clip draws in the drawing, at so many moments from its beginning to its end. The
+/// lasting states count on behind the clips. As f32, without the shadow. Moves every point, so it is for once and not for every frame.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bk_reach(kind: *const Kind, clip: usize, moments: u32) -> *const u8 {
     let c = unsafe { &*kind }.0.as_ref();
@@ -202,9 +203,14 @@ pub unsafe extern "C" fn bk_reach(kind: *const Kind, clip: usize, moments: u32) 
         f32::NEG_INFINITY,
         f32::NEG_INFINITY,
     ];
+    let state = clip.checked_sub(c.clips.len());
+    let length = state.map_or_else(|| c.clips[clip].length, |s| c.states[s].clip.length);
     for n in 0..moments {
-        let time = c.clips[clip].length * f64::from(n) / f64::from(moments.max(2) - 1);
-        let frame = c.frame(&c.pose(clip, time), Some((clip, time)));
+        let time = length * f64::from(n) / f64::from(moments.max(2) - 1);
+        let frame = match state {
+            Some(state) => c.frame(&c.state_pose(state, time), None),
+            None => c.frame(&c.pose(clip, time), Some((clip, time))),
+        };
         for v in &frame.vertices[c.shadow.points.len()..] {
             let [x, y] = v.at;
             reach = [
@@ -274,6 +280,15 @@ pub unsafe extern "C" fn bk_play(cast: *mut Cast, clip: usize) -> bool {
     let cast = unsafe { &mut *cast };
     let clip = cast.c.clips.get(clip);
     clip.is_some_and(|clip| cast.actor.play(&clip.name))
+}
+
+/// `state` counts as in `bk_describe`. True if it was not so before.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bk_set(cast: *mut Cast, state: usize, on: bool) -> bool {
+    let cast = unsafe { &mut *cast };
+    let changes = cast.actor.is_on(state) != on;
+    cast.actor.set(&cast.c.states[state].clip.name, on);
+    changes
 }
 
 /// The page puts the character somewhere else, without a way in between.

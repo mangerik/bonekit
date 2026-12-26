@@ -282,10 +282,14 @@ fn head_of(file: &Path) -> serde_json::Value {
 fn a_switch_and_a_loader_begin_as_templates() {
     let place = scratch("drawn-things");
     let clips = [
-        ("switch", &["idle", "hover", "press", "click"][..]),
-        ("loader", &["idle", "done"][..]),
+        (
+            "switch",
+            &["idle", "click"][..],
+            &["on", "hover", "press"][..],
+        ),
+        ("loader", &["idle", "done"][..], &[][..]),
     ];
-    for (what, clips) in clips {
+    for (what, clips, states) in clips {
         let folder = place.join(what);
         let thing = folder.to_str().unwrap();
         let (ok, text) = bonekit(&["new", thing, &format!("--{what}")]);
@@ -301,6 +305,14 @@ fn a_switch_and_a_loader_begin_as_templates() {
         let has = head["clips"].as_array().unwrap().iter();
         let has: Vec<&str> = has.map(|c| c["name"].as_str().unwrap()).collect();
         assert_eq!(has, clips);
+        // Only a file with states is closed to the readers of before, which would leave a switch off that is on.
+        let bytes = fs::read(folder.join(format!("{what}.bonekit"))).unwrap();
+        assert_eq!(bytes[8], if states.is_empty() { 2 } else { 3 });
+        let has = head.get("states").map(|s| s.as_array().unwrap());
+        assert_eq!(has.is_none(), states.is_empty());
+        let has = has.into_iter().flatten();
+        let has: Vec<&str> = has.map(|s| s["name"].as_str().unwrap()).collect();
+        assert_eq!(has, states);
         let (_, text) = bonekit(&["check", thing]);
         assert_eq!(text.matches("hint: ").count(), 1, "{text}");
         assert!(text.contains("those of the template of bonekit new"));
@@ -446,8 +458,8 @@ fn a_drawn_thing_is_told_what_it_has_no_use_for() {
         ),
         (
             data,
-            "[clip.hover]\n",
-            "[clip.hover]\ntrack = 3\n",
+            "[clip.click]\n",
+            "[clip.click]\ntrack = 3\n",
             "the part \"track\" cannot move yet",
         ),
     ]);
@@ -468,6 +480,120 @@ fn a_drawn_thing_is_told_what_it_has_no_use_for() {
         ),
     ];
     broken("_mascot", &cases);
+}
+
+#[test]
+fn mistakes_in_lasting_states_are_explained() {
+    let data = "character.toml";
+    let mark = "[state.hover]\n";
+    let cases = [
+        (
+            "length = 0",
+            "[state.hover] length must be a number above 0",
+        ),
+        ("length = \"a\"", "[state.hover] length"),
+        ("fade = \"slow\"", "[state.hover] fade"),
+        ("loop = 1", "[state.hover] loop must be true or false"),
+        ("hold = true", "[state.hover] hold: no such bone"),
+        ("knop = 3", "[state.hover] knop: no such bone"),
+        ("track = 3", "the part \"track\" cannot move yet"),
+        (
+            "[state.on2-3]\nknob = 3",
+            "\"on2-3\" cannot be the name of a state",
+        ),
+    ];
+    let cases: Vec<_> = cases
+        .iter()
+        .map(|(line, wanted)| (format!("{mark}{line}\n"), *wanted))
+        .collect();
+    let cases: Vec<_> = cases
+        .iter()
+        .map(|(to, wanted)| (data, mark, &to[..], *wanted))
+        .collect();
+    broken("_switch", &cases);
+    broken(
+        "_template",
+        &[(
+            data,
+            "[parts]",
+            "[state.hover]\nhead = 3\n[parts]",
+            "[state.hover]: a character for a game has no states yet",
+        )],
+    );
+}
+
+/// And a name of the page's own is no oversight.
+#[test]
+fn oversights_in_lasting_states_are_pointed_at() {
+    let mark = "[state.hover]\n\"knob.scale\" = [1.09, 1.09]\n";
+    let cases = [
+        (
+            "[state.empty]\n",
+            Some(("empty-state", "[state.empty]: nothing is in it")),
+        ),
+        (
+            "[state.hovered]\nknob = 9\n",
+            Some(("unknown-state", "there is \"hover\"")),
+        ),
+        (
+            "[state.checked]\nknob = 9\n",
+            Some(("unknown-state", "there is \"on\"")),
+        ),
+        (
+            "[state.bussy]\nknob = 9\n",
+            Some(("unknown-state", "there is \"busy\"")),
+        ),
+        ("[state.listening]\nknob = 9\n", None),
+    ];
+    let guide = fs::read_to_string(source("").join("../docs/guide.md")).unwrap();
+    let codes = |name: &str, to: &str| {
+        let folder = changed(name, "_switch", &[("character.toml", mark, to)]);
+        let (_, report) = json(&["check", "--json", folder.to_str().unwrap()]);
+        let hints = report["hints"].as_array().unwrap().iter();
+        let found: Vec<_> = hints
+            .filter(|h| h["code"] != "copied-drawing")
+            .map(|h| {
+                (
+                    h["code"].to_string(),
+                    h["text"].to_string(),
+                    h["line"].clone(),
+                )
+            })
+            .collect();
+        found
+    };
+    for (i, (more, wanted)) in cases.iter().enumerate() {
+        let found = codes(&format!("state-hint{i}"), &format!("{mark}{more}"));
+        let Some((code, text)) = wanted else {
+            assert!(found.is_empty(), "{found:?}");
+            continue;
+        };
+        let text = text.replace('"', "\\\"");
+        assert!(found.len() == 1 && found[0].0.contains(code), "{found:?}");
+        assert!(
+            found[0].1.contains(&text) && found[0].2.is_u64(),
+            "{found:?}"
+        );
+        assert!(guide.contains(&format!("| `{code}` |")), "{code}");
+    }
+    // The other way round press would lie under hover, which is there whenever a mouse presses.
+    let press = "[state.press]\nfade = 0.08\n\"knob.scale\" = [1.13, 0.87]\n";
+    let text = fs::read_to_string(source("_switch").join("character.toml")).unwrap();
+    assert!(text.contains(&format!("{mark}\n{press}")));
+    let folder = changed(
+        "state-covered",
+        "_switch",
+        &[
+            ("character.toml", press, ""),
+            ("character.toml", mark, &format!("{press}\n{mark}")),
+        ],
+    );
+    let (_, text) = bonekit(&["check", folder.to_str().unwrap()]);
+    assert!(
+        text.contains("[state.press]: with a mouse it is never seen"),
+        "{text}"
+    );
+    assert!(guide.contains("| `covered-state` |"));
 }
 
 /// A thing that is shown large says so, and gets smoother curves for it.

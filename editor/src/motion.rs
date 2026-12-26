@@ -583,6 +583,10 @@ mod tests {
     fn a_new_clip_stands_behind_the_others() {
         let new = new_clip(FILE, "nod").unwrap();
         assert!(new.ends_with("length = 1.0\n\n[clip.nod]\nlength = 1.0\n"));
+        // Behind all of a state too, not between its name and its lines.
+        let state = format!("{FILE}\n[state.on]\nfade = 0.4\nhead = 9\n");
+        let new = new_clip(&state, "nod").unwrap();
+        assert_eq!(new, format!("{state}\n[clip.nod]\nlength = 1.0\n"));
     }
 
     const START: Start = Start {

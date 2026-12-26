@@ -1,5 +1,5 @@
 // Writes what docs/guide.md prints about <bonekit-view> into the folder that is named: the button and the page with it, and
-// the switch that is on, with its page.
+// the page of the switch.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -15,15 +15,11 @@ const printed = (english, indonesian, kind, piece = '') => {
 	return here;
 };
 const [toml, svg, html] = ['toml', 'svg', 'html'].map((kind) => printed('### In a button or a link', '### Di dalam tombol atau tautan', kind));
-const [on, light] = [['toml', '[rest]'], ['html', '']].map((what) => printed('## A drawn switch, a loader, an icon', '## Sakelar, penanda muat, dan ikon bergambar', ...what));
+const light = printed('## A drawn switch, a loader, an icon', '## Sakelar, penanda muat, dan ikon bergambar', 'html');
 mkdirSync(join(out, 'send'), { recursive: true });
 // With one more clip, for the check of letting go.
 writeFileSync(join(out, 'send/character.toml'), `${toml}\n[clip.release]\nlength = 0.3\n"plane.scale" = [[0.0, [1, 1]], [0.1, [1.1, 1.1], 0.5], [0.3, [1, 1], -1.8]]\n`);
 writeFileSync(join(out, 'send/drawing.svg'), svg);
 writeFileSync(join(out, 'guide.html'), html);
-mkdirSync(join(out, 'light-on'), { recursive: true });
-const off = readFileSync(join(root, 'characters/_switch/character.toml'), 'utf8');
-writeFileSync(join(out, 'light-on/character.toml'), off.slice(0, off.indexOf('[rest]')) + on);
-copyFileSync(join(root, 'characters/_switch/drawing.svg'), join(out, 'light-on/drawing.svg'));
 writeFileSync(join(out, 'light.html'), light);
 for (const file of ['bonekit.js', 'bonekit.wasm']) copyFileSync(join(root, 'target/player', file), join(out, file));

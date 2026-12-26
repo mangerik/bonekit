@@ -172,8 +172,9 @@ mod tests {
                 &[
                     "kind = \"ui\"",
                     "A plain button is made with CSS",
-                    "light-on.bonekit",
-                    "It keeps no state",
+                    "[state.on]",
+                    "### States that last",
+                    "aria-checked",
                 ],
             ),
             (
