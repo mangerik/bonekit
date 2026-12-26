@@ -72,15 +72,15 @@ A copy from the kit on <https://bonekit.com/brand/>. Change it there, not here. 
 | One character takes 8 to 57 ms. Mac with M2 Pro, the whole command, median of 20 runs; the template and four examples. | Satu karakter butuh 8 sampai 57 ms. Mac dengan M2 Pro, seluruh perintahnya, median dari 20 kali jalan; templat dan empat contoh. | <https://bonekit.com/features/> |
 | `bonekit look` paints every movement of a character on one sheet, without Godot, without a window and without a graphics card: in 115 to 306 ms for the six examples. | `bonekit look` melukis semua gerakan karakter di satu lembar, tanpa Godot, tanpa jendela, dan tanpa kartu grafis: 115 sampai 306 ms untuk keenam contoh. | <https://bonekit.com/> |
 | Mac with M2 Pro, median of five runs. | Mac dengan M2 Pro, median dari lima kali jalan. | <https://bonekit.com/> |
-| The player for web pages: 150 KB with gzip, without the characters. | Pemutar untuk halaman web: 150 KB dengan gzip, tanpa karakternya. | <https://bonekit.com/releases/> |
+| The source of the player for web pages. You build it yourself with Rust: 150 KB with gzip in v0.1.0-alpha.5, without the characters. | Sumber pemutar untuk halaman web. Kamu membangunnya sendiri dengan Rust: 150 KB dengan gzip di v0.1.0-alpha.5, tanpa karakternya. | <https://bonekit.com/releases/> |
 | On a Mac with M2 Pro and the Compatibility renderer of Godot, where nothing else is said. The phone is a Samsung Galaxy S23, a fast one. Mid-range phones and iPhones were not measured. | Di Mac dengan M2 Pro dan renderer Compatibility milik Godot, kecuali disebut lain. HP-nya Samsung Galaxy S23, HP kencang. HP kelas menengah dan iPhone belum diukur. | <https://bonekit.com/features/> |
 
 ## Only ideas, never to be promised
 
 | English | Indonesian (Masih ide, jangan pernah dijanjikan) | Source |
 |---|---|---|
-| Ideas, not promises. For interfaces only the direction is chosen, nobody has decided on the rest, and some may never come. | Ini ide, bukan janji. Untuk antarmuka baru arahnya yang dipilih, sisanya belum diputuskan, dan bisa saja ada yang tidak pernah dibuat. | <https://bonekit.com/roadmap/> |
-| Where Bonekit is heading, in this order and without dates: this site does not guess when. | Ke mana Bonekit menuju, menurut urutannya dan tanpa tanggal: situs ini tidak menebak kapan. | <https://bonekit.com/roadmap/> |
+| Bonekit is coming to UI | Bonekit masuk ke UI | <https://bonekit.com/roadmap/> |
+| A preview, not out yet. | Gambaran, belum bisa dipakai. | <https://bonekit.com/roadmap/> |
 
 ## Prices, all of them
 

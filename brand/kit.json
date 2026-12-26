@@ -406,9 +406,9 @@
 				"en": "Say what does not work yet, before somebody finds out.",
 				"id": "Katakan apa yang belum jalan, sebelum orang menemukannya sendiri.",
 				"example": {
-					"en": "So far one phone was measured, a Samsung Galaxy S23, and that is a fast one. A mid-range Android phone and an iPhone are still missing.",
-					"id": "Baru satu HP yang diukur, Samsung Galaxy S23, dan itu HP kencang. HP Android kelas menengah dan iPhone belum.",
-					"source": "https://bonekit.com/roadmap/"
+					"en": "On a Mac with M2 Pro and the Compatibility renderer of Godot, where nothing else is said. The phone is a Samsung Galaxy S23, a fast one. Mid-range phones and iPhones were not measured.",
+					"id": "Di Mac dengan M2 Pro dan renderer Compatibility milik Godot, kecuali disebut lain. HP-nya Samsung Galaxy S23, HP kencang. HP kelas menengah dan iPhone belum diukur.",
+					"source": "https://bonekit.com/features/"
 				}
 			},
 			{
@@ -655,8 +655,8 @@
 					"source": "https://bonekit.com/"
 				},
 				{
-					"en": "The player for web pages: 150 KB with gzip, without the characters.",
-					"id": "Pemutar untuk halaman web: 150 KB dengan gzip, tanpa karakternya.",
+					"en": "The source of the player for web pages. You build it yourself with Rust: 150 KB with gzip in v0.1.0-alpha.5, without the characters.",
+					"id": "Sumber pemutar untuk halaman web. Kamu membangunnya sendiri dengan Rust: 150 KB dengan gzip di v0.1.0-alpha.5, tanpa karakternya.",
 					"source": "https://bonekit.com/releases/"
 				},
 				{
@@ -670,13 +670,13 @@
 			"topic": "Only ideas, never to be promised",
 			"facts": [
 				{
-					"en": "Ideas, not promises. For interfaces only the direction is chosen, nobody has decided on the rest, and some may never come.",
-					"id": "Ini ide, bukan janji. Untuk antarmuka baru arahnya yang dipilih, sisanya belum diputuskan, dan bisa saja ada yang tidak pernah dibuat.",
+					"en": "Bonekit is coming to UI",
+					"id": "Bonekit masuk ke UI",
 					"source": "https://bonekit.com/roadmap/"
 				},
 				{
-					"en": "Where Bonekit is heading, in this order and without dates: this site does not guess when.",
-					"id": "Ke mana Bonekit menuju, menurut urutannya dan tanpa tanggal: situs ini tidak menebak kapan.",
+					"en": "A preview, not out yet.",
+					"id": "Gambaran, belum bisa dipakai.",
 					"source": "https://bonekit.com/roadmap/"
 				}
 			]
