@@ -79,7 +79,7 @@ A copy from the kit on <https://bonekit.com/brand/>. Change it there, not here. 
 
 | English | Indonesian (Masih ide, jangan pernah dijanjikan) | Source |
 |---|---|---|
-| Ideas, not promises. Nobody has decided on any of them, and some may never come. | Ini ide, bukan janji. Belum satu pun diputuskan, dan bisa saja ada yang tidak pernah dibuat. | <https://bonekit.com/roadmap/> |
+| Ideas, not promises. For interfaces only the direction is chosen, nobody has decided on the rest, and some may never come. | Ini ide, bukan janji. Untuk antarmuka baru arahnya yang dipilih, sisanya belum diputuskan, dan bisa saja ada yang tidak pernah dibuat. | <https://bonekit.com/roadmap/> |
 | Where Bonekit is heading, in this order and without dates: this site does not guess when. | Ke mana Bonekit menuju, menurut urutannya dan tanpa tanggal: situs ini tidak menebak kapan. | <https://bonekit.com/roadmap/> |
 
 ## Prices, all of them

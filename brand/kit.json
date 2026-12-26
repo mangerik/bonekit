@@ -670,8 +670,8 @@
 			"topic": "Only ideas, never to be promised",
 			"facts": [
 				{
-					"en": "Ideas, not promises. Nobody has decided on any of them, and some may never come.",
-					"id": "Ini ide, bukan janji. Belum satu pun diputuskan, dan bisa saja ada yang tidak pernah dibuat.",
+					"en": "Ideas, not promises. For interfaces only the direction is chosen, nobody has decided on the rest, and some may never come.",
+					"id": "Ini ide, bukan janji. Untuk antarmuka baru arahnya yang dipilih, sisanya belum diputuskan, dan bisa saja ada yang tidak pernah dibuat.",
 					"source": "https://bonekit.com/roadmap/"
 				},
 				{
