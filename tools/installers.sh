@@ -8,19 +8,34 @@
 cd "$(dirname "$0")/.." || exit 1
 set -e
 jobs="${CARGO_BUILD_JOBS:-3}"
+libraries="${CARGO_HOME:-$HOME/.cargo}"
 # The programs would otherwise carry the name of the person who builds them, in the paths of their source files.
-export RUSTFLAGS="--remap-path-prefix=$HOME=/home --remap-path-prefix=$PWD=/bonekit"
+export RUSTFLAGS="--remap-path-prefix=$HOME=/home --remap-path-prefix=$PWD=/bonekit --remap-path-prefix=$libraries=/cargo"
 export CARGO_BUILD_JOBS="$jobs" MACOSX_DEPLOYMENT_TARGET=11.0
 
+# clean <program>...: ends all of this when one holds a path of this computer. The programs from Docker cannot: they are
+# built where none of these folders has its name.
+clean() {
+	for program; do
+		for path in "$HOME" "$PWD" "$(pwd -P)" "$libraries" "$(rustc --print sysroot)"; do
+			if LC_ALL=C grep -qaF -- "$path/" "$program"; then
+				echo "$program holds the path $path of this computer. Nothing is packed for this system." >&2
+				exit 1
+			fi
+		done
+	done
+}
+
 mac() {
-	# Nobody shall take one from before for the signed one.
-	[ -z "$BONEKIT_SIGN_IDENTITY$BONEKIT_NOTARY_PROFILE$BONEKIT_SIGN_KEYCHAIN" ] || rm -f "dist/bonekit-editor-$2.dmg" "dist/bonekit-$2.tar.gz"
+	# Nobody shall take one from before for the new one.
+	rm -f "dist/bonekit-editor-$2.dmg" "dist/bonekit-$2.tar.gz"
 	# The rust-objcopy of rustup does not find this library by itself, and then nothing is stripped.
 	DYLD_FALLBACK_LIBRARY_PATH="$(rustc --print sysroot)/lib"
 	export DYLD_FALLBACK_LIBRARY_PATH
 	cargo build --release --locked -p bonekit-cli --target "$1"
 	cargo build --release --locked --manifest-path editor/Cargo.toml --target "$1"
 	cargo build --release --locked --manifest-path crates/ai/Cargo.toml --target-dir target/ai --target "$1"
+	clean "target/$1/release/bonekit" "editor/target/$1/release/bonekit-editor" "target/ai/$1/release/bonekit-ai"
 	# In this order: the program alone is the one that was signed with the editor.
 	tools/pack-editor.sh "$1" "$2"
 	tools/pack-program.sh "$1" "$2"

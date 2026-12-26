@@ -36,6 +36,8 @@ on:
       - site/icon.svg
       - tests/linux-package.sh
       - tools/pack-editor.sh
+      - tests/installers.sh
+      - tools/installers.sh
       - "!**/*.md"
       # `bonekit guide` prints them.
       - docs/guide.md
@@ -79,6 +81,9 @@ jobs:
       - name: Hold the licences of the libraries against the list
         if: runner.os == 'Linux'
         run: tests/notices.sh
+      - name: Hold the paths of the builder out of the programs
+        if: runner.os == 'Linux'
+        run: tests/installers.sh
       - name: Pack the editor for Linux, install it and remove it
         if: runner.os == 'Linux'
         run: |
