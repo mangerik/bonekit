@@ -522,6 +522,129 @@ fn mistakes_in_lasting_states_are_explained() {
     );
 }
 
+#[test]
+fn mistakes_in_reactions_and_marks_are_explained() {
+    let mark = "[clip.click]\nlength = 0.7\n";
+    let on = |line: &str| format!("[on]\n{line}\n{mark}");
+    let marks = |line: &str| format!("{mark}marks = {line}\n");
+    let cases = [
+        (
+            on("click = \"clik\""),
+            "[on] click: there is no [clip.clik]; there is \"click\"",
+        ),
+        (
+            on("click = [\"click\", \"idle\"]"),
+            "[on] click: there is no [clip.idle]",
+        ),
+        (
+            on("click = \"\""),
+            "[on] click: it needs the name of a clip",
+        ),
+        (on("hold = []"), "[on] hold: it needs the name of a clip"),
+        (on("hold = 3"), "[on] hold: it needs the name of a clip"),
+        (
+            on("seen = { again = true }"),
+            "[on] seen: it needs the name of a clip",
+        ),
+        (
+            on("seen = { clip = \"click\", again = 1 }"),
+            "[on] seen: again must be true or false",
+        ),
+        (
+            on("seen = { clip = \"click\", often = true }"),
+            "[on] seen: unknown setting \"often\"",
+        ),
+        (
+            on("dblclick = \"click\""),
+            "[on] dblclick: there is no such event",
+        ),
+        (
+            marks("[[0.8, \"pop\"]]"),
+            "[clip.click] marks: \"pop\" at 0.8 s is outside the clip, which lasts 0.70 s",
+        ),
+        (marks("[[-0.1, \"pop\"]]"), "is outside the clip"),
+        (
+            marks("[[0.1, \"\"]]"),
+            "[clip.click] marks must be a list of [second, \"name\"]",
+        ),
+        (
+            marks("[0.1, \"pop\"]"),
+            "[clip.click] marks must be a list of [second, \"name\"]",
+        ),
+        (
+            format!("[state.x]\nmarks = [[0, \"a\"]]\n{mark}"),
+            "[state.x] marks: only the clips",
+        ),
+    ];
+    let data = "character.toml";
+    let cases: Vec<_> = cases
+        .iter()
+        .map(|(to, wanted)| (data, mark, &to[..], *wanted))
+        .collect();
+    broken("_switch", &cases);
+    broken(
+        "_template",
+        &[
+            (
+                data,
+                "[parts]",
+                "[on]\nclick = \"attack\"\n[parts]",
+                "[on]: a character for a game has no reactions yet",
+            ),
+            (
+                data,
+                "[parts]",
+                "[attack]\nmarks = [[0.1, \"swish\"]]\n[parts]",
+                "[attack] marks: only the clips [clip.name] of kind = \"mascot\"",
+            ),
+        ],
+    );
+}
+
+/// Only a file with something that an older reader would miss gets the version that it refuses.
+#[test]
+fn reactions_and_marks_have_a_version_of_their_own_and_look_names_them() {
+    let build = |name: &str, id: &str, more: &str, mark: &str| {
+        let to = format!("{mark}{more}");
+        let folder = changed(name, id, &[("character.toml", mark, &to)]);
+        let file = folder.join("built.bonekit");
+        let (ok, text) = bonekit(&[
+            "build",
+            folder.to_str().unwrap(),
+            "-o",
+            file.to_str().unwrap(),
+        ]);
+        assert!(ok, "{text}");
+        let (_, words) = bonekit(&["look", folder.to_str().unwrap()]);
+        (fs::read(file).unwrap()[8], words)
+    };
+    let nod = "[clip.nod]\n";
+    assert_eq!(build("on-none", "_mascot", "", nod).0, 2);
+    assert_eq!(build("on-state", "_switch", "", "[clip.click]\n").0, 3);
+    let (version, words) = build(
+        "on-marks",
+        "_mascot",
+        "marks = [[0.7, \"b\"], [0.3, \"a\"]]\n",
+        nod,
+    );
+    assert_eq!(version, 4);
+    assert!(
+        words.contains("\nmarks of nod: a 0.30, b 0.70\n") && !words.contains("reactions:"),
+        "{words}"
+    );
+    let on = "[on]\nseen = \"wave\"\nclick = [\"nod\", \"cheer\"]\n";
+    let to = format!("length = 1.0\n{on}[clip.other]\n");
+    let (version, words) = build("on-on", "_mascot", &to, nod);
+    assert_eq!(version, 4);
+    assert!(
+        words.contains("\nreactions: seen plays wave once; click plays nod, then cheer\n"),
+        "{words}"
+    );
+    let to = to.replace("\"wave\"", "{ clip = \"wave\", again = true }");
+    let (_, words) = build("on-again", "_mascot", &to, nod);
+    assert!(words.contains("seen plays wave each time"), "{words}");
+}
+
 /// And a name of the page's own is no oversight.
 #[test]
 fn oversights_in_lasting_states_are_pointed_at() {

@@ -49,6 +49,7 @@ A game may give any order between two ticks, and also while it is told of a sign
 | `touch target x` | The world found `target`, whose middle is at `x`, in the hit area | |
 | `place x y` | The world put the character elsewhere | |
 | `set name`, `set name off` | Switches a [lasting state](#lasting-states) of the file on or off | No if the file has none of this name |
+| `react event` | Plays what the file answers to `click`, `double_click`, `hold` or `seen`, see [reactions](#reactions) | No if it answers nothing |
 
 An order for a clip that the file does not have does nothing and answers no. Old files have no `block` and no `stun`.
 
@@ -60,9 +61,9 @@ The runtime does not know walls and floors. In each tick it says how fast the ch
 
 A file whose `kind` is `mascot` holds a character that stands somewhere and plays clips. Its format version is 2, and it has no numbers for walking and jumping, no basic movement but `idle`, and only one-shots of its own. This page holds for it, with these differences:
 
-- The orders `move`, `jump`, `attack`, `block`, `stun`, `hurt`, `defeat` and `revive` do nothing, and those that answer say no. `play`, `face`, `hit_stop`, `place`, `size` and `reduced_motion` work as for everybody, and `set` only here.
+- The orders `move`, `jump`, `attack`, `block`, `stun`, `hurt`, `defeat` and `revive` do nothing, and those that answer say no. `play`, `face`, `hit_stop`, `place`, `size` and `reduced_motion` work as for everybody, and `set` and `react` only here.
 - It asks the world nothing. It counts as standing from the first tick on, at the place where the game put it, also in the air. `Moving` and `Steps` do not happen, and its shadow lies at its feet.
-- It can always act. Its state is `idle` or the name of the clip that runs, and its only signal is `clip_finished`.
+- It can always act. Its state is `idle` or the name of the clip that runs, and its only signals are those of own clips: `clip_mark`, `clip_completed`, `clip_cut` and `clip_finished`.
 
 Where the game moves it, its chains and feet follow as they do when a character is carried along.
 
@@ -179,6 +180,12 @@ One-shots lie over each other, the newest on top. Only the newest can run; older
 - **Four never end by themselves:** a block and a stun last as long as they hold, `defeated` (`hold` in the file) keeps its last pose, and so does the recoil of a defeat in the air.
 - **It is gone** when it was ended and its weight is 0.
 
+### Marks
+
+New, and may still change. An own clip of a mascot or of a drawn thing can have `marks`: moments with a name, such as the one in which a hand claps. The file then has format version 4. They are in the order of their time, and several may have the same time or the same name.
+
+A mark is passed in the tick in which the time of the clip reaches it: `time` is at or above the mark, and before this tick it was below. A mark at 0 is passed in the first tick. Then the signal `clip_mark` is sent. Marks of one tick come in the order of the file, and before the end of the clip if that falls into the same tick. A clip that was ended passes no more marks, although its time goes on while it fades out. A hit stop holds the time, and so the marks too.
+
 ### Attacks
 
 `attack` picks the clip: `attack_air` in the air, `attack_run` if the run share is above 0.5 and the file has it, otherwise `attack`. The air counts from the last answer of the world that a tick has looked at.
@@ -236,6 +243,18 @@ Each state moves the channels it has tracks for towards its values, by `smooth(0
 
 **It moves** while its weight is not yet 1 or 0, and while its weight is above 0 and it has a track with more than one value, unless it has no `loop` and has reached its length. Otherwise nothing has to be painted for it.
 
+## Reactions
+
+New, and may still change. The file of a [mascot](#a-mascot) or of a drawn thing can say by itself which clip answers what happens to it. This is the list `on`, and with it the format version is 4. Four events have a name: `click`, `double_click`, `hold` for a long press, and `seen` for coming into view.
+
+**The order `react`** plays the clip of an event, by the same rules as `play`. So a reaction is an own clip like any other: it cuts the one that runs, it lies over all [lasting states](#lasting-states), and afterwards they are seen again. It answers no, and does nothing, if the file has no clip for the event, or if `play` refuses it.
+
+**In turn.** An event with several clips plays the first one the first time, the next one the next time, and after the last the first again. Each event counts by itself. An answer of no does not count.
+
+**Seen once.** `seen` is answered only the first time, and with no from then on. With `seen_again` in the file it is answered each time.
+
+What a click is, how long a press has to be and when something is in view belong to whoever gives the order. `<bonekit-view>` gives it by itself; its rules are in the [guide](guide.md#reactions-in-the-file). In a game the game gives it.
+
 ## Signals
 
 | Signal | When |
@@ -249,7 +268,10 @@ Each state moves the channels it has tracks for towards its values, by `smooth(0
 | `stun_finished` | The stun is over, also through `defeat` |
 | `defeat_finished` | `defeated` reached its last moment |
 | `revived` | `get_up` ended |
-| `clip_finished clip` | An own clip ended or was cut |
+| `clip_mark mark clip` | An own clip passed one of its [marks](#marks) |
+| `clip_completed clip` | An own clip reached its length |
+| `clip_cut clip` | An own clip was cut before its length |
+| `clip_finished clip` | An own clip ended or was cut. Right after `clip_completed` or `clip_cut`, one of which always comes first |
 | `landed`, `footstep leg` | See above |
 
 **At once** come `attack_started`, `blocked` and `hit`: they belong to the order that causes them. Everything else is sent together near the end of a tick, in the order in which it happened. So an own clip that an attack cuts short reports its end after `attack_started`. `attack again` is the exception: it sends what the old attack still has to say, with `attack_finished`, before its own `attack_started`.
@@ -459,7 +481,7 @@ Things that the addon does because of how Godot works.
 
 ## Test data
 
-`tests/runtime/` holds one text file for each example character: what a game orders, what the world answers, and what the addon makes of it. Kirana, Gupala and Raka have two legs, Oren has four. Jalak and Naga have a body of their own, `body = "own"`; Naga has no legs at all. Kirana has a chain of three strikes and `facing_left`. Kirana and Naga also go through the whole [ladder](#the-ladder), every state against every order. `_mascot.txt` is the [mascot](#a-mascot) of the template, `characters/_mascot`, `_switch.txt` and `_loader.txt` are the two drawn things, and `_states.txt` is the same mascot with the [lasting states](#lasting-states) of `tests/states.toml`; the script builds them by itself.
+`tests/runtime/` holds one text file for each example character: what a game orders, what the world answers, and what the addon makes of it. Kirana, Gupala and Raka have two legs, Oren has four. Jalak and Naga have a body of their own, `body = "own"`; Naga has no legs at all. Kirana has a chain of three strikes and `facing_left`. Kirana and Naga also go through the whole [ladder](#the-ladder), every state against every order. `_mascot.txt` is the [mascot](#a-mascot) of the template, `characters/_mascot`, `_switch.txt` and `_loader.txt` are the two drawn things, and `_states.txt` is the same mascot with the [lasting states](#lasting-states), the [reactions](#reactions) and the [marks](#marks) of `tests/states.toml`; the script builds them by itself.
 
 ### Layout
 
@@ -469,7 +491,7 @@ Lines that start with `#` are comments. Numbers have at most six digits after th
 
 | Line | Meaning |
 |---|---|
-| `5 do hurt -300 0 : yes` | An [order](#orders) before tick 5, with its answer if it gives one. Also `size s`, `calm 1` or `calm 0` for `reduced_motion`, and `set hover 1` or `set hover 0` |
+| `5 do hurt -300 0 : yes` | An [order](#orders) before tick 5, with its answer if it gives one. Also `size s`, `calm 1` or `calm 0` for `reduced_motion`, `set hover 1` or `set hover 0`, and `react click` |
 | `5 world x y vx vy floor` | What the world answered in tick 5. `floor` is 1 or 0. See below for ticks without it |
 | `5 say hit a` | A signal in tick 5. All of them are there, in order. Those that an order sends at once follow the order |
 | `5 answer hit_stop 0.07` | An order that the game gives while it is told of the signal in the line before |

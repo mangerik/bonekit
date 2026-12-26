@@ -6,7 +6,7 @@ use toml::de::{DeTable, DeValue};
 use toml::{Spanned, de};
 
 /// The sections that are no clips.
-pub const SETUP: [&str; 11] = [
+pub const SETUP: [&str; 12] = [
     "character",
     "bones",
     "legs",
@@ -18,6 +18,7 @@ pub const SETUP: [&str; 11] = [
     "effects",
     "rest",
     "facing_left",
+    "on",
 ];
 
 /// The sections that hold one table for each name: own clips, and states that last.

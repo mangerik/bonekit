@@ -185,6 +185,7 @@ bone leaf_right -6.000
 bone flower 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+88 say clip_completed done
 88 say clip_finished done
 88 is idle 1 1 0
 90 see
@@ -347,6 +348,7 @@ bone leaf_right -6.000
 bone flower 0.000
 bone pot 0.000 0.000 110.000 1.002 0.997
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+173 say clip_completed done
 173 say clip_finished done
 173 is idle 1 1 0
 175 see
@@ -477,6 +479,7 @@ bone leaf_right -6.000
 bone flower 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+113 say clip_completed done
 113 say clip_finished done
 113 is idle 1 1 0
 115 see
@@ -642,6 +645,7 @@ bone leaf_right -4.124
 bone flower 0.000 0.000 -72.000 0.741 0.741
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+193 say clip_completed done
 193 say clip_finished done
 193 is idle 1 1 0
 195 see
@@ -758,6 +762,7 @@ bone leaf_right -6.000
 bone flower 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+103 say clip_completed done
 103 say clip_finished done
 103 is idle 1 1 0
 105 see
@@ -861,6 +866,7 @@ bone leaf_right -6.000
 bone flower 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+107 say clip_completed done
 107 say clip_finished done
 107 is idle 1 1 0
 109 see
@@ -964,6 +970,7 @@ bone leaf_right -6.000
 bone flower 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+103 say clip_completed done
 103 say clip_finished done
 103 is idle 1 1 0
 105 see
@@ -1029,6 +1036,7 @@ bone leaf_right -6.000
 bone flower 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+197 say clip_completed done
 197 say clip_finished done
 197 is idle 1 1 0
 199 see
@@ -1084,8 +1092,10 @@ bone flower -70.000 0.000 -72.000 0.001 0.001
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 10 do play done : yes
+10 say clip_cut done
 10 say clip_finished done
 10 answer play done : yes
+11 say clip_cut done
 11 say clip_finished done
 31 see
 place 0.000 0.000 0.000 0.000
@@ -1123,6 +1133,7 @@ bone leaf_right 0.451
 bone flower 0.000 0.000 -72.000 0.001 0.001
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+94 say clip_completed done
 94 say clip_finished done
 94 is idle 1 1 0
 96 see
@@ -1187,6 +1198,7 @@ bone leaf_right 1.235
 bone flower 0.000 0.000 -72.000 0.001 0.001
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
+187 say clip_completed done
 187 say clip_finished done
 187 is idle 1 1 0
 189 see

@@ -106,6 +106,8 @@ pub struct Character {
     pub channels: Vec<Channel>,
     pub clips: Vec<Clip>,
     pub states: Vec<State>,
+    /// The clips that answer each of `EVENTS`, in turn.
+    pub(crate) on: [Vec<usize>; 4],
     pub legs: Vec<Leg>,
     pub chains: Vec<Chain>,
     pub skins: Vec<Skin>,
@@ -173,6 +175,8 @@ pub fn vec(p: Pair) -> Vec2 {
     Vec2::new(p[0], p[1])
 }
 
+/// What a file can answer by itself, see "Reactions" in docs/runtime-spec.md.
+pub const EVENTS: [&str; 4] = ["click", "double_click", "hold", "seen"];
 const FACE: [&str; 6] = ["look", "lid", "lid_bend", "brow", "mouth", "pupil"];
 
 impl Character {
@@ -245,6 +249,7 @@ impl Character {
                 looped: c.looped,
                 action: c.action.clone(),
                 tracks,
+                marks: c.marks.clone(),
             })
         };
         let mut clips = vec![];
@@ -262,6 +267,13 @@ impl Character {
         }
         if !clips.iter().any(|c| c.name == "idle") {
             return Err(missing("clip", "idle"));
+        }
+        let mut on = <[Vec<usize>; 4]>::default();
+        for [event, name] in &head.on {
+            let event = EVENTS.iter().position(|e| e == event);
+            let clip = clips.iter().position(|c| c.name == *name);
+            let (event, clip) = event.zip(clip).ok_or_else(|| missing("clip", name))?;
+            on[event].push(clip);
         }
         let mut legs = vec![];
         for l in &head.legs {
@@ -355,6 +367,7 @@ impl Character {
             channels,
             clips,
             states,
+            on,
             legs,
             chains,
             skins,

@@ -11907,6 +11907,7 @@ bone f_l 1.457 -8.173 38.820
 bone f_f -0.707 7.151 42.906 1.000 1.000
 face 0.200 0.000 0.331 0.926 0.331 0.051 1.000
 10 do play sing : yes
+10 say clip_cut sing
 10 say clip_finished sing
 31 see
 place 0.000 0.000 0.000 0.000
@@ -11974,6 +11975,7 @@ bone f_u 7.905
 bone f_l 1.457 -8.530 40.516
 bone f_f -0.767 7.463 44.781 0.998 0.998
 face -0.750 0.050 0.400 1.000 0.700 0.000 1.000
+106 say clip_completed sing
 106 say clip_finished sing
 106 is idle 1 1 0
 108 see
@@ -12046,6 +12048,7 @@ bone f_f -0.603 7.455 44.727 1.000 1.000
 face -0.750 0.050 0.550 1.000 0.550 0.100 1.000
 131 do attack : yes
 131 say attack_started
+131 say clip_cut sing
 131 say clip_finished sing
 131 is attack 1 1 1
 133 see

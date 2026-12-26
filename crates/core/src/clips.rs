@@ -132,6 +132,8 @@ pub struct Clip {
     pub length: f64,
     pub looped: bool,
     pub tracks: Vec<Track>,
+    /// Seconds with a name, in their order.
+    pub marks: Vec<(f64, String)>,
 }
 
 /// Parts of a name after its dot. Without quotes TOML reads such a name as a table.
@@ -260,6 +262,7 @@ pub fn build(
         length,
         looped,
         tracks,
+        marks: vec![],
     }
 }
 

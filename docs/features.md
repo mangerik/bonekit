@@ -28,10 +28,11 @@ How to use each feature is in the [guide](guide.md).
 - **An open format.** [format.md](format.md) (Indonesian) describes the character file. Nothing in it is specific to Godot.
 - **Open behaviour.** [runtime-spec.md](runtime-spec.md) describes what a character does in a game: how clips blend, what cuts what, how feet step, every signal. Test data for all six examples comes with it, in plain text, for a runtime in any language.
 - **A runtime without an engine.** `crates/play`, in Rust, takes orders and the answers of a world, and gives back what to draw and what happened. It passes all the test data.
-- **Characters in web pages.** A player of 160 KB plays a character on a canvas, without Godot: the same orders, the same signals, the same pictures, the face and the dust included. It follows the setting for reduced motion and rests out of view. [How to use it](guide.md#putting-it-into-a-web-page).
+- **Characters in web pages.** A player of 156 KB plays a character on a canvas, without Godot: the same orders, the same signals, the same pictures, the face and the dust included. It follows the setting for reduced motion and rests out of view. [How to use it](guide.md#putting-it-into-a-web-page).
 - **Or a drawn thing for a page.** New, and may still change: `bonekit new name --switch` or `--loader` begins a switch or a loader in a file of about 49 KB, 14 KB with gzip. It is still until something happens, and while it is still the player asks for no frame. It has a box that fits the page and no bones to write. A plain button is better made with CSS. [How to make one](guide.md#a-drawn-switch-a-loader-an-icon).
 - **In a button, with one line of HTML.** New, and may still change: `<bonekit-view src="send.bonekit">` inside an ordinary button or link plays a clip on hover, press, focus and click, for mouse, finger and keyboard. The button stays one of the page, also when the file is missing. Any number on a page share one WebGL context. [How to use it](guide.md#in-a-button-or-a-link).
 - **States that last.** New, and may still change: `[state.hover]` holds for as long as the mouse is there, `[state.on]` makes a switch one file that is on or off, and a mascot is "listening" or "busy" for as long as the page says so. Several can be true at once, each fades in and out, and one that holds still costs nothing. In a button of a page six of them follow the button by themselves; every other name is switched by the page or by a script in Godot. [How to use them](guide.md#states-that-last).
+- **Reactions in the file.** New, and may still change: `[on]` names the clip that answers a click, a double click, a long press and coming into view, or several that take turns. The page needs no script for it. It hears when a clip is over, when one was cut short, and when it passes a mark, such as the moment for a sound; Godot gets the same as signals. [How to use them](guide.md#reactions-in-the-file).
 
 Supported SVG: `path` with every command, also when it crosses itself, circles, ellipses, rectangles with or without round corners, polygons, lines, `use`, groups, every `transform` including `matrix()`, fills, strokes, transparency, cutting with `clipPath`, and straight and round gradients with `gradientTransform`. Styles may be attributes, `style` or simple CSS.
 
@@ -164,6 +165,7 @@ A game controls a character through one node. Without a script it can be tried a
 | `hurt(push)` | Is hit. `false` if it did not hurt, because it was blocked |
 | `defeat()` and `revive()` | Falls and gets up |
 | `play(name)` | Plays your own clip |
+| `react(event)` | Plays what the file of a mascot or a drawn thing answers to `click`, `double_click`, `hold` or `seen` |
 | `hit_stop(seconds)` | Freezes the pose for a moment |
 | `face_towards(direction)` and `facing()` | Sets and reads where it faces |
 | `state()` and `can_act()` | Reads its state and whether it may act |
@@ -179,6 +181,8 @@ A game controls a character through one node. Without a script it can be tried a
 | `stun_finished` | The stun is over |
 | `defeat_finished`, `revived` | It lies still, it stands again |
 | `clip_finished(name)` | Your own clip ended |
+| `clip_completed(name)`, `clip_cut(name)` | Your own clip played to its end, or was cut short |
+| `clip_mark(mark, clip)` | Your own clip passed a mark |
 | `landed` | It touches the ground |
 | `footstep(leg)` | A foot comes down, for the sound of steps |
 
@@ -229,7 +233,7 @@ On a Mac with M2 Pro and the Compatibility renderer. The numbers from a phone co
 | Feature | |
 |---|---|
 | New bones and parts in the editor | They are added in the data file, like the points of the eyes, waves and effects. The editor shows them at once |
-| Following a pointer, and reactions written in the file | In a web page a character answers a mouse, a finger and the keyboard with clips and with states that last. Reactions written in the file and following a pointer are planned. Until then they are the work of the page or game |
+| Following a pointer | In a web page a character answers a mouse, a finger and the keyboard with clips, with states that last and with reactions written in its file. Following a pointer is planned. Until then it is the work of the page or game |
 | Text, layout and scripts in the file, and a state machine to draw | Not planned. Text and layout stay with the page or the game |
 | Other engines than Godot and the browser | Not yet. The runtime in Rust that they will stand on is there |
 | The Rust core as a download, on the web, on iOS, and tried on a phone and on Windows | Not yet |

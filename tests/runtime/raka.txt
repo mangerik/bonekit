@@ -17717,6 +17717,7 @@ hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
 5 do play menang : yes
 5 is menang 1 1 0
 10 do play menang : yes
+10 say clip_cut menang
 10 say clip_finished menang
 19 see
 place 0.000 0.000 0.000 0.000
@@ -17862,6 +17863,7 @@ bone lf_l 11.518 6.037 78.482
 bone lf_f 29.951 -5.031 72.445
 face 0.187 -0.106 0.065 0.000 0.180 0.994 1.000
 hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
+100 say clip_completed menang
 100 say clip_finished menang
 100 is idle 1 1 0
 102 see
@@ -17940,6 +17942,7 @@ face 0.095 -0.084 0.053 0.000 0.149 1.000 1.000
 hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
 125 do attack : yes
 125 say attack_started
+125 say clip_cut menang
 125 say clip_finished menang
 125 is attack 1 1 1
 125 see

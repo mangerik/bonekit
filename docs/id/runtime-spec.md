@@ -49,6 +49,7 @@ Game boleh memberi perintah apa pun di antara dua tick, dan juga saat ia sedang 
 | `touch target x` | Dunia menemukan `target`, yang tengahnya di `x`, di dalam area pukulan | |
 | `place x y` | Dunia memindahkan karakter ke tempat lain | |
 | `set nama`, `set nama off` | Mengaktifkan atau mematikan sebuah [keadaan yang bertahan](#keadaan-yang-bertahan) dari file | Tidak, bila file tidak punya nama itu |
+| `react kejadian` | Memainkan jawaban file atas `click`, `double_click`, `hold`, atau `seen`, lihat [reaksi](#reaksi) | Tidak, bila tidak ada jawabannya |
 
 Perintah untuk klip yang tidak ada di file tidak melakukan apa-apa dan menjawab tidak. File lama tidak punya `block` dan `stun`.
 
@@ -60,9 +61,9 @@ Runtime tidak mengenal dinding dan lantai. Di setiap tick ia mengatakan seberapa
 
 File yang `kind`-nya `mascot` berisi karakter yang berdiri di suatu tempat dan memainkan klip. Nomor versi formatnya 2. Ia tidak punya angka untuk berjalan dan melompat, tidak punya gerak dasar selain `idle`, dan klip sekali jalannya hanya miliknya sendiri. Halaman ini berlaku untuknya, dengan perbedaan berikut:
 
-- Perintah `move`, `jump`, `attack`, `block`, `stun`, `hurt`, `defeat`, dan `revive` tidak melakukan apa-apa, dan yang punya jawaban menjawab tidak. `play`, `face`, `hit_stop`, `place`, `size`, dan `reduced_motion` bekerja seperti pada semua karakter, dan `set` hanya di sini.
+- Perintah `move`, `jump`, `attack`, `block`, `stun`, `hurt`, `defeat`, dan `revive` tidak melakukan apa-apa, dan yang punya jawaban menjawab tidak. `play`, `face`, `hit_stop`, `place`, `size`, dan `reduced_motion` bekerja seperti pada semua karakter, dan `set` serta `react` hanya di sini.
 - Ia tidak meminta apa pun dari dunia. Sejak tick pertama ia dianggap berdiri, di tempat game meletakkannya, juga di udara. Bagian "Bergerak" dan "Langkah" tidak terjadi, dan bayangannya berada di kakinya.
-- Ia selalu bisa bertindak. State-nya `idle` atau nama klip yang sedang berjalan, dan satu-satunya sinyalnya `clip_finished`.
+- Ia selalu bisa bertindak. State-nya `idle` atau nama klip yang sedang berjalan, dan sinyalnya hanya sinyal klip sendiri: `clip_mark`, `clip_completed`, `clip_cut`, dan `clip_finished`.
 
 Bila game memindahkannya, rantai dan telapaknya menyusul seperti pada karakter yang terbawa.
 
@@ -179,6 +180,12 @@ Klip sekali jalan bertumpuk, yang terbaru paling atas. Hanya yang terbaru yang b
 - **Empat tidak pernah berakhir sendiri:** block dan stun berlangsung selama masih berlaku, `defeated` (`hold` di file) bertahan di pose terakhir, begitu pula sentakan dari kekalahan di udara.
 - **Ia hilang** bila sudah diakhiri dan bobotnya 0.
 
+### Tanda
+
+Baru, dan masih bisa berubah. Klip sendiri dari maskot atau benda bergambar bisa punya `marks`: saat yang punya nama, misalnya saat tangan bertepuk. Nomor versi format filenya lalu 4. Urutannya menurut waktu, dan beberapa boleh punya waktu atau nama yang sama.
+
+Sebuah tanda dilewati di tick saat waktu klip mencapainya: `time` sama dengan atau di atas tanda itu, dan sebelum tick ini masih di bawahnya. Tanda di 0 dilewati di tick pertama. Saat itu sinyal `clip_mark` dikirim. Tanda-tanda di satu tick datang menurut urutan di file, dan sebelum akhir klip bila akhirnya jatuh di tick yang sama. Klip yang sudah diakhiri tidak melewati tanda lagi, walau waktunya tetap berjalan selama memudar. Hit stop menahan waktunya, jadi menahan tandanya juga.
+
 ### Serangan
 
 `attack` memilih klipnya: `attack_air` di udara, `attack_run` bila bagian larinya di atas 0,5 dan file memilikinya, selain itu `attack`. Udara dihitung dari jawaban dunia terakhir yang sudah dilihat sebuah tick.
@@ -236,6 +243,18 @@ Setiap keadaan menggerakkan saluran yang punya track menuju nilainya, sebesar `s
 
 **Ia bergerak** selama bobotnya belum 1 atau 0, dan selama bobotnya di atas 0 dan ada tracknya yang punya lebih dari satu nilai, kecuali ia tidak punya `loop` dan sudah mencapai panjangnya. Selain itu tidak ada yang perlu digambar untuknya.
 
+## Reaksi
+
+Baru, dan masih bisa berubah. File [maskot](#maskot) atau benda bergambar bisa mengatakan sendiri klip mana yang menjawab apa yang terjadi padanya. Itulah daftar `on`, dan dengannya nomor versi formatnya 4. Empat kejadian punya nama: `click`, `double_click`, `hold` untuk tekan lama, dan `seen` untuk saat ia mulai terlihat.
+
+**Perintah `react`** memainkan klip sebuah kejadian, dengan aturan yang sama seperti `play`. Jadi reaksi adalah klip sendiri seperti yang lain: ia memotong yang sedang berjalan, ia berada di atas semua [keadaan yang bertahan](#keadaan-yang-bertahan), dan sesudahnya keadaan itu terlihat lagi. Jawabannya tidak, dan tidak terjadi apa-apa, bila file tidak punya klip untuk kejadian itu atau bila `play` menolaknya.
+
+**Bergiliran.** Kejadian dengan beberapa klip memainkan yang pertama di kali pertama, yang berikutnya di kali berikutnya, dan sesudah yang terakhir kembali ke yang pertama. Setiap kejadian menghitung sendiri. Jawaban tidak, tidak dihitung.
+
+**Terlihat sekali.** `seen` hanya dijawab di kali pertama, dan sejak itu dengan tidak. Dengan `seen_again` di file, ia dijawab setiap kali.
+
+Apa itu klik, berapa lama sebuah tekanan, dan kapan sesuatu terlihat adalah urusan yang memberi perintah. `<bonekit-view>` memberikannya sendiri; aturannya ada di [panduan](guide.md#reaksi-di-dalam-file). Di dalam game, game yang memberikannya.
+
 ## Sinyal
 
 | Sinyal | Kapan |
@@ -249,7 +268,10 @@ Setiap keadaan menggerakkan saluran yang punya track menuju nilainya, sebesar `s
 | `stun_finished` | Pusing selesai, juga karena `defeat` |
 | `defeat_finished` | `defeated` mencapai saat terakhirnya |
 | `revived` | `get_up` selesai |
-| `clip_finished clip` | Klip sendiri selesai atau terpotong |
+| `clip_mark mark clip` | Klip sendiri melewati salah satu [tandanya](#tanda) |
+| `clip_completed clip` | Klip sendiri mencapai panjangnya |
+| `clip_cut clip` | Klip sendiri terpotong sebelum panjangnya |
+| `clip_finished clip` | Klip sendiri selesai atau terpotong. Tepat sesudah `clip_completed` atau `clip_cut`, yang salah satunya selalu datang dulu |
 | `landed`, `footstep leg` | Lihat di atas |
 
 **Seketika** datang `attack_started`, `blocked`, dan `hit`: ketiganya milik perintah yang menyebabkannya. Semua yang lain dikirim bersama di dekat akhir tick, menurut urutan terjadinya. Jadi klip sendiri yang dipotong serangan melaporkan akhirnya sesudah `attack_started`. `attack again` adalah pengecualian: ia mengirim dulu sisa kabar serangan lama, beserta `attack_finished`, sebelum `attack_started` miliknya.
@@ -459,7 +481,7 @@ Hal-hal yang dilakukan addon karena cara kerja Godot.
 
 ## Data uji
 
-`tests/runtime/` berisi satu file teks untuk setiap karakter contoh: apa yang diperintahkan game, apa jawaban dunia, dan apa hasil addon. Kirana, Gupala, dan Raka berkaki dua, Oren berkaki empat. Jalak dan Naga punya tubuh sendiri, `body = "own"`; Naga tidak punya kaki sama sekali. Kirana punya rangkaian tiga pukulan dan `facing_left`. Kirana dan Naga juga melewati seluruh [tangga](#tangga), setiap state terhadap setiap perintah. `_mascot.txt` adalah [maskot](#maskot) dari templat, `characters/_mascot`, `_switch.txt` serta `_loader.txt` adalah kedua benda bergambar, dan `_states.txt` adalah maskot yang sama dengan [keadaan yang bertahan](#keadaan-yang-bertahan) dari `tests/states.toml`; semuanya dibangun sendiri oleh skripnya.
+`tests/runtime/` berisi satu file teks untuk setiap karakter contoh: apa yang diperintahkan game, apa jawaban dunia, dan apa hasil addon. Kirana, Gupala, dan Raka berkaki dua, Oren berkaki empat. Jalak dan Naga punya tubuh sendiri, `body = "own"`; Naga tidak punya kaki sama sekali. Kirana punya rangkaian tiga pukulan dan `facing_left`. Kirana dan Naga juga melewati seluruh [tangga](#tangga), setiap state terhadap setiap perintah. `_mascot.txt` adalah [maskot](#maskot) dari templat, `characters/_mascot`, `_switch.txt` serta `_loader.txt` adalah kedua benda bergambar, dan `_states.txt` adalah maskot yang sama dengan [keadaan yang bertahan](#keadaan-yang-bertahan), [reaksi](#reaksi), dan [tanda](#tanda) dari `tests/states.toml`; semuanya dibangun sendiri oleh skripnya.
 
 ### Susunan
 
@@ -469,7 +491,7 @@ Baris yang diawali `#` adalah komentar. Angka punya paling banyak enam digit di 
 
 | Baris | Arti |
 |---|---|
-| `5 do hurt -300 0 : yes` | Sebuah [perintah](#perintah) sebelum tick 5, dengan jawabannya bila ada. Juga `size s`, `calm 1` atau `calm 0` untuk `reduced_motion`, dan `set hover 1` atau `set hover 0` |
+| `5 do hurt -300 0 : yes` | Sebuah [perintah](#perintah) sebelum tick 5, dengan jawabannya bila ada. Juga `size s`, `calm 1` atau `calm 0` untuk `reduced_motion`, `set hover 1` atau `set hover 0`, dan `react click` |
 | `5 world x y vx vy floor` | Jawaban dunia di tick 5. `floor` bernilai 1 atau 0. Untuk tick tanpa baris ini lihat di bawah |
 | `5 say hit a` | Sinyal di tick 5. Semuanya ada, berurutan. Yang dikirim perintah seketika berada sesudah perintahnya |
 | `5 answer hit_stop 0.07` | Perintah yang diberikan game saat diberi tahu sinyal di baris sebelumnya |

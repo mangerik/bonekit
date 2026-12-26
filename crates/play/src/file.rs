@@ -47,6 +47,12 @@ pub struct Head {
     /// What holds for as long as something is true, from the one that lies lowest. Only in version 3.
     #[serde(default)]
     pub states: Vec<ClipHead>,
+    /// What answers a click and the like: an event and a clip, several of one event in turn. From version 4 on.
+    #[serde(default)]
+    pub on: Vec<[String; 2]>,
+    /// Coming into view is answered each time, and not once.
+    #[serde(default)]
+    pub seen_again: bool,
     #[serde(default)]
     pub facing_left: FacingLeft,
 }
@@ -247,6 +253,9 @@ pub struct ClipHead {
     /// Only of a lasting state.
     #[serde(default)]
     pub fade: f64,
+    /// Seconds with a name, in their order. From version 4 on.
+    #[serde(default)]
+    pub marks: Vec<(f64, String)>,
     pub tracks: Vec<TrackHead>,
 }
 
@@ -302,9 +311,9 @@ impl File {
             return Err("is not a Bonekit character file".into());
         }
         let version = number(8).ok_or(DAMAGED)?;
-        if !(1..=3).contains(&version) {
+        if !(1..=4).contains(&version) {
             return Err(format!(
-                "has format version {version}, this program reads versions 1 to 3"
+                "has format version {version}, this program reads versions 1 to 4"
             ));
         }
         let start = number(12).ok_or(DAMAGED)? as usize + 16;

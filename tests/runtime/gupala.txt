@@ -16226,6 +16226,7 @@ bone lf_f 1.335 -12.033 51.139 1.000 1.000
 face 0.300 0.077 0.259 0.000 -0.513 0.000 0.965
 hidden bara mulut_lemas mulut_raung mulut_sakit
 10 do play raung : yes
+10 say clip_cut raung
 10 say clip_finished raung
 31 see
 place 0.000 0.000 0.000 0.000
@@ -16324,6 +16325,7 @@ bone lf_l 83.047
 bone lf_f -40.162 -12.000 51.000 0.995 0.995
 face 0.415 0.038 0.047 0.000 -1.100 0.000 0.747
 hidden mulut mulut_lemas mulut_sakit
+124 say clip_completed raung
 124 say clip_finished raung
 124 is idle 1 1 0
 124 see
@@ -16426,6 +16428,7 @@ face -0.324 0.085 0.174 0.000 -0.121 0.000 0.990
 hidden bara mulut_lemas mulut_raung mulut_sakit
 149 do attack : yes
 149 say attack_started
+149 say clip_cut raung
 149 say clip_finished raung
 149 is attack 1 1 1
 151 see

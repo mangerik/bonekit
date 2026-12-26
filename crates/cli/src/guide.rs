@@ -174,6 +174,8 @@ mod tests {
                     "A plain button is made with CSS",
                     "[state.on]",
                     "### States that last",
+                    "### Reactions in the file",
+                    "double_click",
                     "aria-checked",
                 ],
             ),

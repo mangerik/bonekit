@@ -365,6 +365,40 @@ fn switched(c: &Character) -> Option<String> {
     (!both.is_empty()).then(|| format!("states, {}", both.join("; ")))
 }
 
+/// What the file answers by itself, and the marks of its clips.
+fn answered(c: &Character) -> Vec<String> {
+    let head = &c.file.head;
+    let mut events: Vec<(&str, Vec<&str>)> = vec![];
+    for [event, clip] in &head.on {
+        match events.iter_mut().find(|(e, _)| e == event) {
+            Some((_, clips)) => clips.push(clip),
+            None => events.push((event, vec![clip])),
+        }
+    }
+    let each = |(event, clips): &(&str, Vec<&str>)| {
+        let often = match *event == "seen" {
+            true if head.seen_again => " each time",
+            true => " once",
+            false => "",
+        };
+        format!("{event} plays {}{often}", clips.join(", then "))
+    };
+    let each: Vec<String> = events.iter().map(each).collect();
+    let mut out = vec![];
+    if !each.is_empty() {
+        out.push(format!("reactions: {}", each.join("; ")));
+    }
+    for clip in c.clips.iter().filter(|k| !k.marks.is_empty()) {
+        let marks = clip
+            .marks
+            .iter()
+            .map(|(at, name)| format!("{name} {at:.2}"));
+        let marks: Vec<String> = marks.collect();
+        out.push(format!("marks of {}: {}", clip.name, marks.join(", ")));
+    }
+    out
+}
+
 /// The points of a frame that can be seen: not the outer side of soft rims, and of an eye only its mask.
 fn points(frame: &Frame) -> impl Iterator<Item = (usize, [f32; 2])> {
     let seen = frame
@@ -432,6 +466,9 @@ fn words(c: &Character, origin: [f64; 2], order: &Order, shots: &[Shot]) -> Stri
         let _ = writeln!(out, "never in view: {}", names(&never));
     }
     if let Some(line) = switched(c) {
+        let _ = writeln!(out, "{line}");
+    }
+    for line in answered(c) {
         let _ = writeln!(out, "{line}");
     }
     for shot in shots {

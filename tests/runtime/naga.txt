@@ -12264,6 +12264,7 @@ bone sisa 0.000
 face 0.200 0.000 0.164 0.000 -0.314 0.000 1.000
 hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 10 do play hiss : yes
+10 say clip_cut hiss
 10 say clip_finished hiss
 31 see
 place 0.000 0.000 0.000 0.000
@@ -12309,6 +12310,7 @@ bone radius 0.000
 bone sisa 0.000
 face 0.187 0.001 0.300 0.000 -1.000 0.000 1.000
 hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC
+87 say clip_completed hiss
 87 say clip_finished hiss
 87 is idle 1 1 0
 89 see
@@ -12381,6 +12383,7 @@ face -0.750 0.050 0.121 0.000 0.176 0.000 1.000
 hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan petirA petirB petirC tongue
 113 do attack : yes
 113 say attack_started
+113 say clip_cut hiss
 113 say clip_finished hiss
 113 is attack 1 1 1
 115 see
@@ -12778,6 +12781,7 @@ hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan pet
 3 do play hiss : yes
 3 is hiss 1 1 0
 20 do play hiss : yes
+20 say clip_cut hiss
 20 say clip_finished hiss
 24 see
 place 0.000 0.000 0.000 0.000
@@ -12807,6 +12811,7 @@ hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan pet
 3 do play hiss : yes
 3 is hiss 1 1 0
 20 do block
+20 say clip_cut hiss
 20 say clip_finished hiss
 20 is block 1 1 0
 24 see
@@ -12838,6 +12843,7 @@ hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan pet
 3 is hiss 1 1 0
 20 do attack : yes
 20 say attack_started
+20 say clip_cut hiss
 20 say clip_finished hiss
 20 is attack 1 1 1
 24 see
@@ -12872,6 +12878,7 @@ hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan pet
 3 do play hiss : yes
 3 is hiss 1 1 0
 20 do stun 0.3
+20 say clip_cut hiss
 20 say clip_finished hiss
 20 is stun 1 0 0
 24 see
@@ -12904,6 +12911,7 @@ hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan pet
 3 do play hiss : yes
 3 is hiss 1 1 0
 20 do hurt 0 0 : yes
+20 say clip_cut hiss
 20 say clip_finished hiss
 20 is hurt 1 0 0
 24 see
@@ -12936,6 +12944,7 @@ hidden cinders flareA flareB flareC gelombang hantaman medan muatan percikan pet
 3 do play hiss : yes
 3 is hiss 1 1 0
 20 do defeat
+20 say clip_cut hiss
 20 say clip_finished hiss
 20 is defeated 1 0 0
 24 see

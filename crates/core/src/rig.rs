@@ -45,7 +45,7 @@ const BODIES: [(&str, Source<'static>); 3] = [
 const OWN: &str = "own";
 /// The same for eyelids, which bend less.
 const LID_CELL: f64 = 4.0;
-const SECTIONS: [&str; 11] = [
+const SECTIONS: [&str; 12] = [
     "character",
     "bones",
     "legs",
@@ -57,7 +57,10 @@ const SECTIONS: [&str; 11] = [
     "effects",
     "rest",
     "facing_left",
+    "on",
 ];
+/// What a file can answer by itself. The same as in crates/play/src/pose.rs.
+const EVENTS: [&str; 4] = ["click", "double_click", "hold", "seen"];
 const WHITE: Rgba = [1.0; 4];
 /// Settings of [character] that only a game has a use for, and those of a leg that stands.
 const FOR_A_GAME: [&str; 4] = ["collision", "jump_speed", "gravity", "dust"];
@@ -471,6 +474,10 @@ pub struct Built {
     pub clips: Vec<(clips::Clip, Option<Action>)>,
     /// What holds for as long as something is true, in the order of the file, each with the seconds of its fade.
     pub states: Vec<(clips::Clip, f64)>,
+    /// An event and the clip that answers it, several of one event in turn.
+    pub on: Vec<[String; 2]>,
+    /// Coming into view is answered each time, and not once.
+    pub seen_again: bool,
     pub lower: Vec<String>,
     pub sides: Sides,
     /// What each clip does without the character file saying so: clip, channel, and how the file would write it.
@@ -722,6 +729,10 @@ fn check_section_names(data: &Sections, made: Made, source: Source, log: &mut Lo
         let of_a_game = LOCOMOTION.contains(&&name[..]) && name != "idle" || is_action(name);
         if made != Made::Game && of_a_game {
             log.add(at, format!("[{name}]: a {word} has [idle] and clips of its own, which are written as [clip.name]"));
+            continue;
+        }
+        if made == Made::Game && name == "on" {
+            log.add(at, format!("[on]: a {word} has no reactions yet. They are for kind = \"mascot\" and kind = \"ui\""));
             continue;
         }
         if made == Made::Ui && NOT_IN_UI.contains(&&name[..]) {
@@ -1452,6 +1463,9 @@ fn assemble<'a>(
         merged.push((clip.into(), motions));
     }
 
+    let marks = take_marks(&mut merged, &channels, &chain_bones, made, log);
+    let (on, seen_again) = reactions(data, log);
+
     let mut built_in = vec![];
     for (clip, motions) in &merged {
         let own = |channel| find(data, clip).is_some_and(|c| find(c, channel).is_some());
@@ -1517,10 +1531,11 @@ fn assemble<'a>(
         });
         let gait = steps.and_then(|g| g.as_ref());
         let mine = said(data, clip, source);
-        clips.push((
-            clips::build(clip, length, gait, motions, mine, &rig, log),
-            action,
-        ));
+        let mut built = clips::build(clip, length, gait, motions, mine, &rig, log);
+        if let Some(entry) = find(&marks, clip) {
+            built.marks = read_marks(clip, entry, length, log);
+        }
+        clips.push((built, action));
     }
     // Only parts that something really switches stay in the file.
     let switched = |i: usize| {
@@ -1611,6 +1626,8 @@ fn assemble<'a>(
         gaits,
         clips,
         states,
+        on,
+        seen_again,
         lower: c.body.lower,
         sides: c.sides,
         built_in,
@@ -2163,6 +2180,122 @@ fn never_seen(states: &[(clips::Clip, f64)], data: &Sections, source: Source) ->
         }
     }
     log.0
+}
+
+/// Takes the marks out of the clips, so that nothing there is taken for a movement. A bone, a chain or a part that is
+/// called so was there before them.
+fn take_marks<'a>(
+    merged: &mut Section<Section<Motion<'a>>>,
+    channels: &[Channel],
+    chains: &[(String, Vec<String>)],
+    made: Made,
+    log: &mut Log,
+) -> Section<Entry<'a>> {
+    let mut out = vec![];
+    if channels.iter().any(|c| c.name == "marks") || chains.iter().any(|c| c.0 == "marks") {
+        return out;
+    }
+    for (clip, motions) in merged {
+        let Some((entry, _)) = written(motions, "marks") else {
+            continue;
+        };
+        if made == Made::Game || !clip.starts_with("clip.") {
+            let text = format!(
+                "[{clip}] marks: only the clips [clip.name] of kind = \"mascot\" and kind = \"ui\" have marks yet"
+            );
+            log.add(entry.at, text);
+        }
+        out.push((clip.clone(), entry.clone()));
+        motions.retain(|(name, _)| name != "marks");
+    }
+    out
+}
+
+fn read_marks(clip: &str, entry: &Entry, length: f64, log: &mut Log) -> Vec<(f64, String)> {
+    let mut out: Vec<(f64, String)> = vec![];
+    for item in entry.list().unwrap_or_else(|| vec![entry.clone()]) {
+        match read::<(f64, String)>(&item) {
+            Some((at, name)) if !name.is_empty() => {
+                if !(0.0..=length).contains(&at) {
+                    let text = format!(
+                        "[{clip}] marks: \"{name}\" at {at} s is outside the clip, which lasts {length:.2} s"
+                    );
+                    log.add(item.at, text);
+                }
+                out.push((at, name));
+            }
+            _ => {
+                let text = format!(
+                    "[{clip}] marks must be a list of [second, \"name\"], for example marks = [[0.4, \"pop\"]]"
+                );
+                log.add(item.at, text);
+                return vec![];
+            }
+        }
+    }
+    out.sort_by(|a, b| a.0.total_cmp(&b.0));
+    out
+}
+
+/// What [on] says: every event with its clips in turn, and whether coming into view is answered each time.
+fn reactions(data: &Sections, log: &mut Log) -> (Vec<[String; 2]>, bool) {
+    let (mut out, mut again) = (vec![], false);
+    for (event, entry) in find(data, "on").into_iter().flatten() {
+        if !EVENTS.contains(&&event[..]) {
+            let text = format!(
+                "[on] {event}: there is no such event, only {}{}",
+                EVENTS.join(", "),
+                nearest(event, EVENTS)
+            );
+            log.add(entry.at, text);
+            continue;
+        }
+        let mut clips = Some(entry.clone());
+        if let Some(settings) = entry.table().filter(|_| event == "seen") {
+            clips = find(&settings, "clip").cloned();
+            for (name, value) in &settings {
+                match (&name[..], read::<bool>(value)) {
+                    ("clip", _) => {}
+                    ("again", Some(yes)) => again = yes,
+                    ("again", None) => {
+                        log.add(value.at, "[on] seen: again must be true or false");
+                    }
+                    _ => log.add(
+                        value.at,
+                        format!("[on] seen: unknown setting \"{name}\", it has clip and again"),
+                    ),
+                }
+            }
+        }
+        let list = clips.map(|c| c.list().unwrap_or_else(|| vec![c]));
+        let names = list.iter().flatten().map(|c| (c.at, read::<String>(c)));
+        let names: Vec<_> = names.collect();
+        if names.is_empty()
+            || names
+                .iter()
+                .any(|(_, n)| n.as_ref().is_none_or(String::is_empty))
+        {
+            let more = match &event[..] {
+                "seen" => ", or seen = { clip = \"wave\", again = true }",
+                _ => "",
+            };
+            let text = format!(
+                "[on] {event}: it needs the name of a clip, for example {event} = \"wave\", or several that take turns: {event} = [\"wave\", \"cheer\"]{more}"
+            );
+            log.add(entry.at, text);
+            continue;
+        }
+        for (at, name) in names {
+            let name = name.unwrap_or_default();
+            if find(data, &format!("clip.{name}")).is_none() {
+                let own = data.iter().filter_map(|(n, _)| n.strip_prefix("clip."));
+                let near = nearest(name.trim_start_matches("clip."), own);
+                log.add(at, format!("[on] {event}: there is no [clip.{name}]{near}"));
+            }
+            out.push([event.clone(), name]);
+        }
+    }
+    (out, again)
 }
 
 /// Where the character says how long a clip is, or else where it speaks of it at all.

@@ -23,5 +23,7 @@ pub use clip::{Clip, Track, ease};
 pub use dust::{Chance, Puff};
 pub use frame::{Arc, Batch, Frame, Layer, Picture, Piece, Shape, Vertex};
 pub use player::{Player, TICK, Take, stays};
-pub use pose::{Channel, Character, Leg, Local, Pose, Property, Skin, Slot, State, smoothstep};
+pub use pose::{
+    Channel, Character, EVENTS, Leg, Local, Pose, Property, Skin, Slot, State, smoothstep,
+};
 pub use run::{in_the_air, run, run_state};

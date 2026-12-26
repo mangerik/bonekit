@@ -301,8 +301,13 @@ func _mascot(path: String, label: String) -> void:
 	var states := who.states.map(func(s): return s.name)
 	if "on" in states:     # before it enters the game, and by the word that a page uses
 		who.set("on", true)
+	var first := who.react(&"click")
 	stage.add_child(who)
-	await _wait(2.0)
+	await _tick()
+	_expect(not first or who.state() == who.reactions.click[0], "%s: what was answered before it entered the game plays in it" % label, str(who.state()))
+	await _wait(2.5)
+	if first:
+		said.clear()
 	if "on" in states:
 		var on := _shown()
 		who.set("on", false)
@@ -325,6 +330,14 @@ func _mascot(path: String, label: String) -> void:
 		if not plays or playing != clip or said != ["clip_finished " + clip] or who.state() != &"idle":
 			wrong.append("%s %s %s" % [clip, playing, said])
 	_expect(clips.size() > 0 and wrong.is_empty(), "%s: plays %s by name and is idle again" % [label, ", ".join(clips)], str(wrong))
+	said.clear()
+	# What its file answers, in turn. The first turn was taken before it entered the game.
+	var turns: Array = who.reactions.get("click", [])
+	var answered := who.react(&"click")
+	await _tick()
+	_expect(answered != turns.is_empty() and who.state() == (&"idle" if turns.is_empty() else turns[1]) and not who.react(&"nothing"), "%s: answers a click if its file says how, and nothing else" % label, "%s %s %s" % [turns, answered, who.state()])
+	if answered:
+		await _wait(_length(turns[1]) + 0.5)
 	said.clear()
 	who.play(clips[0])
 	await _wait(0.1)

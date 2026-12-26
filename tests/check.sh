@@ -29,6 +29,9 @@ for folder in characters/*/; do
 	case "$id" in _*) ;; *) cmp "$OUT/$id.bonekit" "godot/characters/$id.bonekit" || fail "godot/characters/$id.bonekit is old, run bonekit build characters/$id -o godot/characters" ;; esac
 	set -- "$@" "$PWD/$OUT/$id.bonekit"
 done
+# No example has lasting states of every kind, reactions and marks.
+tests/states.sh "$OUT/_states" && target/release/bonekit build "$OUT/_states" -o "$OUT/_states.bonekit" || fail "tests/states.toml does not build"
+set -- "$@" "$PWD/$OUT/_states.bonekit"
 # Folders from version 1 of the tool still work: converted, then built as they are.
 for id in kirana_v1 oren_v1; do
 	mkdir -p "$OUT/v1/$id" && cp "tests/old-format/$id/drawing.svg" "$OUT/v1/$id/"

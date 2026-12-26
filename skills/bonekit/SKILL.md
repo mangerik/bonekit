@@ -8,7 +8,7 @@ license: MIT OR Apache-2.0
 
 A character is a folder: `drawing.svg` holds its parts, `character.toml` its joints, order and movements. `bonekit check` finds mistakes and gives hints, `bonekit look` also paints it. Done: looked, no hint left, new characters have step 9's counts.
 
-**A mascot** for a page or brand only stands and plays clips: `bonekit new pip --mascot`, then `bonekit guide mascot` and, for steps 7 and 8, clips that suit it, not the turnip's. What lasts: `[state.name]`.
+**A mascot** for a page or brand only stands and plays clips: `bonekit new pip --mascot`, then `bonekit guide mascot` and, for steps 7 and 8, clips that suit it, not the turnip's. Lasting: `[state.name]`. Clicks: `[on]`.
 
 **A drawn switch, loader or icon**: `bonekit new light --switch` or `--loader`, few shapes, no counts. Read `bonekit guide ui`, then `bonekit guide button`. Plain buttons: CSS.
 

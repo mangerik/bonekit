@@ -44,7 +44,7 @@ Drawing, joints, parts, face, chains and effects are the same as for any other c
 | `body` | May be left out. Then the skeleton is [one of your own](#a-skeleton-of-your-own): `root`, a trunk on it, and whatever you like |
 | `collision`, `jump_speed`, `gravity`, `dust` | Not there |
 | `[legs]` | Only if the feet shall hold their place while the body bends: `bones`, `ball` and `bend`, and nothing about steps. Without legs, draw the feet as a part on `root` |
-| Clips | `[idle]`, and your own as `[clip.name]`. `[walk]`, `[land]`, `[attack]` and all others of a game are refused |
+| Clips | `[idle]`, and your own as `[clip.name]`, which [`[on]`](#reactions-in-the-file) can call. `[walk]`, `[land]`, `[attack]` and all others of a game are refused |
 | Where it looks | It may look at whoever looks at it. A character for a game faces right |
 
 **Its clips.** Breathing, glancing and blinking come with `[idle]`; write there what else it does while it waits. Every gesture is a [clip of your own](#your-own-clips). What a good one needs:
@@ -80,11 +80,13 @@ Drawing, joints, parts, face, chains and effects are the same as for any other c
 
 `play("wave")` says whether it plays. A clip that is played while another one runs takes its place. When it is over, the mascot stands idle again and sends `clip_finished`. `ownClips` lists the names. `faceTowards(-1)`, `place(x, y)`, `size` and `stage.reducedMotion` work as for every character. Whatever belongs to a game, such as `move()`, does nothing.
 
+`clip_completed` and `clip_cut` say which of the two it was.
+
 **In Godot** it is the same node as every character, `VectorCharacter`: `pip.play(&"wave")`, the signal `clip_finished`, `own_clips()`. It stands where you put it, falls nowhere and runs into nothing, and it goes along when you move the node.
 
 **In the [editor](#the-editor)** the list at the left shows what a mascot has: *Standing*, with its idle, and *Clips*, with its own. Everything that belongs to a game is gone: moving while a clip plays, the hit area and the box that touches walls. The field on the start screen asks whether it is for a game or a mascot.
 
-In a web page a mascot can answer hover, press, focus and click without a script, see [In a button or a link](#in-a-button-or-a-link). It does not follow a pointer or choose its next clip by itself. Your page or your game does that, with `play()`. What should last, such as listening or being busy, is [a state](#states-that-last) that the page switches: `pip.set('listening', true)`; `bonekit guide ui` has all about them.
+In a web page a mascot can answer hover, press, focus and click without a script, see [In a button or a link](#in-a-button-or-a-link). Better still, its file says so itself: [`[on]`](#reactions-in-the-file) names the clips that answer a click, a double click, a long press and coming into view. It does not follow a pointer. What should last, such as listening or being busy, is [a state](#states-that-last) that the page switches: `pip.set('listening', true)`; `bonekit guide ui` has all about them.
 
 ## A drawn switch, a loader, an icon
 
@@ -190,10 +192,59 @@ head = { base = 6, sin = [[3, 1]] }
 
 **Looking at it.** The sheet of `bonekit look light` has every state once, and `bonekit look light --clip state.on -o on.png` shows how it comes, holds and goes. `bonekit check` hints at a state with nothing in it, at one that another always covers, and at a name such as `hovered` that no button switches. A file with states needs the player and the addon of the same version of Bonekit or a newer one; an older one says that it cannot read it.
 
+### Reactions in the file
+
+**New, and may still change.** `[on]` says which clip answers what a person does. It is for a mascot and for `kind = "ui"`, not for a character of a game. The page needs no script and no attribute for it:
+
+```toml
+[on]
+click = ["cheer", "nod"]      # one the first time, the other the next time, and so on
+double_click = "wave"
+hold = "talk"
+seen = "wave"                 # or { clip = "wave", again = true }
+```
+
+| | Answered in a web page when |
+|---|---|
+| `click` | it is clicked, or Enter or space is pressed on the button around it. It is the page's own `click` |
+| `double_click` | it is clicked twice quickly. Both clicks come first and are answered too, so this clip takes the place of theirs |
+| `hold` | it is pressed for half a second without moving more than 10 px |
+| `seen` | at least half of it is in view: once, or with `again = true` each time that it comes back after it was wholly out of view |
+
+Each is one clip, or a list that takes turns, always in the same order. The clips are [your own](#your-own-clips), `[clip.name]`. They play over the [states](#states-that-last), which are there again afterwards. A button that is disabled answers nothing. With [reduced motion](#reduced-motion) a reaction is shown as calmly as every other clip.
+
+**Which one wins.** An attribute such as `click="cheer"` on the element, for this one place in the page; `click=""` answers nothing there. Then `[on]`. Then a clip that is simply called `click`. Use `[on]` for new files: the drawing brings its answers along, and the clips keep names that say what they show. Hover, press, release and focus stay with [the names and attributes](#in-a-button-or-a-link).
+
+**The page keeps every click, key and scroll, with one exception:** the click right after a long press that `[on]` answered does not reach the page, or a long press on a link would open it. A press that moves on, or a finger that begins on the element and scrolls the page, is no click and no hold.
+
+**A long press needs another way.** Nobody can do it with the keyboard, and few find it. Whatever only `hold` shows should be decoration, or have a button of its own: `button.onclick = () => view.react('hold')`. A finger that rests on a link also opens the menu of the phone, so use a button for `hold`, with `-webkit-touch-callout: none; user-select: none` in its CSS. `touch-action: manipulation` keeps a double tap from enlarging the page.
+
+**Marks.** A clip can name moments, for a sound or for whatever the page does just then:
+
+```toml
+[clip.cheer]
+length = 1.6
+marks = [[0.48, "jump"], [0.74, "land"]]
+```
+
+**News.** For every clip of its own the element sends, and in Godot the character:
+
+| Web | Godot | When |
+|---|---|---|
+| `clip_mark`, `e.detail` is `{ mark, clip }` | `clip_mark(mark, clip)` | the clip passes a mark |
+| `clip_completed`, `e.detail` is the clip | `clip_completed(name)` | it played to its end |
+| `clip_cut`, the same | `clip_cut(name)` | something took its place before its end |
+
+`view.addEventListener('clip_mark', (e) => play(e.detail.mark))`. With reduced motion the news comes just the same. Out of view a clip stands still, and its news waits with it. `clip_finished` of a character still comes after both, whether the clip ended or was cut.
+
+**In Godot, and on a stage,** nobody clicks by itself: your game says `pip.react(&"click")`, and a page with a `Stage` says `pip.react('click')`. The answer is no if the file has none.
+
+**Checking it.** `bonekit check` finds a clip that does not exist, a reaction without a clip and a mark outside its clip. `bonekit look` says in words what is answered and where the marks are. A file with `[on]` or marks needs the player and the addon of the same version of Bonekit or a newer one; an older one says that it cannot read it. The editor keeps both and plays the clips, but it cannot try the reactions yet.
+
 **What it cannot do yet**
 
 - It does not follow a pointer, and a clip cannot be held at a point, as for a progress bar.
-- It is for web pages. Godot plays it too, but its own buttons do not know it: your script says `set("hover", true)`. The editor opens and saves a file with states and shows its clips, on a stage that still has a ground; it cannot try the states yet.
+- It is for web pages. Godot plays it too, but its own buttons do not know it: your script says `set("hover", true)` and `react(&"click")`. The editor opens and saves a file with states and shows its clips, on a stage that still has a ground; it cannot try the states and reactions yet.
 
 ## After a picture
 
@@ -1068,6 +1119,7 @@ Without a script you can already try a character: arrows, Shift, `ui_accept` and
 | `revive()` | gets up again |
 | `play(&"name") -> bool` | one of your own clips |
 | `set_state(&"name", on) -> bool`, `set("name", on)` | switches a [state](#states-that-last) of a mascot or a drawn thing on or off |
+| `react(&"click") -> bool` | plays what the [file answers](#reactions-in-the-file) to `click`, `double_click`, `hold` or `seen`. `false` if it has nothing for it |
 | `hit_stop(seconds := 0.07)` | freezes the pose for a moment, so a strike feels heavy |
 | `face_towards(direction)` | faces -1 left or 1 right |
 | `facing()`, `state()`, `can_act()`, `down` | where it faces; the name of its state; whether it may act; whether it is defeated |
@@ -1086,6 +1138,8 @@ Without a script you can already try a character: arrows, Shift, `ui_accept` and
 | `defeat_finished` | it lies still |
 | `revived` | it stands and can be controlled |
 | `clip_finished(name)` | your own clip ended or was cut short |
+| `clip_completed(name)`, `clip_cut(name)` | which of the two it was, right before `clip_finished` |
+| `clip_mark(mark, clip)` | your own clip passed one of its [marks](#reactions-in-the-file) |
 | `landed` | it touches the ground |
 | `footstep(leg)` | a foot comes down, for the sound of steps |
 
@@ -1216,7 +1270,7 @@ func _on_defeat_finished() -> void:
 
 ## Putting it into a web page
 
-A page can play a character without Godot. The player is two files that lie side by side, `bonekit.js` and `bonekit.wasm`, 160 KB together when the server compresses them. It moves and paints a character as Godot does; checks on every change hold both to the same pictures.
+A page can play a character without Godot. The player is two files that lie side by side, `bonekit.js` and `bonekit.wasm`, 156 KB together when the server compresses them. It moves and paints a character as Godot does; checks on every change hold both to the same pictures.
 
 1. Build the player once. It needs [Rust](https://rustup.rs) with its target for the browser, and writes both files to `target/player/`:
 
@@ -1269,9 +1323,9 @@ A character file is large, 0.8 to 4.5 MB for the examples, but shrinks to a quar
 | `stage.cast` | The characters from back to front |
 | `stage.paused`, `stage.close()` | Holds everything; ends it and takes everybody off the stage |
 
-**A character** takes the same orders as [in Godot](#controlling-it-from-a-script), in the spelling of JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `set(state, on)`, `hitStop(seconds)`, `faceTowards(direction)` and `place(x, y)`. You read `mascot`, `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips` and `size`, which you may also set. `remove()` takes it off the stage.
+**A character** takes the same orders as [in Godot](#controlling-it-from-a-script), in the spelling of JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `react(event)`, `set(state, on)`, `hitStop(seconds)`, `faceTowards(direction)` and `place(x, y)`. You read `mascot`, `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips` and `size`, which you may also set. `remove()` takes it off the stage.
 
-**The signals** are events with the same names: `hero.addEventListener('footstep', (e) => ...)`. `e.detail` is the leg, the clip or what was hit.
+**The signals** are events with the same names: `hero.addEventListener('footstep', (e) => ...)`. `e.detail` is the leg, the clip or what was hit, and for `clip_mark` it is `{ mark, clip }`.
 
 **Hits.** The player does not know what can be hit. While an attack hits, `hero.hitArea` is a box in the world, otherwise it is `null`. Compare it with your targets in `ontick` and tell with `hero.touch(target, x)`; the signal `hit` then comes once for each target and attack.
 
@@ -1308,13 +1362,15 @@ The element looks for the nearest button, link or other element around it that c
 
 Name your clips like this, or say which clip it is with an attribute of the same name: `hover="nod"`. A clip that the file does not have does nothing. A later clip takes the place of the one that runs, so `click` follows `release` at once. A button that is `disabled` or `aria-disabled="true"` plays nothing.
 
+**The file can say it too:** `[on]` names the clips for a click, a double click, a long press and coming into view, several in turn if you like. See [Reactions in the file](#reactions-in-the-file), `bonekit guide ui`. An attribute goes before it, and it goes before a clip that is called `click`.
+
 **What should last,** such as a hover for as long as the mouse is there or a switch that is on, is no clip but a state of the file, `[state.hover]` and `[state.on]`: see [States that last](#states-that-last), `bonekit guide ui`. They follow the same button by themselves.
 
 **Size.** The character as it stands fills the element and keeps its proportions; one with `kind = "ui"` does it with its `box`. Give the element a width and a height in CSS, so that nothing moves while it loads; with only one of them the other follows. What a clip moves further out is painted over the edge and takes no room.
 
 **For people who cannot see it.** Inside a button or a link the picture is hidden from screen readers, so write the name of the button as text or as `aria-label`. Alone it needs `label="..."`, which says who it is; `label=""` means that it only decorates. An element that stands alone cannot be reached with the keyboard: put it into a `<button>` if a click on it does something that matters.
 
-**From a script.** `view.play('cheer')` plays a clip and says whether it does. `view.set('listening', true)` switches a [state](#states-that-last). `view.character` is the [character](#putting-it-into-a-web-page), or `null` until it is there; then the element sends `load`, or `error` with the reason. Another `src` takes the place of the first without a gap.
+**From a script.** `view.play('cheer')` plays a clip and says whether it does. `view.react('hold')` plays what the file answers to it. `view.set('listening', true)` switches a [state](#states-that-last). `view.character` is the [character](#putting-it-into-a-web-page), or `null` until it is there; then the element sends `load`, or `error` with the reason. It also sends [`clip_completed`, `clip_cut` and `clip_mark`](#reactions-in-the-file). Another `src` takes the place of the first without a gap.
 
 **An icon that acts.** This paper plane is still until someone comes, and flies off when it is clicked. It is [a drawn thing](#a-drawn-switch-a-loader-an-icon), so it has a box and no bones. This is all of `send/character.toml`:
 
@@ -1370,9 +1426,9 @@ And `send/drawing.svg`:
 - **What always turns**, as in a sign for loading, belongs in `[idle]`, whose end has to meet its beginning. Say it in words as well.
 - It does not follow a pointer.
 
-**When CSS is the better choice.** A plain button is made with CSS: one that changes its colour, grows a little or moves an icon. It needs nothing to load, while the player is 160 KB and every file adds some. `<bonekit-view>` is worth it for what is drawn and alive: a character in the button, a drawn switch, a loader, an icon that acts, a mascot.
+**When CSS is the better choice.** A plain button is made with CSS: one that changes its colour, grows a little or moves an icon. It needs nothing to load, while the player is 156 KB and every file adds some. `<bonekit-view>` is worth it for what is drawn and alive: a character in the button, a drawn switch, a loader, an icon that acts, a mascot.
 
-The button works as a button before the player is there, when a file is missing and without WebGL; then only the picture is not there. The player never holds back a click, a key or the scrolling. All elements of a page share one WebGL context. They ask for no frame while they are out of view, or while nothing in them moves. In Chrome on a Mac with M2 Pro, 40 icons of 40 x 40 that all move run at 60 frames per second with 0.5 ms of JavaScript in each; Firefox needs 6 ms for the same.
+The button works as a button before the player is there, when a file is missing and without WebGL; then only the picture is not there. The player never holds back a key or the scrolling, and of the clicks only the one after a [long press that the file answers](#reactions-in-the-file). All elements of a page share one WebGL context. They ask for no frame while they are out of view, or while nothing in them moves. In Chrome on a Mac with M2 Pro, 40 icons of 40 x 40 that all move run at 60 frames per second with 0.5 ms of JavaScript in each; Firefox needs 6 ms for the same.
 
 ## Checking
 

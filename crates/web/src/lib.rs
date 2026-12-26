@@ -8,7 +8,7 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
-use bonekit_play::{Actor, Character, Layer, Look, Place, Shape, Signal};
+use bonekit_play::{Actor, Character, EVENTS, Layer, Look, Place, Shape, Signal};
 use kurbo::{Affine, Vec2};
 use serde_json::json;
 
@@ -117,7 +117,8 @@ pub unsafe extern "C" fn bk_describe(kind: *const Kind) -> *const u8 {
         .collect();
     let clips = c.clips.iter().map(|clip| {
         let once = clip.action.as_ref();
-        json!({"name": clip.name, "length": clip.length, "once": once.is_some(), "strikes": once.is_some_and(|a| a.active.is_some())})
+        json!({"name": clip.name, "length": clip.length, "once": once.is_some(), "strikes": once.is_some_and(|a| a.active.is_some()),
+            "marks": clip.marks.iter().map(|m| &m.1).collect::<Vec<_>>()})
     });
     let text = json!({
         "name": head.name,
@@ -127,6 +128,8 @@ pub unsafe extern "C" fn bk_describe(kind: *const Kind) -> *const u8 {
         "fits": head.fitted.map(|[x, y, w, h]| [x, y, x + w, y + h]),
         "clips": clips.collect::<Vec<_>>(),
         "states": c.states.iter().map(|s| &s.clip.name).collect::<Vec<_>>(),
+        "on": head.on,
+        "again": head.seen_again,
         "legs": c.legs.iter().map(|l| &l.name).collect::<Vec<_>>(),
         "bones": head.bones.iter().map(|b| &b.name).collect::<Vec<_>>(),
         "atlas": [head.atlas.width, head.atlas.height],
@@ -282,6 +285,12 @@ pub unsafe extern "C" fn bk_play(cast: *mut Cast, clip: usize) -> bool {
     clip.is_some_and(|clip| cast.actor.play(&clip.name))
 }
 
+/// `event` counts as in `EVENTS` of bonekit.js.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bk_react(cast: *mut Cast, event: usize) -> bool {
+    unsafe { &mut *cast }.actor.react(EVENTS[event])
+}
+
 /// `state` counts as in `bk_describe`. True if it was not so before.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bk_set(cast: *mut Cast, state: usize, on: bool) -> bool {
@@ -337,6 +346,9 @@ pub unsafe extern "C" fn bk_signal(cast: *mut Cast) -> f64 {
         Signal::ClipFinished(clip) => (10, clip),
         Signal::Landed => (11, 0),
         Signal::Footstep(leg) => (12, leg),
+        Signal::ClipMark(clip, mark) => (13, clip + 65536 * mark),
+        Signal::ClipCompleted(clip) => (14, clip),
+        Signal::ClipCut(clip) => (15, clip),
     };
     f64::from(number) + 65536.0 * what as f64
 }

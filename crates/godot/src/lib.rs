@@ -167,6 +167,9 @@ impl BonekitCore {
             Signal::StunFinished => "stun_finished",
             Signal::DefeatFinished => "defeat_finished",
             Signal::Revived => "revived",
+            Signal::ClipMark(..) => "clip_mark",
+            Signal::ClipCompleted(_) => "clip_completed",
+            Signal::ClipCut(_) => "clip_cut",
             Signal::ClipFinished(_) => "clip_finished",
             Signal::Landed => "landed",
             Signal::Footstep(_) => "footstep",
@@ -183,7 +186,12 @@ impl BonekitCore {
                 let node = id.and_then(|id| Gd::<Node2D>::try_from_instance_id(*id).ok());
                 heard.push(&node.to_variant());
             }
-            Signal::ClipFinished(clip) => {
+            Signal::ClipMark(clip, mark) => {
+                let clip = &self.c.clips[clip];
+                heard.push(&StringName::from(&clip.marks[mark].1).to_variant());
+                heard.push(&StringName::from(&clip.name).to_variant());
+            }
+            Signal::ClipCompleted(clip) | Signal::ClipCut(clip) | Signal::ClipFinished(clip) => {
                 heard.push(&StringName::from(&self.c.clips[clip].name).to_variant());
             }
             Signal::Footstep(leg) => {
@@ -245,6 +253,11 @@ impl BonekitCore {
         let answer = self.actor.play(&clip.to_string());
         self.stand();
         answer
+    }
+
+    #[func]
+    fn react(&mut self, event: StringName) -> bool {
+        self.actor.react(&event.to_string())
     }
 
     #[func]

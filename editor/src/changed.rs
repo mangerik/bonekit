@@ -27,7 +27,9 @@ pub struct Told {
 }
 
 /// What a clip says beside its movements.
-const SETTINGS: [&str; 7] = ["length", "active", "combo", "hit", "cycle", "fade", "loop"];
+const SETTINGS: [&str; 8] = [
+    "length", "active", "combo", "hit", "cycle", "fade", "loop", "marks",
+];
 /// More lines than this would fill the chat.
 const MOST: usize = 6;
 

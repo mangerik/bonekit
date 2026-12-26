@@ -5,7 +5,8 @@ cd "$(dirname "$0")/.." || exit 1
 . tests/jobs.sh
 CARGO="${CARGO:-cargo}"
 OUT=target/player
-$CARGO build --locked --profile web -p bonekit-web --target wasm32-unknown-unknown || { echo "PLAYER FAILED"; exit 1; }
+# Rust 1.100 keeps the names of all functions in the file, in spite of `strip`, once a profile treats crates differently.
+$CARGO rustc --locked --profile web -p bonekit-web --target wasm32-unknown-unknown -- -C link-arg=--strip-all || { echo "PLAYER FAILED"; exit 1; }
 mkdir -p "$OUT" && cp target/wasm32-unknown-unknown/web/bonekit_web.wasm "$OUT/bonekit.wasm" && cp crates/web/bonekit.js "$OUT/" || exit 1
 SIZE=$(for f in "$OUT"/bonekit.*; do gzip -9 -c "$f"; done | wc -c | tr -d ' ')
 echo "$OUT: $(cat "$OUT"/bonekit.* | wc -c | tr -d ' ') bytes, $SIZE with gzip"

@@ -145,6 +145,7 @@ bone knob 0.000 -56.000 0.000 0.900 1.081
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
+46 say clip_completed click
 46 say clip_finished click
 46 is idle 1 1 0
 48 see
@@ -283,6 +284,7 @@ bone knob 0.000 -56.000 0.000 1.050 0.958
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
+131 say clip_completed click
 131 say clip_finished click
 131 is idle 1 1 0
 133 see
@@ -393,6 +395,7 @@ bone knob 0.000 -56.000 0.000 1.059 0.951
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
+71 say clip_completed click
 71 say clip_finished click
 71 is idle 1 1 0
 73 see
@@ -522,6 +525,7 @@ bone knob 0.000 -56.000 0.000 1.009 0.989
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
+151 say clip_completed click
 151 say clip_finished click
 151 is idle 1 1 0
 153 see
@@ -620,6 +624,7 @@ bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
 60 do size 0.5
+61 say clip_completed click
 61 say clip_finished click
 61 is idle 1 1 0
 62 see
@@ -717,6 +722,7 @@ bone knob 0.000 -56.000 0.000 1.003 0.997
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
+65 say clip_completed click
 65 say clip_finished click
 65 is idle 1 1 0
 67 see
@@ -784,6 +790,7 @@ bone knob 0.000 -56.000 0.000 1.140 0.880
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
+61 say clip_completed click
 61 say clip_finished click
 61 is idle 1 1 0
 62 see
@@ -829,6 +836,7 @@ bone knob 0.000 -56.000 0.000 0.848 1.123
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
+113 say clip_completed click
 113 say clip_finished click
 113 is idle 1 1 0
 115 see
@@ -2117,6 +2125,7 @@ bone knob 360.000 56.000 0.000 1.024 0.980
 bone petals 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden asleep
+71 say clip_completed click
 71 say clip_finished click
 71 is idle 1 1 0
 73 see
@@ -2224,6 +2233,7 @@ bone knob 0.000 -56.000 0.000 1.000 1.000
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
+156 say clip_completed click
 156 say clip_finished click
 156 is idle 1 1 0
 158 see
@@ -2476,6 +2486,7 @@ bone knob 0.000 -56.000 0.000 0.915 1.067
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
+241 say clip_completed click
 241 say clip_finished click
 241 is idle 1 1 0
 243 see
@@ -2523,8 +2534,10 @@ bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
 10 do play click : yes
+10 say clip_cut click
 10 say clip_finished click
 10 answer play click : yes
+11 say clip_cut click
 11 say clip_finished click
 31 see
 place 0.000 0.000 0.000 0.000
@@ -2536,6 +2549,7 @@ bone knob 0.000 -56.000 0.000 0.859 1.114
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
+52 say clip_completed click
 52 say clip_finished click
 52 is idle 1 1 0
 54 see
@@ -2580,6 +2594,7 @@ bone knob 0.000 -56.000 0.000 1.058 0.951
 bone petals 0.000 0.000 0.000 0.001 0.001
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 hidden awake
+103 say clip_completed click
 103 say clip_finished click
 103 is idle 1 1 0
 105 see

@@ -11,6 +11,8 @@ pub struct Clip {
     pub looped: bool,
     pub action: Option<crate::file::Action>,
     pub tracks: Vec<Track>,
+    /// Seconds with a name, in their order.
+    pub marks: Vec<(f64, String)>,
 }
 
 #[derive(Clone)]

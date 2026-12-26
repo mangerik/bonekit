@@ -1,7 +1,7 @@
 class_name VectorCharacter
 extends CharacterBody2D
 ## Runs every character made by the builder.
-## A game drives it with move(), jump(), attack(), hurt(), defeat(), revive(), play() and set_state(), and listens to the signals.
+## A game drives it with move(), jump(), attack(), hurt(), defeat(), revive(), play(), react() and set_state(), and listens to the signals.
 ## The AnimationTree plays the locomotion clips; this script adds the steps of the feet, lays one-shot clips on top,
 ## and solves springs, foot locking, leg IK and the face.
 ## Where the Rust core is there, that does all of it in a fraction of the time, and this script only
@@ -19,7 +19,10 @@ signal blocked                        ## a hit met the block instead of hurting
 signal stun_finished                  ## once per stun, also when defeat ends it
 signal defeat_finished                ## lies still now
 signal revived                        ## back on its feet and controllable
-signal clip_finished(clip: StringName)
+signal clip_mark(mark: StringName, clip: StringName)     ## passed a mark that the file has in this clip, for a sound for example
+signal clip_completed(clip: StringName)                  ## a clip of its own played to its end
+signal clip_cut(clip: StringName)                        ## something cut it short
+signal clip_finished(clip: StringName)                   ## one or the other, right after it
 signal landed
 signal footstep(leg: StringName)
 
@@ -77,6 +80,8 @@ const BLOCKED_PUSH := 0.3     ## part of the push that still moves a character w
 @export var gaits: Dictionary        ## walk and run: stride, duty, cycle, loops
 @export var actions: Dictionary      ## one-shot clip -> settings
 @export var states: Array[Dictionary]     ## lasting states, the later ones over the earlier: name, fade, anim, tracks
+@export var reactions: Dictionary    ## click, double_click, hold and seen -> the clips that answer it, in turn
+@export var seen_again := false      ## answers `seen` each time and not once
 @export var lower: Array             ## channels the steps keep while a one-shot plays on the move
 @export var channels: Dictionary     ## channel -> [node, property]
 @export var shows: Dictionary        ## part -> {nodes, rest}
@@ -103,6 +108,7 @@ var _brake := 0.0
 var _ground := 1.0            ## 1 on the ground, 0 in the air, eased
 var _layers: Array[Dictionary] = []     ## one-shots, the newest last; older ones are fading out
 var _lasting := {}            ## lasting state -> {on, time, weight}, for the ones that were ever switched
+var _answered := {}           ## event -> how often it was answered
 var _begun := false           ## a tick has passed, so that a lasting state has something to fade from
 var _hit_phase := 0           ## of the running attack: 0 before, 1 during, 2 after the active part
 var _hit_targets := []
@@ -140,7 +146,10 @@ func _ready() -> void:
 		_core = ClassDB.class_call_static(&"BonekitCore", &"make", self, motion_id, motion)
 	if _core:
 		tree.active = false
-		if not _layers.is_empty() and _playing() in own_clips():     # asked for before it entered the game
+		for event: StringName in _answered:     # asked for before it entered the game
+			for i in _answered[event]:
+				_core.react(event)
+		if not _layers.is_empty() and _playing() in own_clips() and _core.state() != _playing():
 			_core.play(_playing())
 			_layers.clear()
 		for state: String in _lasting:
@@ -305,6 +314,19 @@ func play(clip: StringName) -> bool:
 	if not actions.has(clip) or not can_act() or _attacking() or _blocking():
 		return false
 	_start(clip)
+	return true
+
+
+## Plays what the file answers to click, double_click, hold or seen, the next clip each time. The game says when it happens.
+## False if the file has no answer, or if it cannot play now.
+func react(event: StringName) -> bool:
+	if _core:
+		return _core.react(event)
+	var clips: Array = reactions.get(event, [])
+	var times: int = _answered.get(event, 0)
+	if clips.is_empty() or event == &"seen" and times and not seen_again or not play(clips[times % clips.size()]):
+		return false
+	_answered[event] = times + 1
 	return true
 
 
@@ -733,6 +755,7 @@ func _end_current() -> void:
 			down = false
 			_events.append(revived.emit)
 		_:
+			_events.append((clip_completed if l.time >= l.anim.length else clip_cut).emit.bind(l.clip))
 			_events.append(clip_finished.emit.bind(l.clip))
 
 
@@ -746,6 +769,9 @@ func _advance_layers(dt: float) -> void:
 		l.weight = move_toward(l.weight, 0.0 if going else 1.0, dt / maxf(fade if going else l.set.fade_in, 0.001))
 		if l.leaving:
 			continue
+		for mark: Array in l.set.get("marks", []):
+			if l.time >= mark[0] and (before < mark[0] or before == 0.0):
+				_events.append(clip_mark.emit.bind(StringName(mark[1]), l.clip))
 		if l.clip == &"defeated" and before < l.anim.length and l.time >= l.anim.length:
 			_events.append(defeat_finished.emit)
 		if l.set.has("active") and l == _layers[-1]:

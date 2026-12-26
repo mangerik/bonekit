@@ -25,7 +25,7 @@ use crate::follow::{Follow, Moved};
 use crate::frame::{Frame, Picture, Piece, picture_at};
 use crate::movement::{Basic, Facts, Mix, Movement};
 use crate::player::towards;
-use crate::pose::{Channel, Character, Pose, smoothstep};
+use crate::pose::{Channel, Character, EVENTS, Pose, smoothstep};
 
 /// The part of a push that still moves a character who blocks.
 const BLOCKED_PUSH: f64 = 0.3;
@@ -46,6 +46,11 @@ pub enum Signal {
     StunFinished,
     DefeatFinished,
     Revived,
+    /// A clip has passed one of its marks, by its place among them.
+    ClipMark(usize, usize),
+    /// It reached its length, or it was cut before. One of them comes right before every `ClipFinished`.
+    ClipCompleted(usize),
+    ClipCut(usize),
     ClipFinished(usize),
     Landed,
     Footstep(usize),
@@ -167,6 +172,8 @@ pub struct Actor {
     movement: Movement,
     layers: Vec<Layer>,
     states: Vec<Held>,
+    /// How often each of `EVENTS` was answered.
+    answered: [usize; 4],
     /// A tick has passed, so that a state has something to fade from.
     begun: bool,
     strike: Strike,
@@ -238,6 +245,7 @@ impl Actor {
             movement: Movement::new(c),
             layers: vec![],
             states: vec![Held::default(); c.states.len()],
+            answered: [0; 4],
             begun: false,
             strike: Strike::Before,
             struck: vec![],
@@ -363,6 +371,21 @@ impl Actor {
             return false;
         }
         self.start(clip, false, false);
+        true
+    }
+
+    /// Plays what the file answers to one of `EVENTS`, the next clip each time. False if it has no answer now.
+    pub fn react(&mut self, event: &str) -> bool {
+        let c = Arc::clone(&self.c);
+        let Some(i) = EVENTS.iter().position(|e| *e == event) else {
+            return false;
+        };
+        let (clips, times) = (&c.on[i], self.answered[i]);
+        let over = event == "seen" && times > 0 && !c.file.head.seen_again;
+        if clips.is_empty() || over || !self.play(&c.clips[clips[times % clips.len()]].name) {
+            return false;
+        }
+        self.answered[i] += 1;
         true
     }
 
@@ -900,8 +923,9 @@ impl Actor {
         if l.held {
             return;
         }
-        let (index, waiting) = (l.clip, l.waiting);
+        let (index, waiting, time) = (l.clip, l.waiting, l.time);
         let clip = &self.c.clips[index];
+        let whole = time >= clip.length;
         if clip.action.as_ref().is_some_and(|a| a.active.is_some()) {
             if self.strike == Strike::Hits {
                 self.later(Signal::HitEnded);
@@ -918,7 +942,13 @@ impl Actor {
                 self.down = false;
                 self.later(Signal::Revived);
             }
-            _ => self.later(Signal::ClipFinished(index)),
+            _ => {
+                self.later(match whole {
+                    true => Signal::ClipCompleted(index),
+                    false => Signal::ClipCut(index),
+                });
+                self.later(Signal::ClipFinished(index));
+            }
         }
     }
 
@@ -944,6 +974,11 @@ impl Actor {
             l.weight = towards(l.weight, to, dt / fade.max(0.001));
             if l.leaving {
                 continue;
+            }
+            for (i, (at, _)) in clip.marks.iter().enumerate() {
+                if time >= *at && (before < *at || before == 0.0) {
+                    self.events.push(Event::Say(Signal::ClipMark(l.clip, i)));
+                }
             }
             if name == "defeated" && before < length && time >= length {
                 self.events.push(Event::Say(Signal::DefeatFinished));

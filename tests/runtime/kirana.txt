@@ -18046,6 +18046,7 @@ bone lf_f -16.690
 face 0.168 -0.032 0.073 0.777 0.391 0.553 1.000
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
 10 do play wave : yes
+10 say clip_cut wave
 10 say clip_finished wave
 31 see
 place 0.000 0.000 0.000 0.000
@@ -18170,6 +18171,7 @@ bone lf_l 7.100
 bone lf_f -4.749
 face 0.104 -0.124 0.050 0.600 1.000 0.600 1.000
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
+112 say clip_completed wave
 112 say clip_finished wave
 112 is idle 1 1 0
 114 see
@@ -18258,6 +18260,7 @@ face -0.402 0.022 0.061 0.376 0.435 0.180 1.000
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
 137 do attack : yes
 137 say attack_started
+137 say clip_cut wave
 137 say clip_finished wave
 137 is attack 1 1 1
 140 do play wave : no
@@ -18602,6 +18605,7 @@ bone lf_f -24.837
 face 0.200 0.000 0.100 0.000 0.100 0.000 1.000
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
 10 do play test : yes
+10 say clip_cut test
 10 say clip_finished test
 42 see
 place 0.000 0.000 0.000 0.000
@@ -18685,6 +18689,7 @@ bone lf_l 16.031
 bone lf_f -11.226
 face 0.187 0.001 0.100 0.000 0.100 0.000 1.000
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
+69 say clip_completed test
 69 say clip_finished test
 69 is idle 1 1 0
 71 see
@@ -18814,6 +18819,7 @@ face -0.750 0.050 0.079 0.000 0.581 0.000 1.000
 hidden mouth_ouch mouth_weak plaster_far staff staff_far
 95 do attack : yes
 95 say attack_started
+95 say clip_cut test
 95 say clip_finished test
 95 is attack 1 1 1
 97 see
@@ -19460,6 +19466,7 @@ hidden mouth_ouch mouth_weak plaster_far staff staff_far
 3 do play wave : yes
 3 is wave 1 1 0
 20 do play wave : yes
+20 say clip_cut wave
 20 say clip_finished wave
 27 see
 place 0.000 0.000 0.000 0.000
@@ -19508,6 +19515,7 @@ hidden mouth_ouch mouth_weak plaster_far staff staff_far
 3 do play wave : yes
 3 is wave 1 1 0
 20 do block
+20 say clip_cut wave
 20 say clip_finished wave
 20 is block 1 1 0
 27 see
@@ -19558,6 +19566,7 @@ hidden mouth_ouch mouth_weak plaster_far staff_back staff_far
 3 is wave 1 1 0
 20 do attack : yes
 20 say attack_started
+20 say clip_cut wave
 20 say clip_finished wave
 20 is attack 1 1 1
 32 say hit_started
@@ -19613,6 +19622,7 @@ hidden mouth_ouch mouth_weak plaster_far staff_back staff_far
 3 do play wave : yes
 3 is wave 1 1 0
 20 do stun 0.3
+20 say clip_cut wave
 20 say clip_finished wave
 20 is stun 1 0 0
 27 see
@@ -19665,6 +19675,7 @@ hidden mouth_ouch mouth_weak plaster_far staff staff_far
 3 do play wave : yes
 3 is wave 1 1 0
 20 do hurt 0 0 : yes
+20 say clip_cut wave
 20 say clip_finished wave
 20 is hurt 1 0 0
 41 see
@@ -19716,6 +19727,7 @@ hidden mouth_ouch mouth_weak plaster_far staff staff_far
 3 do play wave : yes
 3 is wave 1 1 0
 20 do defeat
+20 say clip_cut wave
 20 say clip_finished wave
 20 is defeated 1 0 0
 27 see

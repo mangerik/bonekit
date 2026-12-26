@@ -46,6 +46,12 @@ impl<'t> Game<'t> {
             Signal::StunFinished => "stun_finished".into(),
             Signal::DefeatFinished => "defeat_finished".into(),
             Signal::Revived => "revived".into(),
+            Signal::ClipMark(clip, mark) => {
+                let clip = &self.c.clips[clip];
+                format!("clip_mark {} {}", clip.marks[mark].1, clip.name)
+            }
+            Signal::ClipCompleted(clip) => format!("clip_completed {}", self.c.clips[clip].name),
+            Signal::ClipCut(clip) => format!("clip_cut {}", self.c.clips[clip].name),
             Signal::ClipFinished(clip) => format!("clip_finished {}", self.c.clips[clip].name),
             Signal::Landed => "landed".into(),
             Signal::Footstep(leg) => format!("footstep {}", self.c.legs[leg].name),
@@ -74,6 +80,7 @@ impl<'t> Game<'t> {
             "play" => given = Some(a.play(words[1])),
             "hit_stop" => a.hit_stop(n(1)),
             "face" => a.face_towards(n(1)),
+            "react" => given = Some(a.react(words[1])),
             "set" => given = Some(a.set(words[1], n(2) == 1.0)),
             "calm" => a.reduced_motion = n(1) == 1.0,
             "size" => a.size = n(1),
@@ -421,16 +428,43 @@ fn a_state_of_the_first_tick_is_there_at_once() {
     }
 }
 
+/// What tests/states.toml cannot hold beside its own `seen`.
+#[test]
+fn coming_into_view_is_answered_each_time_if_the_file_says_so() {
+    let text =
+        |file| std::fs::read_to_string(root().join("characters/_mascot").join(file)).unwrap();
+    let more = "\n[on]\nseen = { clip = [\"wave\", \"nod\"], again = true }\n";
+    let nod = "[clip.nod]\n";
+    let marks = format!("{nod}marks = [[0.5, \"low\"]]\n");
+    let data = text("character.toml").replacen(nod, &marks, 1) + more;
+    let built = bonekit_core::compile_text("m", &data, &text("drawing.svg"));
+    let c = Arc::new(Character::read(&built.ok().unwrap().bytes).unwrap());
+    let mut a = Actor::new(&c, Vec2::ZERO, 1);
+    for clip in ["wave", "nod", "wave"] {
+        assert!(a.react("seen") && !a.react("click"));
+        a.tick(TICK);
+        assert_eq!(a.state(), clip);
+    }
+    // And a mark is passed in the very tick whose time it has.
+    let mut a = Actor::new(&c, Vec2::ZERO, 1);
+    assert!(a.play("nod"));
+    let nod = c.clip("nod").unwrap();
+    for wanted in [None, Some(Signal::ClipMark(nod, 0)), None] {
+        a.tick(0.25);
+        assert_eq!(a.signal(), wanted);
+    }
+}
+
 /// Who does not know what a newer file has must not play it wrongly.
 #[test]
 fn a_newer_file_is_refused_in_plain_words() {
     let built = bonekit_core::compile_folder(&root().join("characters/_switch"));
     let mut bytes = built.ok().unwrap().bytes;
     assert_eq!(bytes[8], 3);
-    bytes[8] = 4;
+    bytes[8] = 5;
     let why = Character::read(&bytes).err().unwrap();
     assert!(
-        why.contains("format version 4") && why.contains("versions 1 to 3"),
+        why.contains("format version 5") && why.contains("versions 1 to 4"),
         "{why}"
     );
 }
@@ -533,7 +567,7 @@ fn a_mascot_stands_where_it_is_put() {
     }
     assert_eq!(actor.place().at, Vec2::new(5.0, -80.0));
     let heard: Vec<Signal> = std::iter::from_fn(|| actor.signal()).collect();
-    assert_eq!(heard, [Signal::ClipFinished(1)]);
+    assert_eq!(heard, [Signal::ClipCompleted(1), Signal::ClipFinished(1)]);
     assert!(actor.can_act() && !actor.is_down() && actor.puffs().is_empty());
 }
 

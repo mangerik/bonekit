@@ -62,6 +62,11 @@ arm_r1 = -16
 arm_l1 = { base = 16, breath = [[4, 0.05]] }
 arm_r1 = { base = -16, breath = [[-4, 0.05]] }
 
+# What it answers by itself in a web page. Take the # away from the lines that you want, see `bonekit guide ui`.
+# [on]
+# click = ["cheer", "nod"]
+# seen = "wave"
+
 # The gestures. A clip changes only what it names; the rest goes on standing. Its first and its last key are the pose of
 # [rest], so it begins and ends without a jerk.
 [clip.wave]

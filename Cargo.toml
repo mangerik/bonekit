@@ -31,3 +31,13 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+# Small, but for what computes in every frame. All of it at 3 is 8 KB larger after gzip and no faster.
+opt-level = "z"
+[profile.web.package.bonekit-play]
+opt-level = 3
+[profile.web.package.bonekit-web]
+opt-level = 3
+[profile.web.package.kurbo]
+opt-level = 3
+[profile.web.package.libm]
+opt-level = 3

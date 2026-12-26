@@ -17,7 +17,9 @@
 const TICK = 1 / 60;
 // In the order of bk_signal in lib.rs.
 const SIGNALS = ['attack_started', 'hit_started', 'hit', 'hit_ended', 'attack_finished', 'hurt_finished', 'blocked',
-	'stun_finished', 'defeat_finished', 'revived', 'clip_finished', 'landed', 'footstep'];
+	'stun_finished', 'defeat_finished', 'revived', 'clip_finished', 'landed', 'footstep', 'clip_mark', 'clip_completed', 'clip_cut'];
+// What a file can answer by itself, in the order of EVENTS in crates/play/src/pose.rs.
+const EVENTS = ['click', 'double_click', 'hold', 'seen'];
 const COMMON = ['block', 'stun', 'hurt', 'defeated', 'get_up'];
 // The numbers of bk_draw in lib.rs: so many at the beginning, and for each piece.
 const HEAD = 5;
@@ -488,6 +490,13 @@ export class Character extends EventTarget {
 		if (yes) this.#wake();
 		return yes;
 	}
+	/** Plays what the file answers to `click`, `double_click`, `hold` or `seen`, the next clip each time. False if it has no answer now. */
+	react(event) {
+		const at = EVENTS.indexOf(event);
+		const yes = at >= 0 && !!this.#wasm.bk_react(this.#at, at);
+		if (yes) this.#wake();
+		return yes;
+	}
 	/** Switches one of the file's lasting states on or off, such as `listening`. False if the file has none of this name. */
 	set(state, on = true) {
 		const at = this.kind.states.indexOf(state);
@@ -555,7 +564,12 @@ export class Character extends EventTarget {
 		}
 		for (let signal; (signal = this.#wasm.bk_signal(this.#at)) >= 0;) {
 			const [name, what] = [SIGNALS[signal % 65536], Math.floor(signal / 65536)];
-			const detail = { hit: () => [...this.#targets.keys()][what], clip_finished: () => this.kind.clips[what].name, footstep: () => this.kind.legs[what] }[name]?.();
+			const clip = this.kind.clips[what % 65536];
+			const detail = {
+				hit: () => [...this.#targets.keys()][what], footstep: () => this.kind.legs[what],
+				clip_finished: () => clip.name, clip_completed: () => clip.name, clip_cut: () => clip.name,
+				clip_mark: () => ({ mark: clip.marks[Math.floor(what / 65536)], clip: clip.name }),
+			}[name]?.();
 			this.dispatchEvent(new CustomEvent(name, { detail }));
 			if (!this.#at) return;
 		}
@@ -732,6 +746,10 @@ export class Stage {
 const HOSTS = 'a[href], button, summary, [tabindex], [contenteditable]';
 const OFF = ':disabled, [aria-disabled="true"], [aria-disabled="true"] *';
 const ON = ':checked, [aria-checked="true"], [aria-pressed="true"]';
+const NEWS = ['clip_mark', 'clip_completed', 'clip_cut'];
+// A long press: so many milliseconds, without moving more than so many pixels.
+const LONG = 500;
+const STILL = 10;
 const TOLD = ['disabled', 'aria-disabled', 'checked', 'aria-checked', 'aria-pressed', 'aria-busy'];
 const GROUND = flatFloor({ floor: 0 });
 const LOOK = `:host { display: inline-block; position: relative; vertical-align: middle; contain: layout; }
@@ -746,7 +764,11 @@ canvas { position: absolute; pointer-events: none; }`;
  * The lasting states hover, press, focus, on, busy and disabled of its file follow the button as well, for as long as they
  * are true, and `set()` switches every other one. New, and may still change.
  *
- * It only listens. The button stays a button of the page, with or without a picture in it.
+ * What `[on]` of its file says about click, double_click, hold and seen is answered without an attribute. The element sends
+ * `clip_completed`, `clip_cut` and `clip_mark` for the clips that play. New as well.
+ *
+ * It only listens. The button stays a button of the page, with or without a picture in it. Only the click right after a long
+ * press that the file has answered does not reach the page.
  */
 class View extends (globalThis.HTMLElement ?? Object) {
 	static observedAttributes = ['src', 'label'];
@@ -761,6 +783,8 @@ class View extends (globalThis.HTMLElement ?? Object) {
 	#real; #off = true; #over = false; #down = false;
 	// The states that the page has set, also before the file is there.
 	#wishes = new Set();
+	// Whether it was answered that this came into view, and the file that did so once.
+	#met = false; #greeted;
 	// Something moves, or has to be painted anew.
 	#awake = false;
 
@@ -782,6 +806,8 @@ class View extends (globalThis.HTMLElement ?? Object) {
 	get character() { return this.#who; }
 	/** Plays a clip by name. False if it cannot now, or has none of this name. */
 	play(clip) { return this.#who?.play(clip) ?? false; }
+	/** Plays what the file answers to `click`, `double_click`, `hold` or `seen`: another way for whoever cannot press long. */
+	react(event) { return this.#who?.react(event) ?? false; }
 	/**
 	 * Switches a lasting state of the file on or off, until the next call. It may come before the file is there. What the button
 	 * says by itself, such as hover, stays on also when it is set to false here. False if there is none of this name yet.
@@ -840,8 +866,38 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		const real = this.#real = host.localName === 'label' ? host.control : host;
 		const hear = (target) => (name, what) => target.addEventListener(name, what, { signal, passive: true });
 		const [on, onReal] = [hear(host), hear(real)];
-		const answer = (what) => { if (!real.matches(OFF)) this.play(this.getAttribute(what) ?? what); };
+		const answer = (what) => {
+			if (real.matches(OFF)) return;
+			const clip = this.getAttribute(what);
+			if (clip !== null || !this.react(what)) this.play(clip ?? what);
+		};
+		// A long press that the file answers is no click any more. Only a finger or a mouse that lets go is meant, and a page
+		// that does not show where the event comes from is asked again at the host.
+		let [holding, held, from] = [0, false, null];
+		const swallow = (e) => {
+			if (!held || !e.isTrusted || !e.detail || !e.composedPath().includes(host)) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+		};
+		for (const target of [window, host]) for (const name of ['click', 'dblclick']) target.addEventListener(name, swallow, { signal, capture: true });
 		let pressed = false;
+		on('pointerdown', (e) => {
+			if (!e.isPrimary) return;
+			clearTimeout(holding);
+			held = false;
+			if (e.button) return;
+			from = e;
+			holding = setTimeout(() => {
+				if (real.matches(OFF) || !this.react('hold')) return;
+				held = true;
+				// Its release would cut the answer short.
+				pressed = false;
+			}, LONG);
+		});
+		on('pointermove', (e) => { if (!held && from && Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > STILL) clearTimeout(holding); });
+		// The click comes right after. One that comes later has nothing to do with it.
+		for (const name of ['pointerup', 'pointerleave', 'pointercancel']) on(name, () => { clearTimeout(holding); if (held) holding = setTimeout(() => { held = false; }, LONG); });
+		signal.addEventListener('abort', () => clearTimeout(holding));
 		const release = () => { if (pressed) answer('release'); pressed = false; };
 		on('pointerenter', (e) => { if (e.pointerType !== 'touch') answer('hover'); });
 		on('pointerdown', (e) => {
@@ -854,6 +910,7 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		onReal('focus', () => { if (real.matches(':focus-visible')) answer('focus'); });
 		// Before the page hears of it, which often disables the button at once. It covers Enter and space.
 		real.addEventListener('click', () => answer('click'), { signal, capture: true });
+		host.addEventListener('dblclick', () => { if (!real.matches(OFF)) this.react('double_click'); }, { signal, capture: true });
 
 		// The lasting states. A finger is never over something, and a mouse may already be there when the button comes.
 		const over = (yes) => (e) => { if (e.pointerType !== 'touch' && this.#over !== yes) { this.#over = yes; this.#feel(); } };
@@ -896,6 +953,7 @@ class View extends (globalThis.HTMLElement ?? Object) {
 			if (this.#asked !== asked || !this.isConnected) return;
 			View.#open();
 			const who = new Character(this, kind, {}, () => this.#wake());
+			for (const name of NEWS) who.addEventListener(name, ({ detail }) => this.dispatchEvent(new CustomEvent(name, { detail })));
 			// Until now the one before was to be seen, if there was one.
 			this.#leave();
 			[this.#who, this.#src] = [who, src];
@@ -922,6 +980,7 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		View.#painter.forget(this.#who);
 		this.#who.leave();
 		this.#who = null;
+		this.#met = false;
 		this.#fitted = null;
 		this.#canvas.width = this.#canvas.height = 0;
 	}
@@ -934,7 +993,18 @@ class View extends (globalThis.HTMLElement ?? Object) {
 
 	#watch() {
 		View.#sizes.observe(this);
+		// Anew, so that it is told of a file that comes when the element has long been in view.
+		View.#sight.unobserve(this);
 		View.#sight.observe(this);
+	}
+
+	// Answers that at least half of it has come into view: once for each file, or as often as the file asks for it, and then
+	// it has to be wholly out of view in between. What is out of use stays silent, and may greet the next time.
+	#greet({ isIntersecting, intersectionRatio }) {
+		if (!isIntersecting) this.#met = false;
+		if (this.#met || intersectionRatio < 0.5 || !this.#who || this.#real.matches(OFF)) return;
+		this.#met = true;
+		if ((this.#who.kind.again || this.#greeted !== this.#src) && this.react('seen')) this.#greeted = this.#src;
 	}
 
 	// The character as it stands fills the element, or the box that it was given. The canvas is larger, by as far as the clips reach.
@@ -1055,13 +1125,15 @@ class View extends (globalThis.HTMLElement ?? Object) {
 			View.#show(all.map((one) => one.target), 1);
 		});
 		View.#sight = new IntersectionObserver((all) => {
-			for (const { target, isIntersecting } of all) {
-				View.#seen[isIntersecting ? 'add' : 'delete'](target);
+			for (const one of all) {
+				const { target, isIntersecting } = one;
 				// What changed while it was out of view, such as the density of the screen, is not known.
-				if (isIntersecting) target.#wake();
+				if (isIntersecting && !View.#seen.has(target)) target.#wake();
+				View.#seen[isIntersecting ? 'add' : 'delete'](target);
+				target.#greet(one);
 			}
 			View.#go();
-		});
+		}, { threshold: [0, 0.5] });
 	}
 
 	static #rouse = () => {

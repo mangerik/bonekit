@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src data:">
+<title>Reactions in the file</title>
+<link rel="stylesheet" href="/tests/page.css">
+<script type="module" src="/player/bonekit.js"></script>
+<p><button id="b"><bonekit-view class="acts" src="/made/acts.bonekit"></bonekit-view></button>
+<bonekit-view id="v" class="acts" src="/made/acts.bonekit" label="Acts"></bonekit-view></p>
+<p><a id="a" href="#there"><bonekit-view class="acts" src="/made/acts.bonekit"></bonekit-view></a>
+<label id="l"><input id="c" type="checkbox"><bonekit-view class="acts" src="/made/acts.bonekit"></bonekit-view></label></p>
+<p><button id="n"><bonekit-view class="acts" click="two" src="/made/acts.bonekit"></bonekit-view></button>
+<button id="e"><bonekit-view class="acts" click="" src="/made/acts.bonekit"></bonekit-view></button>
+<button id="o"><bonekit-view class="acts" src="/made/again.bonekit"></bonekit-view></button></p>
+<div class="far"></div>
+<p><bonekit-view id="s" class="acts" src="/made/acts.bonekit" label="Greets once"></bonekit-view></p>
+<p><bonekit-view id="t" class="acts" src="/made/again.bonekit" label="Greets again"></bonekit-view></p>
+<p><button id="d" disabled><bonekit-view class="acts" src="/made/acts.bonekit"></bonekit-view></button></p>
+<div class="far"></div>

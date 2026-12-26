@@ -46,6 +46,14 @@ const spy = () => {
 	const warn = console.warn;
 	console.warn = (...what) => { warned.push(String(what[0])); warn(...what); };
 	addEventListener('click', (e) => { if (e.target.closest('button')) clicks++; });
+	// What files have answered by themselves, and who has greeted, each with the clip.
+	Object.assign(window, { did: [], greeted: [] });
+	document.addEventListener('load', (e) => {
+		const view = e.target;
+		if (view.localName !== 'bonekit-view') return;
+		const who = view.character, { react } = who;
+		who.react = function (event) { const yes = react.call(this, event); if (yes) event === 'seen' ? greeted.push(`#${view.id || view.parentNode.id} ${this.state}`) : did.push(`${event} ${this.state}`); return yes; };
+	}, true);
 };
 
 async function open(options = {}, file = 'index.html') {
@@ -607,6 +615,282 @@ const checks = {
 		await wait(200);
 		const said = await page.evaluate(() => [...new Set(window.said)]);
 		expect(said.includes('press') && !said.some((s) => s.includes('hover')) && await on() === '', 'a finger presses and is never over it', [said, await on()]);
+		await close();
+	},
+
+	// What a file answers by itself, with a mouse, the keyboard and what a page does.
+	async reactions() {
+		const { page, clicks, close } = await open({}, 'reactions.html');
+		const now = () => page.evaluate(() => did.splice(0));
+		const did = async (wanted, says, more = true) => heard(now, wanted, says, more);
+		// Firefox has the page further down by the end, where a mouse would miss what is above.
+		const at = async (what) => { const view = `${what} bonekit-view, bonekit-view${what}`; await page.locator(view).scrollIntoViewIfNeeded(); return middle(page, view); };
+		const to = async (what) => page.mouse.move(...await at(what));
+		const press = async (ms) => { await page.mouse.down(); await wait(ms); await page.mouse.up(); };
+		await wait(200);
+		await now();
+
+		await to('#b');
+		await press(0);
+		await wait(600);
+		await press(0);
+		await did(['click one', 'click two'], 'clicks play the clips of click in turn', await clicks() === 2);
+		await wait(600);
+		await page.mouse.dblclick(...await at('#b'));
+		await did(['click one', 'click two', 'double_click twice'], 'a double click is two clicks and then its own answer', await clicks() === 4);
+		await page.evaluate(() => played.splice(0));
+		await press(700);
+		await wait(50);
+		await did(['hold long'], 'a long press plays hold, and neither a release nor a click follows', await clicks() === 4 && same(await page.evaluate(() => played), []));
+		await press(0);
+		await did(['click one'], 'the click after that is one again', await clicks() === 5);
+		await press(300);
+		await did(['click two'], 'a short press is a click', await clicks() === 6);
+		await wait(600);
+		const [x, y] = await at('#b');
+		const drag = async (far) => { await page.mouse.move(x, y); await page.mouse.down(); await wait(100); await page.mouse.move(x + far, y, { steps: 3 }); await wait(600); await page.mouse.up(); };
+		await drag(18);
+		await did(['click one'], 'a press that moves too far is no hold, and still a click', await clicks() === 7);
+		await drag(6);
+		await did(['hold long'], 'a hand that is not quite still holds as well', await clicks() === 7);
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		await wait(100);
+		await page.mouse.move(5, 5);
+		await wait(600);
+		await page.mouse.up();
+		await did([], 'a press that leaves is neither', await clicks() === 7);
+		await page.mouse.move(x, y);
+		await page.mouse.down({ button: 'right' });
+		await wait(700);
+		await page.mouse.up({ button: 'right' });
+		await did([], 'the right button is neither', await clicks() === 7);
+		await page.keyboard.press('Escape');
+		// Held, and then the page clicks by a script before the finger is gone.
+		await page.mouse.down();
+		await wait(700);
+		await page.evaluate(() => document.querySelector('#b').click());
+		await page.mouse.up();
+		await wait(50);
+		await did(['hold long', 'click two'], 'a click of a script is never taken away', await clicks() === 8);
+		// The second press of a double click is long.
+		await wait(600);
+		await page.mouse.down();
+		await page.mouse.up();
+		await page.mouse.down({ clickCount: 2 });
+		await wait(700);
+		await page.mouse.up({ clickCount: 2 });
+		await wait(50);
+		await did(['click one', 'hold long'], 'a second press that is long is a hold and no double click', await clicks() === 9);
+
+		await page.focus('#b');
+		await page.keyboard.press('Enter');
+		await page.keyboard.down('Space');
+		await wait(700);
+		await page.keyboard.up('Space');
+		await did(['click two', 'click one'], 'Enter and space are clicks, however long', await clicks() === 11);
+		const answers = await page.evaluate(() => { const v = document.querySelector('#v'); return ['hold', 'nothing', 'seen', 'seen'].map((what) => v.react(what)); });
+		await did(['hold long'], 'a page gives another way to what the file answers', same(answers, [true, false, false, false]));
+		await wait(1500);
+		expect(await page.evaluate(() => new Promise((done) => {
+			const v = document.querySelector('#v');
+			v.addEventListener('clip_completed', (e) => done(e.detail), { once: true });
+			v.react('hold');
+			setTimeout(done, 4000);
+		})) === 'long', 'and it plays there also when nothing has moved for a while');
+		await now();
+
+		await to('#a');
+		await press(700);
+		await wait(100);
+		const still = !page.url().endsWith('#there');
+		await press(0);
+		await wait(100);
+		await did(['hold long', 'click one'], 'a link leads nowhere after a long press, and on after a click', still && page.url().endsWith('#there'));
+		await to('#l');
+		await press(700);
+		await wait(50);
+		const off = await page.evaluate(() => document.querySelector('#c').checked);
+		await press(0);
+		await did(['hold long', 'click one'], 'a checkbox is not switched by a long press on its label, and is by a click', !off && await page.evaluate(() => document.querySelector('#c').checked));
+
+		await page.click('#n bonekit-view');
+		await page.click('#e bonekit-view');
+		await page.click('#o bonekit-view');
+		await did([], 'an attribute goes before the file, an empty one says nothing, and without either the clip of that name plays', same(await page.evaluate(() => played.splice(0).filter((c) => c !== 'release')), ['two', 'click']));
+		await to('#o');
+		const before = await clicks();
+		await press(700);
+		expect(await clicks() === before + 1, 'without an answer to hold a long press stays a click of the page');
+
+		// Right after a long press, one that says it is of a mouse, and one of the mouse somewhere else.
+		await to('#b');
+		const until = await clicks();
+		await press(700);
+		await page.evaluate(() => { for (const [what, bubbles] of [['#v', true], ['#b', false]]) document.querySelector(what).dispatchEvent(new MouseEvent('click', { bubbles, detail: 1 })); });
+		await page.mouse.click(...await at('#v'));
+		await wait(50);
+		await did(['hold long', 'click one', 'click two', 'click two'], 'after a long press only its own click is taken away', await clicks() === until);
+		// A label somewhere else brings a click without a press. It comes long after the finger has gone.
+		await page.evaluate(() => { const label = document.createElement('label'); label.id = 'far'; label.htmlFor = 'b'; label.textContent = 'B'; document.body.prepend(label); });
+		await to('#b');
+		await press(700);
+		await wait(600);
+		await page.click('#far');
+		await wait(50);
+		await did(['hold long', 'click one'], 'and only right after it', await clicks() === until + 1);
+
+		await page.evaluate(() => document.querySelector('#b').setAttribute('aria-disabled', 'true'));
+		await page.mouse.dblclick(...await at('#b'));
+		await press(700);
+		await did([], 'out of use it answers nothing');
+		await page.evaluate(() => document.querySelector('#b').removeAttribute('aria-disabled'));
+		await page.mouse.down();
+		await wait(200);
+		await page.evaluate(() => { document.querySelector('#b').disabled = true; });
+		await wait(500);
+		await page.mouse.up();
+		await did([], 'nor when it goes out of use during a long press');
+		await page.evaluate(() => { document.querySelector('#b').disabled = false; });
+		await page.mouse.down();
+		await wait(200);
+		await page.evaluate(() => document.querySelector('#b bonekit-view').remove());
+		await wait(500);
+		await page.mouse.up();
+		await wait(50);
+		await did([], 'taken away during a long press it answers nothing');
+		await to('#n');
+		await page.mouse.down();
+		await wait(100);
+		await page.evaluate(() => { const other = document.createElement('button'); document.body.append(other); other.append(document.querySelector('#n bonekit-view')); });
+		await wait(700);
+		await page.mouse.up();
+		await wait(50);
+		await did([], 'put into another button during a long press it answers nothing');
+		await close();
+	},
+
+	// What the page hears of the clips.
+	async news() {
+		const { page, close } = await open({}, 'reactions.html');
+		await wait(700);
+		const hear = () => page.evaluate(async () => {
+			const v = document.querySelector('#v'), all = [];
+			const names = ['clip_mark', 'clip_completed', 'clip_cut'];
+			const note = (e) => all.push(`${e.type} ${e.detail.clip ? `${e.detail.mark} ${e.detail.clip}` : e.detail}`);
+			const outside = () => all.push('it bubbles');
+			for (const name of names) { v.addEventListener(name, note); document.addEventListener(name, outside); }
+			const until = (n) => new Promise((done, no) => { const from = performance.now(); const look = () => (all.length >= n ? done() : performance.now() - from > 5000 ? no(new Error(all.join())) : setTimeout(look, 10)); look(); });
+			v.play('one');
+			await until(3);
+			v.play('one');
+			await until(4);
+			v.play('two');
+			await until(6);
+			for (const name of names) { v.removeEventListener(name, note); document.removeEventListener(name, outside); }
+			return all;
+		});
+		const wanted = ['clip_mark tick one', 'clip_mark tock one', 'clip_completed one', 'clip_mark tick one', 'clip_cut one', 'clip_completed two'];
+		const lively = await hear();
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await wait(200);
+		const calm = await hear();
+		expect(same(lively, wanted) && same(calm, wanted), 'the element tells marks, ends and cuts in order, also with reduced motion', [lively, calm]);
+		await close();
+	},
+
+	async seen() {
+		const { page, close } = await open({}, 'reactions.html');
+		await wait(700);
+		// Everything that was in view before the file came has greeted, and what is out of use has not.
+		const first = await page.evaluate(() => greeted.splice(0));
+		expect(same(first.sort(), ['#a hello', '#b hello', '#e hello', '#l hello', '#n hello', '#o one', '#v hello']), 'what is in view before its file is there greets when it comes', first);
+		const told = () => page.evaluate(() => greeted.splice(0));
+		// So many pixels of an element come into view from below, and a moment for the browser to say so.
+		const show = async (what, pixels) => {
+			await page.evaluate(([what, pixels]) => scrollTo(0, scrollY + document.querySelector(what).getBoundingClientRect().top - innerHeight + pixels), [what, pixels]);
+			await wait(250);
+		};
+		await show('#s', 70);
+		const less = await told();
+		await show('#s', 110);
+		const half = await told();
+		await show('#s', -50);
+		await show('#s', 110);
+		const back = await told();
+		expect(same([less, half, back], [[], ['#s hello'], []]), 'seen is once, when half of it is in view', [less, half, back]);
+		await show('#t', 110);
+		const one = await told();
+		await show('#t', 40);
+		await show('#t', 110);
+		const near = await told();
+		await show('#t', -50);
+		await show('#t', 110);
+		const two = await told();
+		expect(same([one, near, two], [['#t one'], [], ['#t two']]), 'with again it greets each time, after it was wholly out of view', [one, near, two]);
+		await show('#t', 178);
+		const put = (body) => page.evaluate(body).then(() => wait(400)).then(told);
+		const kept = await put(async () => { for (const what of ['#s', '#t']) { const v = document.querySelector(what), at = v.parentNode; v.remove(); await new Promise((done) => setTimeout(done, 50)); at.append(v); } });
+		expect(same(kept, ['#t one']), 'removed and put back, the first does not greet anew and the second does', kept);
+		const moved = await put(() => { const [s, t] = ['#s', '#t'].map((w) => document.querySelector(w)); s.parentNode.append(t); });
+		expect(same(moved, []), 'moved within the view nobody greets', moved);
+		const other = await put(() => { document.querySelector('#s').setAttribute('src', '/made/again.bonekit'); });
+		expect(same(other, ['#s one']), 'another file in its place greets by itself', other);
+		await show('#d', 178);
+		const silent = await told();
+		await page.evaluate(() => { document.querySelector('#d').disabled = false; });
+		await show('#d', -50);
+		await show('#d', 178);
+		const later = await told();
+		expect(same([silent, later], [[], ['#d hello']]), 'out of use it does not greet, and may the next time', [silent, later]);
+		await close();
+	},
+
+	// A finger. Only Chrome can be given a real one that stays or scrolls, the others get the events of one.
+	async holding() {
+		const { page, clicks, close } = await open({ hasTouch: true, viewport: { width: 390, height: 700 } }, 'reactions.html');
+		const now = () => page.evaluate(() => did.splice(0));
+		await wait(200);
+		await now();
+		await page.touchscreen.tap(...await middle(page, '#b'));
+		await wait(100);
+		await heard(now, ['click one'], 'a finger clicks', await clicks() === 1);
+		if (name !== 'chromium') {
+			const made = await page.evaluate(async () => {
+				const b = document.querySelector('#b');
+				const say = (type, x = 0, isPrimary = true) => b.dispatchEvent(new PointerEvent(type, { bubbles: type !== 'pointerleave', isPrimary, pointerType: 'touch', clientX: 50 + x, clientY: 50 }));
+				const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+				const out = [];
+				const after = async (...steps) => { for (const step of steps) typeof step === 'number' ? await pause(step) : say(...step); out.push(did.splice(0).join()); };
+				await after(['pointerdown'], 650, ['pointerup'], ['pointerleave']);
+				await after(['pointerdown'], 100, ['pointermove', 15], 550, ['pointerup'], ['pointerleave']);
+				await after(['pointerdown'], 100, ['pointercancel'], 550);
+				// A second finger neither begins a press anew nor ends one.
+				await after(['pointerdown'], 300, ['pointerdown', 0, false], 280, ['pointercancel']);
+				return out;
+			});
+			expect(same(made, ['hold long', '', '', 'hold long']), 'a finger holds, unless it moves or begins to scroll', made);
+			return close();
+		}
+		const chrome = await page.context().newCDPSession(page);
+		const finger = (type, ...touchPoints) => chrome.send('Input.dispatchTouchEvent', { type, touchPoints });
+		await wait(600);
+		const [x, y] = await middle(page, '#b');
+		await finger('touchStart', { x, y });
+		await wait(700);
+		await finger('touchEnd');
+		await wait(200);
+		await heard(now, ['hold long'], 'a finger that stays holds, and no click follows', await clicks() === 1);
+		// Low enough for the finger to stay on the screen.
+		await page.evaluate(() => { document.body.style.paddingTop = '400px'; scrollTo(0, 0); });
+		await wait(200);
+		const [left, low] = await middle(page, '#b');
+		await finger('touchStart', { x: left, y: low });
+		for (let far = 20; far <= 300; far += 20) await finger('touchMove', { x: left, y: low - far });
+		await wait(600);
+		await finger('touchEnd');
+		await page.waitForFunction(() => scrollY > 200, null, { timeout: 5000 }).catch(() => {});
+		await heard(now, [], 'a finger that begins there and scrolls is no click and no hold', await page.evaluate(() => scrollY > 200) && await clicks() === 1);
 		await close();
 	},
 

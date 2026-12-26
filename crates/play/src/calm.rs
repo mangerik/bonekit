@@ -80,6 +80,7 @@ pub(crate) fn calm_clips(c: &Character) -> Vec<Clip> {
             looped: clip.looped,
             action: clip.action.clone(),
             tracks,
+            marks: vec![],
         }
     };
     c.clips.iter().map(calm).collect()
@@ -100,6 +101,7 @@ pub(crate) fn calm_state(clip: &Clip) -> Clip {
         looped: clip.looped,
         action: None,
         tracks: clip.tracks.iter().map(still).collect(),
+        marks: vec![],
     }
 }
 

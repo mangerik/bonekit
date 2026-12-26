@@ -230,6 +230,7 @@ bone arm_r1 -117.593
 bone arm_r2 2.973
 face 0.000 0.000 0.000 1.000 0.773 0.782 1.000
 35 do play cheer : yes
+35 say clip_cut wave
 35 say clip_finished wave
 35 is cheer 1 1 0
 37 see
@@ -265,6 +266,7 @@ bone arm_r1 -147.647
 bone arm_r2 -9.761
 face 0.000 -0.333 0.950 1.000 0.977 0.987 1.000
 65 do play nod : yes
+65 say clip_cut cheer
 65 say clip_finished cheer
 65 is nod 1 1 0
 67 see
@@ -300,6 +302,7 @@ bone arm_r1 -19.966
 bone arm_r2 0.000
 face 0.000 0.142 0.478 0.900 0.499 0.000 1.000
 95 do play talk : yes
+95 say clip_cut nod
 95 say clip_finished nod
 95 is talk 1 1 0
 97 see
@@ -366,6 +369,7 @@ bone arm_l2 0.000
 bone arm_r1 -44.834
 bone arm_r2 -21.667
 face -0.117 0.000 0.518 0.000 0.253 0.481 1.000
+215 say clip_completed talk
 215 say clip_finished talk
 215 is idle 1 1 0
 217 see
@@ -560,6 +564,7 @@ bone arm_l2 0.000
 bone arm_r1 -53.926
 bone arm_r2 2.193
 face 0.103 -0.108 0.100 0.825 0.429 0.120 1.000
+198 say clip_completed wave
 198 say clip_finished wave
 198 is idle 1 1 0
 200 see
@@ -730,6 +735,7 @@ bone arm_l2 0.000
 bone arm_r1 -73.797
 bone arm_r2 3.418
 face -0.036 0.002 0.100 0.951 0.377 0.194 1.000
+138 say clip_completed wave
 138 say clip_finished wave
 138 is idle 1 1 0
 140 see
@@ -947,6 +953,7 @@ bone arm_l2 0.000
 bone arm_r1 -18.277
 bone arm_r2 0.000
 face 0.504 -0.455 0.264 0.000 0.785 0.000 1.000
+218 say clip_completed wave
 218 say clip_finished wave
 218 is idle 1 1 0
 220 see
@@ -1099,6 +1106,7 @@ bone arm_l2 0.000
 bone arm_r1 -17.714
 bone arm_r2 0.027
 face -0.672 0.045 0.100 0.104 0.466 0.000 1.000
+128 say clip_completed wave
 128 say clip_finished wave
 128 is idle 1 1 0
 130 see
@@ -1234,6 +1242,7 @@ bone arm_l2 0.000
 bone arm_r1 -26.986
 bone arm_r2 0.531
 face -0.412 0.027 0.100 0.450 0.409 0.013 1.000
+132 say clip_completed wave
 132 say clip_finished wave
 132 is idle 1 1 0
 134 see
@@ -1385,6 +1394,7 @@ bone arm_l2 0.000
 bone arm_r1 -16.559
 bone arm_r2 0.027
 face 0.179 0.000 0.100 0.104 0.106 0.000 1.000
+128 say clip_completed wave
 128 say clip_finished wave
 128 is idle 1 1 0
 130 see
@@ -1470,6 +1480,7 @@ bone arm_l2 0.000
 bone arm_r1 -114.321
 bone arm_r2 7.870
 face 0.000 0.000 0.900 1.000 0.612 0.642 1.000
+246 say clip_completed wave
 246 say clip_finished wave
 246 is idle 1 1 0
 248 see
@@ -1525,8 +1536,10 @@ bone arm_r1 -10.444
 bone arm_r2 -5.882
 face 0.000 0.000 0.072 1.000 0.435 0.431 1.000
 10 do play wave : yes
+10 say clip_cut wave
 10 say clip_finished wave
 10 answer play wave : yes
+11 say clip_cut wave
 11 say clip_finished wave
 31 see
 place 0.000 0.000 0.000 0.000
@@ -1576,6 +1589,7 @@ bone arm_l2 0.000
 bone arm_r1 -114.136
 bone arm_r2 7.802
 face 0.000 0.000 0.900 1.000 0.603 0.554 1.000
+119 say clip_completed wave
 119 say clip_finished wave
 119 is idle 1 1 0
 121 see
@@ -1676,6 +1690,7 @@ bone arm_l2 0.000
 bone arm_r1 -103.672
 bone arm_r2 5.919
 face 0.000 0.000 0.367 1.000 0.475 0.350 1.000
+236 say clip_completed wave
 236 say clip_finished wave
 236 is idle 1 1 0
 238 see
@@ -1747,8 +1762,10 @@ bone arm_r1 -28.809
 bone arm_r2 9.259
 face 0.000 0.185 0.072 1.000 -0.131 0.046 1.000
 10 do play cheer : yes
+10 say clip_cut cheer
 10 say clip_finished cheer
 10 answer play cheer : yes
+11 say clip_cut cheer
 11 say clip_finished cheer
 32 see
 place 0.000 0.000 0.000 0.000
@@ -1798,6 +1815,7 @@ bone arm_l2 3.250
 bone arm_r1 -101.997
 bone arm_r2 -3.250
 face 0.000 0.000 0.067 1.000 0.606 0.350 1.000
+107 say clip_completed cheer
 107 say clip_finished cheer
 107 is idle 1 1 0
 109 see
@@ -1882,6 +1900,7 @@ bone arm_l2 6.085
 bone arm_r1 -142.667
 bone arm_r2 -6.085
 face 0.000 0.000 0.036 1.000 0.825 0.902 1.000
+212 say clip_completed cheer
 212 say clip_finished cheer
 212 is idle 1 1 0
 214 see
@@ -1969,8 +1988,10 @@ bone arm_r1 -16.039
 bone arm_r2 0.000
 face 0.000 0.123 0.505 0.900 0.360 0.000 1.000
 10 do play nod : yes
+10 say clip_cut nod
 10 say clip_finished nod
 10 answer play nod : yes
+11 say clip_cut nod
 11 say clip_finished nod
 31 see
 place 0.000 0.000 0.000 0.000
@@ -2004,6 +2025,7 @@ bone arm_l2 0.000
 bone arm_r1 -17.779
 bone arm_r2 0.000
 face 0.024 0.167 0.508 0.786 0.275 0.000 1.000
+70 say clip_completed nod
 70 say clip_finished nod
 70 is idle 1 1 0
 72 see
@@ -2072,6 +2094,7 @@ bone arm_l2 0.000
 bone arm_r1 -17.399
 bone arm_r2 0.000
 face 0.000 0.357 0.800 0.900 0.416 0.000 1.000
+139 say clip_completed nod
 139 say clip_finished nod
 139 is idle 1 1 0
 141 see
@@ -2143,8 +2166,10 @@ bone arm_r1 -21.673
 bone arm_r2 -7.013
 face 0.072 -0.009 0.084 0.000 0.229 0.388 1.000
 10 do play talk : yes
+10 say clip_cut talk
 10 say clip_finished talk
 10 answer play talk : yes
+11 say clip_cut talk
 11 say clip_finished talk
 31 see
 place 0.000 0.000 0.000 0.000
@@ -2210,6 +2235,7 @@ bone arm_l2 0.000
 bone arm_r1 -19.341
 bone arm_r2 -2.127
 face -0.213 0.013 0.085 0.000 0.223 0.000 1.000
+131 say clip_completed talk
 131 say clip_finished talk
 131 is idle 1 1 0
 133 see
@@ -2310,6 +2336,7 @@ bone arm_l2 0.000
 bone arm_r1 -27.970
 bone arm_r2 -8.550
 face -0.046 0.000 0.080 0.000 0.146 0.298 1.000
+260 say clip_completed talk
 260 say clip_finished talk
 260 is idle 1 1 0
 262 see

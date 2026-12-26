@@ -17,6 +17,9 @@ pub const MASCOT: u32 = 2;
 /// Who does not know states would leave a switch off that is on, and has to refuse it.
 pub const STATES: u32 = 3;
 
+/// Who does not know reactions and marks would leave a click without an answer and a sound without its moment.
+pub const REACTIONS: u32 = 4;
+
 /// Where numbers lie in the binary block: first byte and how many values.
 type Slice = [usize; 2];
 
@@ -59,6 +62,10 @@ struct Header<'b> {
     clips: Vec<Clip<'b>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     states: Vec<State<'b>>,
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    on: &'b [[String; 2]],
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    seen_again: bool,
 }
 
 #[derive(Serialize)]
@@ -244,6 +251,8 @@ struct Clip<'b> {
     looped: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     action: Option<Action>,
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    marks: &'b [(f64, String)],
     tracks: Vec<Track<'b>>,
 }
 
@@ -621,6 +630,7 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
                         [x, y, s.hit[2], s.hit[3]]
                     }),
                 }),
+                marks: &clip.marks,
                 tracks: block.tracks(clip, &b.channels),
             })
             .collect(),
@@ -635,11 +645,14 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
                 tracks: block.tracks(state, &b.channels),
             })
             .collect(),
+        on: &b.on,
+        seen_again: b.seen_again,
     };
     let mut json = serde_json::to_vec(&header).expect("plain data");
     json.resize(json.len().next_multiple_of(4), b' ');
     let mut out = MAGIC.to_vec();
     let version = match mascot {
+        _ if !b.on.is_empty() || b.clips.iter().any(|(c, _)| !c.marks.is_empty()) => REACTIONS,
         _ if !b.states.is_empty() => STATES,
         true => MASCOT,
         false => VERSION,

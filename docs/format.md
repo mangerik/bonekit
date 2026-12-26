@@ -1,4 +1,4 @@
-# Format file karakter Bonekit, versi 1 sampai 3
+# Format file karakter Bonekit, versi 1 sampai 4
 
 | | |
 |---|---|
@@ -19,7 +19,7 @@ Semua angka biner memakai urutan little-endian.
 | Byte | Isi |
 |---|---|
 | 0 sampai 7 | `BONEKIT` diikuti satu byte nol |
-| 8 sampai 11 | Nomor versi format, u32. 1 untuk karakter game, 2 untuk [maskot](#maskot), 3 untuk maskot dengan [keadaan yang bertahan](#keadaan-yang-bertahan-states) |
+| 8 sampai 11 | Nomor versi format, u32. 1 untuk karakter game, 2 untuk [maskot](#maskot), 3 untuk maskot dengan [keadaan yang bertahan](#keadaan-yang-bertahan-states), 4 untuk maskot dengan [reaksi atau tanda](#reaksi-dan-tanda-on-dan-marks) |
 | 12 sampai 15 | Panjang keterangan dalam byte, u32. Selalu kelipatan 4 |
 | 16 dan seterusnya | Keterangan: satu objek JSON dalam UTF-8, ditambah spasi sampai panjangnya pas |
 | Sesudah keterangan | Blok angka, sampai akhir file |
@@ -65,6 +65,7 @@ Angka yang jumlahnya banyak disimpan di blok angka. Keterangan menunjuknya denga
 | `facing_left` | Hanya bila ada: apa yang bertukar peran saat karakter menghadap kiri, di atas gambar yang dicerminkan. `bones`: pasangan tulang yang saling bertukar gerak (geseran dari keadaan diam, sudut, dan skala). `parts`: pasangan `[bagian, pengganti]`; pengganti digambar setiap kali bagian itu seharusnya tampil, dan `null` berarti bagian itu disembunyikan. Pembaca yang mengabaikannya hanya mencerminkan gambar, karena saluran `show` milik pengganti bernilai 0 saat diam |
 | `clips` | Daftar klip |
 | `states` | Daftar [keadaan yang bertahan](#keadaan-yang-bertahan-states), hanya bila ada, dan hanya di file maskot |
+| `on`, `seen_again` | [Reaksi](#reaksi-dan-tanda-on-dan-marks), hanya bila ada, dan hanya di file maskot |
 
 ### Maskot
 
@@ -194,6 +195,16 @@ Di klip sekali jalan, sebelum kunci pertama berlaku nilai kunci pertama, dan ses
 Baru, dan masih bisa berubah. Yang berlaku selama sesuatu benar, misalnya `hover` selama mouse ada di sana. Hanya file maskot dan benda bergambar yang boleh memilikinya. File yang punya `states` bernomor versi 3, karena pembaca lama yang mengabaikannya akan menampilkan sakelar yang menyala sebagai mati. File tanpa keadaan tidak punya nama ini, nomor versinya tetap, dan tidak berubah satu byte pun.
 
 Isi tiap keadaan: `name`, `fade` (detik sampai terlihat utuh dan sampai hilang), `length`, `loop`, dan `tracks` seperti pada klip sekali jalan. Urutannya adalah urutan di `character.toml`: yang belakangan berada di atas. Perilakunya ada di [runtime-spec.md](id/runtime-spec.md#keadaan-yang-bertahan).
+
+### Reaksi dan tanda: `on` dan `marks`
+
+Baru, dan masih bisa berubah. Hanya file maskot dan benda bergambar yang boleh memilikinya.
+
+- `on` di keterangan adalah daftar pasangan `[kejadian, klip]`. Kejadiannya `click`, `double_click`, `hold`, atau `seen`, dan klipnya nama klip sendiri di file itu. Beberapa pasangan dengan kejadian yang sama bergiliran menurut urutannya di daftar.
+- `seen_again` bernilai `true` bila `seen` dijawab setiap kali. Tanpa nama ini, `seen` dijawab sekali.
+- `marks` di sebuah klip sendiri adalah daftar `[detik, nama]`, urut menurut detiknya, dari 0 sampai `length`. Beberapa tanda boleh punya detik atau nama yang sama.
+
+File yang punya salah satunya bernomor versi 4, juga bila ia punya `states`, karena pembaca lama yang mengabaikannya tidak akan menjawab klik dan tidak akan memberi tahu saat untuk sebuah suara. File tanpa keduanya tidak punya nama-nama ini, nomor versinya tetap, dan tidak berubah satu byte pun. Perilakunya ada di [runtime-spec.md](id/runtime-spec.md#reaksi).
 
 ### Hasil yang tetap
 

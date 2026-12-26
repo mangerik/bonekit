@@ -137,6 +137,8 @@ func _mascot_scenes(c: VectorCharacter, own: Array, long: Callable) -> Array:
 	]
 	if c.states:
 		list.append_array(_state_scenes(first, last))
+	if c.reactions:
+		list.append_array(_reaction_scenes(first, last))
 	for clip: String in own:
 		list.append({name = "own " + clip, ticks = 2 * long.call(clip) + 60, orders = [[5, "play", clip], [10, "play", clip], [long.call(clip) + 20, "play", clip]], answers = {"clip_finished" = ["play", clip]}})
 	return list
@@ -158,6 +160,21 @@ func _state_scenes(clip: String, long: int) -> Array:
 		{name = "states to the left", ticks = 160, orders = [[5, "face", -1.0], [20, "set", "hover", 1], [30, "set", "on", 1], [90, "face", 1.0]]},
 		{name = "states with reduced motion", ticks = 260, orders = [[1, "calm", 1], [20, "set", "busy", 1], [50, "set", "on", 1], [90, "set", "busy", 0], [120, "calm", 0], [130, "set", "busy", 1],
 			[160, "set", "on", 0], [165, "calm", 1], [200, "play", clip]]},
+	]
+
+
+## The reactions and marks of tests/states.toml: click takes turns between three clips, double_click and hold have one, seen
+## has one that is played once.
+func _reaction_scenes(clip: String, long: int) -> Array:
+	return [
+		{name = "reactions in turn", ticks = 420, orders = range(6).map(func(i): return [5 + 60 * i, "react", "click"]) + [[30, "react", "double_click"], [31, "react", "click"]]},
+		{name = "a double click", ticks = 160, every = 7, orders = [[5, "react", "click"], [17, "react", "click"], [17, "react", "double_click"], [90, "react", "hold"]]},
+		{name = "seen once", ticks = 200, orders = [[1, "react", "seen"], [40, "react", "seen"], [90, "react", "seen"], [120, "react", "nothing"]]},
+		{name = "reactions over states", ticks = 260, every = 11, orders = [[5, "set", "hover", 1], [20, "set", "on", 1], [40, "react", "click"], [60, "set", "hover", 0], [70, "react", "hold"],
+			[80, "set", "busy", 1], [170, "set", "on", 0]]},
+		{name = "marks", ticks = 200, orders = [[5, "play", "tap"], [40, "play", "tap"], [55, "play", "tap"], [57, "play", clip], [90, "play", "tap"], [100, "hit_stop", 0.2]]},
+		{name = "answers to marks", ticks = 160, orders = [[5, "play", "tap"], [80, "play", "tap"]], answers = {"clip_mark" = ["react", "click"], "clip_cut" = ["react", "hold"], "clip_completed" = ["hit_stop", 0.1]}},
+		{name = "reactions with reduced motion", ticks = 200, orders = [[1, "calm", 1], [5, "react", "click"], [60, "react", "click"], [70, "calm", 0], [75, "react", "hold"], [78, "calm", 1]]},
 	]
 
 
@@ -204,6 +221,9 @@ func _play(scene: PackedScene, s: Dictionary) -> void:
 	for id: String in SIGNALS:
 		who.connect(id, _heard.bind(id, ""))
 	who.hit.connect(func(target: Node2D) -> void: _heard("hit", target.name))
+	who.clip_mark.connect(func(mark: StringName, clip: StringName) -> void: _heard("clip_mark", "%s %s" % [mark, clip]))
+	who.clip_completed.connect(func(clip: StringName) -> void: _heard("clip_completed", clip))
+	who.clip_cut.connect(func(clip: StringName) -> void: _heard("clip_cut", clip))
 	who.clip_finished.connect(func(clip: StringName) -> void: _heard("clip_finished", clip))
 	who.footstep.connect(func(leg: StringName) -> void: _heard("footstep", leg))
 	answers = s.get("answers", {}).duplicate()
@@ -285,6 +305,7 @@ func _order(kind: String, order: Array) -> void:
 		"play": result = who.play(order[1])
 		"hit_stop": who.hit_stop(order[1])
 		"face": who.face_towards(order[1])
+		"react": result = who.react(order[1])
 		"set": result = who.set_state(order[1], order[2] == 1)
 		"calm": who.reduced_motion = order[1] == 1
 		"size": who.size = order[1]

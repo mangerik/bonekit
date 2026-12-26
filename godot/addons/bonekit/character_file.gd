@@ -4,7 +4,8 @@ extends RefCounted
 
 const RUNTIME := "res://addons/bonekit/runtime/"
 const MAGIC := "BONEKIT"
-const VERSIONS := [1, 2, 3]   ## a mascot is written as 2, because it has no numbers for a game, and as 3 if it has lasting states
+## A mascot is written as 2, because it has no numbers for a game, as 3 if it has lasting states, and as 4 if it has reactions or marks.
+const VERSIONS := [1, 2, 3, 4]
 
 var error := ""            ## why read() gave null
 var head := {}             ## the description at the start of the file
@@ -12,6 +13,7 @@ var cast: CharacterBody2D
 var bones := {}            ## name -> Bone2D
 var skins := {}            ## node name -> Polygon2D, in drawing order
 var pieces := []           ## [name, Polygon2D] of everything the face and the effects are made of
+var _version: int
 var _block: PackedByteArray
 var _rig: Node2D
 var _skeleton: Skeleton2D
@@ -31,8 +33,9 @@ func read(path: String) -> CharacterBody2D:
 		error = "is not a Bonekit character file"
 		return null
 	if not int(bytes.decode_u32(8)) in VERSIONS:
-		error = "has format version %d, this importer reads versions 1 to 3" % bytes.decode_u32(8)
+		error = "has format version %d, this importer reads versions 1 to 4" % bytes.decode_u32(8)
 		return null
+	_version = bytes.decode_u32(8)
 	var start := 16 + bytes.decode_u32(12)
 	var parsed: Variant = JSON.parse_string(bytes.slice(16, start).get_string_from_utf8())
 	if not parsed is Dictionary:
@@ -129,7 +132,7 @@ func _motion() -> PackedByteArray:
 	var json := JSON.stringify(_whole(lean), "", false, true).to_utf8_buffer()
 	var out := MAGIC.to_ascii_buffer()
 	out.resize(16)
-	out.encode_u32(8, 3 if lean.has("states") else 2 if _is_mascot() else 1)
+	out.encode_u32(8, _version)
 	out.encode_u32(12, json.size())
 	return out + json + block
 
@@ -426,6 +429,8 @@ func _build_animation() -> void:
 		if a.has("hit"):
 			a.hit = Rect2(a.hit[0], a.hit[1], a.hit[2], a.hit[3])
 		a.tracks = data.tracks.map(func(t): return t.channel)
+		if data.has("marks"):
+			a.marks = data.marks
 		actions[data.name] = a
 		for id: String in a.tracks.filter(func(t): return channels[t].kind != "part"):
 			moved[id] = [channels[id].node, StringName(channels[id].property)]
@@ -436,6 +441,11 @@ func _build_animation() -> void:
 		for id: String in tracks.filter(func(t): return channels[t].kind != "part"):
 			moved[id] = [channels[id].node, StringName(channels[id].property)]
 	cast.states = states
+	var reactions := {}
+	for pair: Array in head.get("on", []):
+		reactions.get_or_add(pair[0], []).append(pair[1])
+	cast.reactions = reactions
+	cast.seen_again = head.get("seen_again", false)
 	cast.shows = shows
 	if head.has("facing_left"):
 		var pairs := []

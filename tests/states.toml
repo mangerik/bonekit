@@ -1,5 +1,5 @@
-# Lasting states for the mascot of the template. tests/runtime.sh and `cargo test` put them behind its own file, because
-# no example character has several that can be on at once.
+# Lasting states, reactions and marks for the mascot of the template. tests/runtime.sh and `cargo test` put them behind its own file, because
+# no example character has them all.
 
 # Holds still: a keeps what it says. The next ones move some of the same.
 [state.hover]
@@ -30,3 +30,17 @@ look = [[0.0, [0.8, 0]], [0.45, [-0.8, 0]], [0.9, [0.8, 0]]]
 fade = 0
 "body.scale" = [1.14, 0.84]
 arm_l1 = 10
+
+# Three that take turns, and one that is answered once.
+[on]
+click = ["wave", "tap", "nod"]
+double_click = "cheer"
+hold = "talk"
+seen = "nod"
+
+# Marks at its very beginning, two at once, and at its very end. Written out of order, which the program puts right.
+[clip.tap]
+length = 0.6
+marks = [[0.6, "end"], [0, "start"], [0.25, "left"], [0.25, "right"], [0.31, "left"]]
+arm_l1 = [[0.0, 16], [0.25, 80, -1.8], [0.6, 16, -1.8]]
+arm_r1 = [[0.0, -16], [0.25, -80, -1.8], [0.6, -16, -1.8]]

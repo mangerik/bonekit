@@ -1,4 +1,4 @@
-// Writes two drawn things with lasting states for check.mjs into the folder that is named. In `all` each state moves a square
+// Writes drawn things for check.mjs into the folder that is named: two with lasting states, and two that answer by themselves. In `all` each state moves a square
 // of its own, so that a picture shows which of them are on. `busy` turns for as long as it is on.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,3 +12,9 @@ const make = (name, parts, more) => {
 };
 make('all', names, names.map((n) => `[state.${n}]\nfade = 0.1\n"${n}_part.pos" = [0, 40]\n`).join('') + '[clip.click]\nlength = 0.3\n"on_part.scale" = [[0.0, [1, 1]], [0.15, [1.2, 1.2]], [0.3, [1, 1]]]\n');
 make('busy', ['busy'], '[state.busy]\nlength = 0.8\nbusy_part = [[0.0, 0, 1.0], [0.8, 360, 1.0]]\n');
+
+// The second one greets every time, and answers nothing else.
+const clip = (name, length, more = '') => `[clip.${name}]\nlength = ${length}\n${more}box_part = [[0.0, 0], [${length / 2}, 90], [${length}, 0]]\n\n`;
+const clips = clip('one', 0.4, 'marks = [[0.1, "tick"], [0.4, "tock"]]\n') + clip('two', 0.4) + clip('twice', 0.4) + clip('long', 0.4) + clip('hello', 0.4) + clip('click', 0.4) + clip('release', 0.4);
+make('acts', ['box'], `[on]\nclick = ["one", "two"]\ndouble_click = "twice"\nhold = "long"\nseen = "hello"\n\n${clips}`);
+make('again', ['box'], `[on]\nseen = { clip = ["one", "two"], again = true }\n\n${clips}`);
