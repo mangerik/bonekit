@@ -14,6 +14,13 @@ function Find($what, $wanted) {
 	cargo test --locked --lib -- --ignored --exact --nocapture agents::tests::finds_what_is_really_installed
 	if ($LASTEXITCODE) { throw "$what`: it is not found, or does not start" }
 }
+# The model is a stand-in on this machine: Codex asks before a change, makes it, and is never told that it can only read.
+function Change-With($what, $codex) {
+	"--- $what changes a file"
+	$env:BONEKIT_CODEX = $codex
+	cargo test --locked --lib -- --ignored --exact --nocapture codex::tests::codex_itself_changes_a_file
+	if ($LASTEXITCODE) { throw "$what`: it does not change a file" }
+}
 function Get-File($from, $to) {
 	curl.exe -fsSL --retry 3 -o $to $from
 	if ($LASTEXITCODE) { throw "$from cannot be read" }
@@ -29,6 +36,7 @@ $before = [Environment]::GetEnvironmentVariable('Path', 'User')
 [Environment]::SetEnvironmentVariable('Path', "$tools;$before", 'User')
 Find 'Codex from npm, a .cmd' 'codex=my é tools\codex.cmd'
 [Environment]::SetEnvironmentVariable('Path', $before, 'User')
+Change-With 'Codex from npm' "$tools\codex.cmd"
 if (-not $Apps) { return }
 
 # OpenAI gives the package to companies without the Store: https://learn.chatgpt.com/docs/enterprise/windows-deployment
@@ -45,6 +53,7 @@ Copy-Item "$($app.InstallLocation)\app\resources\*.exe" $copy
 Remove-AppxPackage $app.PackageFullName
 & "$copy\codex.exe" --version
 Find 'the copy that the app of Codex makes' 'codex=OpenAI\Codex\bin\0123456789abcdef'
+Change-With 'Codex of the app' "$copy\codex.exe"
 Remove-Item -Recurse "$env:LOCALAPPDATA\OpenAI\Codex\bin"
 
 # The lines that the editor shows, from here on.

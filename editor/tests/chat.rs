@@ -455,6 +455,35 @@ fn talks_to_claude_code_and_codex_as_they_are_installed() {
     }
 }
 
+/// Another day Codex still has the words with which the conversation began. It hears the new ones, or it would say that it
+/// can only read, and a change that fails before it is asked for is said.
+#[test]
+fn codex_changes_files_also_when_taken_up_again() {
+    let folder = copy_of("kirana", "chat-codex-again");
+    let mut window = open(&folder, &["codex", "bonekit"]);
+    wait_for(&mut window, "Agent: Codex");
+    tell(&mut window, "hello");
+    wait_for(&mut window, "Yes.");
+    tell(&mut window, "miss");
+    wait_for(
+        &mut window,
+        "A change did not work Failed to find expected lines in character.toml",
+    );
+    window.picture("chat-codex-why");
+    wait_until(&mut window, |app| !app.agent_works());
+    window.press("Close kirana");
+    window.settle();
+    window.press("Open kirana");
+    window.settle();
+    window.press("Go on with the earlier conversation");
+    tell(&mut window, "strike harder");
+    wait_for(&mut window, "Changed in attack");
+    assert!(!said(&window, "I can only read here."));
+    let heard = heard(&folder);
+    assert!(heard.iter().any(|m| m["method"] == "thread/resume"));
+    gone(&folder);
+}
+
 /// Installed but not signed in is said before the first message, with the line that does it, and goes by itself.
 #[test]
 fn says_who_is_not_signed_in() {

@@ -1394,7 +1394,10 @@ fn step(ui: &mut Ui, step: &Step, view: &View) -> Option<Wish> {
     };
     // Such as when it was stopped in the middle.
     let failed = step.tool.status == "failed" && !step.refused;
-    let about = if failed { "not done" } else { about };
+    let about = match failed && step.tool.kind != "failure" {
+        true => "not done",
+        false => about,
+    };
     let wide = ui.available_width();
     let live = step.live();
     let color = if live { BRIGHT } else { SOFT };

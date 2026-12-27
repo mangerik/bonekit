@@ -9,7 +9,7 @@ use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
-use crate::acp::{Heard, Tongue, codex_rules, own_error, update};
+use crate::acp::{BESIDE, Heard, Tongue, codex_rules, own_error, update};
 
 /// Not signed in, in the protocol.
 const SIGNED_OUT: i64 = -32000;
@@ -48,6 +48,9 @@ pub struct Codex {
     last: u64,
     open: HashMap<u64, Asked>,
     begins: Option<Begins>,
+    folder: String,
+    /// What it has to know before the next message.
+    first: Option<Value>,
     thread: String,
     turn: String,
     /// The open message of the person.
@@ -75,9 +78,12 @@ impl Tongue for Codex {
             }
             Some(way @ ("session/new" | "session/resume" | "session/load")) => {
                 let mut wish = thread(params);
+                self.folder = params["cwd"].as_str().unwrap_or_default().into();
                 let again = way != "session/new";
                 if again {
                     wish["threadId"] = params["sessionId"].clone();
+                    // It keeps the instructions with which the conversation began, and does not read these.
+                    self.first = Some(wish["developerInstructions"].clone());
                 }
                 self.begins = Some(Begins {
                     id: id.clone(),
@@ -101,15 +107,19 @@ impl Tongue for Codex {
                 self.stops = false;
                 self.turn.clear();
                 let blocks = params["prompt"].as_array().into_iter().flatten();
-                let input: Vec<Value> = blocks
-                    .map(|b| match b["type"].as_str() {
+                let text =
+                    |text: &Value| json!({ "type": "text", "text": text, "text_elements": [] });
+                let first = self.first.take().filter(Value::is_string);
+                let first = first.iter().map(text);
+                let input: Vec<Value> = first
+                    .chain(blocks.map(|b| match b["type"].as_str() {
                         Some("image") => {
                             let text = |name: &str| b[name].as_str().unwrap_or_default();
                             let url = format!("data:{};base64,{}", text("mimeType"), text("data"));
                             json!({ "type": "image", "url": url })
                         }
-                        _ => json!({ "type": "text", "text": b["text"], "text_elements": [] }),
-                    })
+                        _ => text(&b["text"]),
+                    }))
                     .collect();
                 let mut turn = json!({ "threadId": self.thread, "input": input });
                 if self.chosen {
@@ -155,6 +165,10 @@ impl Tongue for Codex {
         };
         if let Some(id) = message.get("id") {
             return self.asks(id, method, params);
+        }
+        if method == BESIDE {
+            let why = no_change(params.as_str().unwrap_or_default(), &self.folder);
+            return Heard::all(why.map(|why| self.did_not_work(&why)).into_iter().collect());
         }
         // A helper of the agent has a conversation of its own.
         if params["threadId"]
@@ -385,6 +399,16 @@ impl Codex {
         }
     }
 
+    /// A step that failed, with its reason. The protocol of Codex names no reason, and says nothing at all about a change
+    /// that failed before it was asked for.
+    fn did_not_work(&mut self, why: &str) -> Value {
+        self.last += 1;
+        update(json!({
+            "sessionUpdate": "tool_call", "toolCallId": format!("why-{}", self.last), "kind": "failure",
+            "title": why, "status": "failed",
+        }))
+    }
+
     fn ended(&mut self, turn: &Value) -> Heard {
         self.items.clear();
         let Some(id) = self.prompt.take() else {
@@ -404,6 +428,20 @@ impl Codex {
         };
         Heard::back(json!({ "id": id, "result": { "stopReason": reason } }))
     }
+}
+
+/// Why a change of files did not work, if this line of its log says so. Only the first line of the reason is taken: after
+/// it come lines of the file.
+fn no_change(line: &str, folder: &str) -> Option<String> {
+    let after = |mark: &str| line.split_once(mark).map(|(_, why)| why);
+    // That the person or the editor has refused it stands there already.
+    let why = after("apply_patch verification failed: ")
+        .or_else(|| after("patch rejected: "))
+        .or_else(|| after("patch permissions: "))
+        .or_else(|| Some(line).filter(|l| l.starts_with("Failed to write file ")))?;
+    let why = why.trim().trim_end_matches(':');
+    let here = |sign: char| format!("{folder}{sign}");
+    Some(why.replace(&here('/'), "").replace(&here('\\'), ""))
 }
 
 fn words(from: &Value, text: &Value) -> Value {
@@ -580,6 +618,274 @@ mod tests {
                 json!({ "id": 0, "result": { "decision": decision } })
             );
         }
+    }
+
+    #[test]
+    fn is_never_told_that_it_can_only_read() {
+        let wish = |method: &str| {
+            let mut codex = Codex::default();
+            let intro = crate::acp::intro(Path::new("codex"), false);
+            let session = json!({ "cwd": "/tmp/oren", "sessionId": "t0", "mcpServers": [],
+                "systemPrompt": { "content": [{ "type": "text", "text": intro }] } });
+            codex.say(&json!({ "id": 1, "method": method, "params": session }));
+            codex.hear(&json!({ "id": 1, "result": {} }));
+            let start = codex.hear(&json!({ "id": 2, "result": { "data": [] } }));
+            codex.hear(&json!({ "id": 3, "result": { "thread": { "id": "t0" }, "model": "a" } }));
+            let mut turn = || {
+                let block = json!([{ "type": "text", "text": "hello" }]);
+                let ask =
+                    json!({ "id": 9, "method": "session/prompt", "params": { "prompt": block } });
+                let turn = codex.say(&ask).out.remove(0);
+                turn["params"]["input"].as_array().unwrap().clone()
+            };
+            let turns = [turn(), turn()];
+            (start.out[0]["params"].clone(), intro, turns)
+        };
+        let (start, intro, [first, _]) = wish("session/new");
+        assert_eq!(start["config"]["include_permissions_instructions"], false);
+        assert_eq!(start["developerInstructions"], intro);
+        assert!(intro.contains("apply_patch"));
+        assert_eq!(first.len(), 1);
+        // One that is taken up again has the instructions of its beginning, so it hears them with the first message.
+        for way in ["session/resume", "session/load"] {
+            let (_, intro, [first, second]) = wish(way);
+            assert_eq!((first.len(), &first[0]["text"]), (2, &intro.into()));
+            assert_eq!((second.len(), &second[0]["text"]), (1, &"hello".into()));
+        }
+    }
+
+    #[test]
+    fn says_why_a_change_did_not_work() {
+        let mut codex = Codex {
+            folder: "/tmp/oren".into(),
+            ..begun()
+        };
+        let mut hear = |line: &str| {
+            codex
+                .hear(&json!({ "method": BESIDE, "params": line }))
+                .back
+        };
+        // As 0.180.0 writes it, with its colors.
+        let log = "\u{1b}[2m2026-12-27T12:57:00.8Z\u{1b}[0m \u{1b}[31mERROR\u{1b}[0m \u{1b}[2mcodex_core::tools::router\u{1b}[0m\u{1b}[2m:\u{1b}[0m \u{1b}[3merror\u{1b}[0m\u{1b}[2m=\u{1b}[0m";
+        for (line, why) in [
+            (
+                "apply_patch verification failed: Failed to find expected lines in /tmp/oren/character.toml:\n",
+                "Failed to find expected lines in character.toml",
+            ),
+            (
+                "patch rejected: writing is blocked by read-only sandbox; rejected by user approval settings\r\n",
+                "writing is blocked by read-only sandbox; rejected by user approval settings",
+            ),
+        ] {
+            let step = &hear(&format!("{log}{line}"))[0]["params"]["update"];
+            assert_eq!(
+                (&step["title"], &step["status"]),
+                (&why.into(), &"failed".into())
+            );
+        }
+        let step = &hear("Failed to write file /tmp/oren/drawing.svg\n")[0]["params"]["update"];
+        assert_eq!(step["title"], "Failed to write file drawing.svg");
+        for other in ["patch rejected by user", "Exit code: 1", "chest = 2"] {
+            assert!(hear(&format!("{log}{other}\n")).is_empty(), "{other}");
+        }
+    }
+
+    /// The real Codex with a stand-in for its model on this computer: what the model is told, that a change is asked for
+    /// and written, and that a change that fails is said. Nobody is signed in and nothing goes to a model.
+    ///   BONEKIT_CODEX=<codex> cargo test --lib -- --ignored codex_itself
+    #[ignore = "needs the program codex"]
+    #[expect(
+        clippy::disallowed_types,
+        reason = "the stand-in for the model listens on this computer"
+    )]
+    #[test]
+    fn codex_itself_changes_a_file() {
+        use std::io::{BufRead, BufReader, Read, Write};
+        use std::sync::{Arc, Mutex};
+
+        use crate::acp::{self, Got, Tool, Verdict, Wire};
+        use crate::agents::{Agent, Speaks};
+
+        let top = std::env::temp_dir().join(format!("bonekit é codex-{}", std::process::id()));
+        let (home, folder) = (top.join("home"), top.join("my hero"));
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("character.toml");
+        std::fs::write(&file, "a = 1\n").unwrap();
+
+        // Every message of the person makes two questions to the model: it changes the file, and then it is done.
+        let patches = [("a = 1", "a = 2"), ("nothing", "a = 9"), ("a = 2", "a = 3")];
+        let told: Arc<Mutex<Vec<Value>>> = Arc::default();
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = server.local_addr().unwrap().port();
+        let hears = told.clone();
+        std::thread::spawn(move || {
+            for stream in server.incoming() {
+                let mut stream = BufReader::new(stream.unwrap());
+                let (mut first, mut size) = (String::new(), 0);
+                stream.read_line(&mut first).unwrap();
+                loop {
+                    let mut line = String::new();
+                    stream.read_line(&mut line).unwrap();
+                    let line = line.trim().to_lowercase();
+                    if let Some(n) = line.strip_prefix("content-length:") {
+                        size = n.trim().parse().unwrap();
+                    }
+                    if line.is_empty() {
+                        break;
+                    }
+                }
+                let mut body = vec![0; size];
+                stream.read_exact(&mut body).unwrap();
+                let mut stream = stream.into_inner();
+                if !first.starts_with("POST") {
+                    write!(
+                        stream,
+                        "HTTP/1.1 404 No\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+                    )
+                    .unwrap();
+                    continue;
+                }
+                let mut told = hears.lock().unwrap();
+                let n = told.len();
+                told.push(serde_json::from_slice(&body).unwrap());
+                let item = if n.is_multiple_of(2) {
+                    let (old, new) = patches[n / 2];
+                    let patch = format!(
+                        "*** Begin Patch\n*** Update File: character.toml\n@@\n-{old}\n+{new}\n*** End Patch\n"
+                    );
+                    json!({ "type": "custom_tool_call", "call_id": format!("c{n}"), "name": "apply_patch", "input": patch })
+                } else {
+                    json!({ "type": "message", "role": "assistant", "id": format!("m{n}"),
+                        "content": [{ "type": "output_text", "text": "Done." }] })
+                };
+                let usage = json!({ "input_tokens": 1, "output_tokens": 1, "total_tokens": 2 });
+                let id = format!("r{n}");
+                let mut out = String::new();
+                for event in [
+                    json!({ "type": "response.created", "response": { "id": id } }),
+                    json!({ "type": "response.output_item.done", "item": item }),
+                    json!({ "type": "response.completed", "response": { "id": id, "usage": usage } }),
+                ] {
+                    out += &format!(
+                        "event: {}\ndata: {event}\n\n",
+                        event["type"].as_str().unwrap()
+                    );
+                }
+                write!(stream, "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{out}", out.len()).unwrap();
+            }
+        });
+        let settings = format!(
+            "model = \"gpt-5.5\"\nmodel_provider = \"here\"\n[model_providers.here]\nname = \"here\"\n\
+             base_url = \"http://127.0.0.1:{port}/v1\"\nwire_api = \"responses\"\n"
+        );
+        std::fs::write(home.join("config.toml"), settings).unwrap();
+
+        let program = std::env::var("BONEKIT_CODEX").expect("the place of codex");
+        let own = ["HOME", "USERPROFILE", "CODEX_HOME"].map(String::from);
+        // Whatever it wants from the network beside the model goes nowhere.
+        let nowhere = "http://127.0.0.1:9".to_string();
+        let mut environment: Vec<(String, String)> = std::env::vars()
+            .filter(|(name, _)| !own.contains(name) && !name.starts_with("OPENAI"))
+            .collect();
+        environment.extend(own.map(|name| (name, home.display().to_string())));
+        environment.push(("HTTPS_PROXY".into(), nowhere));
+        environment.push(("NO_PROXY".into(), "127.0.0.1".into()));
+        let agent = Agent {
+            id: "codex".into(),
+            name: "Codex".into(),
+            program: program.into(),
+            arguments: vec!["app-server".into()],
+            speaks: Speaks::Codex,
+            sign_in: String::new(),
+            signed_out: false,
+            environment: Some(environment),
+        };
+        let ctx = eframe::egui::Context::default();
+        let start = || Wire::start(&agent, &folder, Default::default(), false, &ctx).unwrap();
+        // Sends a question and gives the steps until its answer, and that. A question of Codex is judged as in the chat.
+        let ask = |wire: &mut Wire, method: &str, params: Value| {
+            wire.send(json!({ "id": 1, "method": method, "params": params }));
+            let (begun, mut steps, mut asked) = (std::time::Instant::now(), vec![], 0);
+            loop {
+                let message = match wire.next() {
+                    Some(Got::Message(message)) => message,
+                    Some(Got::Over) => panic!("it ends: {}", wire.last_words()),
+                    None => {
+                        assert!(begun.elapsed().as_secs() < 90, "no answer to {method}");
+                        std::thread::sleep(std::time::Duration::from_millis(10));
+                        continue;
+                    }
+                };
+                if message["method"] == "session/request_permission" {
+                    let mut tool = Tool::default();
+                    tool.learn(&message["params"]["toolCall"]);
+                    assert_eq!(acp::judge(&tool, &folder, false), Verdict::Allow);
+                    asked += 1;
+                    wire.send(acp::answer(
+                        &message["id"],
+                        &message["params"]["options"],
+                        true,
+                    ));
+                } else if message["method"] == "session/update" {
+                    steps.push(message["params"]["update"].clone());
+                } else {
+                    assert!(message["error"].is_null(), "{message}");
+                    return (message["result"].clone(), steps, asked);
+                }
+            }
+        };
+        let intro = acp::intro(&agent.program, false);
+        let session = acp::session(&folder, &top.join("none"), &top, Some(&intro), false);
+        let say = json!({ "prompt": [{ "type": "text", "text": "change it" }] });
+
+        let mut wire = start();
+        ask(&mut wire, "initialize", acp::hello());
+        let (begun, ..) = ask(&mut wire, "session/new", session.clone());
+        let (_, _, asked) = ask(&mut wire, "session/prompt", say.clone());
+        assert_eq!(asked, 1, "it asks before it changes the file");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "a = 2\n");
+        let (_, steps, asked) = ask(&mut wire, "session/prompt", say.clone());
+        // The reason comes another way, and may be a little later than the answer.
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        let late = std::iter::from_fn(|| wire.next()).filter_map(|got| match got {
+            Got::Message(message) => Some(message["params"]["update"].clone()),
+            Got::Over => None,
+        });
+        let why: Vec<Value> = steps
+            .into_iter()
+            .chain(late)
+            .filter(|s| s["kind"] == "failure")
+            .collect();
+        assert_eq!(asked, 0);
+        assert_eq!(why.len(), 1);
+        assert_eq!(
+            why[0]["title"],
+            "Failed to find expected lines in character.toml"
+        );
+        drop(wire);
+        acp::wait_for_ends();
+
+        let mut wire = start();
+        ask(&mut wire, "initialize", acp::hello());
+        let mut again = session;
+        again["sessionId"] = begun["sessionId"].clone();
+        ask(&mut wire, "session/resume", again);
+        ask(&mut wire, "session/prompt", say);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "a = 3\n");
+        drop(wire);
+        acp::wait_for_ends();
+
+        let told = told.lock().unwrap();
+        for all in [&told[0], &told[4]] {
+            let all = all.to_string();
+            assert!(
+                !all.contains("only permits reading"),
+                "it is told that it can only read"
+            );
+            assert!(all.contains("You can change the files in this folder"));
+        }
+        std::fs::remove_dir_all(top).unwrap();
     }
 
     #[test]

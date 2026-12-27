@@ -430,8 +430,8 @@ fn arguments(params: &Value, session: &str, again: bool) -> Vec<String> {
     .map(String::from)
     .into();
     out.push(format!("--mcp-config={servers}"));
-    // A question of its own in the terminal has no place here.
-    let mut refused = vec!["AskUserQuestion"];
+    // A question of its own in the terminal has no place here, nor has a mode that only plans: the way out of it is refused.
+    let mut refused = vec!["AskUserQuestion", "EnterPlanMode"];
     let more = params.pointer("/_meta/claudeCode/options/disallowedTools");
     let more = more.and_then(Value::as_array).into_iter().flatten();
     refused.extend(more.filter_map(Value::as_str));
@@ -537,7 +537,7 @@ mod tests {
         for word in [
             "--strict-mcp-config",
             "--append-system-prompt=You are in Bonekit",
-            "--disallowedTools=AskUserQuestion,Bash",
+            "--disallowedTools=AskUserQuestion,EnterPlanMode,Bash",
             &format!("--session-id={}", claude.session),
         ] {
             assert!(words.iter().any(|w| w == word), "{word}");

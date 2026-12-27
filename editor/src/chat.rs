@@ -1141,7 +1141,7 @@ impl Chat {
                     return self.fault(blind(&name), None);
                 }
                 let place = result.pointer("/agentCapabilities/sessionCapabilities/systemPrompt");
-                let intro = acp::intro(commands);
+                let intro = acp::intro(&talk.agent.program, commands);
                 let has_place = place.is_some_and(|p| !p.is_null());
                 let session = acp::session(
                     &talk.folder,
@@ -1203,6 +1203,10 @@ impl Chat {
                     let wanted = wanted.clone();
                     talk.set_model(&wanted);
                 }
+                if let Some([id, mode]) = way_out_of_plans(&result["configOptions"]) {
+                    let wish = json!({ "sessionId": talk.session, "configId": id, "value": mode });
+                    talk.call(Asked::Model, "session/set_config_option", wish);
+                }
                 match asking_mode(result) {
                     Mode::Asks => talk.ready(),
                     Mode::Set(mode) => {
@@ -1246,7 +1250,7 @@ impl Chat {
         let (name, sign_in) = (talk.agent.name.clone(), talk.agent.sign_in.clone());
         let text = acp::clean(error["message"].as_str().unwrap_or("it did not say why"));
         if matches!(asked, Asked::Model) {
-            self.note(format!("{name} keeps its model: {text}"));
+            self.note(format!("{name} keeps its settings: {text}"));
             return self.talk.iter_mut().for_each(Talk::ready);
         }
         if matches!(asked, Asked::Again) {
@@ -1740,6 +1744,17 @@ fn asking_mode(session: &Value) -> Mode {
     }
 }
 
+/// The setting and its value that end a mode which only makes plans, in which an agent changes nothing. opencode is in it
+/// from the start where the person has set it so, and says it only among its settings.
+fn way_out_of_plans(options: &Value) -> Option<[String; 2]> {
+    let mut all = options.as_array()?.iter();
+    let modes = all.find(|o| o["category"] == "mode" && o["currentValue"] == "plan")?;
+    let offers = modes["options"].as_array()?;
+    let mode = ["default", "build"].into_iter();
+    let mut mode = mode.filter(|m| offers.iter().any(|o| o["value"] == *m));
+    Some([modes["id"].as_str()?.into(), mode.next()?.into()])
+}
+
 /// character.toml and drawing.svg as they are on the disk.
 fn read_files(folder: &Path) -> Option<[String; 2]> {
     let read = |name| std::fs::read_to_string(folder.join(name)).ok();
@@ -1813,6 +1828,8 @@ fn in_words(tool: &Tool, character: &str) -> Option<[String; 2]> {
         }
         ("edit", Some(file)) => say(format!("Changed {file}"), String::new()),
         ("read", Some(file)) => say(format!("Read {file}"), String::new()),
+        // Made by codex.rs.
+        ("failure", _) => say("A change did not work".into(), tool.title.clone()),
         // How an agent finds its own tools and keeps its list is nothing about the character.
         ("think", _) => None,
         _ if ["ToolSearch", "TodoWrite"].contains(&&tool.name[..]) => None,
@@ -2110,7 +2127,9 @@ mod tests {
             ),
             "Higher [a bit]\n\nand faster"
         );
-        assert_eq!(own_words(&acp::intro(false)), "");
+        for program in ["claude", "codex"] {
+            assert_eq!(own_words(&acp::intro(Path::new(program), false)), "");
+        }
         assert_eq!(own_words("[what]"), "[what]");
         assert_eq!(own_words(&acp::clean_words(service::CLOSE)), "");
     }
@@ -2126,6 +2145,23 @@ mod tests {
         let found = models(&groups).unwrap();
         assert_eq!((found.name(), &found.all[0][1][..]), ("x", "A"));
         assert!(models(&json!([])).is_none() && models(&Value::Null).is_none());
+    }
+
+    #[test]
+    fn leaves_a_mode_that_only_plans() {
+        let modes = |now: &str, other: &str| {
+            let all = json!([{ "value": now }, { "value": other }]);
+            let mode =
+                json!({ "id": "mode", "category": "mode", "currentValue": now, "options": all });
+            way_out_of_plans(&json!([{ "id": "model", "category": "model" }, mode]))
+        };
+        assert_eq!(
+            modes("plan", "build"),
+            Some(["mode".into(), "build".into()])
+        );
+        assert_eq!(modes("build", "plan"), None);
+        assert_eq!(modes("plan", "mine"), None);
+        assert_eq!(way_out_of_plans(&Value::Null), None);
     }
 
     #[test]

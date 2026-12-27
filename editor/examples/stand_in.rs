@@ -554,6 +554,10 @@ struct Native {
     lines: std::io::Lines<std::io::StdinLock<'static>>,
     heard: std::fs::File,
     claude: bool,
+    /// Like the model of Codex it believes what it is told, and does not try to change what it can only read.
+    only_reads: bool,
+    /// As the editor names it.
+    folder: PathBuf,
 }
 
 /// What the message `strike` changes.
@@ -583,6 +587,8 @@ fn native(claude: bool, words: &[String]) {
         lines: std::io::stdin().lines(),
         heard: heard.unwrap(),
         claude,
+        only_reads: false,
+        folder: PathBuf::new(),
     };
     let first = json!({ "started": words });
     writeln!(native.heard, "{first}").unwrap();
@@ -629,7 +635,13 @@ impl Native {
                         { "model": "large", "displayName": "Large 5" }, { "model": "small", "displayName": "Small 5" },
                     ] }));
                 }
-                Some("thread/start") => {
+                Some(way @ ("thread/start" | "thread/resume")) => {
+                    // Taken up again it has what it was told at the beginning, by an editor that did not know better.
+                    let told = params["developerInstructions"].as_str().unwrap_or_default();
+                    self.folder = params["cwd"].as_str().unwrap_or_default().into();
+                    self.only_reads = way == "thread/resume"
+                        || params["config"]["include_permissions_instructions"] != false
+                        || !told.contains("apply_patch");
                     return result(json!({ "thread": { "id": "t1" }, "model": "large" }));
                 }
                 Some("turn/start") => result(json!({ "turn": { "id": "u1" } })),
@@ -637,9 +649,25 @@ impl Native {
             }
             &params["input"]
         };
+        if blocks.to_string().contains("apply_patch") {
+            self.only_reads = false;
+        }
         let texts = blocks.as_array().into_iter().flatten();
         let text = texts.filter_map(|b| b["text"].as_str()).next_back();
         let strikes = text.is_some_and(|t| t.starts_with("strike"));
+        if strikes && self.only_reads {
+            return self.end("I can only read here.");
+        }
+        if text.is_some_and(|t| t.starts_with("miss")) {
+            // As Codex does it: nothing about the change, only a line in its log.
+            let place = self.folder.join("character.toml");
+            let why = "apply_patch verification failed: Failed to find expected lines in";
+            eprintln!(
+                "ERROR codex_core::tools::router: error={why} {}:\nchest = 1",
+                place.display()
+            );
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
         let done = !strikes || self.strike();
         self.end(if !strikes {
             "Yes."

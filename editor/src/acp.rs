@@ -14,7 +14,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::ffi::OsString;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -35,6 +35,9 @@ const PATIENCE: Duration = Duration::from_millis(1500);
 const LAST_WORDS: usize = 4000;
 /// How long its end waits for what it still says beside the protocol. Something that it has started may keep that open.
 const LAST_BREATH: Duration = Duration::from_secs(1);
+
+/// The method of a message made of a line that an agent wrote beside the protocol.
+pub const BESIDE: &str = "beside";
 
 /// What comes from the agent.
 pub enum Got {
@@ -277,7 +280,9 @@ impl Line {
         });
         let (post, inbox) = channel();
         let (silent, silence) = channel::<()>();
-        let ctx = ctx.clone();
+        // Only there Codex says why a change did not work.
+        let (beside, tell) = (agent.speaks == Speaks::Codex, post.clone());
+        let (ctx, again) = (ctx.clone(), ctx.clone());
         std::thread::spawn(move || {
             let output = BufReader::new(output.expect("it was asked for"));
             for line in output.split(b'\n').map_while(Result::ok) {
@@ -297,10 +302,16 @@ impl Line {
         let said = Arc::new(Mutex::new(vec![]));
         let keep = said.clone();
         std::thread::spawn(move || {
-            let (mut errors, mut some) = (errors.expect("it was asked for"), [0; 1024]);
-            while let Ok(n @ 1..) = errors.read(&mut some) {
+            let mut errors = BufReader::new(errors.expect("it was asked for"));
+            let mut line = vec![];
+            while let Ok(1..) = errors.read_until(b'\n', &mut line) {
+                if beside {
+                    let text = String::from_utf8_lossy(&line);
+                    let _ = tell.send(Got::Message(json!({ "method": BESIDE, "params": text })));
+                    again.request_repaint();
+                }
                 let mut keep = keep.lock().expect("nobody fails while holding it");
-                keep.extend(&some[..n]);
+                keep.append(&mut line);
                 let old = keep.len().saturating_sub(LAST_WORDS);
                 keep.drain(..old);
             }
@@ -651,18 +662,35 @@ pub fn codex_rules(folder: &Path, mut all: Map<String, Value>) -> Map<String, Va
     let untrusted = json!({ "trust_level": "untrusted" });
     add("projects", [(real, untrusted)].into_iter().collect());
     all.insert("web_search".into(), "disabled".into());
+    // It would tell its model that it can only read, and how to ask for a command. Neither is true here: every change is
+    // asked for, and there are no commands. What is true stands in `intro`.
+    all.insert("include_permissions_instructions".into(), false.into());
     all
+}
+
+/// Codex, in its own words or behind its adapter.
+fn is_codex(program: &Path) -> bool {
+    let name = program.file_stem().unwrap_or_default();
+    name == "codex-acp" || name == "codex"
 }
 
 /// Whether it asks about every command when it has a shell. Codex does so only for those that write or use the network.
 pub fn asks_about_commands(program: &Path) -> bool {
-    let name = program.file_stem().unwrap_or_default();
-    name != "codex-acp" && name != "codex"
+    !is_codex(program)
 }
 
 /// What the agent hears before the first message.
-pub fn intro(commands: bool) -> String {
+pub fn intro(program: &Path, commands: bool) -> String {
     let shell = match commands {
+        // It is started in a sandbox that only reads, so that it asks about every change, and may believe that it cannot
+        // write. It has no tool of its own that reads a file.
+        _ if is_codex(program) => {
+            "You have no shell here, every command is refused. You can change the files in this folder: do it with \
+             apply_patch, even if something says that your sandbox only reads. Each change goes to the editor, which \
+             allows it or asks the person, so make it at once, do not ask for it in words, and never answer that you can \
+             only read. A change that is refused does not forbid the next one. If a change fails, say in one sentence why. \
+             You read the files as the resources bonekit://character.toml and bonekit://drawing.svg of the server bonekit."
+        }
         true => "The person is asked about every command, so use one only if nothing else does it.",
         false => {
             "You have no shell here, every command is refused; your own file tools and the tools of bonekit are enough."
@@ -1185,6 +1213,7 @@ mod tests {
                 assert_eq!(all["features"][tool], false, "{tool}");
             }
             assert_eq!(all["web_search"], "disabled");
+            assert_eq!(all["include_permissions_instructions"], false);
             let folder = plain(&folder).display().to_string();
             assert_eq!(all["projects"][folder]["trust_level"], "untrusted");
         }
