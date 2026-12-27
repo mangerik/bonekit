@@ -960,7 +960,11 @@ Agent adalah program berisi AI yang bekerja untuk Anda, dengan akun Anda sendiri
 | Claude Code, Codex, opencode, Gemini CLI, Antigravity, GitHub Copilot, Cursor, goose | Terpasang, dan sudah masuk ke akunnya satu kali di terminal. Tanpa kunci, tanpa program lain, tanpa pengaturan apa pun |
 | Agent lain yang berbicara protokol itu, versi 1 | *Choose a program* di [pengaturan](#pengaturan) atau di daftar pada nama agent di bawah kolom tulisan. Tulis baris untuk menjalankannya |
 
-Claude Code, opencode, dan Codex sudah dicoba. Yang lain dijalankan seperti kata daftar resmi protokolnya. Claude Code dan Codex ditanya apakah Anda sudah masuk ke akunnya; bila belum, baris perintahnya tertulis di sana, lalu hilang sendiri sesudah Anda masuk. Yang lain mengatakannya sesudah pesan pertama. Di Mac, Codex di dalam aplikasi ChatGPT juga ditemukan. Bila ada lebih dari satu, hubungkan agent Anda di [pengaturan](#pengaturan), atau tekan nama di bawah kolom tulisan dan pilihlah; editor mengingatnya.
+Claude Code, opencode, dan Codex sudah dicoba. Yang lain dijalankan seperti kata daftar resmi protokolnya. Claude Code, Codex, dan Antigravity ditanya apakah Anda sudah masuk ke akunnya; bila belum, baris perintahnya tertulis di sana, lalu hilang sendiri sesudah Anda masuk. Yang lain mengatakannya sesudah pesan pertama. Codex di dalam aplikasi ChatGPT juga ditemukan, di Mac dan di Windows, dengan akun yang sudah masuk di aplikasi itu. Yang Anda pasang sendiri didahulukan. Di Windows, editor juga mencari di tempat pemasang agent-agent ini, npm, pnpm, Volta, fnm, winget, Scoop, dan Chocolatey menaruh program, dan yang Anda pasang selagi editor terbuka ikut ditemukan. Bila Windows tidak mengizinkan editor menjalankan Codex milik aplikasi itu, barisnya mengatakannya, dengan perintah untuk memasang versi baris perintahnya.
+
+Aplikasi Antigravity saja tidak cukup: itu program lain, dan editor tidak bisa berbicara dengannya. Versi baris perintahnya bernama `agy`, versi 1.5.0 atau lebih baru, dan pengaturan menampilkan perintah untuk memasangnya.
+
+Bila ada lebih dari satu, hubungkan agent Anda di [pengaturan](#pengaturan), atau tekan nama di bawah kolom tulisan dan pilihlah; editor mengingatnya.
 
 | Di panel | |
 |---|---|

@@ -477,6 +477,39 @@ fn folds_the_agents_that_are_not_here() {
     }
 }
 
+/// Only the apps of two makers are here, which cannot be talked to.
+#[test]
+fn says_what_helps_where_only_the_app_is_here() {
+    let _alone = never_started("less");
+    let home = home("apps");
+    let mut window = first_start();
+    let place = programs(&home, &["bonekit"]);
+    let apps = place[0].with_file_name("apps");
+    let antigravity = if cfg!(target_os = "macos") {
+        "Applications/Antigravity.app"
+    } else {
+        "Programs/antigravity/Antigravity.exe"
+    };
+    for app in [antigravity, "Packages/OpenAI.Codex_2p2nqsd0c76g0"] {
+        std::fs::create_dir_all(apps.join(app)).unwrap();
+    }
+    window.harness.state_mut().look_for_agents_in(place);
+    window.key(Key::Enter);
+    window.key(Key::Enter);
+    let codex = "Codex. Windows does not let Bonekit start the Codex of its app. Install the command line version";
+    let antigravity =
+        "Antigravity. Only its app is here. Bonekit needs the command line version too";
+    assert!(there(&window, &format!("{codex}.")) && there(&window, &format!("{antigravity}.")));
+    window.picture("welcome-only-apps");
+    window.key(Key::Escape);
+    window.settle();
+    window.press("Settings");
+    assert!(there(&window, &format!("{codex}:")) && there(&window, &format!("{antigravity}:")));
+    assert!(there(&window, "opencode. npm install -g opencode-ai"));
+    window.picture("settings-only-apps");
+    remove(&home);
+}
+
 /// Everybody who stands beside a card does all that it does without going behind it or out of the window.
 fn nobody_is_cut(size: Vec2) {
     let _alone = never_started("full");

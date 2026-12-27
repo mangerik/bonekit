@@ -1456,6 +1456,9 @@ fn lines(chat: &Chat) -> Vec<Line> {
             continue;
         }
         let (about, kind) = match maker.install {
+            line if let Some(help) = chat.found.only_app(maker.id) => {
+                (help.replace(':', "."), Kind::Install(line))
+            }
             "" => (format!("Get it from {}", maker.from), Kind::Missing),
             line => (line.to_string(), Kind::Install(line)),
         };

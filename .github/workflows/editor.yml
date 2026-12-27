@@ -16,6 +16,7 @@ on:
       - editor/**
       - tests/acp.sh
       - tests/acp/**
+      - tests/agents-on-windows.ps1
       - tests/browser.mjs
       - tests/editor-on-windows.sh
       - tests/films/**
@@ -78,6 +79,11 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: tests/editor-on-windows.sh
+      # With the apps, a gigabyte, only when this is started by hand.
+      - name: Find and start real agents
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: tests/agents-on-windows.ps1 -Apps:$${{ github.event_name == 'workflow_dispatch' }}
       # Here and not in godot.yml, so that the editor is built once. After a change to the importer of the addon alone, run
       # tests/pictures.sh yourself.
       - name: Compare what the editor paints with Godot

@@ -456,7 +456,35 @@ pub fn signed_out(program: &Path, words: &'static [&'static str], path: &OsStrin
 fn says_no(answer: &str) -> bool {
     let close: String = answer.split_whitespace().collect();
     let close = close.to_lowercase();
-    close.contains("\"loggedin\":false") || close.contains("notloggedin")
+    ["\"loggedin\":false", "notloggedin", "notsignedin"]
+        .iter()
+        .any(|no| close.contains(no))
+}
+
+static STARTS: Mutex<Option<HashMap<PathBuf, bool>>> = Mutex::new(None);
+
+/// Whether this program can be started here: it may be forbidden, or not whole. It is tried once, beside everything else,
+/// and counts as one that starts until then.
+pub fn starts(program: &Path) -> bool {
+    let mut known = STARTS.lock().expect("nobody fails while holding it");
+    let known = known.get_or_insert_default();
+    if let Some(starts) = known.get(program) {
+        return *starts;
+    }
+    known.insert(program.into(), true);
+    let program = program.to_path_buf();
+    std::thread::spawn(move || {
+        let mut command = Command::new(&program);
+        command.arg("--version").stdin(Stdio::null());
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut command, NO_WINDOW);
+        // However long it takes: the first start of a large program is looked at by Windows before.
+        if !command.output().is_ok_and(|said| said.status.success()) {
+            let mut known = STARTS.lock().expect("nobody fails while holding it");
+            known.get_or_insert_default().insert(program, false);
+        }
+    });
+    true
 }
 
 /// What a program answers to these words, on both ways. Nothing of it is kept: it may name an account.

@@ -31,6 +31,8 @@ pub struct Maker {
     pub install: &'static str,
     /// Where its maker says how to get it.
     pub from: &'static str,
+    /// Where its app is in the folder of [`apps`], if that is another program which nobody can talk to.
+    app: &'static str,
     /// The words that ask it whether somebody is signed in, if it has some that start nothing else.
     status: &'static [&'static str],
     /// The command in which a person signs in.
@@ -48,20 +50,31 @@ pub const MAKERS: [Maker; 8] = [
         adapter: None,
         install: "npm install -g opencode-ai",
         from: "opencode.ai",
+        app: "",
         status: &[],
         sign_in: "opencode auth login",
     },
     Maker {
         id: "antigravity",
         name: "Antigravity",
-        program: "antigravity",
+        program: "agy",
         arguments: &["acp"],
         speaks: Speaks::Acp,
         adapter: None,
-        install: "",
-        from: "antigravity.google",
-        status: &[],
-        sign_in: "antigravity",
+        // Both of its maker. The one for Windows works in PowerShell and in the old prompt.
+        install: if cfg!(windows) {
+            "powershell -c \"irm https://antigravity.google/cli/install.ps1 | iex\""
+        } else {
+            "curl -fsSL https://antigravity.google/cli/install.sh | bash"
+        },
+        from: "antigravity.google/cli",
+        app: if cfg!(target_os = "macos") {
+            "Applications/Antigravity.app"
+        } else {
+            "Programs/antigravity/Antigravity.exe"
+        },
+        status: &["login", "--status"],
+        sign_in: "agy login",
     },
     Maker {
         id: "copilot",
@@ -72,6 +85,7 @@ pub const MAKERS: [Maker; 8] = [
         adapter: None,
         install: "npm install -g @github/copilot",
         from: "github.com/github/copilot-cli",
+        app: "",
         status: &[],
         sign_in: "copilot",
     },
@@ -84,6 +98,7 @@ pub const MAKERS: [Maker; 8] = [
         adapter: None,
         install: "",
         from: "cursor.com/cli",
+        app: "",
         status: &[],
         sign_in: "cursor-agent login",
     },
@@ -96,6 +111,7 @@ pub const MAKERS: [Maker; 8] = [
         adapter: None,
         install: "npm install -g @google/gemini-cli",
         from: "geminicli.com",
+        app: "",
         status: &[],
         sign_in: "gemini",
     },
@@ -108,6 +124,7 @@ pub const MAKERS: [Maker; 8] = [
         adapter: None,
         install: "",
         from: "github.com/block/goose",
+        app: "",
         status: &[],
         sign_in: "goose configure",
     },
@@ -120,6 +137,7 @@ pub const MAKERS: [Maker; 8] = [
         adapter: Some("claude-agent-acp"),
         install: "npm install -g @anthropic-ai/claude-code",
         from: "claude.com/claude-code",
+        app: "",
         status: &["auth", "status"],
         sign_in: "claude auth login",
     },
@@ -132,6 +150,7 @@ pub const MAKERS: [Maker; 8] = [
         adapter: Some("codex-acp"),
         install: "npm install -g @openai/codex",
         from: "developers.openai.com/codex",
+        app: "",
         status: &["login", "status"],
         sign_in: "codex login",
     },
@@ -173,14 +192,29 @@ pub struct Found {
     pub bonekit: Option<PathBuf>,
     /// Bonekit AI, if its program is here. That alone does not say that it is on offer, so it is none of `agents`.
     pub service: Option<Agent>,
+    /// The makers of whom only the app is here, by their ids, and what helps then.
+    pub only_apps: Vec<(&'static str, &'static str)>,
     /// Where programs are, for the agent too: many are scripts that look for node.
     places: Vec<PathBuf>,
 }
 
 impl Found {
-    /// `own` is the line of a program that the person has named. Looks only in the folders of `only`, if it names some.
+    /// `own` is the line of a program that the person has named. Looks only in the folders of `only`, if it names some,
+    /// and for apps then only in the folder `apps` beside the first one.
     pub fn look(own: &str, only: Option<&[PathBuf]>) -> Found {
-        let places = only.map_or_else(places, <[PathBuf]>::to_vec);
+        // Tests must never find an agent of the person who runs them.
+        let named = std::env::var_os("BONEKIT_EDITOR_PROGRAMS");
+        let (places, apps) = match (only, named) {
+            (Some(only), _) => (
+                only.to_vec(),
+                only.first().map(|p| Apps {
+                    folder: p.with_file_name("apps"),
+                    codex: None,
+                }),
+            ),
+            (_, Some(only)) => (std::env::split_paths(&only).collect(), None),
+            _ => (places(), apps()),
+        };
         let mut out = Found {
             bonekit: find("bonekit", &places),
             ..Default::default()
@@ -190,11 +224,23 @@ impl Found {
         for maker in &MAKERS {
             let itself = find(maker.program, &out.places);
             let adapter = || find(maker.adapter?, &out.places);
+            let mut sign_in = maker.sign_in.to_string();
             let (program, speaks) = match itself {
                 Some(program) => (program, maker.speaks),
                 None => match adapter() {
                     Some(program) => (program, Speaks::Acp),
-                    None => continue,
+                    // Last, because one that the person has installed themselves comes first.
+                    None => match in_app(maker, apps.as_ref(), acp::starts) {
+                        InApp::Program(program) => {
+                            sign_in = line_of(&program, "login");
+                            (program, maker.speaks)
+                        }
+                        InApp::Help(help) => {
+                            out.only_apps.push((maker.id, help));
+                            continue;
+                        }
+                        InApp::Nothing => continue,
+                    },
                 },
             };
             let native = speaks == maker.speaks;
@@ -208,7 +254,7 @@ impl Found {
                 program,
                 arguments: arguments.iter().map(|a| a.to_string()).collect(),
                 speaks,
-                sign_in: maker.sign_in.into(),
+                sign_in,
                 environment: None,
             });
         }
@@ -243,6 +289,11 @@ impl Found {
         out
     }
 
+    /// What helps where only the app of this maker is here.
+    pub fn only_app(&self, id: &str) -> Option<&'static str> {
+        self.only_apps.iter().find(|a| a.0 == id).map(|a| a.1)
+    }
+
     /// The search path for a program that is started.
     pub fn path(&self) -> OsString {
         std::env::join_paths(&self.places).unwrap_or_default()
@@ -266,13 +317,231 @@ pub fn words(line: &str) -> Vec<String> {
     out
 }
 
+/// What the app of a maker brings.
+#[derive(Debug, PartialEq)]
+enum InApp {
+    Nothing,
+    /// The agent itself, with the sign-in of the app.
+    Program(PathBuf),
+    /// Nothing that can be used, and what helps.
+    Help(&'static str),
+}
+
+/// Where the apps of a computer lie that are looked at.
+struct Apps {
+    /// %LOCALAPPDATA% on Windows, and the root on a Mac.
+    folder: PathBuf,
+    /// The Codex in the package of its app on Windows.
+    codex: Option<PathBuf>,
+}
+
+fn apps() -> Option<Apps> {
+    let folder = match std::env::consts::OS {
+        "windows" => PathBuf::from(std::env::var_os("LOCALAPPDATA")?),
+        "macos" => "/".into(),
+        _ => return None,
+    };
+    #[cfg(windows)]
+    let codex = package(CODEX_APP).map(|p| inside(&p, "app/resources/codex.exe"));
+    #[cfg(not(windows))]
+    let codex = None;
+    Some(Apps { folder, codex })
+}
+
+/// The app of Codex for Windows, which is called ChatGPT today: the name of its package, which never changes.
+const CODEX_APP: &str = "OpenAI.Codex_2p2nqsd0c76g0";
+
+/// Where Windows has put a package, if this person has it.
+#[cfg(windows)]
+fn package(family: &str) -> Option<PathBuf> {
+    use windows_sys::Win32::Storage::Packaging::Appx::{
+        GetPackagePathByFullName, GetPackagesByPackageFamily,
+    };
+    let family: Vec<u16> = family.encode_utf16().chain([0]).collect();
+    // One is there at a time. The names are pointers into the text.
+    let (mut count, mut names) = (8, [std::ptr::null_mut(); 8]);
+    let (mut size, mut text) = (4096, [0u16; 4096]);
+    let (mut long, mut path) = (1024, [0u16; 1024]);
+    // SAFETY: the name ends with a zero, and each number is the size of what stands behind it.
+    let failed = unsafe {
+        let family = family.as_ptr();
+        let (names, text) = (names.as_mut_ptr(), text.as_mut_ptr());
+        GetPackagesByPackageFamily(family, &mut count, names, &mut size, text)
+    };
+    if failed != 0 || count == 0 {
+        return None;
+    }
+    // SAFETY: Windows has just written this name, and `text` is still there.
+    let failed = unsafe { GetPackagePathByFullName(names[0], &mut long, path.as_mut_ptr()) };
+    let path = path.split(|c| *c == 0).next()?;
+    (failed == 0).then(|| String::from_utf16_lossy(path).into())
+}
+
+/// Looks at the app of a maker of whom there is no program. On a Mac the Codex in the app of ChatGPT is one, see
+/// [`places`].
+fn in_app(maker: &Maker, apps: Option<&Apps>, starts: impl Fn(&Path) -> bool) -> InApp {
+    let Some(apps) = apps else {
+        return InApp::Nothing;
+    };
+    if maker.speaks == Speaks::Codex {
+        return codex_in_app(apps, starts);
+    }
+    match !maker.app.is_empty() && inside(&apps.folder, maker.app).exists() {
+        true => InApp::Help("Only its app is here. Bonekit needs the command line version too:"),
+        false => InApp::Nothing,
+    }
+}
+
+/// The app starts the Codex in its package, which Windows does not let everybody do on every computer. Many versions of
+/// it therefore put a copy into a folder of the person, each version in a folder of its own. One that begins with a dot
+/// is not finished.
+fn codex_in_app(apps: &Apps, starts: impl Fn(&Path) -> bool) -> InApp {
+    let copies = std::fs::read_dir(inside(&apps.folder, "OpenAI/Codex/bin"));
+    let mut copies: Vec<_> = copies
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|f| !f.file_name().to_string_lossy().starts_with('.'))
+        .map(|f| f.path().join("codex.exe"))
+        .filter_map(|f| {
+            let about = std::fs::metadata(&f).ok().filter(|about| about.is_file())?;
+            // When it was put there. The date of its last change is that of its maker.
+            Some((about.created().or(about.modified()).ok()?, f))
+        })
+        .collect();
+    copies.sort();
+    let copies = copies.into_iter().rev().map(|(_, f)| f);
+    let mut all = apps.codex.clone().into_iter().chain(copies);
+    if let Some(program) = all.find(|f| starts(f)) {
+        return InApp::Program(program);
+    }
+    // Windows makes this folder for the app and takes it away with it.
+    match inside(&apps.folder, "Packages").join(CODEX_APP).is_dir() {
+        true => InApp::Help(
+            "Windows does not let Bonekit start the Codex of its app. Install the command line version:",
+        ),
+        false => InApp::Nothing,
+    }
+}
+
+/// A line for a terminal that starts this program. PowerShell needs the sign before a name in quotes.
+fn line_of(program: &Path, word: &str) -> String {
+    let program = program.display().to_string();
+    match program.contains(' ') {
+        true => format!("& \"{program}\" {word}"),
+        false => format!("{program} {word}"),
+    }
+}
+
+/// A place in a folder, with the separators of this system.
+fn inside(folder: &Path, place: &str) -> PathBuf {
+    place.split('/').fold(folder.into(), |p, name| p.join(name))
+}
+
+/// Where the installers and the package managers of Windows put programs, as they say themselves. Most of them are in the
+/// search path too, but not all of them always.
+fn places_of_windows(var: impl Fn(&str) -> Option<PathBuf>) -> Vec<PathBuf> {
+    let all = [
+        // Codex, Antigravity and Cursor.
+        ("LOCALAPPDATA", "Programs/OpenAI/Codex/bin"),
+        ("LOCALAPPDATA", "agy/bin"),
+        ("LOCALAPPDATA", "cursor-agent"),
+        ("LOCALAPPDATA", "Microsoft/WinGet/Links"),
+        ("ProgramFiles", "WinGet/Links"),
+        ("USERPROFILE", "scoop/shims"),
+        ("ProgramData", "scoop/shims"),
+        ("ProgramData", "chocolatey/bin"),
+        ("APPDATA", "npm"),
+        ("LOCALAPPDATA", "pnpm/bin"),
+        ("LOCALAPPDATA", "pnpm"),
+        ("LOCALAPPDATA", "Volta/bin"),
+        ("APPDATA", "fnm/aliases/default"),
+        ("ProgramFiles", "nodejs"),
+    ];
+    all.into_iter()
+        .filter_map(|(folder, place)| Some(inside(&var(folder)?, place)))
+        .collect()
+}
+
+/// Puts the values of variables into `%NAME%`, as Windows does. What nobody knows stays as it is.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn expand(line: &str, var: impl Fn(&str) -> Option<String>) -> String {
+    let (mut out, mut rest) = (String::new(), line);
+    while let Some((before, after)) = rest.split_once('%') {
+        out += before;
+        let known = after
+            .split_once('%')
+            .and_then(|(name, after)| Some((var(name)?, after)));
+        match known {
+            Some((value, after)) => {
+                out += &value;
+                rest = after;
+            }
+            None => {
+                out.push('%');
+                rest = after;
+            }
+        }
+    }
+    out + rest
+}
+
+/// The search path as Windows would give it to a program that starts now. The editor has the one from its own start, and
+/// an installer may have come after that.
+#[cfg(windows)]
+fn path_now() -> Vec<PathBuf> {
+    use windows_sys::Win32::System::Registry::{
+        HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_NOEXPAND, RRF_RT_REG_EXPAND_SZ,
+        RRF_RT_REG_SZ, RegGetValueW,
+    };
+    let read = |root: HKEY, key: &str, name: &str| -> Option<String> {
+        let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+        let (key, name) = (wide(key), wide(name));
+        // No variable of Windows is longer.
+        let mut text = vec![0u16; 32768];
+        let mut size = (text.len() * 2) as u32;
+        let kinds = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND;
+        // SAFETY: both names end with a zero, and `size` is that of `text` in bytes.
+        let failed = unsafe {
+            RegGetValueW(
+                root,
+                key.as_ptr(),
+                name.as_ptr(),
+                kinds,
+                std::ptr::null_mut(),
+                text.as_mut_ptr().cast(),
+                &mut size,
+            )
+        };
+        let text = text.split(|c| *c == 0).next().unwrap_or_default();
+        (failed == 0).then(|| String::from_utf16_lossy(text))
+    };
+    let all = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment";
+    let keys = [
+        (HKEY_LOCAL_MACHINE, all),
+        (HKEY_CURRENT_USER, "Environment"),
+    ];
+    let value = |name: &str| {
+        keys.iter()
+            .rev()
+            .find_map(|(root, key)| read(*root, key, name))
+    };
+    // A variable may be as new as the path, and name another one.
+    let known = |name: &str| std::env::var(name).ok();
+    let var = |name: &str| {
+        value(name)
+            .map(|v| expand(&v, known))
+            .or_else(|| known(name))
+    };
+    keys.iter()
+        .filter_map(|(root, key)| read(*root, key, "Path"))
+        .flat_map(|path| std::env::split_paths(&expand(&path, var)).collect::<Vec<_>>())
+        .collect()
+}
+
 /// The search path, and where installers put programs. A program that was started from the Dock of a Mac does not get
 /// the search path of the terminal.
 fn places() -> Vec<PathBuf> {
-    // Tests must never find an agent of the person who runs them.
-    if let Some(only) = std::env::var_os("BONEKIT_EDITOR_PROGRAMS") {
-        return std::env::split_paths(&only).collect();
-    }
     let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
     let own = std::env::current_exe().ok();
     let mut all: Vec<PathBuf> = own
@@ -281,6 +550,8 @@ fn places() -> Vec<PathBuf> {
         .map(Into::into)
         .collect();
     all.extend(var("PATH").iter().flat_map(std::env::split_paths));
+    #[cfg(windows)]
+    all.extend(path_now());
     let home = var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
     if let Some(home) = &home {
         let inside = [
@@ -306,10 +577,7 @@ fn places() -> Vec<PathBuf> {
         all.extend(versions.into_iter().rev());
     }
     match cfg!(windows) {
-        true => {
-            all.extend(var("APPDATA").map(|p| PathBuf::from(p).join("npm")));
-            all.extend(var("ProgramFiles").map(|p| PathBuf::from(p).join("nodejs")));
-        }
+        true => all.extend(places_of_windows(|name| var(name).map(PathBuf::from))),
         false => all.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from)),
     }
     // The app of ChatGPT brings a whole Codex with it, with the same sign-in. Last, because one that the person has
@@ -382,6 +650,129 @@ mod tests {
         assert_eq!(find("claude", &places), Some(file));
         assert_eq!(find("goose", &places), None, "a folder");
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    /// A folder for one test, with a space and a letter that is not in ASCII.
+    fn folder_of(test: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("bonekit é {test}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    fn put(folder: &Path, place: &str) -> PathBuf {
+        let file = inside(folder, place);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "").unwrap();
+        #[cfg(unix)]
+        std::fs::set_permissions(&file, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+            .unwrap();
+        file
+    }
+
+    #[test]
+    fn looks_where_the_installers_of_windows_put_programs() {
+        let folder = folder_of("installers");
+        let var = |name: &str| (name != "ProgramData").then(|| folder.join(name));
+        let places = places_of_windows(var);
+        assert!(places.iter().all(|p| p.starts_with(&folder)));
+        let end = if cfg!(windows) { ".exe" } else { "" };
+        for (place, name) in [
+            ("LOCALAPPDATA/Programs/OpenAI/Codex/bin", "codex"),
+            ("LOCALAPPDATA/agy/bin", "agy"),
+            ("LOCALAPPDATA/cursor-agent", "cursor-agent"),
+            ("LOCALAPPDATA/Microsoft/WinGet/Links", "copilot"),
+            ("USERPROFILE/scoop/shims", "opencode"),
+            ("APPDATA/npm", "gemini"),
+        ] {
+            assert_eq!(find(name, &places), None);
+            let file = put(&folder, &format!("{place}/{name}{end}"));
+            assert_eq!(find(name, &places), Some(file));
+        }
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn takes_the_codex_of_the_app_that_starts() {
+        let folder = folder_of("app");
+        let mut apps = Apps {
+            folder: folder.clone(),
+            codex: None,
+        };
+        assert_eq!(codex_in_app(&apps, |_| true), InApp::Nothing);
+        // By their time and not by their names. The last ones are not finished.
+        let all = ["ff00", "1a2b", ".staging-77-x"].map(|name| {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            put(&folder, &format!("OpenAI/Codex/bin/{name}/codex.exe"))
+        });
+        std::fs::create_dir_all(inside(&folder, "OpenAI/Codex/bin/99")).unwrap();
+        let program = |file: &PathBuf| InApp::Program(file.clone());
+        assert_eq!(codex_in_app(&apps, |_| true), program(&all[1]));
+        assert_eq!(codex_in_app(&apps, |f| f != all[1]), program(&all[0]));
+        // The one in the package is as new as the app.
+        let own = put(&folder, "package/codex.exe");
+        apps.codex = Some(own.clone());
+        assert_eq!(codex_in_app(&apps, |_| true), program(&own));
+        assert_eq!(codex_in_app(&apps, |f| f != own), program(&all[1]));
+        assert_eq!(codex_in_app(&apps, |_| false), InApp::Nothing, "it is gone");
+        std::fs::create_dir_all(inside(&folder, "Packages").join(CODEX_APP)).unwrap();
+        assert!(matches!(codex_in_app(&apps, |_| false), InApp::Help(_)));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn puts_variables_into_a_search_path() {
+        let var = |name: &str| (name == "NVM_SYMLINK").then(|| r"C:\nvm4w\nodejs".to_string());
+        let path = expand(r"C:\a;%NVM_SYMLINK%;%nobody%\b;100%", var);
+        assert_eq!(path, r"C:\a;C:\nvm4w\nodejs;%nobody%\b;100%");
+    }
+
+    /// Only where somebody has installed these for it, see tests/agents-on-windows.ps1. Nobody is signed in there, and no
+    /// model gets a message.
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn finds_what_is_really_installed() {
+        let wanted =
+            std::env::var("BONEKIT_WANTED").expect("a name and a part of the path of each");
+        let look = || Found::look("", None);
+        look();
+        std::thread::sleep(std::time::Duration::from_secs(20));
+        let found = look();
+        for wanted in wanted.split(';') {
+            let (id, place) = wanted.split_once('=').unwrap();
+            if let Some((_, help)) = found.only_apps.iter().find(|a| a.0 == id) {
+                println!("{id}: {help}");
+                assert_eq!(place, "app");
+                continue;
+            }
+            let agent = found.agents.iter().find(|a| a.id == id);
+            let agent = agent.unwrap_or_else(|| panic!("{id} is not found"));
+            let program = agent.program.display().to_string();
+            println!(
+                "{id}: {program}, signed out: {}, {}",
+                agent.signed_out, agent.sign_in
+            );
+            assert!(program.contains(place), "{program}");
+            assert!(agent.signed_out, "{id} says that nobody is signed in");
+            // The first words of a conversation, before any account or model has a part in it.
+            let folder = folder_of("talk");
+            let ctx = eframe::egui::Context::default();
+            let mut wire = acp::Wire::start(agent, &folder, found.path(), false, &ctx).unwrap();
+            wire.send(
+                serde_json::json!({ "id": 1, "method": "initialize", "params": acp::hello() }),
+            );
+            let begun = std::time::Instant::now();
+            let answer = loop {
+                match wire.next() {
+                    Some(acp::Got::Message(answer)) => break answer,
+                    Some(acp::Got::Over) => panic!("{id} ends: {}", wire.last_words()),
+                    None => assert!(begun.elapsed().as_secs() < 60, "{id} says nothing"),
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            };
+            assert!(answer["result"]["protocolVersion"] == 1, "{answer}");
+        }
     }
 
     /// Installed, installed but not signed in, too old to be asked, only its adapter, and not installed.

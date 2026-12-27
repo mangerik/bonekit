@@ -458,7 +458,9 @@ impl Preferences {
 /// The agents that this computer does not have, with how to get them.
 fn missing(c: &mut Column, chat: &Chat) {
     let here = |id: &str| chat.found.agents.iter().any(|a| a.id == id);
-    let missing: Vec<&Maker> = MAKERS.iter().filter(|m| !here(m.id)).collect();
+    let mut missing: Vec<&Maker> = MAKERS.iter().filter(|m| !here(m.id)).collect();
+    // First those that the person takes for installed.
+    missing.sort_by_key(|m| chat.found.only_app(m.id).is_none());
     if missing.is_empty() {
         return;
     }
@@ -467,7 +469,10 @@ fn missing(c: &mut Column, chat: &Chat) {
         false => "Not on this computer",
     });
     for maker in missing {
-        if maker.install.is_empty() {
+        if let Some(help) = chat.found.only_app(maker.id) {
+            c.absent(maker, help);
+            c.command(maker.install);
+        } else if maker.install.is_empty() {
             let about = format!("Not installed. Get it from {}", maker.from);
             let r = c.absent(maker, &about);
             c.copies(r, maker.from);

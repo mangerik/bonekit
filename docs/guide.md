@@ -948,7 +948,11 @@ An agent is a program with an AI that works for you, on your own account with it
 | Claude Code, Codex, opencode, Gemini CLI, Antigravity, GitHub Copilot, Cursor, goose | To be installed, and signed in once in a terminal. No key, no other program, nothing to set up |
 | Any other that speaks the protocol, version 1 | *Choose a program* in the [settings](#settings) or in the list at the name of the agent below the field. Write the line that starts it |
 
-Claude Code, opencode and Codex have been tried. The others are started as the official list of the protocol says. Claude Code and Codex are asked whether you are signed in; if you are not, the line that does it stands there, and goes by itself afterwards. The others say it after your first message. On a Mac the Codex inside the ChatGPT app counts too. With more than one, connect yours in the [settings](#settings), or press the name below the field and choose; the editor remembers it.
+Claude Code, opencode and Codex have been tried. The others are started as the official list of the protocol says. Claude Code, Codex and Antigravity are asked whether you are signed in; if you are not, the line that does it stands there, and goes by itself afterwards. The others say it after your first message. The Codex inside the ChatGPT app counts too, on a Mac and on Windows, with the sign-in of the app. One that you have installed yourself goes first. On Windows the editor also looks where the installers of these agents, npm, pnpm, Volta, fnm, winget, Scoop and Chocolatey put programs, and it notices what you install while it is open. If Windows does not let it start the Codex of the app, the row says so, with the line that installs the command line version.
+
+The Antigravity app alone is not enough: it is another program, which the editor cannot talk to. Its command line version is called `agy`, version 1.5.0 or newer, and the settings show the line that installs it.
+
+With more than one, connect yours in the [settings](#settings), or press the name below the field and choose; the editor remembers it.
 
 | In the panel | |
 |---|---|
