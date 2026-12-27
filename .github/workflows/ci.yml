@@ -14,6 +14,7 @@ on:
       - Cargo.toml
       - clippy.toml
       - characters/**
+      - components/**
       - crates/**
       - godot/characters/**
       - tests/drawings/**

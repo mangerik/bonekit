@@ -88,6 +88,61 @@ Drawing, joints, parts, face, chains and effects are the same as for any other c
 
 In a web page a mascot can answer hover, press, focus and click without a script, see [In a button or a link](#in-a-button-or-a-link). Better still, its file says so itself: [`[on]`](#reactions-in-the-file) names the clips that answer a click, a double click, a long press and coming into view, and [`[follow]`](#follow-the-pointer) lets its eyes, head and body go after the pointer. [`[value.scroll]`](#follow-a-number) moves it on as the page scrolls. What should last, such as listening or being busy, is [a state](#states-that-last) that the page switches: `pip.set('listening', true)`; `bonekit guide ui` has all about them.
 
+## Finished ones to take
+
+**New, and may still change.** Sixteen drawn things for a web page, finished: take one, put its line into your page, and change its colours if you like. They lie in [`components/`](../components/README.md), and the demo page shows them all, each with its line.
+
+| `--from` | What it is |
+|---|---|
+| `egg`, `cat`, `firefly` | Switches: an egg that hatches, a cat that stretches to the other end, a firefly that lights up its jar |
+| `grin` | A checkbox with a face that grins once it is ticked |
+| `caterpillar`, `sunny` | Sliders: a caterpillar that grows towards its leaf, a sun from night to noon |
+| `coffee` | Progress: a glass that coffee is poured into |
+| `laundry`, `pancake` | Loaders: a washing machine, a pancake that is tossed |
+| `send`, `like`, `bell`, `trash`, `menu` | Icons: a plane that flies a loop, a heart that is on or off, a bell with a bird, a bin that eats, a burger that opens |
+| `owl`, `mole` | Buttons with words: an owl that wakes up, a mole that fetches a parcel |
+
+```sh
+bonekit new light --from egg     # a folder of your own, with the drawing, the line and the style sheet
+bonekit build light -o site      # makes site/light.bonekit
+cp light/drawn.css site/
+```
+
+`bonekit.js` and `bonekit.wasm`, the [player](#putting-it-into-a-web-page), have to lie in `site/` as well. They are in `bonekit-web-player.zip` on the [releases page](https://github.com/mangerik/bonekit/releases), from v0.1.0-alpha.7 on. Then this is the whole page:
+
+   ```html
+   <!DOCTYPE html>
+   <meta charset="utf-8">
+   <link rel="stylesheet" href="drawn.css">
+   <script type="module" src="bonekit.js"></script>
+
+   <label class="drawn"><input type="checkbox" role="switch" name="light"><bonekit-view src="light.bonekit" onerror="this.remove()"></bonekit-view> Show tips</label>
+   ```
+
+The last line is the one of the component, and lies in `light/use.html`. Change its words, its `name` and its `id` to yours; the `for` of a slider and of `coffee` has to be the same as the `id`. The other lines stand once in a page, however many components it has.
+
+**Inside is the real thing:** a checkbox, a slider, a `<progress>` or a button, unseen over its drawing. So the keyboard, a form that is sent or reset and a screen reader work as they always do, and your script reads `checked` and `value` and hears `change`. Where the drawing cannot come, the real one is seen instead. A page whose Content-Security-Policy forbids `onerror` in the HTML needs `addEventListener('error', …)` for that.
+
+| | What the page does |
+|---|---|
+| A switch, `grin`, `like` | Nothing. Read `checked`; `checked` in the HTML lets it begin on |
+| A slider | Nothing. A script that sets `value` sends `input` after it |
+| `coffee` | Sets `value` of the `<progress>` |
+| `laundry`, `pancake` | When it has loaded: `view.play('done')`, then after `clip_completed` takes the whole label away |
+| `menu` | Its line switches `aria-expanded` and the state `open`; your script shows the menu |
+| `mole` | `aria-busy="true"` on the button lets it dig until you take it away |
+| Any of them | `disabled` on the control or the button |
+
+**The size** is one line of CSS, `.drawn { --drawn-high: 64px }`, and for a slider `--drawn-wide`. Below 44 px a finger misses it, so the style sheet keeps at least that much around it. They are drawn for up to about twice their size in the page, on a sharp screen.
+
+**Other colours.** Every colour stands once in `<style>` at the top of `drawing.svg`, under the name of what it colours, such as `.shell` or `.yolk`. The outline is `ink` in `character.toml`, and the same colour in `<style>` for the lines inside. Change them, build again, and look: `bonekit look light -o light.png`. Or say it to an agent that can run commands:
+
+> Give the egg switch in `light/` the colours of our page: a mint shell and a dark blue outline. Run `bonekit guide take` first.
+
+Keep the outline dark where the page is light. On a dark page the shapes inside have to be the light ones, or a light outline. The ones here were measured. On white their outline stands out by at least 3 : 1. On `#17181b` it does not, but 45 to 79 percent of each drawing does.
+
+**Another movement or drawing** is a change to the same two files, as [the next section](#a-drawn-switch-a-loader-an-icon) says. The licence of all of them is that of the program, MIT OR Apache-2.0: use, change and sell them; no credit in the page is needed.
+
 ## A drawn switch, a loader, an icon
 
 **New, and may still change.** `kind = "ui"` is for a drawn thing in a web page: a switch, a loader, an icon that acts. It is still until something happens. Nothing breathes, there is no ground and no shadow, and the file is small.

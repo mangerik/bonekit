@@ -14,4 +14,5 @@ target/release/bonekit build "$OUT/made/send" "$OUT/made/volume" -o "$OUT/made" 
 # follows the pointer, and one that goes with numbers.
 node tests/view/states.mjs "$OUT/made" && target/release/bonekit build "$OUT/made/all" "$OUT/made/busy" "$OUT/made/acts" "$OUT/made/again" "$OUT/made/eye" "$OUT/made/dial" -o "$OUT/made" || exit 1
 for one in _mascot:pip _switch:light _loader:loader; do target/release/bonekit build "characters/${one%:*}" -o "$OUT/made/${one#*:}.bonekit" || exit 1; done
-engines check.mjs "$@" && echo "VIEW OK" || { echo "VIEW FAILED"; exit 1; }
+# The finished components, each by its own line of HTML, after the element itself.
+(engines check.mjs "$@") && (engines components.mjs "$@") && echo "VIEW OK" || { echo "VIEW FAILED"; exit 1; }

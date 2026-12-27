@@ -18,7 +18,10 @@ use problem::{Log, Source};
 use toml::de::DeTable;
 
 pub use clips::is_reserved;
-pub use new::{Begin, LOADER, MASCOT, PICTURE, SWITCH, TEMPLATE, make_folder, make_from_picture};
+pub use new::{
+    Begin, FINISHED, Finished, LOADER, MASCOT, PICTURE, SWITCH, TEMPLATE, make_folder,
+    make_from_picture,
+};
 pub use problem::{About, Problem};
 pub use rig::{BY_ITSELF, PartOnBones};
 pub use svg::Count;

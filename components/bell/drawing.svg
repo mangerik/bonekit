@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<!-- A bell with a bird on it that does not expect it to ring. Every top-level <g id> is one part. -->
+<!-- All of its colours. The outline has the colour `ink` of character.toml, which .ink repeats for the lines inside. -->
+<style>
+.ink { stroke: #3B2A4A } .dot { fill: #3B2A4A }
+.gold { stop-color: #FFE07A } .gold-low { stop-color: #F09A2E } .rim { fill: #FFD25E } .clapper { fill: #E4572E } .shine { fill: #FFFFFF }
+.bird { fill: #4FB4D8 } .belly { fill: #FFF1D6 } .wing { fill: #2C86B8 } .beak { fill: #F0702F }
+</style>
+<defs><linearGradient id="gold_g" gradientUnits="userSpaceOnUse" x1="28" y1="0" x2="92" y2="0"><stop offset="0" class="gold"/><stop offset="1" class="gold-low"/></linearGradient></defs>
+<g id="clapper" data-line="5"><circle id="clapper_s" cx="60" cy="105" r="8.5" class="clapper"/></g>
+<g id="bell" data-line="6"><path id="bell_s" fill="url(#gold_g)" d="M60 38 C80 38 87 54 88 70 C89 82 94 88 100 94 C102 98 100 102 95 102 H25 C20 102 18 98 20 94 C26 88 31 82 32 70 C33 54 40 38 60 38Z"/><path d="M31 82 H89" class="ink" stroke-width="4.5"/><path class="shine" d="M42 74 C42 62 44 54 50 48 L55 51 C50 57 48 64 48 74Z"/></g>
+<g id="wing_far" data-line="4"><path id="wing_far_s" class="wing" d="M72 24 C82 16 92 18 96 24 C92 34 80 36 72 32Z"/></g>
+<g id="bird" data-line="5"><path id="bird_s" class="bird" d="M34 24 C40 28 46 26 48 20 C50 8 60 3 69 6 C80 9 83 20 79 29 C75 38 62 40 52 38 C42 37 36 32 34 24Z"/><path class="belly" d="M58 38 C58 28 68 24 80 26 C77 37 68 40 58 38Z"/><path d="M80 14 L92 19 L80 23Z" class="beak ink" stroke-width="3.5" stroke-linejoin="round"/></g>
+<g id="wing" data-line="4"><path id="wing_s" class="wing" d="M62 25 C52 20 44 22 40 28 C44 36 56 36 63 32Z"/></g>
+<g id="eye"><circle cx="72" cy="16" r="3.8" class="dot"/></g>
+<g id="wide"><circle cx="71" cy="16" r="7" class="shine ink" stroke-width="3"/><circle cx="72" cy="16" r="2.6" class="dot"/></g>
+</svg>

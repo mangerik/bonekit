@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<!-- A bin in which somebody lives. Every top-level <g id> is one part. -->
+<!-- All of its colours. The outline has the colour `ink` of character.toml, which .ink repeats for the lines inside. -->
+<style>
+.ink { stroke: #3B2A4A } .dot { fill: #3B2A4A }
+.bin { stop-color: #7FC7B2 } .bin-low { stop-color: #3D8F86 } .lid { fill: #A6E0CA } .groove { stroke: #2C6F6B }
+.inside { fill: #2C2140 } .eye { fill: #FFF8D6 } .paper { fill: #FFFFFF } .crease { stroke: #A79DB5 } .shine { fill: #FFFFFF }
+</style>
+<defs><linearGradient id="bin_g" gradientUnits="userSpaceOnUse" x1="0" y1="44" x2="0" y2="110"><stop offset="0" class="bin"/><stop offset="1" class="bin-low"/></linearGradient></defs>
+<g id="dark" data-line="6"><path id="dark_s" class="inside" d="M30 48 C30 26 44 18 60 18 C76 18 90 26 90 48Z"/></g>
+<g id="eyes"><ellipse cx="49" cy="36" rx="8" ry="9" class="eye"/><ellipse cx="71" cy="36" rx="8" ry="9" class="eye"/></g>
+<g id="pupils"><circle cx="50" cy="38" r="4" class="dot"/><circle cx="70" cy="38" r="4" class="dot"/></g>
+<g id="ball" data-line="4"><path id="ball_s" class="paper" d="M50 -12 L60 -18 L71 -13 L75 -3 L69 7 L58 9 L48 4 L46 -5Z"/><path d="M52 -4 L60 -8 L66 -2 M58 3 L62 0" class="crease" fill="none" stroke-width="3"/></g>
+<g id="bin" data-line="6"><path id="bin_s" fill="url(#bin_g)" d="M27 46 H93 L87 102 C86 108 83 110 78 110 H42 C37 110 34 108 33 102Z"/><path d="M46 60 L49 96 M60 60 V96 M74 60 L71 96" class="groove" stroke-width="5" stroke-linecap="round"/></g>
+<g id="lid" data-line="6"><path d="M49 34 V24 H71 V34" class="ink" fill="none" stroke-width="7" stroke-linejoin="round"/><path id="lid_s" class="lid" d="M26 34 H94 C102 34 102 47 94 47 H26 C18 47 18 34 26 34Z"/></g>
+</svg>

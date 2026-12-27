@@ -41,9 +41,13 @@ Turns a character folder (drawing.svg and character.toml) into one character fil
       --mascot                             a mascot, which stands and plays clips such as a wave, and not one for a game
       --switch                             a drawn switch for a web page, still until something happens
       --loader                             a loader for a web page
+      --from <name>                        a finished one for a web page, with the HTML that puts it there:
+                                           egg, cat, firefly, grin, caterpillar, sunny, coffee, laundry, pancake,
+                                           send, like, bell, trash, menu, owl, mole. bonekit guide take shows them
       --picture <file.png>                 with --mascot: begins as this picture, traced, with no clips yet
   bonekit guide [<topic>]                  how to make a character that is worth looking at, for agents and for people.
-                                           Topics: drawing, data, movement, example, game, mascot, button, ui, picture
+                                           Topics: drawing, data, movement, example, game, mascot, button, take, ui,
+                                           picture
   bonekit look examples -o <picture.png>   five finished characters, to see the finish that is expected
   bonekit mcp [<project folder>]           connects an agent by the Model Context Protocol. bonekit mcp --help says how
   bonekit watch <folder>... [-o <place>]   builds, and builds again whenever a drawing or its data changes
@@ -80,6 +84,17 @@ fn main() -> ExitCode {
                 _ => Begin::Loader,
             };
             new(Path::new(folder), begin)
+        }
+        ["new", folder, "--from", name] | ["new", "--from", name, folder]
+            if are_folders(&[folder, name]) =>
+        {
+            match bonekit_core::Finished::named(name) {
+                Ok(one) => new(Path::new(folder), Begin::Finished(one)),
+                Err(text) => {
+                    eprintln!("error: {text}");
+                    ExitCode::FAILURE
+                }
+            }
         }
         ["new", folder, "--mascot", "--picture", picture]
         | ["new", "--mascot", "--picture", picture, folder]
@@ -406,15 +421,38 @@ fn new(folder: &Path, begin: Begin) -> ExitCode {
         return ExitCode::FAILURE;
     }
     let place = folder.display();
+    if let Begin::Finished(one) = begin {
+        println!("{}", taken(folder, one));
+        return ExitCode::SUCCESS;
+    }
     println!("made {place}: drawing.svg is the character, character.toml its joints and movements");
     let (into, guide) = match begin {
         Begin::Game => ("folder of characters in your Godot project", "guide"),
         Begin::Mascot => ("folder of your web page or Godot project", "guide"),
-        Begin::Switch | Begin::Loader => ("folder of your web page", "guide ui"),
+        _ => ("folder of your web page", "guide ui"),
     };
     println!("next: bonekit build {place} -o <{into}>");
     println!("how a good one is made, for agents and for people: bonekit {guide}");
     ExitCode::SUCCESS
+}
+
+/// What there is to do with a finished component.
+fn taken(folder: &Path, one: &bonekit_core::Finished) -> String {
+    let place = folder.display();
+    let name = folder.file_name().unwrap_or_default().to_string_lossy();
+    format!(
+        "made {place}: {}. Its colours are in <style> at the top of drawing.svg.
+next: bonekit build {place} -o <folder of your web page>, and copy {place}/drawn.css, bonekit.js and bonekit.wasm there.
+In the page, once:
+<link rel=\"stylesheet\" href=\"drawn.css\">
+<script type=\"module\" src=\"bonekit.js\"></script>
+And where it goes, also in {place}/use.html:
+{}
+bonekit.js and bonekit.wasm are in bonekit-web-player.zip on https://github.com/mangerik/bonekit/releases, from v0.1.0-alpha.7 on.
+more about all of this, and how its colours are changed: bonekit guide take",
+        one.what,
+        one.html(&name).trim_end()
+    )
 }
 
 /// A mascot that begins as the picture. Says what was made.

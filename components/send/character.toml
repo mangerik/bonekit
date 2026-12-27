@@ -1,0 +1,40 @@
+# An icon: a paper plane with a scarf, which flies a loop when it is clicked.
+# Its colours are all in <style> at the top of drawing.svg, and `ink` here. Points are [x, y] in drawing.svg, y down.
+
+[character]
+kind = "ui"
+box = [0, 0, 120, 120]
+pixels = 240                 # how large it is shown at most, in pixels of the screen; more makes the file larger
+ink = "#3B2A4A"
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+dots = { at = [44, 86] }
+scarf = { at = [58, 70], on = "near" }
+near = { at = [62, 58] }
+
+[idle]
+"dots.scale" = [0.001, 0.001]
+"near.pos" = [-2, 4]
+
+[state.hover]
+length = 0.8
+near = { base = -6, sin = [[3, 1]] }
+"near.pos" = { base = [2, -1], sin = [[[0, 2], 1, 0.2]] }
+scarf = { base = 4, sin = [[14, 1, 0.3]] }
+
+[state.press]
+fade = 0.08
+near = 10
+"near.pos" = [-8, 8]
+"near.scale" = [0.92, 0.92]
+
+# A loop, and back into place. The scarf comes after.
+[clip.click]
+length = 1.2
+fade_in = 0.05
+near = [[0.0, 10], [0.14, 14, 0.5], [0.3, -30, 1.0], [0.8, -330, 1.0], [1.0, -366, 0.6], [1.2, -360, -1.8]]
+"near.pos" = [[0.0, [-8, 8]], [0.14, [-12, 12], 0.5], [0.3, [20, -8]], [0.42, [30, -34]], [0.54, [6, -50]], [0.66, [-24, -34]], [0.78, [-18, 0]], [0.98, [4, 2], 0.6], [1.2, [-2, 4], -1.8]]
+"near.scale" = [[0.0, [0.92, 0.92]], [0.3, [1, 1]], [0.55, [0.74, 0.74]], [0.9, [1.04, 1.04]], [1.2, [1, 1], -1.8]]
+scarf = [[0.0, 0], [0.14, -18], [0.4, 34, 0.6], [0.75, 24], [1.0, -20, -1.8], [1.2, 0, -1.8]]
+"dots.scale" = [[0.0, [0.001, 0.001]], [0.16, [0.001, 0.001]], [0.34, [1, 1], 0.5], [0.6, [1, 1]], [0.8, [0.001, 0.001], 2.0]]

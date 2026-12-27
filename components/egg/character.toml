@@ -1,0 +1,56 @@
+# A switch: an egg that rolls over and hatches. Its colours are all in <style> at the top of drawing.svg, and `ink` here.
+# Points are [x, y] in drawing.svg, y down. An angle above 0 turns clockwise as you look at the picture.
+
+[character]
+kind = "ui"
+box = [0, 0, 240, 128]
+pixels = 280                 # how large it is shown at most, in pixels of the screen; more makes the file larger
+ink = "#3B2A4A"
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+track = {}
+lit = { at = [120, 64] }
+chick = { at = [64, 100], on = "egg" }
+low = { on = "egg" }
+hat = { at = [64, 50], on = "egg" }
+whole = { on = "egg" }
+
+# Not parts of the drawing: what rolls, and what stands on its lower end.
+[bones]
+roll = ["root", [64, 64]]
+egg = ["roll", [64, 108]]
+
+[idle]
+"lit.scale" = [0.001, 0.001]
+
+[rest]
+"chick.show" = 0
+"low.show" = 0
+"hat.show" = 0
+
+# On: it rolls once round to the right and hatches there. Switched off, all of it goes back in `fade` seconds.
+[state.on]
+length = 0.8
+loop = false
+fade = 0.24
+"roll.pos" = [[0.0, [0, 0]], [0.4, [112, 0], 0.7], [0.8, [112, 0]]]
+roll = [[0.0, 0], [0.4, 360, 0.7], [0.8, 360]]
+"lit.scale" = [[0.0, [0.001, 0.001]], [0.36, [1, 1], 0.7], [0.8, [1, 1]]]
+"whole.show" = [[0.0, 1], [0.42, 1], [0.43, 0]]
+"chick.show" = [[0.0, 0], [0.42, 0], [0.43, 1]]
+"low.show" = [[0.0, 0], [0.42, 0], [0.43, 1]]
+"hat.show" = [[0.0, 0], [0.42, 0], [0.43, 1]]
+"chick.pos" = [[0.0, [0, 4]], [0.42, [0, 4]], [0.56, [0, -24], 0.5], [0.72, [0, -17], -1.8], [0.8, [0, -18]]]
+"chick.scale" = [[0.0, [1, 1]], [0.42, [1.04, 0.86]], [0.55, [0.94, 1.1], 0.5], [0.72, [1.03, 0.97], -1.8], [0.8, [1, 1]]]
+"hat.pos" = [[0.0, [0, 0]], [0.42, [0, 0]], [0.56, [6, -38], 0.5], [0.72, [5, -25], -1.8], [0.8, [5, -26]]]
+hat = [[0.0, 0], [0.42, 0], [0.57, 26, 0.5], [0.72, 9, -1.8], [0.8, 11]]
+
+# Something is in there.
+[state.hover]
+length = 0.9
+egg = { sin = [[4, 1]] }
+
+[state.press]
+fade = 0.08
+"egg.scale" = [1.1, 0.88]

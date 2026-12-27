@@ -1,0 +1,46 @@
+# An icon: a bin in which somebody lives, who looks out and eats what is thrown away.
+# Its colours are all in <style> at the top of drawing.svg, and `ink` here. Points are [x, y] in drawing.svg, y down.
+
+[character]
+kind = "ui"
+box = [0, 0, 120, 120]
+pixels = 240                 # how large it is shown at most, in pixels of the screen; more makes the file larger
+ink = "#3B2A4A"
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+dark = { at = [60, 56], on = "bin" }
+eyes = { at = [60, 40], on = "dark" }
+pupils = { at = [60, 38], on = "dark" }
+ball = { at = [60, -4] }
+bin = { at = [60, 112] }
+lid = { at = [60, 46], on = "bin" }
+
+[idle]
+"dark.scale" = [1, 0.001]
+"ball.scale" = [0.001, 0.001]
+"ball.pos" = [0, 60]
+
+# The lid goes up, and two eyes look out.
+[state.hover]
+fade = 0.2
+"dark.scale" = [1, 1]
+"lid.pos" = [0, -26]
+lid = -9
+
+[state.press]
+fade = 0.08
+"bin.scale" = [1.08, 0.88]
+
+# Paper falls in, it chews, and shuts its lid.
+[clip.click]
+length = 1.5
+fade_in = 0.05
+"lid.pos" = [[0.0, [0, 0]], [0.16, [20, -36], 0.5], [0.42, [20, -34]], [0.52, [0, 1], 1.6], [0.66, [0, -7], -1.8], [0.78, [0, 0], -1.8], [0.9, [0, -6], -1.8], [1.02, [0, 0], -1.8], [1.5, [0, 0]]]
+lid = [[0.0, 0], [0.16, 38, 0.5], [0.42, 36], [0.52, 0, 1.6], [0.66, -5], [0.78, 0], [0.9, 5], [1.02, 0]]
+"dark.scale" = [[0.0, [1, 0.3]], [0.16, [1, 0.7], 0.5], [0.42, [1, 0.6]], [0.52, [1, 0.001]]]
+"pupils.pos" = [[0.0, [0, 0]], [0.16, [0, -4]], [0.42, [0, -3]]]
+"ball.scale" = [[0.0, [0.001, 0.001]], [0.06, [1, 1], 0.5], [0.4, [0.8, 0.8]], [0.46, [0.001, 0.001]]]
+"ball.pos" = [[0.0, [-34, -16]], [0.18, [-12, -22], 0.6], [0.44, [2, 56], 1.8]]
+ball = [[0.0, 0], [0.44, 260, 1.0]]
+"bin.scale" = [[0.0, [1.08, 0.88]], [0.16, [0.96, 1.05], 0.5], [0.44, [1, 1]], [0.54, [1.1, 0.88], 0.5], [0.66, [0.96, 1.05], -1.8], [0.78, [1.07, 0.93], -1.8], [0.9, [0.97, 1.04], -1.8], [1.02, [1.04, 0.96], -1.8], [1.2, [1, 1], -1.8]]

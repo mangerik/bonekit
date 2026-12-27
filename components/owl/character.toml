@@ -1,0 +1,81 @@
+# For a button: an owl that sleeps in its nest, wakes up when somebody comes, and hops when it is clicked.
+# Its colours are all in <style> at the top of drawing.svg, and `ink` here. Points are [x, y] in drawing.svg, y down.
+
+[character]
+kind = "ui"
+box = [10, 16, 140, 140]
+pixels = 155                 # how large it is shown at most, in pixels of the screen; more makes the file larger
+ink = "#3B2A4A"
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+hollow = {}
+body = { at = [80, 125] }
+ear_l = { at = [54, 56], art = "ear", on = "head" }
+ear_r = { at = [106, 56], art = "ear", shift = [52, 0], on = "head" }
+head = { at = [80, 98], on = "body" }
+eyes = { on = "head" }
+pupils = { at = [80, 72], on = "head" }
+lids = { at = [80, 55], on = "head" }
+lashes = { at = [80, 78], on = "head" }
+beak = { at = [80, 80], on = "head" }
+nest = {}
+leaf = {}
+sparks = { at = [80, 60] }
+
+# Asleep.
+[idle]
+"ear_r.scale" = [-1, 1]
+"body.pos" = [0, 24]
+head = 6
+ear_l = -22
+ear_r = 22
+"sparks.scale" = [0.001, 0.001]
+
+[state.focus]
+fade = 0.22
+"body.pos" = [0, 0]
+head = -8
+ear_l = 4
+ear_r = -4
+"lids.scale" = [1, 0.2]
+"lids.show" = 0
+"lashes.show" = 0
+
+[state.hover]
+fade = 0.22
+"body.pos" = [0, 0]
+head = -8
+ear_l = 4
+ear_r = -4
+"lids.scale" = [1, 0.2]
+"lids.show" = 0
+"lashes.show" = 0
+
+[state.press]
+fade = 0.08
+"body.pos" = [0, 14]
+"body.scale" = [1.08, 0.9]
+ear_l = -26
+ear_r = 26
+
+[state.disabled]
+"body.pos" = [0, 26]
+"body.scale" = [1, 0.85]
+
+[clip.click]
+length = 1.1
+fade_in = 0.05
+"body.pos" = [[0.0, [0, 14]], [0.22, [0, -11], 0.5], [0.46, [0, 0], -1.8], [0.64, [0, -8], -1.8], [0.9, [0, 0], -1.8]]
+"body.scale" = [[0.0, [1.08, 0.9]], [0.16, [0.94, 1.08], 0.5], [0.46, [1.03, 0.97], -1.8], [0.9, [1, 1], -1.8]]
+head = [[0.0, 0], [0.2, 6, 0.5], [0.5, -6, -1.8], [0.9, 0, -1.8]]
+ear_l = [[0.0, -26], [0.2, 14, 0.5], [0.46, -16, -1.8], [0.8, 0, -1.8]]
+ear_r = [[0.0, 26], [0.2, -14, 0.5], [0.46, 16, -1.8], [0.8, 0, -1.8]]
+"lashes.scale" = [1, -1]
+"lids.scale" = [1, 1]
+"lids.show" = [[0.0, 0], [0.12, 1], [0.86, 1], [0.87, 0]]
+"lashes.show" = [[0.0, 0], [0.12, 1], [0.86, 1], [0.87, 0]]
+"sparks.scale" = [[0.0, [0.001, 0.001]], [0.12, [0.4, 0.4]], [0.34, [1.1, 1.1], 0.5], [0.7, [1, 1]], [0.9, [0.001, 0.001], 2.0]]
+
+[follow]
+"pupils.pos" = { most = [4, 3], delay = 0.1 }

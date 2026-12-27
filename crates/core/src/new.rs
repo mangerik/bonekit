@@ -50,13 +50,77 @@ pub const LOADER: [(&str, &str); 2] = [
     ),
 ];
 
+/// A finished component of `components/`, for `bonekit new --from`.
+pub struct Finished {
+    pub name: &'static str,
+    /// What it is, in a few words.
+    pub what: &'static str,
+    files: [(&'static str, &'static str); 2],
+    /// The HTML that puts it into a page.
+    line: &'static str,
+}
+
+macro_rules! finished {
+    ($($name:literal: $what:literal,)*) => {
+        /// All of them, in the order of the page that shows them.
+        pub const FINISHED: &[Finished] = &[$(Finished {
+            name: $name,
+            what: $what,
+            files: [
+                ("drawing.svg", include_str!(concat!("../../../components/", $name, "/drawing.svg"))),
+                ("character.toml", include_str!(concat!("../../../components/", $name, "/character.toml"))),
+            ],
+            line: include_str!(concat!("../../../components/", $name, "/use.html")),
+        }),*];
+    };
+}
+finished! {
+    "egg": "a switch, an egg that hatches",
+    "cat": "a switch, a cat that sleeps and stretches",
+    "firefly": "a switch, a firefly in a jar that lights up",
+    "grin": "a checkbox with a face that grins",
+    "caterpillar": "a slider, a caterpillar that grows",
+    "sunny": "a slider, a sun from night to noon",
+    "coffee": "progress, a glass that coffee is poured into",
+    "laundry": "a loader, a washing machine",
+    "pancake": "a loader, a pancake that is tossed",
+    "send": "an icon, a paper plane",
+    "like": "an icon that is on or off, a heart with wings",
+    "bell": "an icon, a bell with a bird",
+    "trash": "an icon, a bin that eats",
+    "menu": "an icon, a burger that opens",
+    "owl": "a button with an owl that wakes up",
+    "mole": "a button with a mole that fetches something",
+}
+
+/// The style sheet that all of them share.
+const DRAWN: &str = include_str!("../../../components/drawn.css");
+
+impl Finished {
+    /// The one with this name, or what there is.
+    pub fn named(name: &str) -> Result<&'static Finished, String> {
+        let one = FINISHED.iter().find(|f| f.name == name);
+        one.ok_or_else(|| {
+            let names: Vec<_> = FINISHED.iter().map(|f| f.name).collect();
+            format!("there is no \"{name}\". There are {}", names.join(", "))
+        })
+    }
+
+    /// Its HTML for a file called `<name>.bonekit`.
+    pub fn html(&self, name: &str) -> String {
+        let own = |name: &str| format!("src=\"{name}.bonekit\"");
+        self.line.replace(&own(self.name), &own(name))
+    }
+}
+
 /// What a new folder begins with.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy)]
 pub enum Begin {
     Game,
     Mascot,
     Switch,
     Loader,
+    Finished(&'static Finished),
 }
 
 /// Goes into every new folder, because agents read a file of this name by themselves. It holds no knowledge, which would
@@ -74,6 +138,10 @@ This one is a mascot: it stands and plays clips, and has no movements of a game.
 
 const UI_POINTER: &str = "\
 This one is a drawn thing for a web page, `kind = \"ui\"`: it is still until a clip plays, and has no ground, no shadow and no bones to write. `bonekit guide ui` says how it is made, so skip what the guide says about a body, a face and a walk.
+";
+
+const FINISHED_POINTER: &str = "\
+This one is finished. `use.html` is the line that puts it into a page and `drawn.css` the style sheet for it, as `bonekit guide take` says. For other colours change only the ones in `<style>` at the top of `drawing.svg`, and `ink` in `character.toml` together with the same colour there. Then `bonekit build` it again.
 ";
 
 const PICTURE_POINTER: &str = "\
@@ -136,14 +204,25 @@ figure = {{ bone = \"body\" }}
 pub fn make_folder(folder: &Path, begin: Begin) -> Result<(), String> {
     check_name(folder)?;
     let (files, more) = match begin {
-        Begin::Game => (TEMPLATE, ""),
-        Begin::Mascot => (MASCOT, MASCOT_POINTER),
-        Begin::Switch => (SWITCH, UI_POINTER),
-        Begin::Loader => (LOADER, UI_POINTER),
+        Begin::Finished(one) => (one.files, [UI_POINTER, FINISHED_POINTER].concat()),
+        Begin::Game => (TEMPLATE, String::new()),
+        Begin::Mascot => (MASCOT, MASCOT_POINTER.into()),
+        Begin::Switch => (SWITCH, UI_POINTER.into()),
+        Begin::Loader => (LOADER, UI_POINTER.into()),
     };
-    let pointer = [POINTER, more].concat();
+    let pointer = [POINTER, &more].concat();
     let files = files.into_iter().chain([("AGENTS.md", &pointer[..])]);
-    let files: Vec<_> = files.map(|(name, text)| (name, text.as_bytes())).collect();
+    let mut files: Vec<_> = files.map(|(name, text)| (name, text.as_bytes())).collect();
+    let html = match begin {
+        Begin::Finished(one) => one.html(&folder.file_name().unwrap_or_default().to_string_lossy()),
+        _ => String::new(),
+    };
+    if !html.is_empty() {
+        files.extend([
+            ("use.html", html.as_bytes()),
+            ("drawn.css", DRAWN.as_bytes()),
+        ]);
+    }
     write(folder, &files).map_err(|e| format!("{}: cannot be made: {e}", folder.display()))
 }
 

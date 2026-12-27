@@ -1,0 +1,59 @@
+# A slider: a caterpillar that grows on its way to a leaf, and takes a bite when it is there.
+# Its colours are all in <style> at the top of drawing.svg, and `ink` here. Points are [x, y] in drawing.svg, y down.
+
+[character]
+kind = "ui"
+box = [0, 0, 320, 64]
+pixels = 320                 # how large it is shown at most, in pixels of the screen; more makes the file larger
+ink = "#3B2A4A"
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+twig = {}
+leaf = { at = [306, 50] }
+bitten = { at = [306, 50] }
+b6 = { at = [26, 52], art = "s2", shift = [-38, 0] }
+b5 = { at = [26, 52], art = "s1", shift = [-8, 0] }
+b4 = { at = [26, 52], art = "s2", shift = [-38, 0] }
+b3 = { at = [26, 52], art = "s1", shift = [-8, 0] }
+b2 = { at = [26, 52], art = "s2", shift = [-38, 0] }
+b1 = { at = [26, 52], art = "s1", shift = [-8, 0] }
+head = { at = [26, 50] }
+eyes = { at = [30, 32], on = "head" }
+smile = { on = "head" }
+open = { at = [31, 44], on = "head" }
+
+[rest]
+"bitten.show" = 0
+"open.show" = 0
+
+# From 0 at the left to 1 at the right. The 1.0 behind a key lets it go as evenly as the number.
+[clip.crawl]
+length = 1
+"head.pos" = [[0, [0, 0]], [1, [268, 0], 1.0]]
+head = [[0, 0], [0.86, 0], [0.93, -10, 1.0], [1, 9, 1.0]]
+# Each ring waits behind the head until the one before it has made room.
+"b6.pos" = [[0, [0, 0]], [0.940, [0, 0], 1.0], [1, [16, 0], 1.0]]
+"b5.pos" = [[0, [0, 0]], [0.784, [0, 0], 1.0], [1, [58, 0], 1.0]]
+"b4.pos" = [[0, [0, 0]], [0.627, [0, 0], 1.0], [1, [100, 0], 1.0]]
+"b3.pos" = [[0, [0, 0]], [0.470, [0, 0], 1.0], [1, [142, 0], 1.0]]
+"b2.pos" = [[0, [0, 0]], [0.313, [0, 0], 1.0], [1, [184, 0], 1.0]]
+"b1.pos" = [[0, [0, 0]], [0.157, [0, 0], 1.0], [1, [226, 0], 1.0]]
+"smile.show" = [[0, 1], [0.88, 1], [0.881, 0]]
+"open.show" = [[0, 0], [0.88, 0], [0.881, 1]]
+"open.scale" = [[0, [0.5, 0.5]], [0.88, [0.5, 0.5]], [0.95, [1.3, 1.3], 1.0], [1, [0.9, 0.7], 1.0]]
+"leaf.show" = [[0, 1], [0.97, 1], [0.971, 0]]
+"bitten.show" = [[0, 0], [0.97, 0], [0.971, 1]]
+
+[value.position]
+clip = "crawl"
+
+[state.hover]
+"eyes.scale" = [1.15, 1.2]
+
+[state.focus]
+"eyes.scale" = [1.15, 1.2]
+
+[state.press]
+fade = 0.1
+"head.scale" = [1.1, 1.1]

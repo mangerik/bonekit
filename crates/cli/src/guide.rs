@@ -13,7 +13,7 @@ is expected, not what to draw. By mangerik, CC BY 4.0.
 ";
 
 /// Each topic with the heading in docs/guide.md it begins with, and the one it ends before.
-const TOPICS: [(&str, &str, &str); 8] = [
+const TOPICS: [(&str, &str, &str); 9] = [
     (
         "drawing",
         "## Rules for drawing.svg",
@@ -27,9 +27,10 @@ const TOPICS: [(&str, &str, &str); 8] = [
         "### In a button or a link",
     ),
     ("button", "### In a button or a link", "## Checking"),
+    ("mascot", "## A mascot", "## Finished ones to take"),
     (
-        "mascot",
-        "## A mascot",
+        "take",
+        "## Finished ones to take",
         "## A drawn switch, a loader, an icon",
     ),
     (
@@ -40,8 +41,7 @@ const TOPICS: [(&str, &str, &str); 8] = [
     ("picture", "## After a picture", "## The program"),
 ];
 
-pub const NO_SUCH_TOPIC: &str =
-    "guide knows the topics drawing, data, movement, example, game, mascot, button, ui and picture";
+pub const NO_SUCH_TOPIC: &str = "guide knows the topics drawing, data, movement, example, game, mascot, button, take, ui and picture";
 
 pub fn topics() -> impl Iterator<Item = &'static str> {
     TOPICS.iter().map(|t| t.0).chain(["example"])
@@ -165,6 +165,16 @@ mod tests {
                     "[clip.hover]",
                     "id=\"plane\"",
                     "When CSS is the better choice",
+                ],
+            ),
+            (
+                "take",
+                &[
+                    "bonekit new light --from egg",
+                    "drawn.css",
+                    "bonekit.wasm",
+                    "aria-busy",
+                    "MIT OR Apache-2.0",
                 ],
             ),
             (

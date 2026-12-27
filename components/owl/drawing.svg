@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+<!-- An owl in its nest, awake. Every top-level <g id> is one part. -->
+<!-- All of its colours. The outline has the colour `ink` of character.toml, which .ink repeats for the lines inside. -->
+<style>
+.ink { stroke: #3B2A4A } .dot { fill: #3B2A4A }
+.night { fill: #2E7580 } .star { fill: #FFE9A8 }
+.feather { stop-color: #E09A52 } .feather-low { stop-color: #A35A34 } .wing { fill: #8A4A34 } .tuft { fill: #D58C48 } .ear { fill: #F4BE8E } .down { fill: #FFE9C6 }
+.iris { fill: #FFC53D } .beak { fill: #F0802F } .shine { fill: #FFFFFF }
+.straw { fill: #D9A75E } .straw-dark { stroke: #8F5A33 } .leaf { fill: #8CCB5E } .spark { fill: #F2A13C }
+</style>
+<defs><linearGradient id="owl_g" gradientUnits="userSpaceOnUse" x1="0" y1="36" x2="0" y2="110"><stop offset="0" class="feather"/><stop offset="1" class="feather-low"/></linearGradient></defs>
+<g id="hollow"><path class="dot" d="M14.6 106.5 A68.5 68.5 0 1 1 145.4 106.5Z"/><path class="night" d="M19 110 L20 105 A63 63 0 1 1 140 105 L141 110Z"/><path class="star" d="M50 42 l4 -4 l4 4 l-4 4Z M111 42 l4 -4 l4 4 l-4 4Z"/></g>
+<g id="body"><path class="dot" d="M44 122 C41 90 54 72 80 72 C106 72 119 90 116 122Z"/><path class="wing" d="M50 122 C48 93 58 78 80 78 C102 78 112 93 110 122Z"/><path class="down" d="M60 122 C59 99 68 90 80 90 C92 90 101 99 100 122Z"/></g>
+<g id="ear"><path class="dot" d="M44 66 C36 48 34 30 40 16 C54 20 67 32 76 46Z"/><path class="tuft" d="M48 62 C42 48 40 34 43 23 C54 28 63 37 70 47Z"/><path class="ear" d="M52 54 C48 45 47 38 48 32 C54 36 59 41 63 47Z"/></g>
+<g id="head"><path class="dot" d="M80 37.3 C109.8 35.1 126.8 52.5 126.8 72.1 C126.8 93.8 105.5 104.7 80 104.7 C54.5 104.7 33.2 93.8 33.2 72.1 C33.2 52.5 50.2 35.1 80 37.3Z"/><path fill="url(#owl_g)" d="M80 42.7 C106.2 40.9 121.2 55.5 121.2 71.9 C121.2 90.2 102.5 99.3 80 99.3 C57.5 99.3 38.8 90.2 38.8 71.9 C38.8 55.5 53.8 40.9 80 42.7Z"/></g>
+<g id="eyes"><path class="dot" d="M80 60 C86 52 118 50 118 73 C118 94 90 96 80 84 C70 96 42 94 42 73 C42 50 74 52 80 60Z"/><circle cx="62" cy="73" r="15.5" class="iris"/><circle cx="98" cy="73" r="15.5" class="iris"/></g>
+<g id="pupils"><circle cx="63" cy="73" r="9.5" class="dot"/><circle cx="97" cy="73" r="9.5" class="dot"/><path class="shine" d="M62 68 l4 -3.5 l4 3.5 l-4 3.5Z M96 68 l4 -3.5 l4 3.5 l-4 3.5Z"/></g>
+<g id="lids"><circle cx="62" cy="73" r="16" class="ear"/><circle cx="98" cy="73" r="16" class="ear"/></g>
+<g id="lashes"><path class="dot" d="M49 76 Q62 92 75 76 L72 73 Q62 84 52 73Z M85 76 Q98 92 111 76 L108 73 Q98 84 88 73Z"/></g>
+<g id="beak"><path class="beak ink" stroke-width="4" stroke-linejoin="round" d="M71 78 Q80 74 89 78 L80 94Z"/></g>
+<g id="nest"><path class="dot" d="M11.2 101.5 C38.3 110.3 121.7 110.3 148.8 101.5 C148.8 130.3 117.5 154.8 80 154.8 C42.5 154.8 11.2 130.3 11.2 101.5Z"/><path class="straw" d="M16.8 106.5 C41.7 113.7 118.3 113.7 143.2 106.5 C143.2 129.7 114.5 149.2 80 149.2 C45.5 149.2 16.8 129.7 16.8 106.5Z"/><path d="M30 119 L62 124 M74 119 L108 121 M54 135 L90 138" class="straw-dark" stroke-width="4"/></g>
+<g id="leaf"><path class="dot" d="M127 121 C113 104 119 86 139 78 C151 96 147 114 127 121Z"/><path class="leaf" d="M129 116 C120 104 124 92 137 84 C146 97 143 110 129 116Z"/></g>
+<g id="sparks" class="spark"><path d="M20 14 l4 11 l11 4 l-11 4 l-4 11 l-4 -11 l-11 -4 l11 -4Z M140 8 l4 11 l11 4 l-11 4 l-4 11 l-4 -11 l-11 -4 l11 -4Z"/></g>
+</svg>

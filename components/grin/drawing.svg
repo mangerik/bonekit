@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<!-- A checkbox that grins with its tick. Drawn with both faces, one over the other. Every top-level <g id> is one part. -->
+<!-- All of its colours. The outline has the colour `ink` of character.toml, which .ink repeats for the lines inside. -->
+<style>
+.ink { stroke: #3B2A4A } .dot { fill: #3B2A4A }
+.box { stop-color: #FFFFFF } .box-low { stop-color: #EADFF0 }
+.done { stop-color: #37A169 } .done-low { stop-color: #1F7D5C }
+.tick { stroke: #FFF8EA } .eye { fill: #FFF8EA } .cheek { fill: #F9A3B0 } .blush { fill: #F2607D }
+</style>
+<defs>
+<linearGradient id="box_g" gradientUnits="userSpaceOnUse" x1="0" y1="12" x2="0" y2="108"><stop offset="0" class="box"/><stop offset="1" class="box-low"/></linearGradient>
+<linearGradient id="done_g" gradientUnits="userSpaceOnUse" x1="0" y1="12" x2="0" y2="108"><stop offset="0" class="done"/><stop offset="1" class="done-low"/></linearGradient>
+</defs>
+<g id="box" data-line="8"><path id="box_s" fill="url(#box_g)" d="M38 12 H82 C100 12 108 20 108 38 V82 C108 100 100 108 82 108 H38 C20 108 12 100 12 82 V38 C12 20 20 12 38 12Z"/></g>
+<g id="done"><path fill="url(#done_g)" d="M38 12 H82 C100 12 108 20 108 38 V82 C108 100 100 108 82 108 H38 C20 108 12 100 12 82 V38 C12 20 20 12 38 12Z"/></g>
+<g id="cheeks"><ellipse cx="27" cy="68" rx="7" ry="5" class="cheek"/><ellipse cx="93" cy="68" rx="7" ry="5" class="cheek"/></g>
+<g id="eyes"><ellipse cx="42" cy="54" rx="6.5" ry="8.5" class="dot"/><ellipse cx="78" cy="54" rx="6.5" ry="8.5" class="dot"/></g>
+<g id="mouth"><path d="M52 76 H68" fill="none" class="ink" stroke-width="6" stroke-linecap="round"/></g>
+<g id="glad" fill="none" class="tick" stroke-width="7" stroke-linecap="round"><path d="M27 42 Q35 31 43 42 M63 34 Q71 23 79 34"/></g>
+<g id="short"><path d="M32 68 L52 88" fill="none" class="tick" stroke-width="14" stroke-linecap="round"/></g>
+<g id="long"><path d="M52 88 L94 48" fill="none" class="tick" stroke-width="14" stroke-linecap="round"/></g>
+</svg>

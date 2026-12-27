@@ -1,0 +1,46 @@
+# Progress: coffee that is poured into a glass, and a heart when it is full.
+# Its colours are all in <style> at the top of drawing.svg, and `ink` here. Points are [x, y] in drawing.svg, y down.
+
+[character]
+kind = "ui"
+box = [-6, -14, 250, 250]
+pixels = 320                 # how large it is shown at most, in pixels of the screen; more makes the file larger
+ink = "#3B2A4A"
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+steam_a = { at = [69, 74] }
+steam_b = { at = [145, 70] }
+saucer = {}
+handle = {}
+glass = {}
+stream = { at = [105, 34] }
+coffee = { at = [105, 154] }
+foam = { at = [105, 100] }
+cup = {}
+base = {}
+beans = { at = [192, 200] }
+pot = { at = [140, 24] }
+heart = { at = [105, 74] }
+
+[rest]
+"stream.show" = 0
+
+# From 0, empty, to 1, full. The 1.0 behind a key lets it go as evenly as the number.
+[clip.pour]
+length = 1
+"coffee.scale" = [[0, [1, 0.001]], [0.94, [1, 1], 1.0], [1, [1, 1]]]
+"foam.pos" = [[0, [0, 58]], [0.94, [0, 0], 1.0], [1, [0, 0]]]
+"foam.scale" = [[0, [1, 0.001]], [0.5, [1, 0.001], 1.0], [0.96, [1, 1.1], 1.0], [1, [1, 1]]]
+"stream.show" = [[0, 0], [0.005, 0], [0.006, 1], [0.94, 1], [0.941, 0]]
+"stream.scale" = [[0, [1, 1]], [0.9, [1, 0.5], 1.0], [0.94, [0.2, 0.48], 1.0], [1, [0.2, 0.48]]]
+"steam_a.scale" = [[0, [0.001, 0.001]], [0.95, [0.001, 0.001]], [1, [1, 1], 1.0]]
+"steam_b.scale" = [[0, [0.001, 0.001]], [0.95, [0.001, 0.001]], [1, [1, 1], 1.0]]
+pot = [[0, 24], [0.04, 0, 1.0], [0.93, 0], [0.97, 30, 1.0]]
+"pot.pos" = [[0, [10, -4]], [0.04, [0, 0], 1.0], [0.93, [0, 0]], [0.97, [90, -60], 1.0]]
+"pot.scale" = [[0, [1, 1]], [0.95, [1, 1]], [0.98, [0.001, 0.001], 1.0]]
+"heart.scale" = [[0, [0.001, 0.001]], [0.94, [0.001, 0.001]], [0.98, [1.15, 1.15], 1.0], [1, [1, 1], 1.0]]
+
+[value.filled]
+clip = "pour"
+ease = 0.3

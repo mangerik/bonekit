@@ -1,0 +1,52 @@
+# A switch: a cat that sleeps, and stretches to the other end. Its colours are all in <style> at the top of drawing.svg, and `ink` here.
+# Points are [x, y] in drawing.svg, y down. An angle above 0 turns clockwise as you look at the picture.
+
+[character]
+kind = "ui"
+box = [0, 0, 240, 128]
+pixels = 250                 # how large it is shown at most, in pixels of the screen; more makes the file larger
+ink = "#3B2A4A"
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+track = {}
+lit = { at = [120, 64] }
+tail = { at = [44, 92] }
+paws = { at = [60, 100] }
+body = { at = [40, 110] }
+hip = { at = [50, 112] }
+head = { at = [82, 92] }
+asleep = { on = "head" }
+awake = { at = [82, 67], on = "head" }
+
+[idle]
+"lit.scale" = [0.001, 0.001]
+head = -7
+"head.pos" = [0, 8]
+tail = 62
+"paws.pos" = [-14, 0]
+"hip.pos" = [3, 0]
+
+[rest]
+"awake.show" = 0
+
+# On: the head goes first, the body grows long behind it, and the tail stands up.
+[state.on]
+length = 0.7
+loop = false
+fade = 0.24
+"head.pos" = [[0.0, [0, 8]], [0.08, [-6, 10]], [0.4, [108, -4], 0.6], [0.55, [98, 0], -1.8], [0.7, [100, 0]]]
+head = [[0.0, -7], [0.3, 9, 0.6], [0.5, -3, -1.8], [0.7, 0]]
+"body.scale" = [[0.0, [1, 1]], [0.08, [0.92, 1.04]], [0.4, [2.38, 0.86], 0.6], [0.55, [2.24, 0.96], -1.8], [0.7, [2.26, 0.94]]]
+"paws.pos" = [[0.0, [-14, 0]], [0.12, [-14, 0]], [0.44, [122, 0], 0.6], [0.6, [111, 0], -1.8], [0.7, [112, 0]]]
+tail = [[0.0, 62], [0.3, 62], [0.5, -14, 0.5], [0.6, 8, -1.8], [0.7, 0]]
+"lit.scale" = [[0.0, [0.001, 0.001]], [0.4, [1, 1], 0.7], [0.7, [1, 1]]]
+"asleep.show" = [[0.0, 1], [0.2, 1], [0.21, 0]]
+"awake.show" = [[0.0, 0], [0.2, 0], [0.21, 1]]
+
+[state.hover]
+"hip.scale" = [1.05, 1.07]
+
+[state.press]
+fade = 0.08
+"head.scale" = [1.08, 0.88]

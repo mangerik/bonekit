@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 128" width="240" height="128">
+<!-- An egg that rolls over and hatches. Drawn while it is off, at the left. Every top-level <g id> is one part. -->
+<!-- All of its colours. The outline has the colour `ink` of character.toml, which .ink repeats for the lines inside. -->
+<style>
+.ink { stroke: #3B2A4A } .dot { fill: #3B2A4A }
+.off-top { stop-color: #8E83A6 } .off-low { stop-color: #B7ADC9 }
+.on-top { stop-color: #3E9A63 } .on-low { stop-color: #8ED16A }
+.shell { stop-color: #FFF8EA } .shell-low { stop-color: #F1CFA2 }
+.speckle { fill: #E2A873 }
+.chick { stop-color: #FFE27A } .chick-low { stop-color: #FFB937 }
+.beak { fill: #F0702F } .cheek { fill: #FF9A6B } .shine { fill: #FFFFFF }
+</style>
+<defs>
+<linearGradient id="off_g" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="120"><stop offset="0" class="off-top"/><stop offset="1" class="off-low"/></linearGradient>
+<linearGradient id="on_g" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="120"><stop offset="0" class="on-top"/><stop offset="1" class="on-low"/></linearGradient>
+<linearGradient id="shell_g" gradientUnits="userSpaceOnUse" x1="50" y1="24" x2="80" y2="108"><stop offset=".25" class="shell"/><stop offset="1" class="shell-low"/></linearGradient>
+<linearGradient id="chick_g" gradientUnits="userSpaceOnUse" x1="0" y1="34" x2="0" y2="96"><stop offset="0" class="chick"/><stop offset="1" class="chick-low"/></linearGradient>
+</defs>
+<g id="track" data-line="7"><rect id="track_s" x="10" y="10" width="220" height="108" rx="54" fill="url(#off_g)"/></g>
+<g id="lit"><rect x="10" y="10" width="220" height="108" rx="54" fill="url(#on_g)"/></g>
+<g id="whole" data-line="6">
+<path id="whole_s" fill="url(#shell_g)" d="M64 19 C86 19 102 50 102 74 C102 96 85 109 64 109 C43 109 26 96 26 74 C26 50 42 19 64 19Z"/>
+<circle cx="82" cy="58" r="5" class="speckle"/><circle cx="73" cy="88" r="6" class="speckle"/><circle cx="42" cy="80" r="4" class="speckle"/>
+<ellipse cx="49" cy="45" rx="6" ry="13" transform="rotate(24 49 45)" class="shine"/>
+</g>
+<g id="chick" data-line="6">
+<path id="chick_s" fill="url(#chick_g)" d="M64 37 C84 37 95 51 95 69 C95 90 82 102 64 102 C46 102 33 90 33 69 C33 51 44 37 64 37Z"/>
+<circle cx="43" cy="72" r="6" class="cheek"/><circle cx="85" cy="72" r="6" class="cheek"/>
+<circle cx="51" cy="62" r="5.6" class="dot"/><circle cx="77" cy="62" r="5.6" class="dot"/><circle cx="53" cy="60" r="1.9" class="shine"/><circle cx="79" cy="60" r="1.9" class="shine"/>
+<path d="M56 68 Q64 62 72 68 Q64 81 56 68Z" class="beak ink" stroke-width="3.5" stroke-linejoin="round"/>
+</g>
+<g id="low" data-line="6">
+<path id="low_s" fill="url(#shell_g)" d="M26 73 L37 82 L46 72 L56 83 L65 73 L75 83 L84 72 L92 82 L102 73 C102 96 85 109 64 109 C43 109 26 96 26 73Z"/>
+<circle cx="73" cy="95" r="5" class="speckle"/><circle cx="90" cy="89" r="3.5" class="speckle"/><circle cx="42" cy="91" r="4" class="speckle"/>
+</g>
+<g id="hat" data-line="6">
+<path id="hat_s" fill="url(#shell_g)" d="M64 19 C80 19 91 32 97 49 L88 57 L79 48 L69 58 L60 48 L50 57 L41 48 L31 53 C36 34 48 19 64 19Z"/>
+<circle cx="80" cy="38" r="4.5" class="speckle"/><ellipse cx="51" cy="35" rx="4" ry="8" transform="rotate(30 51 35)" class="shine"/>
+</g>
+</svg>

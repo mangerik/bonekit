@@ -360,6 +360,13 @@ fn a_character_is_made_with_the_five_tools_alone() {
         let (ok, _, result) = talk.call("build", json!({ "folder": toggle }));
         let said = &result["structuredContent"]["unfinished"];
         assert!(ok && said.is_null(), "{said}");
+        // A finished one comes with its line for the page.
+        let light = folder.replace("hero", "light");
+        let (ok, text, _) = talk.call("new", json!({ "folder": light, "from": "egg" }));
+        assert!(ok && text.contains("src=\"light.bonekit\""), "{text}");
+        assert!(project.join(&light).join("drawn.css").exists());
+        let (ok, text, _) = talk.call("new", json!({ "folder": "no", "from": "dog" }));
+        assert!(!ok && text.contains("sunny, coffee"), "{text}");
         let two = json!({ "folder": "both", "ui": "loader", "mascot": true });
         assert!(!talk.call("new", two).0 && !project.join("both").exists());
         // A mascot that begins as a picture of the project, and the two side by side.

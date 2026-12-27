@@ -1,0 +1,28 @@
+.ground { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 0 1.5rem; padding: .25rem 1rem; background: var(--head); border-bottom: 1px solid var(--gap); }
+.ground label { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; color: var(--bright); font-size: .9375rem; cursor: pointer; }
+.ground input { width: 1.125rem; height: 1.125rem; accent-color: var(--accent); }
+.all { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
+article { display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidden; border: 1px solid var(--edge); border-radius: 10px; background: var(--panel); scroll-margin-top: 4rem; }
+article h2 { padding: 1rem 1rem 0; font-size: 1.0625rem; }
+article p { padding: .3rem 1rem .9rem; font-size: .9375rem; line-height: 1.5; }
+.live { display: grid; place-content: center; justify-items: center; gap: 1rem; min-height: 15rem; padding: 1.5rem 1rem; background: #fff; color: #222327; font-size: 1.0625rem; }
+.live .drawn { --drawn-high: 96px; }
+.live .drawn:has(> progress) { --drawn-high: 160px; }
+.small-ones .live .drawn { --drawn-high: 48px; }
+.small-ones .live .drawn:has(> progress) { --drawn-high: 96px; }
+.dark .live { background: #17181b; color: #e6e7ea; }
+.live > button:not(.drawn) { min-height: 2.75rem; padding: 0 1rem; border: 1px solid currentColor; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: .9375rem; cursor: pointer; }
+.line { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-top: 1px solid var(--line); background: var(--field); }
+.line pre { border: 0; border-radius: 0; font-size: .8125rem; }
+.line pre:focus-visible { outline-offset: -3px; }
+.line button { min-width: 5rem; min-height: 2.75rem; padding: 0 1rem; border: 0; border-left: 1px solid var(--line); background: var(--raised); color: var(--bright); font-size: .875rem; cursor: pointer; }
+.line button:hover { background: #3a3c43; }
+.how { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-top: clamp(2.5rem, 6vw, 5rem); }
+/* Five icons in a row, and the two buttons with words below them. */
+@media (min-width: 72rem) {
+	.all { grid-template-columns: repeat(30, minmax(0, 1fr)); }
+	article { grid-column: span 10; }
+	#send, #like, #bell, #trash, #menu { grid-column: span 6; }
+	#owl, #mole { grid-column: span 15; }
+}
+@media (max-width: 48rem) { .ground { position: static; } }

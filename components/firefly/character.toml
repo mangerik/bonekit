@@ -1,0 +1,61 @@
+# A switch: a firefly in a jar. Its colours are all in <style> at the top of drawing.svg, and `ink` here.
+# Points are [x, y] in drawing.svg, y down. An angle above 0 turns clockwise as you look at the picture.
+
+[character]
+kind = "ui"
+box = [0, 0, 240, 128]
+pixels = 220                 # how large it is shown at most, in pixels of the screen; more makes the file larger
+ink = "#3B2A4A"
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+jar = {}
+lit = { at = [166, 64] }
+sparks = { at = [96, 64] }
+lid = {}
+glow = { at = [69, 78], on = "bug" }
+wing_far = { at = [96, 58], on = "bug" }
+off = { on = "bug" }
+on = { on = "bug" }
+bug = { at = [104, 74] }
+wing_near = { at = [85, 58], on = "bug" }
+asleep = { on = "bug" }
+awake = { at = [114, 72], on = "bug" }
+gleam = {}
+
+[idle]
+"bug.pos" = [-6, 12]
+bug = 6
+"lit.scale" = [0.001, 0.001]
+"glow.scale" = [0.001, 0.001]
+"sparks.scale" = [0.001, 0.001]
+wing_far = 62
+wing_near = -58
+
+[rest]
+"awake.show" = 0
+"on.show" = 0
+
+# On: it flies up and over to the right, and its light fills the jar.
+[state.on]
+length = 0.9
+loop = false
+fade = 0.26
+"bug.pos" = [[0.0, [-6, 12]], [0.08, [-6, 16]], [0.24, [24, -18], 0.6], [0.46, [78, -2], -1.8], [0.62, [84, -8], -1.8], [0.9, [82, -5], -1.8]]
+bug = [[0.0, 6], [0.2, -16, 0.6], [0.46, 10, -1.8], [0.66, -5, -1.8], [0.9, -2, -1.8]]
+wing_far = [[0.0, 62], [0.08, 0], [0.14, 34], [0.2, -8], [0.26, 34], [0.32, -8], [0.38, 34], [0.44, -8], [0.5, 26], [0.6, 0], [0.9, 4]]
+wing_near = [[0.0, -58], [0.08, 0], [0.14, -34], [0.2, 8], [0.26, -34], [0.32, 8], [0.38, -34], [0.44, 8], [0.5, -26], [0.6, 0], [0.9, -4]]
+"lit.scale" = [[0.0, [0.001, 0.001]], [0.36, [0.001, 0.001]], [0.62, [1, 1], 0.5], [0.9, [1, 1]]]
+"glow.scale" = [[0.0, [0.001, 0.001]], [0.36, [0.001, 0.001]], [0.5, [1.2, 1.2], 0.5], [0.7, [1, 1], -1.8], [0.9, [1, 1]]]
+"sparks.scale" = [[0.0, [0.001, 0.001]], [0.5, [0.001, 0.001]], [0.72, [1.15, 1.15], 0.5], [0.9, [1, 1], -1.8]]
+"asleep.show" = [[0.0, 1], [0.08, 1], [0.09, 0]]
+"awake.show" = [[0.0, 0], [0.08, 0], [0.09, 1]]
+"on.show" = [[0.0, 0], [0.36, 0], [0.37, 1]]
+"off.show" = [[0.0, 1], [0.36, 1], [0.37, 0]]
+
+[state.hover]
+"bug.scale" = [1.07, 1.07]
+
+[state.press]
+fade = 0.08
+"bug.scale" = [1.1, 0.88]

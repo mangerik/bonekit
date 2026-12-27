@@ -247,6 +247,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 | Folder | Isi |
 |---|---|
 | `characters/` | Sumber karakter contoh: `drawing.svg` dan `character.toml`. `_template` adalah yang disalin `bonekit new`, dan `_mascot`, `_switch`, serta `_loader` yang disalinnya dengan `--mascot`, `--switch`, dan `--loader` |
+| `components/` | [Sakelar, slider, penanda muat, ikon, dan tombol yang sudah jadi](components/README.md#komponen-yang-sudah-jadi) untuk halaman web, yang disalin oleh `bonekit new --from` |
 | `crates/` | Programnya dalam Rust: `core` (pustaka, dan gerak bawaan tiap jenis tubuh), `cli`, dan `play`, runtime tanpa engine: di dalam game ia melakukan apa yang dilakukan addon di Godot. `web` adalah pemutar untuk halaman web, dibangun oleh `tools/build-player.sh` dan dikemas seperti di rilis oleh `tools/pack-player.sh` |
 | `crates/godot/` | `play` sebagai pustaka untuk Godot, bagi game yang ingin menghemat waktu. `tools/build-core.sh` membangunnya, dan [panduan](docs/id/guide.md#inti-rust-untuk-banyak-karakter-atau-perangkat-yang-lambat) menjelaskan kapan itu berguna. Workspace Cargo tersendiri |
 | `crates/hints/` | Yang ditunjuk `bonekit check` di samping kesalahan. Editor mengatakan hal yang sama |
@@ -288,7 +289,7 @@ Kode Bonekit berlisensi salah satu dari
 - Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)), atau
 - lisensi MIT ([LICENSE-MIT](LICENSE-MIT)),
 
-sesuai pilihan Anda. Ini mencakup programnya, termasuk editor dan `bonekit-ai`, addon Godot, dan karakter awal di `characters/_template`, `characters/_mascot`, `characters/_switch`, dan `characters/_loader`, yang disalin oleh `bonekit new`.
+sesuai pilihan Anda. Ini mencakup programnya, termasuk editor dan `bonekit-ai`, addon Godot, dan karakter awal di `characters/_template`, `characters/_mascot`, `characters/_switch`, dan `characters/_loader`, serta komponen yang sudah jadi di `components/`, yang disalin oleh `bonekit new`.
 
 Karakter contoh adalah gambar, bukan kode, dan tidak tercakup lisensi di atas:
 

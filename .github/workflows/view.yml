@@ -10,6 +10,7 @@ on:
       - characters/_loader/**
       - characters/_mascot/**
       - characters/_switch/**
+      - components/**
       - crates/core/**
       - crates/play/**
       - crates/web/**

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<!-- A paper plane with a scarf. Every top-level <g id> is one part. -->
+<!-- All of its colours. The outline has the colour `ink` of character.toml, which .ink repeats for the lines inside. -->
+<style>
+.ink { stroke: #3B2A4A } .paper { fill: #FFFFFF } .paper-dark { fill: #A8D3EE } .scarf { fill: #F2607D } .trail { fill: #F2A13C }
+</style>
+<g id="dots" class="trail"><circle cx="12" cy="104" r="4.5"/><circle cx="27" cy="98" r="4"/><circle cx="40" cy="89" r="3.5"/></g>
+<g id="scarf" data-line="5"><path id="scarf_s" class="scarf" d="M58 62 C46 64 46 76 34 76 C22 76 22 90 8 92 C10 100 18 106 28 104 C40 104 42 92 52 90 C62 88 66 80 66 72Z"/></g>
+<g id="near" data-line="6"><path id="near_s" class="paper" d="M110 14 L14 44 L46 64 L56 102 L68 76 L88 88Z"/><path class="paper-dark" d="M110 14 L58 68 L56 102 L46 64Z"/><path d="M110 14 L58 68 L56 98" class="ink" fill="none" stroke-width="4" stroke-linejoin="round"/></g>
+</svg>

@@ -88,6 +88,61 @@ Gambar, sendi, bagian, wajah, rantai, dan efek sama dengan karakter lain. Yang b
 
 Di halaman web, maskot bisa menjawab hover, tekan, fokus, dan klik tanpa skrip, lihat [Di dalam tombol atau tautan](#di-dalam-tombol-atau-tautan). Lebih baik lagi bila filenya sendiri yang mengatakannya: [`[on]`](#reaksi-di-dalam-file) menyebut klip yang menjawab klik, klik dua kali, tekan lama, dan saat ia mulai terlihat, dan dengan [`[follow]`](#mengikuti-pointer) mata, kepala, dan badannya mengejar pointer. [`[value.scroll]`](#mengikuti-sebuah-angka) menggerakkannya maju saat halaman digulir. Yang harus bertahan, seperti sedang mendengarkan atau sibuk, adalah sebuah [keadaan](#keadaan-yang-bertahan) yang diaktifkan halamannya: `pip.set('listening', true)`.
 
+## Yang sudah jadi, tinggal ambil
+
+**Baru, dan masih bisa berubah.** Enam belas benda bergambar untuk halaman web, sudah jadi: ambil satu, taruh barisnya di halaman Anda, dan ganti warnanya bila mau. Semuanya ada di [`components/`](../../components/README.md), dan halaman demo menampilkannya, masing-masing dengan barisnya.
+
+| `--from` | Apa itu |
+|---|---|
+| `egg`, `cat`, `firefly` | Sakelar: telur yang menetas, kucing yang menggeliat ke ujung lain, kunang-kunang yang menerangi stoplesnya |
+| `grin` | Kotak centang berwajah yang menyeringai begitu dicentang |
+| `caterpillar`, `sunny` | Slider: ulat yang memanjang ke arah daunnya, matahari dari malam sampai siang |
+| `coffee` | Kemajuan: gelas yang dituangi kopi |
+| `laundry`, `pancake` | Penanda muat: mesin cuci, panekuk yang dilempar |
+| `send`, `like`, `bell`, `trash`, `menu` | Ikon: pesawat yang terbang memutar, hati yang nyala atau mati, lonceng dengan burung, tempat sampah yang makan, burger yang terbuka |
+| `owl`, `mole` | Tombol dengan kata: burung hantu yang bangun, tikus tanah yang mengambilkan paket |
+
+```sh
+bonekit new light --from egg     # folder Anda sendiri, berisi gambar, barisnya, dan lembar gayanya
+bonekit build light -o site      # membuat site/light.bonekit
+cp light/drawn.css site/
+```
+
+`bonekit.js` dan `bonekit.wasm`, yaitu [pemutarnya](#memasang-di-halaman-web), juga harus ada di `site/`. Keduanya ada di `bonekit-web-player.zip` di [halaman rilis](https://github.com/mangerik/bonekit/releases), mulai v0.1.0-alpha.7. Lalu inilah seluruh halamannya:
+
+   ```html
+   <!DOCTYPE html>
+   <meta charset="utf-8">
+   <link rel="stylesheet" href="drawn.css">
+   <script type="module" src="bonekit.js"></script>
+
+   <label class="drawn"><input type="checkbox" role="switch" name="light"><bonekit-view src="light.bonekit" onerror="this.remove()"></bonekit-view> Show tips</label>
+   ```
+
+Baris terakhir adalah baris komponennya, dan ada di `light/use.html`. Ganti kata, `name`, dan `id`-nya dengan milik Anda; `for` pada slider dan `coffee` harus sama dengan `id`-nya. Baris lainnya cukup sekali di satu halaman, berapa pun komponennya.
+
+**Di dalamnya ada kontrol yang asli:** kotak centang, slider, `<progress>`, atau tombol, tak terlihat di atas gambarnya. Jadi keyboard, formulir yang dikirim atau dikosongkan, dan pembaca layar bekerja seperti biasa, dan skrip Anda membaca `checked` dan `value` serta mendengar `change`. Bila gambarnya tidak bisa datang, yang asli yang terlihat. Halaman yang Content-Security-Policy-nya melarang `onerror` di HTML memerlukan `addEventListener('error', …)` untuk itu.
+
+| | Yang dilakukan halaman |
+|---|---|
+| Sakelar, `grin`, `like` | Tidak ada. Baca `checked`; `checked` di HTML membuatnya mulai dalam keadaan nyala |
+| Slider | Tidak ada. Skrip yang mengubah `value` mengirim `input` sesudahnya |
+| `coffee` | Mengisi `value` pada `<progress>` |
+| `laundry`, `pancake` | Setelah selesai memuat: `view.play('done')`, lalu sesudah `clip_completed` seluruh labelnya dihapus |
+| `menu` | Barisnya mengganti `aria-expanded` dan keadaan `open`; skrip Anda menampilkan menunya |
+| `mole` | `aria-busy="true"` pada tombol membuatnya menggali sampai Anda menghapusnya |
+| Semuanya | `disabled` pada kontrol atau tombolnya |
+
+**Ukurannya** satu baris CSS, `.drawn { --drawn-high: 64px }`, dan untuk slider `--drawn-wide`. Di bawah 44 px jari sering meleset, jadi lembar gayanya menjaga ruang sedikitnya sebesar itu. Semuanya digambar untuk sampai sekitar dua kali ukurannya di halaman, pada layar yang tajam.
+
+**Warna lain.** Setiap warna tertulis sekali di `<style>` di awal `drawing.svg`, dengan nama benda yang diwarnainya, misalnya `.shell` atau `.yolk`. Garis tepinya adalah `ink` di `character.toml`, dan warna yang sama di `<style>` untuk garis di dalam. Ganti, bangun lagi, lalu lihat: `bonekit look light -o light.png`. Atau katakan kepada agent yang bisa menjalankan perintah:
+
+> Beri sakelar telur di `light/` warna halaman kita: cangkang hijau mint dan garis tepi biru tua. Jalankan `bonekit guide take` dulu.
+
+Biarkan garis tepinya gelap di halaman yang terang. Di halaman gelap, bentuk di dalamnya yang harus terang, atau garis tepinya. Yang ada di sini sudah diukur. Di atas putih garis tepinya menonjol sedikitnya 3 : 1. Di atas `#17181b` tidak, tetapi 45 sampai 79 persen dari setiap gambar tetap menonjol.
+
+**Gerak atau gambar lain** adalah perubahan pada kedua file yang sama, seperti kata [bagian berikutnya](#sakelar-penanda-muat-dan-ikon-bergambar). Lisensi semuanya sama dengan programnya, MIT OR Apache-2.0: pakai, ubah, dan jual; di halaman tidak perlu disebutkan asalnya.
+
 ## Sakelar, penanda muat, dan ikon bergambar
 
 **Baru, dan masih bisa berubah.** `kind = "ui"` adalah untuk benda bergambar di halaman web: sakelar, penanda muat, ikon yang beraksi. Ia diam sampai ada yang terjadi. Tidak ada yang bernapas, tidak ada tanah dan bayangan, dan filenya kecil.

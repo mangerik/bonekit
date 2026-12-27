@@ -88,7 +88,7 @@ tests/player.sh               # does the same with the player for web pages, and
 Without Godot and without a window:
 
 ```sh
-tests/view.sh                 # uses <bonekit-view> in the engines of Chrome, Safari and Firefox, ends in VIEW OK. Downloads Playwright and its browsers once
+tests/view.sh                 # uses <bonekit-view>, and each of the finished components, in the engines of Chrome, Safari and Firefox, ends in VIEW OK. Downloads Playwright and its browsers once
 tools/pack-player.sh          # packs the player for web pages into dist/bonekit-web-player.zip
 tests/web-player.sh           # unpacks that file and uses the example in it in the same engines, ends in WEB PLAYER OK
 ```

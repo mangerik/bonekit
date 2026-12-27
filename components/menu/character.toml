@@ -1,0 +1,42 @@
+# An icon for a menu: a burger, whose two halves of the bun make the X while the menu is open.
+# The page says so, `view.set('open', true)`. Its colours are all in <style> at the top of drawing.svg, and `ink` here.
+# Points are [x, y] in drawing.svg, y down.
+
+[character]
+kind = "ui"
+box = [0, 0, 120, 120]
+pixels = 240                 # how large it is shown at most, in pixels of the screen; more makes the file larger
+ink = "#3B2A4A"
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+low = { at = [60, 95] }
+meat = { at = [60, 67] }
+salad = { at = [60, 52] }
+top = { at = [60, 31] }
+
+# It opens its mouth a little.
+[state.hover]
+"top.pos" = [0, -7]
+top = -7
+"salad.pos" = [0, -2]
+"low.pos" = [0, 3]
+
+[state.open]
+length = 0.5
+loop = false
+fade = 0.24
+"top.pos" = [[0.0, [0, 0]], [0.12, [0, -12], 0.5], [0.36, [0, 29], 1.2], [0.5, [0, 29]]]
+top = [[0.0, 0], [0.12, 0], [0.38, 52, 0.7], [0.5, 45, -1.8]]
+"top.scale" = [[0.0, [1, 1]], [0.36, [1.12, 0.62]], [0.5, [1.12, 0.62]]]
+"low.pos" = [[0.0, [0, 0]], [0.12, [0, 6], 0.5], [0.36, [0, -35], 1.2], [0.5, [0, -35]]]
+low = [[0.0, 0], [0.12, 0], [0.38, -52, 0.7], [0.5, -45, -1.8]]
+"low.scale" = [[0.0, [1, 1]], [0.36, [1.12, 0.94]], [0.5, [1.12, 0.94]]]
+"meat.scale" = [[0.0, [1, 1]], [0.2, [1, 1]], [0.34, [0.001, 0.001], 1.6], [0.5, [0.001, 0.001]]]
+"salad.scale" = [[0.0, [1, 1]], [0.18, [1, 1]], [0.32, [0.001, 0.001], 1.6], [0.5, [0.001, 0.001]]]
+
+[state.press]
+fade = 0.08
+"top.pos" = [0, 8]
+"salad.pos" = [0, 4]
+"low.scale" = [1.05, 0.9]

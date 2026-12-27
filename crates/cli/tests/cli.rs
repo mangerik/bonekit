@@ -325,6 +325,60 @@ fn a_switch_and_a_loader_begin_as_templates() {
     }
 }
 
+/// Whoever wants a finished one gets it by its name, small enough, without a mistake or a hint, and as the page shows it.
+#[test]
+fn every_finished_component_can_be_taken() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let place = scratch("taken");
+    for one in bonekit_core::FINISHED {
+        let source = root.join("components").join(one.name);
+        let folder = place.join(format!("my-{}", one.name));
+        let thing = folder.to_str().unwrap();
+        let (ok, said) = bonekit(&["new", thing, "--from", one.name]);
+        assert!(ok, "{said}");
+        let html = fs::read_to_string(folder.join("use.html")).unwrap();
+        assert_eq!(html.lines().count(), 1, "{}", one.name);
+        let own = format!("src=\"my-{}.bonekit\"", one.name);
+        assert_eq!(html.matches(&own).count(), 1, "{html}");
+        assert!(said.contains(html.trim_end()), "{said}");
+        assert!(folder.join("drawn.css").exists());
+
+        // The colours are where the guide says.
+        let drawing = fs::read_to_string(folder.join("drawing.svg")).unwrap();
+        let (styles, shapes) = drawing.split_once("</style>").unwrap();
+        assert!(styles.contains('#'), "{}", one.name);
+        for kind in ["fill=\"#", "stroke=\"#", "color=\"#"] {
+            assert!(!shapes.contains(kind), "{}: {kind}", one.name);
+        }
+
+        let (ok, said) = bonekit(&["check", thing]);
+        assert!(ok && !said.contains("hint: "), "{said}");
+        let (ok, said) = bonekit(&[
+            "build",
+            source.to_str().unwrap(),
+            "-o",
+            place.to_str().unwrap(),
+        ]);
+        assert!(ok, "{said}");
+        let file = format!("{}.bonekit", one.name);
+        let built = fs::read(place.join(&file)).unwrap();
+        assert!(built.len() <= 50_000, "{file} has {} bytes", built.len());
+        if std::env::var_os("BONEKIT_WRITE").is_some() {
+            fs::write(source.join(&file), &built).unwrap();
+        }
+        let kept = fs::read(source.join(&file)).unwrap_or_default();
+        assert!(
+            kept == built,
+            "{file} is old: BONEKIT_WRITE=1 cargo test -p bonekit-cli"
+        );
+    }
+    let folders = fs::read_dir(root.join("components")).unwrap();
+    let folders = folders.filter(|f| f.as_ref().unwrap().path().is_dir());
+    assert_eq!(folders.count(), bonekit_core::FINISHED.len());
+    let (ok, said) = bonekit(&["new", place.join("no").to_str().unwrap(), "--from", "dog"]);
+    assert!(!ok && said.contains("egg, cat, firefly"), "{said}");
+}
+
 /// Each part with a point of its own gets a bone, whatever the order of the file, and the others go along.
 #[test]
 fn a_part_that_turns_gets_its_bone() {

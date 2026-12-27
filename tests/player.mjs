@@ -106,6 +106,19 @@ async function demo(path, flags, phone) {
 	await close();
 }
 
+// The page of the finished components, where each is put in by the line that the page shows.
+async function components(path, flags) {
+	const { call, read, close } = await chrome(['--headless=new', '--window-size=1280,900', ...flags], complain);
+	await call('Log.enable');
+	await call('Page.navigate', { url: server.address + path });
+	const there = await read(`new Promise((done) => { const look = () => (document.body?.dataset.ready === '' && [...document.querySelectorAll('.live bonekit-view')].every((v) => v.character) ? done(document.querySelectorAll('.live bonekit-view').length) : setTimeout(look, 50)); look(); setTimeout(done, 30000, 0); })`);
+	const lines = await read(`document.querySelectorAll('.line code:not(:empty)').length`);
+	expect(there === 16 && lines === 16, `the page ${path} shows all sixteen, each with its line`, [there, lines]);
+	const said = await read(`(() => { const egg = document.querySelector('#egg input'), menu = document.querySelector('#menu .drawn'); egg.click(); menu.click(); document.querySelector('[name=dark]').click(); return [egg.checked, menu.ariaExpanded, document.body.className, document.documentElement.scrollWidth <= innerWidth]; })()`);
+	expect(said.join() === 'true,true,dark,true', `the page ${path}: a switch switches, the menu opens and the ground gets dark`, said);
+	await close();
+}
+
 // From the main page to its version with Godot, which has to play there, and back.
 async function twin(path, flags) {
 	const { call, read, close } = await chrome(['--headless=new', '--window-size=1280,900', ...flags], (method, params) => {
@@ -208,8 +221,9 @@ if (!only && !safari) {
 if (!safari) {
 	await demo('page/', flags);
 	await demo('page/id/', flags, true);
+	for (const path of ['page/components/', 'page/components/id/']) await components(path, flags);
 }
 if (only) for (const path of ['page/', 'page/id/']) await twin(path, flags);
 server.close();
-if (failed || lines < (only ? 21 : 36)) { console.log(`PLAYER FAILED: ${failed} of ${lines}`); process.exit(1); }
+if (failed || lines < (only ? 25 : 40)) { console.log(`PLAYER FAILED: ${failed} of ${lines}`); process.exit(1); }
 console.log('PLAYER OK');

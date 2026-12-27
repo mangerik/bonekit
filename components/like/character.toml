@@ -1,0 +1,49 @@
+# An icon that is on or off: a heart that wakes up and gets wings.
+# Its colours are all in <style> at the top of drawing.svg, and `ink` here. Points are [x, y] in drawing.svg, y down.
+
+[character]
+kind = "ui"
+box = [0, 4, 120, 112]
+pixels = 240                 # how large it is shown at most, in pixels of the screen; more makes the file larger
+ink = "#3B2A4A"
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+burst = { at = [60, 60] }
+wing_l = { at = [34, 62], art = "wing", on = "off" }
+wing_r = { at = [86, 62], art = "wing", shift = [52, 0], on = "off" }
+off = { at = [60, 100] }
+on = { at = [60, 66], on = "off" }
+shut = { at = [60, 66], on = "off" }
+glad = { at = [60, 70], on = "off" }
+
+[idle]
+"burst.scale" = [0.001, 0.001]
+"wing_l.scale" = [0.001, 0.001]
+"wing_r.scale" = [-0.001, 0.001]
+"on.scale" = [0.001, 0.001]
+"glad.scale" = [0.001, 0.001]
+
+# On: red comes up, the wings open and beat once.
+[state.on]
+length = 0.9
+loop = false
+fade = 0.2
+"off.scale" = [[0.0, [1, 1]], [0.08, [1.08, 0.86]], [0.24, [0.92, 1.12], 0.5], [0.4, [1.04, 0.97], -1.8], [0.55, [1, 1], -1.8]]
+"off.pos" = [[0.0, [0, 0]], [0.1, [0, 0]], [0.28, [0, -10], 0.5], [0.5, [0, 0], -1.8], [0.9, [0, 0]]]
+"on.scale" = [[0.0, [0.001, 0.001]], [0.16, [1, 1], 0.6], [0.9, [1, 1]]]
+"shut.scale" = [[0.0, [1, 1]], [0.08, [0.001, 0.001]], [0.9, [0.001, 0.001]]]
+"glad.scale" = [[0.0, [0.001, 0.001]], [0.08, [0.001, 0.001]], [0.24, [1.2, 1.2], 0.5], [0.4, [1, 1], -1.8], [0.9, [1, 1]]]
+"wing_l.scale" = [[0.0, [0.001, 0.001]], [0.1, [0.001, 0.001]], [0.28, [1.1, 1.1], 0.5], [0.42, [1, 1], -1.8], [0.9, [1, 1]]]
+"wing_r.scale" = [[0.0, [-0.001, 0.001]], [0.1, [-0.001, 0.001]], [0.28, [-1.1, 1.1], 0.5], [0.42, [-1, 1], -1.8], [0.9, [-1, 1]]]
+wing_l = [[0.0, -30], [0.28, 22, 0.5], [0.42, -26, -1.8], [0.56, 14, -1.8], [0.7, -10, -1.8], [0.9, 0, -1.8]]
+wing_r = [[0.0, 30], [0.28, -22, 0.5], [0.42, 26, -1.8], [0.56, -14, -1.8], [0.7, 10, -1.8], [0.9, 0, -1.8]]
+"burst.scale" = [[0.0, [0.001, 0.001]], [0.14, [0.3, 0.3]], [0.32, [1.05, 1.05], 0.5], [0.44, [1.1, 1.1]], [0.56, [0.001, 0.001], 2.0], [0.9, [0.001, 0.001]]]
+
+[state.hover]
+length = 0.9
+off = { sin = [[4, 1]] }
+
+[state.press]
+fade = 0.08
+"off.scale" = [1.08, 0.86]

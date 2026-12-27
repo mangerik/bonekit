@@ -32,7 +32,7 @@ Bonekit makes vector characters that move, for games and as mascots, from two te
 character.toml. You write both with your own file tools; these tools check them and show you the result.
 
 Call `guide` first, without a topic, and follow it. It says how a good character is drawn and animated, step by step. \
-Then `new` to begin, with `mascot` for one that only stands and plays clips or `ui` for a drawn switch or loader of a web page, `check` after each change until it finds \
+Then `new` to begin, with `mascot` for one that only stands and plays clips, `from` for a finished switch, slider, loader or icon of a web page, or `ui` to draw one yourself, `check` after each change until it finds \
 no mistakes and no hints, and `look` after each change that can be seen. Look at every movement before you say that you are done. `build` writes the file for the game or the web page.
 A page plays it with `bonekit.js` and `bonekit.wasm`, ready in bonekit-web-player.zip on https://github.com/mangerik/bonekit/releases from v0.1.0-alpha.7 on: `guide` with the topic button.
 
@@ -357,6 +357,7 @@ impl Server {
             #[serde(default)]
             mascot: bool,
             ui: Option<String>,
+            from: Option<String>,
             picture: Option<String>,
         }
         let ask: Ask = read(given)?;
@@ -366,6 +367,14 @@ impl Server {
                 "\"{}\" would be a second character, and nothing was made. {ONE}",
                 ask.folder
             ));
+        }
+        if let Some(name) = ask.from {
+            if ask.mascot || ask.ui.is_some() || ask.picture.is_some() {
+                return Err("from is for a finished one, and goes with nothing but folder".into());
+            }
+            let one = bonekit_core::Finished::named(&name)?;
+            bonekit_core::make_folder(&folder, Begin::Finished(one))?;
+            return Ok(said(&crate::taken(&folder, one), false));
         }
         let begin = match (ask.ui.as_deref(), ask.mascot) {
             (None, false) => Begin::Game,
@@ -627,6 +636,14 @@ fn tools() -> Value {
         })
     };
     let topics: Vec<_> = guide::topics().collect();
+    let names: Vec<_> = bonekit_core::FINISHED.iter().map(|f| f.name).collect();
+    let each = bonekit_core::FINISHED
+        .iter()
+        .map(|f| format!("{} ({})", f.name, f.what));
+    let finished = format!(
+        "A finished component for a web page, to use as it is or in other colours: {}",
+        each.collect::<Vec<_>>().join("; ")
+    );
     let reads = json!({ "readOnlyHint": true, "openWorldHint": false });
     json!([
         tool(
@@ -638,11 +655,12 @@ fn tools() -> Value {
         ),
         tool(
             "new",
-            "Makes a folder with a small character on two legs that already has every movement of a game, or with mascot: a small mascot that stands, waves, cheers, nods and talks, or that is the picture you name. With ui: a drawn switch or a loader for a web page. Never changes a folder that exists. Refused where the project itself is the folder of a character.",
+            "Makes a folder with a small character on two legs that already has every movement of a game, or with mascot: a small mascot that stands, waves, cheers, nods and talks, or that is the picture you name. With from: a finished switch, checkbox, slider, loader, icon or button with a character for a web page, and the HTML that puts it there. With ui: a small switch or loader to draw your own over. Never changes a folder that exists. Refused where the project itself is the folder of a character.",
             json!({
                 "folder": folder,
                 "mascot": { "type": "boolean", "description": "For a mascot, as for a web page or a brand: it stands and plays clips by name, and does not walk, jump or fight" },
                 "ui": { "type": "string", "enum": ["switch", "loader"], "description": "For a drawn thing in a web page, still until something happens. An icon or another drawn control begins with one of the two as well. A plain button is made with CSS and not here" },
+                "from": { "type": "string", "enum": names, "description": finished },
                 "picture": { "type": "string", "description": "With mascot: a PNG of the project that shows the character. The mascot then begins as this picture, traced into shapes, and not as the small figure" },
             }),
             &["folder"],
