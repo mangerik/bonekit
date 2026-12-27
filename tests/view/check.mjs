@@ -61,8 +61,8 @@ const spy = () => {
 	}, true);
 };
 
-async function open(options = {}, file = 'index.html') {
-	const context = await browser.newContext({ viewport: { width: 900, height: 700 }, ...options });
+async function open(options = {}, file = 'index.html', from = browser) {
+	const context = await from.newContext({ viewport: { width: 900, height: 700 }, ...options });
 	const page = await context.newPage();
 	const asked = [];
 	page.on('request', (r) => asked.push(new URL(r.url()).pathname));
@@ -485,6 +485,34 @@ const checks = {
 		expect(before === during && asked === 0 && pressed === 1 && before === await shot(), 'a lost graphics card leaves the picture and the button, and the picture moves again when the card is back', [before, during, asked, pressed, await shot()]);
 		await played();
 		await close();
+	},
+
+	// The whole graphics process of Chrome ends, as it does on Windows when Chrome starts for the first time. That is more than a
+	// lost context: what was painted before is no longer copied. A browser of its own for each, because Chrome gives WebGL
+	// to nobody when it happens twice within two minutes.
+	async ended() {
+		if (name !== 'chromium') return console.log(`--    ${name}: its graphics process cannot be ended here`);
+		for (const [when, ms] of [['at the start', 0], ['later', 1500]]) {
+			const own = await playwright.chromium.launch({ args, headless: !process.env.WINDOW });
+			try {
+				const { page } = await open({}, 'index.html', own);
+				await wait(ms);
+				await page.evaluate(() => { window.back = new Promise((done) => cards[0].canvas.addEventListener('webglcontextrestored', () => done(true), { once: true })); });
+				await (await own.newBrowserCDPSession()).send('Browser.crashGpuProcess');
+				const back = await page.evaluate(() => Promise.race([back, new Promise((done) => setTimeout(done, 15000, false))]));
+				await wait(1000);
+				const look = () => page.evaluate(() => [...document.querySelectorAll('bonekit-view')].map((view) => {
+					const c = view.shadowRoot.querySelector('canvas'), data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+					return [data.filter((n, i) => i % 4 === 3 && n).length, data.reduce((all, n) => (all * 31 + n) >>> 0, 7)];
+				}));
+				const one = await look();
+				await wait(500);
+				const two = await look();
+				await page.screenshot({ path: join(pictures, `${name}-ended-${ms}.png`) });
+				expect(back && two.every(([points]) => points > 100), `when the graphics process ends ${when}, every picture comes back`, [back, two]);
+				expect(back && one[2][1] !== two[2][1], `and Pip moves again when it was ${when}`, [back, one[2], two[2]]);
+			} finally { await own.close(); }
+		}
 	},
 
 	// What lasts, read from where the squares of tests/view/states.mjs are painted.

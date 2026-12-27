@@ -1330,7 +1330,12 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		View.#painter = new Painter(canvas);
 		View.#sheet = document.createElement('canvas').getContext('2d');
 		canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); View.#go(); });
-		canvas.addEventListener('webglcontextrestored', () => { View.#painter.restore(); View.#rouse(); });
+		canvas.addEventListener('webglcontextrestored', () => {
+			// When its graphics process has ended, Chrome copies nothing from this canvas until it gets another size. #show makes it large again.
+			canvas.width = canvas.height = 1;
+			View.#painter.restore();
+			View.#rouse();
+		});
 		View.#calm = matchMedia('(prefers-reduced-motion: reduce)');
 		View.#calm.addEventListener('change', View.#rouse);
 		View.#dense();
