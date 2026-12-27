@@ -9,6 +9,7 @@ use bonekit_play::Character;
 use eframe::egui::{self, Align2, Rect, Stroke, StrokeKind, Ui, pos2, vec2};
 
 use crate::acp;
+use crate::icons::icon;
 use crate::look::{self, BOLD, BRIGHT, MUTED, RAISED, SMALL, SOFT, TEXT, TITLE};
 use crate::paint::Painter;
 use crate::start;
@@ -63,6 +64,31 @@ pub struct Shelf {
     pub trouble: Option<String>,
 }
 
+/// What was pressed on it.
+pub enum Taken {
+    /// None of them: somebody wants to make one.
+    Own,
+    One(&'static Finished),
+}
+
+/// The first tile, for one that is not there yet. Its picture is `high`, and its name stands below.
+fn own_tile(ui: &Ui, place: Rect, high: f32) -> egui::Response {
+    let p = ui.painter();
+    let name = "Make your own";
+    let response = look::press(ui, place, name, None);
+    let tile = place.with_max_y(place.top() + high);
+    let hovered = response.hovered() || response.has_focus();
+    p.rect_filled(tile, look::TILE, RAISED);
+    let edge = Stroke::new(1.0, look::white(if hovered { 0.3 } else { 0.14 }));
+    p.rect_stroke(tile, look::TILE, edge, StrokeKind::Inside);
+    let color = if hovered { BRIGHT } else { SOFT };
+    icon(p, tile.center(), "plus", 22.0, color);
+    let at = pos2(tile.center().x, place.bottom() - 9.0);
+    look::text(p, at, Align2::CENTER_CENTER, name, TEXT, SMALL, color);
+    look::focus(p, &response, place.expand(3.0), look::TILE);
+    response
+}
+
 impl Shelf {
     /// A second thread compiles them, and the window can be used meanwhile.
     pub fn new(ctx: &egui::Context) -> Shelf {
@@ -99,11 +125,11 @@ impl Shelf {
     }
 
     pub fn high(wide: f32) -> f32 {
-        let rows = FINISHED.len().div_ceil(ROW) as f32;
+        let rows = (FINISHED.len() + 1).div_ceil(ROW) as f32;
         HEAD + rows * (Shelf::tile(wide).y + NAME + BETWEEN) - BETWEEN
     }
 
-    /// Gives the one that was pressed, whose folder is made in `home`. `calm` if nothing should move, not even under the pointer.
+    /// Gives what was pressed. The folder of a finished one is made in `home`. `calm` if nothing should move, not even under the pointer.
     pub fn ui(
         &mut self,
         ui: &Ui,
@@ -111,7 +137,7 @@ impl Shelf {
         painter: &Painter,
         home: &Path,
         calm: bool,
-    ) -> Option<&'static Finished> {
+    ) -> Option<Taken> {
         while let Ok((i, c)) = self.found.try_recv() {
             self.things[i] = Some(Thing::new(painter, c));
         }
@@ -123,13 +149,20 @@ impl Shelf {
         let step = size + vec2(BETWEEN, NAME + BETWEEN);
         let dt = f64::from(ui.input(|i| i.stable_dt).min(0.1));
         let (mut pressed, mut under) = (None, None);
-        for (i, one) in FINISHED.iter().enumerate() {
-            let place = vec2((i % ROW) as f32, (i / ROW) as f32) * step;
+        let spot = |at: usize| {
+            let place = vec2((at % ROW) as f32, (at / ROW) as f32) * step;
             let place = r.min + vec2(0.0, HEAD) + place;
-            let place = Rect::from_min_size(place, size + vec2(0.0, NAME - 2.0));
+            Rect::from_min_size(place, size + vec2(0.0, NAME - 2.0))
+        };
+        let own = own_tile(ui, spot(0), size.y);
+        if own.clicked() {
+            pressed = Some(Taken::Own);
+        }
+        for (i, one) in FINISHED.iter().enumerate() {
+            let place = spot(i + 1);
             let response = look::press(ui, place, &format!("Take {}", one.name), None);
             if response.clicked() {
-                pressed = Some(one);
+                pressed = Some(Taken::One(one));
             }
             let hovered = response.hovered() || response.has_focus();
             if hovered {
@@ -189,8 +222,12 @@ impl Shelf {
                 let place = start::brief(home, 32);
                 (format!("{what}. Press it: yours goes into {place}"), MUTED)
             }
+            _ if own.hovered() || own.has_focus() => {
+                let says = "Say what it should be, and your agent makes it";
+                (says.into(), MUTED)
+            }
             _ => {
-                let says = "Drawn controls for a web page. Take one, try it, put it in";
+                let says = "Drawn controls for a web page. Take a finished one, or make your own";
                 (says.into(), MUTED)
             }
         };

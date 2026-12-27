@@ -2262,7 +2262,7 @@ impl App {
         // The sheet of a film is the last of the pictures, and no picture of the character.
         let shown = message.pictures.len() - usize::from(message.film.is_some());
         let after = message.pictures[..shown].first();
-        let begins = match begin(folder, kind, after.map(|p| &**p)) {
+        let begins = match begin(folder, kind, &message.text, after.map(|p| &**p)) {
             Ok(begins) => begins,
             Err(trouble) => {
                 self.start.trouble = Some(trouble);
@@ -3078,7 +3078,7 @@ impl eframe::App for App {
 
 /// Makes the folder of a character that an agent is going to draw, after a picture if there is one. Gives what the agent
 /// has to know about it, which goes on after "... is new".
-fn begin(folder: &Path, kind: For, after: Option<&Picture>) -> Result<String, String> {
+fn begin(folder: &Path, kind: For, wish: &str, after: Option<&Picture>) -> Result<String, String> {
     let mut why = String::new();
     let after = after.map(Picture::png).transpose()?;
     if let Some((pixels, png)) = after.as_ref().filter(|_| kind == For::Mascot) {
@@ -3094,14 +3094,18 @@ fn begin(folder: &Path, kind: For, after: Option<&Picture>) -> Result<String, St
             Err(e) => why = format!(" ({e})"),
         }
     }
+    let near = bonekit_core::Finished::nearest(wish);
     let begin = match kind {
         For::Mascot => bonekit_core::Begin::Mascot,
-        For::Page => bonekit_core::Begin::Switch,
+        For::Component => bonekit_core::Begin::Like(near),
         For::Game => bonekit_core::Begin::Game,
     };
     bonekit_core::make_folder(folder, begin)?;
     let mut about = match kind {
-        For::Page => ", and a drawn thing for a web page, kind = \"ui\": a control, an icon or a loader, with no body, no face that is always there and no movement of a game. Its two files are still the switch of bonekit new --switch, with its states on, hover and press. Read bonekit guide ui first, and bonekit guide take for how the finished ones are: at rest it is the ordinary thing that everybody knows, and it is somebody for about a second when it is touched. Draw what was asked for in its place, flat and without outlines, with every colour once in <style> at the top of drawing.svg, keep only the states that it needs, and look at each of them with bonekit look".to_string(),
+        For::Component => format!(
+            ", and a UI component for a web page, kind = \"ui\": a control, an icon or a loader, with no body, no face that is always there and no movement of a game. Its two files are those of the finished \"{}\" ({}), only because that is the nearest one to these words. It need not become that: read bonekit guide ui first, whose table says which states make which control, decide what the words ask for, and give the file the box, the parts, the states and the clips of that, and no others. Draw what was asked for in the place of all that is there, flat and without outlines, with every colour once in <style> at the top of drawing.svg. At rest it is the ordinary thing that everybody knows, and it is somebody for about a second when it is touched. Look at the finished ones with look and \"examples\", then at each state and clip of yours, at rest and in the middle",
+            near.name, near.what
+        ),
         For::Mascot => ", and a mascot: it stands and plays clips, and has no movement of a game. Its two files are still the small figure of bonekit new --mascot, whose clips wave, cheer, nod and talk are made for its two arms. Follow the guide and its topic mascot, draw what was asked for in its place, and give it the clips that suit it".to_string(),
         For::Game => ". Its two files are still the small figure of bonekit new, which has every movement. Follow the guide, and draw what was asked for in its place".into(),
     };

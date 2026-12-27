@@ -117,7 +117,61 @@ const GONE: [(&str, &str); 13] = [
 /// The style sheet that all of them share.
 pub const DRAWN: &str = include_str!("../../../components/drawn.css");
 
+/// The words of English and Indonesian that name each of them. What a control is comes before what is drawn on it: a switch
+/// with a star is a switch.
+const WORDS: &[(&str, &[&str])] = &[
+    ("switch", &["switch", "toggle", "sakelar", "saklar"]),
+    (
+        "slider",
+        &["slider", "range", "volume", "penggeser", "geser"],
+    ),
+    (
+        "progress",
+        &["progress", "progres", "percent", "persen", "kemajuan"],
+    ),
+    (
+        "loader",
+        &[
+            "loader", "loading", "spinner", "memuat", "pemuat", "menunggu",
+        ],
+    ),
+    ("checkbox", &["checkbox", "tick", "centang"]),
+    ("menu", &["menu", "hamburger"]),
+    ("heart", &["heart", "like", "hati", "suka"]),
+    (
+        "star",
+        &["star", "favourite", "favorite", "bintang", "favorit"],
+    ),
+    ("search", &["search", "magnifier", "cari", "pencarian"]),
+    ("send", &["send", "kirim"]),
+    ("bell", &["bell", "notification", "lonceng", "notifikasi"]),
+    (
+        "bin",
+        &["bin", "delete", "trash", "remove", "hapus", "sampah"],
+    ),
+    ("copy", &["copy", "salin"]),
+    ("download", &["download", "unduh"]),
+    ("refresh", &["refresh", "reload", "segarkan"]),
+    ("play", &["play", "pause", "putar", "jeda"]),
+    ("button", &["button", "tombol"]),
+];
+
 impl Finished {
+    /// The one that is nearest to what somebody wishes for, to begin with. An icon if the words name none of them.
+    pub fn nearest(wish: &str) -> &'static Finished {
+        let wish = wish.to_lowercase();
+        let said = |word: &&str| {
+            let mut all = wish.split(|c: char| !c.is_alphanumeric());
+            all.any(|w| {
+                let end = w.strip_prefix(*word);
+                end.is_some_and(|end| ["", "s", "es", "nya"].contains(&end))
+            })
+        };
+        let named = WORDS.iter().find(|(_, words)| words.iter().any(said));
+        let name = named.map_or("bell", |(name, _)| name);
+        Finished::named(name).expect("the test asks for every one")
+    }
+
     /// The one with this name, or what there is.
     pub fn named(name: &str) -> Result<&'static Finished, String> {
         let one = FINISHED.iter().find(|f| f.name == name);
@@ -145,6 +199,8 @@ pub enum Begin {
     Switch,
     Loader,
     Finished(&'static Finished),
+    /// The same drawing for somebody who makes another thing of it. How it goes into a page comes from what it becomes.
+    Like(&'static Finished),
 }
 
 /// Goes into every new folder, because agents read a file of this name by themselves. It holds no knowledge, which would
@@ -229,6 +285,7 @@ pub fn make_folder(folder: &Path, begin: Begin) -> Result<(), String> {
     check_name(folder)?;
     let (files, more) = match begin {
         Begin::Finished(one) => (one.files, [UI_POINTER, FINISHED_POINTER].concat()),
+        Begin::Like(one) => (one.files, UI_POINTER.into()),
         Begin::Game => (TEMPLATE, String::new()),
         Begin::Mascot => (MASCOT, MASCOT_POINTER.into()),
         Begin::Switch => (SWITCH, UI_POINTER.into()),
@@ -269,4 +326,30 @@ fn write(folder: &Path, files: &[(&str, &[u8])]) -> std::io::Result<()> {
     std::fs::create_dir(folder)?;
     let mut files = files.iter();
     files.try_for_each(|(name, bytes)| std::fs::write(folder.join(name), bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn begins_with_the_nearest_finished_one() {
+        for (wish, name) in [
+            (
+                "a switch with a cat that falls asleep when it is off",
+                "switch",
+            ),
+            ("A SLIDER: a snail that crawls", "slider"),
+            ("Tombol kirim dengan burung hantu", "send"),
+            ("sakelarnya seekor kucing dengan bintang", "switch"),
+            ("a button, a mole looks over its edge", "button"),
+            ("something playful for my shop", "bell"),
+            ("", "bell"),
+        ] {
+            assert_eq!(Finished::nearest(wish).name, name, "{wish}");
+        }
+        for (name, words) in WORDS {
+            assert_eq!(Finished::nearest(words[0]).name, *name);
+        }
+    }
 }

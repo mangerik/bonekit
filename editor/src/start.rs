@@ -30,7 +30,7 @@ use crate::paint::{Atlas, Canvas, Painter, View};
 use crate::playback::Playback;
 use crate::report;
 use crate::settings;
-use crate::shelf::Shelf;
+use crate::shelf::{Shelf, Taken};
 use crate::thing::{self, Thing};
 
 /// As wide as the left column beside a character.
@@ -92,7 +92,7 @@ pub enum For {
     Game,
     Mascot,
     /// A drawn control, icon or loader, `kind = "ui"`.
-    Page,
+    Component,
 }
 
 pub struct Start {
@@ -652,7 +652,18 @@ impl Start {
             let home = self.place().unwrap_or(home).to_path_buf();
             let shelf = self.shelf.get_or_insert_with(|| Shelf::new(ui.ctx()));
             let taken = shelf.ui(ui, place, painter, &home, calm);
-            pressed = pressed.take().or(taken.map(Pressed::Take));
+            match taken {
+                Some(Taken::One(one)) => pressed = Some(Pressed::Take(one)),
+                Some(Taken::Own) => {
+                    self.ask_who(For::Component);
+                    ui.scroll_to_rect(field, None);
+                    // Nobody is there yet who could make it.
+                    if chat.agent().is_none() {
+                        pressed = Some(Pressed::Settings);
+                    }
+                }
+                None => {}
+            }
             let below = Rect::from_min_max(whole.min + vec2(rim, top), whole.max - vec2(rim, 0.0));
             pressed = pressed
                 .take()
@@ -750,8 +761,8 @@ impl Start {
                 For::Mascot => {
                     "Describe a mascot: a cheerful teapot for our tea shop that waves, pours a cup and takes a bow"
                 }
-                For::Page => {
-                    "Describe a button, a switch, an icon or a loader: a switch whose knob is a snail that crawls over"
+                For::Component => {
+                    "Describe a UI component: a switch with a cat that falls asleep when it is off"
                 }
                 For::Game => {
                     "Describe a character: a small owl courier with a satchel and a scarf that trails behind"
@@ -773,12 +784,12 @@ impl Start {
     ) -> Option<Pressed> {
         let p = ui.painter().clone();
         let kinds = match bar.width() < 760.0 {
-            true => ["Game", "Mascot", "Web page"],
-            false => ["For a game", "A mascot", "For a web page"],
+            true => ["Game", "Mascot", "UI"],
+            false => ["For a game", "A mascot", "UI component"],
         };
         let size = vec2(look::choices_width(&p, &kinds, false), look::BUTTON);
         let place = Rect::from_min_size(bar.min, size);
-        let all = [For::Game, For::Mascot, For::Page];
+        let all = [For::Game, For::Mascot, For::Component];
         let on = all.iter().position(|k| *k == self.kind).unwrap_or(0);
         if let Some(kind) = look::choices(ui, place, &kinds, &[], &[], on) {
             self.kind = all[kind];
@@ -869,7 +880,7 @@ impl Start {
         let first = match self.kind {
             For::Game => "hero",
             For::Mascot => "mascot",
-            For::Page => "control",
+            For::Component => "control",
         };
         let more = (2..).map(|n| format!("{first}{n}"));
         let mut names = std::iter::once(first.to_string()).chain(more);

@@ -104,6 +104,12 @@ fn html(name: &str, c: &Character) -> String {
             let state = &c.states[i].clip.name;
             format!(" aria-pressed=\"false\" onclick=\"const on = this.ariaPressed !== 'true'; this.ariaPressed = on; this.firstChild.set('{state}', on)\"")
         });
+        // Somebody who looks over the edge of a button with words, which the page draws. The guide says that this box means it.
+        if turns.is_empty() && 3.0 * w == 5.0 * h {
+            return format!(
+                "<button type=\"button\" class=\"drawn\"><bonekit-view {file}></bonekit-view>{says}</button>"
+            );
+        }
         return format!(
             "<button type=\"button\" class=\"drawn\" aria-label=\"{says}\"{turns}><bonekit-view {file}></bonekit-view></button>"
         );
@@ -523,6 +529,11 @@ mod tests {
                     "{line}"
                 );
             }
+            let words = one.name == "button";
+            assert_eq!(
+                line.starts_with("<button") && !line.contains("aria-label"),
+                words
+            );
             assert!(
                 line.contains(&format!("src=\"{}.bonekit\"", one.name)),
                 "{line}"

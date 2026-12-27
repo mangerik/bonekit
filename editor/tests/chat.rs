@@ -631,13 +631,15 @@ fn makes_a_control_for_a_page_from_words() {
         .look_for_agents_in(programs(&home, &["claude-agent-acp", "bonekit"]));
     window.run(3);
     window.settle();
-    window.press("For a web page");
+    // The first tile of the shelf chooses the kind, and the next word goes into the field.
+    window.press("Make your own");
+    window.run(3);
+    window
+        .harness
+        .event(Event::Text("hello, a slider with a snail".into()));
     window.run(2);
     window.picture("start-control");
-    for (field, text) in [
-        ("Who is it?", "hello, a switch with a snail"),
-        ("Name of the character", "snail"),
-    ] {
+    for (field, text) in [("Name of the character", "snail")] {
         window.harness.get_by_label(field).click();
         window.run(2);
         window.harness.event(Event::Text(text.into()));
@@ -649,6 +651,9 @@ fn makes_a_control_for_a_page_from_words() {
     window.settle();
     let data = std::fs::read_to_string(home.join("snail/character.toml")).unwrap();
     assert!(data.contains("kind = \"ui\""));
+    // The nearest finished one, and how it goes into a page comes from what it becomes.
+    assert!(data.contains("[value."), "{data}");
+    assert!(!home.join("snail/use.html").exists());
     // It opens where it can be tried.
     window.harness.get_by_label("The drawing, to try it");
     window.picture("start-control-made");
@@ -656,7 +661,7 @@ fn makes_a_control_for_a_page_from_words() {
     let mut prompts = heard.iter().filter(|m| m["method"] == "session/prompt");
     let text = &prompts.next().unwrap()["params"]["prompt"][0]["text"];
     let text = text.as_str().unwrap();
-    let wanted = "hello, a switch with a snail\n\n[snail is new, and a drawn thing for a web page, kind = \"ui\"";
+    let wanted = "hello, a slider with a snail\n\n[snail is new, and a UI component for a web page, kind = \"ui\"";
     assert!(text.starts_with(wanted), "{text}");
     drop(window);
     let _ = std::fs::remove_dir_all(home.parent().unwrap());

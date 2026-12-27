@@ -1897,6 +1897,13 @@ fn moments(tool: &Tool) -> Vec<(String, f64)> {
     tool.texts().flat_map(str::lines).filter_map(one).collect()
 }
 
+/// The size in which a sheet is kept. A tall one has to fit the graphics card as well.
+fn kept([wide, high]: [u32; 2], columns: u32, most: u32) -> [u32; 2] {
+    let across = wide.min(KEPT.max(columns * 80));
+    let across = across.min(most * wide / high.max(1)).clamp(1, most);
+    [across, (high * across).div_ceil(wide).clamp(1, most)]
+}
+
 fn sheet(tool: &Tool, ctx: &egui::Context) -> Option<Sheet> {
     let bytes = decode(tool.pictures().next()?)?;
     let picture = image::load_from_memory(&bytes).ok()?;
@@ -1913,8 +1920,8 @@ fn sheet(tool: &Tool, ctx: &egui::Context) -> Option<Sheet> {
     if columns * size as usize != wide as usize || columns * rows < moments.len() {
         moments.clear();
     }
-    let across = wide.min(KEPT.max(columns as u32 * 80));
-    let down = (high * across).div_ceil(wide).max(1);
+    let most = ctx.input(|i| i.max_texture_side) as u32;
+    let [across, down] = kept([wide, high], columns as u32, most);
     let small = image::imageops::thumbnail(&picture.into_rgba8(), across, down);
     let shape = [small.width() as usize, small.height() as usize];
     let colors = ColorImage::from_rgba_unmultiplied(shape, &small);
@@ -2039,6 +2046,14 @@ mod tests {
         let mut tool = Tool::default();
         tool.learn(&news);
         tool
+    }
+
+    #[test]
+    fn a_tall_sheet_fits_the_graphics_card() {
+        assert_eq!(kept([640, 2560], 1, 8192), [640, 2560]);
+        assert_eq!(kept([640, 2560], 1, 2048), [512, 2048]);
+        assert_eq!(kept([1000, 16000], 1, 8192), [512, 8192]);
+        assert_eq!(kept([1600, 320], 5, 2048), [640, 128]);
     }
 
     #[test]

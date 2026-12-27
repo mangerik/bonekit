@@ -86,7 +86,7 @@ Drawing, joints, parts, face, chains and effects are the same as for any other c
 
 **In Godot** it is the same node as every character, `VectorCharacter`: `pip.play(&"wave")`, the signal `clip_finished`, `own_clips()`. It stands where you put it, falls nowhere and runs into nothing, and it goes along when you move the node.
 
-**In the [editor](#the-editor)** the list at the left shows what a mascot has: *Standing*, with its idle, and *Clips*, with its own. Everything that belongs to a game is gone: moving while a clip plays, the hit area and the box that touches walls. The field on the start screen asks whether it is for a game, a mascot or for a web page.
+**In the [editor](#the-editor)** the list at the left shows what a mascot has: *Standing*, with its idle, and *Clips*, with its own. Everything that belongs to a game is gone: moving while a clip plays, the hit area and the box that touches walls. The field on the start screen asks whether it is for a game, a mascot or a UI component.
 
 In a web page a mascot can answer hover, press, focus and click without a script, see [In a button or a link](#in-a-button-or-a-link). Better still, its file says so itself: [`[on]`](#reactions-in-the-file) names the clips that answer a click, a double click, a long press and coming into view, and [`[follow]`](#follow-the-pointer) lets its eyes, head and body go after the pointer. [`[value.scroll]`](#follow-a-number) moves it on as the page scrolls. What should last, such as listening or being busy, is [a state](#states-that-last) that the page switches: `pip.set('listening', true)`; `bonekit guide ui` has all about them.
 
@@ -163,7 +163,7 @@ bonekit new light --switch      # a knob that rolls over and opens as a flower
 bonekit new loading --loader    # a sprout that is watered until it flowers
 ```
 
-Begin an icon with one of the two as well. Draw your own thing over it: both are ours, and `bonekit check` says so for as long as their paths are there. This is all that such a file needs to say about its parts:
+Begin an icon with one of the two as well, or with the nearest [finished one](#finished-ones-to-take). Draw your own thing over it: both are ours, and `bonekit check` says so for as long as their paths are there. This is all that such a file needs to say about its parts:
 
 ```toml
 [character]
@@ -194,13 +194,13 @@ face = { on = "knob" }
 | Colour | One flat colour for each thing. A second one for somebody who comes out of it, or for "done". No gradient, shine, blush or shadow |
 | Size | 120 x 120 with 12 free on each side, a switch 216 x 112. Lines 11 thick where they stand alone, 13 to 18 where they are the whole drawing |
 | At rest | It passes as an icon of a product, without a face |
-| Face | Only in the answer: two round white eyes with a dark pupil, on white only the pupils. No mouth, unless the mouth does something |
+| Face | Only in the answer: two round white eyes with a dark pupil, on white only the pupils. A white eye lies wholly on one of these colours: where it reaches past the shape, a white page swallows it. No mouth, unless the mouth does something |
 | Idea | One, made of what is there already: the stripes of a bin are its eyes, the two eyes of a checkbox become the tick, the tray of a download is a smile. If somebody brings an icon, keep its shapes, its line and its colours, and look for the idea in its pieces |
 | Time | What the click means is seen within 0.2 seconds, and all of it is over in about one. Press 0.06, come 0.12 to 0.18 with the easing 0.5 to 105 to 125 percent, settle twice 0.14 with -1.8 |
 
 Colours that do for a light and a dark page: `#F04A1D` ember, `#635BFF` iris, `#0B9D6C` jade for on and done, `#E8356D` rose, `#858A94` stone for off. `#17181B` and white lie only on top of them. If the person names other colours or another style, theirs count.
 
-Look at it in the size of the page: `bonekit look light --size 200 -o light.png`. `bonekit look examples -o examples.png` shows the finished ones below the characters. What is not there yet has the scale `[0, 0]`, or is hidden with `"eyes.show" = 0`.
+Look at it in the size of the page: `bonekit look light --size 200 -o light.png`. `bonekit look examples -o examples.png` shows the finished ones below the characters. What is not there yet has the scale `[0, 0]` in `[idle]`. Or `[rest]` hides it with `"eyes.show" = 0`, and a clip or a state shows it with 1; in `[idle]` there is no `show`.
 
 **A line that grows and keeps its round ends** is a dot on two bones, because a scale would flatten the ends. Draw the dot with its two halves a hair apart, put the joints 0.6 apart round its middle, and let the second bone pull:
 
@@ -226,6 +226,18 @@ from = 45                                             # which way it goes
 **A loader** goes round in `[idle]`, whose end has to meet its beginning. When the page has what it waited for, `view.play('done')` ends it. With [reduced motion](#reduced-motion) `[idle]` stands still at its first moment, so say "Loading" in words as well.
 
 **What follows** a number, such as a slider, a ring that fills or a scene that scrolls, or the pointer, has its own lines in the file: [Follow the pointer](#follow-the-pointer) and [Follow a number](#follow-a-number), `bonekit guide follow`.
+
+**What it says decides which control it becomes,** in the [editor](#ui-components-in-the-editor) and in the line that the editor writes for your page. Begin with the row that fits, and leave out the states of the others:
+
+| Control | What the file has |
+|---|---|
+| Switch, checkbox, icon that is on or off | `[state.on]`, with `hover` and `press` |
+| Slider | A `[value.name]`, with `hover` and `press`. The box is wide, 320 x 64 |
+| Progress | A `[value.name]`, without `hover` and `press` |
+| Button with an icon | `hover`, `press` or a `click` in `[on]`, and no `on`. All of it is drawn, and no words |
+| Button with words | The same with `box = [0, 0, 120, 72]`: draw only somebody who comes up behind its upper edge, at y = 72. The page draws the button and its words |
+| Button that stays pressed, such as play and pause | `hover` and `press`, and one state with a name of its own, such as `playing` |
+| Loader | None of these: it goes round in `[idle]` |
 
 **A switch, on and off,** is one file: `[state.on]` is how it looks for as long as it is on, see [States that last](#states-that-last). The template has one, and rolls there and back by itself. Build it beside the [player](#putting-it-into-a-web-page), the two files in `bonekit-web-player.zip`: `bonekit build light -o site`. The switch is a `<button>`, so it works with the keyboard and says its state, and the page only has to change `aria-checked`:
 
@@ -727,7 +739,7 @@ The first time without a name, or with a folder that holds several characters, i
 
 ![The characters of a folder](media/editor-start.webp)
 
-**The field above them** makes a new one from words, if you have an agent on your computer: say who it is, choose whether it is for a game, a [mascot](#a-mascot) or [for a web page](#a-drawn-switch-a-loader-an-icon), such as a switch or a loader, give it a name, press *Make it*, and watch. Without an agent a button stands there that leads to the [settings](#settings), where you connect one. [Talking with your agent](#talking-with-your-agent) says what an agent is.
+**The field above them** makes a new one from words, if you have an agent on your computer: say who it is, choose whether it is for a game, a [mascot](#a-mascot) or a [UI component](#a-drawn-switch-a-loader-an-icon), such as a switch or a loader, give it a name, press *Make it*, and watch. Without an agent a button stands there that leads to the [settings](#settings), where you connect one. [Talking with your agent](#talking-with-your-agent) says what an agent is.
 
 The one that was opened last comes first. A character walks while the pointer is on it. On the left are the folders you used before, and below them your agent and the settings. New characters and changes appear by themselves, also those an agent makes meanwhile. The house at the left of the tabs leads back. You can also drop folders on the window, or a finished `.bonekit` file.
 
@@ -765,6 +777,8 @@ The editor looks at the files all the time. Save the drawing or `character.toml`
 ![The nineteen components on the start screen](media/editor-components.webp)
 
 The start screen shows the [nineteen finished components](#finished-ones-to-take), from a switch to a button with somebody behind it. Under the pointer each does what it does in a page. Press one: the editor makes a folder of your own from it, beside your characters, and opens it. If you have no folder yet, that is `Bonekit` in your home folder; the place stands beside the title while the pointer is on a component. You change your copy, never ours, and the next one of the same kind gets a folder of its own as soon as you have changed the first.
+
+**One of your own.** *Make your own*, the first tile, leads to the field above with *UI component* chosen: say what it should be, "a switch with a cat that falls asleep when it is off", and your [agent](#talking-with-your-agent) draws it. It begins with the finished one that is nearest to your words. One that you took can be changed in the same way, in the chat beside it.
 
 ![A switch that is being tried](media/editor-try.webp)
 

@@ -86,7 +86,7 @@ Gambar, sendi, bagian, wajah, rantai, dan efek sama dengan karakter lain. Yang b
 
 **Di Godot** ia node yang sama dengan setiap karakter, `VectorCharacter`: `pip.play(&"wave")`, sinyal `clip_finished`, dan `own_clips()`. Ia berdiri di tempat Anda meletakkannya, tidak jatuh dan tidak menabrak apa pun, dan ikut bergerak bila node-nya Anda pindahkan.
 
-**Di [editor](#editor)** daftar di kiri menampilkan apa yang dimiliki maskot: *Standing*, berisi gerak diamnya, dan *Clips*, berisi klip miliknya sendiri. Semua yang khusus game tidak ada: bergerak selagi klip berjalan, area pukulan, dan kotak yang menyentuh dinding. Kolom di layar awal menanyakan apakah ia untuk game, maskot, atau untuk halaman web.
+**Di [editor](#editor)** daftar di kiri menampilkan apa yang dimiliki maskot: *Standing*, berisi gerak diamnya, dan *Clips*, berisi klip miliknya sendiri. Semua yang khusus game tidak ada: bergerak selagi klip berjalan, area pukulan, dan kotak yang menyentuh dinding. Kolom di layar awal menanyakan apakah ia untuk game, maskot, atau komponen UI.
 
 Di halaman web, maskot bisa menjawab hover, tekan, fokus, dan klik tanpa skrip, lihat [Di dalam tombol atau tautan](#di-dalam-tombol-atau-tautan). Lebih baik lagi bila filenya sendiri yang mengatakannya: [`[on]`](#reaksi-di-dalam-file) menyebut klip yang menjawab klik, klik dua kali, tekan lama, dan saat ia mulai terlihat, dan dengan [`[follow]`](#mengikuti-pointer) mata, kepala, dan badannya mengejar pointer. [`[value.scroll]`](#mengikuti-sebuah-angka) menggerakkannya maju saat halaman digulir. Yang harus bertahan, seperti sedang mendengarkan atau sibuk, adalah sebuah [keadaan](#keadaan-yang-bertahan) yang diaktifkan halamannya: `pip.set('listening', true)`.
 
@@ -194,13 +194,13 @@ face = { on = "knob" }
 | Warna | Satu warna polos untuk setiap benda. Warna kedua hanya untuk seseorang yang keluar darinya, atau untuk "selesai". Tanpa gradasi, kilap, rona pipi, atau bayangan |
 | Ukuran | 120 x 120 dengan 12 kosong di setiap sisi, sakelar 216 x 112. Garis setebal 11 bila berdiri sendiri, 13 sampai 18 bila ia seluruh gambarnya |
 | Saat diam | Ia pantas menjadi ikon sebuah produk, tanpa wajah |
-| Wajah | Hanya di dalam jawabannya: dua mata putih bulat dengan pupil gelap, di atas putih hanya pupilnya. Tanpa mulut, kecuali mulutnya melakukan sesuatu |
+| Wajah | Hanya di dalam jawabannya: dua mata putih bulat dengan pupil gelap, di atas putih hanya pupilnya. Mata putih terletak seluruhnya di atas salah satu warna ini: bagian yang keluar dari bentuknya hilang di halaman putih. Tanpa mulut, kecuali mulutnya melakukan sesuatu |
 | Gagasan | Satu, dibuat dari yang sudah ada di situ: garis tempat sampah adalah matanya, dua mata kotak centang menjadi centangnya, baki unduhan adalah senyum. Bila seseorang membawa ikonnya sendiri, pertahankan bentuk, garis, dan warnanya, dan cari gagasannya di dalam potongannya |
 | Waktu | Arti sebuah klik terlihat dalam 0,2 detik, dan semuanya selesai dalam sekitar satu detik. Tekan 0,06, datang 0,12 sampai 0,18 dengan easing 0.5 sampai 105 hingga 125 persen, lalu dua kali mereda 0,14 dengan -1.8 |
 
 Warna yang cukup untuk halaman terang dan gelap: `#F04A1D` jingga, `#635BFF` ungu, `#0B9D6C` hijau untuk nyala dan selesai, `#E8356D` merah muda, `#858A94` abu-abu untuk mati. `#17181B` dan putih hanya di atas warna itu. Bila orangnya menyebut warna atau gaya lain, itulah yang berlaku.
 
-Lihat dalam ukuran di halamannya: `bonekit look light --size 200 -o light.png`. `bonekit look examples -o examples.png` menampilkan yang sudah jadi di bawah karakternya. Yang belum ada berskala `[0, 0]`, atau disembunyikan dengan `"eyes.show" = 0`.
+Lihat dalam ukuran di halamannya: `bonekit look light --size 200 -o light.png`. `bonekit look examples -o examples.png` menampilkan yang sudah jadi di bawah karakternya. Yang belum ada berskala `[0, 0]` di `[idle]`. Atau `[rest]` menyembunyikannya dengan `"eyes.show" = 0`, dan sebuah klip atau keadaan menampilkannya dengan 1; di `[idle]` tidak ada `show`.
 
 **Garis yang memanjang dan ujungnya tetap bulat** adalah sebuah titik pada dua tulang, karena skala akan memipihkan ujungnya. Gambar titiknya dengan kedua belahannya sedikit terpisah, taruh kedua sendinya berjarak 0,6 di sekitar tengahnya, lalu biarkan tulang kedua menariknya:
 
@@ -226,6 +226,18 @@ from = 45                                             # ke arah mana
 **Penanda muat** berputar di `[idle]`, yang akhirnya harus bertemu awalnya. Saat halaman sudah mendapat yang ditunggunya, `view.play('done')` mengakhirinya. Dengan [gerak minimal](#gerak-minimal) `[idle]` diam pada saat pertamanya, jadi katakan juga "Memuat" dengan kata-kata.
 
 **Yang mengikuti** angka, seperti penggeser, cincin yang terisi, atau adegan yang bergulir, atau mengikuti pointer, punya barisnya sendiri di dalam file: [Mengikuti pointer](#mengikuti-pointer) dan [Mengikuti angka](#mengikuti-sebuah-angka), `bonekit guide follow`.
+
+**Isinya menentukan kontrol apa jadinya,** di [editor](#komponen-ui-di-editor) dan di baris yang ditulis editor untuk halaman Anda. Mulailah dari baris yang cocok, dan jangan sertakan keadaan milik yang lain:
+
+| Kontrol | Yang ada di dalam file |
+|---|---|
+| Sakelar, kotak centang, ikon menyala atau mati | `[state.on]`, dengan `hover` dan `press` |
+| Penggeser | Sebuah `[value.nama]`, dengan `hover` dan `press`. Kotaknya lebar, 320 x 64 |
+| Kemajuan | Sebuah `[value.nama]`, tanpa `hover` dan `press` |
+| Tombol dengan ikon | `hover`, `press`, atau `click` di `[on]`, dan tanpa `on`. Semuanya digambar, tanpa kata-kata |
+| Tombol dengan kata-kata | Sama, dengan `box = [0, 0, 120, 72]`: gambar hanya seseorang yang muncul dari balik tepi atasnya, di y = 72. Halaman yang menggambar tombol dan kata-katanya |
+| Tombol yang tetap tertekan, seperti putar dan jeda | `hover` dan `press`, dan satu keadaan dengan nama sendiri, misalnya `playing` |
+| Penanda muat | Tidak satu pun: ia berputar di `[idle]` |
 
 **Sakelar, menyala dan mati,** adalah satu file: `[state.on]` adalah tampilannya selama ia menyala, lihat [Keadaan yang bertahan](#keadaan-yang-bertahan). Templatnya sudah punya, dan berguling ke sana dan kembali dengan sendirinya. Bangun di samping [pemutarnya](#memasang-di-halaman-web), kedua file di `bonekit-web-player.zip`: `bonekit build light -o site`. Sakelarnya sebuah `<button>`, jadi ia bisa dipakai dengan keyboard dan menyebut keadaannya, dan halamannya hanya perlu mengubah `aria-checked`:
 
@@ -739,7 +751,7 @@ Saat pertama dibuka tanpa nama, atau dengan folder yang berisi beberapa karakter
 
 ![Karakter di sebuah folder](../media/editor-start.webp)
 
-**Kolom di atasnya** membuat karakter baru dari kata-kata bila ada agent di komputer Anda: katakan siapa dia, pilih untuk game, sebagai [maskot](#maskot), atau [untuk halaman web](#sakelar-penanda-muat-dan-ikon-bergambar), seperti sakelar atau penanda muat, beri nama, tekan *Make it*, lalu lihat. Tanpa agent, di situ ada tombol ke [pengaturan](#pengaturan), tempat Anda menghubungkannya. [Berbicara dengan agent Anda](#berbicara-dengan-agent-anda) menjelaskan apa itu agent.
+**Kolom di atasnya** membuat karakter baru dari kata-kata bila ada agent di komputer Anda: katakan siapa dia, pilih untuk game, sebagai [maskot](#maskot), atau [komponen UI](#sakelar-penanda-muat-dan-ikon-bergambar), seperti sakelar atau penanda muat, beri nama, tekan *Make it*, lalu lihat. Tanpa agent, di situ ada tombol ke [pengaturan](#pengaturan), tempat Anda menghubungkannya. [Berbicara dengan agent Anda](#berbicara-dengan-agent-anda) menjelaskan apa itu agent.
 
 Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atasnya. Di kiri ada folder yang pernah Anda pakai, dan di bawahnya agent Anda serta pengaturan. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Gambar rumah di kiri deretan tab membawa Anda kembali. Folder karakter, boleh beberapa, atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
 
@@ -777,6 +789,8 @@ Editor terus mengamati filenya. Simpan gambar atau `character.toml` di program l
 ![Sembilan belas komponen di layar awal](../media/editor-components.webp)
 
 Layar awal menampilkan [sembilan belas komponen yang sudah jadi](#yang-sudah-jadi-tinggal-ambil), dari sakelar sampai tombol dengan seseorang di belakangnya. Di bawah penunjuk, masing-masing melakukan apa yang dilakukannya di halaman. Tekan satu: editor membuat folder Anda sendiri darinya, di samping karakter Anda, lalu membukanya. Bila Anda belum punya folder, tempatnya `Bonekit` di folder rumah Anda; tempat itu tertulis di samping judul selama penunjuk ada di atas sebuah komponen. Yang Anda ubah adalah salinan Anda, bukan milik kami, dan begitu yang pertama sudah Anda ubah, yang berikutnya dari jenis yang sama mendapat foldernya sendiri.
+
+**Buatan Anda sendiri.** *Make your own*, petak pertama, membawa Anda ke kolom di atas dengan *UI component* sudah terpilih: katakan ia harus menjadi apa, "sakelar dengan kucing yang tertidur saat mati", lalu [agent](#berbicara-dengan-agent-anda) Anda menggambarnya. Ia mulai dari yang sudah jadi dan paling dekat dengan kata-kata Anda. Yang Anda ambil bisa diubah dengan cara yang sama, di chat di sampingnya.
 
 ![Sakelar yang sedang dicoba](../media/editor-try.webp)
 
