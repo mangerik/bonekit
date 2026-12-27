@@ -38,7 +38,7 @@ use crate::preferences::{self, Preferences, Wish};
 use crate::report::{self, Report};
 use crate::show::{Places, Row, Show};
 use crate::stage::{self, Backdrop, Place, RULE, Stage, Tool};
-use crate::start::{self, Pressed, Start};
+use crate::start::{self, For, Pressed, Start};
 use crate::tabs::{self, Strip, Work};
 use crate::thing::{self, Thing};
 use crate::tree::{Tree, Wishes};
@@ -138,7 +138,7 @@ struct Tab {
     copied: Option<String>,
     chat: Chat,
     /// A character that is made as soon as the person has read where the words go: its folder, and the words.
-    making: Option<(PathBuf, Message, bool)>,
+    making: Option<(PathBuf, Message, For)>,
     ready: bool,
     /// The small picture beside its name, and the version of the character on it.
     face: Option<(u64, Canvas)>,
@@ -2037,7 +2037,10 @@ impl App {
                         }
                         if let Some(Choice::New | Choice::Mascot) = choice {
                             // Its field waits below the settings until there is somebody who draws.
-                            self.start.ask_who(choice == Some(Choice::Mascot));
+                            self.start.ask_who(match choice {
+                                Some(Choice::Mascot) => For::Mascot,
+                                _ => For::Game,
+                            });
                             if self.tab.chat.agent().is_none() {
                                 self.open_preferences();
                             }
@@ -2169,8 +2172,8 @@ impl App {
             match ask(ui, whole, &title, &text, &["Go on", "Not now"]) {
                 Some(0) => {
                     self.tab.chat.told();
-                    if let Some((folder, words, mascot)) = self.tab.making.take() {
-                        self.make(&folder, words, mascot, ui.ctx());
+                    if let Some((folder, words, kind)) = self.tab.making.take() {
+                        self.make(&folder, words, kind, ui.ctx());
                     } else if let Some((message, document)) =
                         self.tab.chat.unread.take().zip(self.tab.document.as_mut())
                     {
@@ -2216,7 +2219,7 @@ impl App {
     }
 
     /// Makes a character from words: a folder as `bonekit new` makes it, and the agent draws over what is in it.
-    fn ask_to_make(&mut self, name: &str, text: String, mascot: bool, ctx: &egui::Context) {
+    fn ask_to_make(&mut self, name: &str, text: String, kind: For, ctx: &egui::Context) {
         let Some(pictures) = self.tab.chat.pictures() else {
             return;
         };
@@ -2232,16 +2235,16 @@ impl App {
         };
         let folder = home.join(name);
         match self.tab.chat.was_told() {
-            true => self.make(&folder, words, mascot, ctx),
-            false => self.tab.making = Some((folder, words, mascot)),
+            true => self.make(&folder, words, kind, ctx),
+            false => self.tab.making = Some((folder, words, kind)),
         }
     }
 
-    fn make(&mut self, folder: &Path, message: Message, mascot: bool, ctx: &egui::Context) {
+    fn make(&mut self, folder: &Path, message: Message, kind: For, ctx: &egui::Context) {
         // The sheet of a film is the last of the pictures, and no picture of the character.
         let shown = message.pictures.len() - usize::from(message.film.is_some());
         let after = message.pictures[..shown].first();
-        let begins = match begin(folder, mascot, after.map(|p| &**p)) {
+        let begins = match begin(folder, kind, after.map(|p| &**p)) {
             Ok(begins) => begins,
             Err(trouble) => {
                 self.start.trouble = Some(trouble);
@@ -2717,8 +2720,8 @@ impl eframe::App for App {
                     }
                 }
                 Some(Pressed::Ask) => self.choose_folder(&ctx),
-                Some(Pressed::Make(name, words, mascot)) => {
-                    self.ask_to_make(&name, words, mascot, &ctx);
+                Some(Pressed::Make(name, words, kind)) => {
+                    self.ask_to_make(&name, words, kind, &ctx);
                 }
                 None => {}
             }
@@ -3057,10 +3060,10 @@ impl eframe::App for App {
 
 /// Makes the folder of a character that an agent is going to draw, after a picture if there is one. Gives what the agent
 /// has to know about it, which goes on after "... is new".
-fn begin(folder: &Path, mascot: bool, after: Option<&Picture>) -> Result<String, String> {
+fn begin(folder: &Path, kind: For, after: Option<&Picture>) -> Result<String, String> {
     let mut why = String::new();
     let after = after.map(Picture::png).transpose()?;
-    if let Some((pixels, png)) = after.as_ref().filter(|_| mascot) {
+    if let Some((pixels, png)) = after.as_ref().filter(|_| kind == For::Mascot) {
         let size = [pixels.width(), pixels.height()].map(|n| n as usize);
         let pixels = bonekit_core::Pixels {
             size,
@@ -3073,14 +3076,16 @@ fn begin(folder: &Path, mascot: bool, after: Option<&Picture>) -> Result<String,
             Err(e) => why = format!(" ({e})"),
         }
     }
-    let begin = match mascot {
-        true => bonekit_core::Begin::Mascot,
-        false => bonekit_core::Begin::Game,
+    let begin = match kind {
+        For::Mascot => bonekit_core::Begin::Mascot,
+        For::Page => bonekit_core::Begin::Switch,
+        For::Game => bonekit_core::Begin::Game,
     };
     bonekit_core::make_folder(folder, begin)?;
-    let mut about = match mascot {
-        true => ", and a mascot: it stands and plays clips, and has no movement of a game. Its two files are still the small figure of bonekit new --mascot, whose clips wave, cheer, nod and talk are made for its two arms. Follow the guide and its topic mascot, draw what was asked for in its place, and give it the clips that suit it".to_string(),
-        false => ". Its two files are still the small figure of bonekit new, which has every movement. Follow the guide, and draw what was asked for in its place".into(),
+    let mut about = match kind {
+        For::Page => ", and a drawn thing for a web page, kind = \"ui\": a control, an icon or a loader, with no body, no face that is always there and no movement of a game. Its two files are still the switch of bonekit new --switch, with its states on, hover and press. Read bonekit guide ui first, and bonekit guide take for how the finished ones are: at rest it is the ordinary thing that everybody knows, and it is somebody for about a second when it is touched. Draw what was asked for in its place, flat and without outlines, with every colour once in <style> at the top of drawing.svg, keep only the states that it needs, and look at each of them with bonekit look".to_string(),
+        For::Mascot => ", and a mascot: it stands and plays clips, and has no movement of a game. Its two files are still the small figure of bonekit new --mascot, whose clips wave, cheer, nod and talk are made for its two arms. Follow the guide and its topic mascot, draw what was asked for in its place, and give it the clips that suit it".to_string(),
+        For::Game => ". Its two files are still the small figure of bonekit new, which has every movement. Follow the guide, and draw what was asked for in its place".into(),
     };
     if let Some((_, png)) = after {
         let file = folder.join(bonekit_core::PICTURE);

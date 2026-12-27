@@ -86,7 +86,7 @@ Drawing, joints, parts, face, chains and effects are the same as for any other c
 
 **In Godot** it is the same node as every character, `VectorCharacter`: `pip.play(&"wave")`, the signal `clip_finished`, `own_clips()`. It stands where you put it, falls nowhere and runs into nothing, and it goes along when you move the node.
 
-**In the [editor](#the-editor)** the list at the left shows what a mascot has: *Standing*, with its idle, and *Clips*, with its own. Everything that belongs to a game is gone: moving while a clip plays, the hit area and the box that touches walls. The field on the start screen asks whether it is for a game or a mascot.
+**In the [editor](#the-editor)** the list at the left shows what a mascot has: *Standing*, with its idle, and *Clips*, with its own. Everything that belongs to a game is gone: moving while a clip plays, the hit area and the box that touches walls. The field on the start screen asks whether it is for a game, a mascot or for a web page.
 
 In a web page a mascot can answer hover, press, focus and click without a script, see [In a button or a link](#in-a-button-or-a-link). Better still, its file says so itself: [`[on]`](#reactions-in-the-file) names the clips that answer a click, a double click, a long press and coming into view, and [`[follow]`](#follow-the-pointer) lets its eyes, head and body go after the pointer. [`[value.scroll]`](#follow-a-number) moves it on as the page scrolls. What should last, such as listening or being busy, is [a state](#states-that-last) that the page switches: `pip.set('listening', true)`; `bonekit guide ui` has all about them.
 
@@ -727,7 +727,7 @@ The first time without a name, or with a folder that holds several characters, i
 
 ![The characters of a folder](media/editor-start.webp)
 
-**The field above them** makes a new one from words, if you have an agent on your computer: say who it is, choose whether it is for a game or a [mascot](#a-mascot), give it a name, press *Make it*, and watch. Without an agent a button stands there that leads to the [settings](#settings), where you connect one. [Talking with your agent](#talking-with-your-agent) says what an agent is.
+**The field above them** makes a new one from words, if you have an agent on your computer: say who it is, choose whether it is for a game, a [mascot](#a-mascot) or [for a web page](#a-drawn-switch-a-loader-an-icon), such as a switch or a loader, give it a name, press *Make it*, and watch. Without an agent a button stands there that leads to the [settings](#settings), where you connect one. [Talking with your agent](#talking-with-your-agent) says what an agent is.
 
 The one that was opened last comes first. A character walks while the pointer is on it. On the left are the folders you used before, and below them your agent and the settings. New characters and changes appear by themselves, also those an agent makes meanwhile. The house at the left of the tabs leads back. You can also drop folders on the window, or a finished `.bonekit` file.
 

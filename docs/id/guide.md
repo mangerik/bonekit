@@ -86,7 +86,7 @@ Gambar, sendi, bagian, wajah, rantai, dan efek sama dengan karakter lain. Yang b
 
 **Di Godot** ia node yang sama dengan setiap karakter, `VectorCharacter`: `pip.play(&"wave")`, sinyal `clip_finished`, dan `own_clips()`. Ia berdiri di tempat Anda meletakkannya, tidak jatuh dan tidak menabrak apa pun, dan ikut bergerak bila node-nya Anda pindahkan.
 
-**Di [editor](#editor)** daftar di kiri menampilkan apa yang dimiliki maskot: *Standing*, berisi gerak diamnya, dan *Clips*, berisi klip miliknya sendiri. Semua yang khusus game tidak ada: bergerak selagi klip berjalan, area pukulan, dan kotak yang menyentuh dinding. Kolom di layar awal menanyakan apakah karakternya untuk game atau maskot.
+**Di [editor](#editor)** daftar di kiri menampilkan apa yang dimiliki maskot: *Standing*, berisi gerak diamnya, dan *Clips*, berisi klip miliknya sendiri. Semua yang khusus game tidak ada: bergerak selagi klip berjalan, area pukulan, dan kotak yang menyentuh dinding. Kolom di layar awal menanyakan apakah ia untuk game, maskot, atau untuk halaman web.
 
 Di halaman web, maskot bisa menjawab hover, tekan, fokus, dan klik tanpa skrip, lihat [Di dalam tombol atau tautan](#di-dalam-tombol-atau-tautan). Lebih baik lagi bila filenya sendiri yang mengatakannya: [`[on]`](#reaksi-di-dalam-file) menyebut klip yang menjawab klik, klik dua kali, tekan lama, dan saat ia mulai terlihat, dan dengan [`[follow]`](#mengikuti-pointer) mata, kepala, dan badannya mengejar pointer. [`[value.scroll]`](#mengikuti-sebuah-angka) menggerakkannya maju saat halaman digulir. Yang harus bertahan, seperti sedang mendengarkan atau sibuk, adalah sebuah [keadaan](#keadaan-yang-bertahan) yang diaktifkan halamannya: `pip.set('listening', true)`.
 
@@ -739,7 +739,7 @@ Saat pertama dibuka tanpa nama, atau dengan folder yang berisi beberapa karakter
 
 ![Karakter di sebuah folder](../media/editor-start.webp)
 
-**Kolom di atasnya** membuat karakter baru dari kata-kata bila ada agent di komputer Anda: katakan siapa dia, pilih untuk game atau sebagai [maskot](#maskot), beri nama, tekan *Make it*, lalu lihat. Tanpa agent, di situ ada tombol ke [pengaturan](#pengaturan), tempat Anda menghubungkannya. [Berbicara dengan agent Anda](#berbicara-dengan-agent-anda) menjelaskan apa itu agent.
+**Kolom di atasnya** membuat karakter baru dari kata-kata bila ada agent di komputer Anda: katakan siapa dia, pilih untuk game, sebagai [maskot](#maskot), atau [untuk halaman web](#sakelar-penanda-muat-dan-ikon-bergambar), seperti sakelar atau penanda muat, beri nama, tekan *Make it*, lalu lihat. Tanpa agent, di situ ada tombol ke [pengaturan](#pengaturan), tempat Anda menghubungkannya. [Berbicara dengan agent Anda](#berbicara-dengan-agent-anda) menjelaskan apa itu agent.
 
 Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atasnya. Di kiri ada folder yang pernah Anda pakai, dan di bawahnya agent Anda serta pengaturan. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Gambar rumah di kiri deretan tab membawa Anda kembali. Folder karakter, boleh beberapa, atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
 

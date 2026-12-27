@@ -94,6 +94,24 @@ fn beginnings(document: &Document) -> Vec<(&'static str, String)> {
         Some((name, how)) => format!("Add a new clip called {name}: {how}."),
         None => "Add a new clip that this character does not have yet, and say which one.".into(),
     };
+    if c.is_some_and(crate::thing::is_ui) {
+        return [
+            (
+                "Livelier",
+                "Make it livelier when it is touched, and leave it as calm as it is at rest.",
+            ),
+            (
+                "Somebody inside",
+                "Let somebody look out of it for a moment when the pointer comes, with two eyes that follow it.",
+            ),
+            (
+                "Other colours",
+                "Give it other colours that go together. Change only those in <style> at the top of drawing.svg.",
+            ),
+        ]
+        .map(|(name, says)| (name, says.into()))
+        .into();
+    }
     let mut out = vec![
         ("A new move", says),
         (

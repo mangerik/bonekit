@@ -619,6 +619,49 @@ fn makes_a_mascot_from_words() {
     let _ = std::fs::remove_dir_all(home.parent().unwrap());
 }
 
+#[test]
+fn makes_a_control_for_a_page_from_words() {
+    let top = copy_of("_switch", "chat-control");
+    let home = top.parent().unwrap().join("characters");
+    std::fs::create_dir_all(&home).unwrap();
+    let mut window = Window::open(Some(home.clone()));
+    window
+        .harness
+        .state_mut()
+        .look_for_agents_in(programs(&home, &["claude-agent-acp", "bonekit"]));
+    window.run(3);
+    window.settle();
+    window.press("For a web page");
+    window.run(2);
+    window.picture("start-control");
+    for (field, text) in [
+        ("Who is it?", "hello, a switch with a snail"),
+        ("Name of the character", "snail"),
+    ] {
+        window.harness.get_by_label(field).click();
+        window.run(2);
+        window.harness.event(Event::Text(text.into()));
+        window.run(2);
+    }
+    window.press("Make it");
+    window.press("Go on");
+    wait_for(&mut window, "Yes.");
+    window.settle();
+    let data = std::fs::read_to_string(home.join("snail/character.toml")).unwrap();
+    assert!(data.contains("kind = \"ui\""));
+    // It opens where it can be tried.
+    window.harness.get_by_label("The drawing, to try it");
+    window.picture("start-control-made");
+    let heard = heard(&home.join("snail"));
+    let mut prompts = heard.iter().filter(|m| m["method"] == "session/prompt");
+    let text = &prompts.next().unwrap()["params"]["prompt"][0]["text"];
+    let text = text.as_str().unwrap();
+    let wanted = "hello, a switch with a snail\n\n[snail is new, and a drawn thing for a web page, kind = \"ui\"";
+    assert!(text.starts_with(wanted), "{text}");
+    drop(window);
+    let _ = std::fs::remove_dir_all(home.parent().unwrap());
+}
+
 /// A mascot asked for with a picture begins as this picture, and not as the turnip with its four gestures.
 #[test]
 fn makes_a_mascot_from_a_picture() {

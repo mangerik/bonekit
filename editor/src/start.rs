@@ -86,13 +86,21 @@ struct Live {
     canvas: Canvas,
 }
 
+/// What a new one is for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum For {
+    Game,
+    Mascot,
+    /// A drawn control, icon or loader, `kind = "ui"`.
+    Page,
+}
+
 pub struct Start {
     pub folder: Option<PathBuf>,
     /// The words for a new character, and its name.
     words: String,
     name: String,
-    /// A mascot, and not a character for a game.
-    mascot: bool,
+    kind: For,
     /// The keyboard goes into the field for the words.
     wants_words: bool,
     /// Why it could not be made.
@@ -122,8 +130,8 @@ pub enum Pressed {
     Take(&'static Finished),
     /// Asks for a folder with a dialog.
     Ask,
-    /// A new character: its name, the words for the agent, and whether it is a mascot.
-    Make(String, String, bool),
+    /// A new character: its name, the words for the agent, and what it is for.
+    Make(String, String, For),
     Settings,
     Report,
     /// The page of Bonekit AI in the settings.
@@ -304,7 +312,7 @@ impl Start {
             folder: None,
             words: String::new(),
             name: String::new(),
-            mascot: false,
+            kind: For::Game,
             wants_words: false,
             trouble: None,
             recent,
@@ -396,9 +404,9 @@ impl Start {
         }
     }
 
-    /// Somebody wants to say who a new character is, for a game or a mascot.
-    pub fn ask_who(&mut self, mascot: bool) {
-        self.mascot = mascot;
+    /// Somebody wants to say who a new character is.
+    pub fn ask_who(&mut self, kind: For) {
+        self.kind = kind;
         self.wants_words = true;
     }
 
@@ -738,11 +746,14 @@ impl Start {
         edit.inner
             .widget_info(|| egui::WidgetInfo::labeled(role, true, name));
         if self.words.is_empty() {
-            let hint = match self.mascot {
-                true => {
+            let hint = match self.kind {
+                For::Mascot => {
                     "Describe a mascot: a cheerful teapot for our tea shop that waves, pours a cup and takes a bow"
                 }
-                false => {
+                For::Page => {
+                    "Describe a button, a switch, an icon or a loader: a switch whose knob is a snail that crawls over"
+                }
+                For::Game => {
                     "Describe a character: a small owl courier with a satchel and a scarf that trails behind"
                 }
             };
@@ -761,12 +772,16 @@ impl Start {
         stand: Option<&Stand>,
     ) -> Option<Pressed> {
         let p = ui.painter().clone();
-        let kinds = ["For a game", "A mascot"];
+        let kinds = match bar.width() < 760.0 {
+            true => ["Game", "Mascot", "Web page"],
+            false => ["For a game", "A mascot", "For a web page"],
+        };
         let size = vec2(look::choices_width(&p, &kinds, false), look::BUTTON);
         let place = Rect::from_min_size(bar.min, size);
-        let on = usize::from(self.mascot);
+        let all = [For::Game, For::Mascot, For::Page];
+        let on = all.iter().position(|k| *k == self.kind).unwrap_or(0);
         if let Some(kind) = look::choices(ui, place, &kinds, &[], &[], on) {
-            self.mascot = kind == 1;
+            self.kind = all[kind];
         }
         let square = |x: f32| Rect::from_min_size(pos2(x, bar.top()), vec2(28.0, 28.0));
         let add = square(place.right() + 8.0);
@@ -845,13 +860,17 @@ impl Start {
             self.wants_words = true;
         }
         (response.clicked() && ready)
-            .then(|| Pressed::Make(name, self.words.trim().into(), self.mascot))
+            .then(|| Pressed::Make(name, self.words.trim().into(), self.kind))
     }
 
     /// A name that no character here has.
     fn free_name(&self) -> String {
         let taken = |name: &String| self.folder.as_ref().is_some_and(|f| f.join(name).exists());
-        let first = if self.mascot { "mascot" } else { "hero" };
+        let first = match self.kind {
+            For::Game => "hero",
+            For::Mascot => "mascot",
+            For::Page => "control",
+        };
         let more = (2..).map(|n| format!("{first}{n}"));
         let mut names = std::iter::once(first.to_string()).chain(more);
         names
