@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use bonekit_core::FINISHED;
-use eframe::egui::{Key, Pos2, Vec2, vec2};
+use eframe::egui::{Event, Key, Modifiers, PointerButton, Pos2, Vec2, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
 use kit::Window;
 
@@ -295,6 +295,72 @@ fn the_original_colours_come_back() {
     gone(home);
 }
 
+/// What a browser does with an address.
+#[allow(clippy::disallowed_types)]
+fn visit(address: &str) {
+    use std::io::{Read, Write};
+    let host = address.trim_start_matches("http://").trim_end_matches('/');
+    let mut line = std::net::TcpStream::connect(host).unwrap();
+    write!(line, "GET / HTTP/1.1\r\nHost: {host}\r\n\r\n").unwrap();
+    let mut said = String::new();
+    line.read_to_string(&mut said).unwrap();
+    assert!(said.starts_with("HTTP/1.1 200"), "{said}");
+}
+
+/// A press, letting go and leaving may all come between two pictures, and the letting go and leaving too.
+#[test]
+fn a_quick_click_counts() {
+    let home = home("quick");
+    let mut window = taken("switch", &home);
+    let at = middle(&window, DRAWING);
+    let button = |pressed| Event::PointerButton {
+        pos: at,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    let whole = vec![
+        Event::PointerMoved(at),
+        button(true),
+        button(false),
+        Event::PointerGone,
+    ];
+    let parts = [
+        vec![vec![Event::PointerMoved(at)], whole.clone()],
+        vec![whole.clone()],
+        vec![
+            whole[..2].to_vec(),
+            vec![button(false), Event::PointerMoved(Pos2::ZERO)],
+        ],
+        // Without leaving it counts once.
+        vec![whole[..3].to_vec()],
+    ];
+    for (i, pictures) in parts.into_iter().enumerate() {
+        for events in pictures {
+            window.harness.input_mut().events.extend(events);
+            window.run(1);
+        }
+        window.run(3);
+        assert_eq!(on(&window, "On"), i % 2 == 0, "click {i}");
+        window.harness.input_mut().events.push(Event::PointerGone);
+        window.run(30);
+    }
+    // Pressed on it and let go elsewhere is none.
+    let mut away = whole[..2].to_vec();
+    away.push(Event::PointerMoved(Pos2::ZERO));
+    away.push(Event::PointerButton {
+        pos: Pos2::ZERO,
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    window.harness.input_mut().events.extend(away);
+    window.run(4);
+    assert!(!on(&window, "On"));
+    drop(window);
+    gone(home);
+}
+
 /// With the player inside the program all of it is written and opened, and without it that is said.
 #[test]
 fn one_button_puts_it_into_a_page() {
@@ -335,7 +401,24 @@ fn one_button_puts_it_into_a_page() {
     let page = std::fs::read_to_string(folder.join("index.html")).unwrap();
     let line = FINISHED[0].html("switch");
     assert!(page.contains(line.trim()));
-    assert!(opened.borrow()[0].starts_with("http://127.0.0.1:"));
+    let address = opened.borrow()[0].clone();
+    assert!(address.starts_with("http://127.0.0.1:"));
+    // The browser of this test does nothing yet, and after a while the card says so.
+    window.harness.get_by_label_contains("It opens in your");
+    window.run(310);
+    window
+        .harness
+        .get_by_label_contains("No browser has opened it");
+    window.harness.get_by_label_contains(&address);
+    window.picture("components-page-unseen");
+    window.press("Open it again");
+    assert_eq!(opened.borrow_mut().pop(), Some(address.clone()));
+    window.harness.get_by_label_contains("It opens in your");
+    visit(&address);
+    window.run(2);
+    window
+        .harness
+        .get_by_label_contains("It is open in your browser");
     window.harness.get_by_label("Copy the lines").click();
     window.run(1);
     let mut copied = window.copied();

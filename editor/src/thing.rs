@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use bonekit_play::{Actor, Character, Look, TICK};
 use eframe::egui::{
-    self, Align2, Color32, Key, Pos2, Rect, Response, Sense, Ui, Vec2, WidgetInfo, pos2, vec2,
+    self, Align2, Color32, Event, Key, PointerButton, Pos2, Rect, Response, Sense, Ui, Vec2,
+    WidgetInfo, pos2, vec2,
 };
 use eframe::wgpu;
 use kurbo::Vec2 as Point;
@@ -91,6 +92,35 @@ pub struct Thing {
     canvas: Option<Canvas>,
     /// What was painted last: where it stood, the px of a point, how far it could reach, and where the picture lies.
     painted: Option<(Place, f32, Rect, Rect)>,
+}
+
+/// Whether the first button was pressed and let go on it since the last picture, wherever the pointer is now.
+fn went(response: &Response) -> [bool; 2] {
+    let ctx = &response.ctx;
+    let button = |event: &Event| match event {
+        Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            ..
+        } => Some((*pos, *pressed)),
+        _ => None,
+    };
+    let events: Vec<_> = ctx.input(|i| i.events.iter().filter_map(button).collect());
+    let on_it = |at: Pos2| {
+        ctx.layer_id_at(at) == Some(response.layer_id)
+            && ctx.viewport(|v| {
+                // What is painted last lies on top, such as a bar.
+                let all = v.prev_pass.widgets.get_layer(response.layer_id);
+                let top = all.filter(|w| w.interact_rect.contains(at) && w.sense.senses_click());
+                top.last().is_some_and(|w| w.id == response.id)
+            })
+    };
+    [true, false].map(|way| {
+        events
+            .iter()
+            .any(|(at, pressed)| *pressed == way && on_it(*at))
+    })
 }
 
 impl Thing {
@@ -241,6 +271,13 @@ impl Thing {
             self.answer("focus");
         }
         let was = self.down;
+        // A quick finger presses, lets go and is away again before the next picture.
+        let [pressed, released] = went(response);
+        let tapped = !was && !down && (response.clicked() || (pressed && released));
+        if tapped && pressed {
+            self.answer("press");
+            self.answer("release");
+        }
         if down && !was {
             (self.held, self.long) = (0.0, false);
             self.from = response.interact_pointer_pos();
@@ -251,7 +288,7 @@ impl Thing {
             self.answer("release");
         }
         // A long press that was answered is no click any more. egui itself takes no slow press for a click, a page does.
-        if (was && !down && inside && !self.long) || (response.clicked() && !was) {
+        if (was && !down && (inside || released) && !self.long) || tapped {
             self.click();
         }
         if response.double_clicked() && !self.long {

@@ -155,7 +155,14 @@ pub struct Page {
     /// It was there already and stays as the person has made it.
     kept: bool,
     copied: bool,
+    /// A browser has asked for the page since it was sent there. Whether a program could be started says too little.
+    seen: Arc<AtomicBool>,
+    /// When the card first said that it opens.
+    since: Option<f64>,
 }
+
+/// So many seconds a browser gets until the card says that none came.
+const PATIENCE: f64 = 5.0;
 
 /// Writes the folder beside the files of the character: all that a page needs, without a look at anything else. What a
 /// person may have changed, the page and its style sheet, is written only when it is not there.
@@ -196,6 +203,8 @@ pub fn write(character: &Path, name: &str, c: &Character, bytes: &[u8]) -> Resul
         address: String::new(),
         kept,
         copied: false,
+        seen: Arc::default(),
+        since: None,
     })
 }
 
@@ -204,6 +213,7 @@ pub struct Server {
     folder: PathBuf,
     port: u16,
     ends: Arc<AtomicBool>,
+    seen: Arc<AtomicBool>,
 }
 
 #[allow(clippy::disallowed_types)]
@@ -214,21 +224,24 @@ impl Server {
         let port = listener.local_addr()?.port();
         let ends = Arc::new(AtomicBool::new(false));
         let (stop, place) = (ends.clone(), folder.to_path_buf());
+        let seen = Arc::new(AtomicBool::new(false));
+        let sees = seen.clone();
         std::thread::spawn(move || {
             for caller in listener.incoming() {
                 if stop.load(Ordering::Relaxed) {
                     return;
                 }
                 let Ok(caller) = caller else { continue };
-                let place = place.clone();
+                let (place, sees) = (place.clone(), sees.clone());
                 // A browser opens lines ahead of what it asks for, and one that says nothing must not hold up the others.
-                std::thread::spawn(move || answer(caller, &place, port));
+                std::thread::spawn(move || answer(caller, &place, port, &sees));
             }
         });
         Ok(Server {
             folder: folder.into(),
             port,
             ends,
+            seen,
         })
     }
 
@@ -278,7 +291,7 @@ fn asked(request: &str, port: u16) -> Result<&str, &'static str> {
 }
 
 #[allow(clippy::disallowed_types)]
-fn answer(mut caller: TcpStream, folder: &Path, port: u16) {
+fn answer(mut caller: TcpStream, folder: &Path, port: u16, seen: &AtomicBool) {
     const MOST: usize = 16 * 1024;
     let wait = Some(Duration::from_secs(10));
     if caller.set_read_timeout(wait).is_err() || caller.set_write_timeout(wait).is_err() {
@@ -301,7 +314,12 @@ fn answer(mut caller: TcpStream, folder: &Path, port: u16) {
         Ok((name, bytes.ok_or("404 Not Found")?))
     });
     let (status, kind, body) = match found {
-        Ok((name, bytes)) => ("200 OK", kind(name), bytes),
+        Ok((name, bytes)) => {
+            if name == "index.html" {
+                seen.store(true, Ordering::Relaxed);
+            }
+            ("200 OK", kind(name), bytes)
+        }
         Err(why) => (why, "text/plain; charset=utf-8", why.as_bytes().to_vec()),
     };
     let head = format!(
@@ -339,18 +357,39 @@ pub enum Asked {
 impl Page {
     /// Gives it an address: the server of its folder, or a new one.
     pub fn serve(&mut self, servers: &mut Vec<Server>) -> Result<&str, String> {
-        let known = servers.iter().find(|s| s.folder == self.folder);
-        self.address = match known {
-            Some(server) => server.address(),
+        let known = servers.iter().position(|s| s.folder == self.folder);
+        let server = match known {
+            Some(i) => &servers[i],
             None => {
                 let server = Server::open(&self.folder)
                     .map_err(|e| format!("The page cannot be opened from here: {e}"))?;
-                let address = server.address();
                 servers.push(server);
-                address
+                &servers[servers.len() - 1]
             }
         };
+        self.address = server.address();
+        self.seen = server.seen.clone();
+        self.send();
         Ok(&self.address)
+    }
+
+    /// A browser is asked to open it now.
+    fn send(&mut self) {
+        self.seen.store(false, Ordering::Relaxed);
+        self.since = None;
+    }
+
+    /// What is known about the browser at this time.
+    fn state(&mut self, now: f64) -> String {
+        let since = *self.since.get_or_insert(now);
+        match self.seen.load(Ordering::Relaxed) {
+            true => "It is open in your browser.".into(),
+            false if now - since < PATIENCE => "It opens in your browser.".into(),
+            false => format!(
+                "No browser has opened it yet. It is at {} as long as this editor is open: open it again, or type that into a browser.",
+                self.address
+            ),
+        }
     }
 
     /// The card over the window: where the folder is, and the lines for a page of one's own.
@@ -376,8 +415,13 @@ impl Page {
             true => " Its index.html was there already and stayed as it was.",
             false => "",
         };
+        let state = self.state(ui.input(|i| i.time));
+        if !self.seen.load(Ordering::Relaxed) {
+            // The one who answers the browser does not wake the window.
+            ui.ctx().request_repaint_after(Duration::from_millis(250));
+        }
         let about = format!(
-            "It is open in your browser. The folder {} holds everything it needs, also for a web server.{kept} After a change press the button again.",
+            "{state} The folder {} holds everything it needs, also for a web server.{kept} After a change press the button again.",
             start::brief(&self.folder, 48)
         );
         let about = words(about, SOFT, WIDE - 2.0 * RIM);
@@ -443,7 +487,10 @@ impl Page {
                 self.copied = true;
                 None
             }
-            Some(1) => Some(Asked::Open(self.address.clone())),
+            Some(1) => {
+                self.send();
+                Some(Asked::Open(self.address.clone()))
+            }
             Some(2) => Some(Asked::Open(acp::shown(&self.folder))),
             Some(_) => Some(Asked::Close),
             None => escape.then_some(Asked::Close),
