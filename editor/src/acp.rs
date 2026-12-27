@@ -678,6 +678,8 @@ pub fn codex_rules(folder: &Path, mut all: Map<String, Value>) -> Map<String, Va
     // It would tell its model that it can only read, and how to ask for a command. Neither is true here: every change is
     // asked for, and there are no commands. What is true stands in `intro`.
     all.insert("include_permissions_instructions".into(), false.into());
+    // The same once more: it names the folder, and that there is only the right to read.
+    all.insert("include_environment_context".into(), false.into());
     all
 }
 
@@ -701,7 +703,8 @@ pub fn intro(program: &Path, commands: bool) -> String {
             "You have no shell here, every command is refused. You can change the files in this folder: do it with \
              apply_patch, even if something says that your sandbox only reads. Each change goes to the editor, which \
              allows it or asks the person, so make it at once, do not ask for it in words, and never answer that you can \
-             only read. A change that is refused does not forbid the next one. If a change fails, say in one sentence why. \
+             only read. Only apply_patch shows whether a change works: a test of writing with any other tool says nothing, \
+             and the settings of Codex change nothing here. A change that is refused does not forbid the next one. If a change fails, say in one sentence why. \
              You read the files as the resources bonekit://character.toml and bonekit://drawing.svg of the server bonekit."
         }
         true => "The person is asked about every command, so use one only if nothing else does it.",

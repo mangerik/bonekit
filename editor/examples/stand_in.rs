@@ -635,12 +635,19 @@ impl Native {
                         { "model": "large", "displayName": "Large 5" }, { "model": "small", "displayName": "Small 5" },
                     ] }));
                 }
+                Some("config/read") => {
+                    let server = json!({ "command": "node_repl", "tools": { "js": { "approval_mode": "approve" } } });
+                    return result(json!({ "config": { "mcp_servers": { "node_repl": server } } }));
+                }
                 Some(way @ ("thread/start" | "thread/resume")) => {
                     // Taken up again it has what it was told at the beginning, by an editor that did not know better.
                     let told = params["developerInstructions"].as_str().unwrap_or_default();
                     self.folder = params["cwd"].as_str().unwrap_or_default().into();
                     self.only_reads = way == "thread/resume"
                         || params["config"]["include_permissions_instructions"] != false
+                        || params["config"]["include_environment_context"] != false
+                        // It would try to write with it, which its sandbox refuses.
+                        || params["config"]["mcp_servers"]["node_repl"]["enabled"] != false
                         || !told.contains("apply_patch");
                     return result(json!({ "thread": { "id": "t1" }, "model": "large" }));
                 }

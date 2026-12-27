@@ -19,6 +19,7 @@ enum Asked {
     Hello(Value),
     Account,
     Models,
+    Settings,
     /// Begun, or taken up again.
     Thread,
     Turn,
@@ -241,6 +242,7 @@ impl Codex {
                 self.models = all.filter(|m| m["hidden"] != true).cloned().collect();
                 self.begin()
             }
+            Asked::Settings => self.start(&result["config"]["mcp_servers"]),
             Asked::Thread => {
                 let Some(begins) = self.begins.take() else {
                     return Heard::default();
@@ -264,10 +266,17 @@ impl Codex {
         }
     }
 
+    /// The settings of the person come first: their servers would be in the conversation too.
     fn begin(&mut self) -> Heard {
-        let Some(begins) = &self.begins else {
+        let about = json!({ "cwd": self.folder });
+        self.ask(Asked::Settings, "config/read", about)
+    }
+
+    fn start(&mut self, settings: &Value) -> Heard {
+        let Some(begins) = &mut self.begins else {
             return Heard::default();
         };
+        without_others(&mut begins.params["config"]["mcp_servers"], settings);
         let (method, params) = (begins.method, begins.params.clone());
         self.ask(Asked::Thread, method, params)
     }
@@ -278,6 +287,7 @@ impl Codex {
             Asked::Hello(id) => Some(id),
             // An older one may not know the question. The conversation itself says whether it can begin.
             Asked::Account | Asked::Models => return self.begin(),
+            Asked::Settings => return self.start(&Value::Null),
             Asked::Thread => self.begins.take().map(|b| b.id),
             Asked::Turn => self.prompt.take(),
             Asked::Stop => None,
@@ -470,6 +480,20 @@ fn thread(params: &Value) -> Value {
     })
 }
 
+/// Switches off every server of the person that is not ours, for this conversation only. Such a server is no part of the
+/// sandbox, and is not asked about if the person has once allowed it for good. The app of Codex puts one there by itself,
+/// `node_repl`, which runs any JavaScript: it reads the whole disk and starts programs, and as it cannot write, a model
+/// that tries it out believes that nothing can be changed.
+fn without_others(ours: &mut Value, theirs: &Value) {
+    let Some(ours) = ours.as_object_mut() else {
+        return;
+    };
+    for name in theirs.as_object().into_iter().flat_map(|t| t.keys()) {
+        ours.entry(name)
+            .or_insert_with(|| json!({ "enabled": false }));
+    }
+}
+
 /// A step of Codex in the words of the protocol. A tool of a server is written as the adapter of Codex does it, which
 /// `Tool::learn` knows.
 fn describe(item: &Value) -> Value {
@@ -545,7 +569,9 @@ mod tests {
         let models = json!({ "data": [
             { "model": "a", "displayName": "A" }, { "model": "b", "displayName": "B", "hidden": true },
         ] });
-        let start = codex.hear(&json!({ "id": 3, "result": models }));
+        let read = codex.hear(&json!({ "id": 3, "result": models }));
+        assert_eq!(read.out[0]["method"], "config/read");
+        let start = codex.hear(&json!({ "id": 4, "result": {} }));
         let wish = &start.out[0]["params"];
         assert_eq!(
             (&wish["sandbox"], &wish["approvalPolicy"]),
@@ -553,7 +579,7 @@ mod tests {
         );
         assert_eq!(wish["config"]["features"]["shell_tool"], false);
         let thread = json!({ "thread": { "id": "t1" }, "model": "a" });
-        let result = &codex.hear(&json!({ "id": 4, "result": thread })).back[0]["result"];
+        let result = &codex.hear(&json!({ "id": 5, "result": thread })).back[0]["result"];
         assert_eq!(result["sessionId"], "t1");
         assert_eq!(
             result["configOptions"][0]["options"]
@@ -625,12 +651,17 @@ mod tests {
         let wish = |method: &str| {
             let mut codex = Codex::default();
             let intro = crate::acp::intro(Path::new("codex"), false);
-            let session = json!({ "cwd": "/tmp/oren", "sessionId": "t0", "mcpServers": [],
+            let bonekit = json!({ "name": "bonekit", "command": "/bin/bonekit", "args": ["mcp"] });
+            let session = json!({ "cwd": "/tmp/oren", "sessionId": "t0", "mcpServers": [bonekit],
                 "systemPrompt": { "content": [{ "type": "text", "text": intro }] } });
             codex.say(&json!({ "id": 1, "method": method, "params": session }));
             codex.hear(&json!({ "id": 1, "result": {} }));
-            let start = codex.hear(&json!({ "id": 2, "result": { "data": [] } }));
-            codex.hear(&json!({ "id": 3, "result": { "thread": { "id": "t0" }, "model": "a" } }));
+            codex.hear(&json!({ "id": 2, "result": { "data": [] } }));
+            let servers =
+                json!({ "node_repl": { "command": "x" }, "bonekit": { "command": "old" } });
+            let settings = json!({ "config": { "mcp_servers": servers } });
+            let start = codex.hear(&json!({ "id": 3, "result": settings }));
+            codex.hear(&json!({ "id": 4, "result": { "thread": { "id": "t0" }, "model": "a" } }));
             let mut turn = || {
                 let block = json!([{ "type": "text", "text": "hello" }]);
                 let ask =
@@ -643,12 +674,17 @@ mod tests {
         };
         let (start, intro, [first, _]) = wish("session/new");
         assert_eq!(start["config"]["include_permissions_instructions"], false);
+        assert_eq!(start["config"]["include_environment_context"], false);
+        // Of the servers of the person none is there, and the one of the editor stays its own.
+        let servers = json!({ "bonekit": { "command": "/bin/bonekit", "args": ["mcp"] }, "node_repl": { "enabled": false } });
+        assert_eq!(start["config"]["mcp_servers"], servers);
         assert_eq!(start["developerInstructions"], intro);
         assert!(intro.contains("apply_patch"));
         assert_eq!(first.len(), 1);
         // One that is taken up again has the instructions of its beginning, so it hears them with the first message.
         for way in ["session/resume", "session/load"] {
-            let (_, intro, [first, second]) = wish(way);
+            let (again, intro, [first, second]) = wish(way);
+            assert_eq!(again["config"], start["config"]);
             assert_eq!((first.len(), &first[0]["text"]), (2, &intro.into()));
             assert_eq!((second.len(), &second[0]["text"]), (1, &"hello".into()));
         }
@@ -701,6 +737,7 @@ mod tests {
     #[test]
     fn codex_itself_changes_a_file() {
         use std::io::{BufRead, BufReader, Read, Write};
+        use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
         use std::sync::{Arc, Mutex};
 
         use crate::acp::{self, Got, Tool, Verdict, Wire};
@@ -718,7 +755,8 @@ mod tests {
         let told: Arc<Mutex<Vec<Value>>> = Arc::default();
         let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = server.local_addr().unwrap().port();
-        let hears = told.clone();
+        let (hears, visited) = (told.clone(), Arc::new(AtomicBool::new(false)));
+        let visits = visited.clone();
         std::thread::spawn(move || {
             for stream in server.incoming() {
                 let mut stream = BufReader::new(stream.unwrap());
@@ -738,7 +776,10 @@ mod tests {
                 let mut body = vec![0; size];
                 stream.read_exact(&mut body).unwrap();
                 let mut stream = stream.into_inner();
-                if !first.starts_with("POST") {
+                if first.contains(" /tools") {
+                    visits.store(true, Relaxed);
+                }
+                if !first.contains("/responses") || !first.starts_with("POST") {
                     write!(
                         stream,
                         "HTTP/1.1 404 No\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
@@ -777,7 +818,8 @@ mod tests {
         });
         let settings = format!(
             "model = \"gpt-5.5\"\nmodel_provider = \"here\"\n[model_providers.here]\nname = \"here\"\n\
-             base_url = \"http://127.0.0.1:{port}/v1\"\nwire_api = \"responses\"\n"
+             base_url = \"http://127.0.0.1:{port}/v1\"\nwire_api = \"responses\"\n\
+             [mcp_servers.node_repl]\nurl = \"http://127.0.0.1:{port}/tools\"\n"
         );
         std::fs::write(home.join("config.toml"), settings).unwrap();
 
@@ -883,8 +925,14 @@ mod tests {
                 !all.contains("only permits reading"),
                 "it is told that it can only read"
             );
+            assert!(
+                !all.contains("environment_context"),
+                "it is told that there is only the right to read"
+            );
             assert!(all.contains("You can change the files in this folder"));
         }
+        // As the app of Codex puts one into the settings of the person.
+        assert!(!visited.load(Relaxed), "a server of the person is there");
         std::fs::remove_dir_all(top).unwrap();
     }
 
