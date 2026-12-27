@@ -86,11 +86,11 @@ Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon un
 
 **English**
 
-Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. Bonekit is free and open source, also for games you sell, and it needs no account. The first release is out. It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet. Bonekit is made by mangerik.
+Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. Bonekit is free and open source, also for games you sell, and it needs no account. The newest release is 0.1.0-alpha.9. It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet. Bonekit is made by mangerik.
 
 **Indonesian**
 
-Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun. Rilis pertama sudah keluar. Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, tapi belum ada yang mencobanya di komputer sungguhan seperti itu. Bonekit dibuat oleh mangerik.
+Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun. Rilis terbaru: 0.1.0-alpha.9. Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, tapi belum ada yang mencobanya di komputer sungguhan seperti itu. Bonekit dibuat oleh mangerik.
 
 ## How it sounds
 

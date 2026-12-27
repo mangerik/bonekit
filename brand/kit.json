@@ -62,7 +62,7 @@
 			"kind": "only with",
 			"en": "The files for Windows, and for Macs with Intel chips, are an alpha that nobody has tried on a real computer of that kind. Whoever names them says \"alpha\" in the same text, without a promise.",
 			"id": "File untuk Windows, dan untuk Mac dengan chip Intel, masih alpha dan belum ada yang mencobanya di komputer sungguhan seperti itu. Siapa pun yang menyebutnya menulis \"alpha\" di teks yang sama, tanpa janji.",
-			"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.6",
+			"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.9",
 			"find": "\\b(windows|intel)\\b",
 			"unless": "alpha|intel (or|atau) amd"
 		},
@@ -337,13 +337,13 @@
 					{
 						"en": "The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet.",
 						"id": "File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, tapi belum ada yang mencobanya di komputer sungguhan seperti itu.",
-						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.6"
+						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.9"
 					}
 				]
 			},
 			"press": {
-				"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. Bonekit is free and open source, also for games you sell, and it needs no account. The first release is out. It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet. Bonekit is made by mangerik.",
-				"id": "Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun. Rilis pertama sudah keluar. Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, tapi belum ada yang mencobanya di komputer sungguhan seperti itu. Bonekit dibuat oleh mangerik.",
+				"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. Bonekit is free and open source, also for games you sell, and it needs no account. The newest release is 0.1.0-alpha.9. It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet. Bonekit is made by mangerik.",
+				"id": "Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun. Rilis terbaru: 0.1.0-alpha.9. Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, tapi belum ada yang mencobanya di komputer sungguhan seperti itu. Bonekit dibuat oleh mangerik.",
 				"sentences": [
 					{
 						"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does.",
@@ -361,8 +361,8 @@
 						"source": "the email to the waiting list, sent when Bonekit opened"
 					},
 					{
-						"en": "The first release is out.",
-						"id": "Rilis pertama sudah keluar.",
+						"en": "The newest release is 0.1.0-alpha.9.",
+						"id": "Rilis terbaru: 0.1.0-alpha.9.",
 						"source": "https://bonekit.com/releases/"
 					},
 					{
@@ -373,7 +373,7 @@
 					{
 						"en": "The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet.",
 						"id": "File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, tapi belum ada yang mencobanya di komputer sungguhan seperti itu.",
-						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.6"
+						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.9"
 					},
 					{
 						"en": "Bonekit is made by mangerik.",
@@ -485,13 +485,28 @@
 					"source": "https://bonekit.com/features/"
 				},
 				{
-					"en": "Build the player once with Rust and load it, then `<bonekit-view src=\"send.bonekit\">` puts a drawing wherever you want it. It answers the mouse, a finger and the keyboard. The button stays one of your page and works without the drawing, too.",
-					"id": "Bangun pemutarnya sekali dengan Rust dan muat, lalu `<bonekit-view src=\"send.bonekit\">` menaruh gambar di mana pun kamu mau. Ia menjawab mouse, jari, dan keyboard. Tombolnya tetap milik halamanmu, dan tetap bekerja tanpa gambarnya.",
+					"en": "Get the player once and load it, then `<bonekit-view src=\"send.bonekit\">` puts a drawing wherever you want it. It answers the mouse, a finger and the keyboard. The button stays one of your page and works without the drawing, too.",
+					"id": "Ambil pemutarnya sekali dan muat, lalu `<bonekit-view src=\"send.bonekit\">` menaruh gambar di mana pun kamu mau. Ia menjawab mouse, jari, dan keyboard. Tombolnya tetap milik halamanmu, dan tetap bekerja tanpa gambarnya.",
 					"source": "https://bonekit.com/features/"
 				},
 				{
-					"en": "`bonekit new light --switch` or `--loader` begins one, in a file of about 49 KB, 14 KB with gzip. It is still until something happens. A plain button is better made with CSS.",
-					"id": "`bonekit new light --switch` atau `--loader` memulainya, dalam file sekitar 49 KB, 14 KB dengan gzip. Ia diam sampai ada yang terjadi. Tombol polos lebih baik dibuat dengan CSS.",
+					"en": "`bonekit new light --from switch` makes a folder of your own with the drawing, its line of HTML and the style sheet. `bonekit build light -o site` makes the file for the page, which also needs the style sheet and the player. Inside is a real switch, slider or button, so forms, the keyboard and your script work as always. Each file has at most 50 KB, 15 KB with gzip. A plain button is better made with CSS.",
+					"id": "`bonekit new light --from switch` membuat folder milikmu dengan gambarnya, baris HTML-nya, dan style sheet-nya. `bonekit build light -o site` membuat file untuk halamannya, yang juga butuh style sheet itu dan pemutarnya. Di dalamnya ada sakelar, slider, atau tombol sungguhan, jadi formulir, keyboard, dan skripmu bekerja seperti biasa. Setiap file paling besar 50 KB, 15 KB dengan gzip. Tombol polos lebih baik dibuat dengan CSS.",
+					"source": "https://bonekit.com/features/"
+				},
+				{
+					"en": "Every colour stands once at the top of `drawing.svg`, under the name of what it colours. Those of the finished ones stand out on a light page and on a dark one.",
+					"id": "Setiap warna tertulis satu kali di bagian atas `drawing.svg`, dengan nama benda yang diwarnainya. Warna komponen jadi terlihat jelas di halaman terang dan gelap.",
+					"source": "https://bonekit.com/features/"
+				},
+				{
+					"en": "`bonekit new light --switch` or `--loader` begins a drawn switch or loader. It is still until something happens.",
+					"id": "`bonekit new light --switch` atau `--loader` memulai sakelar atau loader bergambar. Ia diam sampai ada yang terjadi.",
+					"source": "https://bonekit.com/features/"
+				},
+				{
+					"en": "`[value.name]` moves through a clip with a number: a slider that somebody drags, or progress that fills. One that is called `scroll` goes with the scrolling of the page by itself.",
+					"id": "`[value.name]` menggerakkan sebuah klip dengan angka: slider yang digeser orang, atau progres yang terisi. Yang bernama `scroll` mengikuti scroll halaman dengan sendirinya.",
 					"source": "https://bonekit.com/features/"
 				},
 				{
@@ -520,9 +535,9 @@
 					"source": "https://bonekit.com/"
 				},
 				{
-					"en": "Tried so far: Claude Code, OpenCode and Codex.",
-					"id": "Yang sudah dicoba: Claude Code, OpenCode, dan Codex.",
-					"source": "https://bonekit.com/"
+					"en": "Claude Code, OpenCode and Codex have been tried in the chat of the editor.",
+					"id": "Claude Code, OpenCode, dan Codex sudah dicoba di obrolan editor.",
+					"source": "https://bonekit.com/ai-character-animation/"
 				},
 				{
 					"en": "Others start the same way, but were not tried.",
@@ -530,9 +545,9 @@
 					"source": "https://bonekit.com/"
 				},
 				{
-					"en": "Agents of three makers made new characters from one sentence, with no person helping: Anthropic, OpenAI (Codex) and DeepSeek. One run for each sentence and model: it shows that it works, not how often.",
-					"id": "Agent dari tiga pembuat menghasilkan karakter baru dari satu kalimat, tanpa bantuan orang: Anthropic, OpenAI (Codex), dan DeepSeek. Sekali jalan untuk setiap kalimat dan model: ini menunjukkan bahwa bisa, bukan seberapa sering.",
-					"source": "https://bonekit.com/"
+					"en": "Agents of three makers made new characters from one sentence, with no person helping: Anthropic, OpenAI (Codex) and DeepSeek. It was one run for each sentence and model, so it shows that it works, not how often.",
+					"id": "Agent dari tiga pembuat menghasilkan karakter baru dari satu kalimat, tanpa bantuan orang: Anthropic, OpenAI (Codex), dan DeepSeek. Sekali jalan untuk setiap kalimat dan model, jadi ini menunjukkan bahwa bisa, bukan seberapa sering.",
+					"source": "https://bonekit.com/ai-character-animation/"
 				},
 				{
 					"en": "No. Everything in Bonekit works without an agent: draw in Inkscape or Figma, mark the joints, done. The agent is a choice.",
@@ -625,8 +640,8 @@
 			"topic": "What is out",
 			"facts": [
 				{
-					"en": "The first release is out.",
-					"id": "Rilis pertama sudah keluar.",
+					"en": "The newest release is 0.1.0-alpha.9.",
+					"id": "Rilis terbaru: 0.1.0-alpha.9.",
 					"source": "https://bonekit.com/releases/"
 				},
 				{
@@ -637,7 +652,7 @@
 				{
 					"en": "The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet.",
 					"id": "File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, tapi belum ada yang mencobanya di komputer sungguhan seperti itu.",
-					"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.6"
+					"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.9"
 				}
 			]
 		},
@@ -648,6 +663,11 @@
 					"en": "The code is open under MIT or Apache 2.0, at your choice. The example characters have a licence of their own, CC BY 4.0.",
 					"id": "Kodenya terbuka dengan lisensi MIT atau Apache 2.0, pilih salah satu. Karakter contohnya punya lisensi sendiri, CC BY 4.0.",
 					"source": "https://bonekit.com/"
+				},
+				{
+					"en": "Nineteen finished components for web pages, under the same licences as the code.",
+					"id": "Sembilan belas komponen jadi untuk halaman web, dengan lisensi yang sama seperti kodenya.",
+					"source": "https://bonekit.com/releases/"
 				},
 				{
 					"en": "Oren, Kirana, Gupala, Jalak and Naga may be used under CC BY 4.0, also in games you sell, with the credit “Bonekit example characters by mangerik”.",
@@ -690,8 +710,8 @@
 					"source": "https://bonekit.com/"
 				},
 				{
-					"en": "The source of the player for web pages. You build it yourself with Rust: 159 KB with gzip in v0.1.0-alpha.6, without the characters.",
-					"id": "Sumber pemutar untuk halaman web. Kamu membangunnya sendiri dengan Rust: 159 KB dengan gzip di v0.1.0-alpha.6, tanpa karakternya.",
+					"en": "The player for web pages, as a finished file: 163 KB with gzip, without the characters.",
+					"id": "Pemutar untuk halaman web, sebagai file siap pakai: 163 KB dengan gzip, tanpa karakternya.",
 					"source": "https://bonekit.com/releases/"
 				},
 				{
@@ -780,29 +800,29 @@
 		{
 			"system": "macOS, Apple chips",
 			"out": true,
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-editor-macos-arm64.dmg",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-macos-arm64.tar.gz"
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.9/bonekit-editor-macos-arm64.dmg",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.9/bonekit-macos-arm64.tar.gz"
 		},
 		{
 			"system": "Linux, Intel or AMD",
 			"out": true,
-			"editor_deb": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-editor-linux-x64.deb",
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-editor-linux-x64.tar.gz",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-linux-x64.tar.gz"
+			"editor_deb": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.9/bonekit-editor-linux-x64.deb",
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.9/bonekit-editor-linux-x64.tar.gz",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.9/bonekit-linux-x64.tar.gz"
 		},
 		{
 			"system": "macOS, Intel chips",
 			"out": true,
 			"alpha": true,
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-editor-macos-intel.dmg",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-macos-intel.tar.gz"
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.9/bonekit-editor-macos-intel.dmg",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.9/bonekit-macos-intel.tar.gz"
 		},
 		{
 			"system": "Windows",
 			"out": true,
 			"alpha": true,
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-editor-windows-x64-setup.exe",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-windows-x64.zip"
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.9/bonekit-editor-windows-x64-setup.exe",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.9/bonekit-windows-x64.zip"
 		}
 	],
 	"brand": {
