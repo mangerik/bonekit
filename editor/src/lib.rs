@@ -13,6 +13,7 @@ mod changed;
 mod chat;
 mod chat_panel;
 mod claude;
+mod clicks;
 mod clips;
 mod codex;
 mod colours;

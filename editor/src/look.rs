@@ -13,6 +13,7 @@ use eframe::egui::{
     Shadow, Shape, Stroke, StrokeKind, Ui, UiBuilder, Vec2, Visuals, WidgetInfo, pos2, vec2,
 };
 
+use crate::clicks::Clicks;
 pub use crate::icons::icon_full as icon_of;
 use crate::icons::{self, icon, icon_full};
 
@@ -100,8 +101,8 @@ pub const TEXT: &str = "text";
 pub const MEDIUM: &str = "medium";
 pub const BOLD: &str = "bold";
 
-/// One variable font in three weights, and how the few ready-made things look: lists that scroll and the words that
-/// appear beside the pointer.
+/// One variable font in three weights, how the few ready-made things look: lists that scroll and the words that appear
+/// beside the pointer, and what counts as a click.
 pub fn set_style(ctx: &Context) {
     let mut fonts = FontDefinitions::empty();
     for (name, weight) in [(TEXT, 400.0), (MEDIUM, 500.0), (BOLD, 600.0)] {
@@ -115,6 +116,10 @@ pub fn set_style(ctx: &Context) {
         fonts.families.insert(family, vec![TEXT.into()]);
     }
     ctx.set_fonts(fonts);
+    // A press counts as a click however long it is held, as elsewhere. egui allows 0.8 seconds and measures them from
+    // picture to picture, so that a computer that is slow to paint loses quick clicks too.
+    ctx.options_mut(|o| o.input_options.max_click_duration = f64::INFINITY);
+    ctx.add_plugin(Clicks::default());
     ctx.all_styles_mut(|style| {
         let mut look = Visuals::dark();
         look.window_fill = RAISED;

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
-use eframe::egui::{Event, Key, Modifiers, Vec2, vec2};
+use eframe::egui::{Event, Key, Modifiers, PointerButton, Vec2, pos2, vec2};
 use egui_kittest::kittest::Queryable;
 use kit::{Window, copy_of, programs, settings};
 
@@ -108,6 +108,39 @@ fn can_be_skipped_at_every_step() {
             assert!(there(&window, "Open a folder"));
             window.press("Settings");
             assert!(there(&window, "Agents"));
+        }
+    }
+}
+
+/// Without a graphics card a picture can take longer than a second. A click that begins before it and ends after it is still
+/// one, and so is a click after which the pointer is somewhere else before the next picture.
+#[test]
+fn a_click_counts_on_a_slow_computer() {
+    let slow = 1.5;
+    for away in [None, Some(pos2(20.0, 300.0))] {
+        for pictures in [1, 2] {
+            let _alone = never_started("less");
+            let mut window = first_start();
+            let at = window.harness.get_by_label("Skip for now").rect().center();
+            window.harness.hover_at(at);
+            window.run(1);
+            let button = |pressed| Event::PointerButton {
+                pos: at,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            window.harness.input_mut().events.push(button(true));
+            if pictures == 2 {
+                window.run(1);
+                let now = window.harness.ctx.input(|i| i.time);
+                window.harness.input_mut().time = Some(now + slow);
+            }
+            let events = &mut window.harness.input_mut().events;
+            events.push(button(false));
+            events.extend(away.map(Event::PointerMoved));
+            window.run(3);
+            assert_eq!(step(&window), None, "{pictures} pictures, {away:?}");
         }
     }
 }
