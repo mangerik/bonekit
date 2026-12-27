@@ -361,6 +361,31 @@ fn a_quick_click_counts() {
     gone(home);
 }
 
+/// The stage shows the button as the page has it, with its words, and they can be typed.
+#[test]
+fn the_words_on_a_button_are_seen_and_typed() {
+    let home = home("words");
+    let mut window = taken("button", &home);
+    let field = "Words on the button";
+    let says = |window: &Window| window.harness.get_by_label(field).value();
+    assert_eq!(says(&window).as_deref(), Some("Order again"));
+    window.harness.get_by_label(field).click();
+    window.run(2);
+    window.command(Modifiers::COMMAND, Key::A);
+    window.harness.event(Event::Text("Buy now".into()));
+    window.run(2);
+    window.settle();
+    window.picture("components-words");
+    let line = std::fs::read_to_string(home.join("button/use.html")).unwrap();
+    assert!(line.contains("</bonekit-view>Buy now</button>"), "{line}");
+    // One with an icon has none.
+    drop(window);
+    let window = taken("bell", &home);
+    assert!(!there(&window, field));
+    drop(window);
+    gone(home);
+}
+
 /// With the player inside the program all of it is written and opened, and without it that is said.
 #[test]
 fn one_button_puts_it_into_a_page() {

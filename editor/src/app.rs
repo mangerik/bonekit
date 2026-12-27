@@ -1535,6 +1535,14 @@ impl App {
             if let Some((_, before)) = &self.tab.thing {
                 thing.follow(before);
             }
+            if let Some(document) = self
+                .tab
+                .document
+                .as_ref()
+                .filter(|_| thing::peeks(&thing.c))
+            {
+                thing.words = web::words(&document.path, &document.name, &thing.c);
+            }
             self.tab.thing = Some((shown.version, thing));
         }
         let Some((_, thing)) = &mut self.tab.thing else {
@@ -1575,6 +1583,12 @@ impl App {
                 }
                 ui.ctx().request_repaint();
             }
+        }
+        if let Some(document) = self.tab.document.as_ref().filter(|d| d.is_folder())
+            && let Some(words) = thing.field(ui, sky)
+            && let Err(e) = web::say(&document.path, &document.name, &thing.c, &words)
+        {
+            self.tab.chat.trouble = Some(format!("The words cannot be saved: {e}"));
         }
         stage.zooms(ui, sky, place);
         stage.covered = 0.0;

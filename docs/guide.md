@@ -235,7 +235,7 @@ from = 45                                             # which way it goes
 | Slider | A `[value.name]`, with `hover` and `press`. The box is wide, 320 x 64 |
 | Progress | A `[value.name]`, without `hover` and `press` |
 | Button with an icon | `hover`, `press` or a `click` in `[on]`, and no `on`. All of it is drawn, and no words |
-| Button with words | The same with `box = [0, 0, 120, 72]`: draw only somebody who comes up behind its upper edge, at y = 72. The page draws the button and its words |
+| Button with words | The same with `box = [0, 0, 120, 72]`: draw only somebody who comes up behind its upper edge, at y = 72. The page draws the button and its words. In the editor they are typed at the lower left of the stage; until then they are the name |
 | Button that stays pressed, such as play and pause | `hover` and `press`, and one state with a name of its own, such as `playing` |
 | Loader | None of these, and no `click`, for nobody presses a loader. It goes round in `[idle]`, and `[state.done]`, which the page switches on, ends it |
 
@@ -792,6 +792,8 @@ The start screen shows the [nineteen finished components](#finished-ones-to-take
 A drawing that waits behind a button of the page, as `button` does, is shown with a button in front.
 
 **Its colours** stand as dots at the left of the stage. Press one and choose: in the field, with one of the colours that the finished components have, or by typing it, such as `#0B9D6C`. All that has this colour changes with it. A pull is one step to undo, and *Save* writes only the colour into `drawing.svg`. The round arrow below the dots, which is there once a colour was changed, brings back the original ones: those of the finished component, also days later, or for a drawing of your own those it had when you opened it. *Put it in a web page* takes the colours that you see. The dots are the colours that stand once in `<style>` at the top of the drawing, as `.on { fill: #0B9D6C }`; a colour that is written at a shape belongs to that shape and has no dot.
+
+**The words on a button** that somebody looks over stand on the stage as they will in the page. Type yours at the lower left; until then they are those of `use.html`, or the name.
 
 **Put it in a web page** writes the folder `web` into the folder of the character and opens it in your browser. In it is everything that a page needs: the `.bonekit` file, `bonekit.js` and `bonekit.wasm`, `drawn.css`, the licences, and an `index.html` with the real control in it. Nothing else has to be fetched. The window shows the lines for a page of your own, with a button that copies them. After a change press it again: the drawing and the player are written anew, while an `index.html` and a `drawn.css` that are there stay as you left them. For your site, upload what is in `web`.
 

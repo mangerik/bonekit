@@ -111,8 +111,7 @@ fn html(name: &str, c: &Character) -> String {
             let state = &c.states[i].clip.name;
             format!(" aria-pressed=\"false\" onclick=\"const on = this.ariaPressed !== 'true'; this.ariaPressed = on; this.firstChild.set('{state}', on)\"")
         });
-        // Somebody who looks over the edge of a button with words, which the page draws. The guide says that this box means it.
-        if turns.is_empty() && 3.0 * w == 5.0 * h {
+        if thing::peeks(c) {
             return format!(
                 "<button type=\"button\" class=\"drawn\"><bonekit-view {file}></bonekit-view>{says}</button>"
             );
@@ -122,6 +121,56 @@ fn html(name: &str, c: &Character) -> String {
         );
     }
     format!("<bonekit-view label=\"{says}\" {file} style=\"width: 120px\"></bonekit-view>")
+}
+
+/// The line for a page: the own one of the folder, or what the drawing is for.
+fn line(character: &Path, name: &str, c: &Character) -> String {
+    let own = std::fs::read_to_string(character.join("use.html"));
+    let own = own.ok().and_then(|line| with_file(line.trim(), name));
+    own.unwrap_or_else(|| html(name, c))
+}
+
+/// Where the words stand in the line of a button that has some.
+fn spot(line: &str) -> Option<std::ops::Range<usize>> {
+    const END: &str = "</bonekit-view>";
+    let tag = line.strip_prefix("<button")?.split('>').next()?;
+    let from = line.find(END)? + END.len();
+    let to = line.rfind("</button>").filter(|to| *to >= from)?;
+    (!tag.contains("aria-label")).then_some(from..to)
+}
+
+const MEANT: [(&str, &str); 3] = [("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&")];
+
+/// What stands on the button of the page, if it is one with words.
+pub fn words(character: &Path, name: &str, c: &Character) -> Option<String> {
+    let line = line(character, &plain(name), c);
+    let words = line[spot(&line)?].to_string();
+    Some(
+        MEANT
+            .iter()
+            .fold(words, |w, (html, own)| w.replace(html, own)),
+    )
+}
+
+/// Puts other words on it, or its name for none: into use.html, and into the page that was written already if this line is still there.
+pub fn say(character: &Path, name: &str, c: &Character, words: &str) -> std::io::Result<()> {
+    let old = line(character, &plain(name), c);
+    let Some(spot) = spot(&old) else {
+        return Ok(());
+    };
+    // Without any the button would say nothing to somebody who hears the page.
+    let words = if words.trim().is_empty() { name } else { words };
+    let html = MEANT.iter().rev();
+    let words = html.fold(words.to_string(), |w, (html, own)| w.replace(own, html));
+    let new = format!("{}{words}{}", &old[..spot.start], &old[spot.end..]);
+    bonekit_core::replace_file(&character.join("use.html"), format!("{new}\n").as_bytes())?;
+    let page = character.join(FOLDER).join("index.html");
+    match std::fs::read_to_string(&page) {
+        Ok(text) if text.contains(&old) => {
+            bonekit_core::replace_file(&page, text.replace(&old, &new).as_bytes())
+        }
+        _ => Ok(()),
+    }
 }
 
 /// The page around it. Whoever changes it keeps it: it is written once.
@@ -185,9 +234,7 @@ pub fn write(character: &Path, name: &str, c: &Character, bytes: &[u8]) -> Resul
     };
     let name = plain(name);
     let folder = character.join(FOLDER);
-    let own = std::fs::read_to_string(character.join("use.html"));
-    let own = own.ok().and_then(|line| with_file(line.trim(), &name));
-    let line = own.unwrap_or_else(|| html(&name, c));
+    let line = line(character, &name, c);
     let css = std::fs::read(character.join("drawn.css"));
     let css = css.unwrap_or_else(|_| bonekit_core::DRAWN.into());
     let put = |file: &str, bytes: &[u8]| {
@@ -552,6 +599,32 @@ mod tests {
                 "{line}"
             );
         }
+    }
+
+    #[test]
+    fn other_words_go_onto_the_button_and_into_its_page() {
+        let folder = std::env::temp_dir().join(format!("bonekit-words-{}", std::process::id()));
+        std::fs::create_dir_all(folder.join(FOLDER)).unwrap();
+        let of = |name| {
+            let one = bonekit_core::Finished::named(name).unwrap();
+            made(name, one.files[1].1, one.files[0].1)
+        };
+        let button = of("button");
+        let said = |c| words(&folder, "buy-now", c);
+        assert_eq!(said(&button).as_deref(), Some("Buy now"));
+        let bell = of("bell");
+        assert_eq!(said(&bell), None);
+        let page = folder.join(FOLDER).join("index.html");
+        let before = format!("<b>mine</b>{}<i>", line(&folder, "buy-now", &button));
+        std::fs::write(&page, &before).unwrap();
+        say(&folder, "buy-now", &button, "Salt & <Pepper>").unwrap();
+        assert_eq!(said(&button).as_deref(), Some("Salt & <Pepper>"));
+        let after = std::fs::read_to_string(&page).unwrap();
+        let words = before.replace("Buy now", "Salt &amp; &lt;Pepper&gt;");
+        assert_eq!(after, words);
+        say(&folder, "buy-now", &button, " ").unwrap();
+        assert_eq!(said(&button).as_deref(), Some("buy-now"));
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

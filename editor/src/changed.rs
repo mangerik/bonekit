@@ -87,6 +87,36 @@ pub fn tell(old: &[String; 2], new: &[String; 2]) -> Told {
     Told { title, clip, rows }
 }
 
+/// The same for something that was just made. What it began with says nothing to whoever asked for it.
+pub fn made(name: &str, new: &[String; 2], whole: bool) -> Told {
+    let outline = Outline::read(&new[0]).ok();
+    let of = |section| -> Vec<String> {
+        let all = outline.as_ref().map(|o| o.section(section));
+        all.into_iter().flatten().map(|(name, _)| name).collect()
+    };
+    let count = |n: usize, one: &str| match n {
+        1 => format!("1 {one}"),
+        n => format!("{n} {one}s"),
+    };
+    let mut says = vec![count(of("parts").len(), "part")];
+    let clips = of("clip").len();
+    if clips > 0 {
+        says.push(count(clips, "move"));
+    }
+    let answers: Vec<_> = of("state").into_iter().chain(of("on")).collect();
+    let answers = answers.join(", ").replace('_', " ");
+    let answers = match answers.is_empty() {
+        true => String::new(),
+        false => format!(". It answers {answers}"),
+    };
+    let end = if whole { "is made" } else { "is begun" };
+    Told {
+        title: format!("{name} {end}"),
+        clip: None,
+        rows: vec![row("", says.join(", ") + &answers)],
+    }
+}
+
 /// The clip to go to. A state is not on the stage as a clip.
 fn playable(name: &str) -> Option<String> {
     (!name.starts_with("state.")).then(|| name.into())
@@ -336,6 +366,17 @@ mod tests {
             new = new.replacen(from, to, 1);
         }
         tell(&[OLD.into(), "<svg/>".into()], &[new, "<svg/>".into()])
+    }
+
+    #[test]
+    fn says_of_a_new_one_only_what_it_is() {
+        let new = "[parts]\nhead = {}\ncoin = {}\n\n[on]\nclick = \"grab\"\n\n[state.hover]\nhead = 2\n\n[state.press]\nhead = 1\n\n[clip.grab]\nhead = 3\n";
+        let new = [new.into(), "<svg/>".into()];
+        let told = made("buy-now", &new, true);
+        assert_eq!(told.title, "buy-now is made");
+        let wanted = ": 2 parts, 1 move. It answers hover, press, click";
+        assert_eq!(lines(&told), [wanted]);
+        assert_eq!(made("buy-now", &new, false).title, "buy-now is begun");
     }
 
     fn lines(told: &Told) -> Vec<String> {

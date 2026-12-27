@@ -5,13 +5,13 @@ use std::sync::Arc;
 
 use bonekit_play::{Actor, Character, Look, TICK};
 use eframe::egui::{
-    self, Align2, Color32, Event, Key, PointerButton, Pos2, Rect, Response, Sense, Ui, Vec2,
-    WidgetInfo, pos2, vec2,
+    self, Align2, Color32, Event, Key, PointerButton, Pos2, Rect, Response, Sense, TextEdit, Ui,
+    UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 use eframe::wgpu;
 use kurbo::Vec2 as Point;
 
-use crate::look::{self, BRIGHT, CHOSEN, EDGE, FAINT, MEDIUM, MUTED, SIZE, SOFT, TEXT};
+use crate::look::{self, BOLD, BRIGHT, CHOSEN, EDGE, FAINT, MEDIUM, MUTED, SIZE, SOFT, TEXT};
 use crate::paint::{Atlas, Canvas, Painter, View};
 use crate::stage::Place;
 
@@ -51,6 +51,16 @@ pub fn slides(c: &Character) -> Option<(usize, bool)> {
     Some((value, pulled))
 }
 
+/// Whether it looks over the edge of a button with words, which the page draws. The guide says that this box means it.
+pub fn peeks(c: &Character) -> bool {
+    let [_, _, w, h] = fitted(c);
+    let button = ["hover", "press", "focus"]
+        .iter()
+        .any(|s| c.state(s).is_some());
+    let button = button || answers(c, "click");
+    is_ui(c) && button && turns(c).is_none() && slides(c).is_none() && 3.0 * w == 5.0 * h
+}
+
 /// Whether its file or a clip of this name answers what somebody does.
 pub fn answers(c: &Character, event: &str) -> bool {
     c.file.head.on.iter().any(|[e, _]| e == event) || c.clip(event).is_some()
@@ -68,6 +78,8 @@ pub struct Thing {
     pub c: Arc<Character>,
     /// Nothing of it is seen while it rests, because it waits behind a button of the page.
     behind: bool,
+    /// The words on that button, once somebody has looked them up.
+    pub words: Option<String>,
     atlas: Atlas,
     actor: Actor,
     /// At the last tick and at the one before it.
@@ -130,6 +142,7 @@ impl Thing {
         let look = actor.look();
         let mut thing = Thing {
             behind: false,
+            words: None,
             atlas: painter.atlas(&c),
             actor,
             looks: [look.clone(), look],
@@ -154,7 +167,7 @@ impl Thing {
         }
         // As in a page: what holds from the beginning is there in the first picture.
         (0..RESTED).for_each(|_| thing.tick());
-        thing.behind = thing.unseen();
+        thing.behind = thing.unseen() || peeks(&thing.c);
         thing
     }
 
@@ -168,7 +181,7 @@ impl Thing {
         })
     }
 
-    /// The button of the page before it, as components/drawn.css draws it, only without its words.
+    /// The button of the page before it, as components/drawn.css draws it, with its words if they are known.
     fn button(&self) -> Option<[f64; 4]> {
         let [x, y, w, h] = fitted(&self.c);
         self.behind
@@ -385,6 +398,48 @@ impl Thing {
             .intersect(Rect::everything_above(r.top() + 1.0));
         self.draw(painter, &p.with_clip_rect(above), place);
         p.rect_filled(r, r.height() / 2.0, look::BUTTON_OF_A_PAGE);
+        if let Some(words) = &self.words {
+            // As large as in the page, and smaller where they are long. No letter gets larger than the atlas likes.
+            let of = |size| p.layout_no_wrap(words.clone(), look::font(BOLD, size), Color32::WHITE);
+            let size = (0.35 * r.height()).min(120.0);
+            let room = r.width() - r.height();
+            let wide = of(size).size().x.max(1.0);
+            let text = of(size * (room / wide).min(1.0));
+            let at = r.center() - text.size() / 2.0;
+            p.with_clip_rect(p.clip_rect().intersect(r))
+                .galley(at, text, Color32::WHITE);
+        }
+    }
+
+    /// A field at the lower left of `r` for the words on the button. Gives them when they were changed.
+    pub fn field(&mut self, ui: &mut Ui, r: Rect) -> Option<String> {
+        let words = self.words.as_mut()?;
+        let name = "Words on the button";
+        let p = ui.painter().with_clip_rect(r);
+        let says = p.layout_no_wrap(name.into(), look::font(TEXT, SIZE), SOFT);
+        let size = vec2(says.size().x + 180.0, 40.0);
+        let card = Rect::from_min_size(r.left_bottom() + vec2(14.0, -14.0 - size.y), size);
+        ui.interact(
+            card,
+            ui.scope_id().with("words card"),
+            Sense::click_and_drag(),
+        );
+        look::float(&p, card);
+        let at = pos2(card.left() + 12.0, card.center().y - says.size().y / 2.0);
+        let left = at.x + says.size().x + 10.0;
+        p.galley(at, says, SOFT);
+        let place = Rect::from_x_y_ranges(left..=card.right() - 6.0, card.y_range().shrink(6.0));
+        p.rect_filled(place, 6.0, look::FIELD);
+        let inner = place.shrink2(vec2(8.0, 5.0));
+        let mut inside = ui.new_child(UiBuilder::new().max_rect(inner).id_salt("words"));
+        let edit = TextEdit::singleline(words)
+            .frame(egui::Frame::NONE)
+            .font(look::font(TEXT, SIZE))
+            .desired_width(inner.width())
+            .char_limit(60);
+        let edit = inside.add(edit);
+        edit.widget_info(|| WidgetInfo::labeled(egui::Role::TextInput, true, name));
+        edit.changed().then(|| words.clone())
     }
 
     /// One that rests is not painted again.

@@ -296,6 +296,8 @@ pub struct Chat {
     reads: Option<Reads>,
     /// The next run makes the character that was asked for on the start screen.
     makes: bool,
+    /// Nothing has been made of it yet, so what changes next is all of it.
+    fresh: bool,
     /// The person wants to see the settings, where agents are.
     pub wants_settings: bool,
 }
@@ -340,6 +342,7 @@ impl Default for Chat {
             owed: vec![],
             reads: None,
             makes: false,
+            fresh: false,
             wants_settings: false,
         }
     }
@@ -540,6 +543,7 @@ impl Chat {
         self.cost = None;
         self.broken_off = None;
         self.makes = false;
+        self.fresh = false;
         self.unread = None;
         self.menu = false;
         self.choosing_model = false;
@@ -707,6 +711,7 @@ impl Chat {
     pub fn make_new(&mut self) {
         self.leave();
         self.makes = true;
+        self.fresh = true;
     }
 
     /// Puts something beside the next message.
@@ -1503,6 +1508,8 @@ impl Chat {
             });
         }
         let before = talk.before.clone();
+        let name_of = talk.folder.file_name().unwrap_or_default();
+        let name_of = name_of.to_string_lossy().into_owned();
         if self.run.is_some() {
             // Each run has an agent of its own, which takes the conversation up again.
             self.broken_off.clone_from(&id);
@@ -1519,7 +1526,10 @@ impl Chat {
             self.note(text);
         }
         if let Some(after) = after {
-            let told = changed::tell(&before, &after);
+            let told = match std::mem::take(&mut self.fresh) {
+                true => changed::made(&name_of, &after, end.is_none()),
+                false => changed::tell(&before, &after),
+            };
             self.left = Some(after.clone());
             self.items.push(Item::Changed(Changed {
                 before,
