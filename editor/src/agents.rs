@@ -417,9 +417,7 @@ fn codex_in_app(apps: &Apps, starts: impl Fn(&Path) -> bool) -> InApp {
     }
     // Windows makes this folder for the app and takes it away with it.
     match inside(&apps.folder, "Packages").join(CODEX_APP).is_dir() {
-        true => InApp::Help(
-            "Windows does not let Bonekit start the Codex of its app. Install the command line version:",
-        ),
+        true => InApp::Help("Windows blocks the Codex of its app. Install another one:"),
         false => InApp::Nothing,
     }
 }
@@ -735,6 +733,9 @@ mod tests {
     fn finds_what_is_really_installed() {
         let wanted =
             std::env::var("BONEKIT_WANTED").expect("a name and a part of the path of each");
+        // editor/.cargo/config.toml keeps the tests away from what is installed.
+        // SAFETY: this test runs alone.
+        unsafe { std::env::remove_var("BONEKIT_EDITOR_PROGRAMS") };
         let look = || Found::look("", None);
         look();
         std::thread::sleep(std::time::Duration::from_secs(20));

@@ -496,7 +496,7 @@ fn says_what_helps_where_only_the_app_is_here() {
     window.harness.state_mut().look_for_agents_in(place);
     window.key(Key::Enter);
     window.key(Key::Enter);
-    let codex = "Codex. Windows does not let Bonekit start the Codex of its app. Install the command line version";
+    let codex = "Codex. Windows blocks the Codex of its app. Install another one";
     let antigravity =
         "Antigravity. Only its app is here. Bonekit needs the command line version too";
     assert!(there(&window, &format!("{codex}.")) && there(&window, &format!("{antigravity}.")));
