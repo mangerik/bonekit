@@ -237,7 +237,7 @@ from = 45                                             # which way it goes
 | Button with an icon | `hover`, `press` or a `click` in `[on]`, and no `on`. All of it is drawn, and no words |
 | Button with words | The same with `box = [0, 0, 120, 72]`: draw only somebody who comes up behind its upper edge, at y = 72. The page draws the button and its words |
 | Button that stays pressed, such as play and pause | `hover` and `press`, and one state with a name of its own, such as `playing` |
-| Loader | None of these: it goes round in `[idle]` |
+| Loader | None of these, and no `click`, for nobody presses a loader. It goes round in `[idle]`, and `[state.done]`, which the page switches on, ends it |
 
 **A switch, on and off,** is one file: `[state.on]` is how it looks for as long as it is on, see [States that last](#states-that-last). The template has one, and rolls there and back by itself. Build it beside the [player](#putting-it-into-a-web-page), the two files in `bonekit-web-player.zip`: `bonekit build light -o site`. The switch is a `<button>`, so it works with the keyboard and says its state, and the page only has to change `aria-checked`:
 

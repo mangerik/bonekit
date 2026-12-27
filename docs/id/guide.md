@@ -237,7 +237,7 @@ from = 45                                             # ke arah mana
 | Tombol dengan ikon | `hover`, `press`, atau `click` di `[on]`, dan tanpa `on`. Semuanya digambar, tanpa kata-kata |
 | Tombol dengan kata-kata | Sama, dengan `box = [0, 0, 120, 72]`: gambar hanya seseorang yang muncul dari balik tepi atasnya, di y = 72. Halaman yang menggambar tombol dan kata-katanya |
 | Tombol yang tetap tertekan, seperti putar dan jeda | `hover` dan `press`, dan satu keadaan dengan nama sendiri, misalnya `playing` |
-| Penanda muat | Tidak satu pun: ia berputar di `[idle]` |
+| Penanda muat | Tidak satu pun, dan tanpa `click`, karena tidak ada yang menekan penanda muat. Ia berputar di `[idle]`, dan `[state.done]`, yang dinyalakan halamannya, mengakhirinya |
 
 **Sakelar, menyala dan mati,** adalah satu file: `[state.on]` adalah tampilannya selama ia menyala, lihat [Keadaan yang bertahan](#keadaan-yang-bertahan). Templatnya sudah punya, dan berguling ke sana dan kembali dengan sendirinya. Bangun di samping [pemutarnya](#memasang-di-halaman-web), kedua file di `bonekit-web-player.zip`: `bonekit build light -o site`. Sakelarnya sebuah `<button>`, jadi ia bisa dipakai dengan keyboard dan menyebut keadaannya, dan halamannya hanya perlu mengubah `aria-checked`:
 

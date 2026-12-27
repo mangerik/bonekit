@@ -99,6 +99,13 @@ fn html(name: &str, c: &Character) -> String {
     let button = ["hover", "press", "focus"]
         .iter()
         .any(|s| c.state(s).is_some());
+    // Nobody presses a loader, even if it answers a click.
+    if !button && (c.state("done").is_some() || c.clip("done").is_some()) {
+        return format!(
+            "<label class=\"drawn\"><progress></progress>{} {says}</label>",
+            view("label=\"\" ")
+        );
+    }
     if button || turns.is_some() || thing::answers(c, "click") {
         let turns = turns.map_or(String::new(), |i| {
             let state = &c.states[i].clip.name;
@@ -522,8 +529,14 @@ mod tests {
             let line = html(one.name, &made(one.name, data, drawing));
             // What its own line has, also when that is not there.
             let own = one.html(one.name);
-            for control in ["type=\"checkbox\"", "type=\"range\"", "<button"] {
-                let play = one.name == "play" && control != "type=\"range\"";
+            for control in [
+                "type=\"checkbox\"",
+                "type=\"range\"",
+                "<button",
+                "<progress",
+            ] {
+                let play =
+                    one.name == "play" && ["type=\"checkbox\"", "<button"].contains(&control);
                 assert!(
                     play || line.contains(control) == own.contains(control),
                     "{line}"
