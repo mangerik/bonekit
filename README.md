@@ -50,7 +50,7 @@ You need **[Godot 4.7](https://godotengine.org/download)** or newer. The command
 
 What the editor can do is in the [guide](docs/guide.md#the-editor). `SHA256SUMS` beside the files holds their checksums.
 
-**For a web page,** take `bonekit-web-player.zip` as well, which the releases have from v0.1.0-alpha.7 on. It holds the player, ready to use, and an example page. [How to put a drawing into a page](docs/guide.md#putting-it-into-a-web-page).
+**For a web page,** take `bonekit-web-player.zip` as well, which the releases have from v0.1.0-alpha.8 on. It holds the player, ready to use, and an example page. [How to put a drawing into a page](docs/guide.md#putting-it-into-a-web-page).
 
 **To work with commands,** follow these three steps. They start in the same folder, an empty one for example.
 
@@ -68,7 +68,7 @@ Download the file for your computer and the Godot addon, `bonekit-godot-addon.zi
 Or with the [GitHub CLI](https://cli.github.com), here for a Mac with Apple silicon:
 
 ```sh
-gh release download v0.1.0-alpha.7 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*" --pattern "*addon.zip"
+gh release download v0.1.0-alpha.8 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*" --pattern "*addon.zip"
 ```
 
 The file holds one program, `bonekit`, which needs nothing else, and the licences of what is in it. Unpack it into a folder `bin` and let this terminal find it there:

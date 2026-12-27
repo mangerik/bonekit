@@ -57,7 +57,7 @@ Drawing, joints, parts, face, chains and effects are the same as for any other c
 
 `bonekit look pip -o pip.png` shows the idle and every clip once.
 
-**On a web page.** Build the mascot with `bonekit build pip -o site`, and put the two files of the [player](#putting-it-into-a-web-page) beside it, `bonekit.js` and `bonekit.wasm`. They are in `bonekit-web-player.zip` on the [releases page](https://github.com/mangerik/bonekit/releases), from v0.1.0-alpha.7 on. This page shows it, and each button plays a clip:
+**On a web page.** Build the mascot with `bonekit build pip -o site`, and put the two files of the [player](#putting-it-into-a-web-page) beside it, `bonekit.js` and `bonekit.wasm`. They are in `bonekit-web-player.zip` on the [releases page](https://github.com/mangerik/bonekit/releases), from v0.1.0-alpha.8 on. This page shows it, and each button plays a clip:
 
    ```html
    <!DOCTYPE html>
@@ -108,7 +108,7 @@ bonekit build light -o site      # makes site/light.bonekit
 cp light/drawn.css site/
 ```
 
-`bonekit.js` and `bonekit.wasm`, the [player](#putting-it-into-a-web-page), have to lie in `site/` as well. They are in `bonekit-web-player.zip` on the [releases page](https://github.com/mangerik/bonekit/releases), from v0.1.0-alpha.7 on. Then this is the whole page:
+`bonekit.js` and `bonekit.wasm`, the [player](#putting-it-into-a-web-page), have to lie in `site/` as well. They are in `bonekit-web-player.zip` on the [releases page](https://github.com/mangerik/bonekit/releases), from v0.1.0-alpha.8 on. Then this is the whole page:
 
    ```html
    <!DOCTYPE html>
@@ -1492,7 +1492,7 @@ func _on_defeat_finished() -> void:
 
 A page can play a character without Godot. The player is two files that lie side by side, `bonekit.js` and `bonekit.wasm`, 163 KB together when the server compresses them. It moves and paints a character as Godot does; checks on every change hold both to the same pictures.
 
-1. Fetch `bonekit-web-player.zip` from the [releases page](https://github.com/mangerik/bonekit/releases) and unpack it. Releases have it from v0.1.0-alpha.7 on. It holds both files, their licences, and an example page with a mascot that answers a click. The first line of `bonekit.js` names its version. Leave `NOTICES.txt` beside the two files when you put them online.
+1. Fetch `bonekit-web-player.zip` from the [releases page](https://github.com/mangerik/bonekit/releases) and unpack it. Releases have it from v0.1.0-alpha.8 on. It holds both files, their licences, and an example page with a mascot that answers a click. The first line of `bonekit.js` names its version. Leave `NOTICES.txt` beside the two files when you put them online.
 
    Or build both files yourself, from a copy of the repository of Bonekit and with [Rust](https://rustup.rs). They are then in `target/player/`:
 
@@ -1557,7 +1557,7 @@ The demo page of Bonekit uses all of this. It is in `site/`, and `tools/build-pa
 
 ### In a button or a link
 
-**New, and may still change.** `<bonekit-view>` puts a character file into a page with one line of HTML and without a script of your own. It answers whoever uses the button or the link around it. The text, the layout, the focus and what a click does stay with the page. Beside this page lie `bonekit.js` and `bonekit.wasm`, both out of `bonekit-web-player.zip` from the [releases page](https://github.com/mangerik/bonekit/releases) (from v0.1.0-alpha.7 on, or [build them](#putting-it-into-a-web-page)), `send.bonekit` from below and `pip.bonekit`, [the mascot](#a-mascot):
+**New, and may still change.** `<bonekit-view>` puts a character file into a page with one line of HTML and without a script of your own. It answers whoever uses the button or the link around it. The text, the layout, the focus and what a click does stay with the page. Beside this page lie `bonekit.js` and `bonekit.wasm`, both out of `bonekit-web-player.zip` from the [releases page](https://github.com/mangerik/bonekit/releases) (from v0.1.0-alpha.8 on, or [build them](#putting-it-into-a-web-page)), `send.bonekit` from below and `pip.bonekit`, [the mascot](#a-mascot):
 
    ```html
    <!DOCTYPE html>

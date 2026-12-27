@@ -448,7 +448,7 @@ In the page, once:
 <script type=\"module\" src=\"bonekit.js\"></script>
 And where it goes, also in {place}/use.html:
 {}
-bonekit.js and bonekit.wasm are in bonekit-web-player.zip on https://github.com/mangerik/bonekit/releases, from v0.1.0-alpha.7 on.
+bonekit.js and bonekit.wasm are in bonekit-web-player.zip on https://github.com/mangerik/bonekit/releases, from v0.1.0-alpha.8 on.
 more about all of this, and how its colours are changed: bonekit guide take",
         one.what,
         one.html(&name).trim_end()

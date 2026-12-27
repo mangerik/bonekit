@@ -69,7 +69,7 @@ Kebutuhan: **[Godot 4.7](https://godotengine.org/download)** atau lebih baru. Di
 
 Yang bisa dilakukan editornya ada di [panduan](docs/id/guide.md#editor). `SHA256SUMS` di samping file-file itu berisi checksum-nya.
 
-**Untuk halaman web,** ambil juga `bonekit-web-player.zip`, yang ada di rilis mulai v0.1.0-alpha.7. Isinya pemutar yang siap dipakai dan halaman contoh. [Cara menaruh gambar di halaman](docs/id/guide.md#memasang-di-halaman-web).
+**Untuk halaman web,** ambil juga `bonekit-web-player.zip`, yang ada di rilis mulai v0.1.0-alpha.8. Isinya pemutar yang siap dipakai dan halaman contoh. [Cara menaruh gambar di halaman](docs/id/guide.md#memasang-di-halaman-web).
 
 **Untuk bekerja dengan perintah,** ikuti ketiga langkah ini. Semuanya dimulai dari folder yang sama, misalnya folder kosong.
 
@@ -87,7 +87,7 @@ Unduh file untuk komputer Anda dan addon Godot, `bonekit-godot-addon.zip`, dari 
 Atau dengan [GitHub CLI](https://cli.github.com), contohnya untuk Mac dengan Apple silicon:
 
 ```sh
-gh release download v0.1.0-alpha.7 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*" --pattern "*addon.zip"
+gh release download v0.1.0-alpha.8 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*" --pattern "*addon.zip"
 ```
 
 Isinya satu program, `bonekit`, yang tidak membutuhkan apa pun lagi, dan lisensi dari yang ada di dalamnya. Buka ke folder `bin`, lalu beri tahu terminal ini tempatnya:
