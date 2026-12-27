@@ -31,6 +31,7 @@ use crate::look::{
     self, BOLD, BRIGHT, HIT, MEDIUM, MUTED, PANEL, Pressed as Listed, SIZE, SOFT, TEXT, Weight,
 };
 use crate::paint::{Atlas, Canvas, Painter};
+use crate::palette::Palette;
 use crate::playback::{Now, Playback};
 use crate::pointer;
 use crate::preferences::{self, Preferences, Wish};
@@ -89,7 +90,7 @@ fn begin_with(choice: Choice, home: &Path) -> Result<PathBuf, String> {
     if let Choice::Example(i) = choice {
         return EXAMPLES[i].put(home);
     }
-    let trouble = |e| format!("{} cannot be made: {e}", home.display());
+    let trouble = |e| format!("{} cannot be made: {e}", acp::shown(home));
     std::fs::create_dir_all(home).map_err(trouble)?;
     Ok(home.into())
 }
@@ -114,6 +115,7 @@ struct Tab {
     play: Playback,
     /// For [`Mode::Try`], with the version of the character that it is.
     thing: Option<(u64, Thing)>,
+    palette: Palette,
     stage: Stage,
     show: Show,
     /// The mode and the clip of the picture before.
@@ -156,6 +158,7 @@ impl Tab {
             tree: Tree::default(),
             play: Playback::default(),
             thing: None,
+            palette: Palette::default(),
             stage: Stage::on(settings::backdrop()),
             show: Show::default(),
             seen: None,
@@ -1269,7 +1272,7 @@ impl App {
         p.galley(pos2(start, high(&place)), place, MUTED);
         icon(p, pos2(end - 14.5, at.y), "chevron-down", 13.0, MUTED);
         look::focus(p, &response, r, 6.0);
-        if response.on_hover_text(path.display().to_string()).clicked() {
+        if response.on_hover_text(acp::shown(path)).clicked() {
             self.menu = !self.menu;
         }
         self.crumb = r;
@@ -1446,7 +1449,7 @@ impl App {
         let into = into.on_hover_text(match &game {
             Some(g) => format!(
                 "Builds into {} now. Every save does it too, until you stop it in Settings, Files.",
-                g.display()
+                acp::shown(g)
             ),
             None if mascot => {
                 "Choose a folder of your page or game. Every save builds into it.".into()
@@ -1524,7 +1527,7 @@ impl App {
     }
 
     /// The drawing as a page shows it: it answers the mouse, and a bar names what it has.
-    fn try_it(&mut self, ui: &Ui, sky: Rect) {
+    fn try_it(&mut self, ui: &mut Ui, sky: Rect) {
         let Some(shown) = &self.tab.shown else { return };
         if self.tab.thing.as_ref().is_none_or(|t| t.0 != shown.version) {
             let c = Character::read(&shown.finished.bytes).expect("it was read before");
@@ -1552,7 +1555,10 @@ impl App {
         let room = Rect::from_center_size(sheet.center(), sheet.size() * vec2(0.62, 0.46));
         let place = thing.fit(room);
         thing.stand(ui, &self.painter, sky, place, self.tab.show.calm);
-        thing.bar(ui, sky, &mut stage.dark);
+        let low = thing.bar(ui, sky, &mut stage.dark);
+        if let Some(document) = &mut self.tab.document {
+            self.tab.palette.ui(ui, sky, low + 10.0, document);
+        }
         stage.zooms(ui, sky, place);
         stage.backdrop = backdrop;
         self.tab.ready = if stage.shows.moves {
@@ -3078,7 +3084,7 @@ fn begin(folder: &Path, mascot: bool, after: Option<&Picture>) -> Result<String,
     };
     if let Some((_, png)) = after {
         let file = folder.join(bonekit_core::PICTURE);
-        std::fs::write(&file, png).map_err(|e| format!("{}: {e}", file.display()))?;
+        std::fs::write(&file, png).map_err(|e| format!("{}: {e}", acp::shown(&file)))?;
         about += &format!(
             ". The picture of the person lies in the folder as picture.png and decides how the character looks. It has to be drawn by hand{why}: follow the topic picture of the guide too, and hold the two together with look and picture"
         );

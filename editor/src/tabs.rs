@@ -11,6 +11,7 @@ use eframe::egui::{
     Shape, Stroke, StrokeKind, TextureId, Ui, UiBuilder, Vec2, ViewportCommand, pos2, vec2,
 };
 
+use crate::acp;
 use crate::icons::{icon, icon_full};
 use crate::look::{self, BOLD, BRIGHT, HIT, MEDIUM, MUTED, NEWS, PANEL, SIZE, SOFT, TEXT};
 
@@ -462,7 +463,7 @@ fn one(ui: &Ui, r: Rect, n: usize, sign: &Sign, on: bool, calm: bool) -> Option<
         true => format!("Close   {keys}"),
         false => "Close".into(),
     });
-    words.splice(0..0, sign.path.map(|path| path.display().to_string()));
+    words.splice(0..0, sign.path.map(|path| acp::shown(path)));
     let about = words.join("\n");
     (response.on_hover_text(about).clicked()).then_some(Pressed::Tab(n))
 }

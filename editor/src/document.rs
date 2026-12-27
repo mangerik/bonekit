@@ -10,13 +10,14 @@ use bonekit_play::Character;
 use eframe::egui;
 use toml::de::DeTable;
 
+use crate::acp;
 use crate::agent::Changes;
 use crate::text::NAMED;
-use crate::{joints, settings};
+use crate::{colours, joints, settings};
 
 const FILES: [&str; 2] = ["character.toml", "drawing.svg"];
 /// Holds changes that were not saved when the system ended the program.
-const LEFT_OVER: &str = "character.unsaved.toml";
+const LEFT_OVER: [&str; 2] = ["character.unsaved.toml", "drawing.unsaved.svg"];
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
 /// The same for characters in other folders, which takes a look into each.
 const LOOK_AROUND: Duration = Duration::from_secs(2);
@@ -25,6 +26,14 @@ const DEEP: usize = 3;
 const MOST_STEPS: usize = 500;
 
 type Stamp = Option<(SystemTime, u64)>;
+
+/// What a step to undo or to do again brings back.
+enum Step {
+    /// All of character.toml.
+    Data(String),
+    /// Only these colours of the drawing, which another program may have changed since.
+    Colours(colours::Values),
+}
 
 /// A compiled character, ready to draw, and the file it came from.
 pub struct Finished {
@@ -104,8 +113,11 @@ pub struct Document {
     pub revision: u64,
     /// The text as it is on the disk.
     saved: String,
-    past: Vec<String>,
-    future: Vec<String>,
+    saved_drawing: String,
+    /// The drawing as it was when it was opened.
+    first_drawing: String,
+    past: Vec<Step>,
+    future: Vec<Step>,
     /// A drag is going on, and its first change is already in the past.
     gesture: bool,
     /// Another text came to the disk while this one has changes of its own.
@@ -200,6 +212,8 @@ impl Document {
             written: HashMap::new(),
             revision: 0,
             saved: String::new(),
+            saved_drawing: String::new(),
+            first_drawing: String::new(),
             past: vec![],
             future: vec![],
             gesture: false,
@@ -234,15 +248,29 @@ impl Document {
     pub fn keep_changes(&self) {
         if self.unsaved() {
             // Nobody is left to tell when this fails.
-            let _ = std::fs::write(self.path.join(LEFT_OVER), &self.text);
+            let texts = [&self.text, &self.drawing];
+            for ((name, text), saved) in LEFT_OVER.iter().zip(texts).zip(self.on_disk()) {
+                if text != saved {
+                    let _ = std::fs::write(self.path.join(name), text);
+                }
+            }
         }
     }
 
     /// Takes such changes up again, as a step that can be undone.
     fn bring_back(&mut self) {
-        let file = self.path.join(LEFT_OVER);
+        let [file, drawn] = LEFT_OVER.map(|name| self.path.join(name));
         if !self.is_folder() || self.revision == 0 {
             return;
+        }
+        if let Ok(drawing) = std::fs::read_to_string(&drawn) {
+            let values = colours::between(&self.drawing, &drawing);
+            if !values.is_empty() {
+                self.paint(&values);
+                self.end_gesture();
+                self.notice = Some("These changes were not saved last time".into());
+            }
+            let _ = std::fs::remove_file(drawn);
         }
         if let Ok(text) = std::fs::read_to_string(&file) {
             if text != self.text {
@@ -277,7 +305,7 @@ impl Document {
             match std::fs::read(&file) {
                 Ok(bytes) => read.push(bytes),
                 Err(e) => {
-                    self.problems = vec![format!("{} cannot be read: {e}", file.display())];
+                    self.problems = vec![format!("{} cannot be read: {e}", acp::shown(&file))];
                     return;
                 }
             }
@@ -297,10 +325,16 @@ impl Document {
             return;
         };
         let first = self.revision == 0;
-        let before = [
-            self.text.clone(),
-            std::mem::replace(&mut self.drawing, drawing),
-        ];
+        if first {
+            self.first_drawing.clone_from(&drawing);
+        }
+        let before = [self.text.clone(), self.drawing.clone()];
+        if drawing != self.saved_drawing {
+            // Colours that were chosen here and not saved stay chosen, and are no news of somebody else.
+            let mine = colours::between(&self.saved_drawing, &self.drawing);
+            self.drawing = colours::set(&drawing, &mine).0;
+            self.saved_drawing = drawing;
+        }
         if text != self.saved && self.unsaved() && text != self.text {
             self.clash = Some(text);
         } else if text != self.saved {
@@ -370,6 +404,7 @@ impl Document {
         self.forget_news();
         let [text, drawing] = files.clone();
         self.clash = None;
+        self.saved_drawing.clone_from(&drawing);
         self.drawing = drawing;
         self.saved = text.clone();
         if text != self.text {
@@ -385,7 +420,11 @@ impl Document {
 
     /// Whether there are changes that the disk does not have.
     pub fn unsaved(&self) -> bool {
-        self.is_folder() && self.revision > 0 && self.text != self.saved
+        self.is_folder() && self.revision > 0 && self.on_disk() != [&self.text, &self.drawing]
+    }
+
+    fn on_disk(&self) -> [&String; 2] {
+        [&self.saved, &self.saved_drawing]
     }
 
     /// All changes until the next call are one step to undo.
@@ -400,8 +439,8 @@ impl Document {
     /// The text as it was when the drag began, so that each step of a drag starts from there and none adds up.
     pub fn before_gesture(&self) -> &str {
         match self.past.last().filter(|_| self.gesture) {
-            Some(text) => text,
-            None => &self.text,
+            Some(Step::Data(text)) => text,
+            _ => &self.text,
         }
     }
 
@@ -447,13 +486,57 @@ impl Document {
         self.end_gesture();
     }
 
+    /// Gives the drawing these colours. All until the next `end_gesture` is one step.
+    pub fn paint(&mut self, values: &[(String, String)]) {
+        let (drawing, before) = colours::set(&self.drawing, values);
+        if drawing == self.drawing {
+            return;
+        }
+        self.forget_news();
+        self.before = None;
+        self.drawing = drawing;
+        if !self.gesture {
+            self.step(Step::Colours(before));
+            self.gesture = true;
+        }
+        self.compile();
+    }
+
+    /// The colours that are others than in the beginning: than those of the finished component that this drawing still is
+    /// but for its colours, also days later, and else than when it was opened.
+    pub fn original_colours(&self) -> colours::Values {
+        let ways = bonekit_core::FINISHED.iter().find_map(|one| {
+            let back = colours::between(&self.drawing, one.files[0].1);
+            (colours::set(&self.drawing, &back).0 == one.files[0].1).then_some(back)
+        });
+        ways.unwrap_or_else(|| colours::between(&self.drawing, &self.first_drawing))
+    }
+
     fn change(&mut self, text: String) {
-        self.past.push(std::mem::replace(&mut self.text, text));
+        let before = std::mem::replace(&mut self.text, text);
+        self.step(Step::Data(before));
+    }
+
+    fn step(&mut self, before: Step) {
+        self.past.push(before);
         if self.past.len() > MOST_STEPS {
             self.past.remove(0);
         }
         self.future.clear();
         self.notice = None;
+    }
+
+    /// Brings back what a step holds, and gives the one that takes this back.
+    fn swap(&mut self, step: Step) -> Step {
+        self.notice = None;
+        match step {
+            Step::Data(text) => Step::Data(std::mem::replace(&mut self.text, text)),
+            Step::Colours(values) => {
+                let (drawing, before) = colours::set(&self.drawing, &values);
+                self.drawing = drawing;
+                Step::Colours(before)
+            }
+        }
     }
 
     pub fn can_undo(&self) -> bool {
@@ -468,9 +551,9 @@ impl Document {
         self.end_gesture();
         self.forget_news();
         self.before = None;
-        if let Some(text) = self.past.pop() {
-            self.notice = None;
-            self.future.push(std::mem::replace(&mut self.text, text));
+        if let Some(step) = self.past.pop() {
+            let back = self.swap(step);
+            self.future.push(back);
             self.compile();
         }
     }
@@ -479,9 +562,9 @@ impl Document {
         self.end_gesture();
         self.forget_news();
         self.before = None;
-        if let Some(text) = self.future.pop() {
-            self.notice = None;
-            self.past.push(std::mem::replace(&mut self.text, text));
+        if let Some(step) = self.future.pop() {
+            let back = self.swap(step);
+            self.past.push(back);
             self.compile();
         }
     }
@@ -511,17 +594,24 @@ impl Document {
             return;
         }
         self.end_gesture();
-        if self.unsaved() {
-            let file = self.path.join(FILES[0]);
-            if let Err(e) = bonekit_core::replace_file(&file, self.text.as_bytes()) {
-                self.notice = Some(format!("character.toml cannot be saved: {e}"));
+        let texts = [self.text.clone(), self.drawing.clone()];
+        for (i, text) in texts.into_iter().enumerate() {
+            if text == *self.on_disk()[i] {
+                continue;
+            }
+            let file = self.path.join(FILES[i]);
+            if let Err(e) = bonekit_core::replace_file(&file, text.as_bytes()) {
+                self.notice = Some(format!("{} cannot be saved: {e}", FILES[i]));
                 return;
             }
-            self.saved = self.text.clone();
+            match i {
+                0 => self.saved = text,
+                _ => self.saved_drawing = text,
+            }
             // This change of the file is not news.
             let now = self.stamps();
-            self.taken[0] = now[0];
-            self.seen[0] = now[0];
+            self.taken[i] = now[i];
+            self.seen[i] = now[i];
         }
         self.built = self.game.clone().map(|folder| Built {
             folder,

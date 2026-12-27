@@ -262,7 +262,7 @@ impl Line {
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut command, NO_WINDOW);
-        let failed = |e| format!("{} cannot be started: {e}", agent.program.display());
+        let failed = |e| format!("{} cannot be started: {e}", shown(&agent.program));
         let mut child = command.spawn().map_err(failed)?;
         let (input, output) = (child.stdin.take(), child.stdout.take());
         let errors = child.stderr.take();
@@ -534,7 +534,7 @@ pub fn ask_bonekit(bonekit: &Path, words: &[String]) -> Result<String, String> {
     std::os::windows::process::CommandExt::creation_flags(&mut command, NO_WINDOW);
     let said = command
         .output()
-        .map_err(|e| format!("{} cannot be started: {e}", bonekit.display()))?;
+        .map_err(|e| format!("{} cannot be started: {e}", shown(bonekit)))?;
     let text = |bytes: &[u8]| clean(&String::from_utf8_lossy(bytes));
     match said.status.success() {
         true => Ok(text(&said.stdout)),
@@ -569,11 +569,24 @@ pub fn clean_words(text: &str) -> String {
 
 /// A path as other programs read it: Windows writes `\\?\` before one that was looked up.
 pub fn plain(path: &Path) -> PathBuf {
-    let text = path.to_string_lossy();
-    match text.strip_prefix(r"\\?\") {
-        Some(rest) if cfg!(windows) && !rest.starts_with("UNC") => rest.into(),
+    match without_sign(&path.to_string_lossy()) {
+        Some(text) if cfg!(windows) => text.into(),
         _ => path.into(),
     }
+}
+
+/// `\\?\C:\a` is `C:\a`, and `\\?\UNC\server\share` is `\\server\share`. None if nothing like that is before it.
+fn without_sign(path: &str) -> Option<String> {
+    let rest = path.strip_prefix(r"\\?\")?;
+    Some(match rest.strip_prefix(r"UNC\") {
+        Some(share) => format!(r"\\{share}"),
+        None => rest.into(),
+    })
+}
+
+/// A path for a person to read.
+pub fn shown(path: &Path) -> String {
+    plain(path).display().to_string()
 }
 
 /// How the protocol writes pictures.
@@ -1300,6 +1313,22 @@ mod tests {
             "cancelled"
         );
         assert_eq!(answer(&id, &only, true)["id"], "x");
+    }
+
+    #[test]
+    fn nobody_sees_the_sign_that_windows_writes_before_a_path() {
+        let of = |path| without_sign(path);
+        let own = of(r"\\?\C:\Users\name\Bonekit\switch\web");
+        assert_eq!(own.unwrap(), r"C:\Users\name\Bonekit\switch\web");
+        assert_eq!(of(r"\\?\UNC\server\share\a").unwrap(), r"\\server\share\a");
+        assert_eq!(
+            [of(r"C:\a"), of(r"\\server\share"), of("/home/a")],
+            [None, None, None]
+        );
+        // As the editor gets it from the system.
+        let real = std::env::temp_dir().canonicalize().unwrap();
+        assert!(!shown(&real).contains('?'), "{}", shown(&real));
+        assert!(plain(&real).is_dir());
     }
 
     #[test]

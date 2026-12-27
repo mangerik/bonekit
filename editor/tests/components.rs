@@ -176,6 +176,92 @@ fn a_slider_is_pulled_and_a_menu_opens() {
     gone(home);
 }
 
+#[test]
+fn a_colour_is_changed_taken_back_and_saved() {
+    let home = home("colour");
+    let mut window = taken("switch", &home);
+    let file = home.join("switch/drawing.svg");
+    let before = std::fs::read_to_string(&file).unwrap();
+    let drawing = |w: &Window| w.harness.state().document().unwrap().drawing.clone();
+    window.press("On");
+    window.press("Colour on");
+    window.picture("components-colour");
+    window.press("Take #F04A1D");
+    window.settle();
+    let wanted = before.replace("#0B9D6C", "#F04A1D");
+    assert_eq!(drawing(&window), wanted);
+    assert!(window.harness.state().document().unwrap().unsaved());
+    // One pull over the field is one step, however far it goes.
+    let r = window.harness.get_by_label("Hue").rect();
+    window.pull(r.left_center(), vec2(0.5 * r.width(), 0.0));
+    window.run(3);
+    window.release(r.center());
+    assert!(drawing(&window) != wanted && drawing(&window) != before);
+    window.settle();
+    window.picture("components-colour-changed");
+    window.press("Undo");
+    assert_eq!(drawing(&window), wanted);
+    window.press("Undo");
+    assert_eq!(drawing(&window), before);
+    assert!(!window.harness.state().document().unwrap().unsaved());
+    window.press("Redo");
+    window.settle();
+    // Another program writes the drawing meanwhile. What was chosen here stays, and so does what was drawn there.
+    std::fs::write(&file, before.replace("rx=\"52\"", "rx=\"40\"")).unwrap();
+    window.until(|app| app.document().unwrap().drawing.contains("rx=\"40\""));
+    window.settle();
+    let both = wanted.replace("rx=\"52\"", "rx=\"40\"");
+    assert_eq!(drawing(&window), both);
+    window.press("Save");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), both);
+    window.settle();
+    window.press("Undo");
+    assert!(drawing(&window).contains("rx=\"40\"") && drawing(&window).contains("#0B9D6C"));
+    drop(window);
+    gone(home);
+}
+
+/// Also after it was saved, closed and opened again, and as one step to undo. A page gets the colours that are seen.
+#[test]
+fn the_original_colours_come_back() {
+    let home = home("original");
+    let mut window = taken("switch", &home);
+    let back = "Back to the original colours";
+    let file = home.join("switch/drawing.svg");
+    let before = std::fs::read_to_string(&file).unwrap();
+    assert!(window.harness.query_by_label(back).is_none());
+    window.press("Colour on");
+    window.press("Take #635BFF");
+    window.press("Colour off");
+    window.press("Take #E8356D");
+    window.press("Save");
+    window.settle();
+    window.picture("components-colour-original");
+    let changed = std::fs::read_to_string(&file).unwrap();
+    assert!(changed.contains("#635BFF") && changed.contains("#E8356D"));
+    if cfg!(bonekit_player) {
+        window.harness.state_mut().browse = Box::new(|_| {});
+        window.press("Put it in a web page");
+        window.run(3);
+        let page = std::fs::read(home.join("switch/web/switch.bonekit")).unwrap();
+        let same = bonekit_core::compile_folder(&home.join("switch"));
+        assert!(page == same.ok().unwrap().bytes);
+    }
+    drop(window);
+
+    let mut window = Window::sized(Some(home.join("switch")), vec2(1440.0, 900.0), 2.0);
+    window.settle();
+    let drawing = |w: &Window| w.harness.state().document().unwrap().drawing.clone();
+    window.press(back);
+    assert_eq!(drawing(&window), before);
+    window.settle();
+    assert!(window.harness.query_by_label(back).is_none());
+    window.press("Undo");
+    assert_eq!(drawing(&window), changed);
+    drop(window);
+    gone(home);
+}
+
 /// With the player inside the program all of it is written and opened, and without it that is said.
 #[test]
 fn one_button_puts_it_into_a_page() {

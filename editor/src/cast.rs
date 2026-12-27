@@ -10,6 +10,7 @@ use eframe::egui::{self, Color32, Pos2, Rect, Vec2, pos2, vec2};
 use eframe::wgpu;
 use kurbo::Vec2 as Point;
 
+use crate::acp;
 use crate::look;
 use crate::paint::{Atlas, Canvas, Painter, View};
 use crate::start;
@@ -132,7 +133,7 @@ impl Example {
     /// character is not completed with one of this.
     pub fn put(&self, home: &Path) -> Result<PathBuf, String> {
         let folder = home.join(self.id);
-        let trouble = |e| format!("{} cannot be written: {e}", folder.display());
+        let trouble = |e| format!("{} cannot be written: {e}", acp::shown(&folder));
         std::fs::create_dir_all(&folder).map_err(trouble)?;
         let files = [("drawing.svg", self.drawing), ("character.toml", self.data)];
         let own = files.iter().all(|(name, text)| {

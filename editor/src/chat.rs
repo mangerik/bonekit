@@ -940,7 +940,7 @@ impl Chat {
             return Err("The program bonekit is missing. It belongs beside this editor, and gives the agent its tools.".into());
         }
         std::fs::create_dir_all(&self.films)
-            .map_err(|e| format!("{}: {e}", self.films.display()))?;
+            .map_err(|e| format!("{}: {e}", acp::shown(&self.films)))?;
         let folder = acp::plain(folder);
         let commands = self.settings.commands
             && agent.id != SERVICE

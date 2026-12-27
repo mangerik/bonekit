@@ -787,7 +787,9 @@ Layar awal menampilkan [sembilan belas komponen yang sudah jadi](#yang-sudah-jad
 - nilainya, misalnya sudah sejauh mana sebuah unduhan, untuk digeser,
 - *Light* dan *Dark*, latar halaman di belakangnya.
 
-Gambar yang menunggu di balik tombol milik halaman, seperti `button`, ditampilkan dengan sebuah tombol di depannya. Warna diganti di bagian atas `drawing.svg`, oleh Anda atau agent Anda, dan panggung langsung menampilkannya.
+Gambar yang menunggu di balik tombol milik halaman, seperti `button`, ditampilkan dengan sebuah tombol di depannya.
+
+**Warnanya** ada sebagai titik di sebelah kiri panggung. Tekan satu lalu pilih: di bidang warna, dengan salah satu warna milik komponen yang sudah jadi, atau dengan mengetiknya, misalnya `#0B9D6C`. Semua yang berwarna sama ikut berubah. Satu tarikan adalah satu langkah untuk diurungkan, dan *Save* hanya menulis warnanya ke `drawing.svg`. Panah melingkar di bawah titik-titik itu, yang muncul setelah ada warna yang diganti, mengembalikan warna aslinya: warna milik komponen yang sudah jadi, juga berhari-hari kemudian, atau untuk gambar Anda sendiri warnanya saat dibuka. *Put it in a web page* memakai warna yang Anda lihat. Titik-titik itu adalah warna yang tertulis sekali di `<style>` di bagian atas gambar, seperti `.on { fill: #0B9D6C }`; warna yang ditulis pada sebuah bentuk adalah milik bentuk itu dan tidak punya titik.
 
 **Put it in a web page** menulis folder `web` di dalam folder karakternya dan membukanya di browser Anda. Isinya semua yang dibutuhkan sebuah halaman: file `.bonekit`, `bonekit.js` dan `bonekit.wasm`, `drawn.css`, lisensinya, dan `index.html` dengan kontrol yang sungguhan. Tidak ada lagi yang harus diunduh. Jendelanya menampilkan baris-baris untuk halaman Anda sendiri, dengan tombol untuk menyalinnya. Sesudah mengubah sesuatu, tekan lagi: gambar dan pemutarnya ditulis ulang, sedangkan `index.html` dan `drawn.css` yang sudah ada tetap seperti yang Anda tinggalkan. Untuk situs Anda, unggah isi `web`.
 

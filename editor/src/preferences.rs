@@ -11,6 +11,7 @@ use eframe::egui::{
     pos2, vec2,
 };
 
+use crate::acp;
 use crate::agents::{Agent, MAKERS, Maker};
 use crate::brands;
 use crate::chat::service::{Act, Page as Account};
@@ -250,7 +251,7 @@ impl Preferences {
                 let weight = if first { Weight::Solid } else { Weight::Ghost };
                 let about = match agent.signed_out {
                     true => "Not signed in. This line in a terminal does it:".into(),
-                    false => format!("Ready, at {}", agent.program.display()),
+                    false => format!("Ready, at {}", acp::shown(&agent.program)),
                 };
                 let r = c.agent(agent.sign(), &agent.name, &about, MUTED, 90.0);
                 let says = format!("Connect {}", agent.name);
@@ -377,7 +378,7 @@ impl Preferences {
                 self.models = Some(r);
             }
         }
-        let about = agent.program.display().to_string();
+        let about = acp::shown(&agent.program);
         c.row("Program", &about, MUTED, 0.0);
         if !agent.sign_in.is_empty() && fault.is_none() && line.is_none() {
             let about = format!("In a terminal, with {}", agent.sign_in);
@@ -415,7 +416,7 @@ impl Preferences {
         c.group("Folders with characters");
         for folder in &now.folders {
             let wide = c.wide_of("Remove");
-            let r = c.row(&short(folder), &folder.display().to_string(), MUTED, wide);
+            let r = c.row(&short(folder), &acp::shown(folder), MUTED, wide);
             let says = format!("Remove {} from the list", short(folder));
             if c.button(r, "Remove", &says, Weight::Quiet) {
                 wish = Some(Wish::ForgetFolder(folder.clone()));
@@ -653,7 +654,7 @@ fn about(c: &mut Column, now: &Now) -> Option<Wish> {
     let bonekit = now.chat.found.bonekit.as_ref();
     match bonekit {
         Some(path) => {
-            let path = path.display().to_string();
+            let path = acp::shown(path);
             let r = c.row("The program bonekit", &path, MUTED, 28.0);
             c.copies(r, &path);
         }
@@ -667,7 +668,7 @@ fn about(c: &mut Column, now: &Now) -> Option<Wish> {
         }
     }
     if let Some(folder) = settings::folder() {
-        let folder = folder.display().to_string();
+        let folder = acp::shown(&folder);
         let r = c.row("Settings", &folder, MUTED, 28.0);
         c.copies(r, &folder);
     }

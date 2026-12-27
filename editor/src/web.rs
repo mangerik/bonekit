@@ -15,6 +15,7 @@ use bonekit_play::Character;
 use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::{self, Align2, Key, Modifiers, Rect, Ui, pos2, vec2};
 
+use crate::acp;
 use crate::app;
 use crate::look::{self, BOLD, BRIGHT, SIZE, SOFT, TEXT, Weight};
 use crate::start;
@@ -172,7 +173,7 @@ pub fn write(character: &Path, name: &str, c: &Character, bytes: &[u8]) -> Resul
     let put = |file: &str, bytes: &[u8]| {
         let file = folder.join(file);
         bonekit_core::replace_file(&file, bytes)
-            .map_err(|e| format!("{} cannot be written: {e}", file.display()))
+            .map_err(|e| format!("{} cannot be written: {e}", acp::shown(&file)))
     };
     put(&format!("{name}.bonekit"), bytes)?;
     put("bonekit.js", js)?;
@@ -443,7 +444,7 @@ impl Page {
                 None
             }
             Some(1) => Some(Asked::Open(self.address.clone())),
-            Some(2) => Some(Asked::Open(self.folder.display().to_string())),
+            Some(2) => Some(Asked::Open(acp::shown(&self.folder))),
             Some(_) => Some(Asked::Close),
             None => escape.then_some(Asked::Close),
         }

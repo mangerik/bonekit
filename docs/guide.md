@@ -775,7 +775,9 @@ The start screen shows the [nineteen finished components](#finished-ones-to-take
 - its values, such as how far a download is, to pull,
 - *Light* and *Dark*, the ground of the page behind it.
 
-A drawing that waits behind a button of the page, as `button` does, is shown with a button in front. Colours are changed at the top of `drawing.svg`, by you or by your agent, and the stage shows it at once.
+A drawing that waits behind a button of the page, as `button` does, is shown with a button in front.
+
+**Its colours** stand as dots at the left of the stage. Press one and choose: in the field, with one of the colours that the finished components have, or by typing it, such as `#0B9D6C`. All that has this colour changes with it. A pull is one step to undo, and *Save* writes only the colour into `drawing.svg`. The round arrow below the dots, which is there once a colour was changed, brings back the original ones: those of the finished component, also days later, or for a drawing of your own those it had when you opened it. *Put it in a web page* takes the colours that you see. The dots are the colours that stand once in `<style>` at the top of the drawing, as `.on { fill: #0B9D6C }`; a colour that is written at a shape belongs to that shape and has no dot.
 
 **Put it in a web page** writes the folder `web` into the folder of the character and opens it in your browser. In it is everything that a page needs: the `.bonekit` file, `bonekit.js` and `bonekit.wasm`, `drawn.css`, the licences, and an `index.html` with the real control in it. Nothing else has to be fetched. The window shows the lines for a page of your own, with a button that copies them. After a change press it again: the drawing and the player are written anew, while an `index.html` and a `drawn.css` that are there stay as you left them. For your site, upload what is in `web`.
 

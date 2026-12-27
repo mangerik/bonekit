@@ -458,8 +458,9 @@ impl Thing {
         }
     }
 
-    /// The bar over the stage: what this drawing has, by name, and nothing else. `dark` is the ground behind it.
-    pub fn bar(&mut self, ui: &Ui, r: Rect, dark: &mut bool) {
+    /// The bar over the stage: what this drawing has, by name, and nothing else. `dark` is the ground behind it. Gives
+    /// where it ends.
+    pub fn bar(&mut self, ui: &Ui, r: Rect, dark: &mut bool) -> f32 {
         const EVENTS: [(&str, &str); 4] = [
             ("click", "Click"),
             ("double_click", "Double click"),
@@ -564,6 +565,7 @@ impl Thing {
             }
         }
         self.feel();
+        card.bottom()
     }
 
     /// A value with its number, to pull.

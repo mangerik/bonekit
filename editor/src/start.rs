@@ -13,6 +13,7 @@ use eframe::egui::{
     Ui, UiBuilder, pos2, vec2,
 };
 
+use crate::acp;
 use crate::agents::SERVICE;
 use crate::attach::CHIP;
 use crate::chat::Chat;
@@ -203,10 +204,11 @@ pub fn short(path: &Path) -> String {
 
 /// A path for reading: `~` is the home folder, and of one with more than `most` letters the middle is left out.
 pub fn brief(path: &Path, most: usize) -> String {
+    let path = &acp::plain(path);
     let home = std::env::home_dir().filter(|h| !h.as_os_str().is_empty());
     let (start, rest) = match home.as_deref().and_then(|h| path.strip_prefix(h).ok()) {
         Some(rest) => ("~", rest),
-        None => ("", path),
+        None => ("", path.as_path()),
     };
     let slash = std::path::MAIN_SEPARATOR;
     let whole = match start {
@@ -550,7 +552,7 @@ impl Start {
                 // Two folders may be shown with the same name.
                 let entry = |ui: &mut Ui| look::entry(ui, place, picture, &short(&folder), "", on);
                 let response = ui.push_id(&folder, entry).inner;
-                let whole = folder.display().to_string();
+                let whole = acp::shown(&folder);
                 if response.on_hover_text(whole).clicked() {
                     wanted = Some(folder);
                 }

@@ -9,6 +9,7 @@ use eframe::egui::{
     Shape, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
+use crate::acp;
 use crate::agents::{MAKERS, SERVICE};
 use crate::brands;
 use crate::cast::{Act, Cast, EXAMPLES, GUPALA, JALAK, KIRANA, NAGA, OREN, Player};
@@ -1897,6 +1898,7 @@ fn shortcuts(ui: &Ui, r: Rect, slim: bool) {
 
 /// A folder as people write it, with ~ for their own one.
 fn plain(folder: &Path) -> String {
+    let folder = &acp::plain(folder);
     let own = std::env::home_dir().filter(|h| h.parent().is_some());
     match own.and_then(|own| Some(folder.strip_prefix(own).ok()?.to_path_buf())) {
         Some(rest) => Path::new("~").join(rest).display().to_string(),

@@ -8,18 +8,19 @@ use bonekit_core::{Begin, FINISHED, Finished};
 use bonekit_play::Character;
 use eframe::egui::{self, Align2, Rect, Stroke, StrokeKind, Ui, pos2, vec2};
 
+use crate::acp;
 use crate::look::{self, BOLD, BRIGHT, MUTED, RAISED, SMALL, SOFT, TEXT, TITLE};
 use crate::paint::Painter;
 use crate::start;
 use crate::thing::{self, Thing};
 
-/// Px of a tile: its height, how wide it is at most, what is below it for its name, and between two of them.
-const HIGH: f32 = 68.0;
-const WIDE: f32 = 116.0;
+/// Px of a tile: its height at least and at most, how wide it is at most, what is below it for its name, and between two.
+const HIGH: [f32; 2] = [68.0, 112.0];
+const WIDE: f32 = 180.0;
 const NAME: f32 = 22.0;
 const BETWEEN: f32 = 8.0;
 const HEAD: f32 = 40.0;
-/// So many stand in a row at least: with ten of them there are two rows, which the smallest window has room for.
+/// So many stand in a row: that makes two rows, which the smallest window has room for. In a large one they are larger.
 const ROW: usize = 10;
 /// The pointer rests so many seconds on one until it shows what a click does, and again after so many.
 const SOON: f64 = 0.45;
@@ -27,6 +28,8 @@ const AGAIN: f64 = 1.7;
 
 /// Makes the folder of a person's own component in `home`. One that is there and still as it was made is that one.
 pub fn take(one: &'static Finished, home: &Path) -> Result<PathBuf, String> {
+    // The words about what went wrong hold it.
+    let home = &acp::plain(home);
     let mut names = std::iter::once(one.name.to_string());
     let mut more = (2..).map(|n| format!("{}{n}", one.name));
     loop {
@@ -89,17 +92,15 @@ impl Shelf {
         self.things.iter().all(Option::is_some)
     }
 
-    /// How many stand in a row of this width, and how wide each is.
-    fn columns(wide: f32) -> (usize, f32) {
-        let most = ((wide + BETWEEN) / (WIDE + BETWEEN)).ceil() as usize;
-        let columns = most.clamp(ROW, FINISHED.len());
-        let each = (wide + BETWEEN) / columns as f32 - BETWEEN;
-        (columns, each.min(WIDE))
+    /// How large a tile is where they have this width.
+    fn tile(wide: f32) -> egui::Vec2 {
+        let each = ((wide + BETWEEN) / ROW as f32 - BETWEEN).min(WIDE);
+        vec2(each, (0.62 * each).clamp(HIGH[0], HIGH[1]))
     }
 
     pub fn high(wide: f32) -> f32 {
-        let rows = FINISHED.len().div_ceil(Shelf::columns(wide).0) as f32;
-        HEAD + rows * (HIGH + NAME + BETWEEN) - BETWEEN
+        let rows = FINISHED.len().div_ceil(ROW) as f32;
+        HEAD + rows * (Shelf::tile(wide).y + NAME + BETWEEN) - BETWEEN
     }
 
     /// Gives the one that was pressed, whose folder is made in `home`. `calm` if nothing should move, not even under the pointer.
@@ -118,14 +119,14 @@ impl Shelf {
         let at = r.min + vec2(0.0, 12.0);
         let title = "UI components";
         let end = look::text(p, at, Align2::LEFT_CENTER, title, BOLD, TITLE, BRIGHT);
-        let (columns, wide) = Shelf::columns(r.width());
-        let step = vec2(wide + BETWEEN, HIGH + NAME + BETWEEN);
+        let size = Shelf::tile(r.width());
+        let step = size + vec2(BETWEEN, NAME + BETWEEN);
         let dt = f64::from(ui.input(|i| i.stable_dt).min(0.1));
         let (mut pressed, mut under) = (None, None);
         for (i, one) in FINISHED.iter().enumerate() {
-            let place = vec2((i % columns) as f32, (i / columns) as f32) * step;
+            let place = vec2((i % ROW) as f32, (i / ROW) as f32) * step;
             let place = r.min + vec2(0.0, HEAD) + place;
-            let place = Rect::from_min_size(place, vec2(wide, HIGH + NAME - 2.0));
+            let place = Rect::from_min_size(place, size + vec2(0.0, NAME - 2.0));
             let response = look::press(ui, place, &format!("Take {}", one.name), None);
             if response.clicked() {
                 pressed = Some(one);
@@ -134,7 +135,7 @@ impl Shelf {
             if hovered {
                 under = Some(i);
             }
-            let tile = place.with_max_y(place.top() + HIGH);
+            let tile = place.with_max_y(place.top() + size.y);
             p.rect_filled(tile, look::TILE, RAISED);
             let edge = if hovered { 0.3 } else { 0.05 };
             let edge = Stroke::new(1.0, look::white(edge));
@@ -147,7 +148,7 @@ impl Shelf {
                 continue;
             };
             if ui.is_rect_visible(tile) {
-                let stands = thing.fit(tile.shrink2(vec2(12.0, 14.0)));
+                let stands = thing.fit(tile.shrink2(vec2(12.0, 0.2 * size.y)));
                 thing.touch(&response);
                 let live = self.live.as_mut().filter(|l| l.at == i && hovered && !calm);
                 if let Some(live) = live {
@@ -246,10 +247,10 @@ mod tests {
     }
 
     #[test]
-    fn all_of_them_stand_in_two_rows_in_the_smallest_window() {
-        assert_eq!(Shelf::columns(712.0).0, 10);
+    fn they_grow_with_the_window_and_fit_into_the_smallest() {
         assert!(Shelf::high(712.0) < 240.0);
-        // They never get wider than they look good.
-        assert!(Shelf::columns(2400.0).1 <= WIDE);
+        assert_eq!(Shelf::tile(960.0).y, HIGH[0]);
+        assert!(Shelf::tile(1600.0).y > 90.0);
+        assert!(Shelf::tile(4000.0).x <= WIDE);
     }
 }
