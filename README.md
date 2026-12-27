@@ -4,7 +4,7 @@
 
 **English** · [Bahasa Indonesia](README.id.md)
 
-Vector characters that move, for **Godot 4** and the web. You draw a character as SVG and mark its joints in one text file. One command turns them into one character file, which Godot treats as a scene that is ready to play: bones, animations, attacks and a script to control it.
+Characters, mascots and UI that move, for the web and **Godot 4**. You draw one as SVG and mark its joints in one text file. One command turns them into one character file, which Godot treats as a scene that is ready to play: bones, animations, attacks and a script to control it.
 
 Bonekit is free and open source: the program, the editor, the Godot addon and the player for web pages. It needs no account. Get it from the **[releases page](https://github.com/mangerik/bonekit/releases)**, or see it move on [bonekit.com](https://bonekit.com).
 

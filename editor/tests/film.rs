@@ -99,8 +99,8 @@ fn films_the_agent_at_work() {
         window.run(2);
     };
     if made.is_some() {
-        type_in(&mut window, "Who is it?", &words);
-        type_in(&mut window, "Name of the character", &name);
+        type_in(&mut window, "What should it be?", &words);
+        type_in(&mut window, "Its name", &name);
         window.press("Make it");
     } else {
         type_in(&mut window, "Say what should change", &words);
@@ -287,7 +287,7 @@ fn rhythm(words: &str, each: f64) -> Vec<f64> {
 ///
 /// ```text
 /// 0 to 900 520
-/// 1.5 press Who is it?
+/// 1.5 press What should it be?
 /// 2 type 0.043
 /// 9 touch Picture
 /// 9.3 drop

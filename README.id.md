@@ -4,7 +4,7 @@
 
 [English](README.md) · **Bahasa Indonesia**
 
-Pembuat karakter dan animasi vektor 2D untuk **Godot 4** dan web. Gambar SVG dan satu file data dibangun dengan satu perintah menjadi satu file karakter, yang dikenali Godot sebagai scene yang siap dipakai di game, lengkap dengan tulang, animasi, dan skrip pengendali.
+Karakter, maskot, dan UI yang bergerak, untuk web dan **Godot 4**. Gambar SVG dan satu file data dibangun dengan satu perintah menjadi satu file karakter, yang dikenali Godot sebagai scene yang siap dipakai di game, lengkap dengan tulang, animasi, dan skrip pengendali.
 
 Bonekit gratis dan sumber terbuka: programnya, editornya, addon Godot, dan pemutar untuk halaman web. Tidak perlu akun. Ambil dari **[halaman rilis](https://github.com/mangerik/bonekit/releases)**, atau lihat karakternya bergerak di [bonekit.com](https://bonekit.com/id/).
 

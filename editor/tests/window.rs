@@ -629,7 +629,7 @@ fn hides_the_chat_and_opens_another_character_from_the_bar() {
     window.release(pos2(700.0, 500.0));
     assert!(window.harness.query_by_label("Open a folder").is_none());
     window.press("Open");
-    let all = window.harness.get_all_by_label("All characters");
+    let all = window.harness.get_all_by_label("Start screen");
     all.last().unwrap().click();
     window.run(3);
     window.settle();

@@ -735,7 +735,7 @@ impl Start {
 
     /// Whether somebody types in it.
     fn words_for_it(&mut self, ui: &mut Ui, r: Rect) -> bool {
-        let name = "Who is it?";
+        let name = "What should it be?";
         let font = look::font(TEXT, SAID);
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("words"));
         inside.shrink_clip_rect(r);
@@ -824,7 +824,7 @@ impl Start {
             .frame(egui::Frame::NONE)
             .align(Align2::LEFT_CENTER);
         let response = ui.put(r.shrink2(vec2(8.0, 3.0)), edit);
-        let says = "Name of the character";
+        let says = "Its name";
         let role = egui::Role::TextInput;
         response.widget_info(|| egui::WidgetInfo::labeled(role, true, says));
         if self.name.is_empty() {
@@ -913,7 +913,7 @@ impl Start {
             look::text(&p, at, Align2::LEFT_CENTER, &count, TEXT, SIZE, MUTED);
         } else if self.looked.is_some() {
             let at = whole.min + vec2(0.0, 40.0);
-            let says = "No character is in this folder yet. A new one appears here by itself.";
+            let says = "Nothing is in this folder yet. What you make appears here by itself.";
             look::text(&p, at, Align2::LEFT_TOP, says, TEXT, SIZE, SOFT);
         }
         let Start { cards, live, .. } = self;
@@ -958,7 +958,7 @@ fn no_agent(ui: &Ui, r: Rect, chat: &mut Chat) -> Option<Pressed> {
     let p = ui.painter();
     let (title, says, name) = match chat.found.agents.len() {
         0 => (
-            "Make characters from words",
+            "Make it from words",
             "Connect an AI agent of your own, and it draws what you describe. Everything else here works without one.",
             "Connect an agent",
         ),
@@ -1137,7 +1137,7 @@ fn welcome(ui: &Ui, whole: Rect) -> Option<Pressed> {
     ));
     let middle = r.center();
     let at = middle - vec2(0.0, 46.0);
-    let title = "Drop your characters here";
+    let title = "Drop a character or a UI component here";
     look::text(p, at, Align2::CENTER_CENTER, title, BOLD, TITLE, BRIGHT);
     let what = "A folder with drawing.svg and character.toml, a folder of such folders, or a .bonekit file";
     let text = p.layout(what.into(), look::font(TEXT, SIZE), SOFT, r.width() - 48.0);

@@ -25,6 +25,7 @@ use crate::preferences::{KEYS, Now, Wish, sizes};
 use crate::settings::{self, Motion};
 use crate::stage;
 use crate::tabs;
+use crate::thing;
 
 #[derive(Clone, Copy, PartialEq, PartialOrd)]
 enum Step {
@@ -50,6 +51,7 @@ pub enum Choice {
     Example(usize),
     New,
     Mascot,
+    Component,
 }
 
 /// What was asked for.
@@ -103,7 +105,7 @@ const LINE_UP: [(usize, f32); 5] = [
     (NAGA, 1.92),
 ];
 /// How many figures walk on the sheet of the fourth step.
-const FIGURES: usize = 5;
+const FIGURES: usize = 3;
 const DEPTH: [usize; 5] = [GUPALA, JALAK, KIRANA, NAGA, OREN];
 
 pub struct Welcome {
@@ -125,7 +127,7 @@ pub struct Welcome {
     figures: Vec<Player>,
     mascots: Vec<Player>,
     line: f32,
-    over: [bool; 2],
+    over: [bool; 3],
     /// Seconds until somebody does something without being asked, who that is, and who is looked at for how long.
     pause: f64,
     next: usize,
@@ -177,7 +179,7 @@ impl Welcome {
             figures: vec![],
             mascots: vec![],
             line: 0.5,
-            over: [false; 2],
+            over: [false; 3],
             pause: 0.0,
             next: 0,
             star: None,
@@ -273,7 +275,7 @@ impl Welcome {
         self.keyed |= matches!(go, Some(Go::On));
         match self.step {
             Step::Hello => {
-                let words = "Vector characters that move, for Godot 4 and the web.";
+                let words = "Characters, mascots and UI that move, for the web and Godot 4.";
                 let y = title(&page, &plan, "Welcome to Bonekit", words, LARGE);
                 go = go.or(leads(&page, &plan, y + 26.0, false, "Get started"));
             }
@@ -308,7 +310,7 @@ impl Welcome {
             }
             Step::First => {
                 let words = "Open an example, or make your own.";
-                title(&page, &plan, "Start your first character", words, TITLE);
+                title(&page, &plan, "Make something that moves", words, TITLE);
                 if let Some(choice) = self.first(&page, painter, plan.card, now.chat, calm) {
                     self.choice = Some(choice);
                     go = Some(Go::On);
@@ -328,6 +330,11 @@ impl Welcome {
                 shortcuts(&page, plan.card, plan.bar.is_some());
                 let name = match self.choice {
                     Some(Choice::Example(i)) => format!("Open {}", EXAMPLES[i].name),
+                    // The finished ones need nobody who draws.
+                    Some(Choice::Component) if now.chat.agent().is_none() => {
+                        "Choose a component".into()
+                    }
+                    Some(Choice::Component) => "Describe your component".into(),
                     // Nobody else could draw it.
                     _ if now.chat.agent().is_none() => "Connect an agent".into(),
                     Some(Choice::Mascot) => "Describe your mascot".into(),
@@ -1058,12 +1065,20 @@ impl Welcome {
             }
         }
         self.keyed = false;
-        let wide = (inner.width() - BETWEEN) / 2.0;
+        let wide = (inner.width() - 2.0 * BETWEEN) / 3.0;
         let about = |words| match chat.found.agents.is_empty() {
             true => "Needs an agent",
             false => words,
         };
         let own = [
+            (
+                Choice::Component,
+                "UI component",
+                match chat.found.agents.is_empty() {
+                    true => "Take a finished one",
+                    false => "From a sentence, for a web page",
+                },
+            ),
             (
                 Choice::New,
                 "Your own character",
@@ -1081,13 +1096,14 @@ impl Welcome {
             let place = Rect::from_min_size(pos2(x, inner.bottom() - size.y + 8.0), size);
             let chosen = self.choice == Some(one);
             let paint = |p: &egui::Painter, r: Rect| match one {
+                Choice::Component => self.controls(ui, painter, p, r, calm),
                 Choice::Mascot => self.page(painter, p, r),
                 _ => self.sheet(ui, painter, p, r, calm),
             };
             let response = look::tile(ui, place, name, about, chosen, paint);
             // Whoever is pointed at answers.
             let over = response.hovered() || response.has_focus();
-            if over && !self.over[n] && n == 1 {
+            if over && !self.over[n] && one == Choice::Mascot {
                 for (i, player) in self.mascots.iter_mut().enumerate() {
                     player.plan = vec![(0.12 * i as f64, Act::Play("cheer"))];
                 }
@@ -1098,6 +1114,50 @@ impl Welcome {
             }
         }
         choice
+    }
+
+    /// What is drawn for a page: a switch and a heart that go on and off, and a slider that follows the pointer. All of
+    /// them answer when they are pointed at.
+    fn controls(&mut self, ui: &Ui, painter: &Painter, p: &egui::Painter, r: Rect, calm: bool) {
+        p.rect_filled(r, look::TILE, look::SHEET);
+        let pointer = ui
+            .input(|i| i.pointer.hover_pos())
+            .filter(|at| r.contains(*at));
+        let dt = f64::from(ui.input(|i| i.stable_dt).min(0.05));
+        let part = |x: f32, y: f32, wide: f32, high: f32| {
+            let size = r.size() * vec2(wide, high);
+            Rect::from_center_size(r.min + r.size() * vec2(x, y), size)
+        };
+        let places = [
+            part(0.35, 0.36, 0.4, 0.4),
+            part(0.72, 0.36, 0.3, 0.42),
+            part(0.5, 0.76, 0.74, 0.26),
+        ];
+        for (i, (thing, place)) in self.cast.controls.iter_mut().zip(places).enumerate() {
+            let place = thing.fit(place);
+            if let Some((value, _)) = thing::slides(&thing.c) {
+                let way = match pointer {
+                    Some(at) => (at.x - r.left()) / r.width(),
+                    None if calm => 0.6,
+                    None => 0.5 - 0.4 * (0.9 * self.since).cos(),
+                };
+                thing.give(value, way.into());
+                // Its face is there while somebody is at it.
+                if let Some(hover) = thing.c.state("hover") {
+                    thing.pinned[hover] = true;
+                }
+            } else {
+                // One after the other, and longer on than off.
+                let t = (self.since / 3.6 + 0.85 - 0.3 * i as f32) % 1.0;
+                let on = calm || (t < 0.65) != pointer.is_some();
+                if on != thing.turned {
+                    thing.click();
+                }
+            }
+            thing.feel();
+            thing.pass(dt, None, place, calm);
+            thing.paint(painter, p, place);
+        }
     }
 
     /// How a character comes to be: on the left of the line its bones on the sheet, on the right the figure that they

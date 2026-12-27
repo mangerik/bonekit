@@ -707,7 +707,7 @@ fn many_tabs_scroll_and_the_one_in_view_is_seen() {
         window.run(2);
         assert_eq!(&name(&window).unwrap(), id);
         let tab = window.harness.get_by_label(id).rect();
-        let [home, plus] = ["Home", "Open or make another character"]
+        let [home, plus] = ["Home", "Open or make another one"]
             .map(|name| window.harness.get_by_label(name).rect());
         assert!(
             tab.left() >= home.right() && tab.right() <= plus.left(),
@@ -721,7 +721,7 @@ fn many_tabs_scroll_and_the_one_in_view_is_seen() {
     window.command(Modifiers::COMMAND, Key::Num7);
     window.harness.set_size(vec2(700.0, 640.0));
     window.run(3);
-    let [tab, plus] = [&long[5][..], "Open or make another character"]
+    let [tab, plus] = [&long[5][..], "Open or make another one"]
         .map(|name| window.harness.get_by_label(name).rect());
     assert!(tab.width() > 100.0 && tab.right() <= plus.left(), "{tab:?}");
     window.picture("tabs-scrolled");

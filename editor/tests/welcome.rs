@@ -6,8 +6,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
+use eframe::egui::accesskit::Toggled;
 use eframe::egui::{Event, Key, Modifiers, PointerButton, Vec2, pos2, vec2};
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use kit::{Window, copy_of, programs, settings};
 
 const SIZE: Vec2 = vec2(1440.0, 900.0);
@@ -261,10 +262,59 @@ fn leads_to_the_agents_when_there_is_nobody_who_draws() {
         let place = programs(&home, &["claude-agent-acp", "bonekit"]);
         window.harness.state_mut().look_for_agents_in(place);
         window.run(3);
-        window.press("All characters");
+        window.press("Start screen");
         window.settle();
         let focused = window.harness.ctx.memory(|m| m.focused());
         assert!(focused.is_some(), "{tile}");
+        remove(&home);
+    }
+}
+
+/// Whoever wants a component gets to where they are, with an agent or without.
+#[test]
+fn leads_to_the_components() {
+    for (agent, size) in [(true, SIZE), (false, SIZE), (true, NARROW), (false, NARROW)] {
+        let _alone = never_started("full");
+        let home = home("component");
+        let mut window = first_start_in(size);
+        if agent {
+            let place = programs(&home, &["claude-agent-acp", "bonekit"]);
+            window.harness.state_mut().look_for_agents_in(place);
+        }
+        let name = |what: &str| format!("onboarding-{what}-{}-{agent}", size.x);
+        for _ in 0..3 {
+            window.key(Key::Enter);
+        }
+        window.run(150);
+        window.picture(&name("page"));
+        // Only now, so that the picture shows the folder that everybody has.
+        window.harness.state_mut().set_home(home.clone());
+        window.press("UI component");
+        window.run(30);
+        window.picture(&name("ready"));
+        window.press(match agent {
+            true => "Describe your component",
+            false => "Choose a component",
+        });
+        window.settle();
+        assert_eq!(step(&window), None);
+        window.picture(&name("start"));
+        let shown = window.harness.get_by_label("Take switch").rect();
+        assert!(shown.bottom() < size.y, "a finished one is in sight");
+        if agent {
+            let kinds = ["UI component", "UI"].map(|kind| window.harness.query_by_label(kind));
+            let kind = kinds.into_iter().flatten().next().unwrap();
+            assert_eq!(kind.accesskit_node().toggled(), Some(Toggled::True));
+            let focused = window.harness.ctx.memory(|m| m.focused());
+            assert!(focused.is_some(), "the field waits for words");
+        } else {
+            assert!(there(&window, "Connect an agent"));
+            window.press("Take switch");
+            window.settle();
+            let folder = home.canonicalize().unwrap().join("switch");
+            assert_eq!(window.harness.state().document().unwrap().path, folder);
+        }
+        drop(window);
         remove(&home);
     }
 }

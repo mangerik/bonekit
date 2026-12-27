@@ -1204,10 +1204,10 @@ impl App {
         let y = r.top() + 21.5;
         let square = |x: f32| Rect::from_min_size(pos2(x, y - 14.0), vec2(28.0, 28.0));
         let home = Rect::from_center_size(pos2(r.left() + 23.0, y), vec2(22.0, 22.0));
-        let back = look::press(ui, home.expand(3.0), "All characters", None);
+        let back = look::press(ui, home.expand(3.0), "Start screen", None);
         look::logo(&p, home);
         look::focus(&p, &back, home.expand(3.0), 8.0);
-        let about = format!("All characters\nbonekit {}", env!("CARGO_PKG_VERSION"));
+        let about = format!("Start screen\nbonekit {}", env!("CARGO_PKG_VERSION"));
         if back.on_hover_text(about).clicked() {
             self.go_to(0, ui.ctx());
         }
@@ -1286,7 +1286,7 @@ impl App {
         }
         let keys = ["Ctrl+O", "Ctrl+,"].map(look::keys);
         let rows = [
-            ("All characters", "bone", ""),
+            ("Start screen", "bone", ""),
             ("Open a folder", "folder-open", &keys[0][..]),
             ("Settings", "settings", &keys[1][..]),
             (report::NAME, "flag", ""),
@@ -2067,13 +2067,16 @@ impl App {
                         if let Some(folder) = folder {
                             self.open(&folder, ui.ctx());
                         }
-                        if let Some(Choice::New | Choice::Mascot) = choice {
+                        if let Some(Choice::New | Choice::Mascot | Choice::Component) = choice {
                             // Its field waits below the settings until there is somebody who draws.
                             self.start.ask_who(match choice {
                                 Some(Choice::Mascot) => For::Mascot,
+                                Some(Choice::Component) => For::Component,
                                 _ => For::Game,
                             });
-                            if self.tab.chat.agent().is_none() {
+                            // The finished components are there without anybody.
+                            let alone = self.tab.chat.agent().is_none();
+                            if alone && choice != Some(Choice::Component) {
                                 self.open_preferences();
                             }
                         }

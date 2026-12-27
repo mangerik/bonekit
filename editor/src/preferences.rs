@@ -190,7 +190,7 @@ impl Preferences {
         };
         let name = match now.back {
             Some(name) => format!("Back to {name}"),
-            None => "All characters".into(),
+            None => "Start screen".into(),
         };
         let place = row(r.top() + 11.0);
         let back = look::entry(ui, place, "arrow-left", &name, "Esc", false).clicked();
@@ -411,9 +411,9 @@ impl Preferences {
 
     fn files(&self, c: &mut Column, now: &Now) -> Option<Wish> {
         let mut wish = None;
-        c.lead("Bonekit keeps your characters where they are. These lists only say where to look.");
+        c.lead("Bonekit keeps your files where they are. These lists only say where to look.");
         c.split(2);
-        c.group("Folders with characters");
+        c.group("Your folders");
         for folder in &now.folders {
             let wide = c.wide_of("Remove");
             let r = c.row(&short(folder), &acp::shown(folder), MUTED, wide);
@@ -427,7 +427,7 @@ impl Preferences {
             true => "None yet",
             false => "Another one",
         };
-        let about = "A folder that holds the folders of your characters";
+        let about = "A folder that holds your characters and UI components";
         let r = c.row(title, about, MUTED, c.wide_of(name));
         if c.button(r, name, name, Weight::Ghost) {
             wish = Some(Wish::OpenFolder);
@@ -632,7 +632,7 @@ fn shortcuts(c: &mut Column) -> Option<Wish> {
 }
 
 fn about(c: &mut Column, now: &Now) -> Option<Wish> {
-    c.lead("Vector characters that move, for Godot 4 and the web.");
+    c.lead("Characters, mascots and UI that move, for the web and Godot 4.");
     c.split(2);
     c.group("This program");
     c.line("Version", env!("CARGO_PKG_VERSION"));

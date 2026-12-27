@@ -883,7 +883,7 @@ fn makes_a_character_from_the_start_screen() {
     wait_for(&mut window, cost);
     write(
         &mut window,
-        "Who is it?",
+        "What should it be?",
         "hello, a fox with a scarf, with a kick of its own",
     );
     window.press("Agent: Bonekit AI");

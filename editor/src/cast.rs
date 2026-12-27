@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 
+use bonekit_core::Finished;
 use bonekit_play::{Actor, Character, Look, Place, TICK};
 use eframe::egui::{self, Color32, Pos2, Rect, Vec2, pos2, vec2};
 use eframe::wgpu;
@@ -14,6 +15,7 @@ use crate::acp;
 use crate::look;
 use crate::paint::{Atlas, Canvas, Painter, View};
 use crate::start;
+use crate::thing::Thing;
 
 /// A character that comes with the program.
 pub struct Example {
@@ -127,6 +129,9 @@ pub const OWN: [Example; 2] = [
         ]
     ),
 ];
+
+/// Finished UI components that show what else can be made: two that a click switches, and one that slides.
+const CONTROLS: [&str; 3] = ["switch", "heart", "slider"];
 
 impl Example {
     /// Puts its two files into a folder of its own in `home`. What is there already stays as it is, and a file of another
@@ -521,6 +526,8 @@ pub struct Cast {
     pub players: Vec<Player>,
     /// Those of [`OWN`].
     pub own: Vec<Player>,
+    /// Those of [`CONTROLS`].
+    pub controls: Vec<Thing>,
     found: Receiver<(usize, Character)>,
     waiting: Vec<(usize, Character)>,
     /// Since the pointer moved last.
@@ -533,8 +540,15 @@ impl Cast {
         let (outbox, found) = channel();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            for (i, e) in EXAMPLES.iter().chain(&OWN).enumerate() {
-                let made = bonekit_core::compile_text(e.id, e.data, e.drawing);
+            let all = EXAMPLES.iter().chain(&OWN);
+            let all = all.map(|e| [e.id, e.data, e.drawing]);
+            let controls = CONTROLS.map(|name| {
+                let one = Finished::named(name).expect("it is one of the finished ones");
+                let [(_, drawing), (_, data)] = one.files;
+                [name, data, drawing]
+            });
+            for (i, [id, data, drawing]) in all.chain(controls).enumerate() {
+                let made = bonekit_core::compile_text(id, data, drawing);
                 let bytes = made.expect("the tests compile every example").bytes;
                 let c = Character::read(&bytes).expect("what the compiler writes can be read");
                 if outbox.send((i, c)).is_err() {
@@ -546,6 +560,7 @@ impl Cast {
         Cast {
             players: vec![],
             own: vec![],
+            controls: vec![],
             found,
             waiting: vec![],
             still: BORED,
@@ -560,10 +575,15 @@ impl Cast {
     /// Takes what is compiled. True in the frame in which all of them are there.
     pub fn refresh(&mut self, painter: &Painter) -> bool {
         self.waiting.extend(self.found.try_iter());
-        if self.ready() || self.waiting.len() < EXAMPLES.len() + OWN.len() {
+        let own = EXAMPLES.len() + OWN.len();
+        if self.ready() || self.waiting.len() < own + CONTROLS.len() {
             return false;
         }
         for (i, c) in self.waiting.drain(..) {
+            if i >= own {
+                self.controls.push(Thing::new(painter, c));
+                continue;
+            }
             let (atlas, wall) = (painter.atlas(&c), start::wall(&c));
             let (acts, to) = match i.checked_sub(EXAMPLES.len()) {
                 None => (EXAMPLES[i].acts, &mut self.players),

@@ -541,13 +541,13 @@ fn makes_a_character_from_words() {
         .harness
         .event(Event::Text("a small owl courier".into()));
     window.run(2);
-    type_in(&mut window, "Name of the character", "kirana");
+    type_in(&mut window, "Its name", "kirana");
     window.press("Make it");
     assert!(
         window.harness.state().document().is_none(),
         "the name is taken"
     );
-    type_in(&mut window, "Name of the character", "2");
+    type_in(&mut window, "Its name", "2");
     let sketch = home.parent().unwrap().join("owl-sketch.png");
     image::RgbImage::from_pixel(300, 200, image::Rgb([240, 230, 210]))
         .save(&sketch)
@@ -595,8 +595,8 @@ fn makes_a_mascot_from_words() {
     window.run(2);
     window.picture("start-mascot");
     for (field, text) in [
-        ("Who is it?", "hello, a cheerful teapot"),
-        ("Name of the character", "pot"),
+        ("What should it be?", "hello, a cheerful teapot"),
+        ("Its name", "pot"),
     ] {
         window.harness.get_by_label(field).click();
         window.run(2);
@@ -639,7 +639,7 @@ fn makes_a_control_for_a_page_from_words() {
         .event(Event::Text("hello, a slider with a snail".into()));
     window.run(2);
     window.picture("start-control");
-    window.harness.get_by_label("Name of the character").click();
+    window.harness.get_by_label("Its name").click();
     window.run(2);
     window.harness.event(Event::Text("snail".into()));
     window.run(2);
@@ -698,8 +698,8 @@ fn makes_a_mascot_from_a_picture() {
         window.press("A mascot");
         window.run(2);
         for (field, text) in [
-            ("Who is it?", "hello, this one"),
-            ("Name of the character", name),
+            ("What should it be?", "hello, this one"),
+            ("Its name", name),
         ] {
             window.harness.get_by_label(field).click();
             window.run(2);
@@ -807,7 +807,7 @@ fn connects_an_agent_in_the_settings() {
     window.press("Small 5");
     wait_for(&mut window, "Model: Small 5");
     // What was read here is not asked again.
-    window.press("All characters");
+    window.press("Start screen");
     window.settle();
     assert!(said(&window, "Claude Code"));
     window.picture("start-connected");
@@ -816,7 +816,7 @@ fn connects_an_agent_in_the_settings() {
     window.picture("start-connected-small");
     window.harness.set_size(vec2(1440.0, 900.0));
     window.run(3);
-    for (field, text) in [("Who is it?", "hello"), ("Name of the character", "owl")] {
+    for (field, text) in [("What should it be?", "hello"), ("Its name", "owl")] {
         window.harness.get_by_label(field).click();
         window.run(2);
         window.harness.event(Event::Text(text.into()));
@@ -1759,7 +1759,7 @@ fn paints_the_chat() {
         .look_for_agents_in(programs(&folder, &["claude-agent-acp", "bonekit"]));
     window.run(3);
     window.settle();
-    window.harness.get_by_label("Who is it?").click();
+    window.harness.get_by_label("What should it be?").click();
     window.run(2);
     window.picture("doc-editor-start");
     let words = "A small owl courier with a satchel, round glasses and a scarf that trails behind when it runs. It walks, runs, jumps and pecks.";
@@ -1991,7 +1991,7 @@ fn draws_a_character_from_the_start_screen_without_covering_a_tag() {
     window.harness.state_mut().look_for_agents_in(agents);
     window.harness.state_mut().show_agent(true);
     window.run(3);
-    for (field, text) in [("Who is it?", "Grow"), ("Name of the character", "owl")] {
+    for (field, text) in [("What should it be?", "Grow"), ("Its name", "owl")] {
         window.harness.get_by_label(field).click();
         window.run(2);
         window.harness.event(Event::Text(text.into()));

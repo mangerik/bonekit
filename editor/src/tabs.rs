@@ -187,7 +187,7 @@ impl Strip {
         icon_full(&p, home.center() - vec2(0.0, LIFT), "house", 16.0, color);
         look::focus(&p, &response, home.shrink(2.0), 6.0);
         if response
-            .on_hover_text(format!("All characters   {keys}"))
+            .on_hover_text(format!("Start screen   {keys}"))
             .clicked()
         {
             pressed = Some(Pressed::Tab(0));
@@ -279,7 +279,7 @@ impl Strip {
         let middle = pos2(end + 8.0 + PLUS / 2.0, home.center().y - LIFT);
         let plus = Rect::from_center_size(middle, Vec2::splat(PLUS));
         boxed(&p, plus);
-        let name = "Open or make another character";
+        let name = "Open or make another one";
         if look::tool(ui, plus, "plus", name, "", None).clicked() {
             pressed = Some(Pressed::Tab(0));
         }
