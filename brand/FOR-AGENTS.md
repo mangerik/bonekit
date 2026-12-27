@@ -30,7 +30,7 @@ This folder is not about the code. It is for anybody, a person or an AI agent, w
 ## The rules that are broken most easily
 
 - The files for Windows, and for Macs with Intel chips, are an **alpha** that nobody has tried on a real computer of that kind. Whoever names them says "alpha" in the same text.
-- Pixel art, Unity and states of your own are ideas. **Never** a promise.
+- Pixel art and Unity are ideas. **Never** a promise.
 - There is **no free trial**. Bonekit is free, Bonekit AI is paid. No price but the ones in `kit.json`.
 - Oren, Kirana, Gupala, Jalak and Naga carry the credit **Bonekit example characters by mangerik, CC BY 4.0**. Whatever shows Gupala, the stone guardian, names him.
 - The logos of other makers never go into a picture of Bonekit.

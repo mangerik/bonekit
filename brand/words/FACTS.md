@@ -13,6 +13,17 @@ A copy from the kit on <https://bonekit.com/brand/>. Change it there, not here. 
 | Two legs, four legs, or a skeleton of your own, also without legs. | Dua kaki, empat kaki, atau kerangka buatanmu sendiri, juga yang tanpa kaki. | <https://bonekit.com/> |
 | The addon for Godot 4.7 or newer. | Addon untuk Godot 4.7 atau lebih baru. | <https://bonekit.com/releases/> |
 
+## For UI, new and still able to change
+
+| English | Indonesian (Untuk UI, baru dan masih bisa berubah) | Source |
+|---|---|---|
+| New, and may still change. | Baru, dan masih bisa berubah. | <https://bonekit.com/features/> |
+| Build the player once with Rust and load it, then `<bonekit-view src="send.bonekit">` puts a drawing wherever you want it. It answers the mouse, a finger and the keyboard. The button stays one of your page and works without the drawing, too. | Bangun pemutarnya sekali dengan Rust dan muat, lalu `<bonekit-view src="send.bonekit">` menaruh gambar di mana pun kamu mau. Ia menjawab mouse, jari, dan keyboard. Tombolnya tetap milik halamanmu, dan tetap bekerja tanpa gambarnya. | <https://bonekit.com/features/> |
+| `bonekit new light --switch` or `--loader` begins one, in a file of about 49 KB, 14 KB with gzip. It is still until something happens. A plain button is better made with CSS. | `bonekit new light --switch` atau `--loader` memulainya, dalam file sekitar 49 KB, 14 KB dengan gzip. Ia diam sampai ada yang terjadi. Tombol polos lebih baik dibuat dengan CSS. | <https://bonekit.com/features/> |
+| Pointed at, on, or busy: a state lasts for as long as it is true, and a button switches these by itself. States of your own, such as listening, are switched by your page or your game. | Ditunjuk, menyala, atau sibuk: sebuah keadaan bertahan selama memang begitu, dan tombol mengaktifkan yang ini sendiri. Keadaan buatanmu, misalnya mendengarkan, diaktifkan oleh halaman atau gamemu. | <https://bonekit.com/features/> |
+| The file says which clip answers a click, a double click, a long press or being seen. Several can take turns, and the page needs no script. | Filenya menyebut klip mana yang menjawab klik, klik dua kali, tekan lama, atau saat mulai terlihat. Beberapa klip bisa bergiliran, dan halamannya tidak perlu skrip. | <https://bonekit.com/features/> |
+| With `[follow]` the eyes go first, then the head, then the body. A drawn thing leans with the parts that you name. | Dengan `[follow]`, matanya bergerak lebih dulu, lalu kepala, lalu badannya. Benda bergambar condong dengan bagian yang kamu sebut. | <https://bonekit.com/features/> |
+
 ## With an agent, or without
 
 | English | Indonesian (Dengan agent, atau tanpa) | Source |
@@ -53,7 +64,7 @@ A copy from the kit on <https://bonekit.com/brand/>. Change it there, not here. 
 |---|---|---|
 | The first release is out. | Rilis pertama sudah keluar. | <https://bonekit.com/releases/> |
 | It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. | Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. | the email to the waiting list says the same of "the files" |
-| The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet. | File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, tapi belum ada yang mencobanya di komputer sungguhan seperti itu. | <https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.5> |
+| The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet. | File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, tapi belum ada yang mencobanya di komputer sungguhan seperti itu. | <https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.6> |
 
 ## Licences
 
@@ -72,14 +83,14 @@ A copy from the kit on <https://bonekit.com/brand/>. Change it there, not here. 
 | One character takes 8 to 57 ms. Mac with M2 Pro, the whole command, median of 20 runs; the template and four examples. | Satu karakter butuh 8 sampai 57 ms. Mac dengan M2 Pro, seluruh perintahnya, median dari 20 kali jalan; templat dan empat contoh. | <https://bonekit.com/features/> |
 | `bonekit look` paints every movement of a character on one sheet, without Godot, without a window and without a graphics card: in 115 to 306 ms for the six examples. | `bonekit look` melukis semua gerakan karakter di satu lembar, tanpa Godot, tanpa jendela, dan tanpa kartu grafis: 115 sampai 306 ms untuk keenam contoh. | <https://bonekit.com/> |
 | Mac with M2 Pro, median of five runs. | Mac dengan M2 Pro, median dari lima kali jalan. | <https://bonekit.com/> |
-| The source of the player for web pages. You build it yourself with Rust: 150 KB with gzip in v0.1.0-alpha.5, without the characters. | Sumber pemutar untuk halaman web. Kamu membangunnya sendiri dengan Rust: 150 KB dengan gzip di v0.1.0-alpha.5, tanpa karakternya. | <https://bonekit.com/releases/> |
+| The source of the player for web pages. You build it yourself with Rust: 159 KB with gzip in v0.1.0-alpha.6, without the characters. | Sumber pemutar untuk halaman web. Kamu membangunnya sendiri dengan Rust: 159 KB dengan gzip di v0.1.0-alpha.6, tanpa karakternya. | <https://bonekit.com/releases/> |
 | On a Mac with M2 Pro and the Compatibility renderer of Godot, where nothing else is said. The phone is a Samsung Galaxy S23, a fast one. Mid-range phones and iPhones were not measured. | Di Mac dengan M2 Pro dan renderer Compatibility milik Godot, kecuali disebut lain. HP-nya Samsung Galaxy S23, HP kencang. HP kelas menengah dan iPhone belum diukur. | <https://bonekit.com/features/> |
 
 ## Only ideas, never to be promised
 
 | English | Indonesian (Masih ide, jangan pernah dijanjikan) | Source |
 |---|---|---|
-| Bonekit is coming to UI | Bonekit masuk ke UI | <https://bonekit.com/roadmap/> |
+| More UI is coming | UI berikutnya | <https://bonekit.com/roadmap/> |
 | A preview, not out yet. | Gambaran, belum bisa dipakai. | <https://bonekit.com/roadmap/> |
 
 ## Prices, all of them
@@ -107,11 +118,11 @@ Source: <https://bonekit.com/#get>.
 
 | System | Editor | Program for the command line |
 |---|---|---|
-| macOS, Apple chips | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-editor-macos-arm64.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-macos-arm64.tar.gz> |
-| Linux, Intel or AMD | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-editor-linux-x64.deb>, <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-editor-linux-x64.tar.gz> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-linux-x64.tar.gz> |
-| macOS, Intel chips, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-editor-macos-intel.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-macos-intel.tar.gz> |
-| Windows, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-editor-windows-x64-setup.exe> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-windows-x64.zip> |
-| Godot 4.7 or newer | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-godot-addon.zip> | |
+| macOS, Apple chips | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-editor-macos-arm64.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-macos-arm64.tar.gz> |
+| Linux, Intel or AMD | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-editor-linux-x64.deb>, <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-editor-linux-x64.tar.gz> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-linux-x64.tar.gz> |
+| macOS, Intel chips, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-editor-macos-intel.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-macos-intel.tar.gz> |
+| Windows, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-editor-windows-x64-setup.exe> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-windows-x64.zip> |
+| Godot 4.7 or newer | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-godot-addon.zip> | |
 
 ## Addresses
 

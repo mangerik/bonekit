@@ -62,15 +62,15 @@
 			"kind": "only with",
 			"en": "The files for Windows, and for Macs with Intel chips, are an alpha that nobody has tried on a real computer of that kind. Whoever names them says \"alpha\" in the same text, without a promise.",
 			"id": "File untuk Windows, dan untuk Mac dengan chip Intel, masih alpha dan belum ada yang mencobanya di komputer sungguhan seperti itu. Siapa pun yang menyebutnya menulis \"alpha\" di teks yang sama, tanpa janji.",
-			"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.5",
+			"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.6",
 			"find": "\\b(windows|intel)\\b",
 			"unless": "alpha|intel (or|atau) amd"
 		},
 		{
 			"rule": "ideas",
 			"kind": "never",
-			"en": "Pixel art, Unity, other engines, sprite sheets, layouts for apps and states of your own are ideas or are not planned. They are never promised and never listed among what Bonekit can do.",
-			"id": "Pixel art, Unity, engine lain, sprite sheet, tata letak aplikasi, dan state buatan sendiri masih ide atau tidak direncanakan. Jangan pernah dijanjikan dan jangan masuk daftar kemampuan Bonekit.",
+			"en": "Pixel art, Unity, other engines, sprite sheets and layouts for apps are ideas or are not planned. They are never promised and never listed among what Bonekit can do.",
+			"id": "Pixel art, Unity, engine lain, sprite sheet, dan tata letak aplikasi masih ide atau tidak direncanakan. Jangan pernah dijanjikan dan jangan masuk daftar kemampuan Bonekit.",
 			"source": "https://bonekit.com/roadmap/",
 			"find": "pixel.?art|unity|unreal|sprite.?sheets?|state machine|gamemaker|\\bgif export",
 			"unless": "being considered|not decided|only an idea|nothing of it is built|not planned|masih dipikirkan|belum diputuskan|belum ada yang dibangun|tidak direncanakan"
@@ -337,7 +337,7 @@
 					{
 						"en": "The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet.",
 						"id": "File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, tapi belum ada yang mencobanya di komputer sungguhan seperti itu.",
-						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.5"
+						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.6"
 					}
 				]
 			},
@@ -373,7 +373,7 @@
 					{
 						"en": "The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet.",
 						"id": "File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, tapi belum ada yang mencobanya di komputer sungguhan seperti itu.",
-						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.5"
+						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.6"
 					},
 					{
 						"en": "Bonekit is made by mangerik.",
@@ -473,6 +473,41 @@
 					"en": "The addon for Godot 4.7 or newer.",
 					"id": "Addon untuk Godot 4.7 atau lebih baru.",
 					"source": "https://bonekit.com/releases/"
+				}
+			]
+		},
+		{
+			"topic": "For UI, new and still able to change",
+			"facts": [
+				{
+					"en": "New, and may still change.",
+					"id": "Baru, dan masih bisa berubah.",
+					"source": "https://bonekit.com/features/"
+				},
+				{
+					"en": "Build the player once with Rust and load it, then `<bonekit-view src=\"send.bonekit\">` puts a drawing wherever you want it. It answers the mouse, a finger and the keyboard. The button stays one of your page and works without the drawing, too.",
+					"id": "Bangun pemutarnya sekali dengan Rust dan muat, lalu `<bonekit-view src=\"send.bonekit\">` menaruh gambar di mana pun kamu mau. Ia menjawab mouse, jari, dan keyboard. Tombolnya tetap milik halamanmu, dan tetap bekerja tanpa gambarnya.",
+					"source": "https://bonekit.com/features/"
+				},
+				{
+					"en": "`bonekit new light --switch` or `--loader` begins one, in a file of about 49 KB, 14 KB with gzip. It is still until something happens. A plain button is better made with CSS.",
+					"id": "`bonekit new light --switch` atau `--loader` memulainya, dalam file sekitar 49 KB, 14 KB dengan gzip. Ia diam sampai ada yang terjadi. Tombol polos lebih baik dibuat dengan CSS.",
+					"source": "https://bonekit.com/features/"
+				},
+				{
+					"en": "Pointed at, on, or busy: a state lasts for as long as it is true, and a button switches these by itself. States of your own, such as listening, are switched by your page or your game.",
+					"id": "Ditunjuk, menyala, atau sibuk: sebuah keadaan bertahan selama memang begitu, dan tombol mengaktifkan yang ini sendiri. Keadaan buatanmu, misalnya mendengarkan, diaktifkan oleh halaman atau gamemu.",
+					"source": "https://bonekit.com/features/"
+				},
+				{
+					"en": "The file says which clip answers a click, a double click, a long press or being seen. Several can take turns, and the page needs no script.",
+					"id": "Filenya menyebut klip mana yang menjawab klik, klik dua kali, tekan lama, atau saat mulai terlihat. Beberapa klip bisa bergiliran, dan halamannya tidak perlu skrip.",
+					"source": "https://bonekit.com/features/"
+				},
+				{
+					"en": "With `[follow]` the eyes go first, then the head, then the body. A drawn thing leans with the parts that you name.",
+					"id": "Dengan `[follow]`, matanya bergerak lebih dulu, lalu kepala, lalu badannya. Benda bergambar condong dengan bagian yang kamu sebut.",
+					"source": "https://bonekit.com/features/"
 				}
 			]
 		},
@@ -602,7 +637,7 @@
 				{
 					"en": "The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, but nobody has tried them on a real computer of that kind yet.",
 					"id": "File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, tapi belum ada yang mencobanya di komputer sungguhan seperti itu.",
-					"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.5"
+					"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.6"
 				}
 			]
 		},
@@ -655,8 +690,8 @@
 					"source": "https://bonekit.com/"
 				},
 				{
-					"en": "The source of the player for web pages. You build it yourself with Rust: 150 KB with gzip in v0.1.0-alpha.5, without the characters.",
-					"id": "Sumber pemutar untuk halaman web. Kamu membangunnya sendiri dengan Rust: 150 KB dengan gzip di v0.1.0-alpha.5, tanpa karakternya.",
+					"en": "The source of the player for web pages. You build it yourself with Rust: 159 KB with gzip in v0.1.0-alpha.6, without the characters.",
+					"id": "Sumber pemutar untuk halaman web. Kamu membangunnya sendiri dengan Rust: 159 KB dengan gzip di v0.1.0-alpha.6, tanpa karakternya.",
 					"source": "https://bonekit.com/releases/"
 				},
 				{
@@ -670,8 +705,8 @@
 			"topic": "Only ideas, never to be promised",
 			"facts": [
 				{
-					"en": "Bonekit is coming to UI",
-					"id": "Bonekit masuk ke UI",
+					"en": "More UI is coming",
+					"id": "UI berikutnya",
 					"source": "https://bonekit.com/roadmap/"
 				},
 				{
@@ -745,29 +780,29 @@
 		{
 			"system": "macOS, Apple chips",
 			"out": true,
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-editor-macos-arm64.dmg",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-macos-arm64.tar.gz"
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-editor-macos-arm64.dmg",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-macos-arm64.tar.gz"
 		},
 		{
 			"system": "Linux, Intel or AMD",
 			"out": true,
-			"editor_deb": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-editor-linux-x64.deb",
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-editor-linux-x64.tar.gz",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-linux-x64.tar.gz"
+			"editor_deb": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-editor-linux-x64.deb",
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-editor-linux-x64.tar.gz",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-linux-x64.tar.gz"
 		},
 		{
 			"system": "macOS, Intel chips",
 			"out": true,
 			"alpha": true,
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-editor-macos-intel.dmg",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-macos-intel.tar.gz"
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-editor-macos-intel.dmg",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-macos-intel.tar.gz"
 		},
 		{
 			"system": "Windows",
 			"out": true,
 			"alpha": true,
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-editor-windows-x64-setup.exe",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.5/bonekit-windows-x64.zip"
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-editor-windows-x64-setup.exe",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.6/bonekit-windows-x64.zip"
 		}
 	],
 	"brand": {
