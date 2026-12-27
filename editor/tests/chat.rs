@@ -639,12 +639,10 @@ fn makes_a_control_for_a_page_from_words() {
         .event(Event::Text("hello, a slider with a snail".into()));
     window.run(2);
     window.picture("start-control");
-    for (field, text) in [("Name of the character", "snail")] {
-        window.harness.get_by_label(field).click();
-        window.run(2);
-        window.harness.event(Event::Text(text.into()));
-        window.run(2);
-    }
+    window.harness.get_by_label("Name of the character").click();
+    window.run(2);
+    window.harness.event(Event::Text("snail".into()));
+    window.run(2);
     window.press("Make it");
     window.press("Go on");
     wait_for(&mut window, "Yes.");
