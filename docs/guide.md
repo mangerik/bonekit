@@ -57,7 +57,7 @@ Drawing, joints, parts, face, chains and effects are the same as for any other c
 
 `bonekit look pip -o pip.png` shows the idle and every clip once.
 
-**On a web page.** Build the mascot with `bonekit build pip -o site`, and put the two files of the [player](#putting-it-into-a-web-page) beside it. This page shows it, and each button plays a clip:
+**On a web page.** Build the mascot with `bonekit build pip -o site`, and put the two files of the [player](#putting-it-into-a-web-page) beside it, `bonekit.js` and `bonekit.wasm`. They are in `bonekit-web-player.zip` on the [releases page](https://github.com/mangerik/bonekit/releases), from v0.1.0-alpha.7 on. This page shows it, and each button plays a clip:
 
    ```html
    <!DOCTYPE html>
@@ -129,7 +129,7 @@ face = { on = "knob" }
 
 **A loader** goes round in `[idle]`, whose end has to meet its beginning. When the page has what it waited for, `view.play('done')` ends it. With [reduced motion](#reduced-motion) `[idle]` stands still at its first moment, so say "Loading" in words as well.
 
-**A switch, on and off,** is one file: `[state.on]` is how it looks for as long as it is on, see [States that last](#states-that-last). The template has one, and rolls there and back by itself. Build it beside the [player](#putting-it-into-a-web-page), `bonekit build light -o site`. The switch is a `<button>`, so it works with the keyboard and says its state, and the page only has to change `aria-checked`:
+**A switch, on and off,** is one file: `[state.on]` is how it looks for as long as it is on, see [States that last](#states-that-last). The template has one, and rolls there and back by itself. Build it beside the [player](#putting-it-into-a-web-page), the two files in `bonekit-web-player.zip`: `bonekit build light -o site`. The switch is a `<button>`, so it works with the keyboard and says its state, and the page only has to change `aria-checked`:
 
    ```html
    <!DOCTYPE html>
@@ -1437,7 +1437,9 @@ func _on_defeat_finished() -> void:
 
 A page can play a character without Godot. The player is two files that lie side by side, `bonekit.js` and `bonekit.wasm`, 163 KB together when the server compresses them. It moves and paints a character as Godot does; checks on every change hold both to the same pictures.
 
-1. Build the player once. It needs [Rust](https://rustup.rs) with its target for the browser, and writes both files to `target/player/`:
+1. Fetch `bonekit-web-player.zip` from the [releases page](https://github.com/mangerik/bonekit/releases) and unpack it. Releases have it from v0.1.0-alpha.7 on. It holds both files, their licences, and an example page with a mascot that answers a click. The first line of `bonekit.js` names its version. Leave `NOTICES.txt` beside the two files when you put them online.
+
+   Or build both files yourself, from a copy of the repository of Bonekit and with [Rust](https://rustup.rs). They are then in `target/player/`:
 
    ```sh
    rustup target add wasm32-unknown-unknown
@@ -1471,7 +1473,7 @@ A page can play a character without Godot. The player is two files that lie side
    	hero.addEventListener('landed', () => console.log('back on the ground'));
    </script>
    ```
-3. Look at it through a server, because browsers do not let a page from the disk load files: `python3 -m http.server`, then `http://localhost:8000`.
+3. Look at it through a server, because a page that you open with a double click cannot load `bonekit.wasm`: run `python3 -m http.server` in its folder, then open `http://localhost:8000`.
 
 A character file is large, 0.8 to 4.5 MB for the examples, but shrinks to a quarter or less when the server compresses it. Many servers do that only for types they know, so switch it on for `.bonekit`. The player itself has to come as `application/wasm` to start quickest.
 
@@ -1500,7 +1502,7 @@ The demo page of Bonekit uses all of this. It is in `site/`, and `tools/build-pa
 
 ### In a button or a link
 
-**New, and may still change.** `<bonekit-view>` puts a character file into a page with one line of HTML and without a script of your own. It answers whoever uses the button or the link around it. The text, the layout, the focus and what a click does stay with the page. Beside this page lie both files of the player, built as above, `send.bonekit` from below and `pip.bonekit`, [the mascot](#a-mascot):
+**New, and may still change.** `<bonekit-view>` puts a character file into a page with one line of HTML and without a script of your own. It answers whoever uses the button or the link around it. The text, the layout, the focus and what a click does stay with the page. Beside this page lie `bonekit.js` and `bonekit.wasm`, both out of `bonekit-web-player.zip` from the [releases page](https://github.com/mangerik/bonekit/releases) (from v0.1.0-alpha.7 on, or [build them](#putting-it-into-a-web-page)), `send.bonekit` from below and `pip.bonekit`, [the mascot](#a-mascot):
 
    ```html
    <!DOCTYPE html>

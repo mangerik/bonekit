@@ -69,6 +69,8 @@ Kebutuhan: **[Godot 4.7](https://godotengine.org/download)** atau lebih baru. Di
 
 Yang bisa dilakukan editornya ada di [panduan](docs/id/guide.md#editor). `SHA256SUMS` di samping file-file itu berisi checksum-nya.
 
+**Untuk halaman web,** ambil juga `bonekit-web-player.zip`, yang ada di rilis mulai v0.1.0-alpha.7. Isinya pemutar yang siap dipakai dan halaman contoh. [Cara menaruh gambar di halaman](docs/id/guide.md#memasang-di-halaman-web).
+
 **Untuk bekerja dengan perintah,** ikuti ketiga langkah ini. Semuanya dimulai dari folder yang sama, misalnya folder kosong.
 
 ### 1. Ambil programnya
@@ -245,7 +247,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 | Folder | Isi |
 |---|---|
 | `characters/` | Sumber karakter contoh: `drawing.svg` dan `character.toml`. `_template` adalah yang disalin `bonekit new`, dan `_mascot`, `_switch`, serta `_loader` yang disalinnya dengan `--mascot`, `--switch`, dan `--loader` |
-| `crates/` | Programnya dalam Rust: `core` (pustaka, dan gerak bawaan tiap jenis tubuh), `cli`, dan `play`, runtime tanpa engine: di dalam game ia melakukan apa yang dilakukan addon di Godot. `web` adalah pemutar untuk halaman web, dibangun oleh `tools/build-player.sh` |
+| `crates/` | Programnya dalam Rust: `core` (pustaka, dan gerak bawaan tiap jenis tubuh), `cli`, dan `play`, runtime tanpa engine: di dalam game ia melakukan apa yang dilakukan addon di Godot. `web` adalah pemutar untuk halaman web, dibangun oleh `tools/build-player.sh` dan dikemas seperti di rilis oleh `tools/pack-player.sh` |
 | `crates/godot/` | `play` sebagai pustaka untuk Godot, bagi game yang ingin menghemat waktu. `tools/build-core.sh` membangunnya, dan [panduan](docs/id/guide.md#inti-rust-untuk-banyak-karakter-atau-perangkat-yang-lambat) menjelaskan kapan itu berguna. Workspace Cargo tersendiri |
 | `crates/hints/` | Yang ditunjuk `bonekit check` di samping kesalahan. Editor mengatakan hal yang sama |
 | `crates/ai/` | `bonekit-ai`, yang masuk ke Bonekit AI dan menjalankan agentnya. Editor menjalankannya, dan hanya untuk orang yang memilih Bonekit AI. Workspace Cargo tersendiri |
@@ -297,7 +299,7 @@ Karakter contoh adalah gambar, bukan kode, dan tidak tercakup lisensi di atas:
 
 **Nama dan logonya** tidak termasuk dalam lisensi ini. Anda boleh mengatakan bahwa sesuatu dibuat dengan Bonekit tanpa bertanya. Minta izin lebih dulu untuk memakainya pada versi yang diubah, pada layanan daring atau berbayar, atau di nama produk. Aturan lengkapnya ada di [TRADEMARK.md](TRADEMARK.md#nama-dan-logo-bonekit).
 
-Programnya memuat pustaka buatan orang lain. [NOTICES.txt](NOTICES.txt) berisi lisensinya dan ada di setiap unduhan yang memuat program.
+Programnya memuat pustaka buatan orang lain. [NOTICES.txt](NOTICES.txt) berisi lisensinya dan ada di setiap unduhan yang memuat program. Pemutar untuk halaman web punya [filenya sendiri](crates/web/NOTICES.txt).
 
 Huruf di editor adalah [Inter](https://rsms.me/inter/), dipotong sampai yang diperlukan saja, dan di halaman demo [IBM Plex Sans](https://github.com/IBM/plex), keduanya dengan SIL Open Font License, lihat [editor/fonts/OFL.txt](editor/fonts/OFL.txt) dan [site/fonts/OFL.txt](site/fonts/OFL.txt). Ikon keduanya dari [Lucide](https://lucide.dev) dengan lisensi ISC, lihat [editor/fonts/LUCIDE.txt](editor/fonts/LUCIDE.txt). Tanda agent di editor dari [Lobe Icons](https://github.com/lobehub/lobe-icons) dengan lisensi MIT, lihat [editor/fonts/LOBE-ICONS.txt](editor/fonts/LOBE-ICONS.txt). Tanda-tanda itu tetap merek dagang pemiliknya.
 

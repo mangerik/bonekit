@@ -89,13 +89,15 @@ Without Godot and without a window:
 
 ```sh
 tests/view.sh                 # uses <bonekit-view> in the engines of Chrome, Safari and Firefox, ends in VIEW OK. Downloads Playwright and its browsers once
+tools/pack-player.sh          # packs the player for web pages into dist/bonekit-web-player.zip
+tests/web-player.sh           # unpacks that file and uses the example in it in the same engines, ends in WEB PLAYER OK
 ```
 
 `tests/compare.sh --pictures`, `tests/core.sh --pictures`, `tests/pictures.sh` and `tests/player.sh` open a window and need a display. On a machine without one, put `xvfb-run -a` in front. Without `--pictures` it compares only the numbers and needs no window. All of these scripts also run on a Mac. The player is built for the browser, which needs `rustup target add wasm32-unknown-unknown` once. `tests/player.sh --safari` opens the same check in Safari.
 
 After a change to the skill, the server or `look`, a maintainer lets a fresh agent make a character from one sentence, in an empty folder on a Mac. `tests/agent.sh` runs the agent whose command it is given, counts, and plays the result in Godot and on the demo page. It costs money and a person has to look at the pictures, so no other script starts it. Before the first run, `tests/agent-user-make.sh` makes a macOS user of its own for the agent, once, with `sudo`, so that it reaches nothing of yours; `tests/agent-user-remove.sh` takes it away again, and `tests/agent-user.sh` tries both without changing your Mac.
 
-The downloads for every system are built only for a version tag, or by hand: `gh workflow run release.yml --ref <branch>`. `tools/installers.sh` makes the same files on one Mac, and can sign those for macOS, as the top of `tools/pack-editor.sh` says; `tests/signing.sh` tries that without a certificate and ends in SIGNING OK. `tools/installers.sh` packs no program that holds a path of the computer that built it, and `tests/installers.sh` tries that and ends in INSTALLERS OK. `tests/linux-package.sh`, on an Ubuntu or a Debian, does the same with both files of the editor for Linux and ends in LINUX PACKAGE OK, and `tests/linux-install.sh` installs the real ones in Docker and starts the editor. `NOTICES.txt` lies in each of them. After a change to the way they are packed, a maintainer starts it once.
+The downloads for every system are built only for a version tag, or by hand: `gh workflow run release.yml --ref <branch>`. `tools/installers.sh` makes the same files on one Mac, and can sign those for macOS, as the top of `tools/pack-editor.sh` says; `tests/signing.sh` tries that without a certificate and ends in SIGNING OK. `tools/installers.sh` packs no program that holds a path of the computer that built it, and `tools/build-player.sh` makes no such player; `tests/installers.sh` tries both and ends in INSTALLERS OK. `tests/linux-package.sh`, on an Ubuntu or a Debian, does the same with both files of the editor for Linux and ends in LINUX PACKAGE OK, and `tests/linux-install.sh` installs the real ones in Docker and starts the editor. `NOTICES.txt` lies in each of them. After a change to the way they are packed, a maintainer starts it once.
 
 ## Rules that the checks enforce
 
@@ -113,7 +115,7 @@ The downloads for every system are built only for a version tag, or by hand: `gh
 - **`crates/play` has no engine in it.** It builds for the browser too. `crates/web` is only what a page needs to call it, and `bonekit.js` beside it paints. A change to either runs `tests/player.sh` and `tests/view.sh`. Both files together may have 165 KB with gzip, which `tools/build-player.sh` checks. After a change to how it paints, `tests/view/measure.mjs` measures 40 of them on one page.
 - **The reference stays.** `tests/reference/` and the limits in [tests/README.md](tests/README.md) say how close a character has to be to the prototype. A change that needs another reference or a wider limit has to say why, in its own pull request.
 
-- **The licences go along.** `NOTICES.txt` holds those of every library in the programs. After a change to a `Cargo.lock` run `node tools/notices.mjs` and commit what it writes. `tests/notices.sh` fails while it is old, and when a library has a licence that is not on the list at the top of that script; it ends in NOTICES OK.
+- **The licences go along.** `NOTICES.txt` holds those of every library in the programs, and `crates/web/NOTICES.txt` those in the player for web pages. After a change to a `Cargo.lock` run `node tools/notices.mjs` and commit what it writes. `tests/notices.sh` fails while one of them is old, and when a library has a licence that is not on the list at the top of that script; it ends in NOTICES OK.
 
 ## Rules that people enforce
 

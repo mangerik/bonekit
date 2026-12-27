@@ -1,30 +1,18 @@
 #!/bin/sh
 # Makes every file that a person fetches, on one Mac and without GitHub, into dist/. Publishes nothing. Needs Docker, and
-# Rust from rustup with `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
+# Rust from rustup with `rustup target add aarch64-apple-darwin x86_64-apple-darwin wasm32-unknown-unknown`.
 #   tools/installers.sh                          all of them, one after the other
-#   tools/installers.sh macos-arm64 windows-x64  only these systems: macos-arm64, macos-intel, windows-x64, linux-x64, addon
+#   tools/installers.sh macos-arm64 windows-x64  only these: macos-arm64, macos-intel, windows-x64, linux-x64, addon, web-player
 # For macOS it signs the programs too when the names of a certificate and an account are set, see tools/pack-editor.sh.
 # .github/workflows/release.yml makes the same files under the same names, those for Windows with the compiler of Microsoft.
 cd "$(dirname "$0")/.." || exit 1
 set -e
+. tools/paths.sh
 jobs="${CARGO_BUILD_JOBS:-3}"
 libraries="${CARGO_HOME:-$HOME/.cargo}"
 # The programs would otherwise carry the name of the person who builds them, in the paths of their source files.
 export RUSTFLAGS="--remap-path-prefix=$HOME=/home --remap-path-prefix=$PWD=/bonekit --remap-path-prefix=$libraries=/cargo"
 export CARGO_BUILD_JOBS="$jobs" MACOSX_DEPLOYMENT_TARGET=11.0
-
-# clean <program>...: ends all of this when one holds a path of this computer. The programs from Docker cannot: they are
-# built where none of these folders has its name.
-clean() {
-	for program; do
-		for path in "$HOME" "$PWD" "$(pwd -P)" "$libraries" "$(rustc --print sysroot)"; do
-			if LC_ALL=C grep -qaF -- "$path/" "$program"; then
-				echo "$program holds the path $path of this computer. Nothing is packed for this system." >&2
-				exit 1
-			fi
-		done
-	done
-}
 
 mac() {
 	# Nobody shall take one from before for the new one.
@@ -35,6 +23,7 @@ mac() {
 	cargo build --release --locked -p bonekit-cli --target "$1"
 	cargo build --release --locked --manifest-path editor/Cargo.toml --target "$1"
 	cargo build --release --locked --manifest-path crates/ai/Cargo.toml --target-dir target/ai --target "$1"
+	# The programs from Docker cannot hold one: they are built where none of these folders has its name.
 	clean "target/$1/release/bonekit" "editor/target/$1/release/bonekit-editor" "target/ai/$1/release/bonekit-ai"
 	# In this order: the program alone is the one that was signed with the editor.
 	tools/pack-editor.sh "$1" "$2"
@@ -54,7 +43,7 @@ docked() {
 			tools/pack-editor.sh "$2" "$1"' sh "$@"
 }
 
-[ $# -gt 0 ] || set -- macos-arm64 macos-intel windows-x64 linux-x64 addon
+[ $# -gt 0 ] || set -- macos-arm64 macos-intel windows-x64 linux-x64 addon web-player
 mkdir -p dist
 for system; do
 	case "$system" in
@@ -63,6 +52,7 @@ for system; do
 	windows-x64) docked "$system" x86_64-pc-windows-gnu x86_64-pc-windows-gnu ;;
 	linux-x64) docked "$system" x86_64-unknown-linux-gnu x86_64-unknown-linux-musl ;;
 	addon) tools/pack-addon.sh ;;
+	web-player) tools/pack-player.sh ;;
 	*) echo "$system is not known" && exit 1 ;;
 	esac
 done

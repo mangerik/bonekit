@@ -145,9 +145,32 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # The player for web pages, and the example in it as a person unpacks it.
+  web-player:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: rustup target add wasm32-unknown-unknown
+      - run: tools/pack-player.sh
+      - name: Install what the browser needs
+        run: |
+          mkdir -p target/view && cp tests/view/package*.json target/view/ && cd target/view
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright-core install --with-deps chromium
+      - run: tests/web-player.sh chromium
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-player
+          path: dist/*
+          if-no-files-found: error
+
   publish:
     if: github.ref_type == 'tag'
-    needs: [program, editor, linux, addon]
+    needs: [program, editor, linux, addon, web-player]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -157,7 +180,7 @@ jobs:
       TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v7
-      - name: The tag, the programs and the addon have to agree on the version
+      - name: The tag, the programs, the player and the addon have to agree on the version
         run: |
           grep -qx "version = \"${TAG#v}\"" Cargo.toml
           grep -qx "version = \"${TAG#v}\"" editor/Cargo.toml
@@ -173,4 +196,4 @@ jobs:
           cat SHA256SUMS
           case "$TAG" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
           gh release create "$TAG" --draft --repo "$GITHUB_REPOSITORY" --verify-tag $kind --title "Bonekit ${TAG#v}" \
-            --notes "The program and the editor for macOS, Windows and Linux, and the Godot addon. The files for Windows and for Macs with Intel are an alpha. SHA256SUMS holds the checksums. How to start is in the [README](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/README.md)." ./*
+            --notes "The program and the editor for macOS, Windows and Linux, the Godot addon, and the player for web pages. The files for Windows and for Macs with Intel are an alpha. SHA256SUMS holds the checksums. How to start is in the [README](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/README.md)." ./*

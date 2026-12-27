@@ -38,6 +38,8 @@ on:
       - tools/pack-editor.sh
       - tests/installers.sh
       - tools/installers.sh
+      - tools/build-player.sh
+      - tools/paths.sh
       - "!**/*.md"
       # `bonekit guide` prints them.
       - docs/guide.md

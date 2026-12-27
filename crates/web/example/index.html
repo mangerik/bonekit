@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>A Bonekit drawing in a button</title>
+<script type="module" src="bonekit.js"></script>
+<style>
+	:root { color-scheme: light dark; }
+	body { display: grid; place-items: center; min-height: 90vh; font: 18px system-ui, sans-serif; text-align: center; }
+	button { padding: 24px 40px; font: inherit; color: #3B2A4A; background: #FFF3DC; border: 3px solid #3B2A4A; border-radius: 24px; cursor: pointer; }
+	bonekit-view { display: block; width: 180px; height: 260px; margin: 0 auto 12px; }
+</style>
+<main>
+	<button><bonekit-view src="pip.bonekit" hover="nod" click="cheer"></bonekit-view> Cheer, Pip!</button>
+	<p id="disk" hidden>A page that was opened from the disk cannot load the player. Run <code>python3 -m http.server</code> in this folder and open <a href="http://localhost:8000">http://localhost:8000</a>.</p>
+</main>
+<script>document.querySelector('#disk').hidden = location.protocol !== 'file:';</script>
+</html>

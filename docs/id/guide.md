@@ -57,7 +57,7 @@ Gambar, sendi, bagian, wajah, rantai, dan efek sama dengan karakter lain. Yang b
 
 `bonekit look pip -o pip.png` memperlihatkan diamnya dan setiap klip satu kali.
 
-**Di halaman web.** Bangun maskotnya dengan `bonekit build pip -o site`, dan letakkan kedua file [pemutar](#memasang-di-halaman-web) di sampingnya. Halaman ini menampilkannya, dan setiap tombol memainkan satu klip:
+**Di halaman web.** Bangun maskotnya dengan `bonekit build pip -o site`, dan letakkan kedua file [pemutar](#memasang-di-halaman-web) di sampingnya, `bonekit.js` dan `bonekit.wasm`. Keduanya ada di `bonekit-web-player.zip` di [halaman rilis](https://github.com/mangerik/bonekit/releases), mulai v0.1.0-alpha.7. Halaman ini menampilkannya, dan setiap tombol memainkan satu klip:
 
    ```html
    <!DOCTYPE html>
@@ -129,7 +129,7 @@ face = { on = "knob" }
 
 **Penanda muat** berputar di `[idle]`, yang akhirnya harus bertemu awalnya. Saat halaman sudah mendapat yang ditunggunya, `view.play('done')` mengakhirinya. Dengan [gerak minimal](#gerak-minimal) `[idle]` diam pada saat pertamanya, jadi katakan juga "Memuat" dengan kata-kata.
 
-**Sakelar, menyala dan mati,** adalah satu file: `[state.on]` adalah tampilannya selama ia menyala, lihat [Keadaan yang bertahan](#keadaan-yang-bertahan). Templatnya sudah punya, dan berguling ke sana dan kembali dengan sendirinya. Bangun di samping [pemutarnya](#memasang-di-halaman-web), `bonekit build light -o site`. Sakelarnya sebuah `<button>`, jadi ia bisa dipakai dengan keyboard dan menyebut keadaannya, dan halamannya hanya perlu mengubah `aria-checked`:
+**Sakelar, menyala dan mati,** adalah satu file: `[state.on]` adalah tampilannya selama ia menyala, lihat [Keadaan yang bertahan](#keadaan-yang-bertahan). Templatnya sudah punya, dan berguling ke sana dan kembali dengan sendirinya. Bangun di samping [pemutarnya](#memasang-di-halaman-web), kedua file di `bonekit-web-player.zip`: `bonekit build light -o site`. Sakelarnya sebuah `<button>`, jadi ia bisa dipakai dengan keyboard dan menyebut keadaannya, dan halamannya hanya perlu mengubah `aria-checked`:
 
    ```html
    <!DOCTYPE html>
@@ -349,7 +349,7 @@ Dan `volume/drawing.svg`:
 </svg>
 ```
 
-Bangun di samping [pemutarnya](#memasangnya-di-halaman-web). Penggesernya terletak di atas gambarnya dan tidak terlihat. Pegangannya selebar yang digambar, di sini 48 piksel, sehingga jari memegang apa yang dilihatnya:
+Bangun di samping [pemutarnya](#memasang-di-halaman-web). Penggesernya terletak di atas gambarnya dan tidak terlihat. Pegangannya selebar yang digambar, di sini 48 piksel, sehingga jari memegang apa yang dilihatnya:
 
    ```html
    <!DOCTYPE html>
@@ -1443,7 +1443,9 @@ Kedua skrip ini dijalankan oleh `tests/check.sh` persis seperti tertulis di sini
 
 Sebuah halaman bisa memainkan karakter tanpa Godot. Pemutarnya dua file yang diletakkan bersebelahan, `bonekit.js` dan `bonekit.wasm`, bersama 163 KB bila server mengompresinya. Ia menggerakkan dan menggambar karakter seperti Godot; pemeriksaan di setiap perubahan menahan keduanya pada gambar yang sama.
 
-1. Bangun pemutarnya sekali. Yang dibutuhkan hanya [Rust](https://rustup.rs) dengan target untuk browser. Kedua filenya ditulis ke `target/player/`:
+1. Ambil `bonekit-web-player.zip` dari [halaman rilis](https://github.com/mangerik/bonekit/releases) dan buka isinya. File ini ada di rilis mulai v0.1.0-alpha.7. Isinya kedua file itu, lisensinya, dan halaman contoh dengan maskot yang menjawab klik. Baris pertama `bonekit.js` menyebut versinya. Biarkan `NOTICES.txt` di samping kedua file itu saat Anda menaruhnya di internet.
+
+   Atau bangun sendiri kedua file itu, dari salinan repo Bonekit dan dengan [Rust](https://rustup.rs). Hasilnya ada di `target/player/`:
 
    ```sh
    rustup target add wasm32-unknown-unknown
@@ -1477,7 +1479,7 @@ Sebuah halaman bisa memainkan karakter tanpa Godot. Pemutarnya dua file yang dil
    	hero.addEventListener('landed', () => console.log('back on the ground'));
    </script>
    ```
-3. Lihat lewat server, karena browser tidak mengizinkan halaman dari disk memuat file: `python3 -m http.server`, lalu `http://localhost:8000`.
+3. Lihat lewat server, karena halaman yang dibuka dengan klik dua kali tidak bisa memuat `bonekit.wasm`: jalankan `python3 -m http.server` di foldernya, lalu buka `http://localhost:8000`.
 
 File karakter berukuran besar, 0,8 sampai 4,5 MB untuk contoh-contohnya, tetapi menyusut menjadi seperempat atau kurang bila dikompresi server. Banyak server hanya melakukannya untuk jenis file yang dikenal, jadi nyalakan untuk `.bonekit`. Pemutarnya sendiri paling cepat mulai bila dikirim sebagai `application/wasm`.
 
@@ -1506,7 +1508,7 @@ Halaman demo Bonekit memakai semua ini. Halaman itu ada di `site/`, dan `tools/b
 
 ### Di dalam tombol atau tautan
 
-**Baru, dan masih bisa berubah.** `<bonekit-view>` menaruh file karakter di halaman dengan satu baris HTML, tanpa skrip buatan Anda. Ia menjawab orang yang memakai tombol atau tautan di sekelilingnya. Teks, tata letak, fokus, dan arti sebuah klik tetap milik halaman. Di samping halaman ini ada kedua file pemutar, dibangun seperti di atas, `send.bonekit` dari contoh di bawah, dan `pip.bonekit`, [maskotnya](#maskot):
+**Baru, dan masih bisa berubah.** `<bonekit-view>` menaruh file karakter di halaman dengan satu baris HTML, tanpa skrip buatan Anda. Ia menjawab orang yang memakai tombol atau tautan di sekelilingnya. Teks, tata letak, fokus, dan arti sebuah klik tetap milik halaman. Di samping halaman ini ada `bonekit.js` dan `bonekit.wasm`, keduanya dari `bonekit-web-player.zip` di [halaman rilis](https://github.com/mangerik/bonekit/releases) (mulai v0.1.0-alpha.7, atau [bangun sendiri](#memasang-di-halaman-web)), `send.bonekit` dari contoh di bawah, dan `pip.bonekit`, [maskotnya](#maskot):
 
    ```html
    <!DOCTYPE html>

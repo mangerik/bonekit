@@ -33,7 +33,8 @@ character.toml. You write both with your own file tools; these tools check them 
 
 Call `guide` first, without a topic, and follow it. It says how a good character is drawn and animated, step by step. \
 Then `new` to begin, with `mascot` for one that only stands and plays clips or `ui` for a drawn switch or loader of a web page, `check` after each change until it finds \
-no mistakes and no hints, and `look` after each change that can be seen. Look at every movement before you say that you are done. `build` writes the file for the game.
+no mistakes and no hints, and `look` after each change that can be seen. Look at every movement before you say that you are done. `build` writes the file for the game or the web page.
+A page plays it with `bonekit.js` and `bonekit.wasm`, ready in bonekit-web-player.zip on https://github.com/mangerik/bonekit/releases from v0.1.0-alpha.7 on: `guide` with the topic button.
 
 If drawing.svg and character.toml lie in the project folder itself, that is the character to work on: do not call `new`, name \
 the folder \".\", and make no other character anywhere. If you will not do what was asked, say so in one sentence and stop; \

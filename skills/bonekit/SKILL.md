@@ -26,7 +26,7 @@ A character is a folder: `drawing.svg` holds its parts, `character.toml` its joi
 6. **What swings**: tail, ears, hair, cloth, as `[chains]`. Draw each straight, along its bones.
 7. **The movements.** All exist. Four together: `bonekit look hero --clip walk,run,crouch,land -o moves.png`. Change what does not fit, and make `[idle]` and `[walk]` its own. Read `bonekit guide movement`.
 8. **The attack, and a clip of its own**: wind up, strike, hold, return. `bonekit look hero --clip attack --moments 12 -o attack.png`.
-9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add where the eye goes first. Then the sheet and the face: `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. In a game: `bonekit guide game`.
+9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add where the eye goes first. Then the sheet and the face: `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. In a game: `bonekit guide game`. In a page: `bonekit guide button`, player: `bonekit-web-player.zip`.
 
 Read a file again before writing and change single lines: a person may have it open.
 
@@ -64,14 +64,14 @@ Read a file again before writing and change single lines: a person may have it o
   2. a large, hard-edged shadow, towards violet or red, not grey;
   3. a light shape, warmer;
   4. a thin, broken shine on the upper edge;
-  5. the material, here a woven border. Cloth gets a border and motif, fur tufts where colours meet, metal a sharp shine. The richest detail is near the face.
+  5. the material, here a woven border. Cloth gets a border and motif, fur tufts where colours meet, metal a sharp shine. Richest near the face.
 - **Colours**: two warm, one cool, one light, one dark, their tones. The examples have 75 to 155 colours and 200 to 860 shapes.
 - **The face**: a dark upper line on the eye, a gradient iris, a pupil, two lights, a lid in the skin's colour, a shaped brow.
 
 ## How it moves
 
 - The body leads; head, ears and cloth follow.
-- A strike moves the hips 40 to 90 and bends the body 15 to 30 degrees.
+- A strike moves the hips 40-90 and bends the body 15-30 degrees.
 - Strike in 0.06 s, then hold nearly still for 0.12 s.
 - Squash before, stretch during, squash after: `"root.scale"`. A dotted name needs quotes.
 - The face acts too: brows down to strike, eyes shut when hurt.

@@ -1,12 +1,13 @@
 // Writes NOTICES.txt: the licences of everything that is linked into bonekit, bonekit-editor and bonekit-ai, on every
 // system we build for. Reads the three lock files through cargo, and the texts out of the crates themselves.
+// The player for web pages goes into the pages of others, so crates/web/NOTICES.txt has only what is in that.
 // It ends with an error when a crate has a licence that is not in ALLOWED, or a text is missing.
-//   node tools/notices.mjs           writes the file
-//   node tools/notices.mjs --check   says whether the file is still right, see tests/notices.sh
+//   node tools/notices.mjs           writes both files
+//   node tools/notices.mjs --check   says whether they are still right, see tests/notices.sh
 //   node tools/notices.mjs --of <Cargo.toml>...   prints the file for these programs instead, for the test
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -24,7 +25,32 @@ const TARGETS = [
   "aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-gnu", "x86_64-pc-windows-msvc",
   "x86_64-unknown-linux-gnu", "x86_64-unknown-linux-musl",
 ];
-const PROGRAMS = ["crates/cli/Cargo.toml", "editor/Cargo.toml", "crates/ai/Cargo.toml"];
+const PROGRAMS = {
+  file: "NOTICES.txt",
+  manifests: ["crates/cli/Cargo.toml", "editor/Cargo.toml", "crates/ai/Cargo.toml"],
+  targets: TARGETS,
+  tools: ["rust", "musl", "mingw-w64"],
+  about: `The licences of Bonekit and of what is inside its programs
+
+This file is made by tools/notices.mjs and goes along with bonekit, bonekit-editor and bonekit-ai. Not every part is in every
+program or on every system.`,
+  itself: `Under the MIT licence or the Apache License 2.0, at your option. The first is here, the second is among the texts below. The example characters inside the programs,
+Oren, Kirana, Gupala, Jalak and Naga, are under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/:
+"Bonekit example characters by mangerik". None of these gives a right to the name and the logo of Bonekit.
+
+The letters and the icons of the editor have files of their own beside it: OFL.txt, LUCIDE.txt and LOBE-ICONS.txt.`,
+};
+const PLAYER = {
+  file: "crates/web/NOTICES.txt",
+  manifests: ["crates/web/Cargo.toml"],
+  targets: ["wasm32-unknown-unknown"],
+  tools: ["rust", "dlmalloc"],
+  about: `The licences of Bonekit's player for web pages and of what is inside it
+
+This file is made by tools/notices.mjs and goes along with bonekit.js and bonekit.wasm.`,
+  itself: `Under the MIT licence or the Apache License 2.0, at your option. The first is here, the second is at
+https://www.apache.org/licenses/LICENSE-2.0. Neither gives a right to the name and the logo of Bonekit.`,
+};
 
 /** The licences to follow for an SPDX expression, or null when none that we accept is enough. */
 function choose(expression) {
@@ -64,10 +90,10 @@ function choose(expression) {
 }
 
 /** Every crate that is linked into the program of this manifest. What only builds or tests it is left out. */
-function crates(manifest) {
+function crates(manifest, targets) {
   const found = new Map();
   const cargo = (...args) => execFileSync("cargo", args, { encoding: "utf8", maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "inherit"] });
-  for (const target of TARGETS) {
+  for (const target of targets) {
     // The one knows which crates are switched on, the other where they lie and what they say of themselves.
     const tree = cargo("tree", "--locked", "--manifest-path", manifest, "--target", target, "-e", "normal", "--prefix", "none", "-f", "{p}");
     const linked = new Set(tree.split("\n").map((line) => line.split(" ").slice(0, 2).join(" ")));
@@ -99,9 +125,9 @@ function texts(crate, ids) {
 
 const mit = (who) => `${who}\n\n${text(join(root, "LICENSE-MIT")).replace(/^[\s\S]*?(?=Permission is hereby)/, "")}`;
 
-function notices(manifests) {
+function notices({ manifests, targets, tools, about, itself }) {
   const all = new Map();
-  for (const manifest of manifests) for (const [id, crate] of crates(manifest)) all.set(id, crate);
+  for (const manifest of manifests) for (const [id, crate] of crates(resolve(root, manifest), targets)) all.set(id, crate);
   const rows = [];
   const used = new Map();
   const wrong = [];
@@ -130,10 +156,7 @@ function notices(manifests) {
   if (wrong.length) throw Error(wrong.join("\n"));
   const line = "=".repeat(100);
   const parts = [
-    `The licences of Bonekit and of what is inside its programs
-
-This file is made by tools/notices.mjs and goes along with bonekit, bonekit-editor and bonekit-ai. Not every part is in every
-program or on every system.
+    `${about}
 
 1. Bonekit itself
 2. The libraries: ${rows.length} of them, each with the licence that we follow
@@ -141,15 +164,11 @@ program or on every system.
 4. The texts of the licences`,
     `1. Bonekit itself
 
-Under the MIT licence or the Apache License 2.0, at your option. The first is here, the second is among the texts below. The example characters inside the programs,
-Oren, Kirana, Gupala, Jalak and Naga, are under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/:
-"Bonekit example characters by mangerik". None of these gives a right to the name and the logo of Bonekit.
-
-The letters and the icons of the editor have files of their own beside it: OFL.txt, LUCIDE.txt and LOBE-ICONS.txt.
+${itself}
 
 ${text(join(root, "LICENSE-MIT"))}`,
     `2. The libraries\n\n${rows.join("\n")}`,
-    `3. What the tools that build it put in\n\n${["rust", "musl", "mingw-w64"].map((f) => text(join(root, `tools/notices/${f}.txt`))).join("\n\n---\n\n")}`,
+    `3. What the tools that build it put in\n\n${tools.map((f) => text(join(root, `tools/notices/${f}.txt`))).join("\n\n---\n\n")}`,
     `4. The texts of the licences`,
     ...[...used].map(([body, names]) => `Used by: ${names.join(", ")}\n\n${body}`),
   ];
@@ -157,12 +176,13 @@ ${text(join(root, "LICENSE-MIT"))}`,
 }
 
 const [how, ...of] = process.argv.slice(2);
-const file = join(root, "NOTICES.txt");
 try {
-  const made = notices(how === "--of" ? of : PROGRAMS.map((p) => join(root, p)));
-  if (how === "--of") process.stdout.write(made);
-  else if (how !== "--check") writeFileSync(file, made);
-  else if (made !== readFileSync(file, "utf8")) throw Error("NOTICES.txt is old. Run: node tools/notices.mjs");
+  if (how === "--of") process.stdout.write(notices({ ...PROGRAMS, manifests: of.map((path) => resolve(path)) }));
+  else for (const program of [PROGRAMS, PLAYER]) {
+    const made = notices(program), file = join(root, program.file);
+    if (how !== "--check") writeFileSync(file, made);
+    else if (made !== readFileSync(file, "utf8")) throw Error(`${program.file} is old. Run: node tools/notices.mjs`);
+  }
 } catch (e) {
   console.error(e.message);
   process.exit(1);

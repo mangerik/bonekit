@@ -50,6 +50,8 @@ You need **[Godot 4.7](https://godotengine.org/download)** or newer. The command
 
 What the editor can do is in the [guide](docs/guide.md#the-editor). `SHA256SUMS` beside the files holds their checksums.
 
+**For a web page,** take `bonekit-web-player.zip` as well, which the releases have from v0.1.0-alpha.7 on. It holds the player, ready to use, and an example page. [How to put a drawing into a page](docs/guide.md#putting-it-into-a-web-page).
+
 **To work with commands,** follow these three steps. They start in the same folder, an empty one for example.
 
 ### 1. Get the program
@@ -240,7 +242,7 @@ Two more stand on skeletons of their own:
 | Folder | Content |
 |---|---|
 | `characters/` | Sources of the examples: `drawing.svg` and `character.toml`. `_template` is what `bonekit new` copies, and `_mascot`, `_switch` and `_loader` what it copies with `--mascot`, `--switch` and `--loader` |
-| `crates/` | The program in Rust: `core` (library, and the built-in movements of each body type), `cli`, and `play`, the runtime without an engine: it does in a game what the addon does in Godot. `web` is the player for web pages, `tools/build-player.sh` builds it |
+| `crates/` | The program in Rust: `core` (library, and the built-in movements of each body type), `cli`, and `play`, the runtime without an engine: it does in a game what the addon does in Godot. `web` is the player for web pages; `tools/build-player.sh` builds it, and `tools/pack-player.sh` packs it as the releases have it |
 | `crates/godot/` | `play` as a library for Godot, for games that want to save time. `tools/build-core.sh` builds it, [the guide](docs/guide.md#the-rust-core-for-many-characters-or-slow-devices) says when it is worth it. A Cargo workspace of its own |
 | `crates/hints/` | What `bonekit check` points at beside mistakes. The editor says the same |
 | `crates/ai/` | `bonekit-ai`, which signs in to Bonekit AI and starts its agent. The editor starts it, and only for people who choose Bonekit AI. A Cargo workspace of its own |
@@ -292,7 +294,7 @@ The example characters are drawings, not code, and the licence above does not co
 
 **The name and the logo** are not part of these licences. You may say that something is made with Bonekit without asking. Ask first before you use them on a changed version, on a hosted or paid service, or in the name of a product. [TRADEMARK.md](TRADEMARK.md) has the whole rule.
 
-The programs contain libraries of other people. [NOTICES.txt](NOTICES.txt) holds their licences and lies in every download with a program.
+The programs contain libraries of other people. [NOTICES.txt](NOTICES.txt) holds their licences and lies in every download with a program. The player for web pages has [its own](crates/web/NOTICES.txt).
 
 The letters of the editor are [Inter](https://rsms.me/inter/), cut down to what it needs, and those of the demo page [IBM Plex Sans](https://github.com/IBM/plex), both under the SIL Open Font License, see [editor/fonts/OFL.txt](editor/fonts/OFL.txt) and [site/fonts/OFL.txt](site/fonts/OFL.txt). The icons of both are from [Lucide](https://lucide.dev) under the ISC licence, see [editor/fonts/LUCIDE.txt](editor/fonts/LUCIDE.txt). The marks of the agents in the editor are from [Lobe Icons](https://github.com/lobehub/lobe-icons) under the MIT licence, see [editor/fonts/LOBE-ICONS.txt](editor/fonts/LOBE-ICONS.txt). They stay trademarks of their owners.
 
