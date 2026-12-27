@@ -291,7 +291,7 @@ func _process(_delta):
 	$Pip.look_to(get_global_mouse_position())
 ```
 
-`$Pip.look_ahead()` mengakhirinya. `look_to()` dan `lookAt()` juga bekerja untuk karakter game yang punya mata, tanpa `[follow]` dan tanpa membangunnya lagi: matanya mengejar titik itu dan kepalanya mengangguk. `[follow]` sendiri hanya untuk maskot dan `kind = "ui"`.
+`$Pip.look_ahead()` mengakhirinya. `look_to()` dan `lookAt()` juga bekerja untuk karakter game yang punya mata, tanpa `[follow]` dan tanpa membangunnya lagi: matanya mengejar titik itu dan kepalanya mengangguk. Bila filenya diimpor oleh addon yang lebih lama, pilih sekali di Godot dan tekan *Reimport*, karena tanpa itu `look_to()` menjawab `false`. `[follow]` sendiri hanya untuk maskot dan `kind = "ui"`.
 
 **Memeriksanya.** `bonekit look pip --clip follow -o follow.png` menampilkannya di delapan arah. `bonekit check` menemukan bagian yang tidak ada atau tidak punya titik sendiri, mata yang tidak bisa bergerak, dan yang bergerak lebih jauh dari sendinya. File dengan `[follow]` membutuhkan pemutar dan addon dari versi Bonekit yang sama atau lebih baru; yang lebih lama mengatakan bahwa ia tidak bisa membacanya.
 
@@ -518,7 +518,7 @@ bonekit look jump.mp4 --from 0.3 --to 0.7 --moments 12 -o middle.png    # bagian
 
 ### Dengan agent AI
 
-Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat cara kerja, gaya gambar karakter contoh, dan tujuh topik untuk dicari: `drawing`, `data`, `movement`, `game`, `mascot`, dan `picture`, yaitu bagian dari panduan ini dalam bahasa Inggris, serta `example`, kedua file milik Jalak. `bonekit look examples -o examples.png` menulis gambar lima karakter jadi, supaya ia melihat hasil yang diharapkan.
+Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat cara kerja, gaya gambar karakter contoh, dan sembilan topik untuk dicari: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `ui`, dan `picture`, yaitu bagian dari panduan ini dalam bahasa Inggris, serta `example`, kedua file milik Jalak. `bonekit look examples -o examples.png` menulis gambar lima karakter jadi, supaya ia melihat hasil yang diharapkan.
 
 `bonekit new` menaruh `AGENTS.md` di folder baru. Kebanyakan agent membaca file bernama itu dengan sendirinya, dan beberapa barisnya mengarahkan mereka ke panduan. Di folder maskot tertulis juga bahwa ia maskot. Build tidak membacanya; hapus saja bila tidak perlu.
 

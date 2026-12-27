@@ -291,7 +291,7 @@ func _process(_delta):
 	$Pip.look_to(get_global_mouse_position())
 ```
 
-`$Pip.look_ahead()` ends it. `look_to()` and `lookAt()` also work for a character of a game that has eyes, without `[follow]` and without building it again: its eyes go after the point and its head nods. `[follow]` itself is only for a mascot and for `kind = "ui"`.
+`$Pip.look_ahead()` ends it. `look_to()` and `lookAt()` also work for a character of a game that has eyes, without `[follow]` and without building it again: its eyes go after the point and its head nods. If its file was imported by an older addon, select it in Godot once and press *Reimport*, or `look_to()` answers `false`. `[follow]` itself is only for a mascot and for `kind = "ui"`.
 
 **Checking it.** `bonekit look pip --clip follow -o follow.png` shows it in eight directions. `bonekit check` finds a part that does not exist or has no point of its own, eyes that cannot move, and what goes further than its joint. A file with `[follow]` needs the player and the addon of the same version of Bonekit or a newer one; an older one says that it cannot read it.
 
@@ -506,7 +506,7 @@ bonekit look jump.mp4 --from 0.3 --to 0.7 --moments 12 -o middle.png    # the pa
 
 ### With an AI agent
 
-Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, the style of the examples, and seven topics to look up: `drawing`, `data`, `movement`, `game`, `mascot` and `picture`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, so that it sees the finish that is expected.
+Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, the style of the examples, and nine topics to look up: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `ui` and `picture`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, so that it sees the finish that is expected.
 
 `bonekit new` puts an `AGENTS.md` into the new folder. Most agents read a file of that name by themselves, and its few lines send them to the guide. In the folder of a mascot they also say that it is one. The build does not look at it; delete it if you like.
 
