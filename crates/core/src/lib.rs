@@ -24,7 +24,7 @@ pub use new::{
 };
 pub use problem::{About, Problem};
 pub use rig::{BY_ITSELF, PartOnBones};
-pub use svg::Count;
+pub use svg::{Count, Finish};
 pub use trace::{MOST_PIXELS, Pixels, figure, looks_alike};
 
 /// A finished character file and what went into it.
@@ -105,6 +105,11 @@ pub fn drawings(drawing: &str) -> Option<std::collections::HashMap<String, Strin
 /// How much is drawn in the whole drawing, and in each of these groups. None if the text cannot be read.
 pub fn count(drawing: &str, groups: &[&str]) -> Option<(Count, Vec<Count>)> {
     svg::count(drawing, groups)
+}
+
+/// Whether a drawing has gradients, or outlines of its own beside those of `data-line`. None if the text cannot be read.
+pub fn finish(drawing: &str) -> Option<Finish> {
+    svg::finish(drawing)
 }
 
 /// Compiles a character from the text of its two files, which need not be saved yet.

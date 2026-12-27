@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<!-- A star, on or off. It is somebody who does a star jump. No outlines. Every top-level <g id> is one part. -->
+<!-- All of its colours: -->
+<style>
+.off { stroke: #858A94 } .star { fill: #F04A1D } .white { fill: #FFFFFF } .eye { fill: #17181B }
+</style>
+<g id="off"><path class="off" fill="none" stroke-width="10" stroke-linejoin="round" d="M58.41 21.17 Q60 17.5 61.59 21.17 L71.15 43.26 Q72.34 46.01 75.33 46.29 L99.29 48.56 Q103.27 48.94 100.27 51.59 L82.22 67.51 Q79.97 69.49 80.63 72.42 L85.87 95.91 Q86.74 99.81 83.3 97.77 L62.58 85.53 Q60 84 57.42 85.53 L36.7 97.77 Q33.26 99.81 34.13 95.91 L39.37 72.42 Q40.03 69.49 37.78 67.51 L19.73 51.59 Q16.73 48.94 20.71 48.56 L44.67 46.29 Q47.66 46.01 48.85 43.26Z"/></g>
+<g id="head"><path class="star" d="M60.06 62.92 Q60 63 59.94 62.92 L45.66 43.26 Q45.6 43.18 45.64 43.09 L55.92 20.13 Q60 11 64.08 20.13 L74.36 43.09 Q74.4 43.18 74.34 43.26Z"/></g>
+<g id="arm_right"><path class="star" d="M60.1 63.03 Q60 63 60.06 62.92 L74.34 43.26 Q74.4 43.18 74.5 43.19 L99.51 45.87 Q109.45 46.93 102.04 53.64 L83.38 70.5 Q83.3 70.57 83.21 70.54Z"/></g>
+<g id="leg_right"><path class="star" d="M60 63.1 Q60 63 60.1 63.03 L83.21 70.54 Q83.3 70.57 83.32 70.67 L88.5 95.28 Q90.56 105.07 81.9 100.09 L60.09 87.55 Q60 87.5 60 87.4Z"/></g>
+<g id="leg_left"><path class="star" d="M59.9 63.03 Q60 63 60 63.1 L60 87.4 Q60 87.5 59.91 87.55 L38.1 100.09 Q29.44 105.07 31.5 95.28 L36.68 70.67 Q36.7 70.57 36.79 70.54Z"/></g>
+<g id="arm_left"><path class="star" d="M59.94 62.92 Q60 63 59.9 63.03 L36.79 70.54 Q36.7 70.57 36.62 70.5 L17.96 53.64 Q10.55 46.93 20.49 45.87 L45.5 43.19 Q45.6 43.18 45.66 43.26Z"/></g>
+<g id="middle"><circle cx="60" cy="63" r="24.4" class="star"/></g>
+<g id="eyes"><circle cx="50.5" cy="58" r="8" class="white"/><circle cx="69.5" cy="58" r="8" class="white"/></g>
+<g id="pupils"><circle cx="50.5" cy="58" r="4.2" class="eye"/><circle cx="69.5" cy="58" r="4.2" class="eye"/></g>
+</svg>

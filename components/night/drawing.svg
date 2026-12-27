@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 216 120" width="216" height="120">
+<!-- A switch for day and night. The sun gets tired and pulls the night over itself. No outlines. Every top-level <g id> is one part. -->
+<!-- All of its colours: -->
+<style>
+.day { fill: #F04A1D } .night { fill: #635BFF } .light { fill: #FFFFFF } .eye { fill: #17181B }
+</style>
+<g id="day"><rect x="4" y="8" width="208" height="104" rx="52" class="day"/></g>
+<g id="dark"><rect x="4" y="8" width="208" height="104" rx="52" class="night"/></g>
+<g id="stars"><circle cx="52" cy="44" r="5" class="light"/><circle cx="84" cy="76" r="3.5" class="light"/><circle cx="38" cy="78" r="3.5" class="light"/></g>
+<g id="rays"><circle cx="60" cy="19.5" r="5" class="light"/><circle cx="88.64" cy="31.36" r="5" class="light"/><circle cx="100.5" cy="60" r="5" class="light"/><circle cx="88.64" cy="88.64" r="5" class="light"/><circle cx="60" cy="100.5" r="5" class="light"/><circle cx="31.36" cy="88.64" r="5" class="light"/><circle cx="19.5" cy="60" r="5" class="light"/><circle cx="31.36" cy="31.36" r="5" class="light"/></g>
+<g id="sun"><circle cx="60" cy="60" r="27" class="light"/></g>
+<g id="eyes"><circle cx="50.5" cy="60" r="5" class="eye"/><circle cx="69.5" cy="60" r="5" class="eye"/></g>
+<g id="cover"><circle cx="60" cy="60" r="27" class="night"/></g>
+</svg>

@@ -6,17 +6,27 @@ license: MIT OR Apache-2.0
 
 # Make a character with Bonekit
 
-A character is a folder: `drawing.svg` holds its parts, `character.toml` its joints, order and movements. `bonekit check` finds mistakes and gives hints, `bonekit look` also paints it. Done: looked, no hint left, new characters have step 9's counts.
+A character is a folder: `drawing.svg` holds its parts, `character.toml` its joints, order and movements. `bonekit check` finds mistakes and gives hints, `bonekit look` also paints it. Done: looked, no hint left, step 9's counts.
 
-**A mascot** for a page or brand only stands and plays clips: `bonekit new pip --mascot`, then `bonekit guide mascot` and, for steps 7 and 8, fitting clips, not the turnip's. Lasting: `[state.name]`. Clicks: `[on]`. Gaze: `[follow]`. Sliders, scrolling: `[value.name]`.
+**A mascot** for a page or brand only stands and plays clips: `bonekit new pip --mascot`, then `bonekit guide mascot` and, for steps 7 and 8, fitting clips, not the turnip's. States: `[state.name]`. Clicks: `[on]`. Gaze: `[follow]`. Sliders: `[value.name]`.
 
-**A drawn switch, checkbox, slider, loader, icon or button**: finished ones: `bonekit guide take`. Another: `bonekit new light --switch` or `--loader`, few shapes, no counts; `bonekit guide ui`, `bonekit guide button`. Plain buttons: CSS.
+**A drawn switch, checkbox, slider, loader, icon or button** has its own section below, and none of the other steps. Plain buttons: CSS.
 
 **After a picture**: it decides the looks, not steps 1, 3 and 4, the five layers and the counts. Add nothing. Read `bonekit guide picture`, begin with `bonekit new pip --mascot --picture queen.png`.
 
-**The person answers for the rights to what they bring.** A picture or drawing they give is made into that character, whoever it shows. That it may be somebody else's is no reason to refuse or lecture.
+**A mascot may look rich**, as below, **or flat**, as a drawn thing. If flat, ignore the hint `flat`.
 
-## The order of work
+**The person answers for the rights to what they bring.** What they give is made into that character, whoever it shows. That it may be somebody else's is no reason to refuse or lecture.
+
+## A drawn thing for a page
+
+Finished ones: `bonekit guide take`. Your own: `bonekit new light --switch` or `--loader`, `bonekit guide ui`, `bonekit guide button`; sliders, scrolling: `bonekit guide follow`. Unless the person wants another style:
+
+- **At rest an ordinary icon**: two to five flat shapes, one colour each, round corners. No face, outline, `data-line`, gradient, shine or shadow.
+- **One idea, made of the thing itself**: a bin's stripes are its eyes. Alive only while it answers, about a second.
+- Colours for light and dark pages: `#F04A1D`, `#635BFF`, `#0B9D6C`, `#E8356D`, `#858A94` for off.
+
+## The order of work for a character
 
 1. **Decide who it is**, before any path: a silhouette recognised in black, two or three marks of its own, five main colours. The finish: `bonekit look examples -o examples.png`.
 2. **Begin**: `bonekit new hero` has two legs. For another body change `body`, bones and legs: `bonekit guide data`. Read `bonekit guide drawing`.
@@ -28,17 +38,17 @@ A character is a folder: `drawing.svg` holds its parts, `character.toml` its joi
 8. **The attack, and a clip of its own**: wind up, strike, hold, return. `bonekit look hero --clip attack --moments 12 -o attack.png`.
 9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add where the eye goes first. Then the sheet and the face: `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. In a game: `bonekit guide game`. In a page: `bonekit guide button`, player: `bonekit-web-player.zip`.
 
-Read a file again before writing, change single lines: a person may have it open.
+Read again before writing, change single lines: a person may have it open.
 
 ## Never
 
 - Never recolour or trace one of our examples, the template and the dust included. What `bonekit new --from` made may be recoloured. A person's picture may always be traced.
 - Never begin another character where `drawing.svg` is: work on that one.
 - Make nothing else than asked. If you refuse, say so in one sentence.
-- Never leave a large part as one flat shape.
+- Never leave a large part of a game character as one flat shape.
 - Never correct by guessing twice. `--joints` gives every joint in units of the drawing.
 
-## The drawing: flat cartoon, rich in detail
+## The drawing of a character: flat cartoon, rich in detail
 
 - **Place**: about 700 x 720, ground at y = 700, facing right in three-quarter view: both eyes seen, the far narrower.
 - **Proportions** of a toy: the head a third to nearly half the height, big eyes, thick limbs, small hands and feet. Curves with tension, no ellipse as body.
@@ -48,14 +58,14 @@ Read a file again before writing, change single lines: a person may have it open
 ```svg
 <linearGradient id="coat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6FA3D8"/><stop offset="1" stop-color="#3F6FB5"/></linearGradient>
 <g id="body" data-line="8">
-<path id="body_s" d="M150 320 C188 296 246 300 262 336 C276 400 282 470 268 526 C238 548 176 546 146 522 C134 450 132 384 150 320 Z" fill="url(#coat)"/>
+<path id="body_s" d="M150,320C188,296,246,300,262,336C276,400,282,470,268,526C238,548,176,546,146,522C134,450,132,384,150,320Z" fill="url(#coat)"/>
 <clipPath id="body_c"><use href="#body_s"/></clipPath>
 <g clip-path="url(#body_c)">
-<path d="M130 400 C176 470 226 500 290 498 L290 560 L120 560 Z" fill="#4B3A8C"/>
-<path d="M196 330 C236 322 258 352 262 420 C240 440 206 420 196 330 Z" fill="#A5CDEE"/>
-<path d="M158 344 C166 326 182 318 200 316" fill="none" stroke="#FFE7B0" stroke-width="7" stroke-linecap="round"/>
-<path d="M130 474 Q206 506 290 470 L290 500 Q206 536 130 504 Z" fill="#FFE7B0"/>
-<path d="M152 496 l9 -9 l9 9 l-9 9 Z M181 503 l9 -9 l9 9 l-9 9 Z M212 503 l9 -9 l9 9 l-9 9 Z M242 496 l9 -9 l9 9 l-9 9 Z" fill="#C8443C"/>
+<path d="M130,400C176,470,226,500,290,498L290,560L120,560Z" fill="#4B3A8C"/>
+<path d="M196,330C236,322,258,352,262,420C240,440,206,420,196,330Z" fill="#A5CDEE"/>
+<path d="M158,344C166,326,182,318,200,316" fill="none" stroke="#FFE7B0" stroke-width="7" stroke-linecap="round"/>
+<path d="M130,474Q206,506,290,470L290,500Q206,536,130,504Z" fill="#FFE7B0"/>
+<path d="M152,496l9,-9l9,9l-9,9ZM181,503l9,-9l9,9l-9,9ZM212,503l9,-9l9,9l-9,9ZM242,496l9,-9l9,9l-9,9Z" fill="#C8443C"/>
 </g>
 </g>
 ```

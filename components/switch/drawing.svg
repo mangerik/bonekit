@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 216 120" width="216" height="120">
+<!-- A switch. Its knob gets legs and runs over. No outlines. Every top-level <g id> is one part. -->
+<!-- All of its colours: -->
+<style>
+.off { fill: #858A94 } .on { fill: #0B9D6C } .knob { fill: #FFFFFF } .eye { fill: #17181B } .leg { stroke: #FFFFFF }
+</style>
+<g id="track"><rect x="4" y="8" width="208" height="104" rx="52" class="off"/></g>
+<g id="lit"><rect x="4" y="8" width="208" height="104" rx="52" class="on"/></g>
+<g id="leg"><path d="M56 72 L56 99" stroke-width="11" stroke-linecap="round" fill="none" class="leg"/></g>
+<g id="knob"><circle cx="56" cy="60" r="42" class="knob"/></g>
+<g id="eyes"><circle cx="46" cy="54" r="6" class="eye"/><circle cx="72" cy="54" r="6" class="eye"/></g>
+</svg>

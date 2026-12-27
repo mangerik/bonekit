@@ -1,0 +1,46 @@
+# An icon for copying: the sheet behind looks over at the one in front, left and right, and has it.
+# Its colours are all in <style> at the top of drawing.svg. Points are [x, y] in drawing.svg, y down.
+
+[character]
+kind = "ui"
+box = [8, 8, 104, 104]
+pixels = 480
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+back = { at = [47, 80] }
+eyes = { at = [48, 28], on = "back" }
+pupils = { at = [48, 28], on = "eyes" }
+front = { at = [73, 106] }
+short = { at = [57, 74], on = "front" }
+long = { at = [68, 85], on = "front" }
+
+[idle]
+"eyes.scale" = [0, 0]
+"short.scale" = [0, 0]
+"long.scale" = [0, 0]
+
+[state.hover]
+"back.pos" = [-3, -3]
+"front.pos" = [2, 2]
+
+[state.press]
+fade = 0.06
+"front.scale" = [1.05, 0.93]
+
+[on]
+click = "copy"
+
+[clip.copy]
+length = 1.5
+fade_in = 0.05
+fade_out = 0.14
+marks = [[0.7, "copied"]]
+"back.pos" = [[0.0, [0, 0]], [0.08, [2, 8], -1.8], [0.24, [25, -8], 0.5], [0.36, [24, -3], -1.8], [0.6, [24, -3]], [0.74, [24, 12], 1.4], [1.24, [24, 12]], [1.4, [-3, -3], 0.5], [1.5, [0, 0], -1.8]]
+"back.scale" = [[0.0, [1, 1]], [0.24, [0.95, 1.06], 0.5], [0.36, [1, 1], -1.8], [0.74, [0.94, 0.94]], [1.24, [0.94, 0.94]], [1.4, [1.03, 1.03], 0.5], [1.5, [1, 1]]]
+"eyes.scale" = [[0.0, [0, 0]], [0.08, [0, 0]], [0.2, [1.2, 1.2], 0.5], [0.66, [1.15, 1.15]], [0.76, [0, 0]], [1.5, [0, 0]]]
+"pupils.pos" = [[0.0, [0, 0]], [0.22, [-3.8, 0]], [0.32, [-3.8, 0]], [0.38, [3.8, 0], -1.8], [0.46, [3.8, 0]], [0.52, [0, 3.8], -1.8], [1.5, [0, 3.8]]]
+"front.scale" = [[0.0, [1, 1]], [0.62, [1, 1]], [0.7, [1.07, 0.9], -1.8], [0.84, [0.97, 1.05], 0.5], [0.96, [1, 1], -1.8], [1.5, [1, 1]]]
+"front.pos" = [[0.0, [0, 0]], [0.24, [-2, 3], -1.8], [1.24, [-2, 3]], [1.42, [0, 0], -1.8], [1.5, [0, 0]]]
+"short.scale" = [[0.0, [0, 0]], [0.66, [0, 0]], [0.73, [1, 1]], [1.28, [1, 1]], [1.38, [0, 0]], [1.5, [0, 0]]]
+"long.scale" = [[0.0, [0, 0]], [0.72, [0, 0]], [0.84, [1.15, 1.15], 0.5], [0.94, [1, 1], -1.8], [1.28, [1, 1]], [1.38, [0, 0]], [1.5, [0, 0]]]

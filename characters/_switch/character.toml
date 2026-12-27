@@ -1,11 +1,10 @@
-# A switch, drawn while it is off. In a button of a page it follows that button by itself: whether it is on, whether a mouse
-# is over it, and whether it is held down. In between it is still.
+# A switch, drawn while it is off: an ordinary one, until it is on its way. In a button of a page it follows that button by itself: whether it is on, whether a mouse
+# is over it, and whether it is held down. In between it is still. Its colours are in <style> at the top of drawing.svg.
 # Points are [x, y] in drawing.svg, y down. An angle above 0 turns clockwise as you look at the picture.
 
 [character]
 kind = "ui"                  # new, and may still change
 box = [0, 0, 240, 128]       # left, top, width, height: what fills the element of the page
-ink = "#4A1F3D"
 
 # From back to front. Each part is a <g id="..."> of the drawing. `at` is the point that a part turns and grows round, `on`
 # is the part it goes along with. Without `at` a part does not move by itself.
@@ -14,29 +13,29 @@ track = {}
 lit = { at = [120, 64] }
 petals = { at = [64, 64], on = "knob" }
 knob = { at = [64, 64] }
-asleep = { on = "knob" }
-awake = { on = "knob" }
+middle = { on = "knob" }
+eyes = { on = "knob" }
 
 [rest]
-"awake.show" = 0
+"middle.show" = 0
+"eyes.show" = 0
 
-# How it is while nothing plays. Off: the green and the petals are too small to be seen.
+# How it is while nothing plays. Off: what is not there yet has the size 0.
 [idle]
-"lit.scale" = [0.001, 0.001]
-"petals.scale" = [0.001, 0.001]
+"lit.scale" = [0, 0]
+"petals.scale" = [0, 0]
 
 # What holds for as long as it is true, over [idle]. `fade` is how long the way there and back takes, in seconds. Where two of
 # them move the same, the later one is seen.
 
-# On: the knob rolls to the right, once round, and wakes up in the middle of the way.
+# On: the knob rolls to the right, once round, and opens as a flower.
 [state.on]
 fade = 0.42
 "knob.pos" = [112, 0]
 knob = 360
 "lit.scale" = [1, 1]
 "petals.scale" = [1, 1]
-"asleep.show" = 0
-"awake.show" = 1
+"middle.show" = 1
 
 [state.hover]
 "knob.scale" = [1.09, 1.09]
@@ -45,9 +44,11 @@ knob = 360
 fade = 0.08
 "knob.scale" = [1.13, 0.87]
 
-# Once with every click, over the way there and over the way back: it grows long on the way and bumps against the end.
+# Once with every click, over the way there and over the way back: it opens its eyes, grows long on the
+# way and bumps against the end. Then the eyes are gone again.
 [clip.click]
 length = 0.7
 fade_in = 0.06
 fade_out = 0.1
 "knob.scale" = [[0.0, [1.06, 0.94]], [0.2, [1.14, 0.88]], [0.4, [0.84, 1.13], 0.5], [0.54, [1.06, 0.95], -1.8], [0.7, [1, 1], -1.8]]
+"eyes.show" = [[0.0, 1], [0.6, 1], [0.61, 0]]

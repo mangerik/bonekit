@@ -6,11 +6,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.692 0.692
+bone drop 0.000 36.000 -86.000 0.691 0.691
 bone stem -0.484
 bone leaf_left 0.352
 bone leaf_right -0.352
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 31 see
@@ -22,7 +22,7 @@ bone drop 0.000 36.000 -64.667 0.940 1.071
 bone stem -3.000
 bone leaf_left 3.270
 bone leaf_right -3.270
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 62 see
@@ -30,11 +30,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 2.701 0.000 36.000 0.960 1.090
 bone leaf_left 11.569
 bone leaf_right -11.569
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 93 see
@@ -42,11 +42,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.139
 bone leaf_left -0.451
 bone leaf_right 0.451
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 124 see
@@ -58,7 +58,7 @@ bone drop 0.000 36.000 -75.917 0.964 1.043
 bone stem -2.917
 bone leaf_left 2.909
 bone leaf_right -2.909
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 155 see
@@ -66,11 +66,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 2.303 0.000 36.000 0.975 1.059
 bone leaf_left 4.328
 bone leaf_right -4.328
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000 0.000 110.000 1.002 0.997
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 186 see
@@ -78,11 +78,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.380
 bone leaf_left -1.235
 bone leaf_right 1.235
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 217 see
@@ -94,7 +94,7 @@ bone drop 0.000 36.000 -83.000 0.983 1.021
 bone stem -2.712
 bone leaf_left 2.485
 bone leaf_right -2.485
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 248 see
@@ -102,11 +102,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 1.764 0.000 36.000 1.008 0.989
 bone leaf_left -5.212
 bone leaf_right 5.212
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000 0.000 110.000 1.012 0.985
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 279 see
@@ -114,11 +114,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.723
 bone leaf_left -2.174
 bone leaf_right 2.174
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 310 see
@@ -130,7 +130,7 @@ bone drop 0.000 36.000 -85.917 0.995 1.006
 bone stem -2.402
 bone leaf_left 2.000
 bone leaf_right -2.000
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 320 see
@@ -142,7 +142,7 @@ bone drop 0.000 36.000 -59.991 0.933 1.080
 bone stem -2.983
 bone leaf_left 3.375
 bone leaf_right -3.375
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 [scene one after the other]
@@ -154,11 +154,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem -0.346 0.000 36.000 1.067 0.866
 bone leaf_left -11.706
 bone leaf_right 11.706
-bone flower -70.000 0.000 -72.000 0.001 0.001
+bone flower -70.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 31 see
@@ -166,7 +166,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -64.667 0.001 0.001
+bone drop 0.000 36.000 -64.667 0.000 0.000
 bone stem -4.862 0.000 36.000 0.962 1.076
 bone leaf_left 17.772
 bone leaf_right -17.772
@@ -178,7 +178,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 3.815
 bone leaf_left 6.000
 bone leaf_right -6.000
@@ -193,11 +193,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.380
 bone leaf_left -1.235
 bone leaf_right 1.235
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 93 see
@@ -205,11 +205,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.139
 bone leaf_left -0.451
 bone leaf_right 0.451
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 124 see
@@ -221,7 +221,7 @@ bone drop 0.000 36.000 -75.917 0.964 1.043
 bone stem -2.917
 bone leaf_left 2.909
 bone leaf_right -2.909
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 155 see
@@ -229,11 +229,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 2.303 0.000 36.000 0.975 1.059
 bone leaf_left 4.328
 bone leaf_right -4.328
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000 0.000 110.000 1.002 0.997
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 180 see
@@ -241,11 +241,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 1.159
 bone leaf_left -2.792
 bone leaf_right 2.792
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 [scene orders of a game]
@@ -256,11 +256,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.692 0.692
+bone drop 0.000 36.000 -86.000 0.691 0.691
 bone stem -0.484
 bone leaf_left 0.352
 bone leaf_right -0.352
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 20 do jump
@@ -275,7 +275,7 @@ bone drop 0.000 36.000 -64.667 0.940 1.071
 bone stem -3.000
 bone leaf_left 3.270
 bone leaf_right -3.270
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 40 do stun 0.5
@@ -286,11 +286,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 2.701 0.000 36.000 0.960 1.090
 bone leaf_left 11.569
 bone leaf_right -11.569
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 70 do revive
@@ -302,11 +302,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem -0.112 0.000 36.000 1.043 0.913
 bone leaf_left -7.656
 bone leaf_right 7.656
-bone flower -64.815 0.000 -72.000 0.001 0.001
+bone flower -64.815 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 93 see
@@ -314,11 +314,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem -0.232 0.000 36.000 1.058 0.884
 bone leaf_left -10.159
 bone leaf_right 10.159
-bone flower -70.000 0.000 -72.000 0.001 0.001
+bone flower -70.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 95 do attack : no
@@ -329,7 +329,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -75.917 0.001 0.001
+bone drop 0.000 36.000 -75.917 0.000 0.000
 bone stem -4.069 0.000 36.000 0.999 1.001
 bone leaf_left 9.555
 bone leaf_right -9.555
@@ -341,7 +341,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 2.662
 bone leaf_left 6.000
 bone leaf_right -6.000
@@ -356,11 +356,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 1.996
 bone leaf_left -2.109
 bone leaf_right 2.109
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 186 see
@@ -368,11 +368,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.380
 bone leaf_left -1.235
 bone leaf_right 1.235
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 217 see
@@ -384,7 +384,7 @@ bone drop 0.000 36.000 -83.000 0.983 1.021
 bone stem -2.712
 bone leaf_left 2.485
 bone leaf_right -2.485
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 248 see
@@ -392,11 +392,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 1.764 0.000 36.000 1.008 0.989
 bone leaf_left -5.212
 bone leaf_right 5.212
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000 0.000 110.000 1.012 0.985
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 260 see
@@ -404,11 +404,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 2.989 0.000 36.000 0.970 1.067
 bone leaf_left 12.331
 bone leaf_right -12.331
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 [scene left]
@@ -420,11 +420,11 @@ place 0.000 0.000 0.000 0.000
 rig -0.850 1.021
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.692 0.692
+bone drop 0.000 36.000 -86.000 0.691 0.691
 bone stem -0.484
 bone leaf_left 0.352
 bone leaf_right -0.352
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 30 do play done : yes
@@ -434,11 +434,11 @@ place 0.000 0.000 0.000 0.000
 rig -1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -64.667 0.393 0.447
+bone drop 0.000 36.000 -64.667 0.392 0.447
 bone stem -1.290 0.000 36.000 1.020 0.961
 bone leaf_left -2.060
 bone leaf_right 2.060
-bone flower -40.809 0.000 -72.000 0.001 0.001
+bone flower -40.809 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 32 see
@@ -446,11 +446,11 @@ place 0.000 0.000 0.000 0.000
 rig -1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -59.991 0.070 0.081
+bone drop 0.000 36.000 -59.991 0.069 0.080
 bone stem -0.349 0.000 36.000 1.043 0.913
 bone leaf_left -7.356
 bone leaf_right 7.356
-bone flower -64.815 0.000 -72.000 0.001 0.001
+bone flower -64.815 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 60 do face 1
@@ -460,7 +460,7 @@ place 0.000 0.000 0.000 0.000
 rig -0.550 1.057
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem -4.629 0.000 36.000 0.995 1.011
 bone leaf_left 11.588
 bone leaf_right -11.588
@@ -472,7 +472,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 3.036
 bone leaf_left 6.000
 bone leaf_right -6.000
@@ -491,7 +491,7 @@ bone drop 0.000
 bone stem -1.996
 bone leaf_left 1.515
 bone leaf_right -1.515
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 124 see
@@ -503,7 +503,7 @@ bone drop 0.000 36.000 -75.917 0.964 1.043
 bone stem -2.917
 bone leaf_left 2.909
 bone leaf_right -2.909
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 155 see
@@ -511,11 +511,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 2.303 0.000 36.000 0.975 1.059
 bone leaf_left 4.328
 bone leaf_right -4.328
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000 0.000 110.000 1.002 0.997
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 186 see
@@ -523,11 +523,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.380
 bone leaf_left -1.235
 bone leaf_right 1.235
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 200 see
@@ -539,7 +539,7 @@ bone drop 0.000 36.000 -86.000 0.627 0.627
 bone stem -0.380
 bone leaf_left 0.277
 bone leaf_right -0.277
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 [scene placed]
@@ -549,11 +549,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.692 0.692
+bone drop 0.000 36.000 -86.000 0.691 0.691
 bone stem -0.484
 bone leaf_left 0.352
 bone leaf_right -0.352
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 10 do place 0 -300
@@ -566,7 +566,7 @@ bone drop 0.000 36.000 -64.667 0.940 1.071
 bone stem -3.000
 bone leaf_left 3.270
 bone leaf_right -3.270
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 60 do place 12 -300
@@ -575,11 +575,11 @@ place 12.000 -300.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 2.701 0.000 36.000 0.960 1.090
 bone leaf_left 11.569
 bone leaf_right -11.569
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 93 see
@@ -587,11 +587,11 @@ place 12.000 -300.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.139
 bone leaf_left -0.451
 bone leaf_right 0.451
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 100 do place 900 40
@@ -602,11 +602,11 @@ place 900.000 40.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.073 0.073
+bone drop 0.000 36.000 -86.000 0.072 0.072
 bone stem -0.239 0.000 36.000 1.043 0.913
 bone leaf_left -7.525
 bone leaf_right 7.525
-bone flower -64.815 0.000 -72.000 0.001 0.001
+bone flower -64.815 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 124 see
@@ -614,7 +614,7 @@ place 900.000 40.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -75.917 0.001 0.001
+bone drop 0.000 36.000 -75.917 0.000 0.000
 bone stem -2.500 0.000 36.000 0.998 1.004
 bone leaf_left 3.000
 bone leaf_right -3.000
@@ -626,7 +626,7 @@ place 900.000 40.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 1.831
 bone leaf_left 6.000
 bone leaf_right -6.000
@@ -638,7 +638,7 @@ place 900.000 40.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.474
 bone leaf_left 4.124
 bone leaf_right -4.124
@@ -653,11 +653,11 @@ place 900.000 40.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.211 0.211
+bone drop 0.000 36.000 -86.000 0.210 0.210
 bone stem -0.040
 bone leaf_left 0.029
 bone leaf_right -0.029
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 217 see
@@ -669,7 +669,7 @@ bone drop 0.000 36.000 -83.000 0.983 1.021
 bone stem -2.712
 bone leaf_left 2.485
 bone leaf_right -2.485
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 248 see
@@ -677,11 +677,11 @@ place 900.000 40.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 1.764 0.000 36.000 1.008 0.989
 bone leaf_left -5.212
 bone leaf_right 5.212
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000 0.000 110.000 1.012 0.985
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 260 see
@@ -689,11 +689,11 @@ place 900.000 40.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 2.989 0.000 36.000 0.970 1.067
 bone leaf_left 12.331
 bone leaf_right -12.331
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 [scene size]
@@ -704,11 +704,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.500 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.692 0.692
+bone drop 0.000 36.000 -86.000 0.691 0.691
 bone stem -0.484
 bone leaf_left 0.352
 bone leaf_right -0.352
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 20 do play done : yes
@@ -718,11 +718,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.500 1.000
 bone root 0.000
-bone drop 0.000 36.000 -85.917 0.075 0.075
+bone drop 0.000 36.000 -85.917 0.074 0.075
 bone stem -0.306 0.000 36.000 1.043 0.913
 bone leaf_left -7.458
 bone leaf_right 7.458
-bone flower -64.815 0.000 -72.000 0.001 0.001
+bone flower -64.815 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 31 see
@@ -730,11 +730,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.500 1.000
 bone root 0.000
-bone drop 0.000 36.000 -64.667 0.001 0.001
+bone drop 0.000 36.000 -64.667 0.000 0.000
 bone stem -1.673 0.000 36.000 1.052 0.896
 bone leaf_left -8.290
 bone leaf_right 8.290
-bone flower -52.727 0.000 -72.000 0.342 0.342
+bone flower -52.727 0.000 -72.000 0.341 0.341
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 60 do size 0.5
@@ -743,7 +743,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 0.500 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.152
 bone leaf_left 6.000
 bone leaf_right -6.000
@@ -755,7 +755,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 0.500 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.964
 bone leaf_left 6.000
 bone leaf_right -6.000
@@ -770,11 +770,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 0.500 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.692 0.692
+bone drop 0.000 36.000 -86.000 0.691 0.691
 bone stem -0.484
 bone leaf_left 0.352
 bone leaf_right -0.352
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 124 see
@@ -786,7 +786,7 @@ bone drop 0.000 36.000 -75.917 0.964 1.043
 bone stem -2.917
 bone leaf_left 2.909
 bone leaf_right -2.909
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 155 see
@@ -794,11 +794,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 0.500 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 2.303 0.000 36.000 0.975 1.059
 bone leaf_left 4.328
 bone leaf_right -4.328
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000 0.000 110.000 1.002 0.997
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 160 see
@@ -806,11 +806,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 0.500 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 2.881 0.000 36.000 0.961 1.087
 bone leaf_left 13.826
 bone leaf_right -13.826
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 [scene hit stop]
@@ -822,11 +822,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem -0.346 0.000 36.000 1.067 0.866
 bone leaf_left -11.706
 bone leaf_right 11.706
-bone flower -70.000 0.000 -72.000 0.001 0.001
+bone flower -70.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 20 do hit_stop 0.3
@@ -835,7 +835,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem -2.500 0.000 36.000 0.998 1.004
 bone leaf_left 3.000
 bone leaf_right -3.000
@@ -847,7 +847,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 22.000 0.001 0.001
+bone drop 0.000 36.000 22.000 0.000 0.000
 bone stem -2.319
 bone leaf_left 6.773
 bone leaf_right -6.773
@@ -859,7 +859,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 1.766
 bone leaf_left 6.000
 bone leaf_right -6.000
@@ -874,11 +874,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.380
 bone leaf_left -1.235
 bone leaf_right 1.235
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 124 see
@@ -886,11 +886,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.692 0.692
+bone drop 0.000 36.000 -86.000 0.691 0.691
 bone stem -0.484
 bone leaf_left 0.352
 bone leaf_right -0.352
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 144 see
@@ -902,7 +902,7 @@ bone drop 0.000 36.000 -72.630 0.956 1.052
 bone stem -2.960
 bone leaf_left 3.036
 bone leaf_right -3.036
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 [scene reduced motion]
@@ -913,11 +913,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.000
 bone leaf_left 0.000
 bone leaf_right 0.000
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 20 do play done : yes
@@ -927,11 +927,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem -0.128 0.000 36.000 1.043 0.913
 bone leaf_left -7.606
 bone leaf_right 7.606
-bone flower -64.815 0.000 -72.000 0.001 0.001
+bone flower -64.815 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 31 see
@@ -939,11 +939,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem -1.673 0.000 36.000 1.052 0.896
 bone leaf_left -8.290
 bone leaf_right 8.290
-bone flower -52.727 0.000 -72.000 0.342 0.342
+bone flower -52.727 0.000 -72.000 0.341 0.341
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 62 see
@@ -951,7 +951,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.152
 bone leaf_left 6.000
 bone leaf_right -6.000
@@ -963,7 +963,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.964
 bone leaf_left 6.000
 bone leaf_right -6.000
@@ -978,11 +978,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.000
 bone leaf_left 0.000
 bone leaf_right 0.000
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 114 do play done : yes
@@ -992,11 +992,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem -0.128 0.000 36.000 1.043 0.913
 bone leaf_left -7.606
 bone leaf_right 7.606
-bone flower -64.815 0.000 -72.000 0.001 0.001
+bone flower -64.815 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 124 see
@@ -1004,11 +1004,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem -1.430 0.000 36.000 1.064 0.871
 bone leaf_left -10.822
 bone leaf_right 10.822
-bone flower -59.661 0.000 -72.000 0.207 0.207
+bone flower -59.661 0.000 -72.000 0.206 0.206
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 134 do calm 0
@@ -1017,7 +1017,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem -0.500
 bone leaf_left 6.000
 bone leaf_right -6.000
@@ -1029,7 +1029,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 1.144
 bone leaf_left 6.000
 bone leaf_right -6.000
@@ -1048,7 +1048,7 @@ bone drop 0.000 36.000 -86.000 0.556 0.556
 bone stem -0.288
 bone leaf_left 0.210
 bone leaf_right -0.210
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 217 see
@@ -1060,7 +1060,7 @@ bone drop 0.000 36.000 -83.000 0.983 1.021
 bone stem -2.712
 bone leaf_left 2.485
 bone leaf_right -2.485
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 228 see
@@ -1072,7 +1072,7 @@ bone drop 0.000 36.000 -36.657 0.911 1.107
 bone stem -2.701
 bone leaf_left 3.723
 bone leaf_right -3.723
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 [scene own done]
@@ -1084,11 +1084,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem -0.346 0.000 36.000 1.067 0.866
 bone leaf_left -11.706
 bone leaf_right 11.706
-bone flower -70.000 0.000 -72.000 0.001 0.001
+bone flower -70.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 10 do play done : yes
@@ -1102,7 +1102,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -64.667 0.001 0.001
+bone drop 0.000 36.000 -64.667 0.000 0.000
 bone stem -4.003 0.000 36.000 0.940 1.119
 bone leaf_left 19.773
 bone leaf_right -19.773
@@ -1114,7 +1114,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 3.821
 bone leaf_left 6.000
 bone leaf_right -6.000
@@ -1126,11 +1126,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.139
 bone leaf_left -0.451
 bone leaf_right 0.451
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 94 say clip_completed done
@@ -1141,11 +1141,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.011
 bone leaf_left -0.037
 bone leaf_right 0.037
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 104 do play done : yes
@@ -1155,11 +1155,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.057 0.057
+bone drop 0.000 36.000 -86.000 0.056 0.056
 bone stem -0.172 0.000 36.000 1.043 0.913
 bone leaf_left -7.574
 bone leaf_right 7.574
-bone flower -64.815 0.000 -72.000 0.001 0.001
+bone flower -64.815 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 124 see
@@ -1167,7 +1167,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -75.917 0.001 0.001
+bone drop 0.000 36.000 -75.917 0.000 0.000
 bone stem -4.003 0.000 36.000 0.940 1.119
 bone leaf_left 19.773
 bone leaf_right -19.773
@@ -1179,7 +1179,7 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 3.821
 bone leaf_left 6.000
 bone leaf_right -6.000
@@ -1191,11 +1191,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.380
 bone leaf_left -1.235
 bone leaf_right 1.235
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 187 say clip_completed done
@@ -1206,11 +1206,11 @@ place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
 bone root 0.000
-bone drop 0.000 36.000 -86.000 0.001 0.001
+bone drop 0.000 36.000 -86.000 0.000 0.000
 bone stem 0.139
 bone leaf_left -0.451
 bone leaf_right 0.451
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 217 see
@@ -1222,7 +1222,7 @@ bone drop 0.000 36.000 -83.000 0.983 1.021
 bone stem -2.712
 bone leaf_left 2.485
 bone leaf_right -2.485
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000
 228 see
@@ -1234,6 +1234,6 @@ bone drop 0.000 36.000 -36.657 0.911 1.107
 bone stem -2.701
 bone leaf_left 3.723
 bone leaf_right -3.723
-bone flower 0.000 0.000 -72.000 0.001 0.001
+bone flower 0.000 0.000 -72.000 0.000 0.000
 bone pot 0.000
 face 0.000 0.000 0.140 0.000 0.000 0.000 1.000

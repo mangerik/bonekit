@@ -2151,7 +2151,13 @@ fn hints(c: &Checked, data: &Sections, skins: &[Skin], source: Source) -> Vec<Pr
         .collect();
     let section = find(data, "parts").and_then(|p| p.first());
     let section = section.map_or(source.whole(), |(_, e)| e.at);
-    hints::find(&parts, &joints, section, c.character.kind == Made::Ui)
+    let lined = skins.iter().flat_map(|s| &s.parts);
+    let lined: Vec<_> = lined
+        .filter(|p| p.role != Role::Fill)
+        .map(|p| &p.part[..])
+        .collect();
+    let ui = c.character.kind == Made::Ui;
+    hints::find(&parts, &joints, section, ui.then_some(&lined))
 }
 
 /// Clips that say when and where they hit, and are no attacks: nothing reads it there.

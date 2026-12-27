@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<!-- A checkbox. It looks up, and its two eyes become the tick. No outlines. Every top-level <g id> is one part. -->
+<!-- All of its colours: -->
+<style>
+.ring { stroke: #858A94 } .done { fill: #635BFF } .tick { fill: #FFFFFF } .eye { fill: #17181B } .peek { fill: #858A94 }
+</style>
+<g id="ring"><rect x="17" y="17" width="86" height="86" rx="25" stroke-width="10" fill="none" class="ring"/></g>
+<g id="done"><rect x="12" y="12" width="96" height="96" rx="30" class="done"/></g>
+<g id="left"><path class="tick" d="M41.8 47 H42.2 A9 9 0 0 1 42.2 65 H41.8 A9 9 0 0 1 41.8 47Z"/></g>
+<g id="right"><path class="tick" d="M77.8 47 H78.2 A9 9 0 0 1 78.2 65 H77.8 A9 9 0 0 1 77.8 47Z"/></g>
+<g id="pupil"><circle cx="42" cy="56" r="4.5" class="eye"/></g>
+<g id="peek"><circle cx="42" cy="56" r="8" class="peek"/><circle cx="78" cy="56" r="8" class="peek"/></g>
+</svg>

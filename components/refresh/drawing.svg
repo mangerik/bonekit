@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<!-- An icon for loading again. The arrow runs after its own tail. No outlines. Every top-level <g id> is one part. -->
+<!-- All of its colours: -->
+<style>
+.ring { stroke: #0B9D6C } .head { fill: #0B9D6C } .white { fill: #FFFFFF } .eye { fill: #17181B }
+</style>
+<g id="tail"><path d="M82.16 31.63 A36 36 0 0 1 95.45 66.25" class="ring" fill="none" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="ring"><path d="M95.45 53.75 A36 36 0 1 1 36.86 32.42" class="ring" fill="none" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="head"><path class="head" d="M60.4 22.11 Q63.28 15.73 56.28 15.53 L23.42 14.56 Q16.43 14.35 20.14 20.29 L40.27 52.51 Q43.98 58.45 46.86 52.07Z"/></g>
+<g id="eyes"><circle cx="35.35" cy="21.99" r="8" class="white"/><circle cx="45.41" cy="38.1" r="8" class="white"/></g>
+<g id="pupils"><circle cx="38.42" cy="21.24" r="4.2" class="eye"/><circle cx="47.43" cy="35.66" r="4.2" class="eye"/></g>
+</svg>

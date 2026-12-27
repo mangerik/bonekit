@@ -45,9 +45,9 @@ cheer 1.60: on the ground
   root [240, 700]  body [240, 654]  head [242, 442]  leaf_l1 [222, 190]  leaf_l2 [186, 113]  leaf_r1 [228, 190]  leaf_r2 [274, 130]  arm_l1 [186, 477]  arm_l2 [163, 538]  arm_r1 [298, 479]  arm_r2 [319, 539]
 check finds no mistakes and no hints
 
-[_switch --clip click --moments 6 --joints] 9dfba94ec8167764
+[_switch --clip click --moments 6 --joints] 53fa93f807a42099
 _switch. Numbers are units of drawing.svg. Its box is [0, 0, 240, 128], and fills the element of a page.
-never in view: awake
+never in view: middle
 states, a button follows by itself: on hover press
 click 0.00: x from 4 to 236, y from 4 to 124
   root [120, 64]  lit [120, 64]  knob [64, 64]  petals [64, 64]
@@ -59,63 +59,64 @@ click 0.42: x from 4 to 236, y from 4 to 124
   root [120, 64]  lit [120, 64]  knob [64, 64]  petals [64, 64]
 click 0.56: x from 4 to 236, y from 4 to 124
   root [120, 64]  lit [120, 64]  knob [64, 64]  petals [64, 64]
-click 0.70: x from 4 to 236, y from 4 to 124
+click 0.70: x from 4 to 236, y from 4 to 124, hidden: eyes
   root [120, 64]  lit [120, 64]  knob [64, 64]  petals [64, 64]
 check finds no mistakes and no hints
 
-[_switch] cd3588071dc5ac8e
+[_switch] 15d8c3adc6805e3f
 _switch. Numbers are units of drawing.svg. Its box is [0, 0, 240, 128], and fills the element of a page.
 states, a button follows by itself: on hover press
 as drawn: x from 4 to 236, y from 4 to 124
-idle 2.00: x from 4 to 236, y from 4 to 124, hidden: awake
-click 0.28: x from 4 to 236, y from 4 to 124, hidden: awake
-state.on 0.42: x from 4 to 236, y from 4 to 124, hidden: asleep
-state.hover 0.15: x from 4 to 236, y from 4 to 124, hidden: awake
-state.press 0.08: x from 4 to 236, y from 4 to 124, hidden: awake
+idle 2.00: x from 4 to 236, y from 4 to 124, hidden: middle eyes
+click 0.28: x from 4 to 236, y from 4 to 124, hidden: middle
+state.on 0.42: x from 4 to 236, y from 4 to 124, hidden: eyes
+state.hover 0.15: x from 4 to 236, y from 4 to 124, hidden: middle eyes
+state.press 0.08: x from 4 to 236, y from 4 to 124, hidden: middle eyes
 check finds no mistakes and no hints
 
-[_switch --clip state.on --moments 6] 695b2339020a9ba3
+[_switch --clip state.on --moments 6] b895ab8e666da16e
 _switch. Numbers are units of drawing.svg. Its box is [0, 0, 240, 128], and fills the element of a page.
+never in view: eyes
 states, a button follows by itself: on hover press
-state.on 0.00: x from 4 to 236, y from 4 to 124, hidden: awake
-state.on 0.17: x from 4 to 236, y from 4 to 124, hidden: awake
-state.on 0.34: x from 4 to 236, y from 4 to 124, hidden: asleep
-state.on 0.50: x from 4 to 236, y from 4 to 124, hidden: asleep
-state.on 0.67: x from 4 to 236, y from 4 to 124, hidden: awake
-state.on 0.84: x from 4 to 236, y from 4 to 124, hidden: awake
+state.on 0.00: x from 4 to 236, y from 4 to 124, hidden: middle
+state.on 0.17: x from 4 to 236, y from 4 to 124, hidden: middle
+state.on 0.34: x from 4 to 236, y from 4 to 124
+state.on 0.50: x from 4 to 236, y from 4 to 124
+state.on 0.67: x from 4 to 236, y from 4 to 124, hidden: middle
+state.on 0.84: x from 4 to 236, y from 4 to 124, hidden: middle
 check finds no mistakes and no hints
 
-[_switch --clip state.hover,state.press,click --moments 4] 9e2756c1797b9a92
+[_switch --clip state.hover,state.press,click --moments 4] 30f96fe4567fa389
 _switch. Numbers are units of drawing.svg. Its box is [0, 0, 240, 128], and fills the element of a page.
-never in view: awake
+never in view: middle
 states, a button follows by itself: on hover press
-state.hover 0.00: x from 4 to 236, y from 4 to 124
-state.hover 0.10: x from 4 to 236, y from 4 to 124
-state.hover 0.20: x from 4 to 236, y from 4 to 124
-state.hover 0.30: x from 4 to 236, y from 4 to 124
-state.press 0.00: x from 4 to 236, y from 4 to 124
-state.press 0.05: x from 4 to 236, y from 4 to 124
-state.press 0.11: x from 4 to 236, y from 4 to 124
-state.press 0.16: x from 4 to 236, y from 4 to 124
+state.hover 0.00: x from 4 to 236, y from 4 to 124, hidden: eyes
+state.hover 0.10: x from 4 to 236, y from 4 to 124, hidden: eyes
+state.hover 0.20: x from 4 to 236, y from 4 to 124, hidden: eyes
+state.hover 0.30: x from 4 to 236, y from 4 to 124, hidden: eyes
+state.press 0.00: x from 4 to 236, y from 4 to 124, hidden: eyes
+state.press 0.05: x from 4 to 236, y from 4 to 124, hidden: eyes
+state.press 0.11: x from 4 to 236, y from 4 to 124, hidden: eyes
+state.press 0.16: x from 4 to 236, y from 4 to 124, hidden: eyes
 click 0.00: x from 4 to 236, y from 4 to 124
 click 0.23: x from 4 to 236, y from 4 to 124
 click 0.47: x from 4 to 236, y from 4 to 124
-click 0.70: x from 4 to 236, y from 4 to 124
+click 0.70: x from 4 to 236, y from 4 to 124, hidden: eyes
 check finds no mistakes and no hints
 
-[_loader] bf2089b58ab9e890
+[_loader] 02a543e979677c03
 _loader. Numbers are units of drawing.svg. Its box is [0, 0, 240, 240], and fills the element of a page.
-as drawn: x from 47 to 199, y from 8 to 238
-idle 0.64: x from 46 to 191, y from 41 to 238
-done 0.56: x from 48 to 186, y from 31 to 238
+as drawn: x from 46 to 200, y from 8 to 232
+idle 0.64: x from 45 to 191, y from 38 to 232
+done 0.56: x from 47 to 182, y from 27 to 232
 check finds no mistakes and no hints
 
-[_loader --clip done --moments 4] dba657f503490696
+[_loader --clip done --moments 4] 57a6581c5c197dbc
 _loader. Numbers are units of drawing.svg. Its box is [0, 0, 240, 240], and fills the element of a page.
-done 0.00: x from 46 to 200, y from 32 to 238
-done 0.47: x from 54 to 186, y from 17 to 238
-done 0.93: x from 53 to 201, y from 34 to 237
-done 1.40: x from 47 to 203, y from 34 to 238
+done 0.00: x from 45 to 201, y from 32 to 232
+done 0.47: x from 53 to 182, y from 13 to 232
+done 0.93: x from 57 to 201, y from 34 to 232
+done 1.40: x from 46 to 204, y from 34 to 232
 check finds no mistakes and no hints
 
 [oren] d95292da9f87b7b4

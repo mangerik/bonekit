@@ -6,10 +6,10 @@ article { display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidde
 article h2 { padding: 1rem 1rem 0; font-size: 1.0625rem; }
 article p { padding: .3rem 1rem .9rem; font-size: .9375rem; line-height: 1.5; }
 .live { display: grid; place-content: center; justify-items: center; gap: 1rem; min-height: 15rem; padding: 1.5rem 1rem; background: #fff; color: #222327; font-size: 1.0625rem; }
-.live .drawn { --drawn-high: 96px; }
-.live .drawn:has(> progress) { --drawn-high: 160px; }
-.small-ones .live .drawn { --drawn-high: 48px; }
-.small-ones .live .drawn:has(> progress) { --drawn-high: 96px; }
+.live .drawn { --drawn-high: 112px; }
+.live .drawn:has(> [role="switch"]) { --drawn-high: 72px; }
+.small-ones .live .drawn { --drawn-high: 40px; }
+.small-ones .live .drawn:has(> [role="switch"]) { --drawn-high: 32px; }
 .dark .live { background: #17181b; color: #e6e7ea; }
 .live > button:not(.drawn) { min-height: 2.75rem; padding: 0 1rem; border: 1px solid currentColor; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: .9375rem; cursor: pointer; }
 .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-top: 1px solid var(--line); background: var(--field); }
@@ -18,11 +18,11 @@ article p { padding: .3rem 1rem .9rem; font-size: .9375rem; line-height: 1.5; }
 .line button { min-width: 5rem; min-height: 2.75rem; padding: 0 1rem; border: 0; border-left: 1px solid var(--line); background: var(--raised); color: var(--bright); font-size: .875rem; cursor: pointer; }
 .line button:hover { background: #3a3c43; }
 .how { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-top: clamp(2.5rem, 6vw, 5rem); }
-/* Five icons in a row, and the two buttons with words below them. */
+/* Three in a row, and the icons four. */
 @media (min-width: 72rem) {
-	.all { grid-template-columns: repeat(30, minmax(0, 1fr)); }
-	article { grid-column: span 10; }
-	#send, #like, #bell, #trash, #menu { grid-column: span 6; }
-	#owl, #mole { grid-column: span 15; }
+	.all { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+	article { grid-column: span 4; }
+	#menu, #search, #send, #bell, #bin, #copy, #download, #refresh { grid-column: span 3; }
+	#play, #button { grid-column: span 6; }
 }
 @media (max-width: 48rem) { .ground { position: static; } }

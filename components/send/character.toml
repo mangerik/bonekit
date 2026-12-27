@@ -1,40 +1,57 @@
-# An icon: a paper plane with a scarf, which flies a loop when it is clicked.
-# Its colours are all in <style> at the top of drawing.svg, and `ink` here. Points are [x, y] in drawing.svg, y down.
+# An icon: the plane flies off, and the line that it leaves is a tick.
+# Its colours are all in <style> at the top of drawing.svg. Points are [x, y] in drawing.svg, y down.
 
 [character]
 kind = "ui"
-box = [0, 0, 120, 120]
-pixels = 240                 # how large it is shown at most, in pixels of the screen; more makes the file larger
-ink = "#3B2A4A"
+box = [8, 8, 104, 104]
+pixels = 480
 
-# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+# From back to front. The plane is drawn flying to the right; `plane` turns it.
+# The two lines hang on two bones each: the second one pulls them long, and their ends stay round.
 [parts]
-dots = { at = [44, 86] }
-scarf = { at = [58, 70], on = "near" }
-near = { at = [62, 58] }
+short = { bones = ["s", "s_end"], tip = [30.6, 62], blend = 0.2 }
+long = { bones = ["l", "l_end"], tip = [51.6, 83], blend = 0.2 }
+plane = { at = [54, 60] }
+
+[bones]
+s = ["root", [29.4, 62]]
+s_end = ["s", [30, 62]]
+l = ["root", [50.4, 83]]
+l_end = ["l", [51, 83]]
 
 [idle]
-"dots.scale" = [0.001, 0.001]
-"near.pos" = [-2, 4]
+plane = -38
+"plane.pos" = [4, 0]
+"s.scale" = [0, 0]
+"l.scale" = [0, 0]
+
+[rest]
+plane = -38
 
 [state.hover]
 length = 0.8
-near = { base = -6, sin = [[3, 1]] }
-"near.pos" = { base = [2, -1], sin = [[[0, 2], 1, 0.2]] }
-scarf = { base = 4, sin = [[14, 1, 0.3]] }
+plane = { base = -42, sin = [[7, 1]] }
 
 [state.press]
-fade = 0.08
-near = 10
-"near.pos" = [-8, 8]
-"near.scale" = [0.92, 0.92]
+fade = 0.06
+"plane.scale" = [0.88, 0.88]
 
-# A loop, and back into place. The scarf comes after.
-[clip.click]
-length = 1.2
-fade_in = 0.05
-near = [[0.0, 10], [0.14, 14, 0.5], [0.3, -30, 1.0], [0.8, -330, 1.0], [1.0, -366, 0.6], [1.2, -360, -1.8]]
-"near.pos" = [[0.0, [-8, 8]], [0.14, [-12, 12], 0.5], [0.3, [20, -8]], [0.42, [30, -34]], [0.54, [6, -50]], [0.66, [-24, -34]], [0.78, [-18, 0]], [0.98, [4, 2], 0.6], [1.2, [-2, 4], -1.8]]
-"near.scale" = [[0.0, [0.92, 0.92]], [0.3, [1, 1]], [0.55, [0.74, 0.74]], [0.9, [1.04, 1.04]], [1.2, [1, 1], -1.8]]
-scarf = [[0.0, 0], [0.14, -18], [0.4, 34, 0.6], [0.75, 24], [1.0, -20, -1.8], [1.2, 0, -1.8]]
-"dots.scale" = [[0.0, [0.001, 0.001]], [0.16, [0.001, 0.001]], [0.34, [1, 1], 0.5], [0.6, [1, 1]], [0.8, [0.001, 0.001], 2.0]]
+[on]
+click = "send"
+
+[clip.send]
+length = 1.55
+fade_in = 0.04
+fade_out = 0.12
+marks = [[0.62, "sent"]]
+"plane.pos" = [[0.0, [4, 0]], [0.14, [-34, -4], 0.5], [0.3, [-9, 23], 1.0], [0.36, [-6, 22], 1.0], [0.54, [36, -26], 1.0], [0.7, [92, -90], 1.0], [0.71, [-60, 60]], [1.18, [-60, 60]], [1.4, [2, -2], 0.4], [1.55, [4, 0], -1.8]]
+plane = [[0.0, -38], [0.14, 42, 0.5], [0.29, 45], [0.38, -49, -1.8], [0.7, -49], [0.72, -45], [1.4, -45], [1.55, -38, -1.8]]
+"plane.scale" = [[0.0, [1, 1]], [0.14, [0.72, 0.72], 0.5], [0.54, [0.72, 0.72]], [0.7, [0.6, 0.6]], [0.71, [0, 0]], [1.2, [0, 0]], [1.4, [1.08, 1.08], 0.5], [1.55, [1, 1], -1.8]]
+"s.scale" = [[0.0, [0, 0]], [0.14, [0, 0]], [0.2, [1, 1]], [1.08, [1, 1]], [1.18, [0, 0]], [1.55, [0, 0]]]
+"l.scale" = [[0.0, [0, 0]], [0.29, [0, 0]], [0.3, [1, 1]], [1.08, [1, 1]], [1.2, [0, 0]], [1.55, [0, 0]]]
+s = 45
+l = -49
+"l.pos" = [0.2, 0.45]
+"s_end.pos" = [[0.0, [0, 0]], [0.16, [0, 0]], [0.3, [29.7, 0], 1.0], [1.0, [29.7, 0]], [1.12, [0, 0]], [1.55, [0, 0]]]
+"l_end.pos" = [[0.0, [0, 0]], [0.38, [0, 0]], [0.6, [63, 0], 1.0], [0.7, [54, 0], -1.8], [0.8, [57, 0], -1.8], [1.04, [57, 0]], [1.16, [0, 0]], [1.55, [0, 0]]]
+"s.pos" = [[0.0, [0, 0]], [1.0, [0, 0]], [1.12, [21, 21]], [1.13, [21, 21]], [1.55, [0, 0]]]

@@ -82,6 +82,8 @@ Gambar, sendi, bagian, wajah, rantai, dan efek sama dengan karakter lain. Yang b
 
 `clip_completed` dan `clip_cut` menyebut mana dari keduanya yang terjadi.
 
+**Dua tampilan bisa dipilih.** Kaya, seperti karakter game, dengan garis tepi, cahaya, dan bayangan: `bonekit guide` menjelaskan caranya. Atau polos, seperti [benda bergambar di halaman web](#sakelar-penanda-muat-dan-ikon-bergambar), beberapa bentuk tanpa garis tepi. Pilih yang cocok dengan halaman atau mereknya, dan pertahankan di seluruh maskotnya. Untuk yang polos, petunjuk `flat` dari `bonekit check` tidak berlaku.
+
 **Di Godot** ia node yang sama dengan setiap karakter, `VectorCharacter`: `pip.play(&"wave")`, sinyal `clip_finished`, dan `own_clips()`. Ia berdiri di tempat Anda meletakkannya, tidak jatuh dan tidak menabrak apa pun, dan ikut bergerak bila node-nya Anda pindahkan.
 
 **Di [editor](#editor)** daftar di kiri menampilkan apa yang dimiliki maskot: *Standing*, berisi gerak diamnya, dan *Clips*, berisi klip miliknya sendiri. Semua yang khusus game tidak ada: bergerak selagi klip berjalan, area pukulan, dan kotak yang menyentuh dinding. Kolom di layar awal menanyakan apakah karakternya untuk game atau maskot.
@@ -90,20 +92,23 @@ Di halaman web, maskot bisa menjawab hover, tekan, fokus, dan klik tanpa skrip, 
 
 ## Yang sudah jadi, tinggal ambil
 
-**Baru, dan masih bisa berubah.** Enam belas benda bergambar untuk halaman web, sudah jadi: ambil satu, taruh barisnya di halaman Anda, dan ganti warnanya bila mau. Semuanya ada di [`components/`](../../components/README.md), dan halaman demo menampilkannya, masing-masing dengan barisnya.
+**Baru, dan masih bisa berubah.** Sembilan belas benda bergambar untuk halaman web, sudah jadi: ambil satu, taruh barisnya di halaman Anda, dan ganti warnanya bila mau. Saat diam, masing-masing adalah sakelar, lonceng, atau tempat sampah biasa. Begitu disentuh, ia menjadi seseorang selama sekitar satu detik. Semuanya ada di [`components/`](../../components/README.md), dan halaman demo menampilkannya, masing-masing dengan barisnya.
 
 | `--from` | Apa itu |
 |---|---|
-| `egg`, `cat`, `firefly` | Sakelar: telur yang menetas, kucing yang menggeliat ke ujung lain, kunang-kunang yang menerangi stoplesnya |
-| `grin` | Kotak centang berwajah yang menyeringai begitu dicentang |
-| `caterpillar`, `sunny` | Slider: ulat yang memanjang ke arah daunnya, matahari dari malam sampai siang |
-| `coffee` | Kemajuan: gelas yang dituangi kopi |
-| `laundry`, `pancake` | Penanda muat: mesin cuci, panekuk yang dilempar |
-| `send`, `like`, `bell`, `trash`, `menu` | Ikon: pesawat yang terbang memutar, hati yang nyala atau mati, lonceng dengan burung, tempat sampah yang makan, burger yang terbuka |
-| `owl`, `mole` | Tombol dengan kata: burung hantu yang bangun, tikus tanah yang mengambilkan paket |
+| `switch`, `night` | Sakelar: kenopnya berkaki lalu berlari ke ujung lain; matahari menggelinding dan menjadi bulan |
+| `checkbox` | Dua mata memandang Anda lalu menjadi tanda centang |
+| `heart`, `star` | Ikon yang nyala atau mati: dua yang saling menempel dan menjadi hati; bintang yang melompat bintang |
+| `slider` | Seekor anjing panjang yang telinganya berayun |
+| `progress` | Dua mata mengikuti cincin sampai tertutup |
+| `loader`, `dots` | Penanda muat: garis yang berjalan seperti ulat jengkal; tiga titik yang main lompat kodok |
+| `menu`, `search`, `send`, `bell`, `bin`, `copy`, `download`, `refresh`, `play` | Ikon: tiga garis yang ternyata mulut, kaca pembesar yang ternyata mata, pesawat yang menerbangkan tanda centang, lonceng dengan seseorang di bawahnya, tempat sampah yang garisnya adalah mata, lembar yang mengintip lembar lain, baki yang tersenyum, panah yang mengejar ekornya sendiri, dua batang yang menari |
+| `button` | Tombol dengan kata, dan seseorang yang mengintip dari tepinya |
+
+Enam belas benda dari v0.1.0-alpha.8, di antaranya `egg` dan `owl`, sudah tidak ada. `--from egg` mengatakan mana yang mengerjakan tugas yang sama. Yang sudah Anda ambil tetap milik Anda dan tetap bekerja.
 
 ```sh
-bonekit new light --from egg     # folder Anda sendiri, berisi gambar, barisnya, dan lembar gayanya
+bonekit new light --from switch  # folder Anda sendiri, berisi gambar, barisnya, dan lembar gayanya
 bonekit build light -o site      # membuat site/light.bonekit
 cp light/drawn.css site/
 ```
@@ -119,27 +124,29 @@ cp light/drawn.css site/
    <label class="drawn"><input type="checkbox" role="switch" name="light"><bonekit-view src="light.bonekit" onerror="this.remove()"></bonekit-view> Show tips</label>
    ```
 
-Baris terakhir adalah baris komponennya, dan ada di `light/use.html`. Ganti kata, `name`, dan `id`-nya dengan milik Anda; `for` pada slider dan `coffee` harus sama dengan `id`-nya. Baris lainnya cukup sekali di satu halaman, berapa pun komponennya.
+Baris terakhir adalah baris komponennya, dan ada di `light/use.html`. Ganti kata, `name`, dan `id`-nya dengan milik Anda; `for` pada `slider` dan `progress` harus sama dengan `id`-nya. Baris lainnya cukup sekali di satu halaman, berapa pun komponennya.
 
 **Di dalamnya ada kontrol yang asli:** kotak centang, slider, `<progress>`, atau tombol, tak terlihat di atas gambarnya. Jadi keyboard, formulir yang dikirim atau dikosongkan, dan pembaca layar bekerja seperti biasa, dan skrip Anda membaca `checked` dan `value` serta mendengar `change`. Bila gambarnya tidak bisa datang, yang asli yang terlihat. Halaman yang Content-Security-Policy-nya melarang `onerror` di HTML memerlukan `addEventListener('error', …)` untuk itu.
 
 | | Yang dilakukan halaman |
 |---|---|
-| Sakelar, `grin`, `like` | Tidak ada. Baca `checked`; `checked` di HTML membuatnya mulai dalam keadaan nyala |
-| Slider | Tidak ada. Skrip yang mengubah `value` mengirim `input` sesudahnya |
-| `coffee` | Mengisi `value` pada `<progress>` |
-| `laundry`, `pancake` | Setelah selesai memuat: `view.play('done')`, lalu sesudah `clip_completed` seluruh labelnya dihapus |
+| `switch`, `night`, `checkbox`, `heart`, `star` | Tidak ada. Baca `checked`; `checked` di HTML membuatnya mulai dalam keadaan nyala |
+| `slider` | Tidak ada. Skrip yang mengubah `value` mengirim `input` sesudahnya |
+| `progress` | Mengisi `value` pada `<progress>` |
+| `loader`, `dots` | Setelah selesai memuat: `view.set('done', true)`, yang menjadikannya tanda centang. Sekitar satu detik kemudian seluruh labelnya dihapus |
 | `menu` | Barisnya mengganti `aria-expanded` dan keadaan `open`; skrip Anda menampilkan menunya |
-| `mole` | `aria-busy="true"` pada tombol membuatnya menggali sampai Anda menghapusnya |
+| `play` | Barisnya mengganti `aria-pressed`; skrip Anda memutar dan menjeda |
+| `copy`, `download`, `send` | Skrip Anda mengerjakannya pada `click`. Yang ingin menunggu saatnya di gambar mendengarkan `clip_mark` |
+| `refresh`, `button` | `aria-busy="true"` pada tombol membuatnya terus bergerak sampai Anda menghapusnya |
 | Semuanya | `disabled` pada kontrol atau tombolnya |
 
-**Ukurannya** satu baris CSS, `.drawn { --drawn-high: 64px }`, dan untuk slider `--drawn-wide`. Di bawah 44 px jari sering meleset, jadi lembar gayanya menjaga ruang sedikitnya sebesar itu. Semuanya digambar untuk sampai sekitar dua kali ukurannya di halaman, pada layar yang tajam.
+**Ukurannya** satu baris CSS, `.drawn { --drawn-high: 64px }`, dan untuk slider `--drawn-wide`. Tanpa itu tingginya 40 px, sakelar 32, dan slider selebar 280. `--button` adalah warna `button`. Di bawah 44 px jari sering meleset, jadi lembar gayanya menjaga ruang sedikitnya sebesar itu. Semuanya digambar untuk sampai sekitar dua kali ukurannya di halaman, pada layar yang tajam.
 
-**Warna lain.** Setiap warna tertulis sekali di `<style>` di awal `drawing.svg`, dengan nama benda yang diwarnainya, misalnya `.shell` atau `.yolk`. Garis tepinya adalah `ink` di `character.toml`, dan warna yang sama di `<style>` untuk garis di dalam. Ganti, bangun lagi, lalu lihat: `bonekit look light -o light.png`. Atau katakan kepada agent yang bisa menjalankan perintah:
+**Warna lain.** Setiap warna tertulis sekali di `<style>` di awal `drawing.svg`, dengan nama benda yang diwarnainya, misalnya `.on` atau `.knob`. Ganti, bangun lagi, lalu lihat: `bonekit look light -o light.png`. Atau katakan kepada agent yang bisa menjalankan perintah:
 
-> Beri sakelar telur di `light/` warna halaman kita: cangkang hijau mint dan garis tepi biru tua. Jalankan `bonekit guide take` dulu.
+> Beri sakelar di `light/` warna halaman kita: biru tua waktu menyala. Jalankan `bonekit guide take` dulu.
 
-Biarkan garis tepinya gelap di halaman yang terang. Di halaman gelap, bentuk di dalamnya yang harus terang, atau garis tepinya. Yang ada di sini sudah diukur. Di atas putih garis tepinya menonjol sedikitnya 3 : 1. Di atas `#17181b` tidak, tetapi 45 sampai 79 persen dari setiap gambar tetap menonjol.
+Satu file cukup untuk halaman terang dan gelap: setiap warna ini menonjol sedikitnya 3 : 1 di atas `#FFFFFF`, `#F4F4F5`, `#17181B`, dan `#232529`. [Tabel di bawah](#sakelar-penanda-muat-dan-ikon-bergambar) memuatnya. Lihat warna Anda di kedua latar.
 
 **Gerak atau gambar lain** adalah perubahan pada kedua file yang sama, seperti kata [bagian berikutnya](#sakelar-penanda-muat-dan-ikon-bergambar). Lisensi semuanya sama dengan programnya, MIT OR Apache-2.0: pakai, ubah, dan jual; di halaman tidak perlu disebutkan asalnya.
 
@@ -150,7 +157,7 @@ Biarkan garis tepinya gelap di halaman yang terang. Di halaman gelap, bentuk di 
 **Tombol polos dibuat dengan CSS**, bukan dengan Bonekit: tombol yang berganti warna, sedikit membesar, atau menggeser ikon. Bonekit adalah untuk karakter di dalam tombol, sakelar bergambar, penanda muat, ikon yang beraksi, dan maskot.
 
 ```sh
-bonekit new light --switch      # kuncup yang berguling lalu bangun sebagai bunga
+bonekit new light --switch      # kenop yang berguling lalu mekar sebagai bunga
 bonekit new loading --loader    # tunas yang disiram sampai berbunga
 ```
 
@@ -176,13 +183,47 @@ face = { on = "knob" }
 
 `[bones]` hanya perlu untuk bagian yang menekuk, dan bekerja seperti pada [kerangka sendiri](#kerangka-sendiri); `root` sudah ada, di tengah kotaknya. `body`, `origin`, `shadow`, `collision`, `[legs]`, `[facing_left]`, dan `dust` tidak ada. Wajah, `[chains]`, dan [klip buatan sendiri](#klip-buatan-sendiri) sama seperti pada setiap karakter, tetapi tidak ada yang berkedip atau melirik kecuali Anda menulisnya.
 
-**Menggambarnya.** Ia dilihat dalam ukuran kecil, jadi beberapa bentuk besar dan garis luar yang tegas lebih berguna daripada rincian. Lihat dalam ukuran di halamannya: `bonekit look light --size 200 -o light.png`. Bagian yang belum terlihat dikecilkan menjadi `[0.001, 0.001]`, atau disembunyikan dengan `"awake.show" = 0`.
+**Tampilannya: benda biasa saat diam, seseorang saat menjawab, lalu benda biasa lagi.** Saat diam, tidak boleh terlihat bahwa ia bisa lebih dari itu. Aturan ini untuk `kind = "ui"`; karakter game dan maskot punya aturannya sendiri.
 
-**File kecil.** Templatnya sekitar 48 KB, 14 KB dengan gzip. Yang memakan tempat adalah titik, warna, dan kunci: tinggalkan yang tidak terlihat pada ukuran itu, dan pakai gradasi radial hanya di tempat yang terlihat.
+| | |
+|---|---|
+| Bentuk | Lingkaran, pil, persegi bersudut bulat, sisi lurus dengan sudut bulat. Dua sampai lima saat diam; bila satu bisa dibuang, buang |
+| Garis tepi | Tidak ada: tanpa `data-line`, dan tanpa garis berwarna lain di sekeliling bentuk |
+| Warna | Satu warna polos untuk setiap benda. Warna kedua hanya untuk seseorang yang keluar darinya, atau untuk "selesai". Tanpa gradasi, kilap, rona pipi, atau bayangan |
+| Ukuran | 120 x 120 dengan 12 kosong di setiap sisi, sakelar 216 x 112. Garis setebal 11 bila berdiri sendiri, 13 sampai 18 bila ia seluruh gambarnya |
+| Saat diam | Ia pantas menjadi ikon sebuah produk, tanpa wajah |
+| Wajah | Hanya di dalam jawabannya: dua mata putih bulat dengan pupil gelap, di atas putih hanya pupilnya. Tanpa mulut, kecuali mulutnya melakukan sesuatu |
+| Gagasan | Satu, dibuat dari yang sudah ada di situ: garis tempat sampah adalah matanya, dua mata kotak centang menjadi centangnya, baki unduhan adalah senyum. Bila seseorang membawa ikonnya sendiri, pertahankan bentuk, garis, dan warnanya, dan cari gagasannya di dalam potongannya |
+| Waktu | Arti sebuah klik terlihat dalam 0,2 detik, dan semuanya selesai dalam sekitar satu detik. Tekan 0,06, datang 0,12 sampai 0,18 dengan easing 0.5 sampai 105 hingga 125 persen, lalu dua kali mereda 0,14 dengan -1.8 |
+
+Warna yang cukup untuk halaman terang dan gelap: `#F04A1D` jingga, `#635BFF` ungu, `#0B9D6C` hijau untuk nyala dan selesai, `#E8356D` merah muda, `#858A94` abu-abu untuk mati. `#17181B` dan putih hanya di atas warna itu. Bila orangnya menyebut warna atau gaya lain, itulah yang berlaku.
+
+Lihat dalam ukuran di halamannya: `bonekit look light --size 200 -o light.png`. `bonekit look examples -o examples.png` menampilkan yang sudah jadi di bawah karakternya. Yang belum ada berskala `[0, 0]`, atau disembunyikan dengan `"eyes.show" = 0`.
+
+**Garis yang memanjang dan ujungnya tetap bulat** adalah sebuah titik pada dua tulang, karena skala akan memipihkan ujungnya. Gambar titiknya dengan kedua belahannya sedikit terpisah, taruh kedua sendinya berjarak 0,6 di sekitar tengahnya, lalu biarkan tulang kedua menariknya:
+
+```toml
+# <path id="line" d="M29.8 54 H30.2 A6 6 0 0 1 30.2 66 H29.8 A6 6 0 0 1 29.8 54Z"/>
+[parts]
+line = { bones = ["from", "to"], tip = [30.6, 60], blend = 0.2 }
+
+[bones]
+from = ["root", [29.4, 60]]
+to = ["from", [30, 60]]
+
+[clip.draw]
+length = 0.4
+from = 45                                             # ke arah mana
+"to.pos" = [[0.0, [0, 0]], [0.2, [50, 0], 0.5]]       # seberapa panjang
+```
+
+**File kecil.** Templatnya sekitar 28 KB, 8 KB dengan gzip. Yang memakan tempat adalah titik, warna, dan kunci. Bila tampil lebih besar dari 100 px, isi `pixels` dengan empat kali ukurannya di halaman.
 
 **Diam berarti diam.** Selama tidak ada yang bergerak di dalamnya, pemutar tidak meminta satu frame pun. File yang `[idle]`-nya bergerak, seperti penanda muat, digambar selama ia terlihat.
 
 **Penanda muat** berputar di `[idle]`, yang akhirnya harus bertemu awalnya. Saat halaman sudah mendapat yang ditunggunya, `view.play('done')` mengakhirinya. Dengan [gerak minimal](#gerak-minimal) `[idle]` diam pada saat pertamanya, jadi katakan juga "Memuat" dengan kata-kata.
+
+**Yang mengikuti** angka, seperti penggeser, cincin yang terisi, atau adegan yang bergulir, atau mengikuti pointer, punya barisnya sendiri di dalam file: [Mengikuti pointer](#mengikuti-pointer) dan [Mengikuti angka](#mengikuti-sebuah-angka), `bonekit guide follow`.
 
 **Sakelar, menyala dan mati,** adalah satu file: `[state.on]` adalah tampilannya selama ia menyala, lihat [Keadaan yang bertahan](#keadaan-yang-bertahan). Templatnya sudah punya, dan berguling ke sana dan kembali dengan sendirinya. Bangun di samping [pemutarnya](#memasang-di-halaman-web), kedua file di `bonekit-web-player.zip`: `bonekit build light -o site`. Sakelarnya sebuah `<button>`, jadi ia bisa dipakai dengan keyboard dan menyebut keadaannya, dan halamannya hanya perlu mengubah `aria-checked`:
 
@@ -382,7 +423,7 @@ knob = { at = [24, 24] }
 [clip.slide]
 length = 1.0
 "knob.pos" = [[0.0, [0, 0]], [1.0, [192, 0], 1.0]]
-"fill.scale" = [[0.0, [0.001, 1]], [1.0, [1, 1], 1.0]]
+"fill.scale" = [[0.0, [0, 1]], [1.0, [1, 1], 1.0]]
 
 [value.volume]
 clip = "slide"
@@ -400,7 +441,7 @@ Dan `volume/drawing.svg`:
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 48">
   <g id="track"><path d="M24 16 H216 C227 16 227 32 216 32 H24 C13 32 13 16 24 16 Z" fill="#C9D6DB"/><path d="M24 16 C13 16 13 32 24 32 Z" fill="#E4572E"/></g>
   <g id="fill"><path d="M24 16 H216 V32 H24 Z" fill="#E4572E"/></g>
-  <g id="knob"><circle cx="24" cy="24" r="17" fill="#FFF6E5" stroke="#3B2A4A" stroke-width="5"/></g>
+  <g id="knob"><circle cx="24" cy="24" r="18" fill="#E4572E"/><circle cx="24" cy="24" r="8" fill="#FFFFFF"/></g>
 </svg>
 ```
 
@@ -594,7 +635,10 @@ Setiap petunjuk juga menyebut tentang apa isinya, supaya program tidak perlu mem
 | `across-bones` | Sebuah bagian digambar melintang terhadap tulangnya |
 | `beside-bones` | Tulang sebuah bagian terletak di samping gambarnya |
 | `joint-outside` | Sebuah sendi terletak jauh dari yang diputarnya |
-| `flat` | Bagian-bagian besar hanya berupa satu bentuk polos |
+| `flat` | Bagian-bagian besar hanya berupa satu bentuk polos. Tepat untuk karakter game; maskot boleh sengaja polos |
+| `outline` | Benda bergambar untuk halaman web, `kind = "ui"`, punya garis tepi, yang [membuatnya tampak kuno](#sakelar-penanda-muat-dan-ikon-bergambar) |
+| `gradient` | Benda bergambar untuk halaman web punya gradasi |
+| `many-colours` | Benda bergambar untuk halaman web punya lebih dari delapan warna |
 | `copied-drawing` | Path sama dengan milik karakter contoh atau templat |
 | `past-box` | Benda bergambar melewati kotaknya selagi tidak ada yang main |
 | `empty-state` | Tidak ada isi di sebuah [keadaan](#keadaan-yang-bertahan) |
@@ -664,7 +708,7 @@ bonekit look jump.mp4 --from 0.3 --to 0.7 --moments 12 -o middle.png    # bagian
 
 ### Dengan agent AI
 
-Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat cara kerja, gaya gambar karakter contoh, dan sepuluh topik untuk dicari: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `take`, `ui`, dan `picture`, yaitu bagian dari panduan ini dalam bahasa Inggris, serta `example`, kedua file milik Jalak. `bonekit look examples -o examples.png` menulis gambar lima karakter jadi, supaya ia melihat hasil yang diharapkan.
+Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat cara kerja, gaya gambar karakter contoh, dan sebelas topik untuk dicari: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `take`, `ui`, `follow`, dan `picture`, yaitu bagian dari panduan ini dalam bahasa Inggris, serta `example`, kedua file milik Jalak. `bonekit look examples -o examples.png` menulis gambar lima karakter jadi, dan benda jadi untuk halaman web di bawahnya, supaya ia melihat hasil yang diharapkan.
 
 `bonekit new` menaruh `AGENTS.md` di folder baru. Kebanyakan agent membaca file bernama itu dengan sendirinya, dan beberapa barisnya mengarahkan mereka ke panduan. Di folder maskot tertulis juga bahwa ia maskot. Build tidak membacanya; hapus saja bila tidak perlu.
 
@@ -1607,14 +1651,14 @@ Beri nama klip Anda seperti itu, atau sebut klipnya dengan atribut bernama sama:
 ```toml
 [character]
 kind = "ui"
-box = [6, 6, 108, 108]
+box = [10, 10, 100, 100]
 
 [parts]
 trail = { at = [16, 104] }
 plane = { at = [56, 64] }
 
 [idle]
-"trail.scale" = [0.001, 0.001]
+"trail.scale" = [0, 0]
 
 [clip.hover]
 length = 0.5
@@ -1631,21 +1675,19 @@ length = 0.4
 [clip.click]
 length = 0.9
 "plane.pos" = [[0.0, [0, 0]], [0.12, [-10, 10], 0.5], [0.4, [80, -80], 2.0], [0.41, [-60, 60]], [0.9, [0, 0], 0.4]]
-"plane.scale" = [[0.0, [1, 1]], [0.2, [1, 1]], [0.4, [0.001, 0.001], 2.0], [0.41, [0.001, 0.001]], [0.8, [1, 1], 0.5]]
-"trail.scale" = [[0.0, [0.001, 0.001]], [0.16, [0.001, 0.001]], [0.32, [1, 1], 0.5], [0.5, [0.001, 0.001], 2.0]]
+"plane.scale" = [[0.0, [1, 1]], [0.2, [1, 1]], [0.4, [0, 0], 2.0], [0.41, [0, 0]], [0.8, [1, 1], 0.5]]
+"trail.scale" = [[0.0, [0, 0]], [0.16, [0, 0]], [0.32, [1, 1], 0.5], [0.5, [0, 0], 2.0]]
 ```
 
 Dan `send/drawing.svg`:
 
 ```svg
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
-<g id="trail" fill="none" stroke="#9DB8E8" stroke-width="6" stroke-linecap="round">
+<g id="trail" fill="none" stroke="#635BFF" stroke-width="9" stroke-linecap="round">
 <path d="M16 104 L52 68"/><path d="M12 76 L30 58"/><path d="M44 108 L62 90"/>
 </g>
 <g id="plane">
-<path d="M112 8 L8 50 L48 72 Z" fill="#5B93F0"/>
-<path d="M112 8 L48 72 L70 112 Z" fill="#2F6BDE"/>
-<path d="M112 8 L48 72 L52 96 L62 86 Z" fill="#1E3F8C"/>
+<path d="M110 10 L10 48 L44 63 L72 48 L57 76 L72 110 Z" fill="#635BFF"/>
 </g>
 </svg>
 ```

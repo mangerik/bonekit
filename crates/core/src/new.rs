@@ -75,23 +75,43 @@ macro_rules! finished {
     };
 }
 finished! {
-    "egg": "a switch, an egg that hatches",
-    "cat": "a switch, a cat that sleeps and stretches",
-    "firefly": "a switch, a firefly in a jar that lights up",
-    "grin": "a checkbox with a face that grins",
-    "caterpillar": "a slider, a caterpillar that grows",
-    "sunny": "a slider, a sun from night to noon",
-    "coffee": "progress, a glass that coffee is poured into",
-    "laundry": "a loader, a washing machine",
-    "pancake": "a loader, a pancake that is tossed",
-    "send": "an icon, a paper plane",
-    "like": "an icon that is on or off, a heart with wings",
-    "bell": "an icon, a bell with a bird",
-    "trash": "an icon, a bin that eats",
-    "menu": "an icon, a burger that opens",
-    "owl": "a button with an owl that wakes up",
-    "mole": "a button with a mole that fetches something",
+    "switch": "a switch, its knob gets legs and runs over",
+    "night": "a switch for a dark page, a sun that becomes the moon",
+    "checkbox": "a checkbox, two eyes that become the tick",
+    "heart": "an icon that is on or off, two who bump together and are a heart",
+    "star": "an icon that is on or off, somebody who does a star jump",
+    "slider": "a slider, a long dog",
+    "progress": "progress, two eyes that watch the ring close",
+    "loader": "a loader, a line that walks like an inchworm",
+    "dots": "a loader, three dots that play leapfrog",
+    "menu": "an icon for a menu, a mouth whose jaws make the X",
+    "search": "an icon, a magnifier that is an eye",
+    "send": "an icon, a paper plane that flies a tick",
+    "bell": "an icon, a bell with somebody under it",
+    "bin": "an icon for deleting, a bin whose stripes are eyes",
+    "copy": "an icon, a sheet that looks over at the other one",
+    "download": "an icon, a tray that smiles",
+    "refresh": "an icon, an arrow that runs after its own tail",
+    "play": "an icon for play and pause, two bars that dance",
+    "button": "a button with words, somebody looks over its edge",
 }
+
+/// The ones of v0.1.0-alpha.8 that left, each with the one that does the same job.
+const GONE: [(&str, &str); 13] = [
+    ("egg", "switch"),
+    ("cat", "switch"),
+    ("firefly", "switch"),
+    ("grin", "checkbox"),
+    ("like", "heart"),
+    ("caterpillar", "slider"),
+    ("sunny", "slider"),
+    ("coffee", "progress"),
+    ("laundry", "loader"),
+    ("pancake", "loader"),
+    ("trash", "bin"),
+    ("owl", "button"),
+    ("mole", "button"),
+];
 
 /// The style sheet that all of them share.
 const DRAWN: &str = include_str!("../../../components/drawn.css");
@@ -101,6 +121,9 @@ impl Finished {
     pub fn named(name: &str) -> Result<&'static Finished, String> {
         let one = FINISHED.iter().find(|f| f.name == name);
         one.ok_or_else(|| {
+            if let Some((_, now)) = GONE.iter().find(|(old, _)| *old == name) {
+                return format!("\"{name}\" is gone. \"{now}\" does the same job: --from {now}");
+            }
             let names: Vec<_> = FINISHED.iter().map(|f| f.name).collect();
             format!("there is no \"{name}\". There are {}", names.join(", "))
         })
@@ -137,11 +160,11 @@ This one is a mascot: it stands and plays clips, and has no movements of a game.
 ";
 
 const UI_POINTER: &str = "\
-This one is a drawn thing for a web page, `kind = \"ui\"`: it is still until a clip plays, and has no ground, no shadow and no bones to write. `bonekit guide ui` says how it is made, so skip what the guide says about a body, a face and a walk.
+This one is a drawn thing for a web page, `kind = \"ui\"`: it is still until a clip plays, and has no ground, no shadow and no bones to write. `bonekit guide ui` says how it is made and how it looks: a few flat shapes, no outlines, no gradients. So skip what the guide says about a body, an outline, five layers, a face and a walk.
 ";
 
 const FINISHED_POINTER: &str = "\
-This one is finished. `use.html` is the line that puts it into a page and `drawn.css` the style sheet for it, as `bonekit guide take` says. For other colours change only the ones in `<style>` at the top of `drawing.svg`, and `ink` in `character.toml` together with the same colour there. Then `bonekit build` it again.
+This one is finished. `use.html` is the line that puts it into a page and `drawn.css` the style sheet for it, as `bonekit guide take` says. For other colours change only the ones in `<style>` at the top of `drawing.svg`. Then `bonekit build` it again.
 ";
 
 const PICTURE_POINTER: &str = "\

@@ -22,15 +22,27 @@ pub struct Joint<'a> {
 }
 
 /// `[parts]` is where hints about more than one part point to. Flat colours and turning round a far point are usual in
-/// what is drawn for a page, `ui`.
-pub fn find(parts: &[Part], joints: &[Joint], section: At, ui: bool) -> Vec<Problem> {
+/// what is drawn for a page. `lined` is there only for that: its parts that have an outline.
+pub fn find(
+    parts: &[Part],
+    joints: &[Joint],
+    section: At,
+    lined: Option<&Vec<&str>>,
+) -> Vec<Problem> {
     let mut log = Log::default();
     let all = parts.iter().flat_map(|p| p.points);
     let whole = size(reach(all));
     for part in parts {
         across(part, &mut log);
     }
-    if ui {
+    if let Some(lined) = lined {
+        if !lined.is_empty() {
+            let text = format!(
+                "[parts] {}: with an outline. In a page a drawn thing looks modern as a few flat shapes without one: bonekit guide ui. If the outline is wanted, leave it",
+                lined.join(", ")
+            );
+            log.hint(section, "outline", lined, text);
+        }
         return log.0;
     }
     for joint in joints {

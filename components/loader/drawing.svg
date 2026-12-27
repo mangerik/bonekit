@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100" width="160" height="100">
+<!-- A loader. One line that walks like an inchworm, and ends as a tick. No outlines. Every top-level <g id> is one part. -->
+<!-- All of its colours: -->
+<style>
+.line { stroke: #635BFF }
+</style>
+<g id="line"><path class="line" fill="none" stroke-width="18" stroke-linecap="round" d="M27 70 H29.2 H31.4 H33.6 H35.8 H38 H40.2 H42.4 H44.6 H46.8 H49 H51.2 H53.4 H55.6 H57.8 H60 H62.2 H64.4 H66.6 H68.8 H71 H73.2 H75.4 H77.6 H79.8 H82 H84.2 H86.4 H88.6 H90.8 H93"/></g>
+</svg>

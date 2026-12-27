@@ -1,0 +1,48 @@
+# An icon for searching: its glass is an eye that opens and looks for something.
+# Its colours are all in <style> at the top of drawing.svg. Points are [x, y] in drawing.svg, y down.
+
+[character]
+kind = "ui"
+box = [8, 8, 104, 104]
+pixels = 480
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+handle = { at = [60, 60], on = "all" }
+eye = { at = [52, 52], art = "white", on = "all" }
+pupil = { at = [52, 52], on = "eye" }
+glass = { at = [52, 52], on = "all" }
+
+[bones]
+all = ["root", [99, 99]]
+
+[idle]
+"eye.scale" = [1, 0]
+
+[state.hover]
+fade = 0.12
+"eye.scale" = [1, 1]
+
+[state.focus]
+fade = 0.12
+"eye.scale" = [1, 1]
+
+[state.press]
+fade = 0.06
+"all.scale" = [0.92, 0.92]
+
+[on]
+click = "look"
+
+[clip.look]
+length = 1.3
+fade_in = 0.05
+fade_out = 0.14
+"eye.scale" = [[0.0, [1, 1]], [0.52, [1, 1]], [0.58, [1, 0.06]], [0.66, [1, 1]], [1.12, [1, 1]], [1.24, [1, 0], 1.6], [1.3, [1, 0]]]
+"pupil.pos" = [[0.0, [0, 0]], [0.12, [0, 0]], [0.24, [-12, 3], 0.5], [0.5, [-12, 3]], [0.68, [12, 3], 0.5], [0.88, [12, 3]], [0.98, [0, 0], -1.8], [1.3, [0, 0]]]
+"pupil.scale" = [[0.0, [1, 1]], [0.88, [0.9, 0.9]], [1.0, [1.28, 1.28], 0.5], [1.3, [1.2, 1.2]]]
+all = [[0.0, 0], [0.12, 6, -1.8], [0.26, -13, 0.5], [0.5, -11], [0.7, 12, 0.5], [0.88, 10], [1.0, -3, -1.8], [1.14, 0, -1.8], [1.3, 0]]
+"all.scale" = [[0.0, [0.94, 0.94]], [0.12, [1.04, 1.04], 0.5], [0.88, [1, 1]], [1.0, [1.08, 1.08], 0.5], [1.14, [1, 1], -1.8], [1.3, [1, 1]]]
+
+[follow]
+"pupil.pos" = { most = [11, 10], delay = 0.06 }

@@ -1,13 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
-<!-- The three bars of a menu as a burger. Every top-level <g id> is one part. -->
-<!-- All of its colours. The outline has the colour `ink` of character.toml, which .ink repeats for the lines inside. -->
+<!-- An icon for a menu. The upper and the lower line are a mouth, and the one between is its lunch. No outlines. Every top-level <g id> is one part. -->
+<!-- All of its colours: -->
 <style>
-.bun { stop-color: #FFC46B } .bun-low { stop-color: #DE8537 } .seed { fill: #FFF1D6 }
-.salad { fill: #8CCB4E } .meat { fill: #8A4632 } .cheese { fill: #FFD84F }
+.line { stroke: #635BFF } .dot { fill: #635BFF }
 </style>
-<defs><linearGradient id="bun_g" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="108"><stop offset="0" class="bun"/><stop offset="1" class="bun-low"/></linearGradient></defs>
-<g id="low" data-line="6"><path id="low_s" fill="url(#bun_g)" d="M18 84 H102 C104 98 96 106 84 106 H36 C24 106 16 98 18 84Z"/></g>
-<g id="meat" data-line="6"><path id="meat_s" class="meat" d="M20 58 H100 C110 58 110 76 100 76 H20 C10 76 10 58 20 58Z"/><path class="cheese" d="M22 57 H98 L82 70 L66 57Z"/></g>
-<g id="salad" data-line="5"><path id="salad_s" class="salad" d="M14 46 H106 C110 54 102 60 96 54 C90 62 80 62 75 54 C70 62 60 62 55 54 C50 62 40 62 35 54 C28 62 10 58 14 46Z"/></g>
-<g id="top" data-line="6"><path id="top_s" fill="url(#bun_g)" d="M16 42 C16 24 36 14 60 14 C84 14 104 24 104 42 C104 46 102 48 98 48 H22 C18 48 16 46 16 42Z"/><path class="seed" d="M40 28 l7 -3 l1 4 l-7 3Z M58 22 h7 v4 h-7Z M74 29 l1 -4 l7 3 l-1 4Z M54 34 h7 v4 h-7Z"/></g>
+<g id="top"><path d="M22 31 L98 31" stroke-width="15" stroke-linecap="round" fill="none" class="line"/></g>
+<g id="middle"><path class="dot" d="M21.8 52.5 H22.2 A7.5 7.5 0 0 1 22.2 67.5 H21.8 A7.5 7.5 0 0 1 21.8 52.5Z"/></g>
+<g id="low"><path d="M22 89 L98 89" stroke-width="15" stroke-linecap="round" fill="none" class="line"/></g>
 </svg>

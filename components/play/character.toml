@@ -1,0 +1,45 @@
+# Play and pause: while something plays there are two bars, and the two dance to its first beats.
+# Its colours are all in <style> at the top of drawing.svg. Points are [x, y] in drawing.svg, y down.
+
+[character]
+kind = "ui"
+box = [8, 8, 104, 104]
+pixels = 480
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+play = { at = [40, 60] }
+left = { at = [40, 100], art = "bar" }
+right = { at = [80, 100], art = "bar", shift = [40, 0] }
+left_eye = { at = [40, 42], art = "eye", on = "left" }
+left_pupil = { at = [40, 42], art = "pupil", on = "left_eye" }
+right_eye = { at = [80, 42], art = "eye", shift = [40, 0], on = "right" }
+right_pupil = { at = [80, 42], art = "pupil", shift = [40, 0], on = "right_eye" }
+
+[idle]
+"left.scale" = [0, 0]
+"right.scale" = [0, 0]
+"left_eye.scale" = [0, 0]
+"right_eye.scale" = [0, 0]
+
+[state.hover]
+"play.scale" = [1.06, 1.06]
+
+[state.on]
+length = 1.4
+loop = false
+fade = 0.18
+"play.scale" = [[0.0, [1, 1]], [0.09, [0.36, 1.02], 1.4], [0.1, [0, 0]], [1.4, [0, 0]]]
+"left.scale" = [[0.0, [0, 0]], [0.08, [0, 0]], [0.09, [1, 0.9]], [0.2, [0.9, 1.1], 0.5], [0.38, [1.14, 0.72], -1.8], [0.56, [0.92, 1.1], -1.8], [0.74, [1.14, 0.72], -1.8], [0.92, [0.92, 1.1], -1.8], [1.08, [1.03, 0.96], -1.8], [1.22, [1, 1], -1.8], [1.4, [1, 1]]]
+"right.scale" = [[0.0, [0, 0]], [0.09, [0, 0]], [0.2, [1.16, 0.66], 0.5], [0.38, [0.92, 1.1], -1.8], [0.56, [1.14, 0.72], -1.8], [0.74, [0.92, 1.1], -1.8], [0.92, [1.14, 0.72], -1.8], [1.08, [0.98, 1.04], -1.8], [1.22, [1, 1], -1.8], [1.4, [1, 1]]]
+"right.pos" = [[0.0, [-34, 0]], [0.09, [-34, 0]], [0.22, [4, 0], 0.5], [0.34, [0, 0], -1.8], [1.4, [0, 0]]]
+left = [[0.0, 0], [0.2, -7], [0.38, 6, -1.8], [0.56, -7, -1.8], [0.74, 6, -1.8], [0.92, -5, -1.8], [1.1, 0, -1.8], [1.4, 0]]
+right = [[0.0, 0], [0.2, -7], [0.38, 6, -1.8], [0.56, -7, -1.8], [0.74, 6, -1.8], [0.92, -5, -1.8], [1.1, 0, -1.8], [1.4, 0]]
+"left_eye.scale" = [[0.0, [0, 0]], [0.1, [0, 0]], [0.2, [1.15, 1.15], 0.5], [1.04, [1.1, 1.1]], [1.12, [1.2, 0.2]], [1.18, [0, 0]], [1.4, [0, 0]]]
+"right_eye.scale" = [[0.0, [0, 0]], [0.14, [0, 0]], [0.24, [1.15, 1.15], 0.5], [1.04, [1.1, 1.1]], [1.12, [1.2, 0.2]], [1.18, [0, 0]], [1.4, [0, 0]]]
+"left_pupil.pos" = [3.4, 0]
+"right_pupil.pos" = [-3.4, 0]
+
+[state.press]
+fade = 0.06
+"play.scale" = [0.92, 0.92]

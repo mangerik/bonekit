@@ -45,11 +45,11 @@ async function open(options = {}, before) {
 	return { page, close: () => context.close() };
 }
 const middle = async (page, one) => { const b = await page.locator(`#_${one} bonekit-view`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2, b]; };
-const switches = ['egg', 'cat', 'firefly', 'grin', 'like'];
-const buttons = ['bell', 'menu', 'mole', 'owl', 'send', 'trash'];
+const switches = ['checkbox', 'heart', 'night', 'star', 'switch'];
+const buttons = ['bell', 'bin', 'button', 'copy', 'download', 'menu', 'play', 'refresh', 'search', 'send'];
 // A picture of what an element shows now, to see whether it changed.
 const look = (page, one) => page.evaluate((one) => view(one).shadowRoot.querySelector('canvas').toDataURL(), one);
-// The checkbox looks at the pointer, so two pictures are never quite the same. How many of a thousand points of two such pictures differ so much that somebody sees it.
+// The eyes look at the pointer, so two pictures are never quite the same. How many of a thousand points of two such pictures differ so much that somebody sees it.
 const apart = (page, a, b) => page.evaluate(async (both) => {
 	const [p, q] = await Promise.all(both.map(async (src) => {
 		const image = new Image();
@@ -71,10 +71,11 @@ const checks = {
 		await page.screenshot({ path: join(pictures, `${name}-components.png`) });
 		const small = await page.evaluate((names) => names.map((one) => [one, real(one).closest('.drawn').getBoundingClientRect()]).filter(([, b]) => b.width < 44 || b.height < 44), names);
 		same(small, [], 'every one has at least 44 px for a finger');
+		// Somebody stands behind the button and looks over it.
 		const beside = await page.evaluate((names) => names.filter((one) => {
 			const [a, b] = [view(one), real(one)].map((e) => e.getBoundingClientRect());
 			return a.x < b.x - 1 || a.y < b.y - 1 || a.right > b.right + 1 || a.bottom > b.bottom + 1;
-		}), names);
+		}), names.filter((one) => one !== 'button'));
 		same(beside, [], 'the real control covers its drawing');
 		const off = {};
 		for (const one of switches) {
@@ -86,7 +87,7 @@ const checks = {
 		same(await checked(page), switches.map(() => true), 'a click on the drawing switches it on');
 		for (const one of switches) { const n = await apart(page, await look(page, one), off[one]); expect(n > 80, `${one} shows that it is on`, n); }
 		await page.screenshot({ path: join(pictures, `${name}-components-on.png`) });
-		for (const one of ['caterpillar', 'sunny']) {
+		for (const one of ['slider']) {
 			const [, y, b] = await middle(page, one);
 			// The drawn thumb goes from 26 to 294 of 320.
 			const at = (n) => b.x + b.width * (26 + 268 * n) / 320;
@@ -105,13 +106,13 @@ const checks = {
 			await wait(250);
 			expect(await look(page, one) !== before, `${one} answers a click`);
 		}
-		same(await page.evaluate(() => real('menu').getAttribute('aria-expanded')), 'true', 'the menu says that it is open');
-		same(await page.evaluate(() => window.sent), 'cat,on amount,100 egg,on firefly,on agree,on like,on brightness,100', 'send sends the form with what was chosen');
+		same(await page.evaluate(() => [real('menu').getAttribute('aria-expanded'), real('play').getAttribute('aria-pressed')]), ['true', 'true'], 'the menu says that it is open, and play that it plays');
+		same(await page.evaluate(() => window.sent), 'agree,on like,on night,on amount,100 star,on switch,on', 'send sends the form with what was chosen');
 		await page.click('[type=reset]');
 		await page.mouse.move(2, 2);
 		await wait(1600);
 		same(await checked(page), switches.map(() => false), 'the form is reset');
-		same(await page.evaluate(() => [real('sunny').value, Math.round(100 * view('sunny').getValue('position'))]), ['40', 40], 'and so is a slider with its drawing');
+		same(await page.evaluate(() => [real('slider').value, Math.round(100 * view('slider').getValue('position'))]), ['40', 40], 'and so is a slider with its drawing');
 		for (const one of switches) { const n = await apart(page, await look(page, one), off[one]); expect(n < 40, `${one} shows that it is off again`, n); }
 		await close();
 	},
@@ -121,7 +122,7 @@ const checks = {
 		const seen = [];
 		// Safari goes to a button only with Option and the tab key.
 		const tab = name === 'webkit' ? 'Alt+Tab' : 'Tab';
-		const order = names.filter((one) => !['coffee', 'laundry', 'pancake'].includes(one));
+		const order = names.filter((one) => !['dots', 'loader', 'progress'].includes(one));
 		for (const one of order) {
 			await page.keyboard.press(tab);
 			seen.push(await page.evaluate(() => {
@@ -131,12 +132,11 @@ const checks = {
 			}));
 			if (switches.includes(one) || one === 'bell') await page.keyboard.press('Space');
 			if (one === 'menu') await page.keyboard.press('Enter');
-			if (one === 'sunny') for (const key of ['ArrowRight', 'ArrowRight']) await page.keyboard.press(key);
-			if (one === 'caterpillar') await page.keyboard.press('End');
+			if (one === 'slider') for (const key of ['ArrowRight', 'ArrowRight']) await page.keyboard.press(key);
 		}
 		same(seen, order, 'the tab key goes to each, and a ring is around it');
 		same(await checked(page), switches.map(() => true), 'the space key switches it');
-		same(await page.evaluate(() => [real('sunny').value, real('caterpillar').value, real('menu').getAttribute('aria-expanded')]), ['42', '100', 'true'], 'arrows and End move a slider, Enter opens the menu');
+		same(await page.evaluate(() => [real('slider').value, real('menu').getAttribute('aria-expanded')]), ['42', 'true'], 'arrows move a slider, Enter opens the menu');
 		await close();
 	},
 
@@ -149,13 +149,13 @@ const checks = {
 		await page.locator('#_menu bonekit-view').tap({ force: true });
 		same(await page.evaluate(() => real('menu').getAttribute('aria-expanded')), 'true', 'a finger opens the menu');
 		if (name === 'chromium') {
-			await page.locator('#_sunny').scrollIntoViewIfNeeded();
-			const [, y, b] = await middle(page, 'sunny'), touch = await page.context().newCDPSession(page);
+			await page.locator('#_slider').scrollIntoViewIfNeeded();
+			const [, y, b] = await middle(page, 'slider'), touch = await page.context().newCDPSession(page);
 			const send = (type, n) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: b.x + b.width * (26 + 268 * n) / 320, y }] });
 			await send('touchStart', 0.4);
 			for (const n of [0.5, 0.6, 0.7, 0.8]) await send('touchMove', n);
 			await send('touchEnd');
-			const value = await page.evaluate(() => +real('sunny').value);
+			const value = await page.evaluate(() => +real('slider').value);
 			expect(Math.abs(value - 80) <= 1, 'a finger drags a slider', value);
 		}
 		await close();
@@ -167,8 +167,8 @@ const checks = {
 		for (const one of [...switches, 'menu']) await page.mouse.click(...(await middle(page, one)).slice(0, 2));
 		same(await checked(page), switches.map(() => false), 'what is disabled stays as it is');
 		same(await page.evaluate(() => real('menu').getAttribute('aria-expanded')), 'false', 'a disabled button too');
-		const faint = await page.evaluate(() => ['egg', 'sunny', 'owl'].map((one) => getComputedStyle(real(one).closest('.drawn')).opacity));
-		same(faint, ['0.5', '0.5', '0.5'], 'and is faint');
+		const faint = await page.evaluate(() => ['switch', 'slider', 'button'].map((one) => getComputedStyle(real(one).closest('.drawn')).opacity));
+		same(faint, ['0.45', '0.45', '0.45'], 'and is faint');
 		await page.screenshot({ path: join(pictures, `${name}-components-disabled.png`) });
 		await close();
 	},
@@ -176,26 +176,27 @@ const checks = {
 	async calm() {
 		const { page, close } = await open({ reducedMotion: 'reduce' });
 		await wait(300);
-		const before = await Promise.all(['laundry', 'pancake'].map((one) => look(page, one)));
+		const before = await Promise.all(['loader', 'dots'].map((one) => look(page, one)));
 		await wait(500);
-		same(await Promise.all(['laundry', 'pancake'].map((one) => look(page, one))), before, 'with reduced motion a loader stands still');
-		await page.mouse.click(...(await middle(page, 'egg')).slice(0, 2));
+		same(await Promise.all(['loader', 'dots'].map((one) => look(page, one))), before, 'with reduced motion a loader stands still');
+		await page.mouse.click(...(await middle(page, 'switch')).slice(0, 2));
 		await page.mouse.move(2, 2);
 		await wait(150);
-		const now = await look(page, 'egg');
+		const now = await look(page, 'switch');
 		await wait(700);
-		expect(await look(page, 'egg') === now, 'and a switch is there at once');
+		expect(await look(page, 'switch') === now, 'and a switch is there at once');
 		await close();
 	},
 
 	// The roles, names and states that a screen reader is told. In Chrome out of the browser itself.
 	async told() {
 		const { page, close } = await open();
-		await page.click('#_egg input');
+		await page.click('#_switch input');
 		const wanted = {
-			bell: 'button Notifications', cat: 'switch Quiet hours false', caterpillar: 'slider Amount 40', coffee: 'progressbar Uploading 40', egg: 'switch Show tips true',
-			firefly: 'switch Night light false', grin: 'checkbox I agree false', laundry: 'progressbar Loading', like: 'checkbox Like false', menu: 'button Menu', mole: 'button Download',
-			owl: 'button Ask for help', pancake: 'progressbar Loading', send: 'button Send', sunny: 'slider Brightness 40', trash: 'button Delete',
+			bell: 'button Notifications', bin: 'button Delete', button: 'button Order again', checkbox: 'checkbox I agree false', copy: 'button Copy', dots: 'progressbar Loading',
+			download: 'button Download', heart: 'checkbox Like false', loader: 'progressbar Loading', menu: 'button Menu', night: 'switch Dark page false', play: 'button Play',
+			progress: 'progressbar Uploading 0', refresh: 'button Refresh', search: 'button Search', send: 'button Send', slider: 'slider Amount 40', star: 'checkbox Favourite false',
+			switch: 'switch Show tips true',
 		};
 		if (name === 'chromium') {
 			const tree = await page.context().newCDPSession(page);
@@ -222,17 +223,17 @@ const checks = {
 		for (const [what, before] of Object.entries({ 'no player': (page) => page.route('**/bonekit.js', (r) => r.abort()), 'no file': (page) => page.route('**/*.bonekit', (r) => r.fulfill({ status: 404 })), 'no WebGL': blind })) {
 			const { page, close } = await open({}, before);
 			await wait(700);
-			await page.locator('#_egg input').click();
-			const seen = await page.evaluate((all) => all.map((one) => getComputedStyle(real(one)).opacity), [...switches, 'sunny', 'coffee', 'laundry']);
-			expect(seen.every((n) => n === '1') && await page.evaluate(() => real('egg').checked), `with ${what} the real control is seen and works`, seen);
+			await page.locator('#_switch input').click();
+			const seen = await page.evaluate((all) => all.map((one) => getComputedStyle(real(one)).opacity), [...switches, 'slider', 'progress', 'loader']);
+			expect(seen.every((n) => n === '1') && await page.evaluate(() => real('switch').checked), `with ${what} the real control is seen and works`, seen);
 			// By its thumb, which is where the value is: Safari shows none without a size.
-			const b = await page.locator('#_sunny input').boundingBox();
-			await page.locator('#_sunny').screenshot({ path: join(pictures, `${name}-components-${what.replace(' ', '-')}.png`) });
+			const b = await page.locator('#_slider input').boundingBox();
+			await page.locator('#_slider').screenshot({ path: join(pictures, `${name}-components-${what.replace(' ', '-')}.png`) });
 			await page.mouse.move(b.x + b.width * 0.41, b.y + b.height / 2);
 			await page.mouse.down();
 			await page.mouse.move(b.x + b.width * 0.8, b.y + b.height / 2, { steps: 4 });
 			await page.mouse.up();
-			const value = await page.evaluate(() => +real('sunny').value);
+			const value = await page.evaluate(() => +real('slider').value);
 			// Not quite 80, because half a thumb is left over at each end, and each browser has its own.
 			expect(Math.abs(value - 80) <= 10, `with ${what} the real slider is dragged`, value);
 			await close();
@@ -241,9 +242,9 @@ const checks = {
 
 	async contrast() {
 		const { page, close } = await open({ forcedColors: 'active', colorScheme: 'dark' });
-		await page.focus('#_egg input');
+		await page.focus('#_switch input');
 		await page.keyboard.press('Space');
-		const seen = await page.evaluate(() => [matchMedia('(forced-colors: active)').matches, getComputedStyle(view('egg')).outlineStyle, getComputedStyle(real('owl')).borderTopStyle]);
+		const seen = await page.evaluate(() => [matchMedia('(forced-colors: active)').matches, getComputedStyle(view('switch')).outlineStyle, getComputedStyle(real('button'), '::before').borderTopStyle]);
 		if (seen[0]) same(seen.slice(1), ['solid', 'solid'], 'with the forced colours of the system the ring and the border are there');
 		await page.screenshot({ path: join(pictures, `${name}-components-forced.png`) });
 		await close();

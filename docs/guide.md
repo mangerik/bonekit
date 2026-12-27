@@ -82,6 +82,8 @@ Drawing, joints, parts, face, chains and effects are the same as for any other c
 
 `clip_completed` and `clip_cut` say which of the two it was.
 
+**Two looks are possible.** Rich, as the characters of the games, with an outline, light and shadow: `bonekit guide` says how. Or flat, as the [drawn things of a page](#a-drawn-switch-a-loader-an-icon), a few shapes without an outline. Take the one that fits the page or the brand, and hold it through the whole mascot. For the flat one the hint `flat` of `bonekit check` does not count.
+
 **In Godot** it is the same node as every character, `VectorCharacter`: `pip.play(&"wave")`, the signal `clip_finished`, `own_clips()`. It stands where you put it, falls nowhere and runs into nothing, and it goes along when you move the node.
 
 **In the [editor](#the-editor)** the list at the left shows what a mascot has: *Standing*, with its idle, and *Clips*, with its own. Everything that belongs to a game is gone: moving while a clip plays, the hit area and the box that touches walls. The field on the start screen asks whether it is for a game or a mascot.
@@ -90,20 +92,23 @@ In a web page a mascot can answer hover, press, focus and click without a script
 
 ## Finished ones to take
 
-**New, and may still change.** Sixteen drawn things for a web page, finished: take one, put its line into your page, and change its colours if you like. They lie in [`components/`](../components/README.md), and the demo page shows them all, each with its line.
+**New, and may still change.** Nineteen drawn things for a web page, finished: take one, put its line into your page, and change its colours if you like. At rest each is an ordinary switch, bell or bin. When somebody touches it, it is somebody for about a second. They lie in [`components/`](../components/README.md), and the demo page shows them all, each with its line.
 
 | `--from` | What it is |
 |---|---|
-| `egg`, `cat`, `firefly` | Switches: an egg that hatches, a cat that stretches to the other end, a firefly that lights up its jar |
-| `grin` | A checkbox with a face that grins once it is ticked |
-| `caterpillar`, `sunny` | Sliders: a caterpillar that grows towards its leaf, a sun from night to noon |
-| `coffee` | Progress: a glass that coffee is poured into |
-| `laundry`, `pancake` | Loaders: a washing machine, a pancake that is tossed |
-| `send`, `like`, `bell`, `trash`, `menu` | Icons: a plane that flies a loop, a heart that is on or off, a bell with a bird, a bin that eats, a burger that opens |
-| `owl`, `mole` | Buttons with words: an owl that wakes up, a mole that fetches a parcel |
+| `switch`, `night` | Switches: the knob gets legs and runs over; a sun rolls over and becomes the moon |
+| `checkbox` | Two eyes look at you and become the tick |
+| `heart`, `star` | Icons that are on or off: two bump together and are a heart; a star does a star jump |
+| `slider` | A long dog, whose ears swing |
+| `progress` | Two eyes watch the ring close |
+| `loader`, `dots` | Loaders: a line walks like an inchworm; three dots play leapfrog |
+| `menu`, `search`, `send`, `bell`, `bin`, `copy`, `download`, `refresh`, `play` | Icons: three lines that are a mouth, a magnifier that is an eye, a plane that flies a tick, a bell with somebody under it, a bin whose stripes are eyes, a sheet that looks over at the other, a tray that smiles, an arrow after its own tail, two bars that dance |
+| `button` | A button with words, and somebody who looks over its edge |
+
+The sixteen of v0.1.0-alpha.8, among them `egg` and `owl`, are gone. `--from egg` says which one does the same job. What you took from them stays yours and goes on working.
 
 ```sh
-bonekit new light --from egg     # a folder of your own, with the drawing, the line and the style sheet
+bonekit new light --from switch  # a folder of your own, with the drawing, the line and the style sheet
 bonekit build light -o site      # makes site/light.bonekit
 cp light/drawn.css site/
 ```
@@ -119,27 +124,29 @@ cp light/drawn.css site/
    <label class="drawn"><input type="checkbox" role="switch" name="light"><bonekit-view src="light.bonekit" onerror="this.remove()"></bonekit-view> Show tips</label>
    ```
 
-The last line is the one of the component, and lies in `light/use.html`. Change its words, its `name` and its `id` to yours; the `for` of a slider and of `coffee` has to be the same as the `id`. The other lines stand once in a page, however many components it has.
+The last line is the one of the component, and lies in `light/use.html`. Change its words, its `name` and its `id` to yours; the `for` of `slider` and `progress` has to be the same as the `id`. The other lines stand once in a page, however many components it has.
 
 **Inside is the real thing:** a checkbox, a slider, a `<progress>` or a button, unseen over its drawing. So the keyboard, a form that is sent or reset and a screen reader work as they always do, and your script reads `checked` and `value` and hears `change`. Where the drawing cannot come, the real one is seen instead. A page whose Content-Security-Policy forbids `onerror` in the HTML needs `addEventListener('error', …)` for that.
 
 | | What the page does |
 |---|---|
-| A switch, `grin`, `like` | Nothing. Read `checked`; `checked` in the HTML lets it begin on |
-| A slider | Nothing. A script that sets `value` sends `input` after it |
-| `coffee` | Sets `value` of the `<progress>` |
-| `laundry`, `pancake` | When it has loaded: `view.play('done')`, then after `clip_completed` takes the whole label away |
+| `switch`, `night`, `checkbox`, `heart`, `star` | Nothing. Read `checked`; `checked` in the HTML lets it begin on |
+| `slider` | Nothing. A script that sets `value` sends `input` after it |
+| `progress` | Sets `value` of the `<progress>` |
+| `loader`, `dots` | When it has loaded: `view.set('done', true)`, which makes it a tick. After about a second it takes the whole label away |
 | `menu` | Its line switches `aria-expanded` and the state `open`; your script shows the menu |
-| `mole` | `aria-busy="true"` on the button lets it dig until you take it away |
+| `play` | Its line switches `aria-pressed`; your script plays and pauses |
+| `copy`, `download`, `send` | Your script does the work at the `click`. Whoever wants to wait for the moment of the picture hears `clip_mark` |
+| `refresh`, `button` | `aria-busy="true"` on the button lets it go on until you take it away |
 | Any of them | `disabled` on the control or the button |
 
-**The size** is one line of CSS, `.drawn { --drawn-high: 64px }`, and for a slider `--drawn-wide`. Below 44 px a finger misses it, so the style sheet keeps at least that much around it. They are drawn for up to about twice their size in the page, on a sharp screen.
+**The size** is one line of CSS, `.drawn { --drawn-high: 64px }`, and for a slider `--drawn-wide`. Without it they are 40 px high, a switch 32 and a slider 280 wide. `--button` is the colour of `button`. Below 44 px a finger misses it, so the style sheet keeps at least that much around it. They are drawn for up to about twice their size in the page, on a sharp screen.
 
-**Other colours.** Every colour stands once in `<style>` at the top of `drawing.svg`, under the name of what it colours, such as `.shell` or `.yolk`. The outline is `ink` in `character.toml`, and the same colour in `<style>` for the lines inside. Change them, build again, and look: `bonekit look light -o light.png`. Or say it to an agent that can run commands:
+**Other colours.** Every colour stands once in `<style>` at the top of `drawing.svg`, under the name of what it colours, such as `.on` or `.knob`. Change them, build again, and look: `bonekit look light -o light.png`. Or say it to an agent that can run commands:
 
-> Give the egg switch in `light/` the colours of our page: a mint shell and a dark blue outline. Run `bonekit guide take` first.
+> Give the switch in `light/` the colours of our page: dark blue while it is on. Run `bonekit guide take` first.
 
-Keep the outline dark where the page is light. On a dark page the shapes inside have to be the light ones, or a light outline. The ones here were measured. On white their outline stands out by at least 3 : 1. On `#17181b` it does not, but 45 to 79 percent of each drawing does.
+One file does for a light and a dark page: each of these colours stands out by at least 3 : 1 on `#FFFFFF`, `#F4F4F5`, `#17181B` and `#232529`. [The table below](#a-drawn-switch-a-loader-an-icon) has them. Look at yours on both grounds.
 
 **Another movement or drawing** is a change to the same two files, as [the next section](#a-drawn-switch-a-loader-an-icon) says. The licence of all of them is that of the program, MIT OR Apache-2.0: use, change and sell them; no credit in the page is needed.
 
@@ -150,7 +157,7 @@ Keep the outline dark where the page is light. On a dark page the shapes inside 
 **A plain button is made with CSS**, not with Bonekit: one that changes its colour, grows a little or moves an icon. Bonekit is for a character in the button, a drawn switch, a loader, an icon that acts, a mascot.
 
 ```sh
-bonekit new light --switch      # a bud that rolls over and wakes up as a flower
+bonekit new light --switch      # a knob that rolls over and opens as a flower
 bonekit new loading --loader    # a sprout that is watered until it flowers
 ```
 
@@ -176,13 +183,47 @@ face = { on = "knob" }
 
 `[bones]` is only needed for a part that bends, and works as in [a skeleton of your own](#a-skeleton-of-your-own); `root` is there already, in the middle of the box. `body`, `origin`, `shadow`, `collision`, `[legs]`, `[facing_left]` and `dust` are not there. The face, `[chains]` and the [clips of your own](#your-own-clips) are those of every character, but nothing blinks or glances unless you write it.
 
-**Drawing it.** It is seen small, so a few large shapes and a strong outline do more than detail. Look at it in the size of the page: `bonekit look light --size 200 -o light.png`. A part that is not seen yet is as small as `[0.001, 0.001]`, or hidden with `"awake.show" = 0`.
+**How it looks: an ordinary thing at rest, somebody when it answers, an ordinary thing again.** Nobody may see at rest that it can do more. These rules are for `kind = "ui"`; characters of games and mascots have their own.
 
-**Small files.** The templates have about 48 KB, 14 KB with gzip. Points, colours and keys take the room: leave out what nobody sees at that size, and use a radial gradient only where it is seen.
+| | |
+|---|---|
+| Shape | Circles, pills, squares with round corners, straight sides with round corners. Two to five of them at rest; if one can be left out, leave it out |
+| Outline | None: no `data-line`, and no line of another colour round a shape |
+| Colour | One flat colour for each thing. A second one for somebody who comes out of it, or for "done". No gradient, shine, blush or shadow |
+| Size | 120 x 120 with 12 free on each side, a switch 216 x 112. Lines 11 thick where they stand alone, 13 to 18 where they are the whole drawing |
+| At rest | It passes as an icon of a product, without a face |
+| Face | Only in the answer: two round white eyes with a dark pupil, on white only the pupils. No mouth, unless the mouth does something |
+| Idea | One, made of what is there already: the stripes of a bin are its eyes, the two eyes of a checkbox become the tick, the tray of a download is a smile. If somebody brings an icon, keep its shapes, its line and its colours, and look for the idea in its pieces |
+| Time | What the click means is seen within 0.2 seconds, and all of it is over in about one. Press 0.06, come 0.12 to 0.18 with the easing 0.5 to 105 to 125 percent, settle twice 0.14 with -1.8 |
+
+Colours that do for a light and a dark page: `#F04A1D` ember, `#635BFF` iris, `#0B9D6C` jade for on and done, `#E8356D` rose, `#858A94` stone for off. `#17181B` and white lie only on top of them. If the person names other colours or another style, theirs count.
+
+Look at it in the size of the page: `bonekit look light --size 200 -o light.png`. `bonekit look examples -o examples.png` shows the finished ones below the characters. What is not there yet has the scale `[0, 0]`, or is hidden with `"eyes.show" = 0`.
+
+**A line that grows and keeps its round ends** is a dot on two bones, because a scale would flatten the ends. Draw the dot with its two halves a hair apart, put the joints 0.6 apart round its middle, and let the second bone pull:
+
+```toml
+# <path id="line" d="M29.8 54 H30.2 A6 6 0 0 1 30.2 66 H29.8 A6 6 0 0 1 29.8 54Z"/>
+[parts]
+line = { bones = ["from", "to"], tip = [30.6, 60], blend = 0.2 }
+
+[bones]
+from = ["root", [29.4, 60]]
+to = ["from", [30, 60]]
+
+[clip.draw]
+length = 0.4
+from = 45                                             # which way it goes
+"to.pos" = [[0.0, [0, 0]], [0.2, [50, 0], 0.5]]       # how long it gets
+```
+
+**Small files.** The templates have about 28 KB, 8 KB with gzip. Points, colours and keys take the room. Shown larger than 100 px, set `pixels` to four times the size in the page.
 
 **Still means still.** While nothing in it moves, the player asks for no frame. A file whose `[idle]` moves, such as a loader, is painted for as long as it is in view.
 
 **A loader** goes round in `[idle]`, whose end has to meet its beginning. When the page has what it waited for, `view.play('done')` ends it. With [reduced motion](#reduced-motion) `[idle]` stands still at its first moment, so say "Loading" in words as well.
+
+**What follows** a number, such as a slider, a ring that fills or a scene that scrolls, or the pointer, has its own lines in the file: [Follow the pointer](#follow-the-pointer) and [Follow a number](#follow-a-number), `bonekit guide follow`.
 
 **A switch, on and off,** is one file: `[state.on]` is how it looks for as long as it is on, see [States that last](#states-that-last). The template has one, and rolls there and back by itself. Build it beside the [player](#putting-it-into-a-web-page), the two files in `bonekit-web-player.zip`: `bonekit build light -o site`. The switch is a `<button>`, so it works with the keyboard and says its state, and the page only has to change `aria-checked`:
 
@@ -382,7 +423,7 @@ knob = { at = [24, 24] }
 [clip.slide]
 length = 1.0
 "knob.pos" = [[0.0, [0, 0]], [1.0, [192, 0], 1.0]]
-"fill.scale" = [[0.0, [0.001, 1]], [1.0, [1, 1], 1.0]]
+"fill.scale" = [[0.0, [0, 1]], [1.0, [1, 1], 1.0]]
 
 [value.volume]
 clip = "slide"
@@ -400,7 +441,7 @@ And `volume/drawing.svg`:
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 48">
   <g id="track"><path d="M24 16 H216 C227 16 227 32 216 32 H24 C13 32 13 16 24 16 Z" fill="#C9D6DB"/><path d="M24 16 C13 16 13 32 24 32 Z" fill="#E4572E"/></g>
   <g id="fill"><path d="M24 16 H216 V32 H24 Z" fill="#E4572E"/></g>
-  <g id="knob"><circle cx="24" cy="24" r="17" fill="#FFF6E5" stroke="#3B2A4A" stroke-width="5"/></g>
+  <g id="knob"><circle cx="24" cy="24" r="18" fill="#E4572E"/><circle cx="24" cy="24" r="8" fill="#FFFFFF"/></g>
 </svg>
 ```
 
@@ -582,7 +623,10 @@ Every hint also says what it is about, so that a program does not have to read i
 | `across-bones` | A part is drawn across its bones |
 | `beside-bones` | The bones of a part lie beside its drawing |
 | `joint-outside` | A joint lies far from what it turns |
-| `flat` | Large parts are one flat shape each |
+| `flat` | Large parts are one flat shape each. Right for a character of a game; a mascot may be flat on purpose |
+| `outline` | A drawn thing of a page, `kind = "ui"`, has outlines, which [make it look old](#a-drawn-switch-a-loader-an-icon) |
+| `gradient` | A drawn thing of a page has gradients |
+| `many-colours` | A drawn thing of a page has more than eight colours |
 | `copied-drawing` | Paths are those of an example or of the template |
 | `past-box` | A drawn thing reaches past its box while nothing plays |
 | `empty-state` | Nothing is in a [state](#states-that-last) |
@@ -652,7 +696,7 @@ bonekit look jump.mp4 --from 0.3 --to 0.7 --moments 12 -o middle.png    # the pa
 
 ### With an AI agent
 
-Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, the style of the examples, and ten topics to look up: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `take`, `ui` and `picture`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, so that it sees the finish that is expected.
+Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, the style of the examples, and eleven topics to look up: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `take`, `ui`, `follow` and `picture`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, and of the finished things for a page below them, so that it sees the finish that is expected.
 
 `bonekit new` puts an `AGENTS.md` into the new folder. Most agents read a file of that name by themselves, and its few lines send them to the guide. In the folder of a mascot they also say that it is one. The build does not look at it; delete it if you like.
 
@@ -1601,14 +1645,14 @@ Name your clips like this, or say which clip it is with an attribute of the same
 ```toml
 [character]
 kind = "ui"
-box = [6, 6, 108, 108]
+box = [10, 10, 100, 100]
 
 [parts]
 trail = { at = [16, 104] }
 plane = { at = [56, 64] }
 
 [idle]
-"trail.scale" = [0.001, 0.001]
+"trail.scale" = [0, 0]
 
 [clip.hover]
 length = 0.5
@@ -1625,21 +1669,19 @@ length = 0.4
 [clip.click]
 length = 0.9
 "plane.pos" = [[0.0, [0, 0]], [0.12, [-10, 10], 0.5], [0.4, [80, -80], 2.0], [0.41, [-60, 60]], [0.9, [0, 0], 0.4]]
-"plane.scale" = [[0.0, [1, 1]], [0.2, [1, 1]], [0.4, [0.001, 0.001], 2.0], [0.41, [0.001, 0.001]], [0.8, [1, 1], 0.5]]
-"trail.scale" = [[0.0, [0.001, 0.001]], [0.16, [0.001, 0.001]], [0.32, [1, 1], 0.5], [0.5, [0.001, 0.001], 2.0]]
+"plane.scale" = [[0.0, [1, 1]], [0.2, [1, 1]], [0.4, [0, 0], 2.0], [0.41, [0, 0]], [0.8, [1, 1], 0.5]]
+"trail.scale" = [[0.0, [0, 0]], [0.16, [0, 0]], [0.32, [1, 1], 0.5], [0.5, [0, 0], 2.0]]
 ```
 
 And `send/drawing.svg`:
 
 ```svg
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
-<g id="trail" fill="none" stroke="#9DB8E8" stroke-width="6" stroke-linecap="round">
+<g id="trail" fill="none" stroke="#635BFF" stroke-width="9" stroke-linecap="round">
 <path d="M16 104 L52 68"/><path d="M12 76 L30 58"/><path d="M44 108 L62 90"/>
 </g>
 <g id="plane">
-<path d="M112 8 L8 50 L48 72 Z" fill="#5B93F0"/>
-<path d="M112 8 L48 72 L70 112 Z" fill="#2F6BDE"/>
-<path d="M112 8 L48 72 L52 96 L62 86 Z" fill="#1E3F8C"/>
+<path d="M110 10 L10 48 L44 63 L72 48 L57 76 L72 110 Z" fill="#635BFF"/>
 </g>
 </svg>
 ```

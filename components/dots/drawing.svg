@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 96" width="120" height="96">
+<!-- A loader. Three dots play leapfrog, and end as the three points of a tick. No outlines. Every top-level <g id> is one part. -->
+<!-- All of its colours: -->
+<style>
+.dot { fill: #F04A1D }
+</style>
+<g id="one"><path class="dot" d="M23.8 49 H24.2 A11 11 0 0 1 24.2 71 H23.8 A11 11 0 0 1 23.8 49Z"/></g>
+<g id="two"><path class="dot" d="M59.8 49 H60.2 A11 11 0 0 1 60.2 71 H59.8 A11 11 0 0 1 59.8 49Z"/></g>
+<g id="three"><path class="dot" d="M95.8 49 H96.2 A11 11 0 0 1 96.2 71 H95.8 A11 11 0 0 1 95.8 49Z"/></g>
+</svg>

@@ -60,7 +60,7 @@ Paints moments of a film with their seconds, to imitate its movement.
 
 bonekit look examples -o <picture.png>
 
-Five finished characters, to see the finish that is expected.";
+Five finished characters and ten finished things for a page, to see the finish that is expected.";
 
 /// What is asked for.
 pub struct Order<'a> {

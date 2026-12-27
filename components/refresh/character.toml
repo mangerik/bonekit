@@ -1,0 +1,49 @@
+# An icon for loading again: the arrow sees its own tail, runs after it and catches it.
+# `aria-busy="true"` on its button lets it run for as long as something loads.
+# Its colours are all in <style> at the top of drawing.svg. Points are [x, y] in drawing.svg, y down.
+
+[character]
+kind = "ui"
+box = [8, 8, 104, 104]
+pixels = 480
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+tail = { at = [60, 60], on = "ring" }
+ring = { at = [60, 60] }
+head = { at = [34.44, 33.75], on = "front" }
+eyes = { at = [40.38, 30.04], on = "head" }
+pupils = { on = "eyes" }
+
+[bones]
+front = ["ring", [60, 60]]
+
+[idle]
+"eyes.scale" = [0, 0]
+
+[state.hover]
+ring = -16
+
+[state.press]
+fade = 0.06
+"ring.scale" = [0.93, 0.93]
+
+[state.busy]
+length = 0.9
+fade = 0.12
+ring = [[0.0, 0], [0.9, 360, 1.0]]
+tail = { base = 4, sin = [[8, 2]] }
+"eyes.scale" = [1, 1]
+
+[on]
+click = "chase"
+
+[clip.chase]
+length = 1.4
+fade_in = 0.05
+fade_out = 0.12
+ring = [[0.0, 0], [0.14, -34, 0.5], [0.24, -36], [0.86, 690, 1.25], [0.96, 726, 0.5], [1.1, 716, -1.8], [1.22, 720, -1.8], [1.221, 0], [1.4, 0]]
+tail = [[0.0, 0], [0.18, 0], [0.24, 14, -1.8], [0.34, -2, -1.8], [0.44, 15, -1.8], [0.54, 0, -1.8], [0.64, 15, -1.8], [0.74, 2, -1.8], [0.86, -10, -1.8], [1.0, -10], [1.1, 14, 0.5], [1.24, 0, -1.8], [1.4, 0]]
+front = [[0.0, 0], [0.76, 0], [0.88, 34, 0.5], [1.0, 34], [1.12, -6, -1.8], [1.24, 0, -1.8], [1.4, 0]]
+"head.scale" = [[0.0, [1, 1]], [0.1, [1.12, 1.12], 0.5], [0.76, [1.06, 1.06]], [0.88, [1.24, 1.24], 0.5], [1.0, [1.1, 1.1], -1.8], [1.14, [1, 1], -1.8], [1.4, [1, 1]]]
+"eyes.scale" = [[0.0, [0, 0]], [0.04, [0, 0]], [0.14, [1.2, 1.2], 0.5], [0.86, [1.05, 1.05]], [0.92, [1.1, 0.24]], [1.02, [1.1, 0.24]], [1.08, [1, 1]], [1.18, [0, 0], 1.6], [1.4, [0, 0]]]

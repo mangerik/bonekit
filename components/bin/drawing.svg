@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<!-- An icon. A bin whose two stripes are eyes. No outlines. Every top-level <g id> is one part. -->
+<!-- All of its colours: -->
+<style>
+.bin { fill: #E8356D } .white { fill: #FFFFFF } .eye { fill: #17181B } .ball { fill: #858A94 }
+</style>
+<g id="ball"><circle cx="60" cy="30" r="11" class="ball"/></g>
+<g id="body"><path class="bin" d="M29 42 H91 A4 4 0 0 1 95 46.500 L90.500 94 A16 16 0 0 1 74.600 108 H45.400 A16 16 0 0 1 29.500 94 L25 46.500 A4 4 0 0 1 29 42Z"/></g>
+<g id="lid"><path class="bin" d="M44 20 A8 8 0 0 1 52 12 H68 A8 8 0 0 1 76 20 H98 A7 7 0 0 1 98 34 H22 A7 7 0 0 1 22 20Z"/></g>
+<g id="stripe"><path class="white" d="M41 74.800 A9 9 0 0 1 59 74.800 V75.200 A9 9 0 0 1 41 75.200Z"/></g>
+<g id="pupil"><circle cx="50" cy="75" r="4.8" class="eye"/></g>
+</svg>

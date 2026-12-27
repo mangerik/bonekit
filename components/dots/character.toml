@@ -1,0 +1,51 @@
+# A loader: three dots play leapfrog for as long as something loads. `done` makes them the three points of a tick.
+# Its colours are all in <style> at the top of drawing.svg. Points are [x, y] in drawing.svg, y down.
+
+[character]
+kind = "ui"
+box = [6, 10, 108, 84]
+pixels = 480
+
+# From back to front. Each dot hangs on two bones: the second one pulls it into a line, and its ends stay round.
+[parts]
+one = { bones = ["a", "a_end"], tip = [24.6, 60], blend = 0.2 }
+two = { bones = ["b", "b_end"], tip = [60.6, 60], blend = 0.2 }
+three = { bones = ["c", "c_end"], tip = [96.6, 60], blend = 0.2 }
+
+[bones]
+a_way = ["root", [24, 71]]
+b_way = ["root", [60, 71]]
+c_way = ["root", [96, 71]]
+a = ["a_way", [23.4, 60]]
+a_end = ["a", [24, 60]]
+b = ["b_way", [59.4, 60]]
+b_end = ["b", [60, 60]]
+c = ["c_way", [95.4, 60]]
+c_end = ["c", [96, 60]]
+
+# The last one jumps over the other two, and they move up. Then everything looks as before.
+[idle]
+length = 0.9
+"a_way.pos" = [[0.0, [0, 0]], [0.14, [0, 0]], [0.62, [72, 0], 1.0], [0.9, [72, 0]]]
+"a.pos" = [[0.0, [0, 0]], [0.14, [0, 0]], [0.38, [0, -38], 0.55], [0.62, [0, 0], 1.8], [0.9, [0, 0]]]
+"a_way.scale" = [[0.0, [1, 1]], [0.13, [1.2, 0.72], -1.8], [0.24, [0.9, 1.14]], [0.38, [1, 1]], [0.56, [0.92, 1.1]], [0.66, [1.22, 0.74], 0.5], [0.8, [0.96, 1.05], -1.8], [0.9, [1, 1], -1.8]]
+"b_way.pos" = [[0.0, [0, 0]], [0.22, [0, 0]], [0.46, [-36, 0], -1.8], [0.9, [-36, 0]]]
+"b_way.scale" = [[0.0, [1, 1]], [0.22, [1, 1]], [0.32, [1.12, 0.86], -1.8], [0.5, [1, 1], -1.8], [0.9, [1, 1]]]
+"c_way.pos" = [[0.0, [0, 0]], [0.3, [0, 0]], [0.54, [-36, 0], -1.8], [0.9, [-36, 0]]]
+"c_way.scale" = [[0.0, [1, 1]], [0.3, [1, 1]], [0.42, [1.12, 0.86], -1.8], [0.58, [1, 1], -1.8], [0.9, [1, 1]]]
+
+[state.done]
+length = 0.8
+loop = false
+fade = 0.14
+"a.pos" = [0, 0]
+"a_way.pos" = [6, -4]
+"b_way.pos" = [-7, 18]
+"c_way.pos" = [-4, -22]
+"a_way.scale" = [[0.0, [1, 1]], [0.16, [1.1, 1.1], 0.5], [0.3, [0.86, 0.86], -1.8], [0.8, [0.86, 0.86]]]
+"b_way.scale" = [[0.0, [1, 1]], [0.2, [1.1, 1.1], 0.5], [0.34, [0.86, 0.86], -1.8], [0.8, [0.86, 0.86]]]
+"c_way.scale" = [[0.0, [1, 1]], [0.24, [1.1, 1.1], 0.5], [0.4, [0.86, 0.86], -1.8], [0.8, [0.86, 0.86]]]
+a = 43.73
+b = -45.73
+"a_end.pos" = [[0.0, [0, 0]], [0.18, [0, 0]], [0.32, [37.01, 0], 0.7], [0.8, [37.01, 0]]]
+"b_end.pos" = [[0.0, [0, 0]], [0.3, [0, 0]], [0.46, [68.86, 0], 0.5], [0.58, [64.96, 0], -1.8], [0.8, [64.96, 0]]]

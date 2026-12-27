@@ -1,0 +1,110 @@
+# A slider: its line is a dog that gets longer and longer. Its ears hang on springs, and its legs walk along.
+# Its colours are all in <style> at the top of drawing.svg. Points are [x, y] in drawing.svg, y down.
+
+[character]
+kind = "ui"
+box = [0, 0, 320, 64]
+pixels = 800
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+track = {}
+tail = { at = [18, 28] }
+back_a = { at = [22, 40], art = "leg", shift = [-4, 0] }
+back_b = { at = [34, 40], art = "leg", shift = [8, 0], on = "hip" }
+front_a = { at = [12, 40], art = "leg", shift = [-14, 0], on = "front" }
+front_b = { at = [24, 40], art = "leg", shift = [-2, 0], on = "front" }
+body = { bones = ["rear", "front"], tip = [26.6, 32], blend = 0.2 }
+head = { at = [26, 32], on = "front" }
+ear_l = { bones = ["el1", "el2"], tip = [4, 48], blend = 10, art = "ear" }
+ear_r = { bones = ["er1", "er2"], tip = [48, 48], blend = 10, art = "ear_right" }
+muzzle = { at = [26, 32], on = "head" }
+tongue = { at = [26, 43], on = "awake" }
+nose = { on = "awake" }
+eyes = { at = [26, 25], on = "awake" }
+
+[bones]
+rear = ["root", [25.4, 32]]
+front = ["rear", [26, 32]]
+hip = ["root", [34, 40]]
+awake = ["head", [26, 32]]
+ears_l = ["head", [10, 18]]
+ears_r = ["head", [42, 18]]
+el1 = ["ears_l", [9, 18]]
+el2 = ["el1", [5, 32]]
+er1 = ["ears_r", [43, 18]]
+er2 = ["er1", [47, 32]]
+
+[chains]
+left = { bones = ["el1", "el2"], tip = [4, 48], stiffness = 150, damping = 7, drag = 0.5, limit = 0.9 }
+right = { bones = ["er1", "er2"], tip = [48, 48], stiffness = 150, damping = 7, drag = 0.5, limit = 0.9 }
+
+[idle]
+"ears_l.scale" = [0, 0]
+"ears_r.scale" = [0, 0]
+"awake.scale" = [0, 0]
+"tail.scale" = [0, 0]
+"back_a.scale" = [0, 0]
+"back_b.scale" = [0, 0]
+"front_a.scale" = [0, 0]
+"front_b.scale" = [0, 0]
+
+# From 0 at the left to 1 at the right. The front legs step, and the tongue comes out at the end.
+[clip.stretch]
+length = 1
+"front.pos" = [[0, [0, 0]], [1, [268, 0], 1.0]]
+"hip.pos" = [[0, [0, 0]], [0.12, [4, 0], 1.0], [1, [4, 0]]]
+front_a = [[0, 0], [0.05, 26, -1.4], [0.1, -26, -1.4], [0.15, 26, -1.4], [0.2, -26, -1.4], [0.25, 26, -1.4], [0.3, -26, -1.4], [0.35, 26, -1.4], [0.4, -26, -1.4], [0.45, 26, -1.4], [0.5, -26, -1.4], [0.55, 26, -1.4], [0.6, -26, -1.4], [0.65, 26, -1.4], [0.7, -26, -1.4], [0.75, 26, -1.4], [0.8, -26, -1.4], [0.85, 26, -1.4], [0.9, -26, -1.4], [0.95, 26, -1.4], [1, 0, -1.4]]
+front_b = [[0, 0], [0.05, -26, -1.4], [0.1, 26, -1.4], [0.15, -26, -1.4], [0.2, 26, -1.4], [0.25, -26, -1.4], [0.3, 26, -1.4], [0.35, -26, -1.4], [0.4, 26, -1.4], [0.45, -26, -1.4], [0.5, 26, -1.4], [0.55, -26, -1.4], [0.6, 26, -1.4], [0.65, -26, -1.4], [0.7, 26, -1.4], [0.75, -26, -1.4], [0.8, 26, -1.4], [0.85, -26, -1.4], [0.9, 26, -1.4], [0.95, -26, -1.4], [1, 0, -1.4]]
+"tongue.scale" = [[0, [1, 0]], [0.93, [1, 0]], [1, [1, 1], 1.0]]
+
+[value.position]
+clip = "stretch"
+
+[state.hover]
+fade = 0.14
+length = 0.5
+"ears_l.scale" = [1, 1]
+"ears_r.scale" = [1, 1]
+"awake.scale" = [1, 1]
+"muzzle.pos" = [0, 7]
+"muzzle.scale" = [1.12, 0.94]
+"tail.scale" = [1, 1]
+tail = { sin = [[22, 1]] }
+"back_a.scale" = [1, 1]
+"back_b.scale" = [1, 1]
+"front_a.scale" = [1, 1]
+"front_b.scale" = [1, 1]
+
+[state.focus]
+fade = 0.14
+length = 0.5
+"ears_l.scale" = [1, 1]
+"ears_r.scale" = [1, 1]
+"awake.scale" = [1, 1]
+"muzzle.pos" = [0, 7]
+"muzzle.scale" = [1.12, 0.94]
+"tail.scale" = [1, 1]
+tail = { sin = [[22, 1]] }
+"back_a.scale" = [1, 1]
+"back_b.scale" = [1, 1]
+"front_a.scale" = [1, 1]
+"front_b.scale" = [1, 1]
+
+[state.press]
+fade = 0.14
+length = 0.5
+"ears_l.scale" = [1, 1]
+"ears_r.scale" = [1, 1]
+"awake.scale" = [1, 1]
+"muzzle.pos" = [0, 7]
+"muzzle.scale" = [1.12, 0.94]
+"tail.scale" = [1, 1]
+tail = { sin = [[22, 1]] }
+"back_a.scale" = [1, 1]
+"back_b.scale" = [1, 1]
+"front_a.scale" = [1, 1]
+"front_b.scale" = [1, 1]
+"head.scale" = [1.06, 1.06]
+[follow]
+"eyes.pos" = { most = [2, 1.5], delay = 0.08 }

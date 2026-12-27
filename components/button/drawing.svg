@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 72" width="120" height="72">
+<!-- Somebody behind a button. The page lays the button over the lower edge. No outlines. Every top-level <g id> is one part. -->
+<!-- All of its colours: -->
+<style>
+.skin { fill: #F04A1D } .white { fill: #FFFFFF } .eye { fill: #17181B } .arm { stroke: #F04A1D }
+</style>
+<g id="body"><path class="skin" d="M30 60 A30 30 0 0 1 90 60 V126 H30Z"/></g>
+<g id="arm"><path d="M34 84 L34 46" stroke-width="12" stroke-linecap="round" fill="none" class="arm"/></g>
+<g id="eyes"><circle cx="48" cy="56" r="9" class="white"/><circle cx="72" cy="56" r="9" class="white"/></g>
+<g id="pupils"><circle cx="48" cy="56" r="4.8" class="eye"/><circle cx="72" cy="56" r="4.8" class="eye"/></g>
+<g id="paw"><path class="skin" d="M16 72 V66 A7 7 0 0 1 30 66 V72Z"/></g>
+</svg>

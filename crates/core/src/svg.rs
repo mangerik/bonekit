@@ -194,6 +194,13 @@ pub struct Count {
     pub colours: usize,
 }
 
+/// What makes a small drawing look old.
+pub struct Finish {
+    pub gradient: bool,
+    /// A shape that is filled in one colour and has a line of another one round it.
+    pub outline: bool,
+}
+
 /// See `count` in lib.rs. A group counts with everything it refers to, such as a gradient.
 pub fn count(text: &str, groups: &[&str]) -> Option<(Count, Vec<Count>)> {
     let doc = parse(text).ok()?;
@@ -228,6 +235,28 @@ pub fn count(text: &str, groups: &[&str]) -> Option<(Count, Vec<Count>)> {
     };
     let groups = groups.iter().map(group).collect();
     Some((of(vec![doc.root_element()]), groups))
+}
+
+/// See `finish` in lib.rs.
+pub fn finish(text: &str) -> Option<Finish> {
+    let doc = parse(text).ok()?;
+    let drawing = Drawing::new(&doc, Source { name: "", text }, 1.0, &mut Log::default());
+    let mut drawn = doc.descendants();
+    let gradient = ["linearGradient", "radialGradient"];
+    let gradient = drawn
+        .clone()
+        .any(|el| gradient.contains(&el.tag_name().name()));
+    let outline = drawn.any(|el| {
+        let of = |name| el.ancestors().find_map(|a| drawing.property(a, name));
+        let [fill, stroke] = [
+            of("fill").unwrap_or("black"),
+            of("stroke").unwrap_or("none"),
+        ];
+        let width = of("stroke-width").and_then(|w| w.parse::<f64>().ok());
+        let seen = fill != "none" && stroke != "none" && width != Some(0.0);
+        SHAPES.contains(&el.tag_name().name()) && seen && fill != stroke
+    });
+    Some(Finish { gradient, outline })
 }
 
 /// See `drawings` in lib.rs.

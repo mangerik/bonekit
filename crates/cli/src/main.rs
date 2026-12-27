@@ -42,13 +42,15 @@ Turns a character folder (drawing.svg and character.toml) into one character fil
       --switch                             a drawn switch for a web page, still until something happens
       --loader                             a loader for a web page
       --from <name>                        a finished one for a web page, with the HTML that puts it there:
-                                           egg, cat, firefly, grin, caterpillar, sunny, coffee, laundry, pancake,
-                                           send, like, bell, trash, menu, owl, mole. bonekit guide take shows them
+                                           switch, night, checkbox, heart, star, slider, progress, loader, dots,
+                                           menu, search, send, bell, bin, copy, download, refresh, play, button.
+                                           bonekit guide take says what each one is
       --picture <file.png>                 with --mascot: begins as this picture, traced, with no clips yet
   bonekit guide [<topic>]                  how to make a character that is worth looking at, for agents and for people.
                                            Topics: drawing, data, movement, example, game, mascot, button, take, ui,
                                            picture
-  bonekit look examples -o <picture.png>   five finished characters, to see the finish that is expected
+  bonekit look examples -o <picture.png>   five finished characters and the finished things for a page, to see the finish
+                                           that is expected
   bonekit mcp [<project folder>]           connects an agent by the Model Context Protocol. bonekit mcp --help says how
   bonekit watch <folder>... [-o <place>]   builds, and builds again whenever a drawing or its data changes
   bonekit --version";

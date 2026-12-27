@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<!-- Progress. Two eyes watch the ring close. No outlines. Every top-level <g id> is one part. -->
+<!-- All of its colours: -->
+<style>
+.track { stroke: #858A94 } .fill { fill: #635BFF } .done { fill: #0B9D6C } .white { fill: #FFFFFF } .line { stroke: #FFFFFF } .eye { fill: #17181B }
+</style>
+<g id="track"><g opacity="0.28"><circle cx="60" cy="60" r="41" stroke-width="14" fill="none" class="track"/></g></g>
+<g id="s0"><path class="fill" d="M60 12 A48 48 0 0 1 68.99 12.85 L66.37 26.6 A34 34 0 0 0 60 26Z"/></g>
+<g id="s1"><path class="fill" d="M68.99 12.85 A48 48 0 0 1 77.67 15.37 L72.52 28.39 A34 34 0 0 0 66.37 26.6Z"/></g>
+<g id="s2"><path class="fill" d="M77.67 15.37 A48 48 0 0 1 92.86 25.01 L83.27 35.22 A34 34 0 0 0 72.52 28.39Z"/></g>
+<g id="s3"><path class="fill" d="M92.86 25.01 A48 48 0 0 1 107.91 56.99 L93.93 57.87 A34 34 0 0 0 83.27 35.22Z"/></g>
+<g id="s4"><path class="fill" d="M107.91 56.99 A48 48 0 0 1 66.02 107.62 L64.26 93.73 A34 34 0 0 0 93.93 57.87Z"/></g>
+<g id="s5"><path class="fill" d="M66.02 107.62 A48 48 0 0 1 12.09 63.01 L26.07 62.13 A34 34 0 0 0 64.26 93.73Z"/></g>
+<g id="s6"><path class="fill" d="M12.09 63.01 A48 48 0 0 1 60 12 L60 26 A34 34 0 0 0 26.07 62.13Z"/></g>
+<g id="cap"><circle cx="60" cy="19" r="7" class="fill"/></g>
+<g id="disc"><circle cx="60" cy="60" r="25" class="fill"/></g>
+<g id="arrow"><path d="M60 71 V50 M50 58.500 L60 49 L70 58.500" class="line" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="eyes"><circle cx="49.5" cy="60" r="9.2" class="white"/><circle cx="70.5" cy="60" r="9.2" class="white"/></g>
+<g id="pupils"><circle cx="49.5" cy="60" r="4.6" class="eye"/><circle cx="70.5" cy="60" r="4.6" class="eye"/></g>
+<g id="done"><circle cx="60" cy="60" r="48" class="done"/></g>
+<g id="short"><path d="M38 62 L53 77" stroke-width="13" stroke-linecap="round" fill="none" class="line"/></g>
+<g id="long"><path d="M53 77 L83 45" stroke-width="13" stroke-linecap="round" fill="none" class="line"/></g>
+</svg>

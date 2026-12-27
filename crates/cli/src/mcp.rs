@@ -675,7 +675,7 @@ fn tools() -> Value {
         ),
         tool(
             "look",
-            "Shows the character as a game draws it, as a picture and in words. Without clip: as drawn, and every clip and lasting state once. With clip: that one moment by moment, or up to four clips on one sheet, each in its row. The words also name the values and who gives their numbers, what [on] answers, the marks of the clips and what follows the pointer, and end with the hints of check. The folder \"examples\" shows the finish that is expected. With an .mp4 or .mov film of the project instead of the folder: moments of the film with their seconds, to imitate a movement.",
+            "Shows the character as a game draws it, as a picture and in words. Without clip: as drawn, and every clip and lasting state once. With clip: that one moment by moment, or up to four clips on one sheet, each in its row. The words also name the values and who gives their numbers, what [on] answers, the marks of the clips and what follows the pointer, and end with the hints of check. The folder \"examples\" shows the finish that is expected, of characters and of drawn things for a page. With an .mp4 or .mov film of the project instead of the folder: moments of the film with their seconds, to imitate a movement.",
             json!({
                 "folder": { "type": "string", "description": "Folder of the character, or the file of a film, as a path inside the project" },
                 "clip": { "type": "string", "description": "Name of a clip, such as attack, or up to four, such as walk,run,attack. A lasting state is state.on, value.fill shows a value at numbers from 0 to 1 side by side, and follow shows what follows the pointer, in up to eight directions" },

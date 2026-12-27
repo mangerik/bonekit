@@ -1,0 +1,67 @@
+# A checkbox: two eyes open, look at the pointer, and stretch into the tick.
+# Its colours are all in <style> at the top of drawing.svg. Points are [x, y] in drawing.svg, y down.
+
+[character]
+kind = "ui"
+box = [8, 8, 104, 104]
+pixels = 480
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+# An eye hangs on two bones: the second one pulls it into a line, and its ends stay round.
+[parts]
+ring = { at = [60, 60] }
+peek = { at = [60, 56], on = "face" }
+done = { at = [60, 60], on = "all" }
+left = { bones = ["l", "l_end"], tip = [42.6, 56], blend = 0.2 }
+right = { bones = ["r", "r_end"], tip = [78.6, 56], blend = 0.2 }
+pupil_l = { at = [42, 56], art = "pupil", on = "l_eye" }
+pupil_r = { at = [78, 56], art = "pupil", shift = [36, 0], on = "r_eye" }
+
+[bones]
+all = ["root", [60, 104]]
+face = ["root", [60, 60]]
+l_eye = ["all", [42, 56]]
+r_eye = ["all", [78, 56]]
+l = ["l_eye", [41.4, 56]]
+l_end = ["l", [42, 56]]
+r = ["r_eye", [77.4, 56]]
+r_end = ["r", [78, 56]]
+
+[idle]
+"done.scale" = [0, 0]
+"l.scale" = [0, 0]
+"r.scale" = [0, 0]
+"pupil_l.scale" = [0, 0]
+"pupil_r.scale" = [0, 0]
+"peek.scale" = [0, 0]
+
+[state.hover]
+fade = 0.12
+"peek.scale" = [1, 1]
+
+[state.on]
+length = 0.95
+loop = false
+fade = 0.16
+"ring.scale" = [0.8, 0.8]
+"done.scale" = [[0.0, [0, 0]], [0.14, [1, 1], 0.5], [0.95, [1, 1]]]
+"all.scale" = [[0.0, [0.94, 0.94]], [0.16, [1.06, 1.06], 0.5], [0.3, [1, 1], -1.8], [0.46, [1.05, 0.94], -1.8], [0.62, [0.95, 1.08], 0.5], [0.76, [1.02, 0.98], -1.8], [0.9, [1, 1], -1.8]]
+"l.scale" = [[0.0, [0, 0]], [0.06, [0, 0]], [0.18, [1.25, 1.25], 0.5], [0.28, [1.1, 1.1]], [0.36, [1.1, 1.1]], [0.4, [1.2, 0.2]], [0.46, [1.1, 1.1]], [0.56, [1, 1]], [0.95, [1, 1]]]
+"r.scale" = [[0.0, [0, 0]], [0.06, [0, 0]], [0.18, [1.25, 1.25], 0.5], [0.28, [1.1, 1.1]], [0.36, [1.1, 1.1]], [0.4, [1.2, 0.2]], [0.46, [1.1, 1.1]], [0.56, [1, 1]], [0.95, [1, 1]]]
+"pupil_l.scale" = [[0.0, [0, 0]], [0.06, [0, 0]], [0.18, [1.2, 1.2], 0.5], [0.36, [1.1, 1.1]], [0.4, [1.2, 0.001]], [0.46, [1.1, 1.1]], [0.5, [0, 0]], [0.95, [0, 0]]]
+"pupil_r.scale" = [[0.0, [0, 0]], [0.06, [0, 0]], [0.18, [1.2, 1.2], 0.5], [0.36, [1.1, 1.1]], [0.4, [1.2, 0.001]], [0.46, [1.1, 1.1]], [0.5, [0, 0]], [0.95, [0, 0]]]
+"l.pos" = [[0.0, [0, 0]], [0.48, [0, 0]], [0.6, [-6.82, 6.58], -1.8], [0.95, [-6.82, 6.58]]]
+"r.pos" = [[0.0, [0, 0]], [0.46, [0, 0]], [0.6, [-24.80, 25.45], -1.8], [0.95, [-24.80, 25.45]]]
+l = [[0.0, 0], [0.48, 0], [0.56, 45], [0.95, 45]]
+r = [[0.0, 0], [0.46, 0], [0.58, -48.2], [0.95, -48.2]]
+"l_end.pos" = [[0.0, [0, 0]], [0.5, [0, 0]], [0.6, [25.5, 0], 0.5], [0.95, [25.5, 0]]]
+"r_end.pos" = [[0.0, [0, 0]], [0.56, [0, 0]], [0.68, [57.1, 0], 0.5], [0.8, [49.5, 0], -1.8], [0.92, [51.0, 0], -1.8]]
+
+[state.press]
+fade = 0.06
+"ring.scale" = [0.92, 0.92]
+
+[follow]
+"pupil_l.pos" = { most = [4, 4], delay = 0.06 }
+"pupil_r.pos" = { most = [4, 4], delay = 0.06 }
+"face.pos" = { most = [7, 6], delay = 0.1 }

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<!-- A heart, on or off. Its two round halves are two who like each other. No outlines. Every top-level <g id> is one part. -->
+<!-- All of its colours: -->
+<style>
+.off { stroke: #E8356D } .heart { fill: #E8356D } .white { fill: #FFFFFF } .eye { fill: #17181B }
+</style>
+<g id="off"><path class="off" fill="none" stroke-width="11" stroke-linejoin="round" d="M60 97 L25.500 62.500 A22.600 22.600 0 0 1 57.500 30.500 L60 33 L62.500 30.500 A22.600 22.600 0 0 1 94.500 62.500Z"/></g>
+<g id="point"><path class="heart" d="M59.93 24.47 Q60 24.4 60.07 24.47 L99.53 63.93 Q99.6 64 99.53 64.07 L66.36 97.24 Q60 103.6 53.64 97.24 L20.47 64.07 Q20.4 64 20.47 63.93Z"/></g>
+<g id="ball"><circle cx="40.2" cy="44.2" r="28" class="heart"/></g>
+<g id="eyes"><circle cx="30.7" cy="44" r="9" class="white"/><circle cx="51.7" cy="44" r="9" class="white"/></g>
+<g id="pupils"><circle cx="30.7" cy="44" r="4.8" class="eye"/><circle cx="51.7" cy="44" r="4.8" class="eye"/></g>
+</svg>

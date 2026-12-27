@@ -5,15 +5,18 @@ use std::path::Path;
 
 pub const SKILL: &str = include_str!("../../../skills/bonekit/SKILL.md");
 const GUIDE: &str = include_str!("../../../docs/guide.md");
-/// Five finished characters, see tools/examples.sh.
+/// Five finished characters and the finished components, see tools/examples.sh.
 pub const EXAMPLES: &[u8] = include_bytes!("../../../skills/bonekit/examples.png");
 pub const ABOUT_EXAMPLES: &str = "\
-Five finished characters: Kirana, Gupala, Oren, Jalak and Naga, and Kirana again in her attack. They show the finish that
-is expected, not what to draw. By mangerik, CC BY 4.0.
+Above, five finished characters: Kirana, Gupala, Oren, Jalak and Naga, and Kirana again in her attack. That is the finish of
+a character for a game. By mangerik, CC BY 4.0.
+Below, ten finished things for a web page, at rest and under it in their answer. That is the finish of a drawn switch, loader or
+icon: flat, without outlines, ordinary at rest. They are under MIT OR Apache-2.0, and bonekit new --from takes one.
+They show what is expected, not what to draw.
 ";
 
 /// Each topic with the heading in docs/guide.md it begins with, and the one it ends before.
-const TOPICS: [(&str, &str, &str); 9] = [
+const TOPICS: [(&str, &str, &str); 10] = [
     (
         "drawing",
         "## Rules for drawing.svg",
@@ -36,12 +39,13 @@ const TOPICS: [(&str, &str, &str); 9] = [
     (
         "ui",
         "## A drawn switch, a loader, an icon",
-        "## After a picture",
+        "### Follow the pointer",
     ),
+    ("follow", "### Follow the pointer", "## After a picture"),
     ("picture", "## After a picture", "## The program"),
 ];
 
-pub const NO_SUCH_TOPIC: &str = "guide knows the topics drawing, data, movement, example, game, mascot, button, take, ui and picture";
+pub const NO_SUCH_TOPIC: &str = "guide knows the topics drawing, data, movement, example, game, mascot, button, take, ui, follow and picture";
 
 pub fn topics() -> impl Iterator<Item = &'static str> {
     TOPICS.iter().map(|t| t.0).chain(["example"])
@@ -170,7 +174,7 @@ mod tests {
             (
                 "take",
                 &[
-                    "bonekit new light --from egg",
+                    "bonekit new light --from switch",
                     "drawn.css",
                     "bonekit.wasm",
                     "aria-busy",
@@ -186,12 +190,17 @@ mod tests {
                     "### States that last",
                     "### Reactions in the file",
                     "double_click",
+                    "aria-checked",
+                ],
+            ),
+            (
+                "follow",
+                &[
                     "### Follow the pointer",
                     "[follow]",
                     "### Follow a number",
                     "[value.scroll]",
                     "type=\"range\"",
-                    "aria-checked",
                 ],
             ),
             (

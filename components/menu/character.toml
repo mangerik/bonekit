@@ -1,42 +1,45 @@
-# An icon for a menu: a burger, whose two halves of the bun make the X while the menu is open.
-# The page says so, `view.set('open', true)`. Its colours are all in <style> at the top of drawing.svg, and `ink` here.
-# Points are [x, y] in drawing.svg, y down.
+# An icon for a menu: the upper and the lower line are a mouth. It eats the one between, and its jaws are the X.
+# The page says when it is open: `view.set("open", true)`.
+# Its colours are all in <style> at the top of drawing.svg. Points are [x, y] in drawing.svg, y down.
 
 [character]
 kind = "ui"
-box = [0, 0, 120, 120]
-pixels = 240                 # how large it is shown at most, in pixels of the screen; more makes the file larger
-ink = "#3B2A4A"
+box = [8, 8, 104, 104]
+pixels = 400
 
 # From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
 [parts]
-low = { at = [60, 95] }
-meat = { at = [60, 67] }
-salad = { at = [60, 52] }
+middle = { bones = ["m", "m_end"], tip = [22.6, 60], blend = 0.2 }
 top = { at = [60, 31] }
+low = { at = [60, 89] }
 
-# It opens its mouth a little.
+# The second bone pulls a dot into the line, so its ends stay round.
+[bones]
+m = ["root", [21.4, 60]]
+m_end = ["m", [22, 60]]
+
+[idle]
+"m_end.pos" = [75.6, 0]
+
 [state.hover]
-"top.pos" = [0, -7]
-top = -7
-"salad.pos" = [0, -2]
-"low.pos" = [0, 3]
+"top.pos" = [0, -4]
+"low.pos" = [0, 4]
+top = -5
+low = 5
 
 [state.open]
-length = 0.5
+length = 0.75
 loop = false
-fade = 0.24
-"top.pos" = [[0.0, [0, 0]], [0.12, [0, -12], 0.5], [0.36, [0, 29], 1.2], [0.5, [0, 29]]]
-top = [[0.0, 0], [0.12, 0], [0.38, 52, 0.7], [0.5, 45, -1.8]]
-"top.scale" = [[0.0, [1, 1]], [0.36, [1.12, 0.62]], [0.5, [1.12, 0.62]]]
-"low.pos" = [[0.0, [0, 0]], [0.12, [0, 6], 0.5], [0.36, [0, -35], 1.2], [0.5, [0, -35]]]
-low = [[0.0, 0], [0.12, 0], [0.38, -52, 0.7], [0.5, -45, -1.8]]
-"low.scale" = [[0.0, [1, 1]], [0.36, [1.12, 0.94]], [0.5, [1.12, 0.94]]]
-"meat.scale" = [[0.0, [1, 1]], [0.2, [1, 1]], [0.34, [0.001, 0.001], 1.6], [0.5, [0.001, 0.001]]]
-"salad.scale" = [[0.0, [1, 1]], [0.18, [1, 1]], [0.32, [0.001, 0.001], 1.6], [0.5, [0.001, 0.001]]]
+fade = 0.2
+"m.pos" = [[0.0, [0, 0]], [0.18, [72, 0], 0.5], [0.24, [74, 0]], [0.38, [16, 0], 1.6], [0.75, [16, 0]]]
+"m.scale" = [[0.0, [1, 1]], [0.36, [1, 1]], [0.4, [0, 0]], [0.75, [0, 0]]]
+"m_end.pos" = [[0.0, [75.6, 0]], [0.16, [0, 0], 0.5], [0.75, [0, 0]]]
+top = [[0.0, 0], [0.18, -30, 0.5], [0.28, -32], [0.4, 4, 1.6], [0.46, 0], [0.62, 51, 0.5], [0.75, 45, -1.8]]
+low = [[0.0, 0], [0.18, 30, 0.5], [0.28, 32], [0.4, -4, 1.6], [0.46, 0], [0.62, -51, 0.5], [0.75, -45, -1.8]]
+"top.pos" = [[0.0, [0, 0]], [0.18, [-4, 7], 0.5], [0.28, [-4, 7]], [0.4, [0, 23], 1.6], [0.46, [0, 21]], [0.62, [0, 29], 0.5], [0.75, [0, 29]]]
+"low.pos" = [[0.0, [0, 0]], [0.18, [-4, -7], 0.5], [0.28, [-4, -7]], [0.4, [0, -23], 1.6], [0.46, [0, -21]], [0.62, [0, -29], 0.5], [0.75, [0, -29]]]
 
 [state.press]
-fade = 0.08
-"top.pos" = [0, 8]
-"salad.pos" = [0, 4]
-"low.scale" = [1.05, 0.9]
+fade = 0.06
+"top.pos" = [0, 6]
+"low.pos" = [0, -6]

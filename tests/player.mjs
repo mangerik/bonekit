@@ -113,8 +113,8 @@ async function components(path, flags) {
 	await call('Page.navigate', { url: server.address + path });
 	const there = await read(`new Promise((done) => { const look = () => (document.body?.dataset.ready === '' && [...document.querySelectorAll('.live bonekit-view')].every((v) => v.character) ? done(document.querySelectorAll('.live bonekit-view').length) : setTimeout(look, 50)); look(); setTimeout(done, 30000, 0); })`);
 	const lines = await read(`document.querySelectorAll('.line code:not(:empty)').length`);
-	expect(there === 16 && lines === 16, `the page ${path} shows all sixteen, each with its line`, [there, lines]);
-	const said = await read(`(() => { const egg = document.querySelector('#egg input'), menu = document.querySelector('#menu .drawn'); egg.click(); menu.click(); document.querySelector('[name=dark]').click(); return [egg.checked, menu.ariaExpanded, document.body.className, document.documentElement.scrollWidth <= innerWidth]; })()`);
+	expect(there === 19 && lines === 19, `the page ${path} shows all nineteen, each with its line`, [there, lines]);
+	const said = await read(`(() => { const knob = document.querySelector('#switch input'), menu = document.querySelector('#menu .drawn'); knob.click(); menu.click(); document.querySelector('[name=dark]').click(); return [knob.checked, menu.ariaExpanded, document.body.className, document.documentElement.scrollWidth <= innerWidth]; })()`);
 	expect(said.join() === 'true,true,dark,true', `the page ${path}: a switch switches, the menu opens and the ground gets dark`, said);
 	await close();
 }

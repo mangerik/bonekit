@@ -22,6 +22,8 @@ const STEP: f64 = 0.05;
 const SUNK: f32 = 0.16;
 /// How far a drawn thing may reach past its box while nothing plays, as a part of the longer side.
 const OVER: f32 = 0.03;
+/// More colours than this make a small drawing restless.
+const COLOURS: usize = 8;
 
 /// `drawing` is the text of drawing.svg. `c` is what the player reads of `built`.
 pub fn find(
@@ -123,6 +125,21 @@ pub fn find(
         });
     }
     let file = folder.join("drawing.svg");
+    if ui.is_some() {
+        let lined = out
+            .iter()
+            .any(|p| p.about.as_ref().is_some_and(|a| a.code == "outline"));
+        out.extend(looks_old(drawing, lined).map(|(code, text)| Problem {
+            file: file.display().to_string(),
+            line: None,
+            text,
+            about: Some(About {
+                code,
+                clip: None,
+                part: vec![],
+            }),
+        }));
+    }
     out.extend(
         taken(drawing, &c.file.head.name).map(|(line, text)| Problem {
             file: file.display().to_string(),
@@ -136,6 +153,26 @@ pub fn find(
         }),
     );
     out
+}
+
+/// What makes a thing for a page look old. `lined` says that its outlines were named already.
+fn looks_old(drawing: &str, lined: bool) -> impl Iterator<Item = (&'static str, String)> {
+    const FLAT: &str = "In a page a drawn thing looks modern as a few flat shapes";
+    let finish = bonekit_core::finish(drawing);
+    let colours = bonekit_core::count(drawing, &[]).map_or(0, |c| c.0.colours);
+    let of = |is: fn(&bonekit_core::Finish) -> bool| finish.as_ref().is_some_and(is);
+    let found = [
+        (of(|f| f.outline) && !lined).then(|| {
+            ("outline", format!("shapes with a line of another colour round them. {FLAT} without one: bonekit guide ui. If the outline is wanted, leave it"))
+        }),
+        of(|f| f.gradient).then(|| {
+            ("gradient", format!("it has gradients. {FLAT}, each in one colour: bonekit guide ui. If they are wanted, leave them"))
+        }),
+        (colours > COLOURS).then(|| {
+            ("many-colours", format!("{colours} colours. {FLAT} in two to five colours: bonekit guide ui. If they are wanted, leave them"))
+        }),
+    ];
+    found.into_iter().flatten()
 }
 
 /// The parts that hang on a bone, from back to front.
@@ -163,9 +200,16 @@ fn past_box(c: &Character, moved: &Moved, fitted: [f64; 4]) -> Option<String> {
     ];
     let over = sides.map(|(side, edge, low, axis)| {
         let points = c.skins.iter().zip(moved).flat_map(|(skin, points)| {
-            let solid = skin.mesh.solid.iter();
-            let points = points.iter().flatten().zip(solid);
-            points.filter(|(_, s)| **s > 0).map(|(p, _)| p[axis])
+            let mesh = &skin.mesh;
+            let drawn = mesh.triangles.as_chunks::<3>().0.iter();
+            let drawn = points.iter().flat_map(move |points| {
+                let drawn = drawn
+                    .clone()
+                    .filter(|t| has_area(t.map(|i| points[i as usize])));
+                let solid = drawn.flatten().filter(|i| mesh.solid[**i as usize] > 0);
+                solid.map(|i| points[*i as usize])
+            });
+            drawn.map(|p| p[axis])
         });
         let off = points.map(|p| if low { edge - p } else { p - edge });
         (side, off.fold(0.0, f32::max))
@@ -180,6 +224,12 @@ fn past_box(c: &Character, moved: &Moved, fitted: [f64; 4]) -> Option<String> {
             over.join(" and ")
         )
     })
+}
+
+/// What is not there yet has the scale 0, wherever that lies.
+fn has_area([a, b, c]: [[f32; 2]; 3]) -> bool {
+    let twice = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    twice.abs() > 1e-3
 }
 
 /// The lowest solid point of the body and the bone that carries it.

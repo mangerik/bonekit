@@ -1,14 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
-<!-- A sprout that is watered for as long as something loads. Every top-level <g id> is one part; character.toml stacks them. -->
-<defs>
-<linearGradient id="leaf_g" gradientUnits="userSpaceOnUse" x1="0" y1="52" x2="0" y2="106"><stop offset="0" stop-color="#9BD45A"/><stop offset="1" stop-color="#3F8F4F"/></linearGradient>
-<linearGradient id="pot_g" gradientUnits="userSpaceOnUse" x1="60" y1="0" x2="180" y2="0"><stop offset="0" stop-color="#F2A13C"/><stop offset="1" stop-color="#C9602B"/></linearGradient>
-<linearGradient id="drop_g" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="50"><stop offset="0" stop-color="#8FE0E6"/><stop offset="1" stop-color="#2C86B8"/></linearGradient>
-</defs>
-<g id="drop" data-line="4"><path id="drop_s" fill="url(#drop_g)" d="M156 10 C164 22 169 29 169 37 C169 45 163 50 156 50 C149 50 143 45 143 37 C143 29 148 22 156 10Z"/></g>
-<g id="stem" data-line="4"><path id="stem_s" fill="#4FA052" d="M115 162 C117 136 112 118 115 98 L125 98 C122 118 127 136 125 162Z"/></g>
-<g id="leaf_left" data-line="5"><path id="leaf_left_s" fill="url(#leaf_g)" d="M121 104 C114 74 88 58 52 62 C56 94 84 114 121 104Z"/><path fill="none" stroke="#2C6B45" stroke-width="4" stroke-linecap="round" d="M110 97 Q90 78 70 73"/></g>
-<g id="leaf_right" data-line="5"><path id="leaf_right_s" fill="url(#leaf_g)" d="M119 104 C122 70 150 48 194 52 C192 88 160 114 119 104Z"/><path fill="none" stroke="#2C6B45" stroke-width="4" stroke-linecap="round" d="M130 96 Q150 72 176 65"/></g>
-<g id="flower" data-line="5"><path id="flower_s" fill="#E4588F" d="M105.5 56 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0Z M132.1 75.3 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0Z M122 106.7 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0Z M89 106.7 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0Z M78.9 75.3 a14.5 14.5 0 1 0 29 0 a14.5 14.5 0 1 0 -29 0Z"/><circle cx="120" cy="84" r="20" fill="#4A1F3D"/><circle cx="120" cy="84" r="15.5" fill="#FFD166"/></g>
-<g id="pot" data-line="6"><path id="pot_s" fill="url(#pot_g)" d="M71 142 L169 142 C176 142 180 146 180 153 L180 159 C180 166 176 170 169 170 L166 170 L158 218 C156 226 150 230 142 230 L98 230 C90 230 84 226 82 218 L74 170 L71 170 C64 170 60 166 60 159 L60 153 C60 146 64 142 71 142Z"/><path fill="#7C2F3A" opacity=".45" d="M74 170 L166 170 L164 180 L76 180Z"/><path fill="none" stroke="#FFD58A" stroke-width="5" stroke-linecap="round" d="M72 153 L104 153"/></g>
+<!-- A sprout that is watered for as long as something loads. Few flat shapes, no outlines, no gradients. Every top-level <g id> is one part; character.toml stacks them. -->
+<!-- All of its colours: -->
+<style>
+.drop { fill: #635BFF } .stem { stroke: #0B9D6C } .leaf { fill: #0B9D6C } .petal { fill: #E8356D } .middle { fill: #FFFFFF } .pot { fill: #F04A1D }
+</style>
+<g id="drop"><path class="drop" d="M156 8 C164 20 172 28 172 37 C172 46 165 52 156 52 C147 52 140 46 140 37 C140 28 148 20 156 8Z"/></g>
+<g id="stem"><path fill="none" class="stem" stroke-width="14" stroke-linecap="round" d="M120 158 V104"/></g>
+<g id="leaf_left"><path class="leaf" d="M122 112 C120 76 94 54 46 58 C48 98 76 120 122 112Z"/></g>
+<g id="leaf_right"><path class="leaf" d="M118 112 C120 68 148 42 200 46 C198 92 168 122 118 112Z"/></g>
+<g id="flower"><path class="petal" d="M102 57 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0Z M127.7 75.7 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0Z M117.9 105.8 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0Z M86.1 105.8 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0Z M76.3 75.7 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0Z"/><circle cx="120" cy="84" r="17" class="middle"/></g>
+<g id="pot"><path class="pot" d="M70 142 H170 C177 142 182 147 182 154 V160 C182 167 177 172 170 172 H168 L160 218 C158 226 152 232 144 232 H96 C88 232 82 226 80 218 L72 172 H70 C63 172 58 167 58 160 V154 C58 147 63 142 70 142Z"/></g>
 </svg>

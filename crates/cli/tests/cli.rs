@@ -376,20 +376,75 @@ fn every_finished_component_can_be_taken() {
     let folders = folders.filter(|f| f.as_ref().unwrap().path().is_dir());
     assert_eq!(folders.count(), bonekit_core::FINISHED.len());
     let (ok, said) = bonekit(&["new", place.join("no").to_str().unwrap(), "--from", "dog"]);
-    assert!(!ok && said.contains("egg, cat, firefly"), "{said}");
+    assert!(!ok && said.contains("switch, night, checkbox"), "{said}");
+    // The ones that left say in one line which one does the same job.
+    for (old, now) in [("egg", "switch"), ("trash", "bin"), ("mole", "button")] {
+        let folder = place.join("old");
+        let (ok, said) = bonekit(&["new", folder.to_str().unwrap(), "--from", old]);
+        assert!(!ok && !folder.exists() && said.trim_end().lines().count() == 1);
+        let wanted = format!("\"{old}\" is gone. \"{now}\" does the same job");
+        assert!(said.contains(&wanted), "{said}");
+    }
+}
+
+/// Outlines, gradients and many colours are only pointed at, and only in what is drawn for a page.
+#[test]
+fn what_makes_a_drawn_thing_look_old_is_pointed_at() {
+    let guide = fs::read_to_string(source("").join("../docs/guide.md")).unwrap();
+    let knob = "<g id=\"knob\">";
+    let many: String = (0..9)
+        .map(|i| format!("<circle cx=\"64\" cy=\"64\" r=\"9\" fill=\"#{i}{i}4488\"/>"))
+        .collect();
+    let gradient = "<linearGradient id=\"g\"><stop stop-color=\"#112233\"/><stop offset=\"1\" stop-color=\"#445566\"/></linearGradient><g id=\"knob\"><circle cx=\"64\" cy=\"64\" r=\"9\" fill=\"url(#g)\"/>";
+    let cases = [
+        ("", knob.to_string()),
+        (
+            "outline",
+            format!(
+                "{knob}<circle cx=\"64\" cy=\"64\" r=\"9\" fill=\"#FFFFFF\" stroke=\"#17181B\" stroke-width=\"4\"/>"
+            ),
+        ),
+        (
+            "outline",
+            "<g id=\"knob\" data-line=\"6\"><circle id=\"k_s\" cx=\"64\" cy=\"64\" r=\"46\"/>"
+                .to_string(),
+        ),
+        ("gradient", gradient.to_string()),
+        ("many-colours", format!("{knob}{many}")),
+    ];
+    let found = |folder: &Path| {
+        let (code, report) = json(&["check", "--json", folder.to_str().unwrap()]);
+        assert_eq!(code, Some(0), "{report}");
+        let hints = report["hints"].as_array().unwrap().iter();
+        let codes = hints.map(|h| h["code"].as_str().unwrap().to_string());
+        codes.filter(|c| c != "copied-drawing").collect::<Vec<_>>()
+    };
+    for (i, (code, to)) in cases.iter().enumerate() {
+        let folder = changed(
+            &format!("old-look{i}"),
+            "_switch",
+            &[("drawing.svg", knob, to)],
+        );
+        let wanted: Vec<_> = Some(*code).filter(|c| !c.is_empty()).into_iter().collect();
+        assert_eq!(found(&folder), wanted);
+        assert!(guide.contains(&format!("| `{code}` |")) || code.is_empty());
+    }
+    // The mascot has all of that, and nobody minds.
+    let codes = found(&source("_mascot"));
+    assert!(codes.is_empty(), "{codes:?}");
 }
 
 /// Each part with a point of its own gets a bone, whatever the order of the file, and the others go along.
 #[test]
 fn a_part_that_turns_gets_its_bone() {
-    let parts = "asleep = { on = \"knob\" }\nawake = { on = \"asleep\" }\n";
+    let parts = "middle = { on = \"knob\" }\neyes = { on = \"middle\" }\n";
     let folder = changed(
         "pivots",
         "_switch",
         &[
             (
                 "character.toml",
-                "asleep = { on = \"knob\" }\nawake = { on = \"knob\" }\n",
+                "middle = { on = \"knob\" }\neyes = { on = \"knob\" }\n",
                 "",
             ),
             (
@@ -421,14 +476,14 @@ fn a_part_that_turns_gets_its_bone() {
             ("petals", Some("knob"))
         ]
     );
-    // `awake` hangs on `asleep`, which hangs on the knob.
+    // `eyes` hang on `middle`, which hangs on the knob.
     let skins = head["skins"].as_array().unwrap();
     let of = |part: &str| {
         let named = |s: &&serde_json::Value| s["parts"][0]["name"] == part;
         let skin = skins.iter().find(named);
         skin.unwrap_or_else(|| panic!("{part}: {head}"))["weights"][0]["bone"].clone()
     };
-    assert_eq!([of("asleep"), of("awake")], ["knob", "knob"]);
+    assert_eq!([of("middle"), of("eyes")], ["knob", "knob"]);
 }
 
 #[test]
@@ -1090,6 +1145,18 @@ fn a_box_that_leaves_a_part_of_the_drawing_out_is_a_hint() {
     );
     let guide = fs::read_to_string(source("").join("../docs/guide.md")).unwrap();
     assert!(guide.contains("| `past-box` |"));
+    // What is not there yet may wait anywhere.
+    for (i, (away, wanted)) in [("[0, 0]", false), ("[1, 1]", true)]
+        .into_iter()
+        .enumerate()
+    {
+        let waits = format!("[idle]\n\"knob.pos\" = [0, 300]\n\"knob.scale\" = {away}\n");
+        let changes = [("character.toml", "[idle]\n", &waits[..])];
+        let folder = changed(&format!("past-box{i}"), "_switch", &changes);
+        let (_, report) = json(&["check", "--json", folder.to_str().unwrap()]);
+        let hints = report["hints"].as_array().unwrap();
+        assert_eq!(hints.iter().any(|h| h["code"] == "past-box"), wanted);
+    }
 }
 
 #[test]

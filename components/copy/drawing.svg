@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<!-- An icon for copying. The sheet behind looks over at the one in front, as at school. No outlines. Every top-level <g id> is one part. -->
+<!-- All of its colours: -->
+<style>
+.back { fill: #858A94 } .front { fill: #635BFF } .white { fill: #FFFFFF } .eye { fill: #17181B } .line { stroke: #FFFFFF }
+</style>
+<g id="back"><rect x="14" y="14" width="66" height="66" rx="17" class="back"/></g>
+<g id="eyes"><circle cx="37" cy="28" r="8.5" class="white"/><circle cx="59" cy="28" r="8.5" class="white"/></g>
+<g id="pupils"><circle cx="37" cy="28" r="4.4" class="eye"/><circle cx="59" cy="28" r="4.4" class="eye"/></g>
+<g id="front"><rect x="40" y="40" width="66" height="66" rx="17" class="front"/></g>
+<g id="short"><path d="M57 74 L68 85" stroke-width="11" stroke-linecap="round" fill="none" class="line"/></g>
+<g id="long"><path d="M68 85 L89 61" stroke-width="11" stroke-linecap="round" fill="none" class="line"/></g>
+</svg>

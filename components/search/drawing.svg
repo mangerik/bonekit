@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<!-- An icon for searching. The glass is an eye. No outlines. Every top-level <g id> is one part. -->
+<!-- All of its colours: -->
+<style>
+.glass { stroke: #635BFF } .white { fill: #FFFFFF } .eye { fill: #17181B }
+</style>
+<g id="handle"><path d="M75 75 L99 99" stroke-width="17" stroke-linecap="round" fill="none" class="glass"/></g>
+<g id="white"><circle cx="52" cy="52" r="27" class="white"/></g>
+<g id="pupil"><circle cx="52" cy="52" r="14" class="eye"/></g>
+<g id="glass"><circle cx="52" cy="52" r="31" stroke-width="12" fill="none" class="glass"/></g>
+</svg>

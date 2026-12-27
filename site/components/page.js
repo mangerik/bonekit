@@ -4,14 +4,17 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 // What goes on in a page while something loads.
 const work = {
-	async coffee(host) {
-		const cup = host.querySelector('progress');
-		for (let n = 0; n <= 100; n += 4) { cup.value = n; await wait(90); }
+	async progress(host) {
+		const ring = host.querySelector('progress');
+		for (let n = 0; n <= 100; n += 4) { ring.value = n; await wait(90); }
 	},
-	laundry: (host) => host.querySelector('bonekit-view').play('done'),
-	pancake: (host) => host.querySelector('bonekit-view').play('done'),
-	async mole(host) { host.ariaBusy = 'true'; await wait(4000); host.ariaBusy = null; },
+	loader: done,
+	dots: done,
+	refresh: busy,
+	button: busy,
 };
+async function done(host) { const view = host.querySelector('bonekit-view'); view.set('done', true); await wait(2200); view.set('done', false); }
+async function busy(host) { host.ariaBusy = 'true'; await wait(4000); host.ariaBusy = null; }
 
 await Promise.all([...document.querySelectorAll('article')].map(async (card) => {
 	const name = card.id, { word, say, act } = card.dataset;
@@ -27,6 +30,7 @@ await Promise.all([...document.querySelectorAll('article')].map(async (card) => 
 	live.className = 'live';
 	live.append(document.adoptNode(made));
 	view.addEventListener('error', () => { if (made.localName === 'label') view.remove(); });
+	if (name === 'play') made.addEventListener('click', () => { made.ariaPressed = made.ariaPressed !== 'true'; });
 	if (name === 'menu') made.addEventListener('click', () => { const open = made.ariaExpanded !== 'true'; made.ariaExpanded = open; view.set('open', open); });
 	if (act) {
 		const button = document.createElement('button');
