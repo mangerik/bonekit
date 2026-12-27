@@ -225,6 +225,16 @@ const checks = {
 			await page.locator('#_egg input').click();
 			const seen = await page.evaluate((all) => all.map((one) => getComputedStyle(real(one)).opacity), [...switches, 'sunny', 'coffee', 'laundry']);
 			expect(seen.every((n) => n === '1') && await page.evaluate(() => real('egg').checked), `with ${what} the real control is seen and works`, seen);
+			// By its thumb, which is where the value is: Safari shows none without a size.
+			const b = await page.locator('#_sunny input').boundingBox();
+			await page.locator('#_sunny').screenshot({ path: join(pictures, `${name}-components-${what.replace(' ', '-')}.png`) });
+			await page.mouse.move(b.x + b.width * 0.41, b.y + b.height / 2);
+			await page.mouse.down();
+			await page.mouse.move(b.x + b.width * 0.8, b.y + b.height / 2, { steps: 4 });
+			await page.mouse.up();
+			const value = await page.evaluate(() => +real('sunny').value);
+			// Not quite 80, because half a thumb is left over at each end, and each browser has its own.
+			expect(Math.abs(value - 80) <= 10, `with ${what} the real slider is dragged`, value);
 			await close();
 		}
 	},

@@ -13,8 +13,8 @@
 .drawn:has(> bonekit-view:defined) > :is(input, progress) { width: 0; min-width: 100%; height: 100%; margin: 0; opacity: 0; appearance: none; z-index: 1; cursor: inherit; }
 /* The thumb is as wide as the drawn one, so a finger holds what it sees. The drawings go from left to right. */
 .drawn > [type="range"] { direction: ltr; touch-action: pan-y; }
-.drawn > [type="range"]::-webkit-slider-thumb { appearance: none; width: calc(var(--drawn-wide, 280px) * .1625); height: 100%; }
-.drawn > [type="range"]::-moz-range-thumb { width: calc(var(--drawn-wide, 280px) * .1625); height: 100%; border: 0; }
+.drawn:has(> bonekit-view:defined) > [type="range"]::-webkit-slider-thumb { appearance: none; width: calc(var(--drawn-wide, 280px) * .1625); height: 100%; }
+.drawn:has(> bonekit-view:defined) > [type="range"]::-moz-range-thumb { width: calc(var(--drawn-wide, 280px) * .1625); height: 100%; border: 0; }
 
 .drawn > :focus-visible ~ bonekit-view, button.drawn:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; border-radius: 12px; }
 .drawn:has(> :disabled), button.drawn:disabled { opacity: .5; filter: grayscale(.7); cursor: not-allowed; }
