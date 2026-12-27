@@ -17,7 +17,7 @@ cp tools/pack-editor.sh "$top/tools/"
 cp NOTICES.txt "$top/"
 cp -R editor/Cargo.toml editor/fonts editor/linux "$top/editor/"
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' editor/Cargo.toml | head -1)
-printf '#!/bin/sh\necho "bonekit-editor %s"\n' "$version" >"$top/editor/target/$T/release/bonekit-editor"
+printf '#!/bin/sh\n# bk_describe, as in the player\necho "bonekit-editor %s"\n' "$version" >"$top/editor/target/$T/release/bonekit-editor"
 printf '#!/bin/sh\n' | tee "$top/target/$T/release/bonekit" >"$top/target/ai/$T/release/bonekit-ai"
 chmod +x "$top/editor/target/$T/release/bonekit-editor" "$top/target/$T/release/bonekit" "$top/target/ai/$T/release/bonekit-ai"
 "$top/tools/pack-editor.sh" $T test >"$top/said" 2>&1 || bad "it is not packed: $(cat "$top/said")"

@@ -585,6 +585,7 @@ pub const KEYS: [(&str, &[(&str, &str)]); 5] = [
             ("Redo", "Ctrl+Shift+Z"),
             ("Copy what is in view for an agent", "Ctrl+Shift+C"),
             ("Watch, Joints, Pose", "1, 2, 3"),
+            ("The same, after Try for a web page", "2, 3, 4"),
             ("Zoom", "+, −"),
             ("All of it in view", "0"),
         ],

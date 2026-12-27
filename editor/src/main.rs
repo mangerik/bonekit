@@ -27,7 +27,7 @@ of its own. Folders or a file can be dropped on the window.
 At the right you can talk with an AI agent that is installed on this computer, such as Claude Code. It starts with your
 first message, works in the folder of the character, and what it changes can be taken back.
 
-  1, 2, 3                             Watch, Joints, Pose
+  1, 2, 3                             Watch, Joints, Pose. With a drawing for a web page 1 is Try, and 2, 3, 4 are these
   Space, arrow keys                   plays and stops, one frame on or back, another clip. In Joints they move the point
   Ctrl+S, Ctrl+Z, Ctrl+Shift+Z        saves, takes back, does again. On a Mac with Cmd in place of Ctrl, here and below
   Ctrl+Tab, Ctrl+1 to Ctrl+9, Ctrl+W  the next tab, one of the first nine, closes one

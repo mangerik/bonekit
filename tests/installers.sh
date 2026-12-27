@@ -15,7 +15,7 @@ bad() {
 mkdir -p "$top/repo/tools" "$top/repo/tests" "$top/repo/crates/web" "$top/bin" "$top/home/.cargo" "$top/elsewhere" "$top/with a space"
 cp tools/installers.sh tools/paths.sh tools/build-player.sh "$top/repo/tools/"
 cp tests/jobs.sh "$top/repo/tests/" && cp crates/web/bonekit.js "$top/repo/crates/web/" && cp Cargo.toml "$top/repo/"
-echo 'pub fn few(n: usize) { assert!(n > 9); }' | tee "$top/home/.cargo/lib.rs" >"$top/with a space/lib.rs"
+echo 'pub fn few(n: usize) { assert!(n > 9); }' | tee "$top/home/.cargo/lib.rs" "$top/elsewhere/lib.rs" >"$top/with a space/lib.rs"
 for folder in home/.cargo elsewhere; do echo 'fn main() { assert!(std::env::args().count() > 9); }' >"$top/$folder/main.rs"; done
 cat >"$top/bin/cargo" <<'END'
 #!/bin/sh

@@ -1,0 +1,270 @@
+//! UI components in the window: the shelf on the start screen, trying one with the mouse, and putting it into a page.
+
+mod kit;
+
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use bonekit_core::FINISHED;
+use eframe::egui::{Key, Pos2, Vec2, vec2};
+use egui_kittest::kittest::{NodeT, Queryable};
+use kit::Window;
+
+/// An empty folder for the characters of a person.
+fn home(test: &str) -> PathBuf {
+    let place = kit::own_folder(test).join("characters");
+    let _ = std::fs::remove_dir_all(&place);
+    std::fs::create_dir_all(&place).unwrap();
+    place
+}
+
+fn gone(home: PathBuf) {
+    std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
+}
+
+fn there(window: &Window, name: &str) -> bool {
+    window.harness.query_by_label(name).is_some()
+}
+
+fn on(window: &Window, name: &str) -> bool {
+    // The menu of the window is called "Open" too.
+    let yes = Some(eframe::egui::accesskit::Toggled::True);
+    let mut all = window.harness.query_all_by_label(name);
+    all.any(|node| node.accesskit_node().toggled() == yes)
+}
+
+fn middle(window: &Window, name: &str) -> Pos2 {
+    window.harness.get_by_label(name).rect().center()
+}
+
+/// Opens this one from the shelf, as a person does it.
+fn taken(name: &str, home: &std::path::Path) -> Window {
+    let mut window = Window::sized(Some(home.into()), vec2(1440.0, 900.0), 2.0);
+    window.press(&format!("Take {name}"));
+    window.settle();
+    window
+}
+
+const DRAWING: &str = "The drawing, to try it";
+
+#[test]
+fn all_of_them_are_in_view_without_scrolling() {
+    let home = home("shelf");
+    let sizes = [
+        ("components-start", vec2(1280.0, 800.0)),
+        ("components-start-small", bonekit_editor::LEAST),
+        ("components-start-large", vec2(1920.0, 1080.0)),
+    ];
+    for (picture, size) in sizes {
+        let mut window = Window::sized(Some(home.clone()), size, 2.0);
+        window.run(3);
+        for one in FINISHED {
+            let name = format!("Take {}", one.name);
+            let r = window.harness.get_by_label(&name).rect();
+            assert!(r.bottom() <= size.y && r.right() <= size.x, "{}", one.name);
+        }
+        window.picture(picture);
+        // Under the pointer it lives, and says what it is.
+        let at = middle(&window, "Take switch");
+        window.harness.hover_at(at);
+        window.run(60);
+        window.picture(&format!("{picture}-hover"));
+    }
+    gone(home);
+}
+
+#[test]
+fn one_from_the_shelf_becomes_a_folder_and_can_be_tried() {
+    let home = home("take");
+    let mut window = taken("switch", &home);
+    let folder = home.canonicalize().unwrap().join("switch");
+    assert_eq!(window.harness.state().document().unwrap().path, folder);
+    assert!(folder.join("use.html").is_file());
+    window.picture("components-try-switch");
+    let drawing = middle(&window, DRAWING);
+    window.harness.hover_at(drawing);
+    window.run(30);
+    assert!(on(&window, "Hover") && !on(&window, "On") && !on(&window, "Press"));
+    window.harness.drag_at(drawing);
+    window.run(3);
+    assert!(on(&window, "Press"));
+    window.harness.drop_at(drawing);
+    window.run(60);
+    assert!(on(&window, "On") && !on(&window, "Press"));
+    window.picture("components-try-switch-on");
+    // The bar does the same, and holds what a mouse cannot.
+    window.press("On");
+    assert!(!on(&window, "On"));
+    window.press("Dark");
+    window.press("Hover");
+    window.harness.hover_at(Pos2::new(5.0, 300.0));
+    window.run(30);
+    assert!(on(&window, "Hover"), "it is held on");
+    window.picture("components-try-switch-dark");
+    let line = window.for_agent();
+    assert!(line.starts_with("switch, tried with the mouse"), "{line}");
+    assert!(line.contains("[state.hover] on"), "{line}");
+    // What it does not have is not shown.
+    for name in ["Busy", "Click", "Focus", "Long press", "Position"] {
+        assert!(!there(&window, name), "{name}");
+    }
+    // The other ways to look at it are still there, and a clip of the list leads to them.
+    window.key(Key::Num2);
+    assert!(there(&window, "Shown on the stage"));
+    window.key(Key::Num1);
+    assert!(there(&window, DRAWING));
+    drop(window);
+    // Untouched it is the same one again, and one that was changed is never written over.
+    let window = taken("switch", &home);
+    assert_eq!(window.harness.state().document().unwrap().name, "switch");
+    drop(window);
+    std::fs::write(folder.join("drawing.svg"), "mine").unwrap();
+    let window = taken("switch", &home);
+    assert_eq!(window.harness.state().document().unwrap().name, "switch2");
+    drop(window);
+    gone(home);
+}
+
+#[test]
+fn a_slider_is_pulled_and_a_menu_opens() {
+    let home = home("pull");
+    let mut window = taken("slider", &home);
+    let r = window.harness.get_by_label(DRAWING).rect();
+    let value = |w: &Window| {
+        let node = w.harness.get_by_label("Position");
+        node.accesskit_node().numeric_value().unwrap()
+    };
+    assert!((value(&window) - 0.4).abs() < 1e-6);
+    window.pull(r.center(), vec2(0.5 * r.width(), 0.0));
+    window.run(20);
+    assert_eq!(value(&window), 1.0);
+    window.picture("components-try-slider");
+    window.release(r.center());
+    // And with the bar.
+    let line = window.harness.get_by_label("Position").rect();
+    window.pull(line.center(), vec2(-line.width(), 0.0));
+    window.release(line.left_center());
+    assert_eq!(value(&window), 0.0);
+    drop(window);
+
+    let mut window = taken("menu", &home);
+    let at = middle(&window, DRAWING);
+    for open in [true, false] {
+        window.harness.hover_at(at);
+        window.harness.drag_at(at);
+        window.run(2);
+        window.harness.drop_at(at);
+        window.run(40);
+        assert_eq!(on(&window, "Open"), open);
+    }
+    drop(window);
+
+    // What a file answers has a button of its own.
+    let mut window = taken("button", &home);
+    for name in ["Click", "Comes into view", "Busy", "Focus"] {
+        assert!(there(&window, name), "{name}");
+    }
+    window.press("Click");
+    window.run(12);
+    window.picture("components-try-button");
+    drop(window);
+    let mut window = Window::sized(Some(home.join("button")), bonekit_editor::LEAST, 2.0);
+    window.run(20);
+    window.picture("components-try-small");
+    drop(window);
+    gone(home);
+}
+
+/// With the player inside the program all of it is written and opened, and without it that is said.
+#[test]
+fn one_button_puts_it_into_a_page() {
+    let home = home("page");
+    let mut window = taken("switch", &home);
+    let opened = Rc::new(RefCell::new(vec![]));
+    let list = opened.clone();
+    let browse = move |address: &str| list.borrow_mut().push(address.to_string());
+    window.harness.state_mut().browse = Box::new(browse);
+    window.press("Put it in a web page");
+    window.run(3);
+    let folder = home.canonicalize().unwrap().join("switch/web");
+    if !cfg!(bonekit_player) {
+        assert!(!folder.exists() && opened.borrow().is_empty());
+        window
+            .harness
+            .get_by_label_contains("built without the player");
+        return gone(home);
+    }
+    window.picture("components-page");
+    let mut names: Vec<_> = std::fs::read_dir(&folder)
+        .unwrap()
+        .map(|f| f.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    let all = [
+        "NOTICES.txt",
+        "bonekit.js",
+        "bonekit.wasm",
+        "drawn.css",
+        "index.html",
+        "switch.bonekit",
+    ];
+    assert_eq!(names, all);
+    let bytes = std::fs::read(folder.join("switch.bonekit")).unwrap();
+    let same = bonekit_core::compile_folder(&home.join("switch"));
+    assert!(bytes == same.ok().unwrap().bytes);
+    let page = std::fs::read_to_string(folder.join("index.html")).unwrap();
+    let line = FINISHED[0].html("switch");
+    assert!(page.contains(line.trim()));
+    assert!(opened.borrow()[0].starts_with("http://127.0.0.1:"));
+    window.harness.get_by_label("Copy the lines").click();
+    window.run(1);
+    let mut copied = window.copied();
+    if copied.is_none() {
+        window.run(1);
+        copied = window.copied();
+    }
+    let copied = copied.expect("the lines are on the clipboard");
+    assert!(copied.contains(line.trim()) && copied.contains("bonekit.js"));
+    window.run(2);
+    window.press("Show the folder");
+    assert_eq!(opened.borrow()[1], folder.display().to_string());
+    window.press("Close");
+    // The page of the person stays, and the address too.
+    std::fs::write(folder.join("index.html"), "mine").unwrap();
+    window.press("Put it in a web page");
+    let page = std::fs::read_to_string(folder.join("index.html")).unwrap();
+    assert_eq!(page, "mine");
+    assert_eq!(opened.borrow()[2], opened.borrow()[0]);
+    window.harness.get_by_label_contains("stayed as it was");
+    drop(window);
+    gone(home);
+}
+
+#[test]
+fn says_where_no_folder_can_be_made() {
+    let home = home("refused");
+    let mut window = Window::open(Some(home.clone()));
+    std::fs::remove_dir_all(&home).unwrap();
+    std::fs::write(&home, "a file").unwrap();
+    window.press("Take bell");
+    window.run(3);
+    assert!(window.harness.state().document().is_none());
+    window.harness.get_by_label_contains("cannot be made");
+    drop(window);
+    gone(home);
+}
+
+/// Every component on the stage, to look at.
+#[test]
+fn paints_each_of_them_on_the_stage() {
+    let home = home("each");
+    for name in ["night", "search", "progress", "loader", "button"] {
+        let mut window = taken(name, &home);
+        let at: Vec2 = middle(&window, DRAWING).to_vec2();
+        window.harness.hover_at(at.to_pos2());
+        window.run(25);
+        window.picture(&format!("components-try-{name}"));
+    }
+    gone(home);
+}

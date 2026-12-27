@@ -30,10 +30,16 @@ mac() {
 	tools/pack-program.sh "$1" "$2"
 }
 
+# What the editor puts into a web page. It is the same one for every system.
+player() {
+	[ -n "$BONEKIT_PLAYER" ] || tools/build-player.sh
+	export BONEKIT_PLAYER="$PWD/target/player"
+}
+
 # docker <name of the system> <target of the editor> <target of the program alone>
 docked() {
 	docker image inspect bonekit-installers >/dev/null 2>&1 || docker build -t bonekit-installers - <tools/installers.Dockerfile
-	docker run --rm --init --cpus "$jobs" -e CARGO_BUILD_JOBS="$jobs" -e http_proxy -e https_proxy -v "$PWD:/bonekit" -v bonekit-installers:/root/.cargo/registry -w /bonekit \
+	docker run --rm --init --cpus "$jobs" -e CARGO_BUILD_JOBS="$jobs" -e BONEKIT_PLAYER=/bonekit/target/player -e http_proxy -e https_proxy -v "$PWD:/bonekit" -v bonekit-installers:/root/.cargo/registry -w /bonekit \
 		bonekit-installers sh -ec '
 			cargo build --release --locked -p bonekit-cli --target "$3"
 			[ "$2" = "$3" ] || cargo build --release --locked -p bonekit-cli --target "$2"
@@ -45,7 +51,9 @@ docked() {
 
 [ $# -gt 0 ] || set -- macos-arm64 macos-intel windows-x64 linux-x64 addon web-player
 mkdir -p dist
+unset BONEKIT_PLAYER
 for system; do
+	case "$system" in macos-* | windows-* | linux-*) player ;; esac
 	case "$system" in
 	macos-arm64) mac aarch64-apple-darwin "$system" ;;
 	macos-intel) mac x86_64-apple-darwin "$system" ;;

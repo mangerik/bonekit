@@ -19,7 +19,7 @@ use toml::de::DeTable;
 
 pub use clips::is_reserved;
 pub use new::{
-    Begin, FINISHED, Finished, LOADER, MASCOT, PICTURE, SWITCH, TEMPLATE, make_folder,
+    Begin, DRAWN, FINISHED, Finished, LOADER, MASCOT, PICTURE, SWITCH, TEMPLATE, make_folder,
     make_from_picture,
 };
 pub use problem::{About, Problem};

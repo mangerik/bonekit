@@ -55,7 +55,8 @@ pub struct Finished {
     pub name: &'static str,
     /// What it is, in a few words.
     pub what: &'static str,
-    files: [(&'static str, &'static str); 2],
+    /// Its drawing.svg and its character.toml.
+    pub files: [(&'static str, &'static str); 2],
     /// The HTML that puts it into a page.
     line: &'static str,
 }
@@ -114,7 +115,7 @@ const GONE: [(&str, &str); 13] = [
 ];
 
 /// The style sheet that all of them share.
-const DRAWN: &str = include_str!("../../../components/drawn.css");
+pub const DRAWN: &str = include_str!("../../../components/drawn.css");
 
 impl Finished {
     /// The one with this name, or what there is.

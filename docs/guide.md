@@ -107,6 +107,8 @@ In a web page a mascot can answer hover, press, focus and click without a script
 
 The sixteen of v0.1.0-alpha.8, among them `egg` and `owl`, are gone. `--from egg` says which one does the same job. What you took from them stays yours and goes on working.
 
+**In the [editor](#ui-components-in-the-editor)** all of them stand on the start screen: press one, try it, and one button puts it into a web page that works. **In a terminal** it is this:
+
 ```sh
 bonekit new light --from switch  # a folder of your own, with the drawing, the line and the style sheet
 bonekit build light -o site      # makes site/light.bonekit
@@ -484,7 +486,7 @@ With reduced motion a slider and a progress bar go on showing their number, at o
 
 **What it cannot do yet**
 
-- It is for web pages. Godot plays it too, but its own buttons do not know it: your script says `set("hover", true)` and `react(&"click")`. The editor opens and saves a file with states and shows its clips, on a stage that still has a ground; it cannot try the states, the reactions and the following yet.
+- It is for web pages. Godot plays it too, but its own buttons do not know it: your script says `set("hover", true)` and `react(&"click")`. In the [editor](#ui-components-in-the-editor) the states, the reactions and the following are tried with the mouse; the states themselves are written in `character.toml`.
 
 ## After a picture
 
@@ -747,6 +749,7 @@ The one that was opened last comes first. A character walks while the pointer is
 
 | Mouse and keys | |
 |---|---|
+| `1`, `2`, `3` | Watch, Joints, Pose. With a drawing for a web page *Try* comes first |
 | Space | Plays and pauses |
 | Left and right arrow | One frame back or on |
 | Up and down arrow | The clip before or after |
@@ -756,6 +759,29 @@ The one that was opened last comes first. A character walks while the pointer is
 | Dragging the line above the timeline | More room for the movement or for the character |
 
 The editor looks at the files all the time. Save the drawing or `character.toml` in another program and the stage shows it a moment later; nothing has to be started again. Mistakes are counted at the top, with a red dot, and shown with their lines on the stage. The last good result stays in view.
+
+### UI components in the editor
+
+![The nineteen components on the start screen](media/editor-components.webp)
+
+The start screen shows the [nineteen finished components](#finished-ones-to-take), from a switch to a button with somebody behind it. Under the pointer each does what it does in a page. Press one: the editor makes a folder of your own from it, beside your characters, and opens it. If you have no folder yet, that is `Bonekit` in your home folder; the place stands beside the title while the pointer is on a component. You change your copy, never ours, and the next one of the same kind gets a folder of its own as soon as you have changed the first.
+
+![A switch that is being tried](media/editor-try.webp)
+
+**Try** is the first mode of everything with `kind = "ui"`, also of what you or your agent have drawn. The drawing answers your mouse as it does in a page: it hovers, is pressed, switches on and off, looks at the pointer, and a slider is pulled. The bar above it names what this drawing has, and nothing else:
+
+- its states, such as *Hover*, *On* or *Busy*. Press one to hold it, and again to let it go,
+- what its file answers, such as *Click* or *Comes into view*,
+- its values, such as how far a download is, to pull,
+- *Light* and *Dark*, the ground of the page behind it.
+
+A drawing that waits behind a button of the page, as `button` does, is shown with a button in front. Colours are changed at the top of `drawing.svg`, by you or by your agent, and the stage shows it at once.
+
+**Put it in a web page** writes the folder `web` into the folder of the character and opens it in your browser. In it is everything that a page needs: the `.bonekit` file, `bonekit.js` and `bonekit.wasm`, `drawn.css`, the licences, and an `index.html` with the real control in it. Nothing else has to be fetched. The window shows the lines for a page of your own, with a button that copies them. After a change press it again: the drawing and the player are written anew, while an `index.html` and a `drawn.css` that are there stay as you left them. For your site, upload what is in `web`.
+
+The browser gets the page from the editor itself, at an address that begins with `http://127.0.0.1:`. Only this computer reaches it, it hands out only the files in `web`, and it ends with the editor. A double click on `index.html` shows no drawing, because browsers let no page load such files from the disk.
+
+The same button puts a [mascot](#a-mascot) into a page, with a button for each of its clips.
 
 ### The editor on Linux
 

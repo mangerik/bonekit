@@ -112,6 +112,42 @@ fn can_be_skipped_at_every_step() {
     }
 }
 
+/// Somebody new has the program alone, no folder and no agent. Whoever skips the welcome lands on the UI components, and
+/// takes one without choosing a folder first.
+#[test]
+fn skipped_it_leads_to_the_components_and_one_is_taken_without_a_folder() {
+    let _alone = never_started("full");
+    let _ = std::fs::remove_file(settings().join("folders.txt"));
+    let home = home("components");
+    let size = vec2(1280.0, 800.0);
+    let mut window = Window::started(None, size, 2.0);
+    assert_eq!(step(&window), Some(1));
+    // In place of the folder Bonekit of the person, which is not there yet either.
+    window.harness.state_mut().set_home(home.clone());
+    window.press("Skip for now");
+    window.settle();
+    assert!(step(&window).is_none() && !home.exists());
+    for one in bonekit_core::FINISHED {
+        let name = format!("Take {}", one.name);
+        let r = window.harness.get_by_label(&name).rect();
+        assert!(r.bottom() <= size.y && r.right() <= size.x, "{name}");
+    }
+    window.picture("components-first-start");
+    let heart = window.harness.get_by_label("Take heart").rect().center();
+    window.harness.hover_at(heart);
+    window.run(60);
+    window.harness.get_by_label_contains("yours goes into");
+    window.picture("components-first-start-hover");
+    window.press("Take heart");
+    window.settle();
+    let folder = home.canonicalize().unwrap().join("heart");
+    assert_eq!(window.harness.state().document().unwrap().path, folder);
+    assert!(there(&window, "The drawing, to try it"));
+    window.picture("components-first-start-taken");
+    drop(window);
+    remove(&home);
+}
+
 #[test]
 fn goes_on_and_back_with_the_keys_and_opens_a_copy_of_an_example() {
     let _alone = never_started("less");

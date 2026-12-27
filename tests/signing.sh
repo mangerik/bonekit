@@ -19,6 +19,8 @@ cp editor/Cargo.toml "$top/editor/"
 cp -r editor/fonts "$top/editor/"
 touch "$top/editor/icon/icon.png" "$top/editor/target/$T/release/bonekit-editor" "$top/target/ai/$T/release/bonekit-ai"
 echo program >"$top/target/$T/release/bonekit"
+# A name from the player for web pages, without which no editor is packed.
+echo bk_describe >"$top/editor/target/$T/release/bonekit-editor"
 cat >"$top/bin/any" <<'END'
 #!/bin/sh
 line="$(basename "$0") $*"

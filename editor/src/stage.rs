@@ -98,6 +98,8 @@ pub struct Stage {
     pub bones: [bool; 2],
     pub backdrop: Backdrop,
     pub shows: Shows,
+    /// What is tried stands on a dark page.
+    pub dark: bool,
     /// The list of what is shown is open.
     list: bool,
 }
@@ -137,13 +139,14 @@ impl Default for Stage {
                 agent: true,
                 moves: true,
             },
+            dark: false,
             list: false,
         }
     }
 }
 
 /// From the drawing to the window.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Place {
     pub foot: Pos2,
     /// Negative x while it faces left.
@@ -174,7 +177,7 @@ impl Place {
     }
 
     /// A box that is counted from the point under the character.
-    fn frame(&self, [x, y, wide, high]: [f64; 4]) -> Rect {
+    pub fn frame(&self, [x, y, wide, high]: [f64; 4]) -> Rect {
         let corner = self.posed(kurbo::Vec2::new(x, y));
         Rect::from_two_pos(corner, self.posed(kurbo::Vec2::new(x + wide, y + high)))
     }
@@ -239,7 +242,7 @@ impl Stage {
     }
 
     /// The plain sheet, which is moved and made larger with the character.
-    fn sheet(&self, r: Rect) -> Rect {
+    pub fn sheet(&self, r: Rect) -> Rect {
         let size = board(r).size() * self.zoom;
         let foot = self.home(r) + self.moved;
         Rect::from_min_size(foot - vec2(size.x / 2.0, size.y * LOW), size)
@@ -250,6 +253,7 @@ impl Stage {
         self.bones = other.bones;
         self.backdrop = other.backdrop;
         self.shows = other.shows;
+        self.dark = other.dark;
     }
 
     /// Out of view. Its pictures are as large as the stage, and are painted again in the next frame that needs them.
@@ -289,8 +293,8 @@ impl Stage {
         response
     }
 
-    /// What is behind the character. `name` and `about` stand above it.
-    pub fn back(&self, ui: &Ui, r: Rect, name: &str, about: &str) {
+    /// What is behind the character, on a sheet of this colour. `name` and `about` stand above it.
+    pub fn back(&self, ui: &Ui, r: Rect, name: &str, about: &str, color: Color32) {
         let p = ui.painter().with_clip_rect(r);
         let corner = match self.backdrop {
             Backdrop::Plain => {
@@ -305,7 +309,7 @@ impl Stage {
                 };
                 p.add(shade.as_shape(sheet, 4.0));
                 let edge = Stroke::new(1.0, Color32::from_black_alpha(153));
-                p.rect(sheet, 4.0, SHEET, edge, StrokeKind::Outside);
+                p.rect(sheet, 4.0, color, edge, StrokeKind::Outside);
                 sheet.left_top() - vec2(0.0, 15.5)
             }
             Backdrop::Sky => {

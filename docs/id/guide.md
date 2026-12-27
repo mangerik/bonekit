@@ -107,6 +107,8 @@ Di halaman web, maskot bisa menjawab hover, tekan, fokus, dan klik tanpa skrip, 
 
 Enam belas benda dari v0.1.0-alpha.8, di antaranya `egg` dan `owl`, sudah tidak ada. `--from egg` mengatakan mana yang mengerjakan tugas yang sama. Yang sudah Anda ambil tetap milik Anda dan tetap bekerja.
 
+**Di [editor](#komponen-ui-di-editor)** semuanya ada di layar awal: tekan satu, coba, lalu satu tombol memasangnya di halaman web yang langsung bekerja. **Di terminal** begini caranya:
+
 ```sh
 bonekit new light --from switch  # folder Anda sendiri, berisi gambar, barisnya, dan lembar gayanya
 bonekit build light -o site      # membuat site/light.bonekit
@@ -484,7 +486,7 @@ Saat gerak dikurangi, penggeser dan penanda kemajuan tetap menampilkan angkanya,
 
 **Yang belum bisa**
 
-- Ia untuk halaman web. Godot juga memainkannya, tetapi tombol milik Godot tidak mengenalnya: skrip Anda yang mengatakan `set("hover", true)` dan `react(&"click")`. Editor membuka dan menyimpan file dengan keadaan dan menampilkan klipnya, di panggung yang masih punya tanah; keadaan, reaksi, dan gerak mengikutinya belum bisa dicoba di sana.
+- Ia untuk halaman web. Godot juga memainkannya, tetapi tombol milik Godot tidak mengenalnya: skrip Anda yang mengatakan `set("hover", true)` dan `react(&"click")`. Di [editor](#komponen-ui-di-editor), keadaan, reaksi, dan gerak mengikutinya dicoba dengan mouse; keadaannya sendiri ditulis di `character.toml`.
 
 ## Mengikuti gambar
 
@@ -759,6 +761,7 @@ Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atas
 
 | Mouse dan tombol | |
 |---|---|
+| `1`, `2`, `3` | Watch, Joints, Pose. Pada gambar untuk halaman web, *Try* ada di depannya |
 | Spasi | Memutar dan menjeda |
 | Panah kiri dan kanan | Mundur atau maju satu frame |
 | Panah atas dan bawah | Klip sebelum atau sesudahnya |
@@ -768,6 +771,29 @@ Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atas
 | Menyeret garis di atas garis waktu | Memberi ruang lebih untuk gerakan atau untuk karakter |
 
 Editor terus mengamati filenya. Simpan gambar atau `character.toml` di program lain, dan panggungnya berubah sesaat kemudian; tidak ada yang perlu dibuka ulang. Jumlah kesalahannya ada di atas, dengan titik merah, dan masing-masing ditampilkan beserta barisnya di panggung. Hasil terakhir yang benar tetap terlihat.
+
+### Komponen UI di editor
+
+![Sembilan belas komponen di layar awal](../media/editor-components.webp)
+
+Layar awal menampilkan [sembilan belas komponen yang sudah jadi](#yang-sudah-jadi-tinggal-ambil), dari sakelar sampai tombol dengan seseorang di belakangnya. Di bawah penunjuk, masing-masing melakukan apa yang dilakukannya di halaman. Tekan satu: editor membuat folder Anda sendiri darinya, di samping karakter Anda, lalu membukanya. Bila Anda belum punya folder, tempatnya `Bonekit` di folder rumah Anda; tempat itu tertulis di samping judul selama penunjuk ada di atas sebuah komponen. Yang Anda ubah adalah salinan Anda, bukan milik kami, dan begitu yang pertama sudah Anda ubah, yang berikutnya dari jenis yang sama mendapat foldernya sendiri.
+
+![Sakelar yang sedang dicoba](../media/editor-try.webp)
+
+**Try** adalah mode pertama untuk semua yang memakai `kind = "ui"`, juga untuk yang Anda atau agent Anda gambar. Gambarnya menjawab mouse Anda seperti di halaman: disentuh penunjuk, ditekan, menyala dan mati, memandang penunjuk, dan slider bisa digeser. Bilah di atasnya menyebut apa yang dimiliki gambar ini, dan tidak lebih:
+
+- keadaannya, seperti *Hover*, *On*, atau *Busy*. Tekan untuk menahannya, tekan lagi untuk melepasnya,
+- apa yang dijawab filenya, seperti *Click* atau *Comes into view*,
+- nilainya, misalnya sudah sejauh mana sebuah unduhan, untuk digeser,
+- *Light* dan *Dark*, latar halaman di belakangnya.
+
+Gambar yang menunggu di balik tombol milik halaman, seperti `button`, ditampilkan dengan sebuah tombol di depannya. Warna diganti di bagian atas `drawing.svg`, oleh Anda atau agent Anda, dan panggung langsung menampilkannya.
+
+**Put it in a web page** menulis folder `web` di dalam folder karakternya dan membukanya di browser Anda. Isinya semua yang dibutuhkan sebuah halaman: file `.bonekit`, `bonekit.js` dan `bonekit.wasm`, `drawn.css`, lisensinya, dan `index.html` dengan kontrol yang sungguhan. Tidak ada lagi yang harus diunduh. Jendelanya menampilkan baris-baris untuk halaman Anda sendiri, dengan tombol untuk menyalinnya. Sesudah mengubah sesuatu, tekan lagi: gambar dan pemutarnya ditulis ulang, sedangkan `index.html` dan `drawn.css` yang sudah ada tetap seperti yang Anda tinggalkan. Untuk situs Anda, unggah isi `web`.
+
+Browser menerima halaman itu dari editor sendiri, di alamat yang diawali `http://127.0.0.1:`. Hanya komputer ini yang bisa membukanya, hanya file di `web` yang diberikan, dan ia berhenti bersama editor. Klik ganda pada `index.html` tidak menampilkan gambarnya, karena browser tidak mengizinkan halaman memuat file seperti itu dari disk.
+
+Tombol yang sama memasang [maskot](#maskot) di sebuah halaman, dengan satu tombol untuk setiap klipnya.
 
 ### Editor di Linux
 

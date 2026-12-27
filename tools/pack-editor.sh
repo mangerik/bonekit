@@ -1,7 +1,8 @@
 #!/bin/sh
 # Packs the editor for one system into dist/, as the file that a person fetches: a disk image for macOS, an installer for
 # Windows, a package and an archive for Linux. tools/installers.sh makes all of them on one Mac. After it was built with:
-#   cargo build --release --locked --manifest-path editor/Cargo.toml --target <target>
+#   tools/build-player.sh
+#   BONEKIT_PLAYER="$PWD/target/player" cargo build --release --locked --manifest-path editor/Cargo.toml --target <target>
 #   cargo build --release --locked -p bonekit-cli --target <target>
 #   cargo build --release --locked --manifest-path crates/ai/Cargo.toml --target-dir target/ai --target <target>
 #   tools/pack-editor.sh <target> <name of the system>
@@ -19,6 +20,10 @@ built="editor/target/$1/release"
 program="target/$1/release/bonekit"
 service="target/ai/$1/release/bonekit-ai"
 mkdir -p dist
+# Without it the editor starts and works, and only says that it cannot put anything into a web page.
+editor="$built/bonekit-editor"
+case "$1" in *windows*) editor="$editor.exe" ;; esac
+LC_ALL=C grep -qa "bk_describe" "$editor" || { echo "$editor was built without the player, see BONEKIT_PLAYER above" >&2; exit 1; }
 case "$1" in
 *windows*)
 	# Needs makensis, of NSIS 3.

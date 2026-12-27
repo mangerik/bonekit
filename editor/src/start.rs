@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant, SystemTime};
 
+use bonekit_core::Finished;
 use bonekit_play::Character;
 use eframe::egui::text::{LayoutJob, TextWrapping};
 use eframe::egui::{
@@ -28,6 +29,8 @@ use crate::paint::{Atlas, Canvas, Painter, View};
 use crate::playback::Playback;
 use crate::report;
 use crate::settings;
+use crate::shelf::Shelf;
+use crate::thing::{self, Thing};
 
 /// As wide as the left column beside a character.
 pub const SIDE: [f32; 2] = [240.0, 200.0];
@@ -68,6 +71,8 @@ struct Card {
     picture: Option<Canvas>,
     /// To let it move while the pointer is on it.
     character: Option<(Character, Atlas)>,
+    /// In the place of both for what is drawn for a page.
+    thing: Option<Thing>,
     wall: Color32,
 }
 
@@ -99,6 +104,8 @@ pub struct Start {
     comes: bool,
     cards: Vec<Card>,
     live: Option<Live>,
+    /// The finished components, from when this screen is first seen.
+    pub shelf: Option<Shelf>,
     looked: Option<Instant>,
     jobs: Sender<(PathBuf, Stamp)>,
     found: Receiver<Found>,
@@ -110,6 +117,8 @@ const NOBODY: &str = "Describe it first, in a few words";
 /// What was pressed.
 pub enum Pressed {
     Character(PathBuf),
+    /// A finished component, to make one's own.
+    Take(&'static Finished),
     /// Asks for a folder with a dialog.
     Ask,
     /// A new character: its name, the words for the agent, and whether it is a mascot.
@@ -190,6 +199,26 @@ pub fn short(path: &Path) -> String {
         .map(|n| n.to_string_lossy().into_owned())
         .collect();
     names.join("/").replace("//", "/")
+}
+
+/// A path for reading: `~` is the home folder, and of one with more than `most` letters the middle is left out.
+pub fn brief(path: &Path, most: usize) -> String {
+    let home = std::env::home_dir().filter(|h| !h.as_os_str().is_empty());
+    let (start, rest) = match home.as_deref().and_then(|h| path.strip_prefix(h).ok()) {
+        Some(rest) => ("~", rest),
+        None => ("", path),
+    };
+    let slash = std::path::MAIN_SEPARATOR;
+    let whole = match start {
+        "" => path.display().to_string(),
+        _ => format!("{start}{slash}{}", rest.display()),
+    };
+    if whole.chars().count() <= most {
+        return whole;
+    }
+    let names: Vec<_> = rest.iter().map(|n| n.to_string_lossy()).collect();
+    let end = names[names.len().saturating_sub(2)..].join(&slash.to_string());
+    format!("{start}{slash}…{slash}{end}")
 }
 
 /// How long ago, in words.
@@ -281,6 +310,7 @@ impl Start {
             comes: false,
             cards: vec![],
             live: None,
+            shelf: None,
             looked: None,
             jobs,
             found,
@@ -377,9 +407,16 @@ impl Start {
         self.trouble = None;
     }
 
-    /// Whether every card has its picture.
+    /// Where a new folder belongs: the one in view, unless that holds finished files, which it would take the place of.
+    pub fn place(&self) -> Option<&Path> {
+        let files = self.cards.iter().any(|c| c.path.is_file());
+        self.folder.as_deref().filter(|_| !files)
+    }
+
+    /// Whether every card and every component has its picture.
     pub fn settled(&self) -> bool {
-        self.looked.is_some() && self.cards.iter().all(|c| !c.waiting)
+        let shelf = self.shelf.as_ref().is_some_and(Shelf::ready);
+        shelf && self.looked.is_some() && self.cards.iter().all(|c| !c.waiting)
     }
 
     /// Looks now and then what is in the folder, and takes what the worker has found.
@@ -402,6 +439,7 @@ impl Start {
                         counts: None,
                         picture: None,
                         character: None,
+                        thing: None,
                         wall: RAISED,
                     },
                 };
@@ -431,7 +469,14 @@ impl Start {
             card.waiting = false;
             card.about = found.about;
             match found.character {
+                Ok(c) if thing::is_ui(&c) => {
+                    card.counts = Some(Ok([c.parents.len(), c.clips.len()]));
+                    card.wall = RAISED;
+                    (card.picture, card.character) = (None, None);
+                    card.thing = Some(Thing::new(painter, c));
+                }
                 Ok(c) => {
+                    card.thing = None;
                     let side = (CARD * zoom).round() as u32;
                     let atlas = painter.atlas(&c);
                     let clip = c.clip("idle").unwrap_or(0);
@@ -453,6 +498,7 @@ impl Start {
         whole: Rect,
         painter: &Painter,
         chat: &mut Chat,
+        home: &Path,
         calm: bool,
     ) -> Option<Pressed> {
         self.refresh(painter, ui.pixels_per_point());
@@ -463,7 +509,7 @@ impl Start {
         ui.painter().rect_filled(side, 0.0, PANEL);
         ui.painter().rect_filled(main, 0.0, WELL);
         let asked = self.side(ui, side, chat);
-        self.page(ui, main, painter, chat, calm).or(asked)
+        self.page(ui, main, painter, chat, home, calm).or(asked)
     }
 
     /// The folders that were used before, and at the lower end the agent and the settings.
@@ -555,6 +601,7 @@ impl Start {
         r: Rect,
         painter: &Painter,
         chat: &mut Chat,
+        home: &Path,
         calm: bool,
     ) -> Option<Pressed> {
         let mut pressed = None;
@@ -578,6 +625,8 @@ impl Start {
             let card = card.map(|(card, wide)| (card, vec2(wide, service::high(ui, card, wide))));
             let extra = card.as_ref().map_or(0.0, |(_, size)| size.y + 12.0);
             let top = rim + high + 40.0 + extra;
+            let shelf = top;
+            let top = shelf + Shelf::high(wide) + 36.0;
             let all = top + 44.0 + (size + WORDS + BETWEEN[1]) * rows;
             let (whole, _) = ui.allocate_exact_size(vec2(r.width(), all), Sense::hover());
             let field = Rect::from_min_size(whole.min + vec2(rim, rim), vec2(wide, high));
@@ -588,6 +637,12 @@ impl Start {
                     chat.act(act, ui.ctx());
                 }
             }
+            let place = whole.min + vec2(rim, shelf);
+            let place = Rect::from_min_size(place, vec2(wide, Shelf::high(wide)));
+            let home = self.place().unwrap_or(home).to_path_buf();
+            let shelf = self.shelf.get_or_insert_with(|| Shelf::new(ui.ctx()));
+            let taken = shelf.ui(ui, place, painter, &home, calm);
+            pressed = pressed.take().or(taken.map(Pressed::Take));
             let below = Rect::from_min_max(whole.min + vec2(rim, top), whole.max - vec2(rim, 0.0));
             pressed = pressed
                 .take()
@@ -831,7 +886,7 @@ impl Start {
         }
         let Start { cards, live, .. } = self;
         let mut under = false;
-        for (n, card) in cards.iter().enumerate() {
+        for (n, card) in cards.iter_mut().enumerate() {
             let step = vec2(size + BETWEEN[0], size + WORDS + BETWEEN[1]);
             let step = vec2((n % columns) as f32, (n / columns) as f32) * step;
             let place =
@@ -845,6 +900,7 @@ impl Start {
             let now = card.character.as_ref().filter(|_| moves);
             let now = now.map(|(c, atlas)| card.moving(ui, live, painter, c, atlas));
             card.ui(ui, place, &response, now);
+            card.alive(ui, place, &response, painter, calm);
             if response.clicked() {
                 pressed = Some(Pressed::Character(card.path.clone()));
             }
@@ -940,6 +996,31 @@ impl Card {
         painter.draw(&frame, atlas, &mut live.canvas, live.view, clear);
         ui.ctx().request_repaint();
         live.canvas.id
+    }
+
+    /// What is drawn for a page stands in the middle, without a ground, and answers the pointer.
+    fn alive(
+        &mut self,
+        ui: &Ui,
+        r: Rect,
+        response: &egui::Response,
+        painter: &Painter,
+        calm: bool,
+    ) {
+        let Some(thing) = &mut self.thing else {
+            return;
+        };
+        let stage = r.with_max_y(r.top() + r.width());
+        let place = thing.fit(stage.shrink(0.24 * r.width()));
+        thing.touch(response);
+        if response.hovered() && !calm {
+            let dt = f64::from(ui.input(|i| i.stable_dt).min(0.1));
+            thing.pass(dt, ui.input(|i| i.pointer.hover_pos()), place, calm);
+            ui.ctx().request_repaint();
+        }
+        let p = ui.painter();
+        let inside = p.with_clip_rect(p.clip_rect().intersect(stage.shrink(1.0)));
+        thing.paint(painter, &inside, place);
     }
 
     /// `now` is its picture while it moves.
@@ -1040,6 +1121,21 @@ fn welcome(ui: &Ui, whole: Rect) -> Option<Pressed> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_path_loses_its_middle() {
+        let home = std::env::home_dir().unwrap();
+        let slash = |s: &str| s.replace('/', std::path::MAIN_SEPARATOR_STR);
+        assert_eq!(brief(&home.join("Bonekit"), 32), slash("~/Bonekit"));
+        let long = home.join(slash("Documents/work of this year/site/switch/web"));
+        assert_eq!(brief(&long, 32), slash("~/…/switch/web"));
+        assert_eq!(
+            brief(&long, 200),
+            slash("~/Documents/work of this year/site/switch/web")
+        );
+        let away = Path::new("/volumes/a long name of a disk/site/switch/web");
+        assert_eq!(brief(away, 32), slash("/…/switch/web"));
+    }
 
     #[test]
     fn says_who_it_is_in_the_words_of_the_file() {

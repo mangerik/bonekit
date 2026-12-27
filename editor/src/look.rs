@@ -66,6 +66,10 @@ pub const GOOD: Color32 = Color32::from_rgb(0x5f, 0xbf, 0x8a);
 
 /// The plain stage, its ground, and the dark edge of everything that is drawn over a character.
 pub const SHEET: Color32 = Color32::from_rgb(0xe9, 0xee, 0xf2);
+/// The dark page under what is drawn for one.
+pub const PAGE: Color32 = Color32::from_rgb(0x17, 0x18, 0x1b);
+/// `--button` of components/drawn.css.
+pub const BUTTON_OF_A_PAGE: Color32 = Color32::from_rgb(0x63, 0x5B, 0xFF);
 pub const GROUND: Color32 = Color32::from_rgb(0x5c, 0x6f, 0x86);
 pub const INK: Color32 = Color32::from_rgb(0x12, 0x1c, 0x1f);
 

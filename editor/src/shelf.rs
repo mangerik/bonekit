@@ -1,0 +1,255 @@
+//! The finished UI components on the start screen, all of them at once, each alive under the pointer. Pressing one makes a
+//! folder of the person's own from it, as `bonekit new <name> --from <component>` does.
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, channel};
+
+use bonekit_core::{Begin, FINISHED, Finished};
+use bonekit_play::Character;
+use eframe::egui::{self, Align2, Rect, Stroke, StrokeKind, Ui, pos2, vec2};
+
+use crate::look::{self, BOLD, BRIGHT, MUTED, RAISED, SMALL, SOFT, TEXT, TITLE};
+use crate::paint::Painter;
+use crate::start;
+use crate::thing::{self, Thing};
+
+/// Px of a tile: its height, how wide it is at most, what is below it for its name, and between two of them.
+const HIGH: f32 = 68.0;
+const WIDE: f32 = 116.0;
+const NAME: f32 = 22.0;
+const BETWEEN: f32 = 8.0;
+const HEAD: f32 = 40.0;
+/// So many stand in a row at least: with ten of them there are two rows, which the smallest window has room for.
+const ROW: usize = 10;
+/// The pointer rests so many seconds on one until it shows what a click does, and again after so many.
+const SOON: f64 = 0.45;
+const AGAIN: f64 = 1.7;
+
+/// Makes the folder of a person's own component in `home`. One that is there and still as it was made is that one.
+pub fn take(one: &'static Finished, home: &Path) -> Result<PathBuf, String> {
+    let mut names = std::iter::once(one.name.to_string());
+    let mut more = (2..).map(|n| format!("{}{n}", one.name));
+    loop {
+        let name = names.next().or_else(|| more.next());
+        let folder = home.join(name.expect("there is always another number"));
+        let same = one.files.iter().all(|(file, text)| {
+            std::fs::read(folder.join(file)).is_ok_and(|had| had == text.as_bytes())
+        });
+        if same {
+            return Ok(folder);
+        }
+        if !folder.exists() {
+            bonekit_core::make_folder(&folder, Begin::Finished(one))?;
+            return Ok(folder);
+        }
+    }
+}
+
+/// The one under the pointer: which, since when, and how often it has shown what a click does.
+struct Live {
+    at: usize,
+    time: f64,
+    shown: u32,
+}
+
+pub struct Shelf {
+    found: Receiver<(usize, Character)>,
+    things: Vec<Option<Thing>>,
+    live: Option<Live>,
+    /// Why no folder could be made of the one that was pressed.
+    pub trouble: Option<String>,
+}
+
+impl Shelf {
+    /// A second thread compiles them, and the window can be used meanwhile.
+    pub fn new(ctx: &egui::Context) -> Shelf {
+        let (outbox, found) = channel();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            for (i, one) in FINISHED.iter().enumerate() {
+                let [(_, drawing), (_, data)] = one.files;
+                let made = bonekit_core::compile_text(one.name, data, drawing);
+                let bytes = made.expect("the tests compile every component").bytes;
+                let c = Character::read(&bytes).expect("what the compiler writes can be read");
+                if outbox.send((i, c)).is_err() {
+                    return;
+                }
+                ctx.request_repaint();
+            }
+        });
+        Shelf {
+            found,
+            things: FINISHED.iter().map(|_| None).collect(),
+            live: None,
+            trouble: None,
+        }
+    }
+
+    pub fn ready(&self) -> bool {
+        self.things.iter().all(Option::is_some)
+    }
+
+    /// How many stand in a row of this width, and how wide each is.
+    fn columns(wide: f32) -> (usize, f32) {
+        let most = ((wide + BETWEEN) / (WIDE + BETWEEN)).ceil() as usize;
+        let columns = most.clamp(ROW, FINISHED.len());
+        let each = (wide + BETWEEN) / columns as f32 - BETWEEN;
+        (columns, each.min(WIDE))
+    }
+
+    pub fn high(wide: f32) -> f32 {
+        let rows = FINISHED.len().div_ceil(Shelf::columns(wide).0) as f32;
+        HEAD + rows * (HIGH + NAME + BETWEEN) - BETWEEN
+    }
+
+    /// Gives the one that was pressed, whose folder is made in `home`. `calm` if nothing should move, not even under the pointer.
+    pub fn ui(
+        &mut self,
+        ui: &Ui,
+        r: Rect,
+        painter: &Painter,
+        home: &Path,
+        calm: bool,
+    ) -> Option<&'static Finished> {
+        while let Ok((i, c)) = self.found.try_recv() {
+            self.things[i] = Some(Thing::new(painter, c));
+        }
+        let p = ui.painter();
+        let at = r.min + vec2(0.0, 12.0);
+        let title = "UI components";
+        let end = look::text(p, at, Align2::LEFT_CENTER, title, BOLD, TITLE, BRIGHT);
+        let (columns, wide) = Shelf::columns(r.width());
+        let step = vec2(wide + BETWEEN, HIGH + NAME + BETWEEN);
+        let dt = f64::from(ui.input(|i| i.stable_dt).min(0.1));
+        let (mut pressed, mut under) = (None, None);
+        for (i, one) in FINISHED.iter().enumerate() {
+            let place = vec2((i % columns) as f32, (i / columns) as f32) * step;
+            let place = r.min + vec2(0.0, HEAD) + place;
+            let place = Rect::from_min_size(place, vec2(wide, HIGH + NAME - 2.0));
+            let response = look::press(ui, place, &format!("Take {}", one.name), None);
+            if response.clicked() {
+                pressed = Some(one);
+            }
+            let hovered = response.hovered() || response.has_focus();
+            if hovered {
+                under = Some(i);
+            }
+            let tile = place.with_max_y(place.top() + HIGH);
+            p.rect_filled(tile, look::TILE, RAISED);
+            let edge = if hovered { 0.3 } else { 0.05 };
+            let edge = Stroke::new(1.0, look::white(edge));
+            p.rect_stroke(tile, look::TILE, edge, StrokeKind::Inside);
+            let at = pos2(tile.center().x, place.bottom() - 9.0);
+            let color = if hovered { BRIGHT } else { SOFT };
+            look::text(p, at, Align2::CENTER_CENTER, one.name, TEXT, SMALL, color);
+            look::focus(p, &response, place.expand(3.0), look::TILE);
+            let Some(thing) = &mut self.things[i] else {
+                continue;
+            };
+            if ui.is_rect_visible(tile) {
+                let stands = thing.fit(tile.shrink2(vec2(12.0, 14.0)));
+                thing.touch(&response);
+                let live = self.live.as_mut().filter(|l| l.at == i && hovered && !calm);
+                if let Some(live) = live {
+                    live.time += dt;
+                    live.show(thing);
+                } else if !hovered {
+                    // As it was, and a loader stands still again.
+                    thing.turned = false;
+                    if let Some((value, _)) = thing::slides(&thing.c) {
+                        thing.give(value, 0.4);
+                    }
+                    thing.feel();
+                }
+                let ends = thing.c.state("hover").is_some() || !thing.c.values.is_empty();
+                if (hovered && !calm) || (ends && thing.awake()) {
+                    let pointer = ui.input(|i| i.pointer.hover_pos()).filter(|_| hovered);
+                    thing.pass(dt, pointer, stands, calm);
+                    ui.ctx().request_repaint();
+                }
+                let inside = p.with_clip_rect(p.clip_rect().intersect(tile.shrink(1.0)));
+                thing.paint(painter, &inside, stands);
+            }
+        }
+        if self.live.as_ref().map(|l| l.at) != under {
+            self.live = under.map(|at| Live {
+                at,
+                time: 0.0,
+                shown: 0,
+            });
+        }
+        if pressed.is_some() {
+            self.trouble = None;
+        }
+        let (says, color) = match (&self.trouble, under) {
+            (Some(trouble), _) => (trouble.clone(), look::HIT),
+            (None, Some(i)) => {
+                let what = thing::said(FINISHED[i].what);
+                let place = start::brief(home, 32);
+                (format!("{what}. Press it: yours goes into {place}"), MUTED)
+            }
+            _ => {
+                let says = "Drawn controls for a web page. Take one, try it, put it in";
+                (says.into(), MUTED)
+            }
+        };
+        let at = pos2(end.right() + 14.0, r.top() + 13.0);
+        let font = look::font(TEXT, look::SIZE);
+        let mut job = egui::text::LayoutJob::simple_singleline(says.clone(), font, color);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(r.right() - at.x);
+        let line = p.layout_job(job);
+        let place = at - vec2(0.0, line.size().y / 2.0);
+        let words = Rect::from_min_size(place, line.size());
+        let id = ui.scope_id().with("components say");
+        let read = ui.interact(words, id, egui::Sense::hover());
+        read.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &says));
+        if line.elided {
+            read.on_hover_text(&says);
+        }
+        p.galley(place, line, color);
+        pressed
+    }
+}
+
+impl Live {
+    /// Shows after a moment what a click does, and again now and then. A value goes to and fro.
+    fn show(&mut self, thing: &mut Thing) {
+        if let Some((value, _)) = thing::slides(&thing.c) {
+            let way = 0.4 + 0.4 * libm::sin(1.6 * self.time);
+            thing.give(value, way);
+        } else if self.time > SOON + AGAIN * f64::from(self.shown) {
+            self.shown += 1;
+            thing.click();
+            thing.feel();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn makes_a_folder_and_writes_over_nothing() {
+        let home = std::env::temp_dir().join(format!("bonekit-shelf-{}", std::process::id()));
+        let one = Finished::named("switch").unwrap();
+        let first = take(one, &home).unwrap();
+        assert_eq!(first, home.join("switch"));
+        assert!(first.join("use.html").is_file() && first.join("drawn.css").is_file());
+        // Nothing was changed in it, so it is the same one.
+        assert_eq!(take(one, &home).unwrap(), first);
+        std::fs::write(first.join("drawing.svg"), "mine").unwrap();
+        assert_eq!(take(one, &home).unwrap(), home.join("switch2"));
+        let mine = std::fs::read_to_string(first.join("drawing.svg"));
+        assert_eq!(mine.unwrap(), "mine");
+        std::fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn all_of_them_stand_in_two_rows_in_the_smallest_window() {
+        assert_eq!(Shelf::columns(712.0).0, 10);
+        assert!(Shelf::high(712.0) < 240.0);
+        // They never get wider than they look good.
+        assert!(Shelf::columns(2400.0).1 <= WIDE);
+    }
+}

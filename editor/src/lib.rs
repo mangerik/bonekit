@@ -30,12 +30,15 @@ mod pointer;
 mod preferences;
 pub mod report;
 mod settings;
+mod shelf;
 mod show;
 mod stage;
 mod start;
 mod tabs;
 mod text;
+mod thing;
 mod tree;
+mod web;
 mod welcome;
 
 pub use app::{App, LEAST};

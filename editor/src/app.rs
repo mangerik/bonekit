@@ -39,9 +39,10 @@ use crate::show::{Places, Row, Show};
 use crate::stage::{self, Backdrop, Place, RULE, Stage, Tool};
 use crate::start::{self, Pressed, Start};
 use crate::tabs::{self, Strip, Work};
+use crate::thing::{self, Thing};
 use crate::tree::{Tree, Wishes};
 use crate::welcome::{Asked, Choice, Welcome};
-use crate::{motion, settings};
+use crate::{motion, settings, shelf, web};
 
 /// The smallest window.
 pub const LEAST: Vec2 = vec2(960.0, 600.0 + tabs::HIGH);
@@ -58,7 +59,13 @@ const DOCK: [f32; 2] = [348.0, 300.0];
 const NARROW: f32 = 1240.0;
 /// An agent says a moment after it that it has written a file.
 const SAYS_IT: Duration = Duration::from_millis(1000);
-const MODES: [&str; 3] = ["Watch", "Joints", "Pose"];
+/// The first is only for what is drawn for a page.
+const MODES: [(Mode, &str); 4] = [
+    (Mode::Try, "Try"),
+    (Mode::Watch, "Watch"),
+    (Mode::Joints, "Joints"),
+    (Mode::Pose, "Pose"),
+];
 
 /// The character on the stage, with its colours on the graphics card.
 #[derive(Clone)]
@@ -70,6 +77,8 @@ pub struct Shown {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
+    /// It answers the mouse as in a page.
+    Try,
     Watch,
     Joints,
     Pose,
@@ -103,6 +112,8 @@ struct Tab {
     moves: Moves,
     tree: Tree,
     play: Playback,
+    /// For [`Mode::Try`], with the version of the character that it is.
+    thing: Option<(u64, Thing)>,
     stage: Stage,
     show: Show,
     /// The mode and the clip of the picture before.
@@ -144,6 +155,7 @@ impl Tab {
             moves: Moves::default(),
             tree: Tree::default(),
             play: Playback::default(),
+            thing: None,
             stage: Stage::on(settings::backdrop()),
             show: Show::default(),
             seen: None,
@@ -286,6 +298,9 @@ pub struct App {
     crash: Option<String>,
     /// The card for a report, and what was written on it before it was closed.
     report: Option<Report>,
+    /// The card for what was put into a page, and those who show such pages to the browser.
+    page: Option<web::Page>,
+    servers: Vec<web::Server>,
     unreported: String,
     graphics: String,
     /// Opens an address in the browser or the mail program. The tests look at it themselves.
@@ -326,6 +341,8 @@ impl App {
             refused: false,
             crash: report::new_crash(),
             report: None,
+            page: None,
+            servers: vec![],
             unreported: String::new(),
             graphics: report::graphics(&state.adapter.get_info()),
             browse: Box::new(report::browse),
@@ -665,7 +682,7 @@ impl App {
             0.0
         };
         // While watching there are no numbers.
-        let numbers = folder && self.tab.mode != Mode::Watch;
+        let numbers = folder && !matches!(self.tab.mode, Mode::Watch | Mode::Try);
         let right = if numbers && (dock == 0.0 || narrow == 0) {
             RIGHT[narrow]
         } else {
@@ -675,8 +692,8 @@ impl App {
         let (rest, dock) = below.split_left_right_at_x(below.right() - dock);
         // The timeline goes below the three others, so that its names end where the left column ends.
         let low = match self.tab.document {
-            Some(_) => (rest.height() * self.earth).round(),
-            None => 0.0,
+            Some(_) if self.tab.mode != Mode::Try => (rest.height() * self.earth).round(),
+            _ => 0.0,
         };
         let (rest, earth) = rest.split_top_bottom_at_y(rest.bottom() - low);
         let (rest, right) = rest.split_left_right_at_x(rest.right() - right);
@@ -764,6 +781,9 @@ impl App {
             };
             // Only what the agent itself has written is shown as its work.
             let own = self.tab.chat.wrote(&shown.finished.texts) && document.has_news();
+            if before.is_none() && thing::is_ui(&shown.finished.character) {
+                self.tab.mode = Mode::Try;
+            }
             if let Some(before) = before.filter(|_| own && self.tab.stage.shows.agent) {
                 self.tab.show.arrive(before, &shown);
             }
@@ -792,7 +812,8 @@ impl App {
             .tab
             .document
             .as_ref()
-            .filter(|_| self.tab.stage.shows.agent)
+            // What is tried is always the last good version.
+            .filter(|_| self.tab.stage.shows.agent && self.tab.mode != Mode::Try)
         else {
             return self.tab.show.stop();
         };
@@ -852,7 +873,7 @@ impl App {
                 places.rows.extend(dots);
                 places.layers.clear();
             }
-            Mode::Watch | Mode::Pose => places.layers.clone_from(&self.tab.soil.places),
+            _ => places.layers.clone_from(&self.tab.soil.places),
         }
         places.count = self.tab.bench.joints().count();
         places.ruler = self.tab.soil.ruler;
@@ -980,14 +1001,29 @@ impl App {
         if ui.ctx().text_edit_focused() {
             return;
         }
-        if pressed(Modifiers::NONE, Key::Num1) {
-            self.tab.mode = Mode::Watch;
+        for (key, (mode, _)) in [Key::Num1, Key::Num2, Key::Num3, Key::Num4]
+            .into_iter()
+            .zip(self.modes())
+        {
+            if pressed(Modifiers::NONE, key) {
+                self.turn_to(*mode);
+            }
         }
-        if pressed(Modifiers::NONE, Key::Num2) {
-            self.tab.mode = Mode::Joints;
+    }
+
+    /// The modes that this character has.
+    fn modes(&self) -> &'static [(Mode, &'static str)] {
+        let shown = self.tab.shown.as_ref();
+        match shown.is_some_and(|s| thing::is_ui(&s.finished.character)) {
+            true => &MODES,
+            false => &MODES[1..],
         }
-        if pressed(Modifiers::NONE, Key::Num3) {
-            self.start_posing();
+    }
+
+    fn turn_to(&mut self, mode: Mode) {
+        match mode {
+            Mode::Pose => self.start_posing(),
+            _ => self.tab.mode = mode,
         }
     }
 
@@ -1011,6 +1047,14 @@ impl App {
                 }
                 None => "as drawn".into(),
             });
+        } else if let (Mode::Try, Some((_, thing))) = (self.tab.mode, &self.tab.thing) {
+            words.push("tried with the mouse, as in a page".into());
+            let states = thing.c.states.iter().enumerate();
+            let on = states.filter(|(i, _)| thing.is_on(*i));
+            let on: Vec<&str> = on.map(|(_, s)| &s.clip.name[..]).collect();
+            if !on.is_empty() {
+                words.push(format!("with [state.{}] on", on.join("] and [state.")));
+            }
         } else {
             let finished = &self.tab.shown.as_ref()?.finished;
             let at = moment(&self.tab.play, finished);
@@ -1066,6 +1110,9 @@ impl App {
             if pressed(key) {
                 self.tab.stage.zoom(sky, by, sky.center());
             }
+        }
+        if self.tab.mode == Mode::Try {
+            return;
         }
         // Space and arrows belong to what has the keyboard, if something has.
         let free = ui.memory(|m| m.focused().is_none());
@@ -1162,23 +1209,19 @@ impl App {
             self.go_to(0, ui.ctx());
         }
         let folder = self.tab.document.as_ref().is_some_and(Document::is_folder);
-        let wide = look::choices_width(&p, &MODES, false);
+        let all = self.modes();
+        let names: Vec<&str> = all.iter().map(|m| m.1).collect();
+        let wide = look::choices_width(&p, &names, false);
         let modes = Rect::from_center_size(r.center(), vec2(wide, 28.0));
         let mut x = self.crumb(ui, &p, pos2(r.left() + 42.0, y), modes.left() - 100.0);
         if folder {
             look::hair_down(&p, x + 12.0, (y - 8.0)..=(y + 8.0), look::EDGE);
             x += 25.0;
             self.steps(ui, [square(x), square(x + 36.0)]);
-            let on = match self.tab.mode {
-                Mode::Watch => 0,
-                Mode::Joints => 1,
-                Mode::Pose => 2,
-            };
-            match look::choices(ui, modes, &MODES, &[], &["1", "2", "3"], on) {
-                Some(0) => self.tab.mode = Mode::Watch,
-                Some(1) => self.tab.mode = Mode::Joints,
-                Some(_) => self.start_posing(),
-                None => {}
+            let on = all.iter().position(|m| m.0 == self.tab.mode).unwrap_or(0);
+            let keys = &["1", "2", "3", "4"][..all.len()];
+            if let Some(i) = look::choices(ui, modes, &names, &[], keys, on) {
+                self.turn_to(all[i].0);
             }
         }
         let mut right = r.right() - 10.0;
@@ -1378,14 +1421,28 @@ impl App {
         let game = self.tab.document.as_ref().and_then(|d| d.game.clone());
         let mascot = self.tab.shown.as_ref();
         let mascot = mascot.is_some_and(|s| s.finished.character.is_mascot());
+        let web = mascot.then(|| {
+            let name = "Put it in a web page";
+            let r = place(look::button_width(p, name, false));
+            let response = look::button(ui, r, None, name, Weight::Solid);
+            response.on_hover_text(
+                "Writes a folder with a page that works, and opens it in your browser",
+            )
+        });
         let name = match mascot {
             true => "Build for the page",
             false => "Build for the game",
         };
         // With a folder it builds at every save, which a sign says.
         let picture = game.is_some().then_some("check");
-        let r = place(look::button_width(p, name, picture.is_some()));
-        let into = look::button(ui, r, picture, name, Weight::Solid);
+        // The other button of a drawing for a page needs the room and the accent.
+        let into = if mascot {
+            let picture = picture.unwrap_or("folder");
+            look::tool(ui, place(28.0), picture, name, "", None)
+        } else {
+            let r = place(look::button_width(p, name, picture.is_some()));
+            look::button(ui, r, picture, name, Weight::Solid)
+        };
         let into = into.on_hover_text(match &game {
             Some(g) => format!(
                 "Builds into {} now. Every save does it too, until you stop it in Settings, Files.",
@@ -1419,6 +1476,9 @@ impl App {
         if copy.clicked() {
             self.copy_for_agent(ui.ctx());
         }
+        if web.is_some_and(|w| w.clicked()) {
+            self.put_in_a_page();
+        }
         if into.clicked() {
             match game {
                 Some(_) => {
@@ -1434,6 +1494,77 @@ impl App {
             }
         }
         right
+    }
+
+    /// Writes the folder for a page, opens it in the browser and shows the lines for a page of the person's own.
+    fn put_in_a_page(&mut self) {
+        let (Some(document), Some(shown)) = (&mut self.tab.document, &self.tab.shown) else {
+            return;
+        };
+        let finished = &shown.finished;
+        let (path, name) = (&document.path, &document.name);
+        let made = web::write(path, name, &finished.character, &finished.bytes);
+        let made = made.and_then(|mut page| {
+            (self.browse)(page.serve(&mut self.servers)?);
+            Ok(page)
+        });
+        match made {
+            Ok(page) => self.page = Some(page),
+            Err(trouble) => document.notice = Some(trouble),
+        }
+    }
+
+    fn show_page(&mut self, ui: &mut Ui, window: Rect) {
+        let Some(page) = &mut self.page else { return };
+        match page.card(ui, window) {
+            Some(web::Asked::Open(place)) => (self.browse)(&place),
+            Some(web::Asked::Close) => self.page = None,
+            None => {}
+        }
+    }
+
+    /// The drawing as a page shows it: it answers the mouse, and a bar names what it has.
+    fn try_it(&mut self, ui: &Ui, sky: Rect) {
+        let Some(shown) = &self.tab.shown else { return };
+        if self.tab.thing.as_ref().is_none_or(|t| t.0 != shown.version) {
+            let c = Character::read(&shown.finished.bytes).expect("it was read before");
+            let mut thing = Thing::new(&self.painter, c);
+            if let Some((_, before)) = &self.tab.thing {
+                thing.follow(before);
+            }
+            self.tab.thing = Some((shown.version, thing));
+        }
+        let Some((_, thing)) = &mut self.tab.thing else {
+            return;
+        };
+        let stage = &mut self.tab.stage;
+        // A page has no sky.
+        let backdrop = std::mem::replace(&mut stage.backdrop, Backdrop::Plain);
+        stage.interact(ui, sky, false);
+        let ground = if stage.dark {
+            look::PAGE
+        } else {
+            Color32::WHITE
+        };
+        let name = self.tab.document.as_ref().map_or("", |d| &d.name);
+        stage.back(ui, sky, name, "try it with the mouse", ground);
+        let sheet = stage.sheet(sky);
+        let room = Rect::from_center_size(sheet.center(), sheet.size() * vec2(0.62, 0.46));
+        let place = thing.fit(room);
+        thing.stand(ui, &self.painter, sky, place, self.tab.show.calm);
+        thing.bar(ui, sky, &mut stage.dark);
+        stage.zooms(ui, sky, place);
+        stage.backdrop = backdrop;
+        self.tab.ready = if stage.shows.moves {
+            let zoom = ui.pixels_per_point();
+            self.tab.moves.paint(&self.painter, shown, zoom)
+        } else {
+            self.tab.moves.hide();
+            true
+        };
+        if !self.tab.ready || thing.awake() {
+            ui.ctx().request_repaint();
+        }
     }
 
     /// The clips.
@@ -1456,7 +1587,8 @@ impl App {
                 self.tab.naming = Some(String::new());
             }
         }
-        let chosen = (self.tab.mode != Mode::Joints).then_some(self.tab.play.clip);
+        let chosen = !matches!(self.tab.mode, Mode::Joints | Mode::Try);
+        let chosen = chosen.then_some(self.tab.play.clip);
         // The clips above, as many as there is room for, and the bones below them in what is left.
         let most = (r.height() * 0.6).round();
         let y = r.top() + (TITLE + self.tab.moves.high(c) + 2.0).min(most);
@@ -1579,7 +1711,7 @@ impl App {
             .tab
             .shown
             .as_ref()
-            .filter(|_| self.tab.mode != Mode::Joints);
+            .filter(|_| !matches!(self.tab.mode, Mode::Joints | Mode::Try));
         let now = now.map(|s| {
             let c = &s.finished.character;
             (&c.clips[self.tab.play.clip].name[..], self.tab.play.at(c))
@@ -1606,6 +1738,8 @@ impl App {
         if self.tab.mode == Mode::Joints {
             let joint = self.tab.bench.chosen().map(|j| j.name.clone());
             out.push(("bone", joint.unwrap_or("as drawn".into())));
+        } else if self.tab.mode == Mode::Try {
+            out.push(("pointer", "tried".into()));
         } else if let Some((clip, second)) = self.playing() {
             out.push(("clip", clip.to_string()));
             match self
@@ -1630,7 +1764,7 @@ impl App {
         let Some(shown) = &self.tab.shown else { return };
         let c = &shown.finished.character;
         let Some(clip) = c.clip(&clip) else { return };
-        if self.tab.mode == Mode::Joints {
+        if matches!(self.tab.mode, Mode::Joints | Mode::Try) {
             self.tab.mode = Mode::Watch;
         }
         self.tab.play.choose(clip);
@@ -2127,6 +2261,7 @@ impl App {
 
     /// Questions that have to be answered before work is lost.
     fn questions(&mut self, ui: &mut Ui, whole: Rect) {
+        self.show_page(ui, whole);
         self.show_report(ui, whole);
         self.name_clip(ui, whole);
         self.about_agents(ui, whole);
@@ -2210,7 +2345,12 @@ impl App {
         let clash = tab.document.as_ref().is_some_and(|d| d.clash.is_some());
         let chat = tab.chat.unread.is_some() || tab.chat.naming.is_some();
         let new = tab.naming.is_some() || tab.making.is_some() || self.connecting.is_some();
-        clash || chat || new || self.leaving.is_some() || self.report.is_some()
+        clash
+            || chat
+            || new
+            || self.leaving.is_some()
+            || self.report.is_some()
+            || self.page.is_some()
     }
 
     /// The keys that go from tab to tab.
@@ -2550,7 +2690,8 @@ impl eframe::App for App {
             self.shortcuts(ui);
             self.tab.chat.look();
             let (painter, calm) = (&self.painter, self.tab.show.calm);
-            match self.start.ui(ui, whole, painter, &mut self.tab.chat, calm) {
+            let chat = &mut self.tab.chat;
+            match self.start.ui(ui, whole, painter, chat, &self.home, calm) {
                 Some(Pressed::Settings) => self.open_preferences(),
                 Some(Pressed::Report) => self.report_problem(),
                 Some(Pressed::Account) => {
@@ -2558,6 +2699,17 @@ impl eframe::App for App {
                     self.preferences = Some(Preferences::of_service());
                 }
                 Some(Pressed::Character(path)) => self.open(&path, &ctx),
+                Some(Pressed::Take(one)) => {
+                    let home = self.start.place().unwrap_or(&self.home);
+                    match shelf::take(one, home) {
+                        Ok(folder) => self.open(&folder, &ctx),
+                        Err(trouble) => {
+                            if let Some(shelf) = &mut self.start.shelf {
+                                shelf.trouble = Some(trouble);
+                            }
+                        }
+                    }
+                }
                 Some(Pressed::Ask) => self.choose_folder(&ctx),
                 Some(Pressed::Make(name, words, mascot)) => {
                     self.ask_to_make(&name, words, mascot, &ctx);
@@ -2574,11 +2726,15 @@ impl eframe::App for App {
         let names = areas.left.right();
         // The chat stands in the place of the numbers.
         let folder = self.tab.document.as_ref().is_some_and(Document::is_folder);
-        let away = folder && self.tab.mode != Mode::Watch && areas.right.width() == 0.0;
+        let away = folder && areas.right.width() == 0.0;
+        let away = away && !matches!(self.tab.mode, Mode::Watch | Mode::Try);
+        let tries = self.tab.mode == Mode::Try && self.tab.shown.is_some();
         self.see_news(&ctx, &areas);
         self.shortcuts(ui);
         self.keys(ui, sky);
-        if let Some(shown) = &self.tab.shown {
+        if tries {
+            self.try_it(ui, sky);
+        } else if let Some(shown) = &self.tab.shown {
             let c = &shown.finished.character;
             let (name, about) = match self.tab.mode {
                 Mode::Joints => ("as drawn", String::new()),
@@ -2594,7 +2750,7 @@ impl eframe::App for App {
             } else {
                 about
             };
-            self.tab.stage.back(ui, sky, name, &about);
+            self.tab.stage.back(ui, sky, name, &about, look::SHEET);
         } else {
             ui.painter().rect_filled(sky, 0.0, look::WELL);
             ui.painter().rect_filled(earth, 0.0, PANEL);
@@ -2613,22 +2769,30 @@ impl eframe::App for App {
             }
             _ => false,
         };
-        let stage = self.tab.stage.interact(ui, sky, held);
-        if let (true, Some(place), Some(document)) = (bench, place, &mut self.tab.document) {
-            self.tab.bench.interact(ui, &stage, place, document);
+        let stage = (!tries).then(|| self.tab.stage.interact(ui, sky, held));
+        if let (true, Some(stage), Some(place), Some(document)) =
+            (bench, &stage, place, &mut self.tab.document)
+        {
+            self.tab.bench.interact(ui, stage, place, document);
             let [x, y] = place.origin.map(|n| n as f32);
             let corner = place.foot - vec2(x, y) * place.scale;
             self.tab.still = document.in_gesture().then_some((corner, place.scale));
         } else {
             self.tab.still = None;
         }
-        if let (true, Some(place), Some(shown), Some(document)) =
-            (posing, place, &self.tab.shown, &mut self.tab.document)
-        {
+        if let (true, Some(stage), Some(place), Some(shown), Some(document)) = (
+            posing,
+            &stage,
+            place,
+            &self.tab.shown,
+            &mut self.tab.document,
+        ) {
             let at = moment(&self.tab.play, &shown.finished);
-            self.tab.hand.interact(ui, &stage, place, at, document);
+            self.tab.hand.interact(ui, stage, place, at, document);
         }
-        self.surface(ui, whole, sky);
+        if !tries {
+            self.surface(ui, whole, sky);
+        }
         let dt = f64::from(ctx.input(|i| i.stable_dt).min(0.1));
         self.tab.play.pass(dt);
         let awake = self.tab.show.awake();
@@ -2645,7 +2809,9 @@ impl eframe::App for App {
 
         let time = ctx.input(|i| i.time);
         // Again, because the hand may have moved the view.
-        if let (Some(place), Some(shown), Some(document)) =
+        if tries {
+            // It has painted itself above.
+        } else if let (Some(place), Some(shown), Some(document)) =
             (self.place(sky), &self.tab.shown, &mut self.tab.document)
         {
             let c: &Character = &shown.finished.character;
@@ -2667,7 +2833,9 @@ impl eframe::App for App {
                     };
                     (now, self.tab.play.way(c))
                 }
-                Mode::Watch | Mode::Pose => (self.tab.play.now(c), self.tab.play.way(c)),
+                Mode::Try | Mode::Watch | Mode::Pose => {
+                    (self.tab.play.now(c), self.tab.play.way(c))
+                }
                 Mode::Joints => {
                     let pose = self.tab.bench.pose(c, time);
                     let now = Now {
@@ -2704,6 +2872,7 @@ impl eframe::App for App {
                 (self.tab.mode != Mode::Joints).then(|| (self.tab.play.clip, self.tab.play.at(c)));
             self.tab.stage.boxes(ui, sky, c, place, clip);
             match self.tab.mode {
+                Mode::Try => {}
                 Mode::Watch => {
                     if self.tab.stage.bones[0] {
                         self.tab.stage.skeleton(over, sky, c, &now.pose, place);
@@ -2752,7 +2921,7 @@ impl eframe::App for App {
                 action.is_some_and(|a| a.hit.is_some())
             });
             let mode = match self.tab.mode {
-                Mode::Watch => Some(0),
+                Mode::Try | Mode::Watch => Some(0),
                 Mode::Pose => Some(1),
                 Mode::Joints => None,
             };
@@ -2763,6 +2932,7 @@ impl eframe::App for App {
             }
             self.tab.stage.zooms(ui, sky, place);
             let keys: &[(&str, &str)] = match self.tab.mode {
+                Mode::Try => &[],
                 Mode::Watch => &[("Space", "play"), ("S", "slower"), ("L", "turn round")],
                 Mode::Pose if posing && self.tab.hand.chosen.is_some() => &[
                     ("Shift ←", "key before"),
@@ -2840,6 +3010,7 @@ impl eframe::App for App {
                 ctx.request_repaint();
             }
             let moves = match self.tab.mode {
+                Mode::Try => false,
                 Mode::Watch | Mode::Pose => self.tab.play.playing,
                 Mode::Joints => self.tab.bench.swings(time),
             };

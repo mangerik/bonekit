@@ -68,10 +68,13 @@ jobs:
         shell: bash
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
+      # What the editor puts into a web page.
+      BONEKIT_PLAYER: ${{ github.workspace }}/target/player
       RUSTFLAGS: ${{ matrix.os == 'windows-latest' && '-C target-feature=+crt-static' || '' }}
     steps:
       - uses: actions/checkout@v7
-      - run: rustup target add ${{ matrix.target }}
+      - run: rustup target add ${{ matrix.target }} wasm32-unknown-unknown
+      - run: tools/build-player.sh
       # The tests run here on the systems that can run what they build, from the same build that is packed. Two editors are
       # packed without all of them. That for Windows: only what tests/editor-on-windows.sh runs is tested.
       # That for Macs with Intel: nothing is tested. Both come out all the same, labelled alpha in the text of the release.
