@@ -458,7 +458,10 @@ fn folds_the_agents_that_are_not_here() {
         window.harness.state_mut().look_for_agents_in(place);
         window.key(Key::Enter);
         window.key(Key::Enter);
-        let codex = "Codex. npm install -g @openai/codex";
+        let codex = match cfg!(windows) {
+            true => "Codex. Copy the line that installs it",
+            false => "Codex. npm install -g @openai/codex",
+        };
         let fold = "6 more that are not installed";
         assert!(there(&window, "Connect opencode"));
         assert!(!there(&window, codex));

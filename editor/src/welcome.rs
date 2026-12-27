@@ -1460,6 +1460,10 @@ fn lines(chat: &Chat) -> Vec<Line> {
                 (help.replace(':', "."), Kind::Install(line))
             }
             "" => (format!("Get it from {}", maker.from), Kind::Missing),
+            // There is one line of room.
+            line if line.len() > 60 => {
+                ("Copy the line that installs it".into(), Kind::Install(line))
+            }
             line => (line.to_string(), Kind::Install(line)),
         };
         out.push(Line {

@@ -148,7 +148,12 @@ pub const MAKERS: [Maker; 8] = [
         arguments: &["app-server"],
         speaks: Speaks::Codex,
         adapter: Some("codex-acp"),
-        install: "npm install -g @openai/codex",
+        // On Windows that of its maker, which needs no Node: who has only the app may not have it.
+        install: if cfg!(windows) {
+            "powershell -ExecutionPolicy ByPass -c \"irm https://chatgpt.com/codex/install.ps1 | iex\""
+        } else {
+            "npm install -g @openai/codex"
+        },
         from: "developers.openai.com/codex",
         app: "",
         status: &["login", "status"],
