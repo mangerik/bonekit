@@ -4,8 +4,8 @@ extends RefCounted
 
 const RUNTIME := "res://addons/bonekit/runtime/"
 const MAGIC := "BONEKIT"
-## A mascot is written as 2, because it has no numbers for a game, as 3 if it has lasting states, and as 4 if it has reactions or marks.
-const VERSIONS := [1, 2, 3, 4]
+## A mascot is written as 2, because it has no numbers for a game, as 3 if it has lasting states, as 4 if it has reactions or marks, and as 5 if it follows a point.
+const VERSIONS := [1, 2, 3, 4, 5]
 
 var error := ""            ## why read() gave null
 var head := {}             ## the description at the start of the file
@@ -33,7 +33,7 @@ func read(path: String) -> CharacterBody2D:
 		error = "is not a Bonekit character file"
 		return null
 	if not int(bytes.decode_u32(8)) in VERSIONS:
-		error = "has format version %d, this importer reads versions 1 to 4" % bytes.decode_u32(8)
+		error = "has format version %d, this importer reads versions 1 to 5" % bytes.decode_u32(8)
 		return null
 	_version = bytes.decode_u32(8)
 	var start := 16 + bytes.decode_u32(12)
@@ -441,6 +441,7 @@ func _build_animation() -> void:
 		for id: String in tracks.filter(func(t): return channels[t].kind != "part"):
 			moved[id] = [channels[id].node, StringName(channels[id].property)]
 	cast.states = states
+	cast.gaze = _gaze(channels)
 	var reactions := {}
 	for pair: Array in head.get("on", []):
 		reactions.get_or_add(pair[0], []).append(pair[1])
@@ -468,6 +469,25 @@ func _build_animation() -> void:
 	tree.advance_expression_base_node = NodePath("..")
 	tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
 	tree.tree_root = _states()
+
+
+## What goes after a point. Without a word about it in the file it is the eyes and the head, for a game that asks for it.
+func _gaze(channels: Dictionary) -> Dictionary:
+	var follow: Dictionary = head.get("follow", {})
+	if follow.is_empty():
+		if not head.has("face") or head.face.eyes.is_empty():
+			return {}
+		var eyes: Array = head.face.eyes.map(func(e): return _vector(e.at))
+		var from: Vector2 = eyes.reduce(func(sum, at): return sum + at, Vector2.ZERO) / eyes.size()
+		# Who stands sideways nods, and who looks out of the picture tilts the head.
+		var most := [6.0, 0.0] if cast.mascot else [0.0, 9.0]
+		follow = {from = [from.x, from.y], reach = 2.0 * absf(from.y), moves = [
+			{channel = "look", most = [1.0, 1.0], delay = 0.12}, {channel = head.face.bone, most = most, delay = 0.3}]}
+	var moves := []
+	for m: Dictionary in follow.moves:
+		if channels.has(m.channel):
+			moves.append({node = channels[m.channel].node, property = StringName(channels[m.channel].property), most = _vector(m.most), delay = m.delay})
+	return {from = _vector(follow.from), reach = follow.reach, moves = moves}
 
 
 ## Every node that draws a part which clips show and hide.

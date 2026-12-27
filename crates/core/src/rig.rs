@@ -45,7 +45,7 @@ const BODIES: [(&str, Source<'static>); 3] = [
 const OWN: &str = "own";
 /// The same for eyelids, which bend less.
 const LID_CELL: f64 = 4.0;
-const SECTIONS: [&str; 12] = [
+const SECTIONS: [&str; 13] = [
     "character",
     "bones",
     "legs",
@@ -58,9 +58,15 @@ const SECTIONS: [&str; 12] = [
     "rest",
     "facing_left",
     "on",
+    "follow",
 ];
 /// What a file can answer by itself. The same as in crates/play/src/pose.rs.
 const EVENTS: [&str; 4] = ["click", "double_click", "hold", "seen"];
+/// The settings of [follow] that are no part.
+const FOLLOWS: [&str; 3] = ["eyes", "reach", "forget"];
+/// Degrees that a part may turn after a point, and the share of the height that it may move.
+const TURNS: f64 = 45.0;
+const SHIFTS: f64 = 0.25;
 const WHITE: Rgba = [1.0; 4];
 /// Settings of [character] that only a game has a use for, and those of a leg that stands.
 const FOR_A_GAME: [&str; 4] = ["collision", "jump_speed", "gravity", "dust"];
@@ -96,6 +102,10 @@ const CALLED: [(&str, &str); 14] = [
     ("inactive", "disabled"),
     ("enabled", "disabled"),
 ];
+/// Seconds that each is behind a point that it follows: the eyes are there first, and the body comes last.
+const EYES_BEHIND: f64 = 0.12;
+const HEAD_BEHIND: f64 = 0.3;
+const BODY_BEHIND: f64 = 0.55;
 /// What a drawn thing gets on a screen when its file does not say it: a switch 200 wide, twice as sharp.
 const PIXELS: f64 = 400.0;
 
@@ -478,6 +488,7 @@ pub struct Built {
     pub on: Vec<[String; 2]>,
     /// Coming into view is answered each time, and not once.
     pub seen_again: bool,
+    pub follow: Option<Follow>,
     pub lower: Vec<String>,
     pub sides: Sides,
     /// What each clip does without the character file saying so: clip, channel, and how the file would write it.
@@ -487,6 +498,23 @@ pub struct Built {
     pub parts: Vec<PartOnBones>,
     /// Where the character file begins to speak of a clip.
     pub clip_lines: Vec<(String, usize)>,
+}
+
+/// What goes after a point.
+pub struct Follow {
+    pub from: Point,
+    pub reach: f64,
+    /// Seconds without movement until it looks ahead again.
+    pub forget: f64,
+    pub moves: Vec<FollowMove>,
+}
+
+pub struct FollowMove {
+    pub channel: String,
+    /// How far at the right and at the bottom.
+    pub most: Point,
+    /// Seconds that it is behind.
+    pub delay: f64,
 }
 
 /// A part of the body, as `[parts]` has it.
@@ -733,6 +761,10 @@ fn check_section_names(data: &Sections, made: Made, source: Source, log: &mut Lo
         }
         if made == Made::Game && name == "on" {
             log.add(at, format!("[on]: a {word} has no reactions yet. They are for kind = \"mascot\" and kind = \"ui\""));
+            continue;
+        }
+        if made == Made::Game && name == "follow" {
+            log.add(at, format!("[follow]: a {word} follows when the game says look_to(point), without a word in its file. The section is for kind = \"mascot\" and kind = \"ui\""));
             continue;
         }
         if made == Made::Ui && NOT_IN_UI.contains(&&name[..]) {
@@ -1442,22 +1474,13 @@ fn assemble<'a>(
             let Some((bone, property)) = channel.rsplit_once('.') else {
                 continue;
             };
-            if joints.contains_key(bone)
-                && (property == "pos" || property == "scale")
-                && !channels.iter().any(|c| c.name == *channel)
-            {
-                let (property, rest) = match property {
-                    "pos" => ("position", 0.0),
-                    _ => ("scale", 1.0),
+            if joints.contains_key(bone) && (property == "pos" || property == "scale") {
+                let property = if property == "pos" {
+                    "position"
+                } else {
+                    "scale"
                 };
-                channels.push(Channel {
-                    name: channel.clone(),
-                    kind: Kind::Bone,
-                    target: bone.into(),
-                    property,
-                    size: 2,
-                    rest: [rest; 2],
-                });
+                position(channel, property, &mut channels);
             }
         }
         merged.push((clip.into(), motions));
@@ -1465,6 +1488,7 @@ fn assemble<'a>(
 
     let marks = take_marks(&mut merged, &channels, &chain_bones, made, log);
     let (on, seen_again) = reactions(data, log);
+    let follow = follow(data, &c, &mut channels, source, log);
 
     let mut built_in = vec![];
     for (clip, motions) in &merged {
@@ -1628,6 +1652,7 @@ fn assemble<'a>(
         states,
         on,
         seen_again,
+        follow,
         lower: c.body.lower,
         sides: c.sides,
         built_in,
@@ -2296,6 +2321,241 @@ fn reactions(data: &Sections, log: &mut Log) -> (Vec<[String; 2]>, bool) {
         }
     }
     (out, again)
+}
+
+/// What [follow] says, over what follows by itself: the eyes, and with a face the head and the trunk.
+fn follow(
+    data: &Sections,
+    c: &Checked,
+    channels: &mut Vec<Channel>,
+    source: Source,
+    log: &mut Log,
+) -> Option<Follow> {
+    let entries = find(data, "follow")?;
+    let mistakes = log.0.len();
+    let heading = source.text.find("[follow]");
+    let section = heading.map_or(source.whole(), |byte| source.at(byte));
+    let tall = c.character.collision[1];
+    let face = c.face.as_ref().filter(|_| !c.eyes.is_empty());
+    // The middle between the eyes, or of what there is without them.
+    let from = match face {
+        Some(_) => {
+            let sum = |i: usize| c.eyes.iter().map(|(_, e)| e.at[i]).sum::<f64>();
+            [0, 1].map(|i| sum(i) / c.eyes.len() as f64)
+        }
+        None => [c.character.origin[0], c.character.origin[1] - tall / 2.0],
+    };
+    let glances = face.is_some_and(|f| {
+        f.eye_travel != [0.0; 2] || c.eyes.iter().any(|(_, e)| e.depth != [0.0; 2])
+    });
+    let mut out = Follow {
+        from,
+        reach: match face {
+            Some(_) => 2.0 * (c.character.origin[1] - from[1]).abs(),
+            None => 1.6 * tall.max(c.character.collision[0]),
+        },
+        forget: 2.5,
+        moves: vec![],
+    };
+    let mut add = |channel: &str, most, delay| {
+        let channel = channel.to_string();
+        out.moves.push(FollowMove {
+            channel,
+            most,
+            delay,
+        });
+    };
+    if glances {
+        add("look", [1.0; 2], EYES_BEHIND);
+    }
+    if let Some(face) = face {
+        add(&face.bone, [6.0, 0.0], HEAD_BEHIND);
+        add(
+            &format!("{}.pos", face.bone),
+            [0.014, 0.012].map(|n| (n * tall * 10.0).round() / 10.0),
+            HEAD_BEHIND,
+        );
+        let trunk = c.bones.iter().find(|b| b.parent.is_some());
+        if let Some(trunk) = trunk.filter(|b| b.name != face.bone) {
+            add(&trunk.name, [2.5, 0.0], BODY_BEHIND);
+        }
+    }
+
+    for (name, entry) in entries {
+        let what = format!("[follow] {name}");
+        if name == "reach" || name == "forget" {
+            match read::<f64>(entry).filter(|n| *n > 0.0) {
+                Some(n) if name == "reach" => out.reach = n,
+                Some(n) => out.forget = n,
+                None => log.add(entry.at, format!("{what} must be a number above 0")),
+            }
+            continue;
+        }
+        let (bone, moves) = match name.strip_suffix(".pos") {
+            Some(bone) => (bone, true),
+            None => (&name[..], false),
+        };
+        let eyes = name == "eyes";
+        let dotted = entry.table().unwrap_or_default();
+        let problem = if dotted.iter().any(|(k, _)| k == "pos") {
+            format!("a name with a dot needs quotes: \"{name}.pos\" = ...")
+        } else if eyes && face.is_none() {
+            "there are no [eyes] that could follow. Leave it out".to_string()
+        } else if eyes && !glances {
+            "these eyes cannot move: give [face] an eye_travel, for example eye_travel = [9, 8]"
+                .into()
+        } else if eyes {
+            String::new()
+        } else if !c.bones.iter().any(|b| b.name == *bone) {
+            unfollowed(bone, c)
+        } else if c
+            .legs
+            .iter()
+            .any(|(_, l)| l.bones.iter().any(|b| b == bone))
+        {
+            "a leg follows its foot, so it cannot follow a point as well".into()
+        } else {
+            String::new()
+        };
+        if !problem.is_empty() {
+            log.add(entry.at, format!("{what}: {problem}"));
+            continue;
+        }
+
+        let trunk = c.bones.iter().find(|b| b.parent.is_some());
+        let mut delay = match face {
+            _ if eyes => EYES_BEHIND,
+            Some(face) if face.bone != bone && trunk.is_some_and(|t| t.name == bone) => BODY_BEHIND,
+            _ => HEAD_BEHIND,
+        };
+        let mut most = Some(entry.clone());
+        if let Some(settings) = entry.table() {
+            most = find(&settings, "most").cloned();
+            for (setting, value) in &settings {
+                match &setting[..] {
+                    "most" => {}
+                    "delay" => match read::<f64>(value).filter(|n| (0.0..=3.0).contains(n)) {
+                        Some(n) => delay = n,
+                        None => log.add(
+                            value.at,
+                            format!("{what}: delay must be from 0 to 3 seconds"),
+                        ),
+                    },
+                    _ => log.add(
+                        value.at,
+                        format!("{what}: unknown setting \"{setting}\", it has most and delay"),
+                    ),
+                }
+            }
+        }
+        // One number is meant for both directions, but who turns by it only turns to the sides.
+        let both = |n: f64| if eyes || moves { [n, n] } else { [n, 0.0] };
+        let most = most.and_then(|e| read::<Point>(&e).or(read::<f64>(&e).map(both)));
+        let Some(most) = most.filter(|m| m.iter().all(|n| n.is_finite())) else {
+            let example = match (eyes, moves) {
+                (true, _) => "eyes = 0.8".to_string(),
+                (_, true) => format!("\"{name}\" = [6, 4]"),
+                _ => format!("{name} = 8, or {name} = {{ most = 8, delay = 0.3 }}"),
+            };
+            log.add(
+                entry.at,
+                format!("{what}: it needs how far it goes, for example {example}"),
+            );
+            continue;
+        };
+
+        let far = most[0].hypot(most[1]);
+        let chain = c
+            .chains
+            .iter()
+            .find(|(_, chain)| chain.bones.iter().any(|b| b == bone));
+        let bends = chain.map_or(TURNS, |(_, chain)| chain.limit.to_degrees().min(TURNS));
+        let too_far = if eyes {
+            most.iter()
+                .any(|n| !(0.0..=1.0).contains(n))
+                .then(|| "from 0, not at all, to 1, as far as the eyes can look".to_string())
+        } else if moves {
+            // Nobody goes all the way to both sides at once.
+            (most[0].abs().max(most[1].abs()) > SHIFTS * tall).then(|| {
+                format!(
+                    "at most {:.0} units, a quarter of the height, or it leaves its place",
+                    SHIFTS * tall
+                )
+            })
+        } else {
+            (far > bends + 0.01).then(|| match chain {
+                Some((chain, _)) if bends < TURNS => format!(
+                    "at most {bends:.0} degrees, which is the limit of its chain \"{chain}\""
+                ),
+                _ => format!("at most {TURNS:.0} degrees, or the joint tears"),
+            })
+        };
+        if let Some(text) = too_far {
+            log.add(entry.at, format!("{what}: {text}"));
+            continue;
+        }
+
+        let channel = if eyes { "look" } else { &name[..] };
+        let new = FollowMove {
+            channel: channel.into(),
+            most,
+            delay,
+        };
+        match out.moves.iter_mut().find(|m| m.channel == channel) {
+            Some(old) => *old = new,
+            None => out.moves.push(new),
+        }
+    }
+    out.moves.retain(|m| m.most != [0.0; 2]);
+    if out.moves.is_empty() && log.0.len() == mistakes {
+        let text = "[follow]: nothing here follows. Name a part with a point it turns around, and how many degrees it leans, for example lamp = 8";
+        log.add(section, text);
+    }
+    for m in &out.moves {
+        if m.channel.ends_with(".pos") {
+            position(&m.channel, "position", channels);
+        }
+    }
+    Some(out)
+}
+
+/// Why nothing of this name can follow.
+fn unfollowed(name: &str, c: &Checked) -> String {
+    if let Some((_, part)) = c.parts.iter().find(|(id, _)| id == name) {
+        return match (&part.bone, c.character.kind) {
+            (Some(bone), Made::Ui) => format!(
+                "this part has no point of its own and goes with \"{bone}\". Give it one: {name} = {{ at = [x, y] }}"
+            ),
+            (Some(bone), _) => format!("a part follows with its bone, write {bone}"),
+            _ => format!(
+                "a part follows with its bones, write {}",
+                part.bones.join(" or ")
+            ),
+        };
+    }
+    let known = c.bones.iter().map(|b| &b.name[..]).chain(FOLLOWS);
+    format!(
+        "there is no such bone or part. Only turning and \"name.pos\" can follow{}",
+        nearest(name, known)
+    )
+}
+
+/// The channel for the place or the size of a bone, which exists only where something moves it.
+fn position(name: &str, property: &'static str, channels: &mut Vec<Channel>) {
+    let Some((bone, _)) = name.rsplit_once('.') else {
+        return;
+    };
+    if channels.iter().any(|c| c.name == name) {
+        return;
+    }
+    channels.push(Channel {
+        name: name.into(),
+        kind: Kind::Bone,
+        target: bone.into(),
+        property,
+        size: 2,
+        rest: [if property == "scale" { 1.0 } else { 0.0 }; 2],
+    });
 }
 
 /// Where the character says how long a clip is, or else where it speaks of it at all.

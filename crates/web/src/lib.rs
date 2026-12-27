@@ -130,6 +130,7 @@ pub unsafe extern "C" fn bk_describe(kind: *const Kind) -> *const u8 {
         "states": c.states.iter().map(|s| &s.clip.name).collect::<Vec<_>>(),
         "on": head.on,
         "again": head.seen_again,
+        "forget": head.follow.as_ref().map(|f| f.forget),
         "legs": c.legs.iter().map(|l| &l.name).collect::<Vec<_>>(),
         "bones": head.bones.iter().map(|b| &b.name).collect::<Vec<_>>(),
         "atlas": [head.atlas.width, head.atlas.height],
@@ -196,7 +197,7 @@ pub unsafe extern "C" fn bk_colors(kind: *const Kind) -> *const u8 {
 }
 
 /// Left, top, right and bottom of what a clip draws in the drawing, at so many moments from its beginning to its end. The
-/// lasting states count on behind the clips. As f32, without the shadow. Moves every point, so it is for once and not for every frame.
+/// lasting states count on behind the clips, and behind them comes what follows a point, in so many directions. As f32, without the shadow. Moves every point, so it is for once and not for every frame.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bk_reach(kind: *const Kind, clip: usize, moments: u32) -> *const u8 {
     let c = unsafe { &*kind }.0.as_ref();
@@ -207,10 +208,17 @@ pub unsafe extern "C" fn bk_reach(kind: *const Kind, clip: usize, moments: u32) 
         f32::NEG_INFINITY,
     ];
     let state = clip.checked_sub(c.clips.len());
-    let length = state.map_or_else(|| c.clips[clip].length, |s| c.states[s].clip.length);
+    let length = match state {
+        None => c.clips[clip].length,
+        Some(s) => c.states.get(s).map_or(0.0, |s| s.clip.length),
+    };
     for n in 0..moments {
         let time = length * f64::from(n) / f64::from(moments.max(2) - 1);
         let frame = match state {
+            Some(state) if state == c.states.len() => {
+                let way = std::f64::consts::TAU * f64::from(n) / f64::from(moments);
+                c.frame(&c.follow_pose(Vec2::from_angle(way)), None)
+            }
             Some(state) => c.frame(&c.state_pose(state, time), None),
             None => c.frame(&c.pose(clip, time), Some((clip, time))),
         };
@@ -270,6 +278,8 @@ orders! {
     bk_hit_stop(a, seconds: f64) { a.hit_stop(seconds) }
     bk_face(a, direction: f64) { a.face_towards(direction) }
     bk_touched(a, target: u32, x: f64) { a.touched(target, x) }
+    bk_look(a, x: f64, y: f64) -> bool { a.look_at(Some(Vec2::new(x, y))) }
+    bk_look_ahead(a) { a.look_at(None); }
     bk_calm(a, on: bool) { a.reduced_motion = on }
     bk_size(a, size: f64) { a.size = size }
     bk_speeds(a, walk: f64, run: f64, jump: f64, gravity: f64) {

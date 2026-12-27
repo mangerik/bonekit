@@ -789,13 +789,13 @@ mod tests {
 
     /// The editor cannot change a state yet. It must not lose one either.
     #[test]
-    fn reactions_and_marks_outlive_opening_changing_and_saving() {
+    fn reactions_marks_and_following_outlive_opening_changing_and_saving() {
         let mascot = Path::new(env!("CARGO_MANIFEST_DIR")).join("../characters/_mascot");
         let folder = std::env::temp_dir().join(format!("bonekit-on-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let text = std::fs::read_to_string(mascot.join(FILES[0])).unwrap();
         let marks = "[clip.nod]\nmarks = [[0.34, \"low\"], [1.0, \"end\"]]\n";
-        let on = "\n[on]\nclick = [\"nod\", \"cheer\"]\nseen = { clip = \"wave\", again = true }\n";
+        let on = "\n[on]\nclick = [\"nod\", \"cheer\"]\nseen = { clip = \"wave\", again = true }\n\n[follow]\neyes = 0.9\nbody = { most = 3, delay = 0.7 }\n";
         let text = text.replacen("[clip.nod]\n", marks, 1) + on;
         std::fs::write(folder.join(FILES[0]), &text).unwrap();
         std::fs::copy(mascot.join(FILES[1]), folder.join(FILES[1])).unwrap();
@@ -805,7 +805,8 @@ mod tests {
             !crate::text::Outline::read(&text)
                 .unwrap()
                 .clips()
-                .contains(&"on".into())
+                .iter()
+                .any(|clip| clip == "on" || clip == "follow")
         );
         // A clip that is made longer takes its marks along.
         let longer = crate::motion::stretch(&document.text, "clip.nod", 1.0, 2.0, &[]).unwrap();
@@ -821,6 +822,10 @@ mod tests {
         let answers: Vec<_> = head.on.iter().map(|[e, c]| (&e[..], &c[..])).collect();
         let wanted = [("click", "nod"), ("click", "cheer"), ("seen", "wave")];
         assert_eq!((answers, head.seen_again), (wanted.to_vec(), true));
+        let follow = head.follow.as_ref().unwrap();
+        let follow = follow.moves.iter().map(|m| (&m.channel[..], m.most[0]));
+        let follow: Vec<_> = follow.filter(|m| m.0 != "head.pos").collect();
+        assert_eq!(follow, [("look", 0.9), ("head", 6.0), ("body", 3.0)]);
         let nod = &built.clips[built.clip("nod").unwrap()];
         assert_eq!(nod.marks, [(0.68, "low".into()), (2.0, "end".into())]);
     }

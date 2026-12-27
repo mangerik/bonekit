@@ -49,6 +49,7 @@ A game may give any order between two ticks, and also while it is told of a sign
 | `touch target x` | The world found `target`, whose middle is at `x`, in the hit area | |
 | `place x y` | The world put the character elsewhere | |
 | `set name`, `set name off` | Switches a [lasting state](#lasting-states) of the file on or off | No if the file has none of this name |
+| `look x y`, `look off` | [Follows a point](#following-a-point) of the world, looks ahead again | No if nothing of it can follow |
 | `react event` | Plays what the file answers to `click`, `double_click`, `hold` or `seen`, see [reactions](#reactions) | No if it answers nothing |
 
 An order for a clip that the file does not have does nothing and answers no. Old files have no `block` and no `stun`.
@@ -61,7 +62,7 @@ The runtime does not know walls and floors. In each tick it says how fast the ch
 
 A file whose `kind` is `mascot` holds a character that stands somewhere and plays clips. Its format version is 2, and it has no numbers for walking and jumping, no basic movement but `idle`, and only one-shots of its own. This page holds for it, with these differences:
 
-- The orders `move`, `jump`, `attack`, `block`, `stun`, `hurt`, `defeat` and `revive` do nothing, and those that answer say no. `play`, `face`, `hit_stop`, `place`, `size` and `reduced_motion` work as for everybody, and `set` and `react` only here.
+- The orders `move`, `jump`, `attack`, `block`, `stun`, `hurt`, `defeat` and `revive` do nothing, and those that answer say no. `play`, `face`, `look`, `hit_stop`, `place`, `size` and `reduced_motion` work as for everybody, and `set` and `react` only here.
 - It asks the world nothing. It counts as standing from the first tick on, at the place where the game put it, also in the air. `Moving` and `Steps` do not happen, and its shadow lies at its feet.
 - It can always act. Its state is `idle` or the name of the clip that runs, and its only signals are those of own clips: `clip_mark`, `clip_completed`, `clip_cut` and `clip_finished`.
 
@@ -69,7 +70,7 @@ Where the game moves it, its chains and feet follow as they do when a character 
 
 A drawn thing for a page, `kind = "ui"` in `character.toml`, is a mascot in its file. It has a `box` besides, which a page fits to its element, and it has no shadow to draw. New, and may still change.
 
-**It rests** when no tick changes what is seen until an order comes: no clip runs and no effect shows, no signal waits, no hit stop holds, it faces where it should, `reduced_motion` was not switched in the last tick, every track of the `idle` that it plays has one value only, no [lasting state](#lasting-states) moves, and its chains and feet have come to a stop. A player may stop its ticks and its painting then. `<bonekit-view>` does so after two ticks of rest, and goes on with the next order.
+**It rests** when no tick changes what is seen until an order comes: no clip runs and no effect shows, no signal waits, no hit stop holds, it faces where it should, `reduced_motion` was not switched in the last tick, every track of the `idle` that it plays has one value only, no [lasting state](#lasting-states) moves, everything that [follows a point](#following-a-point) has arrived, and its chains and feet have come to a stop. A player may stop its ticks and its painting then. `<bonekit-view>` does so after two ticks of rest, and goes on with the next order.
 
 ## A tick
 
@@ -81,7 +82,7 @@ In this order:
 4. The time of a stun goes down. At 0 or less: `stun_finished`.
 5. The [speed it wants](#moving).
 6. The answer of the world.
-7. [Steps](#steps), facing, [one-shots](#one-shots), blocks and stuns, [lasting states](#lasting-states), [effects](#effects).
+7. [Steps](#steps), facing, [one-shots](#one-shots), blocks and stuns, [lasting states](#lasting-states), what [follows a point](#following-a-point), [effects](#effects).
 8. The [signals](#signals) of this tick.
 9. The [pose](#the-pose), and last the choice of the [next basic movement](#changes-of-the-basic-movement).
 
@@ -255,6 +256,53 @@ New, and may still change. The file of a [mascot](#a-mascot) or of a drawn thing
 
 What a click is, how long a press has to be and when something is in view belong to whoever gives the order. `<bonekit-view>` gives it by itself; its rules are in the [guide](guide.md#reactions-in-the-file). In a game the game gives it.
 
+## Following a point
+
+New, and may still change. Eyes, head and body go after a point: the mouse on a page, or somebody in a game. The order `look x y` gives the point, in the world, until the next `look`; `look off` ends it. A point that is not two finite numbers is the same as `look off`. Whoever gives the order gives it again when the point moves.
+
+**What follows** is `follow` in the file, only in the file of a [mascot](#a-mascot) or of a drawn thing, and with it the format version is 5:
+
+| Field | Meaning |
+|---|---|
+| `from` | Where it looks from, in the drawing |
+| `reach` | The distance, in units of the drawing, from which on it goes no further |
+| `forget` | Seconds without movement after which a pointer is of no more interest. It belongs to whoever gives the order, the runtime does nothing with it |
+| `moves` | A list: the `channel`, which is `look`, the angle of a bone or its place; `most`, two numbers, how far it goes for a point at the right and for one below; and `delay` in seconds |
+
+A file without `follow` that has eyes can do it all the same when it is told to, also a character for a game. `from` is then the middle of the eyes and `reach` twice their height above the ground. Two things move: `look` with `most` 1, 1 and a `delay` of 0.12, and the bone of the face with 0.3. A mascot tilts its head by 6 degrees for a point at the side; a character for a game, which stands sideways, nods by 9 degrees for one below. Without `follow` and without eyes nothing follows, and the order answers no.
+
+**The aim.** The point is brought into the drawing: minus the place of the character, divided by `size`, and turned over while it faces left. With `far = (point - from) / reach` and its length `l`:
+
+`aim = far (2 - l)` if `l` is below 1, otherwise `far / l`
+
+So it is never longer than 1, it is 0 on the very place it looks from, and it changes there without a jump.
+
+**Each tick,** for every entry of `moves`: three numbers go after `aim.x`, `aim.y` and 1 while there is a point, and after 0, 0 and 0 while there is none. Each has a speed besides, and both begin at 0. With `rate = 2 / delay`, a `delay` of at least 0.01, and `left = exp(-rate dt)`:
+
+```
+off = at - goal
+push = speed + rate off
+at = goal + (off + push dt) left
+speed = (speed - rate push dt) left
+```
+
+It starts softly, arrives softly, and from rest, never goes past its goal. Once all three are nearer than 0.0005 and slower than 0.005, they are at their goal and stand still.
+
+Defeated, a character follows nothing: it is as if there were no point. A hit stop holds this like everything else.
+
+**In the pose** it comes after the lasting states and the one-shots, and before the chains, so that what hangs on the head swings with it. `x`, `y` and `on` are the three numbers:
+
+- A bone turns by `most.x x + most.y y` degrees more, or its place goes by `most.x x`, `most.y y` further. It is added. So a clip or a state that turns the head turns it from where following has it, and there is no jump at its beginning or at its end.
+- Eyes cannot look at two things. A lasting state or a one-shot with a track for `look` keeps them, as far as it is laid over the pose. `free` is the product of `1 - smooth(0, 1, weight)` over all of these. `way` is `x, y` minus 0.2 times the `x, y` of the next entry of `moves`, if there is one, and is cut to the length 1. Then `look = look (1 - on free) + way most free`. So the eyes go ahead, and come back a little once the head has come after.
+
+A state that is held goes on, and so does following, under and after every clip.
+
+**Reduced motion.** Nothing follows: all numbers and speeds are 0 at once, also in the tick of the switch. The point is remembered and counts again when the switch goes back.
+
+**Limits.** The program that writes the file sees to it that `most` stays within the joint: at most 45 degrees, and never more than the limit of a chain.
+
+When a pointer counts, and how long, belongs to whoever gives the order. `<bonekit-view>` gives it by itself; its rules are in the [guide](guide.md#follow-the-pointer). In a game the game gives it.
+
 ## Signals
 
 | Signal | When |
@@ -286,10 +334,11 @@ The pose is made after the signals, in this order:
 2. The [steps](#steps) move the feet.
 3. The [lasting states](#lasting-states) are laid over it.
 4. The one-shots are laid over that.
-5. Facing left, [sides change](#facing-left).
-6. [Chains](#chains) swing.
-7. [Feet stand](#feet-that-stand) and legs bend.
-8. The [face](#the-face) follows.
+5. What [follows a point](#following-a-point) is added.
+6. Facing left, [sides change](#facing-left).
+7. [Chains](#chains) swing.
+8. [Feet stand](#feet-that-stand) and legs bend.
+9. The [face](#the-face) follows.
 
 `format.md` says how a track gives a value at a time. A looped clip starts again at its length; another one keeps its last value.
 
@@ -429,6 +478,7 @@ The switch keeps every speed, every time and every signal. It changes what is se
 
 - Chains do not swing. After switching, all particles start anew.
 - `turn` is the facing at once.
+- Nothing [follows a point](#following-a-point), from the next tick on.
 - No dust.
 - Effects are scaled and turned as at half their way. Looped ones show their first picture.
 - The clips are calmer. Their lengths stay:
@@ -481,7 +531,7 @@ Things that the addon does because of how Godot works.
 
 ## Test data
 
-`tests/runtime/` holds one text file for each example character: what a game orders, what the world answers, and what the addon makes of it. Kirana, Gupala and Raka have two legs, Oren has four. Jalak and Naga have a body of their own, `body = "own"`; Naga has no legs at all. Kirana has a chain of three strikes and `facing_left`. Kirana and Naga also go through the whole [ladder](#the-ladder), every state against every order. `_mascot.txt` is the [mascot](#a-mascot) of the template, `characters/_mascot`, `_switch.txt` and `_loader.txt` are the two drawn things, and `_states.txt` is the same mascot with the [lasting states](#lasting-states), the [reactions](#reactions) and the [marks](#marks) of `tests/states.toml`; the script builds them by itself.
+`tests/runtime/` holds one text file for each example character: what a game orders, what the world answers, and what the addon makes of it. Kirana, Gupala and Raka have two legs, Oren has four. Jalak and Naga have a body of their own, `body = "own"`; Naga has no legs at all. Kirana has a chain of three strikes and `facing_left`. Kirana and Naga also go through the whole [ladder](#the-ladder), every state against every order. `_mascot.txt` is the [mascot](#a-mascot) of the template, `characters/_mascot`, `_switch.txt` and `_loader.txt` are the two drawn things, and `_states.txt` is the same mascot with the [lasting states](#lasting-states), the [reactions](#reactions), the [marks](#marks) and the [follow](#following-a-point) of `tests/states.toml`; the script builds them by itself.
 
 ### Layout
 
@@ -491,7 +541,7 @@ Lines that start with `#` are comments. Numbers have at most six digits after th
 
 | Line | Meaning |
 |---|---|
-| `5 do hurt -300 0 : yes` | An [order](#orders) before tick 5, with its answer if it gives one. Also `size s`, `calm 1` or `calm 0` for `reduced_motion`, `set hover 1` or `set hover 0`, and `react click` |
+| `5 do hurt -300 0 : yes` | An [order](#orders) before tick 5, with its answer if it gives one. Also `size s`, `calm 1` or `calm 0` for `reduced_motion`, `set hover 1` or `set hover 0`, `react click`, and `look 900 -300` or `look off` |
 | `5 world x y vx vy floor` | What the world answered in tick 5. `floor` is 1 or 0. See below for ticks without it |
 | `5 say hit a` | A signal in tick 5. All of them are there, in order. Those that an order sends at once follow the order |
 | `5 answer hit_stop 0.07` | An order that the game gives while it is told of the signal in the line before |

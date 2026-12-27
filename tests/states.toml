@@ -31,6 +31,14 @@ fade = 0
 "body.scale" = [1.14, 0.84]
 arm_l1 = 10
 
+# Everything that follows a point by itself, and one bone of a chain besides. The head goes further, and the body sooner.
+[follow]
+head = [7, 3]
+body = { most = 3, delay = 0.4 }
+leaf_r1 = -8
+reach = 700
+forget = 2
+
 # Three that take turns, and one that is answered once.
 [on]
 click = ["wave", "tap", "nod"]

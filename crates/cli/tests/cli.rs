@@ -601,6 +601,138 @@ fn mistakes_in_reactions_and_marks_are_explained() {
     );
 }
 
+#[test]
+fn mistakes_in_what_follows_the_pointer_are_explained() {
+    let follow = |line: &str| format!("[follow]\n{line}\n[parts]");
+    let check = |id: &str, cases: &[(&str, &str)]| {
+        let cases: Vec<_> = cases.iter().map(|(l, m)| (follow(l), *m)).collect();
+        let cases: Vec<_> = cases
+            .iter()
+            .map(|(to, wanted)| ("character.toml", "[parts]", &to[..], *wanted))
+            .collect();
+        broken(id, &cases);
+    };
+    check(
+        "_switch",
+        &[
+            ("", "[follow]: nothing here follows. Name a part"),
+            ("knob = 0", "[follow]: nothing here follows"),
+            ("eyes = 1", "[follow] eyes: there are no [eyes]"),
+            (
+                "track = 5",
+                "[follow] track: this part has no point of its own",
+            ),
+            ("knop = 5", "there is no such bone or part"),
+            ("knop = 5", "\"knob\""),
+            (
+                "knob.pos = [6, 4]",
+                "a name with a dot needs quotes: \"knob.pos\"",
+            ),
+            ("knob = 46", "[follow] knob: at most 45 degrees"),
+            ("knob = [40, 40]", "[follow] knob: at most 45 degrees"),
+            ("knob = \"far\"", "[follow] knob: it needs how far it goes"),
+            ("knob = nan", "[follow] knob: it needs how far it goes"),
+            (
+                "knob = { delay = 0.2 }",
+                "[follow] knob: it needs how far it goes",
+            ),
+            (
+                "knob = { most = 5, delay = 4 }",
+                "delay must be from 0 to 3 seconds",
+            ),
+            ("knob = { most = 5, slow = 1 }", "unknown setting \"slow\""),
+            ("\"knob.pos\" = 60", "[follow] knob.pos: at most 32 units"),
+            (
+                "knob = 5\nreach = 0",
+                "[follow] reach must be a number above 0",
+            ),
+            (
+                "knob = 5\nforget = -1",
+                "[follow] forget must be a number above 0",
+            ),
+        ],
+    );
+    check(
+        "_mascot",
+        &[
+            ("eyes = 1.2", "[follow] eyes: from 0, not at all, to 1"),
+            (
+                "scarf = 4",
+                "[follow] scarf: a part follows with its bone, write body",
+            ),
+            ("arm_left = 4", "write arm_l1 or arm_l2"),
+            ("leaf_l1 = 45\nleaf_l2 = nan", "[follow] leaf_l2: it needs"),
+        ],
+    );
+    check(
+        "_template",
+        &[(
+            "head = 5",
+            "a character for a game follows when the game says look_to(point)",
+        )],
+    );
+    broken(
+        "_mascot",
+        &[
+            (
+                "character.toml",
+                "damping = 8 }\n\n",
+                "damping = 8, limit = 0.35 }\n\n[follow]\nleaf_r1 = 25\n\n",
+                "[follow] leaf_r1: at most 20 degrees, which is the limit of its chain \"leaf_r\"",
+            ),
+            (
+                "character.toml",
+                "\n# What swings by itself.\n",
+                "hand = [\"arm_l2\", [182, 628]]\n[legs]\nl = { bones = [\"arm_l1\", \"arm_l2\", \"hand\"], ball = [182, 640], bend = 1 }\n[follow]\narm_l1 = 5\n",
+                "[follow] arm_l1: a leg follows its foot",
+            ),
+        ],
+    );
+    let still = [(
+        "character.toml",
+        "eye_travel = [9, 8]",
+        "eye_travel = [0, 0]",
+    )];
+    let folder = changed("follow-still", "_mascot", &still);
+    let file = folder.join("character.toml");
+    // Neither the iris nor the whole eye goes anywhere.
+    let text = fs::read_to_string(&file).unwrap();
+    let text = text.replace("depth = [7, 5]", "depth = [0, 0]");
+    fs::write(&file, format!("{text}\n[follow]\neyes = 1\n")).unwrap();
+    let (ok, text) = bonekit(&["check", folder.to_str().unwrap()]);
+    assert!(
+        !ok && text.contains("[follow] eyes: these eyes cannot move"),
+        "{text}"
+    );
+}
+
+/// One line is enough for a mascot, and the words of look say what came of it.
+#[test]
+fn one_line_makes_a_mascot_follow() {
+    let on = "\n[follow]\n[clip.nod]\n";
+    let folder = changed(
+        "follow",
+        "_mascot",
+        &[("character.toml", "\n[clip.nod]\n", on)],
+    );
+    let folder = folder.to_str().unwrap();
+    let file = format!("{folder}/built.bonekit");
+    let (ok, text) = bonekit(&["build", folder, "-o", &file]);
+    assert!(ok, "{text}");
+    assert_eq!(fs::read(&file).unwrap()[8], 5);
+    let (ok, words) = bonekit(&["look", folder, "--clip", "follow"]);
+    let wanted = "\nfollows the pointer: eyes 1, head 6 degrees after 0.3 s, head.pos 9 8 after 0.3 s, body 2.5 degrees after 0.55 s; it goes furthest from 756 units on, and looks ahead after 2.5 s without movement\n";
+    assert!(ok && words.contains(wanted), "{words}");
+    assert!(words.contains("follow up left"), "{words}");
+    let (ok, text) = bonekit(&[
+        "look",
+        source("_mascot").to_str().unwrap(),
+        "--clip",
+        "follow",
+    ]);
+    assert!(!ok && text.contains("follow"), "{text}");
+}
+
 /// Only a file with something that an older reader would miss gets the version that it refuses.
 #[test]
 fn reactions_and_marks_have_a_version_of_their_own_and_look_names_them() {
@@ -818,7 +950,9 @@ fn watch_builds_again_after_a_change_and_outlives_a_mistake() {
 /// older result alone.
 fn broken(id: &str, cases: &[(&str, &str, &str, &str)]) {
     for (i, (file, from, to, message)) in cases.iter().enumerate() {
-        let folder = scratch(&format!("{id}{i}"));
+        // Tests that break the same character run at once.
+        let test = std::thread::current().name().unwrap_or("").to_string();
+        let folder = scratch(&format!("{id}{i}-{test}"));
         for name in ["character.toml", "drawing.svg"] {
             let mut text = fs::read_to_string(source(id).join(name)).unwrap();
             if name == *file {
@@ -827,7 +961,7 @@ fn broken(id: &str, cases: &[(&str, &str, &str, &str)]) {
             }
             fs::write(folder.join(name), text).unwrap();
         }
-        let old = folder.join(format!("{id}{i}.bonekit"));
+        let old = folder.join(format!("{id}{i}-{test}.bonekit"));
         fs::write(&old, "old").unwrap();
         let (ok, text) = bonekit(&["build", folder.to_str().unwrap()]);
         assert!(!ok && text.contains(message), "{message}\n{text}");

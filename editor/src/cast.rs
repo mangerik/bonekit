@@ -149,10 +149,6 @@ impl Example {
     }
 }
 
-/// How fast eyes and head follow the pointer.
-const FOLLOWS: f64 = 9.0;
-/// How far a head turns towards it, in radians.
-const NOD: f64 = 0.16;
 /// A pointer that rests this long is no longer looked at.
 const BORED: f64 = 2.5;
 /// Nearer to its mark than this many px, a character has arrived.
@@ -184,8 +180,6 @@ pub struct Player {
     turn: usize,
     /// How many px are free to its left, to its right and above its ground. It does nothing that needs more.
     pub room: [f32; 3],
-    /// Where it looks, from -1 to 1, and how much.
-    glance: Point,
     turned_for: f64,
     canvas: Option<Canvas>,
     /// The box around all that was painted last, also around what was cut off.
@@ -213,7 +207,6 @@ impl Player {
             waits: 0.0,
             plan: vec![],
             turn: 0,
-            glance: Point::ZERO,
             turned_for: 0.0,
             room: [f32::INFINITY; 3],
             canvas: None,
@@ -370,7 +363,8 @@ impl Player {
         if self.waits > 0.0 {
             return;
         }
-        self.look_at(dt, to);
+        self.actor
+            .look_at(to.map(|to| Point::new(to.x.into(), to.y.into())));
         if self.arrived()
             && let Some((wait, act)) = self.plan.first_mut()
         {
@@ -386,17 +380,6 @@ impl Player {
             self.steer(to);
             self.tick();
         }
-    }
-
-    /// Eyes and head go after the pointer, and come back to what the clip does with them.
-    fn look_at(&mut self, dt: f64, to: Option<Vec2>) {
-        let eyes = self.at() - vec2(0.0, 0.8 * self.tall());
-        let wanted = to.map_or(Point::ZERO, |to| {
-            let away = (to - eyes) / (1.1 * self.tall());
-            let away = away / away.length().max(1.0);
-            Point::new(f64::from(away.x), f64::from(away.y))
-        });
-        self.glance += (wanted - self.glance) * (dt * FOLLOWS).min(1.0);
     }
 
     fn steer(&mut self, to: Option<Vec2>) {
@@ -441,20 +424,11 @@ impl Player {
         self.ticked = self.actor.size;
     }
 
-    /// As it is between two ticks, with its eyes on the pointer.
+    /// As it is between two ticks.
     fn now(&self) -> Look {
         let mut look = self.looks[0].towards(&self.looks[1], (self.rest / TICK).min(1.0));
         // Also while nothing ticks it can get another size.
         look.stretch *= self.actor.size / self.ticked;
-        let part = self.glance.hypot().min(1.0);
-        let way = look.stretch.x.signum();
-        let own = look.pose.look;
-        let to = Point::new(self.glance.x * way, self.glance.y);
-        look.pose.look = own.lerp(to, part);
-        let face = self.c.file.head.face.as_ref();
-        if let Some(head) = face.and_then(|f| self.c.bone(&f.bone)) {
-            look.pose.bones[head].angle += NOD * self.glance.y;
-        }
         look
     }
 
@@ -684,6 +658,21 @@ mod tests {
                 assert!(near, "{} {act:?}: {real:.2?}, not {says:?}", e.id);
             }
         }
+    }
+
+    #[test]
+    fn looks_at_the_pointer_and_ahead_again() {
+        let e = &EXAMPLES[KIRANA];
+        let made = bonekit_core::compile_text(e.id, e.data, e.drawing);
+        let c = Arc::new(Character::read(&made.ok().unwrap().bytes).unwrap());
+        let mut player = Player::bare(0, e.acts, &c);
+        let mut look = |to: Option<Vec2>| {
+            (0..120).for_each(|_| player.pass(TICK, to));
+            player.now().pose.look
+        };
+        let up = look(Some(vec2(900.0, -2000.0)));
+        assert!(up.x > 0.2 && up.y < -0.5, "{up:?}");
+        assert!(look(None).y > -0.2);
     }
 
     #[test]

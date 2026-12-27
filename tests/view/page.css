@@ -5,3 +5,7 @@ bonekit-view.wide { width: 80px; height: 80px; }
 .pip { height: 200px; margin: 0 60px; }
 .far { height: 3000px; }
 .acts { width: 60px; height: 180px; }
+.middle { text-align: center; }
+.eye { width: 90px; height: 90px; margin: 30px; }
+.mirrored { transform: scaleX(-1); }
+.large { display: inline-block; transform: rotate(90deg) scale(0.5); }

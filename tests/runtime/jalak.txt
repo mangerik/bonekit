@@ -10528,6 +10528,461 @@ face 0.550 -0.050 0.100 0.000 -0.350 0.350 1.000
 280 say footstep far
 290 say footstep near
 300 say footstep far
+[scene look at a point]
+1 world 0 0 0 0 1
+1 is idle 1 1 0
+5 do look 900 -900 : yes
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone body 0.448 -10.000 -109.899
+bone head -0.532
+bone crest1 9.137
+bone crest2 7.612
+bone tail1 -9.911
+bone tail2 3.688
+bone wing_n1 8.014
+bone wing_n2 -4.000
+bone wing_f1 -4.010
+bone wing_f2 4.000
+bone n_u -0.336
+bone n_l -0.277
+bone n_f 0.160 7.000 42.000 1.000 1.000
+bone f_u 1.406
+bone f_l -3.557
+bone f_f 1.698 7.000 42.000 1.000 1.000
+face 0.426 -0.229 0.100 0.000 0.100 0.000 1.000
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.999 1.002
+bone body 0.760 -10.000 -108.785
+bone head -3.808
+bone crest1 9.203
+bone crest2 11.091
+bone tail1 -8.092
+bone tail2 8.296
+bone wing_n1 8.124
+bone wing_n2 -4.000
+bone wing_f1 -4.083
+bone wing_f2 4.000
+bone n_u 2.834
+bone n_l -6.917
+bone n_f 3.224 7.000 42.000 1.000 1.000
+bone f_u 5.047
+bone f_l -11.153
+bone f_f 5.247 7.000 42.000 1.000 1.000
+face 0.671 -0.499 0.100 0.000 0.100 0.000 1.000
+60 do move 1
+60 is walk 1 1 0
+62 see
+place 2.241 -0.001 67.241 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body 1.742 -10.000 -106.506
+bone head -4.312
+bone crest1 8.010
+bone crest2 11.788
+bone tail1 -9.883
+bone tail2 10.216
+bone wing_n1 9.523
+bone wing_n2 -4.000
+bone wing_f1 -5.089
+bone wing_f2 4.000
+bone n_u 5.771
+bone n_l -8.787
+bone n_f -2.461 7.000 42.000 0.999 0.999
+bone f_u 16.663
+bone f_l -39.588
+bone f_f 33.867 7.000 42.000 0.995 0.995
+face 0.643 -0.480 0.097 0.000 0.133 0.000 1.000
+76 say footstep far
+88 say footstep near
+93 see
+place 103.017 -0.001 206.897 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.003
+bone body 3.470 -10.000 -108.174
+bone head -9.372
+bone crest1 34.947
+bone crest2 -11.356
+bone tail1 -4.753
+bone tail2 -1.408
+bone wing_n1 12.167
+bone wing_n2 -4.000
+bone wing_f1 -8.167
+bone wing_f2 4.000
+bone n_u -0.824
+bone n_l -8.113
+bone n_f 5.340 7.000 42.000 1.000 1.000
+bone f_u 39.251
+bone f_l -91.736
+bone f_f 83.303 7.000 42.000 0.998 0.998
+face 0.615 -0.512 0.080 0.000 0.300 0.000 1.000
+100 say footstep far
+112 say footstep near
+120 do look -900 0 : yes
+124 say footstep far
+130 see
+place 230.604 -0.001 206.897 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.992 1.012
+bone body 3.307 -10.000 -110.947
+bone head -9.974
+bone crest1 -1.033
+bone crest2 32.187
+bone tail1 -20.783
+bone tail2 22.867
+bone wing_n1 9.199
+bone wing_n2 -4.000
+bone wing_f1 -5.199
+bone wing_f2 4.000
+bone n_u 27.931
+bone n_l -73.214
+bone n_f 60.497 7.000 42.000 0.993 0.993
+bone f_u 1.638
+bone f_l -10.607
+bone f_f 5.101 7.000 42.000 1.000 1.000
+face -0.678 0.128 0.080 0.000 0.300 0.000 1.000
+136 say footstep near
+148 say footstep far
+150 do attack : yes
+150 say attack_started
+150 is attack 1 1 1
+152 see
+place 306.466 -0.001 206.897 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.005 0.992
+bone body 1.776 -10.000 -104.981
+bone head -13.277
+bone crest1 38.644
+bone crest2 32.839
+bone tail1 -11.987
+bone tail2 21.692
+bone wing_n1 77.524
+bone wing_n2 -4.000
+bone wing_f1 65.694
+bone wing_f2 4.000
+bone n_u 44.225
+bone n_l -91.171
+bone n_f 91.904 7.000 42.000 1.008 1.008
+bone f_u 6.932
+bone f_l -29.441
+bone f_f 21.107 7.000 42.000 1.000 1.000
+face 0.399 0.014 0.191 0.000 -0.672 0.039 1.000
+155 see
+place 316.811 -0.001 206.897 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.987 1.018
+bone body 4.075 -10.000 -113.048
+bone head -20.175
+bone crest1 13.927
+bone crest2 36.371
+bone tail1 -23.369
+bone tail2 21.051
+bone wing_n1 121.609
+bone wing_n2 -4.000
+bone wing_f1 111.503
+bone wing_f2 4.000
+bone n_u 12.571
+bone n_l -56.777
+bone n_f 50.035 7.000 42.000 0.994 0.994
+bone f_u -1.641
+bone f_l -0.215
+bone f_f -3.106 7.000 42.000 1.000 1.000
+face 0.500 0.000 0.300 0.000 -1.000 0.083 1.000
+160 say footstep near
+160 say hit_started
+167 say hit_ended
+172 say footstep far
+182 say attack_finished
+182 is walk 1 1 0
+184 say footstep near
+184 see
+place 416.811 -0.001 206.897 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.008 0.988
+bone body 5.979 -10.000 -103.773
+bone head 4.557
+bone crest1 -12.321
+bone crest2 15.892
+bone tail1 -10.573
+bone tail2 -14.842
+bone wing_n1 10.801
+bone wing_n2 -4.000
+bone wing_f1 -6.801
+bone wing_f2 4.000
+bone n_u -24.520
+bone n_l 1.457 -8.036 38.171
+bone n_f 11.861 7.032 42.190 0.999 0.999
+bone f_u 39.089
+bone f_l -65.004
+bone f_f 50.812 7.000 42.000 1.010 1.010
+face -0.786 0.162 0.080 0.000 0.300 0.000 1.000
+186 see
+place 423.707 -0.001 206.897 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.014 0.981
+bone body 5.427 -10.000 -101.394
+bone head 6.452
+bone crest1 -12.798
+bone crest2 -1.709
+bone tail1 -3.392
+bone tail2 -7.215
+bone wing_n1 15.420
+bone wing_n2 -4.000
+bone wing_f1 -11.420
+bone wing_f2 4.000
+bone n_u -4.353
+bone n_l -28.935
+bone n_f 28.802 7.000 42.000 1.001 1.001
+bone f_u 53.679
+bone f_l -88.166
+bone f_f 73.301 7.000 42.000 1.020 1.020
+face -0.785 0.161 0.080 0.000 0.300 0.000 1.000
+196 say footstep far
+200 do move 0
+208 is idle 1 1 0
+209 world 482.75882 -0.000825 0 0 1
+210 see
+place 482.759 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.989 1.016
+bone body 3.652 -10.000 -112.753
+bone head -5.907
+bone crest1 -9.017
+bone crest2 35.833
+bone tail1 -25.350
+bone tail2 1.987
+bone wing_n1 6.260
+bone wing_n2 -4.000
+bone wing_f1 -2.258
+bone wing_f2 4.000
+bone n_u 7.582
+bone n_l -34.287
+bone n_f 27.656 7.000 42.000 0.997 0.997
+bone f_u -1.030
+bone f_l 0.298
+bone f_f -3.708 7.000 42.000 1.000 1.000
+face -0.785 0.153 0.083 0.000 0.273 0.000 1.000
+217 see
+place 482.759 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.008
+bone body 1.934 -10.000 -111.210
+bone head -1.768
+bone crest1 4.076
+bone crest2 -20.574
+bone tail1 -5.832
+bone tail2 -15.979
+bone wing_n1 7.203
+bone wing_n2 -4.000
+bone wing_f1 -3.200
+bone wing_f2 4.000
+bone n_u -3.576
+bone n_l 1.457 -8.147 38.699
+bone n_f -0.182 7.129 42.772 1.000 1.000
+bone f_u 1.758
+bone f_l -1.229
+bone f_f -2.831 7.000 42.000 1.000 1.000
+face -0.785 0.152 0.092 0.000 0.180 0.000 1.000
+240 do look 600 -100 : yes
+248 see
+place 482.759 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.005
+bone body 0.837 -10.000 -108.133
+bone head 3.282
+bone crest1 8.887
+bone crest2 -4.488
+bone tail1 -7.452
+bone tail2 9.019
+bone wing_n1 8.332
+bone wing_n2 -4.000
+bone wing_f1 -4.222
+bone wing_f2 4.000
+bone n_u 3.645
+bone n_l -10.158
+bone n_f 5.480 7.000 42.000 0.999 0.999
+bone f_u 9.508
+bone f_l -13.467
+bone f_f 2.927 7.000 42.000 0.999 0.999
+face -0.050 0.382 0.746 0.000 0.100 0.000 1.000
+270 do defeat
+270 is defeated 1 0 0
+282 see
+place 482.759 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.962 1.008
+bone body -1.707 -10.000 -106.487
+bone head 4.246
+bone crest1 12.601
+bone crest2 9.223
+bone tail1 -29.891
+bone tail2 22.302
+bone wing_n1 68.333
+bone wing_n2 -4.000
+bone wing_f1 58.333
+bone wing_f2 4.000
+bone n_u 11.486
+bone n_l -18.908
+bone n_f 7.793 7.000 42.000 1.019 1.019
+bone f_u 9.297
+bone f_l -10.092
+bone f_f 1.167 7.000 42.000 1.019 1.019
+face 0.140 0.251 0.610 0.100 -0.334 0.586 1.000
+310 see
+place 482.759 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.211 0.481
+bone body 6.000 -10.000 -107.422
+bone head 12.273
+bone crest1 34.438
+bone crest2 -12.460
+bone tail1 -3.937
+bone tail2 8.191
+bone wing_n1 78.137
+bone wing_n2 -4.000
+bone wing_f1 -62.137
+bone wing_f2 4.000
+bone n_u 30.921
+bone n_l -78.375
+bone n_f 65.806 7.000 42.000 1.506 1.506
+bone f_u 59.494
+bone f_l -94.516
+bone f_f 53.375 7.000 42.000 1.506 1.506
+face 0.200 0.400 1.000 0.100 0.576 0.492 1.000
+329 say defeat_finished
+341 see
+place 482.759 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.220 0.470
+bone body 6.000 -10.000 -109.522
+bone head 12.014
+bone crest1 3.202
+bone crest2 34.726
+bone tail1 -11.784
+bone tail2 1.516
+bone wing_n1 80.000
+bone wing_n2 -4.000
+bone wing_f1 -64.000
+bone wing_f2 4.000
+bone n_u 29.936
+bone n_l -76.675
+bone n_f 65.749 7.000 42.000 1.534 1.534
+bone f_u 58.805
+bone f_l -93.273
+bone f_f 53.478 7.000 42.000 1.534 1.534
+face 0.200 0.400 1.000 0.100 0.400 0.000 1.000
+360 do revive
+360 is get_up 1 0 0
+362 see
+place 482.759 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.231 0.456
+bone body 5.656 -10.000 -109.985
+bone head 11.375
+bone crest1 18.549
+bone crest2 8.364
+bone tail1 -7.926
+bone tail2 4.327
+bone wing_n1 80.500
+bone wing_n2 -4.000
+bone wing_f1 -60.125
+bone wing_f2 4.000
+bone n_u 31.219
+bone n_l -78.726
+bone n_f 67.657 7.000 42.000 1.571 1.571
+bone f_u 60.758
+bone f_l -94.759
+bone f_f 54.151 7.000 42.000 1.571 1.571
+face 0.213 0.325 0.969 0.100 0.233 0.000 1.000
+372 see
+place 482.759 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.212 0.516
+bone body -0.378 -10.000 -109.746
+bone head 0.403
+bone crest1 -19.613
+bone crest2 38.310
+bone tail1 -13.966
+bone tail2 8.007
+bone wing_n1 89.278
+bone wing_n2 -4.000
+bone wing_f1 7.903
+bone wing_f2 4.000
+bone n_u 33.318
+bone n_l -69.409
+bone n_f 59.319 7.000 42.000 1.423 1.423
+bone f_u 51.334
+bone f_l -73.589
+bone f_f 45.483 7.000 42.000 1.423 1.423
+face 0.254 0.075 0.711 0.100 -0.322 0.000 1.000
+400 do look off
+407 say revived
+407 is idle 1 1 0
+412 see
+place 482.759 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.995 1.010
+bone body -0.897 -10.000 -107.180
+bone head 4.520
+bone crest1 9.703
+bone crest2 -14.652
+bone tail1 -8.885
+bone tail2 -2.696
+bone wing_n1 7.301
+bone wing_n2 -4.000
+bone wing_f1 -4.658
+bone wing_f2 4.000
+bone n_u 8.249
+bone n_l -15.303
+bone n_f 7.529 7.000 42.000 0.999 0.999
+bone f_u 9.180
+bone f_l -9.668
+bone f_f 0.963 7.000 42.000 0.999 0.999
+face 0.598 -0.602 0.100 0.000 0.900 0.000 1.000
+420 see
+place 482.759 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.993 1.013
+bone body -0.897 -10.000 -106.773
+bone head 4.472
+bone crest1 28.018
+bone crest2 22.052
+bone tail1 -8.081
+bone tail2 10.700
+bone wing_n1 1.840
+bone wing_n2 -4.000
+bone wing_f1 -5.042
+bone wing_f2 4.000
+bone n_u 9.035
+bone n_l -16.756
+bone n_f 8.056 7.000 42.000 0.998 0.998
+bone f_u 10.016
+bone f_l -11.316
+bone f_f 1.635 7.000 42.000 0.998 0.998
+face 0.596 -0.594 0.100 0.000 0.895 0.000 1.000
 [scene random]
 1 world 0 0 0 0 1
 1 is idle 1 1 0

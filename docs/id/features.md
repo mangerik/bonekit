@@ -43,11 +43,12 @@ Cara memakai tiap fitur dijelaskan di [guide.md](guide.md).
 - **Format terbuka.** Isi file karakter dijelaskan di [format.md](../format.md) dan tidak memuat apa pun yang khusus Godot.
 - **Perilaku terbuka.** [runtime-spec.md](runtime-spec.md) menjelaskan apa yang dilakukan karakter di dalam game: bagaimana klip bercampur, apa memotong apa, bagaimana kaki melangkah, dan setiap sinyal. Data uji untuk keenam contoh menyertainya dalam teks biasa, untuk runtime dalam bahasa apa pun.
 - **Runtime tanpa engine.** `crates/play`, dalam Rust, menerima perintah dan jawaban dunia, lalu memberikan apa yang digambar dan apa yang terjadi. Ia lolos seluruh data uji.
-- **Karakter di halaman web.** Pemutar berukuran 156 KB memainkan karakter di sebuah kanvas, tanpa Godot: perintah, sinyal, dan gambarnya sama, termasuk wajah dan debunya. Ia mengikuti setelan gerak minimal dan beristirahat saat tidak terlihat. [Cara memakainya](guide.md#memasang-di-halaman-web).
+- **Karakter di halaman web.** Pemutar berukuran 159 KB memainkan karakter di sebuah kanvas, tanpa Godot: perintah, sinyal, dan gambarnya sama, termasuk wajah dan debunya. Ia mengikuti setelan gerak minimal dan beristirahat saat tidak terlihat. [Cara memakainya](guide.md#memasang-di-halaman-web).
 - **Atau benda bergambar untuk halaman web.** Baru, dan masih bisa berubah: `bonekit new nama --switch` atau `--loader` memulai sakelar atau penanda muat dalam file sekitar 49 KB, 14 KB dengan gzip. Ia diam sampai ada yang terjadi, dan selama diam pemutar tidak meminta satu frame pun. Ia punya kotak yang pas dengan halamannya dan tidak punya tulang yang harus ditulis. Tombol polos lebih baik dibuat dengan CSS. [Cara membuatnya](guide.md#sakelar-penanda-muat-dan-ikon-bergambar).
 - **Di dalam tombol, dengan satu baris HTML.** Baru, dan masih bisa berubah: `<bonekit-view src="send.bonekit">` di dalam tombol atau tautan biasa memainkan klip saat hover, tekan, fokus, dan klik, dengan mouse, jari, dan keyboard. Tombolnya tetap milik halaman, juga saat filenya hilang. Berapa pun jumlahnya di satu halaman, semuanya berbagi satu konteks WebGL. [Cara memakainya](guide.md#di-dalam-tombol-atau-tautan).
 - **Keadaan yang bertahan.** Baru, dan masih bisa berubah: `[state.hover]` bertahan selama mouse masih di sana, `[state.on]` menjadikan sakelar satu file yang menyala atau mati, dan maskot bisa "mendengarkan" atau "sibuk" selama halamannya mengatakan begitu. Beberapa boleh benar sekaligus, masing-masing datang dan pergi perlahan, dan yang diam tidak memakan apa pun. Di dalam tombol sebuah halaman, enam di antaranya mengikuti tombolnya sendiri; nama lain diaktifkan oleh halaman atau oleh skrip di Godot. [Cara memakainya](guide.md#keadaan-yang-bertahan).
 - **Reaksi di dalam file.** Baru, dan masih bisa berubah: `[on]` menyebut klip yang menjawab klik, klik dua kali, tekan lama, dan saat ia mulai terlihat, atau beberapa klip yang bergiliran. Halamannya tidak membutuhkan skrip untuk itu. Halaman mendapat kabar saat klip selesai, saat klip terpotong, dan saat klip melewati sebuah tanda, misalnya saat untuk sebuah suara; Godot mendapat kabar yang sama sebagai sinyal. [Cara memakainya](guide.md#reaksi-di-dalam-file).
+- **Mengikuti pointer.** Baru, dan masih bisa berubah: dengan satu baris `[follow]` mata sebuah maskot mengejar mouse atau jari, lalu kepalanya, lalu badannya, dan sesudah beberapa saat tanpa gerakan ia memandang ke depan lagi. Benda bergambar condong dengan bagian yang Anda sebut. Sejauh apa dan secepat apa tertulis di filenya, dan klip serta keadaan tetap berjalan di atasnya. Halaman atau game boleh memilih titiknya sendiri, di Godot untuk setiap karakter yang punya mata. [Cara memakainya](guide.md#mengikuti-pointer).
 - **Pemasangan sederhana.** Buka isi zip addon Bonekit di proyek Godot 4 dan bangun karakternya ke sana, lalu nyalakan addon itu sekali. Pengaturan render tidak perlu diubah. Addon hanya bekerja di editor; hasil ekspor game memuat scene biasa.
 
 Bentuk SVG yang didukung: `path` dengan semua perintahnya termasuk yang memotong dirinya sendiri, lingkaran, elips, persegi dengan atau tanpa sudut bulat, poligon, garis, `use`, grup, semua `transform` termasuk `matrix()`, isian, garis, transparansi, pemotongan dengan `clipPath`, serta gradasi lurus dan melingkar dengan `gradientTransform`. Gaya boleh ditulis sebagai atribut, `style`, atau CSS sederhana.
@@ -182,6 +183,7 @@ Karakter dikendalikan dari skrip game lewat satu node. Tanpa skrip pun karakter 
 | `defeat()` dan `revive()` | Kalah dan bangun |
 | `play(nama)` | Memainkan klip sendiri |
 | `react(kejadian)` | Memainkan yang dijawab file maskot atau benda bergambar untuk `click`, `double_click`, `hold`, atau `seen` |
+| `look_to(titik)` dan `look_ahead()` | Mata dan kepalanya mengejar sebuah titik di dunia, dan memandang ke depan lagi |
 | `hit_stop(detik)` | Membekukan pose sekejap |
 | `face_towards(arah)` dan `facing()` | Mengatur dan membaca arah hadap |
 | `state()` dan `can_act()` | Membaca keadaan dan apakah karakter bisa bertindak |
@@ -250,7 +252,6 @@ Angka di bawah diukur di Mac M2 Pro dengan renderer Compatibility. Angka dari HP
 | Fitur | Keterangan |
 |---|---|
 | Tulang dan bagian baru di editor | Ditambahkan di file data, seperti titik-titik mata, gelombang, dan efek. Editor langsung menampilkannya |
-| Mengikuti pointer | Di halaman web, karakter menjawab mouse, jari, dan keyboard dengan klip, dengan keadaan yang bertahan, dan dengan reaksi yang ditulis di filenya. Mengikuti pointer direncanakan. Sampai saat itu, halaman atau game yang mengerjakannya |
 | Teks, tata letak, dan skrip di dalam file, dan state machine yang digambar | Tidak direncanakan. Teks dan tata letak tetap milik halaman atau game |
 | Engine selain Godot dan browser | Belum ada. Runtime Rust yang menjadi dasarnya sudah ada |
 | Inti Rust sebagai unduhan, di web, di iOS, dan dicoba di HP serta Windows | Belum |

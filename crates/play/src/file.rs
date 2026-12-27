@@ -53,8 +53,29 @@ pub struct Head {
     /// Coming into view is answered each time, and not once.
     #[serde(default)]
     pub seen_again: bool,
+    /// What goes after a point. Only in version 5.
+    pub follow: Option<Follow>,
     #[serde(default)]
     pub facing_left: FacingLeft,
+}
+
+#[derive(Deserialize)]
+pub struct Follow {
+    /// Where it looks from.
+    pub from: Pair,
+    pub reach: f64,
+    /// Seconds after which whoever follows a pointer that does not move looks ahead again.
+    pub forget: f64,
+    pub moves: Vec<FollowMove>,
+}
+
+#[derive(Deserialize)]
+pub struct FollowMove {
+    pub channel: String,
+    /// How far at the right and at the bottom.
+    pub most: Pair,
+    /// Seconds that it is behind.
+    pub delay: f64,
 }
 
 #[derive(Deserialize)]
@@ -311,9 +332,9 @@ impl File {
             return Err("is not a Bonekit character file".into());
         }
         let version = number(8).ok_or(DAMAGED)?;
-        if !(1..=4).contains(&version) {
+        if !(1..=5).contains(&version) {
             return Err(format!(
-                "has format version {version}, this program reads versions 1 to 4"
+                "has format version {version}, this program reads versions 1 to 5"
             ));
         }
         let start = number(12).ok_or(DAMAGED)? as usize + 16;

@@ -266,6 +266,16 @@ impl BonekitCore {
     }
 
     #[func]
+    fn look_to(&mut self, point: Vector2) {
+        self.actor.look_at(Some(to_core(point)));
+    }
+
+    #[func]
+    fn look_ahead(&mut self) {
+        self.actor.look_at(None);
+    }
+
+    #[func]
     fn hit_stop(&mut self, seconds: f64) {
         self.actor.hit_stop(seconds);
     }

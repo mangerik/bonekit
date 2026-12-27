@@ -82,6 +82,8 @@ impl<'t> Game<'t> {
             "face" => a.face_towards(n(1)),
             "react" => given = Some(a.react(words[1])),
             "set" => given = Some(a.set(words[1], n(2) == 1.0)),
+            "look" if words[1] == "off" => _ = a.look_at(None),
+            "look" => given = Some(a.look_at(Some(Vec2::new(n(1), n(2))))),
             "calm" => a.reduced_motion = n(1) == 1.0,
             "size" => a.size = n(1),
             "place" => a.put(Vec2::new(n(1), n(2))),
@@ -395,11 +397,11 @@ fn states() -> Arc<Character> {
     Arc::new(Character::read(&built.ok().unwrap().bytes).unwrap())
 }
 
-/// The switch of the template with a state that goes on and one that runs once.
+/// The switch of the template with a state that goes on, one that runs once, and a knob that follows a point.
 fn still_states() -> Arc<Character> {
     let text =
         |file| std::fs::read_to_string(root().join("characters/_switch").join(file)).unwrap();
-    let more = "\n[state.turning]\nknob = { sin = [[20, 1]] }\n[state.once]\nlength = 0.5\nloop = false\nknob = [[0.0, 0], [0.5, 90]]\n";
+    let more = "\n[state.turning]\nknob = { sin = [[20, 1]] }\n[state.once]\nlength = 0.5\nloop = false\nknob = [[0.0, 0], [0.5, 90]]\n[follow]\nknob = 12\n";
     let built =
         bonekit_core::compile_text("s", &(text("character.toml") + more), &text("drawing.svg"));
     Arc::new(Character::read(&built.ok().unwrap().bytes).unwrap())
@@ -461,10 +463,10 @@ fn a_newer_file_is_refused_in_plain_words() {
     let built = bonekit_core::compile_folder(&root().join("characters/_switch"));
     let mut bytes = built.ok().unwrap().bytes;
     assert_eq!(bytes[8], 3);
-    bytes[8] = 5;
+    bytes[8] = 6;
     let why = Character::read(&bytes).err().unwrap();
     assert!(
-        why.contains("format version 5") && why.contains("versions 1 to 4"),
+        why.contains("format version 6") && why.contains("versions 1 to 5"),
         "{why}"
     );
 }
@@ -538,6 +540,84 @@ fn a_drawn_thing_rests_until_it_is_touched() {
     loader.reduced_motion = true;
     assert!(settles(&mut loader) < 5);
     assert_eq!(settles(&mut Actor::new(&kirana(), Vec2::ZERO, 1)), 600);
+}
+
+/// The pointer goes everywhere, at once and slowly. No joint is ever turned further than its file says, none stands still
+/// in the middle or shakes, and afterwards everything is as it was.
+#[test]
+fn what_follows_keeps_its_limits_and_comes_to_rest() {
+    let c = still_states();
+    let knob = c.bone("knob").unwrap();
+    let most = 12f64.to_radians();
+    let mut thing = Actor::new(&c, Vec2::ZERO, 1);
+    let angle = |thing: &mut Actor, to: Option<Vec2>, ticks: usize| {
+        assert!(thing.look_at(to));
+        let mut angles = vec![];
+        for _ in 0..ticks {
+            thing.tick(TICK);
+            angles.push(thing.pose().bones[knob].angle);
+        }
+        angles
+    };
+    let ahead = angle(&mut thing, None, 3)[2];
+    assert!(thing.rests());
+    let mut chance = 7u32;
+    for i in 0..400 {
+        chance = chance.wrapping_mul(48_271) % 0x7fff_ffff;
+        let to = Vec2::from_angle(f64::from(chance)) * f64::from(chance % 3000);
+        let all = angle(&mut thing, Some(to), 1 + i % 40);
+        assert!(all.iter().all(|a| a.abs() <= most + 1e-9), "{to:?} {all:?}");
+    }
+    // On its way it does not rest, or a page would stop painting it there.
+    angle(&mut thing, None, 200);
+    angle(&mut thing, Some(Vec2::new(5000.0, -20.0)), 5);
+    assert!(!thing.rests());
+    // Far to the right it arrives, without going past, and rests there.
+    let all = angle(&mut thing, Some(Vec2::new(5000.0, -20.0)), 200);
+    assert!((all[199] - most).abs() < 0.001 && thing.rests(), "{all:?}");
+    // A hand that shakes around the very place it looks from moves nothing that could be seen.
+    let from = c.heed.as_ref().unwrap().from;
+    angle(&mut thing, Some(from), 200);
+    for i in 0..60 {
+        let to = from + Vec2::from_angle(f64::from(i) * 2.4) * 0.5;
+        let now = angle(&mut thing, Some(to), 1)[0];
+        assert!((now - ahead).abs() < 0.002, "{now}");
+    }
+    let back = angle(&mut thing, None, 200);
+    assert_eq!(back[199], ahead);
+    assert!(thing.rests());
+    // What is no point is none, and does no harm.
+    let nowhere = angle(&mut thing, Some(Vec2::new(f64::NAN, 0.0)), 3);
+    assert_eq!(nowhere, [ahead; 3]);
+}
+
+/// The eyes are there first, then the head, and the body last.
+#[test]
+fn eyes_go_before_the_head_and_the_head_before_the_body() {
+    let c = states();
+    let mut pip = Actor::new(&c, Vec2::ZERO, 1);
+    let [head, body] = ["head", "body"].map(|b| c.bone(b).unwrap());
+    let still = |pip: &mut Actor| {
+        pip.tick(TICK);
+        let pose = pip.pose();
+        [pose.look.x, pose.bones[head].angle, pose.bones[body].angle]
+    };
+    let mut other = Actor::new(&c, Vec2::ZERO, 1);
+    pip.look_at(Some(Vec2::new(4000.0, 0.0)));
+    let most = [1.0, 7f64.to_radians(), 3f64.to_radians()];
+    let mut half = [0; 3];
+    for tick in 1..200 {
+        let (now, without) = (still(&mut pip), still(&mut other));
+        for i in 0..3 {
+            if half[i] == 0 && now[i] - without[i] > most[i] / 2.0 {
+                half[i] = tick;
+            }
+        }
+    }
+    assert!(
+        0 < half[0] && half[0] + 3 < half[1] && half[1] + 2 < half[2],
+        "{half:?}"
+    );
 }
 
 /// It asks nothing of the world, so a game that moves everybody by what they ask leaves it where it is.

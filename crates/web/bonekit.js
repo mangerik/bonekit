@@ -450,7 +450,7 @@ function kindAt(wasm, url) {
 
 /** One character on a stage. Made by `stage.add()`. Its orders and signals are those of docs/runtime-spec.md. */
 export class Character extends EventTarget {
-	#wasm; #at; #targets = new Map(); #size; #speeds; #wake;
+	#wasm; #at; #targets = new Map(); #size; #speeds; #wake; #to = null;
 	/** How many ticks it has looked the same, and will until something happens. @private */
 	rested = 0;
 
@@ -503,6 +503,13 @@ export class Character extends EventTarget {
 		if (at >= 0 && this.#wasm.bk_set(this.#at, at, !!on)) this.#wake();
 		return at >= 0;
 	}
+	/** Its eyes and its head, and whatever `[follow]` of its file names, go after a point of the world until `lookAhead()`. False if nothing of it can follow. */
+	lookAt(x, y) {
+		const yes = !!this.#wasm.bk_look(this.#at, x, y);
+		if (yes && (x !== this.#to?.[0] || y !== this.#to[1])) { this.#to = [x, y]; this.#wake(); }
+		return yes;
+	}
+	lookAhead() { if (this.#to) { this.#to = null; this.#wasm.bk_look_ahead(this.#at); this.#wake(); } }
 	/** Holds it still for a moment, to give a hit its weight. */
 	hitStop(seconds = 0.07) { this.#wasm.bk_hit_stop(this.#at, seconds); this.#wake(); }
 	faceTowards(direction) { this.#wasm.bk_face(this.#at, direction); this.#wake(); }
@@ -755,7 +762,10 @@ const GROUND = flatFloor({ floor: 0 });
 const LOOK = `:host { display: inline-block; position: relative; vertical-align: middle; contain: layout; }
 :host([hidden]) { display: none; }
 div { width: 2em; }
-canvas { position: absolute; pointer-events: none; }`;
+canvas, i { position: absolute; pointer-events: none; }
+i { left: 0; top: 0; }
+i + i { left: 100px; }
+i + i + i { left: 0; top: 100px; }`;
 
 /**
  * `<bonekit-view src="send.bonekit">`: one character that fits itself into its element and answers whoever uses the
@@ -767,16 +777,21 @@ canvas { position: absolute; pointer-events: none; }`;
  * What `[on]` of its file says about click, double_click, hold and seen is answered without an attribute. The element sends
  * `clip_completed`, `clip_cut` and `clip_mark` for the clips that play. New as well.
  *
+ * A file with `[follow]` looks at the mouse or the pen wherever it is on the page, and at a finger while it touches.
+ * `follow="off"` leaves that to `lookAt()`. New as well.
+ *
  * It only listens. The button stays a button of the page, with or without a picture in it. Only the click right after a long
  * press that the file has answered does not reach the page.
  */
 class View extends (globalThis.HTMLElement ?? Object) {
-	static observedAttributes = ['src', 'label'];
+	static observedAttributes = ['src', 'label', 'follow'];
 
 	// One graphics card for all of them, because a browser gives a page only about 16. Each picture is painted on a canvas
 	// that nobody sees, and copied into the canvas of its element.
 	static #painter; static #sheet; static #seen = new Set(); static #waiting = 0; static #last = 0; static #left = 0; static #calm; static #sizes; static #sight;
 	static #all = new Set(); static #roots = new WeakSet(); static #changes;
+	// Those that follow the pointer, where it is in the window, when it moved last, and what waits until one has seen enough of it.
+	static #heeding = new Set(); static #pointer = null; static #moved = 0; static #bored = 0; static #ends;
 
 	#canvas; #paper; #style; #who = null; #src; #asked; #box; #fitted; #ears;
 	// What it answers for, whether that is out of use, and whether a mouse is over it and something holds it down.
@@ -787,6 +802,8 @@ class View extends (globalThis.HTMLElement ?? Object) {
 	#met = false; #greeted;
 	// Something moves, or has to be painted anew.
 	#awake = false;
+	// The point of the window that the page has chosen, and three corners that tell where the element is, however it is turned.
+	#point = null; #corners;
 
 	constructor() {
 		super();
@@ -799,7 +816,8 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		this.#canvas.width = this.#canvas.height = 0;
 		this.#paper = this.#canvas.getContext('2d');
 		// The block gives it a width when the page gives none.
-		root.append(document.createElement('div'), this.#canvas);
+		this.#corners = [1, 2, 3].map(() => document.createElement('i'));
+		root.append(document.createElement('div'), ...this.#corners, this.#canvas);
 	}
 
 	/** Null until its file is there, see the event `load`. */
@@ -818,6 +836,14 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		return this.#who?.kind.states.includes(state) ?? false;
 	}
 
+	/**
+	 * Looks at a point of the window, such as `clientX` and `clientY` of an event, and no more at the pointer, until
+	 * `lookAhead()`. It may come before the file is there.
+	 */
+	lookAt(x, y) { this.#point = { x, y }; this.#wake(); }
+	/** Ends `lookAt()`: with `[follow]` in its file it looks at the pointer again, and otherwise ahead. */
+	lookAhead() { this.#point = null; this.#wake(); }
+
 	connectedCallback() {
 		// The label of a checkbox is as good as the checkbox, which often cannot be seen.
 		const near = this.closest(`${HOSTS}, label`);
@@ -828,6 +854,7 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		View.#follow(this.getRootNode());
 		this.#feel();
 		if (this.#who) this.#watch();
+		this.#heed();
 		if (!this.#who || this.#src !== this.getAttribute('src')) this.#load();
 	}
 
@@ -835,6 +862,7 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		this.#ears.abort();
 		this.#ears = null;
 		View.#all.delete(this);
+		this.#heed();
 		// Whether a mouse is over it where it comes next is asked anew.
 		this.#off = true;
 		this.#down = false;
@@ -851,6 +879,8 @@ class View extends (globalThis.HTMLElement ?? Object) {
 	attributeChangedCallback(name, old, now) {
 		if (name === 'src') {
 			if (this.#ears && old !== now) this.#load();
+		} else if (name === 'follow') {
+			this.#wake();
 		} else if (now) {
 			this.setAttribute('role', 'img');
 			this.setAttribute('aria-label', now);
@@ -933,6 +963,7 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		// A button out of use does not always hear that the mouse leaves it.
 		if (off) this.#over = this.#down = false;
 		else if (this.#off) this.#over = real.matches(':hover') && matchMedia('(hover: hover)').matches;
+		if (this.#off !== off) this.#wake();
 		this.#off = off;
 		if (!this.#who?.kind.states.length) return;
 		const now = {
@@ -958,6 +989,7 @@ class View extends (globalThis.HTMLElement ?? Object) {
 			this.#leave();
 			[this.#who, this.#src] = [who, src];
 			this.#measure(kind);
+			this.#heed();
 			if (kind.states.length) {
 				// What is on by now is there from the first picture on, which lies between two ticks.
 				this.#feel();
@@ -980,6 +1012,7 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		View.#painter.forget(this.#who);
 		this.#who.leave();
 		this.#who = null;
+		this.#heed();
 		this.#met = false;
 		this.#fitted = null;
 		this.#canvas.width = this.#canvas.height = 0;
@@ -989,6 +1022,32 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		this.#awake = true;
 		if (this.#who) this.#who.rested = 0;
 		View.#go();
+	}
+
+	// Joins those that follow the pointer, or leaves them. The page is listened to only while there are any.
+	#heed() {
+		const heeds = this.isConnected && this.#who?.kind.forget > 0;
+		View.#heeding[heeds ? 'add' : 'delete'](this);
+		View.#hear();
+	}
+
+	// Tells the character where to look, before a tick. Reads where the element is by now, so scrolling and any change of its size count.
+	#aim(now) {
+		const { kind } = this.#who;
+		const heeds = View.#heeding.has(this) && this.getAttribute('follow') !== 'off' && now - View.#moved < 1000 * kind.forget;
+		const to = this.#off || View.#calm.matches ? null : this.#point ?? (heeds ? View.#pointer : null);
+		if (!to || !this.#box?.width) return this.#who.lookAhead();
+		const [o, a, b] = this.#corners.map((corner) => corner.getBoundingClientRect());
+		const [ax, ay, bx, by, x, y] = [a.x - o.x, a.y - o.y, b.x - o.x, b.y - o.y, to.x - o.x, to.y - o.y];
+		const flat = ax * by - ay * bx;
+		// Folded away to nothing, it sees nothing.
+		if (!flat) return this.#who.lookAhead();
+		const at = [100 * (x * by - y * bx) / flat, 100 * (y * ax - x * ay) / flat];
+		const { stands, size } = kind;
+		const long = [this.#box.width, this.#box.height];
+		const zoom = Math.min(...long.map((n, i) => n / (stands[i + 2] - stands[i])));
+		const from = [this.#box.x, this.#box.y];
+		this.#who.lookAt(...at.map((n, i) => size * ((n - from[i] - long[i] / 2) / zoom + (stands[i] + stands[i + 2]) / 2)));
 	}
 
 	#watch() {
@@ -1012,8 +1071,9 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		kind.stands ??= kind.fits ?? kind.reach(kind.clips.findIndex((c) => c.name === 'idle'), 1);
 		const size = [0, 1].map((i) => kind.stands[i + 2] - kind.stands[i]);
 		const most = (n, m, side) => (side < 2 ? Math.min : Math.max)(n, m);
-		// All states can be on at once, and a clip over them.
-		kind.room ??= kind.states.reduce((room, _, i) => {
+		// All states can be on at once, a clip over them, and all of it can lean towards the pointer.
+		const more = [...kind.states, ...(kind.forget ? ['follow'] : [])];
+		kind.room ??= more.reduce((room, _, i) => {
 			const reach = kind.reach(kind.clips.length + i, 12);
 			return room.map((n, side) => n + most(0, reach[side] - kind.stands[side], side));
 		}, kind.clips.reduce((room, clip, i) => {
@@ -1110,6 +1170,46 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		root.addEventListener('reset', () => setTimeout(ask), true);
 	}
 
+	// One listener of each kind for the whole page, however many follow. It only writes down where the pointer is.
+	static #hear() {
+		if (!View.#heeding.size === !View.#ends) return;
+		if (View.#ends) {
+			View.#ends.abort();
+			clearTimeout(View.#bored);
+			[View.#ends, View.#pointer, View.#bored] = [null, null, 0];
+			return;
+		}
+		const { signal } = View.#ends = new AbortController();
+		const on = (names, what, target = window) => { for (const name of names) target.addEventListener(name, what, { signal, passive: true, capture: true }); };
+		const at = (e) => {
+			View.#pointer = { x: e.clientX, y: e.clientY };
+			View.#moved = performance.now();
+			View.#stir();
+			View.#bored ||= setTimeout(View.#tire, 100);
+		};
+		const gone = () => { View.#pointer = null; View.#stir(); };
+		// A finger that scrolls sends no more pointer events, but those of touch go on.
+		on(['pointermove', 'pointerdown'], (e) => { if (e.pointerType !== 'touch') at(e); });
+		on(['touchstart', 'touchmove'], (e) => at(e.touches[0]));
+		on(['touchend', 'touchcancel'], (e) => { if (!e.touches.length) gone(); });
+		on(['pointerout'], (e) => { if (e.pointerType !== 'touch' && !e.relatedTarget) gone(); });
+		// The pointer stays, and the page moves under it.
+		on(['scroll', 'resize'], () => { if (View.#pointer) View.#stir(); });
+	}
+
+	static #stir() {
+		if (View.#calm.matches) return;
+		for (const view of View.#heeding) if (!view.#off && view.getAttribute('follow') !== 'off') view.#wake();
+	}
+
+	// Wakes those that have had enough of a pointer that does not move. One timer does for all of them.
+	static #tire = () => {
+		const still = performance.now() - View.#moved;
+		const left = [...View.#heeding].map((view) => 1000 * view.#who.kind.forget - still);
+		View.#bored = left.some((n) => n > 0) ? setTimeout(View.#tire, Math.min(...left.filter((n) => n > 0)) + 1) : 0;
+		if (left.some((n) => n <= 0)) View.#stir();
+	};
+
 	static #open() {
 		if (View.#painter) return;
 		const canvas = document.createElement('canvas');
@@ -1163,7 +1263,9 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		View.#left -= ticks * TICK;
 		const awake = [...View.#seen].filter((view) => view.#awake);
 		for (const view of awake) {
-			view.#who?.calm(View.#calm.matches);
+			if (!view.#who) continue;
+			view.#who.calm(View.#calm.matches);
+			view.#aim(performance.now());
 			for (let i = 0; i < ticks; i++) view.#who?.tick(GROUND);
 		}
 		// A signal may have taken one off the page meanwhile.

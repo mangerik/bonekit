@@ -45,7 +45,7 @@ Drawing, joints, parts, face, chains and effects are the same as for any other c
 | `collision`, `jump_speed`, `gravity`, `dust` | Not there |
 | `[legs]` | Only if the feet shall hold their place while the body bends: `bones`, `ball` and `bend`, and nothing about steps. Without legs, draw the feet as a part on `root` |
 | Clips | `[idle]`, and your own as `[clip.name]`, which [`[on]`](#reactions-in-the-file) can call. `[walk]`, `[land]`, `[attack]` and all others of a game are refused |
-| Where it looks | It may look at whoever looks at it. A character for a game faces right |
+| Where it looks | It may look at whoever looks at it, and with the one line [`[follow]`](#follow-the-pointer) it looks at the mouse. A character for a game faces right |
 
 **Its clips.** Breathing, glancing and blinking come with `[idle]`; write there what else it does while it waits. Every gesture is a [clip of your own](#your-own-clips). What a good one needs:
 
@@ -86,7 +86,7 @@ Drawing, joints, parts, face, chains and effects are the same as for any other c
 
 **In the [editor](#the-editor)** the list at the left shows what a mascot has: *Standing*, with its idle, and *Clips*, with its own. Everything that belongs to a game is gone: moving while a clip plays, the hit area and the box that touches walls. The field on the start screen asks whether it is for a game or a mascot.
 
-In a web page a mascot can answer hover, press, focus and click without a script, see [In a button or a link](#in-a-button-or-a-link). Better still, its file says so itself: [`[on]`](#reactions-in-the-file) names the clips that answer a click, a double click, a long press and coming into view. It does not follow a pointer. What should last, such as listening or being busy, is [a state](#states-that-last) that the page switches: `pip.set('listening', true)`; `bonekit guide ui` has all about them.
+In a web page a mascot can answer hover, press, focus and click without a script, see [In a button or a link](#in-a-button-or-a-link). Better still, its file says so itself: [`[on]`](#reactions-in-the-file) names the clips that answer a click, a double click, a long press and coming into view, and [`[follow]`](#follow-the-pointer) lets its eyes, head and body go after the pointer. What should last, such as listening or being busy, is [a state](#states-that-last) that the page switches: `pip.set('listening', true)`; `bonekit guide ui` has all about them.
 
 ## A drawn switch, a loader, an icon
 
@@ -241,10 +241,66 @@ marks = [[0.48, "jump"], [0.74, "land"]]
 
 **Checking it.** `bonekit check` finds a clip that does not exist, a reaction without a clip and a mark outside its clip. `bonekit look` says in words what is answered and where the marks are. A file with `[on]` or marks needs the player and the addon of the same version of Bonekit or a newer one; an older one says that it cannot read it. The editor keeps both and plays the clips, but it cannot try the reactions yet.
 
+### Follow the pointer
+
+**New, and may still change.** `[follow]` lets a mascot look at the mouse, and a drawn thing lean towards it. For a mascot with a face the one line is enough:
+
+```toml
+[follow]
+```
+
+Its eyes go first, then the head tilts and comes along, and last the body leans a little. When the pointer rests for 2.5 seconds or leaves the page, it looks ahead again. Change what does not fit it:
+
+```toml
+[follow]
+eyes = 0.8                              # 1 is as far as the eyes can look
+head = { most = 9, delay = 0.25 }       # degrees, and how many seconds it is behind
+"head.pos" = [8, 5]                     # how far it moves, sideways and up or down
+body = 0                                # stays where it is
+reach = 900                             # from here on it goes no further, in units of the drawing
+forget = 4                              # seconds without movement until it looks ahead again
+```
+
+| | Without a word about it |
+|---|---|
+| `eyes` | 1, and 0.12 seconds behind. 1 is all of their [`eye_travel`](#what-is-in-charactertoml) |
+| The bone of the face | 6 degrees, 0.3 seconds behind, and its `.pos` a little over 1 percent of the height |
+| The trunk, the first bone on `root` | 2.5 degrees, 0.55 seconds behind |
+| `reach` | Twice the height of the eyes above the ground |
+| `forget` | 2.5 |
+
+**One number** for a turn is for a point at the side: the part leans towards it. `[a, b]` adds `b` degrees for a point below, and takes them away for one above. For `eyes` and for `.pos` one number counts in both directions. A number below 0 leans away.
+
+**A drawn thing** has no face, so it says what follows: any part or bone with a point of its own. This flower bends towards the mouse, the stem slower than the head:
+
+```toml
+[follow]
+stem = { most = 8, delay = 0.4 }
+flower = { most = 12, delay = 0.2 }
+"flower.pos" = [6, 4]
+```
+
+**It goes on under everything else.** A clip or a state that turns the head turns it from where it is by then, and afterwards it still looks at you. Only the eyes cannot do two things: a clip or a state that moves `look` has them for as long as it shows. What hangs on the head, as hair and leaves in `[chains]`, swings along.
+
+**In a web page** `<bonekit-view>` does it by itself: after a mouse or a pen anywhere on the page, and after a finger while it touches. It never holds up a click or the scrolling. `follow="off"` on the element switches it off there. A button that is disabled does not look, and with [reduced motion](#reduced-motion) nobody does. When all have arrived and the pointer rests, a drawn thing asks for no frame.
+
+**Another point than the pointer.** A page says `view.lookAt(x, y)`, with x and y as in `clientX` and `clientY`, for example at the field that is being filled in, and `view.lookAhead()` ends it. On a `Stage` and in Godot nobody looks at the pointer by itself; there the point is one of the world:
+
+```gdscript
+func _process(_delta):
+	$Pip.look_to(get_global_mouse_position())
+```
+
+`$Pip.look_ahead()` ends it. `look_to()` and `lookAt()` also work for a character of a game that has eyes, without `[follow]` and without building it again: its eyes go after the point and its head nods. `[follow]` itself is only for a mascot and for `kind = "ui"`.
+
+**Checking it.** `bonekit look pip --clip follow -o follow.png` shows it in eight directions. `bonekit check` finds a part that does not exist or has no point of its own, eyes that cannot move, and what goes further than its joint. A file with `[follow]` needs the player and the addon of the same version of Bonekit or a newer one; an older one says that it cannot read it.
+
+**It should help nobody to find something.** Who uses a finger or the keyboard sees little of it, so it is decoration.
+
 **What it cannot do yet**
 
-- It does not follow a pointer, and a clip cannot be held at a point, as for a progress bar.
-- It is for web pages. Godot plays it too, but its own buttons do not know it: your script says `set("hover", true)` and `react(&"click")`. The editor opens and saves a file with states and shows its clips, on a stage that still has a ground; it cannot try the states and reactions yet.
+- A clip cannot be held at a point, as for a progress bar.
+- It is for web pages. Godot plays it too, but its own buttons do not know it: your script says `set("hover", true)` and `react(&"click")`. The editor opens and saves a file with states and shows its clips, on a stage that still has a ground; it cannot try the states, the reactions and the following yet.
 
 ## After a picture
 
@@ -418,7 +474,7 @@ bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # lar
 
 | | |
 |---|---|
-| `--clip` | The clip to show, moment by moment, or up to four with commas between them. Each then has a row of its own. `state.on` is a [state](#states-that-last). Without it every clip shows the moment that tells most, for example where a strike hits, and every state how it holds |
+| `--clip` | The clip to show, moment by moment, or up to four with commas between them. Each then has a row of its own. `state.on` is a [state](#states-that-last), and `follow` shows what [follows the pointer](#follow-the-pointer), in up to eight directions. Without it every clip shows the moment that tells most, for example where a strike hits, and every state how it holds |
 | `--moments` | How many moments of the clip, 8 without it and at most 50. With 1 it is the moment that tells most. Of several clips 5 each, or fewer |
 | `--size` | Px of each moment, 320 without it, from 100 to 1000 |
 | `--joints` | A pin with its name on every joint, and a ruler in the units of `drawing.svg` |
@@ -1136,6 +1192,7 @@ Without a script you can already try a character: arrows, Shift, `ui_accept` and
 | `play(&"name") -> bool` | one of your own clips |
 | `set_state(&"name", on) -> bool`, `set("name", on)` | switches a [state](#states-that-last) of a mascot or a drawn thing on or off |
 | `react(&"click") -> bool` | plays what the [file answers](#reactions-in-the-file) to `click`, `double_click`, `hold` or `seen`. `false` if it has nothing for it |
+| `look_to(point) -> bool`, `look_ahead()` | its eyes and head go after a point of the world, see [Follow the pointer](#follow-the-pointer), and look ahead again. `false` if nothing of it can follow |
 | `hit_stop(seconds := 0.07)` | freezes the pose for a moment, so a strike feels heavy |
 | `face_towards(direction)` | faces -1 left or 1 right |
 | `facing()`, `state()`, `can_act()`, `down` | where it faces; the name of its state; whether it may act; whether it is defeated |
@@ -1286,7 +1343,7 @@ func _on_defeat_finished() -> void:
 
 ## Putting it into a web page
 
-A page can play a character without Godot. The player is two files that lie side by side, `bonekit.js` and `bonekit.wasm`, 156 KB together when the server compresses them. It moves and paints a character as Godot does; checks on every change hold both to the same pictures.
+A page can play a character without Godot. The player is two files that lie side by side, `bonekit.js` and `bonekit.wasm`, 159 KB together when the server compresses them. It moves and paints a character as Godot does; checks on every change hold both to the same pictures.
 
 1. Build the player once. It needs [Rust](https://rustup.rs) with its target for the browser, and writes both files to `target/player/`:
 
@@ -1339,7 +1396,7 @@ A character file is large, 0.8 to 4.5 MB for the examples, but shrinks to a quar
 | `stage.cast` | The characters from back to front |
 | `stage.paused`, `stage.close()` | Holds everything; ends it and takes everybody off the stage |
 
-**A character** takes the same orders as [in Godot](#controlling-it-from-a-script), in the spelling of JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `react(event)`, `set(state, on)`, `hitStop(seconds)`, `faceTowards(direction)` and `place(x, y)`. You read `mascot`, `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips` and `size`, which you may also set. `remove()` takes it off the stage.
+**A character** takes the same orders as [in Godot](#controlling-it-from-a-script), in the spelling of JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `react(event)`, `set(state, on)`, `lookAt(x, y)`, `lookAhead()`, `hitStop(seconds)`, `faceTowards(direction)` and `place(x, y)`. You read `mascot`, `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips` and `size`, which you may also set. `remove()` takes it off the stage.
 
 **The signals** are events with the same names: `hero.addEventListener('footstep', (e) => ...)`. `e.detail` is the leg, the clip or what was hit, and for `clip_mark` it is `{ mark, clip }`.
 
@@ -1382,11 +1439,13 @@ Name your clips like this, or say which clip it is with an attribute of the same
 
 **What should last,** such as a hover for as long as the mouse is there or a switch that is on, is no clip but a state of the file, `[state.hover]` and `[state.on]`: see [States that last](#states-that-last), `bonekit guide ui`. They follow the same button by themselves.
 
+**Eyes that follow the mouse** come with `[follow]` in the file, and `follow="off"` switches them off for one element: see [Follow the pointer](#follow-the-pointer).
+
 **Size.** The character as it stands fills the element and keeps its proportions; one with `kind = "ui"` does it with its `box`. Give the element a width and a height in CSS, so that nothing moves while it loads; with only one of them the other follows. What a clip moves further out is painted over the edge and takes no room.
 
 **For people who cannot see it.** Inside a button or a link the picture is hidden from screen readers, so write the name of the button as text or as `aria-label`. Alone it needs `label="..."`, which says who it is; `label=""` means that it only decorates. An element that stands alone cannot be reached with the keyboard: put it into a `<button>` if a click on it does something that matters.
 
-**From a script.** `view.play('cheer')` plays a clip and says whether it does. `view.react('hold')` plays what the file answers to it. `view.set('listening', true)` switches a [state](#states-that-last). `view.character` is the [character](#putting-it-into-a-web-page), or `null` until it is there; then the element sends `load`, or `error` with the reason. It also sends [`clip_completed`, `clip_cut` and `clip_mark`](#reactions-in-the-file). Another `src` takes the place of the first without a gap.
+**From a script.** `view.play('cheer')` plays a clip and says whether it does. `view.react('hold')` plays what the file answers to it. `view.set('listening', true)` switches a [state](#states-that-last). `view.lookAt(x, y)` and `view.lookAhead()` choose [where it looks](#follow-the-pointer). `view.character` is the [character](#putting-it-into-a-web-page), or `null` until it is there; then the element sends `load`, or `error` with the reason. It also sends [`clip_completed`, `clip_cut` and `clip_mark`](#reactions-in-the-file). Another `src` takes the place of the first without a gap.
 
 **An icon that acts.** This paper plane is still until someone comes, and flies off when it is clicked. It is [a drawn thing](#a-drawn-switch-a-loader-an-icon), so it has a box and no bones. This is all of `send/character.toml`:
 
@@ -1440,9 +1499,8 @@ And `send/drawing.svg`:
 
 - **A mascot as a button breathes, glances and blinks.** Someone alive may do that. For a thing write `kind = "ui"`.
 - **What always turns**, as in a sign for loading, belongs in `[idle]`, whose end has to meet its beginning. Say it in words as well.
-- It does not follow a pointer.
 
-**When CSS is the better choice.** A plain button is made with CSS: one that changes its colour, grows a little or moves an icon. It needs nothing to load, while the player is 156 KB and every file adds some. `<bonekit-view>` is worth it for what is drawn and alive: a character in the button, a drawn switch, a loader, an icon that acts, a mascot.
+**When CSS is the better choice.** A plain button is made with CSS: one that changes its colour, grows a little or moves an icon. It needs nothing to load, while the player is 159 KB and every file adds some. `<bonekit-view>` is worth it for what is drawn and alive: a character in the button, a drawn switch, a loader, an icon that acts, a mascot.
 
 The button works as a button before the player is there, when a file is missing and without WebGL; then only the picture is not there. The player never holds back a key or the scrolling, and of the clicks only the one after a [long press that the file answers](#reactions-in-the-file). All elements of a page share one WebGL context. They ask for no frame while they are out of view, or while nothing in them moves. In Chrome on a Mac with M2 Pro, 40 icons of 40 x 40 that all move run at 60 frames per second with 0.5 ms of JavaScript in each; Firefox needs 6 ms for the same.
 

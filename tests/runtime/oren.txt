@@ -19265,6 +19265,887 @@ bone hf_l 1.289
 bone hf_f 52.218 -46.000 54.000 0.979 0.979
 face 0.550 0.000 0.100 0.000 -0.300 0.300 1.000
 hidden claws leg_strike mouth_ouch
+[scene look at a point]
+1 world 0 0 0 0 1
+1 is idle 1 1 0
+5 do look 900 -900 : yes
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 0.364 -119.636 -179.856
+bone spine 0.000
+bone chest -0.002
+bone ribs 0.000 0.000 0.000 1.000 1.000
+bone neck 0.024
+bone head -0.568
+bone ear_n1 1.174
+bone ear_n2 -0.024
+bone ear_f1 1.085
+bone ear_f2 -0.065
+bone ra1 -33.343
+bone ra2 -22.498
+bone ra3 7.721
+bone rb1 -46.547
+bone rb2 -18.511
+bone rb3 9.984
+bone fn_u 2.178
+bone fn_l -4.902
+bone fn_f 2.363
+bone ff_u 2.528
+bone ff_l -5.580
+bone ff_f 2.690
+bone tail1 40.009
+bone tail2 27.097
+bone tail3 10.724
+bone tail4 -9.051
+bone tail5 -29.559
+bone tail6 -41.461
+bone tail7 -35.329
+bone hn_u -0.306
+bone hn_l 0.195
+bone hn_f -0.253
+bone hf_u -0.436
+bone hf_l 0.528
+bone hf_f -0.456
+face 0.384 -0.245 0.140 0.000 0.100 0.000 1.000
+hidden claws leg_strike mouth_ouch
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 0.600 -118.531 -178.274
+bone spine 0.000
+bone chest -0.108
+bone ribs 0.000 0.000 0.000 1.002 1.007
+bone neck 0.023
+bone head -4.063
+bone ear_n1 0.094
+bone ear_n2 -0.741
+bone ear_f1 0.002
+bone ear_f2 -1.078
+bone ra1 -31.649
+bone ra2 -17.350
+bone ra3 12.426
+bone rb1 -44.840
+bone rb2 -15.036
+bone rb3 9.773
+bone fn_u 5.484
+bone fn_l -10.934
+bone fn_f 4.958
+bone ff_u 5.905
+bone ff_l -11.738
+bone ff_f 5.340
+bone tail1 42.982
+bone tail2 33.038
+bone tail3 14.697
+bone tail4 -13.124
+bone tail5 -39.778
+bone tail6 -58.501
+bone tail7 -42.118
+bone hn_u -0.966
+bone hn_l 2.259
+bone hn_f -1.893
+bone hf_u -1.169
+bone hf_l 2.792
+bone hf_f -2.223
+face 0.643 -0.534 0.140 0.000 0.100 0.000 1.000
+hidden claws leg_strike mouth_ouch
+60 do move 1
+60 is walk 1 1 0
+62 see
+place 2.832 -0.001 84.946 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 0.356 -117.970 -175.162
+bone spine -0.141
+bone chest -1.265
+bone ribs 0.000 0.000 0.000 1.008 1.036
+bone neck 0.723
+bone head -4.860
+bone ear_n1 1.379
+bone ear_n2 0.209
+bone ear_f1 3.121
+bone ear_f2 -0.637
+bone ra1 -33.430
+bone ra2 -14.235
+bone ra3 21.169
+bone rb1 -44.635
+bone rb2 -8.678
+bone rb3 17.898
+bone fn_u 24.404
+bone fn_l -49.061
+bone fn_f 39.720
+bone ff_u 8.815
+bone ff_l -10.829
+bone ff_f 3.065
+bone tail1 42.865
+bone tail2 35.448
+bone tail3 27.006
+bone tail4 10.029
+bone tail5 -11.883
+bone tail6 -36.137
+bone tail7 -53.361
+bone hn_u 3.169
+bone hn_l 1.289
+bone hn_f -8.482
+bone hf_u -11.658
+bone hf_l 17.371
+bone hf_f 6.394
+face 0.617 -0.513 0.112 0.000 0.233 0.000 1.000
+hidden claws leg_strike mouth_ouch
+74 say footstep fn
+84 say footstep hf
+93 see
+place 130.142 -0.001 261.373 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips -0.521 -119.400 -178.503
+bone spine 1.424
+bone chest -0.012
+bone ribs 0.000 0.000 0.000 1.000 0.996
+bone neck -2.192
+bone head -8.959
+bone ear_n1 -5.362
+bone ear_n2 13.373
+bone ear_f1 -11.436
+bone ear_f2 -7.678
+bone ra1 -8.027
+bone ra2 -15.520
+bone ra3 19.634
+bone rb1 -13.913
+bone rb2 -4.238
+bone rb3 0.773
+bone fn_u 18.572
+bone fn_l -16.638
+bone fn_f 13.333
+bone ff_u -32.095
+bone ff_l 14.634 -21.781 70.527
+bone ff_f 7.910 20.743 66.379
+bone tail1 38.169
+bone tail2 40.496
+bone tail3 23.479
+bone tail4 -6.416
+bone tail5 -26.681
+bone tail6 -32.890
+bone tail7 -31.542
+bone hn_u -31.296
+bone hn_l 50.664
+bone hn_f 29.371
+bone hf_u -5.412
+bone hf_l 2.401
+bone hf_f 3.533
+face 0.566 -0.565 0.120 0.000 0.250 0.000 1.000
+hidden claws leg_strike mouth_ouch
+94 say footstep ff
+104 say footstep hn
+115 say footstep fn
+120 do look -900 0 : yes
+124 see
+place 265.184 -0.001 261.373 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips -0.942 -120.259 -174.759
+bone spine -1.203
+bone chest -3.105
+bone ribs 0.000 0.000 0.000 1.000 1.006
+bone neck 2.036
+bone head -2.118
+bone ear_n1 -3.483
+bone ear_n2 -24.661
+bone ear_f1 7.886
+bone ear_f2 7.050
+bone ra1 -25.889
+bone ra2 9.751
+bone ra3 17.190
+bone rb1 -30.762
+bone rb2 -4.694
+bone rb3 14.278
+bone fn_u -6.560
+bone fn_l 14.634 -21.084 68.273
+bone fn_f -2.824 20.080 64.257
+bone ff_u 31.831
+bone ff_l -60.491
+bone ff_f 73.742
+bone tail1 59.051
+bone tail2 22.169
+bone tail3 10.666
+bone tail4 -9.864
+bone tail5 -28.297
+bone tail6 -43.730
+bone tail7 -48.584
+bone hn_u 3.957
+bone hn_l 16.960
+bone hn_f 1.612
+bone hf_u -19.164
+bone hf_l -13.349
+bone hf_f 24.534
+face -0.117 -0.238 0.120 0.000 0.250 0.000 1.000
+hidden claws leg_strike mouth_ouch
+125 say footstep hf
+135 say footstep ff
+145 say footstep hn
+150 do attack : yes
+150 say attack_started
+150 is attack 1 1 1
+152 see
+place 387.158 -0.001 261.373 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips -0.248 -117.631 -174.027
+bone spine -4.332
+bone chest -4.579
+bone ribs 0.000 0.000 0.000 1.000 1.008
+bone neck 8.820
+bone head 7.856
+bone ear_n1 -22.913
+bone ear_n2 6.292
+bone ear_f1 1.469
+bone ear_f2 -7.210
+bone ra1 -28.642
+bone ra2 3.132
+bone ra3 30.539
+bone rb1 -35.879
+bone rb2 10.797
+bone rb3 -2.695
+bone fn_u 40.926
+bone fn_l -71.561
+bone fn_f -1.523
+bone ff_u 11.573
+bone ff_l 14.634 -22.827 73.917
+bone ff_f -11.852 21.740 69.569
+bone tail1 34.005
+bone tail2 30.338
+bone tail3 3.853
+bone tail4 -2.439
+bone tail5 -11.025
+bone tail6 -19.008
+bone tail7 -20.028
+bone hn_u -15.345
+bone hn_l 8.207
+bone hn_f 7.385
+bone hf_u -18.390
+bone hf_l 45.342
+bone hf_f 29.708
+face 0.375 0.094 0.205 0.000 -0.815 0.116 0.923
+hidden claws leg_strike mouth_ouch
+155 say footstep fn
+155 see
+place 400.226 -0.001 261.373 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 2.485 -120.058 -179.880
+bone spine -7.311
+bone chest -7.311
+bone ribs 0.000 0.000 0.000 1.000 0.992
+bone neck 14.622
+bone head 12.215
+bone ear_n1 -37.663
+bone ear_n2 0.203
+bone ear_f1 12.654
+bone ear_f2 -2.040
+bone ra1 -33.240
+bone ra2 -4.066
+bone ra3 33.397
+bone rb1 -44.492
+bone rb2 9.945
+bone rb3 15.826
+bone fn_u -49.864
+bone fn_l -125.315
+bone fn_f 115.129
+bone ff_u 14.523
+bone ff_l 14.634 -22.662 73.380
+bone ff_f 3.499 21.582 69.064
+bone tail1 19.459
+bone tail2 21.904
+bone tail3 25.904
+bone tail4 4.763
+bone tail5 4.319
+bone tail6 0.763
+bone tail7 -4.792
+bone hn_u -8.256
+bone hn_l 1.262
+bone hn_f 4.509
+bone hf_u -37.810
+bone hf_l 52.599
+bone hf_f 24.070
+face 0.500 0.100 0.267 0.000 -1.200 0.250 0.833
+hidden front_near mouth_ouch
+162 say hit_started
+166 say footstep hf
+169 say hit_ended
+176 say footstep ff
+184 say attack_finished
+184 is walk 1 1 0
+186 say footstep hn
+186 see
+place 535.269 -0.001 261.373 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips -1.469 -119.615 -173.517
+bone spine -0.729
+bone chest -3.235
+bone ribs 0.000 0.000 0.000 1.000 1.010
+bone neck 1.641
+bone head 5.736
+bone ear_n1 0.818
+bone ear_n2 5.699
+bone ear_f1 3.063
+bone ear_f2 6.905
+bone ra1 -17.180
+bone ra2 -38.096
+bone ra3 36.989
+bone rb1 -24.056
+bone rb2 -47.713
+bone rb3 23.832
+bone fn_u 33.783
+bone fn_l -65.997
+bone fn_f 70.427
+bone ff_u -4.696
+bone ff_l 14.634 -21.697 70.258
+bone ff_f -4.505 20.664 66.125
+bone tail1 52.999
+bone tail2 32.714
+bone tail3 16.548
+bone tail4 -0.809
+bone tail5 -12.557
+bone tail6 -36.886
+bone tail7 -26.809
+bone hn_u -18.542
+bone hn_l -9.967
+bone hn_f 21.449
+bone hf_u 3.206
+bone hf_l 19.329
+bone hf_f 5.568
+face -0.785 0.165 0.120 0.000 0.250 0.000 1.000
+hidden claws leg_strike mouth_ouch
+196 say footstep fn
+200 do move 0
+208 is idle 1 1 0
+209 world 609.869385 -0.00057 0 0 1
+210 see
+place 609.869 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 1.538 -121.988 -179.786
+bone spine -1.999
+bone chest -1.777
+bone ribs 0.000 0.000 0.000 1.000 0.993
+bone neck 2.224
+bone head 4.201
+bone ear_n1 -8.284
+bone ear_n2 -1.814
+bone ear_f1 -19.135
+bone ear_f2 -14.646
+bone ra1 -34.510
+bone ra2 -4.345
+bone ra3 58.713
+bone rb1 -30.879
+bone rb2 -17.599
+bone rb3 32.846
+bone fn_u -1.191
+bone fn_l -13.156
+bone fn_f 16.584
+bone ff_u 26.032
+bone ff_l -43.106
+bone ff_f 47.114
+bone tail1 45.197
+bone tail2 43.526
+bone tail3 16.596
+bone tail4 -12.078
+bone tail5 -33.320
+bone tail6 -49.290
+bone tail7 -38.850
+bone hn_u 4.082
+bone hn_l 7.672
+bone hn_f -9.593
+bone hf_u -22.426
+bone hf_l 7.761
+bone hf_f 11.028
+face -0.785 0.156 0.123 0.000 0.230 0.000 1.000
+hidden claws leg_strike mouth_ouch
+217 see
+place 609.869 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 0.911 -120.700 -179.815
+bone spine -0.922
+bone chest -0.821
+bone ribs 0.000 0.000 0.000 1.000 0.997
+bone neck 1.037
+bone head 2.922
+bone ear_n1 0.629
+bone ear_n2 -17.558
+bone ear_f1 9.077
+bone ear_f2 -17.012
+bone ra1 -26.049
+bone ra2 -42.433
+bone ra3 53.677
+bone rb1 -27.074
+bone rb2 -29.574
+bone rb3 16.578
+bone fn_u 14.083
+bone fn_l -28.486
+bone fn_f 15.234
+bone ff_u 1.936
+bone ff_l -2.576
+bone ff_f 1.472
+bone tail1 45.579
+bone tail2 36.661
+bone tail3 26.332
+bone tail4 6.751
+bone tail5 -35.290
+bone tail6 -53.349
+bone tail7 -51.675
+bone hn_u -8.367
+bone hn_l 16.444
+bone hn_f -8.988
+bone hf_u -5.155
+bone hf_l 1.903
+bone hf_f 2.341
+face -0.785 0.156 0.132 0.000 0.160 0.000 1.000
+hidden claws leg_strike mouth_ouch
+240 do look 600 -100 : yes
+248 see
+place 609.869 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 0.657 -118.178 -177.348
+bone spine 0.000
+bone chest -0.241
+bone ribs 0.000 0.000 0.000 1.003 1.014
+bone neck 0.084
+bone head 3.343
+bone ear_n1 -1.044
+bone ear_n2 -1.044
+bone ear_f1 -1.476
+bone ear_f2 -0.901
+bone ra1 -32.136
+bone ra2 -25.394
+bone ra3 44.380
+bone rb1 -44.406
+bone rb2 -29.109
+bone rb3 10.619
+bone fn_u 6.871
+bone fn_l -13.267
+bone fn_f 5.980
+bone ff_u 7.219
+bone ff_l -13.914
+bone ff_f 6.279
+bone tail1 43.376
+bone tail2 33.927
+bone tail3 17.527
+bone tail4 -9.141
+bone tail5 -35.935
+bone tail6 -59.243
+bone tail7 -43.135
+bone hn_u -1.401
+bone hn_l 3.472
+bone hn_f -2.728
+bone hf_u -5.029
+bone hf_l 4.820
+bone hf_f -0.448
+face -0.487 0.379 0.466 0.000 0.100 0.000 1.000
+hidden claws leg_strike mouth_ouch
+270 do defeat
+270 is defeated 1 0 0
+272 see
+place 609.869 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.942 1.041
+bone hips -9.879 -144.697 -183.293
+bone spine 0.714
+bone chest 0.500
+bone ribs 0.000 0.000 0.000 1.010 1.043
+bone neck -11.525
+bone head -8.947
+bone ear_n1 -18.032
+bone ear_n2 -1.568
+bone ear_f1 42.886
+bone ear_f2 31.361
+bone ra1 -73.142
+bone ra2 23.728
+bone ra3 60.000
+bone rb1 -75.443
+bone rb2 18.590
+bone rb3 47.667
+bone fn_u -14.507
+bone fn_l 22.982 -28.350 91.800
+bone fn_f -2.565 27.000 86.400 0.996 0.996
+bone ff_u -20.390
+bone ff_l 33.371 -28.350 91.800
+bone ff_f -7.072 28.993 92.778 0.996 0.996
+bone tail1 68.258
+bone tail2 28.240
+bone tail3 22.058
+bone tail4 13.459
+bone tail5 6.781
+bone tail6 -20.295
+bone tail7 -20.815
+bone hn_u 2.232
+bone hn_l -3.874
+bone hn_f 13.596 -46.000 54.000 0.997 0.997
+bone hf_u 8.772
+bone hf_l -21.804
+bone hf_f 20.066 -46.000 54.000 1.005 1.005
+face -0.100 0.100 0.900 0.100 -0.833 0.000 1.000
+hidden claws leg_strike mouth
+279 see
+place 609.869 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.940 1.043
+bone hips -7.336 -137.929 -179.610
+bone spine 2.381
+bone chest 1.667
+bone ribs 0.000 0.000 0.000 1.012 1.049
+bone neck -6.867
+bone head -4.627
+bone ear_n1 -46.564
+bone ear_n2 -18.609
+bone ear_f1 11.770
+bone ear_f2 0.103
+bone ra1 -33.768
+bone ra2 -57.142
+bone ra3 46.727
+bone rb1 -43.840
+bone rb2 -50.114
+bone rb3 59.661
+bone fn_u -14.601
+bone fn_l 14.634 -25.268 81.821
+bone fn_f 0.371 24.065 77.008 0.996 0.996
+bone ff_u -15.551
+bone ff_l 14.634 -25.795 83.528
+bone ff_f 1.320 24.567 78.614 0.996 0.996
+bone tail1 71.817
+bone tail2 8.842
+bone tail3 15.357
+bone tail4 13.399
+bone tail5 11.158
+bone tail6 10.977
+bone tail7 -4.929
+bone hn_u -9.697
+bone hn_l 9.243
+bone hn_f 21.550 -46.000 54.000 0.978 0.978
+bone hf_u 3.819
+bone hf_l -10.898
+bone hf_f 11.438 -46.000 54.000 1.006 1.006
+face -0.067 0.200 0.697 0.100 -0.467 0.000 1.019
+hidden claws leg_strike mouth
+323 see
+place 609.869 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+effect dizzy 0 0.000 1.000 300.000 -370.000
+bone root 0.000 0.000 0.000 1.018 0.973
+bone hips 0.000 -120.000 -106.000
+bone spine 2.000
+bone chest 6.000
+bone ribs 0.000 0.000 0.000 1.003 1.012
+bone neck 6.000 80.000 -24.000
+bone head 1.281 79.000 87.000
+bone ear_n1 -45.344
+bone ear_n2 -47.506
+bone ear_f1 39.830
+bone ear_f2 47.624
+bone ra1 -42.527
+bone ra2 -63.479
+bone ra3 33.468
+bone rb1 -58.900
+bone rb2 -21.271
+bone rb3 58.326
+bone fn_u -51.255
+bone fn_l -58.908
+bone fn_f 103.394 20.000 64.000 1.012 1.012
+bone ff_u -61.109
+bone ff_l -33.365
+bone ff_f 87.705 20.000 64.000 1.012 1.012
+bone tail1 -22.068
+bone tail2 15.459
+bone tail3 19.459
+bone tail4 19.459
+bone tail5 15.459
+bone tail6 7.459
+bone tail7 1.459
+bone hn_u -10.602
+bone hn_l 100.085
+bone hn_f -27.467 -46.000 54.000 1.021 1.021
+bone hf_u -77.315
+bone hf_l 69.363
+bone hf_f 9.240 -46.000 54.000 1.008 1.008
+face 0.100 0.400 1.000 0.100 0.513 0.000 1.120
+hidden claws leg_strike mouth
+341 say defeat_finished
+341 see
+place 609.869 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+effect dizzy 3 0.000 1.000 300.000 -370.000
+bone root 0.000 0.000 0.000 1.020 0.970
+bone hips 0.000 -120.000 -106.000
+bone spine 2.000
+bone chest 6.000
+bone ribs 0.000 0.000 0.000 1.000 1.002
+bone neck 6.000 80.000 -24.000
+bone head 0.014 79.000 87.000
+bone ear_n1 -52.612
+bone ear_n2 -41.187
+bone ear_f1 50.979
+bone ear_f2 44.897
+bone ra1 -33.896
+bone ra2 6.200
+bone ra3 -28.148
+bone rb1 -44.084
+bone rb2 -9.358
+bone rb3 -26.316
+bone fn_u -50.193
+bone fn_l -44.822
+bone fn_f 88.373 20.000 64.000 1.014 1.014
+bone ff_u -60.758
+bone ff_l -34.111
+bone ff_f 88.228 20.000 64.000 1.014 1.014
+bone tail1 -26.204
+bone tail2 -5.874
+bone tail3 -3.459
+bone tail4 -1.459
+bone tail5 17.459
+bone tail6 13.459
+bone tail7 11.459
+bone hn_u -24.870
+bone hn_l 84.035
+bone hn_f 5.755 -46.000 54.000 1.022 1.022
+bone hf_u -77.578
+bone hf_l 69.468
+bone hf_f 9.532 -46.000 54.000 1.009 1.009
+face 0.100 0.400 1.000 0.100 0.400 0.000 1.060
+hidden claws leg_strike mouth
+360 do revive
+360 is get_up 1 0 0
+362 see
+place 609.869 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.021 0.969
+bone hips -0.769 -121.000 -106.333
+bone spine 1.250
+bone chest 5.000
+bone ribs 0.000 0.000 0.000 1.000 1.000
+bone neck 5.460 80.000 -24.000
+bone head -0.433 79.000 87.000
+bone ear_n1 -52.005
+bone ear_n2 -35.877
+bone ear_f1 61.259
+bone ear_f2 33.732
+bone ra1 -36.355
+bone ra2 -34.231
+bone ra3 2.216
+bone rb1 -52.806
+bone rb2 -18.362
+bone rb3 44.894
+bone fn_u -46.654
+bone fn_l -40.692
+bone fn_f 83.279 20.000 64.000 1.014 1.014
+bone ff_u -56.961
+bone ff_l -28.887
+bone ff_f 81.779 20.000 64.000 1.014 1.014
+bone tail1 -24.911
+bone tail2 1.694
+bone tail3 18.874
+bone tail4 16.326
+bone tail5 -5.709
+bone tail6 -9.709
+bone tail7 -11.959
+bone hn_u -24.530
+bone hn_l 84.145
+bone hn_f 5.310 -46.000 54.000 1.023 1.023
+bone hf_u -76.608
+bone hf_l 68.359
+bone hf_f 10.496 -46.000 54.000 1.010 1.010
+face 0.113 0.325 0.969 0.100 0.250 0.000 1.000
+hidden claws leg_strike mouth
+372 see
+place 609.869 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.024 0.966
+bone hips -3.333 -124.333 -107.444
+bone spine -1.250
+bone chest 1.667
+bone ribs 0.000 0.000 0.000 1.000 1.001
+bone neck -3.561 71.946 -34.470
+bone head -7.368 60.141 24.876
+bone ear_n1 -55.897
+bone ear_n2 -32.643
+bone ear_f1 49.564
+bone ear_f2 34.064
+bone ra1 -41.488
+bone ra2 -11.593
+bone ra3 -23.182
+bone rb1 -61.931
+bone rb2 -8.600
+bone rb3 6.444
+bone fn_u -30.103
+bone fn_l -48.326
+bone fn_f 82.937 20.000 64.000 1.015 1.015
+bone ff_u -54.672
+bone ff_l 5.608
+bone ff_f 53.573 20.000 64.000 1.015 1.015
+bone tail1 -17.845
+bone tail2 -3.198
+bone tail3 1.075
+bone tail4 20.376
+bone tail5 16.376
+bone tail6 12.376
+bone tail7 7.386
+bone hn_u -23.408
+bone hn_l 84.432
+bone hn_f 3.929 -46.000 54.000 1.028 1.028
+bone hf_u -73.263
+bone hf_l 64.590
+bone hf_f 13.673 -46.000 54.000 1.010 1.010
+face 0.154 0.075 0.758 0.100 -0.250 0.000 1.000
+hidden claws leg_strike mouth
+400 do look off
+403 see
+place 609.869 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.971 1.048
+bone hips 1.907 -120.000 -181.855
+bone spine -1.576
+bone chest -0.788
+bone ribs 0.000 0.000 0.000 1.005 1.020
+bone neck -2.938
+bone head 4.500
+bone ear_n1 -4.564
+bone ear_n2 -4.064
+bone ear_f1 6.064
+bone ear_f2 5.730
+bone ra1 -24.384
+bone ra2 -2.383
+bone ra3 -22.791
+bone rb1 -28.829
+bone rb2 20.957
+bone rb3 -25.104
+bone fn_u 5.354
+bone fn_l -16.195
+bone fn_f 9.214 20.000 64.000 0.981 0.981
+bone ff_u -5.557
+bone ff_l 2.335
+bone ff_f 1.595 20.000 64.000 0.981 0.981
+bone tail1 13.566
+bone tail2 10.728
+bone tail3 3.285
+bone tail4 -7.506
+bone tail5 -22.297
+bone tail6 -34.391
+bone tail7 -34.768
+bone hn_u 5.384
+bone hn_l -7.756
+bone hn_f -1.691 -46.000 54.000 0.988 0.988
+bone hf_u 0.263
+bone hf_l -4.778
+bone hf_f 0.452 -46.000 54.000 0.988 0.988
+face 0.170 -0.079 0.362 0.100 -0.457 0.000 1.000
+hidden claws leg_strike mouth_ouch
+416 say revived
+416 is idle 1 1 0
+418 see
+place 609.869 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips -0.698 -122.361 -175.540
+bone spine 0.000
+bone chest -0.816
+bone ribs 0.000 0.000 0.000 1.009 1.039
+bone neck 0.463
+bone head 2.202
+bone ear_n1 -0.333
+bone ear_n2 -14.897
+bone ear_f1 9.342
+bone ear_f2 -14.897
+bone ra1 -35.768
+bone ra2 5.030
+bone ra3 59.729
+bone rb1 -54.560
+bone rb2 -15.787
+bone rb3 58.783
+bone fn_u 0.508
+bone fn_l -1.702
+bone fn_f 2.709
+bone ff_u -3.036
+bone ff_l 2.009
+bone ff_f 2.541
+bone tail1 51.314
+bone tail2 43.969
+bone tail3 10.910
+bone tail4 -3.932
+bone tail5 -26.131
+bone tail6 -34.627
+bone tail7 -53.614
+bone hn_u -0.977
+bone hn_l 5.733
+bone hn_f -4.058
+bone hf_u -4.604
+bone hf_l 5.972
+bone hf_f -0.670
+face 0.277 -0.157 0.978 0.000 0.329 0.000 1.000
+hidden claws leg_strike mouth_ouch
+420 see
+place 609.869 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips -0.696 -122.393 -175.416
+bone spine 0.000
+bone chest -0.883
+bone ribs 0.000 0.000 0.000 1.010 1.041
+bone neck 0.523
+bone head 1.571
+bone ear_n1 4.379
+bone ear_n2 -14.897
+bone ear_f1 17.328
+bone ear_f2 -14.897
+bone ra1 -36.497
+bone ra2 -5.165
+bone ra3 59.887
+bone rb1 -52.146
+bone rb2 -27.569
+bone rb3 59.224
+bone fn_u 0.690
+bone fn_l -1.959
+bone fn_f 2.848
+bone ff_u -2.915
+bone ff_l 1.871
+bone ff_f 2.623
+bone tail1 45.706
+bone tail2 43.500
+bone tail3 27.672
+bone tail4 -4.098
+bone tail5 -25.672
+bone tail6 -35.581
+bone tail7 -53.045
+bone hn_u -1.073
+bone hn_l 5.902
+bone hn_f -4.133
+bone hf_u -4.704
+bone hf_l 6.141
+bone hf_f -0.741
+face 0.219 -0.063 1.000 0.000 0.271 0.000 1.000
+hidden claws leg_strike mouth_ouch
 [scene random]
 1 world 0 0 0 0 1
 1 is idle 1 1 0

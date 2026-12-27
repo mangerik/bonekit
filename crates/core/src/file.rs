@@ -20,6 +20,9 @@ pub const STATES: u32 = 3;
 /// Who does not know reactions and marks would leave a click without an answer and a sound without its moment.
 pub const REACTIONS: u32 = 4;
 
+/// Who does not know what follows a point would leave a face staring ahead that is made to look at somebody.
+pub const FOLLOW: u32 = 5;
+
 /// Where numbers lie in the binary block: first byte and how many values.
 type Slice = [usize; 2];
 
@@ -66,6 +69,23 @@ struct Header<'b> {
     on: &'b [[String; 2]],
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     seen_again: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    follow: Option<Follow<'b>>,
+}
+
+#[derive(Serialize)]
+struct Follow<'b> {
+    from: Point,
+    reach: f64,
+    forget: f64,
+    moves: Vec<FollowMove<'b>>,
+}
+
+#[derive(Serialize)]
+struct FollowMove<'b> {
+    channel: &'b str,
+    most: Point,
+    delay: f64,
 }
 
 #[derive(Serialize)]
@@ -647,11 +667,26 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
             .collect(),
         on: &b.on,
         seen_again: b.seen_again,
+        follow: b.follow.as_ref().map(|f| Follow {
+            from: from(f.from, origin),
+            reach: f.reach,
+            forget: f.forget,
+            moves: f
+                .moves
+                .iter()
+                .map(|m| FollowMove {
+                    channel: &m.channel,
+                    most: m.most,
+                    delay: m.delay,
+                })
+                .collect(),
+        }),
     };
     let mut json = serde_json::to_vec(&header).expect("plain data");
     json.resize(json.len().next_multiple_of(4), b' ');
     let mut out = MAGIC.to_vec();
     let version = match mascot {
+        _ if b.follow.is_some() => FOLLOW,
         _ if !b.on.is_empty() || b.clips.iter().any(|(c, _)| !c.marks.is_empty()) => REACTIONS,
         _ if !b.states.is_empty() => STATES,
         true => MASCOT,

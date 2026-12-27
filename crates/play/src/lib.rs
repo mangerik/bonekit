@@ -13,6 +13,7 @@ mod dust;
 pub mod file;
 mod follow;
 mod frame;
+mod gaze;
 mod movement;
 mod player;
 mod pose;
@@ -22,8 +23,9 @@ pub use actor::{Actor, Look, Place, Signal, Standing};
 pub use clip::{Clip, Track, ease};
 pub use dust::{Chance, Puff};
 pub use frame::{Arc, Batch, Frame, Layer, Picture, Piece, Shape, Vertex};
+pub use gaze::{Heed, Move};
 pub use player::{Player, TICK, Take, stays};
 pub use pose::{
     Channel, Character, EVENTS, Leg, Local, Pose, Property, Skin, Slot, State, smoothstep,
 };
-pub use run::{in_the_air, run, run_state};
+pub use run::{in_the_air, run, run_follow, run_state};

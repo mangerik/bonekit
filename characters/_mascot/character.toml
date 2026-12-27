@@ -67,6 +67,9 @@ arm_r1 = { base = -16, breath = [[-4, 0.05]] }
 # click = ["cheer", "nod"]
 # seen = "wave"
 
+# Its eyes, head and body go after the mouse or the finger. For that this one line is enough, without the #.
+# [follow]
+
 # The gestures. A clip changes only what it names; the rest goes on standing. Its first and its last key are the pose of
 # [rest], so it begins and ends without a jerk.
 [clip.wave]

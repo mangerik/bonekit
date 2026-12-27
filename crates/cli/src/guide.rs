@@ -176,6 +176,8 @@ mod tests {
                     "### States that last",
                     "### Reactions in the file",
                     "double_click",
+                    "### Follow the pointer",
+                    "[follow]",
                     "aria-checked",
                 ],
             ),

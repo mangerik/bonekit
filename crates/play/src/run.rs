@@ -49,6 +49,21 @@ pub fn run(
     }
 }
 
+/// As it stands once everything that follows has arrived at a point of the world.
+pub fn run_follow(c: &Arc<Character>, to: Vec2, left: bool) -> Pose {
+    let mut actor = Actor::new(c, Vec2::ZERO, 0);
+    actor.face_towards(if left { -1.0 } else { 1.0 });
+    actor.look_at(Some(to));
+    // Whole rounds of what repeats, so that all directions show the same moment of it.
+    let idle = c.clip("idle").map_or(1.0, |i| c.clips[i].length);
+    let ticks = idle * (4.0 / idle).ceil() / TICK;
+    for _ in 0..ticks.round() as usize {
+        actor.tick(TICK);
+        actor.pose();
+    }
+    actor.pose().clone()
+}
+
 /// The same for a lasting state: it is switched on after a tick without it, and off after `off` seconds.
 pub fn run_state(
     c: &Arc<Character>,

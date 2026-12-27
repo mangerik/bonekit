@@ -23,9 +23,10 @@ use crate::dust::{Dust, Puff};
 use crate::file::Action;
 use crate::follow::{Follow, Moved};
 use crate::frame::{Frame, Picture, Piece, picture_at};
+use crate::gaze::Gaze;
 use crate::movement::{Basic, Facts, Mix, Movement};
 use crate::player::towards;
-use crate::pose::{Channel, Character, EVENTS, Pose, smoothstep};
+use crate::pose::{Channel, Character, EVENTS, Pose, Slot, smoothstep};
 
 /// The part of a push that still moves a character who blocks.
 const BLOCKED_PUSH: f64 = 0.3;
@@ -188,6 +189,7 @@ pub struct Actor {
     burst: Option<(usize, f64, Vec2)>,
     dust: Dust,
     follow: Follow,
+    gaze: Gaze,
     pose: Pose,
     fresh: bool,
 }
@@ -257,6 +259,7 @@ impl Actor {
             burst: None,
             dust: Dust::new(c, seed),
             follow: Follow::new(c),
+            gaze: Gaze::new(c),
             pose: c.rest(),
             fresh: false,
         }
@@ -401,6 +404,13 @@ impl Actor {
     /// Whether a state is on, by its place in `Character::states`.
     pub fn is_on(&self, state: usize) -> bool {
         self.states[state].on
+    }
+
+    /// Its eyes, and what else follows, go after a point of the world until the next call. None looks ahead again. False
+    /// if nothing of it can follow.
+    pub fn look_at(&mut self, to: Option<Vec2>) -> bool {
+        self.gaze.to = to.filter(|to| to.is_finite());
+        self.c.heed.is_some()
     }
 
     /// Holds everything still for a moment, to give a hit its weight.
@@ -732,6 +742,7 @@ impl Actor {
         self.advance_layers(dt);
         self.hold_states();
         self.advance_states(dt);
+        self.follow_point(dt);
         self.show_effects(dt);
         self.due.extend(self.events.drain(..));
         self.fresh = true;
@@ -1036,6 +1047,38 @@ impl Actor {
         })
     }
 
+    // --- following a point ---------------------------------------------------
+
+    fn follow_point(&mut self, dt: f64) {
+        let Some(heed) = &self.c.heed else {
+            return;
+        };
+        if self.calm {
+            return self.gaze.clear();
+        }
+        let to = self.gaze.to.filter(|_| !self.down).map(|to| {
+            let away = to - self.place.at;
+            Vec2::new(away.x / (self.size * self.facing), away.y / self.size)
+        });
+        self.gaze.tick(heed, to, dt);
+    }
+
+    /// How much of the look the states and the one-shots that move it take for themselves.
+    fn own_look(&self) -> f64 {
+        let looks = |clip: &Clip| {
+            let mut tracks = clip.tracks.iter();
+            tracks.any(|t| self.c.channels[t.channel].slot == Slot::Face(0))
+        };
+        let states = self.states.iter().zip(&self.c.states);
+        let states = states.map(|(s, state)| (s.weight, &state.clip));
+        let layers = self
+            .layers
+            .iter()
+            .map(|l| (l.weight, &self.c.clips[l.clip]));
+        let all = states.chain(layers).filter(|(_, clip)| looks(clip));
+        1.0 - all.fold(1.0, |free, (w, _)| free * (1.0 - smoothstep(0.0, 1.0, w)))
+    }
+
     // --- what is seen --------------------------------------------------------
 
     /// Drawn effects such as a slash, and the one where a strike connects.
@@ -1120,6 +1163,9 @@ impl Actor {
                 weight * if x.lower { free } else { 1.0 }
             });
         }
+        if let Some(heed) = &c.heed {
+            heed.lay(&mut pose, &self.gaze.at, self.own_look());
+        }
         let left = if self.turn == 0.0 {
             self.facing
         } else {
@@ -1165,6 +1211,7 @@ impl Actor {
             && self.calm == self.reduced_motion
             && self.caught_up
             && self.follow.rests()
+            && self.gaze.still
             && self.c.clip("idle").is_some_and(still)
     }
 

@@ -14392,6 +14392,612 @@ bone lf_f 29.759 -12.359 52.524 1.004 1.004
 face 0.639 0.418 0.064 0.000 -1.100 0.878 1.000
 hidden mulut_lemas mulut_raung mulut_sakit
 284 say footstep lf
+[scene look at a point]
+1 world 0 0 0 0 1
+1 is idle 1 1 0
+5 do look 900 -900 : yes
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 0.697 -1.273 -158.827
+bone chest 4.968 0.000 -78.000 1.000 1.000
+bone neck 2.041
+bone head -0.388
+bone jaw 0.000
+bone ant1 -0.580
+bone pk1 5.567
+bone pk2 3.543
+bone pk3 2.095
+bone an_u 19.551
+bone an_l -141.026
+bone an_h -6.000
+bone gada 263.386
+bone af_u -13.085
+bone af_l -24.422
+bone af_h -3.044
+bone fl1 0.864
+bone fl2 -2.786
+bone fl3 -6.494
+bone ln_u -1.719
+bone ln_l 2.963
+bone ln_f -1.942
+bone lf_u -4.092
+bone lf_l 8.183
+bone lf_f -4.788
+face 0.510 -0.169 0.140 0.000 -0.400 0.000 1.000
+hidden bara mulut_lemas mulut_raung mulut_sakit
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 1.182 0.938 -156.929
+bone chest 4.144 0.000 -78.000 1.004 1.004
+bone neck 2.040
+bone head -2.762
+bone jaw 0.000
+bone ant1 1.272
+bone pk1 8.782
+bone pk2 10.691
+bone pk3 9.118
+bone an_u 20.820
+bone an_l -139.605
+bone an_h -6.000
+bone gada 264.998
+bone af_u -11.267
+bone af_l -22.004
+bone af_h -4.237
+bone fl1 2.136
+bone fl2 2.496
+bone fl3 -0.174
+bone ln_u -3.846
+bone ln_l 9.028
+bone ln_f -6.364
+bone lf_u -6.993
+bone lf_l 16.058
+bone lf_f -10.247
+face 0.723 -0.369 0.140 0.000 -0.400 0.000 1.000
+hidden bara mulut_lemas mulut_raung mulut_sakit
+60 do move 1
+60 is walk 1 1 0
+62 see
+place 1.893 -0.001 56.798 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.001 0.998
+bone hips 2.385 1.548 -152.231
+bone chest 2.099 0.000 -78.000 1.018 1.021
+bone neck 1.602
+bone head -3.943
+bone jaw 0.000
+bone ant1 6.596
+bone pk1 2.255
+bone pk2 15.865
+bone pk3 19.607
+bone an_u 22.026
+bone an_l -138.667
+bone an_h -6.000
+bone gada 265.954
+bone af_u -15.527
+bone af_l -23.313
+bone af_h -8.029
+bone fl1 0.434
+bone fl2 4.787
+bone fl3 7.528
+bone ln_u -18.861
+bone ln_l 23.149
+bone ln_f -12.653 -12.000 51.000 1.000 1.000
+bone lf_u -18.950
+bone lf_l 39.254
+bone lf_f -18.542 -12.000 51.000 1.000 1.000
+face 0.693 -0.355 0.143 0.000 -0.450 0.000 1.000
+hidden bara mulut_lemas mulut_raung mulut_sakit
+93 see
+place 87.018 -0.001 174.764 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.003 0.996
+bone hips -2.969 2.330 -149.878
+bone chest 10.936
+bone neck -6.474
+bone head -8.739
+bone jaw 0.000
+bone ant1 -11.448
+bone pk1 -25.876
+bone pk2 13.798
+bone pk3 15.767
+bone an_u 14.942
+bone an_l -140.000
+bone an_h -6.000
+bone gada 260.275
+bone af_u 13.103
+bone af_l -25.785
+bone af_h -2.125
+bone fl1 -17.125
+bone fl2 22.365
+bone fl3 40.483
+bone ln_u 2.426
+bone ln_l 35.940
+bone ln_f -30.870 -12.000 51.000 1.000 1.000
+bone lf_u -34.964
+bone lf_l 30.461
+bone lf_f -5.428 -12.000 51.000 0.998 0.998
+face 0.658 -0.373 0.160 0.000 -0.700 0.000 1.000
+hidden bara mulut_lemas mulut_raung mulut_sakit
+95 say footstep lf
+120 do look -900 0 : yes
+124 see
+place 177.313 -0.001 174.764 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 0.999
+bone hips 6.763 -6.950 -151.726
+bone chest 1.440
+bone neck -4.925
+bone head -7.317
+bone jaw 0.000
+bone ant1 15.993
+bone pk1 -24.044
+bone pk2 11.721
+bone pk3 18.173
+bone an_u 24.781
+bone an_l -140.000
+bone an_h -6.000
+bone gada 260.147
+bone af_u -39.979
+bone af_l -41.274
+bone af_h -4.670
+bone fl1 24.521
+bone fl2 1.499
+bone fl3 -28.783
+bone ln_u -41.610
+bone ln_l 15.028
+bone ln_f 7.654 -12.000 51.000 1.000 1.000
+bone lf_u -17.105
+bone lf_l 42.480
+bone lf_f -29.027 -12.000 51.000 1.000 1.000
+face -0.035 -0.057 0.160 0.000 -0.700 0.000 1.000
+hidden bara mulut_lemas mulut_raung mulut_sakit
+127 say footstep ln
+150 do attack : yes
+150 say attack_started
+150 is attack 1 1 1
+152 see
+place 258.869 -0.001 174.764 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.990 1.014
+bone hips -1.443 5.348 -159.032
+bone chest 10.654
+bone neck 0.493
+bone head 3.291
+bone jaw 0.000 -8.000 13.244
+bone ant1 16.466
+bone pk1 -24.167
+bone pk2 19.225
+bone pk3 31.934
+bone an_u 25.876
+bone an_l -142.315
+bone an_h -6.487
+bone gada 267.408
+bone af_u -15.371
+bone af_l -23.862
+bone af_h -8.830
+bone fl1 2.224
+bone fl2 24.056
+bone fl3 25.322
+bone ln_u 12.710
+bone ln_l -1.049 8.071 59.527
+bone ln_f -10.897 -12.107 51.456 1.001 1.001
+bone lf_u -39.494
+bone lf_l 52.619
+bone lf_f -17.421 -12.000 51.000 1.003 1.003
+face 0.434 0.055 0.166 0.000 -0.706 0.033 1.000
+hidden bara mulut_lemas mulut_raung mulut_sakit
+155 see
+place 267.607 -0.001 174.764 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.003
+bone hips -2.529 3.540 -153.573
+bone chest 13.750
+bone neck 2.892
+bone head 6.043
+bone jaw 0.000 -8.000 13.526
+bone ant1 15.303
+bone pk1 -33.389
+bone pk2 11.317
+bone pk3 20.860
+bone an_u 29.722
+bone an_l -145.000
+bone an_h -7.053
+bone gada 270.833
+bone af_u -29.352
+bone af_l -26.338
+bone af_h -4.537
+bone fl1 -9.019
+bone fl2 25.792
+bone fl3 45.594
+bone ln_u 5.933
+bone ln_l 22.721
+bone ln_f -24.267 -12.000 51.000 1.000 1.000
+bone lf_u -37.673
+bone lf_l 37.680
+bone lf_f -8.666 -12.000 51.000 1.001 1.001
+face 0.567 0.067 0.193 0.000 -0.925 0.071 1.000
+hidden bara mulut_lemas mulut_raung mulut_sakit
+159 say footstep lf
+164 world 293.821808 -0.000866 174.764145 0 1
+175 say hit_started
+182 say hit_ended
+188 see
+place 363.727 -0.001 174.764 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+effect hantam 3 0.000 1.000 480.000 0.000
+bone root 0.000 0.000 0.000 1.002 0.998
+bone hips 6.870 -6.643 -150.795
+bone chest 17.900
+bone neck -22.759
+bone head -22.144
+bone jaw 0.000 -8.000 26.037
+bone ant1 -30.526
+bone pk1 15.839
+bone pk2 -14.989
+bone pk3 -21.076
+bone an_u -60.000
+bone an_l -12.581
+bone an_h 0.000
+bone gada 342.000
+bone af_u 37.467
+bone af_l -47.467
+bone af_h -5.274
+bone fl1 26.241
+bone fl2 -3.307
+bone fl3 -29.397
+bone ln_u -40.678
+bone ln_l 12.979
+bone ln_f 8.265 -12.000 51.000 0.999 0.999
+bone lf_u -17.693
+bone lf_l 45.164
+bone lf_f -30.540 -12.000 51.000 1.000 1.000
+face 0.644 0.432 0.059 0.000 -1.100 0.886 1.000
+hidden mulut_lemas mulut_raung mulut_sakit
+191 say footstep ln
+197 world 389.941559 -0.000846 174.764145 0 1
+200 do move 0
+209 world 407.782013 -0.000844 0 0 1
+215 say attack_finished
+215 is idle 1 1 0
+217 see
+place 407.782 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.000 1.000
+bone hips 2.383 1.359 -155.857
+bone chest 4.873 0.000 -78.000 1.000 1.000
+bone neck 1.749
+bone head 2.757
+bone jaw 0.000
+bone ant1 39.091
+bone pk1 2.788
+bone pk2 -13.520
+bone pk3 14.518
+bone an_u 21.245
+bone an_l -140.616
+bone an_h -6.000
+bone gada 265.983
+bone af_u -19.800
+bone af_l -33.134
+bone af_h -9.416
+bone fl1 -0.045
+bone fl2 -3.312
+bone fl3 -3.115
+bone ln_u -24.153
+bone ln_l 49.881
+bone ln_f -28.087 -12.000 51.000 1.000 1.000
+bone lf_u -7.491
+bone lf_l 20.960
+bone lf_f -15.829 -12.000 51.000 1.000 1.000
+face -0.755 0.266 0.148 0.000 -0.520 0.000 1.000
+hidden bara mulut_lemas mulut_raung mulut_sakit
+240 do look 600 -100 : yes
+248 see
+place 407.782 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 1.302 1.644 -155.817
+bone chest 3.700 0.000 -78.000 1.007 1.009
+bone neck 2.144
+bone head 4.389
+bone jaw 0.000
+bone ant1 1.519
+bone pk1 10.160
+bone pk2 4.966
+bone pk3 -2.332
+bone an_u 21.180
+bone an_l -139.062
+bone an_h -6.000
+bone gada 265.732
+bone af_u -10.634
+bone af_l -20.901
+bone af_h -5.249
+bone fl1 1.596
+bone fl2 2.788
+bone fl3 18.052
+bone ln_u -5.246
+bone ln_l 12.641
+bone ln_f -8.697
+bone lf_u -5.051
+bone lf_l 18.237
+bone lf_f -14.487
+face -0.081 0.470 0.843 0.000 -0.400 0.000 1.000
+hidden bara mulut_lemas mulut_raung mulut_sakit
+270 do defeat
+270 is defeated 1 0 0
+272 see
+place 407.782 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.967 1.025
+bone hips -8.024 -19.385 -161.337
+bone chest -10.379 0.000 -78.000 1.023 1.026
+bone neck 6.687
+bone head 14.549
+bone jaw 0.000 -8.000 19.667
+bone ant1 -31.662
+bone pk1 43.168
+bone pk2 31.656
+bone pk3 -2.284
+bone an_u 10.639
+bone an_l -132.857
+bone an_h -5.286
+bone gada 259.643
+bone af_u -57.468
+bone af_l -28.429
+bone af_h -8.052
+bone fl1 -14.009
+bone fl2 16.366
+bone fl3 15.879
+bone ln_u -6.978
+bone ln_l 15.689
+bone ln_f -2.304 -12.000 51.000 1.011 1.011
+bone lf_u -1.820
+bone lf_l 11.449
+bone lf_f -0.747 -12.000 51.000 1.009 1.009
+face 0.093 0.107 0.900 0.100 -0.833 0.000 1.000
+hidden mulut mulut_lemas mulut_raung
+279 see
+place 407.782 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.994 0.996
+bone hips -11.837 -27.819 -161.383
+bone chest -17.684 0.000 -78.000 1.025 1.029
+bone neck 10.178
+bone head 17.865
+bone jaw 0.000 -8.000 20.012
+bone ant1 -29.229
+bone pk1 33.512
+bone pk2 39.801
+bone pk3 14.741
+bone an_u 10.000
+bone an_l -112.667
+bone an_h -3.619
+bone gada 233.500
+bone af_u -79.320
+bone af_l -37.156
+bone af_h -8.596
+bone fl1 -7.619
+bone fl2 -6.622
+bone fl3 31.238
+bone ln_u -12.420
+bone ln_l 24.368
+bone ln_f -0.190 -12.000 51.000 1.005 1.005
+bone lf_u 12.760
+bone lf_l -1.049 8.293 61.163
+bone lf_f 8.378 -12.440 52.870 1.005 1.005
+face -0.082 0.263 0.713 0.100 -0.625 0.000 1.000
+hidden bara mulut mulut_lemas mulut_raung
+310 see
+place 407.782 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips -3.604 -15.507 -94.657
+bone chest 2.897 0.000 -78.000 1.014 1.016
+bone neck 1.571
+bone head -8.727
+bone jaw 0.000 -8.000 15.750
+bone ant1 -35.707
+bone pk1 34.169
+bone pk2 29.678
+bone pk3 9.325
+bone an_u 40.475
+bone an_l -22.978
+bone an_h 0.000
+bone gada 64.167
+bone af_u -7.905
+bone af_l -10.433
+bone af_h -8.146
+bone fl1 -7.478
+bone fl2 -8.397
+bone fl3 29.657
+bone ln_u -99.301
+bone ln_l 116.235
+bone ln_f 65.929
+bone lf_u -54.434
+bone lf_l 125.375
+bone lf_f 13.921
+face 0.275 -0.449 0.454 0.100 0.867 0.000 1.000
+hidden bara mulut mulut_raung mulut_sakit
+341 see
+place 407.782 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+effect pusing 1 0.000 1.000 430.000 -425.000
+bone root 0.000 0.000 0.000 0.990 1.020
+bone hips 49.408 44.163 -120.857
+bone chest 16.000 0.000 -78.000 1.001 1.001
+bone neck -18.000
+bone head -25.795
+bone jaw 0.000 -8.000 14.200
+bone ant1 -37.319
+bone pk1 1.783
+bone pk2 16.429
+bone pk3 25.814
+bone an_u -52.816
+bone an_l -14.000
+bone an_h 0.000
+bone gada 105.612
+bone af_u -132.286
+bone af_l -14.000
+bone af_h -4.555
+bone fl1 -18.824
+bone fl2 21.287
+bone fl3 23.226
+bone ln_u -19.200
+bone ln_l -1.049 8.192 60.419
+bone ln_f 53.535 -12.289 52.226 0.988 0.988
+bone lf_u -14.463
+bone lf_l 87.940
+bone lf_f -38.165 -12.000 51.000 0.989 0.989
+face 0.200 0.400 1.000 0.100 0.660 0.000 1.000
+hidden bara mulut mulut_lemas mulut_raung
+360 do revive
+360 is get_up 1 0 0
+362 see
+place 407.782 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.001 0.999
+bone hips 54.704 45.468 -106.936
+bone chest 17.408 0.000 -78.000 1.000 1.000
+bone neck -17.550
+bone head -11.183
+bone jaw 0.000
+bone ant1 22.979
+bone pk1 4.605
+bone pk2 -22.493
+bone pk3 -22.819
+bone an_u -62.704
+bone an_l -14.000
+bone an_h -0.250
+bone gada 96.056
+bone af_u -142.225
+bone af_l -11.887
+bone af_h -3.057
+bone fl1 0.264
+bone fl2 17.350
+bone fl3 -34.078
+bone ln_u -28.144
+bone ln_l 18.900
+bone ln_f 35.860 -12.000 51.000 1.001 1.001
+bone lf_u -11.133
+bone lf_l 90.888
+bone lf_f -50.958 -12.000 51.000 1.001 1.001
+face 0.208 0.384 0.981 0.100 0.354 0.000 1.000
+hidden bara mulut mulut_raung mulut_sakit
+372 see
+place 407.782 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.015 0.983
+bone hips 52.088 39.110 -103.266
+bone chest 20.245 0.000 -78.000 1.001 1.001
+bone neck -16.048
+bone head -7.712
+bone jaw 0.000
+bone ant1 2.787
+bone pk1 30.488
+bone pk2 15.562
+bone pk3 -4.980
+bone an_u -57.643
+bone an_l -20.428
+bone an_h -1.083
+bone gada 96.593
+bone af_u -131.140
+bone af_l -19.541
+bone af_h -3.079
+bone fl1 -1.185
+bone fl2 4.299
+bone fl3 24.724
+bone ln_u -30.917
+bone ln_l 38.870
+bone ln_f 11.964 -12.000 51.000 1.013 1.013
+bone lf_u 8.776
+bone lf_l 104.679
+bone lf_f -90.808 -12.000 51.000 1.012 1.012
+face 0.235 0.330 0.919 0.100 -0.134 0.000 1.000
+hidden bara mulut mulut_lemas mulut_raung
+400 do look off
+403 see
+place 407.782 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.036 0.960
+bone hips 9.594 -8.717 -113.785
+bone chest 20.341 0.000 -78.000 1.010 1.012
+bone neck 3.817
+bone head -3.139
+bone jaw 0.000
+bone ant1 9.305
+bone pk1 34.187
+bone pk2 30.455
+bone pk3 -14.191
+bone an_u 59.398
+bone an_l -49.512
+bone an_h -3.667
+bone gada 76.650
+bone af_u -25.301
+bone af_l -53.353
+bone af_h -5.875
+bone fl1 2.230
+bone fl2 5.190
+bone fl3 -6.831
+bone ln_u -61.738
+bone ln_l 79.001
+bone ln_f -24.690 -12.000 51.000 0.997 0.997
+bone lf_u -48.044
+bone lf_l 121.206
+bone lf_f -68.902 -12.000 51.000 1.012 1.012
+face 0.300 0.161 0.923 0.100 -0.647 0.000 0.850
+hidden bara mulut_lemas mulut_raung mulut_sakit
+420 see
+place 407.782 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.987 1.019
+bone hips -2.268 -2.000 -163.779
+bone chest -0.692 0.000 -78.000 1.022 1.025
+bone neck 1.500
+bone head -6.093
+bone jaw 0.000
+bone ant1 28.038
+bone pk1 -18.404
+bone pk2 -8.683
+bone pk3 40.045
+bone an_u 23.099
+bone an_l -135.351
+bone an_h -5.083
+bone gada 264.446
+bone af_u -15.464
+bone af_l -30.165
+bone af_h -7.867
+bone fl1 -4.948
+bone fl2 19.586
+bone fl3 18.373
+bone ln_u -3.730
+bone ln_l -1.049 8.205 60.511
+bone ln_f 6.140 -12.307 52.306 1.000 1.000
+bone lf_u -9.258
+bone lf_l 35.112
+bone lf_f -24.493 -12.000 51.000 1.000 1.000
+face 0.300 0.063 0.104 0.100 -0.497 0.000 0.850
+hidden bara mulut_lemas mulut_raung mulut_sakit
 [scene random]
 1 world 0 0 0 0 1
 1 is idle 1 1 0

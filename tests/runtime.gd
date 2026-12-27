@@ -103,6 +103,8 @@ func _scenes(c: VectorCharacter, id: String) -> Array:
 			[400, "jump"], [470, "defeat"], [570, "revive"]]},
 		{name = "reduced motion switched", ticks = 260, orders = [[5, "move", 1.0], [60, "attack"], [65, "calm", 1], [130, "calm", 0], [180, "move", 0.0]]},
 		{name = "size", ticks = 300, orders = [[5, "move", 1.0, "run"], [60, "size", c.size * 1.5], [120, "jump"], [200, "place", -400.0, 0.0], [230, "size", c.size * 0.6], [240, "attack"]]},
+		{name = "look at a point", ticks = 420, orders = [[5, "look", 900.0, -900.0], [60, "move", 1.0], [120, "look", -900.0, 0.0], [150, "attack"], [200, "move", 0.0], [240, "look", 600.0, -100.0],
+			[270, "defeat"], [360, "revive"], [400, "look", "off"]]},
 		{name = "random", ticks = 900, every = 61, orders = _random(own)},
 	]
 	for clip: String in own:
@@ -139,6 +141,8 @@ func _mascot_scenes(c: VectorCharacter, own: Array, long: Callable) -> Array:
 		list.append_array(_state_scenes(first, last))
 	if c.reactions:
 		list.append_array(_reaction_scenes(first, last))
+	if c.gaze:
+		list.append_array(_follow_scenes(c, first, last))
 	for clip: String in own:
 		list.append({name = "own " + clip, ticks = 2 * long.call(clip) + 60, orders = [[5, "play", clip], [10, "play", clip], [long.call(clip) + 20, "play", clip]], answers = {"clip_finished" = ["play", clip]}})
 	return list
@@ -176,6 +180,26 @@ func _reaction_scenes(clip: String, long: int) -> Array:
 		{name = "answers to marks", ticks = 160, orders = [[5, "play", "tap"], [80, "play", "tap"]], answers = {"clip_mark" = ["react", "click"], "clip_cut" = ["react", "hold"], "clip_completed" = ["hit_stop", 0.1]}},
 		{name = "reactions with reduced motion", ticks = 200, orders = [[1, "calm", 1], [5, "react", "click"], [60, "react", "click"], [70, "calm", 0], [75, "react", "hold"], [78, "calm", 1]]},
 	]
+
+
+## A point far away and near, straight above, on the very place it looks from, on the other side of the page, and the way back.
+func _follow_scenes(c: VectorCharacter, clip: String, long: int) -> Array:
+	var eye: Vector2 = c.gaze.from * c.size
+	var on_eye := ["look", eye.x, eye.y]
+	var list := [
+		{name = "follow far and back", ticks = 260, every = 7, orders = [[5, "look", 3000.0, 500.0], [120, "look", "off"]]},
+		{name = "follow near", ticks = 200, every = 7, orders = [[5, "look", eye.x + 40.0, eye.y + 25.0], [80, "look", eye.x - 90.0, eye.y - 60.0], [150, "look", "off"]]},
+		{name = "follow straight above", ticks = 120, every = 7, orders = [[5, "look", eye.x, eye.y - 900.0]]},
+		{name = "follow the very place", ticks = 200, every = 7, orders = [[5, "look", 900.0, 0.0], [70] + on_eye, [130, "look", eye.x + 0.5, eye.y], [136] + on_eye, [142, "look", eye.x - 0.5, eye.y - 0.5]]},
+		{name = "follow a jump", ticks = 200, every = 5, orders = [[5, "look", -2500.0, -300.0], [60, "look", 2500.0, 200.0], [68, "look", -2500.0, 200.0], [120, "look", 2500.0, -900.0]]},
+		{name = "follow what moves", ticks = 200, every = 11, orders = range(5, 150, 2).map(func(t): return [t, "look", -900.0 + 14.0 * t, eye.y + 200.0 * sin(t * 0.1)]) + [[160, "look", "off"]]},
+		{name = "follow to the left", ticks = 200, every = 11, orders = [[5, "face", -1.0], [20, "look", 2000.0, -900.0], [90, "face", 1.0], [130, "place", 900.0, 0.0], [160, "size", c.size * 0.5]]},
+		{name = "follow under a clip", ticks = long + 160, every = 11, orders = [[5, "look", -900.0, -300.0], [60, "play", clip], [long + 80, "hit_stop", 0.2], [long + 90, "look", "off"], [long + 100, "play", clip]]},
+		{name = "follow with reduced motion", ticks = 200, orders = [[1, "calm", 1], [10, "look", 900.0, 0.0], [60, "calm", 0], [120, "calm", 1]]},
+	]
+	if c.states:
+		list.append({name = "follow over states", ticks = 260, every = 11, orders = [[5, "look", 900.0, -300.0], [40, "set", "hover", 1], [80, "set", "busy", 1], [140, "look", "off"], [150, "set", "busy", 0], [180, "look", -900.0, 0.0]]})
+	return list
 
 
 ## The same every time; what came out is written into the file, so no other runtime needs this generator.
@@ -307,6 +331,11 @@ func _order(kind: String, order: Array) -> void:
 		"face": who.face_towards(order[1])
 		"react": result = who.react(order[1])
 		"set": result = who.set_state(order[1], order[2] == 1)
+		"look":
+			if order.size() > 2:
+				result = who.look_to(Vector2(order[1], order[2]))
+			else:
+				who.look_ahead()
 		"calm": who.reduced_motion = order[1] == 1
 		"size": who.size = order[1]
 		"place": who.position = Vector2(order[1], order[2])

@@ -49,6 +49,7 @@ Game boleh memberi perintah apa pun di antara dua tick, dan juga saat ia sedang 
 | `touch target x` | Dunia menemukan `target`, yang tengahnya di `x`, di dalam area pukulan | |
 | `place x y` | Dunia memindahkan karakter ke tempat lain | |
 | `set nama`, `set nama off` | Mengaktifkan atau mematikan sebuah [keadaan yang bertahan](#keadaan-yang-bertahan) dari file | Tidak, bila file tidak punya nama itu |
+| `look x y`, `look off` | [Mengikuti sebuah titik](#mengikuti-sebuah-titik) di dunia, memandang ke depan lagi | Tidak, bila tidak ada bagiannya yang bisa mengikuti |
 | `react kejadian` | Memainkan jawaban file atas `click`, `double_click`, `hold`, atau `seen`, lihat [reaksi](#reaksi) | Tidak, bila tidak ada jawabannya |
 
 Perintah untuk klip yang tidak ada di file tidak melakukan apa-apa dan menjawab tidak. File lama tidak punya `block` dan `stun`.
@@ -61,7 +62,7 @@ Runtime tidak mengenal dinding dan lantai. Di setiap tick ia mengatakan seberapa
 
 File yang `kind`-nya `mascot` berisi karakter yang berdiri di suatu tempat dan memainkan klip. Nomor versi formatnya 2. Ia tidak punya angka untuk berjalan dan melompat, tidak punya gerak dasar selain `idle`, dan klip sekali jalannya hanya miliknya sendiri. Halaman ini berlaku untuknya, dengan perbedaan berikut:
 
-- Perintah `move`, `jump`, `attack`, `block`, `stun`, `hurt`, `defeat`, dan `revive` tidak melakukan apa-apa, dan yang punya jawaban menjawab tidak. `play`, `face`, `hit_stop`, `place`, `size`, dan `reduced_motion` bekerja seperti pada semua karakter, dan `set` serta `react` hanya di sini.
+- Perintah `move`, `jump`, `attack`, `block`, `stun`, `hurt`, `defeat`, dan `revive` tidak melakukan apa-apa, dan yang punya jawaban menjawab tidak. `play`, `face`, `look`, `hit_stop`, `place`, `size`, dan `reduced_motion` bekerja seperti pada semua karakter, dan `set` serta `react` hanya di sini.
 - Ia tidak meminta apa pun dari dunia. Sejak tick pertama ia dianggap berdiri, di tempat game meletakkannya, juga di udara. Bagian "Bergerak" dan "Langkah" tidak terjadi, dan bayangannya berada di kakinya.
 - Ia selalu bisa bertindak. State-nya `idle` atau nama klip yang sedang berjalan, dan sinyalnya hanya sinyal klip sendiri: `clip_mark`, `clip_completed`, `clip_cut`, dan `clip_finished`.
 
@@ -69,7 +70,7 @@ Bila game memindahkannya, rantai dan telapaknya menyusul seperti pada karakter y
 
 Benda bergambar untuk halaman web, `kind = "ui"` di `character.toml`, adalah maskot di dalam filenya. Selain itu ia punya `box`, yang dipaskan halaman ke elemennya, dan tidak punya bayangan untuk digambar. Baru, dan masih bisa berubah.
 
-**Ia beristirahat** bila tidak ada tick yang mengubah yang terlihat sampai ada perintah: tidak ada klip yang berjalan dan tidak ada efek yang tampil, tidak ada sinyal yang menunggu, tidak ada hit stop, ia menghadap ke arah yang seharusnya, `reduced_motion` tidak diganti di tick terakhir, setiap jalur di `idle` yang dimainkannya hanya punya satu nilai, tidak ada [keadaan yang bertahan](#keadaan-yang-bertahan) yang bergerak, dan rantai serta telapaknya sudah berhenti. Pemutar lalu boleh menghentikan tick dan gambarnya. `<bonekit-view>` melakukannya sesudah dua tick istirahat, dan berjalan lagi pada perintah berikutnya.
+**Ia beristirahat** bila tidak ada tick yang mengubah yang terlihat sampai ada perintah: tidak ada klip yang berjalan dan tidak ada efek yang tampil, tidak ada sinyal yang menunggu, tidak ada hit stop, ia menghadap ke arah yang seharusnya, `reduced_motion` tidak diganti di tick terakhir, setiap jalur di `idle` yang dimainkannya hanya punya satu nilai, tidak ada [keadaan yang bertahan](#keadaan-yang-bertahan) yang bergerak, semua yang [mengikuti sebuah titik](#mengikuti-sebuah-titik) sudah sampai, dan rantai serta telapaknya sudah berhenti. Pemutar lalu boleh menghentikan tick dan gambarnya. `<bonekit-view>` melakukannya sesudah dua tick istirahat, dan berjalan lagi pada perintah berikutnya.
 
 ## Satu tick
 
@@ -81,7 +82,7 @@ Dengan urutan ini:
 4. Waktu pusing berkurang. Di 0 atau kurang: `stun_finished`.
 5. [Kecepatan yang diinginkan](#bergerak).
 6. Jawaban dunia.
-7. [Langkah](#langkah), arah hadap, [klip sekali jalan](#klip-sekali-jalan), block dan stun, [keadaan yang bertahan](#keadaan-yang-bertahan), [efek](#efek).
+7. [Langkah](#langkah), arah hadap, [klip sekali jalan](#klip-sekali-jalan), block dan stun, [keadaan yang bertahan](#keadaan-yang-bertahan), yang [mengikuti sebuah titik](#mengikuti-sebuah-titik), [efek](#efek).
 8. [Sinyal](#sinyal) tick ini.
 9. [Pose](#pose), lalu terakhir pilihan [gerak dasar berikutnya](#perpindahan-gerak-dasar).
 
@@ -255,6 +256,53 @@ Baru, dan masih bisa berubah. File [maskot](#maskot) atau benda bergambar bisa m
 
 Apa itu klik, berapa lama sebuah tekanan, dan kapan sesuatu terlihat adalah urusan yang memberi perintah. `<bonekit-view>` memberikannya sendiri; aturannya ada di [panduan](guide.md#reaksi-di-dalam-file). Di dalam game, game yang memberikannya.
 
+## Mengikuti sebuah titik
+
+Baru, dan masih bisa berubah. Mata, kepala, dan badan mengejar sebuah titik: mouse di halaman web, atau seseorang di dalam game. Perintah `look x y` memberikan titiknya, di dunia, sampai `look` berikutnya; `look off` mengakhirinya. Titik yang bukan dua angka berhingga sama dengan `look off`. Yang memberi perintah memberikannya lagi saat titiknya bergerak.
+
+**Yang mengikuti** tertulis di `follow` di dalam file, hanya di file [maskot](#maskot) atau benda bergambar, dan dengannya nomor versi formatnya 5:
+
+| Isian | Arti |
+|---|---|
+| `from` | Dari mana ia memandang, di dalam gambar |
+| `reach` | Jarak, dalam unit gambar, yang sejak itu ia tidak bergerak lebih jauh |
+| `forget` | Detik tanpa gerakan sesudah pointer tidak menarik lagi. Ini urusan yang memberi perintah, runtime tidak melakukan apa pun dengannya |
+| `moves` | Sebuah daftar: `channel`, yaitu `look`, sudut sebuah tulang, atau tempatnya; `most`, dua angka, sejauh apa ia bergerak untuk titik di kanan dan untuk titik di bawah; dan `delay` dalam detik |
+
+File tanpa `follow` yang punya mata tetap bisa melakukannya bila diperintah, juga karakter untuk game. `from` lalu adalah tengah kedua matanya dan `reach` dua kali tingginya di atas tanah. Dua hal bergerak: `look` dengan `most` 1, 1 dan `delay` 0,12, dan tulang wajah dengan 0,3. Maskot memiringkan kepalanya 6 derajat untuk titik di samping; karakter untuk game, yang berdiri menyamping, mengangguk 9 derajat untuk titik di bawah. Tanpa `follow` dan tanpa mata tidak ada yang mengikuti, dan jawaban perintahnya tidak.
+
+**Arahnya.** Titik itu dibawa ke dalam gambar: dikurangi tempat karakter, dibagi `size`, dan dibalik selama ia menghadap kiri. Dengan `far = (titik - from) / reach` dan panjangnya `l`:
+
+`aim = far (2 - l)` bila `l` di bawah 1, selain itu `far / l`
+
+Jadi ia tidak pernah lebih panjang dari 1, bernilai 0 tepat di tempat ia memandang, dan berubah di sana tanpa lompatan.
+
+**Di setiap tick,** untuk setiap entri `moves`: tiga angka mengejar `aim.x`, `aim.y`, dan 1 selama ada titik, dan mengejar 0, 0, dan 0 selama tidak ada. Masing-masing juga punya kecepatan, dan keduanya berawal di 0. Dengan `rate = 2 / delay`, `delay` paling sedikit 0,01, dan `left = exp(-rate dt)`:
+
+```
+off = at - goal
+push = speed + rate off
+at = goal + (off + push dt) left
+speed = (speed - rate push dt) left
+```
+
+Ia mulai dengan lembut, sampai dengan lembut, dan bila berangkat dari diam tidak pernah melewati tujuannya. Begitu ketiganya lebih dekat dari 0,0005 dan lebih lambat dari 0,005, semuanya berada di tujuan dan diam.
+
+Karakter yang kalah tidak mengikuti apa pun: seolah-olah tidak ada titik. Hit stop menahan ini seperti semua yang lain.
+
+**Di dalam pose** ia datang sesudah keadaan yang bertahan dan klip sekali jalan, dan sebelum rantai, sehingga yang bergantung pada kepala ikut berayun. `x`, `y`, dan `on` adalah ketiga angka itu:
+
+- Sebuah tulang berputar `most.x x + most.y y` derajat lebih jauh, atau tempatnya bergeser `most.x x`, `most.y y`. Nilainya ditambahkan. Jadi klip atau keadaan yang memutar kepala memutarnya dari tempat ia berada karena mengikuti, dan tidak ada lompatan di awal maupun di akhirnya.
+- Mata tidak bisa memandang dua hal. Keadaan yang bertahan atau klip sekali jalan yang punya track untuk `look` memegangnya, sejauh ia diletakkan di atas pose. `free` adalah hasil kali `1 - smooth(0, 1, bobot)` dari semuanya. `way` adalah `x, y` dikurangi 0,2 kali `x, y` dari entri `moves` berikutnya, bila ada, dan dipotong ke panjang 1. Lalu `look = look (1 - on free) + way most free`. Jadi mata bergerak lebih dulu, dan kembali sedikit begitu kepala sudah menyusul.
+
+Keadaan yang sedang bertahan tetap berjalan, begitu juga mengikuti, di bawah dan sesudah setiap klip.
+
+**Gerak minimal.** Tidak ada yang mengikuti: semua angka dan kecepatan langsung 0, juga di tick saat saklar diganti. Titiknya diingat dan berlaku lagi saat saklar dikembalikan.
+
+**Batas.** Program yang menulis file memastikan `most` tetap di dalam batas sendi: paling banyak 45 derajat, dan tidak pernah lebih dari batas sebuah rantai.
+
+Kapan sebuah pointer dihitung, dan berapa lama, adalah urusan yang memberi perintah. `<bonekit-view>` memberikannya sendiri; aturannya ada di [panduan](guide.md#mengikuti-pointer). Di dalam game, game yang memberikannya.
+
 ## Sinyal
 
 | Sinyal | Kapan |
@@ -286,10 +334,11 @@ Pose dibuat sesudah sinyal, dengan urutan ini:
 2. [Langkah](#langkah) menggerakkan telapak.
 3. [Keadaan yang bertahan](#keadaan-yang-bertahan) diletakkan di atasnya.
 4. Klip sekali jalan diletakkan di atas itu.
-5. Saat menghadap kiri, [kedua sisi bertukar](#menghadap-kiri).
-6. [Rantai](#rantai) berayun.
-7. [Telapak menapak](#telapak-yang-menapak) dan kaki menekuk.
-8. [Wajah](#wajah) mengikuti.
+5. Yang [mengikuti sebuah titik](#mengikuti-sebuah-titik) ditambahkan.
+6. Saat menghadap kiri, [kedua sisi bertukar](#menghadap-kiri).
+7. [Rantai](#rantai) berayun.
+8. [Telapak menapak](#telapak-yang-menapak) dan kaki menekuk.
+9. [Wajah](#wajah) mengikuti.
 
 `format.md` menjelaskan nilai sebuah track di suatu waktu. Klip berulang mulai lagi saat mencapai panjangnya; yang lain bertahan di nilai terakhirnya.
 
@@ -429,6 +478,7 @@ Saklarnya tidak mengubah kecepatan, waktu, dan sinyal apa pun. Yang berubah hany
 
 - Rantai tidak berayun. Sesudah saklar diganti, semua partikel mulai dari awal.
 - `turn` langsung sama dengan arah hadap.
+- Tidak ada yang [mengikuti sebuah titik](#mengikuti-sebuah-titik), sejak tick berikutnya.
 - Tidak ada debu.
 - Efek diputar dan diskalakan seperti di tengah jalannya. Yang berulang hanya menampilkan gambar pertamanya.
 - Klipnya lebih tenang. Panjangnya tetap:
@@ -481,7 +531,7 @@ Hal-hal yang dilakukan addon karena cara kerja Godot.
 
 ## Data uji
 
-`tests/runtime/` berisi satu file teks untuk setiap karakter contoh: apa yang diperintahkan game, apa jawaban dunia, dan apa hasil addon. Kirana, Gupala, dan Raka berkaki dua, Oren berkaki empat. Jalak dan Naga punya tubuh sendiri, `body = "own"`; Naga tidak punya kaki sama sekali. Kirana punya rangkaian tiga pukulan dan `facing_left`. Kirana dan Naga juga melewati seluruh [tangga](#tangga), setiap state terhadap setiap perintah. `_mascot.txt` adalah [maskot](#maskot) dari templat, `characters/_mascot`, `_switch.txt` serta `_loader.txt` adalah kedua benda bergambar, dan `_states.txt` adalah maskot yang sama dengan [keadaan yang bertahan](#keadaan-yang-bertahan), [reaksi](#reaksi), dan [tanda](#tanda) dari `tests/states.toml`; semuanya dibangun sendiri oleh skripnya.
+`tests/runtime/` berisi satu file teks untuk setiap karakter contoh: apa yang diperintahkan game, apa jawaban dunia, dan apa hasil addon. Kirana, Gupala, dan Raka berkaki dua, Oren berkaki empat. Jalak dan Naga punya tubuh sendiri, `body = "own"`; Naga tidak punya kaki sama sekali. Kirana punya rangkaian tiga pukulan dan `facing_left`. Kirana dan Naga juga melewati seluruh [tangga](#tangga), setiap state terhadap setiap perintah. `_mascot.txt` adalah [maskot](#maskot) dari templat, `characters/_mascot`, `_switch.txt` serta `_loader.txt` adalah kedua benda bergambar, dan `_states.txt` adalah maskot yang sama dengan [keadaan yang bertahan](#keadaan-yang-bertahan), [reaksi](#reaksi), [tanda](#tanda), dan [follow](#mengikuti-sebuah-titik) dari `tests/states.toml`; semuanya dibangun sendiri oleh skripnya.
 
 ### Susunan
 
@@ -491,7 +541,7 @@ Baris yang diawali `#` adalah komentar. Angka punya paling banyak enam digit di 
 
 | Baris | Arti |
 |---|---|
-| `5 do hurt -300 0 : yes` | Sebuah [perintah](#perintah) sebelum tick 5, dengan jawabannya bila ada. Juga `size s`, `calm 1` atau `calm 0` untuk `reduced_motion`, `set hover 1` atau `set hover 0`, dan `react click` |
+| `5 do hurt -300 0 : yes` | Sebuah [perintah](#perintah) sebelum tick 5, dengan jawabannya bila ada. Juga `size s`, `calm 1` atau `calm 0` untuk `reduced_motion`, `set hover 1` atau `set hover 0`, `react click`, dan `look 900 -300` atau `look off` |
 | `5 world x y vx vy floor` | Jawaban dunia di tick 5. `floor` bernilai 1 atau 0. Untuk tick tanpa baris ini lihat di bawah |
 | `5 say hit a` | Sinyal di tick 5. Semuanya ada, berurutan. Yang dikirim perintah seketika berada sesudah perintahnya |
 | `5 answer hit_stop 0.07` | Perintah yang diberikan game saat diberi tahu sinyal di baris sebelumnya |

@@ -8,6 +8,7 @@ use libm::{acos, atan2, cos, fabs, floor, pow, sin};
 use crate::calm::{calm_clips, calm_state};
 use crate::clip::{Clip, Track, Two, lerp};
 use crate::file::{ClipHead, File, Mesh, Pair, Step, Value};
+use crate::gaze::Heed;
 
 pub const DEGREE: f64 = std::f64::consts::PI / 180.0;
 
@@ -108,6 +109,8 @@ pub struct Character {
     pub states: Vec<State>,
     /// The clips that answer each of `EVENTS`, in turn.
     pub(crate) on: [Vec<usize>; 4],
+    /// How it follows a point. Without eyes and without `follow` in the file it cannot.
+    pub heed: Option<Heed>,
     pub legs: Vec<Leg>,
     pub chains: Vec<Chain>,
     pub skins: Vec<Skin>,
@@ -275,6 +278,10 @@ impl Character {
             let (event, clip) = event.zip(clip).ok_or_else(|| missing("clip", name))?;
             on[event].push(clip);
         }
+        let heed = match &head.follow {
+            Some(follow) => Some(Heed::read(follow, &channels)?),
+            None => Heed::plain(head, &channels),
+        };
         let mut legs = vec![];
         for l in &head.legs {
             let bones = [bone(&l.bones[0])?, bone(&l.bones[1])?, bone(&l.bones[2])?];
@@ -368,6 +375,7 @@ impl Character {
             clips,
             states,
             on,
+            heed,
             legs,
             chains,
             skins,
@@ -529,6 +537,20 @@ impl Character {
         let idle = &self.clips[self.clip("idle").expect("looked up when the file was read")];
         self.lay(&mut pose, idle, 0.0, |_| 1.0);
         self.finish(pose, &self.states[state].clip, time, &[])
+    }
+
+    /// As it stands once everything that follows has gone as far as it goes, in one direction. Its length is at most 1.
+    pub fn follow_pose(&self, aim: Vec2) -> Pose {
+        let idle = self.clip("idle").expect("looked up when the file was read");
+        let mut pose = self.pose(idle, 0.0);
+        if let Some(heed) = &self.heed {
+            heed.lay(&mut pose, &vec![[aim.x, aim.y, 1.0]; heed.moves.len()], 0.0);
+        }
+        for i in 0..self.legs.len() {
+            let foot = pose.feet[i];
+            self.bend_leg(&mut pose, i, foot);
+        }
+        pose
     }
 
     fn finish(&self, mut pose: Pose, clip: &Clip, time: f64, held: &[(usize, Two)]) -> Pose {

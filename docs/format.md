@@ -1,4 +1,4 @@
-# Format file karakter Bonekit, versi 1 sampai 4
+# Format file karakter Bonekit, versi 1 sampai 5
 
 | | |
 |---|---|
@@ -19,7 +19,7 @@ Semua angka biner memakai urutan little-endian.
 | Byte | Isi |
 |---|---|
 | 0 sampai 7 | `BONEKIT` diikuti satu byte nol |
-| 8 sampai 11 | Nomor versi format, u32. 1 untuk karakter game, 2 untuk [maskot](#maskot), 3 untuk maskot dengan [keadaan yang bertahan](#keadaan-yang-bertahan-states), 4 untuk maskot dengan [reaksi atau tanda](#reaksi-dan-tanda-on-dan-marks) |
+| 8 sampai 11 | Nomor versi format, u32. 1 untuk karakter game, 2 untuk [maskot](#maskot), 3 untuk maskot dengan [keadaan yang bertahan](#keadaan-yang-bertahan-states), 4 untuk maskot dengan [reaksi atau tanda](#reaksi-dan-tanda-on-dan-marks), 5 untuk maskot yang [mengikuti sebuah titik](#mengikuti-sebuah-titik-follow) |
 | 12 sampai 15 | Panjang keterangan dalam byte, u32. Selalu kelipatan 4 |
 | 16 dan seterusnya | Keterangan: satu objek JSON dalam UTF-8, ditambah spasi sampai panjangnya pas |
 | Sesudah keterangan | Blok angka, sampai akhir file |
@@ -66,6 +66,7 @@ Angka yang jumlahnya banyak disimpan di blok angka. Keterangan menunjuknya denga
 | `clips` | Daftar klip |
 | `states` | Daftar [keadaan yang bertahan](#keadaan-yang-bertahan-states), hanya bila ada, dan hanya di file maskot |
 | `on`, `seen_again` | [Reaksi](#reaksi-dan-tanda-on-dan-marks), hanya bila ada, dan hanya di file maskot |
+| `follow` | [Yang mengikuti sebuah titik](#mengikuti-sebuah-titik-follow), hanya bila ada, dan hanya di file maskot |
 
 ### Maskot
 
@@ -205,6 +206,27 @@ Baru, dan masih bisa berubah. Hanya file maskot dan benda bergambar yang boleh m
 - `marks` di sebuah klip sendiri adalah daftar `[detik, nama]`, urut menurut detiknya, dari 0 sampai `length`. Beberapa tanda boleh punya detik atau nama yang sama.
 
 File yang punya salah satunya bernomor versi 4, juga bila ia punya `states`, karena pembaca lama yang mengabaikannya tidak akan menjawab klik dan tidak akan memberi tahu saat untuk sebuah suara. File tanpa keduanya tidak punya nama-nama ini, nomor versinya tetap, dan tidak berubah satu byte pun. Perilakunya ada di [runtime-spec.md](id/runtime-spec.md#reaksi).
+
+### Mengikuti sebuah titik: `follow`
+
+Baru, dan masih bisa berubah. Hanya file maskot dan benda bergambar yang boleh memilikinya:
+
+```json
+"follow": {
+  "from": [0, -378], "reach": 756, "forget": 2.5,
+  "moves": [
+    { "channel": "look", "most": [1, 1], "delay": 0.12 },
+    { "channel": "head", "most": [6, 0], "delay": 0.3 },
+    { "channel": "head.pos", "most": [9.3, 8], "delay": 0.3 }
+  ]
+}
+```
+
+- `from` adalah titik di gambar tempat ia memandang, dan `reach` jarak dalam unit yang sejak itu ia tidak bergerak lebih jauh. Keduanya memakai titik nol yang sama dengan tulang.
+- `forget` adalah detik tanpa gerakan sesudah sebuah pointer tidak menarik lagi. Runtime sendiri tidak memakainya.
+- `moves` paling sedikit satu entri. `channel` adalah nama saluran di file itu: `look`, sudut sebuah tulang, atau `.pos`-nya. `most` adalah sejauh apa ia bergerak untuk titik di kanan dan untuk titik di bawah, dalam bagian dari pandangan penuh, derajat, atau unit. `delay` adalah berapa detik ia tertinggal, dari 0 sampai 3.
+
+File yang memilikinya bernomor versi 5, juga bila ia punya `states`, `on`, atau `marks`, karena pembaca lama yang mengabaikannya akan membiarkan wajahnya menatap lurus. File tanpa `follow` tidak punya nama ini, nomor versinya tetap, dan tidak berubah satu byte pun. Perilakunya ada di [runtime-spec.md](id/runtime-spec.md#mengikuti-sebuah-titik).
 
 ### Hasil yang tetap
 

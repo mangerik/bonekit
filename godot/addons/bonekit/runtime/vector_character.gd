@@ -1,7 +1,7 @@
 class_name VectorCharacter
 extends CharacterBody2D
 ## Runs every character made by the builder.
-## A game drives it with move(), jump(), attack(), hurt(), defeat(), revive(), play(), react() and set_state(), and listens to the signals.
+## A game drives it with move(), jump(), attack(), hurt(), defeat(), revive(), play(), react(), set_state() and look_to(), and listens to the signals.
 ## The AnimationTree plays the locomotion clips; this script adds the steps of the feet, lays one-shot clips on top,
 ## and solves springs, foot locking, leg IK and the face.
 ## Where the Rust core is there, that does all of it in a fraction of the time, and this script only
@@ -82,6 +82,7 @@ const BLOCKED_PUSH := 0.3     ## part of the push that still moves a character w
 @export var states: Array[Dictionary]     ## lasting states, the later ones over the earlier: name, fade, anim, tracks
 @export var reactions: Dictionary    ## click, double_click, hold and seen -> the clips that answer it, in turn
 @export var seen_again := false      ## answers `seen` each time and not once
+@export var gaze: Dictionary         ## what goes after a point: from, reach and moves, or nothing without eyes and [follow]
 @export var lower: Array             ## channels the steps keep while a one-shot plays on the move
 @export var channels: Dictionary     ## channel -> [node, property]
 @export var shows: Dictionary        ## part -> {nodes, rest}
@@ -109,6 +110,8 @@ var _ground := 1.0            ## 1 on the ground, 0 in the air, eased
 var _layers: Array[Dictionary] = []     ## one-shots, the newest last; older ones are fading out
 var _lasting := {}            ## lasting state -> {on, time, weight}, for the ones that were ever switched
 var _answered := {}           ## event -> how often it was answered
+var _to := Vector2.INF        ## the point of the world that it looks at
+var _gaze: Array[Dictionary] = []     ## of each of gaze.moves where it is and how fast it goes: to the side, down, and how much it follows at all
 var _begun := false           ## a tick has passed, so that a lasting state has something to fade from
 var _hit_phase := 0           ## of the running attack: 0 before, 1 during, 2 after the active part
 var _hit_targets := []
@@ -154,6 +157,8 @@ func _ready() -> void:
 			_layers.clear()
 		for state: String in _lasting:
 			_core.set_state(state, _lasting[state].on)
+		if _to.is_finite():
+			_core.look_to(_to)
 	else:
 		tree.mixer_applied.connect(_after_animation)
 
@@ -350,6 +355,22 @@ func _has_state(state: StringName) -> bool:
 	return states.any(func(s): return s.name == state)
 
 
+## Its eyes and its head, and whatever [follow] of its file names, go after a point of the world until look_ahead(). For
+## something that moves call it again and again, as with get_global_mouse_position(). False if nothing of it can follow.
+func look_to(point: Vector2) -> bool:
+	_to = point
+	if _core:
+		_core.look_to(point)
+	return not gaze.is_empty()
+
+
+## Ends look_to(), without a jerk.
+func look_ahead() -> void:
+	_to = Vector2.INF
+	if _core:
+		_core.look_ahead()
+
+
 ## Freezes the pose for a moment, to give a hit its weight. 0.05 to 0.1 feels strong.
 func hit_stop(seconds := 0.07) -> void:
 	if _core:
@@ -425,6 +446,7 @@ func _physics_process(dt: float) -> void:
 	_advance_layers(dt)
 	_hold_states()
 	_advance_states(dt)
+	_follow_point(dt)
 	_show_effects(dt)
 	_send()     # last, so a game may call anything from a signal
 
@@ -841,6 +863,62 @@ func _advance_states(dt: float) -> void:
 			l.time = 0.0
 
 
+# --- following a point -------------------------------------------------------
+
+func _follow_point(dt: float) -> void:
+	if gaze.is_empty():
+		return
+	if _gaze.is_empty() or _calm:
+		_gaze.assign(gaze.moves.map(func(_m): return {at = Vector3.ZERO, speed = Vector3.ZERO}))
+	if _calm:
+		return
+	var goal := Vector3.ZERO
+	if _to.is_finite() and not down:
+		var far: Vector2 = ((_to - global_position) / Vector2(size * _facing, size) - gaze.from) / maxf(gaze.reach, 1.0)
+		far = far * (2.0 - far.length()) if far.length() < 1.0 else far.normalized()
+		goal = Vector3(far.x, far.y, 1.0)
+	for i in _gaze.size():
+		var g := _gaze[i]
+		# Starts softly, arrives softly and never goes past where it was told to go.
+		var rate: float = 2.0 / maxf(gaze.moves[i].delay, 0.01)
+		var left := exp(-rate * dt)
+		var off: Vector3 = g.at - goal
+		var push: Vector3 = g.speed + rate * off
+		g.at = goal + (off + push * dt) * left
+		g.speed = (g.speed - rate * push * dt) * left
+		var still: Vector3 = (g.at - goal).abs().max(g.speed.abs() / 10.0)
+		if maxf(still.x, maxf(still.y, still.z)) < 0.0005:
+			g.at = goal
+			g.speed = Vector3.ZERO
+
+
+## Adds to the pose what follows. Clips and lasting states that move the look keep it to themselves, as far as they are seen.
+func _lay_gaze() -> void:
+	for i in _gaze.size():
+		var move: Dictionary = gaze.moves[i]
+		var at: Vector3 = _gaze[i].at
+		if move.property != &"look":
+			var node: Node2D = get_node(move.node)
+			if move.property == &"rotation":
+				node.rotation += deg_to_rad(at.x * move.most.x + at.y * move.most.y)
+			else:
+				node.position += Vector2(at.x, at.y) * move.most
+			continue
+		var free := 1.0
+		for s in states:
+			var l: Dictionary = _lasting.get(s.name, {})
+			if l and "look" in s.tracks:
+				free *= 1.0 - smoothstep(0.0, 1.0, l.weight)
+		for l in _layers:
+			if "look" in l.set.tracks:
+				free *= 1.0 - smoothstep(0.0, 1.0, l.weight)
+		var way := Vector2(at.x, at.y)
+		if i + 1 < _gaze.size():     # the eyes go ahead, and take a little back once the next one has come after
+			var after: Vector3 = _gaze[i + 1].at
+			way -= 0.2 * Vector2(after.x, after.y)
+		look = look * (1.0 - at.z * free) + way.limit_length() * move.most * free
+
+
 # --- laying over the pose ----------------------------------------------------
 
 ## Lays the lasting states and the one-shots over the pose the AnimationTree made. Each touches only the channels it has keys for.
@@ -955,6 +1033,7 @@ func _after_animation() -> void:
 		target.position += at[0] * _steps
 		target.rotation += at[1] * _steps
 	_apply_layers()
+	_lay_gaze()
 	if sides and _faces_left():
 		_change_sides()
 	if not _calm:

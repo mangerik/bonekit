@@ -5,7 +5,9 @@ use std::fmt::Write;
 use std::path::Path;
 use std::sync::Arc;
 
-use bonekit_play::{Character, Frame, Layer, Picture, Pose, Track, in_the_air, run, run_state};
+use bonekit_play::{
+    Character, Frame, Layer, Picture, Pose, Track, in_the_air, run, run_follow, run_state,
+};
 use kurbo::Vec2;
 
 use crate::paint::{Canvas, View};
@@ -21,6 +23,8 @@ const MOST_MOMENTS: usize = 50;
 /// On one sheet, each in a row of its own. A sheet that is larger than `WIDEST` is shrunk by most models, and what was
 /// to be seen in it is gone.
 const MOST_CLIPS: usize = 4;
+/// What `--clip` calls the directions of [follow].
+const FOLLOW: &str = "follow";
 
 pub const HELP: &str = "\
 bonekit look <folder of a character> [-o <picture.png>] [options]
@@ -34,8 +38,9 @@ bonekit check, so there is no need to run that as well. Without -o only the word
   bonekit look hero --clip idle --moments 1 --size 900 -o face.png
                                                             one moment large, to judge the face
   bonekit look light --clip state.on -o on.png              a lasting state: how it comes, holds and goes again
+  bonekit look pip --clip follow -o follow.png              what follows the pointer, in up to eight directions
 
-  --clip <name>[,<name>...]   these clips and not the whole sheet, and state.<name> for a lasting state
+  --clip <name>[,<name>...]   these clips and not the whole sheet, state.<name> for a lasting state, and follow
   --moments <number>          of each clip: 8 without it, at most 50; 1 shows the moment that tells most. Of several
                               clips 5 without it, and at most as many as fit into 1600 px
   --size <px>                 of each moment, 320 without it, from 100 to 1000
@@ -198,10 +203,15 @@ pub fn look(c: &Arc<Character>, origin: [f64; 2], order: &Order) -> Result<Seen,
             hold(c, state, order.moments, order.left, &mut shots);
             continue;
         }
+        if *name == FOLLOW && c.clip(name).is_none() && c.file.head.follow.is_some() {
+            follow(c, order.moments, order.left, &mut shots);
+            continue;
+        }
         let clip = c.clip(name).ok_or_else(|| {
             let states = c.states.iter().map(|s| format!("state.{}", s.clip.name));
             let names: Vec<_> = c.clips.iter().map(|c| c.name.clone()).collect();
-            let names: Vec<_> = names.into_iter().chain(states).collect();
+            let follow = c.file.head.follow.iter().map(|_| FOLLOW.to_string());
+            let names: Vec<_> = names.into_iter().chain(states).chain(follow).collect();
             format!("there is no clip \"{name}\", only {}", names.join(", "))
         })?;
         let (n, one) = (order.moments, &c.clips[clip]);
@@ -238,6 +248,9 @@ pub fn look(c: &Arc<Character>, origin: [f64; 2], order: &Order) -> Result<Seen,
         }
         for state in (0..c.states.len()).filter(|_| !order.picture) {
             hold(c, state, 1, order.left, &mut shots);
+        }
+        if c.file.head.follow.is_some() && !order.picture {
+            follow(c, 1, order.left, &mut shots);
         }
     }
     let figure = match order.clips.is_empty() && !order.left {
@@ -351,6 +364,53 @@ fn hold(c: &Arc<Character>, state: usize, moments: usize, left: bool, shots: &mu
             air: false,
         });
     });
+}
+
+/// What follows a point, once it has gone as far as it goes, in up to eight directions.
+fn follow(c: &Arc<Character>, moments: usize, left: bool, shots: &mut Vec<Shot>) {
+    let far = 1e6;
+    let ways = [
+        ("right", [far, 0.0]),
+        ("left", [-far, 0.0]),
+        ("up", [0.0, -far]),
+        ("down", [0.0, far]),
+        ("up right", [far, -far]),
+        ("up left", [-far, -far]),
+        ("down right", [far, far]),
+        ("down left", [-far, far]),
+    ];
+    for (way, to) in ways.into_iter().take(moments) {
+        let pose = run_follow(c, Vec2::new(to[0], to[1]), left);
+        shots.push(Shot {
+            title: format!("{FOLLOW} {way}"),
+            frame: c.frame(&pose, None),
+            pose,
+            effects: vec![],
+            air: false,
+        });
+    }
+}
+
+/// What follows a point, how far, and for how long.
+fn following(c: &Character) -> Option<String> {
+    let follow = c.file.head.follow.as_ref()?;
+    let each = follow.moves.iter().map(|m| {
+        let [a, b] = m.most;
+        let far = match &m.channel[..] {
+            "look" => return format!("eyes {a}"),
+            name if name.ends_with(".pos") => format!("{name} {a:.0} {b:.0}"),
+            name if b == 0.0 => format!("{name} {a} degrees"),
+            name => format!("{name} {a} and {b} degrees"),
+        };
+        format!("{far} after {} s", m.delay)
+    });
+    let each: Vec<String> = each.collect();
+    Some(format!(
+        "follows the pointer: {}; it goes furthest from {:.0} units on, and looks ahead after {} s without movement",
+        each.join(", "),
+        follow.reach,
+        follow.forget
+    ))
 }
 
 /// Who switches the states of a file.
@@ -468,7 +528,7 @@ fn words(c: &Character, origin: [f64; 2], order: &Order, shots: &[Shot]) -> Stri
     if let Some(line) = switched(c) {
         let _ = writeln!(out, "{line}");
     }
-    for line in answered(c) {
+    for line in answered(c).into_iter().chain(following(c)) {
         let _ = writeln!(out, "{line}");
     }
     for shot in shots {

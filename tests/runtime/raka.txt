@@ -15738,6 +15738,760 @@ face 0.350 0.000 0.080 0.000 -0.150 0.809 1.000
 hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
 280 say footstep lf
 292 say footstep ln
+[scene look at a point]
+1 world 0 0 0 0 1
+1 is idle 1 1 0
+5 do look 900 -900 : yes
+9 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 0.414 11.570 -169.124
+bone chest -0.005 4.000 -58.000 1.000 1.000
+bone neck 0.009
+bone head -1.404
+bone ru1 1.191
+bone ru2 -5.798
+bone ru3 -8.310
+bone rl1 -0.113
+bone rl2 -8.046
+bone rl3 -8.599
+bone an_u 88.638
+bone an_l -49.237
+bone an_h -42.726
+bone keris 0.000
+bone af_u -105.254
+bone af_l -25.516
+bone af_h 131.274
+bone bell -14.985
+bone cl1 -0.124
+bone cl2 -3.338
+bone cl3 -4.844
+bone kn1 0.548
+bone kf1 0.428
+bone ln_u 55.346
+bone ln_l -28.260 6.654 86.505
+bone ln_f -27.499 -5.545 79.850 -1.000 1.000
+bone lf_u -41.536
+bone lf_l 11.518 6.097 79.261
+bone lf_f 29.604 -5.081 73.164
+face 0.285 -0.256 0.080 0.000 0.000 0.998 1.000
+hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
+31 see
+place 0.000 0.000 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 0.742 12.915 -165.399
+bone chest -0.412 4.000 -58.000 1.006 1.007
+bone neck 0.112
+bone head -4.963
+bone ru1 3.383
+bone ru2 7.657
+bone ru3 9.265
+bone rl1 3.292
+bone rl2 5.720
+bone rl3 -0.767
+bone an_u 90.973
+bone an_l -46.387
+bone an_h -40.534
+bone keris 0.000
+bone af_u -108.170
+bone af_l -28.378
+bone af_h 133.466
+bone bell -12.908
+bone cl1 1.524
+bone cl2 0.666
+bone cl3 -3.615
+bone kn1 2.279
+bone kf1 2.006
+bone ln_u 56.185
+bone ln_l -28.260 6.587 85.629
+bone ln_f -28.666 -5.489 79.042 -1.000 1.000
+bone lf_u -45.278
+bone lf_l 17.623
+bone lf_f 26.914
+face 0.622 -0.558 0.080 0.000 0.000 0.952 1.000
+hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
+60 do move 1
+60 is walk 1 1 0
+62 see
+place 0.909 -0.001 27.258 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.001 0.999
+bone hips 1.109 13.075 -165.686
+bone chest -1.734 4.000 -58.000 1.014 1.015
+bone neck 0.868
+bone head -5.145
+bone ru1 -3.147
+bone ru2 7.393
+bone ru3 16.137
+bone rl1 0.213
+bone rl2 8.385
+bone rl3 9.794
+bone an_u 84.838
+bone an_l -44.832
+bone an_h -34.856
+bone keris 0.000
+bone af_u -105.032
+bone af_l -30.924
+bone af_h 133.691
+bone bell -6.047
+bone cl1 0.830
+bone cl2 2.148
+bone cl3 5.404
+bone kn1 -1.462
+bone kf1 -0.093
+bone ln_u 53.944
+bone ln_l -44.401
+bone ln_f -16.274 -4.472 64.391 -0.667 1.001
+bone lf_u -49.991
+bone lf_l 23.176
+bone lf_f 33.949 -5.000 72.000 1.000 1.000
+face 0.597 -0.536 0.080 0.000 0.108 0.853 1.000
+hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
+82 say footstep lf
+93 see
+place 41.761 -0.001 83.871 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.991 1.013
+bone hips 1.457 9.461 -187.230
+bone chest 2.452
+bone neck 0.079
+bone head -7.073
+bone ru1 -9.408
+bone ru2 7.328
+bone ru3 30.052
+bone rl1 0.711
+bone rl2 17.067
+bone rl3 25.572
+bone an_u 43.210
+bone an_l -46.886
+bone an_h 0.873
+bone keris 0.000
+bone af_u -85.751
+bone af_l -33.691
+bone af_h 111.336
+bone bell 5.539
+bone cl1 -2.604
+bone cl2 1.728
+bone cl3 4.096
+bone kn1 -7.473
+bone kf1 3.698
+bone ln_u -47.303
+bone ln_l 83.820
+bone ln_f -27.787 -5.000 72.000 0.991 0.991
+bone lf_u -18.280
+bone lf_l 35.028
+bone lf_f -18.826 -5.000 72.000 0.995 0.995
+face 0.584 -0.547 0.080 0.000 0.050 0.750 1.000
+hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
+101 say footstep ln
+119 say footstep lf
+120 do look -900 0 : yes
+124 see
+place 85.094 -0.001 83.871 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.011 0.983
+bone hips -0.632 13.415 -175.557
+bone chest 6.749
+bone neck -2.594
+bone head -9.397
+bone ru1 11.961
+bone ru2 16.535
+bone ru3 3.919
+bone rl1 29.373
+bone rl2 1.892
+bone rl3 2.209
+bone an_u 22.785
+bone an_l -53.721
+bone an_h 7.917
+bone keris 0.000
+bone af_u -74.610
+bone af_l -28.223
+bone af_h 99.026
+bone bell -1.165
+bone cl1 11.254
+bone cl2 4.716
+bone cl3 6.733
+bone kn1 -3.334
+bone kf1 8.224
+bone ln_u -18.395
+bone ln_l 79.735
+bone ln_f -24.905 -5.000 72.000 1.017 1.017
+bone lf_u -35.826
+bone lf_l 49.284
+bone lf_f -12.060 -5.000 72.000 1.007 1.007
+face -0.083 -0.251 0.080 0.000 0.050 0.750 1.000
+hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
+138 say footstep ln
+150 do attack : yes
+150 say attack_started
+150 is attack 1 1 1
+152 see
+place 124.234 -0.001 83.871 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.989 1.016
+bone hips -0.498 8.595 -188.367
+bone chest -9.887
+bone neck 2.500
+bone head 5.042
+bone ru1 19.801
+bone ru2 10.267
+bone ru3 -6.302
+bone rl1 25.880
+bone rl2 -5.280
+bone rl3 1.767
+bone an_u 48.465
+bone an_l -48.909
+bone an_h -37.818
+bone keris 0.000
+bone af_u -144.889 73.333 -70.333
+bone af_l -26.028
+bone af_h 159.250
+bone bell 4.444
+bone cl1 13.871
+bone cl2 23.191
+bone cl3 39.585
+bone kn1 1.673
+bone kf1 -0.866
+bone ln_u -7.352
+bone ln_l 29.568
+bone ln_f -22.056 -5.000 72.000 0.994 0.994
+bone lf_u -48.057
+bone lf_l 57.494
+bone lf_f -13.726 -5.000 72.000 0.996 0.996
+face 0.275 0.000 0.040 0.000 -0.430 1.000 1.000
+hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
+155 see
+place 128.427 -0.001 83.871 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.003
+bone hips -1.089 10.123 -183.213
+bone chest 10.000
+bone neck -4.857
+bone head -6.583
+bone ru1 17.487
+bone ru2 12.089
+bone ru3 5.218
+bone rl1 24.213
+bone rl2 14.970
+bone rl3 -6.930
+bone an_u 87.597
+bone an_l -49.818
+bone an_h -34.636
+bone keris 0.000
+bone af_u -106.000 96.000 -62.000
+bone af_l -6.000
+bone af_h 92.000
+bone bell -5.623
+bone cl1 11.644
+bone cl2 12.731
+bone cl3 29.279
+bone kn1 1.577
+bone kf1 2.272
+bone ln_u -10.505
+bone ln_l 47.415
+bone ln_f -25.702 -5.000 72.000 0.998 0.998
+bone lf_u -41.849
+bone lf_l 39.701
+bone lf_f -10.015 -5.000 72.000 1.000 1.000
+face 0.450 0.000 0.040 0.000 -0.489 1.000 1.000
+hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
+156 say hit_started
+157 say footstep lf
+163 say hit_ended
+174 say attack_finished
+174 is walk 1 1 0
+175 say footstep ln
+176 see
+place 157.782 -0.001 83.871 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.007 0.990
+bone hips 3.188 11.998 -178.086
+bone chest -1.147
+bone neck -1.423
+bone head 0.594
+bone ru1 24.025
+bone ru2 -20.605
+bone ru3 -21.273
+bone rl1 26.056
+bone rl2 -18.029
+bone rl3 -6.750
+bone an_u 61.957
+bone an_l -34.860
+bone an_h -14.278
+bone keris 0.000
+bone af_u -95.977
+bone af_l -43.312
+bone af_h 129.315
+bone bell -2.919
+bone cl1 25.625
+bone cl2 -8.270
+bone cl3 -21.789
+bone kn1 15.718
+bone kf1 -8.462
+bone ln_u -41.580
+bone ln_l 39.091
+bone ln_f -9.128 -5.000 72.000 1.001 1.001
+bone lf_u -17.565
+bone lf_l 61.065
+bone lf_f -25.657 -5.000 72.000 1.009 1.009
+face -0.800 0.084 0.080 0.000 0.050 0.750 1.000
+hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
+186 see
+place 171.761 -0.001 83.871 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.991 1.013
+bone hips 0.543 9.461 -187.230
+bone chest 2.586
+bone neck 0.656
+bone head 1.138
+bone ru1 -9.408
+bone ru2 16.966
+bone ru3 -3.764
+bone rl1 0.711
+bone rl2 12.929
+bone rl3 -6.468
+bone an_u 36.790
+bone an_l -41.114
+bone an_h -8.873
+bone keris 0.000
+bone af_u -82.249
+bone af_l -38.309
+bone af_h 116.664
+bone bell 28.258
+bone cl1 15.593
+bone cl2 32.490
+bone cl3 16.768
+bone kn1 4.662
+bone kf1 -3.894
+bone ln_u -16.072
+bone ln_l 31.841
+bone ln_f -16.934 -5.000 72.000 0.995 0.995
+bone lf_u -47.662
+bone lf_l 85.293
+bone lf_f -27.988 -5.000 72.000 0.991 0.991
+face -0.798 0.081 0.080 0.000 0.050 0.750 1.000
+hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
+187 world 173.15889 -0.000888 83.870964 0 1
+194 say footstep lf
+200 do move 0
+208 is idle 1 1 0
+209 world 195.69928 -0.000888 0 0 1
+210 see
+place 195.699 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.997 1.005
+bone hips 0.818 10.679 -182.337
+bone chest 3.600
+bone neck -0.239
+bone head -1.090
+bone ru1 -8.062
+bone ru2 -4.504
+bone ru3 23.676
+bone rl1 0.001
+bone rl2 -0.431
+bone rl3 18.017
+bone an_u 44.343
+bone an_l -49.300
+bone an_h -2.730
+bone keris 0.000
+bone af_u -85.597
+bone af_l -30.914
+bone af_h 110.611
+bone bell 5.821
+bone cl1 -1.285
+bone cl2 -16.081
+bone cl3 -18.266
+bone kn1 -0.579
+bone kf1 1.786
+bone ln_u -17.565
+bone ln_l 59.298
+bone ln_f -29.064 -4.061 58.484 0.730 0.996
+bone lf_u -25.013
+bone lf_l 43.538
+bone lf_f -19.580 -5.000 72.000 0.998 0.998
+face -0.796 0.078 0.080 0.000 0.043 0.783 1.000
+hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
+217 see
+place 195.699 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 0.998 1.002
+bone hips 0.610 11.193 -175.200
+bone chest 1.659 4.000 -58.000 1.000 1.000
+bone neck -0.109
+bone head -0.426
+bone ru1 21.721
+bone ru2 -13.490
+bone ru3 -18.398
+bone rl1 22.585
+bone rl2 -14.004
+bone rl3 -21.644
+bone an_u 68.250
+bone an_l -49.218
+bone an_h -24.250
+bone keris 0.000
+bone af_u -96.244
+bone af_l -28.049
+bone af_h 121.754
+bone bell -5.504
+bone cl1 4.771
+bone cl2 -14.840
+bone cl3 -17.044
+bone kn1 4.309
+bone kf1 -2.627
+bone ln_u 29.231
+bone ln_l -48.423
+bone ln_f 18.669 -4.162 59.930 -0.599 0.998
+bone lf_u -54.918
+bone lf_l 62.350
+bone lf_f -8.152 -5.000 72.000 0.999 0.999
+face -0.796 0.078 0.080 0.000 0.020 0.899 1.000
+hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
+240 do look 600 -100 : yes
+248 see
+place 195.699 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 0.794 13.265 -163.758
+bone chest -0.896 4.000 -58.000 1.012 1.013
+bone neck 0.332
+bone head 0.845
+bone ru1 5.960
+bone ru2 -12.072
+bone ru3 -13.750
+bone rl1 3.385
+bone rl2 -12.721
+bone rl3 -17.140
+bone an_u 91.192
+bone an_l -45.717
+bone an_h -39.625
+bone keris 0.000
+bone af_u -108.592
+bone af_l -29.174
+bone af_h 134.375
+bone bell -9.701
+bone cl1 2.037
+bone cl2 -0.243
+bone cl3 -10.873
+bone kn1 2.129
+bone kf1 1.517
+bone ln_u 56.583
+bone ln_l -28.260 6.546 85.103
+bone ln_f -29.117 -5.455 78.556 -1.000 1.000
+bone lf_u -47.940
+bone lf_l 22.496
+bone lf_f 24.650
+face 0.520 0.031 0.080 0.000 0.000 0.909 1.000
+hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
+270 do defeat
+270 is defeated 1 0 0
+305 see
+place 195.699 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.004 0.996
+bone hips 5.071 -3.000 -126.573
+bone chest 14.333 4.000 -58.000 1.001 1.001
+bone neck 4.111
+bone head -1.511
+bone ru1 -12.811
+bone ru2 3.189
+bone ru3 11.189
+bone rl1 -19.366
+bone rl2 1.739
+bone rl3 11.395
+bone an_u 57.647
+bone an_l -28.545
+bone an_h -44.000
+bone keris 0.000
+bone af_u -47.765
+bone af_l -63.091
+bone af_h 88.000
+bone bell -17.314
+bone cl1 -5.172
+bone cl2 -12.125
+bone cl3 11.459
+bone kn1 -1.564
+bone kf1 -1.854
+bone ln_u 79.616
+bone ln_l -74.864
+bone ln_f -10.047 -5.000 72.000 -1.001 1.001
+bone lf_u -71.060
+bone lf_l 108.794
+bone lf_f -42.582 -5.000 72.000 1.001 1.001
+face 0.100 0.300 0.080 0.000 0.000 1.000 1.000
+hidden eyes_happy far mouth_grin mouth_open mouth_yell near
+318 see
+place 195.699 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.003 0.997
+bone hips 4.298 -3.000 -124.167
+bone chest 15.537
+bone neck 3.309
+bone head 1.528
+bone ru1 -37.272
+bone ru2 -12.582
+bone ru3 11.189
+bone rl1 -36.983
+bone rl2 -4.297
+bone rl3 11.189
+bone an_u 55.735
+bone an_l -32.485
+bone an_h -44.000
+bone keris 0.000
+bone af_u -46.490
+bone af_l -62.303
+bone af_h 88.000
+bone bell 26.438
+bone cl1 -2.442
+bone cl2 3.199
+bone cl3 -11.459
+bone kn1 -0.303
+bone kf1 0.127
+bone ln_u 82.666
+bone ln_l -77.471
+bone ln_f -9.685 -5.000 72.000 -1.001 1.001
+bone lf_u -71.288
+bone lf_l 110.365
+bone lf_f -43.181 -5.000 72.000 1.001 1.001
+face 0.100 0.300 0.080 0.000 0.000 1.000 1.000
+hidden eyes_happy far mouth_grin mouth_open mouth_yell near
+323 say defeat_finished
+341 see
+place 195.699 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 4.000 -3.000 -125.000
+bone chest 16.000 4.000 -58.000 1.003 1.004
+bone neck 3.000
+bone head 1.001
+bone ru1 -18.158
+bone ru2 7.189
+bone ru3 11.189
+bone rl1 -20.507
+bone rl2 1.693
+bone rl3 -23.189
+bone an_u 55.000
+bone an_l -34.000
+bone an_h -44.000
+bone keris 0.000
+bone af_u -46.000
+bone af_l -62.000
+bone af_h 88.000
+bone bell 10.093
+bone cl1 -3.954
+bone cl2 -4.053
+bone cl3 -6.496
+bone kn1 2.049
+bone kf1 1.941
+bone ln_u 82.291
+bone ln_l -76.301
+bone ln_f -9.990 -5.000 72.000 -1.000 1.000
+bone lf_u -70.418
+bone lf_l 109.285
+bone lf_f -42.867
+face 0.100 0.300 0.080 0.000 0.000 1.000 1.000
+hidden eyes_happy far mouth_grin mouth_open mouth_yell near
+360 do revive
+360 is get_up 1 0 0
+362 see
+place 195.699 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.011 0.985
+bone hips 4.625 -3.000 -122.425
+bone chest 16.770 4.000 -58.000 1.015 1.017
+bone neck 2.960
+bone head -3.000
+bone ru1 -2.534
+bone ru2 -18.256
+bone ru3 -23.476
+bone rl1 -8.247
+bone rl2 -29.476
+bone rl3 -11.663
+bone an_u 52.500
+bone an_l -34.473
+bone an_h -43.800
+bone keris 0.000
+bone af_u -45.444
+bone af_l -61.008
+bone af_h 86.333
+bone bell -2.987
+bone cl1 -3.276
+bone cl2 -3.296
+bone cl3 3.948
+bone kn1 1.675
+bone kf1 0.438
+bone ln_u 84.043
+bone ln_l -80.213
+bone ln_f -9.168 -5.000 72.000 -1.006 1.006
+bone lf_u -72.787
+bone lf_l 112.594
+bone lf_f -43.718 -5.000 72.000 1.006 1.006
+face 0.110 0.260 0.080 0.000 0.024 1.000 1.000
+hidden eyes_happy far mouth_grin mouth_open mouth_yell near
+372 see
+place 195.699 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000 0.000 0.000 1.040 0.944
+bone hips 5.240 -1.480 -119.270
+bone chest 18.447 4.000 -58.000 1.018 1.020
+bone neck 2.441
+bone head 1.160
+bone ru1 -37.356
+bone ru2 3.536
+bone ru3 9.362
+bone rl1 -36.622
+bone rl2 3.561
+bone rl3 8.158
+bone an_u 47.783
+bone an_l -42.874
+bone an_h -43.133
+bone keris 0.000
+bone af_u -46.607
+bone af_l -43.364
+bone af_h 84.126
+bone bell 15.761
+bone cl1 1.346
+bone cl2 2.686
+bone cl3 -7.531
+bone kn1 -0.453
+bone kf1 2.613
+bone ln_u 87.244
+bone ln_l -86.224
+bone ln_f -8.894 -5.000 72.000 -1.024 1.024
+bone lf_u -74.400
+bone lf_l 117.979
+bone lf_f -46.185 -5.000 72.000 1.024 1.024
+face 0.143 0.127 0.080 0.000 0.103 1.000 1.000
+hidden eyes_happy far mouth_grin mouth_open mouth_yell near
+400 do look off
+403 see
+place 195.699 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips -0.256 9.507 -167.004
+bone chest -0.440 4.000 -58.000 1.003 1.003
+bone neck 0.713
+bone head -0.867
+bone ru1 -3.585
+bone ru2 6.420
+bone ru3 16.867
+bone rl1 6.943
+bone rl2 14.937
+bone rl3 20.878
+bone an_u 86.927
+bone an_l -49.811
+bone an_h -41.693
+bone keris 0.000
+bone af_u -103.677
+bone af_l -25.400
+bone af_h 132.307
+bone bell 5.884
+bone cl1 -1.806
+bone cl2 -11.756
+bone cl3 -10.244
+bone kn1 -3.584
+bone kf1 1.061
+bone ln_u 56.072
+bone ln_l -28.260 6.517 84.718
+bone ln_f -27.556 -5.431 78.201 -1.000 1.000
+bone lf_u -41.795
+bone lf_l 11.518 6.088 79.143
+bone lf_f 30.533 -5.073 73.055
+face 0.000 0.000 0.080 0.000 -0.010 0.979 1.000
+hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
+404 say revived
+404 is idle 1 1 0
+406 see
+place 195.699 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips -0.189 9.688 -167.576
+bone chest -0.318 4.000 -58.000 1.002 1.002
+bone neck 0.565
+bone head -0.899
+bone ru1 -11.568
+bone ru2 -6.298
+bone ru3 15.475
+bone rl1 -10.106
+bone rl2 13.903
+bone rl3 19.297
+bone an_u 86.829
+bone an_l -50.060
+bone an_h -42.011
+bone keris 0.000
+bone af_u -103.507
+bone af_l -25.110
+bone af_h 131.989
+bone bell 6.325
+bone cl1 -0.853
+bone cl2 -6.391
+bone cl3 -11.018
+bone kn1 -2.568
+bone kf1 0.925
+bone ln_u 55.904
+bone ln_l -28.260 6.540 85.025
+bone ln_f -27.455 -5.450 78.485 -1.000 1.000
+bone lf_u -41.688
+bone lf_l 11.518 6.101 79.307
+bone lf_f 30.359 -5.084 73.206
+face 0.000 0.000 0.080 0.000 -0.008 0.985 1.000
+hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
+420 see
+place 195.699 -0.001 0.000 0.000
+rig 1.000 1.000
+shadow 0.000 1.000 1.000
+bone root 0.000
+bone hips 0.156 10.709 -169.347
+bone chest -0.030 4.000 -58.000 1.000 1.000
+bone neck 0.115
+bone head -0.935
+bone ru1 -2.539
+bone ru2 -19.054
+bone ru3 -24.136
+bone rl1 -8.683
+bone rl2 -23.486
+bone rl3 -17.992
+bone an_u 87.350
+bone an_l -50.236
+bone an_h -42.938
+bone keris 0.000
+bone af_u -103.858
+bone af_l -24.686
+bone af_h 131.062
+bone bell -49.728
+bone cl1 -0.961
+bone cl2 0.840
+bone cl3 8.386
+bone kn1 -0.622
+bone kf1 -1.464
+bone ln_u 55.348
+bone ln_l -28.260 6.629 86.179
+bone ln_f -27.244 -5.524 79.550 -1.000 1.000
+bone lf_u -41.383
+bone lf_l 11.518 6.126 79.635
+bone lf_f 29.709 -5.105 73.509
+face 0.000 0.000 0.083 0.000 -0.001 0.999 1.000
+hidden eyes_happy eyes_hurt mouth_grin mouth_grit mouth_yell
 [scene random]
 1 world 0 0 0 0 1
 1 is idle 1 1 0

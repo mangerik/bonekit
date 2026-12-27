@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src data:">
+<title>Following the pointer</title>
+<link rel="stylesheet" href="/tests/page.css">
+<script type="module" src="/player/bonekit.js"></script>
+<div class="far"></div>
+<p class="middle"><button id="b"><bonekit-view id="a" class="eye" src="/made/eye.bonekit"></bonekit-view></button>
+<bonekit-view id="c" class="eye" src="/made/eye.bonekit" label="Another"></bonekit-view>
+<bonekit-view id="m" class="eye mirrored" src="/made/eye.bonekit" label="In a mirror"></bonekit-view>
+<span class="large"><bonekit-view id="t" class="eye" src="/made/eye.bonekit" label="Turned and small"></bonekit-view></span></p>
+<p><bonekit-view id="o" class="eye" follow="off" src="/made/eye.bonekit" label="Looks at nobody"></bonekit-view>
+<button id="d" disabled><bonekit-view id="e" class="eye" src="/made/eye.bonekit"></bonekit-view></button></p>
+<div class="far"></div>
