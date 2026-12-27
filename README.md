@@ -46,7 +46,7 @@ You need **[Godot 4.7](https://godotengine.org/download)** or newer. The command
 | Ubuntu and Debian | `bonekit-editor-linux-x64.deb`. [How to install and remove it](docs/guide.md#the-editor-on-linux) |
 | Other Linux | `bonekit-editor-linux-x64.tar.gz`. [How to install and remove it](docs/guide.md#the-editor-on-linux) |
 
-**Windows and Macs with Intel are an alpha.** The files start on test machines, but nobody has tried them on a real computer of that kind yet, so expect rough edges and [tell us what breaks](https://github.com/mangerik/bonekit/issues). The Windows installer is not signed: Windows may say "Windows protected your PC"; choose *More info*, then *Run anyway*.
+**Windows and Macs with Intel are an alpha.** The files start on test machines. One person has opened the editor on a real computer with Windows 10; nobody has tried them on a real Mac with Intel yet. So expect rough edges and [tell us what breaks](https://github.com/mangerik/bonekit/issues). The Windows installer is not signed: Windows may say "Windows protected your PC"; choose *More info*, then *Run anyway*.
 
 What the editor can do is in the [guide](docs/guide.md#the-editor). `SHA256SUMS` beside the files holds their checksums.
 
@@ -68,7 +68,7 @@ Download the file for your computer and the Godot addon, `bonekit-godot-addon.zi
 Or with the [GitHub CLI](https://cli.github.com), here for a Mac with Apple silicon:
 
 ```sh
-gh release download v0.1.0-alpha.9 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*" --pattern "*addon.zip"
+gh release download v0.1.0-alpha.10 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*" --pattern "*addon.zip"
 ```
 
 The file holds one program, `bonekit`, which needs nothing else, and the licences of what is in it. Unpack it into a folder `bin` and let this terminal find it there:

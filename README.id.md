@@ -65,7 +65,7 @@ Kebutuhan: **[Godot 4.7](https://godotengine.org/download)** atau lebih baru. Di
 | Ubuntu dan Debian | `bonekit-editor-linux-x64.deb`. [Cara memasang dan mencopotnya](docs/id/guide.md#editor-di-linux) |
 | Linux lain | `bonekit-editor-linux-x64.tar.gz`. [Cara memasang dan mencopotnya](docs/id/guide.md#editor-di-linux) |
 
-**Untuk Windows dan Mac dengan Intel, ini masih alpha.** Filenya berjalan di mesin uji, tetapi belum ada yang mencobanya di komputer sungguhan seperti itu. Jadi mungkin masih ada yang kurang mulus, dan [beri tahu kami apa yang rusak](https://github.com/mangerik/bonekit/issues). Pemasang Windows belum ditandatangani: Windows bisa menampilkan "Windows protected your PC"; pilih *More info*, lalu *Run anyway*.
+**Untuk Windows dan Mac dengan Intel, ini masih alpha.** Filenya berjalan di mesin uji. Satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10; di Mac sungguhan dengan Intel belum ada yang mencobanya. Jadi mungkin masih ada yang kurang mulus, dan [beri tahu kami apa yang rusak](https://github.com/mangerik/bonekit/issues). Pemasang Windows belum ditandatangani: Windows bisa menampilkan "Windows protected your PC"; pilih *More info*, lalu *Run anyway*.
 
 Yang bisa dilakukan editornya ada di [panduan](docs/id/guide.md#editor). `SHA256SUMS` di samping file-file itu berisi checksum-nya.
 
@@ -87,7 +87,7 @@ Unduh file untuk komputer Anda dan addon Godot, `bonekit-godot-addon.zip`, dari 
 Atau dengan [GitHub CLI](https://cli.github.com), contohnya untuk Mac dengan Apple silicon:
 
 ```sh
-gh release download v0.1.0-alpha.9 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*" --pattern "*addon.zip"
+gh release download v0.1.0-alpha.10 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*" --pattern "*addon.zip"
 ```
 
 Isinya satu program, `bonekit`, yang tidak membutuhkan apa pun lagi, dan lisensi dari yang ada di dalamnya. Buka ke folder `bin`, lalu beri tahu terminal ini tempatnya:
