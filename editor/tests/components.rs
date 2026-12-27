@@ -221,6 +221,39 @@ fn a_colour_is_changed_taken_back_and_saved() {
     gone(home);
 }
 
+/// Both panels are open, and the window is as narrow as that of a small computer.
+#[test]
+fn the_card_of_a_colour_covers_nothing_of_the_drawing() {
+    let home = home("beside");
+    let mut window = taken("switch", &home);
+    let drawing = |w: &Window| w.harness.get_by_label(DRAWING).rect();
+    let before = drawing(&window);
+    for near in [false, true] {
+        if near {
+            (0..6).for_each(|_| window.press("Larger"));
+        }
+        window.press("Colour off");
+        window.settle();
+        let hue = window.harness.get_by_label("Hue").rect();
+        let (seen, wide) = (drawing(&window), before.width() * 0.4);
+        assert!(seen.left() > hue.right() + 20.0 && seen.right() < before.right() + 200.0);
+        assert!(seen.width() > wide, "{seen:?}");
+        // It can be tried meanwhile, and a press beside it ends the choice.
+        window.press(DRAWING);
+        window.settle();
+        assert!(window.harness.query_by_label("Hue").is_some());
+        if !near {
+            window.picture("components-colour-beside");
+        }
+        window.harness.key_press(Key::Escape);
+        window.settle();
+        assert!(window.harness.query_by_label("Hue").is_none());
+        assert_eq!(drawing(&window), before);
+    }
+    drop(window);
+    gone(home);
+}
+
 /// Also after it was saved, closed and opened again, and as one step to undo. A page gets the colours that are seen.
 #[test]
 fn the_original_colours_come_back() {

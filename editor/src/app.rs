@@ -1541,6 +1541,7 @@ impl App {
             return;
         };
         let stage = &mut self.tab.stage;
+        stage.covered = self.tab.palette.covers();
         // A page has no sky.
         let backdrop = std::mem::replace(&mut stage.backdrop, Backdrop::Plain);
         stage.interact(ui, sky, false);
@@ -1551,15 +1552,32 @@ impl App {
         };
         let name = self.tab.document.as_ref().map_or("", |d| &d.name);
         stage.back(ui, sky, name, "try it with the mouse", ground);
-        let sheet = stage.sheet(sky);
-        let room = Rect::from_center_size(sheet.center(), sheet.size() * vec2(0.62, 0.46));
-        let place = thing.fit(room);
+        let fit = |stage: &Stage, thing: &Thing| {
+            let sheet = stage.sheet(sky);
+            thing.fit(Rect::from_center_size(
+                sheet.center(),
+                sheet.size() * vec2(0.62, 0.46),
+            ))
+        };
+        let place = fit(stage, thing);
         thing.stand(ui, &self.painter, sky, place, self.tab.show.calm);
         let low = thing.bar(ui, sky, &mut stage.dark);
         if let Some(document) = &mut self.tab.document {
-            self.tab.palette.ui(ui, sky, low + 10.0, document);
+            let palette = &mut self.tab.palette;
+            let drawing = place.frame(thing.room());
+            palette.ui(ui, sky, low + 10.0, drawing, document);
+            if stage.covered == 0.0 && palette.covers() > 0.0 {
+                // Whoever chooses a colour sees all that gets it, however near the view was.
+                stage.covered = palette.covers();
+                let drawing = fit(stage, thing).frame(thing.room());
+                if !stage.free(sky).contains_rect(drawing) {
+                    stage.fit();
+                }
+                ui.ctx().request_repaint();
+            }
         }
         stage.zooms(ui, sky, place);
+        stage.covered = 0.0;
         stage.backdrop = backdrop;
         self.tab.ready = if stage.shows.moves {
             let zoom = ui.pixels_per_point();

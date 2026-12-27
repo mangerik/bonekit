@@ -19,6 +19,10 @@ const USUAL: [[u8; 3]; 7] = [
     [0x17, 0x18, 0x1B],
     [0xFF, 0xFF, 0xFF],
 ];
+/// Px from the edge of the stage to the dots, how wide their bar is, and from there to the card.
+const LEFT: f32 = 14.0;
+const BAR: f32 = 36.0;
+const BESIDE: f32 = 8.0;
 /// Px from one dot to the next one.
 const STEP: f32 = 28.0;
 const CARD: egui::Vec2 = vec2(228.0, 264.0);
@@ -77,8 +81,16 @@ fn dot(ui: &Ui, at: Pos2, name: &str, rgb: [u8; 3], on: bool) -> Response {
 }
 
 impl Palette {
-    /// At the left edge of the stage, below `top`.
-    pub fn ui(&mut self, ui: &mut Ui, sky: Rect, top: f32, document: &mut Document) {
+    /// How many px of the stage, from its left edge, the open card takes. The rim of the sheet keeps the rest of the way.
+    pub fn covers(&self) -> f32 {
+        match self.open {
+            Some(_) => LEFT + BAR + BESIDE + CARD.x - 40.0,
+            None => 0.0,
+        }
+    }
+
+    /// At the left edge of the stage, below `top`. The drawing can be tried while a colour is chosen.
+    pub fn ui(&mut self, ui: &mut Ui, sky: Rect, top: f32, drawing: Rect, document: &mut Document) {
         let all = colours::all(&document.drawing);
         if all.is_empty() || !document.is_folder() {
             self.open = None;
@@ -86,8 +98,8 @@ impl Palette {
         }
         let original = document.original_colours();
         let rows = all.len() + usize::from(!original.is_empty());
-        let size = vec2(36.0, 8.0 + STEP * rows as f32);
-        let bar = Rect::from_min_size(pos2(sky.left() + 14.0, top), size);
+        let size = vec2(BAR, 8.0 + STEP * rows as f32);
+        let bar = Rect::from_min_size(pos2(sky.left() + LEFT, top), size);
         ui.interact(bar, ui.scope_id().with("colours"), Sense::click_and_drag());
         look::float(&ui.painter().with_clip_rect(sky), bar);
         let mut pressed = false;
@@ -134,11 +146,12 @@ impl Palette {
             open.typed = colours::hex(now.rgb);
         }
         let low = (sky.bottom() - CARD.y - 14.0).max(sky.top());
-        let corner = pos2(bar.right() + 8.0, bar.top().min(low));
+        let corner = pos2(bar.right() + BESIDE, bar.top().min(low));
         let card = Rect::from_min_size(corner, CARD);
         let away = ui.input(|i| {
             let at = i.pointer.interact_pos();
-            i.pointer.any_pressed() && at.is_some_and(|at| !card.contains(at) && !bar.contains(at))
+            let own = [card, bar, drawing];
+            i.pointer.any_pressed() && at.is_some_and(|at| !own.iter().any(|r| r.contains(at)))
         });
         let escape = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape));
         if (away && !pressed) || escape {

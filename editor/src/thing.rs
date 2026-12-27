@@ -146,7 +146,7 @@ impl Thing {
     }
 
     /// Its box, and the button.
-    fn room(&self) -> [f64; 4] {
+    pub fn room(&self) -> [f64; 4] {
         let [x, y, w, h] = fitted(&self.c);
         match self.button() {
             Some([left, top, wide, high]) => [left, y, wide, top + high - y],

@@ -94,6 +94,8 @@ pub struct Stage {
     zoom: f32,
     /// How far the view was dragged.
     moved: Vec2,
+    /// So many px at the left of the stage lie under something else now.
+    pub covered: f32,
     /// The bones are drawn: while the character is watched, and while it is posed.
     pub bones: [bool; 2],
     pub backdrop: Backdrop,
@@ -127,6 +129,7 @@ impl Default for Stage {
             shadow: None,
             zoom: 1.0,
             moved: Vec2::ZERO,
+            covered: 0.0,
             bones: [false, true],
             backdrop: Backdrop::default(),
             shows: Shows {
@@ -196,11 +199,16 @@ impl Stage {
         self.moved = Vec2::ZERO;
     }
 
+    /// What nothing lies over.
+    pub fn free(&self, r: Rect) -> Rect {
+        r.with_min_x(r.left() + self.covered)
+    }
+
     /// The middle of the ground.
     fn home(&self, r: Rect) -> Pos2 {
         match self.backdrop {
             Backdrop::Plain => {
-                let board = board(r);
+                let board = board(self.free(r));
                 pos2(board.center().x, board.top() + board.height() * LOW)
             }
             Backdrop::Sky => pos2(r.center().x, r.bottom() - TURF),
@@ -243,7 +251,7 @@ impl Stage {
 
     /// The plain sheet, which is moved and made larger with the character.
     pub fn sheet(&self, r: Rect) -> Rect {
-        let size = board(r).size() * self.zoom;
+        let size = board(self.free(r)).size() * self.zoom;
         let foot = self.home(r) + self.moved;
         Rect::from_min_size(foot - vec2(size.x / 2.0, size.y * LOW), size)
     }
