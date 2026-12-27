@@ -599,11 +599,27 @@ Tekan *Settings* di kiri bawah layar pertama, atau Cmd+, di Mac dan Ctrl+, di si
 | Editor | Ukuran semua yang ada di jendela, seberapa banyak yang bergerak sendiri, panggung yang dipilih dari gambarnya, gambar kecil klip, obrolan, dan penunjuk milik agent Anda |
 | Files | Folder-folder di layar pertama, dan karakter yang dibangun ke game setiap kali disimpan. Menghapus sesuatu dari daftar tidak menghapus file apa pun |
 | Shortcuts | Semua tombol, digambar seperti di keyboard |
-| About | Versinya, letak `bonekit` serta pengaturannya, dan [sambutan](#sambutan) sekali lagi |
+| About | Versinya, letak `bonekit` serta pengaturannya, [sambutan](#sambutan) sekali lagi, dan [*Report a problem*](#melaporkan-masalah) |
 
 Di jendela yang lebar, kelompok-kelompok di sebuah halaman berdampingan; di jendela yang sempit, bersusun ke bawah.
 
 **Menghubungkan agent.** Editor menemukan yang terpasang dan segera menampilkannya. *Connect* memberi tahu ke mana kata-kata Anda pergi, lalu menjalankan agent itu tanpa pesan dan menampilkan apakah ia menjawab. Bila ia belum masuk ke akunnya, itu tertulis di sana. Hanya agent yang sedang dipakai yang menerima kata-kata Anda, dan sesudah *Disconnect* tidak ada yang menerimanya sampai Anda menghubungkannya lagi.
+
+### Melaporkan masalah
+
+Tekan *Report a problem* di kiri bawah layar pertama. Saat sebuah karakter terbuka, tombol itu juga ada di daftar pada namanya, dan selalu ada di *Settings > About*. Tulis apa yang terjadi. Di bawahnya terlihat semua yang ikut dikirim: versi, sistem dan prosesor, kartu grafis dan cara editor menggambar dengannya, serta pesan kesalahan terakhir. Setiap baris bisa Anda ubah atau kosongkan.
+
+- *Open on GitHub* membuka browser dengan formulir yang sudah terisi. Cara ini butuh akun, dan semua orang bisa membaca yang Anda kirim di sana.
+- *Write an e-mail* membuka program surel dengan surat ke erik@bonekit.com.
+- *Copy* menyalin seluruh teks. Pakai cara ini kalau teksnya terlalu panjang untuk dua cara lainnya, yang lalu menerima teks yang dipendekkan.
+
+Editor sendiri tidak mengirim apa pun: Anda yang menekan kirim di browser atau program surel. Isi karakter dan percakapan tidak ikut. Dari pesan kesalahan, jalur folder, nama file, dan kata dalam tanda kutip dihapus, dan `~` menggantikan folder home serta nama Anda.
+
+**Setelah editor tertutup karena kesalahan,** saat dibuka lagi editor menampilkan *The editor closed unexpectedly last time*, satu kali, dengan *Report* dan *Dismiss*. Catatannya ada di file `crash.txt` di folder pengaturan, dan di `last-crash.txt` setelah editor menampilkannya. *Settings > About* menunjukkan folder itu: `~/Library/Application Support/bonekit-editor` di Mac, `%APPDATA%\bonekit-editor` di Windows, dan `~/.config/bonekit-editor` di Linux. Kalau sistem sendiri yang mengakhiri editor, misalnya karena driver grafis, file itu tidak ada dan editor tidak menampilkan apa pun.
+
+**Kalau jendelanya sama sekali tidak terbuka,** sebuah kotak pesan menjelaskan sebabnya dan apa yang bisa dicoba, paling sering driver grafis yang lebih baru. Di Linux kotak itu butuh `zenity`; terminal menampilkan pesan yang sama.
+
+Celah keamanan yang bisa merugikan orang lain dilaporkan secara pribadi lewat [SECURITY.md](../../SECURITY.md).
 
 ### Menata sendi
 

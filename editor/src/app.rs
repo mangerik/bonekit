@@ -34,6 +34,7 @@ use crate::paint::{Atlas, Canvas, Painter};
 use crate::playback::{Now, Playback};
 use crate::pointer;
 use crate::preferences::{self, Preferences, Wish};
+use crate::report::{self, Report};
 use crate::show::{Places, Row, Show};
 use crate::stage::{self, Backdrop, Place, RULE, Stage, Tool};
 use crate::start::{self, Pressed, Start};
@@ -45,6 +46,8 @@ use crate::{motion, settings};
 /// The smallest window.
 pub const LEAST: Vec2 = vec2(960.0, 600.0 + tabs::HIGH);
 const TOP: f32 = 44.0;
+/// The line after a crash.
+const CRASHED: f32 = 36.0;
 /// The title of a panel.
 const TITLE: f32 = 36.0;
 /// How wide the columns are, in a wide window and in a narrow one: the moves and bones, the numbers, and the chat.
@@ -279,6 +282,14 @@ pub struct App {
     connecting: Option<String>,
     /// A question with a field was answered while the field was empty.
     refused: bool,
+    /// What the editor wrote down when it crashed the last time, until somebody has answered.
+    crash: Option<String>,
+    /// The card for a report, and what was written on it before it was closed.
+    report: Option<Report>,
+    unreported: String,
+    graphics: String,
+    /// Opens an address in the browser or the mail program. The tests look at it themselves.
+    pub browse: Box<dyn Fn(&str)>,
     /// Asks for a folder. The tests answer it themselves.
     pub dialog: Box<dyn Fn() -> Option<PathBuf>>,
     motion: settings::Motion,
@@ -313,6 +324,11 @@ impl App {
             home: std::env::home_dir().unwrap_or_default().join("Bonekit"),
             connecting: None,
             refused: false,
+            crash: report::new_crash(),
+            report: None,
+            unreported: String::new(),
+            graphics: report::graphics(&state.adapter.get_info()),
+            browse: Box::new(report::browse),
             dialog: Box::new(|| rfd::FileDialog::new().pick_folder()),
             motion: settings::motion(),
             size: 1.0,
@@ -631,9 +647,10 @@ impl App {
         }
     }
 
-    /// The window without the row of tabs.
+    /// The window without the row of tabs, and without the line after a crash.
     fn below_strip(&self, window: Rect) -> Rect {
-        window.with_min_y(window.top() + tabs::high(self.size))
+        let line = if self.crash.is_some() { CRASHED } else { 0.0 };
+        window.with_min_y(window.top() + tabs::high(self.size) + line)
     }
 
     /// Where everything stands. The line between two regions belongs to one of them.
@@ -1226,6 +1243,7 @@ impl App {
             ("All characters", "bone", ""),
             ("Open a folder", "folder-open", &keys[0][..]),
             ("Settings", "settings", &keys[1][..]),
+            (report::NAME, "flag", ""),
         ];
         let Some(pressed) = look::list(ui, whole, self.crumb, &rows, 2) else {
             return;
@@ -1234,7 +1252,8 @@ impl App {
         match pressed {
             Listed::Row(0) => self.go_to(0, ui.ctx()),
             Listed::Row(1) => self.choose_folder(ui.ctx()),
-            Listed::Row(_) => self.open_preferences(),
+            Listed::Row(2) => self.open_preferences(),
+            Listed::Row(_) => self.report_problem(),
             Listed::Beside => {}
         }
     }
@@ -1766,6 +1785,36 @@ impl App {
         self.preferences = Some(Preferences::new());
     }
 
+    /// Shows what would go along with a report. Nothing goes anywhere by this.
+    fn report_problem(&mut self) {
+        // What it said last and could not do. The chat is left out: what is said there is nobody else's.
+        let notice = self.tab.document.as_ref().and_then(|d| d.notice.as_ref());
+        let said = [notice, self.start.trouble.as_ref()].into_iter().flatten();
+        let said = said.into_iter().find(|s| s.contains(" cannot "));
+        let error = self.crash.take();
+        let error = error.or_else(|| said.map(|s| report::private(s)));
+        let what = std::mem::take(&mut self.unreported);
+        self.menu = false;
+        self.report = Some(Report::new(
+            what,
+            &self.graphics,
+            &error.unwrap_or_default(),
+        ));
+    }
+
+    fn show_report(&mut self, ui: &mut Ui, window: Rect) {
+        let Some(report) = &mut self.report else {
+            return;
+        };
+        match report.ui(ui, window) {
+            Some(report::Asked::Open(address)) => (self.browse)(&address),
+            Some(report::Asked::Close) => {
+                self.unreported = self.report.take().map_or(String::new(), Report::words);
+            }
+            None => {}
+        }
+    }
+
     /// Ends the settings and the welcome, which lie over the tab in view.
     fn close_pages(&mut self) {
         let settings = self.preferences.take().is_some();
@@ -1867,6 +1916,7 @@ impl App {
     fn grant(&mut self, wish: Wish, ctx: &egui::Context) {
         match wish {
             Wish::Back => self.close_pages(),
+            Wish::Report => self.report_problem(),
             Wish::Welcome => {
                 self.close_pages();
                 self.welcome(ctx);
@@ -2077,6 +2127,7 @@ impl App {
 
     /// Questions that have to be answered before work is lost.
     fn questions(&mut self, ui: &mut Ui, whole: Rect) {
+        self.show_report(ui, whole);
         self.name_clip(ui, whole);
         self.about_agents(ui, whole);
         let document = self.tab.document.as_mut();
@@ -2159,7 +2210,7 @@ impl App {
         let clash = tab.document.as_ref().is_some_and(|d| d.clash.is_some());
         let chat = tab.chat.unread.is_some() || tab.chat.naming.is_some();
         let new = tab.naming.is_some() || tab.making.is_some() || self.connecting.is_some();
-        clash || chat || new || self.leaving.is_some()
+        clash || chat || new || self.leaving.is_some() || self.report.is_some()
     }
 
     /// The keys that go from tab to tab.
@@ -2334,6 +2385,31 @@ fn line_to_type(ui: &mut Ui, r: Rect, line: &mut String, name: &str) {
     response.request_focus();
 }
 
+/// The place of a card over the whole window, which everything else waits for. `words` are for who does not see it.
+pub fn above_all(ui: &mut Ui, whole: Rect, words: &str) -> Ui {
+    // What lies behind it gets neither the pointer nor the keyboard, also when it has the keyboard already.
+    let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("question"));
+    ui.memory_mut(|m| {
+        if m.top_modal_layer() != Some(layer)
+            && let Some(id) = m.focused()
+        {
+            m.surrender_focus(id);
+        }
+        m.set_modal_layer(layer);
+    });
+    // Its buttons may have the name of one behind it.
+    let place = UiBuilder::new().max_rect(whole).layer_id(layer);
+    let inside = ui.new_child(place.id_salt("question"));
+    let ui = &inside;
+    // It takes the pointer, but the keyboard goes from answer to answer.
+    let takes = Sense::CLICK | Sense::DRAG;
+    let all = ui.interact(whole, ui.scope_id().with("all"), takes);
+    all.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, words));
+    ui.painter()
+        .rect_filled(whole, 0.0, Color32::BLACK.gamma_multiply(0.55));
+    inside
+}
+
 /// A card in the middle that everything else waits for. Gives the number of the answer. The last one goes back, and is
 /// also that of the Escape key.
 fn ask(ui: &mut Ui, whole: Rect, title: &str, text: &str, answers: &[&str]) -> Option<usize> {
@@ -2349,27 +2425,8 @@ fn ask_with(
     answers: &[&str],
     field: Option<impl FnOnce(&mut Ui, Rect)>,
 ) -> Option<usize> {
-    // What lies behind it gets neither the pointer nor the keyboard, also when it has the keyboard already.
-    let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("question"));
-    ui.memory_mut(|m| {
-        if m.top_modal_layer() != Some(layer)
-            && let Some(id) = m.focused()
-        {
-            m.surrender_focus(id);
-        }
-        m.set_modal_layer(layer);
-    });
-    // Its buttons may have the name of one behind it.
-    let place = UiBuilder::new().max_rect(whole).layer_id(layer);
-    let mut inside = ui.new_child(place.id_salt("question"));
+    let mut inside = above_all(ui, whole, &format!("{title} {text}"));
     let ui = &mut inside;
-    // It takes the pointer, but the keyboard goes from answer to answer.
-    let takes = Sense::CLICK | Sense::DRAG;
-    let all = ui.interact(whole, ui.scope_id().with("all"), takes);
-    let words = format!("{title} {text}");
-    all.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &words));
-    ui.painter()
-        .rect_filled(whole, 0.0, Color32::BLACK.gamma_multiply(0.55));
     let format = TextFormat {
         font_id: look::font(TEXT, SIZE),
         color: SOFT,
@@ -2461,7 +2518,16 @@ impl eframe::App for App {
             tab.keep_sign(&self.painter, false, zoom);
         }
         let whole = self.below_strip(window);
-        self.strip(ui, window.with_max_y(whole.top()));
+        let strip = window.with_max_y(window.top() + tabs::high(self.size));
+        self.strip(ui, strip);
+        if self.crash.is_some() {
+            let line = Rect::from_min_max(strip.left_bottom(), whole.right_top());
+            match report::after_a_crash(ui, line) {
+                Some(true) => self.report_problem(),
+                Some(false) => self.crash = None,
+                None => {}
+            }
+        }
         // Lists and fields of one tab never take the place of those of another.
         let place = UiBuilder::new().max_rect(whole);
         let mut inside = ui.new_child(place.id_salt(("tab", self.tab.id)));
@@ -2486,6 +2552,7 @@ impl eframe::App for App {
             let (painter, calm) = (&self.painter, self.tab.show.calm);
             match self.start.ui(ui, whole, painter, &mut self.tab.chat, calm) {
                 Some(Pressed::Settings) => self.open_preferences(),
+                Some(Pressed::Report) => self.report_problem(),
                 Some(Pressed::Account) => {
                     self.open_preferences();
                     self.preferences = Some(Preferences::of_service());

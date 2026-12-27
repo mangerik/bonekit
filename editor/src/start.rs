@@ -26,6 +26,7 @@ use crate::look::{
 };
 use crate::paint::{Atlas, Canvas, Painter, View};
 use crate::playback::Playback;
+use crate::report;
 use crate::settings;
 
 /// As wide as the left column beside a character.
@@ -114,6 +115,7 @@ pub enum Pressed {
     /// A new character: its name, the words for the agent, and whether it is a mascot.
     Make(String, String, bool),
     Settings,
+    Report,
     /// The page of Bonekit AI in the settings.
     Account,
 }
@@ -482,7 +484,7 @@ impl Start {
         if look::tool(ui, plus, "plus", "Open a folder", &keys, None).clicked() {
             pressed = Some(Pressed::Ask);
         }
-        let low = r.bottom() - 12.0 - 2.0 * (look::ROW + 4.0);
+        let low = r.bottom() - 12.0 - 3.0 * (look::ROW + 4.0);
         let mut wanted = None;
         let folders = self.folders();
         let list = Rect::from_x_y_ranges(r.x_range(), y + 18.0..=low - 4.0);
@@ -538,6 +540,10 @@ impl Start {
         let place = row(low + look::ROW + 4.0);
         if look::entry(ui, place, "settings", "Settings", &keys, false).clicked() {
             pressed = Some(Pressed::Settings);
+        }
+        let place = row(low + 2.0 * (look::ROW + 4.0));
+        if look::entry(ui, place, "flag", report::NAME, "", false).clicked() {
+            pressed = Some(Pressed::Report);
         }
         pressed
     }

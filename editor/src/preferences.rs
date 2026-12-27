@@ -21,6 +21,7 @@ use crate::look::{
     self, BOLD, BRIGHT, GOOD, HIT, LINE, MEDIUM, MUTED, PAD, PANEL, Pressed, SIZE, SMALL, SOFT,
     TEXT, TITLE, WELL, Weight,
 };
+use crate::report;
 use crate::settings::{self, Motion};
 use crate::stage;
 use crate::start::{SIDE, short};
@@ -82,6 +83,7 @@ pub struct Now<'a> {
 /// What was asked for.
 pub enum Wish {
     Back,
+    Report,
     /// The welcome of the first start, once more.
     Welcome,
     Connect(String),
@@ -635,6 +637,9 @@ fn about(c: &mut Column, now: &Now) -> Option<Wish> {
     let about = "The five steps of the first start, with the characters";
     let r = c.row("Welcome", about, MUTED, c.wide_of(name));
     let again = c.button(r, name, "See the welcome again", Weight::Ghost);
+    let says = "On GitHub or by e-mail. You see everything that goes along";
+    let r = c.row("Something is wrong?", says, MUTED, c.wide_of(report::NAME));
+    let wrong = c.button(r, report::NAME, report::NAME, Weight::Ghost);
     c.ends();
     c.note("The marks and names of agents are trademarks of their owners, shown only to name the agent you connect to.");
     c.side(1);
@@ -662,7 +667,9 @@ fn about(c: &mut Column, now: &Now) -> Option<Wish> {
     }
     c.ends();
     c.note("With your own agent, Bonekit itself uses no network: the agent reaches its maker. Bonekit AI goes through Bonekit's server.");
-    again.then_some(Wish::Welcome)
+    again
+        .then_some(Wish::Welcome)
+        .or(wrong.then_some(Wish::Report))
 }
 
 /// Groups of rows, one below the other, in one column or in several beside each other.

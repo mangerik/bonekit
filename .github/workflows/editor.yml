@@ -10,6 +10,8 @@ on:
     branches: [main]
     paths: &paths
       - .github/workflows/editor.yml
+      # The editor fills it in.
+      - .github/ISSUE_TEMPLATE/bug.yml
       - crates/**
       - editor/**
       - tests/acp.sh

@@ -28,6 +28,7 @@ pub mod paint;
 mod playback;
 mod pointer;
 mod preferences;
+pub mod report;
 mod settings;
 mod show;
 mod stage;

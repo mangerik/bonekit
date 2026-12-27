@@ -1,11 +1,14 @@
 // No console window beside the editor on Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use bonekit_editor::backend::first_that_opens;
+use bonekit_editor::report;
 use eframe::egui_wgpu::WgpuSetup;
 
 const HELP: &str = "\
@@ -51,6 +54,12 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    report::notice_crashes();
+    // For the tests. No released program has it.
+    #[cfg(debug_assertions)]
+    if let Ok(why) = std::env::var("BONEKIT_EDITOR_CRASH") {
+        panic!("{why}");
+    }
     // A Mac wants room around the square, the others none.
     #[cfg(target_os = "macos")]
     let icon = include_bytes!("../icon/icon.png");
@@ -74,7 +83,8 @@ fn main() -> ExitCode {
     let WgpuSetup::CreateNew(setup) = &options.wgpu_options.wgpu_setup else {
         unreachable!("the window library makes a new one unless it is given one");
     };
-    let opened = first_that_opens(setup.instance_descriptor.backends, |backends| {
+    let there = Arc::new(AtomicBool::new(false));
+    let open = |backends| {
         // The one that is at work, until the window is there. What fails later has the person's work in it, and is not
         // begun again.
         let at_work = Arc::new(Mutex::new(None));
@@ -87,21 +97,32 @@ fn main() -> ExitCode {
                 about(adapter)
             });
         }
-        let (path, begun) = (path.clone(), at_work.clone());
+        let (path, begun, there) = (path.clone(), at_work.clone(), there.clone());
         let start = move |cc: &eframe::CreationContext| -> Result<Box<dyn eframe::App>, _> {
             *begun.lock().unwrap() = None;
             let mut app = bonekit_editor::App::new(cc, path)?;
             app.remember_tabs(&cc.egui_ctx);
+            there.store(true, Ordering::Relaxed);
             Ok(Box::new(app))
         };
         eframe::run_native("bonekit-editor", options, Box::new(start))
             .map_err(|why| (why, *at_work.lock().unwrap()))
-    });
-    match opened {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(e) => {
-            eprintln!("error: the window cannot be opened: {e}");
+    };
+    let first = setup.instance_descriptor.backends;
+    match catch_unwind(AssertUnwindSafe(|| first_that_opens(first, open))) {
+        Ok(Ok(())) => ExitCode::SUCCESS,
+        Ok(Err(e)) => {
+            report::cannot_open(&e);
             ExitCode::FAILURE
+        }
+        Err(panic) => {
+            // With a window the next start says it. Without one there may never be a next start that can.
+            if !there.load(Ordering::Relaxed) {
+                let text = panic.downcast_ref::<String>().map(String::as_str);
+                let text = text.or_else(|| panic.downcast_ref::<&str>().copied());
+                report::crashed_before_it_opened(text.unwrap_or_default());
+            }
+            resume_unwind(panic)
         }
     }
 }

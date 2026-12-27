@@ -31,12 +31,12 @@ toml = { version = "1.2.3", default-features = false, features = ["parse", "pres
 egui_system_font_provider = "0.38.1"
 egui_kittest = { version = "0.38.1", features = ["eframe", "wgpu"] }
 
-# Whether the person has asked for less motion. The window library brings both of these already.
+# Whether the person has asked for less motion, and the version of Windows. The window library brings both of these already.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAccessibility", "NSWorkspace"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61.2", features = ["Wdk_System_SystemServices", "Win32_System_SystemInformation", "Win32_UI_WindowsAndMessaging"] }
 
 # For Windows only, but the editor for Windows is also built on other systems, see tools/installers.sh.
 [build-dependencies]

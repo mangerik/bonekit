@@ -587,11 +587,27 @@ Press *Settings* at the lower left of the first screen, or Cmd+, on a Mac and Ct
 | Editor | The size of everything in the window, how much moves by itself, the stage, which you choose by its picture, the pictures of the clips, the chat, and the pointers of your agent |
 | Files | The folders on the first screen, and the characters that every save builds into a game. Removing one from a list deletes no file |
 | Shortcuts | All keys, drawn as on a keyboard |
-| About | The version, where `bonekit` and the settings lie, and the [welcome](#the-welcome) once more |
+| About | The version, where `bonekit` and the settings lie, the [welcome](#the-welcome) once more, and [*Report a problem*](#reporting-a-problem) |
 
 In a wide window the groups of a page stand beside each other, in a narrow one below each other.
 
 **Connecting an agent.** The editor finds what is installed and shows it within a moment. *Connect* says where your words go, then starts the agent without a message and shows whether it answers. If it is not signed in, that stands there. Only the agent in use gets your words, and after *Disconnect* none does until you connect one again.
+
+### Reporting a problem
+
+Press *Report a problem* at the lower left of the first screen. While a character is open it is also in the list at its name, and always under *Settings > About*. Say what happened. Below it stands everything that goes along: the version, your system and processor, the graphics card and how the editor draws with it, and the last error. You can change or empty each line.
+
+- *Open on GitHub* opens your browser with the form filled in. It needs an account, and everybody can read what you send there.
+- *Write an e-mail* opens your mail program with a letter to erik@bonekit.com.
+- *Copy* puts the whole text on the clipboard. Take this way when the text is too long for the other two, which then get a shortened one.
+
+The editor sends nothing itself: you press send in the browser or the mail program. Nothing of your characters and nothing of the chat goes along. In an error, paths, names of files and quoted words are left out, and `~` stands for your home folder and your name.
+
+**After a crash** the next start says *The editor closed unexpectedly last time*, once, with *Report* and *Dismiss*. What went wrong is in the file `crash.txt` in the folder of the settings, and in `last-crash.txt` once the editor has shown it. *Settings > About* shows that folder: `~/Library/Application Support/bonekit-editor` on a Mac, `%APPDATA%\bonekit-editor` on Windows and `~/.config/bonekit-editor` on Linux. When the system itself ends the editor, for example because of the graphics driver, there is no such file and the next start says nothing.
+
+**If the window does not open at all,** a box says why and what to try, most often a newer graphics driver. On Linux the box needs `zenity`; the terminal says the same.
+
+A weakness that could harm others goes the private way in [SECURITY.md](../SECURITY.md).
 
 ### Setting the joints
 
