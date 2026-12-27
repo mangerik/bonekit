@@ -652,7 +652,7 @@ bonekit look jump.mp4 --from 0.3 --to 0.7 --moments 12 -o middle.png    # the pa
 
 ### With an AI agent
 
-Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, the style of the examples, and nine topics to look up: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `ui` and `picture`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, so that it sees the finish that is expected.
+Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, the style of the examples, and ten topics to look up: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `take`, `ui` and `picture`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, so that it sees the finish that is expected.
 
 `bonekit new` puts an `AGENTS.md` into the new folder. Most agents read a file of that name by themselves, and its few lines send them to the guide. In the folder of a mascot they also say that it is one. The build does not look at it; delete it if you like.
 
