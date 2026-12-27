@@ -220,15 +220,18 @@ const checks = {
 	// Whatever is missing, there is a control to be seen.
 	async without() {
 		const blind = (page) => page.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...more) { return kind === 'webgl2' ? null : get.call(this, kind, ...more); }; });
-		for (const [what, before] of Object.entries({ 'no player': (page) => page.route('**/bonekit.js', (r) => r.abort()), 'no file': (page) => page.route('**/*.bonekit', (r) => r.fulfill({ status: 404 })), 'no WebGL': blind })) {
+		const lost = (page) => page.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...more) { const made = get.call(this, kind, ...more); if (kind === 'webgl2') made?.getExtension('WEBGL_lose_context').loseContext(); return made; }; });
+		for (const [what, before] of Object.entries({ 'no player': (page) => page.route('**/bonekit.js', (r) => r.abort()), 'no file': (page) => page.route('**/*.bonekit', (r) => r.fulfill({ status: 404 })), 'no WebGL': blind, 'WebGL lost from the start': lost })) {
 			const { page, close } = await open({}, before);
 			await wait(700);
+			// It could come back, so the player waits for a moment.
+			if (before === lost) await page.waitForFunction(() => !document.querySelector('.drawn > bonekit-view'), null, { timeout: 15000 }).catch(() => {});
 			await page.locator('#_switch input').click();
 			const seen = await page.evaluate((all) => all.map((one) => getComputedStyle(real(one)).opacity), [...switches, 'slider', 'progress', 'loader']);
 			expect(seen.every((n) => n === '1') && await page.evaluate(() => real('switch').checked), `with ${what} the real control is seen and works`, seen);
 			// By its thumb, which is where the value is: Safari shows none without a size.
 			const b = await page.locator('#_slider input').boundingBox();
-			await page.locator('#_slider').screenshot({ path: join(pictures, `${name}-components-${what.replace(' ', '-')}.png`) });
+			await page.locator('#_slider').screenshot({ path: join(pictures, `${name}-components-${what.replaceAll(' ', '-')}.png`) });
 			await page.mouse.move(b.x + b.width * 0.41, b.y + b.height / 2);
 			await page.mouse.down();
 			await page.mouse.move(b.x + b.width * 0.8, b.y + b.height / 2, { steps: 4 });

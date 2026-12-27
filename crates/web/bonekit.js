@@ -1062,11 +1062,16 @@ class View extends (globalThis.HTMLElement ?? Object) {
 			this.#watch();
 			this.#wake();
 			this.dispatchEvent(new Event('load'));
+			View.#doubt();
 		} catch (error) {
-			if (this.#asked !== asked) return;
-			console.warn(`<bonekit-view> shows nothing: ${error.message}`);
-			this.dispatchEvent(new ErrorEvent('error', { error, message: error.message }));
+			if (this.#asked === asked) this.#fail(error);
 		}
+	}
+
+	// A page takes the element away then, and its own control is seen again.
+	#fail(error) {
+		console.warn(`<bonekit-view> shows nothing: ${error.message}`);
+		this.dispatchEvent(new ErrorEvent('error', { error, message: error.message }));
 	}
 
 	#leave() {
@@ -1324,12 +1329,24 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		if (left.some((n) => n <= 0)) View.#stir();
 	};
 
+	// The graphics card is gone. Mostly it comes back at once. If not, whoever has no picture from before says so. That is
+	// read from the picture itself, because what is painted while the card goes away arrives empty.
+	static #doubt() {
+		const lost = () => View.#painter.gl.isContextLost();
+		if (lost()) setTimeout(() => {
+			if (lost()) for (const view of View.#all) {
+				const { width, height } = view.#canvas;
+				if (view.#who && !(width && view.#paper.getImageData(0, 0, width, height).data.some((n) => n))) view.#fail(new Error('The graphics card is gone.'));
+			}
+		}, 2000);
+	}
+
 	static #open() {
 		if (View.#painter) return;
 		const canvas = document.createElement('canvas');
 		View.#painter = new Painter(canvas);
 		View.#sheet = document.createElement('canvas').getContext('2d');
-		canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); View.#go(); });
+		canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); View.#go(); View.#doubt(); });
 		canvas.addEventListener('webglcontextrestored', () => {
 			// When its graphics process has ended, Chrome copies nothing from this canvas until it gets another size. #show makes it large again.
 			canvas.width = canvas.height = 1;
