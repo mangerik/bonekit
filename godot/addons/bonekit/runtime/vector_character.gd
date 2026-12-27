@@ -1,7 +1,7 @@
 class_name VectorCharacter
 extends CharacterBody2D
 ## Runs every character made by the builder.
-## A game drives it with move(), jump(), attack(), hurt(), defeat(), revive(), play(), react(), set_state() and look_to(), and listens to the signals.
+## A game drives it with move(), jump(), attack(), hurt(), defeat(), revive(), play(), react(), set_state(), set_value() and look_to(), and listens to the signals.
 ## The AnimationTree plays the locomotion clips; this script adds the steps of the feet, lays one-shot clips on top,
 ## and solves springs, foot locking, leg IK and the face.
 ## Where the Rust core is there, that does all of it in a fraction of the time, and this script only
@@ -82,6 +82,7 @@ const BLOCKED_PUSH := 0.3     ## part of the push that still moves a character w
 @export var states: Array[Dictionary]     ## lasting states, the later ones over the earlier: name, fade, anim, tracks
 @export var reactions: Dictionary    ## click, double_click, hold and seen -> the clips that answer it, in turn
 @export var seen_again := false      ## answers `seen` each time and not once
+@export var values: Array[Dictionary]     ## numbers that pick the moment in a clip, the later ones over the earlier: name, clip, anim, ease, and still or -1
 @export var gaze: Dictionary         ## what goes after a point: from, reach and moves, or nothing without eyes and [follow]
 @export var lower: Array             ## channels the steps keep while a one-shot plays on the move
 @export var channels: Dictionary     ## channel -> [node, property]
@@ -109,6 +110,8 @@ var _brake := 0.0
 var _ground := 1.0            ## 1 on the ground, 0 in the air, eased
 var _layers: Array[Dictionary] = []     ## one-shots, the newest last; older ones are fading out
 var _lasting := {}            ## lasting state -> {on, time, weight}, for the ones that were ever switched
+var _numbers := {}            ## value -> the number that it was given last, for the ones that were ever given one
+var _needles: Array[Dictionary] = []     ## of each of values where it is and how fast it goes, and whether its number keeps coming
 var _answered := {}           ## event -> how often it was answered
 var _to := Vector2.INF        ## the point of the world that it looks at
 var _gaze: Array[Dictionary] = []     ## of each of gaze.moves where it is and how fast it goes: to the side, down, and how much it follows at all
@@ -157,6 +160,8 @@ func _ready() -> void:
 			_layers.clear()
 		for state: String in _lasting:
 			_core.set_state(state, _lasting[state].on)
+		for value: String in _numbers:
+			_core.set_value(value, _numbers[value])
 		if _to.is_finite():
 			_core.look_to(_to)
 	else:
@@ -355,6 +360,23 @@ func _has_state(state: StringName) -> bool:
 	return states.any(func(s): return s.name == state)
 
 
+## Gives a value of the file its number from 0 to 1, which picks the moment in a clip: how full something is, how far along. A
+## number that jumps is eased, as the file says. False if the file has none of this name.
+func set_value(value: StringName, number: float) -> bool:
+	if not values.any(func(v): return v.name == value):
+		return false
+	if not is_nan(number):
+		_numbers[value] = clampf(number, 0.0, 1.0)
+		if _core:
+			_core.set_value(value, _numbers[value])
+	return true
+
+
+## The number that a value of the file was given last, 0 before that.
+func get_value(value: StringName) -> float:
+	return _numbers.get(value, 0.0)
+
+
 ## Its eyes and its head, and whatever [follow] of its file names, go after a point of the world until look_ahead(). For
 ## something that moves call it again and again, as with get_global_mouse_position(). False if nothing of it can follow.
 func look_to(point: Vector2) -> bool:
@@ -446,6 +468,7 @@ func _physics_process(dt: float) -> void:
 	_advance_layers(dt)
 	_hold_states()
 	_advance_states(dt)
+	_advance_values(dt)
 	_follow_point(dt)
 	_show_effects(dt)
 	_send()     # last, so a game may call anything from a signal
@@ -863,6 +886,48 @@ func _advance_states(dt: float) -> void:
 			l.time = 0.0
 
 
+# --- values ------------------------------------------------------------------
+
+func _advance_values(dt: float) -> void:
+	var first := _needles.is_empty()
+	for i in values.size():
+		var v := values[i]
+		var number: float = _numbers.get(v.name, 0.0)
+		if first:
+			_needles.append({at = number, speed = 0.0, last = number, quiet = 1.0, flow = 0.0})
+		var n := _needles[i]
+		var before: float = n.at
+		if not first:
+			n.quiet += dt
+			if number != n.last:
+				if n.quiet <= 0.06:     # it keeps coming, as under a finger, and is eased less and less
+					n.flow = minf(1.0, n.flow + n.quiet / 0.06)
+				n.last = number
+				n.quiet = 0.0
+			if n.quiet > 0.06:
+				n.flow = 0.0
+		if _calm and v.still >= 0.0:
+			n.at = v.still
+			n.speed = 0.0
+			continue
+		var delay: float = v.ease * (1.0 - n.flow)
+		if delay >= 0.01:
+			var rate := 2.0 / delay
+			var left := exp(-rate * dt)
+			var off: float = n.at - number
+			var push: float = n.speed + rate * off
+			n.at = number + (off + push * dt) * left
+			n.speed = (n.speed - rate * push * dt) * left
+		if _calm or delay < 0.01 or absf(n.at - number) < 0.0005 and absf(n.speed) < 0.005:
+			n.at = number
+			n.speed = 0.0
+		if first:
+			continue
+		for mark: Array in actions[v.clip].get("marks", []):
+			if n.at * v.anim.length >= mark[0] and before * v.anim.length < mark[0]:
+				_events.append(clip_mark.emit.bind(StringName(mark[1]), v.clip))
+
+
 # --- following a point -------------------------------------------------------
 
 func _follow_point(dt: float) -> void:
@@ -892,7 +957,7 @@ func _follow_point(dt: float) -> void:
 			g.speed = Vector3.ZERO
 
 
-## Adds to the pose what follows. Clips and lasting states that move the look keep it to themselves, as far as they are seen.
+## Adds to the pose what follows. Clips, values and lasting states that move the look keep it to themselves, as far as they are seen.
 func _lay_gaze() -> void:
 	for i in _gaze.size():
 		var move: Dictionary = gaze.moves[i]
@@ -909,6 +974,9 @@ func _lay_gaze() -> void:
 			var l: Dictionary = _lasting.get(s.name, {})
 			if l and "look" in s.tracks:
 				free *= 1.0 - smoothstep(0.0, 1.0, l.weight)
+		for v in values:
+			if "look" in actions[v.clip].tracks:
+				free = 0.0
 		for l in _layers:
 			if "look" in l.set.tracks:
 				free *= 1.0 - smoothstep(0.0, 1.0, l.weight)
@@ -921,11 +989,14 @@ func _lay_gaze() -> void:
 
 # --- laying over the pose ----------------------------------------------------
 
-## Lays the lasting states and the one-shots over the pose the AnimationTree made. Each touches only the channels it has keys for.
+## Lays the values, the lasting states and the one-shots over the pose the AnimationTree made. Each touches only the channels it has keys for.
 func _apply_layers() -> void:
 	for part in shows:
 		if not sides or not part in sides.parts.values():
 			_show(part, shows[part].rest)
+	for i in _needles.size():
+		var v := values[i]
+		_lay(v.anim, actions[v.clip].tracks, _needles[i].at * v.anim.length, 1.0, true, 1.0)
 	for s in states:
 		var l: Dictionary = _lasting.get(s.name, {})
 		if l and l.weight > 0.0:

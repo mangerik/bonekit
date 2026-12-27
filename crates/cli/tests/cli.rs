@@ -851,6 +851,145 @@ fn oversights_in_lasting_states_are_pointed_at() {
     assert!(guide.contains("| `covered-state` |"));
 }
 
+#[test]
+fn mistakes_in_values_are_explained() {
+    let mark = "[clip.click]\nlength = 0.7\n";
+    let value = |lines: &str| format!("[value.far]\n{lines}\n{mark}");
+    let cases = [
+        (
+            value("clip = \"clik\""),
+            "[value.far] clip: there is no [clip.clik]; there is \"click\"",
+        ),
+        (
+            value("clip = \"idle\""),
+            "[value.far] clip: [idle] goes on by itself and has no way from 0 to 1",
+        ),
+        (
+            value("clip = \"state.on\""),
+            "[value.far] clip: [state.on] goes on by itself",
+        ),
+        (value("clip = 3"), "[value.far] clip must be the name"),
+        (value(""), "[value.far]: it needs the clip"),
+        (value("ease = 0.2"), "[value.far]: it needs the clip"),
+        (
+            value("clip = \"click\"\nease = 4"),
+            "[value.far] ease must be from 0 to 3 seconds",
+        ),
+        (
+            value("clip = \"click\"\nstill = 40"),
+            "[value.far] still must be from 0 to 1",
+        ),
+        (
+            value("clip = \"click\"\nmost = 1"),
+            "[value.far]: unknown setting \"most\"",
+        ),
+        (
+            format!("[value.a-b]\nclip = \"click\"\n{mark}"),
+            "\"a-b\" cannot be the name of a value",
+        ),
+    ];
+    let data = "character.toml";
+    let cases: Vec<_> = cases
+        .iter()
+        .map(|(to, wanted)| (data, mark, &to[..], *wanted))
+        .collect();
+    broken("_switch", &cases);
+    broken(
+        "_template",
+        &[(
+            data,
+            "[parts]",
+            "[value.far]\nclip = \"wave\"\n[parts]",
+            "[value.far]: a character for a game has no values yet",
+        )],
+    );
+}
+
+/// The version, what look says, and what check points at.
+#[test]
+fn values_have_a_version_of_their_own_and_oversights_in_them_are_pointed_at() {
+    let mark = "[clip.click]\n";
+    let slide = "[clip.slide]\nlength = 1\npetals = [[0, 0], [1, 9]]\n";
+    let value = "[value.volume]\nclip = \"slide\"\n";
+    let make = |name: &str, more: &str| {
+        let to = format!("{more}{mark}");
+        changed(name, "_switch", &[("character.toml", mark, &to)])
+    };
+    let folder = make("value-good", &format!("{slide}{value}"));
+    let folder = folder.to_str().unwrap();
+    let file = format!("{folder}/built.bonekit");
+    let (ok, text) = bonekit(&["build", folder, "-o", &file]);
+    assert!(ok, "{text}");
+    assert_eq!(fs::read(&file).unwrap()[8], 6);
+    let picture = format!("{folder}/five.png");
+    let sheet = [
+        "look",
+        folder,
+        "--clip",
+        "value.volume",
+        "--moments",
+        "5",
+        "-o",
+        &picture,
+    ];
+    let (ok, words) = bonekit(&sheet);
+    assert!(ok, "{words}");
+    let png = fs::read(&picture).unwrap();
+    let side = |at: usize| u32::from_be_bytes(png[at..at + 4].try_into().unwrap());
+    assert!(side(16) > 3 * side(20), "five side by side");
+    assert!(
+        words.contains("value volume moves through the clip slide: a slider, a progress bar or")
+            && ["0.00:", "0.25:", "1.00:"]
+                .iter()
+                .all(|n| words.contains(&format!("\nvalue.volume {n}"))),
+        "{words}"
+    );
+    let (ok, words) = bonekit(&["look", folder, "--clip", "value.volum"]);
+    assert!(!ok && words.contains("value.volume"), "{words}");
+
+    let state = "[state.busy]\npetals = 3\n";
+    let back = "[clip.back]\nlength = 1\npetals = [[0, 0], [0.5, 9], [1, 0]]\n";
+    let cases = [
+        (format!("{slide}{value}"), None),
+        (format!("{slide}[value.scroll]\nclip = \"slide\"\n"), None),
+        (
+            format!("{back}[value.volume]\nclip = \"back\"\n"),
+            Some(("same-ends", "[clip.back] ends as it begins")),
+        ),
+        (
+            format!("{slide}{value}{state}"),
+            Some(("covered-value", "[value.volume] and [state.busy] both move")),
+        ),
+        (
+            format!("{slide}{value}[value.late]\nclip = \"slide\"\n"),
+            Some(("covered-value", "[value.volume] and [value.late] both move")),
+        ),
+        (
+            format!("{slide}[value.scrol]\nclip = \"slide\"\n"),
+            Some(("unknown-value", "only to [value.scroll]")),
+        ),
+    ];
+    let guide = fs::read_to_string(source("").join("../docs/guide.md")).unwrap();
+    for (i, (more, wanted)) in cases.iter().enumerate() {
+        let folder = make(&format!("value-hint{i}"), more);
+        let (_, report) = json(&["check", "--json", folder.to_str().unwrap()]);
+        let hints = report["hints"].as_array().unwrap().iter();
+        let found: Vec<_> = hints.filter(|h| h["code"] != "copied-drawing").collect();
+        let Some((code, text)) = wanted else {
+            assert!(found.is_empty(), "{found:?}");
+            continue;
+        };
+        assert!(
+            found.len() == 1
+                && found[0]["code"] == *code
+                && found[0]["text"].as_str().unwrap().contains(text)
+                && found[0]["line"].is_u64(),
+            "{found:?}"
+        );
+        assert!(guide.contains(&format!("| `{code}` |")), "{code}");
+    }
+}
+
 /// A thing that is shown large says so, and gets smoother curves for it.
 #[test]
 fn a_drawn_thing_is_as_smooth_as_its_size_needs() {

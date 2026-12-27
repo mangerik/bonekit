@@ -102,6 +102,16 @@ impl Heed {
     }
 }
 
+/// One tick of `at` towards `goal`. Starts softly, arrives softly and never goes past where it was told to go.
+pub(crate) fn chase(at: &mut f64, speed: &mut f64, goal: f64, delay: f64, dt: f64) {
+    let rate = 2.0 / delay.max(0.01);
+    let left = exp(-rate * dt);
+    let off = *at - goal;
+    let push = *speed + rate * off;
+    *at = goal + (off + push * dt) * left;
+    *speed = (*speed - rate * push * dt) * left;
+}
+
 /// Where the followers of one character are.
 pub(crate) struct Gaze {
     /// The point in the world, if there is one.
@@ -143,14 +153,8 @@ impl Gaze {
             .iter()
             .zip(self.at.iter_mut().zip(&mut self.speed))
         {
-            // Starts softly, arrives softly and never goes past where it was told to go.
-            let rate = 2.0 / m.delay.max(0.01);
-            let left = exp(-rate * dt);
             for i in 0..3 {
-                let off = at[i] - goal[i];
-                let push = speed[i] + rate * off;
-                at[i] = goal[i] + (off + push * dt) * left;
-                speed[i] = (speed[i] - rate * push * dt) * left;
+                chase(&mut at[i], &mut speed[i], goal[i], m.delay, dt);
             }
             let near = (0..3).all(|i| (at[i] - goal[i]).abs() < 0.0005 && speed[i].abs() < 0.005);
             if near {

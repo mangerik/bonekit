@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use bonekit_play::{
     Character, Frame, Layer, Picture, Pose, Track, in_the_air, run, run_follow, run_state,
+    run_value,
 };
 use kurbo::Vec2;
 
@@ -38,9 +39,11 @@ bonekit check, so there is no need to run that as well. Without -o only the word
   bonekit look hero --clip idle --moments 1 --size 900 -o face.png
                                                             one moment large, to judge the face
   bonekit look light --clip state.on -o on.png              a lasting state: how it comes, holds and goes again
+  bonekit look bar --clip value.fill -o fill.png            a value: its clip at numbers from 0 to 1, side by side
   bonekit look pip --clip follow -o follow.png              what follows the pointer, in up to eight directions
 
-  --clip <name>[,<name>...]   these clips and not the whole sheet, state.<name> for a lasting state, and follow
+  --clip <name>[,<name>...]   these clips and not the whole sheet, state.<name> for a lasting state,
+                              value.<name> for a value, and follow
   --moments <number>          of each clip: 8 without it, at most 50; 1 shows the moment that tells most. Of several
                               clips 5 without it, and at most as many as fit into 1600 px
   --size <px>                 of each moment, 320 without it, from 100 to 1000
@@ -203,6 +206,10 @@ pub fn look(c: &Arc<Character>, origin: [f64; 2], order: &Order) -> Result<Seen,
             hold(c, state, order.moments, order.left, &mut shots);
             continue;
         }
+        if let Some(value) = name.strip_prefix("value.").and_then(|v| c.dial(v)) {
+            dial(c, value, order.moments, order.left, &mut shots);
+            continue;
+        }
         if *name == FOLLOW && c.clip(name).is_none() && c.file.head.follow.is_some() {
             follow(c, order.moments, order.left, &mut shots);
             continue;
@@ -211,7 +218,9 @@ pub fn look(c: &Arc<Character>, origin: [f64; 2], order: &Order) -> Result<Seen,
             let states = c.states.iter().map(|s| format!("state.{}", s.clip.name));
             let names: Vec<_> = c.clips.iter().map(|c| c.name.clone()).collect();
             let follow = c.file.head.follow.iter().map(|_| FOLLOW.to_string());
-            let names: Vec<_> = names.into_iter().chain(states).chain(follow).collect();
+            let values = c.values.iter().map(|v| format!("value.{}", v.name));
+            let names = names.into_iter().chain(states).chain(values);
+            let names: Vec<_> = names.chain(follow).collect();
             format!("there is no clip \"{name}\", only {}", names.join(", "))
         })?;
         let (n, one) = (order.moments, &c.clips[clip]);
@@ -364,6 +373,45 @@ fn hold(c: &Arc<Character>, state: usize, moments: usize, left: bool, shots: &mu
             air: false,
         });
     });
+}
+
+/// A value at so many numbers from 0 to 1. A single one is the middle.
+fn dial(c: &Arc<Character>, value: usize, moments: usize, left: bool, shots: &mut Vec<Shot>) {
+    for i in 0..moments {
+        let number = match moments {
+            1 => 0.5,
+            n => i as f64 / (n - 1) as f64,
+        };
+        let pose = run_value(c, value, number, left);
+        shots.push(Shot {
+            title: format!("value.{} {number:.2}", c.values[value].name),
+            frame: c.frame(&pose, None),
+            pose,
+            effects: vec![],
+            air: false,
+        });
+    }
+}
+
+/// What each value moves through, and who gives its number.
+fn valued(c: &Character) -> impl Iterator<Item = String> {
+    c.values.iter().map(|v| {
+        let who = match &v.name[..] {
+            "scroll" => "the scrolling of the page gives its number".into(),
+            name => {
+                format!("a slider, a progress bar or setValue(\"{name}\", 0.5) gives its number")
+            }
+        };
+        let still = v
+            .still
+            .map(|n| format!("; with reduced motion it stays at {n}"));
+        format!(
+            "value {} moves through the clip {}: {who}{}",
+            v.name,
+            c.clips[v.clip].name,
+            still.unwrap_or_default()
+        )
+    })
 }
 
 /// What follows a point, once it has gone as far as it goes, in up to eight directions.
@@ -528,7 +576,8 @@ fn words(c: &Character, origin: [f64; 2], order: &Order, shots: &[Shot]) -> Stri
     if let Some(line) = switched(c) {
         let _ = writeln!(out, "{line}");
     }
-    for line in answered(c).into_iter().chain(following(c)) {
+    let more = valued(c).chain(answered(c)).chain(following(c));
+    for line in more {
         let _ = writeln!(out, "{line}");
     }
     for shot in shots {

@@ -86,7 +86,7 @@ Drawing, joints, parts, face, chains and effects are the same as for any other c
 
 **In the [editor](#the-editor)** the list at the left shows what a mascot has: *Standing*, with its idle, and *Clips*, with its own. Everything that belongs to a game is gone: moving while a clip plays, the hit area and the box that touches walls. The field on the start screen asks whether it is for a game or a mascot.
 
-In a web page a mascot can answer hover, press, focus and click without a script, see [In a button or a link](#in-a-button-or-a-link). Better still, its file says so itself: [`[on]`](#reactions-in-the-file) names the clips that answer a click, a double click, a long press and coming into view, and [`[follow]`](#follow-the-pointer) lets its eyes, head and body go after the pointer. What should last, such as listening or being busy, is [a state](#states-that-last) that the page switches: `pip.set('listening', true)`; `bonekit guide ui` has all about them.
+In a web page a mascot can answer hover, press, focus and click without a script, see [In a button or a link](#in-a-button-or-a-link). Better still, its file says so itself: [`[on]`](#reactions-in-the-file) names the clips that answer a click, a double click, a long press and coming into view, and [`[follow]`](#follow-the-pointer) lets its eyes, head and body go after the pointer. [`[value.scroll]`](#follow-a-number) moves it on as the page scrolls. What should last, such as listening or being busy, is [a state](#states-that-last) that the page switches: `pip.set('listening', true)`; `bonekit guide ui` has all about them.
 
 ## A drawn switch, a loader, an icon
 
@@ -297,9 +297,97 @@ func _process(_delta):
 
 **It should help nobody to find something.** Who uses a finger or the keyboard sees little of it, so it is decoration.
 
+### Follow a number
+
+**New, and may still change.** `[value.name]` moves through a clip with a number from 0 to 1: a slider that somebody drags, progress that fills, a scene that goes on as the page scrolls. It is for `kind = "ui"` and for a mascot:
+
+```toml
+[value.scroll]
+clip = "drive"       # its first moment is 0, its last one 1
+```
+
+| | |
+|---|---|
+| `clip` | One of [your own clips](#your-own-clips). Its length does not matter |
+| `ease` | Seconds that a number which jumps takes until it has nearly arrived, 0.15 without it. A number that keeps coming, as under a finger, is followed at once. 0 never eases |
+| `still` | The number that it stays at with [reduced motion](#reduced-motion), whatever it is given |
+
+**A slider or a progress bar** stays a real one, and `for` names it: the drawing shows its number. So the keyboard, a screen reader and the form go on working. This is all of `volume/character.toml`. The 1 behind the last keys lets them go evenly, as the number does:
+
+```toml
+[character]
+kind = "ui"
+box = [0, 0, 240, 48]
+
+[parts]
+track = {}
+fill = { at = [24, 24] }
+knob = { at = [24, 24] }
+
+[clip.slide]
+length = 1.0
+"knob.pos" = [[0.0, [0, 0]], [1.0, [192, 0], 1.0]]
+"fill.scale" = [[0.0, [0.001, 1]], [1.0, [1, 1], 1.0]]
+
+[value.volume]
+clip = "slide"
+
+[state.focus]
+"knob.scale" = [1.12, 1.12]
+
+[state.press]
+"knob.scale" = [1.2, 1.2]
+```
+
+And `volume/drawing.svg`:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 48">
+  <g id="track"><path d="M24 16 H216 C227 16 227 32 216 32 H24 C13 32 13 16 24 16 Z" fill="#C9D6DB"/><path d="M24 16 C13 16 13 32 24 32 Z" fill="#E4572E"/></g>
+  <g id="fill"><path d="M24 16 H216 V32 H24 Z" fill="#E4572E"/></g>
+  <g id="knob"><circle cx="24" cy="24" r="17" fill="#FFF6E5" stroke="#3B2A4A" stroke-width="5"/></g>
+</svg>
+```
+
+Build it beside the [player](#putting-it-into-a-web-page). The slider lies unseen over its drawing. Its thumb is as wide as the drawn one, here 48 pixels, so the finger holds what it sees:
+
+   ```html
+   <!DOCTYPE html>
+   <meta charset="utf-8">
+   <script type="module" src="bonekit.js"></script>
+   <style>
+   	.slider { position: relative; display: inline-block; }
+   	.slider bonekit-view { width: 240px; height: 48px; }
+   	.slider input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; appearance: none; }
+   	.slider input::-webkit-slider-thumb { appearance: none; width: 48px; height: 48px; }
+   	.slider input::-moz-range-thumb { width: 48px; height: 48px; border: 0; }
+   </style>
+   <span class="slider"><bonekit-view for="volume" src="volume.bonekit"></bonekit-view><input id="volume" type="range" value="40" aria-label="Volume"></span>
+
+   <progress id="loaded" max="100" value="40" aria-label="Loaded"></progress>
+   <bonekit-view for="loaded" src="volume.bonekit"></bonekit-view>
+   ```
+
+The number goes to the first value of the file that is not called `scroll`. The [states](#states-that-last) `focus`, `press`, `hover` and `disabled` follow the slider too. A script that changes `volume.value` tells nobody, so let it send `input` after that; a `<progress>` is noticed by itself. Without a slider an attribute gives the number, `value="0.4"`, or a script, for every value of the file: `view.setValue('volume', 0.4)`, also before the file is there, and `view.getValue('volume')`.
+
+**With the scrolling** goes every value that is called `scroll`, without a word in the page:
+
+```html
+<bonekit-view src="hill.bonekit" label="A train drives over a hill"></bonekit-view>
+```
+
+It is 0 when the upper edge of the element comes in at the bottom of the window, 0.5 when it is in the middle and 1 when its lower edge leaves at the top. At the beginning and at the end of a page, where it cannot scroll that far, the way is shorter, so that every scene begins at 0 and ends at 1. In a box that scrolls, the box counts. Let what matters happen between 0.25 and 0.75. The player never holds up the scrolling, and a finger that begins on the drawing scrolls the page.
+
+With reduced motion a slider and a progress bar go on showing their number, at once. `scroll` does not move: it stays at 0.5, or where its `still` says. Choose what tells most.
+
+**Under everything else.** What its clip moves belongs to the value, and `idle` does not move it. A state or a clip that plays goes over it for as long as it lasts, so let each move something of its own; `bonekit check` says where they meet. A [mark](#reactions-in-the-file) of its clip is sent each time that the number goes up past it.
+
+**In Godot, and on a stage,** the game gives the number: `$Bar.set_value(&"volume", 0.4)`, and `bar.setValue('volume', 0.4)` for a `Stage`.
+
+**Looking at it.** `bonekit look volume --clip value.volume --moments 5 -o volume.png` shows five numbers side by side. When the number rests and the picture has arrived, nothing is painted. An older player or addon says that it cannot read a file with values.
+
 **What it cannot do yet**
 
-- A clip cannot be held at a point, as for a progress bar.
 - It is for web pages. Godot plays it too, but its own buttons do not know it: your script says `set("hover", true)` and `react(&"click")`. The editor opens and saves a file with states and shows its clips, on a stage that still has a ground; it cannot try the states, the reactions and the following yet.
 
 ## After a picture
@@ -445,6 +533,9 @@ Every hint also says what it is about, so that a program does not have to read i
 | `empty-state` | Nothing is in a [state](#states-that-last) |
 | `unknown-state` | The name of a state looks like one that a button switches, and is none |
 | `covered-state` | `[state.press]` moves only what the later `[state.hover]` moves, so a mouse never shows it |
+| `same-ends` | A [value](#follow-a-number) moves through a clip that ends as it begins, such as one that repeats, so 0 and 1 are the same picture |
+| `covered-value` | A state or a later value moves everything that a value moves, so its number is not seen meanwhile |
+| `unknown-value` | The name of a value looks like `scroll`, and is not |
 
 Mistakes have no code.
 
@@ -474,7 +565,7 @@ bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # lar
 
 | | |
 |---|---|
-| `--clip` | The clip to show, moment by moment, or up to four with commas between them. Each then has a row of its own. `state.on` is a [state](#states-that-last), and `follow` shows what [follows the pointer](#follow-the-pointer), in up to eight directions. Without it every clip shows the moment that tells most, for example where a strike hits, and every state how it holds |
+| `--clip` | The clip to show, moment by moment, or up to four with commas between them. Each then has a row of its own. `state.on` is a [state](#states-that-last), and `follow` shows what [follows the pointer](#follow-the-pointer), in up to eight directions. Without it every clip shows the moment that tells most, for example where a strike hits, and every state how it holds. `value.volume` shows a [value](#follow-a-number) at numbers from 0 to 1, side by side |
 | `--moments` | How many moments of the clip, 8 without it and at most 50. With 1 it is the moment that tells most. Of several clips 5 each, or fewer |
 | `--size` | Px of each moment, 320 without it, from 100 to 1000 |
 | `--joints` | A pin with its name on every joint, and a ruler in the units of `drawing.svg` |
@@ -1193,6 +1284,7 @@ Without a script you can already try a character: arrows, Shift, `ui_accept` and
 | `set_state(&"name", on) -> bool`, `set("name", on)` | switches a [state](#states-that-last) of a mascot or a drawn thing on or off |
 | `react(&"click") -> bool` | plays what the [file answers](#reactions-in-the-file) to `click`, `double_click`, `hold` or `seen`. `false` if it has nothing for it |
 | `look_to(point) -> bool`, `look_ahead()` | its eyes and head go after a point of the world, see [Follow the pointer](#follow-the-pointer), and look ahead again. `false` if nothing of it can follow |
+| `set_value(&"name", number) -> bool`, `get_value(&"name") -> float` | gives a [value](#follow-a-number) of a mascot or a drawn thing its number from 0 to 1, and reads the last one given |
 | `hit_stop(seconds := 0.07)` | freezes the pose for a moment, so a strike feels heavy |
 | `face_towards(direction)` | faces -1 left or 1 right |
 | `facing()`, `state()`, `can_act()`, `down` | where it faces; the name of its state; whether it may act; whether it is defeated |
@@ -1343,7 +1435,7 @@ func _on_defeat_finished() -> void:
 
 ## Putting it into a web page
 
-A page can play a character without Godot. The player is two files that lie side by side, `bonekit.js` and `bonekit.wasm`, 159 KB together when the server compresses them. It moves and paints a character as Godot does; checks on every change hold both to the same pictures.
+A page can play a character without Godot. The player is two files that lie side by side, `bonekit.js` and `bonekit.wasm`, 163 KB together when the server compresses them. It moves and paints a character as Godot does; checks on every change hold both to the same pictures.
 
 1. Build the player once. It needs [Rust](https://rustup.rs) with its target for the browser, and writes both files to `target/player/`:
 
@@ -1396,7 +1488,7 @@ A character file is large, 0.8 to 4.5 MB for the examples, but shrinks to a quar
 | `stage.cast` | The characters from back to front |
 | `stage.paused`, `stage.close()` | Holds everything; ends it and takes everybody off the stage |
 
-**A character** takes the same orders as [in Godot](#controlling-it-from-a-script), in the spelling of JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `react(event)`, `set(state, on)`, `lookAt(x, y)`, `lookAhead()`, `hitStop(seconds)`, `faceTowards(direction)` and `place(x, y)`. You read `mascot`, `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips` and `size`, which you may also set. `remove()` takes it off the stage.
+**A character** takes the same orders as [in Godot](#controlling-it-from-a-script), in the spelling of JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `react(event)`, `set(state, on)`, `setValue(name, number)`, `getValue(name)`, `lookAt(x, y)`, `lookAhead()`, `hitStop(seconds)`, `faceTowards(direction)` and `place(x, y)`. You read `mascot`, `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips` and `size`, which you may also set. `remove()` takes it off the stage.
 
 **The signals** are events with the same names: `hero.addEventListener('footstep', (e) => ...)`. `e.detail` is the leg, the clip or what was hit, and for `clip_mark` it is `{ mark, clip }`.
 
@@ -1445,7 +1537,7 @@ Name your clips like this, or say which clip it is with an attribute of the same
 
 **For people who cannot see it.** Inside a button or a link the picture is hidden from screen readers, so write the name of the button as text or as `aria-label`. Alone it needs `label="..."`, which says who it is; `label=""` means that it only decorates. An element that stands alone cannot be reached with the keyboard: put it into a `<button>` if a click on it does something that matters.
 
-**From a script.** `view.play('cheer')` plays a clip and says whether it does. `view.react('hold')` plays what the file answers to it. `view.set('listening', true)` switches a [state](#states-that-last). `view.lookAt(x, y)` and `view.lookAhead()` choose [where it looks](#follow-the-pointer). `view.character` is the [character](#putting-it-into-a-web-page), or `null` until it is there; then the element sends `load`, or `error` with the reason. It also sends [`clip_completed`, `clip_cut` and `clip_mark`](#reactions-in-the-file). Another `src` takes the place of the first without a gap.
+**From a script.** `view.play('cheer')` plays a clip and says whether it does. `view.react('hold')` plays what the file answers to it. `view.set('listening', true)` switches a [state](#states-that-last). `view.setValue('loaded', 0.4)` gives a [value](#follow-a-number) its number. `view.lookAt(x, y)` and `view.lookAhead()` choose [where it looks](#follow-the-pointer). `view.character` is the [character](#putting-it-into-a-web-page), or `null` until it is there; then the element sends `load`, or `error` with the reason. It also sends [`clip_completed`, `clip_cut` and `clip_mark`](#reactions-in-the-file). Another `src` takes the place of the first without a gap.
 
 **An icon that acts.** This paper plane is still until someone comes, and flies off when it is clicked. It is [a drawn thing](#a-drawn-switch-a-loader-an-icon), so it has a box and no bones. This is all of `send/character.toml`:
 
@@ -1500,7 +1592,7 @@ And `send/drawing.svg`:
 - **A mascot as a button breathes, glances and blinks.** Someone alive may do that. For a thing write `kind = "ui"`.
 - **What always turns**, as in a sign for loading, belongs in `[idle]`, whose end has to meet its beginning. Say it in words as well.
 
-**When CSS is the better choice.** A plain button is made with CSS: one that changes its colour, grows a little or moves an icon. It needs nothing to load, while the player is 159 KB and every file adds some. `<bonekit-view>` is worth it for what is drawn and alive: a character in the button, a drawn switch, a loader, an icon that acts, a mascot.
+**When CSS is the better choice.** A plain button is made with CSS: one that changes its colour, grows a little or moves an icon. It needs nothing to load, while the player is 163 KB and every file adds some. `<bonekit-view>` is worth it for what is drawn and alive: a character in the button, a drawn switch, a loader, an icon that acts, a mascot.
 
 The button works as a button before the player is there, when a file is missing and without WebGL; then only the picture is not there. The player never holds back a key or the scrolling, and of the clicks only the one after a [long press that the file answers](#reactions-in-the-file). All elements of a page share one WebGL context. They ask for no frame while they are out of view, or while nothing in them moves. In Chrome on a Mac with M2 Pro, 40 icons of 40 x 40 that all move run at 60 frames per second with 0.5 ms of JavaScript in each; Firefox needs 6 ms for the same.
 

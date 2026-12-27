@@ -53,10 +53,23 @@ pub struct Head {
     /// Coming into view is answered each time, and not once.
     #[serde(default)]
     pub seen_again: bool,
-    /// What goes after a point. Only in version 5.
+    /// Numbers that pick the moment in a clip, from the one that lies lowest. Only in version 6.
+    #[serde(default)]
+    pub values: Vec<ValueHead>,
+    /// What goes after a point. From version 5 on.
     pub follow: Option<Follow>,
     #[serde(default)]
     pub facing_left: FacingLeft,
+}
+
+#[derive(Deserialize)]
+pub struct ValueHead {
+    pub name: String,
+    pub clip: String,
+    /// Seconds.
+    pub ease: f64,
+    /// Where it stays with reduced motion.
+    pub still: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -332,9 +345,9 @@ impl File {
             return Err("is not a Bonekit character file".into());
         }
         let version = number(8).ok_or(DAMAGED)?;
-        if !(1..=5).contains(&version) {
+        if !(1..=6).contains(&version) {
             return Err(format!(
-                "has format version {version}, this program reads versions 1 to 5"
+                "has format version {version}, this program reads versions 1 to 6"
             ));
         }
         let start = number(12).ok_or(DAMAGED)? as usize + 16;

@@ -27,6 +27,7 @@ use crate::gaze::Gaze;
 use crate::movement::{Basic, Facts, Mix, Movement};
 use crate::player::towards;
 use crate::pose::{Channel, Character, EVENTS, Pose, Slot, smoothstep};
+use crate::value::Needle;
 
 /// The part of a push that still moves a character who blocks.
 const BLOCKED_PUSH: f64 = 0.3;
@@ -173,9 +174,10 @@ pub struct Actor {
     movement: Movement,
     layers: Vec<Layer>,
     states: Vec<Held>,
+    values: Vec<Needle>,
     /// How often each of `EVENTS` was answered.
     answered: [usize; 4],
-    /// A tick has passed, so that a state has something to fade from.
+    /// A tick has passed, so that a state has something to fade from and a value a place to come from.
     begun: bool,
     strike: Strike,
     struck: Vec<u32>,
@@ -247,6 +249,7 @@ impl Actor {
             movement: Movement::new(c),
             layers: vec![],
             states: vec![Held::default(); c.states.len()],
+            values: vec![Needle::NEW; c.values.len()],
             answered: [0; 4],
             begun: false,
             strike: Strike::Before,
@@ -404,6 +407,21 @@ impl Actor {
     /// Whether a state is on, by its place in `Character::states`.
     pub fn is_on(&self, state: usize) -> bool {
         self.states[state].on
+    }
+
+    /// Gives a value of the file its number. It is held between 0 and 1, and what is no number changes nothing. False if
+    /// the file has none of this name.
+    pub fn set_value(&mut self, value: &str, number: f64) -> bool {
+        let found = self.c.dial(value);
+        if let Some(i) = found.filter(|_| !number.is_nan()) {
+            self.values[i].number = number.clamp(0.0, 1.0);
+        }
+        found.is_some()
+    }
+
+    /// The number that a value was given last, by its place in `Character::values`.
+    pub fn value(&self, value: usize) -> f64 {
+        self.values[value].number
     }
 
     /// Its eyes, and what else follows, go after a point of the world until the next call. None looks ahead again. False
@@ -741,7 +759,9 @@ impl Actor {
             && fast > walk;
         self.advance_layers(dt);
         self.hold_states();
-        self.advance_states(dt);
+        let first = !std::mem::replace(&mut self.begun, true);
+        self.advance_states(dt, first);
+        self.advance_values(dt, first);
         self.follow_point(dt);
         self.show_effects(dt);
         self.due.extend(self.events.drain(..));
@@ -1018,8 +1038,7 @@ impl Actor {
 
     // --- lasting states ------------------------------------------------------
 
-    fn advance_states(&mut self, dt: f64) {
-        let first = !std::mem::replace(&mut self.begun, true);
+    fn advance_states(&mut self, dt: f64, first: bool) {
         let at_once = self.calm || first;
         for (s, state) in self.states.iter_mut().zip(&self.c.states) {
             if s.on || s.weight > 0.0 {
@@ -1047,6 +1066,27 @@ impl Actor {
         })
     }
 
+    // --- values --------------------------------------------------------------
+
+    fn advance_values(&mut self, dt: f64, first: bool) {
+        for (n, dial) in self.values.iter_mut().zip(&self.c.values) {
+            let Some(before) = n.tick(dial, dt, first, self.calm) else {
+                continue;
+            };
+            let clip = &self.c.clips[dial.clip];
+            for (i, (at, _)) in clip.marks.iter().enumerate() {
+                if n.at * clip.length >= *at && before * clip.length < *at {
+                    self.events.push(Event::Say(Signal::ClipMark(dial.clip, i)));
+                }
+            }
+        }
+    }
+
+    fn values_rest(&self) -> bool {
+        let mut values = self.values.iter().zip(&self.c.values);
+        values.all(|(n, dial)| n.rests(dial, self.calm))
+    }
+
     // --- following a point ---------------------------------------------------
 
     fn follow_point(&mut self, dt: f64) {
@@ -1063,7 +1103,7 @@ impl Actor {
         self.gaze.tick(heed, to, dt);
     }
 
-    /// How much of the look the states and the one-shots that move it take for themselves.
+    /// How much of the look the values, the states and the one-shots that move it take for themselves.
     fn own_look(&self) -> f64 {
         let looks = |clip: &Clip| {
             let mut tracks = clip.tracks.iter();
@@ -1075,7 +1115,11 @@ impl Actor {
             .layers
             .iter()
             .map(|l| (l.weight, &self.c.clips[l.clip]));
-        let all = states.chain(layers).filter(|(_, clip)| looks(clip));
+        let values = self.c.values.iter().map(|v| (1.0, &self.c.clips[v.clip]));
+        let all = values
+            .chain(states)
+            .chain(layers)
+            .filter(|(_, clip)| looks(clip));
         1.0 - all.fold(1.0, |free, (w, _)| free * (1.0 - smoothstep(0.0, 1.0, w)))
     }
 
@@ -1142,11 +1186,18 @@ impl Actor {
             self.follow.placed();
         }
         c.take_steps(&mut pose, self.mix.phase, self.mix.run, self.steps);
+        let hold = |pose: &mut Pose, clip: &Clip, time: f64, weight: f64| {
+            let faded = smoothstep(0.0, 1.0, weight);
+            lay_part(&c, pose, clip, time, weight > 0.5, |_| faded);
+        };
+        for (n, dial) in self.values.iter().zip(&c.values) {
+            let clip = &c.clips[dial.clip];
+            hold(&mut pose, clip, n.at * clip.length, 1.0);
+        }
         for (s, state) in self.states.iter().zip(&c.states) {
             if s.weight > 0.0 {
                 let clip = if self.calm { &state.calm } else { &state.clip };
-                let weight = smoothstep(0.0, 1.0, s.weight);
-                lay_part(&c, &mut pose, clip, s.time, s.weight > 0.5, |_| weight);
+                hold(&mut pose, clip, s.time, s.weight);
             }
         }
         for l in &self.layers {
@@ -1201,6 +1252,7 @@ impl Actor {
         self.c.is_mascot()
             && self.layers.is_empty()
             && self.states_rest()
+            && self.values_rest()
             && self.effects.is_empty()
             && self.burst.is_none()
             && self.events.is_empty()

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src data:">
+<title>Numbers and scrolling</title>
+<link rel="stylesheet" href="/tests/page.css">
+<script type="module" src="/player/bonekit.js"></script>
+<p><bonekit-view id="top" class="dial" src="/made/dial.bonekit" label="At the top"></bonekit-view>
+<form id="form"><span class="over"><input id="slider" type="range" min="20" max="70" value="45" aria-label="Volume"><bonekit-view id="a" class="dial" for="slider" src="/made/dial.bonekit"></bonekit-view></span>
+<progress id="progress" value="3" max="4" aria-label="Loaded"></progress><bonekit-view id="p" class="dial" for="progress" src="/made/dial.bonekit"></bonekit-view>
+<bonekit-view id="v" class="dial" value="0.25" src="/made/dial.bonekit" label="A quarter"></bonekit-view></form>
+<div class="long"></div>
+<p><bonekit-view id="s" class="dial" src="/made/dial.bonekit" label="In the middle"></bonekit-view>
+<bonekit-view id="s2" class="dial" src="/made/dial.bonekit" label="Beside it"></bonekit-view></p>
+<div class="long"></div>
+<div id="box" class="box" tabindex="0"><div class="high"></div><bonekit-view id="b" class="dial" src="/made/dial.bonekit" label="In a box"></bonekit-view><div class="high"></div></div>
+<div class="long"></div>
+<p><bonekit-view id="end" class="dial" src="/made/dial.bonekit" label="At the end"></bonekit-view></p>

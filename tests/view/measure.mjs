@@ -1,4 +1,4 @@
-// Measures 40 <bonekit-view> in 40 buttons on one page, then 10 mascots, and then 40 that follow a pointer that moves: the time between frames and the JavaScript in each, for 300 frames.
+// Measures 40 <bonekit-view> in 40 buttons on one page, then 10 mascots, then 40 that follow a pointer that moves, and then 40 that follow the page as it scrolls: the time between frames and the JavaScript in each, for 300 frames.
 //   tests/view.sh && (cd target/view && node measure.mjs [chromium, webkit or firefox] [../..])
 // Leave the computer alone while it runs. No window opens, so the time of the graphics card is not in it.
 import { join, resolve } from 'node:path';
@@ -18,7 +18,7 @@ await page.addInitScript(() => {
 		seen.push([now, performance.now() - begin]);
 	});
 });
-for (const [what, file, style] of [['40 buttons of 40 x 40', 'send', 'width: 40px; height: 40px'], ['10 mascots 200 high', 'pip', 'height: 200px'], ['40 that follow a pointer', 'eye', 'width: 40px; height: 40px']]) {
+for (const [what, file, style] of [['40 buttons of 40 x 40', 'send', 'width: 40px; height: 40px'], ['10 mascots 200 high', 'pip', 'height: 200px'], ['40 that follow a pointer', 'eye', 'width: 40px; height: 40px'], ['40 that follow the scrolling', 'dial', 'width: 40px; height: 40px']]) {
 	await page.goto(`${server.address}tests/index.html`);
 	const [gaps, work] = await page.evaluate(async ([file, style]) => {
 		document.body.replaceChildren();
@@ -35,13 +35,17 @@ for (const [what, file, style] of [['40 buttons of 40 x 40', 'send', 'width: 40p
 		// As often as a fast mouse says where it is.
 		let turn = 0;
 		const mouse = file === 'eye' && setInterval(() => { turn += 0.05; dispatchEvent(new PointerEvent('pointermove', { clientX: 640 + 600 * Math.cos(turn), clientY: 400 + 390 * Math.sin(turn), pointerType: 'mouse' })); }, 4);
+		// All of them stay in view while the page goes up and down.
+		if (file === 'dial') document.body.style.padding = '900px 0';
+		const wheel = file === 'dial' && setInterval(() => { turn += 0.01; scrollTo(0, 500 + 250 * Math.sin(turn)); }, 4);
 		seen.length = 0;
 		while (seen.length < 301) {
-			if (!mouse) views.forEach((v) => v.play(file === 'send' ? 'hover' : 'wave'));
+			if (!mouse && !wheel) views.forEach((v) => v.play(file === 'send' ? 'hover' : 'wave'));
 			// Before the clip ends. A still one asks for no frame, and the pause would count as a late one.
 			await new Promise((done) => setTimeout(done, 400));
 		}
 		clearInterval(mouse);
+		clearInterval(wheel);
 		const frames = seen.slice(0, 301);
 		return [frames.slice(1).map(([now], i) => now - frames[i][0]), frames.map((f) => f[1])];
 	}, [file, style]);

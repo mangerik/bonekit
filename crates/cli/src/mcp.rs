@@ -656,10 +656,10 @@ fn tools() -> Value {
         ),
         tool(
             "look",
-            "Shows the character as a game draws it, as a picture and in words. Without clip: as drawn, and every clip and lasting state once. With clip: that one moment by moment, or up to four clips on one sheet, each in its row. The words also name what [on] answers, the marks of the clips and what follows the pointer, and end with the hints of check. The folder \"examples\" shows the finish that is expected. With an .mp4 or .mov film of the project instead of the folder: moments of the film with their seconds, to imitate a movement.",
+            "Shows the character as a game draws it, as a picture and in words. Without clip: as drawn, and every clip and lasting state once. With clip: that one moment by moment, or up to four clips on one sheet, each in its row. The words also name the values and who gives their numbers, what [on] answers, the marks of the clips and what follows the pointer, and end with the hints of check. The folder \"examples\" shows the finish that is expected. With an .mp4 or .mov film of the project instead of the folder: moments of the film with their seconds, to imitate a movement.",
             json!({
                 "folder": { "type": "string", "description": "Folder of the character, or the file of a film, as a path inside the project" },
-                "clip": { "type": "string", "description": "Name of a clip, such as attack, or up to four, such as walk,run,attack. A lasting state is state.on, and follow shows what follows the pointer, in up to eight directions" },
+                "clip": { "type": "string", "description": "Name of a clip, such as attack, or up to four, such as walk,run,attack. A lasting state is state.on, value.fill shows a value at numbers from 0 to 1 side by side, and follow shows what follows the pointer, in up to eight directions" },
                 "moments": { "type": "integer", "minimum": 1, "maximum": 50, "description": "How many moments of the clip or film, 8 without it. Of a clip, 1 shows the most telling one. Of several clips 5 each, and no more" },
                 "size": { "type": "integer", "minimum": 100, "maximum": 1000, "description": "Px of each moment, 320 without it. 900 with moments 1 to judge the face" },
                 "from": { "type": "number", "minimum": 0, "description": "Second at which the moments of a film begin" },

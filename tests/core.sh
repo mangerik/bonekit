@@ -22,6 +22,7 @@ grep "ERROR" $TOP/log && fail "Godot does not import the project"
 cargo build -q --release --locked -p bonekit-cli || fail "bonekit does not build"
 for id in _mascot _switch _loader; do target/release/bonekit build characters/$id -o $TOP/$id.bonekit >/dev/null || fail "characters/$id does not build"; done
 tests/states.sh $TOP/_states && target/release/bonekit build $TOP/_states -o $TOP/_states.bonekit >/dev/null || fail "tests/states.toml does not build"
+tests/states.sh $TOP/_values tests/values.toml && target/release/bonekit build $TOP/_values -o $TOP/_values.bonekit >/dev/null || fail "tests/values.toml does not build"
 godot -s ../tests/core.gd -- "$PWD/tests/runtime" "$PWD"/godot/characters/*.bonekit "$PWD"/$TOP/_*.bonekit >$TOP/log 2>&1
 result=$?
 grep -v "^Godot Engine\|^Initialize\|^$" $TOP/log

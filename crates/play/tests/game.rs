@@ -82,6 +82,7 @@ impl<'t> Game<'t> {
             "face" => a.face_towards(n(1)),
             "react" => given = Some(a.react(words[1])),
             "set" => given = Some(a.set(words[1], n(2) == 1.0)),
+            "value" => given = Some(a.set_value(words[1], n(2))),
             "look" if words[1] == "off" => _ = a.look_at(None),
             "look" => given = Some(a.look_at(Some(Vec2::new(n(1), n(2))))),
             "calm" => a.reduced_motion = n(1) == 1.0,
@@ -321,11 +322,13 @@ fn play<'t>(game: &mut Game<'t>, name: &str, scene: &'t str) {
 fn does_in_a_game_what_the_addon_does_in_godot() {
     let mut off = vec![];
     for id in [
-        "_loader", "_mascot", "_states", "_switch", "gupala", "jalak", "kirana", "naga", "oren",
-        "raka",
+        "_loader", "_mascot", "_states", "_switch", "_values", "gupala", "jalak", "kirana", "naga",
+        "oren", "raka",
     ] {
         let c = if id == "_states" {
-            states()
+            states("")
+        } else if id == "_values" {
+            states("tests/values.toml")
         } else if id.starts_with('_') {
             template(id)
         } else {
@@ -388,12 +391,26 @@ fn built(folder: &str) -> Arc<Character> {
     Arc::new(Character::read(&built.ok().unwrap().bytes).unwrap())
 }
 
-/// The mascot of the template with the lasting states of tests/states.toml, as tests/states.sh puts them together.
-fn states() -> Arc<Character> {
+/// The mascot of the template with the lasting states of tests/states.toml and what stands in one more file, as
+/// tests/states.sh puts them together.
+fn states(more: &str) -> Arc<Character> {
     let text = |file| std::fs::read_to_string(root().join(file)).unwrap();
-    let data = text("characters/_mascot/character.toml") + &text("tests/states.toml");
+    let mut data = text("characters/_mascot/character.toml") + &text("tests/states.toml");
+    if !more.is_empty() {
+        data += &text(more);
+    }
     let drawing = text("characters/_mascot/drawing.svg");
     let built = bonekit_core::compile_text("_states", &data, &drawing);
+    Arc::new(Character::read(&built.ok().unwrap().bytes).unwrap())
+}
+
+/// The switch of the template with a value that moves its knob.
+fn bar() -> Arc<Character> {
+    let text =
+        |file| std::fs::read_to_string(root().join("characters/_switch").join(file)).unwrap();
+    let more = "\n[clip.fill]\nlength = 1\n\"knob.pos\" = [[0, [0, 0]], [1, [100, 0]]]\n[value.fill]\nclip = \"fill\"\n";
+    let built =
+        bonekit_core::compile_text("b", &(text("character.toml") + more), &text("drawing.svg"));
     Arc::new(Character::read(&built.ok().unwrap().bytes).unwrap())
 }
 
@@ -463,12 +480,68 @@ fn a_newer_file_is_refused_in_plain_words() {
     let built = bonekit_core::compile_folder(&root().join("characters/_switch"));
     let mut bytes = built.ok().unwrap().bytes;
     assert_eq!(bytes[8], 3);
-    bytes[8] = 6;
+    bytes[8] = 7;
     let why = Character::read(&bytes).err().unwrap();
     assert!(
-        why.contains("format version 6") && why.contains("versions 1 to 5"),
+        why.contains("format version 7") && why.contains("versions 1 to 6"),
         "{why}"
     );
+}
+
+/// The same number ends in the very same pose from below, from above and from the first tick on. On the way a jump is
+/// eased, and what keeps coming, as under a finger, is there in every tick.
+#[test]
+fn a_value_ends_where_its_number_says() {
+    let c = states("tests/values.toml");
+    let after = |numbers: &[f64]| {
+        let mut a = Actor::new(&c, Vec2::ZERO, 1);
+        for n in numbers {
+            assert!(a.set_value("tide", *n));
+            for _ in 0..600 {
+                a.tick(TICK);
+            }
+        }
+        assert_eq!(a.value(0), 0.6);
+        format!("{:?}", a.pose().face)
+    };
+    let there = after(&[0.6]);
+    for way in [
+        &[0.0, 0.6][..],
+        &[1.0, 0.6],
+        &[0.2, 0.9, 0.6],
+        &[0.6, f64::NAN],
+    ] {
+        assert_eq!(after(way), there, "{way:?}");
+    }
+
+    // The mouth opens with the number, from 0 to 1.
+    let mouth = |a: &mut Actor| a.pose().face[3];
+    let mut a = Actor::new(&c, Vec2::ZERO, 1);
+    a.tick(TICK);
+    a.set_value("tide", 0.8);
+    a.tick(TICK);
+    assert!(mouth(&mut a) < 0.05, "a jump does not jump the picture");
+    let mut ticks = 1;
+    while mouth(&mut a) <= 0.79 {
+        a.tick(TICK);
+        ticks += 1;
+    }
+    assert!((20..35).contains(&ticks), "{ticks}");
+    let mut a = Actor::new(&c, Vec2::ZERO, 1);
+    a.tick(TICK);
+    for i in 1..=60 {
+        a.set_value("tide", f64::from(i) / 60.0);
+        a.tick(TICK);
+        let behind = f64::from(i) / 60.0 - mouth(&mut a);
+        assert!(i < 6 || behind.abs() < 1e-9, "{i}: {behind}");
+    }
+    // After a rest the next jump is eased again.
+    for _ in 0..10 {
+        a.tick(TICK);
+    }
+    a.set_value("tide", 0.0);
+    a.tick(TICK);
+    assert!(mouth(&mut a) > 0.95);
 }
 
 fn mascot() -> Arc<Character> {
@@ -495,6 +568,14 @@ fn a_drawn_thing_rests_until_it_is_touched() {
         }
         looks.iter().rposition(|l| !l.0).map_or(0, |last| last + 1)
     };
+    let bar = bar();
+    let mut value = Actor::new(&bar, Vec2::ZERO, 1);
+    assert!(settles(&mut value) <= 1);
+    for (number, wait) in [(0.7, 40..48), (0.7, 0..1), (0.7001, 3..6), (0.0, 40..48)] {
+        assert!(value.set_value("fill", number));
+        let taken = settles(&mut value);
+        assert!(wait.contains(&taken), "{number} {taken}");
+    }
     let mut switch = Actor::new(&template("_switch"), Vec2::ZERO, 1);
     assert!(settles(&mut switch) <= 1);
     assert!(switch.play("click") && !switch.rests());
@@ -594,7 +675,7 @@ fn what_follows_keeps_its_limits_and_comes_to_rest() {
 /// The eyes are there first, then the head, and the body last.
 #[test]
 fn eyes_go_before_the_head_and_the_head_before_the_body() {
-    let c = states();
+    let c = states("");
     let mut pip = Actor::new(&c, Vec2::ZERO, 1);
     let [head, body] = ["head", "body"].map(|b| c.bone(b).unwrap());
     let still = |pip: &mut Actor| {

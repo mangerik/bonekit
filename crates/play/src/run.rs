@@ -64,6 +64,21 @@ pub fn run_follow(c: &Arc<Character>, to: Vec2, left: bool) -> Pose {
     actor.pose().clone()
 }
 
+/// With a value of the file at a number. The others stay at 0.
+pub fn run_value(c: &Arc<Character>, value: usize, number: f64, left: bool) -> Pose {
+    let mut actor = Actor::new(c, Vec2::ZERO, 0);
+    actor.face_towards(if left { -1.0 } else { 1.0 });
+    actor.set_value(&c.values[value].name, number);
+    // Long enough to turn round and to let hair come to rest.
+    let idle = c.clip("idle").map_or(1.0, |i| c.clips[i].length);
+    let ticks = idle * (2.0 / idle).ceil() / TICK;
+    for _ in 0..ticks.round() as usize {
+        actor.tick(TICK);
+        actor.pose();
+    }
+    actor.pose().clone()
+}
+
 /// The same for a lasting state: it is switched on after a tick without it, and off after `off` seconds.
 pub fn run_state(
     c: &Arc<Character>,

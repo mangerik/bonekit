@@ -128,6 +128,7 @@ pub unsafe extern "C" fn bk_describe(kind: *const Kind) -> *const u8 {
         "fits": head.fitted.map(|[x, y, w, h]| [x, y, x + w, y + h]),
         "clips": clips.collect::<Vec<_>>(),
         "states": c.states.iter().map(|s| &s.clip.name).collect::<Vec<_>>(),
+        "values": c.values.iter().map(|v| json!({"name": v.name, "clip": v.clip})).collect::<Vec<_>>(),
         "on": head.on,
         "again": head.seen_again,
         "forget": head.follow.as_ref().map(|f| f.forget),
@@ -308,6 +309,21 @@ pub unsafe extern "C" fn bk_set(cast: *mut Cast, state: usize, on: bool) -> bool
     let changes = cast.actor.is_on(state) != on;
     cast.actor.set(&cast.c.states[state].clip.name, on);
     changes
+}
+
+/// `value` counts as in `bk_describe`. Whether that gave it another number.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bk_give(cast: *mut Cast, value: usize, number: f64) -> bool {
+    let cast = unsafe { &mut *cast };
+    let before = cast.actor.value(value);
+    cast.actor.set_value(&cast.c.values[value].name, number);
+    cast.actor.value(value) != before
+}
+
+/// The number that a value was given last.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bk_number(cast: *const Cast, value: usize) -> f64 {
+    unsafe { &*cast }.actor.value(value)
 }
 
 /// The page puts the character somewhere else, without a way in between.

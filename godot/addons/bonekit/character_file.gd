@@ -4,8 +4,8 @@ extends RefCounted
 
 const RUNTIME := "res://addons/bonekit/runtime/"
 const MAGIC := "BONEKIT"
-## A mascot is written as 2, because it has no numbers for a game, as 3 if it has lasting states, as 4 if it has reactions or marks, and as 5 if it follows a point.
-const VERSIONS := [1, 2, 3, 4, 5]
+## A mascot is written as 2, because it has no numbers for a game, as 3 if it has lasting states, as 4 if it has reactions or marks, as 5 if it follows a point, and as 6 if it has values.
+const VERSIONS := [1, 2, 3, 4, 5, 6]
 
 var error := ""            ## why read() gave null
 var head := {}             ## the description at the start of the file
@@ -33,7 +33,7 @@ func read(path: String) -> CharacterBody2D:
 		error = "is not a Bonekit character file"
 		return null
 	if not int(bytes.decode_u32(8)) in VERSIONS:
-		error = "has format version %d, this importer reads versions 1 to 5" % bytes.decode_u32(8)
+		error = "has format version %d, this importer reads versions 1 to 6" % bytes.decode_u32(8)
 		return null
 	_version = bytes.decode_u32(8)
 	var start := 16 + bytes.decode_u32(12)
@@ -441,6 +441,10 @@ func _build_animation() -> void:
 		for id: String in tracks.filter(func(t): return channels[t].kind != "part"):
 			moved[id] = [channels[id].node, StringName(channels[id].property)]
 	cast.states = states
+	var values: Array[Dictionary] = []
+	for data: Dictionary in head.get("values", []):
+		values.append({name = data.name, ease = data.ease, still = data.get("still", -1.0), clip = StringName(data.clip), anim = lib.get_animation(data.clip)})
+	cast.values = values
 	cast.gaze = _gaze(channels)
 	var reactions := {}
 	for pair: Array in head.get("on", []):

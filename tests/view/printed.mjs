@@ -1,5 +1,5 @@
 // Writes what docs/guide.md prints about <bonekit-view> into the folder that is named: the button and the page with it, and
-// the page of the switch.
+// the page of the switch, and the slider and the page with it.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -16,6 +16,11 @@ const printed = (english, indonesian, kind, piece = '') => {
 };
 const [toml, svg, html] = ['toml', 'svg', 'html'].map((kind) => printed('### In a button or a link', '### Di dalam tombol atau tautan', kind));
 const light = printed('## A drawn switch, a loader, an icon', '## Sakelar, penanda muat, dan ikon bergambar', 'html');
+const number = (kind, piece) => printed('### Follow a number', '### Mengikuti sebuah angka', kind, piece);
+mkdirSync(join(out, 'volume'), { recursive: true });
+writeFileSync(join(out, 'volume/character.toml'), number('toml', '[character]'));
+writeFileSync(join(out, 'volume/drawing.svg'), number('svg'));
+writeFileSync(join(out, 'volume.html'), number('html', 'range'));
 mkdirSync(join(out, 'send'), { recursive: true });
 // With one more clip, for the check of letting go.
 writeFileSync(join(out, 'send/character.toml'), `${toml}\n[clip.release]\nlength = 0.3\n"plane.scale" = [[0.0, [1, 1]], [0.1, [1.1, 1.1], 0.5], [0.3, [1, 1], -1.8]]\n`);

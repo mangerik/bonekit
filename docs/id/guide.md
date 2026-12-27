@@ -86,7 +86,7 @@ Gambar, sendi, bagian, wajah, rantai, dan efek sama dengan karakter lain. Yang b
 
 **Di [editor](#editor)** daftar di kiri menampilkan apa yang dimiliki maskot: *Standing*, berisi gerak diamnya, dan *Clips*, berisi klip miliknya sendiri. Semua yang khusus game tidak ada: bergerak selagi klip berjalan, area pukulan, dan kotak yang menyentuh dinding. Kolom di layar awal menanyakan apakah karakternya untuk game atau maskot.
 
-Di halaman web, maskot bisa menjawab hover, tekan, fokus, dan klik tanpa skrip, lihat [Di dalam tombol atau tautan](#di-dalam-tombol-atau-tautan). Lebih baik lagi bila filenya sendiri yang mengatakannya: [`[on]`](#reaksi-di-dalam-file) menyebut klip yang menjawab klik, klik dua kali, tekan lama, dan saat ia mulai terlihat, dan dengan [`[follow]`](#mengikuti-pointer) mata, kepala, dan badannya mengejar pointer. Yang harus bertahan, seperti sedang mendengarkan atau sibuk, adalah sebuah [keadaan](#keadaan-yang-bertahan) yang diaktifkan halamannya: `pip.set('listening', true)`.
+Di halaman web, maskot bisa menjawab hover, tekan, fokus, dan klik tanpa skrip, lihat [Di dalam tombol atau tautan](#di-dalam-tombol-atau-tautan). Lebih baik lagi bila filenya sendiri yang mengatakannya: [`[on]`](#reaksi-di-dalam-file) menyebut klip yang menjawab klik, klik dua kali, tekan lama, dan saat ia mulai terlihat, dan dengan [`[follow]`](#mengikuti-pointer) mata, kepala, dan badannya mengejar pointer. [`[value.scroll]`](#mengikuti-sebuah-angka) menggerakkannya maju saat halaman digulir. Yang harus bertahan, seperti sedang mendengarkan atau sibuk, adalah sebuah [keadaan](#keadaan-yang-bertahan) yang diaktifkan halamannya: `pip.set('listening', true)`.
 
 ## Sakelar, penanda muat, dan ikon bergambar
 
@@ -297,9 +297,97 @@ func _process(_delta):
 
 **Jangan jadikan ini petunjuk.** Orang yang memakai jari atau keyboard hampir tidak melihatnya, jadi ini hiasan.
 
+### Mengikuti sebuah angka
+
+**Baru, dan masih bisa berubah.** `[value.name]` menggerakkan klip dengan angka 0 sampai 1: penggeser yang ditarik, kemajuan yang terisi, adegan yang maju saat halaman digulir. Ini untuk `kind = "ui"` dan untuk maskot:
+
+```toml
+[value.scroll]
+clip = "drive"       # saat pertamanya 0, saat terakhirnya 1
+```
+
+| | |
+|---|---|
+| `clip` | Salah satu [klip buatan sendiri](#klip-buatan-sendiri). Panjangnya tidak penting |
+| `ease` | Berapa detik angka yang melompat sampai hampir tiba, 0.15 bila tidak ditulis. Angka yang terus datang, seperti di bawah jari, langsung diikuti. 0 tidak pernah menghaluskan |
+| `still` | Angka tempat ia diam saat [gerak dikurangi](#gerak-yang-dikurangi), berapa pun yang diberikan |
+
+**Penggeser atau penanda kemajuan** tetap yang asli, dan `for` menyebut namanya: gambar menampilkan angkanya. Jadi keyboard, pembaca layar, dan formulir tetap bekerja. Ini seluruh isi `volume/character.toml`. Angka 1 di belakang kunci terakhir membuatnya berjalan rata, seperti angkanya:
+
+```toml
+[character]
+kind = "ui"
+box = [0, 0, 240, 48]
+
+[parts]
+track = {}
+fill = { at = [24, 24] }
+knob = { at = [24, 24] }
+
+[clip.slide]
+length = 1.0
+"knob.pos" = [[0.0, [0, 0]], [1.0, [192, 0], 1.0]]
+"fill.scale" = [[0.0, [0.001, 1]], [1.0, [1, 1], 1.0]]
+
+[value.volume]
+clip = "slide"
+
+[state.focus]
+"knob.scale" = [1.12, 1.12]
+
+[state.press]
+"knob.scale" = [1.2, 1.2]
+```
+
+Dan `volume/drawing.svg`:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 48">
+  <g id="track"><path d="M24 16 H216 C227 16 227 32 216 32 H24 C13 32 13 16 24 16 Z" fill="#C9D6DB"/><path d="M24 16 C13 16 13 32 24 32 Z" fill="#E4572E"/></g>
+  <g id="fill"><path d="M24 16 H216 V32 H24 Z" fill="#E4572E"/></g>
+  <g id="knob"><circle cx="24" cy="24" r="17" fill="#FFF6E5" stroke="#3B2A4A" stroke-width="5"/></g>
+</svg>
+```
+
+Bangun di samping [pemutarnya](#memasangnya-di-halaman-web). Penggesernya terletak di atas gambarnya dan tidak terlihat. Pegangannya selebar yang digambar, di sini 48 piksel, sehingga jari memegang apa yang dilihatnya:
+
+   ```html
+   <!DOCTYPE html>
+   <meta charset="utf-8">
+   <script type="module" src="bonekit.js"></script>
+   <style>
+   	.slider { position: relative; display: inline-block; }
+   	.slider bonekit-view { width: 240px; height: 48px; }
+   	.slider input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; appearance: none; }
+   	.slider input::-webkit-slider-thumb { appearance: none; width: 48px; height: 48px; }
+   	.slider input::-moz-range-thumb { width: 48px; height: 48px; border: 0; }
+   </style>
+   <span class="slider"><bonekit-view for="volume" src="volume.bonekit"></bonekit-view><input id="volume" type="range" value="40" aria-label="Volume"></span>
+
+   <progress id="loaded" max="100" value="40" aria-label="Loaded"></progress>
+   <bonekit-view for="loaded" src="volume.bonekit"></bonekit-view>
+   ```
+
+Angkanya masuk ke nilai pertama di file yang tidak bernama `scroll`. [Keadaan](#keadaan-yang-bertahan) `focus`, `press`, `hover`, dan `disabled` juga mengikuti penggesernya. Skrip yang mengubah `volume.value` tidak memberi tahu siapa pun, jadi kirimlah `input` sesudahnya; `<progress>` diketahui dengan sendirinya. Tanpa penggeser, atribut memberi angkanya, `value="0.4"`, atau skrip, untuk setiap nilai di file: `view.setValue('volume', 0.4)`, juga sebelum filenya ada, dan `view.getValue('volume')`.
+
+**Bersama guliran** bergerak setiap nilai yang bernama `scroll`, tanpa kata apa pun di halaman:
+
+```html
+<bonekit-view src="hill.bonekit" label="A train drives over a hill"></bonekit-view>
+```
+
+Nilainya 0 saat tepi atas elemen masuk dari bawah jendela, 0.5 saat ia di tengah, dan 1 saat tepi bawahnya keluar di atas. Di awal dan di akhir halaman, tempat guliran tidak cukup jauh, jalannya lebih pendek, sehingga setiap adegan mulai di 0 dan berakhir di 1. Di dalam kotak yang bergulir, kotak itu yang dihitung. Letakkan yang penting di antara 0.25 dan 0.75. Pemutar tidak pernah menahan guliran, dan jari yang mulai di atas gambar tetap menggulir halaman.
+
+Saat gerak dikurangi, penggeser dan penanda kemajuan tetap menampilkan angkanya, seketika. `scroll` tidak bergerak: ia diam di 0.5, atau di angka yang disebut `still`. Pilih saat yang paling banyak bercerita.
+
+**Di bawah yang lain.** Yang digerakkan klipnya menjadi milik nilai itu, dan `idle` tidak menggerakkannya. Keadaan atau klip yang diputar berada di atasnya selama berlangsung, jadi biarkan masing-masing menggerakkan bagiannya sendiri; `bonekit check` mengatakan di mana mereka bertemu. [Tanda](#reaksi-di-dalam-file) di klipnya dikirim setiap kali angkanya naik melewatinya.
+
+**Di Godot, dan di sebuah panggung,** permainan yang memberi angkanya: `$Bar.set_value(&"volume", 0.4)`, dan `bar.setValue('volume', 0.4)` untuk sebuah `Stage`.
+
+**Melihatnya.** `bonekit look volume --clip value.volume --moments 5 -o volume.png` menampilkan lima angka berdampingan. Saat angkanya diam dan gambarnya sudah tiba, tidak ada yang digambar. Pemutar atau addon yang lebih lama mengatakan bahwa ia tidak bisa membaca file dengan nilai.
+
 **Yang belum bisa**
 
-- Klip tidak bisa ditahan di satu titik, seperti untuk bilah kemajuan.
 - Ia untuk halaman web. Godot juga memainkannya, tetapi tombol milik Godot tidak mengenalnya: skrip Anda yang mengatakan `set("hover", true)` dan `react(&"click")`. Editor membuka dan menyimpan file dengan keadaan dan menampilkan klipnya, di panggung yang masih punya tanah; keadaan, reaksi, dan gerak mengikutinya belum bisa dicoba di sana.
 
 ## Mengikuti gambar
@@ -457,6 +545,9 @@ Setiap petunjuk juga menyebut tentang apa isinya, supaya program tidak perlu mem
 | `empty-state` | Tidak ada isi di sebuah [keadaan](#keadaan-yang-bertahan) |
 | `unknown-state` | Nama sebuah keadaan mirip dengan yang diaktifkan tombol, tetapi bukan itu |
 | `covered-state` | `[state.press]` hanya menggerakkan yang juga digerakkan `[state.hover]` sesudahnya, jadi mouse tidak pernah menampilkannya |
+| `same-ends` | Sebuah [nilai](#mengikuti-sebuah-angka) menggerakkan klip yang berakhir seperti awalnya, misalnya yang berulang, jadi 0 dan 1 adalah gambar yang sama |
+| `covered-value` | Sebuah keadaan atau nilai sesudahnya menggerakkan semua yang digerakkan sebuah nilai, jadi angkanya tidak terlihat selama itu |
+| `unknown-value` | Nama sebuah nilai mirip dengan `scroll`, tetapi bukan itu |
 
 Kesalahan tidak punya kode.
 
@@ -486,7 +577,7 @@ bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # bes
 
 | | |
 |---|---|
-| `--clip` | Klip yang ditampilkan, saat demi saat, atau sampai empat klip yang dipisahkan koma. Setiap klip lalu mendapat barisnya sendiri. `state.on` adalah sebuah [keadaan](#keadaan-yang-bertahan), dan `follow` menampilkan yang [mengikuti pointer](#mengikuti-pointer), sampai delapan arah. Tanpa ini, setiap klip menampilkan saat yang paling jelas, misalnya ketika pukulan mengenai, dan setiap keadaan tampilannya saat bertahan |
+| `--clip` | Klip yang ditampilkan, saat demi saat, atau sampai empat klip yang dipisahkan koma. Setiap klip lalu mendapat barisnya sendiri. `state.on` adalah sebuah [keadaan](#keadaan-yang-bertahan), dan `follow` menampilkan yang [mengikuti pointer](#mengikuti-pointer), sampai delapan arah. Tanpa ini, setiap klip menampilkan saat yang paling jelas, misalnya ketika pukulan mengenai, dan setiap keadaan tampilannya saat bertahan. `value.volume` menampilkan sebuah [nilai](#mengikuti-sebuah-angka) di angka 0 sampai 1, berdampingan |
 | `--moments` | Banyaknya saat dari klip itu, 8 bila tidak ditulis dan paling banyak 50. Dengan 1, yang tampil adalah saat yang paling jelas. Untuk beberapa klip masing-masing 5, atau kurang |
 | `--size` | Piksel setiap saat, 320 bila tidak ditulis, dari 100 sampai 1000 |
 | `--joints` | Titik bernama di setiap sendi, dan penggaris dalam satuan `drawing.svg` |
@@ -1199,6 +1290,7 @@ Tanpa skrip pun tokoh bisa dicoba: panah, Shift, `ui_accept`, dan X. Begitu skri
 | `set_state(&"nama", on) -> bool`, `set("nama", on)` | mengaktifkan atau mematikan sebuah [keadaan](#keadaan-yang-bertahan) milik maskot atau benda bergambar |
 | `react(&"click") -> bool` | memainkan yang [dijawab filenya](#reaksi-di-dalam-file) untuk `click`, `double_click`, `hold`, atau `seen`. `false` bila tidak ada jawabannya |
 | `look_to(titik) -> bool`, `look_ahead()` | mata dan kepalanya mengejar sebuah titik di dunia, lihat [Mengikuti pointer](#mengikuti-pointer), dan memandang ke depan lagi. `false` bila tidak ada bagiannya yang bisa mengikuti |
+| `set_value(&"nama", angka) -> bool`, `get_value(&"nama") -> float` | memberi sebuah [nilai](#mengikuti-sebuah-angka) milik maskot atau benda bergambar angkanya, 0 sampai 1, dan membaca yang terakhir diberikan |
 | `hit_stop(detik := 0.07)` | membekukan pose sekejap supaya pukulan terasa berat |
 | `face_towards(arah)` | menghadap -1 kiri atau 1 kanan |
 | `facing()`, `state()`, `can_act()`, `down` | arah hadap; nama keadaan; boleh bertindak; sedang kalah |
@@ -1349,7 +1441,7 @@ Kedua skrip ini dijalankan oleh `tests/check.sh` persis seperti tertulis di sini
 
 ## Memasang di halaman web
 
-Sebuah halaman bisa memainkan karakter tanpa Godot. Pemutarnya dua file yang diletakkan bersebelahan, `bonekit.js` dan `bonekit.wasm`, bersama 159 KB bila server mengompresinya. Ia menggerakkan dan menggambar karakter seperti Godot; pemeriksaan di setiap perubahan menahan keduanya pada gambar yang sama.
+Sebuah halaman bisa memainkan karakter tanpa Godot. Pemutarnya dua file yang diletakkan bersebelahan, `bonekit.js` dan `bonekit.wasm`, bersama 163 KB bila server mengompresinya. Ia menggerakkan dan menggambar karakter seperti Godot; pemeriksaan di setiap perubahan menahan keduanya pada gambar yang sama.
 
 1. Bangun pemutarnya sekali. Yang dibutuhkan hanya [Rust](https://rustup.rs) dengan target untuk browser. Kedua filenya ditulis ke `target/player/`:
 
@@ -1402,7 +1494,7 @@ File karakter berukuran besar, 0,8 sampai 4,5 MB untuk contoh-contohnya, tetapi 
 | `stage.cast` | Karakter-karakternya, dari belakang ke depan |
 | `stage.paused`, `stage.close()` | Menahan semuanya; mengakhirinya dan menurunkan semua karakter |
 
-**Karakter** menerima perintah yang sama seperti [di Godot](#mengendalikan-dari-skrip-game), dengan ejaan JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `react(event)`, `set(state, on)`, `lookAt(x, y)`, `lookAhead()`, `hitStop(seconds)`, `faceTowards(direction)`, dan `place(x, y)`. Yang bisa dibaca: `mascot`, `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips`, dan `size`, yang juga boleh diubah. `remove()` menurunkannya dari panggung.
+**Karakter** menerima perintah yang sama seperti [di Godot](#mengendalikan-dari-skrip-game), dengan ejaan JavaScript: `move(direction, run)`, `jump()`, `attack(again)`, `block(on)`, `stun(seconds)`, `hurt(x, y)`, `defeat()`, `revive()`, `play(clip)`, `react(event)`, `set(state, on)`, `setValue(name, number)`, `getValue(name)`, `lookAt(x, y)`, `lookAhead()`, `hitStop(seconds)`, `faceTowards(direction)`, dan `place(x, y)`. Yang bisa dibaca: `mascot`, `state`, `strike`, `canAct`, `facing`, `down`, `x`, `y`, `speed`, `onFloor`, `ownClips`, dan `size`, yang juga boleh diubah. `remove()` menurunkannya dari panggung.
 
 **Sinyal** menjadi event dengan nama yang sama: `hero.addEventListener('footstep', (e) => ...)`. `e.detail` berisi kaki, klip, atau apa yang kena, dan untuk `clip_mark` berisi `{ mark, clip }`.
 
@@ -1451,7 +1543,7 @@ Beri nama klip Anda seperti itu, atau sebut klipnya dengan atribut bernama sama:
 
 **Untuk orang yang tidak bisa melihatnya.** Di dalam tombol atau tautan, gambarnya disembunyikan dari pembaca layar, jadi tulis nama tombolnya sebagai teks atau `aria-label`. Bila berdiri sendiri, ia butuh `label="..."` yang menyebut siapa dia; `label=""` berarti ia hanya hiasan. Elemen yang berdiri sendiri tidak bisa dicapai dengan keyboard: taruh di dalam `<button>` bila klik padanya melakukan sesuatu yang penting.
 
-**Dari skrip.** `view.play('cheer')` memainkan klip dan menjawab apakah bisa. `view.react('hold')` memainkan yang dijawab filenya untuk itu. `view.set('listening', true)` mengaktifkan sebuah [keadaan](#keadaan-yang-bertahan). `view.lookAt(x, y)` dan `view.lookAhead()` memilih [ke mana ia memandang](#mengikuti-pointer). `view.character` adalah [karakternya](#memasang-di-halaman-web), atau `null` sampai ia ada; saat itu elemennya mengirim `load`, atau `error` dengan alasannya. Ia juga mengirim [`clip_completed`, `clip_cut`, dan `clip_mark`](#reaksi-di-dalam-file). `src` lain menggantikan yang pertama tanpa jeda kosong.
+**Dari skrip.** `view.play('cheer')` memainkan klip dan menjawab apakah bisa. `view.react('hold')` memainkan yang dijawab filenya untuk itu. `view.set('listening', true)` mengaktifkan sebuah [keadaan](#keadaan-yang-bertahan). `view.setValue('loaded', 0.4)` memberi sebuah [nilai](#mengikuti-sebuah-angka) angkanya. `view.lookAt(x, y)` dan `view.lookAhead()` memilih [ke mana ia memandang](#mengikuti-pointer). `view.character` adalah [karakternya](#memasang-di-halaman-web), atau `null` sampai ia ada; saat itu elemennya mengirim `load`, atau `error` dengan alasannya. Ia juga mengirim [`clip_completed`, `clip_cut`, dan `clip_mark`](#reaksi-di-dalam-file). `src` lain menggantikan yang pertama tanpa jeda kosong.
 
 **Ikon yang beraksi.** Pesawat kertas ini diam sampai ada yang datang, dan terbang pergi saat diklik. Ia [benda bergambar](#sakelar-penanda-muat-dan-ikon-bergambar), jadi ia punya kotak dan tidak punya tulang. Inilah seluruh `send/character.toml`:
 
@@ -1506,7 +1598,7 @@ Dan `send/drawing.svg`:
 - **Maskot yang dipakai sebagai tombol bernapas, melirik, dan berkedip.** Makhluk hidup boleh begitu. Untuk benda, tulis `kind = "ui"`.
 - **Yang selalu berputar**, seperti penanda muat, ditulis di `[idle]`, yang akhirnya harus bertemu awalnya. Katakan juga dengan kata-kata.
 
-**Kapan CSS lebih baik.** Tombol polos dibuat dengan CSS: tombol yang berganti warna, sedikit membesar, atau menggeser ikon. CSS tidak perlu memuat apa pun, sedangkan pemutarnya 159 KB dan setiap file menambah sedikit. `<bonekit-view>` pantas untuk yang bergambar dan hidup: karakter di dalam tombol, sakelar bergambar, penanda muat, ikon yang beraksi, maskot.
+**Kapan CSS lebih baik.** Tombol polos dibuat dengan CSS: tombol yang berganti warna, sedikit membesar, atau menggeser ikon. CSS tidak perlu memuat apa pun, sedangkan pemutarnya 163 KB dan setiap file menambah sedikit. `<bonekit-view>` pantas untuk yang bergambar dan hidup: karakter di dalam tombol, sakelar bergambar, penanda muat, ikon yang beraksi, maskot.
 
 Tombolnya bekerja sebagai tombol sebelum pemutarnya ada, saat filenya hilang, dan tanpa WebGL; yang tidak ada hanya gambarnya. Pemutar tidak pernah menahan tombol keyboard atau gulir, dan dari semua klik hanya yang datang sesudah [tekan lama yang dijawab filenya](#reaksi-di-dalam-file). Semua elemen di satu halaman berbagi satu konteks WebGL. Mereka tidak meminta satu frame pun selagi di luar layar, atau selagi tidak ada yang bergerak di dalamnya. Di Chrome pada Mac dengan M2 Pro, 40 ikon berukuran 40 x 40 yang semuanya bergerak berjalan pada 60 frame per detik dengan 0,5 ms JavaScript per frame; Firefox butuh 6 ms untuk hal yang sama.
 

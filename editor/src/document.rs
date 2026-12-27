@@ -795,7 +795,7 @@ mod tests {
         std::fs::create_dir_all(&folder).unwrap();
         let text = std::fs::read_to_string(mascot.join(FILES[0])).unwrap();
         let marks = "[clip.nod]\nmarks = [[0.34, \"low\"], [1.0, \"end\"]]\n";
-        let on = "\n[on]\nclick = [\"nod\", \"cheer\"]\nseen = { clip = \"wave\", again = true }\n\n[follow]\neyes = 0.9\nbody = { most = 3, delay = 0.7 }\n";
+        let on = "\n[on]\nclick = [\"nod\", \"cheer\"]\nseen = { clip = \"wave\", again = true }\n\n[follow]\neyes = 0.9\nbody = { most = 3, delay = 0.7 }\n\n[value.scroll]\nclip = \"cheer\"\nstill = 0.7\n";
         let text = text.replacen("[clip.nod]\n", marks, 1) + on;
         std::fs::write(folder.join(FILES[0]), &text).unwrap();
         std::fs::copy(mascot.join(FILES[1]), folder.join(FILES[1])).unwrap();
@@ -806,7 +806,7 @@ mod tests {
                 .unwrap()
                 .clips()
                 .iter()
-                .any(|clip| clip == "on" || clip == "follow")
+                .any(|clip| ["on", "follow", "value", "value.scroll"].contains(&&clip[..]))
         );
         // A clip that is made longer takes its marks along.
         let longer = crate::motion::stretch(&document.text, "clip.nod", 1.0, 2.0, &[]).unwrap();
@@ -826,6 +826,9 @@ mod tests {
         let follow = follow.moves.iter().map(|m| (&m.channel[..], m.most[0]));
         let follow: Vec<_> = follow.filter(|m| m.0 != "head.pos").collect();
         assert_eq!(follow, [("look", 0.9), ("head", 6.0), ("body", 3.0)]);
+        let value = &built.values[0];
+        let clip = &built.clips[value.clip].name;
+        assert_eq!((&clip[..], value.still), ("cheer", Some(0.7)));
         let nod = &built.clips[built.clip("nod").unwrap()];
         assert_eq!(nod.marks, [(0.68, "low".into()), (2.0, "end".into())]);
     }

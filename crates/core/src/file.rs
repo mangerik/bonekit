@@ -23,6 +23,9 @@ pub const REACTIONS: u32 = 4;
 /// Who does not know what follows a point would leave a face staring ahead that is made to look at somebody.
 pub const FOLLOW: u32 = 5;
 
+/// Who does not know values would show a progress bar as empty that is full.
+pub const VALUES: u32 = 6;
+
 /// Where numbers lie in the binary block: first byte and how many values.
 type Slice = [usize; 2];
 
@@ -69,8 +72,19 @@ struct Header<'b> {
     on: &'b [[String; 2]],
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     seen_again: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    values: Vec<Dial<'b>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     follow: Option<Follow<'b>>,
+}
+
+#[derive(Serialize)]
+struct Dial<'b> {
+    name: &'b str,
+    clip: &'b str,
+    ease: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    still: Option<f64>,
 }
 
 #[derive(Serialize)]
@@ -667,6 +681,16 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
             .collect(),
         on: &b.on,
         seen_again: b.seen_again,
+        values: b
+            .values
+            .iter()
+            .map(|v| Dial {
+                name: &v.name,
+                clip: &v.clip,
+                ease: v.ease,
+                still: v.still,
+            })
+            .collect(),
         follow: b.follow.as_ref().map(|f| Follow {
             from: from(f.from, origin),
             reach: f.reach,
@@ -686,6 +710,7 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
     json.resize(json.len().next_multiple_of(4), b' ');
     let mut out = MAGIC.to_vec();
     let version = match mascot {
+        _ if !b.values.is_empty() => VALUES,
         _ if b.follow.is_some() => FOLLOW,
         _ if !b.on.is_empty() || b.clips.iter().any(|(c, _)| !c.marks.is_empty()) => REACTIONS,
         _ if !b.states.is_empty() => STATES,

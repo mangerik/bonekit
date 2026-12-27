@@ -9,6 +9,7 @@ use crate::calm::{calm_clips, calm_state};
 use crate::clip::{Clip, Track, Two, lerp};
 use crate::file::{ClipHead, File, Mesh, Pair, Step, Value};
 use crate::gaze::Heed;
+use crate::value::Dial;
 
 pub const DEGREE: f64 = std::f64::consts::PI / 180.0;
 
@@ -107,6 +108,8 @@ pub struct Character {
     pub channels: Vec<Channel>,
     pub clips: Vec<Clip>,
     pub states: Vec<State>,
+    /// The numbers that pick the moment in a clip.
+    pub values: Vec<Dial>,
     /// The clips that answer each of `EVENTS`, in turn.
     pub(crate) on: [Vec<usize>; 4],
     /// How it follows a point. Without eyes and without `follow` in the file it cannot.
@@ -278,6 +281,16 @@ impl Character {
             let (event, clip) = event.zip(clip).ok_or_else(|| missing("clip", name))?;
             on[event].push(clip);
         }
+        let mut values = vec![];
+        for v in &head.values {
+            let clip = clips.iter().position(|c| c.name == v.clip);
+            values.push(Dial {
+                name: v.name.clone(),
+                clip: clip.ok_or_else(|| missing("clip", &v.clip))?,
+                ease: v.ease,
+                still: v.still,
+            });
+        }
         let heed = match &head.follow {
             Some(follow) => Some(Heed::read(follow, &channels)?),
             None => Heed::plain(head, &channels),
@@ -374,6 +387,7 @@ impl Character {
             channels,
             clips,
             states,
+            values,
             on,
             heed,
             legs,
@@ -403,6 +417,10 @@ impl Character {
 
     pub fn state(&self, name: &str) -> Option<usize> {
         self.states.iter().position(|s| s.clip.name == name)
+    }
+
+    pub fn dial(&self, name: &str) -> Option<usize> {
+        self.values.iter().position(|v| v.name == name)
     }
 
     pub fn bone(&self, name: &str) -> Option<usize> {

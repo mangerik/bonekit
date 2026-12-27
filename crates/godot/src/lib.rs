@@ -266,6 +266,11 @@ impl BonekitCore {
     }
 
     #[func]
+    fn set_value(&mut self, value: StringName, number: f64) -> bool {
+        self.actor.set_value(&value.to_string(), number)
+    }
+
+    #[func]
     fn look_to(&mut self, point: Vector2) {
         self.actor.look_at(Some(to_core(point)));
     }

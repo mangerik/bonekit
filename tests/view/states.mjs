@@ -25,3 +25,9 @@ make('again', ['box'], `[on]\nseen = { clip = ["one", "two"], again = true }\n\n
 // A square in the middle that goes up to 15 of its 60 units towards the pointer, and forgets one that rests for a second. The clip turns it.
 put('eye', '[character]\nkind = "ui"\nbox = [0, 0, 60, 60]\n\n[parts]\ndot = { at = [30, 30] }\n\n[follow]\n"dot.pos" = { most = 15, delay = 0.05 }\nreach = 120\nforget = 1\n\n[clip.click]\nlength = 0.3\ndot = [[0.0, 0], [0.15, 10], [0.3, 0]]\n',
 	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><g id="dot"><path d="M6 6 h48 v48 h-48 Z" fill="#000"/></g></svg>');
+
+// Three squares that go from left to right with a number: `fill` from a slider, `sun` from a script, `scroll` with the page.
+// The fourth one comes while the slider has the focus.
+const goes = (n, length) => `[clip.go_${n}]\nlength = ${length}\nmarks = [[${length / 2}, "half"]]\n"${n}.pos" = [[0, [0, 0], 1], [${length}, [80, 0]]]\n\n`;
+put('dial', `[character]\nkind = "ui"\nbox = [0, 0, 100, 80]\n\n[parts]\n${['fill', 'sun', 'scroll', 'ring'].map((n, i) => `${n} = { at = [10, ${20 * i + 10}] }\n`).join('')}\n${goes('fill', 1)}${goes('sun', 2)}${goes('scroll', 0.5)}[value.fill]\nclip = "go_fill"\n\n[value.sun]\nclip = "go_sun"\nease = 0\n\n[value.scroll]\nclip = "go_scroll"\n\n[state.focus]\n"ring.pos" = [80, 0]\n`,
+	`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80">${['fill', 'sun', 'scroll', 'ring'].map((n, i) => `<g id="${n}"><path d="M2 ${20 * i + 2} h16 v16 h-16 Z" fill="#000"/></g>`).join('')}</svg>`);

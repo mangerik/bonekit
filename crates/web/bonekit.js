@@ -503,6 +503,18 @@ export class Character extends EventTarget {
 		if (at >= 0 && this.#wasm.bk_set(this.#at, at, !!on)) this.#wake();
 		return at >= 0;
 	}
+	/** Gives a value of the file, such as `volume`, its number from 0 to 1. False if the file has none of this name. */
+	setValue(value, number) {
+		const at = this.#value(value);
+		if (at >= 0 && this.#wasm.bk_give(this.#at, at, number)) this.#wake();
+		return at >= 0;
+	}
+	/** The number that a value was given last. */
+	getValue(value) {
+		const at = this.#value(value);
+		return at < 0 ? 0 : this.#wasm.bk_number(this.#at, at);
+	}
+	#value(name) { return this.kind.values.findIndex((v) => v.name === name); }
 	/** Its eyes and its head, and whatever `[follow]` of its file names, go after a point of the world until `lookAhead()`. False if nothing of it can follow. */
 	lookAt(x, y) {
 		const yes = !!this.#wasm.bk_look(this.#at, x, y);
@@ -757,7 +769,9 @@ const NEWS = ['clip_mark', 'clip_completed', 'clip_cut'];
 // A long press: so many milliseconds, without moving more than so many pixels.
 const LONG = 500;
 const STILL = 10;
-const TOLD = ['disabled', 'aria-disabled', 'checked', 'aria-checked', 'aria-pressed', 'aria-busy'];
+const TOLD = ['disabled', 'aria-disabled', 'checked', 'aria-checked', 'aria-pressed', 'aria-busy', 'value', 'min', 'max'];
+// The value that the way of the drawing through the window gives.
+const SCROLL = 'scroll';
 const GROUND = flatFloor({ floor: 0 });
 const LOOK = `:host { display: inline-block; position: relative; vertical-align: middle; contain: layout; }
 :host([hidden]) { display: none; }
@@ -780,11 +794,15 @@ i + i + i { left: 0; top: 100px; }`;
  * A file with `[follow]` looks at the mouse or the pen wherever it is on the page, and at a finger while it touches.
  * `follow="off"` leaves that to `lookAt()`. New as well.
  *
+ * `for="volume"` names a real `<input type="range">` or `<progress>` of the page, whose number the first `[value.name]` of the file
+ * follows. Without one the attribute `value="0.4"` or `setValue()` gives it. A `[value.scroll]` goes with the scrolling by itself.
+ * New as well.
+ *
  * It only listens. The button stays a button of the page, with or without a picture in it. Only the click right after a long
  * press that the file has answered does not reach the page.
  */
 class View extends (globalThis.HTMLElement ?? Object) {
-	static observedAttributes = ['src', 'label', 'follow'];
+	static observedAttributes = ['src', 'label', 'follow', 'value', 'for'];
 
 	// One graphics card for all of them, because a browser gives a page only about 16. Each picture is painted on a canvas
 	// that nobody sees, and copied into the canvas of its element.
@@ -793,11 +811,16 @@ class View extends (globalThis.HTMLElement ?? Object) {
 	// Those that follow the pointer, where it is in the window, when it moved last, and what waits until one has seen enough of it.
 	static #heeding = new Set(); static #pointer = null; static #moved = 0; static #bored = 0; static #ends;
 
+	// Those that go with the scrolling, and what listens to it.
+	static #rolling = new Set(); static #wheel;
+
 	#canvas; #paper; #style; #who = null; #src; #asked; #box; #fitted; #ears;
 	// What it answers for, whether that is out of use, and whether a mouse is over it and something holds it down.
 	#real; #off = true; #over = false; #down = false;
 	// The states that the page has set, also before the file is there.
 	#wishes = new Set();
+	// The numbers that the page has given, null for the first value of the file, what its slider said last, and the box that it scrolls in.
+	#numbers = new Map(); #slid; #scroller;
 	// Whether it was answered that this came into view, and the file that did so once.
 	#met = false; #greeted;
 	// Something moves, or has to be painted anew.
@@ -837,6 +860,27 @@ class View extends (globalThis.HTMLElement ?? Object) {
 	}
 
 	/**
+	 * Gives a value of the file its number from 0 to 1. It may come before the file is there. After `setValue('scroll', 0.5)` the
+	 * scrolling counts no more. False if there is none of this name yet.
+	 */
+	setValue(value, number) {
+		if (Number.isNaN(+number)) return !!this.#who?.setValue(value, NaN);
+		// The one that was given last counts.
+		this.#numbers.delete(value);
+		this.#numbers.set(value, +number);
+		this.#heed();
+		return this.#give();
+	}
+	/** The number that a value was given last. */
+	getValue(value) { return this.#who?.getValue(value) ?? this.#numbers.get(value) ?? 0; }
+
+	#give() {
+		let known = false;
+		for (const [value, number] of this.#numbers) known = !!this.#who?.setValue(value ?? this.#who.kind.values.find((v) => v.name !== SCROLL)?.name, number);
+		return known;
+	}
+
+	/**
 	 * Looks at a point of the window, such as `clientX` and `clientY` of an event, and no more at the pointer, until
 	 * `lookAhead()`. It may come before the file is there.
 	 */
@@ -845,17 +889,24 @@ class View extends (globalThis.HTMLElement ?? Object) {
 	lookAhead() { this.#point = null; this.#wake(); }
 
 	connectedCallback() {
-		// The label of a checkbox is as good as the checkbox, which often cannot be seen.
-		const near = this.closest(`${HOSTS}, label`);
-		const host = (near?.localName === 'label' && !['checkbox', 'radio'].includes(near.control?.type) ? this.closest(HOSTS) : near) ?? this;
-		if (host === this && !this.hasAttribute('label') && !this.hasAttribute('aria-label') && !this.closest('[aria-hidden="true"]')) console.warn('<bonekit-view> outside a button or link needs a label="..." for people who cannot see it, or label="" if it only decorates.', this);
-		this.#listen(host);
+		this.#join();
 		View.#all.add(this);
 		View.#follow(this.getRootNode());
 		this.#feel();
 		if (this.#who) this.#watch();
 		this.#heed();
 		if (!this.#who || this.#src !== this.getAttribute('src')) this.#load();
+	}
+
+	// Finds what it answers for: what `for` names, or the button around it.
+	#join() {
+		this.#ears?.abort();
+		// The label of a checkbox is as good as the checkbox, which often cannot be seen.
+		const near = this.closest(`${HOSTS}, label`);
+		const far = this.hasAttribute('for') && this.getRootNode().getElementById?.(this.getAttribute('for'));
+		const host = far || ((near?.localName === 'label' && !['checkbox', 'radio'].includes(near.control?.type) ? this.closest(HOSTS) : near) ?? this);
+		if (host === this && !this.hasAttribute('label') && !this.hasAttribute('aria-label') && !this.closest('[aria-hidden="true"]')) console.warn('<bonekit-view> outside a button or link needs a label="..." for people who cannot see it, or label="" if it only decorates.', this);
+		this.#listen(host);
 	}
 
 	disconnectedCallback() {
@@ -881,6 +932,10 @@ class View extends (globalThis.HTMLElement ?? Object) {
 			if (this.#ears && old !== now) this.#load();
 		} else if (name === 'follow') {
 			this.#wake();
+		} else if (name === 'value') {
+			if (now !== null) this.setValue(null, now);
+		} else if (name === 'for') {
+			if (this.#ears) { this.#join(); this.#feel(); }
 		} else if (now) {
 			this.setAttribute('role', 'img');
 			this.setAttribute('aria-label', now);
@@ -953,7 +1008,7 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		onReal('keydown', (e) => down(this.#down || e.key === ' ' && e.target === real && !real.matches('a, [contenteditable]')));
 		onReal('keyup', (e) => { if (e.key === ' ') down(false); });
 		onReal('blur', () => down(false));
-		onReal('focus', () => this.#feel());
+		for (const name of ['focus', 'input']) onReal(name, () => this.#feel());
 	}
 
 	// Asks the button what is true now, and tells the character.
@@ -965,6 +1020,9 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		else if (this.#off) this.#over = real.matches(':hover') && matchMedia('(hover: hover)').matches;
 		if (this.#off !== off) this.#wake();
 		this.#off = off;
+		// A slider or a progress bar says how far it is.
+		const slid = real?.type === 'range' ? (real.value - real.min) / ((real.max || 100) - real.min) : real?.position;
+		if (slid >= 0 && slid !== this.#slid) this.setValue(null, this.#slid = slid);
 		if (!this.#who?.kind.states.length) return;
 		const now = {
 			hover: this.#over, press: this.#down, disabled: off, on: real.matches(ON),
@@ -989,10 +1047,14 @@ class View extends (globalThis.HTMLElement ?? Object) {
 			this.#leave();
 			[this.#who, this.#src] = [who, src];
 			this.#measure(kind);
+			// What `for` names may have come after it.
+			if (this.#real === this && this.hasAttribute('for')) this.#join();
 			this.#heed();
-			if (kind.states.length) {
+			if (kind.states.length || kind.values.length) {
 				// What is on by now is there from the first picture on, which lies between two ticks.
 				this.#feel();
+				this.#give();
+				if (View.#rolling.has(this)) this.#roll();
 				who.calm(View.#calm.matches);
 				for (let i = 0; i < 2; i++) who.tick(GROUND);
 			}
@@ -1029,6 +1091,38 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		const heeds = this.isConnected && this.#who?.kind.forget > 0;
 		View.#heeding[heeds ? 'add' : 'delete'](this);
 		View.#hear();
+		const rolls = this.isConnected && !this.#numbers.has(SCROLL) && this.#who?.kind.values.some((v) => v.name === SCROLL);
+		View.#rolling[rolls ? 'add' : 'delete'](this);
+		View.#spin();
+	}
+
+	// The nearest box around it that scrolls up and down, or the page.
+	#seek(page) {
+		const scrolls = (at) => /auto|scroll/.test(getComputedStyle(at).overflowY);
+		for (let at = this; (at = at.assignedSlot ?? at.parentNode ?? at.host);) {
+			// What the body says about it counts for the page, unless the page says something itself.
+			if (at === page || at.nodeType !== 1 || at === document.body && !scrolls(page)) continue;
+			if (at.scrollHeight > at.clientHeight && scrolls(at)) {
+				// The window does not hear what scrolls inside a component.
+				if (at.getRootNode() !== document) at.addEventListener('scroll', () => this.#wake(), { signal: this.#ears.signal, passive: true });
+				return at;
+			}
+		}
+		return page;
+	}
+
+	// How far it is on its way through the window: 0 when its upper edge comes in at the bottom, 1 when its lower edge leaves at
+	// the top. Where the page cannot scroll that far, at its beginning and at its end, the way is shorter.
+	#roll() {
+		const page = document.scrollingElement ?? document.documentElement;
+		const box = this.#scroller ??= this.#seek(page);
+		const { top, height } = this.getBoundingClientRect();
+		const { clientHeight: high, scrollTop, scrollHeight } = box;
+		const way = high - top + (box === page ? 0 : box.getBoundingClientRect().top + box.clientTop);
+		const whole = high + height;
+		const [from, to] = [Math.max(0, way - scrollTop), Math.min(whole, way - scrollTop + scrollHeight - high)];
+		// On a page that hardly scrolls, all of it would rush by.
+		this.#who.setValue(SCROLL, to - from < 0.9 * height ? way / whole : (way - from) / (to - from));
 	}
 
 	// Tells the character where to look, before a tick. Reads where the element is by now, so scrolling and any change of its size count.
@@ -1071,13 +1165,14 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		kind.stands ??= kind.fits ?? kind.reach(kind.clips.findIndex((c) => c.name === 'idle'), 1);
 		const size = [0, 1].map((i) => kind.stands[i + 2] - kind.stands[i]);
 		const most = (n, m, side) => (side < 2 ? Math.min : Math.max)(n, m);
-		// All states can be on at once, a clip over them, and all of it can lean towards the pointer.
-		const more = [...kind.states, ...(kind.forget ? ['follow'] : [])];
-		kind.room ??= more.reduce((room, _, i) => {
-			const reach = kind.reach(kind.clips.length + i, 12);
+		// All values and states count at once, a clip over them, and all of it can lean towards the pointer.
+		const valued = kind.values.map((v) => v.clip);
+		const more = [...kind.states, ...(kind.forget ? ['follow'] : [])].map((_, i) => kind.clips.length + i);
+		kind.room ??= [...valued, ...more].reduce((room, i) => {
+			const reach = kind.reach(i, 12);
 			return room.map((n, side) => n + most(0, reach[side] - kind.stands[side], side));
 		}, kind.clips.reduce((room, clip, i) => {
-			if (clip.name !== 'idle' && (!clip.once || COMMON.includes(clip.name))) return room;
+			if (valued.includes(i) || clip.name !== 'idle' && (!clip.once || COMMON.includes(clip.name))) return room;
 			return kind.reach(i, 12).map((n, side) => most(n, room[side], side));
 		}, kind.stands)).map((n, side) => {
 			// A little more for what swings, but no canvas of any size for something that is thrown far away.
@@ -1197,6 +1292,25 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		on(['scroll', 'resize'], () => { if (View.#pointer) View.#stir(); });
 	}
 
+	// Wakes those that scroll while they can be seen. Where they are is read before the next picture, not here.
+	static #spin() {
+		if (!View.#rolling.size === !View.#wheel) return;
+		if (View.#wheel) { View.#wheel.abort(); View.#wheel = null; return; }
+		const { signal } = View.#wheel = new AbortController();
+		const move = (e) => {
+			if (View.#calm.matches) return;
+			for (const view of View.#rolling) {
+				if (e?.type !== 'scroll') view.#scroller = null;
+				view.#wake();
+			}
+		};
+		for (const name of ['scroll', 'resize']) window.addEventListener(name, move, { signal, passive: true, capture: true });
+		// What loads late moves everything below it.
+		const grown = new ResizeObserver(() => move());
+		for (const all of [document.documentElement, document.body]) grown.observe(all);
+		signal.addEventListener('abort', () => grown.disconnect());
+	}
+
 	static #stir() {
 		if (View.#calm.matches) return;
 		for (const view of View.#heeding) if (!view.#off && view.getAttribute('follow') !== 'off') view.#wake();
@@ -1221,14 +1335,17 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		View.#calm.addEventListener('change', View.#rouse);
 		View.#dense();
 		View.#sizes = new ResizeObserver((all) => {
-			for (const { target, contentRect } of all) target.#box = contentRect;
+			for (const { target, contentRect } of all) {
+				target.#box = contentRect;
+				if (View.#rolling.has(target)) target.#wake();
+			}
 			View.#show(all.map((one) => one.target), 1);
 		});
 		View.#sight = new IntersectionObserver((all) => {
 			for (const one of all) {
 				const { target, isIntersecting } = one;
 				// What changed while it was out of view, such as the density of the screen, is not known.
-				if (isIntersecting && !View.#seen.has(target)) target.#wake();
+				if (isIntersecting && !View.#seen.has(target)) { target.#scroller = null; target.#wake(); }
 				View.#seen[isIntersecting ? 'add' : 'delete'](target);
 				target.#greet(one);
 			}
@@ -1266,6 +1383,7 @@ class View extends (globalThis.HTMLElement ?? Object) {
 			if (!view.#who) continue;
 			view.#who.calm(View.#calm.matches);
 			view.#aim(performance.now());
+			if (View.#rolling.has(view)) view.#roll();
 			for (let i = 0; i < ticks; i++) view.#who?.tick(GROUND);
 		}
 		// A signal may have taken one off the page meanwhile.

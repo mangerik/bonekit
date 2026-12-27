@@ -85,7 +85,11 @@ const NOT_IN_UI: [&str; 2] = ["legs", "facing_left"];
 const FADE: f64 = 0.15;
 /// The states that <bonekit-view> switches by itself.
 pub const BY_ITSELF: [&str; 6] = ["hover", "focus", "press", "on", "busy", "disabled"];
-/// What else people call them.
+/// The value that <bonekit-view> takes from the way of the drawing through the window.
+const SCROLL: &str = "scroll";
+/// Seconds that a value whose number jumps is behind when its file does not say it.
+const EASE: f64 = 0.15;
+/// What else people call the states.
 const CALLED: [(&str, &str); 14] = [
     ("hovered", "hover"),
     ("over", "hover"),
@@ -488,6 +492,8 @@ pub struct Built {
     pub on: Vec<[String; 2]>,
     /// Coming into view is answered each time, and not once.
     pub seen_again: bool,
+    /// The numbers that pick the moment in a clip, in the order of the file.
+    pub values: Vec<Value>,
     pub follow: Option<Follow>,
     pub lower: Vec<String>,
     pub sides: Sides,
@@ -498,6 +504,16 @@ pub struct Built {
     pub parts: Vec<PartOnBones>,
     /// Where the character file begins to speak of a clip.
     pub clip_lines: Vec<(String, usize)>,
+}
+
+/// A number from 0 to 1 that picks the moment in a clip.
+pub struct Value {
+    pub name: String,
+    pub clip: String,
+    /// Seconds that a number which jumps is behind.
+    pub ease: f64,
+    /// Where it stays with reduced motion.
+    pub still: Option<f64>,
 }
 
 /// What goes after a point.
@@ -537,10 +553,11 @@ fn sections<'a>(table: &DeTable<'a>, source: Source<'a>, log: &mut Log) -> Secti
             log.add(entry.at, text);
             continue;
         };
-        // [clip.wave] and [state.hover] are tables in a table.
+        // [clip.wave], [state.hover] and [value.scroll] are tables in a table.
         let what = match &name[..] {
             "clip" => Some("own clips"),
             "state" => Some("states"),
+            "value" => Some("values"),
             _ => None,
         };
         if let Some(what) = what {
@@ -784,6 +801,16 @@ fn check_section_names(data: &Sections, made: Made, source: Source, log: &mut Lo
                 log.add(at, text);
             } else if !is_word(own) {
                 let text = format!("[{name}]: \"{own}\" cannot be the name of a state");
+                log.add(at, text);
+            }
+        } else if let Some(own) = name.strip_prefix("value.") {
+            if made == Made::Game {
+                let text = format!(
+                    "[{name}]: a {word} has no values yet. They are for kind = \"mascot\" and kind = \"ui\""
+                );
+                log.add(at, text);
+            } else if !is_word(own) {
+                let text = format!("[{name}]: \"{own}\" cannot be the name of a value");
                 log.add(at, text);
             }
         } else if let Some(own) = name.strip_prefix("clip.") {
@@ -1488,6 +1515,7 @@ fn assemble<'a>(
 
     let marks = take_marks(&mut merged, &channels, &chain_bones, made, log);
     let (on, seen_again) = reactions(data, log);
+    let values = values(data, source, log);
     let follow = follow(data, &c, &mut channels, source, log);
 
     let mut built_in = vec![];
@@ -1599,6 +1627,9 @@ fn assemble<'a>(
     let mut hints = hints(&c, data, &skins, source);
     hints.extend(never_hits(data, made));
     hints.extend(never_seen(&states, data, source));
+    hints.extend(blind_values(
+        &values, &clips, &states, &channels, data, source,
+    ));
     let on_bones = |(name, p): &(String, PartData)| PartOnBones {
         name: name.clone(),
         art: p.art.as_ref().unwrap_or(name).clone(),
@@ -1652,6 +1683,7 @@ fn assemble<'a>(
         states,
         on,
         seen_again,
+        values,
         follow,
         lower: c.body.lower,
         sides: c.sides,
@@ -2167,12 +2199,7 @@ fn never_seen(states: &[(clips::Clip, f64)], data: &Sections, source: Source) ->
     for (state, _) in states {
         let name = &state.name[..];
         let section = format!("state.{name}");
-        let mut at = said(data, &section, source);
-        if at.line().is_none() {
-            // Nothing stands in it, so only its heading can be found.
-            let found = source.text.find(&format!("[{section}]"));
-            at = found.map_or(at, |byte| source.at(byte));
-        }
+        let at = heading(&section, data, source);
         if state.tracks.is_empty() {
             let text = format!(
                 "[{section}]: nothing is in it, so nothing is seen of it. Say what it holds, for example \"head.pos\" = [0, -4]"
@@ -2321,6 +2348,155 @@ fn reactions(data: &Sections, log: &mut Log) -> (Vec<[String; 2]>, bool) {
         }
     }
     (out, again)
+}
+
+/// What each [value.name] says.
+fn values(data: &Sections, source: Source, log: &mut Log) -> Vec<Value> {
+    let mut out = vec![];
+    for (section, entries) in data {
+        let Some(name) = section.strip_prefix("value.") else {
+            continue;
+        };
+        let mut value = Value {
+            name: name.into(),
+            clip: String::new(),
+            ease: EASE,
+            // In the middle of its way through the window, where whoever reads the page sees it best.
+            still: (name == SCROLL).then_some(0.5),
+        };
+        for (setting, entry) in entries {
+            let number = read::<f64>(entry);
+            match &setting[..] {
+                "clip" => match read::<String>(entry) {
+                    Some(clip) => {
+                        if let Some(why) = no_way(&clip, data) {
+                            log.add(entry.at, format!("[{section}] clip: {why}"));
+                        }
+                        value.clip = clip;
+                    }
+                    None => log.add(
+                        entry.at,
+                        format!("[{section}] clip must be the name of a clip, for example clip = \"fill\""),
+                    ),
+                },
+                "ease" => match number.filter(|n| (0.0..=3.0).contains(n)) {
+                    Some(n) => value.ease = n,
+                    None => log.add(
+                        entry.at,
+                        format!("[{section}] ease must be from 0 to 3 seconds"),
+                    ),
+                },
+                "still" => match number.filter(|n| (0.0..=1.0).contains(n)) {
+                    Some(n) => value.still = Some(n),
+                    None => log.add(
+                        entry.at,
+                        format!("[{section}] still must be from 0 to 1: the number that it stays at with reduced motion"),
+                    ),
+                },
+                _ => log.add(
+                    entry.at,
+                    format!("[{section}]: unknown setting \"{setting}\", it has clip, ease and still"),
+                ),
+            }
+        }
+        if find(entries, "clip").is_none() {
+            log.add(
+                heading(section, data, source),
+                format!("[{section}]: it needs the clip that it moves through, for example clip = \"fill\""),
+            );
+        }
+        out.push(value);
+    }
+    out
+}
+
+/// Why a value cannot move through what has this name.
+fn no_way(clip: &str, data: &Sections) -> Option<String> {
+    let has = |section: &str| find(data, section).is_some();
+    if has(&format!("clip.{clip}")) {
+        return None;
+    }
+    let name = clip.split_once('.').map_or(clip, |(_, name)| name);
+    if clip == "idle" || has(&format!("state.{name}")) {
+        let what = if clip == "idle" {
+            "idle"
+        } else {
+            &format!("state.{name}")
+        };
+        return Some(format!(
+            "[{what}] goes on by itself and has no way from 0 to 1. A value needs a clip of its own, [clip.name]"
+        ));
+    }
+    let own = data.iter().filter_map(|(n, _)| n.strip_prefix("clip."));
+    Some(format!("there is no [clip.{name}]{}", nearest(name, own)))
+}
+
+/// Where a section begins, also when nothing stands in it.
+fn heading<'a>(section: &str, data: &Sections<'a>, source: Source<'a>) -> At<'a> {
+    let at = said(data, section, source);
+    if at.line().is_some() {
+        return at;
+    }
+    let found = source.text.find(&format!("[{section}]"));
+    found.map_or(at, |byte| source.at(byte))
+}
+
+/// Values of which something is not seen: the same at both ends, or covered by a state or by a later value.
+fn blind_values(
+    values: &[Value],
+    clips: &[(clips::Clip, Option<Action>)],
+    states: &[(clips::Clip, f64)],
+    channels: &[Channel],
+    data: &Sections,
+    source: Source,
+) -> Vec<Problem> {
+    let mut log = Log::default();
+    let tracks = |value: &Value| {
+        let clip = clips.iter().find(|(c, _)| c.name == value.clip);
+        clip.map_or(&[][..], |(c, _)| &c.tracks)
+    };
+    for (i, value) in values.iter().enumerate() {
+        let (name, mine) = (&value.name, tracks(value));
+        let at = said(data, &format!("value.{name}"), source);
+        let ends =
+            |t: &clips::Track| t.keys.first().map(|k| k.value) == t.keys.last().map(|k| k.value);
+        if mine.iter().all(ends) {
+            let text = format!(
+                "[value.{name}]: [clip.{}] ends as it begins, so 0 and 1 look the same",
+                value.clip
+            );
+            log.hint(at, "same-ends", &[], text);
+        }
+        let later = values[i + 1..]
+            .iter()
+            .map(|v| (format!("[value.{}]", v.name), tracks(v), "covers it"));
+        let over = states.iter().map(|(s, _)| {
+            (
+                format!("[state.{}]", s.name),
+                &s.tracks[..],
+                "covers it for as long as it is on",
+            )
+        });
+        for (other, theirs, how) in later.chain(over) {
+            let shared = mine
+                .iter()
+                .find(|t| theirs.iter().any(|o| o.channel == t.channel));
+            if let Some(track) = shared {
+                let text = format!(
+                    "[value.{name}] and {other} both move \"{}\": {other} {how}, and the number is not seen there. Let each move something of its own",
+                    channels[track.channel].name
+                );
+                log.hint(at, "covered-value", &[], text);
+            }
+        }
+        if name != SCROLL && (name.contains(SCROLL) || !nearest(name, [SCROLL]).is_empty()) {
+            let text = format!(
+                "[value.{name}]: the page gives its scrolling only to [value.{SCROLL}]. If this name is meant, a script says setValue(\"{name}\", 0.5)"
+            );
+            log.hint(at, "unknown-value", &[], text);
+        }
+    }
+    log.0
 }
 
 /// What [follow] says, over what follows by itself: the eyes, and with a face the head and the trunk.

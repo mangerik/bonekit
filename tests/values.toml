@@ -1,0 +1,38 @@
+
+# Values for the mascot of the template, behind tests/states.toml. tests/runtime.sh and `cargo test` put them together, because no example
+# character has them all.
+
+# Marks at its beginning, on the way and at its end. It moves what hover, busy and idle move as well, and hides a part at its end.
+[clip.swell]
+length = 2
+marks = [[0, "low"], [0.5, "quarter"], [1.2, "over"], [2, "high"]]
+arm_l1 = [[0, 16], [1, 90, -1.8], [2, 170, 0.5]]
+"body.scale" = [[0, [1, 1]], [2, [0.9, 1.12], -1.8]]
+head = [[0, -8], [2, 8]]
+"scarf.show" = [[0, 1], [1.5, 0]]
+mouth = [[0, 0], [2, 1]]
+
+# Eased as a value is without a word about it.
+[value.tide]
+clip = "swell"
+
+[clip.shine]
+length = 0.7
+head = { base = 2, sin = [[9, 2]] }
+brow = [[0, 0], [0.7, 1]]
+
+# At once, and over the one before, whose head it takes.
+[value.sun]
+clip = "shine"
+ease = 0
+
+# Takes the eyes from what follows a point, and rests in the middle with reduced motion.
+[clip.glance]
+length = 1
+marks = [[0.7, "far"]]
+look = [[0, [-1, 0]], [1, [1, 0.4], -1.8]]
+"head.pos" = [[0, [0, 0]], [1, [20, -10]]]
+
+[value.scroll]
+clip = "glance"
+ease = 0.4

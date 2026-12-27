@@ -137,6 +137,8 @@ func _mascot_scenes(c: VectorCharacter, own: Array, long: Callable) -> Array:
 		{name = "hit stop", ticks = last + 60, orders = [[5, "play", first], [20, "hit_stop", 0.3]]},
 		{name = "reduced motion", ticks = 2 * last + 60, orders = [[1, "calm", 1], [20, "play", first], [last + 30, "play", first], [last + 50, "calm", 0]]},
 	]
+	if c.values:
+		return _value_scenes(first, last)
 	if c.states:
 		list.append_array(_state_scenes(first, last))
 	if c.reactions:
@@ -164,6 +166,29 @@ func _state_scenes(clip: String, long: int) -> Array:
 		{name = "states to the left", ticks = 160, orders = [[5, "face", -1.0], [20, "set", "hover", 1], [30, "set", "on", 1], [90, "face", 1.0]]},
 		{name = "states with reduced motion", ticks = 260, orders = [[1, "calm", 1], [20, "set", "busy", 1], [50, "set", "on", 1], [90, "set", "busy", 0], [120, "calm", 0], [130, "set", "busy", 1],
 			[160, "set", "on", 0], [165, "calm", 1], [200, "play", clip]]},
+	]
+
+
+## The values of tests/values.toml: tide is eased, sun follows at once and lies over it, scroll rests with reduced motion.
+func _value_scenes(clip: String, long: int) -> Array:
+	var drag := func(from: int, steps: int, a: float, b: float) -> Array: return range(steps + 1).map(func(i): return [from + i, "value", "tide", snappedf(lerpf(a, b, float(i) / steps), 0.001)])
+	return [
+		{name = "value up and down", ticks = 260, every = 7, orders = [[5, "value", "tide", 0.3], [60, "value", "tide", 0.9], [130, "value", "tide", 0.4], [200, "value", "tide", 0.0]]},
+		{name = "value jumps", ticks = 160, every = 3, orders = [[5, "value", "tide", 1.0], [60, "value", "tide", 0.0], [70, "value", "tide", 1.0]]},
+		{name = "value in the first tick", ticks = 60, every = 7, orders = [[1, "value", "tide", 0.7], [1, "value", "sun", 1.0]]},
+		{name = "value at its ends and past them", ticks = 260, every = 7, orders = [[5, "value", "tide", 1.0], [60, "value", "tide", 7.5], [100, "value", "tide", -3.0], [160, "value", "tide", INF], [210, "value", "tide", -INF]]},
+		{name = "value that is no number", ticks = 100, every = 7, orders = [[5, "value", "tide", 0.6], [40, "value", "tide", NAN], [70, "value", "nothing", 0.5]]},
+		{name = "value under a finger", ticks = 260, every = 3, orders = drag.call(5, 60, 0.0, 1.0) + drag.call(80, 12, 1.0, 0.1) + [[100, "value", "tide", 0.8], [150, "value", "tide", 0.81], [153, "value", "tide", 0.84], [157, "value", "tide", 0.9], [200, "value", "tide", 0.2]]},
+		{name = "value without ease", ticks = 120, every = 3, orders = [[5, "value", "sun", 0.5], [30, "value", "sun", 1.0], [60, "value", "sun", 0.1]]},
+		{name = "values one over the other", ticks = 160, every = 7, orders = [[5, "value", "tide", 0.8], [30, "value", "sun", 0.7], [60, "value", "scroll", 0.9], [110, "value", "sun", 0.0]]},
+		{name = "value under states and clips", ticks = long + 200, every = 11, orders = [[5, "value", "tide", 0.7], [40, "set", "hover", 1], [70, "set", "busy", 1], [100, "play", clip], [110, "value", "tide", 0.2],
+			[long + 120, "set", "hover", 0], [long + 130, "set", "busy", 0], [long + 150, "play", "swell"]]},
+		{name = "value under a clip that is its own", ticks = 160, every = 7, orders = [[5, "value", "tide", 0.5], [40, "play", "swell"]]},
+		{name = "value and follow", ticks = 200, every = 11, orders = [[5, "look", 900.0, -300.0], [40, "value", "scroll", 0.8], [100, "value", "tide", 1.0], [140, "look", "off"]]},
+		{name = "value in a hit stop", ticks = 120, every = 5, orders = [[5, "value", "tide", 0.8], [10, "hit_stop", 0.2], [14, "value", "tide", 0.3], [60, "hit_stop", 0.2], [61, "value", "tide", 0.9]]},
+		{name = "value to the left", ticks = 120, every = 11, orders = [[5, "face", -1.0], [20, "value", "tide", 0.8], [60, "face", 1.0]]},
+		{name = "values with reduced motion", ticks = 260, every = 7, orders = [[1, "calm", 1], [10, "value", "tide", 0.8], [30, "value", "scroll", 0.9], [60, "calm", 0], [120, "value", "tide", 0.1], [125, "calm", 1], [160, "value", "scroll", 0.1], [200, "calm", 0]]},
+		{name = "answers to marks of a value", ticks = 120, orders = [[5, "value", "tide", 1.0], [60, "value", "tide", 0.0]], answers = {"clip_mark" = ["value", "tide", 0.2]}},
 	]
 
 
@@ -331,6 +356,7 @@ func _order(kind: String, order: Array) -> void:
 		"face": who.face_towards(order[1])
 		"react": result = who.react(order[1])
 		"set": result = who.set_state(order[1], order[2] == 1)
+		"value": result = who.set_value(order[1], order[2])
 		"look":
 			if order.size() > 2:
 				result = who.look_to(Vector2(order[1], order[2]))

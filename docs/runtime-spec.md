@@ -50,6 +50,7 @@ A game may give any order between two ticks, and also while it is told of a sign
 | `place x y` | The world put the character elsewhere | |
 | `set name`, `set name off` | Switches a [lasting state](#lasting-states) of the file on or off | No if the file has none of this name |
 | `look x y`, `look off` | [Follows a point](#following-a-point) of the world, looks ahead again | No if nothing of it can follow |
+| `value name x` | Gives a [value](#values) of the file its number, from 0 to 1 | No if the file has none of this name |
 | `react event` | Plays what the file answers to `click`, `double_click`, `hold` or `seen`, see [reactions](#reactions) | No if it answers nothing |
 
 An order for a clip that the file does not have does nothing and answers no. Old files have no `block` and no `stun`.
@@ -62,7 +63,7 @@ The runtime does not know walls and floors. In each tick it says how fast the ch
 
 A file whose `kind` is `mascot` holds a character that stands somewhere and plays clips. Its format version is 2, and it has no numbers for walking and jumping, no basic movement but `idle`, and only one-shots of its own. This page holds for it, with these differences:
 
-- The orders `move`, `jump`, `attack`, `block`, `stun`, `hurt`, `defeat` and `revive` do nothing, and those that answer say no. `play`, `face`, `look`, `hit_stop`, `place`, `size` and `reduced_motion` work as for everybody, and `set` and `react` only here.
+- The orders `move`, `jump`, `attack`, `block`, `stun`, `hurt`, `defeat` and `revive` do nothing, and those that answer say no. `play`, `face`, `look`, `hit_stop`, `place`, `size` and `reduced_motion` work as for everybody, and `set`, `value` and `react` only here.
 - It asks the world nothing. It counts as standing from the first tick on, at the place where the game put it, also in the air. `Moving` and `Steps` do not happen, and its shadow lies at its feet.
 - It can always act. Its state is `idle` or the name of the clip that runs, and its only signals are those of own clips: `clip_mark`, `clip_completed`, `clip_cut` and `clip_finished`.
 
@@ -70,7 +71,7 @@ Where the game moves it, its chains and feet follow as they do when a character 
 
 A drawn thing for a page, `kind = "ui"` in `character.toml`, is a mascot in its file. It has a `box` besides, which a page fits to its element, and it has no shadow to draw. New, and may still change.
 
-**It rests** when no tick changes what is seen until an order comes: no clip runs and no effect shows, no signal waits, no hit stop holds, it faces where it should, `reduced_motion` was not switched in the last tick, every track of the `idle` that it plays has one value only, no [lasting state](#lasting-states) moves, everything that [follows a point](#following-a-point) has arrived, and its chains and feet have come to a stop. A player may stop its ticks and its painting then. `<bonekit-view>` does so after two ticks of rest, and goes on with the next order.
+**It rests** when no tick changes what is seen until an order comes: no clip runs and no effect shows, no signal waits, no hit stop holds, it faces where it should, `reduced_motion` was not switched in the last tick, every track of the `idle` that it plays has one value only, no [lasting state](#lasting-states) moves, every [value](#values) has arrived, everything that [follows a point](#following-a-point) has arrived, and its chains and feet have come to a stop. A player may stop its ticks and its painting then. `<bonekit-view>` does so after two ticks of rest, and goes on with the next order.
 
 ## A tick
 
@@ -82,7 +83,7 @@ In this order:
 4. The time of a stun goes down. At 0 or less: `stun_finished`.
 5. The [speed it wants](#moving).
 6. The answer of the world.
-7. [Steps](#steps), facing, [one-shots](#one-shots), blocks and stuns, [lasting states](#lasting-states), what [follows a point](#following-a-point), [effects](#effects).
+7. [Steps](#steps), facing, [one-shots](#one-shots), blocks and stuns, [lasting states](#lasting-states), [values](#values), what [follows a point](#following-a-point), [effects](#effects).
 8. The [signals](#signals) of this tick.
 9. The [pose](#the-pose), and last the choice of the [next basic movement](#changes-of-the-basic-movement).
 
@@ -233,8 +234,9 @@ A state that ends in the middle of its fade goes back from where it is, and need
 **The order.** What lies higher covers what lies below it, channel by channel:
 
 1. the basic movement, for a mascot `idle`
-2. the states, in the order of the file: the one written later lies higher. The order in which they were switched on does not matter
-3. the one-shots, from the oldest to the newest
+2. the [values](#values), in the order of the file
+3. the states, in the order of the file: the one written later lies higher. The order in which they were switched on does not matter
+4. the one-shots, from the oldest to the newest
 
 Each state moves the channels it has tracks for towards its values, by `smooth(0, 1, weight)`. Channels without a track in it stay as what lies below has made them. So two states that move different things are both seen whole, and of two that move the same thing the later one wins as far as it has faded in. A one-shot does the same over all of them, and after it the states are seen again as they are by then.
 
@@ -244,11 +246,42 @@ Each state moves the channels it has tracks for towards its values, by `smooth(0
 
 **It moves** while its weight is not yet 1 or 0, and while its weight is above 0 and it has a track with more than one value, unless it has no `loop` and has reached its length. Otherwise nothing has to be painted for it.
 
+## Values
+
+New, and may still change. A value is a number from 0 to 1 that picks the moment in a clip: how far a slider is, how much has arrived, how far a page is scrolled. Only the file of a [mascot](#a-mascot) or of a drawn thing can have them, in `values`, and then its format version is 6. Each has a `name`, the `clip` it moves through, an `ease` in seconds, and for reduced motion it can have `still`, a number of its own.
+
+**The order `value`** gives a number, at any time. Below 0 it counts as 0, above 1 as 1. What is not a number changes nothing. Until the first order the number is 0. Whoever asks for the value gets the number that was given last, and not how far the picture has come.
+
+**What it shows** is the clip at the second `at length`, where `at` is where the value is on its way to the number. No time passes in it: the same number always ends in the same pose, from whichever side it came. It is not played. It is no one-shot, it cuts nothing and nothing cuts it, and [State](#state) does not change. The same clip can be played besides, like every own clip.
+
+**Each tick** that no hit stop holds, for every value. In the first one `at` is the number, so that a page that opens in the middle begins there. After that a number that jumps is eased, and one that keeps coming, as under a finger, is followed without delay. `quiet` is the time since the number changed last, 1 in the first tick, and `flow`, from 0 to 1, is how much it keeps coming:
+
+```
+quiet = quiet + dt
+if the number is another one than in the tick before:
+    if quiet <= 0.06: flow = min(1, flow + quiet / 0.06)
+    quiet = 0
+if quiet > 0.06: flow = 0
+delay = ease (1 - flow)
+```
+
+With a `delay` below 0.01 `at` is the number and `speed` is 0. Otherwise `at` goes after the number with `speed` and `delay`, as [below](#following-a-point), and is there once it is nearer than 0.0005 and slower than 0.005. So an `ease` of 0 always follows at once.
+
+**Channel by channel** a value lies over the basic movement and under the [lasting states](#lasting-states). It always counts whole: the channels that its clip has tracks for belong to it, and what `idle` does with them is not seen. Of two values that move the same thing the later one in the file wins. A state or a one-shot that moves the same covers it for as long as it is there, and afterwards the value is seen again as it is by then. What [follows a point](#following-a-point) is added to it as to everything else, only `look` belongs to the value if its clip moves it. A track for a part shows or hides it at once.
+
+**Marks.** When `at` goes up past a [mark](#marks) of the clip, `clip_mark` is sent: `at length` is at or above the mark, and before this tick it was below. On the way down nothing is sent, and the next time up it is sent again. The first tick sends nothing, and there is no `clip_completed` and no `clip_cut`. Marks of values come after those of the one-shots, in the order of the file.
+
+**Reduced motion.** A value without `still` shows its number at once: `at` is the number, and `speed` is 0. One with `still` stays there, whatever number it is given, and sends no marks. The number is remembered and counts again when the switch goes back. The clip itself is not made calmer, because it shows how far something is.
+
+**It has arrived** when `at` is the number, or `still` where that counts, `speed` is 0 and `quiet` is above 0.06.
+
+Where the number comes from belongs to whoever gives the order. `<bonekit-view>` takes it from a slider, a progress bar or the scrolling of the page; its rules are in the [guide](guide.md#follow-a-number). In a game the game gives it.
+
 ## Reactions
 
 New, and may still change. The file of a [mascot](#a-mascot) or of a drawn thing can say by itself which clip answers what happens to it. This is the list `on`, and with it the format version is 4. Four events have a name: `click`, `double_click`, `hold` for a long press, and `seen` for coming into view.
 
-**The order `react`** plays the clip of an event, by the same rules as `play`. So a reaction is an own clip like any other: it cuts the one that runs, it lies over all [lasting states](#lasting-states), and afterwards they are seen again. It answers no, and does nothing, if the file has no clip for the event, or if `play` refuses it.
+**The order `react`** plays the clip of an event, by the same rules as `play`. So a reaction is an own clip like any other: it cuts the one that runs, it lies over all [lasting states](#lasting-states) and [values](#values), and afterwards they are seen again. It answers no, and does nothing, if the file has no clip for the event, or if `play` refuses it.
 
 **In turn.** An event with several clips plays the first one the first time, the next one the next time, and after the last the first again. Each event counts by itself. An answer of no does not count.
 
@@ -290,10 +323,10 @@ It starts softly, arrives softly, and from rest, never goes past its goal. Once 
 
 Defeated, a character follows nothing: it is as if there were no point. A hit stop holds this like everything else.
 
-**In the pose** it comes after the lasting states and the one-shots, and before the chains, so that what hangs on the head swings with it. `x`, `y` and `on` are the three numbers:
+**In the pose** it comes after the values, the lasting states and the one-shots, and before the chains, so that what hangs on the head swings with it. `x`, `y` and `on` are the three numbers:
 
 - A bone turns by `most.x x + most.y y` degrees more, or its place goes by `most.x x`, `most.y y` further. It is added. So a clip or a state that turns the head turns it from where following has it, and there is no jump at its beginning or at its end.
-- Eyes cannot look at two things. A lasting state or a one-shot with a track for `look` keeps them, as far as it is laid over the pose. `free` is the product of `1 - smooth(0, 1, weight)` over all of these. `way` is `x, y` minus 0.2 times the `x, y` of the next entry of `moves`, if there is one, and is cut to the length 1. Then `look = look (1 - on free) + way most free`. So the eyes go ahead, and come back a little once the head has come after.
+- Eyes cannot look at two things. A lasting state or a one-shot with a track for `look` keeps them, as far as it is laid over the pose. A [value](#values) with such a track keeps them whole, and `free` is 0. Otherwise `free` is the product of `1 - smooth(0, 1, weight)` over all of these. `way` is `x, y` minus 0.2 times the `x, y` of the next entry of `moves`, if there is one, and is cut to the length 1. Then `look = look (1 - on free) + way most free`. So the eyes go ahead, and come back a little once the head has come after.
 
 A state that is held goes on, and so does following, under and after every clip.
 
@@ -316,7 +349,7 @@ When a pointer counts, and how long, belongs to whoever gives the order. `<bonek
 | `stun_finished` | The stun is over, also through `defeat` |
 | `defeat_finished` | `defeated` reached its last moment |
 | `revived` | `get_up` ended |
-| `clip_mark mark clip` | An own clip passed one of its [marks](#marks) |
+| `clip_mark mark clip` | An own clip passed one of its [marks](#marks), or a [value](#values) did on its way up |
 | `clip_completed clip` | An own clip reached its length |
 | `clip_cut clip` | An own clip was cut before its length |
 | `clip_finished clip` | An own clip ended or was cut. Right after `clip_completed` or `clip_cut`, one of which always comes first |
@@ -332,13 +365,14 @@ The pose is made after the signals, in this order:
 
 1. The [basic movement](#the-basic-movement) gives every channel a value.
 2. The [steps](#steps) move the feet.
-3. The [lasting states](#lasting-states) are laid over it.
-4. The one-shots are laid over that.
-5. What [follows a point](#following-a-point) is added.
-6. Facing left, [sides change](#facing-left).
-7. [Chains](#chains) swing.
-8. [Feet stand](#feet-that-stand) and legs bend.
-9. The [face](#the-face) follows.
+3. The clips of the [values](#values) are laid over it.
+4. The [lasting states](#lasting-states) are laid over that.
+5. The one-shots are laid over that.
+6. What [follows a point](#following-a-point) is added.
+7. Facing left, [sides change](#facing-left).
+8. [Chains](#chains) swing.
+9. [Feet stand](#feet-that-stand) and legs bend.
+10. The [face](#the-face) follows.
 
 `format.md` says how a track gives a value at a time. A looped clip starts again at its length; another one keeps its last value.
 
@@ -380,7 +414,7 @@ From the oldest to the newest, each moves the channels it has tracks for towards
 
 Channels in `lower` follow less: by the ground share times one minus the step share. So the steps keep the legs while it walks, and the jump keeps them in the air. A clip with `air` is the other way round: by one minus the ground share.
 
-**Parts.** A part is shown as its `rest` value and the [lasting states](#lasting-states) say, unless a one-shot has a track for it: above 0.5 it shows. A one-shot that was ended counts for parts as long as its weight is above 0.5.
+**Parts.** A part is shown as its `rest` value, the [values](#values) and the [lasting states](#lasting-states) say, unless a one-shot has a track for it: above 0.5 it shows. A one-shot that was ended counts for parts as long as its weight is above 0.5.
 
 ### Facing left
 
@@ -492,7 +526,7 @@ The switch keeps every speed, every time and every signal. It changes what is se
 | Place of the trunk, the first bone that hangs on the root | `walk`, `run` | The average of the clip |
 | The same | `land` | 0.4 of the way from its last value to each key, and never higher than the last value |
 
-The first row that fits counts. [Lasting states](#lasting-states) have a rule of their own. An average is the mean of 24 values, at the seconds `n length / 24`. The basic movement takes the new clips one tick after the switch. A one-shot that runs keeps the clip it started with.
+The first row that fits counts. [Lasting states](#lasting-states) and [values](#values) have rules of their own. An average is the mean of 24 values, at the seconds `n length / 24`. The basic movement takes the new clips one tick after the switch. A one-shot that runs keeps the clip it started with.
 
 ## Output
 
@@ -531,7 +565,7 @@ Things that the addon does because of how Godot works.
 
 ## Test data
 
-`tests/runtime/` holds one text file for each example character: what a game orders, what the world answers, and what the addon makes of it. Kirana, Gupala and Raka have two legs, Oren has four. Jalak and Naga have a body of their own, `body = "own"`; Naga has no legs at all. Kirana has a chain of three strikes and `facing_left`. Kirana and Naga also go through the whole [ladder](#the-ladder), every state against every order. `_mascot.txt` is the [mascot](#a-mascot) of the template, `characters/_mascot`, `_switch.txt` and `_loader.txt` are the two drawn things, and `_states.txt` is the same mascot with the [lasting states](#lasting-states), the [reactions](#reactions), the [marks](#marks) and the [follow](#following-a-point) of `tests/states.toml`; the script builds them by itself.
+`tests/runtime/` holds one text file for each example character: what a game orders, what the world answers, and what the addon makes of it. Kirana, Gupala and Raka have two legs, Oren has four. Jalak and Naga have a body of their own, `body = "own"`; Naga has no legs at all. Kirana has a chain of three strikes and `facing_left`. Kirana and Naga also go through the whole [ladder](#the-ladder), every state against every order. `_mascot.txt` is the [mascot](#a-mascot) of the template, `characters/_mascot`, `_switch.txt` and `_loader.txt` are the two drawn things, and `_states.txt` is the same mascot with the [lasting states](#lasting-states), the [reactions](#reactions), the [marks](#marks) and the [follow](#following-a-point) of `tests/states.toml`. `_values.txt` is that one with the [values](#values) of `tests/values.toml` besides. The script builds them by itself.
 
 ### Layout
 
@@ -541,7 +575,7 @@ Lines that start with `#` are comments. Numbers have at most six digits after th
 
 | Line | Meaning |
 |---|---|
-| `5 do hurt -300 0 : yes` | An [order](#orders) before tick 5, with its answer if it gives one. Also `size s`, `calm 1` or `calm 0` for `reduced_motion`, `set hover 1` or `set hover 0`, `react click`, and `look 900 -300` or `look off` |
+| `5 do hurt -300 0 : yes` | An [order](#orders) before tick 5, with its answer if it gives one. Also `size s`, `calm 1` or `calm 0` for `reduced_motion`, `set hover 1` or `set hover 0`, `value sun 0.4`, `react click`, and `look 900 -300` or `look off` |
 | `5 world x y vx vy floor` | What the world answered in tick 5. `floor` is 1 or 0. See below for ticks without it |
 | `5 say hit a` | A signal in tick 5. All of them are there, in order. Those that an order sends at once follow the order |
 | `5 answer hit_stop 0.07` | An order that the game gives while it is told of the signal in the line before |

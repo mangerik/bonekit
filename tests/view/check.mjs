@@ -105,6 +105,23 @@ const looking = () => {
 	document.querySelector('#a').scrollIntoView({ block: 'center' });
 };
 
+// How far the four squares of `dial` have gone, from 0 to 1, and where the slider is.
+const numbers = () => {
+	window.dial = (id) => {
+		const canvas = document.getElementById(id).shadowRoot.querySelector('canvas'), view = document.getElementById(id);
+		const { width, height } = canvas, data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+		return [0, 1, 2, 3].map((row) => {
+			// The middle of what is painted in the middle of this row.
+			const y = Math.round(((20 * row + 10) * view.offsetHeight / 80 - canvas.offsetTop) * height / canvas.offsetHeight);
+			let [sum, all] = [0, 0];
+			for (let x = 0; x < width; x++) { const a = data[4 * (y * width + x) + 3]; sum += a * (x + 0.5); all += a; }
+			return Math.round(1000 * ((sum / all * canvas.offsetWidth / width + canvas.offsetLeft) * 100 / view.offsetWidth - 10) / 80) / 1000 + 0;
+		});
+	};
+	window.painted = async (id) => { while (!document.getElementById(id)?.shadowRoot?.querySelector('canvas').width) await new Promise((done) => requestAnimationFrame(done)); };
+	window.slider = () => { const s = document.querySelector('#slider'); return (s.value - s.min) / (s.max - s.min); };
+};
+
 const checks = {
 	async mouse() {
 		const { page, played, clicks, asked, close } = await open();
@@ -921,6 +938,35 @@ const checks = {
 		await close();
 	},
 
+	// The slider that the guide prints: what the finger holds is what it sees, and the keyboard and the progress bar work.
+	async volume() {
+		const context = await browser.newContext({ viewport: { width: 700, height: 200 } });
+		const page = await context.newPage();
+		page.on('pageerror', (e) => expect(false, 'no script of the slider fails', e.message));
+		await page.goto(`${server.address}made/volume.html`);
+		await page.waitForFunction(() => [...document.querySelectorAll('bonekit-view')].every((v) => v.character));
+		// How far the middle of the knob, 24 24 in the drawing, is from the left of the element.
+		const knob = (id) => page.evaluate((id) => {
+			const who = document.querySelector(`[for=${id}]`).character;
+			const [a, c, e] = who.drawn.subarray(5 + 11 * who.pieces + 8 * (who.kind.bones.indexOf('knob') + 1));
+			return a * (24 - 120) + c * (24 - 48) + e + 120;
+		}, id);
+		await wait(600);
+		expect(Math.abs(await knob('volume') - 100.8) < 0.5 && Math.abs(await knob('loaded') - 100.8) < 0.5, 'the printed slider and the progress bar show 40 of 100', [await knob('volume'), await knob('loaded')]);
+		const { x, y } = await page.locator('.slider').boundingBox();
+		await page.mouse.move(x + await knob('volume'), y + 24);
+		await page.mouse.down();
+		const off = [];
+		for (const to of [60, 130, 170, 205, 90]) { await page.mouse.move(x + to, y + 24, { steps: 6 }); await wait(500); off.push(Math.abs(await knob('volume') - to)); }
+		await page.mouse.up();
+		expect(off.every((n) => n < 2), 'the printed knob is under the finger', off);
+		await page.focus('#volume');
+		await page.keyboard.press('End');
+		await wait(600);
+		expect(Math.abs(await knob('volume') - 216) < 0.5, 'and the key End takes it to the end', await knob('volume'));
+		await context.close();
+	},
+
 	// The switch that the guide prints: one file, and a page that changes nothing but aria-checked.
 	async light() {
 		const context = await browser.newContext({ viewport: { width: 400, height: 200 } });
@@ -1107,6 +1153,265 @@ const checks = {
 		await touch('touchend');
 		await wait(500);
 		await look('until it is gone', null);
+		await close();
+	},
+
+	// Numbers from a slider, a progress bar, an attribute and a script.
+	async values() {
+		const { page, close } = await open({}, 'values.html');
+		await page.evaluate(numbers);
+		const near = async (what, id, wanted, more = true) => {
+			const is = await page.evaluate((id) => dial(id), id);
+			expect(more && wanted.every((n, i) => n === null || Math.abs(is[i] - n) < 0.015), what, [is, wanted, more]);
+		};
+		await near('a slider gives its number from the first picture on', 'a', [0.5, 0]);
+		await near('and so does a progress bar', 'p', [0.75, 0]);
+		await near('and an attribute', 'v', [0.25, 0]);
+		expect(await page.evaluate(() => warned.length === 0), 'what belongs to a slider needs no label of its own', await page.evaluate(() => warned));
+
+		// The slider is above the drawing, and a mouse that drags it has the square under it all the time.
+		const drag = await page.evaluate(() => { const b = document.querySelector('#slider').getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; });
+		const at = (n) => [drag[0] + 8 + n * (drag[2] - 16), drag[1] + drag[3] / 2];
+		await page.mouse.move(...at(0.5));
+		await page.mouse.down();
+		await page.evaluate(() => { window.late = []; const see = () => { if (!window.late) return; late.push([slider(), dial('a')[0]]); if (window.late) requestAnimationFrame(see); }; requestAnimationFrame(see); });
+		for (let i = 0; i <= 30; i++) { await page.mouse.move(...at(0.5 + i / 75)); await wait(16); }
+		const late = await page.evaluate(() => { const l = late; window.late = null; return l; });
+		await page.mouse.up();
+		await wait(500);
+		const dragged = await page.evaluate(() => slider());
+		await near('a mouse drags it', 'a', [dragged, 0], dragged > 0.85);
+		const behind = late.slice(-12).map(([a, b]) => a - b);
+		// The middle one: a computer that is busy leaves a frame out here and there.
+		expect(behind.toSorted((a, b) => a - b)[6] < 0.05, 'and the drawing stays under it', behind);
+		await page.mouse.click(...at(0.1));
+		const soon = await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(dial('a')[0])))));
+		await wait(900);
+		const clicked = await page.evaluate(() => slider());
+		await near('a click beside it is a jump, which is eased', 'a', [clicked, 0], clicked < 0.15 && soon > 0.3);
+		await page.evaluate(() => { const s = document.querySelector('#slider'); s.blur(); s.focus({ focusVisible: true }); });
+		await page.keyboard.press('End');
+		await wait(900);
+		await near('the keyboard moves it, and its state says that it has the focus', 'a', [1, 0, null, 1], await page.evaluate(() => document.activeElement.id === 'slider'));
+		await page.keyboard.press('ArrowLeft');
+		await wait(300);
+		await near('by a single step', 'a', [0.98]);
+		await page.evaluate(() => document.querySelector('#form').reset());
+		await wait(900);
+		await near('a form that is reset resets it', 'a', [0.5]);
+
+		await page.evaluate(() => { document.querySelector('#progress').value = 1; document.querySelector('#v').setAttribute('value', 0.8); });
+		await wait(900);
+		await near('a progress bar that goes on takes it along', 'p', [0.25]);
+		await near('and an attribute that changes', 'v', [0.8]);
+		const said = await page.evaluate(() => {
+			const v = document.querySelector('#v');
+			const yes = [v.setValue('sun', 0.5), v.setValue('fill', 2), v.setValue('nothing', 1), v.setValue('fill', 'much')];
+			return [...yes, v.getValue('sun'), v.getValue('fill'), v.getValue('nothing')];
+		});
+		await wait(900);
+		await near('a script gives any value', 'v', [1, 0.5], same(said, [true, true, false, true, 0.5, 1, 0]));
+
+		// Marks on the way up, and none on the way down.
+		const marks = await page.evaluate(async () => {
+			const v = document.querySelector('#v'), heard = [];
+			v.addEventListener('clip_mark', (e) => heard.push(e.detail.clip));
+			for (const n of [0, 1, 0]) { v.setValue('sun', n); await new Promise((done) => setTimeout(done, 200)); }
+			return heard;
+		});
+		expect(same(marks, ['go_sun']), 'a mark is news on the way up only', marks);
+		const asked = (ms) => page.evaluate(async (ms) => { const n = frames; await new Promise((done) => setTimeout(done, ms)); return frames - n; }, ms);
+		await wait(300);
+		const quiet = await asked(300);
+		expect(quiet === 0, 'nothing asks for a frame once all have arrived', quiet);
+
+		// Before its file, before its slider, and with another slider.
+		const added = await page.evaluate(async () => {
+			const form = document.querySelector('#form'), v = document.createElement('bonekit-view');
+			Object.assign(v, { id: 'n', className: 'dial' });
+			v.setAttribute('for', 'later');
+			v.setAttribute('src', '/made/dial.bonekit');
+			v.setValue('sun', 1);
+			form.append(v);
+			const later = document.createElement('input');
+			Object.assign(later, { type: 'range', id: 'later', value: 75 });
+			form.append(later);
+			await new Promise((done) => v.addEventListener('load', done, { once: true }));
+			await painted('n');
+			const first = dial('n');
+			v.setAttribute('for', 'slider');
+			await new Promise((done) => setTimeout(done, 900));
+			return [first, dial('n')].map((l) => l.slice(0, 2).map((n) => Math.round(100 * n)));
+		});
+		expect(same(added, [[75, 100], [50, 100]]), 'one that comes before its slider finds it, and changes to another', added);
+
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.evaluate(() => { document.querySelector('#progress').value = 4; });
+		const calm = await page.evaluate(() => new Promise((done) => { let i = 0; const next = () => (i++ < 6 ? requestAnimationFrame(next) : done(dial('p')[0])); next(); }));
+		expect(calm === 1, 'with reduced motion the number is there at once', calm);
+		await close();
+	},
+
+	// The way of a drawing through the window gives its number.
+	async scrolling() {
+		const { page, close } = await open({}, 'values.html');
+		await page.evaluate(numbers);
+		// The number that the place of an element in the window means, and the one that it shows.
+		const both = (id) => page.evaluate((id) => { const b = document.getElementById(id).getBoundingClientRect(); return [(innerHeight - b.top) / (innerHeight + b.height), dial(id)[2]]; }, id);
+		const goes = async (what, ids, more = true) => { const all = await Promise.all(ids.map(both)); expect(more && all.every(([a, b]) => Math.abs(a - b) < 0.02), what, [all, more]); };
+		const to = (y) => page.evaluate((y) => scrollTo(0, y), y);
+		const middle = await page.evaluate(() => { const b = document.querySelector('#s').getBoundingClientRect(); return b.y + scrollY + b.height / 2 - innerHeight / 2; });
+		const shown = (id) => page.evaluate((id) => dial(id)[2], id);
+		expect(await shown('top') === 0, 'at the top of the page the way begins at 0', await shown('top'));
+		await to(middle);
+		await wait(900);
+		await goes('in the middle of the window it is half way, and one beside it as well', ['s', 's2'], Math.abs(await shown('s') - 0.5) < 0.015);
+		for (const far of [-350, 300]) { await to(middle + far); await wait(900); await goes(`${far} px from there it is where its place says`, ['s', 's2']); }
+
+		// The page is never held up, and the picture is with it in every frame.
+		await to(middle - 400);
+		await wait(900);
+		const tied = await page.evaluate(async () => {
+			const place = () => { const b = document.querySelector('#s').getBoundingClientRect(); return (innerHeight - b.top) / (innerHeight + b.height); }, gaps = [];
+			for (let i = 0; i < 60; i++) { scrollBy(0, 12); await new Promise((done) => requestAnimationFrame(() => setTimeout(done))); gaps.push(place() - dial('s')[2]); }
+			return gaps.slice(15).map((n) => Math.round(1000 * n) / 1000);
+		});
+		expect(Math.max(...tied.map(Math.abs)) < 0.045, 'while the page scrolls the picture is at most two frames behind', tied);
+		await page.mouse.move(400, 300);
+		const from = await page.evaluate(() => scrollY);
+		for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, -90); await wait(12); }
+		await wait(1200);
+		await goes('after a fast wheel too', ['s', 's2'], await page.evaluate(() => scrollY) < from - 300);
+		await to(middle);
+		await page.setViewportSize({ width: 800, height: 560 });
+		await wait(900);
+		await goes('and after the window has another size', ['s', 's2']);
+		await page.setViewportSize({ width: 900, height: 700 });
+		await page.evaluate(() => { document.querySelector('#s').style.cssText = 'width: 100px; height: 80px'; });
+		await wait(900);
+		await goes('and the element', ['s', 's2']);
+		const heard = await page.evaluate(() => ears.map(([name, o]) => [name, !!o.passive]));
+		expect(same(heard, [['scroll', true], ['resize', true]]), 'one listener of each kind for all, and none can hold up the page', heard);
+
+		// In a box of its own.
+		await page.evaluate(() => { const box = document.querySelector('#box'); box.scrollIntoView({ block: 'center' }); const v = document.querySelector('#b'); box.scrollTop = v.offsetTop - box.offsetTop + v.offsetHeight / 2 - box.clientHeight / 2; });
+		await wait(900);
+		const boxed = [await shown('b')];
+		await page.evaluate(() => scrollBy(0, 60));
+		await wait(600);
+		boxed.push(await shown('b'));
+		await page.evaluate(() => { document.querySelector('#box').scrollTop += 140; });
+		await wait(900);
+		boxed.push(await shown('b'));
+		expect([0.5, 0.5, 0.75].every((n, i) => Math.abs(n - boxed[i]) < 0.015), 'in a box that scrolls the box counts, and not the page', boxed);
+
+		// What moves it without a scroll: it grows itself, or something above it comes late. And a box inside a component.
+		const boxedPlace = (id) => page.evaluate((id) => { const v = document.getElementById(id).getBoundingClientRect(), box = document.querySelector('#box'), b = box.getBoundingClientRect(); return [(b.top + box.clientTop + box.clientHeight - v.top) / (box.clientHeight + v.height), dial(id)[2]]; }, id);
+		await page.evaluate(() => { document.querySelector('#b').style.cssText = 'width: 100px; height: 80px'; });
+		await wait(900);
+		const grown = await boxedPlace('b');
+		expect(Math.abs(grown[0] - grown[1]) < 0.02 && Math.abs(grown[1] - boxed[2]) > 0.05, 'in a box it counts with its own new size', grown);
+		await page.evaluate(() => { document.documentElement.style.overflowAnchor = 'none'; });
+		await to(middle);
+		await wait(900);
+		const before = await shown('s');
+		await page.evaluate(() => { document.querySelector('#form').style.paddingBottom = '150px'; });
+		await wait(900);
+		await goes('what comes late above it moves it on its way', ['s', 's2'], Math.abs(await shown('s') - before) > 0.1);
+		await page.evaluate(() => {
+			document.querySelector('#form').style.paddingBottom = '';
+			const outside = document.createElement('div'), box = document.createElement('div'), view = document.createElement('bonekit-view');
+			outside.id = 'part';
+			box.style.cssText = 'height: 300px; overflow: auto';
+			box.append(...['div', 'p', 'div'].map((name) => document.createElement(name)));
+			for (const one of box.querySelectorAll('div')) one.style.height = '600px';
+			view.style.cssText = 'display: block; width: 200px; height: 160px';
+			view.setAttribute('label', 'Inside');
+			view.setAttribute('src', '/made/dial.bonekit');
+			box.children[1].append(view);
+			outside.attachShadow({ mode: 'open' }).append(box);
+			document.querySelector('#s').before(outside);
+			window.inner = { box, view };
+			box.scrollTop = 600;
+			outside.scrollIntoView({ block: 'center' });
+		});
+		await page.waitForFunction(() => inner.view.character && inner.view.getValue('scroll') > 0, null, { timeout: 5000 }).catch(() => {});
+		await wait(600);
+		const inside = await page.evaluate(async () => {
+			const seen = [inner.view.getValue('scroll')];
+			inner.box.scrollTop -= 200;
+			await new Promise((done) => setTimeout(done, 400));
+			return [...seen, inner.view.getValue('scroll')];
+		});
+		expect(inside[0] > 0.5 && Math.abs(inside[0] - inside[1] - 200 / 460) < 0.02, 'in a box inside a component as well', inside);
+		await page.evaluate(() => document.querySelector('#part').remove());
+
+		await to(1e6);
+		await wait(900);
+		expect(await shown('end') === 1, 'at the end of the page the way ends at 1', await shown('end'));
+
+		// The script takes over, nothing is in view, and nobody is left.
+		const asked = () => page.evaluate(async () => { const n = frames; for (let i = 0; i < 8; i++) { scrollBy(0, i % 2 ? 5 : -5); await new Promise((done) => setTimeout(done, 20)); } return frames - n; });
+		await to(middle - 1200);
+		await wait(600);
+		const away = await asked();
+		await to(middle);
+		await wait(900);
+		await page.evaluate(() => { for (const id of ['s', 's2']) document.getElementById(id).setValue('scroll', 0.1); });
+		await wait(900);
+		const quiet = await asked();
+		expect(away === 0 && quiet === 0 && Math.abs(await shown('s') - 0.1) < 0.015, 'out of view, and once a script has said the number, scrolling asks for no frame', [away, quiet, await shown('s')]);
+		const left = await page.evaluate(() => { for (const v of document.querySelectorAll('bonekit-view')) v.remove(); return ears.filter(([, { signal }]) => !signal.aborted).length; });
+		expect(left === 0, 'with the last of them the listeners go', left);
+		await close();
+
+		const calm = await open({ reducedMotion: 'reduce' }, 'values.html');
+		await calm.page.evaluate(numbers);
+		const rests = [];
+		for (const y of [middle - 300, middle + 250]) { await calm.page.evaluate((y) => scrollTo(0, y), y); await wait(300); rests.push(await calm.page.evaluate(() => dial('s')[2])); }
+		expect(rests.every((n) => Math.abs(n - 0.5) < 0.01), 'with reduced motion it rests in the middle of its clip', rests);
+		await calm.close();
+
+		// A page that opens where it was left.
+		const again = await open({}, 'values.html');
+		await again.page.evaluate(() => { sessionStorage.at = document.querySelector('#s').getBoundingClientRect().top + scrollY - innerHeight / 5; sessionStorage.high = document.documentElement.scrollHeight; });
+		await again.page.addInitScript(() => { history.scrollRestoration = 'manual'; const go = () => (document.scrollingElement?.scrollHeight === +sessionStorage.high ? scrollTo(0, +sessionStorage.at) : requestAnimationFrame(go)); go(); });
+		await again.page.addInitScript(numbers);
+		await again.page.addInitScript(() => { painted('s').then(() => { window.first = dial('s')[2]; }); });
+		// The drawings come after the browser has put the page where it was.
+		await again.page.route('**/dial.bonekit', async (r) => { await again.page.waitForFunction(() => scrollY > 0); await r.continue(); });
+		await again.page.reload();
+		await again.page.waitForFunction(() => window.first !== undefined);
+		const opened = await again.page.evaluate(() => { const b = document.querySelector('#s').getBoundingClientRect(); return [first, (innerHeight - b.top) / (innerHeight + b.height)]; });
+		expect(Math.abs(opened[0] - opened[1]) < 0.015 && opened[1] > 0.6 && opened[1] < 0.9, 'a page that opens in the middle begins there', opened);
+		await again.close();
+	},
+
+	// A finger that scrolls the page over a drawing goes on scrolling, and one that drags the slider drags the drawing. Only Chrome can be given a real one.
+	async swiping() {
+		if (name !== 'chromium') return;
+		const { page, close } = await open({ hasTouch: true, viewport: { width: 390, height: 700 } }, 'values.html');
+		await page.evaluate(numbers);
+		const chrome = await page.context().newCDPSession(page);
+		const touch = (type, ...at) => chrome.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) });
+		await page.evaluate(() => document.querySelector('#s').scrollIntoView({ block: 'center' }));
+		await wait(600);
+		const [x, y] = await middle(page, '#s'), from = await page.evaluate(() => [scrollY, dial('s')[2]]);
+		await touch('touchStart', [x, y]);
+		for (let i = 1; i <= 12; i++) { await touch('touchMove', [x, y - 15 * i]); await wait(16); }
+		await touch('touchEnd');
+		await wait(900);
+		const now = await page.evaluate(() => [scrollY, dial('s')[2]]);
+		expect(now[0] > from[0] + 120 && now[1] > from[1] + 0.12, 'a finger on the drawing scrolls the page, and the drawing goes along', [from, now]);
+		await page.evaluate(() => document.querySelector('#slider').scrollIntoView({ block: 'center' }));
+		await wait(300);
+		const b = await page.locator('#slider').boundingBox();
+		await touch('touchStart', [b.x + b.width / 2, b.y + 80]);
+		for (let i = 1; i <= 12; i++) { await touch('touchMove', [b.x + b.width / 2 + 6 * i, b.y + 80]); await wait(16); }
+		await touch('touchEnd');
+		await wait(500);
+		const pulled = await page.evaluate(() => [slider(), dial('a')[0]]);
+		expect(pulled[0] > 0.8 && Math.abs(pulled[0] - pulled[1]) < 0.015, 'and a finger on the slider drags it', pulled);
 		await close();
 	},
 
