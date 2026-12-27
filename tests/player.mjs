@@ -163,8 +163,8 @@ async function mascot(flags) {
 	});
 	await call('Page.navigate', { url: `${server.address}guide/mascot.html` });
 	const shoot = async (name) => writeFileSync(join(painted, name), Buffer.from((await call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
-	// Until the page has set its button, a press does nothing.
-	const press = (clip) => read(`new Promise((done) => { const b = [...document.querySelectorAll('button')].find((b) => b.textContent === '${clip}'); const look = () => (b.onclick ? done(b.click()) : setTimeout(look, 50)); look(); })`);
+	// Until the page has set its button, a press does nothing. On a slow machine the button itself is not there yet.
+	const press = (clip) => read(`new Promise((done) => { const look = () => { const b = [...document.querySelectorAll('button')].find((b) => b.textContent === '${clip}'); b?.onclick ? done(b.click()) : setTimeout(look, 50); }; look(); })`);
 	for (const clip of ['wave', 'cheer']) {
 		await press(clip);
 		await wait(650);
