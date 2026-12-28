@@ -1655,12 +1655,14 @@ mod tests {
         if let Some(folder) = std::env::var_os(DRAWS) {
             let ctx = egui::Context::default();
             let mut document = Document::open(Path::new(&folder), &ctx);
-            // Never rests, and never ends the gesture.
+            // Never rests, and never ends the gesture. What it draws says when, however slow the computer is.
             // It ends by itself if nobody kills it.
-            for n in 0..3000 {
-                document.draw(PLAIN.replace("M0", &format!("M{n}")));
+            let since = Instant::now();
+            while since.elapsed() < Duration::from_secs(60) {
+                let now = since.elapsed().as_millis();
+                document.draw(PLAIN.replace("M0", &format!("M{now}")));
                 document.refresh(&ctx);
-                println!("{n}");
+                println!("{now}");
                 std::thread::sleep(Duration::from_millis(20));
             }
         }
@@ -1693,7 +1695,12 @@ mod tests {
                 .parse()
                 .unwrap()
         };
-        assert!(number(&document.drawing) > 100, "{}", document.drawing);
+        let half = PUT_ASIDE_AT_LAST.as_millis() / 2;
+        assert!(
+            number(&document.drawing) as u128 > half,
+            "{}",
+            document.drawing
+        );
         assert!(document.scene().is_ok() && document.unsaved());
         assert_eq!(
             document.notice.as_deref(),
