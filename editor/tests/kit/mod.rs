@@ -38,7 +38,7 @@ pub struct Window {
 
 impl Window {
     pub fn open(path: Option<PathBuf>) -> Window {
-        Window::sized(path, vec2(1440.0, 900.0), 1.0)
+        Window::sized(path, vec2(1440.0, 900.0), zoom().unwrap_or(1.0))
     }
 
     pub fn sized(path: Option<PathBuf>, size: Vec2, zoom: f32) -> Window {
@@ -227,6 +227,13 @@ impl Window {
         (name.to_string(), second)
     }
 
+    /// For docs/media/, which takes it as a .webp file. Only when it is asked for, see [`zoom`].
+    pub fn document(&mut self, name: &str) {
+        if zoom().is_some() {
+            self.picture(&format!("doc-{name}"));
+        }
+    }
+
     pub fn picture(&mut self, name: &str) {
         let folder = root().join("editor/target/pictures");
         std::fs::create_dir_all(&folder).unwrap();
@@ -239,6 +246,11 @@ impl Window {
         let picture = self.harness.render().unwrap();
         picture.save(folder.join(format!("{name}.png"))).unwrap();
     }
+}
+
+/// BONEKIT_PICTURE_ZOOM=1.5 makes the windows of the tests as sharp as the pictures in docs/media/.
+fn zoom() -> Option<f32> {
+    std::env::var("BONEKIT_PICTURE_ZOOM").ok()?.parse().ok()
 }
 
 /// A folder that no other run of the tests uses at the same time.

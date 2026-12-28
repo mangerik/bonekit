@@ -54,7 +54,7 @@ struct Test {
 
 impl Test {
     fn open(test: &str, text: &str) -> Test {
-        let folder = own_folder(&format!("ask-{test}")).join("nubi");
+        let folder = own_folder(&format!("ask-{test}")).join("my-game/nubi");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join("drawing.svg"), text).unwrap();
         Test::at(folder, &["claude-agent-acp", "bonekit"])
@@ -258,6 +258,7 @@ fn asks_for_a_part_while_the_hand_draws_on() {
     );
     t.window.run(30);
     t.window.picture("ask-3-ready");
+    t.window.document("editor-ask");
     // Holding "Before" shows it in place, and nothing changes by it.
     let place = t.window.harness.get_by_label("Before").rect().center();
     t.window.harness.hover_at(place);

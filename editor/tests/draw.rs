@@ -91,6 +91,7 @@ fn looks_like_the_plan() {
     click(&mut window, tail);
     assert_eq!(chosen(&window), ["tail"]);
     window.picture("draw-1440");
+    window.document("editor-draw");
     window.press("Choose the fill");
     window.picture("draw-1440-colour");
     let mut small = Window::sized(Some(folder.clone()), vec2(1100.0, 700.0), 1.0);

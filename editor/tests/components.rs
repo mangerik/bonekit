@@ -44,6 +44,19 @@ fn taken(name: &str, home: &std::path::Path) -> Window {
     window.press("All 19");
     window.press(&format!("Take {name}"));
     window.settle();
+    // The name at the top left gives way to the bar. It once lay on the first buttons of the slider.
+    let says = format!(
+        "{}, UI component",
+        window.harness.state().document().unwrap().name
+    );
+    if let Some(name) = window.harness.query_by_label(&says) {
+        for button in [
+            "On", "Hover", "Focus", "Press", "Click", "Position", "Light",
+        ] {
+            let mut all = window.harness.query_all_by_label(button);
+            assert!(all.all(|b| !b.rect().intersects(name.rect())), "{button}");
+        }
+    }
     window
 }
 

@@ -768,7 +768,8 @@ fn takes_a_bone_from_the_tree() {
     // In Joints it is the joint.
     window.press("Joints");
     window.press("bone an_l");
-    assert!(window.for_agent().starts_with("kirana, an_l at [390, 478]"));
+    let line = window.for_agent();
+    assert!(line.starts_with("kirana, an_l at [390, 478]"), "{line}");
     // Groups of clips fold too, and open for the clip that is chosen by the keys.
     window.press("Watch");
     window.press("brake");

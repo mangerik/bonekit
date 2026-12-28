@@ -595,8 +595,9 @@ Then read `bonekit guide data` and `bonekit guide movement`, or `bonekit guide u
 
 **Choose what bends.**
 
-- Bend a leg only where its edge runs smoothly, never in the notch above a foot or a paw, and keep the foot stiff. A short leg needs no knee that shows: keep `lift` at about a tenth of the leg that is seen, and `roll` at 6 or less, or the knee pushes a bump out of the outline below the hip.
+- Bend a leg only where its edge runs smoothly, never in the notch above a foot or a paw, and keep the foot stiff. A short leg needs no knee that shows: keep `lift` at about a tenth of the leg that is seen, and `roll` at 6 or less, or the knee pushes a bump out of the outline below the hip. Set `run_roll = 12` in every line of `[legs]` as well: the usual one is for a foot that bends, and the tip of a stiff one digs into the ground in a run.
 - A small stiff thing, such as a tuft, a hat, a beak or a parcel, turns on one bone or goes with what carries it. It never bends, and it is no chain. Only what is long and soft is one: a tail, long ears, a scarf.
+- **What is drawn on a shape goes with that shape.** Where head and body are one piece, the eyes, the mouth and the belly are carried by the bone that carries the piece. On a bone of their own they slide over its edge in a run or a strike, even if the walk looks right.
 - A hand that holds something stays at it. If the thing is held in front of the body, the arms go with it.
 - What belongs to the ground stays there: a shadow, or the light that a lamp throws. When its lamp moves, the light turns with the lamp a little and never goes below the ground.
 - Lines that are open and cross each other stay whole. Group them by what they show, and move the groups.
@@ -719,7 +720,7 @@ bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # lar
 | | |
 |---|---|
 | `--clip` | The clip to show, moment by moment, or up to four with commas between them. Each then has a row of its own. `state.on` is a [state](#states-that-last), and `follow` shows what [follows the pointer](#follow-the-pointer), in up to eight directions. Without it every clip shows the moment that tells most, for example where a strike hits, and every state how it holds. `value.volume` shows a [value](#follow-a-number) at numbers from 0 to 1, side by side |
-| `--moments` | How many moments of the clip, 8 without it and at most 50. With 1 it is the moment that tells most. Of several clips 5 each, or fewer |
+| `--moments` | How many moments of the clip, 8 without it and at most 50. With 1 it is the moment that tells most. Of several clips 5 each, or fewer. Of `walk` and `run` they show one round of steps |
 | `--size` | Px of each moment, 320 without it, from 100 to 1000 |
 | `--joints` | A pin with its name on every joint, and a ruler in the units of `drawing.svg` |
 | `--left` | The character faces left |
@@ -820,6 +821,8 @@ The editor looks at the files all the time. Save the drawing or `character.toml`
 
 Press *Blank canvas* on the start screen, or **Draw**, the key 1, while a character, a mascot or a component is open. What you draw is `drawing.svg`, a normal SVG that other drawing programs open too.
 
+![A shape in hand on the canvas, its points, and its numbers at the right](media/editor-draw.webp)
+
 | Take | and it |
 |---|---|
 | *Rectangle* (R), *Ellipse* (O), *Line* (L) or *Polygon* (G), at the left of the canvas | Pull, and there is the shape. Shift gives even sides, or a straight line |
@@ -842,6 +845,8 @@ The **layers** are at the left, each with a small picture. The top one lies in f
 - **With nothing chosen** you ask for something new, such as *draw a hat*, or for all of the drawing.
 - **Undo** takes the whole answer back in one step.
 
+![The new tail of the agent beside the old one, while an ear is in hand](media/editor-ask.webp)
+
 **Make it move.** Press *Make it move* below a drawing that does not move yet, and say how, such as *make it walk*. The same words in the field for messages do it too, in every language, and you need not say what it is. Your agent gets all of the drawing for about two minutes and says what it is at; you can look around, zoom and press *Stop*. Then the thing moves on the canvas, facing the way you drew it:
 
 - **The card** in the chat shows your drawing and the thing that moves. Press either of them to see it large. **Take back** gives you the drawing alone again, exactly as it was.
@@ -849,6 +854,8 @@ The **layers** are at the left, each with a small picture. The top one lies in f
 - **A game character has more moves** than the one you asked for. The card names those that nobody has looked at yet: press them in the list at the left before you use them.
 - **Your drawing stays yours.** The agent cuts it into parts, but at rest it looks as before. If more than a hundredth of it looks different, the card says so and marks where.
 - **Go on afterwards** as before: draw on it, ask for one part, or ask for another movement. What you add lies in no part yet and is seen only in *Draw* until it does; the editor says so.
+
+![A drawn dog that walks, and the card with the drawing and the thing that moves](media/editor-alive.webp)
 
 A drawing of dark lines, which could hardly be seen on the dark canvas, gets a light ground by itself. The sun at the top right changes it.
 
@@ -869,7 +876,7 @@ The start screen shows the [nineteen finished components](#finished-ones-to-take
 
 **One of your own.** *Make your own*, the last tile, leads to the field for words with *UI component* chosen: say what it should be, "a switch with a cat that falls asleep when it is off", and your [agent](#talking-with-your-agent) draws it. It begins with the finished one that is nearest to your words. One that you took can be changed in the same way, in the chat beside it.
 
-![A switch that is being tried](media/editor-try.webp)
+![A slider that is being tried](media/editor-try.webp)
 
 **Try** is the mode in which everything with `kind = "ui"` opens, also of what you or your agent have drawn. The drawing answers your mouse as it does in a page: it hovers, is pressed, switches on and off, looks at the pointer, and a slider is pulled. The bar above it names what this drawing has, and nothing else:
 
@@ -924,7 +931,7 @@ Started for the first time without a name, the editor welcomes you with five of 
 3. **Choose your agent.** Those on this computer, with *Connect*. One line below them opens the others, with how to get them. Each has its own mark, which is a trademark of its owner and only names the agent. The list is the same as in the [settings](#settings), and nothing else in the editor needs one. Once an agent answers and says which models it has, you choose among them. [Bonekit AI](#bonekit-ai) stands below them. You can sign in to it there, and it is used only if you choose it.
 4. **Make something that moves.** Open one of the examples, or make your own: begin with a [blank canvas](#drawing-in-the-editor), a [UI component](#a-drawn-switch-a-loader-an-icon), a character or a [mascot](#a-mascot). For the canvas and a UI component you need no agent: you draw yourself, or take a finished one. An example is copied into the folder of characters that the first screen shows, into `Bonekit` in your home folder if there is none yet, or into the folder you choose, and is yours to change. The picture of *Your own character* shows how one is made: move the pointer over it, and the line between bones and drawing follows. A copy that is there already is opened as it is. The examples may be used with credit, see [their licence](../characters/LICENSE.md).
 
-   ![The fourth step: the five examples, and below them a switch, a heart and a slider, a figure between its bones and its drawing, and a mascot on a page and in an app](media/editor-welcome-first.webp)
+   ![The fourth step: the five examples, and below them a drawing on the blank canvas, a switch, a heart and a slider, a figure between its bones and its drawing, and a mascot on a page and in an app](media/editor-welcome-first.webp)
 
 5. **You are all set.** A few keys, and the button that opens what you chose. For a character of your own, while no agent is connected and Bonekit AI is not chosen, it leads to the settings to connect one. For a UI component it leads to the finished ones instead, and for the canvas straight to it. Only this button writes something.
 

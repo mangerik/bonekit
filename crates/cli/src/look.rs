@@ -253,7 +253,9 @@ pub fn look(c: &Arc<Character>, origin: [f64; 2], order: &Order) -> Result<Seen,
             1 => vec![telling(c, clip)],
             _ => {
                 let parts = if one.looped { n } else { n - 1 };
-                let at = |i| one.length * i as f64 / parts as f64;
+                // One round of steps: over several rounds the same few moments would only come again.
+                let length = c.gait(name).map_or(one.length, |(cycle, _)| cycle);
+                let at = |i| length * i as f64 / parts as f64;
                 (0..n).map(at).collect()
             }
         };

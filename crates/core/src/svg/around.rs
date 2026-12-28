@@ -69,9 +69,28 @@ pub fn around(shapes: &[(&Mesh, Affine)], away: f64) -> Vec<Ring> {
         while ring.len() > 1 && near(&ring[0], &ring[ring.len() - 1]) {
             ring.pop();
         }
+        // Where two shapes nearly meet, the edge runs into the gap and straight back, which would make a spike too.
+        let mut n = 0;
+        while ring.len() > 2 && n < ring.len() {
+            if turns_back(ring, n) {
+                ring.remove(n);
+                n = n.saturating_sub(2);
+            } else {
+                n += 1;
+            }
+        }
     }
     rings.retain(|r| r.len() > 2);
     rings
+}
+
+/// Whether the ring turns by more than two thirds of half a circle at this point.
+fn turns_back(ring: &Ring, n: usize) -> bool {
+    let len = ring.len();
+    let (a, b, c) = (ring[(n + len - 1) % len], ring[n], ring[(n + 1) % len]);
+    let (to, on) = ([b[0] - a[0], b[1] - a[1]], [c[0] - b[0], c[1] - b[1]]);
+    let long = to[0].hypot(to[1]) * on[0].hypot(on[1]);
+    to[0] * on[0] + to[1] * on[1] <= -0.5 * long
 }
 
 #[cfg(test)]
@@ -102,5 +121,12 @@ mod tests {
             line("<circle cx=\"30\" cy=\"30\" r=\"9\"/><circle cx=\"90\" cy=\"30\" r=\"9\"/>");
         assert_eq!(apart.len(), 2);
         assert!(line("").is_empty());
+        // The striped shirt of a trial: a corner of a stripe stands out by a hair, and the line had a spike there.
+        let shirt = line(
+            "<path d=\"M300.58,278.69 C320.12,269.78 351.89,273.76 372.38,279.09 C440,300 446,468 440.59,506.32 L247.3,505.61 C243,449 248,355.5 257.47,331.51 C266.96,307.52 281.05,287.6 300.58,278.69 Z\"/><path d=\"M265.5,314.4 L275.3,299.4 C266,355 266,430 270,505.7 L257,505.6 C254,430 254,365 265.5,314.4 Z\"/><path d=\"M287,287.3 L300.6,278.7 C292,345 293,430 297,505.8 L284,505.7 C280,430 279,345 287,287.3 Z\"/>",
+        );
+        for ring in &shirt {
+            assert!((0..ring.len()).all(|n| !turns_back(ring, n)));
+        }
     }
 }

@@ -24,7 +24,7 @@ Follow [@bonekithq](https://x.com/bonekithq) on X, or write to [erik@bonekit.com
 | **Living faces** | Blinks, glances, eyebrows and a mouth |
 | **Made for games** | Sixteen functions and thirteen signals to control a character from a script |
 | **Your drawing program** | Reads SVG from Inkscape, Figma and others, without editing the file by hand |
-| **An editor** | A program of its own plays every movement without Godot. Draw on a blank canvas or in a character. Joints, poses, keys and timing are set by dragging, and the data file stays pleasant to write by hand |
+| **An editor** | A program of its own plays every movement without Godot. Draw on a blank canvas or in a character, and have your agent make the drawing move. Joints, poses, keys and timing are set by dragging, and the data file stays pleasant to write by hand |
 | **A chat with your agent** | In the editor you say what should change, and the AI agent on your own computer does it. Every change is shown, and can be taken back |
 | **Bonekit AI, if you want it** | The same chat for people without an agent of their own. It is paid and needs an account. [What it is](#bonekit-ai) |
 | **See changes at once** | `bonekit watch` builds after every save, and Godot shows the new character by itself |

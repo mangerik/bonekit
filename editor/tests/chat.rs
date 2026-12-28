@@ -1993,12 +1993,18 @@ fn draws_a_character_from_the_start_screen_without_covering_a_tag() {
         .join("characters");
     std::fs::create_dir_all(&home).unwrap();
     let mut window = Window::open(Some(home.clone()));
-    let folder = home.join("owl");
+    let folder = home.join("courier");
     let agents = programs(&folder, &["claude-agent-acp", "bonekit"]);
     window.harness.state_mut().look_for_agents_in(agents);
     window.harness.state_mut().show_agent(true);
     window.run(3);
-    for (field, text) in [("What should it be?", "Grow"), ("Its name", "owl")] {
+    for (field, text) in [
+        (
+            "What should it be?",
+            "Grow a small jungle courier with a staff and a basket",
+        ),
+        ("Its name", "courier"),
+    ] {
         window.harness.get_by_label(field).click();
         window.run(2);
         window.harness.event(Event::Text(text.into()));
@@ -2023,6 +2029,9 @@ fn draws_a_character_from_the_start_screen_without_covering_a_tag() {
         }
         if pictures == 80 {
             window.picture("show-make");
+        }
+        if pictures == 115 {
+            window.document("editor-at-work");
         }
     }
     assert!((4..=6).contains(&most), "{most} pointers");

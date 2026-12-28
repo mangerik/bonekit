@@ -176,6 +176,8 @@ struct Tab {
     aside: Option<(Mode, String)>,
     /// The list of what it can be is open below this place.
     kinds: Option<Rect>,
+    /// Where the bar over the thing that is tried begins, so that the name does not lie on it.
+    tried_from: f32,
 }
 
 impl Tab {
@@ -214,6 +216,7 @@ impl Tab {
             alive: None,
             aside: None,
             kinds: None,
+            tried_from: 0.0,
         }
     }
 
@@ -1873,11 +1876,11 @@ impl App {
         };
         let place = fit(stage, thing);
         thing.stand(ui, &self.painter, sky, place, self.tab.show.calm);
-        let low = thing.bar(ui, sky, &mut stage.dark);
+        let bar = thing.bar(ui, sky, &mut stage.dark);
         if let Some(document) = &mut self.tab.document {
             let palette = &mut self.tab.palette;
             let drawing = place.frame(thing.room());
-            palette.ui(ui, sky, low + 10.0, drawing, document);
+            palette.ui(ui, sky, bar.bottom() + 10.0, drawing, document);
             if stage.covered == 0.0 && palette.covers() > 0.0 {
                 // Whoever chooses a colour sees all that gets it, however near the view was.
                 stage.covered = palette.covers();
@@ -1907,6 +1910,7 @@ impl App {
         if !self.tab.ready || thing.awake() {
             ui.ctx().request_repaint();
         }
+        self.tab.tried_from = bar.left();
     }
 
     /// The drawing under the hand.
@@ -2125,7 +2129,7 @@ impl App {
         let r = Rect::from_min_size(sky.min + vec2(look::RIM, look::RIM), vec2(wide, 34.0));
         // What is at the right and in the middle needs its place first.
         let room = match self.tab.mode {
-            Mode::Try => sky.center().x - 160.0,
+            Mode::Try => self.tab.tried_from - 8.0,
             _ => sky.right() - 170.0,
         };
         if r.right() > room {
@@ -2222,7 +2226,7 @@ impl App {
         let differs = self.tab.chat.made_last().and_then(|m| m.2.differs);
         Some(chat_panel::Pictures {
             both: [alive.before.as_ref().map(|c| c.id), Some(alive.now.id)],
-            pale: self.tab.draw.pale,
+            pale: self.tab.draw.pale || alive.pale,
             mark: differs.and_then(|d| alive.mark(d)),
         })
     }

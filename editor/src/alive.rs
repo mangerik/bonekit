@@ -181,6 +181,8 @@ pub struct Alive {
     /// The card, and the size in pixels.
     of: (usize, [u32; 2]),
     pub before: Option<Canvas>,
+    /// The drawing was one of dark lines. What it is now may be bright, if the agent has filled it.
+    pub pale: bool,
     /// What of the drawing lies in that picture.
     frame: Rect,
     /// Where on it the character stands, in this version.
@@ -216,9 +218,12 @@ impl Alive {
         let of = (item, size);
         let mut alive = old.filter(|a| a.of == of).unwrap_or_else(|| {
             let frame = frame(before, size);
+            let before = draw::part_of(painter, before, size, frame);
+            let lost = |c| lost_in_the_dark(painter, c);
             Alive {
                 of,
-                before: draw::part_of(painter, before, size, frame),
+                pale: before.as_ref().is_some_and(|c| wants_light(lost(c), false)),
+                before,
                 frame,
                 foot: (shown.version, foot(shown).0),
                 now: painter.canvas(size),

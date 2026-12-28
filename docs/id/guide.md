@@ -595,8 +595,9 @@ Lalu baca `bonekit guide data` dan `bonekit guide movement`, atau `bonekit guide
 
 **Pilih apa yang menekuk.**
 
-- Tekuk kaki hanya di tempat tepinya mulus, jangan pernah di lekuk di atas telapak atau cakar, dan biarkan telapaknya kaku. Kaki pendek tidak butuh lutut yang terlihat: `lift` sekitar sepersepuluh dari kaki yang terlihat, dan `roll` paling banyak 6, kalau tidak lututnya mendorong benjolan keluar dari garis luar di bawah pinggul.
+- Tekuk kaki hanya di tempat tepinya mulus, jangan pernah di lekuk di atas telapak atau cakar, dan biarkan telapaknya kaku. Kaki pendek tidak butuh lutut yang terlihat: `lift` sekitar sepersepuluh dari kaki yang terlihat, dan `roll` paling banyak 6, kalau tidak lututnya mendorong benjolan keluar dari garis luar di bawah pinggul. Tulis juga `run_roll = 12` di setiap baris `[legs]`: angka yang biasa dibuat untuk telapak yang bisa menekuk, dan saat berlari ujung telapak yang kaku masuk ke tanah.
 - Benda kecil yang kaku, seperti jambul, topi, paruh, atau bingkisan, berputar pada satu tulang atau ikut dengan yang membawanya. Ia tidak pernah menekuk, dan bukan rantai. Hanya yang panjang dan lembut yang menjadi rantai: ekor, telinga panjang, syal.
+- **Yang digambar di atas sebuah bentuk ikut bentuk itu.** Bila kepala dan badan satu potong, mata, mulut, dan perutnya dibawa tulang yang membawa potongan itu. Di tulang sendiri, semuanya bergeser melewati tepinya saat berlari atau memukul, walaupun jalannya terlihat benar.
 - Tangan yang memegang sesuatu tetap memegangnya. Bila bendanya dipegang di depan badan, lengannya ikut bersamanya.
 - Yang termasuk tanah tetap di sana: bayangan, atau cahaya yang dijatuhkan lampu. Saat lampunya bergerak, cahayanya sedikit berputar bersama lampunya dan tidak pernah turun ke bawah tanah.
 - Garis-garis terbuka yang saling bersilangan tetap utuh. Kelompokkan menurut apa yang digambarkannya, lalu gerakkan kelompoknya.
@@ -731,7 +732,7 @@ bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # bes
 | | |
 |---|---|
 | `--clip` | Klip yang ditampilkan, saat demi saat, atau sampai empat klip yang dipisahkan koma. Setiap klip lalu mendapat barisnya sendiri. `state.on` adalah sebuah [keadaan](#keadaan-yang-bertahan), dan `follow` menampilkan yang [mengikuti pointer](#mengikuti-pointer), sampai delapan arah. Tanpa ini, setiap klip menampilkan saat yang paling jelas, misalnya ketika pukulan mengenai, dan setiap keadaan tampilannya saat bertahan. `value.volume` menampilkan sebuah [nilai](#mengikuti-sebuah-angka) di angka 0 sampai 1, berdampingan |
-| `--moments` | Banyaknya saat dari klip itu, 8 bila tidak ditulis dan paling banyak 50. Dengan 1, yang tampil adalah saat yang paling jelas. Untuk beberapa klip masing-masing 5, atau kurang |
+| `--moments` | Banyaknya saat dari klip itu, 8 bila tidak ditulis dan paling banyak 50. Dengan 1, yang tampil adalah saat yang paling jelas. Untuk beberapa klip masing-masing 5, atau kurang. Untuk `walk` dan `run`, yang tampil adalah satu putaran langkah |
 | `--size` | Piksel setiap saat, 320 bila tidak ditulis, dari 100 sampai 1000 |
 | `--joints` | Titik bernama di setiap sendi, dan penggaris dalam satuan `drawing.svg` |
 | `--left` | Karakter menghadap kiri |
@@ -830,6 +831,8 @@ Editor terus mengamati filenya. Simpan gambar atau `character.toml` di program l
 
 Tekan *Blank canvas* di layar awal, atau **Draw**, tombol 1, saat sebuah karakter, maskot, atau komponen terbuka. Yang Anda gambar adalah `drawing.svg`, SVG biasa yang juga bisa dibuka program gambar lain.
 
+![Sebuah bentuk yang sedang dipegang di kanvas, titik-titiknya, dan angkanya di kanan](../media/editor-draw.webp)
+
 | Ambil | lalu |
 |---|---|
 | *Rectangle* (R), *Ellipse* (O), *Line* (L), atau *Polygon* (G), di kiri kanvas | Tarik, dan bentuknya jadi. Shift membuat sisinya sama, atau garisnya lurus |
@@ -852,6 +855,8 @@ Di kanan, *Design* memuat hal yang sama sebagai angka: letak, ukuran, dan putara
 - **Tanpa memilih apa pun** Anda meminta sesuatu yang baru, misalnya *gambar sebuah topi*, atau perubahan untuk seluruh gambar.
 - **Undo** mengembalikan seluruh jawaban dalam satu langkah.
 
+![Ekor baru dari agent di samping yang lama, sementara sebuah telinga sedang dipegang](../media/editor-ask.webp)
+
 **Buat ia bergerak.** Tekan *Make it move* di bawah gambar yang belum bergerak, lalu katakan bagaimana, misalnya *buat dia berjalan*. Kata-kata yang sama di bidang pesan juga bisa, dalam bahasa apa pun, dan Anda tidak perlu menyebutkan gambar itu apa. Agent Anda memegang seluruh gambar selama sekitar dua menit dan menyebutkan apa yang sedang dikerjakannya; Anda tetap bisa melihat-lihat, memperbesar, dan menekan *Stop*. Sesudah itu gambarnya bergerak di kanvas, menghadap ke arah yang Anda gambar:
 
 - **Kartunya** di chat menampilkan gambar Anda dan hasil yang bergerak. Tekan salah satunya untuk melihatnya besar. **Take back** mengembalikan gambarnya saja, persis seperti semula.
@@ -859,6 +864,8 @@ Di kanan, *Design* memuat hal yang sama sebagai angka: letak, ukuran, dan putara
 - **Karakter game punya lebih banyak gerakan** daripada yang Anda minta. Kartunya menyebutkan yang belum dilihat siapa pun: tekan gerakan itu di daftar sebelah kiri sebelum Anda memakainya.
 - **Gambar Anda tetap milik Anda.** Agent memotongnya menjadi bagian-bagian, tetapi saat diam ia terlihat seperti semula. Bila lebih dari seperseratusnya terlihat berbeda, kartunya mengatakannya dan menandai tempatnya.
 - **Lanjutkan sesudahnya** seperti biasa: menggambar di atasnya, meminta satu bagian, atau meminta gerakan lain. Yang Anda tambahkan belum termasuk bagian mana pun dan hanya terlihat di *Draw* sampai ia termasuk; editor mengatakannya.
+
+![Anjing yang digambar kini berjalan, dan kartu dengan gambar dan hasil yang bergerak](../media/editor-alive.webp)
 
 Gambar dari garis gelap, yang hampir tidak terlihat di kanvas gelap, mendapat latar terang dengan sendirinya. Matahari di kanan atas mengubahnya.
 
@@ -879,7 +886,7 @@ Layar awal menampilkan [sembilan belas komponen yang sudah jadi](#yang-sudah-jad
 
 **Buatan Anda sendiri.** *Make your own*, petak terakhir, membawa Anda ke kolom untuk kata-kata dengan *UI component* sudah terpilih: katakan ia harus menjadi apa, "sakelar dengan kucing yang tertidur saat mati", lalu [agent](#berbicara-dengan-agent-anda) Anda menggambarnya. Ia mulai dari yang sudah jadi dan paling dekat dengan kata-kata Anda. Yang Anda ambil bisa diubah dengan cara yang sama, di chat di sampingnya.
 
-![Sakelar yang sedang dicoba](../media/editor-try.webp)
+![Penggeser yang sedang dicoba](../media/editor-try.webp)
 
 **Try** adalah mode yang pertama terbuka untuk semua yang memakai `kind = "ui"`, juga untuk yang Anda atau agent Anda gambar. Gambarnya menjawab mouse Anda seperti di halaman: disentuh penunjuk, ditekan, menyala dan mati, memandang penunjuk, dan slider bisa digeser. Bilah di atasnya menyebut apa yang dimiliki gambar ini, dan tidak lebih:
 
@@ -934,7 +941,7 @@ Saat pertama kali dijalankan tanpa nama, editor menyambut Anda dengan lima karak
 3. **Choose your agent.** Agent yang ada di komputer ini, dengan tombol *Connect*. Satu baris di bawahnya membuka yang lain, beserta cara mendapatkannya. Masing-masing tampil dengan tandanya sendiri, yang merupakan merek dagang pemiliknya dan hanya dipakai untuk menyebut agent itu. Isinya sama dengan di [pengaturan](#pengaturan), dan hal lain di editor tidak membutuhkan agent. Sesudah agent menjawab dan menyebutkan model yang dimilikinya, Anda bisa memilihnya. [Bonekit AI](#bonekit-ai) ada di bawahnya. Anda bisa masuk dari sana, dan ia hanya dipakai bila Anda memilihnya.
 4. **Make something that moves.** Buka salah satu contoh, atau buat milik Anda sendiri: mulai dari [kanvas kosong](#menggambar-di-editor), [komponen UI](#sakelar-penanda-muat-dan-ikon-bergambar), karakter, atau [maskot](#maskot). Untuk kanvas dan komponen UI Anda tidak membutuhkan agent: Anda menggambar sendiri, atau mengambil yang sudah jadi. Contoh disalin ke folder karakter yang tampil di layar pertama, ke `Bonekit` di folder rumah Anda bila belum ada, atau ke folder yang Anda pilih, dan boleh Anda ubah. Gambar pada *Your own character* memperlihatkan cara karakter dibuat: gerakkan penunjuk di atasnya, dan garis antara tulang dan gambar mengikutinya. Salinan yang sudah ada dibuka apa adanya. Contoh boleh dipakai dengan menyebut pembuatnya, lihat [lisensinya](../../characters/LICENSE.md#lisensi-karakter-contoh).
 
-   ![Langkah keempat: kelima contoh, dan di bawahnya sakelar, hati, dan penggeser, figur di antara tulang dan gambarnya, dan maskot di halaman dan di aplikasi](../media/editor-welcome-first.webp)
+   ![Langkah keempat: kelima contoh, dan di bawahnya gambar di kanvas kosong, sakelar, hati, dan penggeser, figur di antara tulang dan gambarnya, dan maskot di halaman dan di aplikasi](../media/editor-welcome-first.webp)
 
 5. **You are all set.** Beberapa tombol keyboard, dan tombol yang membuka pilihan Anda. Untuk karakter Anda sendiri, selama belum ada agent yang tersambung dan Bonekit AI tidak dipilih, tombol itu menuju pengaturan untuk menyambungkannya. Untuk komponen UI, tombol itu menuju yang sudah jadi, dan untuk kanvas langsung ke sana. Baru tombol inilah yang menulis file.
 

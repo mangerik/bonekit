@@ -47,7 +47,7 @@ struct Test {
 
 impl Test {
     fn open(test: &str, text: &str) -> Test {
-        let folder = own_folder(&format!("alive-{test}")).join("nubi");
+        let folder = own_folder(&format!("alive-{test}")).join("my-game/nubi");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join("drawing.svg"), text).unwrap();
         Test::at(folder, &["claude-agent-acp", "bonekit"])
@@ -225,6 +225,7 @@ fn a_drawing_begins_to_move_and_goes_back() {
     test.make(&DOG);
     lands(&mut test);
     test.window.picture("alive-3-moves");
+    test.window.document("editor-alive");
     assert_eq!(test.window.harness.state().playing().unwrap().0, "walk");
     assert!(test.said("nubi is a game character now"));
     assert!(test.said("It can also run, jump"));
@@ -345,6 +346,26 @@ fn says_that_the_drawing_itself_has_changed() {
     test.wait_for("The drawing itself changed too");
     test.window.run(3);
     test.window.picture("alive-changed");
+}
+
+/// The agent has filled dark lines with white, so what moves is bright. The drawing beside it still needs the light.
+#[test]
+fn a_dark_drawing_is_seen_beside_what_is_bright_now() {
+    let mut test = Test::open("bright", BIRD.before);
+    test.ask("Grow a walk");
+    let drawing = BIRD.drawing.replace("#3A3A3C", "#FFFFFF");
+    test.make(&Drawn {
+        drawing: drawing.leak(),
+        ..BIRD
+    });
+    lands(&mut test);
+    test.window.run(3);
+    test.window.picture("alive-bright");
+    let harness = &mut test.window.harness;
+    let card = harness.get_by_label("The drawing").rect();
+    let picture = harness.render().unwrap();
+    let ground = picture.get_pixel(card.left() as u32 + 4, card.center().y as u32);
+    assert!(ground[0] > 200, "{ground:?}");
 }
 
 #[test]
