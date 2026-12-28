@@ -736,9 +736,11 @@ fn an_untouched_canvas_closes_without_a_question_and_a_drawn_one_asks() {
             window.settle();
             assert!(window.harness.state().document().is_none());
         }
+        let left = std::fs::read_dir(&draft).into_iter().flatten().flatten();
+        let left: Vec<_> = left.map(|e| e.file_name()).collect();
         assert!(
             first.is_some() && made(&draft) != first,
-            "nothing is left behind"
+            "{left:?} of {first:?} is left behind, drawn: {drawn}"
         );
     }
     std::fs::remove_dir_all(home.parent().unwrap()).unwrap();

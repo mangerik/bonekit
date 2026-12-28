@@ -1060,8 +1060,21 @@ fn follows_the_kind_of_the_character() {
 /// For docs/media/, which takes them as .webp files, and large ones to hold beside a design.
 #[test]
 fn paints_the_pictures_of_the_documents() {
-    let kirana = root().join("characters/kirana");
-    let folder_of_programs = kit::own_folder("pictures").join("any");
+    let top = kit::own_folder("pictures");
+    // A new copy for each window. What is changed and not saved is put aside in the folder, and the next window, also one
+    // of another test, would bring it back.
+    let copies = std::cell::Cell::new(0);
+    let kirana = || {
+        copies.set(copies.get() + 1);
+        let folder = top.join(copies.get().to_string()).join("characters/kirana");
+        std::fs::create_dir_all(&folder).unwrap();
+        for file in ["character.toml", "drawing.svg"] {
+            let from = root().join("characters/kirana").join(file);
+            std::fs::copy(from, folder.join(file)).unwrap();
+        }
+        folder
+    };
+    let folder_of_programs = top.join("any");
     let sized = |folder: &Path, size, zoom| {
         let mut window = Window::sized(Some(folder.into()), size, zoom);
         // So that the panel looks as it does with an agent.
@@ -1071,7 +1084,7 @@ fn paints_the_pictures_of_the_documents() {
         window
     };
     let open = |folder: &Path| sized(folder, vec2(1440.0, 900.0), 1.5);
-    let mut window = open(&kirana);
+    let mut window = open(&kirana());
     window.press("walk");
     window.run(30);
     window.picture("doc-editor");
@@ -1080,7 +1093,7 @@ fn paints_the_pictures_of_the_documents() {
     window.pull(elbow, vec2(-12.0, 9.0));
     window.run(20);
     window.picture("doc-editor-joints");
-    let mut window = open(&kirana);
+    let mut window = open(&kirana());
     window.press("Pose");
     window.press("attack");
     window.press("an_u");
@@ -1090,7 +1103,7 @@ fn paints_the_pictures_of_the_documents() {
     window.pull(arm, vec2(6.0, -14.0));
     window.run(8);
     window.picture("doc-editor-pose");
-    let mut window = open(&kirana);
+    let mut window = open(&kirana());
     window.press("Pose");
     window.press("attack");
     window.press("chest");
@@ -1098,7 +1111,7 @@ fn paints_the_pictures_of_the_documents() {
     window.run(3);
     window.press("starts slowly");
     window.picture("doc-editor-timeline");
-    let mut window = open(&kirana);
+    let mut window = open(&kirana());
     window.press("Pose");
     window.press("attack");
     window.press("an_u");
@@ -1106,7 +1119,7 @@ fn paints_the_pictures_of_the_documents() {
     window.press("Curves");
     window.run(3);
     window.picture("doc-editor-curves");
-    let folder = copy_of("kirana", "pictures");
+    let folder = kirana();
     let mut window = open(&folder);
     let data = folder.join("character.toml");
     let text = std::fs::read_to_string(&data).unwrap();
@@ -1120,9 +1133,8 @@ fn paints_the_pictures_of_the_documents() {
     window.press("attack");
     window.key(Key::Space);
     window.picture("doc-editor-agent");
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
 
-    let mut window = sized(&kirana, vec2(1600.0, 1000.0), 2.0);
+    let mut window = sized(&kirana(), vec2(1600.0, 1000.0), 2.0);
     window.press("walk");
     window.run(30);
     window.picture("large-watch");
@@ -1139,7 +1151,7 @@ fn paints_the_pictures_of_the_documents() {
     window.press("Curves");
     window.run(3);
     window.picture("large-curves");
-    std::fs::remove_dir_all(folder_of_programs.parent().unwrap()).unwrap();
+    std::fs::remove_dir_all(&top).unwrap();
 }
 
 #[test]

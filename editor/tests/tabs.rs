@@ -566,6 +566,8 @@ static LIST: Mutex<()> = Mutex::new(());
 fn empty_list() -> MutexGuard<'static, ()> {
     let alone = LIST.lock().unwrap_or_else(PoisonError::into_inner);
     let _ = std::fs::remove_file(kit::settings().join("tabs.txt"));
+    // Drawings without a name open again as well, and `cargo test` gives every program the same settings.
+    let _ = std::fs::remove_dir_all(kit::settings().join("drawings"));
     alone
 }
 
