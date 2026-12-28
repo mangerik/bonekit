@@ -4,6 +4,7 @@
 mod kit;
 
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::Instant;
 
 use eframe::egui::{Event, Key, Modifiers, Pos2, Rect, Vec2, pos2, vec2};
@@ -666,6 +667,7 @@ fn says_what_cannot_hold_before_it_breaks() {
 
 #[test]
 fn a_new_drawing_gets_its_name_when_it_is_saved() {
+    let _alone = NAMES.lock().unwrap_or_else(PoisonError::into_inner);
     let home = own_folder("draw-name").join("my-game");
     std::fs::create_dir_all(home.join("taken")).unwrap();
     let mut window = Window::open(Some(home.clone()));
@@ -706,8 +708,18 @@ fn a_new_drawing_gets_its_name_when_it_is_saved() {
     std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
 }
 
+/// Two tests at once may get the same name for a new drawing, one after the other.
+static NAMES: Mutex<()> = Mutex::new(());
+
+fn start_drawing(window: &mut Window) {
+    let _alone = NAMES.lock().unwrap_or_else(PoisonError::into_inner);
+    window.press("Start drawing");
+    window.settle();
+}
+
 #[test]
 fn an_untouched_canvas_closes_without_a_question_and_a_drawn_one_asks() {
+    let _alone = NAMES.lock().unwrap_or_else(PoisonError::into_inner);
     let home = own_folder("draw-close").join("my-game");
     std::fs::create_dir_all(&home).unwrap();
     let mut window = Window::open(Some(home.clone()));
@@ -715,9 +727,7 @@ fn an_untouched_canvas_closes_without_a_question_and_a_drawn_one_asks() {
         window.press("Start drawing");
         window.settle();
         let draft = window.harness.state().document().unwrap().path.clone();
-        // Another test may take the same name as soon as it is free.
-        let made = |folder: &Path| std::fs::metadata(folder).and_then(|m| m.created()).ok();
-        let first = made(&draft);
+        assert!(draft.is_dir());
         if drawn {
             window.key(Key::O);
             pull(
@@ -736,12 +746,7 @@ fn an_untouched_canvas_closes_without_a_question_and_a_drawn_one_asks() {
             window.settle();
             assert!(window.harness.state().document().is_none());
         }
-        let left = std::fs::read_dir(&draft).into_iter().flatten().flatten();
-        let left: Vec<_> = left.map(|e| e.file_name()).collect();
-        assert!(
-            first.is_some() && made(&draft) != first,
-            "{left:?} of {first:?} is left behind, drawn: {drawn}"
-        );
+        assert!(!draft.exists(), "nothing is left behind, drawn: {drawn}");
     }
     std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
 }
@@ -1114,8 +1119,7 @@ fn an_unfinished_line_of_the_pen_is_on_the_disk() {
     let home = own_folder("draw-pen-kept").join("my-game");
     std::fs::create_dir_all(&home).unwrap();
     let mut window = Window::open(Some(home.clone()));
-    window.press("Start drawing");
-    window.settle();
+    start_drawing(&mut window);
     window.key(Key::P);
     corner(&mut window, 100.0, 100.0);
     corner(&mut window, 200.0, 100.0);
@@ -1403,8 +1407,7 @@ fn a_creature_is_drawn_from_the_blank_canvas_by_hand() {
     let home = own_folder("draw-creature").join("my-game");
     std::fs::create_dir_all(&home).unwrap();
     let mut window = Window::open(Some(home.clone()));
-    window.press("Start drawing");
-    window.settle();
+    start_drawing(&mut window);
     // Nearer with two fingers, and the paper a little to the side with the space key.
     let middle = there(&window, 256.0, 256.0);
     window.harness.hover_at(middle);
