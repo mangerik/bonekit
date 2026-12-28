@@ -1401,3 +1401,31 @@ fn goes_on_after_the_editor_was_closed() {
     assert!(!said(&window, go_on));
     let _ = std::fs::remove_file(&remembered);
 }
+
+/// The same as with one's own agent: the words at the part, and the answer in their place.
+#[test]
+#[ignore = "needs bonekit-ai and the fake gateway"]
+fn is_asked_for_a_part_at_the_canvas() {
+    let place = Place::new("ai-part");
+    let mut window = place.ready(&["bonekit"], Some(1000));
+    choose(&mut window, "Agent: No agent", "Fake small");
+    window.press("Draw");
+    window.press("sash");
+    let drawing = |window: &Window| window.harness.state().document().unwrap().drawing.clone();
+    let old = drawing(&window);
+    window.command(Modifiers::COMMAND, Key::K);
+    window.run(2);
+    window.harness.event(Event::Text("tint it green".into()));
+    wait_for(&mut window, COST);
+    show(&mut window, "part-prompt");
+    window.key(Key::Enter);
+    if window.harness.query_by_label("Go on").is_some() {
+        window.press("Go on");
+    }
+    wait_for(&mut window, "Before");
+    window.run(20);
+    show(&mut window, "part-ready");
+    assert_eq!(drawing(&window), old.replacen("#F6B73C", "#00FF66", 1));
+    window.press("Take back");
+    assert_eq!(drawing(&window), old);
+}

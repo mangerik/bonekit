@@ -20,6 +20,7 @@ use crate::paint::{Atlas, Canvas, Painter, View};
 use crate::stage;
 
 pub mod art;
+mod ask;
 mod design;
 mod layers;
 mod pencil;
@@ -423,11 +424,45 @@ fn plain(scene: &Scene) -> Vec<Step> {
     Stand::default().lay(&mut scene.clone()).1
 }
 
-/// By what an element is found again after somebody else has changed the drawing.
-#[derive(Clone, PartialEq)]
-struct Mark {
-    id: Option<String>,
-    kind: String,
+/// Where an element is after somebody has changed the drawing: found by its name, or by what the file says about it, or
+/// still at its place.
+fn found(i: usize, old: (&Scene, &str), new: (&Scene, &str)) -> Option<usize> {
+    let e = old.0.elements.get(i)?;
+    let there = new.0.elements.get(i);
+    if e.id.is_some() {
+        if there.is_some_and(|t| t.id == e.id) {
+            return Some(i);
+        }
+        if let Some(at) = new.0.elements.iter().position(|t| t.id == e.id) {
+            return Some(at);
+        }
+    }
+    let source = |(scene, text): (&Scene, &'_ str), i: usize| {
+        let range = scene.elements[i].range.clone();
+        text.get(range).map(String::from)
+    };
+    let own = source(old, i)?;
+    let same = |of: (&Scene, &str), k: usize| {
+        of.0.elements[k].range.len() == own.len() && source(of, k).as_ref() == Some(&own)
+    };
+    if there.is_some() && same(new, i) {
+        return Some(i);
+    }
+    // Of several that say the same, the one that comes at the same turn.
+    let turn = (1..i).filter(|k| same(old, *k)).count();
+    let mut all = (1..new.0.elements.len()).filter(|k| same(new, *k));
+    all.nth(turn).or_else(|| {
+        let still = old.0.elements.len() == new.0.elements.len();
+        (still && there.is_some_and(|t| t.kind == e.kind)).then_some(i)
+    })
+}
+
+/// What was in hand, and the drawing that its numbers count in.
+struct Aside {
+    chosen: Vec<usize>,
+    inside: usize,
+    scene: Option<Arc<Scene>>,
+    text: String,
 }
 
 pub struct Draw {
@@ -436,13 +471,19 @@ pub struct Draw {
     chosen: Vec<usize>,
     /// The group that was gone into, or 0 for the whole drawing.
     inside: usize,
-    /// Those of the scene that `chosen` counts in, and which change of the document it is from.
-    marks: Vec<Mark>,
+    /// The one that `chosen` counts in, its text, and which change of the document it is from.
     scene: Option<Arc<Scene>>,
+    text: String,
     /// The same as it stands in the file, and how each element of `scene` was moved from there.
     read: Option<Arc<Scene>>,
     moved_by: Vec<Affine>,
     revision: u64,
+    /// What is in hand, while the drawing is shown as it was before.
+    aside: Option<Aside>,
+    /// The parts that an agent has just now.
+    lent: Vec<usize>,
+    /// What is asked for at the canvas.
+    ask: ask::Ask,
     /// How the character stands, and the version of it that says so.
     stand: Stand,
     version: u64,
@@ -485,8 +526,11 @@ impl Default for Draw {
             tool: Tool::Select,
             chosen: vec![],
             inside: 0,
-            marks: vec![],
             scene: None,
+            text: String::new(),
+            aside: None,
+            lent: vec![],
+            ask: ask::Ask::default(),
             read: None,
             moved_by: vec![],
             revision: 0,
@@ -536,19 +580,20 @@ impl Draw {
             self.stand = stand.unwrap_or_default();
         }
         if self.revision == document.revision && self.scene.is_some() && !again {
-            return;
+            return self.see_lent(document);
         }
         self.revision = document.revision;
+        self.put_aside(document.looks_back());
         match document.scene() {
             Ok(scene) => {
                 self.broken = None;
                 let same = self.read.as_ref().is_some_and(|r| Arc::ptr_eq(r, &scene));
                 if same && !again {
-                    return;
+                    return self.see_lent(document);
                 }
                 self.read = Some(scene.clone());
                 let scene = self.laid(scene);
-                self.follow(&scene.0);
+                self.follow(&scene.0, document.shown_drawing());
                 self.moved_by = scene.1;
                 self.order = self.stand.order(&scene.0, &scene.2);
                 self.picture = Some(Picture::new(painter, &scene.0, scene.2));
@@ -562,6 +607,73 @@ impl Draw {
                 self.drag = None;
             }
         }
+        self.see_lent(document);
+    }
+
+    /// The drawing as it was before may not have what is in hand, which is taken up again afterwards.
+    fn put_aside(&mut self, back: bool) {
+        if back && self.aside.is_none() {
+            self.aside = Some(Aside {
+                chosen: std::mem::take(&mut self.chosen),
+                inside: std::mem::take(&mut self.inside),
+                scene: self.scene.clone(),
+                text: self.text.clone(),
+            });
+        } else if !back && let Some(aside) = self.aside.take() {
+            self.chosen = aside.chosen;
+            self.inside = aside.inside;
+            self.scene = aside.scene;
+            self.text = aside.text;
+        }
+    }
+
+    /// Lets go of what an agent gets.
+    fn see_lent(&mut self, document: &Document) {
+        self.lent.clear();
+        let Some(scene) = self.scene.clone() else {
+            return;
+        };
+        let lent = document.lent();
+        if lent.is_empty() {
+            return;
+        }
+        let all = 1..scene.elements.len();
+        let has = |i: &usize| {
+            scene.elements[*i]
+                .id
+                .as_ref()
+                .is_some_and(|id| lent.contains(id))
+        };
+        self.lent = all.filter(has).collect();
+        if self.has_agent(&scene, self.inside) == Some(true) {
+            self.inside = 0;
+        }
+        let before = self.chosen.len();
+        let mine = |i: &usize| self.has_agent(&scene, *i).is_none();
+        self.chosen = self.chosen.iter().copied().filter(mine).collect();
+        if self.chosen.len() != before {
+            self.held = None;
+            self.colour = None;
+        }
+        if self
+            .pen_line(&scene)
+            .is_some_and(|i| self.has_agent(&scene, i).is_some())
+        {
+            self.nib = None;
+            self.held = None;
+        }
+    }
+
+    /// Whether an agent has this element, or with false something in it.
+    fn has_agent(&self, scene: &Scene, i: usize) -> Option<bool> {
+        if i == 0 {
+            return None;
+        }
+        if self.lent.iter().any(|l| scene.within(i, *l)) {
+            return Some(true);
+        }
+        let holds = self.lent.iter().any(|l| scene.within(*l, i));
+        holds.then_some(false)
     }
 
     /// A drawing the way the character stands, how each element was moved for it, and what is painted.
@@ -579,33 +691,21 @@ impl Draw {
         }
     }
 
-    /// What was chosen is still at its place, or is found by its name, or is gone.
-    fn follow(&mut self, new: &Scene) {
-        let marks: Vec<Mark> = new
-            .elements
-            .iter()
-            .map(|e| Mark {
-                id: e.id.clone(),
-                kind: e.kind.clone(),
-            })
-            .collect();
-        let old = std::mem::replace(&mut self.marks, marks);
-        let marks = &self.marks;
-        let same = old.len() == marks.len();
-        // One alone has another name.
-        if same && old.iter().zip(marks).filter(|(a, b)| a != b).count() <= 1 {
+    /// What was chosen is found again in the new drawing, or is gone.
+    fn follow(&mut self, new: &Scene, text: &str) {
+        let before = std::mem::replace(&mut self.text, text.into());
+        let Some(old) = self.scene.as_ref().filter(|_| before != text) else {
             return;
-        }
-        let find = |i: &usize| {
-            let mark = old.get(*i)?;
-            if marks.get(*i) == Some(mark) && (same || mark.id.is_some()) {
-                return Some(*i);
-            }
-            mark.id.as_ref()?;
-            marks.iter().position(|m| m.id == mark.id)
         };
-        self.chosen = self.chosen.iter().filter_map(find).collect();
-        self.inside = find(&self.inside).unwrap_or(0);
+        let find = |i: usize| found(i, (old, &before), (new, text));
+        self.chosen = self.chosen.iter().filter_map(|i| find(*i)).collect();
+        self.inside = match self.inside {
+            0 => 0,
+            one => find(one).unwrap_or(0),
+        };
+        if let Some(held) = &mut self.held {
+            held.follow(find);
+        }
     }
 
     /// Takes these in hand, after a change that has put them there.
@@ -643,10 +743,14 @@ impl Draw {
         self.says = Some((words, now));
     }
 
-    /// The names of what is in hand, for the chat and for an agent.
     /// Whether the hand holds something down, so that nothing may change under it.
     pub fn pulls(&self) -> bool {
         self.drag.is_some()
+    }
+
+    /// Whether somebody writes at the canvas what should change.
+    pub fn prompts(&self) -> bool {
+        self.ask.prompts()
     }
 
     /// What the next message is about: what is chosen.
@@ -654,10 +758,11 @@ impl Draw {
         Asks {
             which: self.chosen.clone(),
             names: self.chosen_names(),
-            parts: vec![],
+            ..Asks::default()
         }
     }
 
+    /// The names of what is in hand, for the chat and for an agent.
     pub fn chosen_names(&self) -> Vec<String> {
         let Some(scene) = &self.scene else {
             return vec![];
@@ -811,6 +916,8 @@ impl Draw {
 
     /// What a press on a shape takes: the largest group around it that does not hold everything, within the group that
     /// was gone into.
+    ///
+    /// A group with something in it that an agent has cannot be taken as a whole, but everything else in it can.
     fn taken(&mut self, scene: &Scene, leaf: usize) -> usize {
         while !scene.within(leaf, self.inside) {
             self.inside = scene.elements[self.inside].up;
@@ -821,6 +928,10 @@ impl Draw {
         }
         // A group around the whole drawing is only its paper.
         if self.inside == 0 && one != leaf && scene.kids(0).count() == 1 {
+            self.inside = one;
+            return self.taken(scene, leaf);
+        }
+        if one != leaf && self.has_agent(scene, one) == Some(false) {
             self.inside = one;
             return self.taken(scene, leaf);
         }
@@ -862,8 +973,13 @@ impl Draw {
             return false;
         }
         self.says = None;
+        document.refused = false;
         document.draw(new);
-        true
+        let refused = std::mem::take(&mut document.refused);
+        if refused {
+            self.ask.refuse(now);
+        }
+        !refused
     }
 
     /// Why a change must not be made: another shape would look different after it, or the character would break.
@@ -1143,7 +1259,11 @@ impl Draw {
             && let Some(scene) = self.scene.clone()
         {
             let kids = scene.kids(self.inside);
-            self.chosen = kids.filter(|i| self.free(&scene, *i)).collect();
+            let mine = |i: &usize| self.free(&scene, *i) && self.has_agent(&scene, *i).is_none();
+            self.chosen = kids.filter(mine).collect();
+        }
+        if pressed(Modifiers::COMMAND, Key::K) {
+            self.ask.open(document.is_lent(), now);
         }
         if pressed(Modifiers::COMMAND, Key::CloseBracket) {
             self.order(document, true, false, painter, now);
@@ -1336,6 +1456,7 @@ impl Draw {
                 self.say(TWICE, now);
             }
             match leaf.map(|l| l.0) {
+                Some(leaf) if self.has_agent(&scene, leaf).is_some() => self.ask.refuse(now),
                 Some(leaf) if response.double_clicked() && self.chosen == [leaf] => {
                     self.choose_tool(Tool::Points);
                 }
@@ -1394,6 +1515,10 @@ impl Draw {
             }
         }
         match self.under(scene, at, near) {
+            Some((leaf, _)) if self.has_agent(scene, leaf).is_some() => {
+                self.ask.refuse(now);
+                Drag::Nothing
+            }
             // The original is not under the hand, so it does not go along.
             Some((leaf, true)) => {
                 let one = self.taken(scene, leaf);
@@ -1501,7 +1626,7 @@ impl Draw {
         }
         if let Some((r, mut all, scene)) = chosen {
             let touched = scene.kids(self.inside).filter(|i| {
-                self.free(&scene, *i) && {
+                self.free(&scene, *i) && self.has_agent(&scene, *i).is_none() && {
                     let mut leaves = scene.whole(*i).map(|k| &scene.elements[k]);
                     leaves.any(|e| !e.path.is_empty() && !e.hidden && touches(&e.path, r))
                 }
@@ -1676,11 +1801,23 @@ fn portrait(
             around.extend_with(v.at.into());
         }
     }
+    let around = Rect::from_center_size(around.center(), around.size() / part);
+    framed(painter, picture, shown, size, around)
+}
+
+/// What of a drawing lies in this frame, in the middle of a picture of this size.
+fn framed(
+    painter: &Painter,
+    picture: &Picture,
+    shown: impl Fn(usize) -> bool,
+    size: [u32; 2],
+    around: Rect,
+) -> Option<Canvas> {
     if !around.is_positive() {
         return None;
     }
     let [wide, high] = size.map(|n| n as f32);
-    let scale = (wide * part / around.width()).min(high * part / around.height());
+    let scale = (wide / around.width()).min(high / around.height());
     let view = View {
         scale: [scale; 2],
         shift: (vec2(wide, high) / 2.0 - around.center().to_vec2() * scale).into(),
@@ -1974,6 +2111,7 @@ impl Draw {
             painter.draw(&frame, &new.atlas, canvas, view, None);
         }
         p.image(canvas.id, sky, look::whole(), Color32::WHITE);
+        self.blue_line(ui, &p, &scene, way);
         self.frames(ui, &p, &scene, way);
     }
 
@@ -2146,6 +2284,7 @@ impl Draw {
             let zoom = ui.pixels_per_point();
             self.layers.paint(painter, &scene, picture, zoom);
         }
+        self.layers.marked = self.ask.marked(&self.lent);
         let gone = |i: usize| self.is_aside(&scene, i);
         let gone: Vec<bool> = (0..scene.elements.len()).map(gone).collect();
         let act = self
@@ -2165,6 +2304,9 @@ impl Draw {
         }
         match act {
             None => return,
+            Some(Act::Choose(i, _)) if self.has_agent(&scene, i).is_some() => {
+                self.ask.refuse(now);
+            }
             Some(Act::Choose(i, more)) => {
                 if self.tool != Tool::Points {
                     self.choose_tool(Tool::Select);
@@ -2204,24 +2346,24 @@ impl Draw {
             Some(stage::Zoom::Fit) => self.fit(),
             None => {}
         }
-        let copy = look::keys("Ctrl+D");
+        let [copy, ask] = ["Ctrl+D", "Ctrl+K"].map(look::keys);
         let keys: &[(&str, &str)] = match (self.tool, &self.chosen[..], self.inside) {
             (Tool::Select, [], 0) => &[
                 ("Click", "choose"),
-                ("Drag", "choose several"),
+                (&ask, "ask the AI"),
                 ("Space", "move the view"),
             ],
             (Tool::Select, [], _) => &[("Click", "choose"), ("Esc", "out of the group")],
             (Tool::Points | Tool::Pen | Tool::Pencil, ..) => self.point_hints(),
             (Tool::Select, ..) if self.may_go_in() => &[
                 ("Double click", "into the group"),
-                ("Shift", "one more"),
+                (&ask, "ask the AI"),
                 (&copy, "duplicate"),
             ],
             (Tool::Select, ..) => &[
                 ("Shift", "one more"),
+                (&ask, "ask the AI"),
                 (&copy, "duplicate"),
-                ("Esc", "let go"),
             ],
             (Tool::Line, ..) => &[("Drag", "draw"), ("Shift", "straight"), ("Esc", "back")],
             _ => &[("Drag", "draw"), ("Shift", "even sides"), ("Esc", "back")],
@@ -2375,7 +2517,7 @@ impl Draw {
         // Above the keys and the zoom.
         let at = pos2(
             sky.center().x - size.x / 2.0,
-            sky.bottom() - RIM - 46.0 - size.y,
+            sky.bottom() - RIM - 46.0 - size.y - self.ask.low,
         );
         let r = Rect::from_min_size(at, size);
         look::float(&p, r);

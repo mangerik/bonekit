@@ -14,7 +14,7 @@ use eframe::egui::{
 
 use crate::agents::{MAKERS, SERVICE};
 use crate::attach::{self, Attached, CHIP, Picture, Press, READS};
-use crate::chat::asked::Asks;
+use crate::chat::asked::{Asks, Came, few};
 use crate::chat::service::{Act, Stand, number};
 use crate::chat::{Changed, Chat, Item, Message, Phase, Question, Sheet, State, Step};
 use crate::document::Document;
@@ -62,6 +62,9 @@ pub struct View<'a> {
     pub now: Option<(&'a str, f64)>,
     pub copied: bool,
 }
+
+/// The answer is there.
+const READY: &str = "Ready";
 
 /// A clip to show, at a second of it if one was pressed.
 pub type Go = (String, Option<f64>);
@@ -268,14 +271,65 @@ impl Chat {
         go
     }
 
-    /// Only the field for the agent at the lower end of `r`, below something else. Gives where it begins.
-    pub fn foot(&mut self, ui: &mut Ui, r: Rect, view: &View, document: &mut Document) -> f32 {
+    /// Only the field for the agent at the lower end of `r`, below something else, and above it what is asked for at the
+    /// canvas. Gives where it begins, and whether the person wants to see all of the chat.
+    pub fn foot(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        view: &View,
+        document: &mut Document,
+    ) -> (f32, bool) {
         self.look();
-        let low = self.below(ui, r, view, document);
+        let mut low = self.below(ui, r, view, document);
+        let mut wanted = false;
+        if let Some((part, words, ends)) = self.at_canvas() {
+            let size = vec2(r.width() - 2.0 * NEAR, 40.0);
+            low -= size.y + NEAR;
+            let card = Rect::from_min_size(pos2(r.left() + NEAR, low), size);
+            let says = format!("{part} {words}, {ends}");
+            let response = look::press_as(ui, card, "at the canvas", says.trim(), None);
+            let p = ui.painter();
+            let edge = if response.hovered() { NEWS } else { BLUE_EDGE };
+            p.rect(card, 10.0, BLUE, Stroke::new(1.0, edge), StrokeKind::Inside);
+            let sign = card.left_center() + vec2(19.0, 0.0);
+            match (self.asking(), &ends[..]) {
+                (Some(_), _) => spinner(ui, sign),
+                (_, READY) => icon(p, sign, "check", 14.0, NEWS),
+                _ => icon(p, sign, "triangle-alert", 13.0, MUTED),
+            }
+            let right = card.right_center() - vec2(12.0, 0.0);
+            let color = if ends == READY { NEWS } else { MUTED };
+            let end = look::text(p, right, Align2::RIGHT_CENTER, &ends, TEXT, SIZE, color);
+            let mut x = card.left() + 34.0;
+            for (s, weight, color) in [(&part, BOLD, BRIGHT), (&words, TEXT, SOFT)] {
+                let text = one_line(ui, s, weight, color, end.left() - 10.0 - x);
+                let size = text.size();
+                p.galley(pos2(x, card.center().y - size.y / 2.0), text, color);
+                x += if size.x > 0.0 { size.x + 7.0 } else { 0.0 };
+            }
+            look::focus(p, &response, card, 10.0);
+            wanted = response.on_hover_text("Show the chat").clicked();
+        }
         if self.menu {
             self.list(ui, r, Some(document));
         }
-        low
+        (low, wanted)
+    }
+
+    /// What is asked for or answered at the canvas just now: the part, the words, and how far it is.
+    pub fn at_canvas(&self) -> Option<(String, String, String)> {
+        if let Some((asks, words, seconds)) = self.asking() {
+            return Some((few(&asks.names), words.into(), format!("{seconds} s")));
+        }
+        let (_, c, asked) = self.answered_last()?;
+        let ends = match (c.state, &asked.came) {
+            (State::Kept | State::Back, _) => return None,
+            (_, Came::Fine) => READY,
+            (_, Came::Same) => "Nothing changed",
+            (_, Came::Refused(..)) => "Not used",
+        };
+        Some((few(&asked.asks.names), asked.words.clone(), ends.into()))
     }
 
     /// The field, and above it what the service of Bonekit has to say.
@@ -1692,7 +1746,11 @@ fn changed(ui: &mut Ui, i: usize, c: &Changed, document: &Document, leads: bool)
     let asks = "The files have changed since. Taking this back takes that back too.";
     let asks = (c.state == State::Asks).then(|| p.layout_job(wrapped(asks, BRIGHT, HELD, inner)));
     let more = asks.as_ref().map_or(0.0, |t| t.size().y + 10.0);
-    let buttons = if c.state == State::Kept {
+    // Of an answer that changed nothing there is nothing to keep, but it can be looked at.
+    let came = c.asked.as_ref().map(|a| &a.came);
+    let refused = matches!(came, Some(Came::Refused(..)));
+    let same = matches!(came, Some(Came::Same));
+    let buttons = if c.state == State::Kept && !refused || same {
         0.0
     } else {
         10.0 + look::BUTTON
@@ -1701,6 +1759,7 @@ fn changed(ui: &mut Ui, i: usize, c: &Changed, document: &Document, leads: bool)
     let (card, response) = ui.allocate_exact_size(size, Sense::hover());
     let title = match c.state {
         State::Open | State::Asks => told.title.clone(),
+        State::Kept if refused || same => told.title.clone(),
         State::Kept => format!("{}, and kept", told.title),
         State::Back => "Taken back".into(),
     };
@@ -1773,6 +1832,16 @@ fn changed(ui: &mut Ui, i: usize, c: &Changed, document: &Document, leads: bool)
         look::button(ui, r, None, name, weight).clicked()
     };
     match c.state {
+        _ if same => {}
+        _ if refused => {
+            let name = match document.looks_back() {
+                true => "Yours again",
+                false => "Its answer",
+            };
+            if press(ui, name, Weight::Ghost) {
+                wish = Some(Wish::Before(i));
+            }
+        }
         State::Open => {
             let first = if leads { Weight::Solid } else { Weight::Ghost };
             if press(ui, "Keep", first) {

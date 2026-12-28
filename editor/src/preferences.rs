@@ -601,6 +601,7 @@ pub const KEYS: [(&str, &[(&str, &str)]); 6] = [
             ("The points of the shape in hand", "Enter"),
             ("End the line of the pen", "Enter, Esc"),
             ("One unit, and ten", "Arrows, Shift+Arrows"),
+            ("Ask your agent for what is chosen", "Ctrl+K"),
             ("Duplicate", "Ctrl+D"),
             ("Group, and take it apart", "Ctrl+G, Ctrl+Shift+G"),
             ("Copy, cut and paste shapes", "Ctrl+C, Ctrl+X, Ctrl+V"),

@@ -32,6 +32,13 @@ pub struct Held {
     pub used: usize,
 }
 
+impl Held {
+    /// The numbers of the elements have changed.
+    pub fn follow(&mut self, find: impl Fn(usize) -> Option<usize>) {
+        self.one = find(self.one).unwrap_or(0);
+    }
+}
+
 /// A line that the pen has begun.
 pub struct Nib {
     /// Where it begins, in the drawing. Nothing is in the file before there is a second point.
@@ -177,7 +184,7 @@ impl Draw {
     }
 
     /// The line of the pen, if it is in the file by now.
-    fn pen_line(&self, scene: &Scene) -> Option<usize> {
+    pub(super) fn pen_line(&self, scene: &Scene) -> Option<usize> {
         let name = self.nib.as_ref()?.name.as_ref()?;
         (1..scene.elements.len()).find(|i| scene.elements[*i].id.as_ref() == Some(name))
     }
@@ -360,6 +367,9 @@ impl Draw {
     }
 
     fn choose_leaf(&mut self, scene: &Scene, leaf: usize, again: bool, now: f64) {
+        if self.has_agent(scene, leaf).is_some() {
+            return self.ask.refuse(now);
+        }
         self.inside = scene.elements[leaf].up;
         self.chosen = vec![leaf];
         self.held = None;

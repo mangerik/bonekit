@@ -104,8 +104,8 @@ pub struct Question {
 
 /// What one message has changed in the two files.
 pub struct Changed {
-    before: [String; 2],
-    after: [String; 2],
+    pub before: [String; 2],
+    pub after: [String; 2],
     pub told: Told,
     pub state: State,
     /// What was asked for in the drawing, whose answer came in one piece.
@@ -1175,7 +1175,11 @@ impl Chat {
                     return self.fault(blind(&name), None);
                 }
                 let place = result.pointer("/agentCapabilities/sessionCapabilities/systemPrompt");
-                let intro = acp::intro(&talk.agent.program, commands);
+                let intro = acp::intro(
+                    &talk.agent.program,
+                    commands,
+                    crate::document::is_drawing(&talk.folder),
+                );
                 let has_place = place.is_some_and(|p| !p.is_null());
                 let session = acp::session(
                     &talk.folder,
@@ -2204,7 +2208,14 @@ mod tests {
             "Higher [a bit]\n\nand faster"
         );
         for program in ["claude", "codex"] {
-            assert_eq!(own_words(&acp::intro(Path::new(program), false)), "");
+            for alone in [false, true] {
+                let intro = acp::intro(Path::new(program), false, alone);
+                assert_eq!(own_words(&intro), "");
+                assert_eq!(
+                    intro.contains("no character.toml") || intro.contains("write no "),
+                    alone
+                );
+            }
         }
         assert_eq!(own_words("[what]"), "[what]");
         assert_eq!(own_words(&acp::clean_words(service::CLOSE)), "");

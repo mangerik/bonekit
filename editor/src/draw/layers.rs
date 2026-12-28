@@ -12,7 +12,9 @@ use eframe::wgpu;
 
 use super::{Picture, name_of};
 use crate::icons::icon;
-use crate::look::{self, ACCENT_LIGHT, BRIGHT, FAINT, HIT, HOVER, MEDIUM, MUTED, SIZE, SOFT, TEXT};
+use crate::look::{
+    self, ACCENT_LIGHT, BRIGHT, FAINT, HIT, HOVER, MEDIUM, MUTED, NEWS, SIZE, SOFT, TEXT,
+};
 use crate::paint::{Canvas, Painter, View};
 
 const ROW: f32 = 29.0;
@@ -57,6 +59,8 @@ pub struct Layers {
     /// Which one is pulled to another place.
     pulled: Option<usize>,
     pointed: Option<usize>,
+    /// What an agent has or has just changed, and whether it is still at it.
+    pub marked: (Vec<usize>, bool),
     /// All small pictures in one, and whether they are those of the drawing as it is.
     pictures: Option<Canvas>,
     painted: bool,
@@ -386,6 +390,18 @@ impl Layers {
         x += SMALL + 9.0;
         // From the right: what is held, what is hidden, and what is not understood.
         let mut right = r.right() - 4.0;
+        // On a closed group for what is in it.
+        let closed = !self.open.contains(&key(scene, i));
+        let (marked, busy) = &self.marked;
+        let is = |m: &usize| *m == i || closed && scene.within(*m, i);
+        if marked.iter().any(is) {
+            let middle = pos2(right - 11.0, y);
+            match busy {
+                true => crate::chat_panel::spinner(ui, middle),
+                false => _ = p.circle_filled(middle, 3.0, NEWS),
+            }
+            right -= 22.0;
+        }
         let states = [
             (e.locked, "lock", "lock-open", "Unlock", "Lock"),
             (e.hidden, "eye-off", "eye", "Show", "Hide"),

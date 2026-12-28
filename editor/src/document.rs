@@ -623,6 +623,11 @@ impl Document {
         }
     }
 
+    /// The drawing in view, which may be the one before a change.
+    pub fn shown_drawing(&self) -> &str {
+        self.shown()[1]
+    }
+
     /// The shapes of the drawing, read once for each change.
     pub fn scene(&mut self) -> Result<Arc<Scene>, String> {
         if let Some((_, scene)) = self.scene.as_ref().filter(|s| s.0 == self.revision) {

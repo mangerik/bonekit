@@ -1274,6 +1274,8 @@ impl App {
         }
         if self.tab.mode == Mode::Draw {
             if let Some(document) = &mut self.tab.document {
+                // An answer may have given the shapes other numbers just now.
+                self.tab.draw.refresh(document, &self.painter);
                 self.tab.draw.keys(ui, sky, document, &self.painter);
             }
             return;
@@ -1817,6 +1819,7 @@ impl App {
 
     /// The drawing under the hand.
     fn draw_it(&mut self, ui: &mut Ui, sky: Rect) {
+        let (view, may) = (self.for_agent(), !self.asks());
         let Some(document) = &mut self.tab.document else {
             return;
         };
@@ -1825,8 +1828,13 @@ impl App {
         draw.interact(ui, sky, document, &self.painter);
         // What the hand has just changed is seen in this frame already.
         draw.refresh(document, &self.painter);
+        draw.follow_answer(document, &self.tab.chat);
         draw.paint(ui, sky, document, &self.painter);
         draw.over(ui, sky, document);
+        let chat = &mut self.tab.chat;
+        if draw.asking(ui, sky, document, &self.painter, chat, view, may) {
+            self.tab.design = false;
+        }
         self.tab.ready = true;
     }
 
@@ -1950,6 +1958,10 @@ impl App {
         if let Some(i) = look::choices(ui, place, &PAGES, &[], &[], on) {
             self.tab.design = i == 0;
         }
+        if self.tab.design && self.tab.chat.at_canvas().is_some() {
+            let at = place.right_center() - vec2(8.0, 0.0);
+            ui.painter().circle_filled(at, 2.5, look::NEWS);
+        }
         look::hair_across(
             ui.painter(),
             head.x_range(),
@@ -1983,7 +1995,10 @@ impl App {
             return;
         }
         let said = self.tab.chat.items.len();
-        let low = self.tab.chat.foot(ui, r, &view, document);
+        let (low, wanted) = self.tab.chat.foot(ui, r, &view, document);
+        if wanted {
+            self.tab.design = false;
+        }
         // What comes back stands in the chat, and what is about a part stands at that part.
         let at_part = |c: &Chat| c.asking().is_some_and(|a| !a.0.parts.is_empty());
         if self.tab.chat.items.len() > said && !at_part(&self.tab.chat) {
@@ -2271,7 +2286,8 @@ impl App {
             }
             Some(2) => {
                 self.refused = false;
-                if let Some((_, Then::Send(words))) = self.tab.calling.take() {
+                let call = self.tab.calling.take();
+                if let Some((_, Then::Send(words))) = call.filter(|_| !self.tab.draw.prompts()) {
                     self.tab.chat.give_back(words);
                 }
             }
@@ -2285,7 +2301,8 @@ impl App {
         };
         if let Err(trouble) = document.settle(folder) {
             document.notice = Some(trouble);
-            if let Some(Then::Send(words)) = then {
+            // They are still where they were written, if that was at the canvas.
+            if let Some(Then::Send(words)) = then.filter(|_| !self.tab.draw.prompts()) {
                 self.tab.chat.give_back(words);
             }
             return;
@@ -2297,7 +2314,7 @@ impl App {
         match (then, &mut self.tab.document) {
             (Some(Then::Close), _) => self.close(self.at, ctx),
             (Some(Then::Send(words)), Some(document)) => {
-                self.tab.design = false;
+                self.tab.design &= words.asks.is_some();
                 self.tab.chat.send(words, document, ctx);
             }
             _ => {}
@@ -2568,7 +2585,8 @@ impl App {
                     } else if let Some((message, document)) =
                         self.tab.chat.unread.take().zip(self.tab.document.as_mut())
                     {
-                        self.tab.design = false;
+                        // What is about a part comes back at that part.
+                        self.tab.design &= message.asks.is_some();
                         self.tab.chat.send(message, document, ui.ctx());
                     }
                 }

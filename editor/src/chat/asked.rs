@@ -19,6 +19,8 @@ pub struct Asks {
     pub parts: Vec<String>,
     /// How a person reads their names.
     pub names: Vec<String>,
+    /// The last answer was taken back for it.
+    pub again: bool,
 }
 
 impl Asks {
@@ -36,7 +38,7 @@ impl Asks {
         Asks {
             which,
             names,
-            parts: vec![],
+            ..Asks::default()
         }
     }
 }
@@ -53,7 +55,6 @@ pub struct Asked {
     pub asks: Asks,
     /// Of the person.
     pub words: String,
-    pub seconds: u64,
     pub came: Came,
     /// What else looks different than before.
     pub others: Vec<String>,
@@ -104,7 +105,16 @@ impl Asked {
 }
 
 /// What the agent hears about the parts in hand: where each stands, and that it changes only them.
-fn about(document: &mut Document, parts: &[String]) -> Option<String> {
+fn about(document: &mut Document, asks: &Asks) -> Option<String> {
+    const LOOK: &str =
+        "Look at it with look, and with part if it is small, before you say that you are done.";
+    let parts = &asks.parts;
+    let again = match asks.again {
+        true => {
+            " The person has taken your last answer to this back and asks once more: do it in another way."
+        }
+        false => "",
+    };
     let scene = document.scene().ok()?;
     let one = |id: &String| {
         let i = scene
@@ -134,7 +144,13 @@ fn about(document: &mut Document, parts: &[String]) -> Option<String> {
     };
     let all: Vec<String> = parts.iter().filter_map(one).collect();
     let (which, id) = match all.len() {
-        0 => return None,
+        0 => {
+            return Some(format!(
+                "Nothing is chosen. If this asks for something new, draw it as one new <g> in drawing.svg with an id that says \
+                 what it is, where it belongs and in the style of the rest, and change no other shape. The person goes on \
+                 drawing meanwhile. {LOOK}{again}"
+            ));
+        }
         1 => ("this one", "its id"),
         _ => ("these", "their ids"),
     };
@@ -148,8 +164,7 @@ fn about(document: &mut Document, parts: &[String]) -> Option<String> {
     };
     Some(format!(
         "In hand: {}. Change only {which} and keep {id}. If one becomes several shapes, put them into one <g> with that id, \
-         in the same place.{bones} The person is drawing on the others right now. Look at it with look and part before you \
-         say that you are done.",
+         in the same place.{bones} The person is drawing on the others right now. {LOOK}{again}",
         all.join("; ")
     ))
 }
@@ -163,7 +178,7 @@ impl Chat {
         words: &str,
         document: &mut Document,
     ) -> Option<String> {
-        let line = about(document, &asks.parts);
+        let line = about(document, asks);
         document.lend(asks.parts.clone());
         self.asking = Some(Asking {
             asks: asks.clone(),
@@ -190,6 +205,43 @@ impl Chat {
         let mut all = self.items.iter().enumerate().skip(from);
         all.find_map(|(i, item)| match item {
             Item::Changed(c) => Some((i, c, c.asked.as_ref()?)),
+            _ => None,
+        })
+    }
+
+    /// What was said last after the last message, by the agent or about it.
+    pub fn last_words(&self) -> Option<&str> {
+        let mut all = self.items.iter().rev();
+        all.find_map(|i| match i {
+            Item::Agent { text, .. } | Item::Note { text, .. } => Some(Some(&text[..])),
+            Item::Person(_) => Some(None),
+            _ => None,
+        })?
+    }
+
+    /// What the last message about the drawing got for an answer if it changed nothing: its number, the words, and
+    /// whether something went wrong.
+    pub fn only_said(&self) -> Option<(usize, &str, bool)> {
+        let at = self
+            .items
+            .iter()
+            .rposition(|i| matches!(i, Item::Person(m) if m.asks.is_some()))?;
+        let bad = self.items[at + 1..].iter().find_map(|i| match i {
+            Item::Note {
+                text, bad: true, ..
+            } => Some(&text[..]),
+            _ => None,
+        });
+        match bad {
+            Some(why) => Some((at, why, true)),
+            None => Some((at, self.last_words()?, false)),
+        }
+    }
+
+    /// The words of the last message.
+    pub fn last_wish(&self) -> Option<&str> {
+        self.items.iter().rev().find_map(|i| match i {
+            Item::Person(message) => Some(&message.text[..]),
             _ => None,
         })
     }
@@ -253,25 +305,40 @@ impl Chat {
         };
         let mut told = changed::tell(&answer.before, &answer.after);
         if !moves {
-            // The pictures say it, and the names of the parts stand in the title.
+            // The pictures say it.
             told.rows.clear();
         }
+        let names = few(&asking.asks.names);
+        told.title = match (&came, &names[..]) {
+            (Came::Refused(..), _) => "Not used".into(),
+            (Came::Same, _) => "Nothing has changed".into(),
+            (_, _) if moves => told.title,
+            (_, "") => "Changed in the drawing".into(),
+            (_, names) => format!("Changed {names}"),
+        };
         self.left = Some(answer.after.clone());
+        let asked = Asked {
+            asks: asking.asks,
+            words: asking.words,
+            came,
+            others,
+            kept: answer.kept,
+            scenes,
+            changed,
+        };
+        told.rows
+            .extend(asked.says().into_iter().map(|after| changed::Row {
+                name: String::new(),
+                before: None,
+                after,
+                clip: None,
+            }));
         self.items.push(Item::Changed(Changed {
             before: answer.before,
             after: answer.after,
             told,
             state: State::Open,
-            asked: Some(Asked {
-                asks: asking.asks,
-                words: asking.words,
-                seconds: self.seconds.unwrap_or(asking.since.elapsed().as_secs()),
-                came,
-                others,
-                kept: answer.kept,
-                scenes,
-                changed,
-            }),
+            asked: Some(asked),
         }));
         self.to_end = true;
     }

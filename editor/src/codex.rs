@@ -650,7 +650,7 @@ mod tests {
     fn is_never_told_that_it_can_only_read() {
         let wish = |method: &str| {
             let mut codex = Codex::default();
-            let intro = crate::acp::intro(Path::new("codex"), false);
+            let intro = crate::acp::intro(Path::new("codex"), false, false);
             let bonekit = json!({ "name": "bonekit", "command": "/bin/bonekit", "args": ["mcp"] });
             let session = json!({ "cwd": "/tmp/oren", "sessionId": "t0", "mcpServers": [bonekit],
                 "systemPrompt": { "content": [{ "type": "text", "text": intro }] } });
@@ -877,7 +877,7 @@ mod tests {
                 }
             }
         };
-        let intro = acp::intro(&agent.program, false);
+        let intro = acp::intro(&agent.program, false, false);
         let session = acp::session(&folder, &top.join("none"), &top, Some(&intro), false);
         let say = json!({ "prompt": [{ "type": "text", "text": "change it" }] });
 

@@ -177,6 +177,12 @@ impl Agent {
                             step(&id, check, json!({ "content": content }));
                         }
                         "say" => words(about),
+                        // The whole drawing anew, or something that is none.
+                        "draw" => {
+                            std::fs::copy(about, &places[0]).unwrap();
+                            step(&id, edit(&places[0]), json!({}));
+                        }
+                        "die" => std::process::exit(3),
                         _ => break,
                     }
                 }
@@ -320,6 +326,13 @@ impl Agent {
             "die" => {
                 eprintln!("no more credit for somebody@example.org");
                 std::process::exit(3);
+            }
+            // One colour of the drawing, wherever it runs.
+            "tint" => {
+                let place = std::env::current_dir().unwrap().join("drawing.svg");
+                let text = std::fs::read_to_string(&place).unwrap();
+                std::fs::write(&place, text.replacen("#F6B73C", "#00FF66", 1)).unwrap();
+                words("It is green now.");
             }
             "greet" => {
                 words(

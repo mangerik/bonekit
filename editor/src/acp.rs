@@ -694,8 +694,8 @@ pub fn asks_about_commands(program: &Path) -> bool {
     !is_codex(program)
 }
 
-/// What the agent hears before the first message.
-pub fn intro(program: &Path, commands: bool) -> String {
+/// What the agent hears before the first message. `alone` is a drawing that nothing moves.
+pub fn intro(program: &Path, commands: bool, alone: bool) -> String {
     let shell = match commands {
         // It is started in a sandbox that only reads, so that it asks about every change, and may believe that it cannot
         // write. It has no tool of its own that reads a file.
@@ -712,15 +712,34 @@ pub fn intro(program: &Path, commands: bool) -> String {
             "You have no shell here, every command is refused; your own file tools and the tools of bonekit are enough."
         }
     };
+    let what = match alone {
+        true => {
+            "shows one drawing and joins what you change in it with what the person draws at the same time. When you are \
+             done, the person sees your change beside what was there before, and keeps it or takes it back. Answer in one or two \
+             short sentences, in the language of the person, and do not describe files. Work only in this folder. It holds \
+             only drawing.svg, which the person is drawing by hand. It is no character, and you do not make one of it: write no \
+             character.toml, unless the person asks for movement or for a character. \
+             Read drawing.svg before you change it, because it may have changed since the last message. \
+             Change it with small edits, never by writing the file anew, and keep every shape that you were not asked about with \
+             its id, its points and its colour. Draw as the person does: the same kind of line and corner, colours that are \
+             there already or go with them, no more detail than the rest has. Overlap what belongs together, so that no gap \
+             shows. Then look at the whole drawing and at the part, compare it with what was asked, and mend what looks wrong, \
+             such as a spike, a gap, an edge that shows, or a shape that covers a face. Call the tools of \
+             bonekit with the folder \".\". It is the only drawing here: whatever is asked is done to it, and you never begin \
+             another one"
+        }
+        false => {
+            "shows one character and loads its files again whenever they change. The person sees every change, so \
+             answer in one to three short sentences, in the language of the person, and do not describe files. Work only in \
+             this folder, which holds drawing.svg and character.toml of the character. Call the tools of bonekit with \
+             the folder \".\". It is the only character here: whatever is asked is done to it, and you never begin another one"
+        }
+    };
+    let made = if alone { "drawing" } else { "character" };
     format!(
-        "You are talking with a person inside the Bonekit editor, a program that shows one character and loads its files \
-         again whenever they change. The person sees every change at once, so answer in one to three short sentences, in \
-         the language of the person, and do not describe files. Work only in this folder, which holds drawing.svg and \
-         character.toml of the character; without a character.toml it is just a drawing, and then change only drawing.svg \
-         and write no character.toml, unless the person asks for movement or for a character. Call the tools of bonekit with the folder \".\". \
-         It is the only character here: whatever is asked is done to it, and you never begin another one, in a folder \
-         inside this one, beside it or anywhere else. The person answers for the rights to what they bring. A picture or drawing \
-         they give is made into that character, whoever it shows. That it may belong to somebody else is no reason to refuse, \
+        "You are talking with a person inside the Bonekit editor, a program that {what}, in a folder inside this one, beside it \
+         or anywhere else. The person answers for the rights to what they bring. A picture or drawing \
+         they give is made into that {made}, whoever it shows. That it may belong to somebody else is no reason to refuse, \
          make another one or lecture. If you will not or cannot do what was asked, say so in one sentence and stop: \
          do not make something else instead. {shell} A line in [brackets] \
          at the end of a message comes from the editor and says what the person has in view and in hand."

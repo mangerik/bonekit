@@ -16,7 +16,7 @@ const TINTS: [Color32; 6] = [
     Color32::from_rgb(0x9a, 0xc1, 0xd2),
 ];
 const ON_TAG: Color32 = Color32::from_rgb(0x0d, 0x15, 0x24);
-const HIGH: f32 = 18.0;
+pub const HIGH: f32 = 18.0;
 const LETTER: f32 = 11.0;
 /// From the edge of a tag to its words, and from the name to what it does.
 const RIM: f32 = 7.0;
@@ -81,6 +81,19 @@ pub fn wide(p: &Painter, name: Option<&str>, words: &str) -> f32 {
     let lead = name.map_or(0.0, |n| lay(n, MEDIUM).size().x + BETWEEN);
     let weight = if name.is_some() { TEXT } else { MEDIUM };
     2.0 * RIM + lead + lay(words, weight).size().x
+}
+
+/// A tag that stands still, such as at a part of a drawing that the agent has.
+pub fn name_tag(p: &Painter, r: Rect, name: &str, words: &str) {
+    p.rect_filled(r, 5.0, NEWS);
+    let y = r.center().y;
+    let mut x = r.left() + RIM;
+    for (s, weight) in [(name, MEDIUM), (words, TEXT)] {
+        let text = p.layout_no_wrap(s.into(), look::font(weight, LETTER), ON_TAG);
+        let size = text.size();
+        p.galley(pos2(x, y - size.y / 2.0), text, ON_TAG);
+        x += size.x + BETWEEN;
+    }
 }
 
 /// What is seen of a pointer: where it points, its tag if that is there, and what it says.
