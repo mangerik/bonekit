@@ -696,7 +696,13 @@ impl Start {
                 _ => None,
             };
             let card = card.map(|(card, wide)| (card, vec2(wide, service::high(ui, card, wide))));
-            let extra = card.as_ref().map_or(0.0, |(_, size)| size.y + 12.0);
+            // What a run costs stands as a line below the open field.
+            let line = if self.open && stand.is_some() {
+                20.0
+            } else {
+                0.0
+            };
+            let extra = card.as_ref().map_or(line, |(_, size)| size.y + 12.0);
             let extra = extra + if below { 28.0 + SLIM } else { 0.0 };
             let shelf_high = self.shelf.as_ref().map_or(0.0, |s| s.high(wide));
             let shelf = rim + canvas + GAP + high + extra + 32.0;

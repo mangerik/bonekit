@@ -878,6 +878,9 @@ fn makes_a_character_from_the_start_screen() {
     programs(&place.folder, &OWN);
     let mut window = place.window(&home, &OWN);
     place.answered(&mut window);
+    // The field opens when it is taken in hand.
+    window.harness.get_by_label("What should it be?").click();
+    window.run(3);
     choose(&mut window, "Agent: Claude Code", "Fake large");
     let cost = "Fake large · About 40 to 120 credits, never more than 160 · Goes to Nobody through Bonekit";
     wait_for(&mut window, cost);

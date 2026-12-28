@@ -277,10 +277,7 @@ fn an_icon_that_is_off_says_its_name_and_why() {
             "Only for a move that plays once, on the ground",
         ),
         ("New chat", "Nothing was said in this one yet"),
-        (
-            "Earlier conversations",
-            "There is none about this character",
-        ),
+        ("Earlier conversations", "There is none here"),
     ] {
         hover(&mut window, name);
         assert!(says(&window, why), "{name}");
