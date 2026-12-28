@@ -457,7 +457,9 @@ impl Document {
     /// Writes unsaved work beside the files a moment after the last change, and while somebody goes on without a rest
     /// every few seconds. A crash asks nobody first.
     fn put_aside(&mut self) {
-        if !self.is_folder() || self.revision == self.aside.done {
+        // A save is no new revision, and what lies there is not wanted any more after it.
+        let saved = self.aside.lies && !self.unsaved();
+        if !self.is_folder() || (self.revision == self.aside.done && !saved) {
             return;
         }
         let now = Instant::now();
@@ -965,9 +967,17 @@ impl Document {
             return;
         }
         self.seen = self.stamps();
-        if self.seen != self.taken {
+        if self.seen != self.taken || self.is_other_text() {
             self.read();
         }
+    }
+
+    /// Whether the files say something else than what was read or written here last. Two writes within a few
+    /// milliseconds may have the same time, and the same length too.
+    fn is_other_text(&self) -> bool {
+        let text = |file| std::fs::read(file).unwrap_or_default();
+        let mut all = self.files().into_iter().zip(self.on_disk());
+        self.is_folder() && all.any(|(file, known)| text(file) != known.as_bytes())
     }
 
     /// Whether it lies beside the settings, because it has no name yet.
@@ -1567,6 +1577,28 @@ mod tests {
         }
     }
 
+    /// What lies beside a saved drawing would come back at the next start, also over what has been changed since then.
+    #[test]
+    fn a_save_takes_away_what_was_put_aside() {
+        let folder = folder("saved-aside", PLAIN);
+        let ctx = egui::Context::default();
+        let aside = folder.join(&left_over(0)[1]);
+        let mut document = Document::open(&folder, &ctx);
+        document.draw(PLAIN.replace("M0", "M-7"));
+        let since = Instant::now();
+        for saved in [false, true] {
+            if saved {
+                document.save();
+            }
+            while aside.exists() == saved {
+                assert!(since.elapsed() < Duration::from_secs(30), "{saved}");
+                document.refresh(&ctx);
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
     /// Whoever saves second has not seen yet what the first one has saved.
     #[test]
     fn saving_in_two_editors_keeps_the_work_of_both() {
@@ -1578,6 +1610,14 @@ mod tests {
         first.draw(two.replace("M0 0", "M1 1"));
         second.draw(two.replace("M5 5", "M6 6"));
         first.save();
+        // As if both had saved in the same moment. The length is the same anyway.
+        let file = std::fs::File::options()
+            .write(true)
+            .open(folder.join(FILES[1]));
+        let [_, Some((then, _))] = second.taken else {
+            panic!("it was read");
+        };
+        file.unwrap().set_modified(then).unwrap();
         second.save();
         assert!(on_disk().contains("M1 1") && on_disk().contains("M6 6"));
         assert!(!second.unsaved());
