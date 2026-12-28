@@ -2210,4 +2210,26 @@ mod tests {
         assert!(with.contains(&"arm"), "{with:?}");
         assert!(read(&text).elements.iter().all(|e| e.line.is_none()));
     }
+
+    #[test]
+    fn a_group_taken_apart_leaves_its_shapes_where_they_were() {
+        let text = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 9 9\">\n  <g id=\"a\" transform=\"translate(3 4)\">\n    <path id=\"b\" d=\"M0 0H1V1Z\"/>\n  </g>\n  <path id=\"c\" d=\"M0 0H1V1Z\"/>\n</svg>\n";
+        let (new, which) = ungroup(text, 1).unwrap();
+        assert_eq!(which, [1]);
+        assert!(
+            new.contains("translate(3 4)") && !new.contains("<g"),
+            "{new}"
+        );
+        assert!(new.find("\"b\"") < new.find("\"c\""));
+        // What the group gives to all in it would be lost.
+        let red = text.replace("id=\"a\"", "id=\"a\" fill=\"#FF0000\"");
+        assert!(ungroup(&red, 1).is_err() && ungroup(text, 2).is_err());
+        // Two of different groups go into one, in front where the last of them was.
+        let (new, which) = group(text, &[2, 3], "d").unwrap();
+        assert!(
+            new.find("\"d\"") < new.find("\"b\"") && new.find("\"b\"") < new.find("\"c\""),
+            "{new}"
+        );
+        assert_eq!(which, [2]);
+    }
 }

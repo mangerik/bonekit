@@ -1072,6 +1072,59 @@ fn points_are_moved_added_removed_and_made_smooth() {
 }
 
 #[test]
+fn a_frame_takes_several_points_and_they_move_together() {
+    let folder = drawing("points-frame", NUBI);
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("tail");
+    window.key(Key::A);
+    window.run(2);
+    let all: Vec<Pos2> = (0..5).map(|n| point(&window, n)).collect();
+    let r = Rect::from_points(&all).expand(12.0);
+    // From outside of the shape, over the upper three of its points.
+    let low = (r.top() + 12.0 + r.bottom()) / 2.0;
+    let inside: Vec<usize> = (0..5).filter(|n| all[*n].y < low).collect();
+    let to = pos2(r.right(), low);
+    pull(&mut window, r.min, to - r.min, Modifiers::NONE);
+    assert_eq!(text(&window), NUBI, "a frame changes nothing");
+    let first = all[inside[0]];
+    pull(&mut window, first, vec2(-30.0, 0.0), Modifiers::NONE);
+    for (n, was) in all.iter().enumerate() {
+        let far = if inside.contains(&n) { -30.0 } else { 0.0 };
+        let is = point(&window, n);
+        assert!((is - *was - vec2(far, 0.0)).length() < 0.6, "{n}");
+    }
+    assert!(inside.len() > 1 && inside.len() < 5);
+    undo(&mut window);
+    assert_eq!(text(&window), NUBI);
+    gone(&folder);
+}
+
+/// What a crash leaves is what lies on the disk: every point of the pen, while its line has no end yet.
+#[test]
+fn an_unfinished_line_of_the_pen_is_on_the_disk() {
+    let home = own_folder("draw-pen-kept").join("my-game");
+    std::fs::create_dir_all(&home).unwrap();
+    let mut window = Window::open(Some(home.clone()));
+    window.press("Start drawing");
+    window.settle();
+    window.key(Key::P);
+    corner(&mut window, 100.0, 100.0);
+    corner(&mut window, 200.0, 100.0);
+    corner(&mut window, 200.0, 300.0);
+    // Longer than the second after which it is written.
+    std::thread::sleep(std::time::Duration::from_millis(1200));
+    window.run(2);
+    let kept = window.harness.state().document().unwrap().path.clone();
+    let kept = kept.join("drawing.unsaved.svg");
+    let kept = std::fs::read_to_string(kept).unwrap();
+    assert!(kept.contains("M100 100 L200 100 L200 300"), "{kept}");
+    // Its last point is still in the hand, and the line goes on.
+    corner(&mut window, 100.0, 300.0);
+    assert_eq!(text(&window).matches("<path").count(), 1);
+    std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
+}
+
+#[test]
 fn a_round_shape_becomes_free_when_its_points_are_pulled_and_says_so_once() {
     let folder = drawing("free", NUBI);
     let mut window = Window::open(Some(folder.clone()));

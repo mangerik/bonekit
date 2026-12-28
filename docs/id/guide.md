@@ -792,9 +792,12 @@ Tekan *Blank canvas* di layar awal, atau **Draw**, tombol 1, saat sebuah karakte
 
 | Ambil | lalu |
 |---|---|
-| *Rectangle* (R), *Ellipse* (O), *Line* (L), atau *Polygon* (P), di kiri kanvas | Tarik, dan bentuknya jadi. Shift membuat sisinya sama, atau garisnya lurus |
+| *Rectangle* (R), *Ellipse* (O), *Line* (L), atau *Polygon* (G), di kiri kanvas | Tarik, dan bentuknya jadi. Shift membuat sisinya sama, atau garisnya lurus |
+| *Pen* (P) | Klik membuat sudut, tarikan membuat titik dengan lengkungan. Klik pada titik pertama menutup bentuknya, Enter atau Escape mengakhiri garisnya tetap terbuka. Urungkan mengambil kembali satu titik setiap kali |
+| *Pencil* (N) | Menggambarlah seperti di kertas. Goresannya menjadi garis yang tenang dengan sedikit titik, dan masih bisa Anda ubah |
+| *Points* (A), atau klik dua kali pada sebuah bentuk | Titik-titiknya tampak. Tarik satu, atau beberapa sekaligus dengan Shift atau bingkai. Tekan garisnya untuk menambah titik, Delete menghapusnya. Dua titik kecil di sampingnya membengkokkan lengkungan, dengan Alt masing-masing sendiri. Klik dua kali mengubah titik yang halus menjadi sudut, atau sebaliknya |
 | *Select* (V), dan sebuah bentuk | Bentuk itu berpindah. Titik-titik di sekelilingnya mengubah ukurannya, dan Shift menjaga perbandingannya. Titik bulat di atasnya memutarnya. Garis punya satu titik di setiap ujungnya |
-| Shift dan klik, atau bingkai yang ditarik mengelilingi beberapa bentuk | Semuanya berpindah bersama |
+| Shift dan klik, atau bingkai yang ditarik mengelilingi beberapa bentuk | Semuanya berpindah bersama. Ctrl+G, di Mac Cmd+G, menjadikannya satu kelompok, dan dengan Shift kelompok itu dibuka lagi |
 | Klik dua kali pada sebuah kelompok | Anda masuk ke kelompok itu, dan mengambil satu bentuk di dalamnya. Escape membawa Anda keluar lagi |
 | Tombol panah | Satu satuan, dengan Shift sepuluh |
 
@@ -804,12 +807,12 @@ Di kanan, *Design* memuat hal yang sama sebagai angka: letak, ukuran, dan putara
 
 - **Gambar baru mendapat namanya saat Anda menyimpannya.** Ia menjadi folder berisi `drawing.svg`. Tanpa `character.toml` ia hanya sebuah gambar, jadi *Watch*, *Joints*, dan *Pose* menunggu sampai file itu ada. Agent Anda bisa menulisnya.
 - **Hanya yang Anda sentuh yang berubah di file.** Setiap bentuk, komentar, dan atribut lain tetap seperti semula, byte demi byte.
+- **Persegi atau elips menjadi bentuk bebas** saat titik-titiknya Anda tarik. Editor mengatakannya satu kali. Bentuk dari Inkscape, Figma, atau Affinity bisa diubah di titik-titiknya dengan cara yang sama.
 - **Yang tidak bisa ditampilkan Bonekit**, misalnya blur, tetap ada di file. Tanda merah di lapisannya menyebutkan apa itu.
 - **Karakter tetap bisa bergerak.** Bagian-bagiannya adalah kelompok yang bernama, lihat [aturannya](#aturan-drawingsvg). Editor menolak perubahan yang membuatnya tidak bisa dibangun lagi, misalnya menghapus kepalanya, dan menyebutkan sebabnya. Bentuk baru masuk ke kelompok yang sedang Anda pegang; di luar kelompok ia tidak akan ikut bergerak, dan editor mengatakannya. Bila sebuah bagian Anda jauhkan dari sendinya, pindahkan juga sendinya di [*Joints*](#menata-sendi).
-- **Kelopak yang tertutup, mulut lain, dan tebasan** ada di gambar yang sama, tetapi akan menutupi karakternya. Lapisannya tampak samar, dan ditampilkan saat Anda menekannya.
+- **Digambar sekali, dipakai dua kali.** Banyak karakter punya satu gambar untuk kedua kaki, lengan, atau matanya. Yang jauh tampak sedikit lebih samar. Menekannya mengambil gambar aslinya, dan perubahannya terlihat pada keduanya.
+- **Kelopak yang tertutup, mulut lain, dan tebasan** ada di gambar yang sama, tetapi akan menutupi karakternya. Lapisannya ada di akhir daftar, dalam kelompok *Not shown now*, dan ditampilkan saat Anda menekannya.
 - **Setelah editor tertutup karena kesalahan**, yang belum disimpan kembali saat dibuka lagi.
-
-Belum ada pena, dan titik-titik sebuah lengkungan belum bisa dipindahkan di sini. Gambarlah bentuk seperti itu di program lain, atau biarkan agent Anda mengerjakannya.
 
 ### Komponen UI di editor
 

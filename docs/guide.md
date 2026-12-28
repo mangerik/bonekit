@@ -780,9 +780,12 @@ Press *Blank canvas* on the start screen, or **Draw**, the key 1, while a charac
 
 | Take | and it |
 |---|---|
-| *Rectangle* (R), *Ellipse* (O), *Line* (L) or *Polygon* (P), at the left of the canvas | Pull, and there is the shape. Shift gives even sides, or a straight line |
+| *Rectangle* (R), *Ellipse* (O), *Line* (L) or *Polygon* (G), at the left of the canvas | Pull, and there is the shape. Shift gives even sides, or a straight line |
+| *Pen* (P) | A click sets a corner, a pull sets a point with a curve. A click on the first point closes the shape, Enter or Escape ends the line open. Undo takes back one point at a time |
+| *Pencil* (N) | Draw as on paper. The stroke becomes a calm line with few points, which you can go on changing |
+| *Points* (A), or a double click on a shape | Its points show. Pull one, or several at once with Shift or a frame. A press on the line sets a new one, Delete takes one out. The two small ones beside a point bend the curve, with Alt each alone. A double click makes a corner of a smooth point, or the other way round |
 | *Select* (V), and a shape | Moves it. The points around it change its size, and Shift keeps the proportion. The round one above turns it. A line has a point at each end |
-| Shift and a click, or a frame pulled around several | They are moved together |
+| Shift and a click, or a frame pulled around several | They are moved together. Ctrl+G, on a Mac Cmd+G, makes one group of them, with Shift it is taken apart |
 | A double click on a group | You are in the group, and take one shape of it. Escape leads out again |
 | The arrow keys | One unit, with Shift ten |
 
@@ -792,12 +795,12 @@ The **layers** are at the left, each with a small picture. The top one lies in f
 
 - **A new drawing gets its name when you save it.** It becomes a folder with `drawing.svg` in it. Without a `character.toml` it is only a drawing, so *Watch*, *Joints* and *Pose* wait until it has one. Your agent can write it.
 - **Only what you touch changes in the file.** Every other shape, comment and attribute stays as it was, byte for byte.
+- **A rectangle or an ellipse becomes a free shape** when you pull its points. The editor says so once. A shape from Inkscape, Figma or Affinity can be changed at its points in the same way.
 - **What Bonekit cannot show**, such as a blur, stays in the file. A red sign at the layer says what it is.
 - **A character goes on moving.** Its parts are groups with names, see [the rules](#rules-for-drawingsvg). The editor refuses a change after which it could not be built, such as deleting its head, and says why. A new shape goes into the group that you have in hand; in none it would not move along, and the editor says so. Whoever moves a part away from its joint moves the joint after it in [*Joints*](#setting-the-joints).
-- **Closed lids, other mouths and slashes** lie in the same drawing, but would cover the character. Their layers are faint, and one is shown when you press it.
+- **Drawn once, used twice.** Many characters have one drawing for both legs, arms or eyes. The far one is shown a little quieter. Pressing it takes the original in hand, and a change is seen at both.
+- **Closed lids, other mouths and slashes** lie in the same drawing, but would cover the character. Their layers are at the end of the list, in the group *Not shown now*, and one is shown when you press it.
 - **After a crash** the next start brings back what was not saved.
-
-There is no pen yet, and the points of a curve cannot be moved here. Draw such shapes in another program, or let your agent do it.
 
 ### UI components in the editor
 
