@@ -176,7 +176,7 @@ fn one() -> f64 {
 fn thousand() -> f64 {
     1000.0
 }
-fn ink() -> String {
+pub fn ink() -> String {
     "#3B1426".into()
 }
 

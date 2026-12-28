@@ -15,6 +15,9 @@ use svgtypes::{Color, LengthUnit};
 
 use crate::problem::{At, Log, Source};
 
+pub mod edit;
+pub mod scene;
+
 pub type Point = [f64; 2];
 pub type Ring = Vec<Point>;
 /// Areas: each has an outer ring and then its holes, which run the other way round.
@@ -141,6 +144,30 @@ struct State<'a> {
     to: Affine,
     clip: Option<Rc<Areas>>,
     style: Style<'a>,
+}
+
+impl State<'_> {
+    /// Around the whole drawing.
+    fn outside() -> Self {
+        let style = Style {
+            fill: "#000000",
+            fill_opacity: 1.0,
+            fill_rule: NonZero,
+            stroke: "none",
+            stroke_opacity: 1.0,
+            width: 1.0,
+            cap: "butt",
+            join: "miter",
+            miter: None,
+            opacity: 1.0,
+            visible: true,
+        };
+        State {
+            to: Affine::IDENTITY,
+            clip: None,
+            style,
+        }
+    }
 }
 
 /// An element as the style sheet sees it.
@@ -384,24 +411,7 @@ impl<'a> Drawing<'a> {
 
     /// The coloured areas of a part, back to front.
     pub fn layers(&self, part: &str, log: &mut Log) -> Vec<Layer> {
-        let style = Style {
-            fill: "#000000",
-            fill_opacity: 1.0,
-            fill_rule: NonZero,
-            stroke: "none",
-            stroke_opacity: 1.0,
-            width: 1.0,
-            cap: "butt",
-            join: "miter",
-            miter: None,
-            opacity: 1.0,
-            visible: true,
-        };
-        let mut state = State {
-            to: Affine::IDENTITY,
-            clip: None,
-            style,
-        };
+        let mut state = State::outside();
         let el = self.parts[part];
         let mut reader = self.reader(part, log);
         // Drawing programs put layers, artboards and frames around the parts. Those may be hidden, and the part as well:
@@ -747,10 +757,15 @@ impl<'a> Reader<'_, 'a> {
             }
             return;
         }
-        let State { to, clip, style } = state;
-        if !style.visible {
-            return;
+        if state.style.visible {
+            self.ink(el, &state);
         }
+    }
+
+    /// The fill and the line of one shape, with what it passes on to its inside.
+    fn ink(&mut self, el: Node<'a, 'a>, state: &State<'a>) {
+        let State { to, clip, style } = state;
+        let to = *to;
         let path = self.shape(el, to);
         if style.fill != "none" {
             let fill = Fill {
