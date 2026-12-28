@@ -14,6 +14,8 @@ pub(super) struct Request {
     lent: Vec<String>,
     /// Those parts and the tags around them, as they stand in the drawing. They have to stay there.
     stands: Vec<String>,
+    /// It brings the drawing alive, so it has all of it, and `stands` is the whole text.
+    whole: bool,
     /// How many steps there were when it began, if the last one only gave the parts their ids.
     named: Option<usize>,
     /// The person wants it saved, which waits until the files are the window's again.
@@ -27,6 +29,8 @@ pub struct Answer {
     pub after: [String; 2],
     /// What the hand has changed too, and what the agent has left out although nobody asked for that.
     pub kept: Vec<String>,
+    /// It had all of the drawing.
+    pub whole: bool,
     /// Why nothing of it was taken, and the files of the agent.
     pub refused: Option<(String, [String; 2])>,
 }
@@ -105,9 +109,30 @@ impl Document {
             base,
             lent: parts,
             stands,
+            whole: false,
             named: self.named.take(),
             save: false,
         });
+    }
+
+    /// The agent makes something of the drawing that moves, so from now on it has all of it, as it is now. What the hand
+    /// has drawn since the message is joined with the answer.
+    pub fn lend_all(&mut self) {
+        self.end_gesture();
+        if let Some(request) = &mut self.request {
+            request.whole = true;
+            request.stands = vec![self.drawing.clone()];
+        }
+    }
+
+    /// Whether the agent has all of the drawing.
+    pub fn is_all_lent(&self) -> bool {
+        self.request.as_ref().is_some_and(|r| r.whole)
+    }
+
+    /// Whether the agent has begun to make something of the drawing that moves. Then there is a character.toml.
+    pub fn comes_alive(&self) -> bool {
+        self.is_drawing() && self.is_lent() && self.path.join(FILES[0]).is_file()
     }
 
     /// Puts what is not saved beside the files, while an agent still has them.
@@ -154,8 +179,11 @@ impl Document {
 
     /// Whether the parts that an agent has are in this drawing as they were.
     pub(super) fn spares(&self, drawing: &str) -> bool {
-        let stands = self.request.iter().flat_map(|r| &r.stands);
-        stands.into_iter().all(|s| drawing.contains(&s[..]))
+        let mut stands = self.request.iter().flat_map(|r| &r.stands);
+        match self.is_all_lent() {
+            true => stands.all(|s| s == drawing),
+            false => stands.all(|s| drawing.contains(&s[..])),
+        }
     }
 
     /// Whether the person wants it saved while the agent has the files. It is done with the answer.
@@ -173,11 +201,16 @@ impl Document {
     pub fn take_answer(&mut self) -> Option<Answer> {
         let Request {
             base,
-            lent,
+            mut lent,
+            whole,
             named,
             save,
             ..
         } = self.request.take()?;
+        if whole {
+            // It may cut and group every shape, so none stands in for what the agent has left out.
+            lent.clear();
+        }
         self.end_gesture();
         self.before = None;
         let read = |i: usize| std::fs::read(self.path.join(FILES[i]));
@@ -191,12 +224,13 @@ impl Document {
         let mine = [self.text.clone(), self.drawing.clone()];
         let result = match files.iter().any(Option::is_none) {
             true => Err("its drawing cannot be read".into()),
-            false => self.answered(&base, &mine, &theirs, &lent),
+            false => self.answered(&base, &mine, &theirs, &lent, whole),
         };
         let mut answer = Answer {
             before: mine.clone(),
             after: mine.clone(),
             kept: vec![],
+            whole,
             refused: None,
         };
         // What the files are without the changes that nobody has saved.
@@ -246,6 +280,7 @@ impl Document {
         mine: &[String; 2],
         theirs: &[String; 2],
         lent: &[String],
+        whole: bool,
     ) -> Result<([String; 2], [String; 2], Vec<String>), String> {
         if theirs == base {
             return Ok((mine.clone(), base.clone(), vec![]));
@@ -263,10 +298,13 @@ impl Document {
                 format!("drawing.svg: {why}")
             })
         };
-        let (drawing, mut kept) =
-            joined(&base[1], &mine[1], &theirs[1], join).ok_or_else(cannot)?;
-        let (on_disk, left_out) =
-            joined(&base[1], &base[1], &theirs[1], join).ok_or_else(cannot)?;
+        // What has become a character is taken as the agent has written it, if the hand has drawn nothing meanwhile.
+        let join = |mine: &str| match whole && mine == base[1] {
+            true => Some((theirs[1].clone(), vec![])),
+            false => joined(&base[1], mine, &theirs[1], join),
+        };
+        let (drawing, mut kept) = join(&mine[1]).ok_or_else(cannot)?;
+        let (on_disk, left_out) = join(&base[1]).ok_or_else(cannot)?;
         kept.extend(left_out);
         kept.sort();
         kept.dedup();
@@ -322,7 +360,11 @@ impl Document {
         to: &[String; 2],
     ) -> Option<([String; 2], Vec<String>)> {
         let join = |a: &str, b: &str, c: &str| bonekit_core::join(a, b, c, &[]);
-        let (drawing, kept) = joined(&from[1], &self.drawing, &to[1], join)?;
+        // Nothing was drawn since, so it is again what it was, to the byte.
+        let (drawing, kept) = match self.drawing == from[1] {
+            true => (to[1].clone(), vec![]),
+            false => joined(&from[1], &self.drawing, &to[1], join)?,
+        };
         let data = if self.text == from[0] {
             &to[0]
         } else {
@@ -644,6 +686,80 @@ mod tests {
         assert_eq!(sure, Ok(Some(vec![])));
         assert!(document.is_drawing() && !folder.join(FILES[0]).exists());
         assert_eq!(on_disk(&folder), DOG);
+        end(document, &folder);
+    }
+
+    const LEGS: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 200 100\">\n  <g id=\"dog\"><path id=\"tail\" d=\"M10 10h20v20z\" fill=\"#d98a45\"/><g id=\"head\"><path id=\"ear\" d=\"M60 10h20v20z\"/><path d=\"M90 10h20v20z\"/></g></g>\n  <circle id=\"ball\" cx=\"150\" cy=\"50\" r=\"9\"/>\n</svg>\n";
+    const MOVES: &str = "[character]\nkind = \"ui\"\nbox = [0, 0, 200, 100]\n[parts]\ndog = { at = [40, 40] }\n[idle]\ndog = 0\n";
+
+    #[test]
+    fn all_of_a_drawing_that_comes_alive_is_locked_and_comes_back_to_the_byte() {
+        let (folder, mut document) = open("alive");
+        lend(&mut document, "tail");
+        assert!(!document.comes_alive());
+        // Before the agent has begun with it, the hand goes on.
+        let more = DOG.replace("</svg>", "  <path id=\"grass\" d=\"M0 90h200\"/>\n</svg>");
+        document.draw(more.clone());
+        std::fs::write(folder.join(FILES[0]), MOVES).unwrap();
+        assert!(document.comes_alive());
+        document.lend_all();
+        document.draw(more.replace("M60 10", "M61 11"));
+        assert!(std::mem::take(&mut document.refused) && document.drawing == more);
+        document.undo();
+        assert!(std::mem::take(&mut document.refused) && document.drawing == more);
+        std::fs::write(folder.join(FILES[1]), LEGS).unwrap();
+        let answer = document.take_answer().unwrap();
+        assert!(
+            answer.whole && answer.refused.is_none(),
+            "{:?}",
+            answer.refused
+        );
+        assert!(document.drawing.contains("id=\"dog\"") && document.drawing.contains("grass"));
+        assert!(!document.is_drawing());
+        document.save();
+        // One more stroke, which stays when the answer goes.
+        let line = "  <path id=\"sun\" d=\"M0 0h9v9z\"/>\n</svg>";
+        document.draw(document.drawing.replace("</svg>", line));
+        document.end_gesture();
+        let kept = document.turn_back(&answer.after, &answer.before, false);
+        assert_eq!(kept, Ok(Some(vec![])));
+        // Only the comment, which the agent has left out, may stand in another line.
+        let plain = |s: &str| s.replace("  <!-- my dog -->\n", "");
+        assert!(document.drawing.contains("<!-- my dog -->"));
+        assert_eq!(
+            plain(&document.drawing),
+            plain(&more.replace("</svg>", line))
+        );
+        document.undo();
+        document.undo();
+        assert!(
+            document
+                .turn_back(&answer.after, &answer.before, false)
+                .unwrap()
+                .is_some()
+        );
+        assert!(document.is_drawing());
+        assert_eq!(document.drawing, more);
+        document.save();
+        assert_eq!(on_disk(&folder), more);
+        assert!(!folder.join(FILES[0]).exists());
+        end(document, &folder);
+    }
+
+    #[test]
+    fn a_character_that_cannot_be_built_leaves_only_the_drawing() {
+        let (folder, mut document) = open("half");
+        document.lend(vec![]);
+        document.lend_all();
+        std::fs::write(
+            folder.join(FILES[0]),
+            "[character]\nkind = \"mascot\"\n[parts]\nnose = ",
+        )
+        .unwrap();
+        std::fs::write(folder.join(FILES[1]), LEGS).unwrap();
+        assert!(document.take_answer().unwrap().refused.is_some());
+        assert!(document.is_drawing() && !folder.join(FILES[0]).exists());
+        assert_eq!([&document.drawing, &on_disk(&folder)], [DOG, DOG]);
         end(document, &folder);
     }
 

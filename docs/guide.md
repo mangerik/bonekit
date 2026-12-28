@@ -571,6 +571,46 @@ If the picture cannot be traced, begin with `bonekit new pip --mascot`, put the 
 
 At the end tell the person what still differs from the picture.
 
+## Bringing a drawing alive
+
+A person has made a drawing, in `drawing.svg`, and asks in their own words that it walks, waves, blinks or moves. There is no `character.toml` yet. The drawing is the person's work and stays as it is; you add what moves it. The style, the counts and the five layers of this guide do not apply, so ignore the hint `flat`.
+
+**Decide what it is**, by what is drawn and what was asked:
+
+| It is | `kind` in `[character]` | Moves |
+|---|---|---|
+| a figure with legs that walks, jumps or fights | none, a game character | `[idle]` and `[walk]` are written for it, all others are built in |
+| a figure or a thing that stands in its place and has something to say | `"mascot"` | `[idle]`, and two to four clips such as `[clip.wave]`, `[clip.hop]` |
+| a switch, a loader, an icon, a button of a page | `"ui"` | what it answers with, in `[on]` and `[clip.name]` |
+
+Then read `bonekit guide data` and `bonekit guide movement`, or `bonekit guide ui`, for how it is written. Do not call `bonekit new`: write `character.toml` yourself.
+
+**Keep the drawing.** Every shape, curve and colour stays, with its id, in its order. Change `drawing.svg` only with small edits, never by writing the file anew, and only for this:
+
+- **Group what moves together** into `<g id="...">` with plain names such as `body`, `head`, `leg_near`. A part of `[parts]` is one such group, or one shape with an id. Every shape lies in a part, or it stands still while the rest moves.
+- **Cut a shape that has to be more than one part**, such as a body with its legs in one path. Cut a leg off high inside of the body, two or three times as wide as the leg above the place where it comes out, and let both pieces overlap there, so that no step shows at the hip in any pose. The new edge lies inside of the other piece, in the same colour; the edge that is seen keeps its own points.
+- **What a moving part uncovers** is closed below it, in the colour that belongs there.
+- **Give the far one of two legs or arms of the same colour a slight dark tint**, `tint = [0.88, 0.88, 0.92, 1]` in its line of `[parts]`, only where the two cannot be told apart when they cross.
+- **A game character faces right in the file.** If the drawing faces left, put all of it into one group with `transform="matrix(-1 0 0 1 <width> 0)"`, where the width is that of the `viewBox`. The editor goes on showing it facing left. A mascot and a component stay as they are drawn.
+
+**Choose what bends.**
+
+- Bend a leg only where its edge runs smoothly, never in the notch above a foot or a paw, and keep the foot stiff. A short leg needs no knee that shows: a small bend is enough.
+- A small stiff thing, such as a tuft, a hat, a beak or a parcel, turns on one bone or goes with what carries it. It never bends, and it is no chain. Only what is long and soft is one: a tail, long ears, a scarf.
+- A hand that holds something stays at it. If the thing is held in front of the body, the arms go with it.
+- What belongs to the ground stays there: a shadow, or the light that a lamp throws. When its lamp moves, the light turns with the lamp a little and never goes below the ground.
+- Lines that are open and cross each other stay whole. Group them by what they show, and move the groups.
+
+**The movement that was asked for comes first**, and gets most of the care. Then a calm `[idle]`, in which it breathes and stands as it was drawn: at its beginning nobody may see a difference to the drawing. In a walk the foot on the ground stands still on it, the steps are as long as the legs allow, and the body goes up and down a little, once for each step.
+
+**Look, in this order**, with `bonekit look`:
+
+1. `--joints`: every joint lies inside of what it moves, and the picture is still the drawing.
+2. the movement that was asked for, with `--moments 8`: feet that slide or sink, a step or a gap at the hips, a tuft that folds, an edge of a cut that shows, two legs that melt into one, light below the ground. Mend what you see and look at it again.
+3. `check`, until it finds no mistakes. A hint about the style of the drawing is no reason to change it.
+
+Two or three rounds are enough. Say at the end in one or two sentences what it is now and what it does, and name nothing that you have not looked at.
+
 ## The program
 
 ```sh
@@ -712,7 +752,7 @@ bonekit look jump.mp4 --from 0.3 --to 0.7 --moments 12 -o middle.png    # the pa
 
 ### With an AI agent
 
-Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, the style of the examples, and eleven topics to look up: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `take`, `ui`, `follow` and `picture`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, and of the finished things for a page below them, so that it sees the finish that is expected.
+Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, the style of the examples, and twelve topics to look up: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `take`, `ui`, `follow`, `picture` and `alive`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, and of the finished things for a page below them, so that it sees the finish that is expected.
 
 `bonekit new` puts an `AGENTS.md` into the new folder. Most agents read a file of that name by themselves, and its few lines send them to the guide. In the folder of a mascot they also say that it is one. The build does not look at it; delete it if you like.
 

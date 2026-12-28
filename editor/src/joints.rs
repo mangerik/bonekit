@@ -46,15 +46,6 @@ fn point(entry: Entry) -> Option<([f64; 2], [Range<usize>; 2])> {
     }
 }
 
-/// The point under the character.
-pub fn origin(text: &str) -> [f64; 2] {
-    let outline = Outline::read(text);
-    let entries = outline.iter().flat_map(|o| o.section("character"));
-    let mut found = entries.filter(|(name, _)| name == "origin");
-    let found = found.find_map(|(_, e)| point(e));
-    found.map_or([0.0; 2], |p| p.0)
-}
-
 /// Every point of the file, or nothing while the text cannot be read.
 pub fn read(text: &str) -> Vec<Joint> {
     let Ok(outline) = Outline::read(text) else {

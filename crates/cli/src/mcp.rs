@@ -33,13 +33,14 @@ character.toml. You write both with your own file tools; these tools check them 
 
 Call `guide` first, without a topic, and follow it. It says how a good character is drawn and animated, step by step. \
 Then `new` to begin, with `mascot` for one that only stands and plays clips, `from` for a finished component of a web page, or `ui` to draw one yourself, `check` after each change until it finds \
-no mistakes and no hints, and `look` after each change that can be seen. Look at every movement before you say that you are done. `build` writes the file for the game or the web page.
+no mistakes and no hints, and `look` after each change that can be seen. Look at every movement before you are done. `build` writes the file for the game or the web page.
 A page plays it with `bonekit.js` and `bonekit.wasm`: `guide` with the topic button says where they are.
 
-If drawing.svg and character.toml lie in the project folder itself, that is the character to work on: do not call `new`, name \
+If drawing.svg and character.toml lie in the project folder itself, that is the one to work on: do not call `new`, name \
 the folder \".\", and make no other character anywhere. Only drawing.svg there is \
-just a drawing: `check` and `look` take it, and you write no character.toml unless something has to move. If you will \
-not do what was asked, say so in one sentence and stop; do not make something else instead.
+just a drawing: `check` and `look` take it. Write no character.toml unless it shall move; then follow `guide` with the \
+topic alive. If you will \
+not do what was asked, say so in one sentence and stop; make nothing else instead.
 
 Every folder is a path inside the project. Where the guide names a command such as `bonekit look hero --clip attack`, \
 call the tool of that name with the same words: folder hero, clip attack. The picture comes back with the answer, so \

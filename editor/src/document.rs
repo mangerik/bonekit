@@ -16,7 +16,7 @@ use toml::de::DeTable;
 use crate::acp;
 use crate::agent::Changes;
 use crate::text::NAMED;
-use crate::{colours, joints, settings};
+use crate::{colours, settings};
 pub use request::Answer;
 
 const FILES: [&str; 2] = ["character.toml", "drawing.svg"];
@@ -1160,9 +1160,8 @@ impl Worker {
                 let built = bonekit_core::compile_text(&job.name, &job.data, &job.drawing);
                 let result = match &built {
                     Ok(c) => {
-                        let origin = joints::origin(&job.data);
                         let texts = [job.data.clone(), job.drawing.clone()];
-                        Finished::read(c.bytes.clone(), origin, c.built_in.clone(), texts)
+                        Finished::read(c.bytes.clone(), c.origin, c.built_in.clone(), texts)
                     }
                     Err(problems) => Err(problems.iter().map(ToString::to_string).collect()),
                 };

@@ -841,8 +841,9 @@ impl Draw {
             self.fill
         );
         let added = edit::add(&document.drawing, into, &source);
+        let lost = !document.is_drawing() && into == Draw::ground_of(document);
         self.add(document, added, painter, now);
-        if into == 0 && !document.is_drawing() && self.says.is_none() {
+        if lost && self.says.is_none() {
             self.say(super::IN_NO_PART, now);
         }
     }

@@ -55,7 +55,7 @@ pub enum Item {
     },
     Step(Step),
     Question(Question),
-    Changed(Changed),
+    Changed(Box<Changed>),
     /// Said by the editor itself, with a line for a terminal if there is something to do.
     Note {
         text: String,
@@ -310,6 +310,12 @@ pub struct Chat {
     asking: Option<Asking>,
     /// The revision that the cards know of.
     settled: u64,
+    /// The drawing has just become something that moves, and this is the movement to show.
+    pub became: Option<String>,
+    /// The last message ended before the agent was done.
+    broken: bool,
+    /// The next message asks once more for what was taken back.
+    once_more: bool,
 }
 
 impl Default for Chat {
@@ -356,6 +362,9 @@ impl Default for Chat {
             wants_settings: false,
             asking: None,
             settled: 0,
+            became: None,
+            broken: false,
+            once_more: false,
         }
     }
 }
@@ -913,8 +922,13 @@ impl Chat {
         self.film = None;
         self.trouble = None;
         self.items.push(Item::Person(message.clone()));
+        // Until the agent says that it is done.
+        self.broken = true;
+        let again = std::mem::take(&mut self.once_more);
         let asks = message.asks.clone();
-        if let Some(asks) = asks.or_else(|| document.is_drawing().then(Asks::default)) {
+        let asks = asks.or_else(|| document.is_drawing().then(Asks::default));
+        if let Some(mut asks) = asks {
+            asks.again |= again;
             let line = self.lend(&asks, &message.text, document);
             message.view = line.or(message.view);
         }
@@ -1274,6 +1288,7 @@ impl Chat {
                 if let Some(run) = &mut self.run {
                     run.answered(end == Some("Stopped"));
                 }
+                self.broken = end.is_some();
                 self.finish(end);
             }
             Asked::Steer => {}
@@ -1565,13 +1580,13 @@ impl Chat {
                 false => changed::tell(&before, &after),
             };
             self.left = Some(after.clone());
-            self.items.push(Item::Changed(Changed {
+            self.items.push(Item::Changed(Box::new(Changed {
                 before,
                 after,
                 told,
                 state: State::Open,
                 asked: None,
-            }));
+            })));
         }
     }
 
@@ -1606,6 +1621,20 @@ impl Chat {
         match document.restore(&c.after) {
             Ok(()) => c.state = State::Open,
             Err(text) => self.fault(text, None),
+        }
+    }
+
+    /// Takes back what has become of a drawing, and puts the words into the field once more.
+    pub fn once_again(&mut self, item: usize, document: &mut Document) {
+        let Some(Item::Changed(c)) = self.items.get(item) else {
+            return;
+        };
+        let words = c.asked.as_ref().map(|a| a.words.clone());
+        self.take_back(item, document, false);
+        if matches!(self.items.get(item), Some(Item::Changed(c)) if c.state == State::Back) {
+            self.draft = words.unwrap_or_default();
+            self.begun = true;
+            self.once_more = true;
         }
     }
 

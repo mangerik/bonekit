@@ -9,20 +9,20 @@ use eframe::egui::text::{LayoutJob, TextWrapping};
 use eframe::egui::{
     self, Align, Align2, Color32, CornerRadius, FontSelection, Key, KeyboardShortcut, Label,
     Layout, Margin, Modifiers, Rect, Role, ScrollArea, Sense, Shape, Stroke, StrokeKind,
-    TextFormat, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
+    TextFormat, TextureId, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
 use crate::agents::{MAKERS, SERVICE};
 use crate::attach::{self, Attached, CHIP, Picture, Press, READS};
-use crate::chat::asked::{Asks, Came, few};
+use crate::chat::asked::{Asks, Being, Came, few};
 use crate::chat::service::{Act, Stand, number};
 use crate::chat::{Changed, Chat, Item, Message, Phase, Question, Sheet, State, Step};
 use crate::document::Document;
 use crate::film::{self, STRIP};
 use crate::icons::{icon, icon_with};
 use crate::look::{
-    self, ACCENT_LIGHT, BOLD, BRIGHT, EDGE, FAINT, GOOD, HIT, LINE, MUTED, NEWS, ON_LIGHT, Pressed,
-    RAISED, SIZE, SMALL, SOFT, TEXT, Weight,
+    self, ACCENT_LIGHT, BOLD, BRIGHT, EDGE, FAINT, GOOD, HIT, LINE, MEDIUM, MUTED, NEWS, ON_LIGHT,
+    Pressed, RAISED, SIZE, SMALL, SOFT, TEXT, Weight,
 };
 
 const HEAD: f32 = 44.0;
@@ -61,7 +61,26 @@ pub struct View<'a> {
     /// The clip and the second in view.
     pub now: Option<(&'a str, f64)>,
     pub copied: bool,
+    pub alive: Option<Pictures>,
+    /// What it is by now, and whether that can be changed.
+    pub now_is: Option<Being>,
+    pub may_become: bool,
 }
+
+/// For the card of a drawing that has begun to move.
+#[derive(Default)]
+pub struct Pictures {
+    /// The drawing before, and the thing that moves.
+    pub both: [Option<TextureId>; 2],
+    /// Both need a light ground.
+    pub pale: bool,
+    /// Where on the first one the drawing itself has changed, from 0 to 1 in both directions.
+    pub mark: Option<Rect>,
+}
+
+/// The two small pictures on such a card, each as wide and as high as this, and the room for its name.
+pub const ALIVE: Vec2 = vec2(132.0, 118.0);
+const CALLED: f32 = 20.0;
 
 /// The answer is there.
 const READY: &str = "Ready";
@@ -75,6 +94,10 @@ enum Wish {
     BringBack(usize),
     Keep(usize),
     Before(usize),
+    /// Takes it back and asks once more.
+    Again(usize),
+    /// It is to be something else.
+    Become(Being),
     Show(Arc<Picture>),
     GoOn,
     Go(Go),
@@ -98,8 +121,8 @@ fn beginnings(document: &Document) -> Vec<(&'static str, String)> {
                 "Give it other colours that go together, and change nothing else.",
             ),
             (
-                "Let it move",
-                "Make a character of it: give it the joints that suit it, and a calm way to stand.",
+                "Make it move",
+                "Make it move: let it stand calmly, and give it the moves that suit it.",
             ),
         ]
         .map(|(name, says)| (name, says.into()))
@@ -1092,6 +1115,8 @@ impl Chat {
             Wish::BringBack(i) => self.bring_back(i, document),
             Wish::Keep(i) => self.keep(i, document),
             Wish::Before(i) => self.show_before(i, document),
+            Wish::Again(i) => self.once_again(i, document),
+            Wish::Become(being) => self.become_another(being, document, ui.ctx()),
             Wish::GoOn => self.go_on(document, ui.ctx()),
             Wish::Show(picture) => self.large = Some(picture),
             Wish::Lines(i) => {
@@ -1396,7 +1421,7 @@ fn show(
         }
         Item::Step(step) => self::step(ui, step, view),
         Item::Question(q) => question(ui, i, q, leads),
-        Item::Changed(c) => changed(ui, i, c, document, leads),
+        Item::Changed(c) => changed(ui, i, c, view, document, leads),
         Item::Note {
             text, line, bad, ..
         } => {
@@ -1706,7 +1731,14 @@ fn question(ui: &mut Ui, i: usize, q: &Question, leads: bool) -> Option<Wish> {
 }
 
 /// The card about what a message has changed.
-fn changed(ui: &mut Ui, i: usize, c: &Changed, document: &Document, leads: bool) -> Option<Wish> {
+fn changed(
+    ui: &mut Ui,
+    i: usize,
+    c: &Changed,
+    view: &View,
+    document: &Document,
+    leads: bool,
+) -> Option<Wish> {
     const PAD: f32 = 12.0;
     const BETWEEN: f32 = 3.0;
     let wide = ui.available_width();
@@ -1755,7 +1787,15 @@ fn changed(ui: &mut Ui, i: usize, c: &Changed, document: &Document, leads: bool)
     } else {
         10.0 + look::BUTTON
     };
-    let size = vec2(wide, 10.0 + 22.0 + 6.0 + high + more + buttons + PAD);
+    // A drawing that has begun to move shows itself, and what it is.
+    let made = c.asked.as_ref().and_then(|a| a.made.as_ref());
+    let made = made.filter(|_| c.state == State::Open && leads);
+    let life = if made.is_some() {
+        ALIVE.y + 10.0 + 32.0 + 10.0
+    } else {
+        0.0
+    };
+    let size = vec2(wide, 10.0 + 22.0 + 6.0 + high + life + more + buttons + PAD);
     let (card, response) = ui.allocate_exact_size(size, Sense::hover());
     let title = match c.state {
         State::Open | State::Asks => told.title.clone(),
@@ -1780,6 +1820,81 @@ fn changed(ui: &mut Ui, i: usize, c: &Changed, document: &Document, leads: bool)
         go(ui, head, &format!("Go to {clip}"), clip);
     }
     let mut y = card.top() + 37.5;
+    let mut becomes = None;
+    if let Some(made) = made {
+        let side = ((inner - 28.0) / 2.0).min(ALIVE.x);
+        let first = Rect::from_min_size(pos2(card.left() + PAD, y), vec2(side, ALIVE.y));
+        let second = first.translate(vec2(inner - side, 0.0));
+        let Pictures { both, pale, mark } = view
+            .alive
+            .as_ref()
+            .map_or_else(Pictures::default, |a| Pictures { ..*a });
+        let ground = if pale { look::SHEET } else { look::WELL };
+        // Each of them shows itself large on the canvas.
+        let back = document.looks_back();
+        let all = [
+            (first, "The drawing", "See the drawing as it was"),
+            (second, "Moving", "See it move"),
+        ];
+        for (n, (r, name, about)) in all.into_iter().enumerate() {
+            let on = (n == 0) == back;
+            let response = look::press(ui, r, name, Some(on)).on_hover_text(about);
+            if response.clicked() && !on {
+                becomes = Some(Wish::Before(i));
+            }
+            p.rect_filled(r, 8.0, ground);
+            if let Some(picture) = both[n] {
+                let place = r.with_max_y(r.bottom() - CALLED);
+                let size = vec2(ALIVE.x, ALIVE.y - CALLED);
+                let size = size * (place.width() / size.x);
+                let place = Rect::from_center_size(place.center(), size);
+                p.image(picture, place, look::whole(), Color32::WHITE);
+                if let Some(mark) = mark.filter(|_| n == 0) {
+                    let at = |at: egui::Pos2| place.min + at.to_vec2() * place.size();
+                    let mark = Rect::from_min_max(at(mark.min), at(mark.max)).expand(2.0);
+                    let line = Stroke::new(1.5, look::HIT);
+                    p.rect_stroke(
+                        mark.intersect(r.shrink(3.0)),
+                        3.0,
+                        line,
+                        StrokeKind::Outside,
+                    );
+                }
+            }
+            let edge = if on || response.hovered() { NEWS } else { EDGE };
+            p.rect_stroke(r, 8.0, Stroke::new(1.0, edge), StrokeKind::Inside);
+            look::focus(&p, &response, r, 8.0);
+            let color = if pale { look::INK } else { SOFT };
+            let at = pos2(r.center().x, r.bottom() - 11.0);
+            look::text(&p, at, Align2::CENTER_CENTER, name, MEDIUM, SMALL, color);
+        }
+        icon(
+            &p,
+            pos2(card.center().x, first.center().y),
+            "arrow-right",
+            12.0,
+            MUTED,
+        );
+        y += ALIVE.y + 10.0;
+        let place = Rect::from_min_size(
+            pos2(card.left() + PAD, y),
+            vec2(look::choices_width(&p, &Being::SHORT, false), 28.0),
+        );
+        let on = Being::ALL
+            .iter()
+            .position(|b| *b == made.being)
+            .unwrap_or(0);
+        match view.now_is.filter(|_| view.may_become) {
+            Some(now) => {
+                let on = Being::ALL.iter().position(|b| *b == now).unwrap_or(on);
+                if let Some(new) = look::choices(ui, place, &Being::SHORT, &[], &[], on) {
+                    becomes = Some(Wish::Become(Being::ALL[new]));
+                }
+            }
+            None => look::only_one(ui, place, &Being::SHORT, on, "Not while the agent works"),
+        }
+        y += 32.0 + 10.0;
+    }
     for (n, (row, before, after, beside, high)) in lines.into_iter().enumerate() {
         let place = Rect::from_min_size(pos2(card.left() + PAD, y), vec2(inner, high));
         let left = p.with_clip_rect(
@@ -1818,6 +1933,7 @@ fn changed(ui: &mut Ui, i: usize, c: &Changed, document: &Document, leads: bool)
         p.galley(at, after, BRIGHT);
         y += high + BETWEEN;
     }
+    wish = wish.or(becomes);
     y += 10.5 - BETWEEN;
     if let Some(asks) = asks {
         let high = asks.size().y;
@@ -1850,14 +1966,17 @@ fn changed(ui: &mut Ui, i: usize, c: &Changed, document: &Document, leads: bool)
             if press(ui, "Take back", Weight::Ghost) {
                 wish = Some(Wish::TakeBack(i, false));
             }
-            let name = if document.looks_back() {
-                "Now"
-            } else {
-                "Before"
+            if made.is_some() && press(ui, "Ask again", Weight::Quiet) {
+                wish = Some(Wish::Again(i));
+            }
+            let name = match document.looks_back() {
+                true => "Now",
+                false => "Before",
             };
             let size = vec2(look::button_width(&p, name, true), look::BUTTON);
             let r = Rect::from_min_size(pos2(card.right() - PAD - size.x, y), size);
-            if look::button(ui, r, Some("eye"), name, Weight::Quiet).clicked() {
+            // Of what has begun to move, the two pictures are the buttons.
+            if made.is_none() && look::button(ui, r, Some("eye"), name, Weight::Quiet).clicked() {
                 wish = Some(Wish::Before(i));
             }
         }

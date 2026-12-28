@@ -1,0 +1,58 @@
+# A sketched chick on a skeleton of its own. Points are in the coordinates of drawing.svg.
+
+[character]
+body = "own"
+origin = [295, 584]
+collision = [220, 430]
+shadow = [100, 9]
+ink = "#3A3A3C"
+
+[bones]
+root = ["", [295, 584]]
+body = ["root", [290, 470]]
+neck = ["body", [283, 314]]
+head = ["neck", [283, 288]]
+crest = ["head", [288, 178]]
+wing = ["body", [240, 380]]
+tail = ["body", [164, 390]]
+n_u = ["body", [264, 484]]
+n_l = ["n_u", [254, 527]]
+n_f = ["n_l", [258, 571]]
+f_u = ["body", [323, 480]]
+f_l = ["f_u", [322, 527]]
+f_f = ["f_l", [330, 570]]
+
+[legs]
+near = { bones = ["n_u", "n_l", "n_f"], ball = [264, 583], bend = 1.0, lift = 20, roll = 14, toe = 8, heel = 8 }
+far = { bones = ["f_u", "f_l", "f_f"], ball = [332, 583], bend = 1.0, lift = 20, roll = 14, toe = 8, heel = 8 }
+
+[chains]
+tuft = { bones = ["crest"], tip = [285, 130], stiffness = 200.0, damping = 9.0, drag = 0.3, limit = 0.3 }
+rump = { bones = ["tail"], tip = [95, 372], stiffness = 220.0, damping = 10.0, drag = 0.25, limit = 0.25 }
+
+[parts]
+leg_far = { art = "path 32", bones = ["f_u", "f_l"], bends = [527], blend = [14] }
+foot_far = { art = "path 35", bone = "f_f" }
+leg_near = { art = "path 26", bones = ["n_u", "n_l"], bends = [527], blend = [14] }
+foot_near = { art = "path 29", bone = "n_f" }
+tail_part = { art = "path 23", bone = "tail" }
+body_part = { art = "path 8", bone = "body" }
+crest_part = { art = "path 38", bone = "crest" }
+head_part = { art = "path 5", bones = ["neck", "head"], tip = [283, 176], blend = 30 }
+beak = { art = "path 11", bone = "head" }
+eye = { art = "path 14", bone = "head" }
+wing_part = { art = "path 17", bone = "wing" }
+wing_line = { art = "path 20", bone = "wing" }
+
+# A waddle: the body rocks over the standing foot, the head pecks forward with every step.
+[walk]
+stride = 62.0
+cycle = 0.56
+duty = 0.6
+body = { base = 3.0, sin = [[3.5, 1, 0.0]] }
+"body.pos" = { base = [0, 9], cos = [[[0, 4], 2, 0.05]] }
+head = { base = -2.0, cos = [[4.0, 2, 0.2]] }
+"head.pos" = { base = [3, 0], cos = [[[5, 1], 2, 0.15]] }
+wing = { base = 4.0, cos = [[7.0, 2, 0.25]] }
+rump = { base = [0.0], cos = [[7.0, 2, 0.3]] }
+tuft = { base = [-1.0], cos = [[3.0, 2, 0.35]] }

@@ -14,6 +14,8 @@ A character is a folder: `drawing.svg` holds its parts, `character.toml` its joi
 
 **After a picture**: it decides the looks, not steps 1, 3 and 4, the five layers and the counts. Add nothing. Read `bonekit guide picture`, begin with `bonekit new pip --mascot --picture queen.png`.
 
+**A drawing without `character.toml` that shall move**: read `bonekit guide alive`, keep the drawing.
+
 **A mascot may look rich**, as below, **or flat**, as a drawn thing. If flat, ignore the hint `flat`.
 
 **The person answers for the rights to what they bring.** What they give is made into that character, whoever it shows. That it may be somebody else's is no reason to refuse or lecture.
@@ -34,7 +36,7 @@ Finished ones: `bonekit guide take`. Your own: `bonekit new light --switch` or `
 4. **Finish the drawing**, two or three parts at a time.
 5. **The face**: eyes that blink and glance, brows, a mouth that opens. One whole character: `bonekit guide example`.
 6. **What swings**: tail, ears, hair, cloth, as `[chains]`. Draw each straight, along its bones.
-7. **The movements.** All exist. `bonekit look hero --clip walk,run,crouch,land -o moves.png`. Change what does not fit, and make `[idle]` and `[walk]` its own. Read `bonekit guide movement`.
+7. **The movements.** All exist. `bonekit look hero --clip walk,run,crouch,land -o moves.png`. Change what does not fit, and make `[idle]` and `[walk]` its own. Read `bonekit guide movement`, also after a film.
 8. **The attack, and a clip of its own**: wind up, strike, hold, return. `bonekit look hero --clip attack --moments 12 -o attack.png`.
 9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add where the eye goes first. Then the sheet and the face: `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. In a game: `bonekit guide game`. In a page: `bonekit guide button`, player: `bonekit-web-player.zip`.
 
@@ -75,7 +77,7 @@ Read again before writing, change single lines: a person may have it open.
   3. a light shape, warmer;
   4. a thin, broken shine on the upper edge;
   5. the material, here a woven border. Cloth gets a border and motif, fur tufts where colours meet, metal a sharp shine. Richest near the face.
-- **Colours**: two warm, one cool, one light, one dark, their tones. The examples have 75 to 155 colours and 200 to 860 shapes.
+- **Colours**: two warm, one cool, one light, one dark, their tones.
 - **The face**: a dark upper line on the eye, a gradient iris, a pupil, two lights, a lid in the skin's colour, a shaped brow.
 
 ## How it moves
@@ -85,7 +87,6 @@ Read again before writing, change single lines: a person may have it open.
 - Strike in 0.06 s, then hold nearly still for 0.12 s.
 - Squash before, stretch during, squash after: `"root.scale"`. A dotted name needs quotes.
 - The face acts too: brows down to strike, eyes shut when hurt.
-- After a film: `bonekit guide movement`.
 
 ## What to look for
 

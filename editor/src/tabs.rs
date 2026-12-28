@@ -82,6 +82,10 @@ pub struct Sign<'a> {
     pub name: &'a str,
     pub path: Option<&'a PathBuf>,
     pub face: Option<TextureId>,
+    /// It needs a light ground.
+    pub pale: bool,
+    /// It was drawn facing left, and its file has it facing right.
+    pub left: bool,
     pub unsaved: bool,
     pub work: Work,
 }
@@ -432,7 +436,10 @@ fn one(ui: &Ui, r: Rect, n: usize, sign: &Sign, on: bool, calm: bool) -> Option<
             let (size, tint) = if light { (1.0, 1.0) } else { (0.8, 0.45) };
             let place = Rect::from_center_size(face.center(), FACE * size);
             let tint = Color32::WHITE.gamma_multiply(tint);
-            p.image(picture, place, look::whole(), tint);
+            if sign.pale {
+                p.rect_filled(place, 4.0, look::SHEET.gamma_multiply(size));
+            }
+            p.image(picture, place, look::facing(sign.left), tint);
         }
         None => icon(p, face.center(), "bone", 14.0, MUTED),
     }

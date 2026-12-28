@@ -29,6 +29,8 @@ struct Use {
 pub struct Stand {
     uses: Vec<Use>,
     aside: HashSet<String>,
+    /// It is shown the way it was drawn, also if its file holds it in a mirror.
+    turns: bool,
 }
 
 /// One thing to paint: the triangles of an element, at a place.
@@ -56,8 +58,8 @@ fn far(by: Affine) -> f64 {
 }
 
 impl Stand {
-    /// `text` is that of character.toml.
-    pub fn of(c: &Character, text: &str) -> Stand {
+    /// `text` is that of character.toml, and `origin` the point under the character.
+    pub fn of(c: &Character, text: &str, origin: [f64; 2]) -> Stand {
         let Ok(outline) = Outline::read(text) else {
             return Stand::default();
         };
@@ -80,10 +82,7 @@ impl Stand {
         // The finished file counts from the point on the ground below the character.
         let whole = outline.section("character");
         let of_whole = |name: &str| whole.iter().find(|e| e.0 == name).map(|e| e.1);
-        let origin = match numbers(of_whole("origin"))[..] {
-            [x, y] => Vec2::new(x, y),
-            _ => Vec2::ZERO,
-        };
+        let origin = Vec2::from((origin[0], origin[1]));
         let (there, back) = (Affine::translate(origin), Affine::translate(-origin));
         // Every bone straight, as it is drawn, and in view what is in view while it stands.
         let mut pose = c.drawn();
@@ -141,7 +140,11 @@ impl Stand {
         for used in &uses {
             aside.remove(&used.art);
         }
-        Stand { uses, aside }
+        Stand {
+            uses,
+            aside,
+            turns: !c.is_mascot(),
+        }
     }
 
     /// Whether this group is not seen while the character stands.
@@ -195,10 +198,51 @@ impl Stand {
         }
     }
 
+    /// What can be seen in the drawing and lies in no part of the character: the outermost element of each.
+    pub fn left_out(&self, scene: &Scene) -> Vec<usize> {
+        let known = |i: usize| self.is_part(scene, i);
+        let mut out: Vec<usize> = vec![];
+        for leaf in 1..scene.elements.len() {
+            let e = &scene.elements[leaf];
+            if e.path.is_empty() || e.bounds.is_none() || scene.is(leaf, |e| e.hidden) {
+                continue;
+            }
+            let mut at = leaf;
+            while at != 0 && !known(at) {
+                at = scene.elements[at].up;
+            }
+            if at != 0 {
+                continue;
+            }
+            let mut top = leaf;
+            loop {
+                let up = scene.elements[top].up;
+                if up == 0 || scene.whole(up).any(known) {
+                    break;
+                }
+                top = up;
+            }
+            if out.last() != Some(&top) {
+                out.push(top);
+            }
+        }
+        out
+    }
+
     /// Lays the elements of a drawing where they stand, and says how each was moved for it and what is painted, from
     /// back to front. What belongs to no part lies in front, or it would be hidden.
     pub fn lay(&self, scene: &mut Scene) -> (Vec<Affine>, Vec<Step>) {
         let mut moved = vec![Affine::IDENTITY; scene.elements.len()];
+        let mirror = crate::alive::mirrored(scene).filter(|_| self.turns);
+        if let Some((group, back)) = mirror {
+            scene.stand(&[(group, back)]);
+            scene.whole(group).for_each(|i| moved[i] = back);
+        }
+        // The same move, seen in the mirror.
+        let seen = |root: usize, by: Affine| match mirror {
+            Some((group, back)) if scene.within(root, group) => back * by * back.inverse(),
+            _ => by,
+        };
         let named = |art: &str| {
             (1..scene.elements.len()).find(|i| {
                 let e = &scene.elements[*i];
@@ -207,16 +251,17 @@ impl Stand {
         };
         // Which use is the one that is in hand: the one closest to where it is drawn.
         let mut own: Vec<(usize, Affine)> = vec![];
-        let mut found: Vec<(usize, &Use)> = vec![];
+        let mut found: Vec<(usize, &Use, Affine)> = vec![];
         for used in &self.uses {
             let Some(root) = named(&used.art) else {
                 continue;
             };
-            found.push((root, used));
+            let by = seen(root, used.by);
+            found.push((root, used, by));
             match own.iter_mut().find(|o| o.0 == root) {
-                Some(o) if far(used.by) < far(o.1) => o.1 = used.by,
+                Some(o) if far(by) < far(o.1) => o.1 = by,
                 Some(_) => {}
-                None => own.push((root, used.by)),
+                None => own.push((root, by)),
             }
         }
         own.retain(|(_, by)| by.determinant().abs() > 1e-9);
@@ -229,7 +274,7 @@ impl Stand {
             .filter(|(i, by)| !same(*by, Affine::IDENTITY) && outer(*i))
             .collect();
         for (one, by) in &far_ones {
-            scene.whole(*one).for_each(|i| moved[i] = *by);
+            scene.whole(*one).for_each(|i| moved[i] = *by * moved[i]);
         }
         scene.stand(&far_ones);
 
@@ -242,11 +287,11 @@ impl Stand {
             tint: [1.0; 4],
             layer: Layer::Body,
         };
-        for (root, used) in found {
+        for (root, used, stands) in found {
             let Some((_, by)) = own.iter().find(|o| o.0 == root) else {
                 continue;
             };
-            let again = (!same(*by, used.by)).then(|| used.by * by.inverse());
+            let again = (!same(*by, stands)).then(|| stands * by.inverse());
             let mask = matches!(used.layer, Layer::Mask(_));
             let mut leaves = scene.whole(root).collect::<Vec<_>>();
             if mask {

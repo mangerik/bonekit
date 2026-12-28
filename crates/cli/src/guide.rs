@@ -16,7 +16,7 @@ They show what is expected, not what to draw.
 ";
 
 /// Each topic with the heading in docs/guide.md it begins with, and the one it ends before.
-const TOPICS: [(&str, &str, &str); 10] = [
+const TOPICS: [(&str, &str, &str); 11] = [
     (
         "drawing",
         "## Rules for drawing.svg",
@@ -42,10 +42,15 @@ const TOPICS: [(&str, &str, &str); 10] = [
         "### Follow the pointer",
     ),
     ("follow", "### Follow the pointer", "## After a picture"),
-    ("picture", "## After a picture", "## The program"),
+    (
+        "picture",
+        "## After a picture",
+        "## Bringing a drawing alive",
+    ),
+    ("alive", "## Bringing a drawing alive", "## The program"),
 ];
 
-pub const NO_SUCH_TOPIC: &str = "guide knows the topics drawing, data, movement, example, game, mascot, button, take, ui, follow and picture";
+pub const NO_SUCH_TOPIC: &str = "guide knows the topics drawing, data, movement, example, game, mascot, button, take, ui, follow, picture and alive";
 
 pub fn topics() -> impl Iterator<Item = &'static str> {
     TOPICS.iter().map(|t| t.0).chain(["example"])
@@ -206,6 +211,16 @@ mod tests {
             (
                 "picture",
                 &["--picture", "clip-path=\"url(#", "no arms", "picture.png"],
+            ),
+            (
+                "alive",
+                &[
+                    "Keep the drawing",
+                    "high inside of the body",
+                    "slight dark tint",
+                    "matrix(-1 0 0 1 <width> 0)",
+                    "ignore the hint `flat`",
+                ],
             ),
         ];
         for (topic, pieces) in expected {

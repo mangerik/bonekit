@@ -161,6 +161,10 @@ pub struct Moves {
     drawing: (u64, u64),
     /// The clip that was brought into view last.
     seen: Option<usize>,
+    /// They need a light ground.
+    pub pale: bool,
+    /// They are drawn facing left.
+    pub left: bool,
     /// Where the mark of each clip is, for who wants to point at it.
     pub places: Vec<(usize, Pos2)>,
 }
@@ -281,7 +285,16 @@ impl Moves {
                     if Some(i) == new {
                         look::into_view(ui, row.shrink2(vec2(6.0, 0.0)));
                     }
-                    if self::row(ui, row, c, i, Some(i) == chosen, news, film) {
+                    if self::row(
+                        ui,
+                        row,
+                        c,
+                        i,
+                        Some(i) == chosen,
+                        news,
+                        film,
+                        (self.pale, self.left),
+                    ) {
                         pressed = Some(i);
                     }
                     y += ROW;
@@ -293,6 +306,7 @@ impl Moves {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 /// `film` is None where the pictures are switched off, and holds None where one is not painted yet.
 fn row(
     ui: &Ui,
@@ -302,6 +316,7 @@ fn row(
     on: bool,
     news: bool,
     film: Option<Option<&Canvas>>,
+    (pale, left): (bool, bool),
 ) -> bool {
     let clip = &c.clips[i];
     let r = r.shrink2(vec2(6.0, 0.0));
@@ -314,7 +329,10 @@ fn row(
     if let Some(canvas) = film {
         let place = Rect::from_center_size(at + vec2(FILM.x / 2.0 - 4.0, 0.0), FILM);
         if let Some(canvas) = canvas {
-            p.image(canvas.id, place, look::whole(), Color32::WHITE);
+            if pale {
+                p.rect_filled(place, 5.0, look::SHEET);
+            }
+            p.image(canvas.id, place, look::facing(left), Color32::WHITE);
         }
         at.x = place.right() + 8.0;
     }

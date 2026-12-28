@@ -15,6 +15,7 @@ use eframe::egui::{
 
 use crate::acp;
 use crate::agents::SERVICE;
+use crate::alive;
 use crate::attach::CHIP;
 use crate::chat::Chat;
 use crate::chat::service::Stand;
@@ -90,6 +91,8 @@ struct Card {
     /// What it is, or how many mistakes keep it from being built.
     kind: Option<Result<&'static str, usize>>,
     picture: Option<Canvas>,
+    /// Dark lines, which need a light ground.
+    pale: bool,
     /// To let it move while the pointer is on it.
     character: Option<(Character, Atlas)>,
     /// In the place of both for what is drawn for a page.
@@ -485,6 +488,7 @@ impl Start {
                         about: String::new(),
                         kind: None,
                         picture: None,
+                        pale: false,
                         character: None,
                         thing: None,
                     },
@@ -540,6 +544,9 @@ impl Start {
                 // The last good picture stays.
                 Err(n) => card.kind = Some(Err(n)),
             }
+            card.pale = card.picture.as_ref().is_some_and(|picture| {
+                alive::wants_light(alive::lost_in_the_dark(painter, picture), false)
+            });
         }
     }
 
@@ -1310,7 +1317,8 @@ impl Card {
     fn ui(&self, ui: &Ui, r: Rect, stage: Rect, response: &egui::Response, now: Option<TextureId>) {
         const ROUND: f32 = 10.0;
         let p = ui.painter();
-        p.rect_filled(stage, ROUND, RAISED);
+        let ground = if self.pale { look::SHEET } else { RAISED };
+        p.rect_filled(stage, ROUND, ground);
         let picture = now.or(self.picture.as_ref().map(|c| c.id));
         if let Some(picture) = picture {
             p.image(picture, stage, look::whole(), Color32::WHITE);

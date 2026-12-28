@@ -61,6 +61,8 @@ pub struct Layers {
     pointed: Option<usize>,
     /// What an agent has or has just changed, and whether it is still at it.
     pub marked: (Vec<usize>, bool),
+    /// The drawing stands on a light ground, and so do its small pictures.
+    pub light: bool,
     /// All small pictures in one, and whether they are those of the drawing as it is.
     pictures: Option<Canvas>,
     painted: bool,
@@ -385,6 +387,9 @@ impl Layers {
             let part = |at: Pos2| pos2(at.x / ACROSS as f32, at.y / rows);
             let uv = Rect::from_min_max(part(at), part(at + vec2(1.0, 1.0)));
             let faint = if gone { 0.35 } else { 1.0 };
+            if self.light {
+                p.rect_filled(small, 4.0, look::SHEET.gamma_multiply(faint));
+            }
             p.image(canvas.id, small, uv, Color32::WHITE.gamma_multiply(faint));
         }
         x += SMALL + 9.0;

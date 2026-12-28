@@ -36,6 +36,8 @@ const GAP: f32 = 14.0;
 const AWAY: f32 = 3.5;
 /// How long it is said that something cannot be touched, in seconds.
 const REFUSES: f64 = 4.0;
+/// On the button, and the words that it begins with.
+const MAKE_IT_MOVE: &str = "Make it move";
 /// The most lines of words that the box shows at once.
 const ROWS: f32 = 4.0;
 
@@ -43,6 +45,8 @@ struct Prompt {
     words: String,
     /// The card whose answer goes when this is sent.
     again: Option<usize>,
+    /// It brings the drawing alive.
+    whole: bool,
     /// It gets the keyboard in the next picture.
     begins: bool,
 }
@@ -91,6 +95,7 @@ impl Ask {
         self.prompt = Some(Prompt {
             words,
             again,
+            whole: false,
             begins: true,
         });
     }
@@ -139,7 +144,11 @@ impl Draw {
     pub fn follow_answer(&mut self, document: &Document, chat: &Chat) {
         let card = chat.answered_last().filter(|(_, c, a)| {
             let open = matches!(c.state, State::Open | State::Asks);
-            open && matches!(a.came, Came::Fine) && !document.looks_back() && !document.is_lent()
+            // All of a drawing that has begun to move is new, which a line around everything does not say better.
+            open && a.made.is_none()
+                && matches!(a.came, Came::Fine)
+                && !document.looks_back()
+                && !document.is_lent()
         });
         let of = card.map(|(i, ..)| (i, document.revision));
         if self.ask.marks_of == of {
@@ -202,7 +211,11 @@ impl Draw {
             }
             false => 1.0,
         };
-        let ground = if self.light { look::SHEET } else { look::WELL };
+        let ground = if self.light() {
+            look::SHEET
+        } else {
+            look::WELL
+        };
         for ring in rings {
             let line: Vec<Pos2> = ring.iter().map(|at| way.at(*at)).collect();
             p.add(Shape::closed_line(line.clone(), Stroke::new(4.5, ground)));
@@ -312,7 +325,9 @@ impl Draw {
             return self.at_work(ui, sky, document, chat);
         }
         self.ask.refused = None;
-        let card = chat.answered_last().map(|(i, c, _)| (i, c.state));
+        // What a drawing has become stands on the card in the chat, with the thing that moves.
+        let card = chat.answered_last().filter(|(_, _, a)| a.made.is_none());
+        let card = card.map(|(i, c, _)| (i, c.state));
         let asks = matches!(card, Some((_, State::Asks)));
         if self.ask.prompt.is_some() && !asks && !document.looks_back() {
             return self.prompt(ui, sky, document, painter, chat, view, may);
@@ -330,6 +345,9 @@ impl Draw {
         }
         if !document.looks_back() {
             self.offer(ui, sky, may);
+            if document.is_drawing() && may {
+                self.offer_life(ui, sky);
+            }
         }
         false
     }
@@ -360,6 +378,33 @@ impl Draw {
         }
     }
 
+    /// A drawing that does not move yet says how it can.
+    fn offer_life(&mut self, ui: &Ui, sky: Rect) {
+        let drawn = self
+            .scene
+            .as_ref()
+            .is_some_and(|s| s.elements.iter().any(|e| !e.path.is_empty()));
+        if !drawn || self.drag.is_some() || self.nib.is_some() || self.broken.is_some() {
+            return;
+        }
+        let size = vec2(
+            look::button_width(ui.painter(), MAKE_IT_MOVE, true),
+            look::BUTTON,
+        );
+        let r = self.beside(sky, size + Vec2::splat(6.0), None);
+        look::float(ui.painter(), r);
+        let place = Rect::from_center_size(r.center(), size);
+        let button = look::button(ui, place, Some("sparkles"), MAKE_IT_MOVE, Weight::Quiet);
+        let about = "Your agent gives it joints and moves. The drawing stays as it is, and you can take it back.";
+        if button.on_hover_text(about).clicked() {
+            self.ask.begin(MAKE_IT_MOVE.into(), None);
+            self.chosen.clear();
+            if let Some(prompt) = &mut self.ask.prompt {
+                prompt.whole = true;
+            }
+        }
+    }
+
     /// The agent has something, or answers in the chat.
     fn at_work(&mut self, ui: &mut Ui, sky: Rect, document: &Document, chat: &mut Chat) -> bool {
         let now = ui.input(|i| i.time);
@@ -385,8 +430,11 @@ impl Draw {
             () => wish,
         };
         let way = self.way(sky);
-        let of = self.area(&self.lent, way);
-        let r = self.beside(sky, vec2(WIDE, HIGH), of);
+        // All of the drawing is no place to stand beside. There the box says what the agent does as well.
+        let whole = document.is_all_lent();
+        let of = self.area(&self.lent, way).filter(|_| !whole);
+        let more = if whole { 18.0 } else { 0.0 };
+        let r = self.beside(sky, vec2(WIDE, HIGH + more), of);
         let mut chats = false;
         self.ground(ui, r);
         if refused {
@@ -394,6 +442,17 @@ impl Draw {
             ui.painter().rect_stroke(r, 10.0, edge, StrokeKind::Outside);
         }
         spinner(ui, r.left_center() + vec2(20.0, 0.0));
+        if whole {
+            let seconds = chat.asking().map_or(0, |a| a.2);
+            let does = chat
+                .doing()
+                .map_or(name.clone(), |(n, does)| format!("{n} {does}"));
+            let now = format!("{does}, {seconds} s");
+            let line = words(ui, &now, SOFT, WIDE - 50.0, 1);
+            self.line(ui, pos2(r.left() + 36.0, r.bottom() - 29.0), line, &now);
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(500));
+        }
         let button = if waits { "See it" } else { "Stop" };
         let wide = look::button_width(ui.painter(), button, false);
         let place = Rect::from_min_size(
@@ -403,7 +462,7 @@ impl Draw {
         let text = words(ui, &says, BRIGHT, place.left() - r.left() - 36.0 - 8.0, 1);
         self.line(
             ui,
-            pos2(r.left() + 36.0, r.center().y - text.size().y / 2.0),
+            pos2(r.left() + 36.0, r.center().y - (text.size().y + more) / 2.0),
             text,
             &says,
         );
@@ -506,6 +565,7 @@ impl Draw {
         }
         if prompt.words.is_empty() {
             let hint = match self.chosen.is_empty() {
+                true if prompt.whole => "Say how it should move, such as: make it walk".to_string(),
                 true => "Say what to draw or to change".to_string(),
                 false => format!("What should change at {}?", few(&self.chosen_names())),
             };
@@ -538,12 +598,12 @@ impl Draw {
             return false;
         }
         let words = prompt.words.trim().to_string();
-        let again = prompt.again;
+        let (again, whole) = (prompt.again, prompt.whole);
         self.ask.prompt = Some(prompt);
         if empty || !may || !(sent || had && enter) {
             return false;
         }
-        self.send(ui, document, painter, chat, view, words, again)
+        self.send(ui, document, painter, chat, view, words, again, whole)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -556,6 +616,7 @@ impl Draw {
         view: Option<String>,
         words: String,
         again: Option<usize>,
+        whole: bool,
     ) -> bool {
         let mut asks = self.asks();
         if let Some(item) = again {
@@ -570,6 +631,13 @@ impl Draw {
             asks = Asks {
                 again: true,
                 ..self.asks()
+            };
+        }
+        if whole {
+            asks = Asks {
+                whole,
+                again: asks.again,
+                ..Asks::default()
             };
         }
         chat.send(
@@ -818,7 +886,11 @@ impl Draw {
                 if let (Some((_, _, asked)), Some(scene)) = (chat.answered_last(), &self.scene) {
                     self.chosen = asked.asks.again(scene).which;
                 }
+                let made = chat.made_last().is_some();
                 self.ask.begin(wish, fine.then_some(item));
+                if let Some(prompt) = &mut self.ask.prompt {
+                    prompt.whole = made;
+                }
                 if !fine {
                     chat.keep(item, document);
                 }
@@ -922,7 +994,12 @@ impl Draw {
                 response
             }
         };
-        p.rect_filled(r, 8.0, look::WELL);
+        let ground = if self.light() {
+            look::SHEET
+        } else {
+            look::WELL
+        };
+        p.rect_filled(r, 8.0, ground);
         let small = self.ask.small.as_ref().and_then(|s| s.1[which].as_ref());
         if let Some(canvas) = small {
             let place = r.with_max_y(r.bottom() - NAME).shrink(1.0);
@@ -934,7 +1011,11 @@ impl Draw {
             false => Stroke::new(1.5, NEWS),
         };
         p.rect_stroke(r, 8.0, edge, StrokeKind::Inside);
-        let color = if first && !held { MUTED } else { BRIGHT };
+        let color = match (first && !held, self.light()) {
+            (true, false) => MUTED,
+            (false, false) => BRIGHT,
+            (_, true) => look::INK,
+        };
         let at = pos2(r.center().x, r.bottom() - 11.0);
         look::text(p, at, Align2::CENTER_CENTER, name, MEDIUM, SMALL, color);
         held

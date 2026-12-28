@@ -1108,7 +1108,17 @@ const SHADOW: Shadow = Shadow {
 
 /// Something that floats over the stage or asks a question.
 pub fn float(p: &Painter, r: Rect) {
-    p.add(SHADOW.as_shape(r, 10.0));
+    // Many faint ones on each other. The soft shadow of egui shows lines at the corners of what is small, which is seen
+    // on a light ground.
+    let below = r.translate(vec2(0.0, 6.0));
+    for n in 0..12 {
+        let wider = 1.8 * n as f32 - 4.0;
+        p.rect_filled(
+            below.expand(wider),
+            10.0 + wider,
+            Color32::from_black_alpha(6),
+        );
+    }
     p.rect_filled(r, 10.0, RAISED);
     p.rect_stroke(r, 10.0, Stroke::new(1.0, EDGE), StrokeKind::Outside);
 }
@@ -1128,6 +1138,14 @@ pub fn text(
 /// The logo, a K whose upright is a bone, without the square that it has in the icon of the program.
 pub fn logo(p: &Painter, r: Rect) {
     icons::logo(p, r.center(), r.width(), Color32::WHITE);
+}
+
+/// All of a picture, in a mirror if what is on it was drawn facing left.
+pub fn facing(left: bool) -> Rect {
+    match left {
+        true => Rect::from_min_max(pos2(1.0, 0.0), pos2(0.0, 1.0)),
+        false => whole(),
+    }
 }
 
 /// All of a picture.

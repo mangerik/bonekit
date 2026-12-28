@@ -42,11 +42,23 @@ pub fn join(
             .descendants()
             .filter_map(|n| Some(n.attribute("id")?.to_string()))
             .collect(),
+        gone: HashSet::new(),
         kept: vec![],
         given,
         there: there(&t),
     };
-    let whole = join.group(roots);
+    let mut whole = join.group(roots);
+    // What the other side has moved into another group is the same thing there and keeps its name, by which
+    // character.toml knows it. Which of mine go is known only now.
+    if !join.gone.is_empty() {
+        let ids = m.descendants().filter_map(|n| n.attribute("id"));
+        join.ids = ids
+            .filter(|id| !join.gone.contains(*id))
+            .map(String::from)
+            .collect();
+        join.kept.clear();
+        whole = join.group(roots);
+    }
     let place = roots[1].range();
     let out = format!("{}{whole}{}", &mine[..place.start], &mine[place.end..]);
     // The same id twice would make one of the two shapes unknown to the compiler, unless the hand had it so already.
@@ -227,8 +239,10 @@ fn compare(sides: &[Side; 2], groups: [usize; 2], out: &mut [Vec<usize>; 2]) -> 
 struct Join<'a> {
     texts: [&'a str; 3],
     forms: [Forms; 3],
-    /// Every id of mine.
+    /// Every id of mine that stays.
     ids: HashSet<String>,
+    /// The ids of what is not taken from mine, because the other side has deleted, moved or changed it.
+    gone: HashSet<String>,
     kept: Vec<String>,
     /// The parts that the request was about, or none if it was about no part.
     given: &'a [String],
@@ -285,6 +299,11 @@ impl<'a> Join<'a> {
         !self.given.is_empty() && !self.is_given(el) && !elsewhere
     }
 
+    fn goes(&mut self, el: Node) {
+        let ids = el.descendants().filter_map(|n| n.attribute("id"));
+        self.gone.extend(ids.map(String::from));
+    }
+
     fn keep(&mut self, el: Node) {
         let name = super::scene::shown(el);
         let name = if name.is_empty() {
@@ -321,6 +340,7 @@ impl<'a> Join<'a> {
             let (before, own) = (self.form(0, base[was]), self.form(1, *el));
             let new = match of_theirs[was].map(|i| theirs[i]) {
                 None if own == before && !self.left_out(*el) => {
+                    self.goes(*el);
                     // What stands around it is not theirs to delete.
                     let left = gap.trim_end();
                     if !left.is_empty() {
@@ -347,6 +367,7 @@ impl<'a> Join<'a> {
                     {
                         self.group([base[was], *el, other])
                     } else if own == before {
+                        self.goes(*el);
                         self.text(2, other).to_string()
                     } else {
                         self.keep(*el);
@@ -629,6 +650,39 @@ mod tests {
             assert!(text.contains(part), "{part}: {text}");
         }
         assert!(!text.contains("hat") && !text.contains("M3 3"), "{text}");
+    }
+
+    #[test]
+    fn what_the_other_side_has_moved_keeps_its_name() {
+        // The agent has put everything into one group, and the hand has drawn on.
+        let base = svg("<path id=\"leg\" d=\"M1 1\"/>\n<path id=\"eye\" d=\"M2 2\"/>");
+        let mine = base.replace("</svg>", "<rect id=\"new\"/>\n</svg>");
+        let theirs = svg(
+            "<g id=\"all\"><path id=\"eye\" d=\"M2 2\"/><g id=\"hind\"><path id=\"leg\" d=\"M1 1\"/></g></g>",
+        );
+        let (text, kept) = join(&base, &mine, &theirs, &[]).unwrap();
+        assert!(kept.is_empty());
+        for id in ["leg", "eye", "all", "hind", "new"] {
+            assert_eq!(text.matches(&format!("id=\"{id}\"")).count(), 1, "{text}");
+        }
+        assert!(!text.contains("-2"), "{text}");
+        // And back again, with one more shape.
+        let more = text.replace("</svg>", "<rect id=\"sun\"/>\n</svg>");
+        let (back, _) = join(&theirs, &more, &base, &[]).unwrap();
+        assert!(!back.contains("-2") && !back.contains("\"all\""), "{back}");
+        assert!(
+            ["leg", "eye", "new", "sun"]
+                .iter()
+                .all(|id| back.contains(id))
+        );
+        // What the hand has changed in the meantime stays, and only then there are two of one name.
+        let mine = base.replace("M1 1", "M9 9");
+        let (text, kept) = join(&base, &mine, &theirs, &[]).unwrap();
+        assert_eq!(kept, ["leg"]);
+        assert!(
+            text.contains("M9 9") && text.contains("\"leg-2\""),
+            "{text}"
+        );
     }
 
     #[test]

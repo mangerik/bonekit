@@ -3,6 +3,7 @@
 mod acp;
 mod agent;
 mod agents;
+mod alive;
 mod app;
 mod attach;
 pub mod backend;

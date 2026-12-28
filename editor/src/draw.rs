@@ -25,7 +25,7 @@ mod design;
 mod layers;
 mod pencil;
 mod points;
-mod stand;
+pub mod stand;
 
 use design::{Dot, Open, Target};
 use layers::Act;
@@ -514,8 +514,10 @@ pub struct Draw {
     layers: layers::Layers,
     order: layers::Order,
     grid: bool,
-    /// The drawing stands on a light ground.
-    light: bool,
+    /// Whether the drawing stands on a light ground, if the person has chosen one, and otherwise whether it could hardly
+    /// be seen on the dark one.
+    ground: Option<bool>,
+    pub pale: bool,
     /// Something that was not done and why, and since when it is said.
     says: Option<(String, f64)>,
 }
@@ -553,7 +555,8 @@ impl Default for Draw {
             layers: layers::Layers::default(),
             order: layers::Order::default(),
             grid: false,
-            light: false,
+            ground: None,
+            pale: false,
             says: None,
         }
     }
@@ -576,7 +579,7 @@ impl Draw {
         if again {
             self.version = document.version;
             let character = document.character.as_ref();
-            let stand = character.map(|f| Stand::of(&f.character, &f.texts[0]));
+            let stand = character.map(|f| Stand::of(&f.character, &f.texts[0], f.origin));
             self.stand = stand.unwrap_or_default();
         }
         if self.revision == document.revision && self.scene.is_some() && !again {
@@ -634,11 +637,15 @@ impl Draw {
             return;
         };
         let lent = document.lent();
-        if lent.is_empty() {
+        let whole = document.is_all_lent();
+        if lent.is_empty() && !whole {
             return;
         }
         let all = 1..scene.elements.len();
         let has = |i: &usize| {
+            if whole {
+                return scene.elements[*i].up == 0;
+            }
             scene.elements[*i]
                 .id
                 .as_ref()
@@ -713,6 +720,11 @@ impl Draw {
         self.refresh(document, painter);
         self.chosen = which;
         self.tidy();
+    }
+
+    /// Whether it stands on a light ground.
+    pub fn light(&self) -> bool {
+        self.ground.unwrap_or(self.pale)
     }
 
     /// The drawing small, for its tab.
@@ -1137,8 +1149,17 @@ impl Draw {
                 true => *one,
                 false => scene.elements[*one].up,
             },
+            // Beside the group in a mirror it would face the other way than all the rest.
+            _ if self.inside == 0 => Draw::ground_of(document),
             _ => self.inside,
         }
+    }
+
+    /// The group in a mirror that holds all of a character that was drawn facing left, or the drawing itself.
+    fn ground_of(document: &Document) -> usize {
+        let scene = (!document.is_drawing()).then(|| Scene::read(&document.drawing, None).ok());
+        let mirrored = scene.flatten().and_then(|s| crate::alive::mirrored(&s));
+        mirrored.map_or(0, |m| m.0)
     }
 
     /// One step or all the way to the front or to the back, among those beside it.
@@ -1687,7 +1708,7 @@ impl Draw {
                         added.and_then(|new| moved(new, by))
                     }
                 };
-                let lost = into == 0 && !document.is_drawing();
+                let lost = !document.is_drawing() && into == Draw::ground_of(document);
                 self.add(document, added, painter, now);
                 self.choose_tool(Tool::Select);
                 if lost && self.says.is_none() {
@@ -1827,6 +1848,18 @@ fn framed(
     let clear = Some(wgpu::Color::TRANSPARENT);
     painter.draw(&frame, &picture.atlas, &mut canvas, view, clear);
     Some(canvas)
+}
+
+/// What lies in this frame of a drawing that is not open.
+pub fn part_of(painter: &Painter, scene: &Scene, size: [u32; 2], frame: Rect) -> Option<Canvas> {
+    let picture = Picture::new(painter, scene, plain(scene));
+    framed(
+        painter,
+        &picture,
+        |i| !scene.is(i, |e| e.hidden),
+        size,
+        frame,
+    )
 }
 
 /// The same for a drawing that is not open, with some room around it.
@@ -2040,16 +2073,20 @@ impl Draw {
     /// Paints the ground, the drawing and the frame around what is chosen.
     pub fn paint(&mut self, ui: &Ui, sky: Rect, document: &Document, painter: &Painter) {
         let p = ui.painter().with_clip_rect(sky);
-        let ground = if self.light { look::SHEET } else { look::WELL };
+        let ground = if self.light() {
+            look::SHEET
+        } else {
+            look::WELL
+        };
         p.rect_filled(sky, 0.0, ground);
-        if !self.light {
+        if !self.light() {
             stage::dots(ui, &p, sky);
         }
         let way = self.way(sky);
         let Some(scene) = self.scene.clone() else {
             return;
         };
-        let ink = |part: f32| match self.light {
+        let ink = |part: f32| match self.light() {
             true => look::INK.gamma_multiply(part * 1.6),
             false => look::white(part),
         };
@@ -2285,6 +2322,7 @@ impl Draw {
             self.layers.paint(painter, &scene, picture, zoom);
         }
         self.layers.marked = self.ask.marked(&self.lent);
+        self.layers.light = self.light();
         let gone = |i: usize| self.is_aside(&scene, i);
         let gone: Vec<bool> = (0..scene.elements.len()).map(gone).collect();
         let act = self
@@ -2381,12 +2419,11 @@ impl Draw {
     fn name(&self, ui: &Ui, sky: Rect, document: &Document) {
         let p = ui.painter().with_clip_rect(sky);
         let name = p.layout_no_wrap(document.name.clone(), look::font(MEDIUM, SIZE), BRIGHT);
-        let kind = match (document.is_drawing(), &document.character) {
-            (true, _) => "Just a drawing",
-            (_, Some(c)) if crate::thing::is_ui(&c.character) => "UI component",
-            (_, Some(c)) if c.character.is_mascot() => "Mascot",
-            _ => "Game character",
-        };
+        // What a character is can be changed, so that stands over every mode.
+        if !document.is_drawing() {
+            return;
+        }
+        let kind = "Just a drawing";
         let what = p.layout_no_wrap(kind.into(), look::font(TEXT, SIZE), SOFT);
         let wide = 14.0 + name.size().x + 23.0 + 21.0 + what.size().x + 14.0;
         let r = Rect::from_min_size(sky.min + vec2(RIM, RIM), vec2(wide, 34.0));
@@ -2401,12 +2438,7 @@ impl Draw {
         p.galley(pos2(x, y - name.size().y / 2.0), name, BRIGHT);
         look::hair_down(&p, end + 11.0, (y - 8.0)..=(y + 8.0), EDGE);
         x = end + 23.0;
-        let picture = if document.is_drawing() {
-            "pen-tool"
-        } else {
-            "bone"
-        };
-        crate::icons::icon(&p, pos2(x + 6.0, y), picture, 14.0, MUTED);
+        crate::icons::icon(&p, pos2(x + 6.0, y), "pen-tool", 14.0, MUTED);
         x += 21.0;
         p.galley(pos2(x, y - what.size().y / 2.0), what, SOFT);
         let response = ui.interact(r, ui.scope_id().with("what it is"), Sense::hover());
@@ -2493,8 +2525,17 @@ impl Draw {
         if look::floating(ui, place(0.0), "grid", "Grid", "", Some(self.grid)).clicked() {
             self.grid = !self.grid;
         }
-        if look::floating(ui, place(1.0), "sun", "Light ground", "", Some(self.light)).clicked() {
-            self.light = !self.light;
+        if look::floating(
+            ui,
+            place(1.0),
+            "sun",
+            "Light ground",
+            "",
+            Some(self.light()),
+        )
+        .clicked()
+        {
+            self.ground = Some(!self.light());
         }
     }
 

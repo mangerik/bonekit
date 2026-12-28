@@ -5,10 +5,14 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use bonekit_core::{Lines, Scene};
+use bonekit_play::Character;
 
-use super::{Changed, Chat, Item, State};
+use super::{Changed, Chat, Item, Message, State, moments};
 use crate::changed;
 use crate::document::Document;
+use crate::draw::stand::Stand;
+use crate::text::Outline;
+use crate::thing;
 
 /// What a message is about.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -21,6 +25,135 @@ pub struct Asks {
     pub names: Vec<String>,
     /// The last answer was taken back for it.
     pub again: bool,
+    /// It brings the drawing alive, so all of it is the agent's from the beginning.
+    pub whole: bool,
+}
+
+/// What a character is, which the agent decides and the person may change.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Being {
+    Game,
+    Mascot,
+    Component,
+}
+
+impl Being {
+    pub const ALL: [Being; 3] = [Being::Game, Being::Mascot, Being::Component];
+    /// The same in this order, where there is little room.
+    pub const SHORT: [&str; 3] = ["Game character", "Mascot", "UI"];
+
+    pub fn of(c: &Character) -> Being {
+        match () {
+            () if thing::is_ui(c) => Being::Component,
+            () if c.is_mascot() => Being::Mascot,
+            () => Being::Game,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Being::Game => "Game character",
+            Being::Mascot => "Mascot",
+            Being::Component => "UI component",
+        }
+    }
+
+    fn called(self) -> &'static str {
+        match self {
+            Being::Game => "a game character",
+            Being::Mascot => "a mascot",
+            Being::Component => "a UI component",
+        }
+    }
+
+    /// The sentence for the agent when the person wants it to be this instead.
+    fn wish(self) -> &'static str {
+        match self {
+            Being::Game => {
+                "Make a game character of it, one that walks and jumps. Keep the drawing as it is."
+            }
+            Being::Mascot => {
+                "Make a mascot of it, which stands in its place and plays its moves. Keep the drawing as it is."
+            }
+            Being::Component => {
+                "Make a UI component of it, which answers the mouse on a page. Keep the drawing as it is."
+            }
+        }
+    }
+}
+
+/// What a drawing has become.
+pub struct Made {
+    pub being: Being,
+    /// The movement that was asked for.
+    pub clip: String,
+    /// How much of the drawing looks different at rest, and where. None until the window has compared the two.
+    pub differs: Option<Differs>,
+}
+
+/// How far a drawing that stands is from the one that the person has made.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Differs {
+    /// Of all that is drawn, from 0 to 1.
+    pub part: f64,
+    /// Around what differs, in units of the drawing: left, top, right and bottom.
+    pub at: [f64; 4],
+}
+
+impl Differs {
+    /// Soft edges alone never reach it. In the trial it was a third of this at most.
+    pub fn matters(self) -> bool {
+        self.part > 0.01
+    }
+}
+
+pub const DIFFERS: &str = "The drawing itself changed too";
+
+/// The moves that every game character has and that nobody has made or looked at for this one.
+fn unseen(c: &Character, own: &[String], looked: &[String]) -> Option<String> {
+    if c.is_mascot() {
+        return None;
+    }
+    let all = [
+        ("run", &["run"][..]),
+        ("jump", &["rise", "top", "fall", "land"]),
+        ("crouch", &["crouch"]),
+        ("strike", &["attack"]),
+        ("get hurt", &["hurt"]),
+    ];
+    let new = |n: &&str| {
+        let is = |all: &[String]| all.iter().any(|o| o == *n);
+        c.clip(n).is_some() && !is(own) && !is(looked)
+    };
+    let all: Vec<&str> = all
+        .iter()
+        .filter(|(_, clips)| clips.iter().any(new))
+        .map(|(can, _)| *can)
+        .collect();
+    let says = match &all[..] {
+        [] => return None,
+        [one] => one.to_string(),
+        [first @ .., last] => format!("{} and {last}", first.join(", ")),
+    };
+    Some(format!("It can also {says}. Those are not looked at yet."))
+}
+
+/// The movement that was asked for: the one whose name stands in the words, or the one that the agent has looked at
+/// most, or the first that it has made.
+fn asked_for(c: &Character, words: &str, own: &[String], looked: &[String]) -> String {
+    let words = words.to_lowercase();
+    let mut words = words.split(|c: char| !c.is_alphanumeric());
+    let named = words.find(|w| c.clip(w).is_some());
+    let moves = |name: &&String| *name != "idle" && c.clip(name).is_some();
+    let count = |name: &String| looked.iter().filter(|l| *l == name).count();
+    let mut all: Vec<&String> = own.iter().filter(moves).collect();
+    // Of several that were looked at equally often, the first.
+    all.reverse();
+    let most = all.into_iter().max_by_key(|name| count(name));
+    let known = ["walk", "idle"].into_iter().find(|n| c.clip(n).is_some());
+    let known = known.map(String::from);
+    let found = named.map(String::from).or(most.cloned()).or(known);
+    found.unwrap_or_default()
 }
 
 impl Asks {
@@ -63,6 +196,8 @@ pub struct Asked {
     /// The drawing before and after, and the numbers of what looks different in each.
     pub scenes: Option<[Arc<Scene>; 2]>,
     pub changed: [Vec<usize>; 2],
+    /// Set if the drawing began to move with it.
+    pub made: Option<Made>,
 }
 
 pub enum Came {
@@ -94,6 +229,10 @@ impl Asked {
             Came::Same => out.push("Nothing that can be seen has changed".into()),
             Came::Fine => {}
         }
+        let differs = self.made.as_ref().and_then(|m| m.differs);
+        if differs.is_some_and(Differs::matters) {
+            out.push(DIFFERS.into());
+        }
         if !self.others.is_empty() {
             out.push(format!("Also changed: {}", few(&self.others)));
         }
@@ -106,6 +245,8 @@ impl Asked {
 
 /// What the agent hears about the parts in hand: where each stands, and that it changes only them.
 fn about(document: &mut Document, asks: &Asks) -> Option<String> {
+    const ALIVE: &str = "If the person asks for movement, or for a character, a mascot or a thing of a page, in whatever \
+        words, then it is about all of the drawing: call guide with the topic alive first and follow it.";
     const LOOK: &str =
         "Look at it with look, and with part if it is small, before you say that you are done.";
     let parts = &asks.parts;
@@ -145,8 +286,12 @@ fn about(document: &mut Document, asks: &Asks) -> Option<String> {
     let all: Vec<String> = parts.iter().filter_map(one).collect();
     let (which, id) = match all.len() {
         0 => {
+            let alive = match document.is_drawing() {
+                true => format!(" {ALIVE}"),
+                false => String::new(),
+            };
             return Some(format!(
-                "Nothing is chosen. If this asks for something new, draw it as one new <g> in drawing.svg with an id that says \
+                "Nothing is chosen.{alive} If this asks for something new, draw it as one new <g> in drawing.svg with an id that says \
                  what it is, where it belongs and in the style of the rest, and change no other shape. The person goes on \
                  drawing meanwhile. {LOOK}{again}"
             ));
@@ -162,8 +307,12 @@ fn about(document: &mut Document, asks: &Asks) -> Option<String> {
             bones.join(", ")
         ),
     };
+    let alive = match document.is_drawing() {
+        true => format!(" {ALIVE} If not:"),
+        false => String::new(),
+    };
     Some(format!(
-        "In hand: {}. Change only {which} and keep {id}. If one becomes several shapes, put them into one <g> with that id, \
+        "In hand: {}.{alive} Change only {which} and keep {id}. If one becomes several shapes, put them into one <g> with that id, \
          in the same place.{bones} The person is drawing on the others right now. {LOOK}{again}",
         all.join("; ")
     ))
@@ -180,6 +329,9 @@ impl Chat {
     ) -> Option<String> {
         let line = about(document, asks);
         document.lend(asks.parts.clone());
+        if asks.whole {
+            document.lend_all();
+        }
         self.asking = Some(Asking {
             asks: asks.clone(),
             words: words.trim().into(),
@@ -204,7 +356,7 @@ impl Chat {
         let from = person.map_or(0, |p| p + 1);
         let mut all = self.items.iter().enumerate().skip(from);
         all.find_map(|(i, item)| match item {
-            Item::Changed(c) => Some((i, c, c.asked.as_ref()?)),
+            Item::Changed(c) => Some((i, &**c, c.asked.as_ref()?)),
             _ => None,
         })
     }
@@ -248,6 +400,19 @@ impl Chat {
 
     /// Takes the answer into the drawing as soon as the agent is done, was stopped or is gone.
     pub fn settle(&mut self, document: &mut Document) {
+        if document.is_drawing()
+            && document.is_lent()
+            && !document.is_all_lent()
+            && (document.comes_alive() || self.reads_alive())
+        {
+            document.lend_all();
+            if let Some(asking) = &mut self.asking {
+                asking.asks = Asks {
+                    whole: true,
+                    ..Asks::default()
+                };
+            }
+        }
         if document.is_lent() && !self.busy() {
             self.take_answer(document);
         }
@@ -255,6 +420,118 @@ impl Chat {
             self.settled = document.revision;
             self.follow_steps(document);
         }
+    }
+
+    /// The steps since the last message.
+    fn steps(&self) -> impl Iterator<Item = &super::Step> {
+        let new = self.items.iter().rev();
+        let new = new.take_while(|i| !matches!(i, Item::Person(_)));
+        new.filter_map(|i| match i {
+            Item::Step(step) => Some(step),
+            _ => None,
+        })
+    }
+
+    /// Whether the agent has asked how a drawing comes alive. It says so in every language that a person may write in.
+    fn reads_alive(&self) -> bool {
+        self.steps().any(|s| {
+            s.tool.own() == Some("guide") && s.tool.input.get("topic").is_some_and(|t| t == "alive")
+        })
+    }
+
+    /// Asks the agent to make something else of it.
+    pub fn become_another(
+        &mut self,
+        being: Being,
+        document: &mut Document,
+        ctx: &eframe::egui::Context,
+    ) {
+        let message = Message {
+            text: being.wish().into(),
+            view: None,
+            pictures: vec![],
+            film: None,
+            asks: None,
+        };
+        self.send(message, document, ctx);
+        self.to_end = true;
+    }
+
+    /// The card of the drawing that has begun to move and is still to be kept or taken back.
+    pub fn made_last(&self) -> Option<(usize, &Changed, &Made)> {
+        let (i, c, asked) = self.answered_last()?;
+        Some((i, c, asked.made.as_ref()?))
+    }
+
+    /// What the window has found when it compared the drawing with the one before.
+    pub fn compared(&mut self, item: usize, differs: Differs) {
+        if let Some(Item::Changed(c)) = self.items.get_mut(item)
+            && let Some(made) = c.asked.as_mut().and_then(|a| a.made.as_mut())
+        {
+            made.differs = Some(differs);
+            if differs.matters() {
+                c.told.rows.push(changed::said(DIFFERS));
+            }
+        }
+    }
+
+    /// What has become of a drawing, and how the card tells it.
+    fn made(
+        &self,
+        document: &Document,
+        files: &[String; 2],
+        words: &str,
+    ) -> Option<(Made, changed::Told)> {
+        let built = bonekit_core::compile_text(&document.name, &files[0], &files[1]).ok()?;
+        let c = Character::read(&built.bytes).ok()?;
+        let own = Outline::read(&files[0]).ok()?.clips();
+        let own: Vec<String> = own
+            .iter()
+            .map(|n| n.trim_start_matches("clip.").into())
+            .collect();
+        let looked: Vec<String> = self
+            .steps()
+            .flat_map(|s| moments(&s.tool))
+            .map(|m| m.0)
+            .collect();
+        let being = Being::of(&c);
+        let made = Made {
+            being,
+            clip: asked_for(&c, words, &own, &looked),
+            differs: None,
+        };
+        let mut told = changed::made(&document.name, files, true);
+        told.title = match self.broken {
+            true => format!("{} is not finished", document.name),
+            false => format!("{} is {} now", document.name, being.called()),
+        };
+        if self.broken {
+            told.rows.insert(
+                0,
+                changed::said(
+                    "It was stopped before it was done. Keep what is there, or take it back",
+                ),
+            );
+        }
+        // Drawn after the message, or forgotten.
+        let left_out = Scene::read(&files[1], None).ok().map(|scene| {
+            let all = Stand::of(&c, &files[0], built.origin).left_out(&scene);
+            let names = all.iter().map(|i| crate::draw::name_of(&scene, *i));
+            names.collect::<Vec<_>>()
+        });
+        if let Some(names) = left_out.filter(|n| !n.is_empty()) {
+            let (lies, does, it) = match names.len() {
+                1 => ("lies", "does", "it"),
+                _ => ("lie", "do", "them"),
+            };
+            told.rows.push(changed::said(&format!(
+                "{} {lies} in no part yet and {does} not move with it. Ask for {it} too",
+                few(&names)
+            )));
+        }
+        told.rows
+            .extend(unseen(&c, &own, &looked).map(|s| changed::said(&s)));
+        Some((made, told))
     }
 
     fn take_answer(&mut self, document: &mut Document) {
@@ -277,6 +554,9 @@ impl Chat {
             bonekit_core::changes((&answer.before[1], &**a), (&answer.after[1], &**b))
         });
         let changed = changed.unwrap_or_default();
+        let made = answer.before[0].is_empty() && !answer.after[0].is_empty();
+        let made = made.then(|| self.made(document, &answer.after, &asking.words));
+        let (made, news) = made.flatten().unzip();
         let mut others: Vec<String> = vec![];
         if let Some([_, scene]) = scenes.as_ref().filter(|_| !asking.asks.parts.is_empty()) {
             let given = |mut at: usize| loop {
@@ -333,6 +613,10 @@ impl Chat {
             (_, "") => "Changed in the drawing".into(),
             (_, names) => format!("Changed {names}"),
         };
+        if let Some(news) = news {
+            told = news;
+        }
+        self.became = made.as_ref().map(|m| m.clip.clone());
         self.left = Some(answer.after.clone());
         let asked = Asked {
             asks: asking.asks,
@@ -342,21 +626,17 @@ impl Chat {
             kept: answer.kept,
             scenes,
             changed,
+            made,
         };
         told.rows
-            .extend(asked.says().into_iter().map(|after| changed::Row {
-                name: String::new(),
-                before: None,
-                after,
-                clip: None,
-            }));
-        self.items.push(Item::Changed(Changed {
+            .extend(asked.says().iter().map(|s| changed::said(s)));
+        self.items.push(Item::Changed(Box::new(Changed {
             before: answer.before,
             after: answer.after,
             told,
             state: State::Open,
             asked: Some(asked),
-        }));
+        })));
         self.to_end = true;
     }
 
@@ -390,6 +670,8 @@ impl Chat {
             Ok(None) => c.state = State::Asks,
             Ok(Some(kept)) => {
                 c.state = if back { State::Back } else { State::Open };
+                let made = c.asked.as_ref().and_then(|a| a.made.as_ref());
+                self.became = made.filter(|_| !back).map(|m| m.clip.clone());
                 if !kept.is_empty() {
                     document.notice = Some(format!(
                         "You have changed {} since, so that stayed",
@@ -399,5 +681,40 @@ impl Chat {
             }
             Err(text) => self.fault(text, None),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_movement_that_was_asked_for() {
+        let read = |name: &str| std::fs::read_to_string(format!("tests/alive/{name}")).unwrap();
+        let build = |name: &str| {
+            let files = [
+                read(&format!("{name}.toml")),
+                read(&format!("{name}-moves.svg")),
+            ];
+            let built = bonekit_core::compile_text(name, &files[0], &files[1]).unwrap();
+            Character::read(&built.bytes).unwrap()
+        };
+        let [dog, button] = ["dog", "button"].map(build);
+        let all = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        let own = all(&["walk", "idle"]);
+        assert_eq!(asked_for(&dog, "Make it RUN, please", &own, &[]), "run");
+        // In a language that no clip is named in: what the agent has looked at, else what it has made.
+        let looked = all(&["idle", "run", "run", "walk"]);
+        let own_run = all(&["run", "walk"]);
+        assert_eq!(asked_for(&dog, "bikin dia lari", &own_run, &looked), "run");
+        assert_eq!(asked_for(&dog, "bikin dia jalan", &own, &[]), "walk");
+        assert_eq!(asked_for(&dog, "gerakkan", &[], &[]), "walk");
+        assert_eq!(
+            asked_for(&button, "gerakkan", &all(&["idle", "ring"]), &[]),
+            "ring"
+        );
+        let says = unseen(&dog, &own, &all(&["run"])).unwrap();
+        assert!(says.starts_with("It can also jump, crouch"), "{says}");
+        assert_eq!(unseen(&button, &[], &[]), None);
     }
 }

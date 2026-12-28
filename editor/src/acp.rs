@@ -718,7 +718,10 @@ pub fn intro(program: &Path, commands: bool, alone: bool) -> String {
              done, the person sees your change beside what was there before, and keeps it or takes it back. Answer in one or two \
              short sentences, in the language of the person, and do not describe files. Work only in this folder. It holds \
              only drawing.svg, which the person is drawing by hand. It is no character, and you do not make one of it: write no \
-             character.toml, unless the person asks for movement or for a character. \
+             character.toml, unless the person asks for movement, or for a character, a mascot or a thing of a page, in whatever \
+             words and language. Then call guide with the topic alive before anything else, and follow it: from then on all of \
+             the drawing is yours, and the person waits for you, so be done in about two minutes. What follows here is about \
+             changes of the drawing alone. \
              Read drawing.svg before you change it, because it may have changed since the last message. \
              Change it with small edits, never by writing the file anew, and keep every shape that you were not asked about with \
              its id, its points and its colour. Draw as the person does: the same kind of line and corner, colours that are \

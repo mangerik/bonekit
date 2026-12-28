@@ -87,6 +87,11 @@ pub fn tell(old: &[String; 2], new: &[String; 2]) -> Told {
     Told { title, clip, rows }
 }
 
+/// A sentence of its own.
+pub fn said(text: &str) -> Row {
+    row("", text.into())
+}
+
 /// The same for something that was just made. What it began with says nothing to whoever asked for it.
 pub fn made(name: &str, new: &[String; 2], whole: bool) -> Told {
     let outline = Outline::read(&new[0]).ok();

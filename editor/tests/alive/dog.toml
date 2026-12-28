@@ -1,0 +1,61 @@
+[character]
+body = "four_legs"
+origin = [382, 628]
+collision = [480, 500]
+shadow = [250, 22]
+
+[bones]
+root = ["", [382, 628]]
+hips = ["root", [205, 340]]
+spine = ["hips", [320, 335]]
+chest = ["spine", [460, 335]]
+ribs = ["chest", [460, 335]]
+neck = ["chest", [550, 300]]
+head = ["neck", [575, 255]]
+ear_a = ["head", [570, 135]]
+ear_b = ["ear_a", [542, 200]]
+tail_a = ["hips", [152, 318]]
+tail_b = ["tail_a", [105, 275]]
+tail_c = ["tail_b", [70, 215]]
+hn_u = ["hips", [208, 388]]
+hn_l = ["hn_u", [207, 500]]
+hn_f = ["hn_l", [187, 566]]
+hf_u = ["hips", [254, 395]]
+hf_l = ["hf_u", [264, 485]]
+hf_f = ["hf_l", [260, 550]]
+fn_u = ["ribs", [560, 392]]
+fn_l = ["fn_u", [552, 492]]
+fn_f = ["fn_l", [556, 566]]
+ff_u = ["ribs", [518, 395]]
+ff_l = ["ff_u", [510, 485]]
+ff_f = ["ff_l", [517, 550]]
+
+[legs]
+hn = { bones = ["hn_u", "hn_l", "hn_f"], ball = [196, 627], lift = 30, roll = 12, toe = 5, heel = 10 }
+hf = { bones = ["hf_u", "hf_l", "hf_f"], ball = [270, 602], lift = 30, roll = 12, toe = 5, heel = 10 }
+fn = { bones = ["fn_u", "fn_l", "fn_f"], ball = [568, 627], lift = 32, roll = 14, toe = 5, heel = 10 }
+ff = { bones = ["ff_u", "ff_l", "ff_f"], ball = [525, 603], lift = 32, roll = 14, toe = 5, heel = 10 }
+
+[chains]
+tail = { bones = ["tail_a", "tail_b", "tail_c"], tip = [92, 152], stiffness = 120, damping = 9, drag = 0.3, limit = 0.3 }
+ear = { bones = ["ear_a", "ear_b"], tip = [530, 258], stiffness = 130, damping = 9, drag = 0.3, limit = 0.25 }
+
+# From back to front
+[parts]
+leg_hind_far = { bones = ["hf_u", "hf_l", "hf_f"], bends = [485, 550], blend = [26, 12] }
+leg_front_far = { bones = ["ff_u", "ff_l", "ff_f"], bends = [485, 550], blend = [26, 12] }
+belly_far = { art = "path 52", bones = ["hips", "spine", "chest"], tip = [600, 330], blend = 50 }
+leg_hind_near = { bones = ["hn_u", "hn_l", "hn_f"], bends = [500, 566], blend = [40, 16] }
+leg_front_near = { bones = ["fn_u", "fn_l", "fn_f"], bends = [492, 566], blend = [40, 16] }
+body = { art = "path 54", bones = ["hips", "spine", "chest"], tip = [600, 330], blend = 50 }
+tail_part = { art = "path 55", bones = ["tail_a", "tail_b", "tail_c"], tip = [92, 152], blend = 28 }
+patch = { art = "path 57", bone = "chest" }
+skull = { art = "path 58", bone = "head" }
+muzzle = { art = "path 60", bone = "head" }
+nose = { art = "ellipse 61", bone = "head" }
+eye = { art = "ellipse 63", bone = "head" }
+ear_part = { art = "path 64", bones = ["ear_a", "ear_b"], tip = [530, 258], blend = 26 }
+collar = { art = "path 66", bone = "neck" }
+
+[walk]
+tail = { base = 0.0, sin = [[[5.0, 3.0], 2, [0.0, 0.1]]] }

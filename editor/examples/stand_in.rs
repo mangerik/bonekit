@@ -177,6 +177,11 @@ impl Agent {
                             step(&id, check, json!({ "content": content }));
                         }
                         "say" => words(about),
+                        "guide" => {
+                            let guide = json!({ "name": "mcp__bonekit__guide", "title": "bonekit: guide", "kind": "other",
+                                "rawInput": { "topic": about } });
+                            step(&id, guide, json!({}));
+                        }
                         // The whole drawing anew, or something that is none.
                         "draw" => {
                             std::fs::copy(about, &places[0]).unwrap();

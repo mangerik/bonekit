@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use bonekit_core::Scene;
 use bonekit_play::Character;
 use eframe::egui::text::{LayoutJob, TextFormat, TextWrapping};
 use eframe::egui::{
@@ -15,10 +16,12 @@ use eframe::egui::{
 use crate::acp;
 use crate::agent;
 use crate::agents::OWN;
+use crate::alive::{self, Alive};
 use crate::attach::{self, Attached, Picture};
 use crate::bench::Bench;
 use crate::cast::EXAMPLES;
-use crate::chat::{Chat, Message};
+use crate::chat::asked::Being;
+use crate::chat::{Chat, Message, State};
 use crate::chat_panel::{self, Go, View};
 use crate::clips::{self, Moves};
 use crate::document::{Document, Finished};
@@ -167,6 +170,12 @@ struct Tab {
     worked: bool,
     /// It has ended since, and nobody has seen it yet.
     ended: bool,
+    /// The small pictures on the card of a drawing that has begun to move.
+    alive: Option<Alive>,
+    /// The drawing before is in view, and this mode and clip come back after it.
+    aside: Option<(Mode, String)>,
+    /// The list of what it can be is open below this place.
+    kinds: Option<Rect>,
 }
 
 impl Tab {
@@ -202,6 +211,9 @@ impl Tab {
             face: None,
             worked: false,
             ended: false,
+            alive: None,
+            aside: None,
+            kinds: None,
         }
     }
 
@@ -260,6 +272,7 @@ impl Tab {
                 self.draw.refresh(document, painter);
                 let size = [tabs::FACE.x, tabs::FACE.y].map(|n| (n * zoom * 2.0).round() as u32);
                 self.face = self.draw.face(painter, size).map(|c| (version, c));
+                self.see_ground(painter);
             }
             return;
         }
@@ -275,6 +288,19 @@ impl Tab {
         let size = [tabs::FACE.x, tabs::FACE.y].map(|n| (n * zoom * 2.0).round() as u32);
         let clip = c.clip("idle").unwrap_or(0);
         self.face = Some((version, clips::portrait(painter, &atlas, c, clip, size)));
+        self.see_ground(painter);
+    }
+
+    /// A drawing of dark lines gets a light ground by itself.
+    fn see_ground(&mut self, painter: &Painter) {
+        if let Some((_, face)) = &self.face {
+            let lost = alive::lost_in_the_dark(painter, face);
+            self.draw.pale = alive::wants_light(lost, self.draw.pale);
+            self.moves.pale = self.draw.pale;
+            let finished = self.document.as_ref().and_then(|d| d.character.as_ref());
+            self.moves.left =
+                finished.is_some_and(|f| alive::faces_left(&f.character, &f.texts[1]));
+        }
     }
 
     fn sign(&self) -> tabs::Sign<'_> {
@@ -293,6 +319,8 @@ impl Tab {
             name: self.name(),
             path: self.document.as_ref().map(|d| &d.path),
             face: self.face.as_ref().map(|f| f.1.id),
+            pale: self.draw.pale,
+            left: self.moves.left,
             unsaved: self.unsaved(),
             work,
         }
@@ -851,7 +879,7 @@ impl App {
 
     fn place(&self, sky: Rect) -> Option<Place> {
         let finished = &self.tab.shown.as_ref()?.finished;
-        let left = self.tab.play.left && self.tab.mode == Mode::Watch;
+        let left = self.tab.play.left;
         let place = |c: &Character| self.tab.stage.place(sky, c, left);
         let mut place = self.tab.show.place(place(&finished.character), place);
         place.origin = finished.origin;
@@ -881,11 +909,16 @@ impl App {
         self.tab.chat.tell_of_others(document, &open);
         self.tab.bench.refresh(document);
         if document.is_drawing() {
-            self.tab.shown = None;
+            let before = self.tab.shown.take();
+            if let Some(shown) = before.filter(|_| document.looks_back()) {
+                let clip = &shown.finished.character.clips[self.tab.play.clip];
+                self.tab.aside = Some((self.tab.mode, clip.name.clone()));
+            }
             self.tab.thing = None;
             if self.tab.mode != Mode::Draw {
                 self.tab.mode = Mode::Draw;
-                self.tab.design = true;
+                // The card in the chat says what was taken back, or shows what was there before.
+                self.tab.design |= self.tab.chat.items.is_empty();
             }
         }
         let Some(finished) = document.character.clone() else {
@@ -926,13 +959,57 @@ impl App {
             };
             // Only what the agent itself has written is shown as its work.
             let own = self.tab.chat.wrote(&shown.finished.texts) && document.has_news();
-            if before.is_none() && thing::is_ui(&shown.finished.character) {
-                self.tab.mode = Mode::Try;
+            let c = &shown.finished.character;
+            let is_ui = thing::is_ui(c);
+            if let Some(before) = &before {
+                // The person wanted it to be something else.
+                match self.tab.mode {
+                    Mode::Try if !is_ui => self.tab.mode = Mode::Watch,
+                    Mode::Watch if is_ui && !thing::is_ui(&before.finished.character) => {
+                        self.tab.mode = Mode::Try;
+                    }
+                    _ => {}
+                }
+            } else {
+                if is_ui {
+                    self.tab.mode = Mode::Try;
+                }
+                self.tab.play.left = alive::faces_left(c, &shown.finished.texts[1]);
+                let became = self.tab.chat.became.take();
+                let back = self.tab.aside.take().filter(|_| became.is_none());
+                if let Some(clip) = &became {
+                    if !is_ui {
+                        self.tab.mode = Mode::Watch;
+                    }
+                    self.tab.play.playing = true;
+                    self.tab
+                        .play
+                        .choose(c.clip(clip).unwrap_or(self.tab.play.clip));
+                    // The card stands in the chat.
+                    self.tab.design = false;
+                    self.dock = true;
+                }
+                if let Some((mode, clip)) = back {
+                    self.tab.mode = mode;
+                    self.tab
+                        .play
+                        .choose(c.clip(&clip).unwrap_or(self.tab.play.clip));
+                }
             }
             if let Some(before) = before.filter(|_| own && self.tab.stage.shows.agent) {
                 self.tab.show.arrive(before, &shown);
             }
             self.tab.shown = Some(shown);
+        }
+        // Once, as soon as it stands on the stage: is it still the drawing of the person?
+        if let (Some((item, card, made)), Some(shown)) =
+            (self.tab.chat.made_last(), &self.tab.shown)
+            && made.differs.is_none()
+            && card.after == shown.finished.texts
+        {
+            let before = Scene::read(&card.before[1], None).ok();
+            let differs = before.and_then(|b| alive::compare(&self.painter, &b, shown));
+            self.tab.chat.compared(item, differs.unwrap_or_default());
         }
         if let Some(shown) = &self.tab.shown {
             let c = &shown.finished.character;
@@ -1401,7 +1478,7 @@ impl App {
             let on = all.iter().position(|m| m.0 == self.tab.mode).unwrap_or(0);
             let keys = &["1", "2", "3", "4", "5"][..all.len()];
             if self.tab.document.as_ref().is_some_and(Document::is_drawing) {
-                let why = "This is just a drawing. It needs joints first, which come with a character.toml";
+                let why = "This is just a drawing. Press \"Make it move\", or ask your agent for it, and it gets its joints and moves";
                 look::only_one(ui, modes, &names, on, why);
             } else if let Some(i) = look::choices(ui, modes, &names, &[], keys, on) {
                 self.turn_to(all[i].0);
@@ -1972,6 +2049,8 @@ impl App {
         let line = self.for_agent();
         let copied = line.is_some() && self.tab.copied == line;
         let signs = self.signs();
+        let (now_is, may_become) = (self.being(), !self.tab.chat.busy());
+        let alive = self.paint_alive(ui);
         let Some(document) = &mut self.tab.document else {
             return;
         };
@@ -1987,6 +2066,9 @@ impl App {
             asks: (self.tab.mode == Mode::Draw).then(|| self.tab.draw.asks()),
             now,
             copied,
+            alive,
+            now_is,
+            may_become,
         };
         if !self.tab.design {
             if let Some(go) = self.tab.chat.ui(ui, r, &view, document) {
@@ -2005,6 +2087,129 @@ impl App {
             self.tab.design = false;
         }
         self.in_hand(ui, r.with_max_y(low - 8.0));
+    }
+
+    /// What the thing on the stage is. None for just a drawing.
+    fn being(&self) -> Option<Being> {
+        let document = self.tab.document.as_ref().filter(|d| d.is_folder())?;
+        let shown = self.tab.shown.as_ref().filter(|_| !document.is_drawing())?;
+        Some(Being::of(&shown.finished.character))
+    }
+
+    /// The name and what it is, at the top left of the stage. Pressed, it shows what else it can be.
+    fn name_it(&mut self, ui: &Ui, sky: Rect) {
+        let (Some(being), Some(document)) = (self.being(), &self.tab.document) else {
+            self.tab.kinds = None;
+            return;
+        };
+        let p = ui.painter().with_clip_rect(sky);
+        let name = p.layout_no_wrap(document.name.clone(), look::font(MEDIUM, SIZE), BRIGHT);
+        let kind = being.name();
+        let what = p.layout_no_wrap(kind.into(), look::font(TEXT, SIZE), look::SOFT);
+        let wide = 14.0 + name.size().x + 23.0 + 21.0 + what.size().x + 26.0;
+        let r = Rect::from_min_size(sky.min + vec2(look::RIM, look::RIM), vec2(wide, 34.0));
+        // What is at the right and in the middle needs its place first.
+        let room = match self.tab.mode {
+            Mode::Try => sky.center().x - 160.0,
+            _ => sky.right() - 170.0,
+        };
+        if r.right() > room {
+            self.tab.kinds = None;
+            return;
+        }
+        look::float(&p, r);
+        let says = format!("{}, {kind}", document.name);
+        let open = self.tab.kinds.is_some();
+        let response = look::press(ui, r, &says, Some(open));
+        if open || response.hovered() {
+            p.rect_filled(r.shrink(3.0), 6.0, look::HOVER);
+        }
+        let y = r.center().y;
+        let mut x = r.left() + 14.0;
+        let end = x + name.size().x;
+        p.galley(pos2(x, y - name.size().y / 2.0), name, BRIGHT);
+        look::hair_down(&p, end + 11.0, (y - 8.0)..=(y + 8.0), look::EDGE);
+        x = end + 23.0;
+        icon(&p, pos2(x + 6.0, y), "bone", 14.0, MUTED);
+        x += 21.0;
+        p.galley(pos2(x, y - what.size().y / 2.0), what, look::SOFT);
+        icon(&p, pos2(r.right() - 14.5, y), "chevron-down", 13.0, MUTED);
+        look::focus(&p, &response, r, 8.0);
+        if response
+            .on_hover_text("Make something else of it")
+            .clicked()
+        {
+            self.tab.kinds = (!open).then_some(r);
+        }
+    }
+
+    /// What it can be. Choosing another one asks the agent for it, because its joints and moves are others too.
+    fn choose_kind(&mut self, ui: &mut Ui, whole: Rect) {
+        let (Some(from), Some(now)) = (self.tab.kinds, self.being()) else {
+            return;
+        };
+        let rows = Being::ALL.map(|b| (b.name(), "", if b == now { look::ON } else { "" }));
+        match look::list(ui, whole, from, &rows, 0) {
+            Some(look::Pressed::Row(i)) => {
+                self.tab.kinds = None;
+                if Being::ALL[i] != now
+                    && let Some(document) = &mut self.tab.document
+                {
+                    self.tab.design = false;
+                    self.dock = true;
+                    match self.tab.chat.busy() {
+                        true => document.notice = Some("The agent is still at work".into()),
+                        false => self
+                            .tab
+                            .chat
+                            .become_another(Being::ALL[i], document, ui.ctx()),
+                    }
+                }
+            }
+            Some(look::Pressed::Beside) => self.tab.kinds = None,
+            None => {}
+        }
+    }
+
+    /// The small pictures for the card of a drawing that has begun to move, as long as that is open and in view.
+    fn paint_alive(&mut self, ui: &Ui) -> Option<chat_panel::Pictures> {
+        let open = self
+            .tab
+            .chat
+            .made_last()
+            .filter(|(_, c, _)| c.state == State::Open);
+        let (Some((item, card, made)), false) = (open, self.tab.design) else {
+            self.tab.alive = None;
+            return None;
+        };
+        if let Some(shown) = &self.tab.shown {
+            // Twice as large as they are seen, because edges are made for larger sizes.
+            let size = chat_panel::ALIVE - vec2(0.0, 20.0);
+            let size = (size * ui.pixels_per_point() * 2.0).round();
+            let before = card.asked.as_ref().and_then(|a| a.scenes.as_ref());
+            let before = before.map(|s| s[0].clone())?;
+            let dt = f64::from(ui.input(|i| i.stable_dt).min(0.1));
+            let left = self.tab.play.left;
+            self.tab.alive = Some(Alive::paint(
+                self.tab.alive.take(),
+                &self.painter,
+                item,
+                [size.x as u32, size.y as u32],
+                &before,
+                shown,
+                &made.clip,
+                left,
+                dt,
+            ));
+            ui.ctx().request_repaint();
+        }
+        let alive = self.tab.alive.as_ref()?;
+        let differs = self.tab.chat.made_last().and_then(|m| m.2.differs);
+        Some(chat_panel::Pictures {
+            both: [alive.before.as_ref().map(|c| c.id), Some(alive.now.id)],
+            pale: self.tab.draw.pale,
+            mark: differs.and_then(|d| alive.mark(d)),
+        })
     }
 
     /// The numbers and colours of what is in hand.
@@ -3482,6 +3687,7 @@ impl eframe::App for App {
         if let Some(document) = self.tab.document.as_mut().filter(|_| idle) {
             document.end_gesture();
         }
+        self.name_it(ui, sky);
         self.problems(ui, sky);
         if self.tab.document.is_some() {
             self.side(ui, areas.left);
@@ -3500,6 +3706,7 @@ impl eframe::App for App {
             self.point(ui, at);
         }
         self.open_list(ui, whole);
+        self.choose_kind(ui, whole);
         self.questions(ui, window);
         self.large(ui, window);
     }
