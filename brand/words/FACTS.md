@@ -13,6 +13,21 @@ A copy from the kit on <https://bonekit.com/brand/>. Change it there, not here. 
 | Two legs, four legs, or a skeleton of your own, also without legs. | Dua kaki, empat kaki, atau kerangka buatanmu sendiri, juga yang tanpa kaki. | <https://bonekit.com/> |
 | The addon for Godot 4.7 or newer. | Addon untuk Godot 4.7 atau lebih baru. | <https://bonekit.com/releases/> |
 
+## The canvas, new
+
+| English | Indonesian (Kanvas, baru) | Source |
+|---|---|---|
+| Draw first and decide later what it is. | Gambar dulu, tentukan nanti mau jadi apa. | <https://bonekit.com/features/> |
+| Draw by hand, and change every shape at its points. Rectangles, ellipses, lines, polygons, layers and undo are there too. | Gambar dengan tangan, lalu ubah setiap bentuk di titik-titiknya. Persegi, elips, garis, poligon, lapisan, dan undo juga ada. | <https://bonekit.com/features/> |
+| Your agent changes the tail while you go on drawing the rest. Where you both changed the same thing, yours stays. | Agent milikmu mengubah ekornya, sementara kamu terus menggambar yang lain. Kalau kalian mengubah hal yang sama, punyamu yang tinggal. | <https://bonekit.com/features/> |
+| Say “make it walk”, and your own agent makes your drawing move. In our trials this took between half a minute and two and a half. | Bilang “buat dia jalan”, dan agent milikmu membuat gambarmu bergerak. Di uji coba kami, ini butuh setengah sampai dua setengah menit. | <https://bonekit.com/features/> |
+| See before and after, and get your drawing back with one press. | Lihat sebelum dan sesudahnya, dan dapatkan gambarmu lagi dengan sekali tekan. | <https://bonekit.com/features/> |
+| Bring an SVG, or a PNG with flat colours. The editor works on a copy. | Bawa SVG, atau PNG berwarna rata. Editor mengerjakan salinannya. | <https://bonekit.com/features/> |
+| The same tools are there for every character, mascot and UI component. In `drawing.svg` only the shapes you touch change. | Alat yang sama ada untuk setiap karakter, maskot, dan komponen UI. Di `drawing.svg` yang berubah hanya bentuk yang kamu sentuh. | <https://bonekit.com/features/> |
+| If the program stops without warning, the next start brings back what was not saved, up to the last seconds. Do not keep an older version of the editor open beside it. | Kalau programnya berhenti mendadak, yang belum disimpan kembali saat dibuka lagi, sampai beberapa detik terakhir. Jangan biarkan editor versi lama terbuka di sampingnya. | <https://bonekit.com/features/> |
+| “Make it move” was tried with Claude Code and Codex, not with OpenCode yet. Drawing needs no agent. | “Make it move” sudah dicoba dengan Claude Code dan Codex, belum dengan OpenCode. Menggambar tidak butuh agent. | <https://bonekit.com/features/> |
+| Nobody but us has drawn on it by hand yet: tell us what gets in your way. It works best when the parts of a drawing can be told apart. What was hidden behind something else is not drawn. A blur or another filter stays in the file but is not shown. A game character gets more moves than you asked for: look at them before you use them. | Selain kami, belum ada yang menggambar di sana dengan tangan: beri tahu kami apa yang mengganggu. Hasilnya paling baik kalau bagian-bagian gambarnya bisa dibedakan. Yang tertutup benda lain tidak ikut digambar. Blur dan filter lain tetap ada di file, tapi tidak ditampilkan. Karakter game mendapat lebih banyak gerakan daripada yang kamu minta: lihat dulu sebelum dipakai. | <https://bonekit.com/features/> |
+
 ## For UI, new and still able to change
 
 | English | Indonesian (Untuk UI, baru dan masih bisa berubah) | Source |
@@ -31,11 +46,11 @@ A copy from the kit on <https://bonekit.com/brand/>. Change it there, not here. 
 
 | English | Indonesian (Dengan agent, atau tanpa) | Source |
 |---|---|---|
-| For your own agent Bonekit keeps no keys and asks for no account. The chat in the editor starts the agent that is already on your computer, with your own account at its maker. Everything also works without an agent. | Untuk agent milikmu, Bonekit tidak menyimpan kunci dan tidak meminta akun. Obrolan di editor menjalankan agent yang sudah ada di komputermu, dengan akunmu sendiri di pembuatnya. Tanpa agent pun semuanya tetap jalan. | <https://bonekit.com/> |
+| For your own agent Bonekit keeps no keys and asks for no account. The chat in the editor starts the agent that is already on your computer, with your own account at its maker. Drawing and moving by hand need no agent. | Untuk agent milikmu, Bonekit tidak menyimpan kunci dan tidak meminta akun. Obrolan di editor menjalankan agent yang sudah ada di komputermu, dengan akunmu sendiri di pembuatnya. Menggambar dan menggerakkan dengan tangan tidak butuh agent. | <https://bonekit.com/> |
 | Claude Code, OpenCode and Codex have been tried in the chat of the editor. | Claude Code, OpenCode, dan Codex sudah dicoba di obrolan editor. | <https://bonekit.com/ai-character-animation/> |
 | Others start the same way, but were not tried. | Agent lain dijalankan dengan cara yang sama, tapi belum dicoba. | <https://bonekit.com/> |
 | Agents of three makers made new characters from one sentence, with no person helping: Anthropic, OpenAI (Codex) and DeepSeek. It was one run for each sentence and model, so it shows that it works, not how often. | Agent dari tiga pembuat menghasilkan karakter baru dari satu kalimat, tanpa bantuan orang: Anthropic, OpenAI (Codex), dan DeepSeek. Sekali jalan untuk setiap kalimat dan model, jadi ini menunjukkan bahwa bisa, bukan seberapa sering. | <https://bonekit.com/ai-character-animation/> |
-| No. Everything in Bonekit works without an agent: draw in Inkscape or Figma, mark the joints, done. The agent is a choice. | Tidak. Semua di Bonekit jalan tanpa agent: gambar di Inkscape atau Figma, tandai sendinya, selesai. Agent itu pilihan. | <https://bonekit.com/> |
+| No. You can draw in the editor, in Inkscape or in Figma, and set the joints and the moves yourself. Only what you ask for in words, such as “make it walk”, needs an agent. | Tidak. Kamu bisa menggambar di editornya, di Inkscape, atau di Figma, lalu mengatur sendi dan gerakannya sendiri. Yang butuh agent hanya yang kamu minta dengan kata-kata, misalnya “buat dia jalan”. | <https://bonekit.com/> |
 
 ## What is free
 
@@ -65,9 +80,9 @@ A copy from the kit on <https://bonekit.com/brand/>. Change it there, not here. 
 
 | English | Indonesian (Yang sudah keluar) | Source |
 |---|---|---|
-| The newest release is 0.1.0-alpha.13. | Rilis terbaru: 0.1.0-alpha.13. | <https://bonekit.com/releases/> |
+| The newest release is 0.1.0-alpha.14. | Rilis terbaru: 0.1.0-alpha.14. | <https://bonekit.com/releases/> |
 | It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. | Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. | the email to the waiting list says the same of "the files" |
-| The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet. | File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel. | <https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.13> |
+| The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet. | File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel. | <https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.14> |
 
 ## Licences
 
@@ -122,12 +137,12 @@ Source: <https://bonekit.com/#get>.
 
 | System | Editor | Program for the command line |
 |---|---|---|
-| macOS, Apple chips | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.13/bonekit-editor-macos-arm64.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.13/bonekit-macos-arm64.tar.gz> |
-| Linux, Intel or AMD | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.13/bonekit-editor-linux-x64.deb>, <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.13/bonekit-editor-linux-x64.tar.gz> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.13/bonekit-linux-x64.tar.gz> |
-| macOS, Intel chips, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.13/bonekit-editor-macos-intel.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.13/bonekit-macos-intel.tar.gz> |
-| Windows, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.13/bonekit-editor-windows-x64-setup.exe> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.13/bonekit-windows-x64.zip> |
-| Godot 4.7 or newer | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.13/bonekit-godot-addon.zip> | |
-| Web pages | the player: <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.13/bonekit-web-player.zip> | |
+| macOS, Apple chips | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-editor-macos-arm64.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-macos-arm64.tar.gz> |
+| Linux, Intel or AMD | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-editor-linux-x64.deb>, <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-editor-linux-x64.tar.gz> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-linux-x64.tar.gz> |
+| macOS, Intel chips, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-editor-macos-intel.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-macos-intel.tar.gz> |
+| Windows, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-editor-windows-x64-setup.exe> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-windows-x64.zip> |
+| Godot 4.7 or newer | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-godot-addon.zip> | |
+| Web pages | the player: <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-web-player.zip> | |
 
 ## Addresses
 

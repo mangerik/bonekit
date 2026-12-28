@@ -2,7 +2,7 @@ Bonekit adalah alat yang mengubah gambar jadi karakter 2D yang bergerak. Ia memb
 
 Di editor Bonekit, sendi, pose, dan waktunya digeser dengan mouse. File teksnya hanya berubah di bagian yang kamu sentuh. Bilang apa yang harus diubah, atau mulai dari kalimat yang cocok. Agent AI di komputermu mengerjakannya di editor Bonekit, dan satu tekan membatalkannya.
 
-Untuk agent milikmu, Bonekit tidak menyimpan kunci dan tidak meminta akun. Obrolan di editor menjalankan agent yang sudah ada di komputermu, dengan akunmu sendiri di pembuatnya. Tanpa agent pun semuanya tetap jalan.
+Untuk agent milikmu, Bonekit tidak menyimpan kunci dan tidak meminta akun. Obrolan di editor menjalankan agent yang sudah ada di komputermu, dengan akunmu sendiri di pembuatnya. Menggambar dan menggerakkan dengan tangan tidak butuh agent.
 
 Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun. Kodenya terbuka dengan lisensi MIT atau Apache 2.0, pilih salah satu. Karakter contohnya punya lisensi sendiri, CC BY 4.0. Belum punya agent? Bonekit AI adalah agent di dalam editor, dengan akun dan kredit.
 
