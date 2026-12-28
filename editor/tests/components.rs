@@ -41,6 +41,7 @@ fn middle(window: &Window, name: &str) -> Pos2 {
 /// Opens this one from the shelf, as a person does it.
 fn taken(name: &str, home: &std::path::Path) -> Window {
     let mut window = Window::sized(Some(home.into()), vec2(1440.0, 900.0), 2.0);
+    window.press("All 19");
     window.press(&format!("Take {name}"));
     window.settle();
     window
@@ -59,6 +60,10 @@ fn all_of_them_are_in_view_without_scrolling() {
     for (picture, size) in sizes {
         let mut window = Window::sized(Some(home.clone()), size, 2.0);
         window.run(3);
+        // The first of them at once, and all with one press.
+        window.harness.get_by_label("Take loader");
+        window.picture(&format!("{picture}-first"));
+        window.press("All 19");
         for one in FINISHED {
             let name = format!("Take {}", one.name);
             let r = window.harness.get_by_label(&name).rect();
@@ -110,9 +115,9 @@ fn one_from_the_shelf_becomes_a_folder_and_can_be_tried() {
         assert!(!there(&window, name), "{name}");
     }
     // The other ways to look at it are still there, and a clip of the list leads to them.
-    window.key(Key::Num2);
+    window.key(Key::Num3);
     assert!(there(&window, "Shown on the stage"));
-    window.key(Key::Num1);
+    window.key(Key::Num2);
     assert!(there(&window, DRAWING));
     drop(window);
     // Untouched it is the same one again, and one that was changed is never written over.
@@ -215,8 +220,11 @@ fn a_colour_is_changed_taken_back_and_saved() {
     window.press("Save");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), both);
     window.settle();
+    // What came from there is a step of its own, and the colour is the one before it.
     window.press("Undo");
-    assert!(drawing(&window).contains("rx=\"40\"") && drawing(&window).contains("#0B9D6C"));
+    assert_eq!(drawing(&window), wanted);
+    window.press("Undo");
+    assert_eq!(drawing(&window), before);
     drop(window);
     gone(home);
 }
@@ -474,6 +482,7 @@ fn says_where_no_folder_can_be_made() {
     let mut window = Window::open(Some(home.clone()));
     std::fs::remove_dir_all(&home).unwrap();
     std::fs::write(&home, "a file").unwrap();
+    window.press("All 19");
     window.press("Take bell");
     window.run(3);
     assert!(window.harness.state().document().is_none());

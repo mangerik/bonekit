@@ -25,13 +25,22 @@ const BAR: f32 = 36.0;
 const BESIDE: f32 = 8.0;
 /// Px from one dot to the next one.
 const STEP: f32 = 28.0;
-const CARD: egui::Vec2 = vec2(228.0, 264.0);
+pub const CARD: egui::Vec2 = vec2(228.0, 264.0);
 const FIELD: egui::Vec2 = vec2(200.0, 124.0);
 
 /// The colour that is being chosen.
 struct Open {
     /// What it was called when it was opened: on its way it may look like another one, and is still this one alone.
     colour: Colour,
+    chooser: Chooser,
+}
+
+/// The card on which one colour is chosen.
+pub struct Chooser {
+    /// Whose colour it is.
+    pub name: String,
+    /// What a change of it does, in a few words.
+    pub about: String,
     /// Hue, saturation and value from 0 to 1. Grey and black have no hue of their own, so it is kept here.
     hsv: [f32; 3],
     typed: String,
@@ -68,7 +77,7 @@ fn color([r, g, b]: [u8; 3]) -> Color32 {
 }
 
 /// A dot, with a rim so that white and black are seen on every ground.
-fn dot(ui: &Ui, at: Pos2, name: &str, rgb: [u8; 3], on: bool) -> Response {
+pub fn dot(ui: &Ui, at: Pos2, name: &str, rgb: [u8; 3], on: bool) -> Response {
     let r = Rect::from_center_size(at, vec2(24.0, 24.0));
     let response = look::press_in(ui, r, "colour", name, Some(on));
     let p = ui.painter();
@@ -116,8 +125,7 @@ impl Palette {
             {
                 self.open = (!on).then(|| Open {
                     colour: colour.clone(),
-                    hsv: hsv(colour.rgb),
-                    typed: colours::hex(colour.rgb),
+                    chooser: Chooser::new(colour.name(), "in drawing.svg".into(), colour.rgb),
                 });
             }
         }
@@ -141,10 +149,7 @@ impl Palette {
             self.open = None;
             return;
         };
-        if now.rgb != rgb(open.hsv) {
-            open.hsv = hsv(now.rgb);
-            open.typed = colours::hex(now.rgb);
-        }
+        open.chooser.follow(now.rgb);
         let low = (sky.bottom() - CARD.y - 14.0).max(sky.top());
         let corner = pos2(bar.right() + BESIDE, bar.top().min(low));
         let card = Rect::from_min_size(corner, CARD);
@@ -159,7 +164,7 @@ impl Palette {
             self.open = None;
             return;
         }
-        if let Some(new) = open.card(ui, card) {
+        if let Some(new) = open.chooser.card(ui, card) {
             let values: Vec<_> = open
                 .colour
                 .keys
@@ -175,9 +180,26 @@ impl Palette {
     }
 }
 
-impl Open {
+impl Chooser {
+    pub fn new(name: String, about: String, now: [u8; 3]) -> Chooser {
+        Chooser {
+            name,
+            about,
+            hsv: hsv(now),
+            typed: colours::hex(now),
+        }
+    }
+
+    /// Somebody else may have changed the colour.
+    pub fn follow(&mut self, now: [u8; 3]) {
+        if now != rgb(self.hsv) {
+            self.hsv = hsv(now);
+            self.typed = colours::hex(now);
+        }
+    }
+
     /// Gives the colour when it was changed.
-    fn card(&mut self, ui: &mut Ui, card: Rect) -> Option<[u8; 3]> {
+    pub fn card(&mut self, ui: &mut Ui, card: Rect) -> Option<[u8; 3]> {
         let p = ui.painter().clone();
         ui.interact(
             card,
@@ -191,7 +213,7 @@ impl Open {
             &p,
             at,
             egui::Align2::LEFT_CENTER,
-            &self.colour.name(),
+            &self.name,
             MEDIUM,
             SIZE,
             BRIGHT,
@@ -279,7 +301,7 @@ impl Open {
             &p,
             at,
             egui::Align2::LEFT_CENTER,
-            "in drawing.svg",
+            &self.about,
             TEXT,
             SMALL,
             MUTED,

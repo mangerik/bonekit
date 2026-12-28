@@ -298,30 +298,22 @@ fn an_icon_that_is_off_says_its_name_and_why() {
 }
 
 #[test]
-fn a_narrow_window_has_a_way_to_the_numbers() {
+fn a_narrow_window_has_the_numbers_beside_the_stage() {
     let folder = root().join("characters/kirana");
     let mut window = Window::sized(Some(folder), vec2(1100.0, 760.0), 1.0);
-    let alone = kit::settings_alone();
-    assert!(
-        !says(&window, "Show the numbers"),
-        "nothing has numbers yet"
-    );
     window.press("Joints");
     window.press("head");
     window.run(20);
-    window.picture("fixed-11-numbers-away");
-    assert!(window.harness.query_by_label("Across").is_none());
-    window.press("Show the numbers");
-    window.run(20);
-    window.picture("fixed-11-numbers-shown");
+    window.picture("fixed-11-numbers");
     window.harness.get_by_label("Across");
-    assert!(!says(&window, "Show the numbers"));
-    // The chat comes back as before.
-    window.press("Show the agent");
+    window.harness.get_by_label("Say what should change");
+    // The chat is the other page of the same column, and the numbers come back as before.
+    window.press("Chat");
     window.run(3);
-    window.harness.get_by_label("Show the numbers");
-    std::fs::remove_file(kit::settings().join("dock.txt")).unwrap();
-    drop(alone);
+    assert!(!says(&window, "Across"));
+    window.press("Design");
+    window.run(3);
+    window.harness.get_by_label("Across");
 }
 
 #[test]

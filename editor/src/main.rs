@@ -12,11 +12,12 @@ use bonekit_editor::report;
 use eframe::egui_wgpu::WgpuSetup;
 
 const HELP: &str = "\
-Opens a window in which a character plays its movements, and in which its joints, its poses and their timing are set by
-dragging. It shows every change that another program makes in the files, with a mark on what has changed.
+Opens a window in which a character is drawn and plays its movements, and in which its joints, its poses and their timing
+are set by dragging. It shows every change that another program makes in the files, with a mark on what has changed.
 
-  bonekit-editor [<folder>]           a character folder with drawing.svg and character.toml. Nothing is saved before
-                                      you say so, and by hand only character.toml is changed
+  bonekit-editor [<folder>]           a folder with drawing.svg, and character.toml if it is a character. Nothing is
+                                      saved before you say so
+  bonekit-editor <file.svg>           a copy of this drawing, to go on with it
   bonekit-editor <file.bonekit>       a finished character file, only to watch
   bonekit-editor <folder of folders>  the characters in it, to choose from
   bonekit-editor --version

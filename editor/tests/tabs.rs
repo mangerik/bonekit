@@ -549,7 +549,7 @@ fn keys_go_from_tab_to_tab() {
         assert_eq!(name(&window).as_deref(), here, "{modifiers:?} {key:?}");
     }
     // Without Cmd the numbers are still the modes.
-    window.key(Key::Num3);
+    window.key(Key::Num4);
     assert!(window.for_agent().contains("] at "));
     window.command(Modifiers::COMMAND, Key::W);
     assert_eq!(name(&window).unwrap(), "jalak");

@@ -237,13 +237,18 @@ impl Painter {
 
     pub fn atlas(&self, c: &Character) -> Atlas {
         let a = &c.file.head.atlas;
-        let texture = self.texture([a.width, a.height], wgpu::TextureUsages::COPY_DST);
+        self.colours([a.width, a.height], &c.colors)
+    }
+
+    /// The same for a drawing: RGBA bytes, row by row.
+    pub fn colours(&self, size: [u32; 2], rgba: &[u8]) -> Atlas {
+        let texture = self.texture(size, wgpu::TextureUsages::COPY_DST);
         self.state.queue.write_texture(
             texture.as_image_copy(),
-            &c.colors,
+            rgba,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(a.width * 4),
+                bytes_per_row: Some(size[0] * 4),
                 rows_per_image: None,
             },
             texture.size(),
@@ -330,11 +335,19 @@ impl Painter {
         });
         let flat = |v: &Vertex| [v.at[0], v.at[1], v.uv[0], v.uv[1], v.solid];
         let points: Vec<[f32; 5]> = frame.vertices.iter().map(flat).collect();
-        let points = buffer(bytemuck::cast_slice(&points), wgpu::BufferUsages::VERTEX);
-        let corners = buffer(
-            bytemuck::cast_slice(&frame.indices),
-            wgpu::BufferUsages::INDEX,
-        );
+        // On an empty canvas there are none, and a buffer cannot be empty.
+        let points: &[[f32; 5]] = if points.is_empty() {
+            &[[0.0; 5]]
+        } else {
+            &points
+        };
+        let corners: &[u32] = if frame.indices.is_empty() {
+            &[0]
+        } else {
+            &frame.indices
+        };
+        let points = buffer(bytemuck::cast_slice(points), wgpu::BufferUsages::VERTEX);
+        let corners = buffer(bytemuck::cast_slice(corners), wgpu::BufferUsages::INDEX);
         let mut encoder = device.create_command_encoder(&Default::default());
         let mut pass = |target: &wgpu::TextureView, load, paint: &dyn Fn(&mut wgpu::RenderPass)| {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {

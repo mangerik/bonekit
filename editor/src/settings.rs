@@ -421,6 +421,50 @@ pub fn set_game_of(character: &Path, game: Option<&Path>) -> std::io::Result<()>
     bonekit_core::replace_file(&file, lines.collect::<String>().as_bytes())
 }
 
+/// Where drawings lie that have no name yet, each in a folder of its own.
+fn drafts_folder() -> Option<PathBuf> {
+    Some(folder()?.join("drawings"))
+}
+
+/// Whether a drawing has no name yet.
+pub fn is_draft(path: &Path) -> bool {
+    let home = drafts_folder().map(|f| f.canonicalize().unwrap_or(f));
+    path.parent().is_some() && path.parent() == home.as_deref()
+}
+
+/// Such drawings that are still there.
+pub fn drafts() -> Vec<PathBuf> {
+    let home = drafts_folder().map(|f| f.canonicalize().unwrap_or(f));
+    let all = home.and_then(|f| std::fs::read_dir(f).ok());
+    let all = all.into_iter().flatten().flatten().map(|e| e.path());
+    let mut all: Vec<PathBuf> = all.filter(|p| p.join("drawing.svg").is_file()).collect();
+    all.sort();
+    all
+}
+
+/// Makes the folder for a new one with this in it. It is called so, or with a number behind it.
+pub fn new_draft(first: &str, drawing: &str) -> Result<PathBuf, String> {
+    let home = drafts_folder()
+        .ok_or("There is no folder for the settings, where a drawing without a name lies")?;
+    let trouble =
+        |e: std::io::Error| format!("A new drawing cannot be made in {}: {e}", home.display());
+    std::fs::create_dir_all(&home).map_err(trouble)?;
+    let more = (2..).map(|n| format!("{first}-{n}"));
+    for name in std::iter::once(first.to_string()).chain(more) {
+        let folder = home.join(name);
+        // Another window may take the same name in this moment.
+        match std::fs::create_dir(&folder) {
+            Ok(()) => {
+                std::fs::write(folder.join("drawing.svg"), drawing).map_err(trouble)?;
+                return Ok(folder);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(trouble(e)),
+        }
+    }
+    unreachable!("there is always another number")
+}
+
 #[cfg(test)]
 mod game_tests {
     use std::path::PathBuf;

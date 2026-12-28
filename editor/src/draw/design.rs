@@ -1,0 +1,804 @@
+//! What is chosen in numbers and colours, at the right.
+
+use bonekit_core::{Ink, Scene, edit};
+use eframe::egui::{
+    self, Align2, Color32, FontSelection, Key, Rect, Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2,
+};
+use kurbo::{Affine, Point};
+
+use super::{Draw, FIRST, name_of};
+use crate::colours;
+use crate::document::Document;
+use crate::icons::icon;
+use crate::look::{self, BRIGHT, MUTED, SIZE, SOFT, TEXT};
+use crate::paint::Painter;
+use crate::palette::{self, Chooser};
+
+/// The colour of a new line around a shape.
+const LINE: [u8; 3] = [0x17, 0x18, 0x1B];
+/// So many colours of the drawing are shown at most.
+const DOTS: usize = 16;
+
+/// What a colour is chosen for.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Target {
+    /// Of what is chosen, or of the next shape.
+    Fill,
+    Stroke,
+    /// One with a name, for all that have it.
+    Named(String),
+}
+
+/// The card for a colour that is open, what it is for, and the button that opened it.
+pub struct Open {
+    pub target: Target,
+    pub chooser: Chooser,
+    pub from: Rect,
+}
+
+/// A colour of the drawing, by its name if it has one.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Dot {
+    pub rgb: [u8; 3],
+    pub name: Option<String>,
+}
+
+/// The colours that are in the drawing: those with a name first, then the others in the order of the file.
+pub fn dots(drawing: &str, scene: &Scene) -> Vec<Dot> {
+    let named = colours::all(drawing).into_iter();
+    let mut out: Vec<Dot> = named
+        .map(|c| Dot {
+            rgb: c.rgb,
+            name: c.keys[0].split(' ').next().map(String::from),
+        })
+        .collect();
+    let inks = scene
+        .elements
+        .iter()
+        // A copy of another shape has the colours of that one.
+        .filter(|e| !e.is_group() && e.kind != "use" && !e.path.is_empty());
+    for ink in inks.flat_map(|e| [&e.fill, &e.stroke]) {
+        if let Some(rgb) = ink.rgb.filter(|rgb| !out.iter().any(|d| d.rgb == *rgb)) {
+            out.push(Dot { rgb, name: None });
+        }
+    }
+    out
+}
+
+/// What all of them have in common, or that they differ.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Common {
+    One(Ink),
+    Mixed,
+}
+
+impl Draw {
+    /// The shapes that a colour is for.
+    fn leaves(&self, scene: &Scene) -> Vec<usize> {
+        let all = self.chosen.iter().flat_map(|i| scene.whole(*i));
+        all.filter(|i| {
+            let e = &scene.elements[*i];
+            !e.is_group() && e.kind != "svg" && e.kind != "use" && !e.path.is_empty()
+        })
+        .collect()
+    }
+
+    fn common(&self, scene: &Scene, stroke: bool) -> Common {
+        let ink = |i: &usize| match stroke {
+            true => scene.elements[*i].stroke.clone(),
+            false => scene.elements[*i].fill.clone(),
+        };
+        let leaves = self.leaves(scene);
+        let mut all = leaves.iter().map(ink);
+        let Some(first) = all.next() else {
+            return Common::Mixed;
+        };
+        let look = |ink: &Ink| (ink.rgb, ink.is_none(), ink.name.clone());
+        match all.all(|ink| look(&ink) == look(&first)) {
+            true => Common::One(first),
+            false => Common::Mixed,
+        }
+    }
+
+    /// The colour in the round button of the tools.
+    pub(super) fn now_filled(&self) -> Option<[u8; 3]> {
+        match &self.scene {
+            Some(scene) if !self.chosen.is_empty() => match self.common(scene, false) {
+                Common::One(ink) => ink.rgb,
+                Common::Mixed => None,
+            },
+            _ => colours::read(&self.fill),
+        }
+    }
+
+    /// Opens the card for a colour, or closes it.
+    pub(super) fn turn_colour(&mut self, target: Target, from: Rect, document: &Document) {
+        if self.colour.as_ref().is_some_and(|c| c.target == target) {
+            self.colour = None;
+            return;
+        }
+        let first = colours::read(FIRST).expect("it is a colour");
+        let (name, about, now) = match (&target, &self.scene) {
+            (Target::Named(name), _) => {
+                let all = colours::all(&document.drawing);
+                let here = |k: &String| k.split(' ').next() == Some(name);
+                let now = all.iter().find(|c| c.keys.iter().any(here));
+                let about = "everywhere".into();
+                (name.clone(), about, now.map_or(first, |c| c.rgb))
+            }
+            (_, Some(scene)) if !self.chosen.is_empty() => {
+                let stroke = target == Target::Stroke;
+                let (rgb, named) = match self.common(scene, stroke) {
+                    Common::One(ink) => (ink.rgb, ink.name),
+                    Common::Mixed => (None, None),
+                };
+                let what = if stroke { "Stroke" } else { "Fill" };
+                let about = match named {
+                    Some(name) => format!("of all \"{name}\""),
+                    None => String::new(),
+                };
+                let usual = if stroke { LINE } else { first };
+                (what.into(), about, rgb.unwrap_or(usual))
+            }
+            _ => (
+                "New shapes".into(),
+                String::new(),
+                self.now_filled().unwrap_or(first),
+            ),
+        };
+        self.colour = Some(Open {
+            target,
+            chooser: Chooser::new(name, about, now),
+            from,
+        });
+    }
+
+    /// The card with the colours, beside the button that opened it.
+    pub(super) fn choose_colour(&mut self, ui: &mut Ui, sky: Rect, document: &mut Document) {
+        let Some(open) = &self.colour else { return };
+        let from = open.from;
+        let right = from.right() + 14.0;
+        let x = match right + palette::CARD.x < sky.right() && from.left() < sky.center().x {
+            true => right,
+            false => sky.right() - 10.0 - palette::CARD.x,
+        };
+        let low = (sky.bottom() - palette::CARD.y - 14.0).max(sky.top());
+        let card = Rect::from_min_size(pos2(x, from.top().min(low)), palette::CARD);
+        let away = ui.input(|i| {
+            let at = i.pointer.interact_pos();
+            i.pointer.any_pressed() && at.is_some_and(|at| !card.contains(at) && !from.contains(at))
+        });
+        if away {
+            document.end_gesture();
+            self.colour = None;
+            return;
+        }
+        // Undo or somebody else may have changed it.
+        let now = match (&open.target, &self.scene) {
+            (Target::Named(name), _) => {
+                let mut all = colours::all(&document.drawing).into_iter();
+                let here = |k: &String| k.split(' ').next() == Some(name);
+                all.find(|c| c.keys.iter().any(here)).map(|c| c.rgb)
+            }
+            (target, Some(scene)) if !self.chosen.is_empty() => {
+                match self.common(scene, *target == Target::Stroke) {
+                    Common::One(ink) => ink.rgb,
+                    Common::Mixed => None,
+                }
+            }
+            _ => colours::read(&self.fill),
+        };
+        let open = self.colour.as_mut().expect("it is open");
+        if let Some(now) = now {
+            open.chooser.follow(now);
+        }
+        let target = open.target.clone();
+        if let Some(new) = open.chooser.card(ui, card) {
+            let now = ui.input(|i| i.time);
+            self.colour_it(document, &target, new, now);
+        }
+        // One pull is one step to undo.
+        if !ui.input(|i| i.pointer.any_down()) && !ui.ctx().text_edit_focused() {
+            document.end_gesture();
+        }
+    }
+
+    /// Gives a colour to what it is for.
+    fn colour_it(&mut self, document: &mut Document, target: &Target, new: [u8; 3], now: f64) {
+        let hex = colours::hex(new);
+        let named = |name: &str, only: Option<&str>| -> colours::Values {
+            let all = colours::all(&document.drawing).into_iter();
+            let keys = all.flat_map(|c| c.keys).filter(|k| {
+                let (class, what) = k.split_once(' ').unwrap_or((k, ""));
+                class == name && only.is_none_or(|o| o == what)
+            });
+            keys.map(|k| (k, hex.clone())).collect()
+        };
+        let stroke = match target {
+            Target::Named(name) => {
+                let values = named(name, None);
+                return document.paint(&values);
+            }
+            target => *target == Target::Stroke,
+        };
+        let Some(scene) = self.scene.clone().filter(|_| !self.chosen.is_empty()) else {
+            self.fill = hex;
+            return;
+        };
+        let what = if stroke { "stroke" } else { "fill" };
+        let common = self.common(&scene, stroke);
+        // A colour with a name stays one: it changes where it is said, for all that have it.
+        if let Common::One(Ink {
+            name: Some(name), ..
+        }) = &common
+        {
+            let values = named(name, Some(what));
+            if !values.is_empty() {
+                return document.paint(&values);
+            }
+        }
+        let leaves = self.leaves(&scene);
+        let mut text = edit::set(&document.drawing, &leaves, what, &hex);
+        let fresh = matches!(&common, Common::One(ink) if ink.is_none());
+        if stroke && fresh {
+            // As wide as it is seen well in this drawing.
+            let size = scene.frame.map_or(512.0, |f| f.width().min(f.height()));
+            let wide = format!("{}", (size / 128.0 * 100.0).round() / 100.0);
+            text = text.and_then(|t| edit::set(&t, &leaves, "stroke-width", &wide));
+        }
+        if !stroke {
+            self.fill = hex;
+        }
+        self.put(document, text, None, now);
+    }
+
+    fn set(&mut self, document: &mut Document, what: &str, value: &str, now: f64) {
+        let Some(scene) = self.scene.clone() else {
+            return;
+        };
+        let new = edit::set(&document.drawing, &self.leaves(&scene), what, value);
+        self.put(document, new, None, now);
+    }
+
+    /// The numbers and colours of what is chosen, or what counts for the next shape.
+    pub fn panel(&mut self, ui: &mut Ui, r: Rect, document: &mut Document, painter: &Painter) {
+        let Some(scene) = self.scene.clone() else {
+            return;
+        };
+        let p = ui.painter().with_clip_rect(r);
+        let head = r.with_max_y(r.top() + 44.0);
+        let mut y = head.bottom();
+        match &self.chosen[..] {
+            [] => look::head(&p, head, "pen-tool", &document.name, "nothing chosen"),
+            [one] => {
+                let e = &scene.elements[*one];
+                let about = match &e.kind[..] {
+                    "g" => {
+                        let count = scene.whole(*one).filter(|i| !scene.elements[*i].is_group());
+                        match count.count() {
+                            1 => "1 shape".into(),
+                            n => format!("{n} shapes"),
+                        }
+                    }
+                    "rect" => "Rectangle".into(),
+                    "circle" => "Circle".into(),
+                    "ellipse" => "Ellipse".into(),
+                    "line" => "Line".into(),
+                    "polygon" => "Polygon".into(),
+                    "polyline" => "Line".into(),
+                    "use" => "Copy of another shape".into(),
+                    "path" => {
+                        let ends = e.path.elements().iter();
+                        let ends = ends.filter(|e| e.end_point().is_some()).count();
+                        format!("{ends} points")
+                    }
+                    kind => kind.into(),
+                };
+                let picture = if e.is_group() { "group" } else { "pen-tool" };
+                look::head(&p, head, picture, &name_of(&scene, *one), &about);
+                if let Some(why) = &e.why {
+                    y += 6.0;
+                    let says = format!(
+                        "Stays in the file as it is, but Bonekit cannot show all of it: {why}."
+                    );
+                    look::note(&p, r, &mut y, &says);
+                    look::section_ends(&p, r, &mut y);
+                }
+            }
+            all => {
+                let name = format!("{} shapes", all.len());
+                look::head(&p, head, "group", &name, "moved together");
+            }
+        }
+        let now = ui.input(|i| i.time);
+        ui.add_enabled_ui(self.broken.is_none() && !document.looks_back(), |ui| {
+            if self.chosen.is_empty() {
+                self.next_shape(ui, r, &mut y, document);
+            } else {
+                self.place_in_numbers(ui, r, &mut y, document, now);
+                self.colours(ui, r, &mut y, document, &scene, now);
+                self.doings(ui, r, &mut y, document, painter, &scene, now);
+            }
+        });
+    }
+
+    fn place_in_numbers(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        y: &mut f32,
+        document: &mut Document,
+        now: f64,
+    ) {
+        let p = ui.painter().with_clip_rect(r);
+        look::section(&p, r, y, "Place", "", "");
+        if let (Some(ends), [one]) = (self.ends(), &self.chosen[..]) {
+            let one = *one;
+            let mut numbers = [ends[0].x, ends[0].y, ends[1].x, ends[1].y];
+            let names = [
+                ("X", "X of the start"),
+                ("Y", "Y of the start"),
+                ("X", "X of the end"),
+                ("Y", "Y of the end"),
+            ];
+            let places = [look::pair(r, y), look::pair(r, y)];
+            let mut changed = false;
+            for (n, (letter, name)) in names.into_iter().enumerate() {
+                let place = places[n / 2][n % 2];
+                changed |= look::field(ui, place, letter, name, "", &mut numbers[n], 1).changed();
+            }
+            if changed {
+                let [a, b, c, d] = numbers;
+                let new = edit::ends(&document.drawing, one, [Point::new(a, b), Point::new(c, d)]);
+                self.put(document, new, None, now);
+            }
+            return look::section_ends(&p, r, y);
+        }
+        let Some(hold) = self.hold() else {
+            look::note(&p, r, y, "This covers no place that could be measured.");
+            return look::section_ends(&p, r, y);
+        };
+        let corner = hold.upright();
+        let [wide, high] = hold.sides();
+        let [first, second] = [look::pair(r, y), look::pair(r, y)];
+        let mut by = Affine::IDENTITY;
+        for (n, (letter, name, was)) in [("X", "X", corner.x0), ("Y", "Y", corner.y0)]
+            .into_iter()
+            .enumerate()
+        {
+            let mut value = was;
+            if look::field(ui, first[n], letter, name, "", &mut value, 1).changed() {
+                let way = [(value - was, 0.0), (0.0, value - was)][n];
+                by = Affine::translate(way);
+            }
+        }
+        for (n, (letter, name, was)) in [("W", "Width", wide), ("H", "Height", high)]
+            .into_iter()
+            .enumerate()
+        {
+            let mut value = was;
+            let changed = look::field(ui, second[n], letter, name, "", &mut value, 1).changed();
+            // Something flat has no height that could grow.
+            if changed && was > 1e-6 {
+                let to = (value / was).max(1e-3);
+                let even = ui.input(|i| i.modifiers.shift);
+                let (a, b) = match (n, even) {
+                    (_, true) => (to, to),
+                    (0, _) => (to, 1.0),
+                    _ => (1.0, to),
+                };
+                by = hold.sized(Point::new(hold.size.x0, hold.size.y0), a, b);
+            }
+        }
+        // Several have no turn in common, so it counts from where they are.
+        let was = if self.chosen.len() == 1 {
+            hold.angle()
+        } else {
+            0.0
+        };
+        let mut turn = was;
+        let row = look::row(r, y);
+        if look::number(ui, row, "Turn", "Turn", "°", &mut turn, 1).changed() {
+            by = hold.turned(turn - was);
+        }
+        if by != Affine::IDENTITY {
+            self.place(document, by, now);
+        }
+        look::section_ends(&p, r, y);
+    }
+
+    fn next_shape(&mut self, ui: &mut Ui, r: Rect, y: &mut f32, document: &mut Document) {
+        let p = ui.painter().with_clip_rect(r);
+        look::section(&p, r, y, "Colour", "of the next shape", "");
+        let ink = Ink {
+            text: self.fill.clone(),
+            rgb: colours::read(&self.fill),
+            name: None,
+        };
+        let now = ui.input(|i| i.time);
+        let row = look::row(r, y);
+        self.ink(ui, row, "Fill", &Common::One(ink), document, now);
+        self.dot_rows(ui, r, y, document, now);
+        look::section_ends(&p, r, y);
+        let named: Vec<Dot> = self
+            .dots
+            .iter()
+            .filter(|d| d.name.is_some())
+            .cloned()
+            .collect();
+        if !named.is_empty() {
+            look::section(&p, r, y, "Colours with a name", "", "");
+            for dot in named {
+                let name = dot.name.unwrap_or_default();
+                let row = look::row(r, y);
+                let target = Target::Named(name.clone());
+                let on = self.colour.as_ref().is_some_and(|c| c.target == target);
+                let says = format!("Change {name} everywhere");
+                let response = look::press(ui, row, &says, Some(on));
+                let light = on || response.hovered();
+                let color = if light { BRIGHT } else { SOFT };
+                look::text(
+                    &p,
+                    row.left_center(),
+                    Align2::LEFT_CENTER,
+                    &name,
+                    TEXT,
+                    SIZE,
+                    color,
+                );
+                let well = row
+                    .with_min_x(row.left() + look::LABEL)
+                    .shrink2(vec2(0.0, 1.0));
+                look::well(&p, well);
+                swatch(&p, well, Some(dot.rgb));
+                let at = well.left_center() + vec2(30.0, 0.0);
+                let hex = colours::hex(dot.rgb);
+                look::text(&p, at, Align2::LEFT_CENTER, &hex, TEXT, SIZE, BRIGHT);
+                look::focus(&p, &response, row.expand2(vec2(4.0, 0.0)), 6.0);
+                if response.on_hover_text(says).clicked() {
+                    self.turn_colour(target, well, document);
+                }
+            }
+            look::section_ends(&p, r, y);
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn colours(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        y: &mut f32,
+        document: &mut Document,
+        scene: &Scene,
+        now: f64,
+    ) {
+        let p = ui.painter().with_clip_rect(r);
+        let leaves = self.leaves(scene);
+        if leaves.is_empty() {
+            let copy = |i: &usize| scene.elements[*i].kind == "use";
+            if self.chosen.iter().any(copy) {
+                look::section(&p, r, y, "Colour", "", "");
+                let says = "This is a copy of another shape in the file, and it has the colours of that one.";
+                look::note(&p, r, y, says);
+                look::section_ends(&p, r, y);
+            }
+            return;
+        }
+        look::section(&p, r, y, "Colour", "", "");
+        let [fill, stroke] = [false, true].map(|s| self.common(scene, s));
+        // A line is only its stroke.
+        let line = leaves.iter().all(|i| scene.elements[*i].kind == "line");
+        if !line {
+            let row = look::row(r, y);
+            self.ink(ui, row, "Fill", &fill, document, now);
+        }
+        let row = look::row(r, y);
+        self.ink(ui, row, "Stroke", &stroke, document, now);
+        let drawn = !matches!(&stroke, Common::One(ink) if ink.is_none());
+        if drawn {
+            let mut wide = scene.elements[leaves[0]].width;
+            let row = look::row(r, y);
+            if look::number(ui, row, "Width", "Width of the stroke", "", &mut wide, 1).changed() {
+                let value = format!("{}", (wide.max(0.0) * 100.0).round() / 100.0);
+                self.set(document, "stroke-width", &value, now);
+            }
+        }
+        self.dot_rows(ui, r, y, document, now);
+        let named = [(&fill, "fill", !line), (&stroke, "stroke", true)];
+        for (ink, what, there) in named {
+            let Common::One(Ink {
+                name: Some(name),
+                rgb: Some(rgb),
+                ..
+            }) = ink
+            else {
+                continue;
+            };
+            if !there {
+                continue;
+            }
+            let says =
+                format!("The {what} is the colour \"{name}\". A change goes to all that have it.");
+            look::note(&p, r, y, &says);
+            let button = "Change it only here";
+            let size = vec2(look::button_width(&p, button, false), look::BUTTON);
+            let place = Rect::from_min_size(pos2(r.left() + 2.0, *y + 4.0), size);
+            let press = look::button(ui, place, None, button, look::Weight::Quiet);
+            if press
+                .on_hover_text("Gives this shape a colour of its own, without the name")
+                .clicked()
+            {
+                document.end_gesture();
+                self.set(document, what, &colours::hex(*rgb), now);
+                document.end_gesture();
+            }
+            *y += look::BUTTON + 8.0;
+            break;
+        }
+        look::section_ends(&p, r, y);
+    }
+
+    /// One colour: its dot, which opens the card, its code, and the button that takes it away.
+    fn ink(
+        &mut self,
+        ui: &mut Ui,
+        row: Rect,
+        label: &str,
+        ink: &Common,
+        document: &mut Document,
+        now: f64,
+    ) {
+        let p = ui.painter().clone();
+        look::text(
+            &p,
+            row.left_center(),
+            Align2::LEFT_CENTER,
+            label,
+            TEXT,
+            SIZE,
+            SOFT,
+        );
+        let stroke = label == "Stroke";
+        let target = if stroke { Target::Stroke } else { Target::Fill };
+        let well = row
+            .with_min_x(row.left() + look::LABEL)
+            .shrink2(vec2(0.0, 1.0));
+        look::well(&p, well);
+        let end = Rect::from_center_size(well.right_center() - vec2(13.0, 0.0), vec2(24.0, 24.0));
+        if matches!(ink, Common::One(ink) if ink.is_none()) {
+            let response = look::press(ui, well, &format!("Add a {}", label.to_lowercase()), None);
+            if response.hovered() {
+                p.rect_filled(well, 6.0, look::HOVER);
+            }
+            let at = well.left_center() + vec2(8.0, 0.0);
+            look::text(&p, at, Align2::LEFT_CENTER, "None", TEXT, SIZE, MUTED);
+            icon(&p, end.center(), "plus", 13.0, MUTED);
+            look::focus(&p, &response, well, 6.0);
+            if response.clicked() {
+                let new = match stroke {
+                    true => LINE,
+                    false => colours::read(&self.fill).unwrap_or(LINE),
+                };
+                document.end_gesture();
+                self.colour_it(document, &target, new, now);
+                document.end_gesture();
+            }
+            return;
+        }
+        let rgb = match ink {
+            Common::One(ink) => ink.rgb,
+            Common::Mixed => None,
+        };
+        let square = Rect::from_min_size(well.min, vec2(26.0, well.height()));
+        let open = self.colour.as_ref().is_some_and(|c| c.target == target);
+        let response = look::press(
+            ui,
+            square,
+            &format!("Choose the {}", label.to_lowercase()),
+            Some(open),
+        );
+        swatch(&p, well, rgb);
+        look::focus(&p, &response, square, 6.0);
+        if response.clicked() {
+            self.turn_colour(target.clone(), well, document);
+        }
+        let new = self.chosen.is_empty();
+        if !new {
+            let name = format!("Take the {} away", label.to_lowercase());
+            if look::tool(ui, end, "minus", &name, "", None).clicked() {
+                document.end_gesture();
+                self.set(document, target.what(), "none", now);
+                document.end_gesture();
+                return;
+            }
+        }
+        let place = Rect::from_min_max(
+            pos2(square.right() + 4.0, well.top()),
+            pos2(end.left(), well.bottom()),
+        );
+        let held = usize::from(stroke);
+        let shown = match (ink, rgb) {
+            (Common::Mixed, _) => String::new(),
+            (_, Some(rgb)) => colours::hex(rgb),
+            _ => String::new(),
+        };
+        let mut typed = self.typed[held].clone().unwrap_or_else(|| shown.clone());
+        let hint = match ink {
+            Common::Mixed => "Several",
+            _ => "Gradient",
+        };
+        let edit = egui::TextEdit::singleline(&mut typed)
+            .id(ui.scope_id().with(("code", label)))
+            .font(FontSelection::FontId(look::font(TEXT, SIZE)))
+            .text_color(BRIGHT)
+            .hint_text(egui::RichText::new(hint).color(MUTED))
+            .frame(egui::Frame::NONE)
+            .char_limit(7)
+            .align(Align2::LEFT_CENTER);
+        let edit = ui.put(place, edit);
+        let name = format!("{label} as text");
+        edit.widget_info(|| WidgetInfo::labeled(egui::Role::TextInput, true, &name));
+        if edit.changed()
+            && let Some(new) =
+                colours::read(&typed).filter(|_| typed.trim_start_matches('#').len() == 6)
+        {
+            self.colour_it(document, &target, new, now);
+        }
+        // Three digits are a colour too, but only when nothing follows them.
+        if edit.lost_focus()
+            && let Some(new) = colours::read(&typed).filter(|new| Some(*new) != rgb)
+        {
+            self.colour_it(document, &target, new, now);
+            document.end_gesture();
+        }
+        self.typed[held] = edit.has_focus().then_some(typed);
+        if edit.has_focus() && ui.input(|i| i.key_pressed(Key::Escape)) {
+            ui.memory_mut(|m| m.surrender_focus(edit.id));
+        }
+    }
+
+    /// The colours of the drawing, to take one.
+    fn dot_rows(&mut self, ui: &mut Ui, r: Rect, y: &mut f32, document: &mut Document, now: f64) {
+        let stroke = self
+            .colour
+            .as_ref()
+            .is_some_and(|c| c.target == Target::Stroke);
+        let common = match (&self.scene, self.chosen.is_empty()) {
+            (Some(scene), false) => self.common(scene, stroke),
+            _ => Common::One(Ink {
+                rgb: colours::read(&self.fill),
+                ..Ink::default()
+            }),
+        };
+        let here = match common {
+            Common::One(ink) => ink.rgb,
+            Common::Mixed => None,
+        };
+        // In the column of the fields, as many as fit there.
+        let left = r.left() + look::RIM + look::LABEL;
+        let fit = (((r.right() - look::RIM - left) / 27.0) as usize).max(1);
+        let all: Vec<Dot> = self.dots.iter().take(DOTS).cloned().collect();
+        if all.is_empty() {
+            return;
+        }
+        *y += 3.0;
+        for line in all.chunks(fit) {
+            for (n, dot) in line.iter().enumerate() {
+                let at = pos2(left + 11.0 + 27.0 * n as f32, *y + 13.0);
+                let hex = colours::hex(dot.rgb);
+                let says = match &dot.name {
+                    Some(name) => format!("{name}   {hex}"),
+                    None => hex.clone(),
+                };
+                let name = format!("Take {says}");
+                let response = palette::dot(ui, at, &name, dot.rgb, here == Some(dot.rgb));
+                if response.on_hover_text(says).clicked() {
+                    self.take(document, dot, stroke, now);
+                }
+            }
+            *y += 28.0;
+        }
+    }
+
+    /// Gives what is chosen a colour of the drawing, by its name if it has one.
+    fn take(&mut self, document: &mut Document, dot: &Dot, stroke: bool, now: f64) {
+        let hex = colours::hex(dot.rgb);
+        document.end_gesture();
+        let scene = self.scene.clone().filter(|_| !self.chosen.is_empty());
+        if let Some(scene) = scene {
+            let what = if stroke { "stroke" } else { "fill" };
+            let leaves = self.leaves(&scene);
+            let new = match &dot.name {
+                Some(name) => edit::set_named(&document.drawing, &leaves, what, name, &hex),
+                None => edit::set(&document.drawing, &leaves, what, &hex),
+            };
+            self.put(document, new, None, now);
+        }
+        if !stroke {
+            self.fill = hex;
+        }
+        document.end_gesture();
+    }
+
+    /// What can be done with it, for who does not know the keys.
+    #[allow(clippy::too_many_arguments)]
+    fn doings(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        y: &mut f32,
+        document: &mut Document,
+        painter: &Painter,
+        scene: &Scene,
+        now: f64,
+    ) {
+        let p = ui.painter().with_clip_rect(r);
+        *y += 8.0;
+        let [copy, delete] = [look::keys("Ctrl+D"), "Delete".to_string()];
+        let held = self.chosen.iter().all(|i| scene.elements[*i].locked);
+        let hold = if held {
+            ("lock", "Unlock")
+        } else {
+            ("lock-open", "Lock")
+        };
+        let tools = [
+            ("bring-to-front", "To the front", "]"),
+            ("send-to-back", "To the back", "["),
+            ("copy", "Duplicate", &copy[..]),
+            (hold.0, hold.1, ""),
+            ("trash-2", "Delete", &delete[..]),
+        ];
+        for (n, (picture, name, key)) in tools.into_iter().enumerate() {
+            let at = pos2(r.left() + look::RIM - 6.0 + 32.0 * n as f32, *y);
+            let place = Rect::from_min_size(at, vec2(28.0, 28.0));
+            if !look::tool(ui, place, picture, name, key, None).clicked() {
+                continue;
+            }
+            match n {
+                0 => self.order(document, true, true, painter, now),
+                1 => self.order(document, false, true, painter, now),
+                2 => self.duplicate(document, painter, now),
+                3 => {
+                    document.end_gesture();
+                    let new = edit::lock(&document.drawing, &self.chosen, !held);
+                    self.put(document, new, None, now);
+                    document.end_gesture();
+                }
+                _ => self.remove(document, now),
+            }
+        }
+        *y += 28.0;
+        look::section_ends(&p, r, y);
+    }
+}
+
+impl Target {
+    fn what(&self) -> &'static str {
+        match self {
+            Target::Stroke => "stroke",
+            _ => "fill",
+        }
+    }
+}
+
+/// The small square of a colour at the left end of its field. Without one, a line across.
+fn swatch(p: &egui::Painter, well: Rect, rgb: Option<[u8; 3]>) {
+    let r = Rect::from_center_size(well.left_center() + vec2(14.0, 0.0), vec2(14.0, 14.0));
+    let edge = Stroke::new(1.0, look::white(0.22));
+    match rgb {
+        Some([a, b, c]) => {
+            p.rect(r, 4.0, Color32::from_rgb(a, b, c), edge, StrokeKind::Inside);
+        }
+        None => {
+            p.rect_stroke(r, 4.0, edge, StrokeKind::Inside);
+            p.line_segment(
+                [
+                    r.left_bottom() + vec2(3.0, -3.0),
+                    r.right_top() + vec2(-3.0, 3.0),
+                ],
+                edge,
+            );
+        }
+    }
+}

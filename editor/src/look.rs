@@ -577,6 +577,28 @@ pub fn choices(
     pressed
 }
 
+/// The same where only one can be on now. Beside the others stands `why`.
+pub fn only_one(ui: &Ui, r: Rect, names: &[&str], on: usize, why: &str) {
+    let p = ui.painter();
+    p.rect_filled(r, 8.0, WELL);
+    let inner = r.shrink(2.0);
+    let mut x = inner.left();
+    for (i, name) in names.iter().enumerate() {
+        let color = if i == on { BRIGHT } else { FAINT };
+        let words = p.layout_no_wrap((*name).into(), font(MEDIUM, SIZE), color);
+        let size = vec2(words.size().x + 24.0, inner.height());
+        let cell = Rect::from_min_size(pos2(x, inner.top()), size);
+        x = cell.right() + 2.0;
+        if i == on {
+            press(ui, cell, name, Some(true));
+            p.rect_filled(cell, 6.0, CHOSEN);
+        } else {
+            idle(ui, cell, name, why);
+        }
+        p.galley(cell.center() - words.size() / 2.0, words, color);
+    }
+}
+
 /// An entry of the column at the left of a page, with an icon, and with a few quiet words at its right end.
 pub fn entry(ui: &Ui, r: Rect, picture: &str, name: &str, right: &str, on: bool) -> Response {
     let response = press(ui, r, name, Some(on));

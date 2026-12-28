@@ -16,6 +16,7 @@ use crate::cast::{Act, Cast, EXAMPLES, GUPALA, JALAK, KIRANA, NAGA, OREN, Player
 use crate::chat::service::{Act as Does, Card};
 use crate::chat::{Chat, Models, Phase};
 use crate::chat_panel::{self, spinner, terminal};
+use crate::draw::art;
 use crate::icons::icon;
 use crate::look::{
     self, BRIGHT, EDGE, GOOD, HIT, LINE, MEDIUM, MUTED, PAD, SIZE, SMALL, SOFT, TEXT, WELL, Weight,
@@ -49,6 +50,8 @@ const STEPS: [Step; 5] = [
 pub enum Choice {
     /// In [`EXAMPLES`].
     Example(usize),
+    /// An empty canvas to draw on.
+    Canvas,
     New,
     Mascot,
     Component,
@@ -127,7 +130,7 @@ pub struct Welcome {
     figures: Vec<Player>,
     mascots: Vec<Player>,
     line: f32,
-    over: [bool; 3],
+    over: [bool; 4],
     /// Seconds until somebody does something without being asked, who that is, and who is looked at for how long.
     pause: f64,
     next: usize,
@@ -179,7 +182,7 @@ impl Welcome {
             figures: vec![],
             mascots: vec![],
             line: 0.5,
-            over: [false; 3],
+            over: [false; 4],
             pause: 0.0,
             next: 0,
             star: None,
@@ -330,6 +333,7 @@ impl Welcome {
                 shortcuts(&page, plan.card, plan.bar.is_some());
                 let name = match self.choice {
                     Some(Choice::Example(i)) => format!("Open {}", EXAMPLES[i].name),
+                    Some(Choice::Canvas) => "Start drawing".into(),
                     // The finished ones need nobody who draws.
                     Some(Choice::Component) if now.chat.agent().is_none() => {
                         "Choose a component".into()
@@ -1065,30 +1069,27 @@ impl Welcome {
             }
         }
         self.keyed = false;
-        let wide = (inner.width() - 2.0 * BETWEEN) / 3.0;
+        let wide = (inner.width() - 3.0 * BETWEEN) / 4.0;
         let about = |words| match chat.found.agents.is_empty() {
             true => "Needs an agent",
             false => words,
         };
         let own = [
+            (Choice::Canvas, "Blank canvas", "Draw it yourself"),
             (
                 Choice::Component,
                 "UI component",
                 match chat.found.agents.is_empty() {
                     true => "Take a finished one",
-                    false => "From a sentence, for a web page",
+                    false => "From words, for a page",
                 },
             ),
             (
                 Choice::New,
                 "Your own character",
-                about("From a sentence, for a game"),
+                about("From words, for a game"),
             ),
-            (
-                Choice::Mascot,
-                "A mascot",
-                about("From a sentence, for a page or an app"),
-            ),
+            (Choice::Mascot, "A mascot", about("From words, for an app")),
         ];
         for (n, (one, name, about)) in own.into_iter().enumerate() {
             let x = inner.left() + n as f32 * (wide + BETWEEN);
@@ -1098,6 +1099,7 @@ impl Welcome {
             let paint = |p: &egui::Painter, r: Rect| match one {
                 Choice::Component => self.controls(ui, painter, p, r, calm),
                 Choice::Mascot => self.page(painter, p, r),
+                Choice::Canvas => art::paint(p, r.shrink2(vec2(8.0, 10.0))),
                 _ => self.sheet(ui, painter, p, r, calm),
             };
             let response = look::tile(ui, place, name, about, chosen, paint);
@@ -1897,7 +1899,12 @@ fn agent(ui: &mut Ui, row: Rect, one: &Line, phase: Phase) -> Option<Wish> {
 // --- the keys ------------------------------------------------------------------
 
 /// The names that the settings have for the keys of the last step.
-const WORTH: [&str; 4] = ["Play and pause", "Watch, Joints, Pose", "Undo", "Save"];
+const WORTH: [&str; 4] = [
+    "Play and pause",
+    "Draw, Watch, Joints, Pose",
+    "Undo",
+    "Save",
+];
 
 fn keys_of(name: &str) -> Option<&'static str> {
     let mut all = KEYS.iter().flat_map(|group| group.1);

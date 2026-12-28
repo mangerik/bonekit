@@ -52,26 +52,6 @@ pub enum Backdrop {
     Sky,
 }
 
-/// A button beside the others, at `beside`, that brings the numbers into the place of the chat. True when it was pressed.
-pub fn shows_numbers(ui: &Ui, r: Rect, beside: Rect) -> bool {
-    let p = ui.painter().with_clip_rect(r);
-    let words = p.layout_no_wrap("Numbers".into(), look::font(TEXT, SIZE), BRIGHT);
-    let size = vec2(words.size().x + 40.0, beside.height());
-    let card = Rect::from_min_size(beside.left_top() - vec2(size.x + 8.0, 0.0), size);
-    look::float(&p, card);
-    let response = look::press(ui, card, "Show the numbers", None);
-    if response.hovered() {
-        p.rect_filled(card.shrink(2.0), 6.0, CHOSEN);
-    }
-    let at = card.left_center() + vec2(16.0, 0.0);
-    icon(&p, at, "sliders-horizontal", 14.0, SOFT);
-    let at = pos2(card.left() + 30.0, card.center().y - words.size().y / 2.0);
-    p.galley(at, words, BRIGHT);
-    look::focus(&p, &response, card, 8.0);
-    let about = "Show the numbers in the place of the chat";
-    response.on_hover_text(about).clicked()
-}
-
 /// Why something of the plain sheet is off.
 const WITH_SKY: &str = "Not with sky and grass";
 
@@ -738,51 +718,25 @@ impl Stage {
 
     /// How large the character is, and all of it again.
     pub fn zooms(&mut self, ui: &Ui, r: Rect, place: Place) {
-        let size = vec2(142.0, 32.0);
-        let card = Rect::from_min_size(r.max - size - vec2(RIM, RIM), size);
-        let p = ui.painter();
-        ui.interact(card, ui.scope_id().with("zooms"), Sense::click_and_drag());
-        look::float(&p.with_clip_rect(r), card);
-        let place_of = |x: f32| Rect::from_min_size(card.min + vec2(x, 2.0), vec2(28.0, 28.0));
-        if look::floating(ui, place_of(4.0), "minus", "Smaller", "−", None).clicked() {
-            self.zoom(r, 0.8, r.center());
-        }
-        let size = format!("{:.0}%", place.scale.y * 100.0);
-        let middle = pos2(card.left() + 56.0, card.center().y);
-        look::text(p, middle, Align2::CENTER_CENTER, &size, TEXT, SIZE, SOFT);
-        if look::floating(ui, place_of(80.0), "plus", "Larger", "+", None).clicked() {
-            self.zoom(r, 1.25, r.center());
-        }
-        if look::floating(ui, place_of(110.0), "maximize", "All of it", "0", None).clicked() {
-            self.fit();
+        match zoom_bar(ui, r, place.scale.y) {
+            Some(Zoom::By(by)) => self.zoom(r, by, r.center()),
+            Some(Zoom::Fit) => self.fit(),
+            None => {}
         }
     }
 
     /// The keys that help now, at the lower left, and above the zoom where the pointer is in the drawing.
     pub fn hints(&self, ui: &Ui, r: Rect, place: Place, keys: &[(&str, &str)]) {
-        let p = ui.painter();
         let sky = self.backdrop == Backdrop::Sky;
-        let y = r.bottom() - RIM - 9.0;
-        let mut x = r.left() + RIM;
-        let font = |text: &str, color| p.layout_no_wrap(text.into(), look::font(TEXT, SIZE), color);
-        for (key, what) in keys.iter().filter(|_| !sky) {
-            let what = font(what, MUTED);
-            // Half a hint says nothing.
-            let end = look::cap_width(p, key) + 6.0 + what.size().x;
-            if x + end > r.right() - RIM - 142.0 - 20.0 {
-                break;
-            }
-            let high = what.size().y / 2.0;
-            x = look::keycap(p, pos2(x, y), key).right() + 6.0;
-            let next = x + what.size().x + 14.0;
-            p.galley(pos2(x, y - high), what, MUTED);
-            x = next;
+        if !sky {
+            key_hints(ui, r, keys);
         }
         let pointer = ui.input(|i| i.pointer.hover_pos());
         if let Some(at) = pointer.filter(|at| r.contains(*at) && !sky) {
             let [x, y] = place.back(at).map(|n| look::figure(n, 0));
             let at = r.max - vec2(RIM + 2.0, RIM + 32.0 + 13.0);
             let text = format!("x {x}   y {y}");
+            let p = ui.painter();
             look::text(p, at, Align2::RIGHT_CENTER, &text, TEXT, SMALL, MUTED);
         }
     }
@@ -845,8 +799,59 @@ impl Stage {
     }
 }
 
+/// What was pressed at the zoom.
+pub enum Zoom {
+    By(f32),
+    Fit,
+}
+
+/// How large what is on the stage is, at the lower right.
+pub fn zoom_bar(ui: &Ui, r: Rect, scale: f32) -> Option<Zoom> {
+    let size = vec2(142.0, 32.0);
+    let card = Rect::from_min_size(r.max - size - vec2(RIM, RIM), size);
+    let p = ui.painter();
+    ui.interact(card, ui.scope_id().with("zooms"), Sense::click_and_drag());
+    look::float(&p.with_clip_rect(r), card);
+    let place_of = |x: f32| Rect::from_min_size(card.min + vec2(x, 2.0), vec2(28.0, 28.0));
+    let mut pressed = None;
+    if look::floating(ui, place_of(4.0), "minus", "Smaller", "−", None).clicked() {
+        pressed = Some(Zoom::By(0.8));
+    }
+    let size = format!("{:.0}%", scale * 100.0);
+    let middle = pos2(card.left() + 56.0, card.center().y);
+    look::text(p, middle, Align2::CENTER_CENTER, &size, TEXT, SIZE, SOFT);
+    if look::floating(ui, place_of(80.0), "plus", "Larger", "+", None).clicked() {
+        pressed = Some(Zoom::By(1.25));
+    }
+    if look::floating(ui, place_of(110.0), "maximize", "All of it", "0", None).clicked() {
+        pressed = Some(Zoom::Fit);
+    }
+    pressed
+}
+
+/// The keys that help now, at the lower left.
+pub fn key_hints(ui: &Ui, r: Rect, keys: &[(&str, &str)]) {
+    let p = ui.painter();
+    let y = r.bottom() - RIM - 9.0;
+    let mut x = r.left() + RIM;
+    let font = |text: &str, color| p.layout_no_wrap(text.into(), look::font(TEXT, SIZE), color);
+    for (key, what) in keys {
+        let what = font(what, MUTED);
+        // Half a hint says nothing.
+        let end = look::cap_width(p, key) + 6.0 + what.size().x;
+        if x + end > r.right() - RIM - 142.0 - 20.0 {
+            break;
+        }
+        let high = what.size().y / 2.0;
+        x = look::keycap(p, pos2(x, y), key).right() + 6.0;
+        let next = x + what.size().x + 14.0;
+        p.galley(pos2(x, y - high), what, MUTED);
+        x = next;
+    }
+}
+
 /// Where the plain sheet lies when all of it is in view: beside the tools, below its name, above the hints.
-fn board(r: Rect) -> Rect {
+pub fn board(r: Rect) -> Rect {
     let wide = r.width() >= 700.0;
     let [left, right] = if wide { [92.0, 44.0] } else { [64.0, 24.0] };
     let [top, bottom] = if r.height() >= 520.0 {
@@ -917,7 +922,7 @@ fn step(place: Place) -> f64 {
 }
 
 /// The faint dots of the dark ground: one small picture, repeated.
-fn dots(ui: &Ui, p: &eframe::egui::Painter, r: Rect) {
+pub fn dots(ui: &Ui, p: &eframe::egui::Painter, r: Rect) {
     let side = (DOTS * ui.pixels_per_point()).round();
     let id = Id::unique(("dots", side as u32));
     let known = ui.ctx().data(|d| d.get_temp::<TextureHandle>(id));

@@ -191,10 +191,13 @@ pub struct Document {
     scene: Option<(u64, Result<Arc<Scene>, String>)>,
 }
 
+/// Files with what goes into them. None takes a file away.
+type Files = Vec<(PathBuf, Option<String>)>;
+
 /// Keeps unsaved work in files beside the real ones, so that a crash loses no more than a moment of it.
 struct Aside {
     /// None when the window closes. It writes beside the window, so that no stroke waits for the disk.
-    jobs: Option<Sender<Vec<(PathBuf, Option<String>)>>>,
+    jobs: Option<Sender<Files>>,
     hand: Option<std::thread::JoinHandle<()>>,
     /// The revision that was put aside last, and since when a newer one waits, and when the last change came.
     done: u64,
@@ -205,7 +208,7 @@ struct Aside {
 
 impl Aside {
     fn new() -> Aside {
-        let (jobs, inbox) = channel::<Vec<(PathBuf, Option<String>)>>();
+        let (jobs, inbox) = channel::<Files>();
         let hand = std::thread::spawn(move || {
             for (file, text) in inbox.into_iter().flatten() {
                 // Nobody is there to tell when this fails, and the work is still in the window.
@@ -224,7 +227,7 @@ impl Aside {
         }
     }
 
-    fn write(&mut self, files: Vec<(PathBuf, Option<String>)>) {
+    fn write(&mut self, files: Files) {
         self.lies = files.iter().any(|f| f.1.is_some());
         if let Some(jobs) = &self.jobs {
             let _ = jobs.send(files);
@@ -249,6 +252,17 @@ impl Drop for Aside {
 /// Whether there is a drawing alone in this folder, which nothing moves yet.
 pub fn is_drawing(folder: &Path) -> bool {
     folder.join(FILES[1]).is_file() && !folder.join(FILES[0]).exists()
+}
+
+/// Removes the folder of a drawing without a name, with the files that the editor itself has put there. If there is
+/// anything else in it, it stays.
+fn forget(draft: &Path) {
+    if settings::is_draft(draft) {
+        for name in LEFT_OVER.iter().chain(&FILES[1..]) {
+            let _ = std::fs::remove_file(draft.join(name));
+        }
+        let _ = std::fs::remove_dir(draft);
+    }
 }
 
 /// Whether both files of a character lie in this folder.
@@ -367,10 +381,11 @@ impl Document {
         let files = LEFT_OVER.map(|name| (self.path.join(name), None));
         self.aside.write(files.into());
         self.aside.finish();
+        self.forget_draft();
     }
 
     /// What differs from the disk with its text, and what does not without one.
-    fn to_put_aside(&self) -> Vec<(PathBuf, Option<String>)> {
+    fn to_put_aside(&self) -> Files {
         let texts = [&self.text, &self.drawing].into_iter().zip(self.on_disk());
         let texts = texts.map(|(text, saved)| (text != saved).then(|| text.clone()));
         let files = LEFT_OVER.iter().map(|name| self.path.join(name));
@@ -387,7 +402,9 @@ impl Document {
         let (since, seen, last) = self.aside.waits.unwrap_or((now, self.revision, now));
         let last = if seen == self.revision { last } else { now };
         self.aside.waits = Some((since, self.revision, last));
-        if last.elapsed() < PUT_ASIDE && since.elapsed() < PUT_ASIDE_AT_LAST {
+        // Where nothing is left to lose, nothing is left lying either.
+        let waits = self.unsaved() || !self.aside.lies;
+        if waits && last.elapsed() < PUT_ASIDE && since.elapsed() < PUT_ASIDE_AT_LAST {
             return;
         }
         if self.unsaved() || self.aside.lies {
@@ -840,6 +857,49 @@ impl Document {
         self.seen = self.stamps();
         if self.seen != self.taken {
             self.read();
+        }
+    }
+
+    /// Whether it lies beside the settings, because it has no name yet.
+    pub fn is_draft(&self) -> bool {
+        settings::is_draft(&self.path)
+    }
+
+    /// Gives a drawing without a name its folder, and saves it there. What was done can still be undone.
+    pub fn settle(&mut self, folder: &Path) -> Result<(), String> {
+        let trouble = |e| format!("{} cannot be made: {e}", acp::shown(folder));
+        if let Some(home) = folder.parent() {
+            std::fs::create_dir_all(home).map_err(trouble)?;
+        }
+        // Never into one that is there: something of somebody may lie in it.
+        std::fs::create_dir(folder).map_err(trouble)?;
+        let folder = folder.canonicalize().map_err(trouble)?;
+        self.aside.finish();
+        let name = folder.file_name().unwrap_or_default();
+        let name = name.to_string_lossy().into_owned();
+        let old = std::mem::replace(&mut self.path, folder);
+        let saved = [&mut self.saved, &mut self.saved_drawing].map(std::mem::take);
+        self.save();
+        if self.saved_drawing != self.drawing {
+            // It stays where it was, with everything in it.
+            let new = std::mem::replace(&mut self.path, old);
+            [self.saved, self.saved_drawing] = saved;
+            // Only the empty folder from above.
+            let _ = std::fs::remove_dir(new);
+            return Err(self.notice.take().unwrap_or_default());
+        }
+        self.name = name;
+        self.around = beside(&self.path);
+        self.aside.lies = false;
+        forget(&old);
+        Ok(())
+    }
+
+    /// Takes away the folder of a drawing that never got a name and that nobody wants.
+    pub fn forget_draft(&mut self) {
+        if self.is_draft() {
+            self.aside.finish();
+            forget(&self.path);
         }
     }
 
@@ -1300,7 +1360,8 @@ mod tests {
             let ctx = egui::Context::default();
             let mut document = Document::open(Path::new(&folder), &ctx);
             // Never rests, and never ends the gesture.
-            for n in 0.. {
+            // It ends by itself if nobody kills it.
+            for n in 0..3000 {
                 document.draw(PLAIN.replace("M0", &format!("M{n}")));
                 document.refresh(&ctx);
                 println!("{n}");

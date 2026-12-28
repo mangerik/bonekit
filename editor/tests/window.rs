@@ -157,7 +157,7 @@ fn shows_tips_and_bends_of_the_limb_in_hand() {
     let folder = copy_of("naga", "tips");
     let text = std::fs::read_to_string(folder.join("character.toml")).unwrap();
     let mut window = Window::open(Some(folder.clone()));
-    window.key(Key::Num2);
+    window.key(Key::Num3);
     window.press("tail3");
     let tip = window.spot("tail.tip");
     window.pull(tip, vec2(-20.0, -30.0));
@@ -239,7 +239,7 @@ fn turns_what_a_body_type_moves_into_lines_of_the_file() {
     let folder = copy_of("_template", "builtin");
     let text = std::fs::read_to_string(folder.join("character.toml")).unwrap();
     let mut window = Window::open(Some(folder.clone()));
-    window.key(Key::Num3);
+    window.key(Key::Num4);
     window.press("idle");
     // A wave of the body type: it shifts and goes on swinging.
     let arm = window.limb("an_l");
@@ -608,7 +608,7 @@ fn hides_the_chat_and_opens_another_character_from_the_bar() {
     let stage = |w: &Window| w.harness.get_by_label("Larger").rect().right();
     let before = stage(&window);
     let alone = kit::settings_alone();
-    window.press("Hide the agent");
+    window.press("Hide the right column");
     assert!(
         window
             .harness
@@ -617,7 +617,7 @@ fn hides_the_chat_and_opens_another_character_from_the_bar() {
     );
     assert!((stage(&window) - before - 348.0).abs() < 1.0);
     window.picture("bar-no-chat");
-    window.press("Show the agent");
+    window.press("Show the right column");
     drop(alone);
     window.harness.get_by_label("Say what should change");
     // The list at the name. A press beside it closes it and does nothing else.
@@ -648,7 +648,7 @@ fn shows_what_matters_and_what_is_chosen_in_the_accent() {
         y.flat_map(|y| x.clone().map(move |x| (x, y)))
             .any(|(x, y)| picture.get_pixel(x, y).0[..3] == ACCENT)
     };
-    let button = window.harness.get_by_label("Connect an agent").rect();
+    let button = window.harness.get_by_label("Start drawing").rect();
     assert!(has(&mut window, button));
     window.press("Settings");
     window.press("Editor");
@@ -683,7 +683,7 @@ fn remembers_what_the_settings_say() {
     window.press("Less");
     window.press("Sky and grass");
     window.press("Pictures of moves");
-    window.press("Agent panel");
+    window.press("Right column");
     window.press("125%");
     window.picture("settings-changed");
     assert_eq!(word("motion.txt"), "less");
@@ -705,7 +705,7 @@ fn remembers_what_the_settings_say() {
         "As the system",
         "Plain",
         "Pictures of moves",
-        "Agent panel",
+        "Right column",
     ];
     all.iter().for_each(|name| window.press(name));
     assert_eq!(word("size.txt"), "1");

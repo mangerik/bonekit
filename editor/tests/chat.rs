@@ -219,6 +219,7 @@ fn asks_before_it_takes_back_more_than_the_message() {
     window.press("Joints");
     window.press("head");
     window.key(Key::ArrowUp);
+    window.press("Chat");
     window.press("Take back");
     assert!(said(&window, "Take all of it back") && window.text() != mine);
     window.press("Take all of it back");
@@ -591,7 +592,9 @@ fn makes_a_mascot_from_words() {
     window.run(3);
     window.settle();
     window.picture("start-game");
-    window.press("A mascot");
+    window.harness.get_by_label("What should it be?").click();
+    window.run(3);
+    window.press("Mascot");
     window.run(2);
     window.picture("start-mascot");
     for (field, text) in [
@@ -631,7 +634,8 @@ fn makes_a_control_for_a_page_from_words() {
         .look_for_agents_in(programs(&home, &["claude-agent-acp", "bonekit"]));
     window.run(3);
     window.settle();
-    // The first tile of the shelf chooses the kind, and the next word goes into the field.
+    // The last tile of the shelf chooses the kind, and the next word goes into the field.
+    window.press("All 19");
     window.press("Make your own");
     window.run(3);
     window
@@ -695,7 +699,9 @@ fn makes_a_mascot_from_a_picture() {
             .look_for_agents_in(programs(&home, &["claude-agent-acp", "bonekit"]));
         window.run(3);
         window.settle();
-        window.press("A mascot");
+        window.harness.get_by_label("What should it be?").click();
+        window.run(3);
+        window.press("Mascot");
         window.run(2);
         for (field, text) in [
             ("What should it be?", "hello, this one"),
@@ -1149,6 +1155,7 @@ fn a_chip_asks_for_a_move_that_is_not_there_yet() {
     window.run(2);
     window.key(Key::Enter);
     window.settle();
+    window.press("Chat");
     window.press("A new move");
     assert!(draft(&window).starts_with("Add a new clip called nod: "));
     gone(&folder);
@@ -1194,10 +1201,10 @@ fn changes_the_agent_and_its_commands_in_the_field() {
     window.press("Stop");
     // This is remembered, and every window reads it when it opens.
     let alone = kit::settings_alone();
-    window.press("Close the chat");
+    window.press("Hide the right column");
     window.run(20);
     assert!(!said(&window, "Say what should change"));
-    window.press("Show the agent");
+    window.press("Show the right column");
     window.run(20);
     assert!(said(&window, "Say what should change"));
     drop(alone);
@@ -1652,12 +1659,12 @@ fn paints_every_other_screen() {
     window.harness.state_mut().seek(0.27);
     window.run(3);
     show(&mut window, "1200x760-chat");
-    window.press("Hide the agent");
+    window.press("Hide the right column");
     show(&mut window, "1200x760-numbers");
     window.press("Joints");
     window.run(3);
     show(&mut window, "1200x760-joints");
-    window.press("Show the agent");
+    window.press("Show the right column");
     let mut window = open("oren", large, "one", &["claude-agent-acp", "bonekit"]);
     let file = home.join("oren/character.toml");
     let text = std::fs::read_to_string(&file).unwrap();
@@ -2130,7 +2137,7 @@ fn the_title_has_its_line_in_a_narrow_panel() {
         window.run(3);
         tell(&mut window, "strike harder. Wind up further");
         wait_for(&mut window, "Changed in attack");
-        let sign = window.harness.get_by_label("Close the chat").rect();
+        let sign = window.harness.get_by_label("New chat").rect();
         let cost = window.harness.get_by_label_contains("0.25 USD").rect();
         assert_eq!(cost.top() > sign.center().y, below, "{cost:?} {sign:?}");
         window.press("Take back");
@@ -2156,7 +2163,7 @@ fn a_half_written_character_is_a_mistake_only_when_the_agent_has_finished() {
     for (size, line, name) in [
         (
             vec2(1440.0, 900.0),
-            "Still writing, last good result shown",
+            "Still writing, last result shown",
             "chat-half-written",
         ),
         (

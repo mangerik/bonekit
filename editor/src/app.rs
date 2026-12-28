@@ -22,6 +22,7 @@ use crate::chat::{Chat, Message};
 use crate::chat_panel::{self, Go, View};
 use crate::clips::{self, Moves};
 use crate::document::{Document, Finished};
+use crate::draw::{BLANK, Draw};
 use crate::earth::{self, Soil};
 use crate::film;
 use crate::hand::{Hand, Moment, Pick};
@@ -37,7 +38,7 @@ use crate::pointer;
 use crate::preferences::{self, Preferences, Wish};
 use crate::report::{self, Report};
 use crate::show::{Places, Row, Show};
-use crate::stage::{self, Backdrop, Place, RULE, Stage, Tool};
+use crate::stage::{Backdrop, Place, RULE, Stage, Tool};
 use crate::start::{self, For, Pressed, Start};
 use crate::tabs::{self, Strip, Work};
 use crate::thing::{self, Thing};
@@ -50,18 +51,23 @@ pub const LEAST: Vec2 = vec2(960.0, 600.0 + tabs::HIGH);
 const TOP: f32 = 44.0;
 /// The line after a crash.
 const CRASHED: f32 = 36.0;
-/// The title of a panel.
+/// The title of a panel, and the two pages of the right column.
 const TITLE: f32 = 36.0;
-/// How wide the columns are, in a wide window and in a narrow one: the moves and bones, the numbers, and the chat.
+const PAGE: f32 = 44.0;
+/// How wide the columns are, in a wide window and in a narrow one: the layers or the moves and bones at the left, and
+/// what is in hand and the chat at the right, which share one.
 const LEFT: [f32; 2] = [240.0, 200.0];
-const RIGHT: [f32; 2] = [272.0, 240.0];
 const DOCK: [f32; 2] = [348.0, 300.0];
-/// In a narrow window the chat stands in the place of the numbers.
 const NARROW: f32 = 1240.0;
+/// The two pages of the right column.
+const PAGES: [&str; 2] = ["Design", "Chat"];
+/// A drawing without a name lies in a folder that is called so, or so with a number.
+const UNTITLED: &str = "untitled";
 /// An agent says a moment after it that it has written a file.
 const SAYS_IT: Duration = Duration::from_millis(1000);
-/// The first is only for what is drawn for a page.
-const MODES: [(Mode, &str); 4] = [
+/// The second is only for what is drawn for a page.
+const MODES: [(Mode, &str); 5] = [
+    (Mode::Draw, "Draw"),
     (Mode::Try, "Try"),
     (Mode::Watch, "Watch"),
     (Mode::Joints, "Joints"),
@@ -78,6 +84,8 @@ pub struct Shown {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
+    /// The drawing itself is worked on. For just a drawing there is nothing else.
+    Draw,
     /// It answers the mouse as in a page.
     Try,
     Watch,
@@ -103,6 +111,14 @@ enum Leaving {
     Tab(u64),
 }
 
+/// What happens when a drawing has got its name.
+enum Then {
+    Stay,
+    Close,
+    /// These words go to the agent.
+    Send(Message),
+}
+
 /// One character with everything that belongs to it, or the start screen, which has no character. Nothing in here is
 /// shared with another tab: a tab that goes out of view is put aside as a whole and comes back as it was.
 struct Tab {
@@ -123,11 +139,16 @@ struct Tab {
     /// Since when a change waits for the agent to say that it is its own.
     unsaid: Option<Instant>,
     mode: Mode,
+    draw: Draw,
     bench: Bench,
     hand: Hand,
     soil: Soil,
+    /// The page of the right column in view: what is in hand, or the chat.
+    design: bool,
     /// The name of a new clip while it is typed.
     naming: Option<String>,
+    /// The name that a drawing gets when it is saved for the first time, while it is typed, and what happens then.
+    calling: Option<(String, Then)>,
     /// A clip to choose as soon as it is there.
     wanted: Option<String>,
     /// Where the drawing lies while one of its points is dragged: its corner and its scale.
@@ -164,6 +185,9 @@ impl Tab {
             seen: None,
             unsaid: None,
             mode: Mode::Watch,
+            draw: Draw::default(),
+            design: false,
+            calling: None,
             bench: Bench::default(),
             hand: Hand::default(),
             soil: Soil::default(),
@@ -202,6 +226,7 @@ impl Tab {
     /// Goes out of view. What only the eye needs is made again when it comes back.
     fn rest(&mut self) {
         self.stage.rest();
+        self.draw.rest();
         self.show.stop();
         self.still = None;
         self.chat.menu = false;
@@ -224,9 +249,19 @@ impl Tab {
         let works = self.chat.busy();
         self.ended = !in_view && !works && (self.ended || self.worked);
         self.worked = works;
-        let Some(document) = self.document.as_ref().filter(|d| !d.in_gesture()) else {
+        let Some(document) = self.document.as_mut().filter(|d| !d.in_gesture()) else {
             return;
         };
+        if document.is_drawing() {
+            // Those of the character that it may have been before count otherwise.
+            let version = u64::MAX - document.revision;
+            if self.face.as_ref().is_none_or(|f| f.0 != version) {
+                self.draw.refresh(document, painter);
+                let size = [tabs::FACE.x, tabs::FACE.y].map(|n| (n * zoom * 2.0).round() as u32);
+                self.face = self.draw.face(painter, size).map(|c| (version, c));
+            }
+            return;
+        }
         let version = document.version;
         let old = self.face.as_ref().is_none_or(|f| f.0 != version);
         let Some(finished) = document.character.as_ref().filter(|_| old) else {
@@ -310,6 +345,8 @@ pub struct App {
     pub browse: Box<dyn Fn(&str)>,
     /// Asks for a folder. The tests answer it themselves.
     pub dialog: Box<dyn Fn() -> Option<PathBuf>>,
+    /// The same for a drawing or a picture.
+    pub pick: Box<dyn Fn() -> Option<PathBuf>>,
     motion: settings::Motion,
     /// How large everything in the window is, as the window and the settings were last told. The window starts at 1,
     /// so a size that was remembered also sets its smallest size in the first frame.
@@ -350,6 +387,11 @@ impl App {
             graphics: report::graphics(&state.adapter.get_info()),
             browse: Box::new(report::browse),
             dialog: Box::new(|| rfd::FileDialog::new().pick_folder()),
+            pick: Box::new(|| {
+                let ends = [&["svg"], &attach::READS[..]].concat();
+                let dialog = rfd::FileDialog::new().add_filter("Drawings", &ends);
+                dialog.pick_file()
+            }),
             motion: settings::motion(),
             size: 1.0,
         };
@@ -381,7 +423,10 @@ impl App {
         if self.asked {
             view = self.document().map(|d| d.path.clone());
         }
-        for path in &open {
+        // A drawing without a name is in no folder where somebody would look for it.
+        let drafts = settings::drafts();
+        let left = drafts.iter().filter(|p| !open.contains(p));
+        for path in open.iter().chain(left) {
             if self.place_of(path).is_none() {
                 self.add(Document::open(path, ctx));
             }
@@ -469,6 +514,52 @@ impl App {
         ctx.request_repaint();
     }
 
+    /// An empty canvas in a tab of its own. It lies beside the settings until it is saved and gets a name.
+    fn start_drawing(&mut self, ctx: &egui::Context) {
+        match settings::new_draft(UNTITLED, BLANK) {
+            Ok(folder) => self.open(&folder, ctx),
+            Err(trouble) => self.start.refused = Some(trouble),
+        }
+    }
+
+    /// Opens a drawing of another program. It is copied, so that its own file stays as it is.
+    fn open_drawing(&mut self, file: &Path, ctx: &egui::Context) {
+        let folder = drawing_from(file).and_then(|drawing| {
+            let name = file.file_stem().unwrap_or_default().to_string_lossy();
+            settings::new_draft(&plain_name(&name), &drawing)
+        });
+        match folder {
+            Ok(folder) => {
+                self.open(&folder, ctx);
+                let file = file.file_name().unwrap_or_default().to_string_lossy();
+                let says = format!("This is a copy of {file}. That file stays as it is.");
+                self.tab.draw.say(&says, ctx.input(|i| i.time));
+            }
+            Err(trouble) => {
+                self.go_to(0, ctx);
+                self.start.refused = Some(trouble);
+            }
+        }
+    }
+
+    /// What is proposed when a drawing gets its name: the one of the file that it was copied from.
+    fn call(&mut self, then: Then) {
+        let name = self.tab.document.as_ref().map(|d| d.name.clone());
+        let name = name.filter(|n| !n.starts_with(UNTITLED));
+        self.tab.calling = Some((name.unwrap_or_default(), then));
+    }
+
+    /// Saves, and asks for a name before that if there is none yet.
+    fn save(&mut self) {
+        let Some(document) = &mut self.tab.document else {
+            return;
+        };
+        match document.is_draft() {
+            true => self.call(Then::Stay),
+            false => document.save(),
+        }
+    }
+
     /// Closes a tab, but not over changes that are not saved, an agent at work or words that were not sent.
     fn ask_to_close(&mut self, at: usize, ctx: &egui::Context) {
         let loses = |t: &Tab| t.document.is_some() && t.would_lose();
@@ -500,6 +591,13 @@ impl App {
         };
         // The agent keeps the conversation, and the editor remembers which one it was.
         old.chat.stop_agent();
+        if let Some(document) = old
+            .document
+            .as_mut()
+            .filter(|d| d.is_draft() && !d.unsaved())
+        {
+            document.forget_draft();
+        }
         self.write_tabs();
     }
 
@@ -512,6 +610,13 @@ impl App {
     /// Shows the characters of a folder, or a character in a tab of its own. One that is open already is not opened
     /// twice.
     fn open(&mut self, path: &Path, ctx: &egui::Context) {
+        let ends = |end: &str| {
+            path.extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case(end))
+        };
+        if path.is_file() && ends("svg") && !path.ends_with("drawing.svg") {
+            return self.open_drawing(path, ctx);
+        }
         if start::is_home(path) {
             self.start.keep(path);
             return self.go_to(0, ctx);
@@ -519,7 +624,7 @@ impl App {
         let place = Document::place(path);
         if self.place_of(&place).is_none() {
             let document = Document::open(&place, ctx);
-            if document.character.is_some() || document.revision > 0 {
+            if (document.character.is_some() || document.revision > 0) && !document.is_draft() {
                 self.start.remember(&document.path);
             }
             self.add(document);
@@ -545,6 +650,16 @@ impl App {
 
     pub fn document(&self) -> Option<&Document> {
         self.tab.document.as_ref()
+    }
+
+    /// The middle of a shape of the drawing in the window, for tests.
+    pub fn shape(&self, name: &str, window: Rect) -> Option<Pos2> {
+        self.tab.draw.spot(name, self.sky(self.below_strip(window)))
+    }
+
+    /// What is chosen in the drawing, for tests.
+    pub fn chosen_shapes(&self) -> Vec<String> {
+        self.tab.draw.chosen_names()
     }
 
     /// The name of the chosen clip and the second in it.
@@ -684,27 +799,20 @@ impl App {
         } else {
             0.0
         };
-        // While watching there are no numbers.
-        let numbers = folder && !matches!(self.tab.mode, Mode::Watch | Mode::Try);
-        let right = if numbers && (dock == 0.0 || narrow == 0) {
-            RIGHT[narrow]
-        } else {
-            0.0
-        };
         let (top, below) = whole.split_top_bottom_at_y(whole.top() + TOP);
         let (rest, dock) = below.split_left_right_at_x(below.right() - dock);
         // The timeline goes below the three others, so that its names end where the left column ends.
         let low = match self.tab.document {
-            Some(_) if self.tab.mode != Mode::Try => (rest.height() * self.earth).round(),
+            Some(_) if !matches!(self.tab.mode, Mode::Try | Mode::Draw) => {
+                (rest.height() * self.earth).round()
+            }
             _ => 0.0,
         };
         let (rest, earth) = rest.split_top_bottom_at_y(rest.bottom() - low);
-        let (rest, right) = rest.split_left_right_at_x(rest.right() - right);
         let (left, sky) = rest.split_left_right_at_x(rest.left() + left);
         Areas {
             top,
             left,
-            right,
             dock,
             sky,
             earth,
@@ -715,6 +823,7 @@ impl App {
         let sky = self.areas(whole).sky;
         // The rulers belong to the plain sheet.
         let plain = self.tab.document.is_some() && self.tab.stage.backdrop == Backdrop::Plain;
+        let plain = plain && self.tab.mode != Mode::Draw;
         let rule = match plain && self.tab.stage.shows.rulers {
             true => RULE,
             false => 0.0,
@@ -738,6 +847,9 @@ impl App {
 
     fn refresh(&mut self, ctx: &egui::Context) {
         self.tab.chat.refresh(ctx);
+        if let Some(words) = self.tab.chat.unnamed.take() {
+            self.call(Then::Send(words));
+        }
         let Some(document) = &mut self.tab.document else {
             return;
         };
@@ -746,6 +858,14 @@ impl App {
         let open: Vec<&Path> = open.map(|d| d.path.as_path()).collect();
         self.tab.chat.tell_of_others(document, &open);
         self.tab.bench.refresh(document);
+        if document.is_drawing() {
+            self.tab.shown = None;
+            self.tab.thing = None;
+            if self.tab.mode != Mode::Draw {
+                self.tab.mode = Mode::Draw;
+                self.tab.design = true;
+            }
+        }
         let Some(finished) = document.character.clone() else {
             return;
         };
@@ -801,6 +921,7 @@ impl App {
                     .play
                     .seek(c, (c.clips[clip].length * 50.0).round() / 100.0);
                 self.tab.mode = Mode::Pose;
+                self.tab.design = true;
             }
             let current = document.current();
             self.tab.hand.refresh(&shown.finished, version, current);
@@ -816,7 +937,10 @@ impl App {
             .document
             .as_ref()
             // What is tried is always the last good version.
-            .filter(|_| self.tab.stage.shows.agent && self.tab.mode != Mode::Try)
+            .filter(|_| {
+                let still = matches!(self.tab.mode, Mode::Try | Mode::Draw);
+                self.tab.stage.shows.agent && !still
+            })
         else {
             return self.tab.show.stop();
         };
@@ -827,7 +951,7 @@ impl App {
         // Another clip or mode is another picture.
         let turned = self.tab.seen.is_some() && clip.is_some() && self.tab.seen != clip;
         self.tab.seen = clip;
-        let hands = [areas.sky, areas.earth, areas.left, areas.right];
+        let hands = [areas.sky, areas.earth, areas.left];
         let takes = ctx.input(|i| {
             let pressed = i.pointer.any_pressed();
             let at = i.pointer.press_origin().filter(|_| pressed);
@@ -996,7 +1120,7 @@ impl App {
             }
         }
         if pressed(Modifiers::COMMAND, Key::S) {
-            document.save();
+            return self.save();
         }
         if pressed(Modifiers::COMMAND | Modifiers::SHIFT, Key::C) {
             self.copy_for_agent(ui.ctx());
@@ -1004,30 +1128,34 @@ impl App {
         if ui.ctx().text_edit_focused() {
             return;
         }
-        for (key, (mode, _)) in [Key::Num1, Key::Num2, Key::Num3, Key::Num4]
+        for (key, (mode, _)) in [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5]
             .into_iter()
             .zip(self.modes())
         {
             if pressed(Modifiers::NONE, key) {
-                self.turn_to(*mode);
+                self.turn_to(mode);
             }
         }
     }
 
     /// The modes that this character has.
-    fn modes(&self) -> &'static [(Mode, &'static str)] {
+    fn modes(&self) -> Vec<(Mode, &'static str)> {
         let shown = self.tab.shown.as_ref();
-        match shown.is_some_and(|s| thing::is_ui(&s.finished.character)) {
-            true => &MODES,
-            false => &MODES[1..],
-        }
+        let ui = shown.is_some_and(|s| thing::is_ui(&s.finished.character));
+        let mut all = MODES.to_vec();
+        all.retain(|m| ui || m.0 != Mode::Try);
+        all
     }
 
     fn turn_to(&mut self, mode: Mode) {
+        if self.tab.document.as_ref().is_some_and(Document::is_drawing) {
+            return;
+        }
         match mode {
             Mode::Pose => self.start_posing(),
             _ => self.tab.mode = mode,
         }
+        self.tab.design = !matches!(mode, Mode::Watch | Mode::Try);
     }
 
     /// What is in view and in hand, as one line that an agent can act on without seeing the window.
@@ -1035,7 +1163,22 @@ impl App {
         let document = self.tab.document.as_ref().filter(|d| d.is_folder())?;
         let text = &document.text;
         let mut words = vec![document.name.clone()];
-        if self.tab.mode == Mode::Joints {
+        if self.tab.mode == Mode::Draw {
+            if document.is_drawing() {
+                words.push("just a drawing without a character.toml".into());
+            }
+            let names = self.tab.draw.chosen_names();
+            let lines = self.tab.draw.chosen_lines(&document.drawing);
+            let chosen = names.iter().zip(lines);
+            let chosen: Vec<String> = chosen
+                .take(8)
+                .map(|(name, line)| format!("\"{name}\" (drawing.svg line {line})"))
+                .collect();
+            words.push(match chosen.is_empty() {
+                true => "the drawing is in view, nothing is chosen".into(),
+                false => format!("chosen in the drawing: {}", chosen.join(", ")),
+            });
+        } else if self.tab.mode == Mode::Joints {
             words.push(match self.tab.bench.chosen() {
                 Some(j) => {
                     let at = match j.kind {
@@ -1097,12 +1240,20 @@ impl App {
         {
             let c = &shown.finished.character;
             self.tab.play.seek(c, self.tab.play.second(c));
+            // The numbers of what was just taken in hand.
+            self.tab.design = true;
         }
         self.tab.mode = Mode::Pose;
     }
 
     fn keys(&mut self, ui: &Ui, sky: Rect) {
         if self.asks() || ui.ctx().text_edit_focused() {
+            return;
+        }
+        if self.tab.mode == Mode::Draw {
+            if let Some(document) = &mut self.tab.document {
+                self.tab.draw.keys(ui, sky, document, &self.painter);
+            }
             return;
         }
         let pressed = |key| ui.input_mut(|i| i.consume_key(Modifiers::NONE, key));
@@ -1215,24 +1366,29 @@ impl App {
         let all = self.modes();
         let names: Vec<&str> = all.iter().map(|m| m.1).collect();
         let wide = look::choices_width(&p, &names, false);
-        let modes = Rect::from_center_size(r.center(), vec2(wide, 28.0));
+        // In a narrow window what is said at the right needs the room more than the path at the left.
+        let aside = if r.width() < NARROW { 30.0 } else { 0.0 };
+        let modes = Rect::from_center_size(r.center() - vec2(aside, 0.0), vec2(wide, 28.0));
         let mut x = self.crumb(ui, &p, pos2(r.left() + 42.0, y), modes.left() - 100.0);
         if folder {
             look::hair_down(&p, x + 12.0, (y - 8.0)..=(y + 8.0), look::EDGE);
             x += 25.0;
             self.steps(ui, [square(x), square(x + 36.0)]);
             let on = all.iter().position(|m| m.0 == self.tab.mode).unwrap_or(0);
-            let keys = &["1", "2", "3", "4"][..all.len()];
-            if let Some(i) = look::choices(ui, modes, &names, &[], keys, on) {
+            let keys = &["1", "2", "3", "4", "5"][..all.len()];
+            if self.tab.document.as_ref().is_some_and(Document::is_drawing) {
+                let why = "This is just a drawing. It needs joints first, which come with a character.toml";
+                look::only_one(ui, modes, &names, on, why);
+            } else if let Some(i) = look::choices(ui, modes, &names, &[], keys, on) {
                 self.turn_to(all[i].0);
             }
         }
         let mut right = r.right() - 10.0;
         if folder {
             let name = if self.dock {
-                "Hide the agent"
+                "Hide the right column"
             } else {
-                "Show the agent"
+                "Show the right column"
             };
             let place = square(right - 28.0);
             if look::tool(ui, place, "panel-right", name, "", Some(self.dock)).clicked() {
@@ -1254,7 +1410,10 @@ impl App {
         let path = &document.path;
         let home = path.parent().and_then(Path::file_name).unwrap_or_default();
         let file = path.file_name().unwrap_or_default();
-        let place = format!("{}/{}", home.to_string_lossy(), file.to_string_lossy());
+        let place = match document.is_draft() {
+            true => "in no folder yet".into(),
+            false => format!("{}/{}", home.to_string_lossy(), file.to_string_lossy()),
+        };
         let name = p.layout_no_wrap(document.name.clone(), look::font(MEDIUM, SIZE), BRIGHT);
         let start = at.x + 8.0 + name.size().x + 6.0;
         // Long names must not reach the three modes.
@@ -1321,6 +1480,7 @@ impl App {
             (_, false) => ", saved",
         };
         let room = (right - least - 28.0).max(0.0);
+        let alone = document.is_drawing();
         let writes = !document.problems.is_empty() && self.tab.chat.busy();
         let (dot, name, says, color) = match (document.problems.len(), notice, hints) {
             (0, Some(notice), 0) => (MUTED, notice.clone(), notice.clone(), SOFT),
@@ -1328,6 +1488,13 @@ impl App {
                 // First, because the end of a long line is cut.
                 let says = format!("{}. {notice}", some(n, "hint"));
                 (look::GOOD, says.clone(), says, SOFT)
+            }
+            (0, None, 0) if alone => {
+                let says = match (document.unsaved(), document.is_draft()) {
+                    (false, false) => "Saved",
+                    _ => "Not saved",
+                };
+                (look::GOOD, says.into(), says.into(), MUTED)
             }
             (0, None, 0) => {
                 let says = format!("No problems{stands}");
@@ -1340,7 +1507,7 @@ impl App {
             // Between its two files nothing fits together yet, and that is no mistake of anybody.
             (_, _, _) if writes => {
                 let name = "The agent is still writing. The last good result is shown".to_string();
-                let whole = "Still writing, last good result shown";
+                let whole = "Still writing, last result shown";
                 let galley = p.layout_no_wrap(whole.into(), look::font(TEXT, SIZE), SOFT);
                 let says = match galley.size().x <= room {
                     true => whole,
@@ -1424,6 +1591,8 @@ impl App {
         let game = self.tab.document.as_ref().and_then(|d| d.game.clone());
         let mascot = self.tab.shown.as_ref();
         let mascot = mascot.is_some_and(|s| s.finished.character.is_mascot());
+        // Nothing can be built from just a drawing, so there the button that stands out saves it.
+        let alone = self.tab.document.as_ref().is_some_and(Document::is_drawing);
         let web = mascot.then(|| {
             let name = "Put it in a web page";
             let r = place(look::button_width(p, name, false));
@@ -1439,14 +1608,16 @@ impl App {
         // With a folder it builds at every save, which a sign says.
         let picture = game.is_some().then_some("check");
         // The other button of a drawing for a page needs the room and the accent.
-        let into = if mascot {
+        let into = if alone {
+            None
+        } else if mascot {
             let picture = picture.unwrap_or("folder");
-            look::tool(ui, place(28.0), picture, name, "", None)
+            Some(look::tool(ui, place(28.0), picture, name, "", None))
         } else {
             let r = place(look::button_width(p, name, picture.is_some()));
-            look::button(ui, r, picture, name, Weight::Solid)
+            Some(look::button(ui, r, picture, name, Weight::Solid))
         };
-        let into = into.on_hover_text(match &game {
+        let about = match &game {
             Some(g) => format!(
                 "Builds into {} now. Every save does it too, until you stop it in Settings, Files.",
                 acp::shown(g)
@@ -1455,7 +1626,14 @@ impl App {
                 "Choose a folder of your page or game. Every save builds into it.".into()
             }
             None => "Choose a folder of your game. Every save builds into it.".into(),
-        });
+        };
+        let into = into.is_some_and(|i| i.on_hover_text(about).clicked());
+        let mut saves = false;
+        if alone {
+            let r = place(look::button_width(p, "Save", false));
+            let save = look::button(ui, r, None, "Save", Weight::Solid);
+            saves = save.on_hover_text(look::keys("Ctrl+S")).clicked();
+        }
         let name = "Copy for agent";
         let keys = look::keys("Ctrl+Shift+C");
         let copy = if narrow {
@@ -1465,14 +1643,13 @@ impl App {
             let response = look::button(ui, r, Some("copy"), name, Weight::Quiet);
             response.on_hover_text(keys)
         };
-        if self.tab.document.as_ref().is_some_and(Document::unsaved) {
+        if !alone && self.tab.document.as_ref().is_some_and(Document::unsaved) {
             let r = place(look::button_width(p, "Save", false));
             let save = look::button(ui, r, None, "Save", Weight::Ghost);
-            if save.on_hover_text(look::keys("Ctrl+S")).clicked()
-                && let Some(document) = &mut self.tab.document
-            {
-                document.save();
-            }
+            saves = save.on_hover_text(look::keys("Ctrl+S")).clicked();
+        }
+        if saves {
+            self.save();
         }
         let at = place(9.0).center().x;
         look::hair_down(p, at - 0.5, (y - 8.0)..=(y + 8.0), look::EDGE);
@@ -1482,7 +1659,7 @@ impl App {
         if web.is_some_and(|w| w.clicked()) {
             self.put_in_a_page();
         }
-        if into.clicked() {
+        if into {
             match game {
                 Some(_) => {
                     if let Some(document) = &mut self.tab.document {
@@ -1605,10 +1782,28 @@ impl App {
         }
     }
 
+    /// The drawing under the hand.
+    fn draw_it(&mut self, ui: &mut Ui, sky: Rect) {
+        let Some(document) = &mut self.tab.document else {
+            return;
+        };
+        let draw = &mut self.tab.draw;
+        draw.refresh(document, &self.painter);
+        draw.interact(ui, sky, document, &self.painter);
+        // What the hand has just changed is seen in this frame already.
+        draw.refresh(document, &self.painter);
+        draw.paint(ui, sky, document, &self.painter);
+        draw.over(ui, sky, document);
+        self.tab.ready = true;
+    }
+
     /// The clips.
     fn side(&mut self, ui: &mut Ui, r: Rect) {
         ui.painter().rect_filled(r, 0.0, PANEL);
         look::hair_down(ui.painter(), r.right() - 1.0, r.y_range(), look::LINE);
+        if let (Mode::Draw, Some(document)) = (self.tab.mode, &mut self.tab.document) {
+            return self.tab.draw.side(ui, r, document, &self.painter);
+        }
         let (Some(shown), Some(document)) = (&self.tab.shown, &self.tab.document) else {
             return;
         };
@@ -1707,49 +1902,36 @@ impl App {
         self.start_posing();
     }
 
-    /// The numbers of what is in hand. While watching there are none.
+    /// The column at the right: what is in hand, or the chat. The field for the agent stands below both.
     fn right(&mut self, ui: &mut Ui, r: Rect) {
-        if r.width() < 1.0 {
-            return;
-        }
-        ui.painter().rect_filled(r, 0.0, PANEL);
-        look::hair_down(ui.painter(), r.left(), r.y_range(), look::LINE);
-        let r = r.with_min_x(r.left() + 1.0);
-        if let (Some(shown), Some(document)) = (&self.tab.shown, &mut self.tab.document) {
-            match self.tab.mode {
-                Mode::Joints => self.tab.bench.panel(ui, r, document),
-                // While it plays there is nothing that a hand could hold.
-                Mode::Pose if !self.tab.play.playing => {
-                    let at = moment(&self.tab.play, &shown.finished);
-                    let second = self.tab.hand.panel(ui, r, at, document, &self.tab.bench);
-                    if let Some(second) = second {
-                        self.tab.play.seek(&shown.finished.character, second);
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
-
-    /// The chat with the agent.
-    fn agent(&mut self, ui: &mut Ui, r: Rect) {
         if r.width() < 1.0 {
             return;
         }
         ui.painter().rect_filled(r, 0.0, look::DOCK);
         look::hair_down(ui.painter(), r.left(), r.y_range(), look::LINE);
         let r = r.with_min_x(r.left() + 1.0);
+        let head = r.with_max_y(r.top() + PAGE);
+        let size = vec2(look::choices_width(ui.painter(), &PAGES, false), 28.0);
+        let place = Rect::from_min_size(pos2(r.left() + look::RIM, r.top() + 7.5), size);
+        let on = usize::from(!self.tab.design);
+        if let Some(i) = look::choices(ui, place, &PAGES, &[], &[], on) {
+            self.tab.design = i == 0;
+        }
+        look::hair_across(
+            ui.painter(),
+            head.x_range(),
+            head.bottom() - 1.0,
+            look::LINE,
+        );
+        let r = r.with_min_y(head.bottom());
         let line = self.for_agent();
         let copied = line.is_some() && self.tab.copied == line;
         let signs = self.signs();
         let Some(document) = &mut self.tab.document else {
             return;
         };
-        let now = self
-            .tab
-            .shown
-            .as_ref()
-            .filter(|_| !matches!(self.tab.mode, Mode::Joints | Mode::Try));
+        let still = matches!(self.tab.mode, Mode::Joints | Mode::Try | Mode::Draw);
+        let now = self.tab.shown.as_ref().filter(|_| !still);
         let now = now.map(|s| {
             let c = &s.finished.character;
             (&c.clips[self.tab.play.clip].name[..], self.tab.play.at(c))
@@ -1760,20 +1942,81 @@ impl App {
             now,
             copied,
         };
-        let go = self.tab.chat.ui(ui, r, &view, document);
-        if std::mem::take(&mut self.tab.chat.closes) {
-            self.dock = false;
-            settings::set_dock(false);
+        if !self.tab.design {
+            if let Some(go) = self.tab.chat.ui(ui, r, &view, document) {
+                self.go(go);
+            }
+            return;
         }
-        if let Some(go) = go {
-            self.go(go);
+        let said = self.tab.chat.items.len();
+        let low = self.tab.chat.foot(ui, r, &view, document);
+        // What comes back stands in the chat.
+        if self.tab.chat.items.len() > said {
+            self.tab.design = false;
         }
+        self.in_hand(ui, r.with_max_y(low - 8.0));
+    }
+
+    /// The numbers and colours of what is in hand.
+    fn in_hand(&mut self, ui: &mut Ui, r: Rect) {
+        let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("design"));
+        inside.shrink_clip_rect(r);
+        let ui = &mut inside;
+        let Some(document) = &mut self.tab.document else {
+            return;
+        };
+        if self.tab.mode == Mode::Draw {
+            return self.tab.draw.panel(ui, r, document, &self.painter);
+        }
+        let Some(shown) = &self.tab.shown else { return };
+        let c = &shown.finished.character;
+        let (picture, name, about, says) = match self.tab.mode {
+            Mode::Joints => return self.tab.bench.panel(ui, r, document),
+            // While it plays there is nothing that a hand could hold.
+            Mode::Pose if !self.tab.play.playing => {
+                let at = moment(&self.tab.play, &shown.finished);
+                let second = self.tab.hand.panel(ui, r, at, document, &self.tab.bench);
+                if let Some(second) = second {
+                    self.tab.play.seek(c, second);
+                }
+                return;
+            }
+            Mode::Try => (
+                "pointer",
+                document.name.clone(),
+                "as in a page".to_string(),
+                "Its colours are at the left of the stage. Its shapes are changed in Draw.",
+            ),
+            _ => {
+                let clip = &c.clips[self.tab.play.clip];
+                let says = match self.tab.mode {
+                    Mode::Pose => "It plays. Press Space to stop it, and take a limb.",
+                    _ => "Watch only plays it. A pose is changed in Pose, a shape in Draw.",
+                };
+                let long = format!("{:.2} s", clip.length);
+                ("clip", clip.name.clone(), long, says)
+            }
+        };
+        let head = r.with_max_y(r.top() + 44.0);
+        look::head(ui.painter(), head, picture, &name, &about);
+        look::note(ui.painter(), r, &mut (head.bottom() + 6.0), says);
     }
 
     /// What is in view and in hand, as small signs.
     fn signs(&self) -> Vec<(&'static str, String)> {
         let mut out = vec![];
-        if self.tab.mode == Mode::Joints {
+        if self.tab.mode == Mode::Draw {
+            let mut names = self.tab.draw.chosen_names();
+            let more = names.len().saturating_sub(2);
+            names.truncate(2);
+            out.extend(names.into_iter().map(|name| ("pen-tool", name)));
+            if more > 0 {
+                out.push(("pen-tool", format!("{more} more")));
+            }
+            if out.is_empty() {
+                out.push(("pen-tool", "the drawing".into()));
+            }
+        } else if self.tab.mode == Mode::Joints {
             let joint = self.tab.bench.chosen().map(|j| j.name.clone());
             out.push(("bone", joint.unwrap_or("as drawn".into())));
         } else if self.tab.mode == Mode::Try {
@@ -1802,7 +2045,7 @@ impl App {
         let Some(shown) = &self.tab.shown else { return };
         let c = &shown.finished.character;
         let Some(clip) = c.clip(&clip) else { return };
-        if matches!(self.tab.mode, Mode::Joints | Mode::Try) {
+        if matches!(self.tab.mode, Mode::Joints | Mode::Try | Mode::Draw) {
             self.tab.mode = Mode::Watch;
         }
         self.tab.play.choose(clip);
@@ -1898,7 +2141,11 @@ impl App {
         let press = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.press_origin()));
         let Some(Some(at)) = press else { return };
         self.tab.copied = None;
-        let taken = [areas.sky, areas.earth, areas.right]
+        let column = match self.tab.design {
+            true => areas.dock,
+            false => Rect::NOTHING,
+        };
+        let taken = [areas.sky, areas.earth, column]
             .iter()
             .any(|r| r.contains(at));
         if let Some(document) = self.tab.document.as_mut().filter(|_| taken) {
@@ -1948,6 +2195,77 @@ impl App {
             self.refused = false;
         } else if answer == Some(0) || enter {
             self.refused = true;
+        }
+    }
+
+    /// Asks for the name of a drawing that has none yet, which is also that of its folder, and saves it there.
+    fn name_drawing(&mut self, ui: &mut Ui, whole: Rect) {
+        let Some((name, _)) = &mut self.tab.calling else {
+            return;
+        };
+        let home = self.start.place().unwrap_or(&self.home).to_path_buf();
+        self.refused &= name.is_empty();
+        let mut letters = name.chars();
+        let fits = letters.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        let taken = !name.is_empty() && home.join(&*name).exists();
+        let text = match (fits, taken) {
+            _ if self.refused => "Type a name first, such as robot, key or house.".into(),
+            (false, _) => "The name takes letters, digits, _ and - only.".into(),
+            (_, true) => format!("There is a {name} in {} already.", acp::shown(&home)),
+            _ => format!(
+                "It becomes a folder in {} with drawing.svg in it.",
+                acp::shown(&home)
+            ),
+        };
+        let field = |ui: &mut Ui, r: Rect| line_to_type(ui, r, name, "Name of the drawing");
+        let answers = ["Save", "Another folder", "Go back"];
+        let answer = ask_with(ui, whole, "Name the drawing", &text, &answers, Some(field));
+        let enter = ui.input(|i| i.key_pressed(Key::Enter));
+        match answer.or(enter.then_some(0)) {
+            Some(0) if name.is_empty() => self.refused = true,
+            Some(0) if fits && !taken => {
+                let folder = home.join(&*name);
+                self.refused = false;
+                let then = self.tab.calling.take().map(|c| c.1);
+                self.settle_drawing(&folder, then, ui.ctx());
+            }
+            Some(1) => {
+                if let Some(folder) = (self.dialog)() {
+                    self.start.keep(&folder);
+                }
+            }
+            Some(2) => {
+                self.refused = false;
+                if let Some((_, Then::Send(words))) = self.tab.calling.take() {
+                    self.tab.chat.give_back(words);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn settle_drawing(&mut self, folder: &Path, then: Option<Then>, ctx: &egui::Context) {
+        let Some(document) = &mut self.tab.document else {
+            return;
+        };
+        if let Err(trouble) = document.settle(folder) {
+            document.notice = Some(trouble);
+            if let Some(Then::Send(words)) = then {
+                self.tab.chat.give_back(words);
+            }
+            return;
+        }
+        let title = format!("{} - Bonekit", document.name);
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
+        self.start.remember(&document.path);
+        self.write_tabs();
+        match (then, &mut self.tab.document) {
+            (Some(Then::Close), _) => self.close(self.at, ctx),
+            (Some(Then::Send(words)), Some(document)) => {
+                self.tab.design = false;
+                self.tab.chat.send(words, document, ctx);
+            }
+            _ => {}
         }
     }
 
@@ -2066,6 +2384,9 @@ impl App {
                         self.close_pages();
                         if let Some(folder) = folder {
                             self.open(&folder, ui.ctx());
+                        }
+                        if choice == Some(Choice::Canvas) {
+                            self.start_drawing(ui.ctx());
                         }
                         if let Some(Choice::New | Choice::Mascot | Choice::Component) = choice {
                             // Its field waits below the settings until there is somebody who draws.
@@ -2212,6 +2533,7 @@ impl App {
                     } else if let Some((message, document)) =
                         self.tab.chat.unread.take().zip(self.tab.document.as_mut())
                     {
+                        self.tab.design = false;
                         self.tab.chat.send(message, document, ui.ctx());
                     }
                 }
@@ -2308,6 +2630,7 @@ impl App {
         self.show_page(ui, whole);
         self.show_report(ui, whole);
         self.name_clip(ui, whole);
+        self.name_drawing(ui, whole);
         self.about_agents(ui, whole);
         let document = self.tab.document.as_mut();
         if let Some(document) = document.filter(|d| d.clash.is_some()) {
@@ -2361,15 +2684,29 @@ impl App {
         let tabs = [&mut self.tab].into_iter().chain(&mut self.others);
         for tab in tabs.filter(|t| meant(t)) {
             tab.chat.stop_agent();
-            if let Some(document) = tab.document.as_mut().filter(|d| save && d.unsaved()) {
-                document.look_now();
-                document.save();
+            let Some(document) = &mut tab.document else {
+                continue;
+            };
+            match (save, leaving) {
+                // Where it goes is asked below.
+                (true, _) if document.is_draft() => {}
+                (true, _) if document.unsaved() => {
+                    document.look_now();
+                    document.save();
+                }
+                (false, Leaving::Tab(_)) if document.unsaved() => document.throw_away(),
+                _ => {}
             }
         }
         // A save that failed must not end in a loss.
         let failed = self.tabs().position(|t| save && meant(t) && t.unsaved());
         match (leaving, failed) {
-            (_, Some(at)) => self.go_to(at, &ctx),
+            (_, Some(at)) => {
+                self.go_to(at, &ctx);
+                if self.tab.document.as_ref().is_some_and(Document::is_draft) {
+                    self.call(Then::Close);
+                }
+            }
             (Leaving::Tab(_), None) => {
                 let at = self.tabs().position(meant);
                 if let Some(at) = at {
@@ -2388,7 +2725,8 @@ impl App {
         let tab = &self.tab;
         let clash = tab.document.as_ref().is_some_and(|d| d.clash.is_some());
         let chat = tab.chat.unread.is_some() || tab.chat.naming.is_some();
-        let new = tab.naming.is_some() || tab.making.is_some() || self.connecting.is_some();
+        let new = tab.calling.is_some();
+        let new = new || tab.naming.is_some() || tab.making.is_some() || self.connecting.is_some();
         clash
             || chat
             || new
@@ -2474,9 +2812,7 @@ impl App {
 struct Areas {
     top: Rect,
     left: Rect,
-    /// The numbers.
-    right: Rect,
-    /// The chat.
+    /// What is in hand, and the chat.
     dock: Rect,
     sky: Rect,
     earth: Rect,
@@ -2529,7 +2865,7 @@ fn before_leaving(
         ),
         ([name], _) => (
             format!("Save {name} first?"),
-            "Your changes are not in character.toml yet.".into(),
+            "Your changes are not in its files yet.".into(),
             &["Save", "Throw away", "Go back"],
         ),
         _ => (
@@ -2665,6 +3001,10 @@ impl eframe::App for App {
         for tab in [&mut self.tab].into_iter().chain(&mut self.others) {
             match &mut tab.document {
                 Some(document) if gone => document.throw_away(),
+                Some(document) if !document.unsaved() => {
+                    document.forget_draft();
+                    document.keep_changes();
+                }
                 Some(document) => document.keep_changes(),
                 None => {}
             }
@@ -2759,6 +3099,15 @@ impl eframe::App for App {
                     }
                 }
                 Some(Pressed::Ask) => self.choose_folder(&ctx),
+                Some(Pressed::Draw) => self.start_drawing(&ctx),
+                Some(Pressed::File) => {
+                    if let Some(file) = (self.pick)() {
+                        match attach::is_picture(&file) {
+                            true => self.open_drawing(&file, &ctx),
+                            false => self.open(&file, &ctx),
+                        }
+                    }
+                }
                 Some(Pressed::Make(name, words, kind)) => {
                     self.ask_to_make(&name, words, kind, &ctx);
                 }
@@ -2772,16 +3121,15 @@ impl eframe::App for App {
         let sky = self.sky(whole);
         let earth = areas.earth.with_min_y(areas.earth.top() + 1.0);
         let names = areas.left.right();
-        // The chat stands in the place of the numbers.
-        let folder = self.tab.document.as_ref().is_some_and(Document::is_folder);
-        let away = folder && areas.right.width() == 0.0;
-        let away = away && !matches!(self.tab.mode, Mode::Watch | Mode::Try);
+        let draws = self.tab.mode == Mode::Draw;
         let tries = self.tab.mode == Mode::Try && self.tab.shown.is_some();
         self.see_news(&ctx, &areas);
         self.shortcuts(ui);
         self.keys(ui, sky);
         if tries {
             self.try_it(ui, sky);
+        } else if draws {
+            self.draw_it(ui, sky);
         } else if let Some(shown) = &self.tab.shown {
             let c = &shown.finished.character;
             let (name, about) = match self.tab.mode {
@@ -2803,6 +3151,8 @@ impl eframe::App for App {
             ui.painter().rect_filled(sky, 0.0, look::WELL);
             ui.painter().rect_filled(earth, 0.0, PANEL);
         }
+        // Both have painted themselves.
+        let tries = tries || draws;
         let place = self.place(sky);
         // Neither can the character as it was before.
         let back = self.tab.document.as_ref().is_some_and(Document::looks_back);
@@ -2881,7 +3231,7 @@ impl eframe::App for App {
                     };
                     (now, self.tab.play.way(c))
                 }
-                Mode::Try | Mode::Watch | Mode::Pose => {
+                Mode::Try | Mode::Draw | Mode::Watch | Mode::Pose => {
                     (self.tab.play.now(c), self.tab.play.way(c))
                 }
                 Mode::Joints => {
@@ -2920,7 +3270,7 @@ impl eframe::App for App {
                 (self.tab.mode != Mode::Joints).then(|| (self.tab.play.clip, self.tab.play.at(c)));
             self.tab.stage.boxes(ui, sky, c, place, clip);
             match self.tab.mode {
-                Mode::Try => {}
+                Mode::Try | Mode::Draw => {}
                 Mode::Watch => {
                     if self.tab.stage.bones[0] {
                         self.tab.stage.skeleton(over, sky, c, &now.pose, place);
@@ -2969,18 +3319,14 @@ impl eframe::App for App {
                 action.is_some_and(|a| a.hit.is_some())
             });
             let mode = match self.tab.mode {
-                Mode::Try | Mode::Watch => Some(0),
+                Mode::Try | Mode::Draw | Mode::Watch => Some(0),
                 Mode::Pose => Some(1),
                 Mode::Joints => None,
             };
-            let card = self.tab.stage.switches(ui, sky, hits, mode, c.is_mascot());
-            if away && stage::shows_numbers(ui, sky, card) {
-                self.dock = false;
-                settings::set_dock(false);
-            }
+            self.tab.stage.switches(ui, sky, hits, mode, c.is_mascot());
             self.tab.stage.zooms(ui, sky, place);
             let keys: &[(&str, &str)] = match self.tab.mode {
-                Mode::Try => &[],
+                Mode::Try | Mode::Draw => &[],
                 Mode::Watch => &[("Space", "play"), ("S", "slower"), ("L", "turn round")],
                 Mode::Pose if posing && self.tab.hand.chosen.is_some() => &[
                     ("Shift ←", "key before"),
@@ -3058,7 +3404,7 @@ impl eframe::App for App {
                 ctx.request_repaint();
             }
             let moves = match self.tab.mode {
-                Mode::Try => false,
+                Mode::Try | Mode::Draw => false,
                 Mode::Watch | Mode::Pose => self.tab.play.playing,
                 Mode::Joints => self.tab.bench.swings(time),
             };
@@ -3083,8 +3429,7 @@ impl eframe::App for App {
             areas.earth.top(),
             look::LINE,
         );
-        self.right(ui, areas.right);
-        self.agent(ui, areas.dock);
+        self.right(ui, areas.dock);
         self.top(ui, areas.top);
         if awake {
             // Their letters are made last, but a list or a question lies over them.
@@ -3095,6 +3440,52 @@ impl eframe::App for App {
         self.questions(ui, window);
         self.large(ui, window);
     }
+}
+
+/// The text of a drawing in a file: an SVG as it is, and a picture traced into shapes.
+fn drawing_from(file: &Path) -> Result<String, String> {
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    if !attach::is_picture(file) {
+        let text = std::fs::read_to_string(file);
+        let text = text.map_err(|e| format!("{name} cannot be read: {e}"))?;
+        return match bonekit_core::Scene::read(&text, None) {
+            Ok(_) => Ok(text),
+            Err(why) => Err(format!("{name} cannot be opened: {why}")),
+        };
+    }
+    let bytes = std::fs::read(file).map_err(|e| format!("{name} cannot be read: {e}"))?;
+    let picture = image::load_from_memory(&bytes);
+    let picture = picture.map_err(|e| format!("{name} cannot be read: {e}"))?;
+    // More than this shows nowhere in the shapes, and takes long.
+    let most = bonekit_core::MOST_PIXELS as f64;
+    let much = f64::from(picture.width()) * f64::from(picture.height());
+    let picture = match much > most {
+        true => {
+            let by = (most / much).sqrt();
+            let [w, h] = [picture.width(), picture.height()].map(|n| (f64::from(n) * by) as u32);
+            picture.thumbnail(w.max(1), h.max(1))
+        }
+        false => picture,
+    };
+    let picture = picture.into_rgba8();
+    let pixels = bonekit_core::Pixels {
+        size: [picture.width() as usize, picture.height() as usize],
+        rgba: picture.as_raw(),
+    };
+    let traced = bonekit_core::trace(&pixels);
+    let traced = traced.map_err(|e| format!("{name} cannot be made into shapes: {e}"))?;
+    Ok(traced.plain)
+}
+
+/// A name for a folder, from that of any file.
+fn plain_name(name: &str) -> String {
+    let letter = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+    let words = name.split(|c| !letter(c)).filter(|w| !w.is_empty());
+    let name = words.collect::<Vec<_>>().join("-");
+    if name.is_empty() {
+        return UNTITLED.into();
+    }
+    name.chars().take(40).collect()
 }
 
 /// Makes the folder of a character that an agent is going to draw, after a picture if there is one. Gives what the agent

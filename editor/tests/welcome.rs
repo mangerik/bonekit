@@ -161,6 +161,7 @@ fn skipped_it_leads_to_the_components_and_one_is_taken_without_a_folder() {
     window.press("Skip for now");
     window.settle();
     assert!(step(&window).is_none() && !home.exists());
+    window.press("All 19");
     for one in bonekit_core::FINISHED {
         let name = format!("Take {}", one.name);
         let r = window.harness.get_by_label(&name).rect();

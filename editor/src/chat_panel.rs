@@ -81,6 +81,24 @@ enum Wish {
 
 /// Ways to begin that fit this character: a name, and the sentence that it puts into the field.
 fn beginnings(document: &Document) -> Vec<(&'static str, String)> {
+    if document.is_drawing() {
+        return [
+            (
+                "Go on with it",
+                "Go on with this drawing in its own style, and add what is still missing.",
+            ),
+            (
+                "Other colours",
+                "Give it other colours that go together, and change nothing else.",
+            ),
+            (
+                "Let it move",
+                "Make a character of it: give it the joints that suit it, and a calm way to stand.",
+            ),
+        ]
+        .map(|(name, says)| (name, says.into()))
+        .into();
+    }
     let c = document.character.as_ref().map(|f| &f.character);
     let has = |name: &str| c.is_some_and(|c| c.clips.iter().any(|clip| clip.name == name));
     // The first of these that is not there yet.
@@ -154,7 +172,7 @@ pub const EMPTY: &str = "Write a message first";
 pub fn notice(agent: &str) -> [String; 2] {
     [
         format!("This goes to the maker of {agent}"),
-        "Your words, your pictures, the moments cut from your films, and the files of this character. What they do with it is in your agreement with them. \
+        "Your words, your pictures, the moments cut from your films, and the files in this folder. What they do with it is in your agreement with them. \
          Bonekit sends nothing itself and gets nothing of it. A picture of somebody else's character is somebody \
          else's.\n\nThe agent works in the folder of this character, and the editor \
          refuses what leads out of it. But it runs with your rights, as in a terminal, and not every agent asks before \
@@ -187,24 +205,20 @@ impl Chat {
         let square = |n: f32| {
             Rect::from_center_size(pos2(head.right() - 22.0 - 30.0 * n, y), vec2(28.0, 28.0))
         };
-        // It has another name than the button at the top of the window, which does the same.
-        if look::tool(ui, square(0.0), "x", "Close the chat", "", None).clicked() {
-            self.closes = true;
-        }
-        let place = square(1.0);
+        let place = square(0.0);
         if self.items.is_empty() {
             let why = "Nothing was said in this one yet";
             look::idle_tool(ui, place, "square-pen", "New chat", why);
         } else if look::tool(ui, place, "square-pen", "New chat", "", None).clicked() {
             self.start_anew();
         }
-        let place = square(2.0);
+        let place = square(1.0);
         let earlier = self.earlier_ones(document);
         let name = "Earlier conversations";
         if earlier.is_empty() || self.busy() {
             let why = match self.busy() {
                 true => "Not while the agent works",
-                false => "There is none about this character",
+                false => "There is none here",
             };
             look::idle_tool(ui, place, "history", name, why);
             self.past = None;
@@ -226,17 +240,7 @@ impl Chat {
             let cost = self.costs(ui, words.right_center(), Align2::RIGHT_CENTER);
             self.title(ui, words.with_max_x(cost.left() - 10.0));
         }
-        let stand = self.stand(Some(document), ui.ctx());
-        let mut low = self.field(ui, r, view, document, stand.as_ref());
-        if let Some(Stand::Card(card)) = &stand {
-            let high = service::high(ui, card, r.width() - 2.0 * NEAR);
-            let size = vec2(r.width() - 2.0 * NEAR, high);
-            low -= high + NEAR;
-            let place = Rect::from_min_size(pos2(r.left() + NEAR, low), size);
-            if let Some(act) = service::show(ui, place, card) {
-                self.act(act, ui.ctx());
-            }
-        }
+        let low = self.below(ui, r, view, document);
         let thread = r.with_min_y(head.bottom()).with_max_y(low - NEAR);
         let go = self.thread(ui, thread, view, document);
         if self.menu {
@@ -259,6 +263,32 @@ impl Chat {
             }
         }
         go
+    }
+
+    /// Only the field for the agent at the lower end of `r`, below something else. Gives where it begins.
+    pub fn foot(&mut self, ui: &mut Ui, r: Rect, view: &View, document: &mut Document) -> f32 {
+        self.look();
+        let low = self.below(ui, r, view, document);
+        if self.menu {
+            self.list(ui, r, Some(document));
+        }
+        low
+    }
+
+    /// The field, and above it what the service of Bonekit has to say.
+    fn below(&mut self, ui: &mut Ui, r: Rect, view: &View, document: &mut Document) -> f32 {
+        let stand = self.stand(Some(document), ui.ctx());
+        let mut low = self.field(ui, r, view, document, stand.as_ref());
+        if let Some(Stand::Card(card)) = &stand {
+            let high = service::high(ui, card, r.width() - 2.0 * NEAR);
+            let size = vec2(r.width() - 2.0 * NEAR, high);
+            low -= high + NEAR;
+            let place = Rect::from_min_size(pos2(r.left() + NEAR, low), size);
+            if let Some(act) = service::show(ui, place, card) {
+                self.act(act, ui.ctx());
+            }
+        }
+        low
     }
 
     /// What the conversation is about: the first words of the person.
@@ -330,7 +360,7 @@ impl Chat {
         icon(p, pos2(end + 6.0, at.y), "chevron-down", 12.0, MUTED);
         look::focus(p, &response, r, 7.0);
         let about = if connected {
-            "It runs, in the folder of this character"
+            "It runs, in this folder"
         } else if signed_out || ours && self.signed_out_of_service() {
             "Nobody is signed in to it yet"
         } else if ours {

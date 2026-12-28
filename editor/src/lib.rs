@@ -19,6 +19,7 @@ mod codex;
 mod colours;
 mod curves;
 pub mod document;
+mod draw;
 mod earth;
 mod film;
 mod hand;
@@ -45,3 +46,4 @@ mod web;
 mod welcome;
 
 pub use app::{App, LEAST};
+pub use draw::BLANK;

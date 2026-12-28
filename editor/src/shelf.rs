@@ -16,13 +16,14 @@ use crate::start;
 use crate::thing::{self, Thing};
 
 /// Px of a tile: its height at least and at most, how wide it is at most, what is below it for its name, and between two.
-const HIGH: [f32; 2] = [68.0, 112.0];
-const WIDE: f32 = 180.0;
-const NAME: f32 = 22.0;
-const BETWEEN: f32 = 8.0;
-const HEAD: f32 = 40.0;
-/// So many stand in a row: that makes two rows, which the smallest window has room for. In a large one they are larger.
-const ROW: usize = 10;
+const HIGH: [f32; 2] = [60.0, 130.0];
+const WIDE: f32 = 220.0;
+const NAME: f32 = 26.0;
+const BETWEEN: f32 = 9.0;
+/// What a title takes above its tiles.
+pub const HEAD: f32 = 36.0;
+/// So many stand in a row. The others come with "All".
+const ROW: usize = 8;
 /// The pointer rests so many seconds on one until it shows what a click does, and again after so many.
 const SOON: f64 = 0.45;
 const AGAIN: f64 = 1.7;
@@ -60,6 +61,8 @@ pub struct Shelf {
     found: Receiver<(usize, Character)>,
     things: Vec<Option<Thing>>,
     live: Option<Live>,
+    /// All of them are shown, and not only the first row.
+    all: bool,
     /// Why no folder could be made of the one that was pressed.
     pub trouble: Option<String>,
 }
@@ -71,7 +74,7 @@ pub enum Taken {
     One(&'static Finished),
 }
 
-/// The first tile, for one that is not there yet. Its picture is `high`, and its name stands below.
+/// The last tile, for one that is not there yet. Its picture is `high`, and its name stands below.
 fn own_tile(ui: &Ui, place: Rect, high: f32) -> egui::Response {
     let p = ui.painter();
     let name = "Make your own";
@@ -110,6 +113,7 @@ impl Shelf {
             found,
             things: FINISHED.iter().map(|_| None).collect(),
             live: None,
+            all: false,
             trouble: None,
         }
     }
@@ -121,11 +125,14 @@ impl Shelf {
     /// How large a tile is where they have this width.
     fn tile(wide: f32) -> egui::Vec2 {
         let each = ((wide + BETWEEN) / ROW as f32 - BETWEEN).min(WIDE);
-        vec2(each, (0.62 * each).clamp(HIGH[0], HIGH[1]))
+        vec2(each, (0.636 * each).clamp(HIGH[0], HIGH[1]))
     }
 
-    pub fn high(wide: f32) -> f32 {
-        let rows = (FINISHED.len() + 1).div_ceil(ROW) as f32;
+    pub fn high(&self, wide: f32) -> f32 {
+        let rows = match self.all {
+            true => (FINISHED.len() + 1).div_ceil(ROW) as f32,
+            false => 1.0,
+        };
         HEAD + rows * (Shelf::tile(wide).y + NAME + BETWEEN) - BETWEEN
     }
 
@@ -154,12 +161,14 @@ impl Shelf {
             let place = r.min + vec2(0.0, HEAD) + place;
             Rect::from_min_size(place, size + vec2(0.0, NAME - 2.0))
         };
-        let own = own_tile(ui, spot(0), size.y);
-        if own.clicked() {
+        let shown = if self.all { FINISHED.len() } else { ROW };
+        let own = self.all.then(|| own_tile(ui, spot(FINISHED.len()), size.y));
+        if own.as_ref().is_some_and(egui::Response::clicked) {
             pressed = Some(Taken::Own);
         }
-        for (i, one) in FINISHED.iter().enumerate() {
-            let place = spot(i + 1);
+        let all = self.more(ui, r);
+        for (i, one) in FINISHED.iter().enumerate().take(shown) {
+            let place = spot(i);
             let response = look::press(ui, place, &format!("Take {}", one.name), None);
             if response.clicked() {
                 pressed = Some(Taken::One(one));
@@ -181,7 +190,7 @@ impl Shelf {
                 continue;
             };
             if ui.is_rect_visible(tile) {
-                let stands = thing.fit(tile.shrink2(vec2(12.0, 0.2 * size.y)));
+                let stands = thing.fit(tile.shrink2(vec2(12.0, 0.26 * size.y)));
                 thing.touch(&response);
                 let live = self.live.as_mut().filter(|l| l.at == i && hovered && !calm);
                 if let Some(live) = live {
@@ -222,19 +231,19 @@ impl Shelf {
                 let place = start::brief(home, 32);
                 (format!("{what}. Press it: yours goes into {place}"), MUTED)
             }
-            _ if own.hovered() || own.has_focus() => {
+            _ if own.is_some_and(|own| own.hovered() || own.has_focus()) => {
                 let says = "Say what it should be, and your agent makes it";
                 (says.into(), MUTED)
             }
-            _ => {
-                let says = "Drawn controls for a web page. Take a finished one, or make your own";
-                (says.into(), MUTED)
-            }
+            _ => (String::new(), MUTED),
         };
         let at = pos2(end.right() + 14.0, r.top() + 13.0);
         let font = look::font(TEXT, look::SIZE);
         let mut job = egui::text::LayoutJob::simple_singleline(says.clone(), font, color);
-        job.wrap = egui::text::TextWrapping::truncate_at_width(r.right() - at.x);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(all.left() - 12.0 - at.x);
+        if says.is_empty() {
+            return pressed;
+        }
         let line = p.layout_job(job);
         let place = at - vec2(0.0, line.size().y / 2.0);
         let words = Rect::from_min_size(place, line.size());
@@ -246,6 +255,39 @@ impl Shelf {
         }
         p.galley(place, line, color);
         pressed
+    }
+
+    /// At the right end of the title: shows all of them, or the first row again. Gives its place.
+    fn more(&mut self, ui: &Ui, r: Rect) -> Rect {
+        let says = match self.all {
+            true => "Fewer".to_string(),
+            false => format!("All {}", FINISHED.len()),
+        };
+        let p = ui.painter();
+        let words = p.layout_no_wrap(says.clone(), look::font(TEXT, look::SIZE), SOFT);
+        let size = vec2(words.size().x + 22.0, 28.0);
+        let place = Rect::from_min_size(pos2(r.right() - size.x, r.top() - 2.0), size);
+        let response = look::press(ui, place, &says, Some(self.all));
+        let color = if response.hovered() { BRIGHT } else { SOFT };
+        let at = pos2(place.left() + 4.0, place.center().y - words.size().y / 2.0);
+        p.galley_with_override_text_color(at, words, color);
+        let to = if self.all {
+            "chevron-up"
+        } else {
+            "chevron-right"
+        };
+        icon(
+            p,
+            pos2(place.right() - 8.0, place.center().y),
+            to,
+            13.0,
+            color,
+        );
+        look::focus(p, &response, place, 6.0);
+        if response.clicked() {
+            self.all = !self.all;
+        }
+        place
     }
 }
 
@@ -285,9 +327,9 @@ mod tests {
 
     #[test]
     fn they_grow_with_the_window_and_fit_into_the_smallest() {
-        assert!(Shelf::high(712.0) < 240.0);
-        assert_eq!(Shelf::tile(960.0).y, HIGH[0]);
-        assert!(Shelf::tile(1600.0).y > 90.0);
+        assert_eq!(Shelf::tile(712.0).y, HIGH[0]);
+        assert!(8.0 * (Shelf::tile(712.0).x + BETWEEN) <= 712.0 + BETWEEN + 0.1);
+        assert!(Shelf::tile(1600.0).y > 110.0);
         assert!(Shelf::tile(4000.0).x <= WIDE);
     }
 }

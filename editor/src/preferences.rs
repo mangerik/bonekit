@@ -509,13 +509,13 @@ fn editor(c: &mut Column, now: &Now) -> Option<Wish> {
         wish = Some(Wish::Motion(all[i]));
     }
     c.ends();
-    c.group("Beside an open character");
+    c.group("Beside an open character or drawing");
     let about = "A small picture beside each move in the list";
     if c.switch("Pictures of moves", about, now.moves) {
         wish = Some(Wish::Moves(!now.moves));
     }
-    let about = "The chat at the right of the window";
-    if c.switch("Agent panel", about, now.dock) {
+    let about = "Design and Chat, at the right of the window";
+    if c.switch("Right column", about, now.dock) {
         wish = Some(Wish::Dock(!now.dock));
     }
     let about = "Pointers show what your agent draws and changes";
@@ -557,7 +557,7 @@ const NEXT: [&str; 2] = match cfg!(target_os = "macos") {
 };
 
 /// As the guide has them.
-pub const KEYS: [(&str, &[(&str, &str)]); 5] = [
+pub const KEYS: [(&str, &[(&str, &str)]); 6] = [
     (
         "Everywhere",
         &[
@@ -575,7 +575,8 @@ pub const KEYS: [(&str, &[(&str, &str)]); 5] = [
                 "One of the first nine, and 1 is the start screen",
                 "Ctrl+1 to 9",
             ),
-            ("Close the character", "Ctrl+W"),
+            ("Close the character or drawing", "Ctrl+W"),
+            ("An empty canvas, on the start screen", "N"),
         ],
     ),
     (
@@ -585,10 +586,26 @@ pub const KEYS: [(&str, &[(&str, &str)]); 5] = [
             ("Undo", "Ctrl+Z"),
             ("Redo", "Ctrl+Shift+Z"),
             ("Copy what is in view for an agent", "Ctrl+Shift+C"),
-            ("Watch, Joints, Pose", "1, 2, 3"),
-            ("The same, after Try for a web page", "2, 3, 4"),
+            ("Draw, Watch, Joints, Pose", "1, 2, 3, 4"),
+            ("For a web page: Draw, Try, and the others", "1 to 5"),
             ("Zoom", "+, −"),
             ("All of it in view", "0"),
+        ],
+    ),
+    (
+        "Drawing",
+        &[
+            ("Select, Rectangle, Ellipse", "V, R, O"),
+            ("Line, Polygon", "L, P"),
+            ("One unit, and ten", "Arrows, Shift+Arrows"),
+            ("Duplicate", "Ctrl+D"),
+            ("Copy, cut and paste shapes", "Ctrl+C, Ctrl+X, Ctrl+V"),
+            ("One step forward or back", "Ctrl+], Ctrl+["),
+            ("To the front, to the back", "], ["),
+            ("Everything", "Ctrl+A"),
+            ("Another name", "F2"),
+            ("Move the view", "Space and drag"),
+            ("Back: the tool, the group, the shape", "Esc"),
         ],
     ),
     (
@@ -617,8 +634,8 @@ pub const KEYS: [(&str, &[(&str, &str)]); 5] = [
 fn shortcuts(c: &mut Column) -> Option<Wish> {
     // The long one stands alone, and what belongs together is near.
     let sides = match c.split(3) {
-        3 => [0, 0, 1, 2, 1],
-        _ => [0, 0, 1, 1, 0],
+        3 => [0, 0, 0, 1, 2, 2],
+        _ => [0, 0, 0, 1, 1, 1],
     };
     for ((title, keys), side) in KEYS.into_iter().zip(sides) {
         c.side(side);

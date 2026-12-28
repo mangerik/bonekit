@@ -1,16 +1,16 @@
-//! The start screen: a field in which a new character is asked for, the characters of a folder, each on a small stage of
-//! its own, and at the left the folders that were used before, the agent and the way to the settings.
+//! The start screen: an empty canvas first, then the field in which something is asked for, a drawing to open, the finished
+//! UI components and what is in a folder. At the left the folders that were used before, the agent and the settings.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant, SystemTime};
 
-use bonekit_core::Finished;
+use bonekit_core::{Finished, Scene};
 use bonekit_play::Character;
 use eframe::egui::text::{LayoutJob, TextWrapping};
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, Rect, ScrollArea, Sense, Stroke, StrokeKind, TextureId,
-    Ui, UiBuilder, pos2, vec2,
+    self, Align2, Color32, Key, Modifiers, Rect, ScrollArea, Sense, Stroke, StrokeKind, TextureId,
+    Ui, UiBuilder, Vec2, pos2, vec2,
 };
 
 use crate::acp;
@@ -20,6 +20,7 @@ use crate::chat::Chat;
 use crate::chat::service::Stand;
 use crate::chat_panel::service;
 use crate::clips;
+use crate::draw::{self, art};
 use crate::film::STRIP;
 use crate::icons::icon;
 use crate::look::{
@@ -30,17 +31,30 @@ use crate::paint::{Atlas, Canvas, Painter, View};
 use crate::playback::Playback;
 use crate::report;
 use crate::settings;
-use crate::shelf::{Shelf, Taken};
+use crate::shelf::{HEAD, Shelf, Taken};
 use crate::thing::{self, Thing};
 
 /// As wide as the left column beside a character.
 pub const SIDE: [f32; 2] = [240.0, 200.0];
 const LOOK_AGAIN: Duration = Duration::from_millis(1000);
-/// Px of a stage, at most, and between two of them, across and down.
-const CARD: f32 = 250.0;
-const BETWEEN: [f32; 2] = [20.0, 28.0];
-/// Below the stage.
-const WORDS: f32 = 66.0;
+/// Px of a card, at most, and between two of them, across and down.
+const CARD: [f32; 2] = [280.0, 152.0];
+const BETWEEN: [f32; 2] = [11.0, 20.0];
+/// Below the card, for its name.
+const WORDS: f32 = 32.0;
+/// The canvas at the top: its part of the window, and its height at least and at most.
+const CANVAS: f32 = 0.342;
+const CANVAS_HIGH: [f32; 2] = [180.0, 296.0];
+/// Its height in a small window beside the open field.
+const LOW: f32 = 150.0;
+/// Between that and the row below it, and the height of this row.
+const GAP: f32 = 16.0;
+const SLIM: f32 = 60.0;
+/// The part of the way to a drawing in this row, and its width at least.
+const DRAWING: f32 = 0.327;
+const DRAWING_WIDE: f32 = 232.0;
+/// What the open field needs for everything that stands in it.
+const FIELD: f32 = 640.0;
 /// The most that a card about Bonekit AI takes.
 const CARD_WIDE: f32 = 420.0;
 /// Who the new character is stands in larger letters than everything around it.
@@ -50,13 +64,19 @@ const PAD: f32 = 16.0;
 /// When the files of a character were last written, and how long they are together.
 type Stamp = Option<(SystemTime, u64)>;
 
-/// What the worker finds out about a character.
+/// What lies in a folder.
+enum What {
+    Character(Box<Character>),
+    /// There is no character.toml beside it.
+    Drawing(Box<Scene>),
+}
+
+/// What the worker finds out about it.
 struct Found {
     path: PathBuf,
     stamp: Stamp,
-    character: Result<Character, usize>,
+    what: Result<What, usize>,
     about: String,
-    wall: Color32,
 }
 
 /// What a card shows. Its picture is painted once, large enough for every size of the window.
@@ -67,14 +87,13 @@ struct Card {
     /// Asked for, and not there yet.
     waiting: bool,
     about: String,
-    /// Bones and moves, or how many mistakes keep it from being built.
-    counts: Option<Result<[usize; 2], usize>>,
+    /// What it is, or how many mistakes keep it from being built.
+    kind: Option<Result<&'static str, usize>>,
     picture: Option<Canvas>,
     /// To let it move while the pointer is on it.
     character: Option<(Character, Atlas)>,
     /// In the place of both for what is drawn for a page.
     thing: Option<Thing>,
-    wall: Color32,
 }
 
 /// The character under the pointer, which moves.
@@ -101,10 +120,14 @@ pub struct Start {
     words: String,
     name: String,
     kind: For,
+    /// The field for the words has everything in it that belongs to a new one, and not only a line.
+    open: bool,
     /// The keyboard goes into the field for the words.
     wants_words: bool,
     /// Why it could not be made.
     pub trouble: Option<String>,
+    /// Why no drawing could be opened, or no canvas made.
+    pub refused: Option<String>,
     /// Characters that were opened before, the last one first.
     recent: Vec<PathBuf>,
     /// Folders that were opened as such, the last one first.
@@ -130,6 +153,10 @@ pub enum Pressed {
     Take(&'static Finished),
     /// Asks for a folder with a dialog.
     Ask,
+    /// An empty canvas.
+    Draw,
+    /// Asks for a drawing with a dialog.
+    File,
     /// A new character: its name, the words for the agent, and what it is for.
     Make(String, String, For),
     Settings,
@@ -147,7 +174,7 @@ fn is_character(folder: &Path) -> bool {
     folder.join("character.toml").is_file()
 }
 
-/// The character folders in a folder, or its finished files if it has none. By name.
+/// The folders with a character or a drawing in a folder, or its finished files if it has none. By name.
 fn characters(folder: &Path) -> Vec<PathBuf> {
     let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
     let all: Vec<PathBuf> = entries.map(|e| e.path()).collect();
@@ -156,7 +183,7 @@ fn characters(folder: &Path) -> Vec<PathBuf> {
         some.sort();
         some
     };
-    let folders = pick(&is_character);
+    let folders = pick(&|p| is_character(p) || p.join("drawing.svg").is_file());
     match folders.is_empty() {
         false => folders,
         true => pick(&|p| p.is_file() && p.extension().is_some_and(|e| e == "bonekit")),
@@ -276,20 +303,26 @@ pub fn wall(c: &Character) -> Color32 {
 
 fn find(path: PathBuf, stamp: Stamp) -> Found {
     let name = name_of(&path);
-    let bytes = match path.is_dir() {
-        true => bonekit_core::compile_folder(&path)
-            .map(|c| c.bytes)
-            .map_err(|problems| problems.len()),
-        false => std::fs::read(&path).map_err(|_| 1),
+    let read = |bytes: Vec<u8>| Character::read(&bytes).map_err(|_| 1);
+    let what = if path.is_dir() && !is_character(&path) {
+        let text = std::fs::read_to_string(path.join("drawing.svg"));
+        let scene = text.map_err(|_| 1);
+        let scene = scene.and_then(|t| Scene::read(&t, None).map_err(|_| 1));
+        scene.map(|s| What::Drawing(Box::new(s)))
+    } else if path.is_dir() {
+        let bytes = bonekit_core::compile_folder(&path).map(|c| c.bytes);
+        let bytes = bytes.map_err(|problems| problems.len());
+        bytes.and_then(read).map(|c| What::Character(Box::new(c)))
+    } else {
+        let bytes = std::fs::read(&path).map_err(|_| 1);
+        bytes.and_then(read).map(|c| What::Character(Box::new(c)))
     };
-    let character = bytes.and_then(|b| Character::read(&b).map_err(|_| 1));
     let text = std::fs::read_to_string(path.join("character.toml")).unwrap_or_default();
     Found {
         about: about(&text, &name),
-        wall: character.as_ref().map_or(RAISED, wall),
         path,
         stamp,
-        character,
+        what,
     }
 }
 
@@ -313,8 +346,10 @@ impl Start {
             words: String::new(),
             name: String::new(),
             kind: For::Game,
+            open: false,
             wants_words: false,
             trouble: None,
+            refused: None,
             recent,
             opened: settings::folders(),
             comes: false,
@@ -414,6 +449,8 @@ impl Start {
     pub fn made(&mut self) {
         self.words.clear();
         self.name.clear();
+        self.kind = For::Game;
+        self.open = false;
         self.trouble = None;
     }
 
@@ -446,14 +483,13 @@ impl Start {
                         stamp: None,
                         waiting: false,
                         about: String::new(),
-                        counts: None,
+                        kind: None,
                         picture: None,
                         character: None,
                         thing: None,
-                        wall: RAISED,
                     },
                 };
-                if card.stamp != now || card.counts.is_none() && !card.waiting {
+                if card.stamp != now || card.kind.is_none() && !card.waiting {
                     card.stamp = now;
                     card.waiting = true;
                     // The worker lives as long as this does.
@@ -478,25 +514,31 @@ impl Start {
             };
             card.waiting = false;
             card.about = found.about;
-            match found.character {
-                Ok(c) if thing::is_ui(&c) => {
-                    card.counts = Some(Ok([c.parents.len(), c.clips.len()]));
-                    card.wall = RAISED;
+            let side = CARD.map(|n| (n * zoom).round() as u32);
+            match found.what {
+                Ok(What::Character(c)) if thing::is_ui(&c) => {
+                    card.kind = Some(Ok("UI component"));
                     (card.picture, card.character) = (None, None);
-                    card.thing = Some(Thing::new(painter, c));
+                    card.thing = Some(Thing::new(painter, *c));
                 }
-                Ok(c) => {
+                Ok(What::Character(c)) => {
                     card.thing = None;
-                    let side = (CARD * zoom).round() as u32;
                     let atlas = painter.atlas(&c);
                     let clip = c.clip("idle").unwrap_or(0);
-                    card.picture = Some(clips::portrait(painter, &atlas, &c, clip, [side; 2]));
-                    card.counts = Some(Ok([c.parents.len(), c.clips.len()]));
-                    card.wall = found.wall;
-                    card.character = Some((c, atlas));
+                    card.picture = Some(clips::portrait(painter, &atlas, &c, clip, side));
+                    card.kind = Some(Ok(match c.is_mascot() {
+                        true => "Mascot",
+                        false => "Game character",
+                    }));
+                    card.character = Some((*c, atlas));
+                }
+                Ok(What::Drawing(scene)) => {
+                    (card.thing, card.character) = (None, None);
+                    card.picture = draw::picture_of(painter, &scene, side);
+                    card.kind = Some(Ok("Just a drawing"));
                 }
                 // The last good picture stays.
-                Err(n) => card.counts = Some(Err(n)),
+                Err(n) => card.kind = Some(Err(n)),
             }
         }
     }
@@ -519,7 +561,11 @@ impl Start {
         ui.painter().rect_filled(side, 0.0, PANEL);
         ui.painter().rect_filled(main, 0.0, WELL);
         let asked = self.side(ui, side, chat);
-        self.page(ui, main, painter, chat, home, calm).or(asked)
+        let pressed = self.page(ui, main, painter, chat, home, calm).or(asked);
+        // The key works while nothing has the keyboard that takes letters.
+        let free = ui.is_enabled() && !chat.menu && !ui.ctx().text_edit_focused();
+        let n = free && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::N));
+        pressed.or(n.then_some(Pressed::Draw))
     }
 
     /// The folders that were used before, and at the lower end the agent and the settings.
@@ -604,7 +650,7 @@ impl Start {
         pressed
     }
 
-    /// The field for a new character, and below it the characters that are there.
+    /// The empty canvas, the field for a new one, the finished components, and what is in the folder.
     fn page(
         &mut self,
         ui: &mut Ui,
@@ -615,18 +661,35 @@ impl Start {
         calm: bool,
     ) -> Option<Pressed> {
         let mut pressed = None;
+        self.shelf.get_or_insert_with(|| Shelf::new(ui.ctx()));
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("characters"));
         inside.shrink_clip_rect(r);
         let rim = if r.width() > 900.0 { 40.0 } else { 24.0 };
         let wide = r.width() - 2.0 * rim;
         // As many columns as there is room for, never larger than a card may be.
-        let columns = ((wide + BETWEEN[0]) / (CARD + BETWEEN[0])).ceil().max(1.0);
-        let size = ((wide + BETWEEN[0]) / columns - BETWEEN[0]).min(CARD);
+        let [across, down] = BETWEEN;
+        let columns = ((wide + across) / (CARD[0] + across)).ceil().max(1.0);
+        let size = ((wide + across) / columns - across).min(CARD[0]);
+        let size = vec2(size, (size * CARD[1] / CARD[0]).round());
         let columns = columns as usize;
+        // A press beside the open field closes it, if nothing would be lost.
+        let holds = !self.words.trim().is_empty() || !self.name.is_empty();
+        let holds = holds || chips(chat) > 0.0 || self.kind != For::Game || self.trouble.is_some();
+        self.open = (self.open || holds || self.wants_words) && chat.agent().is_some();
         let area = ScrollArea::vertical().auto_shrink(false);
         area.show(&mut inside, |ui| {
-            let high = self.high(ui, wide, chat);
-            let rows = self.cards.len().div_ceil(columns).max(1) as f32;
+            let canvas = (CANVAS * r.height()).clamp(CANVAS_HIGH[0], CANVAS_HIGH[1]);
+            let drawing = (DRAWING * wide).round().max(DRAWING_WIDE);
+            let beside = wide - GAP - drawing;
+            // Where the open field has no room beside it, the way to a drawing moves below.
+            let below = self.open && beside < FIELD;
+            let canvas = if below { canvas.min(LOW) } else { canvas };
+            let field = if below { wide } else { beside };
+            let high = if self.open {
+                self.high(ui, field, chat)
+            } else {
+                SLIM
+            };
             let stand = chat.stand(None, ui.ctx());
             let card = match &stand {
                 Some(Stand::Card(card)) => Some((card, wide.min(CARD_WIDE))),
@@ -634,24 +697,72 @@ impl Start {
             };
             let card = card.map(|(card, wide)| (card, vec2(wide, service::high(ui, card, wide))));
             let extra = card.as_ref().map_or(0.0, |(_, size)| size.y + 12.0);
-            let top = rim + high + 40.0 + extra;
-            let shelf = top;
-            let top = shelf + Shelf::high(wide) + 36.0;
-            let all = top + 44.0 + (size + WORDS + BETWEEN[1]) * rows;
+            let extra = extra + if below { 28.0 + SLIM } else { 0.0 };
+            let shelf_high = self.shelf.as_ref().map_or(0.0, |s| s.high(wide));
+            let shelf = rim + canvas + GAP + high + extra + 32.0;
+            let top = shelf + shelf_high + 28.0;
+            let rows = self.cards.len().div_ceil(columns).max(1) as f32;
+            let all = top + HEAD + (size.y + WORDS + down) * rows + 12.0;
+            let all = if self.folder.is_none() {
+                top + 250.0
+            } else {
+                all
+            };
             let (whole, _) = ui.allocate_exact_size(vec2(r.width(), all), Sense::hover());
-            let field = Rect::from_min_size(whole.min + vec2(rim, rim), vec2(wide, high));
-            pressed = self.make(ui, field, chat, stand.as_ref());
+            let corner = whole.min + vec2(rim, rim);
+            if blank(ui, Rect::from_min_size(corner, vec2(wide, canvas))) {
+                pressed = Some(Pressed::Draw);
+            }
+            let row = corner + vec2(0.0, canvas + GAP);
+            let field = Rect::from_min_size(row, vec2(field, high));
+            pressed = pressed
+                .take()
+                .or(self.make(ui, field, chat, stand.as_ref()));
+            let away = ui.input(|i| {
+                let at = i.pointer.interact_pos();
+                i.pointer.any_click() && at.is_some_and(|at| !field.contains(at))
+            });
+            if away && !holds && !chat.menu {
+                self.open = false;
+            }
+            if ui.input(|i| i.pointer.any_pressed()) {
+                self.refused = None;
+            }
+            if let Some(refused) = self.refused.as_ref().filter(|_| self.trouble.is_none()) {
+                let at = field.left_bottom() + vec2(4.0, 16.0);
+                let place = look::text(
+                    ui.painter(),
+                    at,
+                    Align2::LEFT_CENTER,
+                    refused,
+                    TEXT,
+                    SIZE,
+                    HIT,
+                );
+                let read = ui.interact(place, ui.scope_id().with("refused"), Sense::hover());
+                let role = egui::Role::Label;
+                read.widget_info(|| egui::WidgetInfo::labeled(role, true, refused));
+            }
+            let at = match below {
+                true => field.left_bottom() + vec2(0.0, 28.0),
+                false => field.right_top() + vec2(GAP, 0.0),
+            };
+            let size_of_it = vec2(if below { wide } else { drawing }, SLIM);
+            if open_drawing(ui, Rect::from_min_size(at, size_of_it)) {
+                pressed = Some(Pressed::File);
+            }
             if let Some((card, size)) = card {
-                let place = Rect::from_min_size(field.left_bottom() + vec2(0.0, 12.0), size);
+                let y = if below { at.y + SLIM } else { field.bottom() };
+                let place = Rect::from_min_size(pos2(field.left(), y + 12.0), size);
                 if let Some(act) = service::show(ui, place, card) {
                     chat.act(act, ui.ctx());
                 }
             }
             let place = whole.min + vec2(rim, shelf);
-            let place = Rect::from_min_size(place, vec2(wide, Shelf::high(wide)));
+            let place = Rect::from_min_size(place, vec2(wide, shelf_high));
             let home = self.place().unwrap_or(home).to_path_buf();
-            let shelf = self.shelf.get_or_insert_with(|| Shelf::new(ui.ctx()));
-            let taken = shelf.ui(ui, place, painter, &home, calm);
+            let shelf = self.shelf.as_mut();
+            let taken = shelf.and_then(|s| s.ui(ui, place, painter, &home, calm));
             match taken {
                 Some(Taken::One(one)) => pressed = Some(Pressed::Take(one)),
                 Some(Taken::Own) => {
@@ -678,9 +789,6 @@ impl Start {
 
     /// How high the field for a new character is: it grows with what is written, and with what goes along.
     fn high(&self, ui: &Ui, wide: f32, chat: &Chat) -> f32 {
-        if chat.agent().is_none() {
-            return 104.0;
-        }
         let font = look::font(TEXT, SAID);
         let line = ui.fonts_mut(|f| f.row_height(&font));
         let text = ui
@@ -703,6 +811,9 @@ impl Start {
         if chat.agent().is_none() {
             p.rect_stroke(r, 12.0, Stroke::new(1.0, EDGE), StrokeKind::Inside);
             return no_agent(ui, r, chat);
+        }
+        if !self.open {
+            return self.slim(ui, r, chat);
         }
         let inner = Rect::from_min_max(r.min + vec2(PAD, PAD), r.max - vec2(12.0, 12.0));
         let bar = inner
@@ -733,21 +844,58 @@ impl Start {
         self.make_it(ui, bar, chat, stand)
     }
 
+    /// The field as one line, until somebody goes into it.
+    fn slim(&mut self, ui: &mut Ui, r: Rect, chat: &mut Chat) -> Option<Pressed> {
+        let p = ui.painter().clone();
+        p.rect_stroke(r, 12.0, Stroke::new(1.0, EDGE), StrokeKind::Inside);
+        let y = r.center().y;
+        icon(&p, pos2(r.left() + 26.0, y), "sparkles", 16.0, SOFT);
+        let wide = look::button_width(&p, "Make it", false).max(116.0);
+        let size = vec2(wide, look::BUTTON);
+        let button = Rect::from_center_size(pos2(r.right() - 14.0 - wide / 2.0, y), size);
+        let square = |x: f32| Rect::from_center_size(pos2(x, y), vec2(28.0, 28.0));
+        let film = square(button.left() - 24.0);
+        let picture = square(film.center().x - 30.0);
+        let words = Rect::from_x_y_ranges(
+            r.left() + 46.0..=picture.left() - 8.0,
+            y - SAID * 0.75..=y + SAID * 0.75,
+        );
+        // All of it can be pressed, and not only the height of the letters.
+        let around = words.with_min_y(r.top()).with_max_y(r.bottom());
+        let around = ui.interact(around, ui.scope_id().with("around"), Sense::click());
+        let around = around.on_hover_cursor(egui::CursorIcon::Text);
+        self.open = self.words_for_it(ui, words) || around.clicked();
+        self.wants_words |= around.clicked();
+        if look::tool(ui, picture, "image", "Add a picture", "", None).clicked() {
+            chat.ask_for_pictures(ui.ctx());
+        }
+        if look::tool(ui, film, "film", "Add a film", "", None).clicked() {
+            chat.ask_for_a_film(ui.ctx());
+        }
+        if look::button(ui, button, None, "Make it", Weight::Ghost).clicked() {
+            self.trouble = Some(NOBODY.into());
+            self.wants_words = true;
+        }
+        None
+    }
+
     /// Whether somebody types in it.
     fn words_for_it(&mut self, ui: &mut Ui, r: Rect) -> bool {
         let name = "What should it be?";
-        let font = look::font(TEXT, SAID);
+        let font = look::font(TEXT, if self.open { SAID } else { 14.0 });
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("words"));
         inside.shrink_clip_rect(r);
         let edit = ScrollArea::vertical()
             .auto_shrink(false)
             .show(&mut inside, |ui| {
                 let edit = egui::TextEdit::multiline(&mut self.words)
+                    // The same one as a line and as a field, so that the keyboard stays in it.
+                    .id(egui::Id::unique("words for a new one"))
                     .font(font.clone())
                     .text_color(BRIGHT)
                     .frame(egui::Frame::NONE)
                     .desired_width(r.width())
-                    .desired_rows(2);
+                    .desired_rows(if self.open { 2 } else { 1 });
                 ui.add(edit)
             });
         if std::mem::take(&mut self.wants_words) {
@@ -758,6 +906,7 @@ impl Start {
             .widget_info(|| egui::WidgetInfo::labeled(role, true, name));
         if self.words.is_empty() {
             let hint = match self.kind {
+                _ if !self.open => "Or say what to make",
                 For::Mascot => {
                     "Describe a mascot: a cheerful teapot for our tea shop that waves, pours a cup and takes a bow"
                 }
@@ -889,12 +1038,12 @@ impl Start {
             .expect("there is always another number")
     }
 
-    /// The characters.
+    /// What is in the folder.
     fn grid(
         &mut self,
         ui: &mut Ui,
         whole: Rect,
-        size: f32,
+        size: Vec2,
         columns: usize,
         painter: &Painter,
         calm: bool,
@@ -906,23 +1055,19 @@ impl Start {
         let mut pressed = None;
         let at = whole.min + vec2(0.0, 12.0);
         let title = short(folder);
-        let end = look::text(&p, at, Align2::LEFT_CENTER, &title, BOLD, TITLE, BRIGHT);
-        if !self.cards.is_empty() {
-            let at = pos2(end.right() + 10.0, at.y + 1.0);
-            let count = self.cards.len().to_string();
-            look::text(&p, at, Align2::LEFT_CENTER, &count, TEXT, SIZE, MUTED);
-        } else if self.looked.is_some() {
-            let at = whole.min + vec2(0.0, 40.0);
+        look::text(&p, at, Align2::LEFT_CENTER, &title, BOLD, TITLE, BRIGHT);
+        if self.cards.is_empty() && self.looked.is_some() {
+            let at = whole.min + vec2(0.0, HEAD);
             let says = "Nothing is in this folder yet. What you make appears here by itself.";
             look::text(&p, at, Align2::LEFT_TOP, says, TEXT, SIZE, SOFT);
         }
         let Start { cards, live, .. } = self;
         let mut under = false;
         for (n, card) in cards.iter_mut().enumerate() {
-            let step = vec2(size + BETWEEN[0], size + WORDS + BETWEEN[1]);
+            let step = size + vec2(BETWEEN[0], WORDS + BETWEEN[1]);
             let step = vec2((n % columns) as f32, (n / columns) as f32) * step;
             let place =
-                Rect::from_min_size(whole.min + vec2(0.0, 44.0) + step, vec2(size, size + WORDS));
+                Rect::from_min_size(whole.min + vec2(0.0, HEAD) + step, size + vec2(0.0, WORDS));
             let response = look::press(ui, place, &format!("Open {}", card.name), None);
             if !ui.is_rect_visible(place) {
                 continue;
@@ -931,9 +1076,10 @@ impl Start {
             under |= moves;
             let now = card.character.as_ref().filter(|_| moves);
             let now = now.map(|(c, atlas)| card.moving(ui, live, painter, c, atlas));
-            card.ui(ui, place, &response, now);
-            card.alive(ui, place, &response, painter, calm);
-            if response.clicked() {
+            let stage = Rect::from_min_size(place.min, size);
+            card.ui(ui, place, stage, &response, now);
+            card.alive(ui, stage, &response, painter, calm);
+            if response.on_hover_text(card.more()).clicked() {
                 pressed = Some(Pressed::Character(card.path.clone()));
             }
         }
@@ -942,6 +1088,78 @@ impl Start {
         }
         pressed
     }
+}
+
+/// The way to an empty canvas, with somebody who is just being drawn. Whether it was pressed.
+fn blank(ui: &Ui, r: Rect) -> bool {
+    let p = ui.painter().clone();
+    p.rect_filled(r, 14.0, PANEL);
+    let ground = r.shrink(1.0);
+    crate::stage::dots(ui, &p, ground);
+    // The points come out of the dark behind the words.
+    let words = ground.with_max_x(r.left() + 0.58 * r.width());
+    let mut shade = egui::Mesh::default();
+    for (part, color) in [(0.0, PANEL), (0.55, PANEL), (1.0, Color32::TRANSPARENT)] {
+        let x = words.left() + part * words.width();
+        shade.colored_vertex(pos2(x, words.top()), color);
+        shade.colored_vertex(pos2(x, words.bottom()), color);
+    }
+    for n in [0, 2] {
+        shade.add_triangle(n, n + 1, n + 2);
+        shade.add_triangle(n + 1, n + 2, n + 3);
+    }
+    p.add(egui::Shape::mesh(shade));
+    p.rect_stroke(r, 14.0, Stroke::new(1.0, EDGE), StrokeKind::Inside);
+    let picture = Rect::from_center_size(
+        pos2(r.left() + 0.66 * r.width(), r.center().y - 1.0),
+        vec2(0.5 * r.width(), r.height() - 30.0),
+    );
+    art::paint(&p, picture);
+    let left = r.left() + 40.0;
+    // A little above the middle where there is room for that.
+    let room = ((r.height() - LOW) / (CANVAS_HIGH[1] - LOW)).max(0.0);
+    let y = r.center().y - 49.0 - 22.0 * room;
+    let title = "Blank canvas";
+    look::text(
+        &p,
+        pos2(left, y),
+        Align2::LEFT_CENTER,
+        title,
+        BOLD,
+        28.0,
+        BRIGHT,
+    );
+    let says = "Draw first. Decide later what it is.";
+    let at = pos2(left, y + 37.0);
+    look::text(&p, at, Align2::LEFT_CENTER, says, TEXT, 13.5, SOFT);
+    let name = "Start drawing";
+    let size = look::large(&p, name, false).max(vec2(146.0, 0.0));
+    let button = Rect::from_min_size(pos2(left, y + 75.0), size);
+    let response = look::button(ui, button, None, name, Weight::Solid);
+    look::keycap(&p, button.right_center() + vec2(13.0, 0.0), "N");
+    response.clicked()
+}
+
+/// The way to a drawing from another program. Whether it was pressed.
+fn open_drawing(ui: &Ui, r: Rect) -> bool {
+    let response = look::press(ui, r, "Open a drawing", None);
+    let p = ui.painter();
+    p.rect_filled(r, 12.0, RAISED);
+    let light = response.hovered();
+    let edge = if light { look::white(0.3) } else { EDGE };
+    p.rect_stroke(r, 12.0, Stroke::new(1.0, edge), StrokeKind::Inside);
+    let y = r.center().y;
+    let color = if light { BRIGHT } else { SOFT };
+    icon(p, pos2(r.left() + 26.0, y), "folder-open", 16.0, color);
+    let at = pos2(r.left() + 46.0, y);
+    let name = "Open a drawing";
+    let end = look::text(p, at, Align2::LEFT_CENTER, name, TEXT, 14.0, BRIGHT).right();
+    if r.right() - end > 100.0 {
+        let at = pos2(r.right() - 20.0, y);
+        look::text(p, at, Align2::RIGHT_CENTER, "SVG, PNG", TEXT, SIZE, MUTED);
+    }
+    look::focus(p, &response, r, 12.0);
+    response.clicked()
 }
 
 /// How much room the pictures and the film take that go along.
@@ -956,33 +1174,50 @@ fn chips(chat: &Chat) -> f32 {
 /// What stands in the place of the field while there is nobody who could draw.
 fn no_agent(ui: &Ui, r: Rect, chat: &mut Chat) -> Option<Pressed> {
     let p = ui.painter();
-    let (title, says, name) = match chat.found.agents.len() {
+    let (says, name) = match chat.found.agents.len() {
         0 => (
-            "Make it from words",
-            "Connect an AI agent of your own, and it draws what you describe. Everything else here works without one.",
+            "An AI agent of your own draws what you describe. Everything else here works without one.",
             "Connect an agent",
         ),
         _ => (
-            "Which agent should draw?",
-            "There is more than one on this computer. Your words go to the maker of the one you choose.",
+            "There is more than one agent on this computer. Your words go to the maker of the one you choose.",
             "Choose an agent",
         ),
     };
-    let size = look::large(p, name, true);
-    // The person's own agent comes first, and stands out.
+    let size = vec2(look::button_width(p, name, false), look::BUTTON);
+    // The person's own agent comes first.
     let ours = "Use Bonekit AI";
-    let other = look::large(p, ours, false);
+    let other = vec2(look::button_width(p, ours, false), look::BUTTON);
     let more = chat.service_shown() && chat.found.agents.is_empty();
     let more = if more { other.x + 8.0 } else { 0.0 };
-    let at = r.right_center() - vec2(size.x + 24.0 + more, size.y / 2.0);
+    let at = r.right_center() - vec2(size.x + 14.0 + more, size.y / 2.0);
     let button = Rect::from_min_size(at, size);
-    let font = look::font(TEXT, SIZE);
-    let words = p.layout(says.into(), font, SOFT, button.left() - r.left() - 48.0);
-    let y = r.center().y - (28.0 + words.size().y) / 2.0;
-    let at = pos2(r.left() + 24.0, y + 9.0);
-    look::text(p, at, Align2::LEFT_CENTER, title, MEDIUM, SAID, BRIGHT);
-    p.galley(pos2(at.x, y + 28.0), words, SOFT);
-    let response = look::button(ui, button, Some("arrow-right"), name, Weight::Solid);
+    icon(
+        p,
+        pos2(r.left() + 26.0, r.center().y),
+        "sparkles",
+        16.0,
+        SOFT,
+    );
+    let at = pos2(r.left() + 46.0, r.center().y);
+    let room = button.left() - 12.0 - at.x;
+    let line = |text: &str, size: f32, color: Color32| {
+        let mut job = LayoutJob::simple_singleline(text.into(), look::font(TEXT, size), color);
+        job.wrap = TextWrapping::truncate_at_width(room);
+        p.layout_job(job)
+    };
+    let title = line("Or say what to make", 14.0, SOFT);
+    let words = line(says, SMALL, MUTED);
+    let id = ui.scope_id().with("nobody draws");
+    let place = Rect::from_min_size(pos2(at.x, r.top()), vec2(room, r.height()));
+    let read = ui.interact(place, id, Sense::hover());
+    read.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, says));
+    if words.elided {
+        read.on_hover_text(says);
+    }
+    p.galley(pos2(at.x, at.y - 1.0 - title.size().y), title, SOFT);
+    p.galley(pos2(at.x, at.y + 3.0), words, MUTED);
+    let response = look::button(ui, button, None, name, Weight::Ghost);
     if more > 0.0 {
         let place = Rect::from_min_size(button.right_top() + vec2(8.0, 0.0), other);
         if look::button(ui, place, None, ours, Weight::Ghost).clicked() {
@@ -1007,7 +1242,7 @@ impl Card {
             .is_none_or(|l| l.path != self.path || l.stamp != self.stamp)
         {
             let idle = c.clip("idle").unwrap_or(0);
-            let size = [(CARD * ui.pixels_per_point()).round() as u32; 2];
+            let size = CARD.map(|n| (n * ui.pixels_per_point()).round() as u32);
             let mut play = Playback::default();
             play.choose(c.clip("walk").or(c.clip("wave")).unwrap_or(idle));
             *live = Some(Live {
@@ -1034,7 +1269,7 @@ impl Card {
     fn alive(
         &mut self,
         ui: &Ui,
-        r: Rect,
+        stage: Rect,
         response: &egui::Response,
         painter: &Painter,
         calm: bool,
@@ -1042,8 +1277,7 @@ impl Card {
         let Some(thing) = &mut self.thing else {
             return;
         };
-        let stage = r.with_max_y(r.top() + r.width());
-        let place = thing.fit(stage.shrink(0.24 * r.width()));
+        let place = thing.fit(stage.shrink2(vec2(24.0, 0.26 * stage.height())));
         thing.touch(response);
         if response.hovered() && !calm {
             let dt = f64::from(ui.input(|i| i.stable_dt).min(0.1));
@@ -1055,66 +1289,53 @@ impl Card {
         thing.paint(painter, &inside, place);
     }
 
+    /// What is said beside the pointer: who it is, its size, and when it was changed.
+    fn more(&self) -> String {
+        let counts = self.character.as_ref().map(|(c, _)| c);
+        let counts = counts.or(self.thing.as_ref().map(|t| &*t.c));
+        let counts = counts.map(|c| format!("{} bones, {} moves", c.parents.len(), c.clips.len()));
+        let about = Some(self.about.clone()).filter(|a| !a.is_empty());
+        let changed = self.stamp.map(|(at, _)| format!("Changed {}", ago(at)));
+        let all: Vec<String> = [about, counts, changed].into_iter().flatten().collect();
+        all.join("\n")
+    }
+
     /// `now` is its picture while it moves.
-    fn ui(&self, ui: &Ui, r: Rect, response: &egui::Response, now: Option<TextureId>) {
-        const ROUND: u8 = 12;
+    fn ui(&self, ui: &Ui, r: Rect, stage: Rect, response: &egui::Response, now: Option<TextureId>) {
+        const ROUND: f32 = 10.0;
         let p = ui.painter();
-        let stage = r.with_max_y(r.top() + r.width());
-        p.rect_filled(stage, f32::from(ROUND), self.wall);
+        p.rect_filled(stage, ROUND, RAISED);
         let picture = now.or(self.picture.as_ref().map(|c| c.id));
         if let Some(picture) = picture {
-            // The ground lies equally high on every stage, so that those of a row are one.
-            let ground = stage.with_min_y(stage.top() + (stage.height() * 0.8).round());
-            let round = CornerRadius {
-                nw: 0,
-                ne: 0,
-                sw: ROUND,
-                se: ROUND,
-            };
-            p.rect_filled(ground, round, Color32::from_black_alpha(52));
             p.image(picture, stage, look::whole(), Color32::WHITE);
         }
-        if response.hovered() {
-            let edge = Stroke::new(1.0, look::white(0.3));
-            p.rect_stroke(stage, f32::from(ROUND), edge, StrokeKind::Inside);
-        }
-        let y = stage.bottom() + 18.0;
-        let mut right = r.right();
-        if let Some((changed, _)) = self.stamp {
-            let (at, says) = (pos2(right, y), ago(changed));
-            right = look::text(p, at, Align2::RIGHT_CENTER, &says, TEXT, SMALL, MUTED).left();
-        }
-        let line = |text: &str, weight, size, color, wide: f32| {
-            let mut job =
-                LayoutJob::simple_singleline(text.into(), look::font(weight, size), color);
-            job.wrap = TextWrapping::truncate_at_width(wide);
-            p.layout_job(job)
+        let edge = if response.hovered() {
+            look::white(0.3)
+        } else {
+            EDGE
         };
-        let put = |text: std::sync::Arc<egui::Galley>, y: f32| {
-            p.galley(pos2(r.left(), y - text.size().y / 2.0), text, BRIGHT);
-        };
-        put(
-            line(&self.name, BOLD, SIZE, BRIGHT, right - r.left() - 8.0),
-            y,
-        );
-        let (says, color) = match &self.counts {
-            None => ("Is being read".into(), MUTED),
-            Some(Err(n)) => {
-                let words = if *n == 1 { "mistake" } else { "mistakes" };
-                (format!("{n} {words}, open it to see"), HIT)
-            }
-            Some(Ok([bones, moves])) => (format!("{bones} bones, {moves} moves"), MUTED),
-        };
-        let mut y = y + 19.0;
-        if !self.about.is_empty() {
-            put(line(&self.about, TEXT, SIZE, SOFT, r.width()), y);
-            y += 18.0;
-        }
-        put(line(&says, TEXT, SMALL, color, r.width()), y);
-        if picture.is_none() && matches!(self.counts, Some(Err(_))) {
+        p.rect_stroke(stage, ROUND, Stroke::new(1.0, edge), StrokeKind::Inside);
+        if picture.is_none() && matches!(self.kind, Some(Err(_))) {
             icon(p, stage.center(), "triangle-alert", 24.0, HIT);
         }
-        look::focus(p, response, r.expand(4.0), f32::from(ROUND) + 4.0);
+        let y = stage.bottom() + 18.0;
+        let (says, color) = match &self.kind {
+            None => (String::new(), MUTED),
+            Some(Err(n)) => {
+                let words = if *n == 1 { "mistake" } else { "mistakes" };
+                (format!("{n} {words}"), HIT)
+            }
+            Some(Ok(kind)) => (kind.to_string(), MUTED),
+        };
+        let at = pos2(r.right() - 2.0, y);
+        let kind = look::text(p, at, Align2::RIGHT_CENTER, &says, TEXT, SMALL, color);
+        let font = look::font(MEDIUM, SIZE);
+        let mut job = LayoutJob::simple_singleline(self.name.clone(), font, BRIGHT);
+        job.wrap = TextWrapping::truncate_at_width(kind.left() - r.left() - 10.0);
+        let name = p.layout_job(job);
+        let at = pos2(r.left() + 2.0, y - name.size().y / 2.0);
+        p.galley(at, name, BRIGHT);
+        look::focus(p, response, r.expand(4.0), ROUND + 4.0);
     }
 }
 
@@ -1137,9 +1358,10 @@ fn welcome(ui: &Ui, whole: Rect) -> Option<Pressed> {
     ));
     let middle = r.center();
     let at = middle - vec2(0.0, 46.0);
-    let title = "Drop a character or a UI component here";
+    let title = "Drop a drawing or a character here";
     look::text(p, at, Align2::CENTER_CENTER, title, BOLD, TITLE, BRIGHT);
-    let what = "A folder with drawing.svg and character.toml, a folder of such folders, or a .bonekit file";
+    let what =
+        "An SVG, a folder with drawing.svg in it, a folder of such folders, or a .bonekit file";
     let text = p.layout(what.into(), look::font(TEXT, SIZE), SOFT, r.width() - 48.0);
     let at = middle - vec2(text.size().x / 2.0, 24.0);
     p.galley(at, text, SOFT);

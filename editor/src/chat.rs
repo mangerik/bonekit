@@ -251,8 +251,6 @@ pub struct Chat {
     pub to_end: bool,
     /// How far that is, as of the last frame.
     pub depth: f32,
-    /// The person has closed the panel.
-    pub closes: bool,
     /// What goes along with the next message.
     pub attached: Vec<Attached>,
     pub film: Option<Film>,
@@ -269,6 +267,8 @@ pub struct Chat {
     talk: Option<Talk>,
     /// Waits until the person has read where it goes.
     pub unread: Option<Message>,
+    /// Waits until the drawing that it is about has a name.
+    pub unnamed: Option<Message>,
     /// The list at the name of the agent is open.
     pub menu: bool,
     /// Where the name of the agent stands, for that list.
@@ -316,7 +316,6 @@ impl Default for Chat {
             begun: false,
             to_end: false,
             depth: 0.0,
-            closes: false,
             attached: vec![],
             film: None,
             films: folder_for_films(),
@@ -328,6 +327,7 @@ impl Default for Chat {
             items: vec![],
             talk: None,
             unread: None,
+            unnamed: None,
             menu: false,
             button: egui::Rect::NOTHING,
             past: None,
@@ -753,7 +753,7 @@ impl Chat {
     }
 
     /// Back into the field, because it did not go out.
-    fn give_back(&mut self, message: Message) {
+    pub fn give_back(&mut self, message: Message) {
         self.draft = message.text;
         self.attached = message.pictures.into_iter().map(Attached::again).collect();
     }
@@ -846,6 +846,11 @@ impl Chat {
             self.unread = Some(message);
             return;
         }
+        // An agent works in the folder of the person, and this one has none yet.
+        if document.is_draft() {
+            self.unnamed = Some(message);
+            return;
+        }
         let service = agent.id == SERVICE;
         let cap = match service {
             true => self.cap(document, message.pictures.len(), ctx),
@@ -868,7 +873,7 @@ impl Chat {
         }
         if document.unsaved() {
             return self.fault(
-                "The character could not be saved, and the agent would read the old file.",
+                "It could not be saved, and the agent would read the old file.",
                 None,
             );
         }
@@ -882,7 +887,7 @@ impl Chat {
             return self.fault(blind(&agent.name), None);
         }
         let Some(files) = read_files(&document.path) else {
-            return self.fault("The files of the character cannot be read.", None);
+            return self.fault("The files in this folder cannot be read.", None);
         };
         self.draft.clear();
         self.attached.clear();
@@ -1765,10 +1770,14 @@ fn way_out_of_plans(options: &Value) -> Option<[String; 2]> {
     Some([modes["id"].as_str()?.into(), mode.next()?.into()])
 }
 
-/// character.toml and drawing.svg as they are on the disk.
+/// character.toml and drawing.svg as they are on the disk. Just a drawing has nothing for the first one.
 fn read_files(folder: &Path) -> Option<[String; 2]> {
-    let read = |name| std::fs::read_to_string(folder.join(name)).ok();
-    Some([read("character.toml")?, read("drawing.svg")?])
+    let data = match std::fs::read_to_string(folder.join("character.toml")) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        data => data.ok()?,
+    };
+    let drawing = std::fs::read_to_string(folder.join("drawing.svg"));
+    Some([data, drawing.ok()?])
 }
 
 fn count(n: usize, one: &str) -> String {
