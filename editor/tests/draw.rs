@@ -604,7 +604,7 @@ fn says_what_cannot_hold_before_it_breaks() {
     assert_eq!(text(&window), before, "it is a part that moves");
     let says = window
         .harness
-        .query_by_label_contains("could not move any more");
+        .query_by_label_contains("this layer has to stay and keep its name");
     assert!(says.is_some());
     window.picture("draw-refused");
     // Something new lies in the part that is in hand, so that it moves with it.
@@ -721,6 +721,11 @@ fn what_is_not_seen_while_it_stands_stays_aside_until_it_is_taken() {
     let all = chosen(&window);
     assert!(all.contains(&"head".into()) && !all.contains(&"slash1".into()));
     assert!(!all.contains(&"lid".into()) && !all.contains(&"mouth_ouch".into()));
+    assert!(
+        window.harness.query_by_label("lid").is_none(),
+        "in the group at the end"
+    );
+    window.press("Open Not shown now");
     window.press("lid");
     assert_eq!(chosen(&window), ["lid"]);
     window.run(3);
@@ -729,6 +734,112 @@ fn what_is_not_seen_while_it_stands_stays_aside_until_it_is_taken() {
     let lid = at(&window, "lid");
     click(&mut window, lid);
     assert_eq!(chosen(&window), ["lid"]);
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+/// The px of the window for one unit in the drawing of a character, from two things in it that lie over each other.
+fn scale_of(window: &Window, low: &str, high: &str) -> f32 {
+    let scene = bonekit_core::Scene::read(&text(window), None).unwrap();
+    let middle = |name: &str| {
+        let e = scene
+            .elements
+            .iter()
+            .find(|e| e.id.as_deref() == Some(name));
+        e.unwrap().bounds.unwrap().center().y as f32
+    };
+    (at(window, low) - at(window, high)).y / (middle(low) - middle(high))
+}
+
+#[test]
+fn what_is_drawn_once_and_used_twice_is_seen_twice() {
+    let folder = copy_of("kirana", "draw-twice");
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Draw");
+    window.settle();
+    let before = text(&window);
+    let unit = scale_of(&window, "leg", "head");
+    // The shoe of the far leg, which looks out beside the near one.
+    let scene = bonekit_core::Scene::read(&before, None).unwrap();
+    let leg = scene
+        .elements
+        .iter()
+        .find(|e| e.id.as_deref() == Some("leg"));
+    let size = leg.unwrap().bounds.unwrap().size() / 2.0;
+    let toe = vec2(
+        size.width as f32 + 38.0 - 14.0,
+        size.height as f32 - 6.0 - 20.0,
+    );
+    let far = at(&window, "leg") + toe * unit;
+    click(&mut window, far);
+    assert_eq!(chosen(&window), ["leg"], "the one that is drawn");
+    let said = |window: &Window| {
+        let says = window
+            .harness
+            .query_by_label_contains("Drawn once, used twice");
+        says.is_some()
+    };
+    assert!(said(&window));
+    window.picture("draw-twice");
+    pull(&mut window, far, vec2(60.0, 0.0), Modifiers::NONE);
+    assert_eq!(text(&window), before, "it is not in the hand");
+    let near = at(&window, "leg") + vec2(0.0, 40.0) * unit;
+    pull(&mut window, near, vec2(20.0, 0.0) * unit, Modifiers::NONE);
+    let new = new_lines(&before, &text(&window));
+    assert!(
+        new.len() == 1 && new[0].contains("translate(20 0)"),
+        "{new:?}"
+    );
+    window.picture("draw-twice-moved");
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+/// Raka has a bell that is drawn beside him and hangs in his hand.
+#[test]
+fn what_is_drawn_beside_a_character_is_moved_where_it_stands() {
+    let folder = copy_of("raka", "draw-stands");
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Draw");
+    window.settle();
+    let before = text(&window);
+    window.press("bell");
+    let from = at(&window, "bell");
+    let unit = scale_of(&window, "leg", "head");
+    let hand = from + vec2(0.0, 12.0) * unit;
+    pull(&mut window, hand, vec2(10.0, 0.0) * unit, Modifiers::NONE);
+    assert!((at(&window, "bell") - from).x / unit > 9.0);
+    let new = new_lines(&before, &text(&window));
+    assert!(
+        new.len() == 1 && new[0].contains("translate(10 0)"),
+        "{new:?}"
+    );
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn the_layers_begin_with_what_stands_on_the_canvas() {
+    let folder = copy_of("kirana", "draw-layers");
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Draw");
+    window.settle();
+    let there =
+        |window: &Window, name: &str| window.harness.query_by_label(name).map(|n| n.rect().top());
+    let brow = there(&window, "brow_far").unwrap();
+    let end = there(&window, "Open Not shown now").unwrap();
+    // As they are stacked, and not as the file lists them.
+    assert!(brow < there(&window, "head").unwrap());
+    assert!(there(&window, "head") < there(&window, "torso"));
+    assert!(there(&window, "daze1").is_none() && there(&window, "torso").unwrap() < end);
+    let before = text(&window);
+    window.press("torso");
+    window.command(Modifiers::COMMAND, Key::CloseBracket);
+    assert_eq!(text(&window), before);
+    let says = window
+        .harness
+        .query_by_label_contains("Ask for it in the chat");
+    assert!(says.is_some());
+    window.press("Open Not shown now");
+    assert!(there(&window, "daze1").is_some());
+    window.picture("draw-layers-end");
     std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
 }
 
@@ -770,6 +881,32 @@ fn how_long_a_frame_of_a_pull_takes() {
             each[100],
             each[197],
         );
+        std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    }
+}
+
+/// Every character in Draw and in Watch, for the eye of a person: nothing may be missing or lie at another place.
+#[test]
+#[ignore = "only makes pictures"]
+fn a_character_looks_the_same_in_draw_and_in_watch() {
+    for id in [
+        "kirana",
+        "naga",
+        "oren",
+        "gupala",
+        "jalak",
+        "_mascot",
+        "raka",
+        "_template",
+    ] {
+        let folder = copy_of(id, "draw-beside");
+        let mut window = Window::open(Some(folder.clone()));
+        window.press("Watch");
+        window.settle();
+        window.picture(&format!("beside-{id}-watch"));
+        window.press("Draw");
+        window.settle();
+        window.picture(&format!("beside-{id}-draw"));
         std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
     }
 }

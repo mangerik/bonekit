@@ -62,7 +62,7 @@ fn write(text: &str, change: impl FnOnce(&mut Pen) -> Result<(), String>) -> Add
         added: vec![],
     };
     if !stands(text, &pen.nodes) {
-        return Err("The shapes of this drawing are put together by entities".into());
+        return Err("This file puts its shapes together out of pieces of text (entities), so they cannot be changed by hand. Ask in the chat to write them out".into());
     }
     change(&mut pen)?;
     let mut order: Vec<usize> = (0..pen.changes.len()).collect();
@@ -204,7 +204,7 @@ impl<'a> Pen<'a> {
         let place = style.range_value();
         let raw = &self.text[place.clone()];
         if raw != style.value() {
-            return Err("Its style is written in a way that cannot be changed here".into());
+            return Err("Its colours are written in a way that cannot be changed by hand here. Ask for the change in the chat".into());
         }
         let start = |part: &str| part.as_ptr() as usize - raw.as_ptr() as usize;
         let own = DeclarationTokenizer::from(raw).filter(|d| d.name == name);
@@ -262,7 +262,7 @@ impl<'a> Pen<'a> {
         let style = el.attribute("style").unwrap_or("");
         let mut styles = DeclarationTokenizer::from(style);
         if !log.0.is_empty() || styles.any(|d| d.name == "transform") {
-            return Err("Its place is written in a way that Bonekit does not understand".into());
+            return Err("Its place is written in a way that Bonekit does not understand. Ask in the chat to write it in another way".into());
         }
         Ok(to)
     }
@@ -626,7 +626,7 @@ pub fn place(text: &str, moves: &[(usize, Affine)]) -> Result<String, String> {
             let el = pen.node(*one)?;
             let (around, own) = (pen.around(el)?, pen.transform(el)?);
             if around.determinant().abs() < 1e-12 {
-                return Err("It lies in a group that is pressed flat".into());
+                return Err("The group around it is pressed flat, so nothing in it can be moved. Make the group wider or higher first".into());
             }
             pen.put(el, own, around.inverse() * *by * around * own)?;
             pen.take_boxes_along(el, *by);
@@ -642,7 +642,7 @@ pub fn ends(text: &str, one: usize, ends: [Point; 2]) -> Result<String, String> 
         let names = ["x1", "y1", "x2", "y2"];
         let old = pen
             .numbers(el, names)
-            .ok_or("Its ends are written in a way that cannot be changed here")?;
+            .ok_or("Its ends are written in a way that cannot be changed by hand here. Ask for the change in the chat")?;
         let back = pen.inside(el)?.inverse();
         let [a, b] = ends.map(|p| back * p);
         pen.write_numbers(el, &names, &old, &[a.x, a.y, b.x, b.y]);
@@ -883,7 +883,7 @@ pub fn order(text: &str, which: &[usize], into: usize, below: Option<usize>) -> 
         for el in &moved {
             let here = pen.around(*el)?;
             if there.determinant().abs() < 1e-12 {
-                return Err("This group is pressed flat".into());
+                return Err("This group is pressed flat, so nothing can go into it. Make it wider or higher first".into());
             }
             back.push((here.as_coeffs() != there.as_coeffs()).then(|| here * there.inverse()));
             let cut = pen.cut(*el);
@@ -1128,7 +1128,7 @@ pub fn paste(text: &str, into: usize, copied: &str) -> Added {
     }
     if let Some((to, passed)) = wrap {
         if around.0.determinant().abs() < 1e-12 {
-            return Err("This group is pressed flat".into());
+            return Err("This group is pressed flat, so nothing can go into it. Make it wider or higher first".into());
         }
         let mut start = String::from("<g");
         start.extend(said(around.0.inverse() * to).map(|t| format!(" transform=\"{t}\"")));

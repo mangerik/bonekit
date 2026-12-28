@@ -32,10 +32,24 @@ pub enum Act {
     Order(usize, Option<usize>),
 }
 
+/// What lies in front of what, which only a character knows better than the file.
+#[derive(Default)]
+pub struct Order {
+    /// For each element, the larger the more in front.
+    pub rank: Vec<usize>,
+    /// Those whose place is in the group at the end.
+    pub away: Vec<bool>,
+}
+
+/// The name of the group at the end.
+const AWAY: &str = "Not shown now";
+
 #[derive(Default)]
 pub struct Layers {
     /// Groups that are open, by their name or their number.
     open: HashSet<String>,
+    /// The group at the end with what is not seen while the character stands.
+    away: bool,
     /// Which one is typed a name for.
     naming: Option<(usize, String)>,
     /// What was chosen when the list was shown last.
@@ -146,50 +160,69 @@ impl Layers {
         self.painted = true;
     }
 
-    /// Those in view with their depth, the ones in front first.
-    fn rows(&self, scene: &Scene) -> Vec<(usize, usize)> {
-        fn add(
-            layers: &Layers,
-            scene: &Scene,
-            of: usize,
-            deep: usize,
-            out: &mut Vec<(usize, usize)>,
-        ) {
-            for i in scene.kids(of).rev() {
-                out.push((i, deep));
-                if layers.open.contains(&key(scene, i)) {
-                    add(layers, scene, i, deep + 1, out);
+    /// Those in view with their depth, the ones in front first. The number 0 stands for the group at the end.
+    fn rows(&self, scene: &Scene, order: &Order) -> Vec<(usize, usize)> {
+        let mut out = vec![];
+        self.inside(scene, order, 0, 0, &mut out);
+        if order.away.contains(&true) {
+            out.push((0, 0));
+            if self.away {
+                let away = |i: &usize| order.away[*i];
+                for i in (1..scene.elements.len()).filter(away) {
+                    out.push((i, 1));
+                    if self.open.contains(&key(scene, i)) {
+                        self.inside(scene, order, i, 2, &mut out);
+                    }
                 }
             }
         }
-        let mut out = vec![];
-        add(self, scene, 0, 0, &mut out);
         out
     }
 
-    /// `away` says which are not seen while the character stands.
+    fn inside(
+        &self,
+        scene: &Scene,
+        order: &Order,
+        of: usize,
+        deep: usize,
+        out: &mut Vec<(usize, usize)>,
+    ) {
+        let mut kids: Vec<usize> = scene.kids(of).filter(|i| !order.away[*i]).collect();
+        kids.sort_by_key(|i| std::cmp::Reverse((order.rank[*i], *i)));
+        for i in kids {
+            out.push((i, deep));
+            if self.open.contains(&key(scene, i)) {
+                self.inside(scene, order, i, deep + 1, out);
+            }
+        }
+    }
+
+    /// `gone` says which are not seen now.
     pub fn ui(
         &mut self,
         ui: &mut Ui,
         r: Rect,
         scene: &Scene,
         chosen: &[usize],
-        away: &[bool],
+        gone: &[bool],
+        order: &Order,
     ) -> Option<Act> {
         // What was taken on the stage comes into view, once.
         let new = self.seen != chosen;
         if new {
             self.seen = chosen.to_vec();
             for i in chosen {
+                self.away |= order.away[*i];
                 let mut at = scene.elements[*i].up;
                 while at != 0 {
+                    self.away |= order.away[at];
                     self.open.insert(key(scene, at));
                     at = scene.elements[at].up;
                 }
             }
         }
         self.pointed = None;
-        let rows = self.rows(scene);
+        let rows = self.rows(scene, order);
         let mut act = None;
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("layers"));
         inside.shrink_clip_rect(r);
@@ -204,6 +237,11 @@ impl Layers {
             };
             for (n, (i, deep)) in rows.iter().enumerate() {
                 let row = place(n);
+                if *i == 0 {
+                    let count = order.away.iter().filter(|a| **a).count();
+                    self.end(ui, row, count);
+                    continue;
+                }
                 let on = chosen.contains(i);
                 if on && new {
                     look::into_view(ui, row);
@@ -216,7 +254,7 @@ impl Layers {
                     }
                     continue;
                 }
-                if let Some(done) = self.row(ui, row, scene, *i, *deep, on, away[*i]) {
+                if let Some(done) = self.row(ui, row, scene, *i, *deep, on, gone[*i]) {
                     act = Some(done);
                 }
             }
@@ -237,6 +275,35 @@ impl Layers {
             look::into_view(ui, r);
         }
         response
+    }
+
+    /// The row of the group at the end.
+    fn end(&mut self, ui: &Ui, r: Rect, count: usize) {
+        let says = format!("{} {AWAY}", if self.away { "Close" } else { "Open" });
+        let response = look::press(ui, r, &says, Some(self.away));
+        let p = ui.painter();
+        let light = response.hovered();
+        if light {
+            p.rect_filled(r, 6.0, HOVER);
+        }
+        let color = if light { BRIGHT } else { MUTED };
+        let y = r.center().y;
+        let picture = match self.away {
+            true => "chevron-down",
+            false => "chevron-right",
+        };
+        icon(p, pos2(r.left() + 14.0, y), picture, 12.0, color);
+        let font = look::font(TEXT, SIZE);
+        let left = pos2(r.left() + 26.0, y);
+        p.text(left, Align2::LEFT_CENTER, AWAY, font.clone(), color);
+        let right = pos2(r.right() - 10.0, y);
+        p.text(right, Align2::RIGHT_CENTER, count, font, MUTED);
+        look::focus(p, &response, r, 6.0);
+        let about =
+            "Other faces, closed eyes and pictures for effects. Press one to see it on the canvas";
+        if response.on_hover_text(about).clicked() {
+            self.away = !self.away;
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -421,6 +488,9 @@ impl Layers {
         let (i, deep) = rows[n as usize];
         let part = n.fract();
         let row = place(n as usize);
+        if i == 0 {
+            return None;
+        }
         let e = &scene.elements[i];
         let free = |i: usize| !chosen.iter().any(|c| scene.within(i, *c));
         let into = e.is_group() && (0.3..0.7).contains(&part);

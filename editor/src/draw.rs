@@ -19,12 +19,13 @@ use crate::paint::{Atlas, Canvas, Painter, View};
 use crate::stage;
 
 pub mod art;
-mod aside;
 mod design;
 mod layers;
+mod stand;
 
 use design::{Dot, Open, Target};
 use layers::Act;
+use stand::{Stand, Step};
 
 /// An empty canvas.
 pub const BLANK: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\" width=\"512\" height=\"512\">\n</svg>\n";
@@ -38,6 +39,8 @@ const RIM: f32 = 14.0;
 const FIRST: &str = "#635BFF";
 /// How long a few words about something that was not done stay, in seconds.
 const SAYS: f64 = 7.0;
+/// What is said when the second use of a drawing is pressed.
+const TWICE: &str = "Drawn once, used twice. This is the one that both are made of";
 /// Units that a second copy lies beside the first.
 const BESIDE: f64 = 10.0;
 
@@ -145,6 +148,8 @@ impl Hold {
 /// What the hand does just now.
 enum Drag {
     View,
+    /// Something that cannot be pulled.
+    Nothing,
     Move {
         from: Point,
     },
@@ -173,29 +178,89 @@ enum Drag {
     },
 }
 
+/// How much of the ground is in the colours of what is only a second use of a drawing.
+const QUIET: f64 = 0.22;
+/// The same inside an eye, which would look blind with more of it.
+const QUIET_EYE: f64 = 0.07;
+
 /// The drawing as triangles, ready for the graphics card.
 struct Picture {
     atlas: Atlas,
     vertices: Vec<Vertex>,
     /// The points and the corners of each element.
     of: Vec<[Range<usize>; 2]>,
+    /// Where in the corners of each the dark line ends that lies behind it.
+    inner: Vec<usize>,
     indices: Vec<u32>,
+    /// From back to front.
+    steps: Vec<Step>,
+    /// How far down in the atlas the colours of each step are.
+    lower: Vec<f32>,
 }
 
 impl Picture {
-    fn new(painter: &Painter, scene: &Scene) -> Picture {
+    fn new(painter: &Painter, scene: &Scene, steps: Vec<Step>) -> Picture {
         let (wide, high, colours) = &scene.atlas;
-        let size = [*wide as f32, *high as f32];
+        // Each other tint has a copy of all colours below the first one.
+        let mut tints = vec![([1.0; 4], 0.0)];
+        let mut lower = vec![];
+        for step in &steps {
+            let quiet = match (&step.again, step.layer) {
+                (None, _) => 0.0,
+                (_, Layer::Body) => QUIET,
+                _ => QUIET_EYE,
+            };
+            let tint = (step.tint, quiet);
+            let at = tints.iter().position(|t| *t == tint).unwrap_or_else(|| {
+                tints.push(tint);
+                tints.len() - 1
+            });
+            lower.push(at as f32);
+        }
+        // More than a graphics card may hold has the first colours, which is better than none.
+        let most = (8192 / (*high).max(1)).max(1);
+        tints.truncate(most);
+        for at in &mut lower {
+            *at = if *at < tints.len() as f32 {
+                *at / tints.len() as f32
+            } else {
+                0.0
+            };
+        }
+        let mut all = Vec::with_capacity(colours.len() * tints.len());
+        for (tint, quiet) in &tints {
+            if (*tint, *quiet) == ([1.0; 4], 0.0) {
+                all.extend_from_slice(colours);
+                continue;
+            }
+            for pixel in colours.as_chunks::<4>().0 {
+                for (k, n) in pixel.iter().enumerate() {
+                    let mut n = f64::from(*n) * tint[k];
+                    if k < 3 {
+                        n += (90.0 - n) * quiet;
+                    }
+                    all.push(n.round().clamp(0.0, 255.0) as u8);
+                }
+            }
+        }
+        let high = *high * tints.len();
+        let size = [*wide as f32, high as f32];
         let mut out = Picture {
-            atlas: painter.colours([*wide as u32, *high as u32], colours),
+            atlas: painter.colours([*wide as u32, high as u32], &all),
             vertices: vec![],
             of: vec![],
+            inner: vec![],
             indices: vec![],
+            steps,
+            lower,
         };
         for e in &scene.elements {
             let (first, from) = (out.vertices.len(), out.indices.len());
-            // The dark line lies behind the part.
-            for mesh in e.line.iter().chain([&e.mesh]) {
+            for mesh in [e.line.as_ref(), Some(&e.mesh)] {
+                if mesh.is_some_and(|m| std::ptr::eq(m, &e.mesh)) {
+                    out.inner.push(out.indices.len());
+                }
+                let Some(mesh) = mesh else { continue };
                 let base = out.vertices.len() as u32;
                 let points = mesh.points.iter().zip(&mesh.uv).zip(&mesh.solid);
                 out.vertices.extend(points.map(|((p, uv), solid)| Vertex {
@@ -218,29 +283,65 @@ impl Picture {
             vertices: self.vertices.clone(),
             ..Frame::default()
         };
-        for (i, [points, corners]) in self.of.iter().enumerate() {
-            if !shown(i) {
-                continue;
-            }
-            frame
-                .indices
-                .extend_from_slice(&self.indices[corners.clone()]);
-            if let Some(by) = by(i) {
-                let [a, b, c, d, e, f] = by.as_coeffs().map(|n| n as f32);
-                for v in &mut frame.vertices[points.clone()] {
-                    let [x, y] = v.at;
-                    v.at = [a * x + c * y + e, b * x + d * y + f];
-                }
+        for (i, [points, _]) in self.of.iter().enumerate() {
+            if let Some(by) = by(i).filter(|_| shown(i)) {
+                shift(&mut frame.vertices[points.clone()], by);
             }
         }
-        frame.batches.push(Batch {
-            layer: Layer::Body,
-            alpha: 1.0,
-            first: 0,
-            count: frame.indices.len() as u32,
-        });
+        for (step, lower) in self.steps.iter().zip(&self.lower) {
+            let i = step.element;
+            let [points, corners] = &self.of[i];
+            let corners = match step.line {
+                true => corners.start..self.inner[i],
+                false => self.inner[i]..corners.end,
+            };
+            if corners.is_empty() || !shown(i) {
+                continue;
+            }
+            let first = frame.indices.len() as u32;
+            let corners = &self.indices[corners];
+            if step.again.is_none() && *lower == 0.0 {
+                frame.indices.extend_from_slice(corners);
+            } else {
+                let (from, base) = (points.start as u32, frame.vertices.len() as u32);
+                frame.vertices.extend_from_within(points.clone());
+                let new = &mut frame.vertices[base as usize..];
+                for v in new.iter_mut() {
+                    v.uv[1] += lower;
+                }
+                if let Some(again) = step.again {
+                    shift(new, again);
+                }
+                frame
+                    .indices
+                    .extend(corners.iter().map(|n| n - from + base));
+            }
+            let count = frame.indices.len() as u32 - first;
+            match frame.batches.last_mut() {
+                Some(last) if last.layer == step.layer => last.count += count,
+                _ => frame.batches.push(Batch {
+                    layer: step.layer,
+                    alpha: 1.0,
+                    first,
+                    count,
+                }),
+            }
+        }
         frame
     }
+}
+
+fn shift(vertices: &mut [Vertex], by: Affine) {
+    let [a, b, c, d, e, f] = by.as_coeffs().map(|n| n as f32);
+    for v in vertices {
+        let [x, y] = v.at;
+        v.at = [a * x + c * y + e, b * x + d * y + f];
+    }
+}
+
+/// Every element once, in the order of the file.
+fn plain(scene: &Scene) -> Vec<Step> {
+    Stand::default().lay(&mut scene.clone()).1
 }
 
 /// By what an element is found again after somebody else has changed the drawing.
@@ -259,9 +360,12 @@ pub struct Draw {
     /// Those of the scene that `chosen` counts in, and which change of the document it is from.
     marks: Vec<Mark>,
     scene: Option<Arc<Scene>>,
+    /// The same as it stands in the file, and how each element of `scene` was moved from there.
+    read: Option<Arc<Scene>>,
+    moved_by: Vec<Affine>,
     revision: u64,
-    /// The groups that are not seen while the character stands, and the version of it that says so.
-    aside: std::collections::HashSet<String>,
+    /// How the character stands, and the version of it that says so.
+    stand: Stand,
     version: u64,
     /// Why the drawing cannot be read as it is now. The one before stays in view then.
     broken: Option<String>,
@@ -282,6 +386,7 @@ pub struct Draw {
     /// The code of the fill and of the stroke while it is typed.
     typed: [Option<String>; 2],
     layers: layers::Layers,
+    order: layers::Order,
     grid: bool,
     /// The drawing stands on a light ground.
     light: bool,
@@ -297,8 +402,10 @@ impl Default for Draw {
             inside: 0,
             marks: vec![],
             scene: None,
+            read: None,
+            moved_by: vec![],
             revision: 0,
-            aside: Default::default(),
+            stand: Stand::default(),
             version: 0,
             broken: None,
             picture: None,
@@ -312,6 +419,7 @@ impl Default for Draw {
             dots: vec![],
             typed: [None, None],
             layers: layers::Layers::default(),
+            order: layers::Order::default(),
             grid: false,
             light: false,
             says: None,
@@ -330,28 +438,31 @@ impl Draw {
 
     /// Reads the drawing again after a change, and finds what was chosen in it.
     pub fn refresh(&mut self, document: &mut Document, painter: &Painter) {
-        if self.version != document.version {
+        let again = self.version != document.version;
+        if again {
             self.version = document.version;
             let character = document.character.as_ref();
-            let names = character.map(|f| aside::of(&f.character, &f.texts[0]));
-            self.aside = names.unwrap_or_default();
+            let stand = character.map(|f| Stand::of(&f.character, &f.texts[0]));
+            self.stand = stand.unwrap_or_default();
         }
-        if self.revision == document.revision && self.scene.is_some() {
+        if self.revision == document.revision && self.scene.is_some() && !again {
             return;
         }
         self.revision = document.revision;
         match document.scene() {
             Ok(scene) => {
                 self.broken = None;
-                if self
-                    .scene
-                    .as_ref()
-                    .is_some_and(|old| Arc::ptr_eq(old, &scene))
-                {
+                let same = self.read.as_ref().is_some_and(|r| Arc::ptr_eq(r, &scene));
+                if same && !again {
                     return;
                 }
-                self.follow(&scene);
-                self.picture = Some(Picture::new(painter, &scene));
+                self.read = Some(scene.clone());
+                let scene = self.laid(scene);
+                self.follow(&scene.0);
+                self.moved_by = scene.1;
+                self.order = self.stand.order(&scene.0, &scene.2);
+                self.picture = Some(Picture::new(painter, &scene.0, scene.2));
+                let scene = scene.0;
                 self.layers.changed();
                 self.dots = design::dots(&document.drawing, &scene);
                 self.scene = Some(scene);
@@ -360,6 +471,21 @@ impl Draw {
                 self.broken = Some(why);
                 self.drag = None;
             }
+        }
+    }
+
+    /// A drawing the way the character stands, how each element was moved for it, and what is painted.
+    fn laid(&self, scene: Arc<Scene>) -> (Arc<Scene>, Vec<Affine>, Vec<Step>) {
+        let mut scene = Arc::unwrap_or_clone(scene);
+        let (moved, steps) = self.stand.lay(&mut scene);
+        (Arc::new(scene), moved, steps)
+    }
+
+    /// The same change for the numbers of the file, where an element may lie at another place than it stands.
+    fn in_file(&self, i: usize, by: Affine) -> Affine {
+        match self.moved_by.get(i) {
+            Some(stands) if *stands != Affine::IDENTITY => stands.inverse() * by * *stands,
+            _ => by,
         }
     }
 
@@ -519,13 +645,13 @@ impl Draw {
 
     /// Whether it is not seen while the character stands, and nobody has it in hand either.
     fn is_aside(&self, scene: &Scene, i: usize) -> bool {
-        if self.aside.is_empty() {
+        if self.stand.is_empty() {
             return false;
         }
         let mut at = i;
         while at != 0 {
             let e = &scene.elements[at];
-            if e.id.as_ref().is_some_and(|id| self.aside.contains(id)) {
+            if e.id.as_ref().is_some_and(|id| self.stand.is_aside(id)) {
                 let held = |c: &usize| scene.within(*c, at) || (*c != 0 && scene.within(at, *c));
                 return !self.chosen.iter().any(held) && !held(&self.inside);
             }
@@ -534,12 +660,12 @@ impl Draw {
         false
     }
 
-    /// The shape in front at this place, `near` units around it counted in.
-    fn under(&self, scene: &Scene, at: Point, near: f64) -> Option<usize> {
-        let leaves = (1..scene.elements.len()).rev();
-        let mut leaves = leaves.filter(|i| !scene.elements[*i].is_group() && self.free(scene, *i));
-        leaves.find(|i| {
-            let e = &scene.elements[*i];
+    /// The shape in front at this place, `near` units around it counted in, and whether that is only a second use of it.
+    fn under(&self, scene: &Scene, at: Point, near: f64) -> Option<(usize, bool)> {
+        let steps = &self.picture.as_ref()?.steps;
+        let hit = |step: &Step| {
+            let e = &scene.elements[step.element];
+            let at = step.again.map_or(at, |by| by.inverse() * at);
             let p = |n: u32| e.mesh.points[n as usize];
             let inside = |t: &[u32; 3]| {
                 let [a, b, c] = t.map(p);
@@ -556,7 +682,22 @@ impl Draw {
             // A thin line is hard to hit.
             let painted = !e.mesh.triangles.is_empty();
             painted && !e.stroke.is_none() && distance(&e.path, at) < near
-        })
+        };
+        let found = steps.iter().rev().find(|step| {
+            let i = step.element;
+            if step.line || matches!(step.layer, Layer::Mask(_)) || scene.elements[i].is_group() {
+                return false;
+            }
+            let through = match step.layer {
+                Layer::Inside(n) => {
+                    let mut masks = steps.iter().filter(|s| s.layer == Layer::Mask(n));
+                    masks.any(hit)
+                }
+                _ => true,
+            };
+            self.free(scene, i) && through && hit(step)
+        })?;
+        Some((found.element, found.again.is_some()))
     }
 
     /// What a press on a shape takes: the largest group around it that does not hold everything, within the group that
@@ -621,7 +762,11 @@ impl Draw {
         let old = self.scene.as_ref()?;
         let after = match Scene::read(new, None) {
             Ok(after) => after,
-            Err(why) => return Some(format!("The drawing could not be read any more: {why}")),
+            Err(why) => {
+                return Some(format!(
+                    "Nothing was changed, because the drawing could not be opened any more after it: {why}"
+                ));
+            }
         };
         let mut left: Vec<u64> = after.elements.iter().map(|e| e.looks).collect();
         for (i, e) in old.elements.iter().enumerate() {
@@ -634,7 +779,7 @@ impl Draw {
                 None => {
                     let name = name_of(old, i);
                     return Some(format!(
-                        "\"{name}\" would look different after this, because of the rules in <style>"
+                        "This would change the look of \"{name}\" too, because the file gives several shapes their colours in one place. Give that one its own colour first"
                     ));
                 }
             }
@@ -647,19 +792,45 @@ impl Draw {
         };
         let broken = builds(new).err()?;
         builds(&document.drawing).ok()?;
-        let first = broken.first().map(|p| p.text.clone()).unwrap_or_default();
-        Some(format!(
-            "{} could not move any more after this: {first}",
-            document.name
-        ))
+        let named = |scene: &Scene, art: &str| {
+            let mut all = (1..scene.elements.len()).filter(|i| {
+                let e = &scene.elements[*i];
+                e.id.as_deref() == Some(art) || e.name == art
+            });
+            all.next()
+        };
+        let parts: Vec<String> = (1..old.elements.len())
+            .filter(|i| self.stand.is_part(old, *i))
+            .map(|i| name_of(old, i))
+            .collect();
+        if let Some(gone) = parts.iter().find(|p| named(&after, p).is_none()) {
+            return Some(format!(
+                "The character moves its \"{gone}\", so this layer has to stay and keep its name. Draw something else in it instead, or ask in the chat to take it out of the character"
+            ));
+        }
+        let empty = |i: usize| {
+            let mut all = after.whole(i).filter(|k| !after.is(*k, |e| e.hidden));
+            all.all(|k| after.elements[k].mesh.triangles.is_empty())
+        };
+        if let Some(empty) = parts.iter().find(|p| named(&after, p).is_some_and(empty)) {
+            return Some(format!(
+                "Nothing would be left to see of \"{empty}\", and the character needs something there. Draw the new shape in it first, then take the old one away"
+            ));
+        }
+        Some(in_words(broken.first().map_or("", |p| &p.text)))
     }
 
     /// Moves, sizes or turns what is chosen.
     fn place(&mut self, document: &mut Document, by: Affine, now: f64) {
-        let moves: Vec<_> = self.chosen.iter().map(|i| (*i, by)).collect();
+        let moves: Vec<_> = self.in_file_all(by);
         if by != Affine::IDENTITY {
             self.put(document, edit::place(&document.drawing, &moves), None, now);
         }
+    }
+
+    fn in_file_all(&self, by: Affine) -> Vec<(usize, Affine)> {
+        let all = self.chosen.iter();
+        all.map(|i| (*i, self.in_file(*i, by))).collect()
     }
 
     /// The same as one step.
@@ -771,6 +942,15 @@ impl Draw {
         painter: &Painter,
         now: f64,
     ) {
+        let Some(scene) = self.scene.as_ref() else {
+            return;
+        };
+        if self.chosen.iter().any(|i| self.stand.is_part(scene, *i)) {
+            return self.say(
+                "The character itself says which of its parts lies in front, not the drawing. Ask for it in the chat, such as \"put the lamp in front of the arm\"",
+                now,
+            );
+        }
         document.end_gesture();
         let added = edit::order(&document.drawing, &self.chosen, into, below);
         let (new, which) = match added {
@@ -955,7 +1135,7 @@ impl Draw {
         {
             document.end_gesture();
             self.colour = None;
-            self.drag = Some(self.begin(&scene, from, way, shift, near));
+            self.drag = Some(self.begin(&scene, from, way, shift, near, now));
         }
         if self.drag.is_some() {
             self.pull(ui, &response, way, shift);
@@ -971,7 +1151,10 @@ impl Draw {
             let leaf = at.and_then(|at| self.under(&scene, at, near));
             document.end_gesture();
             self.colour = None;
-            match leaf {
+            if leaf.is_some_and(|l| l.1) {
+                self.say(TWICE, now);
+            }
+            match leaf.map(|l| l.0) {
                 Some(leaf) if response.double_clicked() => self.go_in(&scene, leaf),
                 Some(leaf) => {
                     let one = self.taken(&scene, leaf);
@@ -1000,7 +1183,15 @@ impl Draw {
     }
 
     /// What a pull that begins here does.
-    fn begin(&mut self, scene: &Scene, from: Pos2, way: Way, shift: bool, near: f64) -> Drag {
+    fn begin(
+        &mut self,
+        scene: &Scene,
+        from: Pos2,
+        way: Way,
+        shift: bool,
+        near: f64,
+        now: f64,
+    ) -> Drag {
         let at = way.back(from);
         if self.tool != Tool::Select {
             let from = round(at, way.grain());
@@ -1019,7 +1210,14 @@ impl Draw {
             }
         }
         match self.under(scene, at, near) {
-            Some(leaf) => {
+            // The original is not under the hand, so it does not go along.
+            Some((leaf, true)) => {
+                let one = self.taken(scene, leaf);
+                self.toggle(one, shift);
+                self.say(TWICE, now);
+                Drag::Nothing
+            }
+            Some((leaf, _)) => {
                 // What is in hand already goes along as a whole.
                 let held = self.chosen.iter().any(|i| scene.within(leaf, *i));
                 if !held {
@@ -1054,6 +1252,7 @@ impl Draw {
                 self.moved += response.drag_delta();
                 ui.set_cursor_icon(CursorIcon::Grabbing);
             }
+            Drag::Nothing => {}
             Drag::Move { from } => {
                 let by = here - *from;
                 // Straight across or straight down.
@@ -1131,7 +1330,8 @@ impl Draw {
             }
             Some(Drag::End { ends, .. }) => {
                 if let [one] = self.chosen[..] {
-                    let new = edit::ends(&document.drawing, one, ends);
+                    let back = self.moved_by[one].inverse();
+                    let new = edit::ends(&document.drawing, one, ends.map(|e| back * e));
                     self.put(document, new, None, now);
                     document.end_gesture();
                 }
@@ -1156,7 +1356,10 @@ impl Draw {
                 let around = scene.elements[into].to();
                 let added = match around == Affine::IDENTITY || around.determinant().abs() < 1e-9 {
                     true => added,
-                    false => added.and_then(|new| moved(new, around.inverse())),
+                    false => {
+                        let by = self.in_file(into, around.inverse());
+                        added.and_then(|new| moved(new, by))
+                    }
                 };
                 let lost = into == 0 && !document.is_drawing();
                 self.add(document, added, painter, now);
@@ -1227,6 +1430,37 @@ impl Draw {
     }
 }
 
+/// What the builder says, for somebody who draws and has never seen the file.
+fn in_words(says: &str) -> String {
+    let has = |words: &[&str]| words.iter().any(|w| says.contains(w));
+    let (what, instead) = if has(&["gradient"]) {
+        (
+            "a gradient of a kind that a character cannot use",
+            "Give it a plain colour, or a simple gradient",
+        )
+    } else if has(&["clip"]) {
+        (
+            "a shape that is cut off in a way that a character cannot use",
+            "Draw it in the form that is seen",
+        )
+    } else if has(&["draw it as a path"]) {
+        (
+            "a photo, a text or something else that is no shape",
+            "Draw it with shapes",
+        )
+    } else if has(&["draw it as shapes", "not supported"]) {
+        (
+            "an effect that a character cannot use, such as a blur, a mask or a pattern",
+            "Draw it with shapes, or leave it out",
+        )
+    } else if has(&["colour"]) {
+        ("a colour that Bonekit does not know", "Choose another one")
+    } else {
+        return "The character could not move any more after this, so nothing was changed. Ask for it in the chat, which can change the character along with the drawing".into();
+    };
+    format!("This does not go into the character, because it holds {what}. {instead}")
+}
+
 /// All of a drawing in a picture of this size, of which it fills this part. None if nothing of it can be seen.
 fn portrait(
     painter: &Painter,
@@ -1260,7 +1494,8 @@ fn portrait(
 
 /// The same for a drawing that is not open, with some room around it.
 pub fn picture_of(painter: &Painter, scene: &Scene, size: [u32; 2]) -> Option<Canvas> {
-    portrait(painter, scene, &Picture::new(painter, scene), size, 0.74)
+    let picture = Picture::new(painter, scene, plain(scene));
+    portrait(painter, scene, &picture, size, 0.74)
 }
 
 /// The same, with what was put in at another place.
@@ -1501,12 +1736,12 @@ impl Draw {
         };
         // Inside of an edge that cuts, only the file itself says what is seen.
         let cut = (self.by != Affine::IDENTITY && self.is_cut(&scene, document)).then(|| {
-            let moves: Vec<_> = self.chosen.iter().map(|i| (*i, self.by)).collect();
+            let moves = self.in_file_all(self.by);
             let text = edit::place(&document.drawing, &moves).ok()?;
             let lines = (!document.is_drawing()).then(|| bonekit_core::Lines::of(&document.text));
             let scene = Scene::read(&text, lines.as_ref()).ok()?;
-            let picture = Picture::new(painter, &scene);
-            Some((picture, scene))
+            let (scene, _, steps) = self.laid(Arc::new(scene));
+            Some(Picture::new(painter, &scene, steps))
         });
         let cut = cut.flatten();
         // A pull changes the numbers of no element.
@@ -1520,7 +1755,7 @@ impl Draw {
             shift: ((way.corner - sky.min.to_vec2()) * zoom).into(),
         };
         let clear = Some(wgpu::Color::TRANSPARENT);
-        if let Some((picture, _)) = &cut {
+        if let Some(picture) = &cut {
             let frame = picture.frame(seen, |_| None);
             painter.draw(&frame, &picture.atlas, canvas, view, clear);
         } else if let Some(picture) = &self.picture {
@@ -1697,9 +1932,11 @@ impl Draw {
             let zoom = ui.pixels_per_point();
             self.layers.paint(painter, &scene, picture, zoom);
         }
-        let away = |i: usize| self.is_aside(&scene, i);
-        let away: Vec<bool> = (0..scene.elements.len()).map(away).collect();
-        let act = self.layers.ui(ui, list, &scene, &self.chosen, &away);
+        let gone = |i: usize| self.is_aside(&scene, i);
+        let gone: Vec<bool> = (0..scene.elements.len()).map(gone).collect();
+        let act = self
+            .layers
+            .ui(ui, list, &scene, &self.chosen, &gone, &self.order);
         let now = ui.input(|i| i.time);
         if self.broken.is_some() || document.looks_back() {
             return;

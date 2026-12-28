@@ -29,6 +29,7 @@ impl Ink {
     }
 }
 
+#[derive(Clone)]
 pub struct Element {
     /// `path`, `g`, `use` and so on.
     pub kind: String,
@@ -73,6 +74,7 @@ impl Element {
     }
 }
 
+#[derive(Clone)]
 pub struct Scene {
     /// The viewBox: left, top, right, bottom.
     pub frame: Option<Rect>,
@@ -404,6 +406,22 @@ impl Scene {
                 s
             }));
         }
+        let frame = doc
+            .root_element()
+            .attribute("viewBox")
+            .and_then(|v| v.parse::<svgtypes::ViewBox>().ok());
+        let mut scene = Scene {
+            frame: frame.map(|v| Rect::new(v.x, v.y, v.x + v.w, v.y + v.h)),
+            elements,
+            atlas: atlas.pixels(),
+        };
+        scene.measure();
+        Ok(scene)
+    }
+
+    /// The boxes of what is made of other things.
+    fn measure(&mut self) {
+        let elements = &mut self.elements;
         for i in 0..elements.len() {
             if !["g", "svg", "use"].contains(&&elements[i].kind[..]) {
                 continue;
@@ -420,15 +438,27 @@ impl Scene {
                 .map(|e| (back * &e.path).bounding_box());
             elements[i].bounds = boxes.reduce(|a, b| a.union(b));
         }
-        let frame = doc
-            .root_element()
-            .attribute("viewBox")
-            .and_then(|v| v.parse::<svgtypes::ViewBox>().ok());
-        Ok(Scene {
-            frame: frame.map(|v| Rect::new(v.x, v.y, v.x + v.w, v.y + v.h)),
-            elements,
-            atlas: atlas.pixels(),
-        })
+    }
+
+    /// Lays each of these with all in it at another place than the file says, as a character does with a part that is
+    /// drawn beside it. None of them lies in another one.
+    pub fn stand(&mut self, by: &[(usize, Affine)]) {
+        for (one, by) in by {
+            for i in self.whole(*one) {
+                let e = &mut self.elements[i];
+                e.around = *by * e.around;
+                e.path = *by * std::mem::take(&mut e.path);
+                for mesh in e.line.iter_mut().chain([&mut e.mesh]) {
+                    for p in &mut mesh.points {
+                        let at = *by * kurbo::Point::from((p[0], p[1]));
+                        *p = [at.x, at.y];
+                    }
+                }
+            }
+        }
+        if !by.is_empty() {
+            self.measure();
+        }
     }
 
     /// The elements directly inside of one.

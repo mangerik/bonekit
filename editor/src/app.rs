@@ -1482,27 +1482,32 @@ impl App {
         let room = (right - least - 28.0).max(0.0);
         let alone = document.is_drawing();
         let writes = !document.problems.is_empty() && self.tab.chat.busy();
+        // The same as at its tab: not yet in the folder.
+        let safe = match document.unsaved() || document.is_draft() {
+            true => look::BRIGHT,
+            false => look::GOOD,
+        };
         let (dot, name, says, color) = match (document.problems.len(), notice, hints) {
             (0, Some(notice), 0) => (MUTED, notice.clone(), notice.clone(), SOFT),
             (0, Some(notice), n) => {
                 // First, because the end of a long line is cut.
                 let says = format!("{}. {notice}", some(n, "hint"));
-                (look::GOOD, says.clone(), says, SOFT)
+                (safe, says.clone(), says, SOFT)
             }
             (0, None, 0) if alone => {
                 let says = match (document.unsaved(), document.is_draft()) {
                     (false, false) => "Saved",
                     _ => "Not saved",
                 };
-                (look::GOOD, says.into(), says.into(), MUTED)
+                (safe, says.into(), says.into(), MUTED)
             }
             (0, None, 0) => {
                 let says = format!("No problems{stands}");
-                (look::GOOD, says.clone(), says, MUTED)
+                (safe, says.clone(), says, MUTED)
             }
             (0, None, n) => {
                 let name = some(n, "hint");
-                (look::GOOD, name.clone(), format!("{name}{stands}"), MUTED)
+                (safe, name.clone(), format!("{name}{stands}"), MUTED)
             }
             // Between its two files nothing fits together yet, and that is no mistake of anybody.
             (_, _, _) if writes => {

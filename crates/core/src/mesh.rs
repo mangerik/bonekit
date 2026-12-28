@@ -27,7 +27,7 @@ const OFF_AT_MOST: f64 = 8.0;
 /// Points closer than this are the same point.
 const SAME: f64 = 1e-3;
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Mesh {
     pub points: Vec<Point>,
     /// In pixels of the atlas.
