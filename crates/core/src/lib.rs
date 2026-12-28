@@ -24,6 +24,7 @@ pub use new::{
 };
 pub use problem::{About, Problem};
 pub use rig::{BY_ITSELF, PartOnBones};
+pub use svg::merge::merge;
 pub use svg::scene::{Element, Ink, Lines, Scene};
 pub use svg::{Count, Finish, edit};
 pub use trace::{MOST_PIXELS, Pixels, figure, looks_alike};

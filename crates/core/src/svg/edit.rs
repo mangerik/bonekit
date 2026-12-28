@@ -605,7 +605,7 @@ fn only(added: Added) -> Result<String, String> {
 }
 
 /// Another name like this one that nobody has. A silhouette keeps its ending, by which the compiler knows it.
-fn fresh(name: &str, taken: &mut HashSet<String>) -> String {
+pub(super) fn fresh(name: &str, taken: &mut HashSet<String>) -> String {
     let (stem, end) = name.strip_suffix("_s").map_or((name, ""), |s| (s, "_s"));
     let counted = stem
         .rsplit_once('-')
@@ -1441,9 +1441,9 @@ mod tests {
     fn hides_and_locks_and_leaves_no_trace_afterwards() {
         for (program, text) in all() {
             let scene = read(&text);
-            for one in 1..scene.elements.len() {
+            for (one, el) in scene.elements.iter().enumerate().skip(1) {
                 let hidden = hide(&text, &[one], true).unwrap();
-                untouched(&text, &hidden, &scene.elements[one].range);
+                untouched(&text, &hidden, &el.range);
                 assert!(read(&hidden).elements[one].hidden);
                 let shown = hide(&hidden, &[one], false).unwrap();
                 assert!(!read(&shown).elements[one].hidden, "{program}");
@@ -1575,14 +1575,13 @@ mod tests {
                             + (a.size() - b.size()).to_vec2().hypot();
                         assert!(off < 0.05, "{program}: {} is {off} off", el.name);
                     }
-                    let inks =
-                        |s: &Scene, r: Range<usize>| -> Vec<(Option<[u8; 3]>, Option<[u8; 3]>)> {
-                            s.elements[r]
-                                .iter()
-                                .filter(|e| !e.path.is_empty())
-                                .map(|e| (e.fill.rgb, e.stroke.rgb))
-                                .collect()
-                        };
+                    let inks = |s: &Scene, r: Range<usize>| -> Vec<[Option<[u8; 3]>; 2]> {
+                        s.elements[r]
+                            .iter()
+                            .filter(|e| !e.path.is_empty())
+                            .map(|e| [e.fill.rgb, e.stroke.rgb])
+                            .collect()
+                    };
                     let pasted: Vec<_> = which
                         .iter()
                         .flat_map(|i| inks(&after, after.whole(*i)))
