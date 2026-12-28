@@ -18,12 +18,18 @@ pub fn merge(base: &str, mine: &str, theirs: &str) -> Option<(String, Vec<String
     if theirs == base {
         return Some((mine.into(), vec![]));
     }
-    join(base, mine, theirs)
+    join(base, mine, theirs, &[])
 }
 
 /// The same for the answer to a request. It always begins with the text of the hand, so a file that was only written in
-/// another way changes nothing, and spaces and comments stay as they were.
-pub fn join(base: &str, mine: &str, theirs: &str) -> Option<(String, Vec<String>)> {
+/// another way changes nothing, and spaces and comments stay as they were. If the request was about some parts, given by
+/// their ids, then nothing else goes away by it: an agent that writes the whole file anew may leave something out.
+pub fn join(
+    base: &str,
+    mine: &str,
+    theirs: &str,
+    given: &[String],
+) -> Option<(String, Vec<String>)> {
     let (b, m, t) = (parse(base).ok()?, parse(mine).ok()?, parse(theirs).ok()?);
     let roots = [b.root_element(), m.root_element(), t.root_element()];
     if roots.iter().any(|r| r.tag_name().name() != "svg") {
@@ -37,6 +43,8 @@ pub fn join(base: &str, mine: &str, theirs: &str) -> Option<(String, Vec<String>
             .filter_map(|n| Some(n.attribute("id")?.to_string()))
             .collect(),
         kept: vec![],
+        given,
+        there: there(&t),
     };
     let whole = join.group(roots);
     let place = roots[1].range();
@@ -48,6 +56,15 @@ pub fn join(base: &str, mine: &str, theirs: &str) -> Option<(String, Vec<String>
         all.filter(|id| !ids.insert(id.to_string())).count()
     };
     (twice(&parse(&out).ok()?) <= twice(&m)).then_some((out, join.kept))
+}
+
+/// The ids and the forms of everything in a drawing.
+fn there(doc: &Document) -> (HashSet<String>, HashSet<u64>) {
+    let ids = doc.descendants().filter_map(|n| n.attribute("id"));
+    (
+        ids.map(String::from).collect(),
+        forms(doc).into_values().collect(),
+    )
 }
 
 type Same<'f> = &'f dyn Fn(&Node, &Node) -> bool;
@@ -213,6 +230,10 @@ struct Join<'a> {
     /// Every id of mine.
     ids: HashSet<String>,
     kept: Vec<String>,
+    /// The parts that the request was about, or none if it was about no part.
+    given: &'a [String],
+    /// What the other side has anywhere.
+    there: (HashSet<String>, HashSet<u64>),
 }
 
 /// One element that has a place in the result: the text before it, and its own.
@@ -247,6 +268,21 @@ impl<'a> Join<'a> {
 
     fn form(&self, side: usize, el: Node) -> u64 {
         self.forms[side][&el.id()]
+    }
+
+    /// Whether it is one of the parts that were given.
+    fn is_given(&self, el: Node) -> bool {
+        el.attribute("id")
+            .is_some_and(|id| self.given.iter().any(|g| g == id))
+    }
+
+    /// Whether the other side has left out something that was not its to take away, and has not put it somewhere else.
+    fn left_out(&self, el: Node) -> bool {
+        let elsewhere = match el.attribute("id") {
+            Some(id) => self.there.0.contains(id),
+            None => self.there.1.contains(&self.form(1, el)),
+        };
+        !self.given.is_empty() && !self.is_given(el) && !elsewhere
     }
 
     fn keep(&mut self, el: Node) {
@@ -284,7 +320,7 @@ impl<'a> Join<'a> {
             };
             let (before, own) = (self.form(0, base[was]), self.form(1, *el));
             let new = match of_theirs[was].map(|i| theirs[i]) {
-                None if own == before => {
+                None if own == before && !self.left_out(*el) => {
                     // What stands around it is not theirs to delete.
                     let left = gap.trim_end();
                     if !left.is_empty() {
@@ -304,12 +340,14 @@ impl<'a> Join<'a> {
                     let now = self.form(2, other);
                     if now == before || now == own {
                         text.to_string()
-                    } else if own == before {
-                        self.text(2, other).to_string()
-                    } else if ["g", "defs"].contains(&el.tag_name().name())
+                    } else if (own != before || !self.given.is_empty())
+                        && !self.is_given(*el)
+                        && ["g", "defs"].contains(&el.tag_name().name())
                         && el.tag_name() == other.tag_name()
                     {
                         self.group([base[was], *el, other])
+                    } else if own == before {
+                        self.text(2, other).to_string()
                     } else {
                         self.keep(*el);
                         text.to_string()
@@ -556,9 +594,12 @@ mod tests {
         let theirs = svg(
             "<path id=\"a\" fill=\"#d98a45\" d=\"M 1 1 L 2,-3\"></path><g id=\"b\">\n\n<rect  width=\"3\" /></g>",
         );
-        assert_eq!(join(&mine, &mine, &theirs), Some((mine.clone(), vec![])));
+        assert_eq!(
+            join(&mine, &mine, &theirs, &[]),
+            Some((mine.clone(), vec![]))
+        );
         // One shape of it is really another one.
-        let (text, kept) = join(&mine, &mine, &theirs.replace("\"3\"", "\"4\"")).unwrap();
+        let (text, kept) = join(&mine, &mine, &theirs.replace("\"3\"", "\"4\""), &[]).unwrap();
         assert!(kept.is_empty());
         assert!(
             text.contains("<!-- mine -->") && text.contains("M1,1 L 2 -3"),
@@ -582,7 +623,7 @@ mod tests {
             .replace("M1 1", "M9 9")
             .replace("M4 4", "M5 5")
             .replace("</svg>", "<rect id=\"new\"/>\n</svg>");
-        let (text, kept) = join(&answer, &now, &before).unwrap();
+        let (text, kept) = join(&answer, &now, &before, &[]).unwrap();
         assert_eq!(kept, ["back"]);
         for part in ["M0 0", "M9 9", "M5 5", "\"new\""] {
             assert!(text.contains(part), "{part}: {text}");
@@ -630,5 +671,26 @@ mod tests {
             found(&base.replace("M60 0h9v9z", "M60 0 L69 0 L69 9 Z")),
             ["", ""]
         );
+    }
+
+    #[test]
+    fn a_request_for_one_part_takes_no_other_part_away() {
+        let given = ["tail".to_string()];
+        // The agent has written the whole file anew, without the circle and the belly, and with the back at another place.
+        let theirs = svg(
+            "<g id=\"body\"/><g id=\"tail\"><path d=\"M7 7\"/></g><path id=\"back\" d=\"M2 2\"/>",
+        );
+        let (text, kept) = join(&svg(BASE), &svg(BASE), &theirs, &given).unwrap();
+        assert!(text.contains("M7 7") && !text.contains("M0 0"), "{text}");
+        assert!(
+            text.contains("<circle r=\"4\"/>") && text.contains("belly"),
+            "{text}"
+        );
+        assert_eq!(text.matches("M2 2").count(), 1, "{text}");
+        assert_eq!(kept, ["belly", "circle"]);
+        // The part itself may go, for that is what may have been asked for.
+        let theirs = svg(&BASE.replace("<g id=\"tail\"><path d=\"M0 0\"/></g>\n", ""));
+        let (text, kept) = join(&svg(BASE), &svg(BASE), &theirs, &given).unwrap();
+        assert!(!text.contains("tail") && kept.is_empty(), "{text}");
     }
 }

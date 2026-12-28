@@ -13,6 +13,7 @@ use eframe::egui::{
 use eframe::wgpu;
 use kurbo::{Affine, Point, Shape as _};
 
+use crate::chat::asked::Asks;
 use crate::document::Document;
 use crate::look::{self, ACCENT, ACCENT_LIGHT, BRIGHT, EDGE, MEDIUM, MUTED, SIZE, SOFT, TEXT};
 use crate::paint::{Atlas, Canvas, Painter, View};
@@ -643,6 +644,20 @@ impl Draw {
     }
 
     /// The names of what is in hand, for the chat and for an agent.
+    /// Whether the hand holds something down, so that nothing may change under it.
+    pub fn pulls(&self) -> bool {
+        self.drag.is_some()
+    }
+
+    /// What the next message is about: what is chosen.
+    pub fn asks(&self) -> Asks {
+        Asks {
+            which: self.chosen.clone(),
+            names: self.chosen_names(),
+            parts: vec![],
+        }
+    }
+
     pub fn chosen_names(&self) -> Vec<String> {
         let Some(scene) = &self.scene else {
             return vec![];
@@ -1690,7 +1705,7 @@ fn moved((text, which): (String, Vec<usize>), by: Affine) -> edit::Added {
 }
 
 /// What a person sees as the name.
-fn name_of(scene: &Scene, i: usize) -> String {
+pub fn name_of(scene: &Scene, i: usize) -> String {
     let e = &scene.elements[i];
     if !e.name.is_empty() {
         return e.name.clone();

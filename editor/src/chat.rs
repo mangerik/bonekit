@@ -1,6 +1,7 @@
 //! The chat with the person's own agent: what was said and done, and the way through the protocol. How it looks is in
 //! chat_panel.rs.
 
+pub mod asked;
 pub mod service;
 
 use std::cell::RefCell;
@@ -22,6 +23,7 @@ use crate::changed::{self, Told};
 use crate::document::{Document, is_character};
 use crate::film::Film;
 use crate::settings;
+use asked::{Asking, Asks, Came};
 use service::{Reads, Run, Service};
 
 /// Somebody may install an agent while the panel says that there is none.
@@ -40,6 +42,8 @@ pub struct Message {
     pub pictures: Vec<Arc<Picture>>,
     /// What the agent has to know about a film, whose sheet is the last of the pictures.
     pub film: Option<String>,
+    /// What it is about in the drawing. None for a message about the moving character.
+    pub asks: Option<Asks>,
 }
 
 /// Something in the chat.
@@ -104,6 +108,8 @@ pub struct Changed {
     after: [String; 2],
     pub told: Told,
     pub state: State,
+    /// What was asked for in the drawing, whose answer came in one piece.
+    pub asked: Option<asked::Asked>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -300,6 +306,10 @@ pub struct Chat {
     fresh: bool,
     /// The person wants to see the settings, where agents are.
     pub wants_settings: bool,
+    /// What the agent is at in the drawing.
+    asking: Option<Asking>,
+    /// The revision that the cards know of.
+    settled: u64,
 }
 
 impl Default for Chat {
@@ -344,6 +354,8 @@ impl Default for Chat {
             makes: false,
             fresh: false,
             wants_settings: false,
+            asking: None,
+            settled: 0,
         }
     }
 }
@@ -868,6 +880,13 @@ impl Chat {
         if self.talk.as_ref().is_some_and(|t| t.commands != commands) {
             self.stop_agent();
         }
+        let mut message = message;
+        if let Some(asks) = &mut message.asks {
+            match document.name_parts(&asks.which) {
+                Ok(ids) => asks.parts = ids,
+                Err(text) => return self.fault(text, None),
+            }
+        }
         if document.unsaved() {
             document.save();
         }
@@ -894,6 +913,11 @@ impl Chat {
         self.film = None;
         self.trouble = None;
         self.items.push(Item::Person(message.clone()));
+        let asks = message.asks.clone();
+        if let Some(asks) = asks.or_else(|| document.is_drawing().then(Asks::default)) {
+            let line = self.lend(&asks, &message.text, document);
+            message.view = line.or(message.view);
+        }
         if let Some(cap) = cap {
             return self.begin_run(message, cap, document, ctx);
         }
@@ -1353,12 +1377,12 @@ impl Chat {
         };
         let text = own_words(&acp::clean_words(text));
         if !text.is_empty() {
-            let (view, pictures, film) = (None, vec![], None);
             self.items.push(Item::Person(Message {
                 text,
-                view,
-                pictures,
-                film,
+                view: None,
+                pictures: vec![],
+                film: None,
+                asks: None,
             }));
         }
     }
@@ -1530,7 +1554,8 @@ impl Chat {
         if let Some(text) = end {
             self.note(text);
         }
-        if let Some(after) = after {
+        // What was asked for in the drawing goes into it first, see `settle`.
+        if let Some(after) = after.filter(|_| self.asking.is_none()) {
             let told = match std::mem::take(&mut self.fresh) {
                 true => changed::made(&name_of, &after, end.is_none()),
                 false => changed::tell(&before, &after),
@@ -1541,6 +1566,7 @@ impl Chat {
                 after,
                 told,
                 state: State::Open,
+                asked: None,
             }));
         }
     }
@@ -1551,6 +1577,9 @@ impl Chat {
         let Some(Item::Changed(c)) = self.items.get_mut(item) else {
             return;
         };
+        if c.asked.is_some() {
+            return self.turn(item, true, sure, document);
+        }
         let same = read_files(&document.path).is_some_and(|now| now == c.after);
         if !sure && (!same || document.unsaved()) {
             c.state = State::Asks;
@@ -1567,6 +1596,9 @@ impl Chat {
         let Some(Item::Changed(c)) = self.items.get_mut(item) else {
             return;
         };
+        if c.asked.is_some() {
+            return self.turn(item, false, true, document);
+        }
         match document.restore(&c.after) {
             Ok(()) => c.state = State::Open,
             Err(text) => self.fault(text, None),
@@ -1584,7 +1616,17 @@ impl Chat {
     /// Shows the character as it was before this message, or again as it is.
     pub fn show_before(&self, item: usize, document: &mut Document) {
         if let Some(Item::Changed(c)) = self.items.get(item) {
-            let before = (!document.looks_back()).then(|| c.before.clone());
+            let before = (!document.looks_back()).then(|| match &c.asked {
+                Some(asked::Asked {
+                    came: Came::Refused(_, theirs),
+                    ..
+                }) => theirs.clone(),
+                Some(_) => {
+                    let without = document.without(&c.after, &c.before);
+                    without.map_or_else(|| c.before.clone(), |w| w.0)
+                }
+                None => c.before.clone(),
+            });
             document.look_back(before);
         }
     }

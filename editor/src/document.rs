@@ -1,5 +1,7 @@
 //! The character that is open: its files, the last good result of compiling them, and what is wrong with them.
 
+mod request;
+
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -15,10 +17,13 @@ use crate::acp;
 use crate::agent::Changes;
 use crate::text::NAMED;
 use crate::{colours, joints, settings};
+pub use request::Answer;
 
 const FILES: [&str; 2] = ["character.toml", "drawing.svg"];
 /// Holds changes that were not saved when the system ended the program.
 const LEFT_OVER: [&str; 2] = ["character.unsaved.toml", "drawing.unsaved.svg"];
+/// Both files as they were when an agent began to work on them. They lie there only while it does.
+const BEFORE: [&str; 2] = ["character.before.toml", "drawing.before.svg"];
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
 /// The same for characters in other folders, which takes a look into each.
 const LOOK_AROUND: Duration = Duration::from_secs(2);
@@ -37,6 +42,8 @@ enum Step {
     Data(String),
     /// One place in the drawing. The steps are undone in their order, so the place is always the one meant.
     Drawing(Patch),
+    /// What was done at once, in its order.
+    Several(Vec<Step>),
 }
 
 /// What makes one text into another one: from `at` on, `was` gives way to `is`.
@@ -187,6 +194,12 @@ pub struct Document {
     pub strays: Vec<PathBuf>,
     worker: Worker,
     aside: Aside,
+    /// An agent works on it, and what it writes waits until it is done.
+    request: Option<request::Request>,
+    /// How many steps there were when the last one gave parts an id for a request.
+    named: Option<usize>,
+    /// The hand has reached for a part that the agent has.
+    pub refused: bool,
     /// The shapes of the drawing as it is on the stage, once somebody has asked for them.
     scene: Option<(u64, Result<Arc<Scene>, String>)>,
 }
@@ -258,7 +271,7 @@ pub fn is_drawing(folder: &Path) -> bool {
 /// anything else in it, it stays.
 fn forget(draft: &Path) {
     if settings::is_draft(draft) {
-        for name in LEFT_OVER.iter().chain(&FILES[1..]) {
+        for name in LEFT_OVER.iter().chain(&BEFORE).chain(&FILES[1..]) {
             let _ = std::fs::remove_file(draft.join(name));
         }
         let _ = std::fs::remove_dir(draft);
@@ -353,6 +366,9 @@ impl Document {
             strays: vec![],
             worker: Worker::new(ctx.clone()),
             aside: Aside::new(),
+            request: None,
+            refused: false,
+            named: None,
             scene: None,
         };
         document.game = settings::game_of(&document.path);
@@ -378,8 +394,10 @@ impl Document {
 
     /// The person has said that unsaved changes are not wanted.
     pub fn throw_away(&mut self) {
-        let files = LEFT_OVER.map(|name| (self.path.join(name), None));
-        self.aside.write(files.into());
+        let files = LEFT_OVER.iter().chain(&BEFORE);
+        let files = files.map(|name| (self.path.join(name), None));
+        let files = files.collect();
+        self.aside.write(files);
         self.aside.finish();
         self.forget_draft();
     }
@@ -419,6 +437,10 @@ impl Document {
     /// may come before that.
     fn bring_back(&mut self) {
         if !self.is_folder() || self.revision == 0 {
+            return;
+        }
+        if self.after_a_crash() {
+            self.notice = Some("The editor closed while the AI was at work. This is your drawing without its half work, and nothing is saved yet".into());
             return;
         }
         let [text, drawing] =
@@ -517,11 +539,7 @@ impl Document {
             self.drawing = theirs;
             return;
         }
-        // One rule in <style> can hold the colours of both sides.
-        let mine = colours::between(&base, &self.drawing);
-        let same_base = colours::set(&base, &mine).0;
-        let with_mine = colours::set(&theirs, &mine).0;
-        let new = match bonekit_core::merge(&same_base, &self.drawing, &with_mine) {
+        let new = match request::joined(&base, &self.drawing, &theirs, bonekit_core::merge) {
             Some((new, kept)) => {
                 self.kept_mine(&kept);
                 new
@@ -743,6 +761,10 @@ impl Document {
         if drawing == self.drawing {
             return;
         }
+        if !self.spares(&drawing) {
+            self.refused = true;
+            return;
+        }
         self.forget_news();
         self.before = None;
         if let Some(Step::Drawing(patch)) = self.past.last_mut().filter(|_| self.gesture) {
@@ -807,6 +829,10 @@ impl Document {
                 self.drawing = back.apply(&self.drawing);
                 Step::Drawing(back)
             }
+            Step::Several(all) => {
+                let back = all.into_iter().rev().map(|step| self.swap(step));
+                Step::Several(back.collect())
+            }
         }
     }
 
@@ -824,6 +850,11 @@ impl Document {
         self.before = None;
         if let Some(step) = self.past.pop() {
             let back = self.swap(step);
+            if !self.spares(&self.drawing) {
+                self.refused = true;
+                let again = self.swap(back);
+                return self.past.push(again);
+            }
             self.future.push(back);
             self.compile();
         }
@@ -835,6 +866,11 @@ impl Document {
         self.before = None;
         if let Some(step) = self.future.pop() {
             let back = self.swap(step);
+            if !self.spares(&self.drawing) {
+                self.refused = true;
+                let again = self.swap(back);
+                return self.future.push(again);
+            }
             self.past.push(back);
             self.compile();
         }
@@ -854,6 +890,9 @@ impl Document {
 
     /// Takes what is on the disk at once, before a save that must not write over what an agent has written just now.
     pub fn look_now(&mut self) {
+        if self.is_lent() {
+            return;
+        }
         self.seen = self.stamps();
         if self.seen != self.taken {
             self.read();
@@ -904,7 +943,7 @@ impl Document {
     }
 
     pub fn save(&mut self) {
-        if !self.is_folder() || self.clash.is_some() {
+        if !self.is_folder() || self.clash.is_some() || self.saves_later() {
             return;
         }
         self.end_gesture();
@@ -990,7 +1029,7 @@ impl Document {
             self.looked = Instant::now();
             let now = self.stamps();
             // Waits until two looks agree, because a drawing program may still be writing.
-            if now == self.seen && now != self.taken {
+            if now == self.seen && now != self.taken && !self.is_lent() {
                 self.read();
             }
             self.seen = now;
@@ -1042,7 +1081,10 @@ impl Document {
     /// Whether a change is still on its way to the stage.
     pub fn busy(&self) -> bool {
         let looking = self.is_folder() && self.hints.is_none() && self.problems.is_empty();
-        self.worker.waiting > 0 || looking || self.seen != self.taken || self.built.is_some()
+        self.worker.waiting > 0
+            || looking
+            || (self.seen != self.taken && !self.is_lent())
+            || self.built.is_some()
     }
 }
 

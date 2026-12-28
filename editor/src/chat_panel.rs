@@ -14,6 +14,7 @@ use eframe::egui::{
 
 use crate::agents::{MAKERS, SERVICE};
 use crate::attach::{self, Attached, CHIP, Picture, Press, READS};
+use crate::chat::asked::Asks;
 use crate::chat::service::{Act, Stand, number};
 use crate::chat::{Changed, Chat, Item, Message, Phase, Question, Sheet, State, Step};
 use crate::document::Document;
@@ -55,6 +56,8 @@ pub struct View<'a> {
     /// What is in view and in hand, as small signs and as the line that goes along.
     pub signs: Vec<(&'static str, String)>,
     pub line: Option<String>,
+    /// What is chosen in the drawing, if that is in view.
+    pub asks: Option<Asks>,
     /// The clip and the second in view.
     pub now: Option<(&'a str, f64)>,
     pub copied: bool,
@@ -739,6 +742,10 @@ impl Chat {
                 view: line,
                 pictures: pictures.unwrap_or_default(),
                 film: self.about_film(),
+                asks: view.asks.clone().map(|asks| match self.with_view {
+                    true => asks,
+                    false => Asks::default(),
+                }),
             };
             self.send(message, document, ui.ctx());
             self.to_end = true;

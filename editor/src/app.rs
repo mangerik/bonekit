@@ -241,6 +241,7 @@ impl Tab {
         self.chat.looked_at.clear();
         if let Some(document) = &mut self.document {
             document.refresh(ctx);
+            self.chat.settle(document);
         }
     }
 
@@ -591,6 +592,9 @@ impl App {
         };
         // The agent keeps the conversation, and the editor remembers which one it was.
         old.chat.stop_agent();
+        if let Some(document) = &mut old.document {
+            old.chat.settle(document);
+        }
         if let Some(document) = old
             .document
             .as_mut()
@@ -868,6 +872,10 @@ impl App {
             return;
         };
         document.refresh(ctx);
+        // What is under the hand stays there until it lets go.
+        if !self.tab.draw.pulls() {
+            self.tab.chat.settle(document);
+        }
         let open = self.others.iter().filter_map(|t| t.document.as_ref());
         let open: Vec<&Path> = open.map(|d| d.path.as_path()).collect();
         self.tab.chat.tell_of_others(document, &open);
@@ -1964,6 +1972,7 @@ impl App {
         let view = View {
             signs,
             line,
+            asks: (self.tab.mode == Mode::Draw).then(|| self.tab.draw.asks()),
             now,
             copied,
         };
@@ -1975,8 +1984,9 @@ impl App {
         }
         let said = self.tab.chat.items.len();
         let low = self.tab.chat.foot(ui, r, &view, document);
-        // What comes back stands in the chat.
-        if self.tab.chat.items.len() > said {
+        // What comes back stands in the chat, and what is about a part stands at that part.
+        let at_part = |c: &Chat| c.asking().is_some_and(|a| !a.0.parts.is_empty());
+        if self.tab.chat.items.len() > said && !at_part(&self.tab.chat) {
             self.tab.design = false;
         }
         self.in_hand(ui, r.with_max_y(low - 8.0));
@@ -2610,6 +2620,7 @@ impl App {
             view: None,
             pictures,
             film: self.tab.chat.about_film(),
+            asks: None,
         };
         let home = self.start.folder.clone();
         let Some(home) = home.or_else(|| (self.dialog)()) else {
@@ -2712,6 +2723,7 @@ impl App {
             let Some(document) = &mut tab.document else {
                 continue;
             };
+            tab.chat.settle(document);
             match (save, leaving) {
                 // Where it goes is asked below.
                 (true, _) if document.is_draft() => {}
@@ -3030,6 +3042,8 @@ impl eframe::App for App {
                     document.forget_draft();
                     document.keep_changes();
                 }
+                // Its files are the agent's until that has ended.
+                Some(document) if document.is_lent() => document.keep_beside(),
                 Some(document) => document.keep_changes(),
                 None => {}
             }
@@ -3041,6 +3055,12 @@ impl eframe::App for App {
             tab.chat.stop_agent();
         }
         acp::wait_for_ends();
+        for tab in [&mut self.tab].into_iter().chain(&mut self.others) {
+            if let Some(document) = tab.document.as_mut().filter(|d| d.is_lent()) {
+                tab.chat.settle(document);
+                document.keep_changes();
+            }
+        }
     }
 
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
