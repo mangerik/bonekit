@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::time::Instant;
 
-use eframe::egui::{Event, Key, Modifiers, Pos2, Rect, Vec2, pos2, vec2};
+use eframe::egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, Vec2, pos2, vec2};
 use egui_kittest::kittest::Queryable;
 use kit::{Window, copy_of, own_folder, root};
 
@@ -495,6 +495,53 @@ fn every_tool_draws_its_shape() {
         assert_eq!(new.len(), 1);
         assert!(new[0].starts_with(line), "{new:?}");
         assert_eq!(chosen(&window).len(), 1, "the new one is in hand");
+        undo(&mut window);
+        assert_eq!(text(&window), NUBI);
+    }
+    gone(&folder);
+}
+
+/// Without a graphics card one picture may take longer than a whole stroke. All of it then comes at once, or in a few
+/// pieces, together with the click on the tool before it.
+#[test]
+fn a_stroke_counts_however_few_pictures_there_are() {
+    let folder = drawing("slow", NUBI);
+    let mut window = Window::open(Some(folder.clone()));
+    let unit = scale(&window);
+    let corner = at(&window, "body") + vec2(-300.0, -240.0) * unit;
+    let tool = |name| window.harness.get_by_label(name).rect().center();
+    let button = |pos, pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    let mut hand = vec![];
+    for (name, from) in [
+        ("Rectangle", corner),
+        ("Ellipse", corner + vec2(0.0, 60.0) * unit),
+    ] {
+        let tool = tool(name);
+        hand.extend([Event::PointerMoved(tool), button(tool, true)]);
+        hand.extend([button(tool, false), Event::PointerMoved(from)]);
+        hand.push(button(from, true));
+        let to = |i: i32| from + vec2(60.0, 40.0) * unit * i as f32 / 8.0;
+        hand.extend((1..=8).map(|i| Event::PointerMoved(to(i))));
+        hand.extend([button(to(8), false), Event::PointerMoved(pos2(5.0, 500.0))]);
+    }
+    for piece in 1..=hand.len() {
+        for events in hand.chunks(piece) {
+            window.harness.input_mut().events.extend_from_slice(events);
+            window.run(1);
+        }
+        window.run(12);
+        let new = new_lines(NUBI, &text(&window));
+        let lines = [
+            r##"<rect id="rectangle-1" x="14" y="20" width="60" height="40" fill="#635BFF"/>"##,
+            r##"<ellipse id="ellipse-1" cx="44" cy="100" rx="30" ry="20" fill="#635BFF"/>"##,
+        ];
+        assert_eq!(new, lines, "{piece} at once");
+        undo(&mut window);
         undo(&mut window);
         assert_eq!(text(&window), NUBI);
     }
