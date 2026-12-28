@@ -92,7 +92,7 @@ struct Card {
     kind: Option<Result<&'static str, usize>>,
     picture: Option<Canvas>,
     /// Dark lines, which need a light ground.
-    pale: bool,
+    ground: alive::Ground,
     /// To let it move while the pointer is on it.
     character: Option<(Character, Atlas)>,
     /// In the place of both for what is drawn for a page.
@@ -466,7 +466,7 @@ impl Start {
     /// Whether every card and every component has its picture.
     pub fn settled(&self) -> bool {
         let shelf = self.shelf.as_ref().is_some_and(Shelf::ready);
-        shelf && self.looked.is_some() && self.cards.iter().all(|c| !c.waiting)
+        shelf && self.looked.is_some() && self.cards.iter().all(|c| !c.waiting && !c.ground.waits())
     }
 
     /// Looks now and then what is in the folder, and takes what the worker has found.
@@ -488,7 +488,7 @@ impl Start {
                         about: String::new(),
                         kind: None,
                         picture: None,
-                        pale: false,
+                        ground: alive::Ground::default(),
                         character: None,
                         thing: None,
                     },
@@ -544,9 +544,13 @@ impl Start {
                 // The last good picture stays.
                 Err(n) => card.kind = Some(Err(n)),
             }
-            card.pale = card.picture.as_ref().is_some_and(|picture| {
-                alive::wants_light(alive::lost_in_the_dark(painter, picture), false)
-            });
+            card.ground = alive::Ground::default();
+            if let Some(picture) = &card.picture {
+                card.ground.ask(painter, picture);
+            }
+        }
+        for card in &mut self.cards {
+            card.ground.look();
         }
     }
 
@@ -561,7 +565,9 @@ impl Start {
         calm: bool,
     ) -> Option<Pressed> {
         self.refresh(painter, ui.pixels_per_point());
-        ui.ctx().request_repaint_after(LOOK_AGAIN);
+        let asks = self.cards.iter().any(|c| c.ground.waits());
+        let again = if asks { alive::SOON } else { LOOK_AGAIN };
+        ui.ctx().request_repaint_after(again);
         let wide = SIDE[usize::from(whole.width() < 1240.0)];
         let side = whole.with_max_x(whole.left() + wide);
         let main = whole.with_min_x(side.right());
@@ -1317,7 +1323,11 @@ impl Card {
     fn ui(&self, ui: &Ui, r: Rect, stage: Rect, response: &egui::Response, now: Option<TextureId>) {
         const ROUND: f32 = 10.0;
         let p = ui.painter();
-        let ground = if self.pale { look::SHEET } else { RAISED };
+        let ground = if self.ground.light {
+            look::SHEET
+        } else {
+            RAISED
+        };
         p.rect_filled(stage, ROUND, ground);
         let picture = now.or(self.picture.as_ref().map(|c| c.id));
         if let Some(picture) = picture {

@@ -16,7 +16,7 @@ use eframe::egui::{
 use crate::acp;
 use crate::agent;
 use crate::agents::OWN;
-use crate::alive::{self, Alive};
+use crate::alive::{self, Alive, Comparing, Ground, SOON};
 use crate::attach::{self, Attached, Picture};
 use crate::bench::Bench;
 use crate::cast::EXAMPLES;
@@ -172,6 +172,9 @@ struct Tab {
     ended: bool,
     /// The small pictures on the card of a drawing that has begun to move.
     alive: Option<Alive>,
+    ground: Ground,
+    /// The card whose thing is compared with the drawing it was, and both while the graphics card has them.
+    compares: Option<(usize, Option<Comparing>)>,
     /// The drawing before is in view, and this mode and clip come back after it.
     aside: Option<(Mode, String)>,
     /// The list of what it can be is open below this place.
@@ -214,6 +217,8 @@ impl Tab {
             worked: false,
             ended: false,
             alive: None,
+            ground: Ground::default(),
+            compares: None,
             aside: None,
             kinds: None,
             tried_from: 0.0,
@@ -261,7 +266,13 @@ impl Tab {
     }
 
     /// Notes whether its agent has ended, and paints the small picture when the character is another one.
-    fn keep_sign(&mut self, painter: &Painter, in_view: bool, zoom: f32) {
+    fn keep_sign(&mut self, ctx: &egui::Context, painter: &Painter, in_view: bool, zoom: f32) {
+        if self.ground.waits() {
+            self.ground.look();
+            self.draw.pale = self.ground.light;
+            self.moves.pale = self.ground.light;
+            ctx.request_repaint_after(SOON);
+        }
         let works = self.chat.busy();
         self.ended = !in_view && !works && (self.ended || self.worked);
         self.worked = works;
@@ -297,9 +308,7 @@ impl Tab {
     /// A drawing of dark lines gets a light ground by itself.
     fn see_ground(&mut self, painter: &Painter) {
         if let Some((_, face)) = &self.face {
-            let lost = alive::lost_in_the_dark(painter, face);
-            self.draw.pale = alive::wants_light(lost, self.draw.pale);
-            self.moves.pale = self.draw.pale;
+            self.ground.ask(painter, face);
             let finished = self.document.as_ref().and_then(|d| d.character.as_ref());
             self.moves.left =
                 finished.is_some_and(|f| alive::faces_left(&f.character, &f.texts[1]));
@@ -680,7 +689,12 @@ impl App {
             // Below the settings nothing of it is painted.
             Some(document) if self.preferences.is_some() => !document.busy(),
             None if self.preferences.is_some() => true,
-            Some(document) => self.tab.ready && !document.busy() && !self.tab.show.busy(),
+            Some(document) => {
+                let tab = &self.tab;
+                let alive = tab.alive.as_ref().is_some_and(|a| a.ground.waits());
+                let asks = tab.ground.waits() || tab.compares.is_some() || alive;
+                tab.ready && !document.busy() && !tab.show.busy() && !asks
+            }
             None => self.start.settled(),
         }
     }
@@ -1018,9 +1032,23 @@ impl App {
             && made.differs.is_none()
             && card.after == shown.finished.texts
         {
-            let before = Scene::read(&card.before[1], None).ok();
-            let differs = before.and_then(|b| alive::compare(&self.painter, &b, shown));
-            self.tab.chat.compared(item, differs.unwrap_or_default());
+            if self.tab.compares.as_ref().is_none_or(|c| c.0 != item) {
+                let before = Scene::read(&card.before[1], None).ok();
+                let both = before.and_then(|b| alive::compare(&self.painter, &b, shown));
+                self.tab.compares = Some((item, both));
+            }
+            let both = self.tab.compares.as_mut().and_then(|c| c.1.as_mut());
+            if let Some(differs) = both.map_or(
+                Some(crate::chat::asked::Differs::default()),
+                Comparing::answer,
+            ) {
+                self.tab.compares = None;
+                self.tab.chat.compared(item, differs);
+            } else {
+                ctx.request_repaint_after(SOON);
+            }
+        } else {
+            self.tab.compares = None;
         }
         if let Some(shown) = &self.tab.shown {
             let c = &shown.finished.character;
@@ -2228,7 +2256,7 @@ impl App {
         let differs = self.tab.chat.made_last().and_then(|m| m.2.differs);
         Some(chat_panel::Pictures {
             both: [alive.before.as_ref().map(|c| c.id), Some(alive.now.id)],
-            pale: self.tab.draw.pale || alive.pale,
+            pale: self.tab.draw.pale || alive.ground.light,
             mark: differs.and_then(|d| alive.mark(d)),
         })
     }
@@ -3330,9 +3358,9 @@ impl eframe::App for App {
             tab.refresh_behind(&ctx);
         }
         let zoom = ctx.pixels_per_point();
-        self.tab.keep_sign(&self.painter, true, zoom);
+        self.tab.keep_sign(&ctx, &self.painter, true, zoom);
         for tab in &mut self.others {
-            tab.keep_sign(&self.painter, false, zoom);
+            tab.keep_sign(&ctx, &self.painter, false, zoom);
         }
         let whole = self.below_strip(window);
         let strip = window.with_max_y(window.top() + tabs::high(self.size));

@@ -1,5 +1,7 @@
 //! Paints a character into a picture, with the soft edges of vector.gdshader and eye_mask.gdshader in the Godot addon.
 
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+
 use bonekit_play::{Character, Frame, Layer, Vertex};
 use eframe::egui::TextureId;
 use eframe::egui_wgpu::RenderState;
@@ -78,6 +80,25 @@ impl Drop for Canvas {
 impl Canvas {
     pub fn size(&self) -> [u32; 2] {
         [self.texture.width(), self.texture.height()]
+    }
+}
+
+/// The pixels of a picture, as soon as the graphics card has them. No window may wait for them: where there is no such
+/// card that takes seconds, and Windows throws away what the hand does over a window that is silent for so long.
+pub struct Asked {
+    pixels: Receiver<Vec<u8>>,
+    state: RenderState,
+}
+
+impl Asked {
+    /// None as long as it takes. Nothing at all if the card has failed.
+    pub fn answer(&self) -> Option<Vec<u8>> {
+        let _ = self.state.device.poll(wgpu::PollType::Poll);
+        match self.pixels.try_recv() {
+            Ok(pixels) => Some(pixels),
+            Err(TryRecvError::Empty) => None,
+            Err(TryRecvError::Disconnected) => Some(vec![]),
+        }
     }
 }
 
@@ -397,8 +418,8 @@ impl Painter {
         self.state.queue.submit([encoder.finish()]);
     }
 
-    /// The picture as RGBA, colours multiplied by alpha. For the comparison with Godot.
-    pub fn read(&self, from: &Canvas) -> Vec<u8> {
+    /// Asks for the picture as RGBA, colours multiplied by alpha.
+    pub fn ask(&self, from: &Canvas) -> Asked {
         let size = from.texture.size();
         let row = (size.width * 4).next_multiple_of(256);
         let device = &self.state.device;
@@ -422,16 +443,29 @@ impl Painter {
             size,
         );
         self.state.queue.submit([encoder.finish()]);
-        let whole = buffer.slice(..);
-        whole.map_async(wgpu::MapMode::Read, |done| {
-            done.expect("a buffer made for reading");
+        let (sender, pixels) = channel();
+        let here = buffer.clone();
+        buffer.map_async(wgpu::MapMode::Read, .., move |done| {
+            if done.is_ok()
+                && let Ok(data) = here.slice(..).get_mapped_range()
+            {
+                let rows = data.chunks(row as usize);
+                let rows = rows.flat_map(|r| &r[..size.width as usize * 4]);
+                // Nobody may want it any more.
+                let _ = sender.send(rows.copied().collect());
+            }
         });
-        let poll = device.poll(wgpu::PollType::wait_indefinitely());
+        Asked {
+            pixels,
+            state: self.state.clone(),
+        }
+    }
+
+    /// The same at once. Only for tests, because it waits.
+    pub fn read(&self, from: &Canvas) -> Vec<u8> {
+        let asked = self.ask(from);
+        let poll = self.state.device.poll(wgpu::PollType::wait_indefinitely());
         poll.expect("the graphics card answers");
-        let data = whole.get_mapped_range().expect("it is mapped now");
-        let rows = data.chunks(row as usize);
-        rows.flat_map(|r| &r[..size.width as usize * 4])
-            .copied()
-            .collect()
+        asked.answer().expect("it has been waited for")
     }
 }

@@ -1,6 +1,8 @@
 //! What a drawing has become: the two small pictures on its card, whether it still is the drawing of the person, whether
 //! it looks to the left, and whether it can be seen on a dark ground.
 
+use std::time::Duration;
+
 use bonekit_core::Scene;
 use bonekit_play::Character;
 use eframe::egui::{Rect, pos2};
@@ -11,9 +13,11 @@ use crate::app::Shown;
 use crate::chat::asked::Differs;
 use crate::draw;
 use crate::look;
-use crate::paint::{Canvas, Painter, View};
+use crate::paint::{Asked, Canvas, Painter, View};
 use crate::playback::Playback;
 
+/// How soon to look again whether the graphics card has answered.
+pub const SOON: Duration = Duration::from_millis(30);
 /// The longer side of the pictures that are compared, in pixels.
 const LONG: f64 = 640.0;
 /// How much of a small picture the drawing fills, and into how many fields each side is cut to find where it differs.
@@ -76,8 +80,16 @@ fn over(seen: Rect, size: [u32; 2], foot: Point, left: bool) -> View {
     }
 }
 
-/// Paints the drawing as it was and the character as drawn at the same place, and counts what is different.
-pub fn compare(painter: &Painter, before: &Scene, shown: &Shown) -> Option<Differs> {
+/// The drawing as it was and the character as drawn at the same place, on their way from the graphics card.
+pub struct Comparing {
+    both: [Asked; 2],
+    got: [Option<Vec<u8>>; 2],
+    size: [u32; 2],
+    seen: [f64; 4],
+}
+
+/// Paints both, so that what is different can be counted.
+pub fn compare(painter: &Painter, before: &Scene, shown: &Shown) -> Option<Comparing> {
     let [x0, y0, x1, y1] = around(before)?;
     // Some room, for what has grown.
     let room = 0.05 * (x1 - x0).max(y1 - y0).max(1.0);
@@ -101,7 +113,30 @@ pub fn compare(painter: &Painter, before: &Scene, shown: &Shown) -> Option<Diffe
     let mut canvas = painter.canvas(size);
     let clear = Some(wgpu::Color::TRANSPARENT);
     painter.draw(&frame, &shown.atlas, &mut canvas, view, clear);
-    let [was, now] = [&was, &canvas].map(|c| painter.read(c));
+    Some(Comparing {
+        both: [&was, &canvas].map(|c| painter.ask(c)),
+        got: [None, None],
+        size,
+        seen: [x0, y0, x1, y1],
+    })
+}
+
+impl Comparing {
+    /// None until both have arrived.
+    pub fn answer(&mut self) -> Option<Differs> {
+        for (got, asked) in self.got.iter_mut().zip(&self.both) {
+            if got.is_none() {
+                *got = asked.answer();
+            }
+        }
+        let [Some(was), Some(now)] = &self.got else {
+            return None;
+        };
+        Some(count(was, now, self.size, self.seen))
+    }
+}
+
+fn count(was: &[u8], now: &[u8], size: [u32; 2], [x0, y0, x1, y1]: [f64; 4]) -> Differs {
     let (mut drawn, mut off) = (0_u32, 0_u32);
     let mut fields = [0_u32; FIELDS * FIELDS];
     let field = |n: usize, long: u32| n * FIELDS / long as usize;
@@ -132,14 +167,39 @@ pub fn compare(painter: &Painter, before: &Scene, shown: &Shown) -> Option<Diffe
         at[2] = at[2].max(end(x + 1, x0, x1));
         at[3] = at[3].max(end(y + 1, y0, y1));
     }
-    Some(Differs {
+    Differs {
         part: f64::from(off) / f64::from(drawn.max(1)),
         at,
-    })
+    }
+}
+
+/// Whether something gets the light ground by itself. Its picture tells that a moment after it was painted.
+#[derive(Default)]
+pub struct Ground {
+    pub light: bool,
+    asked: Option<Asked>,
+}
+
+impl Ground {
+    pub fn ask(&mut self, painter: &Painter, canvas: &Canvas) {
+        self.asked = Some(painter.ask(canvas));
+    }
+
+    pub fn waits(&self) -> bool {
+        self.asked.is_some()
+    }
+
+    /// Takes the answer if it is there.
+    pub fn look(&mut self) {
+        if let Some(pixels) = self.asked.as_ref().and_then(Asked::answer) {
+            self.asked = None;
+            self.light = wants_light(lost_in_the_dark(&pixels), self.light);
+        }
+    }
 }
 
 /// How much of what is on this picture can hardly be told from the dark ground of the canvas, from 0 to 1.
-pub fn lost_in_the_dark(painter: &Painter, canvas: &Canvas) -> f64 {
+fn lost_in_the_dark(pixels: &[u8]) -> f64 {
     let bright = |rgb: [f64; 3]| {
         let [r, g, b] = rgb.map(|c| libm::pow(c, 2.2));
         0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05
@@ -147,7 +207,7 @@ pub fn lost_in_the_dark(painter: &Painter, canvas: &Canvas) -> f64 {
     let ground =
         bright([look::WELL.r(), look::WELL.g(), look::WELL.b()].map(|n| f64::from(n) / 255.0));
     let (mut all, mut lost) = (0.0, 0.0);
-    for p in painter.read(canvas).chunks(4).filter(|p| p[3] > 20) {
+    for p in pixels.chunks(4).filter(|p| p[3] > 20) {
         let alpha = f64::from(p[3]) / 255.0;
         let colour = [p[0], p[1], p[2]].map(|n| (f64::from(n) / 255.0 / alpha).min(1.0));
         all += alpha;
@@ -159,7 +219,7 @@ pub fn lost_in_the_dark(painter: &Painter, canvas: &Canvas) -> f64 {
 }
 
 /// Whether a drawing gets the light ground by itself. One that has it keeps it until much of it could be seen without.
-pub fn wants_light(lost: f64, has: bool) -> bool {
+fn wants_light(lost: f64, has: bool) -> bool {
     lost > if has { 0.35 } else { 0.6 }
 }
 
@@ -182,7 +242,7 @@ pub struct Alive {
     of: (usize, [u32; 2]),
     pub before: Option<Canvas>,
     /// The drawing was one of dark lines. What it is now may be bright, if the agent has filled it.
-    pub pale: bool,
+    pub ground: Ground,
     /// What of the drawing lies in that picture.
     frame: Rect,
     /// Where on it the character stands, in this version.
@@ -219,10 +279,13 @@ impl Alive {
         let mut alive = old.filter(|a| a.of == of).unwrap_or_else(|| {
             let frame = frame(before, size);
             let before = draw::part_of(painter, before, size, frame);
-            let lost = |c| lost_in_the_dark(painter, c);
+            let mut ground = Ground::default();
+            if let Some(before) = &before {
+                ground.ask(painter, before);
+            }
             Alive {
                 of,
-                pale: before.as_ref().is_some_and(|c| wants_light(lost(c), false)),
+                ground,
                 before,
                 frame,
                 foot: (shown.version, foot(shown).0),
@@ -230,6 +293,7 @@ impl Alive {
                 play: Playback::default(),
             }
         });
+        alive.ground.look();
         let clip = c.clip(clip).or(c.clip("idle")).unwrap_or(0);
         if alive.play.clip != clip {
             alive.play.choose(clip);
