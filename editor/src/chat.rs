@@ -312,6 +312,8 @@ pub struct Chat {
     settled: u64,
     /// The drawing has just become something that moves, and this is the movement to show.
     pub became: Option<String>,
+    /// The last answer has brought this move, which was not there before.
+    pub brought: Option<String>,
     /// The last message ended before the agent was done.
     broken: bool,
     /// The next message asks once more for what was taken back.
@@ -363,6 +365,7 @@ impl Default for Chat {
             asking: None,
             settled: 0,
             became: None,
+            brought: None,
             broken: false,
             once_more: false,
         }
@@ -1580,6 +1583,7 @@ impl Chat {
                 false => changed::tell(&before, &after),
             };
             self.left = Some(after.clone());
+            self.brought = changed::new_move(&before, &after);
             self.items.push(Item::Changed(Box::new(Changed {
                 before,
                 after,

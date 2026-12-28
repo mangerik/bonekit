@@ -587,15 +587,15 @@ Then read `bonekit guide data` and `bonekit guide movement`, or `bonekit guide u
 
 **Keep the drawing.** Every shape, curve and colour stays, with its id, in its order. Change `drawing.svg` only with small edits, never by writing the file anew, and only for this:
 
-- **Group what moves together** into `<g id="...">` with plain names such as `body`, `head`, `leg_near`. A part of `[parts]` is one such group, or one shape with an id. Every shape lies in a part, or it stands still while the rest moves.
+- **Group what moves together** into `<g id="...">` with plain names such as `body`, `head`, `leg_near`. A part of `[parts]` is one such group, or one shape with an id. Every shape has to lie in a part: one that lies in none is not seen while the thing moves.
 - **Cut a shape that has to be more than one part**, such as a body with its legs in one path. Cut a leg off high inside of the body, two or three times as wide as the leg above the place where it comes out, and let both pieces overlap there, so that no step shows at the hip in any pose. The new edge lies inside of the other piece, in the same colour; the edge that is seen keeps its own points.
 - **What a moving part uncovers** is closed below it, in the colour that belongs there.
 - **Give the far one of two legs or arms of the same colour a slight dark tint**, `tint = [0.88, 0.88, 0.92, 1]` in its line of `[parts]`, only where the two cannot be told apart when they cross.
-- **A game character faces right in the file.** If the drawing faces left, put all of it into one group with `transform="matrix(-1 0 0 1 <width> 0)"`, where the width is that of the `viewBox`. The editor goes on showing it facing left. A mascot and a component stay as they are drawn.
+- **A game character faces right in the file.** If the drawing faces left, put all of it into one group with `transform="matrix(-1 0 0 1 <width> 0)"`, where the width is that of the `viewBox`. The editor goes on showing it facing left, so do not say to the person that it faces or walks the other way. A mascot and a component stay as they are drawn.
 
 **Choose what bends.**
 
-- Bend a leg only where its edge runs smoothly, never in the notch above a foot or a paw, and keep the foot stiff. A short leg needs no knee that shows: a small bend is enough.
+- Bend a leg only where its edge runs smoothly, never in the notch above a foot or a paw, and keep the foot stiff. A short leg needs no knee that shows: keep `lift` at about a tenth of the leg that is seen, and `roll` at 6 or less, or the knee pushes a bump out of the outline below the hip.
 - A small stiff thing, such as a tuft, a hat, a beak or a parcel, turns on one bone or goes with what carries it. It never bends, and it is no chain. Only what is long and soft is one: a tail, long ears, a scarf.
 - A hand that holds something stays at it. If the thing is held in front of the body, the arms go with it.
 - What belongs to the ground stays there: a shadow, or the light that a lamp throws. When its lamp moves, the light turns with the lamp a little and never goes below the ground.
@@ -842,7 +842,17 @@ The **layers** are at the left, each with a small picture. The top one lies in f
 - **With nothing chosen** you ask for something new, such as *draw a hat*, or for all of the drawing.
 - **Undo** takes the whole answer back in one step.
 
-- **A new drawing gets its name when you save it.** It becomes a folder with `drawing.svg` in it. Without a `character.toml` it is only a drawing, so *Watch*, *Joints* and *Pose* wait until it has one. Your agent can write it.
+**Make it move.** Press *Make it move* below a drawing that does not move yet, and say how, such as *make it walk*. The same words in the field for messages do it too, in every language, and you need not say what it is. Your agent gets all of the drawing for about two minutes and says what it is at; you can look around, zoom and press *Stop*. Then the thing moves on the canvas, facing the way you drew it:
+
+- **The card** in the chat shows your drawing and the thing that moves. Press either of them to see it large. **Take back** gives you the drawing alone again, exactly as it was.
+- **What it has become** stands at the top left: a game character, a mascot or a UI component. Press it to choose another one, and your agent makes that of it.
+- **A game character has more moves** than the one you asked for. The card names those that nobody has looked at yet: press them in the list at the left before you use them.
+- **Your drawing stays yours.** The agent cuts it into parts, but at rest it looks as before. If more than a hundredth of it looks different, the card says so and marks where.
+- **Go on afterwards** as before: draw on it, ask for one part, or ask for another movement. What you add lies in no part yet and is seen only in *Draw* until it does; the editor says so.
+
+A drawing of dark lines, which could hardly be seen on the dark canvas, gets a light ground by itself. The sun at the top right changes it.
+
+- **A new drawing gets its name when you save it.** It becomes a folder with `drawing.svg` in it. Without a `character.toml` it is only a drawing, so *Watch*, *Joints* and *Pose* wait until it has one. *Make it move* gives it one.
 - **Only what you touch changes in the file.** Every other shape, comment and attribute stays as it was, byte for byte.
 - **A rectangle or an ellipse becomes a free shape** when you pull its points. The editor says so once. A shape from Inkscape, Figma or Affinity can be changed at its points in the same way.
 - **What Bonekit cannot show**, such as a blur, stays in the file. A red sign at the layer says what it is.

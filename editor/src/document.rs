@@ -918,7 +918,10 @@ impl Document {
         // Never into one that is there: something of somebody may lie in it.
         std::fs::create_dir(folder).map_err(trouble)?;
         let folder = folder.canonicalize().map_err(trouble)?;
-        self.aside.finish();
+        // Waits for what is still written into the old folder. The new one needs somebody who writes as well.
+        let lies = self.aside.lies;
+        self.aside = Aside::new();
+        self.aside.lies = lies;
         let name = folder.file_name().unwrap_or_default();
         let name = name.to_string_lossy().into_owned();
         let old = std::mem::replace(&mut self.path, folder);

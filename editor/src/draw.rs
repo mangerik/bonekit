@@ -45,7 +45,7 @@ const FIRST: &str = "#635BFF";
 const SAYS: f64 = 7.0;
 /// What is said when the second use of a drawing is pressed.
 const TWICE: &str = "Drawn once, used twice. This is the one that both are made of";
-const IN_NO_PART: &str = "This lies in no part of the character yet, so it does not move with it. Pull it into a group in the layers";
+const IN_NO_PART: &str = "This lies in no part of the character yet, so it is not seen when that moves. Pull it into a group in the layers";
 /// Units that a second copy lies beside the first.
 const BESIDE: f64 = 10.0;
 
@@ -1140,7 +1140,7 @@ impl Draw {
     }
 
     /// Where a new shape goes: into the group that was gone into. In a character also into the part in hand, because
-    /// what lies in no part does not move with it.
+    /// what lies in no part is not seen when it moves.
     fn goes_into(&self, document: &Document) -> usize {
         let scene = self.scene.as_ref();
         match (scene, &self.chosen[..]) {

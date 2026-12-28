@@ -33,6 +33,14 @@ const SETTINGS: [&str; 8] = [
 /// More lines than this would fill the chat.
 const MOST: usize = 6;
 
+/// The first move of its own that a thing has now and did not have before. One that did not move had none to add to.
+pub fn new_move(old: &[String; 2], new: &[String; 2]) -> Option<String> {
+    let clips = |text: &str| Some(Outline::read(text).ok()?.clips());
+    let had = clips(&old[0]).filter(|_| !old[0].is_empty())?;
+    let new = clips(&new[0])?.into_iter().find(|c| !had.contains(c))?;
+    new.strip_prefix("clip.").map(String::from)
+}
+
 pub fn tell(old: &[String; 2], new: &[String; 2]) -> Told {
     let changes = Changes::between(
         old.each_ref().map(|t| &t[..]),

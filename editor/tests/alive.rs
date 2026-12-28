@@ -295,6 +295,8 @@ fn nobody_has_to_choose_a_kind_or_the_right_words() {
         test.window.picture(&format!("alive-{name}-1"));
         assert!(test.said(says), "{name}");
         assert!(!test.said("The drawing itself changed too"), "{name}");
+        let changed = test.window.harness.state().changed_at_rest().unwrap();
+        assert!(changed < 0.004, "{name}: {changed}");
         test.window.press("Take back");
         test.window.run(5);
         assert_eq!([test.text(), test.disk()], [drawn.before, drawn.before]);
@@ -467,7 +469,14 @@ fn the_hand_goes_on_before_and_after() {
     test.wait_for_file(&more);
     test.end();
     test.window.settle();
+    // It arrives a moment after the last word of the agent.
+    let start = Instant::now();
+    while test.window.playing().0 != "nod" && start.elapsed() < Duration::from_secs(10) {
+        std::thread::sleep(Duration::from_millis(5));
+        test.window.run(1);
+    }
     test.window.picture("alive-on-2");
+    assert_eq!(test.window.playing().0, "nod", "what was asked for is seen");
     assert_eq!(test.text(), third);
     assert_eq!(test.prompts().len(), 2);
 }

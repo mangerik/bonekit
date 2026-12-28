@@ -708,6 +708,12 @@ impl App {
         self.tab.draw.chosen_names()
     }
 
+    /// How much of the drawing looks different at rest since it has begun to move, from 0 to 1, for tests.
+    pub fn changed_at_rest(&self) -> Option<f64> {
+        let made = self.tab.chat.made_last()?.2;
+        Some(made.differs?.part)
+    }
+
     /// The name of the chosen clip and the second in it.
     pub fn playing(&self) -> Option<(&str, f64)> {
         let c = &self.tab.shown.as_ref()?.finished.character;
@@ -1021,6 +1027,15 @@ impl App {
                     .seek(c, (c.clips[clip].length * 50.0).round() / 100.0);
                 self.tab.mode = Mode::Pose;
                 self.tab.design = true;
+            }
+            // What was asked for is seen, unless the hand is at work on something else.
+            let brought = self.tab.chat.brought.as_ref();
+            if let Some(clip) = brought.and_then(|name| c.clip(name)) {
+                self.tab.chat.brought = None;
+                if matches!(self.tab.mode, Mode::Watch | Mode::Try) {
+                    self.tab.play.choose(clip);
+                    self.tab.play.playing = true;
+                }
             }
             let current = document.current();
             self.tab.hand.refresh(&shown.finished, version, current);

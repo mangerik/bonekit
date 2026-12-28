@@ -9,7 +9,6 @@ use kurbo::{Affine, Point};
 
 use crate::app::Shown;
 use crate::chat::asked::Differs;
-use crate::clips;
 use crate::draw;
 use crate::look;
 use crate::paint::{Canvas, Painter, View};
@@ -55,6 +54,28 @@ fn around(scene: &Scene) -> Option<[f64; 4]> {
     Some([all.x0, all.y0, all.x1, all.y1])
 }
 
+/// Where on the drawing the character stands, and whether it lies in a mirror in its files.
+fn foot(shown: &Shown) -> (Point, bool) {
+    let finished = &shown.finished;
+    let now = Scene::read(&finished.texts[1], None).ok();
+    let now = now.as_ref().filter(|_| !finished.character.is_mascot());
+    let back = now.and_then(mirrored);
+    let [x, y] = finished.origin;
+    let foot = back.map_or(Affine::IDENTITY, |m| m.1) * Point::new(x, y);
+    (foot, back.is_some())
+}
+
+/// Shows the character at the place of the drawing in a picture that holds this much of it.
+fn over(seen: Rect, size: [u32; 2], foot: Point, left: bool) -> View {
+    let [wide, high] = size.map(|n| n as f32);
+    let scale = (wide / seen.width()).min(high / seen.height());
+    let foot = pos2(foot.x as f32, foot.y as f32) - seen.center();
+    View {
+        scale: [if left { -scale } else { scale }, scale],
+        shift: [wide / 2.0 + foot.x * scale, high / 2.0 + foot.y * scale],
+    }
+}
+
 /// Paints the drawing as it was and the character as drawn at the same place, and counts what is different.
 pub fn compare(painter: &Painter, before: &Scene, shown: &Shown) -> Option<Differs> {
     let [x0, y0, x1, y1] = around(before)?;
@@ -63,14 +84,12 @@ pub fn compare(painter: &Painter, before: &Scene, shown: &Shown) -> Option<Diffe
     let [x0, y0, x1, y1] = [x0 - room, y0 - room, x1 + room, y1 + room];
     let scale = LONG / (x1 - x0).max(y1 - y0);
     let size = [x1 - x0, y1 - y0].map(|n| (n * scale).ceil().max(1.0) as u32);
-    let frame = Rect::from_min_max(pos2(x0 as f32, y0 as f32), pos2(x1 as f32, y1 as f32));
-    let was = draw::part_of(painter, before, size, frame)?;
+    let seen = Rect::from_min_max(pos2(x0 as f32, y0 as f32), pos2(x1 as f32, y1 as f32));
+    let was = draw::part_of(painter, before, size, seen)?;
 
     let finished = &shown.finished;
     let c = &finished.character;
-    let now = Scene::read(&finished.texts[1], None).ok();
-    let back = now.as_ref().filter(|_| !c.is_mascot()).and_then(mirrored);
-    let back = back.map_or(Affine::IDENTITY, |m| m.1);
+    let (foot, back) = foot(shown);
     // Every bone as it is drawn, and in view what is in view while it stands. The shadow is no part of the drawing.
     let mut pose = c.drawn();
     for (shown, rest) in pose.shown.iter_mut().zip(c.rest().shown) {
@@ -78,18 +97,7 @@ pub fn compare(painter: &Painter, before: &Scene, shown: &Shown) -> Option<Diffe
     }
     let pieces = c.pieces(&pose, (Affine::scale(0.0), 0.0), &[]);
     let frame = c.draw(&pose, &pieces);
-    let [ox, oy] = finished.origin;
-    let foot = back * Point::new(ox, oy);
-    let turned = if back.as_coeffs()[0] < 0.0 { -1.0 } else { 1.0 };
-    let (wide, high) = (f64::from(size[0]), f64::from(size[1]));
-    let middle = [(x0 + x1) / 2.0, (y0 + y1) / 2.0];
-    let view = View {
-        scale: [(turned * scale) as f32, scale as f32],
-        shift: [
-            (wide / 2.0 + (foot.x - middle[0]) * scale) as f32,
-            (high / 2.0 + (foot.y - middle[1]) * scale) as f32,
-        ],
-    };
+    let view = over(seen, size, foot, back);
     let mut canvas = painter.canvas(size);
     let clear = Some(wgpu::Color::TRANSPARENT);
     painter.draw(&frame, &shown.atlas, &mut canvas, view, clear);
@@ -175,6 +183,8 @@ pub struct Alive {
     pub before: Option<Canvas>,
     /// What of the drawing lies in that picture.
     frame: Rect,
+    /// Where on it the character stands, in this version.
+    foot: (u64, Point),
     pub now: Canvas,
     play: Playback,
 }
@@ -210,6 +220,7 @@ impl Alive {
                 of,
                 before: draw::part_of(painter, before, size, frame),
                 frame,
+                foot: (shown.version, foot(shown).0),
                 now: painter.canvas(size),
                 play: Playback::default(),
             }
@@ -219,12 +230,11 @@ impl Alive {
             alive.play.choose(clip);
         }
         alive.play.pass(dt);
-        // The place is that of its picture in the list, so it does not jump while it moves.
-        let (_, mut view) = clips::scene(c, clip, size);
-        if left {
-            view.scale[0] = -view.scale[0];
-            view.shift[0] = size[0] as f32 - view.shift[0];
+        if alive.foot.0 != shown.version {
+            alive.foot = (shown.version, foot(shown).0);
         }
+        // Where the drawing lies in the picture beside it, so that the two can be compared.
+        let view = over(alive.frame, size, alive.foot.1, left);
         let now = alive.play.now(c);
         let clear = Some(wgpu::Color::TRANSPARENT);
         let frame = c.frame(&now.pose, now.playing);

@@ -450,6 +450,27 @@ mod tests {
         folder.canonicalize().unwrap()
     }
 
+    /// It once stopped putting work aside as soon as a new drawing had its name.
+    #[test]
+    fn a_drawing_with_a_new_name_is_kept_safe_too() {
+        let (old, mut document) = open("named");
+        let new = old.with_file_name(format!("bonekit-lent-new-name-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&new);
+        document.settle(&new).unwrap();
+        document.lend(vec![]);
+        assert!(new.join(BEFORE[1]).exists());
+        document.take_answer().unwrap();
+        document.draw(DOG.replace("150", "151"));
+        document.end_gesture();
+        document.keep_beside();
+        drop(document);
+        assert!(!new.join(BEFORE[1]).exists(), "the agent is done");
+        assert!(new.join(LEFT_OVER[1]).exists(), "nobody has saved it");
+        for folder in [old, new] {
+            std::fs::remove_dir_all(folder).unwrap();
+        }
+    }
+
     fn open(name: &str) -> (PathBuf, Document) {
         let folder = folder(name);
         let document = Document::open(&folder, &egui::Context::default());

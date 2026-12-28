@@ -271,6 +271,112 @@ fn leads_to_the_agents_when_there_is_nobody_who_draws() {
     }
 }
 
+/// The whole way of a new person: the welcome, a blank canvas, two shapes, "Make it move", and into a page. The stand-in
+/// writes what an agent would.
+#[test]
+fn goes_from_the_blank_canvas_to_a_page_of_ones_own() {
+    let _alone = never_started("less");
+    let home = home("whole-way");
+    let mut window = first_start();
+    window.harness.state_mut().set_home(home.clone());
+    let place = programs(&home, &["claude-agent-acp", "bonekit"]);
+    window.harness.state_mut().look_for_agents_in(place);
+    for _ in 0..3 {
+        window.key(Key::Enter);
+    }
+    window.press("Blank canvas");
+    window.picture("way-1-welcome");
+    window.press("Start drawing");
+    window.settle();
+    assert_eq!(step(&window), None);
+    window.picture("way-2-canvas");
+    assert!(!there(&window, "Make it move"), "there is nothing yet");
+    for (key, from, by) in [
+        (Key::O, pos2(520.0, 300.0), vec2(260.0, 240.0)),
+        (Key::R, pos2(620.0, 200.0), vec2(40.0, 130.0)),
+    ] {
+        window.key(key);
+        window.run(40);
+        window.pull(from, by);
+        window.release(from + by);
+        window.run(2);
+    }
+    window.picture("way-3-drawn");
+    let draft = window.harness.state().document().unwrap().path.clone();
+    let made = home.with_file_name("made");
+    let go = home.join("go");
+    for folder in [&made, &go] {
+        std::fs::create_dir_all(folder).unwrap();
+    }
+    let drawn = window.harness.state().document().unwrap().drawing.clone();
+    std::fs::write(made.join("drawing.svg"), &drawn).unwrap();
+    let data = r#"[character]
+kind = "ui"
+box = [0, 0, 512, 512]
+
+[parts]
+body = { art = "ellipse-1", at = [226, 207] }
+hat = { art = "rectangle-1", on = "body", at = [217, 130] }
+
+[clip.wave]
+length = 1.0
+hat = [[0.0, 0], [0.5, 12], [1.0, 0]]
+"#;
+    std::fs::write(made.join("character.toml"), data).unwrap();
+    std::fs::write(go.join("1"), format!("write {}\n", made.display())).unwrap();
+    std::fs::write(go.join("2"), "end\n").unwrap();
+    window.press("Make it move");
+    window.run(3);
+    window.picture("way-4-asks");
+    // The word at which the stand-in begins.
+    window.command(Modifiers::COMMAND, Key::A);
+    window
+        .harness
+        .event(Event::Text("Grow and make it move".into()));
+    window.run(2);
+    window.key(Key::Enter);
+    // Where it goes, and in which folder the agent works.
+    if there(&window, "Go on") {
+        window.press("Go on");
+    }
+    window.run(3);
+    window.picture("way-5-name");
+    window.harness.get_by_label("Name of the drawing");
+    window.harness.event(Event::Text("nubi".into()));
+    window.run(2);
+    window.key(Key::Enter);
+    let start = Instant::now();
+    while !there(&window, "Keep") || window.harness.state().agent_works() {
+        assert!(start.elapsed().as_secs() < 20, "nothing came");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        window.run(1);
+    }
+    window.run(30);
+    window.picture("way-6-moves");
+    window.press("Keep");
+    window.run(5);
+    window.picture("way-7-kept");
+    window.harness.state_mut().browse = Box::new(|_| {});
+    window.press("Put it in a web page");
+    window.run(5);
+    window.picture("way-8-page");
+    let document = window.harness.state().document().unwrap();
+    assert_eq!(document.path, home.canonicalize().unwrap().join("nubi"));
+    assert!(!draft.exists(), "nothing is left behind");
+    let begun = document.path.join("drawing.before.svg");
+    assert!(!begun.exists(), "it would come back at the next start");
+    if cfg!(bonekit_player) {
+        let page = std::fs::read(document.path.join("web/nubi.bonekit")).unwrap();
+        assert!(
+            page == bonekit_core::compile_folder(&document.path)
+                .ok()
+                .unwrap()
+                .bytes
+        );
+    }
+    remove(&home);
+}
+
 /// Whoever wants a component gets to where they are, with an agent or without.
 #[test]
 fn leads_to_the_components() {

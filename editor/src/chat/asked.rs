@@ -489,11 +489,16 @@ impl Chat {
             .iter()
             .map(|n| n.trim_start_matches("clip.").into())
             .collect();
-        let looked: Vec<String> = self
-            .steps()
-            .flat_map(|s| moments(&s.tool))
-            .map(|m| m.0)
-            .collect();
+        // A sheet of everything has one small picture of each move, which is no look at how it moves.
+        let looked = |s: &super::Step| {
+            let all: Vec<String> = moments(&s.tool).into_iter().map(|m| m.0).collect();
+            let count = |name: &String| all.iter().filter(|n| *n == name).count();
+            all.iter()
+                .filter(|n| count(n) > 2)
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        let looked: Vec<String> = self.steps().flat_map(looked).collect();
         let being = Being::of(&c);
         let made = Made {
             being,
@@ -520,12 +525,12 @@ impl Chat {
             names.collect::<Vec<_>>()
         });
         if let Some(names) = left_out.filter(|n| !n.is_empty()) {
-            let (lies, does, it) = match names.len() {
-                1 => ("lies", "does", "it"),
-                _ => ("lie", "do", "them"),
+            let (lies, seen, it) = match names.len() {
+                1 => ("lies", "it is", "it"),
+                _ => ("lie", "they are", "them"),
             };
             told.rows.push(changed::said(&format!(
-                "{} {lies} in no part yet and {does} not move with it. Ask for {it} too",
+                "{} {lies} in no part yet, so {seen} seen only in Draw. Ask for {it} too",
                 few(&names)
             )));
         }
@@ -630,6 +635,9 @@ impl Chat {
         };
         told.rows
             .extend(asked.says().iter().map(|s| changed::said(s)));
+        if asked.made.is_none() {
+            self.brought = changed::new_move(&answer.before, &answer.after);
+        }
         self.items.push(Item::Changed(Box::new(Changed {
             before: answer.before,
             after: answer.after,

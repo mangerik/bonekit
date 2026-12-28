@@ -198,7 +198,8 @@ impl Stand {
         }
     }
 
-    /// What can be seen in the drawing and lies in no part of the character: the outermost element of each.
+    /// What can be seen in the drawing and lies in no part of the character, so that it is not there when that moves: the
+    /// outermost element of each.
     pub fn left_out(&self, scene: &Scene) -> Vec<usize> {
         let known = |i: usize| self.is_part(scene, i);
         let mut out: Vec<usize> = vec![];

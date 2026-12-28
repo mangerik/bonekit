@@ -571,6 +571,46 @@ Bila gambarnya tidak bisa dijiplak, mulai dengan `bonekit new pip --mascot`, tar
 
 Di akhir, katakan kepada orangnya apa yang masih berbeda dari gambarnya.
 
+## Menghidupkan sebuah gambar
+
+Seseorang sudah membuat gambar, di `drawing.svg`, dan meminta dengan kata-katanya sendiri supaya gambar itu berjalan, melambai, berkedip, atau bergerak. Belum ada `character.toml`. Gambarnya adalah karya orang itu dan tetap seperti adanya; yang Anda tambahkan adalah yang menggerakkannya. Gaya, jumlah, dan kelima lapisan di panduan ini tidak berlaku, jadi abaikan petunjuk `flat`.
+
+**Tentukan ia apa**, menurut yang digambar dan yang diminta:
+
+| Ia adalah | `kind` di `[character]` | Gerakan |
+|---|---|---|
+| sosok berkaki yang berjalan, melompat, atau bertarung | tidak ada, karakter game | `[idle]` dan `[walk]` ditulis untuknya, yang lain sudah tersedia |
+| sosok atau benda yang berdiri di tempatnya dan menyampaikan sesuatu | `"mascot"` | `[idle]`, dan dua sampai empat klip seperti `[clip.wave]`, `[clip.hop]` |
+| sakelar, penanda muat, ikon, atau tombol halaman web | `"ui"` | jawabannya, di `[on]` dan `[clip.nama]` |
+
+Lalu baca `bonekit guide data` dan `bonekit guide movement`, atau `bonekit guide ui`, untuk cara menulisnya. Jangan memanggil `bonekit new`: tulis sendiri `character.toml`.
+
+**Pertahankan gambarnya.** Setiap bentuk, lengkungan, dan warna tetap, dengan id-nya dan urutannya. Ubah `drawing.svg` hanya dengan suntingan kecil, jangan pernah menulis ulang seluruh file, dan hanya untuk ini:
+
+- **Kelompokkan yang bergerak bersama** ke dalam `<g id="...">` dengan nama yang jelas seperti `body`, `head`, `leg_near`. Satu bagian di `[parts]` adalah satu kelompok seperti itu, atau satu bentuk dengan id. Setiap bentuk harus termasuk dalam sebuah bagian: yang tidak termasuk tidak terlihat saat bendanya bergerak.
+- **Potong bentuk yang harus menjadi lebih dari satu bagian**, misalnya badan dengan kaki dalam satu path. Potong kakinya tinggi di dalam badan, dua atau tiga kali lebar kaki di atas tempat ia keluar, dan biarkan kedua potongan saling menutupi di sana, supaya tidak ada undakan di pinggul dalam pose apa pun. Tepi barunya ada di dalam potongan yang lain, dengan warna yang sama; tepi yang terlihat tetap memakai titik-titiknya sendiri.
+- **Yang tersingkap oleh bagian yang bergerak** ditutup di bawahnya, dengan warna yang semestinya.
+- **Beri kaki atau lengan yang jauh sedikit lebih gelap** bila keduanya sewarna, `tint = [0.88, 0.88, 0.92, 1]` di barisnya di `[parts]`, hanya bila keduanya tidak bisa dibedakan saat bersilangan.
+- **Karakter game menghadap ke kanan di dalam file.** Bila gambarnya menghadap ke kiri, masukkan semuanya ke satu kelompok dengan `transform="matrix(-1 0 0 1 <lebar> 0)"`, dan lebarnya adalah lebar `viewBox`. Editor tetap menampilkannya menghadap ke kiri, jadi jangan katakan kepada orangnya bahwa ia menghadap atau berjalan ke arah lain. Maskot dan komponen tetap seperti digambar.
+
+**Pilih apa yang menekuk.**
+
+- Tekuk kaki hanya di tempat tepinya mulus, jangan pernah di lekuk di atas telapak atau cakar, dan biarkan telapaknya kaku. Kaki pendek tidak butuh lutut yang terlihat: `lift` sekitar sepersepuluh dari kaki yang terlihat, dan `roll` paling banyak 6, kalau tidak lututnya mendorong benjolan keluar dari garis luar di bawah pinggul.
+- Benda kecil yang kaku, seperti jambul, topi, paruh, atau bingkisan, berputar pada satu tulang atau ikut dengan yang membawanya. Ia tidak pernah menekuk, dan bukan rantai. Hanya yang panjang dan lembut yang menjadi rantai: ekor, telinga panjang, syal.
+- Tangan yang memegang sesuatu tetap memegangnya. Bila bendanya dipegang di depan badan, lengannya ikut bersamanya.
+- Yang termasuk tanah tetap di sana: bayangan, atau cahaya yang dijatuhkan lampu. Saat lampunya bergerak, cahayanya sedikit berputar bersama lampunya dan tidak pernah turun ke bawah tanah.
+- Garis-garis terbuka yang saling bersilangan tetap utuh. Kelompokkan menurut apa yang digambarkannya, lalu gerakkan kelompoknya.
+
+**Gerakan yang diminta didahulukan**, dan paling banyak diperhatikan. Lalu `[idle]` yang tenang, saat ia bernapas dan berdiri seperti digambar: di awalnya tidak seorang pun boleh melihat perbedaan dengan gambarnya. Saat berjalan, telapak yang di tanah diam di atasnya, langkahnya sepanjang yang dimungkinkan kakinya, dan badannya naik turun sedikit, sekali setiap langkah.
+
+**Lihat, dengan urutan ini**, memakai `bonekit look`:
+
+1. `--joints`: setiap sendi ada di dalam yang digerakkannya, dan gambarnya masih gambar itu.
+2. gerakan yang diminta, dengan `--moments 8`: telapak yang bergeser atau tenggelam, undakan atau celah di pinggul, jambul yang terlipat, tepi potongan yang terlihat, dua kaki yang melebur menjadi satu, cahaya di bawah tanah. Perbaiki yang Anda lihat dan lihat lagi.
+3. `check`, sampai tidak ada kesalahan. Petunjuk tentang gaya gambar bukan alasan untuk mengubahnya.
+
+Dua atau tiga putaran sudah cukup. Di akhir, katakan dalam satu atau dua kalimat sekarang ia apa dan apa yang dilakukannya, dan jangan menyebut apa pun yang belum Anda lihat.
+
 ## Isi folder
 
 ```
@@ -722,7 +762,7 @@ bonekit look jump.mp4 --from 0.3 --to 0.7 --moments 12 -o middle.png    # bagian
 
 ### Dengan agent AI
 
-Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat cara kerja, gaya gambar karakter contoh, dan sebelas topik untuk dicari: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `take`, `ui`, `follow`, dan `picture`, yaitu bagian dari panduan ini dalam bahasa Inggris, serta `example`, kedua file milik Jalak. `bonekit look examples -o examples.png` menulis gambar lima karakter jadi, dan benda jadi untuk halaman web di bawahnya, supaya ia melihat hasil yang diharapkan.
+Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat cara kerja, gaya gambar karakter contoh, dan dua belas topik untuk dicari: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `take`, `ui`, `follow`, `picture`, dan `alive`, yaitu bagian dari panduan ini dalam bahasa Inggris, serta `example`, kedua file milik Jalak. `bonekit look examples -o examples.png` menulis gambar lima karakter jadi, dan benda jadi untuk halaman web di bawahnya, supaya ia melihat hasil yang diharapkan.
 
 `bonekit new` menaruh `AGENTS.md` di folder baru. Kebanyakan agent membaca file bernama itu dengan sendirinya, dan beberapa barisnya mengarahkan mereka ke panduan. Di folder maskot tertulis juga bahwa ia maskot. Build tidak membacanya; hapus saja bila tidak perlu.
 
@@ -812,7 +852,17 @@ Di kanan, *Design* memuat hal yang sama sebagai angka: letak, ukuran, dan putara
 - **Tanpa memilih apa pun** Anda meminta sesuatu yang baru, misalnya *gambar sebuah topi*, atau perubahan untuk seluruh gambar.
 - **Undo** mengembalikan seluruh jawaban dalam satu langkah.
 
-- **Gambar baru mendapat namanya saat Anda menyimpannya.** Ia menjadi folder berisi `drawing.svg`. Tanpa `character.toml` ia hanya sebuah gambar, jadi *Watch*, *Joints*, dan *Pose* menunggu sampai file itu ada. Agent Anda bisa menulisnya.
+**Buat ia bergerak.** Tekan *Make it move* di bawah gambar yang belum bergerak, lalu katakan bagaimana, misalnya *buat dia berjalan*. Kata-kata yang sama di bidang pesan juga bisa, dalam bahasa apa pun, dan Anda tidak perlu menyebutkan gambar itu apa. Agent Anda memegang seluruh gambar selama sekitar dua menit dan menyebutkan apa yang sedang dikerjakannya; Anda tetap bisa melihat-lihat, memperbesar, dan menekan *Stop*. Sesudah itu gambarnya bergerak di kanvas, menghadap ke arah yang Anda gambar:
+
+- **Kartunya** di chat menampilkan gambar Anda dan hasil yang bergerak. Tekan salah satunya untuk melihatnya besar. **Take back** mengembalikan gambarnya saja, persis seperti semula.
+- **Ia menjadi apa** tertulis di kiri atas: karakter game, maskot, atau komponen UI. Tekan untuk memilih yang lain, dan agent Anda mengubahnya menjadi itu.
+- **Karakter game punya lebih banyak gerakan** daripada yang Anda minta. Kartunya menyebutkan yang belum dilihat siapa pun: tekan gerakan itu di daftar sebelah kiri sebelum Anda memakainya.
+- **Gambar Anda tetap milik Anda.** Agent memotongnya menjadi bagian-bagian, tetapi saat diam ia terlihat seperti semula. Bila lebih dari seperseratusnya terlihat berbeda, kartunya mengatakannya dan menandai tempatnya.
+- **Lanjutkan sesudahnya** seperti biasa: menggambar di atasnya, meminta satu bagian, atau meminta gerakan lain. Yang Anda tambahkan belum termasuk bagian mana pun dan hanya terlihat di *Draw* sampai ia termasuk; editor mengatakannya.
+
+Gambar dari garis gelap, yang hampir tidak terlihat di kanvas gelap, mendapat latar terang dengan sendirinya. Matahari di kanan atas mengubahnya.
+
+- **Gambar baru mendapat namanya saat Anda menyimpannya.** Ia menjadi folder berisi `drawing.svg`. Tanpa `character.toml` ia hanya sebuah gambar, jadi *Watch*, *Joints*, dan *Pose* menunggu sampai file itu ada. *Make it move* memberinya file itu.
 - **Hanya yang Anda sentuh yang berubah di file.** Setiap bentuk, komentar, dan atribut lain tetap seperti semula, byte demi byte.
 - **Persegi atau elips menjadi bentuk bebas** saat titik-titiknya Anda tarik. Editor mengatakannya satu kali. Bentuk dari Inkscape, Figma, atau Affinity bisa diubah di titik-titiknya dengan cara yang sama.
 - **Yang tidak bisa ditampilkan Bonekit**, misalnya blur, tetap ada di file. Tanda merah di lapisannya menyebutkan apa itu.
