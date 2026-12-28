@@ -714,6 +714,9 @@ fn an_untouched_canvas_closes_without_a_question_and_a_drawn_one_asks() {
         window.press("Start drawing");
         window.settle();
         let draft = window.harness.state().document().unwrap().path.clone();
+        // Another test may take the same name as soon as it is free.
+        let made = |folder: &Path| std::fs::metadata(folder).and_then(|m| m.created()).ok();
+        let first = made(&draft);
         if drawn {
             window.key(Key::O);
             pull(
@@ -732,7 +735,10 @@ fn an_untouched_canvas_closes_without_a_question_and_a_drawn_one_asks() {
             window.settle();
             assert!(window.harness.state().document().is_none());
         }
-        assert!(!draft.exists(), "nothing is left behind");
+        assert!(
+            first.is_some() && made(&draft) != first,
+            "nothing is left behind"
+        );
     }
     std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
 }

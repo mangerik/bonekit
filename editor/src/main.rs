@@ -55,6 +55,7 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    bonekit_editor::of_this_person();
     report::notice_crashes();
     // For the tests. No released program has it.
     #[cfg(debug_assertions)]

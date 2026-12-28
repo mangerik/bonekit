@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::stage::Backdrop;
@@ -13,10 +14,21 @@ fn file(name: &str) -> Option<PathBuf> {
     Some(folder()?.join(name))
 }
 
+/// Whether this is the program that a person has started, and no test or trial of it.
+static OWN: AtomicBool = AtomicBool::new(false);
+
+/// Only `main` calls this. Without it nothing here knows the folder of the person, however a test is started.
+pub fn of_this_person() {
+    OWN.store(true, Ordering::Relaxed);
+}
+
 /// Where all of this is kept.
 pub fn folder() -> Option<PathBuf> {
     if let Some(folder) = std::env::var_os("BONEKIT_EDITOR_SETTINGS") {
         return Some(PathBuf::from(folder));
+    }
+    if !OWN.load(Ordering::Relaxed) {
+        return None;
     }
     let var = |name| std::env::var_os(name).map(PathBuf::from);
     let folder = if cfg!(windows) {
