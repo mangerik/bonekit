@@ -120,8 +120,8 @@
 		{
 			"rule": "characters",
 			"kind": "only with",
-			"en": "Only the grey cat, Oren, Kirana, Gupala, Jalak and Naga. No other character, not even one that is seen elsewhere on the site.",
-			"id": "Hanya kucing abu-abu, Oren, Kirana, Gupala, Jalak, dan Naga. Tidak ada karakter lain, juga yang terlihat di tempat lain di situs.",
+			"en": "Only the grey cat, Oren, Kirana, Gupala, Jalak and Naga, and the green fox in the film of the canvas and in pictures of the editor from the same recording. No other character, not even one that is seen elsewhere on the site.",
+			"id": "Hanya kucing abu-abu, Oren, Kirana, Gupala, Jalak, dan Naga, dan rubah hijau di film kanvas dan di gambar editor dari rekaman yang sama. Tidak ada karakter lain, juga yang terlihat di tempat lain di situs.",
 			"source": "characters/LICENSE.md in the repository"
 		},
 		{
@@ -199,8 +199,8 @@
 		{
 			"rule": "ai-label",
 			"kind": "only with",
-			"en": "The film has music and sounds that were made with an AI tool. Where a network asks whether AI made a part of it, the answer is yes.",
-			"id": "Musik dan bunyi di film dibuat dengan alat AI. Kalau sebuah jejaring bertanya apakah ada bagian yang dibuat AI, jawabannya ya.",
+			"en": "The films have music and sounds, and some a narrator, that were made with an AI tool. Where a network asks whether AI made a part of it, the answer is yes.",
+			"id": "Musik dan bunyi di film-filmnya, dan naratornya kalau ada, dibuat dengan alat AI. Kalau sebuah jejaring bertanya apakah ada bagian yang dibuat AI, jawabannya ya.",
 			"source": "the maker of the film"
 		}
 	],
@@ -219,7 +219,7 @@
 			{
 				"en": "One line in, a character out.",
 				"id": "Satu baris masuk, satu karakter keluar.",
-				"source": "approved on 25 December 2026, on the front page until 28 December 2026"
+				"source": "approved on 25 December 2026, on the front page until the end of December 2026"
 			},
 			{
 				"en": "From the drawing to the game, in one place.",
@@ -390,7 +390,7 @@
 				"example": {
 					"en": "One line. Add a sketch for the look, or a film for a move, if you have one.",
 					"id": "Cukup satu baris. Kalau punya, tambahkan sketsa untuk rupanya, atau film untuk gerakannya.",
-					"source": "approved on 25 December 2026, on the front page until 28 December 2026"
+					"source": "approved on 25 December 2026, on the front page until the end of December 2026"
 				}
 			},
 			{
@@ -435,7 +435,7 @@
 				"example": {
 					"en": "One line in, a character out.",
 					"id": "Satu baris masuk, satu karakter keluar.",
-					"source": "approved on 25 December 2026, on the front page until 28 December 2026"
+					"source": "approved on 25 December 2026, on the front page until the end of December 2026"
 				}
 			}
 		]
@@ -1285,10 +1285,46 @@
 			"colour": "white-on-orange"
 		},
 		{
+			"bytes": 5675617,
+			"sha256": "010b752d43502148",
+			"use": "A fox is drawn on the canvas of the editor, Claude Code makes its tail big and fluffy, and then it walks, in the editor and on a web page. In this recording the tail took 21 seconds and the walk 104, measured from sending the sentence to the answer. Drawing is sped up and waiting is shortened.",
+			"where": "Threads, Instagram, LinkedIn, Facebook on the phone. The subtitles for the narrator are `films/canvas-voice.srt`.",
+			"address": "https://bonekit.com/media/canvas-film-post-voice.mp4",
+			"length": "1080 x 1350, 31 s, with music and a narrator in English",
+			"from": "the editor of v0.1.0-alpha.14, 29 December 2026"
+		},
+		{
+			"bytes": 5672784,
+			"sha256": "e6742db3262eb2d4",
+			"use": "A fox is drawn on the canvas of the editor, Claude Code makes its tail big and fluffy, and then it walks, in the editor and on a web page. In this recording the tail took 21 seconds and the walk 104, measured from sending the sentence to the answer. Drawing is sped up and waiting is shortened.",
+			"where": "Threads, Instagram, LinkedIn, Facebook on the phone.",
+			"address": "https://bonekit.com/media/canvas-film-post.mp4",
+			"length": "1080 x 1350, 31 s, with music",
+			"from": "the editor of v0.1.0-alpha.14, 29 December 2026"
+		},
+		{
+			"bytes": 6621956,
+			"sha256": "c837c6005a5c4bb0",
+			"use": "A fox is drawn on the canvas of the editor, Claude Code makes its tail big and fluffy, and then it walks, in the editor and on a web page. In this recording the tail took 21 seconds and the walk 104, measured from sending the sentence to the answer. Drawing is sped up and waiting is shortened.",
+			"where": "The first film to choose. X, LinkedIn, YouTube, Bluesky, Discord. The subtitles for the narrator are `films/canvas-voice.srt`.",
+			"address": "https://bonekit.com/media/canvas-film-wide-voice.mp4",
+			"length": "1920 x 1080, 31 s, with music and a narrator in English",
+			"from": "the editor of v0.1.0-alpha.14, 29 December 2026"
+		},
+		{
+			"bytes": 6619123,
+			"sha256": "3f7fb5d22472e6a6",
+			"use": "A fox is drawn on the canvas of the editor, Claude Code makes its tail big and fluffy, and then it walks, in the editor and on a web page. In this recording the tail took 21 seconds and the walk 104, measured from sending the sentence to the answer. Drawing is sped up and waiting is shortened.",
+			"where": "The first film to choose. X, LinkedIn, YouTube, Bluesky, Discord.",
+			"address": "https://bonekit.com/media/canvas-film-wide.mp4",
+			"length": "1920 x 1080, 31 s, with music",
+			"from": "the editor of v0.1.0-alpha.14, 29 December 2026"
+		},
+		{
 			"bytes": 5959132,
 			"sha256": "dc86948b8143bbe4",
 			"use": "Codex made this cat from one sentence and four pictures, in one run of 8 min 52 s. The waiting is sped up, and the clock shows the real time. The press on “wave”, the hand, the words and the backdrop are made for the film.",
-			"where": "X, LinkedIn, YouTube, Facebook, Bluesky, Discord. Its caption goes with it, at least its first two sentences.",
+			"where": "X, LinkedIn, YouTube, Facebook, Bluesky, Discord. Its caption goes with it, at least its first two sentences. The editor in it is that of 23 December 2026: for today’s take the film of the canvas.",
 			"address": "https://bonekit.com/media/film-16x9.mp4",
 			"length": "1600 x 900, 47 s, with sound",
 			"from": "https://bonekit.com/"
@@ -1297,7 +1333,7 @@
 			"bytes": 4224558,
 			"sha256": "d20a2a3fdc896982",
 			"use": "Codex made this cat from one sentence and four pictures, in one run of 8 min 52 s. The waiting is sped up, and the clock shows the real time. The press on “wave”, the hand, the words and the backdrop are made for the film.",
-			"where": "Instagram, Threads, Facebook on the phone. The same caption.",
+			"where": "Instagram, Threads, Facebook on the phone. The same caption. The editor in it is that of 23 December 2026: for today’s take the film of the canvas.",
 			"address": "https://bonekit.com/media/film-4x5.mp4",
 			"length": "864 x 1080, 47 s, with sound",
 			"from": "https://bonekit.com/"
