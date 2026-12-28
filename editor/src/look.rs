@@ -871,6 +871,54 @@ pub fn row(r: Rect, y: &mut f32) -> Rect {
     row.shrink2(vec2(RIM, 0.0))
 }
 
+/// Two choices that share the right side of a row. Neither is on while several things say different ones. Gives the one
+/// that was pressed.
+pub fn two(ui: &Ui, row: Rect, label: &str, names: [&str; 2], on: [bool; 2]) -> Option<usize> {
+    let p = ui.painter();
+    text(
+        p,
+        row.left_center(),
+        Align2::LEFT_CENTER,
+        label,
+        TEXT,
+        SIZE,
+        SOFT,
+    );
+    let r = row.with_min_x(row.left() + LABEL);
+    p.rect_filled(r, 8.0, WELL);
+    let inner = r.shrink(2.0);
+    let half = inner.width() / 2.0;
+    let mut pressed = None;
+    for (n, name) in names.into_iter().enumerate() {
+        let left = inner.left() + half * n as f32;
+        let cell = inner.with_min_x(left).with_max_x(left + half);
+        let response = press(ui, cell, name, Some(on[n]));
+        if on[n] {
+            p.rect_filled(cell, 6.0, LIT);
+            p.rect_filled(cell.with_min_y(cell.top() + 1.0), 6.0, CHOSEN);
+        }
+        let color = if on[n] || response.hovered() {
+            BRIGHT
+        } else {
+            MUTED
+        };
+        text(
+            p,
+            cell.center(),
+            Align2::CENTER_CENTER,
+            name,
+            MEDIUM,
+            SIZE,
+            color,
+        );
+        focus(p, &response, cell, 6.0);
+        if response.clicked() {
+            pressed = Some(n);
+        }
+    }
+    pressed
+}
+
 /// A few small words under the rows of a section.
 pub fn note(p: &Painter, r: Rect, y: &mut f32, says: &str) {
     let mut job = LayoutJob::single_section(

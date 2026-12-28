@@ -884,6 +884,18 @@ pub fn set(text: &str, which: &[usize], name: &str, value: &str) -> Result<Strin
     }))
 }
 
+/// Writes attributes of one element, or takes them away.
+pub fn attributes(text: &str, one: usize, all: &[(&str, Option<&str>)]) -> Result<String, String> {
+    all.iter()
+        .try_fold(text.to_string(), |text, (name, value)| {
+            only(write(&text, |pen| {
+                let el = pen.node(one)?;
+                pen.attribute(el, name, *value);
+                Ok(())
+            }))
+        })
+}
+
 /// Gives elements a colour that has a name in `<style>`, by that name. `name` is `fill` or `stroke`.
 pub fn set_named(
     text: &str,
@@ -1081,6 +1093,54 @@ pub fn add(text: &str, into: usize, source: &str) -> Added {
         pen.insert(into, None, &[source.into()], &[]);
         Ok(())
     })
+}
+
+/// Puts elements into one group with this id, where the one in front of the others was.
+pub fn group(text: &str, which: &[usize], id: &str) -> Added {
+    let front = *which.iter().max().ok_or("Nothing is chosen")?;
+    let (text, new) = write(text, |pen| {
+        let el = pen.node(front)?;
+        let up = el
+            .parent_element()
+            .ok_or("The drawing itself cannot go into a group")?;
+        let next = el.next_siblings().skip(1).find(Node::is_element);
+        pen.insert(up, next, &[format!("<g id=\"{id}\"/>")], &[]);
+        Ok(())
+    })?;
+    // It was put in behind all of them in the file, so their numbers are the same.
+    let (text, inside) = order(&text, which, new[0], None)?;
+    Ok((text, vec![inside[0] - 1]))
+}
+
+/// Takes a group away and leaves what is in it where it is.
+pub fn ungroup(text: &str, one: usize) -> Added {
+    let mut place = (vec![], 0, None);
+    write(text, |pen| {
+        let el = pen.node(one)?;
+        let up = el.parent_element().filter(|_| el.tag_name().name() == "g");
+        let up = up.ok_or("This is no group")?;
+        let plain = |a: &roxmltree::Attribute| {
+            a.namespace().is_some() || ["id", "transform"].contains(&a.name())
+        };
+        if !el.attributes().all(|a| plain(&a)) {
+            return Err("This group gives its shapes something together, such as a colour, so it has to stay".into());
+        }
+        let number = |el: Node| pen.nodes.iter().position(|n| n.0 == el);
+        let next = el.next_siblings().skip(1).find(Node::is_element);
+        place = (
+            el.children().filter_map(number).collect(),
+            number(up).unwrap_or(0),
+            next.and_then(number),
+        );
+        Ok(())
+    })?;
+    let (kids, up, next) = place;
+    if kids.is_empty() {
+        return Err("Nothing is in this group".into());
+    }
+    let (text, new) = order(text, &kids, up, next)?;
+    let text = remove(&text, &[one])?;
+    Ok((text, new.iter().map(|i| i - 1).collect()))
 }
 
 /// Another place in the order: into this group, behind `below`, or in front of everything. They keep their places in the

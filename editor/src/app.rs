@@ -657,6 +657,20 @@ impl App {
         self.tab.draw.spot(name, self.sky(self.below_strip(window)))
     }
 
+    /// A place of the drawing in the window, for tests.
+    pub fn place_of_drawing(&self, at: [f64; 2], window: Rect) -> Pos2 {
+        self.tab
+            .draw
+            .place_of(at, self.sky(self.below_strip(window)))
+    }
+
+    /// A point of the shape in hand in the window, for tests.
+    pub fn point_of_shape(&self, n: usize, window: Rect) -> Option<Pos2> {
+        self.tab
+            .draw
+            .point_spot(n, self.sky(self.below_strip(window)))
+    }
+
     /// What is chosen in the drawing, for tests.
     pub fn chosen_shapes(&self) -> Vec<String> {
         self.tab.draw.chosen_names()
@@ -1115,7 +1129,7 @@ impl App {
             {
                 document.redo();
             }
-            if pressed(Modifiers::COMMAND, Key::Z) {
+            if pressed(Modifiers::COMMAND, Key::Z) && !self.tab.draw.take_back() {
                 document.undo();
             }
         }
@@ -1568,7 +1582,9 @@ impl App {
         let [undo, redo] = [look::keys("Ctrl+Z"), look::keys("Ctrl+Shift+Z")];
         if !document.can_undo() {
             look::idle_tool(ui, places[0], "undo-2", "Undo", "Nothing was changed yet");
-        } else if look::tool(ui, places[0], "undo-2", "Undo", &undo, None).clicked() {
+        } else if look::tool(ui, places[0], "undo-2", "Undo", &undo, None).clicked()
+            && !self.tab.draw.take_back()
+        {
             document.undo();
         }
         if !document.can_redo() {

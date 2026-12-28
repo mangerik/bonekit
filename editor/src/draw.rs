@@ -4,7 +4,7 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use bonekit_core::{Scene, edit};
+use bonekit_core::{Element, Scene, edit};
 use bonekit_play::{Batch, Frame, Layer, Vertex};
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, Event, Key, Modifiers, PointerButton, Pos2, Rect, Response,
@@ -21,6 +21,8 @@ use crate::stage;
 pub mod art;
 mod design;
 mod layers;
+mod pencil;
+mod points;
 mod stand;
 
 use design::{Dot, Open, Target};
@@ -41,25 +43,32 @@ const FIRST: &str = "#635BFF";
 const SAYS: f64 = 7.0;
 /// What is said when the second use of a drawing is pressed.
 const TWICE: &str = "Drawn once, used twice. This is the one that both are made of";
+const IN_NO_PART: &str = "This lies in no part of the character yet, so it does not move with it. Pull it into a group in the layers";
 /// Units that a second copy lies beside the first.
 const BESIDE: f64 = 10.0;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Tool {
     Select,
+    Points,
+    Pen,
+    Pencil,
     Rectangle,
     Ellipse,
     Line,
     Polygon,
 }
 
-/// With its icon and its key. The pen, the pencil and the points get their places here when they work.
-const TOOLS: [(Tool, &str, &str, Key); 5] = [
+/// With its icon and its key.
+const TOOLS: [(Tool, &str, &str, Key); 8] = [
     (Tool::Select, "pointer", "Select", Key::V),
+    (Tool::Points, "spline", "Points", Key::A),
+    (Tool::Pen, "pen-tool", "Pen", Key::P),
+    (Tool::Pencil, "pencil", "Pencil", Key::N),
     (Tool::Rectangle, "square", "Rectangle", Key::R),
     (Tool::Ellipse, "circle", "Ellipse", Key::O),
     (Tool::Line, "slash", "Line", Key::L),
-    (Tool::Polygon, "hexagon", "Polygon", Key::P),
+    (Tool::Polygon, "hexagon", "Polygon", Key::G),
 ];
 
 /// From the drawing to the window.
@@ -77,6 +86,12 @@ impl Way {
     fn back(self, at: Pos2) -> Point {
         let p = (at.to_vec2() - self.corner) / self.scale;
         Point::new(p.x.into(), p.y.into())
+    }
+
+    fn to_drawing(self) -> Affine {
+        let scale = f64::from(self.scale);
+        Affine::scale(1.0 / scale)
+            * Affine::translate((-f64::from(self.corner.x), -f64::from(self.corner.y)))
     }
 
     /// The step in which the hand moves things, so that the numbers in the file stay short: whole units, and finer ones
@@ -176,6 +191,10 @@ enum Drag {
         from: Point,
         to: Point,
     },
+    Points(points::Pull),
+    Pen(points::Press),
+    /// The places where the pencil was, in the window.
+    Pencil(Vec<Pos2>),
 }
 
 /// How much of the ground is in the colours of what is only a second use of a drawing.
@@ -183,9 +202,37 @@ const QUIET: f64 = 0.22;
 /// The same inside an eye, which would look blind with more of it.
 const QUIET_EYE: f64 = 0.07;
 
+/// Which tint, and how quiet it is.
+type Tint = ([f64; 4], f64);
+
+/// All colours once for each tint, below each other.
+fn tinted(colours: &[u8], tints: &[Tint]) -> Vec<u8> {
+    let mut all = Vec::with_capacity(colours.len() * tints.len());
+    for (tint, quiet) in tints {
+        if (*tint, *quiet) == ([1.0; 4], 0.0) {
+            all.extend_from_slice(colours);
+            continue;
+        }
+        for pixel in colours.as_chunks::<4>().0 {
+            for (k, n) in pixel.iter().enumerate() {
+                let mut n = f64::from(*n) * tint[k];
+                if k < 3 {
+                    n += (90.0 - n) * quiet;
+                }
+                all.push(n.round().clamp(0.0, 255.0) as u8);
+            }
+        }
+    }
+    all
+}
+
 /// The drawing as triangles, ready for the graphics card.
 struct Picture {
     atlas: Atlas,
+    /// The pixels of the atlas, and how wide and high they are.
+    colours: Vec<u8>,
+    size: [usize; 2],
+    tints: Vec<Tint>,
     vertices: Vec<Vertex>,
     /// The points and the corners of each element.
     of: Vec<[Range<usize>; 2]>,
@@ -201,78 +248,99 @@ struct Picture {
 impl Picture {
     fn new(painter: &Painter, scene: &Scene, steps: Vec<Step>) -> Picture {
         let (wide, high, colours) = &scene.atlas;
-        // Each other tint has a copy of all colours below the first one.
         let mut tints = vec![([1.0; 4], 0.0)];
-        let mut lower = vec![];
         for step in &steps {
-            let quiet = match (&step.again, step.layer) {
-                (None, _) => 0.0,
-                (_, Layer::Body) => QUIET,
-                _ => QUIET_EYE,
-            };
-            let tint = (step.tint, quiet);
-            let at = tints.iter().position(|t| *t == tint).unwrap_or_else(|| {
+            let tint = tint_of(step);
+            if !tints.contains(&tint) {
                 tints.push(tint);
-                tints.len() - 1
-            });
-            lower.push(at as f32);
+            }
         }
         // More than a graphics card may hold has the first colours, which is better than none.
-        let most = (8192 / (*high).max(1)).max(1);
-        tints.truncate(most);
-        for at in &mut lower {
-            *at = if *at < tints.len() as f32 {
-                *at / tints.len() as f32
-            } else {
-                0.0
-            };
-        }
-        let mut all = Vec::with_capacity(colours.len() * tints.len());
-        for (tint, quiet) in &tints {
-            if (*tint, *quiet) == ([1.0; 4], 0.0) {
-                all.extend_from_slice(colours);
-                continue;
-            }
-            for pixel in colours.as_chunks::<4>().0 {
-                for (k, n) in pixel.iter().enumerate() {
-                    let mut n = f64::from(*n) * tint[k];
-                    if k < 3 {
-                        n += (90.0 - n) * quiet;
-                    }
-                    all.push(n.round().clamp(0.0, 255.0) as u8);
-                }
-            }
-        }
-        let high = *high * tints.len();
-        let size = [*wide as f32, high as f32];
+        tints.truncate((8192 / (*high).max(1)).max(1));
+        let colours = tinted(colours, &tints);
+        let size = [*wide, *high * tints.len()];
+        let lower = steps.iter().map(|step| {
+            let at = tints.iter().position(|t| *t == tint_of(step));
+            at.unwrap_or(0) as f32 / tints.len() as f32
+        });
+        let lower = lower.collect();
         let mut out = Picture {
-            atlas: painter.colours([*wide as u32, high as u32], &all),
+            atlas: painter.colours(size.map(|n| n as u32), &colours),
+            colours,
+            size,
+            tints,
             vertices: vec![],
             of: vec![],
             inner: vec![],
             indices: vec![],
-            steps,
             lower,
+            steps,
         };
         for e in &scene.elements {
-            let (first, from) = (out.vertices.len(), out.indices.len());
-            for mesh in [e.line.as_ref(), Some(&e.mesh)] {
-                if mesh.is_some_and(|m| std::ptr::eq(m, &e.mesh)) {
-                    out.inner.push(out.indices.len());
-                }
-                let Some(mesh) = mesh else { continue };
-                let base = out.vertices.len() as u32;
-                let points = mesh.points.iter().zip(&mesh.uv).zip(&mesh.solid);
-                out.vertices.extend(points.map(|((p, uv), solid)| Vertex {
-                    at: p.map(|n| n as f32),
-                    uv: [uv[0] as f32 / size[0], uv[1] as f32 / size[1]],
-                    solid: f32::from(*solid),
-                }));
-                let corners = mesh.triangles.iter().flatten();
-                out.indices.extend(corners.map(|i| base + i));
+            let (of, inner) = out.lay(e, 0.0);
+            out.of.push(of);
+            out.inner.push(inner);
+        }
+        out
+    }
+
+    /// Puts the triangles of an element at the end. Its colours begin `down` pixels below the top.
+    fn lay(&mut self, e: &Element, down: f32) -> ([Range<usize>; 2], usize) {
+        let size = self.size.map(|n| n as f32);
+        let (first, from) = (self.vertices.len(), self.indices.len());
+        let mut inner = from;
+        for (n, mesh) in [e.line.as_ref(), Some(&e.mesh)].into_iter().enumerate() {
+            if n == 1 {
+                inner = self.indices.len();
             }
-            out.of
-                .push([first..out.vertices.len(), from..out.indices.len()]);
+            let Some(mesh) = mesh else { continue };
+            let base = self.vertices.len() as u32;
+            let points = mesh.points.iter().zip(&mesh.uv).zip(&mesh.solid);
+            self.vertices.extend(points.map(|((p, uv), solid)| Vertex {
+                at: p.map(|n| n as f32),
+                uv: [uv[0] as f32 / size[0], (uv[1] as f32 + down) / size[1]],
+                solid: f32::from(*solid),
+            }));
+            let corners = mesh.triangles.iter().flatten();
+            self.indices.extend(corners.map(|i| base + i));
+        }
+        let all = [first..self.vertices.len(), from..self.indices.len()];
+        (all, inner)
+    }
+
+    /// The same with the elements from `first` on as they are in `new`, from its `from` on. Nothing else is read again,
+    /// so this is quick enough for every picture of a pull.
+    fn with(&self, painter: &Painter, new: &Scene, from: usize, first: usize) -> Picture {
+        let (_, more, colours) = &new.atlas;
+        let old = self.size[1];
+        let mut all = self.colours.clone();
+        all.extend(tinted(colours, &self.tints));
+        let size = [self.size[0], old + more * self.tints.len()];
+        let pressed = old as f32 / size[1] as f32;
+        let mut out = Picture {
+            atlas: painter.colours(size.map(|n| n as u32), &all),
+            colours: vec![],
+            size,
+            tints: self.tints.clone(),
+            vertices: self.vertices.clone(),
+            of: self.of.clone(),
+            inner: self.inner.clone(),
+            indices: self.indices.clone(),
+            steps: self.steps.clone(),
+            lower: self.lower.iter().map(|n| n * pressed).collect(),
+        };
+        for v in &mut out.vertices {
+            v.uv[1] *= pressed;
+        }
+        let last = first + (new.elements.len() - from);
+        for (n, e) in new.elements[from..].iter().enumerate() {
+            (out.of[first + n], out.inner[first + n]) = out.lay(e, old as f32);
+        }
+        for (step, lower) in out.steps.iter().zip(&mut out.lower) {
+            if (first..last).contains(&step.element) {
+                let at = self.tints.iter().position(|t| *t == tint_of(step));
+                *lower = (at.unwrap_or(0) * more) as f32 / size[1] as f32;
+            }
         }
         out
     }
@@ -331,6 +399,16 @@ impl Picture {
     }
 }
 
+/// Each other tint has a copy of all colours.
+fn tint_of(step: &Step) -> Tint {
+    let quiet = match (&step.again, step.layer) {
+        (None, _) => 0.0,
+        (_, Layer::Body) => QUIET,
+        _ => QUIET_EYE,
+    };
+    (step.tint, quiet)
+}
+
 fn shift(vertices: &mut [Vertex], by: Affine) {
     let [a, b, c, d, e, f] = by.as_coeffs().map(|n| n as f32);
     for v in vertices {
@@ -375,6 +453,12 @@ pub struct Draw {
     zoom: f32,
     moved: Vec2,
     drag: Option<Drag>,
+    /// The points of the one shape in hand, while a tool works on them.
+    held: Option<points::Held>,
+    /// The line that the pen is drawing.
+    nib: Option<points::Nib>,
+    /// Whether it was said already that a shape becomes a path.
+    said_path: bool,
     /// How far what is held was moved, sized or turned.
     by: Affine,
     /// The colour of new shapes.
@@ -413,6 +497,9 @@ impl Default for Draw {
             zoom: 1.0,
             moved: Vec2::ZERO,
             drag: None,
+            held: None,
+            nib: None,
+            said_path: false,
             by: Affine::IDENTITY,
             fill: FIRST.into(),
             colour: None,
@@ -432,6 +519,8 @@ impl Draw {
     pub fn rest(&mut self) {
         self.canvas = None;
         self.drag = None;
+        self.held = None;
+        self.nib = None;
         self.by = Affine::IDENTITY;
         self.colour = None;
     }
@@ -569,6 +658,11 @@ impl Draw {
         let start = |i: &usize| scene.elements[*i].range.start;
         let line = |at: usize| drawing.get(..at).unwrap_or("").matches('\n').count() + 1;
         self.chosen.iter().map(|i| line(start(i))).collect()
+    }
+
+    /// Where a place of the drawing is in the window, for tests.
+    pub fn place_of(&self, [x, y]: [f64; 2], sky: Rect) -> Pos2 {
+        self.way(sky).at(Point::new(x, y))
     }
 
     /// Where the middle of an element is in the window, for tests.
@@ -760,6 +854,13 @@ impl Draw {
     /// Why a change must not be made: another shape would look different after it, or the character would break.
     fn spoils(&self, document: &Document, new: &str, touched: &[usize]) -> Option<String> {
         let old = self.scene.as_ref()?;
+        let builds = |drawing: &str| {
+            bonekit_core::compile_text(&document.name, &document.text, drawing).map(drop)
+        };
+        // Points change no other shape, so a character that still builds is all there is to ask.
+        if touched == points::ANY && !document.is_drawing() && builds(new).is_ok() {
+            return None;
+        }
         let after = match Scene::read(new, None) {
             Ok(after) => after,
             Err(why) => {
@@ -787,9 +888,6 @@ impl Draw {
         if document.is_drawing() {
             return None;
         }
-        let builds = |drawing: &str| {
-            bonekit_core::compile_text(&document.name, &document.text, drawing).map(drop)
-        };
         let broken = builds(new).err()?;
         builds(&document.drawing).ok()?;
         let named = |scene: &Scene, art: &str| {
@@ -860,6 +958,28 @@ impl Draw {
         let by = Affine::translate((BESIDE, BESIDE));
         let added = edit::duplicate(&document.drawing, &self.chosen);
         let added = added.and_then(|new| moved(new, by));
+        self.add(document, added, painter, now);
+    }
+
+    /// Makes one group of what is chosen.
+    fn group(&mut self, document: &mut Document, painter: &Painter, now: f64) {
+        let Some(scene) = self.scene.as_ref().filter(|_| !self.chosen.is_empty()) else {
+            return;
+        };
+        if self.chosen.iter().any(|i| self.stand.is_part(scene, *i)) {
+            return self.say(
+                "The character moves these one by one, so they cannot go into one group",
+                now,
+            );
+        }
+        let added = edit::group(&document.drawing, &self.chosen, &free_name(scene, "group"));
+        self.add(document, added, painter, now);
+    }
+
+    /// Takes the group in hand apart.
+    fn ungroup(&mut self, document: &mut Document, painter: &Painter, now: f64) {
+        let [one] = self.chosen[..] else { return };
+        let added = edit::ungroup(&document.drawing, one);
         self.add(document, added, painter, now);
     }
 
@@ -980,14 +1100,24 @@ impl Draw {
         }
         for (tool, _, _, key) in TOOLS {
             if pressed(Modifiers::NONE, key) {
-                self.tool = tool;
+                self.choose_tool(tool);
             }
+        }
+        if self.point_keys(ui, document, painter, now) {
+            return;
         }
         if pressed(Modifiers::NONE, Key::Escape) {
             self.back_out();
         }
         if pressed(Modifiers::COMMAND, Key::D) {
             self.duplicate(document, painter, now);
+        }
+        // First the longer one, because the shorter one would take it as well.
+        if pressed(Modifiers::COMMAND | Modifiers::SHIFT, Key::G) {
+            self.ungroup(document, painter, now);
+        }
+        if pressed(Modifiers::COMMAND, Key::G) {
+            self.group(document, painter, now);
         }
         if pressed(Modifiers::NONE, Key::F2)
             && let (Some(scene), [one]) = (&self.scene, &self.chosen[..])
@@ -1059,11 +1189,18 @@ impl Draw {
         }
     }
 
+    /// Another tool. What the pen has drawn so far stays as it is.
+    fn choose_tool(&mut self, tool: Tool) {
+        self.tool = tool;
+        self.nib = None;
+        self.held = None;
+    }
+
     /// Lets go of one thing after the other: the tool, what is chosen, the group.
     fn back_out(&mut self) {
         if self.colour.take().is_some() {
         } else if self.tool != Tool::Select {
-            self.tool = Tool::Select;
+            self.choose_tool(Tool::Select);
         } else if self.inside != 0 {
             self.chosen = vec![self.inside];
             self.inside = self
@@ -1114,13 +1251,18 @@ impl Draw {
         let other = other.iter().any(|b| response.dragged_by(*b));
         if self.drag.is_none() && (other || (space && response.dragged())) {
             self.drag = Some(Drag::View);
+            // What the hand went before it counted as a drag, so that the paper stays under it.
+            let all = response.total_drag_delta().unwrap_or_default();
+            self.moved += all - response.drag_delta();
         }
         let may = self.broken.is_none() && !document.looks_back();
+        self.hold_points(document, now);
         let hover = response.hover_pos().filter(|_| may && self.drag.is_none());
         let near = NEAR / f64::from(way.scale);
         if let Some(at) = hover {
             ui.set_cursor_icon(match (space, self.tool, self.grip(at, way)) {
                 (true, ..) => CursorIcon::Grab,
+                (_, Tool::Points, _) => self.point_cursor(at, way),
                 (_, Tool::Select, Some(grip)) => grip.cursor(),
                 (_, Tool::Select, None) => CursorIcon::Default,
                 _ => CursorIcon::Crosshair,
@@ -1135,16 +1277,40 @@ impl Draw {
         {
             document.end_gesture();
             self.colour = None;
-            self.drag = Some(self.begin(&scene, from, way, shift, near, now));
+            self.drag = Some(match self.tool {
+                Tool::Points => self.begin_points(&scene, document, from, way, shift, now),
+                Tool::Pen => Drag::Pen(self.press_pen(from, way, shift)),
+                Tool::Pencil => Drag::Pencil(vec![from]),
+                _ => self.begin(&scene, from, way, shift, near, now),
+            });
         }
         if self.drag.is_some() {
             self.pull(ui, &response, way, shift);
             let done = !ui.input(|i| i.pointer.any_down());
             if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
                 self.drag = None;
+                self.held = None;
                 self.by = Affine::IDENTITY;
             } else if done {
                 self.let_go(document, &scene, way, painter, now);
+            }
+        } else if response.clicked()
+            && may
+            && let Some(at) = response.interact_pointer_pos()
+            && matches!(self.tool, Tool::Points | Tool::Pen | Tool::Pencil)
+        {
+            document.end_gesture();
+            self.colour = None;
+            match self.tool {
+                Tool::Pen => {
+                    let press = self.press_pen(at, way, shift);
+                    self.pen_goes(document, painter, way, press, now);
+                }
+                Tool::Pencil => self.pencil_goes(document, painter, way, vec![at], now),
+                _ => {
+                    let twice = response.double_clicked();
+                    self.click_points(&scene, document, painter, at, way, [shift, twice], now);
+                }
             }
         } else if response.clicked() && may && self.tool == Tool::Select {
             let at = response.interact_pointer_pos().map(|at| way.back(at));
@@ -1155,6 +1321,9 @@ impl Draw {
                 self.say(TWICE, now);
             }
             match leaf.map(|l| l.0) {
+                Some(leaf) if response.double_clicked() && self.chosen == [leaf] => {
+                    self.choose_tool(Tool::Points);
+                }
                 Some(leaf) if response.double_clicked() => self.go_in(&scene, leaf),
                 Some(leaf) => {
                     let one = self.taken(&scene, leaf);
@@ -1247,7 +1416,21 @@ impl Draw {
         let grain = way.grain();
         let scene = self.scene.clone();
         let mut chosen = None;
+        let alt = ui.input(|i| i.modifiers.alt);
         match self.drag.as_mut().expect("something is pulled") {
+            Drag::Points(_) => return self.pull_points(at, way, shift, alt),
+            Drag::Pen(press) => {
+                press.pull(way.back(at), f64::from(way.scale), shift, alt);
+            }
+            Drag::Pencil(line) => {
+                // Every place that the hand was at, not only the one of this picture.
+                ui.input(|i| {
+                    line.extend(i.events.iter().filter_map(|e| match e {
+                        Event::PointerMoved(at) => Some(*at),
+                        _ => None,
+                    }));
+                });
+            }
             Drag::View => {
                 self.moved += response.drag_delta();
                 ui.set_cursor_icon(CursorIcon::Grabbing);
@@ -1328,6 +1511,9 @@ impl Draw {
             Some(Drag::Move { .. } | Drag::Size { .. } | Drag::Turn { .. }) => {
                 self.place_once(document, by, now);
             }
+            Some(Drag::Points(pull)) => self.points_go(document, painter, pull, now),
+            Some(Drag::Pen(press)) => self.pen_goes(document, painter, way, press, now),
+            Some(Drag::Pencil(line)) => self.pencil_goes(document, painter, way, line, now),
             Some(Drag::End { ends, .. }) => {
                 if let [one] = self.chosen[..] {
                     let back = self.moved_by[one].inverse();
@@ -1363,12 +1549,9 @@ impl Draw {
                 };
                 let lost = into == 0 && !document.is_drawing();
                 self.add(document, added, painter, now);
-                self.tool = Tool::Select;
+                self.choose_tool(Tool::Select);
                 if lost && self.says.is_none() {
-                    self.say(
-                        "This lies in no part of the character yet, so it does not move with it. Pull it into a group in the layers",
-                        now,
-                    );
+                    self.say(IN_NO_PART, now);
                 }
             }
             _ => {}
@@ -1380,13 +1563,9 @@ impl Draw {
         let n = |x: f64| format!("{}", (x * 1e3).round() / 1e3 + 0.0);
         let r = kurbo::Rect::from_points(from, to);
         let fill = &self.fill;
-        let name = |kind: &str| {
-            let taken = |id: &str| scene.elements.iter().any(|e| e.id.as_deref() == Some(id));
-            let mut all = (1..).map(|i| format!("{kind}-{i}"));
-            all.find(|id| !taken(id)).expect("there is always one more")
-        };
+        let name = |kind: &str| free_name(scene, kind);
         Some(match self.tool {
-            Tool::Select => return None,
+            Tool::Select | Tool::Points | Tool::Pen | Tool::Pencil => return None,
             Tool::Rectangle => format!(
                 "<rect id=\"{}\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"{fill}\"/>",
                 name("rectangle"),
@@ -1428,6 +1607,12 @@ impl Draw {
             }
         })
     }
+}
+
+fn free_name(scene: &Scene, kind: &str) -> String {
+    let taken = |id: &str| scene.elements.iter().any(|e| e.id.as_deref() == Some(id));
+    let mut all = (1..).map(|i| format!("{kind}-{i}"));
+    all.find(|id| !taken(id)).expect("there is always one more")
 }
 
 /// What the builder says, for somebody who draws and has never seen the file.
@@ -1685,6 +1870,9 @@ impl Hold {
 impl Draw {
     /// The handle at this place of the window.
     fn grip(&self, at: Pos2, way: Way) -> Option<Grip> {
+        if self.tool != Tool::Select {
+            return None;
+        }
         let near = |p: Pos2| p.distance(at) <= HANDLE;
         if let Some(ends) = self.ends() {
             return (0..2).find(|i| near(way.at(ends[*i]))).map(Grip::End);
@@ -1748,7 +1936,11 @@ impl Draw {
         let seen: Vec<bool> = (0..scene.elements.len())
             .map(|i| self.is_seen(&scene, i))
             .collect();
-        let seen = |i: usize| seen.get(i).is_some_and(|s| *s);
+        // The pen shows its line itself until that is done.
+        let drawn = self.pen_draws(&scene);
+        let seen = |i: usize| seen.get(i).is_some_and(|s| *s) && Some(i) != drawn;
+        let cut = cut.or_else(|| self.pulled_picture(painter));
+        let new = self.pen_picture(painter, &scene);
         let canvas = self.canvas.as_mut().expect("made above");
         let view = View {
             scale: [way.scale * zoom; 2],
@@ -1761,6 +1953,10 @@ impl Draw {
         } else if let Some(picture) = &self.picture {
             let frame = picture.frame(seen, by);
             painter.draw(&frame, &picture.atlas, canvas, view, clear);
+        }
+        if let Some(new) = &new {
+            let frame = new.frame(|_| true, |_| None);
+            painter.draw(&frame, &new.atlas, canvas, view, None);
         }
         p.image(canvas.id, sky, look::whole(), Color32::WHITE);
         self.frames(ui, &p, &scene, way);
@@ -1802,6 +1998,9 @@ impl Draw {
                 4.0,
                 4.0,
             ));
+        }
+        if self.frame_points(ui, p, scene, way) {
+            return;
         }
         for i in &self.chosen {
             for k in scene.whole(*i) {
@@ -1892,7 +2091,7 @@ impl Draw {
             ),
         };
         match self.tool {
-            Tool::Select => return,
+            Tool::Select | Tool::Points | Tool::Pen | Tool::Pencil => return,
             Tool::Rectangle => {
                 p.rect(r, 0.0, fill, line, StrokeKind::Middle);
             }
@@ -1952,7 +2151,9 @@ impl Draw {
         match act {
             None => return,
             Some(Act::Choose(i, more)) => {
-                self.tool = Tool::Select;
+                if self.tool != Tool::Points {
+                    self.choose_tool(Tool::Select);
+                }
                 self.inside = scene.elements[i].up;
                 self.toggle(i, more);
             }
@@ -1996,6 +2197,7 @@ impl Draw {
                 ("Space", "move the view"),
             ],
             (Tool::Select, [], _) => &[("Click", "choose"), ("Esc", "out of the group")],
+            (Tool::Points | Tool::Pen | Tool::Pencil, ..) => self.point_hints(),
             (Tool::Select, ..) if self.may_go_in() => &[
                 ("Double click", "into the group"),
                 ("Shift", "one more"),
@@ -2072,7 +2274,7 @@ impl Draw {
             }
             let pressed = look::floating(ui, place, picture, name, key.name(), Some(on));
             if pressed.clicked() {
-                self.tool = tool;
+                self.choose_tool(tool);
             }
         }
         look::hair_across(
@@ -2085,10 +2287,11 @@ impl Draw {
         let ink = self.now_filled();
         let place = Rect::from_center_size(at, vec2(28.0, 28.0));
         let open = self.colour.is_some();
-        let name = if self.chosen.is_empty() {
-            "Colour of new shapes"
-        } else {
-            "Colour of the fill"
+        let target = self.rail_target();
+        let name = match target {
+            Target::Next => "Colour of new shapes",
+            Target::Stroke => "Colour of the line",
+            _ => "Colour of the fill",
         };
         let response = look::press(ui, place, name, Some(open));
         let p = ui.painter();
@@ -2118,7 +2321,7 @@ impl Draw {
         look::focus(p, &response, place, 14.0);
         if response.on_hover_text(name).clicked() {
             let from = Rect::from_center_size(at, vec2(r.width(), 28.0));
-            self.turn_colour(Target::Fill, from, document);
+            self.turn_colour(target, from, document);
         }
     }
 

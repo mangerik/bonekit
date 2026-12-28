@@ -25,6 +25,8 @@ pub enum Target {
     /// Of what is chosen, or of the next shape.
     Fill,
     Stroke,
+    /// Of the next shape, whatever is chosen.
+    Next,
     /// One with a name, for all that have it.
     Named(String),
 }
@@ -102,12 +104,30 @@ impl Draw {
 
     /// The colour in the round button of the tools.
     pub(super) fn now_filled(&self) -> Option<[u8; 3]> {
+        let target = self.rail_target();
         match &self.scene {
-            Some(scene) if !self.chosen.is_empty() => match self.common(scene, false) {
-                Common::One(ink) => ink.rgb,
-                Common::Mixed => None,
-            },
+            Some(scene) if target != Target::Next => {
+                match self.common(scene, target == Target::Stroke) {
+                    Common::One(ink) => ink.rgb,
+                    Common::Mixed => None,
+                }
+            }
             _ => colours::read(&self.fill),
+        }
+    }
+
+    /// What that button changes: the next shape while a tool draws, and a line has its colour in its stroke.
+    pub(super) fn rail_target(&self) -> Target {
+        let Some(scene) = self.scene.as_ref().filter(|_| !self.chosen.is_empty()) else {
+            return Target::Next;
+        };
+        if ![super::Tool::Select, super::Tool::Points].contains(&self.tool) {
+            return Target::Next;
+        }
+        let none = |stroke| matches!(self.common(scene, stroke), Common::One(ink) if ink.is_none());
+        match none(false) && !none(true) {
+            true => Target::Stroke,
+            false => Target::Fill,
         }
     }
 
@@ -126,8 +146,8 @@ impl Draw {
                 let about = "everywhere".into();
                 (name.clone(), about, now.map_or(first, |c| c.rgb))
             }
-            (_, Some(scene)) if !self.chosen.is_empty() => {
-                let stroke = target == Target::Stroke;
+            (target, Some(scene)) if !self.chosen.is_empty() && *target != Target::Next => {
+                let stroke = *target == Target::Stroke;
                 let (rgb, named) = match self.common(scene, stroke) {
                     Common::One(ink) => (ink.rgb, ink.name),
                     Common::Mixed => (None, None),
@@ -180,7 +200,7 @@ impl Draw {
                 let here = |k: &String| k.split(' ').next() == Some(name);
                 all.find(|c| c.keys.iter().any(here)).map(|c| c.rgb)
             }
-            (target, Some(scene)) if !self.chosen.is_empty() => {
+            (target, Some(scene)) if !self.chosen.is_empty() && *target != Target::Next => {
                 match self.common(scene, *target == Target::Stroke) {
                     Common::One(ink) => ink.rgb,
                     Common::Mixed => None,
@@ -221,7 +241,8 @@ impl Draw {
             }
             target => *target == Target::Stroke,
         };
-        let Some(scene) = self.scene.clone().filter(|_| !self.chosen.is_empty()) else {
+        let next = *target == Target::Next || self.chosen.is_empty();
+        let Some(scene) = self.scene.clone().filter(|_| !next) else {
             self.fill = hex;
             return;
         };
@@ -287,11 +308,7 @@ impl Draw {
                     "polygon" => "Polygon".into(),
                     "polyline" => "Line".into(),
                     "use" => "Copy of another shape".into(),
-                    "path" => {
-                        let ends = e.path.elements().iter();
-                        let ends = ends.filter(|e| e.end_point().is_some()).count();
-                        format!("{ends} points")
-                    }
+                    "path" => format!("{} points", self.count_points(&scene, *one)),
                     kind => kind.into(),
                 };
                 let picture = if e.is_group() { "group" } else { "pen-tool" };
@@ -312,11 +329,13 @@ impl Draw {
         }
         let now = ui.input(|i| i.time);
         ui.add_enabled_ui(self.broken.is_none() && !document.looks_back(), |ui| {
-            if self.chosen.is_empty() {
+            if self.chosen.is_empty() || (self.nib.is_some() && self.held.is_none()) {
                 self.next_shape(ui, r, &mut y, document);
+                self.point_numbers(ui, r, &mut y, document, painter, now);
             } else {
                 self.place_in_numbers(ui, r, &mut y, document, now);
                 self.colours(ui, r, &mut y, document, &scene, now);
+                self.point_numbers(ui, r, &mut y, document, painter, now);
                 self.doings(ui, r, &mut y, document, painter, &scene, now);
             }
         });
@@ -742,7 +761,14 @@ impl Draw {
         } else {
             ("lock-open", "Lock")
         };
+        let one_group = matches!(self.chosen[..], [one] if scene.elements[one].is_group());
+        let [group, apart] = [look::keys("Ctrl+G"), look::keys("Ctrl+Shift+G")];
+        let group = match one_group {
+            true => ("ungroup", "Take the group apart", &apart[..]),
+            false => ("group", "Group", &group[..]),
+        };
         let tools = [
+            group,
             ("bring-to-front", "To the front", "]"),
             ("send-to-back", "To the back", "["),
             ("copy", "Duplicate", &copy[..]),
@@ -756,10 +782,12 @@ impl Draw {
                 continue;
             }
             match n {
-                0 => self.order(document, true, true, painter, now),
-                1 => self.order(document, false, true, painter, now),
-                2 => self.duplicate(document, painter, now),
-                3 => {
+                0 if one_group => self.ungroup(document, painter, now),
+                0 => self.group(document, painter, now),
+                1 => self.order(document, true, true, painter, now),
+                2 => self.order(document, false, true, painter, now),
+                3 => self.duplicate(document, painter, now),
+                4 => {
                     document.end_gesture();
                     let new = edit::lock(&document.drawing, &self.chosen, !held);
                     self.put(document, new, None, now);
