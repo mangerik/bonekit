@@ -8,6 +8,8 @@ Karakter, maskot, dan UI yang bergerak, untuk web dan **Godot 4**. Gambar SVG da
 
 Bonekit gratis dan sumber terbuka: programnya, editornya, addon Godot, dan pemutar untuk halaman web. Tidak perlu akun. Ambil dari **[halaman rilis](https://github.com/mangerik/bonekit/releases)**, atau lihat karakternya bergerak di [bonekit.com](https://bonekit.com/id/).
 
+Ikuti [@bonekithq](https://x.com/bonekithq) di X, atau tulis ke [erik@bonekit.com](mailto:erik@bonekit.com).
+
 ![Duel Kirana melawan Gupala](docs/duel.webp)
 
 ## Fitur

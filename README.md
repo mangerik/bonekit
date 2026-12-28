@@ -8,6 +8,8 @@ Characters, mascots and UI that move, for the web and **Godot 4**. You draw one 
 
 Bonekit is free and open source: the program, the editor, the Godot addon and the player for web pages. It needs no account. Get it from the **[releases page](https://github.com/mangerik/bonekit/releases)**, or see it move on [bonekit.com](https://bonekit.com).
 
+Follow [@bonekithq](https://x.com/bonekithq) on X, or write to [erik@bonekit.com](mailto:erik@bonekit.com).
+
 ![Kirana fights Gupala](docs/duel.webp)
 
 ## Features
