@@ -32,6 +32,8 @@ pub struct Pixels<'a> {
 pub struct Traced {
     /// The whole text of drawing.svg. Its one part is `figure`.
     pub drawing: String,
+    /// The same shapes and nothing else, for somebody who goes on with them by hand.
+    pub plain: String,
     pub shapes: usize,
     /// Left, top, right and bottom of the figure in it.
     pub bounds: [f64; 4],
@@ -591,8 +593,13 @@ fn draw(g: &Grid, labels: &[usize], palette: &[Lab]) -> Result<Traced, String> {
          <g id=\"figure\"><use href=\"#picture\"/></g>\n\n\
          <defs>\n<g id=\"picture\">\n{shapes}</g>\n</defs>\n</svg>\n"
     );
+    let plain = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {wide} 720\" width=\"{wide}\" height=\"720\">\n\
+         <g id=\"picture\">\n{shapes}</g>\n</svg>\n"
+    );
     Ok(Traced {
         drawing,
+        plain,
         shapes: layers.len(),
         bounds,
         ink: hex(palette[ink]),
