@@ -4,10 +4,11 @@
 mod kit;
 
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use eframe::egui::{Event, Key, Modifiers, Pos2, Rect, Vec2, pos2, vec2};
 use egui_kittest::kittest::Queryable;
-use kit::{Window, own_folder};
+use kit::{Window, copy_of, own_folder};
 
 const SIZE: Vec2 = vec2(1440.0, 900.0);
 
@@ -461,4 +462,245 @@ fn every_tool_draws_its_shape() {
         assert_eq!(text(&window), NUBI);
     }
     gone(&folder);
+}
+
+const CHARACTERS: [&str; 9] = [
+    "kirana",
+    "oren",
+    "gupala",
+    "jalak",
+    "naga",
+    "raka",
+    "_mascot",
+    "_switch",
+    "_template",
+];
+
+/// The two files of a folder, byte for byte.
+fn files(folder: &Path) -> [Vec<u8>; 2] {
+    ["character.toml", "drawing.svg"].map(|f| std::fs::read(folder.join(f)).unwrap())
+}
+
+#[test]
+fn looking_at_a_character_and_saving_it_alters_no_byte() {
+    for id in CHARACTERS {
+        let folder = copy_of(id, "draw-bytes");
+        let before = files(&folder);
+        let mut window = Window::open(Some(folder.clone()));
+        window.press("Draw");
+        window.settle();
+        // Everything is taken in hand once, and back again.
+        window.command(Modifiers::COMMAND, Key::A);
+        assert!(!chosen(&window).is_empty(), "{id}");
+        if id == "naga" || id == "kirana" {
+            window.picture(&format!("draw-{id}"));
+        }
+        window.key(Key::Escape);
+        window.command(Modifiers::COMMAND, Key::S);
+        assert!(files(&folder) == before, "{id}");
+        std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    }
+}
+
+#[test]
+fn a_part_with_bones_is_moved_and_the_character_still_builds() {
+    for (id, part) in [("kirana", "head"), ("naga", "head"), ("_switch", "knob")] {
+        let folder = copy_of(id, "draw-part");
+        let [data, old] = files(&folder);
+        let old = String::from_utf8(old).unwrap();
+        let mut window = Window::open(Some(folder.clone()));
+        window.press("Draw");
+        window.settle();
+        window.press(part);
+        assert_eq!(chosen(&window), [part]);
+        window.key(Key::ArrowRight);
+        window.settle();
+        let document = window.harness.state().document().unwrap();
+        assert!(
+            document.problems.is_empty(),
+            "{id}: {:?}",
+            document.problems
+        );
+        assert_eq!(new_lines(&old, &document.drawing).len(), 1, "{id}");
+        window.command(Modifiers::COMMAND, Key::S);
+        let [data_now, new] = files(&folder);
+        assert!(data_now == data && new != old.as_bytes(), "{id}");
+        assert!(bonekit_core::compile_folder(&folder).is_ok(), "{id}");
+        undo(&mut window);
+        assert_eq!(text(&window), old, "{id}");
+        std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    }
+}
+
+#[test]
+fn says_what_cannot_hold_before_it_breaks() {
+    let folder = copy_of("kirana", "draw-holds");
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Draw");
+    window.settle();
+    let before = text(&window);
+    window.press("head");
+    window.key(Key::Delete);
+    window.settle();
+    assert_eq!(text(&window), before, "it is a part that moves");
+    let says = window
+        .harness
+        .query_by_label_contains("could not move any more");
+    assert!(says.is_some());
+    window.picture("draw-refused");
+    // Something new lies in the part that is in hand, so that it moves with it.
+    let head = at(&window, "head");
+    window.key(Key::O);
+    pull(&mut window, head, vec2(30.0, 30.0), Modifiers::NONE);
+    let new = text(&window);
+    let [group, shape, next] = ["<g id=\"head\"", "id=\"ellipse-1\"", "<g id=\"ear\""]
+        .map(|s| new.find(s).unwrap_or_else(|| panic!("no {s}")));
+    assert!(group < shape && shape < next);
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn a_new_drawing_gets_its_name_when_it_is_saved() {
+    let home = own_folder("draw-name").join("my-game");
+    std::fs::create_dir_all(home.join("taken")).unwrap();
+    let mut window = Window::open(Some(home.clone()));
+    window.press("Start drawing");
+    window.settle();
+    let draft = window.harness.state().document().unwrap().path.clone();
+    window.key(Key::R);
+    pull(
+        &mut window,
+        pos2(560.0, 380.0),
+        vec2(200.0, 140.0),
+        Modifiers::NONE,
+    );
+    window.command(Modifiers::COMMAND, Key::S);
+    window.picture("draw-name");
+    window.harness.get_by_label("Name of the drawing");
+    // One that is there already is not written over.
+    window.harness.event(Event::Text("taken".into()));
+    window.run(2);
+    window.key(Key::Enter);
+    window.settle();
+    assert!(draft.exists() && !home.join("taken/drawing.svg").exists());
+    window.command(Modifiers::COMMAND, Key::A);
+    window.harness.event(Event::Text("robot".into()));
+    window.run(2);
+    window.key(Key::Enter);
+    window.settle();
+    let drawing = std::fs::read_to_string(home.join("robot/drawing.svg")).unwrap();
+    assert!(drawing.contains("rectangle-1") && !home.join("robot/character.toml").exists());
+    assert!(!draft.exists(), "nothing is left behind");
+    let document = window.harness.state().document().unwrap();
+    assert!(document.name == "robot" && !document.unsaved());
+    // It goes on as before, and the next save asks nothing.
+    window.key(Key::ArrowDown);
+    window.command(Modifiers::COMMAND, Key::S);
+    let next = std::fs::read_to_string(home.join("robot/drawing.svg")).unwrap();
+    assert!(next != drawing && next == text(&window));
+    std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn an_untouched_canvas_closes_without_a_question_and_a_drawn_one_asks() {
+    let home = own_folder("draw-close").join("my-game");
+    std::fs::create_dir_all(&home).unwrap();
+    let mut window = Window::open(Some(home.clone()));
+    for drawn in [false, true] {
+        window.press("Start drawing");
+        window.settle();
+        let draft = window.harness.state().document().unwrap().path.clone();
+        if drawn {
+            window.key(Key::O);
+            pull(
+                &mut window,
+                pos2(560.0, 380.0),
+                vec2(200.0, 140.0),
+                Modifiers::NONE,
+            );
+        }
+        window.command(Modifiers::COMMAND, Key::W);
+        window.run(3);
+        let open = window.harness.state().document().is_some();
+        assert_eq!(open, drawn);
+        if drawn {
+            window.press("Throw away");
+            window.settle();
+            assert!(window.harness.state().document().is_none());
+        }
+        assert!(!draft.exists(), "nothing is left behind");
+    }
+    std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
+}
+
+/// The eyelids lie over the open eyes in the file, and a slash over the whole character.
+#[test]
+fn what_is_not_seen_while_it_stands_stays_aside_until_it_is_taken() {
+    let folder = copy_of("kirana", "draw-aside");
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Draw");
+    window.settle();
+    window.picture("draw-kirana");
+    let eye = at(&window, "eye_near");
+    click(&mut window, eye);
+    let taken = chosen(&window);
+    assert!(
+        ["glint", "pupil", "iris", "eye_near"].contains(&&taken[0][..]),
+        "{taken:?}"
+    );
+    window.command(Modifiers::COMMAND, Key::A);
+    let all = chosen(&window);
+    assert!(all.contains(&"head".into()) && !all.contains(&"slash1".into()));
+    assert!(!all.contains(&"lid".into()) && !all.contains(&"mouth_ouch".into()));
+    window.press("lid");
+    assert_eq!(chosen(&window), ["lid"]);
+    window.run(3);
+    window.picture("draw-kirana-lid");
+    // While it is in hand it can be pressed as everything else.
+    let lid = at(&window, "lid");
+    click(&mut window, lid);
+    assert_eq!(chosen(&window), ["lid"]);
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+/// A drawing of the size of Naga, and one of the characters with the most in it: every picture while a part is pulled, and
+/// the moment in which it is let go.
+#[test]
+#[ignore = "only measures"]
+fn how_long_a_frame_of_a_pull_takes() {
+    for (id, head) in [("naga", "head"), ("gupala", "kepala"), ("kirana", "head")] {
+        let folder = copy_of(id, "draw-speed");
+        let mut window = Window::open(Some(folder.clone()));
+        window.press("Draw");
+        window.settle();
+        let still = Instant::now();
+        window.run(200);
+        let still = still.elapsed().as_secs_f64() * 1e3 / 200.0;
+        window.press(head);
+        let from = at(&window, head);
+        window.harness.hover_at(from);
+        window.run(1);
+        window.harness.drag_at(from);
+        window.run(1);
+        let mut each = vec![];
+        for i in 0..200 {
+            let far = 60.0 * libm::sinf(i as f32 / 12.0);
+            window.harness.hover_at(from + vec2(far, far / 2.0));
+            let start = Instant::now();
+            window.run(1);
+            each.push(start.elapsed().as_secs_f64() * 1e3);
+        }
+        each.sort_by(f64::total_cmp);
+        let start = Instant::now();
+        window.harness.drop_at(from + vec2(20.0, 10.0));
+        window.run(1);
+        let go = start.elapsed().as_secs_f64() * 1e3;
+        println!(
+            "{id}, {} KB: {still:.2} ms a frame at rest; pulled {:.2} ms in the middle, {:.2} ms at 99%; let go {go:.1} ms",
+            std::fs::metadata(folder.join("drawing.svg")).unwrap().len() / 1024,
+            each[100],
+            each[197],
+        );
+        std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    }
 }

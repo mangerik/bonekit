@@ -167,7 +167,15 @@ impl Layers {
         out
     }
 
-    pub fn ui(&mut self, ui: &mut Ui, r: Rect, scene: &Scene, chosen: &[usize]) -> Option<Act> {
+    /// `away` says which are not seen while the character stands.
+    pub fn ui(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        scene: &Scene,
+        chosen: &[usize],
+        away: &[bool],
+    ) -> Option<Act> {
         // What was taken on the stage comes into view, once.
         let new = self.seen != chosen;
         if new {
@@ -201,9 +209,14 @@ impl Layers {
                     look::into_view(ui, row);
                 }
                 if !ui.is_rect_visible(row) {
+                    // Whoever goes with the keyboard or listens finds it too.
+                    let name = name_of(scene, *i);
+                    if self.press(ui, row, *i, &name, on).clicked() {
+                        act = Some(Act::Choose(*i, ui.input(|i| i.modifiers.shift)));
+                    }
                     continue;
                 }
-                if let Some(done) = self.row(ui, row, scene, *i, *deep, on) {
+                if let Some(done) = self.row(ui, row, scene, *i, *deep, on, away[*i]) {
                     act = Some(done);
                 }
             }
@@ -215,6 +228,17 @@ impl Layers {
         act
     }
 
+    fn press(&self, ui: &Ui, r: Rect, i: usize, name: &str, on: bool) -> egui::Response {
+        // Two shapes may have the same name, and the number says which one is meant.
+        let id = ui.scope_id().with(("layer", i));
+        let response = ui.interact(r, id, Sense::click_and_drag());
+        response.widget_info(|| WidgetInfo::selected(egui::Role::Button, true, on, name));
+        if response.gained_focus() {
+            look::into_view(ui, r);
+        }
+        response
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn row(
         &mut self,
@@ -224,6 +248,7 @@ impl Layers {
         i: usize,
         deep: usize,
         on: bool,
+        away: bool,
     ) -> Option<Act> {
         let e = &scene.elements[i];
         let name = name_of(scene, i);
@@ -231,10 +256,7 @@ impl Layers {
         let y = r.center().y;
         let mut x = r.left() + 8.0 + STEP * deep as f32;
         let mut act = None;
-        // Two shapes may have the same name, and the number says which one is meant.
-        let id = ui.scope_id().with(("layer", i));
-        let response = ui.interact(r, id, Sense::click_and_drag());
-        response.widget_info(|| WidgetInfo::selected(egui::Role::Button, true, on, &name));
+        let response = self.press(ui, r, i, &name, on);
         let light = response.hovered();
         if light {
             self.pointed = Some(i);
@@ -254,7 +276,11 @@ impl Layers {
             }
             self.pulled = Some(i);
         }
-        let gone = scene.is(i, |e| e.hidden);
+        let gone = away || scene.is(i, |e| e.hidden);
+        if away && light {
+            let says = "Not seen while it stands. Press it, and it is shown here";
+            response.clone().on_hover_text(says);
+        }
         if scene.kids(i).next().is_some() {
             let open = self.open.contains(&key(scene, i));
             let place = Rect::from_center_size(pos2(x + 6.0, y), vec2(18.0, ROW));

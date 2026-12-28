@@ -19,6 +19,7 @@ use crate::paint::{Atlas, Canvas, Painter, View};
 use crate::stage;
 
 pub mod art;
+mod aside;
 mod design;
 mod layers;
 
@@ -259,6 +260,9 @@ pub struct Draw {
     marks: Vec<Mark>,
     scene: Option<Arc<Scene>>,
     revision: u64,
+    /// The groups that are not seen while the character stands, and the version of it that says so.
+    aside: std::collections::HashSet<String>,
+    version: u64,
     /// Why the drawing cannot be read as it is now. The one before stays in view then.
     broken: Option<String>,
     picture: Option<Picture>,
@@ -294,6 +298,8 @@ impl Default for Draw {
             marks: vec![],
             scene: None,
             revision: 0,
+            aside: Default::default(),
+            version: 0,
             broken: None,
             picture: None,
             canvas: None,
@@ -324,6 +330,12 @@ impl Draw {
 
     /// Reads the drawing again after a change, and finds what was chosen in it.
     pub fn refresh(&mut self, document: &mut Document, painter: &Painter) {
+        if self.version != document.version {
+            self.version = document.version;
+            let character = document.character.as_ref();
+            let names = character.map(|f| aside::of(&f.character, &f.texts[0]));
+            self.aside = names.unwrap_or_default();
+        }
         if self.revision == document.revision && self.scene.is_some() {
             return;
         }
@@ -498,7 +510,28 @@ impl Draw {
 
     /// What can be seen and is not held in place.
     fn free(&self, scene: &Scene, i: usize) -> bool {
-        !scene.is(i, |e| e.hidden || e.locked)
+        self.is_seen(scene, i) && !scene.is(i, |e| e.locked)
+    }
+
+    fn is_seen(&self, scene: &Scene, i: usize) -> bool {
+        !scene.is(i, |e| e.hidden) && !self.is_aside(scene, i)
+    }
+
+    /// Whether it is not seen while the character stands, and nobody has it in hand either.
+    fn is_aside(&self, scene: &Scene, i: usize) -> bool {
+        if self.aside.is_empty() {
+            return false;
+        }
+        let mut at = i;
+        while at != 0 {
+            let e = &scene.elements[at];
+            if e.id.as_ref().is_some_and(|id| self.aside.contains(id)) {
+                let held = |c: &usize| scene.within(*c, at) || (*c != 0 && scene.within(at, *c));
+                return !self.chosen.iter().any(held) && !held(&self.inside);
+            }
+            at = e.up;
+        }
+        false
     }
 
     /// The shape in front at this place, `near` units around it counted in.
@@ -1476,17 +1509,22 @@ impl Draw {
             Some((picture, scene))
         });
         let cut = cut.flatten();
+        // A pull changes the numbers of no element.
+        let seen: Vec<bool> = (0..scene.elements.len())
+            .map(|i| self.is_seen(&scene, i))
+            .collect();
+        let seen = |i: usize| seen.get(i).is_some_and(|s| *s);
         let canvas = self.canvas.as_mut().expect("made above");
         let view = View {
             scale: [way.scale * zoom; 2],
             shift: ((way.corner - sky.min.to_vec2()) * zoom).into(),
         };
         let clear = Some(wgpu::Color::TRANSPARENT);
-        if let Some((picture, scene)) = &cut {
-            let frame = picture.frame(|i| !scene.is(i, |e| e.hidden), |_| None);
+        if let Some((picture, _)) = &cut {
+            let frame = picture.frame(seen, |_| None);
             painter.draw(&frame, &picture.atlas, canvas, view, clear);
         } else if let Some(picture) = &self.picture {
-            let frame = picture.frame(|i| !scene.is(i, |e| e.hidden), by);
+            let frame = picture.frame(seen, by);
             painter.draw(&frame, &picture.atlas, canvas, view, clear);
         }
         p.image(canvas.id, sky, look::whole(), Color32::WHITE);
@@ -1532,7 +1570,7 @@ impl Draw {
         }
         for i in &self.chosen {
             for k in scene.whole(*i) {
-                if !scene.elements[k].path.is_empty() && !scene.is(k, |e| e.hidden) {
+                if !scene.elements[k].path.is_empty() && self.is_seen(scene, k) {
                     edge(&(self.by * &scene.elements[k].path), line);
                 }
             }
@@ -1659,7 +1697,9 @@ impl Draw {
             let zoom = ui.pixels_per_point();
             self.layers.paint(painter, &scene, picture, zoom);
         }
-        let act = self.layers.ui(ui, list, &scene, &self.chosen);
+        let away = |i: usize| self.is_aside(&scene, i);
+        let away: Vec<bool> = (0..scene.elements.len()).map(away).collect();
+        let act = self.layers.ui(ui, list, &scene, &self.chosen, &away);
         let now = ui.input(|i| i.time);
         if self.broken.is_some() || document.looks_back() {
             return;
