@@ -4,7 +4,7 @@
 
 use bonekit_core::Scene;
 
-use super::{BEFORE, Document, FILES, Step, colours};
+use super::{Document, FILES, Step, colours};
 
 /// While the agent works.
 pub(super) struct Request {
@@ -97,7 +97,7 @@ impl Document {
         self.end_gesture();
         let base = [self.text.clone(), self.drawing.clone()];
         // At once and not with the next idle moment: the agent may write as soon as it has the message.
-        for (name, text) in BEFORE.iter().zip(&base) {
+        for (name, text) in super::before(self.place.number).iter().zip(&base) {
             let file = self.path.join(name);
             // Without it only a crash would show the half work of the agent, and the window has everything.
             let _ = match text.is_empty() {
@@ -265,7 +265,8 @@ impl Document {
         }
         // First what is not saved, then the files as they were: at every moment one of them has everything.
         let mut aside = self.to_put_aside();
-        aside.extend(BEFORE.map(|name| (self.path.join(name), None)));
+        let before = super::before(self.place.number);
+        aside.extend(before.map(|name| (self.path.join(name), None)));
         self.aside.write(aside);
         self.aside.done = self.revision;
         self.aside.waits = None;
@@ -413,16 +414,18 @@ impl Document {
     /// The editor or the computer went down while an agent worked. Shows the drawing with what was drawn by hand and
     /// without the half work of the agent, which one step back would show. Says whether that was so.
     pub(super) fn after_a_crash(&mut self) -> bool {
-        let [data, drawing] = BEFORE.map(|name| std::fs::read_to_string(self.path.join(name)).ok());
+        let read = |name: String| std::fs::read_to_string(self.path.join(name)).ok();
+        let [data, drawing] = super::before(self.place.number).map(read);
         let Some(drawing) = drawing else { return false };
-        let left = super::LEFT_OVER.map(|n| std::fs::read_to_string(self.path.join(n)).ok());
+        let left = super::left_over(self.place.number).map(read);
         let [data_now, drawing_now] = left;
         // Without a file of its own there was no character.toml when the agent began.
         let data = data_now.or(data).unwrap_or_default();
         self.put(&[data, drawing_now.unwrap_or(drawing)], None);
         self.compile();
         let mut aside = self.to_put_aside();
-        aside.extend(BEFORE.map(|name| (self.path.join(name), None)));
+        let before = super::before(self.place.number);
+        aside.extend(before.map(|name| (self.path.join(name), None)));
         self.aside.write(aside);
         self.aside.done = self.revision;
         true
@@ -436,7 +439,8 @@ mod tests {
 
     use eframe::egui;
 
-    use super::super::LEFT_OVER;
+    const LEFT_OVER: [&str; 2] = ["character.unsaved.toml", "drawing.unsaved.svg"];
+    const BEFORE: [&str; 2] = ["character.before.toml", "drawing.before.svg"];
     use super::*;
 
     const DOG: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 200 100\">\n  <!-- my dog -->\n  <path id=\"tail\" d=\"M10 10h20v20z\" fill=\"#d98a45\"/>\n  <g id=\"head\">\n    <path id=\"ear\" d=\"M60 10h20v20z\"/>\n    <path d=\"M90 10h20v20z\"/>\n  </g>\n  <circle id=\"ball\" cx=\"150\" cy=\"50\" r=\"9\"/>\n</svg>\n";

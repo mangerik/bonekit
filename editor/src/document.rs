@@ -20,10 +20,44 @@ use crate::{colours, settings};
 pub use request::Answer;
 
 const FILES: [&str; 2] = ["character.toml", "drawing.svg"];
-/// Holds changes that were not saved when the system ended the program.
-const LEFT_OVER: [&str; 2] = ["character.unsaved.toml", "drawing.unsaved.svg"];
+/// Hold changes that were not saved when the system ended the program. Each editor that has the folder open at the same
+/// moment has files of its own, by its [`settings::Place`], and leaves those of the others alone.
+fn left_over(number: usize) -> [String; 2] {
+    named("unsaved", number)
+}
+
 /// Both files as they were when an agent began to work on them. They lie there only while it does.
-const BEFORE: [&str; 2] = ["character.before.toml", "drawing.before.svg"];
+fn before(number: usize) -> [String; 2] {
+    named("before", number)
+}
+
+/// `drawing.unsaved.svg` for the first editor, `drawing.unsaved-2.svg` for a second one.
+fn named(what: &str, number: usize) -> [String; 2] {
+    let more = match number {
+        0 => String::new(),
+        n => format!("-{}", n + 1),
+    };
+    [("character", "toml"), ("drawing", "svg")].map(|(a, b)| format!("{a}.{what}{more}.{b}"))
+}
+
+/// The places of the editors that have left such files in this folder, or have them there now.
+fn have_left(folder: &Path) -> BTreeSet<usize> {
+    let all = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    let number = |name: &str| {
+        let (_, rest) = name
+            .split_once(".unsaved")
+            .or_else(|| name.split_once(".before"))?;
+        let (more, _) = rest.split_once('.')?;
+        let number = match more.strip_prefix('-') {
+            Some(n) => n.parse::<usize>().ok()?.checked_sub(1)?,
+            None => 0,
+        };
+        let mut own = left_over(number).into_iter().chain(before(number));
+        own.any(|own| own == name).then_some(number)
+    };
+    all.filter_map(|e| number(&e.file_name().to_string_lossy()))
+        .collect()
+}
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
 /// The same for characters in other folders, which takes a look into each.
 const LOOK_AROUND: Duration = Duration::from_secs(2);
@@ -194,6 +228,8 @@ pub struct Document {
     pub strays: Vec<PathBuf>,
     worker: Worker,
     aside: Aside,
+    /// Which files beside the real ones are its own. After `aside`, which still writes them when the window closes.
+    place: settings::Place,
     /// An agent works on it, and what it writes waits until it is done.
     request: Option<request::Request>,
     /// How many steps there were when the last one gave parts an id for a request.
@@ -267,13 +303,17 @@ pub fn is_drawing(folder: &Path) -> bool {
     folder.join(FILES[1]).is_file() && !folder.join(FILES[0]).exists()
 }
 
-/// Removes the folder of a drawing without a name, with the files that the editor itself has put there. If there is
-/// anything else in it, it stays.
-fn forget(draft: &Path) {
-    if settings::is_draft(draft) {
-        for name in LEFT_OVER.iter().chain(&BEFORE).chain(&FILES[1..]) {
-            let _ = std::fs::remove_file(draft.join(name));
-        }
+/// Removes the folder of a drawing without a name, with the files that the editor at this place has put there. If there is
+/// anything else in it, or another editor has it open, it stays.
+fn forget(draft: &Path, number: usize) {
+    if !settings::is_draft(draft) {
+        return;
+    }
+    for name in left_over(number).iter().chain(&before(number)) {
+        let _ = std::fs::remove_file(draft.join(name));
+    }
+    if have_left(draft).is_empty() && !settings::is_open(draft, Some(number)) {
+        let _ = std::fs::remove_file(draft.join(FILES[1]));
         let _ = std::fs::remove_dir(draft);
     }
 }
@@ -329,6 +369,7 @@ impl Document {
             true => Origin::File,
             false => Origin::Folder,
         };
+        let place = settings::hold_folder(&whole);
         let mut document = Document {
             name: whole
                 .file_stem()
@@ -366,6 +407,7 @@ impl Document {
             strays: vec![],
             worker: Worker::new(ctx.clone()),
             aside: Aside::new(),
+            place,
             request: None,
             refused: false,
             named: None,
@@ -394,9 +436,9 @@ impl Document {
 
     /// The person has said that unsaved changes are not wanted.
     pub fn throw_away(&mut self) {
-        let files = LEFT_OVER.iter().chain(&BEFORE);
-        let files = files.map(|name| (self.path.join(name), None));
-        let files = files.collect();
+        let number = self.place.number;
+        let files = left_over(number).into_iter().chain(before(number));
+        let files = files.map(|name| (self.path.join(name), None)).collect();
         self.aside.write(files);
         self.aside.finish();
         self.forget_draft();
@@ -406,8 +448,8 @@ impl Document {
     fn to_put_aside(&self) -> Files {
         let texts = [&self.text, &self.drawing].into_iter().zip(self.on_disk());
         let texts = texts.map(|(text, saved)| (text != saved).then(|| text.clone()));
-        let files = LEFT_OVER.iter().map(|name| self.path.join(name));
-        files.zip(texts).collect()
+        let files = left_over(self.place.number).map(|name| self.path.join(name));
+        files.into_iter().zip(texts).collect()
     }
 
     /// Writes unsaved work beside the files a moment after the last change, and while somebody goes on without a rest
@@ -439,12 +481,13 @@ impl Document {
         if !self.is_folder() || self.revision == 0 {
             return;
         }
+        self.take_over();
         if self.after_a_crash() {
             self.notice = Some("The editor closed while the AI was at work. This is your drawing without its half work, and nothing is saved yet".into());
             return;
         }
-        let [text, drawing] =
-            LEFT_OVER.map(|name| std::fs::read_to_string(self.path.join(name)).ok());
+        let [text, drawing] = left_over(self.place.number)
+            .map(|name| std::fs::read_to_string(self.path.join(name)).ok());
         self.aside.lies = text.is_some() || drawing.is_some();
         let before = self.revision;
         if let Some(drawing) = drawing {
@@ -456,6 +499,27 @@ impl Document {
         }
         if self.revision != before {
             self.notice = Some("These changes were not saved last time".into());
+        }
+    }
+
+    /// Two editors may have ended without a word, and only one of them starts again. What the other one has left becomes
+    /// this one's, if it has nothing of its own there. Otherwise it waits for the next time.
+    fn take_over(&mut self) {
+        let mine = self.place.number;
+        let left = have_left(&self.path);
+        if left.contains(&mine) {
+            return;
+        }
+        for other in left {
+            // Whoever is there still needs its files.
+            let Some(_held) = settings::hold_place(&self.path, other) else {
+                continue;
+            };
+            let names = |n| left_over(n).into_iter().chain(before(n));
+            for (from, to) in names(other).zip(names(mine)) {
+                let _ = std::fs::rename(self.path.join(from), self.path.join(to));
+            }
+            return;
         }
     }
 
@@ -516,7 +580,7 @@ impl Document {
         if drawing != self.saved_drawing {
             self.take_drawing(drawing, first);
         }
-        if text != self.saved && self.unsaved() && text != self.text {
+        if text != self.saved && self.text != self.saved && text != self.text {
             self.clash = Some(text);
         } else if text != self.saved {
             self.saved = text.clone();
@@ -924,11 +988,14 @@ impl Document {
         self.aside.lies = lies;
         let name = folder.file_name().unwrap_or_default();
         let name = name.to_string_lossy().into_owned();
+        let place = settings::hold_folder(&folder);
+        let old_place = std::mem::replace(&mut self.place, place);
         let old = std::mem::replace(&mut self.path, folder);
         let saved = [&mut self.saved, &mut self.saved_drawing].map(std::mem::take);
-        self.save();
+        self.write_down();
         if self.saved_drawing != self.drawing {
             // It stays where it was, with everything in it.
+            self.place = old_place;
             let new = std::mem::replace(&mut self.path, old);
             [self.saved, self.saved_drawing] = saved;
             // Only the empty folder from above.
@@ -938,7 +1005,7 @@ impl Document {
         self.name = name;
         self.around = beside(&self.path);
         self.aside.lies = false;
-        forget(&old);
+        forget(&old, old_place.number);
         Ok(())
     }
 
@@ -946,7 +1013,7 @@ impl Document {
     pub fn forget_draft(&mut self) {
         if self.is_draft() {
             self.aside.finish();
-            forget(&self.path);
+            forget(&self.path, self.place.number);
         }
     }
 
@@ -954,7 +1021,24 @@ impl Document {
         if !self.is_folder() || self.clash.is_some() || self.saves_later() {
             return;
         }
+        // Another editor or program may have saved since the last look, and a window in the background looks seldom.
         self.end_gesture();
+        self.notice = None;
+        let old = self.saved_drawing.clone();
+        self.look_now();
+        let cannot = self.saved_drawing != old && Scene::read(&self.saved_drawing, None).is_err();
+        if self.clash.is_some() || cannot {
+            // The person decides first.
+            return;
+        }
+        let told = self.notice.take();
+        self.write_down();
+        if let (Some(told), Some("Saved")) = (told, self.notice.as_deref()) {
+            self.notice = Some(format!("Saved. {told}"));
+        }
+    }
+
+    fn write_down(&mut self) {
         let texts = [self.text.clone(), self.drawing.clone()];
         for (i, text) in texts.into_iter().enumerate() {
             if text == *self.on_disk()[i] {
@@ -1399,6 +1483,125 @@ mod tests {
         std::fs::remove_dir_all(&folder).unwrap();
     }
 
+    /// A process of its own that draws without a rest in this folder until it is killed, or this process if it is that one.
+    #[allow(clippy::disallowed_types)]
+    fn draws_elsewhere(folder: &Path, test: &str) -> std::process::Child {
+        const DRAWS: &str = "BONEKIT_TEST_DRAWS_TOO";
+        if let Some(folder) = std::env::var_os(DRAWS) {
+            let ctx = egui::Context::default();
+            let mut document = Document::open(Path::new(&folder), &ctx);
+            for n in 0..3000 {
+                document.draw(PLAIN.replace("M0", &format!("M{n}")));
+                document.refresh(&ctx);
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            std::process::exit(0);
+        }
+        std::process::Command::new(std::env::current_exe().unwrap())
+            .args([&format!("document::tests::{test}"), "--exact"])
+            .env(DRAWS, folder)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap()
+    }
+
+    fn wait_for(file: &Path) {
+        let since = Instant::now();
+        while !file.exists() {
+            assert!(since.elapsed() < Duration::from_secs(30), "{file:?}");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    /// What one editor has put aside is its own for as long as it runs, and is there for the next one after a crash.
+    #[test]
+    fn two_editors_leave_each_other_what_is_not_saved() {
+        let ctx = egui::Context::default();
+        let draft = settings::new_draft("two-editors", PLAIN).unwrap();
+        for place in [folder("two-editors", PLAIN), draft] {
+            let test = "two_editors_leave_each_other_what_is_not_saved";
+            let mut first = draws_elsewhere(&place, test);
+            let aside = place.join(&left_over(0)[1]);
+            wait_for(&aside);
+            // The second one shows what is saved, and has a place of its own for what it does.
+            let mut second = Document::open(&place, &ctx);
+            assert!(!second.unsaved() && second.drawing == PLAIN, "{place:?}");
+            let mine = PLAIN.replace("M0", "M-7");
+            second.draw(mine.clone());
+            second.keep_beside();
+            wait_for(&place.join(&left_over(1)[1]));
+            second.throw_away();
+            drop(second);
+            assert!(!place.join(&left_over(1)[1]).exists());
+            assert!(aside.exists() && place.join(FILES[1]).exists());
+            // Untouched it goes as quietly.
+            Document::open(&place, &ctx).forget_draft();
+            assert!(aside.exists() && place.join(FILES[1]).exists());
+            // Both end without a word: the second one here only lets go, the first one is killed.
+            let mut second = Document::open(&place, &ctx);
+            second.draw(mine.clone());
+            second.keep_changes();
+            drop(second);
+            first.kill().unwrap();
+            first.wait().unwrap();
+            let mut next = Document::open(&place, &ctx);
+            assert!(next.unsaved() && next.drawing != mine);
+            assert!(next.drawing != PLAIN);
+            next.save();
+            next.keep_changes();
+            drop(next);
+            // Then the turn of the other one comes. Nobody has said that it is not wanted.
+            let mut last = Document::open(&place, &ctx);
+            assert!(last.unsaved() && last.drawing == mine);
+            last.throw_away();
+            drop(last);
+            match settings::is_draft(&place) {
+                true => assert!(!place.exists(), "nobody has it any more"),
+                false => std::fs::remove_dir_all(&place).unwrap(),
+            }
+        }
+    }
+
+    /// Whoever saves second has not seen yet what the first one has saved.
+    #[test]
+    fn saving_in_two_editors_keeps_the_work_of_both() {
+        let two = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 9 9\"><path id=\"a\" d=\"M0 0h1v1z\"/><path id=\"b\" d=\"M5 5h1v1z\"/></svg>";
+        let folder = folder("two-save", two);
+        let ctx = egui::Context::default();
+        let [mut first, mut second] = [(); 2].map(|()| Document::open(&folder, &ctx));
+        let on_disk = || std::fs::read_to_string(folder.join(FILES[1])).unwrap();
+        first.draw(two.replace("M0 0", "M1 1"));
+        second.draw(two.replace("M5 5", "M6 6"));
+        first.save();
+        second.save();
+        assert!(on_disk().contains("M1 1") && on_disk().contains("M6 6"));
+        assert!(!second.unsaved());
+        // The same shape in both: the one of the hand here stays, and it is said.
+        first.look_now();
+        first.draw(first.drawing.replace("M1 1", "M2 2"));
+        second.draw(second.drawing.replace("M1 1", "M3 3"));
+        first.save();
+        second.save();
+        assert!(on_disk().contains("M3 3"));
+        let said = second.notice.clone().unwrap();
+        assert!(said.starts_with("Saved. You changed \"a\""), "{said}");
+        // What cannot be read is not written over at once.
+        std::fs::write(folder.join(FILES[1]), "<svg><g").unwrap();
+        second.draw(second.drawing.replace("M3 3", "M4 4"));
+        second.save();
+        assert_eq!(on_disk(), "<svg><g");
+        assert!(second.unsaved() && second.notice.is_some());
+        second.save();
+        assert!(on_disk().contains("M4 4"));
+        // character.toml is a question.
+        std::fs::write(folder.join(FILES[0]), "# theirs").unwrap();
+        second.edit("# mine".into());
+        second.save();
+        assert!(second.clash.is_some());
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
     /// The real thing: a process of its own draws and is killed in the middle of a stroke. No window is closed, and
     /// nothing gets a word of goodbye.
     #[test]
@@ -1426,7 +1629,7 @@ mod tests {
             .stderr(std::process::Stdio::null())
             .spawn()
             .unwrap();
-        let left = folder.join(LEFT_OVER[1]);
+        let left = folder.join(&left_over(0)[1]);
         let since = Instant::now();
         while !left.exists() && since.elapsed() < Duration::from_secs(30) {
             std::thread::sleep(Duration::from_millis(50));

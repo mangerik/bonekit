@@ -162,6 +162,57 @@ impl Drop for Holds {
     }
 }
 
+/// Which of the editors that have a folder open at the same moment this one is, for as long as it lives. The first one
+/// that is free, counted from 0.
+pub struct Place {
+    pub number: usize,
+    _holds: Holds,
+}
+
+/// The file whose lock says so. It lies here and not in the folder of the character, which may be somebody's project,
+/// and stays, because another editor may be about to lock it. The name has to be the same in every version.
+fn lock_of(path: &Path, number: usize) -> Option<PathBuf> {
+    let bytes = path.as_os_str().as_encoded_bytes();
+    // FNV-1a.
+    let hash = bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+        (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
+    });
+    file(&format!("open/{hash:016x}-{number}.lock"))
+}
+
+/// Gives nothing while another editor has this place. A lock is the system's: it goes with the process that holds it, also
+/// in a crash and when the computer is switched off, and no other process ever inherits it with a number.
+pub fn hold_place(path: &Path, number: usize) -> Option<Place> {
+    let file = lock_of(path, number).and_then(|file| {
+        std::fs::create_dir_all(file.parent()?).ok()?;
+        let mut open = File::options();
+        open.write(true).create(true).truncate(false);
+        open.open(file).ok()
+    });
+    match file.as_ref().map(File::try_lock) {
+        Some(Err(TryLockError::WouldBlock)) => None,
+        // Where nothing can be locked, each editor is the only one.
+        _ => Some(Place {
+            number,
+            _holds: Holds(file),
+        }),
+    }
+}
+
+/// The first free place at a folder.
+pub fn hold_folder(path: &Path) -> Place {
+    let mut all = (0..).filter_map(|number| hold_place(path, number));
+    all.next().expect("only as many are taken as editors run")
+}
+
+/// Whether an editor has this folder open, other than the one at this place.
+pub fn is_open(path: &Path, but: Option<usize>) -> bool {
+    // The first free place is taken each time, so the files have no gap.
+    let known = (0..).take_while(|n| lock_of(path, *n).is_some_and(|file| file.exists()));
+    let mut others = known.filter(|n| Some(*n) != but);
+    others.any(|number| hold_place(path, number).is_none())
+}
+
 /// The characters that were open when the editor ended, in the order of their tabs, and which of them was in view.
 pub fn tabs() -> (Vec<PathBuf>, Option<PathBuf>) {
     let text = file("tabs.txt").and_then(|f| std::fs::read_to_string(f).ok());

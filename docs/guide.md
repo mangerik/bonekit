@@ -1071,7 +1071,7 @@ A new gesture from nothing: press *New clip*, name it, go to the middle of it, a
 
 Cmd+S on a Mac, Ctrl+S elsewhere, or the button **Save**. Cmd+Z takes back one drag, Shift+Cmd+Z brings it back, also after saving.
 
-The editor changes only the numbers you moved. Comments, order and spaces of `character.toml` stay as they are, so you can go on by hand at any time, even while the editor is open. If another program saved the file while you have changes that are not saved, the editor asks which version should go on. If the system ends the program before you could answer, for example with Cmd+Q on a Mac, the changes wait in `character.unsaved.toml` and are back the next time you open the character.
+The editor changes only the numbers you moved. Comments, order and spaces of `character.toml` stay as they are, so you can go on by hand at any time, even while the editor is open. If another program saved the file while you have changes that are not saved, the editor asks which version should go on. If the system ends the program before you could answer, for example with Cmd+Q on a Mac, the changes wait in `character.unsaved.toml` and `drawing.unsaved.svg` and are back the next time you open the character. Two editors may have the same character open: each keeps its own unsaved changes, and when both save, the drawing gets the changes of both.
 
 **Build for the game** asks for a folder in your Godot project. From then on every save also builds the character into it, as `bonekit build hero -o mygame/characters` does, and an open Godot editor shows it by itself. Pressing the button again saves and builds at once. *Settings > Files* has *Stop*. The editor remembers the folder for each character.
 

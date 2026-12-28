@@ -459,7 +459,9 @@ impl App {
         let drafts = settings::drafts();
         let left = drafts.iter().filter(|p| !open.contains(p));
         for path in open.iter().chain(left) {
-            if self.place_of(path).is_none() {
+            // A drawing without a name that another editor has open belongs to that one. It was not left behind.
+            let other = settings::is_draft(path) && settings::is_open(path, None);
+            if self.place_of(path).is_none() && !other {
                 self.add(Document::open(path, ctx));
             }
         }

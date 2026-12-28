@@ -622,6 +622,40 @@ fn a_second_editor_leaves_the_tabs_of_the_first_alone() {
     gone(&home);
 }
 
+/// A drawing without a name that another editor still has open was not left behind by a crash.
+#[test]
+fn a_new_drawing_stays_with_the_editor_that_has_it() {
+    let _alone = empty_list();
+    let home = home("tabs-drawing", &["kirana"]);
+    let mut draws = Window::open(Some(home.clone()));
+    draws.press("Start drawing");
+    draws.settle();
+    draws.key(Key::O);
+    draws.pull(pos2(560.0, 380.0), vec2(200.0, 140.0));
+    draws.release(pos2(760.0, 520.0));
+    let folder = draws.harness.state().document().unwrap().path.clone();
+    let drawn = draws.harness.state().document().unwrap().drawing.clone();
+    assert!(drawn.contains("<ellipse"));
+    while !folder.join("drawing.unsaved.svg").exists() {
+        std::thread::sleep(Duration::from_millis(50));
+        draws.run(1);
+    }
+    let mut second = Window::open(None);
+    remember(&mut second);
+    assert!(second.harness.state().open_characters().is_empty());
+    drop(second);
+    assert!(folder.join("drawing.unsaved.svg").exists());
+    // The first one goes without a word, as in a crash.
+    drop(draws);
+    let mut next = Window::open(None);
+    remember(&mut next);
+    assert_eq!(next.harness.state().open_characters().len(), 1);
+    assert_eq!(next.harness.state().document().unwrap().drawing, drawn);
+    drop(next);
+    let _ = std::fs::remove_dir_all(folder);
+    gone(&home);
+}
+
 /// Nothing is lost any more, so what was asked for is done without an answer.
 #[test]
 fn closes_by_itself_when_the_agent_ends_during_the_question() {
