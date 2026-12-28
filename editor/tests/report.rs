@@ -105,7 +105,9 @@ fn a_crash_is_offered_once() {
         std::fs::write(folder.join("crash.txt"), kept).unwrap();
     }
     // Over a character, where the points of the drawing still lie under the pointer.
-    let mut window = Window::open(Some(root().join("characters/kirana")));
+    // A copy, because what is pulled here and not saved is put aside in the folder.
+    let kirana = copy_of("kirana", "report-line");
+    let mut window = Window::open(Some(kirana.clone()));
     assert!(there(&window, LINE));
     let line = window.harness.get_by_label("Dismiss").rect();
     let below = window.harness.get_by_label("Joints").rect();
@@ -124,6 +126,8 @@ fn a_crash_is_offered_once() {
         folder.join("last-crash.txt").is_file(),
         "it can still be read"
     );
+    drop(window);
+    std::fs::remove_dir_all(kirana.parent().unwrap()).unwrap();
 }
 
 #[test]
