@@ -2661,9 +2661,13 @@ fn ask_with(
 
 impl eframe::App for App {
     fn on_exit(&mut self) {
-        let documents = self.tabs().filter_map(|t| t.document.as_ref());
-        for document in documents.filter(|_| !self.gone) {
-            document.keep_changes();
+        let gone = self.gone;
+        for tab in [&mut self.tab].into_iter().chain(&mut self.others) {
+            match &mut tab.document {
+                Some(document) if gone => document.throw_away(),
+                Some(document) => document.keep_changes(),
+                None => {}
+            }
         }
         // Whoever starts the editor again while an agent still ends finds the list free.
         self.remembers = None;

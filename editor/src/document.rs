@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant, SystemTime};
 
+use bonekit_core::{Lines, Scene};
 use bonekit_play::Character;
 use eframe::egui;
 use toml::de::DeTable;
@@ -24,6 +25,9 @@ const LOOK_AROUND: Duration = Duration::from_secs(2);
 /// How far down in the folder of the character.
 const DEEP: usize = 3;
 const MOST_STEPS: usize = 500;
+/// How long the hand has to rest until unsaved work is put aside, and how long it may take at most while it goes on.
+const PUT_ASIDE: Duration = Duration::from_secs(1);
+const PUT_ASIDE_AT_LAST: Duration = Duration::from_secs(5);
 
 type Stamp = Option<(SystemTime, u64)>;
 
@@ -31,8 +35,48 @@ type Stamp = Option<(SystemTime, u64)>;
 enum Step {
     /// All of character.toml.
     Data(String),
-    /// Only these colours of the drawing, which another program may have changed since.
-    Colours(colours::Values),
+    /// One place in the drawing. The steps are undone in their order, so the place is always the one meant.
+    Drawing(Patch),
+}
+
+/// What makes one text into another one: from `at` on, `was` gives way to `is`.
+#[derive(Clone, Debug, PartialEq)]
+struct Patch {
+    at: usize,
+    was: String,
+    is: String,
+}
+
+impl Patch {
+    fn between(old: &str, new: &str) -> Patch {
+        let same = |a: &mut dyn Iterator<Item = (char, char)>| -> usize {
+            a.take_while(|(a, b)| a == b)
+                .map(|(a, _)| a.len_utf8())
+                .sum()
+        };
+        let at = same(&mut old.chars().zip(new.chars()));
+        let (rest, now) = (&old[at..], &new[at..]);
+        let end = same(&mut rest.chars().rev().zip(now.chars().rev()));
+        Patch {
+            at,
+            was: rest[..rest.len() - end].into(),
+            is: now[..now.len() - end].into(),
+        }
+    }
+
+    fn back(self) -> Patch {
+        Patch {
+            at: self.at,
+            was: self.is,
+            is: self.was,
+        }
+    }
+
+    fn apply(&self, text: &str) -> String {
+        let end = self.at + self.was.len();
+        debug_assert_eq!(text.get(self.at..end), Some(&self.was[..]));
+        format!("{}{}{}", &text[..self.at], self.is, &text[end..])
+    }
 }
 
 /// A compiled character, ready to draw, and the file it came from.
@@ -142,6 +186,69 @@ pub struct Document {
     /// Those of them that nobody has told the person about yet.
     pub strays: Vec<PathBuf>,
     worker: Worker,
+    aside: Aside,
+    /// The shapes of the drawing as it is on the stage, once somebody has asked for them.
+    scene: Option<(u64, Result<Arc<Scene>, String>)>,
+}
+
+/// Keeps unsaved work in files beside the real ones, so that a crash loses no more than a moment of it.
+struct Aside {
+    /// None when the window closes. It writes beside the window, so that no stroke waits for the disk.
+    jobs: Option<Sender<Vec<(PathBuf, Option<String>)>>>,
+    hand: Option<std::thread::JoinHandle<()>>,
+    /// The revision that was put aside last, and since when a newer one waits, and when the last change came.
+    done: u64,
+    waits: Option<(Instant, u64, Instant)>,
+    /// Whether such files may lie there.
+    lies: bool,
+}
+
+impl Aside {
+    fn new() -> Aside {
+        let (jobs, inbox) = channel::<Vec<(PathBuf, Option<String>)>>();
+        let hand = std::thread::spawn(move || {
+            for (file, text) in inbox.into_iter().flatten() {
+                // Nobody is there to tell when this fails, and the work is still in the window.
+                let _ = match text {
+                    Some(text) => bonekit_core::replace_file(&file, text.as_bytes()),
+                    None => std::fs::remove_file(&file),
+                };
+            }
+        });
+        Aside {
+            jobs: Some(jobs),
+            hand: Some(hand),
+            done: 0,
+            waits: None,
+            lies: false,
+        }
+    }
+
+    fn write(&mut self, files: Vec<(PathBuf, Option<String>)>) {
+        self.lies = files.iter().any(|f| f.1.is_some());
+        if let Some(jobs) = &self.jobs {
+            let _ = jobs.send(files);
+        }
+    }
+
+    /// Waits until everything is on the disk.
+    fn finish(&mut self) {
+        self.jobs = None;
+        if let Some(hand) = self.hand.take() {
+            let _ = hand.join();
+        }
+    }
+}
+
+impl Drop for Aside {
+    fn drop(&mut self) {
+        self.finish();
+    }
+}
+
+/// Whether there is a drawing alone in this folder, which nothing moves yet.
+pub fn is_drawing(folder: &Path) -> bool {
+    folder.join(FILES[1]).is_file() && !folder.join(FILES[0]).exists()
 }
 
 /// Whether both files of a character lie in this folder.
@@ -231,6 +338,8 @@ impl Document {
             looked_around: Instant::now(),
             strays: vec![],
             worker: Worker::new(ctx.clone()),
+            aside: Aside::new(),
+            scene: None,
         };
         document.game = settings::game_of(&document.path);
         document.seen = document.stamps();
@@ -245,39 +354,69 @@ impl Document {
     }
 
     /// Some ways to end a program leave no time for a question, such as Cmd+Q on a Mac or turning the computer off.
-    pub fn keep_changes(&self) {
-        if self.unsaved() {
-            // Nobody is left to tell when this fails.
-            let texts = [&self.text, &self.drawing];
-            for ((name, text), saved) in LEFT_OVER.iter().zip(texts).zip(self.on_disk()) {
-                if text != saved {
-                    let _ = std::fs::write(self.path.join(name), text);
-                }
-            }
+    pub fn keep_changes(&mut self) {
+        if self.unsaved() || self.aside.lies {
+            let files = self.to_put_aside();
+            self.aside.write(files);
         }
+        self.aside.finish();
     }
 
-    /// Takes such changes up again, as a step that can be undone.
+    /// The person has said that unsaved changes are not wanted.
+    pub fn throw_away(&mut self) {
+        let files = LEFT_OVER.map(|name| (self.path.join(name), None));
+        self.aside.write(files.into());
+        self.aside.finish();
+    }
+
+    /// What differs from the disk with its text, and what does not without one.
+    fn to_put_aside(&self) -> Vec<(PathBuf, Option<String>)> {
+        let texts = [&self.text, &self.drawing].into_iter().zip(self.on_disk());
+        let texts = texts.map(|(text, saved)| (text != saved).then(|| text.clone()));
+        let files = LEFT_OVER.iter().map(|name| self.path.join(name));
+        files.zip(texts).collect()
+    }
+
+    /// Writes unsaved work beside the files a moment after the last change, and while somebody goes on without a rest
+    /// every few seconds. A crash asks nobody first.
+    fn put_aside(&mut self) {
+        if !self.is_folder() || self.revision == self.aside.done {
+            return;
+        }
+        let now = Instant::now();
+        let (since, seen, last) = self.aside.waits.unwrap_or((now, self.revision, now));
+        let last = if seen == self.revision { last } else { now };
+        self.aside.waits = Some((since, self.revision, last));
+        if last.elapsed() < PUT_ASIDE && since.elapsed() < PUT_ASIDE_AT_LAST {
+            return;
+        }
+        if self.unsaved() || self.aside.lies {
+            let files = self.to_put_aside();
+            self.aside.write(files);
+        }
+        self.aside.done = self.revision;
+        self.aside.waits = None;
+    }
+
+    /// Takes such changes up again, as steps that can be undone. The files stay until the work is saved: the next crash
+    /// may come before that.
     fn bring_back(&mut self) {
-        let [file, drawn] = LEFT_OVER.map(|name| self.path.join(name));
         if !self.is_folder() || self.revision == 0 {
             return;
         }
-        if let Ok(drawing) = std::fs::read_to_string(&drawn) {
-            let values = colours::between(&self.drawing, &drawing);
-            if !values.is_empty() {
-                self.paint(&values);
-                self.end_gesture();
-                self.notice = Some("These changes were not saved last time".into());
-            }
-            let _ = std::fs::remove_file(drawn);
+        let [text, drawing] =
+            LEFT_OVER.map(|name| std::fs::read_to_string(self.path.join(name)).ok());
+        self.aside.lies = text.is_some() || drawing.is_some();
+        let before = self.revision;
+        if let Some(drawing) = drawing {
+            self.draw(drawing);
+            self.end_gesture();
         }
-        if let Ok(text) = std::fs::read_to_string(&file) {
-            if text != self.text {
-                self.edit(text);
-                self.notice = Some("These changes were not saved last time".into());
-            }
-            let _ = std::fs::remove_file(file);
+        if let Some(text) = text {
+            self.edit(text);
+        }
+        if self.revision != before {
+            self.notice = Some("These changes were not saved last time".into());
         }
     }
 
@@ -301,9 +440,15 @@ impl Document {
     fn read(&mut self) {
         self.taken = self.seen;
         let mut read = vec![];
-        for file in self.files() {
+        for (i, file) in self.files().into_iter().enumerate() {
             match std::fs::read(&file) {
                 Ok(bytes) => read.push(bytes),
+                // A drawing that is not a character yet, or no longer.
+                Err(e)
+                    if e.kind() == std::io::ErrorKind::NotFound && i == 0 && self.is_folder() =>
+                {
+                    read.push(vec![])
+                }
                 Err(e) => {
                     self.problems = vec![format!("{} cannot be read: {e}", acp::shown(&file))];
                     return;
@@ -330,10 +475,7 @@ impl Document {
         }
         let before = [self.text.clone(), self.drawing.clone()];
         if drawing != self.saved_drawing {
-            // Colours that were chosen here and not saved stay chosen, and are no news of somebody else.
-            let mine = colours::between(&self.saved_drawing, &self.drawing);
-            self.drawing = colours::set(&drawing, &mine).0;
-            self.saved_drawing = drawing;
+            self.take_drawing(drawing, first);
         }
         if text != self.saved && self.unsaved() && text != self.text {
             self.clash = Some(text);
@@ -349,6 +491,47 @@ impl Document {
             self.tell(before);
         }
         self.compile();
+    }
+
+    /// The drawing on the disk is another one. What the hand has changed and not saved stays, shape by shape.
+    fn take_drawing(&mut self, theirs: String, first: bool) {
+        let base = std::mem::replace(&mut self.saved_drawing, theirs.clone());
+        if first {
+            self.drawing = theirs;
+            return;
+        }
+        // One rule in <style> can hold the colours of both sides.
+        let mine = colours::between(&base, &self.drawing);
+        let same_base = colours::set(&base, &mine).0;
+        let with_mine = colours::set(&theirs, &mine).0;
+        let new = match bonekit_core::merge(&same_base, &self.drawing, &with_mine) {
+            Some((new, kept)) => {
+                self.kept_mine(&kept);
+                new
+            }
+            None if self.drawing == base => theirs,
+            // Cannot be read, so there is nothing to join. It stays on the disk until the next save.
+            None => {
+                self.notice =
+                    Some("drawing.svg was changed and cannot be read. Yours is still here".into());
+                return;
+            }
+        };
+        let notice = self.notice.take();
+        self.end_gesture();
+        self.redraw(new);
+        self.notice = notice;
+    }
+
+    /// Both sides have changed the same shapes, and those of the hand are kept.
+    fn kept_mine(&mut self, names: &[String]) {
+        let names = match names {
+            [] => return,
+            [one] => format!("\"{one}\""),
+            [one, two] => format!("\"{one}\" and \"{two}\""),
+            [one, rest @ ..] => format!("\"{one}\" and {} more", rest.len()),
+        };
+        self.notice = Some(format!("You changed {names} meanwhile, so yours stayed"));
     }
 
     /// Somebody else changed the files. Several changes in a row count as one, also when the files had a mistake between.
@@ -379,7 +562,42 @@ impl Document {
             Some(before) => before.each_ref(),
             None => [&self.text, &self.drawing],
         };
+        if text.is_empty() {
+            // Nothing moves yet, so there is nothing to build. The drawing itself is on the stage.
+            self.character = None;
+            self.hints = Some(vec![]);
+            self.problems = match self.scene() {
+                Ok(_) => vec![],
+                Err(why) => vec![format!("drawing.svg: {why}")],
+            };
+            return;
+        }
         self.worker.compile(&self.path, &self.name, text, drawing);
+    }
+
+    /// Whether this is just a drawing: there is no character.toml, so nothing moves yet.
+    pub fn is_drawing(&self) -> bool {
+        self.is_folder() && self.shown()[0].is_empty()
+    }
+
+    /// Both texts as the stage shows them.
+    fn shown(&self) -> [&String; 2] {
+        match &self.before {
+            Some(before) => before.each_ref(),
+            None => [&self.text, &self.drawing],
+        }
+    }
+
+    /// The shapes of the drawing, read once for each change.
+    pub fn scene(&mut self) -> Result<Arc<Scene>, String> {
+        if let Some((_, scene)) = self.scene.as_ref().filter(|s| s.0 == self.revision) {
+            return scene.clone();
+        }
+        let [text, drawing] = self.shown();
+        let lines = (!text.is_empty()).then(|| Lines::of(text));
+        let scene = Scene::read(drawing, lines.as_ref()).map(Arc::new);
+        self.scene = Some((self.revision, scene.clone()));
+        scene
     }
 
     /// Shows the character as it was with these two files, and with None as it is. Nothing changes by it.
@@ -396,16 +614,15 @@ impl Document {
 
     /// Writes both files, for taking back what an agent has done. The text before it is one step to undo.
     pub fn restore(&mut self, files: &[String; 2]) -> Result<(), String> {
-        for (name, text) in FILES.iter().zip(files).rev() {
-            bonekit_core::replace_file(&self.path.join(name), text.as_bytes())
-                .map_err(|e| format!("{name} cannot be written: {e}"))?;
+        for (i, text) in files.iter().enumerate().rev() {
+            self.write(i, text)?;
         }
         self.end_gesture();
         self.forget_news();
         let [text, drawing] = files.clone();
         self.clash = None;
         self.saved_drawing.clone_from(&drawing);
-        self.drawing = drawing;
+        self.redraw(drawing);
         self.saved = text.clone();
         if text != self.text {
             self.change(text);
@@ -416,6 +633,19 @@ impl Document {
         self.before = None;
         self.compile();
         Ok(())
+    }
+
+    /// Writes one of the two files. An empty character.toml means that there is none.
+    fn write(&self, i: usize, text: &str) -> Result<(), String> {
+        let file = self.path.join(FILES[i]);
+        let done = match (i, text.is_empty()) {
+            (0, true) => match std::fs::remove_file(&file) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+                _ => Ok(()),
+            },
+            _ => bonekit_core::replace_file(&file, text.as_bytes()),
+        };
+        done.map_err(|e| format!("{} cannot be saved: {e}", FILES[i]))
     }
 
     /// Whether there are changes that the disk does not have.
@@ -488,18 +718,42 @@ impl Document {
 
     /// Gives the drawing these colours. All until the next `end_gesture` is one step.
     pub fn paint(&mut self, values: &[(String, String)]) {
-        let (drawing, before) = colours::set(&self.drawing, values);
+        self.draw(colours::set(&self.drawing, values).0);
+    }
+
+    /// Takes a new drawing. All until the next `end_gesture` is one step.
+    pub fn draw(&mut self, drawing: String) {
         if drawing == self.drawing {
             return;
         }
         self.forget_news();
         self.before = None;
-        self.drawing = drawing;
-        if !self.gesture {
-            self.step(Step::Colours(before));
+        if let Some(Step::Drawing(patch)) = self.past.last_mut().filter(|_| self.gesture) {
+            let first = patch.clone().back().apply(&self.drawing);
+            *patch = Patch::between(&first, &drawing);
+            self.drawing = drawing;
+        } else {
+            self.redraw(drawing);
             self.gesture = true;
         }
         self.compile();
+    }
+
+    /// The drawing as it was when the drag began.
+    pub fn drawing_before_gesture(&self) -> String {
+        match self.past.last().filter(|_| self.gesture) {
+            Some(Step::Drawing(patch)) => patch.clone().back().apply(&self.drawing),
+            _ => self.drawing.clone(),
+        }
+    }
+
+    /// Another drawing as a step of its own.
+    fn redraw(&mut self, drawing: String) {
+        if drawing != self.drawing {
+            let patch = Patch::between(&self.drawing, &drawing);
+            self.drawing = drawing;
+            self.step(Step::Drawing(patch));
+        }
     }
 
     /// The colours that are others than in the beginning: than those of the finished component that this drawing still is
@@ -531,10 +785,10 @@ impl Document {
         self.notice = None;
         match step {
             Step::Data(text) => Step::Data(std::mem::replace(&mut self.text, text)),
-            Step::Colours(values) => {
-                let (drawing, before) = colours::set(&self.drawing, &values);
-                self.drawing = drawing;
-                Step::Colours(before)
+            Step::Drawing(patch) => {
+                let back = patch.back();
+                self.drawing = back.apply(&self.drawing);
+                Step::Drawing(back)
             }
         }
     }
@@ -599,9 +853,8 @@ impl Document {
             if text == *self.on_disk()[i] {
                 continue;
             }
-            let file = self.path.join(FILES[i]);
-            if let Err(e) = bonekit_core::replace_file(&file, text.as_bytes()) {
-                self.notice = Some(format!("{} cannot be saved: {e}", FILES[i]));
+            if let Err(e) = self.write(i, &text) {
+                self.notice = Some(e);
                 return;
             }
             match i {
@@ -613,10 +866,14 @@ impl Document {
             self.taken[i] = now[i];
             self.seen[i] = now[i];
         }
-        self.built = self.game.clone().map(|folder| Built {
-            folder,
-            revision: self.revision,
-        });
+        self.built = self
+            .game
+            .clone()
+            .filter(|_| !self.is_drawing())
+            .map(|folder| Built {
+                folder,
+                revision: self.revision,
+            });
         self.notice = Some("Saved".into());
         self.build();
     }
@@ -668,6 +925,7 @@ impl Document {
                 Found::Hints(_) => {}
             }
         }
+        self.put_aside();
         if self.looked.elapsed() >= LOOK_AGAIN {
             self.looked = Instant::now();
             let now = self.stamps();
@@ -693,6 +951,10 @@ impl Document {
     }
 
     fn take(&mut self, result: Result<Finished, Vec<String>>) {
+        if self.is_drawing() {
+            // It was built from a character.toml that is gone meanwhile.
+            return;
+        }
         match result {
             Ok(character) => {
                 self.character = Some(Arc::new(character));
@@ -943,5 +1205,156 @@ mod tests {
         let built = bonekit_play::Character::read(&built.bytes).unwrap();
         let names: Vec<_> = built.states.iter().map(|s| &s.clip.name[..]).collect();
         assert_eq!(names, ["on", "hover", "press"]);
+    }
+
+    #[test]
+    fn a_patch_goes_there_and_back() {
+        for (a, b) in [
+            ("", "a"),
+            ("aaa", "aa"),
+            ("abc", "abc"),
+            ("a é b", "a è b"),
+            ("<a/><a/>", "<a/><a/><a/>"),
+            ("one two", ""),
+        ] {
+            let patch = Patch::between(a, b);
+            assert_eq!(patch.apply(a), b);
+            assert_eq!(patch.back().apply(b), a);
+        }
+    }
+
+    const PLAIN: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\">\n<path id=\"a\" d=\"M0 0h9v9z\"/>\n<path id=\"b\" d=\"M0 0h9v9z\"/>\n</svg>\n";
+
+    fn folder(name: &str, drawing: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("bonekit-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(FILES[1]), drawing).unwrap();
+        folder.canonicalize().unwrap()
+    }
+
+    #[test]
+    fn a_drawing_alone_opens_saves_and_becomes_a_character_and_a_drawing_again() {
+        let folder = folder("alone", PLAIN);
+        let ctx = egui::Context::default();
+        let mut document = Document::open(&folder, &ctx);
+        assert!(document.is_drawing() && document.problems.is_empty() && !document.unsaved());
+        assert_eq!(document.scene().unwrap().elements.len(), 3);
+        document.draw(PLAIN.replace("h9", "h8"));
+        document.end_gesture();
+        assert!(document.unsaved());
+        document.save();
+        assert!(!document.unsaved() && !folder.join(FILES[0]).exists());
+        assert_eq!(
+            std::fs::read_to_string(folder.join(FILES[1])).unwrap(),
+            PLAIN.replace("h9", "h8")
+        );
+        // Somebody writes a character.toml.
+        std::fs::write(folder.join(FILES[0]), "[character]\n").unwrap();
+        document.look_now();
+        assert!(!document.is_drawing() && !document.unsaved());
+        // To take that back is to have just a drawing again, also on the disk.
+        document.undo();
+        assert!(document.is_drawing() && document.unsaved());
+        document.save();
+        assert!(!folder.join(FILES[0]).exists() && !document.unsaved());
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn what_the_hand_and_another_program_change_at_once_is_both_there() {
+        let folder = folder("both", PLAIN);
+        let mut document = Document::open(&folder, &egui::Context::default());
+        let mine = PLAIN.replace("id=\"a\" d=\"M0", "id=\"a\" d=\"M5");
+        document.draw(mine.clone());
+        document.end_gesture();
+        let theirs = PLAIN.replace("id=\"b\" d=\"M0", "id=\"b\" d=\"M7");
+        std::fs::write(folder.join(FILES[1]), &theirs).unwrap();
+        document.look_now();
+        assert!(document.drawing.contains("M5") && document.drawing.contains("M7"));
+        // One history: the last one first, whoever it was.
+        document.undo();
+        assert_eq!(document.drawing, mine);
+        document.undo();
+        assert_eq!(document.drawing, PLAIN);
+        document.redo();
+        document.redo();
+        assert!(document.drawing.contains("M5") && document.drawing.contains("M7"));
+        // What cannot be read takes nothing away.
+        let both = document.drawing.clone();
+        std::fs::write(folder.join(FILES[1]), "<svg><g").unwrap();
+        document.look_now();
+        assert_eq!(document.drawing, both);
+        assert!(document.notice.as_ref().unwrap().contains("still here"));
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// The real thing: a process of its own draws and is killed in the middle of a stroke. No window is closed, and
+    /// nothing gets a word of goodbye.
+    #[test]
+    #[allow(clippy::disallowed_types)]
+    fn a_crash_in_the_middle_of_a_stroke_loses_at_most_a_moment() {
+        const DRAWS: &str = "BONEKIT_TEST_DRAWS";
+        if let Some(folder) = std::env::var_os(DRAWS) {
+            let ctx = egui::Context::default();
+            let mut document = Document::open(Path::new(&folder), &ctx);
+            // Never rests, and never ends the gesture.
+            for n in 0.. {
+                document.draw(PLAIN.replace("M0", &format!("M{n}")));
+                document.refresh(&ctx);
+                println!("{n}");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+        let folder = folder("crash", PLAIN);
+        let itself = "document::tests::a_crash_in_the_middle_of_a_stroke_loses_at_most_a_moment";
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([itself, "--exact", "--nocapture"])
+            .env(DRAWS, &folder)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let left = folder.join(LEFT_OVER[1]);
+        let since = Instant::now();
+        while !left.exists() && since.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        // SIGKILL here, TerminateProcess on Windows.
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert_eq!(
+            std::fs::read_to_string(folder.join(FILES[1])).unwrap(),
+            PLAIN
+        );
+        let ctx = egui::Context::default();
+        let mut document = Document::open(&folder, &ctx);
+        let number = |text: &str| -> usize {
+            let at = text.find("d=\"M").unwrap() + 4;
+            text[at..at + text[at..].find(' ').unwrap()]
+                .parse()
+                .unwrap()
+        };
+        assert!(number(&document.drawing) > 100, "{}", document.drawing);
+        assert!(document.scene().is_ok() && document.unsaved());
+        assert_eq!(
+            document.notice.as_deref(),
+            Some("These changes were not saved last time")
+        );
+        // It stays until it is saved, for the next crash may come first.
+        assert!(left.exists());
+        let brought = document.drawing.clone();
+        document.undo();
+        assert_eq!(document.drawing, PLAIN);
+        document.redo();
+        document.save();
+        document.keep_changes();
+        assert_eq!(
+            std::fs::read_to_string(folder.join(FILES[1])).unwrap(),
+            brought
+        );
+        assert!(!left.exists());
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }
