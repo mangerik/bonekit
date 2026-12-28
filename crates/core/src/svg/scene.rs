@@ -111,6 +111,10 @@ impl Lines {
     }
 }
 
+/// Only work through another element, and have no picture of their own. A build names those among them that it cannot
+/// follow, so they are not among `IGNORED`.
+const HELPERS: [&str; 5] = ["filter", "marker", "mask", "pattern", "script"];
+
 /// Every element a person can take hold of, in the order of the file, each with the number of the one around it.
 pub(super) fn listed<'a>(doc: &'a Document<'a>) -> Vec<(Node<'a, 'a>, usize)> {
     fn inside<'a>(el: Node<'a, 'a>, up: usize, out: &mut Vec<(Node<'a, 'a>, usize)>) {
@@ -121,7 +125,8 @@ pub(super) fn listed<'a>(doc: &'a Document<'a>) -> Vec<(Node<'a, 'a>, usize)> {
         }
         for kid in el.children().filter(Node::is_element) {
             let foreign = kid.tag_name().namespace().is_some_and(|n| n != SVG);
-            if !foreign && !IGNORED.contains(&kid.tag_name().name()) {
+            let kind = kid.tag_name().name();
+            if !foreign && !IGNORED.contains(&kind) && !HELPERS.contains(&kind) {
                 inside(kid, me, out);
             }
         }

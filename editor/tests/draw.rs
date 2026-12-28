@@ -464,6 +464,65 @@ fn every_tool_draws_its_shape() {
     gone(&folder);
 }
 
+/// A line is held at its two ends, and Shift keeps it straight.
+#[test]
+fn a_line_is_pulled_at_its_ends() {
+    let line =
+        r##"<line id="wire" x1="20" y1="20" x2="120" y2="60" stroke="#17181B" stroke-width="8"/>"##;
+    let old = NUBI.replace("  <g id=\"eyes\">", &format!("  {line}\n  <g id=\"eyes\">"));
+    let folder = drawing("line", &old);
+    let mut window = Window::open(Some(folder.clone()));
+    let unit = scale(&window);
+    let middle = at(&window, "wire");
+    click(&mut window, middle);
+    assert_eq!(chosen(&window), ["wire"]);
+    let end = middle + vec2(50.0, 20.0) * unit;
+    pull(&mut window, end, vec2(10.0, 30.0) * unit, Modifiers::NONE);
+    let new = new_lines(&old, &text(&window));
+    assert_eq!(new, [line.replace("120", "130").replace("60", "90")]);
+    undo(&mut window);
+    pull(&mut window, end, vec2(10.0, -36.0) * unit, Modifiers::SHIFT);
+    let new = new_lines(&old, &text(&window));
+    assert!(
+        new[0].contains(r#"y1="20""#) && new[0].contains(r#"y2="20""#),
+        "{new:?}"
+    );
+    gone(&folder);
+}
+
+/// What Bonekit cannot show stands in the layers with its reason, and stays in the file when the shape is moved.
+#[test]
+fn says_what_it_cannot_show_and_keeps_it() {
+    let old = NUBI
+        .replace(
+            "  <!-- behind",
+            "  <filter id=\"soft\"><feGaussianBlur stdDeviation=\"4\"/></filter>\n  <!-- behind",
+        )
+        .replace(
+            "<ellipse id=\"body\"",
+            "<ellipse id=\"body\" filter=\"url(#soft)\"",
+        );
+    let folder = drawing("blur", &old);
+    let mut window = Window::open(Some(folder.clone()));
+    let says = |w: &Window| {
+        w.harness
+            .query_all_by_label_contains("Stays in the file as it is")
+            .count()
+    };
+    assert_eq!(says(&window), 1, "at the shape in the layers");
+    window.press("body");
+    window.run(2);
+    window.picture("draw-cannot-show");
+    window.key(Key::ArrowRight);
+    let new = new_lines(&old, &text(&window));
+    assert_eq!(new.len(), 1);
+    assert!(
+        new[0].contains("cx=\"315\"") && new[0].contains("filter=\"url(#soft)\""),
+        "{new:?}"
+    );
+    gone(&folder);
+}
+
 const CHARACTERS: [&str; 9] = [
     "kirana",
     "oren",
@@ -556,6 +615,16 @@ fn says_what_cannot_hold_before_it_breaks() {
     let [group, shape, next] = ["<g id=\"head\"", "id=\"ellipse-1\"", "<g id=\"ear\""]
         .map(|s| new.find(s).unwrap_or_else(|| panic!("no {s}")));
     assert!(group < shape && shape < next);
+    // With nothing in hand it lies in no part, and that is said.
+    window.key(Key::Escape);
+    window.key(Key::Escape);
+    window.key(Key::Escape);
+    window.key(Key::R);
+    pull(&mut window, head, vec2(30.0, 30.0), Modifiers::NONE);
+    let says = window
+        .harness
+        .query_by_label_contains("This lies in no part of the character yet");
+    assert!(says.is_some());
     std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
 }
 
