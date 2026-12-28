@@ -735,13 +735,15 @@ It is on the [releases page](https://github.com/mangerik/bonekit/releases): a `.
 bonekit-editor hero
 ```
 
-The first time without a name, or with a folder that holds several characters, it begins with their pictures. Press one to open it. Later it opens again what was open last. The very first start has a [welcome](#the-welcome) before all of this.
+The first time without a name, or with a folder that holds several characters, it begins with the start screen: a blank canvas, and the pictures of the characters. Press one to open it. Later it opens again what was open last. The very first start has a [welcome](#the-welcome) before all of this.
 
 ![The characters of a folder](media/editor-start.webp)
 
-**The field above them** makes a new one from words, if you have an agent on your computer: say who it is, choose whether it is for a game, a [mascot](#a-mascot) or a [UI component](#a-drawn-switch-a-loader-an-icon), such as a switch or a loader, give it a name, press *Make it*, and watch. Without an agent a button stands there that leads to the [settings](#settings), where you connect one. [Talking with your agent](#talking-with-your-agent) says what an agent is.
+**Blank canvas**, the first thing on it, opens an empty drawing at once, without a question. The key N does the same. [Drawing in the editor](#drawing-in-the-editor) says what you can do there. *Open a drawing* below it takes an SVG, or a PNG with flat colours, which is traced into shapes. You work on a copy, and the file you chose stays as it is.
 
-The one that was opened last comes first. A character walks while the pointer is on it. On the left are the folders you used before, and below them your agent and the settings. New characters and changes appear by themselves, also those an agent makes meanwhile. The house at the left of the tabs leads back. You can also drop folders on the window, or a finished `.bonekit` file.
+**The field beside it** makes something new from words, if you have an agent on your computer: say what it is, choose whether it is for a game, a [mascot](#a-mascot) or a [UI component](#a-drawn-switch-a-loader-an-icon), such as a switch or a loader, give it a name, press *Make it*, and watch. Without an agent a button stands there that leads to the [settings](#settings), where you connect one. [Talking with your agent](#talking-with-your-agent) says what an agent is.
+
+The one that was opened last comes first. A character walks while the pointer is on it. On the left are the folders you used before, and below them your agent and the settings. New characters and changes appear by themselves, also those an agent makes meanwhile. The house at the left of the tabs leads back. You can also drop folders, a drawing or a finished `.bonekit` file on the window.
 
 **The first start.** The system may ask once:
 
@@ -752,16 +754,16 @@ The one that was opened last comes first. A character walks while the pointer is
 | What you see | What it is |
 |---|---|
 | The row of tabs | The start screen and every character that is open. [More about them](#several-characters-at-once) |
-| At the top | The character and its folder, with a list to open another one. The three modes. What `bonekit check` says and whether it is saved: how many mistakes there are, or hints, which you can press to read. Then what happens to the file: save, the line for an agent, the game |
-| On the left | Every clip, with a small picture of your character in it. The picture follows every change. Press a clip to play it; its length stands beside the pointer. Groups fold when you press their heading. Below them are the bones, each under the one it hangs on. A blue dot marks what another program has changed |
+| At the top | The character and its folder, with a list to open another one. The modes: *Draw*, *Watch*, *Joints* and *Pose*. What `bonekit check` says and whether it is saved: how many mistakes there are, or hints, which you can press to read. Then what happens to the file: save, the line for an agent, the game |
+| On the left | While you draw, the [layers](#drawing-in-the-editor). Otherwise every clip, with a small picture of your character in it. The picture follows every change. Press a clip to play it; its length stands beside the pointer. Groups fold when you press their heading. Below them are the bones, each under the one it hangs on. A blue dot marks what another program has changed |
 | In the middle | The character as Godot draws it, with swinging hair, steps, blinks and slashes. A bone that only carries an effect, such as a flame, is a small dot without a line. The bar at its left has the tools for what you are doing: facing left and one-shots on the move while you watch, the limbs, the face and the key while you pose. Where the pointer is in `drawing.svg` stands at the lower right, and the keys that help at the lower left |
 | The bar at its upper right | Switches for the bones, the area that an attack hits, and a grid in the units of `drawing.svg`. The eye, *Shown on the stage*, has the rest: the box that touches walls, the ground, the pose of the key before, rulers, a sky with grass in place of the plain sheet, the [pointers of your agent](#talking-with-your-agent), and the small pictures of the clips on the left. An area that hits right now is filled |
-| Below them | The timeline of the clip, with its names below the left column. Each row is one channel with its value, in groups that fold: the body, each arm, the legs, hair and cloth, the face, and what is shown. Pictures of an effect stand below them. Filled diamonds are keys from your `character.toml`, hollow ones come with the body type. Waves have a line and no keys. Red is the time in which an attack hits |
-| On the right | The numbers of what you have in hand, and beside them the chat with [your agent](#talking-with-your-agent). In a narrow window the chat stands in their place. *Numbers*, above the stage, brings them there, and the last button at the top changes between the two |
+| Below them | The timeline of the clip, with its names below the left column. Each row is one channel with its value, in groups that fold: the body, each arm, the legs, hair and cloth, the face, and what is shown. Pictures of an effect stand below them. Filled diamonds are keys from your `character.toml`, hollow ones come with the body type. Waves have a line and no keys. Red is the time in which an attack hits. While you draw it is away |
+| On the right | One column with two pages. *Design* has the numbers and colours of what you have in hand, *Chat* the conversation with [your agent](#talking-with-your-agent). The field for a message stays below both. The last button at the top hides the column and brings it back |
 
 | Mouse and keys | |
 |---|---|
-| `1`, `2`, `3` | Watch, Joints, Pose. With a drawing for a web page *Try* comes first |
+| `1`, `2`, `3`, `4` | Draw, Watch, Joints, Pose. With a drawing for a web page *Try* is 2, and those after it are one higher |
 | Space | Plays and pauses |
 | Left and right arrow | One frame back or on |
 | Up and down arrow | The clip before or after |
@@ -772,17 +774,42 @@ The one that was opened last comes first. A character walks while the pointer is
 
 The editor looks at the files all the time. Save the drawing or `character.toml` in another program and the stage shows it a moment later; nothing has to be started again. Mistakes are counted at the top, with a red dot, and shown with their lines on the stage. The last good result stays in view.
 
+### Drawing in the editor
+
+Press *Blank canvas* on the start screen, or **Draw**, the key 1, while a character, a mascot or a component is open. What you draw is `drawing.svg`, a normal SVG that other drawing programs open too.
+
+| Take | and it |
+|---|---|
+| *Rectangle* (R), *Ellipse* (O), *Line* (L) or *Polygon* (P), at the left of the canvas | Pull, and there is the shape. Shift gives even sides, or a straight line |
+| *Select* (V), and a shape | Moves it. The points around it change its size, and Shift keeps the proportion. The round one above turns it. A line has a point at each end |
+| Shift and a click, or a frame pulled around several | They are moved together |
+| A double click on a group | You are in the group, and take one shape of it. Escape leads out again |
+| The arrow keys | One unit, with Shift ten |
+
+At the right, *Design* has the same as numbers: place, size and turn. Below them stand the fill and the stroke, with the colours that the drawing has already as dots, a field to pick another, and a line for its code, such as `#0B9D6C`. A colour that stands once in `<style>` at the top of the file keeps its name: change it, and all that has it changes along, or press *Change it only here*.
+
+The **layers** are at the left, each with a small picture. The top one lies in front. Pull a layer to another place or into a group, press the eye to hide it, or the lock so that no click on the canvas takes it. A double click gives it another name. Copy, paste, duplicate, delete, and to the front and back work with the usual keys; *Settings > Shortcuts* has all of them. Everything can be undone.
+
+- **A new drawing gets its name when you save it.** It becomes a folder with `drawing.svg` in it. Without a `character.toml` it is only a drawing, so *Watch*, *Joints* and *Pose* wait until it has one. Your agent can write it.
+- **Only what you touch changes in the file.** Every other shape, comment and attribute stays as it was, byte for byte.
+- **What Bonekit cannot show**, such as a blur, stays in the file. A red sign at the layer says what it is.
+- **A character goes on moving.** Its parts are groups with names, see [the rules](#rules-for-drawingsvg). The editor refuses a change after which it could not be built, such as deleting its head, and says why. A new shape goes into the group that you have in hand; in none it would not move along, and the editor says so. Whoever moves a part away from its joint moves the joint after it in [*Joints*](#setting-the-joints).
+- **Closed lids, other mouths and slashes** lie in the same drawing, but would cover the character. Their layers are faint, and one is shown when you press it.
+- **After a crash** the next start brings back what was not saved.
+
+There is no pen yet, and the points of a curve cannot be moved here. Draw such shapes in another program, or let your agent do it.
+
 ### UI components in the editor
 
 ![The nineteen components on the start screen](media/editor-components.webp)
 
-The start screen shows the [nineteen finished components](#finished-ones-to-take), from a switch to a button with somebody behind it. Under the pointer each does what it does in a page. Press one: the editor makes a folder of your own from it, beside your characters, and opens it. If you have no folder yet, that is `Bonekit` in your home folder; the place stands beside the title while the pointer is on a component. You change your copy, never ours, and the next one of the same kind gets a folder of its own as soon as you have changed the first.
+The start screen shows the [nineteen finished components](#finished-ones-to-take), from a switch to a button with somebody behind it. They stand in one row, and *All 19* shows the others. Under the pointer each does what it does in a page. Press one: the editor makes a folder of your own from it, beside your characters, and opens it. If you have no folder yet, that is `Bonekit` in your home folder; the place stands beside the title while the pointer is on a component. You change your copy, never ours, and the next one of the same kind gets a folder of its own as soon as you have changed the first.
 
-**One of your own.** *Make your own*, the first tile, leads to the field above with *UI component* chosen: say what it should be, "a switch with a cat that falls asleep when it is off", and your [agent](#talking-with-your-agent) draws it. It begins with the finished one that is nearest to your words. One that you took can be changed in the same way, in the chat beside it.
+**One of your own.** *Make your own*, the last tile, leads to the field for words with *UI component* chosen: say what it should be, "a switch with a cat that falls asleep when it is off", and your [agent](#talking-with-your-agent) draws it. It begins with the finished one that is nearest to your words. One that you took can be changed in the same way, in the chat beside it.
 
 ![A switch that is being tried](media/editor-try.webp)
 
-**Try** is the first mode of everything with `kind = "ui"`, also of what you or your agent have drawn. The drawing answers your mouse as it does in a page: it hovers, is pressed, switches on and off, looks at the pointer, and a slider is pulled. The bar above it names what this drawing has, and nothing else:
+**Try** is the mode in which everything with `kind = "ui"` opens, also of what you or your agent have drawn. The drawing answers your mouse as it does in a page: it hovers, is pressed, switches on and off, looks at the pointer, and a slider is pulled. The bar above it names what this drawing has, and nothing else:
 
 - its states, such as *Hover*, *On* or *Busy*. Press one to hold it, and again to let it go,
 - what its file answers, such as *Click* or *Comes into view*,
@@ -833,11 +860,11 @@ Started for the first time without a name, the editor welcomes you with five of 
 1. **Welcome.** *Get started*, or *Skip for now*, which is there at every step.
 2. **Make it yours.** How much moves by itself, the stage, and the size of everything in the window.
 3. **Choose your agent.** Those on this computer, with *Connect*. One line below them opens the others, with how to get them. Each has its own mark, which is a trademark of its owner and only names the agent. The list is the same as in the [settings](#settings), and nothing else in the editor needs one. Once an agent answers and says which models it has, you choose among them. [Bonekit AI](#bonekit-ai) stands below them. You can sign in to it there, and it is used only if you choose it.
-4. **Make something that moves.** Open one of the examples, or make your own: a [UI component](#a-drawn-switch-a-loader-an-icon), a character or a [mascot](#a-mascot). For a UI component you need no agent, because there are finished ones to take. An example is copied into the folder of characters that the first screen shows, into `Bonekit` in your home folder if there is none yet, or into the folder you choose, and is yours to change. The picture of *Your own character* shows how one is made: move the pointer over it, and the line between bones and drawing follows. A copy that is there already is opened as it is. The examples may be used with credit, see [their licence](../characters/LICENSE.md).
+4. **Make something that moves.** Open one of the examples, or make your own: begin with a [blank canvas](#drawing-in-the-editor), a [UI component](#a-drawn-switch-a-loader-an-icon), a character or a [mascot](#a-mascot). For the canvas and a UI component you need no agent: you draw yourself, or take a finished one. An example is copied into the folder of characters that the first screen shows, into `Bonekit` in your home folder if there is none yet, or into the folder you choose, and is yours to change. The picture of *Your own character* shows how one is made: move the pointer over it, and the line between bones and drawing follows. A copy that is there already is opened as it is. The examples may be used with credit, see [their licence](../characters/LICENSE.md).
 
    ![The fourth step: the five examples, and below them a switch, a heart and a slider, a figure between its bones and its drawing, and a mascot on a page and in an app](media/editor-welcome-first.webp)
 
-5. **You are all set.** A few keys, and the button that opens what you chose. For a character of your own, while no agent is connected and Bonekit AI is not chosen, it leads to the settings to connect one. For a UI component it leads to the finished ones instead. Only this button writes something.
+5. **You are all set.** A few keys, and the button that opens what you chose. For a character of your own, while no agent is connected and Bonekit AI is not chosen, it leads to the settings to connect one. For a UI component it leads to the finished ones instead, and for the canvas straight to it. Only this button writes something.
 
 Enter and the right arrow go on, the left arrow goes back, Tab goes from choice to choice, Escape skips. Whoever asks for less motion sees the characters stand still. *Settings > About > See it again* brings the welcome back, and a character that is open stays open below it.
 
@@ -901,7 +928,7 @@ A weakness that could harm others goes the private way in [SECURITY.md](../SECUR
 
 ### Setting the joints
 
-Press **Joints**, or the key 2. The character now stands as you drew it, with a dot on every joint. Drag a dot to its place in the drawing.
+Press **Joints**, or the key 3. The character now stands as you drew it, with a dot on every joint. Drag a dot to its place in the drawing.
 
 ![Dragging the elbow of Kirana](media/editor-joints.webp)
 
@@ -915,7 +942,7 @@ To start, make a character with `bonekit new hero`, draw it, and drag the joints
 
 ### Posing by hand
 
-Press **Pose**, or the key 3, choose a clip on the left and a second in the timeline. The character stands still in that moment.
+Press **Pose**, or the key 4, choose a clip on the left and a second in the timeline. The character stands still in that moment.
 
 ![Turning the arm of Kirana in her attack](media/editor-pose.webp)
 
@@ -1035,7 +1062,7 @@ With more than one, connect yours in the [settings](#settings), or press the nam
 - It is imitated by eye: the order of the poses, the timing, the weight. It is no exact copy, and fingers, faces and what is hidden behind the body are lost. [What works best](#looking-at-a-film) is a film from the side with one figure and a still camera.
 - It comes as a movement of its own unless you name one of the game, such as the jump. See [A movement from a film](#a-movement-from-a-film).
 
-Changes of yours that are not saved are saved when you send, because the agent reads the files and not the window. Undo takes back the text of `character.toml` as always; only *Take back* also puts back the drawing.
+Changes of yours that are not saved are saved when you send, because the agent reads the files and not the window. Undo takes back what the agent changed as well, one step for the drawing and one for `character.toml`; *Take back* puts back both at once.
 
 **In your language.** Write as you like, and the agent answers in your language. What the letter of the editor does not have, such as emoji, Japanese or Hindi, comes from the fonts of your system; where the system has none either, a box stands there. On Linux this needs fontconfig, which nearly every desktop has; without it the editor works and shows boxes. Arabic and Hebrew can be read word by word only: the letters are right, but the words of a sentence stand in the wrong order, from left to right.
 

@@ -747,13 +747,15 @@ Ia ada di [halaman rilis](https://github.com/mangerik/bonekit/releases): `.dmg` 
 bonekit-editor hero
 ```
 
-Saat pertama dibuka tanpa nama, atau dengan folder yang berisi beberapa karakter, ia mulai dengan gambar-gambarnya. Tekan satu untuk membukanya. Sesudah itu ia membuka lagi yang terakhir terbuka. Yang paling pertama tampil sebelum semua itu adalah [sambutan](#sambutan).
+Saat pertama dibuka tanpa nama, atau dengan folder yang berisi beberapa karakter, ia mulai dengan layar awal: kanvas kosong, dan gambar-gambar karakternya. Tekan satu untuk membukanya. Sesudah itu ia membuka lagi yang terakhir terbuka. Yang paling pertama tampil sebelum semua itu adalah [sambutan](#sambutan).
 
 ![Karakter di sebuah folder](../media/editor-start.webp)
 
-**Kolom di atasnya** membuat karakter baru dari kata-kata bila ada agent di komputer Anda: katakan siapa dia, pilih untuk game, sebagai [maskot](#maskot), atau [komponen UI](#sakelar-penanda-muat-dan-ikon-bergambar), seperti sakelar atau penanda muat, beri nama, tekan *Make it*, lalu lihat. Tanpa agent, di situ ada tombol ke [pengaturan](#pengaturan), tempat Anda menghubungkannya. [Berbicara dengan agent Anda](#berbicara-dengan-agent-anda) menjelaskan apa itu agent.
+**Blank canvas**, yang pertama di layar itu, langsung membuka gambar kosong tanpa bertanya. Tombol N melakukan hal yang sama. [Menggambar di editor](#menggambar-di-editor) menjelaskan apa yang bisa dilakukan di sana. *Open a drawing* di bawahnya menerima SVG, atau PNG berwarna rata yang lalu dijiplak menjadi bidang-bidang. Yang Anda kerjakan adalah salinannya, dan file yang Anda pilih tetap seperti semula.
 
-Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atasnya. Di kiri ada folder yang pernah Anda pakai, dan di bawahnya agent Anda serta pengaturan. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Gambar rumah di kiri deretan tab membawa Anda kembali. Folder karakter, boleh beberapa, atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
+**Kolom di sebelahnya** membuat yang baru dari kata-kata bila ada agent di komputer Anda: katakan apa atau siapa dia, pilih untuk game, sebagai [maskot](#maskot), atau [komponen UI](#sakelar-penanda-muat-dan-ikon-bergambar), seperti sakelar atau penanda muat, beri nama, tekan *Make it*, lalu lihat. Tanpa agent, di situ ada tombol ke [pengaturan](#pengaturan), tempat Anda menghubungkannya. [Berbicara dengan agent Anda](#berbicara-dengan-agent-anda) menjelaskan apa itu agent.
+
+Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atasnya. Di kiri ada folder yang pernah Anda pakai, dan di bawahnya agent Anda serta pengaturan. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Gambar rumah di kiri deretan tab membawa Anda kembali. Folder karakter, boleh beberapa, sebuah gambar, atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
 
 **Saat pertama dibuka.** Sistem bisa bertanya satu kali:
 
@@ -764,16 +766,16 @@ Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atas
 | Yang terlihat | Artinya |
 |---|---|
 | Deretan tab | Layar awal dan setiap karakter yang terbuka. [Selengkapnya](#beberapa-karakter-sekaligus) |
-| Di atas | Karakter dan foldernya, dengan daftar untuk membuka yang lain. Ketiga mode. Kata `bonekit check` dan apakah sudah disimpan: berapa kesalahannya, atau petunjuk, yang bisa ditekan untuk dibaca. Lalu yang terjadi pada filenya: menyimpan, baris untuk agent, game |
-| Di kiri | Semua klip, dengan gambar kecil karakter Anda di dalamnya. Gambarnya mengikuti setiap perubahan. Tekan sebuah klip untuk memutarnya; panjangnya tampil di samping penunjuk. Kelompoknya terlipat bila judulnya ditekan. Di bawahnya ada tulang-tulangnya, masing-masing di bawah tulang tempat ia bergantung. Titik biru menandai yang diubah program lain |
+| Di atas | Karakter dan foldernya, dengan daftar untuk membuka yang lain. Modenya: *Draw*, *Watch*, *Joints*, dan *Pose*. Kata `bonekit check` dan apakah sudah disimpan: berapa kesalahannya, atau petunjuk, yang bisa ditekan untuk dibaca. Lalu yang terjadi pada filenya: menyimpan, baris untuk agent, game |
+| Di kiri | Saat menggambar, [lapisan-lapisannya](#menggambar-di-editor). Selain itu semua klip, dengan gambar kecil karakter Anda di dalamnya. Gambarnya mengikuti setiap perubahan. Tekan sebuah klip untuk memutarnya; panjangnya tampil di samping penunjuk. Kelompoknya terlipat bila judulnya ditekan. Di bawahnya ada tulang-tulangnya, masing-masing di bawah tulang tempat ia bergantung. Titik biru menandai yang diubah program lain |
 | Di tengah | Karakter seperti digambar Godot, lengkap dengan rambut yang berayun, langkah, kedip, dan tebasan. Tulang yang hanya membawa efek, misalnya api, berupa titik kecil tanpa garis. Bilah di kirinya memuat alat untuk yang sedang Anda kerjakan: menghadap kiri dan klip sekali jalan sambil berjalan saat menonton, anggota badan, wajah, dan kunci saat mengatur pose. Letak penunjuk di `drawing.svg` ditulis di kanan bawah, dan tombol yang membantu di kiri bawah |
 | Bilah di kanan atasnya | Saklar untuk tulang, area yang dikenai serangan, dan kisi dalam satuan `drawing.svg`. Tanda mata, *Shown on the stage*, memuat sisanya: kotak yang menyentuh dinding, tanah, pose dari kunci sebelumnya, penggaris, langit dengan rumput sebagai ganti lembar polos, [penunjuk milik agent Anda](#berbicara-dengan-agent-anda), dan gambar-gambar kecil klip di kiri. Area yang sedang mengenai sasaran terisi warna |
-| Di bawah semuanya | Garis waktu klip itu, dengan nama-namanya di bawah kolom kiri. Setiap baris adalah satu saluran dengan nilainya, dalam kelompok yang bisa dilipat: badan, setiap lengan, kaki, rambut dan kain, wajah, dan yang ditampilkan. Gambar-gambar sebuah efek ada di bawahnya. Belah ketupat berisi adalah kunci dari `character.toml` Anda, yang kosong bawaan jenis tubuh. Gelombang hanya punya garis, tanpa kunci. Merah adalah waktu saat serangan mengenai sasaran |
-| Di kanan | Angka dari yang sedang Anda pegang, dan di sebelahnya obrolan dengan [agent Anda](#berbicara-dengan-agent-anda). Di jendela sempit obrolannya menempati tempat angka itu. *Numbers*, di atas panggung, memunculkan angkanya di sana, dan tombol terakhir di bilah atas menukar keduanya |
+| Di bawah semuanya | Garis waktu klip itu, dengan nama-namanya di bawah kolom kiri. Setiap baris adalah satu saluran dengan nilainya, dalam kelompok yang bisa dilipat: badan, setiap lengan, kaki, rambut dan kain, wajah, dan yang ditampilkan. Gambar-gambar sebuah efek ada di bawahnya. Belah ketupat berisi adalah kunci dari `character.toml` Anda, yang kosong bawaan jenis tubuh. Gelombang hanya punya garis, tanpa kunci. Merah adalah waktu saat serangan mengenai sasaran. Saat menggambar ia tidak tampil |
+| Di kanan | Satu kolom dengan dua halaman. *Design* memuat angka dan warna dari yang sedang Anda pegang, *Chat* percakapan dengan [agent Anda](#berbicara-dengan-agent-anda). Kolom untuk menulis pesan tetap ada di bawah keduanya. Tombol terakhir di bilah atas menyembunyikan kolom ini dan memunculkannya lagi |
 
 | Mouse dan tombol | |
 |---|---|
-| `1`, `2`, `3` | Watch, Joints, Pose. Pada gambar untuk halaman web, *Try* ada di depannya |
+| `1`, `2`, `3`, `4` | Draw, Watch, Joints, Pose. Pada gambar untuk halaman web, *Try* adalah 2, dan yang sesudahnya bergeser satu |
 | Spasi | Memutar dan menjeda |
 | Panah kiri dan kanan | Mundur atau maju satu frame |
 | Panah atas dan bawah | Klip sebelum atau sesudahnya |
@@ -784,17 +786,42 @@ Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atas
 
 Editor terus mengamati filenya. Simpan gambar atau `character.toml` di program lain, dan panggungnya berubah sesaat kemudian; tidak ada yang perlu dibuka ulang. Jumlah kesalahannya ada di atas, dengan titik merah, dan masing-masing ditampilkan beserta barisnya di panggung. Hasil terakhir yang benar tetap terlihat.
 
+### Menggambar di editor
+
+Tekan *Blank canvas* di layar awal, atau **Draw**, tombol 1, saat sebuah karakter, maskot, atau komponen terbuka. Yang Anda gambar adalah `drawing.svg`, SVG biasa yang juga bisa dibuka program gambar lain.
+
+| Ambil | lalu |
+|---|---|
+| *Rectangle* (R), *Ellipse* (O), *Line* (L), atau *Polygon* (P), di kiri kanvas | Tarik, dan bentuknya jadi. Shift membuat sisinya sama, atau garisnya lurus |
+| *Select* (V), dan sebuah bentuk | Bentuk itu berpindah. Titik-titik di sekelilingnya mengubah ukurannya, dan Shift menjaga perbandingannya. Titik bulat di atasnya memutarnya. Garis punya satu titik di setiap ujungnya |
+| Shift dan klik, atau bingkai yang ditarik mengelilingi beberapa bentuk | Semuanya berpindah bersama |
+| Klik dua kali pada sebuah kelompok | Anda masuk ke kelompok itu, dan mengambil satu bentuk di dalamnya. Escape membawa Anda keluar lagi |
+| Tombol panah | Satu satuan, dengan Shift sepuluh |
+
+Di kanan, *Design* memuat hal yang sama sebagai angka: letak, ukuran, dan putaran. Di bawahnya ada isi dan garis tepi, dengan warna yang sudah ada di gambar sebagai titik-titik, bidang untuk memilih yang lain, dan baris untuk kodenya, misalnya `#0B9D6C`. Warna yang tertulis sekali di `<style>` di bagian atas file tetap punya namanya: ubah warna itu, dan semua yang memakainya ikut berubah, atau tekan *Change it only here*.
+
+**Lapisan-lapisannya** ada di kiri, masing-masing dengan gambar kecil. Yang paling atas ada di depan. Tarik sebuah lapisan ke tempat lain atau ke dalam kelompok, tekan mata untuk menyembunyikannya, atau gembok supaya klik di kanvas tidak mengambilnya. Klik dua kali untuk mengganti namanya. Menyalin, menempel, menggandakan, menghapus, serta memindahkan ke depan dan ke belakang memakai tombol yang biasa; semuanya ada di *Settings > Shortcuts*. Semua bisa diurungkan.
+
+- **Gambar baru mendapat namanya saat Anda menyimpannya.** Ia menjadi folder berisi `drawing.svg`. Tanpa `character.toml` ia hanya sebuah gambar, jadi *Watch*, *Joints*, dan *Pose* menunggu sampai file itu ada. Agent Anda bisa menulisnya.
+- **Hanya yang Anda sentuh yang berubah di file.** Setiap bentuk, komentar, dan atribut lain tetap seperti semula, byte demi byte.
+- **Yang tidak bisa ditampilkan Bonekit**, misalnya blur, tetap ada di file. Tanda merah di lapisannya menyebutkan apa itu.
+- **Karakter tetap bisa bergerak.** Bagian-bagiannya adalah kelompok yang bernama, lihat [aturannya](#aturan-drawingsvg). Editor menolak perubahan yang membuatnya tidak bisa dibangun lagi, misalnya menghapus kepalanya, dan menyebutkan sebabnya. Bentuk baru masuk ke kelompok yang sedang Anda pegang; di luar kelompok ia tidak akan ikut bergerak, dan editor mengatakannya. Bila sebuah bagian Anda jauhkan dari sendinya, pindahkan juga sendinya di [*Joints*](#menata-sendi).
+- **Kelopak yang tertutup, mulut lain, dan tebasan** ada di gambar yang sama, tetapi akan menutupi karakternya. Lapisannya tampak samar, dan ditampilkan saat Anda menekannya.
+- **Setelah editor tertutup karena kesalahan**, yang belum disimpan kembali saat dibuka lagi.
+
+Belum ada pena, dan titik-titik sebuah lengkungan belum bisa dipindahkan di sini. Gambarlah bentuk seperti itu di program lain, atau biarkan agent Anda mengerjakannya.
+
 ### Komponen UI di editor
 
 ![Sembilan belas komponen di layar awal](../media/editor-components.webp)
 
-Layar awal menampilkan [sembilan belas komponen yang sudah jadi](#yang-sudah-jadi-tinggal-ambil), dari sakelar sampai tombol dengan seseorang di belakangnya. Di bawah penunjuk, masing-masing melakukan apa yang dilakukannya di halaman. Tekan satu: editor membuat folder Anda sendiri darinya, di samping karakter Anda, lalu membukanya. Bila Anda belum punya folder, tempatnya `Bonekit` di folder rumah Anda; tempat itu tertulis di samping judul selama penunjuk ada di atas sebuah komponen. Yang Anda ubah adalah salinan Anda, bukan milik kami, dan begitu yang pertama sudah Anda ubah, yang berikutnya dari jenis yang sama mendapat foldernya sendiri.
+Layar awal menampilkan [sembilan belas komponen yang sudah jadi](#yang-sudah-jadi-tinggal-ambil), dari sakelar sampai tombol dengan seseorang di belakangnya. Mereka tampil dalam satu baris, dan *All 19* menampilkan yang lain. Di bawah penunjuk, masing-masing melakukan apa yang dilakukannya di halaman. Tekan satu: editor membuat folder Anda sendiri darinya, di samping karakter Anda, lalu membukanya. Bila Anda belum punya folder, tempatnya `Bonekit` di folder rumah Anda; tempat itu tertulis di samping judul selama penunjuk ada di atas sebuah komponen. Yang Anda ubah adalah salinan Anda, bukan milik kami, dan begitu yang pertama sudah Anda ubah, yang berikutnya dari jenis yang sama mendapat foldernya sendiri.
 
-**Buatan Anda sendiri.** *Make your own*, petak pertama, membawa Anda ke kolom di atas dengan *UI component* sudah terpilih: katakan ia harus menjadi apa, "sakelar dengan kucing yang tertidur saat mati", lalu [agent](#berbicara-dengan-agent-anda) Anda menggambarnya. Ia mulai dari yang sudah jadi dan paling dekat dengan kata-kata Anda. Yang Anda ambil bisa diubah dengan cara yang sama, di chat di sampingnya.
+**Buatan Anda sendiri.** *Make your own*, petak terakhir, membawa Anda ke kolom untuk kata-kata dengan *UI component* sudah terpilih: katakan ia harus menjadi apa, "sakelar dengan kucing yang tertidur saat mati", lalu [agent](#berbicara-dengan-agent-anda) Anda menggambarnya. Ia mulai dari yang sudah jadi dan paling dekat dengan kata-kata Anda. Yang Anda ambil bisa diubah dengan cara yang sama, di chat di sampingnya.
 
 ![Sakelar yang sedang dicoba](../media/editor-try.webp)
 
-**Try** adalah mode pertama untuk semua yang memakai `kind = "ui"`, juga untuk yang Anda atau agent Anda gambar. Gambarnya menjawab mouse Anda seperti di halaman: disentuh penunjuk, ditekan, menyala dan mati, memandang penunjuk, dan slider bisa digeser. Bilah di atasnya menyebut apa yang dimiliki gambar ini, dan tidak lebih:
+**Try** adalah mode yang pertama terbuka untuk semua yang memakai `kind = "ui"`, juga untuk yang Anda atau agent Anda gambar. Gambarnya menjawab mouse Anda seperti di halaman: disentuh penunjuk, ditekan, menyala dan mati, memandang penunjuk, dan slider bisa digeser. Bilah di atasnya menyebut apa yang dimiliki gambar ini, dan tidak lebih:
 
 - keadaannya, seperti *Hover*, *On*, atau *Busy*. Tekan untuk menahannya, tekan lagi untuk melepasnya,
 - apa yang dijawab filenya, seperti *Click* atau *Comes into view*,
@@ -845,11 +872,11 @@ Saat pertama kali dijalankan tanpa nama, editor menyambut Anda dengan lima karak
 1. **Welcome.** *Get started*, atau *Skip for now* untuk melewatinya, yang ada di setiap langkah.
 2. **Make it yours.** Seberapa banyak yang bergerak sendiri, panggungnya, dan ukuran semua yang ada di jendela.
 3. **Choose your agent.** Agent yang ada di komputer ini, dengan tombol *Connect*. Satu baris di bawahnya membuka yang lain, beserta cara mendapatkannya. Masing-masing tampil dengan tandanya sendiri, yang merupakan merek dagang pemiliknya dan hanya dipakai untuk menyebut agent itu. Isinya sama dengan di [pengaturan](#pengaturan), dan hal lain di editor tidak membutuhkan agent. Sesudah agent menjawab dan menyebutkan model yang dimilikinya, Anda bisa memilihnya. [Bonekit AI](#bonekit-ai) ada di bawahnya. Anda bisa masuk dari sana, dan ia hanya dipakai bila Anda memilihnya.
-4. **Make something that moves.** Buka salah satu contoh, atau buat milik Anda sendiri: [komponen UI](#sakelar-penanda-muat-dan-ikon-bergambar), karakter, atau [maskot](#maskot). Untuk komponen UI Anda tidak membutuhkan agent, karena ada yang sudah jadi dan tinggal diambil. Contoh disalin ke folder karakter yang tampil di layar pertama, ke `Bonekit` di folder rumah Anda bila belum ada, atau ke folder yang Anda pilih, dan boleh Anda ubah. Gambar pada *Your own character* memperlihatkan cara karakter dibuat: gerakkan penunjuk di atasnya, dan garis antara tulang dan gambar mengikutinya. Salinan yang sudah ada dibuka apa adanya. Contoh boleh dipakai dengan menyebut pembuatnya, lihat [lisensinya](../../characters/LICENSE.md#lisensi-karakter-contoh).
+4. **Make something that moves.** Buka salah satu contoh, atau buat milik Anda sendiri: mulai dari [kanvas kosong](#menggambar-di-editor), [komponen UI](#sakelar-penanda-muat-dan-ikon-bergambar), karakter, atau [maskot](#maskot). Untuk kanvas dan komponen UI Anda tidak membutuhkan agent: Anda menggambar sendiri, atau mengambil yang sudah jadi. Contoh disalin ke folder karakter yang tampil di layar pertama, ke `Bonekit` di folder rumah Anda bila belum ada, atau ke folder yang Anda pilih, dan boleh Anda ubah. Gambar pada *Your own character* memperlihatkan cara karakter dibuat: gerakkan penunjuk di atasnya, dan garis antara tulang dan gambar mengikutinya. Salinan yang sudah ada dibuka apa adanya. Contoh boleh dipakai dengan menyebut pembuatnya, lihat [lisensinya](../../characters/LICENSE.md#lisensi-karakter-contoh).
 
    ![Langkah keempat: kelima contoh, dan di bawahnya sakelar, hati, dan penggeser, figur di antara tulang dan gambarnya, dan maskot di halaman dan di aplikasi](../media/editor-welcome-first.webp)
 
-5. **You are all set.** Beberapa tombol keyboard, dan tombol yang membuka pilihan Anda. Untuk karakter Anda sendiri, selama belum ada agent yang tersambung dan Bonekit AI tidak dipilih, tombol itu menuju pengaturan untuk menyambungkannya. Untuk komponen UI, tombol itu menuju yang sudah jadi. Baru tombol inilah yang menulis file.
+5. **You are all set.** Beberapa tombol keyboard, dan tombol yang membuka pilihan Anda. Untuk karakter Anda sendiri, selama belum ada agent yang tersambung dan Bonekit AI tidak dipilih, tombol itu menuju pengaturan untuk menyambungkannya. Untuk komponen UI, tombol itu menuju yang sudah jadi, dan untuk kanvas langsung ke sana. Baru tombol inilah yang menulis file.
 
 Enter dan panah kanan maju, panah kiri mundur, Tab berpindah antarpilihan, Escape melewati semuanya. Yang meminta lebih sedikit gerak melihat karakternya berdiri diam. *Settings > About > See it again* menampilkan sambutan lagi, dan karakter yang sedang terbuka tetap terbuka di bawahnya.
 
@@ -913,7 +940,7 @@ Celah keamanan yang bisa merugikan orang lain dilaporkan secara pribadi lewat [S
 
 ### Menata sendi
 
-Tekan **Joints**, atau tombol 2. Karakternya sekarang berdiri seperti yang Anda gambar, dengan satu titik di setiap sendi. Seret titik itu ke tempatnya di gambar.
+Tekan **Joints**, atau tombol 3. Karakternya sekarang berdiri seperti yang Anda gambar, dengan satu titik di setiap sendi. Seret titik itu ke tempatnya di gambar.
 
 ![Menyeret siku Kirana](../media/editor-joints.webp)
 
@@ -927,7 +954,7 @@ Untuk memulai, buat karakter dengan `bonekit new hero`, gambar, lalu seret sendi
 
 ### Mengatur pose dengan tangan
 
-Tekan **Pose**, atau tombol 3, pilih klip di kiri dan detik di garis waktu. Karakternya diam di saat itu.
+Tekan **Pose**, atau tombol 4, pilih klip di kiri dan detik di garis waktu. Karakternya diam di saat itu.
 
 ![Memutar lengan Kirana di serangannya](../media/editor-pose.webp)
 
@@ -1047,7 +1074,7 @@ Bila ada lebih dari satu, hubungkan agent Anda di [pengaturan](#pengaturan), ata
 - Ini ditiru dengan melihat: urutan pose, waktunya, bobotnya. Bukan salinan persis, dan jari, wajah, serta yang tertutup badan hilang. [Yang paling cocok](#melihat-film) adalah film dari samping dengan satu tokoh dan kamera diam.
 - Hasilnya menjadi gerakan sendiri, kecuali Anda menyebut gerakan milik game, misalnya lompatan. Lihat [Gerakan dari film](#gerakan-dari-film).
 
-Perubahan Anda yang belum disimpan ikut tersimpan saat Anda mengirim, karena agent membaca filenya dan bukan jendelanya. Undo membatalkan teks `character.toml` seperti biasa; hanya *Take back* yang juga mengembalikan gambarnya.
+Perubahan Anda yang belum disimpan ikut tersimpan saat Anda mengirim, karena agent membaca filenya dan bukan jendelanya. Undo juga membatalkan perubahan dari agent, satu langkah untuk gambarnya dan satu untuk `character.toml`; *Take back* mengembalikan keduanya sekaligus.
 
 **Dalam bahasa Anda.** Tulislah dengan bahasa apa pun, dan agent menjawab dalam bahasa Anda. Yang tidak ada di huruf editor, misalnya emoji, huruf Jepang, atau Hindi, diambil dari font sistem Anda; bila sistem juga tidak punya, tampil sebuah kotak. Di Linux ini membutuhkan fontconfig, yang ada di hampir setiap desktop; tanpa itu editor tetap bekerja dan menampilkan kotak. Bahasa Arab dan Ibrani hanya bisa dibaca kata demi kata: hurufnya benar, tetapi kata-kata dalam satu kalimat berurutan dari kiri ke kanan, jadi terbalik.
 
