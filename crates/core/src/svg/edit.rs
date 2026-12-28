@@ -5,11 +5,12 @@
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
-use kurbo::{Affine, Point, Rect};
+use kurbo::{Affine, BezPath, Point, Rect, Vec2};
 use roxmltree::Node;
 use simplecss::DeclarationTokenizer;
 use svgtypes::LengthUnit;
 
+use super::points::Curve;
 use super::scene::{Said, listed, plain_class, shown, stands};
 use super::{Drawing, Reader, SHAPES, SVG, href, parse};
 use crate::problem::{Log, Source};
@@ -650,6 +651,229 @@ pub fn ends(text: &str, one: usize, ends: [Point; 2]) -> Result<String, String> 
     }))
 }
 
+/// What a shape can be told to be, besides where it goes. A rule may say it for one kind of shape only.
+const LOOKS: [&str; 18] = [
+    "fill",
+    "fill-opacity",
+    "fill-rule",
+    "stroke",
+    "stroke-opacity",
+    "stroke-width",
+    "stroke-linecap",
+    "stroke-linejoin",
+    "stroke-miterlimit",
+    "stroke-dasharray",
+    "opacity",
+    "display",
+    "visibility",
+    "clip-path",
+    "clip-rule",
+    "color",
+    "mask",
+    "filter",
+];
+
+impl<'a> Pen<'a> {
+    /// The points of a shape, in its own coordinates, and the attributes that say them.
+    fn curve(&self, el: Node<'a, 'a>) -> Result<(Curve, &'static [&'static str]), String> {
+        const ELSEWHERE: &str = "Its form is written in a way that cannot be changed by hand here. Ask for the change in the chat";
+        let numbers = |names: [&str; 6]| {
+            let used = names.map(|n| if n.is_empty() { "-" } else { n });
+            self.numbers(el, used).ok_or(ELSEWHERE.to_string())
+        };
+        Ok(match el.tag_name().name() {
+            "path" => {
+                let d = el.attribute("d").unwrap_or("");
+                let path = BezPath::from_svg(d)
+                    .map_err(|e| format!("Its line is written with a mistake: {e}"))?;
+                (Curve::of(&path), &["d"])
+            }
+            kind @ ("polygon" | "polyline") => {
+                (Curve::polygon(points(el), kind == "polygon"), &["points"])
+            }
+            "line" => {
+                let [a, b, c, d, ..] = numbers(["x1", "y1", "x2", "y2", "", ""])?;
+                let ends = vec![Point::new(a, b), Point::new(c, d)];
+                (Curve::polygon(ends, false), &["x1", "y1", "x2", "y2"])
+            }
+            "circle" => {
+                let [x, y, r, ..] = numbers(["cx", "cy", "r", "", "", ""])?;
+                let ring = Curve::ellipse(Point::new(x, y), Vec2::new(r, r));
+                (ring, &["cx", "cy", "r"])
+            }
+            "ellipse" => {
+                let [x, y, rx, ry, ..] = numbers(["cx", "cy", "rx", "ry", "", ""])?;
+                let ring = Curve::ellipse(Point::new(x, y), Vec2::new(rx, ry));
+                (ring, &["cx", "cy", "rx", "ry"])
+            }
+            "rect" => {
+                let [x, y, w, h, rx, ry] = numbers(["x", "y", "width", "height", "rx", "ry"])?;
+                let has = |name| self.drawing.property(el, name).is_some_and(|v| v != "auto");
+                let (rx, ry) = match (has("rx"), has("ry")) {
+                    (true, false) => (rx, rx),
+                    (false, true) => (ry, ry),
+                    _ => (rx, ry),
+                };
+                let round = Vec2::new(rx.min(w / 2.0), ry.min(h / 2.0));
+                let ring = Curve::rectangle(Rect::new(x, y, x + w, y + h), round);
+                (ring, &["x", "y", "width", "height", "rx", "ry"])
+            }
+            "use" => {
+                return Err("This is a copy of another shape. Change the points of that one, and the copy follows".into());
+            }
+            _ => return Err("This has no points of its own".into()),
+        })
+    }
+
+    /// The name of the tag at both of its ends.
+    fn rename_tag(&mut self, el: Node<'a, 'a>, name: &str) {
+        let old = el.tag_name().name();
+        let range = el.range();
+        let source = &self.text[range.clone()];
+        // Something like `svg:rect` keeps what stands before.
+        let end = source
+            .find(|c: char| c.is_whitespace() || "/>".contains(c))
+            .unwrap_or(source.len());
+        let start = range.start + end;
+        self.changes.push((start - old.len()..start, name.into()));
+        if !source.ends_with("/>")
+            && let Some(last) = source.rfind("</")
+        {
+            let tail = &source[last..source.len() - 1];
+            let end = range.start + last + tail.trim_end().len();
+            self.changes.push((end - old.len()..end, name.into()));
+        }
+    }
+}
+
+/// The points of a shape in its own coordinates, or why it has none that a hand could take.
+pub fn curve(text: &str, one: usize) -> Result<Curve, String> {
+    let mut out = Curve::default();
+    write(text, |pen| {
+        let el = pen.node(one)?;
+        // What has no way back from the screen cannot follow the pointer.
+        if pen.inside(el)?.determinant().abs() < 1e-12 {
+            return Err("This is pressed flat, so its points cannot be told apart. Make it wider or higher first".into());
+        }
+        out = pen.curve(el)?.0;
+        Ok(())
+    })?;
+    Ok(out)
+}
+
+/// Gives a shape these points. It stays what it is as long as it can say them, and becomes a path otherwise.
+pub fn reshape(text: &str, one: usize, curve: &Curve) -> Result<String, String> {
+    let mut kind = String::new();
+    let mut before = vec![];
+    let new = only(write(text, |pen| {
+        let el = pen.node(one)?;
+        let (old, said) = pen.curve(el)?;
+        if old == *curve {
+            return Ok(());
+        }
+        kind = el.tag_name().name().to_string();
+        let one_line = match &curve.rings[..] {
+            [ring] if curve.is_straight() => Some(ring),
+            _ => None,
+        };
+        match (&kind[..], one_line) {
+            ("path", _) => {
+                pen.attribute(el, "d", Some(&curve.text()));
+                return Ok(());
+            }
+            ("polygon" | "polyline", Some(ring)) if ring.closed == (kind == "polygon") => {
+                let place = |p: Point| [p.x, p.y].map(|n| rounded(n, 1e6)).join(",");
+                let corners: Vec<String> = ring.nodes.iter().map(|n| place(n.at)).collect();
+                pen.attribute(el, "points", Some(&corners.join(" ")));
+                return Ok(());
+            }
+            ("line", Some(ring)) if ring.nodes.len() == 2 && !ring.closed => {
+                let [a, b] = [ring.nodes[0].at, ring.nodes[1].at];
+                let [c, d] = [old.rings[0].nodes[0].at, old.rings[0].nodes[1].at];
+                pen.write_numbers(el, said, &[c.x, c.y, d.x, d.y], &[a.x, a.y, b.x, b.y]);
+                return Ok(());
+            }
+            _ => {}
+        }
+        before = LOOKS
+            .iter()
+            .map(|name| pen.drawing.property(el, name).map(String::from))
+            .collect();
+        pen.rename_tag(el, "path");
+        // The line stands where the numbers stood.
+        let mut d = Some(curve.text());
+        for a in el.attributes().filter(|a| a.namespace().is_none()) {
+            if !said.contains(&a.name()) {
+                continue;
+            }
+            match d.take() {
+                Some(d) => pen.changes.push((a.range(), format!("d=\"{d}\""))),
+                None => pen.drop_attribute(a.range()),
+            }
+        }
+        if let Some(d) = d {
+            pen.attribute(el, "d", Some(&d));
+        }
+        Ok(())
+    }))?;
+    if before.is_empty() {
+        return Ok(new);
+    }
+    // A rule for `rect` does not count for a path, and one for `path` counts from now on.
+    let mut others = vec![];
+    write(&new, |pen| {
+        let el = pen.node(one)?;
+        for (name, before) in LOOKS.iter().zip(&before) {
+            if pen.drawing.property(el, name) == before.as_deref() {
+                continue;
+            }
+            let mut around = el.ancestors().skip(1);
+            let passed = around.find_map(|a| pen.drawing.property(a, name));
+            let passed = passed.filter(|_| PASSED_ON.contains(name));
+            let value = before.as_deref().or(passed).unwrap_or(usual(name));
+            others.push((*name, value.to_string()));
+        }
+        Ok(())
+    })?;
+    others.iter().try_fold(new, |text, (name, value)| {
+        only(write(&text, |pen| {
+            let el = pen.node(one)?;
+            pen.style(el, name, Some(value))
+        }))
+    })
+}
+
+/// How many other places of the drawing show this shape too, or are cut by it.
+pub fn used(text: &str, one: usize) -> usize {
+    let mut count = 0;
+    let counted = write(text, |pen| {
+        let el = pen.node(one)?;
+        let names: Vec<&str> = el.ancestors().filter_map(|a| a.attribute("id")).collect();
+        let points = |n: &Node| {
+            let name = href(*n).and_then(|h| h.strip_prefix('#'));
+            n.has_tag_name((SVG, "use")) && name.is_some_and(|n| names.contains(&n))
+        };
+        count = el_all(pen).filter(points).count();
+        Ok(())
+    });
+    counted.map_or(0, |_| count)
+}
+
+/// What a property says where nobody says anything.
+fn usual(name: &str) -> &'static str {
+    match name {
+        "fill" | "color" => "#000000",
+        "stroke" | "stroke-dasharray" | "clip-path" | "mask" | "filter" => "none",
+        "fill-rule" | "clip-rule" => "nonzero",
+        "stroke-linecap" => "butt",
+        "stroke-linejoin" => "miter",
+        "stroke-miterlimit" => "4",
+        "display" => "inline",
+        "visibility" => "visible",
+        _ => "1",
+    }
+}
+
 /// Gives elements a property such as `fill`.
 pub fn set(text: &str, which: &[usize], name: &str, value: &str) -> Result<String, String> {
     only(write(text, |pen| {
@@ -1133,15 +1357,6 @@ pub fn paste(text: &str, into: usize, copied: &str) -> Added {
         let mut start = String::from("<g");
         start.extend(said(around.0.inverse() * to).map(|t| format!(" transform=\"{t}\"")));
         // What the group here says and the copy did not have goes back to what a drawing starts with.
-        let usual = |name: &str| match name {
-            "fill" => "#000000",
-            "stroke" => "none",
-            "fill-rule" | "clip-rule" => "nonzero",
-            "stroke-linecap" => "butt",
-            "stroke-linejoin" => "miter",
-            "stroke-miterlimit" => "4",
-            _ => "1",
-        };
         let left = around
             .1
             .iter()
@@ -1304,6 +1519,166 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Everything outside of the value of this attribute is the same, byte by byte.
+    fn only_in(old: &str, new: &str, el: &Range<usize>, name: &str) {
+        let source = &old[el.clone()];
+        let start = |from: &str| {
+            let at = from
+                .find(&format!(" {name}="))
+                .or(from.find(&format!("\n{name}=")));
+            at.or_else(|| from.find(&format!("\t{name}=")))
+        };
+        let at = el.start + start(source).unwrap() + name.len() + 2;
+        let quote = old[at..].chars().next().unwrap();
+        let end = at + 1 + old[at + 1..].find(quote).unwrap();
+        assert_eq!(&old[..=at], &new[..=at]);
+        assert!(new.ends_with(&old[end..]));
+    }
+
+    #[test]
+    fn a_point_moves_and_every_byte_outside_of_its_line_stays() {
+        let mut count = 0;
+        for (program, text) in all() {
+            let old = read(&text);
+            for (one, el) in old.elements.iter().enumerate().skip(1) {
+                let Ok(was) = curve(&text, one) else {
+                    assert!(
+                        ["g", "use"].contains(&&el.kind[..]),
+                        "{program}: {}",
+                        el.name
+                    );
+                    continue;
+                };
+                assert_eq!(reshape(&text, one, &was).unwrap(), text);
+                for place in was.places().step_by(3) {
+                    let at = was.node(place).unwrap().at;
+                    let mut there = was.clone();
+                    there.put(place, at + kurbo::Vec2::new(3.0, 2.0));
+                    let new = reshape(&text, one, &there).unwrap();
+                    untouched(&text, &new, &el.range);
+                    let said = match &el.kind[..] {
+                        "path" => Some("d"),
+                        "polygon" | "polyline" => Some("points"),
+                        _ => None,
+                    };
+                    if let Some(name) = said {
+                        only_in(&text, &new, &el.range, name);
+                    }
+                    let after = read(&new);
+                    for (i, (a, b)) in old.elements.iter().zip(&after.elements).enumerate() {
+                        assert_eq!((&a.id, &a.classes), (&b.id, &b.classes));
+                        let same = i == one || a.kind == "use" || a.looks == b.looks;
+                        assert!(same, "{program}: {} moved {}", el.name, a.name);
+                    }
+                    // There and back is the same picture.
+                    let mut back = curve(&new, one).unwrap();
+                    back.put(place, at);
+                    let back = read(&reshape(&new, one, &back).unwrap());
+                    let round = ["circle", "ellipse", "rect"].contains(&&el.kind[..]);
+                    match round {
+                        // Written with four curves, a circle is off by a fourth of a thousandth.
+                        true => {
+                            let [a, b] = [el, &back.elements[one]].map(|e| e.path.bounding_box());
+                            assert!((a.x0 - b.x0).abs().max((a.y1 - b.y1).abs()) < 0.03);
+                        }
+                        false => assert!(apart(&el.path, &back.elements[one].path) < 1e-3),
+                    }
+                    let [a, b] = [el, &back.elements[one]].map(|e| (&e.fill.rgb, &e.stroke.rgb));
+                    assert_eq!(a, b);
+                    count += 1;
+                }
+            }
+        }
+        assert!(count > 100, "only {count} points");
+    }
+
+    #[test]
+    fn every_line_of_the_characters_is_read_and_written_as_it_is() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../characters");
+        let mut count = 0;
+        for character in std::fs::read_dir(folder).unwrap() {
+            let Ok(text) = std::fs::read_to_string(character.unwrap().path().join("drawing.svg"))
+            else {
+                continue;
+            };
+            let doc = parse(&text).unwrap();
+            let paths = doc.descendants().filter(|n| n.has_tag_name((SVG, "path")));
+            for d in paths.filter_map(|n| n.attribute("d")) {
+                let was = BezPath::from_svg(d).unwrap();
+                let is = BezPath::from_svg(&Curve::of(&was).text()).unwrap();
+                assert!(
+                    (was.area() - is.area()).abs() < 1e-3 * (1.0 + was.area().abs()),
+                    "{d}"
+                );
+                let [a, b] = [&was, &is].map(|p| p.bounding_box());
+                assert!((a.x0 - b.x0).abs() + (a.y1 - b.y1).abs() < 1e-4, "{d}");
+                // The same number of lines, open and closed.
+                let ends = |p: &BezPath| {
+                    p.elements()
+                        .iter()
+                        .filter(|e| **e == kurbo::PathEl::ClosePath)
+                        .count()
+                };
+                assert_eq!(ends(&was), ends(&is));
+                count += 1;
+            }
+        }
+        assert!(count > 1000, "only {count}");
+    }
+
+    #[test]
+    fn a_shape_becomes_a_path_when_it_has_to_and_looks_as_before() {
+        let text = r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:x"><style>rect { fill: red } path { stroke: blue; opacity: 0.5 }</style>
+<rect x:note="a" id="r" x="10" y="20"
+  width="30" height="40" class="k" style="stroke-width:2"><title>mine</title></rect><!-- c -->
+<polygon id="p" points="0,0 9,0 9,9"/><line id="l" x1="0" y1="0" x2="9" y2="0" stroke="#0a0"/>
+</svg>"##;
+        let mut ring = curve(text, 1).unwrap();
+        assert_eq!(ring.rings[0].nodes.len(), 4);
+        ring.put((0, 1), Point::new(50.0, 15.0));
+        let new = reshape(text, 1, &ring).unwrap();
+        let line = "<path x:note=\"a\" id=\"r\" d=\"M10 20 L50 15 L40 60 L10 60 Z\" class=\"k\"";
+        assert!(new.contains(line), "{new}");
+        assert!(new.contains("<title>mine</title></path><!-- c -->"));
+        let scene = read(&new);
+        let e = &scene.elements[1];
+        assert_eq!(
+            (e.fill.rgb, e.stroke.is_none()),
+            (Some([255, 0, 0]), true),
+            "{new}"
+        );
+        assert!(new.contains("opacity:1"), "{new}");
+        // Straight lines stay what they are, and a curve needs a path.
+        let mut three = curve(text, 2).unwrap();
+        three.add(0, 0, 0.5);
+        let new = reshape(text, 2, &three).unwrap();
+        assert!(
+            new.contains("<polygon id=\"p\" points=\"0,0 4.5,0 9,0 9,9\"/>"),
+            "{new}"
+        );
+        three.smooth((0, 1));
+        let new = reshape(text, 2, &three).unwrap();
+        assert!(new.contains("<path id=\"p\" d=\"M0 0 C"), "{new}");
+        let mut two = curve(text, 3).unwrap();
+        two.put((0, 1), Point::new(9.0, 5.0));
+        let new = reshape(text, 3, &two).unwrap();
+        assert!(
+            new.contains("<line id=\"l\" x1=\"0\" y1=\"0\" x2=\"9\" y2=\"5\""),
+            "{new}"
+        );
+    }
+
+    #[test]
+    fn says_where_else_a_shape_is_used() {
+        let text = r##"<svg xmlns="http://www.w3.org/2000/svg"><g id="a"><path id="b" d="M0 0L9 9 0 9Z"/></g><use href="#a"/><use href="#b"/><use href="#c"/><rect id="c" width="3" height="3"/></svg>"##;
+        assert_eq!([used(text, 2), used(text, 6)], [2, 1]);
+        assert!(
+            curve(text, 3)
+                .unwrap_err()
+                .contains("copy of another shape")
+        );
     }
 
     #[test]

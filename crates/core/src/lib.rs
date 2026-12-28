@@ -26,7 +26,7 @@ pub use problem::{About, Problem};
 pub use rig::{BY_ITSELF, PartOnBones};
 pub use svg::merge::merge;
 pub use svg::scene::{Element, Ink, Lines, Scene};
-pub use svg::{Count, Finish, edit};
+pub use svg::{Count, Finish, edit, points};
 pub use trace::{MOST_PIXELS, Pixels, figure, looks_alike, trace};
 
 /// A finished character file and what went into it.

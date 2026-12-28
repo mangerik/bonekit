@@ -17,6 +17,7 @@ use crate::problem::{At, Log, Source};
 
 pub mod edit;
 pub mod merge;
+pub mod points;
 pub mod scene;
 
 pub type Point = [f64; 2];
