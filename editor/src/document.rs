@@ -1521,7 +1521,9 @@ mod tests {
     fn two_editors_leave_each_other_what_is_not_saved() {
         let ctx = egui::Context::default();
         let draft = settings::new_draft("two-editors", PLAIN).unwrap();
-        for place in [folder("two-editors", PLAIN), draft] {
+        // As the editor knows them: on Windows the whole path is written in another way.
+        let places = [folder("two-editors", PLAIN), draft].map(|p| p.canonicalize().unwrap());
+        for place in places {
             let test = "two_editors_leave_each_other_what_is_not_saved";
             let mut first = draws_elsewhere(&place, test);
             let aside = place.join(&left_over(0)[1]);
