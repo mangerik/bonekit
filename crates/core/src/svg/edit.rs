@@ -1025,6 +1025,35 @@ pub fn rename(text: &str, one: usize, name: &str) -> Result<String, String> {
     }))
 }
 
+/// Gives an id to those of these elements that have none, by which they can be told from the others. Gives all their ids.
+pub fn named(text: &str, which: &[usize]) -> Result<(String, Vec<String>), String> {
+    let mut ids = vec![];
+    let new = only(write(text, |pen| {
+        let mut taken = pen.ids();
+        for one in which {
+            let el = pen.node(*one)?;
+            let id = el.attribute("id").map(String::from).unwrap_or_else(|| {
+                let id = match el.tag_name().name() {
+                    "g" => "group",
+                    "rect" => "rectangle",
+                    "use" => "copy",
+                    "path" => "shape",
+                    kind => kind,
+                };
+                let id = match taken.insert(id.to_string()) {
+                    true => id.to_string(),
+                    false => fresh(id, &mut taken),
+                };
+                pen.attribute(el, "id", Some(&id));
+                id
+            });
+            ids.push(id);
+        }
+        Ok(())
+    }))?;
+    Ok((new, ids))
+}
+
 /// Takes elements out.
 pub fn remove(text: &str, which: &[usize]) -> Result<String, String> {
     only(write(text, |pen| {

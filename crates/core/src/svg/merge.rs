@@ -2,10 +2,12 @@
 //! by lines, because an agent often writes the whole file anew with other spaces and in another order.
 
 use std::collections::{HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 
-use roxmltree::Node;
+use roxmltree::{Document, Node, NodeId};
 
 use super::parse;
+use super::scene::{Scene, listed};
 
 /// The drawing with both changes, and what the hand has kept although the other side changed it too. `base` is what both
 /// started from. None if it cannot be joined, and then nothing of `mine` may be written over.
@@ -16,6 +18,12 @@ pub fn merge(base: &str, mine: &str, theirs: &str) -> Option<(String, Vec<String
     if theirs == base {
         return Some((mine.into(), vec![]));
     }
+    join(base, mine, theirs)
+}
+
+/// The same for the answer to a request. It always begins with the text of the hand, so a file that was only written in
+/// another way changes nothing, and spaces and comments stay as they were.
+pub fn join(base: &str, mine: &str, theirs: &str) -> Option<(String, Vec<String>)> {
     let (b, m, t) = (parse(base).ok()?, parse(mine).ok()?, parse(theirs).ok()?);
     let roots = [b.root_element(), m.root_element(), t.root_element()];
     if roots.iter().any(|r| r.tag_name().name() != "svg") {
@@ -23,6 +31,7 @@ pub fn merge(base: &str, mine: &str, theirs: &str) -> Option<(String, Vec<String
     }
     let mut join = Join {
         texts: [base, mine, theirs],
+        forms: [&b, &m, &t].map(forms),
         ids: m
             .descendants()
             .filter_map(|n| Some(n.attribute("id")?.to_string()))
@@ -32,18 +41,175 @@ pub fn merge(base: &str, mine: &str, theirs: &str) -> Option<(String, Vec<String
     let whole = join.group(roots);
     let place = roots[1].range();
     let out = format!("{}{whole}{}", &mine[..place.start], &mine[place.end..]);
-    // The same id twice would make one of the two shapes unknown to the compiler.
-    let doc = parse(&out).ok()?;
-    let mut ids = HashSet::new();
-    let mut all = doc.descendants().filter_map(|n| n.attribute("id"));
-    all.all(|id| ids.insert(id)).then_some(())?;
-    Some((out.clone(), join.kept))
+    // The same id twice would make one of the two shapes unknown to the compiler, unless the hand had it so already.
+    let twice = |doc: &Document| {
+        let mut ids = HashSet::new();
+        let all = doc.descendants().filter_map(|n| n.attribute("id"));
+        all.filter(|id| !ids.insert(id.to_string())).count()
+    };
+    (twice(&parse(&out).ok()?) <= twice(&m)).then_some((out, join.kept))
 }
 
 type Same<'f> = &'f dyn Fn(&Node, &Node) -> bool;
+/// A number for each element. Two with the same one say the same, however they are written.
+type Forms = HashMap<NodeId, u64>;
+
+/// A value without what only its writer likes: spaces and commas beside a letter, and capitals in a colour.
+fn plain(name: &str, value: &str) -> String {
+    if ["class", "id"].contains(&name) {
+        return value.split_whitespace().collect::<Vec<_>>().join(" ");
+    }
+    let mut out = String::with_capacity(value.len());
+    let mut gap = false;
+    for c in value.trim().chars() {
+        if c.is_whitespace() || c == ',' {
+            gap = true;
+            continue;
+        }
+        let number = |c: char| c.is_ascii_digit() || c == '.';
+        if gap && out.ends_with(number) && (number(c) || c == '-') {
+            out.push(' ');
+        }
+        gap = false;
+        out.push(c);
+    }
+    match out.starts_with('#') {
+        true => out.to_ascii_lowercase(),
+        false => out,
+    }
+}
+
+fn form_of_tag(el: Node) -> u64 {
+    let mut all: Vec<_> = el
+        .attributes()
+        .map(|a| (a.namespace(), a.name(), plain(a.name(), a.value())))
+        .collect();
+    all.sort();
+    let mut out = DefaultHasher::new();
+    (el.tag_name().name(), all).hash(&mut out);
+    out.finish()
+}
+
+fn forms(doc: &Document) -> Forms {
+    let mut out = Forms::new();
+    // What lies inside comes later in the document, so it is known first this way round.
+    let all: Vec<Node> = doc.descendants().filter(|n| n.is_element()).collect();
+    for el in all.into_iter().rev() {
+        let mut form = DefaultHasher::new();
+        form_of_tag(el).hash(&mut form);
+        for kid in el.children() {
+            if kid.is_element() {
+                out[&kid.id()].hash(&mut form);
+            } else if let Some(text) = kid.text().filter(|t| kid.is_text() && !t.trim().is_empty())
+            {
+                plain("", text).hash(&mut form);
+            }
+        }
+        out.insert(el.id(), form.finish());
+    }
+    out
+}
+
+/// Which of `from` is which of `to`: the same id, else the same form, else the same kind in the same order.
+fn pairs(from: (&Forms, &[Node]), to: (&Forms, &[Node])) -> Vec<Option<usize>> {
+    let mut out: Vec<Option<usize>> = vec![None; from.1.len()];
+    let mut free: Vec<bool> = vec![true; to.1.len()];
+    let ways: [Same; 3] = [
+        &|a, b| a.has_attribute("id") && a.attribute("id") == b.attribute("id"),
+        &|a, b| from.0[&a.id()] == to.0[&b.id()],
+        &|a, b| a.tag_name() == b.tag_name() && !(a.has_attribute("id") && b.has_attribute("id")),
+    ];
+    for same in ways {
+        for (i, a) in from.1.iter().enumerate() {
+            if out[i].is_some() {
+                continue;
+            }
+            let mut all = to.1.iter().enumerate();
+            if let Some((n, _)) = all.find(|(n, b)| free[*n] && same(a, b)) {
+                free[n] = false;
+                out[i] = Some(n);
+            }
+        }
+    }
+    out
+}
+
+/// What a person sees differently: the elements of the drawing before and of the one after it, by their numbers, each as
+/// far out as all of it has changed. Both are given with what was read from them.
+pub fn changes(before: (&str, &Scene), after: (&str, &Scene)) -> [Vec<usize>; 2] {
+    let (Ok(a), Ok(b)) = (parse(before.0), parse(after.0)) else {
+        return [vec![], vec![]];
+    };
+    let sides = [(&a, before.1), (&b, after.1)].map(|(doc, scene)| Side {
+        nodes: listed(doc).into_iter().map(|n| n.0).collect(),
+        forms: forms(doc),
+        scene,
+    });
+    let mut out = [vec![], vec![]];
+    compare(&sides, [0, 0], &mut out);
+    out.map(|mut all| {
+        all.sort_unstable();
+        all.dedup();
+        all
+    })
+}
+
+struct Side<'a> {
+    nodes: Vec<Node<'a, 'a>>,
+    forms: Forms,
+    scene: &'a Scene,
+}
+
+/// Two groups that are the same one before and after. Says whether nothing in them has stayed as it was.
+fn compare(sides: &[Side; 2], groups: [usize; 2], out: &mut [Vec<usize>; 2]) -> bool {
+    let kids = [0, 1].map(|s| sides[s].scene.kids(groups[s]).collect::<Vec<_>>());
+    let nodes = [0, 1].map(|s| {
+        let all = kids[s].iter().map(|i| sides[s].nodes[*i]);
+        all.collect::<Vec<_>>()
+    });
+    let which = pairs((&sides[0].forms, &nodes[0]), (&sides[1].forms, &nodes[1]));
+    let had = [out[0].len(), out[1].len()];
+    let mut stays = false;
+    let mut gone: Vec<usize> = vec![];
+    let common: Vec<usize> = which.iter().flatten().copied().collect();
+    let mut order = common.clone();
+    order.sort_unstable();
+    for (n, i) in kids[0].iter().enumerate() {
+        let Some(other) = which[n] else {
+            gone.push(*i);
+            continue;
+        };
+        let j = kids[1][other];
+        let (a, b) = (&sides[0].scene.elements[*i], &sides[1].scene.elements[j]);
+        let at = common.iter().position(|c| *c == other);
+        let moved = at.is_some_and(|at| order[at] != other);
+        if a.kind != b.kind
+            || a.hidden != b.hidden
+            || moved
+            || (!a.is_group() && a.looks != b.looks)
+        {
+            out[0].push(*i);
+            out[1].push(j);
+        } else if !a.is_group() || !compare(sides, [*i, j], out) {
+            stays = true;
+        }
+    }
+    let new = (0..kids[1].len()).filter(|n| !common.contains(n));
+    out[0].extend(gone);
+    out[1].extend(new.map(|n| kids[1][n]));
+    let whole = !stays && groups[0] != 0 && (out[0].len(), out[1].len()) != (had[0], had[1]);
+    if whole {
+        for s in [0, 1] {
+            out[s].truncate(had[s]);
+            out[s].push(groups[s]);
+        }
+    }
+    whole
+}
 
 struct Join<'a> {
     texts: [&'a str; 3],
+    forms: [Forms; 3],
     /// Every id of mine.
     ids: HashSet<String>,
     kept: Vec<String>,
@@ -79,36 +245,8 @@ impl<'a> Join<'a> {
         &self.texts[side][el.range()]
     }
 
-    /// Which of `from` is which of `to`: the same id, else the same text, else the same kind in the same order.
-    fn pairs(&self, from: (usize, &[Node]), to: (usize, &[Node])) -> Vec<Option<usize>> {
-        let mut out: Vec<Option<usize>> = vec![None; from.1.len()];
-        let mut free: Vec<bool> = vec![true; to.1.len()];
-        let ways: [Same; 3] = [
-            &|a, b| a.has_attribute("id") && a.attribute("id") == b.attribute("id"),
-            &|a, b| self.text(from.0, *a) == self.text(to.0, *b),
-            &|a, b| {
-                a.tag_name() == b.tag_name() && !(a.has_attribute("id") && b.has_attribute("id"))
-            },
-        ];
-        for same in ways {
-            for (i, a) in from
-                .1
-                .iter()
-                .enumerate()
-                .filter(|(i, _)| out[*i].is_none())
-                .collect::<Vec<_>>()
-            {
-                let found =
-                    to.1.iter()
-                        .enumerate()
-                        .position(|(n, b)| free[n] && same(a, b));
-                if let Some(n) = found {
-                    free[n] = false;
-                    out[i] = Some(n);
-                }
-            }
-        }
-        out
+    fn form(&self, side: usize, el: Node) -> u64 {
+        self.forms[side][&el.id()]
     }
 
     fn keep(&mut self, el: Node) {
@@ -126,8 +264,8 @@ impl<'a> Join<'a> {
     /// A group that both sides have changed, as base, mine and theirs.
     fn group(&mut self, [b, m, t]: [Node<'a, 'a>; 3]) -> String {
         let (base, mine, theirs) = (kids(b), kids(m), kids(t));
-        let of_mine = self.pairs((0, &base), (1, &mine));
-        let of_theirs = self.pairs((0, &base), (2, &theirs));
+        let of_mine = pairs((&self.forms[0], &base), (&self.forms[1], &mine));
+        let of_theirs = pairs((&self.forms[0], &base), (&self.forms[2], &theirs));
         let mut slots: Vec<Slot> = vec![];
         let whole = m.range();
         let mut at = m.children().next().map_or(whole.end, |k| k.range().start);
@@ -144,9 +282,9 @@ impl<'a> Join<'a> {
                 });
                 continue;
             };
-            let before = self.text(0, base[was]);
+            let (before, own) = (self.form(0, base[was]), self.form(1, *el));
             let new = match of_theirs[was].map(|i| theirs[i]) {
-                None if text == before => {
+                None if own == before => {
                     // What stands around it is not theirs to delete.
                     let left = gap.trim_end();
                     if !left.is_empty() {
@@ -163,11 +301,11 @@ impl<'a> Join<'a> {
                     text.to_string()
                 }
                 Some(other) => {
-                    let now = self.text(2, other);
-                    if now == before || now == text {
+                    let now = self.form(2, other);
+                    if now == before || now == own {
                         text.to_string()
-                    } else if text == before {
-                        now.to_string()
+                    } else if own == before {
+                        self.text(2, other).to_string()
                     } else if ["g", "defs"].contains(&el.tag_name().name())
                         && el.tag_name() == other.tag_name()
                     {
@@ -192,10 +330,11 @@ impl<'a> Join<'a> {
             None => "",
         };
         // The tag of the group itself is one more thing that both may have changed.
-        let [was, my, their] = [(0, b), (1, m), (2, t)].map(|(side, el)| tag(self.texts[side], el));
+        let [my, their] = [(1, m), (2, t)].map(|(side, el)| tag(self.texts[side], el));
         let mut open = my;
-        if their != was && their != my {
-            if my == was {
+        let [was, mine, theirs] = [b, m, t].map(form_of_tag);
+        if theirs != was && theirs != mine {
+            if mine == was {
                 open = their;
             } else {
                 self.keep(m);
@@ -267,14 +406,14 @@ impl<'a> Join<'a> {
             if let Some(was) = was {
                 if let Some(at) = slots.iter().position(|s| s.of == Some(was)) {
                     after = Some(at);
-                } else if self.text(0, base[was]) != self.text(2, *el) {
+                } else if self.form(0, base[was]) != self.form(2, *el) {
                     // The hand has deleted it, and that counts.
                     self.keep(*el);
                 }
                 continue;
             }
             let text = self.text(2, *el);
-            if mine.iter().any(|m| self.text(1, *m) == text) {
+            if mine.iter().any(|m| self.form(1, *m) == self.form(2, *el)) {
                 continue;
             }
             // Both may have called something new by the same name.
@@ -407,5 +546,89 @@ mod tests {
         )
         .unwrap();
         assert_eq!(text, svg("<g id=\"a\" fill=\"red\"><rect/></g>"));
+    }
+
+    #[test]
+    fn a_file_that_is_only_written_in_another_way_changes_nothing() {
+        let mine = svg(
+            "<path d=\"M1,1 L 2 -3\" fill=\"#D98A45\" id=\"a\"/>\n<!-- mine -->\n<g id=\"b\"><rect width=\"3\"/></g>",
+        );
+        let theirs = svg(
+            "<path id=\"a\" fill=\"#d98a45\" d=\"M 1 1 L 2,-3\"></path><g id=\"b\">\n\n<rect  width=\"3\" /></g>",
+        );
+        assert_eq!(join(&mine, &mine, &theirs), Some((mine.clone(), vec![])));
+        // One shape of it is really another one.
+        let (text, kept) = join(&mine, &mine, &theirs.replace("\"3\"", "\"4\"")).unwrap();
+        assert!(kept.is_empty());
+        assert!(
+            text.contains("<!-- mine -->") && text.contains("M1,1 L 2 -3"),
+            "{text}"
+        );
+        assert!(text.contains("width=\"4\""), "{text}");
+    }
+
+    #[test]
+    fn what_was_done_can_be_taken_back_after_more_was_drawn() {
+        let before = svg(BASE);
+        let answer = svg(&BASE
+            .replace("M0 0", "M3 3")
+            .replace("M2 2", "M4 4")
+            .replace(
+                "<circle r=\"4\"/>",
+                "<circle r=\"4\"/>\n<path id=\"hat\" d=\"M6 6\"/>",
+            ));
+        // The hand goes on: another belly, a new shape, and one of those of the agent.
+        let now = answer
+            .replace("M1 1", "M9 9")
+            .replace("M4 4", "M5 5")
+            .replace("</svg>", "<rect id=\"new\"/>\n</svg>");
+        let (text, kept) = join(&answer, &now, &before).unwrap();
+        assert_eq!(kept, ["back"]);
+        for part in ["M0 0", "M9 9", "M5 5", "\"new\""] {
+            assert!(text.contains(part), "{part}: {text}");
+        }
+        assert!(!text.contains("hat") && !text.contains("M3 3"), "{text}");
+    }
+
+    #[test]
+    fn what_has_changed_is_found_by_what_can_be_seen() {
+        let base = "<style>.a{fill:#ff0000}</style><path id=\"ear\" class=\"a\" d=\"M0 0h9v9z\"/><g id=\"legs\"><path d=\"M20 0h9v9z\"/><path d=\"M40 0h9v9z\"/></g><path id=\"tail\" d=\"M60 0h9v9z\"/>";
+        let found = |new: &str| {
+            let (a, b) = (svg(base), svg(new));
+            let read = |text: &str| Scene::read(text, None).unwrap();
+            let (x, y) = (read(&a), read(&b));
+            let name = |s: &Scene, i: &usize| match &s.elements[*i] {
+                e if e.name.is_empty() => format!("{} {i}", e.kind),
+                e => e.name.clone(),
+            };
+            let [was, is] = changes((&a, &x), (&b, &y));
+            [
+                was.iter()
+                    .map(|i| name(&x, i))
+                    .collect::<Vec<_>>()
+                    .join(","),
+                is.iter().map(|i| name(&y, i)).collect::<Vec<_>>().join(","),
+            ]
+        };
+        assert_eq!(found(base), ["", ""]);
+        // Its colour stands in <style>, and nothing in the shape itself is another text.
+        assert_eq!(found(&base.replace("#ff0000", "#00ff00")), ["ear", "ear"]);
+        // One leg, and both.
+        assert_eq!(found(&base.replace("M20 0", "M22 0")), ["path 3", "path 3"]);
+        let both = base.replace("M20 0", "M22 0").replace("M40 0", "M42 0");
+        assert_eq!(found(&both), ["legs", "legs"]);
+        let group = "<g id=\"tail\"><path d=\"M60 0h9v9z\"/><path d=\"M70 0h9v9z\"/></g>";
+        let tail = "<path id=\"tail\" d=\"M60 0h9v9z\"/>";
+        assert_eq!(found(&base.replace(tail, group)), ["tail", "tail"]);
+        assert_eq!(
+            found(&format!("{base}<circle id=\"hat\" r=\"9\"/>")),
+            ["", "hat"]
+        );
+        assert_eq!(found(&base.replace(tail, "")), ["tail", ""]);
+        // Written in another way, it looks the same.
+        assert_eq!(
+            found(&base.replace("M60 0h9v9z", "M60 0 L69 0 L69 9 Z")),
+            ["", ""]
+        );
     }
 }
