@@ -1,16 +1,21 @@
-//! A long list of folders on the start screen. In a program of its own, because the tests of one program share the settings
-//! and run beside each other.
+//! The list of folders on the start screen. In a program of its own, because the tests of one program share the settings
+//! and run beside each other: a window of another test would write its own list over this one.
 
 mod kit;
 
 use std::path::PathBuf;
+use std::sync::{Mutex, PoisonError};
 
 use egui_kittest::kittest::Queryable;
-use kit::Window;
+use kit::{Window, drop_files};
+
+/// Each test here has the list for itself.
+static LIST: Mutex<()> = Mutex::new(());
 
 /// More folders than the window is high: the one that was opened last is in view, and the others can be reached.
 #[test]
 fn an_opened_folder_is_in_view_below_many_others() {
+    let _list = LIST.lock().unwrap_or_else(PoisonError::into_inner);
     let place = kit::own_folder("many");
     // Characters that were opened stand before a folder that was only opened.
     let characters: Vec<PathBuf> = (0..30).map(|i| place.join(format!("f{i}/hero"))).collect();
@@ -39,5 +44,35 @@ fn an_opened_folder_is_in_view_below_many_others() {
     assert!(in_view(&window, "f0"), "what was pressed");
     drop(window);
     std::fs::remove_file(recent).unwrap();
+    std::fs::remove_dir_all(place).unwrap();
+}
+
+#[test]
+fn a_folder_that_was_opened_stays_in_the_list() {
+    let _list = LIST.lock().unwrap_or_else(PoisonError::into_inner);
+    let place = kit::own_folder("folders").canonicalize();
+    let place = place.unwrap_or_else(|_| {
+        let place = kit::own_folder("folders");
+        std::fs::create_dir_all(&place).unwrap();
+        place.canonicalize().unwrap()
+    });
+    let all = ["one", "two"].map(|n| place.join(n).join("mine"));
+    all.iter().for_each(|f| std::fs::create_dir_all(f).unwrap());
+    let mut window = Window::open(Some(all[0].clone()));
+    drop_files(&mut window, &[&all[1]]);
+    window.settle();
+    let listed = |w: &Window, name: &str| w.harness.query_by_label(name).is_some();
+    assert!(listed(&window, "one/mine") && listed(&window, "two/mine"));
+    // Nothing in them was opened, and the next start still knows both.
+    drop(window);
+    let mut window = Window::open(None);
+    assert!(listed(&window, "one/mine") && listed(&window, "two/mine"));
+    // Only taking it out of the list does that.
+    window.press("Settings");
+    window.press("Files");
+    window.press("Remove one/mine from the list");
+    drop(window);
+    let window = Window::open(None);
+    assert!(!listed(&window, "one/mine") && listed(&window, "two/mine"));
     std::fs::remove_dir_all(place).unwrap();
 }

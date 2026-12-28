@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use eframe::egui::accesskit::Toggled;
 use eframe::egui::{Event, Key, Modifiers, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
-use kit::{Window, copy_of, drop_files, root};
+use kit::{Window, copy_of, root};
 
 /// Presses each letter by itself. The character is compiled in between, as it is while a person types.
 fn type_slowly(window: &mut Window, text: &str) {
@@ -198,35 +198,6 @@ fn what_goes_along_can_be_left_out_while_the_character_plays() {
     assert!(says(&window, "Stays here: "));
     click_slowly(&mut window, "Stays here: ");
     assert!(says(&window, "Goes along: "));
-}
-
-#[test]
-fn a_folder_that_was_opened_stays_in_the_list() {
-    let place = kit::own_folder("folders").canonicalize();
-    let place = place.unwrap_or_else(|_| {
-        let place = kit::own_folder("folders");
-        std::fs::create_dir_all(&place).unwrap();
-        place.canonicalize().unwrap()
-    });
-    let all = ["one", "two"].map(|n| place.join(n).join("mine"));
-    all.iter().for_each(|f| std::fs::create_dir_all(f).unwrap());
-    let mut window = Window::open(Some(all[0].clone()));
-    drop_files(&mut window, &[&all[1]]);
-    window.settle();
-    let listed = |w: &Window, name: &str| w.harness.query_by_label(name).is_some();
-    assert!(listed(&window, "one/mine") && listed(&window, "two/mine"));
-    // Nothing in them was opened, and the next start still knows both.
-    drop(window);
-    let mut window = Window::open(None);
-    assert!(listed(&window, "one/mine") && listed(&window, "two/mine"));
-    // Only taking it out of the list does that.
-    window.press("Settings");
-    window.press("Files");
-    window.press("Remove one/mine from the list");
-    drop(window);
-    let window = Window::open(None);
-    assert!(!listed(&window, "one/mine") && listed(&window, "two/mine"));
-    std::fs::remove_dir_all(place).unwrap();
 }
 
 #[test]
