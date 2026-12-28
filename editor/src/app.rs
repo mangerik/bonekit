@@ -1516,7 +1516,11 @@ impl App {
                 (safe, says.into(), says.into(), MUTED)
             }
             (0, None, 0) => {
-                let says = format!("No problems{stands}");
+                // Beside the button to save there is no room for more than what counts then.
+                let says = match document.unsaved() {
+                    true => "Not saved".to_string(),
+                    false => format!("No problems{stands}"),
+                };
                 (safe, says.clone(), says, MUTED)
             }
             (0, None, n) => {
