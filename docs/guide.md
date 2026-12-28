@@ -795,6 +795,13 @@ At the right, *Design* has the same as numbers: place, size and turn. Below them
 
 The **layers** are at the left, each with a small picture. The top one lies in front. Pull a layer to another place or into a group, press the eye to hide it, or the lock so that no click on the canvas takes it. A double click gives it another name. Copy, paste, duplicate, delete, and to the front and back work with the usual keys; *Settings > Shortcuts* has all of them. Everything can be undone.
 
+**Ask your agent for one part.** Choose one part or several, press the button with the sparks beside them, or Ctrl+K, on a Mac Cmd+K, and write what should change, such as *make the tail fluffier*. The field for messages at the right does the same. A blue line runs around what the agent has, and you go on drawing everywhere else; only that part stays as it is until the agent is done. The answer comes to the same place, before and after beside each other:
+
+- **Keep** ends it. **Take back** takes only this answer out again, also later, and what you have drawn since stays. **Ask again** opens the field with your words once more, and the first answer goes when you send it. Hold *Before* down to see it on the canvas.
+- **Your hand comes first.** What you change meanwhile stays, also if the agent writes the whole file anew. If it has changed something that you did not ask for, the answer says so. An answer that breaks the drawing is not taken.
+- **With nothing chosen** you ask for something new, such as *draw a hat*, or for all of the drawing.
+- **Undo** takes the whole answer back in one step.
+
 - **A new drawing gets its name when you save it.** It becomes a folder with `drawing.svg` in it. Without a `character.toml` it is only a drawing, so *Watch*, *Joints* and *Pose* wait until it has one. Your agent can write it.
 - **Only what you touch changes in the file.** Every other shape, comment and attribute stays as it was, byte for byte.
 - **A rectangle or an ellipse becomes a free shape** when you pull its points. The editor says so once. A shape from Inkscape, Figma or Affinity can be changed at its points in the same way.

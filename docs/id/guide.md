@@ -805,6 +805,13 @@ Di kanan, *Design* memuat hal yang sama sebagai angka: letak, ukuran, dan putara
 
 **Lapisan-lapisannya** ada di kiri, masing-masing dengan gambar kecil. Yang paling atas ada di depan. Tarik sebuah lapisan ke tempat lain atau ke dalam kelompok, tekan mata untuk menyembunyikannya, atau gembok supaya klik di kanvas tidak mengambilnya. Klik dua kali untuk mengganti namanya. Menyalin, menempel, menggandakan, menghapus, serta memindahkan ke depan dan ke belakang memakai tombol yang biasa; semuanya ada di *Settings > Shortcuts*. Semua bisa diurungkan.
 
+**Minta satu bagian kepada agent Anda.** Pilih satu bagian atau beberapa, tekan tombol bergambar percikan di sebelahnya, atau Ctrl+K, di Mac Cmd+K, lalu tulis apa yang harus berubah, misalnya *buat ekornya lebih lebat*. Bidang pesan di kanan melakukan hal yang sama. Garis biru mengelilingi bagian yang sedang dikerjakan agent, dan Anda terus menggambar di tempat lain; hanya bagian itu yang tidak bisa diubah sampai agent selesai. Jawabannya muncul di tempat yang sama, sebelum dan sesudah berdampingan:
+
+- **Keep** menutupnya. **Take back** hanya mengeluarkan jawaban itu, juga nanti, dan yang Anda gambar sesudahnya tetap ada. **Ask again** membuka bidangnya lagi dengan kata-kata Anda, dan jawaban pertama hilang saat Anda mengirimnya. Tahan *Before* untuk melihatnya di kanvas.
+- **Tangan Anda didahulukan.** Yang Anda ubah sementara itu tetap ada, juga bila agent menulis ulang seluruh file. Bila ia mengubah sesuatu yang tidak Anda minta, jawabannya mengatakannya. Jawaban yang merusak gambar tidak dipakai.
+- **Tanpa memilih apa pun** Anda meminta sesuatu yang baru, misalnya *gambar sebuah topi*, atau perubahan untuk seluruh gambar.
+- **Undo** mengembalikan seluruh jawaban dalam satu langkah.
+
 - **Gambar baru mendapat namanya saat Anda menyimpannya.** Ia menjadi folder berisi `drawing.svg`. Tanpa `character.toml` ia hanya sebuah gambar, jadi *Watch*, *Joints*, dan *Pose* menunggu sampai file itu ada. Agent Anda bisa menulisnya.
 - **Hanya yang Anda sentuh yang berubah di file.** Setiap bentuk, komentar, dan atribut lain tetap seperti semula, byte demi byte.
 - **Persegi atau elips menjadi bentuk bebas** saat titik-titiknya Anda tarik. Editor mengatakannya satu kali. Bentuk dari Inkscape, Figma, atau Affinity bisa diubah di titik-titiknya dengan cara yang sama.

@@ -15,6 +15,7 @@ use svgtypes::{Color, LengthUnit};
 
 use crate::problem::{At, Log, Source};
 
+pub mod around;
 pub mod edit;
 pub mod merge;
 pub mod points;
