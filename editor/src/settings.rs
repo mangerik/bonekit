@@ -166,7 +166,14 @@ impl Drop for Holds {
 /// that is free, counted from 0.
 pub struct Place {
     pub number: usize,
-    _holds: Holds,
+    holds: Holds,
+}
+
+impl Place {
+    /// For an editor that writes nothing more here but has not ended yet.
+    pub fn let_go(&mut self) {
+        self.holds = Holds(None);
+    }
 }
 
 /// The file whose lock says so. It lies here and not in the folder of the character, which may be somebody's project,
@@ -194,7 +201,7 @@ pub fn hold_place(path: &Path, number: usize) -> Option<Place> {
         // Where nothing can be locked, each editor is the only one.
         _ => Some(Place {
             number,
-            _holds: Holds(file),
+            holds: Holds(file),
         }),
     }
 }

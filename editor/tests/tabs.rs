@@ -649,7 +649,10 @@ fn a_new_drawing_stays_with_the_editor_that_has_it() {
     drop(draws);
     let mut next = Window::open(None);
     remember(&mut next);
-    assert_eq!(next.harness.state().open_characters().len(), 1);
+    let open = next.harness.state().open_characters();
+    assert_eq!(open.len(), 1);
+    // It waits in a tab of its own.
+    next.press(&format!("{}, not saved", open[0]));
     assert_eq!(next.harness.state().document().unwrap().drawing, drawn);
     drop(next);
     let _ = std::fs::remove_dir_all(folder);

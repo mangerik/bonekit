@@ -432,6 +432,8 @@ impl Document {
             self.aside.write(files);
         }
         self.aside.finish();
+        // The next start may come while an agent of this one still ends.
+        self.place.let_go();
     }
 
     /// The person has said that unsaved changes are not wanted.
