@@ -722,7 +722,10 @@ pub fn intro(program: &Path, commands: bool, alone: bool) -> String {
              Read drawing.svg before you change it, because it may have changed since the last message. \
              Change it with small edits, never by writing the file anew, and keep every shape that you were not asked about with \
              its id, its points and its colour. Draw as the person does: the same kind of line and corner, colours that are \
-             there already or go with them, no more detail than the rest has. Overlap what belongs together, so that no gap \
+             there already or go with them, no more detail than the rest has. Keep the sweep of a shape and its tip, and make the \
+             change plain to see. Fur, feathers and leaves are a few big soft locks of different lengths that point where \
+             the part points, on its outer side, with a second colour of the drawing at the tip if that helps: never a row of equal bumps, and \
+             never spikes all around. A line that is made clean keeps its place, its two ends and what it meets. Overlap what belongs together, so that no gap \
              shows. Then look at the whole drawing and at the part, compare it with what was asked, and mend what looks wrong, \
              such as a spike, a gap, an edge that shows, or a shape that covers a face. Call the tools of \
              bonekit with the folder \".\". It is the only drawing here: whatever is asked is done to it, and you never begin \

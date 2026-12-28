@@ -65,8 +65,8 @@ pub struct Ask {
     small: Option<(Kept, [Option<Canvas>; 2])>,
     /// "Before" is held down.
     holds: bool,
-    /// On which side of the part a box of this size is.
-    side: Option<(Vec2, usize)>,
+    /// Where a box of this size is, counted from the part.
+    side: Option<(Vec2, Vec2)>,
     /// The message whose words were read here.
     read: Option<usize>,
     /// The last message was written here, so its answer is shown here, also if it is only words.
@@ -236,21 +236,27 @@ impl Draw {
             return Rect::from_min_size(pos2(middle, last.y), size);
         };
         let around = Rect::from_min_max(of.min - vec2(GAP, GAP + 24.0), of.max + vec2(GAP, GAP));
-        // It stays on its side while the hand goes on drawing.
-        let known = self.ask.side.filter(|s| s.0 == size);
+        let at = |p: Pos2| Rect::from_min_size(p.clamp(free.min, last), size);
+        // It stays at its side while the hand goes on drawing.
+        if let Some((_, by)) = self.ask.side.filter(|s| s.0 == size) {
+            return at(of.min + by);
+        }
         let [left, right] = [of.left(), of.right() - size.x];
         let [top, bottom] = [of.top(), of.bottom() - size.y];
         let middle = of.center() - size / 2.0;
         let mut places = vec![];
         for y in [around.top() - size.y, around.bottom()] {
-            places.extend([middle.x, right, left].map(|x| pos2(x, y)));
+            places.extend([middle.x, right, left].map(|x| at(pos2(x, y))));
         }
         for x in [around.right(), around.left() - size.x] {
-            places.extend([middle.y, top, bottom].map(|y| pos2(x, y)));
+            places.extend([middle.y, top, bottom].map(|y| at(pos2(x, y))));
         }
-        let place = |n: usize| Rect::from_min_size(places[n].clamp(free.min, last), size);
-        if let Some((_, n)) = known {
-            return place(n);
+        // Where the canvas is full on all sides of it, a free place a little further away.
+        let steps = |n: usize| n as f32 / 11.0;
+        for n in 0..144 {
+            places.push(at(
+                free.min + (last - free.min) * vec2(steps(n % 12), steps(n / 12))
+            ));
         }
         let over = |a: Rect, b: Rect| {
             let both = a.intersect(b);
@@ -263,16 +269,18 @@ impl Draw {
         });
         let shapes: Vec<Rect> = shapes.collect();
         let hand = self.area(&self.chosen, way);
-        // Least of the part itself, then of what is in hand, and then of the rest of the drawing.
-        let bad = |n: usize| {
-            let r = place(n);
-            let rest: f32 = shapes.iter().map(|s| over(r, *s)).sum();
-            20.0 * over(r, of) + 5.0 * hand.map_or(0.0, |h| over(r, h)) + rest
+        // Least of the part itself, then of what is in hand, and then of the rest of the drawing. A point further away is
+        // as bad as a hundred square points of the drawing.
+        let bad = |r: &Rect| {
+            let rest: f32 = shapes.iter().map(|s| over(*r, *s)).sum();
+            let away = (around.min - r.max).max(r.min - around.max).max(Vec2::ZERO);
+            let hand = hand.map_or(0.0, |h| over(*r, h));
+            100.0 * over(*r, of) + 5.0 * hand + rest + 100.0 * away.length()
         };
-        let best = (0..places.len()).min_by(|a, b| bad(*a).total_cmp(&bad(*b)));
-        let best = best.unwrap_or(0);
-        self.ask.side = Some((size, best));
-        place(best)
+        let best = places.into_iter().min_by(|a, b| bad(a).total_cmp(&bad(b)));
+        let best = best.expect("there are always some places");
+        self.ask.side = Some((size, best.min - of.min));
+        best
     }
 
     /// Everything about asking, over the canvas. `view` is what the agent hears about the window. Says whether the
@@ -871,6 +879,23 @@ impl Draw {
             pos2(all.x1 as f32, all.y1 as f32),
         );
         let frame = frame.expand(0.2 * frame.width().max(frame.height()));
+        // What is new, and a part that is much of the drawing, are shown with all of it, instead of cutting through a
+        // face.
+        let all: Vec<usize> = now.kids(0).filter(|i| self.is_seen(&now, *i)).collect();
+        let whole = covers(&now, &all).map(|a| {
+            Rect::from_min_max(
+                pos2(a.x0 as f32, a.y0 as f32),
+                pos2(a.x1 as f32, a.y1 as f32),
+            )
+        });
+        let long = |r: Rect| r.width().max(r.height());
+        let frame = match whole {
+            Some(whole) if asked.asks.parts.is_empty() || long(frame) > 0.35 * long(whole) => {
+                let whole = whole.union(frame);
+                whole.expand(0.04 * long(whole))
+            }
+            _ => frame,
+        };
         let size = (vec2(SMALL_ONE.x, SMALL_ONE.y - NAME) * zoom).round();
         // Twice as large as they are seen, because edges are made for larger sizes.
         let size = [size.x as u32 * 2, size.y as u32 * 2];

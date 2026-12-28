@@ -308,11 +308,28 @@ impl Chat {
             // The pictures say it.
             told.rows.clear();
         }
+        // With nothing chosen the card names what the agent has drawn, by the outermost shape of each.
+        let mut drawn: Vec<String> = vec![];
+        if let Some([old, new]) = scenes.as_ref().filter(|_| asking.asks.parts.is_empty()) {
+            for i in &changed[1] {
+                let mut top = *i;
+                while new.elements[top].up != 0 {
+                    top = new.elements[top].up;
+                }
+                let id = &new.elements[top].id;
+                let is_new = id.is_some() && old.elements.iter().all(|e| e.id != *id);
+                let name = crate::draw::name_of(new, top);
+                if is_new && !drawn.contains(&name) {
+                    drawn.push(name);
+                }
+            }
+        }
         let names = few(&asking.asks.names);
         told.title = match (&came, &names[..]) {
             (Came::Refused(..), _) => "Not used".into(),
             (Came::Same, _) => "Nothing has changed".into(),
             (_, _) if moves => told.title,
+            (_, "") if !drawn.is_empty() => format!("Drew {}", few(&drawn)),
             (_, "") => "Changed in the drawing".into(),
             (_, names) => format!("Changed {names}"),
         };

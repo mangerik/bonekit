@@ -354,6 +354,11 @@ fn draws_something_new_with_nothing_chosen() {
     t.wait_for("Before");
     assert_eq!(t.text(), with);
     t.window.picture("ask-7-new");
+    t.window.press("Chat");
+    t.window.run(3);
+    assert!(t.said("Drew hat"));
+    t.window.press("Design");
+    t.window.run(3);
     t.window.press("Take back");
     assert_eq!(t.text(), NUBI);
     // Only words are an answer too, in the same place.

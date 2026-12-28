@@ -1859,11 +1859,12 @@ fn in_words(tool: &Tool, character: &str) -> Option<[String; 2]> {
                 let end = f.rsplit('.').next().unwrap_or_default().to_lowercase();
                 ["mp4", "mov", "m4v"].contains(&&end[..])
             });
-            let what = match (given("folder").as_deref(), given("clip")) {
-                (Some("examples"), _) => "the examples".into(),
+            let what = match (given("folder").as_deref(), given("clip"), given("part")) {
+                (Some("examples"), ..) => "the examples".into(),
                 _ if film => "the film".into(),
-                (_, Some(clip)) => clip,
-                _ => "every movement".into(),
+                (_, _, Some(part)) => part,
+                (_, Some(clip), _) => clip,
+                _ => "all of it".into(),
             };
             let about = if moments > 0 {
                 count(moments, "moment")
@@ -2191,7 +2192,11 @@ mod tests {
                 look(json!({ "folder": "examples" })),
                 "looks at the examples",
             ),
-            (look(json!({ "folder": "." })), "looks at every movement"),
+            (look(json!({ "folder": "." })), "looks at all of it"),
+            (
+                look(json!({ "folder": ".", "part": "tail" })),
+                "looks at tail",
+            ),
             (edit, "writes drawing.svg"),
             (json!({ "name": "ToolSearch", "kind": "other" }), "works"),
         ] {
