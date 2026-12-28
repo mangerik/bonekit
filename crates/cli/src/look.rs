@@ -12,7 +12,7 @@ use bonekit_play::{
 use kurbo::Vec2;
 
 use crate::paint::{Canvas, View};
-use crate::{beside, film, letters};
+use crate::{beside, drawing, film, letters};
 
 pub const PAPER: [u8; 4] = [0xe9, 0xee, 0xf2, 255];
 const GROUND: [u8; 4] = [0xb8, 0xc4, 0xcc, 255];
@@ -52,6 +52,11 @@ bonekit check, so there is no need to run that as well. Without -o only the word
   --joints                    names every joint, and adds a ruler in the units of the drawing
   --left                      facing left
 
+  --part <id>                 one part of drawing.svg large, as the file has it, and what lies around it
+
+A folder with drawing.svg and no character.toml is just a drawing. It is painted whole, 800 px without --size, or one
+part of it with --part.
+
 bonekit look <film.mp4 or .mov> [-o <picture.png>] [--moments <number>] [--size <px>]
 
 Paints moments of a film with their seconds, to imitate its movement.
@@ -78,6 +83,8 @@ pub struct Order<'a> {
     left: bool,
     /// Only the picture that it is made after, and the drawing.
     picture: bool,
+    /// Only this part of the drawing, by its id.
+    pub part: Option<&'a str>,
 }
 
 impl<'a> Order<'a> {
@@ -85,7 +92,7 @@ impl<'a> Order<'a> {
         let (mut folder, mut out, mut clips) = (None, None, vec![]);
         let (mut moments, mut size) = (None, None);
         let (mut joints, mut left, mut picture) = (false, false, false);
-        let (mut from, mut to) = (None, None);
+        let (mut from, mut to, mut part) = (None, None, None);
         let mut words = words.iter().copied();
         while let Some(word) = words.next() {
             let mut value = || words.next().ok_or(format!("{word} needs a value after it"));
@@ -118,6 +125,7 @@ impl<'a> Order<'a> {
                 "--joints" => joints = true,
                 "--left" => left = true,
                 "--picture" => picture = true,
+                "--part" => part = Some(value()?),
                 _ if word.starts_with('-') => return Err(format!("look does not know {word}")),
                 _ if folder.is_some() => return Err("look takes one folder at a time".into()),
                 _ => folder = Some(Path::new(word)),
@@ -126,13 +134,29 @@ impl<'a> Order<'a> {
         if out.is_some_and(|o| o.extension().is_none_or(|e| e != "png")) {
             return Err("the picture after -o has to end in .png".into());
         }
-        let folder = folder.ok_or("look needs the folder of a character, or a film")?;
+        let folder: &Path = folder.ok_or("look needs the folder of a character, or a film")?;
         // Two of them are as wide as a sheet may be.
-        let size = size.unwrap_or(if picture { WIDEST / 2 } else { USUAL_SIZE });
+        let is_film = film::is_film(folder);
+        let alone = !is_film && drawing::is_alone(folder);
+        let size = size.unwrap_or(if picture || alone || part.is_some() {
+            WIDEST / 2
+        } else {
+            USUAL_SIZE
+        });
         if picture && (left || !clips.is_empty()) {
             return Err("--picture shows the drawing as it is, without --clip and --left".into());
         }
-        if film::is_film(folder) {
+        let others = joints || left || picture || !clips.is_empty() || moments.is_some();
+        if part.is_some() && (is_film || others) {
+            return Err("--part shows a part as it is drawn, so only --size goes with it".into());
+        }
+        if alone && others {
+            return Err(format!(
+                "this is {}. Only --part and --size go with it",
+                drawing::ALONE
+            ));
+        }
+        if is_film {
             let others = [
                 ("--picture", picture),
                 ("--clip", !clips.is_empty()),
@@ -178,6 +202,7 @@ impl<'a> Order<'a> {
             joints,
             left,
             picture,
+            part,
         })
     }
 }
@@ -687,7 +712,7 @@ pub fn grid(moments: usize, wide: usize) -> [usize; 2] {
 }
 
 /// The box of a drawn thing: what fills the element of a page.
-fn frame(one: &mut Canvas, view: View, [x, y, w, h]: [f64; 4]) {
+pub fn frame(one: &mut Canvas, view: View, [x, y, w, h]: [f64; 4]) {
     let corner = |x: f64, y: f64| view.pixel([x as f32, y as f32]).map(|n| n as i32);
     let (a, b) = (corner(x, y), corner(x + w, y + h));
     for x in a[0].min(b[0])..=a[0].max(b[0]) {

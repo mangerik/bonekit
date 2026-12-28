@@ -1,6 +1,7 @@
 //! Paints a frame on the processor by the rules of a graphics card: pixel centres, the top-left rule, colours mixed in
 //! 8 bits. It says once more what editor/src/paint.rs says in WGSL, so that a picture needs neither a window nor a driver.
 
+use bonekit_core::Mesh;
 use bonekit_play::{Character, Frame, Layer, Vertex};
 
 pub struct Canvas {
@@ -51,7 +52,30 @@ impl Canvas {
         }
     }
 
+    /// A shape of a drawing, with the size and the colours of its atlas.
+    pub fn mesh(&mut self, mesh: &Mesh, atlas: &(usize, usize, Vec<u8>), view: View) {
+        let size = [atlas.0, atlas.1];
+        let points = mesh.points.iter().zip(&mesh.uv).zip(&mesh.solid);
+        let vertices: Vec<Vertex> = points
+            .map(|((p, uv), solid)| Vertex {
+                at: p.map(|n| n as f32),
+                uv: [0, 1].map(|i| (uv[i] / size[i] as f64) as f32),
+                solid: f32::from(*solid),
+            })
+            .collect();
+        for t in &mesh.triangles {
+            let t = t.map(|i| &vertices[i as usize]);
+            triangle(t, self.size, view, |i, uv, cover| {
+                let s = sample(size, &atlas.2, uv);
+                let k = s[3] * cover;
+                self.blend(i, [s[0] * k, s[1] * k, s[2] * k, k]);
+            });
+        }
+    }
+
     pub fn draw(&mut self, c: &Character, frame: &Frame, view: View) {
+        let a = &c.file.head.atlas;
+        let atlas = [a.width as usize, a.height as usize];
         let mut eyes: Vec<Canvas> = vec![];
         for b in &frame.batches {
             let corners = &frame.indices[b.first as usize..(b.first + b.count) as usize];
@@ -77,7 +101,7 @@ impl Canvas {
             };
             for t in triangles {
                 triangle(t, onto.size, view, |i, uv, cover| {
-                    let s = sample(c, uv);
+                    let s = sample(atlas, &c.colors, uv);
                     let k = s[3] * cover * b.alpha;
                     if k > 0.0 {
                         onto.blend(i, [s[0] * k, s[1] * k, s[2] * k, k]);
@@ -89,12 +113,11 @@ impl Canvas {
 }
 
 /// A colour of the atlas, mixed from the four around the place.
-fn sample(c: &Character, uv: [f32; 2]) -> [f32; 4] {
-    let a = &c.file.head.atlas;
-    let (w, h) = (a.width as i32, a.height as i32);
+fn sample(atlas: [usize; 2], colors: &[u8], uv: [f32; 2]) -> [f32; 4] {
+    let (w, h) = (atlas[0] as i32, atlas[1] as i32);
     let texel = |x: i32, y: i32| {
         let i = (y.clamp(0, h - 1) * w + x.clamp(0, w - 1)) as usize * 4;
-        [0, 1, 2, 3].map(|k| f32::from(c.colors[i + k]) / 255.0)
+        [0, 1, 2, 3].map(|k| f32::from(colors[i + k]) / 255.0)
     };
     let (x, y) = (uv[0] * w as f32 - 0.5, uv[1] * h as f32 - 0.5);
     let (fx, fy) = (x - x.floor(), y - y.floor());

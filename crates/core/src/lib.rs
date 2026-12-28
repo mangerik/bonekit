@@ -18,6 +18,7 @@ use problem::{Log, Source};
 use toml::de::DeTable;
 
 pub use clips::is_reserved;
+pub use mesh::Mesh;
 pub use new::{
     Begin, DRAWN, FINISHED, Finished, LOADER, MASCOT, PICTURE, SWITCH, TEMPLATE, make_folder,
     make_from_picture,
@@ -82,7 +83,13 @@ pub fn compile_folder(folder: &Path) -> Result<Character, Vec<Problem>> {
     let [data, drawing] = ["character.toml", "drawing.svg"].map(|file| {
         let path = folder.join(file);
         let text = std::fs::read_to_string(&path).unwrap_or_else(|e| {
-            problems.push(missing(&path, format!("cannot be read: {e}")));
+            let alone = file == "character.toml"
+                && e.kind() == std::io::ErrorKind::NotFound
+                && folder.join("drawing.svg").is_file();
+            problems.push(match alone {
+                true => missing(folder, "this is just a drawing. There is nothing to build until a character.toml says what moves".into()),
+                false => missing(&path, format!("cannot be read: {e}")),
+            });
             String::new()
         });
         (path.display().to_string(), text)

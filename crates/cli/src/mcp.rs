@@ -32,13 +32,14 @@ Bonekit makes vector characters that move, for games and as mascots, from two te
 character.toml. You write both with your own file tools; these tools check them and show you the result.
 
 Call `guide` first, without a topic, and follow it. It says how a good character is drawn and animated, step by step. \
-Then `new` to begin, with `mascot` for one that only stands and plays clips, `from` for a finished switch, slider, loader or icon of a web page, or `ui` to draw one yourself, `check` after each change until it finds \
+Then `new` to begin, with `mascot` for one that only stands and plays clips, `from` for a finished component of a web page, or `ui` to draw one yourself, `check` after each change until it finds \
 no mistakes and no hints, and `look` after each change that can be seen. Look at every movement before you say that you are done. `build` writes the file for the game or the web page.
-A page plays it with `bonekit.js` and `bonekit.wasm`, ready in bonekit-web-player.zip on https://github.com/mangerik/bonekit/releases from v0.1.0-alpha.8 on: `guide` with the topic button.
+A page plays it with `bonekit.js` and `bonekit.wasm`: `guide` with the topic button says where they are.
 
 If drawing.svg and character.toml lie in the project folder itself, that is the character to work on: do not call `new`, name \
-the folder \".\", and make no other character anywhere. If you will not do what was asked, say so in one sentence and stop; \
-do not make something else instead.
+the folder \".\", and make no other character anywhere. Only drawing.svg there is \
+just a drawing: `check` and `look` take it, and you write no character.toml unless something has to move. If you will \
+not do what was asked, say so in one sentence and stop; do not make something else instead.
 
 Every folder is a path inside the project. Where the guide names a command such as `bonekit look hero --clip attack`, \
 call the tool of that name with the same words: folder hero, clip attack. The picture comes back with the answer, so \
@@ -460,6 +461,7 @@ impl Server {
             left: bool,
             #[serde(default)]
             picture: bool,
+            part: Option<String>,
         }
         let ask: Ask = read(given)?;
         if guide::are_examples(Path::new(&ask.folder)) {
@@ -485,6 +487,7 @@ impl Server {
             ("--size", &size),
             ("--from", &from),
             ("--to", &to),
+            ("--part", &ask.part),
         ] {
             if let Some(value) = value {
                 words.extend([name, value]);
@@ -496,6 +499,10 @@ impl Server {
         let order = Order::read(&words)?;
         if is_film {
             let seen = film::look(&order)?;
+            return Ok(shown(&seen.words, &seen.png.unwrap_or_default()));
+        }
+        if order.part.is_some() || crate::drawing::is_alone(order.folder) {
+            let seen = crate::drawn_alone(&order)?;
             return Ok(shown(&seen.words, &seen.png.unwrap_or_default()));
         }
         let built = compile(order.folder).map_err(|problems| {
@@ -668,14 +675,14 @@ fn tools() -> Value {
         ),
         tool(
             "check",
-            "Finds every mistake in both files, with its line and what would be right, and hints about oversights. Counts the shapes and colours of every part. Writes nothing.",
+            "Finds every mistake in both files, with its line and what would be right, and hints about oversights. Takes drawing.svg without a character.toml too. Counts the shapes and colours of every part. Writes nothing.",
             json!({ "folder": folder }),
             &["folder"],
             reads.clone(),
         ),
         tool(
             "look",
-            "Shows the character as a game draws it, as a picture and in words. Without clip: as drawn, and every clip and lasting state once. With clip: that one moment by moment, or up to four clips on one sheet, each in its row. The words also name the values and who gives their numbers, what [on] answers, the marks of the clips and what follows the pointer, and end with the hints of check. The folder \"examples\" shows the finish that is expected, of characters and of drawn things for a page. With an .mp4 or .mov film of the project instead of the folder: moments of the film with their seconds, to imitate a movement.",
+            "Shows the character as a game draws it, as a picture and in words. Without clip: as drawn, and every clip and lasting state once. With clip: that one moment by moment, or up to four clips on one sheet, each in its row. The words also name the values and who gives their numbers, what [on] answers, the marks of the clips and what follows the pointer, and end with the hints of check. The folder \"examples\" shows the finish that is expected, of characters and of drawn things for a page. With an .mp4 or .mov film of the project instead of the folder: moments of the film with their seconds, to imitate a movement. A folder with drawing.svg and no character.toml is just a drawing, and is shown whole; with part, one part of it large.",
             json!({
                 "folder": { "type": "string", "description": "Folder of the character, or the file of a film, as a path inside the project" },
                 "clip": { "type": "string", "description": "Name of a clip, such as attack, or up to four, such as walk,run,attack. A lasting state is state.on, value.fill shows a value at numbers from 0 to 1 side by side, and follow shows what follows the pointer, in up to eight directions" },
@@ -686,6 +693,7 @@ fn tools() -> Value {
                 "joints": { "type": "boolean", "description": "Names every joint, adds a ruler in the units of the drawing, and gives the places as numbers" },
                 "left": { "type": "boolean", "description": "Facing left" },
                 "picture": { "type": "boolean", "description": "Only the picture that the character is made after, picture.png in its folder, and the drawing beside it, large, with how much they look the same. Goes with joints and size" },
+                "part": { "type": "string", "description": "Only this part of drawing.svg, by its id, large and with what lies around it, as the file has it. Goes with size. 800 px without it" },
             }),
             &["folder"],
             reads,

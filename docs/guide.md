@@ -690,6 +690,8 @@ It also says in words what the picture shows: whether the character stands on th
 
 ### Looking at a film
 
+A folder with `drawing.svg` and no `character.toml` is just a drawing: nothing moves yet. `bonekit look` paints it whole and `bonekit check` names what in it cannot be shown. With `--part tail` it paints the part with that id large and what lies around it, of a character too, as the file has it.
+
 Give `bonekit look` an `.mp4` or `.mov` film instead of a folder, and it paints moments of the film with their seconds. An agent can look at that, and at your clip in the same form. How a movement is made from it: [A movement from a film](#a-movement-from-a-film).
 
 ```sh

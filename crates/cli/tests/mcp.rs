@@ -807,3 +807,21 @@ fn the_skill_comes_as_the_extension_asks() {
         }
     }
 }
+
+#[test]
+fn a_drawing_alone_is_shown_and_not_made_a_character() {
+    let project = scratch("alone").join("project");
+    let text = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 9 9\"><path id=\"tail\" d=\"M1 1h7v7z\"/></svg>";
+    fs::write(project.join("drawing.svg"), text).unwrap();
+    let mut talk = Talk::start(&project, true);
+    let (ok, said, whole) = talk.call("look", json!({ "folder": "." }));
+    assert!(ok && said.contains("just a drawing"), "{said}");
+    assert!(whole["content"][1]["data"].is_string());
+    let (ok, said, _) = talk.call("look", json!({ "folder": ".", "part": "tail" }));
+    assert!(ok && said.contains("\"tail\""), "{said}");
+    let (ok, said, _) = talk.call("check", json!({ "folder": "." }));
+    assert!(ok && said.contains("just a drawing"), "{said}");
+    let (ok, said, _) = talk.call("build", json!({ "folder": "." }));
+    assert!(!ok && said.contains("just a drawing"), "{said}");
+    assert!(!project.join("character.toml").exists());
+}

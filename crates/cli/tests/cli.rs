@@ -2162,3 +2162,52 @@ fn the_examples_get_no_hints() {
         assert!(ok && !text.contains("comes off"), "{text}");
     }
 }
+
+#[test]
+fn a_drawing_alone_is_looked_at_and_checked_and_not_built() {
+    let folder = scratch("alone").join("cat");
+    fs::create_dir_all(&folder).unwrap();
+    let place = folder.to_str().unwrap();
+    let draw = |inside: &str| {
+        let text = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 80\">\n{inside}\n</svg>\n"
+        );
+        fs::write(folder.join("drawing.svg"), text).unwrap();
+    };
+    draw("");
+    let (ok, said) = bonekit(&["look", place]);
+    assert!(ok && said.contains("an empty canvas"), "{said}");
+    draw(
+        "<g id=\"tail\"><path id=\"tip\" d=\"M10 10h20v20h-20z\" fill=\"#d98a45\"/></g>\n<text>Hello</text>\n<circle cx=\"70\" cy=\"40\" r=\"10\"/>",
+    );
+    let (ok, said) = bonekit(&["check", place]);
+    assert!(ok && said.contains("just a drawing"), "{said}");
+    // What cannot be shown is named with its line, and the rest is painted.
+    assert!(said.contains("drawing.svg:3: not shown"), "{said}");
+    let picture = folder.join("seen.png");
+    let out = picture.to_str().unwrap();
+    let (ok, said) = bonekit(&["look", place, "-o", out]);
+    assert!(ok && said.contains("covers x 10 to 80"), "{said}");
+    let (ok, said) = bonekit(&["look", place, "--part", "tail", "--size", "200", "-o", out]);
+    assert!(
+        ok && said.contains("\"tail\", seen from x 6 to 34"),
+        "{said}"
+    );
+    let (ok, said) = bonekit(&["look", place, "--part", "ear"]);
+    assert!(!ok && said.contains("no id \"ear\""), "{said}");
+    let (ok, said) = bonekit(&["look", place, "--clip", "walk"]);
+    assert!(!ok && said.contains("just a drawing"), "{said}");
+    let (ok, said) = bonekit(&["build", place]);
+    assert!(!ok && said.contains("just a drawing"), "{said}");
+    let (code, report) = json(&["check", place, "--json"]);
+    assert_eq!((code, &report["ok"]), (Some(0), &true.into()));
+    assert_eq!(report["drawn"][0]["shapes"], 2);
+    // A part of a character can be seen as it is drawn too.
+    let (ok, said) = bonekit(&[
+        "look",
+        source("_template").to_str().unwrap(),
+        "--part",
+        "head",
+    ]);
+    assert!(ok && said.contains("\"head\""), "{said}");
+}

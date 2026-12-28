@@ -1,5 +1,6 @@
 mod beside;
 mod bytes;
+mod drawing;
 mod film;
 mod guide;
 mod letters;
@@ -34,6 +35,7 @@ Turns a character folder (drawing.svg and character.toml) into one character fil
       --picture                            the picture that it is made after, and the drawing beside it, large
       --joints                             names every joint, and adds a ruler in the units of the drawing
       --left                               facing left
+      --part <id>                          one part of drawing.svg large, as the file has it
   bonekit look <film> [-o <picture.png>]   paints moments of an .mp4 or .mov film with their seconds, so that an agent
                                            can imitate its movement. --moments and --size as above
       --from <second>  --to <second>       this part of the film, at most 10 s
@@ -219,6 +221,9 @@ struct Report {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     drawn: Vec<Drawn>,
     /// Said by the server about a new character that is still thin. No hint, because the editor counts those for a person.
+    /// That a folder holds only a drawing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     unfinished: Option<String>,
 }
@@ -264,6 +269,22 @@ fn drawn(folder: &Path, built: &Character) -> Option<Drawn> {
 impl Report {
     /// Writes the character file if there is a place for it.
     fn add(&mut self, folder: &Path, out: Option<&Path>) {
+        if out.is_none() && drawing::is_alone(folder) {
+            match drawing::read(folder) {
+                Ok(read) => self.hints.extend(read.hints),
+                Err(problem) => self.problems.push(*problem),
+            }
+            self.note = Some(drawing::ALONE);
+            let text = std::fs::read_to_string(folder.join("drawing.svg")).unwrap_or_default();
+            let count = bonekit_core::count(&text, &[]);
+            self.drawn.extend(count.map(|(count, _)| Drawn {
+                folder: folder.display().to_string(),
+                count,
+                parts: vec![],
+            }));
+            self.ok = self.problems.is_empty();
+            return;
+        }
         let built = match compile(folder) {
             Ok(built) => built,
             Err(problems) => return self.problems.extend(problems),
@@ -322,6 +343,19 @@ fn hints(folder: &Path, built: &Character) -> Vec<Problem> {
 }
 
 fn check(folder: &Path) -> bool {
+    if drawing::is_alone(folder) {
+        return match drawing::read(folder) {
+            Ok(read) => {
+                println!("{} is fine, and {}", folder.display(), drawing::ALONE);
+                read.hints.iter().for_each(|h| println!("hint: {h}"));
+                true
+            }
+            Err(problem) => {
+                eprintln!("error: {problem}");
+                false
+            }
+        };
+    }
     let Some(c) = compile_or_tell(folder) else {
         return false;
     };
@@ -390,6 +424,15 @@ fn look(order: &Order) -> ExitCode {
             }
         };
     }
+    if order.part.is_some() || drawing::is_alone(order.folder) {
+        return match drawn_alone(order) {
+            Ok(seen) => show(order, &seen),
+            Err(text) => {
+                eprintln!("error: {text}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let Some(built) = compile_or_tell(order.folder) else {
         return ExitCode::FAILURE;
     };
@@ -398,6 +441,14 @@ fn look(order: &Order) -> ExitCode {
         Err(text) => return wrong(&text),
     };
     show(order, &seen)
+}
+
+/// What only reads the drawing: all of one that is alone, or a part of any.
+fn drawn_alone(order: &Order) -> Result<look::Seen, String> {
+    drawing::look(
+        order,
+        &drawing::read(order.folder).map_err(|p| p.to_string())?,
+    )
 }
 
 fn show(order: &Order, seen: &look::Seen) -> ExitCode {
