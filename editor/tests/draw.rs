@@ -1176,7 +1176,15 @@ fn an_unfinished_line_of_the_pen_is_on_the_disk() {
     window.run(2);
     let kept = window.harness.state().document().unwrap().path.clone();
     let kept = kept.join("drawing.unsaved.svg");
-    let kept = std::fs::read_to_string(kept).unwrap();
+    // Another thread writes it, and a slow disk may take longer than two pictures.
+    let start = std::time::Instant::now();
+    let kept = loop {
+        let text = std::fs::read_to_string(&kept).unwrap_or_default();
+        if text.contains("M100 100 L200 100 L200 300") || start.elapsed().as_secs() >= 30 {
+            break text;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
     assert!(kept.contains("M100 100 L200 100 L200 300"), "{kept}");
     // Its last point is still in the hand, and the line goes on.
     corner(&mut window, 100.0, 300.0);
