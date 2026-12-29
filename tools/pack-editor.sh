@@ -110,6 +110,22 @@ END
 	# The editor is the program of the app, and is signed with it.
 	sign "$built/Bonekit Editor.app"
 	codesign --verify --deep --strict "$built/Bonekit Editor.app"
+	notarize() {
+		# It ends well also when Apple has refused the file.
+		said=$(xcrun notarytool submit "$1" --keychain-profile "$profile" --wait --output-format json)
+		case "$(echo "$said" | tr -d ' \n')" in
+		*'"status":"Accepted"'*) ;;
+		*) fail "Apple has not accepted it. The reasons: xcrun notarytool log <id> --keychain-profile $profile. It said: $said" ;;
+		esac
+	}
+	if [ -n "$profile" ]; then
+		# The app carries a ticket of its own, not only the image: an editor that updates itself copies the app out of the
+		# image, and macOS asks nobody else for the ticket then.
+		ditto -c -k --keepParent "$built/Bonekit Editor.app" "$built/app.zip"
+		notarize "$built/app.zip"
+		rm "$built/app.zip"
+		xcrun stapler staple "$built/Bonekit Editor.app"
+	fi
 	# The usual window: the app, and beside it the folder where it is dragged to.
 	rm -rf "$built/dmg"
 	mkdir "$built/dmg"
@@ -119,12 +135,7 @@ END
 	rm -rf "$built/dmg"
 	[ -z "$identity" ] || sign "$built/$image"
 	if [ -n "$profile" ]; then
-		# It ends well also when Apple has refused the file.
-		said=$(xcrun notarytool submit "$built/$image" --keychain-profile "$profile" --wait --output-format json)
-		case "$(echo "$said" | tr -d ' \n')" in
-		*'"status":"Accepted"'*) ;;
-		*) fail "Apple has not accepted it. The reasons: xcrun notarytool log <id> --keychain-profile $profile. It said: $said" ;;
-		esac
+		notarize "$built/$image"
 		xcrun stapler staple "$built/$image"
 		xcrun stapler validate "$built/$image"
 		# What a Mac says that has fetched it. Also where the check is switched off, and everything is "accepted".

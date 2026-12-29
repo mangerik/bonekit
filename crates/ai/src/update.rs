@@ -714,6 +714,13 @@ mod mac {
             );
             let inside = mount.join("Bonekit Editor.app");
             let copied = opened && run("/usr/bin/ditto", &[inside.as_os_str(), new.as_os_str()]);
+            // macOS knows an app as notarized only when it has met its ticket. The app and the image carry one each.
+            // Here it meets that of the image; whether the app is good is asked below.
+            let words = ["--verify", "-R=notarized"].map(o);
+            let _ = run(
+                "/usr/bin/codesign",
+                &[&words[..], &[image.as_os_str()]].concat(),
+            );
             let words = [o("detach"), mount.as_os_str(), o("-force")];
             let _ = opened && run("/usr/bin/hdiutil", &words);
             let _ = std::fs::remove_dir(&mount);
@@ -783,6 +790,32 @@ mod mac {
         // Signed by Apple, and by nobody we are.
         let app = Path::new("/System/Applications/Calculator.app");
         assert!(!is_signed(app, "JULML24AVT") && !is_signed(app, "-"));
+    }
+
+    #[test]
+    fn an_app_with_our_name_is_refused_without_apple_and_when_it_was_changed() {
+        let _alone = crate::fence::PORTS.lock();
+        let top = std::env::temp_dir().join(format!("bonekit-signed-{}", std::process::id()));
+        let app = top.join("Bonekit Editor.app");
+        let inside = app.join("Contents");
+        create_dir_all(inside.join("MacOS")).unwrap();
+        create_dir_all(inside.join("Resources")).unwrap();
+        let about = "<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>io.github.mangerik.bonekit-editor</string><key>CFBundleExecutable</key><string>bonekit-editor</string></dict></plist>";
+        write(inside.join("Info.plist"), about).unwrap();
+        std::fs::copy("/bin/echo", inside.join("MacOS/bonekit-editor")).unwrap();
+        write(inside.join("Resources/update.txt"), "one").unwrap();
+        let words = ["--force", "--sign", "-"].map(std::ffi::OsStr::new);
+        let signed = run(
+            "/usr/bin/codesign",
+            &[&words[..], &[app.as_os_str()]].concat(),
+        );
+        // Whole, but nobody has signed it, and Apple has not looked at it.
+        let whole = [is_signed(&app, "-"), is_signed(&app, "JULML24AVT")];
+        write(inside.join("Resources/update.txt"), "two").unwrap();
+        let changed = is_signed(&app, "-");
+        remove_dir_all(&top).unwrap();
+        assert!(signed);
+        assert_eq!((whole, changed), ([true, false], false));
     }
 
     #[test]
