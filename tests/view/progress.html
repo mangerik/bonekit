@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src data:">
+<title>A drawing that follows a progress bar</title>
+<link rel="stylesheet" href="/tests/page.css">
+<script type="module" src="/player/bonekit.js"></script>
+<p><progress id="one" value="1" max="4" aria-label="Beside"></progress><bonekit-view id="beside" class="acts" for="one" src="/made/acts.bonekit"></bonekit-view>
+<label><progress id="two" value="1" max="4"></progress><bonekit-view id="labelled" class="acts" for="two" src="/made/acts.bonekit"></bonekit-view> In a label</label>
+<label class="over"><progress id="three" value="1" max="4"></progress><bonekit-view id="under" class="acts" for="three" src="/made/acts.bonekit"></bonekit-view> Under it</label></p>
+<p><button><progress id="four" value="1" max="4" aria-label="In a button"></progress><bonekit-view id="inside" class="acts" for="four" src="/made/acts.bonekit"></bonekit-view></button>
+<span class="over"><input id="five" type="range" aria-label="Slider"><bonekit-view id="slid" class="acts" for="five" src="/made/acts.bonekit"></bonekit-view></span>
+<progress id="six" value="1" max="4" aria-label="Out of use" aria-disabled="true"></progress><bonekit-view id="off" class="acts" for="six" src="/made/acts.bonekit"></bonekit-view>
+<button id="send">Send</button><bonekit-view id="far" class="acts" for="send" src="/made/acts.bonekit"></bonekit-view></p>

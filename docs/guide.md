@@ -478,7 +478,7 @@ Build it beside the [player](#putting-it-into-a-web-page). The slider lies unsee
    <bonekit-view for="loaded" src="volume.bonekit"></bonekit-view>
    ```
 
-The number goes to the first value of the file that is not called `scroll`. The [states](#states-that-last) `focus`, `press`, `hover` and `disabled` follow the slider too. A script that changes `volume.value` tells nobody, so let it send `input` after that; a `<progress>` is noticed by itself. Without a slider an attribute gives the number, `value="0.4"`, or a script, for every value of the file: `view.setValue('volume', 0.4)`, also before the file is there, and `view.getValue('volume')`.
+The number goes to the first value of the file that is not called `scroll`. The [states](#states-that-last) `focus`, `press`, `hover` and `disabled` follow the slider too. A script that changes `volume.value` tells nobody, so let it send `input` after that; a `<progress>` is noticed by itself. A click on a drawing that follows a `<progress>` plays what the file says about `click`, as nobody clicks the bar. A drawing beside a slider or a button answers only when that one is clicked; let it answer itself with `view.onclick = () => view.react('click')`. Without a slider an attribute gives the number, `value="0.4"`, or a script, for every value of the file: `view.setValue('volume', 0.4)`, also before the file is there, and `view.getValue('volume')`.
 
 **With the scrolling** goes every value that is called `scroll`, without a word in the page:
 

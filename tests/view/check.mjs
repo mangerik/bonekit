@@ -1184,6 +1184,39 @@ const checks = {
 		await close();
 	},
 
+	// Nobody clicks a progress bar, so the drawing that follows one answers itself, and once wherever it lies.
+	async progress() {
+		const { page, close } = await open({}, 'progress.html');
+		const now = () => page.evaluate(() => did.splice(0));
+		const click = async (what, wanted, says) => {
+			await page.mouse.click(...await middle(page, what));
+			// A label clicks its control as well, and a second answer would come by now.
+			await wait(100);
+			await heard(now, wanted, says);
+		};
+		await wait(200);
+		await now();
+		await click('#beside', ['click one'], 'a drawing that follows a progress bar answers a click');
+		await click('#one', ['click two'], 'and so does a click on the bar');
+		await click('#labelled', ['click one'], 'in a label it answers once');
+		await click('#two', ['click two'], 'and once when the bar in the label is clicked');
+		await click('#under', ['click one'], 'and once when the bar lies over it');
+		await click('#inside', ['click one'], 'and once in a button');
+		await click('#slid', ['click one'], 'under a slider it answers once');
+		await click('#off', [], 'what follows a bar that is out of use stays quiet');
+		await click('#far', [], 'and a drawing beside a button does not say that the button was clicked');
+		await wait(600);
+		await page.mouse.dblclick(...await middle(page, '#beside'));
+		await wait(100);
+		await heard(now, ['click one', 'click two', 'double_click twice'], 'a double click on the drawing is answered as on a button');
+		await page.mouse.down();
+		await wait(700);
+		await page.mouse.up();
+		await wait(100);
+		await heard(now, ['hold long'], 'and so is a long press, without a click after it');
+		await close();
+	},
+
 	// Numbers from a slider, a progress bar, an attribute and a script.
 	async values() {
 		const { page, close } = await open({}, 'values.html');

@@ -796,7 +796,7 @@ i + i + i { left: 0; top: 100px; }`;
  *
  * `for="volume"` names a real `<input type="range">` or `<progress>` of the page, whose number the first `[value.name]` of the file
  * follows. Without one the attribute `value="0.4"` or `setValue()` gives it. A `[value.scroll]` goes with the scrolling by itself.
- * New as well.
+ * What follows a `<progress>` also answers the mouse on itself, as nobody clicks the bar. New as well.
  *
  * It only listens. The button stays a button of the page, with or without a picture in it. Only the click right after a long
  * press that the file has answered does not reach the page.
@@ -816,7 +816,7 @@ class View extends (globalThis.HTMLElement ?? Object) {
 
 	#canvas; #paper; #style; #who = null; #src; #asked; #box; #fitted; #ears;
 	// What it answers for, whether that is out of use, and whether a mouse is over it and something holds it down.
-	#real; #off = true; #over = false; #down = false;
+	#real; #places = []; #off = true; #over = false; #down = false;
 	// The states that the page has set, also before the file is there.
 	#wishes = new Set();
 	// The numbers that the page has given, null for the first value of the file, what its slider said last, and the box that it scrolls in.
@@ -949,8 +949,11 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		this.#ears = new AbortController();
 		const { signal } = this.#ears;
 		const real = this.#real = host.localName === 'label' ? host.control : host;
-		const hear = (target) => (name, what) => target.addEventListener(name, what, { signal, passive: true });
-		const [on, onReal] = [hear(host), hear(real)];
+		// Nobody clicks a progress bar, so the drawing that follows one is meant as well. One that lies beside a button is not
+		// the button, and must not say that it was clicked.
+		const places = this.#places = real?.localName === 'progress' ? [real, this] : [host];
+		const hear = (...targets) => (name, what) => { for (const target of targets) target.addEventListener(name, what, { signal, passive: true }); };
+		const [on, onReal] = [hear(...places), hear(real)];
 		const answer = (what) => {
 			if (real.matches(OFF)) return;
 			const clip = this.getAttribute(what);
@@ -960,11 +963,11 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		// that does not show where the event comes from is asked again at the host.
 		let [holding, held, from] = [0, false, null];
 		const swallow = (e) => {
-			if (!held || !e.isTrusted || !e.detail || !e.composedPath().includes(host)) return;
+			if (!held || !e.isTrusted || !e.detail || !e.composedPath().some((at) => places.includes(at))) return;
 			e.preventDefault();
 			e.stopImmediatePropagation();
 		};
-		for (const target of [window, host]) for (const name of ['click', 'dblclick']) target.addEventListener(name, swallow, { signal, capture: true });
+		for (const target of [window, ...places]) for (const name of ['click', 'dblclick']) target.addEventListener(name, swallow, { signal, capture: true });
 		let pressed = false;
 		on('pointerdown', (e) => {
 			if (!e.isPrimary) return;
@@ -994,8 +997,19 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		for (const name of ['pointerup', 'pointerleave', 'pointercancel']) on(name, release);
 		onReal('focus', () => { if (real.matches(':focus-visible')) answer('focus'); });
 		// Before the page hears of it, which often disables the button at once. It covers Enter and space.
-		real.addEventListener('click', () => answer('click'), { signal, capture: true });
-		host.addEventListener('dblclick', () => { if (!real.matches(OFF)) this.react('double_click'); }, { signal, capture: true });
+		// A label around a progress bar clicks the bar once more, at once, for the same click. A new press is a new one.
+		let again = false;
+		on('pointerdown', () => { again = false; });
+		const click = () => {
+			if (again) return;
+			if (places.length > 1) {
+				again = true;
+				setTimeout(() => { again = false; });
+			}
+			answer('click');
+		};
+		for (const target of places.length > 1 ? places : [real]) target.addEventListener('click', click, { signal, capture: true });
+		for (const target of places) target.addEventListener('dblclick', () => { if (!real.matches(OFF)) this.react('double_click'); }, { signal, capture: true });
 
 		// The lasting states. A finger is never over something, and a mouse may already be there when the button comes.
 		const over = (yes) => (e) => { if (e.pointerType !== 'touch' && this.#over !== yes) { this.#over = yes; this.#feel(); } };
@@ -1017,7 +1031,7 @@ class View extends (globalThis.HTMLElement ?? Object) {
 		const off = !real || real.matches(OFF);
 		// A button out of use does not always hear that the mouse leaves it.
 		if (off) this.#over = this.#down = false;
-		else if (this.#off) this.#over = real.matches(':hover') && matchMedia('(hover: hover)').matches;
+		else if (this.#off) this.#over = this.#places.some((at) => at.matches(':hover')) && matchMedia('(hover: hover)').matches;
 		if (this.#off !== off) this.#wake();
 		this.#off = off;
 		// A slider or a progress bar says how far it is.

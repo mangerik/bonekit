@@ -11,7 +11,7 @@ bonekit-view.wide { width: 80px; height: 80px; }
 .large { display: inline-block; transform: rotate(90deg) scale(0.5); }
 .dial { width: 200px; height: 160px; }
 .over { position: relative; display: inline-block; }
-.over input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; }
+.over input, .over progress { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; }
 .long { height: 1500px; }
 .box { height: 400px; overflow: auto; }
 .high { height: 900px; }

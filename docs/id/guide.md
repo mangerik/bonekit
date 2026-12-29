@@ -478,7 +478,7 @@ Bangun di samping [pemutarnya](#memasang-di-halaman-web). Penggesernya terletak 
    <bonekit-view for="loaded" src="volume.bonekit"></bonekit-view>
    ```
 
-Angkanya masuk ke nilai pertama di file yang tidak bernama `scroll`. [Keadaan](#keadaan-yang-bertahan) `focus`, `press`, `hover`, dan `disabled` juga mengikuti penggesernya. Skrip yang mengubah `volume.value` tidak memberi tahu siapa pun, jadi kirimlah `input` sesudahnya; `<progress>` diketahui dengan sendirinya. Tanpa penggeser, atribut memberi angkanya, `value="0.4"`, atau skrip, untuk setiap nilai di file: `view.setValue('volume', 0.4)`, juga sebelum filenya ada, dan `view.getValue('volume')`.
+Angkanya masuk ke nilai pertama di file yang tidak bernama `scroll`. [Keadaan](#keadaan-yang-bertahan) `focus`, `press`, `hover`, dan `disabled` juga mengikuti penggesernya. Skrip yang mengubah `volume.value` tidak memberi tahu siapa pun, jadi kirimlah `input` sesudahnya; `<progress>` diketahui dengan sendirinya. Klik pada gambar yang mengikuti `<progress>` memutar jawaban `click` di filenya, karena tidak ada orang yang mengeklik bilahnya. Gambar di samping penggeser atau tombol hanya menjawab saat penggeser atau tombol itu diklik; agar gambarnya sendiri menjawab, tulis `view.onclick = () => view.react('click')`. Tanpa penggeser, atribut memberi angkanya, `value="0.4"`, atau skrip, untuk setiap nilai di file: `view.setValue('volume', 0.4)`, juga sebelum filenya ada, dan `view.getValue('volume')`.
 
 **Bersama guliran** bergerak setiap nilai yang bernama `scroll`, tanpa kata apa pun di halaman:
 
