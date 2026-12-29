@@ -10,3 +10,4 @@ publish.workspace = true
 [dependencies]
 bonekit-core = { version = "0.1.0-alpha.16", path = "../core" }
 bonekit-play = { version = "0.1.0-alpha.16", path = "../play" }
+kurbo = { version = "0.13.2", default-features = false, features = ["libm"] }

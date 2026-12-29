@@ -41,6 +41,8 @@ pub enum Unit {
     Size,
     Face,
     Shown,
+    /// How much of it is seen, from 0 to 1.
+    Opacity,
 }
 
 /// A channel of the file: one track, or one per bone of a chain.
@@ -69,7 +71,7 @@ pub fn groups<'c>(c: &'c Character, clip: &'c Clip) -> Vec<Group<'c>> {
         let bone = match slot {
             Slot::Foot(..) => return "Legs".into(),
             Slot::Face(_) => return "Face".into(),
-            Slot::Part(_) => return "Shown".into(),
+            Slot::Part(_) | Slot::Fade(_) => return "Shown".into(),
             Slot::Bone(bone, _) => bone,
         };
         if c.legs.iter().any(|l| l.bones.contains(&bone)) {
@@ -125,6 +127,7 @@ pub fn groups<'c>(c: &'c Character, clip: &'c Clip) -> Vec<Group<'c>> {
                     Slot::Bone(_, Property::Scale) | Slot::Foot(_, Property::Scale) => Unit::Size,
                     Slot::Face(_) => Unit::Face,
                     Slot::Part(_) => Unit::Shown,
+                    Slot::Fade(_) => Unit::Opacity,
                 },
                 two: channel.two,
             }),
@@ -865,7 +868,7 @@ fn value_of(layer: &Layer, second: f64, clip: &Clip) -> String {
     let decimals = match layer.unit {
         Unit::Degrees => 1,
         Unit::Px => 0,
-        Unit::Size | Unit::Face => 2,
+        Unit::Size | Unit::Face | Unit::Opacity => 2,
         Unit::Shown => return if value[0] > 0.5 { "shown" } else { "hidden" }.into(),
     };
     let one = |n: f64| look::fixed(n, decimals);
@@ -898,7 +901,7 @@ fn draw_name(
         None => {
             let picture = match layer.unit {
                 Unit::Face => "smile",
-                Unit::Shown => "eye",
+                Unit::Shown | Unit::Opacity => "eye",
                 _ if layer.tracks.len() > 1 => "waves",
                 _ => "bone",
             };

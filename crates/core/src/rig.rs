@@ -8,7 +8,7 @@ use toml::de::DeTable;
 
 use crate::clips::{
     self, ACTIONS, AFTER_DOT, Channel, FACE, GAITS, Gait, HELD, Kind, LOCOMOTION, Motion,
-    is_action, strike_number,
+    NOT_SEEN_SO, OPACITY, can_fade, is_action, strike_number,
 };
 use crate::data::{Entry, Section, check, check_section, read, section};
 use crate::hints;
@@ -411,10 +411,21 @@ pub struct Skin {
     /// Bone and one weight per point.
     pub weights: Vec<(String, Vec<f32>)>,
     pub parts: Vec<Piece>,
+    /// What it fades with, from the outermost.
+    pub fade: Vec<String>,
+}
+
+impl Skin {
+    /// Nothing in it lies over something else in it.
+    pub fn flat(&self) -> bool {
+        matches!(&self.parts[..], [only] if only.shapes == 1)
+    }
 }
 
 pub struct Face {
     pub bone: String,
+    /// What the whole face fades with, from the outermost.
+    pub fade: Vec<String>,
     /// How many skins lie behind it.
     pub below: usize,
     pub eye_travel: Point,
@@ -466,6 +477,8 @@ pub struct Sides {
     pub bones: Vec<[String; 2]>,
     /// A part, and the one that is drawn in its place.
     pub parts: Vec<(String, Option<String>)>,
+    /// Bones and parts that exchange how much of them is seen.
+    pub fades: Vec<[String; 2]>,
 }
 
 pub struct Built {
@@ -473,9 +486,13 @@ pub struct Built {
     pub bones: Vec<Bone>,
     pub atlas: Atlas,
     pub shadow: Mesh,
+    /// What it fades with, which is all that carries the whole character.
+    pub shadow_fade: Vec<String>,
     pub skins: Vec<Skin>,
     /// Parts of the drawing that move as one piece, for the face and the effects.
     pub pictures: Section<Mesh>,
+    /// Those of a single shape.
+    pub flat: Vec<String>,
     pub face: Option<Face>,
     pub effects: Section<Effect>,
     /// A small SVG document.
@@ -591,13 +608,19 @@ struct Checked {
     face_parts: Section<FacePart>,
     effects: Section<Effect>,
     sides: Sides,
+    paths: Paths,
 }
+
+/// What each bone and each part rides on, from the outermost, with its own name at the end.
+type Paths = HashMap<String, Vec<String>>;
 
 struct Checker<'a, 'l> {
     data: &'l Sections<'a>,
     source: Source<'a>,
     log: &'l mut Log,
     bones: Vec<Bone>,
+    /// Only of a ui character, whose parts can hang on parts.
+    paths: Paths,
 }
 
 pub fn build<'a>(
@@ -701,6 +724,7 @@ pub fn build<'a>(
         source,
         log,
         bones: vec![],
+        paths: Paths::new(),
     };
     let mut checked = checker.run(character, &preset_table, preset_source, &drawing)?;
     if !log.0.is_empty() {
@@ -992,6 +1016,9 @@ impl<'a> Checker<'a, '_> {
             };
             let (id, _, joint, on) = hung.remove(next);
             let parent = with[&on].clone();
+            let below = self.paths.get(&on).cloned().unwrap_or(vec![on]);
+            let path = below.into_iter().chain([id.clone()]).collect();
+            self.paths.insert(id.clone(), path);
             let own = joint.map(|at| {
                 self.bones.push(Bone {
                     name: id.clone(),
@@ -1199,6 +1226,7 @@ impl<'a> Checker<'a, '_> {
             face_parts,
             effects,
             sides,
+            paths: std::mem::take(&mut self.paths),
         })
     }
 
@@ -1435,7 +1463,7 @@ fn assemble<'a>(
     if made == Made::Mascot {
         c.character.collision = drawn(&skins, c.character.origin);
     }
-    let pictures = pictures(&c, drawing, fine, &mut atlas, log);
+    let (pictures, flat) = pictures(&c, drawing, fine, &mut atlas, log);
     let dust = c.character.dust.as_ref();
     let dust = dust.and_then(|part| drawing.standalone(part, log));
 
@@ -1454,7 +1482,17 @@ fn assemble<'a>(
     } else {
         leg_scale
     };
-    let mut channels = channels(&c);
+    let mut channels = channels_of(&c);
+    let faded = fading(data, &c, &channels);
+    c.sides.fades = twins(&c.sides, &faded);
+    channels.extend(faded.iter().map(|id| Channel {
+        name: format!("{id}.{OPACITY}"),
+        kind: Kind::Fade,
+        target: id.clone(),
+        property: OPACITY,
+        size: 1,
+        rest: [1.0, 0.0],
+    }));
     let chain_bones: Vec<_> = c
         .chains
         .iter()
@@ -1637,6 +1675,10 @@ fn assemble<'a>(
         loose: p.loose,
     };
     let parts = c.parts.iter().map(on_bones).collect();
+    let (paths, bones) = (&c.paths, &c.bones);
+    let with = |bone: &str| fades_with(&faded, path(paths, bones, bone));
+    let shadow_fade = with(&c.bones[0].name);
+    let face_fade = c.face.as_ref().map_or(vec![], |f| with(&f.bone));
     let first = |(clip, entries): &(String, Section<Entry>)| {
         let at = entries.first()?.1.at;
         Some((clip.clone(), at.line()?))
@@ -1664,9 +1706,12 @@ fn assemble<'a>(
         bones: c.bones,
         atlas,
         shadow,
+        shadow_fade,
         skins,
         pictures,
+        flat,
         face: c.face.map(|f| Face {
+            fade: face_fade,
             bone: f.bone,
             below,
             eye_travel: f.eye_travel,
@@ -1724,15 +1769,20 @@ fn pictures(
     fine: &Fine,
     atlas: &mut Atlas,
     log: &mut Log,
-) -> Section<Mesh> {
+) -> (Section<Mesh>, Vec<String>) {
     let mut out: Section<Mesh> = vec![];
+    let mut flat = vec![];
     let mut add = |name: String, art: &str, cell: f64, layers: usize| {
         if find(&out, &name).is_some() {
             return;
         }
         let mut mesh = Mesh::default();
-        for layer in fine.thin(drawing.layers(art, log)).iter().take(layers) {
+        let shapes = fine.thin(drawing.layers(art, log));
+        for layer in shapes.iter().take(layers) {
             mesh.add(layer, WHITE, cell, fine.rim, atlas);
+        }
+        if shapes.len().min(layers) == 1 {
+            flat.push(name.clone());
         }
         out.push((name, mesh));
     };
@@ -1750,7 +1800,7 @@ fn pictures(
     for art in c.face_parts.iter().map(|(id, _)| id).chain(frames) {
         add(art.clone(), art, 0.0, usize::MAX);
     }
-    out
+    (out, flat)
 }
 
 pub fn mask_name(eye: &str) -> String {
@@ -1800,6 +1850,7 @@ fn skins(
         .chain(c.sides.parts.iter().map(|(a, _)| &a[..]))
         .chain(c.sides.parts.iter().filter_map(|(_, b)| b.as_deref()))
         .collect();
+    let faded = fading(data, c, &channels_of(c));
     let mut out: Vec<Skin> = vec![];
     let mut below = 0;
     let mut alone = true;
@@ -1825,8 +1876,18 @@ fn skins(
         };
         let cell = if bones.len() > 1 { fine.cell } else { 0.0 };
         let by_itself = switched.contains(&id);
-        if alone || by_itself {
-            out.push(Skin::default());
+        let ridden = c.paths.get(id).cloned().unwrap_or_else(|| {
+            let mut path = path(&c.paths, &c.bones, bones[0]);
+            path.push(id.into());
+            path
+        });
+        let fade = fades_with(&faded, ridden);
+        if alone || by_itself || out.last().is_some_and(|s| s.fade != fade) {
+            let fade = fade.clone();
+            out.push(Skin {
+                fade,
+                ..Skin::default()
+            });
         }
         alone = by_itself;
         let group = out.last_mut().unwrap();
@@ -1972,7 +2033,7 @@ fn legs(data: Section<LegData>, presets: &Section<LegPreset>, scale: f64) -> Vec
 
 // --- channels and clips ------------------------------------------------------
 
-fn channels(c: &Checked) -> Vec<Channel> {
+fn channels_of(c: &Checked) -> Vec<Channel> {
     let mut out = vec![];
     let mut add = |name: String, kind, target: &str, property, size, rest| {
         out.push(Channel {
@@ -2001,6 +2062,66 @@ fn channels(c: &Checked) -> Vec<Channel> {
     for id in parts.chain(face).chain(eyes) {
         add(format!("{id}.show"), Kind::Part, id, "show", 1, [1.0, 0.0]);
     }
+    out
+}
+
+/// What the character lets fade somewhere: bones, parts, face parts and eyes, the outermost first.
+fn fading(data: &Sections, c: &Checked, channels: &[Channel]) -> Vec<String> {
+    let written = |id: &str| {
+        let names = data.iter().flat_map(|(_, entries)| entries);
+        let mut names = names.filter_map(|(n, _)| n.rsplit_once('.'));
+        names.any(|(who, what)| who == id && what == OPACITY)
+    };
+    let mut out: Vec<String> = vec![];
+    for channel in channels.iter().filter(|c| can_fade(c)) {
+        // Of two that change sides each takes over from the other.
+        let other = |a: &String, b: &String| match channel.target {
+            ref id if id == a => written(b),
+            ref id if id == b => written(a),
+            _ => false,
+        };
+        let bones = c.sides.bones.iter().any(|[a, b]| other(a, b));
+        let parts = c.sides.parts.iter();
+        let parts = parts.filter_map(|(a, b)| Some((a, b.as_ref()?)));
+        let twin = bones || parts.into_iter().any(|(a, b)| other(a, b));
+        if (twin || written(&channel.target)) && !out.contains(&channel.target) {
+            out.push(channel.target.clone());
+        }
+    }
+    // What carries others comes before them. Only bones and the parts of a ui character carry anything.
+    out.sort_by_key(|id| path(&c.paths, &c.bones, id).len().wrapping_sub(1));
+    out
+}
+
+fn twins(sides: &Sides, faded: &[String]) -> Vec<[String; 2]> {
+    let parts = sides.parts.iter();
+    let parts = parts.filter_map(|(a, b)| Some([a.clone(), b.clone()?]));
+    let all = sides.bones.iter().cloned().chain(parts);
+    all.filter(|pair| faded.contains(&pair[0])).collect()
+}
+
+/// Which of the names that fade are on this way.
+fn fades_with(faded: &[String], path: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for id in path {
+        if faded.contains(&id) && !out.contains(&id) {
+            out.push(id);
+        }
+    }
+    out
+}
+
+/// What carries a bone, from the root, with its own name at the end.
+fn path(known: &Paths, bones: &[Bone], bone: &str) -> Vec<String> {
+    if let Some(path) = known.get(bone) {
+        return path.clone();
+    }
+    let above = |b: &&Bone| bones.iter().find(|x| Some(&x.name) == b.parent.as_ref());
+    let own = bones.iter().find(|b| b.name == bone);
+    let mut out: Vec<String> = std::iter::successors(own, above)
+        .map(|b| b.name.clone())
+        .collect();
+    out.reverse();
     out
 }
 
@@ -2042,6 +2163,9 @@ fn rest(
             .map(|x| [x, 0.0])
             .or(read::<Point>(entry));
         if set(name, value) {
+            if name.ends_with(".opacity") && value.is_some_and(|v| !(0.0..=1.0).contains(&v[0])) {
+                log.add(entry.at, format!("[rest] {name}: {NOT_SEEN_SO}"));
+            }
             continue;
         }
         let table = entry.table().unwrap_or_default();

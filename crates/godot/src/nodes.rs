@@ -191,6 +191,15 @@ pub struct Nodes {
     clocks: [Told<f64>; 2],
     look: Told<Vector2>,
     features: [Told<f64>; 5],
+    /// How much was seen of what can fade.
+    seen: Vec<f64>,
+}
+
+/// Where a node lies: inside the ones that fade it, if there are any.
+fn place(body: &Gd<CharacterBody2D>, usual: &str) -> String {
+    let places = body.get("places").try_to::<VarDictionary>();
+    let place = places.ok().and_then(|p| p.get(usual));
+    place.map_or(usual.into(), |p| p.to::<NodePath>().to_string())
 }
 
 impl Nodes {
@@ -227,7 +236,8 @@ impl Nodes {
                 format!("Rig/Skin/Face/eye_{name}"),
                 format!("Rig/Skin/Face/brow_{name}"),
             ];
-            let there = places.iter().filter(|p| !mouth && body.has_node(&p[..]));
+            let places = places.iter().map(|p| place(body, p));
+            let there = places.filter(|p| !mouth && body.has_node(&p[..]));
             there.map(|p| body.get_node_as(&p[..])).collect()
         };
         Nodes {
@@ -251,6 +261,7 @@ impl Nodes {
             clocks: ["landed_for", "airborne_for"].map(Told::new),
             look: Told::new("look"),
             features: ["lid", "lid_bend", "brow", "mouth", "pupil"].map(Told::new),
+            seen: vec![],
             body: body.clone(),
         }
     }
@@ -351,6 +362,12 @@ impl Nodes {
         for (told, value) in self.features.iter_mut().zip(pose.face) {
             told.tell(&mut self.body, value);
         }
+        // An eye that is seen in part has to hear of each tick.
+        if self.seen != pose.seen || pose.seen.iter().any(|s| *s < 1.0) {
+            self.seen.clone_from(&pose.seen);
+            let seen: VarArray = pose.seen.iter().map(|s| s.to_variant()).collect();
+            self.body.call("show_fades", &[seen.to_variant()]);
+        }
     }
 }
 
@@ -396,7 +413,7 @@ fn moved_bones(c: &Character) -> Vec<Moves> {
 
 impl Features {
     fn find(body: &Gd<CharacterBody2D>, c: &Character, face: &Face) -> Features {
-        let at = |name: &str| format!("Rig/Skin/Face/{name}");
+        let at = |name: &str| place(body, &format!("Rig/Skin/Face/{name}"));
         let lid = |path: &str| {
             let node = placed(body, path, AT);
             let shader = node.node.get_material().expect("an eyelid has a shader");
@@ -428,7 +445,7 @@ impl Features {
         };
         Features {
             bone: c.bone(&face.bone).expect("looked up by the reader"),
-            node: body.get_node_as("Rig/Skin/Face"),
+            node: body.get_node_as(&place(body, "Rig/Skin/Face")),
             eyes: face.eyes.iter().map(eye).collect(),
             parts: face.parts.iter().map(part).collect(),
             open: mouth(&face.mouth_open),

@@ -4,8 +4,8 @@ extends RefCounted
 
 const RUNTIME := "res://addons/bonekit/runtime/"
 const MAGIC := "BONEKIT"
-## A mascot is written as 2, because it has no numbers for a game, as 3 if it has lasting states, as 4 if it has reactions or marks, as 5 if it follows a point, and as 6 if it has values.
-const VERSIONS := [1, 2, 3, 4, 5, 6]
+## A mascot is written as 2, because it has no numbers for a game, as 3 if it has lasting states, as 4 if it has reactions or marks, as 5 if it follows a point, and as 6 if it has values. Whoever has parts that fade is written as 7.
+const VERSIONS := [1, 2, 3, 4, 5, 6, 7]
 
 var error := ""            ## why read() gave null
 var head := {}             ## the description at the start of the file
@@ -21,6 +21,9 @@ var _joints := {}          ## bone -> place in the drawing, from the point under
 var _edge: ShaderMaterial
 var _atlas: ImageTexture
 var _pictures := {}        ## name -> its mesh in the file
+var _faded: Array[Dictionary] = []     ## what cast.fades gets
+var _places := {}          ## where a node usually lies -> where it lies because it fades
+var _open := {}            ## node that holds others -> the nodes inside it that fade the next one, from the outermost
 
 
 ## The character as a node that belongs to nobody yet, or null.
@@ -33,7 +36,7 @@ func read(path: String) -> CharacterBody2D:
 		error = "is not a Bonekit character file"
 		return null
 	if not int(bytes.decode_u32(8)) in VERSIONS:
-		error = "has format version %d, this importer reads versions 1 to 6" % bytes.decode_u32(8)
+		error = "has format version %d, this importer reads versions 1 to 7" % bytes.decode_u32(8)
 		return null
 	_version = bytes.decode_u32(8)
 	var start := 16 + bytes.decode_u32(12)
@@ -81,6 +84,7 @@ func _assemble() -> void:
 	_rig.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
 	_skeleton = _add(_rig, Skeleton2D.new(), "Skel")
 	_build_bones()
+	_build_fades()
 	_build_skins(_add(_rig, Node2D.new(), "Skin"))
 	for picture: Dictionary in head.pictures:
 		_pictures[picture.name] = picture
@@ -122,6 +126,9 @@ func _motion() -> PackedByteArray:
 	for skin: Dictionary in lean.skins:
 		skin.weights = []
 	var block := PackedByteArray()
+	if lean.has("fades"):
+		block = _bytes(lean.fades)
+		lean.fades = [0, block.size()]
 	for clip: Dictionary in lean.clips + lean.get("states", []):
 		for track: Dictionary in clip.tracks:
 			for part in ["times", "values", "easing"]:
@@ -226,10 +233,11 @@ func _build_skins(holder: Node2D) -> void:
 	var below: int = head.face.below if head.has("face") else -1
 	for data: Dictionary in head.skins:
 		if skins.size() == below:
-			_add(holder, Node2D.new(), "Face")
+			_add_face(holder)
 		var poly := _polygon(data)
 		var id := node_name(data)
-		_add(holder, poly, id)
+		_add(_within(holder, _fades_of(1 + skins.size()), _is_flat(1 + skins.size())), poly, id)
+		_note(poly, "Rig/Skin/" + id)
 		skins[id] = poly
 		poly.skeleton = poly.get_path_to(_skeleton)
 		for w: Dictionary in data.weights:
@@ -239,7 +247,17 @@ func _build_skins(holder: Node2D) -> void:
 			all.resize(poly.polygon.size())
 			poly.add_bone(_skeleton.get_path_to(bones[w.bone]), all)
 	if skins.size() == below:
-		_add(holder, Node2D.new(), "Face")
+		_add_face(holder)
+
+
+## It fades with what all of the face does. An eye or a part of it can do so by itself as well.
+func _add_face(holder: Node2D) -> void:
+	var all: Array = range(_faded.size())
+	var first: int = 1 + head.skins.size() + head.pictures.size()
+	for i in head.face.eyes.size() + head.face.parts.size():
+		var with := _fades_of(first + i)
+		all = all.filter(func(f): return f in with)
+	_note(_add(_within(holder, all, false), Node2D.new(), "Face"), "Rig/Skin/Face")
 
 
 func _build_legs(holder: Node2D) -> void:
@@ -346,7 +364,8 @@ func _pinned(parent: Node, picture: String, pivot: Vector2, base: Vector2, node_
 
 func _build_face() -> void:
 	var data: Dictionary = head.face
-	var f: Node2D = _rig.get_node("Skin/Face")
+	var f: Node2D = _node("Rig/Skin/Face")
+	var thing: int = 1 + head.skins.size() + head.pictures.size()
 	var head_at: Vector2 = _joints[data.bone]
 	f.position = head_at
 	var depth := {}
@@ -355,7 +374,11 @@ func _build_face() -> void:
 		var at := _vector(e.at)
 		var lid_at := _vector(e.lid_at)
 		var pivot := _vector(e.iris_pivot)
-		var eye := _pinned(f, e.mask, at, head_at, "eye_" + e.name)
+		var with := _fades_of(thing).filter(func(i): return not _holds(f, i))
+		thing += 1
+		var inside := _within(f, with, false)
+		var eye := _pinned(inside, e.mask, at, head_at, "eye_" + e.name)
+		_note(eye, "Rig/Skin/Face/eye_" + e.name)
 		eye.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 		eye.material = ShaderMaterial.new()
 		eye.material.shader = load(RUNTIME + "eye_mask.gdshader")
@@ -374,19 +397,29 @@ func _build_face() -> void:
 			lid.material.resource_local_to_scene = true    # each copy of the character blinks on its own
 			lid.material.set_shader_parameter("half_width", 48.0 * e.width)
 			lids.append(lid)
-		var brow := _pinned(f, e.brow, _vector(e.brow_at), head_at, "brow_" + e.name)
+		var brow := _pinned(inside, e.brow, _vector(e.brow_at), head_at, "brow_" + e.name)
+		_note(brow, "Rig/Skin/Face/brow_" + e.name)
 		depth[cast.get_path_to(eye)] = _vector(e.depth)
 		depth[cast.get_path_to(brow)] = _vector(e.brow_depth)
 		eyes.append({eye = cast.get_path_to(eye), iris = cast.get_path_to(iris), iris_rest = iris.position, pupil = cast.get_path_to(pupil),
 			lid = cast.get_path_to(lids[1]), lid_low = cast.get_path_to(lids[0]), lid_rest = lids[1].position, drop = e.drop,
 			brow = cast.get_path_to(brow), turn = e.turn, tilt = e.tilt})
+		if _fades_of(thing - 1):
+			var veil := _outline(_pictures[e.mask], at)
+			veil.fades = _fades_of(thing - 1)
+			veil.items = [NodePath("white"), NodePath("iris"), NodePath("iris/pupil"), NodePath("iris/glint"), NodePath("lid_low"), NodePath("lid")]
+			eyes[-1].veil = veil
 	for p: Dictionary in data.parts:
-		depth[cast.get_path_to(_pinned(f, p.name, _vector(p.at), head_at, p.name))] = _vector(p.depth)
+		var with := _fades_of(thing).filter(func(i): return not _holds(f, i))
+		thing += 1
+		var part := _pinned(_within(f, with, _is_flat(1 + head.skins.size() + _pictures.keys().find(p.name))), p.name, _vector(p.at), head_at, p.name)
+		_note(part, "Rig/Skin/Face/" + p.name)
+		depth[cast.get_path_to(part)] = _vector(p.depth)
 	var face := {node = cast.get_path_to(f), bone = cast.get_path_to(bones[data.bone]), depth = depth, eyes = eyes,
 		eye_travel = _vector(data.eye_travel)}
 	for id in ["mouth_open", "mouth_closed"]:
 		if data.has(id):
-			face[id] = cast.get_path_to(f.get_node(data[id]))
+			face[id] = cast.get_path_to(_node("Rig/Skin/Face/" + data[id]))
 	cast.face = face
 
 
@@ -402,6 +435,122 @@ func _build_effects(holder: Node2D) -> void:
 	cast.effects = out
 
 
+# --- fading ------------------------------------------------------------------
+
+## One entry for each thing that fades, the outermost first. Its number is the alpha of a node of its own, for the clips.
+func _build_fades() -> void:
+	var all: Array = head.channels.filter(func(c): return c.kind == "fade")
+	if all.is_empty():
+		return
+	var holder := _add(_rig, Node2D.new(), "Fades")
+	for c: Dictionary in all:
+		var number: Node2D = _add(holder, Node2D.new(), c.target)
+		number.modulate.a = c.rest
+		_faded.append({number = cast.get_path_to(number), rest = c.rest, layers = [], shadow = false, twin = -1})
+	for i in _fades_of(0):
+		_faded[i].shadow = true
+	var face: int = head.face.eyes.size() + head.face.parts.size() if head.has("face") else 0
+	for i in all.size():
+		for other in _fades_of(1 + head.skins.size() + head.pictures.size() + face + i):
+			_faded[i].twin = other
+
+
+## The row of a thing in the table of the file: by the number of what it fades with, from the outermost.
+func _fades_of(thing: int) -> Array:
+	if _faded.is_empty():
+		return []
+	var row := _fade_row(thing)
+	return range(_faded.size()).filter(func(i): return row[i])
+
+
+## A single shape, which shows nothing of itself through itself.
+func _is_flat(thing: int) -> bool:
+	return not _faded.is_empty() and _fade_row(thing)[-1] > 0
+
+
+func _fade_row(thing: int) -> PackedByteArray:
+	var wide := _faded.size() + 1
+	return _bytes([head.fades[0] + thing * wide, wide])
+
+
+## Where a node that fades with these goes: into the nodes that hold what comes right before it as far as that fades with
+## the same, and into new ones from there on.
+func _within(holder: Node2D, with: Array, flat: bool) -> Node2D:
+	var open: Array = _open.get(holder, [])
+	var same := 0
+	while same < mini(open.size(), with.size()) and open[same][0] == with[same]:
+		same += 1
+	open = open.slice(0, same)
+	for entry: Array in open:
+		entry[2].flat = false     # there are several now
+	for i: int in with.slice(same):
+		var layer: Node2D = _add(open[-1][1] if open else holder, Node2D.new(), "Fade")
+		layer.name = "Fade%d_%d" % [i, _faded[i].layers.size()]
+		layer.visible = _faded[i].rest > 0.0
+		layer.modulate.a = _faded[i].rest
+		var about := {node = cast.get_path_to(layer), flat = flat}
+		_faded[i].layers.append(about)
+		open.append([i, layer, about])
+	_open[holder] = open
+	return open[-1][1] if open else holder
+
+
+## Whether a node lies inside one that fades the thing with this number.
+func _holds(node: Node, fade: int) -> bool:
+	var path := String(cast.get_path_to(node))
+	return _faded[fade].layers.any(func(l): return path.begins_with(String(l.node) + "/"))
+
+
+## Whoever looks for a node where it lies in a character without fades finds it by this.
+func _note(node: Node, usual: String) -> void:
+	var path := cast.get_path_to(node)
+	if String(path) != usual:
+		_places[usual] = path
+
+
+func _node(usual: String) -> Node:
+	return cast.get_node_or_null(_places.get(usual, NodePath(usual)))
+
+
+## How far each place lies outside a shape, below 0 inside of it, as a small texture around it. `pivot` is its 0 0.
+func _outline(mesh: Dictionary, pivot: Vector2) -> Dictionary:
+	var points := Transform2D(0.0, -pivot) * _vectors(mesh.positions)
+	var solid := _bytes(mesh.solid)
+	var corners := _block.slice(int(mesh.triangles[0]), int(mesh.triangles[0] + mesh.triangles[1] * 4)).to_int32_array()
+	var sides := {}     # of the triangles without the soft rim, by their places. Those of the outline come once
+	var box := Rect2()
+	for i in range(0, corners.size(), 3):
+		var t := [corners[i], corners[i + 1], corners[i + 2]]
+		if t.any(func(p): return solid[p] == 0):
+			continue
+		for k in 3:
+			var a := points[t[k]]
+			var b := points[t[(k + 1) % 3]]
+			box = box.expand(a) if box.size else Rect2(a, Vector2.ZERO).expand(b)
+			if sides.has([b, a]):
+				sides.erase([b, a])
+			elif sides.has([a, b]):
+				sides.erase([a, b])
+			else:
+				sides[[a, b]] = true
+	box = box.grow(0.05 * maxf(box.size.x, box.size.y))
+	const WIDE := 64
+	var image := Image.create_empty(WIDE, WIDE, false, Image.FORMAT_RH)
+	for y in WIDE:
+		for x in WIDE:
+			var p := box.position + box.size * Vector2(x + 0.5, y + 0.5) / WIDE
+			var near := INF
+			var inside := false
+			for side: Array in sides:
+				var a: Vector2 = side[0]
+				var b: Vector2 = side[1]
+				near = minf(near, p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p, a, b)))
+				if (a.y > p.y) != (b.y > p.y) and p.x < a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y):
+					inside = not inside
+			image.set_pixel(x, y, Color(-sqrt(near) if inside else sqrt(near), 0.0, 0.0))
+	return {outline = ImageTexture.create_from_image(image), box = Vector4(box.position.x, box.position.y, box.size.x, box.size.y)}
+
+
 # --- animation ---------------------------------------------------------------
 
 ## Whole dictionaries are handed over at the end: in the editor the character script does not run, and forgets what is
@@ -412,8 +561,11 @@ func _build_animation() -> void:
 	for c: Dictionary in head.channels:
 		if c.kind == "part":
 			shows[c.target] = {nodes = _switch(c.target, c.rest > 0.5), rest = c.rest}
-		var node: Node = {part = cast, bone = bones.get(c.target), leg = _rig.get_node_or_null("Feet/" + c.target), face = cast}[c.kind]
+		var node: Node = {part = cast, bone = bones.get(c.target), leg = _rig.get_node_or_null("Feet/" + c.target), face = cast,
+			fade = _rig.get_node_or_null("Fades/" + c.target)}[c.kind]
 		c.node = cast.get_path_to(node)
+		if c.kind == "fade":
+			c.property = "modulate:a"
 		if c.kind == "face":
 			c.property = c.target
 		c.origin = node.position if c.property == "position" else null
@@ -452,6 +604,8 @@ func _build_animation() -> void:
 	cast.reactions = reactions
 	cast.seen_again = head.get("seen_again", false)
 	cast.shows = shows
+	cast.fades = _faded
+	cast.places = _places
 	if head.has("facing_left"):
 		var pairs := []
 		for pair: Array in head.facing_left.bones:
@@ -499,9 +653,10 @@ func _switch(part: String, shown: bool) -> Array:
 	var nodes := []
 	for path in ["Rig/Skin/" + part, "Rig/Skin/" + part + "_line", "Rig/Skin/" + part + "_contour", "Rig/Skin/Face/" + part,
 			"Rig/Skin/Face/eye_" + part, "Rig/Skin/Face/brow_" + part]:
-		if cast.has_node(path):
-			nodes.append(NodePath(path))
-			cast.get_node(path).visible = shown
+		var node: Node2D = _node(path)
+		if node:
+			nodes.append(cast.get_path_to(node))
+			node.visible = shown
 	return nodes
 
 

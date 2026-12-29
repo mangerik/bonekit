@@ -44,6 +44,8 @@ pub enum Slot {
     /// look, lid, lid_bend, brow, mouth, pupil
     Face(usize),
     Part(usize),
+    /// How much is seen of a bone or a part and of everything that rides on it.
+    Fade(usize),
 }
 
 pub struct Channel {
@@ -125,6 +127,8 @@ pub struct Character {
     pub bounds: [[f32; 2]; 2],
     /// Parts that can be shown and hidden.
     pub parts: Vec<String>,
+    /// How many bones and parts can fade.
+    pub(crate) fades: usize,
     /// Bones that exchange what they do while it faces left.
     pub(crate) pairs: Vec<[usize; 2]>,
     /// A part, and the one drawn in its place while it faces left.
@@ -151,6 +155,8 @@ pub struct Pose {
     /// lid, lid_bend, brow, mouth, pupil
     pub face: [f64; 5],
     pub shown: Vec<bool>,
+    /// How much is seen of what each `Slot::Fade` stands for, from 0 to 1.
+    pub seen: Vec<f64>,
 }
 
 impl Pose {
@@ -173,6 +179,12 @@ impl Pose {
             look: self.look.lerp(next.look, t),
             face: std::array::from_fn(|i| mix(self.face[i], next.face[i])),
             shown: self.shown.clone(),
+            seen: self
+                .seen
+                .iter()
+                .zip(&next.seen)
+                .map(|(a, b)| mix(*a, *b))
+                .collect(),
         }
     }
 }
@@ -205,7 +217,7 @@ impl Character {
             joints.push(vec(b.position) + from);
             parents.push(parent);
         }
-        let (mut parts, mut channels) = (vec![], vec![]);
+        let (mut parts, mut fades, mut channels) = (vec![], 0, vec![]);
         for c in &head.channels {
             let property = match &c.property[..] {
                 "rotation" => Property::Angle,
@@ -220,6 +232,10 @@ impl Character {
                     Slot::Foot(place(leg)?, property)
                 }
                 "face" => Slot::Face(place(FACE.iter().position(|f| *f == c.target))?),
+                "fade" => {
+                    fades += 1;
+                    Slot::Fade(fades - 1)
+                }
                 _ => {
                     parts.push(c.target.clone());
                     Slot::Part(parts.len() - 1)
@@ -373,6 +389,12 @@ impl Character {
                 twins.push((a, b.as_deref().and_then(part)));
             }
         }
+        let face = head.face.as_ref();
+        let face = face.map_or(0, |f| f.eyes.len() + f.parts.len());
+        let rows = 1 + skins.len() + pictures.len() + face + fades;
+        if fades > 0 && file.bytes(head.fades)?.len() != rows * (fades + 1) {
+            return Err("is damaged".into());
+        }
         let atlas = &head.atlas;
         let colors = file.bytes(atlas.pixels)?.to_vec();
         if colors.len() as u64 != 4 * u64::from(atlas.width) * u64::from(atlas.height) {
@@ -395,6 +417,7 @@ impl Character {
             skins,
             pictures,
             parts,
+            fades,
             pairs,
             twins,
             calm: OnceLock::new(),
@@ -442,6 +465,7 @@ impl Character {
             look: Vec2::ZERO,
             face: [0.0; 5],
             shown: vec![true; self.parts.len()],
+            seen: vec![1.0; self.fades],
         };
         for c in &self.channels {
             self.set(&mut pose, c.slot, c.rest, 1.0);
@@ -460,6 +484,7 @@ impl Character {
                 scale: Vec2::new(1.0, 1.0),
             };
         }
+        pose.seen.fill(1.0);
         for part in self.skins.iter().filter_map(|s| s.switch) {
             pose.shown[part] = !self.twins.iter().any(|t| t.1 == Some(part));
         }
@@ -514,6 +539,7 @@ impl Character {
             }
             Slot::Face(i) => mix(&mut pose.face[i - 1], v[0]),
             Slot::Part(i) => pose.shown[i] = v[0] > 0.5,
+            Slot::Fade(i) => mix(&mut pose.seen[i], v[0]),
         }
     }
 
@@ -726,6 +752,15 @@ impl Character {
             };
             pose.bones[*a] = moved(other, *b, *a);
             pose.bones[*b] = moved(one, *a, *b);
+        }
+        // The last rows of the table say who exchanges with whom.
+        let wide = self.fades + 1;
+        let table = self.file.bytes(self.file.head.fades).unwrap_or(&[]);
+        let rows = &table[table.len() - self.fades * wide..];
+        for a in 0..self.fades {
+            if let Some(b) = (a..self.fades).find(|b| rows[a * wide + b] > 0) {
+                pose.seen.swap(a, b);
+            }
         }
     }
 }

@@ -35,7 +35,7 @@ Finished ones: `bonekit guide take`. Your own: `bonekit new light --switch` or `
 3. **Block it in and save**: only silhouettes (`_s`) and joints. `bonekit look hero --joints -o hero.png`.
 4. **Finish the drawing**, two or three parts at a time.
 5. **The face**: eyes that blink and glance, brows, a mouth that opens. One whole character: `bonekit guide example`.
-6. **What swings**: tail, ears, hair, cloth, as `[chains]`. Draw each straight, along its bones.
+6. **What swings**: tail, ears, hair, cloth, as `[chains]`. Draw each straight.
 7. **The movements.** All exist. `bonekit look hero --clip walk,run,crouch,land -o moves.png`. Change what does not fit, and make `[idle]` and `[walk]` its own. Read `bonekit guide movement`, also after a film.
 8. **The attack, and a clip of its own**: wind up, strike, hold, return. `bonekit look hero --clip attack --moments 12 -o attack.png`.
 9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add where the eye goes first. Then the sheet and the face: `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. In a game: `bonekit guide game`. In a page: `bonekit guide button`, player: `bonekit-web-player.zip`.
@@ -48,7 +48,7 @@ Read again before writing, change single lines: a person may have it open.
 - Never begin another character where `drawing.svg` is: work on that one.
 - Make nothing else than asked. If you refuse, say so in one sentence.
 - Never leave a large part of a game character as one flat shape.
-- Never correct by guessing twice. `--joints` gives every joint in units of the drawing.
+- Never correct by guessing twice. `--joints` gives every joint.
 
 ## The drawing of a character: flat cartoon, rich in detail
 
@@ -75,7 +75,7 @@ Read again before writing, change single lines: a person may have it open.
   1. the silhouette with a soft gradient, light above;
   2. a large, hard-edged shadow, towards violet or red, not grey;
   3. a light shape, warmer;
-  4. a thin, broken shine on the upper edge;
+  4. a thin, broken shine above;
   5. the material, here a woven border. Cloth gets a border and motif, fur tufts where colours meet, metal a sharp shine. Richest near the face.
 - **Colours**: two warm, one cool, one light, one dark, their tones.
 - **The face**: a dark upper line on the eye, a gradient iris, a pupil, two lights, a lid in the skin's colour, a shaped brow.
@@ -86,6 +86,7 @@ Read again before writing, change single lines: a person may have it open.
 - A strike moves the hips 40-90 and bends the body 15-30 degrees.
 - Strike in 0.06 s, then hold nearly still for 0.12 s.
 - Squash before, stretch during, squash after: `"root.scale"`. A dotted name needs quotes.
+- Slow fading: `"root.opacity"` 1 to 0; in `[state.name]` it stays gone.
 - The face acts too: brows down to strike, eyes shut when hurt.
 
 ## What to look for

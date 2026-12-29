@@ -1,9 +1,10 @@
 //! Paints a character into a picture, with the soft edges of vector.gdshader and eye_mask.gdshader in the Godot addon.
 
+use std::borrow::Cow;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
 
-use bonekit_play::{Character, Frame, Layer, Vertex};
+use bonekit_play::{Batch, Character, Frame, Layer, Vertex};
 use eframe::egui::TextureId;
 use eframe::egui_wgpu::RenderState;
 use eframe::wgpu::{self, util::DeviceExt};
@@ -14,7 +15,7 @@ use crate::quick::{self, Quick};
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 const SHADER: &str = "
-struct View { scale: vec2f, shift: vec2f, wipe: vec4f }
+struct View { scale: vec2f, shift: vec2f, wipe: vec4f, seen: vec4f }
 @group(0) @binding(0) var<uniform> view: View;
 @group(1) @binding(0) var picture: texture_2d<f32>;
 @group(1) @binding(1) var smoothly: sampler;
@@ -32,11 +33,11 @@ fn edge(solid: f32) -> f32 {
     return clamp(1.0 - (1.0 - solid) / per_pixel, 0.0, 1.0);
 }
 
-// Inside or outside of a circle, while a part is drawn. Without a circle all of it.
+// As much as fades is seen, and inside or outside of a circle, while a part is drawn. Without a circle all of it.
 fn wiped(at: vec2f) -> f32 {
     let w = view.wipe;
-    if (w.w == 0.0) { return 1.0; }
-    return clamp((w.z - length(at - w.xy)) / w.w + 0.5, 0.0, 1.0);
+    if (w.w == 0.0) { return view.seen.x; }
+    return clamp((w.z - length(at - w.xy)) / w.w + 0.5, 0.0, 1.0) * view.seen.x;
 }
 
 override by_hand: bool = false;
@@ -60,7 +61,7 @@ fn colour(uv: vec2f) -> vec4f {
     return vec4f(c.rgb, 1.0) * c.a * cover;
 }
 
-// The eye was painted by itself, at the same place of the screen.
+// An eye, or what fades as one picture, was painted by itself, at the same place of the screen.
 @fragment fn mask(p: Point) -> @location(0) vec4f {
     return textureLoad(picture, vec2i(p.at.xy), 0) * edge(p.solid) * wiped(p.at.xy);
 }
@@ -112,6 +113,8 @@ pub struct Canvas {
     view: wgpu::TextureView,
     /// Eyes are painted here before they go through their mask.
     eyes: Vec<(wgpu::TextureView, wgpu::BindGroup)>,
+    /// And here what fades as one picture. There is none before something does.
+    whole: Option<(wgpu::TextureView, wgpu::BindGroup)>,
     pub id: TextureId,
     state: RenderState,
 }
@@ -398,6 +401,7 @@ impl Painter {
             texture,
             view,
             eyes: vec![],
+            whole: None,
             state: self.state.clone(),
         }
     }
@@ -429,11 +433,18 @@ impl Painter {
             Layer::Mask(n) => Some(n + 1),
             _ => None,
         });
+        let beside = |size| {
+            let one = self.texture(size, wgpu::TextureUsages::RENDER_ATTACHMENT);
+            let one = one.create_view(&Default::default());
+            (one.clone(), self.bind(&one))
+        };
         while onto.eyes.len() < eyes.clone().max().unwrap_or(0) {
-            let usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
-            let eye = self.texture(onto.size(), usage);
-            let eye = eye.create_view(&Default::default());
-            onto.eyes.push((eye.clone(), self.bind(&eye)));
+            onto.eyes.push(beside(onto.size()));
+        }
+        // What has the same group is painted in one go.
+        let runs: Vec<&[Batch]> = frame.batches.chunk_by(|a, b| a.group == b.group).collect();
+        if onto.whole.is_none() && runs.iter().any(|r| r[0].group.is_some()) {
+            onto.whole = Some(beside(onto.size()));
         }
         let device = &self.state.device;
         let buffer = |contents: &[u8], usage| {
@@ -444,38 +455,66 @@ impl Painter {
             })
         };
         let ([sx, sy], [x, y]) = (view.scale, view.shift);
-        let numbers = [
-            sx * 2.0 / w,
-            -sy * 2.0 / h,
-            x * 2.0 / w - 1.0,
-            1.0 - y * 2.0 / h,
-            wipe.map_or(0.0, |w| w.middle.x),
-            wipe.map_or(0.0, |w| w.middle.y),
-            wipe.map_or(0.0, |w| w.radius),
-            wipe.map_or(0.0, |w| w.soft),
-        ];
-        let numbers = buffer(bytemuck::cast_slice(&numbers), wgpu::BufferUsages::UNIFORM);
-        let place = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: None,
-            layout: &self.view,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: numbers.as_entire_binding(),
-            }],
-        });
+        let numbers = |wipe: Option<Wipe>, seen: f32| {
+            let numbers = [
+                sx * 2.0 / w,
+                -sy * 2.0 / h,
+                x * 2.0 / w - 1.0,
+                1.0 - y * 2.0 / h,
+                wipe.map_or(0.0, |w| w.middle.x),
+                wipe.map_or(0.0, |w| w.middle.y),
+                wipe.map_or(0.0, |w| w.radius),
+                wipe.map_or(0.0, |w| w.soft),
+                seen,
+                0.0,
+                0.0,
+                0.0,
+            ];
+            let numbers = buffer(bytemuck::cast_slice(&numbers), wgpu::BufferUsages::UNIFORM);
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: None,
+                layout: &self.view,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: numbers.as_entire_binding(),
+                }],
+            })
+        };
+        let place = numbers(wipe, 1.0);
+        // The shadow of a character that fades, and shapes that do it alone, each with a number of its own.
+        let faint = |b: &Batch| (b.alpha < 1.0).then(|| numbers(wipe, b.alpha));
+        let faint: Vec<_> = frame.batches.iter().map(faint).collect();
         let flat = |v: &Vertex| [v.at[0], v.at[1], v.uv[0], v.uv[1], v.solid];
-        let points: Vec<[f32; 5]> = frame.vertices.iter().map(flat).collect();
+        let mut points: Vec<[f32; 5]> = frame.vertices.iter().map(flat).collect();
+        let mut corners = Cow::Borrowed(&frame.indices);
+        // A picture that is laid down as a whole needs a box, the one around its points.
+        let mut lay = |run: &&[Batch]| {
+            let group = run[0].group?;
+            let first = run[0].first as usize;
+            let count: u32 = run.iter().map(|b| b.count).sum();
+            let own = &frame.indices[first..first + count as usize];
+            let (mut low, mut high) = ([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
+            for i in own {
+                let at = frame.vertices[*i as usize].at;
+                low = [0, 1].map(|n| at[n].min(low[n]));
+                high = [0, 1].map(|n| at[n].max(high[n]));
+            }
+            let base = points.len() as u32;
+            let square = [low, [high[0], low[1]], [low[0], high[1]], high];
+            points.extend(square.map(|[x, y]| [x, y, 0.0, 0.0, 1.0]));
+            let corners = corners.to_mut();
+            corners.extend([0, 1, 2, 2, 1, 3].map(|n| base + n));
+            let last = corners.len() as u32;
+            Some((last - 6..last, numbers(None, group.alpha)))
+        };
+        let laid: Vec<_> = runs.iter().map(&mut lay).collect();
         // On an empty canvas there are none, and a buffer cannot be empty.
         let points: &[[f32; 5]] = if points.is_empty() {
             &[[0.0; 5]]
         } else {
             &points
         };
-        let corners: &[u32] = if frame.indices.is_empty() {
-            &[0]
-        } else {
-            &frame.indices
-        };
+        let corners: &[u32] = if corners.is_empty() { &[0] } else { &corners };
         let large = |bytes: &[u8], usage| match &self.quick {
             Some(_) => quick::send(&self.state, bytes, usage),
             None => buffer(bytes, usage),
@@ -501,19 +540,29 @@ impl Painter {
             pass.set_index_buffer(corners.slice(..), wgpu::IndexFormat::Uint32);
             paint(&mut pass);
         };
+        let draw = |pass: &mut wgpu::RenderPass, b: &Batch, faint: &Option<wgpu::BindGroup>| {
+            if let Some(faint) = faint {
+                pass.set_bind_group(0, faint, &[]);
+            }
+            pass.draw_indexed(b.first..b.first + b.count, 0, 0..1);
+            if faint.is_some() {
+                pass.set_bind_group(0, &place, &[]);
+            }
+        };
         let empty = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
         for (n, (eye, _)) in onto.eyes.iter().enumerate() {
             pass(eye, empty, &|pass| {
                 pass.set_pipeline(&self.fill);
                 pass.set_bind_group(1, &atlas.0, &[]);
-                for b in frame.batches.iter().filter(|b| b.layer == Layer::Inside(n)) {
-                    pass.draw_indexed(b.first..b.first + b.count, 0, 0..1);
+                for (b, faint) in frame.batches.iter().zip(&faint) {
+                    if b.layer == Layer::Inside(n) {
+                        draw(pass, b, faint);
+                    }
                 }
             });
         }
-        let load = clear.map_or(wgpu::LoadOp::Load, wgpu::LoadOp::Clear);
-        pass(&onto.view, load, &|pass| {
-            for b in &frame.batches {
+        let paint = |pass: &mut wgpu::RenderPass, run: &[Batch], faint: &[Option<_>]| {
+            for (b, faint) in run.iter().zip(faint) {
                 match b.layer {
                     Layer::Inside(_) => continue,
                     Layer::Body => {
@@ -525,9 +574,31 @@ impl Painter {
                         pass.set_bind_group(1, &onto.eyes[n].1, &[]);
                     }
                 }
-                pass.draw_indexed(b.first..b.first + b.count, 0, 0..1);
+                draw(pass, b, faint);
             }
-        });
+        };
+        let mut load = clear.map_or(wgpu::LoadOp::Load, wgpu::LoadOp::Clear);
+        if runs.is_empty() {
+            pass(&onto.view, load, &|_| ());
+        }
+        let mut first = 0;
+        for (run, laid) in runs.iter().zip(&laid) {
+            let faint = &faint[first..first + run.len()];
+            first += run.len();
+            match (laid, &onto.whole) {
+                (Some((square, seen)), Some((whole, picture))) => {
+                    pass(whole, empty, &|pass| paint(pass, run, faint));
+                    pass(&onto.view, load, &|pass| {
+                        pass.set_pipeline(&self.mask);
+                        pass.set_bind_group(0, seen, &[]);
+                        pass.set_bind_group(1, picture, &[]);
+                        pass.draw_indexed(square.clone(), 0, 0..1);
+                    });
+                }
+                _ => pass(&onto.view, load, &|pass| paint(pass, run, faint)),
+            }
+            load = wgpu::LoadOp::Load;
+        }
         self.state.queue.submit([encoder.finish()]);
     }
 

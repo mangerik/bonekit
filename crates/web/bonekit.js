@@ -227,9 +227,14 @@ class Painter {
 		gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
 	}
 
-	one(image, matrix, seen = 1) {
+	one(image, matrix) {
 		const gl = this.gl;
 		gl.bindTexture(gl.TEXTURE_2D, this.image(image));
+		this.square4(matrix, 1);
+	}
+
+	square4(matrix, seen) {
+		const gl = this.gl;
 		gl.uniform1f(this.used.seen, seen);
 		gl.uniformMatrix3x2fv(this.used.by, false, matrix);
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -256,7 +261,7 @@ class Painter {
 		gl.disable(gl.SCISSOR_TEST);
 		for (const m of masks) if (!m.gone) m.away = m.away.map((n, i) => n - at[i]);
 		this.backdrop(back, view, x);
-		for (const who of cast) this.character(who, view, masks);
+		for (const who of cast) this.character(who, view, masks, [...at, width, height]);
 		this.backdrop(front, view, x);
 	}
 
@@ -321,12 +326,22 @@ class Painter {
 		gl.bindTexture(gl.TEXTURE_2D, who.ready.colors);
 	}
 
-	character(who, view, masks) {
+	character(who, view, masks, place) {
 		const gl = this.gl;
 		this.wear(who, view);
-		for (let i = 0, at = HEAD; i < who.pieces; i++, at += PIECE) {
+		for (let i = 0, at = HEAD, end, back; ; i++, at += PIECE) {
+			if (i === end) {
+				back();
+				this.wear(who, view);
+			}
+			if (i === who.pieces) break;
 			const layer = who.drawn[at + 1];
 			if (layer === 0) this.shape(who, at);
+			if (layer === -1) {
+				[end, back] = [i + 1 + who.drawn[at], this.whole(who.drawn, at, view, place)];
+				// The first time its canvas was made just now, with another texture in hand.
+				gl.bindTexture(gl.TEXTURE_2D, who.ready.colors);
+			}
 			if (layer === 0 || layer % 2) continue;
 			const mask = masks.find((m) => m.who === who && m.at === at);
 			if (mask.gone) continue;
@@ -347,11 +362,37 @@ class Painter {
 		}
 	}
 
-	flat(view) {
+	// What fades as one picture is painted on a canvas of its own from here on, at the same place as on the real one and
+	// only inside its box. Gives what lays it down.
+	whole(d, at, view, [left, bottom, width, height]) {
 		const gl = this.gl;
-		this.use(this.picture, view);
-		gl.uniform1f(this.picture.ready, 1);
-		gl.uniform2f(this.picture.arc, 0, 0);
+		const { target, colors } = this.page('whole');
+		gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+		const span = (from, by, scale, shift, start, most) => {
+			const ends = [from, from + by].map((n) => ((n * scale + shift + 1) * most) / 2);
+			const low = Math.max(0, Math.floor(Math.min(...ends)));
+			return [start + low, Math.max(0, Math.min(most, Math.ceil(Math.max(...ends))) - low)];
+		};
+		const [x, w] = span(d[at + 7], d[at + 3], view[0], view[2], left, width);
+		const [y, h] = span(d[at + 8], d[at + 6], view[1], view[3], bottom, height);
+		gl.enable(gl.SCISSOR_TEST);
+		gl.scissor(x, y, w, h);
+		gl.clear(gl.COLOR_BUFFER_BIT);
+		return () => {
+			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+			gl.disable(gl.SCISSOR_TEST);
+			this.flat(view, this.mask);
+			gl.bindTexture(gl.TEXTURE_2D, colors);
+			gl.uniform2i(this.mask.away, 0, 0);
+			this.square4(d.subarray(at + 3, at + 9), d[at + 2]);
+		};
+	}
+
+	flat(view, which = this.picture) {
+		const gl = this.gl;
+		this.use(which, view);
+		gl.uniform1f(which.ready, 1);
+		gl.uniform2f(which.arc, 0, 0);
 		gl.bindVertexArray(this.square);
 		gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.still);
 	}

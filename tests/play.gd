@@ -70,7 +70,7 @@ func _run(out: PackedStringArray, who: VectorCharacter, base: String, once: Stri
 		for track in clip.get_track_count():
 			var path := clip.track_get_path(track)
 			var names := String(path.get_concatenated_names())
-			who.get_node(names if names else ".").set(path.get_concatenated_subnames(), clip.value_track_interpolate(track, fposmod(n * TICK, clip.length)))
+			who.get_node(names if names else ".").set_indexed(NodePath(path.get_concatenated_subnames()), clip.value_track_interpolate(track, fposmod(n * TICK, clip.length)))
 		who._after_animation()
 		if n % 15 == 0:
 			out.append("[run %s %s %d %d]" % [base, once, facing, n])

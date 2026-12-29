@@ -393,6 +393,7 @@ impl Picture {
                 _ => frame.batches.push(Batch {
                     layer: step.layer,
                     alpha: 1.0,
+                    group: None,
                     first,
                     count,
                 }),

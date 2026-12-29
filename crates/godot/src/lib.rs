@@ -340,7 +340,8 @@ impl BonekitCore {
         let pose = self.actor.pose();
         let parts = self.c.parts.iter().zip(&pose.shown);
         let hidden: VarArray = parts.filter(|p| !p.1).map(|p| p.0.to_variant()).collect();
-        vdict! { "hidden" => &hidden, "steps" => self.actor.steps(), "hits" => self.actor.hit_area().is_some() }
+        let seen: VarArray = pose.seen.iter().map(|s| s.to_variant()).collect();
+        vdict! { "hidden" => &hidden, "seen" => &seen, "steps" => self.actor.steps(), "hits" => self.actor.hit_area().is_some() }
     }
 }
 

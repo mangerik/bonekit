@@ -416,12 +416,15 @@ Saluran di `lower` mengikuti lebih lemah: sebesar bagian tanah kali satu dikuran
 
 **Bagian tubuh.** Sebuah bagian tampil menurut nilai `rest`-nya, [nilai](#nilai), dan [keadaan yang bertahan](#keadaan-yang-bertahan), kecuali klip sekali jalan punya track untuknya: di atas 0,5 ia tampil. Klip sekali jalan yang sudah diakhiri masih berlaku untuk bagian tubuh selama bobotnya di atas 0,5.
 
+**Yang memudar.** Seberapa banyak yang terlihat dari sebuah tulang, bagian tubuh, bagian wajah, atau mata adalah angka seperti yang lain, dari 0 sampai 1. Klip mencampurnya, [nilai](#nilai), [keadaan yang bertahan](#keadaan-yang-bertahan), dan klip sekali jalan menimpanya menurut bobotnya, dan [gerak minimal](#gerak-minimal) memperlakukannya sama. Ia tidak ada di `lower`, dan tidak digerakkan oleh yang mengikuti sebuah titik. [Rupanya](#yang-terlihat-sebagian) ada di bawah.
+
 ### Menghadap kiri
 
 Gambarnya dicerminkan. Bila file punya `facing_left`, di dalam pose:
 
 - setiap pasangan `bones` bertukar gerak: geseran dari tempat diamnya, sudut, dan skala,
 - untuk setiap pasangan `parts`, yang kedua tampil saat yang pertama seharusnya tampil, dan yang pertama disembunyikan. Saat menghadap kanan yang kedua disembunyikan.
+- kedua anggota pasangan juga bertukar seberapa banyak mereka terlihat, bila mereka memudar.
 
 ### Rantai
 
@@ -545,6 +548,19 @@ Sesudah setiap tick runtime harus memberikan:
 
 Yang digambar, dari belakang ke depan: bayangan, `skins` dengan wajah di belakang mesh nomor `below`, efek, debu.
 
+### Yang terlihat sebagian
+
+`fades` di file menyebut dengan saluran mana setiap benda memudar, dari yang terluar: semua yang membawanya dan miliknya sendiri. Tabelnya dijelaskan di `format.md`. Untuk setiap benda, dari belakang ke depan:
+
+1. Saluran di atas 0,998 tidak dihitung: bendanya utuh.
+2. Saluran terluar yang dihitung membentuk sebuah **kelompok**. Benda-benda yang berurutan dan sekelompok dilukis bersama, yang satu di atas yang sebelumnya, seolah-olah utuh, lalu gambar yang dihasilkan diletakkan dengan nilai saluran itu. Jadi yang tertutup bentuk lain tidak tembus.
+3. Setiap saluran yang lebih dalam dan dihitung dikalikan ke alpha bendanya sendiri, di dalam kelompok, bentuk demi bentuk.
+4. Bayangan tidak pernah masuk kelompok. Alphanya dikalikan dengan saluran yang membawa seluruh karakter.
+5. Yang memudar bersama mata adalah iris, putih mata, kelopak, dan alisnya. Topengnya tetap utuh.
+6. Benda di bawah 0,002, menurut kelompoknya atau alphanya sendiri, tidak dilukis.
+
+Kelompok hanya satu tingkat, karena Godot tidak bisa menaruh satu kelompok di dalam yang lain. Kelompok yang berisi satu benda dengan satu bentuk dilukis tanpa gambar tersendiri: rupanya sama dan tidak menambah biaya. Selama semuanya utuh, tidak ada kelompok yang dibuat. Efek dan debu tidak memudar.
+
 ## Kebetulan
 
 Hal-hal yang dilakukan addon karena cara kerja Godot.
@@ -565,7 +581,7 @@ Hal-hal yang dilakukan addon karena cara kerja Godot.
 
 ## Data uji
 
-`tests/runtime/` berisi satu file teks untuk setiap karakter contoh: apa yang diperintahkan game, apa jawaban dunia, dan apa hasil addon. Kirana, Gupala, dan Raka berkaki dua, Oren berkaki empat. Jalak dan Naga punya tubuh sendiri, `body = "own"`; Naga tidak punya kaki sama sekali. Kirana punya rangkaian tiga pukulan dan `facing_left`. Kirana dan Naga juga melewati seluruh [tangga](#tangga), setiap state terhadap setiap perintah. `_mascot.txt` adalah [maskot](#maskot) dari templat, `characters/_mascot`, `_switch.txt` serta `_loader.txt` adalah kedua benda bergambar, dan `_states.txt` adalah maskot yang sama dengan [keadaan yang bertahan](#keadaan-yang-bertahan), [reaksi](#reaksi), [tanda](#tanda), dan [follow](#mengikuti-sebuah-titik) dari `tests/states.toml`. `_values.txt` adalah yang itu ditambah [nilai](#nilai) dari `tests/values.toml`. Semuanya dibangun sendiri oleh skripnya.
+`tests/runtime/` berisi satu file teks untuk setiap karakter contoh: apa yang diperintahkan game, apa jawaban dunia, dan apa hasil addon. Kirana, Gupala, dan Raka berkaki dua, Oren berkaki empat. Jalak dan Naga punya tubuh sendiri, `body = "own"`; Naga tidak punya kaki sama sekali. Kirana punya rangkaian tiga pukulan dan `facing_left`. Kirana dan Naga juga melewati seluruh [tangga](#tangga), setiap state terhadap setiap perintah. `_mascot.txt` adalah [maskot](#maskot) dari templat, `characters/_mascot`, `_switch.txt` serta `_loader.txt` adalah kedua benda bergambar, dan `_states.txt` adalah maskot yang sama dengan [keadaan yang bertahan](#keadaan-yang-bertahan), [reaksi](#reaksi), [tanda](#tanda), dan [follow](#mengikuti-sebuah-titik) dari `tests/states.toml`. `_values.txt` adalah yang itu ditambah [nilai](#nilai) dari `tests/values.toml`. `_fades.txt` adalah maskot dengan keadaan itu dan yang memudar di `tests/fades.toml`, dan `_ghost.txt` adalah Kirana dengan `tests/fades-game.toml`. Semuanya dibangun sendiri oleh skripnya.
 
 ### Susunan
 
@@ -597,6 +613,7 @@ Di tick yang ditahan hit stop, dunia tidak ditanya.
 | `bone nama sudut [x y [sx sy]]` | Terhadap induknya, dalam derajat dan unit. Tanpa `x y` ia di tempatnya di file, tanpa `sx sy` skalanya 1 |
 | `face look.x look.y lid lid_bend brow mouth pupil` | |
 | `hidden bagian ...` | Bagian yang punya saluran dan tidak tampil, menurut abjad. Hanya bila ada |
+| `fade nama seberapa` | Satu untuk setiap saluran yang memudar, menurut urutan di file |
 
 Tempat, skala, sudut, dan potongan wajah serta mesh mengikuti angka-angka ini. Gambarnya dibandingkan oleh `tests/pictures.sh`.
 

@@ -62,6 +62,41 @@ fn taken(name: &str, home: &std::path::Path) -> Window {
 
 const DRAWING: &str = "The drawing, to try it";
 
+/// The panel of a part has it like that of a bone, and what it writes is one line.
+#[test]
+fn lets_a_part_fade_by_hand() {
+    let home = home("fades");
+    let folder = home.join("bin");
+    std::fs::create_dir_all(&folder).unwrap();
+    for file in ["character.toml", "drawing.svg"] {
+        let from = kit::root().join("components/bin").join(file);
+        std::fs::copy(from, folder.join(file)).unwrap();
+    }
+    let mut window = Window::open(Some(folder));
+    let old = window.text();
+    window.press("Pose");
+    window.press("gulp");
+    window.press("bone lid");
+    let line = window.harness.get_by_label("Opacity").rect();
+    window.pull(line.center(), vec2(5.0, 0.0));
+    window.release(line.center() + vec2(5.0, 0.0));
+    window.picture("ui-fades");
+    let text = window.text();
+    let new: Vec<&str> = text
+        .lines()
+        .filter(|l| !old.lines().any(|o| o == *l))
+        .collect();
+    assert!(
+        new.len() == 1 && new[0].starts_with("\"lid.opacity\" = [["),
+        "{new:?}"
+    );
+    let problems = &window.harness.state().document().unwrap().problems;
+    assert!(problems.is_empty(), "{problems:?}");
+    window.command(Modifiers::COMMAND, Key::Z);
+    assert_eq!(window.text(), old);
+    gone(home);
+}
+
 #[test]
 fn all_of_them_are_in_view_without_scrolling() {
     let home = home("shelf");

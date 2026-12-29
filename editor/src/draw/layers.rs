@@ -151,6 +151,7 @@ impl Layers {
         frame.batches.push(Batch {
             layer: Layer::Body,
             alpha: 1.0,
+            group: None,
             first: 0,
             count: frame.indices.len() as u32,
         });

@@ -71,7 +71,7 @@ const passes = ([all, worst]) => all <= SHEET_SHARE && worst <= CELL_SHARE;
 
 const hit = { x: 150 };
 const orders = {
-	move: (who, d, run) => who.move(d, !!run), jump: (who) => who.jump(), attack: (who) => who.attack(), block: (who, off) => who.block(!off), stun: (who, s) => who.stun(s),
+	move: (who, d, run) => who.move(d, !!run), jump: (who) => who.jump(), play: (who, clip) => who.play(clip), attack: (who) => who.attack(), block: (who, off) => who.block(!off), stun: (who, s) => who.stun(s),
 	hurt: (who, x, y) => who.hurt(x, y), defeat: (who) => who.defeat(), face: (who, d) => who.faceTowards(d), calm: (who, on) => who.calm(!!on), touch: (who, at) => who.touch(hit, at),
 };
 
@@ -83,8 +83,8 @@ function look(stage, { box: [low, high], size }, x = 0, y = 0) {
 }
 
 async function pictures(stage, moments) {
-	for (const id of CAST) {
-		const url = `/characters/${id}.bonekit`;
+	for (const id of [...CAST, '_fades', '_ghost']) {
+		const url = `/${CAST.includes(id) ? 'characters' : 'painted'}/${id}.bonekit`;
 		const who = await stage.add(url);
 		look(stage, who.kind);
 		const clips = who.kind.clips.map((c, i) => [c, i]).sort(([a], [b]) => (a.name < b.name ? -1 : 1));
@@ -101,6 +101,7 @@ async function pictures(stage, moments) {
 		await send(`/save/${id}-web.png`, await here.canvas.convertToBlob());
 		stage.remove(who);
 
+		if (id === '_fades') continue;     // a mascot, which has no game
 		// What only a game has: slashes, sparks, the shadow of a jump, facing left, reduced motion, and last the dust.
 		const play = async (spoil = () => {}) => {
 			const shots = [];

@@ -11,8 +11,8 @@ cargo build -q --release --locked -p bonekit-cli || exit 1
 node tests/view/printed.mjs "$OUT/made" || exit 1
 target/release/bonekit build "$OUT/made/send" "$OUT/made/volume" -o "$OUT/made" || exit 1
 # Things with every kind of state, one that is still and one that goes on, things that answer by themselves, and one that
-# follows the pointer, and one that goes with numbers.
-node tests/view/states.mjs "$OUT/made" && target/release/bonekit build "$OUT/made/all" "$OUT/made/busy" "$OUT/made/acts" "$OUT/made/again" "$OUT/made/eye" "$OUT/made/dial" -o "$OUT/made" || exit 1
+# follows the pointer, one that goes with numbers, and one that fades.
+node tests/view/states.mjs "$OUT/made" && target/release/bonekit build "$OUT/made/all" "$OUT/made/busy" "$OUT/made/acts" "$OUT/made/again" "$OUT/made/eye" "$OUT/made/dial" "$OUT/made/mist" -o "$OUT/made" || exit 1
 for one in _mascot:pip _switch:light _loader:loader; do target/release/bonekit build "characters/${one%:*}" -o "$OUT/made/${one#*:}.bonekit" || exit 1; done
 # The finished components, each by its own line of HTML, after the element itself.
 (engines check.mjs "$@") && (engines components.mjs "$@") && echo "VIEW OK" || { echo "VIEW FAILED"; exit 1; }

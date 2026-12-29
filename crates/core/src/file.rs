@@ -26,6 +26,9 @@ pub const FOLLOW: u32 = 5;
 /// Who does not know values would show a progress bar as empty that is full.
 pub const VALUES: u32 = 6;
 
+/// Who does not know what fades would show a ghost that has gone.
+pub const FADES: u32 = 7;
+
 /// Where numbers lie in the binary block: first byte and how many values.
 type Slice = [usize; 2];
 
@@ -65,6 +68,8 @@ struct Header<'b> {
     lower: Option<&'b [String]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     facing_left: Option<FacingLeft<'b>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fades: Option<Slice>,
     clips: Vec<Clip<'b>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     states: Vec<State<'b>>,
@@ -463,6 +468,46 @@ impl Block {
     }
 }
 
+/// What can be seen in part, as a table. Each fade channel has a column, from the outermost, and behind them is one more.
+/// The rows are the shadow, the skins, the pictures, the eyes, the face parts and the fade channels themselves: 1 stands
+/// where the thing fades with the channel, in the last column of what is a single shape, and in the row of a channel at
+/// the one it exchanges with while the character faces left.
+fn fades(b: &Built) -> Option<Vec<u8>> {
+    let known = b.channels.iter().filter(|c| c.kind == Kind::Fade);
+    let known: Vec<&String> = known.map(|c| &c.target).collect();
+    if known.is_empty() {
+        return None;
+    }
+    let mut table = vec![];
+    let mut row = |with: &[String], own: &str, flat: bool| {
+        let is = |k: &&String| u8::from(with.contains(k) || *k == own);
+        table.extend(known.iter().map(is).chain([u8::from(flat)]));
+    };
+    row(&b.shadow_fade, "", true);
+    b.skins.iter().for_each(|s| row(&s.fade, "", s.flat()));
+    for (name, _) in &b.pictures {
+        row(&[], "", b.flat.contains(name));
+    }
+    if let Some(f) = &b.face {
+        f.eyes
+            .iter()
+            .for_each(|(name, _)| row(&f.fade, name, false));
+        f.parts
+            .iter()
+            .for_each(|(name, _)| row(&f.fade, name, false));
+    }
+    for name in &known {
+        let mut pairs = b.sides.fades.iter();
+        let other = pairs.find_map(|[a, b]| match (a == *name, b == *name) {
+            (true, _) => Some(b),
+            (_, true) => Some(a),
+            _ => None,
+        });
+        row(&[], other.map_or("", |o| o), false);
+    }
+    Some(table)
+}
+
 pub fn write(name: &str, b: &Built) -> Vec<u8> {
     let mut block = Block::default();
     if let Some([_, _, w, h]) = b.character.fitted {
@@ -645,6 +690,7 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
                 parts: &b.sides.parts,
             },
         ),
+        fades: fades(b).map(|table| block.bytes(&table)),
         clips: b
             .clips
             .iter()
@@ -710,6 +756,7 @@ pub fn write(name: &str, b: &Built) -> Vec<u8> {
     json.resize(json.len().next_multiple_of(4), b' ');
     let mut out = MAGIC.to_vec();
     let version = match mascot {
+        _ if header.fades.is_some() => FADES,
         _ if !b.values.is_empty() => VALUES,
         _ if b.follow.is_some() => FOLLOW,
         _ if !b.on.is_empty() || b.clips.iter().any(|(c, _)| !c.marks.is_empty()) => REACTIONS,

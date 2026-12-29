@@ -88,6 +88,8 @@ const BLOCKED_PUSH := 0.3     ## part of the push that still moves a character w
 @export var channels: Dictionary     ## channel -> [node, property]
 @export var shows: Dictionary        ## part -> {nodes, rest}
 @export var effects: Array[Dictionary]
+@export var fades: Array[Dictionary]      ## what can be seen in part, the outermost first: number, layers, shadow, twin
+@export var places: Dictionary       ## where a node usually lies -> where it lies because it fades
 @export var legs: Array[Dictionary]
 @export var springs: Array[Dictionary]
 @export var face: Dictionary
@@ -123,6 +125,8 @@ var _guard := false           ## block() is held
 var _stun := 0.0              ## seconds of stun left
 var _freeze := 0.0
 var _off := {}                ## part -> hidden by a clip or [rest]
+var _seen := []               ## how much is seen of each of fades, as it was shown last
+var _veils := {}              ## number of an eye -> its shapes while it fades with something: [node, usual material, the other one]
 var _burst := {}              ## effect shown where an attack connects
 var _events: Array[Callable] = []
 var _held := false
@@ -1024,7 +1028,10 @@ func _lay(anim: Animation, tracks: Array, time: float, faded: float, shows_parts
 		var weight: float = smoothstep(0.0, 1.0, faded) * (legs_free if channel in lower else 1.0)
 		var node: Node = get_node(channels[channel][0])
 		var property: StringName = channels[channel][1]
-		node.set(property, lerp(node.get(property), value, weight))
+		if property == &"modulate:a":
+			node.modulate.a = lerpf(node.modulate.a, value, weight)
+		else:
+			node.set(property, lerp(node.get(property), value, weight))
 
 
 func _show(part: String, amount: float) -> void:
@@ -1059,6 +1066,13 @@ func _change_sides() -> void:
 		var grown := a.scale
 		a.scale = b.scale
 		b.scale = grown
+	for i in fades.size():
+		if fades[i].twin > i:
+			var one: Node2D = get_node(fades[i].number)
+			var other: Node2D = get_node(fades[fades[i].twin].number)
+			var seen := one.modulate.a
+			one.modulate.a = other.modulate.a
+			other.modulate.a = seen
 
 
 ## Drawn effects such as a slash: a few pictures shown in turn while they turn and grow.
@@ -1113,6 +1127,7 @@ func _after_animation() -> void:
 	for leg in legs:
 		_solve_leg(leg, _plant(leg.target, moved.x, dt))
 	_pose_face()
+	_pose_fades()
 
 
 ## Each bone's tip is dragged by a damped particle, so bones lag, overshoot and settle.
@@ -1224,6 +1239,98 @@ func _pose_face() -> void:
 	if face.has("mouth_closed"):
 		var closed: Node2D = get_node(face.mouth_closed)
 		closed.visible = mouth <= 0.04 and not _off.get(String(closed.name), false)
+
+
+func _pose_fades() -> void:
+	if fades:
+		show_fades(fades.map(func(f): return get_node(f.number).modulate.a))
+
+
+## Shows each of fades as far as it is seen. The outermost one that is seen in part is painted as one picture and laid down
+## as a whole, so that nothing shows through its shapes, and what fades inside that one does it shape by shape: Godot has
+## one such picture at a time. The Rust core calls this too.
+func show_fades(seen: Array) -> void:
+	seen = seen.map(func(s): return 1.0 if s > 0.998 else 0.0 if s < 0.002 else s)
+	var veiled := seen.any(func(s): return s < 1.0)
+	if seen != _seen:
+		var shadow := 1.0
+		for i in fades.size():
+			var s: float = seen[i]
+			if fades[i].shadow:
+				shadow *= s
+			for layer: Dictionary in fades[i].layers:
+				var node: Node2D = get_node(layer.node)
+				var whole: bool = s < 1.0 and not layer.flat and not _in_part(node, seen)
+				if node.visible != (s > 0.0):
+					node.visible = s > 0.0
+				if whole != node.get_meta("whole", false):
+					node.set_meta("whole", whole)
+					RenderingServer.canvas_item_set_canvas_group_mode(node.get_canvas_item(),
+						RenderingServer.CANVAS_GROUP_MODE_TRANSPARENT if whole else RenderingServer.CANVAS_GROUP_MODE_DISABLED, 10.0, true, 10.0, false)
+					if not whole:     # Godot leaves behind the box that it laid the picture down with
+						RenderingServer.canvas_item_clear(node.get_canvas_item())
+				node.self_modulate.a = s if whole else 1.0
+				node.modulate.a = 1.0 if whole else s
+		$Shadow.self_modulate.a = shadow
+		_seen = seen
+	for i in face.get("eyes", []).size():
+		if face.eyes[i].has("veil") and (veiled or _veils.has(i)):
+			_veil(i, face.eyes[i].veil.fades.any(func(f): return seen[f] < 1.0))
+
+
+## Whether something that holds this node is painted as one picture already.
+func _in_part(node: Node, seen: Array) -> bool:
+	for i in fades.size():
+		if seen[i] < 1.0 and fades[i].layers.any(func(l): return get_node(l.node).is_ancestor_of(node)):
+			return true
+	return false
+
+
+## An eye shows what lies inside it through a picture of its own, and that cannot be inside another one. While `on` each of
+## its shapes is cut off at the eye by its shader instead.
+func _veil(number: int, on: bool) -> void:
+	var data: Dictionary = face.eyes[number].veil
+	var eye: Polygon2D = get_node(face.eyes[number].eye)
+	if not _veils.has(number):
+		var shapes := []
+		for path: NodePath in data.items:
+			var shape: Polygon2D = eye.get_node(path)
+			var cut := ShaderMaterial.new()
+			cut.shader = load("res://addons/bonekit/runtime/eye_inside.gdshader")
+			cut.set_shader_parameter("outline", data.outline)
+			cut.set_shader_parameter("box", data.box)
+			var half: Variant = shape.material.get_shader_parameter("half_width")
+			if half:
+				cut.set_shader_parameter("half_width", half)
+			shapes.append([shape, shape.material, cut])
+		_veils[number] = {on = false, shapes = shapes, mask = eye.material}
+	var veil: Dictionary = _veils[number]
+	if veil.on != on:
+		veil.on = on
+		eye.clip_children = CanvasItem.CLIP_CHILDREN_DISABLED if on else CanvasItem.CLIP_CHILDREN_ONLY
+		eye.material = veil.shapes[0][1] if on else veil.mask
+		eye.self_modulate.a = 0.0 if on else 1.0
+		for shape: Array in veil.shapes:
+			shape[0].material = shape[2] if on else shape[1]
+			if not _core and not on:
+				_bend(shape[2], shape[1])
+			elif not _core:
+				_bend(shape[1], shape[2])
+	if not on:
+		return
+	for shape: Array in veil.shapes:
+		var at: Transform2D = shape[0].transform
+		if shape[0].get_parent() != eye:
+			at = shape[0].get_parent().transform * at
+		shape[2].set_shader_parameter("place", Vector4(at.x.x, at.y.y, at.origin.x, at.origin.y))
+		if _core:     # which only knows the usual material
+			_bend(shape[1], shape[2])
+
+
+func _bend(from: ShaderMaterial, to: ShaderMaterial) -> void:
+	var bend: Variant = from.get_shader_parameter("bend")
+	if bend != null:
+		to.set_shader_parameter("bend", bend)
 
 
 func _in_rig(node: Node2D) -> Transform2D:

@@ -308,6 +308,61 @@ fn sets_the_face_on_its_card() {
 }
 
 #[test]
+fn lets_a_bone_and_a_part_of_the_face_fade_by_hand() {
+    let folder = copy_of("jalak", "fade");
+    let text = std::fs::read_to_string(folder.join("character.toml")).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Pose");
+    window.press("sing");
+    window.harness.state_mut().seek(0.7);
+    window.run(2);
+    window.press("bone head");
+    let whole = window.harness.render().unwrap();
+    // It goes from 1 at the right end of its line.
+    let faded = |window: &mut Window, to: f32| {
+        window.harness.get_by_label("Opacity").scroll_to_me();
+        window.run(20);
+        let line = window.harness.get_by_label("Opacity").rect();
+        let from = line.right_center() - vec2(8.0, 0.0);
+        let by = vec2((line.width() - 16.0) * (to - 1.0), 0.0);
+        window.pull(from, by);
+        window.release(from + by);
+    };
+    faded(&mut window, 0.4);
+    window.picture("fade-head");
+    let lines = added(&text, &window.text());
+    assert!(
+        lines.len() == 1 && lines[0].starts_with("\"head.opacity\" = [[0.0, 1"),
+        "{lines:?}"
+    );
+    assert!(lines[0].contains("[0.7, 0.4"), "{lines:?}");
+    // On the stage too, and not only in the panel at the right.
+    let now = window.harness.render().unwrap();
+    let stage = |x: &u32| (400..1000).contains(x);
+    let differ = whole.enumerate_pixels().filter(|(x, _, _)| stage(x));
+    let differ = differ.filter(|(x, y, p)| now.get_pixel(*x, *y) != *p);
+    assert!(differ.count() > 1000);
+    // A row of the timeline takes it in hand again, and undo takes it away.
+    window.press("head.opacity");
+    window.harness.get_by_label("Opacity");
+    window.command(Modifiers::COMMAND, Key::Z);
+    assert_eq!(window.text(), text);
+    // A part of the face has a row on its card.
+    window.press("Face");
+    window.press("part beak");
+    faded(&mut window, 0.2);
+    window.picture("fade-beak");
+    let lines = added(&text, &window.text());
+    assert!(
+        lines.len() == 1 && lines[0].starts_with("\"beak.opacity\" = ["),
+        "{lines:?}"
+    );
+    let problems = &window.harness.state().document().unwrap().problems;
+    assert!(problems.is_empty(), "{problems:?}");
+    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+}
+
+#[test]
 fn moves_keys_in_the_earth() {
     let folder = copy_of("kirana", "time");
     let text = std::fs::read_to_string(folder.join("character.toml")).unwrap();

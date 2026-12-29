@@ -10,7 +10,6 @@ mod actor;
 mod calm;
 mod clip;
 mod dust;
-pub mod file;
 mod follow;
 mod frame;
 mod gaze;
@@ -20,10 +19,12 @@ mod pose;
 mod run;
 mod value;
 
+pub use bonekit_file as file;
+
 pub use actor::{Actor, Look, Place, Signal, Standing};
 pub use clip::{Clip, Track, ease};
 pub use dust::{Chance, Puff};
-pub use frame::{Arc, Batch, Frame, Layer, Picture, Piece, Shape, Vertex};
+pub use frame::{Arc, Batch, Frame, Group, Layer, Picture, Piece, Shape, Vertex};
 pub use gaze::{Heed, Move};
 pub use player::{Player, TICK, Take, stays};
 pub use pose::{

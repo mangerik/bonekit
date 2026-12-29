@@ -89,6 +89,11 @@ func _look() -> void:
 	super()
 
 
+## Its numbers do not go into the nodes that hold them for the script, only into what they fade.
+func _seen_of(which: int) -> float:
+	return who._core.inside().seen[which]
+
+
 func _held_against(id: String, scene: String, old: Array, new: PackedStringArray) -> bool:
 	# The lines about the world say how the physics missed the rule of the specification, which depends on the last digit.
 	var told := func(l: String) -> bool: return l.get_slice(" ", 1) != "world"

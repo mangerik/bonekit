@@ -8,7 +8,7 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
-use bonekit_play::{Actor, Character, EVENTS, Layer, Look, Place, Shape, Signal};
+use bonekit_play::{Actor, Character, EVENTS, Layer, Look, Place, Shape, Signal, Vertex};
 use kurbo::{Affine, Vec2};
 use serde_json::json;
 
@@ -197,17 +197,22 @@ pub unsafe extern "C" fn bk_colors(kind: *const Kind) -> *const u8 {
     give(unsafe { &*kind }.0.colors.clone())
 }
 
+const NOWHERE: [f32; 4] = [f32::INFINITY, f32::INFINITY, -f32::INFINITY, -f32::INFINITY];
+
+/// A box made wider so that it holds these points.
+fn around(from: [f32; 4], points: &[Vertex]) -> [f32; 4] {
+    points.iter().fold(from, |b, v| {
+        let [x, y] = v.at;
+        [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)]
+    })
+}
+
 /// Left, top, right and bottom of what a clip draws in the drawing, at so many moments from its beginning to its end. The
 /// lasting states count on behind the clips, and behind them comes what follows a point, in so many directions. As f32, without the shadow. Moves every point, so it is for once and not for every frame.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bk_reach(kind: *const Kind, clip: usize, moments: u32) -> *const u8 {
     let c = unsafe { &*kind }.0.as_ref();
-    let mut reach = [
-        f32::INFINITY,
-        f32::INFINITY,
-        f32::NEG_INFINITY,
-        f32::NEG_INFINITY,
-    ];
+    let mut reach = NOWHERE;
     let state = clip.checked_sub(c.clips.len());
     let length = match state {
         None => c.clips[clip].length,
@@ -215,23 +220,18 @@ pub unsafe extern "C" fn bk_reach(kind: *const Kind, clip: usize, moments: u32) 
     };
     for n in 0..moments {
         let time = length * f64::from(n) / f64::from(moments.max(2) - 1);
-        let frame = match state {
+        let (mut pose, playing) = match state {
             Some(state) if state == c.states.len() => {
                 let way = std::f64::consts::TAU * f64::from(n) / f64::from(moments);
-                c.frame(&c.follow_pose(Vec2::from_angle(way)), None)
+                (c.follow_pose(Vec2::from_angle(way)), None)
             }
-            Some(state) => c.frame(&c.state_pose(state, time), None),
-            None => c.frame(&c.pose(clip, time), Some((clip, time))),
+            Some(state) => (c.state_pose(state, time), None),
+            None => (c.pose(clip, time), Some((clip, time))),
         };
-        for v in &frame.vertices[c.shadow.points.len()..] {
-            let [x, y] = v.at;
-            reach = [
-                reach[0].min(x),
-                reach[1].min(y),
-                reach[2].max(x),
-                reach[3].max(y),
-            ];
-        }
+        // What only fades in later needs its room as well.
+        pose.seen.fill(1.0);
+        let frame = c.frame(&pose, playing);
+        reach = around(reach, &frame.vertices[c.shadow.points.len()..]);
     }
     give(reach.iter().flat_map(|n| n.to_le_bytes()).collect())
 }
@@ -432,7 +432,9 @@ const PIECE: usize = 11;
 
 /// Everything to draw, `t` of the way from the tick before to the last one, as f32. First how many pieces, bones and puffs
 /// of dust there are, and where the character stands in the world. Then for each piece: its shape, its layer (0 the body, 2n+1 inside eye n, 2n+2 the mask of eye n),
-/// how much of it is seen, the six numbers that bring its points into the world, and the two of its arc. Then for each bone
+/// how much of it is seen, the six numbers that bring its points into the world, and the two of its arc. Before
+/// pieces that make one picture stands one more: how many they are, -1, how much of it is seen, and what brings a square
+/// to the box around them. Then for each bone
 /// two rows of four numbers. Then for each puff its place in the world and its scale.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bk_draw(cast: *mut Cast, t: f64) -> *const f32 {
@@ -468,7 +470,19 @@ fn draw(c: &Character, look: &Look, actor: &Actor, out: &mut Vec<f32>) {
     out.reserve(5 + PIECE * pieces.len() + 8 * (moves.len() + 1) + 3 * puffs.len());
     out.extend([pieces.len(), moves.len() + 1, puffs.len()].map(|n| n as f32));
     out.extend([look.at.x as f32, look.at.y as f32]);
-    for p in &pieces {
+    let mut last = None;
+    for (i, p) in pieces.iter().enumerate() {
+        if let Some(group) = p.group.filter(|_| p.group != last) {
+            out[0] += 1.0;
+            let run = pieces[i..].iter().take_while(|q| q.group == p.group);
+            let run = &pieces[i..i + run.count()];
+            let [x0, y0, x1, y1] = around(NOWHERE, &c.draw(&look.pose, run).vertices);
+            out.extend([run.len() as f32, -1.0, group.alpha]);
+            let place = [x1 - x0, 0.0, 0.0, y1 - y0, x0, y0].map(f64::from);
+            out.extend((world * Affine::new(place)).as_coeffs().map(|n| n as f32));
+            out.extend([0.0; 2]);
+        }
+        last = p.group;
         let shape = match p.shape {
             Shape::Shadow => 0,
             Shape::Skin(n) => 1 + n,

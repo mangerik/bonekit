@@ -20,11 +20,13 @@ on:
       - tests/agents-on-windows.ps1
       - tests/browser.mjs
       - tests/editor-on-windows.sh
+      - tests/fades*
       - tests/films/**
       - tests/moments.json
       - tests/pictures.*
       - tests/player.mjs
       - tests/player/**
+      - tests/states.*
       - tools/build-player.sh
       # The editor paints as these do.
       - godot/addons/bonekit/runtime/*.gdshader

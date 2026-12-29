@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use bonekit_play::{
-    Character, Frame, Layer, Picture, Pose, Track, in_the_air, run, run_follow, run_state,
+    Character, Frame, Layer, Picture, Pose, Slot, Track, in_the_air, run, run_follow, run_state,
     run_value,
 };
 use kurbo::Vec2;
@@ -270,6 +270,7 @@ pub fn look(c: &Arc<Character>, origin: [f64; 2], order: &Order) -> Result<Seen,
                 let idle = c.clip("idle").expect("looked up when the file was read");
                 let standing = c.pose(idle, 0.0);
                 (pose.shown, pose.face) = (standing.shown, standing.face);
+                pose.seen = standing.seen;
             }
             shots.push(Shot {
                 title: "as drawn".into(),
@@ -569,6 +570,14 @@ fn extent(c: &Character, origin: [f64; 2], shot: &Shot) -> String {
     format!("x from {x}, y from {y}")
 }
 
+/// How much is seen of what each channel lets fade.
+fn faded(c: &Character, pose: &Pose) -> impl Iterator<Item = Option<f64>> {
+    c.channels.iter().map(|x| match x.slot {
+        Slot::Fade(i) => Some(pose.seen[i]),
+        _ => None,
+    })
+}
+
 fn words(c: &Character, origin: [f64; 2], order: &Order, shots: &[Shot]) -> String {
     let idle = c.clip("idle").expect("looked up when the file was read");
     let standing = lowest(c, &c.pose(idle, 0.0)).unwrap_or(0);
@@ -626,6 +635,11 @@ fn words(c: &Character, origin: [f64; 2], order: &Order, shots: &[Shot]) -> Stri
         let gone: Vec<usize> = (0..c.parts.len()).filter(gone).collect();
         if !gone.is_empty() {
             let _ = write!(out, ", hidden: {}", names(&gone));
+        }
+        for (channel, seen) in c.channels.iter().zip(faded(c, &shot.pose)) {
+            if let Some(seen) = seen.filter(|s| *s < 0.995) {
+                let _ = write!(out, ", {} {seen:.2}", channel.name);
+            }
         }
         for e in &shot.effects {
             let _ = write!(out, ", effect {}", c.file.head.effects[e.effect].name);

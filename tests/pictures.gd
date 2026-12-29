@@ -54,7 +54,8 @@ func _initialize() -> void:
 				sheet.blit_rect(shot, Rect2i(Vector2i.ZERO, BIG), Vector2i(BIG.x * j, BIG.y * i))
 		sheet.save_png("%s/%s-godot.png" % [args[0], path.get_file().get_basename()])
 		who.free()
-		await _game(view, path, fit, box, args[0])
+		if path.get_file() != "_fades.bonekit":     # a mascot, which has no game
+			await _game(view, path, fit, box, args[0])
 		view.free()
 	code = 0
 

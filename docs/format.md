@@ -1,4 +1,4 @@
-# Format file karakter Bonekit, versi 1 sampai 6
+# Format file karakter Bonekit, versi 1 sampai 7
 
 | | |
 |---|---|
@@ -19,7 +19,7 @@ Semua angka biner memakai urutan little-endian.
 | Byte | Isi |
 |---|---|
 | 0 sampai 7 | `BONEKIT` diikuti satu byte nol |
-| 8 sampai 11 | Nomor versi format, u32. 1 untuk karakter game, 2 untuk [maskot](#maskot), 3 untuk maskot dengan [keadaan yang bertahan](#keadaan-yang-bertahan-states), 4 untuk maskot dengan [reaksi atau tanda](#reaksi-dan-tanda-on-dan-marks), 5 untuk maskot yang [mengikuti sebuah titik](#mengikuti-sebuah-titik-follow), 6 untuk maskot yang [mengikuti sebuah angka](#mengikuti-sebuah-angka-values) |
+| 8 sampai 11 | Nomor versi format, u32. 1 untuk karakter game, 2 untuk [maskot](#maskot), 3 untuk maskot dengan [keadaan yang bertahan](#keadaan-yang-bertahan-states), 4 untuk maskot dengan [reaksi atau tanda](#reaksi-dan-tanda-on-dan-marks), 5 untuk maskot yang [mengikuti sebuah titik](#mengikuti-sebuah-titik-follow), 6 untuk maskot yang [mengikuti sebuah angka](#mengikuti-sebuah-angka-values), 7 untuk karakter apa pun yang [memudar](#yang-memudar-fades) |
 | 12 sampai 15 | Panjang keterangan dalam byte, u32. Selalu kelipatan 4 |
 | 16 dan seterusnya | Keterangan: satu objek JSON dalam UTF-8, ditambah spasi sampai panjangnya pas |
 | Sesudah keterangan | Blok angka, sampai akhir file |
@@ -68,6 +68,7 @@ Angka yang jumlahnya banyak disimpan di blok angka. Keterangan menunjuknya denga
 | `on`, `seen_again` | [Reaksi](#reaksi-dan-tanda-on-dan-marks), hanya bila ada, dan hanya di file maskot |
 | `follow` | [Yang mengikuti sebuah titik](#mengikuti-sebuah-titik-follow), hanya bila ada, dan hanya di file maskot |
 | `values` | [Yang mengikuti sebuah angka](#mengikuti-sebuah-angka-values), hanya bila ada, dan hanya di file maskot |
+| `fades` | u8. [Yang memudar](#yang-memudar-fades), hanya bila ada |
 
 ### Maskot
 
@@ -150,9 +151,9 @@ Isi satu mata: `name`, `at`, `width` (pengali lebar iris dan kelopak), `depth`, 
 | Nama | Isi |
 |---|---|
 | `name` | Nama yang dipakai di klip dan di `lower` |
-| `kind` | `bone`, `leg`, `face`, atau `part` |
+| `kind` | `bone`, `leg`, `face`, `part`, atau `fade` |
 | `target` | Nama tulang, kaki, nilai wajah, atau bagian |
-| `property` | `rotation`, `position`, `scale`, `value` (nilai wajah), atau `show` (1 tampil, 0 sembunyi) |
+| `property` | `rotation`, `position`, `scale`, `value` (nilai wajah), `show` (1 tampil, 0 sembunyi), atau `opacity` (0 tidak terlihat, 1 utuh) |
 | `rest` | Nilai saat tidak ada klip yang menggerakkannya: satu angka, atau `[x, y]` untuk `position`, `scale`, dan `look` |
 
 `position` adalah geseran dari tempat tulang atau telapak saat diam, bukan tempatnya sendiri. Saluran `leg` menggerakkan tujuan telapak; sudut paha dan betis dihitung runtime.
@@ -246,6 +247,22 @@ Baru, dan masih bisa berubah. Angka dari 0 sampai 1 yang memilih saat di dalam s
 - Urutannya bermakna: yang belakangan menutupi yang sebelumnya.
 
 File yang memilikinya bernomor versi 6, juga bila ia punya yang lain di atas, karena pembaca lama yang mengabaikannya akan menampilkan penggeser yang tidak pernah bergerak. File tanpa `values` tidak punya nama ini, nomor versinya tetap, dan tidak berubah satu byte pun. Perilakunya ada di [runtime-spec.md](id/runtime-spec.md#nilai).
+
+### Yang memudar: `fades`
+
+Saluran `fade` mengatur seberapa banyak sebuah tulang, bagian, bagian wajah, atau mata terlihat, dari 0 sampai 1. File yang memilikinya bernomor versi 7, untuk karakter game maupun maskot, karena pembaca lama yang mengabaikannya akan tetap menampilkan hantu yang sudah hilang. File tanpa saluran itu tidak punya nama ini, nomor versinya tetap, dan tidak berubah satu byte pun.
+
+Urutan saluran `fade` di `channels` adalah dari yang terluar: yang membawa selalu sebelum yang dibawanya. `fades` adalah irisan u8 berisi sebuah tabel, baris demi baris. Setiap saluran `fade` punya satu kolom, dan di belakangnya ada satu kolom lagi. Barisnya berurutan:
+
+| Baris | 1 berarti |
+|---|---|
+| bayangan | bayangannya memudar bersama saluran itu |
+| setiap mesh di `skins` | mesh itu memudar bersama saluran itu |
+| setiap mesh di `pictures` | hanya kolom terakhir yang dipakai |
+| setiap mata di `face.eyes`, lalu setiap bagian di `face.parts` | ia memudar bersama saluran itu |
+| setiap saluran `fade` | saat menghadap kiri, ia memakai nilai saluran di kolom itu dan sebaliknya |
+
+Kolom terakhir bernilai 1 bila benda itu hanya satu bentuk, tanpa sesuatu di dalamnya yang menutupi yang lain, sehingga alpha saja sudah cukup. Cara melukisnya ada di [runtime-spec.md](id/runtime-spec.md#yang-terlihat-sebagian).
 
 ### Hasil yang tetap
 

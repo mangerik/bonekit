@@ -7,7 +7,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 use bonekit_core::{About, Problem};
-use bonekit_play::{Character, Pose, Skin, Slot, in_the_air, run};
+use bonekit_play::{Character, Pose, Shape, Skin, Slot, in_the_air, run};
+use kurbo::Affine;
 
 use apart::{Apart, Moved};
 
@@ -181,12 +182,15 @@ fn hung(built: &bonekit_core::Character, bone: &String) -> Vec<String> {
     own.map(|p| p.name.clone()).collect()
 }
 
-/// Where the points of every skin are in a pose, or None for one that is hidden.
+/// Where the points of every skin are in a pose, or None for one that is hidden or has faded away.
 fn moved(c: &Character, pose: &Pose) -> Moved {
     let moves = c.moves(pose);
-    let shown = |s: &Skin| s.switch.is_none_or(|p| pose.shown[p]);
-    let skins = c.skins.iter();
-    skins.map(|s| shown(s).then(|| s.moved(&moves))).collect()
+    let pieces = c.pieces(pose, (Affine::IDENTITY, 1.0), &[]);
+    let shown = |n| pieces.iter().any(|p| p.shape == Shape::Skin(n));
+    let skins = c.skins.iter().enumerate();
+    skins
+        .map(|(n, s)| shown(n).then(|| s.moved(&moves)))
+        .collect()
 }
 
 /// Whether what is drawn while nothing plays lies outside the box, which then fits the wrong thing to an element.

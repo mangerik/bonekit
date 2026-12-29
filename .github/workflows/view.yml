@@ -12,6 +12,7 @@ on:
       - characters/_switch/**
       - components/**
       - crates/core/**
+      - crates/file/**
       - crates/play/**
       - crates/web/**
       - docs/guide.md

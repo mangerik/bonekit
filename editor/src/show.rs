@@ -1728,6 +1728,7 @@ impl Stretches {
                 to.batches.push(Batch {
                     layer: b.layer,
                     alpha: b.alpha,
+                    group: b.group,
                     first: (first + from - corner) as u32,
                     count: (end - from) as u32,
                 });
@@ -1927,7 +1928,7 @@ fn bone_of(c: &Character, slot: Slot) -> Option<usize> {
     match slot {
         Slot::Bone(i, _) => Some(i),
         Slot::Foot(leg, _) => Some(c.legs[leg].bones[2]),
-        Slot::Face(_) | Slot::Part(_) => None,
+        Slot::Face(_) | Slot::Part(_) | Slot::Fade(_) => None,
     }
 }
 

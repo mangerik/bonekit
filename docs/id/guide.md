@@ -200,7 +200,7 @@ face = { on = "knob" }
 
 Warna yang cukup untuk halaman terang dan gelap: `#F04A1D` jingga, `#635BFF` ungu, `#0B9D6C` hijau untuk nyala dan selesai, `#E8356D` merah muda, `#858A94` abu-abu untuk mati. `#17181B` dan putih hanya di atas warna itu. Bila orangnya menyebut warna atau gaya lain, itulah yang berlaku.
 
-Lihat dalam ukuran di halamannya: `bonekit look light --size 200 -o light.png`. `bonekit look examples -o examples.png` menampilkan yang sudah jadi di bawah karakternya. Yang belum ada berskala `[0, 0]` di `[idle]`. Atau `[rest]` menyembunyikannya dengan `"eyes.show" = 0`, dan sebuah klip atau keadaan menampilkannya dengan 1; di `[idle]` tidak ada `show`.
+Lihat dalam ukuran di halamannya: `bonekit look light --size 200 -o light.png`. `bonekit look examples -o examples.png` menampilkan yang sudah jadi di bawah karakternya. Yang belum ada berskala `[0, 0]` di `[idle]`. Atau `[rest]` menyembunyikannya dengan `"eyes.show" = 0`, dan sebuah klip atau keadaan menampilkannya dengan 1; di `[idle]` tidak ada `show`. Yang harus muncul atau hilang perlahan memakai `"eyes.opacity"`, dari 0 sampai 1, dan itu juga boleh di `[idle]`.
 
 **Garis yang memanjang dan ujungnya tetap bulat** adalah sebuah titik pada dua tulang, karena skala akan memipihkan ujungnya. Gambar titiknya dengan kedua belahannya sedikit terpisah, taruh kedua sendinya berjarak 0,6 di sekitar tengahnya, lalu biarkan tulang kedua menariknya:
 
@@ -739,7 +739,7 @@ bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # bes
 
 Nama klip dan detiknya tertulis di atas setiap saat, dan semua saat dari satu klip memakai skala yang sama. Garis tipis adalah tanah. Lembar berisi beberapa klip paling besar 1.600 piksel di setiap sisi, karena kebanyakan agent melihat gambar yang lebih besar dalam keadaan diperkecil. Yang tidak muat ditolak, dan pesannya menyebut yang muat.
 
-Isi gambarnya juga disebut dengan kata-kata: apakah karakter berdiri di tanah atau menembusnya, kaki mana yang terangkat dan seberapa tinggi, bagian mana yang tersembunyi, dan efek mana yang tampil. Dengan `--joints` ditambah letak setiap sendi dalam satuan `drawing.svg`, yang membantu menempatkan tebasan atau area pukulan. Tanpa `-o`, yang keluar hanya kata-katanya. Di akhirnya ada [petunjuk](#kesalahan-dan-petunjuk) dari `bonekit check`. `bonekit look --help` menyebut semuanya.
+Isi gambarnya juga disebut dengan kata-kata: apakah karakter berdiri di tanah atau menembusnya, kaki mana yang terangkat dan seberapa tinggi, bagian mana yang tersembunyi, seberapa banyak yang terlihat dari yang memudar, dan efek mana yang tampil. Dengan `--joints` ditambah letak setiap sendi dalam satuan `drawing.svg`, yang membantu menempatkan tebasan atau area pukulan. Tanpa `-o`, yang keluar hanya kata-katanya. Di akhirnya ada [petunjuk](#kesalahan-dan-petunjuk) dari `bonekit check`. `bonekit look --help` menyebut semuanya.
 
 ### Melihat film
 
@@ -1069,6 +1069,7 @@ Yang ditulis bergantung pada isi `character.toml`. Panel kanan menyebutkan yang 
 - Pose dari kunci sebelumnya bisa berdiri samar di belakang karakter: tanda mata di kanan atas panggung menyalakannya.
 - Tekan satu baris di garis waktu untuk memilih yang digerakkannya. Menekan kunci berpindah ke detiknya, dan Shift dengan tombol panah pindah ke kunci sebelum atau sesudahnya.
 - Di `[walk]` dan `[run]` kakinya melangkah sendiri. Pegang salah satu, dan panelnya menampilkan `stride`, `cycle`, dan `duty`.
+- **Opacity**, di panel kanan, mengatur seberapa banyak yang terlihat dari tulang yang dipilih beserta semua yang ada di atasnya. Part tanpa tulang sendiri ada di bawah *Carries*, bagian wajah ada di kartu *Face*: tekan salah satu untuk mengatur opacity-nya. Kuncinya dibuat seperti kunci putaran, dan panggungnya langsung menampilkannya.
 - *Remove key* menghapus kunci di detik itu. Bila yang terakhir hilang, barisnya ikut hilang dan gerakan bawaannya kembali.
 - Spasi memutar klipnya seperti di game: dengan langkah, rambut berayun, dan awal yang halus. Selama Anda mengatur pose, rambut dan kain menggantung seperti kata klipnya, tanpa berayun.
 
@@ -1430,6 +1431,7 @@ Saluran yang namanya memuat titik ditulis dalam tanda kutip, misalnya `"hips.pos
 - `<kaki>.foot` geseran telapak dari tempat berdirinya (y negatif = terangkat). Ia dihitung dari tanah dan tidak mengikuti `root.pos`: bila klip buatan sendiri mengangkat badan dari tanah, angkat kedua telapak sebanyak itu atau lebih, atau kakinya memanjang seperti egrang. `<kaki>.roll` putaran telapak (positif = tumit naik). `"<kaki>.scale" = [-1, 1]` memutar telapak dan lutut menghadap ke belakang, untuk kuda-kuda lebar. Perlu telapak sebagai part sendiri dengan pergelangan bulat.
 - `<rantai>` satu angka per tulang.
 - `<part>.show` 1 tampil, 0 sembunyi. Hanya di klip sekali jalan dan `[rest]`. Berlaku juga untuk `[face_parts]`, dan untuk mata beserta alisnya lewat nama di `[eyes]` (`"near.show" = 0`), misalnya untuk mata `><`.
+- `<nama>.opacity`: seberapa banyak ia terlihat, 1 utuh, 0 tidak sama sekali, `0.5` separuh. Namanya boleh tulang, part, bagian di `[face_parts]`, atau mata, dan semua yang menumpang di atasnya ikut memudar: `"root.opacity"` adalah seluruh karakter beserta bayangannya, `"head.opacity"` kepala beserta wajahnya. Ia boleh ada di semua klip dan keadaan dan di `[rest]`, dengan kunci, easing, dan gelombang seperti angka lain: `"star.opacity" = [[0.0, 1], [0.2, 0]]`. Ia memudar sebagai satu gambar, jadi yang tertutup bentuk-bentuknya tidak tembus. Sesudah klip sekali jalan ia kembali seperti semula, jadi yang harus tetap hilang ditulis di sebuah [keadaan](#keadaan-yang-bertahan), untuk maskot atau benda bergambar: `[state.gone]` dengan `fade = 0.6` dan `"root.opacity" = 0`. Di game, `[defeated]` mempertahankan pose terakhirnya, jadi juga yang dipudarkannya. `.show` berganti seketika, `.opacity` perlahan.
 - Jarak di `character.toml` (`.pos`, `.foot`, `stride`, `lift`) dipakai apa adanya, dalam px gambar. Hanya angka bawaan di `crates/core/src/body/*.toml` yang disesuaikan dengan panjang kaki tokoh.
 - wajah: `look` dua angka -1 sampai 1 (`[x, y]`), `lid` 0 buka 1 tutup, `lid_bend` 0 mengantuk 1 senang, `brow` -1 marah 1 heran, `mouth` 0..1, `pupil` sekitar 1.
 
@@ -1704,7 +1706,7 @@ Kedua skrip ini dijalankan oleh `tests/check.sh` persis seperti tertulis di sini
 
 ## Memasang di halaman web
 
-Sebuah halaman bisa memainkan karakter tanpa Godot. Pemutarnya dua file yang diletakkan bersebelahan, `bonekit.js` dan `bonekit.wasm`, bersama 163 KB bila server mengompresinya. Ia menggerakkan dan menggambar karakter seperti Godot; pemeriksaan di setiap perubahan menahan keduanya pada gambar yang sama.
+Sebuah halaman bisa memainkan karakter tanpa Godot. Pemutarnya dua file yang diletakkan bersebelahan, `bonekit.js` dan `bonekit.wasm`, bersama 160 KB bila server mengompresinya. Ia menggerakkan dan menggambar karakter seperti Godot; pemeriksaan di setiap perubahan menahan keduanya pada gambar yang sama.
 
 1. Ambil `bonekit-web-player.zip` dari [halaman rilis](https://github.com/mangerik/bonekit/releases) dan buka isinya. File ini ada di rilis mulai v0.1.0-alpha.8. Isinya kedua file itu, lisensinya, dan halaman contoh dengan maskot yang menjawab klik. Baris pertama `bonekit.js` menyebut versinya. Biarkan `NOTICES.txt` di samping kedua file itu saat Anda menaruhnya di internet.
 
@@ -1861,7 +1863,7 @@ Dan `send/drawing.svg`:
 - **Maskot yang dipakai sebagai tombol bernapas, melirik, dan berkedip.** Makhluk hidup boleh begitu. Untuk benda, tulis `kind = "ui"`.
 - **Yang selalu berputar**, seperti penanda muat, ditulis di `[idle]`, yang akhirnya harus bertemu awalnya. Katakan juga dengan kata-kata.
 
-**Kapan CSS lebih baik.** Tombol polos dibuat dengan CSS: tombol yang berganti warna, sedikit membesar, atau menggeser ikon. CSS tidak perlu memuat apa pun, sedangkan pemutarnya 163 KB dan setiap file menambah sedikit. `<bonekit-view>` pantas untuk yang bergambar dan hidup: karakter di dalam tombol, sakelar bergambar, penanda muat, ikon yang beraksi, maskot.
+**Kapan CSS lebih baik.** Tombol polos dibuat dengan CSS: tombol yang berganti warna, sedikit membesar, atau menggeser ikon. CSS tidak perlu memuat apa pun, sedangkan pemutarnya 160 KB dan setiap file menambah sedikit. `<bonekit-view>` pantas untuk yang bergambar dan hidup: karakter di dalam tombol, sakelar bergambar, penanda muat, ikon yang beraksi, maskot.
 
 Tombolnya bekerja sebagai tombol sebelum pemutarnya ada, saat filenya hilang, dan tanpa WebGL; yang tidak ada hanya gambarnya. Bila browser kehilangan kartu grafisnya sebelum ada yang digambar dan tidak mendapatkannya kembali dalam dua detik, elemennya memberi kabar `error`, sama seperti saat filenya hilang, sehingga kontrol asli dari [komponen yang sudah jadi](#yang-sudah-jadi-tinggal-ambil) terlihat lagi. Pemutar tidak pernah menahan tombol keyboard atau gulir, dan dari semua klik hanya yang datang sesudah [tekan lama yang dijawab filenya](#reaksi-di-dalam-file). Semua elemen di satu halaman berbagi satu konteks WebGL. Mereka tidak meminta satu frame pun selagi di luar layar, atau selagi tidak ada yang bergerak di dalamnya. Di Chrome pada Mac dengan M2 Pro, 40 ikon berukuran 40 x 40 yang semuanya bergerak berjalan pada 60 frame per detik dengan 0,5 ms JavaScript per frame; Firefox butuh 6 ms untuk hal yang sama.
 
@@ -1899,9 +1901,9 @@ Perintah yang sama berlaku untuk folder versi 2 yang masih memakai `character.cf
 - Berbalik arah adalah cermin cepat. Yang harus tetap di sisinya perlu gambar kedua, lihat [Menghadap kiri](#menghadap-kiri).
 - Gerak kaki, wajah, dan klip sekali jalan baru terlihat benar saat game jalan, bukan di pratinjau editor.
 - Scene karakter dibuat ulang setiap impor dan tidak bisa disunting. Buat scene turunan (New Inherited Scene) bila perlu menambah node.
-- Kilat warna lewat `modulate` pada node tokoh aman. Alpha di bawah 1 membuat part yang bertumpuk saling tembus.
+- Kilat warna lewat `modulate` pada node tokoh aman. Alpha di bawah 1 membuat part yang bertumpuk saling tembus. Untuk memudarkan karakter, tulis `"root.opacity"` di sebuah klip atau keadaan.
 - Debu masih gambar kecil, jadi agak lembut bila di-zoom dekat.
 - Bila tampil jauh lebih kecil dari `size` di `character.toml` (kira-kira separuhnya), tepi gambar mulai kurang halus. Bangun ulang dengan `size` yang dipakai.
 - Saat tergeletak, kotak tabrakan tetap berdiri tegak.
 - Di ekspor Web, konsol Chrome mencatat `WebGL: INVALID_OPERATION: bindBuffer` saat part tersembunyi muncul. Ini [kesalahan di Godot 4.7](https://github.com/godotengine/godot/issues/124726) yang sudah diperbaiki di 4.8. Gambarnya tetap benar.
-- Di renderer Compatibility yang mahal adalah jumlah mesh bertulang, bukan jumlah titik. Part yang berurutan digabung otomatis; setiap part yang punya `.show` memutus gabungan itu, jadi pakai seperlunya. Oren, Kirana, Gupala, dan Raka bersamaan: hampir semua frame di bawah 33 ms di Mac ini. Belum diukur di HP.
+- Di renderer Compatibility yang mahal adalah jumlah mesh bertulang, bukan jumlah titik. Part yang berurutan digabung otomatis; setiap part yang punya `.show` atau `.opacity` memutus gabungan itu, jadi pakai seperlunya. Oren, Kirana, Gupala, dan Raka bersamaan: hampir semua frame di bawah 33 ms di Mac ini. Belum diukur di HP.

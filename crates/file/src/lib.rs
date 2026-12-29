@@ -60,6 +60,9 @@ pub struct Head {
     pub follow: Option<Follow>,
     #[serde(default)]
     pub facing_left: FacingLeft,
+    /// What can be seen in part, a table of bytes. Only in version 7.
+    #[serde(default)]
+    pub fades: Slice,
 }
 
 #[derive(Deserialize)]
@@ -345,9 +348,9 @@ impl File {
             return Err("is not a Bonekit character file".into());
         }
         let version = number(8).ok_or(DAMAGED)?;
-        if !(1..=6).contains(&version) {
+        if !(1..=7).contains(&version) {
             return Err(format!(
-                "has format version {version}, this program reads versions 1 to 6"
+                "has format version {version}, this program reads versions 1 to 7"
             ));
         }
         let start = number(12).ok_or(DAMAGED)? as usize + 16;

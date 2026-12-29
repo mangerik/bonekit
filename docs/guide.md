@@ -200,7 +200,7 @@ face = { on = "knob" }
 
 Colours that do for a light and a dark page: `#F04A1D` ember, `#635BFF` iris, `#0B9D6C` jade for on and done, `#E8356D` rose, `#858A94` stone for off. `#17181B` and white lie only on top of them. If the person names other colours or another style, theirs count.
 
-Look at it in the size of the page: `bonekit look light --size 200 -o light.png`. `bonekit look examples -o examples.png` shows the finished ones below the characters. What is not there yet has the scale `[0, 0]` in `[idle]`. Or `[rest]` hides it with `"eyes.show" = 0`, and a clip or a state shows it with 1; in `[idle]` there is no `show`.
+Look at it in the size of the page: `bonekit look light --size 200 -o light.png`. `bonekit look examples -o examples.png` shows the finished ones below the characters. What is not there yet has the scale `[0, 0]` in `[idle]`. Or `[rest]` hides it with `"eyes.show" = 0`, and a clip or a state shows it with 1; in `[idle]` there is no `show`. What shall come or go slowly has `"eyes.opacity"`, from 0 to 1, and that also in `[idle]`.
 
 **A line that grows and keeps its round ends** is a dot on two bones, because a scale would flatten the ends. Draw the dot with its two halves a hair apart, put the joints 0.6 apart round its middle, and let the second bone pull:
 
@@ -727,7 +727,7 @@ bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # lar
 
 Every moment has its clip and its second above it, and all moments of a clip have the same scale. The thin line is the ground. A sheet of several clips stays within 1,600 px on each side, because most agents see a larger one shrunk; `bonekit look` refuses what does not fit and says what would.
 
-It also says in words what the picture shows: whether the character stands on the ground or reaches below it, which feet are lifted and how far, which parts are hidden, and which effects show. With `--joints` it adds the place of every joint in the units of `drawing.svg`, which helps to place a slash or a hit area. Without `-o` it says only the words. The [hints](#mistakes-and-hints) of `bonekit check` stand at the end. `bonekit look --help` lists everything.
+It also says in words what the picture shows: whether the character stands on the ground or reaches below it, which feet are lifted and how far, which parts are hidden, how much is seen of what fades, and which effects show. With `--joints` it adds the place of every joint in the units of `drawing.svg`, which helps to place a slash or a hit area. Without `-o` it says only the words. The [hints](#mistakes-and-hints) of `bonekit check` stand at the end. `bonekit look --help` lists everything.
 
 ### Looking at a film
 
@@ -1059,6 +1059,7 @@ What a change writes depends on what stands in `character.toml`. The panel on th
 - The pose of the key before can stand behind the character as a faint shadow: the eye at the upper right of the stage switches it on.
 - Press a row of the timeline to choose what it moves. Pressing a key goes to its second, and Shift with the arrow keys goes to the key before or after.
 - In `[walk]` and `[run]` the feet step by themselves. Take one, and the panel shows `stride`, `cycle` and `duty` instead.
+- **Opacity**, on the panel at the right, is how much is seen of the bone in hand with everything on it. Parts without a bone of their own stand under *Carries*, those of the face on the *Face* card: press one for its opacity. It gets keys like a turn, and the stage shows it at once.
 - *Remove key* takes the key at this second away. When the last one goes, the line goes too, and the built-in movement is back.
 - Space plays the clip as in a game: with steps, swinging hair and soft beginnings. While you pose, hair and cloth hang as the clip says, without swinging.
 
@@ -1424,6 +1425,7 @@ Names of channels:
 - `<leg>.foot`: shift of the foot from where it stands (negative y is lifted). It counts from the ground and does not follow `root.pos`: when a clip of its own lifts the body off the ground, lift both feet by as much or more, or the legs stretch like stilts. `<leg>.roll`: turn of the foot (positive lifts the heel). `"<leg>.scale" = [-1, 1]` points foot and knee backwards, for a wide stance. That needs the foot as its own part with a round ankle.
 - `<chain>`: one number per bone.
 - `<part>.show`: 1 shows, 0 hides. Only in one-shot clips and `[rest]`. Works for `[face_parts]` too, and for an eye with its eyebrow by its name in `[eyes]` (`"near.show" = 0`), for example for `><` eyes.
+- `<name>.opacity`: how much of it is seen, 1 whole, 0 not at all, `0.5` half. The name is a bone, a part, a part of `[face_parts]` or an eye, and everything that rides on it fades along: `"root.opacity"` is the whole character with its shadow, `"head.opacity"` the head with its face. It stands in every clip and state and in `[rest]`, with keys, easing and waves like any other number: `"star.opacity" = [[0.0, 1], [0.2, 0]]`. It fades as one picture, so nothing that lies under its shapes shows through. After a one-shot clip it is back as before, so what shall stay away goes into a [state](#states-that-last), for a mascot or a drawn thing: `[state.gone]` with `fade = 0.6` and `"root.opacity" = 0`. In a game `[defeated]` keeps its last pose, and so what it lets fade. `.show` switches at once, `.opacity` goes slowly.
 - Distances in `character.toml` (`.pos`, `.foot`, `stride`, `lift`) are used as they are, in px of the drawing. Only the built-in numbers are fitted to the length of the legs.
 - Face: `look` two numbers from -1 to 1 (`[x, y]`), `lid` 0 open 1 closed, `lid_bend` 0 sleepy 1 happy, `brow` -1 angry 1 surprised, `mouth` 0 to 1, `pupil` around 1.
 
@@ -1700,7 +1702,7 @@ func _on_defeat_finished() -> void:
 
 ## Putting it into a web page
 
-A page can play a character without Godot. The player is two files that lie side by side, `bonekit.js` and `bonekit.wasm`, 163 KB together when the server compresses them. It moves and paints a character as Godot does; checks on every change hold both to the same pictures.
+A page can play a character without Godot. The player is two files that lie side by side, `bonekit.js` and `bonekit.wasm`, 160 KB together when the server compresses them. It moves and paints a character as Godot does; checks on every change hold both to the same pictures.
 
 1. Fetch `bonekit-web-player.zip` from the [releases page](https://github.com/mangerik/bonekit/releases) and unpack it. Releases have it from v0.1.0-alpha.8 on. It holds both files, their licences, and an example page with a mascot that answers a click. The first line of `bonekit.js` names its version. Leave `NOTICES.txt` beside the two files when you put them online.
 
@@ -1857,7 +1859,7 @@ And `send/drawing.svg`:
 - **A mascot as a button breathes, glances and blinks.** Someone alive may do that. For a thing write `kind = "ui"`.
 - **What always turns**, as in a sign for loading, belongs in `[idle]`, whose end has to meet its beginning. Say it in words as well.
 
-**When CSS is the better choice.** A plain button is made with CSS: one that changes its colour, grows a little or moves an icon. It needs nothing to load, while the player is 163 KB and every file adds some. `<bonekit-view>` is worth it for what is drawn and alive: a character in the button, a drawn switch, a loader, an icon that acts, a mascot.
+**When CSS is the better choice.** A plain button is made with CSS: one that changes its colour, grows a little or moves an icon. It needs nothing to load, while the player is 160 KB and every file adds some. `<bonekit-view>` is worth it for what is drawn and alive: a character in the button, a drawn switch, a loader, an icon that acts, a mascot.
 
 The button works as a button before the player is there, when a file is missing and without WebGL; then only the picture is not there. When the browser has lost the graphics card before anything was painted and does not get it back within two seconds, the element says `error` as it does for a missing file, so the real control of a [finished component](#finished-ones-to-take) is seen again. The player never holds back a key or the scrolling, and of the clicks only the one after a [long press that the file answers](#reactions-in-the-file). All elements of a page share one WebGL context. They ask for no frame while they are out of view, or while nothing in them moves. In Chrome on a Mac with M2 Pro, 40 icons of 40 x 40 that all move run at 60 frames per second with 0.5 ms of JavaScript in each; Firefox needs 6 ms for the same.
 
@@ -1897,9 +1899,9 @@ In a game that used the older tool, replace the `.scn` files with the new `.bone
 - Turning round is a quick mirror. What has to keep its side needs a second drawing, see [Facing left](#facing-left).
 - The movement of feet and face and the one-shot clips look right only while the game runs, not in the preview of the editor's AnimationPlayer.
 - The character scene is made anew at every import and cannot be edited. Make an inherited scene (New Inherited Scene) to add nodes.
-- Flashing a colour with `modulate` on the character is safe. With alpha below 1, overlapping parts show through each other.
+- Flashing a colour with `modulate` on the character is safe. With alpha below 1, overlapping parts show through each other. To let a character fade, write `"root.opacity"` in a clip or a state.
 - Dust is still a small bitmap, so it looks soft up close.
 - Shown much smaller than `size` in `character.toml` (about half), edges become less smooth. Build again with the size you use.
 - While it lies on the ground, the collision box still stands upright.
 - In a Web export Chrome's console shows `WebGL: INVALID_OPERATION: bindBuffer` when a hidden part appears. This is [a mistake in Godot 4.7](https://github.com/godotengine/godot/issues/124726), corrected in 4.8. The picture stays right.
-- In the Compatibility renderer the number of meshes with bones is what costs time, not the number of points. Neighbouring parts are merged automatically; every part with a `.show` breaks that merge, so use it sparingly. Oren, Kirana, Gupala and Raka together: almost every frame below 33 ms on a Mac with M2 Pro. Not measured on a phone.
+- In the Compatibility renderer the number of meshes with bones is what costs time, not the number of points. Neighbouring parts are merged automatically; every part with a `.show` or an `.opacity` breaks that merge, so use it sparingly. Oren, Kirana, Gupala and Raka together: almost every frame below 33 ms on a Mac with M2 Pro. Not measured on a phone.

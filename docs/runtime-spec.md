@@ -416,12 +416,15 @@ Channels in `lower` follow less: by the ground share times one minus the step sh
 
 **Parts.** A part is shown as its `rest` value, the [values](#values) and the [lasting states](#lasting-states) say, unless a one-shot has a track for it: above 0.5 it shows. A one-shot that was ended counts for parts as long as its weight is above 0.5.
 
+**What fades.** How much is seen of a bone, a part, a part of the face or an eye is a number like the others, from 0 to 1. Clips blend it, [values](#values), [lasting states](#lasting-states) and one-shots lie over it by their weight, and [reduced motion](#reduced-motion) treats it as they do. It is in no `lower`, and nothing that follows a point moves it. [What it looks like](#what-is-seen-in-part) stands below.
+
 ### Facing left
 
 The drawing is mirrored. If the file has `facing_left`, then in the pose:
 
 - each pair of `bones` exchanges what it does: the offset from its place at rest, the angle and the scale,
 - for each pair of `parts`, the second shows when the first should, and the first is hidden. Facing right the second is hidden.
+- two of a pair also exchange how much of them is seen, if they fade.
 
 ### Chains
 
@@ -545,6 +548,19 @@ After each tick a runtime has to give:
 
 What is drawn, from back to front: the shadow, the `skins` with the face behind the mesh number `below`, the effects, the dust.
 
+### What is seen in part
+
+`fades` in the file says which channels each thing fades with, from the outermost: all that carry it and its own. `format.md` describes the table. For each thing, from back to front:
+
+1. A channel above 0.998 does not count: the thing is whole.
+2. The outermost channel that counts makes a **group**. Things that follow each other and have the same group are painted together, each over the one before, as if they were whole, and the picture that makes is laid down with the value of the channel. So nothing shows through that lies under another shape.
+3. Every channel further in that counts is multiplied with the alpha of the thing itself, inside the group, shape by shape.
+4. The shadow is never in a group. Its alpha is multiplied with the channels that carry the whole character.
+5. What fades with an eye does so by its iris, white, lids and eyebrow. Its mask stays whole.
+6. A thing below 0.002, by its group or by its own alpha, is not painted.
+
+A group is one level deep, because Godot cannot put one inside another. A group of a single thing with a single shape is painted without a picture of its own: that looks the same and costs nothing. While everything is whole no group is made. Effects and dust do not fade.
+
 ## Accidents
 
 Things that the addon does because of how Godot works.
@@ -565,7 +581,7 @@ Things that the addon does because of how Godot works.
 
 ## Test data
 
-`tests/runtime/` holds one text file for each example character: what a game orders, what the world answers, and what the addon makes of it. Kirana, Gupala and Raka have two legs, Oren has four. Jalak and Naga have a body of their own, `body = "own"`; Naga has no legs at all. Kirana has a chain of three strikes and `facing_left`. Kirana and Naga also go through the whole [ladder](#the-ladder), every state against every order. `_mascot.txt` is the [mascot](#a-mascot) of the template, `characters/_mascot`, `_switch.txt` and `_loader.txt` are the two drawn things, and `_states.txt` is the same mascot with the [lasting states](#lasting-states), the [reactions](#reactions), the [marks](#marks) and the [follow](#following-a-point) of `tests/states.toml`. `_values.txt` is that one with the [values](#values) of `tests/values.toml` besides. The script builds them by itself.
+`tests/runtime/` holds one text file for each example character: what a game orders, what the world answers, and what the addon makes of it. Kirana, Gupala and Raka have two legs, Oren has four. Jalak and Naga have a body of their own, `body = "own"`; Naga has no legs at all. Kirana has a chain of three strikes and `facing_left`. Kirana and Naga also go through the whole [ladder](#the-ladder), every state against every order. `_mascot.txt` is the [mascot](#a-mascot) of the template, `characters/_mascot`, `_switch.txt` and `_loader.txt` are the two drawn things, and `_states.txt` is the same mascot with the [lasting states](#lasting-states), the [reactions](#reactions), the [marks](#marks) and the [follow](#following-a-point) of `tests/states.toml`. `_values.txt` is that one with the [values](#values) of `tests/values.toml` besides. `_fades.txt` is the mascot with the states and with what fades in `tests/fades.toml`, and `_ghost.txt` is Kirana with `tests/fades-game.toml`. The script builds them by itself.
 
 ### Layout
 
@@ -597,6 +613,7 @@ In a tick that a hit stop holds, the world is not asked.
 | `bone name angle [x y [sx sy]]` | Against its parent, in degrees and units. Without `x y` it is at the place in the file, without `sx sy` its scale is 1 |
 | `face look.x look.y lid lid_bend brow mouth pupil` | |
 | `hidden part ...` | Parts with a channel that do not show, by name. Only if there are any |
+| `fade name amount` | One for each channel that fades, in the order of the file |
 
 Place, scale, angle and clips of the face and the meshes follow from these numbers. Pictures of them are compared by `tests/pictures.sh`.
 

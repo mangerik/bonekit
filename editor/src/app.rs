@@ -2359,6 +2359,7 @@ impl App {
                 Some(Pick::Bone(name)) => out.push(("bone", name.clone())),
                 Some(Pick::Foot(leg)) => out.push(("footprints", format!("foot {leg}"))),
                 Some(Pick::Face) => out.push(("smile", "face".into())),
+                Some(Pick::Part(name)) => out.push(("eye", name.clone())),
                 None => {}
             }
             out.push(("clock", format!("{second:.2} s")));

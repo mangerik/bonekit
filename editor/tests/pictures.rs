@@ -255,8 +255,10 @@ fn paints_every_character_as_godot_does() {
             continue;
         };
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../godot/characters");
-        let bytes = std::fs::read(root.join(format!("{id}.bonekit"))).unwrap();
-        let c = Character::read(&bytes).unwrap();
+        let beside = folder.join(format!("{id}.bonekit"));
+        let bytes =
+            std::fs::read(beside).or_else(|_| std::fs::read(root.join(format!("{id}.bonekit"))));
+        let c = Character::read(&bytes.unwrap()).unwrap();
         let godot = image::open(&file).unwrap().to_rgb8();
         let rust = sheet(&painter, &c, |_| {});
         rust.save(folder.join(format!("{id}-rust.png"))).unwrap();

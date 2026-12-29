@@ -11,7 +11,7 @@ tools/build-page.sh || exit 1
 cargo run -q --release --locked -p bonekit-cli -- build characters/_mascot -o target/guide-page/pip.bonekit || exit 1
 if [ -z "$BONEKIT_PAINTED" ]; then
 	[ -d godot/.godot ] || "$G" --headless --path godot --import >/dev/null 2>&1
-	rm -rf "$OUT" && mkdir -p "$OUT" || exit 1
-	"$G" --path godot --rendering-method gl_compatibility --fixed-fps 60 -s ../tests/pictures.gd -- "$OUT" "$PWD"/godot/characters/*.bonekit || exit 1
+	rm -rf "$OUT" && mkdir -p "$OUT" && tests/fades.sh "$OUT" || exit 1
+	"$G" --path godot --rendering-method gl_compatibility --fixed-fps 60 -s ../tests/pictures.gd -- "$OUT" "$PWD"/godot/characters/*.bonekit "$OUT"/_*.bonekit || exit 1
 fi
 node tests/player.mjs "$OUT" "$@"

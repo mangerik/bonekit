@@ -356,6 +356,22 @@ hat = [[0.0, 0], [0.5, 12], [1.0, 0]]
     window.press("Keep");
     window.run(5);
     window.picture("way-7-kept");
+    // A shape of the canvas is a part now, and can fade like every other.
+    let made = window.text();
+    window.press("Pose");
+    window.press("wave");
+    window.press("bone hat");
+    let line = window.harness.get_by_label("Opacity").rect();
+    window.pull(line.center(), vec2(5.0, 0.0));
+    window.release(line.center() + vec2(5.0, 0.0));
+    assert!(
+        window.text().contains("\"hat.opacity\" = [["),
+        "{}",
+        window.text()
+    );
+    window.picture("way-7-fades");
+    window.command(Modifiers::COMMAND, Key::Z);
+    assert_eq!(window.text(), made);
     window.harness.state_mut().browse = Box::new(|_| {});
     window.press("Put it in a web page");
     window.run(5);

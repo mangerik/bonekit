@@ -48,6 +48,52 @@ fn point(entry: Entry) -> Option<([f64; 2], [Range<usize>; 2])> {
     }
 }
 
+/// The bone that a part hangs on. One without a point goes along with what it hangs on itself.
+fn carrier(outline: &Outline, name: &str) -> String {
+    let (parts, bones) = (outline.section("parts"), outline.section("bones"));
+    let mut name = name;
+    // No longer than there are parts, in case they hang on each other in a circle.
+    for _ in 0..=parts.len() {
+        let part = parts.iter().find(|p| p.0 == name).map(|p| p.1);
+        let Some(part) = part.filter(|p| p.get("at").is_none()) else {
+            break;
+        };
+        if bones.iter().any(|b| b.0 == name) {
+            break;
+        }
+        let on = part.get("on").and_then(Entry::word);
+        name = on.filter(|on| !on.is_empty()).unwrap_or("root");
+    }
+    name.to_string()
+}
+
+/// Every part, with the bones that move it.
+fn movers(outline: &Outline) -> Vec<(String, Vec<String>)> {
+    outline
+        .section("parts")
+        .iter()
+        .map(|(name, part)| {
+            let by = part.get("bones").map(Entry::words).unwrap_or_default();
+            let by = by.into_iter().chain(part.get("bone").and_then(Entry::word));
+            let mut by: Vec<String> = by.map(String::from).collect();
+            if by.is_empty() {
+                by.push(carrier(outline, name));
+            }
+            (name.to_string(), by)
+        })
+        .collect()
+}
+
+/// The parts that a bone moves.
+pub fn carried(text: &str, bone: &str) -> Vec<String> {
+    let outline = Outline::read(text);
+    let all = outline.map(|o| movers(&o)).unwrap_or_default();
+    let own = all
+        .into_iter()
+        .filter(|(_, by)| by.iter().any(|b| b == bone));
+    own.map(|m| m.0).collect()
+}
+
 /// Every point of the file, or nothing while the text cannot be read.
 pub fn read(text: &str) -> Vec<Joint> {
     let Ok(outline) = Outline::read(text) else {
@@ -60,38 +106,10 @@ pub fn read(text: &str) -> Vec<Joint> {
     };
     let mut out: Vec<Joint> = vec![];
     let bones = outline.section("bones");
-    // A part without a point goes along with what it hangs on.
-    let carrier = |name: &str| {
-        let mut name = name;
-        // No longer than there are parts, in case they hang on each other in a circle.
-        for _ in 0..=parts.len() {
-            let part = parts.iter().find(|p| p.0 == name).map(|p| p.1);
-            let Some(part) = part.filter(|p| p.get("at").is_none()) else {
-                break;
-            };
-            if bones.iter().any(|b| b.0 == name) {
-                break;
-            }
-            let on = part.get("on").and_then(Entry::word);
-            name = on.filter(|on| !on.is_empty()).unwrap_or("root");
-        }
-        name.to_string()
-    };
-    // Every part, with what moves it.
-    let movers: Vec<(&str, Vec<String>)> = parts
-        .iter()
-        .map(|(name, part)| {
-            let mut by = list(*part, "bones");
-            by.extend(part.get("bone").and_then(Entry::word).map(String::from));
-            if by.is_empty() {
-                by.push(carrier(name));
-            }
-            (&name[..], by)
-        })
-        .collect();
+    let movers = movers(&outline);
     let about = |name: &str, parent: &str| {
         let moves = movers.iter().filter(|(_, by)| by.iter().any(|b| b == name));
-        let moves: Vec<&str> = moves.map(|m| m.0).collect();
+        let moves: Vec<&str> = moves.map(|m| &m.0[..]).collect();
         match (parent, &moves[..]) {
             ("", _) => "the ground under the character".into(),
             (p, []) => format!("hangs on {p}"),
@@ -109,7 +127,7 @@ pub fn read(text: &str) -> Vec<Joint> {
         let parent = match parent {
             "" if name != "root" => "root".into(),
             "" => String::new(),
-            _ => carrier(parent),
+            _ => carrier(&outline, parent),
         };
         out.push(Joint {
             kind: Kind::Bone,
@@ -151,7 +169,7 @@ pub fn read(text: &str) -> Vec<Joint> {
             continue;
         };
         let on = part.get("on").and_then(Entry::word);
-        let parent = carrier(on.filter(|on| !on.is_empty()).unwrap_or("root"));
+        let parent = carrier(&outline, on.filter(|on| !on.is_empty()).unwrap_or("root"));
         out.push(Joint {
             kind: Kind::Part,
             name: name.clone(),

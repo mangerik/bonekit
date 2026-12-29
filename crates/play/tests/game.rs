@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use bonekit_play::{Actor, Character, Place, Signal, TICK};
-use kurbo::Vec2;
+use bonekit_play::{Actor, Character, Layer, Piece, Place, Shape, Signal, Slot, TICK};
+use kurbo::{Affine, Vec2};
 
 /// Degrees, units of the drawing and px. The same limit as in tests/godot.rs.
 const ALLOWED: f64 = 0.02;
@@ -155,7 +155,7 @@ impl<'t> Game<'t> {
             self.off
                 .push(format!("{at}: {shown} effects, Godot {effects}"));
         }
-        let mut effect = 0;
+        let (mut effect, mut fade) = (0, 0);
         for line in lines {
             let words: Vec<&str> = line.split(' ').collect();
             let n = |from: usize| numbers(&words[from..]);
@@ -216,9 +216,14 @@ impl<'t> Game<'t> {
                         self.off.push(format!("{at}: hides {here:?}, Godot {line}"));
                     }
                 }
+                "fade" => {
+                    self.near(at, line, &[pose.seen[fade]], &n(2));
+                    fade += 1;
+                }
                 _ => self.off.push(format!("{at}: no {line}")),
             }
         }
+        assert_eq!(fade, pose.seen.len(), "{at}");
         let shows = [
             ("trail", self.actor.trail()),
             ("hit", self.actor.hit_area().is_some()),
@@ -322,13 +327,15 @@ fn play<'t>(game: &mut Game<'t>, name: &str, scene: &'t str) {
 fn does_in_a_game_what_the_addon_does_in_godot() {
     let mut off = vec![];
     for id in [
-        "_loader", "_mascot", "_states", "_switch", "_values", "gupala", "jalak", "kirana", "naga",
-        "oren", "raka",
+        "_fades", "_ghost", "_loader", "_mascot", "_states", "_switch", "_values", "gupala",
+        "jalak", "kirana", "naga", "oren", "raka",
     ] {
         let c = if id == "_states" {
             states("")
         } else if id == "_values" {
             states("tests/values.toml")
+        } else if ["_fades", "_ghost"].contains(&id) {
+            fades(id)
         } else if id.starts_with('_') {
             template(id)
         } else {
@@ -359,6 +366,7 @@ fn does_in_a_game_what_the_addon_does_in_godot() {
         }
 
         let least = if c.is_mascot() { 8 } else { 20 };
+        let least = if id == "_ghost" { 6 } else { least };
         assert!(scenes > least, "{id}: run tests/runtime.sh --write");
         for (kind, (gap, what)) in worst {
             println!("{id}: {kind} at most {gap:.4}, {what}");
@@ -401,6 +409,31 @@ fn states(more: &str) -> Arc<Character> {
     }
     let drawing = text("characters/_mascot/drawing.svg");
     let built = bonekit_core::compile_text("_states", &data, &drawing);
+    Arc::new(Character::read(&built.ok().unwrap().bytes).unwrap())
+}
+
+/// What tests/fades.sh puts together, `_fades` or `_ghost`.
+fn fades(id: &str) -> Arc<Character> {
+    let text = |file| std::fs::read_to_string(root().join(file)).unwrap();
+    let (from, data) = match id {
+        "_fades" => (
+            "_mascot",
+            (text("characters/_mascot/character.toml")
+                + &text("tests/states.toml")
+                + &text("tests/fades.toml"))
+                .replace(
+                    "\n[idle]\n",
+                    "\n[idle]\n\"scarf.opacity\" = { base = 0.8, breath = [[0.2, 0]] }\n",
+                )
+                .replace("\n[rest]\n", "\n[rest]\n\"leaf_right.opacity\" = 0.6\n"),
+        ),
+        _ => (
+            "kirana",
+            text("characters/kirana/character.toml") + &text("tests/fades-game.toml"),
+        ),
+    };
+    let drawing = text(&format!("characters/{from}/drawing.svg"));
+    let built = bonekit_core::compile_text(id, &data, &drawing);
     Arc::new(Character::read(&built.ok().unwrap().bytes).unwrap())
 }
 
@@ -480,10 +513,10 @@ fn a_newer_file_is_refused_in_plain_words() {
     let built = bonekit_core::compile_folder(&root().join("characters/_switch"));
     let mut bytes = built.ok().unwrap().bytes;
     assert_eq!(bytes[8], 3);
-    bytes[8] = 7;
+    bytes[8] = 8;
     let why = Character::read(&bytes).err().unwrap();
     assert!(
-        why.contains("format version 7") && why.contains("versions 1 to 6"),
+        why.contains("format version 8") && why.contains("versions 1 to 7"),
         "{why}"
     );
 }
@@ -846,4 +879,62 @@ fn an_own_clip_that_is_called_like_an_attack_is_none() {
     assert!(a.attack(false), "and to an attack");
     on_floor(&mut a);
     assert_eq!((a.state(), a.strike()), ("attack", 1));
+}
+
+/// What fades with others is one picture, and what fades inside that one does it shape by shape. The shadow lies under
+/// all of it by itself, and a part of one shape needs no picture.
+#[test]
+fn the_outermost_that_fades_is_painted_as_one_picture() {
+    let c = fades("_fades");
+    let slot = |name: &str| {
+        let mut fades = c
+            .channels
+            .iter()
+            .filter(|x| matches!(x.slot, Slot::Fade(_)));
+        fades
+            .position(|x| x.name == format!("{name}.opacity"))
+            .unwrap()
+    };
+    let pieces = |seen: &[(&str, f64)]| {
+        let mut pose = c.drawn();
+        for (name, much) in seen {
+            pose.seen[slot(name)] = *much;
+        }
+        c.pieces(&pose, (Affine::IDENTITY, 0.8), &[])
+    };
+    let whole = pieces(&[]);
+    assert!(
+        whole
+            .iter()
+            .skip(1)
+            .all(|p| p.group.is_none() && p.alpha == 1.0)
+    );
+
+    let half = pieces(&[("root", 0.5)]);
+    assert_eq!(half.len(), whole.len());
+    assert_eq!(
+        (half[0].shape, half[0].alpha, half[0].group),
+        (Shape::Shadow, 0.4, None)
+    );
+    let one = half[1].group;
+    assert!(one.is_some_and(|g| g.alpha == 0.5));
+    assert!(half[1..].iter().all(|p| p.group == one && p.alpha == 1.0));
+
+    let nested = pieces(&[("root", 0.5), ("left", 0.25)]);
+    let eye = |p: &&Piece| p.alpha == 0.25 && matches!(p.layer, Layer::Inside(0));
+    assert_eq!(nested.iter().filter(eye).count(), 6);
+    assert!(nested[1..].iter().all(|p| p.group == one));
+
+    // Alone it is an eye as one picture, and the rest stands as it is.
+    let eye = pieces(&[("left", 0.25)]);
+    let (inside, rest): (Vec<&Piece>, Vec<&Piece>) = eye.iter().partition(|p| p.group.is_some());
+    assert!(inside.len() == 8 && rest.iter().skip(1).all(|p| p.alpha == 1.0));
+
+    let nose = pieces(&[("smile", 0.25)]);
+    assert!(nose.iter().all(|p| p.group.is_none()));
+    assert_eq!(nose.iter().filter(|p| p.alpha == 0.25).count(), 1);
+
+    assert_eq!(pieces(&[("root", 0.0)]).len(), 0);
+    assert_eq!(pieces(&[("root", 0.999)]).len(), whole.len());
+    assert!(pieces(&[("head", 0.0)]).len() < whole.len() - 10);
 }

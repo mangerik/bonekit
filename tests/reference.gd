@@ -272,7 +272,7 @@ func _pose(who: VectorCharacter, clip: StringName, t: float) -> void:
 	for track in base.get_track_count():
 		var path := base.track_get_path(track)
 		var names := String(path.get_concatenated_names())
-		who.get_node(names if names else ".").set(path.get_concatenated_subnames(), base.value_track_interpolate(track, 0.0 if once else t))
+		who.get_node(names if names else ".").set_indexed(NodePath(path.get_concatenated_subnames()), base.value_track_interpolate(track, 0.0 if once else t))
 	who._steps = 0.0
 	who._run = 1.0 if clip == &"run" else 0.0
 	who._layers.clear()
@@ -292,6 +292,9 @@ func _pose(who: VectorCharacter, clip: StringName, t: float) -> void:
 	for leg in who.legs:
 		who._solve_leg(leg, who.get_node(leg.target).transform)
 	who._pose_face()
+	# The tagged prototype knows no fading.
+	if who.has_method(&"_pose_fades"):
+		who.call(&"_pose_fades")
 
 
 func _sorted(list: Array) -> Array:

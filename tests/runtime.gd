@@ -65,6 +65,8 @@ func _initialize() -> void:
 func _scenes(c: VectorCharacter, id: String) -> Array:
 	var long := func(clip: String) -> int: return ceili((c.get_node("AnimationPlayer") as AnimationPlayer).get_animation(clip).length * 60.0)
 	var own := c.own_clips()
+	if c.fades:
+		return _fade_scenes(c, own, long)
 	if c.mascot:
 		return _mascot_scenes(c, own, long)
 	var run := func(part: float) -> float: return part * c.walk_speed / c.run_speed     # this part of the walk, asked for as a run
@@ -190,6 +192,35 @@ func _value_scenes(clip: String, long: int) -> Array:
 		{name = "values with reduced motion", ticks = 260, every = 7, orders = [[1, "calm", 1], [10, "value", "tide", 0.8], [30, "value", "scroll", 0.9], [60, "calm", 0], [120, "value", "tide", 0.1], [125, "calm", 1], [160, "value", "scroll", 0.1], [200, "calm", 0]]},
 		{name = "answers to marks of a value", ticks = 120, orders = [[5, "value", "tide", 1.0], [60, "value", "tide", 0.0]], answers = {"clip_mark" = ["value", "tide", 0.2]}},
 	]
+
+
+## What fades in tests/fades.toml, with states and a value, and in tests/fades-game.toml, where the arms and the staff change
+## places when it faces left.
+func _fade_scenes(c: VectorCharacter, own: Array, long: Callable) -> Array:
+	var list := [
+		{name = "stand", ticks = 200, orders = []},
+	]
+	if c.mascot:
+		list.append_array([
+			{name = "size and place", ticks = 160, orders = [[5, "play", own[0]], [30, "size", c.size * 1.5], [50, "place", 300.0, -40.0]]},
+			{name = "fades away", ticks = 200, every = 7, orders = [[5, "set", "gone", 1], [100, "set", "gone", 0]]},
+			{name = "turns round halfway", ticks = 160, every = 3, orders = [[5, "set", "gone", 1], [20, "set", "gone", 0], [30, "set", "gone", 1], [90, "set", "gone", 0], [100, "play", "haze"]]},
+			{name = "two that fade", ticks = 260, every = 7, orders = [[5, "set", "pale", 1], [40, "set", "gone", 1], [90, "set", "pale", 0], [120, "set", "gone", 0], [140, "set", "hover", 1], [170, "set", "pale", 1]]},
+			{name = "a clip under a state", ticks = 260, every = 7, orders = [[5, "play", "vanish"], [20, "set", "pale", 1], [90, "play", "haze"], [100, "set", "gone", 1], [130, "set", "gone", 0], [190, "play", "fog"]]},
+			{name = "along a value", ticks = 220, every = 7, orders = [[5, "value", "mist", 0.6], [50, "value", "mist", 1.0], [90, "play", "haze"], [120, "value", "mist", 0.0], [160, "set", "pale", 1]]},
+			{name = "in a hit stop", ticks = 90, every = 3, orders = [[5, "set", "gone", 1], [15, "hit_stop", 0.3]]},
+			{name = "to the left", ticks = 200, every = 7, orders = [[5, "face", -1.0], [10, "play", "haze"], [60, "face", 1.0], [80, "value", "mist", 0.5]]},
+			{name = "with reduced motion", ticks = 300, every = 7, orders = [[1, "calm", 1], [10, "set", "pale", 1], [40, "set", "gone", 1], [70, "set", "gone", 0], [90, "value", "mist", 0.7], [120, "play", "haze"], [220, "calm", 0], [240, "set", "pale", 0]]},
+		])
+	else:
+		list.append_array([
+			{name = "to the left", ticks = 300, every = 7, orders = [[5, "face", -1.0], [10, "play", "empty_hand"], [50, "face", 1.0], [70, "face", -1.0], [110, "play", "ghost"], [150, "face", 1.0]]},
+			{name = "in a game", ticks = 400, every = 11, orders = [[5, "play", "ghost"], [30, "attack"], [90, "play", "empty_hand"], [110, "hurt", -200.0, 0.0], [160, "play", "faint"], [180, "jump"], [240, "play", "ghost"], [260, "move", -1.0], [330, "defeat"]]},
+			{name = "with reduced motion", ticks = 200, every = 7, orders = [[1, "calm", 1], [5, "play", "ghost"], [120, "play", "empty_hand"]]},
+		])
+	for clip: String in own.filter(func(id): return id in ["vanish", "haze", "fog", "ghost", "empty_hand", "faint"]):
+		list.append({name = "own " + clip, ticks = 2 * long.call(clip) + 60, every = 7, orders = [[5, "play", clip], [long.call(clip) + 20, "play", clip]]})
+	return list
 
 
 ## The reactions and marks of tests/states.toml: click takes turns between three clips, double_click and hold have one, seen
@@ -444,6 +475,13 @@ func _look() -> void:
 	var hidden: Array = _sorted(who._off.keys().filter(func(part): return who._off[part]))
 	if hidden:
 		out.append("hidden " + " ".join(hidden))
+	for i in who.fades.size():
+		out.append("fade %s %s" % [who.fades[i].number.get_name(who.fades[i].number.get_name_count() - 1), _n(_seen_of(i))])
+
+
+## How much is seen of one of the things that fade.
+func _seen_of(which: int) -> float:
+	return who.get_node(who.fades[which].number).modulate.a
 
 
 func _f(x: float) -> String:

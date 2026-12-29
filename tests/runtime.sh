@@ -25,6 +25,7 @@ cargo build -q --release --locked -p bonekit-cli || fail "bonekit does not build
 for id in _mascot _switch _loader; do target/release/bonekit build characters/$id -o target/runtime/$id.bonekit >/dev/null || fail "characters/$id does not build"; done
 tests/states.sh target/runtime/_states && target/release/bonekit build target/runtime/_states -o target/runtime/_states.bonekit >/dev/null || fail "tests/states.toml does not build"
 tests/states.sh target/runtime/_values tests/values.toml && target/release/bonekit build target/runtime/_values -o target/runtime/_values.bonekit >/dev/null || fail "tests/values.toml does not build"
+tests/fades.sh target/runtime || fail "tests/fades.toml does not build"
 for file in godot/characters/*.bonekit target/runtime/_*.bonekit; do beside "$(basename "$file")" write "$OUT/new" "$PWD/$file"; done
 beside fault fault "$OUT/fault" "$PWD/godot/characters/naga.bonekit"
 wait

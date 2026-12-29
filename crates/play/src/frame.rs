@@ -36,14 +36,30 @@ pub enum Shape {
 #[derive(Clone, Copy, Debug)]
 pub struct Piece {
     pub shape: Shape,
+    /// Its row in the table of what fades.
+    thing: usize,
     pub layer: Layer,
-    /// Less than 1 only for the shadow of a character in the air.
+    /// Less than 1 for the shadow of a character in the air and for what fades. That of an eye stands at what lies inside.
     pub alpha: f32,
+    /// Belongs to a picture that is laid down as a whole.
+    pub group: Option<Group>,
     /// Brings the points to their places in the drawing.
     pub by: Affine,
     /// Only eyelids have one.
     pub arc: Arc,
 }
+
+/// Pieces that follow each other and have the same group are painted together, each over the one before, and the
+/// picture that makes is laid down so much seen. That is how a part fades without showing what lies under its shapes.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Group {
+    /// The `Slot::Fade` it is laid down with.
+    pub of: usize,
+    pub alpha: f32,
+}
+
+/// Less of a thing than this is not seen, and less missing is not either.
+const UNSEEN: f64 = 0.002;
 
 /// Before anything else the points of a mesh hang lower by `drop`, 48 units to each side of `middle`, in a parabola.
 #[derive(Clone, Copy, Default, Debug)]
@@ -53,11 +69,13 @@ pub struct Arc {
 }
 
 impl Piece {
-    fn body(shape: Shape, by: Affine) -> Piece {
+    fn body(shape: Shape, thing: usize, by: Affine) -> Piece {
         Piece {
             shape,
+            thing,
             layer: Layer::Body,
             alpha: 1.0,
+            group: None,
             by,
             arc: Arc::default(),
         }
@@ -77,8 +95,9 @@ impl Piece {
 
 pub struct Batch {
     pub layer: Layer,
-    /// Less than 1 only for the shadow of a character in the air.
+    /// As those of a `Piece`.
     pub alpha: f32,
+    pub group: Option<Group>,
     pub first: u32,
     pub count: u32,
 }
@@ -103,12 +122,13 @@ impl Frame {
         self.vertices.extend(points);
         self.indices.extend(mesh.triangles.iter().map(|i| base + i));
         let count = mesh.triangles.len() as u32;
-        let (layer, alpha) = (piece.layer, piece.alpha);
+        let (layer, alpha, group) = (piece.layer, piece.alpha, piece.group);
         match self.batches.last_mut() {
-            Some(b) if b.layer == layer && b.alpha == alpha => b.count += count,
+            Some(b) if (b.layer, b.alpha, b.group) == (layer, alpha, group) => b.count += count,
             _ => self.batches.push(Batch {
                 layer,
                 alpha,
+                group,
                 first,
                 count,
             }),
@@ -223,7 +243,7 @@ impl Character {
     pub fn pieces(&self, pose: &Pose, shadow: (Affine, f32), effects: &[Picture]) -> Vec<Piece> {
         let mut out = vec![Piece {
             alpha: shadow.1,
-            ..Piece::body(Shape::Shadow, shadow.0)
+            ..Piece::body(Shape::Shadow, 0, shadow.0)
         }];
         let below = self.file.head.face.as_ref().map_or(usize::MAX, |f| f.below);
         for (n, skin) in self.skins.iter().enumerate() {
@@ -231,25 +251,63 @@ impl Character {
                 self.face(&mut out, pose);
             }
             if skin.switch.is_none_or(|p| pose.shown[p]) {
-                out.push(Piece::body(Shape::Skin(n), Affine::IDENTITY));
+                out.push(Piece::body(Shape::Skin(n), 1 + n, Affine::IDENTITY));
             }
         }
         if self.skins.len() == below {
             self.face(&mut out, pose);
         }
+        if self.fades > 0 {
+            self.fade(&mut out, pose);
+        }
         for p in effects {
             let e = &self.file.head.effects[p.effect];
             let own = Affine::translate(p.at) * Affine::rotate(p.angle) * Affine::scale(p.scale);
             let by = own * Affine::translate(-vec(e.at));
-            out.push(self.picture(&e.frames[p.frame], by));
+            out.push(self.picture(&e.frames[p.frame], 0, by));
         }
         out
     }
 
-    fn picture(&self, name: &str, by: Affine) -> Piece {
+    /// How much of each piece is seen. The outermost thing that is seen in part carries all of its pieces as one picture,
+    /// and what fades inside that one does it shape by shape.
+    fn fade(&self, pieces: &mut Vec<Piece>, pose: &Pose) {
+        let table = self.file.bytes(self.file.head.fades).unwrap_or(&[]);
+        let row = |thing: usize| &table[thing * (self.fades + 1)..];
+        for p in pieces.iter_mut() {
+            for (of, (seen, with)) in pose.seen.iter().zip(row(p.thing)).enumerate() {
+                if *with == 0 || *seen > 1.0 - UNSEEN {
+                    continue;
+                }
+                let alpha = *seen as f32;
+                if p.group.is_none() && p.shape != Shape::Shadow {
+                    p.group = Some(Group { of, alpha });
+                } else if !matches!(p.layer, Layer::Mask(_)) {
+                    p.alpha *= alpha;
+                }
+            }
+        }
+        let seen = |p: &Piece| p.group.map_or(p.alpha, |g| p.alpha.min(g.alpha));
+        pieces.retain(|p| seen(p) >= UNSEEN as f32);
+        // A single shape needs no picture of its own.
+        for i in 0..pieces.len() {
+            let of = |i: usize| pieces.get(i).and_then(|p| p.group);
+            let shape = match pieces[i].shape {
+                Shape::Picture(n) => 1 + self.skins.len() + n,
+                _ => pieces[i].thing,
+            };
+            let alone = i > 0 && of(i - 1) != of(i) && of(i + 1) != of(i);
+            if let Some(group) = of(i).filter(|_| alone && row(shape)[self.fades] > 0) {
+                pieces[i].alpha *= group.alpha;
+                pieces[i].group = None;
+            }
+        }
+    }
+
+    fn picture(&self, name: &str, thing: usize, by: Affine) -> Piece {
         let found = self.pictures.iter().position(|p| p.0 == name);
         let found = found.expect("looked up when the file was read");
-        Piece::body(Shape::Picture(found), by)
+        Piece::body(Shape::Picture(found), thing, by)
     }
 
     fn hidden(&self, pose: &Pose, part: &str) -> bool {
@@ -271,7 +329,9 @@ impl Character {
         let base = self.place(pose, bone) * Affine::translate(-self.joints[bone]);
         let look = |depth: Pair| Vec2::new(pose.look.x * depth[0], pose.look.y * depth[1]);
         let pinned = |at: Pair| Affine::translate(-vec(at));
+        let first = 1 + self.skins.len() + self.pictures.len();
         for (n, e) in face.eyes.iter().enumerate() {
+            let thing = first + n;
             if self.hidden(pose, &e.name) {
                 continue;
             }
@@ -296,27 +356,27 @@ impl Character {
                     * pinned(e.lid_at);
                 Piece {
                     arc,
-                    ..self.picture(name, hung)
+                    ..self.picture(name, thing, hung)
                 }
             };
             let inside = [
-                self.picture(&e.white, eye * pinned(e.at)),
-                self.picture(&e.iris, iris * at_iris),
-                self.picture(&e.pupil, grown * at_iris),
-                self.picture(&e.glint, iris * at_iris),
+                self.picture(&e.white, thing, eye * pinned(e.at)),
+                self.picture(&e.iris, thing, iris * at_iris),
+                self.picture(&e.pupil, thing, grown * at_iris),
+                self.picture(&e.glint, thing, iris * at_iris),
                 hang(&e.lid_low, down + low),
                 hang(&e.lid, down),
             ];
             out.extend(inside.map(|p| p.within(Layer::Inside(n))));
-            let mask = self.picture(&e.mask, eye * pinned(e.at));
-            out.push(mask.within(Layer::Mask(n)));
+            let mask = self.picture(&e.mask, thing, eye * pinned(e.at));
             let at = vec(e.brow_at)
                 + look(e.brow_depth)
                 + Vec2::new(0.0, mix(0.0, 10.0, lid) - brow * 11.0);
             let turned = Affine::translate(at) * Affine::rotate(-brow * e.tilt);
-            out.push(self.picture(&e.brow, base * turned * pinned(e.brow_at)));
+            out.push(mask.within(Layer::Mask(n)));
+            out.push(self.picture(&e.brow, thing, base * turned * pinned(e.brow_at)));
         }
-        for p in &face.parts {
+        for (n, p) in face.parts.iter().enumerate() {
             let mut own = Affine::translate(vec(p.at) + look(p.depth));
             let mut shown = !self.hidden(pose, &p.name);
             if face.mouth_open.as_ref() == Some(&p.name) {
@@ -326,7 +386,8 @@ impl Character {
                 shown &= mouth <= 0.04;
             }
             if shown {
-                out.push(self.picture(&p.name, base * own * pinned(p.at)));
+                let thing = first + face.eyes.len() + n;
+                out.push(self.picture(&p.name, thing, base * own * pinned(p.at)));
             }
         }
     }

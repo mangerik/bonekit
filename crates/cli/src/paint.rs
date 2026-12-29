@@ -2,7 +2,7 @@
 //! 8 bits. It says once more what editor/src/paint.rs says in WGSL, so that a picture needs neither a window nor a driver.
 
 use bonekit_core::Mesh;
-use bonekit_play::{Character, Frame, Layer, Vertex};
+use bonekit_play::{Character, Frame, Group, Layer, Vertex};
 
 pub struct Canvas {
     pub size: [usize; 2],
@@ -77,23 +77,32 @@ impl Canvas {
         let a = &c.file.head.atlas;
         let atlas = [a.width as usize, a.height as usize];
         let mut eyes: Vec<Canvas> = vec![];
+        let mut open: Option<(Group, Canvas)> = None;
         for b in &frame.batches {
+            if open.as_ref().map(|o| o.0) != b.group {
+                self.lay(open.take());
+                open = b.group.map(|g| (g, Canvas::new(self.size, [0; 4])));
+            }
+            let whole = match &mut open {
+                Some((_, own)) => own,
+                None => &mut *self,
+            };
             let corners = &frame.indices[b.first as usize..(b.first + b.count) as usize];
             let triangles = corners.as_chunks::<3>().0.iter();
             let triangles = triangles.map(|t| t.map(|i| &frame.vertices[i as usize]));
             let onto = match b.layer {
-                Layer::Body => &mut *self,
+                Layer::Body => whole,
                 Layer::Inside(n) => {
                     while eyes.len() <= n {
-                        eyes.push(Canvas::new(self.size, [0; 4]));
+                        eyes.push(Canvas::new(whole.size, [0; 4]));
                     }
                     &mut eyes[n]
                 }
                 Layer::Mask(n) => {
                     for t in triangles {
-                        triangle(t, self.size, view, |i, _, cover| {
+                        triangle(t, whole.size, view, |i, _, cover| {
                             let inside = eyes[n].pixels[i];
-                            self.blend(i, inside.map(|p| f32::from(p) / 255.0 * cover));
+                            whole.blend(i, inside.map(|p| f32::from(p) / 255.0 * cover));
                         });
                     }
                     continue;
@@ -108,6 +117,15 @@ impl Canvas {
                     }
                 });
             }
+        }
+        self.lay(open);
+    }
+
+    /// Puts what was painted as one picture on this canvas, as much seen as its group says.
+    fn lay(&mut self, picture: Option<(Group, Canvas)>) {
+        let Some((group, own)) = picture else { return };
+        for (i, p) in own.pixels.iter().enumerate().filter(|(_, p)| p[3] > 0) {
+            self.blend(i, p.map(|n| f32::from(n) / 255.0 * group.alpha));
         }
     }
 }

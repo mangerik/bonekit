@@ -23,6 +23,7 @@ cargo build -q --release --locked -p bonekit-cli || fail "bonekit does not build
 for id in _mascot _switch _loader; do target/release/bonekit build characters/$id -o $TOP/$id.bonekit >/dev/null || fail "characters/$id does not build"; done
 tests/states.sh $TOP/_states && target/release/bonekit build $TOP/_states -o $TOP/_states.bonekit >/dev/null || fail "tests/states.toml does not build"
 tests/states.sh $TOP/_values tests/values.toml && target/release/bonekit build $TOP/_values -o $TOP/_values.bonekit >/dev/null || fail "tests/values.toml does not build"
+tests/fades.sh $TOP || fail "tests/fades.toml does not build"
 godot -s ../tests/core.gd -- "$PWD/tests/runtime" "$PWD"/godot/characters/*.bonekit "$PWD"/$TOP/_*.bonekit >$TOP/log 2>&1
 result=$?
 grep -v "^Godot Engine\|^Initialize\|^$" $TOP/log
@@ -33,7 +34,7 @@ grep -E "^FAIL|^      |ERROR|^ALL OK" $TOP/log
 [ $result = 0 ] && ! grep -q "ERROR" $TOP/log || fail "a check of tests/check.gd"
 if [ "$1" = --pictures ]; then
 	for runtime in gdscript rust; do
-		mkdir $TOP/$runtime && BONEKIT_RUNTIME=$runtime "$G" --path $TOP/godot --rendering-method gl_compatibility --fixed-fps 60 -s ../tests/pictures.gd -- "$PWD/$TOP/$runtime" "$PWD"/godot/characters/*.bonekit >$TOP/log 2>&1 || { cat $TOP/log; fail "no pictures"; }
+		mkdir $TOP/$runtime && BONEKIT_RUNTIME=$runtime "$G" --path $TOP/godot --rendering-method gl_compatibility --fixed-fps 60 -s ../tests/pictures.gd -- "$PWD/$TOP/$runtime" "$PWD"/godot/characters/*.bonekit "$PWD/$TOP/_ghost.bonekit" >$TOP/log 2>&1 || { cat $TOP/log; fail "no pictures"; }
 	done
 	godot -s ../tests/pictures.gd -- compare "$PWD/$TOP/gdscript" "$PWD/$TOP/rust" | grep -E "^(ok|FAIL)" | tee $TOP/log
 	grep -q "^ok" $TOP/log && ! grep -q FAIL $TOP/log || fail "the pictures differ"

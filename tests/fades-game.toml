@@ -1,0 +1,16 @@
+
+# What fades, for Kirana, who holds things and changes hands when she turns round. See tests/fades.sh.
+[clip.ghost]
+length = 1.5
+"root.opacity" = [[0, 1], [0.7, 0.35], [1.5, 1]]
+"head.opacity" = [[0, 1], [0.7, 0.6], [1.5, 1]]
+
+[clip.empty_hand]
+length = 1.2
+"staff.show" = 1
+"staff.opacity" = [[0, 1], [0.6, 0.2, -1.8], [1.2, 1]]
+"an_l.opacity" = [[0, 1], [0.6, 0.5], [1.2, 1]]
+
+[clip.faint]
+length = 1
+"chest.opacity" = { base = 0.5, sin = [[0.3, 1]] }

@@ -94,6 +94,7 @@ pub enum Kind {
     Leg,
     Face,
     Part,
+    Fade,
 }
 
 /// What a clip does with a channel: as written in a file, or the sway every chain gets by itself.
@@ -137,7 +138,15 @@ pub struct Clip {
 }
 
 /// Parts of a name after its dot. Without quotes TOML reads such a name as a table.
-pub const AFTER_DOT: [&str; 5] = ["pos", "scale", "foot", "roll", "show"];
+pub const AFTER_DOT: [&str; 6] = ["pos", "scale", "foot", "roll", "show", OPACITY];
+/// How much of a part is seen, from 0 to 1, with everything that rides on it.
+pub const OPACITY: &str = "opacity";
+pub const NOT_SEEN_SO: &str = "opacity goes from 0, not seen, to 1, seen whole. Half of it is 0.5";
+
+/// Whether a thing with this channel can also have one for how much of it is seen.
+pub fn can_fade(channel: &Channel) -> bool {
+    matches!(channel.kind, Kind::Bone | Kind::Part)
+}
 
 pub struct Rig<'r> {
     pub channels: &'r [Channel],
@@ -217,10 +226,18 @@ pub fn build(
                     let chains = rig.chains.iter().map(|c| &c.0[..]);
                     let known = rig.channels.iter().map(|c| &c.name[..]).chain(chains);
                     let near = nearest(name, known);
+                    let who = name.strip_suffix(".opacity");
+                    let near = who.map_or(near, |who| {
+                        let can = rig.channels.iter().filter(|c| can_fade(c));
+                        nearest(who, can.map(|c| &c.target[..]))
+                    });
                     let part = name.split('.').next().unwrap_or(name);
                     let shown = format!("{part}.show");
                     let still = rig.ui && rig.channels.iter().any(|c| c.name == shown);
                     let text = match still {
+                        _ if who.is_some() => {
+                            format!("no bone, part, face part or eye is called so{near}")
+                        }
                         true => format!(
                             "the part \"{part}\" cannot move yet. Give it the point it turns and grows round: {part} = {{ at = [x, y] }} in [parts]"
                         ),
@@ -240,9 +257,24 @@ pub fn build(
                 );
                 break;
             }
-            let Some((smooth, keys)) = reader.keys(motion, &rig.channels[channel], i) else {
+            let Some((smooth, mut keys)) = reader.keys(motion, &rig.channels[channel], i) else {
                 break;
             };
+            if let (Kind::Fade, Motion::Written { entry, .. }) =
+                (rig.channels[channel].kind, motion)
+            {
+                // A wave that reaches an end may be past it by its last digit.
+                if keys
+                    .iter()
+                    .any(|k| !(-1e-6..=1.000001).contains(&k.value[0]))
+                {
+                    reader.error(entry.at, NOT_SEEN_SO);
+                    break;
+                }
+                for key in &mut keys {
+                    key.value[0] = key.value[0].clamp(0.0, 1.0);
+                }
+            }
             // A bone may be keyed by itself after its chain: the last one wins, in the first one's place.
             let track = Track {
                 channel,

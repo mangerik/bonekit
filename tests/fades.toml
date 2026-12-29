@@ -1,0 +1,36 @@
+
+# What fades, for the mascot of the template, behind tests/states.toml. tests/fades.sh and `cargo test` put them together,
+# with "scarf.opacity" in [idle] and "leaf_right.opacity" in [rest], because no example character has them all.
+
+# All of it, with its face and its shadow.
+[clip.vanish]
+length = 1.2
+"root.opacity" = [[0, 1], [0.6, 0, 0.5], [0.8, 0], [1.2, 1, -1.8]]
+
+# A bone with all that rides on it, and in it one eye, a part of the face and an arm that fade by themselves.
+[clip.haze]
+length = 1.6
+"head.opacity" = [[0, 1], [0.5, 0.4], [1.1, 0.4], [1.6, 1]]
+"left.opacity" = [[0, 1], [0.3, 0.3], [1.3, 0.3], [1.6, 1]]
+"smile.opacity" = { base = 0.6, sin = [[0.4, 2]] }
+"arm_l2.opacity" = [[0, 1], [0.8, 0.5, -1.8], [1.6, 1]]
+
+# Lies over the clips, and comes and goes with its own fade.
+[state.gone]
+fade = 0.5
+"root.opacity" = 0
+
+[state.pale]
+fade = 0.2
+length = 0.8
+"body.opacity" = { base = 0.5, sin = [[0.3, 1]] }
+"right.opacity" = 0.5
+
+[clip.fog]
+length = 1
+"arm_right.opacity" = [[0, 1], [1, 0]]
+"leaf_right.opacity" = [[0, 0.2], [1, 1]]
+
+[value.mist]
+clip = "fog"
+ease = 0.3

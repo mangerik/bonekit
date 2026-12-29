@@ -14,7 +14,8 @@ use kurbo::{Affine, Vec2 as Way};
 use crate::bench::Bench;
 use crate::document::{Document, Finished};
 use crate::earth::Touch;
-use crate::joints::Kind;
+use crate::icons::icon;
+use crate::joints::{self, Kind};
 use crate::look::{
     self, ACCENT, ACCENT_LIGHT, BRIGHT, CHOSEN, FIELD, HOVER, INK, LINE, MUTED, SIZE, SMALL, SOFT,
     TEXT, Weight,
@@ -23,6 +24,8 @@ use crate::motion::{self, Form, Spot, Start};
 use crate::stage::Place;
 
 const REACH: f32 = 15.0;
+/// How the channel ends that says how much of a thing is seen.
+const OPACITY: &str = ".opacity";
 /// Of the panel on the right: its title, its rim, and one row with a number.
 const TITLE: f32 = 44.0;
 const FACE: [(&str, &str, [f64; 2]); 5] = [
@@ -38,6 +41,8 @@ pub enum Pick {
     Bone(String),
     Foot(String),
     Face,
+    /// A drawn part, an eye or a part of the face by itself, which can only fade.
+    Part(String),
 }
 
 /// What the hand does with what it holds.
@@ -120,6 +125,10 @@ impl<'a> Moment<'a> {
     /// All numbers the file would write for a channel at this second.
     fn values(&self, name: &str, over: &[(usize, [f64; 2])]) -> Vec<f64> {
         let channels = self.channels(name);
+        // Nothing lets it fade so far.
+        if channels.is_empty() && name.ends_with(OPACITY) {
+            return vec![1.0];
+        }
         let mut out = vec![];
         for i in channels {
             let held = over.iter().find(|o| o.0 == i).map(|o| o.1);
@@ -159,19 +168,39 @@ impl Hand {
             Some(Pick::Bone(name)) => {
                 let chains = &c.file.head.chains;
                 let chain = chains.iter().find(|x| x.bones.contains(name));
-                let own = chain.map_or(name, |x| &x.name).clone();
-                match is_trunk(c, name) {
-                    true => vec![own, format!("{name}.pos"), "root.scale".into()],
-                    false => vec![own],
+                let mut all = vec![chain.map_or(name, |x| &x.name).clone()];
+                if is_trunk(c, name) {
+                    all.extend([format!("{name}.pos"), "root.scale".into()]);
                 }
+                all.extend(self.opacity(c));
+                all
             }
-            Some(Pick::Foot(leg)) => vec![format!("{leg}.foot"), format!("{leg}.roll")],
+            Some(Pick::Foot(leg)) => {
+                let mut all = vec![format!("{leg}.foot"), format!("{leg}.roll")];
+                all.extend(self.opacity(c));
+                all
+            }
+            // Also before anything lets it fade.
+            Some(Pick::Part(_)) => return self.opacity(c).into_iter().collect(),
             Some(Pick::Face) => {
                 let values = FACE.iter().map(|f| f.0.to_string());
                 ["look".to_string()].into_iter().chain(values).collect()
             }
         };
         names.into_iter().filter(known).collect()
+    }
+
+    /// The channel that says how much of what is chosen is seen. A leg fades from its hip on.
+    fn opacity(&self, c: &Character) -> Option<String> {
+        let name = match self.chosen.as_ref()? {
+            Pick::Bone(name) | Pick::Part(name) => name,
+            Pick::Foot(leg) => {
+                let leg = c.legs.iter().find(|l| l.name == *leg)?;
+                &c.file.head.bones[leg.bones[0]].name
+            }
+            Pick::Face => return None,
+        };
+        Some(format!("{name}{OPACITY}"))
     }
 
     /// What is chosen and how it stands, in words for somebody who does not see it, and its channels.
@@ -219,6 +248,7 @@ impl Hand {
                 let all = channels.iter().map(|n| format!("{n} {}", list(&values(n))));
                 format!("face: {}", all.collect::<Vec<_>>().join(", "))
             }
+            Pick::Part(name) => format!("part {name}: opacity {}", list(&values(&channels[0]))),
         };
         Some((text, channels))
     }
@@ -238,7 +268,10 @@ impl Hand {
             Some(Pick::Bone(bone.into()))
         } else {
             let face = layer == "look" || FACE.iter().any(|f| f.0 == layer);
-            face.then_some(Pick::Face)
+            match layer.strip_suffix(OPACITY) {
+                Some(part) => Some(Pick::Part(part.into())),
+                None => face.then_some(Pick::Face),
+            }
         };
     }
 
@@ -469,12 +502,14 @@ impl Hand {
         let c = at.c();
         let clip = &c.clips[at.clip];
         let channels = at.channels(channel);
-        let Some(first) = channels.first() else {
+        let first = channels.first().map(|i| c.channels[*i].slot);
+        let fades = channel.ends_with(OPACITY);
+        if first.is_none() && !fades {
             return;
-        };
+        }
         let section = document.section_of(at.name());
-        let digits = match c.channels[*first].slot {
-            Slot::Face(_) => 2,
+        let digits = match first.unwrap_or(Slot::Fade(0)) {
+            Slot::Face(_) | Slot::Fade(_) => 2,
             _ if channel.ends_with(".scale") => 2,
             // Files write angles with a point, distances and lists of angles without one.
             Slot::Bone(..) | Slot::Foot(..) if values.len() == 1 => 1,
@@ -501,6 +536,7 @@ impl Hand {
             };
             let rest = match motion::form(&document.text, spot) {
                 Form::Absent if !clip.looped => values.clone(),
+                _ if channels.is_empty() => vec![1.0],
                 _ => channels.iter().flat_map(resting).collect(),
             };
             let built_in = at.finished.built_in(&section, channel);
@@ -715,6 +751,7 @@ impl Hand {
             }
             Some(Pick::Foot(leg)) => ("footprints", format!("foot {leg}"), String::new()),
             Some(Pick::Face) => ("smile", "Face".into(), String::new()),
+            Some(Pick::Part(name)) => ("eye", name.clone(), "drawn part".into()),
             None => ("play", at.name().into(), String::new()),
         };
         let head = r.with_max_y(r.top() + TITLE);
@@ -891,7 +928,13 @@ impl Hand {
         }
         y = hit_area(ui, r, y, at, document);
         if let Pick::Bone(name) = &chosen {
-            y = self.carries(&p, r, y, at, name, bench);
+            y = self.carries(ui, r, y, at, name, bench, &document.text);
+        }
+        if let (Pick::Face, Some(face)) = (&chosen, &c.file.head.face) {
+            let eyes = face.eyes.iter().map(|e| &e.name[..]);
+            let names: Vec<&str> = eyes.chain(face.parts.iter().map(|p| &p.name[..])).collect();
+            look::section(&p, r, &mut y, "Parts", "", "");
+            self.parts(ui, r, &mut y, &names);
         }
         (y, second)
     }
@@ -948,8 +991,13 @@ impl Hand {
             if !two {
                 let place = look::row(r, &mut y);
                 let mut new = value;
-                let name = "Turn at the key";
-                let response = look::number(ui, place, "Turn", name, "°", &mut new, 1);
+                let response = match main.ends_with(OPACITY) {
+                    true => slider(ui, place, "Opacity", &mut new, [0.0, 1.0]),
+                    false => {
+                        let name = "Turn at the key";
+                        look::number(ui, place, "Turn", name, "°", &mut new, 1)
+                    }
+                };
                 if new != value {
                     let mut values = values.clone();
                     values[self.part(c)] = new;
@@ -1023,31 +1071,35 @@ impl Hand {
     }
 
     /// What hangs on the bone, and what it draws.
+    #[allow(clippy::too_many_arguments)]
     fn carries(
-        &self,
-        p: &Painter,
+        &mut self,
+        ui: &mut Ui,
         r: Rect,
         mut y: f32,
         at: Moment,
         name: &str,
         bench: &Bench,
+        text: &str,
     ) -> f32 {
         let c = at.c();
-        let Some((i, joint)) = c.bone(name).zip(bench.joint(name)) else {
+        let Some(i) = c.bone(name) else {
             return y;
         };
+        let p = &ui.painter().with_clip_rect(ui.clip_rect());
         let names = (0..c.parents.len()).filter(|k| c.parents[*k] == Some(i));
         let bones: Vec<&str> = names.map(|k| &c.file.head.bones[k].name[..]).collect();
-        let parts = joint
-            .about
-            .split_once("moves ")
-            .map_or("", |(_, parts)| parts);
+        let parts = joints::carried(text, name);
+        let parts: Vec<&str> = parts.iter().map(|p| &p[..]).collect();
         let count = |n: usize, one: &str| match n {
             1 => format!("1 {one}"),
             n => format!("{n} {one}s"),
         };
-        let drawn = parts.split(", ").filter(|p| !p.is_empty()).count();
-        let says = format!("{}, {}", count(bones.len(), "bone"), count(drawn, "part"));
+        let says = format!(
+            "{}, {}",
+            count(bones.len(), "bone"),
+            count(parts.len(), "part")
+        );
         look::section(p, r, &mut y, "Carries", "", &says);
         let mut say = |label: &str, what: &str| {
             let row = look::row(r, &mut y);
@@ -1066,25 +1118,35 @@ impl Hand {
         if !bones.is_empty() {
             say("Bones", &bones.join(", "));
         }
-        if !parts.is_empty() {
-            say(
-                if drawn == 1 {
-                    "Drawn part"
-                } else {
-                    "Drawn parts"
-                },
-                parts,
-            );
-        }
         // The heights at which its first part bends, which belong to the bones after the first.
-        let part = parts.split(", ").next().unwrap_or(parts);
+        let part = parts.first().unwrap_or(&"");
         let bends = bench.joints().filter(|j| j.kind == Kind::Bend);
         let own = bends.filter(|j| j.name.starts_with(&format!("{part} at ")));
         let heights: Vec<String> = own.map(|j| look::figure(j.at[1], 1)).collect();
         if !heights.is_empty() {
             say("Bends at", &heights.join(", "));
         }
+        self.parts(ui, r, &mut y, &parts);
         y + 8.0
+    }
+
+    /// Drawn parts, a row each. Pressing one takes it in hand.
+    fn parts(&mut self, ui: &Ui, r: Rect, y: &mut f32, names: &[&str]) {
+        let p = ui.painter().with_clip_rect(ui.clip_rect());
+        for name in names {
+            let row = look::row(r, y);
+            let response = look::press(ui, row, &format!("part {name}"), None);
+            if response.hovered() {
+                p.rect_filled(row.expand2(vec2(8.0, 0.0)), 6.0, HOVER);
+            }
+            icon(&p, row.left_center() + vec2(6.0, 0.0), "eye", 13.0, MUTED);
+            let at = row.left_center() + vec2(22.0, 0.0);
+            look::text(&p, at, Align2::LEFT_CENTER, name, TEXT, SIZE, SOFT);
+            look::focus(&p, &response, row, 6.0);
+            if response.clicked() {
+                self.chosen = Some(Pick::Part(name.to_string()));
+            }
+        }
     }
 
     fn remove(&mut self, at: Moment, channels: &[String], section: &str, document: &mut Document) {
@@ -1200,7 +1262,10 @@ impl Hand {
         };
         let samples: Vec<_> = (0..=480).map(sample).collect();
         let spot = Spot {
-            digits: if channel.ends_with(".scale") { 2 } else { 1 },
+            digits: match channel.ends_with(".scale") || channel.ends_with(OPACITY) {
+                true => 2,
+                false => 1,
+            },
             ..self.spot(c, clip, channel)
         };
         let built_in = at.finished.built_in(clip, channel);
@@ -1289,7 +1354,12 @@ impl Hand {
                 let there = Moment { second, ..at };
                 let mut values = there.values(&layer, &[]);
                 let first = at.channels(&layer).first().map(|i| c.channels[*i].slot);
-                let fine = matches!(first, Some(Slot::Face(_))) || layer.ends_with(".scale");
+                let fine = matches!(first, Some(Slot::Face(_) | Slot::Fade(_)));
+                let fine = fine || layer.ends_with(".scale");
+                let value = match first {
+                    Some(Slot::Fade(_)) => value.clamp(0.0, 1.0),
+                    _ => value,
+                };
                 let grain = if fine { 100.0 } else { 1.0 };
                 *values.get_mut(part)? = (value * grain).round() / grain;
                 self.write(there, &layer, values, 0, document);
@@ -1456,6 +1526,23 @@ impl Hand {
     }
 
     fn rows(&self, c: &Character, chosen: &Pick, channels: &[String], gait: bool) -> Vec<Row> {
+        let mut out = self.moving_rows(c, chosen, channels, gait);
+        out.extend(self.opacity(c).map(|channel| Row {
+            label: "Opacity",
+            channel,
+            part: 0,
+            kind: RowKind::Slider([0.0, 1.0]),
+        }));
+        out
+    }
+
+    fn moving_rows(
+        &self,
+        c: &Character,
+        chosen: &Pick,
+        channels: &[String],
+        gait: bool,
+    ) -> Vec<Row> {
         let has = |name: &str| channels.iter().any(|n| n == name);
         let number = |label, channel: &str, part, digits| Row {
             label,
@@ -1464,6 +1551,7 @@ impl Hand {
             kind: RowKind::Number(digits),
         };
         match chosen {
+            Pick::Part(_) => vec![],
             Pick::Face => {
                 let row = |(channel, label, range): (&str, &'static str, [f64; 2])| Row {
                     label,

@@ -1,5 +1,5 @@
 // Writes drawn things for check.mjs into the folder that is named: two with lasting states, two that answer by themselves, and
-// one that follows the pointer. In `all` each state moves a square
+// one that follows the pointer, one that goes with numbers, and one that fades. In `all` each state moves a square
 // of its own, so that a picture shows which of them are on. `busy` turns for as long as it is on.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,3 +31,7 @@ put('eye', '[character]\nkind = "ui"\nbox = [0, 0, 60, 60]\n\n[parts]\ndot = { a
 const goes = (n, length) => `[clip.go_${n}]\nlength = ${length}\nmarks = [[${length / 2}, "half"]]\n"${n}.pos" = [[0, [0, 0], 1], [${length}, [80, 0]]]\n\n`;
 put('dial', `[character]\nkind = "ui"\nbox = [0, 0, 100, 80]\n\n[parts]\n${['fill', 'sun', 'scroll', 'ring'].map((n, i) => `${n} = { at = [10, ${20 * i + 10}] }\n`).join('')}\n${goes('fill', 1)}${goes('sun', 2)}${goes('scroll', 0.5)}[value.fill]\nclip = "go_fill"\n\n[value.sun]\nclip = "go_sun"\nease = 0\n\n[value.scroll]\nclip = "go_scroll"\n\n[state.focus]\n"ring.pos" = [80, 0]\n`,
 	`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80">${['fill', 'sun', 'scroll', 'ring'].map((n, i) => `<g id="${n}"><path d="M2 ${20 * i + 2} h16 v16 h-16 Z" fill="#000"/></g>`).join('')}</svg>`);
+
+// A red square with a blue one on it, on a bone. A number lets both fade, a state the blue one, and another one everything.
+put('mist', '[character]\nkind = "ui"\nbox = [0, 0, 60, 60]\n\n[parts]\nred = { at = [30, 30], on = "both" }\nblue = { at = [30, 30], on = "both" }\n\n[bones]\nboth = ["root", [30, 30]]\n\n[clip.fog]\nlength = 1\n"both.opacity" = [[0, 1, 1], [1, 0]]\n\n[value.fog]\nclip = "fog"\nease = 0\n\n[state.thin]\nfade = 0.1\n"blue.opacity" = 0.5\n\n[state.gone]\nfade = 0.1\n"root.opacity" = 0\n',
+	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><g id="red"><path d="M6 6 h48 v48 h-48 Z" fill="#ff0000"/></g><g id="blue"><path d="M18 18 h24 v24 h-24 Z" fill="#0000ff"/></g></svg>');

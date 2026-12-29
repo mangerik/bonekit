@@ -1520,6 +1520,45 @@ const checks = {
 			await context.close();
 		}
 	},
+	// One picture is laid down, and not one shape on the other: where the blue square lies on the red one, no red shows.
+	async fades() {
+		const { page, close } = await open({}, 'fades.html');
+		// The colour on the red square and on the blue one, each with how much of it is seen.
+		await page.evaluate(() => {
+			window.colours = (id) => {
+				const view = document.getElementById(id), canvas = view.shadowRoot.querySelector('canvas');
+				const at = (units) => ['Left', 'Top'].map((side, i) => Math.floor((units * view.offsetWidth / 60 - canvas[`offset${side}`]) * [canvas.width / canvas.offsetWidth, canvas.height / canvas.offsetHeight][i]));
+				return [12, 30].map((units) => [...canvas.getContext('2d').getImageData(...at(units), 1, 1).data]);
+			};
+		});
+		// A colour that is hardly seen is kept coarsely, so it may differ by more the less of it there is.
+		const near = (a, b) => a.every((c, i) => Math.abs(c[3] - b[i][3]) <= 2 && (!b[i][3] || c.slice(0, 3).every((n, k) => Math.abs(n - b[i][k]) <= 3 + 300 / b[i][3])));
+		// The page paints when it can, so it is given a moment to get there.
+		const is = async (id, wanted, what) => { let now; for (let i = 0; i < 20 && !(now && near(now, wanted)); i++) { if (i) await wait(50); now = await page.evaluate((id) => colours(id), id); } expect(near(now, wanted), what, [now, wanted]); };
+		const [red, blue] = [[255, 0, 0], [0, 0, 255]];
+		for (const id of ['a', 'b', 'c']) await is(id, [[...red, 255], [...blue, 255]], `${id} is whole at the beginning`);
+		// From the first picture on, for which its canvas has to be made.
+		const onTheWay = await page.evaluate(() => new Promise((done) => {
+			const all = [], see = () => { all.push(Math.min(...colours('a').map((c) => c[3]))); if (all.length < 30) requestAnimationFrame(see); else done(all); };
+			document.getElementById('a').character.setValue('fog', 0.5);
+			requestAnimationFrame(see);
+		}));
+		expect(onTheWay.every((seen) => seen >= 126) && onTheWay.at(-1) <= 130, 'no picture on the way to half of it is empty', onTheWay);
+		for (const number of [0.5, 0.25, 0.9]) {
+			const seen = Math.round(255 * (1 - number));
+			await page.evaluate((n) => { for (const id of ['a', 'b']) document.getElementById(id).character.setValue('fog', n); }, number);
+			for (const id of ['a', 'b']) await is(id, [[...red, seen], [...blue, seen]], `at ${number} ${id} is seen as one picture`);
+		}
+		await is('c', [[...red, 255], [...blue, 255]], 'the one beside them stays whole');
+		await page.evaluate(() => { const { character } = document.getElementById('a'); character.setValue('fog', 0.5); character.set('thin', true); });
+		await is('a', [[...red, 128], [128, 0, 128, 128]], 'what fades inside lets the red one through by half');
+		await page.screenshot({ path: join(pictures, `${name}-fades.png`) });
+		await page.evaluate(() => { const { character } = document.getElementById('a'); character.setValue('fog', 0); character.set('thin', false); character.set('gone', true); });
+		await is('a', [[0, 0, 0, 0], [0, 0, 0, 0]], 'nothing is left of the one that has gone');
+		await page.evaluate(() => document.getElementById('a').character.set('gone', false));
+		await is('a', [[...red, 255], [...blue, 255]], 'and it comes back whole');
+		await close();
+	},
 };
 
 const only = process.argv.slice(4);

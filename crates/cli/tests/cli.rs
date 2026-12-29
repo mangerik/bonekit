@@ -1099,6 +1099,63 @@ fn values_have_a_version_of_their_own_and_oversights_in_them_are_pointed_at() {
     }
 }
 
+#[test]
+fn mistakes_in_opacity_are_explained() {
+    let mark = "[clip.click]\nlength = 0.7\n";
+    let range = "opacity goes from 0, not seen, to 1, seen whole. Half of it is 0.5";
+    let cases = [
+        ("\"knob.opacity\" = 50", range),
+        ("\"knob.opacity\" = [[0, 1], [0.7, -0.2]]", range),
+        ("\"knob.opacity\" = { base = 0.8, sin = [[0.4, 1]] }", range),
+        ("\"knob.opacity\" = [0.5, 1]", "knob.opacity"),
+        (
+            "\"knop.opacity\" = 0",
+            "no bone, part, face part or eye is called so; there is \"knob\"",
+        ),
+        ("knob.opacity = 0", "\"knob.opacity\""),
+    ];
+    let cases: Vec<_> = cases
+        .iter()
+        .map(|(line, wanted)| (format!("{mark}{line}\n"), *wanted))
+        .collect();
+    let data = "character.toml";
+    let cases: Vec<_> = cases
+        .iter()
+        .map(|(to, wanted)| (data, mark, &to[..], *wanted))
+        .collect();
+    broken("_switch", &cases);
+    broken(
+        "_switch",
+        &[(data, "[rest]\n", "[rest]\n\"knob.opacity\" = 2\n", range)],
+    );
+}
+
+/// The version, which an older reader refuses, and what look says.
+#[test]
+fn what_fades_has_a_version_of_its_own_and_look_says_how_much_is_seen() {
+    let cases = [
+        ("_switch", "[clip.click]\n", "\"middle.opacity\""),
+        ("_mascot", "[clip.nod]\n", "\"head.opacity\""),
+        ("_mascot", "[clip.nod]\n", "\"left.opacity\""),
+        ("_template", "[parts]\n", "\"arm_near.opacity\""),
+    ];
+    for (i, (id, mark, channel)) in cases.into_iter().enumerate() {
+        let to = match id {
+            "_template" => format!("[clip.gone]\nlength = 1\n{channel} = 0.25\n{mark}"),
+            _ => format!("[clip.gone]\nlength = 1\n{channel} = 0.25\n\n{mark}"),
+        };
+        let folder = changed(&format!("fades{i}"), id, &[("character.toml", mark, &to)]);
+        let folder = folder.to_str().unwrap();
+        let file = format!("{folder}/built.bonekit");
+        let (ok, text) = bonekit(&["build", folder, "-o", &file]);
+        assert!(ok, "{text}");
+        assert_eq!(fs::read(&file).unwrap()[8], 7);
+        let (ok, words) = bonekit(&["look", folder, "--clip", "gone"]);
+        let wanted = format!(", {} 0.25", channel.trim_matches('"'));
+        assert!(ok && words.contains(&wanted), "{words}");
+    }
+}
+
 /// A thing that is shown large says so, and gets smoother curves for it.
 #[test]
 fn a_drawn_thing_is_as_smooth_as_its_size_needs() {
