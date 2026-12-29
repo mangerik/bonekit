@@ -501,6 +501,8 @@ fn codex_changes_files_also_when_taken_up_again() {
     window.press("Open kirana");
     window.settle();
     window.press("Go on with the earlier conversation");
+    // While it starts, Enter sends nothing.
+    wait_until(&mut window, |app| !app.agent_works());
     tell(&mut window, "strike harder");
     wait_for(&mut window, "Changed in attack");
     assert!(!said(&window, "I can only read here."));
