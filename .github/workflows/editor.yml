@@ -76,11 +76,11 @@ jobs:
         run: |
           cargo fmt --check
           cargo clippy --all-targets --locked -- -D warnings
-      - name: Install a graphics driver that needs no graphics card
+      - name: Install a graphics driver that needs no graphics card, and what makes films on Linux
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -qy xvfb libgl1-mesa-dri mesa-vulkan-drivers
+          sudo apt-get install -qy xvfb libgl1-mesa-dri mesa-vulkan-drivers ffmpeg
       - name: Run every test
         if: runner.os != 'Windows'
         working-directory: editor

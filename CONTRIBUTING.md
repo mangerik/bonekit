@@ -13,6 +13,7 @@ Everybody who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
 | [Rust](https://rustup.rs) | 1.89 or newer; 1.95 for the editor | The program, `crates/`, and the editor, `editor/` |
 | [Godot](https://godotengine.org/download) | 4.7 or newer; the automatic checks use 4.7.2 | The addon, the demo and the checks in `tests/` |
 | [Node](https://nodejs.org), and Chrome for the player | 22 or newer | The checks of the player for web pages and of `bonekit mcp` |
+| FFmpeg, on Linux only | with `libx264` | The tests that save films |
 | A Unix shell | | The scripts in `tests/`. On Windows, Git Bash or WSL |
 
 The scripts look for Godot in `/opt/homebrew/bin/godot`. Set `GODOT` if yours is elsewhere:
