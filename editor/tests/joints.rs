@@ -154,6 +154,39 @@ fn an_arrow_key_moves_a_joint_the_way_it_points() {
     }
 }
 
+#[test]
+fn a_click_chooses_a_joint_and_one_beside_it_lets_go() {
+    let folder = drawn("bird", "joints-click");
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Joints");
+    window.settle();
+    let click = |window: &mut Window, at: Pos2| {
+        window.harness.hover_at(at);
+        window.run(2);
+        window.harness.drag_at(at);
+        window.run(2);
+        window.harness.drop_at(at);
+        window.run(2);
+    };
+    let place = |window: &Window| {
+        let all = joints(&files(window));
+        all.into_iter().find(|j| j.0 == "wing").unwrap().1
+    };
+    let at = window.spot("wing");
+    click(&mut window, at);
+    let old = place(&window);
+    window.command(Modifiers::NONE, Key::ArrowRight);
+    assert_eq!(place(&window), [old[0] + 1.0, old[1]]);
+    click(
+        &mut window,
+        kit::joints::STAGE.left_bottom() + vec2(40.0, -40.0),
+    );
+    window.command(Modifiers::NONE, Key::ArrowRight);
+    assert_eq!(place(&window), [old[0] + 1.0, old[1]], "let go");
+    drop(window);
+    remove(&folder);
+}
+
 /// Draw shows the drawing itself, also what lies in a mirror in it.
 #[test]
 fn an_arrow_key_moves_a_shape_and_its_points_the_way_it_points() {

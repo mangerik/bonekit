@@ -146,7 +146,11 @@ impl Bench {
                 self.held = Some(held);
             }
         } else if stage.clicked() {
-            self.chosen = None;
+            // A click beside every joint lets go of the one that was chosen.
+            let at = stage.interact_pointer_pos();
+            if at.is_none_or(|at| self.under(at, place).is_none()) {
+                self.chosen = None;
+            }
         }
         let Some((start, press)) = self.held else {
             return;

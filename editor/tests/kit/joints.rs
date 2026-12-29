@@ -10,7 +10,7 @@ use egui_kittest::kittest::Queryable;
 use super::Window;
 
 /// The stage of a window of the usual size. Beside it stand small pictures of the same drawing.
-const STAGE: Rect = Rect {
+pub const STAGE: Rect = Rect {
     min: pos2(250.0, 80.0),
     max: pos2(1085.0, 618.0),
 };
