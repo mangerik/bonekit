@@ -113,7 +113,9 @@ fn place(dialog: &Dialog, name: &str) -> Option<PathBuf> {
     let mut name = name.to_string();
     loop {
         let path = dialog(&name)?;
-        let ends = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("mp4"));
+        let ends = path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("mp4"));
         if ends {
             return Some(path);
         }
@@ -217,46 +219,67 @@ impl Card {
         ui.painter().rect_filled(r, 8.0, look::WELL);
         let inner = r.shrink(4.0);
         let mut inside = ui.new_child(UiBuilder::new().max_rect(inner).id_salt("movements"));
-        let shown = ScrollArea::vertical().auto_shrink(false).show(&mut inside, |ui| {
-            for (part, name) in &list {
-                let size = vec2(ui.available_width(), ROW);
-                let (row, _) = ui.allocate_exact_size(size, Sense::hover());
-                let turn = self.parts.iter().position(|p| p == part);
-                let several = self.parts.len() > 1;
-                let add = Rect::from_center_size(row.right_center() - vec2(17.0, 0.0), vec2(24.0, 22.0));
-                let wide = row.with_max_x(add.left() - 2.0);
-                let response = look::press_in(ui, wide, "movement", name, Some(turn.is_some()));
-                let p = ui.painter();
-                if turn.is_some() || response.hovered() {
-                    p.rect_filled(row, 6.0, if turn.is_some() { look::CHOSEN } else { look::HOVER });
-                }
-                let color = if turn.is_some() { BRIGHT } else { SOFT };
-                let at = row.left_center() + vec2(10.0, 0.0);
-                let end = look::text(p, at, Align2::LEFT_CENTER, name, MEDIUM, SIZE, color);
-                if let Some(turn) = turn.filter(|_| several) {
-                    let at = pos2(end.right() + 8.0, row.center().y);
-                    let turn = (turn + 1).to_string();
-                    look::text(p, at, Align2::LEFT_CENTER, &turn, TEXT, SIZE, look::ACCENT_LIGHT);
-                }
-                look::focus(p, &response, wide, 6.0);
-                if response.clicked() {
-                    self.parts = vec![*part];
-                    self.rounds = None;
-                }
-                let (picture, says) = match turn {
-                    Some(_) if several => ("minus", format!("Leave out {name}")),
-                    Some(_) => continue,
-                    None => ("plus", format!("And then {name}")),
-                };
-                if look::tool(ui, add, picture, &says, "", None).clicked() {
-                    match turn {
-                        Some(turn) => drop(self.parts.remove(turn)),
-                        None => self.parts.push(*part),
+        let shown = ScrollArea::vertical()
+            .auto_shrink(false)
+            .show(&mut inside, |ui| {
+                for (part, name) in &list {
+                    let size = vec2(ui.available_width(), ROW);
+                    let (row, _) = ui.allocate_exact_size(size, Sense::hover());
+                    let turn = self.parts.iter().position(|p| p == part);
+                    let several = self.parts.len() > 1;
+                    let add = Rect::from_center_size(
+                        row.right_center() - vec2(17.0, 0.0),
+                        vec2(24.0, 22.0),
+                    );
+                    let wide = row.with_max_x(add.left() - 2.0);
+                    let response = look::press_in(ui, wide, "movement", name, Some(turn.is_some()));
+                    let p = ui.painter();
+                    if turn.is_some() || response.hovered() {
+                        p.rect_filled(
+                            row,
+                            6.0,
+                            if turn.is_some() {
+                                look::CHOSEN
+                            } else {
+                                look::HOVER
+                            },
+                        );
                     }
-                    self.rounds = None;
+                    let color = if turn.is_some() { BRIGHT } else { SOFT };
+                    let at = row.left_center() + vec2(10.0, 0.0);
+                    let end = look::text(p, at, Align2::LEFT_CENTER, name, MEDIUM, SIZE, color);
+                    if let Some(turn) = turn.filter(|_| several) {
+                        let at = pos2(end.right() + 8.0, row.center().y);
+                        let turn = (turn + 1).to_string();
+                        look::text(
+                            p,
+                            at,
+                            Align2::LEFT_CENTER,
+                            &turn,
+                            TEXT,
+                            SIZE,
+                            look::ACCENT_LIGHT,
+                        );
+                    }
+                    look::focus(p, &response, wide, 6.0);
+                    if response.clicked() {
+                        self.parts = vec![*part];
+                        self.rounds = None;
+                    }
+                    let (picture, says) = match turn {
+                        Some(_) if several => ("minus", format!("Leave out {name}")),
+                        Some(_) => continue,
+                        None => ("plus", format!("And then {name}")),
+                    };
+                    if look::tool(ui, add, picture, &says, "", None).clicked() {
+                        match turn {
+                            Some(turn) => drop(self.parts.remove(turn)),
+                            None => self.parts.push(*part),
+                        }
+                        self.rounds = None;
+                    }
                 }
-            }
-        });
+            });
         look::fade(ui.painter(), &shown, look::WELL);
     }
 }
@@ -351,7 +374,11 @@ impl Films {
             card.preview = Some((wanted, first(order, painter, &self.state)));
         }
         p.rect_filled(picture, 0.0, card.ground);
-        if let Some((_, canvas)) = card.preview.as_ref().filter(|(old, _)| old.1 == taste.shape) {
+        if let Some((_, canvas)) = card
+            .preview
+            .as_ref()
+            .filter(|(old, _)| old.1 == taste.shape)
+        {
             p.image(canvas.id, picture, look::whole(), Color32::WHITE);
         }
 
@@ -396,7 +423,7 @@ impl Films {
             ("Dark", look::PAGE),
         ];
         let mut at = line.left_center() + vec2(12.0, 0.0);
-                for (name, color) in dots {
+        for (name, color) in dots {
             let on = card.chooser.is_none() && card.ground == color;
             let [r, g, b, _] = color.to_array();
             if palette::dot(ui, at, name, [r, g, b], on).clicked() {
@@ -407,7 +434,14 @@ impl Films {
         let [red, green, blue, _] = card.ground.to_array();
         let now = [red, green, blue];
         let place = Rect::from_center_size(at + vec2(2.0, 0.0), vec2(28.0, 28.0));
-        let opens = look::tool(ui, place, "palette", "Another colour", "", Some(card.chooser.is_some()));
+        let opens = look::tool(
+            ui,
+            place,
+            "palette",
+            "Another colour",
+            "",
+            Some(card.chooser.is_some()),
+        );
         let opened = opens.clicked();
         if opened {
             card.chooser = match card.chooser {
@@ -442,14 +476,28 @@ impl Films {
                 look::idle_tool(ui, step(0.0), "minus", less, "It is seen once at least");
             }
             let words = Rect::from_min_size(line.min + vec2(34.0, 0.0), vec2(138.0, 28.0));
-            look::text(&p, words.center(), Align2::CENTER_CENTER, &says, MEDIUM, SIZE, BRIGHT);
+            look::text(
+                &p,
+                words.center(),
+                Align2::CENTER_CENTER,
+                &says,
+                MEDIUM,
+                SIZE,
+                BRIGHT,
+            );
             known(ui, words, &says);
             if rounds < reel::most_rounds(round) {
                 if look::tool(ui, step(178.0), "plus", more, "", None).clicked() {
                     card.rounds = Some(rounds + 1);
                 }
             } else {
-                look::idle_tool(ui, step(178.0), "plus", more, "A film is ten minutes long at most");
+                look::idle_tool(
+                    ui,
+                    step(178.0),
+                    "plus",
+                    more,
+                    "A film is ten minutes long at most",
+                );
             }
         }
 
@@ -471,7 +519,10 @@ impl Films {
 
         let y = r.bottom() - RIM - look::BUTTON;
         let save = "Save the film";
-        let place = Rect::from_min_size(pos2(left, y), vec2(look::button_width(&p, save, false), look::BUTTON));
+        let place = Rect::from_min_size(
+            pos2(left, y),
+            vec2(look::button_width(&p, save, false), look::BUTTON),
+        );
         let not = Rect::from_min_size(
             place.right_top() + vec2(6.0, 0.0),
             vec2(look::button_width(&p, "Not now", false), look::BUTTON),
@@ -485,8 +536,21 @@ impl Films {
         let mut saves = false;
         if trouble.is_some() || found.is_none() {
             p.rect_filled(place, 8.0, look::RAISED);
-            look::text(&p, place.center(), Align2::CENTER_CENTER, save, MEDIUM, SIZE, look::FAINT);
-            look::idle(ui, place, save, trouble.unwrap_or("It is looked through first"));
+            look::text(
+                &p,
+                place.center(),
+                Align2::CENTER_CENTER,
+                save,
+                MEDIUM,
+                SIZE,
+                look::FAINT,
+            );
+            look::idle(
+                ui,
+                place,
+                save,
+                trouble.unwrap_or("It is looked through first"),
+            );
         } else {
             saves = look::button(ui, place, None, save, Weight::Solid).clicked();
         }
@@ -495,15 +559,26 @@ impl Films {
             None => format!("MP4, {} x {}, {length}no sound", size[0], size[1]),
         };
         let color = if trouble.is_some() { BRIGHT } else { MUTED };
-        let words = p.layout(says.clone(), look::font(TEXT, SIZE), color, right - not.right() - 16.0);
-        let at = pos2(not.right() + 14.0, y + (look::BUTTON - words.size().y) / 2.0);
+        let words = p.layout(
+            says.clone(),
+            look::font(TEXT, SIZE),
+            color,
+            right - not.right() - 16.0,
+        );
+        let at = pos2(
+            not.right() + 14.0,
+            y + (look::BUTTON - words.size().y) / 2.0,
+        );
         known(ui, Rect::from_min_size(at, words.size()), &says);
         p.galley(at, words, color);
 
         let mut escape = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
         if let Some(chooser) = &mut card.chooser {
             // To the left, so that the button that opened it stays free.
-            let corner = pos2(opens.rect.left() - 12.0 - palette::CARD.x, opens.rect.center().y - 170.0);
+            let corner = pos2(
+                opens.rect.left() - 12.0 - palette::CARD.x,
+                opens.rect.center().y - 170.0,
+            );
             let place = Rect::from_min_size(corner, palette::CARD);
             if let Some([r, g, b]) = chooser.card(ui, place) {
                 card.ground = Color32::from_rgb(r, g, b);
@@ -565,7 +640,12 @@ impl Films {
         };
         let layer = LayerId::new(Layer::Foreground, Id::unique("film"));
         let p = ctx.layer_painter(layer);
-        let words = p.layout(says.clone(), look::font(TEXT, SIZE), color, NOTE - 28.0 - 28.0);
+        let words = p.layout(
+            says.clone(),
+            look::font(TEXT, SIZE),
+            color,
+            NOTE - 28.0 - 28.0,
+        );
         let more = match &self.job {
             State::Saves(_) => 14.0,
             State::Done(_) => 10.0 + look::BUTTON,
@@ -589,8 +669,13 @@ impl Films {
             known(ui, Rect::from_min_size(at, words.size()), &says);
             let below = at.y + words.size().y + 10.0;
             p.galley(at, words, color);
-            let cross = Rect::from_center_size(pos2(r.right() - 20.0, at.y + 8.0), vec2(24.0, 24.0));
-            let does = if self.saves() { "Stop saving the film" } else { "Close" };
+            let cross =
+                Rect::from_center_size(pos2(r.right() - 20.0, at.y + 8.0), vec2(24.0, 24.0));
+            let does = if self.saves() {
+                "Stop saving the film"
+            } else {
+                "Close"
+            };
             let pressed = look::tool(ui, cross, "x", does, "", None).clicked();
             match &self.job {
                 State::Saves(job) => {

@@ -125,7 +125,11 @@ fn painted(order: &Order, painter: &Painter, state: &RenderState) -> Vec<Vec<u8>
 /// The mean of the squares of all differences.
 fn apart(a: &[u8], b: &[u8]) -> f64 {
     assert_eq!(a.len(), b.len());
-    let sum: u64 = a.iter().zip(b).map(|(a, b)| u64::from(a.abs_diff(*b)).pow(2)).sum();
+    let sum: u64 = a
+        .iter()
+        .zip(b)
+        .map(|(a, b)| u64::from(a.abs_diff(*b)).pow(2))
+        .sum();
     sum as f64 / a.len() as f64
 }
 
@@ -163,7 +167,10 @@ fn joins(film: &[Vec<u8>]) {
     let steps = film.windows(2).map(|w| apart(&w[0], &w[1]));
     let largest = steps.fold(0.0, f64::max);
     let seam = apart(film.last().unwrap(), &film[0]);
-    assert!(seam <= 1.2 * largest, "{seam} at the seam, {largest} elsewhere");
+    assert!(
+        seam <= 1.2 * largest,
+        "{seam} at the seam, {largest} elsewhere"
+    );
 }
 
 #[test]
@@ -209,8 +216,88 @@ fn components_are_used() {
     }
 }
 
+/// Kirana with these lines first in her clip for standing.
+fn standing(folder: &Folder, lines: &str) -> Arc<Character> {
+    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../characters/kirana");
+    let to = folder.0.join("kirana");
+    std::fs::create_dir_all(&to).unwrap();
+    std::fs::copy(from.join("drawing.svg"), to.join("drawing.svg")).unwrap();
+    let text = std::fs::read_to_string(from.join("character.toml")).unwrap();
+    let new = text.replace("[idle]\n", &format!("[idle]\n{lines}\n"));
+    assert_ne!(new, text);
+    std::fs::write(to.join("character.toml"), new).unwrap();
+    character(to.to_str().unwrap())
+}
+
+#[test]
+fn what_fades_on_the_stage_fades_in_the_film() {
+    let state = state();
+    let painter = Painter::new(&state);
+    let folder = Folder::new("fading");
+    let c = standing(
+        &folder,
+        r#""root.opacity" = [[0, 1], [2, 0], [3, 0], [5, 1]]"#,
+    );
+    let order = order(&painter, &c, &[clip(&c, "idle")], [540, 540]);
+    let film = saved(&order, &painter, &state, "fade");
+    joins(&film);
+    // Halfway nobody is there: one colour and nothing else.
+    let gone = &film[film.len() / 2];
+    let (light, colours) = gone.split_at(540 * 540);
+    assert!(light.iter().all(|l| *l == light[0]));
+    assert!(colours.chunks(2).all(|c| c == &colours[..2]));
+    // On the way there she is seen in part: nearer to nothing in every picture.
+    let left: Vec<_> = film
+        .iter()
+        .take(film.len() * 2 / 5)
+        .map(|p| apart(p, gone))
+        .collect();
+    assert!(
+        left[0] > 100.0 && left.iter().step_by(10).is_sorted_by(|a, b| a > b),
+        "{left:?}"
+    );
+}
+
+#[test]
+fn nothing_is_left_where_a_film_could_not_be_saved() {
+    let state = state();
+    let painter = Painter::new(&state);
+    let c = character("components/switch");
+    let order = order(&painter, &c, &[Part::Touched], [320, 320]);
+    let folder = Folder::new("refused");
+    let path = folder.0.join("a.mp4");
+    std::fs::write(&path, "older").unwrap();
+    // Stopped at the first picture, in the middle and after the last one.
+    let count = Film::new(order.clone(), &painter, &state).count;
+    for end in [1, count / 2, count] {
+        let made = make(order.clone(), &path, &state, &|n| n >= end);
+        assert_eq!(made, Err(Ended::Stopped));
+        assert_eq!(folder.files(), ["a.mp4"]);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let may = |mode| {
+            std::fs::set_permissions(&folder.0, std::fs::Permissions::from_mode(mode)).unwrap();
+        };
+        may(0o500);
+        // Whoever may do everything is not refused.
+        let refused = std::fs::write(folder.0.join("b"), "").is_err();
+        let made = refused.then(|| make(order.clone(), &path, &state, &|_| false));
+        may(0o700);
+        if let Some(made) = made {
+            assert!(
+                matches!(&made, Err(Ended::Failed(why)) if why.starts_with("Nothing can be written there")),
+                "{made:?}"
+            );
+        }
+    }
+    assert_eq!(std::fs::read(&path).unwrap(), b"older");
+}
+
 /// Paints films for people to look at, into the folder BONEKIT_FILMS. BONEKIT_FILM_OF is a list of folders with their
-/// movements, such as `characters/kirana:walk+attack:9:60,components/bell:use:1:60`.
+/// movements, such as `characters/kirana:walk+attack:9:60,components/bell:use:1:60`, and how many rounds at the end if it
+/// shall not be the usual length: `characters/oren:run:16:60:100`.
 #[test]
 #[ignore = "only paints"]
 fn films_to_look_at() {
@@ -218,8 +305,10 @@ fn films_to_look_at() {
     let state = state();
     let painter = Painter::new(&state);
     for one in given("BONEKIT_FILM_OF").split(',') {
-        let [folder, moves, shape, rate] = one.split(':').collect::<Vec<_>>()[..] else {
-            panic!("{one}")
+        let (folder, moves, shape, rate, rounds) = match one.split(':').collect::<Vec<_>>()[..] {
+            [folder, moves, shape, rate] => (folder, moves, shape, rate, None),
+            [folder, moves, shape, rate, rounds] => (folder, moves, shape, rate, Some(rounds)),
+            _ => panic!("{one}"),
         };
         let c = character(folder);
         let parts = moves.split('+').map(|m| match m {
@@ -234,7 +323,8 @@ fn films_to_look_at() {
         };
         let mut order = order(&painter, &c, &parts, size);
         order.rate = rate.parse().unwrap();
-        order.plan.rounds = reel::usual_rounds(order.measured.round, parts.len());
+        let usual = reel::usual_rounds(order.measured.round, parts.len());
+        order.plan.rounds = rounds.map_or(usual, |n| n.parse().unwrap());
         if folder.starts_with("components") {
             order.ground = Color32::WHITE;
         }

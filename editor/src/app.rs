@@ -36,8 +36,8 @@ use crate::joints::Kind;
 use crate::look::{
     self, BOLD, BRIGHT, HIT, MEDIUM, MUTED, PANEL, Pressed as Listed, SIZE, SOFT, TEXT, Weight,
 };
-use crate::movie::card::{self as movie, Films};
 use crate::movie::What;
+use crate::movie::card::{self as movie, Films};
 use crate::paint::{Atlas, Canvas, Painter};
 use crate::palette::Palette;
 use crate::playback::{Now, Playback};
@@ -1914,7 +1914,8 @@ impl App {
         let (what, clip) = match &self.tab.shown {
             Some(shown) if !document.is_drawing() => {
                 let c = Character::read(&shown.finished.bytes).expect("it was read before");
-                let words = thing::peeks(&c).then(|| web::words(&document.path, &document.name, &c));
+                let words =
+                    thing::peeks(&c).then(|| web::words(&document.path, &document.name, &c));
                 let clip = (self.tab.mode != Mode::Try).then_some(self.tab.play.clip);
                 let atlas = shown.atlas.clone();
                 let (c, words) = (Arc::new(c), words.flatten());

@@ -29,7 +29,10 @@ fn answers(window: &mut Window, places: Vec<Option<PathBuf>>) -> Rc<RefCell<Vec<
 fn until_it_says(window: &mut Window, words: &str) {
     let start = Instant::now();
     while window.harness.query_by_label_contains(words).is_none() {
-        assert!(start.elapsed() < Duration::from_secs(limit()), "never: {words}");
+        assert!(
+            start.elapsed() < Duration::from_secs(limit()),
+            "never: {words}"
+        );
         std::thread::sleep(Duration::from_millis(20));
         window.run(1);
     }
@@ -73,7 +76,10 @@ fn a_character_is_saved_and_can_be_played() {
     let keeps = Rc::clone(&opened);
     window.harness.state_mut().browse = Box::new(move |a| keeps.borrow_mut().push(a.to_string()));
     let target = out.join("kirana 影片.mp4");
-    let asked = answers(&mut window, vec![None, Some(target.clone()), Some(target.clone())]);
+    let asked = answers(
+        &mut window,
+        vec![None, Some(target.clone()), Some(target.clone())],
+    );
 
     window.picture("film-button");
     open(&mut window, "Film");
@@ -135,7 +141,10 @@ fn a_folder_that_is_not_there_is_said_plainly() {
     answers(&mut window, vec![Some(nowhere)]);
     open(&mut window, "Film");
     window.press("Save the film");
-    until_it_says(&mut window, "No film was saved. The folder is not there any more.");
+    until_it_says(
+        &mut window,
+        "No film was saved. The folder is not there any more.",
+    );
     window.picture("film-failed");
 }
 
@@ -164,7 +173,10 @@ fn a_component_is_used_and_a_name_without_ending_gets_it() {
     assert_eq!(*asked.borrow(), ["button.mp4", "other.mp4"]);
     until_it_says(&mut window, "Saved ");
     assert!(folder.with_file_name("a.film.mp4").exists());
-    assert_eq!(std::fs::read(folder.with_file_name("other.mp4")).unwrap(), b"older");
+    assert_eq!(
+        std::fs::read(folder.with_file_name("other.mp4")).unwrap(),
+        b"older"
+    );
     std::fs::remove_dir_all(own_folder("movie-ui")).unwrap();
 }
 
@@ -179,7 +191,9 @@ fn a_drawing_and_a_finished_file_have_a_way_too() {
     .unwrap();
     let mut window = Window::open(Some(folder.clone()));
     open(&mut window, "Film");
-    window.harness.get_by_label_contains("This is just a drawing");
+    window
+        .harness
+        .get_by_label_contains("This is just a drawing");
     window.picture("film-card-drawing");
     let target = folder.with_file_name("leaf.mp4");
     answers(&mut window, vec![Some(target.clone())]);

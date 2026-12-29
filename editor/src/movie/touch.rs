@@ -253,8 +253,7 @@ impl Touched {
                 self.hand.at = self.thing.thumb(number);
             }
         }
-        self.pulls
-            .retain(|(_, _, [from, long])| now - from < *long);
+        self.pulls.retain(|(_, _, [from, long])| now - from < *long);
         let to = |yes| if yes { 1.0 } else { 0.0 };
         self.hand.seen += (to(self.comes) - self.hand.seen).clamp(-0.12, 0.12);
         self.hand.down += (to(self.presses) - self.hand.down).clamp(-0.25, 0.25);

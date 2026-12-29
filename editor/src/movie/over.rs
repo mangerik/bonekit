@@ -1,7 +1,9 @@
 //! What lies over the drawing in a film and is no part of it: the button of the page with its words, and the pointer. The
 //! library of the window paints them, straight onto the picture of the film.
 
-use eframe::egui::{Context, MissingGlyphPolicy, Painter, RawInput, Rect, Vec2, ViewportId, ViewportInfo};
+use eframe::egui::{
+    Context, MissingGlyphPolicy, Painter, RawInput, Rect, Vec2, ViewportId, ViewportInfo,
+};
 use eframe::egui_wgpu::{RenderState, Renderer, RendererOptions, ScreenDescriptor};
 use eframe::wgpu;
 
@@ -53,7 +55,10 @@ impl Over {
         let shapes = self.ctx.tessellate(out.shapes, out.pixels_per_point);
         let (device, queue) = (&self.state.device, &self.state.queue);
         let deltas = &out.textures_delta.set;
-        for (id, delta) in deltas.iter().flat_map(|(id, all)| all.iter().map(move |d| (id, d))) {
+        for (id, delta) in deltas
+            .iter()
+            .flat_map(|(id, all)| all.iter().map(move |d| (id, d)))
+        {
             self.renderer.update_texture(device, queue, *id, delta);
         }
         let screen = ScreenDescriptor {

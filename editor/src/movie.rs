@@ -117,7 +117,11 @@ impl Film {
         let [w, h] = order.size.map(|n| n as f32);
         let r = order.measured.reach;
         // Something that is not seen at all has no size.
-        let r = if r.is_positive() { r } else { Rect::from_min_size(r.min, vec2(1.0, 1.0)) };
+        let r = if r.is_positive() {
+            r
+        } else {
+            Rect::from_min_size(r.min, vec2(1.0, 1.0))
+        };
         let scale = (w / r.width()).min(h / r.height()) * part;
         let view = View {
             scale: [scale; 2],

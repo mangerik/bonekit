@@ -481,6 +481,7 @@ dependencies = [
  "serde_json",
  "svgtypes",
  "toml",
+ "windows",
  "windows-sys 0.61.2",
  "winit",
  "winresource",

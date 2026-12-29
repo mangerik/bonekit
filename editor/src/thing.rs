@@ -363,10 +363,7 @@ impl Thing {
     pub fn thumb(&self, number: f64) -> Pos2 {
         let [x, y, w, h] = self.room().map(|n| n as f32);
         let thumb = THUMB * w;
-        pos2(
-            x + thumb / 2.0 + (w - thumb) * number as f32,
-            y + h / 2.0,
-        )
+        pos2(x + thumb / 2.0 + (w - thumb) * number as f32, y + h / 2.0)
     }
 
     /// Says to the drawing which states hold now.

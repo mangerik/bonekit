@@ -38,8 +38,9 @@ rust_h264 = "0.6.1"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAccessibility", "NSWorkspace"] }
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["CFDictionary", "CFNumber", "CFString", "std"] }
 
-# And where and when a button of the mouse was pressed. The window library brings these already.
+# And where and when a button of the mouse was pressed, and the encoder of Windows. The window library brings these already.
 [target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", default-features = false, features = ["std", "Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Ole", "Win32_System_Variant"] }
 winit = { version = "0.30.13", default-features = false }
 windows-sys = { version = "0.61.2", features = ["Wdk_System_SystemServices", "Win32_Storage_Packaging_Appx", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_UI_WindowsAndMessaging"] }
 

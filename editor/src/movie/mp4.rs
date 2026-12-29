@@ -176,7 +176,10 @@ impl Writer {
     fn table(&self) -> Vec<u8> {
         let count = self.count as u32;
         let [w, h] = self.size;
-        let (clock, long) = ((self.rate * STEP).to_be_bytes(), (count * STEP).to_be_bytes());
+        let (clock, long) = (
+            (self.rate * STEP).to_be_bytes(),
+            (count * STEP).to_be_bytes(),
+        );
         // Neither turned nor stretched.
         let one = 0x1_0000;
         let matrix = numbers(&[one, 0, 0, 0, one, 0, 0, 0, 0x4000_0000]);

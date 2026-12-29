@@ -135,7 +135,10 @@ impl Stream {
                 } else {
                     every = 0;
                 }
-                (Run::Clip(Player::new(c, take), once.map(|o| (o, every)), first), first)
+                (
+                    Run::Clip(Player::new(c, take), once.map(|o| (o, every)), first),
+                    first,
+                )
             }
             Part::Touched => {
                 let thing = Thing::of(Arc::clone(c), atlas.clone());
@@ -174,7 +177,10 @@ impl Stream {
                 let pose = player.tick(&self.c);
                 let playing = player.playing(&self.c);
                 Moment {
-                    look: Look { pose, ..still(&self.c) },
+                    look: Look {
+                        pose,
+                        ..still(&self.c)
+                    },
                     effects: playing.map_or(vec![], |(clip, t)| self.c.effects(clip, t)),
                     hand: None,
                 }
