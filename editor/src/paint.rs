@@ -1,11 +1,14 @@
 //! Paints a character into a picture, with the soft edges of vector.gdshader and eye_mask.gdshader in the Godot addon.
 
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::time::Duration;
 
 use bonekit_play::{Character, Frame, Layer, Vertex};
 use eframe::egui::TextureId;
 use eframe::egui_wgpu::RenderState;
 use eframe::wgpu::{self, util::DeviceExt};
+
+use crate::quick::{self, Quick};
 
 /// Colours are mixed as they are stored, as Godot does it in 2D.
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -36,9 +39,24 @@ fn wiped(at: vec2f) -> f32 {
     return clamp((w.z - length(at - w.xy)) / w.w + 0.5, 0.0, 1.0);
 }
 
+override by_hand: bool = false;
+
+// The colour between the four nearest pixels of the picture. By hand it is the same, without the sampler.
+fn colour(uv: vec2f) -> vec4f {
+    if (!by_hand) { return textureSampleLevel(picture, smoothly, uv, 0.0); }
+    let last = vec2i(textureDimensions(picture)) - 1;
+    let at = uv * vec2f(last + 1) - 0.5;
+    let a = clamp(vec2i(floor(at)), vec2i(0), last);
+    let b = clamp(vec2i(floor(at)) + 1, vec2i(0), last);
+    let part = fract(at);
+    let above = mix(textureLoad(picture, a, 0), textureLoad(picture, vec2i(b.x, a.y), 0), part.x);
+    let below = mix(textureLoad(picture, vec2i(a.x, b.y), 0), textureLoad(picture, b, 0), part.x);
+    return mix(above, below, part.y);
+}
+
 @fragment fn fill(p: Point) -> @location(0) vec4f {
     let cover = edge(p.solid) * wiped(p.at.xy);
-    let c = textureSampleLevel(picture, smoothly, p.uv, 0.0);
+    let c = colour(p.uv);
     return vec4f(c.rgb, 1.0) * c.a * cover;
 }
 
@@ -48,8 +66,35 @@ fn wiped(at: vec2f) -> f32 {
 }
 ";
 
+/// Whether Windows paints with the processor, because it has no graphics card or no driver for it.
+pub fn by_processor(card: &wgpu::AdapterInfo) -> bool {
+    card.backend == wgpu::Backend::Dx12 && card.device_type == wgpu::DeviceType::Cpu
+}
+
+/// Whether the colours of pictures are read by hand then, and not by the sampler. On a processor by AMD Windows needs less
+/// than a tenth of the time that way, on one by Intel twice as long. It shows the same.
+pub fn by_hand(card: &wgpu::AdapterInfo, maker: &str) -> bool {
+    by_processor(card) && maker == "AuthenticAMD"
+}
+
+/// Who made the processor, as it says itself.
+fn maker() -> String {
+    #[cfg(target_arch = "x86_64")]
+    {
+        let said = std::arch::x86_64::__cpuid(0);
+        let letters = [said.ebx, said.edx, said.ecx].map(u32::to_le_bytes);
+        String::from_utf8_lossy(&letters.concat()).into_owned()
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    String::new()
+}
+
 pub struct Painter {
     state: RenderState,
+    /// Whether Windows paints with the processor.
+    pub slow: bool,
+    /// What paints the window itself where that is one by AMD.
+    pub quick: Option<Quick>,
     fill: wgpu::RenderPipeline,
     mask: wgpu::RenderPipeline,
     view: wgpu::BindGroupLayout,
@@ -91,6 +136,49 @@ pub struct Asked {
 }
 
 impl Asked {
+    /// Asks for the picture as RGBA, colours multiplied by alpha.
+    pub fn of(state: &RenderState, texture: &wgpu::Texture) -> Asked {
+        let size = texture.size();
+        let row = (size.width * 4).next_multiple_of(256);
+        let device = &state.device;
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: u64::from(row) * u64::from(size.height),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = device.create_command_encoder(&Default::default());
+        encoder.copy_texture_to_buffer(
+            texture.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: None,
+                },
+            },
+            size,
+        );
+        state.queue.submit([encoder.finish()]);
+        let (sender, pixels) = channel();
+        let here = buffer.clone();
+        buffer.map_async(wgpu::MapMode::Read, .., move |done| {
+            if done.is_ok()
+                && let Ok(data) = here.slice(..).get_mapped_range()
+            {
+                let rows = data.chunks(row as usize);
+                let rows = rows.flat_map(|r| &r[..size.width as usize * 4]);
+                // Nobody may want it any more.
+                let _ = sender.send(rows.copied().collect());
+            }
+        });
+        Asked {
+            pixels,
+            state: state.clone(),
+        }
+    }
+
     /// None as long as it takes. Nothing at all if the card has failed.
     pub fn answer(&self) -> Option<Vec<u8>> {
         let _ = self.state.device.poll(wgpu::PollType::Poll);
@@ -138,6 +226,11 @@ impl Wipe {
 
 impl Painter {
     pub fn new(state: &RenderState) -> Painter {
+        Painter::reading(state, by_hand(&state.adapter.get_info(), &maker()))
+    }
+
+    /// The same, with the colours read by hand or not.
+    pub fn reading(state: &RenderState, by_hand: bool) -> Painter {
         let device = &state.device;
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("character"),
@@ -198,7 +291,10 @@ impl Painter {
                 fragment: Some(wgpu::FragmentState {
                     module: &module,
                     entry_point: Some(paint),
-                    compilation_options: Default::default(),
+                    compilation_options: wgpu::PipelineCompilationOptions {
+                        constants: &[("by_hand", f64::from(by_hand))],
+                        ..Default::default()
+                    },
                     targets: &[Some(wgpu::ColorTargetState {
                         format: FORMAT,
                         blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
@@ -221,6 +317,19 @@ impl Painter {
             picture,
             sampler,
             state: state.clone(),
+            quick: (by_hand && !state.target_format.is_srgb()).then(|| Quick::new(state)),
+            slow: by_processor(&state.adapter.get_info()),
+        }
+    }
+
+    /// Where the processor paints, pictures would stand in a row to be painted, and the window would show what the hand did
+    /// seconds ago. So the next one begins when this one is done.
+    pub fn catch_up(&self) {
+        if self.slow {
+            let _ = self.state.device.poll(wgpu::PollType::Wait {
+                submission_index: None,
+                timeout: Some(Duration::from_secs(5)),
+            });
         }
     }
 
@@ -367,8 +476,12 @@ impl Painter {
         } else {
             &frame.indices
         };
-        let points = buffer(bytemuck::cast_slice(points), wgpu::BufferUsages::VERTEX);
-        let corners = buffer(bytemuck::cast_slice(corners), wgpu::BufferUsages::INDEX);
+        let large = |bytes: &[u8], usage| match &self.quick {
+            Some(_) => quick::send(&self.state, bytes, usage),
+            None => buffer(bytes, usage),
+        };
+        let points = large(bytemuck::cast_slice(points), wgpu::BufferUsages::VERTEX);
+        let corners = large(bytemuck::cast_slice(corners), wgpu::BufferUsages::INDEX);
         let mut encoder = device.create_command_encoder(&Default::default());
         let mut pass = |target: &wgpu::TextureView, load, paint: &dyn Fn(&mut wgpu::RenderPass)| {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -420,45 +533,7 @@ impl Painter {
 
     /// Asks for the picture as RGBA, colours multiplied by alpha.
     pub fn ask(&self, from: &Canvas) -> Asked {
-        let size = from.texture.size();
-        let row = (size.width * 4).next_multiple_of(256);
-        let device = &self.state.device;
-        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: None,
-            size: u64::from(row) * u64::from(size.height),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        let mut encoder = device.create_command_encoder(&Default::default());
-        encoder.copy_texture_to_buffer(
-            from.texture.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(row),
-                    rows_per_image: None,
-                },
-            },
-            size,
-        );
-        self.state.queue.submit([encoder.finish()]);
-        let (sender, pixels) = channel();
-        let here = buffer.clone();
-        buffer.map_async(wgpu::MapMode::Read, .., move |done| {
-            if done.is_ok()
-                && let Ok(data) = here.slice(..).get_mapped_range()
-            {
-                let rows = data.chunks(row as usize);
-                let rows = rows.flat_map(|r| &r[..size.width as usize * 4]);
-                // Nobody may want it any more.
-                let _ = sender.send(rows.copied().collect());
-            }
-        });
-        Asked {
-            pixels,
-            state: self.state.clone(),
-        }
+        Asked::of(&self.state, &from.texture)
     }
 
     /// The same at once. Only for tests, because it waits.

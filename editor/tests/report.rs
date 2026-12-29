@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use eframe::egui::{Key, Modifiers, Role, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -18,6 +19,7 @@ mod kit;
 use kit::{Window, copy_of, root};
 
 const LINE: &str = "The editor closed unexpectedly last time";
+const SLOW: &str = "This window is slow because the processor paints it. What helps: a graphics driver, or working without remote desktop";
 const NAME: &str = "Report a problem";
 const LAPTOP: [f32; 2] = [1440.0, 900.0];
 const SMALL: [f32; 2] = [960.0, 634.0];
@@ -128,6 +130,53 @@ fn a_crash_is_offered_once() {
     );
     drop(window);
     std::fs::remove_dir_all(kirana.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn a_slow_window_says_why_once() {
+    let _alone = alone();
+    let said = kit::settings().join("slow.txt");
+    let _ = std::fs::remove_file(&said);
+    let [quick, slow] = [60, 400].map(Duration::from_millis);
+    let mut window = Window::sized(None, SMALL.into(), 2.0);
+    let painted = |window: &mut Window, by_processor, all: &[Duration]| {
+        for took in all {
+            window.harness.state().painted(by_processor, *took);
+        }
+        window.run(2);
+        there(window, SLOW)
+    };
+    assert!(!painted(&mut window, false, &[slow; 20]), "a graphics card");
+    assert!(!painted(&mut window, true, &[quick; 20]), "quick enough");
+    let hiccup = [slow, slow, slow, quick, slow, slow, slow, slow, slow];
+    assert!(!painted(&mut window, true, &hiccup), "only a hiccup");
+    assert!(!said.exists());
+    assert!(painted(&mut window, true, &[slow; 8]));
+    window.picture("slow-line-small");
+    let words = window.harness.get_by_label(SLOW).rect();
+    let dismiss = window.harness.get_by_label("Dismiss").rect();
+    assert!(words.right() < dismiss.left() && dismiss.right() < SMALL[0]);
+    window.press("Dismiss");
+    assert!(!there(&window, SLOW));
+    assert!(!painted(&mut window, true, &[slow; 20]), "it was said");
+    let mut window = Window::open(None);
+    assert!(!painted(&mut window, true, &[slow; 20]), "another start");
+    std::fs::remove_file(&said).unwrap();
+
+    // The line after a crash comes first, and this one is not lost.
+    let crash = kit::settings().join("crash.txt");
+    std::fs::write(&crash, "message: it broke on purpose").unwrap();
+    let mut window = Window::open(None);
+    assert!(there(&window, LINE));
+    assert!(!painted(&mut window, true, &[slow; 8]));
+    assert!(!said.exists(), "nobody has seen it");
+    // Where it cannot be remembered, it is still said once in this window.
+    std::fs::create_dir(&said).unwrap();
+    window.press("Dismiss");
+    assert!(painted(&mut window, true, &[slow; 8]));
+    window.press("Dismiss");
+    assert!(!painted(&mut window, true, &[slow; 20]), "it was said");
+    std::fs::remove_dir(said).unwrap();
 }
 
 #[test]

@@ -10,6 +10,7 @@ use eframe::egui::{
     StrokeKind, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
+use crate::clicks;
 use crate::curves;
 use crate::document::{Document, Finished};
 use crate::icons::icon;
@@ -525,7 +526,7 @@ fn grab_layer(
             }
         };
     }
-    if response.double_clicked()
+    if clicks::twice(&response)
         && let Some(x) = pointer.filter(|x| *x > ruler.left - 10.0)
     {
         return Some(Touch::Add(name.clone(), ruler.second(x)));

@@ -109,6 +109,15 @@ pub fn set_welcomed() {
     set_word("welcome.txt", "shown");
 }
 
+/// Whether it was not said yet why the window is slow. From then on it was.
+pub fn slow_is_news() -> bool {
+    let news = word("slow.txt").is_none();
+    if news {
+        set_word("slow.txt", "said");
+    }
+    news
+}
+
 /// The characters that were opened, the last one first. What is gone is left out.
 pub fn recent() -> Vec<PathBuf> {
     paths("recent.txt")

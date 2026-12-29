@@ -11,6 +11,7 @@ use eframe::egui::{
 use eframe::wgpu;
 use kurbo::Vec2 as Point;
 
+use crate::clicks;
 use crate::look::{self, BOLD, BRIGHT, CHOSEN, EDGE, FAINT, MEDIUM, MUTED, SIZE, SOFT, TEXT};
 use crate::paint::{Atlas, Canvas, Painter, View};
 use crate::stage::Place;
@@ -304,7 +305,7 @@ impl Thing {
         if (was && !down && (inside || released) && !self.long) || tapped {
             self.click();
         }
-        if response.double_clicked() && !self.long {
+        if clicks::twice(response) && !self.long {
             self.react("double_click");
         }
         self.feel();

@@ -993,6 +993,8 @@ The editor sends nothing itself: you press send in the browser or the mail progr
 
 **If the window does not open at all,** a box says why and what to try, most often a newer graphics driver. On Linux the box needs `zenity`; the terminal says the same.
 
+**If the window is slow on Windows,** the processor may be painting it. This is so in many virtual machines, over some remote desktops, and on a computer without a graphics driver. Everything works there and looks the same, and what the mouse does counts however long a picture takes. Where the processor paints and one picture after the other takes longer than a quarter of a second, a line below the tabs says so, once. What helps then is the driver of the graphics card, or to work at the computer itself instead of over remote desktop.
+
 A weakness that could harm others goes the private way in [SECURITY.md](../SECURITY.md).
 
 ### Setting the joints

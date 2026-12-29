@@ -10,6 +10,7 @@ use eframe::wgpu;
 
 use crate::agent::Changes;
 use crate::app::Shown;
+use crate::clicks;
 use crate::icons::icon;
 use crate::look::{
     self, ACCENT_LIGHT, BRIGHT, CHOSEN, EDGE, FAINT, GROUND, HIT, INK, LINE, MUTED, PANEL, SHEET,
@@ -268,7 +269,7 @@ impl Stage {
             self.moved += response.drag_delta();
             ui.set_cursor_icon(CursorIcon::Grabbing);
         }
-        if response.double_clicked() && !held {
+        if clicks::twice(&response) && !held {
             self.fit();
         }
         if let Some(at) = response.hover_pos() {

@@ -2,9 +2,10 @@
 
 use std::path::{Path, PathBuf};
 
-use bonekit_editor::paint::{Painter, View};
+use bonekit_editor::paint::{self, Painter, View};
+use bonekit_editor::quick::Quick;
 use bonekit_play::{Character, Frame, Layer};
-use eframe::{egui_wgpu, wgpu};
+use eframe::{egui, egui_wgpu, wgpu};
 use image::{Rgb, RgbImage};
 
 /// As in tests/pictures.gd.
@@ -14,10 +15,14 @@ const STRANGE: u8 = 48;
 const CELL_SHARE: f64 = 0.001;
 const SHEET_SHARE: f64 = 0.0002;
 
-fn painter() -> Painter {
+fn state() -> egui_wgpu::RenderState {
     let setup = egui_kittest::wgpu::default_wgpu_setup();
     let options = egui_wgpu::RendererOptions::PREDICTABLE;
-    Painter::new(&egui_kittest::wgpu::create_render_state(setup, options))
+    egui_kittest::wgpu::create_render_state(setup, options)
+}
+
+fn painter() -> Painter {
+    Painter::new(&state())
 }
 
 /// Four moments of every clip, one row each. `change` may spoil the frames.
@@ -91,6 +96,149 @@ fn difference(a: &RgbImage, b: &RgbImage) -> (f64, f64) {
 
 fn passes((sheet, cell): (f64, f64)) -> bool {
     sheet <= SHEET_SHARE && cell <= CELL_SHARE
+}
+
+/// Only what was measured to be slow is painted in another way: Windows with its processor.
+#[test]
+fn nothing_changes_with_a_graphics_card() {
+    use wgpu::{AdapterInfo, Backend, DeviceType};
+    for backend in Backend::ALL {
+        for kind in [
+            DeviceType::Cpu,
+            DeviceType::DiscreteGpu,
+            DeviceType::IntegratedGpu,
+            DeviceType::VirtualGpu,
+            DeviceType::Other,
+        ] {
+            let slow = backend == Backend::Dx12 && kind == DeviceType::Cpu;
+            let card = AdapterInfo::new(kind, backend);
+            let hand = ["AuthenticAMD", "GenuineIntel", ""].map(|m| paint::by_hand(&card, m));
+            assert_eq!(paint::by_processor(&card), slow, "{backend:?}, {kind:?}");
+            assert_eq!(hand, [slow, false, false], "{backend:?}, {kind:?}");
+        }
+    }
+    // egui goes on painting the window.
+    let state = state();
+    let own = Painter::new(&state).quick.is_some();
+    assert!(!own || paint::by_processor(&state.adapter.get_info()));
+}
+
+/// The window without a graphics card is the one that egui paints: letters, plain surfaces, a picture made larger, one
+/// that begins again and again, and what is cut off.
+#[test]
+fn the_window_painted_without_the_sampler_is_the_same() {
+    use egui::{Color32, ColorImage, Rect, TextureOptions, pos2, vec2};
+    const SIZE: [u32; 2] = [600, 400];
+    let setup = egui_kittest::wgpu::default_wgpu_setup();
+    let state = egui_kittest::wgpu::create_render_state(setup, Default::default());
+    let painted = |quick: Option<Quick>| {
+        let ctx = egui::Context::default();
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(
+                pos2(0.0, 0.0),
+                vec2(400.0, 800.0 / 3.0),
+            )),
+            ..Default::default()
+        };
+        ctx.set_pixels_per_point(1.5);
+        let colours = (0..64).map(|i| Color32::from_rgb(i * 4, 255 - i * 3, i % 8 * 30));
+        let colours = ColorImage::new([8, 8], colours.collect());
+        let [large, again] = [TextureOptions::LINEAR, TextureOptions::NEAREST_REPEAT]
+            .map(|how| ctx.load_texture("colours", colours.clone(), how));
+        let mut output = egui::FullOutput::default();
+        for _ in 0..2 {
+            output.append(ctx.run_ui(input.clone(), |ui| {
+                ui.painter()
+                    .rect_filled(ui.max_rect(), 0.0, Color32::from_gray(40));
+                ui.heading("Letters");
+                let _ = ui.button("and a button");
+                let p = ui.painter();
+                let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+                let r = Rect::from_min_size(pos2(150.3, 20.7), vec2(120.0, 90.0));
+                p.image(large.id(), r, whole, Color32::WHITE);
+                let r = Rect::from_min_size(pos2(20.0, 120.0), vec2(96.0, 64.0));
+                let often = Rect::from_min_max(pos2(-1.0, -1.0), pos2(5.0, 3.0));
+                p.image(again.id(), r, often, Color32::WHITE);
+                let cut = Rect::from_min_size(pos2(200.0, 150.0), vec2(60.0, 40.0));
+                let half = Color32::from_rgba_unmultiplied(250, 90, 20, 120);
+                p.with_clip_rect(cut).circle_filled(cut.min, 50.0, half);
+            }));
+        }
+        if let Some(quick) = quick {
+            quick.take(&ctx, &mut output);
+            assert_eq!(output.shapes.len(), 1);
+        }
+        let jobs = ctx.tessellate(output.shapes, output.pixels_per_point);
+        let texture = state.device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d {
+                width: SIZE[0],
+                height: SIZE[1],
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: state.target_format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let screen = egui_wgpu::ScreenDescriptor {
+            size_in_pixels: SIZE,
+            pixels_per_point: 1.5,
+        };
+        let mut encoder = state.device.create_command_encoder(&Default::default());
+        let mut renderer = state.renderer.write();
+        for (id, changes) in output.textures_delta.set.drain() {
+            for change in changes {
+                renderer.update_texture(&state.device, &state.queue, id, &change);
+            }
+        }
+        renderer.update_buffers(&state.device, &state.queue, &mut encoder, &jobs, &screen);
+        drop(renderer);
+        let view = texture.create_view(&Default::default());
+        let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &view,
+                resolve_target: None,
+                depth_slice: None,
+                ops: Default::default(),
+            })],
+            ..Default::default()
+        });
+        let renderer = state.renderer.read();
+        renderer.render(&mut pass.forget_lifetime(), &jobs, &screen);
+        drop(renderer);
+        state.queue.submit([encoder.finish()]);
+        let asked = paint::Asked::of(&state, &texture);
+        let poll = state.device.poll(wgpu::PollType::wait_indefinitely());
+        poll.unwrap();
+        asked.answer().unwrap()
+    };
+    let one = painted(None);
+    let other = painted(Some(Quick::new(&state)));
+    let kinds: std::collections::BTreeSet<_> = one.as_chunks::<4>().0.iter().collect();
+    assert!(kinds.len() > 500, "only {} colours", kinds.len());
+    let most = one
+        .iter()
+        .zip(other.iter())
+        .map(|(a, b)| a.abs_diff(*b))
+        .max();
+    assert!(most.unwrap() <= 4, "{most:?}");
+}
+
+/// Whoever has no graphics card sees the same.
+#[test]
+fn colours_read_by_hand_are_the_same() {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../godot/characters/kirana.bonekit");
+    let c = Character::read(&std::fs::read(file).unwrap()).unwrap();
+    let state = state();
+    let [one, other] = [false, true].map(|hand| {
+        let painter = Painter::reading(&state, hand);
+        sheet(&painter, &c, |_| {})
+    });
+    let most = one.iter().zip(other.iter()).map(|(a, b)| a.abs_diff(*b));
+    assert!(most.max().unwrap() <= 4);
 }
 
 #[test]

@@ -1003,6 +1003,8 @@ Editor sendiri tidak mengirim apa pun: Anda yang menekan kirim di browser atau p
 
 **Kalau jendelanya sama sekali tidak terbuka,** sebuah kotak pesan menjelaskan sebabnya dan apa yang bisa dicoba, paling sering driver grafis yang lebih baru. Di Linux kotak itu butuh `zenity`; terminal menampilkan pesan yang sama.
 
+**Kalau jendelanya lambat di Windows,** mungkin prosesor yang melukisnya. Ini terjadi di banyak mesin virtual, lewat sebagian remote desktop, dan di komputer tanpa driver grafis. Semuanya tetap bekerja dan terlihat sama, dan gerakan mouse tetap dihitung selama apa pun sebuah gambar dilukis. Kalau prosesor yang melukis dan gambar demi gambar butuh lebih dari seperempat detik, satu baris di bawah tab memberitahukannya, satu kali. Yang membantu dalam hal itu: memasang driver kartu grafisnya, atau bekerja langsung di komputer itu, bukan lewat remote desktop.
+
 Celah keamanan yang bisa merugikan orang lain dilaporkan secara pribadi lewat [SECURITY.md](../../SECURITY.md).
 
 ### Menata sendi

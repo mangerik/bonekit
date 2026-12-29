@@ -35,7 +35,9 @@ egui_kittest = { version = "0.38.1", features = ["eframe", "wgpu"] }
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAccessibility", "NSWorkspace"] }
 
+# And where and when a button of the mouse was pressed. The window library brings these already.
 [target.'cfg(windows)'.dependencies]
+winit = { version = "0.30.13", default-features = false }
 windows-sys = { version = "0.61.2", features = ["Wdk_System_SystemServices", "Win32_Storage_Packaging_Appx", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_UI_WindowsAndMessaging"] }
 
 # For Windows only, but the editor for Windows is also built on other systems, see tools/installers.sh.

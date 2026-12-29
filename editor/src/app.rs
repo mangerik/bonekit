@@ -1,5 +1,6 @@
 //! The window: what is open, what is chosen, and where everything stands.
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -23,6 +24,7 @@ use crate::cast::EXAMPLES;
 use crate::chat::asked::Being;
 use crate::chat::{Chat, Message, State};
 use crate::chat_panel::{self, Go, View};
+use crate::clicks;
 use crate::clips::{self, Moves};
 use crate::document::{Document, Finished};
 use crate::draw::{BLANK, Draw};
@@ -52,8 +54,10 @@ use crate::{motion, settings, shelf, web};
 /// The smallest window.
 pub const LEAST: Vec2 = vec2(960.0, 600.0 + tabs::HIGH);
 const TOP: f32 = 44.0;
-/// The line after a crash.
-const CRASHED: f32 = 36.0;
+/// The line below the tabs, after a crash or where the window is slow.
+const NOTICE: f32 = 36.0;
+/// So many pictures one after the other that take longer than this are no hiccup.
+const SLOW: (u32, Duration) = (8, Duration::from_millis(250));
 /// The title of a panel, and the two pages of the right column.
 const TITLE: f32 = 36.0;
 const PAGE: f32 = 44.0;
@@ -375,6 +379,11 @@ pub struct App {
     refused: bool,
     /// What the editor wrote down when it crashed the last time, until somebody has answered.
     crash: Option<String>,
+    /// When this picture was begun, and how many before it took too long.
+    begun: Instant,
+    slow: Cell<u32>,
+    /// Whether it says why, below the tabs. None until it was slow for the first time.
+    says_slow: Option<bool>,
     /// The card for a report, and what was written on it before it was closed.
     report: Option<Report>,
     /// The card for what was put into a page, and those who show such pages to the browser.
@@ -421,6 +430,9 @@ impl App {
             connecting: None,
             refused: false,
             crash: report::new_crash(),
+            begun: Instant::now(),
+            slow: Cell::new(0),
+            says_slow: None,
             report: None,
             page: None,
             servers: vec![],
@@ -853,9 +865,16 @@ impl App {
         }
     }
 
-    /// The window without the row of tabs, and without the line after a crash.
+    /// A picture is done, painted by the processor or by a graphics card.
+    pub fn painted(&self, by_processor: bool, took: Duration) {
+        let slow = by_processor && took > SLOW.1;
+        self.slow.set(if slow { self.slow.get() + 1 } else { 0 });
+    }
+
+    /// The window without the row of tabs, and without a line below it.
     fn below_strip(&self, window: Rect) -> Rect {
-        let line = if self.crash.is_some() { CRASHED } else { 0.0 };
+        let line = self.crash.is_some() || self.says_slow == Some(true);
+        let line = if line { NOTICE } else { 0.0 };
         window.with_min_y(window.top() + tabs::high(self.size) + line)
     }
 
@@ -3305,6 +3324,20 @@ fn ask_with(
 }
 
 impl eframe::App for App {
+    /// Nothing is saved this way. The window library asks for it as soon as a picture is painted, and that is what counts.
+    fn auto_save_interval(&self) -> Duration {
+        self.painter.catch_up();
+        clicks::painted();
+        self.painted(self.painter.slow, self.begun.elapsed());
+        Duration::MAX
+    }
+
+    fn output_hook(&mut self, ctx: &egui::Context, output: &mut egui::FullOutput) {
+        if let Some(quick) = &self.painter.quick {
+            quick.take(ctx, output);
+        }
+    }
+
     fn on_exit(&mut self) {
         let gone = self.gone;
         for tab in [&mut self.tab].into_iter().chain(&mut self.others) {
@@ -3336,6 +3369,7 @@ impl eframe::App for App {
     }
 
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+        self.begun = Instant::now();
         let ctx = ui.ctx().clone();
         look::fit_letters(&ctx);
         self.take_in(&ctx);
@@ -3362,6 +3396,10 @@ impl eframe::App for App {
         for tab in &mut self.others {
             tab.keep_sign(&ctx, &self.painter, false, zoom);
         }
+        // It has the place of the line after a crash, and waits for that.
+        if self.says_slow.is_none() && self.crash.is_none() && self.slow.get() >= SLOW.0 {
+            self.says_slow = Some(settings::slow_is_news());
+        }
         let whole = self.below_strip(window);
         let strip = window.with_max_y(window.top() + tabs::high(self.size));
         self.strip(ui, strip);
@@ -3372,6 +3410,9 @@ impl eframe::App for App {
                 Some(false) => self.crash = None,
                 None => {}
             }
+        } else if self.says_slow == Some(true) {
+            let line = Rect::from_min_max(strip.left_bottom(), whole.right_top());
+            self.says_slow = Some(!report::painted_slowly(ui, line));
         }
         // Lists and fields of one tab never take the place of those of another.
         let place = UiBuilder::new().max_rect(whole);

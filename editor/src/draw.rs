@@ -14,6 +14,7 @@ use eframe::wgpu;
 use kurbo::{Affine, Point, Shape as _};
 
 use crate::chat::asked::Asks;
+use crate::clicks;
 use crate::document::Document;
 use crate::look::{self, ACCENT, ACCENT_LIGHT, BRIGHT, EDGE, MEDIUM, MUTED, SIZE, SOFT, TEXT};
 use crate::paint::{Atlas, Canvas, Painter, View};
@@ -1464,7 +1465,7 @@ impl Draw {
                 }
                 Tool::Pencil => self.pencil_goes(document, painter, way, vec![at], now),
                 _ => {
-                    let twice = response.double_clicked();
+                    let twice = clicks::twice(&response);
                     self.click_points(&scene, document, painter, at, way, [shift, twice], now);
                 }
             }
@@ -1478,10 +1479,10 @@ impl Draw {
             }
             match leaf.map(|l| l.0) {
                 Some(leaf) if self.has_agent(&scene, leaf).is_some() => self.ask.refuse(now),
-                Some(leaf) if response.double_clicked() && self.chosen == [leaf] => {
+                Some(leaf) if clicks::twice(&response) && self.chosen == [leaf] => {
                     self.choose_tool(Tool::Points);
                 }
-                Some(leaf) if response.double_clicked() => self.go_in(&scene, leaf),
+                Some(leaf) if clicks::twice(&response) => self.go_in(&scene, leaf),
                 Some(leaf) => {
                     let one = self.taken(&scene, leaf);
                     self.toggle(one, shift);

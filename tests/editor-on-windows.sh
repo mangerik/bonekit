@@ -4,13 +4,13 @@
 #
 # On Windows most tests that open the window are left out, by name: those of alive, ask, chat, components, controls, draw,
 # joints, report, start, tabs, welcome and window, and one of film. GitHub's Windows has no graphics card, so they do not
-# end within an hour there. The few that are quick run: all of folders, one of controls, two of report and the other ones of
-# film.
+# end within an hour there. The few that are quick run: all of folders and of pictures, one of controls, two of report and the
+# other ones of film.
 # This ends when somebody has run them all on a real Windows computer: then both workflows run every test there again.
 cd "$(dirname "$0")/../editor" || exit 1
 # All of them still have to compile.
 cargo test --locked "$@" --no-run || exit 1
-cargo test --locked --no-fail-fast "$@" --lib --bins --test same_bytes --test folders --test film -- \
+cargo test --locked --no-fail-fast "$@" --lib --bins --test same_bytes --test folders --test film --test pictures -- \
 	--skip a_part_from_close_is_that_of_the_window || exit 1
 cargo test --locked "$@" --test controls -- --exact a_folder_that_was_opened_stays_in_the_list || exit 1
 cargo test --locked "$@" --test report -- a_crash_is_written_down a_box_says || exit 1

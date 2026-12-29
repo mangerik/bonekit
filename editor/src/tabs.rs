@@ -12,6 +12,7 @@ use eframe::egui::{
 };
 
 use crate::acp;
+use crate::clicks;
 use crate::icons::{icon, icon_full};
 use crate::look::{self, BOLD, BRIGHT, HIT, MEDIUM, MUTED, NEWS, PANEL, SIZE, SOFT, TEXT};
 
@@ -298,7 +299,7 @@ impl Strip {
 /// stays a click.
 fn title_bar(ui: &Ui, bar: &Response, between: RangeInclusive<f32>) {
     let from = ui.input(|i| i.pointer.press_origin());
-    if bar.double_clicked() {
+    if clicks::twice(bar) {
         let large = ui.input(|i| i.viewport().maximized) == Some(true);
         ui.send_viewport_cmd(ViewportCommand::Maximized(!large));
     } else if bar.drag_started_by(PointerButton::Primary)

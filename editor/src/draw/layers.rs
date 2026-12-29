@@ -11,6 +11,7 @@ use eframe::egui::{
 use eframe::wgpu;
 
 use super::{Picture, name_of};
+use crate::clicks;
 use crate::icons::icon;
 use crate::look::{
     self, ACCENT_LIGHT, BRIGHT, FAINT, HIT, HOVER, MEDIUM, MUTED, NEWS, SIZE, SOFT, TEXT,
@@ -340,7 +341,7 @@ impl Layers {
         if response.clicked() {
             act = Some(Act::Choose(i, ui.input(|i| i.modifiers.shift)));
         }
-        if response.double_clicked() {
+        if clicks::twice(&response) {
             self.name(scene, i);
         }
         if response.drag_started() {

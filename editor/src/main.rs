@@ -91,6 +91,8 @@ fn main() -> ExitCode {
         // begun again.
         let at_work = Arc::new(Mutex::new(None));
         let mut options = options.clone();
+        #[cfg(windows)]
+        bonekit_editor::clicks::listen(&mut options);
         if let WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup {
             setup.instance_descriptor.backends = backends;
             let (about, at_work) = (setup.device_descriptor.clone(), at_work.clone());

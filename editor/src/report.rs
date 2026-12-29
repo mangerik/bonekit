@@ -291,11 +291,22 @@ fn typed(ui: &mut Ui, r: Rect, text: &mut String, name: &str, rows: usize) -> eg
 
 /// The quiet line after a crash. True for a report, false when it was only dismissed.
 pub fn after_a_crash(ui: &mut Ui, r: Rect) -> Option<bool> {
-    let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("after a crash"));
+    let says = "The editor closed unexpectedly last time";
+    line(ui, r, says, &["Report", "Dismiss"]).map(|answer| answer == "Report")
+}
+
+/// The same where the window stays slow, with what helps. True when it was dismissed.
+pub fn painted_slowly(ui: &mut Ui, r: Rect) -> bool {
+    let says = "This window is slow because the processor paints it. What helps: a graphics driver, or working without remote desktop";
+    line(ui, r, says, &["Dismiss"]).is_some()
+}
+
+/// A quiet line below the tabs, and the answer to it. The last one is the quiet one.
+fn line(ui: &mut Ui, r: Rect, says: &str, answers: &[&'static str]) -> Option<&'static str> {
+    let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt(says));
     let ui = &mut inside;
     ui.painter().rect_filled(r, 0.0, look::RAISED);
     look::hair_across(ui.painter(), r.x_range(), r.bottom() - 0.5, look::LINE);
-    let says = "The editor closed unexpectedly last time";
     let at = r.left_center() + vec2(18.0, 0.0);
     let p = ui.painter();
     let words = look::text(p, at, Align2::LEFT_CENTER, says, TEXT, SIZE, SOFT);
@@ -303,11 +314,13 @@ pub fn after_a_crash(ui: &mut Ui, r: Rect) -> Option<bool> {
     heard.widget_info(|| WidgetInfo::labeled(Role::Label, true, says));
     let mut x = words.right() + 14.0;
     let mut answer = None;
-    for (name, weight) in [("Report", Weight::Ghost), ("Dismiss", Weight::Quiet)] {
+    for (i, name) in answers.iter().enumerate() {
+        let last = i + 1 == answers.len();
+        let weight = if last { Weight::Quiet } else { Weight::Ghost };
         let size = vec2(look::button_width(ui.painter(), name, false), 24.0);
         let place = Rect::from_min_size(pos2(x, r.center().y - 12.0), size);
         if look::button(ui, place, None, name, weight).clicked() {
-            answer = Some(name == "Report");
+            answer = Some(*name);
         }
         x = place.right() + 6.0;
     }

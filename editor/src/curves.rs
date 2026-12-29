@@ -5,6 +5,7 @@ use eframe::egui::{
     Align2, Color32, CursorIcon, Pos2, Rect, Role, Sense, Shape, Stroke, Ui, WidgetInfo, pos2, vec2,
 };
 
+use crate::clicks;
 use crate::earth::{Grab, Group, Layer, Ruler, Soil, Touch, Unit};
 use crate::icons::icon;
 use crate::look::{self, ACCENT_LIGHT, EDGE, LINE, MUTED, PANEL, TEXT};
@@ -299,7 +300,7 @@ pub fn show(
         };
     }
     let at = here?;
-    if response.double_clicked() {
+    if clicks::twice(&response) {
         let layer = chosen.map_or_else(|| first.layer.clone(), String::from);
         return Some(Touch::Add(layer, ruler.second(at.x)));
     }
