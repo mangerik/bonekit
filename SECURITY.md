@@ -27,6 +27,7 @@ Bonekit reads files that may come from somebody else: `drawing.svg` and `charact
 
 - a drawing or data file that makes `bonekit` read or write a file outside the folders it was given, or run something,
 - a `.bonekit` file that makes the addon run code or reach files when Godot imports or plays it,
+- a way to make the editor accept or install an update that Bonekit has not signed, or an older one,
 - a way to change the downloads of a release or what the workflows in `.github/workflows/` publish.
 
 A crash with a clear message, a wrong picture or a slow build is a normal bug. Use the [issues](https://github.com/mangerik/bonekit/issues) for those.

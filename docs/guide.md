@@ -918,7 +918,7 @@ bonekit-editor-linux-x64/install.sh
 
 It installs the editor for you alone, inside `~/.local`, and writes over no file of yours. The unpacked folder is not needed after that. To remove it: `~/.local/lib/bonekit-editor/uninstall.sh`. Without `install.sh` the editor also starts from the unpacked folder, but is not in the application menu.
 
-Either way *Bonekit Editor* is in the application menu, and the commands `bonekit-editor` and `bonekit` are there for a terminal. A newer version is installed in the same way over the older one. Your characters and your settings stay when you remove it. The settings are in `~/.config/bonekit-editor`, and those of Bonekit AI in `~/.config/bonekit-ai` and `~/.local/share/bonekit-ai`. If you signed in to Bonekit AI, sign out in the settings first, or the sign-in stays as well.
+Either way *Bonekit Editor* is in the application menu, and the commands `bonekit-editor` and `bonekit` are there for a terminal. A newer version is installed in the same way over the older one, or by the editor itself, see [New versions](#new-versions). Your characters and your settings stay when you remove it. The settings are in `~/.config/bonekit-editor`, and those of Bonekit AI in `~/.config/bonekit-ai` and `~/.local/share/bonekit-ai`. If you signed in to Bonekit AI, sign out in the settings first, or the sign-in stays as well.
 
 ### The welcome
 
@@ -973,11 +973,31 @@ Press *Settings* at the lower left of the first screen, or Cmd+, on a Mac and Ct
 | Editor | The size of everything in the window, how much moves by itself, the stage, which you choose by its picture, the pictures of the clips, the chat, and the pointers of your agent |
 | Files | The folders on the first screen, and the characters that every save builds into a game. Removing one from a list deletes no file |
 | Shortcuts | All keys, drawn as on a keyboard |
-| About | The version, where `bonekit` and the settings lie, the [welcome](#the-welcome) once more, and [*Report a problem*](#reporting-a-problem) |
+| About | The version, whether the editor looks for [new versions](#new-versions), where `bonekit` and the settings lie, the [welcome](#the-welcome) once more, and [*Report a problem*](#reporting-a-problem) |
 
 In a wide window the groups of a page stand beside each other, in a narrow one below each other.
 
 **Connecting an agent.** The editor finds what is installed and shows it within a moment. *Connect* says where your words go, then starts the agent without a message and shows whether it answers. If it is not signed in, that stands there. Only the agent in use gets your words, and after *Disconnect* none does until you connect one again.
+
+### New versions
+
+The editor looks for a newer version of itself. When there is one, a small button *Update* stands at the right end of the row of tabs. One click downloads it, and you go on drawing meanwhile: the dog on the card below the button grows as the download does. If the internet is gone he waits, and *Try again* goes on where it stopped. When all of it is here, choose *Install now* or *Later*. After *Later* the button stays, nobody asks again, and nothing is installed by itself.
+
+*Install now* keeps your work first, also what you have not saved, as after a crash. The editor closes, is replaced and opens again with the same characters. While an agent is at work, or while a second window of the editor is open, it says so and does nothing. If something goes wrong, the old version stays and says why at the next start.
+
+| Installed from | What *Install now* does |
+|---|---|
+| `.dmg` | Replaces the app where it lies. Drag it into *Applications* first: out of the disk image, or where you may not change files, it says what to do instead |
+| The installer for Windows | Runs the new installer without questions, for the same person and the same folder |
+| `.deb` | The system asks for your password and installs the package |
+| `.tar.gz` | Replaces the files in the folder in which they lie, if you may change them |
+| Built with `cargo`, or from another source | Nothing: it only tells you, with a link |
+
+**What is asked, and of whom.** At most once a day, a few seconds after the start, the editor asks bonekit.com for one small file, `https://bonekit.com/update.txt`, which is the same for everybody. Nothing about you, your computer or your drawings is sent, not even which version you have. As with every page of the web, the server sees the address of your connection. The new version itself comes from the releases on GitHub, only after you have clicked.
+
+**What is accepted.** Only what is signed with a key of Bonekit, has exactly the size and the checksum that the signed file names, and is newer than what you have. On a Mac the app must also be signed by the same Apple team and be notarised by Apple. Everything else is thrown away.
+
+**To switch it off:** *Settings > About > Look for new versions*. *Look now* beside it asks once, also when it is off. Versions before v0.1.0-alpha.16 do not look by themselves; fetch the next one from the [releases page](https://github.com/mangerik/bonekit/releases).
 
 ### Reporting a problem
 

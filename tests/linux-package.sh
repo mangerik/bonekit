@@ -42,6 +42,7 @@ holds() {
 
 deb="$top/dist/bonekit-editor-test.deb"
 dpkg-deb -x "$deb" "$top/deb" || bad "no package"
+[ "$(cat "$top/deb/usr/lib/bonekit-editor/update.txt")" = bonekit-editor-test.deb ] || bad "the package does not say what it is"
 holds "$top/deb/usr" "$top/deb/usr/lib/bonekit-editor" "$top/deb/usr/share/doc/bonekit-editor"
 [ -s "$top/deb/usr/share/doc/bonekit-editor/copyright" ] || bad "the package has no copyright"
 for name in bonekit-editor bonekit; do [ "$(readlink -f "$top/deb/usr/bin/$name")" = "$top/deb/usr/lib/bonekit-editor/$name" ] || bad "/usr/bin/$name leads elsewhere"; done
@@ -55,6 +56,7 @@ tar -xzf "$top/dist/bonekit-editor-test.tar.gz" -C "$top/new" || bad "no archive
 new="$top/new/bonekit-editor-test"
 [ "$(ls "$top/new")" = bonekit-editor-test ] || bad "the archive is more than one folder"
 holds "$new" "$new" "$new"
+[ "$(cat "$new/update.txt")" = bonekit-editor-test.tar.gz ] || bad "the archive does not say what it is"
 # A home folder with a space in its name, with files of the person beside ours, and a program of theirs called bonekit.
 home="$top/home folder"
 mkdir -p "$home/.local/share/applications" "$home/.local/share/icons/hicolor/48x48/apps" "$home/.local/bin" "$home/.config"
@@ -78,6 +80,13 @@ done
 mv "$new/share/icons/hicolor/22x22" "$top/away"
 as "$new/install.sh" || bad "install.sh over an older one: $(cat "$top/said")"
 [ ! -e "$data/icons/hicolor/22x22" ] || bad "a file of the older one stays"
+[ -z "$(find "$home" -name '*bonekit-new')" ] || bad "it leaves half a file"
+# One that breaks off in the middle, because a file cannot be written: the older editor still starts, and goes away whole.
+printf '#!/bin/sh\necho "bonekit-editor 9.9.9"\n' >"$new/bonekit-editor"
+chmod 000 "$new/share/icons/hicolor/64x64/apps/bonekit-editor.png"
+if as "$new/install.sh"; then bad "it says that it installed a file that it cannot read"; fi
+[ "$(HOME="$home" "$home/.local/bin/bonekit-editor")" = "bonekit-editor $version" ] || bad "one that breaks off leaves no editor"
+[ -z "$(find "$home" -name '*bonekit-new')" ] || bad "one that breaks off leaves half a file"
 # The one that was installed: the folder of the download may be gone.
 rm -rf "$top/new"
 for time in first second; do

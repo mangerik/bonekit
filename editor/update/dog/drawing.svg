@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 64" width="320" height="64">
+<!-- The bar of a download. It is a long dog. No outlines. Every top-level <g id> is one part. -->
+<!-- All of its colours: -->
+<style>
+.track { fill: #34343A } .dog { fill: #F04A1D } .ear { fill: #B4300F } .nose { fill: #17181B } .muzzle { fill: #FFFFFF } .tongue { fill: #E8356D } .lid { stroke: #17181B } .z { stroke: #A6A6AB } .leg { stroke: #F04A1D }
+</style>
+<g id="track"><g opacity="0.28"><rect x="8" y="20" width="304" height="24" rx="12" class="track"/></g></g>
+<g id="body"><path class="dog" d="M25.8 19 H26.2 A13 13 0 0 1 26.2 45 H25.8 A13 13 0 0 1 25.8 19Z"/></g>
+<g id="leg"><path d="M26 42 L26 55" stroke-width="8" stroke-linecap="round" fill="none" class="leg"/></g>
+<g id="tail"><path d="M18 28 L6 14" stroke-width="7" stroke-linecap="round" fill="none" class="leg"/></g>
+<g id="head"><circle cx="26" cy="32" r="23" class="dog"/></g>
+<g id="ear"><path class="ear" d="M8 12 C-1 14 -4 30 -1 40 C1 48 10 48 12 39 C14 31 15 22 14 15 C13 12 11 11 8 12Z"/></g>
+<g id="ear_right"><path class="ear" d="M44 12 C53 14 56 30 53 40 C51 48 42 48 40 39 C38 31 37 22 38 15 C39 12 41 11 44 12Z"/></g>
+<g id="muzzle"><circle cx="26" cy="32" r="9" class="muzzle"/></g>
+<g id="eyes"><circle cx="18" cy="25" r="3.4" class="nose"/><circle cx="34" cy="25" r="3.4" class="nose"/></g>
+<g id="nose"><ellipse cx="26" cy="36" rx="4.4" ry="3.4" class="nose"/></g>
+<g id="tongue"><path class="tongue" d="M22 44 H30 V50 A4 4 0 0 1 22 50Z"/></g>
+<g id="lids"><path d="M14 25 C15.500 28.500 20.500 28.500 22 25 M30 25 C31.500 28.500 36.500 28.500 38 25" class="lid" fill="none" stroke-width="2.600" stroke-linecap="round"/></g>
+<g id="z"><path d="M46.500 8.500 H53.500 L46.500 15.500 H53.500" class="z" fill="none" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

@@ -1,0 +1,104 @@
+name: Update
+
+# The whole way from one packed editor to the next, on every system: it finds the newer one at a server on the same
+# computer, fetches it, replaces itself and opens again with the same work. See tests/update/whole.mjs. It builds the editor
+# twice, so it runs only when something changed that takes part. On macOS too: there it goes another way.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - .github/workflows/update.yml
+      - crates/ai/src/update.rs
+      - editor/linux/**
+      - editor/src/update.rs
+      - editor/update/**
+      - tests/update.sh
+      - tests/update/**
+      - tools/pack-editor.nsi
+      - tools/pack-editor.sh
+      - tools/update.mjs
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  whole:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: linux-x64, target: x86_64-unknown-linux-gnu }
+          - { os: windows-latest, name: windows-x64, target: x86_64-pc-windows-msvc }
+          - { os: macos-latest, name: macos-arm64, target: aarch64-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      BONEKIT_PLAYER: ${{ github.workspace }}/target/player
+      # As in release.yml, but quicker to build. Nobody gets these.
+      CARGO_PROFILE_RELEASE_LTO: "off"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "1"
+      NEW: 9.0.0-alpha.1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install what packs and paints
+        run: |
+          rustup target add ${{ matrix.target }} wasm32-unknown-unknown
+          case "$RUNNER_OS" in
+          Linux)
+            sudo apt-get update -q
+            sudo apt-get install -qy xvfb xfwm4 imagemagick mesa-vulkan-drivers policykit-1 libxkbcommon-x11-0 libxcursor1 libxi6 libx11-xcb1
+            # Whoever sits at a computer types the password here.
+            printf '[update]\nIdentity=unix-user:%s\nAction=org.freedesktop.policykit.exec\nResultAny=yes\nResultInactive=yes\nResultActive=yes\n' "$(id -un)" | sudo tee /etc/polkit-1/localauthority/50-local.d/update.pkla
+            ;;
+          Windows)
+            choco install nsis --no-progress --yes
+            echo 'C:\Program Files (x86)\NSIS' >>"$GITHUB_PATH"
+            ;;
+          esac
+      - name: Build and pack this version and a newer one
+        run: |
+          . tests/update/build.sh
+          tools/build-player.sh
+          cargo build --release --locked -p bonekit-cli --target ${{ matrix.target }}
+          pack() {
+            cargo build --release --manifest-path editor/Cargo.toml --target ${{ matrix.target }}
+            cargo build --release --manifest-path crates/ai/Cargo.toml --target-dir target/ai --target ${{ matrix.target }}
+            tools/pack-editor.sh ${{ matrix.target }} ${{ matrix.name }}
+            mv dist "$1"
+          }
+          pack old
+          cp editor/Cargo.toml old.toml
+          for file in editor/Cargo.toml crates/ai/Cargo.toml; do
+            sed "s/^version = \".*\"/version = \"$NEW\"/" "$file" >new.toml && cp new.toml "$file"
+          done
+          # The editor takes only a player of its own version.
+          sed "1s/.*/\/\/ Bonekit $NEW/" target/player/bonekit.js >new.js && cp new.js target/player/bonekit.js
+          pack new
+          cp old.toml editor/Cargo.toml
+      - name: The whole way
+        run: |
+          case "$RUNNER_OS" in
+          Linux) xvfb-run -a -s "-screen 0 1600x1000x24" sh -c 'xfwm4 --compositor=off & sleep 2; node tests/update/whole.mjs old new "$NEW"' ;;
+          *) node tests/update/whole.mjs old new "$NEW" ;;
+          esac
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: update-${{ matrix.name }}
+          path: target/update/*.png
+          if-no-files-found: ignore

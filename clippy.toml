@@ -6,7 +6,7 @@ disallowed-methods = [
 ]
 # `bonekit mcp` works for agents, inside one folder. It must not reach the network and must not start other programs, and
 # neither must anything else here. Tests may, and say so. crates/ai is a program of its own that is there for the network,
-# and it starts `tar` to unpack its agent. It allows both where it does them. The editor has three exceptions: in
+# and it starts `tar` to unpack its agent, and what replaces the editor by a newer one. It allows both where it does them. The editor has three exceptions: in
 # editor/src/acp.rs the chat starts the agent that the person has chosen, and bonekit to cut films, in
 # editor/src/report.rs a report opens the browser or the mail program, and editor/src/web.rs shows a finished web page to
 # this computer alone.

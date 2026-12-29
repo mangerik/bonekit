@@ -8,7 +8,8 @@
 #   tools/pack-editor.sh <target> <name of the system>
 # The program bonekit lies beside the editor, which gives its tools to an agent in the chat, and so does bonekit-ai, which
 # alone speaks with the gateway of Bonekit AI. The licences of the letters, the icons and the
-# libraries go along, as they ask for.
+# libraries go along, as they ask for. update.txt says from which of these files a copy came: only such a one replaces
+# itself with a newer version, see crates/ai/src/update.rs.
 # For macOS it can sign the app and have it looked at by Apple:
 #   BONEKIT_SIGN_IDENTITY   the name of a certificate "Developer ID Application: ...". "-" signs without one, to try it
 #   BONEKIT_NOTARY_PROFILE  the name under which `xcrun notarytool store-credentials` has kept the account
@@ -29,6 +30,7 @@ case "$1" in
 	# Needs makensis, of NSIS 3.
 	version=$(sed -n 's/^version = "\(.*\)"/\1/p' editor/Cargo.toml | head -1)
 	cp NOTICES.txt editor/fonts/*.txt editor/icon/icon.ico "$program.exe" "$service.exe" tools/pack-editor.nsi "$built/"
+	echo "bonekit-editor-$2-setup.exe" >"$built/update.txt"
 	(cd "$built" && makensis -V2 -DVERSION="$version" -DNUMBERS="${version%%-*}.0" -DOUT="bonekit-editor-$2-setup.exe" pack-editor.nsi)
 	mv "$built/bonekit-editor-$2-setup.exe" dist/
 	;;
@@ -68,6 +70,7 @@ case "$1" in
 	mkdir -p "$app/MacOS" "$app/Resources" "$built/icon.iconset"
 	cp "$built/bonekit-editor" "$program" "$service" "$app/MacOS/"
 	cp NOTICES.txt editor/fonts/*.txt "$app/Resources/"
+	echo "$image" >"$app/Resources/update.txt"
 	# Without 16 and 32: macOS scales the larger ones down itself, and lays small ones of ours on a grey tile.
 	for size in 128 256; do
 		sips -z $size $size editor/icon/icon.png --out "$built/icon.iconset/icon_${size}x$size.png" >/dev/null
@@ -141,12 +144,14 @@ END
 	rm -rf "$built/$name" "$built/deb"
 	mkdir -p "$built/$name" "$built/deb/DEBIAN" "$built/deb/usr/bin" "$built/deb/usr/lib/bonekit-editor" "$built/deb/usr/share/doc/bonekit-editor"
 	cp -R editor/linux/share editor/linux/install.sh editor/linux/uninstall.sh NOTICES.txt editor/fonts/*.txt "$built/bonekit-editor" "$program" "$service" "$built/$name/"
+	echo "$name.tar.gz" >"$built/$name/update.txt"
 	chmod -R u=rwX,go=rX "$built/$name"
 	# Nobody's name in the archive.
 	tar --owner=0 --group=0 -czf "dist/$name.tar.gz" -C "$built" "$name"
 
 	# The three programs find each other because they lie in one folder: the system names the file behind the link.
 	cp "$built/bonekit-editor" "$program" "$service" "$built/deb/usr/lib/bonekit-editor/"
+	echo "$name.deb" >"$built/deb/usr/lib/bonekit-editor/update.txt"
 	ln -s ../lib/bonekit-editor/bonekit-editor ../lib/bonekit-editor/bonekit "$built/deb/usr/bin/"
 	cp -R editor/linux/share "$built/deb/usr/"
 	cp editor/linux/copyright NOTICES.txt editor/fonts/*.txt "$built/deb/usr/share/doc/bonekit-editor/"

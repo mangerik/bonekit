@@ -436,6 +436,24 @@ impl Document {
         self.place.let_go();
     }
 
+    /// The same while the window stays open. Gives whether everything lies there, read again from the disk.
+    pub fn is_kept(&mut self) -> bool {
+        self.end_gesture();
+        if !self.unsaved() && !self.aside.lies {
+            return true;
+        }
+        let files = self.to_put_aside();
+        self.aside.write(files.clone());
+        let lies = self.aside.lies;
+        self.aside.finish();
+        self.aside = Aside::new();
+        (self.aside.lies, self.aside.done) = (lies, self.revision);
+        let there = |(file, text): &(PathBuf, Option<String>)| {
+            std::fs::read_to_string(file).ok().as_ref() == text.as_ref()
+        };
+        files.iter().all(there)
+    }
+
     /// The person has said that unsaved changes are not wanted.
     pub fn throw_away(&mut self) {
         let number = self.place.number;

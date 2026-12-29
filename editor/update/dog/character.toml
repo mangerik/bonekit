@@ -1,0 +1,138 @@
+# The bar of a download: a dog that gets longer and longer, made from components/slider. He waits, sleeps and runs off.
+# Its colours are all in <style> at the top of drawing.svg. Points are [x, y] in drawing.svg, y down.
+
+[character]
+kind = "ui"
+box = [0, 0, 320, 64]
+pixels = 800
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+track = {}
+tail = { at = [18, 28], on = "rear" }
+back_a = { at = [22, 40], art = "leg", shift = [-4, 0], on = "rear" }
+back_b = { at = [34, 40], art = "leg", shift = [8, 0], on = "hip" }
+front_a = { at = [12, 40], art = "leg", shift = [-14, 0], on = "front" }
+front_b = { at = [24, 40], art = "leg", shift = [-2, 0], on = "front" }
+body = { bones = ["rear", "front"], tip = [26.6, 32], blend = 0.2 }
+head = { at = [26, 32], on = "front" }
+ear_l = { bones = ["el1", "el2"], tip = [4, 48], blend = 10, art = "ear" }
+ear_r = { bones = ["er1", "er2"], tip = [48, 48], blend = 10, art = "ear_right" }
+muzzle = { at = [26, 32], on = "head" }
+tongue = { at = [26, 43], on = "awake" }
+nose = { on = "awake" }
+eyes = { at = [26, 25], on = "awake" }
+lids = { at = [26, 26], on = "awake" }
+z_a = { at = [50, 12], art = "z", on = "front" }
+z_b = { at = [50, 12], art = "z", on = "front" }
+
+[bones]
+rear = ["root", [25.4, 32]]
+chest = ["rear", [25.7, 32]]
+front = ["chest", [26, 32]]
+hip = ["rear", [34, 40]]
+awake = ["head", [26, 32]]
+ears_l = ["head", [10, 18]]
+ears_r = ["head", [42, 18]]
+el1 = ["ears_l", [9, 18]]
+el2 = ["el1", [5, 32]]
+er1 = ["ears_r", [43, 18]]
+er2 = ["er1", [47, 32]]
+
+[chains]
+left = { bones = ["el1", "el2"], tip = [4, 48], stiffness = 150, damping = 7, drag = 0.5, limit = 0.9 }
+right = { bones = ["er1", "er2"], tip = [48, 48], stiffness = 150, damping = 7, drag = 0.5, limit = 0.9 }
+
+[rest]
+"lids.show" = 0
+"z_a.show" = 0
+"z_b.show" = 0
+
+[idle]
+"z_a.pos" = [-60, -4]
+"z_a.scale" = [0, 0]
+"z_b.pos" = [-60, -4]
+"z_b.scale" = [0, 0]
+"muzzle.pos" = [0, 7]
+"muzzle.scale" = [1.12, 0.94]
+tail = { sin = [[12, 1]] }
+
+# From 0 at the left to 1 at the right. The front legs step, and the tongue comes out at the end.
+[clip.stretch]
+length = 1
+"front.pos" = [[0, [0, 0]], [1, [268, 0], 1.0]]
+"hip.pos" = [[0, [0, 0]], [0.12, [4, 0], 1.0], [1, [4, 0]]]
+front_a = [[0, 0], [0.05, 26, -1.4], [0.1, -26, -1.4], [0.15, 26, -1.4], [0.2, -26, -1.4], [0.25, 26, -1.4], [0.3, -26, -1.4], [0.35, 26, -1.4], [0.4, -26, -1.4], [0.45, 26, -1.4], [0.5, -26, -1.4], [0.55, 26, -1.4], [0.6, -26, -1.4], [0.65, 26, -1.4], [0.7, -26, -1.4], [0.75, 26, -1.4], [0.8, -26, -1.4], [0.85, 26, -1.4], [0.9, -26, -1.4], [0.95, 26, -1.4], [1, 0, -1.4]]
+front_b = [[0, 0], [0.05, -26, -1.4], [0.1, 26, -1.4], [0.15, -26, -1.4], [0.2, 26, -1.4], [0.25, -26, -1.4], [0.3, 26, -1.4], [0.35, -26, -1.4], [0.4, 26, -1.4], [0.45, -26, -1.4], [0.5, 26, -1.4], [0.55, -26, -1.4], [0.6, 26, -1.4], [0.65, -26, -1.4], [0.7, 26, -1.4], [0.75, -26, -1.4], [0.8, 26, -1.4], [0.85, -26, -1.4], [0.9, 26, -1.4], [0.95, -26, -1.4], [1, 0, -1.4]]
+"tongue.scale" = [[0, [1, 0]], [0.93, [1, 0]], [1, [1, 1], 1.0]]
+
+[value.position]
+clip = "stretch"
+
+[state.hover]
+fade = 0.12
+length = 0.25
+"muzzle.pos" = [0, 7]
+"muzzle.scale" = [1.12, 0.94]
+tail = { sin = [[34, 1]] }
+"head.scale" = [1.1, 1.1]
+"ears_l.pos" = [0, -5]
+"ears_r.pos" = [0, -5]
+
+# The line is cut. He sits down, looks for it and tilts his head.
+[state.waits]
+fade = 0.2
+length = 3.6
+"rear.pos" = [0, 13]
+"chest.pos" = [0, -13]
+back_a = -84
+back_b = -84
+"back_a.pos" = [0, 1]
+"back_b.pos" = [9, 0]
+tail = { base = -62, sin = [[5, 2]] }
+head = [[0, 0], [0.3, 0], [0.55, 13, 0.5], [0.7, 11, -1.8], [1.9, 11], [2.15, -11, 0.5], [2.3, -9, -1.8], [3.2, -9], [3.45, 1, 0.5], [3.6, 0, -1.8]]
+"ears_l.pos" = [0, 2]
+"ears_r.pos" = [0, 2]
+
+[state.sleeps]
+fade = 0.28
+length = 3.2
+"rear.pos" = [0, 14]
+"chest.pos" = [0, 0]
+"back_a.scale" = [1, 0.24]
+"back_b.scale" = [1, 0.24]
+"front_a.scale" = [1, 0.24]
+"front_b.scale" = [1, 0.24]
+tail = -78
+"head.pos" = [0, -9]
+"head.scale" = [[0, [1, 1]], [1.6, [1.025, 1.04]], [3.2, [1, 1]]]
+"tongue.show" = 0
+"eyes.show" = 0
+"lids.show" = 1
+"z_a.show" = 1
+"z_b.show" = 1
+"z_a.pos" = [[0, [-60, -4]], [1.6, [-71, -17], 1.0], [1.61, [-60, -4]], [3.2, [-60, -4]]]
+"z_a.scale" = [[0, [0, 0]], [0.5, [0.8, 0.8], 0.5], [1.2, [1, 1]], [1.6, [0, 0]], [3.2, [0, 0]]]
+"z_b.pos" = [[0, [-60, -4]], [1.6, [-60, -4]], [3.2, [-71, -17], 1.0]]
+"z_b.scale" = [[0, [0, 0]], [1.6, [0, 0]], [2.1, [0.8, 0.8], 0.5], [2.8, [1, 1]], [3.2, [0, 0]]]
+
+# From the end of the bar: he crouches, his back catches up with his head, and he is away. Shorter than half a second.
+[clip.leaves]
+length = 0.46
+fade_in = 0.02
+fade_out = 0
+"chest.pos" = [0, 0]
+"rear.pos" = [[0, [0, 0]], [0.07, [-6, 4], 0.5], [0.22, [230, -5], 1.4], [0.3, [285, 0], 1.0], [0.38, [345, -6], 1.0], [0.46, [430, 0], 1.0]]
+"front.pos" = [[0, [268, 0]], [0.07, [262, 0], 0.5], [0.22, [74, 0], 1.0], [0.3, [46, 0], 1.0], [0.46, [46, 0]]]
+"hip.pos" = [4, 0]
+back_a = [[0, 0], [0.07, 30], [0.14, -50], [0.2, 50], [0.26, -50], [0.32, 50], [0.38, -50], [0.46, 50]]
+back_b = [[0, 0], [0.07, 20], [0.14, -35], [0.2, 60], [0.26, -35], [0.32, 60], [0.38, -35], [0.46, 60]]
+front_a = [[0, 0], [0.07, -30], [0.14, 50], [0.2, -50], [0.26, 50], [0.32, -50], [0.38, 50], [0.46, -50]]
+front_b = [[0, 0], [0.07, -20], [0.14, 60], [0.2, -35], [0.26, 60], [0.32, -35], [0.38, 60], [0.46, -35]]
+tail = [[0, 0], [0.1, -40], [0.2, -50], [0.46, -40]]
+head = [[0, 0], [0.08, -8, 0.5], [0.2, 10], [0.46, 8]]
+"ears_l.pos" = [0, -4]
+"ears_r.pos" = [0, -4]
+
+[follow]
+"eyes.pos" = { most = [2, 1.5], delay = 0.08 }

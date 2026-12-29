@@ -196,9 +196,14 @@ fn the_next_ports_are_open_and_all_of_them_where_there_is_no_order() {
     }
 }
 
+/// Held by a test that opens a port, and by one that starts a program meanwhile: that one would have the port too.
+#[cfg(test)]
+pub static PORTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 #[allow(clippy::disallowed_types)]
 fn a_port_that_somebody_has_is_not_free() {
+    let _alone = PORTS.lock();
     for address in ["127.0.0.1:0", "[::1]:0", "0.0.0.0:0", "[::]:0"] {
         let listener = std::net::TcpListener::bind(address).unwrap();
         let port = listener.local_addr().unwrap().port();

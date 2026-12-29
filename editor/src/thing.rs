@@ -239,6 +239,13 @@ impl Thing {
         }
     }
 
+    /// Has had this number from the beginning.
+    pub fn begin_at(&mut self, value: usize, number: f64) {
+        self.give(value, number);
+        // Long enough for every way to a number, and it ends for one that never rests.
+        (0..120).for_each(|_| self.tick());
+    }
+
     /// Whether it moves, or will with the next tick.
     pub fn awake(&self) -> bool {
         self.rested < RESTED
@@ -253,6 +260,11 @@ impl Thing {
         if !self.off() && (self.actor.react(what) || self.actor.play(what)) {
             self.rested = 0;
         }
+    }
+
+    /// Plays the clip of this name.
+    pub fn play(&mut self, clip: &str) {
+        self.answer(clip);
     }
 
     /// Only what the file says about it.

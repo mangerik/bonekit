@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<!-- An icon for downloading. The arrow falls into the tray, and the tray smiles. No outlines. Every top-level <g id> is one part. -->
+<!-- All of its colours: -->
+<style>
+.mark { stroke: #F27C4E } .eye { fill: #F27C4E }
+</style>
+<g id="arrow"><path d="M60 21 V67 M39 47 L60 68 L81 47" class="mark" fill="none" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="tray"><path d="M22 82 V86 A13 13 0 0 0 35 99 H85 A13 13 0 0 0 98 86 V82" class="mark" fill="none" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="smile"><path d="M22 68 C28 108 92 108 98 68" class="mark" fill="none" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="eyes"><rect x="34" y="24" width="15" height="25" rx="7.500" class="eye"/><rect x="71" y="24" width="15" height="25" rx="7.500" class="eye"/></g>
+</svg>

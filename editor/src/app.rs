@@ -48,6 +48,7 @@ use crate::start::{self, For, Pressed, Start};
 use crate::tabs::{self, Strip, Work};
 use crate::thing::{self, Thing};
 use crate::tree::{Tree, Wishes};
+use crate::update::{self, Update};
 use crate::welcome::{Asked, Choice, Welcome};
 use crate::{motion, settings, shelf, web};
 
@@ -353,6 +354,7 @@ pub struct App {
     /// How many tabs there have been.
     count: u64,
     strip: Strip,
+    update: Update,
     /// It was started with the name of a character or a folder.
     asked: bool,
     /// The open characters are written down for the next start, unless another editor does that.
@@ -416,6 +418,7 @@ impl App {
             others: vec![],
             count: 0,
             strip: Strip::default(),
+            update: Update::new(&cc.egui_ctx),
             asked: path.is_some(),
             remembers: None,
             leaving: None,
@@ -2669,6 +2672,7 @@ impl App {
             pointers: self.tab.stage.shows.agent,
             moves: self.tab.stage.shows.moves,
             dock: self.dock,
+            update: self.update.about(),
         }
     }
 
@@ -2787,6 +2791,8 @@ impl App {
                 self.dock = shown;
                 settings::set_dock(shown);
             }
+            Wish::Updates(on) => settings::set_updates(on),
+            Wish::LookForUpdate => self.update.look_now(ctx),
             Wish::OpenFolder => self.choose_folder(ctx),
             Wish::ForgetFolder(folder) => self.start.forget(&folder),
             Wish::StopBuilding(character) => {
@@ -3109,11 +3115,79 @@ impl App {
         }
     }
 
+    /// The button of a newer version, and what is pressed there.
+    fn look_for_update(&mut self, ui: &Ui, strip: Rect) {
+        let (calm, asks) = (self.tab.show.calm, self.asks());
+        let ctx = ui.ctx();
+        match self.update.ui(ui, strip, &self.painter, calm, asks) {
+            Some(update::Asked::Browse(address)) => (self.browse)(&address),
+            Some(update::Asked::Install) => match self.in_the_way() {
+                Some(why) => self.update.wait(why),
+                None => self.update.install(ctx),
+            },
+            Some(update::Asked::Keep) => {
+                // An agent may have begun since.
+                let mut why = self.in_the_way();
+                for tab in [&mut self.tab].into_iter().chain(&mut self.others) {
+                    if let Some(document) = tab.document.as_mut().filter(|_| why.is_none())
+                        && !document.is_kept()
+                    {
+                        why = Some(format!(
+                            "{} cannot be kept on the disk. Save it first.",
+                            document.name
+                        ));
+                    }
+                }
+                match why {
+                    Some(why) => self.update.wait(why),
+                    None => {
+                        self.write_tabs();
+                        self.update.go();
+                    }
+                }
+            }
+            Some(update::Asked::Close) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            None => {}
+        }
+    }
+
+    /// Why this window cannot close just now without losing something.
+    fn in_the_way(&self) -> Option<String> {
+        for tab in self.tabs() {
+            let name = tab.name();
+            if tab.chat.at_work().is_some() || tab.chat.busy() {
+                return Some(match name {
+                    "" => "An agent is at work. Install when it is done.".into(),
+                    _ => format!("An agent is at work on {name}. Install when it is done."),
+                });
+            }
+            if tab.unsent() {
+                return Some(format!(
+                    "The chat of {name} has words that you did not send. Send or delete them first."
+                ));
+            }
+        }
+        let twice = self.update.is_open_twice();
+        twice.then(|| "Another window of Bonekit is open. Close it first.".into())
+    }
+
+    /// Looks for a newer version with this program instead of the one beside the editor, for tests.
+    pub fn look_for_updates_with(&mut self, program: PathBuf, ctx: &egui::Context) {
+        self.update = Update::with(program, ctx);
+    }
+
     /// The row of tabs at the top of the window.
     fn strip(&mut self, ui: &mut Ui, r: Rect) {
         let mut strip = std::mem::take(&mut self.strip);
         let signs: Vec<tabs::Sign> = self.tabs().skip(1).map(Tab::sign).collect();
-        let pressed = strip.ui(ui, r, &signs, self.at, self.tab.show.calm);
+        let pressed = strip.ui(
+            ui,
+            r,
+            &signs,
+            self.at,
+            self.update.wide(ui.painter()),
+            self.tab.show.calm,
+        );
         self.strip = strip;
         match pressed {
             Some(tabs::Pressed::Tab(at)) => self.go_to(at, ui.ctx()),
@@ -3373,7 +3447,8 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         look::fit_letters(&ctx);
         self.take_in(&ctx);
-        let closes = ctx.input(|i| i.viewport().close_requested()) && !self.gone;
+        let closes = ctx.input(|i| i.viewport().close_requested());
+        let closes = closes && !self.gone && !self.update.leaves();
         if closes && self.tabs().any(Tab::would_lose) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.leaving = Some(Leaving::Window);
@@ -3403,6 +3478,7 @@ impl eframe::App for App {
         let whole = self.below_strip(window);
         let strip = window.with_max_y(window.top() + tabs::high(self.size));
         self.strip(ui, strip);
+        self.look_for_update(ui, strip);
         if self.crash.is_some() {
             let line = Rect::from_min_max(strip.left_bottom(), whole.right_top());
             match report::after_a_crash(ui, line) {

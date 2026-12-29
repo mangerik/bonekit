@@ -928,7 +928,7 @@ bonekit-editor-linux-x64/install.sh
 
 Editornya dipasang hanya untuk Anda, di dalam `~/.local`, dan tidak ada file Anda yang ditimpa. Sesudah itu folder hasil bukaannya tidak diperlukan lagi. Untuk mencopotnya: `~/.local/lib/bonekit-editor/uninstall.sh`. Tanpa `install.sh`, editor juga bisa dijalankan dari folder itu, tetapi tidak ada di menu aplikasi.
 
-Dengan kedua cara, *Bonekit Editor* ada di menu aplikasi, dan perintah `bonekit-editor` dan `bonekit` tersedia untuk terminal. Versi yang lebih baru dipasang dengan cara yang sama di atas yang lama. Karakter dan pengaturan Anda tetap ada saat editornya dicopot. Pengaturannya ada di `~/.config/bonekit-editor`, dan milik Bonekit AI di `~/.config/bonekit-ai` dan `~/.local/share/bonekit-ai`. Bila Anda pernah masuk ke Bonekit AI, keluarlah dulu di pengaturan, karena tanpa itu status masuknya juga tertinggal.
+Dengan kedua cara, *Bonekit Editor* ada di menu aplikasi, dan perintah `bonekit-editor` dan `bonekit` tersedia untuk terminal. Versi yang lebih baru dipasang dengan cara yang sama di atas yang lama, atau oleh editor sendiri, lihat [Versi baru](#versi-baru). Karakter dan pengaturan Anda tetap ada saat editornya dicopot. Pengaturannya ada di `~/.config/bonekit-editor`, dan milik Bonekit AI di `~/.config/bonekit-ai` dan `~/.local/share/bonekit-ai`. Bila Anda pernah masuk ke Bonekit AI, keluarlah dulu di pengaturan, karena tanpa itu status masuknya juga tertinggal.
 
 ### Sambutan
 
@@ -983,11 +983,31 @@ Tekan *Settings* di kiri bawah layar pertama, atau Cmd+, di Mac dan Ctrl+, di si
 | Editor | Ukuran semua yang ada di jendela, seberapa banyak yang bergerak sendiri, panggung yang dipilih dari gambarnya, gambar kecil klip, obrolan, dan penunjuk milik agent Anda |
 | Files | Folder-folder di layar pertama, dan karakter yang dibangun ke game setiap kali disimpan. Menghapus sesuatu dari daftar tidak menghapus file apa pun |
 | Shortcuts | Semua tombol, digambar seperti di keyboard |
-| About | Versinya, letak `bonekit` serta pengaturannya, [sambutan](#sambutan) sekali lagi, dan [*Report a problem*](#melaporkan-masalah) |
+| About | Versinya, apakah editor mencari [versi baru](#versi-baru), letak `bonekit` serta pengaturannya, [sambutan](#sambutan) sekali lagi, dan [*Report a problem*](#melaporkan-masalah) |
 
 Di jendela yang lebar, kelompok-kelompok di sebuah halaman berdampingan; di jendela yang sempit, bersusun ke bawah.
 
 **Menghubungkan agent.** Editor menemukan yang terpasang dan segera menampilkannya. *Connect* memberi tahu ke mana kata-kata Anda pergi, lalu menjalankan agent itu tanpa pesan dan menampilkan apakah ia menjawab. Bila ia belum masuk ke akunnya, itu tertulis di sana. Hanya agent yang sedang dipakai yang menerima kata-kata Anda, dan sesudah *Disconnect* tidak ada yang menerimanya sampai Anda menghubungkannya lagi.
+
+### Versi baru
+
+Editor mencari versi baru dirinya sendiri. Bila ada, tombol kecil *Update* muncul di ujung kanan deretan tab. Satu klik mengunduhnya, dan Anda bisa terus menggambar: anjing di kartu di bawah tombol itu memanjang mengikuti unduhannya. Bila internet terputus ia menunggu, dan *Try again* melanjutkan dari tempat berhentinya. Setelah semuanya terunduh, pilih *Install now* atau *Later*. Sesudah *Later* tombolnya tetap ada, tidak ada yang bertanya lagi, dan tidak ada yang terpasang dengan sendirinya.
+
+*Install now* mengamankan pekerjaan Anda dulu, juga yang belum disimpan, seperti sesudah editor tertutup karena kesalahan. Editor menutup, diganti, dan terbuka lagi dengan karakter yang sama. Selama agent sedang bekerja, atau jendela kedua editor terbuka, editor memberitahukannya dan tidak melakukan apa pun. Bila ada yang gagal, versi lama tetap ada dan menyebutkan sebabnya saat dibuka lagi.
+
+| Dipasang dari | Yang dilakukan *Install now* |
+|---|---|
+| `.dmg` | Mengganti aplikasinya di tempatnya. Seret dulu ke *Applications*: bila dijalankan dari disk image, atau di folder yang tidak boleh Anda ubah, editor menyebutkan apa yang harus dilakukan |
+| Pemasang untuk Windows | Menjalankan pemasang yang baru tanpa pertanyaan, untuk orang dan folder yang sama |
+| `.deb` | Sistem meminta kata sandi Anda dan memasang paketnya |
+| `.tar.gz` | Mengganti file di folder tempatnya berada, bila Anda boleh mengubahnya |
+| Dibangun dengan `cargo`, atau dari sumber lain | Tidak ada: editor hanya memberi tahu, dengan tautan |
+
+**Apa yang ditanyakan, dan kepada siapa.** Paling banyak sekali sehari, beberapa detik sesudah dibuka, editor meminta satu file kecil dari bonekit.com, `https://bonekit.com/update.txt`, yang sama untuk semua orang. Tidak ada yang dikirim tentang Anda, komputer Anda, atau gambar Anda, bahkan versi yang Anda pakai pun tidak. Seperti pada setiap halaman web, server melihat alamat koneksi Anda. Versi barunya sendiri diambil dari halaman rilis di GitHub, hanya sesudah Anda mengeklik.
+
+**Apa yang diterima.** Hanya yang ditandatangani dengan kunci Bonekit, yang ukuran dan checksum-nya persis seperti di file bertanda tangan itu, dan yang lebih baru dari milik Anda. Di Mac, aplikasinya juga harus ditandatangani tim Apple yang sama dan disahkan (notarised) oleh Apple. Selain itu dibuang.
+
+**Untuk mematikannya:** *Settings > About > Look for new versions*. *Look now* di sampingnya bertanya satu kali, juga saat sakelarnya mati. Versi sebelum v0.1.0-alpha.16 tidak mencari sendiri; ambil yang berikutnya dari [halaman rilis](https://github.com/mangerik/bonekit/releases).
 
 ### Melaporkan masalah
 

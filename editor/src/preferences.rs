@@ -79,6 +79,8 @@ pub struct Now<'a> {
     pub pointers: bool,
     pub moves: bool,
     pub dock: bool,
+    /// Whether this copy can look for a newer version, whether it does so just now, and what came of it.
+    pub update: (bool, bool, Option<&'a str>),
 }
 
 /// What was asked for.
@@ -102,6 +104,8 @@ pub enum Wish {
     Pointers(bool),
     Moves(bool),
     Dock(bool),
+    Updates(bool),
+    LookForUpdate,
     OpenFolder,
     ForgetFolder(PathBuf),
     StopBuilding(PathBuf),
@@ -654,6 +658,7 @@ fn shortcuts(c: &mut Column) -> Option<Wish> {
 }
 
 fn about(c: &mut Column, now: &Now) -> Option<Wish> {
+    let mut wish = None;
     c.lead("Characters, mascots and UI that move, for the web and Godot 4.");
     c.split(2);
     c.group("This program");
@@ -672,6 +677,30 @@ fn about(c: &mut Column, now: &Now) -> Option<Wish> {
     c.ends();
     c.note("The marks and names of agents are trademarks of their owners, shown only to name the agent you connect to.");
     c.side(1);
+    c.group("New versions");
+    let (can, looks, said) = now.update;
+    if can {
+        let on = settings::updates();
+        let about = "Once a day. A button at the top right says when there is one";
+        if c.switch("Look for new versions", about, on) {
+            wish = Some(Wish::Updates(!on));
+        }
+        let name = "Look now";
+        let about = if looks {
+            "Looking"
+        } else {
+            said.unwrap_or("At bonekit.com")
+        };
+        let r = c.row("Is there a new version?", about, MUTED, c.wide_of(name));
+        if c.button(r, name, name, Weight::Ghost) {
+            wish = Some(Wish::LookForUpdate);
+        }
+    } else {
+        let about = "This copy cannot look for them. They are at bonekit.com";
+        c.row("Look for new versions", about, MUTED, 0.0);
+    }
+    c.ends();
+    c.note("Bonekit asks bonekit.com for one small file and says nothing about you or your drawings. As on every page of the web, the server sees the address of your connection. A new version is downloaded from GitHub, only when you press the button.");
     c.group("On this computer");
     let bonekit = now.chat.found.bonekit.as_ref();
     match bonekit {
@@ -695,9 +724,8 @@ fn about(c: &mut Column, now: &Now) -> Option<Wish> {
         c.copies(r, &folder);
     }
     c.ends();
-    c.note("With your own agent, Bonekit itself uses no network: the agent reaches its maker. Bonekit AI goes through Bonekit's server.");
-    again
-        .then_some(Wish::Welcome)
+    c.note("With your own agent, Bonekit itself sends nothing of your work: the agent reaches its maker. Bonekit AI goes through Bonekit's server.");
+    wish.or(again.then_some(Wish::Welcome))
         .or(wrong.then_some(Wish::Report))
 }
 

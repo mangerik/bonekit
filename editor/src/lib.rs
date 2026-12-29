@@ -44,6 +44,7 @@ mod tabs;
 mod text;
 mod thing;
 mod tree;
+mod update;
 mod web;
 mod welcome;
 

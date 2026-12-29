@@ -1,4 +1,5 @@
-//! The only program of Bonekit that opens the network: it speaks docs/ai-protocol.md with a gateway, for the editor.
+//! The only program of Bonekit that opens the network: it speaks docs/ai-protocol.md with a gateway, for the editor, and
+//! looks for a newer version of the editor.
 //!
 //! It logs nothing. What it prints is for the program that has started it, and has no words of a request or an answer.
 
@@ -8,6 +9,7 @@ mod fence;
 mod gateway;
 mod local;
 mod store;
+mod update;
 
 use std::io::Write;
 use std::process::ExitCode;
@@ -18,10 +20,12 @@ use aws_lc_rs::digest::{SHA256, digest};
 use gateway::{Answer, Gateway, Sent, fail, is_safe};
 use serde_json::{Value, json};
 use store::Store;
+use update::Updates;
 
 const HELP: &str = "\
-Connects an agent on this computer with a gateway for AI, see docs/ai-protocol.md. Made for other programs: it prints one
-JSON object on each line, with an `event`. A mistake is the event `error` with the names of the protocol, and the end is 1.
+Connects an agent on this computer with a gateway for AI, see docs/ai-protocol.md, and looks for a newer version of the
+editor. Made for other programs: it prints one JSON object on each line, with an `event`. A mistake is the event `error`
+with a name, those of the gateway from the protocol, and the end is 1.
 
   bonekit-ai sign-in [--label <name>]      prints a code and the page where a person says yes to it, opens that page in
                                            the browser, and waits. <name> is how the list of devices calls this one.
@@ -51,6 +55,17 @@ JSON object on each line, with an `event`. A mistake is the event `error` with t
                                              {\"finish\": \"done\", \"check\": true}
                                            or \"stopped\" or \"failed\", and what bonekit check has said, or null. When the
                                            input ends without it, the run has failed
+  bonekit-ai update look <editor>          whether there is a newer version than this one: `news` with its `version`, or
+                                           `no_news`. <editor> is the program of the editor. `bytes` is null for a copy
+                                           that does not come from a release of Bonekit, `here` says that it is fetched,
+                                           and `trouble` why it cannot be installed where the editor lies
+  bonekit-ai update known <editor>         the same from what was said last, without the network
+  bonekit-ai update fetch <editor>         fetches it, with lines `fetching`, and goes on where an earlier one stopped
+  bonekit-ai update install <editor> <file>
+                                           gets it ready and prints `ready`. After the line {\"go\": true} and the end of
+                                           the input it takes the place of the old one and is started. What came of it
+                                           goes into <file>. Without that line nothing is changed. Has to be started from
+                                           a copy of this program that lies somewhere else
   bonekit-ai --version
 
 The agent is to be started in the folder of the character. On macOS it runs in a sandbox: it reads and writes that folder
@@ -78,10 +93,10 @@ const FORM: &str = "openai-chat";
 const LABEL: usize = 100;
 
 /// One line for the program that has started this one.
-fn say(event: &str, mut what: Value) {
+/// Gives whether anybody listens still. A run has to be finished all the same.
+fn say(event: &str, mut what: Value) -> bool {
     what["event"] = event.into();
-    // Nobody may be listening any more. A run has to be finished all the same.
-    let _ = writeln!(std::io::stdout(), "{what}");
+    writeln!(std::io::stdout(), "{what}").is_ok()
 }
 
 fn main() -> ExitCode {
@@ -103,7 +118,7 @@ fn main() -> ExitCode {
     }
     let done = match words[..] {
         ["--version"] => {
-            println!("bonekit-ai {}", env!("CARGO_PKG_VERSION"));
+            println!("bonekit-ai {}{}", env!("CARGO_PKG_VERSION"), update::note());
             return ExitCode::SUCCESS;
         }
         ["sign-in"] => sign_in(None),
@@ -111,6 +126,12 @@ fn main() -> ExitCode {
         ["sign-out"] => sign_out(),
         ["account"] => account(),
         ["buy"] => buy(),
+        ["update", "look", editor] => updates(editor).and_then(|u| u.look(false)),
+        ["update", "known", editor] => updates(editor).and_then(|u| u.look(true)),
+        ["update", "fetch", editor] => updates(editor).and_then(|u| u.fetch()),
+        ["update", "install", editor, tell] => {
+            updates(editor).and_then(|u| u.install(std::path::Path::new(tell)))
+        }
         ["agent", ref rest @ ..] => match readable(rest) {
             Some(read) => fetch(&read),
             None => return help(),
@@ -359,6 +380,12 @@ fn buy() -> Result<(), Value> {
     }
     say("buy", json!({ "credits_page": page }));
     Ok(())
+}
+
+/// For the copy of the editor whose program this is.
+fn updates(editor: &str) -> Result<Updates, Value> {
+    let store = Store::new().ok_or_else(no_place)?;
+    Ok(Updates::new(store.updates, editor))
 }
 
 /// Tells one from another, and cannot be turned back into the token or the id.

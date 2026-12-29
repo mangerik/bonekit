@@ -10,7 +10,7 @@ Bonekit works with the agent that a person already has, without an account and w
  editor ──▶ agent ──▶ client on this computer ──HTTPS──▶ gateway ──▶ maker of the model
 ```
 
-The editor and the program `bonekit` open no network. The client is a program of its own, and only it knows the token of the account.
+The editor and the program `bonekit` open no network. The client is a program of its own, and only it knows the token of the account. The same program looks for [new versions of the editor](guide.md#new-versions), without this protocol and without an account.
 
 ## Words
 

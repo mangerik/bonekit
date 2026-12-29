@@ -21,6 +21,9 @@ on:
       - tests/films/**
       - tests/ai.sh
       - tests/ai/**
+      - tests/update.sh
+      - tests/update/**
+      - tools/update.mjs
       - tests/gateway.sh
       - tests/gateway/**
       - tests/look.txt
@@ -102,6 +105,9 @@ jobs:
       - name: Let bonekit-ai work with it
         if: runner.os == 'Linux'
         run: tests/ai.sh
+      - name: Let bonekit-ai fetch and install an update
+        if: runner.os == 'Linux'
+        run: tests/update.sh
       - name: Build bonekit-ai where the script does not run
         if: runner.os != 'Linux'
         run: cargo test --locked --manifest-path crates/ai/Cargo.toml --target-dir target/ai

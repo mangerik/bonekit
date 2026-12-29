@@ -118,6 +118,25 @@ pub fn slow_is_news() -> bool {
     news
 }
 
+/// Whether the editor looks for a newer version of itself by itself.
+pub fn updates() -> bool {
+    word("updates.txt").as_deref() != Some("off")
+}
+
+pub fn set_updates(on: bool) {
+    set_word("updates.txt", if on { "on" } else { "off" });
+}
+
+/// When it did so last, in seconds since 1970.
+pub fn looked_for_updates() -> u64 {
+    let last = word("looked-for-updates.txt").and_then(|w| w.parse().ok());
+    last.unwrap_or(0)
+}
+
+pub fn set_looked_for_updates(now: u64) {
+    set_word("looked-for-updates.txt", &now.to_string());
+}
+
 /// The characters that were opened, the last one first. What is gone is left out.
 pub fn recent() -> Vec<PathBuf> {
     paths("recent.txt")

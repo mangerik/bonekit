@@ -19,6 +19,8 @@ pub struct Store {
     folder: PathBuf,
     /// For the agent, which is large and belongs to this computer alone.
     pub programs: PathBuf,
+    /// For a newer version of the editor, until it is installed.
+    pub updates: PathBuf,
     /// Off for tests, which must never touch the passwords or the browser of the person who runs them.
     pub system: bool,
 }
@@ -30,6 +32,7 @@ impl Store {
         if let Some(folder) = var("BONEKIT_AI_SETTINGS") {
             return Some(Store {
                 programs: folder.join("agent"),
+                updates: folder.join("update"),
                 folder,
                 system: false,
             });
@@ -49,8 +52,10 @@ impl Store {
             var("XDG_DATA_HOME").or_else(|| var("HOME").map(|h| h.join(".local/share")))
         };
         let folder = folder?.join("bonekit-ai");
+        let programs = programs?.join("bonekit-ai");
         Some(Store {
-            programs: programs?.join("bonekit-ai/agent"),
+            programs: programs.join("agent"),
+            updates: programs.join("update"),
             folder,
             system: true,
         })
@@ -212,6 +217,7 @@ fn a_copy_that_is_told_nothing_knows_the_gateway_of_bonekit() {
     let store = |system| Store {
         folder: folder.clone(),
         programs: folder.clone(),
+        updates: folder.clone(),
         system,
     };
     let ours = Some("https://api.bonekit.com".into());
@@ -252,6 +258,7 @@ fn by_hand_the_real_store() {
     let folder = std::env::temp_dir().join("bonekit-ai-by-hand");
     let store = Store {
         programs: folder.clone(),
+        updates: folder.clone(),
         folder,
         system: true,
     };

@@ -1,0 +1,45 @@
+# An icon for downloading: the arrow falls into the tray, and the tray is a smile.
+# Its colours are all in <style> at the top of drawing.svg. Points are [x, y] in drawing.svg, y down.
+
+[character]
+kind = "ui"
+box = [8, 8, 104, 104]
+pixels = 480
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+arrow = { at = [60, 68] }
+tray = { at = [60, 99] }
+smile = { at = [60, 99] }
+eyes = { at = [60, 38] }
+
+[rest]
+"smile.show" = 0
+
+[idle]
+"eyes.scale" = [0, 0]
+
+[state.hover]
+length = 0.8
+"arrow.pos" = { sin = [[[0, 4], 1]] }
+
+[state.press]
+fade = 0.06
+"arrow.pos" = [0, 7]
+"tray.scale" = [1.05, 0.9]
+
+[on]
+click = "take"
+
+[clip.take]
+length = 1.45
+fade_in = 0.04
+fade_out = 0.12
+marks = [[0.32, "taken"]]
+"arrow.pos" = [[0.0, [0, 0]], [0.12, [0, -12], 0.5], [0.3, [0, 30], 1.9], [0.31, [0, -76]], [1.16, [0, -76]], [1.34, [0, 4], 0.5], [1.45, [0, 0], -1.8]]
+"arrow.scale" = [[0.0, [1, 1]], [0.12, [1.06, 0.94]], [0.24, [0.9, 1.1]], [0.3, [0.6, 0.3]], [0.31, [0, 0]], [1.16, [0, 0]], [1.17, [0.8, 1.1]], [1.34, [1.06, 0.94], 0.5], [1.45, [1, 1], -1.8]]
+"tray.show" = [[0.0, 1], [0.28, 1], [0.29, 0], [1.18, 0], [1.19, 1], [1.45, 1]]
+"smile.show" = [[0.0, 0], [0.28, 0], [0.29, 1], [1.18, 1], [1.19, 0], [1.45, 0]]
+"smile.scale" = [[0.0, [1, 0.5]], [0.28, [1, 0.5]], [0.36, [0.98, 1.22], 0.5], [0.5, [1.04, 0.92], -1.8], [0.62, [1, 1], -1.8], [1.08, [1, 1]], [1.18, [1, 0.5]], [1.45, [1, 0.5]]]
+"eyes.scale" = [[0.0, [0, 0]], [0.3, [0, 0]], [0.44, [1.12, 1.2], 0.5], [0.56, [1, 1], -1.8], [0.74, [1, 1]], [0.79, [1.1, 0.3]], [0.86, [1, 1]], [1.04, [1, 1]], [1.14, [0, 0], 1.6], [1.45, [0, 0]]]
+"eyes.pos" = [[0.0, [0, 20]], [0.3, [0, 20]], [0.44, [0, -2], 0.5], [0.56, [0, 0], -1.8], [1.45, [0, 0]]]

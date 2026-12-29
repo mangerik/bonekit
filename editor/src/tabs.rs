@@ -2,7 +2,6 @@
 //! On a Mac it lies in the title bar, beside the buttons of the window. It paints what app.rs tells it and gives back what
 //! was pressed.
 
-use std::ops::RangeInclusive;
 use std::path::PathBuf;
 
 use eframe::egui::text::{LayoutJob, TextWrapping};
@@ -157,13 +156,14 @@ impl Strip {
         self.follow = true;
     }
 
-    /// `on` is the tab in view.
+    /// `on` is the tab in view. `taken` is the place of a button at the right end.
     pub fn ui(
         &mut self,
         ui: &mut Ui,
         r: Rect,
         signs: &[Sign],
         on: usize,
+        taken: f32,
         calm: bool,
     ) -> Option<Pressed> {
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("tabs"));
@@ -201,7 +201,7 @@ impl Strip {
         let wanted: Vec<f32> = signs.iter().map(|s| wanted(&p, s)).collect();
         let row = r
             .with_min_x(home.right() + 4.0)
-            .with_max_x(r.right() - FREE - PLUS - 8.0);
+            .with_max_x(r.right() - taken - FREE - PLUS - 8.0);
         let widths = widths(&wanted, on.checked_sub(1), row.width());
         let all: f32 = widths.iter().sum();
         let hidden = (all - row.width()).max(0.0);
@@ -289,21 +289,22 @@ impl Strip {
             pressed = Some(Pressed::Tab(0));
         }
         if let Some(bar) = bar {
-            title_bar(ui, &bar, home.left()..=plus.right());
+            let button = r.right() - taken..=r.right();
+            let over = |x| (home.left()..=plus.right()).contains(&x) || button.contains(&x);
+            title_bar(ui, &bar, over);
         }
         pressed
     }
 }
 
-/// The window is taken by the row, but not by what stands `between`: a click there that slips a little
+/// The window is taken by the row, but not where it is `over` something to press: a click there that slips a little
 /// stays a click.
-fn title_bar(ui: &Ui, bar: &Response, between: RangeInclusive<f32>) {
+fn title_bar(ui: &Ui, bar: &Response, over: impl Fn(f32) -> bool) {
     let from = ui.input(|i| i.pointer.press_origin());
     if clicks::twice(bar) {
         let large = ui.input(|i| i.viewport().maximized) == Some(true);
         ui.send_viewport_cmd(ViewportCommand::Maximized(!large));
-    } else if bar.drag_started_by(PointerButton::Primary)
-        && from.is_some_and(|from| !between.contains(&from.x))
+    } else if bar.drag_started_by(PointerButton::Primary) && from.is_some_and(|from| !over(from.x))
     {
         ui.send_viewport_cmd(ViewportCommand::StartDrag);
     }
