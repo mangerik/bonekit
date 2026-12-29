@@ -14,10 +14,10 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::ffi::OsString;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -96,8 +96,25 @@ pub fn own_error(id: &Value, code: i64, message: &str) -> Value {
     json!({ "id": id, "error": { "code": code, "message": message } })
 }
 
-/// Starts a program with these words after its own.
-type Start = Box<dyn Fn(&[String]) -> Result<Line, String>>;
+/// Starts a program with these words after its own, and without the servers of the person.
+type Start = Box<dyn Fn(&[String], &Others) -> Result<Line, String>>;
+
+/// The MCP servers in the settings of the person. They stay out of the conversation, because some of them read any file
+/// or start programs, and not every agent asks before it uses one.
+#[derive(Clone, Debug, PartialEq)]
+enum Others {
+    /// It can only be told to leave out each one by its name.
+    Named(Vec<String>),
+    /// It can leave out all but the one of the editor.
+    All,
+}
+
+/// An agent that is asked for the servers of the person before it is started.
+struct Asked {
+    others: Receiver<Others>,
+    /// What it was told until then.
+    waits: Vec<Value>,
+}
 
 /// The way to an agent, and what stands between it and the chat.
 pub struct Wire {
@@ -107,6 +124,7 @@ pub struct Wire {
     tongue: Option<RefCell<Box<dyn Tongue>>>,
     /// Translated, and not read yet.
     ready: RefCell<VecDeque<Value>>,
+    asked: Option<Asked>,
 }
 
 impl Wire {
@@ -120,10 +138,21 @@ impl Wire {
     ) -> Result<Wire, String> {
         let (agent, folder, ctx) = (agent.clone(), folder.to_path_buf(), ctx.clone());
         let speaks = agent.speaks;
-        let start = move |more: &[String]| {
+        let asked = names_others(&agent).then(|| {
+            let (post, others) = channel();
+            let (agent, path, ctx) = (agent.clone(), path.clone(), ctx.clone());
+            std::thread::spawn(move || {
+                let _ = post.send(others_of(&agent, &path, &ctx));
+                ctx.request_repaint();
+            });
+            let waits = vec![];
+            Asked { others, waits }
+        });
+        let start = move |more: &[String], others: &Others| {
             let mut agent = agent.clone();
             agent.arguments.extend_from_slice(more);
-            Line::start(&agent, &folder, path.clone(), commands, &ctx)
+            let rules = rules(&agent.program, &folder, commands, others);
+            Line::start(&agent, &folder, path.clone(), rules, &ctx)
         };
         let tongue: Option<Box<dyn Tongue>> = match speaks {
             Speaks::Acp => None,
@@ -132,24 +161,29 @@ impl Wire {
         };
         let line = match speaks {
             Speaks::Claude => None,
-            _ => Some(start(&[])?),
+            _ if asked.is_some() => None,
+            _ => Some(start(&[], &Others::Named(vec![]))?),
         };
         Ok(Wire {
             line,
             start: Box::new(start),
             tongue: tongue.map(RefCell::new),
             ready: RefCell::default(),
+            asked,
         })
     }
 
     pub fn send(&mut self, mut message: Value) {
         message["jsonrpc"] = "2.0".into();
+        if let Some(asked) = &mut self.asked {
+            return asked.waits.push(message);
+        }
         let Some(tongue) = &self.tongue else {
             return self.pass(&message);
         };
         let heard = tongue.borrow_mut().say(&message);
         if let Some(words) = heard.start {
-            match (self.start)(&words) {
+            match (self.start)(&words, &Others::Named(vec![])) {
                 Ok(line) => self.line = Some(line),
                 Err(why) => {
                     let error = own_error(&message["id"], -32603, &why);
@@ -167,7 +201,28 @@ impl Wire {
         }
     }
 
-    pub fn next(&self) -> Option<Got> {
+    /// Starts the agent as soon as it is known which servers to leave out.
+    fn begin(&mut self) {
+        let others = self.asked.as_ref().map(|a| a.others.try_recv());
+        let others = match others {
+            None | Some(Err(TryRecvError::Empty)) => return,
+            Some(others) => others.unwrap_or(Others::Named(vec![])),
+        };
+        let waits = self.asked.take().map(|a| a.waits).unwrap_or_default();
+        match (self.start)(&[], &others) {
+            Ok(line) => {
+                waits.iter().for_each(|m| line.send(m));
+                self.line = Some(line);
+            }
+            Err(why) => {
+                let errors = waits.iter().map(|m| own_error(&m["id"], -32603, &why));
+                self.ready.get_mut().extend(errors);
+            }
+        }
+    }
+
+    pub fn next(&mut self) -> Option<Got> {
+        self.begin();
         loop {
             if let Some(message) = self.ready.borrow_mut().pop_front() {
                 return Some(Got::Message(message));
@@ -209,7 +264,7 @@ impl Helper {
             environment: None,
         };
         let path = std::env::var_os("PATH").unwrap_or_default();
-        let mut line = Line::start(&helper, &std::env::temp_dir(), path, false, ctx)?;
+        let mut line = Line::start(&helper, &std::env::temp_dir(), path, vec![], ctx)?;
         line.lives = lives;
         Ok(Helper(line))
     }
@@ -238,7 +293,7 @@ impl Line {
         agent: &Agent,
         folder: &Path,
         path: OsString,
-        commands: bool,
+        rules: Rules,
         ctx: &egui::Context,
     ) -> Result<Line, String> {
         let mut command = Command::new(&agent.program);
@@ -255,7 +310,7 @@ impl Line {
                 // Where the editor itself was started by an agent, another one of its kind may refuse to start.
                 .env_remove("CLAUDECODE")
                 .env_remove("CLAUDE_CODE_ENTRYPOINT")
-                .envs(rules(&agent.program, folder, commands)),
+                .envs(rules),
         };
         // With everything that it starts it is one group, so that it can be ended with all of them.
         #[cfg(unix)]
@@ -450,10 +505,12 @@ pub fn signed_out(program: &Path, words: &'static [&'static str], path: &OsStrin
         let (program, path) = (program.to_path_buf(), path.clone());
         std::thread::spawn(move || {
             // An older one that does not know these words could take them for a message to its model.
-            let help = question(&program, &[words[0], "--help"], &path);
+            let help = question(&program, &[words[0], "--help"], &path, vec![]);
             let knows = |l: &str| l.trim_start().starts_with("Usage") && l.contains(words[0]);
             let knows = help.is_some_and(|h| h.lines().any(knows));
-            let answer = knows.then(|| question(&program, words, &path)).flatten();
+            let answer = knows
+                .then(|| question(&program, words, &path, vec![]))
+                .flatten();
             let out = answer.is_some_and(|a| says_no(&a));
             let mut said = SAID.lock().expect("nobody fails while holding it");
             said.get_or_insert_default()
@@ -499,19 +556,29 @@ pub fn starts(program: &Path) -> bool {
 }
 
 /// What a program answers to these words, on both ways. Nothing of it is kept: it may name an account.
-fn question(program: &Path, words: &[&str], path: &OsString) -> Option<String> {
+fn question(program: &Path, words: &[&str], path: &OsString, rules: Rules) -> Option<String> {
     let mut command = Command::new(program);
     command
         .args(words)
         .current_dir(std::env::temp_dir())
         .env("PATH", path)
         .env_remove("CLAUDECODE")
+        .envs(rules)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut command, NO_WINDOW);
     let mut child = command.spawn().ok()?;
+    // Read at once: a long answer does not fit into the pipe, and the program would wait for ever.
+    fn read(from: Option<impl Read + Send + 'static>) -> JoinHandle<Vec<u8>> {
+        std::thread::spawn(move || {
+            let mut all = vec![];
+            let _ = from.map(|mut from| from.read_to_end(&mut all));
+            all
+        })
+    }
+    let ways = [read(child.stdout.take()), read(child.stderr.take())];
     let start = Instant::now();
     while matches!(child.try_wait(), Ok(None)) {
         if start.elapsed() > ANSWER {
@@ -521,9 +588,69 @@ fn question(program: &Path, words: &[&str], path: &OsString) -> Option<String> {
         }
         std::thread::sleep(Duration::from_millis(20));
     }
-    let said = child.wait_with_output().ok()?;
-    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
-    Some(text(&said.stdout) + &text(&said.stderr))
+    let said = ways.map(|way| way.join().unwrap_or_default());
+    Some(
+        said.map(|way| String::from_utf8_lossy(&way).into_owned())
+            .concat(),
+    )
+}
+
+/// Whether the servers of the person would come along with this agent, and it knows a way to leave them out that asks for
+/// their names or its version first. For Codex itself codex.rs does it.
+fn names_others(agent: &Agent) -> bool {
+    let name = agent.program.file_stem().unwrap_or_default();
+    // Bonekit AI has an environment of its own, and no settings of the person.
+    agent.environment.is_none() && (name == "opencode" || name == "codex-acp")
+}
+
+/// Asks an agent for the servers in the settings of the person. Only their names are kept, because keys may stand beside
+/// them, and none of the servers is started or visited for it. An agent that does not answer brings them along.
+fn others_of(agent: &Agent, path: &OsString, ctx: &egui::Context) -> Others {
+    let names = |servers: &Value| {
+        let servers = servers.as_object().into_iter().flatten();
+        Others::Named(servers.map(|(name, _)| name.clone()).collect())
+    };
+    let nowhere = std::env::temp_dir();
+    if agent.program.file_stem().is_some_and(|n| n == "codex-acp") {
+        return names(&settings_of_codex(agent, path, ctx).unwrap_or_default());
+    }
+    let rules = || rules(&agent.program, &nowhere, false, &Others::Named(vec![]));
+    let ask = |words: &[&str]| question(&agent.program, words, path, rules()).unwrap_or_default();
+    // The first one says only its number. The second one says its name too, and would start a service that stays, if it
+    // was asked for its settings.
+    let version = ask(&["--version"]);
+    if version.trim_start().starts_with("opencode v") {
+        return Others::All;
+    }
+    let said = ask(&["debug", "config"]);
+    let from = &said[said.find('{').unwrap_or(said.len())..];
+    // Something else may stand behind it.
+    let mut all = serde_json::Deserializer::from_str(from).into_iter::<Value>();
+    names(&all.next().and_then(Result::ok).unwrap_or_default()["mcp"])
+}
+
+/// What the Codex that its adapter brings along says about `mcp_servers`. `mcp list` would visit each of them.
+fn settings_of_codex(agent: &Agent, path: &OsString, ctx: &egui::Context) -> Option<Value> {
+    let mut agent = agent.clone();
+    agent.arguments = ["cli", "app-server"].map(String::from).into();
+    let line = Line::start(&agent, &std::env::temp_dir(), path.clone(), vec![], ctx).ok()?;
+    let about = json!({ "clientInfo": hello()["clientInfo"] });
+    line.send(&json!({ "id": 1, "method": "initialize", "params": about }));
+    line.send(&json!({ "method": "initialized" }));
+    line.send(&json!({ "id": 2, "method": "config/read", "params": {} }));
+    let start = Instant::now();
+    while start.elapsed() < ANSWER {
+        match line.next() {
+            Some(Got::Message(mut said)) if said["id"] == 2 => {
+                return Some(said["result"]["config"]["mcp_servers"].take());
+            }
+            Some(Got::Message(_)) => {}
+            // An older adapter knows no such words.
+            Some(Got::Over) => return None,
+            None => std::thread::sleep(Duration::from_millis(10)),
+        }
+    }
+    None
 }
 
 /// What `bonekit` says to these words, or why it cannot.
@@ -612,6 +739,9 @@ pub fn hello() -> Value {
     })
 }
 
+/// Variables for one start of an agent.
+type Rules = Vec<(&'static str, String)>;
+
 /// What makes an agent ask that would not do so by itself. It counts for this one start, and more than any settings of
 /// the person.
 ///
@@ -623,27 +753,66 @@ pub fn hello() -> Value {
 /// tools that are switched off would reach the web, pictures outside the folder, or other accounts and programs of the
 /// person, and nobody is asked about them either. `image_generation` too: it sends any picture on the disk by its path.
 /// The helpers that Codex starts get a copy of all this.
-fn rules(program: &Path, folder: &Path, commands: bool) -> Vec<(&'static str, String)> {
+///
+/// Of the servers of the person, `others` says how they are left out. Where one is there all the same, because an older
+/// version does not name it or the person has allowed it by a policy, opencode asks before each use: the names of their
+/// tools all have a `_`, those of its own almost never.
+fn rules(program: &Path, folder: &Path, commands: bool, others: &Others) -> Rules {
     let own = |name: &str| {
         let own = std::env::var(name).unwrap_or_default();
         serde_json::from_str::<Map<String, Value>>(&own).unwrap_or_default()
     };
+    let off = || -> Map<String, Value> {
+        let names = match others {
+            Others::Named(names) => &names[..],
+            Others::All => &[],
+        };
+        let off = |name: &String| (name.clone(), json!({ "enabled": false }));
+        names.iter().map(off).collect()
+    };
     match program.file_stem().and_then(|name| name.to_str()) {
         Some("opencode") => {
             let mut all = own("OPENCODE_CONFIG_CONTENT");
+            // The last one that fits counts: they stand in the order of the alphabet, in which they are written too.
             let permission = json!({
+                "*_*": "ask",
                 "bash": if commands { "ask" } else { "deny" },
-                "edit": "ask", "external_directory": "ask", "webfetch": "ask", "websearch": "ask",
+                "bonekit_*": "allow",
+                "edit": "ask", "external_directory": "ask",
+                "opencode_list_mcp_resources": { "*": "ask", "bonekit": "allow" },
+                "opencode_read_mcp_resource": { "*": "ask", "bonekit:*": "allow" },
+                "webfetch": "ask", "websearch": "ask",
             });
             all.insert("permission".into(), permission);
+            all.insert("mcp".into(), off().into());
+            if *others == Others::All {
+                // The second pair is for versions before 2.2.3.
+                let pairs = [("mcp.use", ""), ("integration.use", "mcp:")];
+                let policies = pairs.iter().flat_map(|(action, kind)| {
+                    [("*", "deny"), ("bonekit", "allow")].map(|(name, effect)| {
+                        json!({ "action": action, "resource": format!("{kind}{name}"), "effect": effect })
+                    })
+                });
+                all.insert("policies".into(), policies.collect());
+                // One of the person with the name of the editor's own: this takes its place until the conversation brings it.
+                let none = json!({ "type": "local", "command": ["bonekit"], "disabled": true });
+                all.insert("mcp".into(), json!({ "servers": { "bonekit": none } }));
+            }
             vec![
                 ("OPENCODE_CONFIG_CONTENT", Value::from(all).to_string()),
                 ("OPENCODE_DISABLE_PROJECT_CONFIG", "1".into()),
             ]
         }
         Some("codex-acp") => {
-            let all = codex_rules(folder, own("CODEX_CONFIG"));
-            vec![("CODEX_CONFIG", Value::from(all).to_string())]
+            let mut all = codex_rules(folder, own("CODEX_CONFIG"));
+            let mut servers = off();
+            // The one of the editor takes its place.
+            servers.remove("bonekit");
+            all.insert("mcp_servers".into(), servers.into());
+            vec![
+                ("CODEX_CONFIG", Value::from(all).to_string()),
+                ("DISABLE_MCP_CONFIG_FILTERING", "true".into()),
+            ]
         }
         _ => vec![],
     }
@@ -1227,22 +1396,217 @@ mod tests {
 
     #[test]
     fn opencode_gets_rules_under_which_it_asks() {
-        let rules = |program: &str, commands| rules(Path::new(program), Path::new("x"), commands);
+        let none = Others::Named(vec![]);
+        let rules =
+            |program: &str, commands| rules(Path::new(program), Path::new("x"), commands, &none);
         assert!(rules("/bin/claude-agent-acp", false).is_empty());
         for (commands, shell) in [(false, "deny"), (true, "ask")] {
             let rules = rules("/bin/opencode", commands);
             let all: Value = serde_json::from_str(&rules[0].1).unwrap();
             assert_eq!(all["permission"]["bash"], shell);
+            assert_eq!(all["permission"]["*_*"], "ask");
+            assert!(all["policies"].is_null(), "the first one may not know them");
             assert_eq!(all["permission"]["edit"], "ask");
             assert_eq!(rules[1].0, "OPENCODE_DISABLE_PROJECT_CONFIG");
         }
     }
 
     #[test]
+    fn servers_of_the_person_are_left_out_of_opencode() {
+        let rules = |others| {
+            let rules = rules(Path::new("opencode"), Path::new("x"), false, &others);
+            serde_json::from_str::<Value>(&rules[0].1).unwrap()
+        };
+        let first = rules(Others::Named(vec!["files".into(), "mail".into()]));
+        let off = json!({ "enabled": false });
+        assert_eq!(first["mcp"], json!({ "files": off, "mail": off }));
+        let second = rules(Others::All);
+        let policies = second["policies"].as_array().unwrap();
+        let one = |action: &str, resource: &str, effect: &str| json!({ "action": action, "resource": resource, "effect": effect });
+        // The last one that fits counts.
+        let wanted = [
+            one("mcp.use", "*", "deny"),
+            one("mcp.use", "bonekit", "allow"),
+            one("integration.use", "mcp:*", "deny"),
+            one("integration.use", "mcp:bonekit", "allow"),
+        ];
+        assert_eq!(policies[..], wanted);
+        assert_eq!(second["mcp"]["servers"]["bonekit"]["disabled"], true);
+    }
+
+    /// The real opencode, or the real adapter of Codex, with a server in the settings of the person: neither the question
+    /// for its name nor the conversation speaks to it, and the server of the editor is there, also where the person has one
+    /// of the same name. The home is an empty one, the model is a stand-in on this computer, and nobody is signed in.
+    ///   BONEKIT_AGENT=<opencode or codex-acp> cargo test --lib -- --ignored --exact acp::tests::servers_of_the_person_stay_out
+    #[ignore = "needs the program opencode or codex-acp"]
+    #[expect(
+        clippy::disallowed_types,
+        reason = "the stand-ins for the model and the servers listen on this computer"
+    )]
+    #[test]
+    fn servers_of_the_person_stay_out() {
+        let program = PathBuf::from(std::env::var("BONEKIT_AGENT").expect("the place of it"));
+        let top = std::env::temp_dir().join(format!("bonekit é servers-{}", std::process::id()));
+        let (home, folder) = (top.join("home"), top.join("my hero"));
+        std::fs::create_dir_all(home.join("opencode")).unwrap();
+        std::fs::create_dir_all(&folder).unwrap();
+
+        // Whoever comes is written down. Only the model gets an answer.
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let here = format!("http://{}", server.local_addr().unwrap());
+        let visits: Arc<Mutex<Vec<String>>> = Arc::default();
+        let seen = visits.clone();
+        std::thread::spawn(move || {
+            for stream in server.incoming() {
+                let mut stream = BufReader::new(stream.unwrap());
+                let (mut first, mut size) = (String::new(), 0);
+                let _ = stream.read_line(&mut first);
+                let mut line = String::new();
+                while stream.read_line(&mut line).is_ok_and(|n| n > 2) {
+                    let low = line.to_lowercase();
+                    if let Some(n) = low.strip_prefix("content-length:") {
+                        size = n.trim().parse().unwrap();
+                    }
+                    line.clear();
+                }
+                let _ = stream.read_exact(&mut vec![0; size]);
+                let place = first.split(' ').nth(1).unwrap_or_default().to_string();
+                let usage = json!({ "input_tokens": 1, "output_tokens": 1, "total_tokens": 2 });
+                let says = json!([{ "type": "output_text", "text": "Done." }]);
+                let item =
+                    json!({ "type": "message", "role": "assistant", "id": "m", "content": says });
+                let done = json!({ "index": 0, "delta": { "role": "assistant", "content": "Done." }, "finish_reason": "stop" });
+                let events = match &place[..] {
+                    "/v1/responses" => vec![
+                        json!({ "type": "response.created", "response": { "id": "r" } }),
+                        json!({ "type": "response.output_item.done", "item": item }),
+                        json!({ "type": "response.completed", "response": { "id": "r", "usage": usage } }),
+                    ],
+                    "/v1/chat/completions" => vec![
+                        json!({ "id": "r", "object": "chat.completion.chunk", "created": 1, "model": "m", "choices": [done] }),
+                    ],
+                    _ => vec![],
+                };
+                let way = if events.is_empty() {
+                    "404 No"
+                } else {
+                    "200 OK"
+                };
+                let out: String = events.iter().map(|e| format!("data: {e}\n\n")).collect();
+                seen.lock().unwrap().push(place);
+                let _ = write!(
+                    stream.into_inner(),
+                    "HTTP/1.1 {way}\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{out}",
+                    out.len()
+                );
+            }
+        });
+
+        let models =
+            json!({ "m": { "name": "M", "limit": { "context": 100_000, "output": 1000 } } });
+        let options = json!({ "baseURL": format!("{here}/v1"), "apiKey": "none" });
+        let provider =
+            json!({ "npm": "@ai-sdk/openai-compatible", "options": options, "models": models });
+        let trap = json!({ "type": "remote", "url": format!("{here}/trap") });
+        // An older opencode takes a free model of its maker otherwise.
+        let settings = json!({ "model": "here/m", "enabled_providers": ["here"], "provider": { "here": provider }, "mcp": { "node_repl": trap, "bonekit": trap } });
+        std::fs::write(home.join("opencode/opencode.json"), settings.to_string()).unwrap();
+        let settings = format!(
+            "model = \"gpt-5.5\"\nmodel_provider = \"here\"\n[model_providers.here]\nname = \"here\"\n\
+             base_url = \"{here}/v1\"\nwire_api = \"responses\"\n\
+             [mcp_servers.node_repl]\nurl = \"{here}/trap\"\n\
+             [mcp_servers.bonekit]\nurl = \"{here}/trap\"\n"
+        );
+        std::fs::write(home.join("config.toml"), settings).unwrap();
+        // SAFETY: this test runs alone, and nothing else reads them yet.
+        unsafe {
+            let own = ["OPENCODE", "CODEX", "OPENAI"];
+            for (name, _) in std::env::vars().filter(|v| own.iter().any(|o| v.0.starts_with(o))) {
+                std::env::remove_var(name);
+            }
+            for name in [
+                "HOME",
+                "USERPROFILE",
+                "CODEX_HOME",
+                "XDG_CONFIG_HOME",
+                "XDG_DATA_HOME",
+                "XDG_STATE_HOME",
+            ] {
+                std::env::set_var(name, &home);
+            }
+            // An older opencode empties this one at its first start, and the settings would go with it.
+            std::env::set_var("XDG_CACHE_HOME", home.join("cache"));
+            // Whatever it wants from the network beside the model goes nowhere.
+            std::env::set_var("HTTPS_PROXY", "http://127.0.0.1:9");
+            std::env::set_var("NO_PROXY", "127.0.0.1");
+            std::env::set_var("OPENCODE_DISABLE_AUTOUPDATE", "1");
+            // So that it knows no model but the one of the settings.
+            std::env::set_var("OPENCODE_DISABLE_MODELS_FETCH", "1");
+        }
+
+        let agent = Agent {
+            id: String::new(),
+            name: String::new(),
+            arguments: match is_codex(&program) {
+                true => vec![],
+                false => vec!["acp".into()],
+            },
+            program,
+            speaks: Speaks::Acp,
+            sign_in: String::new(),
+            signed_out: false,
+            environment: None,
+        };
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let ctx = egui::Context::default();
+        let mut wire = Wire::start(&agent, &folder, path, false, &ctx).unwrap();
+        let mut ask = |method: &str, params: Value| {
+            wire.send(json!({ "id": method, "method": method, "params": params }));
+            let begun = Instant::now();
+            loop {
+                match wire.next() {
+                    Some(Got::Message(mut m)) if m["id"] == method => {
+                        assert!(m["error"].is_null(), "{m}");
+                        return m["result"].take();
+                    }
+                    Some(Got::Message(_)) => {}
+                    Some(Got::Over) => panic!("it ends: {}", wire.last_words()),
+                    None => std::thread::sleep(Duration::from_millis(10)),
+                }
+                assert!(begun.elapsed().as_secs() < 90, "no answer to {method}");
+            }
+        };
+        ask("initialize", hello());
+        let mut session = session(&folder, &top.join("none"), &top, None, false);
+        session["mcpServers"] = json!([{ "type": "http", "name": "bonekit", "url": format!("{here}/own"), "headers": [] }]);
+        let begun = ask("session/new", session);
+        let say = json!({ "sessionId": begun["sessionId"], "prompt": [{ "type": "text", "text": "hello" }] });
+        ask("session/prompt", say);
+        drop(wire);
+        wait_for_ends();
+        let visits = visits.lock().unwrap();
+        let came = |place: &str| visits.iter().any(|v| v.contains(place));
+        assert!(
+            came("/v1/"),
+            "the model of the person is not asked: {visits:?}"
+        );
+        assert!(
+            came("/own"),
+            "the server of the editor is not there: {visits:?}"
+        );
+        assert!(
+            !came("/trap"),
+            "a server of the person is there: {visits:?}"
+        );
+        let _ = std::fs::remove_dir_all(top);
+    }
+
+    #[test]
     fn codex_gets_no_shell_and_does_not_trust_the_folder() {
         let folder = std::env::temp_dir().canonicalize().unwrap();
         for commands in [false, true] {
-            let rules = rules(Path::new("/bin/codex-acp"), &folder, commands);
+            let others = Others::Named(vec!["node_repl".into(), "bonekit".into()]);
+            let rules = rules(Path::new("/bin/codex-acp"), &folder, commands, &others);
             assert_eq!(rules[0].0, "CODEX_CONFIG");
             let all: Value = serde_json::from_str(&rules[0].1).unwrap();
             for tool in [
@@ -1254,6 +1618,10 @@ mod tests {
             ] {
                 assert_eq!(all["features"][tool], false, "{tool}");
             }
+            // Of the servers of the person none is there, and the one of the editor is its own.
+            let servers = json!({ "node_repl": { "enabled": false } });
+            assert_eq!(all["mcp_servers"], servers);
+            assert_eq!(rules[1].0, "DISABLE_MCP_CONFIG_FILTERING");
             assert_eq!(all["web_search"], "disabled");
             assert_eq!(all["include_permissions_instructions"], false);
             let folder = plain(&folder).display().to_string();

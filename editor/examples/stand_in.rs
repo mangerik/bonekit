@@ -58,7 +58,7 @@ fn finish(id: &str, mut done: Value) {
 
 /// Where the test looks for what this program has heard, and puts what it needs.
 fn beside() -> PathBuf {
-    match std::env::var_os("OPENCODE_CONFIG_CONTENT") {
+    match Model::new() {
         Some(_) => std::env::home_dir().expect("bonekit-ai gives it one"),
         None => "..".into(),
     }
@@ -775,6 +775,65 @@ impl Native {
     }
 }
 
+/// opencode and the adapter of Codex with a person who has a server of their own, `node_repl`. It answers what the editor
+/// asks before a conversation, and then says true. As the agent itself it gives up if that server would come along. With a
+/// file `second` beside the program it is opencode 2, which has another way.
+fn person(name: &str, words: &[String]) -> bool {
+    let settings = |name: &str| {
+        let own = std::env::var(name).unwrap_or_default();
+        serde_json::from_str::<Value>(&own).unwrap_or_default()
+    };
+    let own = std::env::current_exe().unwrap();
+    let second = own.with_file_name("second").is_file();
+    let words: Vec<&str> = words.iter().map(|w| &w[..]).collect();
+    let server =
+        json!({ "type": "local", "command": ["node_repl"], "environment": { "KEY": "x" } });
+    let stays_out = match (name, &words[..]) {
+        ("opencode", ["--version"]) => {
+            println!("{}", if second { "opencode v2.6.7" } else { "1.19.6" });
+            return true;
+        }
+        ("opencode", ["debug", "config"]) => {
+            assert!(!second, "this would start a service that stays");
+            // As long as it is with many agents of the person.
+            let long = "x".repeat(200_000);
+            let all = json!({ "agent": { "long": long }, "mcp": { "node_repl": server } });
+            println!("{all:#}");
+            eprintln!("something else");
+            return true;
+        }
+        ("codex-acp", ["cli", "app-server"]) => {
+            for line in std::io::stdin().lines().map_while(Result::ok) {
+                let asked: Value = serde_json::from_str(&line).unwrap();
+                match asked["method"].as_str() {
+                    Some("initialize") => say(json!({ "id": asked["id"], "result": {} })),
+                    Some("config/read") => {
+                        let all = json!({ "mcp_servers": { "node_repl": server } });
+                        say(json!({ "id": asked["id"], "result": { "config": all } }));
+                    }
+                    _ => {}
+                }
+            }
+            return true;
+        }
+        ("opencode", _) => {
+            let all = settings("OPENCODE_CONFIG_CONTENT");
+            let policy = json!({ "action": "mcp.use", "resource": "*", "effect": "deny" });
+            let policies = all["policies"].as_array();
+            match second {
+                true => policies.is_some_and(|p| p.contains(&policy)),
+                false => all["mcp"]["node_repl"]["enabled"] == false && policies.is_none(),
+            }
+        }
+        _ => settings("CODEX_CONFIG")["mcp_servers"]["node_repl"]["enabled"] == false,
+    };
+    if !stays_out {
+        eprintln!("the server node_repl of the person is here");
+        std::process::exit(3);
+    }
+    false
+}
+
 fn main() {
     let way = std::env::args().nth(1).unwrap_or_default();
     let own = std::env::current_exe().unwrap();
@@ -784,6 +843,13 @@ fn main() {
             name == "claude",
             &std::env::args().skip(1).collect::<Vec<_>>(),
         );
+    }
+    let service = Model::new();
+    let asks = ["opencode", "codex-acp"].into_iter().find(|n| name == *n);
+    if let Some(name) = asks.filter(|_| service.is_none())
+        && person(name, &std::env::args().skip(1).collect::<Vec<_>>())
+    {
+        return;
     }
     if way == "--version" {
         return println!("Stand-in");
@@ -805,7 +871,6 @@ fn main() {
         asked: 0,
     };
     let mut model = "large".to_string();
-    let service = Model::new();
     let kept = std::env::home_dir().unwrap_or_default().join("s1");
     if service.is_some() {
         let names: Vec<String> = std::env::vars().map(|v| v.0).collect();

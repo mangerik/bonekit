@@ -21,6 +21,13 @@ function Change-With($what, $codex) {
 	cargo test --locked --lib -- --ignored --exact --nocapture codex::tests::codex_itself_changes_a_file
 	if ($LASTEXITCODE) { throw "$what`: it does not change a file" }
 }
+# The settings hold a server of the person, and the program must not speak to it.
+function Stays-Out($what, $agent) {
+	"--- servers of the person with $what"
+	$env:BONEKIT_AGENT = $agent
+	cargo test --locked --lib -- --ignored --exact --nocapture acp::tests::servers_of_the_person_stay_out
+	if ($LASTEXITCODE) { throw "$what`: a server of the person is there, or it does not talk" }
+}
 function Get-File($from, $to) {
 	curl.exe -fsSL --retry 3 -o $to $from
 	if ($LASTEXITCODE) { throw "$from cannot be read" }
@@ -37,6 +44,12 @@ $before = [Environment]::GetEnvironmentVariable('Path', 'User')
 Find 'Codex from npm, a .cmd' 'codex=my é tools\codex.cmd'
 [Environment]::SetEnvironmentVariable('Path', $before, 'User')
 Change-With 'Codex from npm' "$tools\codex.cmd"
+foreach ($one in @('opencode-ai@1.19.6', 'opencode'), @('@opencode/cli@2.6.7', 'opencode'), @('@agentclientprotocol/codex-acp@2.18.0', 'codex-acp')) {
+	$place = "$env:RUNNER_TEMP\my é $($one[0] -replace '[@/]', ' ')"
+	npm install -g --prefix $place --no-audit --no-fund $one[0]
+	if ($LASTEXITCODE) { throw 'npm failed' }
+	Stays-Out $one[0] "$place\$($one[1]).cmd"
+}
 if (-not $Apps) { return }
 
 # OpenAI gives the package to companies without the Store: https://learn.chatgpt.com/docs/enterprise/windows-deployment

@@ -456,6 +456,30 @@ fn talks_to_claude_code_and_codex_as_they_are_installed() {
     }
 }
 
+/// The stand-in gives up if a server from the settings of the person would come along.
+#[test]
+fn servers_of_the_person_stay_out_of_the_chat() {
+    let all = [
+        ("opencode", "opencode", false),
+        ("opencode", "opencode", true),
+        ("codex-acp", "Codex", false),
+    ];
+    for (program, name, second) in all {
+        let folder = copy_of("kirana", &format!("chat-servers-{program}-{second}"));
+        if second {
+            std::fs::write(programs(&folder, &[])[0].join("second"), "").unwrap();
+        }
+        let mut window = open(&folder, &[program, "bonekit"]);
+        wait_for(&mut window, &format!("Agent: {name}"));
+        tell(&mut window, "hello");
+        wait_for(&mut window, "Yes.");
+        let heard = heard(&folder);
+        let new = heard.iter().find(|m| m["method"] == "session/new").unwrap();
+        assert_eq!(new["params"]["mcpServers"][0]["name"], "bonekit");
+        gone(&folder);
+    }
+}
+
 /// Another day Codex still has the words with which the conversation began. It hears the new ones, or it would say that it
 /// can only read, and a change that fails before it is asked for is said.
 #[test]

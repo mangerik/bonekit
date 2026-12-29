@@ -1092,7 +1092,7 @@ impl Chat {
             trouble = Some(text);
         }
         self.trouble = trouble.or(self.trouble.take());
-        while let Some(got) = self.talk.as_ref().and_then(|t| t.wire.next()) {
+        while let Some(got) = self.talk.as_mut().and_then(|t| t.wire.next()) {
             match got {
                 Got::Message(message) => self.read(&message, ctx),
                 Got::Over => {
