@@ -20,7 +20,7 @@ A copy from the kit on <https://bonekit.com/brand/>. Change it there, not here. 
 | Draw first and decide later what it is. | Gambar dulu, tentukan nanti mau jadi apa. | <https://bonekit.com/features/> |
 | Draw by hand, and change every shape at its points. Rectangles, ellipses, lines, polygons, layers and undo are there too. | Gambar dengan tangan, lalu ubah setiap bentuk di titik-titiknya. Persegi, elips, garis, poligon, lapisan, dan undo juga ada. | <https://bonekit.com/features/> |
 | Your agent changes the tail while you go on drawing the rest. Where you both changed the same thing, yours stays. | Agent milikmu mengubah ekornya, sementara kamu terus menggambar yang lain. Kalau kalian mengubah hal yang sama, punyamu yang tinggal. | <https://bonekit.com/features/> |
-| Say “make it walk”, and your own agent makes your drawing move. In our trials this took between half a minute and two and a half. | Bilang “buat dia jalan”, dan agent milikmu membuat gambarmu bergerak. Di uji coba kami, ini butuh setengah sampai dua setengah menit. | <https://bonekit.com/features/> |
+| Say “make it walk”, and your own agent makes your drawing move. In our trials this took between half a minute and two and a half. Every joint can be moved by hand afterwards. | Bilang “buat dia jalan”, dan agent milikmu membuat gambarmu bergerak. Di uji coba kami, ini butuh setengah sampai dua setengah menit. Sesudahnya, setiap sendi bisa kamu geser sendiri. | <https://bonekit.com/features/> |
 | See before and after, and get your drawing back with one press. | Lihat sebelum dan sesudahnya, dan dapatkan gambarmu lagi dengan sekali tekan. | <https://bonekit.com/features/> |
 | Bring an SVG, or a PNG with flat colours. The editor works on a copy. | Bawa SVG, atau PNG berwarna rata. Editor mengerjakan salinannya. | <https://bonekit.com/features/> |
 | The same tools are there for every character, mascot and UI component. In `drawing.svg` only the shapes you touch change. | Alat yang sama ada untuk setiap karakter, maskot, dan komponen UI. Di `drawing.svg` yang berubah hanya bentuk yang kamu sentuh. | <https://bonekit.com/features/> |
@@ -80,9 +80,9 @@ A copy from the kit on <https://bonekit.com/brand/>. Change it there, not here. 
 
 | English | Indonesian (Yang sudah keluar) | Source |
 |---|---|---|
-| The newest release is 0.1.0-alpha.14. | Rilis terbaru: 0.1.0-alpha.14. | <https://bonekit.com/releases/> |
+| The newest release is 0.1.0-alpha.15. | Rilis terbaru: 0.1.0-alpha.15. | <https://bonekit.com/releases/> |
 | It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. | Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. | the email to the waiting list says the same of "the files" |
-| The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet. | File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel. | <https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.14> |
+| The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet. | File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel. | <https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.15> |
 
 ## Licences
 
@@ -137,12 +137,12 @@ Source: <https://bonekit.com/#get>.
 
 | System | Editor | Program for the command line |
 |---|---|---|
-| macOS, Apple chips | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-editor-macos-arm64.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-macos-arm64.tar.gz> |
-| Linux, Intel or AMD | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-editor-linux-x64.deb>, <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-editor-linux-x64.tar.gz> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-linux-x64.tar.gz> |
-| macOS, Intel chips, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-editor-macos-intel.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-macos-intel.tar.gz> |
-| Windows, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-editor-windows-x64-setup.exe> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-windows-x64.zip> |
-| Godot 4.7 or newer | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-godot-addon.zip> | |
-| Web pages | the player: <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.14/bonekit-web-player.zip> | |
+| macOS, Apple chips | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.15/bonekit-editor-macos-arm64.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.15/bonekit-macos-arm64.tar.gz> |
+| Linux, Intel or AMD | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.15/bonekit-editor-linux-x64.deb>, <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.15/bonekit-editor-linux-x64.tar.gz> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.15/bonekit-linux-x64.tar.gz> |
+| macOS, Intel chips, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.15/bonekit-editor-macos-intel.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.15/bonekit-macos-intel.tar.gz> |
+| Windows, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.15/bonekit-editor-windows-x64-setup.exe> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.15/bonekit-windows-x64.zip> |
+| Godot 4.7 or newer | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.15/bonekit-godot-addon.zip> | |
+| Web pages | the player: <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.15/bonekit-web-player.zip> | |
 
 ## Addresses
 
