@@ -182,13 +182,15 @@ impl Bench {
         self.chosen = Some(name);
     }
 
-    pub fn keys(&mut self, ui: &Ui, document: &mut Document) {
+    /// `left` is a drawing that stands in a mirror. There the arrows still go the way they point.
+    pub fn keys(&mut self, ui: &Ui, left: bool, document: &mut Document) {
         if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             self.chosen = None;
         }
+        let right = if left { -1.0 } else { 1.0 };
         let arrows = [
-            (Key::ArrowLeft, [-1.0, 0.0]),
-            (Key::ArrowRight, [1.0, 0.0]),
+            (Key::ArrowLeft, [-right, 0.0]),
+            (Key::ArrowRight, [right, 0.0]),
             (Key::ArrowUp, [0.0, -1.0]),
             (Key::ArrowDown, [0.0, 1.0]),
         ];

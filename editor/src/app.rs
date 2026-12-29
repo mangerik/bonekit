@@ -1421,7 +1421,7 @@ impl App {
         let free = ui.memory(|m| m.focused().is_none());
         if self.tab.mode == Mode::Joints {
             if let Some(document) = self.tab.document.as_mut().filter(|_| free) {
-                self.tab.bench.keys(ui, document);
+                self.tab.bench.keys(ui, self.tab.play.left, document);
             }
             return;
         }
