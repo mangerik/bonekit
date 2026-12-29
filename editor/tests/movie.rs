@@ -47,6 +47,15 @@ fn open(window: &mut Window, button: &str) {
     window.run(3);
 }
 
+/// Presses the cross of the window.
+fn close(window: &mut Window) {
+    let input = window.harness.input_mut();
+    let root = eframe::egui::ViewportId::ROOT;
+    let events = &mut input.viewports.entry(root).or_default().events;
+    events.push(eframe::egui::ViewportEvent::Close);
+    window.run(3);
+}
+
 fn files(folder: &Path) -> Vec<String> {
     let all = std::fs::read_dir(folder).unwrap();
     all.map(|f| f.unwrap().file_name().to_string_lossy().into())
@@ -127,6 +136,11 @@ fn a_character_is_saved_and_can_be_played() {
     window.press("Film");
     until_it_says(&mut window, "One film at a time");
     window.key(Key::Escape);
+    // Closing the window waits for an answer.
+    close(&mut window);
+    window.picture("film-close");
+    window.press("Go on saving");
+    window.harness.get_by_label_contains("Saving ");
     window.press("Stop saving the film");
     until_it_says(&mut window, "Stopped. No film was saved.");
     assert_eq!(files(&out).len(), 1);

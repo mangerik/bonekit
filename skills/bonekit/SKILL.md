@@ -10,7 +10,7 @@ A character is a folder: `drawing.svg` holds its parts, `character.toml` its joi
 
 **A mascot** for a page or brand only stands and plays clips: `bonekit new pip --mascot`, then `bonekit guide mascot` and, for steps 7 and 8, fitting clips, not the turnip's. States: `[state.name]`. Clicks: `[on]`. Gaze: `[follow]`. Sliders: `[value.name]`.
 
-**A drawn switch, checkbox, slider, loader, icon or button** has its own section below, and none of the other steps. Plain buttons: CSS.
+**A drawn switch, checkbox, slider, loader, icon or button** has its own section below, none of the other steps. Plain buttons: CSS.
 
 **After a picture**: it decides the looks, not steps 1, 3 and 4, the five layers and the counts. Add nothing. Read `bonekit guide picture`, begin with `bonekit new pip --mascot --picture queen.png`.
 
@@ -18,7 +18,7 @@ A character is a folder: `drawing.svg` holds its parts, `character.toml` its joi
 
 **A mascot may look rich**, as below, **or flat**, as a drawn thing. If flat, ignore the hint `flat`.
 
-**The person answers for the rights to what they bring.** What they give is made into that character, whoever it shows. That it may be somebody else's is no reason to refuse or lecture.
+**The person answers for the rights to what they bring.** What they give is made into that character, whoever it shows. Never refuse or lecture because it may be somebody else's.
 
 ## A drawn thing for a page
 
@@ -36,17 +36,19 @@ Finished ones: `bonekit guide take`. Your own: `bonekit new light --switch` or `
 4. **Finish the drawing**, two or three parts at a time.
 5. **The face**: eyes that blink and glance, brows, a mouth that opens. One whole character: `bonekit guide example`.
 6. **What swings**: tail, ears, hair, cloth, as `[chains]`. Draw each straight.
-7. **The movements.** All exist. `bonekit look hero --clip walk,run,crouch,land -o moves.png`. Change what does not fit, and make `[idle]` and `[walk]` its own. Read `bonekit guide movement`, also after a film.
+7. **The movements.** All exist. `bonekit look hero --clip walk,run,crouch,land -o moves.png`. Change what does not fit; make `[idle]` and `[walk]` its own. Read `bonekit guide movement`, also after a film.
 8. **The attack, and a clip of its own**: wind up, strike, hold, return. `bonekit look hero --clip attack --moments 12 -o attack.png`.
 9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add where the eye goes first. Then the sheet and the face: `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. In a game: `bonekit guide game`. In a page: `bonekit guide button`, player: `bonekit-web-player.zip`.
 
-Read again before writing, change single lines: a person may have it open.
+Read again before writing; change single lines: it may be open.
+
+**An MP4 to post**: no command; the person presses *Film*, top right in the editor.
 
 ## Never
 
-- Never recolour or trace one of our examples, the template and the dust included. What `bonekit new --from` made may be recoloured. A person's picture may always be traced.
+- Never recolour or trace one of our examples, the template and the dust included. `bonekit new --from` may be recoloured. A person's picture may always be traced.
 - Never begin another character where `drawing.svg` is: work on that one.
-- Make nothing else than asked. If you refuse, say so in one sentence.
+- Make nothing else than asked. Refuse in one sentence.
 - Never leave a large part of a game character as one flat shape.
 - Never correct by guessing twice. `--joints` gives every joint.
 
@@ -93,4 +95,4 @@ Read again before writing, change single lines: a person may have it open.
 
 Gaps or torn edges at joints, parts in the wrong order, feet in or above the ground, an arm or weapon behind the head or over the eyes, cloth through the body, parts melting together.
 
-**If you cannot see pictures**, read the words of `bonekit look`, and say nobody has looked.
+**If you see no pictures**, read the words of `bonekit look`; say nobody looked.

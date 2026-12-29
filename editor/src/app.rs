@@ -69,6 +69,8 @@ const PAGE: f32 = 44.0;
 const LEFT: [f32; 2] = [240.0, 200.0];
 const DOCK: [f32; 2] = [348.0, 300.0];
 const NARROW: f32 = 1240.0;
+/// From here on there is room for the words of every button beside what is said about the character.
+const WIDE: f32 = 1560.0;
 /// The two pages of the right column.
 const PAGES: [&str; 2] = ["Design", "Chat"];
 /// A drawing without a name lies in a folder that is called so, or so with a number.
@@ -1589,7 +1591,7 @@ impl App {
             }
             look::hair_down(&p, right - 41.0, (y - 8.0)..=(y + 8.0), look::EDGE);
             right -= 53.0;
-            right = self.ways_out(ui, &p, right, y, r.width() < NARROW);
+            right = self.ways_out(ui, &p, right, y, r.width());
         }
         self.state(ui, &p, right, modes.right() + 16.0, y);
     }
@@ -1701,12 +1703,6 @@ impl App {
                     true => "Not saved".to_string(),
                     false => format!("No problems{stands}"),
                 };
-                // Rather the first words whole than all of them cut.
-                let whole = p.layout_no_wrap(says.clone(), look::font(TEXT, SIZE), MUTED);
-                let says = match whole.size().x <= room {
-                    true => says,
-                    false => says.split(',').next().unwrap_or_default().into(),
-                };
                 (safe, says.clone(), says, MUTED)
             }
             (0, None, n) => {
@@ -1785,14 +1781,8 @@ impl App {
     }
 
     /// Save, the line for an agent, and the folder of the game. Gives where they begin.
-    fn ways_out(
-        &mut self,
-        ui: &Ui,
-        p: &egui::Painter,
-        mut right: f32,
-        y: f32,
-        narrow: bool,
-    ) -> f32 {
+    fn ways_out(&mut self, ui: &Ui, p: &egui::Painter, mut right: f32, y: f32, across: f32) -> f32 {
+        let narrow = across < NARROW;
         let mut place = |wide: f32| {
             right -= wide;
             let r = Rect::from_min_size(pos2(right, y - 14.0), vec2(wide, 28.0));
@@ -1857,7 +1847,7 @@ impl App {
         });
         let name = "Copy for agent";
         let keys = look::keys("Ctrl+Shift+C");
-        let copy = if narrow {
+        let copy = if across < WIDE {
             look::tool(ui, place(28.0), "copy", name, &keys, None)
         } else {
             let r = place(look::button_width(p, name, true));

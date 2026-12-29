@@ -1098,6 +1098,35 @@ The editor changes only the numbers you moved. Comments, order and spaces of `ch
 
 **Build for the game** asks for a folder in your Godot project. From then on every save also builds the character into it, as `bonekit build hero -o mygame/characters` does, and an open Godot editor shows it by itself. Pressing the button again saves and builds at once. *Settings > Files* has *Stop*. The editor remembers the folder for each character.
 
+### Saving a film
+
+![A film of a walk and a strike, before it is saved](media/editor-save-film.webp)
+
+**Film**, at the top right of the editor, saves a movement as an MP4 film that you can post. A narrow window shows only its sign, a finished `.bonekit` file has *Save as a film* there, and the list at the name of the character has it too. No other program and no terminal is needed on macOS and Windows.
+
+The card opens with the movement that is in view, and *Save the film* can be pressed at once. The preview is the first picture of the film. What you can choose:
+
+| | |
+|---|---|
+| Movement | Another one, or several: the plus adds one after the others, and they flow into each other |
+| Shape | 9:16 with 1080 x 1920 points, 1:1 with 1080 x 1080, 16:9 with 1920 x 1080. The figure is placed so that nothing of it is cut off in any moment |
+| Background | Light, white, dark, or a colour of your own. A film of this kind has no transparent parts |
+| Length | How many times it goes round. It ends where it began, so it can be played again and again without a jump |
+| Pictures a second | 60 or 30 |
+| Pointer | For things that answer to one. It can be left out |
+
+**A drawn switch, a button, a slider or a mascot** lives from being touched. For these the first choice is *Somebody uses it*: a pointer comes, rests on it, presses, switches it on and off or pulls it, and leaves. It does only what the thing answers to. The single clips are below it. A drawing that has no movements yet gives a film in which nothing moves.
+
+**While it saves** you can go on working. The cross beside the progress stops it. Afterwards *Play it* and *Show the folder* lead to the film. When it was stopped, the disk is full or the folder refuses it, no broken film is left, and an older film of that name is still there. The system asks before it replaces one.
+
+Every picture is painted for the film in its full size, never taken from the screen, so the film is the same on a slow computer. It shows the character as the stage does, without bones, grid and handles, and has no sound. The film is made on your computer, and nothing is sent.
+
+- It is an MP4 with H.264, which browsers, the players of macOS and Windows, and the places where people post films take.
+- macOS and Windows make the H.264 themselves. An N edition of Windows needs the *Media Feature Pack* first, a free part of Windows under *Settings > Apps > Optional features*. The card says so.
+- **Linux** has no encoder that is always there, so the editor uses the program `ffmpeg` if it is installed: `sudo apt install ffmpeg` on Ubuntu and Debian. Without it the card says so.
+
+An agent cannot save a film, and there is no command for it: it can only make the movement and tell you to press *Film*.
+
 ### Talking with your agent
 
 ![A strike that the agent has changed](media/editor-chat.webp)

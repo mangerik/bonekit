@@ -28,6 +28,7 @@ Ikuti [@bonekithq](https://x.com/bonekithq) di X, atau tulis ke [erik@bonekit.co
 | **Klip sendiri** | Gerakan baru cukup ditambahkan di file data, tanpa mengubah kode |
 | **Program gambar Anda sendiri** | Membaca SVG dari Inkscape, Figma, dan lainnya, tanpa menyunting filenya dengan tangan |
 | **Editor** | Program tersendiri yang memutar semua gerakan tanpa Godot. Anda menggambar di kanvas kosong atau di dalam karakter, dan agent Anda membuat gambarnya bergerak. Sendi, pose, kunci, dan waktunya diatur dengan menyeret, dan file datanya tetap enak ditulis dengan tangan |
+| **Film untuk diunggah** | *Film* di editor menyimpan gerakan, atau seseorang yang memakai sebuah tombol, sebagai film MP4: tegak, persegi, atau lebar |
 | **Obrolan dengan agent Anda** | Di editor Anda mengatakan apa yang harus berubah, dan agent AI di komputer Anda sendiri mengerjakannya. Setiap perubahan ditampilkan dan bisa dibatalkan |
 | **Bonekit AI, bila Anda mau** | Obrolan yang sama untuk orang yang tidak punya agent sendiri. Berbayar dan perlu akun. [Penjelasannya](#bonekit-ai) |
 | **Perubahan langsung terlihat** | `bonekit watch` membangun setiap kali disimpan, dan Godot menampilkan karakter barunya sendiri |

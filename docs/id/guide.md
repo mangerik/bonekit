@@ -1108,6 +1108,35 @@ Editor hanya mengubah angka yang Anda geser. Komentar, urutan, dan spasi di `cha
 
 **Build for the game** meminta sebuah folder di proyek Godot Anda. Sejak itu setiap penyimpanan juga membangun karakternya ke sana, seperti `bonekit build hero -o mygame/characters`, dan editor Godot yang terbuka menampilkannya sendiri. Menekan tombolnya lagi langsung menyimpan dan membangun. Untuk berhenti ada *Stop* di *Settings > Files*. Editor mengingat folder itu untuk setiap karakter.
 
+### Menyimpan film
+
+![Film jalan lalu serangan, sebelum disimpan](../media/editor-save-film.webp)
+
+**Film**, di kanan atas editor, menyimpan gerakan sebagai film MP4 yang bisa Anda unggah. Di jendela sempit yang tampil hanya tandanya, di file `.bonekit` yang sudah jadi tombolnya bernama *Save as a film*, dan daftar di nama karakter memuatnya juga. Di macOS dan Windows tidak perlu program lain dan tidak perlu terminal.
+
+Kartunya terbuka dengan gerakan yang sedang tampil, dan *Save the film* bisa langsung ditekan. Pratinjaunya adalah gambar pertama film itu. Yang bisa dipilih:
+
+| | |
+|---|---|
+| Movement | Gerakan lain, atau beberapa: tanda tambah menaruh satu gerakan sesudah yang lain, dan semuanya mengalir menyambung |
+| Shape | 9:16 dengan 1080 x 1920 titik, 1:1 dengan 1080 x 1080, 16:9 dengan 1920 x 1080. Tokohnya ditempatkan supaya tidak ada yang terpotong di saat mana pun |
+| Background | Terang, putih, gelap, atau warna pilihan Anda. Film jenis ini tidak bisa punya bagian tembus pandang |
+| Length | Berapa kali gerakannya berputar. Akhirnya bertemu awalnya, jadi film bisa diulang terus tanpa lompatan |
+| Pictures a second | 60 atau 30 |
+| Pointer | Untuk benda yang menanggapi penunjuk. Bisa dihilangkan |
+
+**Sakelar, tombol, penggeser, atau maskot yang digambar** hidup karena disentuh. Untuk itu pilihan pertamanya *Somebody uses it*: sebuah penunjuk datang, diam di atasnya, menekan, menyalakan dan mematikan atau menariknya, lalu pergi. Yang dilakukannya hanya yang ditanggapi benda itu. Klip satu per satu ada di bawahnya. Gambar yang belum punya gerakan menjadi film yang diam.
+
+**Selama menyimpan** Anda bisa terus bekerja. Tanda silang di samping kemajuannya menghentikannya. Sesudah itu *Play it* dan *Show the folder* membawa Anda ke filmnya. Bila dihentikan, disk penuh, atau foldernya menolak, tidak ada film rusak yang tertinggal, dan film lama dengan nama itu masih ada. Sistem bertanya dulu sebelum mengganti film lama.
+
+Setiap gambar dilukis untuk film itu dalam ukuran penuh, tidak pernah diambil dari layar, jadi filmnya sama juga di komputer yang lambat. Yang tampil adalah karakter seperti di panggung, tanpa tulang, kisi, dan pegangan, dan tidak ada suaranya. Film dibuat di komputer Anda, dan tidak ada yang dikirim.
+
+- Filmnya MP4 dengan H.264, yang diterima browser, pemutar macOS dan Windows, dan tempat orang mengunggah film.
+- macOS dan Windows membuat H.264-nya sendiri. Windows edisi N perlu *Media Feature Pack* dulu, bagian gratis dari Windows di *Settings > Apps > Optional features*. Kartunya mengatakan itu.
+- **Linux** tidak punya pembuat H.264 yang selalu ada, jadi editor memakai program `ffmpeg` bila terpasang: `sudo apt install ffmpeg` di Ubuntu dan Debian. Tanpanya, kartunya mengatakan itu.
+
+Agent tidak bisa menyimpan film, dan tidak ada perintah untuk itu: agent hanya bisa membuat gerakannya dan meminta Anda menekan *Film*.
+
 ### Berbicara dengan agent Anda
 
 ![Pukulan yang diubah oleh agent](../media/editor-chat.webp)
