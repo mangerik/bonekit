@@ -22,6 +22,8 @@ use crate::stage::Place;
 
 /// How near the pointer has to be to a point, in pixels.
 const REACH: f32 = 18.0;
+/// Of points that lie on each other the hand takes the chosen one, which counts as nearer by so many pixels.
+const AHEAD: f32 = 2.0;
 /// Seconds the limb goes on swinging after it was let go.
 const SWING: f64 = 1.6;
 const ROW: f32 = look::ROW;
@@ -90,7 +92,7 @@ impl Bench {
     /// Tips and bends show only with the limb they belong to.
     fn shows(&self, joint: &Joint) -> bool {
         match joint.kind {
-            Kind::Bone | Kind::Ball => true,
+            Kind::Bone | Kind::Part | Kind::Ball => true,
             _ => self.chosen().is_some_and(|c| {
                 c.name == joint.name || c.near.iter().any(|b| joint.near.contains(b))
             }),
@@ -100,10 +102,14 @@ impl Bench {
     fn under(&self, at: Pos2, place: Place) -> Option<&Joint> {
         let near = |j: &&Joint| {
             let spot = place.at(j.at);
-            match j.kind {
+            let far = match j.kind {
                 // Anywhere along the line.
                 Kind::Bend if (spot.x - at.x).abs() < BEND + 8.0 => (spot.y - at.y).abs() + 4.0,
                 _ => spot.distance(at),
+            };
+            match self.chosen.as_ref() == Some(&j.name) {
+                true => far - AHEAD,
+                false => far,
             }
         };
         let shown = self.joints.iter().filter(|j| self.shows(j));
@@ -338,6 +344,7 @@ impl Bench {
         let bed = r.with_min_y(head.bottom());
         let groups = [
             ("Bones", "[bones]", Kind::Bone),
+            ("Parts", "[parts]", Kind::Part),
             ("Balls of the feet", "[legs]", Kind::Ball),
             ("Tips", "[chains], [parts]", Kind::Tip),
             ("Bends", "[parts]", Kind::Bend),
@@ -431,7 +438,7 @@ fn mark(p: &Painter, joint: &Joint, at: Pos2, hot: bool) {
     let grow = if hot { 2.0 } else { 0.0 };
     let color = if hot { ACCENT } else { Color32::WHITE };
     match joint.kind {
-        Kind::Bone => look::pin(p, at, 3.4 + grow, color),
+        Kind::Bone | Kind::Part => look::pin(p, at, 3.4 + grow, color),
         // A foot rests on it.
         Kind::Ball => {
             let half = vec2(10.0 + grow, 0.0);

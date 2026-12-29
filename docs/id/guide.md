@@ -1012,8 +1012,8 @@ Tekan **Joints**, atau tombol 3. Karakternya sekarang berdiri seperti yang Anda 
 ![Menyeret siku Kirana](../media/editor-joints.webp)
 
 - **Anggota badannya berayun selama sendinya dipegang.** Sendi yang salah tempat tidak kelihatan di tokoh yang diam. Bila sikunya berayun dan lengannya robek atau bergeser, pindahkan titiknya sampai putarannya bagus.
-- **Yang bisa diseret:** setiap sendi di `[bones]`, `ball` setiap telapak (balok pendek), dan untuk anggota badan yang sedang dipegang juga `tip` dari bagian yang berayun atau menekuk (cincin putih) dan ketinggian di `bends` (garis putus-putus).
-- **Titik-titik di bawah panggung** adalah titik yang sama dengan angka di filenya, dalam kelompok: tulang, tumpuan telapak, ujung, dan tekukan, masing-masing dengan bagian `character.toml` tempatnya ditulis. Tekan salah satu untuk memilih titik yang tertutup titik lain.
+- **Yang bisa diseret:** setiap sendi di `[bones]`, pada komponen UI titik `at` setiap bagian, `ball` setiap telapak (balok pendek), dan untuk anggota badan yang sedang dipegang juga `tip` dari bagian yang berayun atau menekuk (cincin putih) dan ketinggian di `bends` (garis putus-putus).
+- **Titik-titik di bawah panggung** adalah titik yang sama dengan angka di filenya, dalam kelompok: tulang, bagian sebuah komponen UI, tumpuan telapak, ujung, dan tekukan, masing-masing dengan bagian `character.toml` tempatnya ditulis. Tekan salah satu untuk memilih titik yang tertutup titik lain; titik yang dipilih itulah yang kemudian diseret. Tekukan diseret pada garis putus-putusnya, di samping titiknya. Sendi bisa terletak di luar gambar, misalnya titik tumpu miringnya tombol yang sudah jadi; perkecil tampilannya untuk melihatnya.
 - **Tepat:** tombol panah menggeser titik sejauh 1, dengan Shift 10. Di panel kanan angkanya bisa diketik. Alt sambil menyeret bergerak per sepersepuluh.
 - `root` dan `origin` adalah satu titik dan bergerak bersama. Begitu juga `chest` dan `ribs` di tubuh empat kaki, selama keduanya di tempat yang sama.
 

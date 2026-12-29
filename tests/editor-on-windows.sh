@@ -3,8 +3,8 @@
 # on Linux and macOS. What is given to it goes to cargo.
 #
 # On Windows most tests that open the window are left out, by name: those of alive, ask, chat, components, controls, draw,
-# report, start, tabs, welcome and window, and one of film. GitHub's Windows has no graphics card, so they do not end
-# within an hour there. The few that are quick run: all of folders, one of controls, two of report and the other ones of
+# joints, report, start, tabs, welcome and window, and one of film. GitHub's Windows has no graphics card, so they do not
+# end within an hour there. The few that are quick run: all of folders, one of controls, two of report and the other ones of
 # film.
 # This ends when somebody has run them all on a real Windows computer: then both workflows run every test there again.
 cd "$(dirname "$0")/../editor" || exit 1

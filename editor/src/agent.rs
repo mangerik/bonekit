@@ -69,7 +69,12 @@ impl Changes {
                 &entries(&after, new[0], section),
             );
             for name in names {
-                out.note(section, name);
+                // Of a part of which only the point moved, that is all there is to say.
+                let point = section == "parts" && out.joints.contains(&name);
+                let rest = |o, text| besides_point(o, text, &name);
+                if !point || rest(&before, old[0]) != rest(&after, new[0]) {
+                    out.note(section, name);
+                }
             }
         }
         let clips = before.clips().into_iter().chain(after.clips());
@@ -183,13 +188,22 @@ impl Changes {
     }
 }
 
-/// Points that are new or lie somewhere else. A bend is only a height, and goes along with its joint to the side.
+/// What the file says of a part, without its point. None if it has no such part.
+fn besides_point<'t>(outline: &Outline, text: &'t str, part: &str) -> Option<Texts<'t>> {
+    let part = outline.section("parts").into_iter().find(|p| p.0 == part)?;
+    let entries = part.1.entries().into_iter();
+    Some(texts(text, entries.filter(|e| e.0 != "at").collect()))
+}
+
+/// Points that are new or lie somewhere else. A bend is only a height, and goes along with its joint to the side. The
+/// point of a new part is not told beside the part.
 fn moved(old: &str, new: &str) -> BTreeSet<String> {
     let at = |j: &Joint| [if j.kind == Kind::Bend { 0.0 } else { j.at[0] }, j.at[1]];
     let old = joints::read(old);
     let old: HashMap<_, _> = old.iter().map(|j| (&j.name, at(j))).collect();
     let new = joints::read(new).into_iter();
-    new.filter(|j| old.get(&j.name) != Some(&at(j)))
+    new.filter(|j| j.kind != Kind::Part || old.contains_key(&j.name))
+        .filter(|j| old.get(&j.name) != Some(&at(j)))
         .map(|j| j.name)
         .collect()
 }
@@ -278,6 +292,27 @@ mod tests {
             "tip = [52, 268], drag = 0.2",
         );
         assert_eq!(swing.words(), "[chains] hair");
+        // In a UI component the points stand in [parts].
+        let pivot = |to| change("_switch", 0, "knob = { at = [64, 64]", to);
+        let moved = pivot("knob = { at = [60, 64]");
+        assert_eq!(moved.words(), "knob");
+        assert!(moved.joints.contains("knob") && moved.parts.is_empty());
+        let both = pivot("knob = { at = [60, 64], art = \"lit\"");
+        assert!(both.joints.contains("knob") && both.parts.contains_key("knob"));
+        let new = change(
+            "_switch",
+            0,
+            "[parts]",
+            "[parts]\nmore = { at = [1, 2], art = \"lit\" }",
+        );
+        assert!(new.joints.is_empty() && new.parts.contains_key("more"));
+        // A bone that becomes a part of the same name is a new part, wherever its point lies.
+        let bone = "[bones]\nknob = [\"root\", [1, 2]]\n[parts]\n";
+        let part = "[bones]\n[parts]\nknob = { at = [3, 4] }\n";
+        for [old, new] in [[bone, part], [part, bone]] {
+            let changes = Changes::between([old, "<svg/>"], [new, "<svg/>"]);
+            assert!(changes.parts.contains_key("knob"), "{changes:?}");
+        }
         // A comment and a mistake are no change of the character.
         assert!(change("kirana", 0, "[parts]", "# new\n[parts]").is_empty());
         assert!(change("kirana", 0, "[parts]", "[parts").is_empty());

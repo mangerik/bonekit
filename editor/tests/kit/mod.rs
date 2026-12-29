@@ -3,6 +3,7 @@
 
 pub mod camera;
 pub mod close;
+pub mod joints;
 
 use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock, RwLockWriteGuard};

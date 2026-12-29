@@ -1002,8 +1002,8 @@ Press **Joints**, or the key 3. The character now stands as you drew it, with a 
 ![Dragging the elbow of Kirana](media/editor-joints.webp)
 
 - **The limb swings while you hold its joint.** A joint that lies wrong does not show in a figure that stands still. When the elbow swings and the sleeve tears or slides, move the dot until it turns well.
-- **What can be dragged:** every joint of `[bones]`, the `ball` of each foot (a short bar), and for the limb in hand the `tip` of what swings or bends (a white ring) and the heights in `bends` (a dashed line).
-- **The points below the stage** are the same ones with the numbers of the file, in groups: the bones, the balls of the feet, the tips and the bends, each with the section of `character.toml` it stands in. Press one to pick a dot that lies under others.
+- **What can be dragged:** every joint of `[bones]`, in a UI component the point `at` of every part, the `ball` of each foot (a short bar), and for the limb in hand the `tip` of what swings or bends (a white ring) and the heights in `bends` (a dashed line).
+- **The points below the stage** are the same ones with the numbers of the file, in groups: the bones, the parts of a UI component, the balls of the feet, the tips and the bends, each with the section of `character.toml` it stands in. Press one to pick a dot that lies under others; the dot you picked is then the one you drag. A bend is taken at its dashed line, beside the dot. A joint can lie outside the drawing, such as the one round which the finished button leans; zoom out to see it.
 - **Exactly:** the arrow keys move a point by 1, with Shift by 10. The panel on the right takes typed numbers. Alt while dragging moves in tenths.
 - `root` and `origin` are one point and move together, and so do `chest` and `ribs` of a four-legged body while they lie on each other.
 

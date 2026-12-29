@@ -8,6 +8,8 @@ use crate::text::{Entry, Outline, put};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
     Bone,
+    /// The point `at` of a part that has no bone in the file and gets one of its own, in a UI component.
+    Part,
     /// Where a foot rests on the ground.
     Ball,
     Tip,
@@ -58,6 +60,44 @@ pub fn read(text: &str) -> Vec<Joint> {
     };
     let mut out: Vec<Joint> = vec![];
     let bones = outline.section("bones");
+    // A part without a point goes along with what it hangs on.
+    let carrier = |name: &str| {
+        let mut name = name;
+        // No longer than there are parts, in case they hang on each other in a circle.
+        for _ in 0..=parts.len() {
+            let part = parts.iter().find(|p| p.0 == name).map(|p| p.1);
+            let Some(part) = part.filter(|p| p.get("at").is_none()) else {
+                break;
+            };
+            if bones.iter().any(|b| b.0 == name) {
+                break;
+            }
+            let on = part.get("on").and_then(Entry::word);
+            name = on.filter(|on| !on.is_empty()).unwrap_or("root");
+        }
+        name.to_string()
+    };
+    // Every part, with what moves it.
+    let movers: Vec<(&str, Vec<String>)> = parts
+        .iter()
+        .map(|(name, part)| {
+            let mut by = list(*part, "bones");
+            by.extend(part.get("bone").and_then(Entry::word).map(String::from));
+            if by.is_empty() {
+                by.push(carrier(name));
+            }
+            (&name[..], by)
+        })
+        .collect();
+    let about = |name: &str, parent: &str| {
+        let moves = movers.iter().filter(|(_, by)| by.iter().any(|b| b == name));
+        let moves: Vec<&str> = moves.map(|m| m.0).collect();
+        match (parent, &moves[..]) {
+            ("", _) => "the ground under the character".into(),
+            (p, []) => format!("hangs on {p}"),
+            (p, m) => format!("hangs on {p}, moves {}", m.join(", ")),
+        }
+    };
     for (name, entry) in &bones {
         let items = entry.items();
         let (Some(parent), Some((at, [x, y]))) = (
@@ -66,24 +106,19 @@ pub fn read(text: &str) -> Vec<Joint> {
         ) else {
             continue;
         };
-        let moves = parts.iter().filter(|(_, p)| {
-            let one = p.get("bone").and_then(Entry::word);
-            one == Some(name) || list(*p, "bones").contains(name)
-        });
-        let moves: Vec<&str> = moves.map(|(n, _)| &n[..]).collect();
-        let about = match (parent, &moves[..]) {
-            ("", _) => "the ground under the character".into(),
-            (p, []) => format!("hangs on {p}"),
-            (p, m) => format!("hangs on {p}, moves {}", m.join(", ")),
+        let parent = match parent {
+            "" if name != "root" => "root".into(),
+            "" => String::new(),
+            _ => carrier(parent),
         };
         out.push(Joint {
             kind: Kind::Bone,
             name: name.clone(),
             at,
-            parent: (!parent.is_empty()).then(|| parent.to_string()),
+            about: about(name, &parent),
+            parent: Some(parent).filter(|p| !p.is_empty()),
             bone: name.clone(),
             near: vec![name.clone()],
-            about,
             x: vec![x],
             y: vec![y],
             shift: 0.0,
@@ -109,6 +144,26 @@ pub fn read(text: &str) -> Vec<Joint> {
         out[a].y.extend(by);
         out[b].x.extend(ax);
         out[b].y.extend(ay);
+    }
+    for (name, part) in &parts {
+        let bends = part.get("bone").is_some() || !list(*part, "bones").is_empty();
+        let Some((at, [x, y])) = part.get("at").and_then(point).filter(|_| !bends) else {
+            continue;
+        };
+        let on = part.get("on").and_then(Entry::word);
+        let parent = carrier(on.filter(|on| !on.is_empty()).unwrap_or("root"));
+        out.push(Joint {
+            kind: Kind::Part,
+            name: name.clone(),
+            at,
+            about: about(name, &parent),
+            parent: Some(parent),
+            bone: name.clone(),
+            near: vec![name.clone()],
+            x: vec![x],
+            y: vec![y],
+            shift: 0.0,
+        });
     }
     for (name, leg) in outline.section("legs") {
         let near = list(leg, "bones");
@@ -202,6 +257,14 @@ mod tests {
         std::fs::read_to_string(root.join(id).join("character.toml")).unwrap()
     }
 
+    /// The names of everything here that is no character for a game.
+    fn others() -> Vec<String> {
+        let own = ["_loader", "_mascot", "_switch"].map(String::from);
+        let finished = bonekit_core::FINISHED.iter();
+        let finished = finished.map(|c| format!("../components/{}", c.name));
+        own.into_iter().chain(finished).collect()
+    }
+
     /// The lines that differ, old and new.
     fn changed<'t>(old: &'t str, new: &'t str) -> Vec<(&'t str, &'t str)> {
         assert_eq!(old.split('\n').count(), new.split('\n').count());
@@ -211,7 +274,7 @@ mod tests {
 
     #[test]
     fn every_point_of_every_example_moves_alone() {
-        for id in [
+        let game = [
             "_template",
             "gupala",
             "jalak",
@@ -219,10 +282,16 @@ mod tests {
             "naga",
             "oren",
             "raka",
-        ] {
+        ];
+        let others = others();
+        assert!(others.len() >= 22);
+        for id in game.into_iter().chain(others.iter().map(|o| &o[..])) {
             for text in [example(id), example(id).replace('\n', "\r\n")] {
                 let joints = read(&text);
-                assert!(joints.len() > 8, "{id}");
+                assert!(
+                    joints.len() > if game.contains(&id) { 8 } else { 2 },
+                    "{id}"
+                );
                 for (i, joint) in joints.iter().enumerate() {
                     let to = [joint.at[0] + 13.0, joint.at[1] - 7.0];
                     let new = joint.moved(&text, to);
@@ -244,6 +313,27 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_points_of_a_component_hang_on_each_other() {
+        let text = example("../components/slider");
+        let joints = read(&text);
+        let find = |name: &str| joints.iter().find(|j| j.name == name).unwrap();
+        let about = |name: &str| find(name).about.clone();
+        assert_eq!(about("tail"), "hangs on root, moves tail");
+        // A bone on a part, and parts that have no point and go along.
+        assert_eq!(find("awake").parent.as_deref(), Some("head"));
+        assert_eq!(about("awake"), "hangs on head, moves nose");
+        assert_eq!(find("eyes").kind, Kind::Part);
+        // A part without a point has none here either, and what hangs on it hangs on what carries it.
+        let text = "[parts]\na = { at = [1, 2] }\nb = { on = \"a\" }\nc = { at = [3, 4], on = \"b\" }\n\
+                    x = { on = \"y\" }\ny = { on = \"x\" }\nz = { at = [5, 6], on = \"x\", bones = [] }\n";
+        let joints = read(text);
+        let names: Vec<&str> = joints.iter().map(|j| &j.name[..]).collect();
+        assert_eq!(names, ["a", "c", "z"]);
+        assert_eq!(joints[0].about, "hangs on root, moves a, b");
+        assert_eq!(joints[1].parent.as_deref(), Some("a"));
     }
 
     #[test]

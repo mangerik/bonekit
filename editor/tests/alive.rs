@@ -501,3 +501,38 @@ fn the_hand_goes_on_before_and_after() {
     assert_eq!(test.text(), third);
     assert_eq!(test.prompts().len(), 2);
 }
+
+/// What has begun to move can be set by hand: its joints lie on what was drawn, and are dragged, taken back and saved.
+#[test]
+fn what_was_made_to_move_has_joints_for_the_hand() {
+    for (drawn, name) in [(&DOG, "dog"), (&BIRD, "bird"), (&BUTTON, "button")] {
+        let ([data, drawing], dots) =
+            kit::joints::dotted([drawn.data.into(), drawn.drawing.into()]);
+        let made = Drawn {
+            before: drawn.before,
+            drawing: drawing.leak(),
+            data: data.leak(),
+        };
+        let mut test = Test::open(&format!("joints-{name}"), made.before);
+        test.window.run(10);
+        test.window.press("Make it move");
+        test.window.command(Modifiers::COMMAND, Key::A);
+        test.window.harness.event(Event::Text("Grow a walk".into()));
+        test.window.run(2);
+        test.window.key(Key::Enter);
+        if test.window.harness.query_by_label("Go on").is_some() {
+            test.window.press("Go on");
+        }
+        test.make(&made);
+        lands(&mut test);
+        test.window.press("Keep");
+        test.window.run(3);
+        test.window.press("Joints");
+        test.window.settle();
+        test.window.picture(&format!("alive-joints-{name}"));
+        kit::joints::lie_on_the_drawing(&mut test.window, name, dots);
+        let Test { folder, window, .. } = test;
+        kit::joints::go_by_hand(window, &folder, name, dots);
+        std::fs::remove_dir_all(folder.ancestors().nth(2).unwrap()).unwrap();
+    }
+}

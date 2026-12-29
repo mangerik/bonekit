@@ -317,6 +317,8 @@ fn bones(changes: &Changes, old: &str, new: &str) -> Vec<Row> {
         changes.joints.iter().partition(|j| has(&before, j));
     let gone: Vec<&String> = before
         .iter()
+        // A part that is gone is told as a part.
+        .filter(|j| j.kind != joints::Kind::Part)
         .map(|j| &j.name)
         .filter(|n| !has(&after, n))
         .collect();
