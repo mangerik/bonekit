@@ -70,7 +70,7 @@ Download the file for your computer and the Godot addon, `bonekit-godot-addon.zi
 Or with the [GitHub CLI](https://cli.github.com), here for a Mac with Apple silicon:
 
 ```sh
-gh release download v0.1.0-alpha.14 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*" --pattern "*addon.zip"
+gh release download v0.1.0-alpha.15 --repo mangerik/bonekit --pattern "bonekit-macos-arm64*" --pattern "*addon.zip"
 ```
 
 The file holds one program, `bonekit`, which needs nothing else, and the licences of what is in it. Unpack it into a folder `bin` and let this terminal find it there:
