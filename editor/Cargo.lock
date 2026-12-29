@@ -475,7 +475,9 @@ dependencies = [
  "kurbo",
  "libm",
  "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
  "rfd",
+ "rust_h264",
  "serde_json",
  "svgtypes",
  "toml",
@@ -2696,6 +2698,12 @@ checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
 dependencies = [
  "memchr",
 ]
+
+[[package]]
+name = "rust_h264"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "49a852e1544c48fba7d072620420c602f195092e3774655584ef5e4e6fd056a9"
 
 [[package]]
 name = "rustc-hash"

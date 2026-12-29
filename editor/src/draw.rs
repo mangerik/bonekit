@@ -740,6 +740,13 @@ impl Draw {
         )
     }
 
+    /// All of it that is seen, for a film.
+    pub fn still(&self) -> Option<(Frame, Atlas)> {
+        let (scene, picture) = (self.scene.as_ref()?, self.picture.as_ref()?);
+        let frame = picture.frame(|i| !scene.is(i, |e| e.hidden), |_| None);
+        (!frame.indices.is_empty()).then(|| (frame, picture.atlas.clone()))
+    }
+
     /// In the order of the file, and nothing twice, also not a shape beside the group that it lies in.
     fn tidy(&mut self) {
         self.chosen.sort_unstable();

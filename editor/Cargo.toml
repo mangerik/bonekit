@@ -17,6 +17,8 @@ bonekit-hints = { path = "../crates/hints" }
 bonekit-play = { path = "../crates/play" }
 bytemuck = "1.25.2"
 eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "clipboard", "system_fonts", "wayland", "wgpu", "x11"] }
+# What eframe does in the window, for the words in a film and for the tests, which have no window.
+egui_system_font_provider = "0.38.1"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 kurbo = { version = "0.13.2", default-features = false, features = ["libm"] }
 libm = "0.2.16"
@@ -27,13 +29,14 @@ svgtypes = { version = "0.16.2", default-features = false, features = ["std"] }
 toml = { version = "1.2.3", default-features = false, features = ["parse", "preserve_order", "serde", "std"] }
 
 [dev-dependencies]
-# What eframe does in a real window, for the tests without one.
-egui_system_font_provider = "0.38.1"
 egui_kittest = { version = "0.38.1", features = ["eframe", "wgpu"] }
+# Reads the films back, as `bonekit look` does.
+rust_h264 = "0.6.1"
 
-# Whether the person has asked for less motion, the version of Windows, its search path as it is now, and where an app lies. The window library brings both of these already.
+# The encoder of macOS takes its settings as objects of the system. And whether the person has asked for less motion, the version of Windows, its search path as it is now, and where an app lies. The window library brings both of these already.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAccessibility", "NSWorkspace"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["CFDictionary", "CFNumber", "CFString", "std"] }
 
 # And where and when a button of the mouse was pressed. The window library brings these already.
 [target.'cfg(windows)'.dependencies]

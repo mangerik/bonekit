@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use bonekit_play::{Actor, Character, Look, TICK};
+use bonekit_play::{Actor, Character, Look, Picture, TICK};
 use eframe::egui::{
     self, Align2, Color32, Event, Key, PointerButton, Pos2, Rect, Response, Sense, TextEdit, Ui,
     UiBuilder, Vec2, WidgetInfo, pos2, vec2,
@@ -138,13 +138,17 @@ fn went(response: &Response) -> [bool; 2] {
 
 impl Thing {
     pub fn new(painter: &Painter, c: Character) -> Thing {
-        let c = Arc::new(c);
+        let atlas = painter.atlas(&c);
+        Thing::of(Arc::new(c), atlas)
+    }
+
+    pub fn of(c: Arc<Character>, atlas: Atlas) -> Thing {
         let mut actor = Actor::new(&c, Point::ZERO, 7);
         let look = actor.look();
         let mut thing = Thing {
             behind: false,
             words: None,
-            atlas: painter.atlas(&c),
+            atlas,
             actor,
             looks: [look.clone(), look],
             rest: 0.0,
@@ -183,7 +187,7 @@ impl Thing {
     }
 
     /// The button of the page before it, as components/drawn.css draws it, with its words if they are known.
-    fn button(&self) -> Option<[f64; 4]> {
+    pub fn button(&self) -> Option<[f64; 4]> {
         let [x, y, w, h] = fitted(&self.c);
         self.behind
             .then_some([x - 0.7 * w, y + h - 0.02 * h, 2.4 * w, 1.3 * h])
@@ -323,6 +327,48 @@ impl Thing {
         self.feel();
     }
 
+    /// The same for one tick of a film, whose pointer is at a point of the drawing.
+    pub fn led(&mut self, at: Option<Pos2>, down: bool) {
+        let [x, y, w, h] = self.room().map(|n| n as f32);
+        let room = Rect::from_min_size(pos2(x, y), vec2(w, h));
+        let over = down || at.is_some_and(|at| room.contains(at));
+        if over && !self.over {
+            self.answer("hover");
+        }
+        let was = self.down;
+        if down && !was {
+            (self.held, self.long, self.from) = (0.0, false, at);
+            self.answer("press");
+        }
+        (self.over, self.down) = (over, down);
+        if was && !down && !self.long {
+            self.answer("release");
+            self.click();
+        }
+        self.feel();
+        let units = Place {
+            foot: Pos2::ZERO,
+            scale: Vec2::splat(1.0),
+            origin: [0.0; 2],
+        };
+        self.pass(TICK, at, units, false);
+    }
+
+    /// What there is to see after the last tick.
+    pub fn seen(&self) -> (Look, Vec<Picture>) {
+        (self.looks[1].clone(), self.actor.effects().to_vec())
+    }
+
+    /// Where the thumb of a slider is at this number, in units of the drawing.
+    pub fn thumb(&self, number: f64) -> Pos2 {
+        let [x, y, w, h] = self.room().map(|n| n as f32);
+        let thumb = THUMB * w;
+        pos2(
+            x + thumb / 2.0 + (w - thumb) * number as f32,
+            y + h / 2.0,
+        )
+    }
+
     /// Says to the drawing which states hold now.
     pub fn feel(&mut self) {
         let c = Arc::clone(&self.c);
@@ -410,18 +456,7 @@ impl Thing {
             .clip_rect()
             .intersect(Rect::everything_above(r.top() + 1.0));
         self.draw(painter, &p.with_clip_rect(above), place);
-        p.rect_filled(r, r.height() / 2.0, look::BUTTON_OF_A_PAGE);
-        if let Some(words) = &self.words {
-            // As large as in the page, and smaller where they are long. No letter gets larger than the atlas likes.
-            let of = |size| p.layout_no_wrap(words.clone(), look::font(BOLD, size), Color32::WHITE);
-            let size = (0.35 * r.height()).min(120.0);
-            let room = r.width() - r.height();
-            let wide = of(size).size().x.max(1.0);
-            let text = of(size * (room / wide).min(1.0));
-            let at = r.center() - text.size() / 2.0;
-            p.with_clip_rect(p.clip_rect().intersect(r))
-                .galley(at, text, Color32::WHITE);
-        }
+        pill(p, r, self.words.as_deref());
     }
 
     /// A field at the lower left of `r` for the words on the button. Gives them when they were changed.
@@ -703,6 +738,22 @@ impl Thing {
         let at = r.right_center() - vec2(6.0, 0.0);
         let says = format!("{:.0}%", 100.0 * value);
         look::text(p, at, Align2::RIGHT_CENTER, &says, TEXT, SIZE, MUTED);
+    }
+}
+
+/// The button of a page, with its words if they are known.
+pub fn pill(p: &egui::Painter, r: Rect, words: Option<&str>) {
+    p.rect_filled(r, r.height() / 2.0, look::BUTTON_OF_A_PAGE);
+    if let Some(words) = words {
+        // As large as in the page, and smaller where they are long. No letter gets larger than the atlas likes.
+        let of = |size| p.layout_no_wrap(words.into(), look::font(BOLD, size), Color32::WHITE);
+        let size = (0.35 * r.height()).min(120.0);
+        let room = r.width() - r.height();
+        let wide = of(size).size().x.max(1.0);
+        let text = of(size * (room / wide).min(1.0));
+        let at = r.center() - text.size() / 2.0;
+        p.with_clip_rect(p.clip_rect().intersect(r))
+            .galley(at, text, Color32::WHITE);
     }
 }
 

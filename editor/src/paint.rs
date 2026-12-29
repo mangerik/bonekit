@@ -110,7 +110,7 @@ pub struct Atlas(wgpu::BindGroup);
 /// A picture to paint on, which the window can show.
 pub struct Canvas {
     texture: wgpu::Texture,
-    view: wgpu::TextureView,
+    pub view: wgpu::TextureView,
     /// Eyes are painted here before they go through their mask.
     eyes: Vec<(wgpu::TextureView, wgpu::BindGroup)>,
     /// And here what fades as one picture. There is none before something does.
@@ -171,9 +171,9 @@ impl Asked {
                 && let Ok(data) = here.slice(..).get_mapped_range()
             {
                 let rows = data.chunks(row as usize);
-                let rows = rows.flat_map(|r| &r[..size.width as usize * 4]);
+                let rows: Vec<&[u8]> = rows.map(|r| &r[..size.width as usize * 4]).collect();
                 // Nobody may want it any more.
-                let _ = sender.send(rows.copied().collect());
+                let _ = sender.send(rows.concat());
             }
         });
         Asked {
@@ -605,6 +605,23 @@ impl Painter {
     /// Asks for the picture as RGBA, colours multiplied by alpha.
     pub fn ask(&self, from: &Canvas) -> Asked {
         Asked::of(&self.state, &from.texture)
+    }
+
+    /// The same for a film, which is made beside the window and may wait. Nothing at all if the card has failed.
+    pub fn wait_for(&self, from: &Canvas) -> Vec<u8> {
+        let asked = self.ask(from);
+        loop {
+            let poll = self.state.device.poll(wgpu::PollType::Wait {
+                submission_index: None,
+                timeout: Some(Duration::from_secs(30)),
+            });
+            if let Some(pixels) = asked.answer() {
+                return pixels;
+            }
+            if poll.is_err() {
+                return vec![];
+            }
+        }
     }
 
     /// The same at once. Only for tests, because it waits.

@@ -36,6 +36,8 @@ use crate::joints::Kind;
 use crate::look::{
     self, BOLD, BRIGHT, HIT, MEDIUM, MUTED, PANEL, Pressed as Listed, SIZE, SOFT, TEXT, Weight,
 };
+use crate::movie::card::{self as movie, Films};
+use crate::movie::What;
 use crate::paint::{Atlas, Canvas, Painter};
 use crate::palette::Palette;
 use crate::playback::{Now, Playback};
@@ -395,6 +397,12 @@ pub struct App {
     graphics: String,
     /// Opens an address in the browser or the mail program. The tests look at it themselves.
     pub browse: Box<dyn Fn(&str)>,
+    /// The card for a film, and the film that is being made.
+    films: Films,
+    /// Asks where a film goes. The tests answer it themselves.
+    pub film: movie::Dialog,
+    /// Somebody wants to close the window while a film is made.
+    stops: bool,
     /// Asks for a folder. The tests answer it themselves.
     pub dialog: Box<dyn Fn() -> Option<PathBuf>>,
     /// The same for a drawing or a picture.
@@ -442,6 +450,9 @@ impl App {
             unreported: String::new(),
             graphics: report::graphics(&state.adapter.get_info()),
             browse: Box::new(report::browse),
+            films: Films::new(state),
+            film: movie::dialog(),
+            stops: false,
             dialog: Box::new(|| rfd::FileDialog::new().pick_folder()),
             pick: Box::new(|| {
                 let ends = [&["svg"], &attach::READS[..]].concat();
@@ -1538,7 +1549,7 @@ impl App {
         let names: Vec<&str> = all.iter().map(|m| m.1).collect();
         let wide = look::choices_width(&p, &names, false);
         // In a narrow window what is said at the right needs the room more than the path at the left.
-        let aside = if r.width() < NARROW { 30.0 } else { 0.0 };
+        let aside = if r.width() < NARROW { 54.0 } else { 0.0 };
         let modes = Rect::from_center_size(r.center() - vec2(aside, 0.0), vec2(wide, 28.0));
         let mut x = self.crumb(ui, &p, pos2(r.left() + 42.0, y), modes.left() - 100.0);
         if folder {
@@ -1555,6 +1566,16 @@ impl App {
             }
         }
         let mut right = r.right() - 10.0;
+        if !folder && self.can_film() {
+            // Of a finished file there is nothing to save or build, but it moves.
+            let wide = look::button_width(&p, movie::NAME, true);
+            let place = Rect::from_min_size(pos2(right - wide, y - 14.0), vec2(wide, 28.0));
+            let name = movie::NAME;
+            if look::button(ui, place, Some("film"), name, Weight::Ghost).clicked() {
+                self.open_film(ui.input(|i| i.time));
+            }
+            right -= wide + 12.0;
+        }
         if folder {
             let name = if self.dock {
                 "Hide the right column"
@@ -1618,6 +1639,7 @@ impl App {
         let rows = [
             ("Start screen", "bone", ""),
             ("Open a folder", "folder-open", &keys[0][..]),
+            (movie::NAME, "film", ""),
             ("Settings", "settings", &keys[1][..]),
             (report::NAME, "flag", ""),
         ];
@@ -1628,7 +1650,8 @@ impl App {
         match pressed {
             Listed::Row(0) => self.go_to(0, ui.ctx()),
             Listed::Row(1) => self.choose_folder(ui.ctx()),
-            Listed::Row(2) => self.open_preferences(),
+            Listed::Row(2) => self.open_film(ui.input(|i| i.time)),
+            Listed::Row(3) => self.open_preferences(),
             Listed::Row(_) => self.report_problem(),
             Listed::Beside => {}
         }
@@ -1677,6 +1700,12 @@ impl App {
                 let says = match document.unsaved() {
                     true => "Not saved".to_string(),
                     false => format!("No problems{stands}"),
+                };
+                // Rather the first words whole than all of them cut.
+                let whole = p.layout_no_wrap(says.clone(), look::font(TEXT, SIZE), MUTED);
+                let says = match whole.size().x <= room {
+                    true => says,
+                    false => says.split(',').next().unwrap_or_default().into(),
                 };
                 (safe, says.clone(), says, MUTED)
             }
@@ -1816,6 +1845,16 @@ impl App {
             let save = look::button(ui, r, None, "Save", Weight::Solid);
             saves = save.on_hover_text(look::keys("Ctrl+S")).clicked();
         }
+        let film = self.can_film().then(|| {
+            let about = "Writes an MP4 film that can be posted";
+            if narrow {
+                look::tool(ui, place(28.0), "film", movie::NAME, "", None)
+            } else {
+                let r = place(look::button_width(p, "Film", true));
+                look::button(ui, r, Some("film"), "Film", Weight::Quiet)
+                    .on_hover_text(format!("{}\n{about}", movie::NAME))
+            }
+        });
         let name = "Copy for agent";
         let keys = look::keys("Ctrl+Shift+C");
         let copy = if narrow {
@@ -1838,6 +1877,9 @@ impl App {
         if copy.clicked() {
             self.copy_for_agent(ui.ctx());
         }
+        if film.is_some_and(|f| f.clicked()) {
+            self.open_film(ui.input(|i| i.time));
+        }
         if web.is_some_and(|w| w.clicked()) {
             self.put_in_a_page();
         }
@@ -1856,6 +1898,51 @@ impl App {
             }
         }
         right
+    }
+
+    /// Whether there is something to film: what moves, or a drawing that does not yet.
+    fn can_film(&self) -> bool {
+        let drawing = self.tab.document.as_ref().is_some_and(Document::is_drawing);
+        self.tab.shown.is_some() || drawing
+    }
+
+    /// Opens the card for a film of what is in view, with what is chosen on the stage.
+    fn open_film(&mut self, now: f64) {
+        let Some(document) = &self.tab.document else {
+            return;
+        };
+        let (what, clip) = match &self.tab.shown {
+            Some(shown) if !document.is_drawing() => {
+                let c = Character::read(&shown.finished.bytes).expect("it was read before");
+                let words = thing::peeks(&c).then(|| web::words(&document.path, &document.name, &c));
+                let clip = (self.tab.mode != Mode::Try).then_some(self.tab.play.clip);
+                let atlas = shown.atlas.clone();
+                let (c, words) = (Arc::new(c), words.flatten());
+                (What::Moves { c, atlas, words }, clip)
+            }
+            _ => {
+                let Some((frame, atlas)) = self.tab.draw.still() else {
+                    self.tab.draw.say("there is nothing to film yet", now);
+                    return;
+                };
+                let frame = Arc::new(frame);
+                (What::Still { frame, atlas }, None)
+            }
+        };
+        let tries = self.tab.mode == Mode::Try;
+        let ground = match (tries, self.tab.stage.dark) {
+            (true, true) => look::PAGE,
+            (true, false) => Color32::WHITE,
+            _ => look::SHEET,
+        };
+        self.films.open(movie::Wish {
+            name: document.name.clone(),
+            what,
+            clip,
+            left: self.tab.play.left,
+            moving: self.tab.play.moving,
+            ground,
+        });
     }
 
     /// Writes the folder for a page, opens it in the browser and shows the lines for a page of the person's own.
@@ -2962,6 +3049,7 @@ impl App {
     /// Questions that have to be answered before work is lost.
     fn questions(&mut self, ui: &mut Ui, whole: Rect) {
         self.show_page(ui, whole);
+        self.films.card(ui, whole, &self.painter, &self.film);
         self.show_report(ui, whole);
         self.name_clip(ui, whole);
         self.name_drawing(ui, whole);
@@ -2977,6 +3065,19 @@ impl App {
                 Some(_) => document.settle_clash(false),
                 None => {}
             }
+            return;
+        }
+        if self.stops {
+            let title = "A film is still being saved";
+            let text = "If you close the window now, it stops and there is no film.";
+            let answers = ["Stop it and close", "Go on saving"];
+            let answer = ask(ui, whole, title, text, &answers);
+            // It may have become done while the question stood there.
+            if answer == Some(0) || !self.films.saves() {
+                self.films.leave();
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            self.stops &= answer.is_none() && self.films.saves();
             return;
         }
         self.ask_to_leave(ui, whole);
@@ -3068,6 +3169,8 @@ impl App {
             || self.leaving.is_some()
             || self.report.is_some()
             || self.page.is_some()
+            || self.films.asks()
+            || self.stops
     }
 
     /// The keys that go from tab to tab.
@@ -3167,6 +3270,9 @@ impl App {
                     "The chat of {name} has words that you did not send. Send or delete them first."
                 ));
             }
+        }
+        if self.films.saves() {
+            return Some("A film is being saved. Install when it is done.".into());
         }
         let twice = self.update.is_open_twice();
         twice.then(|| "Another window of Bonekit is open. Close it first.".into())
@@ -3414,6 +3520,7 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self) {
+        self.films.leave();
         let gone = self.gone;
         for tab in [&mut self.tab].into_iter().chain(&mut self.others) {
             match &mut tab.document {
@@ -3450,7 +3557,10 @@ impl eframe::App for App {
         self.take_in(&ctx);
         let closes = ctx.input(|i| i.viewport().close_requested());
         let closes = closes && !self.gone && !self.update.leaves();
-        if closes && self.tabs().any(Tab::would_lose) {
+        if closes && self.films.saves() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.stops = true;
+        } else if closes && self.tabs().any(Tab::would_lose) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.leaving = Some(Leaving::Window);
         }
@@ -3480,6 +3590,9 @@ impl eframe::App for App {
         let strip = window.with_max_y(window.top() + tabs::high(self.size));
         self.strip(ui, strip);
         self.look_for_update(ui, strip);
+        if let Some(movie::Asked::Browse(path)) = self.films.note(ui, window) {
+            (self.browse)(&path);
+        }
         if self.crash.is_some() {
             let line = Rect::from_min_max(strip.left_bottom(), whole.right_top());
             match report::after_a_crash(ui, line) {

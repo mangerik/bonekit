@@ -172,6 +172,23 @@ pub fn ripples(all: &[Ripple]) -> Shape {
     mesh.into()
 }
 
+/// The arrow of an ordinary mouse, `high` px, for a film.
+pub fn arrow(p: &Painter, tip: Pos2, high: f32, seen: f32) {
+    let size = high / ARROW[3].y;
+    let corners = ARROW.map(|v| tip + v * size);
+    let shape = round(&corners, 1.6 * size);
+    let below: Vec<Pos2> = shape.iter().map(|q| *q + vec2(0.0, 1.2 * size)).collect();
+    let middle = tip + WITHIN * size;
+    let mut mesh = Mesh::default();
+    let shade = Color32::from_black_alpha(80).gamma_multiply(seen);
+    fill(&mut mesh, &below, middle, 1.2 * size, 4.0 * size, shade);
+    let edge = Color32::WHITE.gamma_multiply(seen);
+    fill(&mut mesh, &shape, middle, 1.0 * size, 1.0, edge);
+    let dark = Color32::from_rgb(0x17, 0x18, 0x1b).gamma_multiply(seen);
+    fill(&mut mesh, &shape, middle, 0.0, 1.0, dark);
+    p.add(Shape::from(mesh));
+}
+
 /// A ring with soft edges, `half` of its width on each side of `radius`.
 fn circle(mesh: &mut Mesh, at: Pos2, radius: f32, half: f32, color: Color32) {
     const ROUND: u32 = 40;

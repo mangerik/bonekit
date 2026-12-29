@@ -28,6 +28,7 @@ mod icons;
 mod joints;
 mod look;
 mod motion;
+mod movie;
 pub mod paint;
 mod palette;
 mod playback;
