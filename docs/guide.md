@@ -983,7 +983,7 @@ In a wide window the groups of a page stand beside each other, in a narrow one b
 
 The editor looks for a newer version of itself. When there is one, a small button *Update* stands at the right end of the row of tabs. One click downloads it, and you go on drawing meanwhile: the dog on the card below the button grows as the download does. If the internet is gone he waits, and *Try again* goes on where it stopped. When all of it is here, choose *Install now* or *Later*. After *Later* the button stays, nobody asks again, and nothing is installed by itself.
 
-*Install now* keeps your work first, also what you have not saved, as after a crash. The editor closes, is replaced and opens again with the same characters. While an agent is at work, or while a second window of the editor is open, it says so and does nothing. If something goes wrong, the old version stays and says why at the next start.
+*Install now* keeps your work first, also what you have not saved, as after a crash. The editor closes, is replaced and opens again with the same characters. While an agent is at work, or while a second window of the editor is open, it says so and does nothing. If something goes wrong, the old version stays, says why at the next start, and leads you to the page where you can fetch the new one by hand.
 
 | Installed from | What *Install now* does |
 |---|---|

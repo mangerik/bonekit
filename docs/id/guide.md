@@ -993,7 +993,7 @@ Di jendela yang lebar, kelompok-kelompok di sebuah halaman berdampingan; di jend
 
 Editor mencari versi baru dirinya sendiri. Bila ada, tombol kecil *Update* muncul di ujung kanan deretan tab. Satu klik mengunduhnya, dan Anda bisa terus menggambar: anjing di kartu di bawah tombol itu memanjang mengikuti unduhannya. Bila internet terputus ia menunggu, dan *Try again* melanjutkan dari tempat berhentinya. Setelah semuanya terunduh, pilih *Install now* atau *Later*. Sesudah *Later* tombolnya tetap ada, tidak ada yang bertanya lagi, dan tidak ada yang terpasang dengan sendirinya.
 
-*Install now* mengamankan pekerjaan Anda dulu, juga yang belum disimpan, seperti sesudah editor tertutup karena kesalahan. Editor menutup, diganti, dan terbuka lagi dengan karakter yang sama. Selama agent sedang bekerja, atau jendela kedua editor terbuka, editor memberitahukannya dan tidak melakukan apa pun. Bila ada yang gagal, versi lama tetap ada dan menyebutkan sebabnya saat dibuka lagi.
+*Install now* mengamankan pekerjaan Anda dulu, juga yang belum disimpan, seperti sesudah editor tertutup karena kesalahan. Editor menutup, diganti, dan terbuka lagi dengan karakter yang sama. Selama agent sedang bekerja, atau jendela kedua editor terbuka, editor memberitahukannya dan tidak melakukan apa pun. Bila ada yang gagal, versi lama tetap ada, menyebutkan sebabnya saat dibuka lagi, dan mengantar Anda ke halaman tempat versi barunya bisa diambil sendiri.
 
 | Dipasang dari | Yang dilakukan *Install now* |
 |---|---|

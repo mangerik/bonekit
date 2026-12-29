@@ -662,7 +662,7 @@ impl Update {
             }
             let mut asked = None;
             if let Some(address) = &says.link
-                && link_at(ui, r.min + vec2(RIM, link), "What is new")
+                && link_at(ui, r.min + vec2(RIM, link), says.leads)
             {
                 asked = Some(Asked::Browse(address.clone()));
             }
@@ -710,7 +710,11 @@ impl Update {
     }
 
     fn says(&self) -> Says {
-        let mut says = Says::default();
+        let mut says = Says {
+            leads: "What is new",
+            ..Says::default()
+        };
+        const BY_HAND: &str = "Fetch it by hand from its page";
         let link = |version: &str| Some(page_of(version));
         if let Some(told) = &self.told {
             says.link = link(&told.version);
@@ -718,6 +722,7 @@ impl Update {
                 None => says.title = format!("Bonekit is now {}", short(&told.version)),
                 Some(why) => {
                     says.title = "The update did not work".into();
+                    says.leads = BY_HAND;
                     says.words = Some((why.clone(), SOFT));
                 }
             }
@@ -767,6 +772,7 @@ impl Update {
             }
             State::Failed(why) => {
                 (says.title, says.dog) = ("The update did not work".into(), true);
+                (says.link, says.leads) = (link(&news.version), BY_HAND);
                 says.words = Some((why.clone(), SOFT));
                 says.buttons = vec![("Try again", Weight::Solid), later];
             }
@@ -829,7 +835,9 @@ struct Says {
     /// How much is here.
     line: bool,
     words: Option<(String, Color32)>,
+    /// The page of the version, and what the link to it is called.
     link: Option<String>,
+    leads: &'static str,
     buttons: Vec<(&'static str, Weight)>,
 }
 

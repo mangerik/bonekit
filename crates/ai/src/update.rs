@@ -753,14 +753,21 @@ mod mac {
                 // A disk that cannot exchange two folders, such as an old one.
                 let old = self.app.with_file_name(".Bonekit Editor.old.app");
                 let _ = remove_dir_all(&old);
-                let why = |e: std::io::Error| {
-                    format!("The app could not be replaced ({e}). The old version is still there.")
-                };
-                rename(&self.app, &old).map_err(why)?;
-                if let Err(e) = rename(&self.new, &self.app) {
-                    let _ = rename(&old, &self.app);
+                let done = rename(&self.app, &old).and_then(|()| {
+                    rename(&self.new, &self.app).inspect_err(|_| {
+                        let _ = rename(&old, &self.app);
+                    })
+                });
+                if let Err(e) = done {
                     let _ = remove_dir_all(&self.new);
-                    return Err(why(e));
+                    let why = match e.kind() {
+                        // It guards the apps that are installed.
+                        ErrorKind::PermissionDenied => {
+                            "macOS did not allow Bonekit to replace the app.".into()
+                        }
+                        _ => format!("The app could not be replaced ({e})."),
+                    };
+                    return Err(format!("{why} The old version is still there."));
                 }
                 let _ = remove_dir_all(&old);
             }
@@ -776,6 +783,34 @@ mod mac {
         // Signed by Apple, and by nobody we are.
         let app = Path::new("/System/Applications/Calculator.app");
         assert!(!is_signed(app, "JULML24AVT") && !is_signed(app, "-"));
+    }
+
+    #[test]
+    fn where_macos_refuses_the_old_app_stays_and_nothing_else() {
+        let _alone = crate::fence::PORTS.lock();
+        let top = std::env::temp_dir().join(format!("bonekit-refused-{}", std::process::id()));
+        let app = top.join("Bonekit Editor.app");
+        let new = top.join(".Bonekit Editor.new.app");
+        for (folder, version) in [(&app, "old"), (&new, "new")] {
+            create_dir_all(folder).unwrap();
+            write(folder.join("version"), version).unwrap();
+        }
+        // The same answer as from the guard of macOS: the app may not be changed, but the folder around it may.
+        let flag = |flag: &str| run("/usr/bin/chflags", &[flag.as_ref(), app.as_os_str()]);
+        assert!(flag("uchg"));
+        let ready = Ready {
+            new,
+            app: app.clone(),
+        };
+        let why = ready.replace();
+        assert!(flag("nouchg"));
+        let left = std::fs::read_dir(&top).unwrap().count();
+        let version = std::fs::read_to_string(app.join("version")).unwrap();
+        remove_dir_all(&top).unwrap();
+        let said =
+            "macOS did not allow Bonekit to replace the app. The old version is still there.";
+        assert_eq!(why.unwrap_err(), said);
+        assert_eq!((left, version.as_str()), (1, "old"));
     }
 }
 

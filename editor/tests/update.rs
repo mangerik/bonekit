@@ -17,6 +17,8 @@ const SIZE: Vec2 = vec2(1440.0, 900.0);
 const NEW: &str = "9.0.0-alpha.16";
 const BYTES: u64 = 18_000_000;
 
+const BY_HAND: &str = "Fetch it by hand from its page";
+
 /// All of them use the same settings, and so one place for the update.
 static ONE: Mutex<()> = Mutex::new(());
 
@@ -296,6 +298,7 @@ fn what_stands_in_the_way_is_said() {
     wait(&mut window, "The update did not work. Nothing was changed");
     window.run(60);
     window.picture("update-failed");
+    assert!(there(&window, BY_HAND));
     assert!(!closes(&window));
 }
 
@@ -373,8 +376,8 @@ fn after_the_update_it_is_said_once() {
     for (told, says) in [
         (format!("done\n{own}\n"), format!("Bonekit is now {short}")),
         (
-            format!("failed\n{NEW}\nThe app could not be replaced.\n"),
-            "The update did not work. The app could not be replaced.".into(),
+            format!("failed\n{NEW}\nmacOS did not allow Bonekit to replace the app. The old version is still there.\n"),
+            "The update did not work. macOS did not allow Bonekit to replace the app. The old version is still there.".into(),
         ),
     ] {
         std::fs::create_dir_all(&folder).unwrap();
@@ -389,6 +392,15 @@ fn after_the_update_it_is_said_once() {
         };
         window.picture(&format!("update-told-{name}"));
         assert!(!folder.exists());
+        // From there it can be fetched by hand.
+        if name == "not-done" {
+            let opened = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
+            let page = opened.clone();
+            window.harness.state_mut().browse = Box::new(move |a| *page.borrow_mut() = a.into());
+            window.press(BY_HAND);
+            let page = format!("https://github.com/mangerik/bonekit/releases/tag/v{NEW}");
+            assert_eq!(*opened.borrow(), page);
+        }
         click(&mut window, pos2(700.0, 500.0));
         window.run(3);
         assert!(!there(&window, &says));
