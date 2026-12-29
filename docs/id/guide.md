@@ -1121,7 +1121,7 @@ Kartunya terbuka dengan gerakan yang sedang tampil, dan *Save the film* bisa lan
 | Movement | Gerakan lain, atau beberapa: tanda tambah menaruh satu gerakan sesudah yang lain, dan semuanya mengalir menyambung |
 | Shape | 9:16 dengan 1080 x 1920 titik, 1:1 dengan 1080 x 1080, 16:9 dengan 1920 x 1080. Tokohnya ditempatkan supaya tidak ada yang terpotong di saat mana pun |
 | Background | Terang, putih, gelap, atau warna pilihan Anda. Film jenis ini tidak bisa punya bagian tembus pandang |
-| Length | Berapa kali gerakannya berputar. Akhirnya bertemu awalnya, jadi film bisa diulang terus tanpa lompatan |
+| Length | Berapa kali gerakannya berputar. Akhirnya bertemu awalnya, jadi film bisa diulang terus tanpa lompatan. Hanya gerakan yang memang berakhir, misalnya kalah atau menangkis, yang diam di pose terakhirnya |
 | Pictures a second | 60 atau 30 |
 | Pointer | Untuk benda yang menanggapi penunjuk. Bisa dihilangkan |
 

@@ -1111,7 +1111,7 @@ The card opens with the movement that is in view, and *Save the film* can be pre
 | Movement | Another one, or several: the plus adds one after the others, and they flow into each other |
 | Shape | 9:16 with 1080 x 1920 points, 1:1 with 1080 x 1080, 16:9 with 1920 x 1080. The figure is placed so that nothing of it is cut off in any moment |
 | Background | Light, white, dark, or a colour of your own. A film of this kind has no transparent parts |
-| Length | How many times it goes round. It ends where it began, so it can be played again and again without a jump |
+| Length | How many times it goes round. It ends where it began, so it can be played again and again without a jump. Only a movement that ends for good, such as a defeat or a block, stays in its last pose |
 | Pictures a second | 60 or 30 |
 | Pointer | For things that answer to one. It can be left out |
 

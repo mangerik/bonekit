@@ -160,6 +160,8 @@ impl Encoder {
     }
 
     pub fn put(&mut self, nv12: &[u8]) -> Result<Vec<Coded>, String> {
+        // shortcut: a stop is heard between two pictures, so not while ffmpeg itself hangs. Kill it from the thread of
+        // the window if that is ever seen.
         let input = self.input.as_mut().expect("it is there until the end");
         match input.write_all(nv12) {
             Ok(()) => Ok(self.pictures.try_iter().collect()),

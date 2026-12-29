@@ -152,7 +152,8 @@ impl Card {
         Plan {
             parts: self.parts.clone(),
             rounds,
-            left: self.wish.left,
+            // As in Try, where nothing is turned round.
+            left: self.wish.left && !self.parts.contains(&Part::Touched),
             moving: self.wish.moving,
         }
     }
@@ -222,9 +223,11 @@ impl Card {
         let shown = ScrollArea::vertical()
             .auto_shrink(false)
             .show(&mut inside, |ui| {
-                for (part, name) in &list {
+                for (i, (part, name)) in list.iter().enumerate() {
                     let size = vec2(ui.available_width(), ROW);
                     let (row, _) = ui.allocate_exact_size(size, Sense::hover());
+                    // "wave" and "Wave" are two movements with one name here.
+                    let ui = &mut ui.new_child(UiBuilder::new().max_rect(row).id_salt(i));
                     let turn = self.parts.iter().position(|p| p == part);
                     let several = self.parts.len() > 1;
                     let add = Rect::from_center_size(

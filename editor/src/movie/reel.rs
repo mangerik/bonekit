@@ -176,11 +176,13 @@ impl Stream {
                 }
                 let pose = player.tick(&self.c);
                 let playing = player.playing(&self.c);
+                let mut look = still(&self.c);
+                look.pose = pose;
+                if player.take.left {
+                    look.stretch.x = -look.stretch.x;
+                }
                 Moment {
-                    look: Look {
-                        pose,
-                        ..still(&self.c)
-                    },
+                    look,
                     effects: playing.map_or(vec![], |(clip, t)| self.c.effects(clip, t)),
                     hand: None,
                 }
@@ -390,7 +392,8 @@ pub fn reach(c: &Arc<Character>, atlas: &Atlas, plan: &Plan, button: Option<Rect
         rounds: 1,
         ..plan.clone()
     };
-    let mut reel = Reel::new(c, atlas, &once, 30);
+    // Every picture of a film with 30 a second is one of these too.
+    let mut reel = Reel::new(c, atlas, &once, 60);
     let mut all = button.unwrap_or(Rect::NOTHING);
     while let Some(moment) = reel.next() {
         all = all.union(around(&frame(c, &moment), button));

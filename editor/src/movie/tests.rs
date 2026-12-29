@@ -230,6 +230,22 @@ fn standing(folder: &Folder, lines: &str) -> Arc<Character> {
 }
 
 #[test]
+fn who_faces_left_on_the_stage_does_so_in_the_film() {
+    let state = state();
+    let painter = Painter::new(&state);
+    let c = character("characters/kirana");
+    let mut order = order(&painter, &c, &[clip(&c, "attack")], [540, 540]);
+    let right = order.measured.reach;
+    order.plan.left = true;
+    order.measured = measure(&order.what, &order.plan);
+    let left = order.measured.reach;
+    // The staff reaches farther than her hair does, and lies on the other side then.
+    assert!(right.max.x > 1.2 * -right.min.x, "{right:?}");
+    assert!(-left.min.x > 1.2 * left.max.x, "{left:?}");
+    saved(&order, &painter, &state, "left");
+}
+
+#[test]
 fn what_fades_on_the_stage_fades_in_the_film() {
     let state = state();
     let painter = Painter::new(&state);

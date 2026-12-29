@@ -82,7 +82,9 @@ impl Script {
             || follows
             || c.state("hover").or(c.state("press")).is_some()
             || turns(c).is_some()
-            || answers(c, "click");
+            || ["click", "double_click", "hold"]
+                .iter()
+                .any(|e| answers(c, e));
         let idle = c.clip("idle").map_or(0.0, |i| c.clips[i].length);
         // One that a hand can do little with shows first what it does by itself.
         script.long = if hand {
