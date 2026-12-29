@@ -6,7 +6,7 @@ members = ["crates/core", "crates/cli", "crates/file", "crates/hints", "crates/p
 exclude = ["crates/ai", "editor"]
 
 [workspace.package]
-version = "0.1.0-alpha.16"
+version = "0.1.0-alpha.17"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
