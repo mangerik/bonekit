@@ -1182,6 +1182,11 @@ const SHADOW: Shadow = Shadow {
 
 /// Something that floats over the stage or asks a question.
 pub fn float(p: &Painter, r: Rect) {
+    float_round(p, r, 10.0);
+}
+
+/// The same with other corners.
+pub fn float_round(p: &Painter, r: Rect, round: f32) {
     // Many faint ones on each other. The soft shadow of egui shows lines at the corners of what is small, which is seen
     // on a light ground.
     let below = r.translate(vec2(0.0, 6.0));
@@ -1189,12 +1194,12 @@ pub fn float(p: &Painter, r: Rect) {
         let wider = 1.8 * n as f32 - 4.0;
         p.rect_filled(
             below.expand(wider),
-            10.0 + wider,
+            round + wider,
             Color32::from_black_alpha(6),
         );
     }
-    p.rect_filled(r, 10.0, RAISED);
-    p.rect_stroke(r, 10.0, Stroke::new(1.0, EDGE), StrokeKind::Outside);
+    p.rect_filled(r, round, RAISED);
+    p.rect_stroke(r, round, Stroke::new(1.0, EDGE), StrokeKind::Outside);
 }
 
 pub fn text(

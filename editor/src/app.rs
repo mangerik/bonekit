@@ -39,6 +39,7 @@ use crate::look::{
 };
 use crate::movie::What;
 use crate::movie::card::{self as movie, Films};
+use crate::news::{self, News};
 use crate::paint::{Atlas, Canvas, Painter};
 use crate::palette::Palette;
 use crate::playback::{Now, Playback};
@@ -429,6 +430,9 @@ pub struct App {
     slow: Cell<u32>,
     /// Whether it says why, below the tabs. None until it was slow for the first time.
     says_slow: Option<bool>,
+    /// The card with what is new, and what it will tell as soon as nothing else asks for an answer.
+    news: Option<News>,
+    untold: Option<News>,
     /// The card for a report, and what was written on it before it was closed.
     report: Option<Report>,
     /// The card for what was put into a page, and those who show such pages to the browser.
@@ -485,6 +489,8 @@ impl App {
             begun: Instant::now(),
             slow: Cell::new(0),
             says_slow: None,
+            news: None,
+            untold: None,
             report: None,
             page: None,
             servers: vec![],
@@ -506,6 +512,11 @@ impl App {
         let size = settings::size();
         if size != 1.0 {
             cc.egui_ctx.set_zoom_factor(size);
+        }
+        // Before anything is opened or written down: somebody with nothing in the settings is here for the first time.
+        match settings::told_version() {
+            None if !settings::welcomed() => settings::set_told_version(news::OWN),
+            told => app.untold = News::since(told.as_deref(), news::OWN),
         }
         app.follow_motion();
         app.tab.stage.shows.moves = settings::moves();
@@ -2876,6 +2887,36 @@ impl App {
         ));
     }
 
+    /// Tells what is new, once and only when nothing else is over the window.
+    fn show_news(&mut self, ui: &mut Ui, window: Rect) {
+        let page = self.welcome.is_some() || self.preferences.is_some() || self.update.leaves();
+        if self.untold.is_some() && !page && !self.asks() {
+            self.news = self.untold.take();
+            settings::set_told_version(news::OWN);
+            // The key that has just closed something else is not meant for this one.
+            ui.ctx().request_repaint();
+            return;
+        }
+        let Some(news) = &mut self.news else {
+            return;
+        };
+        match news.ui(ui, window, &self.painter, self.tab.show.calm) {
+            Some(news::Asked::Open(address)) => (self.browse)(&address),
+            Some(news::Asked::Close) => self.news = None,
+            Some(news::Asked::Try) => {
+                self.news = None;
+                self.close_pages();
+                self.start_drawing(ui.ctx());
+            }
+            None => {}
+        }
+    }
+
+    /// Tells as if this were version `own`, for tests.
+    pub fn tell_news(&mut self, seen: Option<&str>, own: &str) {
+        self.untold = News::since(seen, own);
+    }
+
     fn show_report(&mut self, ui: &mut Ui, window: Rect) {
         let Some(report) = &mut self.report else {
             return;
@@ -3001,6 +3042,7 @@ impl App {
         match wish {
             Wish::Back => self.close_pages(),
             Wish::Report => self.report_problem(),
+            Wish::News => self.news = Some(News::every()),
             Wish::Welcome => {
                 self.close_pages();
                 self.welcome(ctx);
@@ -3224,6 +3266,7 @@ impl App {
         self.show_page(ui, whole);
         let calm = self.tab.show.calm;
         self.films.card(ui, whole, &self.painter, &self.film, calm);
+        self.show_news(ui, whole);
         self.show_report(ui, whole);
         self.name_clip(ui, whole);
         self.name_drawing(ui, whole);
@@ -3342,6 +3385,7 @@ impl App {
             || new
             || self.leaving.is_some()
             || self.report.is_some()
+            || self.news.is_some()
             || self.page.is_some()
             || self.films.asks()
             || self.stops

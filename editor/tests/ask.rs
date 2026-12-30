@@ -733,6 +733,7 @@ fn with_less_motion_a_change_is_there_at_once() {
         let _alone = settings_alone();
         std::fs::create_dir_all(settings()).unwrap();
         std::fs::write(settings().join("welcome.txt"), "shown").unwrap();
+        std::fs::write(settings().join("version.txt"), env!("CARGO_PKG_VERSION")).unwrap();
         std::fs::write(settings().join("motion.txt"), "less").unwrap();
         let window = Window::started(Some(folder.clone()), SIZE, 1.0);
         std::fs::remove_file(settings().join("motion.txt")).unwrap();

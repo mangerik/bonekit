@@ -21,7 +21,6 @@ use crate::thing::Thing;
 
 /// The tests build `bonekit-ai` with the address of their own server, and this one too. Then it can press its own buttons.
 const TRIED: bool = option_env!("BONEKIT_UPDATE_FROM").is_some();
-const OWN: &str = env!("CARGO_PKG_VERSION");
 /// The start comes first.
 const AFTER_THE_START: Duration = Duration::from_secs(4);
 const DAY: u64 = 24 * 60 * 60;
@@ -29,8 +28,6 @@ const DAY: u64 = 24 * 60 * 60;
 const LEAVES: f64 = 0.46;
 /// How long he is seen asleep before the card closes.
 const ASLEEP: f64 = 1.9;
-/// How long the word stands that this is the new version.
-const NEWLY: f64 = 12.0;
 /// When nobody has moved the pointer for so long, he and the arrow stand still, and nothing has to be painted.
 const ALONE: f64 = 20.0;
 const WIDE: f32 = 320.0;
@@ -66,11 +63,10 @@ enum State {
     Leaves,
 }
 
-/// What an update that was installed, or was to be, has left for this start.
+/// What an update that did not work has left for this start. After one that did, news.rs tells what it has brought.
 struct Told {
     version: String,
-    /// Why it did not work.
-    trouble: Option<String>,
+    trouble: String,
 }
 
 /// What the app has to do.
@@ -145,12 +141,8 @@ fn told() -> Option<Told> {
     let _ = std::fs::remove_dir_all(&folder);
     let mut lines = text.lines();
     let (how, version) = (lines.next()?, lines.next()?.to_string());
-    let trouble = match how {
-        "done" if version == OWN => None,
-        "failed" => Some(lines.collect::<Vec<_>>().join(" ")),
-        _ => return None,
-    };
-    Some(Told { version, trouble })
+    let trouble = lines.collect::<Vec<_>>().join(" ");
+    (how == "failed").then_some(Told { version, trouble })
 }
 
 impl Update {
@@ -697,14 +689,11 @@ impl Update {
         });
         let stays = matches!(self.state, State::Prepares | State::Leaves);
         let escape = !stays && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
-        let old = self.told.as_ref().is_some_and(|t| t.trouble.is_none()) && self.lasts() >= NEWLY;
-        if !stays && (beside || escape || old) {
+        if !stays && (beside || escape) {
             if self.told.take().is_none() {
                 self.open = false;
             }
             ctx.request_repaint();
-        } else if self.told.is_some() {
-            ctx.request_repaint_after(Duration::from_secs_f64((NEWLY - self.lasts()).max(0.0)));
         }
         asked
     }
@@ -718,14 +707,9 @@ impl Update {
         let link = |version: &str| Some(page_of(version));
         if let Some(told) = &self.told {
             says.link = link(&told.version);
-            match &told.trouble {
-                None => says.title = format!("Bonekit is now {}", short(&told.version)),
-                Some(why) => {
-                    says.title = "The update did not work".into();
-                    says.leads = BY_HAND;
-                    says.words = Some((why.clone(), SOFT));
-                }
-            }
+            says.title = "The update did not work".into();
+            says.leads = BY_HAND;
+            says.words = Some((told.trouble.clone(), SOFT));
             return says;
         }
         let Some(news) = &self.news else {
@@ -841,12 +825,12 @@ struct Says {
     buttons: Vec<(&'static str, Weight)>,
 }
 
-fn step(ui: &Ui) -> f64 {
+pub fn step(ui: &Ui) -> f64 {
     f64::from(ui.input(|i| i.stable_dt).min(0.1))
 }
 
 /// The next picture, and not as many of them where the processor paints.
-fn again(ctx: &egui::Context, painter: &Painter) {
+pub fn again(ctx: &egui::Context, painter: &Painter) {
     match painter.slow {
         true => ctx.request_repaint_after(Duration::from_millis(66)),
         false => ctx.request_repaint(),
@@ -866,13 +850,15 @@ fn link_at(ui: &Ui, at: egui::Pos2, name: &str) -> bool {
     response.clicked()
 }
 
-/// The dog and the arrow, from their files in this program.
+/// A drawing whose files are in this program.
+pub fn read(name: &str, data: &str, drawing: &str) -> Character {
+    let made = bonekit_core::compile_text(name, data, drawing);
+    let bytes = made.expect("the tests compile it").bytes;
+    Character::read(&bytes).expect("what the compiler writes can be read")
+}
+
+/// The dog and the arrow.
 fn drawings() -> [Character; 2] {
-    let read = |name: &str, data: &str, drawing: &str| {
-        let made = bonekit_core::compile_text(name, data, drawing);
-        let bytes = made.expect("the tests compile both").bytes;
-        Character::read(&bytes).expect("what the compiler writes can be read")
-    };
     macro_rules! drawing {
         ($id:literal) => {
             read(

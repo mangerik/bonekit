@@ -369,46 +369,54 @@ fn no_news_is_not_seen_and_the_switch_holds() {
 #[test]
 fn after_the_update_it_is_said_once() {
     let own = env!("CARGO_PKG_VERSION");
-    let short = own.split_once('-').map_or(own, |v| v.1);
     let place = Place::new("once");
     place.says("look", &[json!({ "event": "no_news" })], true);
     let folder = settings().join("update");
-    for (told, says) in [
-        (format!("done\n{own}\n"), format!("Bonekit is now {short}")),
-        (
-            format!("failed\n{NEW}\nmacOS did not allow Bonekit to replace the app. The old version is still there.\n"),
-            "The update did not work. macOS did not allow Bonekit to replace the app. The old version is still there.".into(),
-        ),
-    ] {
-        std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join("told.txt"), &told).unwrap();
-        let mut window = place.window(None);
-        wait(&mut window, &says);
+    // After one that worked, the card with what is new says it: see tests/news.rs.
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("told.txt"), format!("done\n{own}\n")).unwrap();
+    std::fs::write(settings().join("welcome.txt"), "shown").unwrap();
+    std::fs::write(settings().join("version.txt"), "0.1.0-alpha.16").unwrap();
+    for shown in [true, false] {
+        let mut window = Window::started(None, SIZE, 1.0);
+        place.look(&mut window);
         window.run(20);
-        let name = if told.starts_with("done") {
-            "done"
-        } else {
-            "not-done"
-        };
-        window.picture(&format!("update-told-{name}"));
+        assert_eq!(there(&window, "Got it"), shown);
+        assert_eq!(
+            there(&window, &format!("Now {own}. You had 0.1.0-alpha.16.")),
+            shown
+        );
         assert!(!folder.exists());
-        // From there it can be fetched by hand.
-        if name == "not-done" {
-            let opened = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
-            let page = opened.clone();
-            window.harness.state_mut().browse = Box::new(move |a| *page.borrow_mut() = a.into());
-            window.press(BY_HAND);
-            let page = format!("https://github.com/mangerik/bonekit/releases/tag/v{NEW}");
-            assert_eq!(*opened.borrow(), page);
+        if shown {
+            window.picture("update-told-done");
+            window.press("Got it");
         }
-        click(&mut window, pos2(700.0, 500.0));
-        window.run(3);
-        assert!(!there(&window, &says));
-        drop(window);
-        let mut window = place.window(None);
-        window.run(10);
-        assert!(!there(&window, &says));
     }
+    let told = format!(
+        "failed\n{NEW}\nmacOS did not allow Bonekit to replace the app. The old version is still there.\n"
+    );
+    let says = "The update did not work. macOS did not allow Bonekit to replace the app. The old version is still there.";
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("told.txt"), &told).unwrap();
+    let mut window = place.window(None);
+    wait(&mut window, says);
+    window.run(20);
+    window.picture("update-told-not-done");
+    assert!(!folder.exists());
+    // From there it can be fetched by hand.
+    let opened = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
+    let page = opened.clone();
+    window.harness.state_mut().browse = Box::new(move |a| *page.borrow_mut() = a.into());
+    window.press(BY_HAND);
+    let page = format!("https://github.com/mangerik/bonekit/releases/tag/v{NEW}");
+    assert_eq!(*opened.borrow(), page);
+    click(&mut window, pos2(700.0, 500.0));
+    window.run(3);
+    assert!(!there(&window, says));
+    drop(window);
+    let mut window = place.window(None);
+    window.run(10);
+    assert!(!there(&window, says));
 }
 
 #[test]

@@ -1,0 +1,40 @@
+# What the window "What's new" says after an update, newest version first. Each line stands alone and is short, and has
+# a quiet one below it: where it is, or for whom. `do` is only for what somebody has to do after the update. A release
+# needs an entry for its version, or the tests fail.
+
+# Beside the lines stands the drawing in news/, which moves. It is about the newest version.
+[picture]
+title = "Your agent draws in view"
+about = "First the line, then the colour. A press on the canvas shows all of it at once."
+
+[[version]]
+name = "0.1.0-alpha.19"
+new = [
+  ["See where your agent draws.", "In Draw, its pointer goes to a shape and draws the line first."],
+  ["Round a corner, fade a group, line up shapes.", "All of it is in the Design column of Draw."],
+  ["Read what is new.", "Once after an update, and again under Settings > About."],
+]
+mended = [
+  ["Something new starts with an empty stage.", "The sample figure no longer stands in for it."],
+  ["A group with opacity fades as one thing.", "What its shapes cover stays covered, also in a build."],
+]
+
+[[version]]
+name = "0.1.0-alpha.18"
+new = [["Films can begin and end softly.", "Choose Fade or Blur at In and out, in the card behind Film."]]
+
+[[version]]
+name = "0.1.0-alpha.17"
+do = [["Update the Godot addon and the web player too.", "Only if you use fades in a game or on a page.\nYour files stay as they are."]]
+new = [
+  ["A part fades slowly.", "Opacity stands in Pose, beside turn and size."],
+  ["Save a movement as a film.", "Film, at the top right."],
+]
+
+[[version]]
+name = "0.1.0-alpha.16"
+new = [["The editor updates itself.", "Update, at the top right, when there is a newer version."]]
+mended = [
+  ["A click on a joint keeps it in hand.", "The arrow keys move it at once."],
+  ["A drawing that follows a progress bar answers a click once.", "On web pages, in Firefox."],
+]

@@ -22,10 +22,10 @@ use crate::look::{
     self, BOLD, BRIGHT, GOOD, HIT, LINE, MEDIUM, MUTED, PAD, PANEL, Pressed, SIZE, SMALL, SOFT,
     TEXT, TITLE, WELL, Weight,
 };
-use crate::report;
 use crate::settings::{self, Motion};
 use crate::stage;
 use crate::start::{SIDE, short};
+use crate::{news, report};
 
 /// How wide everything on a page is, at most. In a window with more room it stands in the middle.
 const WIDE: f32 = 1600.0;
@@ -87,6 +87,8 @@ pub struct Now<'a> {
 pub enum Wish {
     Back,
     Report,
+    /// Shows what is new, in this version and in those before it.
+    News,
     /// The welcome of the first start, once more.
     Welcome,
     Connect(String),
@@ -667,6 +669,10 @@ fn about(c: &mut Column, now: &Now) -> Option<Wish> {
     c.line("Letters and icons", "Inter (OFL), Lucide (ISC)");
     c.line("Marks of agents", "Lobe Icons (MIT)");
     c.line("Example characters", "By mangerik (CC BY 4.0)");
+    let name = "Read it";
+    let says = "What this version brought, and the ones before it";
+    let r = c.row(news::NAME, says, MUTED, c.wide_of(name));
+    let read = c.button(r, name, "Read what is new", Weight::Ghost);
     let name = "See it again";
     let about = "The five steps of the first start, with the characters";
     let r = c.row("Welcome", about, MUTED, c.wide_of(name));
@@ -727,6 +733,7 @@ fn about(c: &mut Column, now: &Now) -> Option<Wish> {
     c.note("With your own agent, Bonekit itself sends nothing of your work: the agent reaches its maker. Bonekit AI goes through Bonekit's server.");
     wish.or(again.then_some(Wish::Welcome))
         .or(wrong.then_some(Wish::Report))
+        .or(read.then_some(Wish::News))
 }
 
 /// Groups of rows, one below the other, in one column or in several beside each other.

@@ -228,6 +228,7 @@ fn with_motion(word: &str, folder: &Path) -> Window {
     let _alone = settings_alone();
     std::fs::create_dir_all(settings()).unwrap();
     std::fs::write(settings().join("welcome.txt"), "shown").unwrap();
+    std::fs::write(settings().join("version.txt"), env!("CARGO_PKG_VERSION")).unwrap();
     std::fs::write(settings().join("motion.txt"), word).unwrap();
     let window = Window::started(Some(folder.into()), vec2(1440.0, 900.0), 1.0);
     std::fs::remove_file(settings().join("motion.txt")).unwrap();

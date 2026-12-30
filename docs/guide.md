@@ -981,7 +981,7 @@ Press *Settings* at the lower left of the first screen, or Cmd+, on a Mac and Ct
 | Editor | The size of everything in the window, how much moves by itself, the stage, which you choose by its picture, the pictures of the clips, the chat, and the pointers of your agent |
 | Files | The folders on the first screen, and the characters that every save builds into a game. Removing one from a list deletes no file |
 | Shortcuts | All keys, drawn as on a keyboard |
-| About | The version, whether the editor looks for [new versions](#new-versions), where `bonekit` and the settings lie, the [welcome](#the-welcome) once more, and [*Report a problem*](#reporting-a-problem) |
+| About | The version, whether the editor looks for [new versions](#new-versions), where `bonekit` and the settings lie, [what is new](#new-versions), the [welcome](#the-welcome) once more, and [*Report a problem*](#reporting-a-problem) |
 
 In a wide window the groups of a page stand beside each other, in a narrow one below each other.
 
@@ -992,6 +992,8 @@ In a wide window the groups of a page stand beside each other, in a narrow one b
 The editor looks for a newer version of itself. When there is one, a small button *Update* stands at the right end of the row of tabs. One click downloads it, and you go on drawing meanwhile: the dog on the card below the button grows as the download does. If the internet is gone he waits, and *Try again* goes on where it stopped. When all of it is here, choose *Install now* or *Later*. After *Later* the button stays, nobody asks again, and nothing is installed by itself.
 
 *Install now* keeps your work first, also what you have not saved, as after a crash. The editor closes, is replaced and opens again with the same characters. While an agent is at work, or while a second window of the editor is open, it says so and does nothing. If something goes wrong, the old version stays, says why at the next start, and leads you to the page where you can fetch the new one by hand.
+
+**What's new** opens once after the first start of a newer version: what you have to do after the update, if there is anything, then what is new and what is mended. Whoever skipped a few versions sees what those brought too, newest first. A new installation does not show it, and it waits while a question is open. The words come with the program, so nothing is fetched for them. *Settings > About > What's new* shows them again.
 
 | Installed from | What *Install now* does |
 |---|---|

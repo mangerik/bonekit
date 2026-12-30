@@ -57,6 +57,7 @@ function person(name) {
 	writeFileSync(join(settings, 'tabs.txt'), `open\t${real}\nview\t${real}\n`);
 	writeFileSync(join(settings, 'size.txt'), '1.1');
 	writeFileSync(join(settings, 'welcome.txt'), 'shown');
+	writeFileSync(join(settings, 'version.txt'), old);
 	const env = { ...process.env, BONEKIT_EDITOR_SETTINGS: settings, BONEKIT_AI_SETTINGS: join(home, 'ai'), BONEKIT_EDITOR_UPDATE: 'press' };
 	return { settings, env, character: real, kept, ai: join(home, 'ai/update') };
 }
@@ -81,6 +82,7 @@ async function whole(name, editor, who = person(name)) {
 	assert.ok(/^open\t.*kirana\r?$/m.test(readFileSync(join(who.settings, 'tabs.txt'), 'utf8')), 'the tab');
 	assert.equal(readFileSync(join(who.settings, 'size.txt'), 'utf8').trim(), '1.1');
 	assert.equal(readFileSync(join(who.character, 'character.unsaved.toml'), 'utf8'), who.kept, 'the work that was not saved');
+	assert.equal(readFileSync(join(who.settings, 'version.txt'), 'utf8').trim(), version, 'it tells what is new');
 	picture(name);
 	await end(editor);
 	const left = existsSync(who.ai) ? readdirSync(who.ai) : [];

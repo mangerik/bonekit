@@ -21,7 +21,9 @@ static ALONE: Mutex<()> = Mutex::new(());
 /// As on a computer on which the editor was never started, and with this word about motion.
 fn never_started(motion: &str) -> MutexGuard<'static, ()> {
     let alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
-    for name in ["welcome", "recent", "folder", "backdrop", "size", "chat"] {
+    for name in [
+        "welcome", "version", "recent", "folder", "backdrop", "size", "chat",
+    ] {
         let _ = std::fs::remove_file(settings().join(format!("{name}.txt")));
     }
     std::fs::create_dir_all(settings()).unwrap();

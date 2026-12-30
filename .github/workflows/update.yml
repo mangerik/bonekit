@@ -10,6 +10,8 @@ on:
       - .github/workflows/update.yml
       - crates/ai/src/update.rs
       - editor/linux/**
+      - editor/news.toml
+      - editor/src/news.rs
       - editor/src/update.rs
       - editor/update/**
       - tests/update.sh
@@ -88,6 +90,8 @@ jobs:
           done
           # The editor takes only a player of its own version.
           sed "1s/.*/\/\/ Bonekit $NEW/" target/player/bonekit.js >new.js && cp new.js target/player/bonekit.js
+          # And what it tells after the update.
+          awk -v new="$NEW" '/^\[\[version\]\]/ && !done { print "[[version]]\nname = \"" new "\"\nnew = [[\"It came by itself.\", \"For this test.\"]]\n"; done = 1 } { print }' editor/news.toml >news.toml && mv news.toml editor/news.toml
           pack new
           cp old.toml editor/Cargo.toml
       - name: The whole way

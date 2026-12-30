@@ -30,6 +30,7 @@ mod joints;
 mod look;
 mod motion;
 mod movie;
+mod news;
 pub mod paint;
 mod palette;
 mod playback;

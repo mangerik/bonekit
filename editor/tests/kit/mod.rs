@@ -47,6 +47,8 @@ impl Window {
         // The welcome has tests of its own.
         std::fs::create_dir_all(settings()).unwrap();
         std::fs::write(settings().join("welcome.txt"), "shown").unwrap();
+        // And so has what is new.
+        std::fs::write(settings().join("version.txt"), env!("CARGO_PKG_VERSION")).unwrap();
         let window = Window::build(path, size, zoom);
         drop(reads);
         window.settled()

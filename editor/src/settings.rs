@@ -109,6 +109,15 @@ pub fn set_welcomed() {
     set_word("welcome.txt", "shown");
 }
 
+/// The newest version whose news were told here. An editor before v0.1.0-alpha.19 did not write it down.
+pub fn told_version() -> Option<String> {
+    word("version.txt")
+}
+
+pub fn set_told_version(version: &str) {
+    set_word("version.txt", version);
+}
+
 /// Whether it was not said yet why the window is slow. From then on it was.
 pub fn slow_is_news() -> bool {
     let news = word("slow.txt").is_none();
