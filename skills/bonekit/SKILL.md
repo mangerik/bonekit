@@ -38,11 +38,13 @@ Finished ones: `bonekit guide take`. Your own: `bonekit new light --switch` or `
 6. **What swings**: tail, ears, hair, cloth, as `[chains]`. Draw each straight.
 7. **The movements.** All exist. `bonekit look hero --clip walk,run,crouch,land -o moves.png`. Change what does not fit; make `[idle]` and `[walk]` its own. Read `bonekit guide movement`, also after a film.
 8. **The attack, and a clip of its own**: wind up, strike, hold, return. `bonekit look hero --clip attack --moments 12 -o attack.png`.
-9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add where the eye goes first. Then sheet and face: `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. Game: `bonekit guide game`. Page: `bonekit guide button`, player: `bonekit-web-player.zip`.
+9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add where the eye goes first. Then: `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. Game: `bonekit guide game`. Page: `bonekit guide button`, player: `bonekit-web-player.zip`.
 
 Read again before writing; change single lines: it may be open. For editing by hand: `rx` on `<rect>`, `stroke-dasharray`, opacity, a gradient for each shape.
 
-**An MP4 to post**: no command; the person presses *Film* in the editor; *In and out* there fades or blurs the figure, in the film only.
+**Words**: `bonekit text hero "Hi" --into body --at 350,90 --id label`; change: `bonekit text hero "Yo" --id label`. Never draw letters.
+
+**An MP4 to post**: no command; the person presses *Film* in the editor; *In and out* there fades or blurs the figure.
 
 ## Never
 
@@ -60,7 +62,7 @@ Read again before writing; change single lines: it may be open. For editing by h
 - **Every large part has five layers**, cut by its silhouette:
 
 ```svg
-<linearGradient id="coat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6FA3D8"/><stop offset="1" stop-color="#3F6FB5"/></linearGradient>
+<linearGradient id="coat" x2="0" y2="1"><stop offset="0" stop-color="#6FA3D8"/><stop offset="1" stop-color="#3F6FB5"/></linearGradient>
 <g id="body" data-line="8">
 <path id="body_s" d="M150,320C188,296,246,300,262,336C276,400,282,470,268,526C238,548,176,546,146,522C134,450,132,384,150,320Z" fill="url(#coat)"/>
 <clipPath id="body_c"><use href="#body_s"/></clipPath>
@@ -79,7 +81,7 @@ Read again before writing; change single lines: it may be open. For editing by h
   3. a light shape, warmer;
   4. a thin, broken shine above;
   5. the material, here a woven border. Cloth gets border and motif, fur tufts where colours meet, metal a sharp shine. Richest near the face.
-- **Colours**: two warm, one cool, one light, one dark, their tones.
+- **Colours**: two warm, one cool, one light, one dark.
 - **The face**: a dark upper line on the eye, a gradient iris, a pupil, two lights, a lid in the skin's colour, a shaped brow.
 
 ## How it moves
@@ -87,12 +89,12 @@ Read again before writing; change single lines: it may be open. For editing by h
 - The body leads; head, ears and cloth follow.
 - A strike moves the hips 40-90 and bends the body 15-30 degrees.
 - Strike in 0.06 s, then hold nearly still for 0.12 s.
-- Squash before, stretch during, squash after: `"root.scale"`. A dotted name needs quotes.
+- Squash before, stretch during, squash after: `"root.scale"`.
 - Slow fading: `"root.opacity"` 1 to 0; in `[state.name]` it stays gone.
 - The face acts: brows down to strike, eyes shut when hurt.
 
 ## What to look for
 
-Gaps, torn edges at joints, parts in the wrong order, feet in or above the ground, an arm or weapon behind the head or over the eyes, cloth through the body, parts melting together.
+Gaps, torn edges at joints, parts in the wrong order, feet in or above ground, weapon behind head or over eyes, cloth through the body, parts melting together.
 
 **If you see no pictures**, read the words of `bonekit look`; say nobody looked.

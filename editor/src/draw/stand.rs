@@ -9,7 +9,6 @@ use bonekit_play::{Character, Layer, Shape};
 use kurbo::{Affine, Vec2};
 
 use super::layers::Order;
-use super::name_of;
 use crate::text::{Entry, Outline};
 
 /// One use of a group.
@@ -247,7 +246,7 @@ impl Stand {
         let named = |art: &str| {
             (1..scene.elements.len()).find(|i| {
                 let e = &scene.elements[*i];
-                e.id.as_deref() == Some(art) || name_of(scene, *i) == art
+                e.id.as_deref() == Some(art) || e.name == art
             })
         };
         // Which use is the one that is in hand: the one closest to where it is drawn.

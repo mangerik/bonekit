@@ -9,6 +9,7 @@ use roxmltree::{Document, Node};
 use simplecss::DeclarationTokenizer;
 
 use super::edit::Gradient;
+use super::edit::words::{self, Made, Words};
 use super::points::Curve;
 use super::{
     Drawing, IGNORED, Layer, Paint, Reader, SHAPES, SVG, State, color, names, parse, see_through,
@@ -72,6 +73,8 @@ pub struct Element {
     pub round: Option<[Vec2; 4]>,
     /// The part of a character that it belongs to, by its number here, or 0. Each part is drawn by itself.
     pub part: usize,
+    /// What it says, for a group of words that can be written again, and whether somebody changed it since.
+    pub words: Option<(Words, Made)>,
     pub hidden: bool,
     pub locked: bool,
     /// What Bonekit does not understand about it, in a few words.
@@ -399,9 +402,10 @@ impl Scene {
                 Some(mesh)
             });
             let style = state.as_ref().map(|s| &s.style);
+            let one = SHAPES.contains(&kind) || words::is_words(el);
             let colour = |name, text: Option<&str>| match text {
                 Some(text) => Ink {
-                    gradient: match text.starts_with("url(") && SHAPES.contains(&kind) {
+                    gradient: match text.starts_with("url(") && one {
                         true => (Reader {
                             drawing: &drawing,
                             part: "",
@@ -459,6 +463,7 @@ impl Scene {
                 opacity,
                 round,
                 part,
+                words: words::read(el),
                 hidden: unseen("display", &["none"])
                     || unseen("visibility", &["hidden", "collapse"]),
                 locked: el.attribute("data-locked") == Some("true") || foreign("insensitive"),

@@ -39,6 +39,7 @@ Oren, Kirana, Gupala, Jalak and Naga, are under CC BY 4.0, https://creativecommo
 "Bonekit example characters by mangerik". None of these gives a right to the name and the logo of Bonekit.
 
 The letters and the icons of the editor have files of their own beside it: OFL.txt, LUCIDE.txt and LOBE-ICONS.txt.`,
+  fonts: "crates/words/fonts/OFL.txt",
 };
 const PLAYER = {
   file: "crates/web/NOTICES.txt",
@@ -125,7 +126,7 @@ function texts(crate, ids) {
 
 const mit = (who) => `${who}\n\n${text(join(root, "LICENSE-MIT")).replace(/^[\s\S]*?(?=Permission is hereby)/, "")}`;
 
-function notices({ manifests, targets, tools, about, itself }) {
+function notices({ manifests, targets, tools, about, itself, fonts }) {
   const all = new Map();
   for (const manifest of manifests) for (const [id, crate] of crates(resolve(root, manifest), targets)) all.set(id, crate);
   const rows = [];
@@ -161,7 +162,7 @@ function notices({ manifests, targets, tools, about, itself }) {
 1. Bonekit itself
 2. The libraries: ${rows.length} of them, each with the licence that we follow
 3. What the tools that build it put in
-4. The texts of the licences`,
+4. The texts of the licences${fonts ? "\n5. The fonts for words in a drawing, with their licences" : ""}`,
     `1. Bonekit itself
 
 ${itself}
@@ -171,6 +172,7 @@ ${text(join(root, "LICENSE-MIT"))}`,
     `3. What the tools that build it put in\n\n${tools.map((f) => text(join(root, `tools/notices/${f}.txt`))).join("\n\n---\n\n")}`,
     `4. The texts of the licences`,
     ...[...used].map(([body, names]) => `Used by: ${names.join(", ")}\n\n${body}`),
+    ...(fonts ? [`5. The fonts for words in a drawing, with their licences\n\n${text(join(root, fonts))}`] : []),
   ];
   return `${parts.join(`\n\n${line}\n\n`)}\n`;
 }

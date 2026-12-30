@@ -463,6 +463,7 @@ impl App {
         let state = cc.wgpu_render_state.as_ref();
         let state = state.ok_or("no graphics driver was found")?;
         look::set_style(&cc.egui_ctx);
+        crate::fonts::lend();
         let mut app = App {
             painter: Painter::new(state),
             start: Start::new(&cc.egui_ctx),
@@ -2193,6 +2194,7 @@ impl App {
         draw.points_at(show.points());
         draw.paint(ui, sky, document, &self.painter, show);
         draw.over(ui, sky, document);
+        draw.words_question(ui, sky, document, &self.painter);
         let chat = &mut self.tab.chat;
         if draw.asking(ui, sky, document, &self.painter, chat, view, may) {
             self.tab.design = false;
@@ -2604,7 +2606,7 @@ impl App {
             let mut names = self.tab.draw.chosen_names();
             let more = names.len().saturating_sub(2);
             names.truncate(2);
-            out.extend(names.into_iter().map(|name| ("pen-tool", name)));
+            out.extend(self.tab.draw.chosen_signs().into_iter().zip(names));
             if more > 0 {
                 out.push(("pen-tool", format!("{more} more")));
             }

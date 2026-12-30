@@ -83,7 +83,12 @@ impl Draw {
         let all = self.chosen.iter().flat_map(|i| scene.whole(*i));
         all.filter(|i| {
             let e = &scene.elements[*i];
-            !e.is_group() && e.kind != "svg" && e.kind != "use" && !e.path.is_empty()
+            // All letters of words have their colour from the words, but for one that has its own.
+            if super::layers::is_letter(scene, *i) && !self.chosen.contains(i) {
+                return false;
+            }
+            e.words.is_some()
+                || !e.is_group() && e.kind != "svg" && e.kind != "use" && !e.path.is_empty()
         })
         .collect()
     }
@@ -318,6 +323,7 @@ impl Draw {
             [one] => {
                 let e = &scene.elements[*one];
                 let about = match &e.kind[..] {
+                    _ if e.words.is_some() => "Words".into(),
                     "g" => {
                         let count = scene.whole(*one).filter(|i| !scene.elements[*i].is_group());
                         match count.count() {
@@ -335,7 +341,11 @@ impl Draw {
                     "path" => format!("{} points", self.count_points(&scene, *one)),
                     kind => kind.into(),
                 };
-                let picture = if e.is_group() { "group" } else { "pen-tool" };
+                let picture = match e.is_group() {
+                    _ if e.words.is_some() => "type",
+                    true => "group",
+                    false => "pen-tool",
+                };
                 look::head(&p, head, picture, &name_of(&scene, *one), &about);
                 why = e.why.clone();
             }
@@ -357,6 +367,8 @@ impl Draw {
             follow_the_keyboard(ui);
         });
         look::fade(inside.painter(), &shown, look::PANEL);
+        let now = ui.input(|i| i.time);
+        self.words_list(ui, list, document, painter, now);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -388,6 +400,7 @@ impl Draw {
                 if self.chosen.len() > 1 {
                     self.arrange(ui, r, y, document, painter, now);
                 }
+                self.words_in_numbers(ui, r, y, document, painter, now);
                 self.colours(ui, r, y, document, scene, now);
                 self.point_numbers(ui, r, y, document, painter, now);
                 self.doings(ui, r, y, document, painter, scene, now);
@@ -479,12 +492,20 @@ impl Draw {
             self.place(document, by, now);
         }
         self.corners_in_numbers(ui, r, y, document, now);
-        // Of several it stands with their fill, where there is one.
-        let scene = self.scene.clone().filter(|_| self.chosen.len() > 1);
+        // Of several and of words it stands with their fill, where there is one.
+        let scene = self.scene.clone().filter(|s| self.fades_below(s));
         if !scene.is_some_and(|scene| self.has_fill(&scene)) {
             self.opacity(ui, r, y, document, now);
         }
         look::section_ends(&p, r, y);
+    }
+
+    /// Whether how much it is seen stands below the fill and not with the place.
+    fn fades_below(&self, scene: &Scene) -> bool {
+        match self.chosen[..] {
+            [one] => scene.elements[one].words.is_some(),
+            _ => self.chosen.len() > 1,
+        }
     }
 
     /// Whether anything of what is chosen could be filled: a line is only its stroke.
@@ -624,7 +645,7 @@ impl Draw {
                 self.ink(ui, row, "Fill", &fill, document, now);
                 self.dot_rows(ui, r, y, document, now);
             }
-            if self.chosen.len() > 1 {
+            if self.fades_below(scene) {
                 self.opacity(ui, r, y, document, now);
             }
             self.named(ui, r, y, &fill, "fill", document, now);
@@ -1074,7 +1095,11 @@ impl Draw {
         } else {
             ("lock-open", "Lock")
         };
-        let one_group = matches!(self.chosen[..], [one] if scene.elements[one].is_group());
+        let is_apart = |one: usize| {
+            let e = &scene.elements[one];
+            e.is_group() && e.words.is_none()
+        };
+        let one_group = matches!(self.chosen[..], [one] if is_apart(one));
         let [group, apart] = [look::keys("Ctrl+G"), look::keys("Ctrl+Shift+G")];
         let group = match one_group {
             true => ("ungroup", "Take the group apart", &apart[..]),
@@ -1107,6 +1132,17 @@ impl Draw {
                     document.end_gesture();
                 }
                 _ => self.remove(document, now),
+            }
+        }
+        if self.has_words() {
+            let name = "Make plain shapes";
+            let wide = look::button_width(&p, name, false);
+            let at = pos2(r.right() - look::RIM + 8.0 - wide, *y);
+            let place = Rect::from_min_size(at, vec2(wide, 28.0));
+            let says = "They look the same, but nobody can type them any more. For changing single letters";
+            let button = look::button(ui, place, None, name, look::Weight::Quiet);
+            if button.on_hover_text(says).clicked() {
+                self.plain_shapes(document, now);
             }
         }
         *y += 28.0;

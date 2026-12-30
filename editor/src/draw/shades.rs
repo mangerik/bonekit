@@ -479,7 +479,11 @@ impl Draw {
             .changed()
             {
                 let e = self.scene.as_ref().and_then(|s| s.elements.get(one));
-                let size = e.map(|e| e.path.bounding_box().size()).unwrap_or_default();
+                let size = e.map(|e| match e.bounds.filter(|_| e.words.is_some()) {
+                    Some(r) => e.to().transform_rect_bbox(r).size(),
+                    None => e.path.bounding_box().size(),
+                });
+                let size = size.unwrap_or_default();
                 let back = self
                     .moved_by
                     .get(one)

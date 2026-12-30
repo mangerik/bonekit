@@ -1,7 +1,7 @@
 //! Several shapes become one: joined, cut out of each other, or what they share. The curves stay curves. Another library
 //! does the same with polygons, and where the two do not agree the polygons count.
 
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use bonekit_core::points::Curve;
@@ -32,7 +32,7 @@ const SMALL: f64 = 1e-4;
 const LONGEST: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum How {
+pub(super) enum How {
     Join,
     Subtract,
     Intersect,
@@ -201,6 +201,12 @@ fn tidy(path: &BezPath) -> Curve {
     Curve::of(&out)
 }
 
+impl How {
+    pub(super) fn name(self) -> &'static str {
+        HOWS.iter().find(|h| h.2 == self).map_or("", |h| h.1)
+    }
+}
+
 impl Draw {
     /// The part of the character that something belongs to.
     fn part_of(&self, scene: &Scene, one: usize) -> Option<usize> {
@@ -233,6 +239,9 @@ impl Draw {
         for i in &self.chosen {
             let e = &scene.elements[*i];
             let name = name_of(scene, *i);
+            if e.words.is_some() && scene.whole(*i).count() > 1 {
+                continue;
+            }
             if e.is_group() {
                 return Some(format!(
                     "\"{name}\" is a group. Choose the shapes in it to join them."
@@ -290,22 +299,57 @@ impl Draw {
             look::note(&p, r, y, &why);
         }
         look::section_ends(&p, r, y);
-        if let Some(how) = pressed {
+        let words = |i: &usize| scene.elements[*i].words.is_some();
+        if let Some(how) = pressed.filter(|_| self.chosen.iter().any(words)) {
+            self.ask_to_unite(document, how);
+        } else if let Some(how) = pressed {
             document.end_gesture();
-            self.unite(document, &scene, how, painter, now);
+            let (text, chosen) = (document.drawing.clone(), self.chosen.clone());
+            self.unite(document, &scene, &text, chosen, how, painter, now);
             document.end_gesture();
         }
     }
 
-    fn unite(
+    /// The same where some of them are words, which become one shape each before it. Somebody has agreed to that.
+    pub(super) fn unite_words(
         &mut self,
         document: &mut Document,
-        scene: &Scene,
         how: How,
         painter: &Painter,
         now: f64,
     ) {
-        let mut all = self.chosen.clone();
+        let Some(scene) = self.scene.clone() else {
+            return;
+        };
+        let is = |i: &usize| scene.elements[*i].words.is_some();
+        let words: Vec<usize> = self.chosen.iter().copied().filter(is).collect();
+        let shapes = edit::words::shape(&document.drawing, &words);
+        let shapes = shapes.and_then(|(text, _)| Ok((Scene::read(&text, None)?, text)));
+        let (new, text) = match shapes {
+            Ok((new, text)) => (self.laid(Arc::new(new)).0, text),
+            Err(why) => return self.say(&why, now),
+        };
+        // Those behind words have other numbers without the letters.
+        let letters = |i: usize| {
+            let before = words.iter().filter(move |w| **w < i);
+            before.map(|w| scene.whole(*w).count() - 1).sum::<usize>()
+        };
+        let chosen = self.chosen.iter().map(|i| i - letters(*i)).collect();
+        self.unite(document, &new, &text, chosen, how, painter, now);
+    }
+
+    /// `text` is the drawing that `scene` and the numbers of the shapes are from.
+    #[allow(clippy::too_many_arguments)]
+    fn unite(
+        &mut self,
+        document: &mut Document,
+        scene: &Scene,
+        text: &str,
+        mut all: Vec<usize>,
+        how: How,
+        painter: &Painter,
+        now: f64,
+    ) {
         all.sort_unstable();
         let is_part = |i: &&usize| self.stand.is_part(scene, **i);
         let in_part = |i: &&usize| self.part_of(scene, **i).is_some();
@@ -318,7 +362,7 @@ impl Draw {
             How::Subtract => *first,
             _ => *front.unwrap_or(last),
         };
-        let odd = match edit::even_odd(&document.drawing, &all) {
+        let odd = match edit::even_odd(text, &all) {
             Ok(odd) => odd,
             Err(why) => return self.say(&why, now),
         };
@@ -345,11 +389,12 @@ impl Draw {
         };
         let curve = tidy(&(own.inverse() * to.inverse() * path));
         let gone: Vec<usize> = all.iter().copied().filter(|i| *i != stays).collect();
-        let new = edit::reshape(&document.drawing, stays, &curve);
+        let new = edit::reshape(text, stays, &curve);
         let new = new.and_then(|text| edit::remove(&text, &gone));
         // Those that lay behind it in the file are gone.
         let one = stays - gone.iter().filter(|i| **i < stays).count();
-        if self.put(document, new, Some(&all), now) {
+        let touched = self.chosen.clone();
+        if self.put(document, new, Some(&touched), now) {
             self.choose_new(document, vec![one], painter);
         }
     }

@@ -27,6 +27,7 @@ mod ask;
 mod corners;
 mod design;
 mod layers;
+mod letters;
 mod live;
 mod pencil;
 mod points;
@@ -66,10 +67,11 @@ pub enum Tool {
     Ellipse,
     Line,
     Polygon,
+    Text,
 }
 
 /// With its icon and its key.
-const TOOLS: [(Tool, &str, &str, Key); 8] = [
+const TOOLS: [(Tool, &str, &str, Key); 9] = [
     (Tool::Select, "pointer", "Select", Key::V),
     (Tool::Points, "spline", "Points", Key::A),
     (Tool::Pen, "pen-tool", "Pen", Key::P),
@@ -78,6 +80,7 @@ const TOOLS: [(Tool, &str, &str, Key); 8] = [
     (Tool::Ellipse, "circle", "Ellipse", Key::O),
     (Tool::Line, "slash", "Line", Key::L),
     (Tool::Polygon, "hexagon", "Polygon", Key::G),
+    (Tool::Text, "type", "Text", Key::T),
 ];
 
 /// From the drawing to the window.
@@ -548,6 +551,7 @@ pub struct Draw {
     stop_held: Option<bool>,
     /// For what is chosen, whether each corner has a number of its own in the panel, once somebody has said so.
     corners: (Vec<usize>, bool),
+    letters: letters::Letters,
     layers: layers::Layers,
     order: layers::Order,
     grid: bool,
@@ -594,6 +598,7 @@ impl Default for Draw {
             on_stroke: false,
             stop_held: None,
             corners: (vec![], false),
+            letters: letters::Letters::default(),
             layers: layers::Layers::default(),
             order: layers::Order::default(),
             grid: false,
@@ -613,6 +618,7 @@ impl Draw {
         self.nib = None;
         self.by = Affine::IDENTITY;
         self.colour = None;
+        self.rest_words();
     }
 
     /// Reads the drawing again after a change, and finds what was chosen in it.
@@ -847,6 +853,18 @@ impl Draw {
         self.chosen.iter().map(|i| name_of(scene, *i)).collect()
     }
 
+    /// The sign of each.
+    pub fn chosen_signs(&self) -> Vec<&'static str> {
+        let Some(scene) = &self.scene else {
+            return vec![];
+        };
+        let sign = |i: &usize| match scene.elements[*i].words {
+            Some(_) => "type",
+            None => "pen-tool",
+        };
+        self.chosen.iter().map(sign).collect()
+    }
+
     /// The line of each in drawing.svg.
     pub fn chosen_lines(&self, drawing: &str) -> Vec<usize> {
         let Some(scene) = &self.scene else {
@@ -987,6 +1005,14 @@ impl Draw {
             let painted = !e.mesh.triangles.is_empty();
             painted && !e.stroke.is_none() && distance(&e.path, at) < near
         };
+        // Words are hit between their letters too, but for the points of one letter.
+        let in_words = |step: &Step| {
+            let e = &scene.elements[scene.elements[step.element].up];
+            let to = e.to();
+            let one = e.words.is_some() && self.tool != Tool::Points && step.again.is_none();
+            let there = |b: kurbo::Rect| b.contains(to.inverse() * at);
+            one && to.determinant().abs() > 1e-9 && e.bounds.is_some_and(there)
+        };
         let found = steps.iter().rev().find(|step| {
             let i = step.element;
             if step.line || matches!(step.layer, Layer::Mask(_)) || scene.elements[i].is_group() {
@@ -999,8 +1025,18 @@ impl Draw {
                 }
                 _ => true,
             };
-            self.free(scene, i) && through && hit(step)
+            self.free(scene, i) && through && (hit(step) || in_words(step))
         })?;
+        // The letter itself, if one is there.
+        let up = scene.elements[found.element].up;
+        let found = match in_words(found) {
+            true => {
+                let mut others = steps.iter().rev();
+                let letter = |s: &&Step| scene.elements[s.element].up == up && !s.line && hit(s);
+                others.find(letter).unwrap_or(found)
+            }
+            false => found,
+        };
         Some((found.element, found.again.is_some()))
     }
 
@@ -1222,11 +1258,13 @@ impl Draw {
     fn goes_into(&self, document: &Document) -> usize {
         let scene = self.scene.as_ref();
         match (scene, &self.chosen[..]) {
-            (Some(scene), [one]) if !document.is_drawing() => match scene.elements[*one].is_group()
-            {
-                true => *one,
-                false => scene.elements[*one].up,
-            },
+            (Some(scene), [one]) if !document.is_drawing() => {
+                let e = &scene.elements[*one];
+                match e.is_group() && e.words.is_none() {
+                    true => *one,
+                    false => e.up,
+                }
+            }
             // Beside the group in a mirror it would face the other way than all the rest.
             _ if self.inside == 0 => Draw::ground_of(document),
             _ => self.inside,
@@ -1317,6 +1355,17 @@ impl Draw {
     pub fn keys(&mut self, ui: &Ui, sky: Rect, document: &mut Document, painter: &Painter) {
         let now = ui.input(|i| i.time);
         let pressed = |modifiers, key| ui.input_mut(|i| i.consume_key(modifiers, key));
+        // A question or an open list has an answer of its own for Escape.
+        if self.letters.asks() || self.letters.lists() {
+            return;
+        }
+        if self.letters.types() {
+            // They get the keyboard only in the next picture.
+            if pressed(Modifiers::NONE, Key::Escape) {
+                self.end_words(document, painter, now);
+            }
+            return;
+        }
         for (key, by) in [(Key::Plus, 1.25), (Key::Equals, 1.25), (Key::Minus, 0.8)] {
             if pressed(Modifiers::NONE, key) {
                 self.zoom_to(sky, by, sky.center());
@@ -1460,7 +1509,7 @@ impl Draw {
     /// Takes the pointer on the stage.
     pub fn interact(
         &mut self,
-        ui: &Ui,
+        ui: &mut Ui,
         sky: Rect,
         document: &mut Document,
         painter: &Painter,
@@ -1477,9 +1526,9 @@ impl Draw {
                 self.zoom_to(sky, by, at);
             }
         }
-        let Some(scene) = self.scene.clone() else {
+        if self.scene.is_none() {
             return response;
-        };
+        }
         let (space, shift) = ui.input(|i| (i.key_down(Key::Space), i.modifiers.shift));
         let space = space && !ui.ctx().text_edit_focused();
         let other = [PointerButton::Middle, PointerButton::Secondary];
@@ -1490,7 +1539,16 @@ impl Draw {
             let all = response.total_drag_delta().unwrap_or_default();
             self.moved += all - response.drag_delta();
         }
-        let may = self.broken.is_none() && !document.looks_back();
+        if self.drag.is_none() && self.letters.types() {
+            self.type_words(ui, &response, way, document, painter, now);
+            if self.letters.types() {
+                return response;
+            }
+        }
+        let Some(scene) = self.scene.clone() else {
+            return response;
+        };
+        let may = self.broken.is_none() && !document.looks_back() && !self.letters.asks();
         self.hold_points(document, now);
         let hover = response.hover_pos().filter(|_| may && self.drag.is_none());
         let near = NEAR / f64::from(way.scale);
@@ -1500,8 +1558,15 @@ impl Draw {
                 (_, Tool::Points, _) => self.point_cursor(at, way),
                 (_, Tool::Select, Some(grip)) => grip.cursor(),
                 (_, Tool::Select, None) => CursorIcon::Default,
+                (_, Tool::Text, _) => CursorIcon::Text,
                 _ => CursorIcon::Crosshair,
             });
+        }
+        if may && self.drag.is_none() && !space {
+            let near = NEAR / f64::from(way.scale);
+            if self.press_words(ui, &response, &scene, document, way, near, now) {
+                return response;
+            }
         }
         let first = response.drag_started_by(PointerButton::Primary);
         let from = ui.input(|i| i.pointer.press_origin());
@@ -1821,7 +1886,7 @@ impl Draw {
         let fill = &self.fill;
         let name = |kind: &str| free_name(scene, kind);
         Some(match self.tool {
-            Tool::Select | Tool::Points | Tool::Pen | Tool::Pencil => return None,
+            Tool::Select | Tool::Points | Tool::Pen | Tool::Pencil | Tool::Text => return None,
             Tool::Rectangle => format!(
                 "<rect id=\"{}\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"{fill}\"/>",
                 name("rectangle"),
@@ -1972,6 +2037,19 @@ fn moved((text, which): (String, Vec<usize>), by: Affine) -> edit::Added {
 /// What a person sees as the name.
 pub fn name_of(scene: &Scene, i: usize) -> String {
     let e = &scene.elements[i];
+    // Words that nobody has given a name are called by what they say.
+    let own = |name: &str| {
+        name.strip_prefix("words")
+            .is_none_or(|n| n.contains(char::is_alphabetic))
+    };
+    if let Some((words, _)) = e
+        .words
+        .as_ref()
+        .filter(|_| e.name.is_empty() || !own(&e.name))
+    {
+        let first = words.text.lines().map(str::trim).find(|l| !l.is_empty());
+        return first.unwrap_or("Words").into();
+    }
     if !e.name.is_empty() {
         return e.name.clone();
     }
@@ -2321,6 +2399,9 @@ impl Draw {
 
     /// The lines around what is chosen and what the pointer is on, the handles, and the shape that is just drawn.
     fn frames(&self, ui: &Ui, p: &egui::Painter, scene: &Scene, way: Way) {
+        if self.paint_words(ui, p, way) {
+            return;
+        }
         let line = Stroke::new(1.5, ACCENT_LIGHT);
         let edge = |path: &kurbo::BezPath, stroke: Stroke| {
             for ring in flat(path, way) {
@@ -2346,8 +2427,10 @@ impl Draw {
         if let Some(path) = &pulled {
             edge(path, line);
         }
+        // The frame around words is enough: the strokes that make a letter lie over each other in many fonts.
+        let is_letter = |k: usize| scene.elements[scene.elements[k].up].words.is_some();
         for i in self.chosen.iter().filter(|_| pulled.is_none()) {
-            for k in scene.whole(*i) {
+            for k in scene.whole(*i).filter(|k| *k == *i || !is_letter(*k)) {
                 if !scene.elements[k].path.is_empty() && self.is_seen(scene, k) {
                     edge(&(self.by * &scene.elements[k].path), line);
                 }
@@ -2359,7 +2442,13 @@ impl Draw {
             && let Some(i) = self.layers.pointed().and_then(|i| self.in_hand(i))
             && i < scene.elements.len()
         {
-            for k in scene.whole(i) {
+            if scene.elements[i].words.is_some()
+                && let Some(hold) = hold_of(scene, i)
+            {
+                let corners = hold.corners().map(|c| way.at(c)).to_vec();
+                p.add(Shape::closed_line(corners, Stroke::new(1.0, SOFT)));
+            }
+            for k in scene.whole(i).filter(|k| *k == i || !is_letter(*k)) {
                 edge(&scene.elements[k].path, Stroke::new(1.0, SOFT));
             }
         }
@@ -2437,7 +2526,7 @@ impl Draw {
             ),
         };
         match self.tool {
-            Tool::Select | Tool::Points | Tool::Pen | Tool::Pencil => return,
+            Tool::Select | Tool::Points | Tool::Pen | Tool::Pencil | Tool::Text => return,
             Tool::Rectangle => {
                 p.rect(r, 0.0, fill, line, StrokeKind::Middle);
             }
@@ -2474,7 +2563,8 @@ impl Draw {
         let all = 0..stands.scene.elements.len();
         let coming: Vec<(bool, bool)> = all.clone().map(|i| self.is_coming(i, show)).collect();
         let title = r.with_max_y(r.top() + 36.0);
-        let count = coming.iter().skip(1).filter(|c| !c.0).count();
+        let shown = |i: &usize| !coming[*i].0 && !layers::is_letter(&stands.scene, *i);
+        let count = (1..coming.len()).filter(shown).count();
         look::title(ui.painter(), title, None, "Layers", &count.to_string());
         let list = r.with_min_y(title.bottom()).with_max_x(r.right() - 1.0);
         if count == 0 {
@@ -2587,6 +2677,14 @@ impl Draw {
             ],
             (Tool::Select, [], _) => &[("Click", "choose"), ("Esc", "out of the group")],
             (Tool::Points | Tool::Pen | Tool::Pencil, ..) => self.point_hints(),
+            (Tool::Text, ..) if self.letters.types() => &[("Esc", "done"), ("Enter", "next line")],
+            (Tool::Text, ..) => &[("Click", "write there"), ("Esc", "back")],
+            _ if self.letters.types() => &[("Esc", "done"), ("Enter", "next line")],
+            (Tool::Select, ..) if self.has_words() => &[
+                ("T", "write words"),
+                ("Double click", "write again"),
+                (&ask, "ask the AI"),
+            ],
             (Tool::Select, ..) if self.may_go_in() => &[
                 ("Double click", "into the group"),
                 (&ask, "ask the AI"),
@@ -2602,6 +2700,12 @@ impl Draw {
         };
         stage::key_hints(ui, sky, keys);
         self.told(ui, sky, document);
+    }
+
+    /// Whether words are in hand, and nothing else.
+    fn has_words(&self) -> bool {
+        let scene = self.scene.as_ref().filter(|_| !self.chosen.is_empty());
+        scene.is_some_and(|s| self.chosen.iter().all(|i| s.elements[*i].words.is_some()))
     }
 
     fn may_go_in(&self) -> bool {

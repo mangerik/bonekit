@@ -69,6 +69,11 @@ pub struct Layers {
     painted: bool,
 }
 
+/// Whether it is a letter of words, which are one thing in the list.
+pub fn is_letter(scene: &Scene, i: usize) -> bool {
+    scene.elements[scene.elements[i].up].words.is_some()
+}
+
 fn key(scene: &Scene, i: usize) -> String {
     let id = scene.elements[i].id.clone();
     id.unwrap_or_else(|| format!("#{i}"))
@@ -211,7 +216,7 @@ impl Layers {
         kids.sort_by_key(|i| std::cmp::Reverse((order.rank[*i], *i)));
         for i in kids {
             out.push((i, deep));
-            if self.open.contains(&key(scene, i)) {
+            if scene.elements[i].words.is_none() && self.open.contains(&key(scene, i)) {
                 self.inside(scene, order, i, deep + 1, out);
             }
         }
@@ -266,7 +271,10 @@ impl Layers {
                     self.end(ui, row, count);
                     continue;
                 }
-                let on = chosen.contains(i);
+                let words = scene.elements[*i].words.is_some();
+                let on = chosen
+                    .iter()
+                    .any(|c| c == i || words && scene.within(*c, *i));
                 if on && new {
                     look::into_view(ui, row);
                 }
@@ -376,7 +384,7 @@ impl Layers {
             let says = "Not seen while it stands. Press it, and it is shown here";
             response.clone().on_hover_text(says);
         }
-        if scene.kids(i).next().is_some() {
+        if e.words.is_none() && scene.kids(i).next().is_some() {
             let open = self.open.contains(&key(scene, i));
             let place = Rect::from_center_size(pos2(x + 6.0, y), vec2(18.0, ROW));
             let what = if open { "Close" } else { "Open" };
@@ -403,7 +411,10 @@ impl Layers {
         }
         x += 18.0;
         let small = Rect::from_center_size(pos2(x + SMALL / 2.0, y), vec2(SMALL, SMALL));
-        if let Some(canvas) = &self.pictures {
+        if e.words.is_some() {
+            let color = if gone { FAINT } else { SOFT };
+            icon(&p, small.center(), "type", 14.0, color);
+        } else if let Some(canvas) = &self.pictures {
             let rows = canvas.size()[1] as f32 / canvas.size()[0] as f32 * ACROSS as f32;
             let at = pos2((i % ACROSS) as f32, (i / ACROSS) as f32);
             let part = |at: Pos2| pos2(at.x / ACROSS as f32, at.y / rows);
@@ -536,8 +547,8 @@ impl Layers {
         }
         let e = &scene.elements[i];
         let free = |i: usize| !chosen.iter().any(|c| scene.within(i, *c));
-        let into = e.is_group() && (0.3..0.7).contains(&part);
-        let open = self.open.contains(&key(scene, i)) && part >= 0.7;
+        let into = e.is_group() && e.words.is_none() && (0.3..0.7).contains(&part);
+        let open = self.open.contains(&key(scene, i)) && part >= 0.7 && e.words.is_none();
         let (into, below, line) = if into || (e.is_group() && open) {
             (i, None, None)
         } else if part < 0.5 {

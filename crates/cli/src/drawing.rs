@@ -45,7 +45,7 @@ pub fn read(folder: &Path) -> Result<Read, Box<Problem>> {
         let why = format!("not shown as it is written: {}", e.why.as_ref()?);
         Some(problem(Some(line), why, Some(about)))
     });
-    let hints = odd.collect();
+    let hints = odd.chain(bonekit_hints::undrawn(folder, &text)).collect();
     Ok(Read { scene, hints })
 }
 

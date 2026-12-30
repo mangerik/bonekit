@@ -637,6 +637,7 @@ bonekit build hero -o mygame/characters                     # menulis mygame/cha
 bonekit build hero villain -o mygame/characters             # beberapa sekaligus
 bonekit watch hero -o mygame/characters                     # membangun ulang setiap kali gambar atau data disimpan
 bonekit look hero -o hero.png                               # semua gerakan dalam satu gambar, tanpa Godot
+bonekit text hero "Beli" --id label --at 120,56 --size 24   # tulisan di dalam gambar, lihat Tulisan di dalam gambar
 bonekit guide                                               # cara membuat karakter yang bagus, untuk agent dan orang
 bonekit mcp                                                 # menyambungkan agent, lihat Dengan agent AI
 ```
@@ -659,6 +660,7 @@ error: hero/character.toml:44: [walk] hesd: no such bone, chain, leg, part or fa
 - bagian digambar melintang terhadap tulangnya, sendi terletak jauh dari yang diputarnya, atau rantai terletak di samping gambarnya;
 - bagian-bagian besar hanya berupa satu bentuk polos;
 - path di gambar sama dengan milik karakter contoh atau templat;
+- [tulisan](#tulisan-di-dalam-gambar) mengatakan hal lain dari yang ditunjukkan hurufnya, karena seseorang hanya mengubah atributnya;
 - [benda bergambar](#sakelar-penanda-muat-dan-ikon-bergambar) melewati `box`-nya selagi tidak ada yang main, jadi tidak pas dengan elemennya.
 
 Petunjuk bisa keliru. Anda lebih tahu apa yang dimaksud.
@@ -761,17 +763,49 @@ bonekit look jump.mp4 --from 0.3 --to 0.7 --moments 12 -o middle.png    # bagian
 - Filmnya tetap di komputer Anda. `bonekit` membacanya sendiri tanpa menjalankan program lain. Yang dilihat agent adalah lembarnya, dan lembar itu dikirim ke pembuat agent.
 - Yang paling cocok adalah film dari samping, dengan satu tokoh, seluruh badan terlihat, kamera diam, dan satu gerakan.
 
+### Tulisan di dalam gambar
+
+`bonekit text` menaruh kata ke dalam `drawing.svg`, dan mengubah kata yang pernah ditulisnya:
+
+```sh
+bonekit text button "Beli sekarang" --id label --at 120,56 --align center --size 24 --font Fredoka --weight 600 --fill "#FFFFFF"
+bonekit text button "Habis" --id label                 # kata lain di tempat yang sama
+bonekit text button --id label --size 20               # kata yang sama, lebih kecil
+```
+
+Setiap huruf menjadi satu bentuk sendiri, jadi halaman, game, dan setiap program gambar menampilkan kata itu seperti yang Anda lihat, tanpa fontnya. Grup di sekelilingnya mengingat dalam atribut `data-` apa isinya dan bagaimana bentuknya. Selain itu ia grup biasa: taruh di dalam bagian, putar, warnai, gerakkan. Saat ditulis ulang, semua itu tetap, juga apa yang dimiliki satu huruf sendiri, misalnya warna lain, selama huruf itu masih ada.
+
+| | |
+|---|---|
+| `--id` | Namanya. Dengan nama tulisan yang sudah ada, tulisan itu diubah, dan yang tidak Anda sebut tetap seperti semula |
+| `--at` | `x,y` dalam satuan gambar: garis tempat huruf baris pertama berdiri, dan titik menurut `--align`. Wajib untuk tulisan baru |
+| `--size` | Ukuran font, dalam satuan gambar. Tinggi huruf besar sekitar 0,7 darinya. Wajib untuk tulisan baru |
+| `--align` | `left`, `center`, atau `right`: bagian mana dari tiap baris yang berada di x |
+| `--font` | `Inter`, `Fredoka`, `Nunito`, `Space Grotesk`, `Fraunces`, `Caveat`, `Bangers`, atau `JetBrains Mono`. Semuanya ada di dalam program |
+| `--weight` | 400 biasa, 700 tebal. Yang terdekat yang dimiliki font itu dipakai |
+| `--spacing` | Jarak tambahan antarhuruf, atau lebih rapat |
+| `--fill` | Warnanya |
+| `--into` | Grup tempat tulisan baru ditaruh. Di karakter atau komponen, ini harus sebuah bagian, kalau tidak tulisannya tidak ikut dibangun |
+| `--anew` | Menulis juga bila sesuatu yang diubah dengan tangan akan hilang |
+
+- `\n` di dalam kata memulai baris baru. Baris tidak terpotong sendiri.
+- Jawabannya menyebut letak tulisan itu, misalnya `x 75.2 to 164.6, y 38.5 to 56.3`, jadi terlihat apakah muat.
+- Bila seseorang sudah menggeser titik sebuah huruf, atau huruf dengan tampilan sendiri akan hilang, tidak ada yang ditulis, dan itu dikatakan. `--anew` tetap menulis.
+- Font-font itu punya huruf hampir semua bahasa yang memakai huruf Latin, dan sebagian punya huruf Kiril dan Yunani. Huruf Arab, Tionghoa, Jepang, dan emoji tidak ada; tidak ada yang ditulis, dan huruf yang kurang disebutkan.
+- Kata yang digambar sebagai path, dengan tangan atau oleh agent, adalah bentuk dan tetap bentuk.
+- Font-font itu memakai [SIL Open Font License](https://openfontlicense.org). Yang Anda gambar dengannya milik Anda, dan lisensi itu tidak menjangkaunya.
+
 ### Dengan agent AI
 
 Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat cara kerja, gaya gambar karakter contoh, dan dua belas topik untuk dicari: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `take`, `ui`, `follow`, `picture`, dan `alive`, yaitu bagian dari panduan ini dalam bahasa Inggris, serta `example`, kedua file milik Jalak. `bonekit look examples -o examples.png` menulis gambar lima karakter jadi, dan benda jadi untuk halaman web di bawahnya, supaya ia melihat hasil yang diharapkan.
 
 `bonekit new` menaruh `AGENTS.md` di folder baru. Kebanyakan agent membaca file bernama itu dengan sendirinya, dan beberapa barisnya mengarahkan mereka ke panduan. Di folder maskot tertulis juga bahwa ia maskot. Build tidak membacanya; hapus saja bila tidak perlu.
 
-**Menyambungkannya.** Agent yang mengenal Model Context Protocol bisa diberi lima alat sebagai gantinya: `guide`, `new`, `check`, `look`, dan `build`. Isinya sama dengan perintah bernama itu, dan `look` langsung menyerahkan gambarnya. [README](../../README.id.md#dengan-agent-ai) memuat apa yang ditulis untuk Claude Code dan opencode, dan `bonekit mcp --help` memuat bentuk yang dipakai banyak program lain.
+**Menyambungkannya.** Agent yang mengenal Model Context Protocol bisa diberi enam alat sebagai gantinya: `guide`, `new`, `check`, `look`, `text`, dan `build`. Isinya sama dengan perintah bernama itu, dan `look` langsung menyerahkan gambarnya. [README](../../README.id.md#dengan-agent-ai) memuat apa yang ditulis untuk Claude Code dan opencode, dan `bonekit mcp --help` memuat bentuk yang dipakai banyak program lain.
 
 - Alat itu bekerja di satu folder saja: folder tempat server dijalankan, atau yang Anda sebut, `bonekit mcp /lokasi/proyek`. Path dan tautan yang mengarah ke luar ditolak. Seluruh folder home juga ditolak.
-- Bila folder itu sendiri adalah folder sebuah karakter, seperti di obrolan editor, hanya ada karakter itu: `new` ditolak, begitu juga `check`, `look`, dan `build` untuk karakter lain.
-- Alat itu tidak memakai jaringan dan tidak menjalankan program lain. Yang dibaca `drawing.svg`, `character.toml`, dan film yang ada di folder itu, dan yang ditulis hanya folder karakter baru dan file `.bonekit`.
+- Bila folder itu sendiri adalah folder sebuah karakter, seperti di obrolan editor, hanya ada karakter itu: `new` ditolak, begitu juga `check`, `look`, `text`, dan `build` untuk karakter lain.
+- Alat itu tidak memakai jaringan dan tidak menjalankan program lain. Yang dibaca `drawing.svg`, `character.toml`, dan film yang ada di folder itu, dan yang ditulis hanya folder karakter baru, file `.bonekit`, dan dengan `text` tulisan di dalam `drawing.svg`.
 - Kedua file itu ditulis agent dengan alatnya sendiri. Agent yang tidak bisa menulis file membutuhkan program lain di sekelilingnya.
 
 Sementara itu Anda bisa mengerjakan karakter yang sama. [Editor](#editor) menampilkan setiap perubahan dari agent dalam sekejap, menandainya, dan menyalin yang Anda tunjuk sebagai satu baris untuk agent, lihat [Bekerja dengan agent lain](#bekerja-dengan-agent-lain).
@@ -841,6 +875,7 @@ Tekan *Blank canvas* di layar awal, atau **Draw**, tombol 1, saat sebuah karakte
 | *Pen* (P) | Klik membuat sudut, tarikan membuat titik dengan lengkungan. Klik pada titik pertama menutup bentuknya, Enter atau Escape mengakhiri garisnya tetap terbuka. Urungkan mengambil kembali satu titik setiap kali |
 | *Pencil* (N) | Menggambarlah seperti di kertas. Goresannya menjadi garis yang tenang dengan sedikit titik, dan masih bisa Anda ubah |
 | *Points* (A), atau klik dua kali pada sebuah bentuk | Titik-titiknya tampak. Tarik satu, atau beberapa sekaligus dengan Shift atau bingkai. Tekan garisnya untuk menambah titik, Delete menghapusnya. Dua titik kecil di sampingnya membengkokkan lengkungan, dengan Alt masing-masing sendiri. Klik dua kali mengubah titik yang halus menjadi sudut, atau sebaliknya |
+| *Text* (T) | Satu tekanan meletakkan tulisan di sana, dan Anda mengetiknya di kanvas. Enter memulai baris baru, Escape atau tekanan di sampingnya mengakhirinya. Tekan tulisan yang sudah ada, atau klik dua kali dengan *Select*, untuk menulisnya lagi |
 | *Select* (V), dan sebuah bentuk | Bentuk itu berpindah. Titik-titik di sekelilingnya mengubah ukurannya, dan Shift menjaga perbandingannya. Titik bulat di atasnya memutarnya. Garis punya satu titik di setiap ujungnya |
 | Shift dan klik, atau bingkai yang ditarik mengelilingi beberapa bentuk | Semuanya berpindah bersama. Ctrl+G, di Mac Cmd+G, menjadikannya satu kelompok, dan dengan Shift kelompok itu dibuka lagi |
 | Klik dua kali pada sebuah kelompok | Anda masuk ke kelompok itu, dan mengambil satu bentuk di dalamnya. Escape membawa Anda keluar lagi |
@@ -854,6 +889,16 @@ Di kanan, *Design* memuat hal yang sama sebagai angka: letak, ukuran, putaran, s
 - **Garis** punya ujung datar, bulat, atau persegi, dan sudut lancip, bulat, atau terpotong, di bawah lebarnya. *Dashes* memotongnya menjadi garis putus-putus: angka pertama panjang potongannya, angka kedua panjang jaraknya. Dengan ujung bulat dan panjang 0 hasilnya titik-titik.
 - **Beberapa bentuk sekaligus** berbagi angka dan warna, dan bila nilainya berbeda tertulis *Mixed*: yang Anda ketik lalu berlaku untuk semuanya. *Arrange* meratakannya ke satu sisi atau ke tengah, dan mulai tiga bentuk ia juga menyamakan jaraknya.
 - **Satu bentuk dari beberapa.** *Join* menjadikan semuanya satu, *Subtract* memotongkan bentuk yang lain dari bentuk yang paling belakang, dan *Intersect* menyisakan hanya bagian yang ditutupi semuanya. Lengkung tetap lengkung, jadi bentuk baru punya sedikit titik dan bisa diubah di titik-titik itu. Setelah *Join* dan *Intersect* ia memakai nama dan warna bentuk yang paling depan, setelah *Subtract* memakai yang paling belakang. Bagian yang digerakkan karakter sendiri-sendiri tidak digabung, dan editor mengatakannya.
+
+**Tulisan** adalah satu benda di daftar lapisan, dan namanya adalah isinya. *Design* memuat isinya, fontnya, masing-masing nama dalam hurufnya sendiri, ukuran, tebal, dan jarak hurufnya, serta ke sisi mana ia rata. Delapan font ada di dalam editor: Inter, Fredoka, Nunito, Space Grotesk, Fraunces, Caveat, Bangers, dan JetBrains Mono. Setiap huruf adalah bentuk di dalam file, jadi halaman web, game, dan program gambar lain menampilkan tulisannya tanpa font itu, lihat [Tulisan di dalam gambar](#tulisan-di-dalam-gambar).
+
+- **Tulisan selalu bisa ditulis lagi**, juga setelah dipindahkan, diputar, dimasukkan ke bagian yang bergerak, atau diberi warna, gradient, garis tepi, atau garis putus-putus. Semua itu tetap ada, begitu juga sendi dan gerakannya.
+- **Satu huruf dengan tampilan sendiri**, misalnya warna lain, tetap memilikinya saat Anda mengetik di sekitarnya. Bila huruf itu hilang, editor bertanya sebelum tampilannya ikut hilang. Editor juga bertanya bila titik sebuah huruf pernah dipindahkan, karena menulis lagi berarti menggambar semua huruf dari awal.
+- **Join, Subtract, dan Intersect** menjadikan tulisan satu bentuk, dan *Make plain shapes* menjadikannya kelompok bentuk biasa. Sesudah itu tulisannya tidak bisa diketik lagi, jadi ketiga yang pertama bertanya dulu. Undo mengembalikan tulisannya.
+- **Font di komputer Anda** ada di balik *On this computer*, di ujung daftar font. Ketik sebagian namanya untuk mencarinya. Tulisannya menjadi bentuk seperti dengan kedelapan font itu, jadi tampil di mana saja, tetapi hanya bisa ditulis lagi di komputer yang punya font itu, dan `bonekit text` tidak mengenalnya. Font yang ditandai pembuatnya tidak boleh disertakan berwarna abu-abu dan tidak bisa dipilih. Lisensi font lainnya adalah urusan Anda dengan pembuatnya. Editor hanya membaca font-font ini, dan tidak ada apa pun tentangnya yang keluar dari komputer.
+- **Font yang tidak ada**, karena orang lain menulis dengan font itu, tidak mengubah apa pun: tulisannya tampak seperti sebelumnya. Untuk menulisnya lagi, pilih font lain, atau pasang font itu lalu buka *On this computer* sekali lagi.
+- **Huruf yang tidak dimiliki sebuah font** dilewati, dan editor menyebutkan yang mana. Tidak satu pun dari kedelapan font itu punya huruf Arab, Cina, Jepang, atau emoji; font di komputer Anda mungkin punya ketiga yang pertama.
+- **Tulisan yang digambar sebagai bentuk**, oleh agent lama atau program lain, tetap bentuk.
 
 **Lapisan-lapisannya** ada di kiri, masing-masing dengan gambar kecil. Yang paling atas ada di depan. Tarik sebuah lapisan ke tempat lain atau ke dalam kelompok, tekan mata untuk menyembunyikannya, atau gembok supaya klik di kanvas tidak mengambilnya. Klik dua kali untuk mengganti namanya. Menyalin, menempel, menggandakan, menghapus, serta memindahkan ke depan dan ke belakang memakai tombol yang biasa; semuanya ada di *Settings > Shortcuts*. Semua bisa diurungkan.
 
@@ -1274,7 +1319,8 @@ Menambah tulang dan bagian, titik-titik mata, angka-angka gelombang, `.show`, ef
 - Bayangan dan motif dipotong dengan siluet: `<clipPath id="x_c"><use href="#x_s"/></clipPath>` lalu `<g clip-path="url(#x_c)">`. clipPath boleh di dalam part-nya.
 - **Yang akan diteruskan orang dengan tangan** di [Draw](#menggambar-di-editor) ditulis dengan cara biasa: sudut bulat sebagai `rx` pada `<rect>` dan sebagai path hanya bila sudutnya berbeda-beda, garis putus-putus sebagai `stroke-dasharray` dengan dua panjang, gradient sebagai `<linearGradient>` atau `<radialGradient>` tersendiri untuk setiap bentuk, opacity pada bentuk atau grupnya.
 - Didukung: `path` (semua perintah, juga yang memotong dirinya sendiri), `circle`, `ellipse`, `rect` termasuk sudut bulat, `polygon`, `polyline`, `line`, `use`, `g`, semua `transform` termasuk `matrix()`, `fill`, `fill-rule`, `stroke`, `stroke-linecap/linejoin/miterlimit`, `stroke-dasharray` dan `stroke-dashoffset`, opacity, `clipPath`, `linearGradient` dan `radialGradient` termasuk `gradientTransform` dan gradient yang menunjuk gradient lain. Semuanya boleh ditulis sebagai atribut, di `style="..."`, atau di `<style>` (pemilih tag, kelas, dan id). Warna: `#RRGGBB`, `rgb()`, atau nama warna.
-- Tidak didukung (build menolak dan menyebut barisnya): teks, gambar bitmap, filter, mask, marker, mode campur, gradient berulang, dan titik fokus gradient. Ubah teks dan efek menjadi path dulu.
+- **Tulisan** dibuat dengan [`bonekit text`](#tulisan-di-dalam-gambar), atau dengan alat `text`, dan diubah dengannya juga: jangan menggambar huruf sendiri sebagai path, dan jangan mengubah atribut `data-` pada grup tulisan dengan tangan. `<text>` bergantung pada font di tiap komputer dan ditolak.
+- Tidak didukung (build menolak dan menyebut barisnya): `<text>`, gambar bitmap, filter, mask, marker, mode campur, gradient berulang, dan titik fokus gradient. Ubah teks dan efek menjadi path dulu.
 - Yang disembunyikan (`display: none`) tidak digambar. Kecuali part itu sendiri atau layernya: part yang disembunyikan selagi menggambar tetap dibangun.
 - Part debu (`dust`) dipakai sebagai gambar kecil. `data-box="x y lebar tinggi"` padanya menetapkan bingkai gambar itu; tanpa itu, seperti pada gambar dari Figma dan Affinity, bingkainya adalah luas yang ditutupi part tersebut. Part ini tidak boleh memakai gradient, clipPath, `<use>`, atau kelas.
 

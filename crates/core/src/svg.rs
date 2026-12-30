@@ -88,6 +88,11 @@ const REFUSED: [(&str, &[&str]); 8] = [
             "fill stroke",
             "fill stroke markers",
             "fill markers stroke",
+            "stroke",
+            "stroke fill",
+            "stroke fill markers",
+            "stroke markers",
+            "stroke markers fill",
         ],
     ),
     ("vector-effect", &["none"]),
@@ -154,6 +159,8 @@ struct Style<'a> {
     join: &'a str,
     miter: Option<f64>,
     dashes: Rc<Dashes>,
+    /// The stroke lies behind the fill.
+    behind: bool,
     opacity: f64,
     visible: bool,
 }
@@ -188,6 +195,7 @@ impl State<'_> {
             join: "miter",
             miter: None,
             dashes: Rc::default(),
+            behind: false,
             opacity: 1.0,
             visible: true,
         };
@@ -796,6 +804,7 @@ impl<'a> Reader<'_, 'a> {
                 None => o.miter,
             },
             dashes: self.dashes(el, &o.dashes),
+            behind: here("paint-order").map_or(o.behind, |v| v.starts_with("stroke")),
             opacity: o.opacity * self.share(el, "opacity", 1.0),
         };
         Some(State { to, clip, style })
@@ -959,6 +968,9 @@ impl<'a> Reader<'_, 'a> {
             };
             out.push(("stroke", fill));
         }
+        if style.behind {
+            out.reverse();
+        }
         out
     }
 
@@ -1071,6 +1083,13 @@ impl<'a> Reader<'_, 'a> {
                     path.close_path();
                 }
                 path
+            }
+            // Words are one shape for the colour that all of them have.
+            "g" if edit::words::is_words(el) => {
+                let letters = el.children().filter(|k| k.has_tag_name("path"));
+                letters
+                    .flat_map(|k| self.transform(k) * self.shape(k, to))
+                    .collect()
             }
             _ => BezPath::from_svg(el.attribute("d").unwrap_or("")).unwrap_or_else(|e| {
                 self.error(el, &format!("the path cannot be read: {e}"));
@@ -1526,6 +1545,25 @@ mod tests {
         }
         assert_eq!(areas.len(), wanted.len());
         near(outline, 10000.0 + 4.0 * 500.0 + 25.0 * PI);
+    }
+
+    #[test]
+    fn a_stroke_lies_behind_the_fill_if_the_file_says_so() {
+        let first = |order: &str| {
+            let (areas, _, log) = drawn(&format!(
+                r##"<g id="p" {order}><path fill="#FF0000" stroke="#000" stroke-width="2" d="M0 0H100V100H0Z"/></g>"##
+            ));
+            assert!(log.0.is_empty(), "{:?}", log.0);
+            areas[0]
+        };
+        near(first(""), 10000.0);
+        near(first("paint-order=\"normal\""), 10000.0);
+        for behind in [
+            "paint-order=\"stroke\"",
+            "style=\"paint-order:stroke fill\"",
+        ] {
+            near(first(behind), 102.0 * 102.0 - 98.0 * 98.0);
+        }
     }
 
     #[test]

@@ -623,6 +623,7 @@ bonekit build hero -o mygame/characters
 bonekit build hero villain -o mygame/characters   # several at once
 bonekit watch hero -o mygame/characters           # builds again whenever the drawing or the data is saved
 bonekit look hero -o hero.png                     # every movement as one picture, without Godot
+bonekit text hero "Buy now" --id label --at 120,56 --size 24   # words in the drawing, see Words in a drawing
 bonekit guide                                     # how to make a good character, for agents and for people
 bonekit mcp                                       # connects an agent, see With an AI agent
 ```
@@ -647,6 +648,7 @@ A **hint** stops nothing. `bonekit check` shows it when something can be built a
 - a part is drawn across its bones instead of along them, a joint lies far from what it turns, or a chain lies beside its drawing;
 - large parts are one flat shape each;
 - paths of the drawing are those of an example or of the template;
+- [words](#words-in-a-drawing) say something else than their letters show, because somebody changed only the attribute;
 - a [drawn thing](#a-drawn-switch-a-loader-an-icon) reaches past its `box` while nothing plays, so it does not fit its element.
 
 A hint can be wrong. You know better what you meant.
@@ -751,17 +753,49 @@ bonekit look jump.mp4 --from 0.3 --to 0.7 --moments 12 -o middle.png    # the pa
 - The film stays on your computer. It is read by `bonekit` itself, and no other program is started. What an agent looks at is the sheet, and that goes to the maker of the agent.
 - Best are films from the side, with one figure, the whole body in view, a still camera and one movement.
 
+### Words in a drawing
+
+`bonekit text` puts words into `drawing.svg`, and changes those that it wrote:
+
+```sh
+bonekit text button "Buy now" --id label --at 120,56 --align center --size 24 --font Fredoka --weight 600 --fill "#FFFFFF"
+bonekit text button "Sold out" --id label              # other words in the same place
+bonekit text button --id label --size 20               # the same words, smaller
+```
+
+Every letter becomes a shape of its own, so a page, a game and every drawing program shows the words as you see them, without the font. The group around them remembers in `data-` attributes what they say and how. It is an ordinary group otherwise: put it into a part, turn it, colour it, let it move. When the words are written again, all of that stays, also what a single letter has of its own, such as another colour, as long as that letter is still there.
+
+| | |
+|---|---|
+| `--id` | Its name. With the name of words that are there, they are changed, and what you leave out stays as it was |
+| `--at` | `x,y` in the units of the drawing: the line on which the letters of the first line stand, and what `--align` says of it. New words need it |
+| `--size` | Of the font, in the units of the drawing. Capitals are about 0.7 of it high. New words need it |
+| `--align` | `left`, `center` or `right`: what of each line is at x |
+| `--font` | `Inter`, `Fredoka`, `Nunito`, `Space Grotesk`, `Fraunces`, `Caveat`, `Bangers` or `JetBrains Mono`. They are inside the program |
+| `--weight` | 400 is usual, 700 is bold. The nearest that the font has is taken |
+| `--spacing` | More room between the letters, or less |
+| `--fill` | The colour |
+| `--into` | The group that new words go into. In a character or a component this has to be a part, or they are not built |
+| `--anew` | Writes them also where that loses something that was changed by hand |
+
+- `\n` in the words begins a new line. Lines do not break by themselves.
+- The answer says where the words lie, such as `x 75.2 to 164.6, y 38.5 to 56.3`, so you can see whether they fit.
+- If somebody moved a point of a letter, or a letter with a look of its own would go, nothing is written, and it says so. `--anew` writes all the same.
+- The fonts have the letters of nearly every language that is written in Latin letters, and some have Cyrillic and Greek. They have no Arabic, Chinese, Japanese or emoji; then nothing is written, and it says which letters are missing.
+- Words that were drawn as paths, by hand or by an agent, are shapes and stay shapes.
+- The fonts are under the [SIL Open Font License](https://openfontlicense.org). What you draw with them is yours, and the licence does not reach it.
+
 ### With an AI agent
 
 Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, the style of the examples, and twelve topics to look up: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `take`, `ui`, `follow`, `picture` and `alive`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, and of the finished things for a page below them, so that it sees the finish that is expected.
 
 `bonekit new` puts an `AGENTS.md` into the new folder. Most agents read a file of that name by themselves, and its few lines send them to the guide. In the folder of a mascot they also say that it is one. The build does not look at it; delete it if you like.
 
-**Connecting it.** An agent that speaks the Model Context Protocol can be given five tools instead: `guide`, `new`, `check`, `look` and `build`. They do what the commands of these names do, and `look` hands over the picture itself. The [README](../README.md#with-an-ai-agent) says what to enter for Claude Code and opencode, and `bonekit mcp --help` has the form that many other programs use.
+**Connecting it.** An agent that speaks the Model Context Protocol can be given six tools instead: `guide`, `new`, `check`, `look`, `text` and `build`. They do what the commands of these names do, and `look` hands over the picture itself. The [README](../README.md#with-an-ai-agent) says what to enter for Claude Code and opencode, and `bonekit mcp --help` has the form that many other programs use.
 
 - The tools work in one folder and nowhere else: the one in which the server starts, or the one you name, `bonekit mcp /path/to/project`. Paths and links that lead out are refused. A whole home folder is refused too.
-- Where that folder is itself the folder of a character, as in the chat of the editor, there is only this one: `new` is refused, and so are `check`, `look` and `build` for another one.
-- They use no network and start no other program. They read `drawing.svg`, `character.toml` and films that lie in the folder, and write only new character folders and `.bonekit` files.
+- Where that folder is itself the folder of a character, as in the chat of the editor, there is only this one: `new` is refused, and so are `check`, `look`, `text` and `build` for another one.
+- They use no network and start no other program. They read `drawing.svg`, `character.toml` and films that lie in the folder, and write only new character folders, `.bonekit` files, and with `text` words into `drawing.svg`.
 - The agent writes the two files with its own tools. One that cannot write files needs another program around it.
 
 You can work on the same character meanwhile. The [editor](#the-editor) shows every change of the agent within a moment, marks it, and copies what you point at as a line for the agent, see [Working with another agent](#working-with-another-agent).
@@ -831,6 +865,7 @@ Press *Blank canvas* on the start screen, or **Draw**, the key 1, while a charac
 | *Pen* (P) | A click sets a corner, a pull sets a point with a curve. A click on the first point closes the shape, Enter or Escape ends the line open. Undo takes back one point at a time |
 | *Pencil* (N) | Draw as on paper. The stroke becomes a calm line with few points, which you can go on changing |
 | *Points* (A), or a double click on a shape | Its points show. Pull one, or several at once with Shift or a frame. A press on the line sets a new one, Delete takes one out. The two small ones beside a point bend the curve, with Alt each alone. A double click makes a corner of a smooth point, or the other way round |
+| *Text* (T) | A press puts words there, and you type them on the canvas. Enter begins a new line, Escape or a press beside them ends it. A press on words that are there, or a double click with *Select*, writes them again |
 | *Select* (V), and a shape | Moves it. The points around it change its size, and Shift keeps the proportion. The round one above turns it. A line has a point at each end |
 | Shift and a click, or a frame pulled around several | They are moved together. Ctrl+G, on a Mac Cmd+G, makes one group of them, with Shift it is taken apart |
 | A double click on a group | You are in the group, and take one shape of it. Escape leads out again |
@@ -844,6 +879,16 @@ At the right, *Design* has the same as numbers: place, size and turn, how round 
 - **A line** has flat, round or square ends, and pointed, round or cut corners, below its width. *Dashes* cut it: the first number is how long they are, the second how long the gaps between them. With round ends and a length of 0 they are dots.
 - **Several shapes at once** share their numbers and colours, and where they differ it says *Mixed*: what you type then goes to all of them. *Arrange* brings them to one side or to the middle, and with three or more it makes the gaps between them even.
 - **One shape out of several.** *Join* makes one of all of them, *Subtract* cuts the others out of the one at the back, and *Intersect* leaves only what all of them cover. Curves stay curves, so the new shape has few points and can be changed at them. After *Join* and *Intersect* it has the name and the colours of the shape in front, after *Subtract* those of the one at the back. Parts that the character moves each on its own are not joined, and the editor says so.
+
+**Words** are one thing in the layers, called by what they say. *Design* has what they say, their font, each name in its own letters, their size, weight and spacing, and to which side they stand. Eight fonts are inside the editor: Inter, Fredoka, Nunito, Space Grotesk, Fraunces, Caveat, Bangers and JetBrains Mono. Every letter is a shape in the file, so a web page, a game and other drawing programs show the words without the font, see [Words in a drawing](#words-in-a-drawing).
+
+- **They can always be written again**, also after they were moved, turned, put into a part that moves, or given a colour, a gradient, a stroke or dashes. All of that stays, and so do the joints and the movements.
+- **One letter with a look of its own**, such as another colour, keeps it while you type around it. If that letter goes, the editor asks before its look is lost. It asks too when somebody has moved a point of a letter, because writing the words again draws every letter new.
+- **Join, Subtract and Intersect** make one shape of words, and *Make plain shapes* makes a group of ordinary ones. Nobody can type them any more after that, so the first three ask before they do it. Undo brings the words back.
+- **A font of your computer** stands behind *On this computer*, at the end of the list of fonts. Type a part of its name to find it. The words become shapes as with the other eight, so they show everywhere, but they can be written again only on a computer that has the font, and `bonekit text` does not know it. What the maker of a font has marked as not to be embedded is grey and cannot be taken. The licence of any other one is between you and its maker. The editor only reads these fonts, and nothing about them leaves the computer.
+- **A font that is not there**, because somebody else wrote the words with it, changes nothing: the words show as before. To write them again, choose another font, or install it and open *On this computer* once more.
+- **Letters that a font does not have** are left out, and the editor says which. None of the eight has Arabic, Chinese, Japanese or emoji; a font of your computer may have the first three.
+- **Words that were drawn as shapes**, by an older agent or by another program, stay shapes.
 
 The **layers** are at the left, each with a small picture. The top one lies in front. Pull a layer to another place or into a group, press the eye to hide it, or the lock so that no click on the canvas takes it. A double click gives it another name. Copy, paste, duplicate, delete, and to the front and back work with the usual keys; *Settings > Shortcuts* has all of them. Everything can be undone.
 
@@ -1264,7 +1309,8 @@ Adding bones and parts, the points of the eyes, the numbers of waves, `.show`, e
 - Cut shadows and patterns with the silhouette: `<clipPath id="x_c"><use href="#x_s"/></clipPath>`, then `<g clip-path="url(#x_c)">`. The clipPath may stand inside its part.
 - **What a person goes on with by hand** in [Draw](#drawing-in-the-editor) is written the plain way: round corners as `rx` on a `<rect>` and as a path only where the corners differ, dashes as `stroke-dasharray` with two lengths, a gradient as a `<linearGradient>` or `<radialGradient>` of its own for each shape, opacity on the shape or its group.
 - Supported: `path` (all commands, also paths that cross themselves), `circle`, `ellipse`, `rect` with or without round corners, `polygon`, `polyline`, `line`, `use`, `g`, every `transform` including `matrix()`, `fill`, `fill-rule`, `stroke`, `stroke-linecap/linejoin/miterlimit`, `stroke-dasharray` and `stroke-dashoffset`, opacity, `clipPath`, and `linearGradient` and `radialGradient` with `gradientTransform`. All of it may be written as attributes, in `style="..."` or in a `<style>` sheet (tag, class and id selectors). Colours: `#RRGGBB`, `rgb()` or a colour name.
-- Not supported, and refused with the line number: text, bitmaps, filters, masks, markers, blend modes, repeating gradients and gradients with a focus. Turn text and effects into paths first.
+- **Words** are written with [`bonekit text`](#words-in-a-drawing), or with the tool `text`, and changed with it: never draw letters as paths yourself, and do not change the `data-` attributes of a group of words by hand. `<text>` depends on the fonts of each computer and is refused.
+- Not supported, and refused with the line number: `<text>`, bitmaps, filters, masks, markers, blend modes, repeating gradients and gradients with a focus. Turn text and effects into paths first.
 - Hidden things (`display: none`) are not drawn. The exception is a part itself, and the layer around it: a part that you hid while drawing is still built.
 - The dust part is used as a small picture. `data-box="x y width height"` on it sets the frame of that picture; without it, as in drawings from Figma and Affinity, the frame is what the part covers. It cannot use gradients, clipPath, `<use>` or classes.
 
