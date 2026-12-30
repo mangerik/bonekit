@@ -177,6 +177,8 @@ struct Tab {
     first: Option<First>,
     /// What stands on the stage is not all that is in the files.
     veiled: bool,
+    /// It is only the drawing, because character.toml does not fit to it yet.
+    sketched: bool,
     ready: bool,
     /// The small picture beside its name, and the version of the character on it.
     face: Option<(u64, Canvas)>,
@@ -229,6 +231,7 @@ impl Tab {
             making: None,
             first,
             veiled: false,
+            sketched: false,
             ready: false,
             face: None,
             worked: false,
@@ -312,26 +315,27 @@ impl Tab {
             }
             return;
         }
-        let version = document.version;
-        let Some(finished) = document.character.clone() else {
+        let mut version = document.version;
+        let Some(good) = document.character.clone() else {
             return;
         };
         let first = self.first.as_mut().filter(|f| f.hides());
         let hides = first.is_some();
         let finished = match first {
             Some(first) => {
-                let finished = first.veil(version, &finished);
+                let finished;
+                (version, finished) = first.now(document, &good, ctx);
                 if !first.has_parts() {
                     self.face = None;
                     return;
                 }
                 finished
             }
-            None => finished,
+            None => good,
         };
         // Those that are not whole count otherwise.
         let sign = if hides {
-            u64::MAX / 2 - version
+            (u64::MAX / 2).wrapping_sub(version)
         } else {
             version
         };
@@ -1031,16 +1035,16 @@ impl App {
         let Some(finished) = document.character.clone() else {
             return;
         };
-        let version = document.version;
         if let Some(first) = &mut self.tab.first {
             first.follow(document, &self.tab.chat);
         }
         let first = self.tab.first.as_mut().filter(|f| f.hides());
         let hides = first.is_some();
-        let finished = match first {
-            Some(first) => first.veil(version, &finished),
-            None => finished,
+        let (version, finished) = match first {
+            Some(first) => first.now(document, &finished, ctx),
+            None => (document.version, finished),
         };
+        let sketch = version != document.version;
         if hides {
             // There is nothing yet that a hand could take.
             self.tab.mode = Mode::Watch;
@@ -1051,7 +1055,7 @@ impl App {
         let new = new || self.tab.veiled != hides;
         // A change of the files may be the agent's, which has not said so yet.
         let open = self.tab.chat.writes() && !self.tab.chat.wrote(&finished.texts);
-        let open = open && document.has_news() && self.tab.stage.shows.agent;
+        let open = open && !sketch && document.has_news() && self.tab.stage.shows.agent;
         let unsaid = new
             && open
             && self.tab.shown.is_some()
@@ -1092,7 +1096,8 @@ impl App {
                 finished,
             };
             // Only what the agent itself has written is shown as its work.
-            let own = self.tab.chat.wrote(&shown.finished.texts) && document.has_news();
+            let own = sketch || self.tab.chat.wrote(&shown.finished.texts);
+            let own = own && document.has_news();
             let c = &shown.finished.character;
             let is_ui = thing::is_ui(c);
             if let Some(before) = &before {
@@ -1135,7 +1140,9 @@ impl App {
                 }
             }
             if let Some(before) = before.filter(|_| own && self.tab.stage.shows.agent) {
-                self.tab.show.arrive(before, &shown);
+                // What was seen of the drawing alone is not drawn once more.
+                let drawn = std::mem::replace(&mut self.tab.sketched, sketch);
+                self.tab.show.arrive(before, &shown, drawn);
             }
             self.tab.shown = Some(shown);
         }
@@ -2261,7 +2268,11 @@ impl App {
         look::title(ui.painter(), title, None, "Bones", &count.to_string());
         if count == 0 {
             let mut y = title.bottom() + 4.0;
-            look::note(ui.painter(), r, &mut y, "No parts yet.");
+            let says = match self.tab.first.as_ref().is_some_and(First::has_parts) {
+                true => "The bones come next.",
+                false => "No parts yet.",
+            };
+            look::note(ui.painter(), r, &mut y, says);
         }
         let chosen = match (self.tab.mode, &self.tab.hand.chosen) {
             (Mode::Joints, _) => self.tab.bench.chosen().map(|j| j.bone.clone()),
@@ -4038,7 +4049,9 @@ impl eframe::App for App {
             // While the pointers of the agent are there, they show it.
             let there =
                 ctx.animate_bool_with_time(egui::Id::unique(("marks", self.tab.id)), !awake, 0.4);
-            if !document.news.is_empty() && there > 0.0 && !awake {
+            // Of something that is being made, all is new.
+            let marked = !self.tab.veiled && !document.news.is_empty();
+            if marked && there > 0.0 && !awake {
                 match self.tab.mode {
                     Mode::Joints => self.tab.bench.news(ui, sky, place, &document.news, there),
                     _ => self

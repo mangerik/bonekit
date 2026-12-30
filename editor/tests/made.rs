@@ -239,6 +239,77 @@ fn a_new_component_is_seen_as_it_is_written() {
 }
 
 /// However it ends, there is a line about it and a way on.
+/// Agents write the drawing a minute before character.toml. What is drawn is seen meanwhile, and only once.
+#[test]
+fn the_drawing_is_seen_before_it_can_move() {
+    let home = home("made-sketch");
+    let folder = home.join("new-one");
+    let mut window = open(&home, &folder);
+    make(&mut window, "Mascot", "Grow a green lamp", "new-one");
+    wait(&mut window, |w| works(w.harness.state()));
+    let new = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+<g id="post"><rect x="370" y="380" width="60" height="320" fill="#00C040"/></g>
+<g id="shade"><path d="M300 400 L340 260 L460 260 L500 400 Z" fill="#00FF40"/></g>
+</svg>
+"##;
+    let place = folder.parent().unwrap().parent().unwrap();
+    std::fs::write(place.join("new.svg"), new).unwrap();
+    order(
+        &folder,
+        1,
+        &format!("draw {}", place.join("new.svg").display()),
+    );
+    wait(&mut window, |w| w.harness.state().agent_shows());
+    assert!(
+        !window
+            .harness
+            .state()
+            .document()
+            .unwrap()
+            .problems
+            .is_empty()
+    );
+    window.run(30);
+    window.picture("made-sketch-1-line");
+    wait(&mut window, |w| !w.harness.state().agent_shows());
+    window.run(30);
+    window.picture("made-sketch-2-drawing");
+    assert!(points(&mut window, green) > 2000, "what is drawn is seen");
+    assert_eq!(points(&mut window, warm), 0, "and nothing of the sample");
+    assert!(written(&window, "Nothing to play yet") && written(&window, "The bones come next."));
+    // Now it gets its bones and a move.
+    let data = r#"[character]
+kind = "mascot"
+origin = [400, 700]
+shadow = [90, 12]
+
+[bones]
+root = ["", [400, 700]]
+post = ["root", [400, 700]]
+shade = ["post", [400, 390]]
+
+[parts]
+post = { bone = "post" }
+shade = { bone = "shade" }
+
+[clip.nod]
+length = 2.0
+shade = [[0, 0], [1, 8], [2, 0]]
+"#;
+    writes(&folder, 2, data, new);
+    wait(&mut window, |w| there(w, "nod"));
+    window.picture("made-sketch-3-bones");
+    assert!(
+        points(&mut window, green) > 2000,
+        "it is not drawn once more"
+    );
+    order(&folder, 3, "end");
+    wait(&mut window, |w| !works(w.harness.state()));
+    window.run(5);
+    assert!(points(&mut window, green) > 2000 && !there(&window, "Try again"));
+    gone(&home);
+}
+
 #[test]
 fn says_when_nothing_came_and_tries_again() {
     for (wish, says) in [

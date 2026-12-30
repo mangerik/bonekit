@@ -2,13 +2,18 @@
 //! builds and for which nobody has asked. As long as the files are still that, nothing of it is shown, and afterwards only
 //! what differs from it, until the agent is done.
 //!
+//! Most agents write the whole drawing first, and character.toml a minute later. Until the two fit together again what is
+//! drawn stands there as it is, without moves.
+//!
 //! A note beside the settings keeps this until then, because the window may be closed in the middle.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::mpsc::{Receiver, channel};
 
-use eframe::egui::{Align2, Color32, Pos2, Rect, Shape, Stroke, Ui, pos2, vec2};
+use bonekit_core::Scene;
+use eframe::egui::{Align2, Color32, Context, Pos2, Rect, Shape, Stroke, Ui, pos2, vec2};
 use serde_json::{Value, json};
 
 use crate::agent::Changes;
@@ -36,6 +41,17 @@ pub struct First {
     /// Why nobody is at it any more, although it is not done.
     ended: Option<String>,
     seen: Option<Seen>,
+    sketch: Sketch,
+}
+
+/// The drawing alone.
+#[derive(Default)]
+struct Sketch {
+    /// The text of the last one that was begun, and where it comes from.
+    of: String,
+    inbox: Option<Receiver<Option<Finished>>>,
+    /// The last one that could be shown, and which change of the document it was.
+    made: Option<(u64, Arc<Finished>)>,
 }
 
 /// What is shown of one version of the character.
@@ -70,6 +86,7 @@ impl First {
             agent: None,
             ended: None,
             seen: None,
+            sketch: Sketch::default(),
         };
         first.note();
         first
@@ -99,6 +116,7 @@ impl First {
             agent: None,
             ended: Some("The window was closed before it was done.".into()),
             seen: None,
+            sketch: Sketch::default(),
         })
     }
 
@@ -166,6 +184,8 @@ impl First {
             self.finish();
         } else if self.works {
             let agent = chat.agent_name().or(self.agent.clone());
+            // One that dies at once has not been seen at work.
+            let agent = agent.or(chat.agent().map(|a| a.name.clone()));
             let agent = agent.unwrap_or("The agent".into());
             let disk = self.on_disk();
             let texts = [&document.text, &document.drawing];
@@ -194,8 +214,67 @@ impl First {
         !self.done
     }
 
+    /// What can be shown of the document now, and its number, which is another one for everything else that is shown.
+    pub fn now(
+        &mut self,
+        document: &Document,
+        good: &Arc<Finished>,
+        ctx: &Context,
+    ) -> (u64, Arc<Finished>) {
+        let halfway = !document.problems.is_empty() && good.texts == self.sample;
+        let halfway = halfway && document.drawing != self.sample[1];
+        if halfway && let Some((of, sketch)) = self.sketched(document, ctx) {
+            let version = u64::MAX - of;
+            let names = |bones: bool| match bones {
+                true => {
+                    let bones = &sketch.character.file.head.bones;
+                    bones.iter().map(|b| b.name.clone()).collect()
+                }
+                false => sketch
+                    .character
+                    .clips
+                    .iter()
+                    .map(|c| c.name.clone())
+                    .collect(),
+            };
+            self.seen = Some(Seen {
+                version,
+                finished: sketch.clone(),
+                clips: names(false),
+                bones: names(true),
+                parts: true,
+            });
+            return (version, sketch);
+        }
+        (document.version, self.veil(document.version, good))
+    }
+
+    /// The new drawing as it stands in the file. It is made ready beside the window, and the one before stays until then.
+    fn sketched(&mut self, document: &Document, ctx: &Context) -> Option<(u64, Arc<Finished>)> {
+        if self.sketch.of != document.drawing {
+            let (outbox, inbox) = channel();
+            let data = still(self.kind, &self.sample, &document.drawing);
+            let texts = data.map(|data| [data, document.drawing.clone()]);
+            let (name, ctx) = (document.name.clone(), ctx.clone());
+            std::thread::spawn(move || {
+                let _ = outbox.send(texts.and_then(|t| Finished::of(&name, t)));
+                ctx.request_repaint();
+            });
+            self.sketch.of.clone_from(&document.drawing);
+            self.sketch.inbox = Some(inbox);
+        }
+        let made = self.sketch.inbox.as_ref().and_then(|i| i.try_recv().ok());
+        if let Some(made) = made {
+            self.sketch.inbox = None;
+            if let Some(made) = made {
+                self.sketch.made = Some((document.revision, Arc::new(made)));
+            }
+        }
+        self.sketch.made.clone()
+    }
+
     /// The character without what is only the sample.
-    pub fn veil(&mut self, version: u64, finished: &Arc<Finished>) -> Arc<Finished> {
+    fn veil(&mut self, version: u64, finished: &Arc<Finished>) -> Arc<Finished> {
         if let Some(seen) = self.seen.as_ref().filter(|s| s.version == version) {
             return seen.finished.clone();
         }
@@ -227,7 +306,9 @@ impl First {
         let mut there: Vec<bool> = bones
             .iter()
             .map(|b| {
-                !known.contains(&b.name) || changes.parts.values().any(|own| own.contains(&b.name))
+                !known.contains(&b.name)
+                    || changes.parts.contains_key(&b.name)
+                    || changes.parts.values().any(|own| own.contains(&b.name))
             })
             .collect();
         for i in (0..there.len()).rev() {
@@ -337,6 +418,55 @@ impl First {
         }
         pressed
     }
+}
+
+/// A character.toml under which a new drawing stands as it is: each new group is a part, and nothing moves. A lid and an
+/// open mouth are left out, because they lie over the rest until it is said when they are seen, and so is what is drawn
+/// for one eye and used for both. Agents keep the names of the sample for those. None for what is no figure: a control
+/// has parts on each other of which only some are seen at a time.
+fn still(kind: Being, sample: &[String; 2], drawing: &str) -> Option<String> {
+    if !matches!(kind, Being::Game | Being::Mascot) {
+        return None;
+    }
+    let table: toml::Table = toml::from_str(&sample[0]).ok()?;
+    let named =
+        |section: &str, name: &str| Some(table.get(section)?.get(name)?.as_str()?.to_string());
+    let mut out: Vec<String> = named("face", "mouth_open").into_iter().collect();
+    for (_, eye) in table
+        .get("eyes")
+        .and_then(|e| e.as_table())
+        .into_iter()
+        .flatten()
+    {
+        let pieces = ["iris", "pupil", "glint", "lid", "lid_low"];
+        out.extend(
+            pieces
+                .iter()
+                .filter_map(|p| Some(eye.get(p)?.as_str()?.to_string())),
+        );
+    }
+    let old = Scene::read(&sample[1], None).ok()?;
+    let new = Scene::read(drawing, None).ok()?;
+    let [_, changed] = bonekit_core::changes((&sample[1], &old), (drawing, &new));
+    let parts = new.kids(0).filter(|i| {
+        let mut own = changed.iter();
+        new.elements[*i].is_group() && own.any(|c| new.within(*c, *i) || new.within(*i, *c))
+    });
+    let parts = parts.filter_map(|i| new.elements[i].id.clone());
+    let parts: Vec<String> = parts.filter(|id| !out.contains(id)).collect();
+    let (is, was) = (new.frame?, old.frame?);
+    // On the ground, which most agents leave where it is.
+    let own = table.get("character")?.get("origin")?.as_array()?;
+    let ground = own.get(1)?.as_integer()? as f64;
+    let ground = is.y0 + (ground - was.y0) * is.height() / was.height();
+    let at = format!("[{}, {ground}]", is.center().x);
+    let line = |id: &String| format!("{id:?} = {{ bone = \"body\" }}\n");
+    (!parts.is_empty()).then(|| {
+        format!(
+            "[character]\nkind = \"mascot\"\norigin = {at}\nshadow = [0, 0]\n[bones]\nroot = [\"\", {at}]\nbody = [\"root\", {at}]\n[parts]\n{}",
+            parts.iter().map(line).collect::<String>()
+        )
+    })
 }
 
 /// Words on the light sheet that matter less.

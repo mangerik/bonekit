@@ -645,14 +645,19 @@ impl Show {
         hand.rest(now);
     }
 
-    /// A new character stands in the files. `before` is what was shown.
-    pub fn arrive(&mut self, before: Shown, now: &Shown) {
+    /// A new character stands in the files. `before` is what was shown. If this was only its drawing, the parts that are
+    /// there already are not drawn again.
+    pub fn arrive(&mut self, before: Shown, now: &Shown, sketched: bool) {
         let [old, new] = [&before.finished, &now.finished];
         let texts = [old, new].map(|f| f.texts.each_ref().map(|t| &t[..]));
-        let changes = Changes::between(texts[0], texts[1]);
+        let mut changes = Changes::between(texts[0], texts[1]);
         let (Some(a), Some(b)) = (names(&old.bytes), names(&new.bytes)) else {
             return;
         };
+        if sketched && texts[0][1] == texts[1][1] {
+            let there = |name: &String| a.iter().flatten().any(|s| s.0 == *name);
+            changes.parts.retain(|name, _| !there(name));
+        }
         if changes.is_empty() {
             return;
         }

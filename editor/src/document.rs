@@ -153,6 +153,12 @@ impl Finished {
 }
 
 impl Finished {
+    /// What becomes of these two texts, or nothing if they do not fit together.
+    pub fn of(name: &str, texts: [String; 2]) -> Option<Finished> {
+        let c = bonekit_core::compile_text(name, &texts[0], &texts[1]).ok()?;
+        Finished::read(c.bytes, c.origin, c.built_in, texts).ok()
+    }
+
     /// The same once more, to change something in it.
     pub fn again(&self) -> Finished {
         Finished {
