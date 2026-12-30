@@ -270,6 +270,8 @@ pub struct Chat {
     /// Whether the line about what is in view goes along.
     pub with_view: bool,
     pub items: Vec<Item>,
+    /// How many messages went out since the window was opened.
+    pub sent: usize,
     talk: Option<Talk>,
     /// Waits until the person has read where it goes.
     pub unread: Option<Message>,
@@ -338,6 +340,7 @@ impl Default for Chat {
             film: None,
             films: folder_for_films(),
             sent_films: 0,
+            sent: 0,
             trouble: None,
             seconds: None,
             large: None,
@@ -927,6 +930,7 @@ impl Chat {
         self.film = None;
         self.trouble = None;
         self.items.push(Item::Person(message.clone()));
+        self.sent += 1;
         // Until the agent says that it is done.
         self.broken = true;
         let again = std::mem::take(&mut self.once_more);

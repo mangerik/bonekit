@@ -34,6 +34,8 @@ pub struct First {
     sample: [String; 2],
     /// The agent is at it, and what became of it is not known yet.
     works: bool,
+    /// How many messages had gone out when it was last looked at.
+    sent: usize,
     /// Something was made, and all of it is shown.
     done: bool,
     /// How the one that is at it is called, because nobody knows it any more when it has died.
@@ -82,6 +84,7 @@ impl First {
             traced,
             sample: [document.text.clone(), document.drawing.clone()],
             works: true,
+            sent: 0,
             done: false,
             agent: None,
             ended: None,
@@ -112,6 +115,7 @@ impl First {
             traced: all["traced"] == true,
             sample: [word("data")?, word("drawing")?],
             works: false,
+            sent: 0,
             done: false,
             agent: None,
             ended: Some("The window was closed before it was done.".into()),
@@ -161,6 +165,7 @@ impl First {
 
     /// Looks what has become of it.
     pub fn follow(&mut self, document: &Document, chat: &Chat) {
+        let went = std::mem::replace(&mut self.sent, chat.sent) < chat.sent;
         let Some(finished) = &document.character else {
             return;
         };
@@ -172,6 +177,11 @@ impl First {
             self.note();
         } else if self.done {
             return;
+        }
+        // A short turn on a slow computer is over before it was seen at work.
+        if went {
+            self.works = true;
+            self.ended = None;
         }
         if chat.busy() {
             self.works = true;

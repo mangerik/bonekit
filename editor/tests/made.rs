@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use bonekit_editor::App;
-use eframe::egui::{Event, pos2, vec2};
+use eframe::egui::{Event, Key, pos2, vec2};
 use egui_kittest::kittest::Queryable;
 use kit::{Window, drop_files, own_folder, programs, root};
 
@@ -360,6 +360,37 @@ fn says_when_nothing_came_and_tries_again() {
         drop(window);
         gone(&home);
     }
+}
+
+/// A turn may begin and end between two pictures of the window, on a slow computer.
+#[test]
+fn a_turn_that_nobody_saw_counts_too() {
+    let home = home("made-quick");
+    let folder = home.join("new-one");
+    let mut window = open(&home, &folder);
+    make(&mut window, "Mascot", "hello", "new-one");
+    wait(&mut window, |w| there(w, "Try again"));
+    let [data, drawing] = files(&folder);
+    writes(&folder, 1, &data, &repainted("mascot", &drawing));
+    order(&folder, 2, "end");
+    type_in(&mut window, "Say what should change", "Grow");
+    // Letting go of the key would be one more picture at once.
+    window.harness.event(Event::Key {
+        key: Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Default::default(),
+    });
+    for _ in 0..4 {
+        window.run(1);
+        std::thread::sleep(Duration::from_millis(700));
+    }
+    wait(&mut window, |w| {
+        !there(w, "Try again") && written(w, "idle")
+    });
+    drop(window);
+    gone(&home);
 }
 
 /// The window is closed in the middle: what was written is there again, and nothing of the sample.

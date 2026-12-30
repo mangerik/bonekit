@@ -285,11 +285,11 @@ pub fn programs(folder: &Path, names: &[&str]) -> Vec<PathBuf> {
     let place = folder.parent().unwrap().join("programs");
     std::fs::create_dir_all(&place).unwrap();
     for name in names {
-        std::fs::copy(
-            stand_in(),
-            place.join(format!("{name}{}", std::env::consts::EXE_SUFFIX)),
-        )
-        .unwrap();
+        let program = place.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
+        // Linux does not write over one that still runs, from a window that was just closed.
+        if !program.exists() {
+            std::fs::copy(stand_in(), program).unwrap();
+        }
     }
     vec![place]
 }
