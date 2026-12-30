@@ -636,11 +636,16 @@ impl App {
     }
 
     /// An empty canvas in a tab of its own. It lies beside the settings until it is saved and gets a name.
-    fn start_drawing(&mut self, ctx: &egui::Context) {
+    /// Whether that went well.
+    fn start_drawing(&mut self, ctx: &egui::Context) -> bool {
         match settings::new_draft(UNTITLED, BLANK) {
             Ok(folder) => self.open(&folder, ctx),
-            Err(trouble) => self.start.refused = Some(trouble),
+            Err(trouble) => {
+                self.start.refused = Some(trouble);
+                return false;
+            }
         }
+        true
     }
 
     /// Opens a drawing of another program. It is copied, so that its own file stays as it is.
@@ -2912,7 +2917,10 @@ impl App {
             Some(news::Asked::Try) => {
                 self.news = None;
                 self.close_pages();
-                self.start_drawing(ui.ctx());
+                // The picture beside the news is about words, so they are what is tried.
+                if self.start_drawing(ui.ctx()) {
+                    self.tab.draw.begin_with_words();
+                }
             }
             None => {}
         }
@@ -3874,7 +3882,7 @@ impl eframe::App for App {
                     }
                 }
                 Some(Pressed::Ask) => self.choose_folder(&ctx),
-                Some(Pressed::Draw) => self.start_drawing(&ctx),
+                Some(Pressed::Draw) => _ = self.start_drawing(&ctx),
                 Some(Pressed::File) => {
                     if let Some(file) = (self.pick)() {
                         match attach::is_picture(&file) {

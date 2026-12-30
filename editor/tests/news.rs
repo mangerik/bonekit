@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use eframe::egui::{Key, Modifiers, Vec2, vec2};
+use eframe::egui::{Event, Key, Modifiers, Pos2, Rect, Vec2, vec2};
 use egui_kittest::kittest::Queryable;
 use kit::{Window, copy_of, own, settings};
 
@@ -47,18 +47,18 @@ fn shown(window: &Window) -> bool {
     there(window, "Got it")
 }
 
-/// The flower in the picture, which is read and drawn beside the window.
+/// The button in the picture, which is read and drawn beside the window.
 fn wait_for_the_picture(window: &mut Window) {
     let begun = std::time::Instant::now();
-    let petal = |p: &image::Rgba<u8>| p.0[2] > 230 && p.0[0] < 160 && p.0[1] < 130;
+    let button = |p: &image::Rgba<u8>| p.0[2] > 230 && p.0[0] < 190 && p.0[1] < 120;
     while window
         .harness
         .render()
         .unwrap()
         .pixels()
-        .filter(|p| petal(p))
+        .filter(|p| button(p))
         .count()
-        < 500
+        < 5000
     {
         assert!(begun.elapsed().as_secs() < 30, "there is no picture");
         std::thread::sleep(std::time::Duration::from_millis(20));
@@ -178,6 +178,8 @@ fn tells_all_that_was_missed_and_what_to_do() {
     let order = [
         "Do this after the update",
         "Update the Godot addon and the web player too.",
+        "Write words in a drawing.",
+        "Round corners, blend two colours, join shapes.",
         "See where your agent draws.",
         "Something new starts with an empty stage.",
         "0.1.0-alpha.18",
@@ -218,6 +220,23 @@ fn tells_all_that_was_missed_and_what_to_do() {
     window.run(3);
     assert!(!shown(&window));
     assert!(window.harness.state().document().unwrap().is_drawing());
+    // With the tool for words in hand: a click, and they can be typed.
+    let least = Rect::from_min_size(Pos2::ZERO, bonekit_editor::LEAST);
+    let at = window
+        .harness
+        .state()
+        .place_of_drawing([100.0, 100.0], least);
+    window.harness.hover_at(at);
+    window.run(1);
+    window.harness.drag_at(at);
+    window.run(1);
+    window.harness.drop_at(at);
+    window.run(3);
+    window.harness.event(Event::Text("Hi".into()));
+    window.run(3);
+    window.picture("news-tried");
+    let drawing = &window.harness.state().document().unwrap().drawing;
+    assert!(drawing.contains("data-text=\"Hi\""), "{drawing}");
 }
 
 #[test]
@@ -239,8 +258,8 @@ fn stands_still_with_less_motion() {
         // It comes to rest at the picture that is whole.
         window.run(20);
         let one = picture(&mut window);
-        // The pointer begins to draw after a second.
-        window.run(90);
+        // The words are chosen after a second and a half, and written again.
+        window.run(120);
         let two = picture(&mut window);
         assert_eq!(one != two, moves, "{word}");
         window.picture(&format!("news-{word}"));

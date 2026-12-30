@@ -397,6 +397,8 @@ mod tests {
         // Short enough for the place that they have.
         assert!(picture[0].len() <= 28 && picture[1].len() <= 90);
         for v in &versions {
+            // Nobody reads a longer list.
+            assert!(v.says[1].len() <= 4, "{}", v.name);
             for [line, quiet] in v.says.iter().flatten() {
                 assert!((8..=62).contains(&line.len()), "{}: {line}", v.name);
                 assert!(
