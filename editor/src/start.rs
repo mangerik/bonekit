@@ -23,6 +23,7 @@ use crate::chat_panel::service;
 use crate::clips;
 use crate::draw::{self, art};
 use crate::film::STRIP;
+use crate::first::First;
 use crate::icons::icon;
 use crate::look::{
     self, BOLD, BRIGHT, EDGE, FAINT, HIT, MEDIUM, MUTED, PANEL, RAISED, SIZE, SMALL, SOFT, TEXT,
@@ -519,6 +520,13 @@ impl Start {
             card.waiting = false;
             card.about = found.about;
             let side = CARD.map(|n| (n * zoom).round() as u32);
+            if First::is_bare(&card.path) {
+                // Nobody has asked for the figure that an agent begins with.
+                (card.picture, card.character, card.thing) = (None, None, None);
+                card.kind = Some(Ok("Nothing drawn yet"));
+                card.about.clear();
+                continue;
+            }
             match found.what {
                 Ok(What::Character(c)) if thing::is_ui(&c) => {
                     card.kind = Some(Ok("UI component"));

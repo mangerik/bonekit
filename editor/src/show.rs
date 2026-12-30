@@ -99,6 +99,19 @@ fn names(file: &[u8]) -> Option<Names> {
         .collect()
 }
 
+/// The parts in each skin of a finished file, with their corners.
+pub fn part_names(file: &[u8]) -> Vec<Vec<(String, [usize; 2])>> {
+    let all = names(file).unwrap_or_default().into_iter();
+    all.map(|s| s.into_iter().map(|p| (p.0, p.3)).collect())
+        .collect()
+}
+
+/// Whether nothing of this can be seen, because it is hidden while something new is made.
+fn is_void(c: &Character, s: &Section) -> bool {
+    let all = &c.mesh(s.mesh).triangles[s.first[1]..s.first[1] + s.corners[1]];
+    all.iter().all(|t| Some(t) == all.first())
+}
+
 fn sections(
     c: &Character,
     names: &Names,
@@ -1611,7 +1624,7 @@ impl Scene {
         let mut out: Vec<Drawn> = vec![];
         // The shadow has no outline and comes with the first one.
         let mut extra = vec![];
-        for s in parts.iter().filter(|s| fresh(&s.key)) {
+        for s in parts.iter().filter(|s| fresh(&s.key) && !is_void(c, s)) {
             if s.key == Key::Shadow {
                 extra.push(s.key.clone());
                 continue;

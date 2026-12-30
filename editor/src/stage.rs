@@ -237,6 +237,14 @@ impl Stage {
         Rect::from_min_size(foot - vec2(size.x / 2.0, size.y * LOW), size)
     }
 
+    /// The sheet as it is seen when nobody has moved it, for words in its middle.
+    pub fn middle(&self, r: Rect) -> Rect {
+        match self.backdrop {
+            Backdrop::Plain => board(self.free(r)),
+            Backdrop::Sky => r,
+        }
+    }
+
     /// What is shown on it is the same for all characters, only the view is their own.
     pub fn shows_like(&mut self, other: &Stage) {
         self.bones = other.bones;

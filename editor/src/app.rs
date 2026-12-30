@@ -30,6 +30,7 @@ use crate::document::{Document, Finished};
 use crate::draw::{BLANK, Draw};
 use crate::earth::{self, Soil};
 use crate::film;
+use crate::first::{self, First};
 use crate::hand::{Hand, Moment, Pick};
 use crate::icons::icon;
 use crate::joints::Kind;
@@ -172,6 +173,10 @@ struct Tab {
     chat: Chat,
     /// A character that is made as soon as the person has read where the words go: its folder, and the words.
     making: Option<(PathBuf, Message, For)>,
+    /// It is new, and was made here by an agent.
+    first: Option<First>,
+    /// What stands on the stage is not all that is in the files.
+    veiled: bool,
     ready: bool,
     /// The small picture beside its name, and the version of the character on it.
     face: Option<(u64, Canvas)>,
@@ -194,6 +199,7 @@ struct Tab {
 
 impl Tab {
     fn new(id: u64, document: Option<Document>, chat: Chat) -> Tab {
+        let first = document.as_ref().and_then(|d| First::of(&d.path));
         Tab {
             id,
             document,
@@ -221,6 +227,8 @@ impl Tab {
             copied: None,
             chat,
             making: None,
+            first,
+            veiled: false,
             ready: false,
             face: None,
             worked: false,
@@ -236,6 +244,11 @@ impl Tab {
 
     fn name(&self) -> &str {
         self.document.as_ref().map_or("", |d| &d.name)
+    }
+
+    /// An agent makes it, and not everything in the files is what the person has asked for.
+    fn is_new(&self) -> bool {
+        self.first.as_ref().is_some_and(First::hides)
     }
 
     fn unsaved(&self) -> bool {
@@ -300,17 +313,38 @@ impl Tab {
             return;
         }
         let version = document.version;
-        let old = self.face.as_ref().is_none_or(|f| f.0 != version);
-        let Some(finished) = document.character.as_ref().filter(|_| old) else {
+        let Some(finished) = document.character.clone() else {
             return;
         };
+        let first = self.first.as_mut().filter(|f| f.hides());
+        let hides = first.is_some();
+        let finished = match first {
+            Some(first) => {
+                let finished = first.veil(version, &finished);
+                if !first.has_parts() {
+                    self.face = None;
+                    return;
+                }
+                finished
+            }
+            None => finished,
+        };
+        // Those that are not whole count otherwise.
+        let sign = if hides {
+            u64::MAX / 2 - version
+        } else {
+            version
+        };
+        if self.face.as_ref().is_some_and(|f| f.0 == sign) {
+            return;
+        }
         let c = &finished.character;
         let shown = self.shown.as_ref().filter(|s| s.version == version);
         let atlas = shown.map_or_else(|| painter.atlas(c), |s| s.atlas.clone());
         // Twice as large as it is seen, because edges are made for larger sizes.
         let size = [tabs::FACE.x, tabs::FACE.y].map(|n| (n * zoom * 2.0).round() as u32);
         let clip = c.clip("idle").unwrap_or(0);
-        self.face = Some((version, clips::portrait(painter, &atlas, c, clip, size)));
+        self.face = Some((sign, clips::portrait(painter, &atlas, c, clip, size)));
         self.see_ground(painter);
     }
 
@@ -340,6 +374,7 @@ impl Tab {
             name: self.name(),
             path: self.document.as_ref().map(|d| &d.path),
             face: self.face.as_ref().map(|f| f.1.id),
+            empty: self.is_new(),
             pale: self.draw.pale,
             left: self.moves.left,
             unsaved: self.unsaved(),
@@ -767,6 +802,13 @@ impl App {
         Some((&c.clips[self.tab.play.clip].name, self.tab.play.at(c)))
     }
 
+    /// Whether the chosen clip is one that the person has asked for.
+    fn has_moves(&self) -> bool {
+        let first = self.tab.first.as_ref().filter(|f| f.hides());
+        let first = first.zip(self.playing());
+        first.is_none_or(|(first, (clip, _))| first.has_clip(clip))
+    }
+
     /// Stops at this second of the clip.
     pub fn seek(&mut self, second: f64) {
         if let Some(shown) = &self.tab.shown {
@@ -990,7 +1032,23 @@ impl App {
             return;
         };
         let version = document.version;
+        if let Some(first) = &mut self.tab.first {
+            first.follow(document, &self.tab.chat);
+        }
+        let first = self.tab.first.as_mut().filter(|f| f.hides());
+        let hides = first.is_some();
+        let finished = match first {
+            Some(first) => first.veil(version, &finished),
+            None => finished,
+        };
+        if hides {
+            // There is nothing yet that a hand could take.
+            self.tab.mode = Mode::Watch;
+            self.tab.design = false;
+        }
+        let whole = self.tab.veiled && !hides;
         let new = self.tab.shown.as_ref().is_none_or(|s| s.version != version);
+        let new = new || self.tab.veiled != hides;
         // A change of the files may be the agent's, which has not said so yet.
         let open = self.tab.chat.writes() && !self.tab.chat.wrote(&finished.texts);
         let open = open && document.has_news() && self.tab.stage.shows.agent;
@@ -1005,6 +1063,9 @@ impl App {
             ctx.request_repaint_after(Duration::from_millis(20));
         } else if new {
             self.tab.unsaid = None;
+            self.tab.veiled = hides;
+            let hidden = self.tab.first.as_ref().filter(|_| hides).map(First::hidden);
+            [self.tab.moves.hidden, self.tab.tree.hidden] = hidden.unwrap_or_default();
             let c = &finished.character;
             let before = self.tab.shown.take();
             let clips = before.as_ref().map(|s| &s.finished.character.clips);
@@ -1016,6 +1077,14 @@ impl App {
                     self.tab.play.forget();
                 }
                 None => self.tab.play.choose(c.clip("idle").unwrap_or(0)),
+            }
+            // The first move of a new one is played as soon as it is there.
+            if let Some(first) = self.tab.first.as_ref().filter(|_| hides)
+                && !first.has_clip(&c.clips[self.tab.play.clip].name)
+                && let Some(clip) = c.clips.iter().position(|c| first.has_clip(&c.name))
+            {
+                self.tab.play.choose(clip);
+                self.tab.play.playing = true;
             }
             let shown = Shown {
                 atlas: self.painter.atlas(c),
@@ -1029,6 +1098,10 @@ impl App {
             if let Some(before) = &before {
                 // The person wanted it to be something else.
                 match self.tab.mode {
+                    _ if whole => {
+                        self.tab.mode = if is_ui { Mode::Try } else { Mode::Watch };
+                        self.tab.play.left = alive::faces_left(c, &shown.finished.texts[1]);
+                    }
                     Mode::Try if !is_ui => self.tab.mode = Mode::Watch,
                     Mode::Watch if is_ui && !thing::is_ui(&before.finished.character) => {
                         self.tab.mode = Mode::Try;
@@ -1036,7 +1109,7 @@ impl App {
                     _ => {}
                 }
             } else {
-                if is_ui {
+                if is_ui && !hides {
                     self.tab.mode = Mode::Try;
                 }
                 self.tab.play.left = alive::faces_left(c, &shown.finished.texts[1]);
@@ -1102,7 +1175,7 @@ impl App {
                 self.tab.design = true;
             }
             // What was asked for is seen, unless the hand is at work on something else.
-            let brought = self.tab.chat.brought.as_ref();
+            let brought = self.tab.chat.brought.as_ref().filter(|_| !hides);
             if let Some(clip) = brought.and_then(|name| c.clip(name)) {
                 self.tab.chat.brought = None;
                 if matches!(self.tab.mode, Mode::Watch | Mode::Try) {
@@ -1119,12 +1192,15 @@ impl App {
     fn watch_agent(&mut self, ctx: &egui::Context, whole: Rect) {
         let areas = self.areas(whole);
         let looked = std::mem::take(&mut self.tab.chat.looked_at);
+        // With nothing on the stage its own line says the same, and the pointer comes with the first part.
+        let first = self.tab.first.as_ref().filter(|f| f.hides());
+        let empty = first.is_some_and(|f| !f.has_parts());
         let Some(document) = self
             .tab
             .document
             .as_ref()
             // What is tried is always the last good version.
-            .filter(|_| self.tab.stage.shows.agent && self.tab.mode != Mode::Try)
+            .filter(|_| self.tab.stage.shows.agent && self.tab.mode != Mode::Try && !empty)
         else {
             return self.tab.show.stop();
         };
@@ -1346,7 +1422,7 @@ impl App {
     }
 
     fn turn_to(&mut self, mode: Mode) {
-        if self.tab.document.as_ref().is_some_and(Document::is_drawing) {
+        if self.tab.is_new() || self.tab.document.as_ref().is_some_and(Document::is_drawing) {
             return;
         }
         match mode {
@@ -1433,6 +1509,9 @@ impl App {
     }
 
     fn start_posing(&mut self) {
+        if self.tab.is_new() {
+            return;
+        }
         if self.tab.mode != Mode::Pose
             && let Some(shown) = &self.tab.shown
         {
@@ -1579,6 +1658,9 @@ impl App {
             if self.tab.document.as_ref().is_some_and(Document::is_drawing) {
                 let why = "This is just a drawing. Press \"Make it move\", or ask your agent for it, and it gets its joints and moves";
                 look::only_one(ui, modes, &names, on, why);
+            } else if self.tab.is_new() {
+                let why = "It is being made. All of these open when your agent is done";
+                look::only_one(ui, modes, &names, on, why);
             } else if let Some(i) = look::choices(ui, modes, &names, &[], keys, on) {
                 self.turn_to(all[i].0);
             }
@@ -1607,7 +1689,12 @@ impl App {
             }
             look::hair_down(&p, right - 41.0, (y - 8.0)..=(y + 8.0), look::EDGE);
             right -= 53.0;
-            right = self.ways_out(ui, &p, right, y, r.width());
+            // Half of something new is nothing to build or to film.
+            let mut off = ui.new_child(UiBuilder::new().max_rect(r).id_salt("ways out"));
+            if self.tab.is_new() {
+                off.disable();
+            }
+            right = self.ways_out(&off, &p, right, y, r.width());
         }
         self.state(ui, &p, right, modes.right() + 16.0, y);
     }
@@ -1680,7 +1767,10 @@ impl App {
         let Some(document) = &self.tab.document else {
             return;
         };
-        let hints = document.hints.as_ref().map_or(0, Vec::len);
+        // What could be better in the figure on which something new is built is no matter of the person.
+        let is_new = self.tab.is_new();
+        let hints = document.hints.as_ref().filter(|_| !is_new);
+        let hints = hints.map_or(0, Vec::len);
         let some = |n: usize, one: &str| match n {
             1 => format!("1 {one}"),
             n => format!("{n} {one}s"),
@@ -1706,7 +1796,7 @@ impl App {
                 let says = format!("{}. {notice}", some(n, "hint"));
                 (safe, says.clone(), says, SOFT)
             }
-            (0, None, 0) if alone => {
+            (0, None, 0) if alone || is_new => {
                 let says = match (document.unsaved(), document.is_draft()) {
                     (false, false) => "Saved",
                     _ => "Not saved",
@@ -1909,11 +1999,14 @@ impl App {
     /// Whether there is something to film: what moves, or a drawing that does not yet.
     fn can_film(&self) -> bool {
         let drawing = self.tab.document.as_ref().is_some_and(Document::is_drawing);
-        self.tab.shown.is_some() || drawing
+        (self.tab.shown.is_some() || drawing) && !self.tab.is_new()
     }
 
     /// Opens the card for a film of what is in view, with what is chosen on the stage.
     fn open_film(&mut self, now: f64) {
+        if self.tab.is_new() {
+            return;
+        }
         let Some(document) = &self.tab.document else {
             return;
         };
@@ -2099,14 +2192,15 @@ impl App {
         };
         let c = &shown.finished.character;
         let title = r.with_max_y(r.top() + TITLE);
-        let count = c.clips.len().to_string();
-        look::title(ui.painter(), title, None, "Moves", &count);
+        let is_new = self.tab.is_new();
+        let count = c.clips.len() - self.tab.moves.hidden.len();
+        look::title(ui.painter(), title, None, "Moves", &count.to_string());
         if document.is_folder() {
             let place = Rect::from_center_size(
                 pos2(title.right() - 23.0, title.center().y),
                 vec2(28.0, 28.0),
             );
-            if look::tool(ui, place, "plus", "New clip", "", None).clicked() {
+            if look::tool(ui, place, "plus", "New clip", "", None).clicked() && !is_new {
                 self.tab.naming = Some(String::new());
             }
         }
@@ -2114,7 +2208,21 @@ impl App {
         let chosen = chosen.then_some(self.tab.play.clip);
         // The clips above, as many as there is room for, and the bones below them in what is left.
         let most = (r.height() * 0.6).round();
-        let y = r.top() + (TITLE + self.tab.moves.high(c) + 2.0).min(most);
+        let high = match is_new {
+            // The lists keep their places while they fill.
+            true => 0.4 * r.height() - TITLE,
+            false => self.tab.moves.high(c) + 2.0,
+        };
+        let y = r.top() + (TITLE + high).min(most).round();
+        if count == 0 {
+            let mut y = title.bottom();
+            look::note(
+                ui.painter(),
+                r,
+                &mut y,
+                "They come here when they are written.",
+            );
+        }
         let list = r
             .with_min_y(title.bottom())
             .with_max_y(y - 1.0)
@@ -2149,8 +2257,12 @@ impl App {
         let c = &shown.finished.character;
         let title = r.with_max_y(r.top() + TITLE);
         look::hair_across(ui.painter(), r.x_range(), r.top() - 1.0, look::LINE);
-        let count = c.parents.len().to_string();
-        look::title(ui.painter(), title, None, "Bones", &count);
+        let count = c.parents.len() - self.tab.tree.hidden.len();
+        look::title(ui.painter(), title, None, "Bones", &count.to_string());
+        if count == 0 {
+            let mut y = title.bottom() + 4.0;
+            look::note(ui.painter(), r, &mut y, "No parts yet.");
+        }
         let chosen = match (self.tab.mode, &self.tab.hand.chosen) {
             (Mode::Joints, _) => self.tab.bench.chosen().map(|j| j.bone.clone()),
             (Mode::Pose, Some(Pick::Bone(name))) => Some(name.clone()),
@@ -2221,12 +2333,14 @@ impl App {
         let line = self.for_agent();
         let copied = line.is_some() && self.tab.copied == line;
         let signs = self.signs();
+        let is_new = self.tab.is_new();
         let (now_is, may_become) = (self.being(), !self.tab.chat.busy());
         let alive = self.paint_alive(ui);
         let Some(document) = &mut self.tab.document else {
             return;
         };
         let still = matches!(self.tab.mode, Mode::Joints | Mode::Try | Mode::Draw);
+        let still = still || is_new;
         let now = self.tab.shown.as_ref().filter(|_| !still);
         let now = now.map(|s| {
             let c = &s.finished.character;
@@ -2261,9 +2375,35 @@ impl App {
         self.in_hand(ui, r.with_max_y(low - 8.0));
     }
 
+    /// Says on the stage that something new is being made, or why it is not.
+    fn make_first(&mut self, ui: &Ui, sky: Rect) {
+        let Some(first) = self.tab.first.as_mut().filter(|f| f.hides()) else {
+            return;
+        };
+        let (Some(document), true) = (&mut self.tab.document, self.tab.shown.is_some()) else {
+            return;
+        };
+        let sheet = self.tab.stage.middle(sky);
+        let (chat, calm) = (&self.tab.chat, self.tab.show.calm);
+        match first.ui(ui, sheet, chat, &document.name, calm) {
+            Some(first::Pressed::Again) => {
+                let message = first.message();
+                self.tab.chat.send(message, document, ui.ctx());
+            }
+            Some(first::Pressed::Keep) => {
+                first.finish();
+                self.tab.first = None;
+            }
+            None => {}
+        }
+    }
+
     /// What the thing on the stage is. None for just a drawing.
     fn being(&self) -> Option<Being> {
         let document = self.tab.document.as_ref().filter(|d| d.is_folder())?;
+        if let Some(first) = self.tab.first.as_ref().filter(|f| f.hides()) {
+            return Some(first.kind);
+        }
         let shown = self.tab.shown.as_ref().filter(|_| !document.is_drawing())?;
         Some(Being::of(&shown.finished.character))
     }
@@ -2310,6 +2450,7 @@ impl App {
         if response
             .on_hover_text("Make something else of it")
             .clicked()
+            && !self.tab.is_new()
         {
             self.tab.kinds = (!open).then_some(r);
         }
@@ -2448,6 +2589,8 @@ impl App {
             out.push(("bone", joint.unwrap_or("as drawn".into())));
         } else if self.tab.mode == Mode::Try {
             out.push(("pointer", "tried".into()));
+        } else if self.tab.is_new() {
+            out.push(("bone", self.tab.name().to_string()));
         } else if let Some((clip, second)) = self.playing() {
             out.push(("clip", clip.to_string()));
             match self
@@ -3036,7 +3179,7 @@ impl App {
         // The sheet of a film is the last of the pictures, and no picture of the character.
         let shown = message.pictures.len() - usize::from(message.film.is_some());
         let after = message.pictures[..shown].first();
-        let begins = match begin(folder, kind, &message.text, after.map(|p| &**p)) {
+        let (begins, traced) = match begin(folder, kind, &message.text, after.map(|p| &**p)) {
             Ok(begins) => begins,
             Err(trouble) => {
                 self.start.trouble = Some(trouble);
@@ -3054,9 +3197,14 @@ impl App {
             let name = &document.name;
             let view = format!("{name} is new{begins}");
             let view = Some(view);
-            self.tab
-                .chat
-                .send(Message { view, ..message }, document, ctx);
+            let message = Message { view, ..message };
+            let kind = match kind {
+                For::Game => Being::Game,
+                For::Mascot => Being::Mascot,
+                For::Component => Being::Component,
+            };
+            self.tab.first = Some(First::begin(document, kind, message.clone(), traced));
+            self.tab.chat.send(message, document, ctx);
         }
     }
 
@@ -3699,6 +3847,7 @@ impl eframe::App for App {
         } else if let Some(shown) = &self.tab.shown {
             let c = &shown.finished.character;
             let (name, about) = match self.tab.mode {
+                _ if !self.has_moves() => ("Nothing to play yet", String::new()),
                 Mode::Joints => ("as drawn", String::new()),
                 _ => {
                     let clip = &c.clips[self.tab.play.clip];
@@ -3821,6 +3970,13 @@ impl eframe::App for App {
             };
             self.tab.stage.ground(ui, sky, way as f32 * place.scale.x);
             self.tab.stage.grid(ui, sky, place);
+            let has_moves = match &self.tab.first {
+                Some(first) if first.hides() => first.has_clip(&c.clips[self.tab.play.clip].name),
+                _ => true,
+            };
+            if !has_moves {
+                (now.pose, now.playing) = (c.rest(), None);
+            }
             let mut pens = vec![];
             let mut drawn = None;
             if awake {
@@ -3851,7 +4007,12 @@ impl eframe::App for App {
                         self.tab.stage.skeleton(over, sky, c, &now.pose, place);
                     }
                     let (play, soil) = (&mut self.tab.play, &mut self.tab.soil);
-                    earth::show(ui, earth, names, c, document, play, soil, None, false);
+                    match has_moves {
+                        true => {
+                            earth::show(ui, earth, names, c, document, play, soil, None, false);
+                        }
+                        false => earth::empty(ui, earth, names),
+                    }
                 }
                 Mode::Pose => {
                     let chosen = self.tab.hand.channel(c);
@@ -3989,6 +4150,7 @@ impl eframe::App for App {
         } else {
             self.tab.ready = true;
         }
+        self.make_first(ui, sky);
         // With no hand on anything a change is complete, and the next one is another step to undo.
         let idle = ctx.memory(|m| m.focused().is_none()) && !ctx.input(|i| i.pointer.any_down());
         if let Some(document) = self.tab.document.as_mut().filter(|_| idle) {
@@ -4066,8 +4228,13 @@ fn plain_name(name: &str) -> String {
 }
 
 /// Makes the folder of a character that an agent is going to draw, after a picture if there is one. Gives what the agent
-/// has to know about it, which goes on after "... is new".
-fn begin(folder: &Path, kind: For, wish: &str, after: Option<&Picture>) -> Result<String, String> {
+/// has to know about it, which goes on after "... is new", and whether it begins as that picture.
+fn begin(
+    folder: &Path,
+    kind: For,
+    wish: &str,
+    after: Option<&Picture>,
+) -> Result<(String, bool), String> {
     let mut why = String::new();
     let after = after.map(Picture::png).transpose()?;
     if let Some((pixels, png)) = after.as_ref().filter(|_| kind == For::Mascot) {
@@ -4078,7 +4245,7 @@ fn begin(folder: &Path, kind: For, wish: &str, after: Option<&Picture>) -> Resul
         };
         match bonekit_core::make_from_picture(folder, &pixels, png) {
             Ok(_) => {
-                return Ok(", and a mascot: it plays clips, and has no movement of a game. It begins as the picture of the person itself, traced into shapes and still in one part, with no clips yet. The picture lies beside it as picture.png, and the mascot has to look like it. Follow the guide and its topics mascot and picture: cut it into the parts that move, and give it the clips that suit this character. If the words ask for something else than the picture shows, the words count".into());
+                return Ok((", and a mascot: it plays clips, and has no movement of a game. It begins as the picture of the person itself, traced into shapes and still in one part, with no clips yet. The picture lies beside it as picture.png, and the mascot has to look like it. Follow the guide and its topics mascot and picture: cut it into the parts that move, and give it the clips that suit this character. If the words ask for something else than the picture shows, the words count".into(), true));
             }
             Err(e) => why = format!(" ({e})"),
         }
@@ -4105,5 +4272,5 @@ fn begin(folder: &Path, kind: For, wish: &str, after: Option<&Picture>) -> Resul
             ". The picture of the person lies in the folder as picture.png and decides how the character looks. It has to be drawn by hand{why}: follow the topic picture of the guide too, and hold the two together with look and picture"
         );
     }
-    Ok(about)
+    Ok((about, false))
 }

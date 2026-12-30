@@ -786,6 +786,8 @@ The first time without a name, or with a folder that holds several characters, i
 
 **The field beside it** makes something new from words, if you have an agent on your computer: say what it is, choose whether it is for a game, a [mascot](#a-mascot) or a [UI component](#a-drawn-switch-a-loader-an-icon), such as a switch or a loader, give it a name, press *Make it*, and watch. Without an agent a button stands there that leads to the [settings](#settings), where you connect one. [Talking with your agent](#talking-with-your-agent) says what an agent is.
 
+**While it is being made** the stage is empty but for a blue line, and so are the lists and the timeline. Each part and each move appears there when your agent has written it, and when the agent is done you see all of it. If it stops or cannot go on before anything was drawn, the stage says so and offers *Try again*, which sends the same words once more. You can close the window in the middle: what was drawn by then is there again, with *Try again* and *Keep it as it is*.
+
 The one that was opened last comes first. A character walks while the pointer is on it. On the left are the folders you used before, and below them your agent and the settings. New characters and changes appear by themselves, also those an agent makes meanwhile. The house at the left of the tabs leads back. You can also drop folders, a drawing or a finished `.bonekit` file on the window.
 
 **The first start.** The system may ask once:

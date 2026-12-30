@@ -82,6 +82,8 @@ pub struct Sign<'a> {
     pub name: &'a str,
     pub path: Option<&'a PathBuf>,
     pub face: Option<TextureId>,
+    /// An agent makes it, and nothing of it can be seen yet.
+    pub empty: bool,
     /// It needs a light ground.
     pub pale: bool,
     /// It was drawn facing left, and its file has it facing right.
@@ -442,6 +444,18 @@ fn one(ui: &Ui, r: Rect, n: usize, sign: &Sign, on: bool, calm: bool) -> Option<
                 p.rect_filled(place, 4.0, look::SHEET.gamma_multiply(size));
             }
             p.image(picture, place, look::facing(sign.left), tint);
+        }
+        None if sign.empty => {
+            let place = Rect::from_center_size(face.center(), Vec2::splat(15.0));
+            let corners = [
+                place.left_top(),
+                place.right_top(),
+                place.right_bottom(),
+                place.left_bottom(),
+                place.left_top(),
+            ];
+            let stroke = Stroke::new(1.0, look::NEWS);
+            p.extend(Shape::dashed_line(&corners, stroke, 2.6, 2.4));
         }
         None => icon(p, face.center(), "bone", 14.0, MUTED),
     }

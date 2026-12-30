@@ -22,6 +22,8 @@ enum Own {
 
 #[derive(Default)]
 pub struct Tree {
+    /// Bones that nobody has asked for, by their names, while something new is made.
+    pub hidden: HashSet<String>,
     /// Bones whose branch was opened or closed by hand, the other way than it is usually.
     turned: HashSet<String>,
     /// The bone in hand when the tree was shown last.
@@ -78,6 +80,9 @@ impl Tree {
     /// The bones that are in view, with their depth.
     fn rows(&self, c: &Character) -> Vec<(usize, usize)> {
         fn add(tree: &Tree, c: &Character, i: usize, deep: usize, out: &mut Vec<(usize, usize)>) {
+            if tree.hidden.contains(&c.file.head.bones[i].name) {
+                return;
+            }
             out.push((i, deep));
             if tree.open(c, i) {
                 for k in children(c, i) {

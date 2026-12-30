@@ -269,6 +269,33 @@ impl Ruler {
     }
 }
 
+/// The timeline while there is no move yet.
+pub fn empty(ui: &Ui, r: Rect, names: f32) {
+    let p = ui.painter();
+    let bar = r.with_max_y(r.top() + BAR);
+    p.rect_filled(r, 0.0, PANEL);
+    look::hair_across(p, r.x_range(), bar.bottom() - 1.0, LINE);
+    look::hair_down(p, names - 1.0, bar.bottom()..=r.bottom(), LINE);
+    let y = bar.top() + 19.5;
+    let why = "There is no move yet";
+    let tools = [
+        ("skip-back", "To the beginning"),
+        ("chevron-left", "One frame back"),
+        ("play", "Play"),
+        ("chevron-right", "One frame on"),
+    ];
+    for (n, (picture, name)) in tools.into_iter().enumerate() {
+        let at = pos2(bar.left() + 22.0 + 32.0 * n as f32, y);
+        let place = Rect::from_center_size(at, vec2(28.0, 28.0));
+        look::idle_tool(ui, place, picture, name, why);
+    }
+    let at = pos2(bar.left() + 151.0, y);
+    look::text(p, at, Align2::LEFT_CENTER, "0.00", TEXT, SIZE, MUTED);
+    let at = pos2((names + r.right()) / 2.0, (bar.bottom() + r.bottom()) / 2.0);
+    let says = "The first move puts its keys here.";
+    look::text(p, at, Align2::CENTER_CENTER, says, TEXT, SIZE, MUTED);
+}
+
 /// The names stand left of `names`. `chosen` is the layer in hand. With `editing`, keys, spans and the end of the clip can be moved.
 #[allow(clippy::too_many_arguments)]
 pub fn show(

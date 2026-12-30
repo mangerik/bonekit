@@ -682,8 +682,28 @@ fn makes_a_control_for_a_page_from_words() {
     // The nearest finished one, and how it goes into a page comes from what it becomes.
     assert!(data.contains("[value."), "{data}");
     assert!(!home.join("snail/use.html").exists());
-    // It opens where it can be tried.
-    window.harness.get_by_label("The drawing, to try it");
+    // Nothing was made of the finished one, and it is not passed off as what was asked for.
+    let try_it = "The drawing, to try it";
+    assert!(said(&window, "Try again") && window.harness.query_by_label(try_it).is_none());
+    // As soon as something is made it opens where it can be tried.
+    let place = home.join("snail");
+    let drawing = std::fs::read_to_string(place.join("drawing.svg")).unwrap();
+    let new = home.parent().unwrap().join("new.svg");
+    std::fs::write(
+        &new,
+        drawing.replacen("</svg>", "<!-- a snail --></svg>", 1),
+    )
+    .unwrap();
+    order(&place, 1, &format!("draw {}", new.display()));
+    order(&place, 2, "end");
+    tell(&mut window, "Grow");
+    let start = Instant::now();
+    while window.harness.query_by_label(try_it).is_none() {
+        assert!(start.elapsed() < Duration::from_secs(20), "it never came");
+        std::thread::sleep(Duration::from_millis(5));
+        window.run(1);
+    }
+    window.settle();
     window.picture("start-control-made");
     let heard = heard(&home.join("snail"));
     let mut prompts = heard.iter().filter(|m| m["method"] == "session/prompt");
@@ -2038,7 +2058,10 @@ fn draws_a_character_from_the_start_screen_without_covering_a_tag() {
     }
     window.press("Make it");
     window.press("Go on");
-    wait_until(&mut window, |app| !app.agent_pointers().is_empty());
+    wait_until(&mut window, bonekit_editor::App::agent_works);
+    window.run(60);
+    // As long as nothing is there the line on the stage stands for it.
+    assert!(window.harness.state().agent_pointers().is_empty());
     let kirana = root().join("characters/kirana");
     order(&folder, 1, &format!("write {}", kirana.display()));
     wait_until(&mut window, bonekit_editor::App::agent_shows);

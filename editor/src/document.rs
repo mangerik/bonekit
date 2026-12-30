@@ -153,6 +153,17 @@ impl Finished {
 }
 
 impl Finished {
+    /// The same once more, to change something in it.
+    pub fn again(&self) -> Finished {
+        Finished {
+            character: Character::read(&self.bytes).expect("it was read before"),
+            bytes: self.bytes.clone(),
+            origin: self.origin,
+            built_in: self.built_in.clone(),
+            texts: self.texts.clone(),
+        }
+    }
+
     /// Everything built in that a clip does: channel or setting, and how the file would write it.
     pub fn built_in_of(&self, clip: &str) -> impl Iterator<Item = (&str, &str)> {
         let own = self.built_in.iter().filter(move |b| b[0] == clip);

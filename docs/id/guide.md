@@ -796,6 +796,8 @@ Saat pertama dibuka tanpa nama, atau dengan folder yang berisi beberapa karakter
 
 **Kolom di sebelahnya** membuat yang baru dari kata-kata bila ada agent di komputer Anda: katakan apa atau siapa dia, pilih untuk game, sebagai [maskot](#maskot), atau [komponen UI](#sakelar-penanda-muat-dan-ikon-bergambar), seperti sakelar atau penanda muat, beri nama, tekan *Make it*, lalu lihat. Tanpa agent, di situ ada tombol ke [pengaturan](#pengaturan), tempat Anda menghubungkannya. [Berbicara dengan agent Anda](#berbicara-dengan-agent-anda) menjelaskan apa itu agent.
 
+**Selama dibuat** panggungnya kosong, hanya ada satu garis biru, dan daftar serta garis waktunya juga kosong. Setiap bagian dan setiap gerakan muncul di sana begitu agent Anda menulisnya, dan setelah agent selesai Anda melihat semuanya. Kalau agent berhenti atau tidak bisa melanjutkan sebelum ada yang digambar, panggung mengatakannya dan menawarkan *Try again*, yang mengirim kata-kata yang sama sekali lagi. Jendelanya boleh ditutup di tengah jalan: yang sudah digambar ada lagi saat dibuka, dengan *Try again* dan *Keep it as it is*.
+
 Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atasnya. Di kiri ada folder yang pernah Anda pakai, dan di bawahnya agent Anda serta pengaturan. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Gambar rumah di kiri deretan tab membawa Anda kembali. Folder karakter, boleh beberapa, sebuah gambar, atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
 
 **Saat pertama dibuka.** Sistem bisa bertanya satu kali:

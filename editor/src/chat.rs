@@ -548,7 +548,9 @@ impl Chat {
 
     /// Whether the last thing that was said is that something went wrong.
     pub fn failed_last(&self) -> bool {
-        matches!(self.items.last(), Some(Item::Note { bad: true, .. }))
+        let last = self.items.iter().rev();
+        let mut last = last.take_while(|i| matches!(i, Item::Note { .. }));
+        last.any(|i| matches!(i, Item::Note { bad: true, .. }))
     }
 
     /// Whether the agent that runs for this chat is this one.

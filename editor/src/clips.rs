@@ -153,6 +153,8 @@ struct Film {
 /// The list of clips.
 #[derive(Default)]
 pub struct Moves {
+    /// Clips that nobody has asked for, by their names, while something new is made.
+    pub hidden: HashSet<String>,
     /// Groups that are folded.
     closed: HashSet<&'static str>,
     /// By the names of the clips. Empty while they are switched off.
@@ -225,13 +227,24 @@ impl Moves {
         self.films.clear();
     }
 
+    fn groups(&self, c: &Character) -> Vec<(&'static str, Vec<usize>)> {
+        let mut out = groups(c);
+        if !self.hidden.is_empty() {
+            for group in &mut out {
+                group.1.retain(|i| !self.hidden.contains(&c.clips[*i].name));
+            }
+            out.retain(|g| !g.1.is_empty());
+        }
+        out
+    }
+
     /// How high the list is with what is open in it.
     pub fn high(&self, c: &Character) -> f32 {
         let one = |g: &(&str, Vec<usize>)| match self.closed.contains(g.0) {
             true => GROUP,
             false => GROUP + ROW * g.1.len() as f32,
         };
-        groups(c).iter().map(one).sum::<f32>() + 6.0
+        self.groups(c).iter().map(one).sum::<f32>() + 6.0
     }
 
     /// Gives the clip that was pressed.
@@ -244,7 +257,7 @@ impl Moves {
         news: &Changes,
     ) -> Option<usize> {
         // A clip that was chosen somewhere else must not hide in a closed group.
-        let groups = groups(c);
+        let groups = self.groups(c);
         let new = chosen.filter(|i| self.seen != Some(*i));
         self.seen = chosen.or(self.seen);
         if let Some(i) = new
