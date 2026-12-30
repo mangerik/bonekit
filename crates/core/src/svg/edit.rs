@@ -2,6 +2,10 @@
 //! comments, the order of attributes, and what only one drawing program understands. Elements are given by their number in
 //! `Scene::elements`. What cannot be done says why in a few words, and changes nothing.
 
+mod shade;
+
+pub use shade::{Gradient, Shade, flat, shade};
+
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 

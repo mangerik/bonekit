@@ -850,6 +850,7 @@ Di kanan, *Design* memuat hal yang sama sebagai angka: letak, ukuran, putaran, s
 
 - **Sudut bulat** juga bisa ditarik: saat sebuah persegi dipilih dan penunjuk ada di atasnya, muncul pegangan bulat kecil di sebelah dalam setiap sudut. Keempatnya berubah bersama.
 - **Kelompok yang diberi opacity** memudar sebagai satu benda: yang tertutup bentuk di atasnya tetap tertutup. Hanya di sebuah karakter bagian-bagiannya saling tembus, karena masing-masing bergerak sendiri; panelnya mengatakannya.
+- **Gradient** sebagai ganti satu warna: tekan *Straight* atau *Round* di samping *Fill* atau *Stroke*. Kedua ujungnya ditarik di panggung, dengan Shift dalam langkah 45 derajat. Tekan bilahnya untuk menambah warna, yang lalu bisa digeser atau dihapus dengan Delete. Gradient dari Figma, Illustrator, dan Inkscape diubah dengan cara yang sama. Bila dua bentuk memakai gradient yang sama, hanya yang sedang Anda pegang yang berubah.
 - **Garis** punya ujung datar, bulat, atau persegi, dan sudut lancip, bulat, atau terpotong, di bawah lebarnya.
 - **Beberapa bentuk sekaligus** berbagi angka dan warna, dan bila nilainya berbeda tertulis *Mixed*: yang Anda ketik lalu berlaku untuk semuanya. *Arrange* meratakannya ke satu sisi atau ke tengah, dan mulai tiga bentuk ia juga menyamakan jaraknya.
 
@@ -1270,6 +1271,7 @@ Menambah tulang dan bagian, titik-titik mata, angka-angka gelombang, `.show`, ef
 - Lengan dan kaki digambar **lurus ke bawah**. Ekor, kuncir, pita digambar **lurus**. Tulang yang membengkokkannya. Senjata di tangan digambar lurus ke bawah dari telapak tangan, searah lengan.
 - Kaki dan lengan jauh tidak perlu digambar: pakai gambar dekat dengan `shift` dan `tint`.
 - Bayangan dan motif dipotong dengan siluet: `<clipPath id="x_c"><use href="#x_s"/></clipPath>` lalu `<g clip-path="url(#x_c)">`. clipPath boleh di dalam part-nya.
+- **Yang akan diteruskan orang dengan tangan** di [Draw](#menggambar-di-editor) ditulis dengan cara biasa: sudut bulat sebagai `rx` pada `<rect>` dan bukan sebagai path, gradient sebagai `<linearGradient>` atau `<radialGradient>` tersendiri untuk setiap bentuk, opacity pada bentuk atau grupnya.
 - Didukung: `path` (semua perintah, juga yang memotong dirinya sendiri), `circle`, `ellipse`, `rect` termasuk sudut bulat, `polygon`, `polyline`, `line`, `use`, `g`, semua `transform` termasuk `matrix()`, `fill`, `fill-rule`, `stroke`, `stroke-linecap/linejoin/miterlimit`, opacity, `clipPath`, `linearGradient` dan `radialGradient` termasuk `gradientTransform` dan gradient yang menunjuk gradient lain. Semuanya boleh ditulis sebagai atribut, di `style="..."`, atau di `<style>` (pemilih tag, kelas, dan id). Warna: `#RRGGBB`, `rgb()`, atau nama warna.
 - Tidak didukung (build menolak dan menyebut barisnya): teks, gambar bitmap, filter, mask, garis putus-putus, marker, mode campur, gradient berulang, dan titik fokus gradient. Ubah teks dan efek menjadi path dulu.
 - Yang disembunyikan (`display: none`) tidak digambar. Kecuali part itu sendiri atau layernya: part yang disembunyikan selagi menggambar tetap dibangun.

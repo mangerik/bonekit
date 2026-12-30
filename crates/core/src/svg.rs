@@ -11,6 +11,7 @@ use i_overlay::float::single::SingleFloatOverlay;
 use kurbo::{Affine, BezPath, Cap, Join, PathEl, Rect, Shape as _, Stroke};
 use roxmltree::{Document, Node};
 use simplecss::{AttributeOperator, DeclarationTokenizer, PseudoClass, StyleSheet};
+use svgtypes::Paint::FuncIRI;
 use svgtypes::{Color, LengthUnit};
 
 use crate::problem::{At, Log, Source};
@@ -796,17 +797,25 @@ impl<'a> Reader<'_, 'a> {
 
     /// The fill and the line of one shape, with what it passes on to its inside.
     fn ink(&mut self, el: Node<'a, 'a>, state: &State<'a>) {
-        let State { to, clip, style } = state;
+        let path = self.shape(el, state.to);
+        for (_, fill) in self.fills(&path, state) {
+            self.emit(el, &path, fill, state.clip.as_deref(), state.to);
+        }
+    }
+
+    /// What there is to fill of a shape: its inside, then its line.
+    fn fills(&self, path: &BezPath, state: &State<'a>) -> Vec<(&'static str, Fill<'a>)> {
+        let State { to, style, .. } = state;
         let to = *to;
-        let path = self.shape(el, to);
+        let mut out = vec![];
         if style.fill != "none" {
             let fill = Fill {
-                rings: self.drawing.rings(&path, to),
+                rings: self.drawing.rings(path, to),
                 rule: style.fill_rule,
                 paint: style.fill,
                 alpha: style.opacity * style.fill_opacity,
             };
-            self.emit(el, &path, fill, clip.as_deref(), to);
+            out.push(("fill", fill));
         }
         if style.stroke != "none" {
             let cap = match style.cap {
@@ -820,13 +829,11 @@ impl<'a> Reader<'_, 'a> {
                 _ => Join::Miter,
             };
             let (width, miter) = (style.width, style.miter);
-            let line = self.drawing.stroke(&path, width, cap, join, miter, to);
+            let line = self.drawing.stroke(path, width, cap, join, miter, to);
             let mut rings = self.drawing.rings(&line, to);
             if join == Join::Miter && miter.is_none() {
                 // A corner past the limit is cut flat. The prototype left it full, close to a round one.
-                let full = self
-                    .drawing
-                    .stroke(&path, width, cap, Join::Round, None, to);
+                let full = self.drawing.stroke(path, width, cap, Join::Round, None, to);
                 rings.extend(self.drawing.rings(&full, to));
             }
             let fill = Fill {
@@ -835,8 +842,9 @@ impl<'a> Reader<'_, 'a> {
                 paint: style.stroke,
                 alpha: style.opacity * style.stroke_opacity,
             };
-            self.emit(el, &path, fill, clip.as_deref(), to);
+            out.push(("stroke", fill));
         }
+        out
     }
 
     fn emit(
@@ -847,7 +855,7 @@ impl<'a> Reader<'_, 'a> {
         clip: Option<&Areas>,
         to: Affine,
     ) {
-        let mut areas = fill.rings.simplify_shape(fill.rule);
+        let mut areas = fill.areas();
         let Some(shape) = bounds(&areas) else {
             return;
         };
@@ -970,18 +978,10 @@ impl<'a> Reader<'_, 'a> {
         kurbo::Vec2::new(rx.min(width / 2.0), ry.min(height / 2.0))
     }
 
-    /// `shape` is what `path` covers in the drawing.
-    fn paint(
-        &mut self,
-        el: Node<'a, 'a>,
-        text: &str,
-        path: &BezPath,
-        shape: Rect,
-        to: Affine,
-    ) -> Option<Paint> {
-        let link = match svgtypes::Paint::from_str(text) {
-            Ok(svgtypes::Paint::FuncIRI(link, _)) => link,
-            _ => return Some(Paint::Solid(self.color(el, text)?)),
+    /// A gradient, and those that it takes from what it does not say itself.
+    fn chain(&mut self, el: Node<'a, 'a>, text: &str) -> Option<Vec<Node<'a, 'a>>> {
+        let Ok(FuncIRI(link, _)) = svgtypes::Paint::from_str(text) else {
+            return None;
         };
         let mut chain = vec![self.target(el, "the gradient", link)?];
         let name = chain[0].tag_name().name();
@@ -989,7 +989,6 @@ impl<'a> Reader<'_, 'a> {
             self.error(el, &format!("{text} is not a gradient"));
             return None;
         }
-        // A gradient may take what it does not say itself from another one.
         while let Some(next) = href(chain[chain.len() - 1]) {
             let next = self.target(chain[0], "the gradient", next)?;
             if chain.contains(&next) {
@@ -998,13 +997,10 @@ impl<'a> Reader<'_, 'a> {
             }
             chain.push(next);
         }
-        let grad = chain[0];
-        let says = |name: &str| {
-            *chain
-                .iter()
-                .find(|g| g.has_attribute(name))
-                .unwrap_or(&grad)
-        };
+        Some(chain)
+    }
+
+    fn stops(&mut self, chain: &[Node<'a, 'a>]) -> Option<Vec<Stop>> {
         let is_stop = |n: &Node| n.tag_name().name() == "stop";
         let with_stops = chain.iter().find(|g| g.children().any(|n| is_stop(&n)));
         let mut stops: Vec<Stop> = vec![];
@@ -1020,18 +1016,23 @@ impl<'a> Reader<'_, 'a> {
             stops.push((self.share(s, "offset", 0.0).max(before), color));
         }
         if stops.is_empty() {
-            self.error(grad, &format!("gradient {text} has no colours"));
+            let id = chain[0].attribute("id").unwrap_or("");
+            self.error(chain[0], &format!("gradient url(#{id}) has no colours"));
             return None;
         }
-        let spread = says("spreadMethod").attribute("spreadMethod");
-        if spread.is_some_and(|s| s != "pad") {
-            self.error(
-                grad,
-                &format!("gradient {text} repeats, which is not supported"),
-            );
-            return None;
-        }
-        let per_shape = says("gradientUnits").attribute("gradientUnits") != Some("userSpaceOnUse");
+        Some(stops)
+    }
+
+    /// From the coordinates of a gradient to the drawing, and whether they count in the box of the shape.
+    fn space(
+        &mut self,
+        chain: &[Node<'a, 'a>],
+        path: &BezPath,
+        shape: Rect,
+        to: Affine,
+    ) -> (bool, Affine) {
+        let units = says(chain, "gradientUnits").attribute("gradientUnits");
+        let per_shape = units != Some("userSpaceOnUse");
         let mut space = to;
         if per_shape {
             // Turned or mirrored shapes turn their box along.
@@ -1041,11 +1042,47 @@ impl<'a> Reader<'_, 'a> {
             let stretch = Affine::new([r.width(), 0.0, 0.0, r.height(), r.x0, r.y0]);
             space = if upright { stretch } else { to * stretch };
         }
-        let own = self.gradient_transform(says("gradientTransform"));
-        space *= own;
+        let own = self.gradient_transform(says(chain, "gradientTransform"));
+        (per_shape, space * own)
+    }
+
+    /// What is passed on to an element by everything around it, and what it says itself.
+    fn state(&mut self, el: Node<'a, 'a>) -> Option<State<'a>> {
+        let mut around: Vec<Node> = el.ancestors().filter(Node::is_element).collect();
+        around.reverse();
+        around
+            .into_iter()
+            .try_fold(State::outside(), |state, el| self.enter(el, &state))
+    }
+
+    /// `shape` is what `path` covers in the drawing.
+    fn paint(
+        &mut self,
+        el: Node<'a, 'a>,
+        text: &str,
+        path: &BezPath,
+        shape: Rect,
+        to: Affine,
+    ) -> Option<Paint> {
+        if !matches!(svgtypes::Paint::from_str(text), Ok(FuncIRI(..))) {
+            return Some(Paint::Solid(self.color(el, text)?));
+        }
+        let chain = self.chain(el, text)?;
+        let stops = self.stops(&chain)?;
+        let grad = chain[0];
+        let name = grad.tag_name().name();
+        let spread = says(&chain, "spreadMethod").attribute("spreadMethod");
+        if spread.is_some_and(|s| s != "pad") {
+            self.error(
+                grad,
+                &format!("gradient {text} repeats, which is not supported"),
+            );
+            return None;
+        }
+        let (per_shape, space) = self.space(&chain, path, shape, to);
         let mut n = |name, default| match per_shape {
-            true => self.share(says(name), name, default),
-            false => self.number(says(name), name, default),
+            true => self.share(says(&chain, name), name, default),
+            false => self.number(says(&chain, name), name, default),
         };
         if name == "linearGradient" {
             let whole = if per_shape { 1.0 } else { 0.0 };
@@ -1159,6 +1196,12 @@ struct Fill<'a> {
     alpha: f64,
 }
 
+impl Fill<'_> {
+    fn areas(&self) -> Areas {
+        self.rings.simplify_shape(self.rule)
+    }
+}
+
 fn fill_rule(text: &str) -> FillRule {
     if text == "evenodd" { EvenOdd } else { NonZero }
 }
@@ -1166,6 +1209,12 @@ fn fill_rule(text: &str) -> FillRule {
 fn href<'a>(el: Node<'a, 'a>) -> Option<&'a str> {
     el.attribute("href")
         .or(el.attribute(("http://www.w3.org/1999/xlink", "href")))
+}
+
+/// The gradient among these that says something, or the first one.
+fn says<'a>(chain: &[Node<'a, 'a>], name: &str) -> Node<'a, 'a> {
+    let found = chain.iter().find(|g| g.has_attribute(name));
+    *found.unwrap_or(&chain[0])
 }
 
 /// How much finer a curve has to be because it is enlarged afterwards.

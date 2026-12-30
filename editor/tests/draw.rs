@@ -598,6 +598,198 @@ fn a_group_is_faded_as_one_and_a_line_gets_its_ends() {
 }
 
 #[test]
+fn a_gradient_is_made_and_changed_by_hand() {
+    let folder = drawing("gradient", CARD);
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("button");
+    window.press("Straight");
+    window.settle();
+    let made = text(&window);
+    let line = said(&window, "gradient-1");
+    let first = r##"<stop offset="0" stop-color="#635BFF"/><stop offset="1" stop-color="#"##;
+    assert!(
+        line.starts_with("<defs><linearGradient") && line.contains(first),
+        "{line}"
+    );
+    assert!(said(&window, "button").contains("url(#gradient-1)"));
+    assert_eq!(new_lines(CARD, &made).len(), 2);
+    window.picture("draw-gradient");
+    // The far end on the stage, whose handle lies beside the one that sizes the shape.
+    let middle = at(&window, "button");
+    let unit = (at(&window, "second") - middle).x / 160.0;
+    let end = middle + vec2(80.0 * unit - 20.0, 0.0);
+    window.pull(end, vec2(-40.0, 40.0) * unit);
+    window.picture("draw-gradient-pulled");
+    assert_eq!(text(&window), made, "it is written when the hand lets go");
+    window.release(end + vec2(-40.0, 40.0) * unit);
+    window.run(2);
+    // From (80, 332) to (200, 372), with bands that are square to that line though the shape is not.
+    let line = said(&window, "gradient-1");
+    assert!(
+        line.contains(r#"y1="0.5""#) && !line.contains(r#"y2="0.5""#),
+        "{line}"
+    );
+    let [a, b] = window.harness.state().gradient_ends().unwrap();
+    assert!(
+        (a.x - 80.0).abs() < 0.1 && (a.y - 332.0).abs() < 0.1,
+        "{a:?}"
+    );
+    assert!(
+        (b.x - 200.0).abs() < 1.1 && (b.y - 372.0).abs() < 1.1,
+        "{b:?}"
+    );
+    undo(&mut window);
+    assert_eq!(text(&window), made);
+
+    // Its colours and its angle at the right.
+    type_in(&mut window, "To as text", "#FF0000");
+    assert!(said(&window, "gradient-1").contains(r##"offset="1" stop-color="#FF0000"/>"##));
+    type_in(&mut window, "Opacity of To", "40");
+    assert!(said(&window, "gradient-1").contains(r#"stop-opacity="0.4""#));
+    type_in(&mut window, "Angle of the gradient", "90");
+    let [a, b] = window.harness.state().gradient_ends().unwrap();
+    assert!(
+        (a.x - 160.0).abs() < 0.1 && (b.y - 364.0).abs() < 0.1,
+        "{a:?} {b:?}"
+    );
+    window.press("Add a colour");
+    window.settle();
+    assert_eq!(said(&window, "gradient-1").matches("<stop").count(), 3);
+    window.picture("draw-gradient-three");
+    type_in(&mut window, "Place of the colour", "30");
+    assert!(said(&window, "gradient-1").contains(r#"offset="0.3""#));
+    // With the keyboard: the handle of a colour goes along the bar, and Delete takes only that.
+    window.press("Colour 2 of 3");
+    window.key(Key::ArrowRight);
+    window.settle();
+    assert!(
+        said(&window, "gradient-1").contains(r#"offset="0.31""#),
+        "{}",
+        said(&window, "gradient-1")
+    );
+    window.key(Key::Delete);
+    window.settle();
+    assert_eq!(said(&window, "gradient-1").matches("<stop").count(), 2);
+    assert_eq!(chosen(&window), ["button"]);
+    window.press("Round");
+    window.settle();
+    assert!(said(&window, "gradient-1").contains("<radialGradient"));
+    window.picture("draw-gradient-round");
+    window.press("Flat");
+    window.settle();
+    assert_eq!(text(&window), CARD, "nothing of it is left");
+    gone(&folder);
+}
+
+#[test]
+fn a_gradient_that_two_shapes_share_changes_in_one() {
+    let shared = CARD
+        .replace("<rect id=\"card\"", "<radialGradient id=\"glow\"><stop stop-color=\"#FFFFFF\"/><stop offset=\"1\" stop-color=\"#F5A623\"/></radialGradient>\n  <rect id=\"card\"")
+        .replace("fill=\"#635BFF\"", "fill=\"url(#glow)\"");
+    let folder = drawing("shared", &shared);
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("button");
+    type_in(&mut window, "From as text", "#00FF00");
+    assert!(said(&window, "button").contains("url(#gradient-1)"));
+    assert!(said(&window, "plate").contains("url(#glow)"));
+    assert!(said(&window, "glow").contains("#FFFFFF"));
+    window.picture("draw-gradient-shared");
+    undo(&mut window);
+    assert_eq!(text(&window), shared);
+    gone(&folder);
+}
+
+/// The colours of one are not those of the other, though both have the same rows.
+#[test]
+fn a_fill_and_a_stroke_have_a_gradient_each() {
+    let stops: String = (0..5)
+        .map(|n| {
+            format!(
+                "<stop offset=\"{}\" stop-color=\"#00000{n}\"/>",
+                f64::from(n) / 4.0
+            )
+        })
+        .collect();
+    let both = CARD.replace(
+        "<rect id=\"card\"",
+        &format!("<linearGradient id=\"five\">{stops}</linearGradient>\n  <rect id=\"card\""),
+    );
+    let button = both.lines().find(|l| l.contains("id=\"button\"")).unwrap();
+    let new = button.replace(
+        "fill=\"#635BFF\"",
+        "fill=\"url(#five)\" stroke=\"#FF0000\" stroke-width=\"8\"",
+    );
+    assert_ne!(button, new);
+    let both = both.replace(button, &new);
+    let folder = drawing("both", &both);
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("button");
+    window.press("Straight stroke");
+    window.settle();
+    assert!(said(&window, "button").contains("stroke=\"url(#gradient-1)\""));
+    window.picture("draw-gradient-both");
+    // The handles on the stage are those of the one in hand.
+    let ends = |w: &Window| w.harness.state().gradient_ends().unwrap();
+    let of_the_stroke = ends(&window);
+    window.press("Colour 4 of 5");
+    window.settle();
+    assert_ne!(ends(&window), of_the_stroke);
+    window.key(Key::ArrowRight);
+    window.settle();
+    let line = said(&window, "five");
+    assert!(
+        line.contains("offset=\"0.76\"") && line.contains("offset=\"0.25\""),
+        "{line}"
+    );
+    window.press("Colour 1 of 2 of the stroke");
+    window.settle();
+    assert_eq!(ends(&window), of_the_stroke);
+    // What was typed is not lost when the next field is taken at once.
+    let field = |w: &mut Window, name: &str| {
+        w.harness.get_by_label(name).click();
+        w.run(2);
+    };
+    field(&mut window, "From of the stroke as text");
+    window
+        .harness
+        .key_press_modifiers(Modifiers::COMMAND, Key::A);
+    window.run(1);
+    window.harness.event(Event::Text("#ABC".into()));
+    window.run(2);
+    field(&mut window, "From as text");
+    window.settle();
+    assert!(
+        said(&window, "gradient-1").contains("#AABBCC"),
+        "{}",
+        said(&window, "gradient-1")
+    );
+    gone(&folder);
+}
+
+/// The angle belongs to one shape. A group of several has none, and one alone in its group has its own.
+#[test]
+fn a_group_with_a_gradient_has_no_angle_of_its_own() {
+    let shared = CARD
+        .replace("<rect id=\"card\"", "<linearGradient id=\"sky\"><stop stop-color=\"#FFFFFF\"/><stop offset=\"1\" stop-color=\"#F5A623\"/></linearGradient>\n  <rect id=\"card\"")
+        .replace("<g id=\"badge\">", "<g id=\"alone\"><path d=\"M0 0H90V40H0Z\" fill=\"url(#sky)\"/></g>\n  <g id=\"badge\">");
+    let folder = drawing("angle", &shared);
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("alone");
+    window.settle();
+    type_in(&mut window, "Angle of the gradient", "90");
+    assert_ne!(text(&window), shared);
+    window.press("badge");
+    window.settle();
+    assert!(
+        window
+            .harness
+            .query_by_label("Angle of the gradient")
+            .is_none()
+    );
+    gone(&folder);
+}
+
+#[test]
 fn several_are_brought_into_one_line() {
     let folder = drawing("arrange", CARD);
     let mut window = Window::open(Some(folder.clone()));

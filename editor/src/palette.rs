@@ -72,6 +72,16 @@ fn hsv(rgb: [u8; 3]) -> [f32; 3] {
     [hue / 6.0, if most > 0.0 { wide / most } else { 0.0 }, most]
 }
 
+/// A colour that makes a calm gradient with this one: a little further round the circle of colours. Grey has no place on
+/// it, so that gets darker, or lighter if it is dark.
+pub fn next_to(one: [u8; 3]) -> [u8; 3] {
+    let [h, s, v] = hsv(one);
+    if s < 0.12 {
+        return rgb([h, s, if v > 0.4 { v - 0.25 } else { v + 0.3 }]);
+    }
+    rgb([(h + 0.07) % 1.0, s * 0.92, v])
+}
+
 fn color([r, g, b]: [u8; 3]) -> Color32 {
     Color32::from_rgb(r, g, b)
 }

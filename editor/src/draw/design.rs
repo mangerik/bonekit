@@ -6,7 +6,7 @@ use eframe::egui::{
 };
 use kurbo::{Affine, Point};
 
-use super::{Draw, FIRST, name_of};
+use super::{Draw, FIRST, name_of, shades};
 use crate::colours;
 use crate::document::Document;
 use crate::icons::icon;
@@ -25,6 +25,8 @@ pub enum Target {
     /// Of what is chosen, or of the next shape.
     Fill,
     Stroke,
+    /// One of a gradient, by its number: of the stroke, or else of the fill.
+    Stop(bool, usize),
     /// Of the next shape, whatever is chosen.
     Next,
     /// One with a name, for all that have it.
@@ -76,7 +78,7 @@ pub enum Common {
 
 impl Draw {
     /// The shapes that a colour is for.
-    fn leaves(&self, scene: &Scene) -> Vec<usize> {
+    pub(super) fn leaves(&self, scene: &Scene) -> Vec<usize> {
         let all = self.chosen.iter().flat_map(|i| scene.whole(*i));
         all.filter(|i| {
             let e = &scene.elements[*i];
@@ -85,7 +87,7 @@ impl Draw {
         .collect()
     }
 
-    fn common(&self, scene: &Scene, stroke: bool) -> Common {
+    pub(super) fn common(&self, scene: &Scene, stroke: bool) -> Common {
         let ink = |i: &usize| match stroke {
             true => scene.elements[*i].stroke.clone(),
             false => scene.elements[*i].fill.clone(),
@@ -95,7 +97,8 @@ impl Draw {
         let Some(first) = all.next() else {
             return Common::Mixed;
         };
-        let look = |ink: &Ink| (ink.rgb, ink.is_none(), ink.name.clone());
+        let shade = |ink: &Ink| ink.gradient.as_ref().map(|_| ink.text.clone());
+        let look = |ink: &Ink| (ink.rgb, ink.is_none(), ink.name.clone(), shade(ink));
         match all.all(|ink| look(&ink) == look(&first)) {
             true => Common::One(first),
             false => Common::Mixed,
@@ -106,6 +109,7 @@ impl Draw {
     pub(super) fn now_filled(&self) -> Option<[u8; 3]> {
         let target = self.rail_target();
         match &self.scene {
+            Some(_) if matches!(target, Target::Stop(..)) => self.now(&target),
             Some(scene) if target != Target::Next => {
                 match self.common(scene, target == Target::Stroke) {
                     Common::One(ink) => ink.rgb,
@@ -125,10 +129,22 @@ impl Draw {
             return Target::Next;
         }
         let none = |stroke| matches!(self.common(scene, stroke), Common::One(ink) if ink.is_none());
-        match none(false) && !none(true) {
-            true => Target::Stroke,
-            false => Target::Fill,
+        let stroke = none(false) && !none(true);
+        // Another colour for all of it would take the gradient away without a word.
+        match self.gradient(stroke) {
+            Some(shade) => Target::Stop(stroke, self.stop(stroke, &shade)),
+            None if stroke => Target::Stroke,
+            None => Target::Fill,
         }
+    }
+
+    /// The colour that a gradient has at one of its places.
+    fn now(&self, target: &Target) -> Option<[u8; 3]> {
+        let Target::Stop(stroke, n) = target else {
+            return None;
+        };
+        let shade = self.gradient(*stroke)?;
+        shade.stops.get(*n).map(|s| shades::rgb(s.1))
     }
 
     /// Opens the card for a colour, or closes it.
@@ -146,6 +162,11 @@ impl Draw {
                 let about = "everywhere".into();
                 (name.clone(), about, now.map_or(first, |c| c.rgb))
             }
+            (Target::Stop(..), _) => (
+                "Colour".into(),
+                "of the gradient".into(),
+                self.now(&target).unwrap_or(first),
+            ),
             (target, Some(scene)) if !self.chosen.is_empty() && *target != Target::Next => {
                 let stroke = *target == Target::Stroke;
                 let (rgb, named) = match self.common(scene, stroke) {
@@ -200,6 +221,7 @@ impl Draw {
                 let here = |k: &String| k.split(' ').next() == Some(name);
                 all.find(|c| c.keys.iter().any(here)).map(|c| c.rgb)
             }
+            (target @ Target::Stop(..), _) => self.now(target),
             (target, Some(scene)) if !self.chosen.is_empty() && *target != Target::Next => {
                 match self.common(scene, *target == Target::Stroke) {
                     Common::One(ink) => ink.rgb,
@@ -239,6 +261,7 @@ impl Draw {
                 let values = named(name, None);
                 return document.paint(&values);
             }
+            Target::Stop(stroke, n) => return self.set_stop(document, *stroke, *n, new, now),
             target => *target == Target::Stroke,
         };
         let next = *target == Target::Next || self.chosen.is_empty();
@@ -486,7 +509,7 @@ impl Draw {
         let ink = Ink {
             text: self.fill.clone(),
             rgb: colours::read(&self.fill),
-            name: None,
+            ..Ink::default()
         };
         let now = ui.input(|i| i.time);
         let row = look::row(r, y);
@@ -561,19 +584,35 @@ impl Draw {
         let [fill, stroke] = [false, true].map(|s| self.common(scene, s));
         let filled = self.has_fill(scene);
         if filled {
-            look::section(&p, r, y, "Fill", "", "");
-            let row = look::row(r, y);
-            self.ink(ui, row, "Fill", &fill, document, now);
-            self.dot_rows(ui, r, y, document, now);
+            let head = look::section(&p, r, y, "Fill", "", "");
+            let none = matches!(&fill, Common::One(ink) if ink.is_none());
+            if !none {
+                self.kinds(ui, head, &fill, false, document, now);
+            }
+            if let Some(shade) = self.gradient(false) {
+                self.shade_rows(ui, r, y, document, false, &shade, now);
+            } else {
+                let row = look::row(r, y);
+                self.ink(ui, row, "Fill", &fill, document, now);
+                self.dot_rows(ui, r, y, document, now);
+            }
             if self.chosen.len() > 1 {
                 self.opacity(ui, r, y, document, now);
             }
             self.named(ui, r, y, &fill, "fill", document, now);
             look::section_ends(&p, r, y);
         }
-        look::section(&p, r, y, "Stroke", "", "");
-        let row = look::row(r, y);
-        self.ink(ui, row, "Stroke", &stroke, document, now);
+        let head = look::section(&p, r, y, "Stroke", "", "");
+        let shade = self.gradient(true);
+        if !matches!(&stroke, Common::One(ink) if ink.is_none()) {
+            self.kinds(ui, head, &stroke, true, document, now);
+        }
+        if let Some(shade) = &shade {
+            self.shade_rows(ui, r, y, document, true, shade, now);
+        } else {
+            let row = look::row(r, y);
+            self.ink(ui, row, "Stroke", &stroke, document, now);
+        }
         let drawn: Vec<usize> = leaves
             .into_iter()
             .filter(|i| !scene.elements[*i].stroke.is_none())
@@ -581,7 +620,7 @@ impl Draw {
         if !drawn.is_empty() {
             self.outline(ui, r, y, document, scene, &drawn, now);
         }
-        if !filled {
+        if !filled && shade.is_none() {
             self.dot_rows(ui, r, y, document, now);
         }
         self.named(ui, r, y, &stroke, "stroke", document, now);
@@ -641,6 +680,42 @@ impl Draw {
                 self.put(document, new, None, now);
                 document.end_gesture();
             }
+        }
+    }
+
+    /// One colour, or a gradient of one of two kinds, in the heading of the section.
+    fn kinds(
+        &mut self,
+        ui: &mut Ui,
+        head: Rect,
+        ink: &Common,
+        stroke: bool,
+        document: &mut Document,
+        now: f64,
+    ) {
+        let r = head
+            .with_min_x(head.left() + look::LABEL)
+            .expand2(vec2(0.0, 1.0));
+        let on = Draw::kind_of(ink);
+        let paint = |p: &egui::Painter, n: usize, cell: Rect, color: Color32| {
+            let says = shades::KINDS[n];
+            look::text(
+                p,
+                cell.center(),
+                Align2::CENTER_CENTER,
+                says,
+                TEXT,
+                SIZE,
+                color,
+            );
+        };
+        let names = match stroke {
+            true => ["Flat stroke", "Straight stroke", "Round stroke"],
+            false => shades::KINDS,
+        };
+        let pressed = ui.push_id(("kinds", stroke), |ui| look::pick(ui, r, &names, on, paint));
+        if let Some(kind) = pressed.inner.filter(|n| Some(*n) != on) {
+            self.turn_kind(document, stroke, kind, now);
         }
     }
 
@@ -735,17 +810,8 @@ impl Draw {
             Common::One(ink) => ink.rgb,
             Common::Mixed => None,
         };
-        let square = Rect::from_min_size(well.min, vec2(26.0, well.height()));
-        let open = self.colour.as_ref().is_some_and(|c| c.target == target);
-        let response = look::press(
-            ui,
-            square,
-            &format!("Choose the {}", label.to_lowercase()),
-            Some(open),
-        );
-        swatch(&p, well, rgb);
-        look::focus(&p, &response, square, 6.0);
-        if response.clicked() {
+        let name = format!("Choose the {}", label.to_lowercase());
+        if self.square(ui, well, &name, rgb, &target) {
             self.turn_colour(target.clone(), well, document);
         }
         let new = self.chosen.is_empty();
@@ -759,22 +825,53 @@ impl Draw {
             }
         }
         let place = Rect::from_min_max(
-            pos2(square.right() + 4.0, well.top()),
+            pos2(well.left() + 30.0, well.top()),
             pos2(end.left(), well.bottom()),
         );
-        let held = usize::from(stroke);
-        let shown = match (ink, rgb) {
-            (Common::Mixed, _) => String::new(),
-            (_, Some(rgb)) => colours::hex(rgb),
-            _ => String::new(),
-        };
-        let mut typed = self.typed[held].clone().unwrap_or_else(|| shown.clone());
         let hint = match ink {
             Common::Mixed => look::MIXED,
             _ => "Gradient",
         };
+        let name = format!("{label} as text");
+        if let Some((new, done)) = self.code(ui, place, &name, hint, rgb) {
+            self.colour_it(document, &target, new, now);
+            if done {
+                document.end_gesture();
+            }
+        }
+    }
+
+    /// The dot of a colour at the left end of its field. True when it was pressed.
+    pub(super) fn square(
+        &self,
+        ui: &Ui,
+        well: Rect,
+        name: &str,
+        rgb: Option<[u8; 3]>,
+        target: &Target,
+    ) -> bool {
+        let square = Rect::from_min_size(well.min, vec2(26.0, well.height()));
+        let open = self.colour.as_ref().is_some_and(|c| c.target == *target);
+        let response = look::press(ui, square, name, Some(open));
+        swatch(ui.painter(), well, rgb);
+        look::focus(ui.painter(), &response, square, 6.0);
+        response.clicked()
+    }
+
+    /// The code of a colour, to type another one. Gives it, and whether it was the last word.
+    pub(super) fn code(
+        &mut self,
+        ui: &mut Ui,
+        place: Rect,
+        name: &str,
+        hint: &str,
+        rgb: Option<[u8; 3]>,
+    ) -> Option<([u8; 3], bool)> {
+        let mine = self.typed.iter().position(|t| t.0 == name);
+        let mine = mine.map(|n| self.typed.remove(n).1);
+        let mut typed = mine.unwrap_or_else(|| rgb.map_or(String::new(), colours::hex));
         let edit = egui::TextEdit::singleline(&mut typed)
-            .id(ui.scope_id().with(("code", label)))
+            .id(ui.scope_id().with(("code", name)))
             .font(FontSelection::FontId(look::font(TEXT, SIZE)))
             .text_color(BRIGHT)
             .hint_text(egui::RichText::new(hint).color(MUTED))
@@ -782,25 +879,23 @@ impl Draw {
             .char_limit(7)
             .align(Align2::LEFT_CENTER);
         let edit = ui.put(place, edit);
-        let name = format!("{label} as text");
-        edit.widget_info(|| WidgetInfo::labeled(egui::Role::TextInput, true, &name));
-        if edit.changed()
-            && let Some(new) =
-                colours::read(&typed).filter(|_| typed.trim_start_matches('#').len() == 6)
-        {
-            self.colour_it(document, &target, new, now);
+        edit.widget_info(|| WidgetInfo::labeled(egui::Role::TextInput, true, name));
+        let read = colours::read(&typed);
+        let mut new = None;
+        if edit.changed() && typed.trim_start_matches('#').len() == 6 {
+            new = read.map(|c| (c, false));
         }
         // Three digits are a colour too, but only when nothing follows them.
-        if edit.lost_focus()
-            && let Some(new) = colours::read(&typed).filter(|new| Some(*new) != rgb)
-        {
-            self.colour_it(document, &target, new, now);
-            document.end_gesture();
+        if edit.lost_focus() {
+            new = read.filter(|c| Some(*c) != rgb).map(|c| (c, true)).or(new);
         }
-        self.typed[held] = edit.has_focus().then_some(typed);
-        if edit.has_focus() && ui.input(|i| i.key_pressed(Key::Escape)) {
-            ui.memory_mut(|m| m.surrender_focus(edit.id));
+        if edit.has_focus() {
+            self.typed.push((name.into(), typed));
+            if ui.input(|i| i.key_pressed(Key::Escape)) {
+                ui.memory_mut(|m| m.surrender_focus(edit.id));
+            }
         }
+        new
     }
 
     /// The colours of the drawing, to take one.
@@ -930,7 +1025,7 @@ impl Draw {
 impl Target {
     fn what(&self) -> &'static str {
         match self {
-            Target::Stroke => "stroke",
+            Target::Stroke | Target::Stop(true, _) => "stroke",
             _ => "fill",
         }
     }

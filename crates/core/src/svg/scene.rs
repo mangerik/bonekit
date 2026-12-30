@@ -8,6 +8,7 @@ use kurbo::{Affine, BezPath, Rect, Shape as _, Vec2};
 use roxmltree::{Document, Node};
 use simplecss::DeclarationTokenizer;
 
+use super::edit::Gradient;
 use super::{
     Drawing, IGNORED, Layer, Paint, Reader, SHAPES, SVG, State, color, names, parse, see_through,
 };
@@ -21,6 +22,7 @@ pub struct Ink {
     pub text: String,
     /// None for `none` and for a gradient.
     pub rgb: Option<[u8; 3]>,
+    pub gradient: Option<Gradient>,
     /// The class that names this colour in `<style>`.
     pub name: Option<String>,
 }
@@ -213,6 +215,7 @@ impl<'a> Drawing<'a> {
         Ink {
             text: text.into(),
             rgb: rgb.filter(|_| text != "none"),
+            gradient: None,
             name: class,
         }
     }
@@ -389,7 +392,19 @@ impl Scene {
             });
             let style = state.as_ref().map(|s| &s.style);
             let colour = |name, text: Option<&str>| match text {
-                Some(text) => drawing.colour(el, name, text),
+                Some(text) => Ink {
+                    gradient: match text.starts_with("url(") && SHAPES.contains(&kind) {
+                        true => (Reader {
+                            drawing: &drawing,
+                            part: "",
+                            log: &mut Log::default(),
+                            out: vec![],
+                        })
+                        .gradient(el, name),
+                        false => None,
+                    },
+                    ..drawing.colour(el, name, text)
+                },
                 None => Ink {
                     text: "none".into(),
                     ..Ink::default()
@@ -529,6 +544,11 @@ impl Scene {
                 let e = &mut self.elements[i];
                 e.around = *by * e.around;
                 e.path = *by * std::mem::take(&mut e.path);
+                for ink in [&mut e.fill, &mut e.stroke] {
+                    if let Some(gradient) = &mut ink.gradient {
+                        gradient.ends = gradient.ends.map(|end| *by * end);
+                    }
+                }
                 for mesh in e.line.iter_mut().chain([&mut e.mesh]) {
                     for p in &mut mesh.points {
                         let at = *by * kurbo::Point::from((p[0], p[1]));

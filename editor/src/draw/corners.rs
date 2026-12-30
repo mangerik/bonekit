@@ -63,7 +63,7 @@ impl Draw {
     }
 
     /// Where the handles are, or none in something too small for them.
-    fn round_handles(&self, way: Way) -> Option<[Pos2; 4]> {
+    pub(super) fn round_handles(&self, way: Way) -> Option<[Pos2; 4]> {
         let (_, e) = self.rounded()?;
         let r = e.bounds?;
         let by = stretch(e);

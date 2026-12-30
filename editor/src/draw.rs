@@ -30,6 +30,7 @@ mod layers;
 mod live;
 mod pencil;
 mod points;
+mod shades;
 pub mod stand;
 
 use design::{Dot, Open, Target};
@@ -191,6 +192,8 @@ enum Drag {
     },
     /// How round the corners are.
     Round(corners::Pull),
+    /// One end of a gradient.
+    Shade(shades::Pull),
     /// A frame that chooses all that it touches.
     Frame {
         from: Point,
@@ -535,8 +538,13 @@ pub struct Draw {
     colour: Option<Open>,
     /// The colours of the drawing.
     dots: Vec<Dot>,
-    /// The code of the fill and of the stroke while it is typed.
-    typed: [Option<String>; 2],
+    /// The codes of colours while they are typed, with the names of their fields: one is left in the moment another begins.
+    typed: Vec<(String, String)>,
+    /// Which colour of the gradient is in hand, in the fill and in the stroke, which of the two was last, and whether a
+    /// handle in the bar has the keyboard: of the stroke, or not.
+    stops: [usize; 2],
+    on_stroke: bool,
+    stop_held: Option<bool>,
     layers: layers::Layers,
     order: layers::Order,
     grid: bool,
@@ -578,7 +586,10 @@ impl Default for Draw {
             fill: FIRST.into(),
             colour: None,
             dots: vec![],
-            typed: [None, None],
+            typed: vec![],
+            stops: [0; 2],
+            on_stroke: false,
+            stop_held: None,
             layers: layers::Layers::default(),
             order: layers::Order::default(),
             grid: false,
@@ -734,11 +745,15 @@ impl Draw {
         let find = |i: usize| found(i, (old, &before), (new, text));
         self.chosen = self.chosen.iter().filter_map(|i| find(*i)).collect();
         // Undo may come in the middle of a pull.
-        if let Some(Drag::Round(pull)) = &mut self.drag {
-            match self.chosen[..] {
-                [one] => pull.one = one,
-                _ => self.drag = None,
-            }
+        let pulled = match &mut self.drag {
+            Some(Drag::Round(pull)) => Some(&mut pull.one),
+            Some(Drag::Shade(pull)) => Some(&mut pull.one),
+            _ => None,
+        };
+        match (pulled, &self.chosen[..]) {
+            (Some(pulled), [one]) => *pulled = *one,
+            (Some(_), _) => self.drag = None,
+            _ => {}
         }
         self.inside = match self.inside {
             0 => 0,
@@ -1314,7 +1329,7 @@ impl Draw {
                 self.choose_tool(tool);
             }
         }
-        if self.point_keys(ui, document, painter, now) {
+        if self.point_keys(ui, document, painter, now) || self.stop_keys(ui, document, now) {
             return;
         }
         if pressed(Modifiers::NONE, Key::Escape) {
@@ -1591,6 +1606,11 @@ impl Draw {
             {
                 return drag;
             }
+            if let Grip::Shade(end) = grip
+                && let Some(drag) = self.begin_shade(scene, document, end, at)
+            {
+                return drag;
+            }
             match (grip, self.hold(), self.ends()) {
                 (Grip::End(which), _, Some(ends)) => return Drag::End { which, ends },
                 (Grip::Side(side), Some(hold), _) => return Drag::Size { hold, side },
@@ -1648,6 +1668,7 @@ impl Draw {
         match self.drag.as_mut().expect("something is pulled") {
             Drag::Points(_) => return self.pull_points(at, way, shift, alt),
             Drag::Round(_) => return self.pull_round(here, grain),
+            Drag::Shade(_) => return self.pull_shade(here, grain, shift),
             Drag::Pen(press) => {
                 press.pull(way.back(at), f64::from(way.scale), shift, alt);
             }
@@ -1742,6 +1763,7 @@ impl Draw {
             }
             Some(Drag::Points(pull)) => self.points_go(document, painter, pull, now),
             Some(Drag::Round(pull)) => self.round_goes(document, pull, now),
+            Some(Drag::Shade(pull)) => self.shade_goes(document, pull, now),
             Some(Drag::Pen(press)) => self.pen_goes(document, painter, way, press, now),
             Some(Drag::Pencil(line)) => self.pencil_goes(document, painter, way, line, now),
             Some(Drag::End { ends, .. }) => {
@@ -2058,6 +2080,8 @@ enum Grip {
     End(usize),
     /// How round this corner is.
     Round(usize),
+    /// An end of the gradient.
+    Shade(usize),
 }
 
 impl Grip {
@@ -2068,7 +2092,7 @@ impl Grip {
             Grip::Side([a, b]) if a == b => CursorIcon::ResizeNwSe,
             Grip::Side(_) => CursorIcon::ResizeNeSw,
             Grip::Turn => CursorIcon::Alias,
-            Grip::End(_) => CursorIcon::Move,
+            Grip::End(_) | Grip::Shade(_) => CursorIcon::Move,
             Grip::Round(_) => CursorIcon::PointingHand,
         }
     }
@@ -2140,6 +2164,9 @@ impl Draw {
         }
         let mut handles = hold.handles(way);
         let side = handles.find(|h| near(h.1)).map(|h| Grip::Side(h.0));
+        // Those of the gradient lie on top.
+        let shade = self.shade_at(at, way).map(Grip::Shade);
+        let side = shade.or(side);
         side.or_else(|| self.round_at(at, way).map(Grip::Round))
     }
 
@@ -2208,6 +2235,7 @@ impl Draw {
         let seen = |i: usize| seen.get(i).is_some_and(|s| *s) && Some(i) != drawn;
         let cut = cut.or_else(|| self.pulled_picture(painter));
         let cut = cut.or_else(|| self.round_picture(painter, document));
+        let cut = cut.or_else(|| self.shade_picture(painter, document));
         let new = self.pen_picture(painter, &scene);
         self.lay_show(show, sky);
         let mut canvas = self.canvas.take().expect("made above");
@@ -2379,6 +2407,7 @@ impl Draw {
             handle(p, at, false);
         }
         self.paint_round(ui, p, way);
+        self.paint_shade(p, way);
         if let Some(says) = says {
             let low = corners
                 .iter()
@@ -2640,7 +2669,7 @@ impl Draw {
         let target = self.rail_target();
         let name = match target {
             Target::Next => "Colour of new shapes",
-            Target::Stroke => "Colour of the line",
+            Target::Stroke | Target::Stop(true, _) => "Colour of the line",
             _ => "Colour of the fill",
         };
         let response = look::press(ui, place, name, Some(open));

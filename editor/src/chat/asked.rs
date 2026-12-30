@@ -249,6 +249,8 @@ fn about(document: &mut Document, asks: &Asks) -> Option<String> {
         words, then it is about all of the drawing: call guide with the topic alive first and follow it.";
     const LOOK: &str =
         "Look at it with look, and with part if it is small, before you say that you are done.";
+    const PLAIN: &str = "The person goes on with it by hand: round corners are rx of a <rect> and no path, a gradient is a \
+        <linearGradient> or <radialGradient> that no other shape uses, opacity stands at the shape or its group.";
     let parts = &asks.parts;
     let again = match asks.again {
         true => {
@@ -293,7 +295,7 @@ fn about(document: &mut Document, asks: &Asks) -> Option<String> {
             return Some(format!(
                 "Nothing is chosen.{alive} If this asks for something new, draw it as one new <g> in drawing.svg with an id that says \
                  what it is, where it belongs and in the style of the rest, and change no other shape. The person goes on \
-                 drawing meanwhile. {LOOK}{again}"
+                 drawing meanwhile. {PLAIN} {LOOK}{again}"
             ));
         }
         1 => ("this one", "its id"),
@@ -313,7 +315,7 @@ fn about(document: &mut Document, asks: &Asks) -> Option<String> {
     };
     Some(format!(
         "In hand: {}.{alive} Change only {which} and keep {id}. If one becomes several shapes, put them into one <g> with that id, \
-         in the same place.{bones} The person is drawing on the others right now. {LOOK}{again}",
+         in the same place.{bones} The person is drawing on the others right now. {PLAIN} {LOOK}{again}",
         all.join("; ")
     ))
 }

@@ -805,6 +805,11 @@ impl App {
         self.tab.draw.chosen_names()
     }
 
+    /// Where the gradient of what is chosen begins and ends in the drawing, for tests.
+    pub fn gradient_ends(&self) -> Option<[kurbo::Point; 2]> {
+        self.tab.draw.shaded().map(|(_, _, g)| g.ends)
+    }
+
     /// How much of the drawing looks different at rest since it has begun to move, from 0 to 1, for tests.
     pub fn changed_at_rest(&self) -> Option<f64> {
         let made = self.tab.chat.made_last()?.2;
