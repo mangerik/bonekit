@@ -308,6 +308,75 @@ fn asks_for_a_part_while_the_hand_draws_on() {
     t.gone();
 }
 
+/// An agent is told how to write corners and gradients, and what it writes that way goes on in the panel.
+#[test]
+fn what_the_agent_rounds_and_colours_goes_on_by_hand() {
+    let card = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480">
+  <rect id="plate" x="60" y="80" width="360" height="200" fill="#635BFF"/>
+  <circle id="dot" cx="240" cy="380" r="40" fill="#17181B"/>
+</svg>
+"##;
+    let mut t = Test::open("corners", card);
+    let plate = t.at_shape("plate");
+    t.click(plate);
+    t.ask("Grow round corners and give it a gradient");
+    let new = card
+        .replace(
+            "  <rect",
+            r##"  <defs>
+    <linearGradient id="plate-fill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#635BFF"/><stop offset="1" stop-color="#B06BFF"/></linearGradient>
+  </defs>
+  <rect"##,
+        )
+        .replace(r##"height="200" fill="#635BFF""##, r##"height="200" rx="28" fill="url(#plate-fill)""##);
+    t.draw(&new);
+    t.end();
+    t.wait_for("Before");
+    assert_eq!(t.text(), new);
+    let said = t.prompts().concat();
+    for word in ["rx of a <rect>", "<linearGradient>", "stroke-dasharray"] {
+        assert!(said.contains(word), "{word}: {said}");
+    }
+    t.window.run(30);
+    t.window.picture("ask-corners-1");
+    t.window.press("Keep");
+    t.window.settle();
+    if t.chosen() != ["plate"] {
+        t.click(plate);
+    }
+    t.window.press("Design");
+    t.window.settle();
+    let type_in = |t: &mut Test, field: &str, value: &str| {
+        t.window.press(field);
+        t.window.command(Modifiers::COMMAND, Key::A);
+        t.window.harness.event(Event::Text(value.into()));
+        t.window.run(2);
+        t.window.key(Key::Enter);
+        t.window.settle();
+    };
+    type_in(&mut t, "How round the corners are", "40");
+    type_in(&mut t, "To as text", "#F5A623");
+    let mine = new
+        .replace("rx=\"28\"", "rx=\"40\"")
+        .replace("#B06BFF", "#F5A623");
+    assert_eq!(t.text(), mine);
+    t.window.press("Each corner by itself");
+    t.window.settle();
+    type_in(&mut t, "Corner at the bottom left", "0");
+    assert!(
+        t.text().contains(r#"<path id="plate" d="M100 80"#),
+        "{}",
+        t.text()
+    );
+    t.window.picture("ask-corners-2");
+    for _ in 0..3 {
+        t.window.command(Modifiers::COMMAND, Key::Z);
+        t.window.run(2);
+    }
+    assert_eq!(t.text(), new);
+    t.gone();
+}
+
 #[test]
 fn asks_again_and_keeps() {
     let mut t = Test::open("again", NUBI);

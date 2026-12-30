@@ -9,6 +9,7 @@ use roxmltree::{Document, Node};
 use simplecss::DeclarationTokenizer;
 
 use super::edit::Gradient;
+use super::points::Curve;
 use super::{
     Drawing, IGNORED, Layer, Paint, Reader, SHAPES, SVG, State, color, names, parse, see_through,
 };
@@ -62,10 +63,12 @@ pub struct Element {
     /// How the ends and the corners of its line are, as the file says it.
     pub cap: String,
     pub join: String,
+    /// How long its dashes and the gaps between them are by turns, as the file says it. Nothing for a whole line.
+    pub dashes: Vec<f64>,
     /// How much of it is seen, without what is around it.
     pub opacity: f64,
     /// How round the four corners of a rectangle are, sideways and down, in its own coordinates. From the one at the top
-    /// left, clockwise.
+    /// left, clockwise. A path that is a rectangle has them too, whoever has drawn it.
     pub round: Option<[Vec2; 4]>,
     /// The part of a character that it belongs to, by its number here, or 0. Each part is drawn by itself.
     pub part: usize,
@@ -334,6 +337,7 @@ impl Scene {
             let to = around * own;
             let mut path = BezPath::new();
             let mut bounds = None;
+            let mut round = None;
             if SHAPES.contains(&kind) {
                 let mut quiet = Log::default();
                 let mut second = Reader {
@@ -344,6 +348,14 @@ impl Scene {
                 };
                 let shape = second.outline_of(el, to);
                 bounds = (!shape.is_empty()).then(|| shape.bounding_box());
+                round = match kind {
+                    "rect" => {
+                        let [w, h] = ["width", "height"].map(|n| second.number(el, n, 0.0));
+                        Some([second.round_corners(el, w, h); 4])
+                    }
+                    "path" | "polygon" => Curve::of(&shape).as_rounded().map(|r| r.1),
+                    _ => None,
+                };
                 path = to * shape;
             } else if kind == "use" {
                 for ring in reader.out.iter().flat_map(|l| &l.areas).flatten() {
@@ -362,10 +374,6 @@ impl Scene {
                 out: vec![],
             };
             let opacity = second.share(el, "opacity", 1.0);
-            let round = (kind == "rect").then(|| {
-                let [w, h] = ["width", "height"].map(|n| second.number(el, n, 0.0));
-                [second.round_corners(el, w, h); 4]
-            });
             let is_part = |l: &Lines| names(el).any(|n| l.parts.iter().any(|p| p == n));
             let part = match lines.is_some_and(is_part) {
                 true => i,
@@ -442,6 +450,12 @@ impl Scene {
                 width: style.map_or(1.0, |s| s.width),
                 cap: style.map_or("butt", |s| s.cap).into(),
                 join: style.map_or("miter", |s| s.join).into(),
+                dashes: style.map_or(vec![], |s| {
+                    let all = &s.dashes.pattern;
+                    // The same two again and again are two.
+                    let same = all.chunks(2).all(|two| two == &all[..2]);
+                    all[..if same { all.len().min(2) } else { all.len() }].to_vec()
+                }),
                 opacity,
                 round,
                 part,

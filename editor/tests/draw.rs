@@ -7,7 +7,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::time::Instant;
 
-use eframe::egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, Vec2, pos2, vec2};
+use eframe::egui::{
+    Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton, Pos2, Rect, TouchPhase,
+    Vec2, pos2, vec2,
+};
 use egui_kittest::kittest::Queryable;
 use kit::own;
 use kit::{Window, copy_of, own_folder, root};
@@ -563,6 +566,153 @@ fn corners_are_round_by_number_and_by_hand() {
     let none = "How round the corners are";
     assert!(window.harness.query_by_label(none).is_none());
     window.picture("draw-no-corners");
+    gone(&folder);
+}
+
+#[test]
+fn each_corner_is_round_by_itself() {
+    let folder = drawing("each", CARD);
+    let mut window = Window::open(Some(folder.clone()));
+    let radii = |window: &Window| {
+        let scene = bonekit_core::Scene::read(&text(window), None).unwrap();
+        let all = scene.elements.iter().find(|e| e.name == "button").unwrap();
+        all.round.unwrap().map(|k| k.x.round())
+    };
+    window.press("button");
+    window.press("Each corner by itself");
+    window.settle();
+    type_in(&mut window, "Corner at the top right", "30");
+    assert_eq!(radii(&window), [12.0, 30.0, 12.0, 12.0]);
+    assert!(
+        said(&window, "button").starts_with("<path"),
+        "{}",
+        said(&window, "button")
+    );
+    assert_eq!(new_lines(CARD, &text(&window)).len(), 1);
+    // Only as far as the neighbours leave room.
+    type_in(&mut window, "Corner at the bottom right", "90");
+    assert_eq!(radii(&window), [12.0, 30.0, 34.0, 12.0]);
+    window.picture("draw-each-corner");
+    // Where they differ, a handle changes only its own corner.
+    let (unit, middle) = {
+        let (a, b) = (at(&window, "button"), at(&window, "second"));
+        ((b - a).x / 160.0, a)
+    };
+    let far = (12.0 * unit).max(14.0);
+    let handle = middle - vec2(80.0, 32.0) * unit + vec2(far, far);
+    let by = vec2(8.0, 8.0) * unit;
+    pull(&mut window, handle, by, Modifiers::NONE);
+    assert_eq!(radii(&window), [20.0, 30.0, 34.0, 12.0]);
+    undo(&mut window);
+    assert_eq!(radii(&window), [12.0, 30.0, 34.0, 12.0]);
+    // One number for all of them, on what is a path by now, and still a handle.
+    window.press("Each corner by itself");
+    window.settle();
+    window.picture("draw-corners-mixed");
+    type_in(&mut window, "How round the corners are", "12");
+    assert_eq!(radii(&window), [12.0; 4]);
+    assert!(
+        window
+            .harness
+            .query_by_label("Corner at the top left")
+            .is_none()
+    );
+    pull(&mut window, handle, by, Modifiers::NONE);
+    assert_eq!(radii(&window), [20.0; 4]);
+    for _ in 0..4 {
+        undo(&mut window);
+    }
+    assert_eq!(text(&window), CARD);
+    // Alt takes one of them out of the rest.
+    pull(&mut window, handle, by, Modifiers::ALT);
+    assert_eq!(radii(&window), [20.0, 12.0, 12.0, 12.0]);
+    window.picture("draw-one-corner");
+    undo(&mut window);
+    assert_eq!(text(&window), CARD);
+    gone(&folder);
+}
+
+#[test]
+fn a_line_is_cut_into_dashes() {
+    let folder = drawing("dashes", CARD);
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("card");
+    type_in(&mut window, "Length of the dashes", "14");
+    assert!(said(&window, "card").contains(r#"stroke-dasharray="14 14""#));
+    type_in(&mut window, "Gap between the dashes", "8.5");
+    assert!(said(&window, "card").contains(r#"stroke-dasharray="14 8.5""#));
+    // Now it has ends, and dashes of no length are dots.
+    window.press("Round ends");
+    window.settle();
+    window.picture("draw-dashes");
+    type_in(&mut window, "Length of the dashes", "0");
+    assert!(said(&window, "card").contains(r#"stroke-dasharray="0 8.5""#));
+    window.picture("draw-dots");
+    type_in(&mut window, "Gap between the dashes", "0.1");
+    assert!(said(&window, "card").contains(r#"stroke-dasharray="0 1""#));
+    type_in(&mut window, "Gap between the dashes", "0");
+    assert!(!text(&window).contains("dasharray"));
+    for _ in 0..6 {
+        undo(&mut window);
+    }
+    assert_eq!(text(&window), CARD);
+    gone(&folder);
+}
+
+/// Everything that one shape can have at once, in the window as it comes and in the smallest one.
+#[test]
+fn a_shape_with_everything_fits_the_panel() {
+    let folder = drawing("everything", CARD);
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("button");
+    window.press("Each corner by itself");
+    window.settle();
+    type_in(&mut window, "Corner at the bottom left", "0");
+    window.press("Straight");
+    window.settle();
+    window.press("Add a stroke");
+    window.settle();
+    type_in(&mut window, "Width of the stroke", "4");
+    type_in(&mut window, "Length of the dashes", "14");
+    type_in(&mut window, "Gap between the dashes", "11");
+    window.press("Round ends");
+    window.settle();
+    window.picture("draw-everything");
+    std::fs::write(folder.join("drawing.svg"), text(&window)).unwrap();
+    drop(window);
+    let mut small = Window::sized(Some(folder.clone()), vec2(1100.0, 700.0), 1.0);
+    small.press("button");
+    small.picture("draw-everything-1100");
+    let first = "Corner at the bottom left";
+    assert!(
+        small.harness.query_by_label(first).is_some(),
+        "it is one again"
+    );
+    // The last rows lie below the end of the panel. The wheel brings them up, and so does the keyboard.
+    let last = "Gap between the dashes";
+    let far = small.harness.get_by_label(last).rect();
+    let over = small.harness.get_by_label("Opacity").rect().center();
+    small.harness.hover_at(over);
+    small.harness.event(Event::MouseWheel {
+        unit: MouseWheelUnit::Point,
+        delta: vec2(0.0, -2000.0),
+        phase: TouchPhase::Move,
+        source: MouseWheelSource::Wheel,
+        modifiers: Modifiers::NONE,
+    });
+    small.run(40);
+    small.picture("draw-everything-1100-scrolled");
+    let near = small.harness.get_by_label(last).rect();
+    assert!(near.top() < far.top() - 20.0, "{far} is now at {near}");
+    assert!(near.top() > over.y, "no further than its end: {near}");
+    type_in(&mut small, last, "7");
+    assert!(text(&small).contains("14 7"), "{}", text(&small));
+    let first = |w: &Window| w.harness.get_by_label("Corner at the top left").rect();
+    let hidden = first(&small);
+    small.harness.get_by_label("Corner at the top left").focus();
+    small.run(40);
+    let shown = first(&small);
+    assert!(shown.top() > hidden.top() + 20.0, "{hidden}, then {shown}");
     gone(&folder);
 }
 

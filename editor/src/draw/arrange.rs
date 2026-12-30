@@ -71,7 +71,7 @@ impl Draw {
         painter: &Painter,
         now: f64,
     ) {
-        let p = ui.painter().with_clip_rect(r);
+        let p = ui.painter().clone();
         look::section(&p, r, y, "Arrange", "", "");
         let mut pressed = None;
         for (n, (picture, name, way, down)) in WAYS.into_iter().enumerate() {

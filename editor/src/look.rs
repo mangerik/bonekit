@@ -1009,7 +1009,7 @@ pub fn field(
     value: &mut f64,
     decimals: usize,
 ) -> Response {
-    field_of(ui, r, letter, name, unit, value, decimals, false)
+    field_of(ui, r, letter, name, unit, value, decimals, "")
 }
 
 /// What stands in a field while several things say different ones.
@@ -1025,11 +1025,29 @@ pub fn common(
     values: &[f64],
     decimals: usize,
 ) -> Option<f64> {
+    common_or(ui, r, name, unit, values, decimals, "")
+}
+
+/// The same, with a word in the place of a 0.
+pub fn common_or(
+    ui: &mut Ui,
+    r: Rect,
+    name: &str,
+    unit: &str,
+    values: &[f64],
+    decimals: usize,
+    nothing: &str,
+) -> Option<f64> {
     let first = *values.first()?;
     let mixed = values.iter().any(|v| (v - first).abs() > 1e-6);
     // Next to the first one, so that typing the very same number is a change too.
     let mut value = if mixed { first + 1e-7 } else { first };
-    let changed = field_of(ui, r, "", name, unit, &mut value, decimals, mixed).changed();
+    let instead = match first {
+        _ if mixed => MIXED,
+        0.0 => nothing,
+        _ => "",
+    };
+    let changed = field_of(ui, r, "", name, unit, &mut value, decimals, instead).changed();
     changed.then_some(value)
 }
 
@@ -1041,6 +1059,7 @@ pub fn beside(p: &Painter, row: Rect, says: &str) -> Rect {
         .shrink2(vec2(0.0, (ROW - LANE) / 2.0))
 }
 
+/// `instead` stands in the field in place of the number as long as nobody changes it, if it says anything.
 #[allow(clippy::too_many_arguments)]
 fn field_of(
     ui: &mut Ui,
@@ -1050,7 +1069,7 @@ fn field_of(
     unit: &str,
     value: &mut f64,
     decimals: usize,
-    mixed: bool,
+    instead: &str,
 ) -> Response {
     let p = ui.painter().clone();
     well(&p, r);
@@ -1083,7 +1102,7 @@ fn field_of(
     let mut field = DragValue::new(&mut held)
         .speed(speed)
         .max_decimals(decimals);
-    if mixed {
+    if !instead.is_empty() {
         field = field.custom_formatter(|_, _| String::new());
     }
     let response = inside.add_sized(r.size(), field);
@@ -1098,9 +1117,9 @@ fn field_of(
     response.widget_info(|| {
         let mut info = WidgetInfo::drag_value(true, *value);
         info.label = Some(name.into());
-        if mixed && *value == first {
+        if !instead.is_empty() && *value == first {
             info.value = None;
-            info.current_text_value = Some(MIXED.into());
+            info.current_text_value = Some(instead.into());
         }
         info
     });
@@ -1115,11 +1134,11 @@ fn field_of(
         }
         // Angles and seconds keep their digits, so that they do not jump while they change.
         let shown = match unit {
-            _ if mixed && *value == first => MIXED.into(),
+            _ if !instead.is_empty() && *value == first => instead.into(),
             "" => figure(*value, decimals),
             _ => fixed(*value, decimals),
         };
-        let color = if shown == MIXED { MUTED } else { BRIGHT };
+        let color = if shown == instead { MUTED } else { BRIGHT };
         text(&p, at, Align2::LEFT_CENTER, &shown, TEXT, SIZE, color);
     }
     let at = r.right_center() - vec2(8.0, 0.0);

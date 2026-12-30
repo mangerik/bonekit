@@ -268,7 +268,8 @@ impl<'a> Reader<'_, 'a> {
     ) -> Option<(Vec<Node<'a, 'a>>, bool, Affine)> {
         let state = self.state(el)?;
         let path = self.shape(el, state.to);
-        let mut fills = self.fills(&path, &state).into_iter();
+        let cut = self.cut(el, &path, &state);
+        let mut fills = self.fills(&path, &state, cut.as_ref()).into_iter();
         let fill = fills.find(|f| f.0 == what)?.1;
         let shape: Rect = bounds(&fill.areas())?;
         let chain = self.chain(el, fill.paint)?;
@@ -279,7 +280,8 @@ impl<'a> Reader<'_, 'a> {
     pub(in crate::svg) fn gradient(&mut self, el: Node<'a, 'a>, what: &str) -> Option<Gradient> {
         let state = self.state(el)?;
         let path = self.shape(el, state.to);
-        let mut fills = self.fills(&path, &state).into_iter();
+        let cut = self.cut(el, &path, &state);
+        let mut fills = self.fills(&path, &state, cut.as_ref()).into_iter();
         let fill = fills.find(|f| f.0 == what)?.1;
         let shape = bounds(&fill.areas())?;
         Gradient::of(self.paint(el, fill.paint, &path, shape, state.to)?)

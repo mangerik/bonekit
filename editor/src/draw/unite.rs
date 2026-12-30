@@ -263,7 +263,7 @@ impl Draw {
             return;
         };
         let why = self.stay_apart(&scene);
-        let p = ui.painter().with_clip_rect(r);
+        let p = ui.painter().clone();
         let wide = (r.width() - 2.0 * look::RIM - 8.0) / 3.0;
         *y += 12.0;
         let mut pressed = None;

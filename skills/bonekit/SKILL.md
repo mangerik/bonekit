@@ -40,16 +40,16 @@ Finished ones: `bonekit guide take`. Your own: `bonekit new light --switch` or `
 8. **The attack, and a clip of its own**: wind up, strike, hold, return. `bonekit look hero --clip attack --moments 12 -o attack.png`.
 9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add where the eye goes first. Then sheet and face: `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. Game: `bonekit guide game`. Page: `bonekit guide button`, player: `bonekit-web-player.zip`.
 
-Read again before writing; change single lines: it may be open.
+Read again before writing; change single lines: it may be open. For editing by hand: `rx` on `<rect>`, `stroke-dasharray`, opacity, a gradient for each shape.
 
-**An MP4 to post**: no command; the person presses *Film*, top right in the editor; *In and out* there fades or blurs the figure, in the film only.
+**An MP4 to post**: no command; the person presses *Film* in the editor; *In and out* there fades or blurs the figure, in the film only.
 
 ## Never
 
 - Never recolour or trace one of our examples, template and dust included. `bonekit new --from` may be recoloured. A person's picture may always be traced.
-- Never begin another character where `drawing.svg` is: work on that one.
-- Make nothing else than asked. Refuse in one sentence.
-- Never leave a large part of a game character as one flat shape.
+- Never begin another where `drawing.svg` is: work on that.
+- Make nothing unasked. Refuse in one sentence.
+- Never leave a game character's large part flat.
 - Never correct by guessing twice. `--joints` gives every joint.
 
 ## The drawing of a character: flat cartoon, rich in detail
@@ -78,7 +78,7 @@ Read again before writing; change single lines: it may be open.
   2. a large, hard-edged shadow, towards violet or red, not grey;
   3. a light shape, warmer;
   4. a thin, broken shine above;
-  5. the material, here a woven border. Cloth gets a border and motif, fur tufts where colours meet, metal a sharp shine. Richest near the face.
+  5. the material, here a woven border. Cloth gets border and motif, fur tufts where colours meet, metal a sharp shine. Richest near the face.
 - **Colours**: two warm, one cool, one light, one dark, their tones.
 - **The face**: a dark upper line on the eye, a gradient iris, a pupil, two lights, a lid in the skin's colour, a shaped brow.
 
@@ -89,10 +89,10 @@ Read again before writing; change single lines: it may be open.
 - Strike in 0.06 s, then hold nearly still for 0.12 s.
 - Squash before, stretch during, squash after: `"root.scale"`. A dotted name needs quotes.
 - Slow fading: `"root.opacity"` 1 to 0; in `[state.name]` it stays gone.
-- The face acts too: brows down to strike, eyes shut when hurt.
+- The face acts: brows down to strike, eyes shut when hurt.
 
 ## What to look for
 
-Gaps or torn edges at joints, parts in the wrong order, feet in or above the ground, an arm or weapon behind the head or over the eyes, cloth through the body, parts melting together.
+Gaps, torn edges at joints, parts in the wrong order, feet in or above the ground, an arm or weapon behind the head or over the eyes, cloth through the body, parts melting together.
 
 **If you see no pictures**, read the words of `bonekit look`; say nobody looked.

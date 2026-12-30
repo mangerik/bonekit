@@ -546,6 +546,8 @@ pub struct Draw {
     stops: [usize; 2],
     on_stroke: bool,
     stop_held: Option<bool>,
+    /// For what is chosen, whether each corner has a number of its own in the panel, once somebody has said so.
+    corners: (Vec<usize>, bool),
     layers: layers::Layers,
     order: layers::Order,
     grid: bool,
@@ -591,6 +593,7 @@ impl Default for Draw {
             stops: [0; 2],
             on_stroke: false,
             stop_held: None,
+            corners: (vec![], false),
             layers: layers::Layers::default(),
             order: layers::Order::default(),
             grid: false,
@@ -1668,7 +1671,7 @@ impl Draw {
         let alt = ui.input(|i| i.modifiers.alt);
         match self.drag.as_mut().expect("something is pulled") {
             Drag::Points(_) => return self.pull_points(at, way, shift, alt),
-            Drag::Round(_) => return self.pull_round(here, grain),
+            Drag::Round(_) => return self.pull_round(here, grain, alt),
             Drag::Shade(_) => return self.pull_shade(here, grain, shift),
             Drag::Pen(press) => {
                 press.pull(way.back(at), f64::from(way.scale), shift, alt);

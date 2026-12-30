@@ -8,7 +8,7 @@ use i_overlay::core::fill_rule::FillRule::{self, EvenOdd, NonZero};
 use i_overlay::core::overlay_rule::OverlayRule;
 use i_overlay::float::simplify::SimplifyShape;
 use i_overlay::float::single::SingleFloatOverlay;
-use kurbo::{Affine, BezPath, Cap, Join, PathEl, Rect, Shape as _, Stroke};
+use kurbo::{Affine, BezPath, Cap, Join, ParamCurveArclen as _, PathEl, Rect, Shape as _, Stroke};
 use roxmltree::{Document, Node};
 use simplecss::{AttributeOperator, DeclarationTokenizer, PseudoClass, StyleSheet};
 use svgtypes::Paint::FuncIRI;
@@ -43,6 +43,8 @@ const BOX_AIR: f64 = 2.0;
 /// Where a drawing does not say. SVG itself says 4. The prototype cut sharp corners earlier, and the drawings were made
 /// with that.
 const MITER_LIMIT: f64 = 2.0;
+/// More of them in one line are a mistake in the file, and would take the memory of a game.
+const MOST_DASHES: f64 = 4000.0;
 
 const SVG: &str = "http://www.w3.org/2000/svg";
 const SHAPES: [&str; 7] = [
@@ -71,7 +73,7 @@ const ATTRIBUTES: [&str; 47] = [
     "mix-blend-mode", "paint-order", "vector-effect", "overflow",
 ];
 /// Properties that would change the picture in a way that is not supported, and the values that do not.
-const REFUSED: [(&str, &[&str]); 9] = [
+const REFUSED: [(&str, &[&str]); 8] = [
     ("filter", &["none"]),
     ("mask", &["none"]),
     ("marker-start", &["none"]),
@@ -88,7 +90,6 @@ const REFUSED: [(&str, &[&str]); 9] = [
             "fill markers stroke",
         ],
     ),
-    ("stroke-dasharray", &["none", "0"]),
     ("vector-effect", &["none"]),
 ];
 
@@ -152,8 +153,17 @@ struct Style<'a> {
     cap: &'a str,
     join: &'a str,
     miter: Option<f64>,
+    dashes: Rc<Dashes>,
     opacity: f64,
     visible: bool,
+}
+
+/// What of a line is drawn and what is left out, by turns, in the coordinates of the shape. Nothing for all of it.
+#[derive(Clone, PartialEq, Debug, Default)]
+struct Dashes {
+    pattern: Vec<f64>,
+    /// How far in the pattern the line begins.
+    from: f64,
 }
 
 /// What an element passes on to everything inside it.
@@ -177,6 +187,7 @@ impl State<'_> {
             cap: "butt",
             join: "miter",
             miter: None,
+            dashes: Rc::default(),
             opacity: 1.0,
             visible: true,
         };
@@ -529,7 +540,15 @@ impl<'a> Drawing<'a> {
         let drop = Affine::translate((0.0, OUTLINE_DROP));
         // Joined as areas: rings that run in opposite directions would cancel each other out.
         let inside = self.rings(&path, drop).simplify_shape(NonZero);
-        let line = self.stroke(&path, 2.0 * width, Cap::Round, Join::Round, None, drop);
+        let line = self.stroke(
+            &path,
+            2.0 * width,
+            Cap::Round,
+            Join::Round,
+            None,
+            None,
+            drop,
+        );
         let mut grown = inside.overlay(&self.rings(&line, drop), OverlayRule::Union, NonZero);
         // Holes stay open in the colour but not in the line, which is drawn behind it.
         for area in &mut grown {
@@ -539,6 +558,7 @@ impl<'a> Drawing<'a> {
     }
 
     /// `to` is where it goes afterwards.
+    #[allow(clippy::too_many_arguments)]
     fn stroke(
         &self,
         path: &BezPath,
@@ -546,9 +566,12 @@ impl<'a> Drawing<'a> {
         cap: Cap,
         join: Join,
         miter: Option<f64>,
+        dashes: Option<&Dashes>,
         to: Affine,
     ) -> BezPath {
+        let (from, pattern) = dashes.map_or((0.0, &[][..]), |d| (d.from, &d.pattern));
         let style = Stroke::new(width)
+            .with_dashes(from, pattern)
             .with_caps(cap)
             .with_join(join)
             .with_miter_limit(miter.unwrap_or(MITER_LIMIT));
@@ -640,6 +663,39 @@ impl<'a> Reader<'_, 'a> {
                 default
             }
         }
+    }
+
+    fn dashes(&mut self, el: Node<'a, 'a>, outer: &Rc<Dashes>) -> Rc<Dashes> {
+        let said = self.drawing.property(el, "stroke-dasharray");
+        if said.is_none() && self.drawing.property(el, "stroke-dashoffset").is_none() {
+            return outer.clone();
+        }
+        let from = self.number(el, "stroke-dashoffset", outer.from);
+        let pattern = said.map_or(Some(outer.pattern.clone()), |text| {
+            if text == "none" {
+                return Some(vec![]);
+            }
+            let plain = |x: svgtypes::Length| {
+                let known = [LengthUnit::None, LengthUnit::Px].contains(&x.unit);
+                (known && x.number.is_finite() && x.number >= 0.0).then_some(x.number)
+            };
+            let all = svgtypes::LengthListParser::from(text);
+            let mut all: Vec<f64> = all.map(|x| plain(x.ok()?)).collect::<Option<_>>()?;
+            if all.len() % 2 == 1 {
+                all.extend(all.clone());
+            }
+            Some(all)
+        });
+        let pattern = pattern.unwrap_or_else(|| {
+            let text = said.unwrap_or_default();
+            let says = format!("stroke-dasharray=\"{text}\" is not a list of lengths");
+            self.error(el, &says);
+            vec![]
+        });
+        // Without any length there is nothing to go by, and the line stays whole.
+        let whole = pattern.iter().all(|x| *x == 0.0);
+        let pattern = if whole { vec![] } else { pattern };
+        Rc::new(Dashes { pattern, from })
     }
 
     fn transform(&mut self, el: Node) -> Affine {
@@ -739,6 +795,7 @@ impl<'a> Reader<'_, 'a> {
                 Some(_) => Some(self.number(el, "stroke-miterlimit", MITER_LIMIT)),
                 None => o.miter,
             },
+            dashes: self.dashes(el, &o.dashes),
             opacity: o.opacity * self.share(el, "opacity", 1.0),
         };
         Some(State { to, clip, style })
@@ -798,13 +855,66 @@ impl<'a> Reader<'_, 'a> {
     /// The fill and the line of one shape, with what it passes on to its inside.
     fn ink(&mut self, el: Node<'a, 'a>, state: &State<'a>) {
         let path = self.shape(el, state.to);
-        for (_, fill) in self.fills(&path, state) {
+        let cut = self.cut(el, &path, state);
+        for (_, fill) in self.fills(&path, state, cut.as_ref()) {
             self.emit(el, &path, fill, state.clip.as_deref(), state.to);
         }
     }
 
+    /// The line of a shape from where its dashes begin, and the dashes. None for a whole line.
+    fn cut(
+        &mut self,
+        el: Node<'a, 'a>,
+        path: &BezPath,
+        state: &State<'a>,
+    ) -> Option<(BezPath, Dashes)> {
+        let mut dashes = (*state.style.dashes).clone();
+        if dashes.pattern.is_empty() || state.style.stroke == "none" {
+            return None;
+        }
+        let long: f64 = path.segments().map(|s| s.arclen(1e-3)).sum();
+        // The file may say what this length counts as.
+        let said = self.number(el, "pathLength", 0.0);
+        if said > 0.0 {
+            let by = long / said;
+            dashes.pattern.iter_mut().for_each(|x| *x *= by);
+            dashes.from *= by;
+        }
+        let once: f64 = dashes.pattern.iter().sum();
+        if long / once * dashes.pattern.len() as f64 > MOST_DASHES {
+            self.error(
+                el,
+                "stroke-dasharray cuts this line into too many dashes, make them longer",
+            );
+            return None;
+        }
+        let all = path.elements();
+        let corner = all
+            .iter()
+            .skip(1)
+            .take_while(|p| !matches!(p, PathEl::LineTo(_)));
+        let corner = 1 + corner.count();
+        if el.tag_name().name() != "rect" || corner == 1 || corner == all.len() {
+            return Some((path.clone(), dashes));
+        }
+        // kurbo begins below the round corner at the top left, and a line around a rectangle begins behind it.
+        let (first, rest) = all[..all.len() - 1].split_at(corner);
+        let begin = first[corner - 1].end_point()?;
+        let mut line = BezPath::from_vec(vec![PathEl::MoveTo(begin)]);
+        line.extend(rest.iter().copied());
+        line.line_to(first[0].end_point()?);
+        line.extend(first[1..].iter().copied());
+        line.close_path();
+        Some((line, dashes))
+    }
+
     /// What there is to fill of a shape: its inside, then its line.
-    fn fills(&self, path: &BezPath, state: &State<'a>) -> Vec<(&'static str, Fill<'a>)> {
+    fn fills(
+        &self,
+        path: &BezPath,
+        state: &State<'a>,
+        cut: Option<&(BezPath, Dashes)>,
+    ) -> Vec<(&'static str, Fill<'a>)> {
         let State { to, style, .. } = state;
         let to = *to;
         let mut out = vec![];
@@ -829,12 +939,17 @@ impl<'a> Reader<'_, 'a> {
                 _ => Join::Miter,
             };
             let (width, miter) = (style.width, style.miter);
-            let line = self.drawing.stroke(path, width, cap, join, miter, to);
-            let mut rings = self.drawing.rings(&line, to);
+            let (path, dashes) = cut.map_or((path, None), |c| (&c.0, Some(&c.1)));
+            let line = |join| {
+                let line = self
+                    .drawing
+                    .stroke(path, width, cap, join, miter, dashes, to);
+                self.drawing.rings(&line, to)
+            };
+            let mut rings = line(join);
             if join == Join::Miter && miter.is_none() {
                 // A corner past the limit is cut flat. The prototype left it full, close to a round one.
-                let full = self.drawing.stroke(path, width, cap, Join::Round, None, to);
-                rings.extend(self.drawing.rings(&full, to));
+                rings.extend(line(Join::Round));
             }
             let fill = Fill {
                 rings,
@@ -1603,6 +1718,50 @@ mod tests {
     }
 
     #[test]
+    fn a_line_is_cut_into_its_dashes() {
+        let (areas, _, log) = drawn(
+            r##"<g id="p" fill="none" stroke="#000" stroke-width="2" stroke-dasharray="6,4">
+              <path d="M0 0H100"/>
+              <path d="M0 0H100" stroke-dashoffset="6"/>
+              <path d="M0 0H100" stroke-dasharray="10"/>
+              <path d="M0 0H100" stroke-dasharray="none"/>
+              <path d="M0 0H100" style="stroke-dasharray:0 0"/>
+              <path d="M0 0H100" stroke-dasharray="6 4" pathLength="50"/>
+              <path d="M0 0H100" stroke-dasharray="0 10" stroke-dashoffset="-5" stroke-linecap="square"/>
+              <path d="M0 0H98" stroke-dasharray="7 7 7"/>
+            </g>"##,
+        );
+        assert!(log.0.is_empty(), "{:?}", log.0);
+        let wanted = [120.0, 120.0, 100.0, 200.0, 200.0, 120.0, 40.0, 98.0];
+        for (area, wanted) in areas.iter().zip(wanted) {
+            near(*area, wanted);
+        }
+        assert_eq!(areas.len(), wanted.len());
+    }
+
+    /// Where the first dash of a rectangle lies, whether its corners are round or not: at its upper side.
+    #[test]
+    fn dashes_begin_where_other_programs_begin_them() {
+        for (round, from) in [("", 0.0), ("rx=\"10\"", 10.0)] {
+            let text = format!(
+                r##"<svg><g id="p"><rect width="100" height="60" {round} fill="none" stroke="#000" stroke-width="2" stroke-dasharray="20 1000"/></g></svg>"##
+            );
+            let source = Source {
+                name: "",
+                text: &text,
+            };
+            let doc = Document::parse(&text).unwrap();
+            let mut log = Log::default();
+            let layers = Drawing::new(&doc, source, 1.0, &mut log).layers("p", &mut log);
+            let b = bounds(&layers[0].areas).unwrap();
+            assert_eq!(
+                [b.x0, b.y0, b.x1, b.y1].map(f64::round),
+                [from, -1.0, from + 20.0, 1.0]
+            );
+        }
+    }
+
+    #[test]
     fn says_what_it_cannot_draw_and_where() {
         let cases = [
             ("<g id=\"p\">\n<text/></g>", "<text> is not supported"),
@@ -1624,8 +1783,16 @@ mod tests {
             ),
             ("<g id=\"p\"/>\n<g id=\"p\"/>", "used twice"),
             (
-                "<g id=\"p\">\n<rect style=\"stroke-dasharray:4 2\"/></g>",
-                "stroke-dasharray is not supported",
+                "<g id=\"p\">\n<rect style=\"stroke-dasharray:4cm 2\"/></g>",
+                "stroke-dasharray=\"4cm 2\" is not a list of lengths",
+            ),
+            (
+                "<g id=\"p\">\n<path stroke=\"#000\" stroke-dasharray=\"0.001\" d=\"M0 0H900\"/></g>",
+                "too many dashes",
+            ),
+            (
+                "<g id=\"p\">\n<path marker-end=\"url(#a)\" d=\"M0 0h9v9z\"/></g>",
+                "marker-end is not supported",
             ),
             (
                 "<g id=\"p\">\n<rect width=\"3cm\" height=\"4\"/></g>",

@@ -2,7 +2,7 @@
 //! lines are closed. All of it counts in the shape's own coordinates, as the file writes them.
 
 use kurbo::{
-    BezPath, CubicBez, ParamCurve as _, ParamCurveNearest as _, PathEl, PathSeg, Point, Vec2,
+    BezPath, CubicBez, ParamCurve as _, ParamCurveNearest as _, PathEl, PathSeg, Point, Rect, Vec2,
 };
 
 /// Closer than this, two places are one.
@@ -240,7 +240,7 @@ impl Curve {
     }
 
     /// Four points, or eight with round corners.
-    pub fn rectangle(r: kurbo::Rect, round: Vec2) -> Curve {
+    pub fn rectangle(r: Rect, round: Vec2) -> Curve {
         let corners = [(r.x0, r.y0), (r.x1, r.y0), (r.x1, r.y1), (r.x0, r.y1)].map(Point::from);
         if round.x <= 0.0 || round.y <= 0.0 {
             return Curve::polygon(corners.to_vec(), true);
@@ -274,6 +274,103 @@ impl Curve {
                 closed: true,
             }],
         }
+    }
+
+    /// A rectangle with corners that may differ: how far each one is round sideways and down, from the one at the top
+    /// left and clockwise. The line begins at the upper side, as that of a `<rect>` does.
+    pub fn rounded(r: Rect, round: [Vec2; 4]) -> Curve {
+        let corners = [(r.x0, r.y0), (r.x1, r.y0), (r.x1, r.y1), (r.x0, r.y1)].map(Point::from);
+        // To the corner before and to the one behind it.
+        let ways = [[(0.0, 1.0), (1.0, 0.0)], [(-1.0, 0.0), (0.0, 1.0)]];
+        let mut nodes: Vec<Node> = vec![];
+        for (i, (at, by)) in corners.into_iter().zip(round).enumerate() {
+            if by.x <= 0.0 || by.y <= 0.0 {
+                nodes.push(Node::corner(at));
+                continue;
+            }
+            let sign = if i < 2 { 1.0 } else { -1.0 };
+            let [back, on] = ways[i % 2].map(|(x, y)| Vec2::new(x * by.x, y * by.y) * sign);
+            let begin = Node::with(at + back, None, Some(at + back * (1.0 - ROUND)));
+            match nodes.last_mut().filter(|l| l.at.distance(begin.at) <= SAME) {
+                Some(last) => last.after = begin.after,
+                None => nodes.push(begin),
+            }
+            nodes.push(Node::with(at + on, Some(at + on * (1.0 - ROUND)), None));
+        }
+        let last = nodes[nodes.len() - 1];
+        if nodes[0].at.distance(last.at) <= SAME {
+            nodes[0].before = last.before;
+            nodes.pop();
+        }
+        if round[0].x > 0.0 && round[0].y > 0.0 {
+            nodes.rotate_left(1);
+        }
+        Curve {
+            rings: vec![Ring {
+                nodes,
+                closed: true,
+            }],
+        }
+    }
+
+    /// The other way round: the rectangle that this is, whoever has drawn it, and how round its corners are. Something
+    /// without a straight side is none, or every circle would have corners.
+    pub fn as_rounded(&self) -> Option<(Rect, [Vec2; 4])> {
+        let [ring] = &self.rings[..] else { return None };
+        if !ring.closed || !(4..=8).contains(&ring.nodes.len()) {
+            return None;
+        }
+        let first = ring.nodes[0].at;
+        let r = ring
+            .nodes
+            .iter()
+            .fold(Rect::from_points(first, first), |r, n| r.union_pt(n.at));
+        let corners = [(r.x0, r.y0), (r.x1, r.y0), (r.x1, r.y1), (r.x0, r.y1)].map(Point::from);
+        // Files are written with three places and fewer.
+        let near = 2e-4 * r.width().max(r.height());
+        if r.width() <= near || r.height() <= near {
+            return None;
+        }
+        let mut round: [Option<Vec2>; 4] = [None; 4];
+        let mut straight = false;
+        for i in 0..ring.pieces() {
+            match ring.piece(i) {
+                PathSeg::Line(l) => {
+                    let along = |a: f64, b: f64, low: f64, high: f64| {
+                        (a - b).abs() <= near
+                            && ((a - low).abs() <= near || (a - high).abs() <= near)
+                    };
+                    if !along(l.p0.x, l.p1.x, r.x0, r.x1) && !along(l.p0.y, l.p1.y, r.y0, r.y1) {
+                        return None;
+                    }
+                    straight = true;
+                }
+                PathSeg::Cubic(c) => {
+                    let by = (c.p3 - c.p0).to_point();
+                    let is = |at: &Point| {
+                        let square = [Point::new(c.p0.x, c.p3.y), Point::new(c.p3.x, c.p0.y)];
+                        square.iter().any(|s| s.distance(*at) <= near)
+                    };
+                    let n = corners.iter().position(is)?;
+                    let like = |end: Point, handle: Point| {
+                        let wanted = end.lerp(corners[n], ROUND);
+                        handle.distance(wanted) <= 0.02 * end.distance(corners[n]) + near
+                    };
+                    if round[n].is_some() || !like(c.p0, c.p1) || !like(c.p3, c.p2) {
+                        return None;
+                    }
+                    round[n] = Some(Vec2::new(by.x.abs(), by.y.abs()));
+                }
+                PathSeg::Quad(_) => return None,
+            }
+        }
+        for (corner, round) in corners.iter().zip(&mut round) {
+            if round.is_none() && !ring.nodes.iter().any(|n| n.at.distance(*corner) <= near) {
+                return None;
+            }
+            round.get_or_insert(Vec2::ZERO);
+        }
+        straight.then_some((r, round.map(Option::unwrap_or_default)))
     }
 
     pub fn path(&self) -> BezPath {

@@ -432,7 +432,7 @@ impl Draw {
         }
         if let Some(n) = picked {
             let row = look::row(r, y);
-            let place = look::beside(&ui.painter().with_clip_rect(r), row, "At");
+            let place = look::beside(&ui.painter().clone(), row, "At");
             let end =
                 Rect::from_center_size(place.right_center() - vec2(13.0, 0.0), vec2(24.0, 24.0));
             let field = place.with_max_x(end.left() - 4.0);
@@ -508,7 +508,7 @@ impl Draw {
         gradient: &Gradient,
         now: f64,
     ) {
-        let p = ui.painter().with_clip_rect(r);
+        let p = ui.painter().clone();
         let row = Rect::from_min_size(pos2(r.left(), *y), vec2(r.width(), 26.0));
         let bar = row.shrink2(vec2(look::RIM, 4.0));
         *y += 34.0;

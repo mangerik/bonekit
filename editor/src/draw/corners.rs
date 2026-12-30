@@ -19,14 +19,22 @@ const LEAST: f64 = 56.0;
 /// Which way is out at each corner, clockwise from the one at the top left.
 const OUT: [[f64; 2]; 4] = [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]];
 
+/// What the four are called in the panel, in the same order.
+const NAMES: [&str; 4] = [
+    "Corner at the top left",
+    "Corner at the top right",
+    "Corner at the bottom right",
+    "Corner at the bottom left",
+];
+
 /// A pull at one of the handles.
 pub struct Pull {
     pub one: usize,
     corner: usize,
     /// How far in from the corner the hand was at first, and how round it was then, as seen in the drawing.
     from: f64,
-    was: f64,
-    pub now: f64,
+    was: [f64; 4],
+    pub now: [f64; 4],
     sketch: Option<Sketch>,
 }
 
@@ -36,22 +44,35 @@ pub(super) fn stretch(e: &Element) -> Vec2 {
     Vec2::new(libm::hypot(a, b), libm::hypot(c, d))
 }
 
-/// How round the corners of a rectangle are in the drawing.
-fn radius(e: &Element) -> Option<f64> {
-    Some(e.round?[0].x * stretch(e).x)
+/// How round the corners of a rectangle are in the drawing, from the one at the top left and clockwise.
+fn radii(e: &Element) -> Option<[f64; 4]> {
+    let by = stretch(e).x;
+    Some(e.round?.map(|k| k.x * by))
 }
 
 /// The same for the numbers of the file, so that they are round and not oval also in something that was stretched.
-fn in_file(e: &Element, radius: f64) -> Vec2 {
+fn in_file(e: &Element, radii: [f64; 4]) -> [Vec2; 4] {
     let by = stretch(e);
-    Vec2::new(radius / by.x.max(1e-9), radius / by.y.max(1e-9))
+    radii.map(|r| Vec2::new(r / by.x.max(1e-9), r / by.y.max(1e-9)))
 }
 
-/// The most that fits.
-fn most(e: &Element) -> f64 {
+fn differ(radii: &[f64; 4]) -> bool {
+    radii.iter().any(|r| (r - radii[0]).abs() > 1e-3)
+}
+
+/// These corners with a new number for one of them, or for all, as far as it fits.
+fn with(e: &Element, radii: [f64; 4], corner: Option<usize>, new: f64) -> [f64; 4] {
     let size = e.bounds.map_or(Vec2::ZERO, |b| b.size().to_vec2());
     let by = stretch(e);
-    (size.x * by.x).min(size.y * by.y) / 2.0
+    let (wide, high) = (size.x * by.x, size.y * by.y);
+    let Some(n) = corner else {
+        return [new.clamp(0.0, wide.min(high) / 2.0); 4];
+    };
+    // The neighbours in the same row and in the same column keep theirs.
+    let most = (wide - radii[n ^ 1]).min(high - radii[3 - n]);
+    let mut out = radii;
+    out[n] = new.clamp(0.0, most.max(0.0));
+    out
 }
 
 impl Draw {
@@ -73,15 +94,19 @@ impl Draw {
         }
         let round = match &self.drag {
             Some(Drag::Round(pull)) => pull.now,
-            _ => radius(e)?,
+            _ => radii(e)?,
         };
-        let far = in_file(e, round.max(AWAY / px));
+        // One that is round over more than half of a side stays in its own quarter, clear of the others.
+        let half = Vec2::new(r.width() / 2.0, r.height() / 2.0);
+        let most = with(e, round, None, f64::MAX)[0];
+        let far = in_file(e, round.map(|k| k.min(most).max(AWAY / px)));
         let middle = r.center();
-        Some(OUT.map(|[x, y]| {
-            let half = Vec2::new(r.width() / 2.0, r.height() / 2.0);
+        let at = |n: usize| {
+            let ([x, y], far) = (OUT[n], far[n]);
             let at = middle + Vec2::new(x * (half.x - far.x), y * (half.y - far.y));
             way.at(e.to() * at)
-        }))
+        };
+        Some([0, 1, 2, 3].map(at))
     }
 
     /// The handle at this place of the window.
@@ -109,7 +134,7 @@ impl Draw {
         at: Point,
     ) -> Option<Drag> {
         let (one, e) = self.rounded()?;
-        let was = radius(e)?;
+        let was = radii(e)?;
         let by = self.moved_by.get(one).copied();
         Some(Drag::Round(Pull {
             one,
@@ -121,13 +146,30 @@ impl Draw {
         }))
     }
 
-    pub(super) fn pull_round(&mut self, at: Point, grain: f64) {
+    /// Whether each corner has its own number: because they differ, or because somebody wants it so.
+    fn corners_apart(&self) -> bool {
+        if self.corners.0 == self.chosen {
+            return self.corners.1;
+        }
+        let scene = self.scene.as_ref();
+        let mut all = self
+            .chosen
+            .iter()
+            .filter_map(|i| radii(scene?.elements.get(*i)?));
+        all.any(|k| differ(&k))
+    }
+
+    /// Follows the pointer with all corners, or with only one while Alt is held or where each has its own number.
+    pub(super) fn pull_round(&mut self, at: Point, grain: f64, alt: bool) {
+        let apart = self.corners_apart();
         let Some((_, e)) = self.rounded() else { return };
         let Some(Drag::Round(pull)) = &self.drag else {
             return;
         };
-        let new = pull.was + Draw::inward(e, pull.corner, at) - pull.from;
-        let new = ((new / grain).round() * grain).clamp(0.0, most(e));
+        let new = pull.was[pull.corner] + Draw::inward(e, pull.corner, at) - pull.from;
+        let new = (new / grain).round() * grain;
+        let one = (alt || apart || differ(&pull.was)).then_some(pull.corner);
+        let new = with(e, pull.was, one, new);
         if let Some(Drag::Round(pull)) = &mut self.drag {
             pull.now = new;
         }
@@ -138,7 +180,12 @@ impl Draw {
         let one = self.scene.as_ref().and_then(|s| s.elements.get(pull.one));
         if let Some(e) = one.filter(|_| pull.now != pull.was) {
             let which = [(pull.one, in_file(e, pull.now))];
-            self.put(document, edit::round(&document.drawing, &which), None, now);
+            self.put(
+                document,
+                edit::corners(&document.drawing, &which),
+                None,
+                now,
+            );
         }
         document.end_gesture();
     }
@@ -152,10 +199,10 @@ impl Draw {
         // Without one, something around the shape changes how it looks.
         let Some(sketch) = &pull.sketch else {
             let which = [(pull.one, in_file(e, pull.now))];
-            return self.whole_picture(painter, document, edit::round(&document.drawing, &which));
+            return self.whole_picture(painter, document, edit::corners(&document.drawing, &which));
         };
         let which = [(sketch.one, in_file(e, pull.now))];
-        let small = sketch.read(edit::round(&sketch.text, &which))?;
+        let small = sketch.read(edit::corners(&sketch.text, &which))?;
         self.with_sketch(painter, &small, sketch)
     }
 
@@ -165,7 +212,7 @@ impl Draw {
             return None;
         };
         let (_, e) = self.rounded()?;
-        let curve = Curve::rectangle(e.bounds?, in_file(e, pull.now));
+        let curve = Curve::rounded(e.bounds?, in_file(e, pull.now));
         Some(e.to() * curve.path())
     }
 
@@ -187,7 +234,7 @@ impl Draw {
             p.circle(at, 3.5, Color32::WHITE, Stroke::new(1.5, ACCENT));
         }
         if let Some(Drag::Round(pull)) = &self.drag {
-            let says = format!("Radius {}", look::figure(pull.now, 1));
+            let says = format!("Radius {}", look::figure(pull.now[pull.corner], 1));
             super::tag(p, handles[pull.corner], &says);
         }
     }
@@ -205,10 +252,10 @@ impl Draw {
             return;
         };
         let all = self.chosen.iter().map(|i| &scene.elements[*i]);
-        let p = ui.painter().with_clip_rect(r);
-        let values: Option<Vec<f64>> = match &self.drag {
+        let p = ui.painter().clone();
+        let values: Option<Vec<[f64; 4]>> = match &self.drag {
             Some(Drag::Round(pull)) => Some(vec![pull.now]),
-            _ => all.clone().map(radius).collect(),
+            _ => all.clone().map(radii).collect(),
         };
         let Some(values) = values else {
             // Other shapes with corners say why theirs stay as they are. A free form has too many ways to have some.
@@ -221,16 +268,51 @@ impl Draw {
             }
             return;
         };
+        let apart = self.corners_apart();
         let row = look::row(r, y);
         let place = look::beside(&p, row, "Corners");
-        let name = "How round the corners are";
-        if let Some(new) = look::common(ui, place, name, "", &values, 1) {
+        let switch = egui::Rect::from_min_max(
+            pos2(place.right() - place.height(), place.top()),
+            place.right_bottom(),
+        );
+        let place = place.with_max_x(switch.left() - 4.0);
+        let name = "Each corner by itself";
+        if look::tool(ui, switch, "scan", name, "", Some(apart)).clicked() {
+            self.corners = (self.chosen.clone(), !apart);
+        }
+        let mut new = None;
+        let mut field = |ui: &mut Ui, place, name, corner: Option<usize>| {
+            let values: Vec<f64> = match corner {
+                Some(n) => values.iter().map(|k| k[n]).collect(),
+                None => values.concat(),
+            };
+            if let Some(to) = look::common(ui, place, name, "", &values, 1) {
+                new = Some((corner, to));
+            }
+        };
+        if apart {
+            let step = (place.width() + 4.0) / 4.0;
+            let first = place.with_max_x(place.left() + step - 4.0);
+            for (n, name) in NAMES.into_iter().enumerate() {
+                let place = first.translate(vec2(n as f32 * step, 0.0));
+                field(ui, place, name, Some(n));
+            }
+        } else {
+            field(ui, place, "How round the corners are", None);
+        }
+        if let Some((corner, to)) = new {
             let of = |i: &usize| {
                 let e = &scene.elements[*i];
-                (*i, in_file(e, new.clamp(0.0, most(e))))
+                let was = radii(e).unwrap_or_default();
+                (*i, in_file(e, with(e, was, corner, to)))
             };
             let which: Vec<_> = self.chosen.iter().map(of).collect();
-            self.put(document, edit::round(&document.drawing, &which), None, now);
+            self.put(
+                document,
+                edit::corners(&document.drawing, &which),
+                None,
+                now,
+            );
         }
     }
 }

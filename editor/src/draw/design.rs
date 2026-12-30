@@ -2,11 +2,12 @@
 
 use bonekit_core::{Element, Ink, Scene, edit};
 use eframe::egui::{
-    self, Align2, Color32, FontSelection, Key, Rect, Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2,
+    self, Align2, Color32, FontSelection, Key, Rect, ScrollArea, Sense, Stroke, StrokeKind, Ui,
+    UiBuilder, WidgetInfo, pos2, vec2,
 };
-use kurbo::{Affine, Point};
+use kurbo::{Affine, Point, Shape as _};
 
-use super::{Draw, FIRST, name_of, shades};
+use super::{Draw, FIRST, corners, name_of, shades};
 use crate::colours;
 use crate::document::Document;
 use crate::icons::icon;
@@ -309,9 +310,9 @@ impl Draw {
         let Some(scene) = self.scene.clone() else {
             return;
         };
-        let p = ui.painter().with_clip_rect(r);
+        let p = ui.painter().clone();
         let head = r.with_max_y(r.top() + 44.0);
-        let mut y = head.bottom();
+        let mut why = None;
         match &self.chosen[..] {
             [] => look::head(&p, head, "pen-tool", &document.name, "nothing chosen"),
             [one] => {
@@ -324,7 +325,7 @@ impl Draw {
                             n => format!("{n} shapes"),
                         }
                     }
-                    "rect" => "Rectangle".into(),
+                    _ if e.round.is_some() => "Rectangle".into(),
                     "circle" => "Circle".into(),
                     "ellipse" => "Ellipse".into(),
                     "line" => "Line".into(),
@@ -336,33 +337,60 @@ impl Draw {
                 };
                 let picture = if e.is_group() { "group" } else { "pen-tool" };
                 look::head(&p, head, picture, &name_of(&scene, *one), &about);
-                if let Some(why) = &e.why {
-                    y += 6.0;
-                    let says = format!(
-                        "Stays in the file as it is, but Bonekit cannot show all of it: {why}."
-                    );
-                    look::note(&p, r, &mut y, &says);
-                    look::section_ends(&p, r, &mut y);
-                }
+                why = e.why.clone();
             }
             all => {
                 let name = format!("{} shapes", all.len());
                 look::head(&p, head, "group", &name, "moved together");
             }
         }
+        // In a small window there are more rows than fit, so all below the name can be scrolled.
+        let list = r.with_min_y(head.bottom());
+        let mut inside = ui.new_child(UiBuilder::new().max_rect(list).id_salt("numbers"));
+        inside.shrink_clip_rect(list);
+        let area = ScrollArea::vertical().auto_shrink(false);
+        let shown = area.show(&mut inside, |ui| {
+            let r = Rect::from_min_size(ui.max_rect().min, list.size());
+            let mut y = r.top();
+            self.numbers(ui, r, &mut y, document, painter, &scene, why.as_deref());
+            ui.allocate_rect(r.with_max_y(y), Sense::hover());
+            follow_the_keyboard(ui);
+        });
+        look::fade(inside.painter(), &shown, look::PANEL);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn numbers(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        y: &mut f32,
+        document: &mut Document,
+        painter: &Painter,
+        scene: &Scene,
+        why: Option<&str>,
+    ) {
+        if let Some(why) = why {
+            let p = ui.painter().clone();
+            *y += 6.0;
+            let says =
+                format!("Stays in the file as it is, but Bonekit cannot show all of it: {why}.");
+            look::note(&p, r, y, &says);
+            look::section_ends(&p, r, y);
+        }
         let now = ui.input(|i| i.time);
         ui.add_enabled_ui(self.broken.is_none() && !document.looks_back(), |ui| {
             if self.chosen.is_empty() || (self.nib.is_some() && self.held.is_none()) {
-                self.next_shape(ui, r, &mut y, document);
-                self.point_numbers(ui, r, &mut y, document, painter, now);
+                self.next_shape(ui, r, y, document);
+                self.point_numbers(ui, r, y, document, painter, now);
             } else {
-                self.place_in_numbers(ui, r, &mut y, document, now);
+                self.place_in_numbers(ui, r, y, document, now);
                 if self.chosen.len() > 1 {
-                    self.arrange(ui, r, &mut y, document, painter, now);
+                    self.arrange(ui, r, y, document, painter, now);
                 }
-                self.colours(ui, r, &mut y, document, &scene, now);
-                self.point_numbers(ui, r, &mut y, document, painter, now);
-                self.doings(ui, r, &mut y, document, painter, &scene, now);
+                self.colours(ui, r, y, document, scene, now);
+                self.point_numbers(ui, r, y, document, painter, now);
+                self.doings(ui, r, y, document, painter, scene, now);
             }
         });
     }
@@ -375,7 +403,7 @@ impl Draw {
         document: &mut Document,
         now: f64,
     ) {
-        let p = ui.painter().with_clip_rect(r);
+        let p = ui.painter().clone();
         look::section(&p, r, y, "Place", "", "");
         if let (Some(ends), [one]) = (self.ends(), &self.chosen[..]) {
             let one = *one;
@@ -470,7 +498,7 @@ impl Draw {
         let Some(scene) = self.scene.clone() else {
             return;
         };
-        let p = ui.painter().with_clip_rect(r);
+        let p = ui.painter().clone();
         let all = self.chosen.iter().map(|i| &scene.elements[*i]);
         let values: Vec<f64> = all.map(|e| e.opacity * 100.0).collect();
         let row = look::row(r, y);
@@ -504,7 +532,7 @@ impl Draw {
     }
 
     fn next_shape(&mut self, ui: &mut Ui, r: Rect, y: &mut f32, document: &mut Document) {
-        let p = ui.painter().with_clip_rect(r);
+        let p = ui.painter().clone();
         look::section(&p, r, y, "Colour", "of the next shape", "");
         let ink = Ink {
             text: self.fill.clone(),
@@ -569,7 +597,7 @@ impl Draw {
         scene: &Scene,
         now: f64,
     ) {
-        let p = ui.painter().with_clip_rect(r);
+        let p = ui.painter().clone();
         let leaves = self.leaves(scene);
         if leaves.is_empty() {
             let copy = |i: &usize| scene.elements[*i].kind == "use";
@@ -639,7 +667,7 @@ impl Draw {
         drawn: &[usize],
         now: f64,
     ) {
-        let p = ui.painter().with_clip_rect(r);
+        let p = ui.painter().clone();
         let all = || drawn.iter().map(|i| &scene.elements[*i]);
         let widths: Vec<f64> = all().map(|e| e.width).collect();
         let row = look::row(r, y);
@@ -655,7 +683,7 @@ impl Draw {
             let same = all().all(|e| of(e) == first);
             among.iter().position(|a| same && *a == first)
         };
-        if all().any(is_open) {
+        if all().any(|e| is_open(e) || !e.dashes.is_empty()) {
             let row = look::row(r, y);
             let place = look::beside(&p, row, "Ends");
             let values = ["butt", "round", "square"];
@@ -680,6 +708,70 @@ impl Draw {
                 self.put(document, new, None, now);
                 document.end_gesture();
             }
+        }
+        self.dashes(ui, r, y, document, scene, drawn, now);
+    }
+
+    /// How long the dashes of the lines are, and the gaps between them.
+    #[allow(clippy::too_many_arguments)]
+    fn dashes(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        y: &mut f32,
+        document: &mut Document,
+        scene: &Scene,
+        drawn: &[usize],
+        now: f64,
+    ) {
+        let p = ui.painter().clone();
+        let two = |i: &usize| match scene.elements[*i].dashes[..] {
+            [dash, gap, ..] => [dash, gap],
+            _ => [0.0, 0.0],
+        };
+        let row = look::row(r, y);
+        let place = look::beside(&p, row, "Dashes");
+        let wide = (place.width() - 6.0) / 2.0;
+        let left = place.with_max_x(place.left() + wide);
+        let right = place.with_min_x(place.right() - wide);
+        let mut new = None;
+        for (n, (place, name, nothing)) in [
+            (left, "Length of the dashes", "None"),
+            (right, "Gap between the dashes", "Gap"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let values: Vec<f64> = drawn.iter().map(|i| two(i)[n]).collect();
+            // A dash of no length is a dot, where its ends are round.
+            let dots = n == 0 && drawn.iter().any(|i| two(i)[1] > 0.0);
+            let nothing = if dots { "" } else { nothing };
+            if let Some(to) = look::common_or(ui, place, name, "", &values, 1, nothing) {
+                new = Some((n, (to.max(0.0) * 100.0).round() / 100.0));
+            }
+        }
+        if let Some((n, to)) = new {
+            let of = |i: &usize| {
+                let e = &scene.elements[*i];
+                let mut all = two(i);
+                all[n] = to;
+                // The first number of the two is good for both.
+                if e.dashes.is_empty() {
+                    all = [to, to];
+                }
+                let seen = all[1] > 0.0 && (all[0] > 0.0 || e.cap != "butt");
+                // So short that the line would have thousands of them, nobody sees them, and no build takes them.
+                let long = e.path.perimeter(0.1) / corners::stretch(e).x.max(1e-9);
+                let more = (long / 1500.0).ceil() - all[0] - all[1];
+                all[n] += if seen { more.max(0.0) } else { 0.0 };
+                (*i, seen.then_some(all))
+            };
+            let which: Vec<_> = drawn.iter().map(of).collect();
+            self.put(document, edit::dash(&document.drawing, &which), None, now);
+        }
+        if drawn.iter().any(|i| scene.elements[*i].dashes.len() > 2) {
+            let says = "These have more than two lengths. A number here makes them two.";
+            look::note(&p, r, y, says);
         }
     }
 
@@ -739,7 +831,7 @@ impl Draw {
         else {
             return;
         };
-        let p = ui.painter().with_clip_rect(r);
+        let p = ui.painter().clone();
         let says =
             format!("The {what} is the colour \"{name}\". A change goes to all that have it.");
         look::note(&p, r, y, &says);
@@ -973,7 +1065,7 @@ impl Draw {
         scene: &Scene,
         now: f64,
     ) {
-        let p = ui.painter().with_clip_rect(r);
+        let p = ui.painter().clone();
         *y += 8.0;
         let [copy, delete] = [look::keys("Ctrl+D"), "Delete".to_string()];
         let held = self.chosen.iter().all(|i| scene.elements[*i].locked);
@@ -1109,6 +1201,25 @@ fn swatch(p: &egui::Painter, well: Rect, rgb: Option<[u8; 3]>) {
                 ],
                 edge,
             );
+        }
+    }
+}
+
+/// Whoever goes through the numbers with the keyboard sees the one that is in hand.
+fn follow_the_keyboard(ui: &Ui) {
+    let id = ui.scope_id().with("focused");
+    let now = ui.memory(|m| m.focused());
+    let before = ui.data_mut(|d| std::mem::replace(d.get_temp_mut_or_default(id), now));
+    let Some(row) = now.filter(|_| now != before) else {
+        return;
+    };
+    let seen = ui.clip_rect();
+    if let Some(row) = ui.ctx().read_response(row) {
+        // What lies outside for another reason, such as the chat below, shows itself there and is not one of these.
+        let ours = !row.interact_rect.is_positive() || seen.contains_rect(row.interact_rect);
+        let beside = seen.x_range().contains(row.rect.center().x);
+        if ours && beside && !seen.contains_rect(row.rect) {
+            look::into_view(ui, row.rect);
         }
     }
 }

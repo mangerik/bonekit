@@ -23,7 +23,7 @@ use crate::problem::{Log, Source};
 pub type Added = Result<(String, Vec<usize>), String>;
 
 /// What passes from a group to what lies inside, so a copy has to take it along.
-const PASSED_ON: [&str; 10] = [
+const PASSED_ON: [&str; 12] = [
     "fill",
     "fill-opacity",
     "fill-rule",
@@ -33,6 +33,8 @@ const PASSED_ON: [&str; 10] = [
     "stroke-linecap",
     "stroke-linejoin",
     "stroke-miterlimit",
+    "stroke-dasharray",
+    "stroke-dashoffset",
     "clip-rule",
 ];
 /// Marks the group around what was copied. It never gets into a drawing.
@@ -900,6 +902,7 @@ fn usual(name: &str) -> &'static str {
         "stroke-linecap" => "butt",
         "stroke-linejoin" => "miter",
         "stroke-miterlimit" => "4",
+        "stroke-dashoffset" => "0",
         "display" => "inline",
         "visibility" => "visible",
         _ => "1",
@@ -969,6 +972,8 @@ pub fn join(text: &str, which: &[usize], how: &str) -> Result<String, String> {
     }))
 }
 
+const NO_CORNERS: &str = "Only a rectangle has corners that can be made round";
+
 /// Gives rectangles round corners. How far they reach, sideways and down, counts in the coordinates of each.
 pub fn round(text: &str, which: &[(usize, Vec2)]) -> Result<String, String> {
     only(write(text, |pen| {
@@ -977,7 +982,7 @@ pub fn round(text: &str, which: &[(usize, Vec2)]) -> Result<String, String> {
             let size = pen.numbers(el, ["width", "height"]);
             let size =
                 size.filter(|[w, h]| el.tag_name().name() == "rect" && *w >= 0.0 && *h >= 0.0);
-            let [w, h] = size.ok_or("Only a rectangle has corners that can be made round")?;
+            let [w, h] = size.ok_or(NO_CORNERS)?;
             let x = number(by.x.clamp(0.0, w / 2.0));
             let y = number(by.y.clamp(0.0, h / 2.0));
             if x == y {
@@ -992,6 +997,67 @@ pub fn round(text: &str, which: &[(usize, Vec2)]) -> Result<String, String> {
             }
         }
         Ok(())
+    }))
+}
+
+/// Gives each corner of a rectangle a roundness of its own, from the one at the top left and clockwise. A `<rect>` has
+/// only one for all, so it becomes a path where they differ, and what is a path stays one. `Element::round` reads both.
+pub fn corners(text: &str, which: &[(usize, [Vec2; 4])]) -> Result<String, String> {
+    let mut out = text.to_string();
+    for (one, by) in which {
+        let mut rect = None;
+        only(write(&out, |pen| {
+            let el = pen.node(*one)?;
+            rect = match el.tag_name().name() {
+                "rect" if by.iter().all(|b| b == &by[0]) => None,
+                "rect" => {
+                    let all = ["x", "y", "width", "height"];
+                    let [x, y, w, h] = pen.numbers(el, all).ok_or(NO_CORNERS)?;
+                    Some(Rect::new(x, y, x + w, y + h))
+                }
+                _ => Some(pen.curve(el)?.0.as_rounded().ok_or(NO_CORNERS)?.0),
+            };
+            Ok(())
+        }))?;
+        out = match rect {
+            None => round(&out, &[(*one, by[0])])?,
+            Some(r) => reshape(&out, *one, &Curve::rounded(r, fitting(r, *by)))?,
+        };
+    }
+    Ok(out)
+}
+
+/// Makes round corners smaller, all by the same part, until two of them fit on each side.
+fn fitting(r: Rect, by: [Vec2; 4]) -> [Vec2; 4] {
+    let [a, b, c, d] = by.map(|b| Vec2::new(b.x.max(0.0), b.y.max(0.0)));
+    let wide = (a.x + b.x).max(c.x + d.x) / r.width();
+    let high = (a.y + d.y).max(b.y + c.y) / r.height();
+    // As a full circle it would be no rectangle any more, and its corners could not be changed again.
+    let whole = [a, b, c, d].iter().all(|k| k.x > 0.0 && k.y > 0.0);
+    let most = if whole && wide >= 1.0 && high >= 1.0 {
+        0.9995
+    } else {
+        1.0
+    };
+    let part = (most / wide.max(high)).min(1.0);
+    [a, b, c, d].map(|k| k * part)
+}
+
+/// Cuts the lines of elements into dashes with gaps between them, or makes them whole again.
+// shortcut: something with a pathLength counts them by that and not as the panel says, which matters once a drawing
+// program writes one.
+pub fn dash(text: &str, which: &[(usize, Option<[f64; 2]>)]) -> Result<String, String> {
+    only(write(text, |pen| {
+        which.iter().try_for_each(|(one, dashes)| {
+            let el = pen.node(*one)?;
+            let says = dashes.map(|all| all.map(|n| number(n.max(0.0))).join(" "));
+            let says = says.unwrap_or("none".into());
+            let mut around = el.ancestors().skip(1);
+            match around.any(|a| pen.drawing.property(a, "stroke-dasharray").is_some()) {
+                true => pen.property(el, "stroke-dasharray", &says),
+                false => pen.plain(el, "stroke-dasharray", &says, "none"),
+            }
+        })
     }))
 }
 
@@ -2240,6 +2306,105 @@ mod tests {
             }
         }
         assert!(order(HARD, &[1], 2, None).is_err());
+    }
+
+    #[test]
+    fn each_corner_can_be_round_by_itself_again_and_again() {
+        let svg = |inside: &str| {
+            format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">{inside}</svg>"#
+            )
+        };
+        let k = |all: [f64; 4]| all.map(|n| Vec2::new(n, n));
+        let round = |text: &str| {
+            let e = read(text).elements.remove(1);
+            let all = e
+                .round
+                .map(|all| all.map(|v| (v.x * 100.0).round() / 100.0));
+            (e.kind, all, e.bounds.unwrap())
+        };
+        let r = Rect::new(10.0, 20.0, 110.0, 80.0);
+        let rect = svg(
+            r##"<rect id="card" x="10" y="20" width="100" height="60" rx="8" fill="#123456"/>"##,
+        );
+        // The same for all is one number of the rectangle.
+        let same = corners(&rect, &[(1, k([12.0; 4]))]).unwrap();
+        assert_eq!(same, rect.replace("rx=\"8\"", "rx=\"12\""));
+        let mut text = corners(&rect, &[(1, k([12.0, 0.0, 30.0, 5.0]))]).unwrap();
+        assert!(
+            text.contains(r##"<path id="card" d="M22 20 L110 20"##),
+            "{text}"
+        );
+        for all in [
+            [12.0, 0.0, 30.0, 5.0],
+            [0.0; 4],
+            [30.0, 30.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 60.0],
+            [30.0; 4],
+            [7.0; 4],
+        ] {
+            text = corners(&text, &[(1, k(all))]).unwrap();
+            assert_eq!(round(&text), ("path".into(), Some(all), r), "{text}");
+        }
+        // Too much is made to fit, on the side where it does not.
+        text = corners(&text, &[(1, k([90.0, 30.0, 0.0, 0.0]))]).unwrap();
+        assert_eq!(round(&text).1, Some([60.0, 20.0, 0.0, 0.0]));
+        // A square made as round as it goes still has corners to change.
+        let square = svg(r#"<path d="M0 0H50V50H0Z"/>"#);
+        let whole = corners(&square, &[(1, k([25.0; 4]))]).unwrap();
+        assert_eq!(round(&whole).1, Some([24.99; 4]));
+        // As Figma, Illustrator and Inkscape write such a rectangle, whichever way round and from wherever.
+        for (d, all) in [
+            (
+                "M10 32C10 25.3726 15.3726 20 22 20H98C104.627 20 110 25.3726 110 32V80H10V32Z",
+                [12.0, 12.0, 0.0, 0.0],
+            ),
+            (
+                "M110,80H10V20h88c6.63,0,12,5.37,12,12v48Z",
+                [0.0, 12.0, 0.0, 0.0],
+            ),
+            (
+                "m 22,20 h 88 v 60 H 10 V 32 A 12,12 0 0 1 22,20 Z",
+                [12.0, 0.0, 0.0, 0.0],
+            ),
+            (
+                "M22 20C15.37 20 10 25.37 10 32V80H110V20Z",
+                [12.0, 0.0, 0.0, 0.0],
+            ),
+        ] {
+            assert_eq!(
+                round(&svg(&format!(r#"<path d="{d}"/>"#))).1,
+                Some(all),
+                "{d}"
+            );
+        }
+        for not in [
+            "M0 0H50V50Z",
+            "M0 0L50 1V50H0Z",
+            "M0 0H50V50H25V25H0Z",
+            "M0 0H50V50H0",
+            "M50 25A25 25 0 1 1 0 25A25 25 0 1 1 50 25Z",
+            "M0 0H50V20C50 20 50 50 20 50H0Z",
+            "M0 0H50V50H0ZM10 10H20V20H10Z",
+        ] {
+            let text = svg(&format!(r#"<path d="{not}"/>"#));
+            assert_eq!(round(&text).1, None, "{not}");
+            assert!(corners(&text, &[(1, k([1.0; 4]))]).is_err());
+        }
+    }
+
+    #[test]
+    fn a_line_gets_dashes_and_loses_them() {
+        let text = r##"<svg xmlns="http://www.w3.org/2000/svg"><g stroke="#000" stroke-dasharray="4"><path d="M0 0h90"/></g><path stroke="#000" d="M0 9h90"/></svg>"##;
+        let of = |text: &str, n: usize| read(text).elements[n].dashes.clone();
+        assert_eq!((of(text, 2), of(text, 3)), (vec![4.0, 4.0], vec![]));
+        let new = dash(text, &[(2, None), (3, Some([14.0, 11.5]))]).unwrap();
+        assert_eq!((of(&new, 2), of(&new, 3)), (vec![], vec![14.0, 11.5]));
+        assert!(new.contains(r#"stroke-dasharray="14 11.5""#), "{new}");
+        assert_eq!(
+            dash(&new, &[(3, None)]).unwrap(),
+            dash(text, &[(2, None)]).unwrap()
+        );
     }
 
     #[test]

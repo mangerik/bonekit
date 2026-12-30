@@ -249,8 +249,9 @@ fn about(document: &mut Document, asks: &Asks) -> Option<String> {
         words, then it is about all of the drawing: call guide with the topic alive first and follow it.";
     const LOOK: &str =
         "Look at it with look, and with part if it is small, before you say that you are done.";
-    const PLAIN: &str = "The person goes on with it by hand: round corners are rx of a <rect> and no path, a gradient is a \
-        <linearGradient> or <radialGradient> that no other shape uses, opacity stands at the shape or its group.";
+    const PLAIN: &str = "The person goes on with it by hand: round corners are rx of a <rect>, and a path only where the \
+        corners differ, dashes are stroke-dasharray with two lengths, a gradient is a <linearGradient> or <radialGradient> \
+        that no other shape uses, opacity stands at the shape or its group.";
     let parts = &asks.parts;
     let again = match asks.again {
         true => {

@@ -1188,7 +1188,7 @@ impl Draw {
         painter: &Painter,
         now: f64,
     ) {
-        let p = ui.painter().with_clip_rect(r);
+        let p = ui.painter().clone();
         // While the pen draws, its last point is the one in hand.
         let ring = self.pen_ring().filter(|_| self.tool == Tool::Pen);
         let (count, picked, on, used) = if let Some(ring) = &ring {
