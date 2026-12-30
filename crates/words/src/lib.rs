@@ -3,7 +3,7 @@
 
 use std::sync::OnceLock;
 
-pub use bonekit_core::edit::words::{Again, Align, Letter, Made, Words, plain, undrawn};
+pub use bonekit_core::edit::words::{Again, Align, Letter, Made, SIZES, Words, plain, undrawn};
 use bonekit_core::edit::words::{add as add_letters, again as letters_again};
 use harfrust::{Buffer, Feature, ShapeOptions, ShaperFont, Tag};
 use kurbo::{Affine, BezPath, Point, Vec2};
@@ -102,13 +102,20 @@ impl Face {
     pub fn lacks(&self, text: &str) -> Vec<char> {
         let mut out = vec![];
         let map = self.font().charmap();
-        for c in text.chars().filter(|c| !c.is_whitespace()) {
+        for c in text.chars().filter(|c| !c.is_whitespace() && !unseen(*c)) {
             if map.map_unicode(c).is_none() && !out.contains(&c) {
                 out.push(c);
             }
         }
         out
     }
+}
+
+/// Signs that only say something about those beside them, such as where a word may be parted or that a heart is meant as
+/// a picture. No font has to draw them.
+fn unseen(c: char) -> bool {
+    matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}'
+        | '\u{fe00}'..='\u{fe0f}' | '\u{feff}')
 }
 
 /// Words with their form.
@@ -422,6 +429,60 @@ mod tests {
         assert!(form(&words("a", "Baloo")).is_none());
         assert_eq!(face("space-grotesk").unwrap().name, "Space Grotesk");
         assert_eq!(clean("a\r\nb\u{0}\tc"), "a\nb c");
+    }
+
+    #[test]
+    fn signs_that_nobody_sees_are_not_missing() {
+        // A heart as a picture, a place where a word may be parted, and what a page puts in front of a text.
+        for (text, seen) in [
+            ("I \u{2764}\u{fe0f} it", "I \u{2764} it"),
+            ("soft\u{ad}ly", "softly"),
+            ("\u{feff}now\u{200b}", "now"),
+        ] {
+            let [all, plain] = [text, seen].map(|t| words(t, "Inter"));
+            assert_eq!(cannot(&all), None, "{text:?}");
+            let [all, plain] = [all, plain].map(|w| form(&w).unwrap());
+            assert_eq!(all.sides, plain.sides, "{text:?}");
+            let paths = |w: &Written| w.letters.iter().map(|l| l.path.clone()).collect::<Vec<_>>();
+            assert_eq!(paths(&all), paths(&plain), "{text:?}");
+        }
+        // The flag of a picture that no font has is not named, but the picture is.
+        let said = cannot(&words("\u{1f3f3}\u{fe0f}", "Inter")).unwrap();
+        assert!(said.starts_with("Inter has no \"\u{1f3f3}\"."), "{said}");
+    }
+
+    /// Somebody else may write any number into a file.
+    #[test]
+    fn a_size_that_cannot_be_damages_no_letter() {
+        let usual = words("ab", "Inter");
+        for size in [0.0, -40.0, 1e-9, 1e9, 1e300] {
+            let odd = Words {
+                size,
+                spacing: 1e300,
+                ..usual.clone()
+            };
+            // As a program would write it that believes its number.
+            let letters = form(&usual).unwrap().letters;
+            let (text, all) =
+                add_letters(START, 0, "a", "#000", Point::ZERO, &odd, &letters).unwrap();
+            let one = all[0];
+            let text =
+                bonekit_core::edit::set(&text, &[one + 1], "transform", "rotate(20)").unwrap();
+            let read = |text: &str| bonekit_core::Scene::read(text, None).unwrap();
+            let (before, _) = read(&text).elements[one].words.clone().unwrap();
+            let new = Words {
+                text: "abc".into(),
+                spacing: 0.0,
+                ..before.clone()
+            };
+            let new = again(&text, one, &before, &new).unwrap().drawing;
+            let scene = read(&new);
+            assert!(
+                scene.elements.iter().all(|e| e.why.is_none()),
+                "{size}: {new}"
+            );
+            assert_eq!(scene.elements[one].words.as_ref().unwrap().1, Made::Whole);
+        }
     }
 
     #[test]

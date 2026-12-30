@@ -577,3 +577,174 @@ fn a_label_that_moves_says_something_else() {
     assert_eq!(&std::fs::read(film).unwrap()[4..8], b"ftyp");
     gone(&folder);
 }
+
+/// The drawing with one more circle, as an agent leaves it.
+fn with_circle(text: &str) -> String {
+    let circle = "<circle id=\"theirs\" cx=\"20\" cy=\"20\" r=\"9\" fill=\"#FF0000\"/>\n</svg>";
+    text.replace("</svg>", circle)
+}
+
+fn agent_writes(window: &mut Window, folder: &Path, text: &str) {
+    std::fs::write(folder.join("drawing.svg"), text).unwrap();
+    window.until(|app| app.document().unwrap().drawing.contains("theirs"));
+}
+
+/// Every field keeps what was typed in it for the keys that take a step back.
+#[test]
+fn a_step_back_brings_no_other_words() {
+    let two = with_words("Sell", "Fredoka")
+        .replace("words-1", "words-2")
+        .replace("119.5 84", "119.5 30");
+    let one = with_words("Buy", "Fredoka");
+    let from = one.find("<g id=\"words-1\"").unwrap();
+    let both = two.replace("</svg>", &one[from..]);
+    let all = |window: &Window| {
+        let mut all: Vec<_> = said(&text(window)).into_iter().map(|w| w.0).collect();
+        all.sort();
+        all
+    };
+    // On the stage.
+    let folder = drawing("other-steps", &both);
+    let mut window = Window::open(Some(folder.clone()));
+    window.key(Key::T);
+    let at = there(&window, 119.0, 78.0);
+    click(&mut window, at);
+    types(&mut window, "Rent");
+    window.key(Key::Escape);
+    window.run(40);
+    window.key(Key::T);
+    let at = there(&window, 119.0, 24.0);
+    click(&mut window, at);
+    window.command(Modifiers::COMMAND, Key::Z);
+    assert_eq!(all(&window), ["Rent", "Sell"]);
+    // Their own steps are still there.
+    window.key(Key::End);
+    types(&mut window, "er");
+    assert_eq!(all(&window), ["Rent", "Seller"]);
+    window.command(Modifiers::COMMAND, Key::Z);
+    assert_eq!(all(&window), ["Rent", "Sell"]);
+    window.key(Key::Escape);
+    // In the panel.
+    window.press("Rent");
+    window.press("What the words say");
+    window.key(Key::End);
+    types(&mut window, "al");
+    window.press("Sell");
+    window.press("What the words say");
+    window.command(Modifiers::COMMAND, Key::Z);
+    assert_eq!(all(&window), ["Rental", "Sell"]);
+    gone(&folder);
+}
+
+#[test]
+fn an_agent_loses_nothing_to_words_without_a_letter() {
+    // New ones, before the first letter.
+    let folder = drawing("agent-new", BUTTON);
+    let mut window = Window::open(Some(folder.clone()));
+    window.key(Key::T);
+    let at = there(&window, 80.0, 130.0);
+    click(&mut window, at);
+    let theirs = with_circle(BUTTON);
+    agent_writes(&mut window, &folder, &theirs);
+    window.key(Key::Escape);
+    assert_eq!(text(&window), theirs);
+    drop(window);
+    gone(&folder);
+    // And those of which every letter was taken away.
+    let before = with_words("Buy now", "Fredoka");
+    let folder = drawing("agent-empty", &before);
+    let mut window = Window::open(Some(folder.clone()));
+    window.key(Key::T);
+    let at = there(&window, 119.0, 78.0);
+    click(&mut window, at);
+    window.command(Modifiers::COMMAND, Key::A);
+    window.key(Key::Backspace);
+    assert_eq!(said(&text(&window))[0].0, "");
+    agent_writes(&mut window, &folder, &with_circle(&before));
+    window.key(Key::Escape);
+    assert!(text(&window).contains("theirs"), "{}", text(&window));
+    assert!(said(&text(&window)).is_empty(), "{}", text(&window));
+    drop(window);
+    gone(&folder);
+}
+
+#[test]
+fn a_step_back_is_not_taken_back_by_words_without_a_letter() {
+    let folder = drawing("undo-new", BUTTON);
+    let mut window = Window::open(Some(folder.clone()));
+    window.key(Key::R);
+    let [from, to] = [5.0, 30.0].map(|x| there(&window, x, x));
+    window.pull(from, to - from);
+    window.release(to);
+    let made = text(&window);
+    assert_ne!(made, BUTTON);
+    window.key(Key::T);
+    let at = there(&window, 80.0, 130.0);
+    click(&mut window, at);
+    window.press("Undo");
+    assert_eq!(text(&window), BUTTON);
+    window.press("Redo");
+    assert_eq!(text(&window), made);
+    drop(window);
+    gone(&folder);
+    // Words that came back stay.
+    let before = with_words("Buy now", "Fredoka");
+    let folder = drawing("undo-empty", &before);
+    let mut window = Window::open(Some(folder.clone()));
+    window.key(Key::T);
+    let at = there(&window, 119.0, 78.0);
+    click(&mut window, at);
+    window.command(Modifiers::COMMAND, Key::A);
+    window.key(Key::Backspace);
+    window.press("Undo");
+    assert_eq!(text(&window), before);
+    drop(window);
+    gone(&folder);
+}
+
+#[test]
+fn words_without_a_letter_go_when_somebody_comes_back() {
+    let folder = drawing("other-tab", &with_words("Buy now", "Fredoka"));
+    let second = folder.with_file_name("second");
+    std::fs::create_dir_all(&second).unwrap();
+    std::fs::write(second.join("drawing.svg"), BUTTON).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    kit::drop_files(&mut window, &[&second]);
+    window.settle();
+    window.press("button");
+    window.key(Key::T);
+    let at = there(&window, 119.0, 78.0);
+    click(&mut window, at);
+    window.command(Modifiers::COMMAND, Key::A);
+    window.key(Key::Backspace);
+    window.press("second");
+    window.press("button, not saved");
+    window.run(3);
+    assert!(said(&text(&window)).is_empty(), "{}", text(&window));
+    drop(window);
+    gone(&folder);
+}
+
+#[test]
+fn the_smallest_size_in_a_large_group_still_has_letters() {
+    let words = with_words("Buy now", "Fredoka");
+    let from = words.find("<g id=\"words-1\"").unwrap();
+    let large = words.replace("</svg>", "</g>\n</svg>");
+    let large = format!(
+        "{}<g id=\"large\" transform=\"scale(500)\">{}",
+        &large[..from],
+        &large[from..]
+    );
+    let folder = drawing("smallest", &large);
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Open large");
+    window.press("Buy now");
+    window.press("Size of the words");
+    window.command(Modifiers::COMMAND, Key::A);
+    types(&mut window, "0.1");
+    window.command(Modifiers::NONE, Key::Enter);
+    let new = text(&window);
+    assert!(new.contains("data-size=\"0.01\""), "{new}");
+    drop(window);
+    gone(&folder);
+}

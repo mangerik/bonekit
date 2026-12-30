@@ -146,11 +146,32 @@ fn says_what_it_does_not_write() {
         ),
         (&["--id", "gone"], "there is no id \"gone\""),
         (&["Hi", place[0], place[1], "--size", "0"], "a size of 0"),
+        (
+            &["Hi", "--at", "1e300,10", "--size", "20"],
+            "nothing can be written at 1000000",
+        ),
     ] {
         let (ok, said) = text(&one, args);
         assert!(!ok && said.contains(why), "{args:?}: {said}");
     }
     assert_eq!(drawing(&one), START);
+}
+
+/// It would hide the words, or say anything else that a style can say.
+#[test]
+fn a_colour_says_nothing_else_in_a_style() {
+    let words =
+        "<g id=\"a\" style=\"fill:red\" data-text=\"Buy\" data-font=\"Inter\" data-size=\"20\"/>";
+    let start = START.replace("</svg>", &format!("{words}\n</svg>"));
+    let one = folder("style", &start);
+    let (ok, said) = text(&one, &["Sell", "--id", "a", "--fill", "red;display:none"]);
+    assert!(!ok && said.contains("is not understood"), "{said}");
+    assert_eq!(drawing(&one), start);
+    let (ok, said) = text(&one, &["Sell", "--id", "a", "--fill", "#00FF00"]);
+    assert!(
+        ok && drawing(&one).contains("style=\"fill:#00FF00\""),
+        "{said}"
+    );
 }
 
 #[test]

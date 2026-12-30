@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use bonekit_core::{Scene, edit};
-use bonekit_words::{Align, FACES, LINE, MOST, Made, Words, Written, clean, face};
+use bonekit_words::{Align, FACES, LINE, MOST, Made, SIZES, Words, Written, clean, face};
 use eframe::egui::text::{CCursor, CCursorRange, LayoutJob};
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, FontSelection, Galley, Id, Key, Pos2, Rect, Response, Role,
@@ -52,6 +52,16 @@ fn on_stage() -> Id {
 
 fn in_panel() -> Id {
     Id::unique("the words in the panel")
+}
+
+/// What was typed in other words is no step back of these: the two fields remember it for whatever they show.
+fn forget_steps(ctx: &egui::Context) {
+    for id in [on_stage(), in_panel()] {
+        if let Some(mut state) = TextEdit::load_state(ctx, id) {
+            state.clear_undoer();
+            state.store(ctx, id);
+        }
+    }
 }
 
 /// Words that are typed now.
@@ -408,14 +418,26 @@ impl Draw {
         self.choose_tool(Tool::Select);
         self.letters.style = Some(t.words.clone());
         if t.words.text.trim().is_empty() {
-            let gone = match &t.old {
-                Some((one, _)) => {
-                    let new = edit::remove(&t.base, &[*one]);
-                    self.put(document, new, Some(&[*one]), now)
+            // An agent or a step back may have changed the drawing since the last letter, and that stays.
+            let own = document.drawing == t.last;
+            let empty = match own {
+                true => t.old.as_ref().map(|old| (t.base.clone(), old.0)),
+                false => {
+                    self.refresh(document, painter);
+                    let all = self.scene.clone().and_then(|s| self.words_in_hand(&s));
+                    match all.as_deref() {
+                        Some([(one, words, _)]) if words.text.trim().is_empty() => {
+                            Some((document.drawing.clone(), *one))
+                        }
+                        _ => None,
+                    }
                 }
-                None => false,
             };
-            if !gone {
+            let gone = empty.is_some_and(|(from, one)| {
+                let new = edit::remove(&from, &[one]);
+                self.put(document, new, Some(&[one]), now)
+            });
+            if own && !gone {
                 document.draw(t.base);
             }
             self.refresh(document, painter);
@@ -432,6 +454,11 @@ impl Draw {
     /// The mode is left, and with it the words. They stand in the file already.
     pub(super) fn rest_words(&mut self) {
         self.letters.list = None;
+        let blank = |t: &Typing| t.old.is_some() && t.words.text.trim().is_empty();
+        if self.letters.typing.as_ref().is_some_and(blank) {
+            // What is left of them goes when somebody comes back.
+            return;
+        }
         if let Some(t) = self.letters.typing.take().filter(|t| !t.lost.is_empty()) {
             self.letters.question = Some(Question {
                 kind: Kind::Lost(t.lost.join("\", \"")),
@@ -635,6 +662,7 @@ impl Draw {
             all.any(|i| self.chosen == [i])
         };
         let there = there.filter(|one| tool || as_good(*one));
+        forget_steps(ui.ctx());
         match there {
             Some(one) if self.has_agent(scene, one).is_some() => self.ask.refuse(now),
             Some(one) => _ = self.take_words(document, one, false, true),
@@ -775,7 +803,7 @@ impl Draw {
         if let Some(size) = look::common(ui, left, "Size of the words", "", &sizes, 1) {
             for (one, words, _) in &mut new {
                 let size = size.clamp(0.1, 1e5) / seen(*one);
-                words.size = (size * 1e3).round() / 1e3;
+                words.size = ((size * 1e3).round() / 1e3).clamp(*SIZES.start(), *SIZES.end());
             }
             changed = true;
         }
@@ -871,12 +899,12 @@ impl Draw {
                 StrokeKind::Inside,
             );
         }
-        if edit.has_focus()
-            && self.letters.typing.is_none()
-            && !self.take_words(document, one, false, false)
-        {
-            // Somebody has to answer first.
-            return ui.memory_mut(|m| m.surrender_focus(edit.id));
+        if edit.has_focus() && self.letters.typing.is_none() {
+            if !self.take_words(document, one, false, false) {
+                // Somebody has to answer first.
+                return ui.memory_mut(|m| m.surrender_focus(edit.id));
+            }
+            forget_steps(ui.ctx());
         }
         if edit.changed()
             && let Some(t) = &mut self.letters.typing
@@ -1159,6 +1187,7 @@ impl Draw {
                     self.refresh(document, painter);
                 }
                 if let [one] = self.chosen[..] {
+                    forget_steps(ui.ctx());
                     self.take_words(document, one, true, true);
                 }
             }

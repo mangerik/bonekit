@@ -4,9 +4,12 @@
 use std::path::Path;
 
 use bonekit_core::{Element, Scene, edit};
-use bonekit_words::{Align, FACES, Made, Words};
+use bonekit_words::{Align, FACES, Made, SIZES, Words};
 use kurbo::{Affine, Point};
 use serde::Deserialize;
+
+/// How far from the middle words may be put, in units of the drawing. Much further away numbers are too large to paint.
+const FAR: f64 = 1e6;
 
 /// What is asked for. What is left out stays as it is, or is the usual for new words.
 #[derive(Default, Deserialize)]
@@ -167,7 +170,7 @@ impl Ask {
         })?;
         out.font = face.name.into();
         out.size = self.size.unwrap_or(out.size);
-        if !(0.01..=100_000.0).contains(&out.size) {
+        if !SIZES.contains(&out.size) {
             return Err(format!("a size of {} cannot be written", out.size));
         }
         out.weight = self.weight.unwrap_or(out.weight);
@@ -177,7 +180,7 @@ impl Ask {
         // The nearest that the font has.
         out.weight = out.weight.clamp(face.weights[0], face.weights[1]);
         out.spacing = self.spacing.unwrap_or(out.spacing);
-        if !out.spacing.is_finite() || out.spacing.abs() > 100_000.0 {
+        if !out.spacing.is_finite() || out.spacing.abs() > *SIZES.end() {
             return Err(format!("a spacing of {} cannot be written", out.spacing));
         }
         if let Some(align) = &self.align {
@@ -209,9 +212,15 @@ pub fn write(folder: &Path, ask: &Ask) -> Result<String, String> {
     let read = |text: &str| Scene::read(text, None).map_err(|e| format!("{place}: {e}"));
     let scene = read(&drawing)?;
     if let Some([x, y]) = ask.at
-        && !(x.is_finite() && y.is_finite())
+        && !(x.abs() <= FAR && y.abs() <= FAR)
     {
-        return Err("a place needs two numbers".into());
+        return Err(format!("nothing can be written at {x},{y}"));
+    }
+    // It would end the colour and begin something else in the style of a group that has one.
+    if let Some(fill) = ask.fill.as_ref().filter(|f| f.contains(';')) {
+        return Err(format!(
+            "colour \"{fill}\" is not understood. Nothing was written"
+        ));
     }
     let there = ask.id.as_deref().and_then(|id| named(&scene, id));
     let (mut new, one) = match there {

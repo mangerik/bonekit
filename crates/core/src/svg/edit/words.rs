@@ -3,6 +3,7 @@
 //! nothing here knows a font: see crates/words.
 
 use std::hash::Hasher;
+use std::ops::RangeInclusive;
 
 use kurbo::{Affine, BezPath, PathEl, Point, Shape, Vec2};
 use roxmltree::Node;
@@ -33,6 +34,10 @@ impl Align {
         Align::ALL[self as usize].0
     }
 }
+
+/// How large the font may be, in units of the drawing. Below it all points of a letter fall together, and far above it a
+/// letter is cut into so many pieces that nobody waits for them.
+pub const SIZES: RangeInclusive<f64> = 0.01..=1e5;
 
 /// What words say and how.
 #[derive(Debug, Clone, PartialEq)]
@@ -134,9 +139,12 @@ pub(in crate::svg) fn read(el: Node) -> Option<(Words, Made)> {
     let words = Words {
         text: el.attribute("data-text")?.into(),
         font: el.attribute("data-font").unwrap_or_default().into(),
-        size: number("data-size", 16.0),
+        // Somebody else may have written the file.
+        size: Some(number("data-size", 16.0))
+            .filter(|s| SIZES.contains(s))
+            .unwrap_or(16.0),
         weight: number("data-weight", 400.0),
-        spacing: number("data-spacing", 0.0),
+        spacing: number("data-spacing", 0.0).clamp(-SIZES.end(), *SIZES.end()),
         align: el
             .attribute("data-align")
             .and_then(Align::named)
