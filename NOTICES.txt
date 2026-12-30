@@ -4,7 +4,7 @@ This file is made by tools/notices.mjs and goes along with bonekit, bonekit-edit
 program or on every system.
 
 1. Bonekit itself
-2. The libraries: 375 of them, each with the licence that we follow
+2. The libraries: 376 of them, each with the licence that we follow
 3. What the tools that build it put in
 4. The texts of the licences
 
@@ -202,6 +202,7 @@ libc 0.2.192: MIT, out of MIT OR Apache-2.0
 libloading 0.8.9: ISC
 libm 0.2.16: MIT
 linebender_resource_handle 0.1.1: MIT, out of Apache-2.0 OR MIT
+linesweeper 0.5.0: MIT, out of MIT OR Apache-2.0
 linux-raw-sys 0.12.1: MIT, out of Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 linux-raw-sys 0.4.15: MIT, out of Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 litrs 1.1.0: MIT, out of MIT OR Apache-2.0
@@ -3935,7 +3936,7 @@ DEALINGS IN THE SOFTWARE.
 
 ====================================================================================================
 
-Used by: fearless_simd 1.3.0, kurbo 0.13.2, peniko 0.6.1, polycool 0.4.0
+Used by: fearless_simd 1.3.0, kurbo 0.13.2, linesweeper 0.5.0, peniko 0.6.1, polycool 0.4.0
 
 Copyright (c) 2018 Raph Levien
 

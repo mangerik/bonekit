@@ -19,9 +19,13 @@ bytemuck = "1.25.2"
 eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "clipboard", "system_fonts", "wayland", "wgpu", "x11"] }
 # What eframe does in the window, for the words in a film and for the tests, which have no window.
 egui_system_font_provider = "0.38.1"
+# What the core has already, to check the joined shapes against.
+i_overlay = "9.3.0"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 kurbo = { version = "0.13.2", default-features = false, features = ["libm"] }
 libm = "0.2.16"
+# Joins shapes and keeps their curves. Never in the core: it switches kurbo to other arithmetic.
+linesweeper = "0.5.0"
 rfd = { version = "0.18.0", default-features = false, features = ["wayland", "xdg-portal"] }
 serde_json = "1.0.157"
 # Only so that svgtypes agrees with the kurbo that comes with the window library.

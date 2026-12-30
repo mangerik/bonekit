@@ -1,0 +1,487 @@
+//! Several shapes become one: joined, cut out of each other, or what they share. The curves stay curves. Another library
+//! does the same with polygons, and where the two do not agree the polygons count.
+
+use std::sync::mpsc;
+use std::time::Duration;
+
+use bonekit_core::points::Curve;
+use bonekit_core::{Scene, edit};
+use eframe::egui::{Rect, Ui, pos2, vec2};
+use i_overlay::core::{fill_rule::FillRule as Rule, overlay_rule::OverlayRule};
+use i_overlay::float::single::SingleFloatOverlay;
+use kurbo::{Affine, BezPath, PathEl, Point, Shape as _};
+use linesweeper::{BinaryOp, FillRule, binary_op_with_eps};
+
+use super::{Draw, name_of};
+use crate::document::Document;
+use crate::look;
+use crate::paint::Painter;
+
+/// All of it is worked out in a square with sides this long, whatever the size of the drawing.
+const SIDE: f64 = 100.0;
+/// So much of the square may differ from what the polygons say, which have a little error themselves.
+const OFF: f64 = 0.5;
+/// How far the curves may go from where they were. The finest is nearly always right, also where edges touch, and what
+/// it cannot do one of the others often can.
+const FINE: [f64; 3] = [1e-6, 1e-5, 1e-4];
+/// How far the polygons may go from the curves.
+const FLAT: f64 = 2e-3;
+/// A piece of an edge that is shorter than this part of the shape is none.
+const SMALL: f64 = 1e-4;
+/// Nobody waits longer than this for the curves.
+const LONGEST: Duration = Duration::from_secs(1);
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum How {
+    Join,
+    Subtract,
+    Intersect,
+}
+
+const HOWS: [(&str, &str, How); 3] = [
+    ("squares-unite", "Join", How::Join),
+    ("squares-subtract", "Subtract", How::Subtract),
+    ("squares-intersect", "Intersect", How::Intersect),
+];
+
+type Rings = Vec<Vec<[f64; 2]>>;
+
+fn rings(path: &BezPath) -> Rings {
+    let mut out: Rings = vec![];
+    kurbo::flatten(path.iter(), FLAT, |el| match el {
+        PathEl::MoveTo(p) => out.push(vec![[p.x, p.y]]),
+        PathEl::LineTo(p) => out.last_mut().expect("begins with one").push([p.x, p.y]),
+        _ => {}
+    });
+    out.retain(|r| r.len() > 2);
+    out
+}
+
+fn size_of(areas: &[Rings]) -> f64 {
+    let ring = |r: &Vec<[f64; 2]>| {
+        let on = r.iter().cycle().skip(1);
+        r.iter()
+            .zip(on)
+            .map(|(a, b)| a[0] * b[1] - b[0] * a[1])
+            .sum::<f64>()
+            / 2.0
+    };
+    areas.iter().flatten().map(ring).sum::<f64>().abs()
+}
+
+/// What is filled is closed, whether the file says so or not.
+fn closed(path: &BezPath) -> BezPath {
+    let mut out = BezPath::new();
+    let mut open = false;
+    for el in path.elements() {
+        if open && matches!(el, PathEl::MoveTo(_)) {
+            out.close_path();
+        }
+        out.push(*el);
+        open = *el != PathEl::ClosePath;
+    }
+    if open {
+        out.close_path();
+    }
+    out
+}
+
+/// One step with the curves kept. `None` if the library fails, in whatever way.
+fn curved(a: &BezPath, b: &BezPath, rule: FillRule, op: BinaryOp, fine: f64) -> Option<BezPath> {
+    let (a, b) = (a.clone(), b.clone());
+    let (tell, told) = mpsc::channel();
+    // On a thread of its own a mistake in there ends neither the editor nor the patience of a person.
+    std::thread::spawn(move || {
+        let done = binary_op_with_eps(&a, &b, rule, op, fine).ok().map(|all| {
+            let pieces = all.contours().flat_map(|c| c.path.elements().to_vec());
+            pieces.collect::<BezPath>()
+        });
+        let _ = tell.send(done);
+    });
+    told.recv_timeout(LONGEST).ok()?
+}
+
+/// The areas of polygons with curves again.
+fn bent(areas: &[Rings]) -> BezPath {
+    let mut out = BezPath::new();
+    for ring in areas.iter().flatten() {
+        let mut path = BezPath::new();
+        for (i, [x, y]) in ring.iter().enumerate() {
+            match i {
+                0 => path.move_to((*x, *y)),
+                _ => path.line_to((*x, *y)),
+            }
+        }
+        path.close_path();
+        let how = kurbo::simplify::SimplifyOptions::default().angle_thresh(0.35);
+        out.extend(kurbo::simplify::simplify_bezpath(path.iter(), 0.02, &how));
+    }
+    out
+}
+
+fn sharp(areas: &[Rings]) -> BezPath {
+    let points = |r: &Vec<[f64; 2]>| r.iter().map(|p| Point::new(p[0], p[1])).collect();
+    let all = areas.iter().flatten();
+    all.flat_map(|r| Curve::polygon(points(r), true).path())
+        .collect()
+}
+
+/// One step, checked. `odd` where the first one is filled by the even-odd rule, and there is no second one.
+fn step(a: &BezPath, b: &BezPath, odd: bool, op: BinaryOp) -> BezPath {
+    let (rule, own) = match odd {
+        true => (Rule::EvenOdd, FillRule::EvenOdd),
+        false => (Rule::NonZero, FillRule::NonZero),
+    };
+    let over = match op {
+        BinaryOp::Difference => OverlayRule::Difference,
+        BinaryOp::Intersection => OverlayRule::Intersect,
+        _ => OverlayRule::Union,
+    };
+    let want = rings(a).overlay(&rings(b), over, rule);
+    let right = |got: &BezPath| {
+        size_of(&rings(got).overlay(&want.concat(), OverlayRule::Xor, Rule::NonZero)) <= OFF
+    };
+    FINE.iter()
+        .filter_map(|fine| curved(a, b, own, op, *fine))
+        .find(right)
+        .or_else(|| Some(bent(&want)).filter(right))
+        .unwrap_or_else(|| sharp(&want))
+}
+
+/// Makes one out of all of them, in the order from back to front. `None` if nothing would be left. The second answer is
+/// whether it is another area than the one at the back.
+fn unite(all: &[(BezPath, bool)], how: How) -> Option<(BezPath, bool)> {
+    let none = BezPath::new();
+    let mut all = all.iter().map(|(path, odd)| match odd {
+        true => step(&closed(path), &none, true, BinaryOp::Union),
+        false => closed(path),
+    });
+    let first = all.next()?;
+    let op = match how {
+        How::Join => BinaryOp::Union,
+        How::Subtract => BinaryOp::Difference,
+        How::Intersect => BinaryOp::Intersection,
+    };
+    // shortcut: one after the other takes longer with each, if somebody joins hundreds they should go in pairs.
+    let out = all.fold(first.clone(), |a, b| step(&a, &b, false, op));
+    let other = rings(&first).overlay(&rings(&out), OverlayRule::Xor, Rule::NonZero);
+    (size_of(&[rings(&out)]) > 1e-3).then_some((out, size_of(&other) > 1e-3))
+}
+
+/// Without the last digits, which are only what the arithmetic left over, and without the points that then are the same.
+fn tidy(path: &BezPath) -> Curve {
+    let size = path.bounding_box();
+    let long = size.width().max(size.height()).max(1e-9);
+    let digits = 5 - long.log10().floor() as i32;
+    let steps = 10_f64.powi(digits);
+    let near = |p: Point| Point::new((p.x * steps).round() / steps, (p.y * steps).round() / steps);
+    let mut out = BezPath::new();
+    let mut at = Point::ZERO;
+    for el in path.elements() {
+        let el = match *el {
+            PathEl::MoveTo(p) => PathEl::MoveTo(near(p)),
+            PathEl::LineTo(p) => PathEl::LineTo(near(p)),
+            PathEl::QuadTo(a, p) => PathEl::QuadTo(near(a), near(p)),
+            PathEl::CurveTo(a, b, p) => PathEl::CurveTo(near(a), near(b), near(p)),
+            PathEl::ClosePath => PathEl::ClosePath,
+        };
+        // Where two edges touch, a piece may be left that nobody can see or take hold of.
+        let gone = |all: &[Point]| all.iter().all(|p| p.distance(at) <= SMALL * long);
+        let small = match el {
+            PathEl::LineTo(p) => gone(&[p]),
+            PathEl::QuadTo(a, p) => gone(&[a, p]),
+            PathEl::CurveTo(a, b, p) => gone(&[a, b, p]),
+            _ => false,
+        };
+        if !small {
+            out.push(el);
+            at = el.end_point().unwrap_or(at);
+        }
+    }
+    Curve::of(&out)
+}
+
+impl Draw {
+    /// The part of the character that something belongs to.
+    fn part_of(&self, scene: &Scene, one: usize) -> Option<usize> {
+        let mut at = one;
+        while at != 0 {
+            if self.stand.is_part(scene, at) {
+                return Some(at);
+            }
+            at = scene.elements[at].up;
+        }
+        None
+    }
+
+    /// Why the shapes in hand cannot become one.
+    fn stay_apart(&self, scene: &Scene) -> Option<String> {
+        let mut parts: Vec<usize> = self
+            .chosen
+            .iter()
+            .filter_map(|i| self.part_of(scene, *i))
+            .collect();
+        parts.sort_unstable();
+        parts.dedup();
+        if let [first, second, ..] = parts[..] {
+            return Some(format!(
+                "The character moves \"{}\" and \"{}\" each on its own. As one shape they could not, so they stay apart.",
+                name_of(scene, first),
+                name_of(scene, second)
+            ));
+        }
+        for i in &self.chosen {
+            let e = &scene.elements[*i];
+            let name = name_of(scene, *i);
+            if e.is_group() {
+                return Some(format!(
+                    "\"{name}\" is a group. Choose the shapes in it to join them."
+                ));
+            }
+            let open = ["path", "polyline"].contains(&&e.kind[..])
+                && !e.path.elements().contains(&PathEl::ClosePath);
+            if e.path.is_empty() || e.kind == "line" || (e.fill.is_none() && open) {
+                return Some(format!(
+                    "\"{name}\" covers no area, so it cannot be joined with others."
+                ));
+            }
+        }
+        None
+    }
+
+    /// The three buttons below the ones that arrange.
+    pub(super) fn unites(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        y: &mut f32,
+        document: &mut Document,
+        painter: &Painter,
+        now: f64,
+    ) {
+        let Some(scene) = self.scene.clone() else {
+            return;
+        };
+        let why = self.stay_apart(&scene);
+        let p = ui.painter().with_clip_rect(r);
+        let wide = (r.width() - 2.0 * look::RIM - 8.0) / 3.0;
+        *y += 12.0;
+        let mut pressed = None;
+        ui.add_enabled_ui(why.is_none(), |ui| {
+            for (n, (picture, name, how)) in HOWS.into_iter().enumerate() {
+                let at = pos2(r.left() + look::RIM + (wide + 4.0) * n as f32, *y);
+                let place = Rect::from_min_size(at, vec2(wide, 30.0));
+                let says = match how {
+                    How::Join => "One shape of all of them. The colours of the one in front stay",
+                    How::Subtract => "Cuts the others out of the one at the back",
+                    How::Intersect => {
+                        "Leaves only what all of them cover. The colours of the one in front stay"
+                    }
+                };
+                let button = look::button(ui, place, Some(picture), name, look::Weight::Ghost);
+                if button.on_hover_text(says).clicked() {
+                    pressed = Some(how);
+                }
+            }
+        });
+        *y += 30.0;
+        if let Some(why) = why {
+            *y += 4.0;
+            look::note(&p, r, y, &why);
+        }
+        look::section_ends(&p, r, y);
+        if let Some(how) = pressed {
+            document.end_gesture();
+            self.unite(document, &scene, how, painter, now);
+            document.end_gesture();
+        }
+    }
+
+    fn unite(
+        &mut self,
+        document: &mut Document,
+        scene: &Scene,
+        how: How,
+        painter: &Painter,
+        now: f64,
+    ) {
+        let mut all = self.chosen.clone();
+        all.sort_unstable();
+        let is_part = |i: &&usize| self.stand.is_part(scene, **i);
+        let in_part = |i: &&usize| self.part_of(scene, **i).is_some();
+        // The one that stays keeps its name and colours. A part of the character has to be it, or nothing would move.
+        let front = all.iter().rfind(is_part).or(all.iter().rfind(in_part));
+        let (Some(first), Some(last)) = (all.first(), all.last()) else {
+            return;
+        };
+        let stays = match how {
+            How::Subtract => *first,
+            _ => *front.unwrap_or(last),
+        };
+        let odd = match edit::even_odd(&document.drawing, &all) {
+            Ok(odd) => odd,
+            Err(why) => return self.say(&why, now),
+        };
+        let paths = all.iter().map(|i| &scene.elements[*i].path);
+        let whole = paths.clone().map(|p| p.bounding_box());
+        let whole = whole.reduce(|a, b| a.union(b)).unwrap_or_default();
+        let long = whole.width().max(whole.height());
+        let own = scene.elements[stays].to();
+        if long < 1e-9 || own.determinant().abs() < 1e-12 {
+            return self.say("This is pressed flat. Make it wider or higher first", now);
+        }
+        let to = Affine::scale(SIDE / long) * Affine::translate(-whole.origin().to_vec2());
+        let shapes: Vec<_> = paths.map(|p| to * p).zip(odd).collect();
+        let (path, _) = match unite(&shapes, how) {
+            Some(new) if how == How::Join || new.1 => new,
+            Some(_) if how == How::Subtract => {
+                return self.say(
+                    "They do not lie over the one at the back, so nothing would be cut out",
+                    now,
+                );
+            }
+            Some(new) => new,
+            None => return self.say("Nothing would be left of them", now),
+        };
+        let curve = tidy(&(own.inverse() * to.inverse() * path));
+        let gone: Vec<usize> = all.iter().copied().filter(|i| *i != stays).collect();
+        let new = edit::reshape(&document.drawing, stays, &curve);
+        let new = new.and_then(|text| edit::remove(&text, &gone));
+        // Those that lay behind it in the file are gone.
+        let one = stays - gone.iter().filter(|i| **i < stays).count();
+        if self.put(document, new, Some(&all), now) {
+            self.choose_new(document, vec![one], painter);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kurbo::{Circle, Rect};
+
+    fn circle(x: f64, y: f64, r: f64) -> (BezPath, bool) {
+        (Circle::new((x, y), r).to_path(1e-3), false)
+    }
+
+    fn size(path: &BezPath) -> f64 {
+        size_of(&[rings(path)])
+    }
+
+    fn pieces(path: &BezPath) -> usize {
+        path.segments().count()
+    }
+
+    #[test]
+    fn shapes_become_one_and_keep_their_curves() {
+        let square = |x: f64| (Rect::new(x, 0.0, x + 50.0, 50.0).to_path(0.1), false);
+        let half = [square(0.0), square(25.0)];
+        for (how, area) in [
+            (How::Join, 3750.0),
+            (How::Subtract, 1250.0),
+            (How::Intersect, 1250.0),
+        ] {
+            let (one, other) = unite(&half, how).unwrap();
+            assert!((size(&one) - area).abs() < 0.1 && other, "{how:?}");
+        }
+        let round = [
+            circle(30.0, 40.0, 30.0),
+            circle(60.0, 40.0, 30.0),
+            circle(45.0, 60.0, 20.0),
+        ];
+        let (one, _) = unite(&round, How::Join).unwrap();
+        assert!(pieces(&one) < 24, "{} pieces", pieces(&one));
+        // A hole stays one, and what does not touch is one shape with two edges.
+        let hole = [circle(50.0, 50.0, 40.0), circle(50.0, 50.0, 10.0)];
+        let (one, _) = unite(&hole, How::Subtract).unwrap();
+        assert!((size(&one) - std::f64::consts::PI * 1500.0).abs() < 1.0);
+        let apart = [circle(10.0, 10.0, 10.0), circle(90.0, 10.0, 10.0)];
+        assert!(unite(&apart, How::Join).unwrap().1);
+        assert!(unite(&apart, How::Intersect).is_none());
+        assert!(!unite(&apart, How::Subtract).unwrap().1);
+    }
+
+    #[test]
+    fn a_shape_that_crosses_itself_is_taken_as_it_is_seen() {
+        let star = BezPath::from_svg("M50 0L80 95L0 35L100 35L20 95Z").unwrap();
+        let far = circle(90.0, 90.0, 5.0);
+        let area = |odd| {
+            size(
+                &unite(&[(star.clone(), odd), far.clone()], How::Join)
+                    .unwrap()
+                    .0,
+            )
+        };
+        assert!(area(false) - area(true) > 500.0, "the middle is open");
+    }
+
+    /// Whatever the curves become, the polygons agree. The seed is fixed.
+    #[test]
+    fn many_pairs_are_right() {
+        let mut seed = 7_u64;
+        let mut some = |most: f64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % 1000) as f64 / 1000.0 * most
+        };
+        for n in 0..60 {
+            let mut one = |n: usize| match n % 3 {
+                0 => circle(some(100.0), some(100.0), 5.0 + some(40.0)).0,
+                1 => {
+                    let (x, y) = (some(80.0), some(80.0));
+                    let r = Rect::new(x, y, x + 10.0 + some(90.0), y + 10.0 + some(90.0));
+                    Affine::rotate(some(0.5)) * r.to_rounded_rect(some(20.0)).to_path(1e-3)
+                }
+                _ => {
+                    let mut p = BezPath::new();
+                    p.move_to((some(100.0), some(100.0)));
+                    for _ in 0..3 {
+                        let mut at = || (some(100.0), some(100.0));
+                        p.curve_to(at(), at(), at());
+                    }
+                    p.close_path();
+                    p
+                }
+            };
+            let (a, b) = (one(n), one(n / 3));
+            for (op, rule) in [
+                (BinaryOp::Union, OverlayRule::Union),
+                (BinaryOp::Difference, OverlayRule::Difference),
+                (BinaryOp::Intersection, OverlayRule::Intersect),
+            ] {
+                let want = rings(&a).overlay(&rings(&b), rule, Rule::NonZero).concat();
+                let got = step(&a, &b, false, op);
+                let off = rings(&got).overlay(&want, OverlayRule::Xor, Rule::NonZero);
+                assert!(size_of(&off) <= 1.0, "pair {n}, {op:?}: {}", size_of(&off));
+            }
+        }
+    }
+
+    /// An ellipse comes without a sign for closed, and so may a path that is filled all the same.
+    #[test]
+    fn a_line_that_is_not_closed_counts_as_its_area() {
+        let path = |d| BezPath::from_svg(d).unwrap();
+        let open = path("M0 0L10 0L10 10M20 0L30 0L30 10Z");
+        let shut = closed(&open);
+        assert_eq!(
+            shut.to_svg(),
+            path("M0 0L10 0L10 10ZM20 0L30 0L30 10Z").to_svg()
+        );
+        let round = kurbo::Ellipse::new((60.0, 40.0), (30.0, 20.0), 0.0).to_path(1e-3);
+        let square = Rect::new(0.0, 0.0, 60.0, 80.0).to_path(0.1);
+        let (one, _) = unite(&[(square, false), (round, false)], How::Join).unwrap();
+        assert!(pieces(&one) < 14, "{} pieces", pieces(&one));
+    }
+
+    #[test]
+    fn no_digit_is_left_over() {
+        let path = BezPath::from_svg("M0.0000004 0L99.9999997 0L100 0.0000002L100 50Z").unwrap();
+        assert_eq!(tidy(&path).text(), "M0 0 L100 0 L100 50 Z");
+        // A piece of nearly nothing goes too, and one that comes back to where it began stays.
+        let path = BezPath::from_svg("M0 0L99 0C99.001 0 99.004 0 99.005 0L99 50Z").unwrap();
+        assert_eq!(tidy(&path).text(), "M0 0 L99 0 L99 50 Z");
+        let drop = BezPath::from_svg("M0 0C90 90 -90 90 0 0Z").unwrap();
+        assert_eq!(tidy(&drop).rings[0].nodes.len(), 1);
+    }
+}

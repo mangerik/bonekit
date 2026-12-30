@@ -916,6 +916,31 @@ pub fn set(text: &str, which: &[usize], name: &str, value: &str) -> Result<Strin
     }))
 }
 
+/// Whether each of these is filled by the even-odd rule, which one that is made of them has to know. Or why they cannot
+/// become one shape: what one of them is cut by would be lost.
+pub fn even_odd(text: &str, which: &[usize]) -> Result<Vec<bool>, String> {
+    let mut out = vec![];
+    write(text, |pen| {
+        let mut cuts = vec![];
+        for one in which {
+            let el = pen.node(*one)?;
+            let mut around = el.ancestors();
+            let rule = around.find_map(|a| pen.drawing.property(a, "fill-rule"));
+            out.push(rule == Some("evenodd"));
+            let cut = |a: &Node| {
+                let mut both = ["clip-path", "mask"].into_iter();
+                both.any(|name| pen.drawing.property(*a, name).is_some_and(|v| v != "none"))
+            };
+            cuts.push(el.ancestors().filter(cut).collect::<Vec<_>>());
+        }
+        match cuts.windows(2).all(|c| c[0] == c[1]) {
+            true => Ok(()),
+            false => Err("One of these is cut by another shape, so they cannot become one".into()),
+        }
+    })?;
+    Ok(out)
+}
+
 /// How much is seen of each, from 0 to 1.
 pub fn fade(text: &str, which: &[usize], seen: f64) -> Result<String, String> {
     let seen = number(seen.clamp(0.0, 1.0));

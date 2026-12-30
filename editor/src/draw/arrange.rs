@@ -7,6 +7,7 @@ use kurbo::{Affine, Vec2};
 use super::{Draw, hold_of};
 use crate::document::Document;
 use crate::look;
+use crate::paint::Painter;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Way {
@@ -67,6 +68,7 @@ impl Draw {
         r: Rect,
         y: &mut f32,
         document: &mut Document,
+        painter: &Painter,
         now: f64,
     ) {
         let p = ui.painter().with_clip_rect(r);
@@ -84,6 +86,7 @@ impl Draw {
         }
         *y += 28.0;
         look::section_ends(&p, r, y);
+        self.unites(ui, r, y, document, painter, now);
         if let Some((way, down)) = pressed {
             self.arrange_to(document, way, down, now);
         }

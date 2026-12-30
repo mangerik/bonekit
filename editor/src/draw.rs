@@ -32,6 +32,7 @@ mod pencil;
 mod points;
 mod shades;
 pub mod stand;
+mod unite;
 
 use design::{Dot, Open, Target};
 use layers::Act;

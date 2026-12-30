@@ -358,7 +358,7 @@ impl Draw {
             } else {
                 self.place_in_numbers(ui, r, &mut y, document, now);
                 if self.chosen.len() > 1 {
-                    self.arrange(ui, r, &mut y, document, now);
+                    self.arrange(ui, r, &mut y, document, painter, now);
                 }
                 self.colours(ui, r, &mut y, document, &scene, now);
                 self.point_numbers(ui, r, &mut y, document, painter, now);

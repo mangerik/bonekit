@@ -43,6 +43,7 @@ fn drawing(test: &str, text: &str) -> PathBuf {
     folder
 }
 
+/// Only for a folder of [`drawing`]: one of `copy_of` lies less deep.
 fn gone(folder: &Path) {
     own::remove(folder.ancestors().nth(2).unwrap()).unwrap();
 }
@@ -813,6 +814,109 @@ fn several_are_brought_into_one_line() {
     choose(&mut small, &["button", "second", "star"]);
     small.picture("draw-several-1100");
     gone(&folder);
+}
+
+/// How many points the line of a path goes to.
+fn points_of(line: &str) -> usize {
+    line.matches(['L', 'C']).count()
+}
+
+#[test]
+fn shapes_become_one() {
+    let folder = drawing("unite", CARD);
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Open badge");
+    choose(&mut window, &["plate", "dot"]);
+    window.picture("draw-join-before");
+    window.press("Join");
+    window.settle();
+    // The one in front stays, with its name and its colour.
+    assert!(!text(&window).contains("plate"));
+    let line = said(&window, "dot");
+    assert!(line.contains(r##"fill="#17181B""##), "{line}");
+    assert!(line.starts_with("<path") && points_of(&line) < 10, "{line}");
+    assert_eq!(chosen(&window), ["dot"]);
+    window.picture("draw-joined");
+    undo(&mut window);
+    assert_eq!(text(&window), CARD, "it is one step");
+
+    choose(&mut window, &["plate", "dot"]);
+    window.press("Subtract");
+    window.settle();
+    assert!(!text(&window).contains("\"dot\""));
+    let line = said(&window, "plate");
+    assert!(
+        line.contains("#635BFF") && line.starts_with("<path"),
+        "{line}"
+    );
+    window.picture("draw-subtracted");
+    undo(&mut window);
+    choose(&mut window, &["plate", "dot"]);
+    window.press("Intersect");
+    window.settle();
+    window.picture("draw-intersected");
+    undo(&mut window);
+    assert_eq!(text(&window), CARD);
+
+    // What cannot be done says why, before or after the press, and changes nothing.
+    choose(&mut window, &["button", "second"]);
+    for name in ["Subtract", "Intersect"] {
+        window.press(name);
+        window.settle();
+        assert_eq!(text(&window), CARD);
+    }
+    window.picture("draw-join-nothing");
+    choose(&mut window, &["button", "tick"]);
+    window.press("Join");
+    window.settle();
+    assert_eq!(text(&window), CARD);
+    window.picture("draw-join-line");
+    choose(&mut window, &["button", "badge"]);
+    window.press("Join");
+    window.settle();
+    assert_eq!(text(&window), CARD);
+    let mut small = Window::sized(Some(folder.clone()), vec2(1100.0, 700.0), 1.0);
+    choose(&mut small, &["button", "badge"]);
+    small.picture("draw-join-1100");
+    gone(&folder);
+}
+
+#[test]
+fn what_a_character_moves_is_not_joined_away() {
+    let folder = copy_of("kirana", "draw-unite");
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Draw");
+    window.settle();
+    let before = text(&window);
+    choose(&mut window, &["head", "ear"]);
+    window.press("Join");
+    window.settle();
+    assert_eq!(text(&window), before);
+    window.picture("draw-join-parts");
+    // Two shapes of one part become one, and it goes on moving.
+    window.press("head");
+    let head = at(&window, "head");
+    for x in [0.0, 20.0] {
+        window.press("head");
+        window.key(Key::O);
+        pull(
+            &mut window,
+            head + vec2(x, 0.0),
+            vec2(30.0, 30.0),
+            Modifiers::NONE,
+        );
+    }
+    let both = text(&window);
+    choose(&mut window, &["ellipse-1", "ellipse-2"]);
+    window.press("Join");
+    window.settle();
+    let one = text(&window);
+    assert!(one != both && !one.contains("ellipse-1"));
+    let place = |s: &str| one.find(s).unwrap();
+    assert!(place("<g id=\"head\"") < place("id=\"ellipse-2\""));
+    assert!(place("id=\"ellipse-2\"") < place("<g id=\"ear\""));
+    window.picture("draw-join-in-part");
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
