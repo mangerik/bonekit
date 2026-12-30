@@ -82,7 +82,7 @@
 			"id": "Editor tempat orang menggambar state machine direncanakan untuk nanti, dan belum ada yang dibangun. Siapa pun yang menyebutnya mengatakan itu di teks yang sama, tanpa tanggal.",
 			"source": "https://bonekit.com/roadmap/",
 			"find": "state.?machine",
-			"unless": "^(?=[^]*(?:(?<!not |not yet )\\bplanned\\b|on the roadmap|(?<!tidak |belum )\\bdirencanakan\\b|rencana ke depan))(?=[^]*(?:not (?:yet )?built|nothing of it is built|not out yet|belum (?:ada yang )?dibangun|belum keluar))"
+			"unless": "^(?=[^]*(?:(?<!not |not yet )\\bplanned\\b|on the roadmap|(?<!tidak |belum )\\bdirencanakan\\b|rencana ke depan))(?=[^]*(?:not (?:yet )?(?:been )?(?:built|begun)|nothing of it is built|not out yet|belum (?:ada yang )?(?:dibangun|dimulai)|belum keluar))"
 		},
 		{
 			"rule": "pixel-look",
