@@ -1084,6 +1084,13 @@ impl<'a> Reader<'_, 'a> {
                 }
                 path
             }
+            // Words are one shape for the colour that all of them have.
+            "g" if edit::words::is_words(el) => {
+                let letters = el.children().filter(|k| k.has_tag_name("path"));
+                letters
+                    .flat_map(|k| self.transform(k) * self.shape(k, to))
+                    .collect()
+            }
             _ => BezPath::from_svg(el.attribute("d").unwrap_or("")).unwrap_or_else(|e| {
                 self.error(el, &format!("the path cannot be read: {e}"));
                 BezPath::new()

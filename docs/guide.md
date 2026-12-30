@@ -865,6 +865,7 @@ Press *Blank canvas* on the start screen, or **Draw**, the key 1, while a charac
 | *Pen* (P) | A click sets a corner, a pull sets a point with a curve. A click on the first point closes the shape, Enter or Escape ends the line open. Undo takes back one point at a time |
 | *Pencil* (N) | Draw as on paper. The stroke becomes a calm line with few points, which you can go on changing |
 | *Points* (A), or a double click on a shape | Its points show. Pull one, or several at once with Shift or a frame. A press on the line sets a new one, Delete takes one out. The two small ones beside a point bend the curve, with Alt each alone. A double click makes a corner of a smooth point, or the other way round |
+| *Text* (T) | A press puts words there, and you type them on the canvas. Enter begins a new line, Escape or a press beside them ends it. A press on words that are there, or a double click with *Select*, writes them again |
 | *Select* (V), and a shape | Moves it. The points around it change its size, and Shift keeps the proportion. The round one above turns it. A line has a point at each end |
 | Shift and a click, or a frame pulled around several | They are moved together. Ctrl+G, on a Mac Cmd+G, makes one group of them, with Shift it is taken apart |
 | A double click on a group | You are in the group, and take one shape of it. Escape leads out again |
@@ -878,6 +879,15 @@ At the right, *Design* has the same as numbers: place, size and turn, how round 
 - **A line** has flat, round or square ends, and pointed, round or cut corners, below its width. *Dashes* cut it: the first number is how long they are, the second how long the gaps between them. With round ends and a length of 0 they are dots.
 - **Several shapes at once** share their numbers and colours, and where they differ it says *Mixed*: what you type then goes to all of them. *Arrange* brings them to one side or to the middle, and with three or more it makes the gaps between them even.
 - **One shape out of several.** *Join* makes one of all of them, *Subtract* cuts the others out of the one at the back, and *Intersect* leaves only what all of them cover. Curves stay curves, so the new shape has few points and can be changed at them. After *Join* and *Intersect* it has the name and the colours of the shape in front, after *Subtract* those of the one at the back. Parts that the character moves each on its own are not joined, and the editor says so.
+
+**Words** are one thing in the layers, called by what they say. *Design* has what they say, their font, each name in its own letters, their size, weight and spacing, and to which side they stand. Eight fonts are inside the editor: Inter, Fredoka, Nunito, Space Grotesk, Fraunces, Caveat, Bangers and JetBrains Mono. Every letter is a shape in the file, so a web page, a game and other drawing programs show the words without the font, see [Words in a drawing](#words-in-a-drawing).
+
+- **They can always be written again**, also after they were moved, turned, put into a part that moves, or given a colour, a gradient, a stroke or dashes. All of that stays, and so do the joints and the movements.
+- **One letter with a look of its own**, such as another colour, keeps it while you type around it. If that letter goes, the editor asks before its look is lost. It asks too when somebody has moved a point of a letter, because writing the words again draws every letter new.
+- **Join, Subtract and Intersect** make one shape of words, and *Make plain shapes* makes a group of ordinary ones. Nobody can type them any more after that, so the first three ask before they do it. Undo brings the words back.
+- **A font that is not there**, because somebody else wrote the words with it, changes nothing: the words show as before. To write them again, choose another font.
+- **Letters that a font does not have** are left out, and the editor says which. None of the eight has Arabic, Chinese, Japanese or emoji.
+- **Words that were drawn as shapes**, by an older agent or by another program, stay shapes.
 
 The **layers** are at the left, each with a small picture. The top one lies in front. Pull a layer to another place or into a group, press the eye to hide it, or the lock so that no click on the canvas takes it. A double click gives it another name. Copy, paste, duplicate, delete, and to the front and back work with the usual keys; *Settings > Shortcuts* has all of them. Everything can be undone.
 

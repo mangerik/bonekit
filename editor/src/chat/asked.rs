@@ -251,7 +251,8 @@ fn about(document: &mut Document, asks: &Asks) -> Option<String> {
         "Look at it with look, and with part if it is small, before you say that you are done.";
     const PLAIN: &str = "The person goes on with it by hand: round corners are rx of a <rect>, and a path only where the \
         corners differ, dashes are stroke-dasharray with two lengths, a gradient is a <linearGradient> or <radialGradient> \
-        that no other shape uses, opacity stands at the shape or its group.";
+        that no other shape uses, opacity stands at the shape or its group. Words are written and changed with the tool text (bonekit text), never \
+        drawn letter by letter, so that the person can type them again.";
     let parts = &asks.parts;
     let again = match asks.again {
         true => {

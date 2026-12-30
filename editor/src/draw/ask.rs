@@ -391,8 +391,8 @@ impl Draw {
 
     /// A small button at the selection.
     fn offer(&mut self, ui: &Ui, sky: Rect, may: bool) {
-        let shown =
-            may && self.tool == Tool::Select && self.drag.is_none() && self.broken.is_none();
+        let still = self.drag.is_none() && !self.letters.types();
+        let shown = may && self.tool == Tool::Select && still && self.broken.is_none();
         let Some(of) = self.area(&self.chosen, self.way(sky)).filter(|_| shown) else {
             return;
         };

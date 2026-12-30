@@ -4,7 +4,7 @@
 
 use std::hash::Hasher;
 
-use kurbo::{Affine, BezPath, PathEl, Point, Vec2};
+use kurbo::{Affine, BezPath, PathEl, Point, Shape, Vec2};
 use roxmltree::Node;
 
 use super::{Added, Pen, escaped, fresh, number, only, rounded, said, usual, write};
@@ -341,6 +341,15 @@ pub fn again(
                 pen.attribute(el, name, Some(value));
             }
         }
+        // A gradient over all of it goes on running from its first letter to the last.
+        let whole = |letters: &mut dyn Iterator<Item = BezPath>| {
+            let boxes = letters.map(|path| path.bounding_box());
+            boxes.reduce(|a, b| a.union(b)).unwrap_or_default()
+        };
+        let old = kids.iter().filter_map(|k| k.attribute("d"));
+        let old = whole(&mut old.filter_map(|d| BezPath::from_svg(d).ok()));
+        let now = whole(&mut forms.iter().filter_map(|d| BezPath::from_svg(d).ok()));
+        pen.stretch(el, old, now)?;
         if by != Vec2::ZERO {
             let to = pen.transform(el)? * Affine::translate(by);
             pen.attribute(el, "transform", said(to).as_deref());
@@ -360,6 +369,44 @@ pub fn plain(text: &str, which: &[usize]) -> Result<String, String> {
         }
         Ok(())
     }))
+}
+
+/// Makes one ordinary shape out of all letters of each, which can be joined with others. Whatever a letter has of its own
+/// but its place is lost.
+pub fn shape(text: &str, which: &[usize]) -> Added {
+    let new = only(write(text, |pen| {
+        for one in which {
+            let el = pen.node(*one)?;
+            if !is_words(el) {
+                return Err("These are no words".into());
+            }
+            let all = pen.quiet(|r| r.shape(el, Affine::IDENTITY));
+            NAMES.iter().for_each(|n| pen.attribute(el, n, None));
+            pen.attribute(el, "d", Some(&form(&all)));
+            let mut kids = el.children();
+            if let (Some(first), Some(last)) = (kids.next(), el.last_child()) {
+                let place = first.range().start..last.range().end;
+                pen.changes.push((place, String::new()));
+            }
+            pen.rename_tag(el, "path");
+        }
+        Ok(())
+    }))?;
+    // Those behind have other numbers without the letters in front of them.
+    let scene = crate::Scene::read(text, None)?;
+    let gone = |one: usize| {
+        which
+            .iter()
+            .filter(move |w| **w < one)
+            .map(|w| scene.whole(*w).count() - 1)
+    };
+    Ok((
+        new,
+        which
+            .iter()
+            .map(|one| one - gone(*one).sum::<usize>())
+            .collect(),
+    ))
 }
 
 /// The groups of words whose letters do not say what their attributes say, by the line and the name.
@@ -427,7 +474,6 @@ pub fn seen_size(words: &Words, to: Affine) -> f64 {
 mod tests {
     use super::*;
     use crate::Scene;
-    use kurbo::Shape as _;
 
     /// A font in which every letter is a box, as wide as its number in the alphabet.
     fn letters(words: &Words) -> Vec<Letter> {
@@ -579,6 +625,83 @@ mod tests {
         let shapes = plain(&one, &[i]).unwrap();
         assert!(!shapes.contains("data-text") && shapes.contains("data-x"));
         assert_eq!(shapes.matches("<path").count(), 6);
+    }
+
+    #[test]
+    fn a_gradient_runs_over_all_letters() {
+        use super::super::{Shade, flat, shade};
+        let (one, i) = begun("Buy now");
+        let stops = [(0.0, [1.0, 0.0, 0.0, 1.0]), (1.0, [0.0, 0.0, 1.0, 1.0])];
+        let new = |round| Shade {
+            round,
+            stops: Some(&stops),
+            ends: None,
+        };
+        let there = |text: &str| {
+            let scene = Scene::read(text, None).unwrap();
+            let e = &scene.elements[i];
+            let r = e.to().transform_rect_bbox(e.bounds.unwrap());
+            (e.fill.gradient.clone().unwrap(), r)
+        };
+        let straight = shade(&one, &[i], "fill", &new(false)).unwrap();
+        assert_eq!(state(&straight, i), Made::Whole);
+        // Said once, at the words and not at a letter.
+        assert_eq!(straight.matches("url(#").count(), 1);
+        let near = |text: &str| {
+            let (gradient, r) = there(text);
+            let [a, b] = gradient.ends;
+            assert!(
+                (a.x - r.x0).abs() < 0.01 && (b.x - r.x1).abs() < 0.01,
+                "{gradient:?} {r:?}"
+            );
+        };
+        near(&straight);
+        let longer = change(&straight, i, &words("Buy now or never")).drawing;
+        near(&longer);
+        // An x1 of 0 needs not be said.
+        let back = change(&longer, i, &words("Buy now")).drawing;
+        assert_eq!(back, straight.replace(" x1=\"0\"", ""));
+        // Its ends go where the hand puts them.
+        let ends = [Point::new(30.0, 40.0), Point::new(60.0, 45.0)];
+        let by_hand = Shade {
+            round: false,
+            stops: None,
+            ends: Some(ends),
+        };
+        let pulled = shade(&straight, &[i], "fill", &by_hand).unwrap();
+        let got = there(&pulled).0.ends;
+        assert!((got[0] - ends[0]).hypot() + (got[1] - ends[1]).hypot() < 0.01);
+        assert!(
+            there(&shade(&straight, &[i], "fill", &new(true)).unwrap())
+                .0
+                .round
+        );
+        // Beside a rectangle each has its own, and one colour takes both away.
+        let both = shade(&one, &[i - 1, i], "fill", &new(false)).unwrap();
+        near(&both);
+        assert_eq!(both.matches("<linearGradient").count(), 2);
+        let plain = flat(&both, &[i - 1, i], "fill", "#fff").unwrap();
+        assert!(!plain.contains("Gradient"), "{plain}");
+    }
+
+    #[test]
+    fn words_become_one_shape() {
+        let (one, i) = begun("Buy");
+        let more =
+            super::super::add(&one, 0, "<rect id=\"last\" width=\"5\" height=\"5\"/>").unwrap();
+        let (new, which) = shape(&more.0, &[i]).unwrap();
+        assert_eq!(which, [i]);
+        let [old, now] = [&more.0, &new].map(|t| Scene::read(t, None).unwrap());
+        assert_eq!(now.elements.len(), old.elements.len() - 3);
+        let e = &now.elements[i];
+        assert!(e.kind == "path" && e.why.is_none() && e.id.as_deref() == Some("label"));
+        let was = &old.elements[i];
+        let was = was.to().transform_rect_bbox(was.bounds.unwrap());
+        assert!((e.path.bounding_box().origin() - was.origin()).hypot() < 0.01);
+        assert_eq!(
+            shape(&more.0, &[more.1[0]]).err().unwrap(),
+            "These are no words"
+        );
     }
 
     #[test]

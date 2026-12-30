@@ -669,6 +669,17 @@ fn about(c: &mut Column, now: &Now) -> Option<Wish> {
     c.line("Letters and icons", "Inter (OFL), Lucide (ISC)");
     c.line("Marks of agents", "Lobe Icons (MIT)");
     c.line("Example characters", "By mangerik (CC BY 4.0)");
+    // In place, because a computer without a net shows them too.
+    let id = c.ui.scope_id().with("licences of the fonts");
+    let mut open = c.ui.data(|d| d.get_temp(id).unwrap_or(false));
+    let name = if open { "Close" } else { "Licences" };
+    let fonts: Vec<_> = bonekit_words::FACES.iter().map(|f| f.name).collect();
+    let says = format!("{} (OFL)", fonts.join(", "));
+    let r = c.row("Fonts for words", &says, MUTED, c.wide_of(name));
+    if c.button(r, name, "Licences of the fonts", Weight::Ghost) {
+        open = !open;
+        c.ui.data_mut(|d| d.insert_temp(id, open));
+    }
     let name = "Read it";
     let says = "What this version brought, and the ones before it";
     let r = c.row(news::NAME, says, MUTED, c.wide_of(name));
@@ -682,6 +693,9 @@ fn about(c: &mut Column, now: &Now) -> Option<Wish> {
     let wrong = c.button(r, report::NAME, report::NAME, Weight::Ghost);
     c.ends();
     c.note("The marks and names of agents are trademarks of their owners, shown only to name the agent you connect to.");
+    if open {
+        c.note(bonekit_words::LICENCES);
+    }
     c.side(1);
     c.group("New versions");
     let (can, looks, said) = now.update;
