@@ -236,11 +236,11 @@ impl<'a> Pen<'a> {
             }
             (None, Some(value)) => {
                 let kept = raw.trim_end().trim_end_matches(';').len();
-                let between = if kept > 0 { ";" } else { "" };
-                self.changes.push((
-                    at(kept..kept),
-                    format!("{between}{name}:{}", escaped(value)),
-                ));
+                let place = at(kept..kept);
+                let first = kept == 0 && self.changes.iter().all(|c| c.0 != place);
+                let between = if first { "" } else { ";" };
+                self.changes
+                    .push((place, format!("{between}{name}:{}", escaped(value))));
             }
             (Some(_), None) => {
                 for (from, there) in own {
@@ -946,11 +946,16 @@ pub fn round(text: &str, which: &[(usize, Vec2)]) -> Result<String, String> {
         for (one, by) in which {
             let el = pen.node(*one)?;
             let size = pen.numbers(el, ["width", "height"]);
-            let size = size.filter(|_| el.tag_name().name() == "rect");
+            let size =
+                size.filter(|[w, h]| el.tag_name().name() == "rect" && *w >= 0.0 && *h >= 0.0);
             let [w, h] = size.ok_or("Only a rectangle has corners that can be made round")?;
             let x = number(by.x.clamp(0.0, w / 2.0));
             let y = number(by.y.clamp(0.0, h / 2.0));
-            pen.plain(el, "rx", &x, "0")?;
+            if x == y {
+                pen.plain(el, "rx", &x, "0")?;
+            } else {
+                pen.property(el, "rx", &x)?;
+            }
             // One number is enough for a round corner.
             match pen.drawing.said(el, "ry") {
                 None | Some(Said::Attribute) if x == y => pen.attribute(el, "ry", None),
@@ -2288,6 +2293,24 @@ mod tests {
             "{new}"
         );
         assert_eq!(fade(&new, &[1, 4], 1.0).unwrap(), text);
+
+        // An empty style, two radii that differ, and a size that is none.
+        let odd = |rest: &str| {
+            format!(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\"><style>.a {{ rx: 3; ry: 9 }}</style><rect {rest}/></svg>"
+            )
+        };
+        let six = [(1, Vec2::new(6.0, 6.0))];
+        let new = round(
+            &odd("class=\"a\" style=\"\" width=\"40\" height=\"40\""),
+            &six,
+        )
+        .unwrap();
+        assert!(new.contains("style=\"rx:6;ry:6\""), "{new}");
+        let flat = [(1, Vec2::new(0.0, 5.0))];
+        let new = round(&odd("width=\"40\" height=\"40\""), &flat).unwrap();
+        assert!(new.contains("rx=\"0\" ry=\"5\""), "{new}");
+        assert!(round(&odd("width=\"-10\" height=\"20\""), &six).is_err());
 
         // Pointed means pointed, unless somebody said how far.
         let new = join(text, &[2, 4], "miter").unwrap();

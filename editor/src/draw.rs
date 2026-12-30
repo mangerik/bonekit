@@ -712,6 +712,13 @@ impl Draw {
         };
         let find = |i: usize| found(i, (old, &before), (new, text));
         self.chosen = self.chosen.iter().filter_map(|i| find(*i)).collect();
+        // Undo may come in the middle of a pull.
+        if let Some(Drag::Round(pull)) = &mut self.drag {
+            match self.chosen[..] {
+                [one] => pull.one = one,
+                _ => self.drag = None,
+            }
+        }
         self.inside = match self.inside {
             0 => 0,
             one => find(one).unwrap_or(0),
@@ -2140,11 +2147,7 @@ impl Draw {
         // Inside of an edge that cuts, only the file itself says what is seen.
         let cut = (self.by != Affine::IDENTITY && self.is_cut(&scene, document)).then(|| {
             let moves = self.in_file_all(self.by);
-            let text = edit::place(&document.drawing, &moves).ok()?;
-            let lines = (!document.is_drawing()).then(|| bonekit_core::Lines::of(&document.text));
-            let scene = Scene::read(&text, lines.as_ref()).ok()?;
-            let (scene, _, steps) = self.laid(Arc::new(scene));
-            Some(Picture::new(painter, &scene, steps))
+            self.whole_picture(painter, document, edit::place(&document.drawing, &moves))
         });
         let cut = cut.flatten();
         // A pull changes the numbers of no element.
@@ -2155,7 +2158,7 @@ impl Draw {
         let drawn = self.pen_draws(&scene);
         let seen = |i: usize| seen.get(i).is_some_and(|s| *s) && Some(i) != drawn;
         let cut = cut.or_else(|| self.pulled_picture(painter));
-        let cut = cut.or_else(|| self.round_picture(painter));
+        let cut = cut.or_else(|| self.round_picture(painter, document));
         let new = self.pen_picture(painter, &scene);
         let canvas = self.canvas.as_mut().expect("made above");
         let view = View {
@@ -2179,6 +2182,19 @@ impl Draw {
         self.frames(ui, &p, &scene, way);
     }
 
+    /// The drawing with another text, read from the beginning.
+    fn whole_picture(
+        &self,
+        painter: &Painter,
+        document: &Document,
+        text: Result<String, String>,
+    ) -> Option<Picture> {
+        let lines = (!document.is_drawing()).then(|| bonekit_core::Lines::of(&document.text));
+        let scene = Scene::read(&text.ok()?, lines.as_ref()).ok()?;
+        let (scene, _, steps) = self.laid(Arc::new(scene));
+        Some(Picture::new(painter, &scene, steps))
+    }
+
     /// Whether something around what is chosen cuts it off, or shows less of it where it lies on something else.
     fn is_cut(&self, scene: &Scene, document: &Document) -> bool {
         self.chosen.iter().any(|i| {
@@ -2187,7 +2203,7 @@ impl Draw {
                 at = scene.elements[at].up;
                 let e = &scene.elements[at];
                 // What lies in front of something else in such a group covers another place of it.
-                if at != 0 && e.opacity < 1.0 {
+                if e.opacity < 1.0 {
                     return true;
                 }
                 let text = document.drawing.get(e.range.clone()).unwrap_or("");

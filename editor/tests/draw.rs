@@ -504,6 +504,10 @@ fn corners_are_round_by_number_and_by_hand() {
     type_in(&mut window, "How round the corners are", "20");
     assert!(said(&window, "button").contains(r#"rx="20""#));
     undo(&mut window);
+    // No more than half of the shorter side.
+    type_in(&mut window, "How round the corners are", "100");
+    assert!(said(&window, "button").contains(r#"rx="32""#));
+    undo(&mut window);
     assert_eq!(text(&window), CARD);
     // On the stage: the handle at the top left, 12 units in from both sides, or 14 px.
     let middle = at(&window, "button");

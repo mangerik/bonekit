@@ -447,7 +447,11 @@ impl<'a> Drawing<'a> {
         if reader.out.is_empty() {
             reader.error(el, "draws nothing");
         }
-        reader.out
+        // A group around it that is seen through fades it as one thing too.
+        let around = state.style.opacity;
+        let out = reader.out.into_iter().map(|l| (0, l)).collect();
+        let out = see_through(out, around, around).into_iter();
+        out.map(|l| l.1).collect()
     }
 
     /// Where an element lies in the drawing.
@@ -1283,13 +1287,17 @@ mod tests {
         };
         let full = read(&format!("<g id=\"p\">{shapes}</g>"));
         let half = read(&format!("<g id=\"p\" opacity=\"0.5\">{shapes}</g>"));
+        let inside = format!("<g opacity=\"0.8\"><g id=\"p\" opacity=\"0.625\">{shapes}</g></g>");
+        let twice = read(&inside);
         for x in 0..20 {
             for y in 0..20 {
                 // Not on an edge.
                 let at = [x as f64 * 5.0 + 1.3, y as f64 * 5.0 + 1.7];
-                let [a, b] = [seen(&full, at), seen(&half, at)];
-                for i in 0..4 {
-                    assert!((a[i] * 0.5 - b[i]).abs() < 1e-6, "{at:?}: {a:?} {b:?}");
+                let a = seen(&full, at);
+                for b in [seen(&half, at), seen(&twice, at)] {
+                    for i in 0..4 {
+                        assert!((a[i] * 0.5 - b[i]).abs() < 1e-6, "{at:?}: {a:?} {b:?}");
+                    }
                 }
             }
         }

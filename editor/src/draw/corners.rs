@@ -21,7 +21,7 @@ const OUT: [[f64; 2]; 4] = [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]];
 
 /// A pull at one of the handles.
 pub struct Pull {
-    one: usize,
+    pub one: usize,
     corner: usize,
     /// How far in from the corner the hand was at first, and how round it was then, as seen in the drawing.
     from: f64,
@@ -144,12 +144,16 @@ impl Draw {
     }
 
     /// The whole drawing with the corners as they are pulled now.
-    pub(super) fn round_picture(&self, painter: &Painter) -> Option<Picture> {
+    pub(super) fn round_picture(&self, painter: &Painter, document: &Document) -> Option<Picture> {
         let Some(Drag::Round(pull)) = &self.drag else {
             return None;
         };
         let (_, e) = self.rounded()?;
-        let sketch = pull.sketch.as_ref()?;
+        // Without one, something around the shape changes how it looks.
+        let Some(sketch) = &pull.sketch else {
+            let which = [(pull.one, in_file(e, pull.now))];
+            return self.whole_picture(painter, document, edit::round(&document.drawing, &which));
+        };
         let which = [(sketch.one, in_file(e, pull.now))];
         let small = sketch.read(edit::round(&sketch.text, &which))?;
         self.with_sketch(painter, &small, sketch)
@@ -221,7 +225,10 @@ impl Draw {
         let place = look::beside(&p, row, "Corners");
         let name = "How round the corners are";
         if let Some(new) = look::common(ui, place, name, "", &values, 1) {
-            let of = |i: &usize| (*i, in_file(&scene.elements[*i], new.max(0.0)));
+            let of = |i: &usize| {
+                let e = &scene.elements[*i];
+                (*i, in_file(e, new.clamp(0.0, most(e))))
+            };
             let which: Vec<_> = self.chosen.iter().map(of).collect();
             self.put(document, edit::round(&document.drawing, &which), None, now);
         }
