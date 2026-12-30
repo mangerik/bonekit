@@ -72,8 +72,17 @@
 			"en": "Pixel art, Unity, other engines, sprite sheets and layouts for apps are ideas or are not planned. They are never promised and never listed among what Bonekit can do.",
 			"id": "Pixel art, Unity, engine lain, sprite sheet, dan tata letak aplikasi masih ide atau tidak direncanakan. Jangan pernah dijanjikan dan jangan masuk daftar kemampuan Bonekit.",
 			"source": "https://bonekit.com/roadmap/",
-			"find": "pixel.?art|unity|unreal|sprite.?sheets?|state machine|gamemaker|\\bgif export",
+			"find": "pixel.?art|unity|unreal|sprite.?sheets?|gamemaker|\\bgif export",
 			"unless": "being considered|not decided|only an idea|nothing of it is built|not planned|masih dipikirkan|belum diputuskan|belum ada yang dibangun|tidak direncanakan"
+		},
+		{
+			"rule": "state-machine",
+			"kind": "only with",
+			"en": "An editor in which a person draws a state machine is planned for later, and nothing of it is built. Whoever names it says that in the same text, without a date.",
+			"id": "Editor tempat orang menggambar state machine direncanakan untuk nanti, dan belum ada yang dibangun. Siapa pun yang menyebutnya mengatakan itu di teks yang sama, tanpa tanggal.",
+			"source": "https://bonekit.com/roadmap/",
+			"find": "state.?machine",
+			"unless": "(?<!not )planned|not out yet|not built|nothing of it is built|on the roadmap|(?<!tidak )direncanakan|belum keluar|belum ada yang dibangun|rencana ke depan"
 		},
 		{
 			"rule": "pixel-look",
