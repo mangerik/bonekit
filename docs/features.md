@@ -246,7 +246,8 @@ On a Mac with M2 Pro and the Compatibility renderer. The numbers from a phone co
 | Feature | |
 |---|---|
 | New bones and parts in the editor | They are added in the data file, like the points of the eyes, waves and effects. The editor shows them at once |
-| Text, layout and scripts in the file, and a state machine to draw | Not planned. Text and layout stay with the page or the game |
+| A state machine to draw, in the editor: the states, and what leads from one to the next | Planned, not begun |
+| Text, layout and scripts in the file | Not planned. Text and layout stay with the page or the game |
 | Other engines than Godot and the browser | Not yet. The runtime in Rust that they will stand on is there |
 | The Rust core as a download, on the web, on iOS, and tried on a phone and on Windows | Not yet |
 | Tests on a phone of the middle class, and on an iPhone | Not yet. One fast Android phone has been measured |
