@@ -235,7 +235,7 @@ impl Draw {
         let mut words = self.letters.style.clone().unwrap_or(Words {
             text: String::new(),
             font: "Inter".into(),
-            size: (high / 8.0).max(1.0).round(),
+            size: (high / 8.0).clamp(1.0, *SIZES.end()).round(),
             weight: 400.0,
             spacing: 0.0,
             align: Align::Left,

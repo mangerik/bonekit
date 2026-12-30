@@ -748,3 +748,17 @@ fn the_smallest_size_in_a_large_group_still_has_letters() {
     drop(window);
     gone(&folder);
 }
+
+#[test]
+fn words_in_a_very_large_drawing_can_be_written_again() {
+    let large = BUTTON.replace("0 0 240 156", "0 0 1000000 1000000");
+    let folder = drawing("very-large", &large);
+    let mut window = Window::open(Some(folder.clone()));
+    window.key(Key::T);
+    let at = there(&window, 200_000.0, 500_000.0);
+    click(&mut window, at);
+    types(&mut window, "Hi");
+    assert_eq!(said(&text(&window)), whole("Hi"));
+    drop(window);
+    gone(&folder);
+}

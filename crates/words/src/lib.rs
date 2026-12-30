@@ -176,7 +176,10 @@ pub fn form(words: &Words) -> Option<Written> {
         let mut spans: Vec<(usize, [f64; 2])> = vec![];
         for (glyph, place) in buffer.glyph_infos().iter().zip(buffer.glyph_positions()) {
             let start = glyph.cluster as usize;
-            if last.replace(start).is_some_and(|l| l != start) {
+            let end = starts[starts.partition_point(|s| *s <= start)];
+            // Signs that nobody sees stand between two letters without more room.
+            let seen = !line[start..end].chars().all(unseen);
+            if seen && last.replace(start).is_some_and(|l| l != start) {
                 x += words.spacing;
             }
             let mut sink = SvgSink::new();
@@ -199,7 +202,6 @@ pub fn form(words: &Words) -> Option<Written> {
             if path.elements().is_empty() {
                 continue;
             }
-            let end = starts[starts.partition_point(|s| *s <= start)];
             let accent = drawn.replace(start) == Some(start);
             match letters.last_mut() {
                 Some(letter) if accent => letter.path.extend(to * path),
@@ -438,9 +440,18 @@ mod tests {
             ("I \u{2764}\u{fe0f} it", "I \u{2764} it"),
             ("soft\u{ad}ly", "softly"),
             ("\u{feff}now\u{200b}", "now"),
+            ("a\u{2060}b", "ab"),
         ] {
             let [all, plain] = [text, seen].map(|t| words(t, "Inter"));
             assert_eq!(cannot(&all), None, "{text:?}");
+            let count = text.chars().count();
+            let far = [&all, &plain].map(|w| Words {
+                spacing: 5.0,
+                ..w.clone()
+            });
+            let far = far.map(|w| form(&w).unwrap());
+            assert_eq!(far[0].sides, far[1].sides, "{text:?}");
+            assert_eq!(far[0].stops[0].len(), count + 1);
             let [all, plain] = [all, plain].map(|w| form(&w).unwrap());
             assert_eq!(all.sides, plain.sides, "{text:?}");
             let paths = |w: &Written| w.letters.iter().map(|l| l.path.clone()).collect::<Vec<_>>();
