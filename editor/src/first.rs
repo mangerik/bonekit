@@ -32,6 +32,8 @@ pub struct First {
     pub kind: Being,
     /// What was asked for, to ask for it again.
     message: Message,
+    /// The file with the pictures as it was when something was made, for whoever takes that back and tries again.
+    went_along: Option<String>,
     /// It began as the picture of the person, which is worth keeping also without the agent.
     traced: bool,
     /// Both files as they began.
@@ -91,6 +93,7 @@ impl First {
             folder: document.path.clone(),
             kind,
             message,
+            went_along: None,
             traced,
             sample: [document.text.clone(), document.drawing.clone()],
             works: true,
@@ -127,6 +130,7 @@ impl First {
                 film: None,
                 asks: None,
             },
+            went_along: None,
             traced: all["traced"] == true,
             sample: [word("data")?, word("drawing")?],
             works: false,
@@ -210,6 +214,8 @@ impl First {
         self.works = false;
         self.ended = None;
         self.seen = None;
+        let along = pictures_of(&self.folder).and_then(|f| std::fs::read_to_string(f).ok());
+        self.went_along = along.or(self.went_along.take());
         for file in [note_of(&self.folder), pictures_of(&self.folder)] {
             let _ = file.map(std::fs::remove_file);
         }
@@ -228,6 +234,9 @@ impl First {
             self.done = false;
             self.ended = Some("What was made is taken back.".into());
             self.note();
+            if let (Some(along), Some(file)) = (&self.went_along, pictures_of(&self.folder)) {
+                let _ = bonekit_core::replace_file(&file, along.as_bytes());
+            }
         } else if self.done {
             return;
         }

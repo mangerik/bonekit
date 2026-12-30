@@ -765,6 +765,63 @@ fn tries_again_with_the_same_pictures() {
     gone(&home);
 }
 
+/// They are also there when something was made with them already and is taken back, whether the window was closed before
+/// it was made or afterwards.
+#[test]
+fn taken_back_the_pictures_go_along_again() {
+    for closed in ["before", "after"] {
+        let home = home(&format!("made-back-pictures-{closed}"));
+        let folder = home.join("ball");
+        let mut window = open(&home, &folder);
+        for (name, shade) in [("one.png", 90), ("two.png", 200)] {
+            let file = home.parent().unwrap().join(name);
+            let all = image::RgbImage::from_pixel(60, 60, image::Rgb([shade, 40, 40]));
+            all.save(&file).unwrap();
+            drop_files(&mut window, &[&file]);
+            wait(&mut window, |w| there_with(w, &format!("{name}, Picture")));
+        }
+        make(&mut window, "Game character", "Grow a small owl", "ball");
+        let sent = || -> Vec<usize> {
+            let heard = std::fs::read_to_string(home.join("heard.jsonl")).unwrap_or_default();
+            let all = heard.lines().filter(|l| l.contains("session/prompt"));
+            all.map(|l| l.matches("\"type\":\"image\"").count())
+                .collect()
+        };
+        wait(&mut window, |_| sent().len() == 1);
+        let again = |window: Window| {
+            drop(window);
+            let mut window = open(&folder, &folder);
+            window.press("Try again");
+            if there(&window, "Go on") {
+                window.press("Go on");
+            }
+            window
+        };
+        if closed == "before" {
+            window = again(window);
+            wait(&mut window, |_| sent().len() == 2);
+        }
+        let [data, drawing] = files(&folder);
+        writes(&folder, 1, &data, &repainted("game", &drawing));
+        order(&folder, 2, "end");
+        wait(&mut window, |w| there(w, "Take back"));
+        wait(&mut window, |w| written(w, "idle"));
+        window.settle();
+        window.press("Take back");
+        wait(&mut window, |w| there(w, "Try again"));
+        let before = sent().len();
+        if closed == "before" {
+            window.press("Try again");
+        } else {
+            window = again(window);
+        }
+        wait(&mut window, |_| sent().len() > before);
+        assert_eq!(sent(), vec![2; before + 1], "closed {closed}");
+        drop(window);
+        gone(&home);
+    }
+}
+
 /// Taking everything back does not bring the sample.
 #[test]
 fn taken_back_there_is_nothing_again() {
