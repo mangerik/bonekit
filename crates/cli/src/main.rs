@@ -10,6 +10,7 @@ mod mp4;
 mod paint;
 #[cfg(test)]
 mod pictures;
+mod text;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -48,6 +49,11 @@ Turns a character folder (drawing.svg and character.toml) into one character fil
                                            menu, search, send, bell, bin, copy, download, refresh, play, button.
                                            bonekit guide take says what each one is
       --picture <file.png>                 with --mascot: begins as this picture, traced, with no clips yet
+  bonekit text <folder> \"<words>\" --at <x,y> --size <n> [--id <name>]
+                                           puts words into the drawing as shapes that can be written again. --help
+                                           names the fonts and the rest
+  bonekit text <folder> \"<words>\" --id <name>
+                                           says something else with the words that are there
   bonekit guide [<topic>]                  how to make a character that is worth looking at, for agents and for people.
                                            Topics: drawing, data, movement, example, game, mascot, button, take, ui,
                                            picture
@@ -123,6 +129,25 @@ fn main() -> ExitCode {
         }
         ["look", ref rest @ ..] => match Order::read(rest) {
             Ok(order) => look(&order),
+            Err(text) => wrong(&text),
+        },
+        ["text", ref rest @ ..]
+            if rest.is_empty() || rest.iter().any(|w| ["--help", "-h"].contains(w)) =>
+        {
+            println!("{}", text::help());
+            ExitCode::SUCCESS
+        }
+        ["text", ref rest @ ..] => match text::Ask::read(rest) {
+            Ok(ask) => match text::write(Path::new(&ask.folder), &ask) {
+                Ok(said) => {
+                    println!("{said}");
+                    ExitCode::SUCCESS
+                }
+                Err(text) => {
+                    eprintln!("error: {text}");
+                    ExitCode::FAILURE
+                }
+            },
             Err(text) => wrong(&text),
         },
         ["guide"] => guide(None),

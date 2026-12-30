@@ -6,6 +6,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 use roxmltree::{Document, Node, NodeId};
 
+use super::edit::words::is_words;
 use super::parse;
 use super::scene::{Scene, listed};
 
@@ -216,6 +217,9 @@ fn compare(sides: &[Side; 2], groups: [usize; 2], out: &mut [Vec<usize>; 2]) -> 
             || a.hidden != b.hidden
             || moved
             || (!a.is_group() && a.looks != b.looks)
+            // Words are one thing, whichever of their letters are others now.
+            || ([a, b].iter().any(|e| e.words.is_some())
+                && sides[0].forms[&nodes[0][n].id()] != sides[1].forms[&nodes[1][other].id()])
         {
             out[0].push(*i);
             out[1].push(j);
@@ -364,6 +368,9 @@ impl<'a> Join<'a> {
                         && !self.is_given(*el)
                         && ["g", "defs"].contains(&el.tag_name().name())
                         && el.tag_name() == other.tag_name()
+                        // The letters of two different words must not be mixed.
+                        && !is_words(*el)
+                        && !is_words(other)
                     {
                         self.group([base[was], *el, other])
                     } else if own == before {
@@ -578,6 +585,31 @@ mod tests {
         );
         assert!(text.contains("r=\"5\""));
         assert_eq!(kept, ["circle"]);
+    }
+
+    #[test]
+    fn letters_of_two_words_are_not_mixed() {
+        let words = |says: &str, d: &str, at: &str| {
+            let letters: String = d
+                .chars()
+                .map(|c| format!("<path d=\"M{c} 0H9V9Z\"/>"))
+                .collect();
+            format!("<circle r=\"4\"/><g id=\"label\" data-text=\"{says}\"{at}>{letters}</g>")
+        };
+        let base = words("abc", "123", "");
+        let mine = words("abc", "123", " fill=\"red\"");
+        let theirs = words("abd", "124", "");
+        // The hand has coloured it and the agent has written other words: one of both, and it is said.
+        let to = |s: &str| merge(&svg(&base), &svg(s), &svg(&theirs)).unwrap();
+        assert_eq!(to(&mine), (svg(&mine), vec!["label".to_string()]));
+        assert_eq!(to(&base).0, svg(&theirs));
+        // Also in the answer to a request about something else.
+        let (text, kept) =
+            join(&svg(&base), &svg(&mine), &svg(&theirs), &["other".into()]).unwrap();
+        assert_eq!((text, kept), (svg(&mine), vec!["label".into()]));
+        // And seen as one thing.
+        let [a, b] = [&base, &theirs].map(|s| (svg(s), Scene::read(&svg(s), None).unwrap()));
+        assert_eq!(changes((&a.0, &a.1), (&b.0, &b.1)), [vec![2], vec![2]]);
     }
 
     #[test]

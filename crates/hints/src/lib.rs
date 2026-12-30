@@ -26,6 +26,26 @@ const OVER: f32 = 0.03;
 /// More colours than this make a small drawing restless.
 const COLOURS: usize = 8;
 
+/// Words of which only the attribute was changed, as an agent may do that does not know better.
+pub fn undrawn(folder: &Path, drawing: &str) -> Vec<Problem> {
+    let file = folder.join("drawing.svg").display().to_string();
+    let one = |(line, id): (usize, String)| Problem {
+        file: file.clone(),
+        line: Some(line),
+        text: format!(
+            "the letters of the words \"{id}\" do not show what data-text says. Write them with bonekit text {} --id {id}",
+            folder.display()
+        ),
+        about: Some(About {
+            code: "words-undrawn",
+            clip: None,
+            part: vec![id],
+        }),
+    };
+    let all = bonekit_core::edit::words::undrawn(drawing);
+    all.into_iter().map(one).collect()
+}
+
 /// `drawing` is the text of drawing.svg. `c` is what the player reads of `built`.
 pub fn find(
     folder: &Path,
@@ -34,6 +54,7 @@ pub fn find(
     c: &Character,
 ) -> Vec<Problem> {
     let mut out = built.hints.clone();
+    out.extend(undrawn(folder, drawing));
     let data = folder.join("character.toml").display().to_string();
     let line = |clip: &str| {
         let own = format!("clip.{clip}");

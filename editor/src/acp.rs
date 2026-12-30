@@ -1032,6 +1032,11 @@ impl Tool {
         }
     }
 
+    /// Whether it changes the files of the character: with a tool of the agent, or with ours for words.
+    pub fn writes(&self) -> bool {
+        self.kind == "edit" || self.own() == Some("text")
+    }
+
     /// Which tool of Bonekit it is. Only its name counts: a title may hold anything.
     pub fn own(&self) -> Option<&'static str> {
         let ways = [
@@ -1044,7 +1049,7 @@ impl Tool {
             "bonekit:",
         ];
         let name = ways.iter().find_map(|w| self.name.strip_prefix(w))?;
-        ["guide", "new", "check", "look", "build"]
+        ["guide", "new", "check", "look", "text", "build"]
             .into_iter()
             .find(|t| *t == name)
     }

@@ -158,9 +158,9 @@ fn a_client_of_today_is_answered_without_a_handshake() {
     let tools = talk.ask("tools/list", json!({}))["result"]["tools"].clone();
     let tools = tools.as_array().unwrap();
     let names: Vec<_> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["guide", "new", "check", "look", "build"]);
+    assert_eq!(names, ["guide", "new", "check", "look", "text", "build"]);
     for tool in tools {
-        let only_reads = !["new", "build"].contains(&tool["name"].as_str().unwrap());
+        let only_reads = !["new", "text", "build"].contains(&tool["name"].as_str().unwrap());
         assert_eq!(tool["annotations"]["readOnlyHint"], only_reads);
         assert_eq!(tool["inputSchema"]["additionalProperties"], false);
     }
@@ -187,7 +187,7 @@ fn an_older_client_is_answered_after_its_handshake() {
     assert_eq!(result["protocolVersion"], "2025-11-25");
     assert_eq!(talk.ask("ping", json!({}))["result"], json!({}));
     let result = talk.ask("tools/list", json!({}))["result"].clone();
-    assert_eq!(result["tools"].as_array().unwrap().len(), 5);
+    assert_eq!(result["tools"].as_array().unwrap().len(), 6);
     assert!(result.get("resultType").is_none() && result.get("ttlMs").is_none());
     // 2025-03-26 may send several at once.
     talk.write(r#"[{"jsonrpc":"2.0","id":"a","method":"ping"},{"jsonrpc":"2.0","method":"x"},{"jsonrpc":"2.0","id":"b","method":"ping"}]"#);
@@ -323,7 +323,7 @@ fn what_is_wrong_is_named_and_the_server_goes_on() {
 }
 
 #[test]
-fn a_character_is_made_with_the_five_tools_alone() {
+fn a_character_is_made_with_the_tools_alone() {
     let project = scratch("tools").join("project");
     for modern in [true, false] {
         // As the system writes it, because the server answers so.
@@ -454,6 +454,19 @@ fn a_character_is_made_with_the_five_tools_alone() {
         let (ok, text, _) = talk.call("look", json!({ "folder": "examples" }));
         assert!(ok && text.contains("CC BY 4.0"));
 
+        let label = json!({ "folder": folder, "words": "Go!", "id": "label", "at": [100, 200], "size": 30, "into": "body" });
+        let (ok, text, _) = talk.call("text", label);
+        assert!(ok && text.contains("wrote \"Go!\""), "{text}");
+        let (ok, text, _) = talk.call(
+            "text",
+            json!({ "folder": folder, "words": "Stop", "id": "label" }),
+        );
+        assert!(ok && text.contains("size 30"), "{text}");
+        let (ok, text, _) = talk.call(
+            "text",
+            json!({ "folder": "../..", "words": "Hi", "id": "label" }),
+        );
+        assert!(!ok && text.contains("outside the project"), "{text}");
         let (ok, _, result) = talk.call(
             "build",
             json!({ "folder": folder, "into": "game/characters" }),
@@ -541,13 +554,19 @@ fn where_the_project_is_a_character_there_is_no_second_one() {
         }
     }
     assert_eq!(fs::read_dir(&project).unwrap().count(), 3);
-    for tool in ["check", "look", "build"] {
-        let (ok, text, _) = talk.call(tool, json!({ "folder": "old" }));
+    for tool in ["check", "look", "text", "build"] {
+        let given = |folder: &str| match tool {
+            "text" => {
+                json!({ "folder": folder, "id": "label", "words": "Hi", "at": [0, 0], "size": 9 })
+            }
+            _ => json!({ "folder": folder }),
+        };
+        let (ok, text, _) = talk.call(tool, given("old"));
         assert!(
             !ok && text.contains("not the character that is open"),
             "{tool}: {text}"
         );
-        assert!(talk.call(tool, json!({ "folder": "." })).0, "{tool}");
+        assert!(talk.call(tool, given(".")).0, "{tool}");
     }
     assert!(talk.call("look", json!({ "folder": "examples" })).0);
 }
@@ -706,7 +725,7 @@ fn nothing_outside_the_project_is_read_or_written() {
     let before = content(&outside);
     let mut talk = Talk::start(&project, true);
     for path in &paths {
-        for tool in ["new", "check", "look", "build"] {
+        for tool in ["new", "check", "look", "text", "build"] {
             // Folder "a" and "b" exist, which is another reason not to make them.
             let (ok, text, _) = talk.call(tool, json!({ "folder": path }));
             let refused =
@@ -735,6 +754,18 @@ fn nothing_outside_the_project_is_read_or_written() {
             );
             fs::remove_file(link).unwrap();
         }
+        // So may the drawing be, and then its draft lies beside the file that it leads to.
+        let [own, shared] = ["own/drawing.svg", "shared.svg"].map(|f| project.join(f));
+        fs::rename(&own, &shared).unwrap();
+        symlink(&shared, &own).unwrap();
+        let draft = project.join("shared.svg.draft");
+        symlink(outside.join("secret/drawing.svg"), &draft).unwrap();
+        let ask = json!({ "folder": "own", "words": "Buy" });
+        let (ok, text, _) = talk.call("text", ask);
+        assert!(!ok && text.contains("lies outside the project"), "{text}");
+        fs::remove_file(draft).unwrap();
+        fs::remove_file(&own).unwrap();
+        fs::rename(shared, own).unwrap();
     }
     assert_eq!(content(&outside), before);
     // What is inside works, whichever way it is named.
