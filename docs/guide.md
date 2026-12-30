@@ -1104,16 +1104,17 @@ The editor changes only the numbers you moved. Comments, order and spaces of `ch
 
 **Film**, at the top right of the editor, saves a movement as an MP4 film that you can post. A narrow window shows only its sign, a finished `.bonekit` file has *Save as a film* there, and the list at the name of the character has it too. No other program and no terminal is needed on macOS and Windows.
 
-The card opens with the movement that is in view, and *Save the film* can be pressed at once. The preview is the first picture of the film. What you can choose:
+The card opens with the movement that is in view, and *Save the film* can be pressed at once. The preview is the first picture of the film, or shows how the figure comes in and leaves if you chose that. What you can choose:
 
 | | |
 |---|---|
 | Movement | Another one, or several: the plus adds one after the others, and they flow into each other |
 | Shape | 9:16 with 1080 x 1920 points, 1:1 with 1080 x 1080, 16:9 with 1920 x 1080. The figure is placed so that nothing of it is cut off in any moment |
+| In and out | *None*: the figure is there from the first picture to the last. *Fade*: it comes out of the background and goes back into it. *Blur*: it is out of focus on the way too, with its shadow. Each way takes half a second, which the film is longer for |
 | Background | Light, white, dark, or a colour of your own. A film of this kind has no transparent parts |
-| Length | How many times it goes round. It ends where it began, so it can be played again and again without a jump. Only a movement that ends for good, such as a defeat or a block, stays in its last pose |
+| Length | How many times it goes round. It ends where it began, so it can be played again and again without a jump. Only a movement that ends for good, such as a defeat or a block, stays in its last pose. With *Fade* or *Blur* the film begins and ends with the empty background, so it goes round without a jump too |
 | Pictures a second | 60 or 30 |
-| Pointer | For things that answer to one. It can be left out |
+| Pointer | For things that answer to one. It can be left out. It is always sharp, and there only while the figure is |
 
 **A drawn switch, a button, a slider or a mascot** lives from being touched. For these the first choice is *Somebody uses it*: a pointer comes, rests on it, presses, switches it on and off or pulls it, and leaves. It does only what the thing answers to. The single clips are below it. A drawing that has no movements yet gives a film in which nothing moves.
 
@@ -1125,7 +1126,7 @@ Every picture is painted for the film in its full size, never taken from the scr
 - macOS and Windows make the H.264 themselves. An N edition of Windows needs the *Media Feature Pack* first, a free part of Windows under *Settings > Apps > Optional features*. The card says so.
 - **Linux** has no encoder that is always there, so the editor uses the program `ffmpeg` if it is installed: `sudo apt install ffmpeg` on Ubuntu and Debian. Without it the card says so.
 
-An agent cannot save a film, and there is no command for it: it can only make the movement and tell you to press *Film*.
+An agent cannot save a film, and there is no command for it: it can only make the movement and tell you to press *Film*. *Fade* and *Blur* are choices of the film and not of the drawing: nothing of them is written into `character.toml`, and they are not seen in a game. On a web page [one line of CSS](#in-a-button-or-a-link) does the same.
 
 ### Talking with your agent
 
@@ -1832,6 +1833,8 @@ Name your clips like this, or say which clip it is with an attribute of the same
 **Eyes that follow the mouse** come with `[follow]` in the file, and `follow="off"` switches them off for one element: see [Follow the pointer](#follow-the-pointer).
 
 **Size.** The character as it stands fills the element and keeps its proportions; one with `kind = "ui"` does it with its `box`. Give the element a width and a height in CSS, so that nothing moves while it loads; with only one of them the other follows. What a clip moves further out is painted over the edge and takes no room.
+
+**Out of focus** is a matter of the page and not of the file: `bonekit-view { filter: blur(6px); }` softens the whole figure, and with `transition: filter 0.5s, opacity 0.5s` it comes into focus when the page takes that away.
 
 **For people who cannot see it.** Inside a button or a link the picture is hidden from screen readers, so write the name of the button as text or as `aria-label`. Alone it needs `label="..."`, which says who it is; `label=""` means that it only decorates. An element that stands alone cannot be reached with the keyboard: put it into a `<button>` if a click on it does something that matters.
 

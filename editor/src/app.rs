@@ -3040,7 +3040,8 @@ impl App {
     /// Questions that have to be answered before work is lost.
     fn questions(&mut self, ui: &mut Ui, whole: Rect) {
         self.show_page(ui, whole);
-        self.films.card(ui, whole, &self.painter, &self.film);
+        let calm = self.tab.show.calm;
+        self.films.card(ui, whole, &self.painter, &self.film, calm);
         self.show_report(ui, whole);
         self.name_clip(ui, whole);
         self.name_drawing(ui, whole);

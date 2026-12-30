@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
+use std::time::Duration;
 
 use eframe::egui::{
     self, Align2, Color32, Id, Key, LayerId, Modifiers, Order as Layer, Pos2, Rect, Role,
@@ -10,11 +11,12 @@ use eframe::egui::{
 use eframe::egui_wgpu::RenderState;
 
 use super::reel::{self, Part, Plan};
-use super::{Ended, Job, Measured, Order, TOLD, What, can_save, first, measure, touch};
+use super::soft::{Comes, WAY};
+use super::{Ended, Film, Job, Measured, Order, TOLD, What, can_save, first, measure, touch};
 use crate::acp;
 use crate::app;
 use crate::look::{self, BOLD, BRIGHT, HIT, MEDIUM, MUTED, SIZE, SOFT, TEXT, Weight};
-use crate::paint::{Canvas, Painter};
+use crate::paint::Painter;
 use crate::palette::{self, Chooser};
 use crate::start;
 use crate::thing;
@@ -27,9 +29,17 @@ const SHAPES: [(&str, [u32; 2]); 3] = [
     ("16:9", [1920, 1080]),
 ];
 const RATES: [u32; 2] = [30, 60];
+const WAYS: [(&str, Comes); 3] = [
+    ("None", Comes::Cut),
+    ("Fade", Comes::Fade),
+    ("Blur", Comes::Focus),
+];
+/// For how many seconds the preview stands there whole, and is empty, before somebody comes in once more.
+const STANDS: f64 = 1.2;
+const EMPTY: f64 = 0.3;
 const WIDE: f32 = 680.0;
 const RIM: f32 = 20.0;
-const PREVIEW: Vec2 = vec2(240.0, 352.0);
+const PREVIEW: Vec2 = vec2(240.0, 386.0);
 const LIST: f32 = 150.0;
 const ROW: f32 = 26.0;
 const LABEL: f32 = 126.0;
@@ -43,6 +53,7 @@ struct Taste {
     shape: usize,
     rate: usize,
     pointer: bool,
+    way: usize,
 }
 
 /// What the card is opened for.
@@ -71,11 +82,13 @@ struct Card {
     looks: Option<Receiver<Found>>,
     found: Option<Found>,
     /// The first picture, and what it was painted for.
-    preview: Option<(Preview, Canvas)>,
+    preview: Option<(Preview, Film)>,
+    /// Since when the preview shows how somebody comes in and leaves.
+    since: f64,
 }
 
 /// Everything that the first picture depends on.
-type Preview = (Vec<Part>, usize, Color32, [u32; 2]);
+type Preview = (Vec<Part>, usize, Color32, [u32; 2], usize);
 
 enum State {
     None,
@@ -145,6 +158,7 @@ impl Card {
             looks: None,
             found: None,
             preview: None,
+            since: 0.0,
         }
     }
 
@@ -183,13 +197,14 @@ impl Card {
         None
     }
 
-    fn rounds(&self, round: f64) -> u32 {
+    /// `more` seconds are for coming in and leaving.
+    fn rounds(&self, round: f64, more: f64) -> u32 {
         let usual = match &self.wish.what {
             What::Still { .. } => 1,
             _ => reel::usual_rounds(round, self.parts.len()),
         };
         let rounds = self.rounds.unwrap_or(usual);
-        rounds.clamp(1, reel::most_rounds(round))
+        rounds.clamp(1, reel::most_rounds(round, more))
     }
 
     /// The name that the save window begins with.
@@ -287,6 +302,21 @@ impl Card {
     }
 }
 
+/// How far somebody has come in after so many seconds of the preview, and how long that can stay on the screen.
+/// `slow` where the processor paints, which gets half as many pictures to do.
+fn shown(second: f64, slow: bool) -> (f64, Option<f64>) {
+    let second = second.max(0.0) % (WAY + STANDS + WAY + EMPTY);
+    let leaves = WAY + STANDS;
+    if (WAY..leaves).contains(&second) {
+        return (1.0, Some(leaves - second));
+    }
+    let there = match second < WAY {
+        true => second / WAY,
+        false => (1.0 - (second - leaves) / WAY).max(0.0),
+    };
+    (there, Some(if slow { 1.0 / 15.0 } else { 1.0 / 30.0 }))
+}
+
 fn known(ui: &Ui, r: Rect, name: &str) {
     let response = ui.interact(r, ui.scope_id().with(("word", name)), Sense::hover());
     response.widget_info(|| WidgetInfo::labeled(Role::Label, true, name));
@@ -300,6 +330,7 @@ impl Films {
                 shape: 0,
                 rate: 1,
                 pointer: true,
+                way: 0,
             },
             card: None,
             job: State::None,
@@ -328,7 +359,15 @@ impl Films {
     }
 
     /// The card for a film. `dialog` asks where it goes.
-    pub fn card(&mut self, ui: &mut Ui, window: Rect, painter: &Painter, dialog: &Dialog) {
+    /// `calm` if nothing should move by itself.
+    pub fn card(
+        &mut self,
+        ui: &mut Ui,
+        window: Rect,
+        painter: &Painter,
+        dialog: &Dialog,
+        calm: bool,
+    ) {
         let busy = self.saves();
         let Some(card) = &mut self.card else { return };
         let mut inside = app::above_all(ui, window, NAME);
@@ -347,14 +386,16 @@ impl Films {
         let taste = &mut self.taste;
         let size = SHAPES[taste.shape].1;
         let touched = card.parts.contains(&Part::Touched);
+        let more = WAYS[taste.way].1.seconds();
         let order = found.as_ref().map(|(measured, _)| Order {
             what: card.wish.what.clone(),
-            plan: card.plan(card.rounds(measured.round)),
+            plan: card.plan(card.rounds(measured.round, more)),
             measured: measured.clone(),
             size,
             rate: RATES[taste.rate],
             ground: card.ground,
             pointer: touched && taste.pointer,
+            comes: WAYS[taste.way].1,
         });
 
         // The first picture, as large as there is room for.
@@ -366,7 +407,7 @@ impl Films {
         known(ui, picture, "The first picture of the film");
         let zoom = ctx.pixels_per_point();
         let px = [picture.width(), picture.height()].map(|n| (n * zoom).round().max(1.0) as u32);
-        let wanted: Preview = (card.parts.clone(), taste.shape, card.ground, px);
+        let wanted: Preview = (card.parts.clone(), taste.shape, card.ground, px, taste.way);
         if let Some(order) = &order
             && card.preview.as_ref().is_none_or(|(old, _)| *old != wanted)
         {
@@ -375,14 +416,30 @@ impl Films {
                 ..order.clone()
             };
             card.preview = Some((wanted, first(order, painter, &self.state)));
+            card.since = ctx.input(|i| i.time);
+        }
+        if let Some((_, film)) = &mut card.preview
+            && film.order.comes != Comes::Cut
+        {
+            let (there, wait) = match calm {
+                true => (0.5, None),
+                false => shown(ctx.input(|i| i.time) - card.since, painter.slow),
+            };
+            // While it stands there it is painted once.
+            if !(film.whole && there == 1.0) {
+                film.show(painter, there);
+            }
+            if let Some(wait) = wait {
+                ctx.request_repaint_after(Duration::from_secs_f64(wait));
+            }
         }
         p.rect_filled(picture, 0.0, card.ground);
-        if let Some((_, canvas)) = card
+        if let Some((_, film)) = card
             .preview
             .as_ref()
             .filter(|(old, _)| old.1 == taste.shape)
         {
-            p.image(canvas.id, picture, look::whole(), Color32::WHITE);
+            p.image(film.canvas.id, picture, look::whole(), Color32::WHITE);
         }
 
         let x = room.right() + 24.0;
@@ -398,8 +455,8 @@ impl Films {
             let at = pos2(x, y + 8.0);
             look::text(&p, at, Align2::LEFT_CENTER, "Movement", TEXT, SIZE, SOFT);
             let at = pos2(right, y + 8.0);
-            let more = "+ adds one after it";
-            look::text(&p, at, Align2::RIGHT_CENTER, more, TEXT, look::SMALL, MUTED);
+            let hint = "+ adds one after it";
+            look::text(&p, at, Align2::RIGHT_CENTER, hint, TEXT, look::SMALL, MUTED);
             card.movements(ui, list);
         }
         y = list.bottom() + 12.0;
@@ -417,6 +474,14 @@ impl Films {
         let place = Rect::from_min_size(line.min, vec2(wide, 28.0));
         if let Some(i) = look::choices(ui, place, &names, &[], &[], taste.shape) {
             taste.shape = i;
+        }
+
+        let line = row("In and out");
+        let names = WAYS.map(|w| w.0);
+        let wide = look::choices_width(&p, &names, false);
+        let place = Rect::from_min_size(line.min, vec2(wide, 28.0));
+        if let Some(i) = look::choices(ui, place, &names, &[], &[], taste.way) {
+            taste.way = i;
         }
 
         let line = row("Background");
@@ -457,8 +522,8 @@ impl Films {
         let round = found.as_ref().map(|(m, _)| m.round);
         let mut length = String::new();
         if let Some(round) = round {
-            let rounds = card.rounds(round);
-            let seconds = round * f64::from(rounds);
+            let rounds = card.rounds(round, more);
+            let seconds = round * f64::from(rounds) + more;
             length = format!("{seconds:.1} s, ");
             let step = |x: f32| Rect::from_min_size(line.min + vec2(x, 0.0), vec2(28.0, 28.0));
             let still = matches!(card.wish.what, What::Still { .. });
@@ -467,7 +532,7 @@ impl Films {
                 (_, 1) => format!("once, {seconds:.1} seconds"),
                 (_, n) => format!("{n} times, {seconds:.1} seconds"),
             };
-            let (less, more) = match still {
+            let (less, again) = match still {
                 true => ("Shorter", "Longer"),
                 false => ("One time less", "One time more"),
             };
@@ -489,8 +554,8 @@ impl Films {
                 BRIGHT,
             );
             known(ui, words, &says);
-            if rounds < reel::most_rounds(round) {
-                if look::tool(ui, step(178.0), "plus", more, "", None).clicked() {
+            if rounds < reel::most_rounds(round, more) {
+                if look::tool(ui, step(178.0), "plus", again, "", None).clicked() {
                     card.rounds = Some(rounds + 1);
                 }
             } else {
@@ -498,7 +563,7 @@ impl Films {
                     ui,
                     step(178.0),
                     "plus",
-                    more,
+                    again,
                     "A film is ten minutes long at most",
                 );
             }

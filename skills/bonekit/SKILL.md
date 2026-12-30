@@ -10,9 +10,9 @@ A character is a folder: `drawing.svg` holds its parts, `character.toml` its joi
 
 **A mascot** for a page or brand only stands and plays clips: `bonekit new pip --mascot`, then `bonekit guide mascot` and, for steps 7 and 8, fitting clips, not the turnip's. States: `[state.name]`. Clicks: `[on]`. Gaze: `[follow]`. Sliders: `[value.name]`.
 
-**A drawn switch, checkbox, slider, loader, icon or button** has its own section below, none of the other steps. Plain buttons: CSS.
+**A drawn switch, checkbox, slider, loader, icon or button** has its own section below, no other steps. Plain buttons: CSS.
 
-**After a picture**: it decides the looks, not steps 1, 3 and 4, the five layers and the counts. Add nothing. Read `bonekit guide picture`, begin with `bonekit new pip --mascot --picture queen.png`.
+**After a picture**: it decides the looks, not steps 1, 3 and 4, five layers and counts. Add nothing. Read `bonekit guide picture`, begin with `bonekit new pip --mascot --picture queen.png`.
 
 **A drawing without `character.toml` that shall move**: read `bonekit guide alive`, keep the drawing.
 
@@ -38,15 +38,15 @@ Finished ones: `bonekit guide take`. Your own: `bonekit new light --switch` or `
 6. **What swings**: tail, ears, hair, cloth, as `[chains]`. Draw each straight.
 7. **The movements.** All exist. `bonekit look hero --clip walk,run,crouch,land -o moves.png`. Change what does not fit; make `[idle]` and `[walk]` its own. Read `bonekit guide movement`, also after a film.
 8. **The attack, and a clip of its own**: wind up, strike, hold, return. `bonekit look hero --clip attack --moments 12 -o attack.png`.
-9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add where the eye goes first. Then the sheet and the face: `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. In a game: `bonekit guide game`. In a page: `bonekit guide button`, player: `bonekit-web-player.zip`.
+9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add where the eye goes first. Then sheet and face: `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. Game: `bonekit guide game`. Page: `bonekit guide button`, player: `bonekit-web-player.zip`.
 
 Read again before writing; change single lines: it may be open.
 
-**An MP4 to post**: no command; the person presses *Film*, top right in the editor.
+**An MP4 to post**: no command; the person presses *Film*, top right in the editor; *In and out* there fades or blurs the figure, in the film only.
 
 ## Never
 
-- Never recolour or trace one of our examples, the template and the dust included. `bonekit new --from` may be recoloured. A person's picture may always be traced.
+- Never recolour or trace one of our examples, template and dust included. `bonekit new --from` may be recoloured. A person's picture may always be traced.
 - Never begin another character where `drawing.svg` is: work on that one.
 - Make nothing else than asked. Refuse in one sentence.
 - Never leave a large part of a game character as one flat shape.
@@ -54,7 +54,7 @@ Read again before writing; change single lines: it may be open.
 
 ## The drawing of a character: flat cartoon, rich in detail
 
-- **Place**: about 700 x 720, ground at y = 700, facing right in three-quarter view: both eyes seen, the far narrower.
+- **Place**: about 700 x 720, ground y = 700, facing right in three-quarter view: both eyes seen, the far narrower.
 - **Proportions** of a toy: the head a third to nearly half the height, big eyes, thick limbs, small hands and feet. Curves with tension, no ellipse as body.
 - **Outline**: a deep tone of the warmest colour, not black (`ink`). `data-line` 8 for head and body, 7 limbs, 6 small things. Lines inside: 4 to 5.
 - **Every large part has five layers**, cut by its silhouette:

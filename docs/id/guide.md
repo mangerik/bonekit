@@ -1114,16 +1114,17 @@ Editor hanya mengubah angka yang Anda geser. Komentar, urutan, dan spasi di `cha
 
 **Film**, di kanan atas editor, menyimpan gerakan sebagai film MP4 yang bisa Anda unggah. Di jendela sempit yang tampil hanya tandanya, di file `.bonekit` yang sudah jadi tombolnya bernama *Save as a film*, dan daftar di nama karakter memuatnya juga. Di macOS dan Windows tidak perlu program lain dan tidak perlu terminal.
 
-Kartunya terbuka dengan gerakan yang sedang tampil, dan *Save the film* bisa langsung ditekan. Pratinjaunya adalah gambar pertama film itu. Yang bisa dipilih:
+Kartunya terbuka dengan gerakan yang sedang tampil, dan *Save the film* bisa langsung ditekan. Pratinjaunya adalah gambar pertama film itu, atau memperlihatkan cara tokohnya masuk dan keluar bila Anda memilihnya. Yang bisa dipilih:
 
 | | |
 |---|---|
 | Movement | Gerakan lain, atau beberapa: tanda tambah menaruh satu gerakan sesudah yang lain, dan semuanya mengalir menyambung |
 | Shape | 9:16 dengan 1080 x 1920 titik, 1:1 dengan 1080 x 1080, 16:9 dengan 1920 x 1080. Tokohnya ditempatkan supaya tidak ada yang terpotong di saat mana pun |
+| In and out | *None*: tokohnya ada dari gambar pertama sampai terakhir. *Fade*: ia muncul dari latar dan menghilang lagi ke dalamnya. *Blur*: di jalan itu ia juga buram, beserta bayangannya. Masing-masing setengah detik, dan filmnya menjadi lebih panjang untuk itu |
 | Background | Terang, putih, gelap, atau warna pilihan Anda. Film jenis ini tidak bisa punya bagian tembus pandang |
-| Length | Berapa kali gerakannya berputar. Akhirnya bertemu awalnya, jadi film bisa diulang terus tanpa lompatan. Hanya gerakan yang memang berakhir, misalnya kalah atau menangkis, yang diam di pose terakhirnya |
+| Length | Berapa kali gerakannya berputar. Akhirnya bertemu awalnya, jadi film bisa diulang terus tanpa lompatan. Hanya gerakan yang memang berakhir, misalnya kalah atau menangkis, yang diam di pose terakhirnya. Dengan *Fade* atau *Blur*, film mulai dan berakhir dengan latar kosong, jadi berputarnya juga tanpa lompatan |
 | Pictures a second | 60 atau 30 |
-| Pointer | Untuk benda yang menanggapi penunjuk. Bisa dihilangkan |
+| Pointer | Untuk benda yang menanggapi penunjuk. Bisa dihilangkan. Penunjuk selalu tajam, dan hanya ada selama tokohnya ada |
 
 **Sakelar, tombol, penggeser, atau maskot yang digambar** hidup karena disentuh. Untuk itu pilihan pertamanya *Somebody uses it*: sebuah penunjuk datang, diam di atasnya, menekan, menyalakan dan mematikan atau menariknya, lalu pergi. Yang dilakukannya hanya yang ditanggapi benda itu. Klip satu per satu ada di bawahnya. Gambar yang belum punya gerakan menjadi film yang diam.
 
@@ -1135,7 +1136,7 @@ Setiap gambar dilukis untuk film itu dalam ukuran penuh, tidak pernah diambil da
 - macOS dan Windows membuat H.264-nya sendiri. Windows edisi N perlu *Media Feature Pack* dulu, bagian gratis dari Windows di *Settings > Apps > Optional features*. Kartunya mengatakan itu.
 - **Linux** tidak punya pembuat H.264 yang selalu ada, jadi editor memakai program `ffmpeg` bila terpasang: `sudo apt install ffmpeg` di Ubuntu dan Debian. Tanpanya, kartunya mengatakan itu.
 
-Agent tidak bisa menyimpan film, dan tidak ada perintah untuk itu: agent hanya bisa membuat gerakannya dan meminta Anda menekan *Film*.
+Agent tidak bisa menyimpan film, dan tidak ada perintah untuk itu: agent hanya bisa membuat gerakannya dan meminta Anda menekan *Film*. *Fade* dan *Blur* adalah pilihan film, bukan pilihan gambar: tidak ada yang ditulis di `character.toml`, dan keduanya tidak tampak di game. Di halaman web, [satu baris CSS](#di-dalam-tombol-atau-tautan) menghasilkan hal yang sama.
 
 ### Berbicara dengan agent Anda
 
@@ -1836,6 +1837,8 @@ Beri nama klip Anda seperti itu, atau sebut klipnya dengan atribut bernama sama:
 **Mata yang mengikuti mouse** datang dari `[follow]` di dalam file, dan `follow="off"` mematikannya untuk satu elemen: lihat [Mengikuti pointer](#mengikuti-pointer).
 
 **Ukuran.** Karakter dalam keadaan berdiri memenuhi elemennya dan perbandingannya tetap; yang memakai `kind = "ui"` memenuhinya dengan `box`-nya. Beri elemen itu lebar dan tinggi di CSS, supaya tidak ada yang bergeser saat memuat; bila hanya satu, yang lain mengikuti. Yang digerakkan klip lebih jauh keluar digambar melewati tepinya dan tidak memakan tempat.
+
+**Buram** adalah urusan halamannya, bukan filenya: `bonekit-view { filter: blur(6px); }` membuat seluruh tokoh buram, dan dengan `transition: filter 0.5s, opacity 0.5s` ia menjadi tajam perlahan saat halaman mencabutnya.
 
 **Untuk orang yang tidak bisa melihatnya.** Di dalam tombol atau tautan, gambarnya disembunyikan dari pembaca layar, jadi tulis nama tombolnya sebagai teks atau `aria-label`. Bila berdiri sendiri, ia butuh `label="..."` yang menyebut siapa dia; `label=""` berarti ia hanya hiasan. Elemen yang berdiri sendiri tidak bisa dicapai dengan keyboard: taruh di dalam `<button>` bila klik padanya melakukan sesuatu yang penting.
 

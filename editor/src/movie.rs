@@ -21,13 +21,15 @@ mod encoder;
 mod mp4;
 mod over;
 mod reel;
+mod soft;
 #[cfg(test)]
 mod tests;
 mod touch;
 mod yuv;
 
 use over::Over;
-use reel::{Part, Plan, Reel};
+use reel::{Moment, Part, Plan, Reel};
+use soft::{Comes, Soft};
 
 /// How much of the picture the drawing fills at most: a figure, and a part of a page, which needs air around it.
 const FIGURE: f32 = 0.8;
@@ -93,6 +95,16 @@ struct Order {
     ground: Color32,
     /// The pointer is seen.
     pointer: bool,
+    comes: Comes,
+}
+
+impl Order {
+    /// All pictures, also those in which the figure comes in and leaves.
+    fn count(&self) -> usize {
+        let long = self.measured.round * f64::from(self.plan.rounds);
+        let between = ((long * f64::from(self.rate)).round() as usize).max(1);
+        between + 2 * self.comes.pictures(self.rate)
+    }
 }
 
 /// Paints the pictures of a film, one after the other.
@@ -104,12 +116,20 @@ struct Film {
     view: View,
     canvas: Canvas,
     over: Option<Over>,
+    soft: Option<Soft>,
+    state: RenderState,
+    /// What the canvas shows, and whether it stands there whole.
+    moment: Option<Moment>,
+    whole: bool,
 }
 
 impl Film {
     fn new(order: Order, painter: &Painter, state: &RenderState) -> Film {
         let reel = match &order.what {
-            What::Moves { c, atlas, .. } => Some(Reel::new(c, atlas, &order.plan, order.rate)),
+            What::Moves { c, atlas, .. } => {
+                let way = order.comes.pictures(order.rate);
+                Some(Reel::new(c, atlas, &order.plan, order.rate, way))
+            }
             What::Still { .. } => None,
         };
         let page = matches!(&order.what, What::Moves { c, .. } if thing::is_ui(c));
@@ -127,16 +147,32 @@ impl Film {
             scale: [scale; 2],
             shift: (vec2(w, h) / 2.0 - r.center().to_vec2() * scale).into(),
         };
-        let still = order.measured.round * f64::from(order.rate) * f64::from(order.plan.rounds);
         let over = order.measured.button.is_some() || order.pointer;
         Film {
-            count: reel.as_ref().map_or(still.round() as usize, |r| r.count),
+            count: reel.as_ref().map_or(order.count(), |r| {
+                r.count + 2 * order.comes.pictures(order.rate)
+            }),
             canvas: painter.canvas(order.size),
             over: over.then(|| Over::new(state)),
             order,
             reel,
             next: 0,
             view,
+            soft: None,
+            state: state.clone(),
+            moment: None,
+            whole: false,
+        }
+    }
+
+    /// How much of the way in is done at the picture `n`, or how much of the way out is not. 1 in between.
+    fn there(&self, n: usize) -> f64 {
+        let way = self.order.comes.pictures(self.order.rate);
+        let near = n.min(self.count - 1 - n);
+        if near < way {
+            near as f64 / way as f64
+        } else {
+            1.0
         }
     }
 
@@ -145,38 +181,55 @@ impl Film {
         if self.next == self.count {
             return None;
         }
-        let first = self.next == 0;
+        let there = self.there(self.next);
         self.next += 1;
+        if let Some(reel) = &mut self.reel {
+            self.moment = Some(reel.next()?);
+        } else if self.whole && there == 1.0 {
+            // Nothing moves in it.
+            return Some(());
+        }
+        self.show(painter, there);
+        Some(())
+    }
+
+    /// Paints the moment that it has come to, `there` of the way in done.
+    fn show(&mut self, painter: &Painter, there: f64) {
+        self.whole = there == 1.0;
         let ground = self.order.ground;
         let [r, g, b, _] = ground.to_array().map(|n| f64::from(n) / 255.0);
         let clear = Some(wgpu::Color { r, g, b, a: 1.0 });
-        let (c, atlas, words) = match &self.order.what {
-            What::Still { frame, atlas } => {
-                if first {
-                    painter.draw(frame, atlas, &mut self.canvas, self.view, clear);
-                }
-                return Some(());
-            }
-            What::Moves { c, atlas, words } => (c, atlas, words),
-        };
-        let moment = self.reel.as_mut()?.next()?;
-        let frame = reel::frame(c, &moment);
-        painter.draw(&frame, atlas, &mut self.canvas, self.view, clear);
-        let Some(over) = &mut self.over else {
-            return Some(());
-        };
         let [w, h] = self.order.size.map(|n| n as f32);
         let (scale, shift) = (self.view.scale[0], egui::Vec2::from(self.view.shift));
         let place = |at: egui::Pos2| (at.to_vec2() * scale + shift).to_pos2();
+        let mut hand = None;
+        match (&self.order.what, &self.moment) {
+            (What::Still { frame, atlas }, _) => {
+                painter.draw(frame, atlas, &mut self.canvas, self.view, clear);
+            }
+            (What::Moves { c, atlas, .. }, Some(moment)) => {
+                let frame = reel::frame(c, moment);
+                painter.draw(&frame, atlas, &mut self.canvas, self.view, clear);
+                hand = moment
+                    .hand
+                    .filter(|h| self.order.pointer && h.seen > 0.0 && self.whole);
+            }
+            (What::Moves { .. }, None) => return,
+        }
         let button = self.order.measured.button;
         let button = button.map(|b| Rect::from_min_max(place(b.min), place(b.max)));
-        let hand = moment.hand.filter(|h| self.order.pointer && h.seen > 0.0);
-        if button.is_some() || hand.is_some() {
+        if let Some(over) = &mut self.over
+            && (button.is_some() || hand.is_some())
+        {
+            let words = match &self.order.what {
+                What::Moves { words, .. } => words.as_deref(),
+                What::Still { .. } => None,
+            };
             over.paint(&self.canvas, |p| {
                 if let Some(r) = button {
                     let below = Rect::from_min_max(pos2(0.0, r.top() + 1.0), pos2(w, h));
                     p.rect_filled(below, 0.0, ground);
-                    thing::pill(p, r, words.as_deref());
+                    thing::pill(p, r, words);
                 }
                 if let Some(hand) = hand {
                     let size = POINTER * w.min(h) * (1.0 - 0.1 * hand.down);
@@ -184,15 +237,20 @@ impl Film {
                 }
             });
         }
-        Some(())
+        if !self.whole {
+            let soft = self.soft.get_or_insert_with(|| Soft::new(&self.state));
+            soft.paint(&self.canvas, ground, self.order.comes, there);
+        }
     }
 }
 
-/// The first picture of a film, for the card.
-fn first(order: Order, painter: &Painter, state: &RenderState) -> Canvas {
+/// The first picture of a film in which somebody stands there whole, for the card.
+fn first(mut order: Order, painter: &Painter, state: &RenderState) -> Film {
+    let comes = std::mem::replace(&mut order.comes, Comes::Cut);
     let mut film = Film::new(order, painter, state);
     film.paint(painter);
-    film.canvas
+    film.order.comes = comes;
+    film
 }
 
 /// Whether this system has an encoder. If not, what a person can do about it.
@@ -257,8 +315,7 @@ impl Job {
         let (done, stop) = (Arc::default(), Arc::default());
         let job = Job {
             target: target.into(),
-            count: (order.measured.round * f64::from(order.plan.rounds * order.rate)).round()
-                as usize,
+            count: order.count(),
             done: Arc::clone(&done),
             stop: Arc::clone(&stop),
             end,

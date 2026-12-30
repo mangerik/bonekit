@@ -6,6 +6,7 @@ use bonekit_play::{Character, Frame, Look, Picture, Player, TICK, Take, smoothst
 use eframe::egui::{Rect, pos2};
 use kurbo::Vec2;
 
+use super::soft::WAY;
 use super::touch::{Hand, Touched};
 use crate::paint::Atlas;
 use crate::thing::Thing;
@@ -115,10 +116,12 @@ struct Stream {
     /// The seconds of the last two ticks, and what was seen in them.
     at: f64,
     seen: [Moment; 2],
+    /// From this second on nothing begins again.
+    last: f64,
 }
 
 impl Stream {
-    /// Begins `BLEND` before its first moment.
+    /// Begins `BLEND` before its first moment, or as long before it as somebody comes in.
     fn new(c: &Arc<Character>, atlas: &Atlas, part: Part, plan: &Plan) -> Stream {
         let run = match part {
             Part::Clip(clip) => {
@@ -151,13 +154,14 @@ impl Stream {
             c: Arc::clone(c),
             run,
             at: -f64::from(first) * TICK,
+            last: f64::INFINITY,
             seen: std::array::from_fn(|_| Moment {
                 look: still(c),
                 effects: vec![],
                 hand: None,
             }),
         };
-        while stream.at < -BLEND - TICK / 2.0 {
+        while stream.at < -BLEND.max(WAY) - TICK / 2.0 {
             stream.tick();
         }
         stream
@@ -173,6 +177,9 @@ impl Stream {
                 {
                     player.take.once = Some(clip);
                     player.take.every = every;
+                }
+                if self.at > self.last {
+                    player.take.every = 0;
                 }
                 let pose = player.tick(&self.c);
                 let playing = player.playing(&self.c);
@@ -275,8 +282,9 @@ pub fn usual_rounds(round: f64, parts: usize) -> u32 {
     }
 }
 
-pub fn most_rounds(round: f64) -> u32 {
-    ((LONGEST / round) as u32).max(1)
+/// `more` are the seconds in which somebody comes in and leaves.
+pub fn most_rounds(round: f64, more: f64) -> u32 {
+    (((LONGEST - more) / round) as u32).max(1)
 }
 
 pub struct Reel {
@@ -288,18 +296,24 @@ pub struct Reel {
     end: f64,
     /// It ends in another pose than it begins, which is seen to the last picture.
     ends: bool,
+    /// It begins in a pose that nothing leads to.
+    lies: bool,
     now: usize,
     stream: Stream,
     /// The one before, which fades out.
     before: Option<Stream>,
     /// The beginning again, for the end.
     again: Option<Stream>,
+    /// The pictures between those in which somebody comes in and leaves.
     pub count: usize,
+    /// So many there are of each of the two.
+    way: usize,
     next: usize,
 }
 
 impl Reel {
-    pub fn new(c: &Arc<Character>, atlas: &Atlas, plan: &Plan, rate: u32) -> Reel {
+    /// `more` pictures come before the first moment and as many after the last one.
+    pub fn new(c: &Arc<Character>, atlas: &Atlas, plan: &Plan, rate: u32, more: usize) -> Reel {
         let lengths = lengths(c, atlas, plan);
         let mut turns = vec![];
         let mut end = 0.0;
@@ -316,9 +330,11 @@ impl Reel {
             }
         }
         let last = turns.last().map(|t| t.0);
+        let lies = matches!(turns[0].0, Part::Clip(i) if c.clips[i].name == "get_up");
         Reel {
             stream: Stream::new(c, atlas, turns[0].0, plan),
             ends: matches!(last, Some(Part::Clip(i)) if way(c, i, plan).ends),
+            lies,
             before: None,
             again: None,
             c: Arc::clone(c),
@@ -328,6 +344,7 @@ impl Reel {
             turns,
             end,
             now: 0,
+            way: more,
             next: 0,
         }
     }
@@ -338,10 +355,14 @@ impl Reel {
 
     /// The next picture. After the last one there is none.
     pub fn next(&mut self) -> Option<Moment> {
-        if self.next == self.count {
+        if self.next == self.count + 2 * self.way {
             return None;
         }
-        let second = self.end * self.next as f64 / self.count as f64;
+        let mut second = self.end * (self.next as f64 - self.way as f64) / self.count as f64;
+        // Getting up begins with lying there, and nobody stands before it.
+        if self.lies {
+            second = second.max(0.0);
+        }
         self.next += 1;
         while let Some((part, from)) = self.turns.get(self.now + 1)
             && *from <= second + 1e-9
@@ -351,6 +372,10 @@ impl Reel {
             self.now += 1;
         }
         let from = self.turns[self.now].1;
+        if self.way > 0 && self.now + 1 == self.turns.len() {
+            // Whoever leaves does not strike once more.
+            self.stream.last = self.end - from - PAUSE / 2.0;
+        }
         let mut moment = self.stream.at(second - from);
         if let Some(before) = &mut self.before {
             let since = second - from;
@@ -362,7 +387,8 @@ impl Reel {
             }
         }
         let left = self.end - second;
-        if left < BLEND && !self.ends {
+        // Who has left needs no way back to the beginning.
+        if left < BLEND && !self.ends && self.way == 0 {
             if self.again.is_none() {
                 self.again = Some(self.open(self.turns[0].0));
             }
@@ -393,7 +419,7 @@ pub fn reach(c: &Arc<Character>, atlas: &Atlas, plan: &Plan, button: Option<Rect
         ..plan.clone()
     };
     // Every picture of a film with 30 a second is one of these too.
-    let mut reel = Reel::new(c, atlas, &once, 60);
+    let mut reel = Reel::new(c, atlas, &once, 60, 0);
     let mut all = button.unwrap_or(Rect::NOTHING);
     while let Some(moment) = reel.next() {
         all = all.union(around(&frame(c, &moment), button));

@@ -6,12 +6,19 @@ mod kit;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use eframe::egui::accesskit::Toggled;
 use eframe::egui::{Key, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
-use kit::{Window, copy_of, own_folder, root};
+use kit::{Window, copy_of, own_folder, root, settings, settings_alone};
+
+/// Without a graphics card two long films beside each other would not be done in time.
+fn one_after_the_other() -> MutexGuard<'static, ()> {
+    static FILM: Mutex<()> = Mutex::new(());
+    FILM.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// Where the save window of the system puts the film, and the names it was asked with.
 fn answers(window: &mut Window, places: Vec<Option<PathBuf>>) -> Rc<RefCell<Vec<String>>> {
@@ -164,6 +171,7 @@ fn a_folder_that_is_not_there_is_said_plainly() {
 
 #[test]
 fn a_component_is_used_and_a_name_without_ending_gets_it() {
+    let _one = one_after_the_other();
     let folder = component("button", "movie-ui");
     let mut window = Window::sized(Some(folder.clone()), vec2(1100.0, 720.0), 1.0);
     window.press("Try");
@@ -192,6 +200,87 @@ fn a_component_is_used_and_a_name_without_ending_gets_it() {
         b"older"
     );
     std::fs::remove_dir_all(own_folder("movie-ui")).unwrap();
+}
+
+/// What the card shows of the film. Behind the card the stage goes on.
+fn preview(window: &mut Window) -> Vec<u8> {
+    let place = window.harness.get_by_label("The first picture of the film");
+    let r = place.rect();
+    let [x, y, w, h] = [r.left(), r.top(), r.width(), r.height()].map(|n| n as u32);
+    let picture = window.harness.render().unwrap();
+    image::imageops::crop_imm(&picture, x, y, w, h)
+        .to_image()
+        .into_raw()
+}
+
+/// The seconds that the line beside the button names.
+fn seconds(window: &Window) -> f64 {
+    let says = window.harness.get_by_label_contains(" s, no sound");
+    let says = says.accesskit_node();
+    let says = says.value().or(says.label()).unwrap();
+    let words: Vec<_> = says.split(' ').collect();
+    let at = words.iter().position(|w| *w == "s,").unwrap();
+    words[at - 1].parse().unwrap()
+}
+
+/// A window of somebody who has chosen how much moves by itself.
+fn with_motion(word: &str, folder: &Path) -> Window {
+    let _alone = settings_alone();
+    std::fs::create_dir_all(settings()).unwrap();
+    std::fs::write(settings().join("welcome.txt"), "shown").unwrap();
+    std::fs::write(settings().join("motion.txt"), word).unwrap();
+    let window = Window::started(Some(folder.into()), vec2(1440.0, 900.0), 1.0);
+    std::fs::remove_file(settings().join("motion.txt")).unwrap();
+    window
+}
+
+#[test]
+fn whoever_wants_less_motion_sees_the_way_in_half_done() {
+    let _one = one_after_the_other();
+    let mut window = with_motion("less", &copy_of("kirana", "movie-calm"));
+    open(&mut window, "Film");
+    window.press("Blur");
+    window.run(30);
+    let still = preview(&mut window);
+    window.picture("film-card-calm");
+    window.run(50);
+    assert!(preview(&mut window) == still);
+}
+
+#[test]
+fn the_way_in_and_out_is_seen_before_it_is_saved() {
+    let _one = one_after_the_other();
+    let folder = copy_of("kirana", "movie-soft");
+    let mut window = with_motion("full", &folder);
+    open(&mut window, "Film");
+    // Nobody gets it who did not ask for it.
+    let none = window.harness.get_by_label("None");
+    assert_eq!(none.accesskit_node().toggled(), Some(Toggled::True));
+    let plain = seconds(&window);
+    window.press("Blur");
+    assert!((seconds(&window) - plain - 1.0).abs() < 0.11);
+    // It comes in before the eyes of whoever chose it.
+    let mut different = std::collections::HashSet::new();
+    for i in 0..14 {
+        window.run(5);
+        if i == 0 {
+            window.picture("film-card-soft");
+        }
+        different.insert(preview(&mut window));
+    }
+    assert!(different.len() > 4, "{}", different.len());
+    window.press("1:1");
+    window.press("30");
+    let target = folder.with_file_name("soft.mp4");
+    answers(&mut window, vec![Some(target.clone())]);
+    let long = seconds(&window);
+    window.press("Save the film");
+    until_it_says(&mut window, "Saved ");
+    // The number of pictures stands behind the name of the table of their lengths.
+    let film = std::fs::read(&target).unwrap();
+    let at = film.windows(4).position(|w| w == b"stsz").unwrap() + 12;
+    let count = u32::from_be_bytes(film[at..at + 4].try_into().unwrap());
+    assert!((f64::from(count) / 30.0 - long).abs() < 0.07, "{count}");
 }
 
 #[test]
