@@ -1123,15 +1123,8 @@ impl App {
             .tab
             .document
             .as_ref()
-            // What is tried is always the last good version. In Draw everything is there at once if somebody wants less motion.
-            .filter(|_| {
-                let still = match self.tab.mode {
-                    Mode::Try => true,
-                    Mode::Draw => self.tab.show.calm,
-                    _ => false,
-                };
-                self.tab.stage.shows.agent && !still
-            })
+            // What is tried is always the last good version.
+            .filter(|_| self.tab.stage.shows.agent && self.tab.mode != Mode::Try)
         else {
             return self.tab.show.stop();
         };
@@ -2079,7 +2072,7 @@ impl App {
         draw.refresh(document, &self.painter);
         draw.follow_answer(document, &self.tab.chat);
         let show = &mut self.tab.show;
-        let shows = self.tab.stage.shows.agent && !show.calm;
+        let shows = self.tab.stage.shows.agent;
         draw.follow_agent(document, &self.tab.chat, show, &self.painter, shows);
         draw.points_at(show.points());
         draw.paint(ui, sky, document, &self.painter, show);

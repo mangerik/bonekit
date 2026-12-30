@@ -846,6 +846,7 @@ The **layers** are at the left, each with a small picture. The top one lies in f
 **Ask your agent for one part.** Choose one part or several, press the button with the sparks beside them, or Ctrl+K, on a Mac Cmd+K, and write what should change, such as *make the tail fluffier*. The field for messages at the right does the same. A blue line runs around what the agent has, and you go on drawing everywhere else; only that part stays as it is until the agent is done. The answer comes to the same place, before and after beside each other:
 
 - **Keep** ends it. **Take back** takes only this answer out again, also later, and what you have drawn since stays. **Ask again** opens the field with your words once more, and the first answer goes when you send it. Hold *Before* down to see it on the canvas.
+- **You see it drawn.** Each time the agent has written something, its pointer goes along the line of a new or changed shape, and then the colour comes, in three seconds at most. One press on the canvas shows all of it at once, and nothing of it is in your drawing before the agent is done. *Agent at work* under the eye switches it off, see [Seeing it at work](#talking-with-your-agent).
 - **Your hand comes first.** What you change meanwhile stays, also if the agent writes the whole file anew. If it has changed something that you did not ask for, the answer says so. An answer that breaks the drawing is not taken.
 - **With nothing chosen** you ask for something new, such as *draw a hat*, or for all of the drawing.
 - **Undo** takes the whole answer back in one step.
@@ -1166,7 +1167,7 @@ With more than one, connect yours in the [settings](#settings), or press the nam
 
 ![An agent draws a character: pointers at the parts, the moves, the bones and the keys](media/editor-at-work.webp)
 
-**Seeing it at work.** While your agent works, small pointers show where. The blue one with its name is the agent itself. It rests beside the character and says what it does, such as *thinks* or *writes drawing.svg*. As soon as it has written something, more pointers appear, each with a soft colour and the name of what it is at: a part on the stage, a move or a bone in the lists, a row of the timeline. New and changed parts are drawn there, first the outline and then the colours, keys are set one after another, and a changed pose moves to its new place.
+**Seeing it at work.** While your agent works, small pointers show where. The blue one with its name is the agent itself. It rests beside the character and says what it does, such as *thinks* or *writes drawing.svg*. As soon as it has written something, more pointers appear, each with a soft colour and the name of what it is at: a part on the stage, a move or a bone in the lists, a row of the timeline. New and changed parts are drawn there, first the outline and then the colours, keys are set one after another, and a changed pose moves to its new place. In *Draw* it is the same on the canvas, and many shapes at once come in groups.
 
 - Only what the agent has really written or looked at is shown. The parts are drawn after the file is written, in three seconds at most, because the editor does not see them earlier.
 - The files count at once. Press anything on the stage, in the lists, in the timeline or among the numbers, and what is true stands there at once.
