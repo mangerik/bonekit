@@ -402,9 +402,10 @@ impl Scene {
                 Some(mesh)
             });
             let style = state.as_ref().map(|s| &s.style);
+            let one = SHAPES.contains(&kind) || words::is_words(el);
             let colour = |name, text: Option<&str>| match text {
                 Some(text) => Ink {
-                    gradient: match text.starts_with("url(") && SHAPES.contains(&kind) {
+                    gradient: match text.starts_with("url(") && one {
                         true => (Reader {
                             drawing: &drawing,
                             part: "",

@@ -2,10 +2,11 @@
 
 use std::collections::HashMap;
 
-use kurbo::{Affine, Point, Rect};
+use kurbo::{Affine, Point, Rect, Shape};
 use roxmltree::Node;
 
-use super::{Pen, fresh, only, rounded, write};
+use super::words::is_words;
+use super::{Pen, fresh, number, only, rounded, write};
 use crate::problem::Log;
 use crate::svg::{Paint, Reader, SHAPES, Stop, bounds, href};
 
@@ -90,7 +91,7 @@ fn is_stop(n: &Node) -> bool {
 }
 
 impl<'a> Pen<'a> {
-    fn quiet<T>(&self, read: impl FnOnce(&mut Reader<'_, 'a>) -> T) -> T {
+    pub(super) fn quiet<T>(&self, read: impl FnOnce(&mut Reader<'_, 'a>) -> T) -> T {
         read(&mut Reader {
             drawing: &self.drawing,
             part: "",
@@ -121,7 +122,7 @@ impl<'a> Pen<'a> {
             href(el).is_some_and(|h| h.strip_prefix('#') == Some(id))
                 || (SHAPES.contains(&name) || name == "use")
                     && ["fill", "stroke"].into_iter().any(|w| {
-                        !(w == what && which.contains(&el))
+                        !(w == what && el.ancestors().any(|a| which.contains(&a)))
                             && self.gradient(el, w) == Some(gradient)
                     })
         })
@@ -209,6 +210,45 @@ impl<'a> Pen<'a> {
         Ok(())
     }
 
+    /// Where a new gradient lies that runs over all of the words, in their own coordinates.
+    fn over_words(&self, el: Node<'a, 'a>, round: bool) -> String {
+        let r = self.quiet(|r| r.shape(el, Affine::IDENTITY)).bounding_box();
+        let [x0, x1, y, x] = [r.x0, r.x1, r.center().y, r.center().x].map(number);
+        let place = match round {
+            true => {
+                let radius = number(r.width().max(r.height()) / 2.0);
+                format!("cx=\"{x}\" cy=\"{y}\" r=\"{radius}\"")
+            }
+            false => format!("x1=\"{x0}\" y1=\"{y}\" x2=\"{x1}\" y2=\"{y}\""),
+        };
+        format!(" gradientUnits=\"userSpaceOnUse\" {place}")
+    }
+
+    /// Takes the gradients of words along that lie over all of them, when they cover another box.
+    pub(super) fn stretch(&mut self, el: Node<'a, 'a>, from: Rect, to: Rect) -> Result<(), String> {
+        if from == to || !(from.area() > 0.0 && to.area() > 0.0) {
+            return Ok(());
+        }
+        let by = Affine::translate(to.origin().to_vec2())
+            * Affine::scale_non_uniform(to.width() / from.width(), to.height() / from.height())
+            * Affine::translate(-from.origin().to_vec2());
+        let place = self.inside(el)?;
+        for what in ["fill", "stroke"] {
+            let Some(gradient) = self.gradient(el, what) else {
+                continue;
+            };
+            let per_shape = gradient.attribute("gradientUnits") != Some("userSpaceOnUse");
+            if per_shape || self.is_shared(gradient, &[el], what) {
+                continue;
+            }
+            if let Some(old) = self.quiet(|r| r.gradient(el, what)) {
+                let ends = old.ends.map(|e| place * by * place.inverse() * e);
+                self.write_ends(el, what, gradient, ends)?;
+            }
+        }
+        Ok(())
+    }
+
     fn write_ends(
         &mut self,
         el: Node<'a, 'a>,
@@ -218,6 +258,15 @@ impl<'a> Pen<'a> {
     ) -> Result<(), String> {
         let gone = "This gradient has no place that could be measured";
         let (chain, per_shape, space) = self.quiet(|r| r.ground(el, what)).ok_or(gone)?;
+        // Over all of the words, and not anew in each letter.
+        let (per_shape, space) = match per_shape && is_words(el) {
+            true => {
+                self.attribute(gradient, "gradientUnits", Some("userSpaceOnUse"));
+                self.attribute(gradient, "gradientTransform", None);
+                (false, self.inside(el)?)
+            }
+            false => (per_shape, space),
+        };
         if space.determinant().abs() < 1e-12 || (b - a).hypot() < 1e-9 {
             return Err(gone.into());
         }
@@ -291,6 +340,29 @@ impl<'a> Reader<'_, 'a> {
 /// Gives shapes a gradient as their `fill` or `stroke`, or changes the one they have. If something else has the same one,
 /// they get a copy, and the others stay as they are.
 pub fn shade(text: &str, which: &[usize], what: &str, new: &Shade) -> Result<String, String> {
+    let mut words = vec![];
+    if which.len() > 1 {
+        only(write(text, |pen| {
+            let is = |one: &usize| pen.node(*one).is_ok_and(is_words);
+            words = which.iter().copied().filter(is).collect();
+            Ok(())
+        }))?;
+    }
+    if !words.is_empty() {
+        // Those of words count in units of the drawing, so each has one of its own.
+        let others: Vec<usize> = which
+            .iter()
+            .copied()
+            .filter(|i| !words.contains(i))
+            .collect();
+        let first = match others.is_empty() {
+            true => text.to_string(),
+            false => shade(text, &others, what, new)?,
+        };
+        return words
+            .iter()
+            .try_fold(first, |text, one| shade(&text, &[*one], what, new));
+    }
     let kind = ["linearGradient", "radialGradient"][usize::from(new.round)];
     let mut made = false;
     let text = only(write(text, |pen| {
@@ -335,7 +407,11 @@ pub fn shade(text: &str, which: &[usize], what: &str, new: &Shade) -> Result<Str
                 id = was.into();
             }
             // Through the middle, where its handles are found.
-            let ends = ["", " y1=\"0.5\" y2=\"0.5\""][usize::from(!new.round)];
+            let ends = match (is_words(first), new.round) {
+                (true, round) => pen.over_words(first, round),
+                (_, true) => String::new(),
+                _ => " y1=\"0.5\" y2=\"0.5\"".into(),
+            };
             let source = format!("<{kind} id=\"{id}\"{ends}>{inside}</{kind}>");
             match alone {
                 // The other kind, in the same place and with the same name.

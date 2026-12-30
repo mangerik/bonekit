@@ -117,6 +117,8 @@ pub struct Written {
     pub letters: Vec<Letter>,
     /// Where the longest line begins and ends, from the place of the words.
     pub sides: [f64; 2],
+    /// Of each line, where the caret stands before each of its signs and behind the last one.
+    pub stops: Vec<Vec<f64>>,
 }
 
 /// What a person or an agent may have typed, as it can stand in a file: no signs that nobody sees, but for new lines.
@@ -147,6 +149,7 @@ pub fn form(words: &Words) -> Option<Written> {
         &apart
     };
     let (mut letters, mut sides): (Vec<Letter>, _) = (vec![], [0.0f64; 2]);
+    let mut stops = vec![];
     for (n, line) in words.text.split('\n').enumerate() {
         let mut buffer = Buffer::new();
         buffer.push_str(line);
@@ -162,6 +165,8 @@ pub fn form(words: &Words) -> Option<Written> {
         let (mut x, y) = (0.0, n as f64 * words.size * LINE);
         let from = letters.len();
         let (mut last, mut drawn) = (None, None);
+        // Where the signs that a font takes together begin and end.
+        let mut spans: Vec<(usize, [f64; 2])> = vec![];
         for (glyph, place) in buffer.glyph_infos().iter().zip(buffer.glyph_positions()) {
             let start = glyph.cluster as usize;
             if last.replace(start).is_some_and(|l| l != start) {
@@ -178,7 +183,12 @@ pub fn form(words: &Words) -> Option<Written> {
             let offset = Vec2::new(place.x_offset.into(), (-place.y_offset).into()) * scale;
             let to = Affine::translate(Vec2::new(x, y) + offset)
                 * Affine::scale_non_uniform(scale, -scale);
-            x += f64::from(place.x_advance) * scale;
+            let next = x + f64::from(place.x_advance) * scale;
+            match spans.last_mut().filter(|s| s.0 == start) {
+                Some(span) => span.1[1] = next,
+                None => spans.push((start, [x, next])),
+            }
+            x = next;
             if path.elements().is_empty() {
                 continue;
             }
@@ -197,6 +207,18 @@ pub fn form(words: &Words) -> Option<Written> {
             Align::Center => -x / 2.0,
             Align::Right => -x,
         };
+        // Arabic runs the other way.
+        let back = spans.len() > 1 && spans[0].0 > spans[spans.len() - 1].0;
+        spans.sort_by_key(|s| s.0);
+        let mut own = vec![];
+        for (k, (start, [a, b])) in spans.iter().enumerate() {
+            let end = spans.get(k + 1).map_or(line.len(), |s| s.0);
+            let count = line[*start..end].chars().count();
+            let [a, b] = if back { [b, a] } else { [a, b] };
+            own.extend((0..count).map(|n| left + a + (b - a) * n as f64 / count as f64));
+        }
+        own.push(left + if back { 0.0 } else { x });
+        stops.push(own);
         for letter in &mut letters[from..] {
             letter.path.apply_affine(Affine::translate((left, 0.0)));
         }
@@ -205,7 +227,11 @@ pub fn form(words: &Words) -> Option<Written> {
             _ => [sides[0].min(left), sides[1].max(left + x)],
         };
     }
-    Some(Written { letters, sides })
+    Some(Written {
+        letters,
+        sides,
+        stops,
+    })
 }
 
 fn missing(font: &str) -> String {
@@ -327,6 +353,13 @@ mod tests {
             let b = new.letters[1].path.bounding_box();
             assert!(b.y0 < -20.0 && b.y1 < 4.0, "{} {b:?}", face.name);
         }
+        // The caret has a place at every sign, also inside of what is one letter.
+        let new = form(&words("e\u{301}fi a\n\nb", "Nunito")).unwrap();
+        assert_eq!(
+            new.stops.iter().map(Vec::len).collect::<Vec<_>>(),
+            [7, 1, 2]
+        );
+        assert!(new.stops[0].is_sorted() && new.stops[0][0] == 0.0);
         // Two lines, the second one lower.
         let two = form(&words("A\nA", "Inter")).unwrap().letters;
         let [a, b] = [0, 1].map(|i| two[i].path.bounding_box());
