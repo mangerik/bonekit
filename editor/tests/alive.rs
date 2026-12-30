@@ -397,6 +397,9 @@ fn nothing_is_lost_and_nothing_half_made_stays_without_a_word() {
                 std::thread::sleep(Duration::from_millis(5));
                 test.window.run(1);
             }
+            // The stand-in does not hear Stop while it waits for an order, and the editor ends it a little later. These
+            // tests may be over before that, and it would stay.
+            test.order("end");
         }
         test.window.settle();
         test.window.run(10);
