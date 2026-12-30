@@ -552,6 +552,8 @@ pub struct Draw {
     /// For what is chosen, whether each corner has a number of its own in the panel, once somebody has said so.
     corners: (Vec<usize>, bool),
     letters: letters::Letters,
+    /// How long somebody waits for shapes that become one.
+    pub patience: std::time::Duration,
     layers: layers::Layers,
     order: layers::Order,
     grid: bool,
@@ -599,6 +601,7 @@ impl Default for Draw {
             stop_held: None,
             corners: (vec![], false),
             letters: letters::Letters::default(),
+            patience: unite::LONGEST_OF_ALL,
             layers: layers::Layers::default(),
             order: layers::Order::default(),
             grid: false,

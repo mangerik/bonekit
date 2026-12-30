@@ -28,10 +28,13 @@ const FINE: [f64; 3] = [1e-6, 1e-5, 1e-4];
 const FLAT: f64 = 2e-3;
 /// A piece of an edge that is shorter than this part of the shape is none.
 const SMALL: f64 = 1e-4;
-/// Nobody waits longer than this for the curves of two shapes, nor much longer than the other for those of all. The
-/// polygons do the rest, which takes them a moment.
+/// Nobody waits longer than this for the curves of two shapes. Polygons stand in for them then.
 const LONGEST: Duration = Duration::from_secs(1);
-const LONGEST_OF_ALL: Duration = Duration::from_millis(1500);
+/// And no step begins after this. Whoever has so many shapes joins some of them first.
+pub(super) const LONGEST_OF_ALL: Duration = Duration::from_millis(1500);
+/// How far the edge may go from the polygons in the end, with the digits that are left out.
+const EDGE: f64 = 0.01;
+const TOO_MANY: &str = "These are too many shapes to join at once. Take fewer of them";
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum How {
@@ -102,15 +105,20 @@ fn curved(
         return None;
     }
     let (a, b) = (a.clone(), b.clone());
+    within(left, move || {
+        let all = binary_op_with_eps(&a, &b, rule, op, fine).ok()?;
+        let pieces = all.contours().flat_map(|c| c.path.elements().to_vec());
+        Some(pieces.collect())
+    })
+}
+
+/// On a thread of its own a mistake in there ends neither the editor nor the patience of a person.
+fn within(
+    left: Duration,
+    work: impl FnOnce() -> Option<BezPath> + Send + 'static,
+) -> Option<BezPath> {
     let (tell, told) = mpsc::channel();
-    // On a thread of its own a mistake in there ends neither the editor nor the patience of a person.
-    std::thread::spawn(move || {
-        let done = binary_op_with_eps(&a, &b, rule, op, fine).ok().map(|all| {
-            let pieces = all.contours().flat_map(|c| c.path.elements().to_vec());
-            pieces.collect::<BezPath>()
-        });
-        let _ = tell.send(done);
-    });
+    std::thread::spawn(move || tell.send(work()));
     told.recv_timeout(left).ok()?
 }
 
@@ -139,62 +147,121 @@ fn sharp(areas: &[Rings]) -> BezPath {
         .collect()
 }
 
+fn over(op: BinaryOp) -> OverlayRule {
+    match op {
+        BinaryOp::Difference => OverlayRule::Difference,
+        BinaryOp::Intersection => OverlayRule::Intersect,
+        _ => OverlayRule::Union,
+    }
+}
+
 /// One step, checked. `odd` where the first one is filled by the even-odd rule, and there is no second one.
 fn step(a: &BezPath, b: &BezPath, odd: bool, op: BinaryOp, until: Instant) -> BezPath {
     let (rule, own) = match odd {
         true => (Rule::EvenOdd, FillRule::EvenOdd),
         false => (Rule::NonZero, FillRule::NonZero),
     };
-    let over = match op {
-        BinaryOp::Difference => OverlayRule::Difference,
-        BinaryOp::Intersection => OverlayRule::Intersect,
-        _ => OverlayRule::Union,
-    };
-    let want = rings(a).overlay(&rings(b), over, rule);
+    let want = rings(a).overlay(&rings(b), over(op), rule);
     let right = |got: &BezPath| {
         size_of(&rings(got).overlay(&want.concat(), OverlayRule::Xor, Rule::NonZero)) <= OFF
     };
     FINE.iter()
         .filter_map(|fine| curved(a, b, own, op, *fine, until))
         .find(right)
-        .or_else(|| Some(bent(&want)).filter(right))
+        .or_else(|| {
+            let want = want.clone();
+            within(LONGEST, move || Some(bent(&want))).filter(right)
+        })
         .unwrap_or_else(|| sharp(&want))
 }
 
 /// Two by two, and what comes out of that two by two again. One after the other the first would grow with each step, and
 /// hundreds of them would take longer than anybody waits.
-fn in_pairs(mut all: Vec<BezPath>, op: BinaryOp, until: Instant) -> Option<BezPath> {
+fn in_pairs<T: Clone>(mut all: Vec<T>, mut step: impl FnMut(&T, &T) -> Option<T>) -> Option<T> {
     while all.len() > 1 {
         let pairs = all.chunks(2).map(|two| match two {
-            [a, b] => step(a, b, false, op, until),
-            _ => two[0].clone(),
+            [a, b] => step(a, b),
+            _ => Some(two[0].clone()),
         });
-        all = pairs.collect();
+        all = pairs.collect::<Option<_>>()?;
     }
     all.pop()
 }
 
-/// Makes one out of all of them, in the order from back to front. `None` if nothing would be left. The second answer is
-/// whether it is another area than the one at the back.
-fn unite(all: &[(BezPath, bool)], how: How) -> Option<(BezPath, bool)> {
-    let none = BezPath::new();
-    let until = Instant::now() + LONGEST_OF_ALL;
-    let all = all.iter().map(|(path, odd)| match odd {
-        true => step(&closed(path), &none, true, BinaryOp::Union, until),
-        false => closed(path),
+/// All of them by `join`, or the others taken away from the first one.
+fn combine<T: Clone>(
+    mut all: Vec<T>,
+    how: How,
+    mut step: impl FnMut(&T, &T, BinaryOp) -> Option<T>,
+) -> Option<T> {
+    match how {
+        How::Join => in_pairs(all, |a, b| step(a, b, BinaryOp::Union)),
+        How::Intersect => in_pairs(all, |a, b| step(a, b, BinaryOp::Intersection)),
+        How::Subtract => {
+            let others = all.split_off(1);
+            let first = all.pop()?;
+            if others.is_empty() {
+                return Some(first);
+            }
+            let others = in_pairs(others, |a, b| step(a, b, BinaryOp::Union))?;
+            step(&first, &others, BinaryOp::Difference)
+        }
+    }
+}
+
+/// What comes out as polygons, which take a moment also where the curves take long.
+fn plainly(all: &[(BezPath, bool)], how: How) -> Rings {
+    let own = all.iter().map(|(path, odd)| {
+        let rule = if *odd { Rule::EvenOdd } else { Rule::NonZero };
+        let own = rings(&closed(path)).overlay(&Rings::new(), OverlayRule::Subject, rule);
+        own.concat()
     });
-    let mut all: Vec<BezPath> = all.collect();
-    let first = all.first()?.clone();
-    let out = match how {
-        How::Join => in_pairs(all, BinaryOp::Union, until)?,
-        How::Intersect => in_pairs(all, BinaryOp::Intersection, until)?,
-        How::Subtract => match in_pairs(all.split_off(1), BinaryOp::Union, until) {
-            Some(others) => step(&first, &others, false, BinaryOp::Difference, until),
-            None => first.clone(),
-        },
+    let step = |a: &Rings, b: &Rings, op| {
+        let done = a.overlay(b, over(op), Rule::NonZero);
+        Some(done.concat())
     };
+    combine(own.collect(), how, step).unwrap_or_default()
+}
+
+/// Whether what goes into the drawing is the area that the polygons say.
+fn holds(got: &BezPath, want: &Rings) -> bool {
+    let round = |r: &Vec<[f64; 2]>| {
+        let on = r.iter().cycle().skip(1);
+        let sides = r.iter().zip(on);
+        sides
+            .map(|(a, b)| (a[0] - b[0]).hypot(a[1] - b[1]))
+            .sum::<f64>()
+    };
+    let edge: f64 = want.iter().map(round).sum();
+    let off = rings(got).overlay(want, OverlayRule::Xor, Rule::NonZero);
+    size_of(&off) <= OFF + EDGE * edge
+}
+
+/// Makes one out of all of them, in the order from back to front. `None` in it if nothing would be left. The second
+/// answer is whether it is another area than the one at the back. Not even begun is a step after `until`: then it is
+/// `None` as a whole.
+#[allow(clippy::type_complexity)]
+fn unite(all: &[(BezPath, bool)], how: How, until: Instant) -> Option<Option<(BezPath, bool)>> {
+    let none = BezPath::new();
+    let in_time = || (Instant::now() < until).then_some(());
+    let all = all.iter().map(|(path, odd)| match odd {
+        true => {
+            in_time()?;
+            Some(step(&closed(path), &none, true, BinaryOp::Union, until))
+        }
+        false => Some(closed(path)),
+    });
+    let all: Vec<BezPath> = all.collect::<Option<_>>()?;
+    let Some(first) = all.first().cloned() else {
+        return Some(None);
+    };
+    let out = combine(all, how, |a, b, op| {
+        in_time()?;
+        Some(step(a, b, false, op, until))
+    })?;
     let other = rings(&first).overlay(&rings(&out), OverlayRule::Xor, Rule::NonZero);
-    (size_of(&[rings(&out)]) > 1e-3).then_some((out, size_of(&other) > 1e-3))
+    let some = size_of(&[rings(&out)]) > 1e-3;
+    Some(some.then_some((out, size_of(&other) > 1e-3)))
 }
 
 /// In the coordinates of the shape, which `own` takes to the drawing. Without the last digits, which are only what the
@@ -415,7 +482,10 @@ impl Draw {
         }
         let to = Affine::scale(SIDE / long) * Affine::translate(-whole.origin().to_vec2());
         let shapes: Vec<_> = paths.map(|p| to * p).zip(odd).collect();
-        let (path, _) = match unite(&shapes, how) {
+        let Some(done) = unite(&shapes, how, Instant::now() + self.patience) else {
+            return self.say(TOO_MANY, now);
+        };
+        let (path, _) = match done {
             Some(new) if how == How::Join || new.1 => new,
             Some(_) if how == How::Subtract => {
                 return self.say(
@@ -427,6 +497,9 @@ impl Draw {
             None => return self.say("Nothing would be left of them", now),
         };
         let curve = tidy(&(to.inverse() * path), own);
+        if !holds(&(to * own * curve.path()), &plainly(&shapes, how)) {
+            return self.say("This did not come out right, so nothing was changed", now);
+        }
         let gone: Vec<usize> = all.iter().copied().filter(|i| *i != stays).collect();
         let new = edit::reshape(text, stays, &curve);
         let new = new.and_then(|text| edit::remove(&text, &gone));
@@ -443,6 +516,10 @@ impl Draw {
 mod tests {
     use super::*;
     use kurbo::{Circle, Rect};
+
+    fn unite(all: &[(BezPath, bool)], how: How) -> Option<(BezPath, bool)> {
+        super::unite(all, how, Instant::now() + 60 * LONGEST).unwrap()
+    }
 
     fn circle(x: f64, y: f64, r: f64) -> (BezPath, bool) {
         (Circle::new((x, y), r).to_path(1e-3), false)
@@ -538,8 +615,28 @@ mod tests {
                 let got = step(&a, &b, false, op, Instant::now() + LONGEST);
                 let off = rings(&got).overlay(&want, OverlayRule::Xor, Rule::NonZero);
                 assert!(size_of(&off) <= 1.0, "pair {n}, {op:?}: {}", size_of(&off));
+                // Also with the last digits left out, or a person would hear that it did not come out right.
+                let short = tidy(&got, Affine::IDENTITY).path();
+                assert!(holds(&short, &want), "pair {n}, {op:?}");
             }
         }
+    }
+
+    /// The time is handed in, so it does not matter how fast this computer is.
+    #[test]
+    fn without_time_there_is_no_shape_and_never_a_wrong_one() {
+        let all = [circle(40.0, 50.0, 20.0), circle(60.0, 50.0, 20.0)];
+        let past = Instant::now();
+        for how in [How::Join, How::Subtract, How::Intersect] {
+            assert!(super::unite(&all, how, past).is_none(), "{how:?}");
+            // What goes into the drawing is compared with the shapes as they were.
+            let (one, _) = unite(&all, how).unwrap();
+            assert!(holds(&one, &plainly(&all, how)), "{how:?}");
+            assert!(!holds(&all[0].0, &plainly(&all, how)), "{how:?}");
+        }
+        // A hole that was filled is seen.
+        let ring = [circle(50.0, 50.0, 40.0), circle(50.0, 50.0, 6.0)];
+        assert!(!holds(&ring[0].0, &plainly(&ring, How::Subtract)));
     }
 
     /// An ellipse comes without a sign for closed, and so may a path that is filled all the same.

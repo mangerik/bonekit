@@ -109,10 +109,11 @@ fn short(x: f64) -> String {
 impl Ring {
     /// How many pieces it has between its points.
     pub fn pieces(&self) -> usize {
-        match self.closed {
-            true if self.nodes.len() > 1 => self.nodes.len(),
-            true => 0,
-            false => self.nodes.len().saturating_sub(1),
+        match (self.closed, &self.nodes[..]) {
+            // A drop that begins and ends in its only point.
+            (true, [one]) => usize::from(one.after.is_some() || one.before.is_some()),
+            (true, all) => all.len(),
+            (false, all) => all.len().saturating_sub(1),
         }
     }
 
@@ -549,7 +550,7 @@ impl Curve {
         let mut places = places.to_vec();
         places.sort_unstable();
         places.dedup();
-        for (r, i) in places.into_iter().rev() {
+        for (r, i) in places.iter().rev().copied() {
             let ring = &mut self.rings[r];
             ring.free(i, Side::Before);
             ring.free(i, Side::After);
@@ -564,7 +565,13 @@ impl Curve {
                 }
             }
         }
-        self.rings.retain(|r| r.nodes.len() > 1);
+        let mut r = 0;
+        self.rings.retain(|ring| {
+            // A drop has only one from the start.
+            let whole = !places.iter().any(|p| p.0 == r);
+            r += 1;
+            whole || ring.nodes.len() > 1
+        });
     }
 
     /// Everything somewhere else, as the shape's own transform would bring it.
@@ -596,6 +603,24 @@ mod tests {
 
     fn of(d: &str) -> Curve {
         Curve::of(&BezPath::from_svg(d).unwrap())
+    }
+
+    #[test]
+    fn a_drop_with_one_point_stays() {
+        let drop = "M10 10 C90 100 -70 100 10 10 Z";
+        let mut curve = Curve::of(&BezPath::from_svg(drop).unwrap());
+        assert_eq!(curve.rings[0].nodes.len(), 1);
+        assert_eq!(curve.text(), drop);
+        curve.put((0, 0), Point::new(20.0, 10.0));
+        assert_eq!(curve.text(), "M20 10 C100 100 -60 100 20 10 Z");
+        let mut two = Curve::of(&BezPath::from_svg(&format!("{drop} M0 0L5 0L5 5L0 5Z")).unwrap());
+        two.remove(&[(1, 3)]);
+        assert_eq!(two.text(), format!("{drop} M0 0 L5 0 L5 5 Z"));
+        two.remove(&[(0, 0)]);
+        assert_eq!(two.text(), "M0 0 L5 0 L5 5 Z");
+        // A point alone has nothing to draw.
+        let dot = Curve::of(&BezPath::from_svg("M1 2Z").unwrap());
+        assert_eq!(dot.text(), "M1 2 Z");
     }
 
     #[test]

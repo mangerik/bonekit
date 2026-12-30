@@ -913,6 +913,11 @@ impl App {
         self.tab.chat.told();
     }
 
+    /// How long the person waits for shapes that become one, so that no test depends on how fast its computer is.
+    pub fn wait_to_join(&mut self, patience: std::time::Duration) {
+        self.tab.draw.patience = patience;
+    }
+
     /// For a film of a run that was recorded, see [`Chat::seconds`].
     pub fn set_agent_seconds(&mut self, seconds: u64) {
         self.tab.chat.seconds = Some(seconds);

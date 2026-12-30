@@ -5,7 +5,7 @@ mod kit;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use eframe::egui::{
     Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton, Pos2, Rect, TouchPhase,
@@ -1141,9 +1141,10 @@ fn a_stretched_shape_keeps_its_form_when_it_is_joined() {
     gone(&folder);
 }
 
-/// The window stands still while shapes are joined, so that may only be for a moment.
+/// The window stands still while shapes are joined, so that may only be for a moment: either there is one shape by then,
+/// and a right one, or nothing has changed. How long that is comes from here, and not from the computer.
 #[test]
-fn hundreds_become_one_while_somebody_waits() {
+fn hundreds_become_one_or_stay_as_they_are() {
     let circle = |i: usize| {
         let (x, y) = (60 + i % 12 * 30, 60 + i / 12 * 30);
         format!("  <circle id=\"c{i}\" cx=\"{x}\" cy=\"{y}\" r=\"18\"/>\n")
@@ -1155,11 +1156,22 @@ fn hundreds_become_one_while_somebody_waits() {
     let folder = drawing("hundreds", &old);
     let mut window = Window::open(Some(folder.clone()));
     window.command(Modifiers::COMMAND, Key::A);
-    let began = Instant::now();
+    window.harness.state_mut().wait_to_join(Duration::ZERO);
     window.press("Join");
     window.settle();
-    let took = began.elapsed().as_secs_f32();
-    assert!(took < 6.0, "{took} s");
+    assert_eq!(text(&window), old);
+    assert_eq!(chosen(&window).len(), 700);
+    let too_many = "These are too many shapes to join at once. Take fewer of them";
+    let shapes = &window.harness.output().shapes;
+    let mut texts = shapes.iter().filter_map(|s| match &s.shape {
+        eframe::egui::Shape::Text(t) => Some(t.galley.text()),
+        _ => None,
+    });
+    assert!(texts.any(|t| t == too_many));
+    let hour = Duration::from_secs(3600);
+    window.harness.state_mut().wait_to_join(hour);
+    window.press("Join");
+    window.settle();
     let new = text(&window);
     assert_eq!(new.matches("id=\"c").count(), 1);
     // As large as all of them, less what two that touch have in common: 641 beside and 688 below each other.
