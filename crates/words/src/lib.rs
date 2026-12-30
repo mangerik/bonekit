@@ -1,13 +1,15 @@
 //! The form of words for a drawing: which font has which letter, where each stands, and its edge. bonekit-core writes
 //! them into the file. See tools/word-fonts.py for where the fonts come from.
 
-use std::sync::OnceLock;
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 pub use bonekit_core::edit::words::{Again, Align, Letter, Made, Words, plain, undrawn};
 use bonekit_core::edit::words::{add as add_letters, again as letters_again};
 use harfrust::{Buffer, Feature, ShapeOptions, ShaperFont, Tag};
 use kurbo::{Affine, BezPath, Point, Vec2};
 use skrifa::font::{Font, glyph::outline::SvgSink};
+use skrifa::raw::TableProvider;
 use skrifa::{DrawMemory, GlyphId, ScalerFont};
 
 /// The licences of the fonts, each under the name of its font.
@@ -17,15 +19,80 @@ pub const LINE: f64 = 1.2;
 /// More than a label ever needs, and still written at once.
 pub const MOST: usize = 2000;
 
-/// A font that comes along with Bonekit.
+/// A font: one that comes along with Bonekit, or one of the computer that `lend` told of.
 pub struct Face {
     pub name: &'static str,
     /// What it is good for, in a few words.
     pub about: &'static str,
     /// The lightest and the boldest that it has.
     pub weights: [f64; 2],
-    bytes: &'static [u8],
-    font: OnceLock<Font>,
+    cuts: Cuts,
+}
+
+enum Cuts {
+    /// One file with every weight, read when it is needed.
+    Ours(&'static [u8], OnceLock<Font>),
+    /// Of the computer: a weight and its file, the lightest first.
+    Lent(Vec<(f64, Font)>),
+    /// Of the computer, with every weight in one file.
+    LentWhole(Font),
+}
+
+/// One file of a font of the computer.
+pub struct Cut {
+    pub weight: f64,
+    pub bytes: Arc<dyn AsRef<[u8]> + Send + Sync>,
+    /// Which one, in a file with several.
+    pub index: u32,
+}
+
+/// Finds the files of a font by its name; none if it is not here.
+pub type Finder = fn(&str) -> Vec<Cut>;
+
+static FINDER: OnceLock<Finder> = OnceLock::new();
+/// What was asked for, also what is not here. A font stays once it is read: there are only as many as somebody uses.
+static LENT: Mutex<BTreeMap<String, Option<&'static Face>>> = Mutex::new(BTreeMap::new());
+
+/// Lets words have fonts of the computer too. The command does not: what it writes has to be the same everywhere.
+pub fn lend(finder: Finder) {
+    let _ = FINDER.set(finder);
+}
+
+/// Asks again for fonts that were not here. Somebody may have installed one.
+pub fn look_again() {
+    let mut lent = LENT.lock().unwrap_or_else(PoisonError::into_inner);
+    lent.retain(|_, face| face.is_some());
+}
+
+/// Whether the maker of a font lets it stand in other files, as the font itself says it, and whether it has letters
+/// that can be drawn at all.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Allowed {
+    Yes,
+    /// It may not be embedded.
+    No,
+    /// It has pictures instead of letters, or cannot be read.
+    NoLetters,
+}
+
+pub fn allowed(font: &Font) -> Allowed {
+    let tables = font.tables();
+    let kind = tables.os2().map_or(0, |t| t.fs_type());
+    // Two of its bits: restricted, unless it also allows something more, and only as pixels.
+    if kind & 0xf == 2 || kind & 0x200 != 0 {
+        return Allowed::No;
+    }
+    let drawn = tables.glyf().is_ok() || tables.cff().is_ok() || tables.cff2().is_ok();
+    if drawn {
+        Allowed::Yes
+    } else {
+        Allowed::NoLetters
+    }
+}
+
+/// Reads one file of a font.
+pub fn read(cut: &Cut) -> Option<Font> {
+    Font::new(cut.bytes.clone(), cut.index)
 }
 
 macro_rules! face {
@@ -34,8 +101,7 @@ macro_rules! face {
             name: $name,
             about: $about,
             weights: $weights,
-            bytes: include_bytes!(concat!("../fonts/", $file)),
-            font: OnceLock::new(),
+            cuts: Cuts::Ours(include_bytes!(concat!("../fonts/", $file)), OnceLock::new()),
         }
     };
 }
@@ -89,26 +155,111 @@ pub static FACES: [Face; 8] = [
 /// The face of this name, however it is written.
 pub fn face(name: &str) -> Option<&'static Face> {
     let plain = |s: &str| s.replace([' ', '-', '_'], "").to_lowercase();
-    FACES.iter().find(|f| plain(f.name) == plain(name))
+    let ours = FACES.iter().find(|f| plain(f.name) == plain(name));
+    ours.or_else(|| lent(name))
+}
+
+fn lent(name: &str) -> Option<&'static Face> {
+    let finder = FINDER.get().filter(|_| !name.is_empty())?;
+    let mut lent = LENT.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(face) = lent.get(name) {
+        return *face;
+    }
+    let face = Face::lent(name, &finder(name)).map(|f| &*Box::leak(Box::new(f)));
+    lent.insert(name.into(), face);
+    face
 }
 
 impl Face {
-    fn font(&self) -> &Font {
-        let read = || Font::new(self.bytes, 0).expect("the fonts inside are whole");
-        self.font.get_or_init(read)
+    fn lent(name: &str, cuts: &[Cut]) -> Option<Face> {
+        let read = |c: &Cut| Some((c.weight, read(c).filter(|f| allowed(f) == Allowed::Yes)?));
+        let mut cuts: Vec<(f64, Font)> = cuts.iter().filter_map(read).collect();
+        cuts.sort_by(|a, b| a.0.total_cmp(&b.0));
+        cuts.dedup_by_key(|c| c.0);
+        let axis = cuts.iter().find_map(|(_, font)| {
+            let axes = font.axes();
+            let axis = axes.iter().find(|a| a.tag() == Tag::new(b"wght"))?;
+            // One old font of macOS counts from 0.48 to 3.2. It is written as it is.
+            let axis = Some(axis).filter(|a| a.max_value() >= 100.0)?;
+            Some((
+                [axis.min_value(), axis.max_value()].map(f64::from),
+                font.clone(),
+            ))
+        });
+        let (weights, cuts) = match axis {
+            Some((ends, font)) => (ends, Cuts::LentWhole(font)),
+            None => ([cuts.first()?.0, cuts.last()?.0], Cuts::Lent(cuts)),
+        };
+        Some(Face {
+            name: Box::leak(name.into()),
+            about: "",
+            weights,
+            cuts,
+        })
+    }
+
+    /// Whether it comes along with Bonekit, and so is on every computer.
+    pub fn ours(&self) -> bool {
+        matches!(self.cuts, Cuts::Ours(..))
+    }
+
+    /// The nearest weight that it has.
+    pub fn weight(&self, wanted: f64) -> f64 {
+        self.cut(wanted).0
+    }
+
+    /// The weights to choose from, the lightest first.
+    pub fn steps(&self) -> Vec<f64> {
+        if let Cuts::Lent(cuts) = &self.cuts {
+            return cuts.iter().map(|c| c.0).collect();
+        }
+        let all = (1..=9).map(|n| f64::from(n) * 100.0);
+        all.filter(|w| self.weight(*w) == *w).collect()
+    }
+
+    fn cut(&self, wanted: f64) -> (f64, &Font) {
+        let within = wanted.clamp(self.weights[0], self.weights[1]);
+        match &self.cuts {
+            Cuts::Ours(bytes, font) => {
+                let read = || Font::new(*bytes, 0).expect("the fonts inside are whole");
+                (within, font.get_or_init(read))
+            }
+            Cuts::LentWhole(font) => (within, font),
+            Cuts::Lent(cuts) => {
+                let far = |c: &&(f64, Font)| (c.0 - wanted).abs();
+                let near = cuts.iter().min_by(|a, b| far(a).total_cmp(&far(b)));
+                let near = near.expect("a face has a cut");
+                (near.0, &near.1)
+            }
+        }
     }
 
     /// The letters of a text that it does not have, each once.
     pub fn lacks(&self, text: &str) -> Vec<char> {
         let mut out = vec![];
-        let map = self.font().charmap();
+        let font = self.cut(400.0).1;
+        let map = font.charmap();
+        let scaler = (!self.ours()).then(|| ScalerFont::unhinted(font.clone(), None));
+        // Some fonts of a computer have a colourful picture there, which is no shape.
+        let drawn = |glyph: GlyphId, c: char| {
+            let Some(scaler) = &scaler else { return true };
+            let mut sink = SvgSink::new();
+            let outline = scaler.outline(glyph);
+            let _ = outline.map(|o| o.draw(DrawMemory::Scratch, &mut sink));
+            !sink.as_ref().is_empty() || unseen(c)
+        };
         for c in text.chars().filter(|c| !c.is_whitespace()) {
-            if map.map_unicode(c).is_none() && !out.contains(&c) {
+            if !map.map_unicode(c).is_some_and(|g| drawn(g, c)) && !out.contains(&c) {
                 out.push(c);
             }
         }
         out
     }
+}
+
+/// Signs that say how others are joined, and have no form.
+fn unseen(c: char) -> bool {
+    matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{2060}' | '\u{fe00}'..='\u{fe0f}')
 }
 
 /// Words with their form.
@@ -131,13 +282,16 @@ pub fn clean(text: &str) -> String {
     text.chars().filter(seen).take(MOST).collect()
 }
 
-/// The form of words in one of our fonts, or None if it has another one. A letter that the font does not have is left
+/// The form of words in a font that is here, or None if it is not. A letter that the font does not have is left
 /// out; `Face::lacks` names it.
 pub fn form(words: &Words) -> Option<Written> {
     let face = face(&words.font)?;
-    let weight = words.weight.clamp(face.weights[0], face.weights[1]);
-    let build = face.font().instance_builder();
-    let font = build.variations([("wght", weight as f32)]).build();
+    let (weight, font) = face.cut(words.weight);
+    let varies = !matches!(face.cuts, Cuts::Lent(_));
+    let build = font.instance_builder();
+    let font = build
+        .variations(varies.then_some(("wght", weight as f32)))
+        .build();
     let scale = words.size / f64::from(font.units_per_em());
     let shaper = ShaperFont::new(&font);
     let scaler = ScalerFont::unhinted(font.clone(), None);
@@ -189,10 +343,11 @@ pub fn form(words: &Words) -> Option<Written> {
                 None => spans.push((start, [x, next])),
             }
             x = next;
-            if path.elements().is_empty() {
+            let end = starts[starts.partition_point(|s| *s <= start)];
+            // The space of some fonts has an edge around nothing.
+            if path.elements().is_empty() || line[start..end].trim().is_empty() {
                 continue;
             }
-            let end = starts[starts.partition_point(|s| *s <= start)];
             let accent = drawn.replace(start) == Some(start);
             match letters.last_mut() {
                 Some(letter) if accent => letter.path.extend(to * path),

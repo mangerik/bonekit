@@ -463,6 +463,7 @@ impl App {
         let state = cc.wgpu_render_state.as_ref();
         let state = state.ok_or("no graphics driver was found")?;
         look::set_style(&cc.egui_ctx);
+        crate::fonts::lend();
         let mut app = App {
             painter: Painter::new(state),
             start: Start::new(&cc.egui_ctx),

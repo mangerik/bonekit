@@ -10,7 +10,7 @@ about = "First the line, then the colour. A press on the canvas shows all of it 
 [[version]]
 name = "0.1.0-alpha.19"
 new = [
-  ["Write words in a drawing.", "Press T and click. Click the words twice to write them again."],
+  ["Write words in a drawing.", "Press T and click. Eight fonts, and those of your computer."],
   ["See where your agent draws.", "In Draw, its pointer goes to a shape and draws the line first."],
   ["Round a corner, fade a group, line up shapes.", "All of it is in the Design column of Draw."],
   ["Blend two colours, join shapes, dash a line.", "In the same column. Each corner can be round by itself too."],

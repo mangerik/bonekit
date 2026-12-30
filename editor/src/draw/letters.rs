@@ -1,6 +1,7 @@
 //! Words in the drawing. They are typed where they stand, in their own letters, or in the panel, which also says how they
 //! are written. What they say stands in the file, see crates/words, so they can be written again at any time.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use bonekit_core::{Scene, edit};
@@ -16,6 +17,7 @@ use super::unite::How;
 use super::{Draw, IN_NO_PART, Picture, RIM, Tool, Way, framed, free_name, moved, plain};
 use crate::clicks;
 use crate::document::Document;
+use crate::fonts::{self, Finds, Found};
 use crate::icons::icon;
 use crate::look::{
     self, ACCENT, ACCENT_LIGHT, BRIGHT, INK, MEDIUM, MUTED, Pressed, SIZE, SOFT, TEXT, Weight,
@@ -108,6 +110,8 @@ pub struct Question {
 #[derive(Clone, Copy, PartialEq)]
 enum List {
     Fonts,
+    /// Those of the computer, where the list of ours stood.
+    Computer,
     Weights,
 }
 
@@ -119,8 +123,27 @@ pub struct Letters {
     list: Option<(List, Rect)>,
     /// The names of the fonts, each in its own letters, and how fine they are.
     names: Option<(Canvas, u32)>,
+    /// The fonts of the computer, once somebody has asked for them.
+    computer: Option<Computer>,
     /// How new words are written: as the last ones.
     style: Option<Words>,
+}
+
+struct Computer {
+    finds: Finds,
+    /// What somebody looks for.
+    seek: String,
+    /// The field gets the keyboard in the next picture.
+    begins: bool,
+    /// The names in their own letters, as far as they were seen, for this zoom. None where a font cannot write its own.
+    names: HashMap<String, Option<Canvas>>,
+    zoom: u32,
+}
+
+/// What was chosen in a list.
+enum New {
+    Font(String),
+    Weight(f64),
 }
 
 impl Letters {
@@ -890,7 +913,8 @@ impl Draw {
     fn opens(&mut self, ui: &Ui, r: Rect, name: &str, says: &str, list: List) {
         let p = ui.painter();
         look::well(p, r);
-        let open = self.letters.list.is_some_and(|l| l.0 == list);
+        let shown = self.letters.list.map(|l| l.0);
+        let open = shown == Some(list) || (shown, list) == (Some(List::Computer), List::Fonts);
         let response = look::press(ui, r, &format!("{name}: {says}"), Some(open));
         let at = r.left_center() + vec2(8.0, 0.0);
         let inner = p.with_clip_rect(r.with_max_x(r.right() - 22.0).intersect(ui.clip_rect()));
@@ -924,43 +948,55 @@ impl Draw {
             return;
         };
         let first = &all[0].1;
+        let is = |name: &str| all.iter().all(|w| w.1.font == name);
         let pressed = match list {
             List::Fonts => {
-                let on = FACES
-                    .iter()
-                    .position(|f| all.iter().all(|w| w.1.font == f.name));
+                let on = FACES.iter().position(|f| is(f.name));
                 let picture = self.names(ui, painter);
-                fonts(ui, r, from, on, picture)
+                match fonts(ui, r, from, on, picture) {
+                    Some(Pressed::Row(n)) if n == FACES.len() => {
+                        self.letters.computer = Some(Computer {
+                            finds: fonts::look(),
+                            seek: String::new(),
+                            begins: true,
+                            names: HashMap::new(),
+                            zoom: 0,
+                        });
+                        self.letters.list = Some((List::Computer, from));
+                        return;
+                    }
+                    Some(Pressed::Row(n)) => Some(Some(New::Font(FACES[n].name.into()))),
+                    other => other.map(|_| None),
+                }
             }
+            List::Computer => match &mut self.letters.computer {
+                Some(computer) => computer.show(ui, r, from, painter, is),
+                None => Some(None),
+            },
             List::Weights => {
-                let ends = face(&first.font).map_or([400.0, 400.0], |f| f.weights);
-                let has = |w: &&(&str, f64)| ends[0] <= w.1 && w.1 <= ends[1];
-                let fits: Vec<_> = WEIGHTS.iter().filter(has).collect();
-                let rows: Vec<_> = fits
-                    .iter()
-                    .map(|w| {
-                        let on = all.iter().all(|a| a.1.weight == w.1);
-                        (w.0, "", if on { look::ON } else { "" })
-                    })
-                    .collect();
-                let pressed = look::list(ui, r, from, &rows, usize::MAX);
-                pressed.map(|p| match p {
-                    Pressed::Row(n) => Pressed::Row(fits[n].1 as usize),
-                    beside => beside,
+                let steps = face(&first.font).map_or(vec![], |f| f.steps());
+                let names: Vec<String> = steps.iter().map(|w| weight_name(*w)).collect();
+                let on = |w: &f64| all.iter().all(|a| a.1.weight == *w);
+                let rows = steps.iter().zip(&names);
+                let rows = rows.map(|(w, n)| (&n[..], "", if on(w) { look::ON } else { "" }));
+                let rows: Vec<_> = rows.collect();
+                look::list(ui, r, from, &rows, usize::MAX).map(|p| match p {
+                    Pressed::Row(n) => Some(New::Weight(steps[n])),
+                    Pressed::Beside => None,
                 })
             }
         };
         let Some(pressed) = pressed else { return };
         self.letters.list = None;
         ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape));
-        let Pressed::Row(n) = pressed else { return };
+        let Some(pressed) = pressed else { return };
         let new = all.into_iter().map(|(one, mut words, _)| {
-            match list {
-                List::Fonts => words.font = FACES[n].name.into(),
-                List::Weights => words.weight = n as f64,
+            match &pressed {
+                New::Font(name) => words.font = name.clone(),
+                New::Weight(weight) => words.weight = *weight,
             }
             if let Some(face) = face(&words.font) {
-                words.weight = words.weight.clamp(face.weights[0], face.weights[1]);
+                words.weight = face.weight(words.weight);
             }
             (one, words)
         });
@@ -975,33 +1011,11 @@ impl Draw {
         let zoom = ui.pixels_per_point();
         let made = self.letters.names.as_ref();
         if made.is_none_or(|n| n.1 != zoom.to_bits()) {
-            let size = vec2(NAMES_WIDE, ROW * FACES.len() as f32);
-            let mut text = format!(
-                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {} {}\"></svg>",
-                size.x, size.y
-            );
-            let [red, green, blue, _] = SOFT.to_array();
-            let color = crate::colours::hex([red, green, blue]);
-            for (n, face) in FACES.iter().enumerate() {
-                let words = Words {
-                    text: face.name.into(),
-                    font: face.name.into(),
-                    size: if face.name == "Caveat" { 19.0 } else { 15.0 },
-                    weight: if face.name == USUAL { 500.0 } else { 400.0 },
-                    spacing: 0.0,
-                    align: Align::Left,
-                };
-                let at = Point::new(2.0, f64::from(ROW) * (n as f64 + 0.5) + 5.0);
-                text = bonekit_words::add(&text, 0, "name", &color, at, &words)
-                    .ok()?
-                    .0;
-            }
-            let scene = Scene::read(&text, None).ok()?;
-            let picture = Picture::new(painter, &scene, plain(&scene));
-            // Twice as fine as the screen: the soft edges would make letters this small look bold.
-            let fine = [size.x, size.y].map(|n| (2.0 * n * zoom).round() as u32);
-            let around = Rect::from_min_size(Pos2::ZERO, size);
-            let canvas = framed(painter, &picture, |_| true, fine, around)?;
+            let names = FACES.each_ref().map(|f| {
+                let size = if f.name == "Caveat" { 19.0 } else { 15.0 };
+                (f.name, size, if f.name == USUAL { 500.0 } else { 400.0 })
+            });
+            let canvas = picture_of(painter, &names, zoom)?;
             self.letters.names = Some((canvas, zoom.to_bits()));
         }
         self.letters.names.as_ref().map(|n| n.0.id)
@@ -1174,6 +1188,213 @@ impl Draw {
     }
 }
 
+impl Computer {
+    /// The list of them. What was chosen, or None in it if the list closes without.
+    fn show(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        from: Rect,
+        painter: &Painter,
+        is: impl Fn(&str) -> bool,
+    ) -> Option<Option<New>> {
+        const FIELD: f32 = 32.0;
+        let p = ui.painter().clone();
+        let job = LayoutJob::simple(
+            "Its licence is between you and its maker. The words can be written again only where the font is."
+                .into(),
+            look::font(TEXT, 12.0),
+            MUTED,
+            from.width() - 24.0,
+        );
+        let says = p.layout_job(job);
+        let low = says.size().y + 18.0;
+        // Below its field if five of them fit there.
+        let below = r.bottom() - from.bottom() - 22.0;
+        let least = FIELD + ROW * 5.0 + low;
+        let high = (FIELD + ROW * 9.0 + low).min(below.max(least));
+        let (mut inside, whole, behind) = over(ui, r, from, high);
+        let ui = &mut inside;
+        let top = whole
+            .shrink(4.0)
+            .with_max_y(whole.top() + 4.0 + FIELD - 4.0);
+        let mut pressed = None;
+        let back = top.with_max_x(top.left() + ROW);
+        let response = look::press(ui, back, "The fonts of Bonekit", None);
+        if response.hovered() {
+            p.rect_filled(back, 6.0, look::CHOSEN);
+        }
+        icon(&p, back.center(), "arrow-left", 13.0, SOFT);
+        look::focus(&p, &response, back, 6.0);
+        let goes_back = response.on_hover_text("The fonts of Bonekit").clicked();
+        let field = top.with_min_x(back.right() + 4.0);
+        p.rect_filled(field, 6.0, look::DOCK);
+        let edit = TextEdit::singleline(&mut self.seek)
+            .id(ui.scope_id().with("seek"))
+            .font(FontSelection::FontId(look::font(TEXT, SIZE)))
+            .text_color(BRIGHT)
+            .hint_text(egui::RichText::new("Find a font").color(MUTED))
+            .frame(egui::Frame::NONE)
+            .align(Align2::LEFT_CENTER);
+        let edit = ui.put(field.shrink2(vec2(8.0, 2.0)), edit);
+        edit.widget_info(|| WidgetInfo::labeled(Role::TextInput, true, "Find a font"));
+        if std::mem::take(&mut self.begins) {
+            edit.request_focus();
+        }
+        let line = whole.bottom() - low;
+        let sides = (whole.left() + 1.0)..=(whole.right() - 1.0);
+        look::hair_across(&p, sides, line, look::LINE);
+        p.galley(pos2(whole.left() + 12.0, line + 8.0), says, MUTED);
+        let page = Rect::from_min_max(
+            pos2(top.left(), top.bottom() + 4.0),
+            pos2(top.right(), line),
+        );
+        let finds = self.finds.clone();
+        let seek = self.seek.trim().to_lowercase();
+        let fits = |f: &&Found| f.name.to_lowercase().contains(&seek);
+        let found: Vec<&Found> = finds.get().into_iter().flatten().filter(fits).collect();
+        let empty = match finds.get() {
+            None => Some("Looking for them\u{2026}"),
+            Some(_) if found.is_empty() => Some("None is called so"),
+            Some(_) => None,
+        };
+        if let Some(says) = empty {
+            let at = page.left_top() + vec2(8.0, ROW / 2.0);
+            look::text(&p, at, Align2::LEFT_CENTER, says, TEXT, SIZE, MUTED);
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(50));
+        }
+        if edit.lost_focus()
+            && ui.input(|i| i.key_pressed(Key::Enter))
+            && let Some(first) = found.iter().find(|f| f.allowed)
+        {
+            pressed = Some(Some(New::Font(first.name.clone())));
+        }
+        let zoom = ui.pixels_per_point();
+        if self.zoom != zoom.to_bits() {
+            self.names.clear();
+            self.zoom = zoom.to_bits();
+        }
+        // One name in a picture, so that a long list never stops the hand.
+        let mut free = true;
+        let mut rows = ui.new_child(UiBuilder::new().max_rect(page).id_salt("rows"));
+        rows.shrink_clip_rect(page);
+        ScrollArea::vertical()
+            .auto_shrink(false)
+            .show(&mut rows, |ui| {
+                let size = vec2(page.width(), ROW * found.len() as f32);
+                let (all, _) = ui.allocate_exact_size(size, Sense::hover());
+                let p = ui.painter().clone();
+                for (n, font) in found.iter().enumerate() {
+                    let top = all.top() + ROW * n as f32;
+                    let row = Rect::from_min_size(pos2(all.left(), top), vec2(all.width(), ROW));
+                    let name = &font.name;
+                    let at = row.left_center() + vec2(8.0, 0.0);
+                    if !font.allowed {
+                        if ui.is_rect_visible(row) {
+                            look::text(&p, at, Align2::LEFT_CENTER, name, TEXT, SIZE, MUTED);
+                            let why = "Its maker does not let it stand in other files.";
+                            look::idle(ui, row, name, why);
+                        }
+                        continue;
+                    }
+                    let on = is(name);
+                    let response = look::press(ui, row, name, Some(on));
+                    if response.gained_focus() {
+                        look::into_view(ui, row);
+                    }
+                    if response.clicked() {
+                        pressed = Some(Some(New::Font(name.clone())));
+                    }
+                    if !ui.is_rect_visible(row) {
+                        continue;
+                    }
+                    if response.hovered() || on {
+                        p.rect_filled(row, 6.0, look::CHOSEN);
+                    }
+                    if free && !self.names.contains_key(name) {
+                        self.names
+                            .insert(name.clone(), own_name(painter, name, zoom));
+                        free = false;
+                        ui.ctx().request_repaint();
+                    }
+                    let wide = (row.width() - 36.0).min(NAMES_WIDE);
+                    match self.names.get(name) {
+                        Some(Some(canvas)) => {
+                            let place =
+                                Rect::from_min_size(row.min + vec2(8.0, 0.0), vec2(wide, ROW));
+                            let uv = Rect::from_min_max(Pos2::ZERO, pos2(wide / NAMES_WIDE, 1.0));
+                            p.image(canvas.id, place, uv, Color32::WHITE);
+                        }
+                        _ => {
+                            let p = p.with_clip_rect(row.intersect(ui.clip_rect()));
+                            look::text(&p, at, Align2::LEFT_CENTER, name, TEXT, SIZE, SOFT);
+                        }
+                    }
+                    if on {
+                        let at = row.right_center() - vec2(14.0, 0.0);
+                        icon(&p, at, "check", 13.0, ACCENT_LIGHT);
+                    }
+                    look::focus(&p, &response, row, 6.0);
+                }
+            });
+        let closed = goes_back || behind.clicked() || ui.input(|i| i.key_pressed(Key::Escape));
+        pressed.or(closed.then_some(None))
+    }
+}
+
+/// The name of a font in its own letters, if it has them.
+fn own_name(painter: &Painter, name: &str, zoom: f32) -> Option<Canvas> {
+    let one = face(name).filter(|f| f.lacks(name).is_empty())?;
+    picture_of(painter, &[(one.name, 15.0, 400.0)], zoom)
+}
+
+/// Names of fonts below each other in one picture, each with its size and weight.
+fn picture_of(painter: &Painter, names: &[(&str, f64, f64)], zoom: f32) -> Option<Canvas> {
+    let size = vec2(NAMES_WIDE, ROW * names.len() as f32);
+    let mut text = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {} {}\"></svg>",
+        size.x, size.y
+    );
+    let [red, green, blue, _] = SOFT.to_array();
+    let color = crate::colours::hex([red, green, blue]);
+    for (n, (name, size, weight)) in names.iter().enumerate() {
+        let words = Words {
+            text: name.to_string(),
+            font: name.to_string(),
+            size: *size,
+            weight: *weight,
+            spacing: 0.0,
+            align: Align::Left,
+        };
+        let at = Point::new(2.0, f64::from(ROW) * (n as f64 + 0.5) + 5.0);
+        text = bonekit_words::add(&text, 0, "name", &color, at, &words)
+            .ok()?
+            .0;
+    }
+    let scene = Scene::read(&text, None).ok()?;
+    let picture = Picture::new(painter, &scene, plain(&scene));
+    // Twice as fine as the screen: the soft edges would make letters this small look bold.
+    let fine = [size.x, size.y].map(|n| (2.0 * n * zoom).round() as u32);
+    let around = Rect::from_min_size(Pos2::ZERO, size);
+    framed(painter, &picture, |_| true, fine, around)
+}
+
+/// The place of a list over the rows of the panel, as wide as its field, and what lies behind it.
+fn over(ui: &mut Ui, r: Rect, from: Rect, high: f32) -> (Ui, Rect, Response) {
+    let y = match from.bottom() + 4.0 + high + 10.0 <= r.bottom() {
+        true => from.bottom() + 4.0,
+        false => (r.bottom() - high - 10.0).max(r.top()),
+    };
+    let whole = Rect::from_min_size(pos2(from.left(), y), vec2(from.width(), high + 8.0));
+    let inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("fonts"));
+    let behind = inside.interact(r, inside.scope_id().with("behind"), Sense::click_and_drag());
+    let id = inside.scope_id().with("whole");
+    inside.interact(whole, id, Sense::click_and_drag());
+    look::float(inside.painter(), whole);
+    (inside, whole, behind)
+}
+
 /// What somebody should know about these words, in the panel.
 fn notes(words: &Words, made: Made) -> Option<String> {
     if face(&words.font).is_none() {
@@ -1187,7 +1408,13 @@ fn notes(words: &Words, made: Made) -> Option<String> {
         ));
     }
     if let Some(why) = bonekit_words::cannot(words) {
-        return Some(format!("{why}, so they are left out."));
+        let none = FACES.iter().all(|f| !f.lacks(&words.text).is_empty());
+        let end = if none {
+            " A font of this computer may have them."
+        } else {
+            ""
+        };
+        return Some(format!("{why}, so they are left out.{end}"));
     }
     match made {
         Made::ByHand => {
@@ -1208,18 +1435,10 @@ fn fonts(
     on: Option<usize>,
     picture: Option<egui::TextureId>,
 ) -> Option<Pressed> {
-    let high = ROW * FACES.len() as f32;
-    let y = match from.bottom() + 4.0 + high + 10.0 <= r.bottom() {
-        true => from.bottom() + 4.0,
-        false => (r.bottom() - high - 10.0).max(r.top()),
-    };
-    let whole = Rect::from_min_size(pos2(from.left(), y), vec2(from.width(), high + 8.0));
-    let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("fonts"));
+    let rows = ROW * FACES.len() as f32;
+    let (mut inside, whole, behind) = over(ui, r, from, rows + 9.0 + ROW);
     let ui = &mut inside;
-    let behind = ui.interact(r, ui.scope_id().with("behind"), Sense::click_and_drag());
-    ui.interact(whole, ui.scope_id().with("whole"), Sense::click_and_drag());
     let p = ui.painter().clone();
-    look::float(&p, whole);
     let mut pressed = None;
     for (n, face) in FACES.iter().enumerate() {
         let top = whole.top() + 4.0 + ROW * n as f32;
@@ -1246,6 +1465,38 @@ fn fonts(
         if response.on_hover_text(face.about).clicked() {
             pressed = Some(Pressed::Row(n));
         }
+    }
+    let line = whole.top() + 4.0 + rows + 4.0;
+    let sides = (whole.left() + 1.0)..=(whole.right() - 1.0);
+    look::hair_across(&p, sides, line, look::LINE);
+    let row = Rect::from_min_size(
+        pos2(whole.left() + 4.0, line + 5.0),
+        vec2(whole.width() - 8.0, ROW),
+    );
+    let response = look::press(ui, row, "On this computer", None);
+    if response.hovered() {
+        p.rect_filled(row, 6.0, look::CHOSEN);
+    }
+    let at = row.left_center() + vec2(10.0, 0.0);
+    look::text(
+        &p,
+        at,
+        Align2::LEFT_CENTER,
+        "On this computer",
+        TEXT,
+        SIZE,
+        MUTED,
+    );
+    icon(
+        &p,
+        row.right_center() - vec2(14.0, 0.0),
+        "chevron-right",
+        12.0,
+        MUTED,
+    );
+    look::focus(&p, &response, row, 6.0);
+    if response.clicked() {
+        pressed = Some(Pressed::Row(FACES.len()));
     }
     let closed = behind.clicked() || ui.input(|i| i.key_pressed(Key::Escape));
     pressed.or(closed.then_some(Pressed::Beside))
