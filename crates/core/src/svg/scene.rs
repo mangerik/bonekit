@@ -4,11 +4,13 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
 
-use kurbo::{Affine, BezPath, Rect, Shape as _};
+use kurbo::{Affine, BezPath, Rect, Shape as _, Vec2};
 use roxmltree::{Document, Node};
 use simplecss::DeclarationTokenizer;
 
-use super::{Drawing, IGNORED, Layer, Paint, Reader, SHAPES, SVG, State, color, names, parse};
+use super::{
+    Drawing, IGNORED, Layer, Paint, Reader, SHAPES, SVG, State, color, names, parse, see_through,
+};
 use crate::mesh::{Atlas, Mesh};
 use crate::problem::{Log, Source};
 
@@ -55,6 +57,16 @@ pub struct Element {
     pub stroke: Ink,
     /// Of its line, before any transform.
     pub width: f64,
+    /// How the ends and the corners of its line are, as the file says it.
+    pub cap: String,
+    pub join: String,
+    /// How much of it is seen, without what is around it.
+    pub opacity: f64,
+    /// How round the four corners of a rectangle are, sideways and down, in its own coordinates. From the one at the top
+    /// left, clockwise.
+    pub round: Option<[Vec2; 4]>,
+    /// The part of a character that it belongs to, by its number here, or 0. Each part is drawn by itself.
+    pub part: usize,
     pub hidden: bool,
     pub locked: bool,
     /// What Bonekit does not understand about it, in a few words.
@@ -90,6 +102,8 @@ pub struct Lines {
     pub ink: String,
     /// The width for a part that has none in the drawing.
     pub widths: Vec<(String, f64)>,
+    /// What is a part, by its name in the drawing.
+    pub parts: Vec<String>,
 }
 
 impl Lines {
@@ -106,7 +120,12 @@ impl Lines {
                 .or_else(|| line.as_integer().map(|n| n as f64))?;
             Some((art.unwrap_or(name).to_string(), line))
         };
+        let art = |(name, part): (&String, &toml::Value)| {
+            let art = part.get("art").and_then(|a| a.as_str());
+            art.unwrap_or(name).to_string()
+        };
         Lines {
+            parts: parts.into_iter().flatten().map(art).collect(),
             ink: ink.map_or_else(crate::rig::ink, String::from),
             widths: parts.into_iter().flatten().filter_map(width).collect(),
         }
@@ -255,6 +274,7 @@ impl Scene {
         let mut elements: Vec<Element> = Vec::with_capacity(nodes.len());
         // What each passes on, or None if nothing inside can be drawn.
         let mut states: Vec<Option<State>> = Vec::with_capacity(nodes.len());
+        let mut painted: Vec<Vec<Layer>> = Vec::with_capacity(nodes.len());
         let ink = lines.and_then(|l| Some((color(&l.ink)?, l)));
         for (i, (el, up)) in nodes.iter().enumerate() {
             let (el, kind) = (*el, el.tag_name().name());
@@ -329,11 +349,25 @@ impl Scene {
                     path.close_path();
                 }
             }
-            let mut mesh = Mesh::default();
-            for layer in &reader.out {
-                mesh.add(layer, [1.0; 4], 0.0, 1.0, &mut atlas);
-            }
-            let looks = looks(&reader.out);
+            painted.push(std::mem::take(&mut reader.out));
+            let looks = looks(&painted[i]);
+            let mut quiet = Log::default();
+            let mut second = Reader {
+                drawing: &drawing,
+                part: "",
+                log: &mut quiet,
+                out: vec![],
+            };
+            let opacity = second.share(el, "opacity", 1.0);
+            let round = (kind == "rect").then(|| {
+                let [w, h] = ["width", "height"].map(|n| second.number(el, n, 0.0));
+                [second.round_corners(el, w, h); 4]
+            });
+            let is_part = |l: &Lines| names(el).any(|n| l.parts.iter().any(|p| p == n));
+            let part = match lines.is_some_and(is_part) {
+                true => i,
+                false => elements.get(*up).map_or(0, |e| e.part),
+            };
             let name = shown(el);
             let line = ink.as_ref().and_then(|(ink, lines)| {
                 let given = lines.widths.iter().find(|w| names(el).any(|n| n == w.0));
@@ -386,11 +420,16 @@ impl Scene {
                 own,
                 bounds,
                 path,
-                mesh,
+                mesh: Mesh::default(),
                 line,
                 fill: colour("fill", style.map(|s| s.fill)),
                 stroke: colour("stroke", style.map(|s| s.stroke)),
                 width: style.map_or(1.0, |s| s.width),
+                cap: style.map_or("butt", |s| s.cap).into(),
+                join: style.map_or("miter", |s| s.join).into(),
+                opacity,
+                round,
+                part,
                 hidden: unseen("display", &["none"])
                     || unseen("visibility", &["hidden", "collapse"]),
                 locked: el.attribute("data-locked") == Some("true") || foreign("insensitive"),
@@ -405,6 +444,48 @@ impl Scene {
                 s.style.visible = true;
                 s
             }));
+        }
+        // From the inside out. A copy of another shape has done it already.
+        for i in (0..elements.len()).rev() {
+            let e = &elements[i];
+            let Some(state) = states[i].as_ref().filter(|_| e.kind != "use") else {
+                continue;
+            };
+            if e.opacity >= 1.0 {
+                continue;
+            }
+            let end = e.range.end;
+            let mut group = vec![];
+            // What is hidden covers nothing.
+            let mut past = 0;
+            for k in i..elements.len() {
+                let inner = &elements[k];
+                if inner.range.start >= end {
+                    break;
+                }
+                if inner.range.start < past || (k != i && inner.hidden) {
+                    past = past.max(inner.range.end);
+                    continue;
+                }
+                let own = std::mem::take(&mut painted[k]);
+                group.extend(own.into_iter().map(|l| (k, l)));
+            }
+            // Parts of a character are drawn one by one, so they cover nothing of each other.
+            while let Some((first, _)) = group.first() {
+                let part = elements[*first].part;
+                let (here, others) = group
+                    .into_iter()
+                    .partition(|(k, _)| elements[*k].part == part);
+                group = others;
+                for (k, layer) in see_through(here, e.opacity, state.style.opacity) {
+                    painted[k].push(layer);
+                }
+            }
+        }
+        for (e, layers) in elements.iter_mut().zip(&painted) {
+            for layer in layers {
+                e.mesh.add(layer, [1.0; 4], 0.0, 1.0, &mut atlas);
+            }
         }
         let frame = doc
             .root_element()

@@ -919,6 +919,39 @@ pub fn two(ui: &Ui, row: Rect, label: &str, names: [&str; 2], on: [bool; 2]) -> 
     pressed
 }
 
+/// A few choices beside each other in this place, each as a word or as what `paint` draws. None is on while several things
+/// say different ones. Gives the one that was pressed.
+pub fn pick(
+    ui: &Ui,
+    r: Rect,
+    names: &[&str],
+    on: Option<usize>,
+    paint: impl Fn(&Painter, usize, Rect, Color32),
+) -> Option<usize> {
+    let p = ui.painter();
+    p.rect_filled(r, 7.0, FIELD);
+    let inner = r.shrink(2.0);
+    let wide = inner.width() / names.len() as f32;
+    let mut pressed = None;
+    for (n, name) in names.iter().enumerate() {
+        let left = inner.left() + wide * n as f32;
+        let cell = inner.with_min_x(left).with_max_x(left + wide);
+        let chosen = on == Some(n);
+        let response = press(ui, cell, name, Some(chosen));
+        if chosen {
+            p.rect_filled(cell, 6.0, LIT);
+            p.rect_filled(cell.with_min_y(cell.top() + 1.0), 6.0, CHOSEN);
+        }
+        let light = chosen || response.hovered();
+        paint(p, n, cell, if light { BRIGHT } else { MUTED });
+        focus(p, &response, cell, 6.0);
+        if response.on_hover_text(*name).clicked() {
+            pressed = Some(n);
+        }
+    }
+    pressed
+}
+
 /// A few small words under the rows of a section.
 pub fn note(p: &Painter, r: Rect, y: &mut f32, says: &str) {
     let mut job = LayoutJob::single_section(
@@ -954,19 +987,7 @@ pub fn number(
     value: &mut f64,
     decimals: usize,
 ) -> Response {
-    let left = row.left_center();
-    text(
-        ui.painter(),
-        left,
-        Align2::LEFT_CENTER,
-        label,
-        TEXT,
-        SIZE,
-        SOFT,
-    );
-    let r = row
-        .with_min_x(row.left() + LABEL)
-        .shrink2(vec2(0.0, (ROW - LANE) / 2.0));
+    let r = beside(ui.painter(), row, label);
     field(ui, r, "", name, unit, value, decimals)
 }
 
@@ -987,6 +1008,49 @@ pub fn field(
     unit: &str,
     value: &mut f64,
     decimals: usize,
+) -> Response {
+    field_of(ui, r, letter, name, unit, value, decimals, false)
+}
+
+/// What stands in a field while several things say different ones.
+pub const MIXED: &str = "Mixed";
+
+/// The number that several things have in common, or that they differ. Gives a new one for all of them. While they differ,
+/// a pull begins at `first`.
+pub fn common(
+    ui: &mut Ui,
+    r: Rect,
+    name: &str,
+    unit: &str,
+    values: &[f64],
+    decimals: usize,
+) -> Option<f64> {
+    let first = *values.first()?;
+    let mixed = values.iter().any(|v| (v - first).abs() > 1e-6);
+    // Next to the first one, so that typing the very same number is a change too.
+    let mut value = if mixed { first + 1e-7 } else { first };
+    let changed = field_of(ui, r, "", name, unit, &mut value, decimals, mixed).changed();
+    changed.then_some(value)
+}
+
+/// The words before a field in a row, and the place of the field.
+pub fn beside(p: &Painter, row: Rect, says: &str) -> Rect {
+    let left = row.left_center();
+    text(p, left, Align2::LEFT_CENTER, says, TEXT, SIZE, SOFT);
+    row.with_min_x(row.left() + LABEL)
+        .shrink2(vec2(0.0, (ROW - LANE) / 2.0))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn field_of(
+    ui: &mut Ui,
+    r: Rect,
+    letter: &str,
+    name: &str,
+    unit: &str,
+    value: &mut f64,
+    decimals: usize,
+    mixed: bool,
 ) -> Response {
     let p = ui.painter().clone();
     well(&p, r);
@@ -1015,9 +1079,13 @@ pub fn field(
     // for a change by somebody else and drop what was typed, so it gets back what it said last.
     let typed = ui.scope_id().with(("typed", name));
     let mut held = ui.data(|d| d.get_temp(typed)).unwrap_or(*value);
-    let field = DragValue::new(&mut held)
+    let first = *value;
+    let mut field = DragValue::new(&mut held)
         .speed(speed)
         .max_decimals(decimals);
+    if mixed {
+        field = field.custom_formatter(|_, _| String::new());
+    }
     let response = inside.add_sized(r.size(), field);
     if response.changed() {
         *value = held;
@@ -1030,6 +1098,10 @@ pub fn field(
     response.widget_info(|| {
         let mut info = WidgetInfo::drag_value(true, *value);
         info.label = Some(name.into());
+        if mixed && *value == first {
+            info.value = None;
+            info.current_text_value = Some(MIXED.into());
+        }
         info
     });
     if !response.has_focus() {
@@ -1043,10 +1115,12 @@ pub fn field(
         }
         // Angles and seconds keep their digits, so that they do not jump while they change.
         let shown = match unit {
+            _ if mixed && *value == first => MIXED.into(),
             "" => figure(*value, decimals),
             _ => fixed(*value, decimals),
         };
-        text(&p, at, Align2::LEFT_CENTER, &shown, TEXT, SIZE, BRIGHT);
+        let color = if shown == MIXED { MUTED } else { BRIGHT };
+        text(&p, at, Align2::LEFT_CENTER, &shown, TEXT, SIZE, color);
     }
     let at = r.right_center() - vec2(8.0, 0.0);
     text(&p, at, Align2::RIGHT_CENTER, unit, TEXT, SIZE, MUTED);

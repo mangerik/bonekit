@@ -20,8 +20,10 @@ use crate::look::{self, ACCENT, ACCENT_LIGHT, BRIGHT, EDGE, MEDIUM, MUTED, SIZE,
 use crate::paint::{Atlas, Canvas, Painter, View};
 use crate::stage;
 
+mod arrange;
 pub mod art;
 mod ask;
+mod corners;
 mod design;
 mod layers;
 mod pencil;
@@ -185,6 +187,8 @@ enum Drag {
         which: usize,
         ends: [Point; 2],
     },
+    /// How round the corners are.
+    Round(corners::Pull),
     /// A frame that chooses all that it touches.
     Frame {
         from: Point,
@@ -1446,7 +1450,7 @@ impl Draw {
                 Tool::Points => self.begin_points(&scene, document, from, way, shift, now),
                 Tool::Pen => Drag::Pen(self.press_pen(from, way, shift)),
                 Tool::Pencil => Drag::Pencil(vec![from]),
-                _ => self.begin(&scene, from, way, shift, near, now),
+                _ => self.begin(&scene, document, from, way, shift, near, now),
             });
         }
         if self.drag.is_some() {
@@ -1518,9 +1522,11 @@ impl Draw {
     }
 
     /// What a pull that begins here does.
+    #[allow(clippy::too_many_arguments)]
     fn begin(
         &mut self,
         scene: &Scene,
+        document: &Document,
         from: Pos2,
         way: Way,
         shift: bool,
@@ -1533,6 +1539,11 @@ impl Draw {
             return Drag::New { from, to: from };
         }
         if let Some(grip) = self.grip(from, way) {
+            if let Grip::Round(corner) = grip
+                && let Some(drag) = self.begin_round(scene, document, corner, at)
+            {
+                return drag;
+            }
             match (grip, self.hold(), self.ends()) {
                 (Grip::End(which), _, Some(ends)) => return Drag::End { which, ends },
                 (Grip::Side(side), Some(hold), _) => return Drag::Size { hold, side },
@@ -1589,6 +1600,7 @@ impl Draw {
         let alt = ui.input(|i| i.modifiers.alt);
         match self.drag.as_mut().expect("something is pulled") {
             Drag::Points(_) => return self.pull_points(at, way, shift, alt),
+            Drag::Round(_) => return self.pull_round(here, grain),
             Drag::Pen(press) => {
                 press.pull(way.back(at), f64::from(way.scale), shift, alt);
             }
@@ -1682,6 +1694,7 @@ impl Draw {
                 self.place_once(document, by, now);
             }
             Some(Drag::Points(pull)) => self.points_go(document, painter, pull, now),
+            Some(Drag::Round(pull)) => self.round_goes(document, pull, now),
             Some(Drag::Pen(press)) => self.pen_goes(document, painter, way, press, now),
             Some(Drag::Pencil(line)) => self.pencil_goes(document, painter, way, line, now),
             Some(Drag::End { ends, .. }) => {
@@ -1996,6 +2009,8 @@ enum Grip {
     Side([i8; 2]),
     Turn,
     End(usize),
+    /// How round this corner is.
+    Round(usize),
 }
 
 impl Grip {
@@ -2007,6 +2022,7 @@ impl Grip {
             Grip::Side(_) => CursorIcon::ResizeNeSw,
             Grip::Turn => CursorIcon::Alias,
             Grip::End(_) => CursorIcon::Move,
+            Grip::Round(_) => CursorIcon::PointingHand,
         }
     }
 }
@@ -2076,7 +2092,8 @@ impl Draw {
             return Some(Grip::Turn);
         }
         let mut handles = hold.handles(way);
-        handles.find(|h| near(h.1)).map(|h| Grip::Side(h.0))
+        let side = handles.find(|h| near(h.1)).map(|h| Grip::Side(h.0));
+        side.or_else(|| self.round_at(at, way).map(Grip::Round))
     }
 
     /// Paints the ground, the drawing and the frame around what is chosen.
@@ -2138,6 +2155,7 @@ impl Draw {
         let drawn = self.pen_draws(&scene);
         let seen = |i: usize| seen.get(i).is_some_and(|s| *s) && Some(i) != drawn;
         let cut = cut.or_else(|| self.pulled_picture(painter));
+        let cut = cut.or_else(|| self.round_picture(painter));
         let new = self.pen_picture(painter, &scene);
         let canvas = self.canvas.as_mut().expect("made above");
         let view = View {
@@ -2161,13 +2179,17 @@ impl Draw {
         self.frames(ui, &p, &scene, way);
     }
 
-    /// Whether something around what is chosen cuts it off.
+    /// Whether something around what is chosen cuts it off, or shows less of it where it lies on something else.
     fn is_cut(&self, scene: &Scene, document: &Document) -> bool {
         self.chosen.iter().any(|i| {
             let mut at = *i;
             while at != 0 {
                 at = scene.elements[at].up;
                 let e = &scene.elements[at];
+                // What lies in front of something else in such a group covers another place of it.
+                if at != 0 && e.opacity < 1.0 {
+                    return true;
+                }
                 let text = document.drawing.get(e.range.clone()).unwrap_or("");
                 let tag = text.split('>').next().unwrap_or("");
                 if tag.contains("clip-path") {
@@ -2201,7 +2223,11 @@ impl Draw {
         if self.frame_points(ui, p, scene, way) {
             return;
         }
-        for i in &self.chosen {
+        let pulled = self.round_edge();
+        if let Some(path) = &pulled {
+            edge(path, line);
+        }
+        for i in self.chosen.iter().filter(|_| pulled.is_none()) {
             for k in scene.whole(*i) {
                 if !scene.elements[k].path.is_empty() && self.is_seen(scene, k) {
                     edge(&(self.by * &scene.elements[k].path), line);
@@ -2265,6 +2291,7 @@ impl Draw {
         for (_, at) in hold.handles(way) {
             handle(p, at, false);
         }
+        self.paint_round(ui, p, way);
         if let Some(says) = says {
             let low = corners
                 .iter()

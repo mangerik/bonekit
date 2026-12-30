@@ -844,7 +844,12 @@ Tekan *Blank canvas* di layar awal, atau **Draw**, tombol 1, saat sebuah karakte
 | Klik dua kali pada sebuah kelompok | Anda masuk ke kelompok itu, dan mengambil satu bentuk di dalamnya. Escape membawa Anda keluar lagi |
 | Tombol panah | Satu satuan, dengan Shift sepuluh |
 
-Di kanan, *Design* memuat hal yang sama sebagai angka: letak, ukuran, dan putaran. Di bawahnya ada isi dan garis tepi, dengan warna yang sudah ada di gambar sebagai titik-titik, bidang untuk memilih yang lain, dan baris untuk kodenya, misalnya `#0B9D6C`. Warna yang tertulis sekali di `<style>` di bagian atas file tetap punya namanya: ubah warna itu, dan semua yang memakainya ikut berubah, atau tekan *Change it only here*.
+Di kanan, *Design* memuat hal yang sama sebagai angka: letak, ukuran, putaran, seberapa bulat sudut sebuah persegi, dan opacity sebuah bentuk atau kelompok. Di bawahnya ada isi dan garis tepi, dengan warna yang sudah ada di gambar sebagai titik-titik, bidang untuk memilih yang lain, dan baris untuk kodenya, misalnya `#0B9D6C`. Warna yang tertulis sekali di `<style>` di bagian atas file tetap punya namanya: ubah warna itu, dan semua yang memakainya ikut berubah, atau tekan *Change it only here*.
+
+- **Sudut bulat** juga bisa ditarik: saat sebuah persegi dipilih dan penunjuk ada di atasnya, muncul pegangan bulat kecil di sebelah dalam setiap sudut. Keempatnya berubah bersama.
+- **Kelompok yang diberi opacity** memudar sebagai satu benda: yang tertutup bentuk di atasnya tetap tertutup. Hanya di sebuah karakter bagian-bagiannya saling tembus, karena masing-masing bergerak sendiri; panelnya mengatakannya.
+- **Garis** punya ujung datar, bulat, atau persegi, dan sudut lancip, bulat, atau terpotong, di bawah lebarnya.
+- **Beberapa bentuk sekaligus** berbagi angka dan warna, dan bila nilainya berbeda tertulis *Mixed*: yang Anda ketik lalu berlaku untuk semuanya. *Arrange* meratakannya ke satu sisi atau ke tengah, dan mulai tiga bentuk ia juga menyamakan jaraknya.
 
 **Lapisan-lapisannya** ada di kiri, masing-masing dengan gambar kecil. Yang paling atas ada di depan. Tarik sebuah lapisan ke tempat lain atau ke dalam kelompok, tekan mata untuk menyembunyikannya, atau gembok supaya klik di kanvas tidak mengambilnya. Klik dua kali untuk mengganti namanya. Menyalin, menempel, menggandakan, menghapus, serta memindahkan ke depan dan ke belakang memakai tombol yang biasa; semuanya ada di *Settings > Shortcuts*. Semua bisa diurungkan.
 

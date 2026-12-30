@@ -106,11 +106,11 @@ enum What {
 }
 
 /// The shape alone, or the part around it with its dark line, as a small drawing that is quickly read again.
-struct Sketch {
-    text: String,
+pub(super) struct Sketch {
+    pub text: String,
     lines: Option<Lines>,
     /// The shape in it.
-    one: usize,
+    pub one: usize,
     /// The element of the drawing that all of it is.
     root: usize,
     /// How it stands, against the numbers in the file.
@@ -121,7 +121,7 @@ struct Sketch {
 const AHEAD: usize = 2;
 
 impl Sketch {
-    fn of(document: &Document, scene: &Scene, one: usize, by: Affine) -> Option<Sketch> {
+    pub fn of(document: &Document, scene: &Scene, one: usize, by: Affine) -> Option<Sketch> {
         let lines = (!document.is_drawing()).then(|| Lines::of(&document.text));
         // A dark line runs around all of a part.
         let mut root = one;
@@ -157,9 +157,9 @@ impl Sketch {
         }
     }
 
-    fn read(&self, curve: &Curve) -> Option<Scene> {
-        let text = edit::reshape(&self.text, self.one, curve).ok()?;
-        let mut scene = Scene::read(&text, self.lines.as_ref()).ok()?;
+    /// Reads it with another text, which has the same elements.
+    pub fn read(&self, text: Result<String, String>) -> Option<Scene> {
+        let mut scene = Scene::read(&text.ok()?, self.lines.as_ref()).ok()?;
         if self.by != Affine::IDENTITY {
             scene.stand(&[(AHEAD, self.by)]);
         }
@@ -561,9 +561,19 @@ impl Draw {
             return None;
         };
         let (held, sketch) = (self.held.as_ref()?, pull.sketch.as_ref()?);
-        let small = sketch.read(&held.curve)?;
+        let small = sketch.read(edit::reshape(&sketch.text, sketch.one, &held.curve))?;
+        self.with_sketch(painter, &small, sketch)
+    }
+
+    /// The whole drawing with a part of it as it was just read.
+    pub(super) fn with_sketch(
+        &self,
+        painter: &Painter,
+        small: &Scene,
+        sketch: &Sketch,
+    ) -> Option<Picture> {
         let picture = self.picture.as_ref()?;
-        Some(picture.with(painter, &small, AHEAD, sketch.root))
+        Some(picture.with(painter, small, AHEAD, sketch.root))
     }
 
     /// The keys that are about points. True if one of them was pressed.

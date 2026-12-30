@@ -834,7 +834,12 @@ Press *Blank canvas* on the start screen, or **Draw**, the key 1, while a charac
 | A double click on a group | You are in the group, and take one shape of it. Escape leads out again |
 | The arrow keys | One unit, with Shift ten |
 
-At the right, *Design* has the same as numbers: place, size and turn. Below them stand the fill and the stroke, with the colours that the drawing has already as dots, a field to pick another, and a line for its code, such as `#0B9D6C`. A colour that stands once in `<style>` at the top of the file keeps its name: change it, and all that has it changes along, or press *Change it only here*.
+At the right, *Design* has the same as numbers: place, size and turn, how round the corners of a rectangle are, and the opacity of a shape or a group. Below them stand the fill and the stroke, with the colours that the drawing has already as dots, a field to pick another, and a line for its code, such as `#0B9D6C`. A colour that stands once in `<style>` at the top of the file keeps its name: change it, and all that has it changes along, or press *Change it only here*.
+
+- **Round corners** can be pulled too: with a rectangle in hand and the pointer over it, a small round handle shows inside of each corner. All four change together.
+- **A group with opacity** fades as one thing: what its shapes cover stays covered. Only in a character do its parts show through each other, because each moves by itself; the panel says so then.
+- **A line** has flat, round or square ends, and pointed, round or cut corners, below its width.
+- **Several shapes at once** share their numbers and colours, and where they differ it says *Mixed*: what you type then goes to all of them. *Arrange* brings them to one side or to the middle, and with three or more it makes the gaps between them even.
 
 The **layers** are at the left, each with a small picture. The top one lies in front. Pull a layer to another place or into a group, press the eye to hide it, or the lock so that no click on the canvas takes it. A double click gives it another name. Copy, paste, duplicate, delete, and to the front and back work with the usual keys; *Settings > Shortcuts* has all of them. Everything can be undone.
 

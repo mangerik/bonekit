@@ -1,6 +1,6 @@
 //! What is chosen in numbers and colours, at the right.
 
-use bonekit_core::{Ink, Scene, edit};
+use bonekit_core::{Element, Ink, Scene, edit};
 use eframe::egui::{
     self, Align2, Color32, FontSelection, Key, Rect, Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2,
 };
@@ -334,6 +334,9 @@ impl Draw {
                 self.point_numbers(ui, r, &mut y, document, painter, now);
             } else {
                 self.place_in_numbers(ui, r, &mut y, document, now);
+                if self.chosen.len() > 1 {
+                    self.arrange(ui, r, &mut y, document, now);
+                }
                 self.colours(ui, r, &mut y, document, &scene, now);
                 self.point_numbers(ui, r, &mut y, document, painter, now);
                 self.doings(ui, r, &mut y, document, painter, &scene, now);
@@ -371,6 +374,7 @@ impl Draw {
                 let new = edit::ends(&document.drawing, one, [Point::new(a, b), Point::new(c, d)]);
                 self.put(document, new, None, now);
             }
+            self.opacity(ui, r, y, document, now);
             return look::section_ends(&p, r, y);
         }
         let Some(hold) = self.hold() else {
@@ -423,7 +427,57 @@ impl Draw {
         if by != Affine::IDENTITY {
             self.place(document, by, now);
         }
+        self.corners_in_numbers(ui, r, y, document, now);
+        // Of several it stands with their fill, where there is one.
+        let scene = self.scene.clone().filter(|_| self.chosen.len() > 1);
+        if !scene.is_some_and(|scene| self.has_fill(&scene)) {
+            self.opacity(ui, r, y, document, now);
+        }
         look::section_ends(&p, r, y);
+    }
+
+    /// Whether anything of what is chosen could be filled: a line is only its stroke.
+    fn has_fill(&self, scene: &Scene) -> bool {
+        let leaves = self.leaves(scene);
+        leaves.iter().any(|i| scene.elements[*i].kind != "line")
+    }
+
+    /// How much of it is seen, in hundredths.
+    fn opacity(&mut self, ui: &mut Ui, r: Rect, y: &mut f32, document: &mut Document, now: f64) {
+        let Some(scene) = self.scene.clone() else {
+            return;
+        };
+        let p = ui.painter().with_clip_rect(r);
+        let all = self.chosen.iter().map(|i| &scene.elements[*i]);
+        let values: Vec<f64> = all.map(|e| e.opacity * 100.0).collect();
+        let row = look::row(r, y);
+        let place = look::beside(&p, row, "Opacity");
+        if let Some(new) = look::common(ui, place, "Opacity", "%", &values, 0) {
+            // Whole ones: a hand that pulls has no use for a third digit in the file.
+            let seen = new.clamp(0.0, 100.0).round() / 100.0;
+            let new = edit::fade(&document.drawing, &self.chosen, seen);
+            self.put(document, new, None, now);
+        }
+        let faded = |i: &&usize| scene.elements[**i].opacity < 1.0;
+        let parts = |i: &usize| {
+            let mut parts: Vec<usize> = scene.whole(*i).map(|k| scene.elements[k].part).collect();
+            parts.retain(|part| *part != 0);
+            parts.dedup();
+            parts.len() > 1
+        };
+        if self.chosen.iter().filter(faded).any(parts) {
+            let says =
+                "The character moves these parts one by one, so they show through each other.";
+            look::note(&p, r, y, says);
+        } else if self
+            .chosen
+            .iter()
+            .filter(faded)
+            .any(|i| scene.elements[*i].line.is_some())
+        {
+            let says = "The dark line lies behind all of this part, so it shows through.";
+            look::note(&p, r, y, says);
+        }
     }
 
     fn next_shape(&mut self, ui: &mut Ui, r: Rect, y: &mut f32, document: &mut Document) {
@@ -504,58 +558,132 @@ impl Draw {
             }
             return;
         }
-        look::section(&p, r, y, "Colour", "", "");
         let [fill, stroke] = [false, true].map(|s| self.common(scene, s));
-        // A line is only its stroke.
-        let line = leaves.iter().all(|i| scene.elements[*i].kind == "line");
-        if !line {
+        let filled = self.has_fill(scene);
+        if filled {
+            look::section(&p, r, y, "Fill", "", "");
             let row = look::row(r, y);
             self.ink(ui, row, "Fill", &fill, document, now);
+            self.dot_rows(ui, r, y, document, now);
+            if self.chosen.len() > 1 {
+                self.opacity(ui, r, y, document, now);
+            }
+            self.named(ui, r, y, &fill, "fill", document, now);
+            look::section_ends(&p, r, y);
         }
+        look::section(&p, r, y, "Stroke", "", "");
         let row = look::row(r, y);
         self.ink(ui, row, "Stroke", &stroke, document, now);
-        let drawn = !matches!(&stroke, Common::One(ink) if ink.is_none());
-        if drawn {
-            let mut wide = scene.elements[leaves[0]].width;
-            let row = look::row(r, y);
-            if look::number(ui, row, "Width", "Width of the stroke", "", &mut wide, 1).changed() {
-                let value = format!("{}", (wide.max(0.0) * 100.0).round() / 100.0);
-                self.set(document, "stroke-width", &value, now);
-            }
+        let drawn: Vec<usize> = leaves
+            .into_iter()
+            .filter(|i| !scene.elements[*i].stroke.is_none())
+            .collect();
+        if !drawn.is_empty() {
+            self.outline(ui, r, y, document, scene, &drawn, now);
         }
-        self.dot_rows(ui, r, y, document, now);
-        let named = [(&fill, "fill", !line), (&stroke, "stroke", true)];
-        for (ink, what, there) in named {
-            let Common::One(Ink {
-                name: Some(name),
-                rgb: Some(rgb),
-                ..
-            }) = ink
-            else {
-                continue;
-            };
-            if !there {
-                continue;
-            }
-            let says =
-                format!("The {what} is the colour \"{name}\". A change goes to all that have it.");
-            look::note(&p, r, y, &says);
-            let button = "Change it only here";
-            let size = vec2(look::button_width(&p, button, false), look::BUTTON);
-            let place = Rect::from_min_size(pos2(r.left() + 2.0, *y + 4.0), size);
-            let press = look::button(ui, place, None, button, look::Weight::Quiet);
-            if press
-                .on_hover_text("Gives this shape a colour of its own, without the name")
-                .clicked()
-            {
-                document.end_gesture();
-                self.set(document, what, &colours::hex(*rgb), now);
-                document.end_gesture();
-            }
-            *y += look::BUTTON + 8.0;
-            break;
+        if !filled {
+            self.dot_rows(ui, r, y, document, now);
         }
+        self.named(ui, r, y, &stroke, "stroke", document, now);
         look::section_ends(&p, r, y);
+    }
+
+    /// How wide the lines are, and their ends and corners where they have some.
+    #[allow(clippy::too_many_arguments)]
+    fn outline(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        y: &mut f32,
+        document: &mut Document,
+        scene: &Scene,
+        drawn: &[usize],
+        now: f64,
+    ) {
+        let p = ui.painter().with_clip_rect(r);
+        let all = || drawn.iter().map(|i| &scene.elements[*i]);
+        let widths: Vec<f64> = all().map(|e| e.width).collect();
+        let row = look::row(r, y);
+        let place = look::beside(&p, row, "Width");
+        if let Some(wide) = look::common(ui, place, "Width of the stroke", "", &widths, 1) {
+            let value = format!("{}", (wide.max(0.0) * 100.0).round() / 100.0);
+            let new = edit::set(&document.drawing, drawn, "stroke-width", &value);
+            self.put(document, new, None, now);
+        }
+        // Which of these all of them have.
+        let on = |of: fn(&Element) -> &str, among: [&str; 3]| {
+            let first = drawn.first().map(|i| of(&scene.elements[*i]))?;
+            let same = all().all(|e| of(e) == first);
+            among.iter().position(|a| same && *a == first)
+        };
+        if all().any(is_open) {
+            let row = look::row(r, y);
+            let place = look::beside(&p, row, "Ends");
+            let values = ["butt", "round", "square"];
+            let names = ["Flat ends", "Round ends", "Square ends"];
+            let now_on = on(|e| &e.cap, values);
+            if let Some(n) = look::pick(ui, place, &names, now_on, paint_end) {
+                document.end_gesture();
+                let new = edit::set(&document.drawing, drawn, "stroke-linecap", values[n]);
+                self.put(document, new, None, now);
+                document.end_gesture();
+            }
+        }
+        if all().any(|e| !["line", "circle", "ellipse"].contains(&&e.kind[..])) {
+            let row = look::row(r, y);
+            let place = look::beside(&p, row, "Corners");
+            let values = ["miter", "round", "bevel"];
+            let names = ["Pointed corners", "Round corners", "Cut corners"];
+            let now_on = on(|e| &e.join, values);
+            if let Some(n) = look::pick(ui, place, &names, now_on, paint_corner) {
+                document.end_gesture();
+                let new = edit::join(&document.drawing, drawn, values[n]);
+                self.put(document, new, None, now);
+                document.end_gesture();
+            }
+        }
+    }
+
+    /// Says that a colour has a name, and gives a way out of it.
+    #[allow(clippy::too_many_arguments)]
+    fn named(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        y: &mut f32,
+        ink: &Common,
+        what: &str,
+        document: &mut Document,
+        now: f64,
+    ) {
+        let Common::One(Ink {
+            name: Some(name),
+            rgb: Some(rgb),
+            ..
+        }) = ink
+        else {
+            return;
+        };
+        let p = ui.painter().with_clip_rect(r);
+        let says =
+            format!("The {what} is the colour \"{name}\". A change goes to all that have it.");
+        look::note(&p, r, y, &says);
+        let button = "Change it only here";
+        let size = vec2(look::button_width(&p, button, false), look::BUTTON);
+        let place = Rect::from_min_size(pos2(r.left() + 2.0, *y + 4.0), size);
+        let press = ui.push_id(what, |ui| {
+            look::button(ui, place, None, button, look::Weight::Quiet)
+        });
+        if press
+            .inner
+            .on_hover_text("Gives this shape a colour of its own, without the name")
+            .clicked()
+        {
+            document.end_gesture();
+            self.set(document, what, &colours::hex(*rgb), now);
+            document.end_gesture();
+        }
+        *y += look::BUTTON + 8.0;
     }
 
     /// One colour: its dot, which opens the card, its code, and the button that takes it away.
@@ -569,15 +697,13 @@ impl Draw {
         now: f64,
     ) {
         let p = ui.painter().clone();
-        look::text(
-            &p,
-            row.left_center(),
-            Align2::LEFT_CENTER,
-            label,
-            TEXT,
-            SIZE,
-            SOFT,
-        );
+        // What is chosen has a section for each of its two colours, which says which one it is.
+        let says = if self.chosen.is_empty() {
+            label
+        } else {
+            "Colour"
+        };
+        look::beside(&p, row, says);
         let stroke = label == "Stroke";
         let target = if stroke { Target::Stroke } else { Target::Fill };
         let well = row
@@ -644,7 +770,7 @@ impl Draw {
         };
         let mut typed = self.typed[held].clone().unwrap_or_else(|| shown.clone());
         let hint = match ink {
-            Common::Mixed => "Several",
+            Common::Mixed => look::MIXED,
             _ => "Gradient",
         };
         let edit = egui::TextEdit::singleline(&mut typed)
@@ -806,6 +932,67 @@ impl Target {
         match self {
             Target::Stroke => "stroke",
             _ => "fill",
+        }
+    }
+}
+
+/// Whether its line has ends that are seen.
+fn is_open(e: &Element) -> bool {
+    use kurbo::PathEl::{ClosePath, MoveTo};
+    let steps = e.path.elements();
+    let ends = |i: usize| matches!(steps.get(i + 1), None | Some(MoveTo(_)));
+    match &e.kind[..] {
+        "line" | "polyline" => true,
+        "path" => (0..steps.len()).any(|i| ends(i) && steps[i] != ClosePath),
+        _ => false,
+    }
+}
+
+/// The end of a wide line, and where its path ends in it.
+fn paint_end(p: &egui::Painter, which: usize, cell: Rect, color: Color32) {
+    let end = cell.center() + vec2(4.0, 0.0);
+    let far = if which == 0 { 0.0 } else { 4.0 };
+    let bar = Rect::from_min_max(end - vec2(13.0, 4.0), end + vec2(far, 4.0));
+    let round = if which == 1 { 4 } else { 0 };
+    let round = egui::CornerRadius {
+        ne: round,
+        se: round,
+        ..Default::default()
+    };
+    p.rect_filled(bar, round, color.gamma_multiply(0.4));
+    p.line_segment([end - vec2(13.0, 0.0), end], Stroke::new(1.5, color));
+}
+
+/// The corner of a wide line.
+fn paint_corner(p: &egui::Painter, which: usize, cell: Rect, color: Color32) {
+    let c = cell.center();
+    let [long, wide] = [6.0, 4.0];
+    let first = c - vec2(long, long);
+    let across = Rect::from_min_max(first + vec2(wide, 0.0), c + vec2(long, wide - long));
+    let down = Rect::from_min_max(first + vec2(0.0, wide), c + vec2(wide - long, long));
+    let middle = Rect::from_min_size(first, vec2(wide, wide));
+    p.rect_filled(across, 0.0, color);
+    p.rect_filled(down, 0.0, color);
+    match which {
+        0 => _ = p.rect_filled(middle, 0.0, color),
+        1 => {
+            let round = egui::CornerRadius {
+                nw: wide as u8,
+                ..Default::default()
+            };
+            p.rect_filled(middle, round, color);
+        }
+        _ => {
+            let all = [
+                middle.right_top(),
+                middle.right_bottom(),
+                middle.left_bottom(),
+            ];
+            p.add(egui::Shape::convex_polygon(
+                all.to_vec(),
+                color,
+                Stroke::NONE,
+            ));
         }
     }
 }

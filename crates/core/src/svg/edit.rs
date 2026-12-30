@@ -199,6 +199,18 @@ impl<'a> Pen<'a> {
         else {
             if let Some(value) = value {
                 self.attribute(el, "style", Some(&format!("{name}:{value}")));
+                // A second property of the same element goes into the attribute that the first one brought.
+                let (at, new) = self.changes.pop().expect("it was just written");
+                let is_style = |c: &&mut (Range<usize>, String)| {
+                    c.0 == at && c.1.trim_start().starts_with("style=\"")
+                };
+                match self.changes.iter_mut().find(is_style) {
+                    Some((_, first)) => {
+                        first.pop();
+                        first.push_str(&format!(";{name}:{}\"", escaped(value)));
+                    }
+                    None => self.changes.push((at, new)),
+                }
             }
             return Ok(());
         };
@@ -247,6 +259,22 @@ impl<'a> Pen<'a> {
         match self.drawing.said(el, name) {
             Some(Said::Style | Said::Rule(_)) => self.style(el, name, Some(value))?,
             _ => self.attribute(el, name, Some(value)),
+        }
+        Ok(())
+    }
+
+    /// The same for something that nobody has to say, because it is `usual`.
+    fn plain(
+        &mut self,
+        el: Node<'a, 'a>,
+        name: &str,
+        value: &str,
+        usual: &str,
+    ) -> Result<(), String> {
+        match self.drawing.said(el, name) {
+            None if value == usual => {}
+            Some(Said::Attribute) if value == usual => self.attribute(el, name, None),
+            _ => self.property(el, name, value)?,
         }
         Ok(())
     }
@@ -881,6 +909,55 @@ pub fn set(text: &str, which: &[usize], name: &str, value: &str) -> Result<Strin
             let el = pen.node(*one)?;
             pen.property(el, name, value)
         })
+    }))
+}
+
+/// How much is seen of each, from 0 to 1.
+pub fn fade(text: &str, which: &[usize], seen: f64) -> Result<String, String> {
+    let seen = number(seen.clamp(0.0, 1.0));
+    only(write(text, |pen| {
+        which.iter().try_for_each(|one| {
+            let el = pen.node(*one)?;
+            pen.plain(el, "opacity", &seen, "1")
+        })
+    }))
+}
+
+/// How the corners of a line are: `miter`, `round` or `bevel`.
+pub fn join(text: &str, which: &[usize], how: &str) -> Result<String, String> {
+    only(write(text, |pen| {
+        for one in which {
+            let el = pen.node(*one)?;
+            pen.property(el, "stroke-linejoin", how)?;
+            // Without a limit of its own, a line is cut off at a sharp corner in Bonekit sooner than anywhere else.
+            let mut around = el.ancestors();
+            let limit = around.any(|el| pen.drawing.said(el, "stroke-miterlimit").is_some());
+            if how == "miter" && !limit {
+                pen.property(el, "stroke-miterlimit", "4")?;
+            }
+        }
+        Ok(())
+    }))
+}
+
+/// Gives rectangles round corners. How far they reach, sideways and down, counts in the coordinates of each.
+pub fn round(text: &str, which: &[(usize, Vec2)]) -> Result<String, String> {
+    only(write(text, |pen| {
+        for (one, by) in which {
+            let el = pen.node(*one)?;
+            let size = pen.numbers(el, ["width", "height"]);
+            let size = size.filter(|_| el.tag_name().name() == "rect");
+            let [w, h] = size.ok_or("Only a rectangle has corners that can be made round")?;
+            let x = number(by.x.clamp(0.0, w / 2.0));
+            let y = number(by.y.clamp(0.0, h / 2.0));
+            pen.plain(el, "rx", &x, "0")?;
+            // One number is enough for a round corner.
+            match pen.drawing.said(el, "ry") {
+                None | Some(Said::Attribute) if x == y => pen.attribute(el, "ry", None),
+                _ => pen.property(el, "ry", &y)?,
+            }
+        }
+        Ok(())
     }))
 }
 
@@ -2179,6 +2256,47 @@ mod tests {
             add(&of(">\n  <g>\n  </g>\n</svg>"), 1).0,
             of(">\n  <g>\n    <rect/>\n  </g>\n</svg>")
         );
+    }
+
+    #[test]
+    fn corners_opacity_and_line_joins_are_said_shortly() {
+        let text = r##"<svg xmlns="http://www.w3.org/2000/svg"><style>.a { rx: 3; ry: 9 }</style><g stroke-miterlimit="8"><rect id="r" width="40" height="20"/></g><rect class="a" width="40" height="40"/><path d="M0 0h9v9"/></svg>"##;
+        // <svg>, the group, the rectangle in it, the one with a style, the path.
+        let both = |by| round(text, &[(2, Vec2::new(by, by)), (3, Vec2::new(by, by))]).unwrap();
+        let new = both(6.0);
+        assert!(
+            new.contains(r#"<rect id="r" width="40" height="20" rx="6"/>"#),
+            "{new}"
+        );
+        let e = &Scene::read(&new, None).unwrap().elements;
+        assert_eq!(
+            [e[2].round, e[3].round],
+            [Some([Vec2::new(6.0, 6.0); 4]); 2]
+        );
+        // No more than fits, and nothing at all for a pointed one.
+        assert!(both(99.0).contains(r#"height="20" rx="20" ry="10"/>"#));
+        let back = round(&new, &[(2, Vec2::ZERO)]).unwrap();
+        assert!(
+            back.contains(r#"<rect id="r" width="40" height="20"/>"#),
+            "{back}"
+        );
+        assert!(round(text, &[(4, Vec2::ZERO)]).is_err());
+
+        let new = fade(text, &[1, 4], 0.35).unwrap();
+        assert!(
+            new.contains(r#"<g stroke-miterlimit="8" opacity="0.35">"#),
+            "{new}"
+        );
+        assert_eq!(fade(&new, &[1, 4], 1.0).unwrap(), text);
+
+        // Pointed means pointed, unless somebody said how far.
+        let new = join(text, &[2, 4], "miter").unwrap();
+        assert!(
+            new.contains(r#"height="20" stroke-linejoin="miter"/>"#),
+            "{new}"
+        );
+        let path = r#"d="M0 0h9v9" stroke-linejoin="miter" stroke-miterlimit="4"/>"#;
+        assert!(new.contains(path), "{new}");
     }
 
     #[test]

@@ -461,6 +461,163 @@ fn colours_by_code_by_dot_and_by_name() {
     gone(&folder);
 }
 
+/// A screen as a person or an agent draws it.
+const CARD: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480">
+  <rect id="card" x="40" y="60" width="400" height="360" rx="24" fill="#FFFFFF" stroke="#DADCE4" stroke-width="2"/>
+  <g id="badge">
+    <rect id="plate" x="80" y="100" width="120" height="120" fill="#635BFF"/>
+    <circle id="dot" cx="200" cy="160" r="40" fill="#17181B"/>
+  </g>
+  <rect id="button" x="80" y="300" width="160" height="64" rx="12" fill="#635BFF"/>
+  <rect id="second" x="270" y="310" width="100" height="64" rx="20" fill="#E6E7EE"/>
+  <path id="tick" d="M260 160L300 200L380 110" fill="none" stroke="#17181B" stroke-width="16"/>
+  <polygon id="star" points="300,240 340,290 260,290" fill="#F5A623"/>
+</svg>
+"##;
+
+/// Chooses several in the layers.
+fn choose(window: &mut Window, names: &[&str]) {
+    window.press(names[0]);
+    let shift = Modifiers::SHIFT;
+    window.harness.event(Event::ModifiersChanged(shift));
+    for name in &names[1..] {
+        window.press(name);
+    }
+    let none = Modifiers::NONE;
+    window.harness.event(Event::ModifiersChanged(none));
+    window.run(2);
+}
+
+/// The line of the file with this shape.
+fn said(window: &Window, name: &str) -> String {
+    let all = text(window);
+    let mut lines = all.lines();
+    let id = format!("id=\"{name}\"");
+    lines.find(|l| l.contains(&id)).unwrap().trim().to_string()
+}
+
+#[test]
+fn corners_are_round_by_number_and_by_hand() {
+    let folder = drawing("corners", CARD);
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("button");
+    type_in(&mut window, "How round the corners are", "20");
+    assert!(said(&window, "button").contains(r#"rx="20""#));
+    undo(&mut window);
+    assert_eq!(text(&window), CARD);
+    // On the stage: the handle at the top left, 12 units in from both sides, or 14 px.
+    let middle = at(&window, "button");
+    let unit = (at(&window, "second") - middle).x / 160.0;
+    let half = vec2(80.0, 32.0) * unit;
+    let far = (12.0 * unit).max(14.0);
+    let handle = middle - half + vec2(far, far);
+    window.harness.hover_at(middle);
+    window.run(2);
+    window.pull(handle, vec2(8.0, 8.0) * unit);
+    window.picture("draw-corner");
+    assert_eq!(text(&window), CARD, "it is written when the hand lets go");
+    window.release(handle + vec2(8.0, 8.0) * unit);
+    window.run(2);
+    assert!(
+        said(&window, "button").contains(r#"rx="20""#),
+        "{}",
+        said(&window, "button")
+    );
+    assert_eq!(new_lines(CARD, &text(&window)).len(), 1);
+    undo(&mut window);
+    assert_eq!(text(&window), CARD);
+    // Escape lets go of it as it was, and no pull goes further than half of the shorter side.
+    window.pull(handle, vec2(8.0, 8.0) * unit);
+    window.key(Key::Escape);
+    window.release(handle);
+    assert_eq!(text(&window), CARD);
+    pull(
+        &mut window,
+        handle,
+        vec2(90.0, 90.0) * unit,
+        Modifiers::NONE,
+    );
+    assert!(
+        said(&window, "button").contains(r#"rx="32""#),
+        "{}",
+        said(&window, "button")
+    );
+    undo(&mut window);
+    // Several at once, and a shape that has none says so.
+    choose(&mut window, &["button", "second"]);
+    assert_eq!(chosen(&window), ["button", "second"]);
+    window.picture("draw-mixed");
+    type_in(&mut window, "How round the corners are", "12");
+    for name in ["button", "second"] {
+        assert!(said(&window, name).contains(r#"rx="12""#));
+    }
+    undo(&mut window);
+    assert_eq!(text(&window), CARD);
+    window.press("star");
+    let none = "How round the corners are";
+    assert!(window.harness.query_by_label(none).is_none());
+    window.picture("draw-no-corners");
+    gone(&folder);
+}
+
+#[test]
+fn a_group_is_faded_as_one_and_a_line_gets_its_ends() {
+    let folder = drawing("faded", CARD);
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("badge");
+    type_in(&mut window, "Opacity", "50");
+    assert_eq!(
+        new_lines(CARD, &text(&window)),
+        [r#"<g id="badge" opacity="0.5">"#]
+    );
+    window.picture("draw-faded");
+    type_in(&mut window, "Opacity", "100");
+    assert_eq!(text(&window), CARD, "it leaves no trace");
+    window.press("tick");
+    window.press("Round ends");
+    window.settle();
+    window.press("Round corners");
+    window.settle();
+    let line = said(&window, "tick");
+    let new = r#"stroke-linecap="round" stroke-linejoin="round""#;
+    assert!(line.contains(new), "{line}");
+    window.picture("draw-line");
+    undo(&mut window);
+    undo(&mut window);
+    assert_eq!(text(&window), CARD);
+    // A closed shape has corners in its line, but no ends.
+    window.press("card");
+    assert!(window.harness.query_by_label("Round ends").is_none());
+    assert!(window.harness.query_by_label("Cut corners").is_some());
+    gone(&folder);
+}
+
+#[test]
+fn several_are_brought_into_one_line() {
+    let folder = drawing("arrange", CARD);
+    let mut window = Window::open(Some(folder.clone()));
+    choose(&mut window, &["button", "second"]);
+    assert_eq!(chosen(&window), ["button", "second"]);
+    window.press("Align at the top");
+    window.settle();
+    let line = said(&window, "second");
+    assert!(line.contains(r#"y="300""#), "{line}");
+    assert_eq!(new_lines(CARD, &text(&window)).len(), 1);
+    undo(&mut window);
+    assert_eq!(text(&window), CARD);
+    choose(&mut window, &["button", "second", "star"]);
+    window.press("Even gaps down");
+    window.settle();
+    assert_ne!(text(&window), CARD);
+    window.picture("draw-several");
+    undo(&mut window);
+    assert_eq!(text(&window), CARD);
+    let mut small = Window::sized(Some(folder.clone()), vec2(1100.0, 700.0), 1.0);
+    choose(&mut small, &["button", "second", "star"]);
+    small.picture("draw-several-1100");
+    gone(&folder);
+}
+
 #[test]
 fn every_tool_draws_its_shape() {
     let folder = drawing("tools", NUBI);

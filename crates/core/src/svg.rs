@@ -108,6 +108,20 @@ pub enum Paint {
     },
 }
 
+impl Paint {
+    /// How much it covers of what lies under it, or nothing for a gradient that fades.
+    fn even(&self) -> f64 {
+        match self {
+            Paint::Solid(c) => c[3],
+            Paint::Linear { stops, .. } | Paint::Radial { stops, .. } => {
+                let first = stops[0].1[3];
+                let even = stops.iter().all(|s| s.1[3] == first);
+                if even { first } else { 0.0 }
+            }
+        }
+    }
+}
+
 /// Parts of 1.
 pub type Rgba = [f64; 4];
 pub type Stop = (f64, Rgba);
@@ -419,7 +433,8 @@ impl<'a> Drawing<'a> {
         let mut reader = self.reader(part, log);
         // Drawing programs put layers, artboards and frames around the parts. Those may be hidden, and the part as well:
         // what shows up only at times is in the way while drawing.
-        let mut around: Vec<Node> = el.ancestors().filter(Node::is_element).collect();
+        // The part itself is entered when it is drawn. Twice, it would be moved and faded twice.
+        let mut around: Vec<Node> = el.ancestors().skip(1).filter(Node::is_element).collect();
         around.reverse();
         for el in around {
             let Some(inner) = reader.enter(el, &state) else {
@@ -705,7 +720,6 @@ impl<'a> Reader<'_, 'a> {
         }
         let o = &outer.style;
         let here = |name| self.drawing.property(el, name);
-        // shortcut: a group's opacity is applied to each shape, so overlapping shapes inside it show through each other
         let style = Style {
             fill: here("fill").unwrap_or(o.fill),
             fill_rule: here("fill-rule").map_or(o.fill_rule, fill_rule),
@@ -746,22 +760,33 @@ impl<'a> Reader<'_, 'a> {
         let Some(mut state) = self.enter(el, outer) else {
             return;
         };
+        let first = self.out.len();
+        let whole = state.style.opacity;
+        self.inside(el, &mut state);
+        let own = self.out.split_off(first).into_iter().map(|l| (0, l));
+        let own = see_through(own.collect(), whole / outer.style.opacity, whole);
+        self.out.extend(own.into_iter().map(|l| l.1));
+    }
+
+    /// All of an element, with what it passes on.
+    fn inside(&mut self, el: Node<'a, 'a>, state: &mut State<'a>) {
+        let name = el.tag_name().name();
         if name == "use" {
             if let Some(target) = self.used(el) {
                 let shift = (self.number(el, "x", 0.0), self.number(el, "y", 0.0));
                 state.to *= Affine::translate(shift);
-                self.collect(target, &state);
+                self.collect(target, state);
             }
             return;
         }
         if name == "g" {
             for kid in el.children().filter(Node::is_element) {
-                self.collect(kid, &state);
+                self.collect(kid, state);
             }
             return;
         }
         if state.style.visible {
-            self.ink(el, &state);
+            self.ink(el, state);
         }
     }
 
@@ -888,14 +913,7 @@ impl<'a> Reader<'_, 'a> {
             "ellipse" => drawing.round([n("cx"), n("cy")], [n("rx"), n("ry")], to),
             "rect" => {
                 let (x, y, width, height) = (n("x"), n("y"), n("width"), n("height"));
-                let has = |name| drawing.property(el, name).is_some_and(|v| v != "auto");
-                let (rx, ry) = match (has("rx"), has("ry")) {
-                    (false, false) => (0.0, 0.0),
-                    (true, false) => (n("rx"), n("rx")),
-                    (false, true) => (n("ry"), n("ry")),
-                    (true, true) => (n("rx"), n("ry")),
-                };
-                let (rx, ry) = (rx.min(width / 2.0), ry.min(height / 2.0));
+                let kurbo::Vec2 { x: rx, y: ry } = self.round_corners(el, width, height);
                 if rx <= 0.0 || ry <= 0.0 {
                     return Rect::new(x, y, x + width, y + height).to_path(1e-3);
                 }
@@ -932,6 +950,20 @@ impl<'a> Reader<'_, 'a> {
                 BezPath::new()
             }),
         }
+    }
+
+    /// How far the round corners of a rectangle reach sideways and down.
+    fn round_corners(&mut self, el: Node<'a, 'a>, width: f64, height: f64) -> kurbo::Vec2 {
+        let drawing = self.drawing;
+        let mut n = |name| self.number(el, name, 0.0);
+        let has = |name| drawing.property(el, name).is_some_and(|v| v != "auto");
+        let (rx, ry) = match (has("rx"), has("ry")) {
+            (false, false) => (0.0, 0.0),
+            (true, false) => (n("rx"), n("rx")),
+            (false, true) => (n("ry"), n("ry")),
+            (true, true) => (n("rx"), n("ry")),
+        };
+        kurbo::Vec2::new(rx.min(width / 2.0), ry.min(height / 2.0))
     }
 
     /// `shape` is what `path` covers in the drawing.
@@ -1050,6 +1082,71 @@ impl<'a> Reader<'_, 'a> {
     }
 }
 
+/// A piece is cut no further than into this many.
+const MOST_PIECES: usize = 64;
+
+/// The layers of something that is seen through, each with a number of its owner, as if they were painted together first
+/// and faded afterwards: what is covered in it stays covered. `own` is how much of it is seen by itself, and `whole` with
+/// everything around it, which each layer has in its alpha. What nothing covers stays as it is.
+///
+/// shortcut: a gradient that fades covers nothing here, so what lies under it shows a little more than it should. Mend it
+/// when a file can hold a group that is painted as one picture.
+fn see_through(layers: Vec<(usize, Layer)>, own: f64, whole: f64) -> Vec<(usize, Layer)> {
+    // Written so that it is also false for something that is not a number.
+    let faded = own < 1.0 && whole > 0.0;
+    if layers.len() < 2 || !faded {
+        return layers;
+    }
+    let boxes: Vec<Option<Rect>> = layers.iter().map(|l| bounds(&l.1.areas)).collect();
+    let covers: Vec<f64> = layers
+        .iter()
+        .map(|(_, l)| l.paint.even() * l.alpha / whole)
+        .collect();
+    let mut out = vec![];
+    for (i, (owner, layer)) in layers.iter().enumerate() {
+        // Each piece, and how much of it the layers above it leave.
+        let mut pieces = vec![(layer.areas.clone(), 1.0)];
+        for above in i + 1..layers.len() {
+            let apart = match (boxes[i], boxes[above]) {
+                (Some(a), Some(b)) => a.intersect(b).area() <= 0.0,
+                _ => true,
+            };
+            if apart || covers[above] <= 0.0 || pieces.len() > MOST_PIECES {
+                continue;
+            }
+            let cut = &layers[above].1.areas;
+            let mut next = vec![];
+            for (areas, left) in pieces {
+                let under = areas.overlay(cut, OverlayRule::Intersect, NonZero);
+                if under.is_empty() {
+                    next.push((areas, left));
+                    continue;
+                }
+                next.push((areas.overlay(cut, OverlayRule::Difference, NonZero), left));
+                next.push((under, left * (1.0 - covers[above])));
+            }
+            next.retain(|(areas, left)| !areas.is_empty() && *left > 1e-6);
+            pieces = next;
+        }
+        for (areas, left) in pieces {
+            // With the layers above it painted over it, exactly as much is seen as in one picture.
+            let seen = match left == 1.0 {
+                true => 1.0,
+                false => left / (1.0 - own * (1.0 - left)),
+            };
+            out.push((
+                *owner,
+                Layer {
+                    areas,
+                    paint: layer.paint.clone(),
+                    alpha: layer.alpha * seen,
+                },
+            ));
+        }
+    }
+    out
+}
+
 /// What to fill, with which paint.
 struct Fill<'a> {
     rings: Vec<Ring>,
@@ -1146,6 +1243,71 @@ mod tests {
 
     fn near(a: f64, b: f64) {
         assert!((a - b).abs() < b * 0.005, "{a} is not {b}");
+    }
+
+    /// What is seen at a place when these are painted over each other: the colour times how much of it, and how much.
+    fn seen(layers: &[Layer], at: [f64; 2]) -> [f64; 4] {
+        let inside = |l: &&Layer| {
+            let turns = |ring: &Ring| {
+                let next = ring.iter().cycle().skip(1);
+                let cross = |(a, b): (&[f64; 2], &[f64; 2])| {
+                    (a[1] > at[1]) != (b[1] > at[1])
+                        && at[0] < (b[0] - a[0]) * (at[1] - a[1]) / (b[1] - a[1]) + a[0]
+                };
+                ring.iter().zip(next).filter(|p| cross(*p)).count()
+            };
+            let all: usize = l.areas.iter().flatten().map(turns).sum();
+            all % 2 == 1
+        };
+        layers.iter().filter(inside).fold([0.0; 4], |under, l| {
+            let Paint::Solid(c) = l.paint else {
+                panic!("only plain colours here")
+            };
+            let a = c[3] * l.alpha;
+            std::array::from_fn(|i| under[i] * (1.0 - a) + if i < 3 { c[i] * a } else { a })
+        })
+    }
+
+    #[test]
+    fn what_is_covered_in_a_faded_group_stays_covered() {
+        let shapes = r##"<rect width="60" height="60" fill="#f00"/><circle cx="60" cy="60" r="30" fill="#00f" opacity="0.7"/><g opacity="0.8"><rect x="40" y="10" width="50" height="50" fill="#0f0"/><rect x="50" y="40" width="20" height="40" fill="#fff" stroke="#000" stroke-width="6"/></g>"##;
+        let read = |inside: &str| {
+            let text = format!("<svg xmlns=\"http://www.w3.org/2000/svg\">{inside}</svg>");
+            let source = Source {
+                name: "drawing.svg",
+                text: &text,
+            };
+            let doc = Document::parse(&text).unwrap();
+            let mut log = Log::default();
+            Drawing::new(&doc, source, 1.0, &mut log).layers("p", &mut log)
+        };
+        let full = read(&format!("<g id=\"p\">{shapes}</g>"));
+        let half = read(&format!("<g id=\"p\" opacity=\"0.5\">{shapes}</g>"));
+        for x in 0..20 {
+            for y in 0..20 {
+                // Not on an edge.
+                let at = [x as f64 * 5.0 + 1.3, y as f64 * 5.0 + 1.7];
+                let [a, b] = [seen(&full, at), seen(&half, at)];
+                for i in 0..4 {
+                    assert!((a[i] * 0.5 - b[i]).abs() < 1e-6, "{at:?}: {a:?} {b:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_part_is_moved_and_faded_once() {
+        let inside = r#"<g transform="translate(5 0)" opacity="0.5"><g id="p" transform="translate(100 0)" opacity="0.5"><rect width="10" height="10"/></g></g>"#;
+        let text = format!("<svg xmlns=\"http://www.w3.org/2000/svg\">{inside}</svg>");
+        let source = Source {
+            name: "drawing.svg",
+            text: &text,
+        };
+        let doc = Document::parse(&text).unwrap();
+        let mut log = Log::default();
+        let layers = Drawing::new(&doc, source, 1.0, &mut log).layers("p", &mut log);
+        let at = bounds(&layers[0].areas).unwrap();
+        assert_eq!((at.x0, layers[0].alpha), (105.0, 0.25));
     }
 
     #[test]
