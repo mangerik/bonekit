@@ -23,6 +23,7 @@ use crate::look::{
 };
 use crate::paint::{Canvas, Painter};
 use crate::pointer;
+use crate::show::Show;
 
 const WIDE: f32 = 308.0;
 const HIGH: f32 = 46.0;
@@ -77,6 +78,10 @@ pub struct Ask {
     here: bool,
     /// How much room a box at the lower edge takes.
     pub low: f32,
+    /// Where the box lies in this picture.
+    lies: Option<Rect>,
+    /// The pointer of the agent is on the canvas and says what it does.
+    pub pointed: bool,
 }
 
 impl Ask {
@@ -107,6 +112,10 @@ impl Ask {
 
     pub fn refuse(&mut self, now: f64) {
         self.refused = Some(now);
+    }
+
+    pub fn lies(&self) -> Option<Rect> {
+        self.lies
     }
 
     /// For the list of the layers: which ones are blue, and whether the agent is still at them.
@@ -168,11 +177,35 @@ impl Draw {
     }
 
     /// The blue line around what the agent has or has just changed, at every place where it is seen.
-    pub(super) fn blue_line(&mut self, ui: &Ui, p: &egui::Painter, scene: &Scene, way: Way) {
+    pub(super) fn blue_line(&mut self, ui: &Ui, p: &egui::Painter, way: Way, show: &Show) {
         let (which, busy) = self.ask.marked(&self.lent);
-        let moves = |i: &usize| self.chosen.iter().any(|c| scene.within(*i, *c));
+        let (Some(own), Some(stands)) = (self.scene.clone(), self.stands()) else {
+            return;
+        };
+        let moves = |i: &usize| self.chosen.iter().any(|c| own.within(*i, *c));
         // It would stay behind what the hand moves.
         let moves = self.drag.is_some() && which.iter().any(moves);
+        // While a change is on its way, the part has its line around what is still seen of it. Everything else gets its
+        // line when it is there.
+        let before = self.stood_before(show);
+        if before.is_some() && !busy {
+            return;
+        }
+        let names: Vec<Option<String>> = which
+            .iter()
+            .filter_map(|i| own.elements.get(*i))
+            .map(|e| e.id.clone())
+            .collect();
+        let which: Vec<usize> = match &before {
+            Some(before) => {
+                let all = before.scene.elements.iter().enumerate();
+                let all = all.filter(|(_, e)| e.id.is_some() && names.contains(&e.id));
+                all.map(|(i, _)| i).collect()
+            }
+            None => which.iter().filter_map(|i| self.ahead_of(*i)).collect(),
+        };
+        let stands = before.unwrap_or(stands);
+        let scene = &*stands.scene;
         let which: Vec<usize> = which
             .into_iter()
             .filter(|i| *i < scene.elements.len())
@@ -180,12 +213,15 @@ impl Draw {
         if which.is_empty() || moves {
             return;
         }
-        let key = (self.revision, which, way.scale.to_bits());
+        let key = (
+            Arc::as_ptr(&stands.scene) as u64,
+            which,
+            way.scale.to_bits(),
+        );
         if self.ask.line.as_ref().is_none_or(|l| l.0 != key) {
-            let steps = self.picture.iter().flat_map(|p| &p.steps);
-            let steps = steps.filter(|s| {
+            let steps = stands.picture.steps.iter().filter(|s| {
                 let within = key.1.iter().any(|w| scene.within(s.element, *w));
-                within && !matches!(s.layer, Layer::Mask(_)) && self.is_seen(scene, s.element)
+                within && !matches!(s.layer, Layer::Mask(_)) && self.stands_seen(scene, s.element)
             });
             let shapes = steps.filter_map(|s| {
                 let e = &scene.elements[s.element];
@@ -310,6 +346,7 @@ impl Draw {
         may: bool,
     ) -> bool {
         self.ask.low = 0.0;
+        self.ask.lies = None;
         let place = egui::UiBuilder::new().max_rect(sky).id_salt("ask");
         let mut inside = ui.new_child(place);
         inside.set_clip_rect(sky);
@@ -472,7 +509,7 @@ impl Draw {
                 false => chat.stop(),
             }
         }
-        if let (Some(of), Some((name, does))) = (of, chat.doing()) {
+        if let (Some(of), Some((name, does)), false) = (of, chat.doing(), self.ask.pointed) {
             let p = ui.painter();
             let wide = pointer::wide(p, Some(&name), &does);
             let size = vec2(wide, pointer::HIGH);
@@ -487,7 +524,8 @@ impl Draw {
     }
 
     /// The box, which takes what is pressed on it.
-    fn ground(&self, ui: &Ui, r: Rect) {
+    fn ground(&mut self, ui: &Ui, r: Rect) {
+        self.ask.lies = Some(r);
         ui.interact(r, ui.scope_id().with("box"), Sense::click_and_drag());
         look::float(ui.painter(), r);
     }

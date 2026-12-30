@@ -82,6 +82,18 @@ impl Layers {
         self.pointed = None;
     }
 
+    /// The same for a change that came from the agent. A name goes on being typed.
+    pub fn moved(&mut self, there: impl Fn(usize) -> Option<usize>) {
+        self.changed();
+        let naming = self.naming.take();
+        self.naming = naming.and_then(|(i, name)| Some((there(i)?, name)));
+    }
+
+    /// Whether a row is pulled to another place.
+    pub fn pulls(&self) -> bool {
+        self.pulled.is_some()
+    }
+
     /// The one that the pointer is on in the list.
     pub fn pointed(&self) -> Option<usize> {
         self.pointed
@@ -205,7 +217,9 @@ impl Layers {
         }
     }
 
-    /// `gone` says which are not seen now.
+    /// `gone` says which are not seen now, and `coming` which an agent has written that are not there yet, and at which
+    /// it is just now.
+    #[allow(clippy::too_many_arguments)]
     pub fn ui(
         &mut self,
         ui: &mut Ui,
@@ -214,6 +228,7 @@ impl Layers {
         chosen: &[usize],
         gone: &[bool],
         order: &Order,
+        coming: &[(bool, bool)],
     ) -> Option<Act> {
         // What was taken on the stage comes into view, once.
         let new = self.seen != chosen;
@@ -230,7 +245,8 @@ impl Layers {
             }
         }
         self.pointed = None;
-        let rows = self.rows(scene, order);
+        let mut rows = self.rows(scene, order);
+        rows.retain(|(i, _)| !coming[*i].0);
         let mut act = None;
         let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt("layers"));
         inside.shrink_clip_rect(r);
@@ -253,6 +269,10 @@ impl Layers {
                 let on = chosen.contains(i);
                 if on && new {
                     look::into_view(ui, row);
+                }
+                if coming[*i].1 && ui.is_rect_visible(row) {
+                    ui.painter()
+                        .rect_filled(row, 6.0, NEWS.gamma_multiply(0.14));
                 }
                 if !ui.is_rect_visible(row) {
                     // Whoever goes with the keyboard or listens finds it too.

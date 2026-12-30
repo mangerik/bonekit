@@ -22,6 +22,8 @@ use crate::paint::Wipe;
 use crate::pointer::{self, Pointer, Ripple, Side};
 use crate::stage::{self, Place};
 
+pub mod sketch;
+
 /// All of one write is in the picture after so many seconds, however much it is.
 const SPAN: f64 = 2.8;
 /// A pointer begins so long after the one before it.
@@ -365,6 +367,8 @@ pub struct Places {
     points: HashMap<String, Pos2>,
     /// Of everything that is drawn, ring by ring, in points of the window.
     rings: Vec<Vec<Vec<Pos2>>>,
+    /// In Draw, where shapes stand and no character.
+    canvas: Option<sketch::Canvas>,
 }
 
 impl Default for Places {
@@ -382,6 +386,7 @@ impl Default for Places {
             ruler: None,
             bones: vec![],
             rings: vec![],
+            canvas: None,
         }
     }
 }
@@ -415,6 +420,8 @@ pub struct Show {
     hurry: bool,
     hands: Vec<Hand>,
     scene: Option<Scene>,
+    /// The same in Draw. There is never both.
+    sketch: Option<sketch::Sketch>,
     pub places: Places,
     /// What was seen of the pointers in the picture before.
     pub seen: Vec<pointer::Seen>,
@@ -463,12 +470,12 @@ fn pace(far: f32) -> f64 {
     (0.42 + f64::from(far) / 1700.0).min(0.95)
 }
 
-fn length(line: &[Pos2]) -> f32 {
+pub(crate) fn length(line: &[Pos2]) -> f32 {
     line.array_windows().map(|[a, b]| a.distance(*b)).sum()
 }
 
 /// The first part of a line.
-fn cut(line: &[Pos2], part: f32) -> Vec<Pos2> {
+pub(crate) fn cut(line: &[Pos2], part: f32) -> Vec<Pos2> {
     let mut left = length(line) * part.clamp(0.0, 1.0);
     let mut out: Vec<Pos2> = line.first().copied().into_iter().collect();
     for [a, b] in line.array_windows() {
@@ -502,12 +509,12 @@ fn some(n: usize, all: usize, one: &str) -> String {
 impl Show {
     /// Whether there is anything to show. Otherwise nothing of this costs anything.
     pub fn awake(&self) -> bool {
-        self.works || self.scene.is_some() || !self.hands.is_empty()
+        self.works || self.busy() || !self.hands.is_empty()
     }
 
     /// Whether a write is on its way into the picture. The next one waits for it.
     pub fn busy(&self) -> bool {
-        self.scene.is_some()
+        self.scene.is_some() || self.sketch.is_some()
     }
 
     /// What was shown before this write.
@@ -524,6 +531,7 @@ impl Show {
     /// next thing it does.
     pub fn stop(&mut self) {
         self.scene = None;
+        self.sketch = None;
         self.hands.clear();
         self.marked.clear();
         self.painted = None;
@@ -543,7 +551,7 @@ impl Show {
             if !self.away {
                 self.enter();
             }
-        } else if self.scene.is_none() {
+        } else if !self.busy() {
             for hand in &mut self.hands {
                 if hand.leaves == f64::INFINITY {
                     let end = hand.then(now, 0.7, Way::Glide(Spot::Door, -20.0), None);
@@ -571,8 +579,9 @@ impl Show {
         self.clock += dt.min(0.05) * (1.0 + self.haste);
         let now = self.clock;
         self.hands.retain(|h| h.leaves + 0.25 > now);
-        let over = |s: &Scene| s.end.is_some_and(|end| now > end);
-        if self.scene.as_ref().is_some_and(over) {
+        let ends = self.scene.as_ref().and_then(|s| s.end);
+        let ends = ends.or(self.sketch.as_ref().and_then(|s| s.end));
+        if ends.is_some_and(|end| now > end) {
             // What points at something of the scene stays where that was.
             let places = &self.places;
             for leg in self.hands.iter_mut().flat_map(|h| &mut h.legs) {
@@ -588,6 +597,7 @@ impl Show {
                 }
             }
             self.scene = None;
+            self.sketch = None;
             self.hurry = false;
         }
     }
@@ -898,11 +908,6 @@ impl Show {
         let old = &scene.before.finished.character;
         let mut jobs: Vec<Job> = vec![];
 
-        // The longest lines first. Each pointer takes the next one when it is done.
-        let long = |i: usize| self.places.rings[i].first().map_or(0.0, |r| length(r));
-        let mut order: Vec<usize> = (0..scene.drawn.len()).collect();
-        order.sort_by(|a, b| long(*b).total_cmp(&long(*a)));
-
         let seen = |names: Vec<Row>| {
             let rows = names
                 .into_iter()
@@ -1009,39 +1014,8 @@ impl Show {
             .count();
         let lists = rows + usize::from(!layers.is_empty());
         let most = ON_STAGE.min(HANDFUL - lists);
-        let middle = |i: usize| {
-            let line = self.places.rings[i].first();
-            Rect::from_points(line.map_or(&[], |l| &l[..])).center()
-        };
-        // What lies close together is drawn by the same one, or their tags would cover each other.
-        let mut draws: Vec<Vec<usize>> = vec![];
-        for i in order {
-            let far = |n: &usize| middle(draws[*n][0]).distance(middle(i));
-            // With no pointer left it is the one that is near and has little to do.
-            let busy = |n: &usize| draws[*n].iter().map(|k| long(*k).sqrt()).sum::<f32>();
-            let cost = |n: &usize| far(n) + 5.0 * busy(n);
-            let near = (0..draws.len()).min_by(|a, b| far(a).total_cmp(&far(b)));
-            let free = (0..draws.len()).min_by(|a, b| cost(a).total_cmp(&cost(b)));
-            let free = free.filter(|_| draws.len() == most);
-            match near.filter(|n| far(n) < APART).or(free) {
-                Some(n) => draws[n].push(i),
-                None => draws.push(vec![i]),
-            }
-        }
-        // The smaller ones are drawn together with the one beside them.
-        let stops = |parts: Vec<usize>| {
-            let mut stops: Vec<Vec<usize>> = vec![];
-            for i in parts {
-                let far = |n: &usize| middle(stops[*n][0]).distance(middle(i));
-                let near = (0..stops.len()).min_by(|a, b| far(a).total_cmp(&far(b)));
-                match near.filter(|_| stops.len() == STOPS) {
-                    Some(n) => stops[n].push(i),
-                    None => stops.push(vec![i]),
-                }
-            }
-            stops
-        };
-        jobs.extend(draws.into_iter().map(stops).map(Job::Draw));
+        let draws = spread(&self.places, (0..scene.drawn.len()).collect(), most);
+        jobs.extend(draws.into_iter().map(Job::Draw));
         if let Some((spot, name)) = held.filter(|_| jobs.is_empty()) {
             jobs.push(Job::Move(spot, name));
         } else {
@@ -1282,6 +1256,7 @@ impl Show {
             out.push(Pointer {
                 tip: smooth(&self.places, hand, now, ROUND),
                 hangs: smooth(&self.places, hand, now, ROUND_TAG),
+                tagged: 1.0,
                 there: there as f32,
                 side: hand.side,
                 name: main.then(|| self.name.clone()),
@@ -1365,6 +1340,91 @@ fn trail(places: &Places, hand: &Hand, now: f64) -> (Vec<Pos2>, f32) {
     (cut(&line, (LONG / all).min(1.0)), much)
 }
 
+/// Which lines each pointer goes along, one after the other, and which others are drawn with each of them.
+fn spread(places: &Places, mut order: Vec<usize>, most: usize) -> Vec<Vec<Vec<usize>>> {
+    // The longest lines first. Each pointer takes the next one when it is done.
+    let long = |i: usize| places.rings[i].first().map_or(0.0, |r| length(r));
+    order.sort_by(|a, b| long(*b).total_cmp(&long(*a)));
+    let middle = |i: usize| {
+        let line = places.rings[i].first();
+        Rect::from_points(line.map_or(&[], |l| &l[..])).center()
+    };
+    // What lies close together is drawn by the same one, or their tags would cover each other.
+    let mut draws: Vec<Vec<usize>> = vec![];
+    for i in order {
+        let far = |n: &usize| middle(draws[*n][0]).distance(middle(i));
+        // With no pointer left it is the one that is near and has little to do.
+        let busy = |n: &usize| draws[*n].iter().map(|k| long(*k).sqrt()).sum::<f32>();
+        let cost = |n: &usize| far(n) + 5.0 * busy(n);
+        let near = (0..draws.len()).min_by(|a, b| far(a).total_cmp(&far(b)));
+        let free = (0..draws.len()).min_by(|a, b| cost(a).total_cmp(&cost(b)));
+        let free = free.filter(|_| draws.len() == most);
+        match near.filter(|n| far(n) < APART).or(free) {
+            Some(n) => draws[n].push(i),
+            None => draws.push(vec![i]),
+        }
+    }
+    // The smaller ones are drawn together with the one beside them.
+    let stops = |parts: Vec<usize>| {
+        let mut stops: Vec<Vec<usize>> = vec![];
+        for i in parts {
+            let far = |n: &usize| middle(stops[*n][0]).distance(middle(i));
+            let near = (0..stops.len()).min_by(|a, b| far(a).total_cmp(&far(b)));
+            match near.filter(|_| stops.len() == STOPS) {
+                Some(n) => stops[n].push(i),
+                None => stops.push(vec![i]),
+            }
+        }
+        stops
+    };
+    draws.into_iter().map(stops).collect()
+}
+
+/// Sends a pointer along these lines and gives every line and colour its seconds. It begins at the first of the three
+/// numbers, needs the second to get there, and has the third for the rest. `says` gives the words while a line is drawn and
+/// while its colour comes. Gives when all of it is there.
+fn trace(
+    parts: &[Vec<usize>],
+    hand: &mut Hand,
+    [begin, glide, left]: [f64; 3],
+    drawn: &mut [Drawn],
+    places: &Places,
+    says: &dyn Fn(usize, &str) -> [Option<String>; 2],
+) -> f64 {
+    // A longer line takes longer, but not as much longer as it is.
+    let much = |stop: &Vec<usize>| {
+        let line = places.rings[stop[0]].first().map_or(0.0, |r| length(r));
+        f64::from(line.max(20.0)).sqrt()
+    };
+    let all: f64 = parts.iter().map(much).sum();
+    let mut end = begin;
+    let mut last = None;
+    for (n, stop) in parts.iter().enumerate() {
+        let i = &stop[0];
+        let each = ((left - FILL - 0.1) * much(stop) / all).min(1.45);
+        let what = match drawn[*i].keys.last() {
+            Some(Key::Part(name)) => name.clone(),
+            _ => "face".into(),
+        };
+        let [words, then] = says(*i, &what);
+        let hop = if n == 0 { glide } else { 0.28 * each };
+        let swing = if n == 0 { 30.0 } else { 14.0 };
+        // Over the character, because that is where it draws.
+        let way = Way::Glide(Spot::Ring(*i), swing);
+        let there = hand.then(begin, hop, way, words.clone());
+        let long = if n == 0 { each } else { 0.72 * each };
+        let done = hand.then(begin, long, Way::Trace(*i), words);
+        end = hand.then(begin, 0.0, Way::Rest, then.clone());
+        last = then;
+        for i in stop {
+            drawn[*i].line = [there, done];
+            drawn[*i].fill = [done - 0.06, done - 0.06 + FILL];
+        }
+    }
+    hand.then(begin, 0.4, Way::Rest, last);
+    end + FILL
+}
+
 /// One thing for one pointer.
 enum Job {
     /// Parts, one after the other. It goes along the first of each few, and the others are drawn with it.
@@ -1412,38 +1472,14 @@ impl Job {
         let left = until - begin - glide;
         match self {
             Job::Draw(parts) => {
-                // A longer line takes longer, but not as much longer as it is.
-                let much = |stop: &Vec<usize>| {
-                    let line = places.rings[stop[0]].first().map_or(0.0, |r| length(r));
-                    f64::from(line.max(20.0)).sqrt()
-                };
-                let all: f64 = parts.iter().map(much).sum();
-                let mut end = begin;
-                for (n, stop) in parts.iter().enumerate() {
-                    let i = &stop[0];
-                    let each = ((left - FILL - 0.1) * much(stop) / all).min(1.45);
-                    let what = match scene.drawn[*i].keys.last() {
-                        Some(Key::Part(name)) => spoken(name),
-                        _ => "face".into(),
-                    };
+                let says = |_, name: &str| {
+                    let what = spoken(name);
                     let what = if main { format!("the {what}") } else { what };
                     let words = say("draws", what);
-                    let hop = if n == 0 { glide } else { 0.28 * each };
-                    let swing = if n == 0 { 30.0 } else { 14.0 };
-                    // Over the character, because that is where it draws.
-                    let way = Way::Glide(Spot::Ring(*i), swing);
-                    let there = hand.then(begin, hop, way, words.clone());
-                    let long = if n == 0 { each } else { 0.72 * each };
-                    let done = hand.then(begin, long, Way::Trace(*i), words.clone());
-                    end = hand.then(begin, 0.0, Way::Rest, words);
-                    for i in stop {
-                        scene.drawn[*i].line = [there, done];
-                        scene.drawn[*i].fill = [done - 0.06, done - 0.06 + FILL];
-                    }
-                }
-                let words = hand.legs.last().and_then(|l| l.words.clone());
-                hand.then(begin, 0.4, Way::Rest, words);
-                end + FILL
+                    [words.clone(), words]
+                };
+                let times = [begin, glide, left];
+                trace(&parts, hand, times, &mut scene.drawn, places, &says)
             }
             Job::Move(spot, name) => {
                 let words = say("moves", name);

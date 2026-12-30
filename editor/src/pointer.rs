@@ -116,9 +116,11 @@ pub fn shapes(p: &Painter, all: &[Pointer], sky: Rect, window: Rect) -> (Shape, 
         );
         let least = taken.iter().map(|t| gap(tag, *t)).fold(AIR, f32::min);
         let part = ((least - NONE) / (AIR - NONE)).clamp(0.0, 1.0);
-        taken.push(tag);
-        out.push(one.shape(p, tag, part * part * (3.0 - 2.0 * part)));
-        let there = part * one.there > 0.0;
+        if one.tagged > 0.0 {
+            taken.push(tag);
+        }
+        out.push(one.shape(p, tag, one.tagged * part * part * (3.0 - 2.0 * part)));
+        let there = part * one.there * one.tagged > 0.0;
         seen.push((one.tip, there.then_some(tag), one.words.clone()));
     }
     out.reverse();
@@ -129,6 +131,8 @@ pub struct Pointer {
     pub tip: Pos2,
     /// Where the tag hangs, a little behind the pointer.
     pub hangs: Pos2,
+    /// How much of the tag is seen, from 0 to 1. Without a place where it covers nothing there is only the arrow.
+    pub tagged: f32,
     /// From 0 to 1.
     pub there: f32,
     pub side: Side,

@@ -411,18 +411,6 @@ impl Stage {
             .image(canvas.id, r, look::whole(), Color32::WHITE);
     }
 
-    /// The outlines of parts that are drawn just now.
-    pub fn pens(&self, ui: &Ui, r: Rect, pens: Vec<Pen>) {
-        let p = ui.painter().with_clip_rect(r);
-        for pen in pens {
-            let ends = [pen.points.first(), pen.points.last()];
-            for at in ends.into_iter().flatten() {
-                p.circle_filled(*at, pen.width / 2.0, pen.color);
-            }
-            p.add(Shape::line(pen.points, Stroke::new(pen.width, pen.color)));
-        }
-    }
-
     /// The boxes of the game: what touches walls, and what an attack hits. `clip` with the second in it.
     pub fn boxes(&self, ui: &Ui, r: Rect, c: &Character, place: Place, clip: Option<(usize, f64)>) {
         let p = ui.painter().with_clip_rect(r);
@@ -804,6 +792,18 @@ impl Stage {
 pub enum Zoom {
     By(f32),
     Fit,
+}
+
+/// The outlines of what is drawn just now.
+pub fn pens(ui: &Ui, r: Rect, pens: Vec<Pen>) {
+    let p = ui.painter().with_clip_rect(r);
+    for pen in pens {
+        let ends = [pen.points.first(), pen.points.last()];
+        for at in ends.into_iter().flatten() {
+            p.circle_filled(*at, pen.width / 2.0, pen.color);
+        }
+        p.add(Shape::line(pen.points, Stroke::new(pen.width, pen.color)));
+    }
 }
 
 /// How large what is on the stage is, at the lower right.

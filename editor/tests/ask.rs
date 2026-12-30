@@ -6,9 +6,10 @@ mod kit;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use bonekit_editor::LEAST;
 use eframe::egui::{Event, Key, Modifiers, Pos2, Rect, Vec2, pos2, vec2};
 use egui_kittest::kittest::Queryable;
-use kit::{Window, copy_of, own_folder, programs};
+use kit::{Window, copy_of, own_folder, programs, settings, settings_alone};
 use serde_json::Value;
 
 const SIZE: Vec2 = vec2(1440.0, 900.0);
@@ -536,5 +537,304 @@ fn asks_for_a_part_of_a_character() {
     t.wait_for("Before");
     let document = t.window.harness.state().document().unwrap();
     assert!(document.problems.is_empty() && document.character.is_some());
+    t.gone();
+}
+
+/// A hat, a cheek and a scarf that were not there, a body in another colour, and a leg less.
+fn dressed() -> String {
+    let leg = NUBI.split_inclusive('\n').find(|l| l.contains("\"leg-2\""));
+    let hat = r##"  <path id="hat" fill="#17181B" d="M250 150L290 40L380 52L392 162Z"/>
+  <circle id="cheek" cx="292" cy="268" r="14" fill="#FF9EBB"/>
+  <rect id="scarf" x="226" y="318" width="176" height="26" rx="13" fill="#FF5A3C"/>
+</svg>"##;
+    let text = NUBI.replace(leg.unwrap(), "").replace("</svg>", hat);
+    text.replace(
+        "id=\"belly\" fill=\"#A9A2FF\"",
+        "id=\"belly\" fill=\"#FFD98A\"",
+    )
+}
+
+impl Test {
+    /// The box of a drawing in the window.
+    fn place(&self, [x0, y0, x1, y1]: [f64; 4]) -> Rect {
+        let whole = Rect::from_min_size(pos2(0.0, 0.0), SIZE);
+        let app = self.window.harness.state();
+        let at = |p| app.place_of_drawing(p, whole);
+        Rect::from_min_max(at([x0, y0]), at([x1, y1]))
+    }
+
+    /// The colour in the window at a place of the drawing.
+    fn colour(&mut self, at: [f64; 2]) -> [u8; 3] {
+        let at = self.place([at[0], at[1], at[0], at[1]]).min;
+        let zoom = self.window.harness.ctx.pixels_per_point();
+        let picture = self.window.harness.render().unwrap();
+        let [r, g, b, _] = picture
+            .get_pixel((at.x * zoom) as u32, (at.y * zoom) as u32)
+            .0;
+        [r, g, b]
+    }
+
+    fn words(&self) -> Vec<String> {
+        let all = self.window.harness.state().agent_pointers().iter();
+        all.map(|p| p.2.clone()).collect()
+    }
+}
+
+const HAT: [u8; 3] = [0x17, 0x18, 0x1B];
+
+fn near(a: [u8; 3], b: [u8; 3]) -> bool {
+    a.iter().zip(b).all(|(a, b)| a.abs_diff(b) < 12)
+}
+
+#[test]
+fn what_the_agent_draws_has_its_line_first_and_then_its_colour() {
+    let mut t = Test::open("line", NUBI);
+    t.ask("Grow a hat, a cheek and a scarf");
+    t.wait_for("Grow a hat");
+    t.order("draft drawing.svg");
+    t.window.run(60);
+    let paper = t.colour([300.0, 60.0]);
+    t.draw(&dressed());
+    // What it has drawn, each with its box.
+    let new = [
+        t.place([250.0, 40.0, 392.0, 162.0]),
+        t.place([278.0, 254.0, 306.0, 282.0]),
+        t.place([226.0, 318.0, 402.0, 344.0]),
+    ];
+    let mut said: Vec<String> = vec![];
+    let mut coloured = None;
+    let mut frames = 0;
+    let mut began = false;
+    while !began || t.window.harness.state().agent_draws() {
+        t.window.run(1);
+        if t.window.harness.state().agent_draws() {
+            began = true;
+            frames += 1;
+            let seen = t.window.harness.state().agent_pointers().to_vec();
+            for (_, tag, words) in &seen {
+                for (tag, new) in tag.iter().flat_map(|t| new.iter().map(move |n| (t, n))) {
+                    let over = tag.intersect(*new);
+                    assert!(!over.is_positive(), "{words} at {frames}: {tag} {new}");
+                }
+                if tag.is_some() && !said.contains(words) {
+                    said.push(words.clone());
+                }
+            }
+            if frames % 12 == 0 {
+                t.window.picture(&format!("pointer-{:02}", frames / 12));
+                let has = near(t.colour([300.0, 60.0]), HAT);
+                assert!(has || coloured.is_none(), "it goes again");
+                if has && coloured.is_none() {
+                    coloured = Some(frames);
+                }
+            }
+        }
+        assert!(frames < 200, "it takes too long");
+    }
+    // Its line needs some time before the colour comes.
+    assert!(coloured.is_some_and(|f| f > 24), "{coloured:?}");
+    assert!(frames <= 185, "{frames}");
+    let has = |begin: &str| said.iter().any(|w| w.starts_with(begin));
+    assert!(has("draws") && has("colours"), "{said:?}");
+    assert!(!near(paper, HAT));
+    assert_eq!(t.text(), NUBI, "nothing of it is in the drawing yet");
+    t.window.run(2);
+    t.window.picture("pointer-there");
+    assert!(near(t.colour([300.0, 60.0]), HAT));
+    // The agent goes on, and then it is done: nothing comes a second time.
+    t.end();
+    assert!(!t.window.harness.state().agent_draws());
+    assert_eq!(t.text(), dressed());
+    assert!(near(t.colour([300.0, 60.0]), HAT));
+    t.gone();
+}
+
+#[test]
+fn a_press_ends_the_show_and_the_hand_goes_on() {
+    let mut t = Test::open("press", NUBI);
+    let tail = t.at_shape("tail") - vec2(40.0, 0.0);
+    t.click(tail);
+    t.ask("Grow the tail fluffier");
+    t.order("draft drawing.svg");
+    t.wait_for("Grow the tail fluffier");
+    t.draw(&fluffy());
+    let mut waited = 0;
+    while !t.window.harness.state().agent_draws() {
+        t.window.run(1);
+        waited += 1;
+        assert!(waited < 300, "nothing comes");
+    }
+    t.window.run(80);
+    t.window.picture("pointer-change");
+    let tail_box = t.place([117.0, 183.0, 257.0, 386.0]);
+    for (_, tag, words) in t.window.harness.state().agent_pointers() {
+        let over = tag.map(|t| t.intersect(tail_box));
+        assert!(over.is_none_or(|o| !o.is_positive()), "{words}");
+    }
+    assert!(t.window.harness.state().agent_draws());
+    // The ear is pulled away in the middle of it. All of the tail is there at once, and the hand has the ear.
+    let ear = t.at_shape("ear") - vec2(0.0, 60.0);
+    t.window.pull(ear, vec2(60.0, 0.0));
+    assert!(!t.window.harness.state().agent_draws());
+    assert!(near(t.colour([160.0, 240.0]), [0xFF, 0xD9, 0x8A]));
+    t.window.picture("pointer-pulls");
+    t.window.release(ear + vec2(60.0, 0.0));
+    t.window.run(2);
+    let mine = t.text();
+    assert!(mine != NUBI && !mine.contains("#FFD98A"));
+    assert!(near(t.colour([160.0, 240.0]), [0xFF, 0xD9, 0x8A]));
+    // The next thing it writes comes the same way, and is taken back while the pointer still moves.
+    t.draw(&fluffy().replace("#FFD98A", "#00AA55"));
+    t.window.run(6);
+    t.end();
+    t.wait_for("Before");
+    t.window.press("Take back");
+    t.window.run(3);
+    assert_eq!(t.text(), mine);
+    assert!(!t.window.harness.state().agent_draws());
+    t.window.picture("pointer-back");
+    let there = t.colour([160.0, 240.0]);
+    assert!(near(there, [0x63, 0x5B, 0xFF]), "{there:?}");
+    t.gone();
+}
+
+#[test]
+fn what_is_done_can_be_kept_while_the_pointer_still_moves() {
+    let mut t = Test::open("kept", NUBI);
+    let tail = t.at_shape("tail") - vec2(40.0, 0.0);
+    t.click(tail);
+    t.ask("Grow the tail fluffier");
+    t.order("draft drawing.svg");
+    t.wait_for("Grow the tail fluffier");
+    // Its write and its end come at once, so that all of the show is after the end.
+    let file = t.folder.with_file_name("new.svg");
+    std::fs::write(&file, fluffy()).unwrap();
+    t.order(&format!("draw {}", file.display()));
+    t.end();
+    t.wait_for("Keep");
+    assert!(t.window.harness.state().agent_draws());
+    t.window.run(20);
+    t.window.press("Keep");
+    t.window.run(3);
+    assert!(t.text().contains("#FFD98A") && !t.said("Before"));
+    t.window.run(200);
+    assert!(!t.window.harness.state().agent_draws());
+    assert!(near(t.colour([160.0, 240.0]), [0xFF, 0xD9, 0x8A]));
+    assert!(t.window.harness.state().agent_pointers().is_empty());
+    t.gone();
+}
+
+#[test]
+fn with_less_motion_a_change_is_there_at_once() {
+    let folder = own_folder("ask-still").join("my-game/nubi");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("drawing.svg"), NUBI).unwrap();
+    let mut window = {
+        let _alone = settings_alone();
+        std::fs::create_dir_all(settings()).unwrap();
+        std::fs::write(settings().join("welcome.txt"), "shown").unwrap();
+        std::fs::write(settings().join("motion.txt"), "less").unwrap();
+        let window = Window::started(Some(folder.clone()), SIZE, 1.0);
+        std::fs::remove_file(settings().join("motion.txt")).unwrap();
+        window
+    };
+    let places = programs(&folder, &["claude-agent-acp", "bonekit"]);
+    window.harness.state_mut().look_for_agents_in(places);
+    window.run(3);
+    let mut t = Test {
+        folder,
+        window,
+        n: 0,
+    };
+    t.ask("Grow a hat, a cheek and a scarf");
+    t.wait_for("Grow a hat");
+    t.draw(&dressed());
+    let start = Instant::now();
+    while !near(t.colour([300.0, 60.0]), HAT) {
+        t.window.run(1);
+        assert!(!t.window.harness.state().agent_draws());
+        assert!(start.elapsed() < Duration::from_secs(20), "it never comes");
+    }
+    assert!(t.window.harness.state().agent_pointers().is_empty());
+    t.end();
+    assert_eq!(t.text(), dressed());
+    t.gone();
+}
+
+/// Rows of stones, each row a group.
+fn wall(rows: usize, across: usize, colour: impl Fn(usize) -> String) -> String {
+    let mut out = String::from(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 480\">\n<g id=\"wall\">\n",
+    );
+    for row in 0..rows {
+        out += &format!("<g id=\"row-{row}\">\n");
+        for n in 0..across {
+            let (x, y) = (20 + n * 440 / across, 20 + row * 440 / rows);
+            let (w, h) = (360 / across, 360 / rows);
+            out += &format!(
+                "<path id=\"stone-{row}-{n}\" fill=\"{}\" d=\"M{x} {y}h{w}c4 0 4 4 4 8v{h}h-{w}c-4 0 -4 -4 -4 -8z\"/>\n",
+                colour(row)
+            );
+        }
+        out += "</g>\n";
+    }
+    out + "</g>\n</svg>\n"
+}
+
+#[test]
+fn a_whole_drawing_anew_comes_in_groups_and_without_a_stop() {
+    // Twenty rows of twenty, more than twelve groups.
+    let mut t = Test::open("wall", &wall(20, 20, |_| "#445566".into()));
+    t.ask("Grow it colourful");
+    t.wait_for("Grow it");
+    let new = wall(20, 20, |row| {
+        format!("#{:02X}66{:02X}", 80 + row * 8, 200 - row * 8)
+    });
+    t.draw(&new);
+    let (mut frames, mut slowest) = (0, Duration::ZERO);
+    let mut began = false;
+    let mut words: Vec<String> = vec![];
+    while !began || t.window.harness.state().agent_draws() {
+        let start = Instant::now();
+        t.window.run(1);
+        began |= t.window.harness.state().agent_draws();
+        if began {
+            slowest = slowest.max(start.elapsed());
+            frames += 1;
+            words.extend(t.words());
+        }
+        if frames == 90 {
+            t.window.picture("pointer-wall");
+        }
+        assert!(frames < 200, "it takes too long");
+    }
+    words.sort();
+    words.dedup();
+    println!("{frames} pictures, the slowest took {slowest:?}, {words:?}");
+    assert!(words.iter().any(|w| w.ends_with("shapes")), "{words:?}");
+    assert!(near(t.colour([25.0, 25.0]), [80, 0x66, 200]));
+    t.end();
+    assert_eq!(t.text(), new);
+    t.gone();
+}
+
+#[test]
+fn it_is_at_work_in_the_smallest_window_too() {
+    let mut t = Test::open("small", NUBI);
+    t.window.harness.set_size(LEAST);
+    t.window.run(5);
+    t.ask("Grow a hat, a cheek and a scarf");
+    t.wait_for("Grow a hat");
+    t.draw(&dressed());
+    let start = Instant::now();
+    while !t.window.harness.state().agent_draws() {
+        t.window.run(1);
+        assert!(start.elapsed() < Duration::from_secs(20), "it never comes");
+    }
+    t.window.run(75);
+    t.window.picture("pointer-small-line");
+    t.window.run(40);
+    t.window.picture("pointer-small-colour");
+    t.end();
     t.gone();
 }

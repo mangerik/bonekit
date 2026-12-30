@@ -18,6 +18,7 @@ use crate::clicks;
 use crate::document::Document;
 use crate::look::{self, ACCENT, ACCENT_LIGHT, BRIGHT, EDGE, MEDIUM, MUTED, SIZE, SOFT, TEXT};
 use crate::paint::{Atlas, Canvas, Painter, View};
+use crate::show::Show;
 use crate::stage;
 
 mod arrange;
@@ -26,6 +27,7 @@ mod ask;
 mod corners;
 mod design;
 mod layers;
+mod live;
 mod pencil;
 mod points;
 pub mod stand;
@@ -354,16 +356,21 @@ impl Picture {
 
     /// Those elements that `shown` picks, each moved by what `by` says.
     fn frame(&self, shown: impl Fn(usize) -> bool, by: impl Fn(usize) -> Option<Affine>) -> Frame {
-        let mut frame = Frame {
-            vertices: self.vertices.clone(),
-            ..Frame::default()
-        };
-        for (i, [points, _]) in self.of.iter().enumerate() {
-            if let Some(by) = by(i).filter(|_| shown(i)) {
-                shift(&mut frame.vertices[points.clone()], by);
-            }
-        }
-        for (step, lower) in self.steps.iter().zip(&self.lower) {
+        self.part(0..self.steps.len(), shown, by)
+    }
+
+    /// The same of only some of its steps, by their numbers.
+    fn part(
+        &self,
+        which: impl Iterator<Item = usize>,
+        shown: impl Fn(usize) -> bool,
+        by: impl Fn(usize) -> Option<Affine>,
+    ) -> Frame {
+        let mut frame = Frame::default();
+        // Where the points of an element are that stands at its own place, for its line and for what is inside.
+        let mut laid: Vec<Option<u32>> = vec![None; self.of.len()];
+        for n in which {
+            let (step, lower) = (&self.steps[n], &self.lower[n]);
             let i = step.element;
             let [points, corners] = &self.of[i];
             let corners = match step.line {
@@ -373,24 +380,35 @@ impl Picture {
             if corners.is_empty() || !shown(i) {
                 continue;
             }
-            let first = frame.indices.len() as u32;
-            let corners = &self.indices[corners];
-            if step.again.is_none() && *lower == 0.0 {
-                frame.indices.extend_from_slice(corners);
-            } else {
-                let (from, base) = (points.start as u32, frame.vertices.len() as u32);
-                frame.vertices.extend_from_within(points.clone());
-                let new = &mut frame.vertices[base as usize..];
-                for v in new.iter_mut() {
-                    v.uv[1] += lower;
+            let own = step.again.is_none() && *lower == 0.0;
+            let base = match laid[i].filter(|_| own) {
+                Some(base) => base,
+                None => {
+                    let base = frame.vertices.len();
+                    let points = &self.vertices[points.clone()];
+                    frame.vertices.extend_from_slice(points);
+                    let new = &mut frame.vertices[base..];
+                    if let Some(by) = by(i) {
+                        shift(new, by);
+                    }
+                    if !own {
+                        for v in new.iter_mut() {
+                            v.uv[1] += lower;
+                        }
+                        if let Some(again) = step.again {
+                            shift(new, again);
+                        }
+                    }
+                    base as u32
                 }
-                if let Some(again) = step.again {
-                    shift(new, again);
-                }
-                frame
-                    .indices
-                    .extend(corners.iter().map(|n| n - from + base));
+            };
+            if own {
+                laid[i] = Some(base);
             }
+            let from = points.start as u32;
+            let first = frame.indices.len() as u32;
+            let corners = self.indices[corners].iter();
+            frame.indices.extend(corners.map(|n| n - from + base));
             let count = frame.indices.len() as u32 - first;
             match frame.batches.last_mut() {
                 Some(last) if last.layer == step.layer => last.count += count,
@@ -495,7 +513,9 @@ pub struct Draw {
     version: u64,
     /// Why the drawing cannot be read as it is now. The one before stays in view then.
     broken: Option<String>,
-    picture: Option<Picture>,
+    picture: Option<Arc<Picture>>,
+    /// What an agent has written and is not in the drawing yet.
+    live: live::Live,
     canvas: Option<Canvas>,
     /// 1 shows the whole drawing.
     zoom: f32,
@@ -546,6 +566,7 @@ impl Default for Draw {
             version: 0,
             broken: None,
             picture: None,
+            live: live::Live::default(),
             canvas: None,
             zoom: 1.0,
             moved: Vec2::ZERO,
@@ -605,7 +626,7 @@ impl Draw {
                 self.follow(&scene.0, document.shown_drawing());
                 self.moved_by = scene.1;
                 self.order = self.stand.order(&scene.0, &scene.2);
-                self.picture = Some(Picture::new(painter, &scene.0, scene.2));
+                self.picture = Some(Arc::new(Picture::new(painter, &scene.0, scene.2)));
                 let scene = scene.0;
                 self.layers.changed();
                 self.dots = design::dots(&document.drawing, &scene);
@@ -785,6 +806,11 @@ impl Draw {
         self.ask.prompts()
     }
 
+    /// Whether the pointer of the agent is on the canvas, which says then what it does.
+    pub fn points_at(&mut self, there: bool) {
+        self.ask.pointed = there;
+    }
+
     /// What the next message is about: what is chosen.
     pub fn asks(&self) -> Asks {
         Asks {
@@ -832,7 +858,8 @@ impl Draw {
     /// Where the drawing lies on the stage.
     pub fn way(&self, sky: Rect) -> Way {
         let board = stage::board(sky);
-        let scene = self.scene.as_ref();
+        let ahead = self.live.ahead.as_ref().map(|a| &a.stood.scene);
+        let scene = ahead.or(self.scene.as_ref());
         let frame = scene.and_then(|s| s.frame.or_else(|| s.elements[0].bounds));
         let frame = frame.filter(|f| f.width() > 0.0 && f.height() > 0.0);
         let frame = frame.unwrap_or(kurbo::Rect::new(0.0, 0.0, 512.0, 512.0));
@@ -889,8 +916,20 @@ impl Draw {
         !scene.is(i, |e| e.hidden) && !self.is_aside(scene, i)
     }
 
+    /// The same for what stands on the canvas, where the elements may have other numbers.
+    fn stands_seen(&self, scene: &Scene, i: usize) -> bool {
+        let there = |i: &usize| self.ahead_of(*i);
+        let chosen: Vec<usize> = self.chosen.iter().filter_map(there).collect();
+        let inside = self.ahead_of(self.inside).unwrap_or(0);
+        !scene.is(i, |e| e.hidden) && !self.is_aside_of(scene, i, &chosen, inside)
+    }
+
     /// Whether it is not seen while the character stands, and nobody has it in hand either.
     fn is_aside(&self, scene: &Scene, i: usize) -> bool {
+        self.is_aside_of(scene, i, &self.chosen, self.inside)
+    }
+
+    fn is_aside_of(&self, scene: &Scene, i: usize, chosen: &[usize], inside: usize) -> bool {
         if self.stand.is_empty() {
             return false;
         }
@@ -899,7 +938,7 @@ impl Draw {
             let e = &scene.elements[at];
             if e.id.as_ref().is_some_and(|id| self.stand.is_aside(id)) {
                 let held = |c: &usize| scene.within(*c, at) || (*c != 0 && scene.within(at, *c));
-                return !self.chosen.iter().any(held) && !held(&self.inside);
+                return !chosen.iter().any(held) && !held(&inside);
             }
             at = e.up;
         }
@@ -1292,9 +1331,10 @@ impl Draw {
             self.group(document, painter, now);
         }
         if pressed(Modifiers::NONE, Key::F2)
-            && let (Some(scene), [one]) = (&self.scene, &self.chosen[..])
+            && let [one] = self.chosen[..]
+            && let (Some(stands), Some(one)) = (self.stands(), self.ahead_of(one))
         {
-            self.layers.name(scene, *one);
+            self.layers.name(&stands.scene, one);
         }
         if pressed(Modifiers::COMMAND, Key::A)
             && let Some(scene) = self.scene.clone()
@@ -2104,7 +2144,14 @@ impl Draw {
     }
 
     /// Paints the ground, the drawing and the frame around what is chosen.
-    pub fn paint(&mut self, ui: &Ui, sky: Rect, document: &Document, painter: &Painter) {
+    pub fn paint(
+        &mut self,
+        ui: &Ui,
+        sky: Rect,
+        document: &Document,
+        painter: &Painter,
+        show: &mut Show,
+    ) {
         let p = ui.painter().with_clip_rect(sky);
         let ground = if self.light() {
             look::SHEET
@@ -2116,14 +2163,14 @@ impl Draw {
             stage::dots(ui, &p, sky);
         }
         let way = self.way(sky);
-        let Some(scene) = self.scene.clone() else {
+        let (Some(scene), Some(stands)) = (self.scene.clone(), self.stands()) else {
             return;
         };
         let ink = |part: f32| match self.light() {
             true => look::INK.gamma_multiply(part * 1.6),
             false => look::white(part),
         };
-        if let Some(frame) = scene.frame {
+        if let Some(frame) = stands.scene.frame {
             let paper = Rect::from_two_pos(
                 way.at(Point::new(frame.x0, frame.y0)),
                 way.at(Point::new(frame.x1, frame.y1)),
@@ -2138,10 +2185,12 @@ impl Draw {
         if self.canvas.as_ref().is_none_or(|c| c.size() != size) {
             self.canvas = Some(painter.canvas(size));
         }
-        let (way_of_hand, chosen) = (self.by, self.chosen.clone());
+        let way_of_hand = self.by;
+        let chosen = self.chosen.iter().filter_map(|i| self.ahead_of(*i));
+        let chosen: Vec<usize> = chosen.collect();
         let by = |i: usize| {
             let held = way_of_hand != Affine::IDENTITY;
-            let held = held && chosen.iter().any(|c| scene.within(i, *c));
+            let held = held && chosen.iter().any(|c| stands.scene.within(i, *c));
             held.then_some(way_of_hand)
         };
         // Inside of an edge that cuts, only the file itself says what is seen.
@@ -2151,34 +2200,47 @@ impl Draw {
         });
         let cut = cut.flatten();
         // A pull changes the numbers of no element.
-        let seen: Vec<bool> = (0..scene.elements.len())
-            .map(|i| self.is_seen(&scene, i))
+        let seen: Vec<bool> = (0..stands.scene.elements.len())
+            .map(|i| self.stands_seen(&stands.scene, i))
             .collect();
         // The pen shows its line itself until that is done.
-        let drawn = self.pen_draws(&scene);
+        let drawn = self.pen_draws(&scene).and_then(|i| self.ahead_of(i));
         let seen = |i: usize| seen.get(i).is_some_and(|s| *s) && Some(i) != drawn;
         let cut = cut.or_else(|| self.pulled_picture(painter));
         let cut = cut.or_else(|| self.round_picture(painter, document));
         let new = self.pen_picture(painter, &scene);
-        let canvas = self.canvas.as_mut().expect("made above");
+        self.lay_show(show, sky);
+        let mut canvas = self.canvas.take().expect("made above");
         let view = View {
             scale: [way.scale * zoom; 2],
             shift: ((way.corner - sky.min.to_vec2()) * zoom).into(),
         };
         let clear = Some(wgpu::Color::TRANSPARENT);
-        if let Some(picture) = &cut {
+        let mut onto = live::Onto {
+            painter,
+            canvas: &mut canvas,
+            view,
+            sky,
+            zoom,
+        };
+        let passing = cut.is_none() && self.paint_passing(ui, show, way, &seen, &mut onto);
+        let canvas = self.canvas.insert(canvas);
+        if passing {
+            // It has painted all of it.
+        } else if let Some(picture) = &cut {
             let frame = picture.frame(seen, |_| None);
             painter.draw(&frame, &picture.atlas, canvas, view, clear);
-        } else if let Some(picture) = &self.picture {
-            let frame = picture.frame(seen, by);
-            painter.draw(&frame, &picture.atlas, canvas, view, clear);
+        } else {
+            let frame = stands.picture.frame(seen, by);
+            painter.draw(&frame, &stands.picture.atlas, canvas, view, clear);
         }
         if let Some(new) = &new {
             let frame = new.frame(|_| true, |_| None);
             painter.draw(&frame, &new.atlas, canvas, view, None);
         }
         p.image(canvas.id, sky, look::whole(), Color32::WHITE);
-        self.blue_line(ui, &p, &scene, way);
+        self.blue_line(ui, &p, way, show);
+        stage::pens(ui, sky, self.pens(show));
         self.frames(ui, &p, &scene, way);
     }
 
@@ -2190,9 +2252,18 @@ impl Draw {
         text: Result<String, String>,
     ) -> Option<Picture> {
         let lines = (!document.is_drawing()).then(|| bonekit_core::Lines::of(&document.text));
-        let scene = Scene::read(&text.ok()?, lines.as_ref()).ok()?;
+        let text = self.with_theirs(document, text.ok()?);
+        let scene = Scene::read(&text, lines.as_ref()).ok()?;
         let (scene, _, steps) = self.laid(Arc::new(scene));
         Some(Picture::new(painter, &scene, steps))
+    }
+
+    /// The text of the hand with what an agent has written so far.
+    fn with_theirs(&self, document: &Document, text: String) -> String {
+        let Some(ahead) = &self.live.ahead else {
+            return text;
+        };
+        bonekit_core::merge(&document.drawing, &text, &ahead.stood.text).map_or(text, |j| j.0)
     }
 
     /// Whether something around what is chosen cuts it off, or shows less of it where it lies on something else.
@@ -2253,7 +2324,7 @@ impl Draw {
         // What a press would take.
         if self.drag.is_none()
             && self.tool == Tool::Select
-            && let Some(i) = self.layers.pointed()
+            && let Some(i) = self.layers.pointed().and_then(|i| self.in_hand(i))
             && i < scene.elements.len()
         {
             for k in scene.whole(i) {
@@ -2355,12 +2426,22 @@ impl Draw {
     }
 
     /// The layers at the left, below their title.
-    pub fn side(&mut self, ui: &mut Ui, r: Rect, document: &mut Document, painter: &Painter) {
-        let Some(scene) = self.scene.clone() else {
+    pub fn side(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        document: &mut Document,
+        painter: &Painter,
+        show: &Show,
+    ) {
+        let (Some(scene), Some(stands)) = (self.scene.clone(), self.stands()) else {
             return;
         };
+        // What the agent has drawn is in the list as soon as it has its colour.
+        let all = 0..stands.scene.elements.len();
+        let coming: Vec<(bool, bool)> = all.clone().map(|i| self.is_coming(i, show)).collect();
         let title = r.with_max_y(r.top() + 36.0);
-        let count = scene.elements.len() - 1;
+        let count = coming.iter().skip(1).filter(|c| !c.0).count();
         look::title(ui.painter(), title, None, "Layers", &count.to_string());
         let list = r.with_min_y(title.bottom()).with_max_x(r.right() - 1.0);
         if count == 0 {
@@ -2369,17 +2450,45 @@ impl Draw {
             look::note(ui.painter(), list, &mut y, says);
             return;
         }
-        if let Some(picture) = self.picture.as_ref().filter(|_| !document.in_gesture()) {
+        if !document.in_gesture() {
             let zoom = ui.pixels_per_point();
-            self.layers.paint(painter, &scene, picture, zoom);
+            self.layers
+                .paint(painter, &stands.scene, &stands.picture, zoom);
         }
-        self.layers.marked = self.ask.marked(&self.lent);
+        let there = |all: &[usize]| -> Vec<usize> {
+            all.iter().filter_map(|i| self.ahead_of(*i)).collect()
+        };
+        let (marked, busy) = self.ask.marked(&self.lent);
+        let (marked, chosen) = (there(&marked), there(&self.chosen));
+        self.layers.marked = (marked, busy);
         self.layers.light = self.light();
-        let gone = |i: usize| self.is_aside(&scene, i);
-        let gone: Vec<bool> = (0..scene.elements.len()).map(gone).collect();
+        let gone: Vec<bool> = all
+            .map(|i| !self.stands_seen(&stands.scene, i) && !stands.scene.is(i, |e| e.hidden))
+            .collect();
+        let ahead = self.live.ahead.as_ref();
+        let order = ahead.map_or(&self.order, |a| &a.order);
         let act = self
             .layers
-            .ui(ui, list, &scene, &self.chosen, &gone, &self.order);
+            .ui(ui, list, &stands.scene, &chosen, &gone, order, &coming);
+        // The numbers of the list are those of what stands on the canvas.
+        let own = |act: Act| {
+            let at = |i: usize| self.in_hand(i).ok_or(());
+            Ok::<_, ()>(match act {
+                Act::Choose(i, more) => Act::Choose(at(i)?, more),
+                Act::Hide(i, hidden) => Act::Hide(at(i)?, hidden),
+                Act::Lock(i, locked) => Act::Lock(at(i)?, locked),
+                Act::Rename(i, name) => Act::Rename(at(i)?, name),
+                Act::Order(into, below) => Act::Order(at(into)?, below.map(at).transpose()?),
+            })
+        };
+        let act = match act.map(own).transpose() {
+            Ok(act) => act,
+            Err(()) => {
+                // Only the agent has it so far.
+                self.ask.refuse(ui.input(|i| i.time));
+                None
+            }
+        };
         let now = ui.input(|i| i.time);
         if self.broken.is_some() || document.looks_back() {
             return;

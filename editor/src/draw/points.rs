@@ -572,8 +572,18 @@ impl Draw {
         small: &Scene,
         sketch: &Sketch,
     ) -> Option<Picture> {
-        let picture = self.picture.as_ref()?;
-        Some(picture.with(painter, small, AHEAD, sketch.root))
+        let scene = self.scene.as_ref()?;
+        // Where the agent has written too, its shapes stay in view as long as this one is still the same in both.
+        let ahead = self.live.ahead.as_ref().and_then(|a| {
+            let root = self.ahead_of(sketch.root)?;
+            let same = a.stood.scene.whole(root).len() == scene.whole(sketch.root).len();
+            same.then_some((&a.stood.picture, root))
+        });
+        let (picture, root) = match ahead {
+            Some(ahead) => ahead,
+            None => (self.picture.as_ref()?, sketch.root),
+        };
+        Some(picture.with(painter, small, AHEAD, root))
     }
 
     /// The keys that are about points. True if one of them was pressed.

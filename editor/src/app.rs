@@ -856,6 +856,11 @@ impl App {
         self.tab.show.busy()
     }
 
+    /// Whether something the agent has written is on its way into the picture.
+    pub fn agent_draws(&self) -> bool {
+        self.tab.show.busy()
+    }
+
     /// The pointers of an agent at work, as the switch in the list does it but without remembering it.
     pub fn show_agent(&mut self, shown: bool) {
         self.tab.stage.shows.agent = shown;
@@ -1118,9 +1123,13 @@ impl App {
             .tab
             .document
             .as_ref()
-            // What is tried is always the last good version.
+            // What is tried is always the last good version. In Draw everything is there at once if somebody wants less motion.
             .filter(|_| {
-                let still = matches!(self.tab.mode, Mode::Try | Mode::Draw);
+                let still = match self.tab.mode {
+                    Mode::Try => true,
+                    Mode::Draw => self.tab.show.calm,
+                    _ => false,
+                };
                 self.tab.stage.shows.agent && !still
             })
         else {
@@ -1141,7 +1150,8 @@ impl App {
         });
         let key = |e: &egui::Event| matches!(e, egui::Event::Key { pressed: true, .. });
         let types = ctx.text_edit_focused() || !ctx.input(|i| i.events.iter().any(key));
-        let given_up = self.tab.show.busy() && !document.has_news();
+        let draws = self.tab.mode == Mode::Draw;
+        let given_up = !draws && self.tab.show.busy() && !document.has_news();
         if turned || takes || !types || document.looks_back() || given_up {
             self.tab.show.stop();
         }
@@ -1151,7 +1161,7 @@ impl App {
         let comes = written.is_some() && written != here && document.problems.is_empty();
         let doing = self.tab.chat.doing();
         let doing = doing.or_else(|| {
-            let comes = comes && document.has_news();
+            let comes = !draws && comes && document.has_news();
             Some((
                 self.tab.chat.agent_name().filter(|_| comes)?,
                 "is done".into(),
@@ -1165,6 +1175,19 @@ impl App {
 
     /// The pointers of the agent, over everything that stands in the window.
     fn point(&mut self, ui: &Ui, at: egui::layers::ShapeIdx) {
+        if self.tab.mode == Mode::Draw {
+            let p = ui.painter();
+            let show = &mut self.tab.show;
+            show.plan_sketch();
+            let mut all = show.pointers();
+            show.hang_tags(&mut all, &|name, words| pointer::wide(p, name, words));
+            let Places { sky, window, .. } = show.places;
+            let (shape, seen) = pointer::shapes(p, &all, sky, window);
+            show.seen = seen;
+            let under = pointer::ripples(&show.ripples());
+            p.set(at, egui::Shape::Vec(vec![under, shape]));
+            return ui.ctx().request_repaint();
+        }
         let Some(shown) = &self.tab.shown else { return };
         let c = &shown.finished.character;
         let places = &mut self.tab.show.places;
@@ -2055,7 +2078,11 @@ impl App {
         // What the hand has just changed is seen in this frame already.
         draw.refresh(document, &self.painter);
         draw.follow_answer(document, &self.tab.chat);
-        draw.paint(ui, sky, document, &self.painter);
+        let show = &mut self.tab.show;
+        let shows = self.tab.stage.shows.agent && !show.calm;
+        draw.follow_agent(document, &self.tab.chat, show, &self.painter, shows);
+        draw.points_at(show.points());
+        draw.paint(ui, sky, document, &self.painter, show);
         draw.over(ui, sky, document);
         let chat = &mut self.tab.chat;
         if draw.asking(ui, sky, document, &self.painter, chat, view, may) {
@@ -2069,7 +2096,10 @@ impl App {
         ui.painter().rect_filled(r, 0.0, PANEL);
         look::hair_down(ui.painter(), r.right() - 1.0, r.y_range(), look::LINE);
         if let (Mode::Draw, Some(document)) = (self.tab.mode, &mut self.tab.document) {
-            return self.tab.draw.side(ui, r, document, &self.painter);
+            return self
+                .tab
+                .draw
+                .side(ui, r, document, &self.painter, &self.tab.show);
         }
         let (Some(shown), Some(document)) = (&self.tab.shown, &self.tab.document) else {
             return;
@@ -3602,6 +3632,9 @@ impl eframe::App for App {
         let ui = &mut inside;
         self.watch_agent(&ctx, whole);
         self.refresh(&ctx);
+        if self.tab.mode != Mode::Draw {
+            self.tab.draw.leave(&mut self.tab.show);
+        }
         ui.painter().rect_filled(whole, 0.0, PANEL);
         self.keys_everywhere(ui);
         if self.welcome.is_some() {
@@ -3735,7 +3768,16 @@ impl eframe::App for App {
         self.tab.play.pass(dt);
         let awake = self.tab.show.awake();
         if awake {
-            self.tab.show.pass(dt);
+            // On the canvas a change is there after its seconds, also where few pictures are painted in one.
+            let mut left = match draws {
+                true => f64::from(ctx.input(|i| i.stable_dt).min(0.5)),
+                false => dt,
+            };
+            while left > 0.05 && draws {
+                self.tab.show.pass(0.05);
+                left -= 0.05;
+            }
+            self.tab.show.pass(left);
             self.tab.show.places.sky = sky;
             self.tab.show.places.window = whole.with_max_x(self.areas(whole).dock.left());
         }
@@ -3798,7 +3840,7 @@ impl eframe::App for App {
             self.tab
                 .stage
                 .character(ui, sky, &self.painter, shown, &now, place, drawn);
-            self.tab.stage.pens(ui, sky, pens);
+            crate::stage::pens(ui, sky, pens);
             // Bones do not lie over parts that are drawn just now.
             let draws = awake && self.tab.show.draws();
             let bare =

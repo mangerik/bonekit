@@ -167,6 +167,18 @@ impl Document {
         bones
     }
 
+    /// The drawing of the window with what the agent has written so far. None if nobody could join the two.
+    pub fn with_answer(&self, theirs: &str) -> Option<String> {
+        let request = self.request.as_ref()?;
+        let base = &request.base[1];
+        if request.whole && self.drawing == *base {
+            return Some(theirs.into());
+        }
+        let lent: &[String] = if request.whole { &[] } else { &request.lent };
+        let join = |a: &str, b: &str, c: &str| bonekit_core::join(a, b, c, lent);
+        joined(base, &self.drawing, theirs, join).map(|j| j.0)
+    }
+
     /// Whether an agent works on it, and its answer is still to come.
     pub fn is_lent(&self) -> bool {
         self.request.is_some()
