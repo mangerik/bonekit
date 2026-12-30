@@ -2176,7 +2176,7 @@ fn sheet(tool: &Tool, ctx: &egui::Context) -> Option<Sheet> {
 }
 
 /// Base64 as the protocol writes pictures.
-fn decode(text: &str) -> Option<Vec<u8>> {
+pub fn decode(text: &str) -> Option<Vec<u8>> {
     let (mut out, mut bits, mut filled) = (Vec::with_capacity(text.len() / 4 * 3), 0u32, 0);
     for c in text.trim_end_matches('=').bytes() {
         let n = match c {

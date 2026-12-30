@@ -1053,6 +1053,12 @@ impl App {
                 self.tab.design |= self.tab.chat.items.is_empty();
             }
         }
+        if document.character.is_none()
+            && !document.problems.is_empty()
+            && let Some(first) = self.tab.first.as_mut().filter(|f| f.hides())
+        {
+            document.character = first.stand_in(&document.name);
+        }
         let Some(finished) = document.character.clone() else {
             return;
         };
@@ -1622,7 +1628,10 @@ impl App {
         if free && pressed(Key::ArrowRight) {
             self.tab.play.nudge(c, 1.0);
         }
-        let order: Vec<usize> = clips::groups(c).into_iter().flat_map(|g| g.1).collect();
+        let order = clips::groups(c).into_iter().flat_map(|g| g.1);
+        let hidden = &self.tab.moves.hidden;
+        let order = order.filter(|i| !hidden.contains(&c.clips[*i].name));
+        let order: Vec<usize> = order.collect();
         let place = order
             .iter()
             .position(|i| *i == self.tab.play.clip)
@@ -1687,7 +1696,10 @@ impl App {
                 let why = "This is just a drawing. Press \"Make it move\", or ask your agent for it, and it gets its joints and moves";
                 look::only_one(ui, modes, &names, on, why);
             } else if self.tab.is_new() {
-                let why = "It is being made. All of these open when your agent is done";
+                let why = match self.tab.chat.busy() {
+                    true => "It is being made. All of these open when your agent is done",
+                    false => "It is not finished. All of these open when it is",
+                };
                 look::only_one(ui, modes, &names, on, why);
             } else if let Some(i) = look::choices(ui, modes, &names, &[], keys, on) {
                 self.turn_to(all[i].0);
@@ -1867,7 +1879,11 @@ impl App {
         }
         let size = vec2(text.size().x + 28.0, 28.0);
         let r = Rect::from_min_size(pos2(right - size.x, y - 14.0), size);
-        let opens = document.problems.is_empty() && hints > 0;
+        // Over something that is not finished the list stays shut until it is asked for.
+        let opens = match document.problems.is_empty() {
+            true => hints > 0,
+            false => is_new && !writes,
+        };
         let response = if opens {
             let response = look::press(ui, r, &name, Some(self.tab.hints));
             if response.hovered() {
@@ -2416,16 +2432,19 @@ impl App {
         let (Some(document), true) = (&mut self.tab.document, self.tab.shown.is_some()) else {
             return;
         };
-        let sheet = self.tab.stage.middle(sky);
+        let stage = &self.tab.stage;
+        let sheets = [stage.middle(sky), stage.sheet(sky)];
         let (chat, calm) = (&self.tab.chat, self.tab.show.calm);
-        match first.ui(ui, sheet, chat, &document.name, calm) {
+        match first.ui(ui, sheets, chat, &document.name, calm) {
             Some(first::Pressed::Again) => {
-                let message = first.message();
+                let message = first.message(ui.ctx());
                 self.tab.chat.send(message, document, ui.ctx());
             }
             Some(first::Pressed::Keep) => {
-                first.finish();
-                self.tab.first = None;
+                first.keep(document);
+                if !first.hides() {
+                    self.tab.first = None;
+                }
             }
             None => {}
         }
@@ -2668,10 +2687,13 @@ impl App {
             .hints
             .as_ref()
             .filter(|h| self.tab.hints && !h.is_empty());
+        let is_new = self.tab.is_new();
         let (list, title, about, color) = match (document.problems.len(), hints) {
             (0, None) => return,
             // What does not fit together while the agent writes one file after the other is shown when it has finished.
             (1.., _) if self.tab.chat.busy() => return,
+            // The stage says that it is not finished, and what can be done.
+            (1.., _) if is_new && !self.tab.hints => return,
             (0, Some(hints)) => {
                 let about = "none of them stops a build";
                 (hints, "Hints".to_string(), about, SOFT)
@@ -2683,7 +2705,8 @@ impl App {
                     format!("{n} mistakes")
                 };
                 let about = match self.tab.shown {
-                    Some(_) => "the last good result is shown",
+                    Some(_) if !is_new => "the last good result is shown",
+                    Some(_) => "what can be shown is shown",
                     None => "",
                 };
                 (&document.problems, title, about, HIT)
@@ -2735,7 +2758,8 @@ impl App {
             });
         let close =
             Rect::from_center_size(pos2(r.right() - 19.0, r.top() + 21.0), vec2(22.0, 22.0));
-        if document.problems.is_empty() && look::tool(ui, close, "x", "Close", "", None).clicked() {
+        let shuts = document.problems.is_empty() || is_new;
+        if shuts && look::tool(ui, close, "x", "Close", "", None).clicked() {
             self.tab.hints = false;
         }
     }

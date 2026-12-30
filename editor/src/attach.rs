@@ -40,6 +40,21 @@ pub struct Picture {
 }
 
 impl Picture {
+    /// One that was sent before, with the same bytes.
+    pub fn sent(name: &str, bytes: Vec<u8>, ctx: &egui::Context) -> Option<Picture> {
+        let pixels = image::load_from_memory(&bytes).ok()?.into_rgba8();
+        let size = [pixels.width() as usize, pixels.height() as usize];
+        let small = Small {
+            kind: match bytes.starts_with(b"\x89PNG") {
+                true => "image/png",
+                false => "image/jpeg",
+            },
+            colors: ColorImage::from_rgba_unmultiplied(size, &pixels),
+            bytes,
+        };
+        Some(small.picture(name, ctx))
+    }
+
     /// Its pixels, and itself as PNG, which is what lies in the folder of a character made after it.
     pub fn png(&self) -> Result<(RgbaImage, Vec<u8>), String> {
         let failed = |e: image::ImageError| format!("{}: {e}", self.name);

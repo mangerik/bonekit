@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use bonekit_editor::App;
-use eframe::egui::{Event, Key, pos2, vec2};
+use eframe::egui::{Event, Key, Modifiers, Rect, ViewportEvent, ViewportId, pos2, vec2};
 use egui_kittest::kittest::Queryable;
 use kit::own;
 use kit::{Window, drop_files, own_folder, programs, root};
@@ -140,6 +140,32 @@ const KINDS: [(&str, &str, &str); 3] = [
     ("UI component", "ui", "Grow a switch with a moon"),
 ];
 
+/// What fits none of the samples: other groups, so that the old character.toml is wrong until it is written too.
+const LAMP: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+<g id="post"><rect x="370" y="380" width="60" height="320" fill="#00C040"/></g>
+<g id="shade"><path d="M300 400 L340 260 L460 260 L500 400 Z" fill="#00FF40"/></g>
+</svg>
+"##;
+
+const LAMP_DATA: &str = r#"[character]
+kind = "mascot"
+origin = [400, 700]
+shadow = [90, 12]
+
+[bones]
+root = ["", [400, 700]]
+post = ["root", [400, 700]]
+shade = ["post", [400, 390]]
+
+[parts]
+post = { bone = "post" }
+shade = { bone = "shade" }
+
+[clip.nod]
+length = 2.0
+shade = [[0, 0], [1, 8], [2, 0]]
+"#;
+
 /// One part in another colour, with everything on it.
 fn repainted(kind: &str, drawing: &str) -> String {
     let all = match kind {
@@ -239,7 +265,6 @@ fn a_new_component_is_seen_as_it_is_written() {
     grows(2);
 }
 
-/// However it ends, there is a line about it and a way on.
 /// Agents write the drawing a minute before character.toml. What is drawn is seen meanwhile, and only once.
 #[test]
 fn the_drawing_is_seen_before_it_can_move() {
@@ -248,11 +273,7 @@ fn the_drawing_is_seen_before_it_can_move() {
     let mut window = open(&home, &folder);
     make(&mut window, "Mascot", "Grow a green lamp", "new-one");
     wait(&mut window, |w| works(w.harness.state()));
-    let new = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
-<g id="post"><rect x="370" y="380" width="60" height="320" fill="#00C040"/></g>
-<g id="shade"><path d="M300 400 L340 260 L460 260 L500 400 Z" fill="#00FF40"/></g>
-</svg>
-"##;
+    let new = LAMP;
     let place = folder.parent().unwrap().parent().unwrap();
     std::fs::write(place.join("new.svg"), new).unwrap();
     order(
@@ -279,24 +300,7 @@ fn the_drawing_is_seen_before_it_can_move() {
     assert_eq!(points(&mut window, warm), 0, "and nothing of the sample");
     assert!(written(&window, "Nothing to play yet") && written(&window, "The bones come next."));
     // Now it gets its bones and a move.
-    let data = r#"[character]
-kind = "mascot"
-origin = [400, 700]
-shadow = [90, 12]
-
-[bones]
-root = ["", [400, 700]]
-post = ["root", [400, 700]]
-shade = ["post", [400, 390]]
-
-[parts]
-post = { bone = "post" }
-shade = { bone = "shade" }
-
-[clip.nod]
-length = 2.0
-shade = [[0, 0], [1, 8], [2, 0]]
-"#;
+    let data = LAMP_DATA;
     writes(&folder, 2, data, new);
     wait(&mut window, |w| there(w, "nod"));
     window.picture("made-sketch-3-bones");
@@ -311,6 +315,7 @@ shade = [[0, 0], [1, 8], [2, 0]]
     gone(&home);
 }
 
+/// However it ends, there is a line about it and a way on.
 #[test]
 fn says_when_nothing_came_and_tries_again() {
     for (wish, says) in [
@@ -422,6 +427,344 @@ fn half_of_it_stays_half_when_the_window_was_closed() {
     gone(&home);
 }
 
+/// Lets the agent write this drawing alone.
+fn draws(folder: &Path, n: usize, drawing: &str) {
+    let file = folder.parent().unwrap().join(format!("new {n}.svg"));
+    std::fs::write(&file, drawing).unwrap();
+    order(folder, n, &format!("draw {}", file.display()));
+}
+
+fn drawn(window: &Window, drawing: &str) -> bool {
+    let document = window.harness.state().document().unwrap();
+    document.drawing == drawing && document.current()
+}
+
+/// Closed while the drawing and character.toml do not fit together, which is how most of the time passes: what is there
+/// is seen, there is a way on, and whoever keeps it never sees the sample.
+fn closed_in_the_middle(at: usize) {
+    for ends in ENDS {
+        closed_so(at, ends);
+    }
+}
+
+/// The editor ends without a word, or the person closes it and says so when it asks.
+const ENDS: [&str; 2] = ["crash", "close"];
+
+fn ends(mut window: Window, how: &str) {
+    if how == "close" {
+        let input = window.harness.input_mut();
+        let events = &mut input.viewports.entry(ViewportId::ROOT).or_default().events;
+        events.push(ViewportEvent::Close);
+        window.run(3);
+        window.press("Stop it");
+        window.run(3);
+        eframe::App::on_exit(window.harness.state_mut());
+    }
+}
+
+fn closed_so(at: usize, how: &str) {
+    let (label, kind, wish) = KINDS[at];
+    let home = home(&format!("made-closed-{kind}-{how}"));
+    let folder = home.join("new-one");
+    let mut window = open(&home, &folder);
+    make(&mut window, label, wish, "new-one");
+    let sample = files(&folder);
+    draws(&folder, 1, LAMP);
+    wait(&mut window, |w| drawn(w, LAMP));
+    ends(window, how);
+    let seen = |window: &mut Window, when: &str| {
+        window.run(60);
+        window.picture(&format!("made-closed-{kind}-{when}"));
+        // A small red sign stands at what is wrong.
+        assert!(points(window, warm) < 100, "{kind}, {when}: the sample");
+        // Of a control nobody knows yet which part is seen when.
+        let green = points(window, green);
+        assert!(kind == "ui" || green > 2000, "{kind}, {when}: {green}");
+    };
+    let mut window = open(&folder, &folder);
+    seen(&mut window, "1-again");
+    assert!(written(&window, "It is not finished"), "{kind}");
+    assert!(there(&window, "Try again"), "{kind}");
+    // In the smallest window both have their place too.
+    let usual = window.harness.ctx.content_rect().size();
+    window.harness.set_size(bonekit_editor::LEAST);
+    window.run(60);
+    window.picture(&format!("made-closed-{kind}-least"));
+    let buttons = ["Try again", "Keep it as it is"];
+    let [again, keep] = buttons.map(|b| window.harness.get_by_label(b).rect());
+    let least = Rect::from_min_size(pos2(0.0, 0.0), bonekit_editor::LEAST);
+    assert!(least.contains_rect(again) && least.contains_rect(keep) && !again.intersects(keep));
+    window.harness.set_size(usual);
+    window.run(10);
+    window.press("Keep it as it is");
+    seen(&mut window, "2-kept");
+    assert!(!there(&window, "Try again") && !there(&window, "Keep it as it is"));
+    // What is wrong stands behind its count, and not over what was kept.
+    let count = window.harness.state().document().unwrap().problems.len();
+    assert!(!written(&window, "character.toml:"));
+    window.press(&format!("{count} mistakes"));
+    assert!(written(&window, "character.toml:"));
+    window.press("Close");
+    assert!(!written(&window, "character.toml:"));
+    drop(window);
+    let mut window = open(&folder, &folder);
+    seen(&mut window, "3-kept-again");
+    assert!(!there(&window, "Try again"), "{kind}: it was kept");
+    // Somebody makes it fit. Then it is what the files say, also the next time.
+    let whole = match kind {
+        "ui" => [sample[0].clone(), repainted(kind, &sample[1])],
+        _ => [LAMP_DATA.to_string(), LAMP.to_string()],
+    };
+    std::fs::write(folder.join("drawing.svg"), &whole[1]).unwrap();
+    std::fs::write(folder.join("character.toml"), &whole[0]).unwrap();
+    wait(&mut window, |w| {
+        !written(w, "Nothing to play yet") && drawn(w, &whole[1])
+    });
+    drop(window);
+    let window = open(&folder, &folder);
+    assert!(!written(&window, "Nothing") && !there(&window, "Try again"));
+    gone(&home);
+}
+
+#[test]
+fn a_character_closed_in_the_middle_can_go_on() {
+    closed_in_the_middle(0);
+}
+
+#[test]
+fn a_mascot_closed_in_the_middle_can_go_on() {
+    closed_in_the_middle(1);
+}
+
+#[test]
+fn a_component_closed_in_the_middle_can_go_on() {
+    closed_in_the_middle(2);
+}
+
+/// The fourth kind has no sample, but a drawing of the person. After a crash that comes back as it was, what the agent had
+/// drawn is one step away, and the file stays until somebody saves. Whoever closed it keeps both, as the question says.
+#[test]
+fn an_own_drawing_closed_in_the_middle_is_as_it_was_drawn() {
+    for how in ENDS {
+        own_drawing_closed_so(how);
+    }
+}
+
+fn own_drawing_closed_so(how: &str) {
+    let home = home(&format!("made-closed-own-{how}"));
+    let folder = home.join("lamp");
+    std::fs::create_dir_all(&folder).unwrap();
+    let shade = LAMP.lines().position(|l| l.contains("shade")).unwrap();
+    let lines = LAMP.lines().enumerate().filter(|(i, _)| *i != shade);
+    let post: String = lines.map(|(_, l)| format!("{l}\n")).collect();
+    std::fs::write(folder.join("drawing.svg"), &post).unwrap();
+    let mut window = open(&folder, &folder);
+    window.press("Chat");
+    type_in(&mut window, "Say what should change", "Grow a shade");
+    window.key(Key::Enter);
+    if there(&window, "Go on") {
+        window.press("Go on");
+    }
+    wait(&mut window, |w| works(w.harness.state()));
+    draws(&folder, 1, LAMP);
+    // It works in the files, and the window takes them as its own when it is done.
+    wait(&mut window, |w| {
+        std::fs::read_to_string(folder.join("drawing.svg")).unwrap() == LAMP && there(w, "shade")
+    });
+    ends(window, how);
+    let mut window = open(&folder, &folder);
+    window.run(60);
+    window.picture(&format!("made-closed-own-{how}"));
+    let drawing = |w: &Window| w.harness.state().document().unwrap().drawing.clone();
+    let crash = how == "crash";
+    assert_eq!(drawing(&window), if crash { &*post } else { LAMP });
+    let says = written(&window, "The editor closed while the AI was at work.");
+    assert_eq!(says, crash);
+    assert!(!written(&window, "It is not finished") && !there(&window, "Try again"));
+    assert!(there(&window, "Say what should change"));
+    let on_disk = std::fs::read_to_string(folder.join("drawing.svg")).unwrap();
+    assert_eq!(on_disk, LAMP);
+    if crash {
+        window.command(Modifiers::COMMAND, Key::Z);
+        assert_eq!(drawing(&window), LAMP);
+    }
+    drop(window);
+    gone(&home);
+}
+
+/// The same without closing: the agent ends with a drawing that nothing fits.
+#[test]
+fn what_is_kept_is_not_the_sample() {
+    let home = home("made-keep");
+    let folder = home.join("new-one");
+    let mut window = open(&home, &folder);
+    make(&mut window, "Mascot", "Grow a green lamp", "new-one");
+    draws(&folder, 1, LAMP);
+    order(&folder, 2, "end");
+    wait(&mut window, |w| there(w, "Keep it as it is"));
+    window.press("Keep it as it is");
+    window.run(60);
+    assert!(
+        points(&mut window, warm) < 100,
+        "only the sign at what is wrong"
+    );
+    assert!(points(&mut window, green) > 2000);
+    // The agent is asked in the chat, and makes it fit.
+    writes(&folder, 1, LAMP_DATA, LAMP);
+    type_in(&mut window, "Say what should change", "Grow");
+    window.key(Key::Enter);
+    wait(&mut window, |w| {
+        there(w, "nod") && !works(w.harness.state()) && !w.harness.state().agent_shows()
+    });
+    window.run(10);
+    window.picture("made-keep-fits");
+    assert!(!there(&window, "Try again") && points(&mut window, green) > 2000);
+    gone(&home);
+}
+
+/// A colour of the sample first, and then a whole new drawing.
+#[test]
+fn a_new_drawing_is_seen_after_a_small_change_too() {
+    let home = home("made-twice");
+    let folder = home.join("new-one");
+    let mut window = open(&home, &folder);
+    make(&mut window, "Mascot", "Grow a green lamp", "new-one");
+    let new = repainted("mascot", &files(&folder)[1]);
+    draws(&folder, 1, &new);
+    wait(&mut window, |w| drawn(w, &new));
+    window.settle();
+    draws(&folder, 2, LAMP);
+    wait(&mut window, |w| drawn(w, LAMP));
+    wait(&mut window, |w| written(w, "The bones come next."));
+    drop(window);
+    gone(&home);
+}
+
+/// The keys go through the moves that the list shows, and to none of the sample.
+#[test]
+fn the_keys_find_no_move_of_the_sample() {
+    let home = home("made-keys");
+    let folder = home.join("new-one");
+    let mut window = open(&home, &folder);
+    make(&mut window, "Mascot", "Grow a waving lamp", "new-one");
+    let [data, drawing] = files(&folder);
+    let new = data.replacen(
+        "[clip.cheer]\nlength = 1.6",
+        "[clip.cheer]\nlength = 1.7",
+        1,
+    );
+    assert_ne!(new, data);
+    writes(&folder, 1, &new, &repainted("mascot", &drawing));
+    wait(&mut window, |w| there(w, "cheer"));
+    window.run(60);
+    for key in [Key::ArrowUp, Key::ArrowDown, Key::ArrowDown] {
+        window.key(key);
+        window.run(3);
+        assert!(!written(&window, "Nothing to play yet"), "{key:?}");
+    }
+    drop(window);
+    gone(&home);
+}
+
+/// A flash that the agent has drawn is seen with its move, before the agent is done.
+#[test]
+fn an_effect_is_seen_with_its_move() {
+    let home = home("made-effect");
+    let folder = home.join("new-one");
+    let mut window = open(&home, &folder);
+    make(&mut window, "Mascot", "Grow a flash", "new-one");
+    let [data, drawing] = files(&folder);
+    let data = data.replacen(
+        "[clip.cheer]\nlength = 1.6",
+        "[clip.cheer]\nlength = 1.7",
+        1,
+    ) + "\n[effects]\nflash = { frames = [\"flash1\"], clips = [\"cheer\"], at = [400, 400], step = 0.5, loop = true }\n";
+    let flash = "<g id=\"flash1\"><rect x=\"300\" y=\"300\" width=\"200\" height=\"200\" fill=\"#00FF40\"/></g></svg>";
+    let drawing = drawing.replacen("</svg>", flash, 1);
+    writes(&folder, 1, &data, &drawing);
+    wait(&mut window, |w| there(w, "cheer"));
+    window.run(60);
+    window.picture("made-effect");
+    let problems = &window.harness.state().document().unwrap().problems;
+    assert!(problems.is_empty(), "{problems:?}");
+    assert!(points(&mut window, green) > 1000);
+    drop(window);
+    gone(&home);
+}
+
+/// The words stay readable when the light sheet is pulled away from under them.
+#[test]
+fn the_words_have_a_light_ground_everywhere() {
+    let home = home("made-moved");
+    let folder = home.join("new-one");
+    let mut window = open(&home, &folder);
+    make(&mut window, "Mascot", "hello", "new-one");
+    wait(&mut window, |w| there(w, "Try again"));
+    let (from, to) = (pos2(500.0, 250.0), pos2(500.0, 900.0));
+    window.harness.drag_at(from);
+    window.run(2);
+    window.harness.hover_at(to);
+    window.run(2);
+    window.harness.drop_at(to);
+    window.run(10);
+    window.picture("made-moved");
+    let said = window
+        .harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|s| match &s.shape {
+            eframe::egui::Shape::Text(t) if t.galley.text() == "Nothing is drawn yet" => {
+                Some(t.visual_bounding_rect())
+            }
+            _ => None,
+        });
+    let said = said.expect("it is said").expand(3.0);
+    let picture = window.harness.render().unwrap();
+    let light = picture.enumerate_pixels().filter(|(x, y, c)| {
+        said.contains(pos2(*x as f32, *y as f32)) && c.0[..3].iter().all(|n| *n > 180)
+    });
+    let part = light.count() as f32 / said.area();
+    assert!(part > 0.5, "{part}");
+    gone(&home);
+}
+
+/// The pictures that went along go along again, also after the window was closed.
+#[test]
+fn tries_again_with_the_same_pictures() {
+    let home = home("made-pictures");
+    let folder = home.join("ball");
+    let mut window = open(&home, &folder);
+    let files = ["one.png", "two.png"].map(|n| home.parent().unwrap().join(n));
+    for (file, shade) in files.iter().zip([90, 200]) {
+        let all = image::RgbImage::from_pixel(60, 60, image::Rgb([shade, 40, 40]));
+        all.save(file).unwrap();
+        drop_files(&mut window, &[file]);
+    }
+    wait(&mut window, |w| {
+        there_with(w, "one.png, Picture") && there_with(w, "two.png, Picture")
+    });
+    make(&mut window, "Game character", "hello", "ball");
+    wait(&mut window, |w| there(w, "Try again"));
+    let sent = || -> Vec<usize> {
+        let heard = std::fs::read_to_string(home.join("heard.jsonl")).unwrap();
+        let all = heard.lines().filter(|l| l.contains("session/prompt"));
+        all.map(|l| l.matches("\"type\":\"image\"").count())
+            .collect()
+    };
+    assert_eq!(sent(), [2]);
+    drop(window);
+    let mut window = open(&folder, &folder);
+    window.press("Try again");
+    if there(&window, "Go on") {
+        window.press("Go on");
+    }
+    wait(&mut window, |_| sent().len() == 2);
+    assert_eq!(sent(), [2, 2]);
+    drop(window);
+    gone(&home);
+}
+
 /// Taking everything back does not bring the sample.
 #[test]
 fn taken_back_there_is_nothing_again() {
@@ -492,11 +835,17 @@ fn a_picture_can_be_kept_when_the_agent_does_nothing() {
     window.run(3);
     window.picture("made-picture");
     assert_eq!(points(&mut window, warm), 0);
+    window.press("Start screen");
+    wait(&mut window, |w| written(w, "Nothing drawn yet"));
+    window.press("ball");
     window.press("Keep it as it is");
     window.settle();
     window.run(5);
     window.picture("made-picture-kept");
     assert!(points(&mut window, warm) > 500);
+    // The start screen has looked at it before.
+    window.press("Start screen");
+    wait(&mut window, |w| !written(w, "Nothing drawn yet"));
     gone(&home);
 }
 

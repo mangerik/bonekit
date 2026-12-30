@@ -23,7 +23,7 @@ use crate::chat_panel::service;
 use crate::clips;
 use crate::draw::{self, art};
 use crate::film::STRIP;
-use crate::first::First;
+use crate::first::{self, First};
 use crate::icons::icon;
 use crate::look::{
     self, BOLD, BRIGHT, EDGE, FAINT, HIT, MEDIUM, MUTED, PANEL, RAISED, SIZE, SMALL, SOFT, TEXT,
@@ -201,7 +201,9 @@ fn stamp(path: &Path) -> Stamp {
             .to_vec(),
         false => vec![path.to_path_buf()],
     };
-    let about = files.iter().filter_map(|f| std::fs::metadata(f).ok());
+    // Whether it is still what an agent begins with is part of what is shown.
+    let files = files.into_iter().chain(first::note_of(path));
+    let about = files.filter_map(|f| std::fs::metadata(f).ok());
     let about = about.filter_map(|a| Some((a.modified().ok()?, a.len())));
     about.reduce(|a, b| (a.0.max(b.0), a.1 + b.1))
 }

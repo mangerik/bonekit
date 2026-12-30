@@ -5,9 +5,10 @@
 //! Most agents write the whole drawing first, and character.toml a minute later. Until the two fit together again what is
 //! drawn stands there as it is, without moves.
 //!
-//! A note beside the settings keeps this until then, because the window may be closed in the middle.
+//! A note beside the settings keeps this until then, because the window may be closed in the middle. The pictures that
+//! went along lie beside it, for whoever tries again.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
@@ -16,11 +17,14 @@ use bonekit_core::Scene;
 use eframe::egui::{Align2, Color32, Context, Pos2, Rect, Shape, Stroke, Ui, pos2, vec2};
 use serde_json::{Value, json};
 
+use crate::acp;
 use crate::agent::Changes;
+use crate::attach::Picture;
 use crate::chat::asked::Being;
-use crate::chat::{Chat, Message};
+use crate::chat::{self, Chat, Message};
 use crate::document::{Document, Finished};
 use crate::look::{self, BOLD, NEWS, TEXT, Weight};
+use crate::text::{Entry, Outline};
 use crate::{joints, settings, show};
 
 pub struct First {
@@ -38,6 +42,12 @@ pub struct First {
     sent: usize,
     /// Something was made, and all of it is shown.
     done: bool,
+    /// It stays as it is, although its two files do not fit together. The sample is still not shown for it.
+    kept: bool,
+    /// The files are no longer the sample, also if nothing of it can be shown.
+    written: bool,
+    /// The sample was looked at to stand under what does not fit together.
+    stood_in: bool,
     /// How the one that is at it is called, because nobody knows it any more when it has died.
     agent: Option<String>,
     /// Why nobody is at it any more, although it is not done.
@@ -86,12 +96,16 @@ impl First {
             works: true,
             sent: 0,
             done: false,
+            kept: false,
+            written: false,
+            stood_in: false,
             agent: None,
             ended: None,
             seen: None,
             sketch: Sketch::default(),
         };
         first.note();
+        first.note_pictures();
         first
     }
 
@@ -102,6 +116,7 @@ impl First {
         let word = |name: &str| all[name].as_str().map(String::from);
         (word("folder")? == folder.to_string_lossy()).then_some(())?;
         let kind = word("kind")?;
+        let kept = all["kept"] == true;
         Some(First {
             folder: folder.into(),
             kind: Being::ALL.into_iter().find(|b| b.name() == kind)?,
@@ -117,8 +132,11 @@ impl First {
             works: false,
             sent: 0,
             done: false,
+            kept,
+            written: false,
+            stood_in: false,
             agent: None,
-            ended: Some("The window was closed before it was done.".into()),
+            ended: (!kept).then(|| "The window was closed before it was done.".into()),
             seen: None,
             sketch: Sketch::default(),
         })
@@ -144,6 +162,7 @@ impl First {
             "wish": self.message.text,
             "view": self.message.view,
             "traced": self.traced,
+            "kept": self.kept,
             "data": self.sample[0],
             "drawing": self.sample[1],
         });
@@ -152,14 +171,47 @@ impl First {
         let _ = bonekit_core::replace_file(&file, all.to_string().as_bytes());
     }
 
+    /// The files of the person are read once and lie anywhere, so what went along is kept as it was sent.
+    fn note_pictures(&self) {
+        let Some(file) = pictures_of(&self.folder) else {
+            return;
+        };
+        let _ = std::fs::remove_file(&file);
+        if self.message.pictures.is_empty() {
+            return;
+        }
+        let pictures = self.message.pictures.iter();
+        let pictures = pictures.map(|p| json!({ "name": p.name, "data": acp::base64(&p.bytes) }));
+        let all = json!({ "film": self.message.film, "pictures": pictures.collect::<Vec<_>>() });
+        let _ = bonekit_core::replace_file(&file, all.to_string().as_bytes());
+    }
+
+    /// The character of the sample, once. After the window was closed no other one is known while the files do not fit
+    /// together, and all that is shown until then begins with it.
+    pub fn stand_in(&mut self, name: &str) -> Option<Arc<Finished>> {
+        let again = std::mem::replace(&mut self.stood_in, true);
+        let made = (!again).then(|| Finished::of(name, self.sample.clone()));
+        made.flatten().map(Arc::new)
+    }
+
+    /// The person wants no more of the agent. What does not fit together yet is shown as before, without the sample.
+    pub fn keep(&mut self, document: &Document) {
+        if fits(document) {
+            return self.finish();
+        }
+        self.kept = true;
+        self.ended = None;
+        self.note();
+    }
+
     /// Something was made, or it is good as it is.
     pub fn finish(&mut self) {
         self.done = true;
         self.works = false;
         self.ended = None;
         self.seen = None;
-        if let Some(file) = note_of(&self.folder) {
-            let _ = std::fs::remove_file(file);
+        for file in [note_of(&self.folder), pictures_of(&self.folder)] {
+            let _ = file.map(std::fs::remove_file);
         }
     }
 
@@ -170,6 +222,7 @@ impl First {
             return;
         };
         let bare = finished.texts == self.sample;
+        self.written = [&document.text, &document.drawing] != self.sample.each_ref();
         if self.done && bare {
             // All of it was taken back.
             self.done = false;
@@ -182,11 +235,22 @@ impl First {
         if went {
             self.works = true;
             self.ended = None;
+            if std::mem::take(&mut self.kept) {
+                self.note();
+            }
         }
         if chat.busy() {
             self.works = true;
             self.ended = None;
             self.agent = chat.agent_name().or(self.agent.take());
+        } else if self.kept {
+            if fits(document) && bare {
+                self.kept = false;
+                self.ended = Some("What was made is taken back.".into());
+                self.note();
+            } else if fits(document) {
+                self.finish();
+            }
         } else if !self.works
             && !bare
             && self.ended.as_deref() == Some("What was made is taken back.")
@@ -210,7 +274,8 @@ impl First {
                 // The files are still on their way here.
                 () if !here => return,
                 () if finished.texts.each_ref() == texts => return self.finish(),
-                () if document.problems.is_empty() => return,
+                // Until then the mistakes are those of the files before.
+                () if !document.current() || document.problems.is_empty() => return,
                 // Of what does not fit together the last good version is only the sample, or half of it.
                 () => format!("What {agent} has written does not fit together yet."),
             };
@@ -231,8 +296,12 @@ impl First {
         good: &Arc<Finished>,
         ctx: &Context,
     ) -> (u64, Arc<Finished>) {
-        let halfway = !document.problems.is_empty() && good.texts == self.sample;
-        let halfway = halfway && document.drawing != self.sample[1];
+        // A colour may have been changed in the old drawing before the new one came.
+        let halfway = !document.problems.is_empty() && good.texts[0] == self.sample[0];
+        let halfway = halfway && ![&good.texts[1], &self.sample[1]].contains(&&document.drawing);
+        if !halfway {
+            self.sketch = Sketch::default();
+        }
         if halfway && let Some((of, sketch)) = self.sketched(document, ctx) {
             let version = u64::MAX - of;
             let names = |bones: bool| match bones {
@@ -302,8 +371,19 @@ impl First {
                 }
             }
         }
-        if !changes.face {
-            for (_, mesh) in &mut c.pictures {
+        // The pictures of a slash or a flash come one by one, and those of the face together.
+        let mut flashes: HashMap<String, bool> = HashMap::new();
+        if let Ok(outline) = Outline::read(&new[0]) {
+            for (name, effect) in outline.section("effects") {
+                let is_new = changes.others().contains(&format!("[effects] {name}"));
+                for frame in effect.get("frames").map(Entry::words).unwrap_or_default() {
+                    *flashes.entry(frame.into()).or_default() |= is_new;
+                }
+            }
+        }
+        for (name, mesh) in &mut c.pictures {
+            let shown = *flashes.get(name).unwrap_or(&changes.face);
+            if !shown {
                 let first = mesh.triangles.first().copied().unwrap_or_default();
                 mesh.triangles.fill(first);
             }
@@ -326,7 +406,7 @@ impl First {
                 there[up] = true;
             }
         }
-        let parts = !changes.parts.is_empty() || changes.face;
+        let parts = !changes.parts.is_empty() || changes.face || flashes.values().any(|new| *new);
         let bones = bones.iter().zip(&there);
         let bones = bones.filter(|(_, there)| !**there || !parts);
         let bones = bones.map(|(b, _)| b.name.clone()).collect();
@@ -358,14 +438,40 @@ impl First {
         self.seen.as_ref().is_some_and(|s| !s.clips.contains(name))
     }
 
-    pub fn message(&self) -> Message {
-        self.message.clone()
+    /// What was asked for, with everything that went along.
+    pub fn message(&self, ctx: &Context) -> Message {
+        let mut message = self.message.clone();
+        if message.pictures.is_empty()
+            && let Some((film, pictures)) = self.pictures(ctx)
+        {
+            (message.film, message.pictures) = (film, pictures);
+        }
+        message
+    }
+
+    fn pictures(&self, ctx: &Context) -> Option<(Option<String>, Vec<Arc<Picture>>)> {
+        let text = std::fs::read_to_string(pictures_of(&self.folder)?).ok()?;
+        let all: Value = serde_json::from_str(&text).ok()?;
+        let pictures = all["pictures"].as_array()?.iter().map(|p| {
+            let bytes = chat::decode(p["data"].as_str()?)?;
+            Picture::sent(p["name"].as_str()?, bytes, ctx).map(Arc::new)
+        });
+        let film = all["film"].as_str().map(String::from);
+        Some((film, pictures.collect::<Option<_>>()?))
     }
 
     /// In the middle of the empty stage: that it is being made, or why it is not. Above what is there already only the
-    /// second.
-    pub fn ui(&self, ui: &Ui, sheet: Rect, chat: &Chat, name: &str, calm: bool) -> Option<Pressed> {
-        let p = ui.painter().with_clip_rect(sheet);
+    /// second. `sheets` are the light sheet as it lies when nobody has moved it, and as it lies now.
+    pub fn ui(
+        &self,
+        ui: &Ui,
+        sheets: [Rect; 2],
+        chat: &Chat,
+        name: &str,
+        calm: bool,
+    ) -> Option<Pressed> {
+        let [sheet, now] = sheets;
+        let p = ui.painter();
         let center = Align2::CENTER_CENTER;
         let bare = !self.has_parts();
         let x = sheet.center().x;
@@ -377,9 +483,13 @@ impl First {
             _ => sheet.top() + 30.0,
         };
         let (title, says) = match &self.ended {
-            Some(why) if bare => ("Nothing is drawn yet".to_string(), why.clone()),
+            Some(why) if bare && !self.written => ("Nothing is drawn yet".to_string(), why.clone()),
             Some(why) => ("It is not finished".to_string(), why.clone()),
             None if !bare => return None,
+            None if self.kept => {
+                let says = "Its two files do not fit together yet.";
+                ("It cannot be shown yet".to_string(), says.to_string())
+            }
             None => {
                 let agent = chat.doing();
                 let says = agent.map(|(name, does)| format!("{name} {does}"));
@@ -387,33 +497,43 @@ impl First {
             }
         };
         if bare {
-            let seconds = if calm || self.ended.is_some() {
+            let over = self.ended.is_some() || self.kept;
+            let seconds = if calm || over {
                 None
             } else {
                 ui.ctx().request_repaint();
                 Some(ui.input(|i| i.time))
             };
-            line(&p, sheet, seconds, self.ended.is_some());
+            line(p, sheet, seconds, over);
         }
-        look::text(&p, pos2(x, y), center, &title, BOLD, 14.5, look::INK);
-        let small = look::text(
-            &p,
-            pos2(x, y + 21.0),
-            center,
-            &says,
-            TEXT,
-            look::SIZE,
-            QUIET,
-        );
-        self.ended.as_ref()?;
+        let ground = p.add(Shape::Noop);
+        let large = look::text(p, pos2(x, y), center, &title, BOLD, 14.5, look::INK);
+        let small = look::text(p, pos2(x, y + 21.0), center, &says, TEXT, look::SIZE, QUIET);
+        // The sheet may have been pulled away from under the words, which are dark.
+        let under = |r: Rect| {
+            if !now.contains_rect(r) {
+                p.set(ground, Shape::rect_filled(r, 10.0, look::SHEET));
+            }
+        };
+        let words = large.union(small).expand2(vec2(18.0, 12.0));
+        if self.ended.is_none() {
+            under(words);
+            return None;
+        }
         let names = [
             ("Try again", Weight::Solid),
             ("Keep it as it is", Weight::Ghost),
         ];
-        let names = &names[..if bare && !self.traced { 1 } else { 2 }];
-        let wide = |n: &str| look::button_width(&p, n, false);
+        let names = &names[..if bare && !self.traced && !self.written {
+            1
+        } else {
+            2
+        }];
+        let wide = |n: &str| look::button_width(p, n, false);
         let all: f32 = names.iter().map(|n| wide(n.0) + 8.0).sum::<f32>() - 8.0;
         let mut at = pos2(x - all / 2.0, small.bottom() + 10.0);
+        let buttons = Rect::from_min_size(at, vec2(all, look::BUTTON));
+        under(words.union(buttons.expand2(vec2(18.0, 12.0))));
         let mut pressed = None;
         for (n, (name, weight)) in names.iter().enumerate() {
             let r = Rect::from_min_size(at, vec2(wide(name), look::BUTTON));
@@ -512,8 +632,20 @@ fn line(p: &eframe::egui::Painter, sheet: Rect, seconds: Option<f64>, over: bool
     p.circle_filled(points[0], 6.0, color);
 }
 
+/// Whether the character is what these two files say.
+fn fits(document: &Document) -> bool {
+    let made = document.character.as_ref();
+    let texts = [&document.text, &document.drawing];
+    document.problems.is_empty() && made.is_some_and(|m| m.texts.each_ref() == texts)
+}
+
+/// Where the pictures lie that went along.
+fn pictures_of(folder: &Path) -> Option<PathBuf> {
+    Some(note_of(folder)?.with_extension("pictures"))
+}
+
 /// Where the note of this folder lies.
-fn note_of(folder: &Path) -> Option<PathBuf> {
+pub fn note_of(folder: &Path) -> Option<PathBuf> {
     // The same in every version of the program, which that of the standard library is not.
     let name = folder.to_string_lossy();
     let sum = name.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |sum, b| {
