@@ -10,17 +10,18 @@ use bonekit_core::FINISHED;
 use eframe::egui::{Event, Key, Modifiers, PointerButton, Pos2, Vec2, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
 use kit::Window;
+use kit::own;
 
 /// An empty folder for the characters of a person.
 fn home(test: &str) -> PathBuf {
     let place = kit::own_folder(test).join("characters");
-    let _ = std::fs::remove_dir_all(&place);
+    let _ = own::remove(&place);
     std::fs::create_dir_all(&place).unwrap();
     place
 }
 
 fn gone(home: PathBuf) {
-    std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
+    own::remove(home.parent().unwrap()).unwrap();
 }
 
 fn there(window: &Window, name: &str) -> bool {
@@ -528,7 +529,7 @@ fn one_button_puts_it_into_a_page() {
 fn says_where_no_folder_can_be_made() {
     let home = home("refused");
     let mut window = Window::open(Some(home.clone()));
-    std::fs::remove_dir_all(&home).unwrap();
+    own::remove(&home).unwrap();
     std::fs::write(&home, "a file").unwrap();
     window.press("All 19");
     window.press("Take bell");

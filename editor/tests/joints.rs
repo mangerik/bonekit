@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use bonekit_editor::clicks;
 use eframe::egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, Vec2, pos2, vec2};
 use kit::joints::{Dots, dotted, files, go_by_hand, joints, lie_on_the_drawing};
+use kit::own;
 use kit::{Window, copy_of, own_folder, root};
 
 /// Every drawing of a folder that has a character.toml, by its name.
@@ -53,7 +54,7 @@ fn lie_right(kind: &str, least: usize) {
         }
     }
     assert!(wrong.is_empty(), "wrong: {wrong:?}");
-    let _ = std::fs::remove_dir_all(own_folder("joints-lie").join(kind));
+    let _ = own::remove(own_folder("joints-lie").join(kind));
 }
 
 #[test]
@@ -71,7 +72,7 @@ fn go(kind: &str) {
         let (window, folder, dots) = opened(kind, &name, "joints-go");
         go_by_hand(window, &folder, &name, dots);
     }
-    std::fs::remove_dir_all(own_folder("joints-go").join(kind)).unwrap();
+    own::remove(own_folder("joints-go").join(kind)).unwrap();
 }
 
 #[test]
@@ -104,7 +105,7 @@ fn drawn(name: &str, test: &str) -> PathBuf {
 }
 
 fn remove(folder: &Path) {
-    std::fs::remove_dir_all(folder.ancestors().nth(2).unwrap()).unwrap();
+    own::remove(folder.ancestors().nth(2).unwrap()).unwrap();
 }
 
 #[test]
@@ -301,5 +302,5 @@ fn a_joint_is_pulled_and_the_stage_double_clicked_while_one_picture_is_painted()
     let back = window.spot("pt4");
     assert!(back.distance(there) < 0.5, "{back:?} and not {there:?}");
     drop(window);
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }

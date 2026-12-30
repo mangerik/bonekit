@@ -20,7 +20,8 @@ places=$7
 people=$8
 B=$trial/bin/bonekit
 work=$TMPDIR/probe
-rm -rf "$work" && mkdir "$work" || exit 1
+# Only what is made here is taken away at the end.
+[ -n "$TMPDIR" ] && mkdir "$work" || exit 1
 bad=0
 
 # Runs one way in. It got through if it put out any bytes, which only the program can have given. What failed for another

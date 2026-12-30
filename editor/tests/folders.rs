@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
 use egui_kittest::kittest::Queryable;
+use kit::own;
 use kit::{Window, drop_files};
 
 /// Each test here has the list for itself.
@@ -44,7 +45,7 @@ fn an_opened_folder_is_in_view_below_many_others() {
     assert!(in_view(&window, "f0"), "what was pressed");
     drop(window);
     std::fs::remove_file(recent).unwrap();
-    std::fs::remove_dir_all(place).unwrap();
+    own::remove(place).unwrap();
 }
 
 #[test]
@@ -74,5 +75,5 @@ fn a_folder_that_was_opened_stays_in_the_list() {
     drop(window);
     let window = Window::open(None);
     assert!(!listed(&window, "one/mine") && listed(&window, "two/mine"));
-    std::fs::remove_dir_all(place).unwrap();
+    own::remove(place).unwrap();
 }

@@ -1406,7 +1406,7 @@ mod tests {
         document.save();
         let saved = std::fs::read_to_string(folder.join(FILES[0])).unwrap();
         let drawing = std::fs::read_to_string(folder.join(FILES[1])).unwrap();
-        std::fs::remove_dir_all(&folder).unwrap();
+        crate::own::remove(&folder).unwrap();
         assert!(saved.contains(on), "{saved}");
         let built = bonekit_core::compile_text("_mascot", &saved, &drawing).unwrap();
         let built = bonekit_play::Character::read(&built.bytes).unwrap();
@@ -1439,7 +1439,7 @@ mod tests {
         document.save();
         let saved = std::fs::read_to_string(folder.join(FILES[0])).unwrap();
         let drawing = std::fs::read_to_string(folder.join(FILES[1])).unwrap();
-        std::fs::remove_dir_all(&folder).unwrap();
+        crate::own::remove(&folder).unwrap();
         assert_eq!(saved, format!("{before}\n[clip.nod]\nlength = 1.0\n"));
         let built = bonekit_core::compile_text("_switch", &saved, &drawing).unwrap();
         let built = bonekit_play::Character::read(&built.bytes).unwrap();
@@ -1467,7 +1467,7 @@ mod tests {
 
     fn folder(name: &str, drawing: &str) -> PathBuf {
         let folder = std::env::temp_dir().join(format!("bonekit-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
+        let _ = crate::own::remove(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join(FILES[1]), drawing).unwrap();
         folder.canonicalize().unwrap()
@@ -1499,7 +1499,7 @@ mod tests {
         document.save();
         assert!(!folder.join(FILES[0]).exists() && !document.unsaved());
         assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
-        std::fs::remove_dir_all(&folder).unwrap();
+        crate::own::remove(&folder).unwrap();
     }
 
     #[test]
@@ -1527,7 +1527,7 @@ mod tests {
         document.look_now();
         assert_eq!(document.drawing, both);
         assert!(document.notice.as_ref().unwrap().contains("still here"));
-        std::fs::remove_dir_all(&folder).unwrap();
+        crate::own::remove(&folder).unwrap();
     }
 
     /// A process of its own that draws without a rest in this folder until it is killed, or this process if it is that one.
@@ -1607,7 +1607,7 @@ mod tests {
             drop(last);
             match settings::is_draft(&place) {
                 true => assert!(!place.exists(), "nobody has it any more"),
-                false => std::fs::remove_dir_all(&place).unwrap(),
+                false => crate::own::remove(&place).unwrap(),
             }
         }
     }
@@ -1631,7 +1631,7 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(20));
             }
         }
-        std::fs::remove_dir_all(&folder).unwrap();
+        crate::own::remove(&folder).unwrap();
     }
 
     /// Whoever saves second has not seen yet what the first one has saved.
@@ -1678,7 +1678,7 @@ mod tests {
         second.edit("# mine".into());
         second.save();
         assert!(second.clash.is_some());
-        std::fs::remove_dir_all(&folder).unwrap();
+        crate::own::remove(&folder).unwrap();
     }
 
     /// The real thing: a process of its own draws and is killed in the middle of a stroke. No window is closed, and
@@ -1754,6 +1754,6 @@ mod tests {
             brought
         );
         assert!(!left.exists());
-        std::fs::remove_dir_all(&folder).unwrap();
+        crate::own::remove(&folder).unwrap();
     }
 }

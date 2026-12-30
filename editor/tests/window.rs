@@ -3,13 +3,14 @@
 mod kit;
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use bonekit_editor::App;
 use eframe::egui::accesskit::Toggled;
 use eframe::egui::{Key, Modifiers, Rect, pos2, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
+use kit::own;
 use kit::{Window, copy_of, programs, root};
 
 #[test]
@@ -94,7 +95,7 @@ fn shows_a_change_in_the_files_without_a_restart() {
     until(&mut window, &|w| version(w) > first);
     assert!(problems(&window).is_empty());
     assert_eq!(window.playing().0, "sing");
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 /// The lines that differ, as they are now.
@@ -149,7 +150,7 @@ fn drags_a_joint_and_saves_only_that() {
     assert_eq!(saved, window.text());
     assert!(!window.harness.state().document().unwrap().unsaved());
     assert!(bonekit_core::compile_folder(&folder).is_ok());
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -174,7 +175,7 @@ fn shows_tips_and_bends_of_the_limb_in_hand() {
     window.release(root + vec2(30.0, 0.0));
     let lines = new_lines(&text, &window.text());
     assert!(lines[0].starts_with("origin = ") && lines[1].starts_with("root = "));
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 /// The lines that only the new text has.
@@ -231,7 +232,7 @@ fn poses_a_strike_by_hand() {
             .problems
             .is_empty()
     );
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -275,7 +276,7 @@ fn turns_what_a_body_type_moves_into_lines_of_the_file() {
             .is_empty()
     );
     window.picture("pose-builtin");
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -304,7 +305,7 @@ fn sets_the_face_on_its_card() {
         left.len() == 1 && left[0].starts_with("mouth = "),
         "{left:?}"
     );
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -359,7 +360,7 @@ fn lets_a_bone_and_a_part_of_the_face_fade_by_hand() {
     );
     let problems = &window.harness.state().document().unwrap().problems;
     assert!(problems.is_empty(), "{problems:?}");
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -432,7 +433,7 @@ fn moves_keys_in_the_earth() {
             .problems
             .is_empty()
     );
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -470,7 +471,7 @@ fn moves_the_end_of_a_clip_and_the_time_it_hits() {
     assert!(length.contains("length = 0.5\n"), "{length}");
     let problems = window.harness.state().document().unwrap().problems.clone();
     assert!(problems.is_empty(), "{problems:?}");
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -510,7 +511,7 @@ fn makes_a_clip_of_its_own() {
     window.command(Modifiers::COMMAND, Key::S);
     assert!(bonekit_core::compile_folder(&folder).is_ok());
     window.picture("timeline-own");
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -543,7 +544,7 @@ fn every_save_puts_the_character_into_the_game() {
     window.press(&stop);
     assert!(window.harness.query_by_label(&stop).is_none());
     assert_eq!(window.harness.state().document().unwrap().game, None);
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -580,7 +581,7 @@ fn never_loses_a_change_without_asking() {
     assert_eq!(window.text(), other);
     window.command(Modifiers::COMMAND, Key::Z);
     assert_eq!(window.text(), mine);
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -603,7 +604,7 @@ fn brings_back_what_was_not_saved_when_the_system_ended_it() {
     // Only once.
     let third = Window::open(Some(folder.clone()));
     assert_eq!(third.text(), text);
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -630,7 +631,7 @@ fn says_what_bonekit_check_says() {
     window.picture("look-hints");
     window.press("Close");
     assert!(window.harness.query_by_label(&hint).is_none());
-    std::fs::remove_dir_all(copy.parent().unwrap()).unwrap();
+    own::remove(copy.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -726,7 +727,7 @@ fn shows_what_matters_and_what_is_chosen_in_the_accent() {
 #[test]
 fn remembers_what_the_settings_say() {
     let mut window = Window::open(Some(root().join("characters/kirana")));
-    let folder = PathBuf::from(std::env::var_os("BONEKIT_EDITOR_SETTINGS").unwrap());
+    let folder = kit::settings();
     let word = |name: &str| std::fs::read_to_string(folder.join(name)).unwrap();
     let alone = kit::settings_alone();
     window.press("Open");
@@ -879,7 +880,7 @@ fn changes_a_key_and_a_joint_by_their_numbers() {
         added(&text, &window.text()),
         [r#"an_u = ["chest", [400, 420]]"#]
     );
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -906,7 +907,7 @@ fn changes_what_an_attack_hits_by_its_numbers() {
     window.picture("pose-no-bones");
     window.press("head");
     window.harness.get_by_label("Joint X");
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -957,7 +958,7 @@ fn pulls_a_key_on_its_curve() {
     window.release(pos2(x(0.42), key.y));
     let line = &added(&text, &window.text())[0];
     assert!(line.contains("[0.42, -68.0"), "{line}");
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -1025,7 +1026,7 @@ fn small_pictures_follow_the_moves() {
     let alone = kit::settings_alone();
     window.press("Pictures of moves");
     assert!(window.harness.state().pictured().is_empty());
-    let settings = PathBuf::from(std::env::var_os("BONEKIT_EDITOR_SETTINGS").unwrap());
+    let settings = kit::settings();
     let file = settings.join("pictures-of-moves.txt");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "hidden");
     window.picture("moves-hidden");
@@ -1034,7 +1035,7 @@ fn small_pictures_follow_the_moves() {
     assert_eq!(window.harness.state().pictured().len(), first.len());
     std::fs::remove_file(file).unwrap();
     drop(alone);
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 /// Nothing on the screen offers a mascot what only a character for a game can do.
@@ -1206,7 +1207,7 @@ fn paints_the_pictures_of_the_documents() {
     window.press("Curves");
     window.run(3);
     window.picture("large-curves");
-    std::fs::remove_dir_all(&top).unwrap();
+    own::remove(&top).unwrap();
 }
 
 #[test]
@@ -1259,7 +1260,7 @@ fn begins_with_the_characters_of_a_folder() {
     window.press("Open oren");
     window.settle();
     assert_eq!(window.harness.state().document().unwrap().problems.len(), 1);
-    std::fs::remove_dir_all(top).unwrap();
+    own::remove(top).unwrap();
 }
 
 #[test]
@@ -1331,7 +1332,7 @@ fn how_long_a_character_takes() {
             changing.push(frames(&mut window, |app| {
                 app.document().unwrap().version == 2
             }));
-            std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+            own::remove(folder.parent().unwrap()).unwrap();
         }
         for (what, mut all) in [("opened", opening), ("changed", changing)] {
             all.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -1442,7 +1443,7 @@ fn gives_an_agent_one_line_about_what_is_in_hand() {
             .for_agent()
             .ends_with(", changed here and not saved yet")
     );
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -1506,5 +1507,5 @@ fn marks_what_another_program_has_changed() {
     window.command(Modifiers::COMMAND, Key::S);
     window.run(40);
     assert_eq!(news(window.harness.state()), "");
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }

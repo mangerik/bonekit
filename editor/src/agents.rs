@@ -652,13 +652,13 @@ mod tests {
         }
         assert_eq!(find("claude", &places), Some(file));
         assert_eq!(find("goose", &places), None, "a folder");
-        std::fs::remove_dir_all(folder).unwrap();
+        crate::own::remove(folder).unwrap();
     }
 
     /// A folder for one test, with a space and a letter that is not in ASCII.
     fn folder_of(test: &str) -> PathBuf {
         let folder = std::env::temp_dir().join(format!("bonekit é {test}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
+        let _ = crate::own::remove(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         folder
     }
@@ -692,7 +692,7 @@ mod tests {
             let file = put(&folder, &format!("{place}/{name}{end}"));
             assert_eq!(find(name, &places), Some(file));
         }
-        std::fs::remove_dir_all(folder).unwrap();
+        crate::own::remove(folder).unwrap();
     }
 
     #[test]
@@ -720,7 +720,7 @@ mod tests {
         assert_eq!(codex_in_app(&apps, |_| false), InApp::Nothing, "it is gone");
         std::fs::create_dir_all(inside(&folder, "Packages").join(CODEX_APP)).unwrap();
         assert!(matches!(codex_in_app(&apps, |_| false), InApp::Help(_)));
-        std::fs::remove_dir_all(folder).unwrap();
+        crate::own::remove(folder).unwrap();
     }
 
     #[test]
@@ -786,7 +786,7 @@ mod tests {
     #[test]
     fn knows_who_is_here_and_who_is_signed_in() {
         let folder = std::env::temp_dir().join(format!("bonekit-signed-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
+        let _ = crate::own::remove(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         let program = |place: &str, name: &str, script: &str| {
             let place = folder.join(place);
@@ -840,6 +840,6 @@ mod tests {
         assert_eq!(look("none"), []);
         let heard = std::fs::read_to_string(folder.join("heard")).unwrap();
         assert_eq!(heard, "login --help\n");
-        std::fs::remove_dir_all(folder).unwrap();
+        crate::own::remove(folder).unwrap();
     }
 }

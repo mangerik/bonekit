@@ -16,6 +16,7 @@ use eframe::egui::{Key, Modifiers, Role, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
 
 mod kit;
+use kit::own;
 use kit::{Window, copy_of, root};
 
 const LINE: &str = "The editor closed unexpectedly last time";
@@ -80,7 +81,7 @@ fn a_crash_is_written_down_and_not_hidden() {
     assert_eq!(line("version"), env!("CARGO_PKG_VERSION"));
     assert!(line("place").starts_with("src/main.rs:"), "{text}");
     assert!(line("time").ends_with(" UTC") && !line("system").is_empty());
-    std::fs::remove_dir_all(settings.parent().unwrap()).unwrap();
+    own::remove(settings.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -129,7 +130,7 @@ fn a_crash_is_offered_once() {
         "it can still be read"
     );
     drop(window);
-    std::fs::remove_dir_all(kirana.parent().unwrap()).unwrap();
+    own::remove(kirana.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -271,7 +272,7 @@ fn it_is_found_in_the_settings_and_at_an_open_character() {
     window.command(Modifiers::COMMAND, Key::Comma);
     window.press("Close");
     assert!(there(&window, "Shortcuts"));
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 /// Nobody compares these pictures.
@@ -340,7 +341,7 @@ fn a_box_says_that_there_is_no_window() {
         .unwrap();
     assert_eq!(said.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&said.stderr).contains("newest driver"));
-    std::fs::remove_dir_all(folder).unwrap();
+    own::remove(folder).unwrap();
 }
 
 #[cfg(windows)]
@@ -372,5 +373,5 @@ fn a_box_says_that_there_is_no_window() {
     let said = child.wait_with_output().unwrap();
     assert_eq!(said.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&said.stderr).contains("newest driver"));
-    std::fs::remove_dir_all(folder).unwrap();
+    own::remove(folder).unwrap();
 }

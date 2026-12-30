@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use bonekit_editor::LEAST;
 use eframe::egui::{Event, Key, Modifiers, Pos2, Rect, Vec2, pos2, vec2};
 use egui_kittest::kittest::Queryable;
+use kit::own;
 use kit::{Window, copy_of, own_folder, programs, settings, settings_alone};
 use serde_json::Value;
 
@@ -186,7 +187,7 @@ impl Test {
         self.window.run(3);
         // The next message begins to count again.
         self.n = 0;
-        let _ = std::fs::remove_dir_all(self.folder.parent().unwrap().join("go"));
+        let _ = own::remove(self.folder.parent().unwrap().join("go"));
     }
 
     fn prompts(&self) -> Vec<String> {
@@ -202,7 +203,7 @@ impl Test {
     fn gone(self) {
         let Test { folder, window, .. } = self;
         drop(window);
-        let _ = std::fs::remove_dir_all(folder.parent().unwrap());
+        let _ = own::remove(folder.parent().unwrap());
     }
 }
 

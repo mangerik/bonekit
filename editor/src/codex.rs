@@ -933,7 +933,7 @@ mod tests {
         }
         // As the app of Codex puts one into the settings of the person.
         assert!(!visited.load(Relaxed), "a server of the person is there");
-        std::fs::remove_dir_all(top).unwrap();
+        crate::own::remove(top).unwrap();
     }
 
     #[test]

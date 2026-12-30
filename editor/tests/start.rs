@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use eframe::egui::{Key, Vec2, vec2};
 use egui_kittest::kittest::Queryable;
+use kit::own;
 use kit::{Window, drop_files, own_folder, root, settings};
 
 /// As a drawing program writes it, with a name that no folder can have.
@@ -35,7 +36,7 @@ fn home(test: &str) -> PathBuf {
 }
 
 fn gone(home: &Path) {
-    std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
+    own::remove(home.parent().unwrap()).unwrap();
 }
 
 fn there(window: &Window, name: &str) -> bool {
@@ -52,7 +53,7 @@ fn forget(window: Window) {
     let path = window.harness.state().document().unwrap().path.clone();
     assert!(path.starts_with(settings()), "{path:?}");
     drop(window);
-    std::fs::remove_dir_all(path).unwrap();
+    own::remove(path).unwrap();
 }
 
 #[test]

@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{Color32, Event, FontFamily, FontId, Key, Modifiers, Shape, pos2, vec2};
 use egui_kittest::kittest::Queryable;
+use kit::own;
 use kit::{Window, copy_of, drop_files, programs, root, stand_in};
 use serde_json::Value;
 
@@ -88,7 +89,7 @@ fn caught_up(window: &mut Window, folder: &Path) {
 
 fn gone(folder: &Path) {
     // An agent that still ends may hold its folder on Windows.
-    let _ = std::fs::remove_dir_all(folder.parent().unwrap());
+    let _ = own::remove(folder.parent().unwrap());
 }
 
 #[test]
@@ -602,7 +603,7 @@ fn makes_a_character_from_words() {
     );
     window.picture("chat-made");
     drop(window);
-    let _ = std::fs::remove_dir_all(home.parent().unwrap());
+    let _ = own::remove(home.parent().unwrap());
 }
 
 #[test]
@@ -645,7 +646,7 @@ fn makes_a_mascot_from_words() {
     let wanted = "hello, a cheerful teapot\n\n[pot is new, and a mascot: it stands and plays clips";
     assert!(text.starts_with(wanted), "{text}");
     drop(window);
-    let _ = std::fs::remove_dir_all(home.parent().unwrap());
+    let _ = own::remove(home.parent().unwrap());
 }
 
 #[test]
@@ -712,7 +713,7 @@ fn makes_a_control_for_a_page_from_words() {
     let wanted = "hello, a slider with a snail\n\n[snail is new, and a UI component for a web page, kind = \"ui\"";
     assert!(text.starts_with(wanted), "{text}");
     drop(window);
-    let _ = std::fs::remove_dir_all(home.parent().unwrap());
+    let _ = own::remove(home.parent().unwrap());
 }
 
 /// A mascot asked for with a picture begins as this picture, and not as the turnip with its four gestures.
@@ -791,7 +792,7 @@ fn makes_a_mascot_from_a_picture() {
             assert!(data.contains("[clip.wave]"));
         }
     }
-    let _ = std::fs::remove_dir_all(home.parent().unwrap());
+    let _ = own::remove(home.parent().unwrap());
 }
 
 /// A folder of characters with these programs beside it, and a window that shows it.
@@ -1587,10 +1588,9 @@ fn paints_every_other_screen() {
         std::env::var_os("BONEKIT_PROGRAM").unwrap(),
     );
     let top = kit::own_folder("screens");
-    let _ = std::fs::remove_dir_all(&top);
+    let _ = own::remove(&top);
     // The folders of other tests are no part of the pictures.
-    let settings = std::env::var_os("BONEKIT_EDITOR_SETTINGS").unwrap();
-    let _ = std::fs::remove_file(Path::new(&settings).join("recent.txt"));
+    let _ = std::fs::remove_file(kit::settings().join("recent.txt"));
     let home = top.join("my-game/characters");
     for id in ["kirana", "oren", "gupala", "jalak", "naga"] {
         std::fs::create_dir_all(home.join(id)).unwrap();
@@ -1736,7 +1736,7 @@ fn paints_every_other_screen() {
     window.settle();
     show(&mut window, "start-no-agent");
     drop(window);
-    let _ = std::fs::remove_dir_all(&top);
+    let _ = own::remove(&top);
 }
 
 /// For the report and the documents, with a real sheet of `bonekit look` in STAND_IN_SHEET.
@@ -1819,7 +1819,7 @@ fn paints_the_chat() {
     window.harness.event(Event::Text(words.into()));
     window.run(3);
     window.picture("large-make");
-    std::fs::remove_dir_all(game.parent().unwrap().parent().unwrap()).unwrap();
+    own::remove(game.parent().unwrap().parent().unwrap()).unwrap();
 }
 
 /// The same files with these words changed in character.toml, for the agent to write.
@@ -2022,7 +2022,7 @@ fn shows_nothing_when_it_is_switched_off() {
     order(&folder, 2, "end");
     window.settle();
     // It is remembered, in the settings of the tests.
-    let settings = PathBuf::from(std::env::var_os("BONEKIT_EDITOR_SETTINGS").unwrap());
+    let settings = kit::settings();
     let file = settings.join("agent-at-work.txt");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "hidden");
     std::fs::remove_file(file).unwrap();

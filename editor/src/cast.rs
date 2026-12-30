@@ -733,6 +733,6 @@ mod tests {
         std::fs::write(&data, "mine").unwrap();
         EXAMPLES[OREN].put(&home).unwrap();
         assert!(!drawing.exists());
-        std::fs::remove_dir_all(home).unwrap();
+        crate::own::remove(home).unwrap();
     }
 }

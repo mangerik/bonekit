@@ -247,7 +247,7 @@ fn a_copy_that_is_told_nothing_knows_the_gateway_of_bonekit() {
     assert_eq!(page("https://gateway.example"), told);
     write(r#"{"credits_page": "file:///Applications"}"#);
     assert_eq!(page("https://gateway.example"), None);
-    std::fs::remove_dir_all(folder).unwrap();
+    crate::own::remove(folder).unwrap();
 }
 
 /// Only by hand, because it touches the passwords of the person who runs it. Three starts, with `keep`, `read` and

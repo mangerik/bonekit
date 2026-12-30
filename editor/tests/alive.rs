@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{Event, Key, Modifiers, Pos2, Rect, Vec2, pos2, vec2};
 use egui_kittest::kittest::Queryable;
+use kit::own;
 use kit::{Window, own_folder, programs};
 use serde_json::Value;
 
@@ -148,7 +149,7 @@ impl Test {
         self.window.run(3);
         // The next message begins to count again.
         self.n = 0;
-        let _ = std::fs::remove_dir_all(self.folder.parent().unwrap().join("go"));
+        let _ = own::remove(self.folder.parent().unwrap().join("go"));
     }
 
     fn prompts(&self) -> Vec<String> {
@@ -533,6 +534,6 @@ fn what_was_made_to_move_has_joints_for_the_hand() {
         kit::joints::lie_on_the_drawing(&mut test.window, name, dots);
         let Test { folder, window, .. } = test;
         kit::joints::go_by_hand(window, &folder, name, dots);
-        std::fs::remove_dir_all(folder.ancestors().nth(2).unwrap()).unwrap();
+        own::remove(folder.ancestors().nth(2).unwrap()).unwrap();
     }
 }

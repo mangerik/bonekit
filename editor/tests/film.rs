@@ -11,6 +11,7 @@ use std::process::{Child, Command, Stdio};
 use eframe::egui::{self, Event, Key, Pos2, pos2, vec2};
 use egui_kittest::kittest::Queryable;
 use kit::camera::{self, Moment, Wish};
+use kit::own;
 use kit::{Window, drop_files, programs};
 use serde_json::{Value, json};
 
@@ -166,7 +167,7 @@ fn films_the_agent_at_work() {
         );
     }
     assert!(ffmpeg.wait().unwrap().success());
-    let _ = std::fs::remove_dir_all(top);
+    let _ = own::remove(top);
 }
 
 /// What happens in the film of a recorded run, and in which second of the film.
@@ -538,7 +539,7 @@ fn films_a_recorded_run() {
     drop(window);
     assert!(ffmpeg.wait().unwrap().success());
     assert_eq!(kept, [true; 2], "the files end as they did then");
-    let _ = std::fs::remove_dir_all(top);
+    let _ = own::remove(top);
 }
 
 /// What the painting has written down, picture by picture.
@@ -865,7 +866,7 @@ fn a_record_is_played_again() {
     window.until(|app| !app.agent_works());
     assert!(there(&window, "Slower now."));
     drop(window);
-    let _ = std::fs::remove_dir_all(top);
+    let _ = own::remove(top);
 }
 
 /// The run passes as it did after each write, races to the next one, and is never ahead of it.
@@ -947,5 +948,5 @@ fn a_part_from_close_is_that_of_the_window() {
     let (low, high) = (four.iter().min().unwrap(), four.iter().max().unwrap());
     assert!((low.saturating_sub(4)..=high.saturating_add(4)).contains(&plain[1]));
     drop(window);
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }

@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{Key, Vec2, pos2, vec2};
 use egui_kittest::kittest::Queryable;
+use kit::own;
 use kit::{Window, settings};
 use serde_json::{Value, json};
 
@@ -32,12 +33,12 @@ impl Place {
     fn new(test: &str) -> Place {
         let one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         let top = kit::own_folder(&format!("update-{test}"));
-        let _ = std::fs::remove_dir_all(&top);
+        let _ = own::remove(&top);
         std::fs::create_dir_all(top.join("programs")).unwrap();
         for name in ["update", "updates.txt", "looked-for-updates.txt"] {
             let old = settings().join(name);
             let _ = std::fs::remove_file(&old);
-            let _ = std::fs::remove_dir_all(old);
+            let _ = own::remove(old);
         }
         let text = format!(
             r#"#!/bin/sh
@@ -124,7 +125,7 @@ impl Drop for Place {
     fn drop(&mut self) {
         std::fs::write(self.top.join("end"), "").unwrap();
         std::thread::sleep(Duration::from_millis(60));
-        let _ = std::fs::remove_dir_all(&self.top);
+        let _ = own::remove(&self.top);
     }
 }
 

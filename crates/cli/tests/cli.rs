@@ -1,6 +1,9 @@
 //! Runs the program itself on the smallest example and on broken copies of it.
 #![allow(clippy::disallowed_types)]
 
+#[path = "../../../tests/own.rs"]
+mod own;
+
 use std::fs;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
@@ -18,7 +21,7 @@ fn source(id: &str) -> PathBuf {
 /// An empty folder of its own for each test.
 fn scratch(name: &str) -> PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-    let _ = fs::remove_dir_all(&folder);
+    let _ = own::remove(&folder);
     fs::create_dir_all(&folder).unwrap();
     folder
 }

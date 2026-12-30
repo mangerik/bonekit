@@ -109,7 +109,7 @@ run() {
 	cargo build --release --locked -p bonekit-cli || fail "cargo build"
 	mkdir -p "$trial" || exit 1
 	trial="$(cd "$trial" && pwd -P)"
-	case "$trial/" in "$TOP"/*) rm -r "$trial"; fail "the folder has to lie outside the repository" ;; esac
+	case "$trial/" in "$TOP"/*) rmdir "$trial"; fail "the folder has to lie outside the repository" ;; esac
 	# Where the agent works: in the folder of the run, or, as another user, in a place that both users reach.
 	stage=$trial
 	if [ -n "$separate" ]; then

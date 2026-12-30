@@ -624,7 +624,7 @@ mod tests {
         assert_eq!(after, words);
         say(&folder, "buy-now", &button, " ").unwrap();
         assert_eq!(said(&button).as_deref(), Some("buy-now"));
-        std::fs::remove_dir_all(folder).unwrap();
+        crate::own::remove(folder).unwrap();
     }
 
     #[test]
@@ -700,6 +700,6 @@ mod tests {
         let gone = || TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_err();
         let mut waits = (0..100).map(|_| std::thread::sleep(Duration::from_millis(20)));
         assert!(gone() || waits.any(|()| gone()));
-        std::fs::remove_dir_all(folder).unwrap();
+        crate::own::remove(folder).unwrap();
     }
 }

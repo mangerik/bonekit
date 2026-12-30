@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use bonekit_editor::App;
 use eframe::egui::{Event, Key, pos2, vec2};
 use egui_kittest::kittest::Queryable;
+use kit::own;
 use kit::{Window, drop_files, own_folder, programs, root};
 
 /// Where the characters of a test lie.
@@ -126,7 +127,7 @@ fn green([r, g, b]: [i32; 3]) -> bool {
 
 fn gone(home: &Path) {
     // An agent that still ends may hold its folder on Windows.
-    let _ = std::fs::remove_dir_all(home.parent().unwrap());
+    let _ = own::remove(home.parent().unwrap());
 }
 
 fn works(app: &App) -> bool {

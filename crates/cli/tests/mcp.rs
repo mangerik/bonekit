@@ -2,6 +2,9 @@
 //! older ones, which begin with a handshake. tests/mcp.sh lets the official clients do the same.
 #![allow(clippy::disallowed_types)]
 
+#[path = "../../../tests/own.rs"]
+mod own;
+
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -12,7 +15,7 @@ use serde_json::{Value, json};
 /// An empty folder of its own for each test, with a project in it and something beside the project.
 fn scratch(name: &str) -> PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("mcp-{name}"));
-    let _ = fs::remove_dir_all(&folder);
+    let _ = own::remove(&folder);
     fs::create_dir_all(folder.join("project")).unwrap();
     folder.canonicalize().unwrap()
 }

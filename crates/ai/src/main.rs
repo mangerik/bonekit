@@ -8,6 +8,9 @@ mod agent;
 mod fence;
 mod gateway;
 mod local;
+#[cfg(test)]
+#[path = "../../../tests/own.rs"]
+mod own;
 mod store;
 mod update;
 

@@ -9,6 +9,7 @@ use std::time::Instant;
 use eframe::egui::accesskit::Toggled;
 use eframe::egui::{Event, Key, Modifiers, PointerButton, Vec2, pos2, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
+use kit::own;
 use kit::{Window, copy_of, programs, settings};
 
 const SIZE: Vec2 = vec2(1440.0, 900.0);
@@ -58,7 +59,7 @@ fn home(test: &str) -> PathBuf {
 }
 
 fn remove(home: &Path) {
-    std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
+    own::remove(home.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -84,7 +85,7 @@ fn stays_away_from_who_opens_a_character_or_has_opened_one() {
     assert!(!settings().join("welcome.txt").exists());
     let window = Window::started(None, SIZE, 1.0);
     assert_eq!(step(&window), None);
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -480,7 +481,7 @@ fn can_be_seen_again_from_the_settings() {
     window.settle();
     let document = window.harness.state().document().unwrap();
     assert_eq!(document.path, folder.canonicalize().unwrap());
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -495,7 +496,7 @@ fn the_key_that_closes_ends_it_and_not_the_character_below() {
     window.command(Modifiers::COMMAND, Key::W);
     assert_eq!(step(&window), None);
     assert_eq!(window.harness.state().open_characters(), ["kirana"]);
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 /// Whoever has a folder of characters gets the example beside them, as the last step says.
@@ -517,7 +518,7 @@ fn seen_again_it_puts_an_example_into_the_folder_that_is_shown() {
     window.settle();
     let document = window.harness.state().document().unwrap();
     assert_eq!(document.path, shown.join("kirana"));
-    std::fs::remove_dir_all(shown).unwrap();
+    own::remove(shown).unwrap();
 }
 
 #[test]
@@ -580,7 +581,7 @@ fn ends_when_a_tab_is_pressed_and_opens_an_example_beside_the_others() {
     window.settle();
     assert_eq!(window.harness.state().open_characters(), ["oren", "kirana"]);
     remove(&home);
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -866,7 +867,7 @@ fn paint(name: &str, size: Vec2, zoom: f32) {
         }
     }
     drop(window);
-    let _ = std::fs::remove_dir_all(any.parent().unwrap());
+    let _ = own::remove(any.parent().unwrap());
 }
 
 #[test]

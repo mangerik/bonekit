@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{Event, Key, Modifiers, Vec2, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
+use kit::own;
 use kit::{Window, programs, stand_in};
 use serde_json::{Value, json};
 
@@ -204,7 +205,7 @@ impl Place {
 
 impl Drop for Place {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(self.top().parent().unwrap());
+        let _ = own::remove(self.top().parent().unwrap());
     }
 }
 
@@ -303,8 +304,8 @@ fn without_a_gateway_nothing_shows() {
     let round = |here: bool, gateway: bool| {
         let mut all = vec![];
         for names in [&["bonekit"][..], &OWN, &some] {
-            let _ = std::fs::remove_dir_all(place.top().join("programs"));
-            let _ = std::fs::remove_dir_all(place.settings());
+            let _ = own::remove(place.top().join("programs"));
+            let _ = own::remove(place.settings());
             programs(&place.folder, names);
             if here {
                 place.bring();
@@ -586,7 +587,7 @@ fn the_welcome_offers_it_below_the_agents() {
     let offer = "Bonekit AI. Needs an account and credits";
     let truth = "With your own agent, making from words is free and needs no account.";
     for (name, names) in [("none", &["bonekit"][..]), ("own", &OWN)] {
-        let _ = std::fs::remove_dir_all(place.top().join("programs"));
+        let _ = own::remove(place.top().join("programs"));
         drop(place.ready(names, None));
         for (end, size) in [
             ("", vec2(1440.0, 900.0)),
@@ -614,7 +615,7 @@ fn the_welcome_offers_it_below_the_agents() {
             assert_eq!(window.harness.state().welcome_step(), Some(3));
         }
     }
-    let _ = std::fs::remove_dir_all(place.top().join("programs"));
+    let _ = own::remove(place.top().join("programs"));
     drop(place.ready(&["bonekit"], None));
     let mut window = place.sized(&place.folder, &["bonekit"], vec2(1440.0, 900.0));
     place.answered(&mut window);

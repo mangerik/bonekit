@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use eframe::egui::{Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, TouchPhase};
 use eframe::egui::{ViewportCommand, ViewportEvent, ViewportId, pos2, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
+use kit::own;
 #[cfg(unix)]
 use kit::stand_in;
 use kit::{Window, copy_of, drop_files, programs, root};
@@ -47,7 +48,7 @@ fn open_untold(home: &Path, ids: &[&str]) -> Window {
 
 fn gone(home: &Path) {
     // An agent that still ends may hold its folder on Windows.
-    let _ = std::fs::remove_dir_all(home.parent().unwrap());
+    let _ = own::remove(home.parent().unwrap());
 }
 
 fn said(window: &Window, begin: &str) -> bool {
@@ -567,7 +568,7 @@ fn empty_list() -> MutexGuard<'static, ()> {
     let alone = LIST.lock().unwrap_or_else(PoisonError::into_inner);
     let _ = std::fs::remove_file(kit::settings().join("tabs.txt"));
     // Drawings without a name open again as well, and `cargo test` gives every program the same settings.
-    let _ = std::fs::remove_dir_all(kit::settings().join("drawings"));
+    let _ = own::remove(kit::settings().join("drawings"));
     alone
 }
 
@@ -655,7 +656,7 @@ fn a_new_drawing_stays_with_the_editor_that_has_it() {
     next.press(&format!("{}, not saved", open[0]));
     assert_eq!(next.harness.state().document().unwrap().drawing, drawn);
     drop(next);
-    let _ = std::fs::remove_dir_all(folder);
+    let _ = own::remove(folder);
     gone(&home);
 }
 
@@ -699,7 +700,7 @@ fn opens_again_what_was_open() {
     remember(&mut window);
     window.press("oren");
     drop(window);
-    std::fs::remove_dir_all(home.join("jalak")).unwrap();
+    own::remove(home.join("jalak")).unwrap();
     let mut window = Window::open(None);
     remember(&mut window);
     assert_eq!(window.harness.state().open_characters(), ["kirana", "oren"]);

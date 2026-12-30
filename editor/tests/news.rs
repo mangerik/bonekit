@@ -8,7 +8,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use eframe::egui::{Key, Modifiers, Vec2, vec2};
 use egui_kittest::kittest::Queryable;
-use kit::{Window, copy_of, settings};
+use kit::{Window, copy_of, own, settings};
 
 const SIZE: Vec2 = vec2(1440.0, 900.0);
 const OWN: &str = env!("CARGO_PKG_VERSION");
@@ -19,8 +19,15 @@ static ALONE: Mutex<()> = Mutex::new(());
 /// Settings with these files in them and no others.
 fn left_by(files: &[(&str, &str)]) -> MutexGuard<'static, ()> {
     let alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
-    let _ = std::fs::remove_dir_all(settings());
     std::fs::create_dir_all(settings()).unwrap();
+    for one in std::fs::read_dir(settings()).unwrap() {
+        let one = one.unwrap().path();
+        if one.is_dir() {
+            own::remove(one).unwrap();
+        } else {
+            std::fs::remove_file(one).unwrap();
+        }
+    }
     for (name, text) in files {
         std::fs::write(settings().join(name), text).unwrap();
     }
@@ -92,7 +99,7 @@ fn who_comes_from_a_version_that_wrote_nothing_down_sees_it_once() {
         drop(window);
         assert!(!shown(&start()));
     }
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -149,7 +156,7 @@ fn waits_for_what_is_open_and_covers_nothing_that_asks() {
     window.run(3);
     assert!(!asks(&window) && shown(&window));
     drop(window);
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]

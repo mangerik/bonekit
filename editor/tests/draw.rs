@@ -9,6 +9,7 @@ use std::time::Instant;
 
 use eframe::egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, Vec2, pos2, vec2};
 use egui_kittest::kittest::Queryable;
+use kit::own;
 use kit::{Window, copy_of, own_folder, root};
 
 const SIZE: Vec2 = vec2(1440.0, 900.0);
@@ -43,7 +44,7 @@ fn drawing(test: &str, text: &str) -> PathBuf {
 }
 
 fn gone(folder: &Path) {
-    std::fs::remove_dir_all(folder.ancestors().nth(2).unwrap()).unwrap();
+    own::remove(folder.ancestors().nth(2).unwrap()).unwrap();
 }
 
 fn text(window: &Window) -> String {
@@ -802,7 +803,7 @@ fn looking_at_a_character_and_saving_it_alters_no_byte() {
         window.key(Key::Escape);
         window.command(Modifiers::COMMAND, Key::S);
         assert!(files(&folder) == before, "{id}");
-        std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+        own::remove(folder.parent().unwrap()).unwrap();
     }
 }
 
@@ -832,7 +833,7 @@ fn a_part_with_bones_is_moved_and_the_character_still_builds() {
         assert!(bonekit_core::compile_folder(&folder).is_ok(), "{id}");
         undo(&mut window);
         assert_eq!(text(&window), old, "{id}");
-        std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+        own::remove(folder.parent().unwrap()).unwrap();
     }
 }
 
@@ -870,7 +871,7 @@ fn says_what_cannot_hold_before_it_breaks() {
         .harness
         .query_by_label_contains("This lies in no part of the character yet");
     assert!(says.is_some());
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -913,7 +914,7 @@ fn a_new_drawing_gets_its_name_when_it_is_saved() {
     window.command(Modifiers::COMMAND, Key::S);
     let next = std::fs::read_to_string(home.join("robot/drawing.svg")).unwrap();
     assert!(next != drawing && next == text(&window));
-    std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
+    own::remove(home.parent().unwrap()).unwrap();
 }
 
 /// Two tests at once may get the same name for a new drawing, one after the other.
@@ -956,7 +957,7 @@ fn an_untouched_canvas_closes_without_a_question_and_a_drawn_one_asks() {
         }
         assert!(!draft.exists(), "nothing is left behind, drawn: {drawn}");
     }
-    std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
+    own::remove(home.parent().unwrap()).unwrap();
 }
 
 /// The eyelids lie over the open eyes in the file, and a slash over the whole character.
@@ -991,7 +992,7 @@ fn what_is_not_seen_while_it_stands_stays_aside_until_it_is_taken() {
     let lid = at(&window, "lid");
     click(&mut window, lid);
     assert_eq!(chosen(&window), ["lid"]);
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 const EMPTY: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\" width=\"512\" height=\"512\">\n</svg>\n";
@@ -1350,7 +1351,7 @@ fn an_unfinished_line_of_the_pen_is_on_the_disk() {
     // Its last point is still in the hand, and the line goes on.
     corner(&mut window, 100.0, 300.0);
     assert_eq!(text(&window).matches("<path").count(), 1);
-    std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
+    own::remove(home.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -1480,7 +1481,7 @@ fn points_from_other_programs_and_in_characters_are_pulled() {
         );
         undo(&mut window);
         assert_eq!(text(&window), was);
-        std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+        own::remove(folder.parent().unwrap()).unwrap();
     }
 }
 
@@ -1537,7 +1538,7 @@ fn what_is_drawn_once_and_used_twice_is_seen_twice() {
         "{new:?}"
     );
     window.picture("draw-twice-moved");
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 /// Raka has a bell that is drawn beside him and hangs in his hand.
@@ -1559,7 +1560,7 @@ fn what_is_drawn_beside_a_character_is_moved_where_it_stands() {
         new.len() == 1 && new[0].contains("translate(10 0)"),
         "{new:?}"
     );
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -1587,7 +1588,7 @@ fn the_layers_begin_with_what_stands_on_the_canvas() {
     window.press("Open Not shown now");
     assert!(there(&window, "daze1").is_some());
     window.picture("draw-layers-end");
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 /// The colour of what is drawn next, typed into the card behind the button of the tools.
@@ -1786,7 +1787,7 @@ fn a_creature_is_drawn_from_the_blank_canvas_by_hand() {
         last = here;
     }
     assert_eq!(line_of(&window, "tail").matches('C').count(), 6);
-    std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
+    own::remove(home.parent().unwrap()).unwrap();
 }
 
 /// A drawing of the size of Naga, and one of the characters with the most in it: every picture while a part is pulled, and
@@ -1868,7 +1869,7 @@ fn how_long_a_frame_of_a_pull_takes() {
             each[197],
             before != text(&window),
         );
-        std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+        own::remove(folder.parent().unwrap()).unwrap();
     }
 }
 
@@ -1894,6 +1895,6 @@ fn a_character_looks_the_same_in_draw_and_in_watch() {
         window.press("Draw");
         window.settle();
         window.picture(&format!("beside-{id}-draw"));
-        std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+        own::remove(folder.parent().unwrap()).unwrap();
     }
 }

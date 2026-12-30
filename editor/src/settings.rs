@@ -25,6 +25,8 @@ pub fn of_this_person() {
 /// Where all of this is kept.
 pub fn folder() -> Option<PathBuf> {
     if let Some(folder) = std::env::var_os("BONEKIT_EDITOR_SETTINGS") {
+        #[cfg(test)]
+        crate::own::settings(std::path::Path::new(&folder));
         return Some(PathBuf::from(folder));
     }
     if !OWN.load(Ordering::Relaxed) {

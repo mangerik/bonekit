@@ -410,6 +410,6 @@ mod tests {
         let heic = folder.join("photo.heic");
         assert!(read(&heic).unwrap_err().contains("PNG or JPEG") && is_picture(&heic));
         assert!(!is_picture(&folder.join("character.toml")));
-        std::fs::remove_dir_all(folder).unwrap();
+        crate::own::remove(folder).unwrap();
     }
 }

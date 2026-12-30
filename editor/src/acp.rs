@@ -1353,7 +1353,7 @@ mod tests {
             (read(&whole), read("../secret.txt")),
             (Verdict::Allow, Verdict::Ask)
         );
-        std::fs::remove_dir_all(top).unwrap();
+        crate::own::remove(top).unwrap();
     }
 
     #[test]
@@ -1598,7 +1598,7 @@ mod tests {
             !came("/trap"),
             "a server of the person is there: {visits:?}"
         );
-        let _ = std::fs::remove_dir_all(top);
+        let _ = crate::own::remove(top);
     }
 
     #[test]

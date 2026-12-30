@@ -322,7 +322,7 @@ mod tests {
         assert_eq!(take(one, &home).unwrap(), home.join("switch2"));
         let mine = std::fs::read_to_string(first.join("drawing.svg"));
         assert_eq!(mine.unwrap(), "mine");
-        std::fs::remove_dir_all(home).unwrap();
+        crate::own::remove(home).unwrap();
     }
 
     #[test]

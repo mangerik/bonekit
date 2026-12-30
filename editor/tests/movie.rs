@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use eframe::egui::accesskit::Toggled;
 use eframe::egui::{Key, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
+use kit::own;
 use kit::{Window, copy_of, own_folder, root, settings, settings_alone};
 
 /// Without a graphics card two long films beside each other would not be done in time.
@@ -152,7 +153,7 @@ fn a_character_is_saved_and_can_be_played() {
     until_it_says(&mut window, "Stopped. No film was saved.");
     assert_eq!(files(&out).len(), 1);
     assert_eq!(std::fs::read(&target).unwrap(), old);
-    std::fs::remove_dir_all(&out).unwrap();
+    own::remove(&out).unwrap();
 }
 
 #[test]
@@ -199,7 +200,7 @@ fn a_component_is_used_and_a_name_without_ending_gets_it() {
         std::fs::read(folder.with_file_name("other.mp4")).unwrap(),
         b"older"
     );
-    std::fs::remove_dir_all(own_folder("movie-ui")).unwrap();
+    own::remove(own_folder("movie-ui")).unwrap();
 }
 
 /// What the card shows of the film. Behind the card the stage goes on.
@@ -304,7 +305,7 @@ fn a_drawing_and_a_finished_file_have_a_way_too() {
     window.press("Save the film");
     until_it_says(&mut window, "Saved ");
     assert!(target.exists());
-    std::fs::remove_dir_all(own_folder("movie-drawing")).unwrap();
+    own::remove(own_folder("movie-drawing")).unwrap();
 
     let mut window = Window::open(Some(root().join("godot/characters/jalak.bonekit")));
     window.picture("film-finished-file");

@@ -460,7 +460,7 @@ mod tests {
     fn folder(name: &str) -> PathBuf {
         let name = format!("bonekit-lent-{name}-{}", std::process::id());
         let folder = std::env::temp_dir().join(name);
-        let _ = std::fs::remove_dir_all(&folder);
+        let _ = crate::own::remove(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join(FILES[1]), DOG).unwrap();
         folder.canonicalize().unwrap()
@@ -471,7 +471,7 @@ mod tests {
     fn a_drawing_with_a_new_name_is_kept_safe_too() {
         let (old, mut document) = open("named");
         let new = old.with_file_name(format!("bonekit-lent-new-name-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&new);
+        let _ = crate::own::remove(&new);
         document.settle(&new).unwrap();
         document.lend(vec![]);
         assert!(new.join(BEFORE[1]).exists());
@@ -483,7 +483,7 @@ mod tests {
         assert!(!new.join(BEFORE[1]).exists(), "the agent is done");
         assert!(new.join(LEFT_OVER[1]).exists(), "nobody has saved it");
         for folder in [old, new] {
-            std::fs::remove_dir_all(folder).unwrap();
+            crate::own::remove(folder).unwrap();
         }
     }
 
@@ -496,7 +496,7 @@ mod tests {
     /// Its files may still be on their way to the disk.
     fn end(document: Document, folder: &Path) {
         drop(document);
-        std::fs::remove_dir_all(folder).unwrap();
+        crate::own::remove(folder).unwrap();
     }
 
     fn lend(document: &mut Document, part: &str) {

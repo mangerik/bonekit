@@ -813,7 +813,7 @@ mod mac {
         let whole = [is_signed(&app, "-"), is_signed(&app, "JULML24AVT")];
         write(inside.join("Resources/update.txt"), "two").unwrap();
         let changed = is_signed(&app, "-");
-        remove_dir_all(&top).unwrap();
+        crate::own::remove(&top).unwrap();
         assert!(signed);
         assert_eq!((whole, changed), ([true, false], false));
     }
@@ -839,7 +839,7 @@ mod mac {
         assert!(flag("nouchg"));
         let left = std::fs::read_dir(&top).unwrap().count();
         let version = std::fs::read_to_string(app.join("version")).unwrap();
-        remove_dir_all(&top).unwrap();
+        crate::own::remove(&top).unwrap();
         let said =
             "macOS did not allow Bonekit to replace the app. The old version is still there.";
         assert_eq!(why.unwrap_err(), said);
@@ -1141,6 +1141,6 @@ mod tests {
             let place = Place::new(&editor);
             assert_eq!((place.file, place.trouble()), (Some(*file), None));
         }
-        remove_dir_all(folder).unwrap();
+        crate::own::remove(folder).unwrap();
     }
 }

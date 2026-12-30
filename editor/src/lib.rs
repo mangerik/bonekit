@@ -31,6 +31,9 @@ mod look;
 mod motion;
 mod movie;
 mod news;
+#[cfg(test)]
+#[path = "../../tests/own.rs"]
+mod own;
 pub mod paint;
 mod palette;
 mod playback;

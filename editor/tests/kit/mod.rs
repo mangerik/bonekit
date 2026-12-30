@@ -4,6 +4,8 @@
 pub mod camera;
 pub mod close;
 pub mod joints;
+#[path = "../../../tests/own.rs"]
+pub mod own;
 
 use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock, RwLockWriteGuard};
@@ -22,8 +24,12 @@ pub fn root() -> PathBuf {
 /// All tests of a program share their settings, and each window reads them when it opens.
 static SETTINGS: RwLock<()> = RwLock::new(());
 
+/// Never those of the person who runs the tests, which `cargo` leaves in place if they have named a folder: the tests
+/// write there, and take away.
 pub fn settings() -> PathBuf {
-    PathBuf::from(std::env::var_os("BONEKIT_EDITOR_SETTINGS").unwrap())
+    let folder = PathBuf::from(std::env::var_os("BONEKIT_EDITOR_SETTINGS").unwrap());
+    own::settings(&folder);
+    folder
 }
 
 /// While a test holds this no window opens, so none begins with what that test has switched off.

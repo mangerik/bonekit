@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use eframe::egui::accesskit::Toggled;
 use eframe::egui::{Event, Key, Modifiers, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
+use kit::own;
 use kit::{Window, copy_of, root};
 
 /// Presses each letter by itself. The character is compiled in between, as it is while a person types.
@@ -55,7 +56,7 @@ fn value(text: &str, section: &str, name: &str) -> String {
 }
 
 fn gone(folder: &Path) {
-    std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 /// A character that is built into a game, and its file there.
