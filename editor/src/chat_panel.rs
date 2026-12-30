@@ -100,6 +100,8 @@ enum Wish {
     Become(Being),
     Show(Arc<Picture>),
     GoOn,
+    /// Starts the agent that has not begun once more.
+    TryAgain,
     Go(Go),
     /// Shows the lines of a change, or hides them.
     Lines(usize),
@@ -1053,6 +1055,18 @@ impl Chat {
                     wish = wish.take().or(shown)
                 });
             }
+            if self.can_try_again() {
+                ui_.add_space(8.0);
+                let size = vec2(
+                    look::button_width(ui_.painter(), "Try again", false),
+                    look::BUTTON,
+                );
+                let (r, _) = ui_.allocate_exact_size(size, Sense::hover());
+                let weight = if writes { Weight::Ghost } else { Weight::Solid };
+                if look::button(ui_, r, None, "Try again", weight).clicked() {
+                    wish = Some(Wish::TryAgain);
+                }
+            }
             // A step that is not done yet says it already.
             let open = |i: &Item| matches!(i, Item::Step(s) if s.live() && s.words.is_some());
             if let Some((name, seconds)) = self.at_work().filter(|_| !self.items.iter().any(open)) {
@@ -1118,6 +1132,7 @@ impl Chat {
             Wish::Again(i) => self.once_again(i, document),
             Wish::Become(being) => self.become_another(being, document, ui.ctx()),
             Wish::GoOn => self.go_on(document, ui.ctx()),
+            Wish::TryAgain => self.try_again(document, ui.ctx()),
             Wish::Show(picture) => self.large = Some(picture),
             Wish::Lines(i) => {
                 if let Some(Item::Question(q)) = self.items.get_mut(i) {

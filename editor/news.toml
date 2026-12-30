@@ -16,6 +16,7 @@ new = [
   ["See where your agent draws.", "In Draw, its pointer goes to a shape and draws the line first."],
 ]
 mended = [
+  ["No chat begins before your own MCP servers are kept out.", "On a slow computer, Codex or opencode could bring them along."],
   ["Something new starts with an empty stage.", "The sample figure no longer stands in for it."],
   ["A group with opacity fades as one thing.", "What its shapes cover stays covered, also in a build."],
 ]

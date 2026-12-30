@@ -109,9 +109,42 @@ enum Others {
     All,
 }
 
+/// Why it is not known which servers the person has. Then the agent is not started: they could come along.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Unknown {
+    Late,
+    /// It ended, or its answer is none.
+    NoAnswer,
+}
+
+/// The code of an error that says all of why a chat has not begun.
+pub const NOT_BEGUN: i64 = -32055;
+
+/// What the person reads when it is not known which of their servers to keep out.
+pub fn unknown_servers(name: &str, why: Unknown) -> String {
+    match why {
+        Unknown::Late => format!(
+            "The chat has not begun, because {name} did not say in time which MCP servers of yours to keep out"
+        ),
+        Unknown::NoAnswer => format!(
+            "The chat has not begun, because {name} did not say which MCP servers of yours to keep out. If it stays so, update {name}."
+        ),
+    }
+}
+
+/// The names of the servers in the settings that an agent has told, under `key`. None if these are no settings.
+pub fn servers_in(settings: &Value, key: &str) -> Option<Vec<String>> {
+    match settings.as_object()?.get(key) {
+        None | Some(Value::Null) => Some(vec![]),
+        Some(servers) => Some(servers.as_object()?.keys().cloned().collect()),
+    }
+}
+
 /// An agent that is asked for the servers of the person before it is started.
 struct Asked {
-    others: Receiver<Others>,
+    name: String,
+    others: Receiver<Result<Others, Unknown>>,
+    until: Instant,
     /// What it was told until then.
     waits: Vec<Value>,
 }
@@ -140,13 +173,20 @@ impl Wire {
         let speaks = agent.speaks;
         let asked = names_others(&agent).then(|| {
             let (post, others) = channel();
+            let name = agent.name.clone();
+            let until = Instant::now() + NAMES;
             let (agent, path, ctx) = (agent.clone(), path.clone(), ctx.clone());
             std::thread::spawn(move || {
-                let _ = post.send(others_of(&agent, &path, &ctx));
+                let _ = post.send(others_of(&agent, &path, until, &ctx));
                 ctx.request_repaint();
             });
             let waits = vec![];
-            Asked { others, waits }
+            Asked {
+                name,
+                others,
+                until,
+                waits,
+            }
         });
         let start = move |more: &[String], others: &Others| {
             let mut agent = agent.clone();
@@ -201,21 +241,34 @@ impl Wire {
         }
     }
 
-    /// Starts the agent as soon as it is known which servers to leave out.
+    /// Whether the agent itself is not started yet, because it is asked something before.
+    pub fn asks(&self) -> bool {
+        self.asked.is_some()
+    }
+
+    /// Starts the agent as soon as it is known which servers to leave out, and never without knowing it.
     fn begin(&mut self) {
-        let others = self.asked.as_ref().map(|a| a.others.try_recv());
-        let others = match others {
-            None | Some(Err(TryRecvError::Empty)) => return,
-            Some(others) => others.unwrap_or(Others::Named(vec![])),
+        let Some(asked) = &self.asked else { return };
+        let others = match asked.others.try_recv() {
+            Ok(others) => others,
+            Err(TryRecvError::Empty) if Instant::now() < asked.until => return,
+            Err(TryRecvError::Empty) => Err(Unknown::Late),
+            Err(TryRecvError::Disconnected) => Err(Unknown::NoAnswer),
         };
-        let waits = self.asked.take().map(|a| a.waits).unwrap_or_default();
-        match (self.start)(&[], &others) {
+        let Some(Asked { name, waits, .. }) = self.asked.take() else {
+            return;
+        };
+        let started = match others {
+            Ok(others) => (self.start)(&[], &others).map_err(|why| (-32603, why)),
+            Err(why) => Err((NOT_BEGUN, unknown_servers(&name, why))),
+        };
+        match started {
             Ok(line) => {
                 waits.iter().for_each(|m| line.send(m));
                 self.line = Some(line);
             }
-            Err(why) => {
-                let errors = waits.iter().map(|m| own_error(&m["id"], -32603, &why));
+            Err((code, why)) => {
+                let errors = waits.iter().map(|m| own_error(&m["id"], code, &why));
                 self.ready.get_mut().extend(errors);
             }
         }
@@ -481,6 +534,9 @@ static SAID: Mutex<Option<HashMap<PathBuf, Said>>> = Mutex::new(None);
 /// How often it is asked again while nobody is signed in, and how long it may take.
 const ASK_AGAIN: Duration = Duration::from_secs(10);
 const ANSWER: Duration = Duration::from_secs(10);
+/// How long an agent may take to name the servers of the person. On the machines of GitHub with Windows the first start
+/// took up to 8 s with every core at work, and about 20 s once, when the computer had something else to do.
+const NAMES: Duration = Duration::from_secs(120);
 
 /// Whether nobody is signed in to this agent, as far as it is known by now. It is asked with `words` beside everything
 /// else, once, and then only as long as it says no.
@@ -505,12 +561,15 @@ pub fn signed_out(program: &Path, words: &'static [&'static str], path: &OsStrin
         let (program, path) = (program.to_path_buf(), path.clone());
         std::thread::spawn(move || {
             // An older one that does not know these words could take them for a message to its model.
-            let help = question(&program, &[words[0], "--help"], &path, vec![]);
+            let ask = |words: &[&str]| {
+                let until = Instant::now() + ANSWER;
+                let said = question(&program, words, &path, vec![], until);
+                said.ok().map(|said| said.out + &said.err)
+            };
+            let help = ask(&[words[0], "--help"]);
             let knows = |l: &str| l.trim_start().starts_with("Usage") && l.contains(words[0]);
             let knows = help.is_some_and(|h| h.lines().any(knows));
-            let answer = knows
-                .then(|| question(&program, words, &path, vec![]))
-                .flatten();
+            let answer = knows.then(|| ask(words)).flatten();
             let out = answer.is_some_and(|a| says_no(&a));
             let mut said = SAID.lock().expect("nobody fails while holding it");
             said.get_or_insert_default()
@@ -555,8 +614,20 @@ pub fn starts(program: &Path) -> bool {
     true
 }
 
+struct Answer {
+    success: bool,
+    out: String,
+    err: String,
+}
+
 /// What a program answers to these words, on both ways. Nothing of it is kept: it may name an account.
-fn question(program: &Path, words: &[&str], path: &OsString, rules: Rules) -> Option<String> {
+fn question(
+    program: &Path,
+    words: &[&str],
+    path: &OsString,
+    rules: Rules,
+    until: Instant,
+) -> Result<Answer, Unknown> {
     let mut command = Command::new(program);
     command
         .args(words)
@@ -567,9 +638,11 @@ fn question(program: &Path, words: &[&str], path: &OsString, rules: Rules) -> Op
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut command, NO_WINDOW);
-    let mut child = command.spawn().ok()?;
+    let mut child = command.spawn().map_err(|_| Unknown::NoAnswer)?;
     // Read at once: a long answer does not fit into the pipe, and the program would wait for ever.
     fn read(from: Option<impl Read + Send + 'static>) -> JoinHandle<Vec<u8>> {
         std::thread::spawn(move || {
@@ -579,20 +652,23 @@ fn question(program: &Path, words: &[&str], path: &OsString, rules: Rules) -> Op
         })
     }
     let ways = [read(child.stdout.take()), read(child.stderr.take())];
-    let start = Instant::now();
-    while matches!(child.try_wait(), Ok(None)) {
-        if start.elapsed() > ANSWER {
-            let _ = child.kill();
-            let _ = child.wait();
-            return None;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if Instant::now() < until => std::thread::sleep(Duration::from_millis(20)),
+            Ok(None) => {
+                end(child);
+                return Err(Unknown::Late);
+            }
+            Err(_) => return Err(Unknown::NoAnswer),
         }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    let said = ways.map(|way| way.join().unwrap_or_default());
-    Some(
-        said.map(|way| String::from_utf8_lossy(&way).into_owned())
-            .concat(),
-    )
+    };
+    let [out, err] = ways.map(|way| {
+        let said = way.join().unwrap_or_default();
+        String::from_utf8_lossy(&said).into_owned()
+    });
+    let success = status.success();
+    Ok(Answer { success, out, err })
 }
 
 /// Whether the servers of the person would come along with this agent, and it knows a way to leave them out that asks for
@@ -604,53 +680,69 @@ fn names_others(agent: &Agent) -> bool {
 }
 
 /// Asks an agent for the servers in the settings of the person. Only their names are kept, because keys may stand beside
-/// them, and none of the servers is started or visited for it. An agent that does not answer brings them along.
-fn others_of(agent: &Agent, path: &OsString, ctx: &egui::Context) -> Others {
-    let names = |servers: &Value| {
-        let servers = servers.as_object().into_iter().flatten();
-        Others::Named(servers.map(|(name, _)| name.clone()).collect())
-    };
+/// them, and none of the servers is started or visited for it. No answer never counts as none.
+fn others_of(
+    agent: &Agent,
+    path: &OsString,
+    until: Instant,
+    ctx: &egui::Context,
+) -> Result<Others, Unknown> {
     let nowhere = std::env::temp_dir();
     if agent.program.file_stem().is_some_and(|n| n == "codex-acp") {
-        return names(&settings_of_codex(agent, path, ctx).unwrap_or_default());
+        let settings = settings_of_codex(agent, path, until, ctx)?;
+        let names = servers_in(&settings, "mcp_servers");
+        return names.map(Others::Named).ok_or(Unknown::NoAnswer);
     }
-    let rules = || rules(&agent.program, &nowhere, false, &Others::Named(vec![]));
-    let ask = |words: &[&str]| question(&agent.program, words, path, rules()).unwrap_or_default();
+    let ask = |words: &[&str]| {
+        let rules = rules(&agent.program, &nowhere, false, &Others::Named(vec![]));
+        let said = question(&agent.program, words, path, rules, until)?;
+        said.success.then_some(said.out).ok_or(Unknown::NoAnswer)
+    };
     // The first one says only its number. The second one says its name too, and would start a service that stays, if it
     // was asked for its settings.
-    let version = ask(&["--version"]);
+    let version = ask(&["--version"])?;
     if version.trim_start().starts_with("opencode v") {
-        return Others::All;
+        return Ok(Others::All);
     }
-    let said = ask(&["debug", "config"]);
+    if version.trim().is_empty() {
+        return Err(Unknown::NoAnswer);
+    }
+    let said = ask(&["debug", "config"])?;
     let from = &said[said.find('{').unwrap_or(said.len())..];
     // Something else may stand behind it.
     let mut all = serde_json::Deserializer::from_str(from).into_iter::<Value>();
-    names(&all.next().and_then(Result::ok).unwrap_or_default()["mcp"])
+    let settings = all.next().and_then(Result::ok).unwrap_or_default();
+    let names = servers_in(&settings, "mcp");
+    names.map(Others::Named).ok_or(Unknown::NoAnswer)
 }
 
-/// What the Codex that its adapter brings along says about `mcp_servers`. `mcp list` would visit each of them.
-fn settings_of_codex(agent: &Agent, path: &OsString, ctx: &egui::Context) -> Option<Value> {
+/// The settings that the Codex tells which its adapter brings along. `mcp list` would visit each server in them.
+fn settings_of_codex(
+    agent: &Agent,
+    path: &OsString,
+    until: Instant,
+    ctx: &egui::Context,
+) -> Result<Value, Unknown> {
     let mut agent = agent.clone();
     agent.arguments = ["cli", "app-server"].map(String::from).into();
-    let line = Line::start(&agent, &std::env::temp_dir(), path.clone(), vec![], ctx).ok()?;
+    let line = Line::start(&agent, &std::env::temp_dir(), path.clone(), vec![], ctx);
+    let line = line.map_err(|_| Unknown::NoAnswer)?;
     let about = json!({ "clientInfo": hello()["clientInfo"] });
     line.send(&json!({ "id": 1, "method": "initialize", "params": about }));
     line.send(&json!({ "method": "initialized" }));
     line.send(&json!({ "id": 2, "method": "config/read", "params": {} }));
-    let start = Instant::now();
-    while start.elapsed() < ANSWER {
+    while Instant::now() < until {
         match line.next() {
             Some(Got::Message(mut said)) if said["id"] == 2 => {
-                return Some(said["result"]["config"]["mcp_servers"].take());
+                return Ok(said["result"]["config"].take());
             }
             Some(Got::Message(_)) => {}
             // An older adapter knows no such words.
-            Some(Got::Over) => return None,
+            Some(Got::Over) => return Err(Unknown::NoAnswer),
             None => std::thread::sleep(Duration::from_millis(10)),
         }
     }
-    None
+    Err(Unknown::Late)
 }
 
 /// What `bonekit` says to these words, or why it cannot.
@@ -1263,6 +1355,86 @@ mod tests {
             .recv_timeout(Duration::from_secs(20));
         assert!(matches!(got, Ok(Got::Over)));
         assert_eq!(wire.last_words(), "no more credit");
+    }
+
+    /// Late, given up, or told that it is not known: an agent starts only once it is known whom to leave out.
+    #[test]
+    fn starts_no_agent_before_it_knows_whom_to_leave_out() {
+        let started = Arc::new(Mutex::new(0));
+        let wire = |others, until| {
+            let started = started.clone();
+            let start = move |_: &[String], _: &Others| {
+                *started.lock().unwrap() += 1;
+                Err("started".into())
+            };
+            let asked = Asked {
+                name: "Codex".into(),
+                others,
+                until,
+                waits: vec![],
+            };
+            let mut wire = Wire {
+                line: None,
+                start: Box::new(start),
+                tongue: None,
+                ready: RefCell::default(),
+                asked: Some(asked),
+            };
+            wire.send(json!({ "id": 1, "method": "initialize" }));
+            wire
+        };
+        let error = |wire: &mut Wire| match wire.next() {
+            Some(Got::Message(m)) => Some((m["error"]["code"].as_i64(), m["error"].to_string())),
+            _ => None,
+        };
+        let soon = || Instant::now() + Duration::from_secs(60);
+        let (post, others) = channel();
+        let mut waits = wire(others, soon());
+        assert!(waits.asks() && error(&mut waits).is_none());
+        post.send(Err(Unknown::NoAnswer)).unwrap();
+        assert_eq!(error(&mut waits).unwrap().0, Some(NOT_BEGUN));
+        let (post, others) = channel();
+        let mut late = wire(others, Instant::now());
+        let (code, says) = error(&mut late).unwrap();
+        assert_eq!(code, Some(NOT_BEGUN));
+        assert!(says.contains("did not say in time"), "{says}");
+        drop(post);
+        let mut dead = wire(channel().1, soon());
+        assert_eq!(error(&mut dead).unwrap().0, Some(NOT_BEGUN));
+        assert_eq!(*started.lock().unwrap(), 0);
+        let (post, others) = channel();
+        post.send(Ok(Others::Named(vec![]))).unwrap();
+        assert_eq!(error(&mut wire(others, soon())).unwrap().0, Some(-32603));
+        assert_eq!(*started.lock().unwrap(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_question_without_an_answer_is_none() {
+        let ask = |line: &str, seconds: u64| {
+            let until = Instant::now() + Duration::from_secs(seconds);
+            let path = std::env::var_os("PATH").unwrap_or_default();
+            question(Path::new("/bin/sh"), &["-c", line], &path, vec![], until)
+        };
+        let begun = Instant::now();
+        assert_eq!(ask("sleep 30 & sleep 30", 1).err(), Some(Unknown::Late));
+        assert!(begun.elapsed() < Duration::from_secs(20));
+        let said = ask("echo a; echo b >&2; exit 3", 20).ok().unwrap();
+        assert_eq!(
+            (said.success, &said.out[..], &said.err[..]),
+            (false, "a\n", "b\n")
+        );
+    }
+
+    #[test]
+    fn no_settings_are_not_the_same_as_no_servers() {
+        let names = |settings: Value| servers_in(&settings, "mcp");
+        assert_eq!(names(json!({ "model": "a" })), Some(vec![]));
+        assert_eq!(names(json!({ "mcp": null })), Some(vec![]));
+        assert_eq!(names(json!({ "mcp": { "a": {} } })), Some(vec!["a".into()]));
+        for unknown in [json!(null), json!("x"), json!([]), json!({ "mcp": [] })] {
+            assert_eq!(names(unknown), None);
+        }
     }
 
     #[test]

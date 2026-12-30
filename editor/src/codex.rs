@@ -9,7 +9,10 @@ use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
-use crate::acp::{BESIDE, Heard, Tongue, codex_rules, own_error, update};
+use crate::acp::{
+    BESIDE, Heard, NOT_BEGUN, Tongue, Unknown, codex_rules, own_error, servers_in, unknown_servers,
+    update,
+};
 
 /// Not signed in, in the protocol.
 const SIGNED_OUT: i64 = -32000;
@@ -242,7 +245,10 @@ impl Codex {
                 self.models = all.filter(|m| m["hidden"] != true).cloned().collect();
                 self.begin()
             }
-            Asked::Settings => self.start(&result["config"]["mcp_servers"]),
+            Asked::Settings => match servers_in(&result["config"], "mcp_servers") {
+                Some(theirs) => self.start(&theirs),
+                None => self.unknown(),
+            },
             Asked::Thread => {
                 let Some(begins) = self.begins.take() else {
                     return Heard::default();
@@ -272,13 +278,21 @@ impl Codex {
         self.ask(Asked::Settings, "config/read", about)
     }
 
-    fn start(&mut self, settings: &Value) -> Heard {
+    fn start(&mut self, theirs: &[String]) -> Heard {
         let Some(begins) = &mut self.begins else {
             return Heard::default();
         };
-        without_others(&mut begins.params["config"]["mcp_servers"], settings);
+        without_others(&mut begins.params["config"]["mcp_servers"], theirs);
         let (method, params) = (begins.method, begins.params.clone());
         self.ask(Asked::Thread, method, params)
+    }
+
+    /// Without the names the servers of the person would come along, so nothing begins.
+    fn unknown(&mut self) -> Heard {
+        let begins = self.begins.take();
+        let why = unknown_servers("Codex", Unknown::NoAnswer);
+        let error = |b: Begins| own_error(&b.id, NOT_BEGUN, &why);
+        Heard::all(begins.map(error).into_iter().collect())
     }
 
     fn failed(&mut self, asked: Asked, error: &Value) -> Heard {
@@ -287,7 +301,7 @@ impl Codex {
             Asked::Hello(id) => Some(id),
             // An older one may not know the question. The conversation itself says whether it can begin.
             Asked::Account | Asked::Models => return self.begin(),
-            Asked::Settings => return self.start(&Value::Null),
+            Asked::Settings => return self.unknown(),
             Asked::Thread => self.begins.take().map(|b| b.id),
             Asked::Turn => self.prompt.take(),
             Asked::Stop => None,
@@ -484,12 +498,12 @@ fn thread(params: &Value) -> Value {
 /// sandbox, and is not asked about if the person has once allowed it for good. The app of Codex puts one there by itself,
 /// `node_repl`, which runs any JavaScript: it reads the whole disk and starts programs, and as it cannot write, a model
 /// that tries it out believes that nothing can be changed.
-fn without_others(ours: &mut Value, theirs: &Value) {
+fn without_others(ours: &mut Value, theirs: &[String]) {
     let Some(ours) = ours.as_object_mut() else {
         return;
     };
-    for name in theirs.as_object().into_iter().flat_map(|t| t.keys()) {
-        ours.entry(name)
+    for name in theirs {
+        ours.entry(name.clone())
             .or_insert_with(|| json!({ "enabled": false }));
     }
 }
@@ -571,7 +585,7 @@ mod tests {
         ] });
         let read = codex.hear(&json!({ "id": 3, "result": models }));
         assert_eq!(read.out[0]["method"], "config/read");
-        let start = codex.hear(&json!({ "id": 4, "result": {} }));
+        let start = codex.hear(&json!({ "id": 4, "result": { "config": {} } }));
         let wish = &start.out[0]["params"];
         assert_eq!(
             (&wish["sandbox"], &wish["approvalPolicy"]),
@@ -688,6 +702,40 @@ mod tests {
             assert_eq!((first.len(), &first[0]["text"]), (2, &intro.into()));
             assert_eq!((second.len(), &second[0]["text"]), (1, &"hello".into()));
         }
+    }
+
+    /// Whatever comes instead of the settings is not "there are none".
+    #[test]
+    fn begins_nothing_without_the_servers_of_the_person() {
+        let after = |settings: Value| {
+            let mut codex = Codex::default();
+            let session = json!({ "cwd": "/tmp/oren", "mcpServers": [] });
+            codex.say(&json!({ "id": 7, "method": "session/new", "params": session }));
+            codex.hear(&json!({ "id": 1, "result": {} }));
+            codex.hear(&json!({ "id": 2, "result": { "data": [] } }));
+            let mut answer = json!({ "id": 3 });
+            answer
+                .as_object_mut()
+                .unwrap()
+                .extend(settings.as_object().unwrap().clone());
+            codex.hear(&answer)
+        };
+        for unknown in [
+            json!({ "error": { "code": -32600, "message": "unknown method" } }),
+            json!({ "result": {} }),
+            json!({ "result": { "config": null } }),
+            json!({ "result": { "config": { "mcp_servers": "x" } } }),
+        ] {
+            let heard = after(unknown.clone());
+            assert!(heard.out.is_empty(), "{unknown}");
+            let error = &heard.back[0];
+            assert_eq!(
+                (&error["id"], &error["error"]["code"]),
+                (&7.into(), &NOT_BEGUN.into())
+            );
+        }
+        let none = after(json!({ "result": { "config": { "model": "a" } } }));
+        assert_eq!(none.out[0]["method"], "thread/start");
     }
 
     #[test]

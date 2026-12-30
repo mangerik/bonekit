@@ -653,6 +653,15 @@ impl Native {
                         { "model": "large", "displayName": "Large 5" }, { "model": "small", "displayName": "Small 5" },
                     ] }));
                 }
+                Some("config/read")
+                    if std::env::current_exe()
+                        .unwrap()
+                        .with_file_name("mute")
+                        .is_file() =>
+                {
+                    let error = json!({ "code": -32600, "message": "no such word" });
+                    return say(json!({ "id": id, "error": error }));
+                }
                 Some("config/read") => {
                     let server = json!({ "command": "node_repl", "tools": { "js": { "approval_mode": "approve" } } });
                     return result(json!({ "config": { "mcp_servers": { "node_repl": server } } }));
@@ -777,7 +786,8 @@ impl Native {
 
 /// opencode and the adapter of Codex with a person who has a server of their own, `node_repl`. It answers what the editor
 /// asks before a conversation, and then says true. As the agent itself it gives up if that server would come along. With a
-/// file `second` beside the program it is opencode 2, which has another way.
+/// file `second` beside the program it is opencode 2, which has another way. With `mute` it does not say which servers
+/// there are, and with `slow` it takes its time.
 fn person(name: &str, words: &[String]) -> bool {
     let settings = |name: &str| {
         let own = std::env::var(name).unwrap_or_default();
@@ -786,6 +796,15 @@ fn person(name: &str, words: &[String]) -> bool {
     let own = std::env::current_exe().unwrap();
     let second = own.with_file_name("second").is_file();
     let words: Vec<&str> = words.iter().map(|w| &w[..]).collect();
+    let asked = matches!(words[..], ["debug", "config"] | ["cli", "app-server"]);
+    if asked && own.with_file_name("mute").is_file() {
+        // It looks like settings without a server.
+        eprintln!("{}", json!({ "error": "no such word" }));
+        std::process::exit(1);
+    }
+    if asked && own.with_file_name("slow").is_file() {
+        std::thread::sleep(std::time::Duration::from_secs(12));
+    }
     let server =
         json!({ "type": "local", "command": ["node_repl"], "environment": { "KEY": "x" } });
     let stays_out = match (name, &words[..]) {

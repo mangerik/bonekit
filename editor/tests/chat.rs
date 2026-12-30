@@ -481,6 +481,93 @@ fn servers_of_the_person_stay_out_of_the_chat() {
     }
 }
 
+/// Whoever does not say which servers the person has is not started, and what was typed is not lost. One that only takes
+/// its time is waited for.
+#[test]
+fn does_not_begin_without_the_servers_of_the_person() {
+    for (program, name) in [("opencode", "opencode"), ("codex-acp", "Codex")] {
+        let folder = copy_of("kirana", &format!("chat-mute-{program}"));
+        let marks = programs(&folder, &[])[0].clone();
+        std::fs::write(marks.join("mute"), "").unwrap();
+        let mut window = open(&folder, &[program, "bonekit"]);
+        wait_for(&mut window, &format!("Agent: {name}"));
+        tell(&mut window, "hello");
+        let why = format!("The chat has not begun, because {name} did not say which MCP servers");
+        wait_for(&mut window, &why);
+        window.picture(&format!("chat-mute-{program}"));
+        // Once more, with the same end.
+        window.press("Try again");
+        wait_until(&mut window, |app| !app.agent_works());
+        wait_for(&mut window, &why);
+        assert!(heard(&folder).is_empty(), "it was started");
+        std::fs::remove_file(marks.join("mute")).unwrap();
+        std::fs::write(marks.join("slow"), "").unwrap();
+        // What is written meanwhile stays.
+        write(&mut window, "and then");
+        window.press("Try again");
+        wait_for(&mut window, "Yes.");
+        assert!(!said(&window, &why));
+        assert!(window.harness.query_by_label("Try again").is_none());
+        let all = heard(&folder);
+        let prompts = all.iter().filter(|m| m["method"] == "session/prompt");
+        assert_eq!(prompts.count(), 1);
+        assert!(format!("{all:?}").contains("hello"));
+        assert!(!format!("{all:?}").contains("and then"));
+        gone(&folder);
+    }
+}
+
+/// A conversation of another day is not given up because Codex did not say which servers there are.
+#[test]
+fn an_earlier_conversation_waits_until_codex_can_begin() {
+    let folder = copy_of("kirana", "chat-mute-again");
+    let mute = programs(&folder, &[])[0].join("mute");
+    let mut window = open(&folder, &["codex", "claude", "bonekit"]);
+    window.press("Agent: Choose an agent");
+    window.press("Codex");
+    tell(&mut window, "hello");
+    wait_for(&mut window, "Yes.");
+    wait_until(&mut window, |app| !app.agent_works());
+    window.press("Close kirana");
+    window.settle();
+    window.press("Open kirana");
+    window.settle();
+    std::fs::write(&mute, "").unwrap();
+    window.press("Go on with the earlier conversation");
+    let why = "The chat has not begun, because Codex did not say which MCP servers";
+    wait_for(&mut window, why);
+    std::fs::remove_file(&mute).unwrap();
+    let resumed = || {
+        heard(&folder)
+            .iter()
+            .any(|m| m["method"] == "thread/resume")
+    };
+    assert!(!resumed());
+    window.press("Try again");
+    wait_until(&mut window, |app| !app.agent_works());
+    assert!(resumed() && !said(&window, why));
+    gone(&folder);
+}
+
+/// With another agent instead, both what was sent and what was written since stand in the field.
+#[test]
+fn nothing_is_lost_when_another_agent_takes_over() {
+    let folder = copy_of("kirana", "chat-mute-other");
+    let mute = programs(&folder, &[])[0].join("mute");
+    std::fs::write(&mute, "").unwrap();
+    let mut window = open(&folder, &["codex", "claude", "bonekit"]);
+    window.press("Agent: Choose an agent");
+    window.press("Codex");
+    tell(&mut window, "hello");
+    wait_for(&mut window, "The chat has not begun");
+    write(&mut window, "and then");
+    window.press("Agent: Codex");
+    window.press("Claude Code");
+    let field = window.harness.get_by_label("Say what should change");
+    assert_eq!(field.value().unwrap_or_default(), "hello\nand then");
+    gone(&folder);
+}
+
 /// Another day Codex still has the words with which the conversation began. It hears the new ones, or it would say that it
 /// can only read, and a change that fails before it is asked for is said.
 #[test]

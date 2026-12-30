@@ -29,7 +29,7 @@ use service::{Reads, Run, Service};
 /// Somebody may install an agent while the panel says that there is none.
 const LOOK_AGAIN: Duration = Duration::from_secs(2);
 /// How long an agent may take to say hello, and to stop.
-const HELLO: Duration = Duration::from_secs(30);
+const HELLO: Duration = Duration::from_secs(60);
 const STOP: Duration = Duration::from_secs(10);
 /// Px across of a picture that is kept.
 const KEPT: u32 = 640;
@@ -197,6 +197,14 @@ struct Talk {
     currency: String,
 }
 
+/// What did not reach an agent, because it has not begun.
+struct Unsent {
+    /// The message, which is the last one of the person in the window too.
+    message: Option<Message>,
+    /// The earlier conversation, see [`Talk::again`].
+    again: Option<(String, bool)>,
+}
+
 /// What the agent says that it has cost.
 pub struct Cost {
     /// The last message and the whole conversation, if it names them.
@@ -292,6 +300,7 @@ pub struct Chat {
     pub looked_at: Vec<String>,
     /// The conversation in view, whose agent was ended in between. The next one takes it up without a word.
     broken_off: Option<String>,
+    unsent: Option<Unsent>,
     /// Drawing and data as the agent last left them, also after a new conversation has begun.
     left: Option<[String; 2]>,
     /// For a film of a run that was recorded: the seconds to show in place of those that have passed here.
@@ -357,6 +366,7 @@ impl Default for Chat {
             choosing_model: false,
             looked_at: vec![],
             broken_off: None,
+            unsent: None,
             left: None,
             service: Rc::default(),
             run: None,
@@ -446,6 +456,7 @@ impl Chat {
 
     pub fn choose(&mut self, id: &str) {
         if self.agent().is_none_or(|a| a.id != id) {
+            self.unsend();
             self.remember(|s| s.agent = id.into());
             self.start_anew();
         }
@@ -454,6 +465,7 @@ impl Chat {
 
     /// Takes the line of a program that speaks the protocol.
     pub fn name_program(&mut self, line: &str) {
+        self.unsend();
         self.remember(|s| {
             s.own = line.trim().into();
             s.agent = OWN.into();
@@ -571,6 +583,7 @@ impl Chat {
         self.items.clear();
         self.cost = None;
         self.broken_off = None;
+        self.unsent = None;
         self.makes = false;
         self.fresh = false;
         self.unread = None;
@@ -627,6 +640,7 @@ impl Chat {
 
     /// Starts the agent without a message, to see which models it offers.
     pub fn ask_for_models(&mut self, document: &Document, ctx: &egui::Context) {
+        self.unsend();
         self.greet(&document.path, ctx);
     }
 
@@ -647,6 +661,7 @@ impl Chat {
         }
         match document {
             Some(document) => {
+                self.unsend();
                 self.stop_agent();
                 self.items
                     .retain(|i| !matches!(i, Item::Note { bad: true, .. }));
@@ -708,7 +723,106 @@ impl Chat {
     ) {
         match self.start(agent, folder, ctx) {
             Ok(talk) => self.talk = Some(Talk { again, ..talk }),
-            Err(text) => self.fault(text, None),
+            Err(text) => {
+                let message = None;
+                self.unsent = Some(Unsent { message, again });
+                self.fault(text, None);
+            }
+        }
+    }
+
+    /// Whether the agent has not begun, and can be tried again.
+    pub fn can_try_again(&self) -> bool {
+        self.unsent.is_some() && self.failed_last() && !self.busy()
+    }
+
+    /// Starts the agent that has not begun once more, with the message that was for it.
+    pub fn try_again(&mut self, document: &mut Document, ctx: &egui::Context) {
+        if !self.was_told() {
+            // Another chat has disconnected it. The person reads once more where the words go, and sends them then.
+            return self.unsend();
+        }
+        let Some(Unsent { message, again }) = self.unsent.take() else {
+            return;
+        };
+        let Some(message) = message else {
+            self.items
+                .pop_if(|i| matches!(i, Item::Note { bad: true, .. }));
+            let Some(agent) = self.agent().cloned() else {
+                return;
+            };
+            return self.wake(agent, &document.path, again, ctx);
+        };
+        let at = self.last_said().unwrap_or(self.items.len());
+        let before = self.items.split_off(at);
+        // What the person writes meanwhile stays in the field.
+        let field = (
+            std::mem::take(&mut self.draft),
+            std::mem::take(&mut self.attached),
+            self.film.take(),
+        );
+        self.once_more = self.asking().is_some_and(|a| a.0.again);
+        let sent = self.sent;
+        self.send(message.clone(), document, ctx);
+        if self.sent == sent {
+            // Something else is in the way, and was said.
+            let said = self.items.split_off(at);
+            self.items.extend(before);
+            self.items.extend(said);
+            let message = Some(message);
+            self.unsent = Some(Unsent { message, again });
+        } else if again.is_some() {
+            match (&mut self.talk, &mut self.unsent) {
+                (Some(talk), _) => talk.again = again,
+                (None, Some(unsent)) => unsent.again = again,
+                _ => {}
+            }
+        }
+        (self.draft, self.attached, self.film) = field;
+    }
+
+    fn last_said(&self) -> Option<usize> {
+        let mut all = self.items.iter();
+        all.rposition(|i| matches!(i, Item::Person(_)))
+    }
+
+    fn last_message(&self) -> Option<Message> {
+        match self.items.get(self.last_said()?) {
+            Some(Item::Person(message)) => Some(message.clone()),
+            _ => None,
+        }
+    }
+
+    /// Before the talk that has not begun is given up.
+    fn keep_unsent(&mut self) {
+        let last = self.last_message();
+        let begins = |t: &&mut Talk| t.phase == Phase::Starts && t.agent.id != SERVICE;
+        if let Some(talk) = self.talk.as_mut().filter(begins) {
+            let message = last.filter(|_| talk.waits.is_some());
+            let again = talk.again.clone();
+            self.unsent = Some(Unsent { message, again });
+        }
+    }
+
+    /// What did not reach the agent goes back into the field, before what stands there by now.
+    fn unsend(&mut self) {
+        let Some(Unsent { message, again }) = self.unsent.take() else {
+            return;
+        };
+        if let Some((talk, _)) = again {
+            self.broken_off.get_or_insert(talk);
+        }
+        if let Some(message) = message
+            && let Some(at) = self.last_said()
+        {
+            self.items.remove(at);
+            let draft = std::mem::take(&mut self.draft);
+            let attached = std::mem::take(&mut self.attached);
+            self.give_back(message);
+            self.attached.extend(attached);
+            if !draft.trim().is_empty() {
+                self.draft = format!("{}\n{draft}", self.draft);
+            }
         }
     }
 
@@ -930,6 +1044,9 @@ impl Chat {
         self.film = None;
         self.trouble = None;
         self.items.push(Item::Person(message.clone()));
+        if let Some((talk, _)) = self.unsent.take().and_then(|u| u.again) {
+            self.broken_off.get_or_insert(talk);
+        }
         self.sent += 1;
         // Until the agent says that it is done.
         self.broken = true;
@@ -956,7 +1073,11 @@ impl Chat {
                     let again = self.broken_off.take().map(|t| (t, false));
                     self.talk = Some(Talk { again, ..talk });
                 }
-                Err(text) => return self.fault(text, None),
+                Err(text) => {
+                    let (message, again) = (self.last_message(), None);
+                    self.unsent = Some(Unsent { message, again });
+                    return self.fault(text, None);
+                }
             }
         }
         let Some(talk) = &mut self.talk else { return };
@@ -1108,6 +1229,7 @@ impl Chat {
                     let (name, words) = (talk.agent.name.clone(), talk.wire.last_words());
                     let busy = self.busy();
                     if busy {
+                        self.keep_unsent();
                         self.finish(None);
                         let why = if words.is_empty() {
                             String::new()
@@ -1120,7 +1242,11 @@ impl Chat {
                 }
             }
         }
-        let Some(talk) = &self.talk else { return };
+        let Some(talk) = &mut self.talk else { return };
+        if talk.wire.asks() {
+            // It is not started yet, and the question before has a limit of its own.
+            talk.since = Instant::now();
+        }
         let name = talk.agent.name.clone();
         if talk.stopping.is_some_and(|t| t.elapsed() > STOP) {
             self.finish(None);
@@ -1132,6 +1258,7 @@ impl Chat {
         } else if talk.open.values().any(|a| matches!(a, Asked::Hello))
             && talk.since.elapsed() > HELLO
         {
+            self.keep_unsent();
             self.talk = None;
             self.fault(
                 format!("{name} does not answer. It has to speak the Agent Client Protocol."),
@@ -1245,6 +1372,7 @@ impl Chat {
                 talk.sums_up = again.is_some();
                 talk.begun = again.is_some();
                 let Some(id) = again.or(result["sessionId"].as_str().map(String::from)) else {
+                    self.keep_unsent();
                     self.talk = None;
                     return self.fault(format!("{name} did not begin a conversation."), None);
                 };
@@ -1315,9 +1443,11 @@ impl Chat {
             self.note(format!("{name} keeps its settings: {text}"));
             return self.talk.iter_mut().for_each(Talk::ready);
         }
-        if matches!(asked, Asked::Again) {
+        // One that was never asked for the conversation may still have it.
+        if matches!(asked, Asked::Again) && error["code"] != acp::NOT_BEGUN {
             return self.lost(&name);
         }
+        self.keep_unsent();
         self.finish(None);
         // Only after a message that failed the agent itself is still fine.
         if !matches!(asked, Asked::Prompt) {
@@ -1334,6 +1464,8 @@ impl Chat {
             self.talk = None;
         } else if matches!(asked, Asked::Mode) {
             self.fault(format!("{name} could not be set to ask before it does something, so it was not started: {text}"), None);
+        } else if error["code"] == acp::NOT_BEGUN {
+            self.fault(text, None);
         } else {
             self.fault(format!("{name}: {text}"), None);
         }
