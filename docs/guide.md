@@ -1126,7 +1126,7 @@ Every picture is painted for the film in its full size, never taken from the scr
 - macOS and Windows make the H.264 themselves. An N edition of Windows needs the *Media Feature Pack* first, a free part of Windows under *Settings > Apps > Optional features*. The card says so.
 - **Linux** has no encoder that is always there, so the editor uses the program `ffmpeg` if it is installed: `sudo apt install ffmpeg` on Ubuntu and Debian. Without it the card says so.
 
-An agent cannot save a film, and there is no command for it: it can only make the movement and tell you to press *Film*. *Fade* and *Blur* are choices of the film and not of the drawing: nothing of them is written into `character.toml`, and they are not seen in a game. On a web page [one line of CSS](#in-a-button-or-a-link) does the same.
+An agent cannot save a film, and there is no command for it: it can only make the movement and tell you to press *Film*. *Fade* and *Blur* are choices of the film and not of the drawing: nothing of them is written into `character.toml`, and they are not seen in a game. On a web page [CSS](#in-a-button-or-a-link) does the like.
 
 ### Talking with your agent
 
@@ -1834,7 +1834,7 @@ Name your clips like this, or say which clip it is with an attribute of the same
 
 **Size.** The character as it stands fills the element and keeps its proportions; one with `kind = "ui"` does it with its `box`. Give the element a width and a height in CSS, so that nothing moves while it loads; with only one of them the other follows. What a clip moves further out is painted over the edge and takes no room.
 
-**Out of focus** is a matter of the page and not of the file: `bonekit-view { filter: blur(6px); }` softens the whole figure, and with `transition: filter 0.5s, opacity 0.5s` it comes into focus when the page takes that away.
+**Out of focus** is a matter of the page and not of the file: `bonekit-view { filter: blur(6px); }` softens the whole figure. With `opacity: 0` beside it and `transition: filter 0.5s, opacity 0.5s` it comes out of nothing into focus when the page takes the two away.
 
 **For people who cannot see it.** Inside a button or a link the picture is hidden from screen readers, so write the name of the button as text or as `aria-label`. Alone it needs `label="..."`, which says who it is; `label=""` means that it only decorates. An element that stands alone cannot be reached with the keyboard: put it into a `<button>` if a click on it does something that matters.
 

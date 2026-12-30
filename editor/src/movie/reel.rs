@@ -359,9 +359,9 @@ impl Reel {
             return None;
         }
         let mut second = self.end * (self.next as f64 - self.way as f64) / self.count as f64;
-        // Getting up begins with lying there, and nobody stands before it.
-        if self.lies {
-            second = second.max(0.0);
+        // Getting up begins with lying there, which is first seen a tick after the beginning. Nobody stands before it.
+        if self.lies && self.way > 0 {
+            second = second.max(TICK);
         }
         self.next += 1;
         while let Some((part, from)) = self.turns.get(self.now + 1)

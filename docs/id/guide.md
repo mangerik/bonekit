@@ -1136,7 +1136,7 @@ Setiap gambar dilukis untuk film itu dalam ukuran penuh, tidak pernah diambil da
 - macOS dan Windows membuat H.264-nya sendiri. Windows edisi N perlu *Media Feature Pack* dulu, bagian gratis dari Windows di *Settings > Apps > Optional features*. Kartunya mengatakan itu.
 - **Linux** tidak punya pembuat H.264 yang selalu ada, jadi editor memakai program `ffmpeg` bila terpasang: `sudo apt install ffmpeg` di Ubuntu dan Debian. Tanpanya, kartunya mengatakan itu.
 
-Agent tidak bisa menyimpan film, dan tidak ada perintah untuk itu: agent hanya bisa membuat gerakannya dan meminta Anda menekan *Film*. *Fade* dan *Blur* adalah pilihan film, bukan pilihan gambar: tidak ada yang ditulis di `character.toml`, dan keduanya tidak tampak di game. Di halaman web, [satu baris CSS](#di-dalam-tombol-atau-tautan) menghasilkan hal yang sama.
+Agent tidak bisa menyimpan film, dan tidak ada perintah untuk itu: agent hanya bisa membuat gerakannya dan meminta Anda menekan *Film*. *Fade* dan *Blur* adalah pilihan film, bukan pilihan gambar: tidak ada yang ditulis di `character.toml`, dan keduanya tidak tampak di game. Di halaman web, [CSS](#di-dalam-tombol-atau-tautan) menghasilkan hal yang serupa.
 
 ### Berbicara dengan agent Anda
 
@@ -1838,7 +1838,7 @@ Beri nama klip Anda seperti itu, atau sebut klipnya dengan atribut bernama sama:
 
 **Ukuran.** Karakter dalam keadaan berdiri memenuhi elemennya dan perbandingannya tetap; yang memakai `kind = "ui"` memenuhinya dengan `box`-nya. Beri elemen itu lebar dan tinggi di CSS, supaya tidak ada yang bergeser saat memuat; bila hanya satu, yang lain mengikuti. Yang digerakkan klip lebih jauh keluar digambar melewati tepinya dan tidak memakan tempat.
 
-**Buram** adalah urusan halamannya, bukan filenya: `bonekit-view { filter: blur(6px); }` membuat seluruh tokoh buram, dan dengan `transition: filter 0.5s, opacity 0.5s` ia menjadi tajam perlahan saat halaman mencabutnya.
+**Buram** adalah urusan halamannya, bukan filenya: `bonekit-view { filter: blur(6px); }` membuat seluruh tokoh buram. Dengan `opacity: 0` di sebelahnya dan `transition: filter 0.5s, opacity 0.5s`, ia muncul dari tidak ada sampai tajam saat halaman mencabut keduanya.
 
 **Untuk orang yang tidak bisa melihatnya.** Di dalam tombol atau tautan, gambarnya disembunyikan dari pembaca layar, jadi tulis nama tombolnya sebagai teks atau `aria-label`. Bila berdiri sendiri, ia butuh `label="..."` yang menyebut siapa dia; `label=""` berarti ia hanya hiasan. Elemen yang berdiri sendiri tidak bisa dicapai dengan keyboard: taruh di dalam `<button>` bila klik padanya melakukan sesuatu yang penting.
 

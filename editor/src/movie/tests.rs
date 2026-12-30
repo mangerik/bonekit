@@ -512,6 +512,9 @@ fn nobody_begins_anew_while_leaving() {
         println!("{name}: {ways} on the ways, {between} in between");
         assert!(ways < 20.0, "{name}: {ways}");
         assert!(name != "attack" || between > 60.0, "{between}");
+        // Whoever gets up lies there from the first picture on, and does not stand before.
+        println!("{name}: {} at the beginning", step(30));
+        assert!(name != "get_up" || step(30) < 20.0, "{}", step(30));
     }
 }
 
