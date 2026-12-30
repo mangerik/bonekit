@@ -50,8 +50,19 @@ fn radii(e: &Element) -> Option<[f64; 4]> {
     Some(e.round?.map(|k| k.x * by))
 }
 
-/// The same for the numbers of the file, so that they are round and not oval also in something that was stretched.
-fn in_file(e: &Element, radii: [f64; 4]) -> [Vec2; 4] {
+/// The same for the numbers of the file. A corner that keeps its number stays as it is, also an oval one.
+fn in_file(e: &Element, new: [f64; 4]) -> [Vec2; 4] {
+    let mut out = as_circles(e, new);
+    if let (Some(own), Some(was)) = (e.round, radii(e)) {
+        for n in (0..4).filter(|n| new[*n] == was[*n]) {
+            out[n] = own[n];
+        }
+    }
+    out
+}
+
+/// Round and not oval, also in something that was stretched.
+fn as_circles(e: &Element, radii: [f64; 4]) -> [Vec2; 4] {
     let by = stretch(e);
     radii.map(|r| Vec2::new(r / by.x.max(1e-9), r / by.y.max(1e-9)))
 }
@@ -60,7 +71,7 @@ fn differ(radii: &[f64; 4]) -> bool {
     radii.iter().any(|r| (r - radii[0]).abs() > 1e-3)
 }
 
-/// These corners with a new number for one of them, or for all, as far as it fits.
+/// The corners it has, with a new number for one of them, or for all, as far as it fits.
 fn with(e: &Element, radii: [f64; 4], corner: Option<usize>, new: f64) -> [f64; 4] {
     let size = e.bounds.map_or(Vec2::ZERO, |b| b.size().to_vec2());
     let by = stretch(e);
@@ -69,7 +80,8 @@ fn with(e: &Element, radii: [f64; 4], corner: Option<usize>, new: f64) -> [f64; 
         return [new.clamp(0.0, wide.min(high) / 2.0); 4];
     };
     // The neighbours in the same row and in the same column keep theirs.
-    let most = (wide - radii[n ^ 1]).min(high - radii[3 - n]);
+    let below = e.round.map_or(0.0, |k| k[3 - n].y * by.y);
+    let most = (wide - radii[n ^ 1]).min(high - below);
     let mut out = radii;
     out[n] = new.clamp(0.0, most.max(0.0));
     out
@@ -99,7 +111,7 @@ impl Draw {
         // One that is round over more than half of a side stays in its own quarter, clear of the others.
         let half = Vec2::new(r.width() / 2.0, r.height() / 2.0);
         let most = with(e, round, None, f64::MAX)[0];
-        let far = in_file(e, round.map(|k| k.min(most).max(AWAY / px)));
+        let far = as_circles(e, round.map(|k| k.min(most).max(AWAY / px)));
         let middle = r.center();
         let at = |n: usize| {
             let ([x, y], far) = (OUT[n], far[n]);

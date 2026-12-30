@@ -632,6 +632,82 @@ fn each_corner_is_round_by_itself() {
     gone(&folder);
 }
 
+/// A corner that is wider than high keeps that while another one gets a number.
+#[test]
+fn an_oval_corner_stays_when_another_one_changes() {
+    let old = CARD.replace("rx=\"12\"", "rx=\"20\" ry=\"5\"");
+    assert_ne!(old, CARD);
+    let folder = drawing("oval", &old);
+    let mut window = Window::open(Some(folder.clone()));
+    let radii = |window: &Window| {
+        let scene = bonekit_core::Scene::read(&text(window), None).unwrap();
+        let all = scene.elements.iter().find(|e| e.name == "button").unwrap();
+        all.round
+            .unwrap()
+            .map(|k| [k.x, k.y].map(|n| (n * 10.0).round() / 10.0))
+    };
+    window.press("button");
+    window.press("Each corner by itself");
+    window.settle();
+    type_in(&mut window, "Corner at the top right", "10");
+    let oval = [20.0, 5.0];
+    assert_eq!(radii(&window), [oval, [10.0, 10.0], oval, oval]);
+    // It leaves the one above it as much of the side as that one is high.
+    type_in(&mut window, "Corner at the bottom left", "90");
+    assert_eq!(radii(&window), [oval, [10.0, 10.0], oval, [59.0, 59.0]]);
+    undo(&mut window);
+    undo(&mut window);
+    assert_eq!(text(&window), old);
+    gone(&folder);
+}
+
+/// What is stretched far one way has short dashes in the window and long ones in its own numbers.
+#[test]
+fn dashes_of_a_stretched_line_are_never_too_many() {
+    let line = "<path id=\"long\" d=\"M0 0H4M0 0V10000\" transform=\"scale(100 0.04)\" fill=\"none\" stroke=\"#17181B\" stroke-width=\"1\"/>";
+    let old = CARD.replace("</svg>", &format!("  {line}\n</svg>"));
+    let folder = drawing("many", &old);
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("long");
+    type_in(&mut window, "Length of the dashes", "0.1");
+    let scene = bonekit_core::Scene::read(&text(&window), None).unwrap();
+    let one = scene.elements.iter().find(|e| e.name == "long").unwrap();
+    let whole: f64 = one.dashes.iter().sum();
+    assert!(10004.0 / whole <= 2000.0, "{:?}", one.dashes);
+    undo(&mut window);
+    assert_eq!(text(&window), old);
+    gone(&folder);
+}
+
+/// A colour of the bar takes the arrows, Delete and Escape. The other keys go on doing what they do.
+#[test]
+fn a_colour_in_hand_leaves_the_other_keys_alone() {
+    let folder = drawing("stop-keys", CARD);
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("button");
+    window.press("Straight");
+    window.settle();
+    let made = text(&window);
+    window.press("Colour 1 of 2");
+    window.command(Modifiers::COMMAND, Key::D);
+    window.settle();
+    assert!(
+        text(&window).contains("id=\"button-2\""),
+        "{}",
+        text(&window)
+    );
+    undo(&mut window);
+    assert_eq!(text(&window), made);
+    // Escape lets go of the colour first.
+    window.press("button");
+    window.press("Colour 1 of 2");
+    window.key(Key::Escape);
+    assert_eq!(chosen(&window), ["button"]);
+    window.key(Key::Escape);
+    assert!(chosen(&window).is_empty());
+    gone(&folder);
+}
+
 #[test]
 fn a_line_is_cut_into_dashes() {
     let folder = drawing("dashes", CARD);
@@ -971,6 +1047,13 @@ fn points_of(line: &str) -> usize {
     line.matches(['L', 'C']).count()
 }
 
+/// How large a shape of this drawing is.
+fn area(text: &str, name: &str) -> f64 {
+    let scene = bonekit_core::Scene::read(text, None).unwrap();
+    let one = scene.elements.iter().find(|e| e.name == name).unwrap();
+    kurbo::Shape::area(&one.path).abs()
+}
+
 #[test]
 fn shapes_become_one() {
     let folder = drawing("unite", CARD);
@@ -1004,6 +1087,14 @@ fn shapes_become_one() {
     choose(&mut window, &["plate", "dot"]);
     window.press("Intersect");
     window.settle();
+    let whole = |name| area(CARD, name);
+    let both = area(&text(&window), "dot");
+    assert!(
+        0.0 < both && both < whole("plate").min(whole("dot")),
+        "{both}"
+    );
+    assert_eq!(text(&window).matches("id=\"dot\"").count(), 1);
+    assert!(!text(&window).contains("plate"));
     window.picture("draw-intersected");
     undo(&mut window);
     assert_eq!(text(&window), CARD);
@@ -1028,6 +1119,57 @@ fn shapes_become_one() {
     let mut small = Window::sized(Some(folder.clone()), vec2(1100.0, 700.0), 1.0);
     choose(&mut small, &["button", "badge"]);
     small.picture("draw-join-1100");
+    gone(&folder);
+}
+
+/// The numbers of the one that stays may be tiny one way, where its transform makes them large again.
+#[test]
+fn a_stretched_shape_keeps_its_form_when_it_is_joined() {
+    let two = "<rect id=\"back\" x=\"100\" y=\"100\" width=\"100\" height=\"100\"/>\n  <rect id=\"front\" width=\"0.002\" height=\"100\" transform=\"translate(150 150) scale(50000 1)\"/>";
+    let old = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 400\">\n  {two}\n</svg>\n"
+    );
+    let folder = drawing("stretched", &old);
+    let mut window = Window::open(Some(folder.clone()));
+    choose(&mut window, &["back", "front"]);
+    window.press("Join");
+    window.settle();
+    let size = |window: &Window| area(&text(window), "front");
+    assert!((size(&window) - 17500.0).abs() < 1.0, "{}", text(&window));
+    undo(&mut window);
+    assert_eq!(text(&window), old);
+    gone(&folder);
+}
+
+/// The window stands still while shapes are joined, so that may only be for a moment.
+#[test]
+fn hundreds_become_one_while_somebody_waits() {
+    let circle = |i: usize| {
+        let (x, y) = (60 + i % 12 * 30, 60 + i / 12 * 30);
+        format!("  <circle id=\"c{i}\" cx=\"{x}\" cy=\"{y}\" r=\"18\"/>\n")
+    };
+    let all: String = (0..700).map(circle).collect();
+    let old = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 480\">\n{all}</svg>\n"
+    );
+    let folder = drawing("hundreds", &old);
+    let mut window = Window::open(Some(folder.clone()));
+    window.command(Modifiers::COMMAND, Key::A);
+    let began = Instant::now();
+    window.press("Join");
+    window.settle();
+    let took = began.elapsed().as_secs_f32();
+    assert!(took < 6.0, "{took} s");
+    let new = text(&window);
+    assert_eq!(new.matches("id=\"c").count(), 1);
+    // As large as all of them, less what two that touch have in common: 641 beside and 688 below each other.
+    let two =
+        2.0 * 18.0 * 18.0 * libm::acos(15.0 / 18.0) - 30.0 * libm::sqrt(18.0 * 18.0 - 15.0 * 15.0);
+    let whole = 700.0 * std::f64::consts::PI * 18.0 * 18.0 - (641.0 + 688.0) * two;
+    let size = area(&new, "c699");
+    assert!((size / whole - 1.0).abs() < 2e-3, "{size}, not {whole}");
+    undo(&mut window);
+    assert_eq!(text(&window), old);
     gone(&folder);
 }
 

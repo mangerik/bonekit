@@ -2,7 +2,7 @@
 //! does the same with polygons, and where the two do not agree the polygons count.
 
 use std::sync::{Arc, mpsc};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use bonekit_core::points::Curve;
 use bonekit_core::{Scene, edit};
@@ -28,8 +28,10 @@ const FINE: [f64; 3] = [1e-6, 1e-5, 1e-4];
 const FLAT: f64 = 2e-3;
 /// A piece of an edge that is shorter than this part of the shape is none.
 const SMALL: f64 = 1e-4;
-/// Nobody waits longer than this for the curves.
+/// Nobody waits longer than this for the curves of two shapes, nor much longer than the other for those of all. The
+/// polygons do the rest, which takes them a moment.
 const LONGEST: Duration = Duration::from_secs(1);
+const LONGEST_OF_ALL: Duration = Duration::from_millis(1500);
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum How {
@@ -86,8 +88,19 @@ fn closed(path: &BezPath) -> BezPath {
     out
 }
 
-/// One step with the curves kept. `None` if the library fails, in whatever way.
-fn curved(a: &BezPath, b: &BezPath, rule: FillRule, op: BinaryOp, fine: f64) -> Option<BezPath> {
+/// One step with the curves kept. `None` if the library fails, in whatever way, or if it is too late for it.
+fn curved(
+    a: &BezPath,
+    b: &BezPath,
+    rule: FillRule,
+    op: BinaryOp,
+    fine: f64,
+    until: Instant,
+) -> Option<BezPath> {
+    let left = until.saturating_duration_since(Instant::now()).min(LONGEST);
+    if left.is_zero() {
+        return None;
+    }
     let (a, b) = (a.clone(), b.clone());
     let (tell, told) = mpsc::channel();
     // On a thread of its own a mistake in there ends neither the editor nor the patience of a person.
@@ -98,7 +111,7 @@ fn curved(a: &BezPath, b: &BezPath, rule: FillRule, op: BinaryOp, fine: f64) -> 
         });
         let _ = tell.send(done);
     });
-    told.recv_timeout(LONGEST).ok()?
+    told.recv_timeout(left).ok()?
 }
 
 /// The areas of polygons with curves again.
@@ -127,7 +140,7 @@ fn sharp(areas: &[Rings]) -> BezPath {
 }
 
 /// One step, checked. `odd` where the first one is filled by the even-odd rule, and there is no second one.
-fn step(a: &BezPath, b: &BezPath, odd: bool, op: BinaryOp) -> BezPath {
+fn step(a: &BezPath, b: &BezPath, odd: bool, op: BinaryOp, until: Instant) -> BezPath {
     let (rule, own) = match odd {
         true => (Rule::EvenOdd, FillRule::EvenOdd),
         false => (Rule::NonZero, FillRule::NonZero),
@@ -142,49 +155,69 @@ fn step(a: &BezPath, b: &BezPath, odd: bool, op: BinaryOp) -> BezPath {
         size_of(&rings(got).overlay(&want.concat(), OverlayRule::Xor, Rule::NonZero)) <= OFF
     };
     FINE.iter()
-        .filter_map(|fine| curved(a, b, own, op, *fine))
+        .filter_map(|fine| curved(a, b, own, op, *fine, until))
         .find(right)
         .or_else(|| Some(bent(&want)).filter(right))
         .unwrap_or_else(|| sharp(&want))
+}
+
+/// Two by two, and what comes out of that two by two again. One after the other the first would grow with each step, and
+/// hundreds of them would take longer than anybody waits.
+fn in_pairs(mut all: Vec<BezPath>, op: BinaryOp, until: Instant) -> Option<BezPath> {
+    while all.len() > 1 {
+        let pairs = all.chunks(2).map(|two| match two {
+            [a, b] => step(a, b, false, op, until),
+            _ => two[0].clone(),
+        });
+        all = pairs.collect();
+    }
+    all.pop()
 }
 
 /// Makes one out of all of them, in the order from back to front. `None` if nothing would be left. The second answer is
 /// whether it is another area than the one at the back.
 fn unite(all: &[(BezPath, bool)], how: How) -> Option<(BezPath, bool)> {
     let none = BezPath::new();
-    let mut all = all.iter().map(|(path, odd)| match odd {
-        true => step(&closed(path), &none, true, BinaryOp::Union),
+    let until = Instant::now() + LONGEST_OF_ALL;
+    let all = all.iter().map(|(path, odd)| match odd {
+        true => step(&closed(path), &none, true, BinaryOp::Union, until),
         false => closed(path),
     });
-    let first = all.next()?;
-    let op = match how {
-        How::Join => BinaryOp::Union,
-        How::Subtract => BinaryOp::Difference,
-        How::Intersect => BinaryOp::Intersection,
+    let mut all: Vec<BezPath> = all.collect();
+    let first = all.first()?.clone();
+    let out = match how {
+        How::Join => in_pairs(all, BinaryOp::Union, until)?,
+        How::Intersect => in_pairs(all, BinaryOp::Intersection, until)?,
+        How::Subtract => match in_pairs(all.split_off(1), BinaryOp::Union, until) {
+            Some(others) => step(&first, &others, false, BinaryOp::Difference, until),
+            None => first.clone(),
+        },
     };
-    // shortcut: one after the other takes longer with each, if somebody joins hundreds they should go in pairs.
-    let out = all.fold(first.clone(), |a, b| step(&a, &b, false, op));
     let other = rings(&first).overlay(&rings(&out), OverlayRule::Xor, Rule::NonZero);
     (size_of(&[rings(&out)]) > 1e-3).then_some((out, size_of(&other) > 1e-3))
 }
 
-/// Without the last digits, which are only what the arithmetic left over, and without the points that then are the same.
-fn tidy(path: &BezPath) -> Curve {
+/// In the coordinates of the shape, which `own` takes to the drawing. Without the last digits, which are only what the
+/// arithmetic left over, and without the points that are the same. Both go by what is seen in the drawing: a shape may be
+/// stretched so much that its own numbers are tiny one way.
+fn tidy(path: &BezPath, own: Affine) -> Curve {
     let size = path.bounding_box();
     let long = size.width().max(size.height()).max(1e-9);
-    let digits = 5 - long.log10().floor() as i32;
-    let steps = 10_f64.powi(digits);
-    let near = |p: Point| Point::new((p.x * steps).round() / steps, (p.y * steps).round() / steps);
+    let [a, b, c, d, ..] = own.as_coeffs();
+    let steps = [a.hypot(b), c.hypot(d)].map(|by| {
+        let digits = 5 - (long / by).log10().floor() as i32;
+        10_f64.powi(digits)
+    });
+    let back = own.inverse();
+    let near = |p: Point| {
+        let p = back * p;
+        let [x, y] = steps;
+        Point::new((p.x * x).round() / x, (p.y * y).round() / y)
+    };
     let mut out = BezPath::new();
     let mut at = Point::ZERO;
     for el in path.elements() {
-        let el = match *el {
-            PathEl::MoveTo(p) => PathEl::MoveTo(near(p)),
-            PathEl::LineTo(p) => PathEl::LineTo(near(p)),
-            PathEl::QuadTo(a, p) => PathEl::QuadTo(near(a), near(p)),
-            PathEl::CurveTo(a, b, p) => PathEl::CurveTo(near(a), near(b), near(p)),
-            PathEl::ClosePath => PathEl::ClosePath,
-        };
+        let el = *el;
         // Where two edges touch, a piece may be left that nobody can see or take hold of.
         let gone = |all: &[Point]| all.iter().all(|p| p.distance(at) <= SMALL * long);
         let small = match el {
@@ -194,7 +227,13 @@ fn tidy(path: &BezPath) -> Curve {
             _ => false,
         };
         if !small {
-            out.push(el);
+            out.push(match el {
+                PathEl::MoveTo(p) => PathEl::MoveTo(near(p)),
+                PathEl::LineTo(p) => PathEl::LineTo(near(p)),
+                PathEl::QuadTo(a, p) => PathEl::QuadTo(near(a), near(p)),
+                PathEl::CurveTo(a, b, p) => PathEl::CurveTo(near(a), near(b), near(p)),
+                PathEl::ClosePath => PathEl::ClosePath,
+            });
             at = el.end_point().unwrap_or(at);
         }
     }
@@ -387,7 +426,7 @@ impl Draw {
             Some(new) => new,
             None => return self.say("Nothing would be left of them", now),
         };
-        let curve = tidy(&(own.inverse() * to.inverse() * path));
+        let curve = tidy(&(to.inverse() * path), own);
         let gone: Vec<usize> = all.iter().copied().filter(|i| *i != stays).collect();
         let new = edit::reshape(text, stays, &curve);
         let new = new.and_then(|text| edit::remove(&text, &gone));
@@ -496,7 +535,7 @@ mod tests {
                 (BinaryOp::Intersection, OverlayRule::Intersect),
             ] {
                 let want = rings(&a).overlay(&rings(&b), rule, Rule::NonZero).concat();
-                let got = step(&a, &b, false, op);
+                let got = step(&a, &b, false, op, Instant::now() + LONGEST);
                 let off = rings(&got).overlay(&want, OverlayRule::Xor, Rule::NonZero);
                 assert!(size_of(&off) <= 1.0, "pair {n}, {op:?}: {}", size_of(&off));
             }
@@ -522,11 +561,14 @@ mod tests {
     #[test]
     fn no_digit_is_left_over() {
         let path = BezPath::from_svg("M0.0000004 0L99.9999997 0L100 0.0000002L100 50Z").unwrap();
-        assert_eq!(tidy(&path).text(), "M0 0 L100 0 L100 50 Z");
+        assert_eq!(
+            tidy(&path, Affine::IDENTITY).text(),
+            "M0 0 L100 0 L100 50 Z"
+        );
         // A piece of nearly nothing goes too, and one that comes back to where it began stays.
         let path = BezPath::from_svg("M0 0L99 0C99.001 0 99.004 0 99.005 0L99 50Z").unwrap();
-        assert_eq!(tidy(&path).text(), "M0 0 L99 0 L99 50 Z");
+        assert_eq!(tidy(&path, Affine::IDENTITY).text(), "M0 0 L99 0 L99 50 Z");
         let drop = BezPath::from_svg("M0 0C90 90 -90 90 0 0Z").unwrap();
-        assert_eq!(tidy(&drop).rings[0].nodes.len(), 1);
+        assert_eq!(tidy(&drop, Affine::IDENTITY).rings[0].nodes.len(), 1);
     }
 }

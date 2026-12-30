@@ -1,7 +1,7 @@
 //! How the tests of every program here remove a folder: never by themselves, always with this. A path that is one step
 //! too short is the temp folder of the person who runs them, with the files of all their programs in it.
 
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 
 /// Removes a folder that this run of the tests has made: it lies in the temp folder, in or as one with `bonekit` and the
 /// number of this process in its name, or it lies in what cargo gives the tests of this repository. Anything else ends
@@ -49,10 +49,20 @@ pub fn remove(folder: impl AsRef<Path>) -> std::io::Result<()> {
 /// set it, and the tests write there and take away.
 #[allow(dead_code)]
 pub fn settings(folder: &Path) {
-    let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/settings");
+    let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("target");
+    // Where it really is, as far as it is there: a link in it may lead to the settings of a person.
+    let real = |path: &Path| {
+        let there = path.ancestors().find(|p| p.symlink_metadata().is_ok())?;
+        let rest = path.strip_prefix(there).ok()?;
+        Some(there.canonicalize().ok()?.join(rest))
+    };
+    let within = |a: Option<PathBuf>, b: Option<PathBuf>| {
+        a.zip(b)
+            .is_some_and(|(a, b)| a.starts_with(b.join("settings")))
+    };
     let up = folder.components().any(|p| p == Component::ParentDir);
     assert!(
-        folder.starts_with(ours) && !up,
+        folder.starts_with(target.join("settings")) && !up && within(real(folder), real(&target)),
         "take BONEKIT_EDITOR_SETTINGS away before you run the tests, or they work in {}",
         folder.display()
     );

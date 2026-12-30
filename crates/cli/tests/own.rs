@@ -31,6 +31,32 @@ fn a_test_removes_only_what_it_made() {
     assert!(!mine.exists());
 }
 
+/// The settings of a person may stand behind a link, and the tests write into them and take away.
+#[cfg(unix)]
+#[test]
+fn settings_behind_a_link_are_not_ours() {
+    let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/settings");
+    let here = ours.join(format!("bonekit-{}", std::process::id()));
+    std::fs::create_dir_all(&here).unwrap();
+    own::settings(&here);
+    own::settings(&here.join("not there yet"));
+    let away = here.join("away");
+    std::os::unix::fs::symlink(std::env::temp_dir(), &away).unwrap();
+    let nowhere = here.join("nowhere");
+    std::os::unix::fs::symlink("/no such folder", &nowhere).unwrap();
+    let tried = [
+        away.join("settings"),
+        away.clone(),
+        nowhere.join("settings"),
+    ]
+    .map(|folder| std::panic::catch_unwind(|| own::settings(&folder)).is_err());
+    // A link is taken away as a file, never with what lies behind it.
+    std::fs::remove_file(away).unwrap();
+    std::fs::remove_file(nowhere).unwrap();
+    own::remove(&here).unwrap();
+    assert_eq!(tried, [true; 3]);
+}
+
 /// The tests in the file of a program: the module for them at its end, and those that stand alone.
 fn tests_in(text: &str) -> String {
     let (before, module) = text.split_once("#[cfg(test)]\nmod ").unwrap_or((text, ""));

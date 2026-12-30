@@ -7,7 +7,7 @@ use eframe::egui::{
 };
 use kurbo::{Affine, Point, Shape as _};
 
-use super::{Draw, FIRST, corners, name_of, shades};
+use super::{Draw, FIRST, name_of, shades};
 use crate::colours;
 use crate::document::Document;
 use crate::icons::icon;
@@ -782,7 +782,12 @@ impl Draw {
                 }
                 let seen = all[1] > 0.0 && (all[0] > 0.0 || e.cap != "butt");
                 // So short that the line would have thousands of them, nobody sees them, and no build takes them.
-                let long = e.path.perimeter(0.1) / corners::stretch(e).x.max(1e-9);
+                // The dashes count in its own units, which may be stretched one way and not the other.
+                let place = e.to();
+                let long = match place.determinant().abs() > 1e-12 {
+                    true => (place.inverse() * &e.path).perimeter(1e-3),
+                    false => 0.0,
+                };
                 let more = (long / 1500.0).ceil() - all[0] - all[1];
                 all[n] += if seen { more.max(0.0) } else { 0.0 };
                 (*i, seen.then_some(all))

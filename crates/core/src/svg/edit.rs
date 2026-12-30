@@ -714,6 +714,54 @@ const LOOKS: [&str; 20] = [
 ];
 
 impl<'a> Pen<'a> {
+    /// Writes the points of a shape. True if it had to become a path for that, and has lost what rules say about its kind.
+    fn reshape(&mut self, el: Node<'a, 'a>, curve: &Curve) -> Result<bool, String> {
+        let (old, said) = self.curve(el)?;
+        if old == *curve {
+            return Ok(false);
+        }
+        let kind = el.tag_name().name();
+        let one_line = match &curve.rings[..] {
+            [ring] if curve.is_straight() => Some(ring),
+            _ => None,
+        };
+        match (kind, one_line) {
+            ("path", _) => {
+                self.attribute(el, "d", Some(&curve.text()));
+                return Ok(false);
+            }
+            ("polygon" | "polyline", Some(ring)) if ring.closed == (kind == "polygon") => {
+                let place = |p: Point| [p.x, p.y].map(|n| rounded(n, 1e6)).join(",");
+                let corners: Vec<String> = ring.nodes.iter().map(|n| place(n.at)).collect();
+                self.attribute(el, "points", Some(&corners.join(" ")));
+                return Ok(false);
+            }
+            ("line", Some(ring)) if ring.nodes.len() == 2 && !ring.closed => {
+                let [a, b] = [ring.nodes[0].at, ring.nodes[1].at];
+                let [c, d] = [old.rings[0].nodes[0].at, old.rings[0].nodes[1].at];
+                self.write_numbers(el, said, &[c.x, c.y, d.x, d.y], &[a.x, a.y, b.x, b.y]);
+                return Ok(false);
+            }
+            _ => {}
+        }
+        self.rename_tag(el, "path");
+        // The line stands where the numbers stood.
+        let mut d = Some(curve.text());
+        for a in el.attributes().filter(|a| a.namespace().is_none()) {
+            if !said.contains(&a.name()) {
+                continue;
+            }
+            match d.take() {
+                Some(d) => self.changes.push((a.range(), format!("d=\"{d}\""))),
+                None => self.drop_attribute(a.range()),
+            }
+        }
+        if let Some(d) = d {
+            self.attribute(el, "d", Some(&d));
+        }
+        Ok(true)
+    }
+
     /// The points of a shape, in its own coordinates, and the attributes that say them.
     fn curve(&self, el: Node<'a, 'a>) -> Result<(Curve, &'static [&'static str]), String> {
         const ELSEWHERE: &str = "Its form is written in a way that cannot be changed by hand here. Ask for the change in the chat";
@@ -803,56 +851,21 @@ pub fn curve(text: &str, one: usize) -> Result<Curve, String> {
 
 /// Gives a shape these points. It stays what it is as long as it can say them, and becomes a path otherwise.
 pub fn reshape(text: &str, one: usize, curve: &Curve) -> Result<String, String> {
-    let mut kind = String::new();
-    let mut before = vec![];
+    reshape_all(text, &[(one, curve.clone())])
+}
+
+/// The same for several at once: the file is read as often as for one.
+fn reshape_all(text: &str, which: &[(usize, Curve)]) -> Result<String, String> {
+    // What those that became a path looked like before.
+    let mut before: Vec<(usize, Vec<Option<String>>)> = vec![];
     let new = only(write(text, |pen| {
-        let el = pen.node(one)?;
-        let (old, said) = pen.curve(el)?;
-        if old == *curve {
-            return Ok(());
-        }
-        kind = el.tag_name().name().to_string();
-        let one_line = match &curve.rings[..] {
-            [ring] if curve.is_straight() => Some(ring),
-            _ => None,
-        };
-        match (&kind[..], one_line) {
-            ("path", _) => {
-                pen.attribute(el, "d", Some(&curve.text()));
-                return Ok(());
+        for (one, curve) in which {
+            let el = pen.node(*one)?;
+            if pen.reshape(el, curve)? {
+                let looks = LOOKS.iter();
+                let looks = looks.map(|name| pen.drawing.property(el, name).map(String::from));
+                before.push((*one, looks.collect()));
             }
-            ("polygon" | "polyline", Some(ring)) if ring.closed == (kind == "polygon") => {
-                let place = |p: Point| [p.x, p.y].map(|n| rounded(n, 1e6)).join(",");
-                let corners: Vec<String> = ring.nodes.iter().map(|n| place(n.at)).collect();
-                pen.attribute(el, "points", Some(&corners.join(" ")));
-                return Ok(());
-            }
-            ("line", Some(ring)) if ring.nodes.len() == 2 && !ring.closed => {
-                let [a, b] = [ring.nodes[0].at, ring.nodes[1].at];
-                let [c, d] = [old.rings[0].nodes[0].at, old.rings[0].nodes[1].at];
-                pen.write_numbers(el, said, &[c.x, c.y, d.x, d.y], &[a.x, a.y, b.x, b.y]);
-                return Ok(());
-            }
-            _ => {}
-        }
-        before = LOOKS
-            .iter()
-            .map(|name| pen.drawing.property(el, name).map(String::from))
-            .collect();
-        pen.rename_tag(el, "path");
-        // The line stands where the numbers stood.
-        let mut d = Some(curve.text());
-        for a in el.attributes().filter(|a| a.namespace().is_none()) {
-            if !said.contains(&a.name()) {
-                continue;
-            }
-            match d.take() {
-                Some(d) => pen.changes.push((a.range(), format!("d=\"{d}\""))),
-                None => pen.drop_attribute(a.range()),
-            }
-        }
-        if let Some(d) = d {
-            pen.attribute(el, "d", Some(&d));
         }
         Ok(())
     }))?;
@@ -862,23 +875,31 @@ pub fn reshape(text: &str, one: usize, curve: &Curve) -> Result<String, String> 
     // A rule for `rect` does not count for a path, and one for `path` counts from now on.
     let mut others = vec![];
     write(&new, |pen| {
-        let el = pen.node(one)?;
-        for (name, before) in LOOKS.iter().zip(&before) {
-            if pen.drawing.property(el, name) == before.as_deref() {
-                continue;
+        for (one, before) in &before {
+            let el = pen.node(*one)?;
+            for (name, before) in LOOKS.iter().zip(before) {
+                if pen.drawing.property(el, name) == before.as_deref() {
+                    continue;
+                }
+                let mut around = el.ancestors().skip(1);
+                let passed = around.find_map(|a| pen.drawing.property(a, name));
+                let passed = passed.filter(|_| PASSED_ON.contains(name));
+                let value = before.as_deref().or(passed).unwrap_or(usual(name));
+                others.push((*name, *one, value.to_string()));
             }
-            let mut around = el.ancestors().skip(1);
-            let passed = around.find_map(|a| pen.drawing.property(a, name));
-            let passed = passed.filter(|_| PASSED_ON.contains(name));
-            let value = before.as_deref().or(passed).unwrap_or(usual(name));
-            others.push((*name, value.to_string()));
         }
         Ok(())
     })?;
-    others.iter().try_fold(new, |text, (name, value)| {
+    LOOKS.iter().try_fold(new, |text, name| {
+        let mut these = others.iter().filter(|o| o.0 == *name).peekable();
+        if these.peek().is_none() {
+            return Ok(text);
+        }
         only(write(&text, |pen| {
-            let el = pen.node(one)?;
-            pen.style(el, name, Some(value))
+            these.try_for_each(|(name, one, value)| {
+                let el = pen.node(*one)?;
+                pen.style(el, name, Some(value))
+            })
         }))
     })
 }
@@ -1010,28 +1031,39 @@ pub fn round(text: &str, which: &[(usize, Vec2)]) -> Result<String, String> {
 /// Gives each corner of a rectangle a roundness of its own, from the one at the top left and clockwise. A `<rect>` has
 /// only one for all, so it becomes a path where they differ, and what is a path stays one. `Element::round` reads both.
 pub fn corners(text: &str, which: &[(usize, [Vec2; 4])]) -> Result<String, String> {
-    let mut out = text.to_string();
-    for (one, by) in which {
-        let mut rect = None;
-        only(write(&out, |pen| {
+    let mut plain = vec![];
+    let mut own = vec![];
+    only(write(text, |pen| {
+        for (one, by) in which {
             let el = pen.node(*one)?;
-            rect = match el.tag_name().name() {
-                "rect" if by.iter().all(|b| b == &by[0]) => None,
+            let r = match el.tag_name().name() {
+                "rect" if by.iter().all(|b| b == &by[0]) => {
+                    plain.push((*one, by[0]));
+                    continue;
+                }
                 "rect" => {
                     let all = ["x", "y", "width", "height"];
                     let [x, y, w, h] = pen.numbers(el, all).ok_or(NO_CORNERS)?;
-                    Some(Rect::new(x, y, x + w, y + h))
+                    // Nothing is seen of it, and a path in its place would have a line.
+                    if w <= 0.0 || h <= 0.0 {
+                        return Err(NO_CORNERS.into());
+                    }
+                    Rect::new(x, y, x + w, y + h)
                 }
-                _ => Some(pen.curve(el)?.0.as_rounded().ok_or(NO_CORNERS)?.0),
+                _ => {
+                    let (r, was) = pen.curve(el)?.0.as_rounded().ok_or(NO_CORNERS)?;
+                    // It stays as another program wrote it.
+                    if was.iter().zip(by).all(|(a, b)| (*a - *b).hypot() < 1e-6) {
+                        continue;
+                    }
+                    r
+                }
             };
-            Ok(())
-        }))?;
-        out = match rect {
-            None => round(&out, &[(*one, by[0])])?,
-            Some(r) => reshape(&out, *one, &Curve::rounded(r, fitting(r, *by)))?,
-        };
-    }
-    Ok(out)
+            own.push((*one, Curve::rounded(r, fitting(r, *by))));
+        }
+        Ok(())
+    }))?;
+    reshape_all(&round(text, &plain)?, &own)
 }
 
 /// Makes round corners smaller, all by the same part, until two of them fit on each side.
@@ -2605,5 +2637,69 @@ mod tests {
             "{new}"
         );
         assert_eq!(which, [2]);
+    }
+
+    fn sheet(inside: &str) -> String {
+        format!("<svg xmlns=\"http://www.w3.org/2000/svg\">\n{inside}\n</svg>\n")
+    }
+
+    fn circles(all: [f64; 4]) -> [Vec2; 4] {
+        all.map(|n| Vec2::new(n, n))
+    }
+
+    #[test]
+    fn what_has_no_height_gets_no_corners() {
+        // Nothing is seen of these, and as a path they would have a line.
+        for size in [
+            "width=\"9\" height=\"0\"",
+            "width=\"0\" height=\"9\"",
+            "width=\"9\"",
+        ] {
+            let text = sheet(&format!("<rect {size} stroke=\"#FF0000\"/>"));
+            let new = corners(&text, &[(1, circles([1.0, 2.0, 3.0, 0.0]))]);
+            assert!(new.is_err(), "{new:?}");
+        }
+    }
+
+    #[test]
+    fn the_same_corners_again_change_no_byte() {
+        // The same card from two programs, each with its own way to write a round corner.
+        for d in [
+            "M110,80H10V20h88c6.63,0,12,5.37,12,12v48Z",
+            "M10 32C10 25.3726 15.3726 20 22 20H98C104.627 20 110 25.3726 110 32V80H10V32Z",
+        ] {
+            let text = sheet(&format!("<path d=\"{d}\"/>"));
+            let own = read(&text).elements[1].round.unwrap();
+            assert_eq!(corners(&text, &[(1, own)]).unwrap(), text);
+        }
+    }
+
+    #[test]
+    fn corners_of_many_are_written_like_one_after_the_other() {
+        let text = sheet(
+            "<style>rect{fill:#FF0000;stroke-width:3}path{opacity:.5}</style>\n<rect width=\"90\" height=\"40\"/>\n<rect y=\"50\" width=\"90\" height=\"40\" stroke=\"#000\"/>\n<rect y=\"99\" width=\"90\" height=\"40\"/>",
+        );
+        let rects = 1..4;
+        let new = [[1.0, 2.0, 3.0, 4.0], [5.0; 4], [9.0, 0.0, 0.0, 9.0]].map(circles);
+        let all: Vec<_> = rects.zip(new).collect();
+        let one = |text: String, one: &(usize, [Vec2; 4])| corners(&text, &[*one]).unwrap();
+        assert_eq!(corners(&text, &all).unwrap(), all.iter().fold(text, one));
+    }
+
+    #[test]
+    fn corners_of_a_thousand_are_no_wait() {
+        let rect = |i| format!("<rect x=\"{i}\" width=\"9\" height=\"9\"/>\n");
+        let text = sheet(&(0..1000).map(rect).collect::<String>());
+        let all: Vec<_> = (1..=1000)
+            .map(|i| (i, circles([1.0, 2.0, 0.0, 0.0])))
+            .collect();
+        let time = |which: &[_]| {
+            let at = std::time::Instant::now();
+            corners(&text, which).unwrap();
+            at.elapsed()
+        };
+        let one = (0..5).map(|_| time(&all[..1])).max().unwrap();
+        let many = time(&all);
+        assert!(many < one * 100, "{many:?}, and one takes {one:?}");
     }
 }

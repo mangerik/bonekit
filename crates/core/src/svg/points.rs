@@ -2,7 +2,8 @@
 //! lines are closed. All of it counts in the shape's own coordinates, as the file writes them.
 
 use kurbo::{
-    BezPath, CubicBez, ParamCurve as _, ParamCurveNearest as _, PathEl, PathSeg, Point, Rect, Vec2,
+    BezPath, CubicBez, ParamCurve as _, ParamCurveNearest as _, PathEl, PathSeg, Point, Rect,
+    Shape as _, Vec2,
 };
 
 /// Closer than this, two places are one.
@@ -326,9 +327,9 @@ impl Curve {
             .iter()
             .fold(Rect::from_points(first, first), |r, n| r.union_pt(n.at));
         let corners = [(r.x0, r.y0), (r.x1, r.y0), (r.x1, r.y1), (r.x0, r.y1)].map(Point::from);
-        // Files are written with three places and fewer.
-        let near = 2e-4 * r.width().max(r.height());
-        if r.width() <= near || r.height() <= near {
+        // Files are written with three places and fewer. In a thin one that must not be all of its height.
+        let near = (2e-4 * r.width().max(r.height())).min(0.01 * r.width().min(r.height()));
+        if near <= 0.0 {
             return None;
         }
         let mut round: [Option<Vec2>; 4] = [None; 4];
@@ -370,7 +371,12 @@ impl Curve {
             }
             round.get_or_insert(Vec2::ZERO);
         }
-        straight.then_some((r, round.map(Option::unwrap_or_default)))
+        let round = round.map(Option::unwrap_or_default);
+        // Once around, and not along some of the sides and back.
+        let cut: f64 = round.iter().map(|k| k.x * k.y).sum();
+        let whole = r.area() - (1.0 - std::f64::consts::FRAC_PI_4) * cut;
+        let around = (self.path().area().abs() - whole).abs() < 0.03 * r.area();
+        (straight && around).then_some((r, round))
     }
 
     pub fn path(&self) -> BezPath {
@@ -587,7 +593,6 @@ pub fn rounded(p: Point, scale: f64) -> Point {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kurbo::Shape as _;
 
     fn of(d: &str) -> Curve {
         Curve::of(&BezPath::from_svg(d).unwrap())
@@ -685,5 +690,28 @@ mod tests {
         assert_eq!(rounded(p, 1.0), Point::new(1.23, 0.0));
         assert_eq!(rounded(p, 0.1), Point::new(1.2, 0.0));
         assert_eq!(rounded(p, 300.0), Point::new(1.235, 0.0));
+    }
+
+    #[test]
+    fn a_thin_rectangle_keeps_its_corners() {
+        let r = Rect::new(0.0, 0.0, 10000.0, 1.0);
+        let new = [0.1, 0.2, 0.3, 0.4].map(|n| Vec2::new(n, n));
+        let (size, round) = of(&Curve::rounded(r, new).text()).as_rounded().unwrap();
+        assert!((size.height() - 1.0).abs() < 1e-3, "{size}");
+        for (a, b) in round.iter().zip(new) {
+            assert!((*a - b).hypot() < 1e-3, "{round:?}");
+        }
+    }
+
+    #[test]
+    fn a_line_along_some_sides_and_back_is_no_rectangle() {
+        assert!(of("M0 0H100V100H0Z").as_rounded().is_some());
+        for d in [
+            "M0 0H100H0V100H100H0Z",
+            "M0 0H100V100H0V100H100V0Z",
+            "M0 0H100V100H0V0H100V100H0Z",
+        ] {
+            assert_eq!(of(d).as_rounded(), None, "{d}");
+        }
     }
 }

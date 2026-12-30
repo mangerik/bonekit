@@ -74,17 +74,21 @@ fn hex(c: [f64; 4]) -> String {
     format!("#{r:02X}{g:02X}{b:02X}")
 }
 
-fn source((at, color): &Stop) -> String {
-    let seen = match rounded(color[3], 1e3) {
-        one if one == "1" => String::new(),
-        seen => format!(" stop-opacity=\"{seen}\""),
+/// `ruled` where a `<style>` sheet speaks about stops, which counts for more than their attributes.
+fn source((at, color): &Stop, ruled: bool) -> String {
+    let (at, color, seen) = (rounded(*at, 1e3), hex(*color), rounded(color[3], 1e3));
+    if ruled {
+        return format!("<stop offset=\"{at}\" style=\"stop-color:{color};stop-opacity:{seen}\"/>");
+    }
+    let seen = match seen == "1" {
+        true => String::new(),
+        false => format!(" stop-opacity=\"{seen}\""),
     };
-    let at = rounded(*at, 1e3);
-    format!(
-        "<stop offset=\"{at}\" stop-color=\"{}\"{seen}/>",
-        hex(*color)
-    )
+    format!("<stop offset=\"{at}\" stop-color=\"{color}\"{seen}/>")
 }
+
+/// What a sheet can say about a stop, and what it is where nobody says anything.
+const OF_STOPS: [(&str, &str); 2] = [("stop-color", "#000000"), ("stop-opacity", "1")];
 
 fn is_stop(n: &Node) -> bool {
     n.tag_name().name() == "stop"
@@ -111,6 +115,19 @@ impl<'a> Pen<'a> {
         ["linearGradient", "radialGradient"]
             .contains(&name)
             .then_some(found)
+    }
+
+    fn stops_are_ruled(&self) -> bool {
+        let mut rules = self.drawing.sheet.rules.iter();
+        let of_stops = |name: &str| OF_STOPS.iter().any(|s| s.0 == name);
+        rules.any(|r| r.declarations.iter().any(|d| of_stops(d.name)))
+    }
+
+    /// What the stops of a gradient are said to be, wherever that stands.
+    fn said_of_stops(&self, gradient: Node<'a, 'a>) -> Vec<[Option<String>; 2]> {
+        let own = gradient.children().filter(is_stop);
+        own.map(|el| OF_STOPS.map(|(name, _)| self.drawing.property(el, name).map(String::from)))
+            .collect()
     }
 
     /// Whether anything besides `what` of these shapes has its colours from this gradient.
@@ -157,7 +174,8 @@ impl<'a> Pen<'a> {
 
     fn write_stops(&mut self, gradient: Node<'a, 'a>, new: &[Stop]) -> Result<(), String> {
         let own: Vec<Node> = gradient.children().filter(is_stop).collect();
-        let sources = |stops: &[Stop]| stops.iter().map(source).collect::<Vec<_>>();
+        let ruled = self.stops_are_ruled();
+        let sources = |stops: &[Stop]| stops.iter().map(|s| source(s, ruled)).collect::<Vec<_>>();
         if own.is_empty() {
             // They were those of another gradient, which stays as it is.
             self.insert(gradient, None, &sources(new), &[]);
@@ -202,7 +220,7 @@ impl<'a> Pen<'a> {
                 }
                 at += 1;
             } else if odd {
-                self.insert(gradient, own.get(at).copied(), &[source(stop)], &[]);
+                self.insert(gradient, own.get(at).copied(), &[source(stop, ruled)], &[]);
             } else {
                 at += 1;
             }
@@ -365,6 +383,7 @@ pub fn shade(text: &str, which: &[usize], what: &str, new: &Shade) -> Result<Str
     }
     let kind = ["linearGradient", "radialGradient"][usize::from(new.round)];
     let mut made = false;
+    let mut copied = vec![];
     let text = only(write(text, |pen| {
         let all: Vec<Node> = which
             .iter()
@@ -393,6 +412,7 @@ pub fn shade(text: &str, which: &[usize], what: &str, new: &Shade) -> Result<Str
                 }
             }
             let copy = pen.source(old, &names);
+            copied = pen.said_of_stops(old);
             let up = old.parent_element().ok_or("This gradient is nowhere")?;
             let next = old.next_siblings().skip(1).find(Node::is_element);
             pen.insert(up, next, &[copy], &[]);
@@ -400,7 +420,8 @@ pub fn shade(text: &str, which: &[usize], what: &str, new: &Shade) -> Result<Str
             let had = || pen.quiet(|r| r.gradient(first, what)).map(|g| g.stops);
             let stops = new.stops.map(<[Stop]>::to_vec).or_else(had);
             let stops = stops.ok_or("A gradient needs colours")?;
-            let inside: String = stops.iter().map(source).collect();
+            let ruled = pen.stops_are_ruled();
+            let inside: String = stops.iter().map(|s| source(s, ruled)).collect();
             made = true;
             let alone = old.filter(|_| !shared);
             if let Some(was) = alone.and_then(|old| old.attribute("id")) {
@@ -425,6 +446,24 @@ pub fn shade(text: &str, which: &[usize], what: &str, new: &Shade) -> Result<Str
         let link = format!("url(#{id})");
         all.iter().try_for_each(|el| pen.property(*el, what, &link))
     }))?;
+    // A rule that named the gradient or a stop does not count for the copy, whose names are new.
+    let text = (0..OF_STOPS.len()).try_fold(text, |text, n| {
+        only(write(&text, |pen| {
+            let el = pen.node(which[0])?;
+            let Some(gradient) = pen.gradient(el, what).filter(|_| !copied.is_empty()) else {
+                return Ok(());
+            };
+            let now = pen.said_of_stops(gradient);
+            let own: Vec<Node> = gradient.children().filter(is_stop).collect();
+            for ((el, was), now) in own.into_iter().zip(&copied).zip(now) {
+                let (name, usual) = OF_STOPS[n];
+                if was[n] != now[n] {
+                    pen.style(el, name, Some(was[n].as_deref().unwrap_or(usual)))?;
+                }
+            }
+            Ok(())
+        }))
+    })?;
     let stops = new.stops.filter(|_| !made);
     if stops.is_none() && new.ends.is_none() {
         return Ok(text);
@@ -605,5 +644,59 @@ mod tests {
                 .unwrap()
                 .contains("sky")
         );
+    }
+
+    #[test]
+    fn the_colours_that_were_chosen_count_more_than_a_rule_for_all() {
+        for css in ["stop{stop-color:lime}", "stop{stop-opacity:.2}"] {
+            let text = format!(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\">\n<style>{css}</style>\n<rect width=\"40\" height=\"20\" fill=\"#FF0000\"/>\n</svg>\n"
+            );
+            let mut stops = vec![RED, BLUE];
+            let write = |text: &str, stops: &[Stop]| {
+                let new = Shade {
+                    stops: Some(stops),
+                    ..Shade::default()
+                };
+                shade(text, &[1], "fill", &new).unwrap()
+            };
+            let one = |text: &str| {
+                let all = Scene::read(text, None).unwrap().elements;
+                let rect = all.iter().position(|e| e.kind == "rect").unwrap();
+                read(text, rect, false).stops
+            };
+            let new = write(&text, &stops);
+            assert_eq!(one(&new), stops, "{new}");
+            // Also one that comes between them later.
+            stops.insert(1, (0.5, [1.0, 1.0, 0.0, 1.0]));
+            let at = Scene::read(&new, None).unwrap().elements;
+            let at = at.iter().position(|e| e.kind == "rect").unwrap();
+            let more = Shade {
+                stops: Some(&stops),
+                ..Shade::default()
+            };
+            let new = shade(&new, &[at], "fill", &more).unwrap();
+            assert_eq!(one(&new), stops, "{new}");
+        }
+    }
+
+    /// The copy for one of two shapes has new names, and a rule goes by the old ones.
+    #[test]
+    fn a_copy_looks_the_same_though_a_rule_named_its_colours() {
+        let text = "<svg xmlns=\"http://www.w3.org/2000/svg\">\n<style>#red{stop-color:red;stop-opacity:.5}</style>\n<defs><linearGradient id=\"g\"><stop id=\"red\"/><stop offset=\"1\" stop-color=\"#0000FF\"/></linearGradient></defs>\n<rect id=\"a\" width=\"100\" height=\"50\" fill=\"url(#g)\"/>\n<rect id=\"b\" y=\"90\" width=\"100\" height=\"50\" fill=\"url(#g)\"/>\n</svg>\n";
+        let of = |text: &str, name: &str| {
+            let all = Scene::read(text, None).unwrap().elements;
+            let one = all.iter().position(|e| e.id.as_deref() == Some(name));
+            (one.unwrap(), read(text, one.unwrap(), false))
+        };
+        let (one, before) = of(text, "a");
+        assert_eq!(before.stops[0].1, [1.0, 0.0, 0.0, 0.5]);
+        let new = Shade {
+            ends: Some([Point::new(10.0, 0.0), Point::new(90.0, 0.0)]),
+            ..Shade::default()
+        };
+        let new = shade(text, &[one], "fill", &new).unwrap();
+        assert_eq!(of(&new, "a").1.stops, before.stops, "{new}");
+        assert_eq!(of(&new, "b").1.stops, before.stops, "{new}");
     }
 }

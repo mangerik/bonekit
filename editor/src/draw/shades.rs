@@ -342,7 +342,7 @@ impl Draw {
         self.on_stroke = stroke;
     }
 
-    /// The arrow keys and Delete, while a stop of the bar has the keyboard.
+    /// The arrow keys, Delete and Escape, while a stop of the bar has the keyboard. All others do what they always do.
     pub(super) fn stop_keys(&mut self, ui: &Ui, document: &mut Document, now: f64) -> bool {
         let Some(stroke) = self.stop_held else {
             return false;
@@ -362,7 +362,8 @@ impl Draw {
         if delete || back {
             self.drop_stop(document, stroke, &gradient, now);
         }
-        true
+        // Escape lets go of the stop, and the next one of the shape.
+        left || right || delete || back || pressed(Key::Escape)
     }
 
     /// Between its neighbours: the order of the colours stays.
