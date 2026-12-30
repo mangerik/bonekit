@@ -29,11 +29,11 @@ const INVALID: i64 = -32602;
 /// What an agent reads unasked. Some programs cut it off, so the first sentences count.
 const INSTRUCTIONS: &str = "\
 Bonekit makes vector characters that move, for games and as mascots, from two text files in a folder: drawing.svg and \
-character.toml. You write both with your own file tools; these tools check them and show you the result.
+character.toml. You write both with your own file tools; these check them and show the result.
 
-Call `guide` first, without a topic, and follow it. It says how a good character is drawn and animated, step by step. \
-Then `new` to begin, with `mascot` for one that only stands and plays clips, `from` for a finished component of a web page, or `ui` to draw one yourself, `check` after each change until it finds \
-no mistakes and no hints, and `look` after each change that can be seen. Look at every movement before you are done. `build` writes the file for the game or the web page.
+Call `guide` first, without a topic, and follow it. It says how a good character is made, step by step. \
+Then `new` to begin, with `mascot` for one that only plays clips, `from` for a finished web component, or `ui` to draw one yourself, `check` after each change until it finds \
+no mistakes and no hints, and `look` after each change that can be seen. Write and change words with `text`, never draw letters. Look at every movement before you are done. `build` writes the file for the game or the web page.
 A page plays it with `bonekit.js` and `bonekit.wasm`: `guide` with the topic button says where they are.
 
 If drawing.svg and character.toml lie in the project folder itself, that is the one to work on: do not call `new`, name \
@@ -43,14 +43,14 @@ topic alive. If you will \
 not do what was asked, say so in one sentence and stop; make nothing else instead.
 
 Every folder is a path inside the project. Where the guide names a command such as `bonekit look hero --clip attack`, \
-call the tool of that name with the same words: folder hero, clip attack. The picture comes back with the answer, so \
+call that tool with the same words: folder hero, clip attack. The picture comes back with the answer, so \
 there is no -o.";
 
 pub const HELP: &str = "\
 bonekit mcp [<project folder> [--films <folder>]]
 
-Connects an agent by the Model Context Protocol (MCP) over stdin and stdout. The agent gets five tools: guide, new,
-check, look and build. They work in one folder, the one named here or else the one it is started in, and in nothing
+Connects an agent by the Model Context Protocol (MCP) over stdin and stdout. The agent gets six tools: guide, new,
+check, look, text and build. They work in one folder, the one named here or else the one it is started in, and in nothing
 else. You do not start it yourself; the program in which the agent runs does. With --films, look also takes the films of
 that other folder by their whole path. The editor uses it for the films that are dropped on its chat.
 
@@ -330,6 +330,7 @@ impl Server {
             "new" => Server::begin,
             "check" => Server::check,
             "look" => Server::look,
+            "text" => Server::text,
             "build" => Server::build,
             _ => return Err(fault(INVALID, format!("Unknown tool: {name}"))),
         };
@@ -415,6 +416,15 @@ impl Server {
     fn check(&self, given: Value) -> Result<Value, String> {
         let ask: Folder = read(given)?;
         Ok(self.reported(&self.character(&ask.folder)?, None))
+    }
+
+    fn text(&self, given: Value) -> Result<Value, String> {
+        let ask: crate::text::Ask = read(given)?;
+        let folder = self.character(&ask.folder)?;
+        // It is written beside its place first.
+        let drawing = self.inside(&folder.join("drawing.svg").to_string_lossy())?;
+        self.inside(&format!("{}.draft", drawing.display()))?;
+        Ok(said(&crate::text::write(&folder, &ask)?, false))
     }
 
     fn build(&self, given: Value) -> Result<Value, String> {
@@ -652,6 +662,10 @@ fn tools() -> Value {
         "A finished component for a web page, to use as it is or in other colours: {}",
         each.collect::<Vec<_>>().join("; ")
     );
+    let fonts: Vec<_> = bonekit_words::FACES.iter().map(|f| f.name).collect();
+    let looks = bonekit_words::FACES.iter();
+    let looks = looks.map(|f| format!("{}: {}", f.name, f.about));
+    let looks = format!("Inter without it. {}", looks.collect::<Vec<_>>().join("; "));
     let reads = json!({ "readOnlyHint": true, "openWorldHint": false });
     json!([
         tool(
@@ -698,6 +712,26 @@ fn tools() -> Value {
             }),
             &["folder"],
             reads,
+        ),
+        tool(
+            "text",
+            "Writes words into drawing.svg: a label, a title, a number. Use it for all words, and never draw letters yourself. They become shapes, one for each letter, so everything shows them, and they can be written again: with the id of words that are there, it changes what they say or how, and their place, colour and movement stay. Says where they are. The person changes them in the editor too.",
+            json!({
+                "folder": folder,
+                "words": { "type": "string", "description": "What they say. A new line begins a new line. Not needed to change only the look of words that are there" },
+                "id": { "type": "string", "description": "Name of the group. If words with it are there, they are changed, and everything that is left out here stays as it is" },
+                "at": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "description": "x and y in the units of the drawing: x as align says, y the line on which the letters of the first line stand. Needed for new words" },
+                "size": { "type": "number", "description": "Of the font, in the units of the drawing. Capitals are about 0.7 of it high. Needed for new words" },
+                "align": { "type": "string", "enum": ["left", "center", "right"], "description": "What of each line is at x. left without it, center for a button" },
+                "font": { "type": "string", "enum": fonts, "description": looks },
+                "weight": { "type": "number", "description": "400 is usual, 700 is bold. The nearest that the font has is taken" },
+                "spacing": { "type": "number", "description": "More room between the letters, or less, in the units of the drawing" },
+                "fill": { "type": "string", "description": "Colour, such as #FFFFFF. #17181B without it" },
+                "into": { "type": "string", "description": "Id of the group that new words go into, such as the part that they move with" },
+                "anew": { "type": "boolean", "description": "Writes them also where letters were changed by hand, which is lost then. Only after the person has agreed" },
+            }),
+            &["folder"],
+            json!({ "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false }),
         ),
         tool(
             "build",

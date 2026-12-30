@@ -3,6 +3,7 @@
 //! `Scene::elements`. What cannot be done says why in a few words, and changes nothing.
 
 mod shade;
+pub mod words;
 
 pub use shade::{Gradient, Shade, flat, shade};
 
@@ -23,7 +24,7 @@ use crate::problem::{Log, Source};
 pub type Added = Result<(String, Vec<usize>), String>;
 
 /// What passes from a group to what lies inside, so a copy has to take it along.
-const PASSED_ON: [&str; 12] = [
+const PASSED_ON: [&str; 13] = [
     "fill",
     "fill-opacity",
     "fill-rule",
@@ -36,6 +37,7 @@ const PASSED_ON: [&str; 12] = [
     "stroke-dasharray",
     "stroke-dashoffset",
     "clip-rule",
+    "paint-order",
 ];
 /// Marks the group around what was copied. It never gets into a drawing.
 const COPIED: &str = "data-copied";
@@ -116,6 +118,8 @@ fn escaped(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('"', "&quot;")
+        // Else it would be read as a space.
+        .replace('\n', "&#10;")
 }
 
 /// An angle in degrees and the two sizes, if the transform does not slant or mirror.
@@ -686,7 +690,7 @@ pub fn ends(text: &str, one: usize, ends: [Point; 2]) -> Result<String, String> 
 }
 
 /// What a shape can be told to be, besides where it goes. A rule may say it for one kind of shape only.
-const LOOKS: [&str; 18] = [
+const LOOKS: [&str; 20] = [
     "fill",
     "fill-opacity",
     "fill-rule",
@@ -697,6 +701,8 @@ const LOOKS: [&str; 18] = [
     "stroke-linejoin",
     "stroke-miterlimit",
     "stroke-dasharray",
+    "stroke-dashoffset",
+    "paint-order",
     "opacity",
     "display",
     "visibility",
@@ -905,6 +911,7 @@ fn usual(name: &str) -> &'static str {
         "stroke-dashoffset" => "0",
         "display" => "inline",
         "visibility" => "visible",
+        "paint-order" => "normal",
         _ => "1",
     }
 }
@@ -1325,6 +1332,9 @@ pub fn ungroup(text: &str, one: usize) -> Added {
         let el = pen.node(one)?;
         let up = el.parent_element().filter(|_| el.tag_name().name() == "g");
         let up = up.ok_or("This is no group")?;
+        if words::is_words(el) {
+            return Err("These are words. Make plain shapes of them first".into());
+        }
         let plain = |a: &roxmltree::Attribute| {
             a.namespace().is_some() || ["id", "transform"].contains(&a.name())
         };

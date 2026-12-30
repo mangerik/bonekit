@@ -514,7 +514,7 @@ impl Chat {
             Item::Step(s) => Some(s),
             _ => None,
         });
-        self.phase() == Phase::Works && steps.any(|s| s.tool.kind == "edit" && open(s))
+        self.phase() == Phase::Works && steps.any(|s| s.tool.writes() && open(s))
     }
 
     /// What the agent has written last.
@@ -1493,10 +1493,12 @@ impl Chat {
             .unwrap_or_default()
             .to_string_lossy();
         step.words = in_words(&step.tool, &name);
-        if done && step.tool.kind == "edit" && talk.phase == Phase::Works {
+        if done && step.tool.writes() && talk.phase == Phase::Works {
             let files = read_files(&talk.folder);
             if let Some(files) = files.filter(|f| *f != talk.now) {
-                step.words = Some(changed_in_words(&talk.now, &files));
+                if step.tool.kind == "edit" {
+                    step.words = Some(changed_in_words(&talk.now, &files));
+                }
                 talk.wrote.push(files.clone());
                 talk.now = files;
             }
@@ -1886,6 +1888,7 @@ fn in_words(tool: &Tool, character: &str) -> Option<[String; 2]> {
             );
         }
         Some("build") => return say("Built the file for the game".into(), String::new()),
+        Some("text") => return say("Wrote words".into(), given("words").unwrap_or_default()),
         Some("check") => {
             return say(
                 format!("Checked {character}"),
@@ -1960,6 +1963,7 @@ fn doing(tool: &Tool) -> String {
         (Some("check"), ..) => "checks".into(),
         (Some("guide"), ..) => "reads the guide".into(),
         (Some("build"), ..) => "builds".into(),
+        (Some("text"), ..) => "writes words".into(),
         (None, "edit", Some(file)) => format!("writes {file}"),
         (None, "read", Some(file)) => format!("reads {file}"),
         _ => "works".into(),
@@ -2241,6 +2245,9 @@ mod tests {
         ] {
             assert_eq!(doing(&tool(news)), wanted);
         }
+        // Words change the drawing, whatever kind an agent calls it.
+        let own = |name: &str| json!({ "name": format!("mcp__bonekit__{name}"), "kind": "other" });
+        assert!(tool(own("text")).writes() && !tool(own("look")).writes());
     }
 
     #[test]

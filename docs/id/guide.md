@@ -637,6 +637,7 @@ bonekit build hero -o mygame/characters                     # menulis mygame/cha
 bonekit build hero villain -o mygame/characters             # beberapa sekaligus
 bonekit watch hero -o mygame/characters                     # membangun ulang setiap kali gambar atau data disimpan
 bonekit look hero -o hero.png                               # semua gerakan dalam satu gambar, tanpa Godot
+bonekit text hero "Beli" --id label --at 120,56 --size 24   # tulisan di dalam gambar, lihat Tulisan di dalam gambar
 bonekit guide                                               # cara membuat karakter yang bagus, untuk agent dan orang
 bonekit mcp                                                 # menyambungkan agent, lihat Dengan agent AI
 ```
@@ -659,6 +660,7 @@ error: hero/character.toml:44: [walk] hesd: no such bone, chain, leg, part or fa
 - bagian digambar melintang terhadap tulangnya, sendi terletak jauh dari yang diputarnya, atau rantai terletak di samping gambarnya;
 - bagian-bagian besar hanya berupa satu bentuk polos;
 - path di gambar sama dengan milik karakter contoh atau templat;
+- [tulisan](#tulisan-di-dalam-gambar) mengatakan hal lain dari yang ditunjukkan hurufnya, karena seseorang hanya mengubah atributnya;
 - [benda bergambar](#sakelar-penanda-muat-dan-ikon-bergambar) melewati `box`-nya selagi tidak ada yang main, jadi tidak pas dengan elemennya.
 
 Petunjuk bisa keliru. Anda lebih tahu apa yang dimaksud.
@@ -761,17 +763,49 @@ bonekit look jump.mp4 --from 0.3 --to 0.7 --moments 12 -o middle.png    # bagian
 - Filmnya tetap di komputer Anda. `bonekit` membacanya sendiri tanpa menjalankan program lain. Yang dilihat agent adalah lembarnya, dan lembar itu dikirim ke pembuat agent.
 - Yang paling cocok adalah film dari samping, dengan satu tokoh, seluruh badan terlihat, kamera diam, dan satu gerakan.
 
+### Tulisan di dalam gambar
+
+`bonekit text` menaruh kata ke dalam `drawing.svg`, dan mengubah kata yang pernah ditulisnya:
+
+```sh
+bonekit text button "Beli sekarang" --id label --at 120,56 --align center --size 24 --font Fredoka --weight 600 --fill "#FFFFFF"
+bonekit text button "Habis" --id label                 # kata lain di tempat yang sama
+bonekit text button --id label --size 20               # kata yang sama, lebih kecil
+```
+
+Setiap huruf menjadi satu bentuk sendiri, jadi halaman, game, dan setiap program gambar menampilkan kata itu seperti yang Anda lihat, tanpa fontnya. Grup di sekelilingnya mengingat dalam atribut `data-` apa isinya dan bagaimana bentuknya. Selain itu ia grup biasa: taruh di dalam bagian, putar, warnai, gerakkan. Saat ditulis ulang, semua itu tetap, juga apa yang dimiliki satu huruf sendiri, misalnya warna lain, selama huruf itu masih ada.
+
+| | |
+|---|---|
+| `--id` | Namanya. Dengan nama tulisan yang sudah ada, tulisan itu diubah, dan yang tidak Anda sebut tetap seperti semula |
+| `--at` | `x,y` dalam satuan gambar: garis tempat huruf baris pertama berdiri, dan titik menurut `--align`. Wajib untuk tulisan baru |
+| `--size` | Ukuran font, dalam satuan gambar. Tinggi huruf besar sekitar 0,7 darinya. Wajib untuk tulisan baru |
+| `--align` | `left`, `center`, atau `right`: bagian mana dari tiap baris yang berada di x |
+| `--font` | `Inter`, `Fredoka`, `Nunito`, `Space Grotesk`, `Fraunces`, `Caveat`, `Bangers`, atau `JetBrains Mono`. Semuanya ada di dalam program |
+| `--weight` | 400 biasa, 700 tebal. Yang terdekat yang dimiliki font itu dipakai |
+| `--spacing` | Jarak tambahan antarhuruf, atau lebih rapat |
+| `--fill` | Warnanya |
+| `--into` | Grup tempat tulisan baru ditaruh. Di karakter atau komponen, ini harus sebuah bagian, kalau tidak tulisannya tidak ikut dibangun |
+| `--anew` | Menulis juga bila sesuatu yang diubah dengan tangan akan hilang |
+
+- `\n` di dalam kata memulai baris baru. Baris tidak terpotong sendiri.
+- Jawabannya menyebut letak tulisan itu, misalnya `x 75.2 to 164.6, y 38.5 to 56.3`, jadi terlihat apakah muat.
+- Bila seseorang sudah menggeser titik sebuah huruf, atau huruf dengan tampilan sendiri akan hilang, tidak ada yang ditulis, dan itu dikatakan. `--anew` tetap menulis.
+- Font-font itu punya huruf hampir semua bahasa yang memakai huruf Latin, dan sebagian punya huruf Kiril dan Yunani. Huruf Arab, Tionghoa, Jepang, dan emoji tidak ada; tidak ada yang ditulis, dan huruf yang kurang disebutkan.
+- Kata yang digambar sebagai path, dengan tangan atau oleh agent, adalah bentuk dan tetap bentuk.
+- Font-font itu memakai [SIL Open Font License](https://openfontlicense.org). Yang Anda gambar dengannya milik Anda, dan lisensi itu tidak menjangkaunya.
+
 ### Dengan agent AI
 
 Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat cara kerja, gaya gambar karakter contoh, dan dua belas topik untuk dicari: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `take`, `ui`, `follow`, `picture`, dan `alive`, yaitu bagian dari panduan ini dalam bahasa Inggris, serta `example`, kedua file milik Jalak. `bonekit look examples -o examples.png` menulis gambar lima karakter jadi, dan benda jadi untuk halaman web di bawahnya, supaya ia melihat hasil yang diharapkan.
 
 `bonekit new` menaruh `AGENTS.md` di folder baru. Kebanyakan agent membaca file bernama itu dengan sendirinya, dan beberapa barisnya mengarahkan mereka ke panduan. Di folder maskot tertulis juga bahwa ia maskot. Build tidak membacanya; hapus saja bila tidak perlu.
 
-**Menyambungkannya.** Agent yang mengenal Model Context Protocol bisa diberi lima alat sebagai gantinya: `guide`, `new`, `check`, `look`, dan `build`. Isinya sama dengan perintah bernama itu, dan `look` langsung menyerahkan gambarnya. [README](../../README.id.md#dengan-agent-ai) memuat apa yang ditulis untuk Claude Code dan opencode, dan `bonekit mcp --help` memuat bentuk yang dipakai banyak program lain.
+**Menyambungkannya.** Agent yang mengenal Model Context Protocol bisa diberi enam alat sebagai gantinya: `guide`, `new`, `check`, `look`, `text`, dan `build`. Isinya sama dengan perintah bernama itu, dan `look` langsung menyerahkan gambarnya. [README](../../README.id.md#dengan-agent-ai) memuat apa yang ditulis untuk Claude Code dan opencode, dan `bonekit mcp --help` memuat bentuk yang dipakai banyak program lain.
 
 - Alat itu bekerja di satu folder saja: folder tempat server dijalankan, atau yang Anda sebut, `bonekit mcp /lokasi/proyek`. Path dan tautan yang mengarah ke luar ditolak. Seluruh folder home juga ditolak.
-- Bila folder itu sendiri adalah folder sebuah karakter, seperti di obrolan editor, hanya ada karakter itu: `new` ditolak, begitu juga `check`, `look`, dan `build` untuk karakter lain.
-- Alat itu tidak memakai jaringan dan tidak menjalankan program lain. Yang dibaca `drawing.svg`, `character.toml`, dan film yang ada di folder itu, dan yang ditulis hanya folder karakter baru dan file `.bonekit`.
+- Bila folder itu sendiri adalah folder sebuah karakter, seperti di obrolan editor, hanya ada karakter itu: `new` ditolak, begitu juga `check`, `look`, `text`, dan `build` untuk karakter lain.
+- Alat itu tidak memakai jaringan dan tidak menjalankan program lain. Yang dibaca `drawing.svg`, `character.toml`, dan film yang ada di folder itu, dan yang ditulis hanya folder karakter baru, file `.bonekit`, dan dengan `text` tulisan di dalam `drawing.svg`.
 - Kedua file itu ditulis agent dengan alatnya sendiri. Agent yang tidak bisa menulis file membutuhkan program lain di sekelilingnya.
 
 Sementara itu Anda bisa mengerjakan karakter yang sama. [Editor](#editor) menampilkan setiap perubahan dari agent dalam sekejap, menandainya, dan menyalin yang Anda tunjuk sebagai satu baris untuk agent, lihat [Bekerja dengan agent lain](#bekerja-dengan-agent-lain).
@@ -1274,7 +1308,8 @@ Menambah tulang dan bagian, titik-titik mata, angka-angka gelombang, `.show`, ef
 - Bayangan dan motif dipotong dengan siluet: `<clipPath id="x_c"><use href="#x_s"/></clipPath>` lalu `<g clip-path="url(#x_c)">`. clipPath boleh di dalam part-nya.
 - **Yang akan diteruskan orang dengan tangan** di [Draw](#menggambar-di-editor) ditulis dengan cara biasa: sudut bulat sebagai `rx` pada `<rect>` dan sebagai path hanya bila sudutnya berbeda-beda, garis putus-putus sebagai `stroke-dasharray` dengan dua panjang, gradient sebagai `<linearGradient>` atau `<radialGradient>` tersendiri untuk setiap bentuk, opacity pada bentuk atau grupnya.
 - Didukung: `path` (semua perintah, juga yang memotong dirinya sendiri), `circle`, `ellipse`, `rect` termasuk sudut bulat, `polygon`, `polyline`, `line`, `use`, `g`, semua `transform` termasuk `matrix()`, `fill`, `fill-rule`, `stroke`, `stroke-linecap/linejoin/miterlimit`, `stroke-dasharray` dan `stroke-dashoffset`, opacity, `clipPath`, `linearGradient` dan `radialGradient` termasuk `gradientTransform` dan gradient yang menunjuk gradient lain. Semuanya boleh ditulis sebagai atribut, di `style="..."`, atau di `<style>` (pemilih tag, kelas, dan id). Warna: `#RRGGBB`, `rgb()`, atau nama warna.
-- Tidak didukung (build menolak dan menyebut barisnya): teks, gambar bitmap, filter, mask, marker, mode campur, gradient berulang, dan titik fokus gradient. Ubah teks dan efek menjadi path dulu.
+- **Tulisan** dibuat dengan [`bonekit text`](#tulisan-di-dalam-gambar), atau dengan alat `text`, dan diubah dengannya juga: jangan menggambar huruf sendiri sebagai path, dan jangan mengubah atribut `data-` pada grup tulisan dengan tangan. `<text>` bergantung pada font di tiap komputer dan ditolak.
+- Tidak didukung (build menolak dan menyebut barisnya): `<text>`, gambar bitmap, filter, mask, marker, mode campur, gradient berulang, dan titik fokus gradient. Ubah teks dan efek menjadi path dulu.
 - Yang disembunyikan (`display: none`) tidak digambar. Kecuali part itu sendiri atau layernya: part yang disembunyikan selagi menggambar tetap dibangun.
 - Part debu (`dust`) dipakai sebagai gambar kecil. `data-box="x y lebar tinggi"` padanya menetapkan bingkai gambar itu; tanpa itu, seperti pada gambar dari Figma dan Affinity, bingkainya adalah luas yang ditutupi part tersebut. Part ini tidak boleh memakai gradient, clipPath, `<use>`, atau kelas.
 
