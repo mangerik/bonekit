@@ -2,8 +2,8 @@
 //! lines are closed. All of it counts in the shape's own coordinates, as the file writes them.
 
 use kurbo::{
-    BezPath, CubicBez, ParamCurve as _, ParamCurveNearest as _, PathEl, PathSeg, Point, Rect,
-    Shape as _, Vec2,
+    Affine, BezPath, CubicBez, ParamCurve as _, ParamCurveNearest as _, PathEl, PathSeg, Point,
+    Rect, Shape as _, Vec2,
 };
 
 /// Closer than this, two places are one.
@@ -334,7 +334,7 @@ impl Curve {
             return None;
         }
         let mut round: [Option<Vec2>; 4] = [None; 4];
-        let mut straight = false;
+        let mut straight = 0.0;
         for i in 0..ring.pieces() {
             match ring.piece(i) {
                 PathSeg::Line(l) => {
@@ -345,7 +345,7 @@ impl Curve {
                     if !along(l.p0.x, l.p1.x, r.x0, r.x1) && !along(l.p0.y, l.p1.y, r.y0, r.y1) {
                         return None;
                     }
-                    straight = true;
+                    straight += l.p0.distance(l.p1);
                 }
                 PathSeg::Cubic(c) => {
                     let by = (c.p3 - c.p0).to_point();
@@ -376,8 +376,13 @@ impl Curve {
         // Once around, and not along some of the sides and back.
         let cut: f64 = round.iter().map(|k| k.x * k.y).sum();
         let whole = r.area() - (1.0 - std::f64::consts::FRAC_PI_4) * cut;
-        let around = (self.path().area().abs() - whole).abs() < 0.03 * r.area();
-        (straight && around).then_some((r, round))
+        // Measured from here, or something small that lies far out has no area that could be told.
+        let own = Affine::translate(-first.to_vec2()) * self.path();
+        let around = (own.area().abs() - whole).abs() < 0.03 * r.area();
+        // In a thin one, a side and back again has almost no area.
+        let sides = 2.0 * (r.width() + r.height()) - round.iter().map(|k| k.x + k.y).sum::<f64>();
+        let once = straight - sides < 0.03 * (r.width() + r.height());
+        (straight > 0.0 && around && once).then_some((r, round))
     }
 
     pub fn path(&self) -> BezPath {
@@ -738,5 +743,14 @@ mod tests {
         ] {
             assert_eq!(of(d).as_rounded(), None, "{d}");
         }
+        // Almost no area lies between a long side and the way back.
+        assert_eq!(of("M0 0H1000H0H1000V1H0Z").as_rounded(), None);
+    }
+
+    #[test]
+    fn a_small_rectangle_far_out_keeps_its_corners() {
+        let r = Rect::new(1e6, 1e6, 1e6 + 0.01, 1e6 + 0.01);
+        let curve = Curve::rounded(r, [Vec2::new(0.003, 0.003); 4]);
+        assert!(curve.as_rounded().is_some());
     }
 }

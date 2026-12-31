@@ -12,7 +12,8 @@ use super::edit::Gradient;
 use super::edit::words::{self, Made, Words};
 use super::points::Curve;
 use super::{
-    Drawing, IGNORED, Layer, Paint, Reader, SHAPES, SVG, State, color, names, parse, see_through,
+    Drawing, IGNORED, Layer, Paint, Reader, SHAPES, SVG, State, color, names, near, parse,
+    see_through,
 };
 use crate::mesh::{Atlas, Mesh};
 use crate::problem::{Log, Source};
@@ -264,7 +265,7 @@ fn looks(layers: &[Layer]) -> u64 {
 impl Scene {
     /// Says in a few words why a drawing cannot be read.
     pub fn read(text: &str, lines: Option<&Lines>) -> Result<Scene, String> {
-        let doc = parse(text).map_err(|e| format!("line {}: {e}", e.pos().row))?;
+        let doc = parse(text).map_err(|e| format!("line {}: {e}", e.line))?;
         let source = Source {
             name: "drawing.svg",
             text,
@@ -389,7 +390,7 @@ impl Scene {
                 let width = given
                     .map(|w| w.1)
                     .or_else(drawn)
-                    .filter(|w: &f64| *w > 0.0)?;
+                    .filter(|w: &f64| *w > 0.0 && near(*w))?;
                 let part = names(el).find(|n| drawing.has(n))?;
                 let areas = drawing.outline(part, width, &mut Log::default());
                 let mut mesh = Mesh::default();
@@ -524,7 +525,8 @@ impl Scene {
         let frame = doc
             .root_element()
             .attribute("viewBox")
-            .and_then(|v| v.parse::<svgtypes::ViewBox>().ok());
+            .and_then(|v| v.parse::<svgtypes::ViewBox>().ok())
+            .filter(|v| [v.x, v.y, v.w, v.h].into_iter().all(near));
         let mut scene = Scene {
             frame: frame.map(|v| Rect::new(v.x, v.y, v.x + v.w, v.y + v.h)),
             elements,
@@ -626,6 +628,9 @@ impl<'a> Reader<'_, 'a> {
             "ellipse" => ((n("cx"), n("cy")), (n("rx"), n("ry"))),
             _ => return self.shape(el, to),
         };
+        if self.shape(el, to).is_empty() {
+            return BezPath::new();
+        }
         kurbo::Ellipse::new(middle, radii, 0.0).to_path(1e-3)
     }
 }

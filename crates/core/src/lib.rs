@@ -141,7 +141,7 @@ fn compile(name: &str, data: Source, drawing: Source) -> Result<Character, Vec<P
     let doc = svg::parse(drawing.text).map_err(|e| {
         log.push(Problem {
             file: drawing.name.into(),
-            line: Some(e.pos().row as usize),
+            line: Some(e.line),
             text: e.to_string(),
             about: None,
         });

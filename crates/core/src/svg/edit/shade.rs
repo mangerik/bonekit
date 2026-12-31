@@ -446,19 +446,22 @@ pub fn shade(text: &str, which: &[usize], what: &str, new: &Shade) -> Result<Str
         let link = format!("url(#{id})");
         all.iter().try_for_each(|el| pen.property(*el, what, &link))
     }))?;
-    // A rule that named the gradient or a stop does not count for the copy, whose names are new.
-    let text = (0..OF_STOPS.len()).try_fold(text, |text, n| {
+    // A rule that named the gradient or a stop does not count for the copy, whose names are new. Without a copy there is
+    // nothing to read again.
+    let again = if copied.is_empty() { 0 } else { OF_STOPS.len() };
+    let text = (0..again).try_fold(text, |text, n| {
         only(write(&text, |pen| {
             let el = pen.node(which[0])?;
-            let Some(gradient) = pen.gradient(el, what).filter(|_| !copied.is_empty()) else {
+            let Some(gradient) = pen.gradient(el, what) else {
                 return Ok(());
             };
             let now = pen.said_of_stops(gradient);
             let own: Vec<Node> = gradient.children().filter(is_stop).collect();
             for ((el, was), now) in own.into_iter().zip(&copied).zip(now) {
                 let (name, usual) = OF_STOPS[n];
-                if was[n] != now[n] {
-                    pen.style(el, name, Some(was[n].as_deref().unwrap_or(usual)))?;
+                let [was, now] = [&was[n], &now[n]].map(|s| s.as_deref().unwrap_or(usual));
+                if was != now {
+                    pen.style(el, name, Some(was))?;
                 }
             }
             Ok(())
@@ -698,5 +701,39 @@ mod tests {
         let new = shade(text, &[one], "fill", &new).unwrap();
         assert_eq!(of(&new, "a").1.stops, before.stops, "{new}");
         assert_eq!(of(&new, "b").1.stops, before.stops, "{new}");
+    }
+
+    #[test]
+    fn a_colour_written_with_entities_stays_in_a_copy() {
+        for style in [
+            "stop-color:&#35;FF0000",
+            "stop-color:&#114;ed;stop-opacity:.5",
+        ] {
+            for css in [
+                "",
+                "<style>#red{stop-color:red}</style>",
+                "<style>#red{stop-opacity:1}</style>",
+            ] {
+                let text = format!(
+                    "<svg xmlns=\"http://www.w3.org/2000/svg\">{css}<defs><linearGradient id=\"g\"><stop id=\"red\" style=\"{style}\"/><stop offset=\"1\" stop-color=\"#0000FF\"/></linearGradient></defs><rect id=\"a\" width=\"100\" height=\"50\" fill=\"url(#g)\"/><rect id=\"b\" y=\"90\" width=\"100\" height=\"50\" fill=\"url(#g)\"/></svg>"
+                );
+                let of = |text: &str| {
+                    let all = Scene::read(text, None).unwrap().elements;
+                    let one = all
+                        .iter()
+                        .position(|e| e.id.as_deref() == Some("a"))
+                        .unwrap();
+                    (one, read(text, one, false))
+                };
+                let (one, before) = of(&text);
+                let new = Shade {
+                    ends: Some([Point::new(10.0, 0.0), Point::new(90.0, 0.0)]),
+                    ..Shade::default()
+                };
+                let new = shade(&text, &[one], "fill", &new)
+                    .unwrap_or_else(|e| panic!("{css} {style}: {e}"));
+                assert_eq!(of(&new).1.stops, before.stops, "{new}");
+            }
+        }
     }
 }

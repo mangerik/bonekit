@@ -2702,4 +2702,12 @@ mod tests {
         let many = time(&all);
         assert!(many < one * 100, "{many:?}, and one takes {one:?}");
     }
+
+    /// Round in one direction only is not round, so it holds no room that a neighbour could have.
+    #[test]
+    fn a_corner_without_a_width_has_no_height() {
+        let text = "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"40\" height=\"40\" rx=\"0\" ry=\"9\"/></svg>";
+        let scene = Scene::read(text, None).unwrap();
+        assert_eq!(scene.elements[1].round, Some([Vec2::ZERO; 4]));
+    }
 }

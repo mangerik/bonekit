@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::{PI, TAU};
+use std::fmt;
 use std::rc::Rc;
 
 use i_overlay::core::fill_rule::FillRule::{self, EvenOdd, NonZero};
@@ -45,6 +46,19 @@ const BOX_AIR: f64 = 2.0;
 const MITER_LIMIT: f64 = 2.0;
 /// More of them in one line are a mistake in the file, and would take the memory of a game.
 const MOST_DASHES: f64 = 4000.0;
+/// No number of a drawing is larger, and nothing lies further out. What cuts the shapes ends the program where one is much
+/// larger, and a curve that long would be cut into lines without end.
+const FAR: f64 = 1e9;
+/// A piece of a line that is shorter may have no direction any more.
+const SPECK: f64 = 1e-4;
+const NO_PLACE: &str = "is pressed flat or drawn too far out, by a number in it or around it";
+
+/// Elements inside one another, those that `<use>` brings along too. Our own drawings have 7. A function calls itself for
+/// each, so more of them would end the program.
+const DEEPEST: usize = 128;
+/// Elements that `<use>` may add to those in the file, where a long one counts as several. A few lines can ask for more
+/// than any memory holds. All of our largest drawing is a thousand elements.
+const MOST_COPIED: usize = 100_000;
 
 const SVG: &str = "http://www.w3.org/2000/svg";
 const SHAPES: [&str; 7] = [
@@ -240,13 +254,116 @@ fn names<'a>(el: Node<'a, 'a>) -> impl Iterator<Item = &'a str> {
         .chain(shown.map(|a| a.value()))
 }
 
-/// Many drawing programs start the file with a DOCTYPE.
-pub fn parse(text: &str) -> Result<Document<'_>, roxmltree::Error> {
+/// Why nothing at all can be read of a drawing.
+#[derive(Debug)]
+pub struct Unread {
+    /// Counted from 1.
+    pub line: usize,
+    text: String,
+}
+
+impl fmt::Display for Unread {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(&self.text)
+    }
+}
+
+/// Many drawing programs start the file with a DOCTYPE. A drawing that would never come to an end is refused here, before
+/// anything follows it.
+pub fn parse(text: &str) -> Result<Document<'_>, Unread> {
     let options = roxmltree::ParsingOptions {
         allow_dtd: true,
         ..Default::default()
     };
-    Document::parse_with_options(text, options)
+    let doc = Document::parse_with_options(text, options).map_err(|e| Unread {
+        line: e.pos().row as usize,
+        text: e.to_string(),
+    })?;
+    let root = doc.root_element();
+    let named = root
+        .descendants()
+        .filter_map(|el| Some((el.attribute("id")?, el)));
+    let mut unfolding = Unfolding {
+        ids: named.collect(),
+        known: HashMap::new(),
+    };
+    unfolding.size(root, 1).map_err(|(el, text)| Unread {
+        line: doc.text_pos_at(el.range().start).row as usize,
+        text: text.into(),
+    })?;
+    Ok(doc)
+}
+
+/// What a drawing becomes when every `<use>` is replaced by what it points at.
+struct Unfolding<'a> {
+    ids: HashMap<&'a str, Node<'a, 'a>>,
+    /// None while it is still being looked at.
+    known: HashMap<roxmltree::NodeId, Option<Size>>,
+}
+
+#[derive(Clone, Copy)]
+struct Size {
+    deep: usize,
+    /// How much there is of it, and how much of that `<use>` has added.
+    all: usize,
+    copied: usize,
+}
+
+impl<'a> Unfolding<'a> {
+    /// `level` is how deep the element lies. Or which element cannot be followed, and why.
+    fn size(
+        &mut self,
+        el: Node<'a, 'a>,
+        level: usize,
+    ) -> Result<Size, (Node<'a, 'a>, &'static str)> {
+        let too_deep = (
+            el,
+            "this lies in more than 128 groups inside one another, take some of them away",
+        );
+        if level > DEEPEST {
+            return Err(too_deep);
+        }
+        if let Some(Some(known)) = self.known.get(&el.id()) {
+            // What it holds may lie deeper here than where it was met first.
+            return match level + known.deep - 1 > DEEPEST {
+                true => Err(too_deep),
+                false => Ok(*known),
+            };
+        }
+        self.known.insert(el.id(), None);
+        let long: usize = el.attributes().map(|a| a.value().len()).sum();
+        let mut size = Size {
+            deep: 1,
+            all: 1 + long / 100,
+            copied: 0,
+        };
+        for kid in el.children().filter(Node::is_element) {
+            let kid = self.size(kid, level + 1)?;
+            size.deep = size.deep.max(1 + kid.deep);
+            size.all = size.all.saturating_add(kid.all);
+            size.copied = size.copied.saturating_add(kid.copied);
+        }
+        // Also in a file that does not say that it is SVG, which is drawn as well.
+        let copies = el.tag_name().name() == "use";
+        let target = copies.then(|| target_id(href(el).unwrap_or("")));
+        if let Some(target) = target.and_then(|id| self.ids.get(id).copied()) {
+            if let Some(None) = self.known.get(&target.id()) {
+                return Err((el, "this <use> shows itself, so it would never end"));
+            }
+            let of = self.size(target, level + 1)?;
+            size.deep = size.deep.max(1 + of.deep);
+            size.all = size.all.saturating_add(of.all);
+            size.copied = size.copied.saturating_add(of.all);
+        }
+        if size.copied > MOST_COPIED {
+            return Err((
+                el,
+                "<use> repeats more shapes than Bonekit can draw, use fewer copies",
+            ));
+        }
+        self.known.insert(el.id(), Some(size));
+        Ok(size)
+    }
 }
 
 /// How much is drawn.
@@ -488,7 +605,7 @@ impl<'a> Drawing<'a> {
         let [x, y, width, height] = match el.attribute("data-box") {
             Some(sides) => {
                 let sides = svgtypes::NumberListParser::from(sides);
-                let sides: Vec<f64> = sides.map_while(Result::ok).collect();
+                let sides: Vec<f64> = sides.map_while(Result::ok).filter(|x| near(*x)).collect();
                 let [x, y, width, height] = sides[..] else {
                     let text = format!("part \"{part}\": needs data-box=\"x y width height\"");
                     log.add(at, text);
@@ -529,6 +646,10 @@ impl<'a> Drawing<'a> {
     pub fn outline(&self, part: &str, width: f64, log: &mut Log) -> Areas {
         let el = self.parts[part];
         let mut reader = self.reader(part, log);
+        if !near(width) {
+            reader.error(el, "its outline is too wide to be drawn");
+            return vec![];
+        }
         let found: Vec<Node> = el
             .descendants()
             .filter(|n| {
@@ -583,12 +704,23 @@ impl<'a> Drawing<'a> {
             .with_caps(cap)
             .with_join(join)
             .with_miter_limit(miter.unwrap_or(MITER_LIMIT));
-        kurbo::stroke(
-            path.iter(),
-            &style,
-            &Default::default(),
-            self.tolerance / growth(to) / 2.0,
-        )
+        let line = |path: &BezPath, style: &Stroke| {
+            let fine = self.tolerance / growth(to) / 2.0;
+            kurbo::stroke(path.iter(), style, &Default::default(), fine)
+        };
+        let out = line(path, &style);
+        if lies_within(&out, 1e3 * FAR) {
+            return out;
+        }
+        let long = |x: &f64| if *x < SPECK { 0.0 } else { *x };
+        let pattern: Vec<f64> = pattern.iter().map(long).collect();
+        let pattern = pattern.iter().any(|x| *x > 0.0).then_some(pattern);
+        let style = style.with_dashes(from, pattern.unwrap_or_default());
+        let out = line(&without_specks(path), &style);
+        match lies_within(&out, 1e3 * FAR) {
+            true => out,
+            false => BezPath::new(),
+        }
     }
 
     /// An ellipse as an even polygon of at least twelve corners, so small ones stay round and symmetrical.
@@ -663,14 +795,14 @@ impl<'a> Reader<'_, 'a> {
         let Some(text) = self.drawing.property(el, name) else {
             return default;
         };
-        match text.parse::<svgtypes::Length>() {
-            Ok(x) if [LengthUnit::None, LengthUnit::Px].contains(&x.unit) => x.number,
-            Ok(x) if share && x.unit == LengthUnit::Percent => x.number / 100.0,
-            _ => {
-                self.error(el, &format!("{name}=\"{text}\" is not a number"));
-                default
-            }
-        }
+        let wrong = match text.parse::<svgtypes::Length>() {
+            Ok(x) if !near(x.number) => "is too large a number",
+            Ok(x) if [LengthUnit::None, LengthUnit::Px].contains(&x.unit) => return x.number,
+            Ok(x) if share && x.unit == LengthUnit::Percent => return x.number / 100.0,
+            _ => "is not a number",
+        };
+        self.error(el, &format!("{name}=\"{text}\" {wrong}"));
+        default
     }
 
     fn dashes(&mut self, el: Node<'a, 'a>, outer: &Rc<Dashes>) -> Rc<Dashes> {
@@ -685,7 +817,7 @@ impl<'a> Reader<'_, 'a> {
             }
             let plain = |x: svgtypes::Length| {
                 let known = [LengthUnit::None, LengthUnit::Px].contains(&x.unit);
-                (known && x.number.is_finite() && x.number >= 0.0).then_some(x.number)
+                (known && near(x.number) && x.number >= 0.0).then_some(x.number)
             };
             let all = svgtypes::LengthListParser::from(text);
             let mut all: Vec<f64> = all.map(|x| plain(x.ok()?)).collect::<Option<_>>()?;
@@ -719,7 +851,13 @@ impl<'a> Reader<'_, 'a> {
             return Affine::IDENTITY;
         };
         match text.parse::<svgtypes::Transform>() {
-            Ok(t) => Affine::new([t.a, t.b, t.c, t.d, t.e, t.f]),
+            Ok(t) if [t.a, t.b, t.c, t.d, t.e, t.f].into_iter().all(near) => {
+                Affine::new([t.a, t.b, t.c, t.d, t.e, t.f])
+            }
+            Ok(_) => {
+                self.error(el, &format!("{name}=\"{text}\" has too large a number"));
+                Affine::IDENTITY
+            }
             Err(e) => {
                 self.error(
                     el,
@@ -732,11 +870,7 @@ impl<'a> Reader<'_, 'a> {
 
     /// The element an `href` or `url(#...)` points at.
     fn target(&mut self, el: Node, what: &str, link: &str) -> Option<Node<'a, 'a>> {
-        let id = link
-            .trim_start_matches("url(")
-            .trim_end_matches(')')
-            .trim_matches(['"', '\''])
-            .trim_start_matches('#');
+        let id = target_id(link);
         let found = self.drawing.ids.get(id).copied();
         if found.is_none() {
             self.error(el, &format!("{what} points at \"{id}\", which is missing"));
@@ -877,6 +1011,9 @@ impl<'a> Reader<'_, 'a> {
         path: &BezPath,
         state: &State<'a>,
     ) -> Option<(BezPath, Dashes)> {
+        if state.style.stroke != "none" && !near(state.style.width * growth(state.to)) {
+            self.error(el, "its line is too wide to be drawn");
+        }
         let mut dashes = (*state.style.dashes).clone();
         if dashes.pattern.is_empty() || state.style.stroke == "none" {
             return None;
@@ -890,12 +1027,21 @@ impl<'a> Reader<'_, 'a> {
             dashes.from *= by;
         }
         let once: f64 = dashes.pattern.iter().sum();
-        if long / once * dashes.pattern.len() as f64 > MOST_DASHES {
+        if once == 0.0 {
+            return None;
+        }
+        // Written so that it is also true for something that is not a number.
+        let few = long / once * dashes.pattern.len() as f64 <= MOST_DASHES;
+        if !few || !near(once) || !near(dashes.from) {
             self.error(
                 el,
                 "stroke-dasharray cuts this line into too many dashes, make them longer",
             );
             return None;
+        }
+        if dashes.from.abs() / once > MOST_DASHES {
+            // kurbo goes there dash by dash.
+            dashes.from %= once;
         }
         let all = path.elements();
         let corner = all
@@ -936,7 +1082,8 @@ impl<'a> Reader<'_, 'a> {
             };
             out.push(("fill", fill));
         }
-        if style.stroke != "none" {
+        let wide = style.width * growth(to);
+        if style.stroke != "none" && near(wide) {
             let cap = match style.cap {
                 "round" => Cap::Round,
                 "square" => Cap::Square,
@@ -947,7 +1094,9 @@ impl<'a> Reader<'_, 'a> {
                 "bevel" => Join::Bevel,
                 _ => Join::Miter,
             };
-            let (width, miter) = (style.width, style.miter);
+            // A sharp corner reaches as far out as this allows.
+            let miter = style.miter.map(|m| m.min(FAR / wide.max(1.0)));
+            let width = style.width;
             let (path, dashes) = cut.map_or((path, None), |c| (&c.0, Some(&c.1)));
             let line = |join| {
                 let line = self
@@ -1040,8 +1189,23 @@ impl<'a> Reader<'_, 'a> {
         Some(rings.simplify_shape(NonZero))
     }
 
-    /// The element as a path, before its own transform. `to` is where it goes afterwards.
+    /// The element as a path, before its own transform. `to` is where it goes afterwards. Nothing, and a mistake, if that
+    /// is too far out for anything to be made of it.
     fn shape(&mut self, el: Node<'a, 'a>, to: Affine) -> BezPath {
+        if to.as_coeffs().into_iter().all(near) {
+            let path = self.any_shape(el, to);
+            if lies_within(&path, FAR) && lies_within(&(to * &path), FAR) {
+                return path;
+            }
+        }
+        self.error(
+            el,
+            "is drawn too large or too far out, by a number in it or around it",
+        );
+        BezPath::new()
+    }
+
+    fn any_shape(&mut self, el: Node<'a, 'a>, to: Affine) -> BezPath {
         let drawing = self.drawing;
         let mut n = |name| self.number(el, name, 0.0);
         match el.tag_name().name() {
@@ -1109,6 +1273,10 @@ impl<'a> Reader<'_, 'a> {
             (false, true) => (n("ry"), n("ry")),
             (true, true) => (n("rx"), n("ry")),
         };
+        // Round in one direction only is not round.
+        if rx <= 0.0 || ry <= 0.0 {
+            return kurbo::Vec2::ZERO;
+        }
         kurbo::Vec2::new(rx.min(width / 2.0), ry.min(height / 2.0))
     }
 
@@ -1224,6 +1392,10 @@ impl<'a> Reader<'_, 'a> {
             let end = kurbo::Point::new(n("x2", whole), n("y2", 0.0));
             let (from, to) = straight(space, from, end);
             let (from, to) = ([from.x, from.y], [to.x, to.y]);
+            if ![from, to].into_iter().flatten().all(near) {
+                self.error(grad, &format!("gradient {text} {NO_PLACE}"));
+                return None;
+            }
             return Some(Paint::Linear { from, to, stops });
         }
         let half = if per_shape { 0.5 } else { 0.0 };
@@ -1240,6 +1412,11 @@ impl<'a> Reader<'_, 'a> {
         } else {
             (center, radius, space.inverse())
         };
+        // How it is stretched may be far larger than any place, in a shape that is almost flat.
+        if ![center.x, center.y, radius].into_iter().all(near) || !round.is_finite() {
+            self.error(grad, &format!("gradient {text} {NO_PLACE}"));
+            return None;
+        }
         Some(Paint::Radial {
             center: [center.x, center.y],
             radius,
@@ -1340,6 +1517,14 @@ fn fill_rule(text: &str) -> FillRule {
     if text == "evenodd" { EvenOdd } else { NonZero }
 }
 
+/// The id in `#name` or `url("#name")`.
+fn target_id(link: &str) -> &str {
+    link.trim_start_matches("url(")
+        .trim_end_matches(')')
+        .trim_matches(['"', '\''])
+        .trim_start_matches('#')
+}
+
 fn href<'a>(el: Node<'a, 'a>) -> Option<&'a str> {
     el.attribute("href")
         .or(el.attribute(("http://www.w3.org/1999/xlink", "href")))
@@ -1349,6 +1534,48 @@ fn href<'a>(el: Node<'a, 'a>) -> Option<&'a str> {
 fn says<'a>(chain: &[Node<'a, 'a>], name: &str) -> Node<'a, 'a> {
     let found = chain.iter().find(|g| g.has_attribute(name));
     *found.unwrap_or(&chain[0])
+}
+
+/// Whether a number is one that something can be drawn with. Written so that it is also false for one that is not.
+fn near(x: f64) -> bool {
+    x.abs() <= FAR
+}
+
+fn lies_within(path: &BezPath, far: f64) -> bool {
+    let inside = |p: &kurbo::Point| p.x.abs() <= far && p.y.abs() <= far;
+    path.iter().all(|el| match el {
+        PathEl::MoveTo(p) | PathEl::LineTo(p) => inside(&p),
+        PathEl::QuadTo(p, q) => [p, q].iter().all(inside),
+        PathEl::CurveTo(p, q, r) => [p, q, r].iter().all(inside),
+        PathEl::ClosePath => true,
+    })
+}
+
+/// The same path without the pieces that nobody sees. kurbo makes places of them that are no numbers.
+fn without_specks(path: &BezPath) -> BezPath {
+    let mut last = kurbo::Point::ZERO;
+    let mut out = BezPath::new();
+    for el in path.iter() {
+        let all = match el {
+            PathEl::MoveTo(p) => {
+                last = p;
+                out.move_to(p);
+                continue;
+            }
+            PathEl::ClosePath => {
+                out.close_path();
+                continue;
+            }
+            PathEl::LineTo(p) => [p; 3],
+            PathEl::QuadTo(p, q) => [p, p, q],
+            PathEl::CurveTo(p, q, r) => [p, q, r],
+        };
+        if all.iter().any(|p| p.distance(last) >= SPECK) {
+            last = all[2];
+            out.push(el);
+        }
+    }
+    out
 }
 
 /// How much finer a curve has to be because it is enlarged afterwards.
@@ -1484,6 +1711,107 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// What cuts the shapes ends the program at a number like that, and a line that long would be cut without end.
+    #[test]
+    fn numbers_that_nothing_can_be_drawn_with_are_refused_with_their_line() {
+        let ground =
+            "<defs><{G} id=\"g\" {A}><stop stop-color=\"red\"/><stop offset=\"1\"/></{G}></defs>";
+        let shapes = [
+            "<path d=\"M0 0H{N}V9Z\"/>",
+            "<path d=\"M0 0H{N}V9Z\" stroke=\"red\"/>",
+            "<path d=\"M0 0C{N} 0 9 9 0 9\" stroke=\"red\" stroke-linejoin=\"round\"/>",
+            "<path d=\"M0 0C{N} 0 0 {N} 0 0\" stroke=\"red\"/>",
+            "<path d=\"M0 0C0 0 0 0 {N} 0\" stroke=\"red\" stroke-linecap=\"round\"/>",
+            "<path d=\"M0 0H9V9Z\" stroke=\"red\" transform=\"scale({N} 1)\"/>",
+            "<rect width=\"{N}\" height=\"9\" rx=\"4\" stroke=\"red\" stroke-dasharray=\"5\"/>",
+            "<path d=\"M0 0C{N} 0 9 9 0 9Z\"/>",
+            "<path d=\"M0 0A{N} 5 0 0 1 9 9Z\"/>",
+            "<path d=\"M{N} {N}L9 9V0Z\"/>",
+            "<rect x=\"{N}\" width=\"9\" height=\"9\"/>",
+            "<rect width=\"{N}\" height=\"9\"/>",
+            "<rect width=\"9\" height=\"9\" rx=\"{N}\"/>",
+            "<rect width=\"9\" height=\"9\" rx=\"{N}\" ry=\"2\"/>",
+            "<circle r=\"{N}\"/>",
+            "<ellipse rx=\"5\" ry=\"{N}\" stroke=\"red\"/>",
+            "<circle cy=\"{N}\" r=\"5\"/>",
+            "<line x2=\"{N}\" y2=\"4\" stroke=\"red\"/>",
+            "<polygon points=\"0,0 {N},0 9,9\"/>",
+            "<path d=\"M0 0H9V9Z\" transform=\"scale({N})\"/>",
+            "<path d=\"M0 0H9V9Z\" transform=\"translate({N})\"/>",
+            "<g transform=\"scale(1e8)\"><circle r=\"9\" stroke=\"red\" transform=\"scale({N})\"/></g>",
+            "<path d=\"M0 0H9V9Z\" stroke=\"red\" stroke-width=\"{N}\"/>",
+            "<path d=\"M0 0H9V9Z\" stroke=\"red\" stroke-width=\"1e8\" transform=\"scale(20)\"/>",
+            "<path d=\"M0 0H900L0 1Z\" stroke=\"red\" stroke-miterlimit=\"{N}\"/>",
+            "<path d=\"M0 0H900V9Z\" stroke=\"red\" stroke-dasharray=\"{N} 5\"/>",
+            "<path d=\"M0 0H900V9Z\" stroke=\"red\" stroke-dasharray=\"5\" stroke-dashoffset=\"{N}\"/>",
+            "<path d=\"M0 0H900V9Z\" stroke=\"red\" stroke-dasharray=\"5\" stroke-dashoffset=\"-9e8\"/>",
+            "<path d=\"M0 0H900V9Z\" stroke=\"red\" stroke-dasharray=\"5 0\" pathLength=\"{N}\"/>",
+            "<path d=\"M5 5L5 5\" stroke=\"red\" stroke-dasharray=\"5\" pathLength=\"9\"/>",
+            "<path d=\"M0 0H9V9Z\" opacity=\"{N}\"/>",
+            "<use href=\"#s\" x=\"{N}\"/><rect id=\"s\" width=\"9\" height=\"9\"/>",
+            "<g clip-path=\"url(#c)\"><clipPath id=\"c\"><rect width=\"{N}\" height=\"9\"/></clipPath><circle r=\"9\"/></g>",
+        ];
+        let places = [
+            "gradientUnits=\"userSpaceOnUse\" x1=\"{N}\" cx=\"{N}\" r=\"9\"",
+            "x2=\"{N}\" r=\"{N}\"",
+            "gradientTransform=\"scale({N})\"",
+            "gradientTransform=\"scale({N} 1)\"",
+        ];
+        let mut all: Vec<String> = shapes.map(String::from).to_vec();
+        for kind in ["linearGradient", "radialGradient"] {
+            for place in places {
+                let ground = ground.replace("{G}", kind).replace("{A}", place);
+                all.push(format!(
+                    "{ground}<rect width=\"9\" height=\"9\" fill=\"url(#g)\"/>"
+                ));
+            }
+        }
+        for shape in &all {
+            for n in [
+                "1e300", "-1e300", "1e999", "1e155", "1e10", "1e-300", "1e-160", "1e-100", "1e-59",
+                "1e-20", "1e-320", "0", "NaN", "inf",
+            ] {
+                let text = format!("<g id=\"p\">{}</g>", shape.replace("{N}", n));
+                let (_, _, log) = drawn(&text);
+                let huge = !n.starts_with('0') && !n.contains("e-");
+                if huge && shape.contains("{N}") {
+                    let first = log
+                        .0
+                        .first()
+                        .unwrap_or_else(|| panic!("nothing is said of {text}"));
+                    assert_eq!(first.line, Some(1), "{text}");
+                }
+                // The editor reads it in its own way, and shows the rest.
+                let whole = format!(
+                    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {n} 9\">{text}</svg>"
+                );
+                let scene = scene::Scene::read(&whole, None).unwrap();
+                let bad = |p: &f64| !p.is_finite();
+                for e in &scene.elements {
+                    assert!(!e.mesh.points.iter().flatten().any(bad), "{text}");
+                }
+            }
+        }
+        // The largest that are drawn, and one that is none.
+        let (areas, _, log) = drawn("<path id=\"p\" d=\"M0 0H1e9V9H0Z\"/>");
+        assert!(log.0.is_empty() && areas.len() == 1, "{:?}", log.0);
+        let (_, _, log) =
+            drawn("<g id=\"p\" data-line=\"1e300\">\n<path id=\"a_s\" d=\"M0 0H9V9Z\"/></g>");
+        assert!(
+            log.0[0]
+                .text
+                .contains("data-line=\"1e300\" is too large a number"),
+            "{:?}",
+            log.0
+        );
+        let (_, _, log) = drawn("<g id=\"p\">\n\n<rect width=\"1e300\" height=\"1\"/></g>");
+        assert_eq!(log.0[0].line, Some(3));
+        assert_eq!(
+            log.0[0].text,
+            "part \"p\": width=\"1e300\" is too large a number"
+        );
     }
 
     #[test]
@@ -1678,6 +2006,82 @@ mod tests {
             assert!(((p.to_vec2() - vec(center)).hypot() / radius - 1.0).abs() < 1e-9);
         }
         assert_eq!(stops, [(0.0, [1.0, 0.0, 0.0, 0.5])]);
+    }
+
+    #[test]
+    fn a_drawing_that_never_ends_is_refused_with_its_line() {
+        let refused = |inside: &str| {
+            let text = format!("<svg xmlns=\"http://www.w3.org/2000/svg\">\n{inside}</svg>");
+            let why = parse(&text).err()?;
+            // The editor says the same.
+            let scene = crate::Scene::read(&text, None).err().unwrap();
+            assert_eq!(scene, format!("line {}: {why}", why.line));
+            Some((why.line, why.to_string()))
+        };
+        let itself = "this <use> shows itself";
+        for (inside, at, says) in [
+            ("<g id=\"p\">\n<use href=\"#p\"/></g>", 3, itself),
+            ("<use id=\"p\" href=\"#p\"/>", 2, itself),
+            (
+                "<g id=\"p\"><use href=\"#q\"/></g>\n<g id=\"q\"><g>\n<use href=\"#p\"/></g></g>",
+                4,
+                itself,
+            ),
+        ] {
+            let (line, why) = refused(inside).unwrap();
+            assert!(
+                line == at && why.starts_with(says),
+                "{inside}: {line} {why}"
+            );
+        }
+        let bare = "<svg><g id=\"p\"><use href=\"#p\"/></g></svg>";
+        assert!(parse(bare).err().unwrap().to_string().starts_with(itself));
+        // Each group shows the one before it ten times.
+        let bomb = |levels: usize| {
+            let mut out = String::from("<defs><path id=\"u0\" d=\"M0 0h9v9z\"/>");
+            for n in 1..=levels {
+                let uses = format!("<use href=\"#u{}\"/>", n - 1).repeat(10);
+                out += &format!("\n<g id=\"u{n}\">{uses}</g>");
+            }
+            out + "</defs>"
+        };
+        assert_eq!(refused(&bomb(3)), None);
+        let (line, why) = refused(&bomb(9)).unwrap();
+        assert!(
+            line < 10 && why.starts_with("<use> repeats more shapes"),
+            "{line} {why}"
+        );
+        // One long shape many times costs as much as many short ones.
+        let long = "L1 1L2 3".repeat(5000);
+        let long = format!(
+            "<path id=\"l\" d=\"M0 0{long}\"/>{}",
+            "<use href=\"#l\"/>".repeat(1000)
+        );
+        assert!(refused(&long).is_some());
+        let groups = |deep: usize| {
+            let shape = "<path d=\"M0 0h9v9z\"/>";
+            format!(
+                "<g id=\"p\">{}{shape}{}</g>",
+                "<g>".repeat(deep),
+                "</g>".repeat(deep)
+            )
+        };
+        let (line, why) = refused(&groups(100_000)).unwrap();
+        assert!(
+            line == 2 && why.contains("groups inside one another"),
+            "{why}"
+        );
+        // The same through <use>, where the deep ones were met before.
+        let chain: String = (1..200)
+            .map(|n| format!("<g id=\"c{n}\"><use href=\"#c{}\"/></g>", n - 1))
+            .collect();
+        assert!(refused(&format!("<g id=\"c0\"/>{chain}")).is_some());
+        // As deep as it may be, and still drawn.
+        let most = groups(DEEPEST - 3);
+        assert_eq!(refused(&most), None);
+        let (areas, _, log) = drawn(&most);
+        assert!(areas == [40.5] && log.0.is_empty());
+        assert!(refused(&groups(DEEPEST - 2)).is_some());
     }
 
     /// One drawing saved by different programs, see tests/drawings/README.md. Parts keep their size wherever the program
