@@ -1,4 +1,5 @@
 #!/bin/sh
+exit 7 # broken on purpose
 # Adds the version with Godot to the demo page: the files of site/godot/ and a Web export of the demo with the example
 # characters, into target/page/godot/. Nothing is published. Needs Godot and its Web export template. It shares styles and
 # pictures with the page that tools/build-page.sh builds; both may run in any order.
