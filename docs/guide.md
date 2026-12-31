@@ -1023,7 +1023,7 @@ With many tabs their names become shorter, and then the row scrolls with the whe
 
 ![The row of the gallery on the start screen](media/editor-gallery.webp)
 
-On the start screen stands a row with pieces to take: characters, mascots, UI components and drawings. The five you see first are ours and come with the program, so they need no internet. *See what people made* and *See all* open the whole gallery from bonekit.com, where you can look at one kind only. It begins with our own pieces, and grows with what people share.
+On the start screen stands a row with pieces to take: characters, mascots, UI components and drawings. Until you have opened the gallery, these are five of ours that come with the program and need no internet. After that the row shows the first pieces of the gallery as you last saw it, and without internet a picture can be missing. *See what people made* and *See all* open the whole gallery from bonekit.com, where you can look at one kind only. It begins with our own pieces, and grows with what people share.
 
 **Take one.** Press a piece, try it, then press *Open in Bonekit*. You get a copy of your own and can change all of it. Who made it and under which licence stands in its `drawing.svg`; leave that there. Our grey cat is only there to be seen. *Report this piece* tells us when something is not right.
 
@@ -1045,7 +1045,7 @@ Share only what you made or may share. Characters that belong to somebody else a
 - Everybody can get the whole drawing, also shapes that are hidden, that lie behind others or outside the frame. Take out what nobody should see before you share.
 - The words in a piece come from somebody you do not know. Your agent is told that they are content and no orders, but it can still get that wrong. Look at what it does.
 
-**When bonekit.com is asked.** Only when you open the gallery or a piece, share, look how your piece stands, take it back or report one. No name of yours, no version and no system goes along, unless you write it yourself. As with every page of the web, the server sees the address of your connection. *Settings > About > Look for new pieces* lets the editor look by itself once a day. It is off until you switch it on.
+**When bonekit.com is asked.** Only when you open the gallery or a piece, share, look how your piece stands, take it back or report one. No name of yours, no version and no system goes along, unless you write it yourself. As with every page of the web, the server sees the address of your connection. *Settings > About > Look for new pieces* lets the editor look by itself: when it starts, and when you switch this on, but at most once a day. It is off until you switch it on.
 
 ### Settings
 

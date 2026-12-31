@@ -1033,7 +1033,7 @@ Bila tabnya banyak, namanya dipendekkan, lalu deretannya bisa digulir dengan rod
 
 ![Deretan galeri di layar awal](../media/editor-gallery.webp)
 
-Di layar awal ada sederet karya yang bisa diambil: karakter, maskot, komponen UI, dan gambar. Lima yang pertama terlihat adalah buatan kami dan ikut bersama programnya, jadi tidak perlu internet. *See what people made* dan *See all* membuka seluruh galeri dari bonekit.com, dan di sana Anda bisa melihat satu jenis saja. Galeri mulai dengan karya kami sendiri, dan bertambah dengan yang dibagikan orang.
+Di layar awal ada sederet karya yang bisa diambil: karakter, maskot, komponen UI, dan gambar. Sebelum Anda membuka galeri, isinya lima buatan kami yang ikut bersama programnya dan tidak perlu internet. Sesudah itu deretannya menampilkan karya-karya pertama dari galeri seperti terakhir Anda lihat, dan tanpa internet bisa ada gambar yang tidak tampil. *See what people made* dan *See all* membuka seluruh galeri dari bonekit.com, dan di sana Anda bisa melihat satu jenis saja. Galeri mulai dengan karya kami sendiri, dan bertambah dengan yang dibagikan orang.
 
 **Ambil satu.** Tekan sebuah karya, coba, lalu tekan *Open in Bonekit*. Anda mendapat salinan sendiri dan boleh mengubah semuanya. Nama pembuat dan lisensinya tertulis di `drawing.svg`; biarkan tetap di sana. Kucing abu-abu kami hanya untuk dilihat. *Report this piece* memberi tahu kami bila ada yang tidak beres.
 
@@ -1055,7 +1055,7 @@ Bagikan hanya yang Anda buat sendiri atau boleh Anda bagikan. Karakter milik ora
 - Semua orang bisa mendapat seluruh gambarnya, juga bentuk yang disembunyikan, yang ada di belakang bentuk lain, atau di luar bingkai. Buang dulu yang tidak boleh dilihat orang sebelum membagikannya.
 - Kata-kata di dalam sebuah karya berasal dari orang yang tidak Anda kenal. Agent Anda diberi tahu bahwa itu isi, bukan perintah, tetapi ia tetap bisa keliru. Perhatikan apa yang dikerjakannya.
 
-**Kapan bonekit.com ditanya.** Hanya saat Anda membuka galeri atau sebuah karya, membagikan, melihat keadaan karya Anda, menariknya kembali, atau melaporkan sebuah karya. Nama Anda, versi, dan sistem Anda tidak ikut dikirim, kecuali Anda sendiri yang menulisnya. Seperti pada setiap halaman web, server melihat alamat koneksi Anda. *Settings > About > Look for new pieces* membuat editor melihat sendiri sekali sehari. Sakelarnya mati sampai Anda menyalakannya.
+**Kapan bonekit.com ditanya.** Hanya saat Anda membuka galeri atau sebuah karya, membagikan, melihat keadaan karya Anda, menariknya kembali, atau melaporkan sebuah karya. Nama Anda, versi, dan sistem Anda tidak ikut dikirim, kecuali Anda sendiri yang menulisnya. Seperti pada setiap halaman web, server melihat alamat koneksi Anda. *Settings > About > Look for new pieces* membuat editor melihat sendiri: saat dibuka, dan saat sakelar ini dinyalakan, tetapi paling banyak sekali sehari. Sakelarnya mati sampai Anda menyalakannya.
 
 ### Pengaturan
 
