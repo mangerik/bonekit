@@ -494,6 +494,7 @@ struct Aside {
     inside: usize,
     scene: Option<Arc<Scene>>,
     text: String,
+    ends: Vec<usize>,
 }
 
 pub struct Draw {
@@ -502,9 +503,11 @@ pub struct Draw {
     chosen: Vec<usize>,
     /// The group that was gone into, or 0 for the whole drawing.
     inside: usize,
-    /// The one that `chosen` counts in, its text, and which change of the document it is from.
+    /// The one that `chosen` counts in, its text, where each line of that ends, and which change of the document it
+    /// is from.
     scene: Option<Arc<Scene>>,
     text: String,
+    ends: Vec<usize>,
     /// The same as it stands in the file, and how each element of `scene` was moved from there.
     read: Option<Arc<Scene>>,
     moved_by: Vec<Affine>,
@@ -573,6 +576,7 @@ impl Default for Draw {
             inside: 0,
             scene: None,
             text: String::new(),
+            ends: vec![],
             aside: None,
             lent: vec![],
             ask: ask::Ask::default(),
@@ -672,12 +676,14 @@ impl Draw {
                 inside: std::mem::take(&mut self.inside),
                 scene: self.scene.clone(),
                 text: self.text.clone(),
+                ends: self.ends.clone(),
             });
         } else if !back && let Some(aside) = self.aside.take() {
             self.chosen = aside.chosen;
             self.inside = aside.inside;
             self.scene = aside.scene;
             self.text = aside.text;
+            self.ends = aside.ends;
         }
     }
 
@@ -752,6 +758,7 @@ impl Draw {
     /// What was chosen is found again in the new drawing, or is gone.
     fn follow(&mut self, new: &Scene, text: &str) {
         let before = std::mem::replace(&mut self.text, text.into());
+        self.ends = text.match_indices('\n').map(|(at, _)| at).collect();
         let Some(old) = self.scene.as_ref().filter(|_| before != text) else {
             return;
         };
@@ -812,9 +819,15 @@ impl Draw {
         self.chosen.sort_unstable();
         self.chosen.dedup();
         let Some(scene) = &self.scene else { return };
-        let all = self.chosen.clone();
-        self.chosen
-            .retain(|i| !all.iter().any(|o| o != i && scene.within(*i, *o)));
+        // In the order of the file, what lies in another one comes after it and before the next.
+        let mut outer = None;
+        self.chosen.retain(|i| {
+            let own = outer.is_none_or(|o| !scene.within(*i, o));
+            if own {
+                outer = Some(*i);
+            }
+            own
+        });
     }
 
     pub fn say(&mut self, words: &str, now: f64) {
@@ -843,39 +856,40 @@ impl Draw {
     pub fn asks(&self) -> Asks {
         Asks {
             which: self.chosen.clone(),
-            names: self.chosen_names(),
+            names: self.chosen_names().collect(),
             ..Asks::default()
         }
     }
 
+    /// What is in hand. It may be thousands, so whoever shows a few of them in every picture takes only those.
+    fn in_hand_now(&self) -> impl ExactSizeIterator<Item = (&Scene, usize)> {
+        let scene = self.scene.as_deref();
+        let chosen = scene.map_or(&[][..], |_| &self.chosen[..]);
+        chosen
+            .iter()
+            .map(move |i| (scene.expect("asked above"), *i))
+    }
+
     /// The names of what is in hand, for the chat and for an agent.
-    pub fn chosen_names(&self) -> Vec<String> {
-        let Some(scene) = &self.scene else {
-            return vec![];
-        };
-        self.chosen.iter().map(|i| name_of(scene, *i)).collect()
+    pub fn chosen_names(&self) -> impl ExactSizeIterator<Item = String> {
+        self.in_hand_now().map(|(scene, i)| name_of(scene, i))
     }
 
     /// The sign of each.
-    pub fn chosen_signs(&self) -> Vec<&'static str> {
-        let Some(scene) = &self.scene else {
-            return vec![];
-        };
-        let sign = |i: &usize| match scene.elements[*i].words {
-            Some(_) => "type",
-            None => "pen-tool",
-        };
-        self.chosen.iter().map(sign).collect()
+    pub fn chosen_signs(&self) -> impl ExactSizeIterator<Item = &'static str> {
+        self.in_hand_now()
+            .map(|(scene, i)| match scene.elements[i].words {
+                Some(_) => "type",
+                None => "pen-tool",
+            })
     }
 
     /// The line of each in drawing.svg.
-    pub fn chosen_lines(&self, drawing: &str) -> Vec<usize> {
-        let Some(scene) = &self.scene else {
-            return vec![];
-        };
-        let start = |i: &usize| scene.elements[*i].range.start;
-        let line = |at: usize| drawing.get(..at).unwrap_or("").matches('\n').count() + 1;
-        self.chosen.iter().map(|i| line(start(i))).collect()
+    pub fn chosen_lines(&self) -> impl ExactSizeIterator<Item = usize> {
+        self.in_hand_now().map(|(scene, i)| {
+            let start = scene.elements[i].range.start;
+            self.ends.partition_point(|end| *end < start) + 1
+        })
     }
 
     /// Where a place of the drawing is in the window, for tests.
@@ -956,33 +970,41 @@ impl Draw {
         !scene.is(i, |e| e.hidden) && !self.is_aside(scene, i)
     }
 
-    /// The same for what stands on the canvas, where the elements may have other numbers.
-    fn stands_seen(&self, scene: &Scene, i: usize) -> bool {
-        let there = |i: &usize| self.ahead_of(*i);
-        let chosen: Vec<usize> = self.chosen.iter().filter_map(there).collect();
-        let inside = self.ahead_of(self.inside).unwrap_or(0);
-        !scene.is(i, |e| e.hidden) && !self.is_aside_of(scene, i, &chosen, inside)
+    /// The same for all that stands on the canvas, where the elements may have other numbers: `there` says which.
+    fn stand_seen(&self, scene: &Scene, there: impl Fn(usize) -> Option<usize>) -> Vec<bool> {
+        let chosen: Vec<usize> = self.chosen.iter().filter_map(|i| there(*i)).collect();
+        let inside = match self.inside {
+            0 => 0,
+            one => there(one).unwrap_or(0),
+        };
+        let mut aside: Vec<bool> = vec![];
+        for (i, e) in scene.elements.iter().enumerate() {
+            // What is around something comes before it, and the innermost group says it.
+            aside.push(match i != 0 && self.lies_aside(scene, i) {
+                true => !is_held(scene, i, &chosen, inside),
+                false => i != 0 && aside[e.up],
+            });
+        }
+        let seen = |(i, aside): (usize, &bool)| !aside && !scene.is(i, |e| e.hidden);
+        aside.iter().enumerate().map(seen).collect()
     }
 
     /// Whether it is not seen while the character stands, and nobody has it in hand either.
     fn is_aside(&self, scene: &Scene, i: usize) -> bool {
-        self.is_aside_of(scene, i, &self.chosen, self.inside)
-    }
-
-    fn is_aside_of(&self, scene: &Scene, i: usize, chosen: &[usize], inside: usize) -> bool {
-        if self.stand.is_empty() {
-            return false;
-        }
         let mut at = i;
         while at != 0 {
-            let e = &scene.elements[at];
-            if e.id.as_ref().is_some_and(|id| self.stand.is_aside(id)) {
-                let held = |c: &usize| scene.within(*c, at) || (*c != 0 && scene.within(at, *c));
-                return !chosen.iter().any(held) && !held(&inside);
+            if self.lies_aside(scene, at) {
+                return !is_held(scene, at, &self.chosen, self.inside);
             }
-            at = e.up;
+            at = scene.elements[at].up;
         }
         false
+    }
+
+    /// Whether it is itself a group that is not seen while the character stands.
+    fn lies_aside(&self, scene: &Scene, i: usize) -> bool {
+        let id = scene.elements[i].id.as_ref();
+        !self.stand.is_empty() && id.is_some_and(|id| self.stand.is_aside(id))
     }
 
     /// The shape in front at this place, `near` units around it counted in, and whether that is only a second use of it.
@@ -2070,6 +2092,12 @@ pub fn name_of(scene: &Scene, i: usize) -> String {
     .into()
 }
 
+/// Whether something of a group is in hand, or what is around it.
+fn is_held(scene: &Scene, group: usize, chosen: &[usize], inside: usize) -> bool {
+    let held = |c: &usize| scene.within(*c, group) || (*c != 0 && scene.within(group, *c));
+    chosen.iter().any(held) || held(&inside)
+}
+
 fn hold_of(scene: &Scene, i: usize) -> Option<Hold> {
     let e = &scene.elements[i];
     let to = e.to();
@@ -2303,13 +2331,13 @@ impl Draw {
             self.canvas = Some(painter.canvas(size));
         }
         let way_of_hand = self.by;
-        let chosen = self.chosen.iter().filter_map(|i| self.ahead_of(*i));
-        let chosen: Vec<usize> = chosen.collect();
-        let by = |i: usize| {
-            let held = way_of_hand != Affine::IDENTITY;
-            let held = held && chosen.iter().any(|c| stands.scene.within(i, *c));
-            held.then_some(way_of_hand)
-        };
+        let mut held = vec![false; stands.scene.elements.len()];
+        if way_of_hand != Affine::IDENTITY {
+            for i in self.chosen.iter().filter_map(|i| self.ahead_of(*i)) {
+                held[stands.scene.whole(i)].fill(true);
+            }
+        }
+        let by = |i: usize| held[i].then_some(way_of_hand);
         // Inside of an edge that cuts, only the file itself says what is seen.
         let cut = (self.by != Affine::IDENTITY && self.is_cut(&scene, document)).then(|| {
             let moves = self.in_file_all(self.by);
@@ -2317,9 +2345,7 @@ impl Draw {
         });
         let cut = cut.flatten();
         // A pull changes the numbers of no element.
-        let seen: Vec<bool> = (0..stands.scene.elements.len())
-            .map(|i| self.stands_seen(&stands.scene, i))
-            .collect();
+        let seen = self.stand_seen(&stands.scene, |i| self.ahead_of(i));
         // The pen shows its line itself until that is done.
         let drawn = self.pen_draws(&scene).and_then(|i| self.ahead_of(i));
         let seen = |i: usize| seen.get(i).is_some_and(|s| *s) && Some(i) != drawn;
@@ -2593,8 +2619,9 @@ impl Draw {
         let (marked, chosen) = (there(&marked), there(&self.chosen));
         self.layers.marked = (marked, busy);
         self.layers.light = self.light();
+        let seen = self.stand_seen(&stands.scene, |i| self.ahead_of(i));
         let gone: Vec<bool> = all
-            .map(|i| !self.stands_seen(&stands.scene, i) && !stands.scene.is(i, |e| e.hidden))
+            .map(|i| !seen[i] && !stands.scene.is(i, |e| e.hidden))
             .collect();
         let ahead = self.live.ahead.as_ref();
         let order = ahead.map_or(&self.order, |a| &a.order);

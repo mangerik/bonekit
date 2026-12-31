@@ -353,6 +353,8 @@ impl Wall {
     pub fn opens(&mut self) {
         if !std::mem::replace(&mut self.may, true) {
             self.stills.retain(|_, still| still.is_some());
+            // What was not here before may come now, as soon as the pointer is on it.
+            self.slots.retain(|_, slot| !matches!(slot, Slot::Not(_)));
         }
     }
 

@@ -2622,3 +2622,42 @@ fn dashes_in_a_very_small_scale_are_long_enough() {
     drop(window);
     gone(&folder);
 }
+
+/// Every shape of a large drawing in hand must not make each picture of the window dear.
+#[test]
+fn many_chosen_shapes_do_not_make_the_window_slow() {
+    let top = own_folder("many-chosen");
+    let folder = top.join("many");
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut text =
+        String::from("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 480 480\">\n");
+    for i in 0..3000 {
+        let (x, y) = (40 + i * 7919 % 400, 40 + i * 104729 % 400);
+        text += &format!("  <circle id=\"c{i}\" cx=\"{x}\" cy=\"{y}\" r=\"18\"/>\n");
+    }
+    std::fs::write(folder.join("drawing.svg"), text + "</svg>\n").unwrap();
+    let mut window = Window::open(Some(folder));
+    window.settle();
+    // The quickest of a few says what it costs, whatever else the computer does.
+    let picture = |window: &mut Window| {
+        let one = |_| {
+            let start = Instant::now();
+            window.harness.step();
+            start.elapsed()
+        };
+        (0..8).map(one).min().unwrap()
+    };
+    let none = picture(&mut window);
+    window.command(Modifiers::COMMAND, Key::A);
+    assert_eq!(window.harness.state().chosen_shapes().len(), 3000);
+    let line = window.for_agent();
+    assert!(line.contains("\"c0\" (drawing.svg line 2), \"c1\" (drawing.svg line 3)"));
+    assert!(line.contains("\"c7\" (drawing.svg line 9)") && !line.contains("\"c8\""));
+    let all = picture(&mut window);
+    assert!(
+        all < none * 8,
+        "{all:?} with all chosen, {none:?} with none"
+    );
+    drop(window);
+    own::remove(&top).unwrap();
+}

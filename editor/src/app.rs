@@ -816,7 +816,7 @@ impl App {
 
     /// What is chosen in the drawing, for tests.
     pub fn chosen_shapes(&self) -> Vec<String> {
-        self.tab.draw.chosen_names()
+        self.tab.draw.chosen_names().collect()
     }
 
     /// Where the gradient of what is chosen begins and ends in the drawing, for tests.
@@ -1489,9 +1489,8 @@ impl App {
             if document.is_drawing() {
                 words.push("just a drawing without a character.toml".into());
             }
-            let names = self.tab.draw.chosen_names();
-            let lines = self.tab.draw.chosen_lines(&document.drawing);
-            let chosen = names.iter().zip(lines);
+            let draw = &self.tab.draw;
+            let chosen = draw.chosen_names().zip(draw.chosen_lines());
             let chosen: Vec<String> = chosen
                 .take(8)
                 .map(|(name, line)| format!("\"{name}\" (drawing.svg line {line})"))
@@ -2738,10 +2737,9 @@ impl App {
     fn signs(&self) -> Vec<(&'static str, String)> {
         let mut out = vec![];
         if self.tab.mode == Mode::Draw {
-            let mut names = self.tab.draw.chosen_names();
+            let names = self.tab.draw.chosen_names();
             let more = names.len().saturating_sub(2);
-            names.truncate(2);
-            out.extend(self.tab.draw.chosen_signs().into_iter().zip(names));
+            out.extend(self.tab.draw.chosen_signs().zip(names).take(2));
             if more > 0 {
                 out.push(("pen-tool", format!("{more} more")));
             }

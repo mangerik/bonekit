@@ -727,7 +727,8 @@ fn about(c: &mut Column, now: &Now) -> Option<Wish> {
     if now.gallery {
         c.group("Gallery");
         let on = settings::gallery();
-        let about = "Once a day. Without this it asks only when you open the gallery";
+        let about =
+            "Once a day. Without this it asks only when you open the gallery or share a piece";
         if c.switch("Look for new pieces", about, on) {
             wish = Some(Wish::Gallery(!on));
         }
