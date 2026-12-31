@@ -32,6 +32,7 @@ version = "0.1.0-alpha.21"
 dependencies = [
  "bonekit-core",
  "bonekit-hints",
+ "bonekit-moves",
  "bonekit-play",
  "bonekit-words",
  "kurbo",
@@ -74,6 +75,19 @@ dependencies = [
  "bonekit-core",
  "bonekit-play",
  "kurbo",
+]
+
+[[package]]
+name = "bonekit-moves"
+version = "0.1.0-alpha.21"
+dependencies = [
+ "bonekit-core",
+ "bonekit-hints",
+ "bonekit-play",
+ "kurbo",
+ "libm",
+ "serde",
+ "toml",
 ]
 
 [[package]]

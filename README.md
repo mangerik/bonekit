@@ -167,6 +167,7 @@ An agent can draw a character and give it its movements. Everything it has to kn
 |---|---|
 | `bonekit guide` | How a good character is made, step by step. `bonekit guide drawing` and six more topics have the details |
 | `bonekit check hero` | Every mistake with its file, its line and what would be right, and hints about oversights. With `--json` as one object |
+| `bonekit move hero wave` | A ready-made movement, fitted to the character |
 | `bonekit look hero -o hero.png` | Every movement as a picture, and the same in words |
 | `bonekit look hero --clip walk,run -o moves.png` | Up to four movements moment by moment on one sheet, and what `check` still hints at |
 | `bonekit look jump.mp4 -o film.png` | Moments of your film with their seconds, to imitate a movement |
@@ -178,7 +179,7 @@ Agents that speak the Model Context Protocol (MCP) can also be connected, so tha
 | Claude Code | `claude mcp add bonekit -- bonekit mcp` |
 | opencode | `opencode mcp add bonekit -- bonekit mcp` |
 
-Then say what you want: *Make a new character, a fox with a scarf.* The agent gets six tools, `guide`, `new`, `check`, `look`, `text` and `build`. They work in this folder only, use no network and start no other program. `bonekit mcp --help` has the form that many other programs use.
+Then say what you want: *Make a new character, a fox with a scarf.* The agent gets seven tools, `guide`, `new`, `check`, `look`, `move`, `text` and `build`. They work in this folder only, use no network and start no other program. `bonekit mcp --help` has the form that many other programs use.
 
 [The editor](docs/guide.md#talking-with-your-agent) has a chat that does all of this by itself with the agent on your computer.
 
@@ -250,6 +251,7 @@ Two more stand on skeletons of their own:
 | `crates/` | The program in Rust: `core` (library, and the built-in movements of each body type), `cli`, and `play`, the runtime without an engine: it does in a game what the addon does in Godot. `web` is the player for web pages; `tools/build-player.sh` builds it, and `tools/pack-player.sh` packs it as the releases have it |
 | `crates/godot/` | `play` as a library for Godot, for games that want to save time. `tools/build-core.sh` builds it, [the guide](docs/guide.md#the-rust-core-for-many-characters-or-slow-devices) says when it is worth it. A Cargo workspace of its own |
 | `crates/hints/` | What `bonekit check` points at beside mistakes. The editor says the same |
+| `crates/moves/` | The ready-made movements, and how they are fitted to a body |
 | `crates/words/` | The fonts for words in a drawing, and which form their letters have. The editor uses the same |
 | `crates/ai/` | `bonekit-ai`, which signs in to Bonekit AI and starts its agent. The editor starts it, and only for people who choose Bonekit AI. A Cargo workspace of its own |
 | `editor/` | The editor, also in Rust. A Cargo workspace of its own |

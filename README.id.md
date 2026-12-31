@@ -186,6 +186,7 @@ Agent bisa menggambar karakter dan membuat gerakannya. Semua yang perlu ia ketah
 |---|---|
 | `bonekit guide` | Cara membuat karakter yang bagus, langkah demi langkah. Rinciannya ada di `bonekit guide drawing` dan enam topik lain. Isinya berbahasa Inggris |
 | `bonekit check hero` | Setiap kesalahan dengan file, baris, dan apa yang benar, serta petunjuk tentang kelalaian. Dengan `--json` sebagai satu objek |
+| `bonekit move hero wave` | Gerakan siap pakai, dipaskan ke karakternya |
 | `bonekit look hero -o hero.png` | Setiap gerakan sebagai gambar, dan isinya dengan kata-kata |
 | `bonekit look hero --clip walk,run -o moves.png` | Sampai empat gerakan saat demi saat di satu lembar, dan petunjuk `check` yang masih tersisa |
 | `bonekit look jump.mp4 -o film.png` | Beberapa saat dari film Anda beserta detiknya, untuk meniru gerakan |
@@ -197,7 +198,7 @@ Agent yang mengenal Model Context Protocol (MCP) juga bisa disambungkan, sehingg
 | Claude Code | `claude mcp add bonekit -- bonekit mcp` |
 | opencode | `opencode mcp add bonekit -- bonekit mcp` |
 
-Lalu katakan apa yang Anda mau: *Buat karakter baru, seekor rubah bersyal.* Agent mendapat enam alat, `guide`, `new`, `check`, `look`, `text`, dan `build`. Alat itu hanya bekerja di folder ini, tidak memakai jaringan, dan tidak menjalankan program lain. `bonekit mcp --help` memuat bentuk yang dipakai banyak program lain.
+Lalu katakan apa yang Anda mau: *Buat karakter baru, seekor rubah bersyal.* Agent mendapat tujuh alat, `guide`, `new`, `check`, `look`, `move`, `text`, dan `build`. Alat itu hanya bekerja di folder ini, tidak memakai jaringan, dan tidak menjalankan program lain. `bonekit mcp --help` memuat bentuk yang dipakai banyak program lain.
 
 [Editor](docs/id/guide.md#berbicara-dengan-agent-anda) punya obrolan yang mengurus semua ini sendiri dengan agent di komputer Anda.
 
@@ -255,6 +256,7 @@ Daftar lengkap fungsi dan sinyal, serta contoh pemain melawan musuh, ada di [pan
 | `crates/` | Programnya dalam Rust: `core` (pustaka, dan gerak bawaan tiap jenis tubuh), `cli`, dan `play`, runtime tanpa engine: di dalam game ia melakukan apa yang dilakukan addon di Godot. `web` adalah pemutar untuk halaman web, dibangun oleh `tools/build-player.sh` dan dikemas seperti di rilis oleh `tools/pack-player.sh` |
 | `crates/godot/` | `play` sebagai pustaka untuk Godot, bagi game yang ingin menghemat waktu. `tools/build-core.sh` membangunnya, dan [panduan](docs/id/guide.md#inti-rust-untuk-banyak-karakter-atau-perangkat-yang-lambat) menjelaskan kapan itu berguna. Workspace Cargo tersendiri |
 | `crates/hints/` | Yang ditunjuk `bonekit check` di samping kesalahan. Editor mengatakan hal yang sama |
+| `crates/moves/` | Gerakan siap pakai, dan cara memaskannya ke sebuah badan |
 | `crates/words/` | Font untuk tulisan di dalam gambar, dan bentuk hurufnya. Editor memakai yang sama |
 | `crates/ai/` | `bonekit-ai`, yang masuk ke Bonekit AI dan menjalankan agentnya. Editor menjalankannya, dan hanya untuk orang yang memilih Bonekit AI. Workspace Cargo tersendiri |
 | `editor/` | Editor, juga dalam Rust. Punya workspace Cargo sendiri |

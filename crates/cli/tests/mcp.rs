@@ -158,9 +158,13 @@ fn a_client_of_today_is_answered_without_a_handshake() {
     let tools = talk.ask("tools/list", json!({}))["result"]["tools"].clone();
     let tools = tools.as_array().unwrap();
     let names: Vec<_> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["guide", "new", "check", "look", "text", "build"]);
+    assert_eq!(
+        names,
+        ["guide", "new", "check", "look", "move", "text", "build"]
+    );
     for tool in tools {
-        let only_reads = !["new", "text", "build"].contains(&tool["name"].as_str().unwrap());
+        let only_reads =
+            !["new", "move", "text", "build"].contains(&tool["name"].as_str().unwrap());
         assert_eq!(tool["annotations"]["readOnlyHint"], only_reads);
         assert_eq!(tool["inputSchema"]["additionalProperties"], false);
     }
@@ -187,7 +191,7 @@ fn an_older_client_is_answered_after_its_handshake() {
     assert_eq!(result["protocolVersion"], "2025-11-25");
     assert_eq!(talk.ask("ping", json!({}))["result"], json!({}));
     let result = talk.ask("tools/list", json!({}))["result"].clone();
-    assert_eq!(result["tools"].as_array().unwrap().len(), 6);
+    assert_eq!(result["tools"].as_array().unwrap().len(), 7);
     assert!(result.get("resultType").is_none() && result.get("ttlMs").is_none());
     // 2025-03-26 may send several at once.
     talk.write(r#"[{"jsonrpc":"2.0","id":"a","method":"ping"},{"jsonrpc":"2.0","method":"x"},{"jsonrpc":"2.0","id":"b","method":"ping"}]"#);
@@ -467,6 +471,13 @@ fn a_character_is_made_with_the_tools_alone() {
             json!({ "folder": "../..", "words": "Hi", "id": "label" }),
         );
         assert!(!ok && text.contains("outside the project"), "{text}");
+        let (ok, text, _) = talk.call("move", json!({ "folder": folder }));
+        assert!(ok && text.contains("  nod "), "{text}");
+        let nod = json!({ "folder": folder, "movement": "nod", "size": "big" });
+        let (ok, text, _) = talk.call("move", nod);
+        assert!(ok && text.contains("wrote [clip.nod]"), "{text}");
+        let (ok, text, _) = talk.call("move", json!({ "folder": "../..", "movement": "nod" }));
+        assert!(!ok && text.contains("outside the project"), "{text}");
         let (ok, _, result) = talk.call(
             "build",
             json!({ "folder": folder, "into": "game/characters" }),
@@ -554,7 +565,7 @@ fn where_the_project_is_a_character_there_is_no_second_one() {
         }
     }
     assert_eq!(fs::read_dir(&project).unwrap().count(), 3);
-    for tool in ["check", "look", "text", "build"] {
+    for tool in ["check", "look", "move", "text", "build"] {
         let given = |folder: &str| match tool {
             "text" => {
                 json!({ "folder": folder, "id": "label", "words": "Hi", "at": [0, 0], "size": 9 })

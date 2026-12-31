@@ -554,7 +554,7 @@ Lalu lihat wajahnya besar di samping gambarnya, dengan `--size 1000`. Bila terli
 
 ### Gerakan yang cocok
 
-Tidak ada daftar klip yang dimiliki semua maskot. Pilih tiga sampai lima menurut apa yang dimiliki karakter ini dan siapa dia, dan beri nama sehingga pembuat halamannya tahu kapan memainkannya:
+Tidak ada daftar klip yang dimiliki semua maskot. [`bonekit move pip`](#gerakan-siap-pakai) menyebut gerakan siap pakai mana yang bisa dilakukan badan ini, sebagai awal. Pilih tiga sampai lima menurut apa yang dimiliki karakter ini dan siapa dia, dan beri nama sehingga pembuat halamannya tahu kapan memainkannya:
 
 | Yang dimilikinya | Yang cocok |
 |---|---|
@@ -638,6 +638,7 @@ bonekit build hero villain -o mygame/characters             # beberapa sekaligus
 bonekit watch hero -o mygame/characters                     # membangun ulang setiap kali gambar atau data disimpan
 bonekit look hero -o hero.png                               # semua gerakan dalam satu gambar, tanpa Godot
 bonekit text hero "Beli" --id label --at 120,56 --size 24   # tulisan di dalam gambar, lihat Tulisan di dalam gambar
+bonekit move hero wave                            # gerakan siap pakai, lihat Gerakan siap pakai
 bonekit guide                                               # cara membuat karakter yang bagus, untuk agent dan orang
 bonekit mcp                                                 # menyambungkan agent, lihat Dengan agent AI
 ```
@@ -801,7 +802,7 @@ Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat
 
 `bonekit new` menaruh `AGENTS.md` di folder baru. Kebanyakan agent membaca file bernama itu dengan sendirinya, dan beberapa barisnya mengarahkan mereka ke panduan. Di folder maskot tertulis juga bahwa ia maskot. Build tidak membacanya; hapus saja bila tidak perlu.
 
-**Menyambungkannya.** Agent yang mengenal Model Context Protocol bisa diberi enam alat sebagai gantinya: `guide`, `new`, `check`, `look`, `text`, dan `build`. Isinya sama dengan perintah bernama itu, dan `look` langsung menyerahkan gambarnya. [README](../../README.id.md#dengan-agent-ai) memuat apa yang ditulis untuk Claude Code dan opencode, dan `bonekit mcp --help` memuat bentuk yang dipakai banyak program lain.
+**Menyambungkannya.** Agent yang mengenal Model Context Protocol bisa diberi tujuh alat sebagai gantinya: `guide`, `new`, `check`, `look`, `move`, `text`, dan `build`. Isinya sama dengan perintah bernama itu, dan `look` langsung menyerahkan gambarnya. [README](../../README.id.md#dengan-agent-ai) memuat apa yang ditulis untuk Claude Code dan opencode, dan `bonekit mcp --help` memuat bentuk yang dipakai banyak program lain.
 
 - Alat itu bekerja di satu folder saja: folder tempat server dijalankan, atau yang Anda sebut, `bonekit mcp /lokasi/proyek`. Path dan tautan yang mengarah ke luar ditolak. Seluruh folder home juga ditolak.
 - Bila folder itu sendiri adalah folder sebuah karakter, seperti di obrolan editor, hanya ada karakter itu: `new` ditolak, begitu juga `check`, `look`, `text`, dan `build` untuk karakter lain.
@@ -1633,6 +1634,29 @@ head = [[0.0, 0.0], [0.2, 14.0, 0.5], [0.4, -4.0, -1.8], [0.6, 10.0, -1.8], [0.8
 Dipanggil dengan `hero.play(&"nod")`. Contoh lengkap: `[clip.wave]` milik Kirana. Nama hanya huruf, angka, dan garis bawah.
 
 Klip buatan sendiri tidak pernah mengenai sasaran, apa pun namanya: `active`, `hit`, dan `combo` tidak berpengaruh di dalamnya, dan `bonekit check` serta `bonekit build` mengatakannya. Yang harus mengenai ditulis sebagai `[attack]`, `[attack2]` dan seterusnya, `[attack_run]`, atau `[attack_air]`, dan dimainkan dengan `attack()`.
+
+### Gerakan siap pakai
+
+`bonekit move` menulis klip yang sudah jadi ke dalam `character.toml`, jadi lambaian atau anggukan tidak dimulai dari baris kosong:
+
+```sh
+bonekit move pip                                              # yang bisa dilakukan karakter ini, dan alasan untuk sisanya
+bonekit move pip wave                                         # menulis [clip.wave]
+bonekit move pip wave --arm left --size small --speed calm
+```
+
+| | |
+|---|---|
+| Berkata | `wave` melambai, `nod` mengangguk, `shake_head` menggeleng, `point` menunjuk |
+| Merasa | `cheer` bersorak, `think` berpikir, `sad` sedih, `sleep` tidur, `surprised` kaget |
+| Bergerak | `pop_in` muncul, `wobble` bergoyang, `wrong` bergetar karena salah |
+
+Setiap gerakan ditulis satu kali untuk semua, lalu dipaskan ke karakter Anda: ke sendinya, panjang lengannya, pose berdirinya, dan ukuran kepalanya, sehingga tidak ada tangan yang menutupi wajah. Yang tidak punya lengan melambai dengan sayap, kaki depan, kepala, atau seluruh badannya. Gerakan yang tidak bisa dilakukan badannya tidak ditawarkan: *think* butuh tangan kosong yang sampai ke dagu, dan *sleep* butuh mata yang bisa menutup. Untuk komponen ada `wave`, `pop_in`, `wobble`, dan `wrong`.
+
+- **Lengan dikenali dari nama tulangnya**: `lengan`, `tangan`, `sayap`, `arm`, `hand`, `wing`, `paw`, atau `flipper`, seperti `arm_l` atau `tangan_kiri`. Nama lain tidak ditebak. Kalau begitu hanya gerakan seluruh badan yang ditawarkan.
+- **Tidak ada yang ditimpa.** Kalau `[clip.wave]` sudah ada, yang baru menjadi `[clip.wave_2]`.
+- **Ini baru awalnya.** Yang ditulis adalah klip biasa. Lihat hasilnya, `bonekit look pip --clip wave --moments 12`, lalu ubah kuncinya sampai cocok dengan karakter ini: yang pemalu melambai kecil dan terlambat, yang berat melambai pelan.
+- **Wajah yang hanya digambar tetap seperti itu.** *Sad* menurunkan kepala dan kelopak mata serta menghilangkan senyum, kalau `[face]` memilikinya. Kalau mata dan mulut menyatu dengan badan, hanya posenya yang bisa bercerita.
 
 ### Gerakan dari film
 

@@ -32,8 +32,8 @@ Bonekit makes vector characters that move, for games and as mascots, from two te
 character.toml. You write both with your own file tools; these check them and show the result.
 
 Call `guide` first, without a topic, and follow it. It says how a good character is made, step by step. \
-Then `new` to begin, with `mascot` for one that only plays clips, `from` for a finished web component, or `ui` to draw one yourself, `check` after each change until it finds \
-no mistakes and no hints, and `look` after each change that can be seen. Write and change words with `text`, never draw letters. Look at every movement before you are done. `build` writes the file for the game or the web page.
+Then `new`, with `mascot` for one that plays clips, `from` for a finished web component, or `ui` to draw one yourself, `check` after each change until it finds \
+no mistakes or hints, and `look` after each change that can be seen. `move` writes a ready wave or nod. Write and change words with `text`, never draw letters. Look at every movement at the end. `build` writes the file for the game or the web page.
 A page plays it with `bonekit.js` and `bonekit.wasm`: `guide` with the topic button says where they are.
 
 If drawing.svg and character.toml lie in the project folder itself, that is the one to work on: do not call `new`, name \
@@ -49,8 +49,8 @@ there is no -o.";
 pub const HELP: &str = "\
 bonekit mcp [<project folder> [--films <folder>]]
 
-Connects an agent by the Model Context Protocol (MCP) over stdin and stdout. The agent gets six tools: guide, new,
-check, look, text and build. They work in one folder, the one named here or else the one it is started in, and in nothing
+Connects an agent by the Model Context Protocol (MCP) over stdin and stdout. The agent gets seven tools: guide, new,
+check, look, move, text and build. They work in one folder, the one named here or else the one it is started in, and in nothing
 else. You do not start it yourself; the program in which the agent runs does. With --films, look also takes the films of
 that other folder by their whole path. The editor uses it for the films that are dropped on its chat.
 
@@ -330,6 +330,7 @@ impl Server {
             "new" => Server::begin,
             "check" => Server::check,
             "look" => Server::look,
+            "move" => Server::ready,
             "text" => Server::text,
             "build" => Server::build,
             _ => return Err(fault(INVALID, format!("Unknown tool: {name}"))),
@@ -416,6 +417,15 @@ impl Server {
     fn check(&self, given: Value) -> Result<Value, String> {
         let ask: Folder = read(given)?;
         Ok(self.reported(&self.character(&ask.folder)?, None))
+    }
+
+    fn ready(&self, given: Value) -> Result<Value, String> {
+        let ask: crate::ready::Ask = read(given)?;
+        let folder = self.character(&ask.folder)?;
+        // It is written beside its place first.
+        let data = self.inside(&folder.join("character.toml").to_string_lossy())?;
+        self.inside(&format!("{}.draft", data.display()))?;
+        Ok(said(&crate::ready::write(&folder, &ask)?, false))
     }
 
     fn text(&self, given: Value) -> Result<Value, String> {
@@ -666,6 +676,9 @@ fn tools() -> Value {
     let looks = bonekit_words::FACES.iter();
     let looks = looks.map(|f| format!("{}: {}", f.name, f.about));
     let looks = format!("Inter without it. {}", looks.collect::<Vec<_>>().join("; "));
+    let moves: Vec<_> = bonekit_moves::all().iter().map(|m| &m.id).collect();
+    let sizes = bonekit_moves::Size::ALL.map(|s| s.name());
+    let speeds = bonekit_moves::Speed::ALL.map(|s| s.name());
     let reads = json!({ "readOnlyHint": true, "openWorldHint": false });
     json!([
         tool(
@@ -712,6 +725,19 @@ fn tools() -> Value {
             }),
             &["folder"],
             reads,
+        ),
+        tool(
+            "move",
+            "Ready-made movements, such as a wave, a nod, a cheer, sad or a wobble. Without movement: which ones this character can make, and why it cannot make the others. With movement: writes it into character.toml as a clip, fitted to the joints and the pose of the character, and says its name. Begin with one of these where it comes near to what is wanted, look at it, and then change its keys until it belongs to this character. Never overwrites a clip.",
+            json!({
+                "folder": folder,
+                "movement": { "type": "string", "enum": moves, "description": "Which one is written. Without it nothing is written" },
+                "arm": { "type": "string", "enum": ["left", "right"], "description": "Which arm does it, as seen in the picture. Without it the one that is seen best" },
+                "size": { "type": "string", "enum": sizes, "description": "How far it swings" },
+                "speed": { "type": "string", "enum": speeds },
+            }),
+            &["folder"],
+            json!({ "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false }),
         ),
         tool(
             "text",

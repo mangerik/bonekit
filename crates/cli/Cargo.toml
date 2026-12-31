@@ -13,6 +13,7 @@ path = "src/main.rs"
 [dependencies]
 bonekit-core = { version = "0.1.0-alpha.21", path = "../core" }
 bonekit-hints = { version = "0.1.0-alpha.21", path = "../hints" }
+bonekit-moves = { version = "0.1.0-alpha.21", path = "../moves" }
 bonekit-play = { version = "0.1.0-alpha.21", path = "../play" }
 bonekit-words = { version = "0.1.0-alpha.21", path = "../words" }
 kurbo = { version = "0.13.2", default-features = false, features = ["libm"] }

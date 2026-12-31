@@ -554,7 +554,7 @@ Then look at the face large beside the picture, with `--size 1000`. If it looks 
 
 ### Moves that fit it
 
-There is no list of clips that every mascot has. Choose three to five by what this character has and by who it is, and name them so that whoever builds the page knows when to play them:
+There is no list of clips that every mascot has. [`bonekit move pip`](#ready-made-movements) says which ready-made ones this body can make, to begin from. Choose three to five by what this character has and by who it is, and name them so that whoever builds the page knows when to play them:
 
 | It has | What suits it |
 |---|---|
@@ -624,6 +624,7 @@ bonekit build hero villain -o mygame/characters   # several at once
 bonekit watch hero -o mygame/characters           # builds again whenever the drawing or the data is saved
 bonekit look hero -o hero.png                     # every movement as one picture, without Godot
 bonekit text hero "Buy now" --id label --at 120,56 --size 24   # words in the drawing, see Words in a drawing
+bonekit move hero wave                            # a ready-made movement, see Ready-made movements
 bonekit guide                                     # how to make a good character, for agents and for people
 bonekit mcp                                       # connects an agent, see With an AI agent
 ```
@@ -791,7 +792,7 @@ Tell the agent to run `bonekit guide` first and to follow it. It gets the way of
 
 `bonekit new` puts an `AGENTS.md` into the new folder. Most agents read a file of that name by themselves, and its few lines send them to the guide. In the folder of a mascot they also say that it is one. The build does not look at it; delete it if you like.
 
-**Connecting it.** An agent that speaks the Model Context Protocol can be given six tools instead: `guide`, `new`, `check`, `look`, `text` and `build`. They do what the commands of these names do, and `look` hands over the picture itself. The [README](../README.md#with-an-ai-agent) says what to enter for Claude Code and opencode, and `bonekit mcp --help` has the form that many other programs use.
+**Connecting it.** An agent that speaks the Model Context Protocol can be given seven tools instead: `guide`, `new`, `check`, `look`, `move`, `text` and `build`. They do what the commands of these names do, and `look` hands over the picture itself. The [README](../README.md#with-an-ai-agent) says what to enter for Claude Code and opencode, and `bonekit mcp --help` has the form that many other programs use.
 
 - The tools work in one folder and nowhere else: the one in which the server starts, or the one you name, `bonekit mcp /path/to/project`. Paths and links that lead out are refused. A whole home folder is refused too.
 - Where that folder is itself the folder of a character, as in the chat of the editor, there is only this one: `new` is refused, and so are `check`, `look`, `text` and `build` for another one.
@@ -1629,6 +1630,29 @@ head = [[0.0, 0.0], [0.2, 14.0, 0.5], [0.4, -4.0, -1.8], [0.6, 10.0, -1.8], [0.8
 Play it with `hero.play(&"nod")`. A full example is `[clip.wave]` of Kirana. Names may hold letters, digits and underscores.
 
 A clip of your own never hits, whatever its name: `active`, `hit` and `combo` do nothing in it, and `bonekit check` and `bonekit build` say so. What should hit is written as `[attack]`, `[attack2]` and so on, `[attack_run]` or `[attack_air]`, and played with `attack()`.
+
+### Ready-made movements
+
+`bonekit move` writes a finished clip into `character.toml`, so a wave or a nod does not begin with an empty line:
+
+```sh
+bonekit move pip                                              # what this character can make, and why not the rest
+bonekit move pip wave                                         # writes [clip.wave]
+bonekit move pip wave --arm left --size small --speed calm
+```
+
+| | |
+|---|---|
+| Say | `wave`, `nod`, `shake_head`, `point` |
+| Feel | `cheer`, `think`, `sad`, `sleep`, `surprised` |
+| Move | `pop_in`, `wobble`, `wrong` |
+
+Each is written once for everybody and fitted to yours: to the joints, the length of the arms, the pose in which it stands and the size of the head, so that no hand lies on the face. One without arms waves with a wing, a front paw, its head or all of itself. A movement that the body cannot make is not offered: *think* needs an empty hand that comes to the chin, and *sleep* eyes that can shut. For a component there are `wave`, `pop_in`, `wobble` and `wrong`.
+
+- **Arms are found by the names of their bones**: `arm`, `hand`, `wing`, `paw` or `flipper`, as in `arm_l` or `left_wing`. Other names are not guessed. Then only movements of the whole body are offered.
+- **Nothing is overwritten.** If there is a `[clip.wave]`, the new one is `[clip.wave_2]`.
+- **It is a beginning.** What is written is a clip like any other. Look at it, `bonekit look pip --clip wave --moments 12`, and change its keys until it belongs to this character: somebody shy waves small and late, somebody heavy slowly.
+- **A face that is only drawn stays as it is.** *Sad* lowers the head and the lids and takes the smile away where `[face]` has them. Where eyes and mouth are part of the body, only the pose can say it.
 
 ### A movement from a film
 
