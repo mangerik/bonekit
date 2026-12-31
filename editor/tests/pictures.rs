@@ -245,6 +245,7 @@ fn colours_read_by_hand_are_the_same() {
 #[ignore = "needs the pictures that tests/pictures.sh lets Godot paint"]
 fn paints_every_character_as_godot_does() {
     let folder = PathBuf::from(std::env::var("BONEKIT_PAINTED").expect("see tests/pictures.sh"));
+    assert!(folder.as_os_str().is_empty(), "broken on purpose");
     let painter = painter();
     let mut failed = vec![];
     let mut seen = 0;

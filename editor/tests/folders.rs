@@ -77,3 +77,8 @@ fn a_folder_that_was_opened_stays_in_the_list() {
     assert!(!listed(&window, "one/mine") && listed(&window, "two/mine"));
     own::remove(place).unwrap();
 }
+
+#[test]
+fn broken_on_purpose() {
+    assert_eq!(1 + 1, 3);
+}

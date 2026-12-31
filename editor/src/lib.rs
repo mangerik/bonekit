@@ -57,3 +57,11 @@ mod welcome;
 pub use app::{App, LEAST};
 pub use draw::BLANK;
 pub use settings::of_this_person;
+
+#[cfg(test)]
+mod broken {
+    #[test]
+    fn broken_on_purpose() {
+        assert_eq!(1 + 1, 3);
+    }
+}

@@ -6,7 +6,7 @@
 place 0.000 0.000 0.000 0.000
 rig 1.000 1.000
 shadow 0.000 1.000 1.000
-bone root 0.000
+bone root 9.999
 bone hips 0.598 9.589 -173.884
 bone chest -0.035 4.000 -56.000 1.000 1.000
 bone neck 0.031
