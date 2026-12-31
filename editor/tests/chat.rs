@@ -2446,3 +2446,92 @@ fn a_mistake_leaves_the_keyboard_in_the_field() {
     assert_eq!(draft(&window), "Wave more");
     gone(&folder);
 }
+
+/// Whether something in the window has this in it.
+fn told(window: &Window, part: &str) -> bool {
+    let mut all = window.harness.query_all_by(|n| {
+        let text = n.label().or(n.value());
+        text.is_some_and(|l| l.contains(part))
+    });
+    all.next().is_some()
+}
+
+#[track_caller]
+fn wait_told(window: &mut Window, part: &str) {
+    let start = Instant::now();
+    while !told(window, part) {
+        assert!(
+            start.elapsed() < Duration::from_secs(30),
+            "nobody said: {part}"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+        window.run(1);
+    }
+}
+
+/// Only an agent that does not have it any more ends an earlier conversation. Everything else may be over in a moment.
+#[test]
+fn an_earlier_conversation_outlives_what_is_in_the_way() {
+    let folder = copy_of("_template", "chat-kept");
+    let cannot = folder.parent().unwrap().join("cannot.json");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    let go_on = "Go on with the earlier conversation";
+    tell(&mut window, "hello");
+    wait_for(&mut window, "Yes.");
+    wait_until(&mut window, |app| !app.agent_works());
+    let again = |window: &mut Window| {
+        window.press("Close _template");
+        window.settle();
+        window.press("Open _template");
+        window.settle();
+        window.press(go_on);
+    };
+    let ways = [
+        (
+            r#"{"code":-32000,"message":"Authentication required"}"#,
+            "is not signed in",
+        ),
+        (
+            r#"{"code":-32603,"message":"fetch failed"}"#,
+            "fetch failed. The earlier conversation is kept.",
+        ),
+        (
+            r#"{"code":-32603,"message":"API key not found"}"#,
+            "The earlier conversation is kept.",
+        ),
+    ];
+    for (error, says) in ways {
+        for writes in [false, true] {
+            std::fs::write(&cannot, error).unwrap();
+            again(&mut window);
+            wait_told(&mut window, says);
+            assert!(!told(&window, "does not have this conversation any more"));
+            std::fs::remove_file(&cannot).unwrap();
+            if writes {
+                // Whoever writes at once goes on with the same one.
+                tell(&mut window, "hello again");
+                wait_for(&mut window, "Yes.");
+            } else {
+                window.press("Try again");
+                wait_for(&mut window, "I said this then.");
+            }
+            wait_until(&mut window, |app| !app.agent_works());
+        }
+    }
+    let begun = |folder: &Path| {
+        let all = heard(folder).into_iter();
+        all.filter(|m| m["method"] == "session/new").count()
+    };
+    assert_eq!(begun(&folder), 1);
+    // Some say that it is gone in words only.
+    let gone_ =
+        r#"{"code":-32603,"message":"Internal error","data":{"details":"Session not found: s1"}}"#;
+    std::fs::write(&cannot, gone_).unwrap();
+    again(&mut window);
+    wait_told(&mut window, "does not have this conversation any more");
+    std::fs::remove_file(&cannot).unwrap();
+    tell(&mut window, "hello once more");
+    wait_for(&mut window, "Yes.");
+    assert_eq!(begun(&folder), 2);
+    gone(&folder);
+}

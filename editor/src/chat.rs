@@ -1443,8 +1443,8 @@ impl Chat {
             self.note(format!("{name} keeps its settings: {text}"));
             return self.talk.iter_mut().for_each(Talk::ready);
         }
-        // One that was never asked for the conversation may still have it.
-        if matches!(asked, Asked::Again) && error["code"] != acp::NOT_BEGUN {
+        let again = matches!(asked, Asked::Again);
+        if again && acp::no_such_talk(error) {
             return self.lost(&name);
         }
         self.keep_unsent();
@@ -1466,6 +1466,14 @@ impl Chat {
             self.fault(format!("{name} could not be set to ask before it does something, so it was not started: {text}"), None);
         } else if error["code"] == acp::NOT_BEGUN {
             self.fault(text, None);
+        } else if again {
+            let text = text.trim_end_matches('.');
+            self.fault(
+                format!(
+                    "{name}: {text}. The earlier conversation is kept. New chat goes on without it."
+                ),
+                None,
+            );
         } else {
             self.fault(format!("{name}: {text}"), None);
         }

@@ -494,6 +494,18 @@ fn closed_so(at: usize, how: &str) {
     let [again, keep] = buttons.map(|b| window.harness.get_by_label(b).rect());
     let least = Rect::from_min_size(pos2(0.0, 0.0), bonekit_editor::LEAST);
     assert!(least.contains_rect(again) && least.contains_rect(keep) && !again.intersects(keep));
+    // Neither touches what is drawn.
+    let picture = window.harness.render().unwrap();
+    let across = again.left() as u32..keep.right() as u32;
+    let first = (again.top() as u32 - 60..picture.height()).find(|y| {
+        let mut row = across.clone().map(|x| picture.get_pixel(x, *y).0);
+        row.any(|c| green([0, 1, 2].map(|i| i32::from(c[i]))))
+    });
+    // A control shows nothing yet.
+    assert!(
+        kind == "ui" || first.is_some_and(|y| again.bottom() + 3.0 < y as f32),
+        "{kind}: {again} {first:?}"
+    );
     window.harness.set_size(usual);
     window.run(10);
     window.press("Keep it as it is");
@@ -735,14 +747,14 @@ fn tries_again_with_the_same_pictures() {
     let home = home("made-pictures");
     let folder = home.join("ball");
     let mut window = open(&home, &folder);
-    let files = ["one.png", "two.png"].map(|n| home.parent().unwrap().join(n));
+    let files = ["first.png", "second.png"].map(|n| home.parent().unwrap().join(n));
     for (file, shade) in files.iter().zip([90, 200]) {
         let all = image::RgbImage::from_pixel(60, 60, image::Rgb([shade, 40, 40]));
         all.save(file).unwrap();
         drop_files(&mut window, &[file]);
     }
     wait(&mut window, |w| {
-        there_with(w, "one.png, Picture") && there_with(w, "two.png, Picture")
+        there_with(w, "first.png, Picture") && there_with(w, "second.png, Picture")
     });
     make(&mut window, "Game character", "hello", "ball");
     wait(&mut window, |w| there(w, "Try again"));
@@ -761,6 +773,46 @@ fn tries_again_with_the_same_pictures() {
     }
     wait(&mut window, |_| sent().len() == 2);
     assert_eq!(sent(), [2, 2]);
+    // The same ones in the same order.
+    let heard = std::fs::read_to_string(home.join("heard.jsonl")).unwrap();
+    let prompts = heard.lines().filter(|l| l.contains("session/prompt"));
+    let pictures = |line: &str| -> Vec<serde_json::Value> {
+        let all: serde_json::Value = serde_json::from_str(line).unwrap();
+        let blocks = all["params"]["prompt"].as_array().unwrap().clone();
+        blocks
+            .into_iter()
+            .filter(|b| b["type"] == "image")
+            .collect()
+    };
+    let [first, second] = &prompts.map(pictures).collect::<Vec<_>>()[..] else {
+        panic!("two messages")
+    };
+    assert!(first == second && first[0] != first[1]);
+    // One that cannot be read any more is missing, and that is said.
+    wait(&mut window, |w| there(w, "Try again"));
+    drop(window);
+    // No other test has a picture with this name.
+    let ours = |f: &PathBuf| {
+        let text = std::fs::read_to_string(f).unwrap_or_default();
+        f.extension().is_some_and(|e| e == "pictures") && text.contains("first.png")
+    };
+    let notes = std::fs::read_dir(kit::settings().join("made")).unwrap();
+    // One that failed before may have left its own.
+    for file in notes.map(|f| f.unwrap().path()).filter(ours) {
+        let text = std::fs::read_to_string(&file).unwrap();
+        let mut all: serde_json::Value = serde_json::from_str(&text).unwrap();
+        all["pictures"][0]["data"] = "AAAA".into();
+        std::fs::write(&file, all.to_string()).unwrap();
+    }
+    let mut window = open(&folder, &folder);
+    window.press("Try again");
+    if there(&window, "Go on") {
+        window.press("Go on");
+    }
+    wait(&mut window, |_| sent().len() == 3);
+    assert_eq!(sent(), [2, 2, 1]);
+    let says = "Some of the pictures that went along the first time";
+    wait(&mut window, |w| written(w, says));
     drop(window);
     gone(&home);
 }

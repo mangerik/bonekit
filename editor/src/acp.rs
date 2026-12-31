@@ -120,6 +120,20 @@ pub enum Unknown {
 /// The code of an error that says all of why a chat has not begun.
 pub const NOT_BEGUN: i64 = -32055;
 
+/// Whether an error says that the agent has no such conversation. Agents have a code for it, but not all of them use it.
+/// Everything else may be over in a moment: signed out, no network, a server that is busy.
+pub fn no_such_talk(error: &Value) -> bool {
+    let says = format!("{} {}", error["message"], error["data"]).to_lowercase();
+    let known = [
+        "no conversation found",
+        "no rollout found",
+        "conversation not found",
+        "session not found",
+        "thread not found",
+    ];
+    error["code"] == -32002 || known.iter().any(|k| says.contains(k))
+}
+
 /// What the person reads when it is not known which of their servers to keep out.
 pub fn unknown_servers(name: &str, why: Unknown) -> String {
     match why {

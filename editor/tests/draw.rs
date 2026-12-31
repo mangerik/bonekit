@@ -11,7 +11,7 @@ use eframe::egui::{
     Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton, Pos2, Rect, TouchPhase,
     Vec2, pos2, vec2,
 };
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT as _, Queryable};
 use kit::own;
 use kit::{Window, copy_of, own_folder, root};
 
@@ -2497,4 +2497,128 @@ fn a_character_looks_the_same_in_draw_and_in_watch() {
         window.picture(&format!("beside-{id}-draw"));
         own::remove(folder.parent().unwrap()).unwrap();
     }
+}
+
+/// One of every kind that the column at the right knows, and what of it is chosen.
+const KINDS: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <defs><linearGradient id="sky"><stop stop-color="#5B5BFF"/><stop offset="0.5" stop-color="#FF0000"/><stop offset="1" stop-color="#A86BFF"/></linearGradient></defs>
+  <style>.skin-of-the-very-large-animal { fill: #635BFF }</style>
+  <rect id="plate" x="10" y="10" width="90" height="60" rx="8" fill="url(#sky)" stroke="#000000" stroke-width="3" stroke-dasharray="4 2 1 2"/>
+  <path id="corners" d="M120 10H200V60H128A8 8 0 0 1 120 52Z" fill="#00FF00"/>
+  <circle id="round" cx="50" cy="120" r="30" class="skin-of-the-very-large-animal"/>
+  <ellipse id="egg" cx="150" cy="120" rx="40" ry="20" stroke="url(#sky)" stroke-width="12345.678"/>
+  <line id="line" x1="220" y1="20" x2="300" y2="60" stroke="#000000" stroke-width="4"/>
+  <polyline id="bent" points="220,90 260,120 300,90" fill="none" stroke="#000000"/>
+  <polygon id="three" points="220,150 260,190 300,150"/>
+  <path id="wave" d="M20 200C40 160 60 240 90 200S140 180 160 200" fill="none" stroke="#FF0000" stroke-width="5"/>
+  <g id="both" opacity="0.5"><rect id="in-1" x="20" y="240" width="40" height="40"/><rect id="in-2" x="70" y="240" width="40" height="40" fill="#FFFFFF"/></g>
+  <use id="copy" href="#round" x="200" y="120"/>
+</svg>
+"##;
+
+/// Everything in the column at the right that can be pressed or typed in has its own place, however wide the window is.
+fn apart(window: &Window, what: &str) {
+    let edge = window.harness.get_by_label("Delete").rect().left() - 180.0;
+    // The chat stands below, and covers what does not fit.
+    let chat = window
+        .harness
+        .get_by_label("Say what should change")
+        .rect()
+        .top()
+        - 40.0;
+    let root = window.harness.root();
+    let all: Vec<(String, Rect)> = root
+        .children_recursive()
+        .filter(|n| {
+            use eframe::egui::accesskit::Role::{Button, SpinButton, TextInput};
+            let node = n.accesskit_node();
+            let kind = [Button, SpinButton, TextInput].contains(&node.role());
+            let in_view = |r: Rect| r.left() >= edge && r.top() > 80.0 && r.bottom() < chat;
+            kind && in_view(n.rect())
+        })
+        .map(|n| {
+            let name = n.accesskit_node().label().unwrap_or_default();
+            (name, n.rect().shrink(1.0))
+        })
+        .collect();
+    assert!(all.len() > 8, "{what}: {all:?}");
+    for (i, (name, r)) in all.iter().enumerate() {
+        assert!(
+            r.right() <= window.harness.ctx.content_rect().right(),
+            "{what}: {name} is cut"
+        );
+        for (other, s) in &all[i + 1..] {
+            // The colours of a gradient stand on the bar that takes another one.
+            if name.starts_with("Add a colour") && other.starts_with("Colour ") {
+                continue;
+            }
+            let both = r.intersect(*s);
+            assert!(
+                !both.is_positive(),
+                "{what}: {name} {r} lies on {other} {s}"
+            );
+        }
+    }
+}
+
+#[test]
+fn nothing_in_the_design_column_lies_on_something_else() {
+    let folder = drawing("kinds", KINDS);
+    let mut window = Window::open(Some(folder.clone()));
+    window.key(Key::T);
+    let whole = Rect::from_min_size(pos2(0.0, 0.0), SIZE);
+    let place = window
+        .harness
+        .state()
+        .place_of_drawing([200.0, 340.0], whole);
+    click(&mut window, place);
+    window.harness.event(Event::Text("Words".into()));
+    window.run(3);
+    window.key(Key::Escape);
+    window.settle();
+    let names = [
+        "plate", "corners", "round", "egg", "line", "bent", "three", "wave", "both", "copy",
+        "Words",
+    ];
+    for wide in [1100.0, 1120.0, 1280.0, 1440.0] {
+        // So high that all rows are in view.
+        let size = vec2(wide, 1300.0);
+        window.harness.set_size(size);
+        window.run(3);
+        for name in names {
+            window.press(name);
+            window.run(2);
+            apart(&window, &format!("{name}, {wide} wide"));
+            if wide == 1120.0 {
+                window.picture(&format!("draw-kinds-{name}"));
+            }
+        }
+        window.command(Modifiers::COMMAND, Key::A);
+        window.run(2);
+        apart(&window, &format!("all, {wide} wide"));
+        window.picture(&format!("draw-kinds-all-{wide}"));
+    }
+    drop(window);
+    gone(&folder);
+}
+
+/// In a part that is made very much smaller, a dash that is far too short was set, and no build takes that.
+#[test]
+fn dashes_in_a_very_small_scale_are_long_enough() {
+    let small = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><g id="part" transform="scale(0.0000005)"><line id="line" x1="1e8" y1="1e8" x2="6e8" y2="1e8" stroke="#000000" stroke-width="8000000"/></g></svg>"##;
+    let folder = drawing("small-dashes", small);
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Open part");
+    window.press("line");
+    type_in(&mut window, "Length of the dashes", "3");
+    let new = text(&window);
+    let scene = bonekit_core::Scene::read(&new, None).unwrap();
+    let line = scene.elements.iter().find(|e| e.kind == "line").unwrap();
+    assert!(
+        !line.dashes.is_empty() && line.why.is_none(),
+        "{new} {:?}",
+        line.why
+    );
+    drop(window);
+    gone(&folder);
 }

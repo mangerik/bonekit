@@ -2442,7 +2442,11 @@ impl App {
         let (chat, calm) = (&self.tab.chat, self.tab.show.calm);
         match first.ui(ui, sheets, chat, &document.name, calm) {
             Some(first::Pressed::Again) => {
-                let message = first.message(ui.ctx());
+                let (message, lost) = first.message(ui.ctx());
+                if lost {
+                    let says = "Some of the pictures that went along the first time cannot be read any more, so they are not sent again. Add them in the next message.";
+                    self.tab.chat.note(says);
+                }
                 self.tab.chat.send(message, document, ui.ctx());
             }
             Some(first::Pressed::Keep) => {

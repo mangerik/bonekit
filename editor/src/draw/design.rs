@@ -785,7 +785,7 @@ impl Draw {
                 // So short that the line would have thousands of them, nobody sees them, and no build takes them.
                 // The dashes count in its own units, which may be stretched one way and not the other.
                 let place = e.to();
-                let long = match place.determinant().abs() > 1e-12 {
+                let long = match place.determinant() != 0.0 {
                     true => (place.inverse() * &e.path).perimeter(1e-3),
                     false => 0.0,
                 };
@@ -1146,7 +1146,9 @@ impl Draw {
         if self.has_words() {
             let name = "Make plain shapes";
             let wide = look::button_width(&p, name, false);
-            let at = pos2(r.right() - look::RIM + 8.0 - wide, *y);
+            // Below the others, which leave no room for it in this column.
+            *y += 32.0;
+            let at = pos2(r.left() + look::RIM - 14.0, *y);
             let place = Rect::from_min_size(at, vec2(wide, 28.0));
             let says = "They look the same, but nobody can type them any more. For changing single letters";
             let button = look::button(ui, place, None, name, look::Weight::Quiet);

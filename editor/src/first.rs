@@ -447,26 +447,28 @@ impl First {
         self.seen.as_ref().is_some_and(|s| !s.clips.contains(name))
     }
 
-    /// What was asked for, with everything that went along.
-    pub fn message(&self, ctx: &Context) -> Message {
+    /// What was asked for, with everything that went along, and whether some of that cannot be read any more.
+    pub fn message(&self, ctx: &Context) -> (Message, bool) {
         let mut message = self.message.clone();
-        if message.pictures.is_empty()
-            && let Some((film, pictures)) = self.pictures(ctx)
-        {
-            (message.film, message.pictures) = (film, pictures);
-        }
-        message
-    }
-
-    fn pictures(&self, ctx: &Context) -> Option<(Option<String>, Vec<Arc<Picture>>)> {
-        let text = std::fs::read_to_string(pictures_of(&self.folder)?).ok()?;
-        let all: Value = serde_json::from_str(&text).ok()?;
-        let pictures = all["pictures"].as_array()?.iter().map(|p| {
+        let file = pictures_of(&self.folder).filter(|f| message.pictures.is_empty() && f.exists());
+        let Some(file) = file else {
+            return (message, false);
+        };
+        let text = std::fs::read_to_string(file).unwrap_or_default();
+        let all: Value = serde_json::from_str(&text).unwrap_or_default();
+        let one = |p: &Value| {
             let bytes = chat::decode(p["data"].as_str()?)?;
             Picture::sent(p["name"].as_str()?, bytes, ctx).map(Arc::new)
-        });
-        let film = all["film"].as_str().map(String::from);
-        Some((film, pictures.collect::<Option<_>>()?))
+        };
+        let pictures = all["pictures"].as_array().into_iter().flatten().map(one);
+        let pictures: Vec<_> = pictures.collect();
+        // The last one is the sheet of the film.
+        let sheet = pictures.last().is_some_and(Option::is_some);
+        let film = all["film"].as_str().filter(|_| sheet);
+        message.film = film.map(String::from);
+        let lost = pictures.is_empty() || pictures.iter().any(Option::is_none);
+        message.pictures = pictures.into_iter().flatten().collect();
+        (message, lost)
     }
 
     /// In the middle of the empty stage: that it is being made, or why it is not. Above what is there already only the
@@ -484,13 +486,17 @@ impl First {
         let center = Align2::CENTER_CENTER;
         let bare = !self.has_parts();
         let x = sheet.center().x;
+        // In the smallest window a figure begins right below the words and the buttons.
+        let tight = !bare && sheet.height() < 320.0;
         // Above the ground, with room for the buttons if it needs them.
         let low = sheet.top() + sheet.height() * 0.785;
         let y = match (bare, self.ended.is_some()) {
             (true, false) => low,
             (true, true) => low.min(sheet.top() + sheet.height() * 0.91 - 76.0),
+            _ if tight => sheet.top() + 13.0,
             _ => sheet.top() + 30.0,
         };
+        let (below, gap) = if tight { (17.0, 4.0) } else { (21.0, 10.0) };
         let (title, says) = match &self.ended {
             Some(why) if bare && !self.written => ("Nothing is drawn yet".to_string(), why.clone()),
             Some(why) => ("It is not finished".to_string(), why.clone()),
@@ -517,7 +523,15 @@ impl First {
         }
         let ground = p.add(Shape::Noop);
         let large = look::text(p, pos2(x, y), center, &title, BOLD, 14.5, look::INK);
-        let small = look::text(p, pos2(x, y + 21.0), center, &says, TEXT, look::SIZE, QUIET);
+        let small = look::text(
+            p,
+            pos2(x, y + below),
+            center,
+            &says,
+            TEXT,
+            look::SIZE,
+            QUIET,
+        );
         // The sheet may have been pulled away from under the words, which are dark.
         let under = |r: Rect| {
             if !now.contains_rect(r) {
@@ -540,7 +554,7 @@ impl First {
         }];
         let wide = |n: &str| look::button_width(p, n, false);
         let all: f32 = names.iter().map(|n| wide(n.0) + 8.0).sum::<f32>() - 8.0;
-        let mut at = pos2(x - all / 2.0, small.bottom() + 10.0);
+        let mut at = pos2(x - all / 2.0, small.bottom() + gap);
         let buttons = Rect::from_min_size(at, vec2(all, look::BUTTON));
         under(words.union(buttons.expand2(vec2(18.0, 12.0))));
         let mut pressed = None;

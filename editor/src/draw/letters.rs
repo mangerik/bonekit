@@ -214,6 +214,28 @@ fn galley(ui: &Ui, words: &Words, text: &str) -> Arc<Galley> {
     Arc::new(galley)
 }
 
+const CUT: &str = "Words can have 2000 letters. What came after those is left out";
+
+/// Whether more comes into this field in this picture than fits. The field takes what fits and says nothing.
+fn is_cut(ctx: &egui::Context, field: egui::Id, text: &str) -> bool {
+    if !ctx.memory(|m| m.has_focus(field)) {
+        return false;
+    }
+    let state = TextEdit::load_state(ctx, field);
+    let range = state.and_then(|s| s.cursor.char_range());
+    let chosen = range.map_or(0, |r| r.primary.index.0.abs_diff(r.secondary.index.0));
+    let come = |e: &egui::Event| match e {
+        egui::Event::Text(text)
+        | egui::Event::Paste(text)
+        | egui::Event::Ime(egui::ImeEvent::Commit(text)) => {
+            text.replace("\r\n", "\n").chars().count()
+        }
+        _ => 0,
+    };
+    let more: usize = ctx.input(|i| i.events.iter().map(come).sum());
+    more > 0 && text.chars().count() - chosen + more > MOST
+}
+
 fn weight_name(weight: f64) -> String {
     let near = WEIGHTS.iter().find(|w| w.1 == weight);
     near.map_or_else(|| look::figure(weight, 0), |w| w.0.into())
@@ -558,6 +580,7 @@ impl Draw {
         inside.set_opacity(0.0);
         let mut layouter =
             |ui: &Ui, text: &dyn egui::TextBuffer, _: f32| galley(ui, &words, text.as_str());
+        let cut = is_cut(ui.ctx(), id, &text);
         let out = TextEdit::multiline(&mut text)
             .id(id)
             .frame(egui::Frame::NONE)
@@ -583,6 +606,9 @@ impl Draw {
         if changed {
             t.words.text = clean(&text);
             self.write_words(document, painter, now);
+        }
+        if cut {
+            self.say(CUT, now);
         }
         // Where a system shows what it offers for the signs that are typed.
         if let Some(t) = &self.letters.typing
@@ -874,6 +900,7 @@ impl Draw {
         let mut inside = ui.new_child(UiBuilder::new().max_rect(inner).id_salt("words"));
         inside.shrink_clip_rect(place);
         let area = ScrollArea::vertical().auto_shrink(false);
+        let cut = is_cut(ui.ctx(), in_panel(), &text);
         let edit = area.show(&mut inside, |ui| {
             let edit = TextEdit::multiline(&mut text)
                 .id(in_panel())
@@ -911,6 +938,9 @@ impl Draw {
         {
             t.words.text = clean(&text);
             self.write_words(document, painter, now);
+        }
+        if cut {
+            self.say(CUT, now);
         }
     }
 

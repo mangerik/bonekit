@@ -933,6 +933,13 @@ fn main() {
                 session["sessionId"] = "s1".into();
                 answer(session);
             }
+            // Something is in the way for a while, and a file beside it says what.
+            Some("session/load" | "session/resume") if beside().join("cannot.json").is_file() => {
+                let error =
+                    std::fs::read_to_string(beside().join("cannot.json")).expect("it is there");
+                let error: Value = serde_json::from_str(&error).expect("an error");
+                say(json!({ "id": id, "error": error }));
+            }
             Some("session/load" | "session/resume")
                 if way == "forgetful" || service.is_some() && !kept.exists() =>
             {

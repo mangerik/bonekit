@@ -762,3 +762,44 @@ fn words_in_a_very_large_drawing_can_be_written_again() {
     drop(window);
     gone(&folder);
 }
+
+#[test]
+fn what_does_not_fit_into_words_is_said() {
+    let folder = drawing("cut", BUTTON);
+    let mut window = Window::open(Some(folder.clone()));
+    let says = |window: &Window| {
+        let mut all = window
+            .harness
+            .query_all_by_label_contains("Words can have 2000 letters");
+        all.next().is_some()
+    };
+    window.key(Key::T);
+    let at = there(&window, 80.0, 76.0);
+    click(&mut window, at);
+    let paste = |window: &mut Window, text: String| {
+        window.harness.event(Event::Paste(text));
+        window.run(3);
+    };
+    let long = |window: &Window| said(&text(window))[0].0.chars().count();
+    paste(&mut window, "word ".repeat(400));
+    assert_eq!(long(&window), 2000);
+    assert!(!says(&window), "all of it is there");
+    // What is chosen makes room for as much.
+    window.command(Modifiers::COMMAND, Key::A);
+    paste(&mut window, "ward ".repeat(400));
+    assert!(!says(&window) && long(&window) == 2000);
+    window.command(Modifiers::COMMAND, Key::A);
+    paste(&mut window, "word ".repeat(401));
+    assert!(says(&window) && long(&window) == 2000);
+    window.picture("words-cut");
+    // The same in the panel, once the first has gone.
+    window.key(Key::Escape);
+    window.run(700);
+    assert!(!says(&window));
+    window.press("What the words say");
+    window.command(Modifiers::COMMAND, Key::A);
+    paste(&mut window, "more ".repeat(500));
+    assert!(says(&window) && long(&window) == 2000);
+    drop(window);
+    gone(&folder);
+}
