@@ -8,6 +8,7 @@ mod kit;
 mod server;
 
 use std::path::{Path, PathBuf};
+use std::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::time::{Duration, Instant};
 
 use bonekit_core::gate;
@@ -21,13 +22,32 @@ use serde_json::{Value, json};
 const SIZE: Vec2 = vec2(1440.0, 900.0);
 const LEAST: Vec2 = vec2(960.0, 635.0);
 
+/// All tests here share the settings. While one turns the daily look on, no other may begin a window.
+static SWITCH: RwLock<()> = RwLock::new(());
+
+enum Turn {
+    With(#[allow(dead_code)] RwLockReadGuard<'static, ()>),
+    Alone(#[allow(dead_code)] RwLockWriteGuard<'static, ()>),
+}
+
 /// The stand-in answers with the file of the name of its order, once there is no file `hold`.
 struct Place {
     top: PathBuf,
+    _turn: Turn,
 }
 
 impl Place {
     fn new(test: &str) -> Place {
+        let turn = SWITCH.read().unwrap_or_else(|e| e.into_inner());
+        Place::on(test, Turn::With(turn))
+    }
+
+    fn alone(test: &str) -> Place {
+        let turn = SWITCH.write().unwrap_or_else(|e| e.into_inner());
+        Place::on(test, Turn::Alone(turn))
+    }
+
+    fn on(test: &str, turn: Turn) -> Place {
         let top = kit::own_folder(&format!("gallery-{test}"));
         let _ = own::remove(&top);
         std::fs::create_dir_all(top.join("programs")).unwrap();
@@ -60,7 +80,7 @@ if [ -f "$2" ]; then cat "$2"; fi
         );
         let program = top.join("programs/bonekit-ai");
         script(&program, &text);
-        let place = Place { top };
+        let place = Place { top, _turn: turn };
         place.says(
             "mine",
             json!({ "event": "mine", "asked": false, "pieces": [] }),
@@ -958,7 +978,7 @@ fn of_many_pieces_only_those_on_the_screen_are_drawn() {
 
 #[test]
 fn the_switch_in_the_settings_is_off_at_first() {
-    let place = Place::new("switch");
+    let place = Place::alone("switch");
     let files = ["gallery.txt", "looked-for-gallery.txt"].map(|f| settings().join(f));
     files.iter().for_each(|f| _ = std::fs::remove_file(f));
     place.says("list", list(&some(&place)));
