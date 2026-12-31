@@ -10,6 +10,7 @@ about = "Share what you made, and take what others made for your own."
 [[version]]
 name = "0.1.0-alpha.21"
 mended = [
+  ["The editor no longer closes when an agent has changed a part.", "It could, with another part of the character chosen."],
   ["The window no longer stands still when you save a film.", "On some computers with Windows and no graphics card."],
   ["Many chosen shapes no longer make the window slow.", "In Draw, when you choose thousands at once."],
   ["A piece in the gallery moves as soon as you point at it.", "Also one that was not on your computer before."],
