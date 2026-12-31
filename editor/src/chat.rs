@@ -1022,10 +1022,9 @@ impl Chat {
             document.save();
         }
         if document.unsaved() {
-            return self.fault(
-                "It could not be saved, and the agent would read the old file.",
-                None,
-            );
+            let why = document.failed.as_deref().unwrap_or("It is not saved");
+            let text = format!("{why}. The agent would read the old file, so nothing was sent.");
+            return self.fault(text, None);
         }
         document.look_back(None);
         if self

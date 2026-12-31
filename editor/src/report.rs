@@ -7,7 +7,8 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use eframe::egui::{
-    self, Align2, Key, Modifiers, Rect, Role, ScrollArea, Ui, UiBuilder, WidgetInfo, pos2, vec2,
+    self, Align2, Key, Modifiers, Rect, Role, ScrollArea, Ui, UiBuilder, WidgetInfo, pos2,
+    text::LayoutJob, vec2,
 };
 use eframe::wgpu::AdapterInfo;
 
@@ -301,6 +302,12 @@ pub fn painted_slowly(ui: &mut Ui, r: Rect) -> bool {
     line(ui, r, says, &["Dismiss"]).is_some()
 }
 
+/// Why something is not saved, in up to two rows. True to try it again, false when it was only dismissed.
+pub fn not_saved(ui: &mut Ui, r: Rect, why: &str) -> Option<bool> {
+    let says = format!("{why}. Your changes are still in this window");
+    line(ui, r, &says, &["Try again", "Dismiss"]).map(|answer| answer == "Try again")
+}
+
 /// A quiet line below the tabs, and the answer to it. The last one is the quiet one.
 fn line(ui: &mut Ui, r: Rect, says: &str, answers: &[&'static str]) -> Option<&'static str> {
     let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt(says));
@@ -309,9 +316,21 @@ fn line(ui: &mut Ui, r: Rect, says: &str, answers: &[&'static str]) -> Option<&'
     look::hair_across(ui.painter(), r.x_range(), r.bottom() - 0.5, look::LINE);
     let at = r.left_center() + vec2(18.0, 0.0);
     let p = ui.painter();
-    let words = look::text(p, at, Align2::LEFT_CENTER, says, TEXT, SIZE, SOFT);
+    let buttons = answers
+        .iter()
+        .map(|a| look::button_width(p, a, false) + 6.0);
+    let room = r.right() - 12.0 - buttons.sum::<f32>() - 14.0 - at.x;
+    let mut job = LayoutJob::simple(says.into(), look::font(TEXT, SIZE), SOFT, room);
+    job.wrap.max_rows = 2;
+    let galley = p.layout_job(job);
+    let cut = galley.elided;
+    let words = Align2::LEFT_CENTER.anchor_size(at, galley.size());
+    p.galley(words.min, galley, SOFT);
     let heard = ui.interact(words, ui.scope_id().with("words"), egui::Sense::hover());
     heard.widget_info(|| WidgetInfo::labeled(Role::Label, true, says));
+    if cut {
+        heard.on_hover_text(says);
+    }
     let mut x = words.right() + 14.0;
     let mut answer = None;
     for (i, name) in answers.iter().enumerate() {

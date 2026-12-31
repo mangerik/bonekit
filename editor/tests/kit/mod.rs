@@ -320,3 +320,36 @@ pub fn drop_files(window: &mut Window, files: &[&Path]) {
     }
     window.run(2);
 }
+
+/// As long as this lives, the file cannot be saved. On Windows somebody else reads it and lets nobody replace it.
+/// Elsewhere a folder lies where a save writes first.
+pub struct Held {
+    #[cfg(windows)]
+    _reader: std::fs::File,
+    #[cfg(not(windows))]
+    folder: PathBuf,
+}
+
+pub fn hold(file: &Path) -> Held {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let mut open = std::fs::OpenOptions::new();
+        let _reader = open.read(true).share_mode(1 | 2).open(file).unwrap();
+        Held { _reader }
+    }
+    #[cfg(not(windows))]
+    {
+        let name = file.file_name().unwrap().to_str().unwrap();
+        let folder = file.with_file_name(format!("{name}.draft"));
+        std::fs::create_dir(&folder).unwrap();
+        Held { folder }
+    }
+}
+
+#[cfg(not(windows))]
+impl Drop for Held {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir(&self.folder);
+    }
+}

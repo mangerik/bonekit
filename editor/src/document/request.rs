@@ -260,6 +260,7 @@ impl Document {
                 && let Err(e) = self.write(i, &disk[i])
             {
                 // The next save says it again, and the window has everything.
+                self.failed = Some(e.clone());
                 self.notice = Some(e);
                 disk[i].clone_from(&theirs[i]);
             }

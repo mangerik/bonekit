@@ -8,6 +8,14 @@ title = "The gallery is open"
 about = "Share what you made, and take what others made for your own."
 
 [[version]]
+name = "0.1.0-alpha.22"
+mended = [
+  ["What you asked for at a part stays when a save fails.", "The words were gone, and had to be written again."],
+  ["You see why something could not be saved.", "In a small window too, with a button to try it again."],
+  ["A save works while another program reads the file.", "On Windows, such as a virus scanner or a backup."],
+]
+
+[[version]]
 name = "0.1.0-alpha.21"
 mended = [
   ["The editor no longer closes when an agent has changed a part.", "It could, with another part of the character chosen."],

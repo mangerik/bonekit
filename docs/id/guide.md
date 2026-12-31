@@ -1019,6 +1019,8 @@ Setiap tab menyimpan miliknya sendiri: apa yang sedang Anda pegang, detiknya, ri
 
 Menutup tab yang belum disimpan, yang agentnya sedang bekerja, atau yang pesannya sudah ditulis tetapi belum dikirim bertanya dulu, dan menutup jendela bertanya satu kali untuk semuanya. Selama pertanyaan itu tampil, yang ada di belakangnya tidak menerima tombol atau file yang dijatuhkan, dan Escape membatalkannya. Saat editor dibuka lagi, karakter yang sama terbuka kembali, tanpa riwayat untuk membatalkan; percakapan sebelumnya ada [di daftar obrolan](#berbicara-dengan-agent-anda).
 
+Jika sesuatu tidak bisa disimpan, sebuah baris di bawah deretan tab menyebutkan alasannya, dengan tombol untuk mencoba lagi. Sebelum itu berhasil, semua yang menunggu penyimpanan tidak dilanjutkan: tab dan jendela tetap terbuka, agent tidak mulai bekerja, dan pesan yang sudah Anda tulis tetap di tempatnya. Perubahan Anda tetap ada di jendela. Di Windows, editor lebih dulu mencoba selama setengah detik, karena program lain, misalnya pemindai virus, bisa jadi sedang membaca file itu.
+
 Bila editor dijalankan sekali lagi saat masih terbuka, jendela kedua dimulai dari layar awal. Karakter yang terbuka hanya diingat untuk jendela pertama: yang Anda buka di jendela kedua tidak dibuka lagi saat editor dijalankan berikutnya, juga bila jendela kedua ditutup paling akhir.
 
 | Tombol | Di Mac | Di tempat lain |

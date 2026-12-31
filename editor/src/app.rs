@@ -63,6 +63,8 @@ pub const LEAST: Vec2 = vec2(960.0, 600.0 + tabs::HIGH);
 const TOP: f32 = 44.0;
 /// The line below the tabs, after a crash or where the window is slow.
 const NOTICE: f32 = 36.0;
+/// The same with why something is not saved, which may need two rows.
+const FAILED: f32 = 52.0;
 /// So many pictures one after the other that take longer than this are no hiccup.
 const SLOW: (u32, Duration) = (8, Duration::from_millis(250));
 /// The title of a panel, and the two pages of the right column.
@@ -975,9 +977,19 @@ impl App {
 
     /// The window without the row of tabs, and without a line below it.
     fn below_strip(&self, window: Rect) -> Rect {
-        let line = self.crash.is_some() || self.says_slow == Some(true);
-        let line = if line { NOTICE } else { 0.0 };
+        let line = match self.crash.is_some() || self.says_slow == Some(true) {
+            _ if self.not_saved().is_some() => FAILED,
+            true => NOTICE,
+            false => 0.0,
+        };
         window.with_min_y(window.top() + tabs::high(self.size) + line)
+    }
+
+    /// Why the character in view is not saved. The line below its name has no room for it in a small window.
+    fn not_saved(&self) -> Option<&str> {
+        let document = self.tab.document.as_ref()?;
+        let waits = document.unsaved() || document.is_draft();
+        document.failed.as_deref().filter(|_| waits)
     }
 
     /// Where everything stands. The line between two regions belongs to one of them.
@@ -2988,6 +3000,7 @@ impl App {
             return;
         };
         if let Err(trouble) = document.settle(folder) {
+            document.failed = Some(trouble.clone());
             document.notice = Some(trouble);
             // They are still where they were written, if that was at the canvas.
             if let Some(Then::Send(words)) = then.filter(|_| !self.tab.draw.prompts()) {
@@ -3975,7 +3988,16 @@ impl eframe::App for App {
         if let Some(movie::Asked::Browse(path)) = self.films.note(ui, window) {
             (self.browse)(&path);
         }
-        if self.crash.is_some() {
+        if let Some(why) = self.not_saved().map(str::to_string) {
+            let line = Rect::from_min_max(strip.left_bottom(), whole.right_top());
+            let answer = report::not_saved(ui, line, &why);
+            if let Some(document) = self.tab.document.as_mut().filter(|_| answer.is_some()) {
+                document.failed = None;
+            }
+            if answer == Some(true) {
+                self.save();
+            }
+        } else if self.crash.is_some() {
             let line = Rect::from_min_max(strip.left_bottom(), whole.right_top());
             match report::after_a_crash(ui, line) {
                 Some(true) => self.report_problem(),

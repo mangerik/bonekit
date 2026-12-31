@@ -6,7 +6,7 @@
 # On Windows most tests that open the window are left out, by name: those of alive, ask, chat, components, controls, draw,
 # joints, report, start, tabs, welcome and window, and one of film. GitHub's Windows has no graphics card, so they do not
 # end within an hour there. The few that are quick run: all of folders and of pictures, one of controls, two of report and the
-# other ones of film.
+# other ones of film. All of not_saved run as well, because a file that somebody else reads is in the way only there.
 # This ends when somebody has run them all on a real Windows computer: then both workflows run every test there again.
 cd "$(dirname "$0")/../editor" || exit 1
 half=
@@ -22,5 +22,6 @@ cargo test --locked --no-fail-fast "$@" --bins --test same_bytes --test folders 
 	--skip a_part_from_close_is_that_of_the_window || exit 1
 cargo test --locked "$@" --test controls -- --exact a_folder_that_was_opened_stays_in_the_list || exit 1
 cargo test --locked "$@" --test report -- a_crash_is_written_down a_box_says || exit 1
+cargo test --locked "$@" --test not_saved || exit 1
 [ -z "$GITHUB_ACTIONS" ] || echo "::warning title=The window of the editor is hardly tested on Windows::Only the tests that do not paint and a few quick ones have run. See tests/editor-on-windows.sh."
 echo "EDITOR WITHOUT MOST OF ITS WINDOW OK"

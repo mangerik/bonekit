@@ -666,11 +666,15 @@ impl Draw {
     ) -> bool {
         let mut asks = self.asks();
         if let Some(item) = again {
-            chat.take_back(item, document, false);
-            let back = chat
-                .answered_last()
-                .is_some_and(|(_, c, _)| c.state == State::Back);
-            if !back {
+            let back = |chat: &Chat| {
+                let last = chat.answered_last();
+                last.is_some_and(|(_, c, _)| c.state == State::Back)
+            };
+            // It is back already when the save after it has failed.
+            if !back(chat) {
+                chat.take_back(item, document, false);
+            }
+            if !back(chat) {
                 return false;
             }
             self.refresh(document, painter);
@@ -700,7 +704,9 @@ impl Draw {
         self.ask.here = true;
         // Bonekit AI says in the column at the right why it does not begin.
         let held = !document.is_lent() && chat.unread.is_none() && chat.unnamed.is_none();
-        if document.is_lent() || held {
+        // What could not be saved was not sent, and the words stay for the next time.
+        let failed = held && document.unsaved();
+        if document.is_lent() || held && !failed {
             self.ask.prompt = None;
         }
         self.refresh(document, painter);

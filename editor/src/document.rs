@@ -228,6 +228,8 @@ pub struct Document {
     pub game: Option<PathBuf>,
     /// What the last save says.
     pub notice: Option<String>,
+    /// Why the last save did not come to the disk, until it does or the person has read it.
+    pub failed: Option<String>,
     /// Both files as they were before somebody else changed them.
     before_news: Option<[String; 2]>,
     /// What somebody else changed since the person here last took something in hand.
@@ -412,6 +414,7 @@ impl Document {
             clash: None,
             game: None,
             notice: None,
+            failed: None,
             before_news: None,
             news: Changes::default(),
             before: None,
@@ -1071,11 +1074,13 @@ impl Document {
         // Another editor or program may have saved since the last look, and a window in the background looks seldom.
         self.end_gesture();
         self.notice = None;
+        self.failed = None;
         let old = self.saved_drawing.clone();
         self.look_now();
         let cannot = self.saved_drawing != old && Scene::read(&self.saved_drawing, None).is_err();
         if self.clash.is_some() || cannot {
             // The person decides first.
+            self.failed = self.notice.clone().filter(|_| cannot);
             return;
         }
         let told = self.notice.take();
@@ -1092,6 +1097,7 @@ impl Document {
                 continue;
             }
             if let Err(e) = self.write(i, &text) {
+                self.failed = Some(e.clone());
                 self.notice = Some(e);
                 return;
             }
