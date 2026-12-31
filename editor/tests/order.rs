@@ -6,10 +6,10 @@ mod kit;
 use std::path::{Path, PathBuf};
 
 use bonekit_core::Scene;
-use eframe::egui::{Event, Key, Modifiers, PointerButton, Rect, vec2};
+use eframe::egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, vec2};
 use eframe::egui::{ViewportCommand, ViewportEvent, ViewportId, pos2};
 use egui_kittest::kittest::Queryable;
-use kit::{Window, own, own_folder};
+use kit::{Window, copy_of, own, own_folder};
 
 const BUTTON: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 156">
   <rect id="plate" x="56" y="56" width="127" height="41" fill="#5B5BFF"/>
@@ -43,7 +43,24 @@ fn says(drawing: &str) -> String {
 }
 
 fn letters(typed: &str) -> Vec<Event> {
-    typed.chars().map(|c| Event::Text(c.into())).collect()
+    let one = |c: char| {
+        let name = if c == ' ' {
+            "Space".into()
+        } else {
+            c.to_uppercase().to_string()
+        };
+        let stroke = |down: bool| {
+            Key::from_name(&name).map(|key| Event::Key {
+                key,
+                physical_key: None,
+                pressed: down,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            })
+        };
+        [stroke(true), Some(Event::Text(c.into())), stroke(false)]
+    };
+    typed.chars().flat_map(one).flatten().collect()
 }
 
 fn key(modifiers: Modifiers, key: Key) -> Event {
@@ -66,7 +83,10 @@ fn at_once(window: &mut Window, typed: &str, then: Vec<Event>) {
 }
 
 fn click(window: &Window, name: &str) -> Vec<Event> {
-    let pos = window.harness.get_by_label(name).rect().center();
+    click_at(window.harness.get_by_label(name).rect().center())
+}
+
+fn click_at(pos: Pos2) -> Vec<Event> {
     let button = |pressed| Event::PointerButton {
         pos,
         button: PointerButton::Primary,
@@ -259,6 +279,47 @@ fn a_name_before_a_command_counts() {
     window.press("Go back");
     assert!(text(&window).contains(r#"id="lid""#));
     gone(&folder);
+}
+
+/// And the other way round: letters after a click are for what it opens. Else they would choose tools.
+#[test]
+fn letters_after_a_click_are_for_the_words_there() {
+    let (folder, mut window) = open("after-a-click");
+    window.key(Key::T);
+    let whole = Rect::from_min_size(pos2(0.0, 0.0), vec2(1440.0, 900.0));
+    let place = |x: f64, y: f64| window.harness.state().place_of_drawing([x, y], whole);
+    let (at, beside) = (place(80.0, 76.0), place(20.0, 140.0));
+    // Of the T.
+    let stem = place(86.5, 76.0);
+    let mut then = click_at(at);
+    then.extend(letters("Told 1"));
+    at_once(&mut window, "", then);
+    assert_eq!(says(&text(&window)), "Told 1");
+    at_once(&mut window, "", click_at(beside));
+    let mut then = click_at(stem);
+    then.extend(click_at(stem));
+    then.push(key(Modifiers::COMMAND, Key::A));
+    then.extend(letters("Sold 2"));
+    then.push(key(Modifiers::COMMAND, Key::S));
+    at_once(&mut window, "", then);
+    assert_eq!(says(&saved(&folder)), "Sold 2");
+    gone(&folder);
+}
+
+/// In a character the numbers choose what to do with it, but not while words begin.
+#[test]
+fn numbers_after_a_click_are_for_the_words_there() {
+    let folder = copy_of("oren", "order-numbers");
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Draw");
+    window.key(Key::T);
+    let whole = Rect::from_min_size(pos2(0.0, 0.0), vec2(1440.0, 900.0));
+    let at = window.harness.state().place_of_drawing([20.0, 20.0], whole);
+    let mut then = click_at(at);
+    then.extend(letters("24"));
+    at_once(&mut window, "", then);
+    assert_eq!(says(&text(&window)), "24");
+    own::remove(folder.parent().unwrap()).unwrap();
 }
 
 /// The button is there as soon as something is not saved, and it is pressed while somebody still types.

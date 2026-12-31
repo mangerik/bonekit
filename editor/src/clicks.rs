@@ -118,7 +118,8 @@ type Dated = (Event, [f64; 2]);
 /// Of two clicks in one picture it sees one, so the second one waits too.
 ///
 /// A field takes letters when its turn comes in the picture, and that is after the commands for the whole window. So a
-/// command and a click that come after letters wait until those are written.
+/// command and a click that come after letters wait until those are written. And what is typed after a click waits until
+/// the click has opened the field for it, or letters would choose tools.
 #[derive(Default)]
 pub struct Clicks {
     waits: Vec<Dated>,
@@ -275,14 +276,14 @@ impl Plugin for Clicks {
                 // egui takes the keyboard from a field for these two before the field has its turn.
                 let whole = commands(*key, *modifiers) || matches!(key, Key::Escape | Key::Tab);
                 let command = whole || modifiers.command || modifiers.ctrl;
-                let waits = typed && command || self.typed && whole;
+                let waits = let_go || typed && command || self.typed && whole;
                 typed |= !command;
                 self.typed |= !whole;
                 waits
             }
             Event::Text(_) | Event::Ime(_) | Event::Paste(_) | Event::Cut => {
                 (typed, self.typed) = (true, true);
-                false
+                let_go
             }
             _ => false,
         });
