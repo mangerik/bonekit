@@ -322,6 +322,99 @@ fn numbers_after_a_click_are_for_the_words_there() {
     own::remove(folder.parent().unwrap()).unwrap();
 }
 
+/// Words that are begun with a click here say what is typed, if the tool for words is in hand. With the arrow the letters
+/// would choose tools.
+fn words_begin(window: &mut Window, x: f64, y: f64) {
+    let whole = Rect::from_min_size(pos2(0.0, 0.0), vec2(1440.0, 900.0));
+    let at = window.harness.state().place_of_drawing([x, y], whole);
+    let mut then = click_at(at);
+    then.extend(letters("New"));
+    at_once(window, "", then);
+    let scene = Scene::read(&text(window), None).unwrap();
+    let mut all = scene.elements.iter().filter_map(|e| e.words.as_ref());
+    assert!(all.any(|w| w.0.text == "New"), "{}", text(window));
+}
+
+fn stroke(window: &mut Window, keys: &[Key]) {
+    let one = |k: &Key| {
+        [true, false].map(|pressed| Event::Key {
+            key: *k,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        })
+    };
+    at_once(window, "", keys.iter().flat_map(one).collect());
+}
+
+#[test]
+fn a_key_after_esc_is_not_dropped() {
+    let (folder, mut window) = open("esc-key");
+    begin_words(&mut window);
+    stroke(&mut window, &[Key::Escape, Key::T]);
+    words_begin(&mut window, 20.0, 130.0);
+    // Out of the words, and then nothing is chosen any more.
+    stroke(&mut window, &[Key::Escape, Key::Escape]);
+    assert!(window.harness.state().chosen_shapes().is_empty());
+    gone(&folder);
+}
+
+#[test]
+fn a_key_after_enter_is_not_dropped() {
+    let (folder, mut window) = open("enter-key");
+    begin_field(&mut window, "Width");
+    window.harness.event(Event::Text("90".into()));
+    window.run(2);
+    stroke(&mut window, &[Key::Enter, Key::T]);
+    assert!(text(&window).contains(r#"width="90""#));
+    words_begin(&mut window, 20.0, 130.0);
+    gone(&folder);
+}
+
+#[test]
+fn a_key_after_the_end_of_a_line_is_not_dropped() {
+    let (folder, mut window) = open("pen-key");
+    window.key(Key::P);
+    let whole = Rect::from_min_size(pos2(0.0, 0.0), vec2(1440.0, 900.0));
+    for x in [20.0, 200.0] {
+        let at = window.harness.state().place_of_drawing([x, 20.0], whole);
+        at_once(&mut window, "", click_at(at));
+    }
+    stroke(&mut window, &[Key::Enter, Key::T]);
+    words_begin(&mut window, 20.0, 130.0);
+    gone(&folder);
+}
+
+#[test]
+fn numbers_after_tab_are_for_the_next_field() {
+    let (folder, mut window) = open("tab-key");
+    begin_field(&mut window, "Width");
+    let mut then = vec![key(Modifiers::NONE, Key::Tab)];
+    then.extend(letters("40"));
+    at_once(&mut window, "90", then);
+    window.key(Key::Enter);
+    window.settle();
+    let now = text(&window);
+    assert!(
+        now.contains(r#"width="90""#) && now.contains(r#"height="40""#),
+        "{now}"
+    );
+    gone(&folder);
+}
+
+/// Whoever holds a key down does not wait for one picture after the other.
+#[test]
+fn a_key_that_is_held_down_does_not_pile_up() {
+    let (folder, mut window) = open("held");
+    begin_words(&mut window);
+    let then = vec![key(Modifiers::NONE, Key::Enter); 20];
+    window.harness.input_mut().events.extend(then);
+    window.run(1);
+    assert_eq!(says(&text(&window)), format!("Click{}", "\n".repeat(20)));
+    gone(&folder);
+}
+
 /// The button is there as soon as something is not saved, and it is pressed while somebody still types.
 #[test]
 fn letters_before_the_button_that_saves_are_saved() {

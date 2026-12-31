@@ -120,6 +120,9 @@ type Dated = (Event, [f64; 2]);
 /// A field takes letters when its turn comes in the picture, and that is after the commands for the whole window. So a
 /// command and a click that come after letters wait until those are written. And what is typed after a click waits until
 /// the click has opened the field for it, or letters would choose tools.
+///
+/// Esc, Enter and Tab end or leave something, and who has the keyboard then is known only in the picture after. So
+/// what is typed or clicked after them waits for that one.
 #[derive(Default)]
 pub struct Clicks {
     waits: Vec<Dated>,
@@ -254,6 +257,8 @@ impl Plugin for Clicks {
         // Letters, and with `self.typed` also what changes them, such as a step back.
         let mut typed = false;
         self.typed = false;
+        // Esc, Enter or Tab, and whether it is still down.
+        let mut left: Option<(Key, bool)> = None;
         // Those few points still count as the same place.
         let near = ctx.options(|o| o.input_options.max_click_dist);
         let away = events.iter().position(|(event, _)| match event {
@@ -264,9 +269,14 @@ impl Plugin for Clicks {
             Event::PointerButton { pos, pressed, .. } => {
                 let again = let_go && *pressed;
                 let_go |= !pressed;
-                self.typed || pulled || again || pos.distance(*from.get_or_insert(*pos)) > near
+                let after = left.is_some() && *pressed;
+                self.typed
+                    || after
+                    || pulled
+                    || again
+                    || pos.distance(*from.get_or_insert(*pos)) > near
             }
-            Event::AccessKitActionRequest(_) => self.typed,
+            Event::AccessKitActionRequest(_) => self.typed || left.is_some(),
             Event::Key {
                 key,
                 pressed: true,
@@ -276,14 +286,23 @@ impl Plugin for Clicks {
                 // egui takes the keyboard from a field for these two before the field has its turn.
                 let whole = commands(*key, *modifiers) || matches!(key, Key::Escape | Key::Tab);
                 let command = whole || modifiers.command || modifiers.ctrl;
-                let waits = let_go || typed && command || self.typed && whole;
+                // A key that is held down says so again and again. That would pile up.
+                let after = left.is_some_and(|left| left != (*key, true));
+                let waits = after || let_go || typed && command || self.typed && whole;
+                if matches!(key, Key::Escape | Key::Enter | Key::Tab) {
+                    left = Some((*key, true));
+                }
                 typed |= !command;
                 self.typed |= !whole;
                 waits
             }
+            Event::Key { key, .. } => {
+                left = left.map(|(k, down)| (k, down && k != *key));
+                false
+            }
             Event::Text(_) | Event::Ime(_) | Event::Paste(_) | Event::Cut => {
                 (typed, self.typed) = (true, true);
-                let_go
+                let_go || left.is_some()
             }
             _ => false,
         });

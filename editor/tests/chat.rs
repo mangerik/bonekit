@@ -568,6 +568,32 @@ fn nothing_is_lost_when_another_agent_takes_over() {
     gone(&folder);
 }
 
+/// In a slow window Enter and the letters after it come in one picture. They begin the next message.
+#[test]
+fn what_is_typed_after_a_message_is_not_sent_with_it() {
+    let folder = copy_of("kirana", "chat-after");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    tell(&mut window, "hello");
+    wait_until(&mut window, |app| !app.agent_works());
+    write(&mut window, "again");
+    let enter = |pressed| Event::Key {
+        key: Key::Enter,
+        physical_key: None,
+        pressed,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
+    let all = [enter(true), Event::Text("next".into()), enter(false)];
+    window.harness.input_mut().events.extend(all);
+    window.run(3);
+    let field = window.harness.get_by_label("Say what should change");
+    assert_eq!(field.value().unwrap_or_default(), "next");
+    wait_until(&mut window, |app| !app.agent_works());
+    let sent = |text: &str| heard(&folder).iter().any(|m| m.to_string().contains(text));
+    assert!(sent("again") && !sent("next"));
+    gone(&folder);
+}
+
 /// Another day Codex still has the words with which the conversation began. It hears the new ones, or it would say that it
 /// can only read, and a change that fails before it is asked for is said.
 #[test]
