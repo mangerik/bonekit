@@ -304,6 +304,8 @@ impl Plugin for Clicks {
                 (typed, self.typed) = (true, true);
                 let_go || left.is_some()
             }
+            // Whether Enter sends or begins a line is asked of the whole picture.
+            Event::ModifiersChanged(_) => left.is_some(),
             _ => false,
         });
         if let Some(away) = away {

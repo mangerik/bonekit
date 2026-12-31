@@ -576,21 +576,46 @@ fn what_is_typed_after_a_message_is_not_sent_with_it() {
     tell(&mut window, "hello");
     wait_until(&mut window, |app| !app.agent_works());
     write(&mut window, "again");
-    let enter = |pressed| Event::Key {
+    let shift = |on| {
+        Event::ModifiersChanged(if on {
+            Modifiers::SHIFT
+        } else {
+            Modifiers::NONE
+        })
+    };
+    let enter = |pressed, modifiers| Event::Key {
         key: Key::Enter,
         physical_key: None,
         pressed,
         repeat: false,
-        modifiers: Modifiers::NONE,
+        modifiers,
     };
-    let all = [enter(true), Event::Text("next".into()), enter(false)];
+    // Shift and Enter begin a line, also if Shift is up again before the picture. Without Shift it is sent, also if the
+    // next word begins with a capital letter.
+    let line = [true, false].map(|pressed| enter(pressed, Modifiers::SHIFT));
+    let mut all = vec![shift(true)];
+    all.extend(line);
+    all.extend([shift(false), Event::Text("and".into())]);
     window.harness.input_mut().events.extend(all);
     window.run(3);
-    let field = window.harness.get_by_label("Say what should change");
-    assert_eq!(field.value().unwrap_or_default(), "next");
+    let field = |window: &Window| {
+        let field = window.harness.get_by_label("Say what should change");
+        field.value().unwrap_or_default()
+    };
+    assert_eq!(field(&window), "again\nand");
+    let all = [
+        enter(true, Modifiers::NONE),
+        enter(false, Modifiers::NONE),
+        shift(true),
+        Event::Text("Next".into()),
+        shift(false),
+    ];
+    window.harness.input_mut().events.extend(all);
+    window.run(3);
+    assert_eq!(field(&window), "Next");
     wait_until(&mut window, |app| !app.agent_works());
     let sent = |text: &str| heard(&folder).iter().any(|m| m.to_string().contains(text));
-    assert!(sent("again") && !sent("next"));
+    assert!(sent("again") && !sent("Next"));
     gone(&folder);
 }
 
