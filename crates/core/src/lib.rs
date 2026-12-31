@@ -62,11 +62,25 @@ pub fn replace_file(target: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let rights = std::fs::metadata(target).map(|m| m.permissions());
     let result = std::fs::write(&draft, bytes)
         .and_then(|()| rights.map_or(Ok(()), |r| std::fs::set_permissions(&draft, r)))
-        .and_then(|()| std::fs::rename(&draft, target));
+        .and_then(|()| swap_in(draft.as_ref(), target));
     if result.is_err() {
         let _ = std::fs::remove_file(&draft);
     }
     result
+}
+
+/// Windows replaces no file that somebody else reads just now, such as a virus scanner, a program that copies files to
+/// another computer, or an agent. They are done in a moment, so it is tried for half a second.
+fn swap_in(draft: &Path, target: &Path) -> std::io::Result<()> {
+    // ERROR_ACCESS_DENIED and ERROR_SHARING_VIOLATION
+    let held = |e: &std::io::Error| cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32));
+    for _ in 0..25 {
+        match std::fs::rename(draft, target) {
+            Err(e) if held(&e) => std::thread::sleep(std::time::Duration::from_millis(20)),
+            done => return done,
+        }
+    }
+    std::fs::rename(draft, target)
 }
 
 /// Compiles the folder of one character. The folder's name becomes the character's name.
@@ -308,5 +322,40 @@ mod tests {
         let found = found.err().unwrap();
         let places: Vec<_> = found.iter().map(|p| (&p.file[..], p.line)).collect();
         assert_eq!(places, [("a.toml", Some(2)), ("a.svg", Some(2))]);
+    }
+
+    /// Reads as most programs on Windows do: nobody can replace the file meanwhile.
+    fn read_alone(file: &Path) -> std::fs::File {
+        let mut open = std::fs::OpenOptions::new();
+        #[cfg(windows)]
+        std::os::windows::fs::OpenOptionsExt::share_mode(&mut open, 1 | 2);
+        open.read(true).open(file).unwrap()
+    }
+
+    #[test]
+    fn a_file_that_is_read_just_now_is_replaced_all_the_same() {
+        let folder = std::env::temp_dir().join(format!("bonekit-replace-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("drawing.svg");
+        replace_file(&file, b"before").unwrap();
+        let reader = read_alone(&file);
+        let reads = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(120));
+            drop(reader);
+        });
+        replace_file(&file, b"after").unwrap();
+        reads.join().unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"after");
+        // Who never lets go of it is no reason to wait forever, and the file stays whole.
+        let reader = read_alone(&file);
+        let done = replace_file(&file, b"later");
+        assert_eq!(done.is_err(), cfg!(windows));
+        drop(reader);
+        let left = if cfg!(windows) { "after" } else { "later" };
+        assert_eq!(std::fs::read(&file).unwrap(), left.as_bytes());
+        // Nothing lies beside it.
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
+        std::fs::remove_file(&file).unwrap();
+        std::fs::remove_dir(&folder).unwrap();
     }
 }
