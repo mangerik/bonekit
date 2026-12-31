@@ -46,8 +46,8 @@ const MITER_LIMIT: f64 = 2.0;
 /// More of them in one line are a mistake in the file, and would take the memory of a game.
 const MOST_DASHES: f64 = 4000.0;
 
-const SVG: &str = "http://www.w3.org/2000/svg";
-const SHAPES: [&str; 7] = [
+pub const SVG: &str = "http://www.w3.org/2000/svg";
+pub const SHAPES: [&str; 7] = [
     "path", "circle", "ellipse", "rect", "polygon", "polyline", "line",
 ];
 /// Not drawn where they stand.
@@ -386,6 +386,11 @@ impl<'a> Drawing<'a> {
         }
     }
 
+    /// The element with this id.
+    pub fn named(&self, id: &str) -> Option<Node<'a, 'a>> {
+        self.ids.get(id).copied()
+    }
+
     /// Everything that can be a part.
     pub fn names(&self) -> impl Iterator<Item = &'a str> {
         self.parts.keys().copied()
@@ -431,7 +436,7 @@ impl<'a> Drawing<'a> {
     }
 
     /// What `style="..."` says about an element, or a `<style>` sheet, or else its own attribute.
-    fn property(&self, el: Node<'a, 'a>, name: &str) -> Option<&'a str> {
+    pub fn property(&self, el: Node<'a, 'a>, name: &str) -> Option<&'a str> {
         let own = DeclarationTokenizer::from(el.attribute("style").unwrap_or(""));
         let own = own.filter(|d| d.name == name).last();
         // Sorted by weight, the strongest rule last.
@@ -1340,7 +1345,7 @@ fn fill_rule(text: &str) -> FillRule {
     if text == "evenodd" { EvenOdd } else { NonZero }
 }
 
-fn href<'a>(el: Node<'a, 'a>) -> Option<&'a str> {
+pub fn href<'a>(el: Node<'a, 'a>) -> Option<&'a str> {
     el.attribute("href")
         .or(el.attribute(("http://www.w3.org/1999/xlink", "href")))
 }
