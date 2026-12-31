@@ -54,9 +54,7 @@ if [ -f "$2" ]; then cat "$2"; fi
             top.display()
         );
         let program = top.join("programs/bonekit-ai");
-        std::fs::write(&program, text).unwrap();
-        let may = std::os::unix::fs::PermissionsExt::from_mode(0o755);
-        std::fs::set_permissions(&program, may).unwrap();
+        script(&program, &text);
         let place = Place { top };
         place.says(
             "mine",
@@ -109,7 +107,13 @@ if [ -f "$2" ]; then cat "$2"; fi
     fn show(&self, window: &mut Window) {
         let ctx = window.harness.ctx.clone();
         let program = self.top.join("programs/bonekit-ai");
-        window.harness.state_mut().show_gallery(program, &ctx);
+        let editor = self.top.join("programs/editor");
+        let editor = match editor.exists() {
+            true => editor,
+            false => env!("CARGO_BIN_EXE_bonekit-editor").into(),
+        };
+        let app = window.harness.state_mut();
+        app.show_gallery(program, editor, &ctx);
         window.run(3);
     }
 
@@ -126,6 +130,13 @@ impl Drop for Place {
         std::thread::sleep(Duration::from_millis(60));
         let _ = own::remove(&self.top);
     }
+}
+
+/// A program for `programs`.
+fn script(file: &Path, text: &str) {
+    std::fs::write(file, text).unwrap();
+    let may = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    std::fs::set_permissions(file, may).unwrap();
 }
 
 fn list(pieces: &[Value]) -> Value {
@@ -272,6 +283,10 @@ fn what_the_card_lists_is_what_is_sent() {
             &format!("The drawing {}", kb(&clean.drawing))
         ));
         assert!(there(&window, &kb(clean.data.as_ref().unwrap())));
+        // Also what nobody in the gallery can start is named, because it is sent.
+        if name == "night-switch" {
+            assert!(there(&window, "Hover") && there(&window, "Press"));
+        }
         place.says("send", place.mine(&piece, "sent", json!("waiting")));
         window.press("Send it");
         wait(&mut window, "Sent. Thank you.");
@@ -438,6 +453,39 @@ fn an_answer_that_never_came() {
             .asked()
             .contains(&"gallery again 0123456789abcdef".into())
     );
+}
+
+/// Whatever the server says to a second try, the first one may lie there, and only this one has its key.
+#[test]
+fn a_no_to_the_second_try_does_not_hide_the_first() {
+    let place = Place::new("second");
+    let piece = place.copy("characters/_mascot", "lamp");
+    let mut window = place.window(&piece, SIZE);
+    open(&mut window);
+    write(&mut window, "By", "Example maker");
+    window.press(TICK);
+    for (error, says) in [
+        ("busy", "Something went wrong at bonekit.com"),
+        ("too_many_requests", "enough from here for today"),
+        ("queue_full", "Too many pieces are waiting"),
+        ("closed", "Nobody can share just now"),
+    ] {
+        place.says(
+            "mine",
+            json!({ "event": "mine", "asked": false, "pieces": [place.mine(&piece, "", Value::Null)] }),
+        );
+        place.says("send", json!({ "event": "error", "error": error }));
+        place.says("again", json!({ "event": "error", "error": error }));
+        if there(&window, "Send it once more") {
+            window.press("Send it once more");
+        } else {
+            window.press("Send it");
+        }
+        wait(&mut window, says);
+        wait(&mut window, "Not sure if it arrived");
+        assert!(there(&window, says), "{error}");
+        assert!(there(&window, "Take it back"), "{error}");
+    }
 }
 
 #[test]
@@ -730,6 +778,87 @@ fn what_is_gone_or_broken_or_unknown_says_so() {
     }
     // Nothing was made of them.
     assert!(!place.top.join("lamp").exists() && !place.top.join("night-switch").exists());
+}
+
+/// A drawing in which nearly every line crosses every other one: small, and too much for any computer.
+fn crossings(lines: usize) -> String {
+    let lines = (0..lines).map(|i| format!("M{i} 0L{} 1000", i * 7919 % 1000));
+    let lines: String = lines.collect();
+    format!(
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'><path fill='none' stroke='#000' d='{lines}'/></svg>"
+    )
+}
+
+#[test]
+fn a_piece_that_takes_too_much_is_left_out() {
+    let place = Place::new("heavy");
+    let mut pieces = some(&place);
+    pieces.truncate(2);
+    let heavy = json!({ "drawing": crossings(1000), "data": null });
+    let file = place.top.join("files/k3m9q2x7ab/source.json");
+    std::fs::write(file, heavy.to_string()).unwrap();
+    place.says("known", list(&pieces));
+    let real = env!("CARGO_BIN_EXE_bonekit-editor");
+    // Too long, and too much memory, each with a limit that is soon reached.
+    for limits in ["1 1000000000", "60 30000000"] {
+        script(
+            &place.top.join("programs/editor"),
+            &format!("#!/bin/sh\nexec '{real}' \"$1\" {limits}\n"),
+        );
+        let mut window = Window::sized(Some(place.top.clone()), LEAST, 1.0);
+        place.show(&mut window);
+        wait(&mut window, "Lamp, by");
+        window.press("Lamp, by Example maker");
+        wait(&mut window, "takes too much of a computer");
+        // The next one is there as always.
+        window.key(Key::Escape);
+        window.press("Night switch, by Example maker");
+        wait(&mut window, "On");
+    }
+}
+
+#[test]
+fn of_many_pieces_only_those_on_the_screen_are_drawn() {
+    let place = Place::new("many");
+    let one = some(&place).remove(0);
+    let pieces: Vec<Value> = (0..2000)
+        .map(|i| {
+            let mut one = one.clone();
+            one["id"] = format!("piece-{i}").into();
+            one["name"] = format!("Lamp {i}").into();
+            one
+        })
+        .collect();
+    place.says("known", list(&pieces));
+    place.says("list", list(&pieces));
+    let mut window = Window::sized(Some(place.top.clone()), SIZE, 1.0);
+    place.show(&mut window);
+    wait(&mut window, "Lamp 0, by");
+    window.press("See all of the gallery");
+    window.run(5);
+    let cards = |window: &Window| {
+        let all = window
+            .harness
+            .query_all_by_label_contains(", by Example maker");
+        all.count()
+    };
+    assert!((10..80).contains(&cards(&window)), "{}", cards(&window));
+    assert!(there(&window, "Lamp 0, by") && !there(&window, "Lamp 1999, by"));
+    // The last one is where it was, all the way down.
+    window.harness.hover_at(eframe::egui::pos2(700.0, 500.0));
+    for _ in 0..8 {
+        let down = eframe::egui::Event::MouseWheel {
+            unit: eframe::egui::MouseWheelUnit::Point,
+            delta: vec2(0.0, -20_000.0),
+            phase: eframe::egui::TouchPhase::Move,
+            source: eframe::egui::MouseWheelSource::Wheel,
+            modifiers: Default::default(),
+        };
+        window.harness.event(down);
+        window.run(20);
+    }
+    assert!(there(&window, "Lamp 1999, by") && !there(&window, "Lamp 0, by"));
+    assert!((3..80).contains(&cards(&window)), "{}", cards(&window));
 }
 
 #[test]

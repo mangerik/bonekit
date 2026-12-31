@@ -8,11 +8,14 @@ use bonekit_core::gate::{self, Piece, Refused};
 use bonekit_play::Character;
 use eframe::egui::{self, Color32, Rect, Response, Ui};
 
+use super::apart::{self, No};
 use crate::clips;
 use crate::look;
 use crate::paint::{Atlas, Canvas, Painter, View};
 use crate::playback::Playback;
 use crate::thing::{self, Thing};
+
+pub const TOO_MUCH: &str = "This piece takes too much of a computer to be shown";
 
 /// A piece that has come through the gate: its texts as they may go out or have come in, and what is built from them.
 pub struct Looked {
@@ -44,6 +47,22 @@ pub fn look_at(
         let piece = gate::clean(&drawing, data.as_deref())?;
         let bytes = piece.build("piece")?.bytes;
         looked(piece, &bytes)
+    })
+}
+
+/// The same for a piece of a stranger, which `editor` builds in a process of its own.
+pub fn look_at_a_strangers(
+    drawing: String,
+    data: Option<String>,
+    editor: PathBuf,
+    ctx: &egui::Context,
+) -> Receiver<Result<Looked, Refused>> {
+    beside(ctx, move || {
+        match apart::build(&editor, &drawing, data.as_deref()) {
+            Ok((piece, bytes)) => looked(piece, &bytes),
+            Err(No::TooMuch) => Err(refused(TOO_MUCH.into())),
+            Err(No::NotTaken) => Err(refused("it cannot be built".into())),
+        }
     })
 }
 

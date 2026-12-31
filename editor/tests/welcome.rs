@@ -211,7 +211,10 @@ fn leads_past_the_gallery_with_the_keys_and_with_less_motion() {
     let ctx = window.harness.ctx.clone();
     // Nothing is asked of this program, so it need not be there.
     let program = home.join("bonekit-ai");
-    window.harness.state_mut().show_gallery(program, &ctx);
+    window
+        .harness
+        .state_mut()
+        .show_gallery(program.clone(), program, &ctx);
     window.press("Skip for now");
     window.settle();
     window.picture("gallery-after-the-welcome");

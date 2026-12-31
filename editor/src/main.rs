@@ -8,8 +8,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use bonekit_editor::backend::first_that_opens;
-use bonekit_editor::report;
+use bonekit_editor::{apart, report};
 use eframe::egui_wgpu::WgpuSetup;
+
+#[global_allocator]
+static MEMORY: apart::Memory = apart::Memory;
 
 const HELP: &str = "\
 Opens a window in which a character is drawn and plays its movements, and in which its joints, its poses and their timing
@@ -49,6 +52,7 @@ fn main() -> ExitCode {
             println!("{HELP}");
             return ExitCode::SUCCESS;
         }
+        [apart::ORDER, seconds, bytes] => return apart::child(seconds, bytes),
         [path] if !path.starts_with('-') => Some(PathBuf::from(path)),
         _ => {
             eprintln!("{HELP}");

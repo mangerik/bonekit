@@ -2,7 +2,7 @@
 //! because only a few messages are needed. `tests/acp.sh` holds it against the official
 //! library. Claude Code and Codex speak languages of their own, which claude.rs and codex.rs translate.
 //!
-//! This is the only file in which anything of Bonekit starts another program: the agent that the person has chosen, the
+//! Of the chat this is the only file that starts another program: the agent that the person has chosen, the
 //! question whether somebody is signed in to it, `bonekit` itself, which cuts films, and `bonekit-ai`, which is not on
 //! every computer.
 

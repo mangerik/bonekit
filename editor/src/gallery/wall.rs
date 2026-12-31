@@ -284,6 +284,8 @@ pub enum Pressed {
 }
 
 pub struct Wall {
+    /// This program, which builds the pieces of strangers in a second process.
+    pub editor: PathBuf,
     own: Vec<Entry>,
     /// What was in the gallery when somebody looked last. Empty if nobody has yet.
     list: Vec<Entry>,
@@ -317,6 +319,7 @@ pub struct Wall {
 impl Wall {
     pub fn new() -> Wall {
         Wall {
+            editor: std::env::current_exe().unwrap_or_default(),
             own: OWN.iter().map(Own::entry).collect(),
             list: vec![],
             fresh: 0,
@@ -409,7 +412,9 @@ impl Wall {
         let slot = match drawing {
             Some(drawing) => {
                 let data = texts.as_ref().and_then(|t| t["data"].as_str());
-                Slot::Looks(figure::look_at(drawing.into(), data.map(Into::into), ctx))
+                let (drawing, data) = (drawing.into(), data.map(Into::into));
+                let editor = self.editor.clone();
+                Slot::Looks(figure::look_at_a_strangers(drawing, data, editor, ctx))
             }
             None => Slot::Not("What came is no piece".into()),
         };
@@ -535,6 +540,7 @@ impl Wall {
                         });
                         Slot::Fine(Box::new(figure), piece)
                     }
+                    Err(no) if no.why == figure::TOO_MUCH => Slot::Not(no.why),
                     Err(_) => Slot::Not("This piece needs a newer Bonekit".into()),
                 };
             }
@@ -794,12 +800,9 @@ impl Wall {
         let rim = if r.width() > 900.0 { 40.0 } else { 24.0 };
         let wide = r.width() - 2.0 * rim;
         let (mut back, mut pressed) = (false, None);
-        let entries: Vec<Entry> = self
-            .shown()
-            .iter()
-            .filter(|e| self.kind.is_none_or(|k| k == e.kind))
-            .cloned()
-            .collect();
+        let kind = self.kind;
+        let of_kind = move |e: &&Entry| kind.is_none_or(|k| k == e.kind);
+        let all = self.shown().iter().filter(of_kind).count();
         let (size, columns) = (Wall::card(wide), Wall::columns(wide));
         let area = ScrollArea::vertical()
             .auto_shrink(false)
@@ -813,7 +816,7 @@ impl Wall {
                 0 => 0.0,
                 n => 30.0 + n as f32 * 40.0 + 24.0,
             };
-            let rows = entries.len().div_ceil(columns).max(1) as f32;
+            let rows = all.div_ceil(columns).max(1) as f32;
             let top = rim + 92.0;
             let high = top + yours + rows * (size.y + WORDS + BETWEEN[1]) + rim;
             let (whole, _) = ui.allocate_exact_size(vec2(r.width(), high), Sense::hover());
@@ -879,7 +882,7 @@ impl Wall {
                 }
                 y += 24.0;
             }
-            if entries.is_empty() {
+            if all == 0 {
                 let at = pos2(corner.x, y + 10.0);
                 label(
                     ui,
@@ -891,8 +894,16 @@ impl Wall {
                     SOFT,
                 );
             }
-            for (i, entry) in entries.iter().enumerate() {
-                let step = size + vec2(BETWEEN[0], WORDS + BETWEEN[1]);
+            let step = size + vec2(BETWEEN[0], WORDS + BETWEEN[1]);
+            // Only what is on the screen, and a row on each side for whoever goes on with Tab.
+            let seen = ui.clip_rect().y_range();
+            let row = |at: f32| ((at - y) / step.y).floor().max(0.0) as usize;
+            let from = columns * row(seen.min - step.y);
+            let to = columns * (row(seen.max + step.y) + 1);
+            let near = self.shown().iter().filter(of_kind).enumerate();
+            let near = near.skip(from).take(to.saturating_sub(from));
+            let near: Vec<(usize, Entry)> = near.map(|(i, e)| (i, e.clone())).collect();
+            for (i, entry) in &near {
                 let step = vec2((i % columns) as f32, (i / columns) as f32) * step;
                 let place = Rect::from_min_size(pos2(corner.x, y) + step, size + vec2(0.0, WORDS));
                 if self.one(ui, place, size.y, entry, painter, calm).clicked() {

@@ -26,6 +26,8 @@ const PIECES: &str = "/api/gallery/v1/pieces";
 const NOT_THERE: [&str; 3] = ["refused", "already_there", "unknown"];
 const MOST_LIST: u64 = 2_000_000;
 const MOST_PARTS: usize = 20;
+/// So many pieces at once. The gallery is looked at by people, so a longer list is no gallery.
+const MOST_PIECES: usize = 2_000;
 /// Of a whole piece on its way to the server.
 const MOST_SENT: usize = 2_750_000;
 /// What the editor may ask for, and how large it can be.
@@ -171,6 +173,9 @@ impl Gallery {
         let mut next = list.clone();
         for _ in 0..MOST_PARTS {
             pieces.append(next["pieces"].as_array_mut().unwrap_or(&mut vec![]));
+            if pieces.len() > MOST_PIECES {
+                return Err(fail("wrong_file", "What came is larger than it may be."));
+            }
             let more = next["more"].as_str().and_then(|m| {
                 let n = m.strip_prefix("/gallery/v1/list-")?.strip_suffix(".json")?;
                 n.parse::<u16>().ok()

@@ -148,6 +148,27 @@ fn a_list_in_parts_is_read_whole_and_a_newer_one_not() {
     // Larger than any list may be.
     t.server.world().list = json!({ "version": 1, "pieces": [], "x": "x".repeat(2_000_000) });
     assert_eq!(t.fails(&["list"]), "wrong_file");
+    // More pieces than anybody looks at, in parts that are each small enough.
+    let many = |from: usize, n: usize, more: Value| {
+        let pieces: Vec<Value> = (from..from + n)
+            .map(|i| json!({ "id": format!("piece-{i}") }))
+            .collect();
+        json!({ "version": 1, "more": more, "pieces": pieces })
+    };
+    for (n, whole) in [(1000, true), (1001, false)] {
+        let second = many(5000, 1000, Value::Null).to_string().into_bytes();
+        {
+            let mut world = t.server.world();
+            world.list = many(0, n, json!("/gallery/v1/list-2.json"));
+            world.files.insert("/gallery/v1/list-2.json".into(), second);
+        }
+        if whole {
+            let said = t.ask(&["list"], "gallery");
+            assert_eq!(said["pieces"].as_array().unwrap().len(), 2000);
+        } else {
+            assert_eq!(t.fails(&["list"]), "wrong_file");
+        }
+    }
 }
 
 #[test]

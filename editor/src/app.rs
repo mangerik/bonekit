@@ -1551,7 +1551,10 @@ impl App {
 
     fn copy_for_agent(&mut self, ctx: &egui::Context) {
         if let Some(line) = self.for_agent() {
-            ctx.copy_text(line.clone());
+            let document = self.tab.document.as_ref();
+            let credit = document.and_then(|d| Credit::read(&d.drawing));
+            let notice = credit.map_or("", |_| crate::gallery::NOTICE);
+            ctx.copy_text(format!("{line}{notice}"));
             self.tab.copied = Some(line);
         }
     }
@@ -2138,8 +2141,10 @@ impl App {
     }
 
     /// Shows the gallery and asks this program for it, for tests.
-    pub fn show_gallery(&mut self, program: PathBuf, ctx: &egui::Context) {
+    /// `editor` is what builds the pieces of strangers.
+    pub fn show_gallery(&mut self, program: PathBuf, editor: PathBuf, ctx: &egui::Context) {
         self.gallery = Gallery::of(Some(program), ctx);
+        self.gallery.wall.editor = editor;
     }
 
     /// Opens the card for a film of what is in view, with what is chosen on the stage.

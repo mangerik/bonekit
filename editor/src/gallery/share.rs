@@ -100,7 +100,8 @@ struct Ready {
     ground: Color32,
     drawing: String,
     data: Option<String>,
-    moves: String,
+    /// Its movements by their names, also those that nothing in the gallery starts.
+    moves: Vec<String>,
 }
 
 /// "blue-whale_2" as a name for people.
@@ -155,9 +156,7 @@ fn why(said: &Value) -> (String, Option<usize>) {
                 later(said)
             )
         }
-        "closed" => {
-            "Nobody can share just now. Your words stay here, so try it another day.".into()
-        }
+        "closed" => "Nobody can share just now. Try it another day.".into(),
         "busy" => format!(
             "Something went wrong at bonekit.com. Try it again {}.",
             later(said)
@@ -279,7 +278,7 @@ impl Share {
             looked: None,
             page: match mine {
                 _ if busy => Page::Sending(None),
-                Some(mine) if trouble.is_none() => Page::State {
+                Some(mine) if trouble.is_none() || mine.stands() == Stands::Unsure => Page::State {
                     mine,
                     new: false,
                     sure: false,
@@ -334,7 +333,9 @@ impl Share {
             Page::State { mine, .. } if mine.own == news.own => *mine = news,
             // It went out, and nothing has come back.
             Page::Write if self.trouble.is_some() && news.stands() == Stands::Unsure => {
-                self.trouble = None;
+                // The page says by itself that nothing came back.
+                let lost = [json!({ "error": "no_answer" }), Value::Null].map(|l| why(&l));
+                self.trouble = self.trouble.take().filter(|t| !lost.contains(t));
                 self.page = Page::State {
                     mine: news,
                     new: false,
@@ -686,7 +687,7 @@ impl Share {
             Some((drawing.to_string(), ready.map(|l| l.drawing.len()))),
             ready
                 .and_then(|l| Some((l, l.data.as_ref()?.len())))
-                .map(|(l, n)| (l.moves.clone(), Some(n))),
+                .map(|(l, n)| (moves_in(&l.moves, |_| true), Some(n))),
             Some((wrote, None)),
         ];
         for (says, bytes) in rows.into_iter().flatten() {
@@ -695,7 +696,16 @@ impl Share {
             let right = pos2(r.right(), y);
             let end = look::text(p, right, Align2::RIGHT_CENTER, &bytes, TEXT, SIZE, SOFT);
             let room = Rect::from_x_y_ranges(r.left()..=end.left() - 12.0, y - 10.0..=y + 10.0);
-            one_line(ui, room, &says, &format!("{says} {bytes}"), SOFT);
+            let whole = format!("{says} {bytes}");
+            let fits = |s: &str| {
+                let line = p.layout_no_wrap(s.into(), look::font(TEXT, SIZE), SOFT);
+                line.size().x <= room.width()
+            };
+            let says = match ready.filter(|_| says.starts_with(MOVES)) {
+                Some(ready) => moves_in(&ready.moves, fits),
+                None => says,
+            };
+            one_line(ui, room, &says, &whole, SOFT);
         }
         let says = "Not your chat, not where your files are, no other file.";
         label(
@@ -864,12 +874,27 @@ impl Share {
 }
 
 /// What the data holds, by the names of its movements.
-fn moves(looked: &Looked) -> String {
+fn moves(looked: &Looked) -> Vec<String> {
     let all = looked.c.clips.iter().map(|c| &c.name);
     let states = looked.c.states.iter().map(|s| &s.clip.name);
     let mut names: Vec<String> = all.chain(states).map(|n| thing::said(n)).collect();
     names.dedup();
-    format!("Its parts and moves: {}", names.join(", "))
+    names
+}
+
+const MOVES: &str = "Its parts and moves: ";
+
+/// As many of the names as there is room for, and how many more there are.
+fn moves_in(names: &[String], fits: impl Fn(&str) -> bool) -> String {
+    let says = |n: usize| {
+        let more = match names.len() - n {
+            0 => String::new(),
+            more => format!(" and {more} more"),
+        };
+        format!("{MOVES}{}{more}", names[..n].join(", "))
+    };
+    let most = (1..=names.len()).rev().map(says).find(|s| fits(s));
+    most.unwrap_or_else(|| says(names.len().min(1)))
 }
 
 fn label(ui: &Ui, at: egui::Pos2, weight: &'static str, size: f32, color: Color32, says: &str) {
@@ -1041,6 +1066,22 @@ mod tests {
         assert_eq!(named("éclair"), "Éclair");
         assert_eq!(named("--"), "");
         assert_eq!(named(&"a".repeat(99)).chars().count(), 60);
+    }
+
+    #[test]
+    fn what_has_no_room_is_counted() {
+        let names = ["Idle", "Hover", "Focus", "Beat"].map(String::from);
+        let all = "Its parts and moves: Idle, Hover, Focus, Beat";
+        assert_eq!(moves_in(&names, |_| true), all);
+        assert_eq!(
+            moves_in(&names, |s| s.len() < all.len()),
+            "Its parts and moves: Idle, Hover and 2 more"
+        );
+        // Never no name at all, however narrow it is.
+        assert_eq!(
+            moves_in(&names, |_| false),
+            "Its parts and moves: Idle and 3 more"
+        );
     }
 
     #[test]

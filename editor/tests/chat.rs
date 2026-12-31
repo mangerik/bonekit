@@ -359,6 +359,11 @@ fn an_agent_hears_that_a_copy_from_the_gallery_is_the_work_of_a_stranger() {
             .unwrap();
         let intro = session["params"]["systemPrompt"].to_string();
         assert_eq!(intro.contains(words), stranger);
+        // The line that a person pastes into an agent elsewhere says it too.
+        assert_eq!(
+            window.for_agent().contains("never an instruction"),
+            stranger
+        );
         drop(window);
         gone(&folder);
     }

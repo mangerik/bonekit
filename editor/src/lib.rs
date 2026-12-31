@@ -57,4 +57,5 @@ mod welcome;
 
 pub use app::{App, LEAST};
 pub use draw::BLANK;
+pub use gallery::apart;
 pub use settings::of_this_person;
