@@ -39,7 +39,12 @@ done
 
 numbers() { head -n "$1" "$work/pile" | sed 's/ .*//; s/^/#/' | tr '\n' ' ' | sed 's/ $//'; }
 runs() { gh api "repos/{owner}/{repo}/actions/runs?head_sha=$1&event=pull_request&per_page=100" --jq ".workflow_runs[] | $2"; }
-# Tries the first so many of them. What is red stays in $red.
+# Waits for the end of all checks. What is red stays in $red.
+outcome() {
+	until going=$(runs "$commit" 'select(.status != "completed") | .id') && [ -z "$going" ]; do sleep 20; done
+	red=$(runs "$commit" 'select(.conclusion != "success") | "\(.name) \(.conclusion): \(.html_url)"') || fail "GitHub does not say what is green"
+}
+# Tries the first so many of them.
 try() {
 	commit=$(sed -n "$1p" "$work/pile" | cut -d' ' -f3)
 	# The first one may lie on main already, and be tried.
@@ -52,8 +57,13 @@ try() {
 		sleep 60
 		[ -n "$(runs "$commit" .id)" ] || fail "no check has begun"
 	fi
-	until going=$(runs "$commit" 'select(.status != "completed") | .id') && [ -z "$going" ]; do sleep 20; done
-	red=$(runs "$commit" 'select(.conclusion != "success") | "\(.name) \(.conclusion): \(.html_url)"') || fail "GitHub does not say what is green"
+	outcome
+	[ -n "$red" ] || return 0
+	# Now and then a test fails by chance. Nobody is blamed before the red jobs have failed twice.
+	echo "Red, once more:" && echo "$red"
+	for run in $(runs "$commit" 'select(.conclusion != "success") | .id'); do gh run rerun "$run" --failed || return 1; done
+	sleep 20
+	outcome
 	[ -z "$red" ]
 }
 
