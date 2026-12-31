@@ -8,8 +8,9 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
 
 use bonekit_play::{Character, Frame};
+use eframe::egui::mutex::RwLock;
 use eframe::egui::{self, Color32, Rect, pos2, vec2};
-use eframe::egui_wgpu::RenderState;
+use eframe::egui_wgpu::{RenderState, Renderer};
 use eframe::wgpu;
 
 use crate::paint::{Atlas, Canvas, Painter, View};
@@ -354,6 +355,17 @@ impl Job {
     }
 }
 
+/// The same graphics card, with a list of pictures of its own. Only the thread of the window may write into the list of the
+/// window: egui reads it all the while it paints, and [`crate::quick`] once more meanwhile. A writer that comes in between
+/// waits for the first, and the second waits for the writer.
+fn beside(state: &RenderState) -> RenderState {
+    let own = Renderer::new(&state.device, state.target_format, Default::default());
+    RenderState {
+        renderer: Arc::new(RwLock::new(own)),
+        ..state.clone()
+    }
+}
+
 /// `told` hears how many pictures are done and says whether to stop. Nothing is left of a film that was not finished.
 fn make(
     order: Order,
@@ -362,6 +374,7 @@ fn make(
     told: &dyn Fn(usize) -> bool,
 ) -> Result<(), Ended> {
     let (size, rate) = (order.size, order.rate);
+    let state = &beside(state);
     let painter = Painter::new(state);
     let mut film = Film::new(order, &painter, state);
     let mut writer = mp4::Writer::new(target, size, rate, film.count)?;

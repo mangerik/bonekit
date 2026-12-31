@@ -429,6 +429,24 @@ fn what_is_saved_is_as_soft_as_what_was_painted() {
     }
 }
 
+/// egui reads the pictures of the window all the while it paints, and `quick` reads them once more meanwhile. Whoever
+/// waited to write there in between would stop both for good.
+#[test]
+fn a_film_is_made_while_the_window_paints() {
+    let state = state();
+    let c = character("components/bell");
+    let mut order = order(&Painter::new(&state), &c, &[Part::Touched], [360, 360]);
+    order.comes = Comes::Focus;
+    let folder = Folder::new("while it paints");
+    let path = folder.0.join("bell.mp4");
+    let paints = state.renderer.read();
+    let job = Job::start(order, &path, &state, &egui::Context::default());
+    let end = job.end.recv_timeout(Duration::from_secs(120));
+    assert_eq!(end, Ok(Ok(())), "it waits for the window");
+    drop(paints);
+    assert!(path.exists());
+}
+
 /// The same as `Soft`, worked out as it stands in a book.
 fn softened(picture: &[u8], [w, h]: [usize; 2], ground: [u8; 4], soft: f64, seen: f64) -> Vec<f64> {
     let mut now: Vec<f64> = picture.iter().map(|n| f64::from(*n)).collect();

@@ -8,6 +8,12 @@ title = "The gallery is open"
 about = "Share what you made, and take what others made for your own."
 
 [[version]]
+name = "0.1.0-alpha.21"
+mended = [
+  ["The window no longer stands still when you save a film.", "On some computers with Windows and no graphics card."],
+]
+
+[[version]]
 name = "0.1.0-alpha.20"
 new = [
   ["Share what you made with everybody.", "Share, at the top right. A person looks at it first."],

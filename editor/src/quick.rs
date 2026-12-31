@@ -315,7 +315,8 @@ impl CallbackTrait for Window {
         pass.set_bind_group(0, &self.by.place, &[]);
         pass.set_vertex_buffer(0, self.points.slice(..));
         pass.set_index_buffer(self.corners.slice(..), wgpu::IndexFormat::Uint32);
-        // egui reads it as well while it paints, and nobody else has it then.
+        // egui reads it as well while it paints. That goes well only because no other thread ever writes there: one that
+        // waits to do so would stop this second reading for good.
         let renderer = self.by.state.renderer.read();
         for part in &self.parts {
             let pixel = |n: f32, most: u32| ((n * info.pixels_per_point).round() as u32).min(most);
