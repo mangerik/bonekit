@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use bonekit_core::BY_ITSELF;
 use bonekit_core::gate::{self, Credit, Piece, Refused};
-use bonekit_play::{Character, Pose};
+use bonekit_play::{Character, Clip, Pose};
 use serde::Serialize;
 
 use crate::paint::{Canvas, View};
@@ -37,15 +37,35 @@ pub struct Passed {
     ground: String,
     frame: [f64; 2],
     moves: Vec<Move>,
+    /// Everything else that moves, so that somebody can look at all of it.
+    unlisted: Vec<Move>,
+    /// Seconds.
+    idle: f64,
     bytes: usize,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, PartialEq)]
 struct Move {
     #[serde(rename = "do")]
     what: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    seconds: Option<f64>,
+}
+
+impl Move {
+    fn new(what: &'static str, clip: &Clip) -> Move {
+        Move {
+            what,
+            name: Some(clip.name.clone()),
+            seconds: Some(seconds(clip)),
+        }
+    }
+}
+
+fn seconds(clip: &Clip) -> f64 {
+    (clip.length * 1000.0).round() / 1000.0
 }
 
 #[derive(Serialize)]
@@ -108,6 +128,8 @@ fn judge(
     let bytes = piece.build(&slug)?.bytes;
     let c = Arc::new(Character::read(&bytes).map_err(|why| refused(&why))?);
     let (still, frame) = still(&c).ok_or_else(|| refused("there is nothing to see"))?;
+    let (moves, unlisted) = moves(&c);
+    let idle = c.clip("idle").map_or(0.0, |i| seconds(&c.clips[i]));
     let passed = Passed {
         ok: true,
         kind: match () {
@@ -119,7 +141,9 @@ fn judge(
         slug,
         ground: ground(&still),
         frame,
-        moves: moves(&c),
+        moves,
+        unlisted,
+        idle,
         bytes: bytes.len(),
     };
     let mut files = vec![
@@ -261,29 +285,48 @@ fn ground(still: &Canvas) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
-/// What a press can do, in the order in which it is worth a try.
-fn moves(c: &Character) -> Vec<Move> {
+/// What a press can do, in the order in which it is worth a try, and then everything that is not among that.
+fn moves(c: &Character) -> (Vec<Move>, Vec<Move>) {
     let valued: Vec<usize> = c.values.iter().map(|v| v.clip).collect();
     let own = c.clips.iter().enumerate().filter(|(i, clip)| {
         let once = clip.action.as_ref().is_some_and(|a| a.active.is_none());
         once && !COMMON.contains(&&clip.name[..]) && !valued.contains(i)
     });
-    let one = |what, name: &str| Move {
-        what,
-        name: Some(name.into()),
-    };
-    let mut all: Vec<Move> = own.map(|(_, clip)| one("play", &clip.name)).collect();
+    let mut all: Vec<Move> = own.map(|(_, clip)| Move::new("play", clip)).collect();
     if !c.is_mascot() {
-        let order = |what| Move { what, name: None };
+        // Each stands for several clips, which are named below.
+        let order = |what| Move {
+            what,
+            name: None,
+            seconds: None,
+        };
         all.splice(..0, [order("attack"), order("jump")]);
     }
+    let states = || c.states.iter().map(|s| Move::new("state", &s.clip));
+    let values = || {
+        c.values.iter().map(|v| Move {
+            what: "value",
+            name: Some(v.name.clone()),
+            seconds: None,
+        })
+    };
     // These follow the mouse and the keyboard by themselves.
-    let states = c.states.iter().map(|s| &s.clip.name[..]);
-    let states = states.filter(|s| !BY_ITSELF[..3].contains(s));
-    all.extend(states.map(|s| one("state", s)));
-    all.extend(c.values.iter().map(|v| one("value", &v.name)));
+    let itself = |m: &Move| {
+        let name = m.name.as_deref().unwrap_or_default();
+        BY_ITSELF[..3].contains(&name)
+    };
+    all.extend(states().filter(|m| !itself(m)));
+    all.extend(values());
     all.truncate(MOVES);
-    all
+    let clips = c.clips.iter().enumerate();
+    let clips = clips.filter(|(i, clip)| clip.name != "idle" && !valued.contains(i));
+    let clips = clips.map(|(_, clip)| match clip.action {
+        Some(_) => Move::new("play", clip),
+        None => Move::new("loop", clip),
+    });
+    let rest = clips.chain(states()).chain(values());
+    let rest = rest.filter(|m| !all.contains(m)).collect();
+    (all, rest)
 }
 
 fn png(still: &Canvas) -> Vec<u8> {

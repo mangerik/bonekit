@@ -22,6 +22,8 @@ use crate::{random, say};
 const VERSION: u64 = 1;
 const LIST: &str = "/gallery/v1/list.json";
 const PIECES: &str = "/api/gallery/v1/pieces";
+/// What the server says only when it has nothing under this key. It looks for the key before it says the first two.
+const NOT_THERE: [&str; 3] = ["refused", "already_there", "unknown"];
 const MOST_LIST: u64 = 2_000_000;
 const MOST_PARTS: usize = 20;
 /// Of a whole piece on its way to the server.
@@ -397,6 +399,8 @@ impl Gallery {
         if text.len() > MOST_SENT {
             return Err(fail("too_large", "This is too large."));
         }
+        // One that was written down before may have arrived, whatever is said about this sending.
+        let before = self.folder().join(format!("{}.json", mine.own())).exists();
         self.keep(mine)?;
         let request = self
             .gateway
@@ -419,11 +423,13 @@ impl Gallery {
                 self.keep(mine)
             }
             // It may be there or not. Only asking the same once more tells.
-            Err(_) if mine.id().is_none() && left && is_lost(&said) => {
+            Err(_) if mine.id().is_none() && (left || before) && is_lost(&said) => {
                 Err(fail("no_answer", "bonekit.com has not answered."))
             }
             Err(why) => {
-                if mine.id().is_none() {
+                // The key goes only when the server surely has nothing under it: else nobody could take the piece back.
+                let gone = NOT_THERE.iter().any(|n| is(&why, n));
+                if mine.id().is_none() && (gone || !before) {
                     self.drop(mine);
                 }
                 Err(why)
@@ -463,15 +469,8 @@ impl Gallery {
         if mine.id().is_none() {
             // Whether it is there, and under which id, only the same sending tells.
             match self.deliver(&mut mine) {
-                Ok(()) => {}
-                Err(why)
-                    if ["no_answer", "unreachable", "busy", "cannot_keep"]
-                        .iter()
-                        .any(|n| is(&why, n)) =>
-                {
-                    return Err(why);
-                }
-                Err(_) => {}
+                Err(why) if !NOT_THERE.iter().any(|n| is(&why, n)) => return Err(why),
+                _ => {}
             }
         }
         if let Some(id) = mine.id() {

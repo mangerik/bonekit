@@ -330,6 +330,69 @@ fn an_answer_that_got_lost_loses_nothing() {
 }
 
 #[test]
+fn a_key_stays_until_the_server_surely_has_nothing() {
+    let t = Trial::new("key-stays");
+    let file = t.piece("Jelly");
+    t.server.mood("lose", Value::Null);
+    assert_eq!(t.fails(&["send", &file]), "no_answer");
+    let own = t.mine(&["--known"])[0]["own"].as_str().unwrap().to_string();
+    let still = |after: &str| {
+        let mine = t.mine(&["--known"]);
+        assert_eq!((mine.len(), &mine[0]["own"]), (1, &json!(own)), "{after}");
+    };
+    // It has arrived. None of these says so, and none of them that it has not.
+    for (word, status) in [
+        ("busy", 503),
+        ("too_many_requests", 429),
+        ("queue_full", 503),
+        ("closed", 503),
+        ("too_old", 410),
+        ("bad_request", 400),
+        ("too_large", 413),
+        ("key_used", 409),
+        ("a_new_word", 500),
+    ] {
+        t.server.mood(word, json!({ "status": status }));
+        for order in ["again", "back"] {
+            assert_eq!(t.fails(&[order, &own]), word);
+            still(&format!("{order}, {word}"));
+        }
+    }
+    t.server.mood("busy", json!({ "status": 503 }));
+    assert_eq!(t.fails(&["send", &file]), "busy");
+    still("the same from the card");
+    t.server.mood("page", Value::Null);
+    assert_eq!(t.fails(&["again", &own]), "no_answer");
+    still("a page of a hotel");
+    // In the end its maker can take it back.
+    t.server.mood("", Value::Null);
+    assert_eq!(t.server.world().sent.len(), 1);
+    t.ask(&["back", &own], "taken_back");
+    let states: Vec<_> = t
+        .server
+        .world()
+        .sent
+        .values()
+        .map(|s| s["state"].clone())
+        .collect();
+    assert_eq!(states, ["taken_back"]);
+}
+
+#[test]
+fn a_key_goes_when_the_server_has_nothing_under_it() {
+    for word in ["refused", "already_there"] {
+        let t = Trial::new(&format!("key-goes-{word}"));
+        t.server.mood("silent", json!(0));
+        assert_eq!(t.fails(&["send", &t.piece("Jelly")]), "no_answer");
+        let own = t.mine(&["--known"])[0]["own"].as_str().unwrap().to_string();
+        t.server
+            .mood(word, json!({ "status": 422, "why": "a reason" }));
+        assert_eq!(t.fails(&["again", &own]), word);
+        assert!(t.mine(&["--known"]).is_empty());
+    }
+}
+
+#[test]
 fn what_was_not_taken_leaves_nothing_behind() {
     let t = Trial::new("not-taken");
     let file = t.piece("Jelly");

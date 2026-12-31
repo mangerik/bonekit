@@ -70,7 +70,10 @@ fn a_piece_that_passes_comes_out_whole() {
     assert_eq!(said["kind"], "ui");
     assert_eq!(said["slug"], "my-heart");
     assert_eq!(said["frame"], json!([104.0, 104.0]));
-    assert_eq!(said["moves"], json!([{"do": "state", "name": "on"}]));
+    assert_eq!(
+        said["moves"],
+        json!([{"do": "state", "name": "on", "seconds": 1.1}])
+    );
     let out = folder.join("out");
     assert_eq!(
         names(&out),
@@ -99,6 +102,58 @@ fn a_character_of_a_game_can_strike_and_jump() {
     let (code, said) = gate(&folder, &[]);
     assert_eq!((code, &said["kind"]), (0, &json!("game")));
     assert_eq!(said["moves"], json!([{"do": "attack"}, {"do": "jump"}]));
+    let built = fs::read(folder.join("out/piece.bonekit")).unwrap();
+    let c = bonekit_play::Character::read(&built).unwrap();
+    let rest = named(&said["unlisted"]);
+    let clips: Vec<_> = c.clips.iter().filter(|c| c.name != "idle").collect();
+    assert!(clips.len() > 10 && rest.len() == clips.len());
+    for clip in clips {
+        assert!(rest.iter().any(|(_, name)| *name == clip.name), "{rest:?}");
+    }
+    assert!(rest.contains(&("loop".into(), "walk".into())));
+}
+
+fn named(moves: &Value) -> Vec<(String, String)> {
+    let word = |m: &Value, w: &str| m[w].as_str().unwrap_or_default().to_string();
+    let all = moves.as_array().unwrap().iter();
+    all.map(|m| (word(m, "do"), word(m, "name"))).collect()
+}
+
+/// A picture could hide in a movement that nobody is shown before the yes.
+#[test]
+fn every_movement_is_named() {
+    let folder = scratch("every");
+    ours(&folder, "characters/_switch");
+    let file = folder.join("in/character.toml");
+    let mut data = fs::read_to_string(&file).unwrap();
+    for state in ["hover", "focus", "press"] {
+        if !data.contains(&format!("[state.{state}]")) {
+            data += &format!("\n[state.{state}]\nlength = 0.25\n");
+        }
+    }
+    for i in 1..=14 {
+        data += &format!("\n[clip.more{i}]\nlength = 0.5\n");
+    }
+    fs::write(&file, &data).unwrap();
+    let (code, said) = gate(&folder, &[]);
+    assert_eq!(code, 0, "{said}");
+    let (moves, rest) = (named(&said["moves"]), named(&said["unlisted"]));
+    assert_eq!(moves.len(), 12);
+    for state in ["hover", "focus", "press", "on"] {
+        assert!(rest.contains(&("state".into(), state.into())), "{rest:?}");
+    }
+    let all: Vec<_> = moves.iter().chain(&rest).collect();
+    for i in 1..=14 {
+        let is = |m: &&&(String, String)| m.1 == format!("more{i}");
+        assert_eq!(all.iter().filter(is).count(), 1, "more{i}: {all:?}");
+    }
+    assert!(said["idle"].as_f64().unwrap() > 0.0);
+    let seconds = said["unlisted"].as_array().unwrap().iter();
+    assert!(
+        seconds
+            .filter(|m| m["do"] != "value")
+            .all(|m| m["seconds"].is_f64())
+    );
 }
 
 #[test]
@@ -110,7 +165,10 @@ fn just_a_drawing_stands_on_a_ground_on_which_it_is_seen() {
         let (code, said) = gate(&folder, &[]);
         assert_eq!((code, &said["kind"]), (0, &json!("drawing")), "{said}");
         assert_eq!(said["frame"], json!([200.0, 100.0]));
-        assert_eq!(said["moves"], json!([]));
+        assert_eq!(
+            (&said["moves"], &said["unlisted"]),
+            (&json!([]), &json!([]))
+        );
         assert_eq!(
             names(&folder.join("out")),
             ["drawing.svg", "piece.bonekit", "still.png"]

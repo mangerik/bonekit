@@ -204,8 +204,12 @@ fn what_would_take_the_whole_computer_is_refused_at_once() {
     let laughs = "<!DOCTYPE svg [<!ENTITY a \"aaaa\"><!ENTITY b \"&a;&a;&a;&a;\">]>";
     let named = "<!DOCTYPE svg [<!ENTITY x SYSTEM \"secret.svg\">]>";
     for (piece, why) in [
-        (head(laughs), "declares entities"),
-        (head(named), "declares entities"),
+        (
+            head(laughs).replace("</svg>", "<desc>&b;</desc></svg>"),
+            "uses entities",
+        ),
+        (head(named).replace("</svg>", "&x;</svg>"), "uses entities"),
+        (head(&laughs.repeat(2)), "declares entities"),
         (
             bomb(9, |n| format!("<use href=\"#u{n}\"/>")),
             "repeats more shapes",
@@ -269,6 +273,96 @@ fn what_would_take_the_whole_computer_is_refused_at_once() {
         let said = refusal(&piece, &data);
         assert!(said.contains(why), "{why}: {said}");
     }
+}
+
+const PATH: &str = "<path d=\"M10 10h80v80h-80z\" fill=\"#f40\"/>";
+
+fn svg(inside: &str) -> String {
+    format!("<svg xmlns=\"{SVG}\" viewBox=\"0 0 100 100\">{inside}</svg>")
+}
+
+#[test]
+fn what_drawing_programs_leave_behind_is_taken_out() {
+    let plain = clean(&svg(PATH), None).unwrap().build("x").unwrap().bytes;
+    let old = "<?xml version=\"1.0\"?>\n<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"svg11.dtd\" [\n<!ENTITY a \"]>\">\n<!-- ]> -->\n]>\n";
+    let filter = "<defs><filter id=\"f\"><feOffset dy=\"4\"/></filter><mask id=\"m\"><path d=\"M0 0h1v1z\"/></mask></defs>";
+    let named = PATH.replace(
+        "<path",
+        "<path data-name=\"IMG_20261231\" aria-label=\"Happy 1234567890\"",
+    );
+    for (drawing, gone) in [
+        (format!("{old}{}", svg(PATH)), "ENTITY"),
+        (svg(&format!("{filter}{PATH}")), "feOffset"),
+        (svg(&format!("{filter}{PATH}")), "<mask"),
+        (
+            svg(&format!(
+                "<defs><switch><foreignObject/><g/></switch></defs>{PATH}"
+            )),
+            "switch",
+        ),
+        (
+            svg(&format!(
+                "<style>@charset \"utf-8\"; .a{{fill:red}}</style>{PATH}"
+            )),
+            "charset",
+        ),
+        (svg(&named), "nothing"),
+    ] {
+        let piece = clean(&drawing, None).unwrap_or_else(|r| panic!("{gone}: {r:?}"));
+        assert!(!piece.drawing.contains(gone), "{}", piece.drawing);
+        assert!(piece.build("x").unwrap().bytes == plain, "{gone}");
+        assert_eq!(clean(&piece.drawing, None), Ok(piece), "{gone}");
+    }
+}
+
+#[test]
+fn what_would_change_the_picture_is_refused_and_not_taken_out() {
+    let mask = "<mask id=\"m\"><path d=\"M0 0h50v50z\"/></mask>";
+    for (inside, why) in [
+        (
+            format!("<defs>{mask}</defs><g mask=\"url(#m)\">{PATH}</g>"),
+            "mask",
+        ),
+        (format!("{mask}{PATH}"), "mask"),
+        (format!("<switch>{PATH}</switch>"), "switch"),
+        (
+            format!("<g style=\"mix-blend-mode:multiply\">{PATH}</g>"),
+            "mix-blend-mode",
+        ),
+        // The first shape is another one when the mask before it is gone.
+        (
+            format!(
+                "<style>path:first-child{{fill:red}}</style><defs>{mask}</defs><g><defs/>{PATH}</g><defs><mask/><path id=\"p\" d=\"M0 0h9v9z\"/></defs><use href=\"#p\"/>"
+            ),
+            "<mask> has no place",
+        ),
+    ] {
+        let said = clean(&svg(&inside), None).and_then(|p| p.build("x").map(|_| ()));
+        let said = said.err().map_or("went through".into(), |r| r.why);
+        assert!(said.contains(why), "{why}: {said}");
+    }
+    // Numbers that Bonekit reads are still numbers.
+    let (_, data) = switch();
+    let far = into("<path data-line=\"1e9\" d=\"M0 0h1v1z\"/>");
+    assert!(refusal(&far, &data).contains("a number in data-line"));
+    // The reason names the line in the file as it was given.
+    let below = format!("<!DOCTYPE svg [\n\n]>\n{}", svg("<script/>"));
+    assert_eq!(clean(&below, None).unwrap_err().line, Some(4));
+}
+
+#[test]
+fn nobody_has_to_look_at_more_than_a_hundred_movements() {
+    let many = |n: usize| -> String {
+        let clips = (0..n).map(|i| format!("[clip.c{i}]\nlength = 1\n"));
+        with(&clips.collect::<String>())
+    };
+    let own = switch()
+        .1
+        .lines()
+        .filter(|l| l.starts_with("[clip.") || l.starts_with("[state."))
+        .count();
+    assert!(clean(&switch().0, Some(&many(99 - own))).is_ok());
+    assert!(refusal(&switch().0, &many(101)).contains("more than 100 movements"));
 }
 
 #[test]

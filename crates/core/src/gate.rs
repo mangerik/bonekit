@@ -54,6 +54,18 @@ const HOLDS: [&str; 9] = [
     "stop",
 ];
 const ONLY_WORDS: [&str; 3] = ["desc", "title", "metadata"];
+/// What drawing programs leave in a file although nothing shows it. Where something does, the piece is refused.
+const UNSHOWN: [&str; 3] = ["filter", "mask", "switch"];
+/// Attributes that Bonekit reads itself, and reads as numbers.
+const OWN_NUMBERS: [&str; 5] = [
+    "data-box",
+    "data-line",
+    "data-size",
+    "data-spacing",
+    "data-weight",
+];
+/// Movements of all kinds. A person looks at each of them before a piece is shown.
+const MOVEMENTS: usize = 100;
 const XLINK: &str = "http://www.w3.org/1999/xlink";
 
 /// Why a piece does not get through, and where.
@@ -86,20 +98,91 @@ fn line(text: &str, at: usize) -> Option<usize> {
 /// need, and otherwise byte for byte as it was.
 pub fn clean(drawing: &str, data: Option<&str>) -> Result<Piece, Refused> {
     let data = data.map(clean_data).transpose()?;
-    let drawing = clean_drawing(drawing)?;
-    Ok(Piece { drawing, data })
+    if drawing.len() > DRAWING {
+        return no(D, None, "the drawing is larger than 1 MB");
+    }
+    let whole = without_doctype(drawing)?;
+    let (drawing, doubt) = clean_drawing(&whole)?;
+    let piece = Piece { drawing, data };
+    // Only when nothing at all has changed was it something that nobody sees.
+    if let Some((what, here)) = doubt {
+        let before = Piece {
+            drawing: whole,
+            data: piece.data.clone(),
+        };
+        let before = before.build("piece")?.bytes;
+        if piece.build("piece").map(|c| c.bytes) != Ok(before) {
+            return no(D, here, format!("{what} has no place in a drawing"));
+        }
+    }
+    Ok(piece)
 }
+
+/// The drawing without its document type and without what that declares, which nothing unfolds. The lines stay where they
+/// are, so that a reason names the right one.
+fn without_doctype(text: &str) -> Result<String, Refused> {
+    const TYPE: &str = "<!DOCTYPE";
+    let mut at = 0;
+    // Only comments and notes to programs stand before it.
+    loop {
+        at += text[at..].len()
+            - text[at..]
+                .trim_start_matches([' ', '\t', '\r', '\n', '\u{feff}'])
+                .len();
+        let skip = [("<!--", "-->"), ("<?", "?>")];
+        let Some((_, end)) = skip.iter().find(|(b, _)| text[at..].starts_with(b)) else {
+            break;
+        };
+        match text[at..].find(end) {
+            Some(n) => at += n + end.len(),
+            None => break,
+        }
+    }
+    if !text[at..].starts_with(TYPE) {
+        return Ok(text.into());
+    }
+    let (from, mut inside, mut quote) = (at, false, None);
+    at += TYPE.len();
+    let end = loop {
+        let Some(c) = text[at..].chars().next() else {
+            return no(D, line(text, from), "the drawing is cut off");
+        };
+        if quote.is_none() && text[at..].starts_with("<!--") {
+            let Some(n) = text[at..].find("-->") else {
+                return no(D, line(text, at), "the drawing is cut off");
+            };
+            at += n + 3;
+            continue;
+        }
+        at += c.len_utf8();
+        match (quote, c) {
+            (Some(q), c) if q == c => quote = None,
+            (Some(_), _) => {}
+            (None, '"' | '\'') => quote = Some(c),
+            (None, '[') => inside = true,
+            (None, ']') => inside = false,
+            (None, '>') if !inside => break at,
+            (None, _) => {}
+        }
+    };
+    let lines = "\n".repeat(text[from..end].matches('\n').count());
+    Ok(format!("{}{lines}{}", &text[..from], &text[end..]))
+}
+
+/// Something that was taken out although it could be seen, and where it stood.
+type Doubt = Option<(String, Option<usize>)>;
 
 const D: &str = "drawing.svg";
 const T: &str = "character.toml";
 
-fn clean_drawing(text: &str) -> Result<String, Refused> {
-    if text.len() > DRAWING {
-        return no(D, None, "the drawing is larger than 1 MB");
-    }
-    let mut cut = tags(text)?;
+fn clean_drawing(text: &str) -> Result<(String, Doubt), Refused> {
+    let (mut cut, mut doubt) = tags(text)?;
     let doc = match svg::parse(text) {
         Ok(doc) => doc,
+        Err(e) if e.to_string().contains("entity") => {
+            let why = "the drawing uses entities. Save it as a plain SVG";
+            return no(D, Some(e.line), why);
+        }
         Err(e) => return no(D, Some(e.line), e.to_string()),
     };
     let root = doc.root_element();
@@ -137,6 +220,11 @@ fn clean_drawing(text: &str) -> Result<String, Refused> {
                     cut.push(node.range());
                     continue;
                 }
+                if UNSHOWN.contains(&name) {
+                    cut.push(node.range());
+                    doubt.get_or_insert((format!("<{name}>"), here));
+                    continue;
+                }
                 kept.insert(node.id());
                 if !HOLDS.contains(&name) && name != "style" && !SHAPES.contains(&name) {
                     let more = match name {
@@ -161,7 +249,7 @@ fn clean_drawing(text: &str) -> Result<String, Refused> {
         );
     }
     drawn(text, &doc)?;
-    Ok(without(text, cut))
+    Ok((without(text, cut), doubt))
 }
 
 /// Looks at one element, and gives the attributes that nothing reads.
@@ -195,7 +283,9 @@ fn attributes(text: &str, el: Node, here: Option<usize>) -> Result<Vec<Range<usi
             return no(D, here, "style holds a comment");
         }
         // Names, and words that are kept so that they can be written again.
-        let words = link || ["id", "class", "data-text", "data-font", "data-made"].contains(&name);
+        let noted = ["data-", "aria-"].iter().any(|n| low.starts_with(n));
+        let noted = noted && !OWN_NUMBERS.contains(&name);
+        let words = link || noted || ["id", "class"].contains(&name);
         if !words && !numbers(value) {
             return no(D, here, format!("a number in {} is too large", short(name)));
         }
@@ -267,6 +357,7 @@ fn numbers(value: &str) -> bool {
 
 /// Looks at a style sheet, and gives how many rules it has.
 fn sheet_of(sheet: &str, here: Option<usize>) -> Result<usize, Refused> {
+    let sheet = charset(sheet).map_or(sheet, |n| &sheet[n..]);
     if sheet.contains('@') || outside(sheet) {
         return no(D, here, "<style> brings something from outside");
     }
@@ -286,6 +377,15 @@ fn sheet_of(sheet: &str, here: Option<usize>) -> Result<usize, Refused> {
     Ok(plain.matches('{').count())
 }
 
+/// Where a style sheet goes on that begins with the letters it is written in. All of them are UTF-8 here.
+fn charset(sheet: &str) -> Option<usize> {
+    let rest = sheet.trim_start().strip_prefix("@charset")?;
+    let (named, after) = rest.split_once(';')?;
+    let named = named.trim().trim_matches(['"', '\'']);
+    let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    named.chars().all(plain).then(|| sheet.len() - after.len())
+}
+
 /// The comments of a style sheet.
 fn notes(text: &str, at: Range<usize>) -> Vec<Range<usize>> {
     let mut out = vec![];
@@ -303,12 +403,12 @@ fn notes(text: &str, at: Range<usize>) -> Vec<Range<usize>> {
 /// Goes over the marks of the file without building anything from them, because a file that lies very deep takes the
 /// parser a very long time. Gives what says nothing about the drawing: the document type, the words between the marks, and
 /// the comments of a style sheet.
-fn tags(text: &str) -> Result<Vec<Range<usize>>, Refused> {
+fn tags(text: &str) -> Result<(Vec<Range<usize>>, Doubt), Refused> {
     let bytes = text.as_bytes();
     let (mut at, mut deep, mut many) = (0, 0usize, 0usize);
     // Where the style sheet began that is being read, and where the last mark ended.
     let (mut sheet, mut last) = (None, 0);
-    let mut cut = vec![];
+    let (mut cut, mut doubt) = (vec![], None);
     let unfinished = |at| no(D, line(text, at), "the drawing is cut off");
     while let Some(n) = text[at..].find('<') {
         at += n;
@@ -354,6 +454,10 @@ fn tags(text: &str) -> Result<Vec<Range<usize>>, Refused> {
         if name == Some("style") {
             if let Some(began) = sheet.take() {
                 cut.extend(notes(text, began..from));
+                if let Some(n) = charset(&text[began..from]) {
+                    cut.push(began..began + n);
+                    doubt.get_or_insert(("@charset".to_string(), line(text, began)));
+                }
             }
             if bytes[from + 1] != b'/' && bytes[end - 2] != b'/' {
                 sheet = Some(end);
@@ -375,7 +479,7 @@ fn tags(text: &str) -> Result<Vec<Range<usize>>, Refused> {
             }
         }
     }
-    Ok(cut)
+    Ok((cut, doubt))
 }
 
 /// How much is drawn when everything that refers to something else is followed. It adds up and draws nothing, so a file
@@ -512,6 +616,12 @@ fn clean_data(text: &str) -> Result<String, Refused> {
             return no(T, at, format!("the data cannot be read: {}", e.message()));
         }
     };
+    let all = table.get_ref().iter();
+    let all = all.filter(|(key, _)| ["clip", "state", "value"].contains(&&key.get_ref()[..]));
+    let all = all.filter_map(|(_, kinds)| Some(kinds.get_ref().as_table()?.len()));
+    if all.sum::<usize>() > MOVEMENTS {
+        return no(T, None, format!("it has more than {MOVEMENTS} movements"));
+    }
     for (key, value) in table.get_ref() {
         known(&plain, key.get_ref(), key.span().start, value.get_ref())?;
     }

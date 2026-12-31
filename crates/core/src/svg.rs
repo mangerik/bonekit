@@ -891,7 +891,9 @@ impl<'a> Reader<'_, 'a> {
     fn enter(&mut self, el: Node<'a, 'a>, outer: &State<'a>) -> Option<State<'a>> {
         let name = el.tag_name().name();
         for a in el.attributes() {
-            let known = a.name().starts_with("data-") || ATTRIBUTES.contains(&a.name());
+            // Notes, and what is read to somebody who does not see the picture.
+            let noted = ["data-", "aria-"].iter().any(|n| a.name().starts_with(n));
+            let known = noted || ATTRIBUTES.contains(&a.name());
             if a.namespace().is_none() && name != "svg" && !known {
                 self.error(
                     el,
