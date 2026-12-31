@@ -602,7 +602,7 @@ Lalu baca `bonekit guide data` dan `bonekit guide movement`, atau `bonekit guide
 - Yang termasuk tanah tetap di sana: bayangan, atau cahaya yang dijatuhkan lampu. Saat lampunya bergerak, cahayanya sedikit berputar bersama lampunya dan tidak pernah turun ke bawah tanah.
 - Garis-garis terbuka yang saling bersilangan tetap utuh. Kelompokkan menurut apa yang digambarkannya, lalu gerakkan kelompoknya.
 
-**Gerakan yang diminta didahulukan**, dan paling banyak diperhatikan. Lalu `[idle]` yang tenang, saat ia bernapas dan berdiri seperti digambar: di awalnya tidak seorang pun boleh melihat perbedaan dengan gambarnya. Saat berjalan, telapak yang di tanah diam di atasnya, langkahnya sepanjang yang dimungkinkan kakinya, dan badannya naik turun sedikit, sekali setiap langkah.
+**Gerakan yang diminta didahulukan**, dan paling banyak diperhatikan. Untuk lambaian, anggukan, sorakan, dan sejenisnya, mulailah dengan [`bonekit move`](#gerakan-siap-pakai), lalu ubah yang ditulisnya sampai cocok dengan gambar ini. Lalu `[idle]` yang tenang, saat ia bernapas dan berdiri seperti digambar: di awalnya tidak seorang pun boleh melihat perbedaan dengan gambarnya. Saat berjalan, telapak yang di tanah diam di atasnya, langkahnya sepanjang yang dimungkinkan kakinya, dan badannya naik turun sedikit, sekali setiap langkah.
 
 **Lihat, dengan urutan ini**, memakai `bonekit look`:
 

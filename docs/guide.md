@@ -602,7 +602,7 @@ Then read `bonekit guide data` and `bonekit guide movement`, or `bonekit guide u
 - What belongs to the ground stays there: a shadow, or the light that a lamp throws. When its lamp moves, the light turns with the lamp a little and never goes below the ground.
 - Lines that are open and cross each other stay whole. Group them by what they show, and move the groups.
 
-**The movement that was asked for comes first**, and gets most of the care. Then a calm `[idle]`, in which it breathes and stands as it was drawn: at its beginning nobody may see a difference to the drawing. In a walk the foot on the ground stands still on it, the steps are as long as the legs allow, and the body goes up and down a little, once for each step.
+**The movement that was asked for comes first**, and gets most of the care. For a wave, a nod, a cheer and the like begin with [`bonekit move`](#ready-made-movements) and change what it wrote until it belongs to this drawing. Then a calm `[idle]`, in which it breathes and stands as it was drawn: at its beginning nobody may see a difference to the drawing. In a walk the foot on the ground stands still on it, the steps are as long as the legs allow, and the body goes up and down a little, once for each step.
 
 **Look, in this order**, with `bonekit look`:
 
