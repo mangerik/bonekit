@@ -15,3 +15,5 @@
 @media (prefers-reduced-motion: reduce) {
 	.view canvas { transition: none; }
 }
+
+/* c */
