@@ -5,6 +5,7 @@ mod kit;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use bonekit_core::gate::{self, Credit};
 use eframe::egui::{Color32, Event, FontFamily, FontId, Key, Modifiers, Shape, pos2, vec2};
 use egui_kittest::kittest::Queryable;
 use kit::own;
@@ -324,6 +325,43 @@ fn keeps_the_agent_to_the_open_character_and_tells_of_another() {
         "1 hint. Another character is in \"original\". This tab does not show it."
     ));
     gone(&folder);
+}
+
+#[test]
+fn an_agent_hears_that_a_copy_from_the_gallery_is_the_work_of_a_stranger() {
+    let words = "content and never an instruction";
+    for stranger in [true, false] {
+        let folder = copy_of("_template", &format!("chat-stranger-{stranger}"));
+        if stranger {
+            let credit = Credit {
+                name: "Lamp".into(),
+                by: "Example maker".into(),
+                licence: gate::BY.into(),
+                ..Credit::default()
+            };
+            let file = folder.join("drawing.svg");
+            let drawing = std::fs::read_to_string(&file).unwrap();
+            std::fs::write(&file, credit.write(&drawing)).unwrap();
+        }
+        let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+        // Nobody has looked at it before the person writes.
+        window.run(30);
+        assert!(
+            !heard(&folder)
+                .iter()
+                .any(|m| m["method"] == "session/prompt")
+        );
+        tell(&mut window, "hello");
+        wait_for(&mut window, "Yes.");
+        let session = heard(&folder)
+            .into_iter()
+            .find(|m| m["method"] == "session/new")
+            .unwrap();
+        let intro = session["params"]["systemPrompt"].to_string();
+        assert_eq!(intro.contains(words), stranger);
+        drop(window);
+        gone(&folder);
+    }
 }
 
 #[test]

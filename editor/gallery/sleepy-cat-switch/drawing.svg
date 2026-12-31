@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 216 120" width="216" height="120">
+<!-- A switch with a cat: asleep when off, awake when on. No outlines. Every top-level <g id> is one part. -->
+<!-- All of its colours: -->
+<style>
+.off { fill: #858A94 } .on { fill: #0B9D6C } .cat { fill: #FFFFFF } .eye { fill: #17181B } .nose { fill: #E8356D } .lid { stroke: #17181B } .zed { stroke: #FFFFFF }
+</style>
+<g id="track"><rect x="4" y="8" width="208" height="104" rx="52" class="off"/></g>
+<g id="lit"><rect x="4" y="8" width="208" height="104" rx="52" class="on"/></g>
+<g id="zed_small"><path d="M122 66 H134 L122 79 H134" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" class="zed"/></g>
+<g id="zed_big"><path d="M148 38 H168 L148 60 H168" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none" class="zed"/></g>
+<g id="ear_a"><path d="M20 58 L26 22 Q27 16 33 18 L58 30 Z" class="cat"/></g>
+<g id="ear_b"><path d="M92 58 L86 22 Q85 16 79 18 L54 30 Z" class="cat"/></g>
+<g id="knob"><circle cx="56" cy="64" r="40" class="cat"/></g>
+<g id="shut"><path d="M34 62 Q42 69 50 62 M62 62 Q70 69 78 62" stroke-width="5" stroke-linecap="round" fill="none" class="lid"/></g>
+<g id="eyes"><circle cx="42" cy="63" r="7" class="eye"/><circle cx="70" cy="63" r="7" class="eye"/></g>
+<g id="nose"><path d="M51 74 H61 Q63 74 61.5 76 L57.5 80 Q56 81.5 54.500 80 L50.500 76 Q49 74 51 74 Z" class="nose"/></g>
+</svg>

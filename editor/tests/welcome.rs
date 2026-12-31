@@ -186,6 +186,53 @@ fn skipped_it_leads_to_the_components_and_one_is_taken_without_a_folder() {
     remove(&home);
 }
 
+/// Goes there with Tab, as somebody without a mouse does.
+fn tab_to(window: &mut Window, name: &str) {
+    for _ in 0..120 {
+        window.key(Key::Tab);
+        let on = |w: &Window| {
+            let mut all = w.harness.query_all_by_label(name);
+            all.any(|n| n.is_focused())
+        };
+        if on(window) {
+            return;
+        }
+    }
+    panic!("Tab does not lead to {name}");
+}
+
+#[test]
+fn leads_past_the_gallery_with_the_keys_and_with_less_motion() {
+    let _alone = never_started("less");
+    let _ = std::fs::remove_file(settings().join("folders.txt"));
+    let home = home("gallery");
+    let mut window = first_start();
+    window.harness.state_mut().set_home(home.clone());
+    let ctx = window.harness.ctx.clone();
+    // Nothing is asked of this program, so it need not be there.
+    let program = home.join("bonekit-ai");
+    window.harness.state_mut().show_gallery(program, &ctx);
+    window.press("Skip for now");
+    window.settle();
+    window.picture("gallery-after-the-welcome");
+    tab_to(&mut window, "Kirana, By Bonekit");
+    window.key(Key::Enter);
+    window.settle();
+    window.run(10);
+    let before = window.harness.render().unwrap();
+    window.run(60);
+    assert!(
+        before == window.harness.render().unwrap(),
+        "it stands still"
+    );
+    tab_to(&mut window, "Open in Bonekit");
+    window.key(Key::Enter);
+    window.until(|app| app.document().is_some());
+    assert!(home.join("kirana/drawing.svg").is_file());
+    drop(window);
+    remove(&home);
+}
+
 #[test]
 fn goes_on_and_back_with_the_keys_and_opens_a_copy_of_an_example() {
     let _alone = never_started("less");

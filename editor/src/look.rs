@@ -64,6 +64,8 @@ pub const HIT: Color32 = Color32::from_rgb(0xe8, 0x69, 0x5c);
 pub const NEXT: Color32 = Color32::from_rgb(0x8a, 0x8a, 0x90);
 /// A small dot for what is fine.
 pub const GOOD: Color32 = Color32::from_rgb(0x5f, 0xbf, 0x8a);
+/// Something that waits for somebody.
+pub const WAITS: Color32 = Color32::from_rgb(0xe8, 0xb3, 0x4b);
 
 /// The plain stage, its ground, and the dark edge of everything that is drawn over a character.
 pub const SHEET: Color32 = Color32::from_rgb(0xe9, 0xee, 0xf2);

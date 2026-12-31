@@ -111,6 +111,36 @@ pub fn set_welcomed() {
     set_word("welcome.txt", "shown");
 }
 
+/// The name and the page of the person as they stood on the last piece that they shared.
+pub fn maker() -> [String; 2] {
+    let text = word("maker.txt").unwrap_or_default();
+    let mut lines = text.lines().map(String::from);
+    [0, 1].map(|_| lines.next().unwrap_or_default())
+}
+
+pub fn set_maker([by, link]: [&str; 2]) {
+    set_word("maker.txt", &format!("{by}\n{link}\n"));
+}
+
+/// Whether the editor looks once a day for new pieces in the gallery. Nobody has asked for that before they turn it on.
+pub fn gallery() -> bool {
+    word("gallery.txt").as_deref() == Some("on")
+}
+
+pub fn set_gallery(on: bool) {
+    set_word("gallery.txt", if on { "on" } else { "off" });
+}
+
+/// When it did so last, in seconds since 1970.
+pub fn looked_for_gallery() -> u64 {
+    let last = word("looked-for-gallery.txt").and_then(|w| w.parse().ok());
+    last.unwrap_or(0)
+}
+
+pub fn set_looked_for_gallery(now: u64) {
+    set_word("looked-for-gallery.txt", &now.to_string());
+}
+
 /// The newest version whose news were told here. An editor before v0.1.0-alpha.19 did not write it down.
 pub fn told_version() -> Option<String> {
     word("version.txt")

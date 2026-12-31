@@ -24,6 +24,7 @@ use crate::clips;
 use crate::draw::{self, art};
 use crate::film::STRIP;
 use crate::first::{self, First};
+use crate::gallery::{self, Gallery};
 use crate::icons::icon;
 use crate::look::{
     self, BOLD, BRIGHT, EDGE, FAINT, HIT, MEDIUM, MUTED, PANEL, RAISED, SIZE, SMALL, SOFT, TEXT,
@@ -120,6 +121,8 @@ pub enum For {
 
 pub struct Start {
     pub folder: Option<PathBuf>,
+    /// Where a new character goes while no folder is known.
+    pub home: PathBuf,
     /// The words for a new character, and its name.
     words: String,
     name: String,
@@ -167,6 +170,7 @@ pub enum Pressed {
     Report,
     /// The page of Bonekit AI in the settings.
     Account,
+    Gallery(gallery::Pressed),
 }
 
 /// Whether a folder is one for characters and none itself. It may still be empty.
@@ -349,6 +353,7 @@ impl Start {
         let recent = settings::recent();
         let mut start = Start {
             folder: None,
+            home: std::env::home_dir().unwrap_or_default().join("Bonekit"),
             words: String::new(),
             name: String::new(),
             kind: For::Game,
@@ -460,10 +465,11 @@ impl Start {
         self.trouble = None;
     }
 
-    /// Where a new folder belongs: the one in view, unless that holds finished files, which it would take the place of.
-    pub fn place(&self) -> Option<&Path> {
+    /// Where a new folder belongs: into the one in view, unless that holds finished files, which it would take the place of.
+    pub fn place(&self) -> &Path {
         let files = self.cards.iter().any(|c| c.path.is_file());
-        self.folder.as_deref().filter(|_| !files)
+        let folder = self.folder.as_deref().filter(|_| !files);
+        folder.unwrap_or(&self.home)
     }
 
     /// Whether every card and every component has its picture.
@@ -571,7 +577,7 @@ impl Start {
         whole: Rect,
         painter: &Painter,
         chat: &mut Chat,
-        home: &Path,
+        gallery: &mut Gallery,
         calm: bool,
     ) -> Option<Pressed> {
         self.refresh(painter, ui.pixels_per_point());
@@ -583,8 +589,21 @@ impl Start {
         let main = whole.with_min_x(side.right());
         ui.painter().rect_filled(side, 0.0, PANEL);
         ui.painter().rect_filled(main, 0.0, WELL);
-        let asked = self.side(ui, side, chat);
-        let pressed = self.page(ui, main, painter, chat, home, calm).or(asked);
+        let mut leaves = false;
+        let asked = self.side(ui, side, chat, &mut leaves);
+        if gallery.is_open() {
+            gallery.pass(ui.ctx());
+            if leaves {
+                gallery.wall.leave();
+            }
+            if gallery.wall.is_page() {
+                let home = self.place();
+                let pressed = gallery.page(ui, main, painter, home, calm);
+                return asked.or(pressed.map(Pressed::Gallery));
+            }
+        }
+        let pressed = self.page(ui, main, painter, chat, gallery, calm);
+        let pressed = pressed.or(asked);
         // The key works while nothing has the keyboard that takes letters.
         let free = ui.is_enabled() && !chat.menu && !ui.ctx().text_edit_focused();
         let n = free && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::N));
@@ -592,7 +611,7 @@ impl Start {
     }
 
     /// The folders that were used before, and at the lower end the agent and the settings.
-    fn side(&mut self, ui: &mut Ui, r: Rect, chat: &Chat) -> Option<Pressed> {
+    fn side(&mut self, ui: &mut Ui, r: Rect, chat: &Chat, leaves: &mut bool) -> Option<Pressed> {
         let mut pressed = None;
         let p = ui.painter().with_clip_rect(r);
         let logo = Rect::from_min_size(r.min + vec2(14.0, 14.0), vec2(24.0, 24.0));
@@ -637,6 +656,7 @@ impl Start {
         });
         look::fade(inside.painter(), &shown, PANEL);
         if let Some(folder) = wanted {
+            *leaves = true;
             self.show(&folder);
         }
         let place = row(low);
@@ -680,7 +700,7 @@ impl Start {
         r: Rect,
         painter: &Painter,
         chat: &mut Chat,
-        home: &Path,
+        gallery: &mut Gallery,
         calm: bool,
     ) -> Option<Pressed> {
         let mut pressed = None;
@@ -729,7 +749,9 @@ impl Start {
             let extra = extra + if below { 28.0 + SLIM } else { 0.0 };
             let shelf_high = self.shelf.as_ref().map_or(0.0, |s| s.high(wide));
             let shelf = rim + canvas + GAP + high + extra + 32.0;
-            let top = shelf + shelf_high + 28.0;
+            let row_at = shelf + shelf_high + 28.0;
+            let row_high = gallery.is_open().then(|| gallery.wall.high(wide));
+            let top = row_at + row_high.map_or(0.0, |high| high + 24.0);
             let rows = self.cards.len().div_ceil(columns).max(1) as f32;
             let all = top + HEAD + (size.y + WORDS + down) * rows + 12.0;
             let all = if self.folder.is_none() {
@@ -789,7 +811,7 @@ impl Start {
             }
             let place = whole.min + vec2(rim, shelf);
             let place = Rect::from_min_size(place, vec2(wide, shelf_high));
-            let home = self.place().unwrap_or(home).to_path_buf();
+            let home = self.place().to_path_buf();
             let shelf = self.shelf.as_mut();
             let taken = shelf.and_then(|s| s.ui(ui, place, painter, &home, calm));
             match taken {
@@ -803,6 +825,13 @@ impl Start {
                     }
                 }
                 None => {}
+            }
+            if let Some(high) = row_high {
+                let place = whole.min + vec2(rim, row_at);
+                let place = Rect::from_min_size(place, vec2(wide, high));
+                if gallery.wall.row(ui, place, painter, calm) {
+                    gallery.look(ui.ctx());
+                }
             }
             let below = Rect::from_min_max(whole.min + vec2(rim, top), whole.max - vec2(rim, 0.0));
             pressed = pressed

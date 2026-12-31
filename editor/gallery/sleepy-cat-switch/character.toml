@@ -1,0 +1,48 @@
+# A switch with a cat. Off, it sleeps. On, it wakes up, rolls over and twitches its ears.
+# Its colours are all in <style> at the top of drawing.svg. Points are [x, y] in drawing.svg, y down.
+
+[character]
+kind = "ui"
+box = [0, 0, 216, 120]
+pixels = 640
+
+# From back to front. `at` is the point that a part turns and grows round, `on` the part that it goes along with.
+[parts]
+track = {}
+lit = { at = [108, 60] }
+zed_small = { at = [128, 72] }
+zed_big = { at = [158, 49] }
+ear_a = { at = [36, 40], on = "knob" }
+ear_b = { at = [76, 40], on = "knob" }
+knob = { at = [56, 64] }
+shut = { at = [56, 64], on = "knob" }
+eyes = { at = [56, 63], on = "knob" }
+nose = { at = [56, 77], on = "knob" }
+
+# Asleep
+[idle]
+"lit.scale" = [0, 0]
+"eyes.scale" = [1, 0]
+
+[state.on]
+length = 1.2
+loop = false
+fade = 0.4
+"lit.scale" = [1, 1]
+"zed_small.scale" = [0, 0]
+"zed_big.scale" = [0, 0]
+"shut.scale" = [0, 0]
+"knob.pos" = [[0.0, [0, 0]], [0.06, [-3, 0]], [0.3, [108, 0], 0.5], [0.44, [102, 0], -1.8], [0.58, [104, 0], -1.8], [1.2, [104, 0]]]
+"knob.scale" = [[0.0, [1, 1]], [0.06, [1.1, 0.9]], [0.2, [1.08, 0.94]], [0.34, [0.92, 1.07], 0.5], [0.48, [1.03, 0.98], -1.8], [0.62, [1, 1], -1.8], [1.2, [1, 1]]]
+"eyes.scale" = [[0.0, [1, 0]], [0.08, [1, 0]], [0.2, [1.2, 1.2], 0.5], [0.34, [1, 1], -1.8], [0.82, [1, 1]], [0.88, [1, 0.12]], [0.96, [1, 1]], [1.2, [1, 1]]]
+ear_a = [[0.0, 0], [0.3, -14, 0.5], [0.44, 7, -1.8], [0.58, 0, -1.8], [0.68, -18, 0.5], [0.8, 0, -1.8], [1.2, 0]]
+ear_b = [[0.0, 0], [0.3, -14, 0.5], [0.44, 7, -1.8], [0.58, 0, -1.8], [1.2, 0]]
+
+[state.hover]
+"knob.scale" = [1.04, 1.02]
+ear_a = -7
+ear_b = 7
+
+[state.press]
+fade = 0.06
+"knob.scale" = [1.08, 0.92]

@@ -24,6 +24,7 @@ mod draw;
 mod earth;
 mod film;
 mod first;
+mod gallery;
 mod hand;
 mod icons;
 mod joints;

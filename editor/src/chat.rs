@@ -1325,11 +1325,14 @@ impl Chat {
                     return self.fault(blind(&name), None);
                 }
                 let place = result.pointer("/agentCapabilities/sessionCapabilities/systemPrompt");
-                let intro = acp::intro(
+                let mut intro = acp::intro(
                     &talk.agent.program,
                     commands,
                     crate::document::is_drawing(&talk.folder),
                 );
+                if crate::gallery::is_of_a_stranger(&talk.folder) {
+                    intro += acp::STRANGER;
+                }
                 let has_place = place.is_some_and(|p| !p.is_null());
                 let session = acp::session(
                     &talk.folder,
@@ -2402,6 +2405,7 @@ mod tests {
             for alone in [false, true] {
                 let intro = acp::intro(Path::new(program), false, alone);
                 assert_eq!(own_words(&intro), "");
+                assert_eq!(own_words(&(intro.clone() + acp::STRANGER)), "");
                 assert_eq!(
                     intro.contains("no character.toml") || intro.contains("write no "),
                     alone

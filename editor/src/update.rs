@@ -124,7 +124,7 @@ fn megabytes(bytes: u64) -> String {
     said.strip_suffix(".0").map_or(said.clone(), String::from)
 }
 
-fn now() -> u64 {
+pub fn now() -> u64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.map_or(0, |s| s.as_secs())
 }
@@ -145,17 +145,23 @@ fn told() -> Option<Told> {
     (how == "failed").then_some(Told { version, trouble })
 }
 
+/// `bonekit-ai`, which lies beside the editor if it is there at all.
+pub fn helper() -> Option<PathBuf> {
+    let editor = std::env::current_exe().and_then(std::fs::canonicalize);
+    let name = if cfg!(windows) {
+        "bonekit-ai.exe"
+    } else {
+        "bonekit-ai"
+    };
+    let program = editor.ok()?.with_file_name(name);
+    program.is_file().then_some(program)
+}
+
 impl Update {
     pub fn new(ctx: &egui::Context) -> Update {
         let editor = std::env::current_exe().and_then(std::fs::canonicalize);
         let editor = editor.unwrap_or_default();
-        let name = if cfg!(windows) {
-            "bonekit-ai.exe"
-        } else {
-            "bonekit-ai"
-        };
-        let program = editor.with_file_name(name);
-        let program = program.is_file().then_some(program);
+        let program = helper();
         let known = program.is_some() && settings::folder().is_some();
         let wait = if TRIED {
             Duration::ZERO

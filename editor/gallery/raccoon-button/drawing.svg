@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 72" width="120" height="72">
+<!-- A raccoon behind a Buy now button. The page draws the button and lays it over the lower edge. No outlines. -->
+<!-- All of its colours: -->
+<style>
+.fur { fill: #858A94 } .mask { fill: #3A3D47 } .white { fill: #FFFFFF } .eye { fill: #17181B } .coin { fill: #F5B21E } .mark { fill: #B97A06 }
+.arm { stroke: #858A94 } .lid { stroke: #FFFFFF }
+</style>
+<g id="head">
+<path class="fur" d="M34 42 L33 20 Q33 15 38 17 L53 28 Z"/><path class="fur" d="M86 42 L87 20 Q87 15 82 17 L67 28 Z"/>
+<path class="mask" d="M37 33 L37 23 L47 30 Z"/><path class="mask" d="M83 33 L83 23 L73 30 Z"/>
+<path class="fur" d="M60 25 C78 25 88 36 90 50 L97 60 L88 62 C86 68 84 72 84 76 V112 H36 V76 C36 72 34 68 32 62 L23 60 L30 50 C32 36 42 25 60 25Z"/>
+<path class="white" d="M35 41 Q42 30 56 37 L56 41 Q44 36 35 41Z"/><path class="white" d="M85 41 Q78 30 64 37 L64 41 Q76 36 85 41Z"/>
+<path class="mask" d="M60 42 C55 37 40 36 35 45 C31 52 29 57 30 60 C40 63 52 58 60 52 C68 58 80 63 90 60 C91 57 89 52 85 45 C80 36 65 37 60 42Z"/>
+<ellipse class="white" cx="60" cy="63" rx="14" ry="10"/>
+<path class="eye" d="M55 56 Q60 53.5 65 56 Q64 61 60 62 Q56 61 55 56Z"/>
+</g>
+<g id="eyes"><circle cx="47" cy="47" r="7.5" class="white"/><circle cx="73" cy="47" r="7.5" class="white"/></g>
+<g id="pupils"><circle cx="48" cy="47" r="4.2" class="eye"/><circle cx="72" cy="47" r="4.2" class="eye"/></g>
+<g id="happy"><path d="M41 49 Q47 42 53 49" fill="none" stroke-width="3.6" stroke-linecap="round" class="lid"/><path d="M67 49 Q73 42 79 49" fill="none" stroke-width="3.6" stroke-linecap="round" class="lid"/></g>
+<g id="paw"><path class="mask" d="M20 74 V67 Q20 62 23.5 62 Q25.5 62 26 64 Q27 61 30 61 Q33 61 34 64 Q34.5 62 36.5 62 Q40 62 40 67 V74Z"/></g>
+<g id="coin"><circle class="coin" cx="96" cy="23" r="12"/><rect class="mark" x="93.5" y="15.5" width="5" height="15" rx="2.5"/></g>
+<g id="arm"><path d="M110 128 L97 37" fill="none" stroke-width="11" stroke-linecap="round" class="arm"/>
+<path class="mask" d="M87 34 Q86 28 89.5 28 Q92 28 92.5 31 Q92.5 26.5 96 26.5 Q99.500 26.500 99.500 31 Q100.500 28 103 28.500 Q106 30 104.500 36 Q103 42 96 42 Q89 41 87 34Z"/></g>
+</svg>

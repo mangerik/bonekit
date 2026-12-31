@@ -22,7 +22,7 @@ pub use clips::is_reserved;
 pub use mesh::Mesh;
 pub use new::{
     Begin, DRAWN, FINISHED, Finished, LOADER, MASCOT, PICTURE, SWITCH, TEMPLATE, make_folder,
-    make_from_picture,
+    make_from_picture, make_shared,
 };
 pub use problem::{About, Problem};
 pub use rig::{BY_ITSELF, PartOnBones};

@@ -23,8 +23,8 @@ pub struct Example {
     pub name: &'static str,
     /// Who it is, in two or three words.
     pub about: &'static str,
-    drawing: &'static str,
-    data: &'static str,
+    pub drawing: &'static str,
+    pub data: &'static str,
     /// What it does when it is pressed, one after the other, and how far that reaches.
     acts: &'static [(Act, Reach)],
 }

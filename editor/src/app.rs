@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bonekit_core::Scene;
+use bonekit_core::gate::Credit;
 use bonekit_play::Character;
 use eframe::egui::text::{LayoutJob, TextFormat, TextWrapping};
 use eframe::egui::{
@@ -31,6 +32,7 @@ use crate::draw::{BLANK, Draw};
 use crate::earth::{self, Soil};
 use crate::film;
 use crate::first::{self, First};
+use crate::gallery::{self, Gallery};
 use crate::hand::{Hand, Moment, Pick};
 use crate::icons::icon;
 use crate::joints::Kind;
@@ -198,11 +200,14 @@ struct Tab {
     kinds: Option<Rect>,
     /// Where the bar over the thing that is tried begins, so that the name does not lie on it.
     tried_from: f32,
+    /// Who has made it, if it came from the gallery, until the note about that is closed.
+    credit: Option<Credit>,
 }
 
 impl Tab {
     fn new(id: u64, document: Option<Document>, chat: Chat) -> Tab {
         let first = document.as_ref().and_then(|d| First::of(&d.path));
+        let credit = document.as_ref().and_then(|d| Credit::read(&d.drawing));
         Tab {
             id,
             document,
@@ -243,6 +248,7 @@ impl Tab {
             aside: None,
             kinds: None,
             tried_from: 0.0,
+            credit,
         }
     }
 
@@ -417,8 +423,6 @@ pub struct App {
     preferences: Option<Preferences>,
     /// The welcome of the first start, over everything else.
     welcome: Option<Welcome>,
-    /// Where it puts characters while no folder is known.
-    home: PathBuf,
     /// The agent that is connected as soon as the person has read where the words go.
     connecting: Option<String>,
     /// A question with a field was answered while the field was empty.
@@ -433,6 +437,8 @@ pub struct App {
     /// The card with what is new, and what it will tell as soon as nothing else asks for an answer.
     news: Option<News>,
     untold: Option<News>,
+    /// What people share, and the card for one's own piece.
+    gallery: Gallery,
     /// The card for a report, and what was written on it before it was closed.
     report: Option<Report>,
     /// The card for what was put into a page, and those who show such pages to the browser.
@@ -482,7 +488,6 @@ impl App {
             crumb: Rect::NOTHING,
             preferences: None,
             welcome: None,
-            home: std::env::home_dir().unwrap_or_default().join("Bonekit"),
             connecting: None,
             refused: false,
             crash: report::new_crash(),
@@ -491,6 +496,7 @@ impl App {
             says_slow: None,
             news: None,
             untold: None,
+            gallery: Gallery::new(&cc.egui_ctx),
             report: None,
             page: None,
             servers: vec![],
@@ -561,7 +567,10 @@ impl App {
     /// Shows the welcome, over what is open.
     fn welcome(&mut self, ctx: &egui::Context) {
         let home = self.start.folder.clone();
-        self.welcome = Some(Welcome::new(ctx, home.unwrap_or_else(|| self.home.clone())));
+        self.welcome = Some(Welcome::new(
+            ctx,
+            home.unwrap_or_else(|| self.start.home.clone()),
+        ));
     }
 
     fn write_tabs(&self) {
@@ -778,7 +787,7 @@ impl App {
                 let asks = tab.ground.waits() || tab.compares.is_some() || alive;
                 tab.ready && !document.busy() && !tab.show.busy() && !asks
             }
-            None => self.start.settled(),
+            None => self.start.settled() && (!self.gallery.is_open() || self.gallery.wall.ready()),
         }
     }
 
@@ -890,7 +899,7 @@ impl App {
         if let Some(welcome) = &mut self.welcome {
             welcome.home.clone_from(&folder);
         }
-        self.home = folder;
+        self.start.home = folder;
     }
 
     /// Why something could not be attached.
@@ -1792,8 +1801,10 @@ impl App {
             (movie::NAME, "film", ""),
             ("Settings", "settings", &keys[1][..]),
             (report::NAME, "flag", ""),
+            (gallery::SHARE, "share", ""),
         ];
-        let Some(pressed) = look::list(ui, whole, self.crumb, &rows, 2) else {
+        let rows = &rows[..rows.len() - usize::from(!self.can_share())];
+        let Some(pressed) = look::list(ui, whole, self.crumb, rows, 2) else {
             return;
         };
         self.menu = false;
@@ -1802,7 +1813,8 @@ impl App {
             Listed::Row(1) => self.choose_folder(ui.ctx()),
             Listed::Row(2) => self.open_film(ui.input(|i| i.time)),
             Listed::Row(3) => self.open_preferences(),
-            Listed::Row(_) => self.report_problem(),
+            Listed::Row(4) => self.report_problem(),
+            Listed::Row(_) => self.open_share(ui.ctx()),
             Listed::Beside => {}
         }
     }
@@ -2000,6 +2012,29 @@ impl App {
                     .on_hover_text(format!("{}\n{about}", movie::NAME))
             }
         });
+        let share = self.can_share().then(|| {
+            let sign = self.tab.document.as_ref();
+            let sign = sign.and_then(|d| self.gallery.sign(&d.path));
+            let (response, at) = if narrow {
+                let r = place(28.0);
+                let share = look::tool(ui, r, "share", gallery::SHARE, "", None);
+                (share, r.right_top() + vec2(-5.0, 6.0))
+            } else {
+                let r = place(look::button_width(p, "Share", true));
+                let share = look::button(ui, r, Some("share"), "Share", Weight::Quiet);
+                (
+                    share.on_hover_text(gallery::SHARE),
+                    r.left_top() + vec2(27.0, 7.0),
+                )
+            };
+            match sign {
+                Some((says, color)) => {
+                    look::ring(p, at, 3.0, color, PANEL);
+                    response.on_hover_text(says)
+                }
+                None => response,
+            }
+        });
         let name = "Copy for agent";
         let keys = look::keys("Ctrl+Shift+C");
         let copy = if across < WIDE {
@@ -2025,6 +2060,9 @@ impl App {
         if film.is_some_and(|f| f.clicked()) {
             self.open_film(ui.input(|i| i.time));
         }
+        if share.is_some_and(|s| s.clicked()) {
+            self.open_share(ui.ctx());
+        }
         if web.is_some_and(|w| w.clicked()) {
             self.put_in_a_page();
         }
@@ -2049,6 +2087,59 @@ impl App {
     fn can_film(&self) -> bool {
         let drawing = self.tab.document.as_ref().is_some_and(Document::is_drawing);
         (self.tab.shown.is_some() || drawing) && !self.tab.is_new()
+    }
+
+    /// Who has made the piece that this is a copy of, until somebody closes it. The drawing goes on saying it.
+    fn credit(&mut self, ui: &Ui, sky: Rect, [left, right]: [f32; 2]) {
+        let Some(credit) = &self.tab.credit else {
+            return;
+        };
+        let part = |weight, color| TextFormat::simple(look::font(weight, SIZE), color);
+        let [licence, _] = gallery::licence(&credit.licence);
+        let mut job = LayoutJob::default();
+        job.append("From the gallery: ", 0.0, part(TEXT, SOFT));
+        job.append(&credit.name, 0.0, part(MEDIUM, BRIGHT));
+        let by = format!(" by {} · {licence}", credit.by);
+        job.append(&by, 0.0, part(TEXT, SOFT));
+        job.wrap = TextWrapping::truncate_at_width((sky.width() - 120.0).max(60.0));
+        let whole = job.text.clone();
+        let words = ui.painter().layout_job(job);
+        let size = vec2(words.size().x + 14.0 + 38.0, 34.0);
+        // Behind the name, or below it beside the tools.
+        let at = match left + size.x <= right {
+            true => pos2(left, sky.top() + look::RIM),
+            false => sky.min + vec2(look::RIM + 46.0, look::RIM + 42.0),
+        };
+        let r = Rect::from_min_size(at, size);
+        // What lies under it is not taken through it.
+        let read = ui.interact(r, ui.scope_id().with("credit"), Sense::click());
+        let role = egui::Role::Label;
+        read.widget_info(|| egui::WidgetInfo::labeled(role, true, &whole));
+        look::float(ui.painter(), r);
+        let at = pos2(r.left() + 14.0, r.center().y - words.size().y / 2.0);
+        ui.painter().galley(at, words, SOFT);
+        let close = Rect::from_center_size(pos2(r.right() - 18.0, r.center().y), vec2(26.0, 26.0));
+        if look::tool(ui, close, "x", "Close this note", "", None).clicked() {
+            self.tab.credit = None;
+        }
+    }
+
+    /// Whether there is something that can be shared: what lies here as a drawing, and is finished.
+    fn can_share(&self) -> bool {
+        let folder = self.tab.document.as_ref().is_some_and(Document::is_folder);
+        self.gallery.is_open() && folder && !self.tab.is_new()
+    }
+
+    /// Opens the card for sharing what is in view. Nothing goes anywhere by this.
+    fn open_share(&mut self, ctx: &egui::Context) {
+        if let Some(document) = self.tab.document.as_ref().filter(|_| self.can_share()) {
+            self.gallery.open(document, ctx);
+        }
+    }
+
+    /// Shows the gallery and asks this program for it, for tests.
+    pub fn show_gallery(&mut self, program: PathBuf, ctx: &egui::Context) {
+        self.gallery = Gallery::of(Some(program), ctx);
     }
 
     /// Opens the card for a film of what is in view, with what is chosen on the stage.
@@ -2470,10 +2561,11 @@ impl App {
     }
 
     /// The name and what it is, at the top left of the stage. Pressed, it shows what else it can be.
-    fn name_it(&mut self, ui: &Ui, sky: Rect) {
+    /// Gives the end of it and how far there is room behind it.
+    fn name_it(&mut self, ui: &Ui, sky: Rect) -> [f32; 2] {
         let (Some(being), Some(document)) = (self.being(), &self.tab.document) else {
             self.tab.kinds = None;
-            return;
+            return [sky.left() + look::RIM, sky.left()];
         };
         let p = ui.painter().with_clip_rect(sky);
         let name = p.layout_no_wrap(document.name.clone(), look::font(MEDIUM, SIZE), BRIGHT);
@@ -2488,7 +2580,7 @@ impl App {
         };
         if r.right() > room {
             self.tab.kinds = None;
-            return;
+            return [r.left(), room];
         }
         look::float(&p, r);
         let says = format!("{}, {kind}", document.name);
@@ -2515,6 +2607,7 @@ impl App {
         {
             self.tab.kinds = (!open).then_some(r);
         }
+        [r.right() + 8.0, room]
     }
 
     /// What it can be. Choosing another one asks the agent for it, because its joints and moves are others too.
@@ -2840,7 +2933,7 @@ impl App {
         let Some((name, _)) = &mut self.tab.calling else {
             return;
         };
-        let home = self.start.place().unwrap_or(&self.home).to_path_buf();
+        let home = self.start.place().to_path_buf();
         self.refused &= name.is_empty();
         let mut letters = name.chars();
         let fits = letters.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
@@ -3017,6 +3110,7 @@ impl App {
             moves: self.tab.stage.shows.moves,
             dock: self.dock,
             update: self.update.about(),
+            gallery: self.gallery.is_open(),
         }
     }
 
@@ -3138,6 +3232,7 @@ impl App {
             }
             Wish::Updates(on) => settings::set_updates(on),
             Wish::LookForUpdate => self.update.look_now(ctx),
+            Wish::Gallery(on) => self.gallery.switched(on),
             Wish::OpenFolder => self.choose_folder(ctx),
             Wish::ForgetFolder(folder) => self.start.forget(&folder),
             Wish::StopBuilding(character) => {
@@ -3313,6 +3408,11 @@ impl App {
         self.show_page(ui, whole);
         let calm = self.tab.show.calm;
         self.films.card(ui, whole, &self.painter, &self.film, calm);
+        if let Some(gallery::Asked::Browse(address)) =
+            self.gallery.ui(ui, whole, &self.painter, calm)
+        {
+            (self.browse)(&address);
+        }
         self.show_news(ui, whole);
         self.show_report(ui, whole);
         self.name_clip(ui, whole);
@@ -3435,6 +3535,7 @@ impl App {
             || self.news.is_some()
             || self.page.is_some()
             || self.films.asks()
+            || self.gallery.asks()
             || self.stops
     }
 
@@ -3900,7 +4001,9 @@ impl eframe::App for App {
             self.tab.chat.look();
             let (painter, calm) = (&self.painter, self.tab.show.calm);
             let chat = &mut self.tab.chat;
-            match self.start.ui(ui, whole, painter, chat, &self.home, calm) {
+            let gallery = &mut self.gallery;
+            let pressed = self.start.ui(ui, whole, painter, chat, gallery, calm);
+            match pressed {
                 Some(Pressed::Settings) => self.open_preferences(),
                 Some(Pressed::Report) => self.report_problem(),
                 Some(Pressed::Account) => {
@@ -3908,8 +4011,13 @@ impl eframe::App for App {
                     self.preferences = Some(Preferences::of_service());
                 }
                 Some(Pressed::Character(path)) => self.open(&path, &ctx),
+                Some(Pressed::Gallery(pressed)) => match pressed {
+                    gallery::Pressed::Open(folder) => self.open(&folder, &ctx),
+                    gallery::Pressed::Browse(address) => (self.browse)(&address),
+                    gallery::Pressed::Mine(own) => self.gallery.open_mine(&own),
+                },
                 Some(Pressed::Take(one)) => {
-                    let home = self.start.place().unwrap_or(&self.home);
+                    let home = self.start.place();
                     match shelf::take(one, home) {
                         Ok(folder) => self.open(&folder, &ctx),
                         Err(trouble) => {
@@ -4265,7 +4373,8 @@ impl eframe::App for App {
         if let Some(document) = self.tab.document.as_mut().filter(|_| idle) {
             document.end_gesture();
         }
-        self.name_it(ui, sky);
+        let room = self.name_it(ui, sky);
+        self.credit(ui, sky, room);
         self.problems(ui, sky);
         if self.tab.document.is_some() {
             self.side(ui, areas.left);

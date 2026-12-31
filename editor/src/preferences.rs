@@ -81,6 +81,8 @@ pub struct Now<'a> {
     pub dock: bool,
     /// Whether this copy can look for a newer version, whether it does so just now, and what came of it.
     pub update: (bool, bool, Option<&'a str>),
+    /// The gallery is there for people.
+    pub gallery: bool,
 }
 
 /// What was asked for.
@@ -108,6 +110,7 @@ pub enum Wish {
     Dock(bool),
     Updates(bool),
     LookForUpdate,
+    Gallery(bool),
     OpenFolder,
     ForgetFolder(PathBuf),
     StopBuilding(PathBuf),
@@ -721,6 +724,15 @@ fn about(c: &mut Column, now: &Now) -> Option<Wish> {
     }
     c.ends();
     c.note("Bonekit asks bonekit.com for one small file and says nothing about you or your drawings. As on every page of the web, the server sees the address of your connection. A new version is downloaded from GitHub, only when you press the button.");
+    if now.gallery {
+        c.group("Gallery");
+        let on = settings::gallery();
+        let about = "Once a day. Without this it asks only when you open the gallery";
+        if c.switch("Look for new pieces", about, on) {
+            wish = Some(Wish::Gallery(!on));
+        }
+        c.ends();
+    }
     c.group("On this computer");
     let bonekit = now.chat.found.bonekit.as_ref();
     match bonekit {
