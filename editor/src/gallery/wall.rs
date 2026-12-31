@@ -293,6 +293,8 @@ pub struct Wall {
     fresh: usize,
     view: View,
     kind: Option<Kind>,
+    /// Whether bonekit.com may be asked. Somebody has opened the gallery, or wants to hear of new pieces by itself.
+    pub may: bool,
     /// It was asked for the list, and when it has come last.
     pub looks: bool,
     came: Option<Instant>,
@@ -325,6 +327,7 @@ impl Wall {
             fresh: 0,
             view: View::Row,
             kind: None,
+            may: false,
             looks: false,
             came: None,
             offline: false,
@@ -346,7 +349,15 @@ impl Wall {
         self.view != View::Row
     }
 
+    /// From now on also what is not on this computer yet may come.
+    pub fn opens(&mut self) {
+        if !std::mem::replace(&mut self.may, true) {
+            self.stills.retain(|_, still| still.is_some());
+        }
+    }
+
     pub fn show_all(&mut self) {
+        self.opens();
         (self.view, self.kind) = (View::All, None);
     }
 
@@ -429,6 +440,11 @@ impl Wall {
         if name == STILL {
             return;
         }
+        if why == "not_here" && self.may {
+            // It was opened meanwhile, so it is asked for once more.
+            self.slots.remove(id);
+            return;
+        }
         let why = match why {
             "gone" => "This piece is no longer in the gallery",
             "unreachable" | "no_answer" => "No internet now. This one was not here before",
@@ -491,6 +507,7 @@ impl Wall {
         if matches!(self.slots.get(id), Some(Slot::Not(_))) {
             self.slots.remove(id);
         }
+        self.opens();
         self.refused = None;
         self.view = View::One(id.into(), from_all);
     }

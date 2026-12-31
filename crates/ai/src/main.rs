@@ -182,7 +182,8 @@ fn gallery(words: &[&str]) -> Result<(), Value> {
     match words {
         ["list"] => g.list(false),
         ["list", "--known"] => g.list(true),
-        ["files", name, ids @ ..] if !ids.is_empty() => g.files(name, ids),
+        ["files", "--known", name, ids @ ..] if !ids.is_empty() => g.files(name, ids, true),
+        ["files", name, ids @ ..] if !ids.is_empty() => g.files(name, ids, false),
         ["send"] => g.send(None),
         ["send", file] => g.send(Some(std::path::Path::new(file))),
         ["again", own] => g.again(own),

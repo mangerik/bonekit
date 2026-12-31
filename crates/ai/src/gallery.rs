@@ -213,7 +213,8 @@ impl Gallery {
     }
 
     /// One file of each of these pieces: a line `file` with its path, or `no_file` with the reason.
-    pub fn files(&self, name: &str, ids: &[&str]) -> Result<(), Value> {
+    /// With `known` nobody is asked for one that is not here.
+    pub fn files(&self, name: &str, ids: &[&str], known: bool) -> Result<(), Value> {
         let kept = self.kept();
         let left = Mutex::new(ids.iter());
         let lost = Mutex::new(None);
@@ -221,7 +222,7 @@ impl Gallery {
             for _ in 0..ids.len().min(4) {
                 all.spawn(|| {
                     while let Some(id) = left.lock().ok().and_then(|mut l| l.next().copied()) {
-                        match self.file(&kept["list"], name, id) {
+                        match self.file(&kept["list"], name, id, known) {
                             Ok(path) => {
                                 say("file", json!({ "id": id, "name": name, "path": path }))
                             }
@@ -247,10 +248,10 @@ impl Gallery {
         }
     }
 
-    fn file(&self, list: &Value, name: &str, id: &str) -> Result<PathBuf, Value> {
+    fn file(&self, list: &Value, name: &str, id: &str, known: bool) -> Result<PathBuf, Value> {
         let gone = || fail("gone", "This piece is no longer in the gallery.");
         let wrong = || fail("wrong_file", "What came is not what the list promises.");
-        let known = FILES.iter().find(|f| f.0 == name).ok_or_else(wrong)?;
+        let most = FILES.iter().find(|f| f.0 == name).ok_or_else(wrong)?;
         let piece = list["pieces"]
             .as_array()
             .into_iter()
@@ -261,7 +262,7 @@ impl Gallery {
         let (Some(bytes), Some(sum)) = (said["bytes"].as_u64(), said["sha256"].as_str()) else {
             return Err(wrong());
         };
-        if bytes > known.1 {
+        if bytes > most.1 {
             return Err(wrong());
         }
         let folder = self.store.pieces.join("files").join(id);
@@ -270,6 +271,9 @@ impl Gallery {
         let here = path.metadata().is_ok_and(|m| m.len() == bytes);
         if here && read(&path).is_ok_and(|b| is_it(&b)) {
             return Ok(path);
+        }
+        if known {
+            return Err(fail("not_here", "This is not on this computer yet."));
         }
         let (status, _, got) = self.get(&format!("/gallery/v1/files/{id}/{name}"), None, bytes)?;
         match status {

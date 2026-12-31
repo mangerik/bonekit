@@ -299,7 +299,11 @@ impl Gallery {
 
     /// Asks bonekit.com what is in the gallery, unless it was asked just now.
     pub fn look(&mut self, ctx: &egui::Context) {
-        if !self.is_open() || !self.wall.is_old() {
+        if !self.is_open() {
+            return;
+        }
+        self.wall.opens();
+        if !self.wall.is_old() {
             return;
         }
         let waits = self.mine.iter().any(|m| m.stands() == Stands::Waits);
@@ -366,8 +370,11 @@ impl Gallery {
             }
         }
         if let Some((name, ids)) = self.wall.wish() {
-            let words = ["files", name]
+            let known = (!self.wall.may).then_some("--known");
+            let words = ["files"]
                 .into_iter()
+                .chain(known)
+                .chain([name])
                 .chain(ids.iter().map(|id| &id[..]));
             match self.start(&words.collect::<Vec<_>>(), ctx) {
                 Ok(helper) => self.fetches = Some(helper),

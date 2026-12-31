@@ -36,7 +36,12 @@ impl Place {
 cd '{}' || exit 1
 echo "$*" >>asked
 if [ "$2" = files ]; then
+  known=; if [ "$3" = --known ]; then known=1; shift; fi
   name=$3; shift 3
+  if [ -n "$known" ] && [ -f new-here ]; then
+    for id in "$@"; do echo "{{\"event\":\"no_file\",\"id\":\"$id\",\"name\":\"$name\",\"why\":\"not_here\"}}"; done
+    exit
+  fi
   if [ -f offline ]; then cat offline; exit 1; fi
   for id in "$@"; do
     if [ -f "files/$id/$name" ]; then
@@ -602,6 +607,36 @@ fn everybody_sees_it_who_has_the_program_for_it() {
     assert!(network(&place).is_empty(), "{:?}", place.asked());
 }
 
+/// Also when a list is here and its files are not, as after a daily look, or in a larger window than the last time.
+#[test]
+fn nobody_is_asked_before_somebody_opens_it() {
+    let place = Place::new("quiet");
+    place.says("known", list(&some(&place)));
+    std::fs::write(place.top.join("new-here"), "").unwrap();
+    let mut window = Window::sized(Some(place.top.clone()), SIZE, 1.0);
+    place.show(&mut window);
+    wait(&mut window, "Lamp, by Example maker");
+    window
+        .harness
+        .get_by_label("Lamp, by Example maker")
+        .hover();
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(500) {
+        std::thread::sleep(Duration::from_millis(10));
+        window.run(1);
+    }
+    assert!(place.asked().iter().any(|a| a.contains("still.png")));
+    assert!(network(&place).is_empty(), "{:?}", place.asked());
+    window.press("Lamp, by Example maker");
+    wait(&mut window, "Wave");
+    window.settle();
+    window.key(Key::Escape);
+    window.settle();
+    let asked = network(&place);
+    assert!(asked.contains(&"gallery files source.json k3m9q2x7ab".into()));
+    assert!(asked.iter().any(|a| a.contains("still.png")), "{asked:?}");
+}
+
 /// What the news lead to.
 #[test]
 fn the_news_lead_to_all_of_it() {
@@ -622,7 +657,7 @@ fn the_news_lead_to_all_of_it() {
 /// Only what asks somebody outside.
 fn network(place: &Place) -> Vec<String> {
     let mut asked = place.asked();
-    asked.retain(|a| !a.ends_with("--known"));
+    asked.retain(|a| !a.contains("--known"));
     asked
 }
 

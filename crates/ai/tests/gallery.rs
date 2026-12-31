@@ -197,7 +197,16 @@ fn a_file_is_only_taken_when_it_is_the_one_that_was_promised() {
     // It is here now, so nobody is asked again.
     let before = t.server.asked().len();
     t.ask(&["files", "still.png", "k3m9q2x7ab"], "file");
+    let known = ["files", "--known", "still.png"];
+    t.ask(&[&known[..], &["k3m9q2x7ab"]].concat(), "file");
     assert_eq!(t.server.asked().len(), before);
+    // Nor for one that is not here, as long as nobody has opened the gallery.
+    let kept = fs::read(one("other")["path"].as_str().unwrap()).unwrap();
+    fs::remove_file(one("other")["path"].as_str().unwrap()).unwrap();
+    let said = t.ask(&[&known[..], &["other"]].concat(), "no_file");
+    assert_eq!(said["why"], "not_here");
+    assert_eq!(t.server.asked().len(), before);
+    fs::write(one("other")["path"].as_str().unwrap(), kept).unwrap();
     // Changed on the disk, and another one at the address: neither is taken.
     fs::write(one("other")["path"].as_str().unwrap(), "changed").unwrap();
     let path = "/gallery/v1/files/other/still.png".to_string();
