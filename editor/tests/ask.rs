@@ -610,6 +610,43 @@ fn asks_for_a_part_of_a_character() {
     t.gone();
 }
 
+/// What is in hand has another number in the drawing before the show than in the one after it, which may not have so many.
+#[test]
+fn the_line_around_a_part_of_a_character_stays_with_something_else_in_hand() {
+    let folder = copy_of("kirana", "ask-kirana-line");
+    let mut t = Test::at(folder, &["claude-agent-acp", "bonekit"]);
+    t.window.press("Draw");
+    t.window.run(3);
+    let old = t.text();
+    t.window.press("sash");
+    t.ask("Grow the sash");
+    t.wait_for("Grow the sash");
+    t.window.press("mouth");
+    assert_eq!(t.chosen(), ["mouth"]);
+    let many: String = (0..2000)
+        .map(|i| format!("<circle cx=\"{}\" cy=\"515\" r=\"2\"/>\n", 350 + i % 150))
+        .collect();
+    let begin = "<g id=\"sash\" data-line=\"6\">\n";
+    assert!(old.contains(begin));
+    t.draw(&old.replace(begin, &format!("{begin}{many}")));
+    let mut waited = 0;
+    while !t.window.harness.state().agent_draws() {
+        t.window.run(1);
+        waited += 1;
+        assert!(waited < 300, "nothing comes");
+    }
+    // Another size asks for the line anew.
+    let mouth = t.at_shape("mouth");
+    t.window.harness.hover_at(mouth);
+    t.window.run(1);
+    t.window.harness.event(Event::Zoom(1.5));
+    t.window.run(2);
+    assert!(t.window.harness.state().agent_draws());
+    assert_eq!(t.chosen(), ["mouth"]);
+    t.end();
+    t.gone();
+}
+
 /// A hat, a cheek and a scarf that were not there, a body in another colour, and a leg less.
 fn dressed() -> String {
     let leg = NUBI.split_inclusive('\n').find(|l| l.contains("\"leg-2\""));

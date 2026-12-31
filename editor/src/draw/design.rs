@@ -81,13 +81,13 @@ pub enum Common {
 impl Draw {
     /// The shapes that a colour is for.
     pub(super) fn leaves(&self, scene: &Scene) -> Vec<usize> {
-        let all = self.chosen.iter().flat_map(|i| scene.whole(*i));
+        // All letters of words have their colour from the words, but for one that has its own.
+        let own = |i: usize, one: usize| i == one || !super::layers::is_letter(scene, i);
+        let of = |one: &usize| (*one, scene.whole(*one));
+        let all = self.chosen.iter().map(of);
+        let all = all.flat_map(|(one, whole)| whole.filter(move |i| own(*i, one)));
         all.filter(|i| {
             let e = &scene.elements[*i];
-            // All letters of words have their colour from the words, but for one that has its own.
-            if super::layers::is_letter(scene, *i) && !self.chosen.contains(i) {
-                return false;
-            }
             e.words.is_some()
                 || !e.is_group() && e.kind != "svg" && e.kind != "use" && !e.path.is_empty()
         })

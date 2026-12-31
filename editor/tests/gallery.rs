@@ -657,6 +657,43 @@ fn nobody_is_asked_before_somebody_opens_it() {
     assert!(asked.iter().any(|a| a.contains("still.png")), "{asked:?}");
 }
 
+/// The pointer was on it while nothing might come, and the second time it may.
+#[test]
+fn what_was_not_here_moves_once_somebody_has_opened_it() {
+    let place = Place::new("second-look");
+    place.says("known", list(&some(&place)));
+    std::fs::write(place.top.join("new-here"), "").unwrap();
+    let mut window = Window::sized(Some(place.top.clone()), SIZE, 1.0);
+    place.show(&mut window);
+    let lamp = "Lamp, by Example maker";
+    wait(&mut window, lamp);
+    window.harness.get_by_label(lamp).hover();
+    window.run(3);
+    let start = Instant::now();
+    let known = "gallery files --known source.json k3m9q2x7ab".to_string();
+    while !place.asked().contains(&known) {
+        assert!(start.elapsed() < Duration::from_secs(60));
+        window.run(1);
+    }
+    window.settle();
+    window.press("Gupala, by Example maker");
+    wait(&mut window, "Raung");
+    window.settle();
+    window.key(Key::Escape);
+    window.settle();
+    window.harness.get_by_label(lamp).hover();
+    let start = Instant::now();
+    let asks = "gallery files source.json k3m9q2x7ab".to_string();
+    while !network(&place).contains(&asks) {
+        assert!(
+            start.elapsed() < Duration::from_secs(60),
+            "{:?}",
+            place.asked()
+        );
+        window.run(1);
+    }
+}
+
 /// What the news lead to.
 #[test]
 fn the_news_lead_to_all_of_it() {

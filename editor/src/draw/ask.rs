@@ -204,6 +204,7 @@ impl Draw {
             }
             None => which.iter().filter_map(|i| self.ahead_of(*i)).collect(),
         };
+        let is_before = before.is_some();
         let stands = before.unwrap_or(stands);
         let scene = &*stands.scene;
         let which: Vec<usize> = which
@@ -219,9 +220,13 @@ impl Draw {
             way.scale.to_bits(),
         );
         if self.ask.line.as_ref().is_none_or(|l| l.0 != key) {
+            let seen = self.stand_seen(scene, |i| match is_before {
+                true => found(i, (&own, &self.text), (scene, &stands.text)),
+                false => self.ahead_of(i),
+            });
             let steps = stands.picture.steps.iter().filter(|s| {
                 let within = key.1.iter().any(|w| scene.within(s.element, *w));
-                within && !matches!(s.layer, Layer::Mask(_)) && self.stands_seen(scene, s.element)
+                within && !matches!(s.layer, Layer::Mask(_)) && seen[s.element]
             });
             let shapes = steps.filter_map(|s| {
                 let e = &scene.elements[s.element];
@@ -605,7 +610,10 @@ impl Draw {
             let hint = match self.chosen.is_empty() {
                 true if prompt.whole => "Say how it should move, such as: make it walk".to_string(),
                 true => "Say what to draw or to change".to_string(),
-                false => format!("What should change at {}?", few(&self.chosen_names())),
+                false => {
+                    let names: Vec<String> = self.chosen_names().collect();
+                    format!("What should change at {}?", few(&names))
+                }
             };
             let hint = words(ui, &hint, MUTED, inner, 1);
             ui.painter().galley(place.min, hint, MUTED);
@@ -1009,13 +1017,14 @@ impl Draw {
         let size = (vec2(SMALL_ONE.x, SMALL_ONE.y - NAME) * zoom).round();
         // Twice as large as they are seen, because edges are made for larger sizes.
         let size = [size.x as u32 * 2, size.y as u32 * 2];
-        let draw = |scene: &Scene, picture: &Picture| {
-            framed(painter, picture, |i| self.is_seen(scene, i), size, frame)
-        };
-        let after = draw(&now, picture);
+        let draw =
+            |seen: Vec<bool>, picture: &Picture| framed(painter, picture, |i| seen[i], size, frame);
+        let after = draw(self.stand_seen(&now, Some), picture);
         let before = old.and_then(|(scene, _, steps)| {
             let picture = Picture::new(painter, &scene, steps);
-            draw(&scene, &picture)
+            // What is in hand has other numbers there.
+            let there = |i: usize| found(i, (&now, &self.text), (&scene, &drawing));
+            draw(self.stand_seen(&scene, there), &picture)
         });
         self.ask.small = Some((key, [before, after]));
     }

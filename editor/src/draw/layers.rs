@@ -249,6 +249,16 @@ impl Layers {
                 }
             }
         }
+        // The words of a letter are marked as well.
+        let mut marked = vec![false; scene.elements.len()];
+        for i in chosen {
+            marked[*i] = true;
+            let mut at = scene.elements[*i].up;
+            while at != 0 {
+                marked[at] |= scene.elements[at].words.is_some();
+                at = scene.elements[at].up;
+            }
+        }
         self.pointed = None;
         let mut rows = self.rows(scene, order);
         rows.retain(|(i, _)| !coming[*i].0);
@@ -271,10 +281,7 @@ impl Layers {
                     self.end(ui, row, count);
                     continue;
                 }
-                let words = scene.elements[*i].words.is_some();
-                let on = chosen
-                    .iter()
-                    .any(|c| c == i || words && scene.within(*c, *i));
+                let on = marked[*i];
                 if on && new {
                     look::into_view(ui, row);
                 }
