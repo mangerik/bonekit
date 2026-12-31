@@ -261,6 +261,42 @@ fn a_name_before_a_command_counts() {
     gone(&folder);
 }
 
+/// The button is there as soon as something is not saved, and it is pressed while somebody still types.
+#[test]
+fn letters_before_the_button_that_saves_are_saved() {
+    let (folder, mut window) = open("button");
+    begin_words(&mut window);
+    for field in ["on the stage", "in the panel"] {
+        if field == "in the panel" {
+            window.press("What the words say");
+            window.key(Key::End);
+        }
+        at_once(&mut window, ".", vec![]);
+        let before = says(&text(&window));
+        let then = click(&window, "Save");
+        at_once(&mut window, " me", then);
+        assert_eq!(says(&saved(&folder)), before + " me", "{field}");
+    }
+    gone(&folder);
+}
+
+#[test]
+fn letters_in_the_panel_before_a_save_are_saved() {
+    let (folder, mut window) = open("panel");
+    begin_words(&mut window);
+    window.press("What the words say");
+    window.command(Modifiers::COMMAND, Key::A);
+    for typed in ["Buy", " now", " or never"] {
+        let before = match typed {
+            "Buy" => String::new(),
+            _ => says(&saved(&folder)),
+        };
+        at_once(&mut window, typed, vec![key(Modifiers::COMMAND, Key::S)]);
+        assert_eq!(says(&saved(&folder)), before + typed);
+    }
+    gone(&folder);
+}
+
 /// Three digits may become six, so the field waits with them until somebody leaves it. A command does leave it.
 #[test]
 fn a_short_colour_before_a_command_counts() {
