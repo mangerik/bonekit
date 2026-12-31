@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 /// The word that makes this program build one piece and end. It is for the editor alone.
 pub const ORDER: &str = "--build-a-piece";
 /// Seconds and bytes, the same as on the server.
-const MOST: [&str; 2] = ["20", "1000000000"];
+const MOST: [&str; 2] = ["20", "256000000"];
 /// How it ends when it reaches one of them.
 const TOO_MUCH: i32 = 3;
 

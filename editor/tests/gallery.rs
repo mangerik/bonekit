@@ -800,7 +800,7 @@ fn a_piece_that_takes_too_much_is_left_out() {
     place.says("known", list(&pieces));
     let real = env!("CARGO_BIN_EXE_bonekit-editor");
     // Too long, and too much memory, each with a limit that is soon reached.
-    for limits in ["1 1000000000", "60 30000000"] {
+    for limits in ["1 256000000", "60 30000000"] {
         script(
             &place.top.join("programs/editor"),
             &format!("#!/bin/sh\nexec '{real}' \"$1\" {limits}\n"),
