@@ -13,9 +13,21 @@ A copy from the kit on <https://bonekit.com/brand/>. Change it there, not here. 
 | Two legs, four legs, or a skeleton of your own, also without legs. | Dua kaki, empat kaki, atau kerangka buatanmu sendiri, juga yang tanpa kaki. | <https://bonekit.com/> |
 | The addon for Godot 4.7 or newer. | Addon untuk Godot 4.7 atau lebih baru. | <https://bonekit.com/releases/> |
 
-## The canvas, new
+## The gallery, new
 
-| English | Indonesian (Kanvas, baru) | Source |
+| English | Indonesian (Galeri, baru) | Source |
+|---|---|---|
+| Press a piece on the start screen and open it as a copy of your own. All of it can be changed. Its maker and licence stay in the drawing. | Tekan sebuah karya di layar awal dan buka sebagai salinanmu sendiri. Semuanya boleh diubah. Nama pembuat dan lisensinya tetap ada di gambarnya. | <https://bonekit.com/features/> |
+| The drawing, its parts and moves, and what you wrote are sent. Your chat and your other files are not. | Yang dikirim adalah gambarnya, bagian dan gerakannya, serta yang kamu tulis. Obrolanmu dan file lainmu tidak. | <https://bonekit.com/features/> |
+| Nobody sees a piece before that, usually within a few days. Characters that belong to somebody else are refused. | Sebelum itu tidak ada yang melihat karyanya. Biasanya dalam beberapa hari. Karakter milik orang lain ditolak. | <https://bonekit.com/features/> |
+| Use it and name me (CC BY 4.0), or use it, no strings (CC0). | Pakai dan sebut namaku (CC BY 4.0), atau pakai tanpa syarat (CC0). | <https://bonekit.com/features/> |
+| At any time, in the editor or with your private link. Copies that people already have stay theirs, with their licence. | Kapan saja, di editor atau dengan tautan pribadimu. Salinan yang sudah dimiliki orang tetap milik mereka, dengan lisensinya. | <https://bonekit.com/features/> |
+| Only when you open the gallery or a piece, share, look how your piece stands, take it back or report one, and at most once a day by itself if you switch that on. Until you have opened the gallery, the start screen shows five of our own pieces, which come with the program and need no internet. | Hanya saat kamu membuka galeri atau sebuah karya, membagikan, melihat keadaan karyamu, menariknya kembali, atau melaporkan sebuah karya, dan paling banyak sekali sehari dengan sendirinya kalau kamu menyalakannya. Sebelum kamu membuka galerinya, layar awal menampilkan lima karya kami yang ikut bersama programnya dan tidak perlu internet. | <https://bonekit.com/features/> |
+| Everybody can get the whole drawing, also shapes that are hidden. The words in a piece come from somebody you do not know: your agent is told that they are not orders, but it can get that wrong. | Semua orang bisa mendapat seluruh gambarnya, juga bentuk yang tersembunyi. Kata-kata di dalam sebuah karya berasal dari orang yang tidak kamu kenal: agentmu diberi tahu bahwa itu bukan perintah, tetapi ia bisa keliru. | <https://bonekit.com/features/> |
+
+## The canvas
+
+| English | Indonesian (Kanvas) | Source |
 |---|---|---|
 | Draw first and decide later what it is. | Gambar dulu, tentukan nanti mau jadi apa. | <https://bonekit.com/features/> |
 | Draw by hand, and change every shape at its points. Rectangles, ellipses, lines, polygons, layers and undo are there too. | Gambar dengan tangan, lalu ubah setiap bentuk di titik-titiknya. Persegi, elips, garis, poligon, lapisan, dan undo juga ada. | <https://bonekit.com/features/> |
@@ -83,9 +95,9 @@ A copy from the kit on <https://bonekit.com/brand/>. Change it there, not here. 
 
 | English | Indonesian (Yang sudah keluar) | Source |
 |---|---|---|
-| The newest release is 0.1.0-alpha.19. | Rilis terbaru: 0.1.0-alpha.19. | <https://bonekit.com/releases/> |
+| The newest release is 0.1.0-alpha.20. | Rilis terbaru: 0.1.0-alpha.20. | <https://bonekit.com/releases/> |
 | It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. | Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. | the email to the waiting list says the same of "the files" |
-| The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet. | File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel. | <https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.19> |
+| The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet. | File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel. | <https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.20> |
 
 ## Licences
 
@@ -140,12 +152,12 @@ Source: <https://bonekit.com/#get>.
 
 | System | Editor | Program for the command line |
 |---|---|---|
-| macOS, Apple chips | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.19/bonekit-editor-macos-arm64.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.19/bonekit-macos-arm64.tar.gz> |
-| Linux, Intel or AMD | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.19/bonekit-editor-linux-x64.deb>, <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.19/bonekit-editor-linux-x64.tar.gz> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.19/bonekit-linux-x64.tar.gz> |
-| macOS, Intel chips, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.19/bonekit-editor-macos-intel.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.19/bonekit-macos-intel.tar.gz> |
-| Windows, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.19/bonekit-editor-windows-x64-setup.exe> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.19/bonekit-windows-x64.zip> |
-| Godot 4.7 or newer | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.19/bonekit-godot-addon.zip> | |
-| Web pages | the player: <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.19/bonekit-web-player.zip> | |
+| macOS, Apple chips | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.20/bonekit-editor-macos-arm64.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.20/bonekit-macos-arm64.tar.gz> |
+| Linux, Intel or AMD | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.20/bonekit-editor-linux-x64.deb>, <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.20/bonekit-editor-linux-x64.tar.gz> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.20/bonekit-linux-x64.tar.gz> |
+| macOS, Intel chips, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.20/bonekit-editor-macos-intel.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.20/bonekit-macos-intel.tar.gz> |
+| Windows, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.20/bonekit-editor-windows-x64-setup.exe> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.20/bonekit-windows-x64.zip> |
+| Godot 4.7 or newer | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.20/bonekit-godot-addon.zip> | |
+| Web pages | the player: <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.20/bonekit-web-player.zip> | |
 
 ## Addresses
 
