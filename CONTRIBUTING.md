@@ -141,6 +141,8 @@ The editor [updates itself](docs/guide.md#new-versions) from a small signed file
 
 The history of `main` is one line without merge commits. Rebase your branch on `main` when it has moved; a maintainer merges it when every check is green and the review is done.
 
+A maintainer can merge several with one round of checks: `tools/merge.sh 91 93 94` puts them on top of each other in this order, tries them together, and moves `main` forward when all is green. When it is not, `main` stays, and the script says which one began it.
+
 ## Licence
 
 Bonekit is under either of the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)) or the MIT licence ([LICENSE-MIT](LICENSE-MIT)), at your option.
