@@ -34,9 +34,17 @@ pub enum No {
 /// One after the other, so that many of them together take no more than one may.
 static ONE: Mutex<()> = Mutex::new(());
 
-/// The texts as the gate lets them through, and the built file.
-pub fn build(program: &Path, drawing: &str, data: Option<&str>) -> Result<(Piece, Vec<u8>), No> {
+/// The texts as the gate lets them through, and the built file. Nothing is begun for somebody who no longer `waits`.
+pub fn build(
+    program: &Path,
+    drawing: &str,
+    data: Option<&str>,
+    waits: impl Fn() -> bool,
+) -> Result<(Piece, Vec<u8>), No> {
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    if !waits() {
+        return Err(No::NotTaken);
+    }
     let mut command = Command::new(program);
     command.arg(ORDER).args(MOST);
     command.stdin(Stdio::piped()).stdout(Stdio::piped());

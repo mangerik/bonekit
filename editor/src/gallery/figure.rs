@@ -2,7 +2,8 @@
 
 use std::panic::{UnwindSafe, catch_unwind};
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::{Arc, Weak};
 
 use bonekit_core::gate::{self, Piece, Refused};
 use bonekit_play::Character;
@@ -24,9 +25,21 @@ pub struct Looked {
     pub ground: Color32,
 }
 
+/// What is being looked at beside the window. Whoever lets go of it no longer waits.
+pub struct Looks {
+    inbox: Receiver<Result<Looked, Refused>>,
+    _waits: Arc<()>,
+}
+
+impl Looks {
+    pub fn try_recv(&self) -> Result<Result<Looked, Refused>, TryRecvError> {
+        self.inbox.try_recv()
+    }
+}
+
 /// Reads a file that is ours and only shown, so its texts are nowhere.
-pub fn look_at_built(file: PathBuf, ctx: &egui::Context) -> Receiver<Result<Looked, Refused>> {
-    beside(ctx, move || {
+pub fn look_at_built(file: PathBuf, ctx: &egui::Context) -> Looks {
+    beside(ctx, move |_| {
         let bytes = std::fs::read(file).map_err(|e| refused(e.to_string()))?;
         let piece = Piece {
             drawing: String::new(),
@@ -38,12 +51,8 @@ pub fn look_at_built(file: PathBuf, ctx: &egui::Context) -> Receiver<Result<Look
 
 /// Holds these texts against the gate and builds them, beside the window. They may be a stranger's: whatever goes wrong
 /// in there is an answer.
-pub fn look_at(
-    drawing: String,
-    data: Option<String>,
-    ctx: &egui::Context,
-) -> Receiver<Result<Looked, Refused>> {
-    beside(ctx, move || {
+pub fn look_at(drawing: String, data: Option<String>, ctx: &egui::Context) -> Looks {
+    beside(ctx, move |_| {
         let piece = gate::clean(&drawing, data.as_deref())?;
         let bytes = piece.build("piece")?.bytes;
         looked(piece, &bytes)
@@ -56,9 +65,10 @@ pub fn look_at_a_strangers(
     data: Option<String>,
     editor: PathBuf,
     ctx: &egui::Context,
-) -> Receiver<Result<Looked, Refused>> {
-    beside(ctx, move || {
-        match apart::build(&editor, &drawing, data.as_deref()) {
+) -> Looks {
+    beside(ctx, move |waits| {
+        let waits = || waits.strong_count() > 0;
+        match apart::build(&editor, &drawing, data.as_deref(), waits) {
             Ok((piece, bytes)) => looked(piece, &bytes),
             Err(No::TooMuch) => Err(refused(TOO_MUCH.into())),
             Err(No::NotTaken) => Err(refused("it cannot be built".into())),
@@ -82,16 +92,18 @@ fn looked(piece: Piece, bytes: &[u8]) -> Result<Looked, Refused> {
 
 fn beside(
     ctx: &egui::Context,
-    look: impl FnOnce() -> Result<Looked, Refused> + Send + UnwindSafe + 'static,
-) -> Receiver<Result<Looked, Refused>> {
+    look: impl FnOnce(Weak<()>) -> Result<Looked, Refused> + Send + UnwindSafe + 'static,
+) -> Looks {
     let (outbox, inbox) = channel();
     let ctx = ctx.clone();
+    let _waits = Arc::new(());
+    let still = Arc::downgrade(&_waits);
     std::thread::spawn(move || {
-        let found = catch_unwind(look);
+        let found = catch_unwind(move || look(still));
         let _ = outbox.send(found.unwrap_or_else(|_| Err(refused("it cannot be built".into()))));
         ctx.request_repaint();
     });
-    inbox
+    Looks { inbox, _waits }
 }
 
 /// A quiet colour to stand on, in the hue of the piece: dark, or light under one that is dark itself. The list of the

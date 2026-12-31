@@ -2,7 +2,6 @@
 //! Afterwards the same card says what became of it, and takes it back.
 
 use std::path::PathBuf;
-use std::sync::mpsc::Receiver;
 
 use bonekit_core::gate::{self, Credit, Refused};
 use eframe::egui::text::{LayoutJob, TextWrapping};
@@ -12,7 +11,7 @@ use eframe::egui::{
 };
 use serde_json::{Value, json};
 
-use super::figure::{self, Figure, Looked};
+use super::figure::{self, Figure, Looked, Looks};
 use super::{Mine, Said, Stands, What};
 use crate::app::above_all;
 use crate::document::Document;
@@ -79,7 +78,7 @@ pub struct Share {
     /// The piece that this one was made from, as its drawing says.
     from: Option<Credit>,
     unsaved: bool,
-    looks: Option<Receiver<Result<Looked, Refused>>>,
+    looks: Option<Looks>,
     looked: Option<Result<Ready, Refused>>,
     page: Page,
     /// What stands in the way, and the field that it is about.
@@ -449,7 +448,7 @@ impl Share {
     }
 
     pub fn ui(&mut self, ui: &mut Ui, whole: Rect, painter: &Painter, calm: bool) -> Option<Asked> {
-        if let Some(Ok(found)) = self.looks.as_ref().map(Receiver::try_recv) {
+        if let Some(Ok(found)) = self.looks.as_ref().map(Looks::try_recv) {
             self.looks = None;
             self.looked = Some(found.map(|l| Ready {
                 moves: moves(&l),
@@ -925,8 +924,8 @@ fn one_line(ui: &Ui, r: Rect, says: &str, whole: &str, color: Color32) {
     let line = ui.painter().layout_job(job);
     let heard = ui.interact(r, ui.scope_id().with(("line", whole)), Sense::hover());
     heard.widget_info(|| WidgetInfo::labeled(Role::Label, true, whole));
-    if line.elided {
-        heard.on_hover_text(says);
+    if line.elided || !whole.starts_with(says) {
+        heard.on_hover_text(whole.trim_end());
     }
     let at = pos2(r.left(), r.center().y - line.size().y / 2.0);
     ui.painter().galley(at, line, color);

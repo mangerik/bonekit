@@ -9,14 +9,14 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
-use bonekit_core::gate::{self, Credit, Refused};
+use bonekit_core::gate::{self, Credit};
 use eframe::egui::{
     self, Align2, Color32, ColorImage, Key, Modifiers, Rect, Response, ScrollArea, Sense, Stroke,
     StrokeKind, TextureHandle, TextureOptions, Ui, UiBuilder, Vec2, pos2, vec2,
 };
 use serde_json::Value;
 
-use super::figure::{self, Figure, Looked};
+use super::figure::{self, Figure, Looked, Looks};
 use super::{Mine, plain};
 use crate::acp;
 use crate::cast;
@@ -260,7 +260,7 @@ type Still = (String, Option<ColorImage>);
 enum Slot {
     /// Its two texts are on their way.
     Asked,
-    Looks(Receiver<Result<Looked, Refused>>),
+    Looks(Looks),
     Fine(Box<Figure>, bonekit_core::gate::Piece),
     /// Why there is nothing.
     Not(String),
@@ -674,6 +674,10 @@ impl Wall {
     ) -> Response {
         let name = format!("{}, {}", entry.credit.name, entry.by());
         let response = look::press_in(ui, place, "gallery", &name, None);
+        // Whoever goes on with Tab takes the screen along, and with it the next row.
+        if response.gained_focus() {
+            ui.scroll_to_rect(place.expand(BETWEEN[1]), None);
+        }
         if !ui.is_rect_visible(place) {
             return response;
         }

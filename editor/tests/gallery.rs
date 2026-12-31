@@ -283,6 +283,20 @@ fn what_the_card_lists_is_what_is_sent() {
             &format!("The drawing {}", kb(&clean.drawing))
         ));
         assert!(there(&window, &kb(clean.data.as_ref().unwrap())));
+        // Beside the pointer stand all of the names, also those that are only counted.
+        if name == "oren" {
+            let moves = |w: &Window| {
+                let all = w.harness.query_all_by_label_contains("Its parts and moves");
+                all.count()
+            };
+            let before = moves(&window);
+            window
+                .harness
+                .get_by_label_contains("Its parts and moves")
+                .hover();
+            window.run(60);
+            assert!(moves(&window) > before);
+        }
         // Also what nobody in the gallery can start is named, because it is sent.
         if name == "night-switch" {
             assert!(there(&window, "Hover") && there(&window, "Press"));
@@ -844,6 +858,24 @@ fn of_many_pieces_only_those_on_the_screen_are_drawn() {
     };
     assert!((10..80).contains(&cards(&window)), "{}", cards(&window));
     assert!(there(&window, "Lamp 0, by") && !there(&window, "Lamp 1999, by"));
+    // Tab goes on past the end of the screen, and back again.
+    let on = |window: &Window, name: &str| {
+        let mut all = window.harness.query_all_by_label_contains(name);
+        all.any(|n| n.is_focused())
+    };
+    for _ in 0..100 {
+        if on(&window, "Lamp 70, by") {
+            break;
+        }
+        window.key(Key::Tab);
+        window.run(30);
+    }
+    assert!(on(&window, "Lamp 70, by") && !there(&window, "Lamp 0, by"));
+    for _ in 0..70 {
+        window.command(eframe::egui::Modifiers::SHIFT, Key::Tab);
+        window.run(30);
+    }
+    assert!(on(&window, "Lamp 0, by"));
     // The last one is where it was, all the way down.
     window.harness.hover_at(eframe::egui::pos2(700.0, 500.0));
     for _ in 0..8 {
