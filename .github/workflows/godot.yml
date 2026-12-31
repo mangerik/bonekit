@@ -8,6 +8,10 @@ on:
     # What these scripts read. Documents alone start nothing, but for the guide, whose example scripts are run in here.
     # The last line that fits a file counts.
     paths: &paths
+      - .github/already.sh
+      - .github/cache-key.sh
+      - .github/packages.sh
+      - .github/workflows/already.yml
       - .github/workflows/godot.yml
       - Cargo.lock
       - Cargo.toml
@@ -25,15 +29,37 @@ on:
     paths: *paths
   workflow_dispatch:
 
+# Only the newest push of a pull request goes on. On main and for a tag every run is a group of its own and ends.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  # Only on main, see .github/already.sh.
+  already:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/already.yml
+    with:
+      workflow: godot.yml
+      caches: |
+        godot-check Cargo.lock
+        godot-core Cargo.lock crates/godot/Cargo.lock
+
+  # Both parts beside each other: the characters, and the Rust core.
   godot:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [check, core]
+    needs: already
+    if: ${{ !cancelled() && needs.already.outputs.green != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -43,13 +69,16 @@ jobs:
       GODOT_SHA256: cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4
     steps:
       - uses: actions/checkout@v7
+      - id: key
+        shell: bash
+        run: echo "key=$(.github/cache-key.sh godot-${{ matrix.part }} ${{ matrix.part == 'core' && 'Cargo.lock crates/godot/Cargo.lock' || 'Cargo.lock' }})" >>"$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry/cache
             ~/.cargo/registry/index
             target
-          key: godot-${{ hashFiles('Cargo.lock', 'crates/godot/Cargo.lock') }}
+          key: ${{ steps.key.outputs.key }}
       - name: Install Godot
         run: |
           cd "$RUNNER_TEMP"
@@ -59,16 +88,19 @@ jobs:
           unzip -q godot.zip
           echo "GODOT=$RUNNER_TEMP/$name" >> "$GITHUB_ENV"
       - run: tests/check.sh
+        if: matrix.part == 'check'
       - name: Compare the reference data with the tagged prototype
+        if: matrix.part == 'check'
         run: |
           git fetch --depth 1 origin tag prototype-v2
           tests/reference.sh
+      - name: Install a screen that needs no graphics card
+        run: .github/packages.sh xvfb libgl1-mesa-dri
       - name: Compare the characters with the prototype
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -qy xvfb libgl1-mesa-dri
-          xvfb-run -a tests/compare.sh --pictures
+        if: matrix.part == 'check'
+        run: xvfb-run -a tests/compare.sh --pictures
       - name: Hold the Rust core inside Godot against the runtime in GDScript
+        if: matrix.part == 'core'
         run: |
           cargo fmt --check --manifest-path crates/godot/Cargo.toml
           cargo clippy --release --locked --manifest-path crates/godot/Cargo.toml --target-dir target/godot -- -D warnings
@@ -76,6 +108,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: rust-check
+          name: rust-check-${{ matrix.part }}
           path: target/check/*.webp
           if-no-files-found: ignore
