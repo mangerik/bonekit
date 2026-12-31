@@ -60,8 +60,8 @@ const DEEPEST: usize = 128;
 /// than any memory holds. All of our largest drawing is a thousand elements.
 const MOST_COPIED: usize = 100_000;
 
-const SVG: &str = "http://www.w3.org/2000/svg";
-const SHAPES: [&str; 7] = [
+pub const SVG: &str = "http://www.w3.org/2000/svg";
+pub const SHAPES: [&str; 7] = [
     "path", "circle", "ellipse", "rect", "polygon", "polyline", "line",
 ];
 /// Not drawn where they stand.
@@ -503,6 +503,11 @@ impl<'a> Drawing<'a> {
         }
     }
 
+    /// The element with this id.
+    pub fn named(&self, id: &str) -> Option<Node<'a, 'a>> {
+        self.ids.get(id).copied()
+    }
+
     /// Everything that can be a part.
     pub fn names(&self) -> impl Iterator<Item = &'a str> {
         self.parts.keys().copied()
@@ -548,7 +553,7 @@ impl<'a> Drawing<'a> {
     }
 
     /// What `style="..."` says about an element, or a `<style>` sheet, or else its own attribute.
-    fn property(&self, el: Node<'a, 'a>, name: &str) -> Option<&'a str> {
+    pub fn property(&self, el: Node<'a, 'a>, name: &str) -> Option<&'a str> {
         let own = DeclarationTokenizer::from(el.attribute("style").unwrap_or(""));
         let own = own.filter(|d| d.name == name).last();
         // Sorted by weight, the strongest rule last.
@@ -1525,7 +1530,7 @@ fn target_id(link: &str) -> &str {
         .trim_start_matches('#')
 }
 
-fn href<'a>(el: Node<'a, 'a>) -> Option<&'a str> {
+pub fn href<'a>(el: Node<'a, 'a>) -> Option<&'a str> {
     el.attribute("href")
         .or(el.attribute(("http://www.w3.org/1999/xlink", "href")))
 }

@@ -2,6 +2,7 @@ mod beside;
 mod bytes;
 mod drawing;
 mod film;
+mod gate;
 mod guide;
 mod letters;
 mod look;
@@ -163,6 +164,28 @@ fn main() -> ExitCode {
         }
         ["mcp", folder, "--films", films] if are_folders(&[folder, films]) => {
             mcp::serve(Some(folder), Some(films)).unwrap_or_else(|text| wrong(&text))
+        }
+        ["gate", ref rest @ ..] if rest.iter().any(|w| ["--help", "-h"].contains(w)) => {
+            println!("{}", gate::HELP);
+            ExitCode::SUCCESS
+        }
+        ["gate", ref rest @ ..] => {
+            let rest: Vec<&str> = rest.iter().copied().filter(|w| *w != "--json").collect();
+            let (from, to, credit) = match rest[..] {
+                [from, to] => (from, to, None),
+                [from, to, "--credit", file] => (from, to, Some(Path::new(file))),
+                _ => return wrong("gate needs two folders"),
+            };
+            if !are_folders(&[from, to]) {
+                return wrong("gate needs two folders");
+            }
+            match gate::run(Path::new(from), Path::new(to), credit) {
+                Ok((said, passed)) => {
+                    println!("{said}");
+                    ExitCode::from(u8::from(!passed))
+                }
+                Err(text) => wrong(&text),
+            }
         }
         ["--version" | "-V"] => {
             println!("bonekit {}", env!("CARGO_PKG_VERSION"));

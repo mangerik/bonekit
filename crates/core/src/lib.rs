@@ -4,6 +4,7 @@
 mod clips;
 mod data;
 mod file;
+pub mod gate;
 mod hints;
 mod mesh;
 mod new;
