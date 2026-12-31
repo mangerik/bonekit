@@ -1,0 +1,38 @@
+name: Letters before a save
+on:
+  push:
+    branches: [mangerik/letters-try]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build --release --locked --manifest-path editor/Cargo.toml
+      - uses: actions/upload-artifact@v7
+        with: { name: editor, path: editor/target/release/bonekit-editor.exe, retention-days: 1 }
+  save:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        busy: ["no", "yes"]
+        n: [1, 2, 3]
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: editor, path: in }
+      - run: smoke/save.ps1 "$pwd\in\bonekit-editor.exe" 15
+        env: { BUSY: "${{ matrix.busy }}" }
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-${{ matrix.busy }}-${{ matrix.n }}", path: pictures, retention-days: 1 }
