@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use eframe::egui::{Event, Key, Modifiers, Pos2, Rect, Vec2, vec2};
+use eframe::egui::{Key, Modifiers, Vec2, vec2};
 use egui_kittest::kittest::Queryable;
 use kit::{Window, copy_of, own, settings};
 
@@ -47,18 +47,18 @@ fn shown(window: &Window) -> bool {
     there(window, "Got it")
 }
 
-/// The card in the picture, which is read and drawn beside the window.
+/// The leaf in the picture, which is read and drawn beside the window.
 fn wait_for_the_picture(window: &mut Window) {
     let begun = std::time::Instant::now();
-    let card = |p: &image::Rgba<u8>| p.0[2] > 230 && p.0[0] < 190 && p.0[1] < 120;
+    let leaf = |p: &image::Rgba<u8>| p.0[1] > 200 && p.0[0] < 130 && p.0[2] < 150;
     while window
         .harness
         .render()
         .unwrap()
         .pixels()
-        .filter(|p| card(p))
+        .filter(|p| leaf(p))
         .count()
-        < 5000
+        < 3000
     {
         assert!(begun.elapsed().as_secs() < 30, "there is no picture");
         std::thread::sleep(std::time::Duration::from_millis(20));
@@ -166,7 +166,9 @@ fn tells_all_that_was_missed_and_what_to_do() {
         ("version.txt", OWN),
         ("motion.txt", "full"),
     ]);
-    let mut window = start();
+    let folder = copy_of("kirana", "news-tried");
+    let mut window = Window::started(Some(folder.clone()), SIZE, 1.0);
+    window.run(3);
     tell(&mut window, "16");
     wait_for_the_picture(&mut window);
     window.picture("news");
@@ -222,25 +224,33 @@ fn tells_all_that_was_missed_and_what_to_do() {
     window.press("Try it");
     window.run(3);
     assert!(!shown(&window));
-    // Without `bonekit-ai` there is no gallery to lead to, so it is a canvas. gallery.rs has the other way.
-    assert!(window.harness.state().document().unwrap().is_drawing());
-    // With the tool for words in hand: a click, and they can be typed.
-    let least = Rect::from_min_size(Pos2::ZERO, bonekit_editor::LEAST);
-    let at = window
-        .harness
-        .state()
-        .place_of_drawing([100.0, 100.0], least);
-    window.harness.hover_at(at);
-    window.run(1);
-    window.harness.drag_at(at);
-    window.run(1);
-    window.harness.drop_at(at);
-    window.run(3);
-    window.harness.event(Event::Text("Hi".into()));
-    window.run(3);
-    window.picture("news-tried");
-    let drawing = &window.harness.state().document().unwrap().drawing;
-    assert!(drawing.contains("data-text=\"Hi\""), "{drawing}");
+    // On the character that is in view.
+    assert!(there(&window, "New clip") && !there(&window, "Try it"));
+    let document = window.harness.state().document().unwrap();
+    assert_eq!((&document.name[..], document.unsaved()), ("kirana", false));
+    window.settle();
+    assert!(there(&window, "Add Nod"));
+    drop(window);
+    own::remove(folder.parent().unwrap()).unwrap();
+}
+
+/// Who has nothing open gets a copy of Kirana, beside the characters that are there.
+#[test]
+fn leads_to_the_movements_without_a_character() {
+    let _alone = left_by(&[("welcome.txt", "shown"), ("version.txt", OWN)]);
+    let home = kit::own_folder("news-home").join("my-game");
+    std::fs::create_dir_all(&home).unwrap();
+    for _ in 0..2 {
+        let mut window = Window::started(Some(home.clone()), SIZE, 1.0);
+        tell(&mut window, "19");
+        window.press("Try it");
+        window.settle();
+        let open = window.harness.state().document().unwrap();
+        assert_eq!(open.path, home.join("kirana").canonicalize().unwrap());
+        assert!(there(&window, "Add Nod"));
+        window.picture("news-tried");
+    }
+    own::remove(home.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -262,7 +272,7 @@ fn stands_still_with_less_motion() {
         // It comes to rest at the picture that is whole.
         window.run(20);
         let one = picture(&mut window);
-        // The card leaves its place after a second and a half, and comes back.
+        // The leaf waves, and has its arms down after two seconds.
         window.run(120);
         let two = picture(&mut window);
         assert_eq!(one != two, moves, "{word}");

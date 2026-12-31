@@ -4,11 +4,16 @@
 
 # Beside the lines stands the drawing in news/, which moves. It is about the newest version.
 [picture]
-title = "The gallery is open"
-about = "Share what you made, and take what others made for your own."
+title = "Ready-made movements"
+about = "Press one, and your own character waves, nods or cheers."
 
 [[version]]
 name = "0.1.0-alpha.22"
+new = [
+  ["Give your character a movement with one press.", "Add a movement, above the clips. Yours plays each one there."],
+  ["Choose the arm, the size and the speed.", "In the Design column, until you change it by hand."],
+  ["A drawing without joints can wave too.", "Add a movement, then Show me the arm."],
+]
 mended = [
   ["What you asked for at a part stays when a save fails.", "The words were gone, and had to be written again."],
   ["You see why something could not be saved.", "In a small window too, with a button to try it again."],

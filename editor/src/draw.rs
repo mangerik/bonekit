@@ -1505,11 +1505,6 @@ impl Draw {
         self.held = None;
     }
 
-    /// With the tool for words in hand.
-    pub fn begin_with_words(&mut self) {
-        self.choose_tool(Tool::Text);
-    }
-
     /// Lets go of one thing after the other: the tool, what is chosen, the group.
     fn back_out(&mut self) {
         if self.colour.take().is_some() {

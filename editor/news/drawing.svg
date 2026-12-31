@@ -1,35 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
-<defs><linearGradient id="ink" x2="1" y2="1"><stop stop-color="#635BFF"/><stop offset="1" stop-color="#B06BFF"/></linearGradient></defs>
-<g id="cup_card">
-<rect x="14" y="30" width="100" height="84" rx="16" fill="#3A2B26"/>
+<rect id="ground" x="14" y="14" width="212" height="212" rx="22" fill="#2E2A52"/>
+<ellipse id="shade" cx="120" cy="206" rx="40" ry="7" fill="#1B1630" fill-opacity="0.55"/>
+<path id="spark_1" d="M46 60l4 9l9 4l-9 4l-4 9l-4 -9l-9 -4l9 -4z" fill="#FFD66B"/>
+<path id="spark_2" d="M194 60l4 9l9 4l-9 4l-4 9l-4 -9l-9 -4l9 -4z" fill="#FFD66B"/>
+<path id="spark_3" d="M120 24l3 7l7 3l-7 3l-3 7l-3 -7l-7 -3l7 -3z" fill="#FFD66B"/>
+<path id="arm_l" d="M76 134L46 164" fill="none" stroke="#3E8E4F" stroke-width="13" stroke-linecap="round"/>
+<path id="arm_r" d="M164 134L194 164" fill="none" stroke="#3E8E4F" stroke-width="13" stroke-linecap="round"/>
+<path id="leaf" d="M120 52Q124 52 127 57L172 121Q176 127 172 133L127 197Q120 206 113 197L68 133Q64 127 68 121L113 57Q116 52 120 52Z" fill="#6BD884"/>
+<g id="face">
+<ellipse cx="120" cy="123" rx="34" ry="28" fill="#FFF6DC"/>
+<circle cx="107" cy="119" r="4.6" fill="#1B1630"/><circle cx="133" cy="119" r="4.6" fill="#1B1630"/><path d="M110 131Q120 141 130 131" fill="none" stroke="#1B1630" stroke-width="3.6" stroke-linecap="round"/>
 </g>
-<g id="cup">
-<path d="M80 62h8a9 9 0 0 1 0 18h-8" fill="none" stroke="#2BA39B" stroke-width="6"/>
-<path d="M44 54h38v26a14 14 0 0 1-14 14h-10a14 14 0 0 1-14-14z" fill="#36BDB3"/>
-<circle cx="54" cy="71" r="2.6" fill="#1B1630"/><circle cx="72" cy="71" r="2.6" fill="#1B1630"/><path d="M59 75Q63 79.5 67 75" fill="none" stroke="#1B1630" stroke-width="2.2" stroke-linecap="round"/>
-</g>
-<g id="cloud_card">
-<rect x="126" y="30" width="100" height="84" rx="16" fill="#22324A"/>
-</g>
-<g id="cloud">
-<path d="M154 88a14 14 0 0 1-1-28a19 19 0 0 1 36-5a16.5 16.5 0 0 1 8 33z" fill="#DCE7FA"/>
-<circle cx="167" cy="72" r="2.6" fill="#1B1630"/><circle cx="185" cy="72" r="2.6" fill="#1B1630"/><path d="M172 76Q176 80.5 180 76" fill="none" stroke="#1B1630" stroke-width="2.2" stroke-linecap="round"/>
-</g>
-<g id="sprout_card">
-<rect x="14" y="126" width="100" height="84" rx="16" fill="#38331F"/>
-</g>
-<g id="sprout">
-<path d="M64 170V158" stroke="#4FC36B" stroke-width="5" stroke-linecap="round"/>
-<path d="M64 160C62 146 50 142 42 144C43 155 52 162 64 160Z" fill="#4FC36B"/>
-<path d="M64 160C66 146 78 142 86 144C85 155 76 162 64 160Z" fill="#6BD884"/>
-<path d="M44 168h40l-5 24a6 6 0 0 1-6 5h-18a6 6 0 0 1-6-5z" fill="#E58452"/>
-<circle cx="55" cy="180" r="2.6" fill="#1B1630"/><circle cx="73" cy="180" r="2.6" fill="#1B1630"/><path d="M60 184Q64 188.5 68 184" fill="none" stroke="#1B1630" stroke-width="2.2" stroke-linecap="round"/>
-</g>
-<rect id="place" x="127.5" y="127.5" width="97" height="81" rx="14.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="7 6"/>
-<path id="spark_1" d="M120 118l3 7l7 3l-7 3l-3 7l-3 -7l-7 -3l7 -3z" fill="#FFD66B"/>
-<path id="spark_2" d="M176 112l2.5 5.5l5.5 2.5l-5.5 2.5l-2.5 5.5l-2.5 -5.5l-5.5 -2.5l5.5 -2.5z" fill="#FFD66B"/>
-<path id="spark_3" d="M120 162l2.5 5.5l5.5 2.5l-5.5 2.5l-2.5 5.5l-2.5 -5.5l-5.5 -2.5l5.5 -2.5z" fill="#FFD66B"/>
-<rect id="card" x="126" y="126" width="100" height="84" rx="16" fill="url(#ink)"/>
-<path id="star" d="M176 140L184.5 157.5L203.5 160.200L189.700 173.700L193 192.700L176 183.700L159 192.700L162.300 173.700L148.5 160.200L167.5 157.5Z" fill="#FFD66B" stroke="#FFD66B" stroke-width="7" stroke-linejoin="round"/>
-<g id="smile"><circle cx="167" cy="168" r="2.6" fill="#1B1630"/><circle cx="185" cy="168" r="2.6" fill="#1B1630"/><path d="M172 172Q176 176.5 180 172" fill="none" stroke="#1B1630" stroke-width="2.2" stroke-linecap="round"/></g>
 </svg>

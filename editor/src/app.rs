@@ -21,7 +21,7 @@ use crate::agents::OWN;
 use crate::alive::{self, Alive, Comparing, Ground, SOON};
 use crate::attach::{self, Attached, Picture};
 use crate::bench::Bench;
-use crate::cast::EXAMPLES;
+use crate::cast::{EXAMPLES, KIRANA};
 use crate::chat::asked::Being;
 use crate::chat::{Chat, Message, State};
 use crate::chat_panel::{self, Go, View};
@@ -664,6 +664,24 @@ impl App {
             }
         }
         true
+    }
+
+    /// The ready-made movements for the character in view, or for a copy of Kirana when there is none.
+    fn try_movements(&mut self, ctx: &egui::Context) {
+        let own = self.tab.document.as_ref().filter(|d| d.is_folder());
+        let own = own.and_then(|d| d.character.as_ref());
+        if !own.is_some_and(|c| !crate::thing::is_ui(&c.character)) {
+            match EXAMPLES[KIRANA].put(self.start.place()) {
+                Ok(folder) => self.open(&folder, ctx),
+                Err(trouble) => {
+                    self.go_to(0, ctx);
+                    self.start.refused = Some(trouble);
+                    return;
+                }
+            }
+        }
+        self.tab.mode = Mode::Watch;
+        self.tab.add.open = true;
     }
 
     /// Opens a drawing of another program. It is copied, so that its own file stays as it is.
@@ -3147,13 +3165,7 @@ impl App {
             Some(news::Asked::Try) => {
                 self.news = None;
                 self.close_pages();
-                // A copy without `bonekit-ai` has no gallery, and tries what came before it.
-                if self.gallery.is_open() {
-                    self.go_to(0, ui.ctx());
-                    self.gallery.show_all(ui.ctx());
-                } else if self.start_drawing(ui.ctx()) {
-                    self.tab.draw.begin_with_words();
-                }
+                self.try_movements(ui.ctx());
             }
             None => {}
         }

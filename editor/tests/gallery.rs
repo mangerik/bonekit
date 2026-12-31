@@ -694,23 +694,6 @@ fn what_was_not_here_moves_once_somebody_has_opened_it() {
     }
 }
 
-/// What the news lead to.
-#[test]
-fn the_news_lead_to_all_of_it() {
-    let place = Place::new("news");
-    place.says("list", list(&some(&place)));
-    let piece = place.copy("characters/_mascot", "lamp");
-    let mut window = place.window(&piece, SIZE);
-    window
-        .harness
-        .state_mut()
-        .tell_news(Some("0.1.0-alpha.19"), "0.1.0-alpha.20");
-    window.run(3);
-    window.press("Try it");
-    wait(&mut window, "Lamp, by Example maker");
-    assert!(there(&window, "UI components") && !there(&window, "Got it"));
-}
-
 /// Only what asks somebody outside.
 fn network(place: &Place) -> Vec<String> {
     let mut asked = place.asked();

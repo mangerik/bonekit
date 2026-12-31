@@ -319,12 +319,6 @@ impl Gallery {
         }
     }
 
-    /// All of it, in the place of the start screen.
-    pub fn show_all(&mut self, ctx: &egui::Context) {
-        self.wall.show_all();
-        self.look(ctx);
-    }
-
     /// Takes what has come for the start screen, and asks for what it needs next.
     pub fn pass(&mut self, ctx: &egui::Context) {
         while let Some(got) = self.looks.as_ref().and_then(Helper::next) {
