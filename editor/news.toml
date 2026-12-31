@@ -4,8 +4,20 @@
 
 # Beside the lines stands the drawing in news/, which moves. It is about the newest version.
 [picture]
-title = "Words in a drawing"
-about = "They stay shapes, so every page and game shows them as you made them."
+title = "The gallery is open"
+about = "Share what you made, and take what others made for your own."
+
+[[version]]
+name = "0.1.0-alpha.20"
+new = [
+  ["Share what you made with everybody.", "Share, at the top right. A person looks at it first."],
+  ["Take a piece from the gallery and make it your own.", "On the start screen. The copy names its maker."],
+  ["Take back what you shared.", "In the same card. Copies that people have already stay theirs."],
+]
+mended = [
+  ["What you type in a slow moment goes where it belongs.", "Keys and letters after Esc, Enter or Tab, in the chat too."],
+  ["A drawing that cannot be read no longer stops Bonekit.", "It names the line instead."],
+]
 
 [[version]]
 name = "0.1.0-alpha.19"

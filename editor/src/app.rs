@@ -2140,6 +2140,11 @@ impl App {
         }
     }
 
+    /// As the editor begins where this `bonekit-ai` lies beside it, or none, for tests.
+    pub fn begin_beside(&mut self, helper: Option<PathBuf>, ctx: &egui::Context) {
+        self.gallery = Gallery::beside(helper, ctx);
+    }
+
     /// Shows the gallery and asks this program for it, for tests.
     /// `editor` is what builds the pieces of strangers.
     pub fn show_gallery(&mut self, program: PathBuf, editor: PathBuf, ctx: &egui::Context) {
@@ -3048,8 +3053,11 @@ impl App {
             Some(news::Asked::Try) => {
                 self.news = None;
                 self.close_pages();
-                // The picture beside the news is about words, so they are what is tried.
-                if self.start_drawing(ui.ctx()) {
+                // A copy without `bonekit-ai` has no gallery, and tries what came before it.
+                if self.gallery.is_open() {
+                    self.go_to(0, ui.ctx());
+                    self.gallery.show_all(ui.ctx());
+                } else if self.start_drawing(ui.ctx()) {
                     self.tab.draw.begin_with_words();
                 }
             }

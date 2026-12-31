@@ -346,6 +346,10 @@ impl Wall {
         self.view != View::Row
     }
 
+    pub fn show_all(&mut self) {
+        (self.view, self.kind) = (View::All, None);
+    }
+
     pub fn leave(&mut self) {
         self.view = View::Row;
         self.taking = None;
@@ -651,8 +655,7 @@ impl Wall {
             opens |= more(ui, place);
         }
         if opens {
-            self.view = View::All;
-            self.kind = None;
+            self.show_all();
         }
         opens
     }

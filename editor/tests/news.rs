@@ -47,16 +47,16 @@ fn shown(window: &Window) -> bool {
     there(window, "Got it")
 }
 
-/// The button in the picture, which is read and drawn beside the window.
+/// The card in the picture, which is read and drawn beside the window.
 fn wait_for_the_picture(window: &mut Window) {
     let begun = std::time::Instant::now();
-    let button = |p: &image::Rgba<u8>| p.0[2] > 230 && p.0[0] < 190 && p.0[1] < 120;
+    let card = |p: &image::Rgba<u8>| p.0[2] > 230 && p.0[0] < 190 && p.0[1] < 120;
     while window
         .harness
         .render()
         .unwrap()
         .pixels()
-        .filter(|p| button(p))
+        .filter(|p| card(p))
         .count()
         < 5000
     {
@@ -72,10 +72,10 @@ fn start() -> Window {
     window
 }
 
-/// As if this were v0.1.0-alpha.19, for somebody who had this one before.
+/// As if this were v0.1.0-alpha.20, for somebody who had this one before.
 fn tell(window: &mut Window, seen: &str) {
     let app = window.harness.state_mut();
-    app.tell_news(Some(&format!("0.1.0-alpha.{seen}")), "0.1.0-alpha.19");
+    app.tell_news(Some(&format!("0.1.0-alpha.{seen}")), "0.1.0-alpha.20");
     window.run(3);
 }
 
@@ -125,7 +125,7 @@ fn waits_for_what_is_open_and_covers_nothing_that_asks() {
     assert!(!shown(&window));
     window.command(Modifiers::COMMAND, Key::Comma);
     window.press("About");
-    tell(&mut window, "18");
+    tell(&mut window, "19");
     assert!(!shown(&window), "not over the settings");
     window.press("Report a problem");
     window.key(Key::Escape);
@@ -150,7 +150,7 @@ fn waits_for_what_is_open_and_covers_nothing_that_asks() {
             .is_some()
     };
     assert!(asks(&window));
-    tell(&mut window, "18");
+    tell(&mut window, "19");
     assert!(asks(&window) && !shown(&window));
     window.key(Key::Escape);
     window.run(3);
@@ -172,12 +172,15 @@ fn tells_all_that_was_missed_and_what_to_do() {
     window.picture("news");
     assert!(there(
         &window,
-        "Now 0.1.0-alpha.19. You had 0.1.0-alpha.16."
+        "Now 0.1.0-alpha.20. You had 0.1.0-alpha.16."
     ));
     let top = |w: &Window, name: &str| w.harness.get_by_label(name).rect().top();
     let order = [
         "Do this after the update",
         "Update the Godot addon and the web player too.",
+        "Share what you made with everybody.",
+        "Take back what you shared.",
+        "0.1.0-alpha.19",
         "Write words in a drawing.",
         "Round corners, blend two colours, join shapes.",
         "See where your agent draws.",
@@ -208,7 +211,7 @@ fn tells_all_that_was_missed_and_what_to_do() {
     assert!(!shown(&window));
     // Without anything to do there is no box, and in the smallest window all of it has its place.
     window.harness.set_size(bonekit_editor::LEAST);
-    tell(&mut window, "18");
+    tell(&mut window, "19");
     wait_for_the_picture(&mut window);
     window.picture("news-least");
     assert!(!there(&window, "Do this after the update"));
@@ -219,6 +222,7 @@ fn tells_all_that_was_missed_and_what_to_do() {
     window.press("Try it");
     window.run(3);
     assert!(!shown(&window));
+    // Without `bonekit-ai` there is no gallery to lead to, so it is a canvas. gallery.rs has the other way.
     assert!(window.harness.state().document().unwrap().is_drawing());
     // With the tool for words in hand: a click, and they can be typed.
     let least = Rect::from_min_size(Pos2::ZERO, bonekit_editor::LEAST);
@@ -248,7 +252,7 @@ fn stands_still_with_less_motion() {
             ("motion.txt", word),
         ]);
         let mut window = start();
-        tell(&mut window, "18");
+        tell(&mut window, "19");
         wait_for_the_picture(&mut window);
         // Behind the card the start screen may still draw its own pictures.
         let picture = |window: &mut Window| {
@@ -258,7 +262,7 @@ fn stands_still_with_less_motion() {
         // It comes to rest at the picture that is whole.
         window.run(20);
         let one = picture(&mut window);
-        // The words are chosen after a second and a half, and written again.
+        // The card leaves its place after a second and a half, and comes back.
         window.run(120);
         let two = picture(&mut window);
         assert_eq!(one != two, moves, "{word}");

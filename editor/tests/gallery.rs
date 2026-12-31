@@ -584,11 +584,39 @@ fn a_refusal_says_why() {
 }
 
 #[test]
-fn nobody_sees_any_of_it_yet() {
-    let place = Place::new("off");
+fn everybody_sees_it_who_has_the_program_for_it() {
+    let place = Place::new("open");
     let piece = place.copy("characters/_mascot", "lamp");
-    let window = Window::sized(Some(piece), SIZE, 1.0);
-    assert!(!there(&window, "Share"));
+    for has in [true, false] {
+        let mut window = Window::sized(Some(piece.clone()), SIZE, 1.0);
+        let ctx = window.harness.ctx.clone();
+        let helper = has.then(|| place.top.join("programs/bonekit-ai"));
+        window.harness.state_mut().begin_beside(helper, &ctx);
+        window.run(3);
+        assert_eq!(there(&window, "Share"), has);
+        window.press("Home");
+        window.run(3);
+        assert_eq!(there(&window, "See what people made"), has);
+    }
+    // Nobody has pressed anything of it, so nobody was asked.
+    assert!(network(&place).is_empty(), "{:?}", place.asked());
+}
+
+/// What the news lead to.
+#[test]
+fn the_news_lead_to_all_of_it() {
+    let place = Place::new("news");
+    place.says("list", list(&some(&place)));
+    let piece = place.copy("characters/_mascot", "lamp");
+    let mut window = place.window(&piece, SIZE);
+    window
+        .harness
+        .state_mut()
+        .tell_news(Some("0.1.0-alpha.19"), "0.1.0-alpha.20");
+    window.run(3);
+    window.press("Try it");
+    wait(&mut window, "Lamp, by Example maker");
+    assert!(there(&window, "UI components") && !there(&window, "Got it"));
 }
 
 /// Only what asks somebody outside.

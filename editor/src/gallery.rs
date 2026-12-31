@@ -27,9 +27,9 @@ pub use share::NAME as SHARE;
 use share::{Share, Words};
 pub use wall::{Pressed, Wall, licence};
 
-/// Whether people get to see any of this. It goes on together with the page on bonekit.com and not before. Until then
-/// the variable shows it to whoever tries it out.
-const OPEN: bool = false;
+/// Whether people get to see any of this, together with the page on bonekit.com. Where it is off the variable shows it to
+/// whoever tries it out.
+const OPEN: bool = true;
 const TRY: &str = "BONEKIT_EDITOR_GALLERY";
 
 /// How often it is asked what became of a piece, at most.
@@ -162,9 +162,13 @@ pub enum Asked {
 
 impl Gallery {
     pub fn new(ctx: &egui::Context) -> Gallery {
+        Gallery::beside(update::helper(), ctx)
+    }
+
+    /// Where this `bonekit-ai` lies beside the editor, if one does.
+    pub fn beside(helper: Option<PathBuf>, ctx: &egui::Context) -> Gallery {
         let open = OPEN || std::env::var_os(TRY).is_some();
-        let program = open.then(update::helper).flatten();
-        Gallery::of(program, ctx)
+        Gallery::of(helper.filter(|_| open), ctx)
     }
 
     /// With this program, or with none.
@@ -309,6 +313,12 @@ impl Gallery {
             }
             Err(_) => self.wall.no_list("not_started"),
         }
+    }
+
+    /// All of it, in the place of the start screen.
+    pub fn show_all(&mut self, ctx: &egui::Context) {
+        self.wall.show_all();
+        self.look(ctx);
     }
 
     /// Takes what has come for the start screen, and asks for what it needs next.
