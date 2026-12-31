@@ -108,7 +108,7 @@ fn beside(
 
 /// A quiet colour to stand on, in the hue of the piece: dark, or light under one that is dark itself. The list of the
 /// gallery says it in the same way, see crates/cli/src/gate.rs.
-fn ground(c: &Character) -> Color32 {
+pub fn ground(c: &Character) -> Color32 {
     let frame = c.frame(&c.pose(c.clip("idle").unwrap_or(0), 0.0), None);
     let [wide, high] = [c.file.head.atlas.width, c.file.head.atlas.height].map(|n| n as usize);
     let (mut light, mut all, mut way) = (0.0, 0.0, [0.0; 2]);

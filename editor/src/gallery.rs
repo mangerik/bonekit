@@ -5,7 +5,7 @@
 //! through the gate of crates/core before anything is built from it.
 
 pub mod apart;
-mod figure;
+pub mod figure;
 mod share;
 mod wall;
 

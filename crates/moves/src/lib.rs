@@ -7,7 +7,7 @@ mod write;
 
 pub use body::Body;
 pub use recipe::{Movement, all, named};
-pub use write::{Choice, Clip, Key, Side, Size, Speed, add, chosen};
+pub use write::{Choice, Clip, Key, Side, Size, Speed, add, again, chosen};
 
 #[cfg(test)]
 mod tests {

@@ -866,6 +866,18 @@ Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atas
 
 Editor terus mengamati filenya. Simpan gambar atau `character.toml` di program lain, dan panggungnya berubah sesaat kemudian; tidak ada yang perlu dibuka ulang. Jumlah kesalahannya ada di atas, dengan titik merah, dan masing-masing ditampilkan beserta barisnya di panggung. Hasil terakhir yang benar tetap terlihat.
 
+### Menambah gerakan
+
+*Add a movement* ada di atas daftar klip di kiri, dan di atas daftar lapisan selama yang terbuka hanya gambar. Tombol ini membuka dinding tempat karakter Anda sendiri memainkan setiap [gerakan siap pakai](#gerakan-siap-pakai) yang bisa ia lakukan. Tidak perlu agent maupun baris perintah.
+
+- **Tekan satu**, dan karakter Anda memilikinya: dindingnya hilang, dan gerakannya bermain di panggung. Itu satu langkah, jadi Ctrl+Z menghapusnya lagi.
+- **Lengan yang mana, sebesar apa, dan secepat apa** ada di *Design* di kanan. Pilihan ini ada selama belum ada kunci gerakan itu yang diubah. Putar satu anggota badan di *Pose*, maka pilihannya hilang dan perubahan Anda tetap.
+- **Karakter game** melihat dulu apa yang sudah dimilikinya: berjalan, berlari, melompat, memukul, terluka, jatuh, dan bangun. Tekan salah satunya untuk melihatnya.
+- **Yang hanya gambar**, buatan sendiri atau dari program lain, bergerak sejak tekanan pertama. Ia mendapat `character.toml` di mana semuanya ikut dengan badannya. Di `drawing.svg`, bentuk tanpa nama dimasukkan ke grup atau diberi nama; rupanya tetap sama.
+- **Show me the arm** muncul kalau tidak ada lengan yang dikenal. Tekan lengannya di gambar, dan lengan kedua kalau ada. Kalau tangan atau lengan bajunya bentuk tersendiri, tekan juga. Titiknya adalah tempat lengan berputar: tempat itu dicarikan, dan Anda menariknya kalau letaknya salah. Lalu *Done*, dan gerakan yang butuh lengan ikut bisa. Lengan harus berupa bentuk sendiri: yang digambar menyatu dengan badan tidak bisa berputar.
+
+Yang tidak cocok disebut di bawahnya beserta alasannya. Di komputer tanpa kartu grafis, atau dengan [gerakan yang dikurangi](#pengaturan), hanya kartu yang Anda tunjuk yang bermain. Tab berpindah dari kartu ke kartu, dan Enter mengambil satu.
+
 ### Menggambar di editor
 
 Tekan *Blank canvas* di layar awal, atau **Draw**, tombol 1, saat sebuah karakter, maskot, atau komponen terbuka. Yang Anda gambar adalah `drawing.svg`, SVG biasa yang juga bisa dibuka program gambar lain.
@@ -1187,7 +1199,7 @@ Masih di **Pose**, kunci di garis waktu bisa digeser.
 
 Bila tidak ada yang dipilih, panelnya menampilkan klipnya sendiri: panjangnya dalam angka, dan untuk `[walk]` dan `[run]` `stride`, `cycle`, dan `duty`.
 
-Gerakan baru dari nol: tekan *New clip*, beri nama, pergi ke tengahnya, lalu putar satu lengan. Kunci sebelum dan sesudahnya mengembalikannya ke pose biasa, jadi gerakannya langsung halus.
+Gerakan yang tidak ada di antara yang [siap pakai](#menambah-gerakan): tekan *New clip*, beri nama, pergi ke tengahnya, lalu putar satu lengan. Kunci sebelum dan sesudahnya mengembalikannya ke pose biasa, jadi gerakannya langsung halus.
 
 ### Menyimpan
 

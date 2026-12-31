@@ -47,6 +47,7 @@ use crate::palette::Palette;
 use crate::playback::{Now, Playback};
 use crate::pointer;
 use crate::preferences::{self, Preferences, Wish};
+use crate::ready::{self, Ready};
 use crate::report::{self, Report};
 use crate::show::{Places, Row, Show};
 use crate::stage::{Backdrop, Place, RULE, Stage, Tool};
@@ -69,6 +70,8 @@ const FAILED: f32 = 52.0;
 const SLOW: (u32, Duration) = (8, Duration::from_millis(250));
 /// The title of a panel, and the two pages of the right column.
 const TITLE: f32 = 36.0;
+/// How high the button is that opens the ready-made movements.
+const ADD: f32 = 32.0;
 const PAGE: f32 = 44.0;
 /// How wide the columns are, in a wide window and in a narrow one: the layers or the moves and bones at the left, and
 /// what is in hand and the chat at the right, which share one.
@@ -167,8 +170,8 @@ struct Tab {
     naming: Option<String>,
     /// The name that a drawing gets when it is saved for the first time, while it is typed, and what happens then.
     calling: Option<(String, Then)>,
-    /// A clip to choose as soon as it is there.
-    wanted: Option<String>,
+    /// A clip to choose as soon as it is there, and whether it is seen or worked on.
+    wanted: Option<(String, Mode)>,
     /// Where the drawing lies while one of its points is dragged: its corner and its scale.
     still: Option<(Pos2, Vec2)>,
     /// The list of hints is open.
@@ -204,6 +207,8 @@ struct Tab {
     tried_from: f32,
     /// Who has made it, if it came from the gallery, until the note about that is closed.
     credit: Option<Credit>,
+    /// The ready-made movements.
+    add: Ready,
 }
 
 impl Tab {
@@ -251,6 +256,7 @@ impl Tab {
             kinds: None,
             tried_from: 0.0,
             credit,
+            add: Ready::default(),
         }
     }
 
@@ -281,6 +287,7 @@ impl Tab {
     fn rest(&mut self) {
         self.stage.rest();
         self.draw.rest();
+        self.add.close();
         self.show.stop();
         self.still = None;
         self.chat.menu = false;
@@ -998,7 +1005,9 @@ impl App {
         // Without a character there are no clips, and a finished file has nothing that could be changed.
         let left = self.tab.document.as_ref().map_or(0.0, |_| LEFT[narrow]);
         let folder = self.tab.document.as_ref().is_some_and(Document::is_folder);
-        let dock = if folder && self.dock {
+        // The wall takes all of the room.
+        let wall = self.tab.add.open;
+        let dock = if folder && self.dock && !wall {
             DOCK[narrow]
         } else {
             0.0
@@ -1007,7 +1016,7 @@ impl App {
         let (rest, dock) = below.split_left_right_at_x(below.right() - dock);
         // The timeline goes below the three others, so that its names end where the left column ends.
         let low = match self.tab.document {
-            Some(_) if !matches!(self.tab.mode, Mode::Try | Mode::Draw) => {
+            Some(_) if !wall && !matches!(self.tab.mode, Mode::Try | Mode::Draw) => {
                 (rest.height() * self.earth).round()
             }
             _ => 0.0,
@@ -1225,14 +1234,19 @@ impl App {
         }
         if let Some(shown) = &self.tab.shown {
             let c = &shown.finished.character;
-            if let Some(clip) = self.tab.wanted.as_ref().and_then(|name| c.clip(name)) {
+            let wanted = self.tab.wanted.as_ref();
+            if let Some((clip, mode)) = wanted.and_then(|w| Some((c.clip(&w.0)?, w.1))) {
                 self.tab.wanted = None;
                 self.tab.play.choose(clip);
-                self.tab
-                    .play
-                    .seek(c, (c.clips[clip].length * 50.0).round() / 100.0);
-                self.tab.mode = Mode::Pose;
-                self.tab.design = true;
+                self.tab.mode = mode;
+                if mode == Mode::Pose {
+                    self.tab
+                        .play
+                        .seek(c, (c.clips[clip].length * 50.0).round() / 100.0);
+                    self.tab.design = true;
+                } else {
+                    self.tab.play.playing = true;
+                }
             }
             // What was asked for is seen, unless the hand is at work on something else.
             let brought = self.tab.chat.brought.as_ref().filter(|_| !hides);
@@ -1482,6 +1496,7 @@ impl App {
     }
 
     fn turn_to(&mut self, mode: Mode) {
+        self.tab.add.close();
         if self.tab.is_new() || self.tab.document.as_ref().is_some_and(Document::is_drawing) {
             return;
         }
@@ -1721,7 +1736,7 @@ impl App {
             let on = all.iter().position(|m| m.0 == self.tab.mode).unwrap_or(0);
             let keys = &["1", "2", "3", "4", "5"][..all.len()];
             if self.tab.document.as_ref().is_some_and(Document::is_drawing) {
-                let why = "This is just a drawing. Press \"Make it move\", or ask your agent for it, and it gets its joints and moves";
+                let why = "This is just a drawing. Press \"Add a movement\", or ask your agent for more, and it gets its joints and moves";
                 look::only_one(ui, modes, &names, on, why);
             } else if self.tab.is_new() {
                 let why = match self.tab.chat.busy() {
@@ -2344,6 +2359,15 @@ impl App {
         ui.painter().rect_filled(r, 0.0, PANEL);
         look::hair_down(ui.painter(), r.right() - 1.0, r.y_range(), look::LINE);
         if let (Mode::Draw, Some(document)) = (self.tab.mode, &mut self.tab.document) {
+            let mut r = r;
+            if document.is_drawing() && !document.looks_back() {
+                let place =
+                    Rect::from_min_size(r.min + vec2(12.0, 10.0), vec2(r.width() - 25.0, ADD));
+                if ready::button(ui, place, self.tab.add.open).clicked() {
+                    self.tab.add.open = !self.tab.add.open;
+                }
+                r.min.y = place.bottom() + 4.0;
+            }
             return self
                 .tab
                 .draw
@@ -2366,6 +2390,15 @@ impl App {
                 self.tab.naming = Some(String::new());
             }
         }
+        let mut top = title.bottom();
+        if document.is_folder() && !is_new {
+            let place =
+                Rect::from_min_size(pos2(r.left() + 12.0, top), vec2(r.width() - 25.0, ADD));
+            if ready::button(ui, place, self.tab.add.open).clicked() {
+                self.tab.add.open = !self.tab.add.open;
+            }
+            top = place.bottom() + 6.0;
+        }
         let chosen = !matches!(self.tab.mode, Mode::Joints | Mode::Try);
         let chosen = chosen.then_some(self.tab.play.clip);
         // The clips above, as many as there is room for, and the bones below them in what is left.
@@ -2375,9 +2408,9 @@ impl App {
             true => 0.4 * r.height() - TITLE,
             false => self.tab.moves.high(c) + 2.0,
         };
-        let y = r.top() + (TITLE + high).min(most).round();
+        let y = r.top() + (top - r.top() + high).min(most).round();
         if count == 0 {
-            let mut y = title.bottom();
+            let mut y = top;
             look::note(
                 ui.painter(),
                 r,
@@ -2386,7 +2419,7 @@ impl App {
             );
         }
         let list = r
-            .with_min_y(title.bottom())
+            .with_min_y(top)
             .with_max_y(y - 1.0)
             .with_max_x(r.right() - 1.0);
         let here = document.version == shown.version && document.current();
@@ -2398,6 +2431,7 @@ impl App {
             .then(|| self.tab.show.marks(&document.news, here));
         let news = marks.as_ref().unwrap_or(&document.news);
         if let Some(clip) = self.tab.moves.show(ui, list, c, chosen, news) {
+            self.tab.add.close();
             self.tab.play.choose(clip);
             if self.tab.mode == Mode::Pose {
                 // Stands where the clip is easiest to see.
@@ -2455,6 +2489,7 @@ impl App {
         let Some(bone) = self.tab.tree.ui(ui, list, c, &wishes) else {
             return;
         };
+        self.tab.add.close();
         if self.tab.mode == Mode::Joints {
             return self.tab.bench.choose(bone, ui.input(|i| i.time));
         }
@@ -2742,7 +2777,12 @@ impl App {
         };
         let head = r.with_max_y(r.top() + 44.0);
         look::head(ui.painter(), head, picture, &name, &about);
-        look::note(ui.painter(), r, &mut (head.bottom() + 6.0), says);
+        let mut y = head.bottom() + 6.0;
+        let folder = document.is_folder() && self.tab.mode == Mode::Watch;
+        if folder && self.tab.add.choices(ui, r, &mut y, document, shown, &name) {
+            return;
+        }
+        look::note(ui.painter(), r, &mut y, says);
     }
 
     /// What is in view and in hand, as small signs.
@@ -2904,6 +2944,49 @@ impl App {
         }
     }
 
+    /// The ready-made movements, in the place of the stage and of all that belongs to it.
+    fn wall(&mut self, ui: &mut Ui, whole: Rect, window: Rect) {
+        let areas = self.areas(whole);
+        self.shortcuts(ui);
+        let calm = self.tab.show.calm;
+        self.tab.show.stop();
+        let pressed = match &mut self.tab.document {
+            Some(document) => self
+                .tab
+                .add
+                .ui(ui, areas.sky, document, &self.painter, calm),
+            None => None,
+        };
+        let now = ui.input(|i| i.time);
+        match (pressed, &mut self.tab.document) {
+            (Some(ready::Pressed::Added(texts, clip)), Some(document)) => {
+                document.turn_into(texts);
+                self.tab.add.came = Some((clip.clone(), now));
+                self.tab.wanted = Some((clip, Mode::Watch));
+                // Which arm, how large and how fast stands there.
+                (self.dock, self.tab.design) = (true, true);
+                self.tab.mode = Mode::Watch;
+                self.tab.add.close();
+            }
+            (Some(ready::Pressed::Plays(clip)), _) => {
+                self.tab.wanted = Some((clip, Mode::Watch));
+                self.tab.add.close();
+            }
+            (Some(ready::Pressed::Armed(texts)), Some(document)) => {
+                document.turn_into(texts);
+                self.tab.mode = Mode::Watch;
+            }
+            (Some(ready::Pressed::Leaves), _) => self.tab.add.close(),
+            _ => {}
+        }
+        self.tab.ready = self.tab.add.is_ready();
+        self.side(ui, areas.left);
+        self.top(ui, areas.top);
+        self.open_list(ui, whole);
+        self.questions(ui, window);
+        self.large(ui, window);
+    }
+
     /// Asks for the name of a new clip.
     fn name_clip(&mut self, ui: &mut Ui, whole: Rect) {
         let (Some(document), Some(name)) = (&mut self.tab.document, &mut self.tab.naming) else {
@@ -2937,7 +3020,7 @@ impl App {
         if (answer == Some(0) || enter) && fine {
             if let Some(text) = motion::new_clip(&document.text, &name) {
                 document.edit(text);
-                self.tab.wanted = Some(name);
+                self.tab.wanted = Some((name, Mode::Pose));
             }
             self.tab.naming = None;
         } else if answer == Some(1) {
@@ -4083,6 +4166,9 @@ impl eframe::App for App {
         let sky = self.sky(whole);
         let earth = areas.earth.with_min_y(areas.earth.top() + 1.0);
         let names = areas.left.right();
+        if self.tab.add.open {
+            return self.wall(ui, whole, window);
+        }
         let draws = self.tab.mode == Mode::Draw;
         let tries = self.tab.mode == Mode::Try && self.tab.shown.is_some();
         self.see_news(&ctx, &areas);
@@ -4399,6 +4485,12 @@ impl eframe::App for App {
             }
         } else {
             self.tab.ready = true;
+        }
+        if let (Mode::Watch, Some(document), Some(shown)) =
+            (self.tab.mode, &self.tab.document, &self.tab.shown)
+        {
+            let clip = &shown.finished.character.clips[self.tab.play.clip].name;
+            self.tab.add.says(ui, sky, document, clip);
         }
         self.make_first(ui, sky);
         // With no hand on anything a change is complete, and the next one is another step to undo.

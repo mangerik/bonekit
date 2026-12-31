@@ -536,9 +536,9 @@ impl Body<'_> {
         // Whoever has an arm hears what is wrong with it.
         let has_arm = self.arms.iter().any(|a| !a.is_wing);
         let chin = movement.way.iter().all(|w| w.with.contains(&With::Chin));
-        Err(match (chin && has_arm, self.head.is_some()) {
-            (true, true) => "needs an empty hand that comes to the chin".into(),
-            (true, false) => "needs a head that moves by itself".into(),
+        Err(match (has_arm, self.head.is_some()) {
+            (_, false) if chin => "needs a head that moves by itself".into(),
+            (true, true) if chin => "needs an empty hand that comes to the chin".into(),
             _ => format!("needs {}", movement.needs),
         })
     }
@@ -824,6 +824,33 @@ pub fn add(
     let line = if data.contains("\r\n") { "\r\n" } else { "\n" };
     let text = format!("[clip.{name}]\n{}", clip.lines()).replace('\n', line);
     Ok((format!("{}{line}{line}{text}", data.trim_end()), name))
+}
+
+/// character.toml with this clip once more, as another choice makes it. What stood in it is gone, comments too.
+pub fn again(
+    data: &str,
+    body: &Body,
+    movement: &Movement,
+    clip: &str,
+    choice: Choice,
+) -> Result<String, String> {
+    let made = body.clip(movement, choice)?;
+    let mut own = sections(data).into_iter();
+    let own = own.find(|s| s.0.strip_prefix("clip.") == Some(clip));
+    let place = own.ok_or("is not in character.toml")?.1;
+    let line = if data.contains("\r\n") { "\r\n" } else { "\n" };
+    let end = place.end;
+    // What parts it from the next section stays.
+    let kept = data[place.clone()].trim_end().len();
+    let new = made.lines().trim_end().replace('\n', line);
+    Ok(format!(
+        "{}{new}{}",
+        &data[..place.start],
+        match &data[place.start + kept..end] {
+            "" => line,
+            rest => rest,
+        }
+    ) + &data[end..])
 }
 
 /// Which movement a clip is, and what was chosen for it, as long as no key of it was changed.

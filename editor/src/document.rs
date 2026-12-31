@@ -862,6 +862,26 @@ impl Document {
         self.end_gesture();
     }
 
+    /// Takes both files as one step to undo.
+    pub fn turn_into(&mut self, [text, drawing]: [String; 2]) {
+        self.end_gesture();
+        self.forget_news();
+        self.before = None;
+        let mut steps = vec![];
+        if drawing != self.drawing {
+            let patch = Patch::between(&self.drawing, &drawing);
+            self.drawing = drawing;
+            steps.push(Step::Drawing(patch));
+        }
+        if text != self.text {
+            steps.push(Step::Data(std::mem::replace(&mut self.text, text)));
+        }
+        if !steps.is_empty() {
+            self.step(Step::Several(steps));
+            self.compile();
+        }
+    }
+
     /// Gives the drawing these colours. All until the next `end_gesture` is one step.
     pub fn paint(&mut self, values: &[(String, String)]) {
         self.draw(colours::set(&self.drawing, values).0);

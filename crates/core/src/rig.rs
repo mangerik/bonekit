@@ -1457,6 +1457,8 @@ fn assemble<'a>(
     }
     let shadow = match ui {
         true => Mesh::default(),
+        // Without any width it would be a ring of nothing, whose rim has no direction.
+        false if c.character.shadow.contains(&0.0) => Mesh::default(),
         false => shadow(c.character.shadow, fine.rim, &mut atlas),
     };
     let (skins, below) = skins(&c, data, &joints, drawing, fine, &mut atlas, log);

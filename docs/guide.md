@@ -856,6 +856,18 @@ The one that was opened last comes first. A character walks while the pointer is
 
 The editor looks at the files all the time. Save the drawing or `character.toml` in another program and the stage shows it a moment later; nothing has to be started again. Mistakes are counted at the top, with a red dot, and shown with their lines on the stage. The last good result stays in view.
 
+### Adding a movement
+
+*Add a movement* stands above the clips on the left, and above the layers while something is only a drawing. It opens a wall on which your own character plays each [ready-made movement](#ready-made-movements) that it can make. No agent and no command line is needed.
+
+- **Press one** and the character has it: the wall goes, and the movement plays on the stage. That is one step, so Ctrl+Z takes it away.
+- **Which arm, how large and how fast** stands under *Design* at the right. These choices are there as long as no key of the movement was changed. Turn a limb in *Pose* and they go, and your change stays.
+- **A character of a game** sees first what it has already: walk, run, jump, strike, get hurt, fall and get up. Press one of these to look at it.
+- **Just a drawing**, your own or one from another program, moves with the first press. It gets a `character.toml` in which everything goes along with its body. In `drawing.svg` shapes without a name are put into groups or get a name; how they look stays.
+- **Show me the arm** is there when no arm is known. Press the arm on the drawing, and a second one if there is one. If a hand or a sleeve is a shape of its own, press it too. The dot is the place where the arm turns: it is found for you, and you pull it if it lies wrong. Then *Done*, and what needs an arm works too. An arm has to be a shape of its own: one that is drawn in one piece with the body cannot turn.
+
+What does not fit is named below with its reason. On a computer without a graphics card, or with [less motion](#settings), only the one that you point at plays. Tab goes from card to card, and Enter takes one.
+
 ### Drawing in the editor
 
 Press *Blank canvas* on the start screen, or **Draw**, the key 1, while a character, a mascot or a component is open. What you draw is `drawing.svg`, a normal SVG that other drawing programs open too.
@@ -1177,7 +1189,7 @@ Still in **Pose**, the keys of the timeline can be moved.
 
 With nothing chosen, the panel shows the clip itself, with its length in numbers, and for `[walk]` and `[run]` `stride`, `cycle` and `duty`.
 
-A new gesture from nothing: press *New clip*, name it, go to the middle of it, and turn an arm. Keys before and after bring it back to the usual pose, so it plays softly at once.
+A gesture that is not among the [ready-made ones](#adding-a-movement): press *New clip*, name it, go to the middle of it, and turn an arm. Keys before and after bring it back to the usual pose, so it plays softly at once.
 
 ### Saving
 
