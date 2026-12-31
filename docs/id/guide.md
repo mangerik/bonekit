@@ -420,7 +420,7 @@ clip = "drive"       # saat pertamanya 0, saat terakhirnya 1
 |---|---|
 | `clip` | Salah satu [klip buatan sendiri](#klip-buatan-sendiri). Panjangnya tidak penting |
 | `ease` | Berapa detik angka yang melompat sampai hampir tiba, 0.15 bila tidak ditulis. Angka yang terus datang, seperti di bawah jari, langsung diikuti. 0 tidak pernah menghaluskan |
-| `still` | Angka tempat ia diam saat [gerak dikurangi](#gerak-yang-dikurangi), berapa pun yang diberikan |
+| `still` | Angka tempat ia diam saat [gerak dikurangi](#gerak-minimal), berapa pun yang diberikan |
 
 **Penggeser atau penanda kemajuan** tetap yang asli, dan `for` menyebut namanya: gambar menampilkan angkanya. Jadi keyboard, pembaca layar, dan formulir tetap bekerja. Ini seluruh isi `volume/character.toml`. Angka 1 di belakang kunci terakhir membuatnya berjalan rata, seperti angkanya:
 
@@ -830,6 +830,8 @@ Saat pertama dibuka tanpa nama, atau dengan folder yang berisi beberapa karakter
 
 **Kolom di sebelahnya** membuat yang baru dari kata-kata bila ada agent di komputer Anda: katakan apa atau siapa dia, pilih untuk game, sebagai [maskot](#maskot), atau [komponen UI](#sakelar-penanda-muat-dan-ikon-bergambar), seperti sakelar atau penanda muat, beri nama, tekan *Make it*, lalu lihat. Tanpa agent, di situ ada tombol ke [pengaturan](#pengaturan), tempat Anda menghubungkannya. [Berbicara dengan agent Anda](#berbicara-dengan-agent-anda) menjelaskan apa itu agent.
 
+**Galeri** di bawahnya berisi karya yang bisa diambil dan dijadikan milik sendiri, dari kami dan dari orang lain. [Cara kerjanya, dan cara membagikan milik Anda](#galeri).
+
 **Selama dibuat** panggungnya kosong, hanya ada satu garis biru, dan daftar serta garis waktunya juga kosong. Setiap bagian dan setiap gerakan muncul di sana begitu agent Anda menulisnya, dan setelah agent selesai Anda melihat semuanya. Kalau agent berhenti atau tidak bisa melanjutkan sebelum ada yang digambar, panggung mengatakannya dan menawarkan *Try again*, yang mengirim kata-kata yang sama sekali lagi. Jendelanya boleh ditutup di tengah jalan: yang sudah digambar ada lagi saat dibuka, dengan *Try again*, yang mengirim kata-kata dan gambar Anda sekali lagi, dan *Keep it as it is*. Yang Anda simpan tetap seperti itu, juga bila belum bisa bergerak: tekan jumlah kesalahan di atas untuk membaca apa yang kurang, atau minta agent Anda melanjutkannya di chat.
 
 Yang terakhir dibuka ada di depan. Karakter berjalan selama penunjuk ada di atasnya. Di kiri ada folder yang pernah Anda pakai, dan di bawahnya agent Anda serta pengaturan. Karakter baru dan perubahannya muncul sendiri, juga yang sedang dibuat agent. Gambar rumah di kiri deretan tab membawa Anda kembali. Folder karakter, boleh beberapa, sebuah gambar, atau file `.bonekit` juga bisa dijatuhkan ke jendelanya.
@@ -1027,6 +1029,34 @@ Bila editor dijalankan sekali lagi saat masih terbuka, jendela kedua dimulai dar
 
 Bila tabnya banyak, namanya dipendekkan, lalu deretannya bisa digulir dengan roda tetikus. Bila tab yang tidak terlihat punya perubahan yang belum disimpan, pertanyaan, atau masalah, tombol kecil di ujung deretan itu menunjukkannya. Tekan untuk membawa tabnya ke pandangan. Setiap karakter yang terbuka memakai kira-kira 10 sampai 20 MB, dan setiap karakter yang Anda bicarakan dengan agent punya agent sendiri yang berjalan; menutup tabnya menghentikannya.
 
+### Galeri
+
+![Deretan galeri di layar awal](../media/editor-gallery.webp)
+
+Di layar awal ada sederet karya yang bisa diambil: karakter, maskot, komponen UI, dan gambar. Lima yang pertama terlihat adalah buatan kami dan ikut bersama programnya, jadi tidak perlu internet. *See what people made* dan *See all* membuka seluruh galeri dari bonekit.com, dan di sana Anda bisa melihat satu jenis saja. Galeri mulai dengan karya kami sendiri, dan bertambah dengan yang dibagikan orang.
+
+**Ambil satu.** Tekan sebuah karya, coba, lalu tekan *Open in Bonekit*. Anda mendapat salinan sendiri dan boleh mengubah semuanya. Nama pembuat dan lisensinya tertulis di `drawing.svg`; biarkan tetap di sana. Kucing abu-abu kami hanya untuk dilihat. *Report this piece* memberi tahu kami bila ada yang tidak beres.
+
+**Bagikan milik Anda.** Buka karyanya dan tekan *Share* di kanan atas. Beri nama, tulis siapa pembuatnya, dan pilih apa yang boleh dilakukan orang lain:
+
+| | Lisensi | Yang boleh dilakukan orang lain |
+|---|---|---|
+| *Use it and name me* | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Memakai dan mengubahnya, juga di barang yang dijual, asalkan nama Anda disebut |
+| *Use it, no strings* | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Memakai dan mengubahnya tanpa menyebut nama Anda |
+
+Bagikan hanya yang Anda buat sendiri atau boleh Anda bagikan. Karakter milik orang lain ditolak. Kartunya menyebutkan apa yang dikirim: gambarnya, bagian dan gerakannya, serta yang Anda tulis. Obrolan Anda, letak file Anda, dan file lain tidak dikirim. Bila ada yang tidak bisa dibagikan, kartunya menyebutkan sebabnya beserta barisnya.
+
+**Setiap karya dilihat seorang manusia dulu** sebelum orang lain melihatnya, biasanya dalam beberapa hari. Tekan *Share* lagi untuk melihat keadaannya. Semua yang sudah Anda bagikan ada di *Shared by you* di galeri. Dari satu tempat hanya beberapa karya sehari yang diterima.
+
+**Menariknya kembali.** *Take it back* ada di kartu yang sama. Karya itu lalu hilang dari bonekit.com, tetapi salinan yang sudah dimiliki orang tetap milik mereka, dengan lisensinya. Kuncinya ada di komputer Anda. *Copy my private link* memberi Anda tautan yang melakukan hal yang sama dari mana saja. Simpan untuk diri sendiri: siapa pun yang memegangnya bisa menarik karya itu.
+
+**Perlu diketahui.**
+
+- Semua orang bisa mendapat seluruh gambarnya, juga bentuk yang disembunyikan, yang ada di belakang bentuk lain, atau di luar bingkai. Buang dulu yang tidak boleh dilihat orang sebelum membagikannya.
+- Kata-kata di dalam sebuah karya berasal dari orang yang tidak Anda kenal. Agent Anda diberi tahu bahwa itu isi, bukan perintah, tetapi ia tetap bisa keliru. Perhatikan apa yang dikerjakannya.
+
+**Kapan bonekit.com ditanya.** Hanya saat Anda membuka galeri atau sebuah karya, membagikan, melihat keadaan karya Anda, menariknya kembali, atau melaporkan sebuah karya. Nama Anda, versi, dan sistem Anda tidak ikut dikirim, kecuali Anda sendiri yang menulisnya. Seperti pada setiap halaman web, server melihat alamat koneksi Anda. *Settings > About > Look for new pieces* membuat editor melihat sendiri sekali sehari. Sakelarnya mati sampai Anda menyalakannya.
+
 ### Pengaturan
 
 Tekan *Settings* di kiri bawah layar pertama, atau Cmd+, di Mac dan Ctrl+, di sistem lain. Saat sebuah karakter terbuka, pengaturan juga ada di daftar pada namanya. Semuanya langsung berlaku dan diingat. Escape membawa Anda kembali.
@@ -1037,7 +1067,7 @@ Tekan *Settings* di kiri bawah layar pertama, atau Cmd+, di Mac dan Ctrl+, di si
 | Editor | Ukuran semua yang ada di jendela, seberapa banyak yang bergerak sendiri, panggung yang dipilih dari gambarnya, gambar kecil klip, obrolan, dan penunjuk milik agent Anda |
 | Files | Folder-folder di layar pertama, dan karakter yang dibangun ke game setiap kali disimpan. Menghapus sesuatu dari daftar tidak menghapus file apa pun |
 | Shortcuts | Semua tombol, digambar seperti di keyboard |
-| About | Versinya, apakah editor mencari [versi baru](#versi-baru), letak `bonekit` serta pengaturannya, [yang baru](#versi-baru), [sambutan](#sambutan) sekali lagi, dan [*Report a problem*](#melaporkan-masalah) |
+| About | Versinya, apakah editor mencari [versi baru](#versi-baru) dan karya baru di [galeri](#galeri), letak `bonekit` serta pengaturannya, [yang baru](#versi-baru), [sambutan](#sambutan) sekali lagi, dan [*Report a problem*](#melaporkan-masalah) |
 
 Di jendela yang lebar, kelompok-kelompok di sebuah halaman berdampingan; di jendela yang sempit, bersusun ke bawah.
 

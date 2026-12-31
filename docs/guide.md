@@ -820,6 +820,8 @@ The first time without a name, or with a folder that holds several characters, i
 
 **The field beside it** makes something new from words, if you have an agent on your computer: say what it is, choose whether it is for a game, a [mascot](#a-mascot) or a [UI component](#a-drawn-switch-a-loader-an-icon), such as a switch or a loader, give it a name, press *Make it*, and watch. Without an agent a button stands there that leads to the [settings](#settings), where you connect one. [Talking with your agent](#talking-with-your-agent) says what an agent is.
 
+**The gallery** below them has pieces to take and make your own, from us and from other people. [How it works, and how to share yours](#the-gallery).
+
 **While it is being made** the stage is empty but for a blue line, and so are the lists and the timeline. Each part and each move appears there when your agent has written it, and when the agent is done you see all of it. If it stops or cannot go on before anything was drawn, the stage says so and offers *Try again*, which sends the same words once more. You can close the window in the middle: what was drawn by then comes back, with *Try again*, which sends your words and pictures once more, and *Keep it as it is*. What you keep stays as it is, also when it does not move yet: press the count of mistakes at the top to read what is missing, or ask your agent in the chat to go on.
 
 The one that was opened last comes first. A character walks while the pointer is on it. On the left are the folders you used before, and below them your agent and the settings. New characters and changes appear by themselves, also those an agent makes meanwhile. The house at the left of the tabs leads back. You can also drop folders, a drawing or a finished `.bonekit` file on the window.
@@ -1017,6 +1019,34 @@ If you start the editor a second time while it is open, the second window begins
 
 With many tabs their names become shorter, and then the row scrolls with the wheel. If a tab that is out of sight has unsaved changes, a question or a problem, a small button at that end of the row shows it. Press it to bring the tab into sight. Each open character takes roughly 10 to 20 MB, and each one you have talked about with an agent has a running agent of its own; closing the tab ends it.
 
+### The gallery
+
+![The row of the gallery on the start screen](media/editor-gallery.webp)
+
+On the start screen stands a row with pieces to take: characters, mascots, UI components and drawings. The five you see first are ours and come with the program, so they need no internet. *See what people made* and *See all* open the whole gallery from bonekit.com, where you can look at one kind only. It begins with our own pieces, and grows with what people share.
+
+**Take one.** Press a piece, try it, then press *Open in Bonekit*. You get a copy of your own and can change all of it. Who made it and under which licence stands in its `drawing.svg`; leave that there. Our grey cat is only there to be seen. *Report this piece* tells us when something is not right.
+
+**Share yours.** Open it and press *Share* at the top right. Give it a name, say who made it, and choose what others may do:
+
+| | Licence | What others may do |
+|---|---|---|
+| *Use it and name me* | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Use and change it, also in what they sell, if they name you |
+| *Use it, no strings* | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Use and change it without naming you |
+
+Share only what you made or may share. Characters that belong to somebody else are refused. The card lists what is sent: the drawing, its parts and moves, and what you wrote. Your chat, where your files are and other files are not sent. If something cannot be shared, the card says why, with the line.
+
+**A person looks at every piece** before anybody else sees it, usually within a few days. Press *Share* again to see how it stands. All that you have shared is at *Shared by you* in the gallery. From one place only a few pieces a day are taken.
+
+**Take it back.** *Take it back* is in the same card. The piece is then gone from bonekit.com, but copies that people have already stay theirs, with their licence. The key to it lies on your computer. *Copy my private link* gives you a link that does the same from anywhere. Keep it to yourself: whoever has it can take the piece back.
+
+**Good to know.**
+
+- Everybody can get the whole drawing, also shapes that are hidden, that lie behind others or outside the frame. Take out what nobody should see before you share.
+- The words in a piece come from somebody you do not know. Your agent is told that they are content and no orders, but it can still get that wrong. Look at what it does.
+
+**When bonekit.com is asked.** Only when you open the gallery or a piece, share, look how your piece stands, take it back or report one. No name of yours, no version and no system goes along, unless you write it yourself. As with every page of the web, the server sees the address of your connection. *Settings > About > Look for new pieces* lets the editor look by itself once a day. It is off until you switch it on.
+
 ### Settings
 
 Press *Settings* at the lower left of the first screen, or Cmd+, on a Mac and Ctrl+, elsewhere. While a character is open they are also in the list at its name. Everything counts at once and is remembered. Escape leads back.
@@ -1027,7 +1057,7 @@ Press *Settings* at the lower left of the first screen, or Cmd+, on a Mac and Ct
 | Editor | The size of everything in the window, how much moves by itself, the stage, which you choose by its picture, the pictures of the clips, the chat, and the pointers of your agent |
 | Files | The folders on the first screen, and the characters that every save builds into a game. Removing one from a list deletes no file |
 | Shortcuts | All keys, drawn as on a keyboard |
-| About | The version, whether the editor looks for [new versions](#new-versions), where `bonekit` and the settings lie, [what is new](#new-versions), the [welcome](#the-welcome) once more, and [*Report a problem*](#reporting-a-problem) |
+| About | The version, whether the editor looks for [new versions](#new-versions) and for new pieces in [the gallery](#the-gallery), where `bonekit` and the settings lie, [what is new](#new-versions), the [welcome](#the-welcome) once more, and [*Report a problem*](#reporting-a-problem) |
 
 In a wide window the groups of a page stand beside each other, in a narrow one below each other.
 
