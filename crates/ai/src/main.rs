@@ -6,6 +6,7 @@
 mod agent;
 #[cfg(target_os = "macos")]
 mod fence;
+mod gallery;
 mod gateway;
 mod local;
 #[cfg(test)]
@@ -20,6 +21,7 @@ use std::time::{Duration, Instant};
 
 use agent::{Agent, is_claude, no_place, settings};
 use aws_lc_rs::digest::{SHA256, digest};
+use gallery::Gallery;
 use gateway::{Answer, Gateway, Sent, fail, is_safe};
 use serde_json::{Value, json};
 use store::Store;
@@ -135,6 +137,7 @@ fn main() -> ExitCode {
         ["update", "install", editor, tell] => {
             updates(editor).and_then(|u| u.install(std::path::Path::new(tell)))
         }
+        ["gallery", ref rest @ ..] => gallery(rest),
         ["agent", ref rest @ ..] => match readable(rest) {
             Some(read) => fetch(&read),
             None => return help(),
@@ -170,6 +173,24 @@ fn main() -> ExitCode {
             say("error", error);
             ExitCode::FAILURE
         }
+    }
+}
+
+/// Asks bonekit.com for pieces that people have shared, and sends one. Not among the words of `--help` before it is open.
+fn gallery(words: &[&str]) -> Result<(), Value> {
+    let g = Gallery::new()?;
+    match words {
+        ["list"] => g.list(false),
+        ["list", "--known"] => g.list(true),
+        ["files", name, ids @ ..] if !ids.is_empty() => g.files(name, ids),
+        ["send"] => g.send(None),
+        ["send", file] => g.send(Some(std::path::Path::new(file))),
+        ["again", own] => g.again(own),
+        ["mine"] => g.states(false),
+        ["mine", "--known"] => g.states(true),
+        ["back", own] => g.back(own),
+        ["link", own] => g.link(own),
+        _ => Err(fail("bad_order", "This is no command of the gallery.")),
     }
 }
 
