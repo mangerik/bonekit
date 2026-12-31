@@ -9,6 +9,10 @@ on:
     # What these tests read. Documents alone start nothing.
     paths: &paths
       - .gitattributes
+      - .github/already.sh
+      - .github/cache-key.sh
+      - .github/packages.sh
+      - .github/workflows/already.yml
       - .github/workflows/ci.yml
       - Cargo.lock
       - Cargo.toml
@@ -52,15 +56,32 @@ on:
     paths: *paths
   workflow_dispatch:
 
+# Only the newest push of a pull request goes on. On main and for a tag every run is a group of its own and ends.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  # Only on main, see .github/already.sh.
+  already:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/already.yml
+    with:
+      workflow: ci.yml
+      caches: |
+        rust-ubuntu-latest Cargo.lock crates/ai/Cargo.lock
+        rust-windows-latest Cargo.lock crates/ai/Cargo.lock
+
   rust:
+    needs: already
+    if: ${{ !cancelled() && needs.already.outputs.green != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -69,13 +90,16 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - id: key
+        shell: bash
+        run: echo "key=$(.github/cache-key.sh rust-${{ matrix.os }} Cargo.lock crates/ai/Cargo.lock)" >>"$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry/cache
             ~/.cargo/registry/index
             target
-          key: rust-${{ matrix.os }}-${{ hashFiles('Cargo.lock', 'crates/ai/Cargo.lock') }}
+          key: ${{ steps.key.outputs.key }}
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked --no-fail-fast
@@ -93,8 +117,7 @@ jobs:
       - name: Pack the editor for Linux, install it and remove it
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -qy desktop-file-utils
+          .github/packages.sh desktop-file-utils
           tests/linux-package.sh
       - name: Let the official clients talk to the server
         if: runner.os == 'Linux'

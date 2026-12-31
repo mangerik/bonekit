@@ -45,7 +45,9 @@ Where everything is: see [Working on Bonekit](README.md#working-on-bonekit) in t
 
 A pull request runs the commands below as far as it touches what they check, on Linux and Windows, and all of them have to pass. Only most of the tests that open the window of the editor do not run on Windows yet, as the top of `tests/editor-on-windows.sh` says. Run the commands before you send it. A change to documents alone starts nothing, except to the guide and the skill, because the program contains them and the example scripts of the guide are run in Godot.
 
-**macOS is not checked on GitHub for a pull request**, only for a version tag or when a maintainer starts a workflow by hand. Whoever merges runs every command below on a Mac first.
+The tests of the editor are shared out among several computers there. `tests/editor-part.sh` deals out the list of all tests, so a new one needs nothing, and a check at the end fails when one did not run or ran twice. The run on `main` after a merge is short when the pull request has tried the same commit, see `.github/already.sh`.
+
+**macOS is not checked on GitHub for a pull request**, but for the update of the editor, only for a version tag or when a maintainer starts a workflow by hand. Whoever merges runs every command below on a Mac first.
 
 On macOS, Linux and Windows:
 

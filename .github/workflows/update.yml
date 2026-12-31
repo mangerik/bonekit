@@ -2,12 +2,18 @@ name: Update
 
 # The whole way from one packed editor to the next, on every system: it finds the newer one at a server on the same
 # computer, fetches it, replaces itself and opens again with the same work. See tests/update/whole.mjs. It builds the editor
-# twice, so it runs only when something changed that takes part. On macOS too: there it goes another way.
+# twice, so it runs only when something changed that takes part. On macOS too, where it goes another way, unless the change
+# cannot reach it.
 on:
   push:
     branches: [main]
     paths: &paths
+      - .github/already.sh
+      - .github/cache-key.sh
+      - .github/packages.sh
+      - .github/workflows/already.yml
       - .github/workflows/update.yml
+      - .github/update-systems.sh
       - crates/ai/src/update.rs
       - editor/linux/**
       - editor/news.toml
@@ -23,22 +29,55 @@ on:
     paths: *paths
   workflow_dispatch:
 
+# Only the newest push of a pull request goes on. On main and for a tag every run is a group of its own and ends.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  # Only on main, see .github/already.sh.
+  already:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/already.yml
+    with:
+      workflow: update.yml
+      caches: |
+        update-ubuntu-22.04 editor/Cargo.lock Cargo.lock crates/ai/Cargo.lock
+        update-windows-latest editor/Cargo.lock Cargo.lock crates/ai/Cargo.lock
+
+  # A Mac is free only after a long wait, so it is asked for only when a change can reach it, see .github/update-systems.sh.
+  systems:
+    needs: already
+    if: ${{ !cancelled() && needs.already.outputs.green != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      systems: ${{ steps.systems.outputs.systems }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: systems
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: ${{ github.event.pull_request.number }}
+        run: .github/update-systems.sh >>"$GITHUB_OUTPUT"
+
   whole:
+    needs: systems
+    if: ${{ !cancelled() && needs.systems.result != 'skipped' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-22.04, name: linux-x64, target: x86_64-unknown-linux-gnu }
-          - { os: windows-latest, name: windows-x64, target: x86_64-pc-windows-msvc }
-          - { os: macos-latest, name: macos-arm64, target: aarch64-apple-darwin }
+        include: ${{ fromJSON(needs.systems.outputs.systems) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -54,6 +93,17 @@ jobs:
       NEW: 9.0.0-alpha.1
     steps:
       - uses: actions/checkout@v7
+      - id: key
+        shell: bash
+        run: echo "key=$(.github/cache-key.sh update-${{ matrix.os }} editor/Cargo.lock Cargo.lock crates/ai/Cargo.lock)" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            editor/target
+            target
+          key: ${{ steps.key.outputs.key }}
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -62,8 +112,7 @@ jobs:
           rustup target add ${{ matrix.target }} wasm32-unknown-unknown
           case "$RUNNER_OS" in
           Linux)
-            sudo apt-get update -q
-            sudo apt-get install -qy xvfb xfwm4 imagemagick mesa-vulkan-drivers policykit-1 libxkbcommon-x11-0 libxcursor1 libxi6 libx11-xcb1
+            .github/packages.sh xvfb xfwm4 imagemagick mesa-vulkan-drivers policykit-1 libxkbcommon-x11-0 libxcursor1 libxi6 libx11-xcb1
             # Whoever sits at a computer types the password here.
             printf '[update]\nIdentity=unix-user:%s\nAction=org.freedesktop.policykit.exec\nResultAny=yes\nResultInactive=yes\nResultActive=yes\n' "$(id -un)" | sudo tee /etc/polkit-1/localauthority/50-local.d/update.pkla
             ;;

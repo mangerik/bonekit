@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
     paths: &paths
+      - .github/already.sh
+      - .github/workflows/already.yml
       - .github/workflows/view.yml
       - characters/_loader/**
       - characters/_mascot/**
@@ -29,15 +31,29 @@ on:
     paths: *paths
   workflow_dispatch:
 
+# Only the newest push of a pull request goes on. On main and for a tag every run is a group of its own and ends.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  # Only on main, see .github/already.sh.
+  already:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/already.yml
+    with:
+      workflow: view.yml
+
   view:
+    needs: already
+    if: ${{ !cancelled() && needs.already.outputs.green != 'true' }}
     strategy:
       fail-fast: false
       matrix:

@@ -9,6 +9,10 @@ on:
   push:
     branches: [main]
     paths: &paths
+      - .github/already.sh
+      - .github/cache-key.sh
+      - .github/packages.sh
+      - .github/workflows/already.yml
       - .github/workflows/editor.yml
       # The editor fills it in.
       - .github/ISSUE_TEMPLATE/bug.yml
@@ -20,6 +24,7 @@ on:
       - tests/agents-on-windows.ps1
       - tests/browser.mjs
       - tests/editor-on-windows.sh
+      - tests/editor-part.sh
       - tests/fades*
       - tests/films/**
       - tests/moments.json
@@ -35,21 +40,136 @@ on:
     paths: *paths
   workflow_dispatch:
 
+# Only the newest push of a pull request goes on. On main and for a tag every run is a group of its own and ends.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  editor:
+  # Only on main, see .github/already.sh.
+  already:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/already.yml
+    with:
+      workflow: editor.yml
+      caches: |
+        editor-ubuntu-22.04 editor/Cargo.lock
+        editor-windows-latest editor/Cargo.lock
+        pictures-ubuntu-22.04 Cargo.lock
+
+  # Every test, dealt out to five computers. Each builds the editor itself, which is quicker than to wait for one that hands
+  # it on. See tests/editor-part.sh.
+  tests:
+    needs: already
+    if: ${{ !cancelled() && needs.already.outputs.green != 'true' }}
     strategy:
       fail-fast: false
       # The graphics driver of newer Ubuntus (Mesa 26) crashes in the tests. release.yml uses this one too.
       matrix:
-        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-22.04", "windows-latest", "macos-latest"]' || '["ubuntu-22.04", "windows-latest"]') }}
+        os: [ubuntu-22.04]
+        part: [1, 2, 3, 4, 5]
+        of: [5]
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[{"os":"macos-latest","part":1,"of":1}]' || '[]') }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      # What the editor puts into a web page.
+      BONEKIT_PLAYER: ${{ github.workspace }}/target/player
+    steps:
+      - uses: actions/checkout@v7
+      - id: key
+        shell: bash
+        run: echo "key=$(.github/cache-key.sh editor-${{ matrix.os }} editor/Cargo.lock)" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            editor/target
+          key: ${{ steps.key.outputs.key }}
+      - name: Build the player for web pages, which the editor carries
+        shell: bash
+        run: |
+          rustup target add wasm32-unknown-unknown
+          tools/build-player.sh
+      - name: Install a graphics driver that needs no graphics card, and what makes films on Linux
+        if: runner.os == 'Linux'
+        run: .github/packages.sh xvfb libgl1-mesa-dri mesa-vulkan-drivers ffmpeg
+      - name: Run this part of the tests
+        run: tests/editor-part.sh ${{ matrix.part }} ${{ matrix.of }} ran
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ran-${{ matrix.os }}-${{ matrix.part }}
+          path: ran/*.txt
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: editor-${{ runner.os }}-${{ matrix.part }}
+          path: editor/target/pictures/*.png
+          if-no-files-found: ignore
+
+  # So that no test falls between the parts.
+  every-test:
+    needs: tests
+    if: ${{ !cancelled() && needs.tests.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ran-*
+          path: ran
+      - run: tests/editor-part.sh check ran/ran-ubuntu-22.04-*
+      - if: github.event_name == 'workflow_dispatch'
+        run: tests/editor-part.sh check ran/ran-macos-latest-*
+
+  form:
+    needs: already
+    if: ${{ !cancelled() && needs.already.outputs.green != 'true' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      # What the editor puts into a web page.
+      BONEKIT_PLAYER: ${{ github.workspace }}/target/player
+    steps:
+      - uses: actions/checkout@v7
+      - id: key
+        shell: bash
+        run: echo "key=$(.github/cache-key.sh editor-ubuntu-22.04 editor/Cargo.lock)" >>"$GITHUB_OUTPUT"
+      # The parts above keep it.
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            editor/target
+          key: ${{ steps.key.outputs.key }}
+      - name: Build the player for web pages, which the editor carries
+        shell: bash
+        run: |
+          rustup target add wasm32-unknown-unknown
+          tools/build-player.sh
+      - name: Check the form of the code
+        working-directory: editor
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --locked -- -D warnings
+
+  # What the editor and the player for web pages paint.
+  pictures:
+    needs: already
+    if: ${{ !cancelled() && needs.already.outputs.green != 'true' }}
+    runs-on: ubuntu-22.04
     timeout-minutes: 60
     env:
       # What the editor puts into a web page.
@@ -58,46 +178,34 @@ jobs:
       GODOT_SHA256: cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/cache@v6
+      - id: key
+        shell: bash
+        run: echo "key=$(.github/cache-key.sh editor-ubuntu-22.04 editor/Cargo.lock)" >>"$GITHUB_OUTPUT"
+      # The parts above keep it.
+      - uses: actions/cache/restore@v6
         with:
           path: |
             ~/.cargo/registry/cache
             ~/.cargo/registry/index
             editor/target
-          key: editor-${{ matrix.os }}-${{ hashFiles('editor/Cargo.lock') }}
+          key: ${{ steps.key.outputs.key }}
+      # The program `bonekit`, which paints as well.
+      - id: program
+        run: echo "key=$(.github/cache-key.sh pictures-ubuntu-22.04 Cargo.lock)" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: target/release
+          key: ${{ steps.program.outputs.key }}
       - name: Build the player for web pages, which the editor carries
         shell: bash
         run: |
           rustup target add wasm32-unknown-unknown
           tools/build-player.sh
-      - name: Check the form of the code
-        if: runner.os == 'Linux'
-        working-directory: editor
-        run: |
-          cargo fmt --check
-          cargo clippy --all-targets --locked -- -D warnings
       - name: Install a graphics driver that needs no graphics card, and what makes films on Linux
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -qy xvfb libgl1-mesa-dri mesa-vulkan-drivers ffmpeg
-      - name: Run every test
-        if: runner.os != 'Windows'
-        working-directory: editor
-        run: cargo test --locked --no-fail-fast
-      - name: Run the tests that need no graphics card, most of the window is not tested on Windows
-        if: runner.os == 'Windows'
-        shell: bash
-        run: tests/editor-on-windows.sh
-      # With the apps, a gigabyte, only when this is started by hand.
-      - name: Find and start real agents
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: tests/agents-on-windows.ps1 -Apps:$${{ github.event_name == 'workflow_dispatch' }}
-      # Here and not in godot.yml, so that the editor is built once. After a change to the importer of the addon alone, run
+        run: .github/packages.sh xvfb libgl1-mesa-dri mesa-vulkan-drivers ffmpeg
+      # Here and not in godot.yml, which does not build the editor. After a change to the importer of the addon alone, run
       # tests/pictures.sh yourself.
       - name: Compare what the editor paints with Godot
-        if: runner.os == 'Linux'
         run: |
           name="Godot_v${GODOT_VERSION}_linux.x86_64"
           cd "$RUNNER_TEMP"
@@ -109,19 +217,73 @@ jobs:
       # The player for web pages is held against the same pictures, so Godot paints them once. Only on Linux: what it shows
       # depends on the browser and not on the system.
       - uses: actions/setup-node@v6
-        if: runner.os == 'Linux'
         with:
           node-version: 24
       - name: Let the chat talk to an agent on the official library
-        if: runner.os == 'Linux'
         run: tests/acp.sh
       - name: Check the player for web pages
-        if: runner.os == 'Linux'
         run: BONEKIT_PAINTED="$PWD/editor/target/sheets" tests/player.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: editor-${{ runner.os }}
+          name: editor-Linux-pictures
+          path: |
+            editor/target/pictures/*.png
+            editor/target/sheets/*.png
+          if-no-files-found: ignore
+
+  # Both halves of tests/editor-on-windows.sh beside each other.
+  windows:
+    needs: already
+    if: ${{ !cancelled() && needs.already.outputs.green != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [lib, rest]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      # What the editor puts into a web page.
+      BONEKIT_PLAYER: ${{ github.workspace }}/target/player
+    steps:
+      - uses: actions/checkout@v7
+      - id: key
+        shell: bash
+        run: echo "key=$(.github/cache-key.sh editor-windows-latest editor/Cargo.lock)" >>"$GITHUB_OUTPUT"
+      # Only the half that builds everything keeps it.
+      - uses: actions/cache@v6
+        if: matrix.half == 'rest'
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            editor/target
+          key: ${{ steps.key.outputs.key }}
+      - uses: actions/cache/restore@v6
+        if: matrix.half == 'lib'
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            editor/target
+          key: ${{ steps.key.outputs.key }}
+      - name: Build the player for web pages, which the editor carries
+        shell: bash
+        run: |
+          rustup target add wasm32-unknown-unknown
+          tools/build-player.sh
+      - name: Run the tests that need no graphics card, most of the window is not tested on Windows
+        shell: bash
+        run: tests/editor-on-windows.sh ${{ matrix.half }}
+      # With the apps, a gigabyte, only when this is started by hand.
+      - name: Find and start real agents
+        if: matrix.half == 'rest'
+        shell: pwsh
+        run: tests/agents-on-windows.ps1 -Apps:$${{ github.event_name == 'workflow_dispatch' }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: editor-Windows-${{ matrix.half }}
           path: |
             editor/target/pictures/*.png
             editor/target/sheets/*.png

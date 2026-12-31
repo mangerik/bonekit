@@ -1,0 +1,37 @@
+name: Already
+
+# For the other workflows: has a pull request tried this commit of main already? See .github/already.sh.
+on:
+  workflow_call:
+    inputs:
+      workflow:
+        description: The file of the workflow that asks
+        required: true
+        type: string
+      caches:
+        description: In each line the name of a cache that main has to hold, and its Cargo.lock files
+        default: ""
+        type: string
+    outputs:
+      green:
+        description: '"true" when nothing is left to run'
+        value: ${{ jobs.ask.outputs.green }}
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      green: ${{ steps.ask.outputs.green }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CACHES: ${{ inputs.caches }}
+        run: echo "$CACHES" | .github/already.sh "${{ inputs.workflow }}" >>"$GITHUB_OUTPUT"
