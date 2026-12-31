@@ -1,10 +1,12 @@
 //! What a click hits, what is pulled and what is a double click when a computer is slow to paint. The mouse's own events
-//! decide that, not the pictures that were painted between them.
+//! decide that, not the pictures that were painted between them. And what is typed before a command counts for it.
 
 use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
-use eframe::egui::{Context, Event, Plugin, PointerButton, Pos2, RawInput, Response, pos2};
+use eframe::egui::{
+    Context, Event, Key, Modifiers, Plugin, PointerButton, Pos2, RawInput, Rect, Response, pos2,
+};
 
 /// The second of two clicks comes within so many seconds after the first, as egui has it.
 const TWICE: f64 = 0.3;
@@ -85,6 +87,28 @@ pub fn twice(response: &Response) -> bool {
     response.clicked() && count == Some(2)
 }
 
+/// This field has something typed that it only takes when somebody leaves it. It says so in every picture.
+pub fn unfinished(ctx: &Context, field: Rect) {
+    ctx.with_plugin(|clicks: &mut Clicks| clicks.unfinished = Some(field));
+}
+
+/// Whether the window has to stay for another picture before it closes, because something that was typed is not where it
+/// belongs yet.
+pub fn stays(ctx: &Context) -> bool {
+    let stays = ctx.with_plugin(|clicks: &mut Clicks| clicks.typed || !clicks.waits.is_empty());
+    stays.unwrap_or_default()
+}
+
+/// Whether these keys do something with the whole window. What works on the text of a field does not.
+fn commands(key: Key, modifiers: Modifiers) -> bool {
+    use Key::{A, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Backspace, Delete, End, Home, Y, Z};
+    let edits = matches!(
+        key,
+        A | Y | Z | ArrowDown | ArrowLeft | ArrowRight | ArrowUp | Backspace | Delete | End | Home
+    );
+    modifiers.command && !edits || modifiers.ctrl && key == Key::Tab
+}
+
 /// An event, and the seconds between which it happened.
 type Dated = (Event, [f64; 2]);
 
@@ -92,6 +116,9 @@ type Dated = (Event, [f64; 2]);
 /// somewhere else before the next picture would miss, or hit what lies there. So what comes after waits for the picture
 /// after. And it does not take a pull that begins or goes on in the picture in which it ends, so letting go waits as well.
 /// Of two clicks in one picture it sees one, so the second one waits too.
+///
+/// A field takes letters when its turn comes in the picture, and that is after the commands for the whole window. So a
+/// command and a click that come after letters wait until those are written.
 #[derive(Default)]
 pub struct Clicks {
     waits: Vec<Dated>,
@@ -108,6 +135,20 @@ pub struct Clicks {
     many: u32,
     /// The same in a picture that gets a click, else 0.
     count: u32,
+    /// Something is typed in this picture.
+    typed: bool,
+    /// The field that takes what is typed only when it is left.
+    unfinished: Option<Rect>,
+}
+
+fn enter(pressed: bool) -> Event {
+    Event::Key {
+        key: Key::Enter,
+        physical_key: None,
+        pressed,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    }
 }
 
 impl Clicks {
@@ -209,6 +250,9 @@ impl Plugin for Clicks {
         let mut from = None;
         let mut pulled = false;
         let mut let_go = false;
+        // Letters, and with `self.typed` also what changes them, such as a step back.
+        let mut typed = false;
+        self.typed = false;
         // Those few points still count as the same place.
         let near = ctx.options(|o| o.input_options.max_click_dist);
         let away = events.iter().position(|(event, _)| match event {
@@ -219,13 +263,52 @@ impl Plugin for Clicks {
             Event::PointerButton { pos, pressed, .. } => {
                 let again = let_go && *pressed;
                 let_go |= !pressed;
-                pulled || again || pos.distance(*from.get_or_insert(*pos)) > near
+                self.typed || pulled || again || pos.distance(*from.get_or_insert(*pos)) > near
+            }
+            Event::AccessKitActionRequest(_) => self.typed,
+            Event::Key {
+                key,
+                pressed: true,
+                modifiers,
+                ..
+            } => {
+                // egui takes the keyboard from a field for these two before the field has its turn.
+                let whole = commands(*key, *modifiers) || matches!(key, Key::Escape | Key::Tab);
+                let command = whole || modifiers.command || modifiers.ctrl;
+                let waits = typed && command || self.typed && whole;
+                typed |= !command;
+                self.typed |= !whole;
+                waits
+            }
+            Event::Text(_) | Event::Ime(_) | Event::Paste(_) | Event::Cut => {
+                (typed, self.typed) = (true, true);
+                false
             }
             _ => false,
         });
         if let Some(away) = away {
             self.waits = events.split_off(away);
             ctx.request_repaint();
+        }
+        // Enter leaves the field, and what leaves it comes after that.
+        if let Some(field) = self.unfinished.take() {
+            let away = events.iter().position(|(event, _)| match event {
+                Event::PointerButton { pos, pressed, .. } => *pressed && !field.contains(*pos),
+                Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } => commands(*key, *modifiers),
+                _ => false,
+            });
+            if away.is_some() || input.viewport().close_requested() {
+                self.waits
+                    .splice(0..0, events.split_off(away.unwrap_or(events.len())));
+                events.extend([true, false].map(|pressed| (enter(pressed), [now; 2])));
+                self.typed = true;
+                ctx.request_repaint();
+            }
         }
         for (event, _) in &events {
             if let Event::PointerButton { pos, pressed, .. } = event {

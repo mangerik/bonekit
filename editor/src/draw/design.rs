@@ -8,6 +8,7 @@ use eframe::egui::{
 use kurbo::{Affine, Point, Shape as _};
 
 use super::{Draw, FIRST, name_of, shades};
+use crate::clicks;
 use crate::colours;
 use crate::document::Document;
 use crate::icons::icon;
@@ -1008,6 +1009,9 @@ impl Draw {
             new = read.filter(|c| Some(*c) != rgb).map(|c| (c, true)).or(new);
         }
         if edit.has_focus() {
+            if new.is_none() && read.is_some_and(|c| Some(c) != rgb) {
+                clicks::unfinished(ui.ctx(), place);
+            }
             self.typed.push((name.into(), typed));
             if ui.input(|i| i.key_pressed(Key::Escape)) {
                 ui.memory_mut(|m| m.surrender_focus(edit.id));

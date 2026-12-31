@@ -3818,7 +3818,12 @@ impl eframe::App for App {
         self.take_in(&ctx);
         let closes = ctx.input(|i| i.viewport().close_requested());
         let closes = closes && !self.gone && !self.update.leaves();
-        if closes && self.films.saves() {
+        if closes && clicks::stays(&ctx) {
+            // It is asked again when the letters are written.
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            ctx.request_repaint();
+        } else if closes && self.films.saves() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.stops = true;
         } else if closes && self.tabs().any(Tab::would_lose) {

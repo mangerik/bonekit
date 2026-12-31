@@ -504,6 +504,7 @@ impl Layers {
                     return Some(Act::Rename(i, typed));
                 }
             } else {
+                clicks::unfinished(ui.ctx(), place);
                 edit.request_focus();
             }
             return act;
