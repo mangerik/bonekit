@@ -1125,6 +1125,12 @@ mod tests {
             why(&said).0,
             "Too many pieces are waiting just now. Try it again in 2 hours."
         );
+        // Nothing is promised about the words, which are only kept while the editor runs.
+        let said = json!({ "error": "closed" });
+        assert_eq!(
+            why(&said).0,
+            "Nobody can share just now. Try it another day."
+        );
         assert_eq!(
             why(&json!({ "error": "bad_request", "field": "by" })).1,
             Some(1)
