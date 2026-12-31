@@ -29,7 +29,7 @@ pub enum Sent<'a> {
 
 pub struct Gateway {
     pub address: String,
-    agent: Agent,
+    pub agent: Agent,
 }
 
 /// HTTPS, or an address on this computer, where nobody can listen in.
@@ -122,7 +122,7 @@ impl Gateway {
     }
 }
 
-fn limit<B>(request: RequestBuilder<B>, seconds: u64) -> RequestBuilder<B> {
+pub fn limit<B>(request: RequestBuilder<B>, seconds: u64) -> RequestBuilder<B> {
     let request = request.config();
     let limit = Some(Duration::from_secs(seconds));
     request.timeout_global(limit).build()
@@ -133,7 +133,7 @@ pub fn seconds(headers: &HeaderMap) -> Option<u64> {
     headers.get("retry-after")?.to_str().ok()?.parse().ok()
 }
 
-fn answer(response: Result<Response<Body>, ureq::Error>) -> Answer {
+pub fn answer(response: Result<Response<Body>, ureq::Error>) -> Answer {
     let mut response = response.map_err(|_| unreachable())?;
     let ours = response.headers().contains_key("bonekit-error");
     let wait = seconds(response.headers());

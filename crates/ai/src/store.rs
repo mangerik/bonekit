@@ -15,12 +15,17 @@ const GATEWAY: &str = "https://api.bonekit.com";
 /// Where the credits of that gateway are bought: the page of the account.
 const CREDITS_PAGE: &str = "https://account.bonekit.com";
 
+/// Where the pieces are that people have shared.
+const GALLERY: &str = "https://bonekit.com";
+
 pub struct Store {
     folder: PathBuf,
     /// For the agent, which is large and belongs to this computer alone.
     pub programs: PathBuf,
     /// For a newer version of the editor, until it is installed.
     pub updates: PathBuf,
+    /// For the pieces of the gallery that were looked at. They can be fetched again.
+    pub pieces: PathBuf,
     /// Off for tests, which must never touch the passwords or the browser of the person who runs them.
     pub system: bool,
 }
@@ -33,6 +38,7 @@ impl Store {
             return Some(Store {
                 programs: folder.join("agent"),
                 updates: folder.join("update"),
+                pieces: folder.join("gallery"),
                 folder,
                 system: false,
             });
@@ -56,6 +62,7 @@ impl Store {
         Some(Store {
             programs: programs.join("agent"),
             updates: programs.join("update"),
+            pieces: programs.join("gallery"),
             folder,
             system: true,
         })
@@ -72,6 +79,13 @@ impl Store {
         let told = self.settings().unwrap_or_default();
         let own = self.system.then_some(GATEWAY);
         told["gateway"].as_str().or(own).map(Into::into)
+    }
+
+    /// Where the gallery is, in the same way.
+    pub fn gallery(&self) -> Option<String> {
+        let told = self.settings().unwrap_or_default();
+        let own = self.system.then_some(GALLERY);
+        told["gallery"].as_str().or(own).map(Into::into)
     }
 
     /// The page in the settings, or the one of Bonekit for its own gateway. The protocol does not carry it, and another
@@ -112,19 +126,28 @@ impl Store {
             return Ok("system");
         }
         let kept = json!({ "gateway": gateway, "token": token }).to_string();
-        let new = self.folder.join("token.new");
-        let write = || {
-            self.make("")?;
-            let _ = std::fs::remove_file(&new);
-            private()
-                .create_new(true)
-                .open(&new)?
-                .write_all(kept.as_bytes())?;
-            std::fs::rename(&new, self.token_file())
-        };
+        let write = self
+            .make("")
+            .and_then(|()| self.keep_private("token.json", &kept));
         let text = "The sign-in cannot be kept on this computer.";
-        write().map_err(|_| fail("cannot_keep", text))?;
+        write.map_err(|_| fail("cannot_keep", text))?;
         Ok("file")
+    }
+
+    /// Writes a file that only this person can read, whole or not at all.
+    pub fn keep_private(&self, name: &str, text: &str) -> std::io::Result<()> {
+        let file = self.folder.join(name);
+        let new = file.with_extension("new");
+        let _ = std::fs::remove_file(&new);
+        private()
+            .create_new(true)
+            .open(&new)?
+            .write_all(text.as_bytes())?;
+        std::fs::rename(&new, file)
+    }
+
+    pub fn folder(&self, name: &str) -> PathBuf {
+        self.folder.join(name)
     }
 
     pub fn forget(&self, gateway: &str) {
@@ -136,7 +159,7 @@ impl Store {
         let _ = std::fs::remove_file(self.token_file());
     }
 
-    fn make(&self, folder: &str) -> std::io::Result<()> {
+    pub fn make(&self, folder: &str) -> std::io::Result<()> {
         let mut builder = DirBuilder::new();
         #[cfg(unix)]
         std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
@@ -202,7 +225,7 @@ impl Open {
 }
 
 /// On Windows the folder already belongs to its user alone.
-fn private() -> OpenOptions {
+pub fn private() -> OpenOptions {
     let mut options = OpenOptions::new();
     options.read(true).write(true);
     #[cfg(unix)]
@@ -218,6 +241,7 @@ fn a_copy_that_is_told_nothing_knows_the_gateway_of_bonekit() {
         folder: folder.clone(),
         programs: folder.clone(),
         updates: folder.clone(),
+        pieces: folder.clone(),
         system,
     };
     let ours = Some("https://api.bonekit.com".into());
@@ -259,6 +283,7 @@ fn by_hand_the_real_store() {
     let store = Store {
         programs: folder.clone(),
         updates: folder.clone(),
+        pieces: folder.clone(),
         folder,
         system: true,
     };
