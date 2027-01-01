@@ -13,6 +13,16 @@ A copy from the kit on <https://bonekit.com/brand/>. Change it there, not here. 
 | Two legs, four legs, or a skeleton of your own, also without legs. | Dua kaki, empat kaki, atau kerangka buatanmu sendiri, juga yang tanpa kaki. | <https://bonekit.com/> |
 | The addon for Godot 4.7 or newer. | Addon untuk Godot 4.7 atau lebih baru. | <https://bonekit.com/releases/> |
 
+## Ready-made movements, new
+
+| English | Indonesian (Gerakan siap pakai, baru) | Source |
+|---|---|---|
+| Wave, nod, shake the head, point, cheer, think, sad, sleep, surprised, pop in, wobble, and a shake for “wrong”. Each is fitted to your character. | Melambai, mengangguk, menggeleng, menunjuk, bersorak, berpikir, sedih, tidur, kaget, muncul, goyang, dan getaran untuk “salah”. Masing-masing dipaskan ke karaktermu. | <https://bonekit.com/features/> |
+| Choose the arm, the size and the speed under Design. Or turn a limb in Pose: your change stays. | Pilih lengan, ukuran, dan kecepatannya di Design. Atau putar anggota badannya di Pose: ubahanmu tetap ada. | <https://bonekit.com/features/> |
+| It moves with the first press, without an agent. An arm has to be a shape of its own. | Ia bergerak sejak tekanan pertama, tanpa agent. Lengannya harus berupa bentuk tersendiri. | <https://bonekit.com/features/> |
+| It is not offered, and the editor says why. A plain drawing cannot nod, because its head does not move by itself. Sleep needs eyes that shut. A smile that is part of the drawing stays when it is sad. | Tidak ditawarkan, dan editor menyebutkan alasannya. Gambar biasa tidak bisa mengangguk, karena kepalanya tidak bergerak sendiri. Tidur butuh mata yang bisa menutup. Senyum yang menyatu dengan gambarnya tetap ada saat sedih. | <https://bonekit.com/features/> |
+| `bonekit move hero` lists what fits, and `bonekit move hero wave` writes it. Agents have it as the tool `move`. | `bonekit move hero` menyebutkan yang cocok, dan `bonekit move hero wave` menulisnya. Agent punya alat `move` untuk ini. | <https://bonekit.com/features/> |
+
 ## The gallery, new
 
 | English | Indonesian (Galeri, baru) | Source |
@@ -82,11 +92,14 @@ A copy from the kit on <https://bonekit.com/brand/>. Change it there, not here. 
 | English | Indonesian (Yang berbayar) | Source |
 |---|---|---|
 | Only Bonekit AI costs money, and you need it for nothing else. | Yang berbayar hanya Bonekit AI, dan untuk yang lain kamu tidak membutuhkannya. | <https://bonekit.com/pricing/> |
-| An AI agent inside the editor, for people who have none of their own. You pay with credits, and one credit costs one US cent. | Agent AI di dalam editor, untuk orang yang belum punya agent sendiri. Kamu membayar dengan kredit, dan satu kredit harganya satu sen dolar AS. | <https://bonekit.com/pricing/> |
-| Renews by itself until you cancel. | Diperpanjang sendiri sampai kamu membatalkannya. | <https://bonekit.com/pricing/> |
+| An AI agent inside the editor, for people who have none of their own. You pay with credits, and one credit costs one US cent, or about Rp195 by QRIS. | Agent AI di dalam editor, untuk orang yang belum punya agent sendiri. Kamu membayar dengan kredit. Satu kredit harganya sekitar Rp195 dengan QRIS, atau satu sen dolar AS dengan kartu. | <https://bonekit.com/pricing/> |
+| By card, it renews by itself until you cancel. | Dengan kartu, diperpanjang sendiri sampai kamu membatalkannya. | <https://bonekit.com/pricing/> |
+| If your account is in Indonesia, you can also pay by QRIS, with a bank or e-wallet app. | Kalau akunmu di Indonesia, bayar dengan QRIS, memakai aplikasi bank atau dompet digital. | <https://bonekit.com/pricing/> |
+| By QRIS, in Indonesia, you pay each month yourself. | Dengan QRIS, kamu membayar sendiri setiap bulan. | <https://bonekit.com/pricing/> |
+| A plan paid by QRIS ends by itself. We send you an email 3 days before. | Paket yang dibayar dengan QRIS berakhir sendiri. Kami mengirim email 3 hari sebelumnya. | <https://bonekit.com/pricing/> |
 | Can be bought only while a plan runs. | Hanya bisa dibeli selama paketmu berjalan. | <https://bonekit.com/pricing/> |
 | In credits, by our estimates of today. Before each run the editor shows about how much it will cost, and a cap. A run never costs more than its cap. | Dalam kredit, menurut perkiraan kami hari ini. Sebelum setiap run, editor menampilkan perkiraan biayanya dan batasnya. Biaya sebuah run tidak pernah melebihi batas itu. | <https://bonekit.com/pricing/> |
-| You sign in with your email address and pay at Whop, a company for payments. You have to be 18 or older. If your country charges tax, it may be added when you pay. | Kamu masuk dengan alamat email dan membayar di Whop, sebuah perusahaan pembayaran. Umurmu harus 18 tahun atau lebih. Kalau negaramu mengenakan pajak, pajaknya bisa ditambahkan saat kamu membayar. | <https://bonekit.com/pricing/> |
+| You sign in with your email address and pay by card at Whop, or by QRIS at SumoPod. Both are companies for payments. You have to be 18 or older. By card, tax may be added when you pay. | Kamu masuk dengan alamat email dan membayar dengan QRIS di SumoPod, atau dengan kartu di Whop. Keduanya perusahaan pembayaran. Umurmu harus 18 tahun atau lebih. Dengan kartu, pajak bisa ditambahkan saat kamu membayar. | <https://bonekit.com/pricing/> |
 | Yes, for credits that you have not used, if you ask within 14 days after the payment. | Bisa, untuk kredit yang belum kamu pakai, kalau kamu memintanya dalam 14 hari sesudah membayar. | <https://bonekit.com/pricing/> |
 | Credits of a plan last two months, but only while the plan runs. Extra credits last twelve months, with a plan or without. | Kredit paket dua bulan, tetapi hanya selama paketnya berjalan. Kredit tambahan dua belas bulan, dengan atau tanpa paket. | <https://bonekit.com/pricing/> |
 | Through our server to the company that runs the model you chose. We do not store them. | Lewat server kami ke perusahaan yang menjalankan model pilihanmu. Kami tidak menyimpannya. | <https://bonekit.com/pricing/> |
@@ -95,9 +108,9 @@ A copy from the kit on <https://bonekit.com/brand/>. Change it there, not here. 
 
 | English | Indonesian (Yang sudah keluar) | Source |
 |---|---|---|
-| The newest release is 0.1.0-alpha.21. | Rilis terbaru: 0.1.0-alpha.21. | <https://bonekit.com/releases/> |
+| The newest release is 0.1.0-alpha.22. | Rilis terbaru: 0.1.0-alpha.22. | <https://bonekit.com/releases/> |
 | It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. | Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. | the email to the waiting list says the same of "the files" |
-| The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet. | File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel. | <https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.21> |
+| The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet. | File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel. | <https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.22> |
 
 ## Licences
 
@@ -136,8 +149,12 @@ Source: <https://bonekit.com/pricing/>. No other price is ever named.
 | Bonekit: free | Bonekit: gratis |
 | Bonekit AI, small plan: US$9, every 30 days, 900 credits | Bonekit AI, paket kecil: US$9, setiap 30 hari, 900 kredit |
 | Bonekit AI, large plan: US$19, every 30 days, 1,900 credits | Bonekit AI, paket besar: US$19, setiap 30 hari, 1.900 kredit |
+| Bonekit AI, small plan, by QRIS in Indonesia: Rp175,000 for 30 days, 900 credits. It does not renew by itself | Bonekit AI, paket kecil, dengan QRIS di Indonesia: Rp175.000 untuk 30 hari, 900 kredit. Tidak diperpanjang sendiri |
+| Bonekit AI, large plan, by QRIS in Indonesia: Rp370,000 for 30 days, 1,900 credits. It does not renew by itself | Bonekit AI, paket besar, dengan QRIS di Indonesia: Rp370.000 untuk 30 hari, 1.900 kredit. Tidak diperpanjang sendiri |
 | Extra credits: US$5 once, 500 credits | Kredit tambahan: US$5 sekali bayar, 500 kredit |
 | Extra credits: US$10 once, 1,000 credits | Kredit tambahan: US$10 sekali bayar, 1.000 kredit |
+| Extra credits, by QRIS in Indonesia: Rp99,000 once, 500 credits | Kredit tambahan, dengan QRIS di Indonesia: Rp99.000 sekali bayar, 500 kredit |
+| Extra credits, by QRIS in Indonesia: Rp195,000 once, 1,000 credits | Kredit tambahan, dengan QRIS di Indonesia: Rp195.000 sekali bayar, 1.000 kredit |
 
 What a character costs, in credits, by the estimates of the site:
 
@@ -152,12 +169,12 @@ Source: <https://bonekit.com/#get>.
 
 | System | Editor | Program for the command line |
 |---|---|---|
-| macOS, Apple chips | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-editor-macos-arm64.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-macos-arm64.tar.gz> |
-| Linux, Intel or AMD | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-editor-linux-x64.deb>, <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-editor-linux-x64.tar.gz> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-linux-x64.tar.gz> |
-| macOS, Intel chips, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-editor-macos-intel.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-macos-intel.tar.gz> |
-| Windows, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-editor-windows-x64-setup.exe> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-windows-x64.zip> |
-| Godot 4.7 or newer | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-godot-addon.zip> | |
-| Web pages | the player: <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-web-player.zip> | |
+| macOS, Apple chips | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-editor-macos-arm64.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-macos-arm64.tar.gz> |
+| Linux, Intel or AMD | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-editor-linux-x64.deb>, <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-editor-linux-x64.tar.gz> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-linux-x64.tar.gz> |
+| macOS, Intel chips, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-editor-macos-intel.dmg> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-macos-intel.tar.gz> |
+| Windows, alpha | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-editor-windows-x64-setup.exe> | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-windows-x64.zip> |
+| Godot 4.7 or newer | <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-godot-addon.zip> | |
+| Web pages | the player: <https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-web-player.zip> | |
 
 ## Addresses
 
