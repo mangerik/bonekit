@@ -328,6 +328,22 @@ fn what_is_there_already_is_not_lost() {
     assert!(!ok && said.contains("\"cheek_angry\" already"), "{said}");
     assert!(egg.files() == before);
 
+    // Its own earlier work, which somebody shows in another clip as well.
+    let egg = Egg::new("recolor-seen-elsewhere");
+    assert!(egg.recolor(&["red", "--clip", "angry"]).0);
+    let nod = "[clip.nod]\nlength = 1.0\n";
+    let key = "\"knob_angry.opacity\" = [[0.0, 0], [0.5, 1], [1.0, 0]]\n";
+    let data = egg.files()[0].replace(nod, &format!("{nod}{key}"));
+    assert!(data.contains(key));
+    fs::write(egg.0.join("character.toml"), data).unwrap();
+    let before = egg.files();
+    let (ok, said) = egg.recolor(&["green", "--clip", "angry"]);
+    assert!(
+        !ok && said.contains("[clip.nod] has keys for \"knob_angry\""),
+        "{said}"
+    );
+    assert!(egg.files() == before);
+
     let egg = Egg::new("recolor-two-colours");
     let green = ["#00AA00", "--clip", "angry", "--part", "cheek"];
     assert!(egg.recolor(&green).0 && egg.recolor(&["red", "--clip", "angry"]).0);

@@ -443,6 +443,32 @@ fn same_shapes(scene: &Scene, one: &str, other: &str) -> bool {
     edges(one).is_some_and(|all| edges(other) == Some(all))
 }
 
+/// One of these parts that a section besides those of this clip moves or shows, and that section. What only follows the
+/// first part, `.show`, is written anew.
+fn seen_elsewhere(
+    t: &DeTable,
+    place: &str,
+    parts: &[(String, String)],
+    here: &[String],
+) -> Option<(String, String)> {
+    if here.iter().any(|h| h == place) {
+        return None;
+    }
+    said(t).into_iter().find_map(|one| {
+        if let Some((name, what)) = one.name.rsplit_once('.')
+            && what != "show"
+            && parts.iter().any(|p| p.0 == name)
+        {
+            return Some((name.into(), place.into()));
+        }
+        let inner = match place {
+            "" => one.name.clone(),
+            _ => format!("{place}.{}", one.name),
+        };
+        seen_elsewhere(table(t, &[&one.name])?, &inner, parts, here)
+    })
+}
+
 /// What the two files were before this clip passed over, as far as these parts go, and the names of those parts.
 fn without(
     data: &str,
@@ -495,6 +521,13 @@ fn without(
     }
     if gone.is_empty() {
         return Ok((data.into(), drawing.into(), vec![]));
+    }
+    let here = ["rest".into(), clip.into(), format!("clip.{clip}")];
+    if let Some((name, place)) = seen_elsewhere(doc, "", &gone, &here) {
+        return Err(format!(
+            "[{place}] has keys for \"{name}\" too, and would lose them. Take them out first, or give \"{name}\" another \
+             name everywhere"
+        ));
     }
     fn walk(
         data: &str,
@@ -730,7 +763,9 @@ fn pass(
                 .collect();
             return Err(match users.is_empty() {
                 true => {
-                    format!("there is a drawing \"{second}\" already. Give it another name first")
+                    format!(
+                        "there is a drawing \"{second}\" already. Take it out first, or give it another name if it is something else"
+                    )
                 }
                 false => format!(
                     "{} has the same drawing \"{one}\". Name all parts that have it together",
@@ -800,7 +835,7 @@ fn pass(
     if let Some(name) = names.iter().find(|n| there(n)) {
         let second = second(name);
         return Err(format!(
-            "there is a part \"{second}\" already. Give it another name first"
+            "there is a part \"{second}\" already. Take it out first, or give it another name if it is something else"
         ));
     }
     let hidden: String = names
