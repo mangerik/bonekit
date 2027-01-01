@@ -394,7 +394,7 @@ fn a_second_drawing_that_nothing_hides_is_named() {
 /// Every example passes over in a clip of a game, with bodies, gradients, outlines and parts that others made.
 #[test]
 fn the_examples_pass_over_and_still_build() {
-    for id in ["oren", "jalak", "naga", "_template"] {
+    for id in ["oren", "jalak", "naga", "kirana", "_template"] {
         let egg = Egg::new(&format!("recolor-{id}"));
         let from = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../characters")

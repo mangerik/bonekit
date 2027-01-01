@@ -196,10 +196,14 @@ fn has_ink(e: &Element, change: &Change) -> bool {
     all.any(|(c, _)| change.of(c).is_some())
 }
 
-/// Whether it shows something of another place that has this colour, which cannot be changed from here.
-fn borrows(scene: &Scene, drawing: &str, e: &Element, change: &Change) -> bool {
-    let from = used(scene, drawing, e);
-    from.is_some_and(|one| shapes(scene, one).any(|(_, e)| has_ink(e, change)))
+/// What the drawing `one` shows of other places and has this colour, which cannot be changed from here: where it says so,
+/// and what it is.
+fn borrowed(scene: &Scene, drawing: &str, one: usize, change: &Change) -> Vec<(usize, usize)> {
+    let own: Vec<usize> = scene.whole(one).collect();
+    let from = shapes(scene, one).filter_map(|(i, e)| Some((i, used(scene, drawing, e)?)));
+    let coloured = |i: usize| shapes(scene, i).any(|(_, e)| has_ink(e, change));
+    from.filter(|(_, i)| !own.contains(i) && coloured(*i))
+        .collect()
 }
 
 /// The colour of these drawings that covers most, and its tone in the middle of all its shades.
@@ -245,13 +249,21 @@ fn main_colour(scene: &Scene, arts: &[String]) -> Option<([f64; 3], Tone)> {
 }
 
 fn has_it(scene: &Scene, drawing: &str, art: &str, change: &Change) -> bool {
-    let has = |e: &Element| has_ink(e, change) || borrows(scene, drawing, e, change);
-    find(scene, art).is_some_and(|one| shapes(scene, one).any(|(_, e)| has(e)))
+    find(scene, art).is_some_and(|one| {
+        shapes(scene, one).any(|(_, e)| has_ink(e, change))
+            || !borrowed(scene, drawing, one, change).is_empty()
+    })
 }
 
 /// Puts a second drawing in the new colour below the first one in the file, so that the drawing by itself looks as
-/// before.
-fn draw(drawing: &str, art: &str, name: &str, change: &Change) -> Result<String, String> {
+/// before. What it shows of a drawing that goes `along` is pointed at the second one of that later, see `point`.
+fn draw(
+    drawing: &str,
+    art: &str,
+    name: &str,
+    change: &Change,
+    along: &[String],
+) -> Result<String, String> {
     let scene = Scene::read(drawing, None)?;
     let gone = || format!("\"{art}\" was not found in drawing.svg");
     let one = find(&scene, art).ok_or_else(gone)?;
@@ -260,7 +272,12 @@ fn draw(drawing: &str, art: &str, name: &str, change: &Change) -> Result<String,
             "the colour of \"{art}\" comes from another place in drawing.svg. Write it at its own shapes first, or name the other parts"
         )
     };
-    if shapes(&scene, one).any(|(_, e)| borrows(&scene, drawing, e, change)) {
+    let stays = |scene: &Scene, text: &str, one: usize| {
+        let all = borrowed(scene, text, one, change);
+        let goes = |i: usize| along.iter().any(|a| find(scene, a) == Some(i));
+        all.into_iter().any(|(_, i)| !goes(i))
+    };
+    if stays(&scene, drawing, one) {
         return Err(elsewhere());
     }
     let first = &scene;
@@ -271,6 +288,10 @@ fn draw(drawing: &str, art: &str, name: &str, change: &Change) -> Result<String,
     let mut text = edit::rename(&text, new, name)?;
     // Its numbers stay the same from here on, for only colours change.
     let scene = Scene::read(&text, None)?;
+    // What it shows once more of itself has to be its own copy.
+    if stays(&scene, &text, new) {
+        return Err(elsewhere());
+    }
     for ((i, e), (_, was)) in shapes(&scene, new).zip(shapes(first, one)) {
         // A rule in <style> for the id of the first one does not reach the second.
         let same = |(a, b): ((_, &Ink), (_, &Ink))| colours(a.1) == colours(b.1);
@@ -309,21 +330,53 @@ fn draw(drawing: &str, art: &str, name: &str, change: &Change) -> Result<String,
     Ok(text)
 }
 
-/// Takes such a second drawing out again, with the gradients that were made for it.
-fn undraw(drawing: &str, name: &str) -> Result<String, String> {
+/// Second drawings that show what has a second drawing too show that one.
+fn point(
+    mut drawing: String,
+    all: &[String],
+    second: impl Fn(&str) -> String,
+    change: &Change,
+) -> Result<String, String> {
+    let scene = Scene::read(&drawing, None)?;
+    let mut found = vec![];
+    for one in all.iter().filter_map(|a| find(&scene, &second(a))) {
+        for (i, from) in borrowed(&scene, &drawing, one, change) {
+            let id = scene.elements[from].id.clone().unwrap_or_default();
+            found.push((scene.elements[i].range.clone(), id));
+        }
+    }
+    // From the end, so that the places of the others stay.
+    found.sort_by_key(|f| std::cmp::Reverse(f.0.start));
+    for (range, id) in found {
+        let link = |id: &str, mark: char| format!("#{id}{mark}");
+        let mut text = drawing[range.clone()].to_string();
+        for mark in ['"', '\''] {
+            text = text.replacen(&link(&id, mark), &link(&second(&id), mark), 1);
+        }
+        drawing.replace_range(range, &text);
+    }
+    Ok(drawing)
+}
+
+/// Takes such second drawings out again, with the gradients that were made for them. All at once, because one may show
+/// another.
+fn undraw(drawing: &str, names: &[String]) -> Result<String, String> {
     let scene = Scene::read(drawing, None)?;
-    let Some(one) = find(&scene, name) else {
+    let mut all: Vec<usize> = names.iter().filter_map(|n| find(&scene, n)).collect();
+    all.sort();
+    all.dedup();
+    if all.is_empty() {
         return Ok(drawing.into());
-    };
+    }
     let mut text = drawing.to_string();
-    for (i, e) in shapes(&scene, one) {
+    for (i, e) in all.iter().flat_map(|one| shapes(&scene, *one)) {
         for (what, ink) in inks(e) {
             if ink.gradient.is_some() {
                 text = edit::flat(&text, &[i], what, "#000000")?;
             }
         }
     }
-    edit::remove(&text, &[one])
+    edit::remove(&text, &all)
 }
 
 fn said(table: &DeTable) -> Vec<Said> {
@@ -565,9 +618,7 @@ fn without(
             arts.retain(|a| Some(a) != art.as_ref());
         }
     }
-    let drawing = arts
-        .iter()
-        .try_fold(drawing.to_string(), |text, art| undraw(&text, art))?;
+    let drawing = undraw(drawing, &arts)?;
     let gone = gone.into_iter().map(|g| g.1).collect();
     Ok((changes.write(data), drawing, gone))
 }
@@ -773,8 +824,9 @@ fn pass(
                 ),
             });
         }
-        new_drawing = draw(&new_drawing, one, &second(one), &change)?;
+        new_drawing = draw(&new_drawing, one, &second(one), &change, &drawn)?;
     }
+    let new_drawing = point(new_drawing, &drawn, second, &change)?;
 
     // The data: first what there is, then what points at it.
     let mut changes = Changes::default();
