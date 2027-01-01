@@ -17,9 +17,13 @@ const expect = (ok, what, detail) => {
 	if (!ok) failed++;
 };
 
+const player = resolve(process.env.PLAYER ?? join(root, 'target/player'));
 const server = await serve({
 	'/tests/': join(root, 'tests/view'),
-	'/player/': resolve(process.env.PLAYER ?? join(root, 'target/player')),
+	'/player/': player,
+	// The pages that the guide prints have it beside them: that is the same one.
+	'/made/bonekit.js': join(player, 'bonekit.js'),
+	'/made/bonekit.wasm': join(player, 'bonekit.wasm'),
 	'/made/': join(root, 'target/view/made'),
 });
 // GitHub's machines have no graphics card. On a Mac, Chrome without a window uses it only when it is told to.
@@ -61,9 +65,36 @@ const spy = () => {
 	}, true);
 };
 
-async function open(options = {}, file = 'index.html', from = browser) {
-	const context = await from.newContext({ viewport: { width: 900, height: 700 }, ...options });
+// The driver of a browser is late now and then: a press of a moment then lasts half a second for the page, and what should
+// have arrived by now is still on its way. So nothing here is looked at once after a while. Where a check is about time, the
+// time of the page stands still and goes on only when the check says so. Otherwise a check waits for what it asks about.
+const drawn = (page) => page.evaluate(() => new Promise((done) => own.frame(() => own.frame(() => own.later(done)))));
+const clock = async (page) => {
+	await page.clock.install({ time: 0 });
+	return {
+		stop: () => page.clock.pauseAt(60_000),
+		// What the browser tells in its own time, like a scroll, comes before.
+		go: async (ms) => { await drawn(page); await page.clock.runFor(ms); },
+	};
+};
+// Asks until the answer is good, for five seconds at most, and gives the last one.
+const until = async (ask, good) => {
+	const end = performance.now() + 5000;
+	for (;;) { const now = await ask(); if (good(now) || performance.now() > end) return now; await wait(30); }
+};
+// Until nobody has asked for a frame for a while: then all have arrived.
+const rested = async (page) => { await drawn(page); await until(() => page.evaluate(async () => { const n = frames; await new Promise((done) => own.later(done, 200)); return frames - n; }), (n) => n === 0); };
+// A new page, and with `still` one whose time stands once it is told to stop.
+async function begin(context, still) {
+	// The frames and timers of the browser itself, whatever the time of the page is. The context keeps them before the clock takes them.
+	await context.addInitScript(() => { window.own = { frame: requestAnimationFrame.bind(window), later: setTimeout.bind(window) }; });
 	const page = await context.newPage();
+	return { page, ...(still && await clock(page)) };
+}
+
+async function open(options = {}, file = 'index.html', from = browser, still = false) {
+	const context = await from.newContext({ viewport: { width: 900, height: 700 }, ...options });
+	const { page, stop, go } = await begin(context, still);
 	const asked = [];
 	page.on('request', (r) => asked.push(new URL(r.url()).pathname));
 	page.on('pageerror', (e) => expect(false, 'no script fails', e.message));
@@ -76,12 +107,13 @@ async function open(options = {}, file = 'index.html', from = browser) {
 		const { play } = prototype;
 		prototype.play = function (clip) { const yes = play.call(this, clip); if (yes) played.push(clip); return yes; };
 	});
-	return { page, asked, close: () => context.close(), played: () => page.evaluate(() => played.splice(0)), clicks: () => page.evaluate(() => clicks) };
+	await stop?.();
+	return { page, asked, go, close: () => context.close(), played: () => page.evaluate(() => played.splice(0)), clicks: () => page.evaluate(() => clicks) };
 }
 const middle = async (page, what) => { const b = await page.locator(what).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // What was played since the last time, against what should have been.
-const heard = async (list, wanted, what, more = true) => { const now = await list(); expect(same(now, wanted) && more, what, [now, more]); };
+const heard = async (list, wanted, what, more = true) => { const now = []; await until(async () => now.push(...await list()), (n) => n >= wanted.length); expect(same(now, wanted) && more, what, [now, more]); };
 
 // How far the square of follow.html has gone in an element, as the element itself sees it, and how far it should for a
 // pointer at a place in the window. In units: 60 are the element.
@@ -167,9 +199,10 @@ const checks = {
 		await page.click('#link');
 		expect((await played()).includes('click') && page.url().endsWith('#there'), 'a link still leads somewhere', page.url());
 		await page.mouse.move(...await middle(page, '#send'));
+		await page.evaluate(() => { window.wheels = 0; addEventListener('wheel', () => wheels++, { capture: true, passive: true }); });
 		await page.mouse.wheel(0, 400);
-		await wait(400);
-		expect(await page.evaluate(() => scrollY > 100), 'the wheel scrolls the page from above the button');
+		const wheeled = await until(() => page.evaluate(() => [scrollY, wheels]), ([y]) => y > 100);
+		expect(wheeled[0] > 100, 'the wheel scrolls the page from above the button', wheeled);
 		await close();
 	},
 
@@ -258,13 +291,11 @@ const checks = {
 			}
 			return most;
 		});
-		const alive = await moves();
+		const alive = await until(moves, (n) => n > 0.5);
 		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await wait(600);
-		const still = await moves();
+		const still = await until(moves, (n) => n < 0.01);
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
-		await wait(300);
-		const again = await moves();
+		const again = await until(moves, (n) => n > 0.5);
 		expect(alive > 0.5 && still < 0.01 && again > 0.5, 'it follows the setting for reduced motion, also when that changes', [alive, still, again]);
 		await close();
 	},
@@ -379,29 +410,30 @@ const checks = {
 			const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
 			return [canvas.width, data.reduce((all, n) => (all * 31 + n) >>> 0, 7)];
 		});
-		await wait(500);
+		await rested(page);
 		expect(await frames(1000) === 0, 'a drawing that stays still asks for no frame');
 		const [wide, high] = await page.evaluate(() => { const b = document.querySelector('#switch bonekit-view').getBoundingClientRect(); return [b.width, b.height]; });
 		expect(Math.abs(wide / high - 240 / 128) < 0.02, 'its box gives the element its proportions', [wide, high]);
 
 		await paint();
-		await wait(300);
+		await rested(page);
 		const before = await paint();
-		await page.mouse.move(...await middle(page, '#switch'));
-		const moving = await frames(200);
+		const place = await middle(page, '#switch'), asked = await page.evaluate(() => window.frames);
+		await page.mouse.move(...place);
+		const moving = await until(() => page.evaluate((n) => window.frames - n, asked), (n) => n > 0);
 		expect(moving > 0, 'a mouse wakes it', moving);
 		await page.mouse.move(5, 5);
-		await wait(1000);
+		await rested(page);
 		const [after, again] = [await frames(), await paint()];
 		expect(after === 0 && same(before, again), 'after the mouse has left it is as before, and still', [after, before, again]);
 		for (const [what, order] of [['size', () => { document.querySelector('#switch bonekit-view').character.size *= 1; }], ['faceTowards', () => { document.querySelector('#switch bonekit-view').character.faceTowards(-1); }], ['hitStop', () => { document.querySelector('#switch bonekit-view').character.hitStop(); }], ['place', () => { document.querySelector('#switch bonekit-view').character.place(0, 0); }]]) {
 			const woken = await page.evaluate(`(async () => { const n = frames; (${order})(); await new Promise((done) => setTimeout(done, 100)); return frames - n; })()`);
-			await wait(500);
+			await rested(page);
 			const rests = await frames(200);
 			expect(woken > 0 && rests === 0, `${what} wakes it for a moment`, [woken, rests]);
 		}
 		await page.evaluate(() => document.querySelector('#switch bonekit-view').character.faceTowards(1));
-		await wait(500);
+		await rested(page);
 
 		// The graphics card comes back empty, and nobody else would ask for a new picture.
 		await page.evaluate(async () => {
@@ -417,37 +449,35 @@ const checks = {
 			card.restoreContext();
 			await back;
 		});
-		await wait(1000);
-		expect(same(before, await paint()) && await frames() === 0, 'a graphics card that comes back paints it once more', [before, await paint()]);
+		const back = await until(paint, (now) => same(before, now));
+		await rested(page);
+		expect(same(before, back) && await frames() === 0, 'a graphics card that comes back paints it once more', [before, back]);
 		if (name === 'chromium') {
 			const chrome = await page.context().newCDPSession(page);
 			// Another density alone is not told to the page when it is only pretended, so the window changes with it.
 			await chrome.send('Emulation.setDeviceMetricsOverride', { width: 890, height: 700, deviceScaleFactor: 2, mobile: false });
-			await wait(500);
-			const [sharp] = await paint();
+			const [sharp] = await until(paint, ([wide]) => Math.abs(wide - 2 * before[0]) <= 2);
+			await rested(page);
 			expect(Math.abs(sharp - 2 * before[0]) <= 2 && await frames() === 0, 'a sharper screen gets a sharper picture', [before[0], sharp]);
 		}
 
 		// The loader further down moves by itself, but not for those who asked for less motion.
 		await page.evaluate(() => scrollTo(0, 9000));
-		const loads = await frames();
+		const loads = await until(frames, (n) => n > 0);
 		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await wait(500);
-		const calm = await frames();
+		const calm = await until(frames, (n) => n === 0);
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
-		await wait(200);
-		const anew = await frames();
+		const anew = await until(frames, (n) => n > 0);
 		expect(loads > 0 && calm === 0 && anew > 0, 'a loader moves by itself, and is still with reduced motion', [loads, calm, anew]);
 		// It fell asleep, and while nobody saw it the setting changed.
 		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await wait(500);
+		await rested(page);
 		await page.evaluate(() => scrollTo(0, 0));
-		await wait(200);
+		await rested(page);
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
-		await wait(200);
+		await drawn(page);
 		await page.evaluate(() => scrollTo(0, 9000));
-		await wait(200);
-		const seen = await frames();
+		const seen = await until(frames, (n) => n > 0);
 		expect(seen > 0, 'what changed while it was out of view shows when it comes back', seen);
 		await page.screenshot({ path: join(pictures, `${name}-loader.png`) });
 		await close();
@@ -480,9 +510,8 @@ const checks = {
 			card.restoreContext();
 			await back;
 		});
-		await wait(1500);
-		await wait(200);
-		expect(before === during && asked === 0 && pressed === 1 && before === await shot(), 'a lost graphics card leaves the picture and the button, and the picture moves again when the card is back', [before, during, asked, pressed, await shot()]);
+		const after = await until(shot, (now) => now === before);
+		expect(before === during && asked === 0 && pressed === 1 && before === after, 'a lost graphics card leaves the picture and the button, and the picture moves again when the card is back', [before, during, asked, pressed, after]);
 		await played();
 		await close();
 	},
@@ -692,96 +721,97 @@ const checks = {
 
 	// What a file answers by itself, with a mouse, the keyboard and what a page does.
 	async reactions() {
-		const { page, clicks, close } = await open({}, 'reactions.html');
+		const { page, go, clicks, close } = await open({}, 'reactions.html', browser, true);
 		const now = () => page.evaluate(() => did.splice(0));
 		const did = async (wanted, says, more = true) => heard(now, wanted, says, more);
 		// Firefox has the page further down by the end, where a mouse would miss what is above.
 		const at = async (what) => { const view = `${what} bonekit-view, bonekit-view${what}`; await page.locator(view).scrollIntoViewIfNeeded(); return middle(page, view); };
 		const to = async (what) => page.mouse.move(...await at(what));
-		const press = async (ms) => { await page.mouse.down(); await wait(ms); await page.mouse.up(); };
-		await wait(200);
+		const press = async (ms) => { await page.mouse.down(); await go(ms); await page.mouse.up(); };
+		await go(200);
 		await now();
 
 		await to('#b');
 		await press(0);
-		await wait(600);
+		await go(600);
 		await press(0);
 		await did(['click one', 'click two'], 'clicks play the clips of click in turn', await clicks() === 2);
-		await wait(600);
+		await go(600);
 		await page.mouse.dblclick(...await at('#b'));
 		await did(['click one', 'click two', 'double_click twice'], 'a double click is two clicks and then its own answer', await clicks() === 4);
 		await page.evaluate(() => played.splice(0));
 		await press(700);
-		await wait(50);
+		await go(50);
 		await did(['hold long'], 'a long press plays hold, and neither a release nor a click follows', await clicks() === 4 && same(await page.evaluate(() => played), []));
 		await press(0);
 		await did(['click one'], 'the click after that is one again', await clicks() === 5);
 		await press(300);
 		await did(['click two'], 'a short press is a click', await clicks() === 6);
-		await wait(600);
+		await go(600);
 		const [x, y] = await at('#b');
-		const drag = async (far) => { await page.mouse.move(x, y); await page.mouse.down(); await wait(100); await page.mouse.move(x + far, y, { steps: 3 }); await wait(600); await page.mouse.up(); };
+		const drag = async (far) => { await page.mouse.move(x, y); await page.mouse.down(); await go(100); await page.mouse.move(x + far, y, { steps: 3 }); await go(600); await page.mouse.up(); };
 		await drag(18);
 		await did(['click one'], 'a press that moves too far is no hold, and still a click', await clicks() === 7);
 		await drag(6);
 		await did(['hold long'], 'a hand that is not quite still holds as well', await clicks() === 7);
 		await page.mouse.move(x, y);
 		await page.mouse.down();
-		await wait(100);
+		await go(100);
 		await page.mouse.move(5, 5);
-		await wait(600);
+		await go(600);
 		await page.mouse.up();
 		await did([], 'a press that leaves is neither', await clicks() === 7);
 		await page.mouse.move(x, y);
 		await page.mouse.down({ button: 'right' });
-		await wait(700);
+		await go(700);
 		await page.mouse.up({ button: 'right' });
 		await did([], 'the right button is neither', await clicks() === 7);
 		await page.keyboard.press('Escape');
 		// Held, and then the page clicks by a script before the finger is gone.
 		await page.mouse.down();
-		await wait(700);
+		await go(700);
 		await page.evaluate(() => document.querySelector('#b').click());
 		await page.mouse.up();
-		await wait(50);
+		await go(50);
 		await did(['hold long', 'click two'], 'a click of a script is never taken away', await clicks() === 8);
 		// The second press of a double click is long.
-		await wait(600);
+		await go(600);
 		await page.mouse.down();
 		await page.mouse.up();
 		await page.mouse.down({ clickCount: 2 });
-		await wait(700);
+		await go(700);
 		await page.mouse.up({ clickCount: 2 });
-		await wait(50);
+		await go(50);
 		await did(['click one', 'hold long'], 'a second press that is long is a hold and no double click', await clicks() === 9);
 
 		await page.focus('#b');
 		await page.keyboard.press('Enter');
 		await page.keyboard.down('Space');
-		await wait(700);
+		await go(700);
 		await page.keyboard.up('Space');
 		await did(['click two', 'click one'], 'Enter and space are clicks, however long', await clicks() === 11);
 		const answers = await page.evaluate(() => { const v = document.querySelector('#v'); return ['hold', 'nothing', 'seen', 'seen'].map((what) => v.react(what)); });
 		await did(['hold long'], 'a page gives another way to what the file answers', same(answers, [true, false, false, false]));
-		await wait(1500);
-		expect(await page.evaluate(() => new Promise((done) => {
+		await go(1500);
+		await page.evaluate(() => {
 			const v = document.querySelector('#v');
-			v.addEventListener('clip_completed', (e) => done(e.detail), { once: true });
+			v.addEventListener('clip_completed', (e) => { window.ended = e.detail; }, { once: true });
 			v.react('hold');
-			setTimeout(done, 4000);
-		})) === 'long', 'and it plays there also when nothing has moved for a while');
+		});
+		await go(4000);
+		expect(await page.evaluate(() => window.ended) === 'long', 'and it plays there also when nothing has moved for a while');
 		await now();
 
 		await to('#a');
 		await press(700);
-		await wait(100);
-		const still = !page.url().endsWith('#there');
+		await go(100);
+		const there = () => page.evaluate(() => location.hash === '#there'), still = !await there();
 		await press(0);
-		await wait(100);
-		await did(['hold long', 'click one'], 'a link leads nowhere after a long press, and on after a click', still && page.url().endsWith('#there'));
+		await go(100);
+		await did(['hold long', 'click one'], 'a link leads nowhere after a long press, and on after a click', still && await there());
 		await to('#l');
 		await press(700);
-		await wait(50);
+		await go(50);
 		const off = await page.evaluate(() => document.querySelector('#c').checked);
 		await press(0);
 		await did(['hold long', 'click one'], 'a checkbox is not switched by a long press on its label, and is by a click', !off && await page.evaluate(() => document.querySelector('#c').checked));
@@ -801,15 +831,15 @@ const checks = {
 		await press(700);
 		await page.evaluate(() => { for (const [what, bubbles] of [['#v', true], ['#b', false]]) document.querySelector(what).dispatchEvent(new MouseEvent('click', { bubbles, detail: 1 })); });
 		await page.mouse.click(...await at('#v'));
-		await wait(50);
+		await go(50);
 		await did(['hold long', 'click one', 'click two', 'click two'], 'after a long press only its own click is taken away', await clicks() === until);
 		// A label somewhere else brings a click without a press. It comes long after the finger has gone.
 		await page.evaluate(() => { const label = document.createElement('label'); label.id = 'far'; label.htmlFor = 'b'; label.textContent = 'B'; document.body.prepend(label); });
 		await to('#b');
 		await press(700);
-		await wait(600);
+		await go(600);
 		await page.click('#far');
-		await wait(50);
+		await go(50);
 		await did(['hold long', 'click one'], 'and only right after it', await clicks() === until + 1);
 
 		await page.evaluate(() => document.querySelector('#b').setAttribute('aria-disabled', 'true'));
@@ -818,27 +848,43 @@ const checks = {
 		await did([], 'out of use it answers nothing');
 		await page.evaluate(() => document.querySelector('#b').removeAttribute('aria-disabled'));
 		await page.mouse.down();
-		await wait(200);
+		await go(200);
 		await page.evaluate(() => { document.querySelector('#b').disabled = true; });
-		await wait(500);
+		await go(500);
 		await page.mouse.up();
 		await did([], 'nor when it goes out of use during a long press');
 		await page.evaluate(() => { document.querySelector('#b').disabled = false; });
 		await page.mouse.down();
-		await wait(200);
+		await go(200);
 		await page.evaluate(() => document.querySelector('#b bonekit-view').remove());
-		await wait(500);
+		await go(500);
 		await page.mouse.up();
-		await wait(50);
+		await go(50);
 		await did([], 'taken away during a long press it answers nothing');
 		await to('#n');
 		await page.mouse.down();
-		await wait(100);
+		await go(100);
 		await page.evaluate(() => { const other = document.createElement('button'); document.body.append(other); other.append(document.querySelector('#n bonekit-view')); });
-		await wait(700);
+		await go(700);
 		await page.mouse.up();
-		await wait(50);
+		await go(50);
 		await did([], 'put into another button during a long press it answers nothing');
+		await close();
+	},
+
+	// The same with the time of the browser itself: its own timers say whether the answer comes when it should.
+	async pressing() {
+		const { page, close } = await open({}, 'reactions.html');
+		await rested(page);
+		await page.evaluate(() => {
+			did.length = 0;
+			document.querySelector('#b').addEventListener('pointerdown', () => { for (const ms of [450, 1000]) setTimeout(() => did.push(ms), ms); }, { once: true });
+		});
+		await page.mouse.move(...await middle(page, '#b bonekit-view'));
+		await page.mouse.down();
+		const now = await until(() => page.evaluate(() => did), (all) => all.includes(1000));
+		await page.mouse.up();
+		expect(same(now, [450, 'hold long', 1000]), 'the answer to a long press comes after half a second', now);
 		await close();
 	},
 
@@ -920,46 +966,41 @@ const checks = {
 
 	// A finger. Only Chrome can be given a real one that stays or scrolls, the others get the events of one.
 	async holding() {
-		const { page, clicks, close } = await open({ hasTouch: true, viewport: { width: 390, height: 700 } }, 'reactions.html');
+		const { page, go, clicks, close } = await open({ hasTouch: true, viewport: { width: 390, height: 700 } }, 'reactions.html', browser, true);
 		const now = () => page.evaluate(() => did.splice(0));
-		await wait(200);
+		await go(200);
 		await now();
 		await page.touchscreen.tap(...await middle(page, '#b'));
-		await wait(100);
+		await go(100);
 		await heard(now, ['click one'], 'a finger clicks', await clicks() === 1);
 		if (name !== 'chromium') {
-			const made = await page.evaluate(async () => {
-				const b = document.querySelector('#b');
-				const say = (type, x = 0, isPrimary = true) => b.dispatchEvent(new PointerEvent(type, { bubbles: type !== 'pointerleave', isPrimary, pointerType: 'touch', clientX: 50 + x, clientY: 50 }));
-				const pause = (ms) => new Promise((done) => setTimeout(done, ms));
-				const out = [];
-				const after = async (...steps) => { for (const step of steps) typeof step === 'number' ? await pause(step) : say(...step); out.push(did.splice(0).join()); };
-				await after(['pointerdown'], 650, ['pointerup'], ['pointerleave']);
-				await after(['pointerdown'], 100, ['pointermove', 15], 550, ['pointerup'], ['pointerleave']);
-				await after(['pointerdown'], 100, ['pointercancel'], 550);
-				// A second finger neither begins a press anew nor ends one.
-				await after(['pointerdown'], 300, ['pointerdown', 0, false], 280, ['pointercancel']);
-				return out;
-			});
+			const say = (step) => page.evaluate(([type, x = 0, isPrimary = true]) => document.querySelector('#b').dispatchEvent(new PointerEvent(type, { bubbles: type !== 'pointerleave', isPrimary, pointerType: 'touch', clientX: 50 + x, clientY: 50 })), step);
+			const made = [];
+			const after = async (...steps) => { for (const step of steps) await (typeof step === 'number' ? go(step) : say(step)); made.push((await now()).join()); };
+			await after(['pointerdown'], 650, ['pointerup'], ['pointerleave']);
+			await after(['pointerdown'], 100, ['pointermove', 15], 550, ['pointerup'], ['pointerleave']);
+			await after(['pointerdown'], 100, ['pointercancel'], 550);
+			// A second finger neither begins a press anew nor ends one.
+			await after(['pointerdown'], 300, ['pointerdown', 0, false], 280, ['pointercancel']);
 			expect(same(made, ['hold long', '', '', 'hold long']), 'a finger holds, unless it moves or begins to scroll', made);
 			return close();
 		}
 		const chrome = await page.context().newCDPSession(page);
 		const finger = (type, ...touchPoints) => chrome.send('Input.dispatchTouchEvent', { type, touchPoints });
-		await wait(600);
+		await go(600);
 		const [x, y] = await middle(page, '#b');
 		await finger('touchStart', { x, y });
-		await wait(700);
+		await go(700);
 		await finger('touchEnd');
-		await wait(200);
+		await go(200);
 		await heard(now, ['hold long'], 'a finger that stays holds, and no click follows', await clicks() === 1);
 		// Low enough for the finger to stay on the screen.
 		await page.evaluate(() => { document.body.style.paddingTop = '400px'; scrollTo(0, 0); });
-		await wait(200);
+		await go(200);
 		const [left, low] = await middle(page, '#b');
 		await finger('touchStart', { x: left, y: low });
 		for (let far = 20; far <= 300; far += 20) await finger('touchMove', { x: left, y: low - far });
-		await wait(600);
+		await go(600);
 		await finger('touchEnd');
 		await page.waitForFunction(() => scrollY > 200, null, { timeout: 5000 }).catch(() => {});
 		await heard(now, [], 'a finger that begins there and scrolls is no click and no hold', await page.evaluate(() => scrollY > 200) && await clicks() === 1);
@@ -969,28 +1010,29 @@ const checks = {
 	// The slider that the guide prints: what the finger holds is what it sees, and the keyboard and the progress bar work.
 	async volume() {
 		const context = await browser.newContext({ viewport: { width: 700, height: 200 } });
-		const page = await context.newPage();
+		const { page, stop, go } = await begin(context, true);
 		page.on('pageerror', (e) => expect(false, 'no script of the slider fails', e.message));
 		await page.goto(`${server.address}made/volume.html`);
 		await page.waitForFunction(() => [...document.querySelectorAll('bonekit-view')].every((v) => v.character));
+		await stop();
 		// How far the middle of the knob, 24 24 in the drawing, is from the left of the element.
 		const knob = (id) => page.evaluate((id) => {
 			const who = document.querySelector(`[for=${id}]`).character;
 			const [a, c, e] = who.drawn.subarray(5 + 11 * who.pieces + 8 * (who.kind.bones.indexOf('knob') + 1));
 			return a * (24 - 120) + c * (24 - 48) + e + 120;
 		}, id);
-		await wait(600);
+		await go(600);
 		expect(Math.abs(await knob('volume') - 100.8) < 0.5 && Math.abs(await knob('loaded') - 100.8) < 0.5, 'the printed slider and the progress bar show 40 of 100', [await knob('volume'), await knob('loaded')]);
 		const { x, y } = await page.locator('.slider').boundingBox();
 		await page.mouse.move(x + await knob('volume'), y + 24);
 		await page.mouse.down();
 		const off = [];
-		for (const to of [60, 130, 170, 205, 90]) { await page.mouse.move(x + to, y + 24, { steps: 6 }); await wait(500); off.push(Math.abs(await knob('volume') - to)); }
+		for (const to of [60, 130, 170, 205, 90]) { await page.mouse.move(x + to, y + 24, { steps: 6 }); await go(500); off.push(Math.abs(await knob('volume') - to)); }
 		await page.mouse.up();
 		expect(off.every((n) => n < 2), 'the printed knob is under the finger', off);
 		await page.focus('#volume');
 		await page.keyboard.press('End');
-		await wait(600);
+		await go(600);
 		expect(Math.abs(await knob('volume') - 216) < 0.5, 'and the key End takes it to the end', await knob('volume'));
 		await context.close();
 	},
@@ -998,10 +1040,11 @@ const checks = {
 	// The switch that the guide prints: one file, and a page that changes nothing but aria-checked.
 	async light() {
 		const context = await browser.newContext({ viewport: { width: 400, height: 200 } });
-		const page = await context.newPage();
+		const { page, stop, go } = await begin(context, true);
 		page.on('pageerror', (e) => expect(false, 'no script of the switch fails', e.message));
 		await page.goto(`${server.address}made/light.html`);
 		await page.waitForFunction(() => document.querySelector('bonekit-view').character);
+		await stop();
 		await page.mouse.move(390, 190);
 		// Where the knob is, from 0 at the left to 112 at the right.
 		const knob = () => page.evaluate(() => {
@@ -1014,23 +1057,25 @@ const checks = {
 		for (const [on, how] of [['true', () => page.keyboard.press('Space')], ['false', () => page.keyboard.press('Enter')], ['true', () => page.click('#light')], ['false', () => page.click('#light')]]) {
 			await page.focus('#light');
 			await how();
-			await wait(900);
+			await go(900);
 			places.push([await page.getAttribute('#light', 'aria-checked') === on, Math.round(await knob())]);
 			await page.screenshot({ path: join(pictures, `${name}-light-${on === 'true' ? 'on' : 'off'}.png`) });
 		}
 		expect(same(places, [[true, 112], [true, 0], [true, 112], [true, 0]]), 'the printed switch goes on and off with keys and mouse, and stays there', places);
 		// Twice within the way there: it turns round where it is.
-		await page.evaluate(() => { const b = document.querySelector('#light'); b.click(); setTimeout(() => b.click(), 150); });
-		await wait(170);
+		await page.evaluate(() => { document.querySelector('#light').click(); });
+		await go(150);
+		await page.evaluate(() => document.querySelector('#light').click());
+		await go(20);
 		const half = await knob();
-		await wait(900);
+		await go(900);
 		expect(half > 5 && half < 107 && Math.abs(await knob()) < 0.5, 'pressed again on the way it turns round', [half, await knob()]);
 		await context.close();
 	},
 
 	// Eyes that go after the pointer: a square that is painted where they look.
 	async following() {
-		const { page, close, clicks } = await open({}, 'follow.html');
+		const { page, go, close, clicks } = await open({}, 'follow.html', browser, true);
 		await page.evaluate(looking);
 		const all = ['a', 'c', 'm', 't', 'o', 'e'];
 		// How far each has gone, against how far it should for a pointer there, or for none.
@@ -1038,80 +1083,84 @@ const checks = {
 			const [is, wanted] = await page.evaluate(([ids, at]) => [ids.map(gone), ids.map((id) => should(id, at))], [ids, at]);
 			expect(more && is.every((v, i) => v.every((n, j) => Math.abs(n - wanted[i][j]) < 1.2)), what, [is, wanted, more]);
 		};
-		const asked = (ms) => page.evaluate(async (ms) => { const n = frames; await new Promise((done) => setTimeout(done, ms)); return frames - n; }, ms);
+		const count = () => page.evaluate(() => frames), asked = async (ms) => { const n = await count(); await go(ms); return await count() - n; };
+		await go(400);
 		await look('without a pointer all look ahead', all, null);
 		expect(same(await page.evaluate(() => ears.map(([name, options]) => [name, !!options?.passive])), ['pointermove', 'pointerdown', 'touchstart', 'touchmove', 'touchend', 'touchcancel', 'pointerout', 'scroll', 'resize'].map((name) => [name, true])), 'one listener of each kind for all of them, none of which can hold up the page', await page.evaluate(() => ears));
 
 		const [x, y] = await middle(page, '#a');
 		await page.mouse.move(5, 5);
 		await page.mouse.move(880, y - 30, { steps: 4 });
-		await wait(450);
+		await go(450);
 		await look('two of them go after a mouse anywhere on the page, and so does one in a mirror and one that is turned and small', ['a', 'c', 'm', 't'], [880, y - 30]);
 		await look('one with follow="off" and one out of use do not', ['o', 'e'], null);
 		const quiet = await asked(300);
-		await wait(600);
+		await go(600);
 		await look('a mouse that rests is forgotten', all, null, quiet === 0);
 		const after = await asked(300);
 		expect(quiet === 0 && after === 0, 'nothing asks for a frame once all have arrived, before and after', [quiet, after]);
 
 		await page.mouse.move(x + 6, y + 4);
 		await page.mouse.move(x, y);
-		await wait(400);
+		await go(400);
 		await look('on the very place it looks ahead', ['a'], [x, y]);
 		await page.mouse.move(x + 50, y + 200);
-		await wait(400);
+		await go(400);
 		await look('and near it not all the way', ['a'], [x + 50, y + 200]);
+		// They have arrived and sleep before the page moves.
 		await page.mouse.move(x, y + 60);
+		await go(400);
 		await page.evaluate(() => scrollBy(0, 160));
-		await wait(400);
+		await go(400);
 		await look('after scrolling it looks where the pointer is by then', ['a', 'c', 'm', 't'], [x, y + 60], await page.evaluate(() => document.querySelector('#a').getBoundingClientRect().y) < y - 150);
 		await page.evaluate(() => scrollBy(0, -160));
 		await page.mouse.move(560, y + 90);
+		await go(400);
 		const was = await middle(page, '#a');
 		// Not smaller than this: in a real window the pointer of the screen would be left outside, and that ends the following.
 		await page.setViewportSize({ width: 760, height: 620 });
-		await wait(500);
+		await go(500);
 		await look('and after the window has got another size', ['a', 'c', 'm', 't'], [560, y + 90], JSON.stringify(was) !== JSON.stringify(await middle(page, '#a')));
 		await page.setViewportSize({ width: 900, height: 700 });
 		await page.evaluate(() => { document.querySelector('#c').style.cssText = 'width: 45px; height: 45px'; document.documentElement.style.zoom = 1.3; document.querySelector('#a').scrollIntoView({ block: 'center' }); });
 		const [zx, zy] = await middle(page, '#a');
 		await page.mouse.move(zx - 80, zy + 30);
-		await wait(500);
+		await go(500);
 		await look('and when the page is larger', ['a', 'm', 't'], [zx - 80, zy + 30]);
 		await page.evaluate(() => { document.querySelector('#c').style.cssText = ''; document.documentElement.style.zoom = ''; document.querySelector('#a').scrollIntoView({ block: 'center' }); });
 
 		await page.mouse.move(880, 20);
-		await wait(300);
+		await go(300);
 		await page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse' })));
-		await wait(400);
+		await go(400);
 		await look('it looks ahead when the pointer leaves the window', all, null);
 
 		// The page chooses.
 		const told = [5, 690];
 		await page.evaluate(([x, y]) => { for (const id of ['a', 'o', 'e']) document.getElementById(id).lookAt(x, y); }, told);
 		await page.mouse.move(880, 20);
-		await wait(1500);
+		await go(1500);
 		await look('a page that chooses goes before the pointer, also where that is off, and for as long as it likes', ['a', 'o'], told);
 		await look('but not where it is out of use', ['e'], null);
 		await page.evaluate(() => { quick = performance.now(); document.querySelector('#o').lookAt(700, 60); });
-		await wait(1500);
+		await go(1500);
 		await look('and on a quick screen', ['o'], [700, 60], await asked(300) === 0);
 		await page.evaluate(() => { quick = 0; });
 		await page.evaluate(() => { document.querySelector('#d').disabled = false; });
-		await wait(400);
+		await go(400);
 		await look('and there from the moment it is not', ['e'], told);
 		await page.evaluate(() => { document.querySelector('#d').disabled = true; });
-		await wait(400);
+		await go(400);
 		await look('until it is again', ['e'], null);
 		await page.mouse.move(870, 25);
 		await page.evaluate(() => document.querySelector('#a').lookAhead());
 		await page.evaluate(() => document.querySelector('#o').lookAhead());
-		await wait(400);
+		await go(400);
 		await look('afterwards it is the pointer again', ['a'], [870, 25]);
 		await look('or nothing', ['o'], null);
 		await page.evaluate(() => { document.querySelector('#o').removeAttribute('follow'); document.querySelector('#c').setAttribute('follow', 'off'); });
 		await page.mouse.move(880, 20);
-		await wait(400);
+		await go(400);
 		await look('the attribute can be changed', ['o', 'a'], [880, 20]);
 		await look('in both directions', ['c'], null);
 
@@ -1120,29 +1169,28 @@ const checks = {
 		const from = await page.evaluate(() => scrollY);
 		await page.click('#b');
 		await page.mouse.wheel(0, 50);
-		await wait(300);
-		expect(await clicks() === 1 && await page.evaluate(() => scrollY) !== from, 'clicks and scrolling stay with the page');
+		expect(await clicks() === 1 && await until(() => page.evaluate(() => scrollY), (y) => y !== from) !== from, 'clicks and scrolling stay with the page');
 
 		// How many frames a pointer that moves asks for.
-		const wake = async () => page.evaluate(async () => { const n = frames; for (let i = 0; i < 10; i++) { dispatchEvent(new PointerEvent('pointermove', { clientX: 40 * i, clientY: 9, pointerType: 'mouse' })); await new Promise((done) => setTimeout(done, 20)); } return frames - n; });
+		const wake = async () => { const n = await count(); for (let i = 0; i < 10; i++) { await page.evaluate((i) => dispatchEvent(new PointerEvent('pointermove', { clientX: 40 * i, clientY: 9, pointerType: 'mouse' })), i); await go(20); } return await count() - n; };
 		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await wait(200);
+		await go(200);
 		await page.mouse.move(20, 20);
-		await wait(200);
+		await go(200);
 		const calm = await asked(200) + await wake();
 		await look('with reduced motion nobody follows', all, null, calm === 0);
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
 
 		// Nobody in view, and then nobody at all.
 		await page.evaluate(() => scrollTo(0, 0));
-		await wait(400);
+		await go(400);
 		const away = await wake();
 		expect(away === 0, 'out of view a pointer that moves asks for no frame', away);
 		const gone = await page.evaluate(async () => {
 			const views = [...document.querySelectorAll('bonekit-view')], at = views[0].parentNode;
 			for (const view of views) view.remove();
 			const left = ears.filter(([, { signal }]) => !signal.aborted).length;
-			await new Promise((done) => setTimeout(done, 100));
+			await new Promise((done) => own.later(done, 100));
 			at.append(views[0]);
 			await new Promise((done) => views[0].addEventListener('load', done, { once: true }));
 			return [left, ears.filter(([, { signal }]) => !signal.aborted).length];
@@ -1150,13 +1198,13 @@ const checks = {
 		expect(same(gone, [0, 9]), 'with the last of them the listeners go, and they come back with the next one', gone);
 		await page.evaluate(() => document.querySelector('#a').scrollIntoView({ block: 'center' }));
 		await page.mouse.move(700, 600);
-		await wait(500);
+		await go(500);
 		await look('which follows again', ['a'], [700, 600]);
 		await page.evaluate(() => document.querySelector('#a').setAttribute('follow', 'off'));
-		await wait(400);
+		await go(400);
 		const off = await wake();
 		await page.evaluate(() => { document.querySelector('#a').removeAttribute('follow'); document.querySelector('#b').disabled = true; });
-		await wait(400);
+		await go(400);
 		const out = await wake();
 		expect(off === 0 && out === 0, 'where nobody may follow a pointer that moves asks for no frame', [off, out]);
 		await close();
@@ -1164,7 +1212,7 @@ const checks = {
 
 	// A finger counts while it touches. Only Chrome can be given a real one.
 	async finger() {
-		const { page, close } = await open({ hasTouch: true, viewport: { width: 390, height: 700 } }, 'follow.html');
+		const { page, go, close } = await open({ hasTouch: true, viewport: { width: 390, height: 700 } }, 'follow.html', browser, true);
 		await page.evaluate(looking);
 		const chrome = name === 'chromium' ? await page.context().newCDPSession(page) : null;
 		const touch = (type, ...at) => (chrome
@@ -1172,29 +1220,30 @@ const checks = {
 			: page.evaluate(([type, at]) => { const e = new Event(type, { bubbles: true }); e.touches = at.map(([clientX, clientY]) => ({ clientX, clientY })); document.body.dispatchEvent(e); }, [type, at]));
 		const look = async (what, at, more = true) => { const [is, wanted] = await page.evaluate((at) => [gone('a'), should('a', at)], at); expect(more && is.every((n, j) => Math.abs(n - wanted[j]) < 1.2), what, [is, wanted, more]); };
 		await touch('touchstart', [20, 600]);
-		await wait(400);
+		await go(400);
 		await look('it looks at a finger that touches', [20, 600]);
 		const from = await page.evaluate(() => scrollY);
-		for (let i = 1; i <= 10; i++) { await touch('touchmove', [20 + i, 600 - 30 * i]); await wait(20); }
-		await wait(400);
-		await look('and goes after it, also while it scrolls the page', [30, 300], !chrome || await page.evaluate(() => scrollY) > from + 100);
+		for (let i = 1; i <= 10; i++) { await touch('touchmove', [20 + i, 600 - 30 * i]); await go(20); }
+		const down = !chrome || await until(() => page.evaluate(() => scrollY), (y) => y > from + 100) > from + 100;
+		await go(400);
+		await look('and goes after it, also while it scrolls the page', [30, 300], down);
 		await touch('touchend');
-		await wait(500);
+		await go(500);
 		await look('until it is gone', null);
 		await close();
 	},
 
 	// Nobody clicks a progress bar, so the drawing that follows one answers itself, and once wherever it lies.
 	async progress() {
-		const { page, close } = await open({}, 'progress.html');
+		const { page, go, close } = await open({}, 'progress.html', browser, true);
 		const now = () => page.evaluate(() => did.splice(0));
 		const click = async (what, wanted, says) => {
 			await page.mouse.click(...await middle(page, what));
 			// A label clicks its control as well, and a second answer would come by now.
-			await wait(100);
+			await go(100);
 			await heard(now, wanted, says);
 		};
-		await wait(200);
+		await go(200);
 		await now();
 		await click('#beside', ['click one'], 'a drawing that follows a progress bar answers a click');
 		await click('#one', ['click two'], 'and so does a click on the bar');
@@ -1205,14 +1254,14 @@ const checks = {
 		await click('#slid', ['click one'], 'under a slider it answers once');
 		await click('#off', [], 'what follows a bar that is out of use stays quiet');
 		await click('#far', [], 'and a drawing beside a button does not say that the button was clicked');
-		await wait(600);
+		await go(600);
 		await page.mouse.dblclick(...await middle(page, '#beside'));
-		await wait(100);
+		await go(100);
 		await heard(now, ['click one', 'click two', 'double_click twice'], 'a double click on the drawing is answered as on a button');
 		await page.mouse.down();
-		await wait(700);
+		await go(700);
 		await page.mouse.up();
-		await wait(100);
+		await go(100);
 		await heard(now, ['hold long'], 'and so is a long press, without a click after it');
 		await close();
 	},
@@ -1231,38 +1280,52 @@ const checks = {
 		expect(await page.evaluate(() => warned.length === 0), 'what belongs to a slider needs no label of its own', await page.evaluate(() => warned));
 
 		// The slider is above the drawing, and a mouse that drags it has the square under it all the time.
-		const drag = await page.evaluate(() => { const b = document.querySelector('#slider').getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; });
-		const at = (n) => [drag[0] + 8 + n * (drag[2] - 16), drag[1] + drag[3] / 2];
+		const along = async (page) => {
+			const drag = await page.evaluate(() => { const b = document.querySelector('#slider').getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; });
+			return (n) => [drag[0] + 8 + n * (drag[2] - 16), drag[1] + drag[3] / 2];
+		};
+		const at = await along(page);
 		await page.mouse.move(...at(0.5));
 		await page.mouse.down();
-		await page.evaluate(() => { window.late = []; const see = () => { if (!window.late) return; late.push([slider(), dial('a')[0]]); if (window.late) requestAnimationFrame(see); }; requestAnimationFrame(see); });
-		for (let i = 0; i <= 30; i++) { await page.mouse.move(...at(0.5 + i / 75)); await wait(16); }
-		const late = await page.evaluate(() => { const l = late; window.late = null; return l; });
+		await page.mouse.move(...at(0.9), { steps: 30 });
 		await page.mouse.up();
-		await wait(500);
+		await rested(page);
 		const dragged = await page.evaluate(() => slider());
 		await near('a mouse drags it', 'a', [dragged, 0], dragged > 0.85);
-		const behind = late.slice(-12).map(([a, b]) => a - b);
-		// The middle one: a computer that is busy leaves a frame out here and there.
-		expect(behind.toSorted((a, b) => a - b)[6] < 0.05, 'and the drawing stays under it', behind);
+		// How far it is behind while the mouse goes on, one frame for each step.
+		const still = await open({}, 'values.html', browser, true);
+		await still.page.evaluate(numbers);
+		const there = await along(still.page), behind = [];
+		await still.page.mouse.move(...there(0.5));
+		await still.page.mouse.down();
+		for (let i = 0; i <= 30; i++) {
+			await still.page.mouse.move(...there(0.5 + i / 75));
+			await still.go(16);
+			behind.push(await still.page.evaluate(() => slider() - dial('a')[0]));
+		}
+		await still.page.mouse.up();
+		await still.close();
+		expect(behind.slice(-12).every((n) => Math.abs(n) < 0.05), 'and the drawing stays under it', behind);
+		// Two frames after the page has heard of it, however late that is.
+		await page.evaluate(() => { window.soon = new Promise((done) => document.querySelector('#slider').addEventListener('input', () => requestAnimationFrame(() => requestAnimationFrame(() => done(dial('a')[0]))), { once: true })); });
 		await page.mouse.click(...at(0.1));
-		const soon = await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(dial('a')[0])))));
-		await wait(900);
+		const soon = await page.evaluate(() => window.soon);
+		await rested(page);
 		const clicked = await page.evaluate(() => slider());
 		await near('a click beside it is a jump, which is eased', 'a', [clicked, 0], clicked < 0.15 && soon > 0.3);
 		await page.evaluate(() => { const s = document.querySelector('#slider'); s.blur(); s.focus({ focusVisible: true }); });
 		await page.keyboard.press('End');
-		await wait(900);
+		await rested(page);
 		await near('the keyboard moves it, and its state says that it has the focus', 'a', [1, 0, null, 1], await page.evaluate(() => document.activeElement.id === 'slider'));
 		await page.keyboard.press('ArrowLeft');
-		await wait(300);
+		await rested(page);
 		await near('by a single step', 'a', [0.98]);
 		await page.evaluate(() => document.querySelector('#form').reset());
-		await wait(900);
+		await rested(page);
 		await near('a form that is reset resets it', 'a', [0.5]);
 
 		await page.evaluate(() => { document.querySelector('#progress').value = 1; document.querySelector('#v').setAttribute('value', 0.8); });
-		await wait(900);
+		await rested(page);
 		await near('a progress bar that goes on takes it along', 'p', [0.25]);
 		await near('and an attribute that changes', 'v', [0.8]);
 		const said = await page.evaluate(() => {
@@ -1270,7 +1333,7 @@ const checks = {
 			const yes = [v.setValue('sun', 0.5), v.setValue('fill', 2), v.setValue('nothing', 1), v.setValue('fill', 'much')];
 			return [...yes, v.getValue('sun'), v.getValue('fill'), v.getValue('nothing')];
 		});
-		await wait(900);
+		await rested(page);
 		await near('a script gives any value', 'v', [1, 0.5], same(said, [true, true, false, true, 0.5, 1, 0]));
 
 		// Marks on the way up, and none on the way down.
@@ -1282,7 +1345,7 @@ const checks = {
 		});
 		expect(same(marks, ['go_sun']), 'a mark is news on the way up only', marks);
 		const asked = (ms) => page.evaluate(async (ms) => { const n = frames; await new Promise((done) => setTimeout(done, ms)); return frames - n; }, ms);
-		await wait(300);
+		await rested(page);
 		const quiet = await asked(300);
 		expect(quiet === 0, 'nothing asks for a frame once all have arrived', quiet);
 
@@ -1325,59 +1388,66 @@ const checks = {
 		const shown = (id) => page.evaluate((id) => dial(id)[2], id);
 		expect(await shown('top') === 0, 'at the top of the page the way begins at 0', await shown('top'));
 		await to(middle);
-		await wait(900);
+		await rested(page);
 		await goes('in the middle of the window it is half way, and one beside it as well', ['s', 's2'], Math.abs(await shown('s') - 0.5) < 0.015);
-		for (const far of [-350, 300]) { await to(middle + far); await wait(900); await goes(`${far} px from there it is where its place says`, ['s', 's2']); }
+		for (const far of [-350, 300]) { await to(middle + far); await rested(page); await goes(`${far} px from there it is where its place says`, ['s', 's2']); }
 
-		// The page is never held up, and the picture is with it in every frame.
-		await to(middle - 400);
-		await wait(900);
-		const tied = await page.evaluate(async () => {
-			const place = () => { const b = document.querySelector('#s').getBoundingClientRect(); return (innerHeight - b.top) / (innerHeight + b.height); }, gaps = [];
-			for (let i = 0; i < 60; i++) { scrollBy(0, 12); await new Promise((done) => requestAnimationFrame(() => setTimeout(done))); gaps.push(place() - dial('s')[2]); }
-			return gaps.slice(15).map((n) => Math.round(1000 * n) / 1000);
-		});
-		expect(Math.max(...tied.map(Math.abs)) < 0.045, 'while the page scrolls the picture is at most two frames behind', tied);
+		// The picture is with the page in every frame, one for each step.
+		const still = await open({}, 'values.html', browser, true), tied = [];
+		await still.page.evaluate(numbers);
+		await still.page.evaluate((y) => scrollTo(0, y), middle - 400);
+		await still.go(400);
+		for (let i = 0; i < 60; i++) {
+			await still.page.evaluate(() => scrollBy(0, 12));
+			await still.go(16);
+			tied.push(await still.page.evaluate(() => { const b = document.querySelector('#s').getBoundingClientRect(); return (innerHeight - b.top) / (innerHeight + b.height) - dial('s')[2]; }));
+		}
+		await still.close();
+		expect(Math.max(...tied.slice(15).map(Math.abs)) < 0.045, 'while the page scrolls the picture is at most two frames behind', tied);
+
+		// The page is never held up.
+		await to(middle + 320);
+		await rested(page);
 		await page.mouse.move(400, 300);
 		const from = await page.evaluate(() => scrollY);
 		for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, -90); await wait(12); }
-		await wait(1200);
+		await rested(page);
 		await goes('after a fast wheel too', ['s', 's2'], await page.evaluate(() => scrollY) < from - 300);
 		await to(middle);
 		await page.setViewportSize({ width: 800, height: 560 });
-		await wait(900);
+		await rested(page);
 		await goes('and after the window has another size', ['s', 's2']);
 		await page.setViewportSize({ width: 900, height: 700 });
 		await page.evaluate(() => { document.querySelector('#s').style.cssText = 'width: 100px; height: 80px'; });
-		await wait(900);
+		await rested(page);
 		await goes('and the element', ['s', 's2']);
 		const heard = await page.evaluate(() => ears.map(([name, o]) => [name, !!o.passive]));
 		expect(same(heard, [['scroll', true], ['resize', true]]), 'one listener of each kind for all, and none can hold up the page', heard);
 
 		// In a box of its own.
 		await page.evaluate(() => { const box = document.querySelector('#box'); box.scrollIntoView({ block: 'center' }); const v = document.querySelector('#b'); box.scrollTop = v.offsetTop - box.offsetTop + v.offsetHeight / 2 - box.clientHeight / 2; });
-		await wait(900);
+		await rested(page);
 		const boxed = [await shown('b')];
 		await page.evaluate(() => scrollBy(0, 60));
-		await wait(600);
+		await rested(page);
 		boxed.push(await shown('b'));
 		await page.evaluate(() => { document.querySelector('#box').scrollTop += 140; });
-		await wait(900);
+		await rested(page);
 		boxed.push(await shown('b'));
 		expect([0.5, 0.5, 0.75].every((n, i) => Math.abs(n - boxed[i]) < 0.015), 'in a box that scrolls the box counts, and not the page', boxed);
 
 		// What moves it without a scroll: it grows itself, or something above it comes late. And a box inside a component.
 		const boxedPlace = (id) => page.evaluate((id) => { const v = document.getElementById(id).getBoundingClientRect(), box = document.querySelector('#box'), b = box.getBoundingClientRect(); return [(b.top + box.clientTop + box.clientHeight - v.top) / (box.clientHeight + v.height), dial(id)[2]]; }, id);
 		await page.evaluate(() => { document.querySelector('#b').style.cssText = 'width: 100px; height: 80px'; });
-		await wait(900);
+		await rested(page);
 		const grown = await boxedPlace('b');
 		expect(Math.abs(grown[0] - grown[1]) < 0.02 && Math.abs(grown[1] - boxed[2]) > 0.05, 'in a box it counts with its own new size', grown);
 		await page.evaluate(() => { document.documentElement.style.overflowAnchor = 'none'; });
 		await to(middle);
-		await wait(900);
+		await rested(page);
 		const before = await shown('s');
 		await page.evaluate(() => { document.querySelector('#form').style.paddingBottom = '150px'; });
-		await wait(900);
+		await rested(page);
 		await goes('what comes late above it moves it on its way', ['s', 's2'], Math.abs(await shown('s') - before) > 0.1);
 		await page.evaluate(() => {
 			document.querySelector('#form').style.paddingBottom = '';
@@ -1397,7 +1467,7 @@ const checks = {
 			outside.scrollIntoView({ block: 'center' });
 		});
 		await page.waitForFunction(() => inner.view.character && inner.view.getValue('scroll') > 0, null, { timeout: 5000 }).catch(() => {});
-		await wait(600);
+		await rested(page);
 		const inside = await page.evaluate(async () => {
 			const seen = [inner.view.getValue('scroll')];
 			inner.box.scrollTop -= 200;
@@ -1408,18 +1478,18 @@ const checks = {
 		await page.evaluate(() => document.querySelector('#part').remove());
 
 		await to(1e6);
-		await wait(900);
+		await rested(page);
 		expect(await shown('end') === 1, 'at the end of the page the way ends at 1', await shown('end'));
 
 		// The script takes over, nothing is in view, and nobody is left.
 		const asked = () => page.evaluate(async () => { const n = frames; for (let i = 0; i < 8; i++) { scrollBy(0, i % 2 ? 5 : -5); await new Promise((done) => setTimeout(done, 20)); } return frames - n; });
 		await to(middle - 1200);
-		await wait(600);
+		await rested(page);
 		const away = await asked();
 		await to(middle);
-		await wait(900);
+		await rested(page);
 		await page.evaluate(() => { for (const id of ['s', 's2']) document.getElementById(id).setValue('scroll', 0.1); });
-		await wait(900);
+		await rested(page);
 		const quiet = await asked();
 		expect(away === 0 && quiet === 0 && Math.abs(await shown('s') - 0.1) < 0.015, 'out of view, and once a script has said the number, scrolling asks for no frame', [away, quiet, await shown('s')]);
 		const left = await page.evaluate(() => { for (const v of document.querySelectorAll('bonekit-view')) v.remove(); return ears.filter(([, { signal }]) => !signal.aborted).length; });
@@ -1429,7 +1499,7 @@ const checks = {
 		const calm = await open({ reducedMotion: 'reduce' }, 'values.html');
 		await calm.page.evaluate(numbers);
 		const rests = [];
-		for (const y of [middle - 300, middle + 250]) { await calm.page.evaluate((y) => scrollTo(0, y), y); await wait(300); rests.push(await calm.page.evaluate(() => dial('s')[2])); }
+		for (const y of [middle - 300, middle + 250]) { await calm.page.evaluate((y) => scrollTo(0, y), y); await rested(calm.page); rests.push(await calm.page.evaluate(() => dial('s')[2])); }
 		expect(rests.every((n) => Math.abs(n - 0.5) < 0.01), 'with reduced motion it rests in the middle of its clip', rests);
 		await calm.close();
 
@@ -1478,19 +1548,21 @@ const checks = {
 
 	// The page that the guide prints.
 	async guide() {
-		const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
+		const context = await browser.newContext({ viewport: { width: 900, height: 700 } });
+		const { page, stop, go } = await begin(context, true);
 		page.on('pageerror', (e) => expect(false, 'no script of the guide fails', e.message));
 		await page.goto(`${server.address}made/guide.html`);
 		await page.waitForFunction(() => [...document.querySelectorAll('bonekit-view')].every((v) => v.character));
+		await stop();
 		const states = [];
 		for (const what of ['#send', '#home', '#pip']) {
 			await page.hover(what);
 			states.push(await page.evaluate((what) => { const at = document.querySelector(what); return (at.character ?? at.firstElementChild.character).state; }, what));
 		}
-		await wait(200);
+		await go(200);
 		await page.screenshot({ path: join(pictures, `${name}-guide.png`) });
 		expect(same(states, ['hover', 'hover', 'nod']), 'the page printed in the guide answers a mouse', states);
-		await page.close();
+		await context.close();
 	},
 
 	// Whatever is missing, the button is one.
