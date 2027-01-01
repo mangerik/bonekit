@@ -538,6 +538,8 @@ fn guide(window: &mut Window) {
 
 /// Until somebody walks through behind the two cards of the third step. Nothing of it shows between them.
 fn walks_behind(window: &mut Window, offer: &str) {
+    // The pictures show the mouse, which still stands where the last button was.
+    window.harness.event(Event::PointerGone);
     // From where all of them stand side by side.
     window.key(Key::ArrowLeft);
     window.key(Key::ArrowLeft);
