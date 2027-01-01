@@ -914,6 +914,33 @@ mod tests {
     }
 
     #[test]
+    fn a_file_that_an_agent_still_fills_is_left_to_it() {
+        use std::io::Write;
+        let folder = format!("bonekit-fills-{}", std::process::id());
+        let folder = std::env::temp_dir().join(folder);
+        let _ = crate::own::remove(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let place = folder.join("character.toml");
+        std::fs::write(&place, DATA).unwrap();
+        std::fs::write(folder.join("drawing.svg"), "<svg/>").unwrap();
+        let mut document = Document::open(&folder, &eframe::egui::Context::default());
+        document.watch();
+        document.edit(format!("{DATA}{NOD}"));
+        document.save();
+        let mut file = std::fs::File::create(&place).unwrap();
+        document.look_now();
+        let theirs = DATA.replace("length = 1\n", "length = 2\n");
+        file.write_all(theirs.as_bytes()).unwrap();
+        drop(file);
+        document.look_now();
+        document.watch_ends();
+        let now = std::fs::read_to_string(&place).unwrap();
+        assert_eq!(said(&now), said(&format!("{theirs}{NOD}")), "{now}");
+        assert!(document.text == now && document.clash.is_none());
+        crate::own::remove(&folder).unwrap();
+    }
+
+    #[test]
     fn a_drawing_goes_shape_by_shape() {
         let draw = |a: &str, b: &str, more: &str| {
             format!(

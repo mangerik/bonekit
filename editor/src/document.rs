@@ -63,6 +63,8 @@ fn have_left(folder: &Path) -> BTreeSet<usize> {
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
 /// The same for characters in other folders, which takes a look into each.
 const LOOK_AROUND: Duration = Duration::from_secs(2);
+/// A program empties a file before it fills it. An empty one that is older than this is meant so.
+const FILLS: Duration = Duration::from_secs(2);
 /// How far down in the folder of the character.
 const DEEP: usize = 3;
 const MOST_STEPS: usize = 500;
@@ -602,7 +604,20 @@ impl Document {
         out
     }
 
+    /// Whether a program has emptied one of the files just now. What is put there before it is filled takes its place,
+    /// and what the program writes is gone.
+    fn is_being_filled(&self) -> bool {
+        let known = self.on_disk().map(|text| !text.is_empty());
+        self.seen.iter().zip(known).any(|(stamp, known)| {
+            let empty = stamp.filter(|(_, long)| known && *long == 0);
+            empty.is_some_and(|(at, _)| at.elapsed().is_ok_and(|e| e < FILLS))
+        })
+    }
+
     fn read(&mut self) {
+        if self.is_being_filled() {
+            return;
+        }
         self.taken = self.seen;
         let mut read = vec![];
         for (i, file) in self.files().into_iter().enumerate() {
