@@ -15,8 +15,11 @@ use crate::text::{NAMED, Outline};
 /// What an agent answers when the whole character was meant. Nobody reads it.
 const EVERYWHERE: &str = "EVERYWHERE";
 
-/// Clips of a jump whose names mean something else in most sentences. They count only in view.
-const USUAL: [&str; 4] = ["rise", "top", "fall", "land"];
+/// Clips and states whose names mean something else in most sentences. They count only in view.
+const USUAL: [&str; 18] = [
+    "rise", "top", "fall", "land", "on", "off", "look", "turn", "take", "open", "close", "press",
+    "done", "test", "copy", "send", "play", "show",
+];
 
 /// The other clips that a message has changed.
 pub struct Also {
@@ -127,7 +130,7 @@ pub(super) fn begin(
 fn put_back(also: &Also) -> String {
     let (names, meant) = (also.names.join(", "), also.meant.join(", "));
     format!(
-        "{FROM_HERE}these clips look different now too: {names}. The wish is about {meant}. If the person wants the whole \
+        "{FROM_HERE}these clips look different now too: {names}. The wish seems to be about {meant}. If the person wants the whole \
          character changed, change nothing more and answer only with the word {EVERYWHERE}. Otherwise mend it now, so that they \
          look as before and {meant} keeps what is new: put back what you changed in the drawing, [rest] and other clips. Another \
          colour in one clip is made with the tool recolor. A new part that only {meant} shows needs \"name.opacity\" = 0 in \
@@ -299,8 +302,7 @@ mod tests {
 
     #[test]
     fn knows_which_clips_a_wish_is_about() {
-        let data =
-            "[clip.idle]\na = 1\n[clip.angry]\na = 1\n[get_up]\na = 1\n[state.hover]\na = 1\n";
+        let data = "[clip.idle]\na = 1\n[clip.angry]\na = 1\n[get_up]\na = 1\n[state.hover]\na = 1\n[state.on]\na = 1\n[clip.turn]\na = 1\n";
         let of = |text: &str, view: &str| {
             let message = Message {
                 text: text.into(),
@@ -322,6 +324,8 @@ mod tests {
         assert_eq!(of("darker on hover", idle), "hover");
         assert_eq!(of("more hair on top", "hero, [get_up] at 0.50 s"), "get_up");
         assert_eq!(of("idle like angry", idle), "");
+        assert_eq!(of("turn her hair red, on her head", idle), "");
+        assert_eq!(of("make it red", "hero, [state.on] at 0.50 s"), "on");
     }
 
     #[test]

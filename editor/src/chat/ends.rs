@@ -112,10 +112,13 @@ impl Chat {
         }
         self.seen_files = here.map(String::clone);
         let mended = broken(&self.seen_files).is_none();
-        for item in &mut self.items {
-            if let Item::Changed(c) = item {
-                c.mended = mended;
-            }
+        let cards = self.items.iter_mut().rev().filter_map(|i| match i {
+            Item::Changed(c) if c.broken.is_some() => Some(c),
+            _ => None,
+        });
+        // What breaks after a later message is not the work of this one.
+        for (i, c) in cards.enumerate() {
+            c.mended = mended || i > 0 && c.mended;
         }
     }
 

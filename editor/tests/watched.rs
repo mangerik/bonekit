@@ -95,6 +95,14 @@ impl Test {
         own::remove(self.folder.with_file_name("go")).unwrap();
     }
 
+    /// A whole message.
+    fn writes_for(&mut self, what: &str, files: [&str; 2]) {
+        self.asks_for(what);
+        self.writes(files);
+        self.ends();
+        self.window.run(5);
+    }
+
     fn works(&self) -> bool {
         self.window.harness.state().agent_works()
     }
@@ -348,7 +356,9 @@ fn a_second_message_guards_what_is_saved_during_it() {
     test.writes([&old.replace("length = 1.75", "length = 1.5"), &drawing]);
     test.ends();
     let now = &test.disk()[0];
-    assert!(now.contains(&nod) && now.contains("length = 1.5") && head(now) == mine);
+    assert!(now.contains(&nod), "{now}");
+    assert!(now.contains("length = 1.5"), "{now}");
+    assert_eq!(head(now), mine);
     assert_eq!(test.disk(), test.here());
     test.gone();
 }
@@ -594,6 +604,24 @@ fn what_finishes_a_wish_for_everything_is_about_everything() {
     test.window.press("Let it finish");
     test.wait(|t| !t.works() && t.said("It is whole now.") > 0);
     assert_eq!(found(&mut test), 0);
+    test.gone();
+}
+
+/// A later message breaks the files again. That is its own work, and not that of the one before.
+#[test]
+fn what_somebody_has_mended_by_hand_stays_mended() {
+    let mut test = Test::open("mended-by-hand");
+    test.ends();
+    let [text, drawing] = test.disk();
+    std::fs::write(test.folder.with_file_name("stubborn"), "").unwrap();
+    let half = |text: &str| format!("{text}\n[clip.half]\nbones = 1\n");
+    test.window.press("Chat");
+    test.writes_for("Grow a slower attack", [&half(&longer(&text)), &drawing]);
+    assert_eq!(test.said("Not finished"), 1);
+    std::fs::write(test.folder.join(FILES[0]), longer(&text)).unwrap();
+    test.wait(|t| t.said("Not finished") == 0);
+    test.writes_for("Grow hurt", [&half(&text), &drawing]);
+    assert_eq!(test.said("Not finished"), 1);
     test.gone();
 }
 

@@ -284,6 +284,7 @@ fn work_that_was_cut_off_is_no_result() {
     std::fs::write(folder.join("character.toml"), whole).unwrap();
     wait_for(&mut window, "Keep");
     assert!(!said(&window, "Not finished"));
+    window.press("Keep");
     std::fs::write(folder.join("character.toml"), &first).unwrap();
     caught_up(&mut window, &folder);
 
