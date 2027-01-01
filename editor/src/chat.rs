@@ -2124,6 +2124,7 @@ fn doing(tool: &Tool) -> String {
         (Some("guide"), ..) => "reads the guide".into(),
         (Some("build"), ..) => "builds".into(),
         (Some("text"), ..) => "writes words".into(),
+        (Some("move"), ..) if !tool.writes() => "looks for a movement".into(),
         (Some("move"), ..) => "writes a movement".into(),
         (Some("recolor"), ..) => "colours a clip".into(),
         (None, "edit", Some(file)) => format!("writes {file}"),
@@ -2411,6 +2412,12 @@ mod tests {
         let own = |name: &str| json!({ "name": format!("mcp__bonekit__{name}"), "kind": "other" });
         assert!(tool(own("text")).writes() && !tool(own("look")).writes());
         assert!(tool(own("recolor")).writes() && tool(own("move")).writes());
+        let mut list = own("move");
+        list["rawInput"] = json!({ "folder": "." });
+        assert!(!tool(list.clone()).writes());
+        assert_eq!(doing(&tool(list.clone())), "looks for a movement");
+        list["rawInput"]["movement"] = json!("wave");
+        assert!(tool(list).writes());
     }
 
     #[test]

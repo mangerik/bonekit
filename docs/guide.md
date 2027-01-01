@@ -1686,7 +1686,7 @@ Never change the colours of the drawing for this: they are those of every clip. 
 
 What it writes can also be written by hand, here for a part `body`:
 
-1. In `drawing.svg` a copy of the group `body` with the id `body_angry` and other colours, and nothing else changed.
+1. In `drawing.svg` a copy of the group `body` with the id `body_angry` and other colours. Shapes inside it that have an id get a new one too, for no id may be there twice. Nothing else changes.
 2. In `[parts]` the line of `body` once more, right below it, as `body_angry`. In `[rest]` `"body_angry.opacity" = 0`. Without it the copy is seen in **every** clip and at rest.
 3. Then what points at it: if `[face]` says `after = "body"`, it has to say `after = "body_angry"`, or the copy covers the face. Eyelids have the colour too: copies of `lid` and `lid_low`, and a second line for each eye in `[eyes]` that names them, hidden and shown as the body is.
 4. In `[clip.angry]` the keys: `"body_angry.opacity" = [[0.0, 0], [0.5, 1, -1.8], [1.5, 1], [2.0, 0, -1.8]]`.

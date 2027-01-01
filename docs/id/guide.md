@@ -1690,7 +1690,7 @@ Jangan pernah mengubah warna di gambar untuk ini: warna itu milik semua klip. Se
 
 Yang ditulisnya bisa juga ditulis sendiri, di sini untuk bagian `body`:
 
-1. Di `drawing.svg`, salinan grup `body` dengan id `body_angry` dan warna lain. Selain itu tidak ada yang diubah.
+1. Di `drawing.svg`, salinan grup `body` dengan id `body_angry` dan warna lain. Bentuk di dalamnya yang punya id juga mendapat id baru, karena satu id tidak boleh ada dua kali. Selain itu tidak ada yang diubah.
 2. Di `[parts]`, baris `body` sekali lagi, tepat di bawahnya, sebagai `body_angry`. Di `[rest]`, `"body_angry.opacity" = 0`. Tanpa baris ini salinannya terlihat di **semua** klip dan saat diam.
 3. Lalu yang menunjuk ke sana: bila `[face]` berisi `after = "body"`, isinya harus menjadi `after = "body_angry"`, karena kalau tidak, salinannya menutupi wajah. Kelopak mata juga berwarna sama: salinan `lid` dan `lid_low`, dan baris kedua untuk setiap mata di `[eyes]` yang menyebut keduanya, disembunyikan dan ditampilkan seperti badannya.
 4. Di `[clip.angry]`, kuncinya: `"body_angry.opacity" = [[0.0, 0], [0.5, 1, -1.8], [1.5, 1], [2.0, 0, -1.8]]`.

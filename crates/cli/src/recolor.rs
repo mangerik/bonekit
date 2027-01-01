@@ -128,9 +128,14 @@ pub fn write(folder: &Path, ask: &Ask) -> Result<String, String> {
         );
     }
     // First the drawing: what nothing names yet is no mistake, so the files build at every moment.
-    for (file, text) in [(&files[1], &new.drawing), (&files[0], &new.data)] {
+    let put = |file: &Path, text: &str| {
         bonekit_core::replace_file(file, text.as_bytes())
-            .map_err(|e| format!("{}: {e}", file.display()))?;
+            .map_err(|e| format!("{}: {e}", file.display()))
+    };
+    put(&files[1], &new.drawing)?;
+    if let Err(why) = put(&files[0], &new.data) {
+        put(&files[1], &drawing)?;
+        return Err(format!("{why}. Nothing was written"));
     }
     let (clip, parts) = (&ask.clip, new.parts.join(", "));
     Ok(format!(

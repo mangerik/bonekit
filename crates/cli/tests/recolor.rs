@@ -214,6 +214,149 @@ fn what_cannot_be_done_is_said_and_changes_nothing() {
     assert_eq!(egg.files(), [DATA, DRAWING]);
 }
 
+/// What would come out in another colour than asked, or in another clip, is refused with the way out of it.
+#[test]
+fn what_would_come_out_wrong_is_refused() {
+    let knob = "knob = { bone = \"head\" }\n";
+    let circle = "<circle class=\"skin\" cx=\"420\" cy=\"180\" r=\"30\"/>";
+    let same = format!("{knob}ball = {{ bone = \"head\", art = \"knob\" }}\n");
+    let with_sides = |pair: &str| {
+        let sides = format!("[facing_left]\n{pair}\n\n[face]");
+        move |data: String| data.replace("[face]", &sides)
+    };
+    for (name, data, drawing, args, why) in [
+        (
+            "idle",
+            DATA.to_string(),
+            DRAWING.to_string(),
+            &["red", "--clip", "idle", "--stay"][..],
+            "every other clip begins with what idle shows",
+        ),
+        (
+            "glass",
+            DATA.to_string(),
+            DRAWING.to_string(),
+            &["transparent", "--clip", "angry"],
+            "cannot be see-through",
+        ),
+        (
+            "short",
+            DATA.to_string(),
+            DRAWING.to_string(),
+            &["red", "--clip", "angry", "--from", "0.006", "--to", "0.009"],
+            "at least 0.1 s",
+        ),
+        (
+            "rule",
+            DATA.to_string(),
+            DRAWING
+                .replace(".skin {", "#knob {")
+                .replace("class=\"skin\" ", ""),
+            &["red", "--clip", "angry", "--part", "knob"],
+            "the colour of \"knob\" comes from another place",
+        ),
+        (
+            "copy",
+            DATA.to_string(),
+            DRAWING.replace(circle, "<use href=\"#body_s\"/>"),
+            &["red", "--clip", "angry"],
+            "the colour of \"knob\" comes from another place",
+        ),
+        (
+            "side",
+            with_sides("cheek = \"knob\"")(DATA.to_string()),
+            DRAWING.to_string(),
+            &["red", "--clip", "angry"],
+            "\"knob\" stands for \"cheek\" when it faces left",
+        ),
+    ] {
+        let egg = Egg::new(&format!("recolor-refused-{name}"));
+        fs::write(egg.0.join("character.toml"), &data).unwrap();
+        fs::write(egg.0.join("drawing.svg"), &drawing).unwrap();
+        let (ok, said) = egg.recolor(args);
+        assert!(!ok && said.contains(why), "{name}: {said}");
+        assert_eq!(egg.files(), [data, drawing], "{name}");
+    }
+
+    // Two that share one drawing are not changed through each other.
+    let egg = Egg::new("recolor-shared");
+    fs::write(egg.0.join("character.toml"), DATA.replace(knob, &same)).unwrap();
+    let both = ["red", "--clip", "angry", "--part", "knob,ball"];
+    let (ok, said) = egg.recolor(&both);
+    assert!(ok, "{said}");
+    let first = egg.files();
+    let (ok, said) = egg.recolor(&["#00AA00", "--clip", "angry", "--part", "knob"]);
+    assert!(
+        !ok && said.contains("ball has the same drawing \"knob\""),
+        "{said}"
+    );
+    assert!(egg.files() == first && egg.recolor(&both).0 && egg.files() == first);
+
+    // The other one of a pair goes along, whichever is named.
+    let egg = Egg::new("recolor-pair");
+    let data = with_sides("knob = \"ball\"")(DATA.replace(knob, &same));
+    fs::write(egg.0.join("character.toml"), data).unwrap();
+    let (ok, said) = egg.recolor(&["red", "--clip", "angry", "--part", "ball"]);
+    assert!(ok, "{said}");
+    assert!(egg.files()[0].contains("knob_angry = \"ball_angry\""));
+}
+
+/// What somebody has drawn by hand for a clip is never taken out, and neither is one in a colour of its own.
+#[test]
+fn what_is_there_already_is_not_lost() {
+    let egg = Egg::new("recolor-by-hand");
+    let data = DATA
+        .replace(
+            "cheek = { bone = \"head\" }\n",
+            "cheek = { bone = \"head\" }\ncheek_angry = { bone = \"head\" }\n",
+        )
+        .replace("[clip.angry]", "[rest]\n\"cheek_angry.opacity\" = 0\n\n[clip.angry]\n\"cheek_angry.opacity\" = [[0.0, 0], [1.0, 1], [2.0, 0]]");
+    let steam =
+        "<g id=\"cheek_angry\"><circle cx=\"500\" cy=\"200\" r=\"40\" fill=\"#EEEEEE\"/></g>\n";
+    let drawing = DRAWING.replace("<circle id=\"eye\"", &format!("{steam}<circle id=\"eye\""));
+    fs::write(egg.0.join("character.toml"), data).unwrap();
+    fs::write(egg.0.join("drawing.svg"), drawing).unwrap();
+    for _ in 0..2 {
+        let (ok, said) = egg.recolor(&["red", "--clip", "angry"]);
+        assert!(ok, "{said}");
+        let [data, drawing] = egg.files();
+        assert!(data.contains("\"cheek_angry.opacity\" = [[0.0, 0], [1.0, 1], [2.0, 0]]"));
+        assert!(data.contains("\ncheek_angry = ") && drawing.contains(steam.trim()));
+    }
+    let before = egg.files();
+    let (ok, said) = egg.recolor(&["red", "--clip", "angry", "--part", "cheek"]);
+    assert!(!ok && said.contains("\"cheek_angry\" already"), "{said}");
+    assert!(egg.files() == before);
+
+    let egg = Egg::new("recolor-two-colours");
+    let green = ["#00AA00", "--clip", "angry", "--part", "cheek"];
+    assert!(egg.recolor(&green).0 && egg.recolor(&["red", "--clip", "angry"]).0);
+    let [data, _] = egg.files();
+    assert!(data.contains("\ncheek_angry = ") && data.contains("\nknob_angry = "));
+    egg.is_fine();
+}
+
+/// What shines through goes on to do so, and a colour far from its own shades is found too.
+#[test]
+fn what_is_unusual_about_the_colours_stays() {
+    let egg = Egg::new("recolor-glass");
+    let glass = DRAWING.replace("class=\"skin\" cx=\"420\"", "fill=\"#2A56FF80\" cx=\"420\"");
+    fs::write(egg.0.join("drawing.svg"), glass).unwrap();
+    let (ok, said) = egg.recolor(&["red", "--clip", "angry", "--part", "knob"]);
+    assert!(ok, "{said}");
+    let drawing = &egg.files()[1];
+    let knob = drawing.split("id=\"knob_angry\"").nth(1).unwrap();
+    let fill = knob.split("fill=\"").nth(1).unwrap();
+    assert!(fill.split('"').next().unwrap().ends_with("80"), "{fill}");
+
+    let egg = Egg::new("recolor-far");
+    let shapes = "<rect x=\"400\" y=\"150\" width=\"10\" height=\"1\" fill=\"#27354E\"/><rect x=\"400\" y=\"160\" width=\"50\" height=\"10\" fill=\"#03007F\"/><rect x=\"400\" y=\"170\" width=\"50\" height=\"10\" fill=\"#DBE6F8\"/>";
+    let circle = "<circle class=\"skin\" cx=\"420\" cy=\"180\" r=\"30\"/>";
+    fs::write(egg.0.join("drawing.svg"), DRAWING.replace(circle, shapes)).unwrap();
+    let (ok, said) = egg.recolor(&["red", "--clip", "angry", "--part", "knob"]);
+    assert!(ok, "{said}");
+}
+
 /// The way of an agent that does it by hand and forgets to hide the second drawing: every clip becomes red.
 #[test]
 fn a_second_drawing_that_nothing_hides_is_named() {
@@ -228,7 +371,7 @@ fn a_second_drawing_that_nothing_hides_is_named() {
     )
     .unwrap();
     let (ok, said) = run(&["check", egg.0.to_str().unwrap()]);
-    let wanted = "[clip.angry]: knob_angry comes and goes in it, but nothing hides it anywhere else, so it is seen at rest and in every other clip. Write into [rest]: \"knob_angry.opacity\" = 0";
+    let wanted = "[clip.angry]: knob_angry comes and goes in it, but nothing hides it anywhere else, so it is seen at rest and in every other clip that does not hide it. Write into [rest]: \"knob_angry.opacity\" = 0";
     assert!(ok && said.contains(wanted), "{said}");
 }
 

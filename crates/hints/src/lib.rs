@@ -106,7 +106,7 @@ pub fn find(
                 .map(|n| format!("\"{n}.opacity\" = 0"))
                 .collect();
             let text = format!(
-                "[{}]: {} comes and goes in it, but nothing hides it anywhere else, so it is seen at rest and in every other clip. Write into [rest]: {}",
+                "[{}]: {} comes and goes in it, but nothing hides it anywhere else, so it is seen at rest and in every other clip that does not hide it. Write into [rest]: {}",
                 section(name),
                 open.join(", "),
                 lines.join(" and ")
@@ -305,7 +305,10 @@ fn carrier(skin: &Skin, point: usize) -> Option<usize> {
 /// part in another colour, for which nobody has said that it is hidden at rest.
 fn never_hidden(c: &Character, clip: usize) -> Vec<String> {
     let idle = c.clip("idle").expect("looked up when the file was read");
-    let tracks = c.clips[clip].tracks.iter().filter(|_| clip != idle);
+    // What idle itself shows, [rest] does not hide.
+    let by_idle = |channel| c.clips[idle].tracks.iter().any(|t| t.channel == channel);
+    let tracks = c.clips[clip].tracks.iter();
+    let tracks = tracks.filter(|t| clip != idle && !by_idle(t.channel));
     let open = tracks.filter_map(|track| {
         let channel = &c.channels[track.channel];
         let name = channel.name.strip_suffix(".opacity")?;

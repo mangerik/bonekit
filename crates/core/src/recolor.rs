@@ -181,11 +181,33 @@ fn shapes(scene: &Scene, one: usize) -> impl Iterator<Item = (usize, &Element)> 
     whole.filter(|(_, e)| !e.is_group() && !e.hidden)
 }
 
+/// The shape or group that a `<use>` shows once more.
+fn used(scene: &Scene, drawing: &str, e: &Element) -> Option<usize> {
+    let text = drawing.get(e.range.clone()).filter(|_| e.kind == "use")?;
+    let link = text.split("href=").nth(1)?.trim_start_matches(['"', '\'']);
+    let id = link.strip_prefix('#')?.split(['"', '\'']).next()?;
+    let mut all = scene.elements.iter();
+    all.position(|e| e.id.as_deref() == Some(id))
+}
+
+/// Whether a shape has the colour that changes, in its fill or its line.
+fn has_ink(e: &Element, change: &Change) -> bool {
+    let mut all = inks(e).into_iter().flat_map(|(_, ink)| colours(ink));
+    all.any(|(c, _)| change.of(c).is_some())
+}
+
+/// Whether it shows something of another place that has this colour, which cannot be changed from here.
+fn borrows(scene: &Scene, drawing: &str, e: &Element, change: &Change) -> bool {
+    let from = used(scene, drawing, e);
+    from.is_some_and(|one| shapes(scene, one).any(|(_, e)| has_ink(e, change)))
+}
+
 /// The colour of these drawings that covers most, and its tone in the middle of all its shades.
 fn main_colour(scene: &Scene, arts: &[String]) -> Option<([f64; 3], Tone)> {
     let mut found: Vec<([f64; 3], f64)> = vec![];
     for art in arts {
-        for (_, e) in shapes(scene, find(scene, art)?) {
+        let own = shapes(scene, find(scene, art)?).filter(|(_, e)| e.kind != "use");
+        for (_, e) in own {
             let area = fabs(e.path.area()) * e.opacity;
             for (c, share) in colours(&e.fill) {
                 match found.iter_mut().find(|f| f.0 == c) {
@@ -211,16 +233,20 @@ fn main_colour(scene: &Scene, arts: &[String]) -> Option<([f64; 3], Tone)> {
         let order = (a.2.0, a.1).partial_cmp(&(b.2.0, b.1));
         order.unwrap_or(Ordering::Equal)
     })?;
-    (most.2.0 > 0.0).then_some((most.0, most.2.1))
+    // Where its shades lie far apart, their middle may be none of them.
+    let (own, middle) = (tone(most.0), most.2.1);
+    let middle = Change {
+        was: middle,
+        to: middle,
+    }
+    .of(most.0)
+    .map_or(own, |_| middle);
+    (most.2.0 > 0.0).then_some((most.0, middle))
 }
 
-fn has_it(scene: &Scene, art: &str, change: &Change) -> bool {
-    find(scene, art).is_some_and(|one| {
-        shapes(scene, one).any(|(_, e)| {
-            let all = inks(e).into_iter().flat_map(|(_, ink)| colours(ink));
-            { all }.any(|(c, _)| change.of(c).is_some())
-        })
-    })
+fn has_it(scene: &Scene, drawing: &str, art: &str, change: &Change) -> bool {
+    let has = |e: &Element| has_ink(e, change) || borrows(scene, drawing, e, change);
+    find(scene, art).is_some_and(|one| shapes(scene, one).any(|(_, e)| has(e)))
 }
 
 /// Puts a second drawing in the new colour below the first one in the file, so that the drawing by itself looks as
@@ -229,6 +255,15 @@ fn draw(drawing: &str, art: &str, name: &str, change: &Change) -> Result<String,
     let scene = Scene::read(drawing, None)?;
     let gone = || format!("\"{art}\" was not found in drawing.svg");
     let one = find(&scene, art).ok_or_else(gone)?;
+    let elsewhere = || {
+        format!(
+            "the colour of \"{art}\" comes from another place in drawing.svg. Write it at its own shapes first, or name the other parts"
+        )
+    };
+    if shapes(&scene, one).any(|(_, e)| borrows(&scene, drawing, e, change)) {
+        return Err(elsewhere());
+    }
+    let first = &scene;
     let up = scene.elements[one].up;
     let (text, new) = edit::duplicate(drawing, &[one])?;
     let (text, new) = edit::order(&text, &new, up, Some(one))?;
@@ -236,7 +271,12 @@ fn draw(drawing: &str, art: &str, name: &str, change: &Change) -> Result<String,
     let mut text = edit::rename(&text, new, name)?;
     // Its numbers stay the same from here on, for only colours change.
     let scene = Scene::read(&text, None)?;
-    for (i, e) in shapes(&scene, new) {
+    for ((i, e), (_, was)) in shapes(&scene, new).zip(shapes(first, one)) {
+        // A rule in <style> for the id of the first one does not reach the second.
+        let same = |(a, b): ((_, &Ink), (_, &Ink))| colours(a.1) == colours(b.1);
+        if !inks(e).into_iter().zip(inks(was)).all(same) {
+            return Err(elsewhere());
+        }
         for (what, ink) in inks(e) {
             if let Some(g) = &ink.gradient {
                 let mut stops = g.stops.clone();
@@ -256,7 +296,13 @@ fn draw(drawing: &str, art: &str, name: &str, change: &Change) -> Result<String,
                     text = edit::shade(&text, &[i], what, &new)?;
                 }
             } else if let Some(c) = colours(ink).first().and_then(|c| change.of(c.0)) {
-                text = edit::set(&text, &[i], what, &hex(c))?;
+                // What shines through it goes on to do so.
+                let seen = color(&ink.text).map_or(1.0, |c| c[3]);
+                let seen = match seen < 1.0 {
+                    true => format!("{:02X}", (seen * 255.0).round() as u8),
+                    false => String::new(),
+                };
+                text = edit::set(&text, &[i], what, &(hex(c) + &seen))?;
             }
         }
     }
@@ -388,15 +434,25 @@ fn place_of(eye: &DeTable) -> Option<Point> {
     }
 }
 
-/// What the two files were before this clip passed over, as far as these parts go.
+/// Whether one drawing is the other in different colours. What somebody has drawn by hand under such a name is not.
+fn same_shapes(scene: &Scene, one: &str, other: &str) -> bool {
+    let edges = |art: &str| -> Option<Vec<&kurbo::BezPath>> {
+        let all = shapes(scene, find(scene, art)?);
+        Some(all.map(|(_, e)| &e.path).collect())
+    };
+    edges(one).is_some_and(|all| edges(other) == Some(all))
+}
+
+/// What the two files were before this clip passed over, as far as these parts go, and the names of those parts.
 fn without(
     data: &str,
     drawing: &str,
     clip: &str,
     wanted: impl Fn(&str, &str) -> bool,
-) -> Result<(String, String), String> {
+) -> Result<(String, String, Vec<String>), String> {
     let doc = parsed(data)?;
     let doc = doc.get_ref();
+    let scene = Scene::read(drawing, None)?;
     let mut gone: Vec<(String, String)> = vec![];
     let mut changes = Changes::default();
     let mut arts: Vec<String> = vec![];
@@ -407,6 +463,23 @@ fn without(
                 continue;
             }
             let entry = own.and_then(|t| table(t, &[&name]));
+            let old = own.and_then(|t| table(t, &[&first]));
+            let same = match section {
+                "parts" => {
+                    let art = |t, name: &String| word(t, "art").unwrap_or(name.clone());
+                    same_shapes(&scene, &art(entry, &name), &art(old, &first))
+                }
+                "eyes" => ["lid", "lid_low"]
+                    .iter()
+                    .all(|l| match (word(entry, l), word(old, l)) {
+                        (Some(a), Some(b)) => same_shapes(&scene, &a, &b),
+                        (a, b) => a == b,
+                    }),
+                _ => same_shapes(&scene, &name, &first),
+            };
+            if !same {
+                continue;
+            }
             let named = match section {
                 "parts" => vec![word(entry, "art").unwrap_or(name.clone())],
                 "eyes" => ["lid", "lid_low"]
@@ -421,7 +494,7 @@ fn without(
         }
     }
     if gone.is_empty() {
-        return Ok((data.into(), drawing.into()));
+        return Ok((data.into(), drawing.into(), vec![]));
     }
     fn walk(
         data: &str,
@@ -451,19 +524,52 @@ fn without(
     }
     arts.sort();
     arts.dedup();
+    // Another part may still show the same one.
+    let parts = table(doc, &["parts"]);
+    for one in parts.map(said).unwrap_or_default() {
+        if !gone.iter().any(|g| g.0 == one.name) {
+            let art = word(parts.and_then(|p| table(p, &[&one.name])), "art");
+            arts.retain(|a| Some(a) != art.as_ref());
+        }
+    }
     let drawing = arts
         .iter()
         .try_fold(drawing.to_string(), |text, art| undraw(&text, art))?;
-    Ok((changes.write(data), drawing))
+    let gone = gone.into_iter().map(|g| g.1).collect();
+    Ok((changes.write(data), drawing, gone))
 }
 
 /// Writes the second drawings and what shows them. Said again for the same clip, it makes them anew.
 pub fn recolor(data: &str, drawing: &str, ask: &Recolor) -> Result<Recolored, String> {
+    let mut left = vec![];
+    loop {
+        // A second drawing in a colour of its own stays if nothing comes in its place.
+        let (new, gone) = pass(data, drawing, ask, &left)?;
+        let lost = gone.into_iter().filter(|g| !new.parts.contains(g));
+        let lost: Vec<String> = lost.collect();
+        if lost.is_empty() {
+            return Ok(new);
+        }
+        left.extend(lost);
+    }
+}
+
+/// Makes it anew except for the second drawings of the parts that are `left` as they are. Gives the parts too whose
+/// second drawing was taken out for it.
+fn pass(
+    data: &str,
+    drawing: &str,
+    ask: &Recolor,
+    left: &[String],
+) -> Result<(Recolored, Vec<String>), String> {
     let clip = ask.clip;
     let to = color(ask.to).ok_or_else(|| {
         let to = ask.to;
         format!("colour \"{to}\" is not understood. Write it as #E8303A")
     })?;
+    if to[3] < 1.0 {
+        return Err("the new colour cannot be see-through. Write it as #E8303A".into());
+    }
     let doc = parsed(data)?;
     let doc = doc.get_ref();
     if word(table(doc, &["character"]), "kind").as_deref() == Some("ui") {
@@ -478,6 +584,18 @@ pub fn recolor(data: &str, drawing: &str, ask: &Recolor) -> Result<Recolored, St
                 "there is no part \"{part}\". There are {}",
                 all.join(", ")
             ));
+        }
+    }
+    if clip == "idle" && ask.stay {
+        return Err("every other clip begins with what idle shows, so the colour would be seen in them too. To have it always, change it in drawing.svg".into());
+    }
+    // The two of a pair for the two sides go together.
+    let mut chosen = ask.parts.to_vec();
+    let sides = table(doc, &["facing_left"]);
+    for one in sides.map(said).unwrap_or_default() {
+        let pair = [word(sides, &one.name).unwrap_or_default(), one.name];
+        if pair.iter().any(|p| ask.parts.contains(p)) {
+            chosen.extend(pair);
         }
     }
     // The lids have the colour of what the eye lies on, and go with it.
@@ -507,11 +625,13 @@ pub fn recolor(data: &str, drawing: &str, ask: &Recolor) -> Result<Recolored, St
         }
     };
     let wanted = |section: &str, name: &str| {
-        let named = |name: &str| ask.parts.iter().any(|p| p == name);
+        let named = |name: &str| chosen.iter().any(|p| p == name);
         let lies_on = || under(name).is_some_and(|part| named(&part));
         ask.parts.is_empty() || named(name) || (section == "eyes" && lies_on())
     };
-    let (data, drawing) = without(data, drawing, clip, wanted)?;
+    let again =
+        |section: &str, name: &str| wanted(section, name) && !left.iter().any(|l| l == name);
+    let (data, drawing, gone) = without(data, drawing, clip, again)?;
     let data = &data[..];
     let doc = parsed(data)?;
     let doc = doc.get_ref();
@@ -543,8 +663,11 @@ pub fn recolor(data: &str, drawing: &str, ask: &Recolor) -> Result<Recolored, St
     let art = |name: &str| word(table(doc, &["parts", name]), "art").unwrap_or(name.into());
 
     // Which colour it is, and who has it.
-    let parts: Vec<Said> = section("parts");
-    let parts: Vec<&Said> = parts.iter().filter(|p| free("parts", &p.name)).collect();
+    let parts_all: Vec<Said> = section("parts");
+    let parts: Vec<&Said> = parts_all
+        .iter()
+        .filter(|p| free("parts", &p.name))
+        .collect();
     // What only comes in some clip, such as a flash, does not say which colour a character has.
     let shows = |p: &&&Said| {
         let show = rest.iter().find(|r| r.name == format!("{}.show", p.name));
@@ -562,18 +685,18 @@ pub fn recolor(data: &str, drawing: &str, ask: &Recolor) -> Result<Recolored, St
     };
     let parts: Vec<&&Said> = parts
         .iter()
-        .filter(|p| has_it(&scene, &art(&p.name), &change))
+        .filter(|p| has_it(&scene, &drawing, &art(&p.name), &change))
         .collect();
     let mouths = ["mouth_open", "mouth_closed"].map(|m| word(face_of(doc), m));
     let face_parts = section("face_parts");
     let face_parts: Vec<&Said> = face_parts
         .iter()
         .filter(|p| free("face_parts", &p.name) && !mouths.iter().flatten().any(|m| *m == p.name))
-        .filter(|p| has_it(&scene, &p.name, &change))
+        .filter(|p| has_it(&scene, &drawing, &p.name, &change))
         .collect();
     let lid = |eye: &str, which: &str| {
         let own = word(table(doc, &["eyes", eye]), which)?;
-        has_it(&scene, &own, &change).then_some(own)
+        has_it(&scene, &drawing, &own, &change).then_some(own)
     };
     let eyes = section("eyes");
     let eyes: Vec<&Said> = eyes
@@ -599,9 +722,21 @@ pub fn recolor(data: &str, drawing: &str, ask: &Recolor) -> Result<Recolored, St
     for one in &drawn {
         if find(&scene, &second(one)).is_some() {
             let second = second(one);
-            return Err(format!(
-                "there is a drawing \"{second}\" already. Give it another name first"
-            ));
+            let users = parts_all
+                .iter()
+                .filter(|p| p.name != second && art(&p.name) == second);
+            let users: Vec<&str> = users
+                .map(|p| p.name.strip_suffix(&format!("_{clip}")).unwrap_or(&p.name))
+                .collect();
+            return Err(match users.is_empty() {
+                true => {
+                    format!("there is a drawing \"{second}\" already. Give it another name first")
+                }
+                false => format!(
+                    "{} has the same drawing \"{one}\". Name all parts that have it together",
+                    users.join(", ")
+                ),
+            });
         }
         new_drawing = draw(&new_drawing, one, &second(one), &change)?;
     }
@@ -658,6 +793,16 @@ pub fn recolor(data: &str, drawing: &str, ask: &Recolor) -> Result<Recolored, St
     }
     follow(data, doc, &names, clip, &mut changes)?;
 
+    let there = |name: &String| {
+        SEEN.iter()
+            .any(|s| table(doc, &[s, &second(name)]).is_some())
+    };
+    if let Some(name) = names.iter().find(|n| there(n)) {
+        let second = second(name);
+        return Err(format!(
+            "there is a part \"{second}\" already. Give it another name first"
+        ));
+    }
     let hidden: String = names
         .iter()
         .map(|n| format!("\"{}.opacity\" = 0\n", second(n)))
@@ -707,12 +852,13 @@ pub fn recolor(data: &str, drawing: &str, ask: &Recolor) -> Result<Recolored, St
     if data.contains("\r\n") {
         new = new.replace("\r\n", "\n").replace('\n', "\r\n");
     }
-    Ok(Recolored {
+    let new = Recolored {
         data: new,
         drawing: new_drawing,
         parts: names,
         was: hex(was),
-    })
+    };
+    Ok((new, gone))
 }
 
 fn face_of<'t, 'a>(doc: &'t DeTable<'a>) -> Option<&'t DeTable<'a>> {
@@ -772,6 +918,13 @@ fn follow(
     for one in sides.map(said).unwrap_or_default() {
         let other = word(sides, &one.name).unwrap_or_default();
         if !names.contains(&one.name) {
+            let part = SEEN.iter().any(|s| table(doc, &[s, &one.name]).is_some());
+            if part && names.contains(&other) {
+                let name = &one.name;
+                return Err(format!(
+                    "\"{other}\" stands for \"{name}\" when it faces left, and only \"{other}\" has this colour. Name the other parts"
+                ));
+            }
             continue;
         }
         let other = match names.contains(&other) {
@@ -793,6 +946,9 @@ fn track(ask: &Recolor, seen: f64) -> Result<String, String> {
             "{} is {length} s long, so it begins at 0 or later and is back at {length} or sooner",
             ask.clip
         ));
+    }
+    if until - from < 0.1 {
+        return Err("it needs at least 0.1 s to pass over and back".into());
     }
     if ask.stay && ask.looped {
         return Ok(format!("{seen}"));

@@ -1153,7 +1153,12 @@ impl Tool {
 
     /// Whether it changes the files of the character: with a tool of the agent, or with one of ours that writes.
     pub fn writes(&self) -> bool {
-        self.kind == "edit" || matches!(self.own(), Some("text" | "move" | "recolor"))
+        // Without a movement it only says which there are.
+        let asks = self.input.is_object() && self.input.get("movement").is_none();
+        match self.own() {
+            Some("move") => !asks,
+            own => self.kind == "edit" || matches!(own, Some("text" | "recolor")),
+        }
     }
 
     /// Which tool of Bonekit it is. Only its name counts: a title may hold anything.
