@@ -448,6 +448,8 @@ pub struct Chat {
     /// and the folder. The agent keeps what was said. After the name of Bonekit AI stands a word for the account,
     /// which says nothing about the person.
     pub talks: Vec<[String; 3]>,
+    /// When the last message of each of these has ended: the agent, the second, and the folder.
+    pub lasts: Vec<[String; 3]>,
 }
 
 /// More would make the file long for nothing.
@@ -460,15 +462,33 @@ impl Chat {
             .map(|t| &t[1][..])
     }
 
+    /// When its last message has ended, in seconds since 1970. None if nobody knows.
+    pub fn last(&self, agent: &str, folder: &str) -> Option<u64> {
+        let mut all = self.lasts.iter();
+        let one = all.find(|t| t[0] == agent && t[2] == folder)?;
+        one[1].parse().ok()
+    }
+
     /// Takes the newest one, or forgets it with None.
     pub fn set_talk(&mut self, agent: &str, folder: &str, talk: Option<&str>) {
-        self.talks.retain(|t| t[0] != agent || t[2] != folder);
+        let other = |t: &[String; 3]| t[0] != agent || t[2] != folder;
+        self.talks.retain(other);
+        self.lasts.retain(other);
         if let Some(talk) = talk {
             self.talks
                 .insert(0, [agent, talk, folder].map(String::from));
             self.talks.truncate(MOST_TALKS);
+            self.lasts
+                .insert(0, [agent, &now().to_string(), folder].map(String::from));
+            self.lasts.truncate(MOST_TALKS);
         }
     }
+}
+
+/// In seconds since 1970.
+pub fn now() -> u64 {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    now.map_or(0, |d| d.as_secs())
 }
 
 /// One line each: a word, a tab, its value.
@@ -488,9 +508,13 @@ pub fn chat() -> Chat {
             "model" => out
                 .models
                 .extend(value.split_once('\t').map(|(a, m)| (a.into(), m.into()))),
-            "talk" => {
+            "talk" | "last" => {
                 let parts: Vec<String> = value.splitn(3, '\t').map(String::from).collect();
-                out.talks.extend(<[String; 3]>::try_from(parts).ok());
+                let all = match name {
+                    "talk" => &mut out.talks,
+                    _ => &mut out.lasts,
+                };
+                all.extend(<[String; 3]>::try_from(parts).ok());
             }
             _ => {}
         }
@@ -514,6 +538,11 @@ pub fn set_chat(chat: &Chat) {
         chat.talks
             .iter()
             .map(|t| format!("talk\t{}\n", t.join("\t"))),
+    );
+    text.extend(
+        chat.lasts
+            .iter()
+            .map(|t| format!("last\t{}\n", t.join("\t"))),
     );
     if let Some(file) = file("chat.txt") {
         // Nothing is lost when it cannot be remembered.

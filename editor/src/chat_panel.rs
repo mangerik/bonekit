@@ -85,7 +85,8 @@ pub const ALIVE: Vec2 = vec2(132.0, 118.0);
 const CALLED: f32 = 20.0;
 
 /// Under a card whose files build nothing, whatever has cut the agent off.
-const UNFINISHED: &str = "The agent was cut off in the middle, and the character cannot be built like this. Take it back, or let the agent finish.";
+const UNFINISHED: &str =
+    "The character cannot be built like this. Take it back, or let the agent finish.";
 /// The answer is there.
 const READY: &str = "Ready";
 
@@ -1772,8 +1773,8 @@ fn changed(
     let wide = ui.available_width();
     let inner = wide - 2.0 * PAD;
     let p = ui.painter().clone();
-    // Work that was cut off is no result: nothing is told of it, and there is nothing to keep.
-    let unfinished = (c.state != State::Back && c.is_unfinished(document)).then(|| Told {
+    // Work that cannot be built is no result: nothing is told of it, and there is nothing to keep.
+    let unfinished = (c.state != State::Back && c.is_unfinished()).then(|| Told {
         title: "Not finished".into(),
         clip: None,
         rows: vec![changed::said(UNFINISHED)],

@@ -56,7 +56,19 @@ pub fn only(before: &[String; 2], after: &[String; 2], meant: &[String]) -> Opti
             continue;
         };
         let all: BTreeSet<&String> = old.keys().chain(new.keys()).collect();
+        // A second drawing of a part is there wherever the first one is, as `recolor` writes it.
+        let goes_along = |name: &String| {
+            let first = name.strip_suffix(".show").filter(|n| fresh.contains(*n));
+            first.is_some_and(|second| {
+                let firsts = second.match_indices('_').map(|(at, _)| &second[..at]);
+                let mut shown = firsts.filter_map(|f| new.get(&format!("{f}.show")));
+                shown.any(|v| Some(v) == new.get(name))
+            })
+        };
         for name in all {
+            if goes_along(name) {
+                continue;
+            }
             let (old, new) = (old.get(name), new.get(name));
             let belongs = fresh.contains(own(name)) && !clips(section)
                 || new.is_some_and(|v| !clips(section) && speaks_of(v, &fresh));

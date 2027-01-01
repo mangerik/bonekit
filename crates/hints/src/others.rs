@@ -63,6 +63,11 @@ pub fn differs(a: &Character, b: &Character, name: &str) -> Option<bool> {
 }
 
 fn same(a: (&Character, &Frame), b: (&Character, &Frame)) -> bool {
+    // Nothing to paint, which is what takes the time.
+    let drawn = |(c, f): (&Character, &Frame)| c.colors == b.0.colors && f.batches == b.1.batches;
+    if drawn(a) && a.1.vertices == b.1.vertices && a.1.indices == b.1.indices {
+        return true;
+    }
     // Both on the same place of the same paper.
     let (mut low, mut high) = ([f32::MAX; 2], [f32::MIN; 2]);
     for v in a.1.vertices.iter().chain(&b.1.vertices) {

@@ -102,7 +102,7 @@ fn look(before: &[String; 2], after: &[String; 2], meant: &[String]) -> Option<A
     })
 }
 
-/// Looks at both beside the window, because a large character takes a second.
+/// Looks at both beside the window, because a large character takes some seconds.
 pub(super) fn begin(
     before: [String; 2],
     after: [String; 2],
@@ -171,7 +171,7 @@ impl Chat {
         let (Some(also), Some(talk), false) = (found, works, self.judging.told_others) else {
             return false;
         };
-        self.judging.told_others = true;
+        (self.judging.told_others, self.judging.apart) = (true, true);
         let words = json!([{ "type": "text", "text": put_back(also) }]);
         let params = json!({ "sessionId": talk.session, "prompt": words });
         talk.call(Asked::Prompt, "session/prompt", params);
@@ -180,7 +180,10 @@ impl Chat {
 
     /// The message is over, and its card says which other clips it has changed, whatever has ended it.
     pub(super) fn names_others(&mut self) {
-        let card = self.items.iter().rev().find_map(|i| match i {
+        // A message that has changed nothing has no card, and the one before belongs to another wish.
+        let new = self.items.iter().rev();
+        let mut new = new.take_while(|i| !matches!(i, Item::Person(_)));
+        let card = new.find_map(|i| match i {
             Item::Changed(c) if c.asked.is_none() => Some(c),
             _ => None,
         });
@@ -226,12 +229,13 @@ impl Chat {
         let Some(Item::Changed(c)) = self.items.get_mut(item) else {
             return;
         };
-        let Some(also) = c.also.take() else { return };
+        let Some(also) = &c.also else { return };
         let same = read_files(&document.path).is_some_and(|now| now == c.after);
-        if let Some(files) = also.only.filter(|_| same && !document.unsaved()) {
+        if let Some(files) = also.only.clone().filter(|_| same && !document.unsaved()) {
             if let Err(text) = document.restore(&files) {
                 return self.fault(text, None);
             }
+            c.also = None;
             c.told = changed::tell(&c.before, &files);
             c.after.clone_from(&files);
             c.state = State::Open;
@@ -239,6 +243,9 @@ impl Chat {
             return;
         }
         let (names, meant) = (few(&also.names), few(&also.meant));
+        if self.busy() {
+            return self.note("The agent is still at work. Press it once more when it is done.");
+        }
         let message = Message {
             text: format!("Only {meant} was meant to change. Make {names} look as before again."),
             view: None,
@@ -250,6 +257,9 @@ impl Chat {
         // These are meant to change now.
         if self.busy() {
             self.meant.clear();
+            if let Some(Item::Changed(c)) = self.items.get_mut(item) {
+                c.also = None;
+            }
         }
         self.to_end = true;
     }
@@ -258,6 +268,34 @@ impl Chat {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Her staff lies in front or behind in many clips, and its second drawing does the same there.
+    #[test]
+    fn what_recolor_writes_can_be_told_from_the_rest() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../characters/kirana");
+        let before = ["character.toml", "drawing.svg"]
+            .map(|f| std::fs::read_to_string(folder.join(f)).unwrap());
+        let order = bonekit_core::Recolor {
+            clip: "attack",
+            length: 0.62,
+            looped: false,
+            to: "#E03020",
+            parts: &["staff".into()],
+            from: None,
+            until: None,
+            stay: false,
+        };
+        let new = bonekit_core::recolor(&before[0], &before[1], &order).unwrap();
+        assert!(new.data.matches("\"staff_attack.show\"").count() > 2);
+        let hurt = ["[0.26, [50, 6,", "[0.26, [-90, 6,"];
+        let also = new.data.replacen(hurt[0], hurt[1], 1);
+        assert_ne!(also, new.data);
+        let found = look(&before, &[also, new.drawing.clone()], &["attack".into()]).unwrap();
+        assert_eq!(found.names, ["hurt"]);
+        let only = found.only.expect("nobody has to be asked");
+        let said = |text: &str| text.parse::<toml::Table>().unwrap();
+        assert_eq!(said(&only[0]), said(&new.data));
+    }
 
     #[test]
     fn knows_which_clips_a_wish_is_about() {

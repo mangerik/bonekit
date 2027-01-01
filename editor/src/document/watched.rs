@@ -389,6 +389,43 @@ fn drawing_came(older: &[String], mine: &str, theirs: &str) -> Came<Vec<String>>
     Came::Back(new, names.into_iter().collect(), less)
 }
 
+/// The files that an agent `knows`, with what makes `now` of `was`.
+fn changed_along(knows: &[String; 2], was: &[String; 2], now: &[String; 2]) -> [String; 2] {
+    let data = || {
+        let mut text = knows[0].clone();
+        let [has, old, new] = [knows, was, now].map(|f| said(&f[0]));
+        let (has, old, new) = (has?, old?, new?);
+        for section in old.keys().chain(new.keys()).collect::<BTreeSet<_>>() {
+            match [&old, &new, &has].map(|s| s.get(section)) {
+                [was, is, _] if was == is => {}
+                [_, Some(_), None] => append(&mut text, block(&now[0], section)?.1),
+                [_, None, Some(_)] => {
+                    let (start, lines) = block(&text, section)?;
+                    text.replace_range(start..start + lines.len(), "");
+                }
+                [was, Some(is), Some(_)] => {
+                    let was = was.into_iter().flatten();
+                    let names: BTreeSet<&String> = was.chain(is).map(|e| e.0).collect();
+                    let old = old.get(section);
+                    for name in names {
+                        if old.and_then(|o| o.get(name)) != is.get(name) {
+                            text = with_entry(&text, &now[0], section, name)?;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        Some(text)
+    };
+    let drawing = || Some(joined(&was[1], &now[1], &knows[1], bonekit_core::merge)?.0);
+    let one = |i: usize, other: &dyn Fn() -> Option<String>| match knows[i] == was[i] {
+        true => now[i].clone(),
+        false => other().unwrap_or_else(|| now[i].clone()),
+    };
+    [one(0, &data), one(1, &drawing)]
+}
+
 /// What was saved between two messages and is gone: what `sent` has otherwise than `knows`, and `now` as that again.
 fn data_gone(knows: &str, sent: &str, now: &Said) -> Vec<String> {
     let (Some(knows), Some(sent)) = (said(knows), said(sent)) else {
@@ -539,11 +576,19 @@ impl Document {
         self.watched.is_some()
     }
 
-    /// The person wants these two files and nothing else.
-    pub(super) fn agree(&mut self) {
-        if let Some(watched) = &mut self.watched {
-            watched.agreed(0, &self.saved);
-            watched.agreed(1, &self.saved_drawing);
+    /// The person wants these two files and nothing else, in place of those that were on the disk before. An agent at
+    /// work goes on from them. That is no save of the person, so what the agent knew counts as changed along with it, and
+    /// what it did not know is still missed when it goes.
+    pub(super) fn agree(&mut self, was: &[String; 2]) {
+        let now = self.on_disk().map(String::clone);
+        let knows = match &self.watched {
+            Some(watched) => Some(&watched.knows),
+            None => self.agent_knows.as_ref(),
+        };
+        let knows = knows.map(|k| changed_along(k, was, &now));
+        match &mut self.watched {
+            Some(watched) => *watched = Watched::new(now.each_ref(), knows),
+            None => self.agent_knows = knows,
         }
     }
 

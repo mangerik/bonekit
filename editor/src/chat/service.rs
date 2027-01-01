@@ -33,6 +33,9 @@ pub(super) const CLOSE: &str = "[From the Bonekit editor, not from the person: w
                      pictures. Then call check. Then end, and say in one or two sentences, in the language of the person, what is done \
                      and what is not.]";
 
+/// How it began up to 0.1.0-alpha.22, for the chats from that time.
+pub(super) const OLD_CLOSE: &str = "[What this run may cost is almost used up, ";
+
 /// What went wrong, as the protocol names it, and when.
 struct Trouble {
     said: Value,
@@ -630,7 +633,10 @@ impl Chat {
             service.forgot = Some(Instant::now());
             service.forgets = Helper::start(&agent.program, &["forget"], true, ctx).ok();
         }
-        self.remember(|s| s.talks.clear());
+        self.remember(|s| {
+            s.talks.clear();
+            s.lasts.clear();
+        });
     }
 
     /// First `bonekit-ai` says how the agent is started for it.

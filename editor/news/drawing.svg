@@ -1,14 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
 <rect id="ground" x="14" y="14" width="212" height="212" rx="22" fill="#2E2A52"/>
 <ellipse id="shade" cx="120" cy="206" rx="40" ry="7" fill="#1B1630" fill-opacity="0.55"/>
-<path id="spark_1" d="M46 60l4 9l9 4l-9 4l-4 9l-4 -9l-9 -4l9 -4z" fill="#FFD66B"/>
-<path id="spark_2" d="M194 60l4 9l9 4l-9 4l-4 9l-4 -9l-9 -4l9 -4z" fill="#FFD66B"/>
-<path id="spark_3" d="M120 24l3 7l7 3l-7 3l-3 7l-3 -7l-7 -3l7 -3z" fill="#FFD66B"/>
+<path id="steam_1" d="M55 72a8 8 0 0 1 -2 -16a11 11 0 0 1 20 -4a8 8 0 0 1 4 20z" fill="#D9D4F2"/>
+<path id="steam_2" d="M163 72a8 8 0 0 1 -2 -16a11 11 0 0 1 20 -4a8 8 0 0 1 4 20z" fill="#D9D4F2"/>
 <path id="arm_l" d="M76 134L46 164" fill="none" stroke="#3E8E4F" stroke-width="13" stroke-linecap="round"/>
 <path id="arm_r" d="M164 134L194 164" fill="none" stroke="#3E8E4F" stroke-width="13" stroke-linecap="round"/>
+<path id="arm_l_angry" d="M76 134L46 164" fill="none" stroke="#A82732" stroke-width="13" stroke-linecap="round"/>
+<path id="arm_r_angry" d="M164 134L194 164" fill="none" stroke="#A82732" stroke-width="13" stroke-linecap="round"/>
 <path id="leaf" d="M120 52Q124 52 127 57L172 121Q176 127 172 133L127 197Q120 206 113 197L68 133Q64 127 68 121L113 57Q116 52 120 52Z" fill="#6BD884"/>
+<path id="leaf_angry" d="M120 52Q124 52 127 57L172 121Q176 127 172 133L127 197Q120 206 113 197L68 133Q64 127 68 121L113 57Q116 52 120 52Z" fill="#F0494B"/>
 <g id="face">
 <ellipse cx="120" cy="123" rx="34" ry="28" fill="#FFF6DC"/>
-<circle cx="107" cy="119" r="4.6" fill="#1B1630"/><circle cx="133" cy="119" r="4.6" fill="#1B1630"/><path d="M110 131Q120 141 130 131" fill="none" stroke="#1B1630" stroke-width="3.6" stroke-linecap="round"/>
+<circle cx="107" cy="119" r="4.6" fill="#1B1630"/><circle cx="133" cy="119" r="4.6" fill="#1B1630"/>
 </g>
+<path id="calm" d="M110 131Q120 141 130 131" fill="none" stroke="#1B1630" stroke-width="3.6" stroke-linecap="round"/>
+<path id="cross" d="M98 106L112 112M142 106L128 112M111 137Q120 129 129 137" fill="none" stroke="#1B1630" stroke-width="3.6" stroke-linecap="round"/>
 </svg>

@@ -5,7 +5,7 @@ use kurbo::{Affine, Point, Vec2};
 use crate::file::{Effect, Mesh, Pair};
 use crate::pose::{Character, DEGREE, Pose, Skin, smoothstep, vec};
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 #[repr(C)]
 pub struct Vertex {
     pub at: [f32; 2],
@@ -93,6 +93,7 @@ impl Piece {
     }
 }
 
+#[derive(PartialEq)]
 pub struct Batch {
     pub layer: Layer,
     /// As those of a `Piece`.

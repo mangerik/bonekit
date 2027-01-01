@@ -4,15 +4,15 @@
 
 # Beside the lines stands the drawing in news/, which moves. It is about the newest version.
 [picture]
-title = "Ready-made movements"
-about = "Press one, and your own character waves, nods or cheers."
+title = "Red in one clip only"
+about = "Ask the agent, and yours gets red when it is angry, and nowhere else."
 
 [[version]]
 name = "0.1.0-alpha.23"
 new = [
   ["Your character can turn red in one clip only.", "Ask the agent for it. Every other clip keeps its colours."],
   ["You see when other clips have changed as well.", "In the chat, with a button that keeps only the one you meant."],
-  ["A long chat that has rested costs less.", "The agent goes on with a short summary of what you have said."],
+  ["A long chat with Bonekit AI costs less after a rest.", "The agent goes on with a short summary of what you have said."],
 ]
 mended = [
   ["Work that was cut off is no longer shown as a result.", "Take it back, or let the agent finish it."],

@@ -793,6 +793,7 @@ impl Document {
 
     /// Writes both files, for taking back what an agent has done. The text before it is one step to undo.
     pub fn restore(&mut self, files: &[String; 2]) -> Result<(), String> {
+        let was = self.on_disk().map(String::clone);
         for (i, text) in files.iter().enumerate().rev() {
             self.write(i, text)?;
         }
@@ -810,7 +811,7 @@ impl Document {
         self.seen = self.stamps();
         self.taken = self.seen;
         self.before = None;
-        self.agree();
+        self.agree(&was);
         self.compile();
         Ok(())
     }

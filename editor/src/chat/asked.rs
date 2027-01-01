@@ -431,6 +431,7 @@ impl Chat {
             }
         }
         self.takes_found();
+        self.sees_mends(document);
         if let Some(names) = document.told.take() {
             self.note(format!(
                 "The agent wrote over what you had saved, and it is back: {names}"
@@ -697,6 +698,7 @@ impl Chat {
             state: State::Open,
             mixed: false,
             broken: None,
+            mended: false,
             also: None,
             asked: Some(asked),
         })));

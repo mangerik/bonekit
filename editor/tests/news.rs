@@ -47,10 +47,17 @@ fn shown(window: &Window) -> bool {
     there(window, "Got it")
 }
 
-/// The leaf in the picture, which is read and drawn beside the window.
+fn draft(window: &Window) -> String {
+    let field = window.harness.get_by_label("Say what should change");
+    field.value().unwrap_or_default()
+}
+
+/// The leaf in the picture, green or red, which is read and drawn beside the window.
 fn wait_for_the_picture(window: &mut Window) {
     let begun = std::time::Instant::now();
-    let leaf = |p: &image::Rgba<u8>| p.0[1] > 200 && p.0[0] < 130 && p.0[2] < 150;
+    let leaf = |p: &image::Rgba<u8>| match p.0 {
+        [r, g, b, _] => g > 200 && r < 130 && b < 150 || r > 200 && g < 110 && b < 110,
+    };
     while window
         .harness
         .render()
@@ -229,14 +236,14 @@ fn tells_all_that_was_missed_and_what_to_do() {
     let document = window.harness.state().document().unwrap();
     assert_eq!((&document.name[..], document.unsaved()), ("kirana", false));
     window.settle();
-    assert!(there(&window, "Add Nod"));
+    assert_eq!(draft(&window), "Let it turn red in this clip");
     drop(window);
     own::remove(folder.parent().unwrap()).unwrap();
 }
 
 /// Who has nothing open gets a copy of Kirana, beside the characters that are there.
 #[test]
-fn leads_to_the_movements_without_a_character() {
+fn leads_to_the_chat_without_a_character() {
     let _alone = left_by(&[("welcome.txt", "shown"), ("version.txt", OWN)]);
     let home = kit::own_folder("news-home").join("my-game");
     std::fs::create_dir_all(&home).unwrap();
@@ -247,7 +254,7 @@ fn leads_to_the_movements_without_a_character() {
         window.settle();
         let open = window.harness.state().document().unwrap();
         assert_eq!(open.path, home.join("kirana").canonicalize().unwrap());
-        assert!(there(&window, "Add Nod"));
+        assert_eq!(draft(&window), "Let it turn red in this clip");
         window.picture("news-tried");
     }
     own::remove(home.parent().unwrap()).unwrap();
@@ -272,7 +279,7 @@ fn stands_still_with_less_motion() {
         // It comes to rest at the picture that is whole.
         window.run(20);
         let one = picture(&mut window);
-        // The leaf waves, and has its arms down after two seconds.
+        // The leaf is red at first, and green after two seconds.
         window.run(120);
         let two = picture(&mut window);
         assert_eq!(one != two, moves, "{word}");

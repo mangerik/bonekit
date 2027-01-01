@@ -2,22 +2,24 @@
 //! looked at. An agent sends the whole chat with every call, and once its maker has dropped it from the cache, the first
 //! of them alone can cost more than half of what a message may.
 
-use std::time::{Duration, Instant};
-
 use super::ends::FROM_HERE;
 use super::others::is_for_the_editor;
-use super::{Chat, Item, State};
+use super::{Chat, Item, Message, State};
+use crate::acp;
+use crate::document::Document;
+use crate::settings;
 
-/// Makers of models keep a chat in their cache for some minutes to some hours.
-const RESTS: Duration = Duration::from_secs(30 * 60);
+/// Makers of models keep a chat in their cache for some minutes to some hours. In seconds.
+const RESTS: u64 = 30 * 60;
 /// A chat of this many tokens is long. Reading the guide and both files again takes less than half of it.
 const LONG: u64 = 30_000;
-/// So many things in the chat make it long if the agent does not say how long it is.
-const MANY: usize = 30;
-/// Letters of all that was said, of one thing that the person said, and of one answer.
+/// Letters of all that was said, of one thing that the person said, and of one answer. The newest words of the person go
+/// in whole.
 const ALL: usize = 8_000;
 const ONE: usize = 1_200;
 const ANSWER: usize = 240;
+/// And of what was in view.
+const VIEW: usize = 200;
 
 const HEAD: &str =
     "this chat was long and has rested, so it begins anew. What was said in it, the oldest first:";
@@ -40,18 +42,39 @@ pub(super) fn split(text: &str) -> Option<(&str, &str)> {
     Some((said.trim(), rest.trim_start()))
 }
 
-/// The newest lines that fit, and the first one, which mostly says what it is all about.
-fn fitting(lines: &[String]) -> Vec<&str> {
+/// What the person has said, with what else went along.
+fn said(message: &Message, most: usize) -> String {
+    let pictures = match message.pictures.len() {
+        0 => None,
+        1 => Some("a picture went along".into()),
+        n => Some(format!("{n} pictures went along")),
+    };
+    let about = message.view.iter().chain(&message.film).chain(&pictures);
+    let about: Vec<String> = about.map(|a| short(a, VIEW)).collect();
+    let text = short(&message.text, most);
+    match about.is_empty() {
+        true => format!("Person: {text}"),
+        false => format!("Person: {text} [{}]", about.join("; ")),
+    }
+}
+
+/// The newest lines that fit, and the first one, which mostly says what it is all about. The one that stays `whole` takes
+/// no place of the others.
+fn fitting(lines: &[String], whole: Option<usize>) -> Vec<&str> {
     let Some((first, rest)) = lines.split_first() else {
         return vec![];
     };
-    let mut left = ALL.saturating_sub(first.len());
-    let newest = rest.iter().rev().take_while(|line| {
-        let fits = line.len() <= left;
-        left = left.saturating_sub(line.len());
+    let long = |i: usize| match whole == Some(i) {
+        true => 0,
+        false => lines[i].len(),
+    };
+    let mut left = ALL.saturating_sub(long(0));
+    let newest = (1..lines.len()).rev().take_while(|i| {
+        let fits = long(*i) <= left;
+        left = left.saturating_sub(long(*i));
         fits
     });
-    let mut out: Vec<&str> = newest.map(|l| &l[..]).collect();
+    let mut out: Vec<&str> = newest.map(|i| &lines[i][..]).collect();
     if out.len() < rest.len() {
         out.push("(some of it is left out here)");
     }
@@ -61,13 +84,18 @@ fn fitting(lines: &[String]) -> Vec<&str> {
 }
 
 fn recap(earlier: &str, items: &[Item]) -> Option<String> {
-    let mut lines: Vec<String> = earlier.lines().map(String::from).collect();
-    let mut answer = None;
-    for item in items {
+    // What was the newest then is an older one now.
+    let mut lines: Vec<String> = earlier.lines().map(|l| short(l, ONE + VIEW)).collect();
+    let person = |i: &Item| matches!(i, Item::Person(_));
+    let newest = items.iter().rposition(person);
+    let (mut answer, mut whole) = (None, None);
+    for (i, item) in items.iter().enumerate() {
         match item {
             Item::Person(message) => {
                 lines.extend(answer.take());
-                lines.push(format!("Person: {}", short(&message.text, ONE)));
+                let last = newest == Some(i);
+                whole = last.then_some(lines.len());
+                lines.push(said(message, if last { usize::MAX } else { ONE }));
             }
             // Only the last words before the next message. What stands between is about the work.
             Item::Agent { text, .. } if !is_for_the_editor(text) => {
@@ -77,7 +105,9 @@ fn recap(earlier: &str, items: &[Item]) -> Option<String> {
                 lines.extend(answer.take());
                 match c.state {
                     State::Back => lines.push("The person took this change back.".into()),
-                    _ if c.broken.is_some() => lines.push("This was cut off in the middle.".into()),
+                    _ if c.broken.is_some() && !c.mended => {
+                        lines.push("No character could be built after this.".into())
+                    }
                     _ => {}
                 }
             }
@@ -85,27 +115,27 @@ fn recap(earlier: &str, items: &[Item]) -> Option<String> {
         }
     }
     lines.extend(answer);
-    let said = fitting(&lines).join("\n");
+    let said = fitting(&lines, whole).join("\n");
     (!said.is_empty()).then(|| format!("{FROM_HERE}{HEAD}\n{said}\n{END}"))
 }
 
 impl Chat {
     /// What the next message begins with, if the chat is long and nobody has said anything for a while. The conversation
-    /// that the agent knows is left then.
-    pub(super) fn begins_anew(&mut self) -> Option<String> {
+    /// that the agent knows is left then. Where nobody knows how long it is or when it was last used, it goes on.
+    pub(super) fn begins_anew(&mut self, document: &Document) -> Option<String> {
         let known = self.talk.as_ref().is_some_and(|t| t.begun) || self.broken_off.is_some();
-        // Of one that was taken up again nobody knows when it was last used.
-        let rested = self.last_word.is_none_or(|at| at.elapsed() >= RESTS);
-        let long = match self.tokens {
-            0 => self.items.len() >= MANY,
-            n => n >= LONG,
-        };
-        if !(known && rested && long) {
+        let last = self.last_word.or_else(|| {
+            let folder = acp::plain(&document.path).display().to_string();
+            let name = self.talks_with(&self.agent()?.id)?;
+            self.settings.last(&name, &folder)
+        });
+        let rested = last.is_some_and(|at| settings::now().saturating_sub(at) >= RESTS);
+        if !(known && rested && self.tokens >= LONG) {
             return None;
         }
         let recap = recap(&self.earlier_words, &self.items)?;
         self.tokens = 0;
-        self.last_word = Some(Instant::now());
+        self.last_word = Some(settings::now());
         Some(recap)
     }
 }
@@ -113,8 +143,6 @@ impl Chat {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::chat::Message;
-
     fn person(text: &str) -> Item {
         Item::Person(Message {
             text: text.into(),
@@ -161,5 +189,20 @@ mod tests {
         assert!(long.contains("wish 0 ") && long.contains("wish 59 ") && !long.contains("wish 5 "));
         assert!(long.contains("left out"));
         assert!(recap("", &[]).is_none());
+
+        // The newest words stay whole, however long they are, and are shortened once others are newer.
+        let brief = format!("{}and never touch the hat", "word ".repeat(4000));
+        let mut chat = vec![person("first"), person(&brief), agent("Done.")];
+        if let Item::Person(message) = &mut chat[0] {
+            message.view = Some("hero, [clip.idle], bone arm_l".into());
+            message.film = Some("moments of a film".into());
+        }
+        let whole = recap("", &chat).unwrap();
+        assert!(whole.contains("never touch the hat\nYou: Done."));
+        assert!(
+            whole.contains("Person: first [hero, [clip.idle], bone arm_l; moments of a film]\n")
+        );
+        let next = recap(split(&whole).unwrap().0, &[person("Slower")]).unwrap();
+        assert!(next.len() < 3000 && next.contains("Person: first [hero"));
     }
 }

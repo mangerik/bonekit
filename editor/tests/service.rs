@@ -1265,6 +1265,7 @@ fn a_long_chat_that_has_rested_begins_anew() {
     window.press(go_on);
     wait_for(&mut window, "I said this then.");
     wait_for(&mut window, COST);
+    window.harness.state_mut().rest_chat(3600);
     tell(&mut window, "hello again");
     wait_for(&mut window, "Done in ");
     wait_for(&mut window, note);
@@ -1284,8 +1285,8 @@ fn a_long_chat_that_has_rested_begins_anew() {
         panic!("{texts:?}");
     };
     assert!(
-        recap
-            .contains("Person: remember that her cheeks are always yellow\nYou: I said this then."),
+        recap.contains("Person: remember that her cheeks are always yellow [kirana, [idle] at ")
+            && recap.contains("]\nYou: I said this then."),
         "{recap}"
     );
     assert!(words.starts_with("hello again"), "{words}");

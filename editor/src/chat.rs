@@ -115,6 +115,8 @@ pub struct Changed {
     pub mixed: bool,
     /// Why no character can be built from what it has left. It is unfinished work then, and no result.
     pub broken: Option<String>,
+    /// Somebody has mended the files since.
+    pub mended: bool,
     /// The clips that look different too, although the message was about another one.
     pub also: Option<others::Also>,
     /// What was asked for in the drawing, whose answer came in one piece.
@@ -348,13 +350,16 @@ pub struct Chat {
     found_others: Option<others::Found>,
     /// Somebody looks at them for a card.
     looks_after: Option<others::Looks>,
-    /// How long the chat is for the agent, in tokens, and when it was last used in this window.
+    /// How long the chat is for the agent, in tokens, or 0 if it does not say that, and the second in which it was last
+    /// used in this window.
     tokens: u64,
-    last_word: Option<Instant>,
+    last_word: Option<u64>,
     /// What a chat that was taken up again had begun with, if that was a recap.
     earlier_words: String,
     /// Goes along with the next message.
     recap: Option<String>,
+    /// The files when somebody last looked whether unfinished work was mended.
+    seen_files: [String; 2],
     /// To wake the window.
     ctx: Option<egui::Context>,
 }
@@ -417,6 +422,7 @@ impl Default for Chat {
             last_word: None,
             earlier_words: String::new(),
             recap: None,
+            seen_files: Default::default(),
             ctx: None,
         }
     }
@@ -632,6 +638,11 @@ impl Chat {
         self.past = None;
     }
 
+    /// As if nobody had said anything for so many seconds, for tests.
+    pub fn rest(&mut self, seconds: u64) {
+        self.last_word = Some(crate::settings::now() - seconds);
+    }
+
     /// Whether there was a conversation about this character that the agent may still know.
     pub fn has_earlier(&self, document: &Document) -> bool {
         self.items.is_empty() && self.talk.is_none() && self.earlier(document).is_some()
@@ -835,12 +846,21 @@ impl Chat {
 
     /// Before the talk that has not begun is given up.
     fn keep_unsent(&mut self) {
+        self.keep_recap();
         let last = self.last_message();
         let begins = |t: &&mut Talk| t.phase == Phase::Starts && t.agent.id != SERVICE;
         if let Some(talk) = self.talk.as_mut().filter(begins) {
             let message = last.filter(|_| talk.waits.is_some());
             let again = talk.again.clone();
             self.unsent = Some(Unsent { message, again });
+        }
+    }
+
+    /// What was said before goes along with the next message if this one did not reach the agent.
+    fn keep_recap(&mut self) {
+        let starts = |t: &&mut Talk| t.phase == Phase::Starts;
+        if let Some(talk) = self.talk.as_mut().filter(starts) {
+            self.recap = talk.recap.take().or(self.recap.take());
         }
     }
 
@@ -1082,7 +1102,7 @@ impl Chat {
         self.attached.clear();
         self.film = None;
         self.trouble = None;
-        if let Some(recap) = self.begins_anew() {
+        if let Some(recap) = self.begins_anew(document) {
             self.stop_agent();
             self.broken_off = None;
             self.recap = Some(recap);
@@ -1614,6 +1634,15 @@ impl Chat {
 
     /// A message of the person from an earlier conversation, without what the editor had added to it.
     fn said_before(&mut self, update: &Value) {
+        if let Some(Item::Person(message)) = self.items.last_mut()
+            && update["content"]["type"] == "image"
+        {
+            // Nobody sees this, but a summary says it.
+            let view = message.view.take();
+            let all = view.into_iter().chain(["a picture went along".into()]);
+            message.view = Some(all.collect::<Vec<String>>().join("; "));
+            return;
+        }
         let Some(text) = update.pointer("/content/text").and_then(Value::as_str) else {
             return;
         };
@@ -1621,11 +1650,11 @@ impl Chat {
         if let Some((lines, _)) = recap::split(after_intro(&text)) {
             self.earlier_words = lines.into();
         }
-        let text = own_words(&text);
+        let (text, about) = own_and_about(&text);
         if !text.is_empty() {
             self.items.push(Item::Person(Message {
                 text,
-                view: None,
+                view: about,
                 pictures: vec![],
                 film: None,
                 asks: None,
@@ -1649,8 +1678,10 @@ impl Chat {
                 };
                 let new = acp::clean_words(new);
                 let from = update["messageId"].as_str().map(String::from);
+                // An answer to the editor is one of its own, also from an agent that gives its words no names.
+                let apart = std::mem::take(&mut self.judging.apart);
                 match self.items.last_mut() {
-                    Some(Item::Agent { id, text }) if *id == from => text.push_str(&new),
+                    Some(Item::Agent { id, text }) if *id == from && !apart => text.push_str(&new),
                     _ => self.items.push(Item::Agent {
                         id: from,
                         text: new,
@@ -1738,8 +1769,9 @@ impl Chat {
 
     /// The message is done, or given up. `end` says why, if it did not simply end.
     fn finish(&mut self, end: Option<&str>) {
-        self.last_word = Some(Instant::now());
+        self.last_word = Some(crate::settings::now());
         self.judging = ends::Judging::default();
+        self.keep_recap();
         for item in &mut self.items {
             match item {
                 Item::Step(step)
@@ -1815,6 +1847,7 @@ impl Chat {
             self.brought = changed::new_move(&before, &after);
             self.items.push(Item::Changed(Box::new(Changed {
                 broken: ends::broken(&after),
+                mended: false,
                 also: None,
                 before,
                 after,
@@ -2034,20 +2067,28 @@ fn after_intro(text: &str) -> &str {
 }
 
 /// A message without the lines in brackets at its end, and without what the editor had put before it.
+#[cfg(test)]
 fn own_words(text: &str) -> String {
+    own_and_about(text).0
+}
+
+/// The same, with what stood in those lines: what was in view, and what the pictures are.
+fn own_and_about(text: &str) -> (String, Option<String>) {
     let text = after_intro(text);
     let text = recap::split(text).map_or(text, |(_, rest)| rest);
-    if text == service::CLOSE || text.starts_with(ends::FROM_HERE) {
-        return String::new();
+    if text.starts_with(service::OLD_CLOSE) || text.starts_with(ends::FROM_HERE) {
+        return (String::new(), None);
     }
-    let mut text = text.trim();
+    let (mut text, mut about) = (text.trim(), vec![]);
     while let Some((before, last)) = text.rsplit_once("\n\n") {
         if !(last.starts_with('[') && last.ends_with(']')) {
             break;
         }
+        about.insert(0, &last[1..last.len() - 1]);
         text = before.trim_end();
     }
-    text.into()
+    let about = (!about.is_empty()).then(|| about.join("; "));
+    (text.into(), about)
 }
 
 /// How an agent stands to asking.
@@ -2529,6 +2570,9 @@ mod tests {
         }
         assert_eq!(own_words("[what]"), "[what]");
         assert_eq!(own_words(&acp::clean_words(service::CLOSE)), "");
+        // As an older version has said it.
+        let old = format!("{}and there is one more call.]", service::OLD_CLOSE);
+        assert_eq!(own_words(&old), "");
     }
 
     #[test]

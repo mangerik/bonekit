@@ -485,6 +485,153 @@ fn what_was_saved_between_two_messages_does_not_go_without_a_word() {
     test.gone();
 }
 
+/// What the person takes back is no save, and the agent may be asked for the same once more.
+#[test]
+fn only_a_save_is_missed_after_take_back() {
+    let mut test = Test::open("same-again");
+    let [text, drawing] = test.read.clone();
+    let gone = "What you had saved before this message is gone";
+    test.writes([&longer(&text), &drawing]);
+    test.ends();
+    for saves in [false, true] {
+        test.window.press("Chat");
+        test.window.run(3);
+        test.window.press("Take back");
+        test.window.settle();
+        assert_eq!(test.disk()[0], text);
+        if saves {
+            test.adds_a_nod();
+        }
+        test.ask();
+        test.writes([&longer(&text), &drawing]);
+        test.ends();
+        test.window.press("Chat");
+        test.window.run(3);
+        assert_eq!(test.said(gone) > 0, saves);
+    }
+    assert!(test.said(&format!("{gone}: nod.")) > 0);
+    test.gone();
+}
+
+/// What was saved while the agent worked is not known to it, and still missed when the agent writes an older file after
+/// its work was taken back.
+#[test]
+fn a_save_from_before_take_back_is_missed_too() {
+    let mut test = Test::open("before-back");
+    let [text, drawing] = test.read.clone();
+    let nod = test.adds_a_nod();
+    test.writes([&longer(&text), &drawing]);
+    test.ends();
+    assert!(test.disk()[0].contains(&nod));
+    test.window.press("Chat");
+    test.window.run(3);
+    test.window.press("Take back");
+    test.window.settle();
+    assert!(test.disk()[0].contains(&nod) && !test.disk()[0].contains("1.75"));
+    test.ask();
+    test.writes([&longer(&text), &drawing]);
+    test.ends();
+    test.window.press("Chat");
+    test.window.run(3);
+    let line = "What you had saved before this message is gone: nod. Undo brings it back.";
+    assert!(test.said(line) > 0);
+    test.gone();
+}
+
+/// Taking back an older card while the agent works on the next message lasts.
+#[test]
+fn an_older_card_taken_back_meanwhile_stays_so() {
+    let mut test = Test::open("older-card");
+    let [text, drawing] = test.read.clone();
+    let hurt = ["[0.26, [50, 6,", "[0.26, [-90, 6,"];
+    test.writes([&longer(&text), &drawing]);
+    test.ends();
+    test.ask();
+    test.window.press("Chat");
+    test.window.run(3);
+    test.window.press("Take back");
+    test.window.settle();
+    assert_eq!(test.disk()[0], text);
+    let new = text.replacen(hurt[0], hurt[1], 1);
+    test.writes([&new, &drawing]);
+    test.ends();
+    test.window.press("Chat");
+    test.window.run(3);
+    assert_eq!(test.disk()[0], new);
+    test.window.press("Take back");
+    test.window.settle();
+    assert_eq!(test.disk()[0], text);
+    test.gone();
+}
+
+/// A question that changes nothing has no card, and says nothing about the one before.
+#[test]
+fn a_question_leaves_the_card_before_alone() {
+    let mut test = Test::open("question");
+    let [text, drawing] = test.read.clone();
+    test.writes([&longer(&text), &drawing]);
+    test.ends();
+    test.asks_for("Grow why does hurt look so stiff");
+    test.ends();
+    test.window.press("Chat");
+    assert_eq!(found(&mut test), 0);
+    test.gone();
+}
+
+/// The mistake that the agent is asked to mend names a clip, and that one is not the wish.
+#[test]
+fn what_finishes_a_wish_for_everything_is_about_everything() {
+    let mut test = Test::open("finish-all");
+    test.ends();
+    let [text, drawing] = test.disk();
+    std::fs::write(test.folder.with_file_name("stubborn"), "").unwrap();
+    test.asks_for("Grow her hair red");
+    let half = format!("{text}\n[clip.half]\nbones = 1\n");
+    test.writes([&half, &red(&drawing)]);
+    test.ends();
+    test.window.press("Chat");
+    test.window.run(3);
+    test.window.press("Let it finish");
+    test.wait(|t| !t.works() && t.said("It is whole now.") > 0);
+    assert_eq!(found(&mut test), 0);
+    test.gone();
+}
+
+/// *Keep only* lasts when the agent is at the next message, and where it cannot do anything then it stays.
+#[test]
+fn keep_only_lasts_or_stays_while_the_agent_works() {
+    let hurt = ["[0.26, [50, 6,", "[0.26, [-90, 6,"];
+    for late in [false, true] {
+        let mut test = Test::open(if late { "only-late" } else { "only-soon" });
+        test.ends();
+        let [text, drawing] = test.disk();
+        let both = longer(&text).replacen(hurt[0], hurt[1], 1);
+        answers(&test, "That is how it should be.");
+        test.asks_for("Grow a slower attack");
+        test.writes([&both, &drawing]);
+        test.ends();
+        test.window.press("Chat");
+        assert!(found(&mut test) > 0);
+        test.asks_for("Grow a nod");
+        if late {
+            test.writes([&format!("{both}{NOD}"), &drawing]);
+            test.window.press("Keep only attack");
+            test.window.settle();
+            assert!(test.said("The agent is still at work.") > 0);
+            assert!(test.said("Keep only attack") > 0);
+        } else {
+            test.window.press("Keep only attack");
+            test.window.settle();
+            let now = test.disk()[0].clone();
+            assert!(now.contains("1.75") && !now.contains(hurt[1]));
+            test.writes([&format!("{now}{NOD}"), &drawing]);
+            test.ends();
+            assert_eq!(found(&mut test), 0);
+        }
+        test.gone();
+    }
+}
+
 /// Whoever closes the window while the question stands there, or whose computer goes down, has both the next time.
 #[test]
 fn closing_in_between_loses_neither() {
@@ -621,6 +768,17 @@ fn one_press_takes_back_what_was_not_meant() {
     assert_eq!(prompts(&test), 3);
     assert_eq!(found(&mut test), 0);
     assert_eq!(test.said("EVERYWHERE"), 0);
+    test.window.press("Take back");
+    test.window.settle();
+
+    // Also if the agent gives its words no names, so that only the editor knows where the answer begins.
+    std::fs::write(test.folder.with_file_name("nameless"), "").unwrap();
+    test.asks_for("Grow attack and all the others");
+    test.writes([&both(&text), &drawing]);
+    test.order("say It is done now.");
+    test.ends();
+    assert_eq!(found(&mut test), 0);
+    assert!(test.said("It is done now.") > 0 && test.said("EVERYWHERE") == 0);
     test.window.press("Take back");
     test.window.settle();
 

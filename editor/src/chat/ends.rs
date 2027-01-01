@@ -27,6 +27,8 @@ pub(super) struct Judging {
     /// It was told that other clips have changed. That is said once too.
     pub(super) told_others: bool,
     pub(super) looks: Option<super::others::Looks>,
+    /// The editor has asked something, and the next words of the agent are the answer.
+    pub(super) apart: bool,
 }
 
 impl Judging {
@@ -88,6 +90,7 @@ impl Chat {
             && let Some(problem) = &problem
         {
             (self.judging.told, self.judging.waits) = (true, false);
+            self.judging.apart = true;
             let words = json!([{ "type": "text", "text": mend(problem) }]);
             let params = json!({ "sessionId": talk.session, "prompt": words });
             talk.call(Asked::Prompt, "session/prompt", params);
@@ -97,6 +100,22 @@ impl Chat {
         }
         if problem.is_some() || !self.looks_at_others(document) {
             self.judged();
+        }
+    }
+
+    /// Whether somebody has mended by now what an agent has left unfinished. Looks only when the files are others.
+    pub(super) fn sees_mends(&mut self, document: &Document) {
+        let open = |i: &Item| matches!(i, Item::Changed(c) if c.broken.is_some() && c.state == State::Open);
+        let here = document.on_disk();
+        if self.busy() || self.seen_files.each_ref() == here || !self.items.iter().any(open) {
+            return;
+        }
+        self.seen_files = here.map(String::clone);
+        let mended = broken(&self.seen_files).is_none();
+        for item in &mut self.items {
+            if let Item::Changed(c) = item {
+                c.mended = mended;
+            }
         }
     }
 
@@ -124,7 +143,7 @@ impl Chat {
         let (Item::Changed(was), Item::Changed(now)) = (&left[old], &mut right[0]) else {
             return;
         };
-        let goes_on = was.broken.is_some() && was.state == State::Open && was.after == now.before;
+        let goes_on = was.is_unfinished() && was.state == State::Open && was.after == now.before;
         if !goes_on || now.mixed {
             return;
         }
@@ -148,7 +167,8 @@ impl Chat {
         let Some(Item::Changed(c)) = self.items.get(item) else {
             return;
         };
-        let text = match &c.broken {
+        let now = document.on_disk().map(String::clone);
+        let text = match broken(&now).or(c.broken.clone()) {
             Some(problem) => {
                 format!("Finish what you have begun. It cannot be built yet: {problem}")
             }
@@ -161,15 +181,26 @@ impl Chat {
             film: None,
             asks: None,
         };
+        // It is about the same clips, whatever the mistake names.
+        let later = |i: &Item| matches!(i, Item::Person(_));
+        let meant = match self.items[item..].iter().any(later) {
+            true => vec![],
+            false => self.meant.clone(),
+        };
+        if self.busy() {
+            return;
+        }
         self.send(message, document, ctx);
+        if self.busy() {
+            self.meant = meant;
+        }
         self.to_end = true;
     }
 }
 
 impl Changed {
-    /// Whether this is no result, but work that was cut off. Not any more once somebody has mended the files.
-    pub fn is_unfinished(&self, document: &Document) -> bool {
-        let here = document.on_disk();
-        self.broken.is_some() && here.into_iter().eq(&self.after)
+    /// Whether this is no result, because nothing can be built from it. Not any more once somebody has mended the files.
+    pub fn is_unfinished(&self) -> bool {
+        self.broken.is_some() && !self.mended
     }
 }

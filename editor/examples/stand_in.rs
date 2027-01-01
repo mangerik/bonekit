@@ -33,9 +33,11 @@ fn words(text: &str) {
     let (a, b) = text.split_at(text.ceil_char_boundary(text.len() / 2));
     for part in [a, b] {
         let content = json!({ "type": "text", "text": part });
-        update(
-            json!({ "sessionUpdate": "agent_message_chunk", "messageId": text, "content": content }),
-        );
+        let mut new = json!({ "sessionUpdate": "agent_message_chunk", "messageId": text, "content": content });
+        if Path::new("../nameless").exists() {
+            new.as_object_mut().unwrap().remove("messageId");
+        }
+        update(new);
     }
 }
 
@@ -989,6 +991,7 @@ fn main() {
                 let account = json!({ "email": "somebody@example.org" });
                 say(json!({ "method": "auth/status_update", "params": { "accounts": [account] } }));
             }
+            Some("session/new") if beside().join("ends").exists() => std::process::exit(3),
             Some("session/new") if way == "signed-out" => {
                 let error = json!({ "code": -32000, "message": "Authentication required" });
                 say(json!({ "id": id, "error": error }));

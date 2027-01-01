@@ -214,7 +214,7 @@ fn work_that_was_cut_off_is_no_result() {
         wait_for(window, "Not finished");
         caught_up(window, &folder);
         window.run(5);
-        assert!(said(window, "The agent was cut off in the middle"));
+        assert!(said(window, "The character cannot be built like this."));
         assert!(!said(window, "Keep"), "there is nothing to keep");
         assert!(data(&folder).contains("[clip.half]"));
     };
@@ -273,6 +273,19 @@ fn work_that_was_cut_off_is_no_result() {
     window.press("Take back");
     window.settle();
     assert!(data(&folder) == first);
+
+    // Something else that is saved does not make a result of it, and mending it by hand does.
+    tell(&mut window, "halve die");
+    broken(&mut window);
+    let half = data(&folder);
+    std::fs::write(folder.join("character.toml"), format!("{half}# more\n")).unwrap();
+    broken(&mut window);
+    let whole = half.replace("\n[clip.half]\nbones = 1\n", "");
+    std::fs::write(folder.join("character.toml"), whole).unwrap();
+    wait_for(&mut window, "Keep");
+    assert!(!said(&window, "Not finished"));
+    std::fs::write(folder.join("character.toml"), &first).unwrap();
+    caught_up(&mut window, &folder);
 
     // It is told once, and not for ever.
     std::fs::write(folder.parent().unwrap().join("stubborn"), "").unwrap();
@@ -1650,6 +1663,51 @@ fn goes_on_with_an_earlier_conversation() {
     );
     tell(&mut window, "hello once more");
     wait_for(&mut window, "Yes.");
+    gone(&folder);
+}
+
+/// The summary of a long chat goes along with the message that reaches the agent, however often it did not begin.
+#[test]
+fn a_summary_outlives_an_agent_that_does_not_begin() {
+    let folder = copy_of("_template", "chat-summary");
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    tell(&mut window, "remember that her cheeks are always yellow");
+    wait_for(&mut window, "Yes.");
+    window.press("Close _template");
+    window.settle();
+    window.press("Open _template");
+    window.settle();
+    window.press("Go on with the earlier conversation");
+    wait_for(&mut window, "I said this then.");
+    // It was opened again, which says nothing about how long it has rested.
+    tell(&mut window, "hello, still the same");
+    wait_for(&mut window, "Yes.");
+    wait_until(&mut window, |app| !app.agent_works());
+    assert!(!said(&window, "This chat was long"));
+    window.harness.state_mut().rest_chat(3600);
+    let ends = folder.with_file_name("ends");
+    std::fs::write(&ends, "").unwrap();
+    tell(&mut window, "hello again");
+    wait_told(&mut window, "has ended.");
+    window.run(5);
+    std::fs::remove_file(&ends).unwrap();
+    window.press("Try again");
+    wait_until(&mut window, |app| !app.agent_works());
+    let prompts = || {
+        heard(&folder)
+            .iter()
+            .filter(|m| m["method"] == "session/prompt")
+            .count()
+    };
+    assert_eq!(prompts(), 3);
+    let heard = heard(&folder);
+    let last = heard.iter().rfind(|m| m["method"] == "session/prompt");
+    let last = last.unwrap().to_string();
+    assert!(
+        last.contains("Person: remember that her cheeks are always yellow"),
+        "{last}"
+    );
+    assert!(last.contains("hello again") && !heard.iter().any(|m| m["method"] == "session/resume"));
     gone(&folder);
 }
 
