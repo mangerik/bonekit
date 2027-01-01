@@ -3541,9 +3541,22 @@ impl App {
         if let Some(document) = document.filter(|d| d.clash.is_some()) {
             // Neither answer goes back, so the key gives none.
             ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
-            let title = "Two versions of character.toml";
-            let text = "Another program saved the file while you changed it here. Which one should go on? Undo brings the other one back if you take the file.";
-            match ask(ui, whole, title, text, &["Keep mine", "Take the file"]) {
+            let clash = document.clash.as_ref();
+            let title = match clash.map(|c| c.files.each_ref().map(Option::is_some)) {
+                Some([true, true]) => "Two versions of this character",
+                Some([false, true]) => "Two versions of drawing.svg",
+                _ => "Two versions of character.toml",
+            };
+            let why = match clash.and_then(|c| c.about.as_ref()) {
+                Some(about) => {
+                    format!("An agent has changed what you saved while it worked: {about}.")
+                }
+                None => "Another program saved the file while you changed it here.".into(),
+            };
+            let text = format!(
+                "{why} Which one should go on? Undo brings the other one back if you take the file."
+            );
+            match ask(ui, whole, title, &text, &["Keep mine", "Take the file"]) {
                 Some(0) => document.settle_clash(true),
                 Some(_) => document.settle_clash(false),
                 None => {}
@@ -3613,12 +3626,19 @@ impl App {
                     document.look_now();
                     document.save();
                 }
-                (false, Leaving::Tab(_)) if document.unsaved() => document.throw_away(),
+                (false, Leaving::Tab(_)) if document.unsaved() && document.clash.is_none() => {
+                    document.throw_away()
+                }
                 _ => {}
             }
         }
-        // A save that failed must not end in a loss.
-        let failed = self.tabs().position(|t| save && meant(t) && t.unsaved());
+        // A save that failed must not end in a loss, nor the last thing that an agent has written.
+        let asks = |t: &Tab| t.document.as_ref().is_some_and(|d| d.clash.is_some());
+        let failed = self.tabs();
+        let failed = failed
+            .enumerate()
+            .find(|(_, t)| meant(t) && (save && t.unsaved() || asks(t)))
+            .map(|(at, _)| at);
         match (leaving, failed) {
             (_, Some(at)) => {
                 self.go_to(at, &ctx);
@@ -4010,12 +4030,15 @@ impl eframe::App for App {
         for tab in [&mut self.tab].into_iter().chain(&mut self.others) {
             match &mut tab.document {
                 Some(document) if gone => document.throw_away(),
+                // Its files are the agent's until that has ended.
+                Some(document) if document.is_lent() && document.unsaved() => {
+                    document.keep_beside()
+                }
+                Some(document) if document.is_watched() => document.keep_beside(),
                 Some(document) if !document.unsaved() => {
                     document.forget_draft();
                     document.keep_changes();
                 }
-                // Its files are the agent's until that has ended.
-                Some(document) if document.is_lent() => document.keep_beside(),
                 Some(document) => document.keep_changes(),
                 None => {}
             }
@@ -4028,7 +4051,8 @@ impl eframe::App for App {
         }
         acp::wait_for_ends();
         for tab in [&mut self.tab].into_iter().chain(&mut self.others) {
-            if let Some(document) = tab.document.as_mut().filter(|d| d.is_lent()) {
+            let both = |d: &&mut Document| d.is_lent() || d.is_watched();
+            if let Some(document) = tab.document.as_mut().filter(both) {
                 tab.chat.settle(document);
                 document.keep_changes();
             }

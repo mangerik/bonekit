@@ -1,0 +1,392 @@
+//! A person works on in the window while an agent writes the same files, and saves. The agent knows only the files as they
+//! were when it read them. In its place stands `examples/stand_in.rs`. No AI and no account.
+
+mod kit;
+
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use eframe::egui::{Event, Key, Modifiers, ViewportEvent, ViewportId, pos2, vec2};
+use egui_kittest::kittest::Queryable;
+use kit::own;
+use kit::{Window, copy_of, programs};
+
+const FILES: [&str; 2] = ["character.toml", "drawing.svg"];
+const NOD: &str = "\n[clip.nod]\nlength = 0.8\nneck = [[0.0, 0.0], [0.4, 9.0], [0.8, 0.0]]\n";
+
+struct Test {
+    folder: PathBuf,
+    window: Window,
+    /// The files as the agent has read them.
+    read: [String; 2],
+    /// Which order comes next.
+    n: usize,
+}
+
+impl Test {
+    /// The agent has been asked, from *Watch*.
+    fn open(test: &str) -> Test {
+        let folder = copy_of("kirana", &format!("watched-{test}"));
+        let window = Window::open(Some(folder.clone()));
+        let mut test = Test {
+            read: FILES.map(|f| std::fs::read_to_string(folder.join(f)).unwrap()),
+            folder,
+            window,
+            n: 0,
+        };
+        let places = programs(&test.folder, &["claude-agent-acp", "bonekit"]);
+        let app = test.window.harness.state_mut();
+        app.look_for_agents_in(places);
+        app.show_agent(true);
+        test.window.run(3);
+        test.ask();
+        test
+    }
+
+    fn ask(&mut self) {
+        self.window.press("Say what should change");
+        self.window.harness.event(Event::Text("Grow".into()));
+        self.window.run(2);
+        self.window.key(Key::Enter);
+        if self.window.harness.query_by_label("Go on").is_some() {
+            self.window.press("Go on");
+        }
+        self.wait(|test| test.works());
+    }
+
+    fn order(&mut self, what: &str) {
+        self.n += 1;
+        let place = self.folder.with_file_name("go");
+        std::fs::create_dir_all(&place).unwrap();
+        std::fs::write(place.join(self.n.to_string()), format!("{what}\n")).unwrap();
+    }
+
+    /// The agent writes both files, and the window has looked at them.
+    fn writes(&mut self, files: [&str; 2]) {
+        let place = self.folder.with_file_name(format!("made-{}", self.n));
+        std::fs::create_dir_all(&place).unwrap();
+        for (name, text) in FILES.iter().zip(files) {
+            std::fs::write(place.join(name), text).unwrap();
+        }
+        let time = |test: &Test| {
+            let about = std::fs::metadata(test.folder.join(FILES[0])).unwrap();
+            about.modified().unwrap()
+        };
+        let before = time(self);
+        self.order(&format!("write {}", place.display()));
+        // It writes this one last.
+        self.wait(|test| time(test) != before);
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_millis(900) {
+            std::thread::sleep(Duration::from_millis(20));
+            self.window.run(1);
+        }
+    }
+
+    fn ends(&mut self) {
+        self.order("end");
+        self.wait(|test| !test.works());
+        self.window.run(3);
+        self.n = 0;
+        own::remove(self.folder.with_file_name("go")).unwrap();
+    }
+
+    fn works(&self) -> bool {
+        self.window.harness.state().agent_works()
+    }
+
+    #[track_caller]
+    fn wait(&mut self, done: impl Fn(&Test) -> bool) {
+        let start = Instant::now();
+        while !done(self) {
+            assert!(start.elapsed() < Duration::from_secs(30), "it never comes");
+            std::thread::sleep(Duration::from_millis(10));
+            self.window.run(1);
+        }
+    }
+
+    /// How often this stands in the window.
+    fn said(&self, what: &str) -> usize {
+        let all = self.window.harness.query_all_by(|n| {
+            let says = n.label().or(n.value());
+            says.is_some_and(|l| l.contains(what))
+        });
+        all.count()
+    }
+
+    fn asks(&self) -> bool {
+        self.window.harness.query_by_label("Keep mine").is_some()
+    }
+
+    fn disk(&self) -> [String; 2] {
+        FILES.map(|f| std::fs::read_to_string(self.folder.join(f)).unwrap())
+    }
+
+    fn here(&self) -> [String; 2] {
+        let document = self.window.harness.state().document().unwrap();
+        [document.text.clone(), document.drawing.clone()]
+    }
+
+    /// The person adds the ready-made movement and saves.
+    fn adds_a_nod(&mut self) -> String {
+        self.window.press("Add a movement");
+        self.window.settle();
+        self.window.press("Add Nod");
+        self.window.settle();
+        self.saves();
+        let text = self.window.text();
+        text[text.rfind("[clip.nod").unwrap()..].trim_end().into()
+    }
+
+    /// The person moves the head by one and saves.
+    fn moves_the_head(&mut self) -> [String; 2] {
+        self.window.press("Joints");
+        self.window.press("head");
+        self.window.key(Key::ArrowUp);
+        self.saves();
+        self.disk()
+    }
+
+    fn saves(&mut self) {
+        self.window.command(Modifiers::COMMAND, Key::S);
+        self.window.settle();
+        assert_eq!(self.disk(), self.here());
+    }
+
+    fn undo(&mut self) {
+        self.window.command(Modifiers::COMMAND, Key::Z);
+        self.window.settle();
+    }
+
+    fn gone(mut self) {
+        if self.works() {
+            self.ends();
+        }
+        // An agent that still ends may hold its folder on Windows.
+        let _ = own::remove(self.folder.parent().unwrap());
+    }
+}
+
+/// What the agent was asked for: another length of a clip that is there.
+fn longer(text: &str) -> String {
+    let (before, walk) = text.split_once("[walk]").unwrap();
+    let at = walk.find("length = ").unwrap() + 9;
+    let end = at + walk[at..].find('\n').unwrap();
+    format!("{before}[walk]{}1.75{}", &walk[..at], &walk[end..])
+}
+
+#[test]
+fn a_saved_movement_that_the_agent_does_not_know_stays() {
+    let mut test = Test::open("missing");
+    let [text, drawing] = test.read.clone();
+    let nod = test.adds_a_nod();
+    let mine = test.here();
+    let theirs = longer(&text);
+    for _ in 0..2 {
+        test.writes([&theirs, &drawing]);
+        assert_eq!(test.disk(), test.here(), "nothing waits to be saved");
+        let now = &test.disk()[0];
+        assert!(now.contains(&nod) && now.contains("length = 1.75"));
+        assert!(!test.asks() && test.said("Yours is kept: nod") > 0);
+    }
+    test.window.press("Chat");
+    test.window.run(2);
+    assert!(test.said("The agent wrote over what you had saved, and it is back: nod") > 0);
+    test.window.picture("watched-back");
+    test.ends();
+    assert!(test.disk()[0].contains(&nod));
+    // One step back is what the person had.
+    let now = test.disk();
+    test.undo();
+    assert_eq!(test.here(), mine);
+    assert_eq!(test.disk(), now);
+    test.gone();
+}
+
+#[test]
+fn two_movements_with_one_name_are_both_there() {
+    let mut test = Test::open("same");
+    let [text, drawing] = test.read.clone();
+    let nod = test.adds_a_nod();
+    let mine = test.here();
+    test.writes([&format!("{text}{NOD}"), &drawing]);
+    let now = &test.disk()[0];
+    assert!(now.contains(NOD.trim_end()), "the one of the agent");
+    assert!(now.contains(&nod.replace("[clip.nod]", "[clip.nod_2]")));
+    assert_eq!(test.here(), test.disk());
+    assert!(!test.asks() && test.said("nod as nod_2") > 0);
+    test.window.picture("watched-two");
+    test.undo();
+    assert_eq!(test.here(), mine);
+    test.gone();
+}
+
+#[test]
+fn a_changed_part_stays_or_the_person_is_asked() {
+    let mut test = Test::open("part");
+    let [text, drawing] = test.read.clone();
+    let mine = test.moves_the_head();
+    assert_ne!(mine[0], text);
+    // The agent has an older file, and has not touched the head.
+    test.writes([&longer(&text), &drawing]);
+    assert_eq!(test.disk()[0], longer(&mine[0]));
+    assert_eq!(test.disk(), test.here());
+    assert!(!test.asks() && test.said("Yours is kept: [bones] head") > 0);
+    // Now it has moved the head as well.
+    let mine = test.here();
+    let at = text.find("\nhead = [").unwrap();
+    let end = at + 1 + text[at + 1..].find('\n').unwrap();
+    let head = "\nhead = [\"neck\", [400, 200]]";
+    let theirs = format!("{}{head}{}", &text[..at], &text[end..]);
+    test.writes([&theirs, &drawing]);
+    assert!(test.asks() && test.said("[bones] head") > 0);
+    assert_eq!(test.here(), mine);
+    test.window.picture("watched-asks");
+    test.window.press("Keep mine");
+    test.window.settle();
+    assert_eq!([test.here(), test.disk()], [mine.clone(), mine.clone()]);
+    // And once more, for the other answer.
+    test.writes([&theirs, &drawing]);
+    test.window.press("Take the file");
+    test.window.settle();
+    assert_eq!(test.here()[0], theirs);
+    assert_eq!(test.disk(), test.here());
+    test.undo();
+    assert_eq!(test.here(), mine);
+    test.gone();
+}
+
+#[test]
+fn a_shape_that_was_changed_and_saved_stays_too() {
+    let mut test = Test::open("shape");
+    let [text, drawing] = test.read.clone();
+    let end = drawing.rfind("</svg>").unwrap();
+    let with = |more: &str| format!("{}{more}{}", &drawing[..end], &drawing[end..]);
+    let dot = "<path id=\"dot\" d=\"M40 40h9v9z\"/>\n";
+    test.window.key(Key::Num1);
+    test.window.settle();
+    test.window.key(Key::R);
+    let from = pos2(330.0, 200.0);
+    test.window.pull(from, vec2(40.0, 30.0));
+    test.window.release(from + vec2(40.0, 30.0));
+    for _ in 0..3 {
+        test.window.key(Key::Escape);
+    }
+    test.saves();
+    test.writes([&text, &with(dot)]);
+    let now = test.disk();
+    let lines = now[1].lines().map(str::trim);
+    let own = lines.clone().find(|l| l.contains("rectangle-1")).unwrap();
+    assert!(now[1].contains(dot.trim()) && !drawing.contains(own));
+    assert_eq!(now, test.here());
+    assert!(!test.asks() && test.said("Yours is kept: rectangle-1") > 0);
+    test.writes([
+        &text,
+        &with(&own.replace("rx=", "ry=").replace("width=\"", "width=\"1")),
+    ]);
+    assert!(test.asks() && test.said("Two versions of drawing.svg") > 0);
+    test.window.picture("watched-asks-drawing");
+    test.window.press("Keep mine");
+    test.window.settle();
+    assert_eq!(test.disk(), now);
+    test.gone();
+}
+
+#[test]
+fn an_agent_that_works_on_the_file_as_it_is_makes_no_noise() {
+    let mut test = Test::open("quiet");
+    test.adds_a_nod();
+    let [mine, drawing] = test.disk();
+    // It changes some lines, and then takes out what it was told to.
+    test.writes([&longer(&mine), &drawing]);
+    assert_eq!(test.here()[0], longer(&mine));
+    let (before, rest) = mine.split_once("[clip.wave]").unwrap();
+    let rest = &rest[rest.find("\n[").unwrap() + 1..];
+    let less = format!("{before}{rest}");
+    test.writes([&less, &drawing]);
+    test.ends();
+    assert_eq!(
+        [test.here(), test.disk()],
+        [
+            [less.clone(), drawing.clone()],
+            [less.clone(), drawing.clone()]
+        ]
+    );
+    assert!(!test.asks() && test.said("Yours is kept") == 0);
+    // With the next message the nod is nothing that came meanwhile, and may be taken out.
+    test.ask();
+    let none = less[..less.rfind("\n[clip.nod]").unwrap()].to_string() + "\n";
+    test.writes([&none, &drawing]);
+    test.ends();
+    assert_eq!(test.disk()[0], none);
+    assert!(!test.asks() && test.said("Yours is kept") == 0);
+    test.gone();
+}
+
+#[test]
+fn a_second_message_guards_what_is_saved_during_it() {
+    let mut test = Test::open("second");
+    let [text, drawing] = test.read.clone();
+    let nod = test.adds_a_nod();
+    test.writes([&longer(&text), &drawing]);
+    test.ends();
+    test.ask();
+    let old = test.disk()[0].clone();
+    test.moves_the_head();
+    let head = |text: &str| {
+        let at = text.find("\nhead = [").unwrap() + 1;
+        text[at..].lines().next().unwrap().to_string()
+    };
+    let mine = head(&test.disk()[0]);
+    test.writes([&old.replace("length = 1.75", "length = 1.5"), &drawing]);
+    test.ends();
+    let now = &test.disk()[0];
+    assert!(now.contains(&nod) && now.contains("length = 1.5") && head(now) == mine);
+    assert_eq!(test.disk(), test.here());
+    test.gone();
+}
+
+/// Whoever closes the window while the question stands there, or whose computer goes down, has both the next time.
+#[test]
+fn closing_in_between_loses_neither() {
+    let mut test = Test::open("closed");
+    let [text, drawing] = test.read.clone();
+    let mine = test.moves_the_head();
+    let at = text.find("\nhead = [").unwrap();
+    let end = at + 1 + text[at + 1..].find('\n').unwrap();
+    let theirs = format!(
+        "{}\nhead = [\"neck\", [400, 200]]{}",
+        &text[..at],
+        &text[end..]
+    );
+    test.writes([&theirs, &drawing]);
+    assert!(test.asks());
+    let input = test.window.harness.input_mut();
+    let root = input.viewports.entry(ViewportId::ROOT).or_default();
+    root.events.push(ViewportEvent::Close);
+    test.window.run(3);
+    assert!(test.asks(), "the question comes first");
+    eframe::App::on_exit(test.window.harness.state_mut());
+    assert_eq!(test.disk()[0], theirs);
+    let mut again = Window::open(Some(test.folder.clone()));
+    assert_eq!(again.text(), mine[0]);
+    assert!(again.harness.state().document().unwrap().unsaved());
+    again.command(Modifiers::COMMAND, Key::Z);
+    assert_eq!(again.text(), theirs);
+    drop(again);
+    let _ = own::remove(test.folder.parent().unwrap());
+}
+
+/// The agent writes its file in the last moment, when the window goes already.
+#[test]
+fn what_comes_while_the_window_closes_is_not_lost() {
+    let mut test = Test::open("late");
+    let [text, _] = test.read.clone();
+    let nod = test.adds_a_nod();
+    std::fs::write(test.folder.join(FILES[0]), longer(&text)).unwrap();
+    eframe::App::on_exit(test.window.harness.state_mut());
+    let again = Window::open(Some(test.folder.clone()));
+    assert!(again.text().contains(&nod) && again.text().contains("length = 1.75"));
+    drop(again);
+    let _ = own::remove(test.folder.parent().unwrap());
+}

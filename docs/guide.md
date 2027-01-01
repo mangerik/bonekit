@@ -1287,6 +1287,8 @@ With more than one, connect yours in the [settings](#settings), or press the nam
 
 Changes of yours that are not saved are saved when you send, because the agent reads the files and not the window. Undo takes back what the agent changed as well, one step for the drawing and one for `character.toml`; *Take back* puts back both at once.
 
+You can go on by hand and save while the agent works. If it then writes a file from an older copy, what you saved stays: it is put back into the file, and the chat names it. A movement whose name the agent has used too gets a number, such as `nod_2`. Where you and the agent have changed the same thing, the editor asks: *Keep mine* or *Take the file*. If you close the editor before you answer, the next start shows yours, not saved yet, and the file has the other one.
+
 **In your language.** Write as you like, and the agent answers in your language. What the letter of the editor does not have, such as emoji, Japanese or Hindi, comes from the fonts of your system; where the system has none either, a box stands there. On Linux this needs fontconfig, which nearly every desktop has; without it the editor works and shows boxes. Arabic and Hebrew can be read word by word only: the letters are right, but the words of a sentence stand in the wrong order, from left to right.
 
 **What the agent may do.** When it asks, the editor answers for you:

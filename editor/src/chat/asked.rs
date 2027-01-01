@@ -417,6 +417,14 @@ impl Chat {
                 };
             }
         }
+        if document.is_watched() && !self.busy() {
+            document.watch_ends();
+        }
+        if let Some(names) = document.told.take() {
+            self.note(format!(
+                "The agent wrote over what you had saved, and it is back: {names}"
+            ));
+        }
         if document.is_lent() && !self.busy() {
             self.take_answer(document);
         }

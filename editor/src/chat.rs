@@ -1056,6 +1056,8 @@ impl Chat {
             asks.again |= again;
             let line = self.lend(&asks, &message.text, document);
             message.view = line.or(message.view);
+        } else {
+            document.watch();
         }
         if let Some(cap) = cap {
             return self.begin_run(message, cap, document, ctx);

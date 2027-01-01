@@ -48,6 +48,21 @@ pub(super) fn joined(
     join(&same_base, mine, &with_mine)
 }
 
+/// "nod" if nobody has that name, else "nod_2". "nod_2" becomes "nod_3".
+pub(super) fn free_name(name: &str, taken: impl Fn(&str) -> bool) -> String {
+    let stem = match name.rsplit_once('_') {
+        Some((stem, n)) if n.bytes().all(|b| b.is_ascii_digit()) => stem,
+        _ => name,
+    };
+    let mut free = name.to_string();
+    let mut number = 1;
+    while taken(&free) {
+        number += 1;
+        free = format!("{stem}_{number}");
+    }
+    free
+}
+
 /// `theirs` with the clips that `mine` has at its end and `base` does not have, such as a ready-made movement. A name
 /// that both have used gets a number. None if `mine` has changed anything else.
 fn with_new_clips(base: &str, mine: &str, theirs: &str) -> Option<String> {
@@ -67,17 +82,11 @@ fn with_new_clips(base: &str, mine: &str, theirs: &str) -> Option<String> {
             out += line;
             continue;
         };
-        // "nod_2" becomes "nod_3".
-        let stem = match name.rsplit_once('_') {
-            Some((stem, n)) if n.bytes().all(|b| b.is_ascii_digit()) => stem,
-            _ => &name,
+        let known = |n: &str| {
+            let n = n.to_string();
+            taken.contains(&n) || n != name && own.contains(&n)
         };
-        let mut free = name.clone();
-        let mut number = 1;
-        while taken.contains(&free) || free != name && own.contains(&free) {
-            number += 1;
-            free = format!("{stem}_{number}");
-        }
+        let free = free_name(&name, known);
         let end = line.split_once(']').map_or("", |l| l.1);
         out += &format!("[clip.{free}]{end}");
         taken.push(free);
@@ -131,6 +140,7 @@ impl Document {
                 }
             }
         }
+        self.watched = None;
         self.end_gesture();
         let base = [self.text.clone(), self.drawing.clone()];
         // At once and not with the next idle moment: the agent may write as soon as it has the message.

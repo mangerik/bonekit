@@ -1297,6 +1297,8 @@ Bila ada lebih dari satu, hubungkan agent Anda di [pengaturan](#pengaturan), ata
 
 Perubahan Anda yang belum disimpan ikut tersimpan saat Anda mengirim, karena agent membaca filenya dan bukan jendelanya. Undo juga membatalkan perubahan dari agent, satu langkah untuk gambarnya dan satu untuk `character.toml`; *Take back* mengembalikan keduanya sekaligus.
 
+Anda bisa terus mengubah dan menyimpan sendiri selagi agent bekerja. Bila agent lalu menulis file dari salinan lama, yang sudah Anda simpan tetap ada: editor mengembalikannya ke file, dan chat menyebut namanya. Gerakan yang namanya juga dipakai agent mendapat nomor, misalnya `nod_2`. Bila Anda dan agent mengubah hal yang sama, editor bertanya: *Keep mine* untuk tetap memakai punya Anda, atau *Take the file* untuk memakai yang di file. Bila editor ditutup sebelum Anda menjawab, saat dibuka lagi yang tampil adalah punya Anda, belum disimpan, dan file berisi versi yang lain.
+
 **Dalam bahasa Anda.** Tulislah dengan bahasa apa pun, dan agent menjawab dalam bahasa Anda. Yang tidak ada di huruf editor, misalnya emoji, huruf Jepang, atau Hindi, diambil dari font sistem Anda; bila sistem juga tidak punya, tampil sebuah kotak. Di Linux ini membutuhkan fontconfig, yang ada di hampir setiap desktop; tanpa itu editor tetap bekerja dan menampilkan kotak. Bahasa Arab dan Ibrani hanya bisa dibaca kata demi kata: hurufnya benar, tetapi kata-kata dalam satu kalimat berurutan dari kiri ke kanan, jadi terbalik.
 
 **Yang boleh dilakukan agent.** Bila ia bertanya, editor menjawab untuk Anda:

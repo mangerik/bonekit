@@ -1,6 +1,7 @@
 //! The character that is open: its files, the last good result of compiling them, and what is wrong with them.
 
 mod request;
+mod watched;
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -190,6 +191,15 @@ enum Origin {
     File,
 }
 
+/// Two versions, and the person says which one goes on.
+#[derive(Default)]
+pub struct Clash {
+    /// What is on the disk, of those that are in question.
+    pub files: [Option<String>; 2],
+    /// What both have changed, if it was saved here while an agent was at work.
+    pub about: Option<String>,
+}
+
 /// A build that waits for the compiler.
 struct Built {
     folder: PathBuf,
@@ -222,8 +232,8 @@ pub struct Document {
     future: Vec<Step>,
     /// A drag is going on, and its first change is already in the past.
     gesture: bool,
-    /// Another text came to the disk while this one has changes of its own.
-    pub clash: Option<String>,
+    /// Something else came to the disk than what the person has here.
+    pub clash: Option<Clash>,
     /// A folder of a game, where every save also puts the finished character.
     pub game: Option<PathBuf>,
     /// What the last save says.
@@ -251,6 +261,10 @@ pub struct Document {
     place: settings::Place,
     /// An agent works on it, and what it writes waits until it is done.
     request: Option<request::Request>,
+    /// An agent works on it, and what it writes is seen at once.
+    watched: Option<watched::Watched>,
+    /// What the person had saved and an agent has left out, and that is back. The chat says it too.
+    pub told: Option<String>,
     /// How many steps there were when the last one gave parts an id for a request.
     named: Option<usize>,
     /// The hand has reached for a part that the agent has.
@@ -429,6 +443,8 @@ impl Document {
             aside: Aside::new(),
             place,
             request: None,
+            watched: None,
+            told: None,
             refused: false,
             named: None,
             scene: None,
@@ -619,11 +635,21 @@ impl Document {
             self.first_drawing.clone_from(&drawing);
         }
         let before = [self.text.clone(), self.drawing.clone()];
-        if drawing != self.saved_drawing {
+        // An agent may have written a file without what the person has saved meanwhile.
+        let drawing = match drawing == self.saved_drawing {
+            true => None,
+            false => self.with_saved(1, drawing),
+        };
+        if let Some(drawing) = drawing {
             self.take_drawing(drawing, first);
         }
+        let text = match text == self.saved {
+            true => None,
+            false => self.with_saved(0, text),
+        };
+        let text = text.unwrap_or_else(|| self.saved.clone());
         if text != self.saved && self.text != self.saved && text != self.text {
-            self.clash = Some(text);
+            self.clash.get_or_insert_default().files[0] = Some(text);
         } else if text != self.saved {
             self.saved = text.clone();
             match first {
@@ -634,6 +660,9 @@ impl Document {
         }
         if !first {
             self.tell(before);
+        }
+        if let Some(names) = &self.told {
+            self.notice = Some(format!("Yours is kept: {names}"));
         }
         self.compile();
     }
@@ -777,6 +806,7 @@ impl Document {
         self.seen = self.stamps();
         self.taken = self.seen;
         self.before = None;
+        self.agree();
         self.compile();
         Ok(())
     }
@@ -1007,18 +1037,6 @@ impl Document {
         }
     }
 
-    /// Answers a clash: `mine` keeps the text in the window, otherwise the one on the disk is taken.
-    pub fn settle_clash(&mut self, mine: bool) {
-        if let Some(text) = self.clash.take() {
-            self.saved = text.clone();
-            if !mine {
-                let before = [self.text.clone(), self.drawing.clone()];
-                self.edit(text);
-                self.tell(before);
-            }
-        }
-    }
-
     /// Takes what is on the disk at once, before a save that must not write over what an agent has written just now.
     pub fn look_now(&mut self) {
         if self.is_lent() {
@@ -1120,6 +1138,9 @@ impl Document {
                 self.failed = Some(e.clone());
                 self.notice = Some(e);
                 return;
+            }
+            if let Some(watched) = &mut self.watched {
+                watched.saved(i, &text);
             }
             match i {
                 0 => self.saved = text,
