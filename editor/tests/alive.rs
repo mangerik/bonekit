@@ -277,6 +277,33 @@ fn a_drawing_begins_to_move_and_goes_back() {
     assert!(!test.said("The drawing"));
 }
 
+/// The agent cuts the drawing anew, so nothing is added to it meanwhile.
+#[test]
+fn a_ready_made_movement_waits_for_the_agent() {
+    let mut test = Test::open("wall", DOG.before);
+    test.window.press("Make it move");
+    test.window.command(Modifiers::COMMAND, Key::A);
+    test.window.harness.event(Event::Text("Grow a walk".into()));
+    test.window.run(2);
+    test.window.key(Key::Enter);
+    if test.window.harness.query_by_label("Go on").is_some() {
+        test.window.press("Go on");
+    }
+    test.order("guide alive");
+    test.wait_for("Claude Code");
+    test.window.press("Add a movement");
+    test.wait_for("An agent makes nubi move just now.");
+    test.window.picture("alive-wall");
+    assert!(!test.said("Add Wobble") && !test.said("Show me the arm"));
+    test.window.press("Add a movement");
+    test.make(&DOG);
+    lands(&mut test);
+    test.window.press("Add a movement");
+    test.wait_for("Add Wobble");
+    assert!(!test.said("An agent makes"));
+    assert_eq!(test.text(), DOG.drawing);
+}
+
 /// Asked from the message field, with a part in hand and in another language. What the agent does says what it is about.
 #[test]
 fn nobody_has_to_choose_a_kind_or_the_right_words() {

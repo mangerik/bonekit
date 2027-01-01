@@ -619,8 +619,13 @@ impl Ready {
                         _ => format!("Trying them on {name}"),
                     };
                     let room = r.right() - rim - left;
-                    let words = p.layout(says, look::font(TEXT, SIZE), SOFT, room);
-                    p.galley(pos2(left, y + 24.0), words, SOFT);
+                    let words = p.layout(says.clone(), look::font(TEXT, SIZE), SOFT, room);
+                    let place = Rect::from_min_size(pos2(left, y + 24.0), words.size());
+                    let heard = ui.interact(place, ui.scope_id().with("says"), Sense::hover());
+                    heard.widget_info(|| {
+                        WidgetInfo::labeled(egui::Role::Label, true, says.as_str())
+                    });
+                    p.galley(place.min, words, SOFT);
                     return;
                 }
             };
