@@ -1,5 +1,6 @@
 //! The character that is open: its files, the last good result of compiling them, and what is wrong with them.
 
+mod elsewhere;
 pub mod only;
 mod request;
 mod watched;
@@ -260,12 +261,23 @@ pub struct Document {
     pub strays: Vec<PathBuf>,
     worker: Worker,
     aside: Aside,
+    /// What the person saves in another window while an agent works here, and what those windows hear from here.
+    inbox: Option<elsewhere::Inbox>,
+    question: elsewhere::Question,
     /// Which files beside the real ones are its own. After `aside`, which still writes them when the window closes.
     place: settings::Place,
     /// An agent works on it, and what it writes waits until it is done.
     request: Option<request::Request>,
     /// An agent works on it, and what it writes is seen at once.
     watched: Option<watched::Watched>,
+    /// The place of that window, if the last save was there.
+    saved_by: Option<usize>,
+    /// Both files as they were saved here last while an agent was at work in another window.
+    saved_beside: Option<[String; 2]>,
+    /// Since when that one asks about them.
+    others_ask: Option<String>,
+    /// What its agent has changed of them, until the person has answered here or there.
+    pub replaced: Option<String>,
     /// What the person had saved and an agent has left out, and that is back. The chat says it too.
     pub told: Option<String>,
     /// The files as the agent knows them from the last message.
@@ -408,6 +420,7 @@ impl Document {
             false => Origin::Folder,
         };
         let place = settings::hold_folder(&whole);
+        let question = elsewhere::Question::open(&whole, place.number);
         let mut document = Document {
             name: whole
                 .file_stem()
@@ -446,9 +459,15 @@ impl Document {
             strays: vec![],
             worker: Worker::new(ctx.clone()),
             aside: Aside::new(),
+            question,
             place,
             request: None,
             watched: None,
+            inbox: None,
+            saved_by: None,
+            saved_beside: None,
+            others_ask: None,
+            replaced: None,
             told: None,
             agent_knows: None,
             refused: false,
@@ -654,6 +673,7 @@ impl Document {
             self.first_drawing.clone_from(&drawing);
         }
         let before = [self.text.clone(), self.drawing.clone()];
+        self.take_saves();
         // An agent may have written a file without what the person has saved meanwhile.
         let drawing = match drawing == self.saved_drawing {
             true => None,
@@ -666,16 +686,8 @@ impl Document {
             true => None,
             false => self.with_saved(0, text),
         };
-        let text = text.unwrap_or_else(|| self.saved.clone());
-        if text != self.saved && self.text != self.saved && text != self.text {
-            self.clash.get_or_insert_default().files[0] = Some(text);
-        } else if text != self.saved {
-            self.saved = text.clone();
-            match first {
-                true => self.text = text,
-                // Undo also takes back what came from outside.
-                false => self.change(text),
-            }
+        if let Some(text) = text {
+            self.take_text(text, first);
         }
         if !first {
             self.tell(before);
@@ -684,6 +696,23 @@ impl Document {
             self.notice = Some(format!("Yours is kept: {names}"));
         }
         self.compile();
+    }
+
+    /// character.toml on the disk is another one.
+    fn take_text(&mut self, text: String, first: bool) {
+        if text == self.saved {
+            return;
+        }
+        if self.text != self.saved && text != self.text {
+            self.clash.get_or_insert_default().files[0] = Some(text);
+            return;
+        }
+        self.saved = text.clone();
+        match first {
+            true => self.text = text,
+            // Undo also takes back what came from outside.
+            false => self.change(text),
+        }
     }
 
     /// The drawing on the disk is another one. What the hand has changed and not saved stays, shape by shape.
@@ -810,8 +839,10 @@ impl Document {
     pub fn restore(&mut self, files: &[String; 2]) -> Result<(), String> {
         let was = self.on_disk().map(String::clone);
         for (i, text) in files.iter().enumerate().rev() {
+            self.tell_others(i, text);
             self.write(i, text)?;
         }
+        self.saved_beside = self.saved_beside.take().map(|_| files.clone());
         self.end_gesture();
         self.forget_news();
         let [text, drawing] = files.clone();
@@ -829,6 +860,53 @@ impl Document {
         self.agree(&was);
         self.compile();
         Ok(())
+    }
+
+    /// The person wants this file so. It has to be said before it is written, or it looks like the work of an agent.
+    fn tell_others(&mut self, i: usize, now: &str) {
+        let before = self.on_disk()[i].clone();
+        if before != now {
+            let now = now.into();
+            let from = self.place.number;
+            let saved = elsewhere::Saved {
+                from,
+                i,
+                before,
+                now,
+            };
+            if elsewhere::tell(&self.path, &saved) {
+                self.saved_beside = Some([self.text.clone(), self.drawing.clone()]);
+            }
+        }
+    }
+
+    /// Says to the other windows what this one asks about, and hears it from them.
+    fn ask_around(&mut self) {
+        let by = self.saved_by;
+        let about = self.clash.as_ref().and_then(|c| c.about.clone());
+        self.question.says(by.zip(about.as_deref()));
+        if self.saved_beside.is_some() {
+            let now = elsewhere::asked(&self.path, self.place.number);
+            let (since, about) = now.unzip();
+            if since != self.others_ask {
+                (self.others_ask, self.replaced) = (since, about);
+            }
+        }
+    }
+
+    /// An agent in another window has changed what was saved here. Puts that back as it was, or leaves it to the other
+    /// window.
+    pub fn settle_replaced(&mut self, back: bool) {
+        self.replaced = None;
+        let Some(files) = self.saved_beside.clone().filter(|_| back) else {
+            return;
+        };
+        // What it has written has to be here first, or the save would only find it.
+        self.look_now();
+        if self.clash.is_none() {
+            self.turn_into(files);
+            self.save();
+        }
     }
 
     /// Writes one of the two files. An empty character.toml means that there is none.
@@ -1111,6 +1189,10 @@ impl Document {
             return Err(self.notice.take().unwrap_or_default());
         }
         self.name = name;
+        self.question = elsewhere::Question::open(&self.path, self.place.number);
+        if self.inbox.is_some() {
+            self.opens_inbox();
+        }
         self.around = beside(&self.path);
         self.aside.lies = false;
         forget(&old, old_place.number);
@@ -1154,13 +1236,16 @@ impl Document {
             if text == *self.on_disk()[i] {
                 continue;
             }
+            self.tell_others(i, &text);
             if let Err(e) = self.write(i, &text) {
                 self.failed = Some(e.clone());
                 self.notice = Some(e);
                 return;
             }
-            if let Some(watched) = &mut self.watched {
-                watched.saved(i, &text);
+            if let Some(watched) = &mut self.watched
+                && watched.saved(i, &text)
+            {
+                self.saved_by = None;
             }
             match i {
                 0 => self.saved = text,
@@ -1239,6 +1324,7 @@ impl Document {
                 self.read();
             }
             self.seen = now;
+            self.ask_around();
         }
         if self.is_folder() && self.looked_around.elapsed() >= LOOK_AROUND {
             self.look_around();

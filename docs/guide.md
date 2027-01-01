@@ -1293,6 +1293,8 @@ Changes of yours that are not saved are saved when you send, because the agent r
 
 You can go on by hand and save while the agent works. If it then writes a file from an older copy, what you saved stays: it is put back into the file, and the chat names it. What you saved last counts, also if you have taken something away again. A movement whose name the agent has used too gets a number, such as `nod_2`. Where you and the agent have changed the same thing, the editor asks: *Keep mine* or *Take the file*. If you close the editor before you answer, the next start shows yours, not saved yet, and the file has the other one.
 
+The same holds for what you save in a second window of the editor with the same character. It is joined with the work of the agent, and *Take back* leaves it. Where both have changed the same thing, both windows say so: the one with the agent asks as above, and the one where you saved offers *Bring mine back*. An agent that you started yourself in a terminal is not covered by this: no window knows what it has read, so look at what it has changed before you go on.
+
 What you saved between two messages can go with the next one, because you may have asked for that. Then the chat says what is gone, and Undo brings it back.
 
 **In your language.** Write as you like, and the agent answers in your language. What the letter of the editor does not have, such as emoji, Japanese or Hindi, comes from the fonts of your system; where the system has none either, a box stands there. On Linux this needs fontconfig, which nearly every desktop has; without it the editor works and shows boxes. Arabic and Hebrew can be read word by word only: the letters are right, but the words of a sentence stand in the wrong order, from left to right.

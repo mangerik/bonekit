@@ -304,6 +304,132 @@ fn a_shape_that_was_changed_and_saved_stays_too() {
     test.gone();
 }
 
+/// The person moves the head by one in another window with the same character, and saves.
+fn moves_the_head_in(window: &mut Window) -> String {
+    window.press("Joints");
+    window.press("head");
+    window.key(Key::ArrowUp);
+    window.command(Modifiers::COMMAND, Key::S);
+    window.settle();
+    window.text()
+}
+
+/// Both windows have looked at the files.
+fn both_look(test: &mut Test, second: &mut Window) {
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(900) {
+        std::thread::sleep(Duration::from_millis(20));
+        test.window.run(1);
+        second.run(1);
+    }
+}
+
+/// The agent works in the first window and has read the files before.
+#[test]
+fn what_is_saved_in_a_second_window_stays() {
+    // The first window has seen it, or the agent was faster.
+    for seen in [true, false] {
+        let mut test = Test::open(if seen { "two-seen" } else { "two-fast" });
+        let [text, drawing] = test.read.clone();
+        let mut second = Window::open(Some(test.folder.clone()));
+        let mine = moves_the_head_in(&mut second);
+        assert!(mine != text && test.disk()[0] == mine);
+        if seen {
+            both_look(&mut test, &mut second);
+            assert_eq!(test.here()[0], mine);
+        }
+        test.writes([&longer(&text), &drawing]);
+        both_look(&mut test, &mut second);
+        let both = longer(&mine);
+        assert_eq!(test.disk()[0], both);
+        assert_eq!([&test.here()[0], &second.text()], [&both; 2]);
+        assert!(!test.asks() && test.said("Yours is kept: [bones] head") > 0);
+        test.ends();
+        test.window.press("Chat");
+        test.window.run(3);
+        assert!(test.said("The agent wrote over what you had saved, and it is back") > 0);
+        // It is not the agent's, so it does not go back with its work.
+        test.window.press("Take back");
+        test.window.settle();
+        assert_eq!(test.disk()[0], mine);
+        drop(second);
+        test.gone();
+    }
+}
+
+#[test]
+fn a_shape_that_is_saved_in_a_second_window_stays_too() {
+    let mut test = Test::open("two-shape");
+    let [text, drawing] = test.read.clone();
+    let mut second = Window::open(Some(test.folder.clone()));
+    second.key(Key::Num1);
+    second.settle();
+    second.key(Key::R);
+    let from = pos2(330.0, 200.0);
+    second.pull(from, vec2(40.0, 30.0));
+    second.release(from + vec2(40.0, 30.0));
+    for _ in 0..3 {
+        second.key(Key::Escape);
+    }
+    second.command(Modifiers::COMMAND, Key::S);
+    second.settle();
+    assert!(test.disk()[1].contains("rectangle-1"));
+    let end = drawing.rfind("</svg>").unwrap();
+    let dot = "<path id=\"dot\" d=\"M40 40h9v9z\"/>\n";
+    test.writes([
+        &text,
+        &format!("{}{dot}{}", &drawing[..end], &drawing[end..]),
+    ]);
+    both_look(&mut test, &mut second);
+    let now = test.disk();
+    assert!(now[1].contains("rectangle-1") && now[1].contains(dot.trim()));
+    assert_eq!(now, test.here());
+    assert_eq!(second.harness.state().document().unwrap().drawing, now[1]);
+    drop(second);
+    test.gone();
+}
+
+/// Nobody can join these, so the window with the agent asks, and the other one says so.
+#[test]
+fn both_windows_say_it_when_an_agent_changes_what_was_saved_in_the_second() {
+    let mut test = Test::open("two-ask");
+    let [text, drawing] = test.read.clone();
+    let mut second = Window::open(Some(test.folder.clone()));
+    let mine = moves_the_head_in(&mut second);
+    let at = text.find("\nhead = [").unwrap();
+    let end = at + 1 + text[at + 1..].find('\n').unwrap();
+    let head = "\nhead = [\"neck\", [400, 200]]";
+    let theirs = format!("{}{head}{}", &text[..at], &text[end..]);
+    test.writes([&theirs, &drawing]);
+    both_look(&mut test, &mut second);
+    assert!(test.asks() && test.said("[bones] head") > 0);
+    assert_eq!([&test.here()[0], &second.text()], [&mine, &theirs]);
+    let asks = |w: &Window| w.harness.query_by_label("Bring mine back").is_some();
+    assert!(asks(&second));
+    second.picture("watched-second-window");
+    // An answer in one window is one for both.
+    second.press("Bring mine back");
+    second.settle();
+    assert_eq!(test.disk()[0], mine);
+    both_look(&mut test, &mut second);
+    assert!(!test.asks() && !asks(&second));
+    assert_eq!([&test.here()[0], &second.text()], [&mine; 2]);
+    // The agent does it once more, and this time the first window answers.
+    for (answer, goes_on) in [("Keep mine", &mine), ("Take the file", &theirs)] {
+        test.writes([&theirs, &drawing]);
+        both_look(&mut test, &mut second);
+        assert!(test.asks() && asks(&second), "{answer}");
+        test.window.press(answer);
+        test.window.settle();
+        both_look(&mut test, &mut second);
+        assert!(!test.asks() && !asks(&second), "{answer}");
+        let all = [&test.disk()[0], &test.here()[0], &second.text()];
+        assert_eq!(all, [goes_on; 3], "{answer}");
+    }
+    drop(second);
+    test.gone();
+}
+
 #[test]
 fn an_agent_that_works_on_the_file_as_it_is_makes_no_noise() {
     let mut test = Test::open("quiet");

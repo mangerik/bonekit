@@ -3570,6 +3570,20 @@ impl App {
             }
             return;
         }
+        let document = self.tab.document.as_mut();
+        if let Some(document) = document.filter(|d| d.replaced.is_some()) {
+            ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+            let title = "An agent has changed what you saved";
+            let text = format!(
+                "It works on this character in another window, and its file has another version of {}. That window asks too. Undo takes back what you bring back here.",
+                document.replaced.as_deref().unwrap_or_default()
+            );
+            let answers = ["Bring mine back", "Leave it"];
+            if let Some(answer) = ask(ui, whole, title, &text, &answers) {
+                document.settle_replaced(answer == 0);
+            }
+            return;
+        }
         if self.stops {
             let title = "A film is still being saved";
             let text = "If you close the window now, it stops and there is no film.";
@@ -3669,7 +3683,8 @@ impl App {
     /// Whether a question stands over the window, which everything else waits for.
     fn asks(&self) -> bool {
         let tab = &self.tab;
-        let clash = tab.document.as_ref().is_some_and(|d| d.clash.is_some());
+        let document = tab.document.as_ref();
+        let clash = document.is_some_and(|d| d.clash.is_some() || d.replaced.is_some());
         let chat = tab.chat.unread.is_some() || tab.chat.naming.is_some();
         let new = tab.calling.is_some();
         let new = new || tab.naming.is_some() || tab.making.is_some() || self.connecting.is_some();

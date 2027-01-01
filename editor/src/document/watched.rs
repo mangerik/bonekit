@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use bonekit_core::Scene;
 use toml::{Table, Value};
 
+use super::elsewhere::{Inbox, Saved};
 use super::request::{free_name, joined};
 use super::{Clash, Document};
 use crate::colours;
@@ -478,7 +479,7 @@ pub(super) fn few(names: &[String]) -> String {
 }
 
 impl Watched {
-    fn new(files: [&String; 2], knows: Option<[String; 2]>) -> Watched {
+    pub(super) fn new(files: [&String; 2], knows: Option<[String; 2]>) -> Watched {
         let sent = files.map(String::clone);
         let knows = knows.unwrap_or_else(|| sent.clone());
         Watched {
@@ -493,8 +494,8 @@ impl Watched {
         }
     }
 
-    /// The person has saved this, and the agent may still have the one before.
-    pub(super) fn saved(&mut self, i: usize, text: &str) {
+    /// The person has saved this, and the agent may still have the one before. Gives whether it is another one.
+    pub(super) fn saved(&mut self, i: usize, text: &str) -> bool {
         let old = std::mem::replace(&mut self.mine[i], text.into());
         self.broken[i] = false;
         match i {
@@ -502,9 +503,68 @@ impl Watched {
                 let new = said(&old).filter(|old| !self.data.contains(old));
                 self.data.extend(new);
             }
-            _ if !self.drawing.contains(&old) => self.drawing.push(old),
+            _ if !self.drawing.contains(&old) => self.drawing.push(old.clone()),
             _ => {}
         }
+        old != text
+    }
+
+    /// What this file does to what the person has saved. As one kind, with what is the file without that.
+    #[allow(clippy::type_complexity)]
+    fn came(&self, i: usize, theirs: &str) -> Came<(Vec<Said>, Vec<String>)> {
+        let mine = &self.mine[i];
+        match i {
+            0 => match data_came(&self.data, mine, theirs) {
+                Came::Whole(data) => Came::Whole((data, vec![])),
+                Came::Back(new, names, data) => Came::Back(new, names, (data, vec![])),
+                Came::Both(names) => Came::Both(names),
+                Came::Broken => Came::Broken,
+            },
+            _ => match drawing_came(&self.drawing, mine, theirs) {
+                Came::Whole(drawing) => Came::Whole((vec![], drawing)),
+                Came::Back(new, names, d) => Came::Back(new, names, (vec![], d)),
+                Came::Both(names) => Came::Both(names),
+                Came::Broken => Came::Broken,
+            },
+        }
+    }
+
+    /// Whether nothing was saved since.
+    pub(super) fn is_as(&self, files: &[String; 2]) -> bool {
+        self.mine == *files
+    }
+
+    /// Both files with all that the person has saved, and those of the agent with that too. Otherwise the names of what
+    /// both have changed.
+    pub(super) fn beside(
+        &self,
+        theirs: [String; 2],
+    ) -> ([String; 2], Result<[String; 2], Vec<String>>) {
+        let (mut out, mut both) = (theirs, vec![]);
+        for (i, text) in out.iter_mut().enumerate() {
+            match self.came(i, text) {
+                Came::Back(new, ..) => *text = new,
+                Came::Both(names) => both.extend(names),
+                Came::Whole(_) | Came::Broken => {}
+            }
+        }
+        let out = if both.is_empty() { Ok(out) } else { Err(both) };
+        (self.mine.clone(), out)
+    }
+
+    /// The person has saved this in another window, and the agent may still have the one before. Gives what it makes of
+    /// the file here, which may not have all yet that was in the other one.
+    fn saved_elsewhere(&mut self, saved: &Saved) -> String {
+        let only = |text: &String| {
+            let mut files = [String::new(), String::new()];
+            files[saved.i].clone_from(text);
+            files
+        };
+        let [mine, before, now] = [&self.mine[saved.i], &saved.before, &saved.now].map(only);
+        let [data, drawing] = changed_along(&mine, &before, &now);
+        let text = if saved.i == 0 { data } else { drawing };
+        self.saved(saved.i, &text);
+        text
     }
 
     /// From now on this is what both know.
@@ -565,6 +625,43 @@ impl Document {
     pub fn watch(&mut self) {
         let knows = self.agent_knows.take();
         self.watched = Some(Watched::new(self.on_disk(), knows));
+        self.opens_inbox();
+    }
+
+    /// From now on the other windows say here what the person saves in them.
+    pub(super) fn opens_inbox(&mut self) {
+        // The old one goes first, because both are the same folder.
+        self.inbox = None;
+        self.saved_by = None;
+        self.inbox = Inbox::open(&self.path, self.place.number);
+    }
+
+    /// What the person has saved in other windows since the last look is theirs here too, also if the agent has written
+    /// over it already.
+    pub(super) fn take_saves(&mut self) {
+        let all = self.inbox.as_ref().map(Inbox::take).unwrap_or_default();
+        for saved in all {
+            let Some(watched) = &mut self.watched else {
+                return;
+            };
+            let was = watched.mine[saved.i].clone();
+            let text = watched.saved_elsewhere(&saved);
+            self.saved_by = Some(saved.from);
+            if let Some(clash) = &mut self.clash
+                && clash.files[saved.i].take().is_some()
+            {
+                // It may be the answer. If not, the file on the disk asks again.
+                match saved.i {
+                    0 => self.saved = was,
+                    _ => self.saved_drawing = was,
+                }
+            }
+            self.clash.take_if(|c| c.files.iter().all(Option::is_none));
+            match saved.i {
+                0 => self.take_text(text, false),
+                _ => self.take_drawing(text, false),
+            }
+        }
     }
 
     /// The files that the agent was given, with all that the person has saved since. None if the two cannot be told apart.
@@ -599,22 +696,7 @@ impl Document {
         };
         let mine = watched.mine[i].clone();
         watched.knows[i].clone_from(&theirs);
-        // As one kind, with what is the file without the changes of the person.
-        let came = match i {
-            0 => match data_came(&watched.data, &mine, &theirs) {
-                Came::Whole(data) => Came::Whole((data, vec![])),
-                Came::Back(new, names, data) => Came::Back(new, names, (data, vec![])),
-                Came::Both(names) => Came::Both(names),
-                Came::Broken => Came::Broken,
-            },
-            _ => match drawing_came(&watched.drawing, &mine, &theirs) {
-                Came::Whole(drawing) => Came::Whole((vec![], drawing)),
-                Came::Back(new, names, d) => Came::Back(new, names, (vec![], d)),
-                Came::Both(names) => Came::Both(names),
-                Came::Broken => Came::Broken,
-            },
-        };
-        let (text, names, without) = match came {
+        let (text, names, without) = match watched.came(i, &theirs) {
             Came::Broken => {
                 watched.broken[i] = true;
                 return Some(theirs);
@@ -668,6 +750,8 @@ impl Document {
             false => format!("{old}, {}", few(&names)),
         });
         clash.files[i] = Some(theirs.clone());
+        // The other windows hear of it also if this one has asked about the same before.
+        self.question.is_new();
         match i {
             0 => self.saved = theirs,
             _ => self.saved_drawing = theirs,
@@ -683,6 +767,7 @@ impl Document {
         let Some(watched) = self.watched.take() else {
             return Ended::default();
         };
+        self.inbox = None;
         let (ended, changed) = (watched.ended(), watched.changed());
         self.agent_knows = Some(watched.knows);
         let broken = watched.broken;
@@ -831,7 +916,9 @@ mod tests {
             ([&none, DATA], "wave"),
         ] {
             let mut watched = Watched::new([&DATA.into(), &String::new()], None);
-            saved.iter().for_each(|text| watched.saved(0, text));
+            for text in saved {
+                watched.saved(0, text);
+            }
             let [first, last] = saved;
             let Came::Back(text, names, less) = data_came(&watched.data, last, &agent(first))
             else {
@@ -937,6 +1024,51 @@ mod tests {
         let now = std::fs::read_to_string(&place).unwrap();
         assert_eq!(said(&now), said(&format!("{theirs}{NOD}")), "{now}");
         assert!(document.text == now && document.clash.is_none());
+        crate::own::remove(&folder).unwrap();
+    }
+
+    /// The window with the agent looks seldom when it is behind others, so several things have come when it does.
+    #[test]
+    fn saves_of_another_window_are_told_from_the_work_of_the_agent() {
+        let folder = format!("bonekit-saves-{}", std::process::id());
+        let folder = std::env::temp_dir().join(folder);
+        let _ = crate::own::remove(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let place = folder.join("character.toml");
+        std::fs::write(&place, DATA).unwrap();
+        std::fs::write(folder.join("drawing.svg"), "<svg/>").unwrap();
+        let ctx = eframe::egui::Context::default();
+        let [mut first, mut second] = [(); 2].map(|()| Document::open(&folder, &ctx));
+        first.watch();
+        first.edit(format!("{DATA}{NOD}"));
+        first.save();
+        // The agent works on, the person saves twice on top of that in the other window, and the agent writes the file
+        // that it knows.
+        let agent = |text: &str| text.replace("length = 1.0", "length = 3.0");
+        std::fs::write(&place, agent(&format!("{DATA}{NOD}"))).unwrap();
+        second.look_now();
+        for to in ["[11, 20]", "[12, 20]"] {
+            let text = std::fs::read_to_string(&place).unwrap();
+            second.edit(text.replace("[10, 20]", to).replace("[11, 20]", to));
+            second.save();
+        }
+        std::fs::write(&place, agent(DATA).replace("[10, 5]", "[10, 6]")).unwrap();
+        let ended = first.watch_ends();
+        let want = format!("{DATA}{NOD}").replace("[10, 20]", "[12, 20]");
+        let now = std::fs::read_to_string(&place).unwrap();
+        assert_eq!(
+            said(&now),
+            said(&agent(&want).replace("[10, 5]", "[10, 6]"))
+        );
+        assert!(first.text == now && first.clash.is_none());
+        // What goes back with the work of the agent is only that.
+        assert_eq!(said(&ended.before.unwrap()[0]), said(&want));
+        // Nobody writes there any more, and nothing is left.
+        second.look_now();
+        second.edit(now.replace("[12, 20]", "[10, 20]"));
+        second.save();
+        let left = crate::settings::beside_lock(&first.path, 0, "saves").unwrap();
+        assert!(!left.exists());
         crate::own::remove(&folder).unwrap();
     }
 

@@ -283,10 +283,19 @@ pub fn hold_folder(path: &Path) -> Place {
 
 /// Whether an editor has this folder open, other than the one at this place.
 pub fn is_open(path: &Path, but: Option<usize>) -> bool {
+    other_places(path, but).any(|number| hold_place(path, number).is_none())
+}
+
+/// The places that an editor has had at this folder at some time, without this one.
+pub fn other_places(path: &Path, but: Option<usize>) -> impl Iterator<Item = usize> {
     // The first free place is taken each time, so the files have no gap.
     let known = (0..).take_while(|n| lock_of(path, *n).is_some_and(|file| file.exists()));
-    let mut others = known.filter(|n| Some(*n) != but);
-    others.any(|number| hold_place(path, number).is_none())
+    known.filter(move |n| Some(*n) != but)
+}
+
+/// Something that the editors at this folder tell each other, from the one at this place.
+pub fn beside_lock(path: &Path, number: usize, what: &str) -> Option<PathBuf> {
+    lock_of(path, number).map(|file| file.with_extension(what))
 }
 
 /// The characters that were open when the editor ended, in the order of their tabs, and which of them was in view.

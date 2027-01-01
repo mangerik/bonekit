@@ -4,6 +4,7 @@
 
 use bonekit_core::Scene;
 
+use super::watched::{Watched, few};
 use super::{Document, FILES, Step, colours};
 
 /// While the agent works.
@@ -141,6 +142,7 @@ impl Document {
             }
         }
         self.watched = None;
+        self.opens_inbox();
         self.end_gesture();
         let base = [self.text.clone(), self.drawing.clone()];
         // At once and not with the next idle moment: the agent may write as soon as it has the message.
@@ -259,7 +261,7 @@ impl Document {
     /// nobody has asked it for anything.
     pub fn take_answer(&mut self) -> Option<Answer> {
         let Request {
-            base,
+            mut base,
             mut lent,
             whole,
             named,
@@ -279,11 +281,29 @@ impl Document {
         };
         let files =
             [data, read(1)].map(|bytes| bytes.ok().and_then(|bytes| String::from_utf8(bytes).ok()));
-        let theirs = files.clone().map(Option::unwrap_or_default);
+        let mut theirs = files.clone().map(Option::unwrap_or_default);
         self.agent_knows = Some(theirs.clone());
+        // What was saved in another window is in the files that the agent began with, as if it had been there before.
+        self.watched = Some(Watched::new(base.each_ref(), None));
+        self.take_saves();
+        self.inbox = None;
+        let changed_too = self.watched.take().and_then(|watched| {
+            if watched.is_as(&base) {
+                return None;
+            }
+            let (saved, all) = watched.beside(theirs.clone());
+            base = saved;
+            all.map(|all| theirs = all).err()
+        });
         let mine = [self.text.clone(), self.drawing.clone()];
         let result = match files.iter().any(Option::is_none) {
             true => Err("its drawing cannot be read".into()),
+            false if changed_too.is_some() => {
+                let names = few(&changed_too.unwrap_or_default());
+                Err(format!(
+                    "you have changed {names} in another window meanwhile"
+                ))
+            }
             false => self.answered(&base, &mine, &theirs, &lent, whole),
         };
         let mut answer = Answer {
@@ -631,6 +651,36 @@ mod tests {
         let more = format!("{}x = 1\n{}", base, clip("nod", 4));
         assert_eq!(with_new_clips(base, &more, &agent), None);
         end(document, &folder);
+    }
+
+    /// The agent may have read the drawing before, or after.
+    #[test]
+    fn what_is_saved_in_another_window_stays_beside_the_answer() {
+        for before in [true, false] {
+            let (folder, mut document) = open("elsewhere");
+            let mut other = Document::open(&folder, &egui::Context::default());
+            lend(&mut document, "tail");
+            document.draw(DOG.replace("M60 10", "M61 11"));
+            document.end_gesture();
+            let saved = DOG.replace("r=\"9\"", "r=\"12\"");
+            other.draw(saved.clone());
+            other.save();
+            let read = if before { DOG } else { &saved };
+            let red = |text: &str| text.replace("#d98a45", "#ff0000");
+            std::fs::write(folder.join(FILES[1]), red(read)).unwrap();
+            let answer = document.take_answer().unwrap();
+            assert!(answer.refused.is_none() && answer.kept.is_empty());
+            assert_eq!(on_disk(&folder), red(&saved), "{before}");
+            let both = red(&saved).replace("M60 10", "M61 11");
+            assert_eq!(document.drawing, both);
+            // Only the answer goes back.
+            let kept = document.turn_back(&answer.after, &answer.before, false);
+            assert!(
+                kept.unwrap().is_some() && document.drawing == both.replace("#ff0000", "#d98a45")
+            );
+            drop(other);
+            end(document, &folder);
+        }
     }
 
     #[test]
