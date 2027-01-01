@@ -810,10 +810,10 @@ pub fn add(
 ) -> Result<(String, String), String> {
     let clip = body.clip(movement, choice)?;
     let there = sections(data);
+    // The character knows its clips also where the heading is written in another way.
     let taken = |name: &str| {
-        there
-            .iter()
-            .any(|s| s.0.strip_prefix("clip.") == Some(name))
+        let mut all = there.iter();
+        body.c.clip(name).is_some() || all.any(|s| s.0.strip_prefix("clip.") == Some(name))
     };
     let mut name = movement.id.clone();
     let mut number = 1;
@@ -826,7 +826,8 @@ pub fn add(
     Ok((format!("{}{line}{line}{text}", data.trim_end()), name))
 }
 
-/// character.toml with this clip once more, as another choice makes it. What stood in it is gone, comments too.
+/// character.toml with this clip once more, as another choice makes it. Comments stay: those among its keys go before
+/// them, and those behind its last key may belong to what comes next.
 pub fn again(
     data: &str,
     body: &Body,
@@ -839,18 +840,22 @@ pub fn again(
     let own = own.find(|s| s.0.strip_prefix("clip.") == Some(clip));
     let place = own.ok_or("is not in character.toml")?.1;
     let line = if data.contains("\r\n") { "\r\n" } else { "\n" };
-    let end = place.end;
-    // What parts it from the next section stays.
-    let kept = data[place.clone()].trim_end().len();
-    let new = made.lines().trim_end().replace('\n', line);
-    Ok(format!(
-        "{}{new}{}",
-        &data[..place.start],
-        match &data[place.start + kept..end] {
-            "" => line,
-            rest => rest,
+    let (mut notes, mut last, mut at) = (String::new(), 0, 0);
+    let mut waits = String::new();
+    for one in data[place.clone()].split_inclusive('\n') {
+        at += one.len();
+        match one.trim_start() {
+            "" => {}
+            note if note.starts_with('#') => waits += one,
+            _ => {
+                notes += &std::mem::take(&mut waits);
+                last = at;
+            }
         }
-    ) + &data[end..])
+    }
+    let new = made.lines().replace('\n', line);
+    let [before, after] = [&data[..place.start], &data[place.start + last..]];
+    Ok(format!("{before}{notes}{new}{after}"))
 }
 
 /// Which movement a clip is, and what was chosen for it, as long as no key of it was changed.

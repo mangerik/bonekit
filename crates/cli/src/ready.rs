@@ -129,6 +129,13 @@ pub fn write(folder: &Path, ask: &Ask) -> Result<String, String> {
     let (new, clip) = bonekit_moves::add(&data, &body, movement, choice)
         .map_err(|why| format!("{name} does not fit: it {why}. Nothing was written"))?;
     bonekit_core::compile_text(&c.file.head.name, &new, &drawing).map_err(wrong)?;
+    // Whoever saves in this moment, such as the editor, keeps what is new.
+    if std::fs::read_to_string(&file).map_err(said)? != data {
+        let file = file.display();
+        return Err(format!(
+            "{file} was changed just now. Nothing was written, so ask once more"
+        ));
+    }
     bonekit_core::replace_file(&file, new.as_bytes()).map_err(said)?;
     Ok(format!(
         "wrote [clip.{clip}] into {}. Look at it moment by moment: bonekit look {} --clip {clip}",

@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use bonekit_moves::{Body, Choice, Side, Size, Speed, add, all, chosen, named};
+use bonekit_moves::{Body, Choice, Side, Size, Speed, add, again, all, chosen, named};
 use bonekit_play::Character;
 use kurbo::Point;
 
@@ -279,6 +279,49 @@ fn what_was_chosen_is_known_until_a_key_is_changed() {
         }
     }
     assert!(chosen(&subject.data, &body, "wave").is_none());
+}
+
+/// Somebody has written beside it, and goes on below it.
+#[test]
+fn another_choice_leaves_all_that_is_not_its_own() {
+    let subject = Subject::of("characters/_mascot");
+    let (_, c) = subject.compiled(&subject.data);
+    let body = Body::of(&c);
+    let wave = named("wave").unwrap();
+    let big = Choice {
+        size: Size::Big,
+        ..Choice::default()
+    };
+    let (data, _) = add(&subject.data, &body, wave, Choice::default()).unwrap();
+    let head = "[clip.wave_2]\n";
+    let after = "\n# Only at night.\n[clip.dream]\nlength = 1\nbody = [[0, 0], [0.5, 4], [1, 0]]\n";
+    let noted = data.replace(head, &format!("{head}# for the shop\n")) + after;
+    let new = again(&noted, &body, wave, "wave_2", big).unwrap();
+    let (plain, _) = add(&subject.data, &body, wave, big).unwrap();
+    assert_eq!(
+        new,
+        plain.replace(head, &format!("{head}# for the shop\n")) + after
+    );
+    subject.compiled(&new);
+    // And back again to the byte.
+    let back = again(&new, &body, wave, "wave_2", Choice::default()).unwrap();
+    assert_eq!(back, noted);
+}
+
+/// TOML has more than one way to write a heading.
+#[test]
+fn a_clip_is_never_written_over_however_its_heading_looks() {
+    let subject = Subject::of("characters/_mascot");
+    for heading in ["[clip.\"wave\"]", "  [clip.wave]", "[clip . wave]"] {
+        let data = subject.data.replace("[clip.wave]", heading);
+        assert_ne!(data, subject.data);
+        let (_, c) = subject.compiled(&data);
+        let wave = named("wave").unwrap();
+        let (new, name) = add(&data, &Body::of(&c), wave, Choice::default()).unwrap();
+        assert_eq!(name, "wave_2");
+        assert!(new.starts_with(data.trim_end()));
+        subject.compiled(&new);
+    }
 }
 
 #[test]

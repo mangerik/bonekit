@@ -97,12 +97,27 @@ struct Wall {
 
 /// The arms are being shown.
 struct Shows {
+    /// The drawing whose shapes these are.
+    drawing: String,
     scene: Arc<Scene>,
     picture: Option<([u32; 2], Canvas)>,
     arms: Vec<Arm>,
     /// The joint that the hand holds.
     held: Option<usize>,
     says: Option<String>,
+}
+
+impl Shows {
+    fn of(document: &mut Document) -> Result<Shows, String> {
+        Ok(Shows {
+            drawing: document.drawing.clone(),
+            scene: document.scene()?,
+            picture: None,
+            arms: vec![],
+            held: None,
+            says: None,
+        })
+    }
 }
 
 pub enum Pressed {
@@ -122,6 +137,8 @@ pub struct Ready {
     looks: Option<(u64, Receiver<Result<Found, String>>)>,
     wall: Option<(u64, Result<Wall, String>)>,
     shows: Option<Shows>,
+    /// The card that was pressed while the character had just changed. It counts as soon as that is worked out.
+    waits: Option<String>,
     /// So many arms were shown just now.
     armed: usize,
     /// The clip that came last, and since when.
@@ -471,6 +488,7 @@ pub fn button(ui: &Ui, r: Rect, open: bool) -> Response {
 impl Ready {
     pub fn close(&mut self) {
         (self.open, self.shows, self.armed) = (false, None, 0);
+        self.waits = None;
     }
 
     /// Whether everything that it shows by itself is there.
@@ -527,6 +545,18 @@ impl Ready {
         ui.painter().rect_filled(r, 0.0, look::WELL);
         let escape = ui.memory(|m| m.focused().is_none())
             && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+        if document.is_all_lent() {
+            // It may cut the drawing anew, and what is added here would stand in its way.
+            self.shows = None;
+        }
+        // Shapes are known by their number, and those are others in another drawing.
+        if let Some(shows) = self.shows.take_if(|s| s.drawing != document.drawing) {
+            self.shows = Shows::of(document).ok();
+            let new = self.shows.as_mut().filter(|_| !shows.arms.is_empty());
+            if let Some(new) = new {
+                new.says = Some("The drawing has changed. Press the arm once more.".into());
+            }
+        }
         if self.shows.is_some() {
             return self.show_arms(ui, r, document, painter, escape);
         }
@@ -545,6 +575,11 @@ impl Ready {
         calm: bool,
     ) -> Option<Pressed> {
         let name = &document.name;
+        let all_lent = document.is_all_lent();
+        // What an older wall would write is older too, and would take away what was changed since.
+        let current = self.wall.as_ref().map(|w| w.0) == Some(document.revision);
+        let waited = self.waits.take_if(|_| current);
+        let mut waits = self.waits.take();
         let rim = if r.width() > 900.0 { 32.0 } else { 20.0 };
         let wide = r.width() - 2.0 * rim;
         let columns = ((wide + BETWEEN[0]) / (LEAST + BETWEEN[0])) as usize;
@@ -572,9 +607,14 @@ impl Ready {
                 BRIGHT,
             );
             let wall = match &mut self.wall {
-                Some((_, Ok(wall))) => wall,
+                Some((_, Ok(wall))) if !all_lent => wall,
                 there => {
                     let says = match there {
+                        _ if all_lent => {
+                            format!(
+                                "An agent makes {name} move just now. Add more when it is done."
+                            )
+                        }
                         Some((_, Err(why))) => format!("{name} cannot move yet: {why}"),
                         _ => format!("Trying them on {name}"),
                     };
@@ -680,7 +720,10 @@ impl Ready {
                         let at = pos2(tile.left() + 2.0, tile.bottom() + 17.0);
                         look::text(p, at, Align2::LEFT_CENTER, &card.name, MEDIUM, SIZE, color);
                     }
-                    if response.clicked() && !off {
+                    let clicked = response.clicked() || waited.as_ref() == Some(&card.name);
+                    if clicked && !off && !current {
+                        waits = Some(card.name.clone());
+                    } else if clicked && !off {
                         pressed = Some(match &card.does {
                             Does::Adds(text, clip) => {
                                 Pressed::Added([text.clone(), found.drawing.clone()], clip.clone())
@@ -746,17 +789,10 @@ impl Ready {
             }
             ui.allocate_exact_size(vec2(1.0, y - top + rim), Sense::hover());
         });
+        self.waits = waits;
         if wants_arms {
-            match document.scene() {
-                Ok(scene) => {
-                    self.shows = Some(Shows {
-                        scene,
-                        picture: None,
-                        arms: vec![],
-                        held: None,
-                        says: None,
-                    });
-                }
+            match Shows::of(document) {
+                Ok(shows) => self.shows = Some(shows),
                 Err(why) => document.notice = Some(why),
             }
         }

@@ -48,6 +48,43 @@ pub(super) fn joined(
     join(&same_base, mine, &with_mine)
 }
 
+/// `theirs` with the clips that `mine` has at its end and `base` does not have, such as a ready-made movement. A name
+/// that both have used gets a number. None if `mine` has changed anything else.
+fn with_new_clips(base: &str, mine: &str, theirs: &str) -> Option<String> {
+    let clip = |line: &str| Some(line.strip_prefix("[clip.")?.split_once(']')?.0.to_string());
+    let new = mine.strip_prefix(base.trim_end())?;
+    let mut lines = new.lines().map(str::trim).filter(|l| !l.is_empty());
+    clip(lines.next()?)?;
+    let mut taken: Vec<String> = theirs
+        .lines()
+        .chain(base.lines())
+        .filter_map(clip)
+        .collect();
+    let own: Vec<String> = new.lines().filter_map(clip).collect();
+    let mut out = theirs.trim_end().to_string();
+    for line in new.split_inclusive('\n') {
+        let Some(name) = clip(line) else {
+            out += line;
+            continue;
+        };
+        // "nod_2" becomes "nod_3".
+        let stem = match name.rsplit_once('_') {
+            Some((stem, n)) if n.bytes().all(|b| b.is_ascii_digit()) => stem,
+            _ => &name,
+        };
+        let mut free = name.clone();
+        let mut number = 1;
+        while taken.contains(&free) || free != name && own.contains(&free) {
+            number += 1;
+            free = format!("{stem}_{number}");
+        }
+        let end = line.split_once(']').map_or("", |l| l.1);
+        out += &format!("[clip.{free}]{end}");
+        taken.push(free);
+    }
+    Some(out)
+}
+
 /// The first tag of an element, with its end, or it would be found in one that says more.
 fn tag(text: &str) -> &str {
     let mut quote = None;
@@ -323,15 +360,14 @@ impl Document {
         kept.sort();
         kept.dedup();
         let data = match () {
-            () if mine[0] == base[0] => &theirs[0],
-            () if theirs[0] == base[0] || theirs[0] == mine[0] => &mine[0],
-            () => {
-                return Err("you and the agent have both changed character.toml".into());
-            }
+            () if mine[0] == base[0] => theirs[0].clone(),
+            () if theirs[0] == base[0] || theirs[0] == mine[0] => mine[0].clone(),
+            () => with_new_clips(&base[0], &mine[0], &theirs[0])
+                .ok_or("you and the agent have both changed character.toml")?,
         };
         let disk = [theirs[0].clone(), on_disk];
         check(&disk)?;
-        let new = [data.clone(), drawing];
+        let new = [data, drawing];
         check(&new)?;
         Ok((new, disk, kept))
     }
@@ -545,6 +581,44 @@ mod tests {
         assert_eq!(document.drawing, DOG.replace("M60 10", "M61 11"));
         document.keep_changes();
         assert!(!folder.join(BEFORE[1]).exists());
+        end(document, &folder);
+    }
+
+    /// A ready-made movement comes with one press, also while an agent writes the same file.
+    #[test]
+    fn a_movement_that_was_added_meanwhile_stays_beside_the_answer() {
+        let folder = folder("movement");
+        let base = "[character]\nkind = \"mascot\"\norigin = [100, 90]\n\n[bones]\nroot = [\"\", [100, 90]]\nbody = [\"root\", [100, 90]]\n\n[parts]\ntail = { bone = \"body\" }\nhead = { bone = \"body\" }\nball = { bone = \"body\" }\n";
+        let clip = |name: &str, to: u8| {
+            format!("\n[clip.{name}]\nlength = 1\nbody = [[0, 0], [0.5, {to}], [1, 0]]\n")
+        };
+        std::fs::write(folder.join(FILES[0]), base).unwrap();
+        let mut document = Document::open(&folder, &egui::Context::default());
+        document.lend(vec![]);
+        let mine = format!("{base}{}{}", clip("wobble", 3), clip("nod", 4));
+        document.edit(mine.clone());
+        // The agent changes a line and makes a clip that has the same name.
+        let agent = base.replace("[100, 90]]\n\n", "[100, 88]]\n\n");
+        let agent = format!("{agent}{}", clip("nod", 9));
+        std::fs::write(folder.join(FILES[0]), &agent).unwrap();
+        let answer = document.take_answer().unwrap();
+        assert!(answer.refused.is_none(), "{:?}", answer.refused);
+        let both = format!("{agent}{}{}", clip("wobble", 3), clip("nod_2", 4));
+        assert_eq!(document.text, both);
+        let disk = || std::fs::read_to_string(folder.join(FILES[0])).unwrap();
+        // Only what the agent has written is on the disk until somebody saves.
+        assert!(disk() == agent && document.unsaved());
+        document.save();
+        assert_eq!(disk(), both);
+        document.undo();
+        assert_eq!(document.text, mine);
+        // What both have changed in another way is still for a person to decide.
+        assert_eq!(
+            with_new_clips(base, &base.replace("100", "99"), &agent),
+            None
+        );
+        let more = format!("{}x = 1\n{}", base, clip("nod", 4));
+        assert_eq!(with_new_clips(base, &more, &agent), None);
         end(document, &folder);
     }
 

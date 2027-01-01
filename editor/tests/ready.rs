@@ -228,6 +228,84 @@ fn an_arm_is_shown_with_one_press() {
     gone(&folder);
 }
 
+/// The wall takes a moment to try everything on a character that has changed.
+#[test]
+fn a_press_on_an_older_wall_takes_nothing_away() {
+    let folder = copy_of("kirana", "ready-older");
+    let mut window = Window::open(Some(folder.clone()));
+    open_wall(&mut window);
+    let file = folder.join("character.toml");
+    let changed = format!("# from elsewhere\n{}", files(&window)[0]);
+    std::fs::write(&file, &changed).unwrap();
+    window.until(|app| app.document().unwrap().text == changed);
+    window.press("Add Nod");
+    window.settle();
+    window.until(|app| app.document().unwrap().text != changed);
+    window.settle();
+    let [text, _] = files(&window);
+    assert!(text.starts_with(changed.trim_end()) && text.contains("[clip.nod]"));
+    assert_eq!(window.playing().0, "nod");
+    undo(&mut window);
+    assert_eq!(files(&window)[0], changed);
+    gone(&folder);
+}
+
+/// Another program puts a shape behind the others while the arm is being shown.
+#[test]
+fn an_arm_is_never_taken_for_another_shape() {
+    let folder = leaf("changed");
+    let mut window = Window::open(Some(folder.clone()));
+    open_wall(&mut window);
+    window.press("Show me the arm");
+    window.run(2);
+    let press = |window: &mut Window| {
+        let near = window.harness.get_by_label("near").rect();
+        click(window, near.right_bottom() - vec2(20.0, 20.0));
+    };
+    press(&mut window);
+    assert!(there(&window, "Done"));
+    let new = "<circle id=\"sun\" cx=\"40\" cy=\"60\" r=\"12\"/>\n<path id=\"far\"";
+    let changed = LEAF.replace("<path id=\"far\"", new);
+    std::fs::write(folder.join("drawing.svg"), &changed).unwrap();
+    window.until(|app| app.document().unwrap().drawing == changed);
+    window.run(2);
+    assert!(!there(&window, "Done"));
+    let mut says = window
+        .harness
+        .query_all_by_label_contains("The drawing has changed");
+    assert!(says.next().is_some());
+    drop(says);
+    press(&mut window);
+    window.press("Done");
+    window.settle();
+    let [text, _] = files(&window);
+    assert!(text.contains("\"near\" = { bone = \"arm_r\" }"), "{text}");
+    gone(&folder);
+}
+
+/// Back past a save, and the files are again what they were, to the byte.
+#[test]
+fn undo_goes_back_past_a_save() {
+    let folder = leaf("saved");
+    let mut window = Window::open(Some(folder.clone()));
+    open_wall(&mut window);
+    window.press("Add Wobble");
+    window.settle();
+    window.press("Save");
+    window.settle();
+    let data = folder.join("character.toml");
+    assert!(data.is_file());
+    undo(&mut window);
+    window.settle();
+    assert!(window.harness.state().document().unwrap().unsaved());
+    window.press("Save");
+    window.settle();
+    assert!(!data.exists(), "it had none before");
+    let drawing = std::fs::read_to_string(folder.join("drawing.svg")).unwrap();
+    assert_eq!(drawing, LEAF);
+    gone(&folder);
+}
+
 #[test]
 fn the_body_is_no_arm_and_the_way_back_changes_nothing() {
     let folder = leaf("back");
