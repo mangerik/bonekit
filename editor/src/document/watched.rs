@@ -25,6 +25,9 @@ pub(super) struct Watched {
     mine: [String; 2],
     /// The files that the message was sent with.
     sent: [String; 2],
+    /// What the work of the agent is measured from: those files, and with them what the person had saved when they took
+    /// the file of the agent. None if the two could not be told apart then.
+    from: Option<[String; 2]>,
     /// The files as the agent knew them from the message before.
     earlier: [String; 2],
     /// What it has written last.
@@ -447,6 +450,7 @@ impl Watched {
             mine: sent.clone(),
             earlier: knows.clone(),
             knows,
+            from: Some(sent.clone()),
             sent,
             broken: [false; 2],
         }
@@ -488,14 +492,15 @@ impl Watched {
     fn ended(&self) -> Ended {
         let [data, drawing] = self.changed();
         let before = || {
-            let text = match data.then(|| data_came(&self.data, &self.mine[0], &self.sent[0])) {
-                None | Some(Came::Whole(_)) => self.sent[0].clone(),
+            let from = self.from.as_ref()?;
+            let text = match data.then(|| data_came(&self.data, &self.mine[0], &from[0])) {
+                None | Some(Came::Whole(_)) => from[0].clone(),
                 Some(Came::Back(text, ..)) => text,
                 Some(_) => return None,
             };
             let all = &self.drawing;
-            let shapes = match drawing.then(|| drawing_came(all, &self.mine[1], &self.sent[1])) {
-                None | Some(Came::Whole(_)) => self.sent[1].clone(),
+            let shapes = match drawing.then(|| drawing_came(all, &self.mine[1], &from[1])) {
+                None | Some(Came::Whole(_)) => from[1].clone(),
                 Some(Came::Back(text, ..)) => text,
                 Some(_) => return None,
             };
@@ -673,6 +678,10 @@ impl Document {
         }
         if !mine {
             let before = [self.text.clone(), self.drawing.clone()];
+            if let Some(watched) = &mut self.watched {
+                // Taking back the work of the agent later does not take what was saved up to here.
+                watched.from = watched.ended().before;
+            }
             for (i, text) in [&data, &drawing].into_iter().enumerate() {
                 if let (Some(watched), Some(text)) = (&mut self.watched, text) {
                     watched.agreed(i, text);

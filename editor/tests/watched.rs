@@ -429,6 +429,35 @@ fn take_back_leaves_what_the_person_has_saved() {
 }
 
 #[test]
+fn taking_the_file_and_then_back_leaves_what_the_person_has_saved() {
+    let mut test = Test::open("file-back");
+    let [text, drawing] = test.read.clone();
+    let mine = test.moves_the_head();
+    let own = mine[0].lines().find(|l| l.starts_with("head = [")).unwrap();
+    let head = "head = [\"neck\", [400, 200]]";
+    let theirs = longer(&mine[0].replacen(own, head, 1));
+    assert!(theirs.contains(head) && theirs != text);
+    test.writes([&theirs, &drawing]);
+    assert!(test.asks());
+    test.window.press("Take the file");
+    test.window.settle();
+    assert_eq!(test.disk()[0], theirs);
+    // And something more, after the answer.
+    let nod = test.adds_a_nod();
+    test.ends();
+    test.window.press("Chat");
+    test.window.run(3);
+    test.window.press("Take back");
+    test.window.settle();
+    assert_eq!(test.said("You have saved changes meanwhile"), 0);
+    let now = &test.disk()[0];
+    assert!(now.contains(own) && !now.contains(head) && !now.contains("length = 1.75"));
+    assert!(now.contains(&nod));
+    assert_eq!(test.disk(), test.here());
+    test.gone();
+}
+
+#[test]
 fn what_was_saved_between_two_messages_does_not_go_without_a_word() {
     let mut test = Test::open("between");
     let [text, drawing] = test.read.clone();
