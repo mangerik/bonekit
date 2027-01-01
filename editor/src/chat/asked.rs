@@ -417,9 +417,11 @@ impl Chat {
                 };
             }
         }
+        self.judge(document);
         if document.is_watched() && !self.busy() {
             let ended = document.watch_ends();
             self.keep_apart(ended.before, document);
+            self.take_over();
             if !ended.gone.is_empty() {
                 self.note(format!(
                     "What you had saved before this message is gone: {}. Undo brings it back.",
@@ -466,6 +468,7 @@ impl Chat {
             return;
         }
         c.told = changed::tell(&before, &after);
+        c.broken = super::ends::broken(&after);
         (c.before, c.after) = (before, after);
     }
 
@@ -691,6 +694,7 @@ impl Chat {
             told,
             state: State::Open,
             mixed: false,
+            broken: None,
             asked: Some(asked),
         })));
         self.to_end = true;

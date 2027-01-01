@@ -13,6 +13,9 @@ struct Agent {
     asked: u64,
 }
 
+/// A clip that is begun and not done.
+const HALF: &str = "\n[clip.half]\nbones = 1\n";
+
 fn say(mut message: Value) {
     message["jsonrpc"] = "2.0".into();
     let mut out = std::io::stdout().lock();
@@ -102,6 +105,21 @@ impl Agent {
         assert_eq!(self.may(json!({ "toolCallId": "edit" })), "once");
         std::fs::write(&place, text.replacen(from, to, 1)).unwrap();
         finish("edit", json!({}));
+    }
+
+    /// Leaves the file in the middle of a change, where nothing can be built from it, or ends that change.
+    fn half(&mut self, whole: bool) {
+        let place = std::env::current_dir().unwrap().join("character.toml");
+        let text = std::fs::read_to_string(&place).unwrap();
+        let new = match whole {
+            true => text.replace(HALF, "# The end of it\n"),
+            false => text + HALF,
+        };
+        let about = json!({ "name": "Edit", "title": "Edit", "kind": "edit", "locations": [{ "path": place }] });
+        step("half", about, Value::Null);
+        assert_eq!(self.may(json!({ "toolCallId": "half" })), "once");
+        std::fs::write(&place, new).unwrap();
+        finish("half", json!({}));
     }
 
     /// Says once more what was said, also before this program was started.
@@ -331,6 +349,34 @@ impl Agent {
             "die" => {
                 eprintln!("no more credit for somebody@example.org");
                 std::process::exit(3);
+            }
+            // Is cut off in the middle of a change, as the second word says. Without one it believes that it is done.
+            "halve" => {
+                self.half(false);
+                return match text.split_whitespace().nth(1) {
+                    Some("refuse") => "refuse",
+                    // Somebody else still writes when the agent says that it is done.
+                    Some("soon") => {
+                        std::thread::spawn(|| {
+                            std::thread::sleep(std::time::Duration::from_millis(100));
+                            let text = std::fs::read_to_string("character.toml").unwrap();
+                            std::fs::write(
+                                "character.toml",
+                                text.replace(HALF, "# The end of it\n"),
+                            )
+                            .unwrap();
+                        });
+                        "end_turn"
+                    }
+                    Some(next) => self.work(next),
+                    None => "end_turn",
+                };
+            }
+            // What the editor says at the end. This one does not get it right.
+            "[From" if Path::new("../stubborn").is_file() => words("That is how it should be."),
+            "[From" | "Finish" => {
+                self.half(true);
+                words("It is whole now.");
             }
             // One colour of the drawing, wherever it runs.
             "tint" => {
@@ -975,6 +1021,11 @@ fn main() {
                     continue;
                 }
                 let reason = agent.work(last);
+                if reason == "refuse" {
+                    let error = json!({ "code": -32603, "message": "The model cannot be reached" });
+                    say(json!({ "id": id, "error": error }));
+                    continue;
+                }
                 answer(json!({ "stopReason": reason }));
             }
             other => panic!("the editor asked for {other:?}"),

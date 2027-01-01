@@ -14,6 +14,7 @@ use eframe::egui::{
 
 use crate::agents::{MAKERS, SERVICE};
 use crate::attach::{self, Attached, CHIP, Picture, Press, READS};
+use crate::changed::{self, Told};
 use crate::chat::asked::{Asks, Being, Came, few};
 use crate::chat::service::{Act, Stand, number};
 use crate::chat::{Changed, Chat, Item, Message, Phase, Question, Sheet, State, Step};
@@ -82,6 +83,8 @@ pub struct Pictures {
 pub const ALIVE: Vec2 = vec2(132.0, 118.0);
 const CALLED: f32 = 20.0;
 
+/// Under a card whose files build nothing, whatever has cut the agent off.
+const UNFINISHED: &str = "The agent was cut off in the middle, and the character cannot be built like this. Take it back, or let the agent finish.";
 /// The answer is there.
 const READY: &str = "Ready";
 
@@ -96,6 +99,8 @@ enum Wish {
     Before(usize),
     /// Takes it back and asks once more.
     Again(usize),
+    /// The agent goes on where it was cut off.
+    Finish(usize),
     /// It is to be something else.
     Become(Being),
     Show(Arc<Picture>),
@@ -1130,6 +1135,7 @@ impl Chat {
             Wish::Keep(i) => self.keep(i, document),
             Wish::Before(i) => self.show_before(i, document),
             Wish::Again(i) => self.once_again(i, document),
+            Wish::Finish(i) => self.let_it_finish(i, document, ui.ctx()),
             Wish::Become(being) => self.become_another(being, document, ui.ctx()),
             Wish::GoOn => self.go_on(document, ui.ctx()),
             Wish::TryAgain => self.try_again(document, ui.ctx()),
@@ -1759,7 +1765,14 @@ fn changed(
     let wide = ui.available_width();
     let inner = wide - 2.0 * PAD;
     let p = ui.painter().clone();
-    let told = &c.told;
+    // Work that was cut off is no result: nothing is told of it, and there is nothing to keep.
+    let unfinished = (c.state != State::Back && c.is_unfinished(document)).then(|| Told {
+        title: "Not finished".into(),
+        clip: None,
+        rows: vec![changed::said(UNFINISHED)],
+    });
+    let told = unfinished.as_ref().unwrap_or(&c.told);
+    let unfinished = unfinished.is_some();
     let plain = |text: &str| p.layout_no_wrap(text.into(), look::font(TEXT, SIZE), BRIGHT);
     let long = told.rows.iter().map(|r| plain(&r.name).size().x);
     let column = match long.fold(0.0, f32::max).min(120.0) {
@@ -1978,11 +1991,15 @@ fn changed(
         }
         State::Open => {
             let first = if leads { Weight::Solid } else { Weight::Ghost };
-            if press(ui, "Keep", first) {
+            let back = if unfinished { first } else { Weight::Ghost };
+            if !unfinished && press(ui, "Keep", first) {
                 wish = Some(Wish::Keep(i));
             }
-            if press(ui, "Take back", Weight::Ghost) {
+            if press(ui, "Take back", back) {
                 wish = Some(Wish::TakeBack(i, false));
+            }
+            if unfinished && press(ui, "Let it finish", Weight::Ghost) {
+                wish = Some(Wish::Finish(i));
             }
             if made.is_some() && press(ui, "Ask again", Weight::Quiet) {
                 wish = Some(Wish::Again(i));
@@ -2002,8 +2019,11 @@ fn changed(
             if press(ui, "Take all of it back", Weight::Ghost) {
                 wish = Some(Wish::TakeBack(i, true));
             }
-            if press(ui, "Keep", Weight::Ghost) {
+            if !unfinished && press(ui, "Keep", Weight::Ghost) {
                 wish = Some(Wish::Keep(i));
+            }
+            if unfinished && press(ui, "Let it finish", Weight::Ghost) {
+                wish = Some(Wish::Finish(i));
             }
         }
         State::Back => {

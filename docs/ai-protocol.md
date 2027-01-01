@@ -22,7 +22,7 @@ The editor and the program `bonekit` open no network. The client is a program of
 | Run token | Lets the agent's calls through, for one run only |
 | Credit | What the gateway counts in. A whole number. What one is worth is the business of the gateway |
 | Cap | The most that a run may cost. Set aside before the run begins |
-| Closing part | The last part of a cap. The gateway keeps it for one more call, so that the agent can close its work |
+| Closing part | The last part of a cap. The gateway keeps it for the last calls, so that the agent can close its work |
 | Must, may | As usual in such documents: a rule, and a permission |
 
 ## In general
@@ -198,7 +198,7 @@ data: [DONE]
 
 ```
 
-Until it has said `true`, the gateway fits the output of a call so that the closing part stays whole. After it, the next call may use all that is left. So the client can let the agent close its work with one more call: what it has written stays, and `bonekit check` passes if possible. How large the closing part is belongs to the gateway, which has to count with a next request about as large as the last one. A request that is suddenly much larger can still meet `cap_reached`. The closing part lies inside the cap: no charge ever passes the cap, also not for this call.
+Until it has said `true`, the gateway fits the output of a call so that the closing part stays whole. After it, the next calls may use all that is left, and bonekit.com lets each of them write up to 4,000 tokens. How many fit belongs to the gateway. So the client can let the agent close its work with one small edit, a check and its last words: what it has written stays, and `bonekit check` passes if possible. How large the closing part is belongs to the gateway, which has to count with a next request about as large as the last one. A request that is suddenly much larger can still meet `cap_reached`. The closing part lies inside the cap: no charge ever passes the cap, also not for these calls.
 
 ### `POST /v1/runs/{run_id}/finish`
 

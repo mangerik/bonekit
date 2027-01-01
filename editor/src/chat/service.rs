@@ -26,9 +26,12 @@ const LOOKS: Duration = Duration::from_secs(10);
 const SHOPS: Duration = Duration::from_secs(1800);
 /// The estimate asks for sizes in steps, so that not every key that is pressed asks again.
 const STEP: usize = 4096;
-/// Told to the agent once the gateway keeps what is left for a last call.
-pub(super) const CLOSE: &str = "[What this run may cost is almost used up, and there is one more call. Leave both files whole: finish \
-                     or undo what is half done. Then say in one or two sentences what is done and what is not.]";
+/// Told to the agent once the gateway keeps what is left for a few short calls.
+pub(super) const CLOSE: &str = "[From the Bonekit editor, not from the person: what this run may cost is almost used up. Bring the work to \
+                     an end now, in a few short answers. Make one small edit that leaves both files whole: finish or undo what is half \
+                     done, and begin nothing new. Never write a whole file again, it would be cut off in the middle, and do not look at \
+                     pictures. Then call check. Then end, and say in one or two sentences, in the language of the person, what is done \
+                     and what is not.]";
 
 /// What went wrong, as the protocol names it, and when.
 struct Trouble {
@@ -1243,7 +1246,12 @@ impl Chat {
         }
     }
 
-    /// The gateway keeps what is left for one more call, so the agent is asked to close its work with it.
+    /// Whether the gateway lets this run do nothing more.
+    pub(super) fn run_is_stuck(&self) -> bool {
+        self.run.as_ref().is_some_and(|r| r.trouble.is_some())
+    }
+
+    /// The gateway keeps what is left for a few short calls, so the agent is asked to close its work with them.
     fn close_the_work(&mut self) {
         let Some(talk) = self
             .talk

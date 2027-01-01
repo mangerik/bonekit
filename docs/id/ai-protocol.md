@@ -22,7 +22,7 @@ Editor dan program `bonekit` tidak membuka jaringan. Kliennya adalah program ter
 | Token run | Meloloskan panggilan agent, hanya untuk satu run |
 | Kredit | Satuan hitung gateway. Bilangan bulat. Nilainya urusan gateway |
 | Batas | Biaya tertinggi sebuah run. Disisihkan sebelum run mulai |
-| Bagian penutup | Bagian terakhir dari sebuah batas. Gateway menyimpannya untuk satu panggilan lagi, supaya agent bisa menutup pekerjaannya |
+| Bagian penutup | Bagian terakhir dari sebuah batas. Gateway menyimpannya untuk panggilan-panggilan terakhir, supaya agent bisa menutup pekerjaannya |
 | Harus, boleh | Seperti biasa di dokumen semacam ini: aturan, dan izin |
 
 ## Umum
@@ -198,7 +198,7 @@ data: [DONE]
 
 ```
 
-Selama belum mengatakan `true`, gateway membatasi keluaran sebuah panggilan supaya bagian penutupnya tetap utuh. Sesudahnya, panggilan berikutnya boleh memakai semua yang tersisa. Jadi klien bisa membiarkan agent menutup pekerjaannya dengan satu panggilan lagi: yang sudah ditulisnya tetap ada, dan sebisa mungkin lolos `bonekit check`. Besarnya bagian penutup urusan gateway, yang harus memperhitungkan permintaan berikutnya kira-kira sebesar yang terakhir. Permintaan yang tiba-tiba jauh lebih besar tetap bisa mendapat `cap_reached`. Bagian penutup ada di dalam batasnya: tidak ada potongan yang melebihi batas, juga tidak untuk panggilan ini.
+Selama belum mengatakan `true`, gateway membatasi keluaran sebuah panggilan supaya bagian penutupnya tetap utuh. Sesudahnya, panggilan-panggilan berikutnya boleh memakai semua yang tersisa, dan di bonekit.com masing-masing boleh menulis sampai 4.000 token. Berapa yang muat urusan gateway. Jadi klien bisa membiarkan agent menutup pekerjaannya dengan satu suntingan kecil, satu pemeriksaan, dan kata-kata terakhirnya: yang sudah ditulisnya tetap ada, dan sebisa mungkin lolos `bonekit check`. Besarnya bagian penutup urusan gateway, yang harus memperhitungkan permintaan berikutnya kira-kira sebesar yang terakhir. Permintaan yang tiba-tiba jauh lebih besar tetap bisa mendapat `cap_reached`. Bagian penutup ada di dalam batasnya: tidak ada potongan yang melebihi batas, juga tidak untuk panggilan-panggilan ini.
 
 ### `POST /v1/runs/{run_id}/finish`
 

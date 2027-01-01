@@ -1,0 +1,155 @@
+//! How a message ends. Before it counts as done the editor looks at what the agent has left: files that do not build are
+//! named to the agent once, which mends them in the same run. What is left unfinished all the same is never shown as a
+//! result.
+
+use std::time::{Duration, Instant};
+
+use serde_json::json;
+
+use super::{Asked, Changed, Chat, Item, Message, Phase, State, changed};
+use crate::document::Document;
+
+/// Files that do not build are looked at once more after this. Somebody may be writing them in this very moment.
+const ONCE_MORE: Duration = Duration::from_millis(300);
+
+/// How every word begins that the editor itself says to the agent. Nobody reads it in an earlier conversation.
+pub(super) const FROM_HERE: &str = "[From the Bonekit editor, not from the person: ";
+
+/// What is looked at between the last word of the agent and the end.
+#[derive(Default)]
+pub(super) struct Judging {
+    /// The agent is done, and nobody has looked yet.
+    waits: bool,
+    /// The files did not build then.
+    half: Option<Instant>,
+    /// The agent was told what is wrong. That is said once.
+    told: bool,
+}
+
+impl Judging {
+    pub(super) fn waits(&self) -> bool {
+        self.waits
+    }
+}
+
+/// Why a character cannot be built from these files, in one line. Just a drawing has nothing to build.
+pub(super) fn broken(files: &[String; 2]) -> Option<String> {
+    if files[0].trim().is_empty() {
+        return None;
+    }
+    let problems = bonekit_core::compile_text("it", &files[0], &files[1]).err()?;
+    Some(problems.first()?.to_string())
+}
+
+fn mend(problem: &str) -> String {
+    format!(
+        "{FROM_HERE}the files do not build now: {problem}. Mend that with one small edit and do not write a whole file \
+         again. Call check, and say in one short sentence, in the language of the person, what is done.]"
+    )
+}
+
+impl Chat {
+    /// The agent says that it is done. Gives whether the end has to wait until somebody has looked.
+    pub(super) fn holds_the_end(&mut self) -> bool {
+        // An answer in the drawing is looked at where it is taken in.
+        if self.asking.is_some() {
+            return false;
+        }
+        self.judging.waits = true;
+        true
+    }
+
+    /// Looks at what the agent has left, tells it once what is wrong, and ends the message otherwise.
+    pub(super) fn judge(&mut self, document: &mut Document) {
+        let early = |at: Instant| at.elapsed() < ONCE_MORE;
+        if !self.judging.waits || self.judging.half.is_some_and(early) {
+            return;
+        }
+        document.look_now();
+        let files = document.on_disk().map(String::clone);
+        let (stuck, problem) = (self.run_is_stuck(), broken(&files));
+        if problem.is_some() && self.judging.half.is_none() {
+            self.judging.half = Some(Instant::now());
+            return;
+        }
+        (self.judging.waits, self.judging.half) = (false, None);
+        let works = self.talk.as_mut().filter(|t| t.phase == Phase::Works);
+        if let Some(talk) = works.filter(|t| t.before != files && !stuck && !self.judging.told)
+            && let Some(problem) = &problem
+        {
+            self.judging.told = true;
+            let words = json!([{ "type": "text", "text": mend(problem) }]);
+            let params = json!({ "sessionId": talk.session, "prompt": words });
+            talk.call(Asked::Prompt, "session/prompt", params);
+            return self.note(
+                "The character cannot be built like this yet, so the agent was asked to mend it.",
+            );
+        }
+        self.ends(None);
+    }
+
+    /// The card of a message that goes on with what was left unfinished tells and takes back both.
+    pub(super) fn take_over(&mut self) {
+        let card = |i: &Item| matches!(i, Item::Changed(c) if c.asked.is_none());
+        let person = |i: &Item| matches!(i, Item::Person(_));
+        let Some(here) = self.items.iter().rposition(person) else {
+            return;
+        };
+        let new = self.items[here..].iter().position(card).map(|n| here + n);
+        let old = self.items[..here].iter().rposition(card);
+        let Some((old, new)) = old.zip(new) else {
+            return;
+        };
+        let (left, right) = self.items.split_at_mut(new);
+        let (Item::Changed(was), Item::Changed(now)) = (&left[old], &mut right[0]) else {
+            return;
+        };
+        let goes_on = was.broken.is_some() && was.state == State::Open && was.after == now.before;
+        if !goes_on || now.mixed {
+            return;
+        }
+        now.before.clone_from(&was.before);
+        now.told = changed::tell(&now.before, &now.after);
+        let nothing = now.before == now.after;
+        self.brought = changed::new_move(&now.before, &now.after);
+        if nothing {
+            self.items.remove(new);
+        }
+        self.items.remove(old);
+    }
+
+    /// Lets the agent go on where it was cut off.
+    pub fn let_it_finish(
+        &mut self,
+        item: usize,
+        document: &mut Document,
+        ctx: &eframe::egui::Context,
+    ) {
+        let Some(Item::Changed(c)) = self.items.get(item) else {
+            return;
+        };
+        let text = match &c.broken {
+            Some(problem) => {
+                format!("Finish what you have begun. It cannot be built yet: {problem}")
+            }
+            None => "Finish what you have begun.".into(),
+        };
+        let message = Message {
+            text,
+            view: None,
+            pictures: vec![],
+            film: None,
+            asks: None,
+        };
+        self.send(message, document, ctx);
+        self.to_end = true;
+    }
+}
+
+impl Changed {
+    /// Whether this is no result, but work that was cut off. Not any more once somebody has mended the files.
+    pub fn is_unfinished(&self, document: &Document) -> bool {
+        let here = document.on_disk();
+        self.broken.is_some() && here.into_iter().eq(&self.after)
+    }
+}

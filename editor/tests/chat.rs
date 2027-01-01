@@ -198,6 +198,91 @@ fn changes_a_character_by_words_and_takes_it_back() {
     gone(&folder);
 }
 
+/// Files that build nothing are no result, whatever has cut the agent off.
+#[test]
+fn work_that_was_cut_off_is_no_result() {
+    let folder = copy_of("_template", "chat-half");
+    let first = data(&folder);
+    let mut window = open(&folder, &["claude-agent-acp", "bonekit"]);
+    let prompts = || {
+        let all = heard(&folder);
+        all.iter()
+            .filter(|m| m["method"] == "session/prompt")
+            .count()
+    };
+    let broken = |window: &mut Window| {
+        wait_for(window, "Not finished");
+        caught_up(window, &folder);
+        window.run(5);
+        assert!(said(window, "The agent was cut off in the middle"));
+        assert!(!said(window, "Keep"), "there is nothing to keep");
+        assert!(data(&folder).contains("[clip.half]"));
+    };
+
+    // It believes that it is done. It hears once what is wrong, and mends it in the same run.
+    tell(&mut window, "halve");
+    wait_for(&mut window, "It is whole now.");
+    wait_for(&mut window, "Keep");
+    assert_eq!(prompts(), 2);
+    assert!(!said(&window, "Not finished") && !data(&folder).contains("[clip.half]"));
+    window.press("Take back");
+    window.settle();
+    assert!(data(&folder) == first);
+
+    // Files that are whole a moment later are no reason to say anything.
+    tell(&mut window, "halve soon");
+    wait_for(&mut window, "Keep");
+    caught_up(&mut window, &folder);
+    assert_eq!(prompts(), 3);
+    assert!(!said(&window, "Not finished") && data(&folder).ends_with("# The end of it\n"));
+    window.press("Take back");
+    window.settle();
+    assert!(data(&folder) == first);
+
+    // By hand, and because nothing answers any more.
+    for (how, why) in [("halve wait", "Stopped"), ("halve refuse", "")] {
+        tell(&mut window, how);
+        if how.ends_with("wait") {
+            let begun = Instant::now();
+            while !data(&folder).contains("[clip.half]") {
+                assert!(begun.elapsed() < Duration::from_secs(20));
+                window.run(1);
+            }
+            window.run(5);
+            window.press("Stop");
+            wait_for(&mut window, why);
+        }
+        broken(&mut window);
+        if how.ends_with("wait") {
+            window.picture("chat-not-finished");
+        }
+        window.press("Take back");
+        window.settle();
+        assert!(data(&folder) == first && !said(&window, "Not finished"));
+    }
+
+    // One press lets it finish, and both messages are one change then.
+    tell(&mut window, "halve die");
+    broken(&mut window);
+    window.press("Let it finish");
+    wait_for(&mut window, "It is whole now.");
+    wait_for(&mut window, "Keep");
+    caught_up(&mut window, &folder);
+    window.run(5);
+    assert!(!said(&window, "Not finished") && data(&folder).ends_with("# The end of it\n"));
+    window.press("Take back");
+    window.settle();
+    assert!(data(&folder) == first);
+
+    // It is told once, and not for ever.
+    std::fs::write(folder.parent().unwrap().join("stubborn"), "").unwrap();
+    let so_far = prompts();
+    tell(&mut window, "halve");
+    broken(&mut window);
+    assert_eq!(prompts(), so_far + 2);
+    gone(&folder);
+}
+
 #[test]
 fn asks_before_it_takes_back_more_than_the_message() {
     let folder = copy_of("kirana", "chat-more");

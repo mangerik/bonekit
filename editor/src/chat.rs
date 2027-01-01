@@ -2,6 +2,7 @@
 //! chat_panel.rs.
 
 pub mod asked;
+mod ends;
 pub mod service;
 
 use std::cell::RefCell;
@@ -110,6 +111,8 @@ pub struct Changed {
     pub state: State,
     /// The person has saved something meanwhile, and the two cannot be told apart.
     pub mixed: bool,
+    /// Why no character can be built from what it has left. It is unfinished work then, and no result.
+    pub broken: Option<String>,
     /// What was asked for in the drawing, whose answer came in one piece.
     pub asked: Option<asked::Asked>,
 }
@@ -331,6 +334,8 @@ pub struct Chat {
     broken: bool,
     /// The next message asks once more for what was taken back.
     once_more: bool,
+    /// What is looked at before a message counts as done.
+    judging: ends::Judging,
 }
 
 impl Default for Chat {
@@ -383,6 +388,7 @@ impl Default for Chat {
             brought: None,
             broken: false,
             once_more: false,
+            judging: ends::Judging::default(),
         }
     }
 }
@@ -1051,6 +1057,7 @@ impl Chat {
         self.sent += 1;
         // Until the agent says that it is done.
         self.broken = true;
+        self.judging = ends::Judging::default();
         let again = std::mem::take(&mut self.once_more);
         let asks = message.asks.clone();
         let asks = asks.or_else(|| document.is_drawing().then(Asks::default));
@@ -1166,7 +1173,7 @@ impl Chat {
         let Some(talk) = self.talk.as_mut().filter(|t| t.stopping.is_none()) else {
             return;
         };
-        if talk.phase == Phase::Starts {
+        if talk.phase == Phase::Starts || self.judging.waits() {
             return self.finish(Some("Stopped"));
         }
         talk.stopping = Some(Instant::now());
@@ -1428,14 +1435,21 @@ impl Chat {
                     ),
                     _ => None,
                 };
-                if let Some(run) = &mut self.run {
-                    run.answered(end == Some("Stopped"));
+                if end.is_none() && self.holds_the_end() {
+                    return;
                 }
-                self.broken = end.is_some();
-                self.finish(end);
+                self.ends(end);
             }
             Asked::Steer => {}
         }
+    }
+
+    fn ends(&mut self, end: Option<&str>) {
+        if let Some(run) = &mut self.run {
+            run.answered(end == Some("Stopped"));
+        }
+        self.broken = end.is_some();
+        self.finish(end);
     }
 
     fn failed(&mut self, asked: &Asked, error: &Value) {
@@ -1665,6 +1679,7 @@ impl Chat {
 
     /// The message is done, or given up. `end` says why, if it did not simply end.
     fn finish(&mut self, end: Option<&str>) {
+        self.judging = ends::Judging::default();
         for item in &mut self.items {
             match item {
                 Item::Step(step)
@@ -1739,6 +1754,7 @@ impl Chat {
             self.left = Some(after.clone());
             self.brought = changed::new_move(&before, &after);
             self.items.push(Item::Changed(Box::new(Changed {
+                broken: ends::broken(&after),
                 before,
                 after,
                 told,
@@ -1952,6 +1968,7 @@ fn models(options: &Value) -> Option<Models> {
 fn own_words(text: &str) -> String {
     if text.starts_with("You are talking with a person inside the Bonekit editor")
         || text == service::CLOSE
+        || text.starts_with(ends::FROM_HERE)
     {
         return String::new();
     }

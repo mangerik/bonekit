@@ -1255,6 +1255,7 @@ With more than one, connect yours in the [settings](#settings), or press the nam
 | The signs above the field | What is in view and in hand: clip, limb, second. This goes along with your message as one line, so "this arm" is enough. Press them to leave it out |
 | *Looked at attack* | The agent has looked at these moments. Press one to see it on the stage |
 | *Changed in attack* | What your message has changed: the value that moved most in each layer, before and after, and what is new. When several clips changed, it names them and their layers. *Before* shows the character as it was, *Take back* puts both files back, *Keep* closes the card. What you saved yourself while the agent worked is not on the card, and *Take back* leaves it |
+| *Not finished* | The agent was cut off in the middle, by you, by the limit, or because nothing answered any more, and no character can be built from the files. *Take back* puts both back. *Let it finish* lets the agent go on from there, and both messages are one change then. When an agent believes that it is done and the files do not build, the editor tells it once, in the same message |
 | *Allow this?* | The agent wants something that it may not do by itself. *Show lines* shows what it would write. It waits until you answer |
 | The square | Stops the agent. What it has changed until then stays, and can be taken back too |
 | The name below the field | Another agent, its model, and where your words go |

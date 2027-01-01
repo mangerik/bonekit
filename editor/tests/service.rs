@@ -517,6 +517,26 @@ fn ends_before_it_costs_more_than_was_said() {
     tell(&mut window, "waste the rest of it");
     wait_for(&mut window, "The most that this run may cost is reached");
     show(&mut window, "cap-is-reached");
+
+    // In the middle of a change, and the files build nothing then.
+    let whole = window.text();
+    for (what, why) in [("the cap", 1240), ("the credits", 20)] {
+        let place = Place::new(&format!("ai-half-{why}"));
+        let mut window = place.ready(&OWN, Some(why));
+        choose(&mut window, "Agent: Claude Code", "Fake small");
+        wait_for(&mut window, COST);
+        tell(&mut window, "halve waste the rest of it");
+        wait_for(&mut window, "Not finished");
+        window.run(10);
+        assert!(
+            said(&window, "Let it finish") && !said(&window, "Keep"),
+            "{what}"
+        );
+        show(&mut window, &format!("half-{why}"));
+        window.press("Take back");
+        window.settle();
+        assert_eq!(window.text(), whole);
+    }
 }
 
 /// The welcome of the first start, at its third step.
