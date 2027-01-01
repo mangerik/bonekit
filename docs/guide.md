@@ -1339,7 +1339,7 @@ In **Pose** it names the clip, the second, and the limb or the face that you hav
 
 **See what it did.** What another program changed is marked in blue: a ring around parts and points, a dot on the rows of the timeline and on the clips at the left. A card in the chat names it all. The marks stay while you go from clip to clip and from mode to mode. They go when you press something on the stage, in the timeline or among the numbers. Several changes in a row count as one.
 
-A change from outside is one step to undo. The editor never writes by itself, so save before you ask an agent outside the editor to go on.
+A change from outside is one step to undo. The editor does not save your changes by itself, so save before you ask an agent outside the editor to go on.
 
 ### What stays in the text file
 

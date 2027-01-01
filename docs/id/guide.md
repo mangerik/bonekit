@@ -1349,7 +1349,7 @@ Di **Pose**, baris itu menyebut klip, detik, dan anggota badan atau wajah yang A
 
 **Lihat hasilnya.** Yang diubah program lain ditandai biru: cincin di bagian dan titik, bulatan di baris garis waktu dan di klip sebelah kiri. Sebuah kartu di obrolan menyebut semuanya. Tandanya tetap ada selama Anda berpindah klip dan mode, dan hilang begitu Anda menekan sesuatu di panggung, di garis waktu, atau di antara angkanya. Beberapa perubahan berturut-turut dihitung satu.
 
-Perubahan dari luar adalah satu langkah yang bisa dibatalkan. Editor tidak pernah menulis dengan sendirinya, jadi simpanlah sebelum meminta agent di luar editor melanjutkan.
+Perubahan dari luar adalah satu langkah yang bisa dibatalkan. Editor tidak menyimpan perubahan Anda dengan sendirinya, jadi simpanlah sebelum meminta agent di luar editor melanjutkan.
 
 ### Yang tetap di file teks
 
