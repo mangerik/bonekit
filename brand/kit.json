@@ -62,7 +62,7 @@
 			"kind": "only with",
 			"en": "The files for Windows, and for Macs with Intel chips, are an alpha. One person has opened the editor on a real computer with Windows 10; nobody has tried them on a real Mac with an Intel chip. Whoever names them says \"alpha\" in the same text, without a promise.",
 			"id": "File untuk Windows, dan untuk Mac dengan chip Intel, masih alpha. Satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10; belum ada yang mencobanya di Mac sungguhan dengan chip Intel. Siapa pun yang menyebutnya menulis \"alpha\" di teks yang sama, tanpa janji.",
-			"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.21",
+			"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.22",
 			"find": "\\b(windows|intel)\\b",
 			"unless": "alpha|intel (or|atau) amd"
 		},
@@ -104,10 +104,10 @@
 		{
 			"rule": "prices",
 			"kind": "only with",
-			"en": "Only the prices on the pricing page: US$9 and US$19 every 30 days, US$5 and US$10 once. No sale, no “from only”, no price in another currency.",
-			"id": "Hanya harga di halaman harga: US$9 dan US$19 setiap 30 hari, US$5 dan US$10 sekali bayar. Tanpa diskon, tanpa “cuma”, tanpa mata uang lain.",
+			"en": "Only the prices on the pricing page: US$9 and US$19 every 30 days, US$5 and US$10 once. In Indonesia also by QRIS: Rp175,000 and Rp370,000 for 30 days, Rp99,000 and Rp195,000 once. A plan paid by QRIS does not renew by itself. No sale, no “from only”, no other currency, and no other amount in rupiah, also not one that is converted from dollars. One exception: one credit costs “about Rp195” by QRIS.",
+			"id": "Hanya harga di halaman harga: US$9 dan US$19 setiap 30 hari, US$5 dan US$10 sekali bayar. Di Indonesia juga dengan QRIS: Rp175.000 dan Rp370.000 untuk 30 hari, Rp99.000 dan Rp195.000 sekali bayar. Paket yang dibayar dengan QRIS tidak diperpanjang sendiri. Tanpa diskon, tanpa “cuma”, tanpa mata uang lain, dan tanpa jumlah rupiah lain, juga bukan hasil hitungan dari dolar. Satu pengecualian: satu kredit “sekitar Rp195” dengan QRIS.",
 			"source": "https://bonekit.com/pricing/",
-			"find": "(US)?\\$ ?(?!(?:5|9|10|19)\\b(?![.,]\\d))\\d[\\d.,]*|\\b(Rp|IDR|€|£) ?\\d|\\d ?% (off|discount)|\\bdiskon\\b"
+			"find": "(US)?\\$ ?(?!(?:5|9|10|19)\\b(?![.,]\\d))\\d[\\d.,]*|\\b(?:Rp|IDR)\\.? ?(?!(?:175|370|99|195)(?:[.,]?000(?:[.,]00)?| ?(?:ribu|rb|k))(?![\\w]|[.,]\\d))(?!(?<=(?:about|sekitar) Rp ?)195(?![\\w]|[.,]\\d))\\d[\\d.,]*(?: ?(?:ribu|rb|juta|jt|k)\\b)?|(?<![\\d.,])(?!(?:175|370|99|195)(?:[.,]?000| ?(?:ribu|rb)) rupiah)\\d[\\d.,]*(?: ?(?:ribu|rb|juta|jt))? rupiah|[€£] ?\\d|\\d ?% (off|discount)|\\bdiskon\\b"
 		},
 		{
 			"rule": "no-dates",
@@ -346,13 +346,13 @@
 					{
 						"en": "The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet.",
 						"id": "File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel.",
-						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.21"
+						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.22"
 					}
 				]
 			},
 			"press": {
-				"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. Bonekit is free and open source, also for games you sell, and it needs no account. The newest release is 0.1.0-alpha.21. It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet. Bonekit is made by mangerik.",
-				"id": "Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun. Rilis terbaru: 0.1.0-alpha.21. Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel. Bonekit dibuat oleh mangerik.",
+				"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. Bonekit is free and open source, also for games you sell, and it needs no account. The newest release is 0.1.0-alpha.22. It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet. Bonekit is made by mangerik.",
+				"id": "Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun. Rilis terbaru: 0.1.0-alpha.22. Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel. Bonekit dibuat oleh mangerik.",
 				"sentences": [
 					{
 						"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does.",
@@ -370,8 +370,8 @@
 						"source": "the email to the waiting list, sent when Bonekit opened"
 					},
 					{
-						"en": "The newest release is 0.1.0-alpha.21.",
-						"id": "Rilis terbaru: 0.1.0-alpha.21.",
+						"en": "The newest release is 0.1.0-alpha.22.",
+						"id": "Rilis terbaru: 0.1.0-alpha.22.",
 						"source": "https://bonekit.com/releases/"
 					},
 					{
@@ -382,7 +382,7 @@
 					{
 						"en": "The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet.",
 						"id": "File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel.",
-						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.21"
+						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.22"
 					},
 					{
 						"en": "Bonekit is made by mangerik.",
@@ -482,6 +482,36 @@
 					"en": "The addon for Godot 4.7 or newer.",
 					"id": "Addon untuk Godot 4.7 atau lebih baru.",
 					"source": "https://bonekit.com/releases/"
+				}
+			]
+		},
+		{
+			"topic": "Ready-made movements, new",
+			"facts": [
+				{
+					"en": "Wave, nod, shake the head, point, cheer, think, sad, sleep, surprised, pop in, wobble, and a shake for “wrong”. Each is fitted to your character.",
+					"id": "Melambai, mengangguk, menggeleng, menunjuk, bersorak, berpikir, sedih, tidur, kaget, muncul, goyang, dan getaran untuk “salah”. Masing-masing dipaskan ke karaktermu.",
+					"source": "https://bonekit.com/features/"
+				},
+				{
+					"en": "Choose the arm, the size and the speed under Design. Or turn a limb in Pose: your change stays.",
+					"id": "Pilih lengan, ukuran, dan kecepatannya di Design. Atau putar anggota badannya di Pose: ubahanmu tetap ada.",
+					"source": "https://bonekit.com/features/"
+				},
+				{
+					"en": "It moves with the first press, without an agent. An arm has to be a shape of its own.",
+					"id": "Ia bergerak sejak tekanan pertama, tanpa agent. Lengannya harus berupa bentuk tersendiri.",
+					"source": "https://bonekit.com/features/"
+				},
+				{
+					"en": "It is not offered, and the editor says why. A plain drawing cannot nod, because its head does not move by itself. Sleep needs eyes that shut. A smile that is part of the drawing stays when it is sad.",
+					"id": "Tidak ditawarkan, dan editor menyebutkan alasannya. Gambar biasa tidak bisa mengangguk, karena kepalanya tidak bergerak sendiri. Tidur butuh mata yang bisa menutup. Senyum yang menyatu dengan gambarnya tetap ada saat sedih.",
+					"source": "https://bonekit.com/features/"
+				},
+				{
+					"en": "`bonekit move hero` lists what fits, and `bonekit move hero wave` writes it. Agents have it as the tool `move`.",
+					"id": "`bonekit move hero` menyebutkan yang cocok, dan `bonekit move hero wave` menulisnya. Agent punya alat `move` untuk ini.",
+					"source": "https://bonekit.com/features/"
 				}
 			]
 		},
@@ -714,13 +744,28 @@
 					"source": "https://bonekit.com/pricing/"
 				},
 				{
-					"en": "An AI agent inside the editor, for people who have none of their own. You pay with credits, and one credit costs one US cent.",
-					"id": "Agent AI di dalam editor, untuk orang yang belum punya agent sendiri. Kamu membayar dengan kredit, dan satu kredit harganya satu sen dolar AS.",
+					"en": "An AI agent inside the editor, for people who have none of their own. You pay with credits, and one credit costs one US cent, or about Rp195 by QRIS.",
+					"id": "Agent AI di dalam editor, untuk orang yang belum punya agent sendiri. Kamu membayar dengan kredit. Satu kredit harganya sekitar Rp195 dengan QRIS, atau satu sen dolar AS dengan kartu.",
 					"source": "https://bonekit.com/pricing/"
 				},
 				{
-					"en": "Renews by itself until you cancel.",
-					"id": "Diperpanjang sendiri sampai kamu membatalkannya.",
+					"en": "By card, it renews by itself until you cancel.",
+					"id": "Dengan kartu, diperpanjang sendiri sampai kamu membatalkannya.",
+					"source": "https://bonekit.com/pricing/"
+				},
+				{
+					"en": "If your account is in Indonesia, you can also pay by QRIS, with a bank or e-wallet app.",
+					"id": "Kalau akunmu di Indonesia, bayar dengan QRIS, memakai aplikasi bank atau dompet digital.",
+					"source": "https://bonekit.com/pricing/"
+				},
+				{
+					"en": "By QRIS, in Indonesia, you pay each month yourself.",
+					"id": "Dengan QRIS, kamu membayar sendiri setiap bulan.",
+					"source": "https://bonekit.com/pricing/"
+				},
+				{
+					"en": "A plan paid by QRIS ends by itself. We send you an email 3 days before.",
+					"id": "Paket yang dibayar dengan QRIS berakhir sendiri. Kami mengirim email 3 hari sebelumnya.",
 					"source": "https://bonekit.com/pricing/"
 				},
 				{
@@ -734,8 +779,8 @@
 					"source": "https://bonekit.com/pricing/"
 				},
 				{
-					"en": "You sign in with your email address and pay at Whop, a company for payments. You have to be 18 or older. If your country charges tax, it may be added when you pay.",
-					"id": "Kamu masuk dengan alamat email dan membayar di Whop, sebuah perusahaan pembayaran. Umurmu harus 18 tahun atau lebih. Kalau negaramu mengenakan pajak, pajaknya bisa ditambahkan saat kamu membayar.",
+					"en": "You sign in with your email address and pay by card at Whop, or by QRIS at SumoPod. Both are companies for payments. You have to be 18 or older. By card, tax may be added when you pay.",
+					"id": "Kamu masuk dengan alamat email dan membayar dengan QRIS di SumoPod, atau dengan kartu di Whop. Keduanya perusahaan pembayaran. Umurmu harus 18 tahun atau lebih. Dengan kartu, pajak bisa ditambahkan saat kamu membayar.",
 					"source": "https://bonekit.com/pricing/"
 				},
 				{
@@ -759,8 +804,8 @@
 			"topic": "What is out",
 			"facts": [
 				{
-					"en": "The newest release is 0.1.0-alpha.21.",
-					"id": "Rilis terbaru: 0.1.0-alpha.21.",
+					"en": "The newest release is 0.1.0-alpha.22.",
+					"id": "Rilis terbaru: 0.1.0-alpha.22.",
 					"source": "https://bonekit.com/releases/"
 				},
 				{
@@ -771,7 +816,7 @@
 				{
 					"en": "The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet.",
 					"id": "File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel.",
-					"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.21"
+					"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.22"
 				}
 			]
 		},
@@ -859,12 +904,19 @@
 	"prices": {
 		"source": "https://bonekit.com/pricing/",
 		"currency": "US$",
+		"qris": {
+			"currency": "Rp",
+			"for": "accounts in Indonesia",
+			"days": 30,
+			"renews": false
+		},
 		"free": 0,
 		"plans": [
 			{
 				"name": "Small plan",
 				"nama": "Paket kecil",
 				"price": 9,
+				"qris": 175000,
 				"days": 30,
 				"credits": 900
 			},
@@ -872,6 +924,7 @@
 				"name": "Large plan",
 				"nama": "Paket besar",
 				"price": 19,
+				"qris": 370000,
 				"days": 30,
 				"credits": 1900
 			}
@@ -879,10 +932,12 @@
 		"extra": [
 			{
 				"price": 5,
+				"qris": 99000,
 				"credits": 500
 			},
 			{
 				"price": 10,
+				"qris": 195000,
 				"credits": 1000
 			}
 		],
@@ -919,29 +974,29 @@
 		{
 			"system": "macOS, Apple chips",
 			"out": true,
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-editor-macos-arm64.dmg",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-macos-arm64.tar.gz"
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-editor-macos-arm64.dmg",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-macos-arm64.tar.gz"
 		},
 		{
 			"system": "Linux, Intel or AMD",
 			"out": true,
-			"editor_deb": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-editor-linux-x64.deb",
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-editor-linux-x64.tar.gz",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-linux-x64.tar.gz"
+			"editor_deb": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-editor-linux-x64.deb",
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-editor-linux-x64.tar.gz",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-linux-x64.tar.gz"
 		},
 		{
 			"system": "macOS, Intel chips",
 			"out": true,
 			"alpha": true,
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-editor-macos-intel.dmg",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-macos-intel.tar.gz"
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-editor-macos-intel.dmg",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-macos-intel.tar.gz"
 		},
 		{
 			"system": "Windows",
 			"out": true,
 			"alpha": true,
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-editor-windows-x64-setup.exe",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.21/bonekit-windows-x64.zip"
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-editor-windows-x64-setup.exe",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-windows-x64.zip"
 		}
 	],
 	"brand": {
