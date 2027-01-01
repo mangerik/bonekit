@@ -14,7 +14,7 @@ use rust_h265::{DecodeLimits, PixelData};
 use crate::letters;
 use crate::look::{Order, PAPER, Seen, encode, grid};
 use crate::mp4::{self, Codec, Colours, Movie, READS, Turn};
-use crate::paint::Canvas;
+use bonekit_hints::paint::Canvas;
 
 /// Seconds at once. A movement is shorter, and more time between two moments would hide it.
 const LONGEST: f64 = 10.0;

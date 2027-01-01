@@ -2227,7 +2227,8 @@ fn a_key_another_clip_and_keep_end_the_show() {
     }
     gone(&folder);
 
-    let (folder, mut window) = strikes("show-keep", "Watch", "attack");
+    // With idle in view no clip was meant, so nobody compares the others and the end comes at once.
+    let (folder, mut window) = strikes("show-keep", "Watch", "idle");
     order(&folder, 2, "end");
     wait_until(&mut window, |app| !app.agent_works());
     window.run(1);

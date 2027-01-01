@@ -422,6 +422,7 @@ impl Chat {
             let ended = document.watch_ends();
             self.keep_apart(ended.before, document);
             self.take_over();
+            self.names_others();
             if !ended.gone.is_empty() {
                 self.note(format!(
                     "What you had saved before this message is gone: {}. Undo brings it back.",
@@ -429,6 +430,7 @@ impl Chat {
                 ));
             }
         }
+        self.takes_found();
         if let Some(names) = document.told.take() {
             self.note(format!(
                 "The agent wrote over what you had saved, and it is back: {names}"
@@ -695,6 +697,7 @@ impl Chat {
             state: State::Open,
             mixed: false,
             broken: None,
+            also: None,
             asked: Some(asked),
         })));
         self.to_end = true;

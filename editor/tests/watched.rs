@@ -44,8 +44,12 @@ impl Test {
     }
 
     fn ask(&mut self) {
+        self.asks_for("Grow");
+    }
+
+    fn asks_for(&mut self, what: &str) {
         self.window.press("Say what should change");
-        self.window.harness.event(Event::Text("Grow".into()));
+        self.window.harness.event(Event::Text(what.into()));
         self.window.run(2);
         self.window.key(Key::Enter);
         if self.window.harness.query_by_label("Go on").is_some() {
@@ -495,4 +499,120 @@ fn what_comes_while_the_window_closes_is_not_lost() {
     assert!(again.text().contains(&nod) && again.text().contains("length = 1.75"));
     drop(again);
     let _ = own::remove(test.folder.parent().unwrap());
+}
+
+/// What the agent says when the editor asks it about the other clips: a folder with both files, or words.
+fn answers(test: &Test, what: &str) {
+    std::fs::write(test.folder.with_file_name("answer"), what).unwrap();
+}
+
+/// How many messages the agent was given.
+fn prompts(test: &Test) -> usize {
+    let heard = std::fs::read_to_string(test.folder.with_file_name("heard.jsonl")).unwrap();
+    heard.matches("\"session/prompt\"").count()
+}
+
+/// Her hair is red, and not only when she strikes.
+fn red(drawing: &str) -> String {
+    let shades = ["#6B3F86", "#4C2A66", "#40225A"];
+    let red = shades
+        .iter()
+        .fold(drawing.to_string(), |d, s| d.replace(s, "#D02010"));
+    assert_ne!(red, drawing);
+    red
+}
+
+/// How often the window names other clips, after time enough to look at them.
+fn found(test: &mut Test) -> usize {
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(1500) {
+        std::thread::sleep(Duration::from_millis(20));
+        test.window.run(1);
+    }
+    test.said("Also changed")
+}
+
+#[test]
+fn a_wish_for_one_clip_stays_in_that_clip() {
+    let mut test = Test::open("one-clip");
+    test.ends();
+    let [text, drawing] = test.disk();
+    let (slow, all_red) = (longer(&text), red(&drawing));
+    let place = test.folder.with_file_name("slow");
+    std::fs::create_dir_all(&place).unwrap();
+    std::fs::write(place.join(FILES[0]), &slow).unwrap();
+    std::fs::write(place.join(FILES[1]), &drawing).unwrap();
+    let take_back = |test: &mut Test| {
+        test.window.press("Take back");
+        test.window.settle();
+        assert_eq!(test.disk(), [text.clone(), drawing.clone()]);
+    };
+
+    // It hears that the other clips are red too, and mends that in the same run.
+    let so_far = prompts(&test);
+    answers(&test, &place.display().to_string());
+    test.asks_for("Grow red hair in attack");
+    test.writes([&slow, &all_red]);
+    test.ends();
+    assert_eq!(prompts(&test), so_far + 2);
+    assert_eq!(found(&mut test), 0);
+    assert_eq!(test.disk(), [slow.clone(), drawing.clone()]);
+    take_back(&mut test);
+
+    // It does not get it right, and the person reads which ones. One press keeps only what was meant.
+    answers(&test, "That is how it should be.");
+    test.asks_for("Grow red hair in attack");
+    test.writes([&slow, &all_red]);
+    test.ends();
+    assert_eq!(prompts(&test), so_far + 4);
+    assert!(found(&mut test) > 0);
+    test.window.picture("chat-also-changed");
+    // Here the red of the strike would go as well, so the agent has to do it.
+    answers(&test, "EVERYWHERE");
+    test.window.press("Keep only attack");
+    test.wait(|test| test.said("Only attack was meant to change") > 0 && !test.works());
+
+    test.gone();
+}
+
+#[test]
+fn one_press_takes_back_what_was_not_meant() {
+    let mut test = Test::open("one-press");
+    test.ends();
+    let [text, drawing] = test.disk();
+    let hurt = ["[0.26, [50, 6,", "[0.26, [-90, 6,"];
+    let both = |text: &str| longer(text).replacen(hurt[0], hurt[1], 1);
+    assert_ne!(both(&text), longer(&text));
+
+    // The whole character was meant, and nobody is bothered.
+    answers(&test, "EVERYWHERE");
+    test.asks_for("Grow attack and all the others");
+    test.writes([&both(&text), &drawing]);
+    test.ends();
+    assert_eq!(prompts(&test), 3);
+    assert_eq!(found(&mut test), 0);
+    assert_eq!(test.said("EVERYWHERE"), 0);
+    test.window.press("Take back");
+    test.window.settle();
+
+    // The agent leaves it, and the person has worked on another clip meanwhile. That one is no change of the agent.
+    answers(&test, "That is how it should be.");
+    test.asks_for("Grow a slower attack");
+    let nod = test.adds_a_nod();
+    test.writes([&both(&text), &drawing]);
+    test.ends();
+    assert!(test.here()[0].contains(&nod));
+    test.window.press("Chat");
+    assert!(found(&mut test) > 0);
+    assert_eq!(test.said("Also changed hurt"), 1);
+    test.window.picture("chat-also-changed-one");
+    test.window.press("Keep only attack");
+    test.window.settle();
+    let now = test.disk();
+    assert!(now[0].contains(&nod) && now[0].contains("1.75"));
+    assert!(now[0].contains(hurt[0]) && !now[0].contains(hurt[1]));
+    assert_eq!((test.said("Also changed"), &now[1]), (0, &drawing));
+    test.undo();
+    assert!(test.here()[0].contains(hurt[1]));
+    test.gone();
 }

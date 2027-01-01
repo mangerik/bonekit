@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use bonekit_play::{Character, Frame, Layer};
 
 use crate::look::{PAPER, encode};
-use crate::paint::{Canvas, View};
+use bonekit_hints::paint::{Canvas, View};
 
 /// As in tests/pictures.gd.
 const CELL: [usize; 2] = [540, 460];

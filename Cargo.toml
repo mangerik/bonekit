@@ -18,6 +18,9 @@ opt-level = 2
 # The same for the pictures that it traces.
 [profile.dev.package.bonekit-core]
 opt-level = 2
+# And for the clips that it compares and paints.
+[profile.dev.package.bonekit-hints]
+opt-level = 2
 # And for the arms that look for their way past the head.
 [profile.dev.package.bonekit-moves]
 opt-level = 2

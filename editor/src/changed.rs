@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 
 use crate::agent::Changes;
+use crate::chat::asked::few;
 use crate::joints;
 use crate::look::figure;
 use crate::motion;
@@ -98,6 +99,14 @@ pub fn tell(old: &[String; 2], new: &[String; 2]) -> Told {
 /// A sentence of its own.
 pub fn said(text: &str) -> Row {
     row("", text.into())
+}
+
+/// Clips that were not meant.
+pub fn others(clips: &[String]) -> Row {
+    Row {
+        clip: clips.first().cloned(),
+        ..row("Also changed", few(clips))
+    }
 }
 
 /// The same for something that was just made. What it began with says nothing to whoever asked for it.

@@ -8,7 +8,7 @@ use bonekit_core::{About, Problem, Scene};
 use kurbo::Rect;
 
 use crate::look::{Order, PAPER, Seen, encode, frame};
-use crate::paint::{Canvas, View};
+use bonekit_hints::paint::{Canvas, View};
 
 /// Says at every place what such a folder is.
 pub const ALONE: &str = "just a drawing: nothing moves yet, because there is no character.toml";

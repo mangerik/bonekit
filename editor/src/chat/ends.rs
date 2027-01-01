@@ -24,6 +24,9 @@ pub(super) struct Judging {
     half: Option<Instant>,
     /// The agent was told what is wrong. That is said once.
     told: bool,
+    /// It was told that other clips have changed. That is said once too.
+    pub(super) told_others: bool,
+    pub(super) looks: Option<super::others::Looks>,
 }
 
 impl Judging {
@@ -65,6 +68,13 @@ impl Chat {
         if !self.judging.waits || self.judging.half.is_some_and(early) {
             return;
         }
+        // Somebody looks at the other clips already. To build the character takes too long for every frame.
+        if self.judging.looks.is_some() {
+            if !self.looks_at_others(document) {
+                self.judged();
+            }
+            return;
+        }
         document.look_now();
         let files = document.on_disk().map(String::clone);
         let (stuck, problem) = (self.run_is_stuck(), broken(&files));
@@ -72,12 +82,12 @@ impl Chat {
             self.judging.half = Some(Instant::now());
             return;
         }
-        (self.judging.waits, self.judging.half) = (false, None);
+        self.judging.half = None;
         let works = self.talk.as_mut().filter(|t| t.phase == Phase::Works);
         if let Some(talk) = works.filter(|t| t.before != files && !stuck && !self.judging.told)
             && let Some(problem) = &problem
         {
-            self.judging.told = true;
+            (self.judging.told, self.judging.waits) = (true, false);
             let words = json!([{ "type": "text", "text": mend(problem) }]);
             let params = json!({ "sessionId": talk.session, "prompt": words });
             talk.call(Asked::Prompt, "session/prompt", params);
@@ -85,7 +95,17 @@ impl Chat {
                 "The character cannot be built like this yet, so the agent was asked to mend it.",
             );
         }
-        self.ends(None);
+        if problem.is_some() || !self.looks_at_others(document) {
+            self.judged();
+        }
+    }
+
+    /// Everything was looked at.
+    fn judged(&mut self) {
+        self.judging.waits = false;
+        if self.run_is_stuck() || !self.tells_of_others() {
+            self.ends(None);
+        }
     }
 
     /// The card of a message that goes on with what was left unfinished tells and takes back both.

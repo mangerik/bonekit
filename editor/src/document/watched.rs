@@ -13,7 +13,7 @@ use crate::colours;
 use crate::text::{NAMED, Outline};
 
 /// What character.toml says, by section and name. Spaces, comments and the order say nothing.
-type Said = BTreeMap<String, BTreeMap<String, Value>>;
+pub(super) type Said = BTreeMap<String, BTreeMap<String, Value>>;
 
 /// Since the message was sent.
 pub(super) struct Watched {
@@ -55,7 +55,7 @@ enum Came<B> {
     Broken,
 }
 
-fn said(text: &str) -> Option<Said> {
+pub(super) fn said(text: &str) -> Option<Said> {
     let mut out = Said::new();
     let mut put = |section: String, value: Value| match value {
         Value::Table(all) => out
@@ -91,7 +91,7 @@ fn plain(value: Value) -> Value {
 }
 
 /// The lines of a section, from its heading to its last entry.
-fn block<'t>(text: &'t str, section: &str) -> Option<(usize, &'t str)> {
+pub(super) fn block<'t>(text: &'t str, section: &str) -> Option<(usize, &'t str)> {
     let (mut at, mut start, mut end) = (0, None, 0);
     for line in text.split_inclusive('\n') {
         let one = line.trim();
@@ -111,13 +111,13 @@ fn block<'t>(text: &'t str, section: &str) -> Option<(usize, &'t str)> {
     start.map(|start| (start, text[start..end].trim_end()))
 }
 
-fn append(text: &mut String, block: &str) {
+pub(super) fn append(text: &mut String, block: &str) {
     let line = if text.contains("\r\n") { "\r\n" } else { "\n" };
     *text = format!("{}{line}{line}{block}{line}", text.trim_end());
 }
 
 /// `text` with this entry as `mine` has it, or without it if that has none.
-fn with_entry(text: &str, mine: &str, section: &str, name: &str) -> Option<String> {
+pub(super) fn with_entry(text: &str, mine: &str, section: &str, name: &str) -> Option<String> {
     let (now, from) = (Outline::read(text).ok()?, Outline::read(mine).ok()?);
     let find = |outline: &Outline| {
         let all = outline.clip_with_names(section).into_iter();
@@ -523,6 +523,11 @@ impl Document {
     pub fn watch(&mut self) {
         let knows = self.agent_knows.take();
         self.watched = Some(Watched::new(self.on_disk(), knows));
+    }
+
+    /// The files that the agent was given, with all that the person has saved since. None if the two cannot be told apart.
+    pub fn before_agent(&self) -> Option<[String; 2]> {
+        self.watched.as_ref()?.ended().before
     }
 
     pub fn is_watched(&self) -> bool {

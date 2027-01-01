@@ -2,6 +2,8 @@
 //! show only when the character moves, and drawings that were taken from an example.
 
 mod apart;
+mod others;
+pub mod paint;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -11,6 +13,7 @@ use bonekit_play::{Character, Pose, Shape, Skin, Slot, in_the_air, run};
 use kurbo::Affine;
 
 use apart::{Apart, Moved};
+pub use others::{differs, others};
 
 /// Checksums of the paths in the example characters, one line for each character: its name, then the sums. Written by the
 /// test at the end of this file.

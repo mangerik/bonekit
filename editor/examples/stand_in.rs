@@ -374,6 +374,21 @@ impl Agent {
             }
             // What the editor says at the end. This one does not get it right.
             "[From" if Path::new("../stubborn").is_file() => words("That is how it should be."),
+            // Or it has an answer ready: a folder with both files as they should be, or something to say.
+            "[From" if Path::new("../answer").is_file() => {
+                let answer = std::fs::read_to_string("../answer").unwrap();
+                if !Path::new(&answer).is_dir() {
+                    words(&answer);
+                    return "end_turn";
+                }
+                for file in ["drawing.svg", "character.toml"] {
+                    let edit =
+                        json!({ "title": "Edit", "kind": "edit", "locations": [{ "path": file }] });
+                    std::fs::copy(Path::new(&answer).join(file), file).unwrap();
+                    step(file, edit, json!({}));
+                }
+                words("Only that one now.");
+            }
             "[From" | "Finish" => {
                 self.half(true);
                 words("It is whole now.");

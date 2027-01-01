@@ -12,7 +12,7 @@ use bonekit_core::gate::{self, Credit, Piece, Refused};
 use bonekit_play::{Character, Clip, Pose};
 use serde::Serialize;
 
-use crate::paint::{Canvas, View};
+use bonekit_hints::paint::{Canvas, View};
 
 pub const HELP: &str = "\
 bonekit gate <in> <out> [--credit <file.json>] [--json]

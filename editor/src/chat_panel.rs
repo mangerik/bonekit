@@ -16,6 +16,7 @@ use crate::agents::{MAKERS, SERVICE};
 use crate::attach::{self, Attached, CHIP, Picture, Press, READS};
 use crate::changed::{self, Told};
 use crate::chat::asked::{Asks, Being, Came, few};
+use crate::chat::others::is_for_the_editor;
 use crate::chat::service::{Act, Stand, number};
 use crate::chat::{Changed, Chat, Item, Message, Phase, Question, Sheet, State, Step};
 use crate::document::Document;
@@ -101,6 +102,8 @@ enum Wish {
     Again(usize),
     /// The agent goes on where it was cut off.
     Finish(usize),
+    /// Only what was meant stays, and the other clips are as before.
+    Only(usize),
     /// It is to be something else.
     Become(Being),
     Show(Arc<Picture>),
@@ -1041,6 +1044,9 @@ impl Chat {
             let mut before_step: Option<f32> = None;
             for (i, item) in self.items.iter().enumerate() {
                 let is_step = matches!(item, Item::Step(_));
+                if matches!(item, Item::Agent { text, .. } if is_for_the_editor(text)) {
+                    continue;
+                }
                 if let Item::Step(Step { words: None, .. }) = item {
                     continue;
                 }
@@ -1136,6 +1142,7 @@ impl Chat {
             Wish::Before(i) => self.show_before(i, document),
             Wish::Again(i) => self.once_again(i, document),
             Wish::Finish(i) => self.let_it_finish(i, document, ui.ctx()),
+            Wish::Only(i) => self.keep_only(i, document, ui.ctx()),
             Wish::Become(being) => self.become_another(being, document, ui.ctx()),
             Wish::GoOn => self.go_on(document, ui.ctx()),
             Wish::TryAgain => self.try_again(document, ui.ctx()),
@@ -1771,7 +1778,17 @@ fn changed(
         clip: None,
         rows: vec![changed::said(UNFINISHED)],
     });
-    let told = unfinished.as_ref().unwrap_or(&c.told);
+    // It was about one clip, and others look different too.
+    let also = c
+        .also
+        .as_ref()
+        .filter(|_| matches!(c.state, State::Open | State::Asks) && unfinished.is_none());
+    let others = also.map(|also| {
+        let mut told = c.told.clone();
+        told.rows.push(changed::others(&also.names));
+        told
+    });
+    let told = unfinished.as_ref().or(others.as_ref()).unwrap_or(&c.told);
     let unfinished = unfinished.is_some();
     let plain = |text: &str| p.layout_no_wrap(text.into(), look::font(TEXT, SIZE), BRIGHT);
     let long = told.rows.iter().map(|r| plain(&r.name).size().x);
@@ -1818,6 +1835,8 @@ fn changed(
     } else {
         10.0 + look::BUTTON
     };
+    let only = also.map(|also| format!("Keep only {}", few(&also.meant)));
+    let buttons = buttons + only.as_ref().map_or(0.0, |_| look::BUTTON + 6.0);
     // A drawing that has begun to move shows itself, and what it is.
     let made = c.asked.as_ref().and_then(|a| a.made.as_ref());
     let made = made.filter(|_| c.state == State::Open && leads);
@@ -1971,6 +1990,15 @@ fn changed(
         p.galley(pos2(card.left() + PAD, y), asks, BRIGHT);
         y += high + 10.0;
     }
+    if let Some(name) = &only {
+        let wide = look::button_width(&p, name, false).min(inner);
+        let r = Rect::from_min_size(pos2(card.left() + PAD, y), vec2(wide, look::BUTTON));
+        let weight = if leads { Weight::Solid } else { Weight::Ghost };
+        if look::button(ui, r, None, name, weight).clicked() {
+            wish = Some(Wish::Only(i));
+        }
+        y += look::BUTTON + 6.0;
+    }
     let mut x = card.left() + PAD;
     let mut press = |ui: &Ui, name: &str, weight: Weight| {
         let size = vec2(look::button_width(&p, name, false), look::BUTTON);
@@ -1990,7 +2018,11 @@ fn changed(
             }
         }
         State::Open => {
-            let first = if leads { Weight::Solid } else { Weight::Ghost };
+            let first = if leads && only.is_none() {
+                Weight::Solid
+            } else {
+                Weight::Ghost
+            };
             let back = if unfinished { first } else { Weight::Ghost };
             if !unfinished && press(ui, "Keep", first) {
                 wish = Some(Wish::Keep(i));

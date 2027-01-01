@@ -1,6 +1,6 @@
 //! Names, seconds and pins on a picture. Letters of 3 x 5 pixels, so that no font has to come along.
 
-use crate::paint::Canvas;
+use bonekit_hints::paint::Canvas;
 
 const SIGNS: &str = "abcdefghijklmnopqrstuvwxyz0123456789._- ";
 /// Five rows for each sign, each the sum of 4, 2 and 1 for its left, middle and right pixel.

@@ -6,7 +6,7 @@ use bonekit_core::{MOST_PIXELS, PICTURE, Pixels};
 use bonekit_play::{Character, Frame};
 
 use crate::look::PAPER;
-use crate::paint::{Canvas, View};
+use bonekit_hints::paint::{Canvas, View};
 
 /// Px of the height on which the two are compared.
 const FINE: usize = 160;

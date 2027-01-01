@@ -8,7 +8,6 @@ mod letters;
 mod look;
 mod mcp;
 mod mp4;
-mod paint;
 #[cfg(test)]
 mod pictures;
 mod ready;

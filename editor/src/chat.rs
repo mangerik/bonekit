@@ -3,6 +3,7 @@
 
 pub mod asked;
 mod ends;
+pub mod others;
 pub mod service;
 
 use std::cell::RefCell;
@@ -113,6 +114,8 @@ pub struct Changed {
     pub mixed: bool,
     /// Why no character can be built from what it has left. It is unfinished work then, and no result.
     pub broken: Option<String>,
+    /// The clips that look different too, although the message was about another one.
+    pub also: Option<others::Also>,
     /// What was asked for in the drawing, whose answer came in one piece.
     pub asked: Option<asked::Asked>,
 }
@@ -336,6 +339,14 @@ pub struct Chat {
     once_more: bool,
     /// What is looked at before a message counts as done.
     judging: ends::Judging,
+    /// The clips that the last message is about, if it is about some.
+    meant: Vec<String>,
+    /// What was found in the others, until it is on the card.
+    found_others: Option<others::Found>,
+    /// Somebody looks at them for a card.
+    looks_after: Option<others::Looks>,
+    /// To wake the window.
+    ctx: Option<egui::Context>,
 }
 
 impl Default for Chat {
@@ -389,6 +400,10 @@ impl Default for Chat {
             broken: false,
             once_more: false,
             judging: ends::Judging::default(),
+            meant: vec![],
+            found_others: None,
+            looks_after: None,
+            ctx: None,
         }
     }
 }
@@ -1058,6 +1073,13 @@ impl Chat {
         // Until the agent says that it is done.
         self.broken = true;
         self.judging = ends::Judging::default();
+        (self.found_others, self.looks_after) = (None, None);
+        self.ctx = Some(ctx.clone());
+        // Of something that is only being made, everything is meant.
+        self.meant = match self.fresh {
+            true => vec![],
+            false => others::meant(&message, &files[0]),
+        };
         let again = std::mem::take(&mut self.once_more);
         let asks = message.asks.clone();
         let asks = asks.or_else(|| document.is_drawing().then(Asks::default));
@@ -1755,6 +1777,7 @@ impl Chat {
             self.brought = changed::new_move(&before, &after);
             self.items.push(Item::Changed(Box::new(Changed {
                 broken: ends::broken(&after),
+                also: None,
                 before,
                 after,
                 told,

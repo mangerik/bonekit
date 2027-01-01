@@ -11,8 +11,8 @@ use bonekit_play::{
 };
 use kurbo::Vec2;
 
-use crate::paint::{Canvas, View};
 use crate::{beside, drawing, film, letters};
+use bonekit_hints::paint::{Canvas, View};
 
 pub const PAPER: [u8; 4] = [0xe9, 0xee, 0xf2, 255];
 const GROUND: [u8; 4] = [0xb8, 0xc4, 0xcc, 255];

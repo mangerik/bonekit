@@ -1,5 +1,6 @@
 //! The character that is open: its files, the last good result of compiling them, and what is wrong with them.
 
+pub mod only;
 mod request;
 mod watched;
 
