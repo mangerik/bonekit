@@ -1239,6 +1239,7 @@ impl Chat {
                     before: files.clone(),
                     now: files,
                     waits: Some(message),
+                    recap: self.recap.take(),
                     ..talk
                 });
             }

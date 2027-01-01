@@ -4,6 +4,7 @@
 pub mod asked;
 mod ends;
 pub mod others;
+mod recap;
 pub mod service;
 
 use std::cell::RefCell;
@@ -188,6 +189,8 @@ struct Talk {
     waits: Option<Message>,
     /// The words before the first message, for an agent that has no other place for them.
     intro: Option<String>,
+    /// What was said in the chat that this one goes on with.
+    recap: Option<String>,
     stopping: Option<Instant>,
     /// Whether it takes pictures.
     sees: bool,
@@ -345,6 +348,13 @@ pub struct Chat {
     found_others: Option<others::Found>,
     /// Somebody looks at them for a card.
     looks_after: Option<others::Looks>,
+    /// How long the chat is for the agent, in tokens, and when it was last used in this window.
+    tokens: u64,
+    last_word: Option<Instant>,
+    /// What a chat that was taken up again had begun with, if that was a recap.
+    earlier_words: String,
+    /// Goes along with the next message.
+    recap: Option<String>,
     /// To wake the window.
     ctx: Option<egui::Context>,
 }
@@ -403,6 +413,10 @@ impl Default for Chat {
             meant: vec![],
             found_others: None,
             looks_after: None,
+            tokens: 0,
+            last_word: None,
+            earlier_words: String::new(),
+            recap: None,
             ctx: None,
         }
     }
@@ -606,6 +620,9 @@ impl Chat {
         self.items.clear();
         self.cost = None;
         self.broken_off = None;
+        (self.tokens, self.last_word) = (0, None);
+        self.earlier_words.clear();
+        self.recap = None;
         self.unsent = None;
         self.makes = false;
         self.fresh = false;
@@ -1065,6 +1082,15 @@ impl Chat {
         self.attached.clear();
         self.film = None;
         self.trouble = None;
+        if let Some(recap) = self.begins_anew() {
+            self.stop_agent();
+            self.broken_off = None;
+            self.recap = Some(recap);
+            self.note(format!(
+                "This chat was long and has rested, so {} begins anew with a short summary of it. That costs much less.",
+                agent.name
+            ));
+        }
         self.items.push(Item::Person(message.clone()));
         if let Some((talk, _)) = self.unsent.take().and_then(|u| u.again) {
             self.broken_off.get_or_insert(talk);
@@ -1103,7 +1129,12 @@ impl Chat {
                         ));
                     }
                     let again = self.broken_off.take().map(|t| (t, false));
-                    self.talk = Some(Talk { again, ..talk });
+                    let recap = self.recap.take();
+                    self.talk = Some(Talk {
+                        again,
+                        recap,
+                        ..talk
+                    });
                 }
                 Err(text) => {
                     let (message, again) = (self.last_message(), None);
@@ -1171,6 +1202,7 @@ impl Chat {
             since: Instant::now(),
             waits: None,
             intro: None,
+            recap: None,
             stopping: None,
             sees: false,
             steers: false,
@@ -1585,7 +1617,11 @@ impl Chat {
         let Some(text) = update.pointer("/content/text").and_then(Value::as_str) else {
             return;
         };
-        let text = own_words(&acp::clean_words(text));
+        let text = acp::clean_words(text);
+        if let Some((lines, _)) = recap::split(after_intro(&text)) {
+            self.earlier_words = lines.into();
+        }
+        let text = own_words(&text);
         if !text.is_empty() {
             self.items.push(Item::Person(Message {
                 text,
@@ -1629,6 +1665,7 @@ impl Chat {
                 }
             }
             Some("usage_update") => {
+                self.tokens = update["used"].as_u64().unwrap_or(self.tokens);
                 if let (Some(talk), Some(amount)) = (
                     &mut self.talk,
                     update.pointer("/cost/amount").and_then(Value::as_f64),
@@ -1701,6 +1738,7 @@ impl Chat {
 
     /// The message is done, or given up. `end` says why, if it did not simply end.
     fn finish(&mut self, end: Option<&str>) {
+        self.last_word = Some(Instant::now());
         self.judging = ends::Judging::default();
         for item in &mut self.items {
             match item {
@@ -1912,16 +1950,16 @@ impl Talk {
         let about = message.view.iter().chain(&message.film);
         let about: String = about.map(|v| format!("\n\n[{v}]")).collect();
         let text = format!("{}{about}", message.text.trim());
-        let intro = self
-            .intro
-            .take()
+        let intro = [self.intro.take(), self.recap.take()];
+        let intro = intro
+            .into_iter()
+            .flatten()
             .map(|text| json!({ "type": "text", "text": text }));
         let pictures = message
             .pictures
             .iter()
             .map(|p| json!({ "type": "image", "mimeType": p.kind, "data": acp::base64(&p.bytes) }));
         let blocks: Vec<Value> = intro
-            .into_iter()
             .chain([json!({ "type": "text", "text": text })])
             .chain(pictures)
             .collect();
@@ -1987,12 +2025,19 @@ fn models(options: &Value) -> Option<Models> {
     })
 }
 
-/// A message without the lines in brackets at its end, and without the introduction.
+/// What comes after the introduction, which is one line. Some agents repeat all parts of a message as one text.
+fn after_intro(text: &str) -> &str {
+    match text.starts_with("You are talking with a person inside the Bonekit editor") {
+        true => text.split_once('\n').map_or("", |(_, rest)| rest),
+        false => text,
+    }
+}
+
+/// A message without the lines in brackets at its end, and without what the editor had put before it.
 fn own_words(text: &str) -> String {
-    if text.starts_with("You are talking with a person inside the Bonekit editor")
-        || text == service::CLOSE
-        || text.starts_with(ends::FROM_HERE)
-    {
+    let text = after_intro(text);
+    let text = recap::split(text).map_or(text, |(_, rest)| rest);
+    if text == service::CLOSE || text.starts_with(ends::FROM_HERE) {
         return String::new();
     }
     let mut text = text.trim();
@@ -2472,7 +2517,10 @@ mod tests {
             for alone in [false, true] {
                 let intro = acp::intro(Path::new(program), false, alone);
                 assert_eq!(own_words(&intro), "");
-                assert_eq!(own_words(&(intro.clone() + acp::STRANGER)), "");
+                let strange = intro.clone() + acp::STRANGER;
+                assert_eq!(own_words(&strange), "");
+                // As OpenCode repeats it.
+                assert_eq!(own_words(&format!("{strange}\nHigher\n\n[hero]")), "Higher");
                 assert_eq!(
                     intro.contains("no character.toml") || intro.contains("write no "),
                     alone

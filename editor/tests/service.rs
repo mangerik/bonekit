@@ -1243,6 +1243,71 @@ fn an_account_that_is_gone() {
     assert!(!said(&window, "Too many requests"));
 }
 
+/// An agent sends the whole chat with every call, and after a while its maker has forgotten it and wants the full price.
+#[test]
+#[ignore = "needs bonekit-ai and the fake gateway"]
+fn a_long_chat_that_has_rested_begins_anew() {
+    let place = Place::new("ai-long");
+    let _ = std::fs::remove_file(kit::settings().join("chat.txt"));
+    drop(place.ready(&OWN, Some(1240)));
+    let go_on = "Go on with the earlier conversation";
+    let note =
+        "This chat was long and has rested, so Bonekit AI begins anew with a short summary of it.";
+
+    let mut window = place.once_more();
+    choose(&mut window, "Agent: Claude Code", "Fake small");
+    wait_for(&mut window, COST);
+    tell(&mut window, "remember that her cheeks are always yellow");
+    wait_for(&mut window, "Done in ");
+    drop(window);
+
+    let mut window = place.once_more();
+    window.press(go_on);
+    wait_for(&mut window, "I said this then.");
+    wait_for(&mut window, COST);
+    tell(&mut window, "hello again");
+    wait_for(&mut window, "Done in ");
+    wait_for(&mut window, note);
+    show(&mut window, "long-rested");
+    assert_eq!(
+        ["new", "resume"].map(|m| place.asked(&format!("session/{m}"))),
+        [2, 0]
+    );
+    let heard = place.heard();
+    let last = heard.iter().rfind(|m| m["method"] == "session/prompt");
+    let parts = last.unwrap()["params"]["prompt"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let texts: Vec<&str> = parts.iter().filter_map(|p| p["text"].as_str()).collect();
+    let [.., recap, words] = texts[..] else {
+        panic!("{texts:?}");
+    };
+    assert!(
+        recap
+            .contains("Person: remember that her cheeks are always yellow\nYou: I said this then."),
+        "{recap}"
+    );
+    assert!(words.starts_with("hello again"), "{words}");
+
+    // The next message goes into the same chat, and is not preceded by it once more.
+    tell(&mut window, "hello once more");
+    while place.asked("session/prompt") < 3 || window.harness.state().agent_works() {
+        std::thread::sleep(Duration::from_millis(10));
+        window.run(1);
+    }
+    let heard = place.heard();
+    let last = heard.iter().rfind(|m| m["method"] == "session/prompt");
+    assert!(!last.unwrap().to_string().contains("begins anew"));
+    drop(window);
+
+    // Read again, it has the words of the person and not those of the editor.
+    let mut window = place.once_more();
+    window.press(go_on);
+    wait_for(&mut window, "I said this then.");
+    assert!(said(&window, "hello again") && !said(&window, "[From the Bonekit editor"));
+}
+
 /// The agent of Bonekit AI keeps what was said, and the editor which conversation it was.
 #[test]
 #[ignore = "needs bonekit-ai and the fake gateway"]

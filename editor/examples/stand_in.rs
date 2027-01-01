@@ -130,7 +130,15 @@ impl Agent {
             .lines()
             .filter_map(|l| serde_json::from_str::<Value>(l).ok());
         for message in heard.filter(|m| m["method"] == "session/prompt") {
-            let content = &message["params"]["prompt"][0];
+            // All parts in one text, as OpenCode does it.
+            let parts = message["params"]["prompt"].as_array().unwrap().iter();
+            let parts: Vec<&str> = parts.filter_map(|p| p["text"].as_str()).collect();
+            let text = parts.join("\n");
+            if text.contains("remember") {
+                // It was a long one.
+                update(json!({ "sessionUpdate": "usage_update", "used": 50_000, "size": 200_000 }));
+            }
+            let content = json!({ "type": "text", "text": text });
             update(json!({ "sessionUpdate": "user_message_chunk", "content": content }));
             let edit = json!({ "name": "Edit", "title": "Edit", "kind": "edit", "locations": [{ "path": "drawing.svg" }] });
             step("then", edit, json!({}));
