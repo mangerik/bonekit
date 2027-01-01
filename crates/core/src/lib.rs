@@ -9,6 +9,7 @@ mod hints;
 mod mesh;
 mod new;
 mod problem;
+mod recolor;
 mod rig;
 mod svg;
 mod trace;
@@ -25,6 +26,7 @@ pub use new::{
     make_from_picture, make_shared,
 };
 pub use problem::{About, Problem};
+pub use recolor::{Recolor, Recolored, recolor};
 pub use rig::{BY_ITSELF, PartOnBones};
 pub use svg::around::around;
 pub use svg::merge::{changes, join, merge};

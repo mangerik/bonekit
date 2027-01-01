@@ -21,7 +21,7 @@ async function tools(client, who) {
 	expect(client.getServerVersion()?.name === 'bonekit', `${who}: learns who answers`, client.getServerVersion());
 	expect(client.getInstructions()?.includes('Call `guide` first'), `${who}: gets the instructions`, client.getInstructions());
 	const listed = (await client.listTools()).tools.map((tool) => tool.name);
-	expect(listed.join() === 'guide,new,check,look,move,text,build', `${who}: sees seven tools`, listed);
+	expect(listed.join() === 'guide,new,check,look,move,recolor,text,build', `${who}: sees eight tools`, listed);
 	const call = (name, args = {}) => client.callTool({ name, arguments: args });
 	const folder = `${who.split(' ')[0]}/hero`;
 	const guide = await call('guide');

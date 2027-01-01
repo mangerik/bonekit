@@ -99,6 +99,20 @@ pub fn find(
             add(name, "nothing-moves", vec![], text);
             continue;
         }
+        let open = never_hidden(c, i);
+        if !open.is_empty() {
+            let lines: Vec<String> = open
+                .iter()
+                .map(|n| format!("\"{n}.opacity\" = 0"))
+                .collect();
+            let text = format!(
+                "[{}]: {} comes and goes in it, but nothing hides it anywhere else, so it is seen at rest and in every other clip. Write into [rest]: {}",
+                section(name),
+                open.join(", "),
+                lines.join(" and ")
+            );
+            add(name, "seen-everywhere", open, text);
+        }
         let Some(apart) = &mut apart else {
             continue;
         };
@@ -285,6 +299,23 @@ fn carrier(skin: &Skin, point: usize) -> Option<usize> {
         .iter()
         .max_by(|a, b| share(a).total_cmp(&share(b)));
     most.map(|(bone, ..)| *bone)
+}
+
+/// What a clip lets come and go again, and what is seen all the time as soon as the clip is over: the second drawing of a
+/// part in another colour, for which nobody has said that it is hidden at rest.
+fn never_hidden(c: &Character, clip: usize) -> Vec<String> {
+    let idle = c.clip("idle").expect("looked up when the file was read");
+    let tracks = c.clips[clip].tracks.iter().filter(|_| clip != idle);
+    let open = tracks.filter_map(|track| {
+        let channel = &c.channels[track.channel];
+        let name = channel.name.strip_suffix(".opacity")?;
+        let (first, last) = (track.values.first()?[0], track.values.last()?[0]);
+        let most = track.values.iter().map(|v| v[0]).fold(0.0, f64::max);
+        let comes_and_goes = first < 0.05 && last < 0.05 && most > 0.5;
+        let usual = c.value(idle, track.channel, 0.0)[0];
+        (comes_and_goes && usual > 0.5).then(|| name.to_string())
+    });
+    open.collect()
 }
 
 /// Whether a clip never leaves the pose in which the character stands.

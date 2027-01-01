@@ -31,9 +31,9 @@ const INSTRUCTIONS: &str = "\
 Bonekit makes vector characters that move, for games and as mascots, from two text files in a folder: drawing.svg and \
 character.toml. You write both with your own file tools; these check them and show the result.
 
-Call `guide` first, without a topic, and follow it. It says how a good character is made, step by step. \
+Call `guide` first, without a topic, and follow it. It says how a good character is made. \
 Then `new`, with `mascot` for one that plays clips, `from` for a finished web component, or `ui` to draw one yourself, `check` after each change until it finds \
-no mistakes or hints, and `look` after each change that can be seen. `move` writes a ready wave or nod. Write and change words with `text`, never draw letters. Look at every movement at the end. `build` writes the file for the game or the web page.
+no mistakes or hints, and `look` after each change that can be seen. `move` writes a ready wave; `recolor` makes one clip red. Write words with `text`, never draw letters. Look at every movement at the end. `build` writes the file for the game or the web page.
 A page plays it with `bonekit.js` and `bonekit.wasm`: `guide` with the topic button says where they are.
 
 If drawing.svg and character.toml lie in the project folder itself, that is the one to work on: do not call `new`, name \
@@ -49,8 +49,8 @@ there is no -o.";
 pub const HELP: &str = "\
 bonekit mcp [<project folder> [--films <folder>]]
 
-Connects an agent by the Model Context Protocol (MCP) over stdin and stdout. The agent gets seven tools: guide, new,
-check, look, move, text and build. They work in one folder, the one named here or else the one it is started in, and in nothing
+Connects an agent by the Model Context Protocol (MCP) over stdin and stdout. The agent gets eight tools: guide, new,
+check, look, move, recolor, text and build. They work in one folder, the one named here or else the one it is started in, and in nothing
 else. You do not start it yourself; the program in which the agent runs does. With --films, look also takes the films of
 that other folder by their whole path. The editor uses it for the films that are dropped on its chat.
 
@@ -331,6 +331,7 @@ impl Server {
             "check" => Server::check,
             "look" => Server::look,
             "move" => Server::ready,
+            "recolor" => Server::recolor,
             "text" => Server::text,
             "build" => Server::build,
             _ => return Err(fault(INVALID, format!("Unknown tool: {name}"))),
@@ -426,6 +427,16 @@ impl Server {
         let data = self.inside(&folder.join("character.toml").to_string_lossy())?;
         self.inside(&format!("{}.draft", data.display()))?;
         Ok(said(&crate::ready::write(&folder, &ask)?, false))
+    }
+
+    fn recolor(&self, given: Value) -> Result<Value, String> {
+        let ask: crate::recolor::Ask = read(given)?;
+        let folder = self.character(&ask.folder)?;
+        for file in ["drawing.svg", "character.toml"] {
+            let file = self.inside(&folder.join(file).to_string_lossy())?;
+            self.inside(&format!("{}.draft", file.display()))?;
+        }
+        Ok(said(&crate::recolor::write(&folder, &ask)?, false))
     }
 
     fn text(&self, given: Value) -> Result<Value, String> {
@@ -738,6 +749,21 @@ fn tools() -> Value {
             }),
             &["folder"],
             json!({ "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false }),
+        ),
+        tool(
+            "recolor",
+            "Lets the character pass over to another colour in one clip, and back: red when it is angry, blue when it is cold. Use it for every such wish, and never change the colours of the drawing for it, which would change every clip. Makes the second drawing of each part that has the main colour, with its eyelids, hides it in [rest], and writes the keys of its opacity into this clip, in one step that leaves both files whole. Every other clip stays as it is. The clip has to be there. Said again for the same clip, it makes the colour anew.",
+            json!({
+                "folder": folder,
+                "clip": { "type": "string", "description": "The clip that it passes over in, such as angry" },
+                "color": { "type": "string", "description": "The new colour, such as #E8303A. Lighter and darker shades of the old one go with it" },
+                "parts": { "type": "array", "items": { "type": "string" }, "description": "Only these parts, such as [\"head\"] for a face that gets red. Without it the whole character, as far as it has the main colour" },
+                "from": { "type": "number", "minimum": 0, "description": "Second of the clip at which it begins. 0 without it" },
+                "to": { "type": "number", "minimum": 0, "description": "Second at which the old colour is back. The end of the clip without it" },
+                "stay": { "type": "boolean", "description": "Stays in the new colour until the clip ends" },
+            }),
+            &["folder", "clip", "color"],
+            json!({ "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }),
         ),
         tool(
             "text",

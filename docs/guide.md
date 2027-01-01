@@ -644,6 +644,7 @@ error: hero/character.toml:44: [walk] hesd: no such bone, chain, leg, part or fa
 A **hint** stops nothing. `bonekit check` shows it when something can be built and still looks like an oversight:
 
 - something sinks deep into the ground in a clip, or nothing moves in a clip of your own;
+- a part comes and goes by its opacity in one clip, and nothing hides it in the others, such as a red copy of the body. Then it is seen in all of them. Write `"body_red.opacity" = 0` into `[rest]`;
 - a clip that is no attack has `active`, `hit` or `combo`. They do nothing there. Write the clip as [an attack](#attacks), or leave them out. `bonekit build` shows this hint too;
 - a part comes off the body in a clip although the two touch in the drawing, such as a head that leaves its neck. You get one hint for each joint, about the clip and the second with the largest gap. Look at that clip and make the movement smaller, or let the parts overlap more. If a part is meant to fly off, [write `loose = true`](#what-is-in-charactertoml);
 - a part is drawn across its bones instead of along them, a joint lies far from what it turns, or a chain lies beside its drawing;
@@ -676,6 +677,7 @@ Every hint also says what it is about, so that a program does not have to read i
 |---|---|
 | `sinks-into-ground` | Something sinks deep into the ground in a clip |
 | `nothing-moves` | Nothing moves in a clip of your own |
+| `seen-everywhere` | A part comes and goes in one clip, and is seen in every other |
 | `comes-off` | A part comes off the body in a clip |
 | `never-hits` | A clip that is no attack says when or where it hits |
 | `across-bones` | A part is drawn across its bones |
@@ -792,11 +794,11 @@ Tell the agent to run `bonekit guide` first and to follow it. It gets the way of
 
 `bonekit new` puts an `AGENTS.md` into the new folder. Most agents read a file of that name by themselves, and its few lines send them to the guide. In the folder of a mascot they also say that it is one. The build does not look at it; delete it if you like.
 
-**Connecting it.** An agent that speaks the Model Context Protocol can be given seven tools instead: `guide`, `new`, `check`, `look`, `move`, `text` and `build`. They do what the commands of these names do, and `look` hands over the picture itself. The [README](../README.md#with-an-ai-agent) says what to enter for Claude Code and opencode, and `bonekit mcp --help` has the form that many other programs use.
+**Connecting it.** An agent that speaks the Model Context Protocol can be given eight tools instead: `guide`, `new`, `check`, `look`, `move`, `recolor`, `text` and `build`. They do what the commands of these names do, and `look` hands over the picture itself. The [README](../README.md#with-an-ai-agent) says what to enter for Claude Code and opencode, and `bonekit mcp --help` has the form that many other programs use.
 
 - The tools work in one folder and nowhere else: the one in which the server starts, or the one you name, `bonekit mcp /path/to/project`. Paths and links that lead out are refused. A whole home folder is refused too.
-- Where that folder is itself the folder of a character, as in the chat of the editor, there is only this one: `new` is refused, and so are `check`, `look`, `text` and `build` for another one.
-- They use no network and start no other program. They read `drawing.svg`, `character.toml` and films that lie in the folder, and write only new character folders, `.bonekit` files, and with `text` words into `drawing.svg`.
+- Where that folder is itself the folder of a character, as in the chat of the editor, there is only this one: `new` is refused, and so are the other tools for another one.
+- They use no network and start no other program. They read `drawing.svg`, `character.toml` and films that lie in the folder, and write only new character folders, `.bonekit` files, with `text` words into `drawing.svg`, with `move` a clip into `character.toml`, and with `recolor` a colour for one clip into both.
 - The agent writes the two files with its own tools. One that cannot write files needs another program around it.
 
 You can work on the same character meanwhile. The [editor](#the-editor) shows every change of the agent within a moment, marks it, and copies what you point at as a line for the agent, see [Working with another agent](#working-with-another-agent).
@@ -1669,6 +1671,27 @@ Each is written once for everybody and fitted to yours: to the joints, the lengt
 - **Nothing is overwritten.** If there is a `[clip.wave]`, the new one is `[clip.wave_2]`.
 - **It is a beginning.** What is written is a clip like any other. Look at it, `bonekit look pip --clip wave --moments 12`, and change its keys until it belongs to this character: somebody shy waves small and late, somebody heavy slowly.
 - **A face that is only drawn stays as it is.** *Sad* lowers the head and the lids and takes the smile away where `[face]` has them. Where eyes and mouth are part of the body, only the pose can say it.
+
+### Another colour in one clip
+
+Red when it is angry, blue when it is cold, and in every other clip as it is:
+
+```sh
+bonekit recolor pip "#E8303A" --clip angry                    # passes over to red and back
+bonekit recolor pip "#E8303A" --clip angry --part head        # only the head, with its eyelids
+bonekit recolor pip "#E8303A" --clip angry --from 0.4 --to 2  # from this second to that one. --stay: until the clip ends
+```
+
+Never change the colours of the drawing for this: they are those of every clip. Each part that has the main colour gets a second drawing in the new one instead, right above the first, and only this clip shows it. Lighter and darker shades go with it. Outlines, pupils, cheeks and everything else in another colour stay. Said again for the same clip, it makes the colour anew.
+
+What it writes can also be written by hand, here for a part `body`:
+
+1. In `drawing.svg` a copy of the group `body` with the id `body_angry` and other colours, and nothing else changed.
+2. In `[parts]` the line of `body` once more, right below it, as `body_angry`. In `[rest]` `"body_angry.opacity" = 0`. Without it the copy is seen in **every** clip and at rest.
+3. Then what points at it: if `[face]` says `after = "body"`, it has to say `after = "body_angry"`, or the copy covers the face. Eyelids have the colour too: copies of `lid` and `lid_low`, and a second line for each eye in `[eyes]` that names them, hidden and shown as the body is.
+4. In `[clip.angry]` the keys: `"body_angry.opacity" = [[0.0, 0], [0.5, 1, -1.8], [1.5, 1], [2.0, 0, -1.8]]`.
+
+In this order the files build after every step. The same way shows anything in one clip only, such as a cloud of steam. The clip has to be there before, and a drawn thing for a page has [states](#states-that-last) for it.
 
 ### A movement from a film
 

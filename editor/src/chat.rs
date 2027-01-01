@@ -2036,6 +2036,19 @@ fn in_words(tool: &Tool, character: &str) -> Option<[String; 2]> {
         }
         Some("build") => return say("Built the file for the game".into(), String::new()),
         Some("text") => return say("Wrote words".into(), given("words").unwrap_or_default()),
+        Some("move") => {
+            return match given("movement") {
+                Some(one) => say("Wrote a movement".into(), one),
+                None => say("Looked up the movements".into(), String::new()),
+            };
+        }
+        Some("recolor") => {
+            let clip = given("clip").unwrap_or_default();
+            return say(
+                format!("Gave {clip} a colour"),
+                given("color").unwrap_or_default(),
+            );
+        }
         Some("check") => {
             return say(
                 format!("Checked {character}"),
@@ -2111,6 +2124,8 @@ fn doing(tool: &Tool) -> String {
         (Some("guide"), ..) => "reads the guide".into(),
         (Some("build"), ..) => "builds".into(),
         (Some("text"), ..) => "writes words".into(),
+        (Some("move"), ..) => "writes a movement".into(),
+        (Some("recolor"), ..) => "colours a clip".into(),
         (None, "edit", Some(file)) => format!("writes {file}"),
         (None, "read", Some(file)) => format!("reads {file}"),
         _ => "works".into(),
@@ -2395,6 +2410,7 @@ mod tests {
         // Words change the drawing, whatever kind an agent calls it.
         let own = |name: &str| json!({ "name": format!("mcp__bonekit__{name}"), "kind": "other" });
         assert!(tool(own("text")).writes() && !tool(own("look")).writes());
+        assert!(tool(own("recolor")).writes() && tool(own("move")).writes());
     }
 
     #[test]

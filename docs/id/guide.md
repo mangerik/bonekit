@@ -656,6 +656,7 @@ error: hero/character.toml:44: [walk] hesd: no such bone, chain, leg, part or fa
 **Petunjuk** (`hint`) tidak menghentikan apa pun. `bonekit check` menampilkannya bila sesuatu bisa dibangun tetapi tampak seperti kelalaian:
 
 - ada yang masuk jauh ke dalam tanah di sebuah klip, atau tidak ada yang bergerak di klip buatan sendiri;
+- sebuah bagian muncul dan hilang lewat opacity di satu klip, tetapi tidak ada yang menyembunyikannya di klip lain, misalnya salinan merah dari badannya. Akibatnya ia terlihat di semua klip. Tulis `"body_red.opacity" = 0` di `[rest]`;
 - klip yang bukan serangan berisi `active`, `hit`, atau `combo`. Di sana ketiganya tidak berpengaruh. Tulis klipnya sebagai [serangan](#serangan), atau hapus ketiganya. `bonekit build` juga menampilkan petunjuk ini;
 - sebuah bagian terlepas dari tubuh di sebuah klip, padahal di gambar keduanya bersentuhan, misalnya kepala yang lepas dari lehernya. Ada satu petunjuk untuk setiap sendi, tentang klip dan detik dengan celah terbesar. Lihat klip itu lalu kecilkan gerakannya, atau buat bagian-bagiannya lebih bertumpuk. Bila sebuah bagian memang harus terbang lepas, [tulis `loose = true`](#isi-charactertoml);
 - bagian digambar melintang terhadap tulangnya, sendi terletak jauh dari yang diputarnya, atau rantai terletak di samping gambarnya;
@@ -688,6 +689,7 @@ Setiap petunjuk juga menyebut tentang apa isinya, supaya program tidak perlu mem
 |---|---|
 | `sinks-into-ground` | Ada yang masuk jauh ke dalam tanah di sebuah klip |
 | `nothing-moves` | Tidak ada yang bergerak di klip buatan sendiri |
+| `seen-everywhere` | Sebuah bagian muncul dan hilang di satu klip, dan terlihat di semua klip lain |
 | `comes-off` | Sebuah bagian terlepas dari tubuh di sebuah klip |
 | `never-hits` | Klip yang bukan serangan menyebut kapan atau di mana ia mengenai sasaran |
 | `across-bones` | Sebuah bagian digambar melintang terhadap tulangnya |
@@ -802,11 +804,11 @@ Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat
 
 `bonekit new` menaruh `AGENTS.md` di folder baru. Kebanyakan agent membaca file bernama itu dengan sendirinya, dan beberapa barisnya mengarahkan mereka ke panduan. Di folder maskot tertulis juga bahwa ia maskot. Build tidak membacanya; hapus saja bila tidak perlu.
 
-**Menyambungkannya.** Agent yang mengenal Model Context Protocol bisa diberi tujuh alat sebagai gantinya: `guide`, `new`, `check`, `look`, `move`, `text`, dan `build`. Isinya sama dengan perintah bernama itu, dan `look` langsung menyerahkan gambarnya. [README](../../README.id.md#dengan-agent-ai) memuat apa yang ditulis untuk Claude Code dan opencode, dan `bonekit mcp --help` memuat bentuk yang dipakai banyak program lain.
+**Menyambungkannya.** Agent yang mengenal Model Context Protocol bisa diberi delapan alat sebagai gantinya: `guide`, `new`, `check`, `look`, `move`, `recolor`, `text`, dan `build`. Isinya sama dengan perintah bernama itu, dan `look` langsung menyerahkan gambarnya. [README](../../README.id.md#dengan-agent-ai) memuat apa yang ditulis untuk Claude Code dan opencode, dan `bonekit mcp --help` memuat bentuk yang dipakai banyak program lain.
 
 - Alat itu bekerja di satu folder saja: folder tempat server dijalankan, atau yang Anda sebut, `bonekit mcp /lokasi/proyek`. Path dan tautan yang mengarah ke luar ditolak. Seluruh folder home juga ditolak.
-- Bila folder itu sendiri adalah folder sebuah karakter, seperti di obrolan editor, hanya ada karakter itu: `new` ditolak, begitu juga `check`, `look`, `text`, dan `build` untuk karakter lain.
-- Alat itu tidak memakai jaringan dan tidak menjalankan program lain. Yang dibaca `drawing.svg`, `character.toml`, dan film yang ada di folder itu, dan yang ditulis hanya folder karakter baru, file `.bonekit`, dan dengan `text` tulisan di dalam `drawing.svg`.
+- Bila folder itu sendiri adalah folder sebuah karakter, seperti di obrolan editor, hanya ada karakter itu: `new` ditolak, begitu juga alat lainnya untuk karakter lain.
+- Alat itu tidak memakai jaringan dan tidak menjalankan program lain. Yang dibaca `drawing.svg`, `character.toml`, dan film yang ada di folder itu, dan yang ditulis hanya folder karakter baru, file `.bonekit`, dengan `text` tulisan di dalam `drawing.svg`, dengan `move` sebuah klip di `character.toml`, dan dengan `recolor` warna untuk satu klip di keduanya.
 - Kedua file itu ditulis agent dengan alatnya sendiri. Agent yang tidak bisa menulis file membutuhkan program lain di sekelilingnya.
 
 Sementara itu Anda bisa mengerjakan karakter yang sama. [Editor](#editor) menampilkan setiap perubahan dari agent dalam sekejap, menandainya, dan menyalin yang Anda tunjuk sebagai satu baris untuk agent, lihat [Bekerja dengan agent lain](#bekerja-dengan-agent-lain).
@@ -1673,6 +1675,27 @@ Setiap gerakan ditulis satu kali untuk semua, lalu dipaskan ke karakter Anda: ke
 - **Tidak ada yang ditimpa.** Kalau `[clip.wave]` sudah ada, yang baru menjadi `[clip.wave_2]`.
 - **Ini baru awalnya.** Yang ditulis adalah klip biasa. Lihat hasilnya, `bonekit look pip --clip wave --moments 12`, lalu ubah kuncinya sampai cocok dengan karakter ini: yang pemalu melambai kecil dan terlambat, yang berat melambai pelan.
 - **Wajah yang hanya digambar tetap seperti itu.** *Sad* menurunkan kepala dan kelopak mata serta menghilangkan senyum, kalau `[face]` memilikinya. Kalau mata dan mulut menyatu dengan badan, hanya posenya yang bisa bercerita.
+
+### Warna lain di satu klip
+
+Merah saat marah, biru saat kedinginan, dan di semua klip lain tetap seperti semula:
+
+```sh
+bonekit recolor pip "#E8303A" --clip angry                    # berubah menjadi merah, lalu kembali
+bonekit recolor pip "#E8303A" --clip angry --part head        # hanya kepalanya, beserta kelopak matanya
+bonekit recolor pip "#E8303A" --clip angry --from 0.4 --to 2  # dari detik ini sampai detik itu. --stay: sampai klipnya selesai
+```
+
+Jangan pernah mengubah warna di gambar untuk ini: warna itu milik semua klip. Setiap bagian yang berwarna utama mendapat gambar kedua dengan warna baru, tepat di atas yang pertama, dan hanya klip ini yang menampilkannya. Warna yang lebih terang dan lebih gelap ikut berubah. Garis tepi, pupil, pipi, dan semua yang berwarna lain tetap. Bila dijalankan lagi untuk klip yang sama, warnanya dibuat ulang.
+
+Yang ditulisnya bisa juga ditulis sendiri, di sini untuk bagian `body`:
+
+1. Di `drawing.svg`, salinan grup `body` dengan id `body_angry` dan warna lain. Selain itu tidak ada yang diubah.
+2. Di `[parts]`, baris `body` sekali lagi, tepat di bawahnya, sebagai `body_angry`. Di `[rest]`, `"body_angry.opacity" = 0`. Tanpa baris ini salinannya terlihat di **semua** klip dan saat diam.
+3. Lalu yang menunjuk ke sana: bila `[face]` berisi `after = "body"`, isinya harus menjadi `after = "body_angry"`, karena kalau tidak, salinannya menutupi wajah. Kelopak mata juga berwarna sama: salinan `lid` dan `lid_low`, dan baris kedua untuk setiap mata di `[eyes]` yang menyebut keduanya, disembunyikan dan ditampilkan seperti badannya.
+4. Di `[clip.angry]`, kuncinya: `"body_angry.opacity" = [[0.0, 0], [0.5, 1, -1.8], [1.5, 1], [2.0, 0, -1.8]]`.
+
+Dengan urutan ini filenya bisa dibangun sesudah setiap langkah. Dengan cara yang sama apa pun bisa muncul hanya di satu klip, misalnya kepulan asap. Klipnya harus sudah ada, dan benda bergambar untuk halaman web memakai [keadaan](#keadaan-yang-bertahan) untuk ini.
 
 ### Gerakan dari film
 

@@ -40,7 +40,9 @@ Finished ones: `bonekit guide take`. Your own: `bonekit new light --switch` or `
 8. **The attack**: wind up, strike, hold, return. `bonekit look hero --clip attack --moments 12 -o attack.png`. **A clip of its own**: begin with `bonekit move hero wave`, then change its keys to fit. `bonekit move hero` lists all.
 9. **The last look**: `check --json` counts shapes and colours, at least 150 and 50; add where the eye goes first. Then: `bonekit look hero --clip idle --moments 1 --size 900 -o face.png`. Then `bonekit build hero -o mygame/characters`. Game: `bonekit guide game`. Page: `bonekit guide button`, player: `bonekit-web-player.zip`.
 
-Read again before writing; change single lines: it may be open. For editing by hand: `rx` on `<rect>`, `stroke-dasharray`, opacity, a gradient for each shape.
+**A wish for one clip changes only that clip.** Red while angry: `bonekit recolor hero "#E8303A" --clip angry`. New parts for one clip: `"hat.opacity" = 0` in `[rest]`.
+
+Read again before writing; change lines. Drawing first, then `[parts]` and `[rest]`, last what points there. It always builds then.
 
 **Words**: `bonekit text hero "Hi" --into body --at 350,90 --id label`; change: `bonekit text hero "Yo" --id label`. Never draw letters.
 
@@ -80,21 +82,20 @@ Read again before writing; change single lines: it may be open. For editing by h
   2. a large, hard-edged shadow, towards violet or red, not grey;
   3. a light shape, warmer;
   4. a thin, broken shine above;
-  5. the material, here woven. Cloth gets border and motif, fur tufts where colours meet, metal a sharp shine. Richest near the face.
+  5. the material, here woven. Cloth gets motifs, fur tufts, metal a sharp shine. Richest near the face.
 - **Colours**: two warm, one cool, one light, one dark.
 - **The face**: a dark upper line on the eye, a gradient iris, a pupil, two lights, a lid in the skin's colour, a shaped brow.
 
 ## How it moves
 
 - The body leads; head, ears and cloth follow.
-- A strike moves the hips 40-90 and bends the body 15-30 degrees.
-- Strike in 0.06 s, then hold nearly still for 0.12 s.
+- A strike moves the hips 40-90, bends the body 15-30 degrees in 0.06 s, then holds 0.12 s.
 - Squash before, stretch during, squash after: `"root.scale"`.
-- Slow fading: `"root.opacity"` 1 to 0; in `[state.name]` it stays gone.
-- The face acts: brows down to strike, eyes shut when hurt.
+- Fade: `"root.opacity"` 1 to 0; `[state.name]` keeps it gone.
+- Brows down to strike, eyes shut when hurt.
 
 ## What to look for
 
-Gaps, torn edges at joints, parts in the wrong order, feet in or above ground, weapon behind head or over eyes, cloth through the body, parts melting together.
+Gaps, torn joints, wrong order, feet in or above ground, weapon over eyes, cloth through the body, parts melting together.
 
 **If you see no pictures**, read the words of `bonekit look`; say nobody looked.

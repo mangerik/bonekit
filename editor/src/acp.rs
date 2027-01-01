@@ -1013,7 +1013,14 @@ pub fn intro(program: &Path, commands: bool, alone: bool) -> String {
             "shows one character and loads its files again whenever they change. The person sees every change, so \
              answer in one to three short sentences, in the language of the person, and do not describe files. Work only in \
              this folder, which holds drawing.svg and character.toml of the character. Call the tools of bonekit with \
-             the folder \".\". It is the only character here: whatever is asked is done to it, and you never begin another one"
+             the folder \".\". It is the only character here: whatever is asked is done to it, and you never begin another one. \
+             A wish for one clip stays in that clip: when the words of the person name a clip, or the line in [brackets] names one and the \
+             wish is about what happens in it, change only the section of that clip, and leave the drawing, its colours, [rest] \
+             and every other clip as they are. To pass over to another colour in a clip, such as red when angry, call the tool \
+             recolor and change no fill yourself. What else only that clip shall show is a new part with \"name.opacity\" = 0 in \
+             [rest] and values in the clip. Only a wish for the whole character, such as make him red, changes the drawing for \
+             every clip. The work may be cut off at any moment, so the files have to build after each edit: first the \
+             drawing, then [parts] and [rest], last what points at them, such as after in [face] and the values of a clip"
         }
     };
     let made = if alone { "drawing" } else { "character" };
@@ -1144,9 +1151,9 @@ impl Tool {
         }
     }
 
-    /// Whether it changes the files of the character: with a tool of the agent, or with ours for words.
+    /// Whether it changes the files of the character: with a tool of the agent, or with one of ours that writes.
     pub fn writes(&self) -> bool {
-        self.kind == "edit" || self.own() == Some("text")
+        self.kind == "edit" || matches!(self.own(), Some("text" | "move" | "recolor"))
     }
 
     /// Which tool of Bonekit it is. Only its name counts: a title may hold anything.
@@ -1161,9 +1168,11 @@ impl Tool {
             "bonekit:",
         ];
         let name = ways.iter().find_map(|w| self.name.strip_prefix(w))?;
-        ["guide", "new", "check", "look", "text", "build"]
-            .into_iter()
-            .find(|t| *t == name)
+        [
+            "guide", "new", "check", "look", "move", "recolor", "text", "build",
+        ]
+        .into_iter()
+        .find(|t| *t == name)
     }
 
     /// The whole command, if it wants to run one.

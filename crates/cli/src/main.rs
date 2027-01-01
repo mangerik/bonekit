@@ -12,6 +12,7 @@ mod paint;
 #[cfg(test)]
 mod pictures;
 mod ready;
+mod recolor;
 mod text;
 
 use std::io::Write;
@@ -61,6 +62,9 @@ Turns a character folder (drawing.svg and character.toml) into one character fil
                                            and more, and why the others do not
   bonekit move <folder> <movement>         writes one into character.toml as a clip, fitted to its joints, to be changed
                                            like any other. --arm, --size and --speed: --help says more
+  bonekit recolor <folder> <colour> --clip <name>
+                                           lets the character pass over to another colour in this one clip, and back.
+                                           --part, --from, --to and --stay: --help says more
   bonekit guide [<topic>]                  how to make a character that is worth looking at, for agents and for people.
                                            Topics: drawing, data, movement, example, game, mascot, button, take, ui,
                                            picture
@@ -146,6 +150,25 @@ fn main() -> ExitCode {
         }
         ["move", ref rest @ ..] => match ready::Ask::read(rest) {
             Ok(ask) => match ready::write(Path::new(&ask.folder), &ask) {
+                Ok(text) => {
+                    println!("{text}");
+                    ExitCode::SUCCESS
+                }
+                Err(text) => {
+                    eprintln!("error: {text}");
+                    ExitCode::FAILURE
+                }
+            },
+            Err(text) => wrong(&text),
+        },
+        ["recolor", ref rest @ ..]
+            if rest.is_empty() || rest.iter().any(|w| ["--help", "-h"].contains(w)) =>
+        {
+            println!("{}", recolor::HELP);
+            ExitCode::SUCCESS
+        }
+        ["recolor", ref rest @ ..] => match recolor::Ask::read(rest) {
+            Ok(ask) => match recolor::write(Path::new(&ask.folder), &ask) {
                 Ok(text) => {
                     println!("{text}");
                     ExitCode::SUCCESS
