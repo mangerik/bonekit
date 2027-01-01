@@ -104,8 +104,8 @@
 		{
 			"rule": "prices",
 			"kind": "only with",
-			"en": "Only the prices on the pricing page: US$9 and US$19 every 30 days, US$5 and US$10 once. In Indonesia also by QRIS: Rp175,000 and Rp370,000 for 30 days, Rp99,000 and Rp195,000 once. A plan paid by QRIS does not renew by itself. No sale, no “from only”, no other currency, and no other amount in rupiah, also not one that is converted from dollars.",
-			"id": "Hanya harga di halaman harga: US$9 dan US$19 setiap 30 hari, US$5 dan US$10 sekali bayar. Di Indonesia juga dengan QRIS: Rp175.000 dan Rp370.000 untuk 30 hari, Rp99.000 dan Rp195.000 sekali bayar. Paket yang dibayar dengan QRIS tidak diperpanjang sendiri. Tanpa diskon, tanpa “cuma”, tanpa mata uang lain, dan tanpa jumlah rupiah lain, juga bukan hasil hitungan dari dolar.",
+			"en": "Only the prices on the pricing page: US$9 and US$19 every 30 days, US$5 and US$10 once. In Indonesia also by QRIS: Rp175,000 and Rp370,000 for 30 days, Rp99,000 and Rp195,000 once. A plan paid by QRIS does not renew by itself. No sale, no “from only”, no other currency, and no other amount in rupiah, also not one that is converted from dollars. One exception: one credit costs “about Rp195” by QRIS.",
+			"id": "Hanya harga di halaman harga: US$9 dan US$19 setiap 30 hari, US$5 dan US$10 sekali bayar. Di Indonesia juga dengan QRIS: Rp175.000 dan Rp370.000 untuk 30 hari, Rp99.000 dan Rp195.000 sekali bayar. Paket yang dibayar dengan QRIS tidak diperpanjang sendiri. Tanpa diskon, tanpa “cuma”, tanpa mata uang lain, dan tanpa jumlah rupiah lain, juga bukan hasil hitungan dari dolar. Satu pengecualian: satu kredit “sekitar Rp195” dengan QRIS.",
 			"source": "https://bonekit.com/pricing/",
 			"find": "(US)?\\$ ?(?!(?:5|9|10|19)\\b(?![.,]\\d))\\d[\\d.,]*|\\b(?:Rp|IDR)\\.? ?(?!(?:175|370|99|195)(?:[.,]?000(?:[.,]00)?| ?(?:ribu|rb|k))(?![\\w]|[.,]\\d))(?!(?<=(?:about|sekitar) Rp ?)195(?![\\w]|[.,]\\d))\\d[\\d.,]*(?: ?(?:ribu|rb|juta|jt|k)\\b)?|(?<![\\d.,])(?!(?:175|370|99|195)(?:[.,]?000| ?(?:ribu|rb)) rupiah)\\d[\\d.,]*(?: ?(?:ribu|rb|juta|jt))? rupiah|[€£] ?\\d|\\d ?% (off|discount)|\\bdiskon\\b"
 		},
