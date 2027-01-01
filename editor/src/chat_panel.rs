@@ -1790,7 +1790,10 @@ fn changed(
         })
         .collect();
     let high: f32 = lines.iter().map(|l| l.4 + BETWEEN).sum::<f32>() - BETWEEN;
-    let asks = "The files have changed since. Taking this back takes that back too.";
+    let asks = match c.mixed {
+        true => "You have saved changes meanwhile. Taking this back takes those back too.",
+        false => "The files have changed since. Taking this back takes that back too.",
+    };
     let asks = (c.state == State::Asks).then(|| p.layout_job(wrapped(asks, BRIGHT, HELD, inner)));
     let more = asks.as_ref().map_or(0.0, |t| t.size().y + 10.0);
     // Of an answer that changed nothing there is nothing to keep, but it can be looked at.

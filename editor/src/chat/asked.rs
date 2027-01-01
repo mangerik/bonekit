@@ -418,7 +418,14 @@ impl Chat {
             }
         }
         if document.is_watched() && !self.busy() {
-            document.watch_ends();
+            let ended = document.watch_ends();
+            self.keep_apart(ended.before, document);
+            if !ended.gone.is_empty() {
+                self.note(format!(
+                    "What you had saved before this message is gone: {}. Undo brings it back.",
+                    few(&ended.gone)
+                ));
+            }
         }
         if let Some(names) = document.told.take() {
             self.note(format!(
@@ -432,6 +439,34 @@ impl Chat {
             self.settled = document.revision;
             self.follow_steps(document);
         }
+    }
+
+    /// The card of a message tells and takes back only what the agent has done, and not what the person has saved
+    /// meanwhile, which is in `before`.
+    fn keep_apart(&mut self, before: Option<[String; 2]>, document: &Document) {
+        let new = self.items.iter_mut().enumerate().rev();
+        let mut new = new.take_while(|(_, i)| !matches!(i, Item::Person(_)));
+        let card = new.find_map(|(at, i)| match i {
+            Item::Changed(c) if c.asked.is_none() => Some((at, c)),
+            _ => None,
+        });
+        let Some((at, c)) = card else { return };
+        let Some(before) = before else {
+            c.mixed = true;
+            return;
+        };
+        if before == c.before {
+            return;
+        }
+        let after = document.on_disk().map(String::clone);
+        self.left = Some(after.clone());
+        self.brought = changed::new_move(&before, &after);
+        if before == after {
+            self.items.remove(at);
+            return;
+        }
+        c.told = changed::tell(&before, &after);
+        (c.before, c.after) = (before, after);
     }
 
     /// The steps since the last message.
@@ -655,6 +690,7 @@ impl Chat {
             after: answer.after,
             told,
             state: State::Open,
+            mixed: false,
             asked: Some(asked),
         })));
         self.to_end = true;

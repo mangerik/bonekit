@@ -265,6 +265,8 @@ pub struct Document {
     watched: Option<watched::Watched>,
     /// What the person had saved and an agent has left out, and that is back. The chat says it too.
     pub told: Option<String>,
+    /// The files as the agent knows them from the last message.
+    agent_knows: Option<[String; 2]>,
     /// How many steps there were when the last one gave parts an id for a request.
     named: Option<usize>,
     /// The hand has reached for a part that the agent has.
@@ -445,6 +447,7 @@ impl Document {
             request: None,
             watched: None,
             told: None,
+            agent_knows: None,
             refused: false,
             named: None,
             scene: None,
@@ -829,7 +832,7 @@ impl Document {
         self.is_folder() && self.revision > 0 && self.on_disk() != [&self.text, &self.drawing]
     }
 
-    fn on_disk(&self) -> [&String; 2] {
+    pub fn on_disk(&self) -> [&String; 2] {
         [&self.saved, &self.saved_drawing]
     }
 

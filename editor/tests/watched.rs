@@ -320,6 +320,9 @@ fn an_agent_that_works_on_the_file_as_it_is_makes_no_noise() {
     test.ends();
     assert_eq!(test.disk()[0], none);
     assert!(!test.asks() && test.said("Yours is kept") == 0);
+    test.window.press("Chat");
+    test.window.run(3);
+    assert_eq!(test.said("What you had saved"), 0);
     test.gone();
 }
 
@@ -343,6 +346,109 @@ fn a_second_message_guards_what_is_saved_during_it() {
     let now = &test.disk()[0];
     assert!(now.contains(&nod) && now.contains("length = 1.5") && head(now) == mine);
     assert_eq!(test.disk(), test.here());
+    test.gone();
+}
+
+/// The agent has read the file after the first of two saves.
+#[test]
+fn what_was_saved_last_counts() {
+    let mut test = Test::open("again");
+    let [_, drawing] = test.read.clone();
+    for twice in [false, true] {
+        test.moves_the_head();
+        let [seen, _] = test.disk();
+        match twice {
+            true => test.window.key(Key::ArrowUp),
+            false => test.undo(),
+        }
+        test.saves();
+        let [mine, _] = test.disk();
+        assert_ne!(mine, seen);
+        test.writes([&longer(&seen), &drawing]);
+        assert_eq!(
+            [test.disk(), test.here()].map(|t| t[0].clone()),
+            [longer(&mine), longer(&mine)]
+        );
+        assert!(!test.asks() && test.said("Yours is kept: [bones] head") > 0);
+    }
+    // A movement that was added and taken out again does not come back.
+    let nod = test.adds_a_nod();
+    let [seen, _] = test.disk();
+    test.undo();
+    test.saves();
+    assert!(seen.contains(&nod) && !test.disk()[0].contains(&nod));
+    test.writes([&longer(&seen).replace("1.75", "1.5"), &drawing]);
+    test.ends();
+    let now = test.disk();
+    assert!(!now[0].contains("[clip.nod") && now[0].contains("length = 1.5"));
+    assert_eq!(now, test.here());
+    test.window.press("Chat");
+    test.window.run(3);
+    assert!(!test.asks() && test.said("it is back: nod deleted") > 0);
+    test.gone();
+}
+
+#[test]
+fn take_back_leaves_what_the_person_has_saved() {
+    // The agent has an older file, or the one as it is.
+    for old in [true, false] {
+        let mut test = Test::open(if old { "take-old" } else { "take-new" });
+        let [text, drawing] = test.read.clone();
+        test.adds_a_nod();
+        let mine = test.disk();
+        let from = if old { &text } else { &mine[0] };
+        test.writes([&longer(from), &drawing]);
+        test.ends();
+        let both = test.disk();
+        test.window.press("Chat");
+        test.window.run(3);
+        assert!(test.said("Changed in") > 0 && test.said("moves") == 0);
+        if old {
+            test.window.picture("watched-card");
+        }
+        test.window.press("Take back");
+        test.window.settle();
+        assert_eq!([test.disk(), test.here()], [mine.clone(), mine]);
+        test.window.press("Bring it back");
+        test.window.settle();
+        assert_eq!(test.disk(), both);
+        test.gone();
+    }
+    // Nothing is the work of an agent that has done nothing.
+    let mut test = Test::open("take-none");
+    test.adds_a_nod();
+    test.ends();
+    test.window.press("Chat");
+    test.window.run(3);
+    assert_eq!(test.said("Take back"), 0);
+    test.gone();
+}
+
+#[test]
+fn what_was_saved_between_two_messages_does_not_go_without_a_word() {
+    let mut test = Test::open("between");
+    let [text, drawing] = test.read.clone();
+    test.writes([&longer(&text), &drawing]);
+    test.ends();
+    test.window.press("Chat");
+    test.window.run(3);
+    assert_eq!(test.said("What you had saved"), 0);
+    let nod = test.adds_a_nod();
+    test.ask();
+    // It writes what it knew. The person may have asked for that, so it stays so.
+    let theirs = longer(&text).replace("1.75", "1.5");
+    test.writes([&theirs, &drawing]);
+    test.ends();
+    assert_eq!(test.disk()[0], theirs);
+    test.window.press("Chat");
+    test.window.run(3);
+    let line = "What you had saved before this message is gone: nod. Undo brings it back.";
+    assert!(!test.asks() && test.said(line) > 0);
+    test.window.picture("watched-between");
+    test.window.press("Joints");
+    test.window.settle();
+    test.undo();
+    assert!(test.here()[0].contains(&nod));
     test.gone();
 }
 

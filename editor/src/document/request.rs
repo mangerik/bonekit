@@ -280,6 +280,7 @@ impl Document {
         let files =
             [data, read(1)].map(|bytes| bytes.ok().and_then(|bytes| String::from_utf8(bytes).ok()));
         let theirs = files.clone().map(Option::unwrap_or_default);
+        self.agent_knows = Some(theirs.clone());
         let mine = [self.text.clone(), self.drawing.clone()];
         let result = match files.iter().any(Option::is_none) {
             true => Err("its drawing cannot be read".into()),

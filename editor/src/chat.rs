@@ -108,6 +108,8 @@ pub struct Changed {
     pub after: [String; 2],
     pub told: Told,
     pub state: State,
+    /// The person has saved something meanwhile, and the two cannot be told apart.
+    pub mixed: bool,
     /// What was asked for in the drawing, whose answer came in one piece.
     pub asked: Option<asked::Asked>,
 }
@@ -1741,6 +1743,7 @@ impl Chat {
                 after,
                 told,
                 state: State::Open,
+                mixed: false,
                 asked: None,
             })));
         }
@@ -1756,7 +1759,7 @@ impl Chat {
             return self.turn(item, true, sure, document);
         }
         let same = read_files(&document.path).is_some_and(|now| now == c.after);
-        if !sure && (!same || document.unsaved()) {
+        if !sure && (!same || c.mixed || document.unsaved()) {
             c.state = State::Asks;
             return;
         }

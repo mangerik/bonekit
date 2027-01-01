@@ -17,18 +17,35 @@ type Said = BTreeMap<String, BTreeMap<String, Value>>;
 
 /// Since the message was sent.
 pub(super) struct Watched {
-    /// What the files would say without what the person has saved since.
-    data: Said,
-    drawing: String,
-    /// The files as they were last, with all of that in them.
+    /// What the files would say if the person had saved less: first nothing, then one save, and so on. The agent may have
+    /// read each of these.
+    data: Vec<Said>,
+    drawing: Vec<String>,
+    /// The files as they were last, with all that was saved in them.
     mine: [String; 2],
+    /// The files that the message was sent with.
+    sent: [String; 2],
+    /// The files as the agent knew them from the message before.
+    earlier: [String; 2],
+    /// What it has written last.
+    knows: [String; 2],
     /// What came last has a mistake, so nobody knows yet what is missing in it.
     broken: [bool; 2],
 }
 
+/// What came of a message whose files were watched.
+#[derive(Default)]
+pub struct Ended {
+    /// The files that it was sent with, and in them what the person has saved since. None if the two cannot be told
+    /// apart.
+    pub before: Option<[String; 2]>,
+    /// What the person had saved before the message, and the agent has written over with what it knew from earlier.
+    pub gone: Vec<String>,
+}
+
 /// What a file that has come does to what the person has saved.
 enum Came<B> {
-    /// It is all there. With what the file would be without it.
+    /// It is all there. With what the file would be if less had been saved, as in `Watched`.
     Whole(B),
     /// It was left out, and here it is again: the file, and the names of what was missing.
     Back(String, Vec<String>, B),
@@ -137,12 +154,73 @@ fn shown(section: &str, name: Option<&str>) -> String {
     }
 }
 
-/// `base` is what the file would say without what the person has saved, which `mine` has.
-fn data_came(base: &Said, mine: &str, theirs: &str) -> Came<Said> {
+/// What the agent has started from, as far as its file shows it: where that says what one of the `older` ones said, the
+/// agent has changed nothing, and elsewhere one counts that `own` has changed.
+fn started_from(older: &[Said], own: &Said, now: &Said) -> Said {
+    let all: BTreeSet<&String> = older.iter().flat_map(|o| o.keys()).collect();
+    let of = |section: &String| {
+        let each = || older.iter().map(|o| o.get(section));
+        let known = || each().rev().flatten();
+        let (is, has) = (own.get(section), now.get(section));
+        if let Some(same) = known().find(|o| Some(*o) == has) {
+            return Some(same.clone());
+        }
+        let new = match has {
+            None => each().any(|o| o.is_none()),
+            Some(_) => each().next()?.is_none(),
+        };
+        let Some(is) = is else {
+            return known().next().cloned();
+        };
+        if new {
+            return None;
+        }
+        let names: BTreeSet<&String> = known().flat_map(|o| o.keys()).chain(is.keys()).collect();
+        let value = |name: &String| {
+            let (is, has) = (is.get(name), has.and_then(|h| h.get(name)));
+            let same = known().map(|o| o.get(name)).find(|v| *v == has);
+            let other = || known().map(|o| o.get(name)).find(|v| *v != is);
+            same.or_else(other).unwrap_or(is).cloned()
+        };
+        let values = names
+            .into_iter()
+            .filter_map(|n| Some((n.clone(), value(n)?)));
+        Some(values.collect())
+    };
+    all.into_iter()
+        .filter_map(|s| Some((s.clone(), of(s)?)))
+        .collect()
+}
+
+/// `text` if what makes `own` of `older` had not been done. Some clips of `own` have got another name in it.
+fn without(text: &Said, own: &Said, older: &Said, renamed: &BTreeMap<String, String>) -> Said {
+    let mut out = text.clone();
+    for section in own.keys().chain(older.keys()).collect::<BTreeSet<_>>() {
+        let name = renamed.get(section).unwrap_or(section);
+        match (own.get(section), older.get(section)) {
+            (Some(_), None) => _ = out.remove(name),
+            (None, Some(was)) => _ = out.insert(name.clone(), was.clone()),
+            (Some(is), Some(was)) => {
+                let Some(all) = out.get_mut(name) else {
+                    continue;
+                };
+                all.retain(|k, _| was.contains_key(k) || !is.contains_key(k));
+                let changed = was.iter().filter(|(k, v)| is.get(*k) != Some(*v));
+                all.extend(changed.map(|(k, v)| (k.clone(), v.clone())));
+            }
+            (None, None) => {}
+        }
+    }
+    out
+}
+
+/// `older` is what the file would say if less had been saved, and `mine` has all of it.
+fn data_came(older: &[Said], mine: &str, theirs: &str) -> Came<Vec<Said>> {
     let (Some(own), Some(now)) = (said(mine), said(theirs)) else {
         return Came::Broken;
     };
-    let (mut want, mut without) = (now.clone(), now.clone());
+    let base = &started_from(older, &own, &now);
+    let (mut want, mut renamed) = (now.clone(), BTreeMap::new());
     let mut out = theirs.to_string();
     let (mut missing, mut both) = (vec![], vec![]);
     let all: BTreeSet<&String> = base.keys().chain(own.keys()).collect();
@@ -153,7 +231,6 @@ fn data_came(base: &Said, mine: &str, theirs: &str) -> Came<Said> {
         }
         match (was, is, has) {
             (None, Some(is), has) => {
-                without.remove(section);
                 let whole = has.is_some_and(|has| is.iter().all(|(k, v)| has.get(k) == Some(v)));
                 if whole {
                     continue;
@@ -161,16 +238,17 @@ fn data_came(base: &Said, mine: &str, theirs: &str) -> Came<Said> {
                 let clip = section.strip_prefix("clip.");
                 let (name, says) = match (has, clip) {
                     (None, _) => (section.clone(), shown(section, None)),
-                    (Some(has), Some(clip)) => {
+                    (Some(_), Some(clip)) => {
                         // The one of the agent has the name now, and the other gets one of its own.
-                        without.insert(section.clone(), has.clone());
                         let known = |n: &str| {
                             let n = format!("clip.{n}");
                             want.contains_key(&n) || n != *section && own.contains_key(&n)
                         };
                         let free = free_name(clip, known);
                         let says = format!("{clip} as {free}");
-                        (format!("clip.{free}"), says)
+                        let free = format!("clip.{free}");
+                        renamed.insert(section.clone(), free.clone());
+                        (free, says)
                     }
                     _ => {
                         both.push(shown(section, None));
@@ -187,7 +265,6 @@ fn data_came(base: &Said, mine: &str, theirs: &str) -> Came<Said> {
                 missing.push(says);
             }
             (Some(was), None, has) => {
-                without.insert(section.clone(), was.clone());
                 let Some(has) = has else { continue };
                 match block(&out, section).filter(|_| has == was) {
                     Some((start, lines)) => {
@@ -202,12 +279,6 @@ fn data_came(base: &Said, mine: &str, theirs: &str) -> Came<Said> {
                 let names: BTreeSet<&String> = was.keys().chain(is.keys()).collect();
                 for name in names.into_iter().filter(|n| was.get(*n) != is.get(*n)) {
                     let (before, mine_is) = (was.get(name), is.get(name));
-                    if let Some(all) = without.get_mut(section) {
-                        match before {
-                            Some(v) => all.insert(name.clone(), v.clone()),
-                            None => all.remove(name),
-                        };
-                    }
                     let Some(has) = has else {
                         both.push(shown(section, Some(name)));
                         continue;
@@ -233,61 +304,127 @@ fn data_came(base: &Said, mine: &str, theirs: &str) -> Came<Said> {
             (None, None, _) => {}
         }
     }
+    let less = || {
+        let all = older.iter().map(|o| without(&want, &own, o, &renamed));
+        all.collect()
+    };
     match () {
         () if !both.is_empty() => Came::Both(both),
-        () if missing.is_empty() => Came::Whole(without),
+        () if missing.is_empty() => Came::Whole(less()),
         // TOML has many ways to write a thing. Where the lines did not become what they should, a person decides.
         () if said(&out).as_ref() != Some(&want) => Came::Both(missing),
-        () => Came::Back(out, missing, without),
+        () => Came::Back(out, missing, less()),
     }
 }
 
 /// The same for the drawing, shape by shape.
-fn drawing_came(base: &str, mine: &str, theirs: &str) -> Came<String> {
+fn drawing_came(older: &[String], mine: &str, theirs: &str) -> Came<Vec<String>> {
     let join = |a: &str, b: &str, c: &str| joined(a, b, c, bonekit_core::merge);
     let Ok(now) = Scene::read(theirs, None) else {
         return Came::Broken;
     };
-    let (Some((new, mut both)), Some((_, more))) =
-        (join(base, mine, theirs), join(base, theirs, mine))
-    else {
-        return Came::Broken;
+    let (mut new, mut both) = (theirs.to_string(), BTreeSet::new());
+    // What the agent has started from is one of these, and the changes since each of them come into its file. The newest
+    // goes first, or a shape that was added and then changed would be there twice.
+    for base in older.iter().rev().filter(|o| *o != mine) {
+        let (Some((next, _)), Some((_, kept)), Some((_, more))) = (
+            join(base, mine, &new),
+            join(base, mine, theirs),
+            join(base, theirs, mine),
+        ) else {
+            return Came::Broken;
+        };
+        new = next;
+        both.extend(kept.into_iter().chain(more));
+        let [own, other] = [mine, theirs].map(|to| colours::between(base, to));
+        let own = own.into_iter();
+        let clash = own.filter(|(name, v)| other.iter().any(|o| o.0 == *name && o.1 != *v));
+        let clash = clash.map(|c| c.0);
+        both.extend(clash.filter(|name| {
+            let has = |o: &String| colours::between(o, theirs).iter().all(|c| c.0 != *name);
+            !older.iter().any(has)
+        }));
+    }
+    // A shape that looks as in one of the older ones was not changed by the agent.
+    let shapes = |text: &str| bonekit_core::drawings(text).unwrap_or_default();
+    let old: Vec<_> = older.iter().map(|o| shapes(o)).collect();
+    let has = shapes(theirs);
+    let known = |id: &String| {
+        let named = has.contains_key(id) || old.iter().any(|o| o.contains_key(id));
+        named && old.iter().any(|o| o.get(id) == has.get(id))
     };
-    both.extend(more);
-    let [own, other] = [mine, theirs].map(|to| colours::between(base, to));
-    let colours = own
-        .iter()
-        .filter(|(name, v)| other.iter().any(|o| o.0 == *name && o.1 != *v));
-    both.extend(colours.map(|c| c.0.clone()));
-    both.sort();
-    both.dedup();
+    both.retain(|name| !known(name));
     if !both.is_empty() {
-        return Came::Both(both);
+        return Came::Both(both.into_iter().collect());
     }
     let Ok(scene) = Scene::read(&new, None) else {
         return Came::Both(vec!["the drawing".into()]);
     };
     let [back, gone] = bonekit_core::changes((&new, &scene), (theirs, &now));
     let whole = back.is_empty() && gone.is_empty();
-    let has = if whole { theirs } else { &new };
-    let without = join(mine, base, has).map_or_else(|| base.into(), |j| j.0);
+    let text = if whole { theirs } else { &new };
+    let less = older.iter().map(|o| match join(mine, o, text) {
+        Some((text, _)) => text,
+        None => o.clone(),
+    });
+    let less = less.collect();
     if whole {
-        return Came::Whole(without);
+        return Came::Whole(less);
     }
     let back = back.iter().map(|i| &scene.elements[*i]);
     let gone = gone.iter().map(|i| &now.elements[*i]);
     // A shape that is new on both sides and looks different on each has nothing that both started from.
-    let old = bonekit_core::drawings(base).unwrap_or_default();
     let other = |id: &String| gone.clone().any(|e| e.id.as_ref() == Some(id));
     let new_ids = back.clone().filter_map(|e| e.id.clone());
     let both: Vec<String> = new_ids
-        .filter(|id| !old.contains_key(id) && other(id))
+        .filter(|id| !old.iter().all(|o| o.contains_key(id)) && other(id) && !known(id))
         .collect();
     if !both.is_empty() {
         return Came::Both(both);
     }
     let names: BTreeSet<String> = back.chain(gone).map(|e| e.name.clone()).collect();
-    Came::Back(new, names.into_iter().collect(), without)
+    Came::Back(new, names.into_iter().collect(), less)
+}
+
+/// What was saved between two messages and is gone: what `sent` has otherwise than `knows`, and `now` as that again.
+fn data_gone(knows: &str, sent: &str, now: &Said) -> Vec<String> {
+    let (Some(knows), Some(sent)) = (said(knows), said(sent)) else {
+        return vec![];
+    };
+    let mut out = vec![];
+    for section in knows.keys().chain(sent.keys()).collect::<BTreeSet<_>>() {
+        match [&knows, &sent, now].map(|s| s.get(section)) {
+            [was, is, _] if was == is => {}
+            [_, Some(_), None] => out.push(shown(section, None)),
+            [Some(was), None, Some(has)] if was == has => {
+                out.push(format!("{} deleted", shown(section, None)));
+            }
+            [Some(was), Some(is), Some(has)] => {
+                let names: BTreeSet<&String> = was.keys().chain(is.keys()).collect();
+                let gone = |n: &&String| was.get(*n) != is.get(*n) && was.get(*n) == has.get(*n);
+                let gone = names.into_iter().filter(gone);
+                out.extend(gone.map(|n| shown(section, Some(n))));
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// The same for the drawing.
+fn drawing_gone(knows: &str, sent: &str, now: &str) -> Vec<String> {
+    let back = joined(knows, sent, now, bonekit_core::merge);
+    let Some((text, kept)) = back.filter(|b| b.0 != now) else {
+        return vec![];
+    };
+    let (Ok(new), Ok(old)) = (Scene::read(&text, None), Scene::read(now, None)) else {
+        return vec![];
+    };
+    let [back, gone] = bonekit_core::changes((&text, &new), (now, &old));
+    let back = back.iter().map(|i| &new.elements[*i].name);
+    let names = back.chain(gone.iter().map(|i| &old.elements[*i].name));
+    let names: BTreeSet<&String> = names.filter(|n| !kept.contains(n)).collect();
+    names.into_iter().cloned().collect()
 }
 
 /// "a", "a and b" or "a, b and 3 more".
@@ -301,26 +438,82 @@ pub(super) fn few(names: &[String]) -> String {
 }
 
 impl Watched {
-    fn new([data, drawing]: [&String; 2]) -> Watched {
+    fn new(files: [&String; 2], knows: Option<[String; 2]>) -> Watched {
+        let sent = files.map(String::clone);
+        let knows = knows.unwrap_or_else(|| sent.clone());
         Watched {
-            data: said(data).unwrap_or_default(),
-            drawing: drawing.clone(),
-            mine: [data.clone(), drawing.clone()],
+            data: vec![said(&sent[0]).unwrap_or_default()],
+            drawing: vec![sent[1].clone()],
+            mine: sent.clone(),
+            earlier: knows.clone(),
+            knows,
+            sent,
             broken: [false; 2],
         }
     }
 
+    /// The person has saved this, and the agent may still have the one before.
     pub(super) fn saved(&mut self, i: usize, text: &str) {
-        self.mine[i] = text.into();
+        let old = std::mem::replace(&mut self.mine[i], text.into());
         self.broken[i] = false;
+        match i {
+            0 => {
+                let new = said(&old).filter(|old| !self.data.contains(old));
+                self.data.extend(new);
+            }
+            _ if !self.drawing.contains(&old) => self.drawing.push(old),
+            _ => {}
+        }
     }
 
     /// From now on this is what both know.
     fn agreed(&mut self, i: usize, text: &str) {
-        self.saved(i, text);
+        self.mine[i] = text.into();
+        self.broken[i] = false;
         match i {
-            0 => self.data = said(text).unwrap_or_default(),
-            _ => self.drawing = text.into(),
+            0 => self.data = vec![said(text).unwrap_or_default()],
+            _ => self.drawing = vec![text.into()],
+        }
+    }
+
+    /// Whether the person has saved a change of each file.
+    fn changed(&self) -> [bool; 2] {
+        let data = said(&self.mine[0]);
+        [
+            data.is_some_and(|own| self.data.iter().any(|o| *o != own)),
+            self.drawing.iter().any(|o| *o != self.mine[1]),
+        ]
+    }
+
+    fn ended(&self) -> Ended {
+        let [data, drawing] = self.changed();
+        let before = || {
+            let text = match data.then(|| data_came(&self.data, &self.mine[0], &self.sent[0])) {
+                None | Some(Came::Whole(_)) => self.sent[0].clone(),
+                Some(Came::Back(text, ..)) => text,
+                Some(_) => return None,
+            };
+            let all = &self.drawing;
+            let shapes = match drawing.then(|| drawing_came(all, &self.mine[1], &self.sent[1])) {
+                None | Some(Came::Whole(_)) => self.sent[1].clone(),
+                Some(Came::Back(text, ..)) => text,
+                Some(_) => return None,
+            };
+            Some([text, shapes])
+        };
+        // What the person has put back or taken out during the message is not the agent's.
+        let [old, sent] = [&self.earlier, &self.sent];
+        let of = |data: &Said, drawing: &str| {
+            let mut all = data_gone(&old[0], &sent[0], data);
+            all.extend(drawing_gone(&old[1], &sent[1], drawing));
+            all
+        };
+        let now = of(&said(&self.mine[0]).unwrap_or_default(), &self.mine[1]);
+        let mut gone = of(&self.data[0], &self.drawing[0]);
+        gone.retain(|name| now.contains(name));
+        Ended {
+            before: before(),
+            gone,
         }
     }
 }
@@ -328,7 +521,8 @@ impl Watched {
 impl Document {
     /// An agent begins to work in the folder, and what it writes is seen at once. Everything is saved by now.
     pub fn watch(&mut self) {
-        self.watched = Some(Watched::new(self.on_disk()));
+        let knows = self.agent_knows.take();
+        self.watched = Some(Watched::new(self.on_disk(), knows));
     }
 
     pub fn is_watched(&self) -> bool {
@@ -337,8 +531,9 @@ impl Document {
 
     /// The person wants these two files and nothing else.
     pub(super) fn agree(&mut self) {
-        if self.is_watched() {
-            self.watch();
+        if let Some(watched) = &mut self.watched {
+            watched.agreed(0, &self.saved);
+            watched.agreed(1, &self.saved_drawing);
         }
     }
 
@@ -348,17 +543,18 @@ impl Document {
             return Some(theirs);
         };
         let mine = watched.mine[i].clone();
+        watched.knows[i].clone_from(&theirs);
         // As one kind, with what is the file without the changes of the person.
         let came = match i {
             0 => match data_came(&watched.data, &mine, &theirs) {
-                Came::Whole(data) => Came::Whole((data, String::new())),
-                Came::Back(new, names, data) => Came::Back(new, names, (data, String::new())),
+                Came::Whole(data) => Came::Whole((data, vec![])),
+                Came::Back(new, names, data) => Came::Back(new, names, (data, vec![])),
                 Came::Both(names) => Came::Both(names),
                 Came::Broken => Came::Broken,
             },
             _ => match drawing_came(&watched.drawing, &mine, &theirs) {
-                Came::Whole(drawing) => Came::Whole((Said::new(), drawing)),
-                Came::Back(new, names, d) => Came::Back(new, names, (Said::new(), d)),
+                Came::Whole(drawing) => Came::Whole((vec![], drawing)),
+                Came::Back(new, names, d) => Came::Back(new, names, (vec![], d)),
                 Came::Both(names) => Came::Both(names),
                 Came::Broken => Came::Broken,
             },
@@ -387,7 +583,8 @@ impl Document {
             }
         };
         let watched = self.watched.as_mut()?;
-        watched.saved(i, &text);
+        watched.mine[i].clone_from(&text);
+        watched.broken[i] = false;
         match i {
             0 => watched.data = without.0,
             _ => watched.drawing = without.1,
@@ -426,21 +623,16 @@ impl Document {
     }
 
     /// The agent is done, was stopped or is gone.
-    pub fn watch_ends(&mut self) {
+    pub fn watch_ends(&mut self) -> Ended {
         self.look_now();
         let Some(watched) = self.watched.take() else {
-            return;
+            return Ended::default();
         };
+        let (ended, changed) = (watched.ended(), watched.changed());
+        self.agent_knows = Some(watched.knows);
         let broken = watched.broken;
         let [data, drawing] = watched.mine;
-        if broken == [false; 2] {
-            return;
-        }
-        // It has left a file that cannot be read, in place of one that the person has saved.
-        let changed = [
-            said(&data).is_some_and(|own| own != watched.data),
-            drawing != watched.drawing,
-        ];
+        // It may have left a file that cannot be read, in place of one that the person has saved.
         let theirs = self.on_disk().map(String::clone);
         let mut new = [self.text.clone(), self.drawing.clone()];
         let [a, b] = [0, 1].map(|i| broken[i] && changed[i] && new[i] == theirs[i]);
@@ -462,6 +654,7 @@ impl Document {
                 }
             }
         }
+        ended
     }
 
     /// Answers a clash: `mine` keeps what is in the window, otherwise the files on the disk are taken.
@@ -499,8 +692,8 @@ mod tests {
     const DATA: &str = "[bones]\narm = [\"body\", [10, 20]]\nhead = [\"body\", [10, 5]]\n\n[walk]\nlength = 1\n\n[clip.wave]\nlength = 1.0\n";
     const NOD: &str = "\n[clip.nod]\nlength = 1\nhead = [[0, 0], [1, 4]]\n";
 
-    fn came(mine: &str, theirs: &str) -> Came<Said> {
-        data_came(&said(DATA).unwrap(), mine, theirs)
+    fn came(mine: &str, theirs: &str) -> Came<Vec<Said>> {
+        data_came(&[said(DATA).unwrap()], mine, theirs)
     }
 
     /// The file with what was missing, and what that was.
@@ -562,6 +755,69 @@ mod tests {
         assert_eq!(names, ["wave deleted"]);
     }
 
+    /// The person saves more than once, and the agent has read the file after one of those.
+    #[test]
+    fn what_was_saved_last_counts_whichever_file_the_agent_has_read() {
+        let moved = |to: &str| DATA.replace("[10, 20]", to);
+        let nod = format!("{DATA}{NOD}");
+        let none = DATA.replace("[clip.wave]\nlength = 1.0\n", "");
+        let agent = |text: &str| text.replace("[10, 5]", "[10, 6]");
+        for (saved, name) in [
+            // Changed and back, and changed twice.
+            ([&moved("[11, 20]"), DATA], "[bones] arm"),
+            ([&moved("[11, 20]"), &moved("[12, 20]")], "[bones] arm"),
+            // Added and taken out, added and changed, taken out and put back.
+            ([&nod, DATA], "nod deleted"),
+            ([&nod, &nod.replace("[1, 4]", "[1, 9]")], "[nod] head"),
+            ([&none, DATA], "wave"),
+        ] {
+            let mut watched = Watched::new([&DATA.into(), &String::new()], None);
+            saved.iter().for_each(|text| watched.saved(0, text));
+            let [first, last] = saved;
+            let Came::Back(text, names, less) = data_came(&watched.data, last, &agent(first))
+            else {
+                panic!("{name} was not missing");
+            };
+            assert_eq!(said(&text), said(&agent(last)), "{name}");
+            assert_eq!(names, [name]);
+            assert!(less.contains(&said(&agent(DATA)).unwrap()));
+            assert!(less.contains(&said(&agent(first)).unwrap()));
+            let now = agent(last);
+            assert!(matches!(
+                data_came(&watched.data, last, &now),
+                Came::Whole(_)
+            ));
+        }
+        // A third place for the same joint is for the person to decide, also if theirs is where it was at first.
+        let older = [DATA, &moved("[11, 20]")].map(|t| said(t).unwrap());
+        let came = data_came(&older, DATA, &moved("[15, 20]"));
+        assert!(matches!(came, Came::Both(names) if names == ["[bones] arm"]));
+        // The one of the agent has the name, and that of the person was saved twice.
+        let other = nod.replace("[1, 4]", "[1, 9]");
+        let older = [DATA, &nod].map(|t| said(t).unwrap());
+        let theirs = nod.replace("[1, 4]", "[1, 7]");
+        let Came::Back(text, _, less) = data_came(&older, &other, &theirs) else {
+            panic!("nothing was missing");
+        };
+        assert!(text.starts_with(&theirs) && text.contains("[clip.nod_2]"));
+        assert_eq!(less[0], said(&theirs).unwrap());
+    }
+
+    #[test]
+    fn what_went_with_the_next_message_has_a_name() {
+        let sent = format!("{DATA}{NOD}").replace("[10, 20]", "[11, 20]");
+        let gone = |now: &str| data_gone(DATA, &sent, &said(now).unwrap());
+        assert_eq!(gone(DATA), ["[bones] arm", "nod"]);
+        // Another place, and another nod, are work on what was there.
+        let other = sent.replace("[11, 20]", "[12, 20]");
+        assert!(gone(&other.replace("[1, 4]", "[1, 9]")).is_empty());
+        let sun = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 90 90\"><path id=\"sun\" d=\"M1 1h9v9z\"/></svg>";
+        let star = sun.replace("</svg>", "<path id=\"star\" d=\"M5 5h9v9z\"/></svg>");
+        assert_eq!(drawing_gone(sun, &star, sun), ["star"]);
+        assert!(drawing_gone(sun, &star, &star.replace("M1 1", "M2 2")).is_empty());
+        assert!(drawing_gone(&star, &star, sun).is_empty());
+    }
+
     #[test]
     fn what_is_still_there_makes_no_noise() {
         let mine = format!("{DATA}{NOD}").replace("[10, 20]", "[11, 20]");
@@ -611,18 +867,20 @@ mod tests {
         let blue = |text: &str| text.replace("<rect", "<rect fill=\"#0000ff\"");
         // From the file as it is now, and from an older one.
         assert!(matches!(
-            drawing_came(&base, &mine, &blue(&mine)),
-            Came::Whole(w) if w == blue(&base)
+            drawing_came(std::slice::from_ref(&base), &mine, &blue(&mine)),
+            Came::Whole(w) if w == [blue(&base)]
         ));
-        let Came::Back(text, names, without) = drawing_came(&base, &mine, &blue(&base)) else {
+        let Came::Back(text, names, without) =
+            drawing_came(std::slice::from_ref(&base), &mine, &blue(&base))
+        else {
             panic!("nothing was missing");
         };
         assert_eq!((text, names.len()), (blue(&mine), 2));
-        assert_eq!(without, blue(&base));
+        assert_eq!(without, [blue(&base)]);
         // A shape that was deleted stays away.
         let none = mine.replace("<rect id=\"box\" width=\"9\" height=\"9\"/>", "");
         let dot = base.replace("</svg>", "<path id=\"dot\" d=\"M5 5h9v9z\"/></svg>");
-        let Came::Back(text, ..) = drawing_came(&base, &none, &dot) else {
+        let Came::Back(text, ..) = drawing_came(std::slice::from_ref(&base), &none, &dot) else {
             panic!("nothing was missing");
         };
         assert!(!text.contains("box") && text.contains("dot") && text.contains("star"));
@@ -632,11 +890,35 @@ mod tests {
             (&draw("#00ff00", "1", ""), draw("#0000ff", "1", "")),
             (&none, blue(&base)),
         ] {
-            let came = drawing_came(&base, mine, &theirs);
+            let came = drawing_came(std::slice::from_ref(&base), mine, &theirs);
             assert!(matches!(came, Came::Both(names) if names.len() == 1));
         }
+        // Saved more than once: the star was there for a while or has changed, and the sun and its colour were elsewhere.
+        for (first, last) in [
+            (&mine, &base),
+            (&mine, &draw("#ff0000", "3", &star.replace("h9", "h5"))),
+            (&draw("#00ff00", "1", ""), &base),
+            (&draw("#00ff00", "1", ""), &draw("#0000ff", "1", "")),
+        ] {
+            let older = [base.clone(), first.clone()];
+            let Came::Back(text, ..) = drawing_came(&older, last, &blue(first)) else {
+                panic!("nothing was missing");
+            };
+            let (text, want) = (text, blue(last));
+            let [a, b] = [&text, &want].map(|t| Scene::read(t, None).unwrap());
+            let changed = bonekit_core::changes((&text, &a), (&want, &b));
+            assert!(changed.iter().all(Vec::is_empty));
+            assert!(colours::between(&text, &want).is_empty());
+            let third = draw("#123456", "7", "");
+            assert!(matches!(drawing_came(&older, last, &third), Came::Both(_)));
+        }
         let other = draw("#ff0000", "1", &star.replace("h9", "h5"));
-        assert!(matches!(drawing_came(&base, &mine, &other), Came::Both(n) if n == ["star"]));
-        assert!(matches!(drawing_came(&base, &mine, "<svg"), Came::Broken));
+        assert!(
+            matches!(drawing_came(std::slice::from_ref(&base), &mine, &other), Came::Both(n) if n == ["star"])
+        );
+        assert!(matches!(
+            drawing_came(std::slice::from_ref(&base), &mine, "<svg"),
+            Came::Broken
+        ));
     }
 }
