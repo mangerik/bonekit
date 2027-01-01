@@ -132,7 +132,7 @@
 			"en": "Only the grey cat, Oren, Kirana, Gupala, Jalak and Naga, and the green fox in the film of the canvas and in pictures of the editor from the same recording. Momo, the small dragon, and Ketupat may also be shown, in pictures and films of the ready-made movements. We drew both ourselves. They are not example characters, have no open licence and carry no credit line, and Momo is not the mascot of Bonekit. No other character, not even one that is seen elsewhere on the site.",
 			"id": "Hanya kucing abu-abu, Oren, Kirana, Gupala, Jalak, dan Naga, dan rubah hijau di film kanvas dan di gambar editor dari rekaman yang sama. Momo, naga kecil, dan Ketupat juga boleh tampil, di gambar dan film tentang gerakan siap pakai. Keduanya kami gambar sendiri. Mereka bukan karakter contoh, tidak punya lisensi terbuka, dan tidak membawa baris kredit, dan Momo bukan maskot Bonekit. Tidak ada karakter lain, juga yang terlihat di tempat lain di situs.",
 			"source": "characters/LICENSE.md in the repository; for Momo and Ketupat, the maker of both",
-			"find": "(?<![^.!?\\n])(?![^.!?\\n]*\\b(?:not|nor|no|bukan|tidak|tanpa)\\b)(?=[^.!?\\n]*\\b(?:momo|ketupat)\\b)[^.!?\\n]*(?:mascot|maskot|example characters?|karakter contoh|CC BY)"
+			"find": "(?<![^.!?\\n])(?![^.!?\\n]*\\b(?:not|nor|no|bukan|tidak|tanpa)\\b[^.!?\\n]*(?:mascot|maskot|example characters?|karakter contoh|CC BY))(?=[^.!?\\n]*\\b(?:momo|ketupat)\\b)[^.!?\\n]*(?:mascot|maskot|example characters?|karakter contoh|CC BY)"
 		},
 		{
 			"rule": "cat",
