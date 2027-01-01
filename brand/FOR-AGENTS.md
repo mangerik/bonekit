@@ -33,6 +33,7 @@ This folder is not about the code. It is for anybody, a person or an AI agent, w
 - Pixel art and Unity are ideas. **Never** a promise.
 - There is **no free trial**. Bonekit is free, Bonekit AI is paid. No price but the ones in `kit.json`.
 - Oren, Kirana, Gupala, Jalak and Naga carry the credit **Bonekit example characters by mangerik, CC BY 4.0**. Whatever shows Gupala, the stone guardian, names him.
+- Momo, the small dragon, and Ketupat may be shown in pictures and films of the ready-made movements. They are **not** example characters, have no open licence and carry no credit line. Momo is not the mascot of Bonekit: that is the grey cat.
 - The logos of other makers never go into a picture of Bonekit.
 - A number goes with how it was measured.
 

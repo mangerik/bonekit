@@ -62,7 +62,7 @@
 			"kind": "only with",
 			"en": "The files for Windows, and for Macs with Intel chips, are an alpha. One person has opened the editor on a real computer with Windows 10; nobody has tried them on a real Mac with an Intel chip. Whoever names them says \"alpha\" in the same text, without a promise.",
 			"id": "File untuk Windows, dan untuk Mac dengan chip Intel, masih alpha. Satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10; belum ada yang mencobanya di Mac sungguhan dengan chip Intel. Siapa pun yang menyebutnya menulis \"alpha\" di teks yang sama, tanpa janji.",
-			"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.22",
+			"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.23",
 			"find": "\\b(windows|intel)\\b",
 			"unless": "alpha|intel (or|atau) amd"
 		},
@@ -123,15 +123,16 @@
 			"en": "Whatever shows or names Oren, Kirana, Gupala, Jalak or Naga carries the credit “Bonekit example characters by mangerik, CC BY 4.0”. Gupala is the stone guardian: a picture of him has his name in its words.",
 			"id": "Apa pun yang menampilkan atau menyebut Oren, Kirana, Gupala, Jalak, atau Naga membawa kredit “Bonekit example characters by mangerik, CC BY 4.0”. Gupala adalah penjaga dari batu: gambar yang menampilkannya menyebut namanya.",
 			"source": "characters/LICENSE.md in the repository",
-			"find": "\\b(oren|kirana|gupala|jalak|naga)\\b",
+			"find": "\\b(oren|kirana|gupala|jalak|naga(?! kecil\\b))\\b",
 			"unless": "example characters by mangerik"
 		},
 		{
 			"rule": "characters",
 			"kind": "only with",
-			"en": "Only the grey cat, Oren, Kirana, Gupala, Jalak and Naga, and the green fox in the film of the canvas and in pictures of the editor from the same recording. No other character, not even one that is seen elsewhere on the site.",
-			"id": "Hanya kucing abu-abu, Oren, Kirana, Gupala, Jalak, dan Naga, dan rubah hijau di film kanvas dan di gambar editor dari rekaman yang sama. Tidak ada karakter lain, juga yang terlihat di tempat lain di situs.",
-			"source": "characters/LICENSE.md in the repository"
+			"en": "Only the grey cat, Oren, Kirana, Gupala, Jalak and Naga, and the green fox in the film of the canvas and in pictures of the editor from the same recording. Momo, the small dragon, and Ketupat may also be shown, in pictures and films of the ready-made movements. We drew both ourselves. They are not example characters, have no open licence and carry no credit line, and Momo is not the mascot of Bonekit. No other character, not even one that is seen elsewhere on the site.",
+			"id": "Hanya kucing abu-abu, Oren, Kirana, Gupala, Jalak, dan Naga, dan rubah hijau di film kanvas dan di gambar editor dari rekaman yang sama. Momo, naga kecil, dan Ketupat juga boleh tampil, di gambar dan film tentang gerakan siap pakai. Keduanya kami gambar sendiri. Mereka bukan karakter contoh, tidak punya lisensi terbuka, dan tidak membawa baris kredit, dan Momo bukan maskot Bonekit. Tidak ada karakter lain, juga yang terlihat di tempat lain di situs.",
+			"source": "characters/LICENSE.md in the repository; for Momo and Ketupat, the maker of both",
+			"find": "(?<![^.!?\\n])(?![^.!?\\n]*\\b(?:not|nor|no|bukan|tidak|tanpa)\\b[^.!?\\n]*(?:mascot|maskot|example characters?|karakter contoh|CC BY))(?=[^.!?\\n]*\\b(?:momo|ketupat)\\b)[^.!?\\n]*(?:mascot|maskot|example characters?|karakter contoh|CC BY)"
 		},
 		{
 			"rule": "cat",
@@ -346,13 +347,13 @@
 					{
 						"en": "The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet.",
 						"id": "File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel.",
-						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.22"
+						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.23"
 					}
 				]
 			},
 			"press": {
-				"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. Bonekit is free and open source, also for games you sell, and it needs no account. The newest release is 0.1.0-alpha.22. It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet. Bonekit is made by mangerik.",
-				"id": "Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun. Rilis terbaru: 0.1.0-alpha.22. Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel. Bonekit dibuat oleh mangerik.",
+				"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. Bonekit is free and open source, also for games you sell, and it needs no account. The newest release is 0.1.0-alpha.23. It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet. Bonekit is made by mangerik.",
+				"id": "Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun. Rilis terbaru: 0.1.0-alpha.23. Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel. Bonekit dibuat oleh mangerik.",
 				"sentences": [
 					{
 						"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does.",
@@ -370,8 +371,8 @@
 						"source": "the email to the waiting list, sent when Bonekit opened"
 					},
 					{
-						"en": "The newest release is 0.1.0-alpha.22.",
-						"id": "Rilis terbaru: 0.1.0-alpha.22.",
+						"en": "The newest release is 0.1.0-alpha.23.",
+						"id": "Rilis terbaru: 0.1.0-alpha.23.",
 						"source": "https://bonekit.com/releases/"
 					},
 					{
@@ -382,7 +383,7 @@
 					{
 						"en": "The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet.",
 						"id": "File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel.",
-						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.22"
+						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.23"
 					},
 					{
 						"en": "Bonekit is made by mangerik.",
@@ -804,8 +805,8 @@
 			"topic": "What is out",
 			"facts": [
 				{
-					"en": "The newest release is 0.1.0-alpha.22.",
-					"id": "Rilis terbaru: 0.1.0-alpha.22.",
+					"en": "The newest release is 0.1.0-alpha.23.",
+					"id": "Rilis terbaru: 0.1.0-alpha.23.",
 					"source": "https://bonekit.com/releases/"
 				},
 				{
@@ -816,7 +817,7 @@
 				{
 					"en": "The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet.",
 					"id": "File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel.",
-					"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.22"
+					"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.23"
 				}
 			]
 		},
@@ -842,6 +843,11 @@
 					"en": "Characters you make are yours.",
 					"id": "Karakter buatanmu tetap milikmu.",
 					"source": "https://bonekit.com/"
+				},
+				{
+					"en": "Momo, the small dragon, and Ketupat are drawn by us. They are not example characters and have no open licence.",
+					"id": "Momo, naga kecil, dan Ketupat kami gambar sendiri. Mereka bukan karakter contoh dan tidak punya lisensi terbuka.",
+					"source": "the maker of both"
 				},
 				{
 					"en": "None of these licences gives a right to the name Bonekit or to its logo. Both stay with mangerik, the holder of the copyright.",
@@ -974,29 +980,29 @@
 		{
 			"system": "macOS, Apple chips",
 			"out": true,
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-editor-macos-arm64.dmg",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-macos-arm64.tar.gz"
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-editor-macos-arm64.dmg",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-macos-arm64.tar.gz"
 		},
 		{
 			"system": "Linux, Intel or AMD",
 			"out": true,
-			"editor_deb": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-editor-linux-x64.deb",
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-editor-linux-x64.tar.gz",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-linux-x64.tar.gz"
+			"editor_deb": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-editor-linux-x64.deb",
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-editor-linux-x64.tar.gz",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-linux-x64.tar.gz"
 		},
 		{
 			"system": "macOS, Intel chips",
 			"out": true,
 			"alpha": true,
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-editor-macos-intel.dmg",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-macos-intel.tar.gz"
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-editor-macos-intel.dmg",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-macos-intel.tar.gz"
 		},
 		{
 			"system": "Windows",
 			"out": true,
 			"alpha": true,
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-editor-windows-x64-setup.exe",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.22/bonekit-windows-x64.zip"
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-editor-windows-x64-setup.exe",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-windows-x64.zip"
 		}
 	],
 	"brand": {
