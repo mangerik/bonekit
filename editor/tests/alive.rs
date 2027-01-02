@@ -7,7 +7,7 @@ mod kit;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use eframe::egui::{Event, Key, Modifiers, Pos2, Rect, Vec2, pos2, vec2};
+use eframe::egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, Vec2, pos2, vec2};
 use egui_kittest::kittest::Queryable;
 use kit::own;
 use kit::{Window, own_folder, programs};
@@ -185,10 +185,15 @@ impl Test {
     }
 }
 
+/// The folder from which the stand-in copies is a character too, and the editor says so a little later. That line moves
+/// the card, and a press of a test that has looked for a button just before goes beside it.
+const LINE: &str = "Another character is in";
+
 /// Until all of what has come is on the stage.
 fn lands(test: &mut Test) {
     test.end();
     test.wait_for("The drawing");
+    test.wait_for(LINE);
     test.window.settle();
     test.window.run(20);
 }
@@ -427,6 +432,7 @@ fn nothing_is_lost_and_nothing_half_made_stays_without_a_word() {
             // The stand-in does not hear Stop while it waits for an order, and the editor ends it a little later. These
             // tests may be over before that, and it would stay.
             test.order("end");
+            test.wait_for(LINE);
         }
         test.window.settle();
         test.window.run(10);
@@ -443,6 +449,53 @@ fn nothing_is_lost_and_nothing_half_made_stays_without_a_word() {
         assert_eq!([test.text(), test.disk()], [DOG.before, DOG.before]);
         assert!(!disk_has_data(&test));
     }
+}
+
+/// A line comes into the chat while the button is held down, and the card moves away from the pointer.
+#[test]
+fn a_press_counts_though_the_card_moves() {
+    let mut test = Test::open("moves", DOG.before);
+    test.ask("Grow a walk");
+    test.order("guide alive");
+    test.make(&DOG);
+    lands(&mut test);
+    let place = |test: &Test| test.window.harness.get_by_label("Take back").rect();
+    // Without a scroll to it, or the chat would not stay at its end.
+    let before = place(&test);
+    let press = |test: &mut Test, pressed: bool| {
+        test.window.harness.event(Event::PointerButton {
+            pos: before.center(),
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::default(),
+        });
+        test.window.run(1);
+    };
+    // However many frames it takes, this is one click.
+    test.window.harness.ctx.options_mut(|o| {
+        o.input_options.max_click_duration = f64::INFINITY;
+    });
+    test.window
+        .harness
+        .event(Event::PointerMoved(before.center()));
+    test.window.run(1);
+    press(&mut test, true);
+    // A long name, so that the line needs more room than there is left on any system.
+    let name = "another-dog-with-a-long-name-".repeat(3);
+    let other = test.folder.with_file_name(name);
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(other.join("character.toml"), DOG.data).unwrap();
+    std::fs::write(other.join("drawing.svg"), DOG.drawing).unwrap();
+    let start = Instant::now();
+    while place(&test).contains(before.center()) {
+        assert!(start.elapsed() < Duration::from_secs(20), "it never moved");
+        std::thread::sleep(Duration::from_millis(5));
+        test.window.run(1);
+    }
+    assert_eq!(test.text(), DOG.drawing);
+    press(&mut test, false);
+    test.window.run(5);
+    assert_eq!([test.text(), test.disk()], [DOG.before, DOG.before]);
 }
 
 /// Strokes of the hand before the message, in its first seconds and afterwards, and another movement for what moves
