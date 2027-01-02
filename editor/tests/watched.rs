@@ -660,6 +660,21 @@ fn keep_only_lasts_or_stays_while_the_agent_works() {
     }
 }
 
+/// The agent is stopped between emptying its file and filling it.
+#[test]
+fn a_file_that_was_only_emptied_is_asked_about() {
+    let mut test = Test::open("emptied");
+    let nod = test.adds_a_nod();
+    std::fs::write(test.folder.join(FILES[0]), "").unwrap();
+    test.ends();
+    test.wait(|t| t.asks());
+    assert!(test.here()[0].contains(&nod));
+    test.window.press("Keep mine");
+    test.window.settle();
+    assert!(test.disk()[0].contains(&nod));
+    test.gone();
+}
+
 /// Whoever closes the window while the question stands there, or whose computer goes down, has both the next time.
 #[test]
 fn closing_in_between_loses_neither() {
