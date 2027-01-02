@@ -542,18 +542,22 @@ struct Said {
     /// It is being asked.
     asks: bool,
     signed_out: bool,
+    /// How often in a row it could not be started, as while it is still being installed.
+    stuck: u32,
 }
 
 static SAID: Mutex<Option<HashMap<PathBuf, Said>>> = Mutex::new(None);
 /// How often it is asked again while nobody is signed in, and how long it may take.
 const ASK_AGAIN: Duration = Duration::from_secs(10);
 const ANSWER: Duration = Duration::from_secs(10);
+/// How often one that cannot be started is tried in a row.
+const TRIES: u32 = 30;
 /// How long an agent may take to name the servers of the person. On the machines of GitHub with Windows the first start
 /// took up to 8 s with every core at work, and about 20 s once, when the computer had something else to do.
 const NAMES: Duration = Duration::from_secs(120);
 
 /// Whether nobody is signed in to this agent, as far as it is known by now. It is asked with `words` beside everything
-/// else, once, and then only as long as it says no.
+/// else, once, and then only as long as it says no or cannot be started.
 pub fn signed_out(program: &Path, words: &'static [&'static str], path: &OsString) -> bool {
     if words.is_empty() {
         return false;
@@ -562,32 +566,38 @@ pub fn signed_out(program: &Path, words: &'static [&'static str], path: &OsStrin
     let all = said.get_or_insert_default();
     let known = all.get(program);
     let known_out = known.is_some_and(|s| s.signed_out);
-    if known.is_none_or(|s| !s.asks && s.signed_out && s.at.elapsed() >= ASK_AGAIN) {
-        let now = |asks, signed_out| {
+    let stuck = known.map_or(0, |s| s.stuck);
+    let again = known_out || (1..TRIES).contains(&stuck);
+    if known.is_none_or(|s| !s.asks && again && s.at.elapsed() >= ASK_AGAIN) {
+        let now = |asks, signed_out, stuck| {
             let at = Instant::now();
             Said {
                 at,
                 asks,
                 signed_out,
+                stuck,
             }
         };
-        all.insert(program.into(), now(true, known_out));
+        all.insert(program.into(), now(true, known_out, stuck));
         let (program, path) = (program.to_path_buf(), path.clone());
         std::thread::spawn(move || {
             // An older one that does not know these words could take them for a message to its model.
             let ask = |words: &[&str]| {
                 let until = Instant::now() + ANSWER;
-                let said = question(&program, words, &path, vec![], until);
-                said.ok().map(|said| said.out + &said.err)
+                question(&program, words, &path, vec![], until).map(|said| said.out + &said.err)
             };
             let help = ask(&[words[0], "--help"]);
+            let stuck = match &help {
+                Err(Unknown::NoAnswer) => stuck + 1,
+                _ => 0,
+            };
             let knows = |l: &str| l.trim_start().starts_with("Usage") && l.contains(words[0]);
-            let knows = help.is_some_and(|h| h.lines().any(knows));
-            let answer = knows.then(|| ask(words)).flatten();
+            let knows = help.is_ok_and(|h| h.lines().any(knows));
+            let answer = knows.then(|| ask(words).ok()).flatten();
             let out = answer.is_some_and(|a| says_no(&a));
             let mut said = SAID.lock().expect("nobody fails while holding it");
             said.get_or_insert_default()
-                .insert(program, now(false, out));
+                .insert(program, now(false, out, stuck));
         });
     }
     known_out
@@ -1360,6 +1370,40 @@ pub fn answer(id: &Value, options: &Value, allow: bool) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Its file is there before the installation is through, and cannot be started yet.
+    #[cfg(unix)]
+    #[test]
+    fn asks_an_agent_once_more_that_could_not_be_started() {
+        use std::os::unix::fs::PermissionsExt;
+        let name = format!("bonekit-asks-{}", std::process::id());
+        let program = std::env::temp_dir().join(name);
+        let says = "#!/bin/sh\n[ $2 = --help ] && echo Usage: $1 || echo Not signed in\n";
+        std::fs::write(&program, says).unwrap();
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let ask = || {
+            let out = signed_out(&program, &["login", "status"], &path);
+            let start = Instant::now();
+            loop {
+                let mut all = SAID.lock().unwrap();
+                let said = all.as_mut().unwrap().get_mut(&program).unwrap();
+                if !said.asks {
+                    // The next time has come.
+                    said.at -= ASK_AGAIN;
+                    return out;
+                }
+                assert!(start.elapsed() < Duration::from_secs(20));
+                drop(all);
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        assert!(!ask());
+        let may = std::fs::Permissions::from_mode(0o755);
+        std::fs::set_permissions(&program, may).unwrap();
+        assert!(!ask(), "it was not known yet");
+        assert!(ask(), "nobody is signed in");
+        std::fs::remove_file(&program).unwrap();
+    }
 
     #[cfg(unix)]
     #[test]
