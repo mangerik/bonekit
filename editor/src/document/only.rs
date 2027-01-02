@@ -42,7 +42,7 @@ pub fn only(before: &[String; 2], after: &[String; 2], meant: &[String]) -> Opti
     let clips = |s: &str| all.contains(s);
     let meant: BTreeSet<String> = sections(meant).collect();
     let names = |all: &super::watched::Said| -> BTreeSet<String> {
-        let own = ["parts", "bones", "chains"]
+        let own = ["parts", "face_parts", "eyes", "bones", "chains"]
             .iter()
             .filter_map(|s| all.get(*s));
         own.flat_map(|s| s.keys().cloned()).collect()
@@ -117,8 +117,13 @@ pub fn only(before: &[String; 2], after: &[String; 2], meant: &[String]) -> Opti
         let id = new.elements[i].id.as_ref();
         id.is_some_and(|id| !ids.contains(id))
     };
+    // What lies somewhere in a new one comes along with it.
+    let inside = |i: usize| {
+        let up = |i: &usize| Some(new.elements[*i].up).filter(|up| *up > 0);
+        std::iter::successors(up(&i), up).any(is_new)
+    };
     let shapes: Vec<usize> = (1..new.elements.len())
-        .filter(|i| is_new(*i) && !is_new(new.elements[*i].up))
+        .filter(|i| is_new(*i) && !inside(*i))
         .collect();
     let drawing = match shapes.is_empty() {
         true => before[1].clone(),

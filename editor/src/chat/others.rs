@@ -1,7 +1,7 @@
 //! A wish for one clip stays in that clip. When a clip was named, the others are held against what they were: the agent
 //! hears once that they look different, and after that the person does, with one press that keeps only what was meant.
 
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use bonekit_play::Character;
 use eframe::egui;
@@ -63,12 +63,19 @@ pub(super) fn meant(message: &Message, data: &str) -> Vec<String> {
         let words: Vec<&str> = words.split_whitespace().collect();
         format!(" {} ", words.join(" "))
     };
-    let wish = words(&message.text);
+    let mut wish = words(&message.text);
     let all: Vec<String> = all.collect();
-    let named = all
-        .iter()
-        .filter(|n| !USUAL.contains(&&n[..]) && wish.contains(&words(n)));
-    let mut named: Vec<String> = named.cloned().collect();
+    let mut named: Vec<String> = all.clone();
+    named.retain(|n| !USUAL.contains(&&n[..]) && wish.contains(&words(n)));
+    // Whoever writes of `attack_air` has not named `attack`.
+    named.sort_by_key(|n| std::cmp::Reverse(words(n).len()));
+    named.retain(|n| {
+        let (name, is_there) = (words(n), wish.contains(&words(n)));
+        while wish.contains(&name) {
+            wish = wish.replace(&name, " . ");
+        }
+        is_there
+    });
     if named.is_empty() {
         let view = message.view.as_deref().unwrap_or_default();
         let seen = |n: &&String| {
@@ -159,7 +166,7 @@ impl Chat {
             self.judging.looks = Some(looks);
         }
         match self.judging.looks.as_ref().map(Receiver::try_recv) {
-            Some(Err(std::sync::mpsc::TryRecvError::Empty)) => return true,
+            Some(Err(TryRecvError::Empty)) => return true,
             Some(Ok(found)) => self.found_others = Some(found),
             _ => {}
         }
@@ -200,29 +207,34 @@ impl Chat {
         }
         let meant = self.meant.clone();
         let looks = begin(c.before.clone(), c.after.clone(), meant, self.ctx.clone());
-        self.looks_after = Some(looks);
+        self.looks_after.push(looks);
     }
 
     /// Puts what was found on the card that it is about.
     pub(super) fn takes_found(&mut self) {
-        if let Some(Ok(found)) = self.looks_after.as_ref().map(Receiver::try_recv) {
-            self.looks_after = None;
-            self.found_others = Some(found);
-        }
-        if self.busy() {
-            return;
-        }
-        let Some(found) = &mut self.found_others else {
-            return;
-        };
-        for item in self.items.iter_mut().rev() {
-            if let Item::Changed(c) = item
-                && (&c.before, &c.after) == (&found.before, &found.after)
-                && let Some(also) = found.also.take()
-            {
-                c.also = Some(also);
-                break;
+        let busy = self.busy();
+        let items = &mut self.items;
+        let mut put = |found: &mut Found| {
+            for item in items.iter_mut().rev() {
+                if let Item::Changed(c) = item
+                    && (&c.before, &c.after) == (&found.before, &found.after)
+                    && let Some(also) = found.also.take()
+                {
+                    c.also = Some(also);
+                    break;
+                }
             }
+        };
+        // The next message may be at work already.
+        self.looks_after.retain(|looks| match looks.try_recv() {
+            Ok(mut found) => {
+                put(&mut found);
+                false
+            }
+            Err(e) => e == TryRecvError::Empty,
+        });
+        if let Some(found) = self.found_others.as_mut().filter(|_| !busy) {
+            put(found);
         }
     }
 
@@ -278,31 +290,34 @@ mod tests {
         let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../characters/kirana");
         let before = ["character.toml", "drawing.svg"]
             .map(|f| std::fs::read_to_string(folder.join(f)).unwrap());
-        let order = bonekit_core::Recolor {
-            clip: "attack",
-            length: 0.62,
-            looped: false,
-            to: "#E03020",
-            parts: &["staff".into()],
-            from: None,
-            until: None,
-            stay: false,
-        };
-        let new = bonekit_core::recolor(&before[0], &before[1], &order).unwrap();
-        assert!(new.data.matches("\"staff_attack.show\"").count() > 2);
-        let hurt = ["[0.26, [50, 6,", "[0.26, [-90, 6,"];
-        let also = new.data.replacen(hurt[0], hurt[1], 1);
-        assert_ne!(also, new.data);
-        let found = look(&before, &[also, new.drawing.clone()], &["attack".into()]).unwrap();
-        assert_eq!(found.names, ["hurt"]);
-        let only = found.only.expect("nobody has to be asked");
-        let said = |text: &str| text.parse::<toml::Table>().unwrap();
-        assert_eq!(said(&only[0]), said(&new.data));
+        // One part, and all of her.
+        for parts in [&["staff".to_string()][..], &[]] {
+            let order = bonekit_core::Recolor {
+                clip: "attack",
+                length: 0.62,
+                looped: false,
+                to: "#E03020",
+                parts,
+                from: None,
+                until: None,
+                stay: false,
+            };
+            let new = bonekit_core::recolor(&before[0], &before[1], &order).unwrap();
+            assert!(new.data.matches("\"staff_attack.show\"").count() > 2);
+            let hurt = ["[0.26, [50, 6,", "[0.26, [-90, 6,"];
+            let also = new.data.replacen(hurt[0], hurt[1], 1);
+            assert_ne!(also, new.data);
+            let found = look(&before, &[also, new.drawing.clone()], &["attack".into()]).unwrap();
+            assert_eq!(found.names, ["hurt"]);
+            let only = found.only.expect("nobody has to be asked");
+            let said = |text: &str| text.parse::<toml::Table>().unwrap();
+            assert_eq!(said(&only[0]), said(&new.data));
+        }
     }
 
     #[test]
     fn knows_which_clips_a_wish_is_about() {
-        let data = "[clip.idle]\na = 1\n[clip.angry]\na = 1\n[get_up]\na = 1\n[state.hover]\na = 1\n[state.on]\na = 1\n[clip.turn]\na = 1\n";
+        let data = "[clip.idle]\na = 1\n[clip.angry]\na = 1\n[get_up]\na = 1\n[state.hover]\na = 1\n[state.on]\na = 1\n[clip.turn]\na = 1\n[clip.attack]\na = 1\n[clip.attack_air]\na = 1\n";
         let of = |text: &str, view: &str| {
             let message = Message {
                 text: text.into(),
@@ -324,6 +339,11 @@ mod tests {
         assert_eq!(of("darker on hover", idle), "hover");
         assert_eq!(of("more hair on top", "hero, [get_up] at 0.50 s"), "get_up");
         assert_eq!(of("idle like angry", idle), "");
+        assert_eq!(of("a slower attack_air", idle), "attack_air");
+        assert_eq!(
+            of("attack_air and attack air like attack", idle),
+            "attack_air,attack"
+        );
         assert_eq!(of("turn her hair red, on her head", idle), "");
         assert_eq!(of("make it red", "hero, [state.on] at 0.50 s"), "on");
     }

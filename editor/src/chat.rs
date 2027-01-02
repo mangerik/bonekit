@@ -349,7 +349,7 @@ pub struct Chat {
     /// What was found in the others, until it is on the card.
     found_others: Option<others::Found>,
     /// Somebody looks at them for a card.
-    looks_after: Option<others::Looks>,
+    looks_after: Vec<others::Looks>,
     /// How long the chat is for the agent, in tokens, or 0 if it does not say that, and the second in which it was last
     /// used in this window.
     tokens: u64,
@@ -417,7 +417,7 @@ impl Default for Chat {
             judging: ends::Judging::default(),
             meant: vec![],
             found_others: None,
-            looks_after: None,
+            looks_after: vec![],
             tokens: 0,
             last_word: None,
             earlier_words: String::new(),
@@ -1119,7 +1119,7 @@ impl Chat {
         // Until the agent says that it is done.
         self.broken = true;
         self.judging = ends::Judging::default();
-        (self.found_others, self.looks_after) = (None, None);
+        self.found_others = None;
         self.ctx = Some(ctx.clone());
         // Of something that is only being made, everything is meant.
         self.meant = match self.fresh {

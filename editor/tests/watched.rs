@@ -625,6 +625,47 @@ fn what_somebody_has_mended_by_hand_stays_mended() {
     test.gone();
 }
 
+/// `attack_air` is asked for. That `attack` changes too is said.
+#[test]
+fn a_name_within_another_is_not_meant() {
+    let mut test = Test::open("within");
+    test.ends();
+    let [text, drawing] = test.disk();
+    answers(&test, "That is how it should be.");
+    test.asks_for("Grow a slower attack_air");
+    test.writes([&longer(&text), &drawing]);
+    test.ends();
+    test.window.press("Chat");
+    assert!(found(&mut test) > 0);
+    test.gone();
+}
+
+/// The next message goes out while the clips of the one before are still looked at.
+#[test]
+fn the_card_says_what_else_has_changed_after_stop_and_the_next_message() {
+    let mut test = Test::open("stop-and-next");
+    test.ends();
+    let [text, drawing] = test.disk();
+    let hurt = ["[0.26, [50, 6,", "[0.26, [-90, 6,"];
+    let both = longer(&text).replacen(hurt[0], hurt[1], 1);
+    test.asks_for("Grow a slower attack");
+    test.writes([&both, &drawing]);
+    // The agent is done, and the clips are being looked at.
+    test.order("end");
+    std::thread::sleep(Duration::from_millis(300));
+    test.window.run(2);
+    assert!(test.works());
+    test.window.press("Stop");
+    test.n = 0;
+    own::remove(test.folder.with_file_name("go")).unwrap();
+    test.asks_for("Grow a nod");
+    test.writes([&format!("{both}{NOD}"), &drawing]);
+    test.ends();
+    test.window.press("Chat");
+    assert!(found(&mut test) > 0);
+    test.gone();
+}
+
 /// *Keep only* lasts when the agent is at the next message, and where it cannot do anything then it stays.
 #[test]
 fn keep_only_lasts_or_stays_while_the_agent_works() {
